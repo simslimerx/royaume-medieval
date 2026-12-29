@@ -107,7 +107,7 @@ export const SOUCHE = { heuresParRayon: 5, min: 1.5, bois: 1 };
 /** Ce que propose « Ramasser » au pied d'un arbre, d'un rocher ou d'un buisson : ce qu'on rapporte en un voyage. */
 export const RAMASSAGE = { bois: 4, pierre: 3, fruits: 4 } as const;
 /** La même chose pour ce qu'on prend dans les herbes et au bord de l'eau. */
-export const CUEILLETTE = { paille: 10, graines_plants: 5, legumes: 4, osier: 5, argile: 6, sable: 10 } as const;
+export const CUEILLETTE = { paille: 10, graines_plants: 5, legumes: 4, osier: 5, argile: 6, sable: 10, sel: 3 } as const;
 /** Ce que donnent les herbes que l'on touche. Le roseau et l'herbe sèche couvrent un toit aussi bien que la paille du blé. */
 export const SOURCES: Readonly<Record<string, readonly IdGlanage[]>> = { herbes_hautes: ['paille', 'graines_plants'], fougere: ['legumes', 'paille'], roseaux: ['paille', 'osier'] };
 /** Ce que donne le sol touché, sans plante dessus. */
@@ -140,11 +140,13 @@ export const GLANAGE = {
   osier: { parJour: 10, quantite: 5, sols: ['rive', 'humide'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
   argile: { parJour: 5, quantite: 5, sols: ['rive'], saisons: ['printemps', 'ete', 'automne'] },
   sable: { parJour: 10, quantite: 10, sols: ['rive'], saisons: ['printemps', 'ete', 'automne', 'hiver'] },
+  // Au bord de la mer seulement, là où le soleil l'a laissé en croûte (les gisements de sel de la carte).
+  sel: { parJour: 3, quantite: 3, sols: ['rive'], saisons: ['printemps', 'ete', 'automne'] },
 } as const satisfies Partial<Record<IdRessource, { parJour: number; quantite: number; sols: readonly Sol[]; saisons: readonly Saison[] }>>;
 export type IdGlanage = keyof typeof GLANAGE;
 
 /** Un endroit où l'on a tout ramassé se regarnit après tant de jours ; deux points à moins de `rayon` m sont le même endroit. */
-export const REGARNIR = { rayon: 3, jours: { bois: 4, pierre: 8, fruits: 5, legumes: 5, graines_plants: 5, paille: 8, osier: 6, argile: 3, sable: 3 } satisfies Record<IdGlanage, number> };
+export const REGARNIR = { rayon: 3, jours: { bois: 4, pierre: 8, fruits: 5, legumes: 5, graines_plants: 5, paille: 8, osier: 6, argile: 3, sable: 3, sel: 5 } satisfies Record<IdGlanage, number> };
 /** Jours pour qu'une souche soit toute grise (elle reste ensuite telle quelle) et que l'herbe recouvre la terre nue. */
 export const REPOUSSE = { souche: 24, terre_nue: 20 };
 /** Un tas à terre tient tant de charges, une charge étant ce que quelqu'un porte en un voyage (`CAPACITE_PORTAGE`) ; la suivante commence un tas à côté. Le dessin suit ce nombre. */

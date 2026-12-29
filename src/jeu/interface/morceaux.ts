@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../contrat';
-import { METEO_BRANCHEE, ELEVAGE_BRANCHE, FAMILLES_BRANCHEES, CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
-import { activerAttelage, activerFamilles, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage, activerMeteo } from './lectures';
+import { METEO_BRANCHEE, ROLES_BRANCHES, ELEVAGE_BRANCHE, FAMILLES_BRANCHEES, CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
+import { activerAttelage, activerFamilles, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage, activerMeteo, activerRoles } from './lectures';
 
 type Morceau = readonly [boolean, (etat: EtatJeu) => { ok: true; etat: EtatJeu } | { ok: false; raison: string }];
 /** Les morceaux de la fin du chapitre 3, dans l'ordre où l'ouverture d'un pays les allume, neuf ou ancien. */
@@ -24,7 +24,7 @@ const CHAPITRE_4: readonly Morceau[] = [
   [NIVEAUX_BRANCHES, activerNiveaux],
 ];
 /** Le chapitre 5, lot par lot. Rien ne change dans un pays tant que le joueur ne s'en sert pas. */
-const CHAPITRE_5: readonly Morceau[] = [[ELEVAGE_BRANCHE, activerElevage], [FAMILLES_BRANCHEES, activerFamilles], [METEO_BRANCHEE, activerMeteo]];
+const CHAPITRE_5: readonly Morceau[] = [[ELEVAGE_BRANCHE, activerElevage], [FAMILLES_BRANCHEES, activerFamilles], [METEO_BRANCHEE, activerMeteo], [ROLES_BRANCHES, activerRoles]];
 /** Ce qui est branché s'ajoute au pays, sans rien lui enlever ; un morceau qui refuse laisse le pays comme il était. Pour les essais, `tout` : ceux du chapitre 3, éteints compris ; `chapitre4` faux : le pays comme avant le chapitre 4, sans le 5 non plus. */
 export function allumer(etat: EtatJeu, tout = false, chapitre4 = true): EtatJeu {
   let e = etat;

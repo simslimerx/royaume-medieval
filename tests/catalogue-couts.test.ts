@@ -159,7 +159,9 @@ describe('mots du catalogue', () => {
 describe('ressources du catalogue', () => {
   it('les contient toutes, chacune une fois, avec tout ce que sa fiche affiche ; sauf ce que rien ne donne encore', () => {
     expect(ressources.map((r) => r.id).sort()).toEqual([...visibles].sort());
-    expect(listerRessources((id) => id === 'minerai_fer').flatMap((g) => g.entrees)).toHaveLength(visibles.length + 1);
+    // Le mithril et la runite n'y viennent jamais, même demandés.
+    expect(listerRessources(() => true).flatMap((g) => g.entrees)).toHaveLength(visibles.length);
+    expect(ressources.map((r) => r.id)).toEqual(expect.arrayContaining(['minerai_fer', 'lapis_brut', 'charbon_bois']));
     expect(new Set(ressources.map((r) => r.nom)).size).toBe(ressources.length);
     for (const r of ressources) {
       expect(r.origine, r.id).toBeTruthy();
@@ -216,14 +218,14 @@ describe('ressources du catalogue', () => {
     // Le garde-manger accepte aussi le poisson frais (décision du 26 décembre).
     const gm = capaciteDe(e('meuble-garde_manger'));
     expect(gm).toMatchObject({ quantite: 40, groupes: ['toute la nourriture'], ressources: [{ id: 'poisson' }, { id: 'oeufs' }] });
-    expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['saloir', 'mortier_bronze', 'cellier', 'nef_or']);
+    expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['tonneau', 'saloir', 'mortier_bronze', 'cellier', 'nef_or']);
     // Le garde-manger prend toute la nourriture, viande comprise.
-    expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['cave_voutee', 'cellier', 'crochets_cheminee', 'fumoir', 'garde_manger', 'saloir']);
+    expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['cave_voutee', 'cellier', 'crochets_cheminee', 'fumoir', 'garde_manger', 'saloir', 'tonneau']);
     expect(rangementsDe('marbre', entrees).map((x) => x.e.id)).toEqual(['tas_pierres']);
-    expect(rangementsDe('or', entrees).map((x) => x.e.id)).toEqual(['ecrin_gemmes']);
-    // Une ressource que rien ne donne encore ne se montre pas.
+    expect(rangementsDe('or', entrees).map((x) => x.e.id)).toEqual(['coffre', 'ecrin_gemmes', 'armoire_joyaux']);
+    // Le minerai, les pierres brutes et le charbon de bois se montrent : la mine et les meules les donnent.
     const parc = capaciteDe(e('mobilier-parc_minerai'))!;
-    expect('ressources' in parc && parc.ressources.map((r) => r.id)).toEqual(['charbon']);
+    expect('ressources' in parc && parc.ressources.map((r) => r.id)).toEqual(expect.arrayContaining(['charbon', 'minerai_fer', 'diamant_brut']));
   });
 
   it('dit combien de personnes cuisinent à un plan de travail', () => {
@@ -257,9 +259,9 @@ describe('ressources du catalogue', () => {
 describe('recherche et pancartes', () => {
   it('trouve ressources et finitions', () => {
     const res = (t: string): string[] => chercherRessources(t).map((r) => r.nom);
-    expect(res('étain')).toEqual(['Étain']);
+    expect(res('étain')).toEqual(['Minerai d’étain', 'Étain']);
     expect(res('PAILLE')).toEqual(['Paille']);
-    expect(res('bois')).toEqual(['Bois', 'Bois précieux']);
+    expect(res('bois')).toEqual(['Bois', 'Charbon de bois', 'Bois précieux']);
     expect(res('serre')).toEqual(['Légumes de serre']);
     expect(res('bijou au diamant')).toEqual(['Bijoux']);
     expect(res('')).toHaveLength(visibles.length);

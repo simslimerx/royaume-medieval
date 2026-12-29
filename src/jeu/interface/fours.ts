@@ -42,7 +42,7 @@ const manques = (o: Pick<OffreFour, 'matieres' | 'combustible'>): string[] => [
   ...o.matieres.filter((m) => m.voulu - m.dedans - m.enReserve > 1e-6).map((m) => combien(m.ressource, m.voulu - m.dedans - m.enReserve)),
   ...(o.combustible && o.combustible.voulu - o.combustible.dedans - o.combustible.enReserve > 1e-6 ? ['du charbon'] : []),
 ];
-const sortie = (s: { ressource: IdRessource; quantite: number }): string => quantiteEnClair(s.ressource, s.quantite);
+const sortie = (s: { ressource: IdRessource; quantite: number; meuble?: string }): string => (s.meuble ? `${s.quantite} ${MEUBLES[s.meuble]!.nom.toLowerCase()}, rangée sous ce toit` : quantiteEnClair(s.ressource, s.quantite));
 
 function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
   const l = { id: `cuire-${o.recette}`, nom: o.nom, bouton: 'Lancer', donne: o.sort.ressource };
@@ -50,7 +50,7 @@ function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
   const manque = manques(o);
   if (f.mots) return {
     ...l, sorte: 'proposee', court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
-    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${heures(o.ouvrage)} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
+    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${heures(o.ouvrage)} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier && !o.sort.meuble ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
     ordre: (e) => lancerFournee(e, { objetId: f.objetId, recette: o.recette }),
     dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : ${f.mots!.lance}.`),
   };

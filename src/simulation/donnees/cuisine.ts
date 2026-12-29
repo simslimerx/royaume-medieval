@@ -97,6 +97,9 @@ export const CUISINIER = {
   recommence: 0.5,
   /** Rations par bouche d'une marmite pour tous. */
   parBouche: 1.2,
+  /** Un plan de travail compte à moins de tant de mètres du feu ; et l'on vient y aider de moins de tant de mètres. */
+  plan: 5,
+  aide: 20,
 };
 /** Heures pendant lesquelles un plat prêt se garde. */
 export const PLAT_SE_GARDE = 36;

@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ateliersDesFamilles, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -169,6 +169,8 @@ export class Recolte {
       const o = connue ?? { type: '', modele: 0, graine: graineTexte(q.id) % 997, angle: 0, echelle: 1 };
       liste.push({ pose: poseSouche(q.id, q, o, cran(1 - q.reste, CRANS.souche)), rayon: 2, suite: [] });
     }
+    // La mer laisse du sel par endroits : la rive y blanchit.
+    for (const c of croutesDeSel(etat)) liste.push({ pose: poseRecolte(`sel:${c.id}`, c, { quoi: 'sel', type: '', modele: 0, graine: graineTexte(c.id) % 97, angle: 0, echelle: Math.round(c.r * 10) / 10, vers: 0, part: 1, fin: 0 }), rayon: 3, suite: [] });
     // Une touffe fauchée reste rase le temps de repousser.
     for (const id of new Set((s.ramasses ?? []).flatMap((e) => e.sauvageId ?? []))) {
       const touffe = sauvageDe(etat, id);

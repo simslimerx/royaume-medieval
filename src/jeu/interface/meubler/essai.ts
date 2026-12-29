@@ -4,6 +4,7 @@ import { creerPeintre } from '../../../catalogue/peintre';
 import { FINITIONS } from '../../../donnees/finitions';
 import { boutonIcone, h, presser } from '../dom';
 import { incidents } from '../incidents';
+import { activerRoles } from '../../../simulation';
 import { ameliorer, niveauDuMarchand, richesseDe } from '../lectures';
 import { suivreMode } from '../mode';
 import { creerTiroir } from '../tiroirs/tiroir';
@@ -23,6 +24,9 @@ habiller(nuit ? 'nuit' : 'jour');
 document.documentElement.style.transitionDuration = '0s';
 suivreMode(() => {});
 let etat = creerExemple((adresse.get('exemple') ?? 'installe') as Exemple);
+// Comme dans le jeu : chaque meuble y a son rôle.
+const avecRoles = activerRoles(etat);
+if (avecRoles.ok) etat = avecRoles.etat;
 const pose = adresse.get('meuble');
 if (pose) etat = avecMeuble(etat, pose, 'essai', !adresse.has('chantier'));
 const peintre = creerPeintre(nuit, (m) => console.error(m));

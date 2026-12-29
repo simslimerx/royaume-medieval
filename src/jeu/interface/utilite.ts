@@ -6,14 +6,14 @@ import { RESSOURCES } from '../../donnees/ressources';
 
 /** À quoi servent les meubles d'une même famille, quand leur fiche ne le dit pas. */
 const USAGES: Readonly<Record<string, string>> = {
-  lit: 'On y dort mieux que par terre.', table: 'On y mange et on y travaille.', siege: 'On s’y assoit.', cuisson: 'Son feu chauffe et cuit le repas.', rangement: 'Range le linge et les petites affaires de la maison.', tresor: 'Un coffre où la famille garde ses pièces.',
-  preparation: 'On y prépare à manger.', bureau: 'On y écrit et on y tient ses comptes.', bain: 'On s’y lave.', lumiere: 'Éclaire la pièce la nuit.', decor: 'Embellit la maison.', reserve: 'Garde tes réserves à l’abri.',
+  lit: 'On y dort mieux que par terre.', table: 'On y mange, assis en famille.', siege: 'On s’y assoit pour manger et se reposer.', cuisson: 'Son feu chauffe et cuit le repas.', rangement: 'Range le linge et les petites affaires de la maison.', tresor: 'Garde tes pièces hors d’atteinte d’un prêteur.',
+  preparation: 'On y prépare à manger.', bureau: 'On y apprend plus vite, et les enfants y étudient.', bain: 'On s’y lave : on en sort de bonne humeur, et l’on attrape moins de rhumes.', lumiere: 'Éclaire la pièce la nuit.', decor: 'Embellit la maison.', reserve: 'Garde tes réserves à l’abri.',
 };
 /** Dehors, presque rien n'a de phrase dans sa fiche : on la tire de sa famille, ou de son nom. */
 const DEHORS: readonly [RegExp, string][] = [
   [/cuve_tanneur/, 'Tanne quatre peaux en cuir, en quatre jours. À poser près d’un puits ou d’une rive, à 12 m des maisons.'],
   [/four_banal/, 'Cuit vingt miches avec deux sacs de farine et deux bûches. Dans une zone commune, il sert à toutes les familles.'], [/four_potier/, 'Cuit seize pots avec huit paniers d’argile et quatre bûches. À poser à 4 m des maisons.'],
-  [/moulin_eau/, 'Moud seize gerbes en quatre sacs de farine, en un jour, presque sans personne. Sa roue doit être dans l’eau.'], [/moulin_vent/, 'Moud seize gerbes en quatre sacs de farine, en un jour, presque sans personne. Aucun arbre à moins de 15 m.'],
+  [/banc_polisseur/, 'Polit deux blocs de marbre brut en quatre dalles.'], [/moulin_eau/, 'Moud seize gerbes en quatre sacs de farine, en un jour, presque sans personne. Sa roue doit être dans l’eau.'], [/moulin_vent/, 'Moud seize gerbes en quatre sacs de farine, en un jour, presque sans personne. Aucun arbre à moins de 15 m.'],
   [/puits|fontaine|abreuvoir/, 'Donne de l’eau à boire, et pour arroser les champs.'], [/ruche|rucher/, 'Donne de la cire et du miel à la fin de chaque été, s’il y a des fleurs à moins de 30 m.'], [/serre/, 'Abrite les plantes du froid.'], [/epouvantail/, 'Éloigne les oiseaux des champs.'], [/banc/, 'On s’y assoit.'],
   [/pierre_souvenir/, 'En souvenir de quelqu’un de ta famille : la toucher ouvre sa page.'], [/babillard/, 'On y affiche les travaux à faire.'], [/fumoir/, 'Fume le poisson et la viande, pour les garder longtemps.'], [/potager/, 'Des légumes à portée de la maison.'], [/etal|marche/, 'On y vend et on y achète.'], [/pont/, 'Passe au-dessus de l’eau.'],
 ];

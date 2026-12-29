@@ -955,3 +955,46 @@ export function harpe(p: Plan) {
     }
   })];
 }
+
+/** Tapisserie finie, pendue à sa tringle et un peu penchée vers la pièce : on en lit le dessin, comme sur le métier. */
+export function tapisserie(p: Plan) {
+  const { l, h, modele, graine } = p;
+  const [L, y0, H] = [l - 0.14, -h / 2 + 0.045, h - 0.1];
+  const bas = Array.from({ length: 25 }, (_, i) => ({ x: L / 2 - (i / 24) * L, y: y0 + H + 0.012 * Math.sin(i * 1.05 + graine) }));
+  const toile = [{ x: -L / 2, y: y0 }, { x: L / 2, y: y0 }, ...bas];
+  const [fond, bord] = modele ? ['#8a2338', '#24476e'] : ['#24476e', '#8a2338'];
+  return [objetMeuble({ ...p, fiche: { ...p.fiche, hauteur: 0.25 } }, toile, (ctx) => {
+    ombreContact(ctx, toile, 0.05, 0.55);
+    remplir(ctx, toile, p.nuance(p.teinte ?? fond!, 4, 0.05));
+    ctx.save();
+    tracer(ctx, toile);
+    ctx.clip();
+    const my = y0 + H / 2;
+    if (modele) {
+      for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) lys(ctx, -L / 2 + 0.1 + i * 0.145, my + (j - 0.5) * 0.15, 0.04, '#e2b64c', false);
+      const ecu = [...courbe(v([[-0.12, my - 0.13], [-0.12, my + 0.02], [-0.07, my + 0.1], [0, my + 0.14]]), 5), ...courbe(v([[0, my + 0.14], [0.07, my + 0.1], [0.12, my + 0.02], [0.12, my - 0.13]]), 5)];
+      remplir(ctx, ecu, '#24476e');
+      remplir(ctx, v([[-0.16, my + 0.03], [0.16, my - 0.1], [0.16, my - 0.03], [-0.16, my + 0.1]]), '#e2b64c');
+      filet(ctx, ecu, '#f3e3b0', 0.016, true);
+    } else {
+      for (let i = 0; i < 40; i++) fleuron(ctx, (hacher(graine, i) - 0.5) * L, my + (hacher(graine, i, 1) - 0.5) * H, 0.018 + 0.006 * (i % 2), 5, ['#e9b9c0', '#f1dfa4', '#8fb7d8', '#d8705a'][i % 4]!, '#f6f0dc', i);
+      remplir(ctx, v([[-0.018, my], [0.018, my], [0.026, my + H * 0.42], [-0.026, my + H * 0.42]]), '#8f5f38');
+      for (const [u, w, r] of [[0, -0.06, 0.1], [-0.1, -0.02, 0.075], [0.1, -0.02, 0.075]] as const) remplir(ctx, ovale(u, my + w, r, r * 0.86, graine, 0.08, 0, 24), '#3f7a45');
+      for (const [u, w] of [[-0.05, -0.1], [0.05, -0.06], [-0.12, -0.02], [0.12, -0.01], [0, 0]] as const) remplir(ctx, cercle(0.017, u, my + w, 14), '#eb9a33');
+      for (const s of [-1, 1]) oiseau(ctx, s * 0.36, my + 0.03, 0.15, s > 0 ? 0 : Math.PI, '#f3ead2', '#d9b45a', graine);
+    }
+    // Bordure, plis et côtes de la trame.
+    for (const y of [y0 + 0.02, y0 + H - 0.02]) {
+      remplir(ctx, rectangle(0, y, L, 0.04), bord!);
+      for (let i = 0; i < 22; i++) remplir(ctx, ovale(-L / 2 + 0.035 + i * ((L - 0.07) / 21), y, 0.014, 0.011, i, 0, 0, 10), '#e2b64c');
+    }
+    for (const s of [-1, 1]) remplir(ctx, rectangle(s * (L / 2 - 0.02), my, 0.04, H), bord!);
+    for (let i = 1; i < 6; i++) filet(ctx, v([[-L / 2 + (i * L) / 6, y0], [-L / 2 + (i * L) / 6 + 0.01, y0 + H]]), alpha(PALETTE.fondOmbre, 0.16), 0.045);
+    ctx.restore();
+    // Franges, puis la tringle et ses anneaux.
+    for (let i = 0; i < 34; i++) filet(ctx, v([[-L / 2 + 0.02 + (i * (L - 0.04)) / 33, y0 + H - 0.004], [-L / 2 + 0.02 + (i * (L - 0.04)) / 33 + (hacher(graine, i, 3) - 0.5) * 0.012, y0 + H + 0.045]]), '#e2c98c', 0.009);
+    filet(ctx, toile, PALETTE.encre, 0.016, true);
+    latte(ctx, 0, -h / 2 + 0.03, l - 0.02, 0.045, p.nuance('#7a4b2d', 1, 0.08), { graine, usure: 0.1, ep: 0.02 });
+    for (const s of [-1, 1]) boule(ctx, s * (l / 2 - 0.03), -h / 2 + 0.03, 0.028, '#c9a24a', graine);
+  })];
+}

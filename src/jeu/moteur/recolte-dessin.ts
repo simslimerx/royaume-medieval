@@ -4,7 +4,7 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import type { ObjetScene } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
-import { creerAffut, creerFilet, creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
+import { creerAffut, creerFilet, creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCrouteDeSel, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { creerBorne, creerCordeau, creerFanion, creerLierre, creerLimiteCommune, creerPlanche, creerToile } from '../../rendu/familles';
 import { placer } from '../../rendu/volume';
@@ -35,6 +35,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'rocher': return carre(rocherDe(s).rayon * k * 1.15 + 1.6);
     case 'tas': return carre(1.6);
     case 'terre': return carre(Math.max(0.3, k) * 1.25 * 1.15 + 0.35);
+    case 'sel': return carre(k + 0.3);
     case 'baluchon': return carre(1.15);
     case 'hutte': return carre(1.95 * k);
     case 'facon': return carre(Math.max(1.4, Math.hypot(...tailleOuvree(s.type)) / 2 + 0.75));
@@ -103,6 +104,7 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'tas': return creerTasAuSol(s.type, s.part, s.graine);
     // Les racines cassées ne vont qu'à une souche : `fin` vaut 1 là où il y avait un rocher.
     case 'terre': return creerTerreNue(s.graine, { rayon: s.echelle, reste: s.part, ...(s.fin && { racines: false }) });
+    case 'sel': return creerCrouteDeSel(s.graine, s.echelle);
     case 'baluchon': return creerBaluchon(s.graine, s.part);
     case 'hutte': return poser(creerHutte(s.graine, { avancement: s.part, modele: s.modele }), s.angle);
     case 'facon': {

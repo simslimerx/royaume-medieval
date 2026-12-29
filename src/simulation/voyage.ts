@@ -156,7 +156,7 @@ export const garderCheval = (m: Monde, p: Personne): Pick<Personne, 'cheval'> =>
 export const sansCheval = ({ cheval: _cheval, ...p }: Personne): Personne => p;
 /** L'attend-il encore ? Plus dès qu'il repart sans lui, ou qu'il est arrivé. */
 export const chevalAttendu = (m: Monde, p: Personne): boolean => (enRoute(m, p) !== null || auLoin(m, p.cheval!)) && (BESOINS.has(p.activite.genre) || !p.chemin.length);
-const BESOINS: ReadonlySet<Personne['activite']['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire', 's_abriter']);
+const BESOINS: ReadonlySet<Personne['activite']['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire', 's_abriter', 'se_laver']);
 
 /** Ce que l'écran montre d'un voyage. */
 export interface VueVoyage {

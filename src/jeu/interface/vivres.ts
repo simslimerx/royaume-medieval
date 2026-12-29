@@ -5,7 +5,7 @@ import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
 import {
-  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
   lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
 } from './lectures';
 import { CRUCHES } from '../../simulation/donnees/soif';
@@ -175,6 +175,17 @@ export function lignesOutre(etat: EtatJeu, id: string): LigneFiche[] {
 export function ligneSoif(etat: EtatJeu, id: string): LigneFiche[] {
   const j = jaugeDeSoif(etat, id);
   return j ? [{ id: 'soif', nom: id === ID_JOUEUR ? 'Mon eau' : 'Son eau', bouton: 'Voir', detail: 'Sa soif, son outre, et où il boira.'.replace('il', auFeminin(etat, id) ? 'elle' : 'il'), sorte: 'proposee', vers: { soif: id }, avancement: j.part, court: j.mot }] : [];
+}
+/** Son manteau de fourrure : ce qu'il tient encore, ou en faire un. Rien tant qu'il n'y a ni fourrure ni manteau. */
+export function ligneManteau(etat: EtatJeu, id: string): LigneFiche[] {
+  const v = lireManteau(etat, id);
+  if (!v) return [];
+  const part = `Le froid mord ${Math.round(v.froid * 100)} % de moins dehors`;
+  const l = { id: 'manteau', nom: 'Manteau de fourrure' };
+  if (v.jours !== undefined && !v.faisable) return [{ ...l, bouton: '', sorte: 'etat', court: joursDits(v.jours), detail: `${part}. Il tiendra encore ${joursDits(v.jours)}.` }];
+  const r = donnerManteau(etat, id);
+  if (!r.ok) return [{ ...l, bouton: 'Donner', sorte: 'refusee', court: `${v.cout} fourrures`, detail: r.raison }];
+  return [{ ...l, bouton: 'Donner', sorte: 'proposee', court: `${v.cout} fourrures`, detail: `${part}, pendant deux ans. Coûte ${v.cout} fourrures.`, dit: () => (id === ID_JOUEUR ? 'Tu mets ton manteau de fourrure.' : `${auFeminin(etat, id) ? 'Elle' : 'Il'} met son manteau de fourrure.`), ordre: (e) => donnerManteau(e, id) }];
 }
 /** L'eau de quelqu'un. Pour le joueur, aussi de quoi en garder chez soi. */
 export function ficheSoif(etat: EtatJeu, id: string): Fiche | null {

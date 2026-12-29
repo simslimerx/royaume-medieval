@@ -1,23 +1,25 @@
 import type { EntreeCatalogue } from '../../../catalogue/index';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { METIERS } from '../../../donnees/metiers';
-import { type EffetMeuble, MEUBLES } from '../../../donnees/meubles';
+import { D_ATELIER, type EffetMeuble, MEUBLES } from '../../../donnees/meubles';
 import { ficheMobilier } from '../../../donnees/mobilier';
-import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import { type IdRessource, RESSOURCES, estBrute } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair, recetteExterieur, recetteMeuble } from '../../../economie';
 import { SOMMEIL } from '../../../simulation/donnees/besoins';
 import { ABRIS, SANS_METIER } from '../../../simulation/donnees/chantiers';
-import { FEUX, IDS_RECETTES, RECETTES_CUISINE } from '../../../simulation/donnees/cuisine';
+import { CUISINIER, FEUX, IDS_RECETTES, RECETTES_CUISINE } from '../../../simulation/donnees/cuisine';
 import { EAU } from '../../../simulation/donnees/eau';
 import { POULAILLER, RUCHES } from '../../../simulation/donnees/elevage';
 import { ATELIERS, type IdAtelier, RECETTES_FOUR, type RecetteFour } from '../../../simulation/donnees/fours';
 import { FORGE, MEULE_AFFUTER, REPARER_OUTIL } from '../../../simulation/donnees/outils';
-import { AU_FRAIS, FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE } from '../../../simulation/donnees/rangement';
+import { FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, lieuDuType } from '../../../simulation/donnees/rangement';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
+import { LIT_POUR_DEUX } from '../../../simulation/donnees/lignee';
 import { EPOUVANTAIL } from '../../../simulation/donnees/travaux';
 import { accepteIci, capaciteDe, minerauxRanges } from '../../../simulation/stocks';
 import type { EtatJeu } from '../../contrat';
 import { devisObjet, etatCarte } from '../devis';
-import { devisAuMetre } from '../lectures';
+import { devisAuMetre, lireTresor } from '../lectures';
 import { auxNiveaux, offre, offreCle } from '../tiroirs/offre';
 import { usageDe } from '../utilite';
 import { nommerPlutot, vit } from './donnees';
@@ -58,7 +60,7 @@ const un = (metier: keyof typeof METIERS): string => `un ${METIERS[metier].nom}`
 const DONNE: Readonly<Partial<Record<IdRessource, string>>> = { lapis_brut: 'lapis_lazuli', emeraude_brute: 'emeraude', diamant_brut: 'diamant' };
 /** Le joueur peut-il connaître cette ressource ? Comme au catalogue : ni ce que rien ne donne encore, ni ce qui est bien au-dessus de son niveau. */
 export function ressourceConnue(etat: EtatJeu, r: IdRessource): boolean {
-  if (RESSOURCES[r].attend && !minerauxRanges(etat)) return false;
+  if (estBrute(r) && !minerauxRanges(etat)) return false;
   return offreCle(etat, `matiere/${DONNE[r] ?? r.replace(/^minerai_/, '')}`).visible;
 }
 /** Les ressources que ce meuble accepte dans ce pays, et que le joueur connaît. */
@@ -68,8 +70,8 @@ export const ressourcesDe = (etat: EtatJeu, type: string): IdRessource[] =>
 function lireRangement(etat: EtatJeu, type: string): LectureMeuble['rangement'] {
   const c = capaciteDe(type);
   const tresor = MEUBLES[type]?.capacite;
-  // Les pièces ne se rangent pas encore : le dire, plutôt que de promettre.
-  if (tresor && 'or' in tresor) return { phrase: `Prévu pour ${nombre(tresor.or)} pièces. Mais pour l’instant on n’y range rien : ton argent est en sûreté sans lui.`, lignes: [] };
+  // Les pièces s'y comptent toutes seules : rien à porter.
+  if (tresor && 'or' in tresor) return { phrase: `Garde ${nombre(tresor.or)} pièces à l’abri, sans rien à y porter.`, lignes: [] };
   const l = ressourcesDe(etat, type);
   if (!c || !l.length) return { phrase: 'On n’y range rien.', lignes: [] };
   if (l.length === 1) return { phrase: '', lignes: [{ ressource: l[0]!, texte: quantiteEnClair(l[0]!, c.quantite) }] };
@@ -79,7 +81,7 @@ function lireRangement(etat: EtatJeu, type: string): LectureMeuble['rangement'] 
 }
 
 const portee = (e: EffetMeuble): string => (e.rayon === undefined ? '' : `, à ${nombre(e.rayon)} m au plus`);
-/** Ce que change chaque petit avantage. `support` n'a pas encore de règle : on n'en dit rien. */
+/** Ce que change chaque petit avantage. `support` : c'est au modèle, on n'en dit rien. */
 const DITS: Readonly<Record<EffetMeuble['genre'], ((e: EffetMeuble) => string) | null>> = {
   epargne_bois: (e) => `Le feu voisin brûle ${pourCent(e.valeur)} de bois en moins${portee(e)}.`,
   rations: (e) => `Les plats cuits à côté nourrissent ${pourCent(e.valeur)} de plus${portee(e)} du feu.`,
@@ -104,11 +106,11 @@ function direFeu(etat: EtatJeu, type: string): string[] {
 }
 function direAtelier(etat: EtatJeu, type: IdAtelier): string[] {
   const f = ATELIERS[type];
-  const l = (Object.values(RECETTES_FOUR) as RecetteFour[]).filter((r) => r.atelier === type && ressourceConnue(etat, r.produit.ressource) && (Object.keys(r.materiaux) as IdRessource[]).every((x) => ressourceConnue(etat, x)));
+  const l = (Object.values(RECETTES_FOUR) as RecetteFour[]).filter((r) => r.atelier === type && (r.meuble !== undefined || ressourceConnue(etat, r.produit.ressource)) && (Object.keys(r.materiaux) as IdRessource[]).every((x) => ressourceConnue(etat, x)));
   const metiers = [...new Set(l.flatMap((r) => r.metiers))];
   return [
     ...(l.length > 3 ? [`On y fait : ${enumerer(l.map((r) => r.nom.toLowerCase()))}.`]
-      : l.map((r) => `${enumerer((Object.entries(r.materiaux) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q)))} : jusqu’à ${quantiteEnClair(r.produit.ressource, r.produit.quantite)}.`)),
+      : l.map((r) => `${enumerer((Object.entries(r.materiaux) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q)))}${r.chaleur ? ' et du charbon' : ''} : ${r.meuble ? `une ${MEUBLES[r.meuble]!.nom.toLowerCase()}` : `jusqu’à ${quantiteEnClair(r.produit.ressource, r.produit.quantite)}`}.`)),
     ...(metiers.length ? [l.every((r) => r.metierObligatoire) ? `Il faut ${enumerer(metiers.map(un), 'ou')} pour s’en servir.` : `Mieux ou plus vite avec ${enumerer(metiers.map(un), 'ou')}.`] : []),
     ...(f.dedans ? ['À poser dans une pièce couverte.'] : []),
     ...(f.eau ? [`À poser à ${f.eau} m au plus d’un puits ou d’une rive.`] : []),
@@ -118,7 +120,7 @@ function direAtelier(etat: EtatJeu, type: IdAtelier): string[] {
 }
 /** Ce que l'on gagne à y ranger des vivres : l'exemple où cela se voit le mieux. */
 function direGarde(etat: EtatJeu, type: string): string[] {
-  const garde = (r: IdRessource): number => SALE[type]?.[r] ?? RANGEMENT[r]!.durees[AU_FRAIS.includes(type) ? 'frais' : 'meuble'];
+  const garde = (r: IdRessource): number => SALE[type]?.[r] ?? RANGEMENT[r]!.durees[lieuDuType(type)];
   const l = ressourcesDe(etat, type).filter((r) => RANGEMENT[r] && garde(r) > RANGEMENT[r]!.durees.dehors).sort((a, b) => garde(b) / RANGEMENT[b]!.durees.dehors - garde(a) / RANGEMENT[a]!.durees.dehors);
   const f = FOURNEES[type];
   const p = PLAT_AU_GARDE_MANGER;
@@ -126,6 +128,33 @@ function direGarde(etat: EtatJeu, type: string): string[] {
     ...l.slice(0, 2).map((r) => `${RESSOURCES[r].nom} : se garde ${jours(garde(r))}, au lieu de ${jours(RANGEMENT[r]!.durees.dehors)} par terre dehors.`),
     ...(f ? [`On y ${f.quoi === 'frais' ? 'fume la viande et le poisson' : 'sèche les herbes'}, ${f.parFournee} à la fois${f.bois ? `, avec ${quantiteEnClair('bois', f.bois)}` : ''}.`] : []),
     ...(p.types.includes(type) ? [`Un plat déjà cuit s’y garde ${jours(p.heures / 24)}, si le feu est à ${p.rayon} m au plus.`] : []),
+  ];
+}
+const signe = (x: number): string => `${x < 0 ? '−' : '+'}${nombre(Math.abs(Math.round(x * 1000)) / 10)} %`;
+/** Le rôle de ce meuble (`simulation/roles.ts`), avec les chiffres des règles. Rien dans un pays où elles ne sont pas allumées. */
+function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
+  if (vit(etat) && !etat.simulation?.roles) return [];
+  if (dehors) return type === BOIS_SEC.type ? [`Son bois est sec : à moins de ${BOIS_SEC.rayon} m, les feux en brûlent ${pourCent(BOIS_SEC.part)} de moins.`]
+    : type === 'meule_foin' ? [`La pluie n’y entre pas. À découvert, un jour de pluie, le foin se perd ${nombre(FOIN_MOUILLE.fois)} fois plus vite.`]
+    : type === 'tas_pierres' ? [`Les pierres y sont triées : à moins de ${TRIES.tas_pierres.rayon} m, on les taille et on les polit ${pourCent(TRIES.tas_pierres.moins)} plus vite.`]
+    : type === 'tas_sable' ? [`L’argile y reste molle : à moins de ${TRIES.tas_sable.rayon} m, on remplit une meule ou un four de potier ${pourCent(TRIES.tas_sable.moins)} plus vite.`]
+    : type === 'parc_minerai' ? [`Le minerai y est trié : à moins de ${TRIES.parc_minerai.rayon} m, on charge un four ${pourCent(TRIES.parc_minerai.moins)} plus vite.`] : [];
+  const f = MEUBLES[type];
+  if (!f) return [];
+  const [bain, musique] = [BAINS[type], VEILLEE.instruments[type]];
+  const tresor = f.capacite && 'or' in f.capacite ? lireTresor(etat) : null;
+  return [
+    ...(f.categorie === 'lit' ? [((s, r) => `${s === 1 ? 'On y dort bien' : `On y récupère ${pourCent(Math.abs(s - 1))} ${s < 1 ? 'moins' : 'plus'} vite que dans un lit de planches`}${r ? `, et l’on se lève avec ${signe(r)} d’entrain` : ''}.`)(LITS.sommeil[f.niveau - 1]!, LITS.reveil[f.niveau - 1]!)] : []),
+    ...(f.categorie === 'table' ? [`Manger assis devant donne ${signe(TABLE.entrain + TABLE.parNiveau * (f.niveau - 1))} d’entrain à chaque repas. Il faut un siège contre elle.`, ((n) => `${n} personne${n > 1 ? 's' : ''} au plus autour.${n >= TABLE.noces ? ` Assez grande pour des noces : ${signe(TABLE.fete)} d’entrain pour tous.` : ''}`)(Math.max(1, Math.floor((2 * (f.l + f.h)) / TABLE.couvert)))] : []),
+    ...(f.categorie === 'siege' ? [((n) => `${n > 1 ? `${n} personnes s’y assoient` : 'On s’y assoit'} pour manger, s’il touche une table. On s’y repose en même temps.`)(Math.max(1, Math.floor(Math.max(f.l, f.h) / TABLE.assise)))] : []),
+    ...(bain ? [`Tous les ${BAIN.tous} jours, le soir, on s’y lave de soi-même : ${signe(bain.entrain)} d’entrain, et l’on tient ${pourCent(bain.sain - 1)} plus longtemps au froid avant un rhume.`, `Il faut de l’eau à moins de ${BAIN.eau} m, et une demi-bûche au feu de la maison. Froid, il fait moitié moins de bien, et l’hiver on s’en passe.`] : []),
+    ...(f.categorie === 'bureau' ? [`Qui dort dans cette maison apprend son métier ${pourCent(ETUDE.base + ETUDE.parNiveau * (f.niveau - 1))} plus vite. Les enfants y étudient aussi.`] : []),
+    ...(musique ? [`Chaque soir à ${VEILLEE.heure} h : ${signe(musique)} d’entrain pour ceux qui dorment dans cette maison.`] : []),
+    ...((SAISIE.coffres as readonly string[]).includes(type) ? ['Si tu ne rends pas un prêt, le prêteur ne prend rien de ce qui est dedans.'] : []),
+    ...(tresor ? [`Si tu ne rends pas un prêt à temps, le prêteur n’y touche pas. ${tresor.abri ? `En tout, ${nombre(tresor.abri)} pièces sont à l’abri chez toi.` : 'Ce que tu as en plus peut être saisi.'}`] : f.capacite && 'or' in f.capacite ? ['Si tu ne rends pas un prêt à temps, le prêteur n’y touche pas. Ce que tu as en plus peut être saisi.'] : []),
+    ...(f.usage ? [`${f.usage.postes > 1 ? `${f.usage.postes} personnes de plus peuvent` : 'Une personne de plus peut'} aider à cuisiner, à ${CUISINIER.plan} m au plus du feu, quand elles n’ont rien d’autre à faire.`.replace('quand elles n’ont', f.usage.postes > 1 ? 'quand elles n’ont' : 'quand elle n’a')] : []),
+    ...((SEL.types as readonly string[]).includes(type) ? [`Demande du sel : un sac par an garde ${nombre(Math.round(1 / (SEL.parJour * AN)))} quartiers de viande. Sans sel, elle s’y garde bien moins.`] : []),
+    ...(f.niveau >= BEAUTE.niveau ? [`Un beau meuble : chaque sorte ajoute ${nombre(BEAUTE.parSorte)} point d’estime par jour au village (${nombre(BEAUTE.max)} au plus), et fait venir plus de gens.`] : []),
   ];
 }
 function lireEffets(etat: EtatJeu, type: string, dehors: boolean): string[] {
@@ -138,12 +167,13 @@ function lireEffets(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const ruche = dehors ? RUCHES[type] : undefined;
   const miel = (c: Readonly<Partial<Record<IdRessource, number>>>): string => enumerer((Object.entries(c) as [IdRessource, number][]).map(([r, q]) => quantiteEnClair(r, q)));
   return [
-    ...(f?.categorie === 'lit' ? [`Sous un toit, on y récupère ${pourCent(SOMMEIL.lit / SOMMEIL.toit - 1)} plus vite que couché par terre.`, 'Il en faut un par personne à loger.', 'Tous les lits reposent autant : un plus riche est seulement plus beau.'] : []),
+    ...(f?.categorie === 'lit' ? [`Sous un toit, on y récupère ${pourCent(SOMMEIL.lit / SOMMEIL.toit - 1)} plus vite que couché par terre.`, f.l >= LIT_POUR_DEUX ? 'Assez large pour un couple.' : 'Il en faut un par personne à loger.', ...(vit(etat) && !etat.simulation?.roles ? ['Tous les lits reposent autant : un plus riche est seulement plus beau.'] : [])] : []),
+    ...direRole(etat, type, dehors),
     ...(f?.categorie === 'cuisson' ? direFeu(etat, type) : []),
     ...(f?.effets ?? []).flatMap((e) => (cuisine || !DE_CUISINE.has(e.genre) ? DITS[e.genre]?.(e) ?? [] : [])),
     ...(type === 'garde_feu' ? ['Arrête presque toutes les étincelles qui mettraient le feu au toit.'] : []),
     ...(Object.hasOwn(ATELIERS, type) ? direAtelier(etat, type as IdAtelier) : []),
-    ...(FORGE.pieces.some((p) => p.type === type) ? [`À poser à ${FORGE.rayon} m au plus d’un foyer.`] : []),
+    ...(FORGE.pieces.some((p) => p.type === type) && !(type in ATELIERS) ? [`À poser à ${FORGE.rayon} m au plus d’un foyer.`] : []),
     ...direGarde(etat, type),
     ...(abri ? [`${abri.dormeurs > 1 ? `${abri.dormeurs} personnes y dorment` : 'Une seule personne y dort'}.`] : []),
     ...(type === EPOUVANTAIL.type ? [`Protège les champs à ${EPOUVANTAIL.rayon} m autour de lui.`] : []),
@@ -170,6 +200,7 @@ function direQui(type: string, dehors: boolean): string[] {
 }
 function lirePrix(etat: EtatJeu, e: EntreeCatalogue, dehors: boolean): LectureMeuble['prix'] {
   if (!vit(etat)) return { lignes: [], phrases: ['Gratuit ici : tu le poses tout de suite.'] };
+  if (D_ATELIER.has(e.id)) return { lignes: [], phrases: ['Ne se commande pas : elle se tisse au métier à tapisser.'] };
   const la = (n: number): string => `tu en as ${nombre(n)}`;
   if (e.taille?.forme === 'trace') {
     const d = devisAuMetre(etat, { genre: 'trace', type: e.id }, 1);

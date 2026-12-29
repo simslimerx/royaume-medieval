@@ -10,6 +10,7 @@ import {
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
 import { recetteExterieur, recetteMeuble } from '../../src/economie';
+import { PIERRES, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { AIDES } from '../../src/simulation/donnees/metiers';
 import { exterieurs, fichesPresentes, ids, meubles, niveauRequis } from './outils';
 
@@ -82,10 +83,12 @@ describe('les ressources', () => {
   it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
     const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil', 'lin'];
+    // Les minerais, les pierres brutes et le charbon de bois vont aux fours, dont les recettes ont leur table à part.
+    const auFour = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)).concat(Object.values(PIERRES).map((p) => p.brute), 'charbon_bois'));
     // Le fil se vend ; le lin à filer se tisse au métier, dont la recette a sa table à part (chapitre 5, partie A).
-    expect(ressources.filter((r) => !r.attend && !utiles.has(r.id) && !finales.includes(r.id)).map((r) => r.id)).toEqual([]);
-    // Les fourrures viennent de la chasse depuis le chapitre 5. Les dix du chapitre 4 iront aux fours, dont les recettes ont leur table à part : aucune autre n'a le droit d'attendre.
-    expect(ressources.filter((r) => r.attend).map((r) => r.id)).toEqual(['minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon_bois']);
+    expect(ressources.filter((r) => !utiles.has(r.id) && !auFour.has(r.id) && !finales.includes(r.id)).map((r) => r.id)).toEqual([]);
+    // Plus aucune n'attend : toutes se trouvent ou se font.
+    expect(ressources.filter((r) => r.attend).map((r) => r.id)).toEqual([]);
     expect(Object.keys(SORTES_BIJOUX)).toEqual(['lapis_lazuli', 'emeraude', 'diamant']);
   });
 

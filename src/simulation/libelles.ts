@@ -29,7 +29,7 @@ const liste = (ids: string): readonly string[] => ids.split(' ');
 const PARTICULIERS: ReadonlyMap<string, ActionOuvrage> = new Map(([
   // La maçonnerie monte à sa place.
   ['batir', liste('foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee')],
-  ['fabriquer', liste('banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur')],
+  ['fabriquer', liste('banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur banc_polisseur')],
   ['tailler', liste('souche buche billot buste pierre_gravee pierre_souvenir')],
   ['peindre', liste('portrait')],
   ['monter', liste('etal meule_foin meule_charbon meule_briques')],
@@ -58,7 +58,7 @@ export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>)
 }
 
 /** Noms féminins, par leur premier mot. Un essai vérifie que chaque chose du jeu a le sien, ici ou parmi les masculins de l'essai. */
-const FEMININS: ReadonlySet<string> = new Set(('aiguière aire ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
+const FEMININS: ReadonlySet<string> = new Set(('tapisserie aiguière aire ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
   'coutellerie cruche cuisine cuisinière cuve enclume enseigne étagère fontaine fougère galerie grande grille guirlande haie halle harpe horloge huche hure hutte jarre lampe lanterne maie maison mangeoire meule montagne nef palissade ' +
   'paillasse pancarte peau petite pierre plante plaque ramure rangée route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
 const PLURIELS: ReadonlySet<string> = new Set('coquelicots crochets fanions herbes marguerites pichets poteaux roseaux roses sacs tonneaux tournesols tulipes'.split(' '));

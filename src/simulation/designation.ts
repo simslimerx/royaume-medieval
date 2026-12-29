@@ -11,7 +11,7 @@ import { lieuDeSonde } from './montagne';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { ABATTAGE, CUEILLETTE, GLANAGE, HEURES_BUISSON, HEURES_JOURNEE, type IdGlanage, RAMASSAGE, REGARNIR, ROCHER, SOUCHE } from './donnees/travaux';
 import { MINUTES_JOUR, type Monde, nouvelId, remplacer, retirer, ajouterA } from './monde';
-import { type AuPied, idDuPied, piedDe, piedsPres, sourcesDe } from './lieux';
+import { type AuPied, idDuPied, piedDe, piedsPres, selIci, sourcesDe } from './lieux';
 import { preparerNature } from './nature';
 import { fauteDestination } from './travaux';
 
@@ -68,6 +68,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const f = Object.hasOwn(GLANAGE, d.ressource) ? GLANAGE[d.ressource] : undefined;
     if (!f || (!(f.sols as readonly string[]).includes(solEn(carte, x, y)) && !aSaSource(etat, d.ressource, d.point))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
     if (!estDecouvert(etat, x, y)) return { raison: 'Cet endroit n’est pas encore découvert.' };
+    if (d.ressource === 'sel' && !selIci(etat, d.point)) return { raison: 'Il n’y a pas de sel ici : il blanchit la rive par endroits, au bord de la mer.' };
     if (d.exterieurId !== undefined && !piedDe(etat, d)) return { raison: 'Il n’y a rien à ramasser ici.' };
     const reste = resteARamasser(etat, d.ressource, d.point, idDuPied(d));
     if (reste.revient) return { raison: `On a déjà tout ramassé ici : reviens dans ${reste.revient} jour${reste.revient > 1 ? 's' : ''}.`, zone: [{ x, y }] };

@@ -1,6 +1,8 @@
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
-import { quantiteEnClair } from '../economie';
+import { finitionNeuve, quantiteEnClair } from '../economie';
+import { MEUBLES } from '../donnees/meubles';
+import { hacher } from '../rendu/alea';
 import type { EtatJeu } from '../jeu/contrat';
 import { contoursMonde, poseMonde, tailleMeuble } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
@@ -27,6 +29,7 @@ import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { conteneursDe, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { matiereTriee } from './roles';
 import { type Travail, sourceDe } from './travaux';
 
 /**
@@ -296,6 +299,12 @@ function consommer(m: Monde, r: IdRessource, q: number): void {
 
 // ───────────── Le travail ─────────────
 
+/** La matière déjà triée à côté : on charge plus vite. Le minerai au parc, l'argile au tas de sable et d'argile, la pierre au tas de pierres. */
+const trie = (m: Monde, r: RecetteFour, e: Pose): number => {
+  const [x] = entrees(r.materiaux)[0]!;
+  return x.startsWith('minerai_') ? matiereTriee(m, 'parc_minerai', e) : x === 'argile' ? matiereTriee(m, 'tas_sable', e) : x === 'marbre' || x === 'calcaire' ? matiereTriee(m, 'tas_pierres', e) : 0;
+};
+
 const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95 });
 /** Le geste : celui du four, ou celui de l'atelier. */
 const gesteDe = (r: RecetteFour): 'fondre' | 'ouvrager' => (ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre');
@@ -312,7 +321,7 @@ export function travailFour(m: Monde, id: string): Travail | null {
     const transport = aPorter(m, r, f, e);
     return { ...base, genre: 'apporter_materiaux', heures: 0, fait: 0, ensemble: TRAVAUX.apporter_materiaux.ensemble, ...(transport && { transport }) };
   }
-  const heures = f.etape === 'charger' ? r.ouvrage : f.etape === 'cuire' ? visitesDues(m, r, f) * r.visite : r.sortir;
+  const heures = f.etape === 'charger' ? r.ouvrage * (1 - trie(m, r, e)) : f.etape === 'cuire' ? visitesDues(m, r, f) * r.visite : r.sortir;
   if (f.etape === 'cuire' && f.fait >= heures - PETIT) return null;
   // Un feu n'attend pas.
   return { ...base, genre: gesteDe(r), heures, fait: f.fait, ensemble: TRAVAUX[gesteDe(r)].ensemble, ...metierPour(m, cle, r.metiers), ...(f.etape === 'charger' && reserve(m, r, cle)), ...(f.etape === 'cuire' && { presse: true as const }) };
@@ -345,6 +354,13 @@ export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number):
   if (!r.cuisson) {
     // Rien à attendre : la matière est devenue l'ouvrage.
     const q = sortie(m, r, { ...f, ...(main !== undefined && { main }) });
+    if (r.meuble) {
+      changerFournee(m, { ...f, apporte: {} });
+      vider(m, fourneeDe(m, f.id)!, e);
+      rangerNeuf(m, r.meuble, e, qui?.metiers[r.metiers[0]!] ?? 0.7);
+      encoreUne(m, f);
+      return true;
+    }
     noter(m, 'fabrique', r.produit.ressource, q);
     vider(m, { ...f, apporte: { [r.produit.ressource]: q } }, e);
     encoreUne(m, f);
@@ -354,6 +370,10 @@ export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number):
   return true;
 }
 
+/** Un meuble sorti d'un atelier de la maison : il attend sous ce toit, parmi les meubles en réserve. */
+function rangerNeuf(m: Monde, type: string, e: Pose, qualite: number): void {
+  m.sim.ranges = [...(m.sim.ranges ?? []), { id: nouvelId(m, 'occasion'), type, modele: Math.floor(hacher(m.etat.carte!.graine, m.sim.pas, 0, 6501) * MEUBLES[type]!.modeles.length), graine: Math.floor(hacher(m.etat.carte!.graine, m.sim.pas, 1, 6501) * 1e6), finition: finitionNeuve(type), qualite: Math.max(0.5, Math.min(1, qualite)), maisonId: e.maisonId!, depuis: m.sim.pas }];
+}
 /** Ce que donnent les bêtes, dès qu'on a un enclos. */
 const DES_BETES: Readonly<Partial<Record<IdRessource, string>>> = {
   plumes: 'les oies en donnent chaque été, et le marchand en apporte de temps en temps', laine: 'les moutons en donnent au printemps, et le marchand en apporte de temps en temps',
@@ -462,7 +482,7 @@ function malPlace(m: Monde, e: Pose): string | null {
   if (a.roue && !roueDansLEau(m, e, a.roue)) return `La roue de ton moulin ne touche pas l’eau : pose-le au bord d’une rivière ou d’un canal, la roue du côté de l’eau.`;
   if (a.roue && m.climat.gel > GEL) return 'L’eau est gelée : la roue ne tourne plus jusqu’au redoux.';
   if (a.vent && arbrePres(m, e, a.vent)) return `Un arbre prend le vent de ton moulin : coupe ceux qui sont à moins de ${a.vent} m, ou pose-le ailleurs.`;
-  if (a.feu && !presDuFeu(m, e, a.feu)) return `${majuscule(a.ton)} est trop loin d’un feu pour fondre le suif : pose-le à moins de ${a.feu} m d’un foyer.`;
+  if (a.feu && !presDuFeu(m, e, a.feu)) return `${majuscule(a.ton)} est trop loin d’un feu ${a.raisonDuFeu ?? ''} : pose-le à moins de ${a.feu} m d’un foyer.`;
   return null;
 }
 function refusDeLancer(m: Monde, e: Pose, r: RecetteFour): string | null {
@@ -586,7 +606,7 @@ export interface CombustibleFour {
   /** « 3 paniers de charbon de bois, ou 2 paniers de charbon de la mine » : ce qu'il reste à y mettre. Vide : c'est bon. */
   phrase: string;
 }
-export interface ProduitFour { ressource: IdRessource; nom: string; quantite: number }
+export interface ProduitFour { ressource: IdRessource; nom: string; quantite: number; /** C'est un meuble tout fait, et non une matière. */ meuble?: string }
 export interface VueFournee {
   id: string;
   recette: string;
@@ -672,7 +692,7 @@ function combustibleVu(m: Monde, r: RecetteFour, dedans: Contenu): { combustible
   const reste = Math.max(0, r.chaleur - chaleurDe(dedans));
   return { combustible: { dedans: chaleurDe(dedans), voulu: r.chaleur, enReserve: COMBUSTIBLES.reduce((s, x) => s + enReserve(m, x) * CHALEUR[x], 0), phrase: reste > PETIT ? direCombustible(reste) : '' } };
 }
-const produitVu = (r: RecetteFour, q: number): ProduitFour => ({ ressource: r.produit.ressource, nom: RESSOURCES[r.produit.ressource].nom, quantite: q });
+const produitVu = (r: RecetteFour, q: number): ProduitFour => ({ ressource: r.produit.ressource, nom: r.meuble ? MEUBLES[r.meuble]!.nom : RESSOURCES[r.produit.ressource].nom, quantite: q, ...(r.meuble && { meuble: r.meuble }) });
 const duree = (h: number): string => { const n = Math.max(1, Math.ceil(h - PETIT)); return n < 24 ? `${n} heure${n > 1 ? 's' : ''}` : n < 36 ? 'un jour' : `${Math.round(n / 24)} jours`; };
 /** Comme si elle finissait bien, menée par qui l'a allumée, ou par le plus habile de ceux qu'on a. */
 function attendue(m: Monde, r: RecetteFour, f?: Fournee): number {
@@ -702,7 +722,7 @@ function vueFournee(m: Monde, f: Fournee, r: RecetteFour): VueFournee {
   return {
     id: f.id, recette: f.recette, nom: r.nom, etape: f.etape, priorite: f.priorite, encore: f.encore ?? 0,
     matieres: f.etape === 'charger' ? lignes(m, r, f.apporte) : [], ...(f.etape === 'charger' && combustibleVu(m, r, f.apporte)),
-    avancement: Math.max(0, Math.min(1, f.etape === 'cuire' ? auFeu / r.cuisson : f.etape === 'prete' ? f.fait / (r.sortir || 1) : pleine ? f.fait / r.ouvrage : 1 - manque / voulu)),
+    avancement: Math.max(0, Math.min(1, f.etape === 'cuire' ? auFeu / r.cuisson : f.etape === 'prete' ? f.fait / (r.sortir || 1) : pleine ? f.fait / (t?.heures || r.ouvrage) : 1 - manque / voulu)),
     ...(f.etape === 'cuire' && { heures: reste }), sort: produitVu(r, pret), ...(qui !== undefined && { personneId: qui }), phrase, ...(raison && { raison }), annulable: f.etape === 'charger',
   };
 }

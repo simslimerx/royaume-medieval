@@ -116,6 +116,7 @@ export * from './facades/chasse';
 export * from './facades/entrepots';
 export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
 export * from './facades/meteo';
+export * from './facades/roles';
 export { lireEntrepot, lireEntrepots, promisA } from './lectures';
 export * from './facades/familles';
 export * from './facades/prets';

@@ -60,7 +60,7 @@ describe('les tables', () => {
       const k = r.produit.quantite / prix.produit;
       expect(Object.fromEntries(Object.entries(prix.materiaux).map(([x, q]) => [x, q! * k])), id).toEqual(r.materiaux);
     }
-    expect(IDS_RECETTES_FOUR.slice(-8)).toEqual([...NEUVES]);
+    expect(IDS_RECETTES_FOUR.filter((id) => (NEUVES as readonly string[]).includes(id))).toEqual([...NEUVES]);
   });
   it('aucune richesse gratuite : ce qui s’ajoute à la matière est le travail', () => {
     const valeur = (c: Contenu): number => (Object.entries(c) as [IdRessource, number][]).reduce((s, [r, q]) => s + q * coutRessource(r), 0);

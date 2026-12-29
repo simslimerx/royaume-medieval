@@ -7,8 +7,9 @@ import { peupler } from '../../src/jeu/interface/morceaux';
 import { brancherCarte, deserialiser, nouvellePartieCarte, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
 
-// La météo n'est jamais allumée ici : elle change ces parties, et c'est voulu. Elle a ses propres essais (`meteo.test.ts`).
-vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<object>()), METEO_BRANCHEE: false }));
+// La météo et le rôle des meubles ne sont jamais allumés ici : ils changent ces parties, et c'est voulu. Ils ont leurs propres essais (`meteo.test.ts`, `roles.test.ts`).
+// Sans eux, ces empreintes, faites avant, n'ont pas bougé : c'est la preuve qu'un pays où ils sont éteints se joue comme avant.
+vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<object>()), METEO_BRANCHEE: false, ROLES_BRANCHES: false }));
 
 /**
  * Une partie où personne ne chasse est STRICTEMENT celle d'avant la chasse. Les empreintes de `chasse-identite.json`, une par jour, ont été calculées avec le code du commit

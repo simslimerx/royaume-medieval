@@ -40,10 +40,12 @@ describe('le petit « i » d’un meuble', () => {
     expect(g.phrase).toBe('40 en tout, au choix ou mélangés :');
     expect(g.lignes.map((x) => x.ressource)).toEqual(expect.arrayContaining(['poisson', 'oeufs', 'pain', 'miel']));
     expect(dehors('meule_foin').rangement.lignes.map((x) => x.texte)).toEqual(['bottes de fourrage', 'bottes de paille']);
-    for (const id of ['lit_bois', 'chaise', 'coffre']) expect(meuble(id).rangement).toEqual({ phrase: 'On n’y range rien.', lignes: [] });
+    expect(meuble('coffre').rangement).toMatchObject({ phrase: '24 en tout, au choix ou mélangés :', lignes: expect.arrayContaining([{ ressource: 'tissu', texte: 'coupons de tissu' }]) });
+    for (const id of ['lit_bois', 'chaise']) expect(meuble(id).rangement).toEqual({ phrase: 'On n’y range rien.', lignes: [] });
   });
-  it('un coffre à trésor annonce ses pièces, sans promettre ce que les règles ne font pas', () => {
-    expect(meuble('bourse_cuir').rangement).toMatchObject({ phrase: expect.stringMatching(/^Prévu pour 150 pièces\. .*rien/), lignes: [] });
+  it('un coffre à trésor annonce ses pièces, et de qui il les garde', () => {
+    expect(meuble('bourse_cuir').rangement).toMatchObject({ phrase: 'Garde 150 pièces à l’abri, sans rien à y porter.', lignes: [] });
+    expect(meuble('bourse_cuir').effets.join(' ')).toMatch(/prêteur/);
   });
   it('un feu garde ses bûches, chauffe et cuit ; un four cuit plus de plats qu’un foyer', () => {
     expect(meuble('foyer').rangement.lignes).toEqual([{ ressource: 'bois', texte: '8 bûches' }]);

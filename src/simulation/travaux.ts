@@ -45,7 +45,7 @@ import { OUTIL_DU_GESTE } from './donnees/outils';
 import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
 import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
-import { acheverSonde, tailleEnCours, taillerPierre } from './montagne';
+import { acheverSonde, heuresDeTaille, tailleEnCours, taillerPierre } from './montagne';
 import { logementDe } from './roche';
 import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
 import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
@@ -543,7 +543,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'q': { const o = lireSciage(cle); return o ? sciageOrdonne(m, cle, o) : sciage(m); }
     case 'z': { const b = beteDe(m.sim, id); return b && (aRamener(m, b) || m.sim.personnes.some((p) => p.id === b.meneur && p.activite.cle === cle)) ? { cle, genre: 'soigner', priorite: 2, x: b.x, y: b.y, portee: 1.5, heures: 0, fait: 0, ensemble: 1 } : null; }
     case 'h': return equipement(m);
-    case 'k': { const t = tailleEnCours(m); return t && { cle: 'k:1', genre: 'tailler', priorite: 2, x: t.x, y: t.y, portee: 1.6, heures: TAILLE.heures, fait: t.fait, ensemble: 1, metier: 'tailleur_pierre', niveau: 3 }; }
+    case 'k': { const t = tailleEnCours(m); return t && { cle: 'k:1', genre: 'tailler', priorite: 2, x: t.x, y: t.y, portee: 1.6, heures: heuresDeTaille(m, t), fait: t.fait, ensemble: 1, metier: 'tailleur_pierre', niveau: 3 }; }
     case 'y': return travailLegende(m);
     case 'v': return affichage(m, id);
     case 'u': return travailCuisine(m, id);

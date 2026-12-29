@@ -49,7 +49,8 @@ describe('ce qu’une case garde', () => {
     expect(phraseSansPlace(e, e.simulation!.stocks, 'bois')).toMatch(/bûcher/);
     expect(phraseSansPlace(e, e.simulation!.stocks, 'pierre')).toMatch(/tas de pierres/);
     expect(phraseSansPlace(e, e.simulation!.stocks, 'paille')).toMatch(/meule de foin/);
-    expect(phraseSansPlace(e, e.simulation!.stocks, 'fourrures')).toMatch(/aire de dépôt/);
+    expect(phraseSansPlace(e, e.simulation!.stocks, 'fourrures')).toMatch(/coffre/);
+    expect(phraseSansPlace(e, e.simulation!.stocks, 'tuiles')).toMatch(/aire de dépôt/);
   });
   it('le petit « i » compte par case, et la notice dit le reste', () => {
     const e = depart();

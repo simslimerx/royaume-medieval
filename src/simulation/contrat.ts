@@ -26,6 +26,7 @@ import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 import type { Entrepot } from './entrepots-etat';
 import type { EtatMeteo } from './meteo-etat';
+import type { EtatRoles } from './roles-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -48,7 +49,7 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -69,6 +70,8 @@ export interface Activite {
   /** Pour `manger` : ce qu'on a pris en main pour ce repas, et s'il sera cuit (au feu `meubleId`). */
   repas?: Contenu;
   cuit?: true;
+  /** Pour `manger` : le siège où il va s'asseoir, ou s'est assis, devant une table (`roles.ts`). */
+  siege?: string;
   /** Heures qui restent à cette occupation, si elle a une durée. */
   reste?: number;
   /** Oisif parce qu'on l'a envoyé là : il y reste un moment (`reste`) avant de reprendre ses ordres. */
@@ -887,6 +890,8 @@ export interface Simulation {
   chasse?: EtatChasse;
   /** RÉGLAGE (`activerMeteo`). Présent : pluie, orage, vent, neige et gelée, annoncés la veille (`meteo-etat.ts`). */
   meteo?: EtatMeteo;
+  /** RÉGLAGE (`activerRoles`). Présent : chaque meuble a son rôle (`roles-etat.ts`). */
+  roles?: EtatRoles;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
   entrepots?: readonly Entrepot[] | undefined;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */

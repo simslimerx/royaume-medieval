@@ -150,10 +150,11 @@ export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche:
   switch (a.genre) {
     case 'travailler': return travail === 'batir' && chantier ? gesteDuChantier(chantier) : travail ? (Object.hasOwn(POSES, travail) ? (travail as PoseDessin) : GESTES[travail]) : 'debout';
     case 'porter': return 'pousser';
-    case 'manger': return 'manger_debout';
+    case 'manger': return a.siege !== undefined ? 'manger' : 'manger_debout';
     case 'dormir': return a.meubleId && !a.meubleId.startsWith('objet') ? 'dormir_lit' : 'dormir';
     case 'se_chauffer': return 'chauffer';
     case 'souffler': return 'assis_sol';
+    case 'se_laver': return 'laver';
     // À son outre, à genoux au bord de l'eau, ou un gobelet en main : à la cruche, au tonneau, au puits (`boitA`).
     case 'boire': return a.de === 'outre' ? 'boire_outre' : a.de === 'eau' ? 'boire_rive' : 'boire';
     default: return p.besoins.froid > 0.6 && froid > 0.3 ? 'grelotter' : p.passage ? 'ouvrir_porte' : 'attendre';
@@ -183,7 +184,7 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
   if (t?.genre === 'ouvrager') {
     const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));
-    return f?.recette === 'fil' || f?.recette.startsWith('tissu') ? 'tisser' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
+    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette === 'tapisserie' ? 'tisser' : f?.recette === 'clous' ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
   }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }

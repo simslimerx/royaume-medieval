@@ -66,6 +66,8 @@ import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
+import { abordDuSiege, allerAuBain, etudeDe, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain } from './roles';
+import { BAIN } from './donnees/roles';
 import { aFaireDedans, attendreDedans, coutBoueux, effetsDuTemps, effetsVus, froidMouille, fuirLOrage, ouvrageDehors } from './meteo';
 import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
 
@@ -168,11 +170,11 @@ function subir(m: Monde, p: Personne): Personne {
   const nuit = faitNuit(m.heure);
   // Une hutte : à peine mieux que dehors.
   const abri = dort && !maison && !roche && p.activite.meubleId ? ABRIS[faitDe(m.etat, p.activite.meubleId)?.type ?? ''] : undefined;
-  const sommeil = !dort ? SOMMEIL.eveil : !maison && !roche ? -(abri?.sommeil ?? SOMMEIL.dehors) : p.activite.meubleId ? -SOMMEIL.lit : -SOMMEIL.toit;
+  const sommeil = !dort ? SOMMEIL.eveil : !maison && !roche ? -(abri?.sommeil ?? SOMMEIL.dehors) : p.activite.meubleId ? -SOMMEIL.lit * sommeilDuLit(m, p.activite.meubleId) : -SOMMEIL.toit;
   // Le feu de camp : on s'y chauffe un peu.
   const camp = !maison && !roche && genre === 'se_chauffer' && etape === 'faire' ? stockDe(m, p.activite.de) : undefined;
   if (camp) bruler(m, camp, FEU.bois * DT);
-  const repos = dort ? REPOS.sommeil : p.chemin.length ? REPOS.marche : etape !== 'faire' ? REPOS.calme : genre === 'travailler' || genre === 'vaquer' ? REPOS.travail : genre === 'souffler' ? REPOS.pause : REPOS.calme;
+  const repos = dort ? REPOS.sommeil : p.chemin.length ? REPOS.marche : etape !== 'faire' ? REPOS.calme : genre === 'travailler' || genre === 'vaquer' ? REPOS.travail : genre === 'souffler' || genre === 'se_laver' || p.activite.siege !== undefined ? REPOS.pause : REPOS.calme;
   const doux = f < FROIDEUR_FEU && (!!maison || !!roche || dessous || !nuit || f < FROID.saisons.printemps + 0.01);
   const froid = doux ? FROID.doux : maison ? froidDedans(m, p, f, f >= FROIDEUR_FEU ? chauffer(m, maison.id) : 0) : roche ? ((c) => (c ? FROID.feu * c : f * FROID.toit * DEMEURE.froid))(f >= FROIDEUR_FEU ? chauffer(m, roche.id) : 0) : dessous ? f * FROID.toit * DEMEURE.froid : camp ? FROID.feu * FEU_DEHORS : f * (nuit ? FROID.nuit : FROID.jour) * (abri?.froid ?? 1);
   const b = p.besoins;
@@ -180,7 +182,7 @@ function subir(m: Monde, p: Personne): Personne {
   const besoins = {
     faim: borner(b.faim + (FAIM_PAR_RATION / 24) * (p.vie?.faim ?? 1) * DT),
     sommeil: borner(b.sommeil + sommeil * DT),
-    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * DT),
+    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - manteauDe(m, p.id) : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
     ...(m.sim.soif && { soif: borner(monterLaSoif(m, p)) }),
   };
@@ -393,7 +395,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   const dormirIci = tard && (!versSonFeu || sommeil >= SEUILS.sommeil);
   // Il rentre manger de très loin : il dort et boit en chemin.
   if (genre === 'manger' && rentreManger(m, p)) return dormirIci ? coucher(m, p) : faim >= SEUILS.faim && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : m.sim.soif ? allerBoire(m, p, true, SOIF.retour) : null;
-  if (genre === 'manger' || genre === 'boire') return null;
+  if (genre === 'manger' || genre === 'boire' || genre === 'se_laver') return null;
   const heureDeRepas = REPAS.some(([a, b]) => m.heure >= a && m.heure < b);
   if (genre === 'dormir') {
     const force = !!ordre && p.activite.ordre === ordre.id;
@@ -411,7 +413,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   const envoye = promene(p) || p.voyage !== undefined;
   const eau = m.sim.soif ? allerBoire(m, p, envoye) : null;
   if (eau) return eau;
-  if (dormirIci) return coucher(m, p);
+  if (dormirIci) return (nuit && !ordre && !envoye && m.sim.roles ? allerAuBain(m, p) : null) ?? coucher(m, p);
   const chez = sansBesoins(m.sim, p) ? null : rentrerATemps(m, p);
   if (chez) return chez;
   if (versSonFeu && genre !== 'se_chauffer' && (tard || froid >= SEUILS.froidPasse)) return versSonFeu;
@@ -535,6 +537,7 @@ function ouSeServir(m: Monde, p: Personne): But | null {
   const { genre, etape, de, vers } = p.activite;
   if (genre === 'boire') return p.activite.lieu ?? null;
   if (genre !== 'manger' && genre !== 'porter') return null;
+  if (p.activite.siege !== undefined) return abordDuSiege(m, p.activite.siege);
   const s = stockDe(m, etape === 'livrer' ? vers : de);
   if (s) return genre === 'manger' && etape === 'livrer' ? { x: s.x, y: s.y, portee: 1.8 } : abordStock(m.etat, s);
   const c = genre === 'porter' && etape === 'livrer' ? m.sim.chantiers.find((x) => x.id === vers) : undefined;
@@ -632,10 +635,11 @@ const renoncer = (m: Monde, p: Personne, cle: string, motif: Motif = 'murs'): Pe
 
 function manger(m: Monde, p: Personne): Personne {
   const a = p.activite;
+  if (a.siege !== undefined && a.etape !== 'faire') return sAttabler(m, p, rejoindre);
   if (a.etape === 'faire') return a.reste! > DT ? { ...p, activite: { ...a, reste: a.reste! - DT } } : { ...p, activite: OISIF };
   if (estPlat(a.de)) {
     const q = mangerAuPlat(m, p, (x, but) => rejoindre(m, x, but));
-    return q === 'impossible' ? renoncer(m, p, a.de!) : (q ?? { ...p, activite: OISIF, chemin: [] });
+    return q === 'impossible' ? renoncer(m, p, a.de!) : q ? passerATable(m, q) : { ...p, activite: OISIF, chemin: [] };
   }
   // Venu prendre des vivres avant de partir, il ne se met à table que s'il a un peu faim.
   const besoin = p.voyage?.vivres && p.besoins.faim < SEUILS.repas ? 0 : Math.min(RATIONS_MAX_REPAS, p.besoins.faim / FAIM_PAR_RATION);
@@ -705,7 +709,7 @@ function avaler(m: Monde, p: Personne, plat: Contenu, cuit: boolean): Personne {
     activite: { ...a, etape: 'faire', ...(cuit && { cuit: true as const }), reste: DUREE_REPAS + (cuit ? CUISINE.duree : 0) },
   };
   const nourri = m.sim.soif ? boireATable(m, mangeur, verre > 0) : mangeur;
-  return m.sim.cuisine ? apresRepas(m, nourri, mange, cuit, a.vers) : nourri;
+  return passerATable(m, m.sim.cuisine ? apresRepas(m, nourri, mange, cuit, a.vers) : nourri);
 }
 
 function seRendre(m: Monde, p: Personne, cle: string): Personne {
@@ -813,7 +817,7 @@ function travailler(m: Monde, p: Personne): Personne {
   const connu = p.metiers[metier] !== undefined;
   const h = habilete(p, t);
   // On ne devient pas menuisier en clouant une planche : seul un métier déjà connu, ou un travail de la terre, s'apprend ainsi.
-  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier', 'ouvrager', 'recolter_ruche'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier)) } : p.metiers;
+  const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier', 'ouvrager', 'recolter_ruche'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier) * (1 + etudeDe(m, p))) } : p.metiers;
   const legende = sorte && m.sim.legendes ? outilLegende(m, p, t.genre) : null;
   const efficacite = m.sim.outils ? vitesseOutil(m, vrai, t) : legende ? OUTILS.fer.efficacite * legende.vitesse : sorte ? OUTILS[sorte].efficacite : 1;
   if (vrai) {
@@ -1066,7 +1070,7 @@ function chercher(m: Monde, p: Personne): Personne {
 }
 
 /** Occupations dictées par un besoin : un ordre attend qu'elles finissent. */
-const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire', 's_abriter']);
+const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire', 's_abriter', 'se_laver']);
 /** Un ouvrage à faire sous un toit, pendant l'orage ; null : il n'y en a pas pour lui. */
 const dedans = (m: Monde, p: Personne) => (): Activite | null => { const t = estVide(p.porte) ? choisirTravail(m, p, aFaireDedans(m)) : null; return t && debuter(t); };
 
@@ -1151,7 +1155,7 @@ export function vivre(m: Monde, i: number): boolean {
   const attend = p.mene && p.activite.etape === 'livrer' && chargeDe(p.porte) > CAPACITE_PORTAGE && Math.max(p.besoins.faim, p.besoins.froid, p.besoins.sommeil) < 0.93;
   const voulu = attend ? null : decider(m, p) ?? (m.sim.meteo && !vaPuiser(m, p) ? fuirLOrage(m, p, dedans(m, p)) : null);
   // Le matin, un regard au miroir met de bonne humeur.
-  if (voulu && p.activite.genre === 'dormir' && p.activite.etape === 'faire' && voulu.genre !== 'dormir' && m.heure < 12 && p.besoins.sommeil < SEUILS.reveil + 0.05 && p.etage === undefined) p = { ...p, moral: borner(p.moral + effetIci(m.etat, 'entrain_reveil', p, maisonOu(m, p)?.id ?? demeureEn(m.etat, p)?.id ?? null)) };
+  if (voulu && p.activite.genre === 'dormir' && p.activite.etape === 'faire' && voulu.genre !== 'dormir' && m.heure < 12 && p.besoins.sommeil < SEUILS.reveil + 0.05 && p.etage === undefined) p = { ...p, moral: borner(p.moral + reveilDuLit(m, p.activite.meubleId) + effetIci(m.etat, 'entrain_reveil', p, maisonOu(m, p)?.id ?? demeureEn(m.etat, p)?.id ?? null)) };
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (promene(p) || p.activite.halte) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
@@ -1208,6 +1212,11 @@ export function vivre(m: Monde, i: number): boolean {
       break;
     }
     case 'boire': p = boireLEau(m, p, rejoindre); break;
+    case 'se_laver':
+      if (a.etape !== 'faire') p = seRendre(m, p, `n:${a.meubleId ?? ''}`);
+      else if ((a.reste ?? BAIN.duree) > DT) p = { ...p, activite: { ...a, reste: (a.reste ?? BAIN.duree) - DT } };
+      else p = { ...sortirDuBain(m, p), activite: OISIF };
+      break;
     case 'souffler': break;
   }
   p = tenirPorte(m, p.mene ? p : sePlacer(m, p, i));

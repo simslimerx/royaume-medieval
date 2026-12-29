@@ -9,6 +9,7 @@ import { babillardDe, embaucher } from './embauche';
 import { SOMMEIL } from './donnees/besoins';
 import { beteDeTrait } from './attelage';
 import { outilLibre } from './outils';
+import { aiderEnCuisine } from './cuisine';
 import { TRAVAUX } from './donnees/travaux';
 import { VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
@@ -183,7 +184,13 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : remplirFauteDeMieux(m, p)));
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p)));
+/** Rien ne l'appelle ailleurs : il donne la main à qui cuisine, s'il y a une place au plan de travail. */
+function aideAuFourneau(m: Monde, p: Personne): Travail | null {
+  const cle = p.autonome ? aiderEnCuisine(m, p) : null;
+  const t = cle && !estInaccessible(m, cle) ? travailDe(m, cle) : null;
+  return t && !raisonBlocage(m, t, p.id) ? t : null;
+}
 /** Prêté à une famille (`familles-marche.ts`) : jusqu'à son retour, il est à elle. Ni consigne, ni avis, ni tas à porter ; un ordre direct du joueur passe encore. */
 export const estPrete = (m: Monde, p: Personne): boolean => { const b = m.sim.familles?.village?.bras; return b?.etape === 'la' && b.personne === p.id; };
 /** Un enfant hors de ses heures d'aide : `lePlusUtile` le sait, les tournées des entrepôts doivent le savoir aussi. */

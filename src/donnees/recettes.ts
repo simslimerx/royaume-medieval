@@ -322,6 +322,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   bois_cerf: { materiaux: { peaux: 1, planches: 2, clous: 1 }, jours: 1.5, metier: 'tanneur' },
   hure_sanglier: { materiaux: { peaux: 2, planches: 2, clous: 1 }, jours: 2, metier: 'tanneur' },
   peau_loup: { materiaux: { fourrures: 5, sel: 1 }, jours: 2.5, metier: 'tanneur' },
+  // Ce que prend le métier à tapisser (`RECETTES_FOUR.tapisserie`), pour dire ce qu'elle vaut.
+  tapisserie: { materiaux: { fil: 10, teinture: 2 }, jours: 6, metier: 'tapissier' },
   peau_ours: { materiaux: { fourrures: 7, sel: 2 }, jours: 3, metier: 'tanneur' },
   cage_oiseau: { materiaux: { cuivre: 2, planches: 2, osier: 2 }, jours: 1.5, metier: 'forgeron' },
   instrument: { materiaux: { planches: 4, tissu: 1, plumes: 1, cire: 1 }, jours: 7, metier: 'menuisier' },
@@ -557,6 +559,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   mangeoire: { par: 'objet', materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   cuve_tanneur: { par: 'objet', materiaux: { planches: 12, fer: 2 }, jours: 2, metier: 'menuisier' },
   four_banal: { par: 'objet', materiaux: { pierre: 18, briques: 14, chaux: 4 }, jours: 5, metier: 'macon' },
+  banc_polisseur: { par: 'objet', materiaux: { pierre_taillee: 6, planches: 8, fer: 2 }, jours: 3, metier: 'tailleur_pierre' },
   four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
   moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },
   moulin_vent: { par: 'objet', materiaux: { pierre: 40, planches: 60, clous: 12, fer: 6, tissu: 10 }, jours: 26, metier: 'charpentier' },

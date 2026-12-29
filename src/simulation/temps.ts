@@ -34,6 +34,7 @@ import { tenirFamilles } from './familles';
 import { tenirPrets } from './prets';
 import { finirLaPromenade, tenirLignee } from './lignee';
 import { passerMeteo } from './meteo';
+import { saler, tenirRoles } from './roles';
 import { vieillirSentiers } from './sentiers';
 import { comblerLesBetes } from './triche';
 import { betesSansBesoins } from './triche-etat';
@@ -108,6 +109,7 @@ function unPas(m: Monde): void {
   passerNature(m);
   if (m.sim.fours) tenirFours(m);
   if (m.sim.elevage) tenirElevage(m);
+  if (m.sim.roles) tenirRoles(m);
   if (m.sim.richesse) tenirRichesse(m);
   if (m.sim.sentiers && Math.floor(m.heure) === HEURE_SENTIERS) vieillirSentiers(m);
   if (!m.sim.seulement) {
@@ -133,6 +135,7 @@ function unPas(m: Monde): void {
   // Cultures allumées : chaque denrée se garde selon l'endroit où elle est, le frais compris.
   if (m.sim.cuisine) conserver(m);
   else gater(m);
+  if (m.sim.roles) saler(m);
   repousser(m);
 }
 
