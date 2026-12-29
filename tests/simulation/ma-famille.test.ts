@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { ALIX, faireNaitre, jusqua, maries as seMarier, plait, unFoyer, uneFamille, vieillir } from '../../src/jeu/banc/domaine';
+import { unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -172,6 +173,69 @@ describe('B3, la cour et les noces', () => {
     expect(S.lirePromis(x, id)!.qui).toMatch(/par lettre/);
     expect(S.gens(x).some((g) => g.id === id)).toBe(true);
     x = jusqua(x, (y) => !y.simulation!.lignee!.invite, 24 * 6);
+  }, 60_000);
+});
+
+describe('B3, avec quelqu’un d’une famille ou venu par lettre', () => {
+  const pieces = (e: EtatJeu): number => e.simulation!.pieces + e.simulation!.familles!.familles.reduce((s, f) => s + f.bourse, 0);
+  /** Un village d'une famille dont l'aînée a vingt ans, et de quoi se marier. */
+  const village = unefois(() => {
+    let e = unVillage(1);
+    const s = e.simulation!;
+    const f = s.familles!.familles[0]!;
+    const aine: S.Membre = { id: `${f.id}/9`, nom: 'Mahaut', sexe: 'femme', ne: s.pas - Math.round(20.4 * AN), parents: [f.membres[0]!.id] };
+    const h = e.maisons.find((x) => x.id !== f.terre?.maisonId)!;
+    const lit = e.meubles.find((m) => m.maisonId === h.id && m.type === 'paillasse')!;
+    e = { ...e, meubles: e.meubles.map((m) => (m.id === lit.id ? { ...m, type: 'grande_paillasse', x: m.x + 0.35 } : m)) };
+    e = avecSim(e, { faits: s.faits!.map((x) => (x.id === lit.id ? { ...x, type: 'grande_paillasse' } : x)), familles: { ...s.familles!, familles: s.familles!.familles.map((x) => ({ ...x, bourse: 600, membres: [x.membres[0]!, aine, ...x.membres.slice(1)] })), village: { ...s.familles!.village!, estime: 60 } } });
+    e = avecSim(e, { stocks: [...e.simulation!.stocks, { id: 'sol-901', genre: 'sol', x: moi(e).x + 1, y: moi(e).y, contenu: { pain: 900 }, baluchon: true }] });
+    return S.avancer(e, (((33 - e.horloge.heure) % 24) + 24) % 24);
+  });
+  const id = (e: EtatJeu): string => `${e.simulation!.familles!.familles[0]!.id}/9`;
+  it('la famille doit t’estimer ; la dot passe de sa bourse à la tienne, à la pièce près, et elle vient vivre chez toi avec son visage', () => {
+    const e = village();
+    const q = id(e);
+    expect(S.lirePromis(e, q)!.qui).toMatch(/^Fille des /);
+    const aime = (x: EtatJeu): EtatJeu => avecSim(x, { lignee: { enfants: [], nes: 0, livre: [], cours: { [q]: { barre: 95, maj: x.simulation!.pas } } } });
+    const mal = aime(avecSim(e, { familles: { ...e.simulation!.familles!, village: { ...e.simulation!.familles!.village!, estime: 20 } } }));
+    expect(refus(S.demanderEnMariage(mal, q))).toMatch(/estime/);
+    const visage = S.gens(e).find((g) => g.id === q)!.personne;
+    let x = ok(S.demanderEnMariage(aime(e), q)).etat;
+    x = jusqua(x, (y) => !!y.simulation!.lignee!.noces && y.simulation!.lignee!.noces.pas - y.simulation!.pas <= 61, 24 * 5);
+    const avant = pieces(x);
+    const venues = (y: EtatJeu): number => y.simulation!.familles!.village!.livre.piecesVenues - y.simulation!.familles!.village!.livre.piecesParties;
+    const v0 = venues(x);
+    const y = jusqua(x, (z) => !!moi(z).parente?.conjoint, 3);
+    expect(pieces(y) - avant).toBe(venues(y) - v0);
+    const c = qui(y, moi(y).parente!.conjoint!);
+    expect(c.nom).toBe('Mahaut');
+    expect(y.simulation!.lignee!.livre.at(-1)!.n).toBeGreaterThanOrEqual(50);
+    expect(y.simulation!.familles!.familles[0]!.membres.some((m) => m.id === q)).toBe(false);
+    expect(S.gens(y).find((g) => g.id === c.id)!.personne).toMatchObject({ graine: visage.graine, sexe: 'femme' });
+    expect(() => S.avancer(y, 48)).not.toThrow();
+  }, 120_000);
+  it('en promenade, elle quitte sa journée, t’attend, et marche à ton côté', () => {
+    const e = village();
+    const q = id(e);
+    const g = S.gens(e).find((x) => x.id === q)!;
+    // Tout près d'elle, pour la rejoindre aussitôt.
+    const pres = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: g.x + 1.5, y: g.y + 1.5, chemin: [], ordres: [] } : p)) });
+    const r = ok(S.sePromener(pres, q));
+    let [x, loin] = [r.etat, 0];
+    for (let k = 0; k < 40; k++) { x = S.avancer(x, 1 / 60); const m = S.gens(x).find((y) => y.id === q)!; if (x.simulation!.lignee!.promenade) loin = Math.max(loin, Math.hypot(m.x - moi(x).x, m.y - moi(x).y)); }
+    expect(loin).toBeLessThan(6);
+  });
+  it('par lettre : les noces retiennent l’invité, qui reste chez toi avec sa dot', () => {
+    let e = maison();
+    e = avecSim(e, { richesse: { ...e.simulation!.richesse!, rang: 2, niveau: 6 } });
+    e = jusqua(ok(S.repondreAuParti(jusqua(e, (x) => !!S.lireLignee(x)!.lettre, 24 * 60, 12), true)).etat, (y) => y.simulation!.lignee!.invite?.etape === 'la', 24 * 4);
+    const i = e.simulation!.lignee!.invite!;
+    e = avecSim(e, { lignee: { ...e.simulation!.lignee!, cours: { [i.membre.id]: { barre: 80, maj: e.simulation!.pas } } } });
+    const x = ok(S.demanderEnMariage(e, i.membre.id)).etat;
+    const y = jusqua(x, (z) => !!moi(z).parente?.conjoint, 24 * 6);
+    expect(y.simulation!.lignee!.invite).toBeUndefined();
+    expect(S.lireLignee(y)!.conjoint!.nom).toBe(i.membre.nom);
+    expect(y.simulation!.lignee!.livre.at(-1)).toMatchObject({ quoi: 'mariage', n: i.dot });
   }, 60_000);
 });
 
