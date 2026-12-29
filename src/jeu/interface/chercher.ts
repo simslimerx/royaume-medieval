@@ -108,6 +108,11 @@ const TRAVAUX: readonly [Travail, string, string][] = [
   ['galerie', 'Mine', 'Creuser une galerie dans la montagne, pour le fer, le charbon et la pierre.'], ['carriere', 'Carrière', 'Tailler la montagne à ciel ouvert, pour la pierre.'], ['salle', 'Demeure', 'Creuser une maison dans la roche.'],
 ];
 const CHAMP = (rubrique: string): Trouvable => deOutil('champ', 'Champ', rubrique, 'Tracer un champ, et choisir ce que l’on y sème.', 'ble', (x) => x.choisirChamp());
+/** Ni l'un ni l'autre ne se pose : un entrepôt est un bâtiment où l'on range, un transporteur est quelqu'un. Mais on les cherche ici. */
+const ENTREPOTS_ICI: readonly Trouvable[] = [
+  deOutil('entrepot', 'Entrepôt', 'Royaume', 'Garder une quantité de chaque chose dans une maison, une halle ou un rangement.', 'reserve', (x) => x.ouvrirRoyaume('Réserves')),
+  deOutil('transporteur', 'Transporteur', 'Royaume', 'Il porte et remplit tes entrepôts. Change le métier d’un ouvrier pour en avoir un.', 'moi', (x) => x.ouvrirRoyaume('Gens')),
+];
 /**
  * Tout ce que ce mode propose aujourd'hui. Cela passe par les mêmes listes que les tiroirs (`sortesOffertes`, `versionsOffertes`) : ce qu'ils
  * cachent ne se trouve pas non plus.
@@ -115,13 +120,14 @@ const CHAMP = (rubrique: string): Trouvable => deOutil('champ', 'Champ', rubriqu
 export function aChercher(s: Session): Trouvable[] {
   const { etat } = s.partie;
   switch (s.outil) {
-    case 'meubler': return parSortes(etat, RUBRIQUES, utiliteDe);
+    case 'meubler': return [...parSortes(etat, RUBRIQUES, utiliteDe), ...(s.vit ? ENTREPOTS_ICI : [])];
     case 'jardin': return [
       ...parSortes(etat, RUBRIQUES_JARDIN, utiliteDehors),
-      ...(s.vit ? [CHAMP('Champs')] : []),
+      ...(s.vit ? [CHAMP('Champs'), ...ENTREPOTS_ICI] : []),
       ...(s.vit && culturesActives(etat) ? cultures(etat).filter((c) => !c.refus).map((c): Trouvable => ({ cle: `culture/${c.id}`, nom: c.nom, rubrique: 'Champs', utilite: `Champ à semer. ${c.phrase}`, niveau: c.plusTard ? 2 : 1, prix: 0, quoi: { quoi: 'culture', id: c.id } })) : []),
     ];
     case 'batir': return [
+      ...(s.vit ? ENTREPOTS_ICI : []),
       deOutil('mur', 'Mur', 'Bâtir', 'Tracer les murs d’une maison, de coin en coin.', 'mur', (x) => x.prendreMur()),
       deOutil('sol', 'Sol', 'Bâtir', 'Peindre un sol, un chemin, une cour.', 'sol', (x) => x.prendreSol()),
       deOutil('plans', 'Plans', 'Bâtir', 'Maisons toutes faites, à poser d’un coup.', 'plans', (x) => x.ouvrir('plans')),

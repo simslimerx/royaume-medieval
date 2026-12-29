@@ -136,8 +136,9 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
   return {
     lire(etat) {
       vue = lireGens(etat);
+      if (voulu?.ecran === 'entrepot') voulu = undefined;
       if (voulu) {
-        const { ecran: genre, id } = voulu;
+        const { ecran: genre, id } = voulu as { ecran: Exclude<SujetGens['ecran'], 'entrepot'>; id: string };
         const x = vue?.ouvriers.find((q) => q.id === id);
         voulu = undefined;
         ecran = genre === 'avis' ? { genre, id, travaux: null, permanent: false, priorite: 2, bras: 1 } : !x ? { genre: 'liste' } : genre === 'travaux' ? { genre, id, liste: [...x.consignes], autonome: x.autonome } : genre === 'salaire' ? { genre, id, salaire: x.salaire } : { genre, id };

@@ -197,6 +197,13 @@ export const annulerPuits = sure('annulerPuits', S.annulerPuits, REFUS);
 export const changerMetier = sure('changerMetier', S.changerMetier, REFUS);
 export { estFemme, metierPour } from '../../simulation/embauche';
 
+// Les entrepôts et les transporteurs.
+export const lireEntrepots = sure('lireEntrepots', S.lireEntrepots, []);
+export const lireEntrepot = sure('lireEntrepot', S.lireEntrepot, null);
+export const promisA = sure('promisA', S.promisA, null);
+export const reglerEntrepot = sure('reglerEntrepot', S.reglerEntrepot, REFUS);
+export const garderAujourdhui = sure('garderAujourdhui', S.garderAujourdhui, REFUS);
+
 // L'élevage.
 export const lireElevage = sure('lireElevage', S.lireElevage, null);
 export const candidatEnclos = sure('candidatEnclos', S.candidatEnclos, null);

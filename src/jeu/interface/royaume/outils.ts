@@ -7,9 +7,9 @@ import type { EtatJeu } from '../../contrat';
 /** Une commande de la simulation, à appliquer sur l'état du moment. */
 export type Commande = (etat: EtatJeu) => ResultatTache;
 
-/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire. `id` : la personne, ou le babillard. */
+/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire ; ou Réserves sur un lieu. `id` : la personne, le babillard, ou la clé du lieu (`lireEntrepots`). */
 export interface SujetGens {
-  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis';
+  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot';
   id: string;
 }
 type Zone = NonNullable<Consigne['zone']>;
