@@ -1,9 +1,10 @@
 import { type IdMetier, METIERS } from '../donnees/metiers';
+import { ficheExterieur } from '../donnees/exterieur';
 import { MEUBLES } from '../donnees/meubles';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { IMPOTS, type IdImpot } from './donnees/impots';
 import type { Taux } from './impots';
-import type { ExterieurPose, MeublePose, TracePose } from '../jeu/contrat';
+import type { ExterieurPose, HabitudePortail, MeublePose, Portail, TracePose } from '../jeu/contrat';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { type PlanMaison, SANS_SOL } from '../modele/plan';
 import { versMurs } from '../modele/pont';
@@ -355,8 +356,44 @@ function maisonLue(v: unknown): PlanMaison | null {
     return null;
   }
 }
-const estPose = (v: Brut): boolean => !!texte(v['id']) && !!texte(v['type']) && fini(v['x']) && fini(v['y']) && fini(v['angle']) && fini(v['modele']) && fini(v['graine']);
-const estTrace = (v: Brut): boolean => !!texte(v['id']) && !!texte(v['type']) && fini(v['modele']) && fini(v['graine']) && points(v['trace']).length > 1;
+/** `b`, avec ces champs à la place des siens, `undefined` pour ceux qui s'en vont ; le même objet, tel quel, quand il n'y a rien à changer. */
+function repare<T>(b: Brut, champs: Brut): T {
+  if (Object.entries(champs).every(([k, x]) => b[k] === x)) return b as T;
+  return Object.fromEntries(Object.entries({ ...b, ...champs }).filter(([, x]) => x !== undefined)) as T;
+}
+const modeleLu = (v: unknown, nb: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < nb ? (v as number) : 0);
+const entre = (v: unknown, min: number, max: number): number | undefined => (fini(v) && v > 0 ? Math.max(min, Math.min(max, v)) : undefined);
+const mot = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+/** Un point du monde, pas trop loin de leur maison. */
+const chezEux = (h: PlanMaison) => (p: Vec): boolean => Math.abs(p.x - h.x) < LOIN && Math.abs(p.y - h.y) < LOIN;
+/** Leurs meubles et leurs ateliers : un inconnu, ou sans place lisible, s'en va ; un détail abîmé reprend sa valeur ordinaire. */
+const meublesLus = (v: unknown, h: PlanMaison): MeublePose[] => liste(v).flatMap((m): MeublePose[] => {
+  const fiche = typeof m['type'] === 'string' && Object.hasOwn(MEUBLES, m['type']) ? MEUBLES[m['type']]! : null;
+  if (!fiche || !texte(m['id']) || !point(m) || !(m['maisonId'] === h.id ? pres(m) : m['maisonId'] === null && chezEux(h)(m))) return [];
+  return [repare<MeublePose>(m, { modele: modeleLu(m['modele'], fiche.modeles.length), graine: fini(m['graine']) ? m['graine'] : 1, angle: fini(m['angle']) ? m['angle'] : 0, l: entre(m['l'], 0.2, 10), h: entre(m['h'], 0.2, 10), teinte: mot(m['teinte']) })];
+});
+/** Leur jardin et ce qui se pose dehors, de même. */
+const exterieursLus = (v: unknown, h: PlanMaison): ExterieurPose[] => liste(v).flatMap((e): ExterieurPose[] => {
+  const fiche = ficheExterieur(texte(e['type']) ?? '');
+  if (fiche?.mode !== 'pose' || !texte(e['id']) || !point(e) || !chezEux(h)(e)) return [];
+  return [repare<ExterieurPose>(e, { modele: modeleLu(e['modele'], fiche.modeles.length), graine: fini(e['graine']) ? e['graine'] : 1, angle: fini(e['angle']) ? e['angle'] : 0, echelle: entre(e['echelle'], 0.2, 3), texte: mot(e['texte']) })];
+});
+const HABITUDES: readonly unknown[] = ['ouvert', 'nuit', 'ferme'] satisfies HabitudePortail[];
+/** Leurs portails : un portail abîmé s'en va, et la clôture reste. */
+function portailsLus(v: unknown): readonly Portail[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const bons = v.filter((p): p is Brut => estObjet(p) && !!texte(p['id']) && fini(p['ou']) && p['ou'] >= 0 && p['ou'] < LOIN && fini(p['largeur']) && p['largeur'] >= 0.5 && p['largeur'] <= 5)
+    .map((p) => repare<Portail>(p, { modele: modeleLu(p['modele'], 3), habitude: HABITUDES.includes(p['habitude']) ? p['habitude'] : undefined }));
+  return !bons.length ? undefined : bons.length === v.length && bons.every((p, i) => p === v[i]) ? (v as Portail[]) : bons;
+}
+/** Leurs clôtures : un point illisible est sauté, le reste du trait se referme ; à moins de deux points, il n'y a plus de clôture. */
+const tracesLues = (v: unknown, h: PlanMaison): TracePose[] => liste(v).flatMap((t): TracePose[] => {
+  const fiche = ficheExterieur(texte(t['type']) ?? '');
+  const trace = points(t['trace']).filter(chezEux(h));
+  if (fiche?.mode !== 'trace' || !texte(t['id']) || trace.length < 2) return [];
+  const entier = (t['trace'] as unknown[]).length === trace.length;
+  return [repare<TracePose>(t, { trace: entier ? t['trace'] : trace, modele: modeleLu(t['modele'], fiche.modeles.length), graine: fini(t['graine']) ? t['graine'] : 1, ferme: t['ferme'] === true && trace.length > 2, texte: mot(t['texte']), ponts: undefined, portails: portailsLus(t['portails']) })];
+});
 
 const chantierLu = (c: unknown): ChantierFamille =>
   estObjet(c) && fini(c['fait']) && fini(c['maison']) && c['maison'] > 0
@@ -421,7 +458,9 @@ function familleLue(b: Brut): Famille | null {
   if (!chez && (etape === 'emmenage' || etape === 'bati' || etape === 'installee')) etape = 'attend';
   const c = b['chantier'];
   const gouts = estObjet(b['gouts']) ? b['gouts'] : {};
-  const t = estObjet(trajet) && points(trajet['points']).length && fini(trajet['depuis']) && fini(trajet['fin']) ? { points: points(trajet['points']), depuis: trajet['depuis'], fin: Math.max(trajet['depuis'], trajet['fin']) } : null;
+  const t = estObjet(trajet) && points(trajet['points']).length && fini(trajet['depuis']) && fini(trajet['fin']) ? { points: points(trajet['points']), depuis: trajet['depuis'], fin: Math.max(trajet['depuis'], trajet['fin']) }
+    // En chemin, mais on ne sait plus par où : ils sont arrivés, là où ils sont entrés dans le pays.
+    : etape === 'arrive' || etape === 'repart' || etape === 'emmenage' ? { points: [{ x: sortie.x, y: sortie.y }], depuis: fini(b['depuis']) ? b['depuis'] : 0, fin: fini(b['depuis']) ? b['depuis'] : 0 } : null;
   const compte = compteLu(b['compte']);
   const chemins = estObjet(b['chemins']) ? Object.fromEntries(Object.entries(b['chemins']).map(([k, v]) => [k, points(v)] as const).filter(([, v]) => v.length)) : null;
   return {
@@ -429,7 +468,7 @@ function familleLue(b: Brut): Famille | null {
     bourse: fini(b['bourse']) ? Math.max(0, b['bourse']) : 0, surface: fini(b['surface']) && b['surface'] > 0 ? b['surface'] : 100, membres, etape, depuis: fini(b['depuis']) ? b['depuis'] : 0, sortie: { x: sortie.x, y: sortie.y },
     ...(t && { trajet: t }), ...(chez && { terre: terre! }), ...(chez && maison && { maison }),
     ...(chez && maison && {
-      meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[],
+      meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison),
       chantier: chantierLu(c),
     }),
     ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }), ...(fini(b['derniers']) && { derniers: b['derniers'] }),
@@ -442,7 +481,7 @@ export function relireFamilles(v: unknown): EtatFamilles | undefined {
   const laissees = liste(v['laissees']).flatMap((b): MaisonLaissee[] => {
     const [id, de, terre] = [texte(b['id']), texte(b['de']), terreLue(b['terre'])];
     const maison = maisonLue(b['maison']);
-    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[], depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
+    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison), depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
   });
   const [appel, appele] = [v['appel'], estObjet(v['appel']) ? metierLu(v['appel']['metier']) : null];
   const village = villageLu(v['village']);
