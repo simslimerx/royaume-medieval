@@ -3118,7 +3118,7 @@ async function chantier(vue) {
   await photo('ce-que-je-fais');
   await page.locator('.pied-file button', { hasText: 'Ses besoins' }).click();
   await o.attendre(400);
-  verifier(/Repas Eau Sommeil Chaleur Repos Santé/.test(await carte()), `ses jauges (${await carte()})`);
+  verifier(/Humeur Repas Eau Fatigue Chaleur Santé/.test(await carte()), `ses jauges (${await carte()})`);
   await photo('ses-jauges');
   await lire(() => { window.jeu.session.ouvrir(null); window.jeu.session.partie.reglerVitesse(0); });
   const range = await o.garde();
@@ -4764,7 +4764,7 @@ async function caravane(vue) {
   const o = await paysNeuf(vue, 'caravane');
   const { page, t, m, lire, photo, autour, depart: d } = o;
   const invite = async () => (await page.locator('.invite').innerText()).replace(/\s+/g, ' ');
-  verifier(/Ma caravane.*16 m Murs.*1 Porte.*2 Fenêtres.*1 Lit.*1\. Monter ma maison.*Poser mon lit : quand le toit sera posé.*3\. Mon feu.*4\. Mon champ/.test(await invite()), `le panneau de départ (${await invite()})`);
+  verifier(/Ma caravane.*16 m Murs.*1 Porte.*2 Fenêtres.*1 Lit.*1\. Monter ma maison.*2\. Mon puits.*Poser mon lit : quand le toit sera posé.*4\. Mon feu.*5\. Mon champ/.test(await invite()), `le panneau de départ (${await invite()})`);
   verifier(await lire(() => { const p = document.querySelector('.debuts'); const b = p.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && p.scrollHeight <= p.clientHeight + 1; }), 'le panneau tient en entier');
   await photo('depart');
   await t.bouton('1. Monter ma maison', '.invite');
@@ -4829,7 +4829,7 @@ async function caravane(vue) {
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(24 * 2, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'il est à sa place');
   await o.attendre(500);
-  verifier(/Débuts 2\/4/.test(await page.locator('.pastille-debuts').innerText()), 'deux pas sur quatre');
+  verifier(/Débuts 2\/5/.test(await page.locator('.pastille-debuts').innerText()), 'deux pas sur cinq');
   await (o.ordi ? page.locator('.pastille-debuts').click() : page.locator('.pastille-debuts').tap());
   await o.attendre(300);
   verifier((await page.locator('.invite .fait').allInnerTexts()).join().replace(/\s+/g, ' ').trim() === 'Monter ma maison,Poser mon lit', 'la maison et le lit sont cochés');
@@ -4991,7 +4991,7 @@ async function secours(vue) {
   console.log(`Un pays abîmé se rouvre toujours (${vue}).`);
 }
 
-/** La soif et les métiers : six jauges, l'alerte et son bouton, boire, la caravane, une cruche ; une spécialité, une leçon, changer de métier ; un pays sans eau. */
+/** La soif et les métiers : les jauges, l'alerte et son bouton, boire, la caravane, une cruche ; une spécialité, une leçon, changer de métier ; un pays sans eau. */
 ALLUME.soif = 'soif,metiers';
 async function soif(vue) {
   const o = await paysNeuf(vue, 'soif');
@@ -5035,7 +5035,7 @@ async function soif(vue) {
   await page.waitForFunction(() => window.jeu.session.recolte.offre?.cle === 'soif:joueur', null, { timeout: 15000 });
   await pause(0);
   await o.attendre(1200);
-  verifier((await page.locator('.barres-vie > span').count()) === 6, 'six jauges');
+  verifier(await lire(() => { const l = [...document.querySelectorAll('.barres-vie > span')]; return l.length >= 6 && l.every((x) => x.querySelector('svg')); }), 'toutes les jauges, chacune avec son symbole');
   verifier(/Soif/.test(await page.locator('.vie').innerText()), 'la soif se dit');
   await photo('soif');
   if (vue === 'portrait') {

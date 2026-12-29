@@ -414,8 +414,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.ouvrir(null);
     s.prendre({ genre: onglet === 'jardin' ? 'exterieur' : 'meuble', type, modele: 0 });
   };
-  // Sur la carte, on arrive avec son baluchon : un abri, un feu, de quoi manger, dans cet ordre.
-  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), lit: () => s.prendreLit(), feu: () => s.prendreFoyer(), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
+  // Sur la carte, on arrive avec son baluchon : un abri, de l'eau, un feu, de quoi manger, dans cet ordre.
+  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), puits: poser('puits_fortune', 'jardin'), lit: () => s.prendreLit(), feu: () => s.prendreFoyer(), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
   const invite = premiersPas?.panneau
     ?? h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
   if (!s.surLaCarte && partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));

@@ -3,7 +3,10 @@ import { climatPour, generateur } from '../../src/carte';
 import type { IdMetier } from '../../src/donnees/metiers';
 import { METIERS } from '../../src/donnees/metiers';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { classeDeJauge, lireFatigue } from '../../src/jeu/interface/fatigue';
+import { TRACES } from '../../src/jeu/interface/icones';
 import { type Fiche, type LigneFiche, ficheDe, jaugesDuJoueur } from '../../src/jeu/interface/fiches';
+import { debuts } from '../../src/jeu/interface/recolte';
 import { iconeDe } from '../../src/jeu/interface/roulette';
 import { ordreDesAnnonces, remedeDe, seRegarde } from '../../src/jeu/interface/vie';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
@@ -47,7 +50,7 @@ const texte = (f: Fiche): string => JSON.stringify(f);
 
 it('éteint : aucune ligne, aucune jauge, aucune annonce de plus', () => {
   const e = avec(eteint, 'Perrine', 'couvreur');
-  expect(jaugesDuJoueur(e).map((j) => j.nom)).toEqual(['Repas', 'Sommeil', 'Chaleur', 'Repos', 'Santé']);
+  expect(jaugesDuJoueur(e).map((j) => j.nom).slice(-5)).toEqual(['Humeur', 'Repas', 'Fatigue', 'Chaleur', 'Santé']);
   expect(offresSoif(e)).toEqual([]);
   for (const c of [{ personneId: MOI }, { personneId: 'x' }, { caravane: true }] as const) expect(texte(fiche(e, c))).not.toMatch(/boire|Son eau|Mon eau|métier"|puits|onnelet|charrette"/i);
   // Le féminin vient avec les nouveautés : sans elles, les phrases d'avant.
@@ -81,9 +84,36 @@ describe('pour tout le monde', () => {
 });
 
 describe('la soif', () => {
-  it('la jauge Eau est la deuxième des six', () => {
-    expect(jaugesDuJoueur(soif(base, 0.7))[1]).toEqual({ nom: 'Eau', part: 0.3 });
-    expect(jaugesDuJoueur(base)).toHaveLength(6);
+  it('la jauge Eau suit celle du repas', () => {
+    expect(jaugesDuJoueur(soif(base, 0.7)).find((j) => j.nom === 'Eau')).toEqual({ nom: 'Eau', icone: 'goutte', part: 0.3 });
+  });
+  it('les débuts comptent un puits, juste après le toit ; sans soif, rien de plus', () => {
+    const ids = (e: EtatJeu) => debuts(e)!.map((x) => x.id);
+    expect(ids(base).filter((x) => x !== 'puits')).toEqual(ids(eteint));
+    expect(ids(base)[1]).toBe('puits');
+    expect(ids(eteint)).not.toContain('puits');
+    expect(debuts(base)![1]).toEqual({ id: 'puits', fait: false, enCours: false });
+    const pose = ok(S.creuserPuitsDeFortune(base)).etat;
+    expect(debuts(pose)![1]).toEqual({ id: 'puits', fait: false, enCours: true });
+    const { id, type, x, y } = pose.exterieurs.find((e) => e.type === 'puits_fortune')!;
+    const bati = sim(pose, { chantiers: [], faits: [...(pose.simulation!.faits ?? []), { id, genre: 'exterieur', type, x, y }] });
+    expect(debuts(bati)![1]).toEqual({ id: 'puits', fait: true, enCours: false });
+  });
+  it('chaque jauge a son symbole, et pas deux le même', () => {
+    const toutes = jaugesDuJoueur(base);
+    expect(toutes.slice(-6).map((j) => [j.nom, j.icone])).toEqual([['Humeur', 'humeur'], ['Repas', 'repas'], ['Eau', 'goutte'], ['Fatigue', 'dodo'], ['Chaleur', 'chaleur'], ['Santé', 'sante']]);
+    expect(new Set(toutes.map((j) => TRACES[j.icone])).size).toBe(toutes.length);
+    expect(jaugesDuJoueur(changer(base, MOI, { moral: 0.3 })).find((j) => j.nom === 'Humeur')!.part).toBe(0.3);
+    expect([classeDeJauge({ part: 1 }), classeDeJauge({ part: 1, teinte: 'or' }), classeDeJauge({ part: 0.4, teinte: 'or' })]).toEqual(['', 'or', 'or gene']);
+  });
+  it('« Fatigue » : la plus basse du sommeil et du repos, et laquelle des deux pèse', () => {
+    expect(lireFatigue({ sommeil: 0.2, repos: 0.1 })).toEqual({ part: 0.8 });
+    expect(lireFatigue({ sommeil: 0.6, repos: 0.1 })).toEqual({ part: 0.4, dit: 'Il a besoin de dormir.' });
+    expect(lireFatigue({ sommeil: 0.1, repos: 0.9 }, true)).toEqual({ part: 0.1, dit: 'Elle a besoin de souffler.' });
+    const las = { ...base, simulation: { ...base.simulation!, personnes: base.simulation!.personnes.map((p) => (p.id === MOI ? { ...p, besoins: { ...p.besoins, sommeil: 0.1, repos: 0.7 } } : p)) } } as EtatJeu;
+    expect(jaugesDuJoueur(las).find((j) => j.nom === 'Fatigue')!.part).toBe(0.3);
+    expect(texte(fiche(las, { personneId: MOI }))).toContain('Il a besoin de souffler.');
+    expect(lireRoyaume(las)!.habitants[0]).toMatchObject({ jauges: { fatigue: 0.3 }, fatigue: 'Il a besoin de souffler.' });
   });
   it('« Boire » dit où, l’ordre part ; sans soif, il est grisé', () => {
     const e = soif(base, 0.7);

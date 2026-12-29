@@ -23,8 +23,12 @@ export const SOLS_HERBE = ['plaine', 'coteau'] as const;
 /** Une chaîne de cases plus courte n'est pas un sentier : on ne la peint pas. */
 export const CASES_SENTIER = 3;
 /** Ni une branche qui s'arrête au bout de tant de cases. */
-export const CASES_ECART = 5;
+export const CASES_ECART = 7;
 /** On commence à peindre là, un peu avant l'herbe couchée. */
 export const SENTIER_VISIBLE = 4;
-/** Un îlot d'herbe d'au plus tant de cases entre deux trajets se peint comme un seul sentier. */
-export const ILOT_MAX = 6;
+/** Une ligne qui n'atteint nulle part ce compte n'est pas un sentier : des pas isolés, on ne la peint pas. */
+export const SENTIER_NET = 10;
+/** Deux cases au moins si foulées, à trois pas l'une de l'autre au plus, sont du même trajet : les pas ont sauté l'entre-deux. */
+export const TRAJET_NET = 12;
+/** Un îlot d'herbe d'au plus tant de cases entre deux trajets se peint comme un seul sentier, le plus foulé des deux. Moins grand qu'une maison. */
+export const ILOT_MAX = 18;

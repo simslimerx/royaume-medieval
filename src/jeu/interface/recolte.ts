@@ -1,11 +1,12 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, lireSoif, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
+import { EAU } from '../../simulation/donnees/eau';
 import { EMPRISE_HALTE } from '../../rendu/chantiers';
 import type { EtatJeu } from '../contrat';
 import { MEUBLES } from '../../donnees/meubles';
@@ -14,6 +15,7 @@ import type { Travail } from './outils/pinceau';
 import { beteSous, demandePointee, ouEstBete } from './betes';
 import { ouEstLeSac, sacSous } from './sac';
 import { creuxSous } from './creux';
+import { type TasTouche, enPlein, estDessous, ouEstLeTas, sansMarque, tasSous } from './tas';
 import { preSous, vueEnclos } from './elevage';
 import { SEUIL_GLISSER } from './gestes';
 import { creuseeSous, creusementSous } from './mine';
@@ -57,14 +59,14 @@ const AU_RANG = /^(?:niveau:|rang:|fete$|sous_le_seuil$)/;
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 export interface EtapeDebut {
-  id: 'maison' | 'abri' | 'lit' | 'feu' | 'champ';
+  id: 'maison' | 'abri' | 'puits' | 'lit' | 'feu' | 'champ';
   fait: boolean;
   /** Posé, mais pas encore bâti. */
   enCours: boolean;
   /** Pas encore possible : ce qu'il faut d'abord. */
   attend?: string;
 }
-/** Les trois premiers pas d'un nouveau venu, et où il en est ; null hors de ses débuts (Atelier, pays d'avant, ou une fois passés ces jours). */
+/** Les premiers pas d'un nouveau venu, et où il en est ; null hors de ses débuts (Atelier, pays d'avant, ou une fois passés ces jours). */
 export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   if (!besoinsActifs(etat) || etat.simulation!.grace !== undefined) return null;
   const abris = etat.exterieurs.filter((e) => Object.hasOwn(ABRIS, e.type));
@@ -77,14 +79,21 @@ export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   const lits = etat.meubles.filter((m) => MEUBLES[m.type]?.categorie === 'lit');
   const couche = lits.some((m) => estFait(etat, m.id));
   const lit: EtapeDebut[] = enPieces ? [{ id: 'lit', fait: couche, enCours: !couche && lits.length > 0, ...(!abri && { attend: 'quand le toit sera posé' }) }] : [];
+  // Là où l'on a soif, un puits à soi : l'eau presse, juste après le toit. Une rive ne le coche pas.
+  const puits = etat.exterieurs.filter((e) => EAU.puits.includes(e.type));
+  const creuse = puits.some((e) => estFait(etat, e.id));
+  const boire: EtapeDebut[] = etat.simulation!.soif ? [{ id: 'puits', fait: creuse, enCours: !creuse && puits.length > 0 }] : [];
   // Passé les premiers jours, il s'efface ; mais pas tant qu'il manque de quoi passer l'hiver.
   const vivres = etat.simulation!.parcelles.length > 0 || joursDeNourriture(etat) >= VIVRES_SURS;
-  if (jourDe(etat) >= JOURS_DEBUT && abri && feu && (!enPieces || couche) && vivres) return null;
+  if (jourDe(etat) >= JOURS_DEBUT && abri && feu && (!enPieces || couche) && vivres && (!boire.length || creuse || lireSoif(etat)?.eau)) return null;
   return [
-    { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, ...lit, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
+    { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, ...boire, ...lit, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
     { id: 'champ', fait: etat.simulation!.parcelles.length > 0, enCours: false },
   ];
 }
+
+/** Ce sur quoi l'on pose un tas : là, il gagne même quand le doigt tombe juste à côté. */
+const SOLS = ['parcelleId', 'preId', 'enclosId', 'maisonId', 'roche', 'point'] as const;
 
 export class Recolte {
   /** Ce que montre la petite carte ; ne compte que si son tiroir est ouvert. */
@@ -201,6 +210,11 @@ export class Recolte {
   maisonNue(p: Vec): CibleAgir | null {
     return this.chantierSous(p, true);
   }
+  /** Le tas posé à terre sous le doigt. */
+  tasSous(p: Vec): TasTouche | null {
+    const { etages, camera } = this.s;
+    return this.active ? tasSous(this.etat, p, camera.metres(PORTEE / 2), this.s.toitsOuverts(), etages.n < -1 ? etages.n : undefined) : null;
+  }
   /** Où l'on voit cette personne, à cet instant. */
   ouEst(id: string): Vec | null {
     const g = gens(this.etat).find((x) => x.id === id);
@@ -232,8 +246,9 @@ export class Recolte {
     // Quand on montre un travail à quelqu'un, les gens ne cachent pas ce qu'on désigne.
     const montre = !!s.dictee.qui;
     const lui = montre ? null : s.promeneur.ou();
+    const tas = this.tasSous(p);
     // Il dort : le doigt tenu sur son lit parle du lit.
-    if (lui && etat.simulation!.personnes.find((q) => q.id === ID_JOUEUR)?.activite.genre === 'dormir') {
+    if (lui && !(tas && enPlein(tas)) && etat.simulation!.personnes.find((q) => q.id === ID_JOUEUR)?.activite.genre === 'dormir') {
       const lit = quoiSous(etat, p, { tolerance: 0, genres: ['meuble'], toitsOuverts: s.toitsOuverts() }).find((c) => c.genre === 'meuble' && permis({ meubleId: c.meubleId }));
       if (lit?.genre === 'meuble') return { meubleId: lit.meubleId };
     }
@@ -259,6 +274,15 @@ export class Recolte {
     if (pose) return { point: { x: pose.x, y: pose.y } };
     const c0 = caravane(etat);
     if (c0 && p.x > c0.x + EMPRISE.chariot.x0 && p.x < c0.x + EMPRISE.chariot.x1 && p.y > c0.y + EMPRISE.chariot.y0 && p.y < c0.y + EMPRISE.chariot.y1) return { caravane: true };
+    // Un tas posé là passe devant ce qui est dessous, et le même menu montre les deux. Un doigt juste à côté va d'abord à un arbre, un meuble, un objet.
+    if (!tas) return this.terreSous(p, portee);
+    const dessous = this.terreSous(p, portee);
+    return dessous && !enPlein(tas) && !SOLS.some((c) => c in dessous) ? dessous : { tasId: tas.tasId, ...(dessous && { dessous }) };
+  }
+  /** Ce qui est là sans être posé par terre : la nature, un meuble, un objet, un chantier, un champ, un enclos, la roche. */
+  private terreSous(p: Vec, portee: number): CibleAgir | null {
+    const { etat, s } = this;
+    const permis = (c: CibleAgir): CibleAgir | null => (ficheDe(etat, c) ? c : null);
     const souche = soucheSous(etat, p, s.camera.metres(PORTEE));
     const [n] = natureSous(etat, p, { tolerance: s.camera.metres(portee) });
     // Une souche peut se trouver sous les feuilles d'un voisin : le pied de l'arbre passe d'abord, puis la souche, puis les feuilles.
@@ -345,13 +369,16 @@ export class Recolte {
   }
   /** Ces lignes-là se voient toutes seules : rien à confirmer. */
   muette(id: string): boolean {
+    id = sansMarque(id);
     return PAGES.has(id) || id.startsWith('semer-') || id === 'toit' || id === 'maison' || id === 'lit' || id === 'ici' || id === 'montrer' || id === 'conduire' || id === 'charger-la' || id === 'sac-deplacer' || id === 'bete-attacher' || id.startsWith('pinceau-') || (id.startsWith('roche-') && id !== 'roche-prospecter');
   }
   /** Ce que montre la petite carte ; null si la chose n'est plus là. */
   lire(): Fiche | null {
     const { cible, ici } = this;
     const { qui } = this.s.dictee;
-    const f = cible && ficheDe(this.etat, cible, { ...(ici && { ici }), ouvert: 'maisonId' in cible ? this.s.toits.has(cible.maisonId) : this.poulaillers(cible).some((id) => this.s.toits.has(id)) });
+    // Un tas et ce qui est dessous : c'est la maison ou le poulailler dessous qui s'ouvre.
+    const lieu = cible && 'tasId' in cible && cible.dessous ? cible.dessous : cible;
+    const f = cible && ficheDe(this.etat, cible, { ...(ici && { ici }), ouvert: 'maisonId' in lieu! ? this.s.toits.has(lieu.maisonId) : this.poulaillers(lieu!).some((id) => this.s.toits.has(id)) });
     // On parle à quelqu'un : ce que l'on touche est pour lui, sauf les gens.
     return f && qui && cible && !('personneId' in cible) ? fichePour(this.etat, f, qui, ici) : f;
   }
@@ -370,6 +397,15 @@ export class Recolte {
   }
   /** Le bouton d'une ligne : demande ce travail, ou l'arrête. */
   faire(id: string): void {
+    const c = this.cible;
+    if (estDessous(id) && c && 'tasId' in c && c.dessous) {
+      // Une ligne de ce qui est sous le tas : c'est de cela que l'on parle, le temps de le faire.
+      const { dessous } = c;
+      this.cible = dessous;
+      this.faire(sansMarque(id));
+      if (this.cible === dessous) this.cible = c;
+      return;
+    }
     const l = this.lire()?.lignes.find((x) => x.id === id);
     if (!l) return;
     this.s.nouvelleAction();
@@ -533,6 +569,10 @@ export class Recolte {
     if ('roche' in c) return [rond(c.roche.x, c.roche.y, 0.8)];
     if ('sacId' in c) {
       const q = ouEstLeSac(etat, c.sacId);
+      return q ? [rond(q.x, q.y, 0.7)] : [];
+    }
+    if ('tasId' in c) {
+      const q = ouEstLeTas(etat, c.tasId);
       return q ? [rond(q.x, q.y, 0.7)] : [];
     }
     if ('beteId' in c || 'charretteId' in c) {

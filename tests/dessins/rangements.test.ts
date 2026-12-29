@@ -81,7 +81,7 @@ describe('sentiers dans l’herbe', () => {
       const p = g.split(' ').slice(2).filter((q) => q.includes(',')).map((q) => q.split(',').map(Number) as [number, number]).slice(0, 4);
       return p.reduce((s, a, i) => { const b = p[(i + 1) % 4]!; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
     };
-    const [aller, retour] = [chemin, [...chemin].reverse()].map((c) => peindre(1, {}, zone, c).filter((g) => g.startsWith('fill #a5') || g.includes('165,131,90')).map((g) => Math.sign(aire(g))));
+    const [aller, retour] = [chemin, [...chemin].reverse()].map((c) => peindre(1, {}, zone, c).filter((g) => g.startsWith('fill') && g.includes('122,98,64')).map((g) => Math.sign(aire(g))));
     expect(aller!.length).toBeGreaterThan(0);
     expect(new Set([...aller!, ...retour!]).size).toBe(1);
   });

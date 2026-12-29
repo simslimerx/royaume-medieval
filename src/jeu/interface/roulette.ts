@@ -6,6 +6,7 @@ import { type Materiau, compte } from './materiaux';
 import { insecables } from './mode';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
+import { sansMarque } from './tas';
 
 /**
  * Le petit menu d'Agir : on tient le doigt sur une chose, ses actions paraissent à côté, toutes d'un coup. Glisser jusqu'à l'une et lever
@@ -36,6 +37,8 @@ export interface Cran {
   pale?: true;
   /** Ouvre un autre petit menu. */
   vers?: LigneFiche['vers'];
+  /** Le titre de ce qui est dessous. */
+  section?: true;
   /** Grisé pour de bon : il ne répond pas au doigt. */
   muet?: true;
   /** Où il est : une ligne à lui, la rangée des gestes simples, ou le titre. */
@@ -50,7 +53,7 @@ const RETOUR = fixe({ id: '+retour', nom: 'Revenir', icone: 'retour', ou: 'titre
 const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre' });
 const ICONES: Readonly<Record<string, NomIcone>> = {
   abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', voyage: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
-  'sac-deplacer': 'reserve', 'sac-retirer': 'croix', donner: 'reserve', araire: 'charrue', 'attelage-seul': 'lien', 'bete-abri': 'toit', 'bete-attacher': 'lien', 'bete-foin': 'foin', charger: 'monter', 'charger-la': 'monter', conduire: 'charrette', 'conduire-ici': 'charrette', creuser: 'pelle', decharger: 'reserve', 'decharger-ici': 'descendre', effacer: 'gomme', forces: 'eclair', guerison: 'ajouter',
+  'tas-ranger': 'reserve', 'sac-deplacer': 'reserve', 'sac-retirer': 'croix', donner: 'reserve', araire: 'charrue', 'attelage-seul': 'lien', 'bete-abri': 'toit', 'bete-attacher': 'lien', 'bete-foin': 'foin', charger: 'monter', 'charger-la': 'monter', conduire: 'charrette', 'conduire-ici': 'charrette', creuser: 'pelle', decharger: 'reserve', 'decharger-ici': 'descendre', effacer: 'gomme', forces: 'eclair', guerison: 'ajouter',
   'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin', 'pinceau-pre': 'foin', 'semer-pre': 'foin', 'pre-faire': 'foin', 'pre-enlever': 'supprimer', herbe: 'foin', mangeoire: 'ble', 'enclos-faire': 'enclos', 'enclos-voir': 'enclos', 'enclos-soin': 'poule', 'enclos-retirer': 'supprimer', 'tous-les-jours': 'heure', 'garder-plus': 'ajouter', 'garder-moins': 'descendre', 'garder-tout': 'poule', surplus: 'commerce', 'vendre-poule': 'commerce', 'vendre-oie': 'commerce', 'enclos-tonte': 'couper', 'enclos-boucher': 'sabot', fumer: 'pelle',
   feu: 'soleil', 'etat-toit': 'toit', reparer: 'marteau', trousse: 'marteau',
   arroser: 'arrosoir', changer: 'jardin', chef: 'moi', conserver: 'soleil', cuisiner: 'marmite', cuisinier: 'toque', eau: 'goutte', mijote: 'marmite', plat: 'marmite', pret: 'marmite', ranger: 'reserve',
@@ -67,7 +70,7 @@ export const iconeDe = (id: string): NomIcone => ICONES[id] ?? (/^(confier|repre
 const GESTES: Readonly<Record<string, string>> = { ici: 'Aller', aller: 'Aller', venir: 'Viens', toit: '' };
 const BREFS: Readonly<Record<string, string>> = {
   abandonner: 'Abandonner', battant: 'Ouvrir, fermer',
-  'sac-deplacer': 'Déplacer', 'sac-retirer': 'Replier', donner: 'Donner tout', 'attelage-seul': 'Au piquet', araire: 'Un araire', 'bete-abri': 'À l’abri', 'bete-attacher': 'Attacher ailleurs', 'bete-foin': 'Mener au foin', charger: 'Charger ici', 'charger-la': 'Aller charger', conduire: 'Conduire', 'conduire-ici': 'La charrette ici', decharger: 'Tout rentrer', 'decharger-ici': 'Décharger ici',
+  'tas-ranger': 'Ranger', 'sac-deplacer': 'Déplacer', 'sac-retirer': 'Replier', donner: 'Donner tout', 'attelage-seul': 'Au piquet', araire: 'Un araire', 'bete-abri': 'À l’abri', 'bete-attacher': 'Attacher ailleurs', 'bete-foin': 'Mener au foin', charger: 'Charger ici', 'charger-la': 'Aller charger', conduire: 'Conduire', 'conduire-ici': 'La charrette ici', decharger: 'Tout rentrer', 'decharger-ici': 'Décharger ici',
   effacer: 'Effacer', 'roche-carriere': 'Carrière', 'roche-galerie': 'Mine', 'roche-prospecter': 'Sonder', 'roche-salle': 'Demeure',
   reparer: 'Réparer', 'etat-toit': 'Le toit', trousse: 'La trousse',
   arroser: 'Arroser', changer: 'Changer', cuisiner: 'Cuisiner', cuisinier: 'Cuisinier', plat: 'Plat du jour', ranger: 'Tout ranger',
@@ -215,14 +218,15 @@ export class Roulette {
     [this.materiaux, this.retient] = [f.materiaux?.liste ?? [], f.materiaux?.attente ?? f.dit ?? ''];
     // Un chantier dit toujours où il en est, même quand le temps est arrêté.
     this.marque = f.resume !== undefined ? '' : f.note === PAUSE && !f.materiaux ? 'En pause' : f.avance ? avancer(f.avance) : '';
-    const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement, culture, saisons, petit, choisie, pale, vers, dessin, muet, feminin }): Cran => {
+    const crans = f.lignes.map(({ id, nom, court, detail, sorte, bouton, donne, avancement, culture, saisons, petit, choisie, pale, vers, dessin, muet, feminin, section }): Cran => {
+      const cle = sansMarque(id);
       const arret = sorte === 'demandee' && bouton === 'Arrêter';
-      const geste = GESTES[id];
+      const geste = GESTES[cle];
       return {
-        id, detail, sorte, ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(petit && { petit }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), icone: iconeDe(id), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
+        id, detail, sorte, ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(petit && { petit }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), ...(section && { section: true as const }), icone: iconeDe(cle), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
         nom: arret ? `Arrêter : ${nom.charAt(0).toLowerCase()}${nom.slice(1).replace(/ (pour|quand|ce|cette) .*/, '')}` : nom,
-        bref: arret ? 'Arrêter' : id === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || (feminin ? BREFS_ELLE[id] : undefined) || abreger(id, nom),
-        note: arret ? (avancement === undefined ? '' : `${Math.floor(avancement * 100 + 1e-6)} %`) : sorte === 'refusee' ? (court ?? dirRefus(detail)) : (court ?? ''),
+        bref: section ? nom : arret ? 'Arrêter' : cle === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || (feminin ? BREFS_ELLE[cle] : undefined) || abreger(cle, nom),
+        note: section ? (section === true ? '' : avancer(section)) : arret ? (avancement === undefined ? '' : `${Math.floor(avancement * 100 + 1e-6)} %`) : sorte === 'refusee' ? (court ?? dirRefus(detail)) : (court ?? ''),
       };
     });
     // Plusieurs choses en cours : chacune dit ce que l'on arrête.

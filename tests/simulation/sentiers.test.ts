@@ -190,6 +190,16 @@ describe('une fois par nuit', () => {
       for (let i = 1; i < s.chemin.length; i++) expect(Math.hypot(s.chemin[i]!.x - s.chemin[i - 1]!.x, s.chemin[i]!.y - s.chemin[i - 1]!.y)).toBeLessThan(1.6);
     }
   }, 30_000);
+  it('un trajet compté avec des trous se lit d’un seul tenant, et de deux pistes voisines il n’en reste qu’une', () => {
+    // Cinquante passages, une case sur trois manquée ; à trois mètres, une piste plus faible, qui part et revient.
+    const c = (x: number, y: number, n: number): [number, number] => [(P.y + y) * cote + P.x + x, n];
+    const cases = [...Array.from({ length: 18 }, (_, i) => c(i, 0, 50)).filter((_, i) => i % 3 !== 1 || i > 15), ...[[4, 1], [5, 2], [6, 3], [7, 3], [8, 3], [9, 2], [10, 1]].map(([x, y]) => c(x!, y!, 8))].sort((a, b) => a[0] - b[0]);
+    const l = S.sentiersHerbe({ ...E, simulation: { ...E.simulation!, sentiers: { cases: cases.flat(), jour: [] } } });
+    expect(l).toHaveLength(1);
+    expect(l[0]!.joints).toEqual([false, false]);
+    expect(Math.min(...l[0]!.passages)).toBe(50);
+    expect(Math.max(...l[0]!.chemin.map((p) => Math.abs(p.y - P.y - 0.5)))).toBeLessThan(1.1);
+  });
   it('jamais plus de 4 000 cases : les moins foulées s’oublient d’abord', () => {
     const { sols } = M.carteDe(E)!;
     const nue = herbeANu(E);

@@ -1,3 +1,4 @@
+import { ficheTas } from './tas';
 import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, barrerPorte, debarrerPorte, deplacerMeuble, poserMeuble, supprimerExterieur, supprimerMaison, supprimerMeuble, casesPinceauSol, pontSous, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
 import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
@@ -863,6 +864,10 @@ export class Session implements EcouteurGestes {
     if (this.outil === 'batir' && !this.main && !this.selection.cible && !this.nature) this.solChoisi = this.solEn(p);
     const dit = this.nature && direNature(this.partie.etat, this.nature, visite);
     if (dit) this.avis(dit.phrase);
+    // En Regarder, un tas dit ce qu'il est.
+    const tas = visite && !agit && !visee && !this.lue && !dit ? this.recolte.tasSous(p) : null;
+    const f = tas && ficheTas(this.partie.etat, tas.tasId);
+    if (f) this.avis(`${f.titre} : ${f.infos!.map((i) => i.texte).join(', ')}.`);
     // Rien ici ne répond : c'est le sol, le personnage s'y rend.
     if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.aller(p));
   }
@@ -912,7 +917,9 @@ export class Session implements EcouteurGestes {
   private aRecolter(p: Vec, ecran: Vec): CibleAgir | null {
     if (this.outil !== 'agir' || this.camera.vue.echelle < ECHELLE_NATURE) return null;
     const nue = this.recolte.maisonNue(p);
-    if (nue) return nue;
+    // Un tas laissé dans une maison sans toit se touche aussi.
+    const tas = nue && this.recolte.tasSous(p);
+    if (nue) return tas ? { tasId: tas.tasId, dessous: nue } : nue;
     const v = regarder.viser(this, ecran);
     return v ? (v.genre === 'maison' ? this.recolte.maison(v.maisonId) : null) : this.recolte.sous(p, PORTEE_VISITE);
   }
@@ -950,12 +957,14 @@ export class Session implements EcouteurGestes {
     const visee = regarder.viser(this, ecran);
     // La chose sous le doigt, une maison finie, ou le sol nu.
     const dedans = visee || this.camera.vue.echelle < ECHELLE_NATURE ? null : pieceSous(this.partie.etat, p)?.maison.id;
-    const premier = this.aRecolter(p, ecran);
+    const lu = this.aRecolter(p, ecran);
+    // Un tas sur le plancher : la maison suit dans le même menu.
+    const premier = lu && 'tasId' in lu && !lu.dessous && dedans ? { ...lu, dessous: { maisonId: dedans } } : lu;
     const battant = this.recolte.active ? (battantEn(this, p)?.ouvertureId ?? portailEn(this, p)?.portailId) : undefined;
     // Un banc, une clôture, un mur libre : c'est d'eux que l'on parle, pas de l'herbe dessous.
     const chose = this.recolte.active && (!premier || 'sauvageId' in premier || 'point' in premier) ? this.objetEn(p) : null;
     const c = (battant !== undefined ? { battantId: battant } : null) ?? (chose ? { chose } : premier) ?? (visee?.genre === 'maison' && this.recolte.active ? { maisonId: visee.maisonId } : null) ?? (dedans !== undefined && dedans !== null && this.recolte.active ? { maisonId: dedans } : null) ?? (this.camera.vue.echelle >= ECHELLE_NATURE && !visee ? this.recolte.sol(p) : null);
-    if (c && this.recolte.derouler(c, p, ecran, !('sauvageId' in c || 'marqueId' in c || 'personneId' in c || 'point' in c || 'parcelleId' in c) && !!this.choseEn(p))) return true;
+    if (c && this.recolte.derouler(c, p, ecran, !('sauvageId' in c || 'marqueId' in c || 'personneId' in c || 'point' in c || 'parcelleId' in c || 'tasId' in c) && !!this.choseEn(p))) return true;
     // Une porte, une clôture, un objet sans usage : le même geste les modifie, comme en Regarder.
     this.muette = this.modifier(ecran);
     if (this.muette) this.vibrer(12);

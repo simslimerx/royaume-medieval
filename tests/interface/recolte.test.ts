@@ -184,7 +184,10 @@ describe('demander, suivre, arrêter', () => {
     autour(t, souche!);
     t.s.nouvelleAction();
     t.s.toucherLong(t.px(souche!.x, souche!.y));
-    expect(t.s.recolte.lire()).toMatchObject({ titre: 'Souche', lignes: [{ bouton: 'Arracher' }] });
+    // Son bois est resté dessus : lui d'abord, la souche ensuite, dans le même menu.
+    const { titre, lignes } = t.s.recolte.lire()!;
+    expect(titre).toBe('Bois, à terre');
+    expect(lignes.slice(lignes.findIndex((l) => l.section))).toMatchObject([{ nom: 'Souche' }, { bouton: 'Arracher' }]);
   });
   it('un ordre s’arrête depuis la même carte', () => {
     const t = sur(arbres[0]!);

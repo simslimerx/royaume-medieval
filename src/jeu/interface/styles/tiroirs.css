@@ -142,9 +142,14 @@
 .avance-fiche { padding-bottom: 4px; }
 .avance-fiche p > span { flex: none; }
 .avance-fiche p { display: flex; justify-content: space-between; gap: 10px; line-height: 1.25; }
-.jauge-recolte.gene i { background: #c07f22; }
-.jauge-recolte.mal i { background: var(--accent); }
+.or > .jauge-recolte i { background: var(--or-jauge); }
+.jauge-recolte.jauge-recolte.gene i { background: #c07f22; }
+.jauge-recolte.jauge-recolte.mal i { background: var(--accent); }
 .jauges-fiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px 14px; padding: 2px 0 6px; font-size: 13px; line-height: 1.1; }
+.nom-jauge { display: flex; align-items: center; gap: 5px; }
+.nom-jauge .icone { width: 16px; height: 16px; stroke-width: 2; color: var(--encre-douce); }
+.gene > .nom-jauge .icone { color: #c07f22; }
+.mal > .nom-jauge .icone { color: var(--accent); }
 .jauges-fiche .jauge-recolte { margin-top: 3px; }
 .info-fiche { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; line-height: 1.2; }
 .info-fiche > .image-res { width: 24px; height: 24px; }

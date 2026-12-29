@@ -477,3 +477,22 @@ Réponses du créateur et réponses recommandées de la conception. Choix pris, 
 ### Petit « i » sur les meubles (29 décembre)
 
 - Demande du créateur : un petit « i » pour dire ce que font les meubles, ce qu'on peut y ranger et leur utilité. Il est au bout de chaque ligne de la liste des versions, dans Meubler et dans Jardin, et dans le titre du menu d'un meuble déjà posé. Le toucher ne prend rien en main. Un meuble qui ne sert encore à rien le dit.
+### Jauges du personnage (29 décembre)
+
+- « Possible plutôt de combiner sommeil et repos ? » : Sommeil et Repos se lisent en une seule jauge, Fatigue (demande du créateur) ; la simulation garde les deux. La jauge montre la plus basse des deux, et la fiche dit laquelle pèse : « Il a besoin de dormir. » ou « Il a besoin de souffler. »
+- Les petites barres, en haut à gauche, portent chacune leur symbole : visage, bol, goutte, « zz », flamme, cœur. Les mêmes se lisent dans la fiche « Toi » et la page Royaume. Toutes restent toujours affichées.
+- L'humeur, que le jeu comptait déjà, a sa jauge (demande du créateur). La page Royaume l'appelait « Entrain » : elle dit maintenant « Humeur ».
+- L'ordre, de gauche à droite : Estime (barre JAUNE, elle arrivera avec les familles), Humeur, puis Repas, Eau, Fatigue, Chaleur, Santé.
+
+### Le puits dans les débuts (29 décembre)
+
+- « Ajoute dans le guide 0/4 quand on commence de construire un puits » : là où l'on a soif, la liste des débuts compte « Mon puits », juste après la maison (0/5). Son bouton met le puits de fortune en main. Une rive ne coche pas l'étape ; mais passé vingt jours, avec de l'eau tout près et le reste fait, la liste s'efface quand même.
+
+### Un tas posé à terre (29 décembre)
+
+- « Pas capable de sélectionner mon panier de nourriture » : un tas à terre (panier, bûches, pierres) se touche maintenant, où qu'il soit posé, et se range de là. Jusqu'ici aucun tas n'avait son menu, sauf le sac du départ.
+- « Toutes les options s'affichent, le panier et la terre, mais le panier en premier » : quand le doigt tombe sur les deux, le même menu montre le tas, puis ce qui est dessous sous son titre. Toucher ce titre ouvre son menu à lui. À côté du tas, c'est le champ seul, comme avant.
+
+### Les sentiers dans l'herbe (29 décembre)
+
+- « Voir les traces sur le gazon, près de la maison. Possible de corriger ? » : un sentier se peint maintenant dans un ton de terre, toujours plus sombre que l'herbe, au bord fondu, large d'un pas ou deux. Avant, l'herbe couchée était plus claire que le pré : la nuit, cela faisait des traînées pâles. Un trajet se lit d'un seul tenant, de deux chemins voisins on ne garde que le plus foulé, et des pas isolés ne se voient plus. Le dessin seul change : on compte les pas comme avant.

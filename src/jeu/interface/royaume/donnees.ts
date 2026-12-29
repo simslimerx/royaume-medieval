@@ -16,7 +16,8 @@ import type { Personne as Apparence } from '../../../rendu/personnages';
 import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
-import { deLa } from '../vivres';
+import { cran, lireFatigue } from '../fatigue';
+import { auFeminin, deLa } from '../vivres';
 import { climatPour } from '../../../carte';
 import { texteJour } from '../barre';
 
@@ -120,7 +121,7 @@ export interface Ouvrage {
   raison?: string;
   ou: Vec;
 }
-export type NomJauge = 'repas' | 'eau' | 'sommeil' | 'chaleur' | 'repos';
+export type NomJauge = 'repas' | 'eau' | 'fatigue' | 'chaleur';
 export interface Habitant {
   id: string;
   nom: string;
@@ -132,8 +133,10 @@ export interface Habitant {
   va: 'bien' | 'gene' | 'mal';
   /** 0..1 : plein, tout va bien. Par pas d'un vingtième, pour ne pas redessiner sans raison. */
   jauges: Record<Exclude<NomJauge, 'eau'>, number> & { /** Absente tant que personne ne connaît la soif. */ eau?: number };
+  /** Fatigué : lui faut-il dormir, ou souffler ? */
+  fatigue?: string;
   sante: number;
-  entrain: number;
+  humeur: number;
   ordres: number;
   consignes: string[];
   attend: boolean;
@@ -201,7 +204,6 @@ export interface VueRoyaume {
 }
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
 const lignes = (c: Readonly<Partial<Record<IdRessource, number>>>): LigneStock[] => contenu(c).map(([id, q]) => ({ id, nom: RESSOURCES[id].nom, quantite: entier(q) })).filter((l) => l.quantite > 0).sort((a, b) => b.quantite - a.quantite || a.nom.localeCompare(b.nom, 'fr'));
 
 /** Minerais et pierres bruts, charbon de bois : ils n'existent qu'avec les fours ou les étages de la mine. */
@@ -417,10 +419,11 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     const p = parId.get(g.id)!;
     const [dit, va] = etatDe(g.id, parPersonne);
     const eau = jaugeDeSoif(etat, g.id);
+    const fatigue = lireFatigue(p.besoins, auFeminin(etat, g.id));
     return {
       id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(metierPour(g.vocation, g)), phrase: g.phrase, etat: dit, va,
-      jauges: { repas: cran(1 - p.besoins.faim), ...(eau && { eau: cran(eau.part) }), sommeil: cran(1 - p.besoins.sommeil), chaleur: cran(1 - p.besoins.froid), repos: cran(1 - p.besoins.repos) },
-      sante: cran(p.sante), entrain: cran(p.moral), ordres: g.ordres.length, consignes: g.consignes.map((c) => enumerer(c.travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)))), attend: g.enAttente, personne: g.personne, ou: { x: g.x, y: g.y },
+      jauges: { repas: cran(1 - p.besoins.faim), ...(eau && { eau: cran(eau.part) }), fatigue: fatigue.part, chaleur: cran(1 - p.besoins.froid) }, ...(fatigue.dit && { fatigue: fatigue.dit }),
+      sante: cran(p.sante), humeur: cran(p.moral), ordres: g.ordres.length, consignes: g.consignes.map((c) => enumerer(c.travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)))), attend: g.enAttente, personne: g.personne, ou: { x: g.x, y: g.y },
     };
   });
   const logements = logementsDe(etat, new Map(cs.map((c) => [c.id, c])));

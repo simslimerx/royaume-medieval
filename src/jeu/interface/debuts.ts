@@ -6,7 +6,7 @@ import { type EtapeDebut, debuts } from './recolte';
 import type { Session } from './session';
 
 /**
- * Les premiers pas dans un pays neuf : un abri, un feu, un champ, cochés au fur et à mesure. Le panneau s'ouvre à l'arrivée ; replié, il
+ * Les premiers pas dans un pays neuf : un abri, un puits là où l'on a soif, un feu, un champ, cochés au fur et à mesure. Le panneau s'ouvre à l'arrivée ; replié, il
  * laisse une petite pastille « Débuts 1/3 » qui le rouvre, jusqu'à ce que tout soit fait.
  */
 export interface Debuts {
@@ -17,7 +17,7 @@ export interface Debuts {
   replier(): void;
 }
 
-const NOMS: Record<EtapeDebut['id'], string> = { maison: 'Monter ma maison', abri: 'Ma hutte', lit: 'Poser mon lit', feu: 'Mon feu', champ: 'Mon champ' };
+const NOMS: Record<EtapeDebut['id'], string> = { maison: 'Monter ma maison', abri: 'Ma hutte', puits: 'Mon puits', lit: 'Poser mon lit', feu: 'Mon feu', champ: 'Mon champ' };
 
 export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer', () => void>): Debuts {
   let ouvert = s.partie.vide;
@@ -26,7 +26,7 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
   /** Ce que la caravane porte encore. */
   const charge = h('div', 'charge');
   const mot = h('p', '');
-  const boutons = (['premier', 'lit', 'feu', 'champ'] as const).map((id) => ({ id, b: bouton('principal', () => {
+  const boutons = (['premier', 'puits', 'lit', 'feu', 'champ'] as const).map((id) => ({ id, b: bouton('principal', () => {
     replier();
     if (id === 'premier') faire[premier]();
     else faire[id]();
@@ -100,9 +100,11 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
       const faits = etapes.filter((e) => e.fait).length;
       compte.textContent = `Débuts ${faits}/${etapes.length}`;
       pastille.setAttribute('aria-label', `Tes débuts : ${faits} sur ${etapes.length}. Voir ce qu’il reste à faire.`);
-      mot.textContent = faits || etapes.some((e) => e.enCours) ? `${premier === 'maison' ? 'Une maison, un lit' : 'Un abri'}, un feu et un champ : voici où tu en es.`
-        : premier === 'maison' ? 'Tu arrives avec ton baluchon, et une maison en pièces à monter où tu veux.' : 'Tu arrives avec ton baluchon. Il te faut un abri, un feu et un champ.';
-      boutons.find((x) => x.id === 'lit')!.b.hidden = !etapes.some((e) => e.id === 'lit');
+      const puits = etapes.some((e) => e.id === 'puits');
+      mot.textContent = faits || etapes.some((e) => e.enCours) ? `${premier === 'maison' ? 'Une maison' : 'Un abri'}${puits ? ', un puits' : ''}${premier === 'maison' ? ', un lit' : ''}, un feu et un champ : voici où tu en es.`
+        : premier === 'maison' ? 'Tu arrives avec ton baluchon, et une maison en pièces à monter où tu veux.' : `Tu arrives avec ton baluchon. Il te faut un abri, ${puits ? 'un puits, ' : ''}un feu et un champ.`;
+      for (const id of ['puits', 'lit'] as const) boutons.find((x) => x.id === id)!.b.hidden = !etapes.some((e) => e.id === id);
+      panneau.classList.toggle('cinq', etapes.length === 5);
       for (const [i, e] of etapes.entries()) {
         const { b } = boutons.find((x) => x.id === (i ? e.id : 'premier'))!;
         const { id } = e;

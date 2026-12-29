@@ -65,10 +65,10 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     const note = h('span', 'etat-cran');
     const part = h('i', '');
     const jauge = h('span', 'jauge-recolte', part);
-    const b = bouton(c.ou === 'ligne' ? 'cran' : c.ou === 'geste' ? 'cran action-meuble' : 'cran titre-cran', () => {
+    const b = bouton(c.ou === 'ligne' ? `cran${c.section ? ' section-cran' : ''}` : c.ou === 'geste' ? 'cran action-meuble' : 'cran titre-cran', () => {
       if (vientDeTirer) return void (vientDeTirer = false);
       if (performance.now() - changee > 350) r.lancer(c.id);
-    }, c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : icone(c.icone), ...(c.ou === 'titre' ? [] : [c.petit ? h('span', 'nom-cran', nom, h('small', '', c.petit)) : nom]),
+    }, c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : c.section ? '' : icone(c.icone), ...(c.ou === 'titre' ? [] : [c.petit ? h('span', 'nom-cran', nom, h('small', '', c.petit)) : nom]),
       ...(c.saisons ? [h('span', 'saisons-cran', ...SAISONS.map(([s, lettre]) => h('i', c.saisons!.includes(s) ? s : 'non', c.saisons!.includes(s) ? lettre : '')))] : []), ...(c.ou === 'ligne' ? [note, jauge] : []), ...(c.vers ? [h('span', 'suite-cran', '›')] : []));
     b.setAttribute('role', 'menuitem');
     b.dataset.cran = c.id;
