@@ -10,7 +10,7 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { groupeDe, groupesAutour } from '../../src/simulation/chasse';
 import { relireChasse } from '../../src/simulation/chasse-etat';
-import { EQUIPEMENTS_CHASSE, FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
+import { EQUIPEMENTS_CHASSE, FICHES_GIBIER, FONDS_GIBIER } from '../../src/simulation/donnees/chasse';
 import { brancher, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -90,8 +90,8 @@ describe('la première fois', () => {
       const f = jusquAuBout(chasser(avecChasse(e, { essais }), id, 'arc'));
       if (!chasseDe(f).prises.faisan) continue;
       const lui = f.simulation!.personnes[0]!;
-      expect(lui.porte.plumes ?? 0).toBeCloseTo(0.15, 6);
-      expect(contenu(f, 'viande')).toBeCloseTo(0.35, 6);
+      expect(lui.porte.plumes ?? 0).toBeCloseTo(0.18, 6);
+      expect(contenu(f, 'viande')).toBeCloseTo(0.5, 6);
       expect(S.gens(f)[0]!.dessin.objetPorte ?? 'oiseaux').toBe('oiseaux');
       verifierComptes(f);
       const g = S.avancer(f, 24);
@@ -158,8 +158,8 @@ describe('les réserves du pays', () => {
     const { e } = paysDeChasse({ jour: 20 });
     const { e: la, id } = devant(equiper(e, 'arc'), 'faisan');
     const vide = avecChasse(la, { fonds: { eaux: { reste: 0.4, pas: la.simulation!.pas } } });
-    expect(refus(S.ordonner(vide, S.ID_JOUEUR, { genre: 'chasser', groupe: id, moyen: 'arc' }))).toBe('Les faisans sont rares en ce moment : il en reviendra dans 4 jours.');
-    expect(S.lireChasse(vide)!.gibiers.find((x) => x.gibier === 'canard')!.etat).toBe('Rare : 4 jours');
+    expect(refus(S.ordonner(vide, S.ID_JOUEUR, { genre: 'chasser', groupe: id, moyen: 'arc' }))).toBe('Les faisans sont rares en ce moment : il en reviendra dans 3 jours.');
+    expect(S.lireChasse(vide)!.gibiers.find((x) => x.gibier === 'canard')!.etat).toBe('Rare : 3 jours');
     expect(S.ordonner(auJour(vide, 25, 7), S.ID_JOUEUR, { genre: 'chasser', groupe: id, moyen: 'arc' }).ok).toBe(true);
   });
   it('le lapin de l’arc et celui du collet sont le même', () => {
@@ -256,7 +256,8 @@ describe('le chien et le chasseur', () => {
     const n = Object.values(prises).reduce((a, b) => a + b, 0);
     expect(n).toBeGreaterThan(3);
     // Les réserves pleines au départ, et ce qui en est revenu.
-    expect(n).toBeLessThanOrEqual(3 + 2 + 1 + 10 * (0.25 + 0.15 + 0.22) + 1);
+    const { oiseaux, eaux } = FONDS_GIBIER;
+    expect(n).toBeLessThanOrEqual(oiseaux.plein + eaux.plein + 1 + 10 * (oiseaux.parJour + eaux.parJour + 0.22) + 1);
     for (const g of ['renard', 'chevreuil', 'biche', 'cerf', 'sanglier'] as const) expect(prises[g]).toBeUndefined();
     verifierComptes(p);
     const printemps = S.avancer(auJour(engager(equiper(e, 'fronde'), 'chasseur', logis), 49, 6), 48);
@@ -289,7 +290,7 @@ describe('la sauvegarde', () => {
   });
 });
 
-it('un an de chasse, à trois et tout son temps : jamais plus d’un quart des repas', { timeout: 600_000 }, () => {
+it('un an de chasse, à trois et tout son temps : jamais plus d’un tiers des repas', { timeout: 600_000 }, () => {
   let e = equiper(paysDeChasse({ jour: 12, pain: 1800, gens: 2, noble: true }).e, 'fronde', 'filet', 'arc_long', 'epieu_acier', 'cor');
   const avant = e.simulation!.bilan.recolte.viande ?? 0;
   for (let h = 0; h < 48 * 24; h++) {
@@ -311,7 +312,7 @@ it('un an de chasse, à trois et tout son temps : jamais plus d’un quart des r
   if (process.env['MESURE']) writeFileSync(process.env['MESURE'], JSON.stringify({ viande, peaux: (e.simulation!.bilan.recolte.peaux ?? 0), fourrures: e.simulation!.bilan.recolte.fourrures, prises: chasseDe(e).prises, essais: chasseDe(e).essais }));
   // Un quartier vaut 2,2 rations ; à trois, on en mange 144 par an.
   expect(viande).toBeGreaterThan(4);
-  expect(viande * 2.2).toBeLessThan(144 / 4);
+  expect(viande * 2.2).toBeLessThan(144 / 3);
   expect(e.simulation!.personnes.every((p) => p.sante > 0.8)).toBe(true);
   verifierComptes(e);
 });

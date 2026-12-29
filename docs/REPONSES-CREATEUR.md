@@ -585,3 +585,8 @@ Dépôts de bois massif, de pierre et de marbre, casiers de pierre et de marbre,
 - Casiers : 5 pierres taillées (22 par rangée) et un maçon ; 5 dalles de marbre poli (22 par rangée) et un marbrier. Ils s'améliorent sur place, comme les dépôts.
 - Le marbre ne se montre qu'à l'approche du rang qui le permet, comme les autres ouvrages de marbre.
 - Chaque palier se bâtit aussi directement, sans passer par le précédent.
+
+### La petite chasse rapporte plus (réponse du créateur, 29 décembre)
+
+- « La petite chasse peut rapporter plus » : à peu près le double. La fronde, le filet et l'arc touchent plus souvent (une fois sur deux au lieu d'une sur trois), le guet passe de deux heures à une heure et demie, il revient plus d'oiseaux et de gibier d'eau, et chaque petite bête donne un peu plus. Le chevreuil se tire mieux, mais revient un peu moins vite. Le gros gibier et les risques de blessure n'ont pas changé.
+- Mesuré sur un an, dans cinq pays, en quartiers de viande (avant, après) : seul au niveau 7, 3,4 puis 5,7 ; avec un arc long au niveau 12, 5,5 puis 7,0 ; un chasseur à la solde, 3,6 puis 7,6 ; toute la chasse, à trois et à plein temps, 16 puis 19, soit 29 % des repas en moyenne. L'année la plus chanceuse monte à 37 %. Deux vaches, six moutons et deux cochons en donnent 36.

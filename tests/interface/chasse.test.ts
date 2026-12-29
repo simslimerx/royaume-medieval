@@ -23,8 +23,8 @@ describe('le menu d’une bête', () => {
   it('avec une fronde : les chances se lisent, et l’ordre part', () => {
     const p = equiper(e, 'fronde');
     const l = lignes(p, 'perdrix');
-    expect(noms(p, 'perdrix')).toEqual(['À la fronde (1 sur 2)', 'Observer']);
-    expect(l[0]!.detail.replace(/\u00a0/g, ' ')).toBe('1 chance sur 2 d’en avoir une, en 2 h.');
+    expect(noms(p, 'perdrix')).toEqual(['À la fronde (3 sur 4)', 'Observer']);
+    expect(l[0]!.detail.replace(/\u00a0/g, ' ')).toBe('3 chances sur 4 d’en avoir une, en 1 h 30.');
     const q = ok(l[0]!.ordre!(p)).etat;
     expect(ficheDe(q, { gibierId: legroupe(q, 'perdrix')!.id })).toMatchObject({ avance: { texte: 'À l’affût' }, lignes: [{ bouton: 'Arrêter', sorte: 'demandee' }, { id: 'gibier-observer' }] });
     expect(JSON.stringify(lireFile(q))).toMatch(/Chasser les perdrix/);
@@ -42,7 +42,7 @@ describe('le menu d’une bête', () => {
   it('hors saison et bête rare : une ligne, avec la raison', () => {
     expect(noms(auJour(equiper(e, 'fronde'), 5, 8), 'perdrix')).toEqual(['Chasser (Hors saison)', 'Observer']);
     const p = equiper(e, 'fronde');
-    expect(noms(avecChasse(p, { fonds: { oiseaux: { reste: 0, pas: p.simulation!.pas } } }), 'perdrix')).toEqual(['Chasser (Dans 4 j)', 'Observer']);
+    expect(noms(avecChasse(p, { fonds: { oiseaux: { reste: 0, pas: p.simulation!.pas } } }), 'perdrix')).toEqual(['Chasser (Dans 3 j)', 'Observer']);
   });
   it('« Lui montrer un travail » marche aussi sur une bête', () => {
     const p = equiper(paysDeChasse({ jour: 20, gens: 1 }).e, 'fronde');

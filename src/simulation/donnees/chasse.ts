@@ -6,7 +6,8 @@ import type { Contenu } from '../contrat';
 /**
  * La chasse : le gibier, l'équipement, les réserves du pays. Aucune logique ici. Repère : un quartier de viande vaut 2,2 rations, une journée de paysan dix pièces.
  * CE SONT LES RÉSERVES QUI BORNENT TOUT, comme pour la pêche et les collets : quoi qu'on fasse, à combien que l'on soit, il ne revient que tant de bêtes par jour dans
- * TOUT le pays. Petit et moyen gibier réunis donnent au plus deux tiers de ration par jour.
+ * TOUT le pays. Petit et moyen gibier réunis donnent moins d'une ration par jour, doublé à la demande du créateur (« la petite chasse peut rapporter plus ») :
+ * mesuré sur cinq pays, un an à temps plein rend cinq à huit quartiers. Une bête tirée rend un peu plus qu'une bête prise au collet : on l'a choisie.
  */
 
 /** Ce que l'on a en main. L'arc, contre un chevreuil, demande un affût ; contre un renard, des pointes de fer. */
@@ -75,14 +76,14 @@ export interface FicheGibier {
 }
 const REPOS: readonly Saison[] = ['ete', 'automne', 'hiver'];
 export const FICHES_GIBIER: Readonly<Record<Gibier, FicheGibier>> = {
-  lapin: { nom: 'lapin', noms: 'lapins', un: 'un lapin', les: 'les lapins', fonds: 'lapins', moyens: { arc: 1 / 3, arc_long: 1 / 3 }, chien: 1.5, heures: 2, saisons: REPOS, donne: { viande: 0.25, peaux: 0.25 } },
-  lievre: { nom: 'lièvre', noms: 'lièvres', un: 'un lièvre', les: 'les lièvres', fonds: 'lapins', moyens: { arc: 1 / 3, arc_long: 1 / 3 }, chien: 1.5, heures: 2, saisons: REPOS, donne: { viande: 0.25, peaux: 0.25 } },
-  oiseau: { nom: 'petit oiseau', noms: 'petits oiseaux', un: 'un petit oiseau', les: 'les petits oiseaux', fonds: 'oiseaux', moyens: { fronde: 1 / 3, filet: 2 / 3 }, heures: 2, saisons: REPOS, donne: { viande: 0.1, plumes: 0.05 } },
-  perdrix: { nom: 'perdrix', noms: 'perdrix', un: 'une perdrix', les: 'les perdrix', feminin: true, fonds: 'oiseaux', moyens: { fronde: 1 / 3, filet: 1 / 2, arc: 1 / 3, arc_long: 1 / 3 }, heures: 2, saisons: REPOS, donne: { viande: 0.15, plumes: 0.08 } },
-  canard: { nom: 'canard', noms: 'canards', un: 'un canard', les: 'les canards', fonds: 'eaux', moyens: { filet: 1 / 3, arc: 1 / 3, arc_long: 1 / 3 }, heures: 2, saisons: REPOS, donne: { viande: 0.3, plumes: 0.1 } },
-  faisan: { nom: 'faisan', noms: 'faisans', un: 'un faisan', les: 'les faisans', fonds: 'eaux', moyens: { arc: 1 / 3, arc_long: 1 / 3 }, chien: 1.5, heures: 2, saisons: REPOS, donne: { viande: 0.35, plumes: 0.15 } },
+  lapin: { nom: 'lapin', noms: 'lapins', un: 'un lapin', les: 'les lapins', fonds: 'lapins', moyens: { arc: 1 / 2, arc_long: 0.55 }, chien: 1.5, heures: 1.5, saisons: REPOS, donne: { viande: 0.35, peaux: 0.4 } },
+  lievre: { nom: 'lièvre', noms: 'lièvres', un: 'un lièvre', les: 'les lièvres', fonds: 'lapins', moyens: { arc: 1 / 2, arc_long: 0.55 }, chien: 1.5, heures: 1.5, saisons: REPOS, donne: { viande: 0.5, peaux: 0.5 } },
+  oiseau: { nom: 'petit oiseau', noms: 'petits oiseaux', un: 'un petit oiseau', les: 'les petits oiseaux', fonds: 'oiseaux', moyens: { fronde: 1 / 2, filet: 3 / 4 }, heures: 1.5, saisons: REPOS, donne: { viande: 0.15, plumes: 0.06 } },
+  perdrix: { nom: 'perdrix', noms: 'perdrix', un: 'une perdrix', les: 'les perdrix', feminin: true, fonds: 'oiseaux', moyens: { fronde: 1 / 2, filet: 2 / 3, arc: 1 / 2, arc_long: 0.55 }, heures: 1.5, saisons: REPOS, donne: { viande: 0.3, plumes: 0.1 } },
+  canard: { nom: 'canard', noms: 'canards', un: 'un canard', les: 'les canards', fonds: 'eaux', moyens: { filet: 1 / 2, arc: 1 / 2, arc_long: 0.55 }, heures: 1.5, saisons: REPOS, donne: { viande: 0.45, plumes: 0.12 } },
+  faisan: { nom: 'faisan', noms: 'faisans', un: 'un faisan', les: 'les faisans', fonds: 'eaux', moyens: { arc: 1 / 2, arc_long: 0.55 }, chien: 1.5, heures: 1.5, saisons: REPOS, donne: { viande: 0.5, plumes: 0.18 } },
   renard: { nom: 'renard', noms: 'renards', un: 'un renard', les: 'les renards', fonds: 'renard', moyens: { arc: 1 / 4, arc_long: 1 / 4 }, chien: 2, heures: 3, saisons: ['printemps', 'ete', 'automne', 'hiver'], donne: { fourrures: 1 } },
-  chevreuil: { nom: 'chevreuil', noms: 'chevreuils', un: 'un chevreuil', les: 'les chevreuils', fonds: 'chevreuil', moyens: { arc: 1 / 3, arc_long: 1 / 3 }, heures: 4, saisons: REPOS, donne: { viande: 2, peaux: 1 } },
+  chevreuil: { nom: 'chevreuil', noms: 'chevreuils', un: 'un chevreuil', les: 'les chevreuils', fonds: 'chevreuil', moyens: { arc: 0.4, arc_long: 0.5 }, heures: 3, saisons: REPOS, donne: { viande: 2, peaux: 1 } },
   biche: { nom: 'biche', noms: 'biches', un: 'une biche', les: 'les biches', feminin: true, fonds: 'grand', moyens: { arc_long: 1 / 3 }, heures: 5, saisons: ['ete', 'automne'], donne: { viande: 4, peaux: 2 }, titre: true },
   cerf: { nom: 'cerf', noms: 'cerfs', un: 'un cerf', les: 'les cerfs', fonds: 'grand', moyens: { arc_long: 1 / 4 }, heures: 6, saisons: ['ete', 'automne'], donne: { viande: 6, peaux: 2 }, titre: true, trophee: 'bois_cerf' },
   sanglier: { nom: 'sanglier', noms: 'sangliers', un: 'un sanglier', les: 'les sangliers', fonds: 'sanglier', moyens: { epieu: 1 / 4, epieu_acier: 1 / 3 }, heures: 5, saisons: ['automne', 'hiver'], donne: { viande: 5, peaux: 1 }, titre: true, trophee: 'hure_sanglier', danger: { epieu: 0.4, epieu_acier: 0.2 } },
@@ -91,11 +92,11 @@ export const FICHES_GIBIER: Readonly<Record<Gibier, FicheGibier>> = {
 };
 /** Bêtes que l'on peut prendre au plus, et combien il en revient par jour. `lapins` : la réserve des collets, c'est la même (`COLLETS.fonds`). */
 export const FONDS_GIBIER: Readonly<Record<Exclude<FondsGibier, 'lapins'>, { readonly plein: number; readonly parJour: number }>> = {
-  oiseaux: { plein: 3, parJour: 0.25 },
-  eaux: { plein: 2, parJour: 0.15 },
+  oiseaux: { plein: 4, parJour: 0.4 },
+  eaux: { plein: 3, parJour: 0.24 },
   renard: { plein: 1, parJour: 1 / 16 },
-  chevreuil: { plein: 1, parJour: 1 / 15 },
-  // Une réserve pleine et ce qui revient pendant leurs saisons : deux par an, mesuré sur un an à trois (jamais plus d'un quart des repas).
+  chevreuil: { plein: 1, parJour: 1 / 20 },
+  // Une réserve pleine et ce qui revient pendant leurs saisons : deux par an, mesuré sur un an à trois (jamais plus d'un tiers des repas).
   grand: { plein: 1, parJour: 1 / 26 },
   sanglier: { plein: 1, parJour: 1 / 24 },
   loup: { plein: 1, parJour: 1 / 20 },

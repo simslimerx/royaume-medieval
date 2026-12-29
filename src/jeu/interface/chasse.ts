@@ -20,6 +20,8 @@ export function surCombien(x: number): string {
 }
 /** « 1 chance sur 3 ». */
 const chances = (x: number): string => { const t = surCombien(x); const [a] = t.split('\u00a0'); return x >= 0.96 ? t : t.replace(a!, `${a} chance${Number(a) > 1 ? 's' : ''}`); };
+/** « 3 h », « 1 h 30 ». */
+const duree = (h: number): string => `${Math.floor(h)}\u00a0h${h % 1 ? `\u00a0${Math.round((h % 1) * 60)}` : ''}`;
 const A = ['', 'seul', 'à deux', 'à trois'] as const;
 export const ICONE_EQUIPEMENT: Readonly<Record<IdEquipement, NomIcone>> = { fronde: 'fronde', filet: 'filet', arc: 'arc', arc_long: 'arc', pointes: 'fleche_fer', affut: 'foin', epieu: 'epieu', epieu_acier: 'epieu', cor: 'cor' };
 
@@ -50,7 +52,7 @@ function ligneOffre(o: OffreDeChasse, v: VueGibier): LigneFiche {
   const demande: Demande = { genre: 'chasser', groupe: v.id, moyen: o.moyen, ...(o.gens > 1 && { gens: o.gens }) };
   const l = { id: `gibier-${o.moyen}-${o.gens}`, nom: `${o.nom}${plusieurs ? `, ${A[o.gens]}` : ''}`, bouton: 'Chasser', demande, ...(plusieurs && { petit: `Blessure : ${surCombien(o.risque)}` }) };
   if (!o.possible) return { ...l, sorte: 'refusee', court: /portée|compagnon/.test(o.raison!) ? 'Seul ici' : /noir/.test(o.raison!) ? 'À l’aube' : /blessé/.test(o.raison!) ? 'Blessé' : 'Pas possible', detail: o.raison! };
-  return { ...l, sorte: 'proposee', court: surCombien(o.chance), detail: `${majuscule(chances(o.chance))} d’en avoir une, en ${o.heures} h.${plusieurs ? ` Risque d’être blessé : ${surCombien(o.risque)}.` : ''}`, ordre: (e) => ordonner(e, ID_JOUEUR, demande) };
+  return { ...l, sorte: 'proposee', court: surCombien(o.chance), detail: `${majuscule(chances(o.chance))} d’en avoir une, en ${duree(o.heures)}.${plusieurs ? ` Risque d’être blessé : ${surCombien(o.risque)}.` : ''}`, ordre: (e) => ordonner(e, ID_JOUEUR, demande) };
 }
 /** La fiche d'un groupe de bêtes sauvages ; null si elles ne sont plus là. */
 export function ficheGibier(etat: EtatJeu, id: string): Fiche | null {
