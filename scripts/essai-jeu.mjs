@@ -178,10 +178,14 @@ function telephone(page, cdp) {
     },
     /** Agir : la barre roulante de ce qui est là. Au doigt, un appui long ; à la souris, un clic droit. */
     async derouler(p) {
+      // Une annonce ou une carte peut passer un instant sur ce point : on attend que le doigt touche la carte. Elle reste ? On appuie quand même, et l'essai dira ce qui couvre.
+      const dessus = (q) => { const e = document.elementFromPoint(q.x, q.y); return !e || e.tagName === 'CANVAS' ? null : `${e.tagName.toLowerCase()}.${e.className} « ${(e.textContent ?? '').slice(0, 40)} »`; };
+      await page.waitForFunction(`!(${dessus})(${JSON.stringify(p)})`, null, { timeout: 8000 }).catch(() => {});
+      const couvre = await lire(dessus, p);
       if (t.souris) { await page.mouse.move(p.x, p.y, { steps: 3 }); await page.mouse.click(p.x, p.y, { button: 'right' }); await attendre(300); } else { await envoyer('touchStart', [p]); await attendre(700); await t.ouvert(); await envoyer('touchEnd', []); await attendre(360); }
       // Sur une machine chargée, l'image suivante peut tarder.
       await page.locator('.roulette').waitFor({ timeout: 4000 }).catch(() => {});
-      verifier(await page.locator('.roulette').isVisible(), 'la barre roulante paraît');
+      verifier(await page.locator('.roulette').isVisible(), `la barre roulante paraît (${couvre ? `couvert par ${couvre}` : 'rien ne couvre'} ; ${JSON.stringify(await lire(() => { const { session: s } = window.jeu; return { outil: s.outil, tiroir: s.tiroir, etage: s.etages?.n, ouverte: s.roulette.ouverte, message: s.message?.texte }; }))})`);
       const b = await page.locator('.roulette').boundingBox();
       const { width, height } = page.viewportSize();
       verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `elle tient dans l’écran (${JSON.stringify(b)})`);
@@ -4122,16 +4126,21 @@ async function campement(o) {
   await lire(() => window.jeu.session.ouvrir(null));
 }
 /**
- * Touche, et attend que la page ait reçu le clic. Sur une machine chargée, le navigateur peut perdre le geste avant que le jeu n'en sache
- * rien : lui seul se refait, et c'est dit. Un clic reçu ne se refait jamais : si le jeu n'en fait rien, l'essai rate.
+ * Touche ce bouton de la page Royaume, une fois la page posée : juste après un changement d'écran elle glisse encore, et sur une machine
+ * chargée ce glissement dure ; viser à ce moment-là, c'est toucher à côté. Puis vérifie que le clic est bien arrivé sur ce bouton. Un geste
+ * que le navigateur a perdu avant la page se refait, et c'est dit ; un clic reçu ne se refait jamais.
  */
-async function toucherRecu(o, quoi, geste) {
+async function toucherRecu(o, cle, geste) {
+  await o.page.waitForFunction(() => { const c = document.querySelector('.royaume .contenu'); return c.children.length === 1 && !c.getAnimations({ subtree: true }).some((a) => a.playState !== 'finished'); }, null, { timeout: 15000 });
   for (let k = 0; ; k++) {
-    await o.lire(() => { window.clicRecu = false; addEventListener('click', () => { window.clicRecu = true; }, { capture: true, once: true }); });
+    await o.lire(() => { window.clicRecu = null; addEventListener('click', (e) => { window.clicRecu = e.target.closest?.('[data-cle]')?.dataset.cle ?? `${e.target.tagName} ${e.target.className}`; }, { capture: true, once: true }); });
     await geste();
-    if (await o.page.waitForFunction(() => window.clicRecu, null, { timeout: 3000 }).then(() => true, () => false)) return;
-    verifier(k < 2, `${quoi} : le toucher arrive jusqu’à la page`);
-    remarques.add(`Le navigateur a perdu un toucher (${quoi})`);
+    if (await o.page.waitForFunction(() => window.clicRecu !== null, null, { timeout: 3000 }).then(() => true, () => false)) {
+      const recu = await o.lire(() => window.clicRecu);
+      return verifier(recu === cle, `toucher « ${cle} » (le clic est arrivé sur « ${recu} »)`);
+    }
+    verifier(k < 2, `« ${cle} » : le toucher arrive jusqu’à la page`);
+    remarques.add(`Le navigateur a perdu un toucher (${cle})`);
   }
 }
 const taper = (o, quoi) => (o.ordi ? o.page.locator(quoi).first().click() : o.page.locator(quoi).first().tap()).then(() => o.attendre(450));
@@ -6772,10 +6781,12 @@ async function maFamille(vue) {
   await o.page.waitForSelector('.royaume:visible', { timeout: 8000 });
   verifier(/t’écrit/.test(await royaume(o)), `la lettre attend (${await royaume(o)})`);
   const doigt = async (cle) => {
-    const b = o.page.locator(`.royaume [data-cle="${cle}"]`).first();
-    await b.evaluate((x) => x.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await o.attendre(700);
-    await toucherRecu(o, cle, async () => { const r = await b.evaluate((x) => { const q = x.getBoundingClientRect(); return { x: q.x, y: q.y, width: q.width, height: q.height }; }); await o.t.toucher({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); });
+    await o.attendre(300);
+    await toucherRecu(o, cle, async () => {
+      // Cherché et amené à l'écran d'un seul coup : la page se redessine chaque seconde, et un bouton tenu d'un appel à l'autre pouvait être l'ancien, qui ne fait plus rien défiler.
+      const r = await o.lire((c) => { const b = document.querySelector(`.royaume [data-cle="${c}"]`); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const q = b.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }, cle);
+      await o.t.toucher(r);
+    });
     await o.attendre(500);
   };
   await doigt('lire-parti');
