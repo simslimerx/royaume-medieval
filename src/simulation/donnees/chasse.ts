@@ -94,10 +94,10 @@ export const FONDS_GIBIER: Readonly<Record<Exclude<FondsGibier, 'lapins'>, { rea
   oiseaux: { plein: 3, parJour: 0.25 },
   eaux: { plein: 2, parJour: 0.15 },
   renard: { plein: 1, parJour: 1 / 16 },
-  chevreuil: { plein: 1, parJour: 1 / 12 },
-  // Une par saison où on les chasse : deux par an.
-  grand: { plein: 1, parJour: 1 / 16 },
-  sanglier: { plein: 1, parJour: 1 / 14 },
+  chevreuil: { plein: 1, parJour: 1 / 15 },
+  // Une réserve pleine et ce qui revient pendant leurs saisons : deux par an, mesuré sur un an à trois (jamais plus d'un quart des repas).
+  grand: { plein: 1, parJour: 1 / 26 },
+  sanglier: { plein: 1, parJour: 1 / 24 },
   loup: { plein: 1, parJour: 1 / 20 },
   ours: { plein: 1, parJour: 1 / 48 },
 };

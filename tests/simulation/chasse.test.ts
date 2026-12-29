@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { animauxDuBloc } from '../../src/carte/animaux';
 import type { AnimalSauvage } from '../../src/carte/contrat';
@@ -307,6 +308,7 @@ it('un an de chasse, à trois et tout son temps : jamais plus d’un quart des r
     e = S.avancer(e, 1);
   }
   const viande = (e.simulation!.bilan.recolte.viande ?? 0) - avant;
+  if (process.env['MESURE']) writeFileSync(process.env['MESURE'], JSON.stringify({ viande, peaux: (e.simulation!.bilan.recolte.peaux ?? 0), fourrures: e.simulation!.bilan.recolte.fourrures, prises: chasseDe(e).prises, essais: chasseDe(e).essais }));
   // Un quartier vaut 2,2 rations ; à trois, on en mange 144 par an.
   expect(viande).toBeGreaterThan(4);
   expect(viande * 2.2).toBeLessThan(144 / 4);

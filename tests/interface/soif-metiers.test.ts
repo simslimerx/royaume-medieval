@@ -217,8 +217,8 @@ describe('les métiers', () => {
     r.lancer('metiers-tous');
     const gris = r.crans.filter((c) => c.muet);
     expect(gris).toHaveLength(Object.values(METIERS).filter((x) => x.attend).length);
-    expect(gris.find((c) => c.id === 'metier-chasseur')!.petit).toBe('attend la chasse');
-    r.lancer('metier-chasseur');
+    expect(gris.find((c) => c.id === 'metier-fauconnier')!.petit).toBe('attend le faucon, avec le château');
+    r.lancer('metier-fauconnier');
     expect([r.ouverte, t.s.message]).toEqual([true, null]);
     r.lancer('metier-couvreur');
     expect(t.s.partie.etat.simulation!.personnes.find((p) => p.id === 'x')).toMatchObject({ vocation: 'couvreur', metiers: { couvreur: 0.5 } });

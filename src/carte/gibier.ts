@@ -1,3 +1,4 @@
+import { longueur } from './outils';
 import { graineTexte, hacher } from '../rendu/alea';
 import type { AnimalSauvage, Carte } from './contrat';
 import { distanceDepart, solEn } from './lecture';
@@ -17,8 +18,11 @@ export const LOIN_DES_MAISONS = 150;
 const PRES_DE_LA_MONTAGNE = 60;
 
 const tirage = (id: string): number => hacher(graineTexte(id), 77, 19);
+const EN_BIAIS = Math.sqrt(0.5);
+/** Les huit directions, sans cosinus : le même calcul sur tous les navigateurs. */
+const HUIT = [[1, 0], [EN_BIAIS, EN_BIAIS], [0, 1], [-EN_BIAIS, EN_BIAIS], [-1, 0], [-EN_BIAIS, -EN_BIAIS], [0, -1], [EN_BIAIS, -EN_BIAIS]] as const;
 const montagneProche = (carte: Carte, x: number, y: number): boolean => {
-  for (let r = 15; r <= PRES_DE_LA_MONTAGNE; r += 15) for (let k = 0; k < 8; k++) if (solEn(carte, x + Math.cos((k * Math.PI) / 4) * r, y + Math.sin((k * Math.PI) / 4) * r) === 'montagne') return true;
+  for (let r = 15; r <= PRES_DE_LA_MONTAGNE; r += 15) for (const [c, s] of HUIT) if (solEn(carte, x + c * r, y + s * r) === 'montagne') return true;
   return false;
 };
 const connus = new WeakMap<AnimalSauvage, Gibier | null>();
@@ -48,5 +52,5 @@ export const nombreDe = (g: Gibier | null, a: Pick<AnimalSauvage, 'nombre'>): nu
 export function gibierDe(carte: Carte, a: AnimalSauvage, maisons: readonly { x: number; y: number }[]): Gibier | null {
   const g = gibierSauvage(carte, a);
   if (g !== 'loup' && g !== 'ours') return g;
-  return maisons.some((h) => Math.hypot(h.x - a.x, h.y - a.y) < LOIN_DES_MAISONS) ? (g === 'loup' ? 'renard' : 'sanglier') : g;
+  return maisons.some((h) => longueur(h.x - a.x, h.y - a.y) < LOIN_DES_MAISONS) ? (g === 'loup' ? 'renard' : 'sanglier') : g;
 }
