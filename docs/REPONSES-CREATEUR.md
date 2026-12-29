@@ -435,7 +435,7 @@ Aire couverte et amélioration sur place, à confirmer :
 
 Casiers d'intérieur, à confirmer :
 
-- Un « Casier de rangement » d'une case (six planches, un sac de clous, un jour) et une « Rangée de casiers » de cinq (26 planches, quatre de clous, quatre jours) ; un mètre de profondeur, 60 par case. Ils se posent partout où l'on pose un meuble, dos au mur, et se trouvent dans Meubler, Ranger, Casiers.
+- Un « Casier de rangement » d'une case (six planches, un sac de clous, un jour) et une « Rangée de casiers » de cinq (26 planches, quatre de clous, quatre jours) ; un mètre de profondeur, 60 par case. Ils se posent partout où l'on pose un meuble, dos au mur, et se trouvent dans Meubler, Ranger : « Casier » à l'unité, « Casiers » par rangée.
 - Le bâtiment qui en contient reste UN entrepôt : ses cases disent quoi va où, ses quantités disent combien garder en tout. Demander de garder une chose qu'aucune case n'accepte est refusé, avec la raison.
 
 Réponses du créateur (29 décembre) :

@@ -47,7 +47,8 @@ export const RUBRIQUES: readonly Rubrique[] = [
   ] },
   { id: 'ranger', nom: 'Ranger', sortes: [
     { id: 'coffre', nom: 'Coffre', types: ['panier', 'caisse', 'coffre', 'tonneau'] },
-    { id: 'casiers', nom: 'Casiers', types: ['casier_bois', 'casier_pierre', 'rangee_bois', 'casier_marbre', 'rangee_pierre', 'rangee_marbre'], melange: true },
+    { id: 'casiers', nom: 'Casier', types: ['casier_bois', 'casier_pierre', 'casier_marbre'] },
+    { id: 'rangees', nom: 'Casiers', types: ['rangee_bois', 'rangee_pierre', 'rangee_marbre'] },
     { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_etoffes', 'armoire_marquetee', 'armoire_joyaux'] },
     { id: 'provisions', nom: 'Provisions', types: ['jarre', 'sacs_grain', 'huche_pain', 'saloir', 'casier_vin', 'garde_manger', 'coffre_grain', 'cellier', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee'] },
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'] },
