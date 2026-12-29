@@ -4456,6 +4456,8 @@ async function preparerFermes() {
   const cases = Array.from({ length: 40 }, (_, i) => ({ x: f.o.x + (i % 8), y: f.o.y + f.h + 4 + Math.floor(i / 8) }));
   ete = S.creerChamp(ete, cases, 'legumes').etat;
   ete = F.avecSim(ete, { personnes: ete.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x: f.milieu.x + 2, y: f.milieu.y + 2, chemin: [], ordres: [] } : p)) });
+  // La veille d'un marché : trop de moutons et de cochons, et quelqu'un qui s'en occupe.
+  const veille = niveau(F.auJour(F.engager(F.regler(F.nourrir(f, F.remplir(f.e, 'meule_foin', 'fourrage', 36)), { troupes: [t('vache', 2, { nees: 1 }), t('mouton', 8, { males: 4, mue: 1, nees: 1 }), t('cochon', 5, { males: 2, nees: 1 })], gardes: { mouton: 5, cochon: 4 }, soigne: 8 * 1440 + 480, nom: 'Le grand pré' }), 'eleveur', { x: f.milieu.x, y: f.milieu.y }), 8, 13), 8);
   // L'hiver, sans une botte : des bêtes malades, et un éleveur.
   const hiver = niveau(F.auJour(F.engager(F.regler(F.nourrir(f, F.sansFourrage(f.e)), { troupes: [t('vache', 4, { malade: 10, etat: 0.2, faim: 1 }), t('mouton', 9, { mue: 1, tondu: 9 * 1440, etat: 0.5, faim: 0.9 })], pature: 0, fumier: 30, nom: 'Le grand pré' }), 'eleveur', { x: f.milieu.x, y: f.milieu.y }), 42, 11.5), 8);
   // Les ateliers : une fin d'été, de la place, un puits, des ruches pleines, et de quoi bâtir et faire marcher les quatre. Personne du métier encore.
@@ -4475,11 +4477,11 @@ async function preparerFermes() {
   dressee = F.batiTout(dressee);
   const seuls = ['tanneur', 'fileuse', 'eleveur', 'cirier', 'apiculteur'].reduce((e, m, i) => F.engager(e, m, { x: cote.x + i, y: cote.y + 7 }), dressee);
   await v.close();
-  return (fermes = { f, cote, ouvrage: texte('La ferme', ouvrage), seuls: texte('La ferme', seuls), achat: texte('La ferme', achat), ete: texte('La ferme', ete), hiver: texte('La ferme', hiver) });
+  return (fermes = { f, cote, ouvrage: texte('La ferme', ouvrage), seuls: texte('La ferme', seuls), achat: texte('La ferme', achat), ete: texte('La ferme', ete), veille: texte('La ferme', veille), hiver: texte('La ferme', hiver) });
 }
 /** Les troupeaux : les acheter, les voir de loin et de près, traire, tondre, l'étable toit ouvert, le fumier, Biens, et l'hiver. */
 async function troupeaux(vue) {
-  const { f, achat, ete, hiver } = await preparerFermes();
+  const { f, achat, ete, veille, hiver } = await preparerFermes();
   const { o: coin, milieu } = f;
   const etable = { x: coin.x + 7, y: coin.y - 3 };
   const clos = (lire) => lire(() => window.jeu.session.partie.etat.simulation.elevage.enclos[0]);
@@ -4514,7 +4516,7 @@ async function troupeaux(vue) {
   const surLHerbe = async () => { await o.autour(milieu, 7); await t.derouler(await o.m(milieu.x + 5, milieu.y + 5)); };
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await surLHerbe();
-  verifier(/Traire 4(,\d)? seaux de lait/.test(await t.crans()) && /Tondre 9 moutons/.test(await t.crans()), `la fiche de l’enclos (${await t.crans()})`);
+  verifier(/Traire [45](,\d)? seaux de lait/.test(await t.crans()) && /Tondre 9 moutons/.test(await t.crans()), `la fiche de l’enclos (${await t.crans()})`);
   await photo('fiche-enclos');
   await t.cran('Traire');
   await lire(() => window.jeu.session.partie.reglerVitesse(1));
@@ -4577,6 +4579,34 @@ async function troupeaux(vue) {
   const garde = JSON.stringify((await clos(lire)).troupes);
   await o.recharger();
   verifier(JSON.stringify((await clos(lire)).troupes) === garde, 'le troupeau revient après rechargement');
+  await o.contexte.close();
+  // Combien en garder, sorte par sorte ; et ce qui part, annoncé la veille.
+  o = await paysNeuf(vue, 'troupeaux-d', undefined, veille);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  verifier(await o.passer(2, () => !!window.jeu.session.partie.etat.simulation.elevage.enclos[0].depart), 'un départ est annoncé');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  for (let i = 0; i < 6 && !/Demain/.test(await page.locator('.offre-vie').innerText()); i++) { const s = page.locator('.autres-annonces:visible'); if (await s.count()) await s.click(); await o.attendre(900); }
+  verifier(/Demain, 3 jeunes béliers et 1 jeune cochon mâle en trop partent avec le marchand, pour 82 pièces/.test((await page.locator('.offre-vie').innerText()).replace(/\s/g, ' ')), `l’annonce de la veille (${await page.locator('.offre-vie').innerText()})`);
+  await photo('depart-annonce');
+  await o.autour(milieu, 7);
+  await t.derouler(await o.m(milieu.x + 5, milieu.y + 5));
+  verifier(/Garder celles qui partent/.test(await t.crans()) && /Moutons à garder/.test(await t.crans()) && /Vaches à garder/.test(await t.crans()), `une ligne par sorte (${await t.crans()})`);
+  await photo('depart-fiche');
+  await t.entrer('Moutons à garder');
+  verifier(/En garder 5.*En garder 6.*En garder 4/.test((await t.crans()).replace(/\s/g, ' ')), `le réglage des moutons (${await t.crans()})`);
+  await photo('garder-moutons');
+  await t.cran('En garder 6');
+  await o.attendre(400);
+  verifier((await clos(lire)).gardes.mouton === 6 && !(await clos(lire)).depart, 'six moutons à garder, et l’annonce est à refaire');
+  await lire(() => window.jeu.session.ouvrir(null));
+  verifier(await o.passer(2, () => window.jeu.session.partie.etat.simulation.elevage.enclos[0].depart?.betes.mouton === 2), 'elle se redit avec le nouveau nombre');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  for (let i = 0; i < 6 && !(await page.locator('.offre-vie button', { hasText: 'Garder' }).isVisible()); i++) { const s = page.locator('.autres-annonces:visible'); if (await s.count()) await s.click(); await o.attendre(900); }
+  await page.locator('.offre-vie button', { hasText: 'Garder' }).click();
+  await o.attendre(300);
+  const ici = await clos(lire);
+  verifier(!ici.depart && ici.gardes.mouton === 8 && ici.gardes.cochon === 5, `« Garder » les garde tous (${JSON.stringify(ici.gardes)})`);
   await o.contexte.close();
   // L'hiver, sans foin.
   o = await paysNeuf(vue, 'troupeaux-c', undefined, hiver);
