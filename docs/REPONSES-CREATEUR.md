@@ -623,3 +623,7 @@ Choix faits en construisant :
 - Une aire de dépôt coûte maintenant 30 bûches et 6 planches (elle garde toujours 400 : dix cases de 40), et toujours une journée d'ouvrage, sans métier.
 - Les aires déjà posées ne coûtent rien de plus, même celles encore en chantier. Démolie ou améliorée, une aire rend la moitié de ce qu'elle a vraiment coûté : l'ancien prix pour les anciennes.
 - L'améliorer en aire couverte demande donc moins de bois quand elle est au nouveau prix : 3 bûches, 11 planches et 8 bottes de paille.
+
+### Sacs, paniers et pots dans les cases (29 décembre)
+
+- Dans une aire de dépôt et dans un casier, tout ce qui est dans un récipient (sacs, paniers, pots, caisses, ballots) se range maintenant bord à bord, trois de front, depuis le fond. À moitié pleine, la case est couverte à moitié ; pleine, il n'y a plus de vide sur les bords. Une rangée entamée s'étale sur toute la largeur au lieu de rester dans un coin.

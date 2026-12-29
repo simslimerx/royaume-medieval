@@ -265,7 +265,8 @@ function bouquet(ctx: Ctx, x: number, y: number, a: number, sorte: number, g: nu
   filet(ctx, v([-0.045, -0.035], [-0.04, 0.035]), '#d9c08a', 0.02);
   ctx.restore();
 }
-const enPanier = (dedans: (ctx: Ctx, g: number) => void): Charge => ({ range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner: (ctx, g) => panier(ctx, 0.245, g, () => dedans(ctx, g)) });
+const PANIER = (): readonly [number, number] => [0.25, 0.235];
+const enPanier = (dedans: (ctx: Ctx, g: number) => void): Charge => ({ demi: PANIER, range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner: (ctx, g) => panier(ctx, 0.245, g, () => dedans(ctx, g)) });
 
 /** Comment se montre UNE charge, et comment les charges se rangent. */
 interface Charge {
@@ -274,6 +275,8 @@ interface Charge {
   /** Pied au sol (demi-axes) et hauteur, pour l'ombre. */
   pied: readonly [a: number, b: number];
   haut: number;
+  /** Un récipient (sac, panier, pot, caisse…) : ce qu'il couvre vraiment, en demi-axes, selon son rang. Dans une case, on les range alors bord à bord (`garnirRecipients`). */
+  demi?: (i: number) => readonly [a: number, b: number];
   /** Faite de plusieurs morceaux : une charge entamée en a moins. Sinon, elle est dessinée plus petite. */
   nb?: number;
   /** Tournée au hasard, au plus de cet angle. */
@@ -332,13 +335,15 @@ const enGerbes = (ressource: string): Charge => ({ range: { long: [0.8, 0.33] },
   const [tige, epis] = Object.hasOwn(TEINTES_GERBES, ressource) ? TEINTES_GERBES[ressource]! : ['#d9aa45'];
   gerbe(ctx, 0, 0, 0.35, 0, g, varierDe(tige, hacher(g, 8), hacher(g, 9), 0.1), epis);
 } });
+/** Caisse, ballot, jarre, caisse, sac. */
+const DIVERS = [[0.235, 0.19], [0.235, 0.17], [0.185, 0.185], [0.235, 0.19], [0.22, 0.21]] as const;
 const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> = {
-  fruits: (_, graine) => ({ range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner(ctx, g, i) {
+  fruits: (_, graine) => ({ demi: PANIER, range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner(ctx, g, i) {
     ((i + Math.floor(hacher(graine, 31) * 2)) % 2 ? baies(0.245) : pommes(0.245))(ctx, g);
     // Une ou deux tombées à côté.
     if (i % 3 === 0) fruit(ctx, 0.2, 0.23, 0.05, POMMES[i % 4]!, g);
   } }),
-  legumes: () => ({ range: { rond: 0.53 }, pied: [0.24, 0.2], haut: 0.21, tour: 0, dessiner(ctx, g, i) {
+  legumes: () => ({ demi: PANIER, range: { rond: 0.53 }, pied: [0.24, 0.2], haut: 0.21, tour: 0, dessiner(ctx, g, i) {
     if (i % 3 === 0) return panier(ctx, 0.245, g, () => {
       for (let k = 0; k < 4; k++) carotte(ctx, -0.02 + k * 0.035, -0.12 + k * 0.075, 0.27, 0.25 + 0.2 * hacher(g, k), g + k);
       navet(ctx, -0.12, 0.1, 0.07, g + 7);
@@ -348,14 +353,14 @@ const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> 
   } }),
   gerbes: enGerbes, lin: enGerbes,
   raves: () => enPanier((ctx, g) => spirale(8, 0.165, g, (x, y, k) => rave(ctx, x, y, 0.074, g + k))),
-  choux: () => ({ range: { rond: 0.53 }, pied: [0.24, 0.21], haut: 0.21, tour: 3, dessiner(ctx, g) {
+  choux: () => ({ demi: () => [0.26, 0.25], range: { rond: 0.53 }, pied: [0.24, 0.21], haut: 0.21, tour: 3, dessiner(ctx, g) {
     for (const [x, y, r] of [[-0.12, -0.09, 0.14], [0.14, -0.06, 0.135], [0, 0.13, 0.145]] as const) chou(ctx, x, y, r, g + x * 9);
   } }),
   poissons: (ressource) => enPanier((ctx, g) => {
     for (let k = 0; k < 6; k++) poissonPose(ctx, (hacher(g, k, 3) - 0.5) * 0.08, -0.12 + ((k * 2) % 6) * 0.047 + (k > 2 ? 0.02 : 0), 0.32, (k % 2 ? 3.14 : 0) + (hacher(g, k, 4) - 0.5) * 0.6, g + k * 7, ressource === 'poisson_fume');
   }),
   // Viande découpée ; une charge sur trois est une paire de lapins.
-  viandes: () => ({ range: { rond: 0.5 }, pied: [0.22, 0.19], haut: 0.18, tour: 0.4, dessiner(ctx, g, i) {
+  viandes: () => ({ demi: () => [0.23, 0.2], range: { rond: 0.5 }, pied: [0.22, 0.19], haut: 0.18, tour: 0.4, dessiner(ctx, g, i) {
     if (i % 3 !== 2) return piecesDeViande(ctx, g, 2);
     for (const s of [-1, 1]) gibierPose(ctx, 0.08, s * 0.1, s * 0.08, 'lapin', g + s);
   } }),
@@ -366,14 +371,14 @@ const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> 
   } }),
   paille: () => ({ range: { long: [0.84, 0.36] }, pied: [0.35, 0.15], haut: 0.3, tour: 0.08, dessiner: (ctx, g) => botte(ctx, 0, 0, 0.76, 0.32, 0, g) }),
   foin: () => ({ range: { rond: 0.4 }, pied: [0.25, 0.21], haut: 0.3, tour: 3, dessiner: (ctx, g, i) => tasDeFoin(ctx, ovale(0, 0, 0.29, 0.25, g, 0.09, 0, 26), eclaircir('#b9ac5a', i < 7 ? 0 : 0.12 + 0.06 * (i - 7)), g) }),
-  sacs: (ressource) => ({ range: { rond: 0.47 }, pied: [0.2, 0.18], haut: 0.32, tour: 3, dessiner: (ctx, g, i) => sac(ctx, 0, 0, 0.225, 0, g, i === 0 && Object.hasOwn(CONTENU, ressource) ? CONTENU[ressource as IdRessource] : undefined) }),
+  sacs: (ressource) => ({ demi: () => [0.235, 0.225], range: { rond: 0.47 }, pied: [0.2, 0.18], haut: 0.32, tour: 3, dessiner: (ctx, g, i) => sac(ctx, 0, 0, 0.225, 0, g, i === 0 && Object.hasOwn(CONTENU, ressource) ? CONTENU[ressource as IdRessource] : undefined) }),
   // Cinq morceaux par charge ; les bûchettes du charbon de bois sont plus longues, il leur faut un peu plus de place.
   mineraux: (ressource) => ({ range: { rond: ressource === 'charbon_bois' ? 0.46 : 0.44 }, pied: [0.23, 0.2], haut: 0.24, nb: ressource === 'charbon_bois' ? 6 : 5, tour: ressource === 'charbon_bois' ? 0.9 : 3, dessiner(ctx, g, _, n) {
     if (ressource === 'charbon') houille(ctx, g, n);
     else if (ressource === 'charbon_bois' || !estBrut(ressource)) buchettes(ctx, g, n);
     else cailloux(ctx, ressource, g, n);
   } }),
-  divers: () => ({ range: { rond: 0.52 }, pied: [0.21, 0.18], haut: 0.3, tour: 0.35, dessiner(ctx, g, i) {
+  divers: () => ({ demi: (i) => DIVERS[i % 5]!, range: { rond: 0.52 }, pied: [0.21, 0.18], haut: 0.3, tour: 0.35, dessiner(ctx, g, i) {
     const k = i % 5;
     if (k === 0 || k === 3) caisse(ctx, 0, 0, 0.44, 0.35, 0, varierDe('#a9793f', hacher(g, 1), hacher(g, 2), 0.12), g);
     else if (k === 1) ballot(ctx, 0.22, g);
@@ -441,6 +446,34 @@ export function creerTasAuSol(ressource: string, quantite: number, graine: numbe
   })];
 }
 
+/** Largeur d'un récipient dans une case, en mètres : trois ou quatre de front, assez gros pour se reconnaître. */
+const RECIPIENT = 0.28;
+/**
+ * Les récipients d'une case, en rangées serrées depuis le fond : la première et la dernière colonne touchent les bords, et la dernière rangée aussi quand
+ * la case est pleine. Une rangée entamée s'étale sur toute la largeur, au lieu de rester dans un coin.
+ */
+function garnirRecipients(ctx: Ctx, c: Charge, demi: NonNullable<Charge['demi']>, part: number, l: number, h: number, graine: number): void {
+  const [cols, rangs] = [Math.max(2, Math.round(l / RECIPIENT)), Math.max(2, Math.round(h / (RECIPIENT * 0.97)))];
+  // Un peu plus grands que leur place : ils se touchent, sans laisser voir le sol.
+  const [w, haut] = [(l / cols) * 1.06, (h / rangs) * 1.1];
+  const pleines = Math.max(1, Math.round(part * cols * rangs));
+  for (let i = 0; i < pleines; i++) {
+    const rang = Math.floor(i / cols);
+    const n = Math.min(cols, pleines - rang * cols);
+    const g = graine + i * 13;
+    const [a, b] = demi(i % 7);
+    const k = Math.min(w / (2 * a), (haut / (2 * b)) * 1.06);
+    // La rangée entière va d'un bord à l'autre ; entamée, elle se répartit.
+    const x = n === cols ? -l / 2 + w / 2 + ((i % cols) * (l - w)) / (cols - 1) : -l / 2 + ((i % cols) + 0.5) * (l / n);
+    ctx.save();
+    ctx.translate(x + (hacher(g, 41) - 0.5) * 0.012, -h / 2 + haut / 2 + (rang * (h - haut)) / (rangs - 1) + (hacher(g, 42) - 0.5) * 0.012);
+    ctx.rotate((hacher(g, 43) - 0.5) * 2 * Math.min(c.tour, 0.12));
+    ctx.scale(k, k);
+    c.dessiner(ctx, g, i % 7, c.nb ?? 1);
+    ctx.restore();
+  }
+}
+
 /** Combien une charge rapetisse dans une case : on en aligne plusieurs, au lieu d'agrandir un seul tas. */
 const DANS_UNE_CASE = 0.52;
 /**
@@ -450,6 +483,7 @@ const DANS_UNE_CASE = 0.52;
 export function garnirCase(ctx: Ctx, ressource: string, part: number, l: number, h: number, graine: number): void {
   if (part <= 0) return;
   const c = chargeDe(ressource, graine);
+  if (c.demi) return garnirRecipients(ctx, c, c.demi, Math.min(1, part), l, h, graine);
   // Ce qui s'étale plus large que son écart (l'argile, le sable) garde sa marge contre les traverses.
   const [dx, dy] = 'rond' in c.range ? [Math.max(c.range.rond, c.pied[0] * 2.15), Math.max(c.range.rond * 0.92, c.pied[1] * 2.1)] : c.range.long;
   const [cols, rangs] = [Math.max(2, Math.round(l / (dx * DANS_UNE_CASE))), Math.max(3, Math.round(h / (dy * DANS_UNE_CASE)))];
