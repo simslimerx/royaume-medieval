@@ -353,7 +353,7 @@ describe('pourquoi il en manque', () => {
     expect(cas(route)).toBe('Colin en apporte 4.');
     expect(S.lireEntrepot(route, HALLE)!.lignes[0]!.enRoute).toBe(true);
     const plein = regler(garnir(garnir(depart(), D.buchers[0]!, 'osier', 40), D.buchers[1]!, 'osier', 40), 'bois', 40);
-    expect(cas(donner(plein, 'bois', 9, p(30, 20)))).toBe('Plus de place : c’est plein d’osier.'.replace('d’osier', 'de l’osier'));
+    expect(cas(donner(plein, 'bois', 9, p(30, 20)))).toBe('Plus de place : c’est plein d’osier.');
     // Plus aucun meuble qui convient : ses bûchers sont partis.
     const sans = { ...base, exterieurs: base.exterieurs.filter((x) => !D.buchers.includes(x.id)) };
     expect(cas(sans)).toBe('Aucun meuble ici ne garde le bois : pose un bûcher.');

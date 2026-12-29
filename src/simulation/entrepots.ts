@@ -11,6 +11,7 @@ import type { Personne, Priorite, Stock } from './contrat';
 import { CAPACITE_PORTAGE } from './donnees/besoins';
 import { CARAVANE } from './donnees/caravane';
 import { ID_JOUEUR } from './donnees/depart';
+import { maisonsPrises } from './familles-union';
 import { ETABLE, MANGEOIRE } from './donnees/elevage';
 import { ENTREPOTS } from './donnees/entrepots';
 import { FOURNEES } from './donnees/rangement';
@@ -48,11 +49,14 @@ export interface LieuDeRangement extends Vec {
 export const estRangement = (type: string): boolean => type !== CARAVANE.id && type !== MANGEOIRE.type && type !== ETABLE.ratelier && !Object.hasOwn(FOURNEES, type) && faitPourGarder(type);
 const lieuxVus = memoire<ReadonlyMap<string, LieuDeRangement>>();
 /** Tous les lieux où l'on range, dans l'ordre où leurs meubles ont été posés. Gardés tant que rien n'est posé, bâti ni déplacé. */
-export const lieuxDeRangement = (etat: EtatJeu): ReadonlyMap<string, LieuDeRangement> => lieuxVus([conteneursDe(etat)], () => {
+export const lieuxDeRangement = (etat: EtatJeu): ReadonlyMap<string, LieuDeRangement> => lieuxVus([conteneursDe(etat), maisonsPrises(etat)], () => {
+  const prises = maisonsPrises(etat);
   const par = new Map<string, LieuDeRangement & { meubles: Conteneur[] }>();
   for (const k of conteneursDe(etat).values()) {
     if (k.genre !== 'reserve' || !estRangement(k.type)) continue;
     const maisonId = k.maisonId ?? pieceSous(etat, k)?.maison.id;
+    // Là où vit une famille : on n'y range rien, et l'on n'y prend rien. Sa quantité réglée attend que la maison revienne.
+    if (maisonId !== undefined && prises.has(maisonId)) continue;
     const cle = maisonId === undefined ? `objet/${k.objetId}` : `maison/${maisonId}`;
     const la = par.get(cle);
     if (la) la.meubles.push(k);
@@ -596,6 +600,8 @@ export interface FicheEntrepot extends VueEntrepot {
   /** Ce que le lieu sait garder et qui n'est pas réglé, ce qu'il contient d'abord. */
   autres: readonly { ressource: IdRessource; nom: string; quantite: number; auPlus: number }[];
 }
+/** « De bois », « d'osier » : après « trop » et « plein ». */
+const deNu = (r: IdRessource): string => partitif(r).replace(/^(?:du|des) /, 'de ').replace(/^de l’/, 'd’').replace(/^de la /, 'de ').replace(/^de (?=[aeiouyéèêœh])/i, 'd’');
 /** « Aucun meuble ici ne garde les planches : pose un bûcher. » */
 function phraseAucunMeuble(m: Pick<Monde, 'etat'>, r: IdRessource): string {
   const conseil = reserveConseillee(r, minerauxRanges(m.etat));
@@ -615,7 +621,7 @@ function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): 
   if (!ordre && !bras.length) return dire('personne', 'Personne pour porter : engage un transporteur, ou touche « Le remplir maintenant ».');
   if (!l.meubles.some((k) => { const s = stockDe(m, k.id); return s && placeOuverte(m, s, r) >= 0.5; })) {
     const gros = entrees(l.meubles.reduce((c, k) => { for (const [x, q] of entrees(accepteLa(m, k, r) ? stockDe(m, k.id)!.contenu : {})) c = { ...c, [x]: (c[x] ?? 0) + q }; return c; }, {} as Partial<Record<IdRessource, number>>)).sort((a, b) => b[1] - a[1])[0];
-    return dire('plein', gros ? `Plus de place : c’est plein ${partitif(gros[0])}.` : 'Plus de place ici.');
+    return dire('plein', gros ? `Plus de place : c’est plein ${deNu(gros[0])}.` : 'Plus de place ici.');
   }
   const ailleurs = stocksAvec(m, r).filter((s) => s.genre !== 'foyer' && !s.charrette && lieuDuStockId(m.etat, s.id) !== l);
   if (!ailleurs.length) { const ou = ouTrouver(m.etat, r); return dire('rien', `Il n’y en a plus nulle part${ou ? ` : ${ou}` : ''}.`); }
@@ -664,7 +670,7 @@ export function alerteEntrepots(m: Monde): { cause: string; phrase: string; lieu
   const trop = vus.filter((x) => x.cause === 'trop').length;
   // « Il manque », « il y a en trop », ou les deux à la fois.
   const quoi = trop === vus.length ? `il y a ${vus.length} choses en trop` : trop ? `${vus.length} quantités ne vont pas` : `il manque ${vus.length} choses à garder`;
-  const debut = vus.length === 1 ? `${nom} : ${trop ? `il y a trop ${partitif(pire.r).replace(/^du /, 'de ').replace(/^des /, 'de ').replace(/^de l’/, 'd’').replace(/^de la /, 'de ')}` : `il manque ${partitif(pire.r)}`}` : lieux.length === 1 ? `${nom} : ${quoi}` : `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} dans ${lieux.length} lieux`;
+  const debut = vus.length === 1 ? `${nom} : ${trop ? `il y a trop ${deNu(pire.r)}` : `il manque ${partitif(pire.r)}`}` : lieux.length === 1 ? `${nom} : ${quoi}` : `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} dans ${lieux.length} lieux`;
   return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${nom.toLowerCase()})` : ''} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}`}` };
 }
 /** « Halle », « Chez toi », « Maison 2 », « Bûcher »… */

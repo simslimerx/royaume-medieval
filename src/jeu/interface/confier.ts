@@ -52,9 +52,11 @@ export function ficheConfier(etat: EtatJeu, id: string): Fiche | null {
       : autre ? { ...l, sorte: 'refusee', detail: `${b.nom} est confié à ${autre.nom} : reprends-le d’abord.`, court: `À ${autre.nom}` }
       : { ...l, sorte: 'proposee', petit: espece, detail: `${lui} s’en servira de ${f ? 'elle' : 'lui'}-même. Personne d’autre.`, dit: () => `${b.nom} est confié à ${lui}.`, ordre: (e) => confier(e, id, { bete: b.id }) });
   }
-  a.charrettes.forEach((c, i) => {
+  // Toutes celles que l'on a, même celle qui porte encore la caravane et que la carte dessine avec elle : la raison se lit ici.
+  const charrettes = etat.simulation!.attelage!.charrettes;
+  charrettes.forEach((c, i) => {
     const autre = detenteur(etat.simulation!, c.id);
-    const nom = a.charrettes.length > 1 ? `la charrette ${i + 1}` : 'la charrette';
+    const nom = charrettes.length > 1 ? `la charrette ${i + 1}` : 'la charrette';
     const l = { id: `confier-${c.id}`, nom: `Lui confier ${nom}`, bouton: 'Confier' };
     if (la?.charrette === c.id) return void lignes.push({ id: `reprendre-${c.id}`, nom: `Reprendre ${nom}`, bouton: 'Reprendre', petit: 'confiée', detail: `${il} n’y touchera plus.`, sorte: 'proposee', dit: () => `Tu reprends ${nom}.`, ordre: (e) => reprendre(e, id, 'charrette') });
     if (autre) return void lignes.push({ ...l, sorte: 'refusee', detail: `Elle est confiée à ${autre.nom} : reprends-la d’abord.`, court: `À ${autre.nom}` });
@@ -63,7 +65,7 @@ export function ficheConfier(etat: EtatJeu, id: string): Fiche | null {
     lignes.push(r.ok ? { ...l, sorte: 'proposee', ...(avec && { petit: `avec ${avec}` }), detail: `${lui} l’attellera pour les gros transports${avec ? `. ${avec} lui est confié aussi` : ''}.`, dit: () => `La charrette est confiée à ${lui}.`, ordre: (e) => confier(e, id, { charrette: c.id }) }
       : { ...l, sorte: 'refusee', detail: r.raison, court: /bête/.test(r.raison) ? 'Sans bête' : 'Pas encore' });
   });
-  return { titre: lui, details: null, sansPause: true, lignes, infos: [{ texte: la ? `${il} mène ${resume(etat, id)}.` : 'Rien ne lui est confié.' }] };
+  return { titre: lui, details: null, sansPause: true, lignes, infos: [{ texte: la ? `${resume(etat, id)}.` : 'Rien ne lui est confié.' }] };
 }
 /** Dans la fiche d'une bête ou d'une charrette : à qui elle est confiée, ou à qui la confier. */
 export function lignesDetenteur(etat: EtatJeu, quoi: { bete: string } | { charrette: string }): LigneFiche[] {

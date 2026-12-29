@@ -95,7 +95,7 @@ describe('confier', () => {
     const [ane] = equipe().simulation!.attelage!.betes;
     let e = faire(equipe(), lui, `confier-${ane!.id}`);
     expect(e.simulation!.personnes.find((p) => p.id === 'ouvrier-0')!.confie).toEqual({ bete: ane!.id });
-    expect(ficheDe(e, lui)!.infos![0]!.texte).toBe(`Il mène ${ane!.nom}.`);
+    expect(ficheDe(e, lui)!.infos![0]!.texte).toBe(`${ane!.nom}.`);
     expect(l(e, { beteId: ane!.id }, 'reprendre')!.nom).toBe('Reprendre à Colin');
     e = faire(e, { beteId: ane!.id }, 'reprendre');
     expect(l(e, { beteId: ane!.id }, 'confier-ouvrier-0')!.nom).toBe('Confier à Colin');
@@ -108,7 +108,7 @@ describe('confier', () => {
     const e = { ...base, simulation: { ...base.simulation!, attelage: { ...a, charrettes: [{ id: 'charrette-900', x: D.o.x + 26, y: D.o.y + 26, angle: 0 }] } } };
     expect(l(e, lui, 'confier-charrette-900')).toMatchObject({ sorte: 'proposee', petit: `avec ${a.betes[0]!.nom}` });
     const c = faire(e, lui, 'confier-charrette-900');
-    expect(ficheDe(c, lui)!.infos![0]!.texte).toBe(`Il mène ${a.betes[0]!.nom} et la charrette.`);
+    expect(ficheDe(c, lui)!.infos![0]!.texte).toBe(`${a.betes[0]!.nom} et la charrette.`);
     expect(l(c, lui, 'reprendre-charrette-900')!.nom).toBe('Reprendre la charrette');
     expect(l(c, { charretteId: 'charrette-900' }, 'reprendre')!.nom).toBe('Reprendre à Colin');
   });
