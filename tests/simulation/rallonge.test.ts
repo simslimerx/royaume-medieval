@@ -149,6 +149,17 @@ describe('agrandir une maison finie ouvre un chantier', () => {
     expect(voieLibre(grilleDe(finie), { x: x + 2.5, y: y - 1 }, { x: x + 2.5, y: y + 1 }, true)).toBe(true);
   }, 120_000);
 
+  it('la première porte d’une maison qui n’en a pas délivre tout de suite, et se paie quand même', () => {
+    const { e, d } = avec();
+    const [x, y] = [d.x + 12, d.y + 14];
+    const close = riche(pret(ok(tracerPiece(e, { x, y }, { x: x + 5, y: y + 4 })).etat), TOUT);
+    const r = S.avancer(ok(M.poserOuvertureAuPoint(close, 'porte', { x: x + 2.5, y }, 1)).etat, 0.1);
+    expect(S.chantierDe(r, plan(r).id)).toMatchObject({ etape: 'portes', transforme: true });
+    expect(voieLibre(grilleDe(r), { x: x + 2.5, y: y - 1 }, { x: x + 2.5, y: y + 1 }, true)).toBe(true);
+    expect(dessinee(r).ouvertures).toHaveLength(0);
+    expect(Object.keys(finir(r).simulation!.bilan.utilise)).not.toEqual([]);
+  }, 60_000);
+
   it('réunir deux maisons finies par un passage : les deux tiennent debout pendant les travaux', () => {
     const { e, x, y } = maison();
     let r = pret(ok(tracerPiece(e, { x: x + 8, y }, { x: x + 12, y: y + 4 })).etat);

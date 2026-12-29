@@ -17,6 +17,7 @@ const reste = (h: PlanMaison, b: BatiMaison, etape?: (e: string) => boolean): bo
 const MURS: ReadonlySet<string> = new Set(['piquets', 'fondations', 'murs_bas', 'murs']);
 const duMur = (e: string): boolean => MURS.has(e);
 
+const perce = (h: PlanMaison): boolean => h.ouvertures.some((o) => o.type === 'porte');
 const jamais = (): never => { throw new Error('Un plan déjà fini ne demande aucun identifiant neuf.'); };
 const reunis = (l: readonly PlanMurs[]): PlanMaison => accorder(fondre(l), jamais);
 /** Ce plan, dans le repère de `h` : ses meubles y sont comptés. Il garde de `h` son nom et ses habitudes. */
@@ -42,7 +43,7 @@ export function deboutEnsemble(l: readonly (PlanMaison | undefined)[]): PlanMais
   }
 }
 
-interface Travaux { h: PlanMaison; debout: PlanMaison; /** Les nouveaux murs sont levés : ils arrêtent. */ leves: boolean }
+interface Travaux { h: PlanMaison; debout: PlanMaison; /** Les nouveaux murs sont levés : ils arrêtent. Ou l'ancienne maison n'avait pas de porte : on passe par la première dès qu'elle est tracée, car qui y est enfermé ne pourrait pas la bâtir. */ leves: boolean }
 const vus = new WeakMap<BatiMaison, { h: PlanMaison; r: Travaux | null }>();
 /** Les travaux d'une maison déjà finie une fois ; null s'il n'y en a pas (finie, première construction, ou agrandie avant que l'on ne retienne ce plan). */
 export function travauxDe(h: PlanMaison, b: BatiMaison | undefined): Travaux | null {
@@ -54,7 +55,7 @@ export function travauxDe(h: PlanMaison, b: BatiMaison | undefined): Travaux | n
     try {
       const avant = planDe(b.debout);
       const nouveaux = [...planDe(h).values()].some((p) => p.etape === 'murs' && p.quantite - (avant.get(p.cle)?.quantite ?? 0) > 0.01);
-      r = { h, debout: dansSonRepere(b.debout, h), leves: nouveaux && !reste(h, b, duMur) };
+      r = { h, debout: dansSonRepere(b.debout, h), leves: (nouveaux && !reste(h, b, duMur)) || (!perce(b.debout) && perce(h)) };
     } catch {
       r = null; // un plan que l'on ne sait plus lire : la maison se montre entière
     }
