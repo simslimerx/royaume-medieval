@@ -252,7 +252,7 @@ export function placerJoueur(etat: EtatJeu, options: { nom?: string } = {}): Res
     const m = ouvrir(etat);
     // Ses meubles dans la roche, que le modèle a écartés en relisant la partie.
     if (etat.simulation.montagne?.aRendre) accorderRoche(m);
-    degagerLesTas(m);
+    degagerLesTas(m, true);
     degager(m);
     const { simulation, meubles } = fermer(m);
     return { ok: true, etat: simulation === etat.simulation ? etat : { ...etat, meubles, simulation: simulation! } };

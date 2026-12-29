@@ -57,7 +57,7 @@ describe('ce que l’on pose dans une maison', { timeout: 120_000 }, () => {
     const s = e.simulation!;
     const vieux: EtatJeu = { ...e, simulation: { ...s, stocks: [...s.stocks, { id: 'sol-vieux', genre: 'sol', x: lit.x, y: lit.y, contenu: { planches: 12, bois: 3 } }] } };
     const ouvert = ok(S.placerJoueur(ok(M.deserialiser(M.serialiser(vieux)) as { ok: true; etat: EtatJeu }).etat)).etat;
-    for (const f of [ouvert, S.avancer(vieux, 0.05)]) {
+    for (const f of [ouvert, S.avancer(vieux, 0.2)]) {
       const t = f.simulation!.stocks.find((x) => x.id === 'sol-vieux')!;
       expect(t.contenu).toEqual({ planches: 12, bois: 3 });
       expect(dansRect(t, lit, LIT.l, LIT.h, 0.3)).toBe(false);
@@ -73,7 +73,7 @@ describe('ce que l’on pose dans une maison', { timeout: 120_000 }, () => {
     const ou = { x: coin.x + 1.2, y: coin.y + 1.5 };
     const a = deposer(e, 'pierre', 6, ou);
     expect(auSol(a).at(-1)).toMatchObject(ou);
-    const b = S.avancer(ok(M.poserMeuble(a, { type: 'lit_planches', point: ou, angle: 0 })).etat, 0.05);
+    const b = S.avancer(ok(M.poserMeuble(a, { type: 'lit_planches', point: ou, angle: 0 })).etat, 0.2);
     expect(dansRect(b.simulation!.stocks.find((s) => s.id === auSol(a).at(-1)!.id)!, ou, LIT.l, LIT.h, 0.2)).toBe(false);
   });
 });

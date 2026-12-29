@@ -66,6 +66,8 @@ export function accorder(m: Monde, demolir = false): void {
   degager(m);
 }
 
+/** Toutes les tant de minutes, un tas sur lequel on a posé un lit ou une table descend à côté. */
+const TAS_DEGAGES = 10;
 function unPas(m: Monde): void {
   if (m.sim.seulement === 'deplacements') return pasDePromenade(m);
   m.sim.pas++;
@@ -80,6 +82,7 @@ function unPas(m: Monde): void {
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.terrassement) couler(m);
   if (m.sim.montagne?.filons) tenirEtages(m);
+  if (m.sim.pas % TAS_DEGAGES === 0) degagerLesTas(m, true);
   if (m.sim.pas % 60) return;
   if (!m.sim.seulement && ouvragesEnSuspens(m)) accorderOuvrages(m, true);
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);

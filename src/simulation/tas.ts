@@ -94,10 +94,10 @@ export function placeDuTas(m: Monde, p: Vec, etage?: number): Vec {
   return commence ? { x: commence.x, y: commence.y } : (ailleurs(m, p) ?? p);
 }
 /** Au plus près, et du même côté des murs : d'abord au large tout près, puis partout où un tas tient. */
-export function ailleurs(m: Monde, p: Vec): Vec | null {
+export function ailleurs(m: Monde, p: Vec, dehors = false): Vec | null {
   const g = grille(m);
-  // Dans un lieu clos, le tas reste avec ceux qui y sont.
-  const clos = coutEn(g, p) > 0 && !!prison(g, p)?.length;
+  // Dans un lieu clos, le tas reste avec ceux qui y sont ; `dehors` : personne n'y est, il faut l'en sortir.
+  const clos = !dehors && coutEn(g, p) > 0 && !!prison(g, p)?.length;
   for (const [marges, rayon, memeCote] of [[LARGE, 2.5, true], [ASSEZ, 6, true], [ASSEZ, 25, false]] as const) {
     let secours: Vec | null = null;
     for (let r = 0.5; r <= rayon; r += r < 6 ? 0.5 : 1) for (let i = 0; i < 16; i++) {
@@ -130,15 +130,15 @@ export const porteUnSac = (a: Pick<Activite, 'genre' | 'de' | 'lieu' | 'cle' | '
 /** L'identifiant du sac qu'il a sur l'épaule. */
 export const sacPorte = (p: Pick<Personne, 'activite'>): string | undefined => (porteUnSac(p.activite) && p.activite.etape === 'livrer' ? p.activite.de : undefined);
 
-/** Un tas emmuré, ou pris sous un mur ou un objet : le voilà remis à côté, et on le dit. Posé sur un meuble, il descend à côté, sans un mot. */
-export function degagerLesTas(m: Monde): void {
+/** Un tas emmuré, ou pris sous un mur ou un objet : le voilà remis à côté, et on le dit. Posé sur un meuble, il descend à côté, sans un mot : `meubles`, à l'ouverture et à minutes fixes seulement (`temps.ts`), pour que la partie soit la même quel que soit le découpage du temps. */
+export function degagerLesTas(m: Monde, meubles = false): void {
   if (m.sim.seulement === 'deplacements') return;
   for (const [i, s] of m.sim.stocks.entries()) {
     if (s.genre !== 'sol' || s.charrette || (estVide(s.contenu) && !s.baluchon) || (s.baluchon && m.sim.personnes.some((p) => sacPorte(p) === s.id))) continue;
     const perdu = !tasAtteignable(m, s);
-    if (!perdu && (s.etage !== undefined || !malPose(m, s))) continue;
+    if (!perdu && (!meubles || s.etage !== undefined || !malPose(m, s))) continue;
     const dessous = s.etage === undefined ? null : caseLibre(grilleDe(m.etat, m.labours, s.etage), s);
-    const la = dessous ?? ailleurs(m, s);
+    const la = dessous ?? ailleurs(m, s, perdu);
     if (!la) continue;
     // Son étage n'existe plus : il remonte.
     const { etage: _etage, ...dehors } = s;
