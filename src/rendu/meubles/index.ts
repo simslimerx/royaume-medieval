@@ -22,6 +22,7 @@ import { ecrinGemmes, ratelierBarres } from './rangements-metaux';
 import { fourDouble, fourPain } from './fours';
 import { garnir } from './garnitures';
 import { litBois, paillasse } from './lits';
+import { berceau, grandePaillasse } from './ma-famille';
 import { litPlanches, litSculpte } from './lits-ouvrages';
 import { litACiel } from './lits-nobles';
 import { candelabre, lampeHuile, lustre, torchere } from './luminaires-nobles';
@@ -47,6 +48,8 @@ import { panier } from './vannerie';
 /** Registre : une fonction de dessin par fiche du catalogue (TypeScript signale les oublis). */
 const DESSINS: Record<IdMeuble, Dessinateur> = {
   paillasse,
+  grande_paillasse: grandePaillasse,
+  berceau,
   lit_bois: litBois,
   coffre,
   etagere,

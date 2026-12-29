@@ -950,6 +950,7 @@ function dessinerHaut(c: Scene): void {
   dans(b, x, y, s.a + s.ta, () => {
     criniere(b, ap, c.coiffe);
     tete(b, ap, c.coiffe);
+    if (a.noces) couronneDeFleurs(b, c.coiffe);
   }, a.tete);
   if (s.gh >= 0.5) bras(c, -1);
   if (s.dh >= 0.5) bras(c, 1);
@@ -959,6 +960,37 @@ function dessinerHaut(c: Scene): void {
     if (s.gh >= 0.5) main(c, s.gx, s.gy, 0);
   }
   accessoires(c, true);
+}
+
+/** Le jour des noces : des fleurs tout autour de la tête, par-dessus le voile ou le chapeau. */
+function couronneDeFleurs(b: Scene['b'], coiffe: Apparence['coiffe']): void {
+  const r = rayonCoiffe(coiffe) * 0.72;
+  const vert = teinte('#4f7a3a');
+  for (let i = 0; i < 11; i++) {
+    const u = (i / 11) * Math.PI * 2;
+    piece(b, rond(Math.cos(u + 0.28) * r, Math.sin(u + 0.28) * r, 0.022), vert, 0.2, 0);
+    piece(b, rond(Math.cos(u) * r, Math.sin(u) * r, 0.034), FLEURS[i % FLEURS.length]!, 0.35, 0.012);
+    aplat(b, rond(Math.cos(u) * r, Math.sin(u) * r, 0.012), M.or.m);
+  }
+}
+const FLEURS = [teinte('#f6efe2', 0.7), teinte('#d9626e'), teinte('#efb4bd', 0.8)] as const;
+
+/** Un nourrisson emmailloté : un petit paquet de lin, sa tête et son bonnet. Couché, la tête vers l'avant (x). */
+function dessinerNourrisson(ctx: Ctx, a: Apparence, o: OptionsPersonne): void {
+  ctx.save();
+  ctx.translate(o.x ?? 0, o.y ?? 0);
+  ctx.rotate(o.angle ?? 0);
+  const k = 0.92 + 0.02 * Math.sin((o.phase ?? 0) * Math.PI * 2);
+  ctx.scale(GRANDEUR * k, GRANDEUR * k);
+  const b = pinceau(ctx);
+  const lange: P[] = [[0.1, -0.095], [-0.02, -0.11], [-0.17, -0.08], [-0.25, 0], [-0.17, 0.08], [-0.02, 0.11], [0.1, 0.095]];
+  piece(b, lange, a.haut, 0.6);
+  piece(b, [[0.06, -0.1], [0.11, -0.095], [0.11, 0.095], [0.06, 0.1]], M.lin, 0.4);
+  traits(b, [[-0.02, -0.1, -0.06, 0, -0.02, 0.1], [-0.12, -0.085, -0.16, 0, -0.12, 0.085]], a.haut.t, 0.011);
+  piece(b, rond(0.18, 0, 0.082, 0.078), a.peau, 0.5);
+  piece(b, [[0.2, -0.082], [0.27, -0.05], [0.285, 0], [0.27, 0.05], [0.2, 0.082], [0.215, 0]], M.farine, 0.4);
+  traits(b, [[0.155, -0.04, 0.165, -0.028, 0.155, -0.016], [0.155, 0.016, 0.165, 0.028, 0.155, 0.04]], ENCRE, 0.01);
+  ctx.restore();
 }
 
 function dansCorps(ctx: Ctx, c: Scene | null, a: Apparence, s: Squelette, o: OptionsPersonne, f: () => void): void {
@@ -974,6 +1006,7 @@ function dansCorps(ctx: Ctx, c: Scene | null, a: Apparence, s: Squelette, o: Opt
 
 /** Peint une personne. Le contexte est en mètres. */
 export function dessinerPersonne(ctx: Ctx, p: Personne, o: OptionsPersonne = {}): void {
+  if (p.age === 'nourrisson') return o.partie === 'bas' ? undefined : dessinerNourrisson(ctx, apparenceDe(p), o);
   const c = preparer(ctx, p, o);
   // Une brouette tire l'ensemble vers l'avant : on recule la personne pour rester dans son carré.
   dansCorps(ctx, c, c.a, c.s, o, () => {
@@ -996,6 +1029,7 @@ const HAUTEUR = 0.62;
 
 /** Forme de l'ombre portée, en couleur opaque quelconque, comme `ObjetScene.dessinerOmbre`. */
 export function ombrePersonne(ctx: Ctx, p: Personne, env: Env, o: OptionsPersonne = {}): void {
+  if (p.age === 'nourrisson') return;
   const c = preparer(ctx, p, o);
   const { a, s, pose } = c;
   const u = (o.angle ?? 0) + s.rot;

@@ -92,6 +92,9 @@ export const PROFONDEUR_PLAN = 0.65;
 
 const FICHES = {
   paillasse: { nom: 'Paillasse', categorie: 'lit', niveau: 1, l: 0.9, h: 1.9, hauteur: 0.2, modeles: ['Tas de paille sur toile', 'Sac de toile rapiécé', 'Cadre de rondins'] },
+  // Ma famille (chapitre 5, partie B) : un couple partage tout lit d'au moins 1,40 m.
+  grande_paillasse: { nom: 'Grande paillasse', categorie: 'lit', niveau: 1, l: 1.5, h: 1.95, hauteur: 0.2, modeles: ['Toile et couverture de laine', 'Toile et couverture rouge'] },
+  berceau: { nom: 'Berceau', categorie: 'decor', niveau: 1, l: 0.55, h: 0.95, hauteur: 0.45, modeles: ['Couverture bleue', 'Couverture rouge', 'Couverture verte'] },
   lit_bois: { nom: 'Lit en bois', categorie: 'lit', niveau: 3, l: 1.2, h: 2.0, hauteur: 0.55, modeles: ['Couverture rouge', 'Couverture verte à carreaux', 'Couverture bleue à rayures'] },
   coffre: { nom: 'Coffre', categorie: 'rangement', niveau: 2, l: 0.9, h: 0.5, hauteur: 0.5, modeles: ['Ferré', 'Couvercle bombé', 'Peint à cornières'], contreMur: true },
   etagere: { nom: 'Étagère', categorie: 'rangement', niveau: 3, l: 1.2, h: 0.4, hauteur: 1.6, modeles: ['Livres', 'Pots et bocaux', 'Paniers'], contreMur: true },

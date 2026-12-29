@@ -160,6 +160,8 @@ export const CULTURE_SERRE: Readonly<Record<string, {
 /** Un meuble demande souvent plusieurs artisans : la recette retient celui qui fait l'essentiel du travail. */
 export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   paillasse: { materiaux: { paille: 12, bois: 3 }, jours: 1.5, metier: 'paysan' },
+  grande_paillasse: { materiaux: { paille: 20, bois: 5 }, jours: 2, metier: 'paysan' },
+  berceau: { materiaux: { planches: 2, bois: 2, paille: 2 }, jours: 1, metier: 'paysan' },
   lit_planches: { materiaux: { planches: 10, clous: 2, tissu: 1, paille: 8 }, jours: 2.5, metier: 'menuisier', ouvrage: 2.5 },
   lit_bois: { materiaux: { planches: 16, clous: 3, tissu: 4, laine: 6, teinture: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 3.2 },
   lit_sculpte: { materiaux: { planches: 22, clous: 4, tissu: 8, laine: 4, plumes: 6, teinture: 3 }, jours: 11, metier: 'menuisier', ouvrage: 3.5 },

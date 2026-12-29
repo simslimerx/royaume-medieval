@@ -111,7 +111,7 @@ describe('meubles', () => {
       expect(f.niveau).toBeLessThanOrEqual(9);
       expect(!!f.eclairage, id).toBe(f.lumiere);
     }
-    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore']);
+    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'grande_paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore']);
   });
 
   it('fait monter chaque famille du niveau 1 au niveau 9, sans trou', () => {

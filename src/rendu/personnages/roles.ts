@@ -3,7 +3,8 @@
  * la silhouette, ce qu'il porte. Peau, cheveux, carrure et nuances viennent de la graine (`apparence.ts`).
  */
 export type Sexe = 'homme' | 'femme';
-export type Age = 'enfant' | 'adolescent' | 'adulte' | 'vieillard';
+/** `nourrisson` : emmailloté, couché. `petit` : de trois à sept ans. `grisonnant` : la cinquantaine, des mèches grises. */
+export type Age = 'nourrisson' | 'petit' | 'enfant' | 'adolescent' | 'adulte' | 'grisonnant' | 'vieillard';
 
 export type Coiffe =
   | 'aucune' | 'bonnet' | 'capuchon' | 'paille' | 'coiffe' | 'fichu' | 'chaperon' | 'feutre' | 'casque' | 'heaume' | 'toque' | 'bandeau' | 'calotte'

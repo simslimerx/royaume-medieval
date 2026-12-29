@@ -36,7 +36,8 @@ export interface Rubrique {
 /** Chaque meuble de `src/donnees/meubles.ts` est ici une fois et une seule : un test le vérifie. */
 export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'dormir', nom: 'Dormir', sortes: [
-    { id: 'lit', nom: 'Lit', types: ['paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore'] },
+    { id: 'lit', nom: 'Lit', types: ['paillasse', 'grande_paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore'] },
+    { id: 'berceau', nom: 'Berceau', types: ['berceau'] },
     // Le bain se prend dans la chambre : c'est là que l'on se prépare pour la nuit.
     { id: 'baignoire', nom: 'Baignoire', types: ['seau', 'bassine', 'baquet', 'baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre'] },
   ] },

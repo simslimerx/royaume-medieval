@@ -135,7 +135,7 @@ describe('l’ouverture d’une liste', () => {
   });
   it('se fait au niveau de richesse, la ligne au milieu de la fenêtre', () => {
     expect([1, 5, 9].map((n) => ouvre(lits, n))).toEqual(['paillasse', 'lit_colonnes', 'baldaquin_dore']);
-    expect([1, 5, 9].map((n) => premiereVue(ouverture(lits, n), lits.length, 5))).toEqual([0, 2, 4]);
+    expect([1, 5, 9].map((n) => premiereVue(ouverture(lits, n), lits.length, 5))).toEqual([0, 3, 5]);
     expect(premiereVue(1, 3, 5)).toBe(0);
   });
   it('prend la première possible du niveau, ou la plus proche en dessous', () => {

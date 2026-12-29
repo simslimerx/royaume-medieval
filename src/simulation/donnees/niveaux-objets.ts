@@ -18,7 +18,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   meuble: {
     // Le siège du sommet de la haute noblesse, mis de côté jusqu'au chapitre 7 (`docs/CONCEPTION-RICHESSE.md`).
     trone: { nom: 'Trône', niveau: 30, attend: true },
-    souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1),
+    souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1), grande_paillasse: libre('Grande paillasse', 1), berceau: libre('Berceau', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
     chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
