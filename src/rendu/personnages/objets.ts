@@ -1056,6 +1056,18 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
       piece(b, plaque(-0.08, -0.05, 0.07, 0.12, -0.3), M.paille, 0.7);
     },
   },
+  // Un cadre de bois à bretelles : deux montants, trois barreaux, le rebord où pose la charge, et la corde qui la tient.
+  crochets: {
+    place: 'dos',
+    ombre: [-0.04, -0.12, -0.04, 0.12, 0.3, 1.1],
+    dessin(b) {
+      piece(b, plaque(-0.17, 0, 0.09, 0.44), M.manche, 0.6);
+      for (const x of [-0.08, 0, 0.08]) ligne(b, x, -0.17, x, 0.17, 0.028, M.manchePale);
+      for (const y of [-0.16, 0.16]) ligne(b, -0.17, y, 0.14, y * 0.9, 0.042, M.manche);
+      traits(b, [[-0.13, -0.15, 0.09, 0.14], [-0.13, 0.15, 0.09, -0.14]], M.lin.m, 0.02);
+      points(b, [[-0.02, 0]], 0.028, M.lin.t);
+    },
+  },
   carquois: {
     place: 'dos',
     dessin(b) {
