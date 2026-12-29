@@ -73,12 +73,15 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     curseur.addEventListener('change', () => regler(f, l.ressource, Number(curseur.value)));
     return h('article', 'quantite-r', h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', `${nombre(Math.floor(l.quantite + 1e-6))} sur ${nombre(l.garder)} à garder`)), barre(l))),
       o.peutAgir ? h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(l.garder), '−', 'moins'), champ, pas(cranPlus(l.garder, max), '+', 'plus')), curseur) : null,
-      l.phrase ? h('p', `raison-r ${l.enRoute ? 'doux' : 'manque-r'}`, l.phrase) : null);
+      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, l.phrase) : null);
   }
   function ajout(f: FicheEntrepot): HTMLElement | null {
     if (!o.peutAgir || !f.autres.length) return null;
-    const ouvert = ajouter || !f.lignes.length;
-    const b = bout('ajouter', 'lien-r', ajouter ? 'Replier' : 'Ajouter une ressource', () => { ajouter = !ajouter; o.peindre(); });
+    // Rien de réglé : ce qui est déjà là d'abord, et le reste à déplier.
+    const la = f.lignes.length ? [] : f.autres.filter((a) => a.quantite >= 1);
+    const ouvert = ajouter || (!f.lignes.length && !la.length);
+    const montres = ouvert ? f.autres : la;
+    const b = bout('ajouter', 'lien-r', ajouter ? 'Replier' : f.lignes.length ? 'Ajouter une ressource' : 'Toutes les ressources', () => { ajouter = !ajouter; o.peindre(); });
     b.setAttribute('aria-expanded', String(ouvert));
     const puce = (a: FicheEntrepot['autres'][number]): HTMLElement => {
       const p = bouton('puce-r ajout-r', () => { ajouter = false; regler(f, a.ressource, premierCran(a.quantite, a.auPlus)); }, o.dessinRes('ajout', a.ressource), h('span', '', a.nom, a.quantite >= 1 ? h('small', '', nombre(Math.floor(a.quantite))) : null));
@@ -87,7 +90,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       p.setAttribute('aria-label', a.auPlus < 1 ? `${a.nom} : plus de place à promettre` : `Garder : ${a.nom}`);
       return p;
     };
-    return h('section', '', f.lignes.length ? b : h('h3', '', 'Que veux-tu garder ici ?'), ouvert ? h('div', 'puces-r', ...f.autres.map(puce)) : null);
+    return h('section', '', f.lignes.length ? b : h('h3', '', 'Que veux-tu garder ici ?'), montres.length ? h('div', 'puces-r', ...montres.map(puce)) : null, f.lignes.length || !la.length ? null : b);
   }
   function ecran(f: FicheEntrepot): HTMLElement {
     const retour = bouton('retour-r', () => ouvrirLieu(null), icone('retour'), h('span', '', 'Réserves'));

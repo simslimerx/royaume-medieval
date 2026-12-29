@@ -139,8 +139,8 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const s = m.sim.stocks[i]!;
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
     if (!(e < d)) continue;
-    const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0) - (m.sim.entrepots ? placeReservee(m, s, r) : 0));
-    if (place < Math.min(0.5, q) || estInaccessible(m, s.id)) continue;
+    const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && place - placeReservee(m, s, r) < Math.min(0.5, q))) continue;
     [mieux, d] = [s, e];
   }
   return mieux;

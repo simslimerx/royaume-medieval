@@ -114,24 +114,35 @@ export function repartir(demandes: readonly number[], places: readonly number[],
   }
   return mis;
 }
-const reservees = memoire<Map<string, ReadonlyMap<IdRessource, number>>>();
+const reglesParStock = memoire<ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }>>();
+/** Les seules réserves qu'une quantité concerne. */
+const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }> => reglesParStock([m.sim.entrepots, m.etat.maisons, lieuxDeRangement(m.etat)], () => new Map([...lieuxDeRangement(m.etat).values()].flatMap((l) => { const e = entrepotDe(m, l); return e ? l.meubles.map((k) => [k.id, { l, e }] as const) : []; })));
+type Parts = ReadonlyMap<string, ReadonlyMap<IdRessource, number>>;
+const reservees = memoire<Map<string, Parts>>();
+/** Le dernier partage de chaque entrepôt, et ce dont il venait : tant qu'aucun de SES meubles n'a changé, il vaut toujours. */
+const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; parts: Parts }>();
+function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
+  const stocks = l.meubles.map((k) => stockDe(m, k.id));
+  const fours = m.etat.simulation?.fours;
+  const vu = partages.get(e);
+  if (vu && vu.l === l && vu.fours === fours && vu.stocks.every((s, i) => s === stocks[i])) return vu.parts;
+  const manques = gardes(e).map(([x, n]) => [x, n - enStock(m, l, x)] as const).filter(([, n]) => n > RIEN);
+  const mis = repartir(manques.map(([, n]) => n), stocks.map((x, j) => (x ? Math.max(0, contenance(l.meubles[j]!) - total(x.contenu)) : 0)), (i, j) => !!stocks[j] && contenancePour(m.etat, stocks[j]!, manques[i]![0]) !== null);
+  const parts = new Map(l.meubles.map((k, j) => [k.id, new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : [])))] as const));
+  partages.set(e, { l, fours, stocks, parts });
+  return parts;
+}
 /** Place de cette réserve que le rangement laisse à ce qui manque encore aux AUTRES quantités de son entrepôt : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus. */
 export function placeReservee(m: Monde, s: Stock, r: IdRessource): number {
   if (!m.sim.entrepots || s.genre !== 'reserve') return 0;
-  const l = lieuDuStockId(m.etat, s.id);
-  const e = entrepotDe(m, l);
-  if (!l || !e) return 0;
+  const ici = reglees(m).get(s.id);
+  if (!ici) return 0;
+  const { l, e } = ici;
   const par = reservees([m.sim.stocks, version(m.sim.stocks), m.sim.entrepots, lieuxDeRangement(m.etat), m.etat.maisons, m.etat.simulation?.fours], () => new Map());
-  let la = par.get(s.id);
-  if (!la) {
-    const manques = gardes(e).map(([x, n]) => [x, n - enStock(m, l, x)] as const).filter(([, n]) => n > RIEN);
-    const stocks = l.meubles.map((k) => stockDe(m, k.id));
-    const mis = repartir(manques.map(([, n]) => n), stocks.map((x, j) => (x ? Math.max(0, contenance(l.meubles[j]!) - total(x.contenu)) : 0)), (i, j) => !!stocks[j] && contenancePour(m.etat, stocks[j]!, manques[i]![0]) !== null);
-    l.meubles.forEach((k, j) => par.set(k.id, new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : [])))));
-    la = par.get(s.id)!;
-  }
+  let parts = par.get(e.id);
+  if (!parts) par.set(e.id, (parts = partager(m, l, e)));
   let n = 0;
-  for (const [x, q] of la) if (x !== r) n += q;
+  for (const [x, q] of parts.get(s.id) ?? []) if (x !== r) n += q;
   return n;
 }
 /** Ce que ce meuble contient, plein à ras bord. */
@@ -415,6 +426,8 @@ export interface LigneEntrepot {
   phrase?: string;
   /** Quelqu'un est en route. */
   enRoute?: true;
+  /** Il n'y a rien à y faire : cela viendra tout seul. */
+  attente?: true;
 }
 export interface VueEntrepot extends Vec {
   cle: string;
@@ -440,6 +453,10 @@ function phraseAucunMeuble(m: Pick<Monde, 'etat'>, r: IdRessource): string {
   return `Aucun meuble ici ne garde ${AVEC_ARTICLE[r]}${conseil ? ` : pose ${conseil}` : ''}.`;
 }
 const entier = (q: number): number => Math.floor(q + 1e-6);
+/** Ce que disent les gens qui s'en chargeront : rien à y faire, sinon patienter. */
+const PLUS_TARD = 'Tes gens en apporteront quand ils n’auront rien d’autre à faire. Un transporteur ne fait que cela.';
+const OCCUPES = 'Tes transporteurs sont occupés : ils y viendront.';
+const viendra = (p: Personne): string => `${p.nom} est ${estFemme(p) ? 'occupée : elle' : 'occupé : il'} y viendra.`;
 /** Pourquoi cette quantité n'est pas tenue : une seule raison, la première vraie. `ordre` : c'est le joueur qui s'en charge, la question des porteurs ne se pose pas. */
 function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): string | null {
   if (!l.meubles.some((k) => accepteLa(m, k, r))) return phraseAucunMeuble(m, r);
@@ -469,9 +486,7 @@ function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): 
   if (cle !== undefined) return PHRASES_MOTIF[m.sim.motifs?.[cle] ?? 'murs'];
   if (ordre) return null;
   const metier = bras.filter((p) => p.vocation === 'transporteur' || p.vocation === 'charretier');
-  if (!metier.length) return 'Tes gens en apporteront quand ils n’auront rien d’autre à faire. Un transporteur ne fait que cela.';
-  const t = trous(m).find((x) => x.l !== l || x.r !== r);
-  return metier.length > 1 ? 'Tes transporteurs sont occupés : ils y viendront.' : `${metier[0]!.nom} est ${estFemme(metier[0]!) ? 'occupée' : 'occupé'}${t ? ' ailleurs' : ''} : ${estFemme(metier[0]!) ? 'elle' : 'il'} y viendra.`;
+  return !metier.length ? PLUS_TARD : metier.length > 1 ? OCCUPES : viendra(metier[0]!);
 }
 /** « Halle », « Chez toi », « Maison 2 », « Bûcher »… */
 export function nomDuLieu(etat: EtatJeu, l: LieuDeRangement): string {
@@ -511,7 +526,8 @@ export function ficheEntrepot(m: Monde, cle: string): FicheEntrepot | null {
     const bon = tenue(la, garder);
     const route = bon ? null : enRouteVers(m, l, r);
     const phrase = route?.qui ? `${route.qui.id === ID_JOUEUR ? 'Ton personnage' : route.qui.nom} en apporte ${Math.max(1, entier(route.quantite))}.` : bon ? null : pourquoi(m, l, r);
-    return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, auPlus: gardeAuPlus(m, l, r, g), tenue: bon, ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }) };
+    const attente = !!phrase && !route?.qui && (phrase === PLUS_TARD || phrase === OCCUPES || m.sim.personnes.some((p) => phrase === viendra(p)));
+    return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, auPlus: gardeAuPlus(m, l, r, g), tenue: bon, ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }), ...(attente && { attente: true as const }) };
   });
   const autres = (Object.keys(RESSOURCES) as IdRessource[]).flatMap((r) => (g.some(([x]) => x === r) || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
   return { ...vueLieu(m, l), lignes, autres };

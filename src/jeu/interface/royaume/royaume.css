@@ -341,7 +341,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .garder-r { position: relative; height: 10px; border-radius: 5px; overflow: visible; }
 .garder-r i { border-radius: 5px; }
 /* Le repère : là où l'on veut arriver. */
-.garder-r em { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--texte); box-shadow: 0 0 0 1px var(--carte); }
+.garder-r em { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--titre); box-shadow: 0 0 0 1px var(--carte); }
 .reglage-r { display: flex; align-items: center; gap: 12px; padding: 4px 12px 0; }
 .large-r input { width: 58px; }
 .curseur-r { flex: 1; min-width: 60px; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
