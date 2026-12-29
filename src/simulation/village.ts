@@ -540,7 +540,9 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   const a = alentours(m, f, communs);
   const causes = causesBonheur(f, a, m.etat);
   const c = f.compte;
-  const dit = [...causes].sort((x, y) => (c.bonheur < BONHEUR.content ? x.points - y.points : y.points - x.points))[0];
+  // Contents : ce qui leur plaît le plus. Sinon, ce qui pèse le plus ; s'il ne reste rien qui pèse, ils se remettent.
+  const triees = [...causes].sort((x, y) => x.points - y.points);
+  const dit = c.bonheur >= BONHEUR.content ? triees.at(-1) : triees[0] && triees[0].points < 0 ? triees[0] : { quoi: 'Ils se remettent peu à peu' };
   const p = f.compte.part;
   const l = puiserVivres(m, nourritureDe(f, m.sim.pas) * AIDE.jours);
   const jours = Math.floor(vautEnTout(l) / nourritureDe(f, m.sim.pas) + 1e-6);
