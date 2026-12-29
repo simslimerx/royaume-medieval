@@ -4,7 +4,7 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import type { ObjetScene } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
-import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
+import { creerAffut, creerFilet, creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { creerBorne, creerCordeau, creerFanion, creerLierre, creerLimiteCommune, creerPlanche, creerToile } from '../../rendu/familles';
 import { placer } from '../../rendu/volume';
@@ -42,6 +42,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'pieces': return carre(2.7);
     case 'halte': return carre(3.1);
     case 'collet': return carre(0.95);
+    case 'affut': case 'filet': return carre(1.75);
     case 'eboulis': return carre(3.4 + 0.5 * k);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
@@ -120,6 +121,8 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'planche': return poser(creerPlanche(s.type, s.graine), s.angle);
     case 'commune': return creerLimiteCommune(...mesure(s.type));
     case 'lierre': return poser(creerLierre(...mesure(s.type), s.graine, s.part), s.angle, 1);
+    case 'affut': return poser(creerAffut(s.graine, s.part), s.vers, 1);
+    case 'filet': return poser(creerFilet(s.graine), s.vers, 1);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
     // `fin` : rien que le nuage, qui bouge ; les pierres sont une autre image, qui ne bouge pas. Reprise par l'herbe, il n'en reste rien à voir.
     case 'eboulis': return [{

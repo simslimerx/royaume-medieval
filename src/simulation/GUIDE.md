@@ -996,6 +996,22 @@ Dans une ville de 300 personnes, relire tous les meubles à chaque décision fig
 - `vivresAssures` (`travaux.ts`) retient la réponse du PREMIER qui la demande dans la minute : ne pas l'appeler plus tôt ni pour quelqu'un de plus, l'ordre se verrait.
 - `tests/simulation/memoires.test.ts` compare, à toute heure et après chaque geste, l'état dont on se souvient et une copie que le jeu n'a jamais vue. Toute nouvelle mémoire doit y passer.
 
+## La chasse (chapitre 5, lots C6 et C7)
+
+`simulation.chasse` (`chasse-etat.ts`) **n'existe pas** tant que personne n'a chassé ni rien fabriqué : rien ne se calcule, rien ne se tire au sort, et la partie est la même qu'avant, à l'octet près (`tests/simulation/chasse-identite.test.ts`). Aucun réglage à allumer. À l'écran seulement : `#eteins=chasse`.
+
+- **Quelle bête** : `src/carte/gibier.ts`. La carte n'est pas retirée au sort. L'identité du groupe (`AnimalSauvage.id`) dit si des lapins sont des lièvres, des oiseaux des perdrix ou des faisans, des biches des chevreuils, un renard un loup, des sangliers un ours. Loup et ours redeviennent renard et sanglier si l'on bâtit à moins de 150 m.
+- **Réserves du pays** : `fonds` (`{ reste, pas }`, calculées à la lecture). Elles bornent tout le pays, quel que soit le nombre de groupes et de chasseurs. Lapins et lièvres puisent dans celle des collets (`peche.gibier`).
+- **Hasard** : `hacher(graine, essais, k, 617)`, à part de tout le reste.
+- **Travaux** : `d:chasse/sortie/<id>` (une partie), `d:chasse/facon/<id>` (un équipement, un affût), `d:chasse/dresser/<chien>`. Demandes : `ordonner(etat, qui, { genre: 'chasser', groupe, moyen, gens? } | { genre: 'equiper', type, groupe? } | { genre: 'dresser', chien })`. `commanderEquipement(etat, type)` laisse aussi l'ouvrage à un homme du métier.
+- **Ce qui empêche** (`refusGibier`, `preparer`) : le titre (rang 5), la saison, la réserve vide, la nuit, l'arme, les pointes pour le renard, l'affût pour le chevreuil à l'arc, les compagnons à portée de voix (partout avec le cor).
+- **Butin** : porté par ceux qui étaient là, puis rangé comme le reste. Il passe par `prendreSonTour` et `emporter` (`metiers.ts`), parce que `gens.ts` réécrit la fiche de la personne en fin de minute.
+- **Blessés** : `blesses`. La moitié de l'ouvrage pendant 96 h, 48 avec un soigneur. La santé ne baisse jamais : personne ne peut en mourir.
+- **Le chasseur à la solde** (`partirSeul`) ne prend de lui-même que le petit gibier, à 220 m de chez lui, et s'arrête quand il est rare.
+- **Trophées** : ils arrivent dans `simulation.ranges`, offerts, et se posent comme un meuble en réserve. Jamais au marchand (`MOBILIER.ailleurs`), jamais proposés à bâtir (`attend`).
+- **À l'écran** : `src/jeu/moteur/fuite.ts` fait fuir les bêtes devant les gens (image seulement : les règles n'en savent rien) ; `src/rendu/nature/gibier.ts` les dessine ; `src/jeu/interface/chasse.ts` fait leurs menus ; `royaume/chasse.ts` la page.
+- **Nombres** : tous dans `donnees/chasse.ts`. **Essayer** : `src/jeu/banc/chasse.ts` prépare un pays, noble ou non.
+
 ## Triche (pour essayer)
 
 Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** : on n'y a jamais touché, rien ne se calcule, et la partie est la même qu'avant. Présent sans `allumee` : on a triché dans ce pays, c'est éteint ; le souvenir reste et se dit dans le Menu. Aucun rang n'est bloqué.

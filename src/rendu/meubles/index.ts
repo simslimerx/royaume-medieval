@@ -31,7 +31,7 @@ import { type EtatFeu, type Dessinateur, type Plan, huitieme } from './outils';
 import { aiguiereArgent, chaudronCuivre, chemineeCalcaire, coutellerieAcier, evierGres, gardeFeu, gueridonMarbre, miroirArgent, mortierBronze, nefOr, pichetsEtain, vaisselier } from './metaux';
 import { plantePot } from './plantes';
 import { chat, chien } from './animaux';
-import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, instrument, metierTapisserie, miroir, peauBete, portrait, tropheeChasse, vaseFleurs } from './decor';
+import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, boisDeCerf, hureDeSanglier, instrument, metierTapisserie, miroir, peauBete, peauLoup, peauOurs, portrait, tropheeChasse, vaseFleurs } from './decor';
 import { billot, planDeTravail } from './plans-de-travail';
 import { armoireEtoffes, caisse, casierVin, cellier, coffreGrain, gardeManger, huchePain, jarre, ratelierOutils, sacsGrain, saloir } from './reserves';
 import { coffre, etagere } from './rangements';
@@ -168,6 +168,10 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   peau_bete: peauBete,
   vase_fleurs: vaseFleurs,
   trophee_chasse: tropheeChasse,
+  bois_cerf: boisDeCerf,
+  hure_sanglier: hureDeSanglier,
+  peau_loup: peauLoup,
+  peau_ours: peauOurs,
   cage_oiseau: cageOiseau,
   instrument,
   miroir,

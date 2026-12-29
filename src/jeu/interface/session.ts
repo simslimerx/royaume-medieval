@@ -231,6 +231,9 @@ export class Session implements EcouteurGestes {
     this.avis(barree ? 'Débarré.' : 'Barré : personne ne l’ouvre plus.');
   }
   /** Un chantier que l'on ne veut plus : la chose s'enlève, et Annuler la fait revenir. */
+  /** Le gibier sous ce point (m), et où l'écran en montre les bêtes. Fournis par la page : seul le dessin sait où elles sont. */
+  gibierSous: (p: Vec, tolerance: number) => string | null = () => null;
+  gibierVu: (groupeId: string) => readonly { x: number; y: number; r: number }[] = () => [];
   abandonner(c: CibleAgir): void {
     const { etat } = this.partie;
     const r = 'meubleId' in c ? supprimerMeuble(etat, c.meubleId) : 'exterieurId' in c ? supprimerExterieur(etat, c.exterieurId) : 'maisonId' in c ? supprimerMaison(etat, c.maisonId) : null;

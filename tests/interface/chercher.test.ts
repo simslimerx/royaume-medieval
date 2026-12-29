@@ -1,3 +1,4 @@
+import { TROPHEES } from '../../src/donnees/meubles';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -99,6 +100,8 @@ describe('la loupe des tiroirs', () => {
     const trouves = new Set(dans('meubler').flatMap((x) => (x.quoi.quoi === 'entree' ? [x.quoi.e.id] : [])));
     // Le trône est mis de côté jusqu'au chapitre 7 : ni la loupe ni les tiroirs ne le proposent.
     expect(meubles.delete('trone')).toBe(true);
+    // Les trophées se rapportent de la chasse : on ne les propose pas non plus.
+    for (const x of TROPHEES) expect(meubles.delete(x)).toBe(true);
     expect(trouves).toEqual(meubles);
     const sorte = RUBRIQUES[0]!.sortes[0]!;
     expect(versionsDe(sorte, new Set(['lit_planches'])).some((e) => e.id === 'lit_planches')).toBe(false);

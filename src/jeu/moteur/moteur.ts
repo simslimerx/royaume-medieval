@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
 import { MEUBLES } from '../../donnees/meubles';
-import { animauxDuBloc, carteDe, estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, portailsPlaces, objetsDecroches, sauvageDe, sauvagesDuBloc } from '../../modele';
+import { animauxDuBloc, carteDe, constructible, estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, portailsPlaces, objetsDecroches, sauvageDe, sauvagesDuBloc } from '../../modele';
 import { batis, boiteMaison } from '../../modele/etat';
 import { contientCase } from '../../modele/masque';
 import { maisonsPres } from '../../modele/monde';
@@ -10,7 +10,9 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { avecFamilles, charrettesDesFamilles, portesTenues, type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
+import { avecFamilles, charrettesDesFamilles, portesTenues, type Gens, attelage, gens, groupeDe, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
+import { type Gibier, gibierDe, nombreDe } from '../../carte/gibier';
+import { aspectGibier, positionAnimal } from '../../rendu/nature';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
@@ -28,7 +30,8 @@ import { Corbeille } from './corbeille';
 import { aplatsDe } from './dallages';
 import { Empreintes, solFoule } from './empreintes';
 import { ETAPES, type Etape, situer } from './etapes';
-import type { Bete } from './animaux';
+import type { Bete, GroupeVu } from './animaux';
+import type { ContexteFuite, Passager } from './fuite';
 import { BasseCour } from './basse-cour';
 import { graineTexte } from '../../rendu/alea';
 import { PILLEURS, dessinerPilleur } from '../../rendu/nature/animaux';
@@ -91,6 +94,9 @@ export interface MoteurJeu extends Moteur {
    * remis à jour à l'appel si le terrain, les maisons ou les découvertes ont changé (1 m = `cote / côté de la carte` px).
    */
   miniCarte(etat: EtatJeu, cote?: number): HTMLCanvasElement | null;
+  /** Le groupe de bêtes sauvages sous ce point (m), à `tolerance` près ; et où l'on voit celles d'un groupe. Absents : on dessine sans carte graphique, les bêtes ne se montrent pas. */
+  gibierSous?(p: { x: number; y: number }, tolerance: number): string | null;
+  gibierVu?(etat: EtatJeu, groupeId: string): readonly { x: number; y: number; r: number }[];
 }
 
 /** Une chose suivie d'une image à l'autre, par son identifiant dans l'état. */
@@ -220,7 +226,7 @@ interface Scene {
   saison: string;
   part: number;
   forets: ForetPosee[];
-  animaux: AnimalSauvage[];
+  animaux: GroupeVu[];
   /** Tuiles du sol, et places où il n'y en a encore aucune. */
   sol: TuilePosee[];
   trous: Boite[];
@@ -2295,10 +2301,11 @@ export class MoteurGl implements MoteurJeu {
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, large) && !(this.etageVise === -1 && enRoche(m.carte, this.fouille.vue!, Math.floor(l.x), Math.floor(l.y)))) ajouter(poseLieu(l), l.rayon);
     const blocs = this.blocsConnus(m, etat, large).map((b) => this.sansRoche(m, this.sansRemplaces(b)));
     const estVu = (s: { x: number; y: number }): boolean => estDecouvert(etat, s.x, s.y);
-    scene.animaux = this.etageVise ? [] : blocs.flatMap((b) => animauxDuBloc(etat, b.bx, b.by)).filter(estVu);
-    // Un lapin pris au collet manque à son groupe.
-    const pris = etat.simulation?.peche ? lapinsPris(etat) : null;
-    if (pris) scene.animaux = scene.animaux.map((a) => (pris[a.id] ? { ...a, nombre: Math.max(0, a.nombre - pris[a.id]!) } : a));
+    // Une bête prise, au collet ou à la chasse, manque quelque temps à son groupe.
+    const pris = etat.simulation?.peche || etat.simulation?.chasse ? prisesDuGibier(etat) : null;
+    if (this.especes.maisons !== etat.maisons || this.especes.carte !== m.carte) this.especes = { maisons: etat.maisons, carte: m.carte, par: new Map() };
+    const espece = (a: AnimalSauvage): Gibier | null => { let g = this.especes.par.get(a.id); if (g === undefined) this.especes.par.set(a.id, (g = gibierDe(m.carte, a, etat.maisons))); return g; };
+    scene.animaux = this.etageVise ? [] : blocs.flatMap((b) => animauxDuBloc(etat, b.bx, b.by)).filter(estVu).map((a): GroupeVu => { const g = espece(a); return { ...a, gibier: g, nombre: Math.max(0, (g ? nombreDe(g, a) : a.nombre) - (pris?.[a.id] ?? 0)) }; });
     const pres = this.palier > PALIER_FORET;
     // De près, un petit atlas reste prêt : il bouche les trous, et sert dès qu'on recule.
     if (!m.foret.monter(blocs, etat.carte!.decouvert, estVu, this.zone, pres ? 16 : this.palier, m.etape, m.voisine, () => this.presse(m), this.levee) && !pres) this.manque = true;
@@ -2740,13 +2747,49 @@ export class MoteurGl implements MoteurJeu {
     return res;
   }
 
+  /** Quelle bête est chaque groupe déjà vu : une maison bâtie près de lui peut le changer. */
+  private especes: { maisons: unknown; carte: unknown; par: Map<string, Gibier | null> } = { maisons: null, carte: null, par: new Map() };
+  /** Parties de chasse déjà vues finir : la suivante fait fuir tout ce qui est autour. */
+  private essaisVus: { graine: number; n: number } | null = null;
+  /** Ce dont les bêtes sauvages ont peur en ce moment. */
+  private peurs(etat: EtatJeu, m: Monde): ContexteFuite {
+    const c = scenesDeChasse(etat);
+    const graine = etat.carte!.graine;
+    const avant = this.essaisVus;
+    this.essaisVus = { graine, n: c?.essais ?? 0 };
+    const tir = c?.fin && avant?.graine === graine && c.essais > avant.n ? c.fin : null;
+    // Celui qui guette un groupe ne l'effraie pas : il est venu pour cela, à pas de loup.
+    const guetteurs = new Map((c?.sorties ?? []).map((s) => [s.groupe, new Set(s.gens)] as const));
+    const { carte } = m;
+    return {
+      tir,
+      gens: (id): readonly Passager[] => { const g = guetteurs.get(id); return g ? this.passants.filter((p) => !g.has(p.id)) : this.passants; },
+      sol: (x, y) => x > 2 && y > 2 && x < carte.cote - 2 && y < carte.cote - 2 && constructible(carte, x, y),
+    };
+  }
+  /** Le groupe de gibier sous ce point, tel qu'on le voit : `AnimalSauvage.id`. */
+  gibierSous(p: { x: number; y: number }, tolerance: number): string | null {
+    return this.monde && !this.etageVise && this.monde.loin < 1 ? this.monde.animaux.gibierSous(p, tolerance) : null;
+  }
+
+  gibierVu(etat: EtatJeu, groupeId: string): readonly { x: number; y: number; r: number }[] {
+    const vus = this.monde?.animaux.gibierVu(groupeId) ?? [];
+    if (vus.length || !this.monde) return vus;
+    // Hors de l'écran : on sait quand même où elles en sont de leur promenade.
+    const g = groupeDe(etat, groupeId);
+    if (!g) return [];
+    const aspect = aspectGibier(g.animal, g.gibier);
+    const e = this.monde.animaux.ecartDe(groupeId, this.temps);
+    return Array.from({ length: g.nombre }, (_, k) => { const p = positionAnimal(g.animal, k, this.temps, aspect.fiche); return { x: p.x + e.x, y: p.y + e.y, r: aspect.longueur * 0.62 }; });
+  }
+
   private animer(etat: EtatJeu, env: Env, t: number): void {
     this.vivant = false;
     const { monde } = this;
     const posees = this.repos && t - this.animeA < CADENCE_REPOS.vivant - 8;
     if (!posees) this.animeA = t;
     if (monde) {
-      const zones = monde.animaux.avancer(this.scene!.animaux, (x, y) => estDecouvert(etat, x, y), this.zone, this.cam.echelle, this.ratio, this.temps, t, { ...env, ombre: this.soleil }, monde.dominante, this.cadence.blocs < 4 && !this.repos, this.etageVise ? undefined : () => this.pilleurs(etat));
+      const zones = monde.animaux.avancer(this.scene!.animaux, (x, y) => estDecouvert(etat, x, y), this.zone, this.cam.echelle, this.ratio, this.temps, t, { ...env, ombre: this.soleil }, monde.dominante, this.cadence.blocs < 4 && !this.repos, this.etageVise ? undefined : () => this.pilleurs(etat), this.etageVise ? undefined : () => this.peurs(etat, monde));
       for (const z of zones ?? []) for (const j of [this.jeu, this.prochain, this.passe?.jeu]) j?.salir(z, true);
       this.vivant = monde.animaux.nombre > 0;
     }

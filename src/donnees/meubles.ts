@@ -5,6 +5,10 @@ import type { GroupeRessource, IdRessource } from './ressources';
  * Catalogue des meubles, lu par le dessin et par le jeu. Aucun dessin ici.
  * Ajouter un meuble = une fiche ici + une fonction dans le registre de `src/rendu/meubles/index.ts`.
  */
+/** Ce que l'on rapporte de la grande chasse : ni recette d'artisan, ni prix de marchand. */
+export const TROPHEES: ReadonlySet<string> = new Set(['bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours']);
+/** Des peaux étendues par terre : on marche dessus, et un tas peut s'y poser à côté. */
+export const PEAUX_AU_SOL: ReadonlySet<string> = new Set(['peau_bete', 'peau_loup', 'peau_ours']);
 export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor' | 'tresor' | 'reserve' | 'preparation';
 
 export interface FicheMeuble {
@@ -229,6 +233,11 @@ const FICHES = {
   peau_bete: { nom: 'Peau de bête', categorie: 'decor', niveau: 2, l: 1.6, h: 1.2, hauteur: 0.02, modeles: ['Mouton', 'Vache tachetée', 'Ours brun'], finitionVisible: false },
   vase_fleurs: { nom: 'Vase de fleurs', categorie: 'decor', niveau: 3, l: 0.4, h: 0.4, hauteur: 0.9, modeles: ['Fleurs des champs', 'Roses', 'Lilas et lys'], finitionVisible: false },
   trophee_chasse: { nom: 'Trophée de chasse', categorie: 'decor', niveau: 4, l: 0.9, h: 0.5, hauteur: 2, modeles: ['Cerf', 'Sanglier', 'Bouquetin'], contreMur: true, finitionVisible: false },
+  // Rapportés de la chasse au gros gibier (`src/simulation/chasse.ts`) : ils ne se fabriquent ni ne s'achètent, et attendent parmi les meubles en réserve.
+  bois_cerf: { nom: 'Ramure de cerf', categorie: 'decor', niveau: 4, l: 0.95, h: 0.5, hauteur: 2, modeles: ['Grands bois sur écusson'], contreMur: true, finitionVisible: false, utilite: 'Un trophée : tu l’as rapporté de la chasse.' },
+  hure_sanglier: { nom: 'Hure de sanglier', categorie: 'decor', niveau: 4, l: 0.7, h: 0.5, hauteur: 2, modeles: ['Défenses et crinière'], contreMur: true, finitionVisible: false, utilite: 'Un trophée : tu l’as rapporté de la chasse.' },
+  peau_loup: { nom: 'Peau de loup', categorie: 'decor', niveau: 4, l: 1.7, h: 1.1, hauteur: 0.02, modeles: ['Échine sombre'], finitionVisible: false, utilite: 'Un trophée : tu l’as rapporté de la chasse.' },
+  peau_ours: { nom: 'Peau d’ours', categorie: 'decor', niveau: 4, l: 2.2, h: 1.6, hauteur: 0.02, modeles: ['Grand ours brun'], finitionVisible: false, utilite: 'Un trophée : tu l’as rapporté de la chasse.' },
   cage_oiseau: { nom: 'Cage à oiseau', categorie: 'decor', niveau: 4, l: 0.5, h: 0.5, hauteur: 1.4, modeles: ['Serin, cage ronde', 'Pie, cage carrée', 'Deux perruches'], finitionVisible: false, utilite: 'Une compagnie pour la maison. Elle ne demande rien.' },
   instrument: { nom: 'Instrument de musique', categorie: 'decor', niveau: 5, finition: 'cire', l: 0.9, h: 0.45, hauteur: 0.45, modeles: ['Luth', 'Vièle et archet'], finitionVisible: false, utilite: 'Pour le décor : personne n’en joue encore.' },
   miroir: { nom: 'Miroir sur pied', categorie: 'decor', niveau: 5, finition: 'cire', l: 0.8, h: 0.5, hauteur: 1.7, modeles: ['Glace ovale', 'Glace carrée'] },

@@ -35,6 +35,7 @@ export const OUVRE: Readonly<Partial<Record<IdMetier, string>>> = {
   boucher: 'tirer plus de viande de tes prises et de tes bêtes',
   berger: 'soigner et tondre moutons et chèvres deux fois plus vite',
   tanneur: 'tirer plus de cuir de ta cuve', cirier: 'tirer plus de chandelles de ton moule', apiculteur: 'tirer plus de cire et de miel de tes ruches', fromager: 'tirer plus de fromage de ton lait',
+  chasseur: 'rapporter un tiers de prises en plus',
   saunier: 'saler la viande et le poisson, qui se garderont plus longtemps',
   cordier: 'faire des collets et des lignes qui durent plus longtemps',
   fileuse: 'tirer plus de tissu de ton lin, et de fil de ta laine',

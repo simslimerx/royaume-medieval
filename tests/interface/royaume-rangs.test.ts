@@ -125,7 +125,7 @@ describe('les écrans d’une rubrique', () => {
   const onglets = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.racine().tous().filter((x) => x.getAttribute('role') === 'tab');
   it('sont hors du contenu, avec les rôles que lit la voix', () => {
     const p = ouvrir(riche, 'Réserves');
-    expect(onglets(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Maisons']);
+    expect(onglets(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons']);
     expect(p.contenu().tous().some((x) => x.getAttribute('role') === 'tab')).toBe(false);
     p.toucher('Bêtes');
     const [choisi, ...autres] = onglets(p).filter((x) => x.getAttribute('aria-selected') === 'true');
@@ -340,12 +340,12 @@ describe('les minéraux dans la page Réserves', () => {
 });
 
 describe('les métiers', () => {
-  it('tous y sont, une seule fois ; les douze gris avec leur raison', () => {
+  it('tous y sont, une seule fois ; les onze gris avec leur raison', () => {
     const v = S.lireMetiers(ok(S.activerMetiers(village)))!;
     const groupes = rangerMetiers(v.metiers);
     expect(groupes.flatMap((g) => g.metiers.map((m) => m.id)).sort()).toEqual(v.metiers.map((m) => m.id).sort());
     const gris = groupes.find((g) => g.gris)!;
-    expect(gris.metiers).toHaveLength(12);
+    expect(gris.metiers).toHaveLength(11);
     expect(gris.metiers.every((m) => m.grise && m.raison)).toBe(true);
   });
 });

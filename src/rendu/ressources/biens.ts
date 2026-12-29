@@ -76,6 +76,22 @@ const peaux: Dessin = (t) => {
   });
 };
 
+const fourrures: Dessin = (t) => {
+  // Une peau de renard entière : pelage roux et fourni, deux oreilles, une grosse queue à bout blanc.
+  const c = '#c4602a';
+  poser(t, 0, 0, 0.5, 1, () => {
+    const queue = souple(-0.06, 0.1, -0.13, 0.22, -0.12, 0.38, -0.02, 0.5, 0.05, 0.47, 0.12, 0.32, 0.08, 0.12);
+    forme(t, queue, assombrir(c, 0.08), { rond: 0.6, graine: 4 }, () => remplir(t.ctx, points(-0.2, 0.36, 0, 0.32, 0.2, 0.36, 0.2, 0.6, -0.2, 0.6), '#fff3df'));
+    const peau = souple(-0.05, -0.47, 0.05, -0.47, 0.11, -0.36, 0.12, -0.27, 0.34, -0.31, 0.36, -0.2, 0.2, -0.12, 0.21, 0.03, 0.35, 0.12, 0.31, 0.22, 0.12, 0.18, 0, 0.21, -0.12, 0.18, -0.31, 0.22, -0.35, 0.12, -0.21, 0.03, -0.2, -0.12, -0.36, -0.2, -0.34, -0.31, -0.12, -0.27, -0.11, -0.36);
+    forme(t, peau, c, { rond: 0.5, graine: 3 }, () => {
+      remplir(t.ctx, souple(-0.05, -0.3, 0.05, -0.3, 0.07, 0, 0.04, 0.2, -0.04, 0.2, -0.07, 0), alpha('#7a3417', 0.55));
+      semer(t.detail ? 90 : 26, 6, -0.36, -0.46, 0.36, 0.22, (x, y, _h, i) => trait(t, points(x, y, x * 1.05, y + 0.055), alpha(i % 2 ? '#ffd2a0' : '#6d2d13', 0.55), t.fin * 1.1));
+      for (const s of [-1, 1]) remplir(t.ctx, rond(s * 0.35, s > 0 ? -0.26 : -0.26, 0.05, 0.07), '#4a2418');
+    });
+    for (const s of [-1, 1]) forme(t, points(s * 0.03, -0.4, s * 0.17, -0.47, s * 0.12, -0.33), assombrir(c, 0.35), { graine: 6 + s });
+  });
+};
+
 const cuir: Dessin = (t) => {
   // Pièce tannée, lisse, roulée d'un côté, bord cousu.
   const c = '#9b4f2a';
@@ -332,6 +348,6 @@ const cire: Dessin = (t) => {
 };
 
 export const BIENS = {
-  laine, fil, lin, peaux, graines_plants: graines, teinture, plumes,
+  laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
   outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
 };

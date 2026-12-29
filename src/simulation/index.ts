@@ -109,7 +109,9 @@ export * from './facades/metiers';
 export * from './facades/sentiers';
 // Chapitre 5.
 export * from './facades/elevage';
+export * from './facades/chasse';
 export * from './facades/entrepots';
+export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
 export { lireEntrepot, lireEntrepots, promisA } from './lectures';
 export * from './facades/familles';
 export * from './facades/prets';

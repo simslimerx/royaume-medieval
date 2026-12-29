@@ -72,6 +72,8 @@ const FICHES = {
 
   berger: { nom: 'berger', elle: 'bergère', salaire: 11 },
 
+  chasseur: { nom: 'chasseur', elle: 'chasseuse', salaire: 14 },
+
   fromager: { nom: 'fromager', elle: 'fromagère', salaire: 13 },
 
   // Ceux dont l'ouvrage n'existe pas encore : visibles en grisé, et personne ne se présente.
@@ -86,9 +88,8 @@ const FICHES = {
   banquier: { nom: 'banquier', salaire: 30 },
   garde: { nom: 'garde', salaire: 16, attend: 'les vols, puis la noblesse' },
   prevot: { nom: 'prévôt', salaire: 28, attend: 'la justice' },
-  chasseur: { nom: 'chasseur', salaire: 14, attend: 'la chasse' },
-  veneur: { nom: 'veneur', salaire: 20, attend: 'la chasse et la noblesse' },
-  fauconnier: { nom: 'fauconnier', salaire: 22, attend: 'la chasse et la noblesse' },
+  veneur: { nom: 'veneur', salaire: 20, attend: 'la meute, avec le château' },
+  fauconnier: { nom: 'fauconnier', salaire: 22, attend: 'le faucon, avec le château' },
   heraut: { nom: 'héraut', salaire: 18, attend: 'la noblesse' },
 } satisfies Record<string, Omit<Metier, 'id'>>;
 

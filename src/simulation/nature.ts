@@ -5,6 +5,7 @@ import type { ActionRecolte } from './actions';
 import type { Alerte } from './alertes';
 import type { EspecePiegee, GenreTache, Tache } from './contrat';
 import { type Designation, type Neuve, ajouterTache, preparer } from './designation';
+import { alertesChasse, tenirChasse } from './chasse';
 import { ENTRETIEN } from './donnees/usure';
 import { COLLETS, PECHE } from './donnees/peche';
 import { ID_JOUEUR } from './donnees/depart';
@@ -45,6 +46,8 @@ export function passerNature(m: Monde): void {
     passerCollets(m);
   }
   if (m.sim.usure) passerUsure(m);
+  // Personne n'a jamais chassé ici : rien ne se calcule.
+  if (m.sim.chasse) tenirChasse(m);
 }
 
 // ───────────── Ce qu'on touche ─────────────
@@ -99,6 +102,7 @@ export function alertesNature(m: Monde): Alerte[] {
     const n = quantiteDe(m.etat, 'poisson') + quantiteDe(m.etat, 'viande');
     if (n > 0.1 && quantiteDe(m.etat, 'poisson') <= 1 && quantiteDe(m.etat, 'viande') <= 1) res.push({ id: 'cuire', niveau: 'attention', phrase: 'Ton poisson et ta viande se mangent cuits et se gardent peu : pose un foyer.' });
   }
+  if (m.sim.chasse) res.push(...alertesChasse(m));
   if (!m.sim.usure) return res;
   const t = tempeteDe(m);
   if (t) res.push({ id: 'tempete', niveau: t.phase === 'en_cours' ? 'attention' : 'info', phrase: t.phrase });

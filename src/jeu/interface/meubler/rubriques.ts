@@ -66,9 +66,9 @@ export const RUBRIQUES: readonly Rubrique[] = [
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
-    { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'tapis'], melange: true },
+    { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis'], melange: true },
     { id: 'fleurs', nom: 'Fleurs', types: ['plante_pot', 'vase_fleurs'], melange: true },
-    { id: 'murs', nom: 'Au mur', types: ['trophee_chasse', 'miroir', 'miroir_argent', 'portrait'], melange: true },
+    { id: 'murs', nom: 'Au mur', types: ['trophee_chasse', 'bois_cerf', 'hure_sanglier', 'miroir', 'miroir_argent', 'portrait'], melange: true },
     { id: 'animaux', nom: 'Animaux', types: ['chat', 'chien', 'cage_oiseau'], melange: true },
     { id: 'musique', nom: 'Musique', types: ['instrument', 'harpe'], melange: true },
     { id: 'objets', nom: 'Objets', types: ['balai_seau', 'cruche_bols', 'pichets_etain', 'horloge', 'aiguiere_argent', 'armure', 'buste', 'nef_or'], melange: true },

@@ -15,6 +15,7 @@ import type { EtatLecons } from './lecons';
 import type { EtatRichesse } from './richesse-etat';
 import type { EtatSoif } from './soif-etat';
 import type { EtatFours } from './fours-etat';
+import type { EtatChasse } from './chasse-etat';
 import type { EtatElevage } from './elevage-etat';
 import type { EtatPrets } from './prets-etat';
 import type { EtatFamilles } from './familles-etat';
@@ -726,6 +727,8 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   | 'faucher_foin' | 'botteler' | 'tondre' | 'boucherie' | 'fumer_champ'
   // Ses ateliers : la cuve, le rouet, l'égouttoir, le moule à chandelles ; et les ruches.
   | 'ouvrager' | 'recolter_ruche'
+  // La chasse (`chasse.ts`) : une partie, l'équipement que l'on fait, le chien que l'on dresse.
+  | 'chasser' | 'equiper' | 'dresser'
   // Les transporteurs : regarnir un entrepôt.
   | 'approvisionner';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
@@ -867,8 +870,9 @@ export interface Simulation {
    * La famille du joueur et sa chronique (chapitre 5, partie B, `lignee-etat.ts`). Absente tant qu'il n'a pas commencé de cour.
    */
   lignee?: EtatLignee;
-  /** La chasse et la météo (partie C) : leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`). */
-  chasse?: object;
+  /** La chasse (`chasse-etat.ts`). ABSENT tant que personne n'a chassé ni rien fabriqué pour chasser : un tel pays s'enregistre comme avant. */
+  chasse?: EtatChasse;
+  /** La météo (partie C) : sa place est gardée ; rien ne l'écrit encore, et la relecture la rend telle quelle (`sauvegarde.ts`). */
   meteo?: object;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
   entrepots?: readonly Entrepot[] | undefined;

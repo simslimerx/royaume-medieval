@@ -42,3 +42,4 @@ export { EMPRISE_HALTE, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand } from 
 export { CHARGE_PLEINE, type ChargeCaravane, EMPRISE_CARAVANE, EMPRISE_CHARIOT, type OptionsCaravane, PLACE_DECHARGE, cleCaravane, creerCaravane, piecesDeCaravane } from './caravane';
 export { ETATS_COLLET, ETATS_LIGNE, type EtatCollet, type EtatLigne, type OptionsCollet, type OptionsFil, type OptionsGibier, type OptionsLigne, type OptionsPoissons, type OptionsTrouGlace, RAYON_TROU_GLACE, VIGNETTES_PECHE, type VignettePeche, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, optionsDuCollet, vignettePeche } from './peche';
 export { type EspeceGibier } from './prises';
+export { creerAffut, creerFilet } from './affut';

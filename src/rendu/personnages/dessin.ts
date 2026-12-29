@@ -539,7 +539,7 @@ function outilEnMain(c: Scene): void {
 
 /** Petits riens qui accompagnent le geste : écuelle, gobelet, copeaux, graines, étincelles, buée. */
 /** Gestes dont l'accessoire de dessous reste dans la main, avec ou sans meuble. */
-const TENUS: ReadonlySet<Pose> = new Set<Pose>(['mener_bete', 'cavalier', 'monter_en_selle', 'petrir', 'couvrir_toit', 'pecher_ligne', 'pecher_assis', 'ferrer', 'poser_collet', 'relever_collet']);
+const TENUS: ReadonlySet<Pose> = new Set<Pose>(['mener_bete', 'cavalier', 'monter_en_selle', 'petrir', 'couvrir_toit', 'pecher_ligne', 'pecher_assis', 'ferrer', 'poser_collet', 'relever_collet', 'tirer_arc', 'tourner_fronde', 'tenir_epieu']);
 
 function accessoires(c: Scene, dessus: boolean): void {
   if (c.fondu <= 0.02 || (!dessus && !c.seul && !TENUS.has(c.pose))) return;
@@ -636,6 +636,51 @@ function collet(c: Scene): void {
   if (t < 0.8) noeud(0.52, 0.03, 0.05);
 }
 
+const CORDE = '#f4ecd6';
+/** L'arc en travers devant lui, la corde qui suit la main droite, et la flèche tant qu'elle n'est pas partie. */
+function arcTendu(c: Scene): void {
+  const { b, s, t } = c;
+  const [x, y] = [s.gx + 0.01, s.gy];
+  const parti = t > 0.735;
+  // La corde rentre un peu dans l'arc en vibrant, juste après.
+  const [cx, cy] = parti ? [x - 0.1 + 0.02 * Math.sin(t * 90) * Math.max(0, 1 - (t - 0.735) * 9), y] : [s.dx, s.dy];
+  traits(b, [[x - 0.1, y - 0.36, cx, cy], [cx, cy, x - 0.1, y + 0.36]], ENCRE, 0.018);
+  traits(b, [[x - 0.1, y - 0.36, cx, cy], [cx, cy, x - 0.1, y + 0.36]], CORDE, 0.009);
+  tige(b, [[x - 0.1, y - 0.36], [x + 0.06, y - 0.14], [x + 0.06, y + 0.14], [x - 0.1, y + 0.36]], 0.034, M.manche);
+  if (parti) return;
+  tige(b, [[cx, cy], [cx + 0.44, cy - 0.03]], 0.014, M.manchePale, { ep: b.ep * 0.6 });
+  piece(b, [[cx + 0.49, cy - 0.033], [cx + 0.43, cy - 0.012], [cx + 0.43, cy - 0.052]], M.fer, 0.6, b.ep * 0.6);
+  traits(b, [[cx + 0.005, cy - 0.02, cx + 0.05, cy - 0.015], [cx + 0.005, cy + 0.02, cx + 0.05, cy + 0.012]], '#d8553c', 0.016);
+}
+/** La poche de peau au bout de ses deux lanières : elle tourne, puis se tend devant et laisse partir la pierre. */
+function fronde(c: Scene): void {
+  const { b, s, t } = c;
+  const u = 6.283 * 3 * Math.min(0.72, t) / 0.72;
+  const lance = lisse(Math.min(1, Math.max(0, (t - 0.7) / 0.09)));
+  const [x, y] = [s.dx + (0.26 * Math.cos(u + 0.7)) * (1 - lance) + 0.24 * lance, s.dy + (0.26 * Math.sin(u + 0.7)) * (1 - lance) - 0.04 * lance];
+  if (lance < 0.5 && t > 0.06) {
+    // Le rond flou de sa course.
+    b.ctx.beginPath();
+    b.ctx.arc(s.dx, s.dy, 0.26, u - 0.9, u + 0.7);
+    b.ctx.strokeStyle = 'rgba(244,236,214,0.35)';
+    b.ctx.lineWidth = 0.03;
+    b.ctx.stroke();
+  }
+  for (const [col, w] of [[ENCRE, 0.024], ['#c79a63', 0.012]] as const) traits(b, [[s.dx, s.dy, (s.dx + x) / 2 + 0.02, (s.dy + y) / 2, x, y], [s.dx, s.dy, (s.dx + x) / 2 - 0.02, (s.dy + y) / 2, x, y]], col, w);
+  piece(b, rond(x, y, 0.045, 0.03, u), M.cuir, 0.7, b.ep * 0.8);
+  if (lance < 0.6) piece(b, rond(x, y, 0.022), M.pierre, 0.9, b.ep * 0.6);
+}
+/** L'épieu : un manche épais, une traverse, un large fer en feuille. Tenu à deux mains, la pointe vers la bête. */
+function epieu(c: Scene): void {
+  const { b, s } = c;
+  dans(b, s.ux, s.uy, s.ua, () => {
+    tige(b, [[-0.32, 0], [0.38, 0]], 0.042, M.manche);
+    tige(b, [[0.36, -0.075], [0.36, 0.075]], 0.028, M.fer);
+    piece(b, [[0.61, 0], [0.52, 0.055], [0.41, 0.03], [0.39, 0], [0.41, -0.03], [0.52, -0.055]], M.fer, 0.7);
+    traits(b, [[0.41, 0, 0.58, 0]], M.fer.a, 0.012);
+  });
+}
+
 /** Ce qui saute au choc : copeaux, éclats de pierre ou étincelles. */
 function eclats(c: Scene, choc: number, x0: number): void {
   const g: P[] = [];
@@ -690,6 +735,10 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
       gauleEtLigne(c);
     } else if (pose === 'poser_collet' || pose === 'relever_collet') {
       collet(c);
+    } else if (pose === 'tirer_arc') {
+      arcTendu(c);
+    } else if (pose === 'tenir_epieu') {
+      epieu(c);
     } else if (pose === 'creuser_pelle') {
       // Le trou devant, le tas à gauche.
       piece(b, [[0.68, 0], [0.64, 0.15], [0.52, 0.19], [0.4, 0.12], [0.37, -0.02], [0.41, -0.16], [0.54, -0.2], [0.64, -0.13]], TERRE_NOIRE, 0);
@@ -746,6 +795,7 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
     }
     return;
   }
+  if (pose === 'tourner_fronde') return fronde(c);
   if (pose === 'manger' || pose === 'manger_debout') {
     dans(b, s.dx, s.dy, -0.5, () => {
       tige(b, [[0, 0], [0.09, 0]], 0.014, M.manchePale, { ep: b.ep * 0.7 });

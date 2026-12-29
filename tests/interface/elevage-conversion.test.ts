@@ -46,7 +46,7 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
 it('ce que les parts suivantes du chapitre 5 écriront n’est pas perdu par ce lot', () => {
   const b = brut(Object.values(parties)[0]!);
   const sim = b['simulation'] as Brut;
-  const plus = { lignee: { nom: 'Brive', nes: 1, livre: [{ pas: 3, quoi: 'puits' }] }, chasse: { gibier: 4 }, meteo: { ciel: 'orage' } };
+  const plus = { lignee: { nom: 'Brive', nes: 1, livre: [{ pas: 3, quoi: 'puits' }] }, meteo: { ciel: 'orage' } };
   const personnes = (sim['personnes'] as Brut[]).map((p, i) => (i ? p : { ...p, vie: { ne: -20 } }));
   const relu = brut(serialiser(lire(JSON.stringify({ ...b, version: 6, simulation: { ...sim, ...plus, personnes } })).etat))['simulation'] as Brut;
   expect(relu).toMatchObject(plus);

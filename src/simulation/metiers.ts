@@ -18,6 +18,7 @@ import { AIDES, CARRIERE, CHANTIERS_DE, EFFETS, PRESENCE, RECONNUS } from './don
 import { QUALITES, USURE_PIOCHE } from './donnees/outils';
 import { TOITS_USES } from './donnees/usure';
 import { BABILLARD } from './donnees/vocations';
+import { ardeurDuBlesse, emporter, prendreSonTour } from './chasse';
 import { moutonsEtChevres, ouvragesElevage } from './elevage-etat';
 import { estFemme, metierPour } from './embauche';
 import { entrer } from './garde-manger';
@@ -82,7 +83,7 @@ export function ouvragesDe(m: Pick<Monde, 'etat' | 'sim'>, t: Pick<Travail, 'cle
       if (c?.etape === 'fondations') return ['terrassier'];
       return (Object.keys(CHANTIERS_DE) as IdMetier[]).filter((x) => c?.type !== undefined && CHANTIERS_DE[x]!.includes(c.type));
     }
-    case 'd': return ouvragesElevage(m.sim.elevage, t);
+    case 'd': return t.genre === 'chasser' ? ['chasseur'] : ouvragesElevage(m.sim.elevage, t);
     default: return [];
   }
 }
@@ -106,10 +107,13 @@ export function aideDuMetier(m: Monde, p: Personne, t: Travail): number {
     // Il travaille de la main de son métier, si elle est meilleure que celle que demande la recette.
     aide = Math.max(aide, (selon(Math.min(1, sien), vitesse) * Math.max(h, sien)) / h);
   }
-  return aide;
+  if (m.sim.chasse) prendreSonTour(p.id);
+  return aide * ardeurDuBlesse(m, p.id);
 }
 /** Il vient de travailler une minute à cet ouvrage : ce que les métiers en tirent de plus, ses heures, son tablier. */
 export function noterOuvrage(m: Monde, p: Personne, t: Travail): Personne {
+  // Il revient de la chasse les bras chargés.
+  if (t.genre === 'chasser') p = emporter(m, p);
   const a = avant?.m === m && avant.cle === t.cle ? avant : null;
   avant = null;
   if (t.genre === 'apprendre') return p;
@@ -312,6 +316,7 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   tisserand: (m) => four(m, 'metier_tisser'),
   potier: (m) => four(m, 'four_potier'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
+  chasseur: (m) => !!m.sim.chasse?.equipement.length,
   transporteur: (m) => !!m.sim.entrepots?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),

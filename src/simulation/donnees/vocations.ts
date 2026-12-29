@@ -22,6 +22,7 @@ export const VOCATIONS: Readonly<Partial<Record<IdMetier, FicheVocation>>> = {
   jardinier: { lieu: ['plaine'], fait: 'Soigne les plantes', heures: JOURNEE_ORDINAIRE },
   pecheur: { lieu: ['rive'], fait: 'Surveille l’eau', heures: [[6, 11], [16, 19]] },
   vannier: { lieu: ['rive', 'humide'], fait: 'Choisit ses osiers', heures: JOURNEE_ORDINAIRE },
+  chasseur: { lieu: ['foret'], fait: 'Relève des traces en lisière', heures: [[6, 11], [15, 20]] },
   transporteur: { lieu: 'maison', fait: 'Fait le tour des réserves', heures: [[6.5, 12], [13, 19]] },
   eleveur: { lieu: ['plaine'], fait: 'Cherche de bons prés', heures: [[6.5, 11], [15, 19]] },
 };

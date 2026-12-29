@@ -7,7 +7,7 @@ import type { NomIconeRoyaume } from './icones';
 export type OngletRoyaume = 'Aujourd’hui' | 'Réserves' | 'Gens' | 'Logements' | 'Commerce';
 export const ONGLETS_ROYAUME: readonly OngletRoyaume[] = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', 'Commerce'];
 /** Un écran de la page. Ceux d'avant gardent leur nom, quelle que soit la rubrique qui les accueille. */
-export type EcranRoyaume = OngletRoyaume | 'Mon rang' | 'Échelle' | 'Métiers' | 'Outils' | 'Bêtes' | 'Familles' | 'Impôts' | 'Prêts' | 'Estime et réputation' | 'Ma famille' | 'Chronique';
+export type EcranRoyaume = OngletRoyaume | 'Mon rang' | 'Échelle' | 'Métiers' | 'Outils' | 'Bêtes' | 'Familles' | 'Impôts' | 'Prêts' | 'Estime et réputation' | 'Ma famille' | 'Chronique' | 'Chasse';
 
 export interface FicheEcran {
   /** Absent : pas encore dans le jeu. Montré en gris, sans réponse au doigt. */
@@ -25,11 +25,11 @@ const seul = (ecran: OngletRoyaume, icone: NomIcone): FicheRubrique => ({ nom: e
 const AVANT: readonly FicheRubrique[] = [seul('Aujourd’hui', 'soleil'), seul('Réserves', 'reserve'), seul('Gens', 'moi'), seul('Logements', 'maison'), seul('Commerce', 'commerce')];
 
 const ouvert = (oui: boolean, ecran: 'Impôts' | 'Prêts' | 'Estime et réputation'): FicheEcran => (oui ? { ecran, nom: ecran } : { nom: ecran });
-/** Toujours cinq rubriques. `metiers`, `familles`, `mienne` (Ma famille et la chronique) : ces listes sont branchées. */
-export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = false, mienne = false): readonly FicheRubrique[] => (!niveaux ? AVANT : [
+/** Toujours cinq rubriques. `metiers`, `familles`, `mienne` (Ma famille et la chronique), `chasse` : ces listes sont branchées. */
+export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = false, mienne = false, chasse = false): readonly FicheRubrique[] => (!niveaux ? AVANT : [
   { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [{ ecran: 'Aujourd’hui', nom: 'Aujourd’hui', bientot: ['Justice'] }] },
   { nom: 'Mon rang', icone: 'royaume', ecrans: [{ ecran: 'Mon rang', nom: 'Rang', bientot: ['Vassaux'] }, { ecran: 'Échelle', nom: 'Échelle' }, ouvert(familles, 'Estime et réputation'), mienne ? { ecran: 'Chronique', nom: 'Chronique' } : { nom: 'Chronique' }] },
   { nom: 'Gens', icone: 'gens', ecrans: [{ ecran: 'Gens', nom: 'Ouvriers' }, ...(metiers ? [{ ecran: 'Métiers', nom: 'Métiers' } as const] : []), familles ? { ecran: 'Familles', nom: 'Familles' } : { nom: 'Familles' }, mienne ? { ecran: 'Ma famille', nom: 'Ma famille' } : { nom: 'Ma famille' }] },
-  { nom: 'Biens', icone: 'coffre', ecrans: [{ ecran: 'Réserves', nom: 'Réserves' }, { ecran: 'Outils', nom: 'Outils' }, { ecran: 'Bêtes', nom: 'Bêtes' }, { ecran: 'Logements', nom: 'Maisons', ...(!familles && { bientot: ['Lieux communs'] }) }] },
+  { nom: 'Biens', icone: 'coffre', ecrans: [{ ecran: 'Réserves', nom: 'Réserves' }, { ecran: 'Outils', nom: 'Outils' }, { ecran: 'Bêtes', nom: 'Bêtes' }, ...(chasse ? [{ ecran: 'Chasse', nom: 'Chasse' } as const] : []), { ecran: 'Logements', nom: 'Maisons', ...(!familles && { bientot: ['Lieux communs'] }) }] },
   { nom: 'Argent', icone: 'commerce', ecrans: [{ ecran: 'Commerce', nom: 'Commerce', bientot: ['Marché'] }, ouvert(familles, 'Impôts'), ouvert(familles, 'Prêts')] },
 ]);

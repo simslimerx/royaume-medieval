@@ -27,6 +27,7 @@ import { dessinRocher } from './rochers';
 
 export { estRocherSauvage } from '../../donnees/nature';
 export { type AspectAnimal, type OptionsAnimal, aspectAnimal, dessinerAnimal, dessinerLievre, ombreAnimal, ombreLievre } from './animaux';
+export { FICHES_VIVANTES, aspectGibier, dessinerGibier } from './gibier';
 export { estLievre } from './lievre';
 export { POSE_REPOS, type PoseAnimal, type PositionAnimal, positionAnimal } from './deplacement';
 

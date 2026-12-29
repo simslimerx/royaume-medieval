@@ -1,0 +1,42 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { peupler } from '../../src/jeu/interface/morceaux';
+import { brancherCarte, deserialiser, nouvellePartieCarte, serialiser } from '../../src/modele';
+import * as S from '../../src/simulation';
+
+/**
+ * Une partie où personne ne chasse est STRICTEMENT celle d'avant la chasse. Les empreintes de `chasse-identite.json`, une par jour, ont été calculées avec le code du commit
+ * 3685dab, avant la première ligne de la chasse. Elles se refont seulement si une autre correction voulue change ces parties : `EMPREINTES=1 npx vitest run <ce fichier>`.
+ */
+const FICHIER = new URL('./chasse-identite.json', import.meta.url);
+const lire = (nom: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${nom}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;
+const empreinte = (e: EtatJeu): string => createHash('sha256').update(serialiser(e)).digest('hex').slice(0, 20);
+const ok = (r: { ok: true; etat: EtatJeu } | { ok: false; raison: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
+const relire = (texte: string): EtatJeu => { const e = ok(deserialiser(texte)); return peupler(e.simulation?.montagne?.aRendre ? ok(S.placerJoueur(e)) : e); };
+
+const ANCIENNES = ['parties-v3-038.json', 'parties-v3-042.json', 'parties-v4-043.json', 'parties-v4-049.json'];
+const cas: [string, number, () => EtatJeu][] = [
+  ...ANCIENNES.flatMap((f) => Object.entries(lire(f)).map(([nom, texte]): [string, number, () => EtatJeu] => [`${f.slice(8, -5)} : ${nom}`, 10, () => relire(texte)])),
+  // Une année entière, le marchand, les journaliers et l'hiver compris.
+  ...[3, 7, 31].map((graine): [string, number, () => EtatJeu] => [`pays neuf ${graine}, une année`, 48, () => peupler(nouvellePartieCarte({ taille: 'petite', graine }))]),
+];
+const connues = (existsSync(FICHIER) ? JSON.parse(readFileSync(FICHIER, 'utf8')) : {}) as Record<string, string[]>;
+const faire = process.env['EMPREINTES'] === '1';
+beforeAll(() => brancherCarte(generateur, climatPour));
+
+describe('sans chasser, jour après jour, c’est la partie d’avant', () => {
+  it.each(cas)('%s', { timeout: 600_000 }, (nom, jours, ouvrir) => {
+    let e = ouvrir();
+    const l = [empreinte(e)];
+    for (let j = 0; j < jours; j++) l.push(empreinte((e = S.avancer(e, 24))));
+    if (faire) {
+      connues[nom] = l;
+      writeFileSync(FICHIER, `${JSON.stringify(connues, null, 1)}\n`);
+    }
+    expect(l).toEqual(connues[nom]);
+    expect(e.simulation!.chasse).toBeUndefined();
+  });
+});

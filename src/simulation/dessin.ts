@@ -38,10 +38,12 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   cuisinier: 'cuisinier', chaufournier: 'chaufournier', tuilier: 'tuilier', terrassier: 'terrassier', puisatier: 'puisatier', charretier: 'charretier', marechal_ferrant: 'marechal_ferrant', charron: 'charron', bourrelier: 'bourrelier',
   // Ses crochets de portefaix sur le dos.
   transporteur: 'transporteur',
+  chasseur: 'chasseur',
   // Le fromager met la toque et le tablier blanc du cuisinier.
   fromager: 'cuisinier', saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier', barbier: 'barbier', boutiquier: 'boutiquier', banquier: 'banquier',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
+  chasser: 'guetter', equiper: 'marteler', dresser: 'donner',
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
   ranger: 'debout', approvisionner: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', ouvrager: 'cueillir', recolter_ruche: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir', tondre: 'traire', boucherie: 'debout', fumer_champ: 'remblayer',
 };
@@ -51,6 +53,9 @@ const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {
 };
 /** Ce que l'on voit dans les bras : la plus grosse part de la charge. */
 export function objetPorte(c: Contenu): Objet | null {
+  // De la viande et des plumes : des oiseaux au crochet.
+  if ((c.viande ?? 0) > 0 && (c.plumes ?? 0) > 0 && entrees(c).length === 2) return 'oiseaux';
+  if ((c.viande ?? 0) >= 1 && (c.peaux ?? 0) > 0 && entrees(c).length === 2) return 'chevreuil';
   // Viande et peau d'un seul tenant : la bête prise au collet.
   if ((c.viande ?? 0) > 0 && (c.peaux ?? 0) > 0 && entrees(c).length === 2) return 'lapin';
   const plus = entrees(c).sort((a, b) => b[1] - a[1])[0];
@@ -165,6 +170,16 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
     return part < 0.45 && !(part > 0.2 && aTraire(m, t.cle)) ? 'semer' : aTraire(m, t.cle) ? 'traire' : 'cueillir';
   }
   if (t?.genre === 'botteler') return 'botteler';
+  // Il guette d'abord, sans bouger ; puis il se lève, et tire. L'homme à l'épieu tient ferme ; ses compagnons l'entourent.
+  if (t?.genre === 'chasser') {
+    const x = m.sim.chasse?.sorties.find((q) => t.cle.endsWith(`/${q.id}`));
+    return !x || x.moyen === 'filet' || x.fait / x.heures < 0.55 ? 'guetter' : x.moyen === 'fronde' ? 'tourner_fronde' : x.moyen === 'epieu' || x.moyen === 'epieu_acier' ? 'tenir_epieu' : 'tirer_arc';
+  }
+  // Tailler le bois ou l'osier assis, forger debout ; un affût se plante branche après branche.
+  if (t?.genre === 'equiper') {
+    const x = m.sim.chasse?.facons.find((q) => t.cle.endsWith(`/${q.id}`));
+    return x?.type === 'filet' || x?.type === 'fronde' ? 'petrir' : x?.type === 'affut' ? 'cueillir' : x?.type === 'arc' || x?.type === 'arc_long' ? 'scier' : 'marteler';
+  }
   // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
   if (t?.genre === 'ouvrager') {
     const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));

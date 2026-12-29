@@ -256,6 +256,12 @@
 
 /* Une ligne du petit menu : une culture et ses saisons, un choix en place, un autre menu derrière. */
 .image-culture { border-radius: 5px; }
+/* Un « À » en tête de ligne garde son accent : la coupe se fait deux points plus haut. */
+.roulette .cran:not(.action-meuble, .titre-cran) > b, .roulette .cran > .nom-cran b { padding-top: 3px; margin-top: -3px; }
+/* Les bêtes sauvages, sur un coin d'herbe. */
+.image-gibier { flex: none; width: 58px; height: 42px; border-radius: 9px; background: #a9bd78; }
+.etat-gibier { display: block; font-size: 0.88em; }
+.gris-r .image-gibier { opacity: 0.62; }
 .roulette .cran:not(.action-meuble, .titre-cran) > .image-culture { width: 30px; height: 30px; margin-left: -1px; }
 .roulette .cran > .nom-cran { flex: 1 1 auto; min-width: 0; line-height: 1.05; }
 .nom-cran > :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

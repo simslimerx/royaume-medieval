@@ -4,7 +4,7 @@ import { estCouverte } from '../../simulation/bati';
 import { estDeFamille } from '../../simulation/familles-union';
 import { placerOuvertures } from '../../modele/plan';
 import { TOIT } from '../../simulation/donnees/village';
-import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
+import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe, poseMonde } from '../../modele';
@@ -252,6 +252,13 @@ export class Vie {
       if (h) places.set(`f:${f.id}`, { cle: String(f.allume), zone: carre(h, 12) });
     }
     for (const c of collets(etat)) poser(poseRecolte(`r:collet/${c.id}`, c, { ...base, quoi: 'collet', type: c.prise ?? '', modele: ETATS_COLLET.indexOf(c.etat), graine: graineTexte(c.id) % 97 }), 1.2);
+    const chasse = scenesDeChasse(etat);
+    for (const a of chasse?.affuts ?? []) poser(poseRecolte(`r:affut/${a.id}`, a, { ...base, quoi: 'affut', type: '', modele: 0, graine: graineTexte(a.id) % 7, vers: a.vers, part: a.part >= 1 ? 1 : cranDe(a.part, 8) }), 2);
+    // Le filet, tendu à quelques pas devant celui qui guette ; rien tant qu'il est en chemin.
+    for (const x of chasse?.sorties ?? []) if (x.moyen === 'filet' && x.surPlace) {
+      const vers = Math.atan2(x.vers.y - x.y, x.vers.x - x.x);
+      poser(poseRecolte(`r:filet/${x.id}`, { x: x.x + Math.cos(vers) * 3.2, y: x.y + Math.sin(vers) * 3.2 }, { ...base, quoi: 'filet', type: '', modele: 0, graine: graineTexte(x.id) % 7, vers }), 2);
+    }
     const caravane = chargeDe(etat);
     if (caravane?.objetId !== undefined) places.set(`o:${caravane.objetId}`, { cle: caravane.charge, zone: carre(caravane, 4.5) });
     else if (caravane) poser(posePieces(caravane, caravane.charge), 3);

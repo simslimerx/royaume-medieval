@@ -40,6 +40,7 @@ import { commanderPlat } from './cuisine';
 import { fauteCulture } from './cultures';
 import type { IdRecette } from './donnees/cuisine';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
+import { type DemandeChasse, ordreDeChasse } from './chasse';
 import { refusArroser } from './eau';
 import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
@@ -191,6 +192,8 @@ export type Demande =
   | { genre: 'dormir' }
   /** Un travail de la mine, des fours ou de la soif déjà demandé (`d:…`), à redonner tel quel : on change l'ordre de la file. */
   | { genre: 'reprendre'; cle: string }
+  /** Chasser, faire de quoi chasser, dresser le chien (`chasse.ts`). */
+  | DemandeChasse
   /** Aller dire à quelqu'un les ordres qui l'attendent. */
   | { genre: 'prevenir'; personneId: string };
 
@@ -239,6 +242,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     }
     case 'afficher': return !travailDe(m, `v:${d.babillardId}`) ? { raison: 'Aucune feuille n’attend sur ce panneau.' } : responsable(m, d.babillardId) !== p.id ? { raison: `Ce panneau est confié à ${m.sim.personnes.find((x) => x.id === responsable(m, d.babillardId))!.nom}.` } : { genre: 'travailler', cle: `v:${d.babillardId}` };
     case 'reprendre': return d.cle.startsWith('d:') && (d.cle === `d:soif/boire/${p.id}` || d.cle === `d:soif/plein/${p.id}` || travailDe(m, d.cle)) ? { genre: 'travailler', cle: d.cle } : { raison: 'Ce travail est fini, ou ne peut plus se faire.' };
+    case 'chasser': case 'equiper': case 'dresser': return ordreDeChasse(m, p, d);
     case 'cueillir': return travailDe(m, `f:${d.exterieurId}`) ? { genre: 'travailler', cle: `f:${d.exterieurId}` } : { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
     case 'conduire': case 'charger': case 'decharger': {
       const vers = d.genre === 'decharger' ? d.vers : undefined;
