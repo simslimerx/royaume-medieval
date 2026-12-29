@@ -964,7 +964,7 @@ function dessinerHaut(c: Scene): void {
 
 /** Le jour des noces : des fleurs tout autour de la tête, par-dessus le voile ou le chapeau. */
 function couronneDeFleurs(b: Scene['b'], coiffe: Apparence['coiffe']): void {
-  const r = rayonCoiffe(coiffe) * 0.72;
+  const r = Math.max(0.115, rayonCoiffe(coiffe) * 0.72);
   const vert = teinte('#4f7a3a');
   for (let i = 0; i < 11; i++) {
     const u = (i / 11) * Math.PI * 2;

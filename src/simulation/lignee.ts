@@ -25,9 +25,9 @@ import { aUnePorte, batiDe, caseLibre, coutCase } from './grille';
 import { aDuFeu, gens, joursDeNourriture } from './lecture';
 import { type EtatLignee, type Cour, type Enfant, type Ligne, SANS_LIGNEE, type Vie, familleFondee } from './lignee-etat';
 import { MAISONNEE, maisonnee } from './maisonnee-vie';
-import { type Monde, ajouterA, grille, mettre, noter, nouvelId, quantite, remplacer, vue } from './monde';
+import { type Monde, ajouterA, entrees, grille, mettre, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { rationsEnReserve, servir } from './richesse';
-import { prendre } from './stocks';
+import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { trouverEntree } from './visites';
 
@@ -81,6 +81,8 @@ export function promisPossibles(m: Pick<Monde, 'sim' | 'etat'>): Promis[] {
   const l: Promis[] = [];
   for (const p of m.sim.personnes) {
     if (p.statut !== 'solde' || p.parente?.conjoint || p.parente?.parents?.includes(ID_JOUEUR)) continue;
+    // Il fonde déjà sa famille, ou travaille chez un voisin ces jours-ci.
+    if (m.sim.familles?.familles.some((f) => f.fondateur === p.id) || (m.sim.familles?.village?.bras?.etape === 'la' && m.sim.familles.village.bras.personne === p.id)) continue;
     const age = annees(naissance(p, pas), pas);
     if (va(age)) l.push({ id: p.id, nom: p.nom, sexe: sexeDe(p), age, metier: p.vocation, aime: p.vie?.aime ?? goutDe(graine, p.id), genre: 'gens', personne: p });
   }
@@ -122,6 +124,7 @@ export function refusPromenade(m: Monde, etat: EtatJeu, c: Promis): string | nul
   if (m.heure < 6.5 || m.heure > 18.5) return 'On se promène de jour.';
   const [moi, la] = [ouEst(etat, ID_JOUEUR), ouEst(etat, c.id)];
   if (!moi || !la || moi.etage !== undefined || la.etage !== undefined) return 'Il faut être tous les deux dehors.';
+  if (joueurDe(m)?.mene || joueurDe(m)?.perche || c.personne?.mene || c.personne?.perche) return 'Attends que l’ouvrage en cours soit fini.';
   if (la.pose === 'dort' || moi.pose === 'dort') return 'Quelqu’un dort encore.';
   return Math.hypot(moi.x - la.x, moi.y - la.y) > COUR.portee ? `Approche-toi d’abord de ${lui}.` : null;
 }
@@ -159,7 +162,8 @@ export const sePromener = (recu: EtatJeu, id: string): ResultatTache =>
     ecrireLignee(m, { promenade: { avec: id, depuis: m.sim.pas, rejoint: m.sim.pas + attente, fin: m.sim.pas + attente + Math.ceil(longueurDe(tour) / PAR_MINUTE) + 4, points: tour } });
     const halte: Activite = { genre: 'oisif', etape: 'faire', reste: Math.max(1, attente) / 60, halte: true };
     remplacer(m.sim.personnes, { ...moi, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, ordres: [...[vers.at(-1)!, ...arret({ x: 0, y: 0 })].map((p) => allerLa(m, p)), ...moi.ordres.filter((o) => o.genre !== 'aller')] });
-    if (c.personne) remplacer(m.sim.personnes, { ...c.personne, chemin: [], activite: halte, ordres: [...arret({ x: 0.45, y: 0.45 }).map((p) => allerLa(m, p)), ...c.personne.ordres.filter((o) => o.genre !== 'aller')] });
+    if (c.personne) for (const [r, q] of entrees(c.personne.porte)) poserASol(m, r, q, c.personne.x, c.personne.y);
+    if (c.personne) remplacer(m.sim.personnes, { ...c.personne, porte: {}, chemin: [], activite: halte, ordres: [...arret({ x: 0.45, y: 0.45 }).map((p) => allerLa(m, p)), ...c.personne.ordres.filter((o) => o.genre !== 'aller')] });
     return { avis: `Tu pars te promener avec ${c.nom}.` };
   });
 /** À la fin du tour : ils se sont parlé, s'ils sont restés ensemble. */

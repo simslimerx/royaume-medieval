@@ -68,6 +68,7 @@ export function unFoyer(): EtatJeu {
   let e: EtatJeu = { ...e0, meubles: e0.meubles.filter((m) => !(m.maisonId === maison && m.type === 'paillasse')) };
   e = ok(M.poserMeuble(e, { type: 'grande_paillasse', point: { x: o.x + 3.1, y: o.y + 3.4 }, angle: 0 })).etat;
   e = ok(M.poserMeuble(e, { type: 'berceau', point: { x: o.x + 6.2, y: o.y + 3 }, angle: 0 })).etat;
+  e = ok(M.poserMeuble(e, { type: 'paillasse', point: { x: o.x + 6.3, y: o.y + 5.4 }, angle: 0 })).etat;
   e = batiTout(e);
   const s = e.simulation!;
   const alix: S.Personne = {
@@ -77,4 +78,37 @@ export function unFoyer(): EtatJeu {
   const lit = e.meubles.find((m) => m.type === 'grande_paillasse')!.id;
   e = avecSim(e, { numero: 900, personnes: [...s.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, lit } : p)), alix], stocks: [...s.stocks, { id: 'sol-900', genre: 'sol', x: o.x + 9, y: o.y + 9, contenu: { pain: 1500, planches: 60 }, baluchon: true }] });
   return (foyer = S.avancer(e, (((33 - e.horloge.heure) % 24) + 24) % 24));
+}
+const AN = 48 * 1440;
+/** Fait passer des années sur les enfants, sans rejouer le temps : on recule leur naissance. `tous` : sur les parents aussi. */
+export function vieillir(e: EtatJeu, ans: number, tous = true): EtatJeu {
+  const s = e.simulation!;
+  return avecSim(e, {
+    personnes: s.personnes.map((p) => (p.vie?.ne !== undefined && (tous || p.parente?.parents) ? { ...p, vie: { ...p.vie, ne: p.vie.ne - Math.round(ans * AN) } } : p)),
+    lignee: { ...s.lignee!, enfants: s.lignee!.enfants.map((x) => ({ ...x, ne: x.ne - Math.round(ans * AN) })) },
+  });
+}
+/** La cour est presque faite : la barre est à `barre`. */
+export const plait = (e: EtatJeu, barre: number): EtatJeu => avecSim(e, { lignee: { enfants: [], nes: 0, livre: [], ...e.simulation!.lignee, cours: { [ALIX]: { barre, maj: e.simulation!.pas } } } });
+/** Souhaite un enfant, et le fait naître sous deux jours. */
+export function faireNaitre(e0: EtatJeu): EtatJeu {
+  const e = ok(S.souhaiterUnEnfant(e0)).etat;
+  const s = e.simulation!;
+  const n = s.lignee!.naissance!;
+  const pres = avecSim(e, { lignee: { ...s.lignee!, naissance: { ...n, pas: n.pas - 1440 * (Math.floor((n.pas - s.pas) / 1440) - 1) } } });
+  return jusqua(pres, (x) => x.simulation!.lignee!.nes > s.lignee!.nes, 24 * 4);
+}
+export const maries = (e: EtatJeu): EtatJeu => jusqua(ok(S.demanderEnMariage(plait(e, 90), ALIX)).etat, (x) => x.simulation!.lignee?.conjoint !== undefined, 24 * 8);
+let famille: EtatJeu | null = null;
+/** Une famille de six : douze ans et sans métier, huit ans, quatre ans, et un nouveau-né qui attend son prénom ; à dix heures du matin. */
+export function uneFamille(): EtatJeu {
+  if (famille) return famille;
+  let e = maries(unFoyer());
+  for (const [nom, ans] of [['Thomas', 4.1], ['Lise', 4.1], ['Jean', 4.2], ['', 0]] as const) {
+    e = faireNaitre(e);
+    const id = `enfant-${e.simulation!.lignee!.nes}`;
+    if (nom) e = ok(S.renommer(e, id, nom)).etat;
+    if (ans) e = S.avancer(vieillir(e, ans, false), 26);
+  }
+  return (famille = S.avancer(e, (((34 - e.horloge.heure) % 24) + 24) % 24));
 }

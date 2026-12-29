@@ -82,6 +82,8 @@ export interface VueLignee {
   adopter: { possible: boolean; raison?: string };
   metiers: readonly { id: IdMetier; nom: string }[];
 }
+/** Combien de nuits d'ici là : « dans 3 jours » se compte au calendrier. */
+const joursAvant = (m: Monde, pas: number): number => Math.max(0, Math.floor((pas - m.sim.pas + m.heure * 60) / MINUTES_JOUR + 1e-6));
 const deMaison = (nom: string): string => `Maison ${/^[AEIOUYÉÈÊHaeiouyéèêh]/.test(nom) ? 'd’' : 'de '}${nom}`;
 const humeur = (b: number): string => (b >= COUR.sur ? 'Vous vous plaisez beaucoup' : b >= COUR.oser ? 'Vous vous plaisez' : b >= 40 ? 'Vous vous entendez bien' : 'Vous vous connaissez peu');
 
@@ -134,7 +136,7 @@ export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
     maison: l.nom === undefined ? null : deMaison(l.nom), toi: { id: ID_JOUEUR, nom: moi.nom, age: annees(naissance(moi, pas), pas), sexe: sexeDe(moi), personne: apparence(moi, pas), libre: !c },
     conjoint: c ? { id: c.id, nom: c.nom, age: annees(naissance(c, pas), pas), sexe: sexeDe(c), metier: metierPour(c.vocation, c), depuis: Math.floor((pas - (l.mariage ?? pas)) / MINUTES_JOUR / JOURS_ANNEE), personne: apparence(c, pas), ...lieu(c.id) } : null,
     enfants: [...grands, ...petits].sort((a, b) => b.age - a.age), promis,
-    noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: Math.max(0, Math.ceil((l.noces.pas - pas) / MINUTES_JOUR)), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees } : null,
+    noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: joursAvant(m, l.noces.pas), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees } : null,
     lettre: p && { nom: p.membre.nom, sexe: p.membre.sexe, age: annees(p.membre.ne, pas), metier: nomMetier(p.membre.metier!, p.membre.sexe), aime: GOUTS[p.aime], dot: p.dot, famille: p.famille, reste: p.reste, texte: texteParti(p.membre.nom, p.membre.sexe, annees(p.membre.ne, pas), nomMetier(p.membre.metier!, p.membre.sexe), GOUTS[p.aime], p.dot, p.famille) },
     invite: l.invite ? { nom: l.invite.membre.nom, phrase: l.invite.etape === 'vient' ? `${l.invite.membre.nom} est en route vers chez toi.` : l.invite.etape === 'la' ? `${l.invite.membre.nom} est chez toi pour quelques jours.` : `${l.invite.membre.nom} rentre dans son pays.` } : null,
     souhait: c && mereDe(m) ? { possible: !souhait, ...(souhait && { raison: souhait }) } : null, attendu: ne && attend !== undefined ? { annonce: attend <= NAISSANCE_ANNONCEE, jours: Math.max(1, Math.ceil(attend / MINUTES_JOUR)) } : null,
@@ -219,7 +221,7 @@ export function alertesLignee(m: Monde): Alerte[] {
   const { pas } = m.sim;
   if (l.invite?.etape === 'la' && pas - l.invite.depuis < MINUTES_JOUR) res.push({ id: `invite:${l.invite.membre.id}`, niveau: 'info', phrase: `${l.invite.membre.nom} est chez toi pour trois jours : promenez-vous, faites connaissance.`, maFamille: true });
   if (l.noces) {
-    const n = Math.max(0, Math.ceil((l.noces.pas - pas) / MINUTES_JOUR));
+    const n = joursAvant(m, l.noces.pas);
     const invites = invitesDeLaNoce(m);
     res.push(l.noces.reculees ? { id: 'noces', niveau: 'attention', phrase: `Il manque de quoi nourrir tes invités : tes noces attendent ${jours(n)}. Il faut ${invites} rations.`, maFamille: true } : { id: 'noces', niveau: 'info', phrase: `${n <= 1 ? 'Tes noces sont pour bientôt' : `Tes noces sont dans ${jours(n)}`} : garde ${invites} rations pour les invités.`, maFamille: true });
   }

@@ -548,7 +548,7 @@ function demanderDesBras(m: Monde): void {
   if (v.brasDit !== undefined && m.sim.pas - v.brasDit < BRAS.ecart * MINUTES_JOUR) return;
   const { saison: s } = saisonLe(m.jour);
   if (s === 'hiver') return;
-  const ouvriers = m.sim.personnes.filter((p) => p.statut === 'solde' && p.autonome && !p.ordres.length && p.sante > 0.7 && !p.passage);
+  const ouvriers = m.sim.personnes.filter((p) => p.statut === 'solde' && !p.parente && p.autonome && !p.ordres.length && p.sante > 0.7 && !p.passage);
   if (!ouvriers.length) return;
   const prixDe = (p: Personne): number => Math.ceil((p.contrat?.salaire || METIERS.paysan.salaire) * BRAS.jours * BRAS.prix);
   // Celle qui a trop d'ouvrage : un artisan plein, ou un paysan à la moisson.

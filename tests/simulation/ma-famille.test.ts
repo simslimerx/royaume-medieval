@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { avecSim } from '../../src/jeu/banc/ferme';
-import { ALIX, jusqua, unFoyer } from '../../src/jeu/banc/domaine';
+import { ALIX, faireNaitre, jusqua, maries as seMarier, plait, unFoyer, uneFamille, vieillir } from '../../src/jeu/banc/domaine';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -18,23 +18,10 @@ const qui = (e: EtatJeu, id: string): S.Personne => e.simulation!.personnes.find
 /** Un domaine, un lit pour deux, Alix qui y travaille, et de quoi manger longtemps. */
 const maison = unFoyer;
 
-const barre = (e: EtatJeu, n: number): EtatJeu => avecSim(e, { lignee: { enfants: [], nes: 0, livre: [], ...e.simulation!.lignee, cours: { [ALIX]: { barre: n, maj: e.simulation!.pas } } } });
-const maries = (() => { let r: EtatJeu | null = null; return (): EtatJeu => (r ??= jusqua(ok(S.demanderEnMariage(barre(maison(), 90), ALIX)).etat, (x) => !!moi(x).parente?.conjoint, 24 * 8)); })();
-/** Avance les années sans tout rejouer : on recule les naissances. */
-const vieillir = (e: EtatJeu, ans: number): EtatJeu => {
-  const s = e.simulation!;
-  return avecSim(e, { personnes: s.personnes.map((p) => (p.vie?.ne !== undefined ? { ...p, vie: { ...p.vie, ne: p.vie.ne - Math.round(ans * AN) } } : p)), lignee: { ...s.lignee!, enfants: s.lignee!.enfants.map((x) => ({ ...x, ne: x.ne - Math.round(ans * AN) })) } });
-};
-const naitre = (() => {
-  let r: EtatJeu | null = null;
-  return (): EtatJeu => {
-    if (r) return r;
-    const e = ok(S.souhaiterUnEnfant(maries())).etat;
-    const s = e.simulation!;
-    // La naissance dans deux jours : on n'attend pas l'année entière.
-    return (r = jusqua(avecSim(e, { lignee: { ...s.lignee!, naissance: { ...s.lignee!.naissance!, pas: s.lignee!.naissance!.pas - 1440 * (Math.floor((s.lignee!.naissance!.pas - s.pas) / 1440) - 1) } } }), (x) => x.simulation!.lignee!.enfants.length > 0, 24 * 4));
-  };
-})();
+const barre = plait;
+const unefois = (f: () => EtatJeu) => { let r: EtatJeu | null = null; return (): EtatJeu => (r ??= f()); };
+const maries = unefois(() => seMarier(maison()));
+const naitre = unefois(() => faireNaitre(maries()));
 
 describe('B0, seul, rien ne change', () => {
   it('jour après jour, regarder Ma famille et la chronique n’écrit rien : ni lignée, ni âge, ni visage', () => {
@@ -231,6 +218,16 @@ describe('B4, les enfants', () => {
     expect(p.metiers.menuisier).toBeGreaterThanOrEqual(0.7);
     expect(S.lireChronique(e)!.maison.at(-1)!.texte).toMatch(/dix-huit ans : menuisier/);
   }, 240_000);
+  it('une maison de six : quatre âges, et rien de commandé à qui est trop petit', () => {
+    const e = uneFamille();
+    const l = S.lireLignee(e)!;
+    expect(l.enfants.map((x) => x.age)).toEqual([12, 8, 4, 0]);
+    expect(l.enfants.map((x) => x.personne.age)).toEqual(['adolescent', 'enfant', 'petit', 'nourrisson']);
+    expect(S.gens(e).filter((g) => /^enfant-/.test(g.id))).toHaveLength(4);
+    expect(refus(S.souhaiterUnEnfant(e))).toMatch(/déjà 4 enfants/);
+    expect(refus(S.renvoyer(e, 'enfant-1'))).toMatch(/ta famille/);
+    expect(refus(S.reglerSalaire(e, ALIX, 3))).toMatch(/ta famille/);
+  }, 120_000);
   it('un mois sur la ferme : personne ne sort, rien ne casse, et l’enfant ne touche à rien de dangereux', () => {
     let e = S.avancer(vieillir(naitre(), 9), 24);
     const faits = new Set<string>();
