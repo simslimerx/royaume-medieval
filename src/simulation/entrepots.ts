@@ -123,7 +123,8 @@ const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReturnType<typeof regleesDe> =
   if (dernieres?.etat !== m.etat || dernieres.entrepots !== m.sim.entrepots) dernieres = { etat: m.etat, entrepots: m.sim.entrepots, r: regleesDe(m) };
   return dernieres.r;
 };
-type Parts = ReadonlyMap<string, ReadonlyMap<IdRessource, number>>;
+/** Par meuble : `promis`, la place qui attend chaque quantité, et `tout`, leur somme. `marge` : ce qui tient encore sous chaque « au plus ». */
+interface Parts { meubles: ReadonlyMap<string, { promis: ReadonlyMap<IdRessource, number>; tout: number }>; marge: ReadonlyMap<IdRessource, number> }
 /** Le dernier partage de chaque entrepôt, et ce dont il venait : tant qu'aucun de SES meubles n'a changé, il vaut toujours. */
 const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; /** Où ils sont dans la liste : le même objet au même rang, rien n'a changé. */ rangs: readonly number[]; parts: Parts; liste: unknown; version: number }>();
 function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
@@ -139,18 +140,12 @@ function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
   const stocks = l.meubles.map((k) => stockDe(m, k.id));
   const manques = gardes(e).map(([x, n]) => [x, n - enStock(m, l, x)] as const).filter(([, n]) => n > RIEN);
   const mis = repartir(manques.map(([, n]) => n), stocks.map((x, j) => (x ? Math.max(0, contenance(l.meubles[j]!) - total(x.contenu)) : 0)), (i, j) => !!stocks[j] && contenancePour(m.etat, stocks[j]!, manques[i]![0]) !== null);
-  const parts = new Map(l.meubles.map((k, j) => [k.id, new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : [])))] as const));
+  const parts: Parts = {
+    meubles: new Map(l.meubles.map((k, j) => { const promis = new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : []))); return [k.id, { promis, tout: [...promis.values()].reduce((n, q) => n + q, 0) }] as const; })),
+    marge: new Map((Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([x, { max }]) => (max === undefined ? [] : [[x, Math.max(0, max - enStock(m, l, x))] as const]))),
+  };
   partages.set(e, { l, fours, stocks, rangs: stocks.map((s) => (s ? m.sim.stocks.indexOf(s) : -1)), parts, liste: m.sim.stocks, version: v });
   return parts;
-}
-/** Place de cette réserve que le rangement laisse à ce qui manque encore aux AUTRES quantités de son entrepôt : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus. */
-export function placeReservee(m: Monde, s: Stock, r: IdRessource): number {
-  if (!m.sim.entrepots || s.genre !== 'reserve') return 0;
-  const ici = reglees(m).get(s.id);
-  if (!ici) return 0;
-  let n = 0;
-  for (const [x, q] of partager(m, ici.l, ici.e).get(s.id) ?? []) if (x !== r) n += q;
-  return n;
 }
 /** Ce que ce meuble contient, plein à ras bord. */
 const contenance = (k: Conteneur): number => capaciteDe(k.type)!.quantite;
@@ -159,9 +154,10 @@ export function placeReglee(m: Monde, s: Stock, r: IdRessource, place: number): 
   if (place <= 0 || !m.sim.entrepots) return Math.max(0, place);
   const ici = s.genre === 'reserve' ? reglees(m).get(s.id) : undefined;
   if (!ici) return place;
-  const max = ici.e.regles[r]?.max;
-  const reste = place - placeReservee(m, s, r);
-  return Math.max(0, max === undefined ? reste : Math.min(reste, max - enStock(m, ici.l, r)));
+  const { meubles, marge } = partager(m, ici.l, ici.e);
+  // La place des AUTRES quantités : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus.
+  const x = meubles.get(s.id);
+  return Math.max(0, Math.min(place - (x?.tout ? x.tout - (x.promis.get(r) ?? 0) : 0), marge.get(r) ?? Infinity));
 }
 /** Place libre pour cette ressource, réglages compris. */
 export const placeOuverte = (m: Monde, s: Stock, r: IdRessource): number => placeReglee(m, s, r, placePour(m.etat, s, r));
