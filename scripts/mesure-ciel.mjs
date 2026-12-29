@@ -1,6 +1,7 @@
 /**
  * Fluidité sous la pluie, la neige et la brume : la même vue de la même ferme, par tous les temps.
  *   node scripts/mesure-ciel.mjs                         téléphone portrait (processeur ralenti 4 fois) et ordinateur
+ *   node scripts/mesure-ciel.mjs --ecran=petite          sans que la carte graphique imitée ne sature : images choisies et travail du moteur au repos
  *   node scripts/mesure-ciel.mjs --cas=beau,orage --tours=5 --ville=1
  * Cas : sans (beau, météo éteinte), beau, nuage, pluie, orage, neige, brume, vent ; `-legeres` ou `-coupees` à la suite d'un cas pour l'autre réglage.
  * Le navigateur d'essai imite la carte graphique avec le processeur : seuls comptent les écarts entre deux cas, et le temps passé dans le moteur (ms).
@@ -35,7 +36,7 @@ const dossier = mkdtempSync(join(tmpdir(), 'mesure-ciel-'));
 await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
 const serveur = await preview({ logLevel: 'error', build: { outDir: dossier }, preview: { port: 7900 + (process.pid % 90) } });
 const navigateur = await chargerPlaywright().chromium.launch();
-const VUES = { 'téléphone portrait': [{ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 4], ordinateur: [{ viewport: { width: 1366, height: 768 } }, 1] };
+const VUES = { 'téléphone portrait': [{ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 4], ordinateur: [{ viewport: { width: 1366, height: 768 } }, 1], /* Assez petit pour que la carte graphique imitée suive : on y lit combien d'images le moteur choisit de dessiner. */ 'petite fenêtre': [{ viewport: { width: 400, height: 320 } }, 1] };
 const mediane = (l) => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) / 2)];
 try {
   for (const [vue, [contexte, cpu]] of Object.entries(VUES)) {
