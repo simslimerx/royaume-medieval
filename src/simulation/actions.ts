@@ -7,11 +7,11 @@ import type { Vec } from '../rendu/contrat';
 import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
 import { OUTILS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
-import { CUEILLETTE, GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
+import { BUISSON_A_BAIES, CUEILLETTE, GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
 import { vigueur } from './gens';
 import { caseLibre, grilleDe } from './grille';
 import { actionsNature } from './nature';
-import { type AuPied, duSol, idDuPied, piedDe, sourcesDe } from './lieux';
+import { type AuPied, duSol, idDuPied, joursAvantDePorter, piedDe, sourcesDe } from './lieux';
 import { lire } from './lecture';
 import { vitesseOutil, outilPour } from './outils';
 import { entrees, ouvrir } from './monde';
@@ -59,6 +59,12 @@ export const actionsSur = (etat: EtatJeu, cible: CibleRecolte | CibleSol): Actio
   const plus = m && ('point' in cible || 'sauvageId' in cible) ? actionsNature(m, cible) : [];
   return plus.length ? [...plus, ...recoltesSur(etat, cible)] : recoltesSur(etat, cible);
 };
+/** Planté, mais pas encore en âge de porter. */
+function buissonJeune(etat: EtatJeu, exterieurId: string): ActionRecolte | null {
+  const e = etat.exterieurs.find((x) => x.id === exterieurId);
+  const n = e?.type === BUISSON_A_BAIES ? joursAvantDePorter(etat, e.id) : null;
+  return e && n ? { ...RAMASSER.fruits, demande: { genre: 'glaner', ressource: 'fruits', exterieurId, point: { x: e.x, y: e.y } }, possible: false, revient: n, raison: `Ce buisson est encore jeune : ses premières baies viendront dans ${n} jour${n > 1 ? 's' : ''}.`, donne: [], heures: 0 } : null;
+}
 function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecolte[] {
   const m = lire(etat);
   const joueur = m?.sim.personnes.find((p) => p.id === ID_JOUEUR);
@@ -92,6 +98,9 @@ function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecol
   if ('exterieurId' in cible) {
     const couper = action('couper', NOMS.couper, { genre: 'abattre', exterieurId: cible.exterieurId });
     const s = piedDe(m.etat, cible);
+    // Un buisson encore jeune le dit, plutôt que de ne rien proposer.
+    const jeune = s ? null : buissonJeune(m.etat, cible.exterieurId);
+    if (jeune) return [jeune];
     const siens = [...(couper.donne.length ? [couper] : []), ...(s ? sourcesDe(s).map((r) => ramasser(s, r, cible)) : [])];
     const t = travailDe(m, `f:${cible.exterieurId}`);
     if (!t) return siens;

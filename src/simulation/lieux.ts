@@ -11,7 +11,7 @@ import { estFait } from './bati';
 import { estDeFamille } from './familles-union';
 import { resteARamasser } from './designation';
 import { ID_JOUEUR } from './donnees/depart';
-import { FRUITIERS, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER } from './donnees/travaux';
+import { BUISSON_A_BAIES, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER, aUnAge } from './donnees/travaux';
 import { MINUTES_JOUR } from './monde';
 
 /** Où trouver ce qui se ramasse : tout ce que le jeu conseille doit pouvoir se toucher. */
@@ -23,19 +23,21 @@ export const sourcesDe = (s: Pick<Sauvage, 'sorte' | 'type'>): readonly IdGlanag
 /** Au pied de quoi l'on ramasse : un sauvage, ou un arbre ou un rocher que le joueur a posé. */
 export interface AuPied { sauvageId?: string; exterieurId?: string }
 export const idDuPied = (p: AuPied): string | undefined => p.sauvageId ?? p.exterieurId;
+/** Jours avant qu'un fruitier ou un buisson planté ne porte ; 0 : il porte. Null : il n'est pas encore en terre. */
+export function joursAvantDePorter(etat: EtatJeu, id: string): number | null {
+  const f = etat.simulation?.fruitiers.find((x) => x.id === id);
+  return f ? Math.max(0, Math.ceil(VERGER.jours - (etat.simulation!.pas - f.depuis) / MINUTES_JOUR - 1e-9)) : null;
+}
 const commeSauvages = new WeakMap<ExterieurPose, Sauvage>();
 /**
  * Un arbre ou un rocher posé, vu comme un sauvage : il donne alors la même chose, de la même façon. Null s'il ne donne rien : autre objet,
- * chantier pas fini, ou fruitier encore trop jeune pour porter (`VERGER`). Les autres arbres se plantent déjà grands.
+ * chantier pas fini, fruitier ou buisson encore trop jeune pour porter (`VERGER`). Les autres arbres se plantent déjà grands.
  */
 export function commeSauvage(etat: EtatJeu, e: ExterieurPose): Sauvage | null {
-  const sorte = ficheExterieur(e.type)?.categorie === 'arbre' ? 'arbre' : e.type === 'rocher' ? 'rocher' : null;
+  const sorte = ficheExterieur(e.type)?.categorie === 'arbre' ? 'arbre' : e.type === 'rocher' ? 'rocher' : e.type === BUISSON_A_BAIES ? 'buisson' : null;
   // L'arbre du jardin d'une famille est à elle : ni ramassé, ni montré avec ses branches (l'écran réunit les deux listes, `avecFamilles`).
   if (!sorte || estDeFamille(e.id) || !estFait(etat, e.id)) return null;
-  if (Object.hasOwn(FRUITIERS, e.type)) {
-    const f = etat.simulation?.fruitiers.find((x) => x.id === e.id);
-    if (!f || etat.simulation!.pas - f.depuis < VERGER.jours * MINUTES_JOUR) return null;
-  }
+  if (aUnAge(e.type) && joursAvantDePorter(etat, e.id) !== 0) return null;
   let s = commeSauvages.get(e);
   if (!s) commeSauvages.set(e, (s = { id: e.id, sorte, type: e.type, modele: e.modele, x: e.x, y: e.y, angle: e.angle, echelle: e.echelle ?? 1 }));
   return s;

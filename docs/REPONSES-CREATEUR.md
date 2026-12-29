@@ -611,3 +611,9 @@ Choix faits en construisant :
 - Pas de fournée de vingt miches pour une miche : on attend qu'il en manque dix, ou le quart de la quantité voulue ; et il faut la place pour ce qui est en trop.
 - « Garder 10 » n'est toujours pas un plafond : un atelier laissé libre (« Laisser faire sans ordre ») continue au-delà, comme avant. « Au plus » l'arrête maintenant.
 - La cire ne part toujours pas en bougies sans un ordre.
+
+### Un buisson planté donne des baies (29 décembre)
+
+- Un buisson planté donne des baies comme un buisson sauvage (été et automne ; il se regarnit en cinq jours), mais seulement un an après, soit 48 jours de jeu. Avant, le menu dit : « Ce buisson est encore jeune : ses premières baies viendront dans 37 jours. »
+- Les buissons déjà plantés dans les parties commencées comptent leur année à partir de maintenant : on n'avait pas retenu quand ils avaient été mis en terre.
+- On ne débroussaille pas un buisson planté : on l'enlève dans Construire, comme avant.

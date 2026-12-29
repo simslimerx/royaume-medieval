@@ -226,6 +226,10 @@ export const FRUITIERS: Readonly<Record<string, { saison: Saison; paniers: numbe
   cerisier: { saison: 'ete', paniers: 2 },
   olivier: { saison: 'automne', paniers: 2 },
 };
+/** Planté par le joueur, il donne des baies comme un buisson sauvage, mais un an après (`VERGER.jours`). */
+export const BUISSON_A_BAIES = 'buisson';
+/** Ces plants-là ont un âge : on retient le jour où ils sont en terre (`Simulation.fruitiers`). */
+export const aUnAge = (type: string): boolean => type === BUISSON_A_BAIES || Object.hasOwn(FRUITIERS, type);
 export const VERGER = { jours: 48, heuresParPanier: HEURES_JOURNEE / 2.5 };
 
 /**
