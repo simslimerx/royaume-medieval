@@ -33,6 +33,8 @@ const ids = (c: object): IdRessource[] => Object.keys(c) as IdRessource[];
 const SOURCES = new Set<IdRessource>([
   ...ids(GLANAGE), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...ids(COLLETS.donne), 'poisson', 'planches', 'pierre_taillee',
   ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE].map(([r]) => r),
+  // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti (`aFiler`, `champs.ts`).
+  'lin',
   ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
 ]);
 

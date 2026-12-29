@@ -5780,11 +5780,11 @@ async function preparerMarche() {
   // Les ateliers du village, bâtis et garnis : le moulin à eau contre un canal, le moulin à vent loin des arbres.
   const V2 = await v.ssrLoadModule('/src/modele/monde.ts');
   const at = { x: d.o.x + 14, y: d.o.y + 36 };
-  let g = V.auDebutDe(V.unVillage(), 'ordinaire');
+  let g = D.jusqua(V.auDebutDe(V.unVillage(), 'ordinaire'), (x) => x.horloge.heure > 13 && x.horloge.heure < 15, 48);
   const arbres = V2.sauvagesPres(g, { x0: at.x - 30, y0: at.y - 24, x1: at.x + 30, y1: at.y + 24 }).map((x) => ({ id: x.id }));
   g = { ...g, carte: { ...g.carte, sauvages: [...g.carte.sauvages.filter((x) => !arbres.some((y) => y.id === x.id)), ...arbres] }, exterieurs: g.exterieurs.filter((x) => Math.hypot(x.x - at.x, x.y - at.y) > 24) };
   const poses = {};
-  for (const [type, dx, dy] of [['moulin_vent', -6, 0], ['moulin_eau', 3, 0], ['four_banal', -4, 9], ['four_potier', 2, 9]]) {
+  for (const [type, dx, dy] of [['moulin_vent', -6, 0], ['moulin_eau', 3, 0], ['four_banal', -13, 4], ['four_potier', -8, 8]]) {
     for (let r = 0; r < 14 && !poses[type]; r++) for (let k = 0; k < 24 && !poses[type]; k++) { const a = (k * Math.PI) / 12; const q = { x: at.x + dx + r * Math.cos(a), y: at.y + dy + r * Math.sin(a) }; const y = M.poserExterieur(g, { type, point: q, angle: 0 }); if (y.ok) { g = y.etat; poses[type] = q; } }
   }
   const eau = poses.moulin_eau;

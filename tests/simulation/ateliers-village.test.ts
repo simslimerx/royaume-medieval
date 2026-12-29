@@ -6,6 +6,8 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import { sauvagesPres } from '../../src/modele/monde';
 import * as S from '../../src/simulation';
+import { moissonner } from '../../src/simulation/champs';
+import { fermer, ouvrir } from '../../src/simulation/monde';
 import { IDS_RECETTES_FOUR, RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { brancher, ok, pret, refus } from './joueur';
@@ -104,6 +106,24 @@ function sansArbres(e: EtatJeu, p: { x: number; y: number }): EtatJeu {
   const l = sauvagesPres(e, { x0: p.x - 17, y0: p.y - 17, x1: p.x + 17, y1: p.y + 17 }).map((s) => ({ id: s.id }));
   return { ...e, carte: { ...e.carte!, sauvages: [...e.carte!.sauvages.filter((x) => !l.some((y) => y.id === x.id)), ...l] }, exterieurs: e.exterieurs.filter((x) => !/chene|bouleau|sapin|hetre|pin|saule|pommier|cerisier|olivier|arbre/.test(x.type)) };
 }
+
+describe('le lin à filer', () => {
+  it('un métier à tisser bâti : le lin se moissonne à filer, et donne un tiers de toile de plus ; sans lui, comme avant', () => {
+    const moisson = (type: string): EtatJeu['simulation'] => {
+      const l = lieu(type);
+      const p = l.e.simulation!.personnes[0]!;
+      const cases = Array.from({ length: 50 }, (_, i) => ({ x: Math.floor(p.x) + (i % 10), y: Math.floor(p.y) + Math.floor(i / 10) }));
+      const m = ouvrir(l.e);
+      const champ = { id: 'champ-essai', culture: 'lin', cases, surface: 50, sol: 1, soin: 1, x: p.x, y: p.y } as unknown as Parameters<typeof moissonner>[1];
+      moissonner(m, champ, 1);
+      return fermer(m).simulation!;
+    };
+    const [avec, sans] = [moisson('metier_tisser'), moisson('meule_bras')];
+    expect(sans!.bilan.recolte.lin).toBeUndefined();
+    expect(avec!.bilan.recolte.tissu).toBeUndefined();
+    expect(avec!.bilan.recolte.lin! / sans!.bilan.recolte.tissu!).toBeCloseTo(4 / 3, 6);
+  });
+});
 
 describe('les moulins', () => {
   const canal = (e: EtatJeu, p: { x: number; y: number }): EtatJeu =>
