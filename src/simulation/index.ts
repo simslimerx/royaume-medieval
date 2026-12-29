@@ -68,6 +68,8 @@ export { recevoirCaravane } from './caravane';
 export type { DevisOuvrage, DevisTrace } from './chantiers';
 export { type Alternative, choisirAlternative, solConseille } from './alternatives';
 export { appuisDuChantier } from './postes';
+export { tarifSciage } from './chantiers';
+export { type OrdreDeScier, lireSciage } from './travaux';
 export { depotsDuChantier } from './tas';
 export { DON_MAX, donnerCeQuiManque, donnerRessource, reglerTriche, toutRemplir } from './triche';
 export { ALLURES_TRICHE, type EtatTriche } from './triche-etat';

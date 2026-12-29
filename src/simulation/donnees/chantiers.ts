@@ -89,7 +89,7 @@ export const OUTILS = {
 };
 
 /** Un paysan scie ses planches lui-même, lentement et avec de la perte (décision du créateur) : trois planches là où la scierie en tire quatre, et sa main est moins sûre (`SANS_METIER`). */
-export const SCIAGE = { bois: 2, planches: 4, sansMetier: 3, heures: 2 };
+export const SCIAGE = { bois: 2, planches: 4, sansMetier: 3, heures: 2, /** Planches en un seul ordre. */ plusGrand: 999 };
 /** Un ouvrage simple se cheville : une demi-bûche à la place d'un clou, que personne ne sait encore forger. */
 export const CHEVILLES = 0.5;
 /** Pour chaque poste d'une maison, le modèle que l'on peut toujours faire seul, et comment le dire. */

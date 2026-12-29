@@ -46,7 +46,7 @@ import { rentreManger } from './voyage';
 import { phraseVocation } from './vocation';
 import type { IdOutil, IdQualite } from './donnees/outils';
 import { enMain } from './outils';
-import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe, lireSciage } from './travaux';
 
 /** Lire la simulation : ce que le moteur dessine et ce que l'interface affiche. Rien ici ne change l'état. */
 
@@ -151,7 +151,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'souffler': return 'Reprend son souffle';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
       return phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
-    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
+    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t && enRoute && lireSciage(t.cle) ? 'Va scier des planches' : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';

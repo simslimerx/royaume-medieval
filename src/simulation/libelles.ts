@@ -9,6 +9,7 @@ import { NOMS_ETAPES } from './donnees/chantiers';
 import { TRAVAUX } from './donnees/travaux';
 import type { Monde } from './monde';
 import { nomOuvrage } from './ouvrages';
+import { lireSciage } from './travaux';
 
 /** Comment se nomme le travail d'un chantier : on plante un bouleau, on creuse un puits, on bâtit une maison. Des mots seulement, aucune règle. */
 
@@ -99,6 +100,8 @@ export function phraseOuvrage(etat: EtatJeu, c: Ouvrage, travail: 'batir' | 'app
 }
 /** Ce que l'on fait à ce travail, l'ouvrage nommé quand il y en a un. */
 export function faitDuTravail(m: Pick<Monde, 'etat' | 'sim'>, t: { cle: string; genre: GenreTravail }): string {
+  const planches = t.genre === 'scier' ? lireSciage(t.cle) : null;
+  if (planches) return `scie des planches${planches.voulues !== null ? ` (${Math.min(planches.faites, planches.voulues)} sur ${planches.voulues})` : planches.faites ? ` (${planches.faites} faites)` : ''}`;
   const c = (t.genre === 'batir' || t.genre === 'apporter_materiaux' || t.genre === 'poser') && /^[ac]:/.test(t.cle) ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
   return c ? phraseOuvrage(m.etat, c, t.genre as 'batir') : TRAVAUX[t.genre].fait;
 }

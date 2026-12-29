@@ -911,6 +911,8 @@ export function faisable(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Faisable {
 }
 /** Planches que l'on tire de deux bûches, ici et maintenant. */
 export const planchesParSciage = (sim: Pick<NonNullable<EtatJeu['simulation']>, 'personnes'>): number => (sim.personnes.some((p) => p.statut !== 'libre' && p.metiers.menuisier !== undefined) ? SCIAGE.planches : SCIAGE.sansMetier);
+/** Deux bûches au chevalet : ce qu'on en tire ici, et le temps qu'il y faut. */
+export const tarifSciage = (etat: EtatJeu): { bois: number; planches: number; heures: number } => ({ bois: SCIAGE.bois, planches: planchesParSciage(etat.simulation!), heures: SCIAGE.heures });
 const sciagePour = (etat: EtatJeu, planches: number): { planches: number; bois: number; jours: number } | null => {
   const n = planches - quantite(disponible(etat), 'planches');
   if (n <= MINI) return null;

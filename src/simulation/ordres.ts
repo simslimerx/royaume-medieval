@@ -18,7 +18,7 @@ import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
 import { estPorteur, livraison, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
-import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
+import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, lireSciage, refusDeScier, TOUT_RANGER, tasARanger } from './travaux';
 
 /**
  * Entendre et suivre les ordres. La hiérarchie de chacun :
@@ -87,6 +87,13 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
         if (suivi && p.activite.genre === 'porter') return p.activite;
         const tas = tasARanger(m, p);
         return tas ? { ...debuter(tas), ordre: o.id } : 'fini';
+      }
+      const planches = lireSciage(o.cle);
+      if (planches) {
+        if (planches.voulues !== null && planches.faites >= planches.voulues) return 'fini';
+        const raison = refusDeScier(m, stockDe(m, o.de) ?? p);
+        // « Tant qu'il y a du bois » : il n'y en a plus, et c'est très bien ainsi.
+        if (raison) return planches.voulues === null && planches.faites > 0 ? 'fini' : { raison };
       }
       const entrepot = deLaCle(o.cle);
       if (entrepot) {

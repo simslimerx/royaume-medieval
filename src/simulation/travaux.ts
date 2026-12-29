@@ -32,7 +32,7 @@ import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
-import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe } from './stocks';
+import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, horsDesFeux } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
@@ -383,7 +383,38 @@ function sciage(m: Monde): Travail | null {
   if (voulues <= 0) return null;
   const la = enTout(m, 'planches') + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'planches'), 0);
   const de = la < voulues - 1e-6 ? sourceDe(m, 'bois', m.sim.personnes[0]!, SCIAGE.bois) : null;
-  return de && { cle: 'q:1', genre: 'scier', priorite, ...pres(m, de, de), heures: SCIAGE.heures, fait: m.sim.outillage.sciage ?? 0, ensemble: 1 };
+  return de && unSciage(m, 'q:1', priorite, de);
+}
+/** Deux bûches au chevalet : la même façon, qu'un chantier les demande ou que le joueur l'ordonne. Une planche commencée se finit pour l'un ou pour l'autre. */
+const unSciage = (m: Monde, cle: string, priorite: Priorite, de: Stock): Travail => ({ cle, genre: 'scier', priorite, ...pres(m, de, de), heures: SCIAGE.heures, fait: m.sim.outillage.sciage ?? 0, ensemble: 1 });
+
+/** « Scie six planches » : l'ordre tient tout entier dans sa clé, « q:qui/faites/voulues », ou « * » tant qu'il y a du bois. */
+export interface OrdreDeScier { qui: string; faites: number; voulues: number | null }
+export const cleDeSciage = ({ qui, faites, voulues }: OrdreDeScier): string => `q:${qui}/${faites}/${voulues ?? '*'}`;
+export function lireSciage(cle: string | undefined): OrdreDeScier | null {
+  const [, qui, faites, voulues] = /^q:(.+)\/(\d+)\/(\d+|\*)$/.exec(cle ?? '') ?? [];
+  return qui === undefined ? null : { qui, faites: Number(faites), voulues: voulues === '*' ? null : Number(voulues) };
+}
+/** Le bois qu'un chantier attend encore, s'il peut avancer. */
+const boisPromis = (m: Monde): number => m.sim.chantiers.reduce((s, c) => {
+  const n = quantite(materiauxAttendus(m.etat, c), 'bois') - quantite(c.apporte, 'bois');
+  if (!(n > 1e-6)) return s;
+  const b = besoinDe(m.etat, c);
+  return !b || attenteDePose(m.etat, c) || obstacleDe(m.etat, b) ? s : s + n;
+}, 0);
+/** Pourquoi l'on ne scie pas sur ordre ; null si l'on peut. Le feu d'abord, puis les chantiers. */
+export function refusDeScier(m: Monde, p: Vec): string | null {
+  if (feuDAbord(m)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre.';
+  if (!sourceDe(m, 'bois', p, SCIAGE.bois)) return 'Il faut deux bûches pour scier des planches : abats un arbre.';
+  return horsDesFeux(m, 'bois') - boisPromis(m) < SCIAGE.bois - 1e-6 ? 'Le bois qui reste est promis à tes chantiers : abats un arbre.' : null;
+}
+/** Le tas que le joueur a touché ; sinon, ou quand il est vide, le plus proche. */
+function sciageOrdonne(m: Monde, cle: string, o: OrdreDeScier): Travail | null {
+  const p = m.sim.personnes.find((x) => x.id === o.qui);
+  if (!p) return null;
+  const touche = stockDe(m, p.ordres.find((x) => x.cle === cle)?.de);
+  const de = sourceDe(m, 'bois', touche ?? p, SCIAGE.bois);
+  return de && unSciage(m, cle, 2, de);
 }
 /** L'araire que l'on fabrique, près du bois. */
 function equipement(m: Monde): Travail | null {
@@ -499,7 +530,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'i': return travailLecon(m, id);
     case 'n': return travailEntretien(m, id);
     case 'j': return travailCommande(m, id);
-    case 'q': return sciage(m);
+    case 'q': { const o = lireSciage(cle); return o ? sciageOrdonne(m, cle, o) : sciage(m); }
     case 'z': { const b = beteDe(m.sim, id); return b && (aRamener(m, b) || m.sim.personnes.some((p) => p.id === b.meneur && p.activite.cle === cle)) ? { cle, genre: 'soigner', priorite: 2, x: b.x, y: b.y, portee: 1.5, heures: 0, fait: 0, ensemble: 1 } : null; }
     case 'h': return equipement(m);
     case 'k': { const t = tailleEnCours(m); return t && { cle: 'k:1', genre: 'tailler', priorite: 2, x: t.x, y: t.y, portee: 1.6, heures: TAILLE.heures, fait: t.fait, ensemble: 1, metier: 'tailleur_pierre', niveau: 3 }; }
