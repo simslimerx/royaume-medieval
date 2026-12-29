@@ -141,7 +141,7 @@ describe('usure', () => {
     expect(cle(1, [d])[1]).toBe(cle(1)[1]);
   });
   it('un toit : usé, en réparation, refait puis fondu dans le reste', () => {
-    const plan = { id: 'essai-m', x: 50, y: 50, pieces: [{ id: 'p', contour: [{ x: -3, y: -3 }, { x: 3, y: -3 }, { x: 3, y: 3 }, { x: -3, y: 3 }] }] };
+    const plan = { id: 'essai-m', x: 50, y: 50, pieces: [{ id: 'p', contour: [{ x: -3, y: -3 }, { x: 3, y: -3 }, { x: 3, y: 3 }, { x: -3, y: 3 }] }], ouvertures: [] };
     const avecToit = (o: object, jours: number): EtatJeu => { const x = avecSim({ ...use, maisons: [plan as never] }, { usure: { ...use.simulation!.usure!, toits: [{ id: 'essai-m', pieces: ['p'], type: 'chaume', etat: 1, trous: 0, ...o }] } }); return { ...x, horloge: { ...x.horloge, jour: jours, heure: 0 } }; };
     const v = new Vie();
     const lu = (o: object, jours: number, t: number) => { v.suivre(avecToit(o, jours), t, 0); return v.toits.get('essai-m'); };

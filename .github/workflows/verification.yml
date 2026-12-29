@@ -71,6 +71,13 @@ jobs:
       - run: npm ci
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
+      # La police de référence des essais : sans elle, cette machine écrit en DejaVu, bien plus large que celle d'un téléphone.
+      - run: |
+          sudo apt-get install -y fonts-inter
+          sudo cp scripts/polices-essai.conf /etc/fonts/conf.d/56-prefer-inter.conf
+          fc-cache -f
+          fc-match system-ui | grep Inter
+          fc-match sans-serif | grep Inter
       - run: npm run essai -- --vue=${{ matrix.vue }} --sortie=captures-essai
       - if: failure()
         uses: actions/upload-artifact@v4
