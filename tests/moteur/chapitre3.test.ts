@@ -11,7 +11,7 @@ import { cleFouilles } from '../../src/jeu/moteur/fouilles-dessin';
 import { poseHalte } from '../../src/jeu/moteur/halte';
 import { Recolte } from '../../src/jeu/moteur/recolte';
 import { envDuJeu } from '../../src/jeu/moteur/heure';
-import { Orage, assombrir } from '../../src/jeu/moteur/orage';
+import { Ciel, assombrir } from '../../src/jeu/moteur/ciel';
 import { poseMeuble, posesTraces } from '../../src/jeu/moteur/sujets';
 import { Vie, toitFini } from '../../src/jeu/moteur/vie';
 import * as M from '../../src/modele';
@@ -151,21 +151,20 @@ describe('usure', () => {
     expect(lu({}, 4, 3000)).toMatchObject({ frais: 0.5 });
     expect(lu({}, 6.1, 4000)).toBeUndefined();
   });
-  it('la tempête du chapitre 4 reste éteinte : même au plus fort, ni lecture, ni teinte, ni pluie', () => {
+  it('sans la météo, la tempête ne se voit pas : ni teinte, ni pluie ; avec elle, si', () => {
     const { depuis: _depuis, ...u } = use.simulation!.usure!;
-    const sous = (jour: number): EtatJeu => ({ ...avecSim(use, { usure: { ...u, depuis: -1e6 } }), horloge: { ...use.horloge, jour, heure: 18 } });
+    const sous = (jour: number, meteo?: object): EtatJeu => ({ ...avecSim(use, { usure: { ...u, depuis: -1e6 }, ...(meteo && { meteo: meteo as never }) }), horloge: { ...use.horloge, jour, heure: 18 } });
     const jour = Array.from({ length: 400 }, (_, j) => j).find((j) => S.tempete(sous(j))?.phase === 'en_cours')!;
     expect(jour).toBeDefined();
-    const force = (): number => { const o = new Orage(); for (let t = 1; t < 5000; t += 50) o.suivre(sous(jour), t); return o.force; };
-    expect(Orage.montree).toBe(false);
-    expect(force()).toBe(0);
-    Orage.montree = true;
-    try { expect(force()).toBeGreaterThan(0.5); } finally { Orage.montree = false; }
+    const ciel = (meteo?: object): Ciel => { const o = new Ciel(); for (let t = 1; t < 5000; t += 50) o.suivre(sous(jour, meteo), t, 0); return o; };
+    expect([ciel().force, ciel().bouge, ciel().voile.sombre]).toEqual([0, false, 0]);
+    const o = ciel({ depuis: 0 });
+    expect([o.temps, o.force > 0.5, o.bouge]).toEqual(['tempete', true, true]);
   });
   it('la tempête assombrit sans rien changer à force nulle', () => {
     const jour = envDuJeu(12);
-    expect(assombrir(jour, 0)).toBe(jour);
-    expect(assombrir(jour, 1).ombre.force).toBeLessThan(jour.ombre.force / 4);
+    expect(assombrir(jour, { sombre: 0, ombre: 0 })).toBe(jour);
+    expect(assombrir(jour, { sombre: 1, ombre: 1 }).ombre.force).toBeLessThan(jour.ombre.force / 4);
   });
 });
 

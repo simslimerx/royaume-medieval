@@ -5938,6 +5938,150 @@ async function preparerDomaines() {
   return domaines;
 }
 /** Dire combien garder sous une halle, voir les transporteurs s'en charger, et lire pourquoi il en manque. */
+let cieux = null;
+/** La même ferme par tous les temps (`src/jeu/banc/ciel.ts`). */
+async function preparerCieux() {
+  if (cieux) return cieux;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, F] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ciel.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const { f, etats, champ, pre } = F.sousLeCiel();
+  cieux = { f, champ, pre, textes: Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, JSON.stringify({ nom: 'La ferme', partie: M.serialiser({ ...e, horloge: { ...e.horloge, vitesse: 0 } }) })])), etats: Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, { simulation: e.simulation, horloge: e.horloge }])) };
+  await v.close();
+  return cieux;
+}
+/** Le temps qu'il fait : ce que l'on lit, ce que l'on voit, ce que l'on règle, et ce que l'on fait contre lui. */
+async function meteo(vue) {
+  const { f, textes, etats, champ } = await preparerCieux();
+  let o = await paysNeuf(vue, 'meteo', undefined, textes.beau);
+  let { page, t, lire, photo } = o;
+  const ecran = page.viewportSize();
+  const pause = (n) => lire((x) => window.jeu.session.partie.reglerVitesse(x), n);
+  /** Cette ferme toute bâtie a fait monter de niveau d'un coup : on écarte l'annonce. */
+  const plusTard = async () => { await o.attendre(2500); for (let k = 0; k < 4 && !(await page.locator('.offre-vie').isVisible()); k++) { const b = page.locator('.messages-vie button:visible', { hasText: 'Plus tard' }); if (await b.count()) await b.first().click(); await o.attendre(1200); } };
+  /** La même ferme, un autre jour : seuls la date et ce que les gens ont fait changent. */
+  const sous = async (nom, echelle = 14) => {
+    await lire((x) => { const { session: s, moteur: m } = window.jeu; m.ciel.regule = false; s.partie.remplacer({ ...s.partie.etat, simulation: x.simulation, horloge: { ...x.horloge, vitesse: 0 } }); s.version++; }, etats[nom]);
+    await pause(0);
+    await o.autour(f.milieu, echelle);
+    await o.attendre(3500);
+    return lire(() => { const { ciel: c } = window.jeu.moteur; return { temps: c.temps, force: c.force, bouge: c.bouge, sombre: c.voile.sombre }; });
+  };
+  await pause(0);
+  // Près de l'heure, le temps ; un toucher dit aujourd'hui et demain.
+  verifier(await page.locator('.heure .cadran.ciel svg').isVisible(), 'l’icône du temps est près de l’heure');
+  await page.locator('.heure').click();
+  await o.attendre(300);
+  const fiche = page.locator('.fiche-ciel');
+  verifier(/Aujourd’hui/.test(await fiche.innerText()) && /Demain/.test(await fiche.innerText()), `aujourd’hui et demain (${await fiche.innerText()})`);
+  const b = await fiche.boundingBox();
+  verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= ecran.width && b.y + b.height <= ecran.height, `la fiche tient dans l’écran (${JSON.stringify(b)})`);
+  const croix = await page.locator('.fermer-ciel').boundingBox();
+  verifier(croix.width >= 44 && croix.height >= 44, 'la croix se touche facilement');
+  await page.mouse.click(ecran.width / 2, ecran.height * 0.7);
+  await o.attendre(300);
+  verifier(!(await fiche.isVisible()), 'un toucher ailleurs la referme');
+  // Tous les temps, de jour puis de nuit.
+  const clair = await lire(() => window.jeu.moteur.envDessine.ambiance);
+  for (const nom of ['pluie', 'orage', 'neige', 'brume', 'vent']) {
+    const c = await sous(nom);
+    verifier(c.temps === nom && c.force > 0.3 && c.bouge, `${nom} se voit (${JSON.stringify(c)})`);
+    if (nom !== 'vent') verifier((await lire(() => window.jeu.moteur.envDessine.ambiance)) !== clair, `${nom} change la couleur du ciel`);
+    if (vue === 'portrait' || nom !== 'vent') await photo(nom);
+  }
+  for (const nom of ['nuit_pluie', 'nuit_neige']) { const c = await sous(nom); verifier(c.force > 0.05, `${nom} (${JSON.stringify(c)})`); await photo(nom); }
+  // Dans une maison ouverte, il ne pleut pas : deux images de suite, le dedans ne change pas, le dehors si.
+  await sous('orage');
+  const maison = await lire(() => { const { session: s } = window.jeu; const h = s.partie.etat.maisons[1]; if (!s.toits.has(h.id)) s.basculerToitDe(h.id); s.version++; return { x: h.x, y: h.y }; });
+  const dedans = { x: f.o.x + f.l + 9.5, y: f.o.y + 3.5 };
+  await o.autour(dedans, 6);
+  await o.attendre(2000);
+  // Le toit s'est effacé, et ses meubles sont peints : sinon c'est lui que l'on verrait changer.
+  await page.waitForFunction(() => { const { moteur: m, session: s } = window.jeu; return !m.toitsEnAttente().length && !m.manque && [...s.toits].every((x) => (m.toits.get(x)?.t ?? 1) < 0.01); }, null, { timeout: 60000 });
+  await o.attendre(4000);
+  const change = (p) => lire(async (q) => {
+    const c = document.querySelector('canvas.scene'); const k = c.width / c.clientWidth; const e = window.jeu.session.camera.versEcran(q);
+    const lu = () => { const x = document.createElement('canvas'); [x.width, x.height] = [70, 70]; const g = x.getContext('2d'); g.drawImage(c, e.x * k - 35, e.y * k - 35, 70, 70, 0, 0, 70, 70); return g.getImageData(0, 0, 70, 70).data; };
+    let n = 0;
+    for (let i = 0; i < 6; i++) { const a = lu(); await new Promise((r) => setTimeout(r, 260)); const z = lu(); for (let j = 0; j < a.length; j += 4) if (Math.abs(a[j] - z[j]) > 14) n++; }
+    return n;
+  }, p);
+  const [interieur, exterieur] = [await change({ x: dedans.x - 1.2, y: dedans.y + 0.4 }), await change({ x: dedans.x, y: dedans.y + 5.5 })];
+  verifier(exterieur > 60 && interieur < exterieur / 4, `il ne pleut pas dans la maison ouverte (dedans ${interieur}, dehors ${exterieur} ; ${JSON.stringify(maison)})`);
+  await photo('maison-ouverte');
+  // Le Menu : alléger, couper.
+  await sous('orage');
+  await t.bouton('Menu', '.outils');
+  const segments = page.locator('.reglage-ciel .segments button');
+  await segments.first().scrollIntoViewIfNeeded();
+  for (const x of await segments.all()) { const q = await x.boundingBox(); verifier(q.height >= 44 && q.width >= 44, `les choix se touchent facilement (${JSON.stringify(q)})`); }
+  await photo('reglage');
+  const plein = await lire(() => window.jeu.moteur.ciel.combien(780, 1688, 2));
+  await segments.nth(1).click();
+  await o.attendre(400);
+  const leger = await lire(() => window.jeu.moteur.ciel.combien(780, 1688, 2));
+  verifier(leger > 0 && leger < plein / 2, `légères : ${leger} gouttes au lieu de ${plein}`);
+  await segments.nth(2).click();
+  await o.attendre(600);
+  verifier(await lire(() => !window.jeu.moteur.ciel.bouge && window.jeu.moteur.ciel.voile.sombre > 0.5 && localStorage.getItem('royaume.ciel') === 'coupees'), 'coupées : plus une goutte, le ciel reste gris');
+  await segments.nth(0).click();
+  // Le petit écran : rien ne déborde en haut.
+  if (vue === 'portrait') {
+    await lire(() => window.jeu.session.ouvrir(null));
+    await page.setViewportSize({ width: 360, height: 740 });
+    await o.attendre(800);
+    const haut = await lire(() => [...document.querySelectorAll('.haut > *')].filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.className, r.left, r.right, x.scrollWidth - x.clientWidth]; }));
+    verifier(haut.every(([, g, d, trop]) => g >= 0 && d <= 360.5 && trop <= 1), `à 360 px, la barre du haut tient (${JSON.stringify(haut)})`);
+    const [svg, mots] = [await page.locator('.cadran.ciel').boundingBox(), await page.locator('.heure .moment').boundingBox()];
+    verifier(svg.x + svg.width <= mots.x + 0.5, 'l’icône ne touche pas la date');
+    await page.locator('.heure').click();
+    await o.attendre(300);
+    await photo('fiche-360');
+    await page.locator('.fermer-ciel').click();
+    await page.setViewportSize(ecran);
+    await o.attendre(500);
+  }
+  await o.contexte.close();
+  // L'orage arrive : chacun s'abrite, puis reprend.
+  o = await paysNeuf(vue, 'meteo-b', undefined, textes.avant);
+  ({ page, t, lire, photo } = o);
+  await lire(() => { window.jeu.moteur.ciel.regule = false; window.jeu.session.partie.reglerVitesse(3); });
+  await t.bouton('Agir', '.outils');
+  verifier(await o.passer(3, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.activite.genre === 's_abriter' && p.activite.etape === 'faire')), 'sous l’orage, quelqu’un s’est abrité');
+  await o.autour(f.milieu, 14);
+  await photo('on-s-abrite');
+  verifier(await o.passer(6, () => !window.jeu.session.partie.etat.simulation.personnes.some((p) => p.activite.genre === 's_abriter')), 'l’orage passé, tout le monde reprend');
+  await o.contexte.close();
+  // La veille de la pluie : le foin.
+  o = await paysNeuf(vue, 'meteo-c', undefined, textes.veille);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  await plusTard();
+  await page.locator('.offre-vie .principal', { hasText: 'Rentrer le foin' }).waitFor({ timeout: 20000 });
+  verifier(/Pluie demain/.test(await page.locator('.offre-vie').innerText()), 'la veille, on parle du foin');
+  await photo('foin-la-veille');
+  await page.locator('.offre-vie .principal', { hasText: 'Rentrer le foin' }).click();
+  await o.attendre(400);
+  verifier(await lire(() => window.jeu.session.partie.etat.simulation.personnes[0].ordres.some((x) => x.cle?.startsWith('d:elevage/pre/'))), 'il va le rentrer');
+  await o.contexte.close();
+  // Deux jours avant la gelée : les pois.
+  o = await paysNeuf(vue, 'meteo-d', undefined, textes.gelee);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  await plusTard();
+  await page.locator('.offre-vie .principal', { hasText: 'Couvrir' }).waitFor({ timeout: 20000 });
+  await photo('gelee-annoncee');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  const p = await lire((id) => window.jeu.session.partie.etat.simulation.parcelles.find((x) => x.id === id), champ);
+  await o.autour(p, 7);
+  await t.derouler(await o.m(p.x + 1, p.y + 1));
+  verifier(/Couvrir de paille/.test(await t.crans()), `le champ propose la paille (${await t.crans()})`);
+  await photo('couvrir-le-champ');
+  await t.cran('Couvrir de paille');
+  await lire(() => window.jeu.session.partie.reglerVitesse(3));
+  verifier(await o.passer(8, () => Object.values(window.jeu.session.partie.etat.simulation.meteo.paille ?? {}).some((x) => x.couvert)), 'le champ est couvert');
+  await o.contexte.close();
+}
 async function entrepots(vue) {
   const { d, equipe, seul, attente, aConfier, roues, o: coin } = await preparerDomaines();
   const halle = { x: coin.x + 9, y: coin.y + 7.5 };
@@ -7027,7 +7171,7 @@ async function maFamille(vue) {
   console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre, des couleurs (${vue}).`);
 }
 
-const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -7051,7 +7195,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

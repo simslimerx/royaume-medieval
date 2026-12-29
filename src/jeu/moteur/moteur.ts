@@ -44,7 +44,7 @@ import { type Eboulis, Fouille } from './fouilles';
 import { enRoche } from './fouilles-dessin';
 import { HEURES_ECHELLE } from '../../simulation/donnees/montagne';
 import { PORTEE_LAMPE, lumieresRoche } from '../../rendu/terrain';
-import { Orage, assombrir } from './orage';
+import { Ciel, assombrir } from './ciel';
 import { Foule, OMBRE_MAX, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuFond, envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
@@ -302,7 +302,7 @@ const contientBoite = (b: Boite, p: Vec): boolean => p.x > b.x0 && p.x < b.x1 &&
 export const TOIT_EN_COURS = 0.62;
 /** Priorité de ce qu'on lit s'il est là, sans jamais le demander. */
 const HORS_LISTE = 100;
-/** Entre deux images sous la pluie (ms) : elle tombe vite, trente par seconde suffisent. */
+/** Entre deux images quand quelqu'un marche sous la pluie (ms) : trente par seconde suffisent. */
 const PAS_PLUIE = 32;
 /** Quand quelqu'un marche dans une vue fixe, écart minimal entre deux images (ms). */
 const PAS_MARCHE = 14;
@@ -691,17 +691,20 @@ export class MoteurGl implements MoteurJeu {
       this.monde.pavage.poserFouilles(this.fouille.vue);
       this.changerEtage(this.fouille.etage ?? 0, t);
     }
-    this.orage.suivre(vu, t);
-    // Il pleut : l'image se recompose sans cesse, mais rien du pays n'est repeint.
-    const pleut = (this.orage.force > 0 || this.orageVu > 0) && this.etageMontre > -2;
+    this.ciel.suivre(vu, t, this.monde ? climatPour(joursDe(etat)).neige : 0, affichage.ciel);
+    // Il pleut, il neige : l'image se recompose, mais rien du pays n'est repeint. Au repos, vingt fois par seconde ; trente si quelqu'un marche.
+    const tombe = this.ciel.bouge && this.etageMontre > -2 && this.monde?.cible !== 'loin';
+    // Une image de plus quand cela cesse, pour ne rien laisser à l'écran.
+    const pleut = tombe || this.tombait;
+    if (tombe) this.ciel.allegement.noter(ecart, this.chrono.periode, t);
     const tout = this.aRedessiner(vu, heure, camera, affichage, t);
-    if (!tout && !(pleut && t - this.dessineA >= PAS_PLUIE) && !(foule?.marche && t - this.dessineA >= PAS_MARCHE) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30)) {
+    if (!tout && !(pleut && t - this.dessineA >= this.ciel.pas) && !(foule?.marche && t - this.dessineA >= (pleut ? PAS_PLUIE : PAS_MARCHE)) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30)) {
       if (this.rangeSeul) this.rangerDAvance(t);
       this.ombresAuCalme(t);
       return;
     }
     this.dessineA = t;
-    this.orageVu = this.orage.force;
+    [this.tombait, this.voileVu] = [tombe, this.ciel.voile];
     this.retaille = false;
     // Seuls les gestes disent si l'appareil suit : au repos, on dessine peu et la mesure ne vaudrait rien.
     const actif = t - this.activite < CALME;
@@ -1093,19 +1096,20 @@ export class MoteurGl implements MoteurJeu {
     return autres || this.voletsVus.some((q) => avant.some((v) => v.plan === q.plan && v.etats !== q.etats));
   }
 
-  /** La tempête, si le pays en a une : le ciel de l'heure, plus sombre. */
-  private readonly orage = new Orage();
-  private orageVu = 0;
+  /** Le temps qu'il fait, si le pays en a un : le ciel de l'heure, plus gris. */
+  readonly ciel = new Ciel();
+  private tombait = false;
+  private voileVu = this.ciel.voile;
   private envDe(heure: number, options?: Parameters<typeof envDuJeu>[1], etage = this.etageVise): Env {
     if (etage < -1 && this.monde?.cible !== 'loin') return envDuFond(options);
-    return assombrir(envDuJeu(heure, options), this.orage.force);
+    return assombrir(envDuJeu(heure, options), this.ciel.voile);
   }
 
   /** L'heure a-t-elle assez avancé pour qu'un œil le remarque : couleur du ciel, ou ombres déplacées d'un pixel ? */
   private heureSeVoit(heure: number, t: number): boolean {
     const d = this.envDessine;
     if (!d || !this.jeu) return true;
-    if ((heure === d.heure && this.orage.force === this.orageVu) || this.etageVise < -1) return false;
+    if ((heure === d.heure && this.ciel.voile === this.voileVu) || this.etageVise < -1) return false;
     const e = this.envDe(heure);
     if (e.ambiance !== d.ambiance || Math.abs(e.nuit - d.nuit) > 0.004) return true;
     if (this.scene?.horloges && Math.floor(heure * CRANS_HEURE) !== Math.floor(d.heure * CRANS_HEURE)) return true;
@@ -4409,7 +4413,8 @@ export class MoteurGl implements MoteurJeu {
     const { cam, canvas: { width: l, height: h } } = this;
     const k = cam.echelle * this.ratio;
     const abris = etat.maisons.flatMap((m) => ((this.toits.get(m.id)?.t ?? 1) < 0.6 && !(this.vie.maisons.get(m.id)?.couverte === false) ? this.toitMonde(m) : []));
-    this.orage.peindre(this.outils, { l, h, ratio: this.ratio, ox: l / 2 - cam.cx * k, oy: h / 2 - cam.cy * k, k }, env, temps, 1 - (this.monde?.loin ?? 0), (p) => abris.some((c) => contient(c, p)) || (!!this.fouille.vue?.ouvert && this.fouille.sous(p)));
+    const roche = !!this.fouille.vue?.ouvert;
+    this.ciel.peindre(this.outils, { l, h, ratio: this.ratio, ox: l / 2 - cam.cx * k, oy: h / 2 - cam.cy * k, k }, env, temps, 1 - (this.monde?.loin ?? 0), abris.length || roche ? (p) => abris.some((c) => contient(c, p)) || (roche && this.fouille.sous(p)) : null);
   }
 
   /** Avance la brume montrée vers celle du jeu ; rend la part du fondu en cours, ou null. */

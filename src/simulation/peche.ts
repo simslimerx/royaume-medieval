@@ -1,3 +1,5 @@
+import { METEO } from './donnees/meteo';
+import { effetsDuTemps } from './meteo';
 import { EAUX, type Eau } from '../carte/contrat';
 import { SOL_EAU, indiceSol } from '../carte/lecture';
 import type { EtatJeu } from '../jeu/contrat';
@@ -169,7 +171,7 @@ export function partDuMoment(m: Monde): number {
 }
 /** Un canal tout neuf se peuple peu à peu. */
 const peuple = (m: Monde, eau: Vec | undefined): number => (eau && terreEn(m.etat, { x: Math.floor(eau.x), y: Math.floor(eau.y) }) === 'canal' ? peuplement(m.etat, { x: Math.floor(eau.x), y: Math.floor(eau.y) }) : 1);
-export const chanceDePrise = (m: Monde, p: Vec & { vers?: Vec }): number => PECHE.chance * peuple(m, p.vers) * partDuMoment(m) * PECHE.coin.part ** prisesPres(m.sim.peche!.coins, 'eau', p, m.sim.pas, PECHE.coin);
+export const chanceDePrise = (m: Monde, p: Vec & { vers?: Vec }): number => PECHE.chance * (effetsDuTemps(m).pluie ? METEO.peche : 1) * peuple(m, p.vers) * partDuMoment(m) * PECHE.coin.part ** prisesPres(m.sim.peche!.coins, 'eau', p, m.sim.pas, PECHE.coin);
 /** Un lancer : ça mord, ou non. */
 function lancer(m: Monde, t: Tache): void {
   const s = m.sim.peche!;

@@ -1,3 +1,4 @@
+import { direJour, iconeDuTemps } from '../ciel';
 import { dessinerFile } from '../carteFile';
 import type { Peintre } from '../../../catalogue/peintre';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
@@ -31,7 +32,7 @@ import { creerEntrepots } from './entrepots';
 import type { Commande, Outils, Rubrique, SujetGens, Zoner } from './outils';
 import { creerRang } from './rang';
 import { type EcranRoyaume, type FicheRubrique, rubriquesRoyaume } from './rubriques';
-import { type ResultatTache, ID_JOUEUR, lancerFete, lireRichesse, ordonner, promisA, tableRangement, taillerOutilDeBois } from '../lectures';
+import { type ResultatTache, ID_JOUEUR, lancerFete, lireMeteo, lireRichesse, ordonner, promisA, tableRangement, taillerOutilDeBois } from '../lectures';
 
 /** La page Royaume, plein écran. Elle montre et ne change rien ; elle commence par ce qui manque. Où tout se range : `rubriques.ts`. */
 export interface PageRoyaume {
@@ -270,6 +271,11 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (neuve || mouvementReduit()) ecrans.scrollLeft = gauche;
     else ecrans.scrollTo({ left: gauche, behavior: 'smooth' });
   }
+  /** Aujourd'hui et demain, en deux lignes ; rien dans un pays sans météo. */
+  function leTemps(): HTMLElement | null {
+    const m = dernier && lireMeteo(dernier);
+    return m ? section('Le temps', cadre('', [['Aujourd’hui', m.aujourdhui] as const, ['Demain', m.demain] as const].map(([nom, j]) => h('div', 'ligne-r', icone(iconeDuTemps(j.temps)), h('p', '', h('b', '', nom), h('span', 'doux', direJour(j))))))) : null;
+  }
   function aujourdhui(v: VueRoyaume): HTMLElement {
     // La lettre d'un rang a déjà sa ligne, avec « Lire ».
     const propose = niveaux ? lireRichesse(dernier!)?.rangPropose : null;
@@ -285,7 +291,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
         tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
       h('div', 'colonnes-r',
         h('div', '', v.file ? section('Toi', cadre('file-r', [dessinerFile((id, cle) => dessinRes(`file/${cle}`, id), v.file, { ...(o.agir && { agir: (f: Commande, dit: string) => void outils.agir(f, dit) }), voir: o.montrer, choisie: fileChoisie, choisir(c) { fileChoisie = c; peindre(); } })])) : null, section('Ce qui manque', v.manques.length ? cadre('alerte-r', v.manques.map(manque)) : cadre('', [h('div', 'ligne-r', iconeRoyaume('valide'), h('p', '', 'Rien ne manque pour le moment.'))])),
-          dites.length ? section('À savoir', cadre('', dites.map((m) => aSavoir(m, m.id === 'lettre' ? aLire : undefined)))) : null, lues.length || v.arrivee ? section('Lettres', cadre('', [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...lues].map((l) => h('div', 'ligne-r', iconeRoyaume('lettre'), h('p', '', h('b', '', l.titre), h('span', 'doux', l.reste ? `${l.date}. Il reste ${nombre(l.reste)} m² à choisir.` : `${l.date}.`)), boutonLire(l.id, l.titre, true))))) : null),
+          leTemps(), dites.length ? section('À savoir', cadre('', dites.map((m) => aSavoir(m, m.id === 'lettre' ? aLire : undefined)))) : null, lues.length || v.arrivee ? section('Lettres', cadre('', [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...lues].map((l) => h('div', 'ligne-r', iconeRoyaume('lettre'), h('p', '', h('b', '', l.titre), h('span', 'doux', l.reste ? `${l.date}. Il reste ${nombre(l.reste)} m² à choisir.` : `${l.date}.`)), boutonLire(l.id, l.titre, true))))) : null),
         h('div', '', section('Travaux en cours', v.ouvrages.length ? cadre('', v.ouvrages.map(ouvrage)) : vide(v.vit ? 'Aucun chantier, aucun champ, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')),
           section('Réserves', base.length ? cadre('deux', base.map((l) => ligneStock('base', l))) : vide('Les réserves sont vides.'))),
         h('div', '', section('Habitants', cadre('', v.habitants.map(habitant))), section('Logements', logements(v)))));

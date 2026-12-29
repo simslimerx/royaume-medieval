@@ -156,7 +156,7 @@ export const garderCheval = (m: Monde, p: Personne): Pick<Personne, 'cheval'> =>
 export const sansCheval = ({ cheval: _cheval, ...p }: Personne): Personne => p;
 /** L'attend-il encore ? Plus dès qu'il repart sans lui, ou qu'il est arrivé. */
 export const chevalAttendu = (m: Monde, p: Personne): boolean => (enRoute(m, p) !== null || auLoin(m, p.cheval!)) && (BESOINS.has(p.activite.genre) || !p.chemin.length);
-const BESOINS: ReadonlySet<Personne['activite']['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire']);
+const BESOINS: ReadonlySet<Personne['activite']['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire', 's_abriter']);
 
 /** Ce que l'écran montre d'un voyage. */
 export interface VueVoyage {
@@ -184,6 +184,7 @@ export function voyageDuJoueur(etat: EtatJeu): VueVoyage | null {
     : a.genre === 'manger' ? 'il s’arrête pour manger, puis repart'
     : a.genre === 'boire' ? 'il s’arrête pour boire, puis repart'
     : a.genre === 'se_chauffer' ? 'il se réchauffe, puis repart'
+    : a.genre === 's_abriter' ? 'il s’abrite de l’orage, puis repart'
     : a.genre === 'souffler' ? 'il reprend son souffle, puis repart' : undefined;
   return { x: v.x, y: v.y, ...(v.etage !== undefined && { etage: v.etage }), metres: ecart(p, v), ...(arret && { arret }), ...(rentre && { rentre: true as const }) };
 }

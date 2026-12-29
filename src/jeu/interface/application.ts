@@ -28,6 +28,7 @@ import { estChampTexte, insecables, suivreMode } from './mode';
 import { etiqueterTout, lireDisposition, marquer } from './pastilles';
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
+import { creerFicheCiel } from './ciel';
 import { derniereCulture, echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
 import { type EcranRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
@@ -299,6 +300,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (parchemin().ouvrir(partie.etat, id)) empiler(coucheLettre);
   }
 
+  // ── Le temps qu'il fait, sous l'heure
+  const coucheCiel = { reculer: () => { ficheCiel?.fermer(); return true; } };
+  const ficheCiel = s.surLaCarte ? creerFicheCiel(() => partie.etat, (oui) => (oui ? empiler(coucheCiel) : depiler(coucheCiel))) : null;
+  if (ficheCiel) racine.addEventListener('pointerdown', (e) => { if (ficheCiel.ouverte() && !(e.target as Element).closest('.fiche-ciel, .heure')) ficheCiel.fermer(); }, { capture: true, signal });
+
   // ── Commandes : les boutons, le clavier et la souris passent tous par elles
   const gestes = new Gestes(s);
   const souris = brancherSouris(canvas, s, () => detecteur.mode);
@@ -309,7 +315,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     diagnostic: () => { if (ESSAIS) diagnostic.hidden = !diagnostic.hidden; },
     heure() {
       // Dans un pays, l'heure se lit : elle ne se règle pas.
-      if (s.surLaCarte) return;
+      if (s.surLaCarte) return ficheCiel?.basculer();
       s.ouvrir(s.tiroir === 'menu' ? null : 'menu');
       // Le curseur prend les flèches dès que le menu est en place.
       if (s.tiroir === 'menu' && detecteur.mode === 'clavier') requestAnimationFrame(() => requestAnimationFrame(() => racine.querySelector<HTMLElement>('.curseur')?.focus({ preventScroll: true })));
@@ -321,6 +327,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         return true;
       }
       if (fermerDialogue()) return true;
+      if (ficheCiel?.ouverte()) return ficheCiel.fermer(), true;
       if (aide && !aide.element.hidden) {
         fermerAide();
         return true;
@@ -452,7 +459,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, carteRencontre.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -783,6 +790,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     vie?.suivre(performance.now());
     rouleau.suivre();
     selecteur?.suivre();
+    ficheCiel?.suivre(performance.now());
     fluidite.suivre(performance.now());
     carteFile.suivre(performance.now());
     carteFamille.suivre(performance.now());

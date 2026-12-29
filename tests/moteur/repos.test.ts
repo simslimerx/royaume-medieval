@@ -5,11 +5,12 @@ import { ETAT_ESSAI } from '../../src/jeu/banc/scene-essai';
 
 /** Ce que le moteur décide de redessiner quand on regarde sans toucher, sans carte graphique : seules les questions de `aRedessiner` comptent. */
 const AFFICHAGE = { grille: false, pasGrille: 1, toitsOuverts: [], marques: [] } as unknown as Affichage;
+const CLAIR = { sombre: 0, ombre: 0 };
 const CAMERA = { cx: 0, cy: 0, echelle: 30 };
 function moteur(plus: object = {}) {
   const m = Object.assign(Object.create(MoteurGl.prototype), {
     chantier: { livrees: 0, proches: 0, attendues: 0, enAttente: 0 }, cadence: { blocs: 20 }, activite: -1e6, arriveeA: -1e6, groupeA: null, echangeA: null, net: true, nuit: 0, scene: null,
-    monde: { loin: 0, bouge: false, brume: {}, ancienne: { a: -1e6 }, attenteDepuis: null }, jeu: { blocs: new Map() }, orage: { force: 0 }, orageVu: 0, envDessine: { heure: 13 }, etageVise: -3, etageMontre: -3,
+    monde: { loin: 0, bouge: false, brume: {}, ancienne: { a: -1e6 }, attenteDepuis: null }, jeu: { blocs: new Map() }, ciel: { voile: CLAIR }, voileVu: CLAIR, envDessine: { heure: 13 }, etageVise: -3, etageMontre: -3,
     heureDesVolets: () => false, naissent: () => false, ...plus,
   });
   const demander = (t: number, etat: EtatJeu = ETAT_ESSAI, heure = 13): boolean => m.aRedessiner(etat, heure, CAMERA, AFFICHAGE, t);

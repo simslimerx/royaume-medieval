@@ -48,6 +48,7 @@ import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
 import { alertesElevage } from './elevage';
 import { alertesPrets } from './prets';
+import { alertesMeteo } from './meteo';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
@@ -320,6 +321,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));
   if (m.sim.fours) res.push(...alertesFours(m));
   if (m.sim.elevage) res.push(...alertesElevage(m));
+  if (m.sim.meteo) res.push(...alertesMeteo(m));
   return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });
 /** Triche : plus personne ici n'a faim, soif, sommeil ni froid. Rien de ce qui les annonce n'a donc à se dire. */

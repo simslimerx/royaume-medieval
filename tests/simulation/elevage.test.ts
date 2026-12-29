@@ -261,7 +261,10 @@ describe('s’en occuper', () => {
 
 describe('le pré à foin', () => {
   it('deux coupes par an, deux jours au soleil, 0,2 botte par mètre carré', () => {
-    const { e: e0, o } = ferme(false);
+    const { e: avecMeteo, o } = ferme(false);
+    // Sans la météo : la pluie, qui retarde une coupe ou mouille le foin, a ses propres essais (`meteo.test.ts`, `meteo-annees.test.ts`).
+    const { meteo: _meteo, ...sim } = avecMeteo.simulation!;
+    const e0: EtatJeu = { ...avecMeteo, simulation: sim };
     let e = ok(S.creerPre(e0, rect(o.x, o.y + 12, 10, 8))).etat;
     expect(refus(S.creerPre(e, rect(o.x, o.y + 12, 10, 8)))).toMatch(/déjà un pré/);
     let seche = 0;

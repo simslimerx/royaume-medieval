@@ -1,4 +1,5 @@
 import { ficheTas } from './tas';
+import { effetsCiel } from './ciel';
 import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, barrerPorte, debarrerPorte, deplacerMeuble, poserMeuble, supprimerExterieur, supprimerMaison, supprimerMeuble, casesPinceauSol, pontSous, poigneesMurs, quoiSous, segmentsMur, versMonde } from '../../modele';
 import { projeter } from '../../modele/geometrie';
 import type { Vec } from '../../rendu/contrat';
@@ -1363,7 +1364,7 @@ export class Session implements EcouteurGestes {
     const m = { haut: z.y0, gauche: z.x0, bas: this.camera.hauteur - z.y1, droite: this.camera.largeur - z.x1 };
     if (JSON.stringify(m) !== JSON.stringify(this.margesUtiles)) this.margesUtiles = m;
     const etage = this.etages.affichage;
-    return { margesUtiles: this.margesUtiles, ...(etage && { etage }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
+    return { margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
   }
 
   private memoVu: { apercu: unknown; present: unknown; carte: EtatJeu['carte'] } | null = null;

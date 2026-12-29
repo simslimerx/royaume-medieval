@@ -50,6 +50,9 @@ export const ATELIERS_BRANCHES: boolean = FOURS_BRANCHES && reste('ateliers');
 /** La chasse : les bêtes se touchent, et la page « Chasse » : `#eteins=chasse`. */
 export const CHASSE_BRANCHEE: boolean = reste('chasse');
 
+/** La pluie, l'orage, le vent, la neige et la gelée : `#eteins=meteo`. Ce qui s'en voit se règle dans le Menu (`ciel.ts`). */
+export const METEO_BRANCHEE: boolean = reste('meteo');
+
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([
   ...(OUTILS_BRANCHES ? [] : ['meule_affuter', 'enclume', 'soufflet_forge']),

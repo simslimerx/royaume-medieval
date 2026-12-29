@@ -45,7 +45,7 @@ import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte } from './entrepots';
 import { aLAller, arrivee, auPassage, charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
-import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
+import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, gainDuSentier, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
 import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
 import { COTE_CELLULE_BROUILLARD } from '../carte/contrat';
@@ -59,12 +59,13 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, avantLeFilon, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
+import { type Travail, avantLeFilon, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord, choisirTravail } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
+import { aFaireDedans, attendreDedans, coutBoueux, effetsDuTemps, effetsVus, froidMouille, fuirLOrage, ouvrageDehors } from './meteo';
 import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
 
 /** Une minute de la vie de chacun : ses besoins, ce qu'il décide, ce qu'il fait. */
@@ -177,7 +178,7 @@ function subir(m: Monde, p: Personne): Personne {
   const besoins = {
     faim: borner(b.faim + (FAIM_PAR_RATION / 24) * (p.vie?.faim ?? 1) * DT),
     sommeil: borner(b.sommeil + sommeil * DT),
-    froid: borner(b.froid + froid * (froid > 0 ? 1 - bien.abrite : 1) * DT),
+    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
     ...(m.sim.soif && { soif: borner(monterLaSoif(m, p)) }),
   };
@@ -446,12 +447,15 @@ function leverLaBrume(m: Monde, p: Vec): void {
   }
   if (plages.size) m.etat = { ...m.etat, carte: { ...carte, decouvert: ajouterPlages(decouvert, plages) } };
 }
+/** Le mètre où il marche, quand la terre colle. */
+const embourber = (g: Grille, p: Personne, ici: Vec, cout: number): number => coutBoueux(cout, gainDuSentier(g, ici), trainDe(p) === 'roues', MARCHE.pave);
 /** Avance d'une minute le long de son chemin. Un obstacle tout neuf efface le chemin : on en cherchera un autre. */
 export function marcher(m: Monde, p: Personne): Personne {
   if (doitAttendre(m, p)) return { ...p, file: (p.file ?? 0) + 1 };
   const g = saGrille(m, p);
   const dessous = p.etage !== undefined;
   const neige = dessous ? 0 : m.climat.neige;
+  const boue = !dessous && effetsDuTemps(m).boue;
   // Parti en cours de minute, il n'a que ce qu'il en restait.
   let reste = allure(p) * foulee(m.sim, p) * DT * (1 - (p.entame ?? 0));
   let ici = { x: p.x, y: p.y };
@@ -463,7 +467,8 @@ export function marcher(m: Monde, p: Personne): Personne {
   while (reste > RIEN && n < p.chemin.length) {
     const q = p.chemin[n]!;
     const d = Math.hypot(q.x - ici.x, q.y - ici.y);
-    const cout = coutSurPlace(g, ici) || 1;
+    const cout0 = coutSurPlace(g, ici) || 1;
+    const cout = boue ? embourber(g, p, ici, cout0) : cout0;
     const portee = reste / (cout * ralentiNeige(neige, cout) * (p.enjambe && depasse(g, ici, q, p.chemin[n + 1]) !== null ? LENTEUR_ENJAMBER : 1) * (p.mene ? lenteur(m.sim, p, cout) : 1));
     const la = d <= portee;
     const suivant = la ? { x: q.x, y: q.y } : { x: ici.x + ((q.x - ici.x) * portee) / d, y: ici.y + ((q.y - ici.y) * portee) / d };
@@ -491,9 +496,11 @@ export function avancee(etat: EtatJeu, m: Pick<Monde, 'climat'>, p: Personne): {
   let ou: Vec = { x: p.x, y: p.y };
   let metres = 0;
   const g = p.chemin.length ? grilleDe(etat, undefined, p.etage) : null;
+  const boue = !!g && p.etage === undefined && effetsVus(etat).boue;
   for (const [i, q] of p.chemin.entries()) {
     const d = Math.hypot(q.x - ou.x, q.y - ou.y);
-    const cout = coutSurPlace(g!, ou) || 1;
+    const cout0 = coutSurPlace(g!, ou) || 1;
+    const cout = boue ? embourber(g!, p, ou, cout0) : cout0;
     const portee = reste / (cout * ralentiNeige(p.etage === undefined ? m.climat.neige : 0, cout) * (p.enjambe && depasse(g!, ou, q, p.chemin[i + 1]) !== null ? LENTEUR_ENJAMBER : 1) * (p.mene ? lenteur(etat.simulation!, p, cout) : 1));
     if (d > portee) return { ou: { x: ou.x + ((q.x - ou.x) * portee) / d, y: ou.y + ((q.y - ou.y) * portee) / d }, reste: p.chemin.slice(i), metres: metres + portee };
     ou = q;
@@ -812,7 +819,7 @@ function travailler(m: Monde, p: Personne): Personne {
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
-  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (m.sim.meteo ? ouvrageDehors(m, r.p) : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
   // Ce que l'araire a ouvert compte pour la récolte.
   const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
   if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });
@@ -1019,6 +1026,8 @@ function poserMeuble(m: Monde, p: Personne): Personne {
 function chercher(m: Monde, p: Personne): Personne {
   const a = p.activite;
   if (a.reste !== undefined && a.reste > DT) return { ...p, activite: { ...a, reste: a.reste - DT } };
+  const abri = m.sim.meteo ? attendreDedans(m, p, dedans(m, p)) : null;
+  if (abri) return { ...p, activite: abri };
   if (!estVide(p.porte)) {
     // Loin de toute réserve, ses vivres de route restent sur lui : il aura le retour à faire.
     let garde: Contenu = {};
@@ -1049,7 +1058,9 @@ function chercher(m: Monde, p: Personne): Personne {
 }
 
 /** Occupations dictées par un besoin : un ordre attend qu'elles finissent. */
-const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire']);
+const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se_chauffer', 'souffler', 'boire', 's_abriter']);
+/** Un ouvrage à faire sous un toit, pendant l'orage ; null : il n'y en a pas pour lui. */
+const dedans = (m: Monde, p: Personne) => (): Activite | null => { const t = estVide(p.porte) ? choisirTravail(m, p, aFaireDedans(m)) : null; return t && debuter(t); };
 
 /** Prend, poursuit ou termine l'ordre en tête de file. */
 function suivreOrdre(m: Monde, p: Personne): Personne {
@@ -1130,7 +1141,7 @@ export function vivre(m: Monde, i: number): boolean {
     return true;
   }
   const attend = p.mene && p.activite.etape === 'livrer' && chargeDe(p.porte) > CAPACITE_PORTAGE && Math.max(p.besoins.faim, p.besoins.froid, p.besoins.sommeil) < 0.93;
-  const voulu = attend ? null : decider(m, p);
+  const voulu = attend ? null : decider(m, p) ?? (m.sim.meteo && !vaPuiser(m, p) ? fuirLOrage(m, p, dedans(m, p)) : null);
   // Le matin, un regard au miroir met de bonne humeur.
   if (voulu && p.activite.genre === 'dormir' && p.activite.etape === 'faire' && voulu.genre !== 'dormir' && m.heure < 12 && p.besoins.sommeil < SEUILS.reveil + 0.05 && p.etage === undefined) p = { ...p, moral: borner(p.moral + effetIci(m.etat, 'entrain_reveil', p, maisonOu(m, p)?.id ?? demeureEn(m.etat, p)?.id ?? null)) };
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
@@ -1164,6 +1175,7 @@ export function vivre(m: Monde, i: number): boolean {
     case 'travailler': p = travailler(m, p); break;
     case 'porter': p = porter(m, p); break;
     case 'manger': p = manger(m, p); break;
+    case 's_abriter': p = seRendre(m, p, `m:${a.vers ?? ''}`); break;
     case 'dormir': p = seRendre(m, p, a.meubleId ? `l:${a.meubleId}` : `m:${a.vers ?? ''}`);
       if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId !== undefined && p.lit !== p.activite.meubleId && p.statut !== 'libre') p = { ...p, lit: p.activite.meubleId };
       break;

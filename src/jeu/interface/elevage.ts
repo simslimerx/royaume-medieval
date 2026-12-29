@@ -264,7 +264,7 @@ export function fichePre(etat: EtatJeu, id: string, { ici }: { ici?: Vec } = {})
   if (!p) return null;
   const presse = p.priorite === 3;
   const { cle } = p;
-  const l = { id: 'pre-faire', nom: p.phase === 'sec' ? 'Mettre en bottes' : 'Faucher ce pré', bouton: p.phase === 'sec' ? 'Botteler' : 'Faucher', donne: 'fourrage' as const };
+  const l = { id: 'pre-faire', nom: p.phase === 'sec' || p.phase === 'seche' ? 'Mettre en bottes' : 'Faucher ce pré', bouton: p.phase === 'sec' || p.phase === 'seche' ? 'Botteler' : 'Faucher', donne: 'fourrage' as const };
   const essai = cle && ordonner(etat, ID_JOUEUR, { genre: 'reprendre', cle });
   return {
     titre: 'Pré à foin', resume: p.phrase, avance: { texte: p.phrase.replace(/\.$/, ''), part: p.avancement },
