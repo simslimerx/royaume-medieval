@@ -98,6 +98,8 @@ export interface Pre {
   readonly priorite: Priorite;
   /** Coupes de cette année-là. */
   readonly coupes?: { readonly annee: number; readonly nombre: number };
+  /** La pluie est tombée sur le foin coupé (`meteo.ts`) : un tiers est perdu. */
+  readonly mouille?: true;
 }
 /** Une ruche posée : le pas où on l'a vue la première fois, l'année de sa dernière récolte, et les heures faites sur celle en cours. */
 export interface EtatRuche {
@@ -198,7 +200,7 @@ export function relireElevage(v: unknown, contenu: (v: unknown) => Contenu): Eta
       const c = b['coupes'];
       return [{
         id: b.id, cases, x: p.x, y: p.y, sol: part(b['sol'], 1), phase: b['phase'] === 'seche' || b['phase'] === 'sec' ? b['phase'] : 'pousse', depuis: positif(b['depuis']), herbe: part(b['herbe']), fait: positif(b['fait']),
-        priorite: b['priorite'] === 1 || b['priorite'] === 3 ? b['priorite'] : 2, ...(estObjet(c) && { coupes: { annee: entier(c['annee']), nombre: entier(c['nombre']) } }),
+        priorite: b['priorite'] === 1 || b['priorite'] === 3 ? b['priorite'] : 2, ...(estObjet(c) && { coupes: { annee: entier(c['annee']), nombre: entier(c['nombre']) } }), ...(b['mouille'] === true && { mouille: true as const }),
       }];
     }),
     ...(ruches.length && { ruches }),

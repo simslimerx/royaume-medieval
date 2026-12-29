@@ -21,6 +21,7 @@ import { MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { AVANT_HIVER, BETAIL, CAGES, COUPLE, ELEVAGE, ENCLOS, ESPECES, ETABLE, type EspeceElevage, FUMIER, GLANDEE, MANGEOIRE, NAISSANCES, NOUVELLE, PARTANTES, PATURE, POULAILLER, PRE, RENARD, SOINS_ELEVAGE, SURNOMBRE, TONTE, VOLAILLES } from './donnees/elevage';
 import { TRAVAUX } from './donnees/travaux';
+import { attendLeBeau, foinAuSoleil, herbeMouillee, partDuFoin, pluieEnVue, rentrerVert } from './meteo';
 import { faitSec } from './eau';
 import type { Depart, EtatElevage, Enclos, Gardes, Pre, QuoiDeNeuf, Surplus, Troupe } from './elevage-etat';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
@@ -182,7 +183,7 @@ function ajouter(l: readonly Troupe[], t: Troupe): readonly Troupe[] {
   const males = malesDe(la) + (t.males ?? 0);
   return l.map((x) => (x === la ? { ...la, adultes: la.adultes + t.adultes, ...(males > 1 && { males }), ...(petits.length && { petits }), faim: moyenne(la.faim, t.faim), etat: moyenne(la.etat, t.etat) } : x));
 }
-const debout = (m: Monde, surface: number): number => { const { parJour } = PATURE; return SAISONS.reduce((n, x) => n + m.climat.poids[x] * parJour[x], 0) * surface * (faitSec(m) ? PATURE.sec : 1) * (1 - m.climat.neige); };
+const debout = (m: Monde, surface: number): number => { const { parJour } = PATURE; return SAISONS.reduce((n, x) => n + m.climat.poids[x] * parJour[x], 0) * surface * (faitSec(m) ? PATURE.sec : herbeMouillee(m)) * (1 - m.climat.neige); };
 /** Une maison bâtie sur son repère, l'étable au milieu du pré : le repère passe dehors, du côté où l'herbe est la plus grande. */
 function deplacerRepere(m: Monde, e: Enclos): Enclos {
   if (!pieceSous(m.etat, e)) return e;
@@ -426,12 +427,14 @@ function abattre(m: Monde, e: Enclos, espece: EspeceElevage, n: number): void {
 
 function tenirPres(m: Monde): void {
   accorderPres(m);
-  for (const p of etat(m).pres) {
+  for (const p0 of etat(m).pres) {
+    let p = p0;
     const { saison, annee } = m.climat;
+    if (m.sim.meteo && p.phase !== 'pousse') { const q = foinAuSoleil(m, p); if (q !== p) changerPre(m, (p = q)); }
     if (p.phase === 'seche') { if (m.sim.pas - p.depuis >= PRE.secher * 60) changerPre(m, { ...p, phase: 'sec', depuis: m.sim.pas }); continue; }
     if (p.phase === 'sec') continue;
     // L'hiver couche ce qu'on n'a pas coupé : au printemps, tout recommence.
-    const pousse = SAISONS.reduce((n, x) => n + m.climat.poids[x] * PRE.pousse[x], 0) * (faitSec(m) ? PATURE.sec : 1);
+    const pousse = SAISONS.reduce((n, x) => n + m.climat.poids[x] * PRE.pousse[x], 0) * (faitSec(m) ? PATURE.sec : herbeMouillee(m));
     const max = p.coupes?.annee === annee && p.coupes.nombre >= PRE.coupes ? 0.9 : 1;
     const herbe = saison === 'hiver' ? Math.max(PRE.hiver, p.herbe - 1 / 72) : Math.max(p.herbe, Math.min(max, p.herbe + pousse / 24));
     const h = herbe > 1 - PETIT ? 1 : herbe;
@@ -454,7 +457,7 @@ function accorderPres(m: Monde): void {
   }
 }
 const aFaucher = (m: Pick<Monde, 'climat'>, p: Pre): boolean => p.phase === 'pousse' && p.herbe >= 1 && m.climat.saison !== 'hiver';
-export const recolteDuPre = (p: Pick<Pre, 'cases' | 'sol'>): number => p.cases.length * PRE.botte * p.sol;
+export const recolteDuPre = (p: Pick<Pre, 'cases' | 'sol' | 'mouille' | 'phase'>): number => p.cases.length * PRE.botte * p.sol * partDuFoin(p);
 /** Les cases, triées comme pour un champ : sur sa terre, sans rien dessus. */
 export function trierPre(e: EtatJeu, cases: Iterable<Case>): TriChamp & { bottes: number } {
   const t = trierChamp(e, cases, 'legumes');
@@ -555,8 +558,10 @@ function garnir(m: Monde, objetId: string): Travail | null {
 }
 function travailPre(m: Monde, id: string): Travail | null {
   const p = preDe(m, id);
-  if (!p || !(p.phase === 'sec' || aFaucher(m, p))) return null;
-  const genre = p.phase === 'sec' ? 'botteler' as const : 'faucher_foin' as const;
+  // La pluie vient : à moitié sec, on le rentre déjà.
+  const vert = !!p && !!m.sim.meteo && rentrerVert(m, p, PRE.secher);
+  if (!p || !(p.phase === 'sec' || vert || aFaucher(m, p))) return null;
+  const genre = p.phase !== 'pousse' ? 'botteler' as const : 'faucher_foin' as const;
   const heures = p.cases.length * (genre === 'botteler' ? PRE.heures.botteler : PRE.heures.faucher);
   const c = p.cases[Math.min(p.cases.length - 1, Math.floor((p.fait / heures) * p.cases.length))]!;
   return { cle: `${CLE}pre/${id}`, genre, priorite: p.priorite, x: c.x + 0.5, y: c.y + 0.5, portee: 1, heures, fait: Math.min(heures, p.fait), ensemble: TRAVAUX[genre].ensemble };
@@ -636,7 +641,8 @@ export function ouvrerElevage(m: Monde, t: Travail, heures: number): boolean {
       return true;
     }
     const q = recolteDuPre(p);
-    changerPre(m, { ...p, phase: 'pousse', depuis: m.sim.pas, fait: 0 });
+    const { mouille: _mouille, ...sec } = p;
+    changerPre(m, { ...sec, phase: 'pousse', depuis: m.sim.pas, fait: 0 });
     noter(m, 'recolte', 'fourrage', q);
     poserASol(m, 'fourrage', q, p.x, p.y);
     return true;
@@ -1087,9 +1093,13 @@ function vuePre(m: Monde, p: Pre): VuePre {
   const phase = haut ? (p.fait > 0 ? 'fauche' : 'haut') : p.phase;
   const reste = p.phase === 'seche' ? (PRE.secher - (m.sim.pas - p.depuis) / 60) / 24 : p.phase === 'pousse' && !haut && PRE.pousse[m.climat.saison] > 0 && !(p.coupes?.annee === m.climat.annee && p.coupes.nombre >= PRE.coupes) ? (1 - p.herbe) / PRE.pousse[m.climat.saison] : undefined;
   const jours = reste === undefined ? undefined : Math.max(1, Math.ceil(reste - PETIT));
-  const phrase = phase === 'haut' ? 'L’herbe est haute : à faucher.' : phase === 'fauche' ? 'On le fauche.' : phase === 'seche' ? `Le foin sèche au soleil : encore ${jours} jour${s(jours!)}.` : phase === 'sec' ? 'Le foin est sec : à mettre en bottes.' : m.climat.saison === 'hiver' ? 'L’herbe attend le printemps.' : jours === undefined ? 'Deux coupes cette année : il se repose jusqu’au printemps.' : `L’herbe monte : à faucher dans ${jours} jour${s(jours)}.`;
+  const pluie = m.sim.meteo ? pluieEnVue(m) : null;
+  const quand = !pluie ? '' : pluie.dans <= 0 ? 'Il pleut' : pluie.jour === Math.floor(m.jour) ? 'Pluie aujourd’hui' : 'Pluie demain';
+  // Ce que le ciel change au foin passe avant le reste.
+  const ciel = p.phase !== 'pousse' && p.mouille ? 'Il a plu dessus : un tiers est perdu. Le reste sera bon.' : p.phase === 'sec' && pluie ? `${quand} : à rentrer sans attendre.` : p.phase === 'seche' && t ? `${quand} : rentre-le déjà, un peu vert.` : p.phase === 'seche' && pluie ? `${quand} : un tiers sera perdu s’il est encore à terre.` : phase === 'haut' && attendLeBeau(m, { genre: 'faucher_foin', fait: p.fait }) ? `${quand} : mieux vaut attendre un jour sec pour faucher.` : null;
+  const phrase = ciel ?? (phase === 'haut' ? 'L’herbe est haute : à faucher.' : phase === 'fauche' ? 'On le fauche.' : phase === 'seche' ? `Le foin sèche au soleil : encore ${jours} jour${s(jours!)}.` : phase === 'sec' ? 'Le foin est sec : à mettre en bottes.' : m.climat.saison === 'hiver' ? 'L’herbe attend le printemps.' : jours === undefined ? 'Deux coupes cette année : il se repose jusqu’au printemps.' : `L’herbe monte : à faucher dans ${jours} jour${s(jours)}.`);
   return {
-    id: p.id, x: p.x, y: p.y, cases: p.cases, phase, avancement: t ? t.fait / t.heures : p.phase === 'seche' ? 1 - reste! / (PRE.secher / 24) : p.herbe, herbe: p.herbe, bottes: recolteDuPre(p), coupes: p.coupes?.annee === m.climat.annee ? p.coupes.nombre : 0,
+    id: p.id, x: p.x, y: p.y, cases: p.cases, phase, avancement: p.phase === 'seche' ? Math.min(1, 1 - reste! / (PRE.secher / 24)) : t ? t.fait / t.heures : p.herbe, herbe: p.herbe, bottes: recolteDuPre(p.phase === 'seche' && !t ? { ...p, phase: 'sec' } : p), coupes: p.coupes?.annee === m.climat.annee ? p.coupes.nombre : 0,
     ...(jours !== undefined && { jours }), priorite: p.priorite, phrase, ...(t && { cle: t.cle }),
   };
 }

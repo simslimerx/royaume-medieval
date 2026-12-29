@@ -642,6 +642,12 @@ export function coutCase(g: Grille, x: number, y: number): number {
   const i = ((y & 31) << 5) | (x & 31);
   return t.foule?.[i] ? (t.couts[i]! / FIN) * MARCHE_SENTIER[t.foule[i]!]! : t.couts[i]! / FIN;
 }
+/** Ce que l'herbe foulée fait gagner sur cette case : 1, rien. La boue l'efface (`meteo.ts`). */
+export function gainDuSentier(g: Grille, p: Vec): number {
+  const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+  const e = dedans(g, x, y) ? g.tuiles[(y >> 5) * g.nb + (x >> 5)]?.foule?.[((y & 31) << 5) | (x & 31)] : 0;
+  return e ? MARCHE_SENTIER[e]! : 1;
+}
 export const coutEn = (g: Grille, p: Vec): number => coutCase(g, Math.floor(p.x), Math.floor(p.y));
 export function pointCase(g: Grille, x: number, y: number): Vec {
   return tuile(g, x >> 5, y >> 5).points.get(((y & 31) << 5) | (x & 31)) ?? { x: x + 0.5, y: y + 0.5 };

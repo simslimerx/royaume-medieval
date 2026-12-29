@@ -110,6 +110,7 @@ export * from './facades/sentiers';
 // Chapitre 5.
 export * from './facades/elevage';
 export * from './facades/entrepots';
+export * from './facades/meteo';
 export { lireEntrepot, lireEntrepots, promisA } from './lectures';
 export { candidatEnclos, enclosA, lireElevage, lireRuche, regionEnclos } from './lectures';
 export { lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';

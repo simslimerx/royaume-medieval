@@ -14,6 +14,7 @@ import { relireSoif } from './soif-etat';
 import { relireElevage } from './elevage-etat';
 import { relireFours } from './fours-etat';
 import { etageDePersonne, etageLu, relireEtages } from './etages-etat';
+import { relireMeteo } from './meteo-etat';
 import { relireSentiers } from './sentiers-etat';
 import { relireTriche } from './triche-etat';
 import { relireEntrepots } from './entrepots-etat';
@@ -56,7 +57,7 @@ function masque(v: unknown): Masque | null {
   const bonne = (l: unknown): boolean => Array.isArray(l) && l.length % 2 === 0 && l.every((x, i) => Number.isSafeInteger(x) && x >= 0 && x <= (largeur as number) && (!i || x > l[i - 1]));
   return lignes.every(bonne) ? { largeur: largeur as number, hauteur: hauteur as number, lignes: lignes as number[][] } : null;
 }
-const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire', 'boire'];
+const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire', 'boire', 's_abriter'];
 const TACHES: readonly GenreTache[] = ['arracher_souche', 'abattre', 'enlever_rocher', 'deplacer_rocher', 'debroussailler', 'glaner', 'prospecter', 'pecher', 'poser_collet', 'relever_collet', 'reparer'];
 /** Celles qui visent un point ou un `objetId`, et non une chose sauvage. */
 const DE_NATURE: readonly GenreTache[] = ['pecher', 'poser_collet', 'relever_collet', 'reparer'];
@@ -81,7 +82,7 @@ function postesLus(v: unknown): Record<string, number> {
  * La place des autres lots du chapitre 5, qui partagent la version 6 de la sauvegarde. Ce jeu ne les lit pas encore : il les garde tels quels, pour qu'une page
  * restée sur ce lot-ci n'efface rien de ce que le lot suivant aura écrit. Un lot qui arrive retire son nom d'ici et relit son champ.
  */
-const CHAPITRE_5 = ['familles', 'lignee', 'chasse', 'meteo'] as const;
+const CHAPITRE_5 = ['familles', 'lignee', 'chasse'] as const;
 const gardes = <K extends string>(b: Brut, noms: readonly K[]): Partial<Record<K, object>> => Object.fromEntries(noms.flatMap((k) => (typeof b[k] === 'object' && b[k] !== null ? [[k, b[k]]] : []))) as Partial<Record<K, object>>;
 const finition = (v: unknown): IdFinition | null => (typeof v === 'string' && Object.hasOwn(FINITIONS, v) ? (v as IdFinition) : null);
 
@@ -363,7 +364,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),
     ...(Array.isArray(v['faits']) && Array.isArray(v['batis']) && { faits, batis }), ...(estObjet(v['ouvrages']) && { ouvrages: { bouts: bouts(v['ouvrages']), sols: sols(v['ouvrages']) } }), ...(caravane && { caravane }), ...(attelage && { attelage }), ...(creuse && { montagne: creuse }), ...(estObjet(v['terrassement']) && { terrassement: relireTerrassement(v['terrassement']) }), ...(creuse && estObjet(v['legendes']) && { legendes: relireLegendes(v['legendes']) }), ...(Array.isArray(v['ranges']) && { ranges }), ...relireNature(v), ...((o) => o && { outils: o })(relireOutils(v['outils'])), ...((l) => l && { lecons: l })(relireLecons(v['lecons'])), ...((c) => c && { cuisine: c })(lireCuisine(v['cuisine'])),
     ...((r) => r && { richesse: r })(relireRichesse(v['richesse'])), ...((s) => s && { soif: s })(relireSoif(v['soif'])), ...((f) => f && { fours: f })(relireFours(v['fours'])), ...((t) => t && { triche: t })(relireTriche(v['triche'])), ...((s) => s && { sentiers: s })(relireSentiers(v['sentiers'])), ...((l) => l && { entrepots: l })(relireEntrepots(v['entrepots'], RESSOURCES)), ...(v['metiersNouveaux'] === true && { metiersNouveaux: true as const }),
-    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...gardes(v, CHAPITRE_5),
+    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((t) => t && { meteo: t })(relireMeteo(v['meteo'])), ...gardes(v, CHAPITRE_5),
     chantiers, ...(estObjet(v['installe']) && fini(v['installe']['jour']) && { installe: { jour: entier(v['installe']['jour']), ...(texte(v['installe']['maisonId']) && { maisonId: texte(v['installe']['maisonId'])! }) } }), lettres, terrainOffert: positif(v['terrainOffert']),
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],

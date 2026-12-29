@@ -30,6 +30,7 @@ import { accorderEtages, tenirEtages } from './etages';
 import { accorderFours, tenirFours } from './fours';
 import { accorderSoif } from './soif';
 import { tenirElevage } from './elevage';
+import { passerMeteo } from './meteo';
 import { vieillirSentiers } from './sentiers';
 import { comblerLesBetes } from './triche';
 import { betesSansBesoins } from './triche-etat';
@@ -92,6 +93,7 @@ function unPas(m: Monde): void {
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
   if (m.sim.entrepots) { accorderEntrepots(m); noterManques(m); }
   pousser(m);
+  if (m.sim.meteo) passerMeteo(m);
   oublierArrosages(m);
   if (!m.sim.seulement) tenirCuisine(m);
   vieillirPistes(m);

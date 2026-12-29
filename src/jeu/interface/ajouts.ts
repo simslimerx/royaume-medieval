@@ -44,6 +44,9 @@ export const ELEVAGE_BRANCHE: boolean = reste('elevage');
 /** La cuve, le rouet, l'égouttoir et le moule à chandelles : `#eteins=ateliers`. Ils marchent avec les fours. */
 export const ATELIERS_BRANCHES: boolean = FOURS_BRANCHES && reste('ateliers');
 
+/** La pluie, l'orage, le vent, la neige et la gelée : `#eteins=meteo`. Ce qui s'en voit se règle dans le Menu (`ciel.ts`). */
+export const METEO_BRANCHEE: boolean = reste('meteo');
+
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([
   ...(OUTILS_BRANCHES ? [] : ['meule_affuter', 'enclume', 'soufflet_forge']),

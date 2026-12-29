@@ -24,6 +24,7 @@ import { chargeDe, conteneursDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { eauLaPlusProche } from './terre';
 import type { Lieu, Travail } from './travaux';
+import { effetsDuTemps } from './meteo';
 
 /**
  * L'usure douce : un toit vieillit, une tempête rare arrache quelques bottes, et l'on répare. Rien n'est jamais détruit : ni maison, ni meuble,
@@ -165,6 +166,8 @@ export function appelAuFeu(m: Monde, p: Personne): Travail | null {
 }
 /** Une étincelle saute d'un foyer allumé, sous un toit qui brûle. Ceux qui sont là et les voisins l'éteignent aussitôt : le feu réveille tout le monde. */
 function prendreFeu(m: Monde): void {
+  // Sous la pluie, aucune étincelle ne prend dans le chaume.
+  if (effetsDuTemps(m).pluie) return;
   const u = m.sim.usure!;
   const graine = m.etat.carte!.graine;
   const prevu = feuPrevu(graine, Math.floor(m.jour / JOURS_ANNEE) + 1);

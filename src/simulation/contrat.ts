@@ -19,6 +19,7 @@ import type { EtatElevage } from './elevage-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 import type { Entrepot } from './entrepots-etat';
+import type { EtatMeteo } from './meteo-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -41,7 +42,7 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -724,7 +725,9 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   // Ses ateliers : la cuve, le rouet, l'égouttoir, le moule à chandelles ; et les ruches.
   | 'ouvrager' | 'recolter_ruche'
   // Les transporteurs : regarnir un entrepôt.
-  | 'approvisionner';
+  | 'approvisionner'
+  // La météo : couvrir un champ de paille avant une gelée.
+  | 'pailler';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -857,13 +860,14 @@ export interface Simulation {
   /** RÉGLAGE (`activerElevage`). Présent : enclos, basse-cour et prés à foin (`elevage-etat.ts`). */
   elevage?: EtatElevage;
   /**
-   * Chapitre 5, même version de sauvegarde (6) : les familles et l'argent (partie A), la lignée du joueur et sa chronique (B), la chasse et la météo (C).
+   * Chapitre 5, même version de sauvegarde (6) : les familles et l'argent (partie A), la lignée du joueur et sa chronique (B), la chasse (C).
    * Leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`).
    */
   familles?: object;
   lignee?: object;
   chasse?: object;
-  meteo?: object;
+  /** RÉGLAGE (`activerMeteo`). Présent : pluie, orage, vent, neige et gelée, annoncés la veille (`meteo-etat.ts`). */
+  meteo?: EtatMeteo;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
   entrepots?: readonly Entrepot[] | undefined;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */

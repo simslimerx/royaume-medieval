@@ -51,6 +51,7 @@ import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from '.
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
+import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
 import { placeReglee, travailEntrepot } from './entrepots';
 
 /**
@@ -440,11 +441,11 @@ function arrosage(m: Monde, id: string): Travail | null {
 }
 
 /** Les travaux du premier lot du chapitre 4 : « d:<morceau>/<id> ». Un réglage éteint : aucun. */
-function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif' | 'elevage'; id: string } | null {
+function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif' | 'elevage' | 'meteo'; id: string } | null {
   const i = cle.indexOf('/');
   const morceau = cle.slice(2, i);
   const id = cle.slice(i + 1);
-  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) || (morceau === 'elevage' && m.sim.elevage) ? { morceau, id } : null;
+  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) || (morceau === 'elevage' && m.sim.elevage) || (morceau === 'meteo' && m.sim.meteo) ? { morceau, id } : null;
 }
 function travailDuLot(m: Monde, cle: string): Travail | null {
   const la = duLot(m, cle);
@@ -453,6 +454,7 @@ function travailDuLot(m: Monde, cle: string): Travail | null {
     case 'four': return travailFour(m, la.id);
     case 'soif': return travailSoif(m, la.id);
     case 'elevage': return travailElevage(m, la.id);
+    case 'meteo': return travailMeteo(m, la.id);
     default: return null;
   }
 }
@@ -462,6 +464,7 @@ function ouvrerDuLot(m: Monde, t: Travail, heures: number, soin: number): boolea
     case 'four': return ouvrerFour(m, t, heures, soin);
     case 'soif': return ouvrerSoif(m, t, heures, soin);
     case 'elevage': return ouvrerElevage(m, t, heures);
+    case 'meteo': return ouvrerMeteo(m, t, heures);
     default: return true;
   }
 }
@@ -471,6 +474,7 @@ function blocageDuLot(m: Monde, t: Travail, sauf?: string): string | null {
     case 'four': return blocageFour(m, t, sauf);
     case 'soif': return blocageSoif(m, t, sauf);
     case 'elevage': return blocageElevage(m, t);
+    case 'meteo': return blocageMeteo(m, t);
     default: return null;
   }
 }
@@ -553,6 +557,7 @@ function listerTravaux(m: Monde): Travail[] {
   if (m.sim.fours) res.push(...travauxFours(m));
   if (m.sim.soif) res.push(...travauxSoif(m));
   if (m.sim.elevage) res.push(...travauxElevage(m));
+  if (m.sim.meteo?.paille) res.push(...travauxMeteo(m));
   return res;
 }
 
@@ -734,7 +739,8 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
 export const repondA = (t: Travail, c: Consigne): boolean =>
   c.travaux.includes(t.genre) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
 /** La tâche désignée la plus utile pour cette personne : importance, métier, urgence, distance. Null s'il n'y a rien de faisable. */
-export const choisirTravail = (m: Monde, p: Personne): Travail | null => (p.statut === 'libre' || !p.autonome ? null : lePlusUtile(m, p, (t) => p.statut !== 'joueur' || !surOrdre(m, t)));
+export const choisirTravail = (m: Monde, p: Personne, permis?: (t: Travail) => boolean): Travail | null =>
+  (p.statut === 'libre' || !p.autonome ? null : lePlusUtile(m, p, (t) => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || !surOrdre(m, t))));
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
   const feu = foyersDe(m).length > 0;
