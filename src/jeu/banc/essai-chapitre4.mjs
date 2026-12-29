@@ -208,7 +208,9 @@ const scenes = {
       res.push([regle, `l'étage de chacun, comme le disent les règles : ${JSON.stringify(ou)}`]);
       await o.attendre(3000);
       let surface = o.lire();
-      for (let i = 0; i < 20; i++) { await o.attendre(400); const q = o.lire(); const e = o.comparer(surface, q).n; surface = q; if (!e) break; }
+      // L'image de référence : prête, et la même pendant cinq secondes. Mesuré : les derniers cailloux du bord arrivent jusqu'à six secondes après
+      // le reste, avec de longs moments sans changement ; une référence prise avant accusait à tort l'image du retour.
+      for (let [de, fixe] = [performance.now(), performance.now()]; performance.now() - fixe < 5000 && performance.now() - de < 60000;) { await o.attendre(400); const q = o.lire(); if (!m.pret() || o.comparer(surface, q).n) fixe = performance.now(); surface = q; }
       await window.photographier('surface-avant');
       for (const n of [0, -1, -2, -3, -4, -5]) {
         const ms = await o.aller(n);
@@ -231,7 +233,10 @@ const scenes = {
           const ici = new Set(m.fouille.vue.etage.roche.galeries.map((c) => `${c.x},${c.y}`));
           const pres = (c) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => ici.has(`${c.x + i},${c.y + j}`)));
           const q = m.fouille.vue.etage.dessus.roche.galeries.find((c) => !pres(c));
-          const pale = q ? o.clair(q.x + 0.5, q.y + 0.5, 0.2) : 0;
+          const lue = () => (q ? o.clair(q.x + 0.5, q.y + 0.5, 0.2) : 0);
+          // L'étage quitté s'efface en fondu : sur une machine lente, on attend qu'il ait fini, dix secondes au plus.
+          let pale = lue();
+          for (const t = performance.now(); q && !(pale < plein + 40 && pale < sol) && performance.now() - t < 10000; pale = lue()) await o.attendre(200);
           res.push([!!q && pale > plein + 1.5 && pale < plein + 40 && pale < sol, `étage ${n} : celui d'au-dessus se devine (${pale.toFixed(1)} contre ${plein.toFixed(1)})`]);
         }
       }
@@ -245,10 +250,12 @@ const scenes = {
       await o.pret();
       await o.attendre(1500);
       let fin = o.comparer(surface, o.lire());
-      for (let i = 0; i < 20 && fin.n; i++) { await o.attendre(300); fin = o.comparer(surface, o.lire()); }
+      const depuis = performance.now();
+      while (fin.pire > 1 && performance.now() - depuis < 30000) { await o.attendre(300); fin = o.comparer(surface, o.lire()); }
+      const attendu = ((performance.now() - depuis) / 1000).toFixed(1);
       await window.photographier('surface-apres');
       // Un bloc peint d'un coup ou en deux fois : le dernier bit peut différer.
-      res.push([fin.pire <= 1, `de retour dehors : ${fin.n} point(s) différent(s), écart ${fin.pire}, dans ${fin.z}`]);
+      res.push([fin.pire <= 1, `de retour dehors : ${fin.n} point(s) différent(s), écart ${fin.pire}, dans ${fin.z}, après ${attendu} s ; prêt : ${m.pret()}`]);
       await o.aller(-4); await o.pret();
       o.vue(b.x + 8, b.y - 1, 90); await o.pret(); await o.attendre(400); await window.photographier('gros-plan-4');
       o.vue(b.x + 8, b.y - 1, 9); await o.pret(); await o.attendre(400); await window.photographier('large-4');
