@@ -27,6 +27,7 @@ import { maForge } from './outils';
 import { attenteDuFonds, ouPrendre, prelever, recetteTenue, resteDuFonds } from './peche';
 import { niveauDesChoses } from './richesse';
 import { poserASol } from './stocks';
+import { effetsDuTemps } from './meteo';
 import { type ResultatTache, commander, ordonner } from './taches';
 import type { Travail } from './travaux';
 
@@ -192,12 +193,14 @@ const presDe = (m: Monde, h: number): boolean => Math.abs(m.heure - h) <= CHASSE
 export const bonneHeure = (m: Monde): boolean => presDe(m, lever(m)) || presDe(m, coucher(m));
 const nuitNoire = (m: Monde): boolean => m.heure < lever(m) - CHASSE.aube.autour || m.heure > coucher(m) + CHASSE.aube.autour;
 type Partie = Pick<Sortie, 'groupe' | 'gibier' | 'moyen' | 'chien'>;
+/** Dans la brume, les canards se laissent approcher. */
+const brumeux = (m: Monde): boolean => { const e = effetsDuTemps(m); return e.temps === 'brume' && e.force > 0.1; };
 /** Part de réussite de cette partie : l'arme et la bête, l'heure, la main du chasseur, le chien, les compagnons, et la méfiance d'un groupe où l'on vient d'en prendre. */
 export function chanceDe(m: Monde, x: Partie, p: Pick<Personne, 'metiers'> | undefined, gens: number, moment = bonneHeure(m)): number {
   const f = FICHES_GIBIER[x.gibier];
   const recentes = etat(m).coins.filter((c) => c.groupe === x.groupe && m.sim.pas - c.pas < CHASSE.mefiance.jours * MINUTES_JOUR).length + (m.sim.peche?.coins.filter((c) => c.groupe === x.groupe && m.sim.pas - c.pas < CHASSE.mefiance.jours * MINUTES_JOUR).length ?? 0);
   const k = Math.min(3, gens) - 1;
-  return Math.min(CHASSE.plafond, (f.moyens[x.moyen] ?? 0) * (moment ? CHASSE.aube.part : 1) * (1 + CHASSE.metier * Math.min(1, p?.metiers.chasseur ?? 0)) * (x.chien && f.chien ? f.chien : 1)
+  return Math.min(CHASSE.plafond, (f.moyens[x.moyen] ?? 0) * (moment ? CHASSE.aube.part : 1) * (x.gibier === 'canard' && brumeux(m) ? CHASSE.brume : 1) * (1 + CHASSE.metier * Math.min(1, p?.metiers.chasseur ?? 0)) * (x.chien && f.chien ? f.chien : 1)
     * (f.danger ? CHASSE.aPlusieurs[x.gibier === 'ours' ? 'ours' : 'chance'][k]! : 1) * CHASSE.mefiance.part ** recentes);
 }
 /** Risque que le chasseur soit blessé. Il est toujours dit avant de partir. */
@@ -463,7 +466,7 @@ export function tenirChasse(m: Monde): void {
 }
 /** Le chasseur à la solde cherche le petit gibier de lui-même, et s'arrête quand il se fait rare. Jamais le chevreuil, ni le renard, ni le gros : pour eux, on le lui demande. */
 function partirSeul(m: Monde, p: Personne): void {
-  if (nuitNoire(m) || m.climat.saison === 'printemps' || estBlesse(m, p.id) || !peutChasser(m, p) || p.ordres.length || etat(m).sorties.some((x) => x.qui === p.id || x.avec?.includes(p.id)) || m.sim.pas - (etat(m).pauses?.[p.id] ?? -Infinity) < CHASSEUR.pause * 60) return;
+  if (nuitNoire(m) || m.climat.saison === 'printemps' || estBlesse(m, p.id) || !peutChasser(m, p) || effetsDuTemps(m).abri || p.ordres.length || etat(m).sorties.some((x) => x.qui === p.id || x.avec?.includes(p.id)) || m.sim.pas - (etat(m).pauses?.[p.id] ?? -Infinity) < CHASSEUR.pause * 60) return;
   const ouverts = CHASSEUR.gibiers.filter((g) => !refusGibier(m, g) && (Object.keys(FICHES_GIBIER[g].moyens) as Moyen[]).some((x) => libre(m, x)));
   if (!ouverts.length) return;
   // Le plus gros d'abord, à distance égale.

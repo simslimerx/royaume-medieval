@@ -18,6 +18,7 @@ import { batiDeFamille } from './familles-union';
 import { FINS } from './familles-plans';
 import { batiDe } from './grille';
 import type { Gens } from './lecture';
+import { heuresDAbri } from './meteo';
 import { MINUTES_JOUR, froideur, parEtat } from './monde';
 
 /**
@@ -298,6 +299,26 @@ function auPied(c: Chez, cle: string): Endroit {
   const p = d < l ? { x: r.x0 + d, y: r.y0 } : (d -= l) < h ? { x: r.x1, y: r.y0 + d } : (d -= h) < l ? { x: r.x1 - d, y: r.y1 } : { x: r.x0, y: r.y1 - (d - l) };
   return { p, ou: 'cour', vers: { x: Math.max(c.maison!.x0, Math.min(c.maison!.x1, p.x)), y: Math.max(c.maison!.y0, Math.min(c.maison!.y1, p.y)) } };
 }
+/** Le gros temps du jour, en minutes ; null : aucun. */
+const orageDuJour = (etat: EtatJeu, jour: number, pas0: number): readonly [number, number] | null => {
+  const { meteo, usure } = etat.simulation!;
+  const h = meteo ? heuresDAbri({ etat, jour, sim: { pas: pas0, meteo, ...(usure && { usure }) } }) : null;
+  return h && [h[0] * H, h[1] * H];
+};
+/** Sous l'orage, chacun rentre près du feu, ou sous la toile tant que leur toit n'est pas posé ; puis il reprend ce qu'il ferait à cette heure-là. */
+function sousLOrage(l: readonly Moment[], [de, a]: readonly [number, number], i: number, abri: string): Moment[] {
+  const dedans = (x: Moment): boolean => /^(lit|feu|tente):/.test(x.ou);
+  // Un aller et retour déjà fini, ou manqué, ne se reprend pas.
+  const la = (t: number): Moment | undefined => l.filter((x) => x.a <= t && x.sinon === undefined).at(-1);
+  const [avant, apres] = [la(de), la(a)];
+  const refuge: Moment = { a: de, ou: abri, pose: abri.startsWith('tente:') ? 'assis_sol' : 'chauffer', dit: 'S’abrite de l’orage' };
+  return [
+    ...l.filter((x) => x.a < de), ...(avant && dedans(avant) ? [] : [refuge]),
+    // Ce qui se fait dedans se fait quand même ; ce qui se fait dehors attend.
+    ...l.filter((x) => x.a >= de && x.a < a && x.sinon === undefined).map((x) => (dedans(x) ? x : { ...refuge, a: x.a })),
+    ...(apres && !dedans(apres) ? [{ ...apres, a }] : []), ...l.filter((x) => x.a >= a),
+  ];
+}
 interface Etape extends Moment { la: Endroit; /** Le chemin depuis l'étape d'avant, et le pas du jour où l'on arrive. */ chemin: readonly Vec[]; arrive: number }
 const jours = new WeakMap<Famille, Map<string, readonly Etape[]>>();
 /** La journée d'un membre, trajets compris. Gardée tant que la famille ne change pas. */
@@ -305,7 +326,8 @@ function journee(etat: EtatJeu, f: Famille, i: number, jour: number, pas0: numbe
   let par = jours.get(f);
   if (!par) jours.set(f, (par = new Map()));
   const noce = jourDeNoce(etat) === jour;
-  const cle = `${i}/${jour}${noce ? '/noce' : ''}`;
+  const orage = orageDuJour(etat, jour, pas0);
+  const cle = `${i}/${jour}${noce ? '/noce' : ''}${orage ? `/${orage.join()}` : ''}`;
   const vu = par.get(cle);
   if (vu) return vu;
   const c = chezDe(etat, f);
@@ -317,6 +339,8 @@ function journee(etat: EtatJeu, f: Famille, i: number, jour: number, pas0: numbe
   // Jour de noces chez le joueur : ceux qui n'habitent pas trop loin y vont l'après-midi.
   const fete = noce ? c.endroits.get(`chezToi:${i}`) : undefined;
   if (fete?.chemin && longueurDe(fete.chemin) / PAR_MINUTE < 120) l = [...l.filter((x) => x.a < 13.2 * H || x.a >= 18 * H), { a: 15 * H - longueurDe(fete.chemin) / PAR_MINUTE, ou: `chezToi:${i}`, pose: (['parler', 'boire', 'saluer'] as const)[(i + f.numero) % 3]!, dit: A_LA_NOCE }].sort((a, b) => a.a - b.a);
+  // Un jour de noces, on reste à la fête.
+  if (orage && !noce) { const abri = [`feu:${i}`, `lit:${i}`].find((x) => c.endroits.has(x)); const toile = f.etape === 'bati' && !!f.chantier && f.chantier.fait < f.chantier.couverte; if (toile || abri) l = sousLOrage(l, orage, i, toile ? `tente:${i}` : abri!); }
   const res: Etape[] = [];
   let avant: Endroit | null = null;
   for (let k = 0; k < l.length; k++) {
@@ -366,6 +390,8 @@ const surLeChemin = (l: readonly Vec[], d: number): { x: number; y: number; angl
   return { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, angle: a };
 };
 const enRoute = (f: Famille): boolean => f.etape === 'arrive' || f.etape === 'repart' || f.etape === 'emmenage';
+/** L'orage est là, à cet instant. */
+const orageEn = (etat: EtatJeu, t: Instant): boolean => { const o = orageDuJour(etat, t.jour, t.pas0); return !!o && t.minute >= o[0] && t.minute < o[1]; };
 export const LEVER_FAMILLE = 6;
 const nuitDehors = (heure: number): boolean => heure >= 21 || heure < LEVER_FAMILLE;
 
@@ -391,7 +417,7 @@ export function tentesDesFamilles(etat: EtatJeu): { id: string; x: number; y: nu
   if (!l?.length || !etat.carte) return [];
   const t = instantDe(etat);
   return l.flatMap((f) => {
-    if (f.etape === 'attend' && !f.fondateur && f.trajet && nuitDehors(t.heure)) { const q = surLeChemin(f.trajet.points, longueurDe(f.trajet.points) - 4.9); return [{ id: f.id, ...q, graine: f.numero }]; }
+    if (f.etape === 'attend' && !f.fondateur && f.trajet && (nuitDehors(t.heure) || orageEn(etat, t))) { const q = surLeChemin(f.trajet.points, longueurDe(f.trajet.points) - 4.9); return [{ id: f.id, ...q, graine: f.numero }]; }
     const c = f.chantier;
     const b = f.exterieurs?.find((x) => x.type === 'bucher');
     return f.etape === 'bati' && c && c.fait < c.couverte && b ? [{ id: f.id, x: b.x, y: b.y, angle: b.angle, graine: f.numero }] : [];
@@ -468,6 +494,7 @@ function unMembre(etat: EtatJeu, t: Instant, hiver: boolean, nuit: 0 | 1, f: Fam
       [x, y, angle] = [q.x - Math.sin(q.angle) * e, q.y + Math.cos(q.angle) * e, q.angle];
       if (enRoute(f) && d < tout) [pose, dit, metres] = ['marcher', f.etape === 'arrive' ? 'Cherche une terre' : f.etape === 'repart' ? 'Reprend la route' : 'Va s’installer', d];
       else if (f.etape === 'attend' && nuitDehors(t.heure)) { [pose, dit] = ['dormir', 'Dort sous la toile']; if (i) abri = `${f.id}/tente`; }
+      else if (f.etape === 'attend' && i && orageEn(etat, t)) { [pose, dit] = ['assis_sol', 'S’abrite sous la toile']; abri = `${f.id}/tente`; }
       else [pose, dit] = [i ? 'assis_sol' : 'attendre', i ? 'Attend près de la charrette' : 'Voudrait te parler'];
     } else {
       const j = journee(etat, f, i, t.jour, t.pas0, t.minute);

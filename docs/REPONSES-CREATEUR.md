@@ -530,4 +530,5 @@ Déjà décidé : la météo est visible et utile ; sous la pluie on continue pl
 - La foudre laisse trois bûches au pied d'un arbre à l'écart ; l'arbre reste debout, et rien d'autre n'est touché.
 - L'éclair est une lueur douce, avec parfois un trait pâle, au plus toutes les dix-sept secondes : jamais un flash.
 - Menu : « Pluie et neige à l'écran », Complètes, Légères ou Coupées. Les règles, elles, ne changent pas.
+- Avec le reste : sous l'orage, les familles du village et tes enfants rentrent aussi, puis reprennent leur journée ; ceux qui attendent une terre se mettent sous la toile. Un ouvrier prêté retourne chez la famille l'orage passé. On ne s'abrite pas dans une maison où vit une famille, et la foudre ne tombe pas sur sa terre. Une partie de chasse attend la fin de l'orage ; dans la brume, un quart de chances en plus pour les canards.
 - Pas faits : le baquet qui se remplit sous la pluie, les flaques du croquis, une capuche sous la pluie, l'herbe jaunie par le temps sec, l'arbre foudroyé dessiné.

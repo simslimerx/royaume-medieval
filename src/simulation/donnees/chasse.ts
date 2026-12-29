@@ -107,6 +107,8 @@ export const CHASSE = {
   niveauTitre: 21,
   /** À l'aube et au crépuscule : tant de fois plus de chance, tant d'heures autour. */
   aube: { part: 1.5, autour: 1.5 },
+  /** Les canards, dans la brume. */
+  brume: 1.25,
   /** Un chasseur de métier : jusqu'à cette part de mieux, selon son habileté. */
   metier: 1 / 3,
   plafond: 0.9,

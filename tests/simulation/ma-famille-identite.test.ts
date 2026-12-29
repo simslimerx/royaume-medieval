@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import { decaler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+
+// La météo n'est jamais allumée ici : elle change ces parties, et c'est voulu. Elle a ses propres essais (`meteo.test.ts`).
+vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<object>()), METEO_BRANCHEE: false }));
 
 /**
  * Qui n'a ni conjoint ni enfant joue EXACTEMENT la partie d'avant « Ma famille ». Les empreintes de ce fichier ont été faites avec le code du commit

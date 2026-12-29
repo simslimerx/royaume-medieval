@@ -14,6 +14,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { TEMPETE } from './donnees/usure';
 import { prochainePeriode } from './eau';
 import type { Pre } from './elevage-etat';
+import { chezUneFamille, maisonsDesFamilles, maisonsPrises } from './familles-union';
 import { aUnePorte, caseLibre, grilleDe } from './grille';
 import { type CielDuJour, cielDu, forceA } from './meteo-ciel';
 import type { EtatMeteo } from './meteo-etat';
@@ -108,6 +109,18 @@ export function effetsVus(etat: EtatJeu): Effets {
 }
 const ecran = memoire<Effets>();
 
+/** Heures où un gros temps force à s'abriter ce jour-là ; null : aucun. C'est su dès le matin : les familles (`familles-vie.ts`) en font leur journée. */
+export function heuresDAbri(m: Omit<Lu, 'heure'>): readonly [number, number] | null {
+  if (!m.sim.meteo || !m.etat.carte) return null;
+  return abris([m.etat.carte.graine, Math.round(m.jour * MINUTES_JOUR) - m.sim.pas, Math.floor(m.jour), m.sim.meteo.depuis, m.sim.usure?.depuis], () => {
+    const c = cielVrai({ ...m, heure: 0 }, Math.floor(m.jour));
+    if (!gros(c)) return null;
+    const l = Array.from({ length: 24 * 60 }, (_, k) => k / 60).filter((h) => forceA(c, h) >= METEO.abri.force);
+    return l.length ? ([l[0]!, l[l.length - 1]!] as const) : null;
+  });
+}
+const abris = memoire<readonly [number, number] | null>();
+
 // ───────────── Dehors, dedans ─────────────
 
 /** Sous un toit, une halle ou la roche : ni pluie, ni orage. */
@@ -135,7 +148,10 @@ function toitProche(m: Monde, p: Personne): Activite | null {
     const e = Math.hypot(ou.x - p.x, ou.y - p.y);
     if (e < d && !estInaccessible(m, `m:${id}`)) [mieux, d] = [{ id, ou, portee: 1 }, e];
   };
+  // Une maison à soi où vit une famille est à elle : on ne s'y abrite pas.
+  const prises = maisonsPrises(m.etat);
   for (const h of m.etat.maisons) {
+    if (prises.has(h.id)) continue;
     const halle = h.pieces.every((q) => estHalle(h, q.id));
     if (!estCouverte(m.etat, h) || (!halle && !aUnePorte(h))) continue;
     voir(h.id, centreDeGravite([contoursMonde(h)[halle ? 0 : Math.max(0, h.pieces.findIndex((q) => !estHalle(h, q.id)))]!]));
@@ -297,9 +313,11 @@ function foudroyer(m: Monde, jour: number): void {
   if (!h || hacher(graine, jour, 1, 403) >= FOUDRE.chance) return;
   const o = centreDeGravite(contoursMonde(h));
   const { loin, pres, loinDesGens } = FOUDRE;
+  // Ni sur la terre d'une famille, ni tout près de chez elle : ce bois-là doit pouvoir se ramasser.
+  const voisins = maisonsDesFamilles(m.etat);
   const arbres = sauvagesPres(m.etat, { x0: o.x - loin, y0: o.y - loin, x1: o.x + loin, y1: o.y + loin }, 0).filter((s) => {
     const d = Math.hypot(s.x - o.x, s.y - o.y);
-    return s.sorte === 'arbre' && d >= pres && d <= loin && !m.sim.personnes.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < loinDesGens);
+    return s.sorte === 'arbre' && d >= pres && d <= loin && !chezUneFamille(m.etat, s.x, s.y) && !voisins.some((v) => Math.hypot(v.x - s.x, v.y - s.y) < pres) && !m.sim.personnes.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < loinDesGens);
   });
   const s = arbres[Math.floor(hacher(graine, jour, 2, 403) * arbres.length)];
   const la = s && caseLibre(grilleDe(m.etat), s, 3);

@@ -26,6 +26,7 @@ import type { AnneeFamille, Commande, CompteFamille, DetteFamille, EtatVillage, 
 import { ameliorations, degreDe, heriter, valeurMaison } from './familles-maisons';
 import { lire } from './lecture';
 import { MARCHAND } from './donnees/commerce';
+import { heuresDAbri } from './meteo';
 import { MINUTES_JOUR, type Monde, nouvelId, noter, parEtat, quantite, remplacer, saisonLe } from './monde';
 import { finitionNeuve } from '../economie';
 import { maisonPourRanger, valeur as valeurMeuble } from './mobilier';
@@ -576,7 +577,10 @@ function tenirBras(m: Monde): void {
     inscrire(m, { produit: n });
   }
   // Il y retourne chaque matin, sans qu'on le lui redise.
-  if (Math.floor(m.heure) === 7) allerChezEux(m, p, f);
+  // Un orage l'a fait rentrer : il y retourne aussi, une fois passé.
+  const orage = heuresDAbri(m);
+  const apres = !!orage && Math.floor(m.heure) === Math.ceil(orage[1]) && m.heure < 18 && !p.ordres.length;
+  if (Math.floor(m.heure) === 7 || apres) allerChezEux(m, p, f);
 }
 function allerChezEux(m: Monde, p: Personne, f: Famille): void {
   const ou = f.chemins?.['entree']?.[0];

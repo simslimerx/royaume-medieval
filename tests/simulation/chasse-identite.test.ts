@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import { brancherCarte, deserialiser, nouvellePartieCarte, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
+
+// La météo n'est jamais allumée ici : elle change ces parties, et c'est voulu. Elle a ses propres essais (`meteo.test.ts`).
+vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<object>()), METEO_BRANCHEE: false }));
 
 /**
  * Une partie où personne ne chasse est STRICTEMENT celle d'avant la chasse. Les empreintes de `chasse-identite.json`, une par jour, ont été calculées avec le code du commit
@@ -16,6 +19,7 @@ const lire = (nom: string): Record<string, string> => (JSON.parse(readFileSync(n
 const empreinte = (e: EtatJeu): string => createHash('sha256').update(serialiser(e)).digest('hex').slice(0, 20);
 const ok = (r: { ok: true; etat: EtatJeu } | { ok: false; raison: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
 const relire = (texte: string): EtatJeu => { const e = ok(deserialiser(texte)); return peupler(e.simulation?.montagne?.aRendre ? ok(S.placerJoueur(e)) : e); };
+
 
 const ANCIENNES = ['parties-v3-038.json', 'parties-v3-042.json', 'parties-v4-043.json', 'parties-v4-049.json'];
 const cas: [string, number, () => EtatJeu][] = [
