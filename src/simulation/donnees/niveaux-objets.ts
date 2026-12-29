@@ -62,7 +62,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     hutte_branches: libre('Hutte de branches', 1),
     tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
     panneau: libre('Panneau', 3), meule_foin: libre('Meule de foin', 3), pancarte_piquet: libre('Pancarte sur piquet', 3),
-    epouvantail: libre('Épouvantail', 4), babillard: libre('Babillard', 4), meule_affuter: libre('Meule à affûter', 4),
+    pierre_souvenir: libre('Pierre du souvenir', 1), epouvantail: libre('Épouvantail', 4), babillard: libre('Babillard', 4), meule_affuter: libre('Meule à affûter', 4),
     torche_jardin: libre('Torche de jardin', 5), banc_jardin: libre('Banc de jardin', 5), puits: libre('Puits', 5),
     lanterne_jardin: libre('Lanterne de jardin', 6), bucher: libre('Bûcher', 6), tonneaux_caisses: libre('Tonneaux et caisses', 6),
     ruche_paille: libre('Ruche de paille', 7), ruche_tronc: libre('Ruche en tronc', 7), charrette: libre('Charrette', 7),

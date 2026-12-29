@@ -20,6 +20,7 @@ import type { DessinPose, DessinTrace } from './registre';
 import type { FeuilletAffiche } from '../chantiers/babillard';
 import { babillard, hutteBranches } from './abris';
 import { epouvantail } from './epouvantail';
+import { pierreSouvenir } from './souvenir';
 import { fumoir } from './fumoir';
 import { bancJardin } from './bancs';
 import { mangeoire, poulailler } from './basse-cour';
@@ -62,6 +63,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   grande_serre: grandeSerre,
   babillard,
   epouvantail,
+  pierre_souvenir: pierreSouvenir,
   meule_affuter: ({ graine, modele }) => creerMeuleAffuter({ graine, modele, neige: false }),
   fumoir,
   hutte_branches: hutteBranches,

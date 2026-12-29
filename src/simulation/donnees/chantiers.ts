@@ -74,6 +74,7 @@ export const ABRIS: Readonly<Record<string, FicheAbri>> = {
 export const RECETTES_OBJETS: Readonly<Record<string, Recette>> = {
   babillard: { materiaux: { bois: 5 }, jours: 0.75, metier: 'charpentier' },
   epouvantail: { materiaux: { bois: 2, paille: 1 }, jours: 0.4, metier: 'paysan' },
+  pierre_souvenir: { materiaux: { pierre: 3 }, jours: 0.4, metier: 'paysan' },
   // On y répare les outils deux fois plus vite (`outils.ts`).
   meule_affuter: { materiaux: { bois: 4, pierre: 3 }, jours: 1, metier: 'paysan' },
 };

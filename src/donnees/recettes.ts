@@ -519,6 +519,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
   // Écrites une seule fois, avec leurs règles.
   epouvantail: { par: 'objet', ...RECETTES_OBJETS.epouvantail! },
+  pierre_souvenir: { par: 'objet', ...RECETTES_OBJETS.pierre_souvenir! },
   meule_affuter: { par: 'objet', ...RECETTES_OBJETS.meule_affuter! },
   babillard: { par: 'objet', ...RECETTES_OBJETS.babillard! },
   fumoir: { par: 'objet', materiaux: { planches: 14, pierre: 8, clous: 2, fer: 1 }, jours: 2.5, metier: 'charpentier' },
