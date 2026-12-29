@@ -190,6 +190,7 @@ Sans effet si c'est fait. Un pays du palier `recolte` garde tout : personnage, s
 - **Maison** : `etapeMaison(etat, id)`. `finie` ou `transforme` : `creerMaison`, entière (on y habite pendant les travaux). Sinon `creerMaisonEnChantier(plan, r.dessin)`.
 - **Hutte** : `creerHutte(graine, { avancement: chantierDe(etat, id)?.avancement ?? 1, modele })`.
 - **Meuble ou objet encore en chantier** : absent de sa place, à montrer en transparence. Pendant l'étape `ouvrage`, on le fabrique au point `x`, `y` du chantier ; à l'étape `pose`, il y attend, puis `gens` a le travail `poser`.
+- **Ses matériaux et son établi** : `depotsDuChantier(etat, chantier, places voulues)` rend les mêmes places, ou les plus proches qui ne mordent ni sur un meuble, ni sur un mur, ni dans une porte. La façon de le dessiner (`faconDe`, `src/jeu/moteur/facons.ts`) se lit dans la recette : tréteaux pour le bois, pierres d'un feu à sa place, forge, paille, tour, trou.
 - **Feu** : `feux(etat)` rend `{ objetId, etat: 'allume' | 'garni' | 'vide', plein }`. `creerFeuDeCamp` ou l'âtre flambe si `allume`.
 - **Couché** : `x`, `y` et `angle` sont ceux du lit ; sous une hutte, ceux de la hutte, et `abri` donne son identifiant : dessine-le dessous, caché par les branches.
 - **Gens** : `dessin` porte déjà la bonne pose : `marteler`, `scier` ou `becher` selon l'étape du chantier, `dormir_lit`, `manger_debout`, `chauffer`, `grelotter`, `fatigue`. `signe` : `{ besoin: 'faim' | 'froid' | 'sommeil' | 'repos', grave }`, à dessiner au-dessus de la tête, absent quand tout va.
