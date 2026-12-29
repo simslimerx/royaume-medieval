@@ -1,0 +1,74 @@
+import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
+import { nombre, quantiteEnClair } from '../../economie';
+import { ouTrouver } from '../../simulation/fours';
+import type { EtatJeu } from '../contrat';
+import { type VueChantier, disponible, lireCommerce } from './lectures';
+import { raisonClaire } from './raisons';
+
+/** Où en sont les matériaux d'un chantier, pour le petit menu et pour « Détails » : les mêmes nombres, les mêmes mots, les mêmes couleurs. Rien n'est changé ici. Sans DOM. */
+
+export interface Materiau {
+  ressource: IdRessource;
+  /** Déjà sur place, ce que demande l'étape en cours, et ce que l'on a ailleurs (réserves, tas, bras). */
+  apporte: number;
+  requis: number;
+  disponible: number;
+  /** Ce qu'il faut encore trouver, une fois tout apporté. */
+  manque: number;
+  /** Tout est sur place ; quelqu'un l'apporte ; on en a de côté, assez ou non ; il n'y en a nulle part. */
+  sorte: 'place' | 'route' | 'reserve' | 'absent';
+}
+const MINI = 1e-6;
+
+export function materiauxDe(etat: EtatJeu, c: Pick<VueChantier, 'id' | 'materiaux'>): Materiau[] {
+  const la = disponible(etat);
+  const porteurs = (etat.simulation?.personnes ?? []).filter((p) => p.activite.cle === `a:${c.id}`);
+  return c.materiaux.map(({ ressource, voulu, apporte }): Materiau => {
+    const reste = voulu - apporte;
+    const ailleurs = Math.max(0, la[ressource] ?? 0);
+    const enRoute = porteurs.some((p) => p.activite.ressource === ressource || (p.porte[ressource] ?? 0) > MINI);
+    return {
+      // Jamais « 6 sur 6 » quand il manque encore un bout de bûche.
+      ressource, apporte: Math.floor(apporte + MINI), requis: Math.ceil(voulu - MINI), disponible: Math.floor(ailleurs + MINI), manque: Math.max(0, Math.ceil(reste - ailleurs - MINI)),
+      sorte: reste <= MINI ? 'place' : ailleurs <= MINI ? 'absent' : enRoute ? 'route' : 'reserve',
+    };
+  });
+}
+/** « 6/10 ». */
+export const compte = (m: Materiau): string => `${nombre(m.sorte === 'place' ? m.requis : m.apporte)}/${nombre(m.requis)}`;
+/** Vert, orange, rouge. */
+export const tonDe = (m: Materiau): 'bon' | 'attente' | 'manque' => (m.sorte === 'place' ? 'bon' : m.sorte === 'absent' ? 'manque' : 'attente');
+/** Ce que l'on en dit, en deux mots. */
+export const direMateriau = (m: Materiau): string => (m.sorte === 'place' ? 'sur place' : m.manque ? `il en manque ${nombre(m.manque)}` : m.sorte === 'route' ? 'en route' : 'en réserve');
+/** Une ligne par matériau, pour « Détails ». */
+export const infosMateriaux = (l: readonly Materiau[]): { texte: string; ressource: IdRessource; etat: string; ton: 'bon' | 'attente' | 'manque' }[] =>
+  l.map((m) => ({ texte: quantiteEnClair(m.ressource, m.requis), ressource: m.ressource, etat: `${compte(m)}, ${direMateriau(m)}`, ton: tonDe(m) }));
+
+const enumerer = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
+/** La première piste seulement, et une seule phrase : le petit menu n'a que deux lignes. */
+export const abregerPhrase = (t: string): string => {
+  const [avant, apres] = t.split(' : ') as [string, string | undefined];
+  return apres === undefined ? t : `${avant} : ${apres.split(/\. |, (?:ou|et|avec|des|trois) | ou /)[0]!.replace(/\.$/, '')}.`;
+};
+/** Comment avoir cette ressource, d'après ce que le jeu en dit déjà ; le marchand d'abord, s'il tient son étal et en vend. */
+function piste(etat: EtatJeu, r: IdRessource): string | undefined {
+  const m = lireCommerce(etat);
+  if (m?.la && m.acheter.some((x) => x.ressource === r && x.quantite >= 1)) return 'le marchand en vend';
+  // Il les scie lui-même : ce sont des bûches qu'il lui faut.
+  if (r === 'planches' && (disponible(etat).bois ?? 0) < 2) return 'abats un arbre, il les scie lui-même';
+  return ouTrouver(etat, r);
+}
+
+/** Ce qui retient ce chantier, en entier pour « Détails » et abrégé pour le petit menu ; absent quand rien ne manque. */
+export function direAttente(etat: EtatJeu, c: Pick<VueChantier, 'gens' | 'raison'>, l: readonly Materiau[]): { phrase: string; court: string } | null {
+  const raison = c.raison && !c.gens ? raisonClaire(etat, c.raison) : undefined;
+  const manquent = l.filter((m) => m.manque);
+  // Un métier, un toit, du bois gardé pour le feu : la simulation le dit mieux.
+  if (raison && !(manquent.length && raison.startsWith('Il manque'))) return { phrase: raison, court: abregerPhrase(raison) };
+  if (!manquent.length) return null;
+  const ou = piste(etat, manquent[0]!.ressource);
+  const phrase = `Il manque ${enumerer(manquent.map((m) => quantiteEnClair(m.ressource, m.manque)))}${ou ? ` : ${ou}` : ''}.`;
+  return { phrase, court: abregerPhrase(phrase) };
+}
+/** Pour la voix : « Pierre : 6/10, en route ». */
+export const lireMateriau = (m: Materiau): string => `${RESSOURCES[m.ressource].nom} : ${compte(m)}, ${direMateriau(m)}`;

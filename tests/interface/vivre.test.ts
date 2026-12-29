@@ -111,7 +111,7 @@ describe('un chantier', () => {
     expect([t.s.outil, estFait(etat(t), id)]).toEqual(['agir', false]);
     const p = en(14, 14);
     t.toucher(p.x, p.y);
-    expect(fiche(t)).toMatchObject({ titre: 'Hutte de branches en chantier', infos: [{ ressource: 'bois', etat: 'Tu en as assez' }] });
+    expect(fiche(t)).toMatchObject({ titre: 'Hutte de branches en chantier', infos: [{ ressource: 'bois', etat: '0/8, en réserve', ton: 'attente' }] });
     expect(t.s.recolte.contours().length).toBe(1);
     t.s.recolte.faire('batir');
     expect(ligne(t, 'batir').sorte).toBe('demandee');

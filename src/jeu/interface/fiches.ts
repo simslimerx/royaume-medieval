@@ -24,7 +24,7 @@ import { ficheSac } from './sac';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
 import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
-import { raisonClaire } from './raisons';
+import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
 import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
@@ -89,7 +89,8 @@ export interface InfoFiche {
   ressource?: IdRessource;
   /** « Il en manque 8 ». */
   etat?: string;
-  ton?: 'bon' | 'manque';
+  /** Vert, orange, rouge. */
+  ton?: 'bon' | 'attente' | 'manque';
 }
 export interface Fiche {
   titre: string;
@@ -101,6 +102,8 @@ export interface Fiche {
   note?: string;
   /** Sous le titre du petit menu, sur autant de lignes qu'il faut : l'essentiel, quand les infos sont trop longues pour y tenir. Le reste se lit dans « Détails ». */
   resume?: string;
+  /** Un chantier : ses matériaux, et ce qui le retient, en court. Sous le titre du petit menu ; « Détails » a les mêmes en toutes lettres. */
+  materiaux?: { liste: Materiau[]; attente: string };
   /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
@@ -204,16 +207,15 @@ function ficheCaravane(etat: EtatJeu): Fiche | null {
 }
 
 const TOIT = (ouvert = false): LigneFiche => (ouvert ? { id: 'toit', nom: 'Refermer le toit', bouton: 'Fermer', detail: 'On ne voit plus dedans.', sorte: 'proposee', geste: 'toit' } : { id: 'toit', nom: 'Voir dedans', bouton: 'Ouvrir', detail: 'Ouvre son toit.', sorte: 'proposee', geste: 'toit' });
+/** Les matériaux d'un chantier et ce qui le retient, pour le petit menu et pour « Détails ». `arret` : une raison qui passe avant. */
+export function suiviMateriaux(etat: EtatJeu, c: VueChantier, arret?: string): Pick<Fiche, 'infos' | 'materiaux' | 'note'> {
+  const liste = materiauxDe(etat, c);
+  const attente = arret ? { phrase: arret, court: abregerPhrase(arret) } : direAttente(etat, c, liste);
+  return { infos: infosMateriaux(liste), materiaux: { liste, attente: attente?.court ?? '' }, ...(attente && { note: attente.phrase }) };
+}
 /** `ici` : l'endroit touché, où l'on peut toujours l'envoyer. */
 function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert }: Touche): Fiche {
   const etape = c.genre === 'maison' ? etapeMaison(etat, c.id) : null;
-  const la = inventaire(etat);
-  const infos = c.materiaux.map(({ ressource, voulu, apporte }): InfoFiche => {
-    const reste = voulu - apporte;
-    const manque = Math.ceil(reste - Math.max(0, la[ressource] ?? 0) - MINI);
-    const texte = quantiteEnClair(ressource, Math.ceil(voulu - MINI));
-    return reste <= MINI ? { texte, ressource, etat: 'Sur place', ton: 'bon' } : manque > 0 ? { texte, ressource, etat: `Il en manque ${manque}`, ton: 'manque' } : { texte, ressource, etat: 'Tu en as assez', ton: 'bon' };
-  });
   const maison = c.genre === 'maison' ? etat.maisons.find((m) => m.id === c.id) : undefined;
   const sol = maison ? problemeSol(etat, maison) : null;
   const autres = maison ? alternatives(etat, maison.id) : [];
@@ -237,7 +239,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   return {
     titre: `${nom} en chantier`,
     avance: etape ? { texte: `Étape ${etape.numero} sur 10 : ${etape.nom.toLowerCase()}`, part: c.avancement } : { texte: c.nom, part: c.avancement },
-    infos, lignes, ...(sol?.bloque ? { note: sol.phrase } : c.raison && !c.gens && { note: raisonClaire(etat, c.raison) }),
+    ...suiviMateriaux(etat, c, sol?.bloque ? sol.phrase : undefined), lignes,
   };
 }
 

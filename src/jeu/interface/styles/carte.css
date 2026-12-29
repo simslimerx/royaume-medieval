@@ -130,6 +130,22 @@
 .tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
 .tete-crans > p > span.plie { white-space: normal; }
 .tete-crans > p > span:empty, .marque-crans:empty { display: none; }
+/* Un titre long passe à la ligne ; son avancement reste au bout. */
+.roulette .tete-crans > p > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 16px; }
+/* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge introuvable. */
+.suite-tete { box-sizing: border-box; padding: 2px 9px 0 10px; border-bottom: 1px solid var(--trait); overflow: hidden; }
+.tete-crans:has(+ .suite-tete:not([hidden])) { border-bottom-color: transparent; }
+.materiaux-crans { display: flex; flex-wrap: wrap; gap: 0 9px; }
+.materiaux-crans > span { display: flex; align-items: center; height: 19px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.materiaux-crans canvas { flex: none; width: 16px; height: 16px; margin-right: 3px; }
+.materiaux-crans > span > span { margin-left: 3px; font-size: 11px; }
+.suite-tete > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin: 0; font-size: 11px; font-weight: 600; line-height: 13px; color: var(--encre); }
+.materiaux-crans > .bon, .info-fiche.info-fiche > b.bon { color: #3f6a26; }
+.materiaux-crans > .attente, .info-fiche.info-fiche > b.attente { color: #96560a; }
+.materiaux-crans > .manque, .info-fiche.info-fiche > b.manque { color: #b3261e; }
+:root[data-moment='nuit'] :is(.materiaux-crans > .bon, .info-fiche.info-fiche > b.bon) { color: #a9c67c; }
+:root[data-moment='nuit'] :is(.materiaux-crans > .attente, .info-fiche.info-fiche > b.attente) { color: #e5aa55; }
+:root[data-moment='nuit'] :is(.materiaux-crans > .manque, .info-fiche.info-fiche > b.manque) { color: #f0897a; }
 .marque-crans { flex: none; padding-left: 8px; font-size: 11px; font-weight: 600; color: var(--encre-douce); }
 .boutons-crans { flex: none; display: flex; }
 .fenetre-crans { overflow: hidden; }

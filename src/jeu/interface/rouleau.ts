@@ -2,6 +2,7 @@ import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables } from './mode';
+import { compte, lireMateriau, tonDe } from './materiaux';
 import { type Cran, LIGNE } from './roulette';
 import { SAISONS } from './vivres';
 import { imageCulture, imageDe, imageRessource } from './royaume/images';
@@ -15,12 +16,16 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   const marque = h('span', 'marque-crans');
   const boutons = h('div', 'boutons-crans');
   const tete = h('div', 'tete-crans', h('p', '', titre, sous), marque, boutons);
+  // Un chantier : ce qui est sur place, ce qui manque, et la première chose à faire.
+  const materiaux = h('div', 'materiaux-crans');
+  const attente = h('p', '');
+  const suite = h('div', 'suite-tete', materiaux, attente);
   const liste = h('div', 'crans');
   liste.setAttribute('role', 'menu');
   const fenetre = h('div', 'fenetre-crans', liste);
   const curseur = h('i', 'curseur-crans');
   const gestes = h('div', 'actions-meuble');
-  const element = h('div', 'roulette', tete, fenetre, gestes, curseur);
+  const element = h('div', 'roulette', tete, suite, fenetre, gestes, curseur);
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
   if (crayon) r.mesurer = (texte, petit) => {
@@ -29,6 +34,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   };
   let vu = -1;
   let signature = '';
+  let dits = '';
   /** Les lignes viennent de changer sous le doigt : ce toucher-là visait l'ancienne. */
   let changee = -Infinity;
   let lignes: { b: HTMLButtonElement; nom: HTMLElement; note: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
@@ -88,7 +94,21 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       marque.textContent = r.marque;
       fenetre.style.height = `${place.lignes * LIGNE}px`;
       gestes.hidden = !place.gestes;
-      tete.style.height = `${place.tete}px`;
+      tete.style.height = `${place.tete - place.suite}px`;
+      suite.hidden = !place.suite;
+      suite.style.height = `${place.suite}px`;
+      attente.textContent = insecables(r.retient);
+      const vus = JSON.stringify(r.materiaux);
+      if (vus !== dits) {
+        dits = vus;
+        peintre.oublier(materiaux);
+        materiaux.replaceChildren(...r.materiaux.map((m) => {
+          const x = h('span', tonDe(m), imageRessource(peintre, m.ressource), h('b', '', compte(m)), m.sorte === 'route' ? h('span', '', 'en route') : null);
+          x.setAttribute('role', 'img');
+          x.setAttribute('aria-label', lireMateriau(m));
+          return x;
+        }));
+      }
       const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}|${c.petit ?? ''}|${JSON.stringify(c.dessin) ?? ''}|${c.saisons?.join() ?? ''}`).join();
       if (sig !== signature) {
         if (signature) changee = performance.now();

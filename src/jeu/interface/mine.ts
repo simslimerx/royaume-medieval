@@ -3,7 +3,7 @@ import { quantiteEnClair } from '../../economie';
 import type { IdRessource } from '../../donnees/ressources';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
-import { type Fiche, type LigneFiche, PAUSE, proposer } from './fiches';
+import { type Fiche, type LigneFiche, PAUSE, proposer, suiviMateriaux } from './fiches';
 import { type VueEtage, type VueEtages, type VueFilon, ID_JOUEUR, actionsRoche, allerA, annulerCreusement, annulerEffondrement, annulerOrdres, apercuEffondrement, chantierDe, creuserPuits, envoyerAEtage, exploiterFilon, filons, gens, lireEtages, ordonner, prioriser, roche, trierPuits } from './lectures';
 import type { LieuAEtages } from './etages';
 import { deLa } from './vivres';
@@ -73,8 +73,7 @@ function ficheCreusement(etat: EtatJeu, id: string, nom: string): Fiche | null {
   const presse = c.priorite === 3;
   return {
     titre: `${nom} en chantier`, avance: { texte: c.nom, part: c.avancement },
-    infos: c.materiaux.map((m) => ({ ressource: m.ressource, texte: quantiteEnClair(m.ressource, Math.ceil(m.voulu)), etat: m.apporte >= m.voulu - 1e-6 ? 'Sur place' : 'À apporter' })),
-    ...(c.raison && !c.gens && { note: etat.horloge.vitesse ? c.raison : PAUSE }),
+    ...suiviMateriaux(etat, c),
     lignes: [
       proposer(etat, { id: 'batir', nom: 'Y travailler', bouton: 'Creuser', detail: c.gens ? 'Il y est déjà.' : 'Il apporte les étais, puis il creuse.' }, { genre: 'chantier', chantierId: id }, `c:${id}`),
       { id: 'priorite', nom: presse ? 'En priorité' : 'Mettre en priorité', bouton: 'Priorité', detail: 'Avant les autres chantiers.', sorte: presse ? 'demandee' : 'proposee', ordre: (e) => prioriser(e, id, presse ? 2 : 3) },
