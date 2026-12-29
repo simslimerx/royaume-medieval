@@ -1,6 +1,11 @@
+import type { AnimalSauvage } from '../../../carte/contrat';
+import type { Gibier } from '../../../carte/gibier';
 import type { Peintre } from '../../../catalogue/peintre';
+import { ANIMAUX } from '../../../donnees/nature';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { type Personne, dessinerPersonne } from '../../../rendu/personnages';
+import { graineTexte } from '../../../rendu/alea';
+import { aspectGibier } from '../../../rendu/nature';
 import { dessinerRessource } from '../../../rendu/ressources';
 import type { LigneFiche } from '../fiches';
 import { iconeOutil } from '../../../rendu/outils';
@@ -38,12 +43,24 @@ export function imageCulture(peintre: Peintre, id: IdCulture): HTMLCanvasElement
 }
 
 /** Une vignette de pêche, ou un outil dans sa matière et son usure. */
+/** La bête, vue du dessus comme sur la carte, tournée vers la droite ; toutes tiennent dans la case, quelle que soit leur taille. */
+function peindreGibier(ctx: CanvasRenderingContext2D, l: number, haut: number, g: Gibier): void {
+  const a = aspectGibier({ id: 'a:1:1:0', espece: g in ANIMAUX ? (g as AnimalSauvage['espece']) : 'lapin' }, g);
+  const e = Math.min(l / (a.longueur * 1.3), haut / (a.longueur * 0.92));
+  ctx.setTransform(e, 0, 0, e, l * 0.52, haut / 2);
+  const env = envPourHeure(12, { pxParM: e });
+  const pose = { marche: 0, phase: 0, broute: 0, regard: 0, vol: 0, altitude: 0, t: 0 };
+  a.ombre(ctx, pose, env, { graine: 4 });
+  a.dessiner(ctx, pose, env, { graine: graineTexte('a:1:1:0') });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
 export function imageDe(peintre: Peintre, d: NonNullable<LigneFiche['dessin']>): HTMLCanvasElement {
-  const c = h('canvas', d.genre === 'peche' ? 'image-culture' : 'image-outil');
+  const c = h('canvas', d.genre === 'peche' ? 'image-culture' : d.genre === 'gibier' ? 'image-gibier' : 'image-outil');
   c.setAttribute('aria-hidden', 'true');
-  const cle = d.genre === 'peche' ? `peche/${d.quoi}` : `outil/${d.outil}/${d.qualite}/${Math.round(d.usure * 4)}`;
+  const cle = d.genre === 'peche' ? `peche/${d.quoi}` : d.genre === 'gibier' ? `gibier/${d.quoi}` : `outil/${d.outil}/${d.qualite}/${Math.round(d.usure * 4)}`;
   peintre.poser(c, (canevas) => peindreOuNeutre(canevas, cle, () => {
     const ctx = canevas.getContext('2d')!;
+    if (d.genre === 'gibier') return peindreGibier(ctx, canevas.width, canevas.height, d.quoi);
     if (d.genre === 'outil') return void iconeOutil(d.outil, d.qualite)(ctx, canevas.width, { nuit: false, usure: Math.round(d.usure * 4) / 4 });
     const e = canevas.width / (2 * DEMI_VIGNETTE_CULTURE);
     ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);

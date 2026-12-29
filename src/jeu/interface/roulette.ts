@@ -1,6 +1,8 @@
 import type { Vec } from '../../rendu/contrat';
 import type { IdRessource } from '../../donnees/ressources';
+import { ICONE_EQUIPEMENT } from './chasse';
 import { type LigneFiche, PAUSE } from './fiches';
+import type { IdEquipement } from './lectures';
 import type { NomIcone } from './icones';
 import { type Materiau, compte } from './materiaux';
 import { insecables } from './mode';
@@ -49,6 +51,7 @@ const MODIFIER = fixe({ id: '+modifier', nom: 'Modifier', icone: 'construire', o
 const RETOUR = fixe({ id: '+retour', nom: 'Revenir', icone: 'retour', ou: 'titre' });
 const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre' });
 const ICONES: Readonly<Record<string, NomIcone>> = {
+  'gibier-observer': 'regarder', 'gibier-titre': 'royaume', 'gibier-attendre': 'heure', 'gibier-arreter': 'croix', 'chien-dresser': 'sabot', 'chien-dresse': 'valider',
   abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', voyage: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
   'sac-deplacer': 'reserve', 'sac-retirer': 'croix', donner: 'reserve', araire: 'charrue', 'attelage-seul': 'lien', 'bete-abri': 'toit', 'bete-attacher': 'lien', 'bete-foin': 'foin', charger: 'monter', 'charger-la': 'monter', conduire: 'charrette', 'conduire-ici': 'charrette', creuser: 'pelle', decharger: 'reserve', 'decharger-ici': 'descendre', effacer: 'gomme', forces: 'eclair', guerison: 'ajouter',
   'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin', 'pinceau-pre': 'foin', 'semer-pre': 'foin', 'pre-faire': 'foin', 'pre-enlever': 'supprimer', herbe: 'foin', mangeoire: 'ble', 'enclos-faire': 'enclos', 'enclos-voir': 'enclos', 'enclos-soin': 'poule', 'enclos-retirer': 'supprimer', 'tous-les-jours': 'heure', 'garder-plus': 'ajouter', 'garder-moins': 'descendre', 'garder-tout': 'poule', surplus: 'commerce', 'vendre-poule': 'commerce', 'vendre-oie': 'commerce', 'enclos-tonte': 'couper', 'enclos-boucher': 'sabot', fumer: 'pelle',
@@ -62,7 +65,7 @@ const ICONES: Readonly<Record<string, NomIcone>> = {
   salaire: 'commerce', 'sol-reste': 'sol', supprimer: 'supprimer', toit: 'toit', travaux: 'heure', venir: 'moi', 'voir-avis': 'catalogue',
 };
 const POSTES: Readonly<Record<string, NomIcone>> = { sol: 'sol', mur: 'mur', cloison: 'mur', toit: 'toit', porte: 'porte', fenetre: 'fenetre' };
-export const iconeDe = (id: string): NomIcone => ICONES[id] ?? (/^(confier|reprendre)-/.test(id) ? (id.includes('charrette') ? 'charrette' : id.startsWith('confier') ? 'lien' : 'refaire') : id.startsWith('vendre-') ? 'commerce' : id.startsWith('boucher-') ? 'sabot' : /^garder-(poule|oie)$/.test(id) ? 'poule' : id.startsWith('garder-') ? 'sabot' : id.startsWith('lecon-') ? 'plume' : /^(metier|savoir)-/.test(id) ? 'marteau' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
+export const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('gibier-') ? (ICONE_EQUIPEMENT[id.replace(/^gibier-(faire-)?/, '').replace(/-\d$/, '') as IdEquipement] ?? 'arc') : undefined) ?? (/^(confier|reprendre)-/.test(id) ? (id.includes('charrette') ? 'charrette' : id.startsWith('confier') ? 'lien' : 'refaire') : id.startsWith('vendre-') ? 'commerce' : id.startsWith('boucher-') ? 'sabot' : /^garder-(poule|oie)$/.test(id) ? 'poule' : id.startsWith('garder-') ? 'sabot' : id.startsWith('lecon-') ? 'plume' : /^(metier|savoir)-/.test(id) ? 'marteau' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
 /** Les gestes sans travail : ils tiennent côte à côte. */
 const GESTES: Readonly<Record<string, string>> = { ici: 'Aller', aller: 'Aller', venir: 'Viens', toit: '' };
 const BREFS: Readonly<Record<string, string>> = {
@@ -79,7 +82,7 @@ const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir',
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
-  if (/^(plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir|enclos|garder|vendre|boucher|pre|confier|reprendre)-|^(fumer|surplus|tous-les-jours|mangeoire|pinceau-pre|herbe|collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|confier|brouette|reprendre|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons|attente|seul)$/.test(id)) return nom;
+  if (/^(gibier|chien|plat|chef|semer|outil|la|forger|lecon|collet|charge|metier|savoir|enclos|garder|vendre|boucher|pre|confier|reprendre)-|^(fumer|surplus|tous-les-jours|mangeoire|pinceau-pre|herbe|collet|tailler|pecher|boire|soif|outre|remplir-outre|faire-outre|faire-cruche|reste-eau|remplir-eau|puits-fortune|carriere|charrette|confier|brouette|reprendre|metier|metiers|metiers-tous|specialite|tenue|apport|intendant|lecons|attente|seul)$/.test(id)) return nom;
   const n = nom.replace(/^(?:Ramasser|Déterrer|Prendre|Y mettre|Mettre) (?:des |du |de la |de l’|de l'|les |le |la |un |une )?/, '').replace(/ (?:pour|ce|cette|la|le|les) .*/, '');
   return n.charAt(0).toUpperCase() + n.slice(1);
 }

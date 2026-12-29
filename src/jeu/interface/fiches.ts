@@ -1,3 +1,4 @@
+import type { Gibier } from '../../carte/gibier';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
 import type { EspeceElevage } from '../../simulation';
@@ -27,6 +28,7 @@ import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
 import { direPerte, moissonDe } from './moissons';
+import { ficheGibier, lignesChien } from './chasse';
 import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
@@ -39,7 +41,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { gibierId: string } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -74,7 +76,7 @@ export interface LigneFiche {
   culture?: IdCulture;
   saisons?: readonly Saison[];
   /** Une image à elle, à la place de l'icône. */
-  dessin?: { genre: 'peche'; quoi: 'collet' | 'ligne' | 'poisson' | 'lapin' | 'lievre' } | { genre: 'outil'; outil: IdOutil; qualite: IdQualite; usure: number };
+  dessin?: { genre: 'peche'; quoi: 'collet' | 'ligne' | 'poisson' | 'lapin' | 'lievre' } | { genre: 'outil'; outil: IdOutil; qualite: IdQualite; usure: number } | { genre: 'gibier'; quoi: Gibier };
   /** Un mot sous le nom. */
   petit?: string;
   /** Le choix en place, en valeur ; ou possible, mais pour plus tard. */
@@ -87,7 +89,7 @@ export interface LigneFiche {
   /** Ouvre un autre petit menu. */
   vers?: CibleAgir;
   /** Ouvre la page Royaume. */
-  page?: { onglet: 'Gens' | 'Commerce' | 'Réserves'; sujet?: SujetGens };
+  page?: { onglet: 'Gens' | 'Commerce' | 'Réserves' | 'Chasse'; sujet?: SujetGens };
 }
 export interface InfoFiche {
   texte: string;
@@ -523,6 +525,7 @@ function ficheChose(etat: EtatJeu, c: Extract<CibleAgir, { chose: unknown }>['ch
   return titre ? { titre, lignes: ici ? [...reparer, ...(c.genre === 'trace' ? closAupres(etat, ici) : []), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
 }
 function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null {
+  if ('gibierId' in cible) return ficheGibier(etat, cible.gibierId);
   if ('beteId' in cible) return ficheBete(etat, cible.beteId);
   if ('charretteId' in cible) return ficheCharrette(etat, cible.charretteId);
   if ('sacId' in cible) return ficheSac(etat, cible.sacId);
@@ -560,6 +563,8 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     const ratelier = ficheRatelier(etat, x, touche);
     if (ratelier) return ratelier;
     const f = ficheCruche(etat, x.id, nomMeuble(etat, x.id)) ?? ficheUsage(etat, x.id, nomMeuble(etat, x.id), besoinsActifs(etat) && MEUBLES[x.type]?.categorie === 'lit');
+    const chien = lignesChien(etat, x);
+    if (chien.length) return { titre: nomMeuble(etat, x.id), ...f, lignes: [...chien, ...(f?.lignes ?? [])], infos: [...(f?.infos ?? []), { texte: utiliteDe(x.type) }] };
     return f && { ...f, infos: [...(f.infos ?? []), { texte: utiliteDe(x.type) }] };
   }
   if ('exterieurId' in cible) {

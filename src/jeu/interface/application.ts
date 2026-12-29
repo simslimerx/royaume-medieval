@@ -218,6 +218,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     pageRoyaume ??= creerPageRoyaume(peintre, {
       ferme: fermerRoyaume,
       montrer: voir,
+      chasser(gibierId, ou) {
+        voir(ou);
+        s.changerOutil('agir');
+        s.recolte.ouvrirMenu({ gibierId });
+      },
       lire: ouvrirLettre,
       agir(commande) {
         const r = commande(partie.etat);
@@ -428,6 +433,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
+  s.gibierSous = (p, tolerance) => moteur.gibierSous?.(p, tolerance) ?? null;
+  s.gibierVu = (id) => moteur.gibierVu?.(id) ?? [];
   const prise = brancher(canvas, gestes, souris.prend);
   const fluidite = creerFluidite(s, moteur);
   racine.insertBefore(fluidite.element, bas);

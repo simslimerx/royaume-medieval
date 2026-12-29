@@ -95,6 +95,9 @@ export class Animaux {
   zones: Boite[] = [];
   private readonly fuites = new Fuites();
 
+  gibierVu(groupeId: string): { x: number; y: number; r: number }[] {
+    return [...this.individus.values()].filter((i) => i.bete.groupe === groupeId).map((i) => ({ x: i.ou.x, y: i.ou.y, r: i.bete.longueur * 0.62 }));
+  }
   /** Le groupe de gibier sous ce point (m), là où l'écran le montre vraiment. `tolerance` : la place d'un doigt. */
   gibierSous(p: { x: number; y: number }, tolerance: number): string | null {
     let mieux: string | null = null;

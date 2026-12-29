@@ -1,3 +1,4 @@
+import { CHASSE_BRANCHEE } from './ajouts';
 import { type EntreeCatalogue } from '../../catalogue/index';
 import type { EtatJeu } from '../contrat';
 import { PLANS, type PlanTout } from '../../modele';
@@ -112,6 +113,7 @@ const CHAMP = (rubrique: string): Trouvable => deOutil('champ', 'Champ', rubriqu
 const ENTREPOTS_ICI: readonly Trouvable[] = [
   deOutil('entrepot', 'Entrepôt', 'Royaume', 'Garder une quantité de chaque chose dans une maison, une halle ou un rangement.', 'reserve', (x) => x.ouvrirRoyaume('Réserves')),
   deOutil('transporteur', 'Transporteur', 'Royaume', 'Il porte et remplit tes entrepôts. Change le métier d’un ouvrier pour en avoir un.', 'moi', (x) => x.ouvrirRoyaume('Gens')),
+  ...(CHASSE_BRANCHEE ? [deOutil('chasse', 'Chasse', 'Royaume', 'Ton équipement, les bêtes du pays, et ce qu’il faut pour chacune.', 'arc', (x) => x.ouvrirRoyaume('Chasse'))] : []),
   // Elle ne se pose pas non plus : elle se fabrique, dans la fiche d'un transporteur.
   deOutil('brouette', 'Brouette', 'Royaume', 'Un transporteur y porte trois fois plus. Elle se fabrique dans sa fiche : Avec quoi porter.', 'brouette', (x) => {
     const p = x.partie.etat.simulation?.personnes.find((q) => q.statut === 'solde' && q.vocation === 'transporteur');

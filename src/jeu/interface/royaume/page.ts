@@ -8,13 +8,14 @@ import type { EtatJeu } from '../../contrat';
 import { texteHeure, texteJour } from '../barre';
 import { indiquerSuite } from '../defilement';
 import { glisserDeCote, mouvementReduit } from '../glissement';
-import { METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
+import { CHASSE_BRANCHEE, METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
 import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, bref, joursEnMots, lireRoyaume, parRubrique } from './donnees';
 import { type SourceCommerce, creerCommerce } from './commerce';
 import { ARRIVEE } from './lettre';
+import { creerChasse } from './chasse';
 import { creerGens } from './gens';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
@@ -39,9 +40,9 @@ export interface PageRoyaume {
 const PAUSE = 1000;
 const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['sommeil', 'sommeil', 'Sommeil'], ['chaleur', 'chaleur', 'Chaleur'], ['repos', 'repos', 'Repos']];
 
-export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
+export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** Fermer la page et ouvrir, sur la carte, le menu de ce groupe de bêtes. */ chasser?(groupeId: string, ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
   const niveaux = o.niveaux ?? NIVEAUX_BRANCHES;
-  const plan = rubriquesRoyaume(niveaux, o.metiers ?? METIERS_BRANCHES);
+  const plan = rubriquesRoyaume(niveaux, o.metiers ?? METIERS_BRANCHES, CHASSE_BRANCHEE);
   /** Avec les niveaux, l'avoir grandit : les grands nombres s'écrivent comme dans la barre du haut. */
   const nombre = niveaux ? bref : (n: number): string => enEntier(n);
   const contenu = h('div', 'contenu');
@@ -399,7 +400,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Réserves: entrepots };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }

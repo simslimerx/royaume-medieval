@@ -210,6 +210,12 @@ export const limiterEntrepot = sure('limiterEntrepot', S.limiterEntrepot, REFUS)
 export const prioriteEntrepot = sure('prioriteEntrepot', S.prioriteEntrepot, REFUS);
 export const garderAujourdhui = sure('garderAujourdhui', S.garderAujourdhui, REFUS);
 
+// La chasse.
+export const lireChasse = sure('lireChasse', S.lireChasse, null);
+export const lireGibier = sure('lireGibier', S.lireGibier, null);
+export const commanderEquipement = sure('commanderEquipement', S.commanderEquipement, REFUS);
+export const annulerEquipement = sure('annulerEquipement', S.annulerEquipement, REFUS);
+
 // L'élevage.
 export const lireElevage = sure('lireElevage', S.lireElevage, null);
 export const candidatEnclos = sure('candidatEnclos', S.candidatEnclos, null);
@@ -227,3 +233,4 @@ export const fumerChamp = sure('fumerChamp', S.fumerChamp, REFUS);
 export const creerPre = sure('creerPre', S.creerPre, REFUS);
 export const supprimerPre = sure('supprimerPre', S.supprimerPre, REFUS);
 export const prioriserPre = sure('prioriserPre', S.prioriserPre, REFUS);
+export { CHIEN, EQUIPEMENTS_CHASSE, FICHES_GIBIER, type IdEquipement, type OffreDeChasse, type VueChasse, type VueEquipement, type VueGibier } from '../../simulation';

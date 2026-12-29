@@ -1,3 +1,4 @@
+import { CHASSE_BRANCHEE } from './ajouts';
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
@@ -52,6 +53,8 @@ const TARD = 3;
 const PAGES: ReadonlySet<string> = new Set(['battant', 'barrer', 'abandonner', 'supprimer', 'conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand', 'quantites']);
 
 /** Niveau gagné ou perdu, rang proposé, fête à donner, fortune qui baisse : une page le raconte, l'annonce y mène. */
+/** Une bête se touche à un doigt près (px) : elle est petite, et elle bouge. */
+const PORTEE_GIBIER = 24;
 const AU_RANG = /^(?:niveau:|rang:|fete$|sous_le_seuil$)/;
 
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
@@ -253,6 +256,8 @@ export class Recolte {
     if (autre) return permis({ personneId: autre.id });
     const attelee = montre ? null : beteSous(etat, p);
     if (attelee) return attelee;
+    const gibier = CHASSE_BRANCHEE ? s.gibierSous(p, s.camera.metres(PORTEE_GIBIER)) : null;
+    if (gibier && permis({ gibierId: gibier })) return { gibierId: gibier };
     const sac = montre ? null : sacSous(etat, p, s.camera.metres(PORTEE / 2));
     if (sac) return sac;
     const pose = colletSous(etat, p);
@@ -529,6 +534,7 @@ export class Recolte {
       const { x0, y0, x1, y1 } = EMPRISE.chariot;
       return k ? [[{ x: k.x + x0, y: k.y + y0 }, { x: k.x + x1, y: k.y + y0 }, { x: k.x + x1, y: k.y + y1 }, { x: k.x + x0, y: k.y + y1 }]] : [];
     }
+    if ('gibierId' in c) return this.s.gibierVu(c.gibierId).map((q) => rond(q.x, q.y, Math.max(q.r, this.s.camera.metres(9))));
     if ('roche' in c) return [rond(c.roche.x, c.roche.y, 0.8)];
     if ('sacId' in c) {
       const q = ouEstLeSac(etat, c.sacId);
@@ -664,7 +670,7 @@ export class Recolte {
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.
     const cle = (a: Alerte): string => (a.id.startsWith('travail:') ? a.phrase : a.id);
-    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
+    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(chasse|blesse|foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
     if (a) {
       this.dites.set(cle(a), this.heure);
       return s.avis(a.phrase, 'info', true);

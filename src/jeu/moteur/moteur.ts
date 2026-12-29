@@ -92,6 +92,9 @@ export interface MoteurJeu extends Moteur {
    * remis à jour à l'appel si le terrain, les maisons ou les découvertes ont changé (1 m = `cote / côté de la carte` px).
    */
   miniCarte(etat: EtatJeu, cote?: number): HTMLCanvasElement | null;
+  /** Le groupe de bêtes sauvages sous ce point (m), à `tolerance` près ; et où l'on voit celles d'un groupe. Absents : on dessine sans carte graphique, les bêtes ne se montrent pas. */
+  gibierSous?(p: { x: number; y: number }, tolerance: number): string | null;
+  gibierVu?(groupeId: string): readonly { x: number; y: number; r: number }[];
 }
 
 /** Une chose suivie d'une image à l'autre, par son identifiant dans l'état. */
@@ -2752,6 +2755,10 @@ export class MoteurGl implements MoteurJeu {
   /** Le groupe de gibier sous ce point, tel qu'on le voit : `AnimalSauvage.id`. */
   gibierSous(p: { x: number; y: number }, tolerance: number): string | null {
     return this.monde && !this.etageVise && this.monde.loin < 1 ? this.monde.animaux.gibierSous(p, tolerance) : null;
+  }
+
+  gibierVu(groupeId: string): readonly { x: number; y: number; r: number }[] {
+    return this.monde?.animaux.gibierVu(groupeId) ?? [];
   }
 
   private animer(etat: EtatJeu, env: Env, t: number): void {

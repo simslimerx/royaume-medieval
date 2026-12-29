@@ -11,10 +11,10 @@ import { VIVRES } from './vivres';
 
 const DESSINEES = { ...MATIERES, ...MINERAIS, ...VIVRES, ...BIENS };
 /** En attendant son dessin, une ressource neuve prend ici l'image d'une autre (`nouvelle: 'fer'`). Une image faite : on retire sa ligne. */
-export const IMAGES_PROVISOIRES = { fourrures: 'peaux' } as const satisfies Partial<Record<IdRessource, keyof typeof DESSINEES>>;
+export const IMAGES_PROVISOIRES: Readonly<Partial<Record<IdRessource, keyof typeof DESSINEES>>> = {};
 /** Une image par ressource. Le compilateur refuse une ressource oubliée. */
 const DESSINS: Readonly<Record<IdRessource, Dessin>> = {
-  ...(Object.fromEntries(Object.entries(IMAGES_PROVISOIRES).map(([id, comme]) => [id, DESSINEES[comme]])) as Record<keyof typeof IMAGES_PROVISOIRES, Dessin>), ...DESSINEES,
+  ...Object.fromEntries(Object.entries(IMAGES_PROVISOIRES).map(([id, comme]) => [id, DESSINEES[comme]])), ...DESSINEES,
 };
 
 /** Identifiants qui ont une image. */
