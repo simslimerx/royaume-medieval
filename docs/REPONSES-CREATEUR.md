@@ -348,3 +348,19 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - Une maison laissée se rachète à la moitié de ce qu'elle vaut dans l'état où elle est. Passé un an, une famille de passage s'y installe d'elle-même, sans te demander.
 - Lieux communs : le puits, le four à pain et le fumoir ; le moulin viendra avec les ateliers. La taxe de marché attend le marché.
 - « Faire grâce » : pas deux à la fois.
+
+### Familles, lots A6 à A8 (ateliers, argent, maisons) : choix faits en construisant
+
+Réponses recommandées de la conception, appliquées sans redemander. Choix pris, à changer s'il le souhaite :
+
+- Le loyer se paie en pièces quand la famille en a assez ; sinon en récolte, comme décidé. Il lui reste toujours 15 pièces.
+- La zone de marché et sa taxe attendent le chapitre 6 (question 5) : d'ici là, on vend devant sa porte et dans Royaume, Argent, Commerce, « Au village ».
+- Les maisons s'améliorent une fois par an, le jour anniversaire de l'arrivée. Une famille ordinaire s'offre une chose ; une dépensière, deux ; une qui a beaucoup gagné, jusqu'à trois.
+- Le chef de famille demande avant d'engager un ouvrier : quatre jours, payés d'avance un quart de plus que son salaire. Sans réponse en deux jours, il se débrouille.
+- Un artisan qui a de la place chez lui a son atelier dans sa cour dès qu'il est installé : il est venu avec ses outils.
+- Un meunier et un brasseur ne se présentent pas d'eux-mêmes : on les fait venir par une annonce. (Les ajouter au tirage aurait changé qui se présente dans les parties en cours.)
+- Le four à pain de la maison reste un four de cuisine. Les fournées de vingt miches se font au « four du village », celui de la planche 4.
+- Le lin : dès qu'on a un métier à tisser, il se moissonne « à filer ». Cela rapporte toujours plus, donc pas de réglage.
+- Offrir : fleurs, deux pots de teinture ; bois sculpté, trois planches ; bêtes, deux toisons ; lumière, quatre bougies ; jardin, quatre lots de graines et plants.
+- On ne renvoie pas une famille qui possède sa terre ou sa maison.
+- Pas encore fait : un ouvrier qui demande à fonder une famille (question 7), les prêts, le boutiquier, le banquier et le barbier.

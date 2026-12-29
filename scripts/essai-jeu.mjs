@@ -5777,8 +5777,24 @@ async function preparerMarche() {
   const part = (x) => S.gens(x).some((g) => g.famille && g.phrase === 'Fait ses courses');
   let [courses, plusTard] = [e, S.avancer(e, 3)];
   while (!part(plusTard)) [courses, plusTard] = [S.avancer(courses, 0.1), S.avancer(plusTard, 0.1)];
+  // Les ateliers du village, bâtis et garnis : le moulin à eau contre un canal, le moulin à vent loin des arbres.
+  const V2 = await v.ssrLoadModule('/src/modele/monde.ts');
+  const at = { x: d.o.x + 14, y: d.o.y + 36 };
+  let g = V.auDebutDe(V.unVillage(), 'ordinaire');
+  const arbres = V2.sauvagesPres(g, { x0: at.x - 30, y0: at.y - 24, x1: at.x + 30, y1: at.y + 24 }).map((x) => ({ id: x.id }));
+  g = { ...g, carte: { ...g.carte, sauvages: [...g.carte.sauvages.filter((x) => !arbres.some((y) => y.id === x.id)), ...arbres] }, exterieurs: g.exterieurs.filter((x) => Math.hypot(x.x - at.x, x.y - at.y) > 24) };
+  const poses = {};
+  for (const [type, dx, dy] of [['moulin_vent', -6, 0], ['moulin_eau', 3, 0], ['four_banal', -4, 9], ['four_potier', 2, 9]]) {
+    for (let r = 0; r < 14 && !poses[type]; r++) for (let k = 0; k < 24 && !poses[type]; k++) { const a = (k * Math.PI) / 12; const q = { x: at.x + dx + r * Math.cos(a), y: at.y + dy + r * Math.sin(a) }; const y = M.poserExterieur(g, { type, point: q, angle: 0 }); if (y.ok) { g = y.etat; poses[type] = q; } }
+  }
+  const eau = poses.moulin_eau;
+  g = { ...g, simulation: { ...g.simulation, terrassement: { canaux: Array.from({ length: 18 }, (_, i) => ({ x: Math.floor(eau.x + 2.2) + (i % 2), y: Math.floor(eau.y) - 4 + Math.floor(i / 2), depuis: 0 })), fosses: [], remblais: [], projets: [], deblais: 0 } } };
+  g = F.batiTout(g);
+  for (const [r, n] of [['ble', 60], ['farine', 6], ['argile', 20], ['bois', 40]]) g = F.donner(g, r, n, { x: at.x, y: at.y + 6 });
+  for (const [type, recette] of [['moulin_eau', 'farine_eau'], ['moulin_vent', 'farine_vent'], ['four_banal', 'pain'], ['four_potier', 'poterie']]) { const y = S.lancerFournee(g, { objetId: g.exterieurs.find((x) => x.type === type).id, recette }); if (!y.ok) throw new Error(`${type} : ${y.raison}`); g = y.etat; }
+  g = { ...g, simulation: { ...g.simulation, fours: { ...g.simulation.fours, fournees: g.simulation.fours.fournees.map((x) => ({ ...x, etape: 'cuire', allume: g.simulation.pas, apporte: {}, fait: 0 })) } } };
   await v.close();
-  return (marches = { o: d.o, texte: texte(e), courses: texte(courses), ans });
+  return (marches = { ateliers: { texte: texte(g), poses, at }, o: d.o, texte: texte(e), courses: texte(courses), ans });
 }
 /** L'argent au village : un ouvrier demandé, acheter, vendre à son prix, commander, offrir, renvoyer ; puis les maisons au bout de dix ans. */
 async function marche(vue) {
@@ -5868,6 +5884,24 @@ async function marche(vue) {
   await o.autour(elle, 7);
   await o.attendre(3000);
   await photo('les-courses');
+  await o.contexte.close();
+  // Les moulins et les fours au travail ; la fiche du moulin.
+  o = await paysNeuf(vue, 'marche-ateliers', undefined, d.ateliers.texte);
+  ({ page, t, lire, photo } = o);
+  await pause();
+  await o.autour(d.ateliers.at, 13);
+  await o.attendre(4000);
+  await photo('moulins-et-fours');
+  await o.autour(d.ateliers.poses.moulin_eau, 5);
+  await o.attendre(3000);
+  await photo('moulin-a-eau');
+  await t.bouton('Agir', '.outils');
+  const moulin = d.ateliers.poses.moulin_vent;
+  await o.autour(moulin, 6);
+  await o.attendre(1500);
+  await t.derouler(await o.m(moulin.x, moulin.y));
+  verifier(/Moulin à vent/.test(await t.crans()) && /Le moulin tourne/.test(await t.crans()), `la fiche du moulin (${await t.crans()})`);
+  await photo('moulin-a-vent');
   await o.contexte.close();
   // Leurs maisons au bout d'un, quatre et dix ans.
   for (const [an, texte] of Object.entries(d.ans)) {

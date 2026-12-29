@@ -19,7 +19,15 @@ import { lireTable } from './impots';
  */
 
 /** Ce que vaut, neuf, tout ce qu'elle a bâti et acheté ; zéro dans une maison du joueur. */
-export const valeurMaison = (etat: EtatJeu, f: Famille): number => (f.maison ? valeurChezEux(etat, { maison: f.maison, meubles: f.meubles ?? [], exterieurs: f.exterieurs ?? [] }) : 0);
+export function valeurMaison(etat: EtatJeu, f: Famille): number {
+  if (!f.maison) return 0;
+  const vu = valeurs.get(f.maison);
+  if (vu && vu.meubles === f.meubles && vu.exterieurs === f.exterieurs) return vu.v;
+  const v = valeurChezEux(etat, { maison: f.maison, meubles: f.meubles ?? [], exterieurs: f.exterieurs ?? [] });
+  valeurs.set(f.maison, { meubles: f.meubles, exterieurs: f.exterieurs, v });
+  return v;
+}
+const valeurs = new WeakMap<PlanMaison, { meubles: Famille['meubles']; exterieurs: Famille['exterieurs']; v: number }>();
 /** Le degré de sa maison, sur l'échelle des trente niveaux (C3 de la conception). */
 const DEGRES: readonly (readonly [number, number])[] = [[0, 1], [660, 2], [840, 6], [1430, 10], [2630, 13], [5930, 16], [12000, 20]];
 export const degreDe = (valeur: number): number => Math.floor(lireTable(DEGRES, valeur) + 1e-6);

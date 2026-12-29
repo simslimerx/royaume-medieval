@@ -336,7 +336,8 @@ export function tenirFamilles(m: Monde): void {
     }
     // La maison du joueur où ils logeaient n'est plus là : ils reprennent la route.
     if (f?.terre?.maisonId && !m.etat.maisons.some((x) => x.id === f!.terre!.maisonId)) f = repartir(m, f);
-    if (f && nuit && (f.etape === 'bati' || f.etape === 'installee')) f = { ...f, chemins: cheminsDe(m, f) };
+    // Chacune à son heure, de une à quatre heures du matin : trente-cinq familles d'un coup se sentiraient. Celle qui vient de finir sa maison, tout de suite.
+    if (f && (Math.floor(m.heure) === 1 + (f.numero % 4) || (nuit && f.etape !== f0.etape)) && (f.etape === 'bati' || f.etape === 'installee')) f = { ...f, chemins: cheminsDe(m, f) };
     if (!f) ecrire(m, { familles: etat(m).familles.filter((x) => x.id !== f0.id) });
     else if (f !== f0) changer(m, f);
   }
