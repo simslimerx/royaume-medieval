@@ -81,6 +81,8 @@ interface Attitude {
   vu: number;
   serie: Map<number, Attitude>;
   cle: number;
+  /** Ce qu'elle peint vraiment de sa case, de -1 à 1 : le reste est vide, et le poser pour rien coûterait trois fois plus que la personne. */
+  utile: Boite;
 }
 interface Vu {
   id: string;
@@ -99,6 +101,8 @@ interface Vu {
   zone: Boite;
   /** Rien ne passe devant lui et aucune ombre ne le touche : on le pose tel quel sur l'écran, sans repeindre ce qui l'entoure. */
   direct: boolean;
+  /** Dehors, sous un feuillage ou au bord d'un toit : posé sur l'écran lui aussi, mais derrière ce que son bloc montre au-dessus de lui (`Devant`, moteur.ts). */
+  derriere: boolean;
   /** Quand il a été placé (ms). */
   le?: number;
   ombre: number;
@@ -123,8 +127,9 @@ const agrandiLit = (lit: Lit | undefined): number => (lit ? Math.max(1, Math.hyp
 const COTES = [1024, 2048] as const;
 /** Au-delà de ce nombre à l'écran, chacun a moins d'attitudes : l'image tourne davantage entre deux directions peintes. */
 const MONDE = 5;
-/** Une foule : à partir de tant de gens à l'écran, ceux qu'il faut repeindre entre deux couches (sous un toit, un arbre) avancent par petits pas de tant de millisecondes. */
-const FOULE = { gens: 30, pas: 90 } as const;
+/** Une foule : à partir de tant de gens à l'écran, ceux qu'il faut repeindre entre deux couches (dedans, au lit) avancent par petits pas de tant
+ * de millisecondes ; qui n'a pas bougé d'un demi-point garde son image un instant ; de loin, tout le monde un peu, chacun à son tour. */
+const FOULE = { gens: 30, pas: 90, immobile: 60, loin: 40 } as const;
 /** Temps de peinture accordé par image quand il y a du monde (ms). */
 const BUDGET = 2;
 /** Poses de travail : le geste est ample, il lui faut deux fois plus d'images qu'à qui attend. */
@@ -158,11 +163,30 @@ const PAS = 7;
 
 const casesDe = (q: Pick<Figure, 'demi' | 'cases'>): number => q.cases ?? Math.max(1, Math.min(CASES_FIGURE, Math.ceil(q.demi / DEMI - 0.45)));
 
-export type PartGens = 'ombres' | 'ombre' | 'aurasDedans' | 'aurasDehors' | 'dedans' | 'dehors' | 'fantomeAura' | 'fantome' | 'point' | 'directOmbre' | 'direct';
+const TOUTE: Boite = { x0: -1, y0: -1, x1: 1, y1: 1 };
+/** Le plus petit rectangle qui contient tout ce qui est peint, plus un point tout autour pour le lissage ; de -1 à 1. */
+export function utileDe(pixels: ArrayLike<number>, t: number): Boite {
+  let [x0, y0, x1, y1] = [t, t, -1, -1];
+  for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) if (pixels[(y * t + x) * 4 + 3]) {
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    y1 = y;
+  }
+  if (x1 < 0) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+  const borner = (v: number): number => Math.max(-1, Math.min(1, (v / t) * 2 - 1));
+  return { x0: borner(x0 - 1), y0: borner(y0 - 1), x1: borner(x1 + 2), y1: borner(y1 + 2) };
+}
+/** Entre deux couches d'un bloc, ou deviné à travers : lui seul demande encore qu'on repeigne son morceau de carte. */
+const entre = (g: Passant): boolean => !!g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || !!g.lit || !!g.dessous;
+
+export type PartGens = 'ombres' | 'ombre' | 'aurasDedans' | 'aurasDehors' | 'dedans' | 'dehors' | 'fantomeAura' | 'fantome' | 'point' | 'directFigures';
 
 export class Foule {
   readonly flux: Flux;
-  readonly parts: Record<PartGens, [debut: number, nombre: number]> = { ombres: [0, 0], ombre: [0, 0], aurasDedans: [0, 0], aurasDehors: [0, 0], dedans: [0, 0], dehors: [0, 0], fantomeAura: [0, 0], fantome: [0, 0], point: [0, 0], directOmbre: [0, 0], direct: [0, 0] };
+  readonly parts: Record<PartGens, [debut: number, nombre: number]> = { ombres: [0, 0], ombre: [0, 0], aurasDedans: [0, 0], aurasDehors: [0, 0], dedans: [0, 0], dehors: [0, 0], fantomeAura: [0, 0], fantome: [0, 0], point: [0, 0], directFigures: [0, 0] };
+  /** Ceux que le moteur pose lui-même sur l'écran, d'un seul trait (`ecrire`) : d'abord ceux qui passent derrière quelque chose, puis les autres. */
+  poses: readonly Vu[] = [];
   /** Ceux qu'on voit, avec la place à repeindre autour d'eux. */
   vus: readonly Vu[] = [];
   /** Quelqu'un se déplace à l'écran ; ou seulement un geste, une respiration. */
@@ -248,7 +272,7 @@ export class Foule {
         this.anime = true;
         continue;
       }
-      vus.push({ id: q.id, x: q.x, y: q.y, angle: q.angle - attitude.angle, attitude, k: 1, chute: 0, aura: null, interieur: false, couvert: 0, point: 0, zone: boite, direct: !!q.ombre, ombre: 0, couche: false, hauts: q.hauts, figure: { demi: q.demi, n: casesDe(q), ...(q.ombre && { ombre: [q.ombre[0] * ras, q.ombre[1] * ras] as const }) } });
+      vus.push({ id: q.id, x: q.x, y: q.y, angle: q.angle - attitude.angle, attitude, k: 1, chute: 0, aura: null, interieur: false, couvert: 0, point: 0, zone: boite, direct: !!q.ombre, derriere: false, ombre: 0, couche: false, hauts: q.hauts, figure: { demi: q.demi, n: casesDe(q), ...(q.ombre && { ombre: [q.ombre[0] * ras, q.ombre[1] * ras] as const }) } });
       empreinte += `${q.id}:${attitude.case};`;
       const avant = avants.get(q.id);
       if (avant && Math.hypot(avant.x - q.x, avant.y - q.y) * echelle > 0.05) this.marche = true;
@@ -267,7 +291,8 @@ export class Foule {
       if (!seTouchent(boite, zone) || cache(g)) continue;
       const angle = g.dessin.angle ?? 0;
       const vuAvant = avants.get(g.id);
-      if (this.dense && vuAvant?.le !== undefined && !vuAvant.direct && !g.personne.joueur && this.debut - vuAvant.le < FOULE.pas && seTouchent(vuAvant.zone, zone)) {
+      if (this.dense && vuAvant?.le !== undefined && !g.personne.joueur && seTouchent(vuAvant.zone, zone) && this.debut - vuAvant.le < (!vuAvant.direct && !vuAvant.derriere ? FOULE.pas
+        : Math.hypot(vuAvant.x - g.x, vuAvant.y - g.y) * echelle * ratio < 0.5 ? FOULE.immobile : this.finesse === FINESSES[0] ? FOULE.loin : 0)) {
         // Chacun son tour : il garde sa place un instant, et son morceau de carte avec lui.
         this.montrer(vuAvant.attitude);
         vus.push(vuAvant);
@@ -286,7 +311,7 @@ export class Foule {
         const c = centreAuSol(g.personne, { ...g.dessin, ...(g.lit ? dansLeMonde(g.lit, { x: g.x, y: g.y, angle }) : { x: g.x, y: g.y }) });
         aura = { x: c.x, y: c.y, k: kAura * souffle };
       }
-      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit * (g.grandeur ?? 1), couche: !!g.lit, ...(g.dessin.pose === 'dormir' && { hauts: AU_SOL }), chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
+      vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit * (g.grandeur ?? 1), couche: !!g.lit, ...(g.dessin.pose === 'dormir' && { hauts: AU_SOL }), chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: g.personne.joueur || g.lit ? boite : this.serrer(boite, g.x, g.y, angle - attitude.angle, kCorps * (g.grandeur ?? 1), attitude.utile, sx, sy), ...this.ombrager(g, g.perche && !point ? 0 : entre(g) ? -1 : seul(g)) });
       this.rayonPoint = POINT.rayon / echelle;
       empreinte += `${g.id}:${attitude.case}:${Math.round(vus[vus.length - 1]!.couvert * 8)};`;
       vus[vus.length - 1]!.le = this.debut;
@@ -303,22 +328,30 @@ export class Foule {
     this.composer();
   }
 
+  /** La place que prend vraiment quelqu'un, et son ombre : c'est elle que l'on recompose à chaque pas. */
+  private serrer(b: Boite, x: number, y: number, angle: number, k: number, u: Boite, sx: number, sy: number): Boite {
+    const [c, s] = [Math.cos(angle) * DEMI * k, Math.sin(angle) * DEMI * k];
+    const xs = [u.x0 * c - u.y0 * s, u.x1 * c - u.y0 * s, u.x1 * c - u.y1 * s, u.x0 * c - u.y1 * s];
+    const ys = [u.x0 * s + u.y0 * c, u.x1 * s + u.y0 * c, u.x1 * s + u.y1 * c, u.x0 * s + u.y1 * c];
+    return { x0: Math.max(b.x0, x + Math.min(...xs) + Math.min(0, sx)), y0: Math.max(b.y0, y + Math.min(...ys) + Math.min(0, sy)), x1: Math.min(b.x1, x + Math.max(...xs) + Math.max(0, sx)), y1: Math.min(b.y1, y + Math.max(...ys) + Math.max(0, sy)) };
+  }
+
   /** `cible` : 0 au soleil, 1 à l'ombre, -1 si quelque chose passe devant. */
-  private ombrager(g: Passant, cible: number): { direct: boolean; ombre: number } {
+  private ombrager(g: Passant, cible: number): { direct: boolean; derriere: boolean; ombre: number } {
     if (cible < 0) {
       this.ombrages.delete(g.id);
-      return { direct: false, ombre: 0 };
+      return { direct: false, derriere: !entre(g), ombre: 0 };
     }
     const avant = this.ombrages.get(g.id) ?? cible;
     const ombre = Math.abs(cible - avant) < 0.12 ? cible : avant + Math.sign(cible - avant) * 0.12;
     if (ombre !== cible) this.anime = true;
     if (this.ombrages.size > 500) this.ombrages.clear();
     this.ombrages.set(g.id, ombre);
-    return { direct: true, ombre };
+    return { direct: true, derriere: false, ombre };
   }
 
   private vider(): void {
-    this.vus = [];
+    this.vus = this.poses = [];
     this.empreinte = '';
     for (const k of Object.keys(this.parts) as PartGens[]) this.parts[k] = [0, 0];
     this.anime = true;
@@ -379,7 +412,7 @@ export class Foule {
       }
       serie = this.series.get(nom);
       if (!serie) this.series.set(nom, (serie = new Map()));
-      a = { case: cases[0]!, suite: cases.slice(1), nom, angle: (direction * TOUR) / DIRECTIONS, vu: this.image, serie, cle: direction };
+      a = { case: cases[0]!, suite: cases.slice(1), nom, angle: (direction * TOUR) / DIRECTIONS, vu: this.image, serie, cle: direction, utile: TOUTE };
       serie.set(direction, a);
       const utile = this.taille - 2 * BORD;
       const cote = n * utile + 2 * BORD;
@@ -410,8 +443,10 @@ export class Foule {
     const { pose = 'debout', phase = 0, x: _x, y: _y, angle: _a, ...reste } = g.dessin;
     const fiche = POSES[pose];
     const simple = this.nombreux && !g.personne.joueur;
+    // De loin, chacun ne fait que quelques pixels : la moitié des attitudes suffit, et une ville entière tient en mémoire.
+    const loin = simple && this.finesse === FINESSES[0];
     const directions = simple ? DIRECTIONS / 4 : DIRECTIONS;
-    const n = fiche.avance ? (simple ? 8 : 16) : Math.max(6, Math.min(24, Math.round(fiche.duree * (GESTES.has(pose) ? (simple ? 7 : 11) : simple ? 3 : 5))));
+    const n = fiche.avance ? (loin ? 4 : simple ? 8 : 16) : Math.max(loin ? 4 : 6, Math.min(24, Math.round(fiche.duree * (GESTES.has(pose) ? (loin ? 4 : simple ? 7 : 11) : loin ? 2 : simple ? 3 : 5))));
     const etape = fiche.unique ? Math.min(n - 1, Math.floor(phase * n)) : Math.floor((((phase % 1) + 1) % 1) * n);
     const direction = ((Math.round((angle / TOUR) * directions) % directions) + directions) % directions;
     let qui = this.numeros.get(g.personne);
@@ -442,10 +477,10 @@ export class Foule {
         if (q) this.montrer(q);
         return q;
       }
-      a = { case: place, nom: debut, angle: (direction * TOUR) / directions, vu: this.image, serie, cle };
+      a = { case: place, nom: debut, angle: (direction * TOUR) / directions, vu: this.image, serie, cle, utile: TOUTE };
       serie.set(cle, a);
       const o = { ...options, phase: (etape + 0.5) / n };
-      this.peindre(place, (c) => {
+      a.utile = this.peindre(place, (c) => {
         if (!g.lit) {
           dessinerPersonne(c, g.personne, { ...o, pose, x: 0, y: 0, angle: a!.angle });
           if (g.perche !== 'toit') return;
@@ -501,7 +536,8 @@ export class Foule {
   /** Première case jamais servie. */
   private suivante = 2;
 
-  private peindre(place: number, dessin: (c: CanvasRenderingContext2D) => void): void {
+  /** Peint une case ; rend ce qui n'y est pas vide. */
+  private peindre(place: number, dessin: (c: CanvasRenderingContext2D) => void): Boite {
     const { gl } = this.outils;
     const t = this.taille;
     const c = this.toile.canvas;
@@ -516,6 +552,7 @@ export class Foule {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, (place % this.colonnes) * t, Math.floor(place / this.colonnes) * t, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    return utileDe(this.toile.getImageData(0, 0, t, t).data, t);
   }
 
   private peindreAura(nuit: number, neige: number): void {
@@ -536,19 +573,26 @@ export class Foule {
     });
   }
 
+  /** Écrit l'image de quelqu'un, ou la silhouette dont on fait son ombre ; `suite` : ce que porte chaque sommet après sa place et sa hauteur. */
+  ecrire(f: Flux, v: Vu, ombre: boolean, suite: readonly number[]): void {
+    this.quad(f, v.attitude.case, v.x, v.y, v.angle, v.k, ombre ? (v.hauts ?? TRANCHES)[2]! * v.k + v.chute : v.ombre, suite, v.attitude.utile);
+  }
+  private quad(f: Flux, place: number, x: number, y: number, angle: number, k: number, haut: number, suite: readonly number[], z: Boite = TOUTE): void {
+      const e = this.taille / this.cote;
+      const bord = 1 - 1 / this.taille;
+      // Un demi-pixel de moins tout autour : la case voisine peut être peinte jusqu'au bord.
+      const [c, s] = [Math.cos(angle) * DEMI * k * bord, Math.sin(angle) * DEMI * k * bord];
+      const [u, v] = [(place % this.colonnes) * e, Math.floor(place / this.colonnes) * e];
+      const p = (a: number, b: number): void => f.ajouter(x + a * c - b * s, y + a * s + b * c, u + ((a * bord + 1) / 2) * e, v + ((b * bord + 1) / 2) * e, haut, ...suite);
+      p(z.x0, z.y0); p(z.x1, z.y0); p(z.x1, z.y1);
+      p(z.x0, z.y0); p(z.x1, z.y1); p(z.x0, z.y1);
+  }
+
   private composer(): void {
     const f = this.flux;
     f.vider();
     const e = this.taille / this.cote;
-    const bord = 1 - 1 / this.taille;
-    const quad = (place: number, x: number, y: number, angle: number, k: number, haut: number): void => {
-      // Un demi-pixel de moins tout autour : la case voisine peut être peinte jusqu'au bord.
-      const [c, s] = [Math.cos(angle) * DEMI * k * bord, Math.sin(angle) * DEMI * k * bord];
-      const [u, v] = [(place % this.colonnes) * e, Math.floor(place / this.colonnes) * e];
-      const p = (a: number, b: number): void => f.ajouter(x + a * c - b * s, y + a * s + b * c, u + ((a * bord + 1) / 2) * e, v + ((b * bord + 1) / 2) * e, haut, 1, 1);
-      p(-1, -1); p(1, -1); p(1, 1);
-      p(-1, -1); p(1, 1); p(-1, 1);
-    };
+    const quad = (place: number, x: number, y: number, angle: number, k: number, haut: number): void => this.quad(f, place, x, y, angle, k, haut, [1, 1]);
     /** Toutes les cases d'une figure, ou l'image d'une personne. `haut` : force de l'ombre portée. */
     const poser = (v: Vu, haut: number): void => {
       if (!v.figure) return quad(v.attitude.case, v.x, v.y, v.angle, v.k, haut);
@@ -572,8 +616,8 @@ export class Foule {
       poser();
       this.parts[nom] = [debut, f.sommets - debut];
     };
-    const bloc = this.vus.filter((v) => !v.direct);
-    const direct = this.vus.filter((v) => v.direct);
+    const bloc = this.vus.filter((v) => !v.direct && !v.derriere);
+    this.poses = [...this.vus.filter((v) => v.derriere), ...this.vus.filter((v) => v.direct && !v.figure)];
     lot('ombres', () => { for (const v of bloc) if (!v.couche) for (const h of v.hauts ?? TRANCHES) poser(v, h * v.k); });
     lot('ombre', () => { for (const v of bloc) if (!v.couche) poser(v, (v.hauts ?? TRANCHES)[2]! * v.k); });
     for (const interieur of [true, false]) {
@@ -585,8 +629,7 @@ export class Foule {
     lot('fantomeAura', () => { for (const v of this.vus) if (v.couvert > 0 && v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
     lot('fantome', () => { for (const v of this.vus) if (v.couvert > 0) quad(v.attitude.case, v.x, v.y, v.angle, v.k, 0); });
     lot('point', () => { for (const v of this.vus) if (v.point > 0) quad(1, v.x, v.y, 0, this.rayonPoint / RAYON, 0); });
-    lot('directOmbre', () => { for (const v of direct) if (v.figure) poser(v, 0); else quad(v.attitude.case, v.x, v.y, v.angle, v.k, (v.hauts ?? TRANCHES)[2]! * v.k + v.chute); });
-    lot('direct', () => { for (const v of direct) if (!v.figure) quad(v.attitude.case, v.x, v.y, v.angle, v.k, v.ombre); });
+    lot('directFigures', () => { for (const v of this.vus) if (v.direct && v.figure) poser(v, 0); });
     f.envoyer();
   }
 
