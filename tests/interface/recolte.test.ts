@@ -262,7 +262,7 @@ describe('demander, suivre, arrêter', () => {
 
 describe('la bande et la page, à ce palier', () => {
   it('montrent ce que l’on a, sans lit, ni faim, ni chantier, ni lettre', () => {
-    expect(lireBande(base)!.map((c) => c.texte)).toEqual(['40', '15', expect.stringMatching(/ j$/), expect.any(String)]);
+    expect(lireBande(base)!.map((c) => c.texte)).toEqual(['43', '15', expect.stringMatching(/ j$/), expect.any(String)]);
     const v = lireRoyaume(base)!;
     expect([v.vit, v.manques, v.ouvrages, v.courrier]).toEqual([false, [], [], []]);
   });

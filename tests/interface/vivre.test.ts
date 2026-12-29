@@ -56,10 +56,10 @@ describe('le devis, avant de poser', () => {
     const t = telephone(base);
     t.s.changerOnglet('jardin');
     t.s.prendreDuTiroir({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
-    expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Hutte de branches', lignes: [{ ressource: 'bois', voulu: 8, la: 40, manque: 0 }] });
+    expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Hutte de branches', lignes: [{ ressource: 'bois', voulu: 8, la: 43, manque: 0 }] });
     t.s.prendre({ genre: 'plan', plan: planToutFait('chaumiere_simple')! });
     const d = devisDuMoment(t.s)!;
-    expect(d.lignes.find((l) => l.ressource === 'bois')).toMatchObject({ voulu: 90, manque: 50 });
+    expect(d.lignes.find((l) => l.ressource === 'bois')).toMatchObject({ voulu: 90, manque: 47 });
     expect(d.raison).toBeUndefined();
     const { t: u, id } = avecHutte();
     u.s.changerOnglet('jardin');

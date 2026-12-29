@@ -7,7 +7,7 @@ import * as S from '../../src/simulation';
 import { coince, coutEn, grilleDe } from '../../src/simulation/grille';
 import { fermer, noter, ouvrir } from '../../src/simulation/monde';
 import { poserASol } from '../../src/simulation/stocks';
-import { brancher, jours, ok, phrases, proches, rallier } from './joueur';
+import { brancher, jours, ok, phrases, proches, rallier, vivresDAvant } from './joueur';
 import { verifierComptes } from './verifier';
 
 brancher();
@@ -34,7 +34,7 @@ describe('d’un palier à l’autre', () => {
     const r = ok(S.commencerRecolte(e)).etat;
     expect(r.simulation!.seulement).toBe('recolte');
     expect(S.gens(r)[0]).toMatchObject({ x: vu.x, y: vu.y });
-    expect(S.quantiteDe(r, 'bois')).toBe(40);
+    expect(S.quantiteDe(r, 'bois')).toBe(43);
     expect(S.pieces(r)).toBe(30);
     expect(ok(S.commencerRecolte(r)).etat).toBe(r);
     expect(ok(S.placerJoueur(r)).etat).toBe(r);
@@ -225,9 +225,9 @@ describe('abattre, rapporter, ranger', () => {
     const { e: e0, p } = pre();
     let e = ok(S.ordonner(e0, J, S.actionsSur(e0, { sauvageId: cible(e0, 'arbre').id }).find((a) => a.id === 'ramasser')!.demande)).etat;
     e = jusqua(e, (x) => (S.ouvrageDuJoueur(x)?.avancement ?? 0) > 0.55);
-    expect(S.quantiteDe(e, 'bois')).toBeCloseTo(42);
+    expect(S.quantiteDe(e, 'bois')).toBeCloseTo(45);
     e = S.avancer(ok(S.annulerTache(e, S.ouvrageDuJoueur(e)!.tacheId!)).etat, 0.1);
-    expect(S.quantiteDe(e, 'bois')).toBeCloseTo(42);
+    expect(S.quantiteDe(e, 'bois')).toBeCloseTo(45);
     verifierComptes(e);
     // Un champ mûr, à moitié récolté.
     const o = p(16, 24);
@@ -252,10 +252,10 @@ describe('abattre, rapporter, ranger', () => {
     let e = ok(S.ordonner(e0, J, brindilles(e0).demande)).etat;
     expect(brindilles(e).tacheId).toBeDefined();
     // Interrompu après deux branches : il en reste deux.
-    e = jusqua(e, (x) => S.quantiteDe(x, 'bois') >= 42);
+    e = jusqua(e, (x) => S.quantiteDe(x, 'bois') >= 45);
     e = S.avancer(ok(S.annulerTache(e, brindilles(e).tacheId!)).etat, 0.1);
     expect(brindilles(e)).toMatchObject({ possible: true, donne: [['bois', 2]] });
-    e = jusqua(ok(S.ordonner(e, J, brindilles(e).demande)).etat, (x) => S.quantiteDe(x, 'bois') >= 44);
+    e = jusqua(ok(S.ordonner(e, J, brindilles(e).demande)).etat, (x) => S.quantiteDe(x, 'bois') >= 47);
     expect(brindilles(e)).toMatchObject({ possible: false, revient: 4, raison: 'On a déjà tout ramassé ici : reviens dans 4 jours.' });
     expect(S.ordonner(e, J, brindilles(e).demande)).toMatchObject({ ok: false });
     expect(brindilles(e, voisin!.id).possible).toBe(true);
@@ -300,7 +300,9 @@ describe('abattre, rapporter, ranger', () => {
   });
 
   it('un tas plein : la charge suivante commence un tas à côté ; on les vide l’un après l’autre, les bras pleins', () => {
-    const { e: e0, p } = pre();
+    // Sans les bûches de plus du départ : quarante font des brassées entières.
+    const { e: neuf, p } = pre();
+    const e0 = vivresDAvant(neuf);
     const coin = p(20.5, 20.5);
     const verser = (e: EtatJeu, lots: number, r: 'bois' | 'pierre' = 'bois', q = 4): EtatJeu => {
       const m = ouvrir(e);

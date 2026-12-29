@@ -38,7 +38,7 @@ describe('la caravane du départ', () => {
     // Rien sous elle, ni sous son âne : ni eau, ni arbre, et c'est sa terre.
     const b = { x0: c.x + EMPRISE.caravane.x0, y0: c.y + EMPRISE.caravane.y0, x1: c.x + EMPRISE.caravane.x1, y1: c.y + EMPRISE.caravane.y1 };
     for (const [x, y] of [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1], [c.x, c.y]] as const) expect(M.estAMoi(e, x, y)).toBe(true);
-    expect(S.quantiteDe(e, 'bois')).toBe(40);
+    expect(S.quantiteDe(e, 'bois')).toBe(43);
     expect(S.chantiers(e)).toEqual([]);
     expect(relue(e).simulation).toEqual(e.simulation);
     expect(relue(e).exterieurs).toEqual(e.exterieurs);

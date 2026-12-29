@@ -117,7 +117,7 @@ describe('abattre, enlever, déplacer', () => {
     refus(S.annulerTache(e, 'tache-99'));
     refus(S.designerZone(e, 'abattre', rect(0, 0, 3, 3)));
     refus(S.creerChamp(e, rect(0, 0, 5, 5), 'ble'));
-    expect(refus(S.depenser(e, { bois: 1000 }))).toBe('Il manque le bois : 40 sur 1000.');
+    expect(refus(S.depenser(e, { bois: 1000 }))).toBe('Il manque le bois : 43 sur 1000.');
     expect(S.designer(M.etatInitial(), { genre: 'abattre', sauvageId: 's:0:0:0' }).ok).toBe(false);
   });
 
@@ -137,7 +137,7 @@ describe('abattre, enlever, déplacer', () => {
 
   it('sans outil ni bois, l’arbre attend et la raison est dite ; avec deux bûches, on taille un outil', () => {
     const { e, s, tacheId } = designerProche(avec().e, 'arbre', 'abattre');
-    const nu = jours(ok(S.depenser(e, { outils: 3, bois: 40 })).etat, 1);
+    const nu = jours(ok(S.depenser(e, { outils: 3, bois: 43 })).etat, 1);
     expect(nu.simulation!.taches.map((t) => t.id)).toEqual([tacheId]);
     expect(phrases(nu).some((x) => /^Il faut un outil/.test(x))).toBe(true);
     const bois = jours(ok(S.depenser(e, { outils: 3 })).etat, 3);
@@ -250,7 +250,7 @@ describe('vivre', { timeout: 60000 }, () => {
     const nuit = (ouverte: boolean): number => {
       const base = cabane(ok(M.reglerJour(e, 42)).etat, d);
       const id = base.maisons[0]!.ouvertures[0]!.id;
-      let x = S.avancer(ok(S.depenser(base, { bois: 40 })).etat, 14);
+      let x = S.avancer(ok(S.depenser(base, { bois: 43 })).etat, 14);
       const dort = x.simulation!.personnes[0]!;
       expect(M.pieceSous(x, dort)).not.toBeNull();
       x = { ...x, simulation: { ...x.simulation!, personnes: [{ ...dort, besoins: { ...dort.besoins, froid: 0.1 } }] } };
