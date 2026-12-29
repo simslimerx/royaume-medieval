@@ -76,7 +76,7 @@ export function creerImpots(o: Outils): Rubrique {
     for (const f of suivis) f();
     return h('div', 'une-r',
       o.section('Impôts', o.cadre('', lignes), h('p', 'legende-r', h('span', 'bien', 'supportable'), h('span', 'gene', 'lourd'), h('span', 'mal', 'insoutenable'))),
-      alerte, o.section('Ce que cela fait', o.cadre('', [rang('commerce', rentre, h('p', '', 'Rentre par an, en grain et en ouvrage')), rang('gens', sort, quiPart), rang('coeur', estime, combien)])),
+      alerte, o.section('Ce que cela fait', o.cadre('', [rang('commerce', rentre, h('p', '', 'Rentre par an, en pièces ou en récolte')), rang('gens', sort, quiPart), rang('coeur', estime, combien)])),
       o.peutAgir ? h('div', 'actions-r', grace, appliquer) : null,
       h('p', 'doux note-r', insecables(v.grace ? 'Tant que dure la grâce, personne ne te doit rien.' : 'Chaque famille porte sa part chez toi tous les six jours. Faire grâce arrête tout pendant 12 jours : l’estime monte de 15.')));
   }

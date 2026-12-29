@@ -358,7 +358,7 @@ function demanderDesBras(m: Monde): void {
   if (s === 'hiver') return;
   const ouvriers = m.sim.personnes.filter((p) => p.statut === 'solde' && p.autonome && !p.ordres.length && p.sante > 0.7 && !p.passage);
   if (!ouvriers.length) return;
-  const prixDe = (p: Personne): number => Math.ceil((p.contrat?.salaire ?? METIERS.paysan.salaire) * BRAS.jours * BRAS.prix);
+  const prixDe = (p: Personne): number => Math.ceil((p.contrat?.salaire || METIERS.paysan.salaire) * BRAS.jours * BRAS.prix);
   // Celle qui a trop d'ouvrage : un artisan plein, ou un paysan à la moisson.
   const f = siens(m).find((x) => !x.compte.part && x.compte.faim === 0 && x.bourse >= BRAS.bourse && ((ARTISANS[x.metier]?.sert && (x.compte.clients ?? 0) >= 0.6) || (x.metier === 'paysan' && (s === 'ete' || s === 'automne'))));
   const p = f && ([...ouvriers].sort((a, b) => Number(b.metiers[f.metier] !== undefined) - Number(a.metiers[f.metier] !== undefined) || prixDe(a) - prixDe(b)).find((x) => prixDe(x) + GARDE_PIECES <= f.bourse));
@@ -377,7 +377,7 @@ function tenirBras(m: Monde): void {
   if (!f || !vitIci(f) || !p || jours >= BRAS.jours || p.autonome) { rendreLeSien(m, b.personne); return finirBras(m); }
   // Chaque soir, ce que ces bras ont ajouté à leur ouvrage.
   if (Math.floor(m.heure) === COMPTE_FAMILLE.soir) {
-    const n = (p.contrat?.salaire ?? METIERS.paysan.salaire) * BRAS.rapporte;
+    const n = (p.contrat?.salaire || METIERS.paysan.salaire) * BRAS.rapporte;
     const g = relire(m, f.id);
     changer(m, { ...g, compte: { ...g.compte, grenier: g.compte.grenier + n, gagne: g.compte.gagne + n, an: { ...g.compte.an, produit: g.compte.an.produit + n } } });
     inscrire(m, { produit: n });
@@ -450,7 +450,7 @@ export const lireAuVillage = parEtat((recu: EtatJeu): VueVillageMarche | null =>
   const mains = l.some((f) => COMMANDE.mains.includes(f.metier));
   const meubles = !mains ? [] : Object.values(MEUBLES).filter((x) => x.categorie !== 'cuisson' && x.id !== 'tapis' && x.id !== 'chat' && x.id !== 'chien' && estOffert(recu, `meuble/${x.id}`).permis).flatMap((x): OffreMeuble[] => {
     const o = maitreDe(m, x.id);
-    if (!o) return [];
+    if (!o || o.vaut < COMMANDE.min) return [];
     const raison = refusCommande(m, x.id);
     return [{ type: x.id, nom: x.nom, prix: o.prix, jours: joursPourLui(m, o.f, o.vaut), famille: o.f.nom, ...(raison && { raison }) }];
   }).sort((a, b) => a.prix - b.prix);

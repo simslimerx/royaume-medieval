@@ -1,7 +1,7 @@
 import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { type NomIcone, icone } from './icones';
-import { type VueFamille, type VueLaissee, gens } from './lectures';
+import { type VueFamille, type VueLaissee, gens, lireAuVillage } from './lectures';
 import { insecables } from './mode';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
@@ -50,6 +50,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       ...(c ? [
         h('div', 'ligne-famille', iconeRoyaume('coeur'), h('span', '', 'Bonheur', h('span', 'jauge-recolte', joie)), h('b', c.bonheur >= 60 ? 'bon' : c.bonheur < 30 ? 'mal' : '', c.humeur)),
         c.toitFuit ? h('div', 'ligne-famille', icone('toit'), h('span', '', 'Leur toit fuit'), bouton('aider', () => f.reparerToit(), 'Aider')) : ligne(iconeRoyaume(c.bonheur >= 60 ? 'valide' : 'savoir'), c.cause),
+        ligne(iconeRoyaume('coffre'), 'Leur bourse', `${Math.round(v.bourse)} pièce${s(v.bourse)}`),
         ligne(iconeRoyaume('repas'), 'Leurs vivres', c.vivres > 60 ? 'plus de 60 jours' : `${c.vivres} jour${s(c.vivres)}`, c.vivres < 8 ? 'mal' : ''),
       ] : []),
       ...(v.terre ? [ligne('terrain', v.terre)] : []),
@@ -67,7 +68,9 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
     const p = (n: number): string => `${Math.round(n)}`;
     return [
       ...[...c.causes].sort((x, y) => y.points - x.points).map((x) => ligne(iconeRoyaume(x.points > 0 ? 'valide' : 'baisse'), x.quoi, `${x.points > 0 ? '+' : '−'}${Math.abs(x.points)}`, x.points > 0 ? 'bon' : 'mal')),
-      h('p', 'mot-famille', insecables(`${c.avant ? 'L’an dernier' : 'Depuis leur arrivée'}, compté en pièces : produit ${p(a.produit)}, mangé ${p(a.mange)}, bois, sel et habits ${p(a.besoins)}, porté chez toi ${p(a.impots + a.rendu)}${a.recu ? `, reçu de toi ${p(a.recu)}` : ''}. Mis de côté pour la maison : ${c.cote}.`)),
+      ligne('commerce', 'Gagné, dépensé en un an', `${p(c.argent.gagne)}, ${p(c.argent.depense)}`), h('p', 'mot-famille', insecables(c.argent.metier)),
+      ...(c.argent.maison ? [ligne('maison', `Leur maison, niveau ${c.argent.maison.degre}`, `${c.argent.maison.valeur} pièces`), h('p', 'mot-famille', insecables(`${c.argent.achats.length ? `${c.argent.achats.slice(0, 3).map((x) => `${x.quoi}${x.jours < 1 ? ' aujourd’hui' : ` il y a ${x.jours} jour${s(x.jours)}`}`).join(', ')}. ` : ''}Ils l’améliorent une fois par an : la prochaine fois dans ${c.argent.prochaine} jour${s(c.argent.prochaine!)}.`.replace(/^./, (t) => t.toUpperCase())))] : []),
+      h('p', 'mot-famille', insecables(`${c.avant ? 'L’an dernier' : 'Depuis leur arrivée'}, compté en pièces : produit ${p(a.produit)}, mangé ${p(a.mange)}, bois, sel et habits ${p(a.besoins)}, donné chez toi ${p(a.impots + a.rendu)}${a.maison ? `, mis dans la maison ${p(a.maison)}` : ''}${a.recu ? `, reçu de toi ${p(a.recu)}` : ''}. Mis de côté pour la maison : ${c.cote}.`)),
     ];
   };
   const details = (v: VueFamille): HTMLElement[] => [
@@ -101,14 +104,16 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       if (!v) return f.fermer();
       const enDemande = v.etape === 'arrive' || v.etape === 'attend';
       const c = v.compte;
-      const cle = JSON.stringify([v.nom, v.etape, v.phrase, v.chantier, v.loyer, v.loyerDit, c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable], f.carte!.details && c?.an, f.carte!.details, f.carte!.details && v.membres, session.toits.has(v.maisonId ?? '')]);
+      const veut = c && !c.demande ? lireAuVillage(session.partie.etat)?.bras : undefined;
+      const bras = veut?.etape === 'demande' && veut.famille === v.id ? veut : null;
+      const cle = JSON.stringify([bras, Math.round(v.bourse), v.nom, v.etape, v.phrase, v.chantier, v.loyer, v.loyerDit, c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable], f.carte!.details && c?.an, f.carte!.details, f.carte!.details && v.membres, session.toits.has(v.maisonId ?? '')]);
       if (cle === vu) return;
       vu = cle;
       titre.textContent = enDemande ? `Famille ${v.nom}` : `Les ${v.nom}`;
       element.setAttribute('aria-label', titre.textContent);
       infos.setAttribute('aria-pressed', String(f.carte!.details));
       peintre.oublier(corps);
-      corps.replaceChildren(...(f.carte!.details ? details(v) : enDemande ? demande(v) : chezEux(v)), h('p', 'mot-famille', insecables(`${v.phrase}${enDemande || v.terre?.startsWith('Terre louée') || v.terre === 'Dans une maison à toi' ? ` ${v.loyerDit}` : ''}`)));
+      corps.replaceChildren(...(f.carte!.details ? details(v) : enDemande ? demande(v) : chezEux(v)), h('p', 'mot-famille', insecables(`${bras ? `Ils ont trop d’ouvrage : ils voudraient ${bras.personne} pendant ${bras.jours} jours, et te donneraient ${bras.prix} pièces.` : v.phrase}${enDemande || v.terre?.startsWith('Terre louée') || v.terre === 'Dans une maison à toi' ? ` ${v.loyerDit}` : ''}`)));
       const toit = v.maisonId && !v.chantier && v.etape !== 'emmenage';
       pied.classList.toggle('demande', enDemande || !!c?.demande);
       const donner = (texte: string): HTMLButtonElement => { const b = bouton('principal', () => { f.donnerVivres(); prochain = 0; vu = ''; }, texte); b.disabled = !c!.don.possible; return b; };
@@ -117,6 +122,10 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
         offrir.toggleAttribute('disabled', !!c.cadeau.refus);
         pied.classList.remove('demande');
         return void pied.replaceChildren(offrir, ...(c.renvoyable ? [action('charrette', 'Renvoyer', () => f.renvoyer())] : []));
+      }
+      if (bras) {
+        pied.classList.add('demande');
+        return void pied.replaceChildren(bouton('', () => { f.repondreBras(false); prochain = 0; vu = ''; }, 'Refuser'), bouton('principal', () => { f.repondreBras(true); prochain = 0; vu = ''; }, `Accepter, ${bras.prix} pièces`));
       }
       if (c?.demande) return void pied.replaceChildren(bouton('', () => f.refuserAide(), 'Refuser'), donner(c.don.possible ? `Donner ${c.don.jours} jour${s(c.don.jours)}` : 'Rien à donner'));
       pied.replaceChildren(...(enDemande

@@ -7,6 +7,7 @@ import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
 import { joursEnMots } from './donnees';
+import { creerAuVillage } from './au-village';
 import type { Outils, Rubrique } from './outils';
 
 /** L'onglet Commerce : vendre et acheter au marchand ambulant. Le panier se prépare ici ; rien ne change avant « Conclure ». */
@@ -29,6 +30,8 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   let etat: EtatJeu | null = null;
   let sens: 'vendre' | 'acheter' = 'vendre';
   const panier = { vendre: {} as Partial<Record<IdRessource, number>>, acheter: {} as Partial<Record<IdRessource, number>> };
+  const village = creerAuVillage(o);
+  let ou: 'marchand' | 'village' = 'marchand';
   const vider = (): void => { panier.vendre = {}; panier.acheter = {}; };
 
   /** Rien de plus que ce qu'il y a : les réserves bougent pendant qu'on prépare. */
@@ -128,15 +131,17 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       etat = e;
       vue = source?.lire(e) ?? null;
       if (vue) borner();
-      return [vue, attelage(e)?.achats];
+      return [vue, attelage(e)?.achats, village.lire(e)];
     },
     corps() {
+      const choix = village.la() ? h('div', 'segments choix-r', ...(['marchand', 'village'] as const).map((x) => { const b = bouton('', () => { ou = x; o.peindre(); }, x === 'marchand' ? 'Le marchand' : 'Au village'); b.dataset.cle = `commerce/${x}`; presser(b, x === ou); return b; })) : null;
+      if (choix && ou === 'village') return h('div', 'commerce-r', choix, village.corps());
       if (!vue) return h('div', 'une-r', o.vide('Rien à vendre ni à acheter pour le moment. Le commerce viendra plus tard.'));
       const quand = vue.la ? `Il est là jusqu’à ${heureRonde(vue.jusqua ?? MARCHAND.heures[1])} h` : vue.dans === 0 ? `Il arrive aujourd’hui à ${MARCHAND.heures[0]} h` : vue.dans === 1 ? 'Il passe demain' : `Il passe dans ${nombre(vue.dans)} jours`;
-      return h('div', vue.la ? 'commerce-r ouvert' : 'commerce-r', h('div', 'cadre-r marchand-r', h('div', 'ligne-r', o.marchand(), h('p', '', h('b', '', MARCHAND.nom), h('span', 'doux', vue.la ? quand : `${quand} : ${vue.date}`)))),
+      return h('div', vue.la ? 'commerce-r ouvert' : 'commerce-r', choix, h('div', 'cadre-r marchand-r', h('div', 'ligne-r', o.marchand(), h('p', '', h('b', '', MARCHAND.nom), h('span', 'doux', vue.la ? quand : `${quand} : ${vue.date}`)))),
         vue.la ? etal(vue) : attente(vue), volailles(), betes(), vue.la ? compte(vue) : null);
     },
     reculer: () => false,
-    ouvrir() { sens = 'vendre'; vider(); },
+    ouvrir() { sens = 'vendre'; ou = 'marchand'; village.ouvrir(); vider(); },
   };
 }

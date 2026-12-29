@@ -233,6 +233,7 @@ export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
 export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
 export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
 export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
+export const [acheterAuVillage, commanderMeuble, reglerEtal, repondreBras, rappelerBras] = [sure('acheterAuVillage', S.acheterAuVillage, REFUS), sure('commanderMeuble', S.commanderMeuble, REFUS), sure('reglerEtal', S.reglerEtal, REFUS), sure('repondreBras', S.repondreBras, REFUS), sure('rappelerBras', S.rappelerBras, REFUS)];
 export const renvoyerFamille = sure('renvoyerFamille', S.renvoyerFamille, REFUS);
 export const reparerLeurToit = sure('reparerLeurToit', S.reparerLeurToit, REFUS);
 export const racheterMaison = sure('racheterMaison', S.racheterMaison, REFUS);
