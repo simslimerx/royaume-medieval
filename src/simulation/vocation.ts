@@ -7,6 +7,7 @@ import { HALTE_VOCATION, RAYON_VOCATION, VOCATIONS, VOCATION_ORDINAIRE } from '.
 import { coutCase, grilleDe } from './grille';
 import { COTE_DEPART } from '../carte/contrat';
 import { type Monde, froideur } from './monde';
+import { petitAide } from './ages';
 
 /**
  * Ce qu'une personne fait d'elle-même : la routine de son métier, à ses heures. Le dernier recours de la hiérarchie.
@@ -14,6 +15,10 @@ import { type Monde, froideur } from './monde';
  */
 export function intention(m: Monde, p: Personne): Activite | null {
   if (p.statut === 'joueur') return null; // il attend qu'on lui dise quoi faire
+  if (p.vie && petitAide(m, p)) {
+    const jeu = m.heure >= 7 && m.heure < 20 ? lieuDeVocation(m, p, 'maison') : null;
+    return jeu && { genre: 'vaquer', etape: 'aller', lieu: { ...jeu, portee: 1.5 }, reste: HALTE_VOCATION / 2 };
+  }
   // Il cherche du travail : il reste là, à attendre qu'on lui parle.
   const f = p.venue ? { ...VOCATION_ORDINAIRE, heures: [[6, 20]] as const } : (VOCATIONS[p.vocation] ?? VOCATION_ORDINAIRE);
   if (!f.heures.some(([a, b]) => m.heure >= a && m.heure < b)) return null;
@@ -28,7 +33,9 @@ function lieuDeVocation(m: Monde, p: Personne, lieu: (typeof VOCATION_ORDINAIRE)
   const tour = Math.floor(m.sim.pas / (HALTE_VOCATION * 60));
   // Ses gens restent autour du domaine, et plus près encore quand il gèle : on ne flâne pas à une heure du feu.
   const { depart } = g.carte;
-  const o = p.venue?.attente ?? (p.statut === 'solde' ? { x: depart.x + COTE_DEPART / 2, y: depart.y + COTE_DEPART / 2 } : p);
+  // Un enfant ne s'éloigne pas de la maison.
+  const chez = p.vie && m.sim.lignee?.maisonId !== undefined ? m.etat.maisons.find((h) => h.id === m.sim.lignee!.maisonId) : undefined;
+  const o = p.venue?.attente ?? chez ?? (p.statut === 'solde' ? { x: depart.x + COTE_DEPART / 2, y: depart.y + COTE_DEPART / 2 } : p);
   const rayon = p.venue ? ACCUEIL.rayon : lieu === 'maison' ? 10 : p.statut === 'solde' && froideur(m) > 0.5 ? RAYON_VOCATION / 3 : RAYON_VOCATION;
   let mieux: Vec | null = null;
   let d = Infinity;

@@ -17,6 +17,8 @@ import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { MESSAGER } from './donnees/depart';
 import { EAU } from './donnees/eau';
 import { ECHELLE as ECHELLE_CHANTIER, type Geste } from './donnees/postes';
+import { AGES_VIE } from './donnees/lignee';
+import { annees, sexeDe } from './ages';
 import { GORGEES } from './donnees/soif';
 import { gesteDessine } from './postes';
 import { depasse } from './enjamber';
@@ -54,13 +56,24 @@ export function objetPorte(c: Contenu): Objet | null {
 
 const connues = new Map<string, Apparence>();
 /** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. Un tablier de femme, fileuse ou tisserande, ne change pas l'allure du joueur, ni son chapeau. */
-export function apparence(p: Personne): Apparence {
-  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
-  const cle = `${p.id}/${role}`;
+export function apparence(p: Personne, pas = 0, noces = false): Apparence {
+  const age = p.vie?.ne === undefined ? undefined : paliers(annees(p.vie.ne, pas));
+  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : age === 'enfant' ? 'enfant' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
+  const cle = `${p.id}/${role}${p.vie ? `/${age}/${p.vie.sexe}/${p.vie.visage}/${noces}` : ''}`;
   let a = connues.get(cle);
-  if (!a) connues.set(cle, (a = { graine: graineTexte(p.id), role, ...(p.statut === 'joueur' && { joueur: true, sexe: 'homme', niveau: 1 }) }));
+  if (!a) {
+    if (connues.size > 2000) connues.clear();
+    // Un visage écrit : l'enfant devenu grand, ou quelqu'un venu d'une famille. Les autres gardent la tête qu'ils ont toujours eue.
+    const sien = p.vie?.visage !== undefined;
+    connues.set(cle, (a = {
+      graine: p.vie?.visage ?? graineTexte(p.id), role, ...(p.statut === 'joueur' ? { joueur: true, sexe: p.vie?.sexe ?? 'homme', niveau: 1 } : sien && { sexe: sexeDe(p) }),
+      ...(age && (age !== 'adulte' || sien) && { age }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true }),
+    }));
+  }
   return a;
 }
+/** Ce que l'on voit de l'âge. */
+export const paliers = (age: number): NonNullable<Apparence['age']> => (age < AGES_VIE.berceau ? 'nourrisson' : age < AGES_VIE.personne ? 'petit' : age < AGES_VIE.apprend ? 'enfant' : age < AGES_VIE.adulte ? 'adolescent' : age < AGES_VIE.gris ? 'adulte' : age < AGES_VIE.ancien ? 'grisonnant' : 'vieillard');
 
 /** Couché dans un lit ou sous une hutte : c'est là qu'il faut le dessiner, et non là où il s'est arrêté pour s'y mettre. */
 export function couche(etat: EtatJeu, p: Personne): { x: number; y: number; angle: number; abri?: string } | null {

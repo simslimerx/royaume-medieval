@@ -27,6 +27,8 @@ import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTac
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
 import { gensDesFamilles } from './familles-vie';
+import { enNoces, enPromenade, gensDeLaMaisonnee } from './maisonnee-vie';
+import { bouchesDesPetits, petitAide } from './ages';
 import { remiseEnCours } from './visites';
 import { ROLES_CHANTIER, type Geste } from './donnees/postes';
 import { avancerPerche, posteAuChantier, posteEnEquipe } from './postes';
@@ -126,7 +128,7 @@ export interface Gens {
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** `seul` : on ne fait que se déplacer. */
-function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean): string {
+function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean, enfant = false): string {
   if (p.etal) return { aller: 'Vient tenir son étal', tenir: 'Tient son étal', repartir: 'Reprend la route' }[p.etal.etape];
   if (p.venue && p.venue.etape !== 'attendre') return p.venue.etape === 'aller' ? 'Vient chercher du travail' : 'S’en va';
   if (p.venue && (p.activite.genre === 'oisif' || p.activite.genre === 'vaquer')) return 'Cherche du travail';
@@ -142,9 +144,9 @@ function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean
     case 'porter': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Porte à la réserve';
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(TRAVAUX[t.genre].fait) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
-    case 'vaquer': return phraseVocation(p);
+    case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return seul ? 'Regarde autour de lui' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : 'Attend du travail';
   }
 }
 
@@ -207,9 +209,9 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(p, t, !!m.sim.seulement, !v.reste.length, p.vie !== undefined && petitAide(m, p)),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
-      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
+      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p, m.sim.pas, enNoces(m.sim, p.id)), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? metierDit({ ...p, vocation: 'cuisinier' }) : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && (p.etal.reduite ? { halteReduite: p.etal.halte } : { halte: p.etal.halte })) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
       ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
@@ -219,7 +221,10 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
 export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
   const l = gensDuPays(etat);
   const f = gensDesFamilles(etat);
-  return f.length ? [...l, ...f] : l;
+  const tous = f.length ? [...l, ...f] : l;
+  if (!etat.simulation?.lignee) return tous;
+  const s = gensDeLaMaisonnee(etat, l);
+  return enPromenade(etat, s.length ? [...tous, ...s] : tous);
 });
 
 /** Les bêtes, la charrette et l'araire à cet instant. À appeler à chaque image, avec ce que `gens` vient de rendre. Null : réglage éteint. */
@@ -520,7 +525,7 @@ export const pieces = (etat: EtatJeu): number => etat.simulation?.pieces ?? 0;
 export const aDuFeu = (etat: EtatJeu): boolean => !!etat.simulation && [...conteneursDe(etat).values()].some((k) => k.genre === 'foyer');
 /** Jours de nourriture d'avance, pour soi et les gens à sa solde. */
 export function joursDeNourriture(etat: EtatJeu): number {
-  const n = etat.simulation?.personnes.filter((p) => p.statut !== 'libre').length ?? 0;
+  const n = (etat.simulation?.personnes.filter((p) => p.statut !== 'libre').length ?? 0) + bouchesDesPetits(etat.simulation);
   return n ? (rationsDe(inventaire(etat), aDuFeu(etat)) + rationsPretes(etat.simulation)) / n : 0;
 }
 /** Y a-t-il quelque chose à faire pour quelqu'un, tout de suite ? */

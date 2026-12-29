@@ -1,0 +1,244 @@
+import { JOURS_ANNEE } from '../carte/contrat';
+import { type IdMetier, METIERS } from '../donnees/metiers';
+import type { EtatJeu } from '../jeu/contrat';
+import type { Vec } from '../rendu/contrat';
+import type { Personne as Apparence } from '../rendu/personnages/apparence';
+import { annees, naissance, sexeDe } from './ages';
+import type { Alerte } from './alertes';
+import type { Personne } from './contrat';
+import { apparence } from './dessin';
+import { ID_JOUEUR } from './donnees/depart';
+import { GOUTS } from './donnees/familles';
+import { AGES_VIE, COUR, METIERS_ENFANT, NOCES, NOMS_MAISON } from './donnees/lignee';
+import { NIVEAUX_RICHESSE, RANGS } from './donnees/richesse';
+import { metierPour } from './embauche';
+import type { Sexe } from './familles-etat';
+import { hacher } from '../rendu/alea';
+import { gens, lire } from './lecture';
+import {
+  Il, NAISSANCE_ANNONCEE, type Promis, barreDe, cadeauPour, il, invitesDeLaNoce, ligneeDe, maitreDe, mereDe, partiDeLAnnee, prenomAuHasard, promisPossibles, refusAdopter, refusDemande, refusPromenade, refusSouhait,
+} from './lignee';
+import { type Ligne, familleFondee } from './lignee-etat';
+import { apparenceEnfant } from './maisonnee-vie';
+import { MINUTES_JOUR, type Monde, parEtat } from './monde';
+
+/** Ce que l'écran lit de « Ma famille » et de la chronique. Rien ici ne change l'état. */
+
+const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
+const nomMetier = (id: IdMetier, sexe: Sexe): string => (sexe === 'femme' ? METIERS[id].elle : METIERS[id].lui) ?? METIERS[id].nom;
+const ans = (n: number): string => `${n} an${n > 1 ? 's' : ''}`;
+
+export interface VuePromis {
+  id: string;
+  nom: string;
+  sexe: Sexe;
+  age: number;
+  metier: string;
+  /** « Travaille chez toi », « Fille des Caron », « Venue par lettre ». */
+  qui: string;
+  aime: string;
+  /** 0 à 100, et ce qu'elle veut dire. */
+  barre: number;
+  humeur: string;
+  promener: { possible: boolean; raison?: string };
+  offrir: { possible: boolean; dit: string };
+  demander: { possible: boolean; raison?: string; /** On peut demander, mais la réponse n'est pas sûre. */ risque: boolean };
+  /** On lui a déjà parlé. */
+  connu: boolean;
+  personne: Apparence;
+  ou: Vec;
+}
+export interface VueEnfant {
+  id: string;
+  nom: string;
+  sexe: Sexe;
+  age: number;
+  /** « Joue », « Aide à la maison », « Apprend le métier de menuisier avec Alix ». */
+  quoi: string;
+  doue?: string;
+  /** De 12 à 17 ans, sans métier choisi : la question attend. */
+  aChoisir: boolean;
+  aNommer: boolean;
+  apprend?: IdMetier;
+  /** Ce qu'il sait déjà de ce métier, 0..1 (1 : un bon artisan). */
+  savoir?: number;
+  adopte: boolean;
+  personne: Apparence;
+  ou?: Vec;
+}
+export interface VueLignee {
+  /** « Maison de Brive », ou null tant qu'elle n'a pas de nom. */
+  maison: string | null;
+  toi: { id: string; nom: string; age: number; sexe: Sexe; personne: Apparence; /** On peut encore dire homme ou femme. */ libre: boolean };
+  conjoint: { id: string; nom: string; age: number; sexe: Sexe; metier: string; depuis: number; personne: Apparence; ou?: Vec } | null;
+  enfants: readonly VueEnfant[];
+  promis: readonly VuePromis[];
+  noces: { nom: string; jours: number; choix: readonly number[]; invites: number; reculees: boolean } | null;
+  lettre: { nom: string; sexe: Sexe; age: number; metier: string; aime: string; dot: number; famille: string; reste: number; texte: readonly string[] } | null;
+  invite: { nom: string; phrase: string } | null;
+  souhait: { possible: boolean; raison?: string } | null;
+  /** Souhaité, pas encore annoncé : on peut changer d'avis. Annoncé : jours avant la naissance. */
+  attendu: { annonce: boolean; jours: number } | null;
+  adopter: { possible: boolean; raison?: string };
+  metiers: readonly { id: IdMetier; nom: string }[];
+}
+const deMaison = (nom: string): string => `Maison ${/^[AEIOUYÉÈÊHaeiouyéèêh]/.test(nom) ? 'd’' : 'de '}${nom}`;
+const humeur = (b: number): string => (b >= COUR.sur ? 'Vous vous plaisez beaucoup' : b >= COUR.oser ? 'Vous vous plaisez' : b >= 40 ? 'Vous vous entendez bien' : 'Vous vous connaissez peu');
+
+function vuePromis(m: Monde, etat: EtatJeu, c: Promis): VuePromis | null {
+  const g = gens(etat).find((x) => x.id === c.id);
+  if (!g) return null;
+  const [promene, cadeau, demande, barre] = [refusPromenade(m, etat, c), cadeauPour(m, c), refusDemande(m, c), barreDe(m, c)];
+  const e = c.sexe === 'femme' ? 'e' : '';
+  return {
+    id: c.id, nom: c.famille ? `${c.nom} ${c.famille.nom}` : c.nom, sexe: c.sexe, age: c.age, metier: nomMetier(c.metier, c.sexe), aime: GOUTS[c.aime], barre, humeur: humeur(barre), connu: !!m.sim.lignee?.cours?.[c.id], personne: g.personne, ou: { x: g.x, y: g.y },
+    qui: c.genre === 'gens' ? 'Travaille chez toi' : c.genre === 'famille' ? `${c.sexe === 'femme' ? 'Fille' : 'Fils'} des ${c.famille!.nom}` : `Venu${e} par lettre`,
+    promener: { possible: !promene, ...(promene && { raison: promene }) }, offrir: 'raison' in cadeau ? { possible: false, dit: cadeau.raison } : { possible: true, dit: cadeau.dit },
+    demander: { possible: !demande, ...(demande && { raison: demande }), risque: barre < COUR.sur },
+  };
+}
+export const lirePromis = (recu: EtatJeu, id: string): VuePromis | null => { const m = lire(recu); const c = m && !m.sim.seulement ? promisPossibles(m).find((x) => x.id === id) : undefined; return m && c ? vuePromis(m, recu, c) : null; };
+/** Peut-on lui faire la cour ? Sans tout calculer : pour montrer le bouton. */
+export const peutPlaire = (recu: EtatJeu, id: string): boolean => { const m = recu.simulation && recu.carte && !recu.simulation.seulement ? lire(recu) : null; return !!m && promisPossibles(m).some((x) => x.id === id); };
+
+function vueEnfant(m: Monde, p: Personne, etat: EtatJeu): VueEnfant {
+  const age = annees(p.vie?.ne ?? 0, m.sim.pas);
+  const [sexe, v] = [sexeDe(p), p.vie!];
+  const maitre = v.apprend && maitreDe(m, p, v.apprend);
+  const g = gens(etat).find((x) => x.id === p.id);
+  const quoi = age >= AGES_VIE.adulte ? `${metierPour(p.vocation, p).replace(/^./, (t) => t.toUpperCase())}, travaille chez toi` : v.apprend ? `Apprend le métier de ${nomMetier(v.apprend, sexe)}${maitre ? (maitre.id === ID_JOUEUR ? ' avec toi' : ` avec ${maitre.nom}`) : ', sans maître'}` : age >= AGES_VIE.apprend ? 'Attend que tu lui choisisses un métier' : 'Aide trois heures par jour, et joue';
+  return {
+    id: p.id, nom: p.nom, sexe, age, quoi, ...(v.doue && { doue: nomMetier(v.doue, sexe) }), aChoisir: age >= AGES_VIE.apprend && age < AGES_VIE.adulte && !v.apprend, aNommer: false, adopte: !!v.adopte, personne: apparence(p, m.sim.pas), ...(g && { ou: { x: g.x, y: g.y } }),
+    ...(v.apprend && { apprend: v.apprend, savoir: Math.min(1, p.metiers[v.apprend] ?? 0) }),
+  };
+}
+export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
+  const m = recu.simulation && recu.carte ? lire(recu) : null;
+  const moi = m?.sim.personnes.find((p) => p.id === ID_JOUEUR);
+  if (!m || !moi || m.sim.seulement) return null;
+  const l = ligneeDe(m);
+  const { pas } = m.sim;
+  const c = m.sim.personnes.find((p) => p.id === moi.parente?.conjoint);
+  const vus = gens(recu);
+  const lieu = (id: string): { ou?: Vec } => { const g = vus.find((x) => x.id === id); return g ? { ou: { x: g.x, y: g.y } } : {}; };
+  const petits = l.enfants.map((e): VueEnfant => {
+    const age = annees(e.ne, pas);
+    return { id: e.id, nom: e.nom, sexe: e.sexe, age, quoi: age < AGES_VIE.berceau ? 'Au berceau' : 'Joue près de la maison', aChoisir: false, aNommer: !!e.aNommer, adopte: !!e.adopte, personne: apparenceEnfant(e, pas), ...lieu(e.id) };
+  });
+  const grands = m.sim.personnes.filter((p) => p.parente?.parents?.includes(ID_JOUEUR)).map((p) => vueEnfant(m, p, recu));
+  const p = partiDeLAnnee(m);
+  const [souhait, adopte] = [refusSouhait(m), refusAdopter(m)];
+  const promis = promisPossibles(m).flatMap((x) => vuePromis(m, recu, x) ?? []).sort((a, b) => Number(b.connu) - Number(a.connu) || b.barre - a.barre);
+  const [ne, attend] = [l.naissance, l.naissance && l.naissance.pas - pas];
+  return {
+    maison: l.nom === undefined ? null : deMaison(l.nom), toi: { id: ID_JOUEUR, nom: moi.nom, age: annees(naissance(moi, pas), pas), sexe: sexeDe(moi), personne: apparence(moi, pas), libre: !c },
+    conjoint: c ? { id: c.id, nom: c.nom, age: annees(naissance(c, pas), pas), sexe: sexeDe(c), metier: metierPour(c.vocation, c), depuis: Math.floor((pas - (l.mariage ?? pas)) / MINUTES_JOUR / JOURS_ANNEE), personne: apparence(c, pas), ...lieu(c.id) } : null,
+    enfants: [...grands, ...petits].sort((a, b) => b.age - a.age), promis,
+    noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: Math.max(0, Math.ceil((l.noces.pas - pas) / MINUTES_JOUR)), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees } : null,
+    lettre: p && { nom: p.membre.nom, sexe: p.membre.sexe, age: annees(p.membre.ne, pas), metier: nomMetier(p.membre.metier!, p.membre.sexe), aime: GOUTS[p.aime], dot: p.dot, famille: p.famille, reste: p.reste, texte: texteParti(p.membre.nom, p.membre.sexe, annees(p.membre.ne, pas), nomMetier(p.membre.metier!, p.membre.sexe), GOUTS[p.aime], p.dot, p.famille) },
+    invite: l.invite ? { nom: l.invite.membre.nom, phrase: l.invite.etape === 'vient' ? `${l.invite.membre.nom} est en route vers chez toi.` : l.invite.etape === 'la' ? `${l.invite.membre.nom} est chez toi pour quelques jours.` : `${l.invite.membre.nom} rentre dans son pays.` } : null,
+    souhait: c && mereDe(m) ? { possible: !souhait, ...(souhait && { raison: souhait }) } : null, attendu: ne && attend !== undefined ? { annonce: attend <= NAISSANCE_ANNONCEE, jours: Math.max(1, Math.ceil(attend / MINUTES_JOUR)) } : null,
+    adopter: { possible: !adopte, ...(adopte && { raison: adopte }) }, metiers: METIERS_ENFANT.map((id) => ({ id, nom: METIERS[id].nom.replace(/^./, (t) => t.toUpperCase()) })),
+  };
+});
+const texteParti = (nom: string, sexe: Sexe, age: number, metier: string, aime: string, dot: number, famille: string): string[] => [
+  'À toi dont on dit du bien jusque chez nous, salut.',
+  `${sexe === 'femme' ? 'Ma fille' : 'Mon fils'} ${nom} a ${ans(age)}. ${Il(sexe)} est ${metier}, et ${il(sexe)} aime ${aime}. Il est temps pour ${sexe === 'femme' ? 'elle' : 'lui'} de fonder une maison.`,
+  `Si tu le veux, ${il(sexe)} viendra passer trois jours chez toi. Vous verrez bien si vous vous plaisez. S’il y a des noces, ${il(sexe)} apportera ${dot} pièces.`,
+  `Le père ${famille}`,
+];
+/** « Au hasard » : un prénom, un nom de maison ; un autre à chaque essai. */
+export const prenomPropose = (recu: EtatJeu, sexe: Sexe, essai: number): string => { const m = lire(recu); return m ? prenomAuHasard(m, sexe, 100 + essai) : ''; };
+export const nomDeMaisonPropose = (recu: EtatJeu, essai: number): string => NOMS_MAISON[(Math.floor(hacher(recu.carte?.graine ?? 1, 6170) * NOMS_MAISON.length) + essai) % NOMS_MAISON.length]!;
+/** L'âge d'une personne du joueur, à montrer dans sa fiche ; null : on ne la connaît pas. */
+export const ageAffiche = (recu: EtatJeu, id: string): number | null => {
+  const s = recu.simulation;
+  const p = s?.personnes.find((x) => x.id === id);
+  if (p && !p.visite && !p.etal) return annees(naissance(p, s!.pas), s!.pas);
+  const e = s?.lignee?.enfants.find((x) => x.id === id) ?? (s?.lignee?.invite?.membre.id === id ? s.lignee.invite.membre : s?.familles?.familles.flatMap((f) => f.membres).find((x) => x.id === id));
+  return e ? annees(e.ne, s!.pas) : null;
+};
+
+// ───────────── La chronique ─────────────
+
+export interface LigneChronique { an: number; jour: number; texte: string; /** Gens dont on parle, à toucher. */ qui: readonly string[] }
+export interface VueChronique { maison: readonly LigneChronique[]; village: readonly LigneChronique[] }
+const nomNiveau = (n: number): string => NIVEAUX_RICHESSE[Math.max(1, Math.min(NIVEAUX_RICHESSE.length, n)) - 1]!.nom;
+function dire(l: Ligne): string {
+  const nom = l.nom ?? 'Quelqu’un';
+  switch (l.quoi) {
+    case 'mariage': return `Tu épouses ${nom}.${l.n ? ` Sa dot : ${l.n} pièces.` : ''}`;
+    case 'naissance': return `Naissance de ${nom}.`;
+    case 'adoption': return `Tu adoptes ${nom}, ${ans(l.n ?? 0)}.`;
+    case 'aide': return `${nom} a huit ans, et commence à aider.`;
+    case 'apprend': return `${nom} apprend le métier de ${l.mot && Object.hasOwn(METIERS, l.mot) ? METIERS[l.mot as IdMetier].nom : 'paysan'}.`;
+    case 'metier': return `${nom} a dix-huit ans : ${l.mot && Object.hasOwn(METIERS, l.mot) ? METIERS[l.mot as IdMetier].nom : 'paysan'}.`;
+    case 'niveau': return `Te voilà ${nomNiveau(l.n ?? 1)}.`;
+    case 'maison': return `Une grande maison est bâtie : ${l.n} m².`;
+    case 'puits': return 'Un puits est creusé.';
+    case 'mine': return 'Tu ouvres la montagne.';
+    case 'four': return 'Un four à minerai est bâti.';
+    case 'nom': return `Ta maison prend un nom : ${deMaison(nom)}.`;
+    case 'fete': return 'Une fête est donnée.';
+  }
+}
+/**
+ * Ce que l'on sait des débuts, retrouvé dans l'état (lettres, contrats, terres) : rien n'est écrit, rien n'est inventé. Puis le livre, tenu depuis le jour
+ * où la famille est fondée.
+ */
+export const lireChronique = parEtat((recu: EtatJeu): VueChronique | null => {
+  const s = recu.simulation;
+  if (!s || !recu.carte || s.seulement) return null;
+  const jourDe = (pas: number): number => Math.max(0, Math.floor((recu.horloge.jour ?? 0) + (recu.horloge.heure * 60 - (s.pas - pas)) / MINUTES_JOUR + 1e-6));
+  const l: { pas: number; texte: string; qui?: readonly string[] }[] = [];
+  const v: typeof l = [];
+  const pas0 = s.pas - ((recu.horloge.jour ?? 0) * MINUTES_JOUR + recu.horloge.heure * 60);
+  l.push({ pas: pas0, texte: s.caravane ? 'Tu arrives avec ton âne et ta caravane.' : 'Tu arrives dans ce pays.' });
+  if (s.installe) l.push({ pas: pas0 + s.installe.jour * MINUTES_JOUR + 720, texte: 'Ton premier toit est posé.' });
+  for (const x of s.lettres) if (x.recue !== undefined) {
+    if (x.genre === 'moisson') l.push({ pas: x.recue, texte: 'Ta première moisson est rentrée.' });
+    if (x.genre === 'maison') l.push({ pas: x.recue, texte: 'Ta première maison bâtie de tes mains est finie.' });
+    if (x.genre === 'rang' && x.rang !== undefined && (s.richesse?.rang ?? 0) >= x.rang && !s.lettres.some((y) => y.genre === 'rang' && y.rang === x.rang && (y.recue ?? 0) > x.recue!)) l.push({ pas: x.recue, texte: `Le seigneur te propose un rang, et tu l’acceptes : ${RANGS[x.rang - 1]!.nom.toLowerCase()}.` });
+  }
+  for (const p of s.personnes) if (p.contrat) l.push({ pas: p.contrat.depuis, texte: `${p.nom} entre à ton service.`, qui: [p.id] });
+  for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, texte: dire(x), ...(x.qui && { qui: x.qui.filter((q) => q !== ID_JOUEUR) }) });
+  for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ pas: f.terre.depuis, texte: `Les ${f.nom} s’installent : ${METIERS[f.metier].nom}.` });
+  for (const x of s.familles?.laissees ?? []) v.push({ pas: x.depuis, texte: `Les ${x.de} s’en vont. Leur maison reste vide.` });
+  const ranger = (t: typeof l): LigneChronique[] => t.sort((a, b) => a.pas - b.pas).map((x) => { const j = jourDe(x.pas); return { an: Math.floor(j / JOURS_ANNEE) + 1, jour: (j % JOURS_ANNEE) + 1, texte: x.texte, qui: x.qui ?? [] }; });
+  return { maison: ranger(l), village: ranger(v) };
+});
+
+// ───────────── Ce qu'il faut en dire ─────────────
+
+export function alertesLignee(m: Monde): Alerte[] {
+  const res: Alerte[] = [];
+  const p = partiDeLAnnee(m);
+  if (p) res.push({ id: `parti:${p.annee}`, niveau: 'info', phrase: `Une lettre propose de te présenter ${p.membre.nom}. Réponds dans Royaume, Gens, Ma famille.`, maFamille: true });
+  const l = m.sim.lignee;
+  if (!l) return res;
+  const { pas } = m.sim;
+  if (l.invite?.etape === 'la' && pas - l.invite.depuis < MINUTES_JOUR) res.push({ id: `invite:${l.invite.membre.id}`, niveau: 'info', phrase: `${l.invite.membre.nom} est chez toi pour trois jours : promenez-vous, faites connaissance.`, maFamille: true });
+  if (l.noces) {
+    const n = Math.max(0, Math.ceil((l.noces.pas - pas) / MINUTES_JOUR));
+    const invites = invitesDeLaNoce(m);
+    res.push(l.noces.reculees ? { id: 'noces', niveau: 'attention', phrase: `Il manque de quoi nourrir tes invités : tes noces attendent ${jours(n)}. Il faut ${invites} rations.`, maFamille: true } : { id: 'noces', niveau: 'info', phrase: `${n <= 1 ? 'Tes noces sont pour bientôt' : `Tes noces sont dans ${jours(n)}`} : garde ${invites} rations pour les invités.`, maFamille: true });
+  }
+  if (l.fete) res.push({ id: 'fete_noces', niveau: 'info', phrase: 'C’est le jour de tes noces : tout le monde mange et chante devant chez toi.', maFamille: true });
+  const n = l.naissance && l.naissance.pas - pas;
+  if (n !== undefined && n <= NAISSANCE_ANNONCEE) {
+    const mere = mereDe(m);
+    res.push({ id: `attendu:${l.naissance!.pas}`, niveau: 'info', phrase: `${mere?.id === ID_JOUEUR ? 'Tu attends' : `${mere?.nom ?? 'Ton conjoint'} attend`} un enfant : il naîtra dans ${jours(Math.max(1, Math.ceil(n / MINUTES_JOUR)))}. Prépare un berceau, et sème un peu plus.`, maFamille: true });
+  }
+  for (const e of l.enfants) if (e.aNommer) res.push({ id: `nommer:${e.id}`, niveau: 'info', phrase: e.adopte ? `${e.nom} est arrivé${e.sexe === 'femme' ? 'e' : ''} chez toi : souhaite-lui la bienvenue.` : `Tu as ${e.sexe === 'femme' ? 'une fille' : 'un fils'} ! Choisis son prénom.`, maFamille: true });
+  for (const q of m.sim.personnes) if (q.parente?.parents?.includes(ID_JOUEUR) && q.vie?.ne !== undefined && !q.vie.apprend) { const age = annees(q.vie.ne, pas); if (age >= AGES_VIE.apprend && age < AGES_VIE.adulte) res.push({ id: `metier:${q.id}`, niveau: 'info', phrase: `${q.nom} a ${ans(age)}. Que va-t-${il(sexeDe(q))} apprendre ?`, maFamille: true }); }
+  if ((l.faim ?? 0) > 0) res.push({ id: 'petits_faim', niveau: 'attention', phrase: 'Il n’y a pas eu assez à manger pour tes enfants hier soir : remplis tes réserves.', maFamille: true });
+  return res;
+}
+/** Ce qui attend une réponse du joueur, par identifiant : à ×5, le temps repasse alors à ×1. */
+export const questionsLignee = (recu: EtatJeu): readonly string[] => {
+  const s = recu.simulation;
+  if (!s || !recu.carte || s.seulement) return [];
+  const m = lire(recu);
+  return m ? alertesLignee(m).filter((a) => /^(parti|invite|nommer|metier):/.test(a.id)).map((a) => a.id) : [];
+};
+export const aUneFamille = (etat: EtatJeu): boolean => familleFondee(etat.simulation?.lignee);

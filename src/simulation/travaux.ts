@@ -51,6 +51,7 @@ import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from '.
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
+import { heureDAider, interditParLAge, petitAide } from './ages';
 
 /**
  * Tout ce qu'il y a à faire, vu d'une seule façon : ce que le joueur a désigné (`t:`), les champs (`p:`), les arbres fruitiers (`f:`),
@@ -608,6 +609,10 @@ function plutot(m: Monde, id: string, metier: IdMetier): string {
 }
 /** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. */
 export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | null {
+  // Selon l'âge de celui qui le ferait, une fois que les âges comptent.
+  const qui = m.sim.lignee && sauf !== undefined ? m.sim.personnes.find((p) => p.id === sauf) : undefined;
+  const age = qui?.vie ? interditParLAge(m, qui, t) : null;
+  if (age) return age;
   if (m.sim.importances[t.genre] === 0) return `« ${TRAVAUX[t.genre].nom} » est arrêté : remonte son importance.`;
   // Un ouvrage que personne ne peut approcher : on dit comment en sortir, et chacun fait autre chose en attendant.
   const chantier = t.cle[0] === 'c' || t.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
@@ -744,6 +749,8 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
     return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
   });
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
+  // Un enfant n'aide que trois heures par jour, et chacun selon son âge.
+  if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
   const peutFaire = (t: Travail): boolean => (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.

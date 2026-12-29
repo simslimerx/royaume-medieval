@@ -31,6 +31,7 @@ import { accorderSoif } from './soif';
 import { tenirElevage } from './elevage';
 import { tenirFamilles } from './familles';
 import { tenirPrets } from './prets';
+import { finirLaPromenade, tenirLignee } from './lignee';
 import { vieillirSentiers } from './sentiers';
 import { HEURE_SENTIERS } from './donnees/sentiers';
 
@@ -82,6 +83,7 @@ function unPas(m: Monde): void {
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.terrassement) couler(m);
   if (m.sim.montagne?.filons) tenirEtages(m);
+  if (m.sim.lignee?.promenade) finirLaPromenade(m);
   if (m.sim.pas % 60) return;
   if (!m.sim.seulement && ouvragesEnSuspens(m)) accorderOuvrages(m, true);
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
@@ -108,6 +110,8 @@ function unPas(m: Monde): void {
     // En dernier, et à part : les familles ne lisent que ce qui est, et n'écrivent que chez elles.
     if (m.sim.familles) tenirFamilles(m);
     if (m.sim.prets) tenirPrets(m);
+    // Rien tant que le joueur n'a pas commencé de cour.
+    if (m.sim.lignee) tenirLignee(m);
   }
   const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
   if (perimes.length !== Object.keys(m.sim.inaccessibles).length) {

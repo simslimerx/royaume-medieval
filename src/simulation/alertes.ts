@@ -36,6 +36,7 @@ import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './cha
 import { alertesBetes } from './attelage';
 import { alertesFamilles } from './familles';
 import { alertesLecon } from './lecons';
+import { alertesLignee } from './lignee-lire';
 import type { IdOutil } from './donnees/outils';
 import { alertesOutils, raisonOutil } from './outils';
 import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
@@ -62,6 +63,8 @@ export interface Alerte {
   personneId?: string;
   /** La famille dont on parle : sa petite carte s'ouvre (`lireFamilles`). */
   familleId?: string;
+  /** Elle mène à Royaume, Gens, Ma famille. */
+  maFamille?: true;
   /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
   action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
   /** Un bouton contre la soif, ou pour rentrer manger, à part de `action` : la commande de chaque genre est dite avec `RemedeSoif` (`soif.ts`). */
@@ -302,6 +305,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
 
   const rang = { grave: 0, attention: 1, info: 2 };
   if (m.sim.prets) res.push(...alertesPrets(m));
+  if (vit) res.push(...alertesLignee(m));
   res.push(...alertesFamilles(m), ...alertesNature(m), ...alertesBetes(m));
   if (m.sim.richesse) res.push(...alertesRichesse(m));
   if (m.sim.soif) res.push(...alertesSoif(m));

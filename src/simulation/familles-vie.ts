@@ -199,6 +199,13 @@ const AU_METIER: Readonly<Partial<Record<IdMetier, readonly [PoseDessin, string]
 /** Ce qu'il porte sur l'épaule ou dans les bras en allant payer. */
 const CHARGES: Readonly<Partial<Record<IdMetier, Objet>>> = { paysan: 'sac', bucheron: 'fagot', boulanger: 'pains', tisserand: 'ballot', potier: 'pot', menuisier: 'planche', charpentier: 'planche', macon: 'pierre', meunier: 'sac', brasseur: 'sac', forgeron: 'sac' };
 const H = 60;
+const A_LA_NOCE = 'Est de ta noce';
+/** Le jour de la partie où le joueur se marie, ou s'est marié aujourd'hui. */
+const jourDeNoce = (etat: EtatJeu): number | null => {
+  const l = etat.simulation?.lignee;
+  const pas = l?.noces?.pas ?? l?.fete?.pas;
+  return pas === undefined ? null : (etat.horloge.jour ?? 0) + Math.floor((pas - etat.simulation!.pas + etat.horloge.heure * 60) / MINUTES_JOUR);
+};
 function journeeChezSoi(f: Famille, i: number, jour: number, age: number): Moment[] {
   const m = f.membres[i]!;
   const seul = f.membres.filter(estAdulte).length < 2;
@@ -294,7 +301,8 @@ const jours = new WeakMap<Famille, Map<string, readonly Etape[]>>();
 function journee(etat: EtatJeu, f: Famille, i: number, jour: number, pas0: number, minute: number): readonly Etape[] {
   let par = jours.get(f);
   if (!par) jours.set(f, (par = new Map()));
-  const cle = `${i}/${jour}`;
+  const noce = jourDeNoce(etat) === jour;
+  const cle = `${i}/${jour}${noce ? '/noce' : ''}`;
   const vu = par.get(cle);
   if (vu) return vu;
   const c = chezDe(etat, f);
@@ -303,6 +311,9 @@ function journee(etat: EtatJeu, f: Famille, i: number, jour: number, pas0: numbe
   // Le jour où ils arrivent, tout commence à l'entrée.
   const arrivee = f.trajet && f.depuis === f.trajet.fin ? f.trajet.fin - pas0 : -1;
   if (arrivee >= 0 && arrivee < MINUTES_JOUR) l = [{ a: 0, ou: 'entree', pose: 'attendre', dit: 'Découvre sa terre' }, ...l.filter((x) => x.a > arrivee + 10)];
+  // Jour de noces chez le joueur : ceux qui n'habitent pas trop loin y vont l'après-midi.
+  const fete = noce ? c.endroits.get(`chezToi:${i}`) : undefined;
+  if (fete?.chemin && longueurDe(fete.chemin) / PAR_MINUTE < 120) l = [...l.filter((x) => x.a < 13.2 * H || x.a >= 18 * H), { a: 15 * H - longueurDe(fete.chemin) / PAR_MINUTE, ou: `chezToi:${i}`, pose: (['parler', 'boire', 'saluer'] as const)[(i + f.numero) % 3]!, dit: A_LA_NOCE }].sort((a, b) => a.a - b.a);
   const res: Etape[] = [];
   let avant: Endroit | null = null;
   for (let k = 0; k < l.length; k++) {
@@ -426,8 +437,15 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
   const hiver = froideur({ climat: climatDe(etat) }) > 0.3;
   const nuit = etat.horloge.heure >= 20 || etat.horloge.heure < 6 ? 1 : 0;
   // Un ouvrier qui attend la réponse travaille encore : lui seul se voit, parmi les gens du joueur.
-  return l.flatMap((f) => (f.fondateur ? [] : f.membres).map((m, i): Gens => {
-    const personne = apparenceDuMembre(f, m, t.pas);
+  return l.flatMap((f) => (f.fondateur ? [] : f.membres).map((m, i) => unMembre(etat, t, hiver, nuit, f, m, i)));
+});
+/** Les enfants du joueur vivent leur journée par les mêmes formules : `maisonnee-vie.ts`. */
+export function gensDUneMaisonnee(etat: EtatJeu, f: Famille, visage: (m: Membre) => Apparence): Gens[] {
+  const nuit = etat.horloge.heure >= 20 || etat.horloge.heure < 6 ? 1 : 0;
+  return f.membres.map((m, i) => unMembre(etat, instantDe(etat), froideur({ climat: climatDe(etat) }) > 0.3, nuit, f, m, i, visage(m)));
+}
+function unMembre(etat: EtatJeu, t: Instant, hiver: boolean, nuit: 0 | 1, f: Famille, m: Membre, i: number, visage?: Apparence): Gens {
+    const personne = visage ?? apparenceDuMembre(f, m, t.pas);
     let lit: string | undefined;
     let [x, y, angle, pose, dit, metres, porte, abri]: [number, number, number, PoseDessin, string, number | null, Objet | null, string | undefined] = [f.sortie.x, f.sortie.y, 0, 'attendre', '', null, null, undefined];
     if (enRoute(f) || f.etape === 'attend' || !f.terre) {
@@ -461,10 +479,11 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
             const r = 0.7 * Math.max(0, Math.min(1, (t.minute - s.arrive) / 4, (fin - t.minute) / 4));
             const tour = (t.minute * 20) / 60 / 0.75 + i;
             [x, y, angle] = [x + Math.cos(tour) * r, y + Math.sin(tour) * r, tour + Math.PI / 2];
-            [pose, porte, metres] = r > 0.3 ? ['courir', personne.age === 'enfant' ? 'cerceau' : null, tour * r] : ['attendre', null, null];
+            [pose, porte, metres] = r > 0.3 ? ['courir', personne.age === 'enfant' || personne.age === 'petit' ? 'cerceau' : null, tour * r] : ['attendre', null, null];
           }
           if (pose === 'dormir_lit') { lit = s.la.meubleId; if (!lit) pose = 'dormir'; }
           if (s.ou.startsWith('tente:')) abri = `${f.id}/tente`;
+          if (s.dit === A_LA_NOCE) { x += 1.5 * Math.cos(f.numero * 1.9); y += 1.5 * Math.sin(f.numero * 1.9); }
           if (s.ou.startsWith('chezToi:') || s.ou.startsWith('balade:') || s.ou.startsWith('eau:') || s.ou.startsWith('four:') || s.ou.startsWith('courses:')) { x += 0.55 * Math.cos(i * 2.4); y += 0.55 * Math.sin(i * 2.4); }
         }
       }
@@ -481,8 +500,7 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
       pose: metres !== null && dit !== 'Joue' && dit !== 'Joue près du chantier' ? 'marche' : pose === 'dormir_lit' || pose === 'dormir' ? 'dort' : pose === 'manger_debout' ? 'mange' : pose === 'assis_sol' ? 'se_repose' : 'debout',
       metier: metier.charAt(0).toUpperCase() + metier.slice(1), phrase: dit, lieu: chez ? 'dedans' : 'dehors', ...(chez && { maisonId: chez }), ...(abri && { abri }), ...(lit && { meubleId: lit }), famille: f.id,
     };
-  }));
-});
+}
 /** Les portes qu'un membre passe à cet instant, et les volets de leurs maisons que la famille endormie a fermés : pour `avecFamilles`. */
 export const portesTenues = parEtat((etat: EtatJeu): { portes: readonly string[]; fermes: readonly string[]; ouverts: readonly string[] } => {
   const l = etat.simulation?.familles?.familles ?? [];

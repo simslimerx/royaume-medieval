@@ -106,6 +106,7 @@ export * from './facades/sentiers';
 export * from './facades/elevage';
 export * from './facades/familles';
 export * from './facades/prets';
+export * from './facades/lignee';
 export { lireFamilles, trierParcelle } from './lectures';
 export { candidatEnclos, enclosA, lireElevage, lireRuche, regionEnclos } from './lectures';
 export { lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';

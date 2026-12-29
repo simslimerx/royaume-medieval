@@ -330,9 +330,9 @@ describe('la sauvegarde', () => {
     expect(el(relue(e))).toEqual(el(e));
     const b = JSON.parse(M.serialiser(e)) as { simulation: Record<string, unknown> & { personnes: Record<string, unknown>[] } };
     Object.assign(b.simulation, { lignee: { nom: 'x' }, chasse: { a: 1 }, meteo: { depuis: 2 } });
-    b.simulation.personnes[0]!['vie'] = { age: 20 };
+    b.simulation.personnes[0]!['vie'] = { ne: -20 };
     const r = JSON.parse(M.serialiser(ok(M.deserialiser(JSON.stringify(b)) as { ok: true; etat: EtatJeu }).etat)) as typeof b;
-    expect([r.simulation['lignee'], r.simulation['chasse'], r.simulation['meteo'], r.simulation.personnes[0]!['vie']]).toEqual([{ nom: 'x' }, { a: 1 }, { depuis: 2 }, { age: 20 }]);
+    expect([r.simulation['lignee'], r.simulation['chasse'], r.simulation['meteo'], r.simulation.personnes[0]!['vie']]).toEqual([{ nom: 'x', enfants: [], nes: 0, livre: [] }, { a: 1 }, { depuis: 2 }, { ne: -20 }]);
   });
   it('abîmée, elle ne plante pas et ne garde que ce qui tient debout', () => {
     const { e } = ferme();

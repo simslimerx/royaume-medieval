@@ -5,6 +5,7 @@ import { contoursMonde, estHalle, lieuSous, pieceSous, poseMonde, type PlanMaiso
 import { centreDeGravite } from '../modele/geometrie';
 import { faitNuit, ouvrirPour, refermerApres } from '../modele/portes';
 import { rayonGenant } from '../modele/regles';
+import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { type But, COUT_RECHERCHE, type Motif, PART, PHRASES_MOTIF, type ParTranches, type Trajet, arrive, avecPart, chercherParTranches, longueurChemin, praticable, toutDroit } from './chemin';
 import { marquerPas, tracerSillage } from './pistes';
@@ -19,6 +20,8 @@ import { estCouverte, estFait, faitDe } from './bati';
 import { DEMEURE, USURE_ROCHE } from './donnees/montagne';
 import { maisonsPrises } from './familles-union';
 import { creuseDe, demeureEn, logementDe } from './roche';
+import { interditParLAge, petitAide } from './ages';
+import { LIT_POUR_DEUX } from './donnees/lignee';
 import { besoinDe, materiauxAttendus, ouvrerChantier, posteDeTravail } from './chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { avancerPromenade, repartir, sansEntame } from './promenade';
@@ -84,8 +87,8 @@ const gene = (p: Personne, b: Exclude<Besoin, 'soif'>): number => {
 };
 /** Part de ses moyens dont dispose une personne, selon ses besoins et sa santé. */
 export const vigueur = (p: Personne): number => Math.max(VIGUEUR_MIN, gene(p, 'faim') * gene(p, 'sommeil') * gene(p, 'froid') * gene(p, 'repos') * (p.besoins.soif === undefined ? 1 : geneDeSoif(p)) * (0.4 + 0.6 * p.sante) * (MORAL.effet[0] + (MORAL.effet[1] - MORAL.effet[0]) * p.moral));
-/** Mètres d'herbe parcourus par heure. La fatigue pèse moins sur la marche que sur l'ouvrage. */
-export const allure = (p: Personne): number => ALLURE * Math.sqrt(vigueur(p)) * (1 - (p.mene ? 0 : 1) * (RALENTI_CHARGE * Math.min(CAPACITE_PORTAGE, chargeDe(p.porte) / (p.aDeux ? 2 : 1))) / CAPACITE_PORTAGE);
+/** Mètres d'herbe parcourus par heure. La fatigue pèse moins sur la marche que sur l'ouvrage. L'âge aussi, une fois qu'il compte (`ages.ts`). */
+export const allure = (p: Personne): number => ALLURE * (p.vie?.marche ?? 1) * Math.sqrt(vigueur(p)) * (1 - (p.mene ? 0 : 1) * (RALENTI_CHARGE * Math.min(CAPACITE_PORTAGE, chargeDe(p.porte) / (p.aDeux ? 2 : 1))) / CAPACITE_PORTAGE);
 export const ralentiNeige = (neige: number, cout: number): number => 1 + neige * (cout <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe);
 
 export const maisonOu = (m: Pick<Monde, 'etat'>, p: { x: number; y: number }): PlanMaison | null => {
@@ -167,7 +170,7 @@ function subir(m: Monde, p: Personne): Personne {
   const b = p.besoins;
   const bien = atoutsDe(m.sim, p.id);
   const besoins = {
-    faim: borner(b.faim + (FAIM_PAR_RATION / 24) * DT),
+    faim: borner(b.faim + (FAIM_PAR_RATION / 24) * (p.vie?.faim ?? 1) * DT),
     sommeil: borner(b.sommeil + sommeil * DT),
     froid: borner(b.froid + froid * (froid > 0 ? 1 - bien.abrite : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
@@ -184,10 +187,16 @@ function subir(m: Monde, p: Personne): Personne {
 
 // ───────────── Décider ─────────────
 
+/** Un couple partage tout lit d'au moins un mètre quarante. */
+export const litPourDeux = (etat: EtatJeu, id: string): boolean => (MEUBLES[parIdentifiant(etat.meubles).get(id)?.type ?? '']?.l ?? 0) >= LIT_POUR_DEUX;
 function lieuDeSommeil(m: Monde, p: Personne): Activite {
   // Les lits sont à la maisonnée : un passant dort dehors.
   if (p.statut === 'libre') return { genre: 'dormir', etape: 'faire' };
   const pris = new Set(m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre').flatMap((q) => [q.activite.genre === 'dormir' ? q.activite.meubleId : undefined, q.lit]));
+  // Un lit large se partage avec son conjoint.
+  const moitie = p.parente?.conjoint !== undefined ? m.sim.personnes.find((q) => q.id === p.parente!.conjoint) : undefined;
+  const partage = moitie?.lit !== undefined && litPourDeux(m.etat, moitie.lit) ? moitie.lit : undefined;
+  if (partage !== undefined) pris.delete(partage);
   const proche = <T>(liste: readonly T[], ou: (t: T) => { x: number; y: number }): T | undefined => {
     let mieux: T | undefined;
     let d = Infinity;
@@ -204,7 +213,7 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   // S'il fait froid, un lit près d'un feu garni plutôt que le plus proche.
   const chaudes = froideur(m) >= FROIDEUR_FEU ? new Set(foyersUtiles(m).filter((x) => quantite(x.contenu, 'bois') > 0).map((x) => conteneursDe(m.etat).get(x.id)?.maisonId)) : new Set();
   const auChaud = lits.filter((f) => chaudes.has(logementDe(m.etat, f)!));
-  const sien = lits.find((f) => f.id === p.lit);
+  const sien = lits.find((f) => f.id === (partage ?? p.lit)) ?? lits.find((f) => f.id === p.lit) ?? (moitie ? lits.find((f) => litPourDeux(m.etat, f.id)) : undefined);
   const lit = sien && (!auChaud.length || auChaud.includes(sien)) ? sien : proche(auChaud.length ? auChaud : lits, (f: MeublePose) => poseMonde(m.etat, f));
   if (lit) {
     const { x, y } = poseMonde(m.etat, lit);
@@ -251,7 +260,7 @@ function rallumer(m: Monde, p: Personne): Activite | null {
 }
 /** Il a froid et n'a pas de feu, mais un foyer est commandé : le bâtir passe avant l'ouvrage, et même avant un ordre. */
 function batirUnFeu(m: Monde, p: Personne): Activite | null {
-  if (p.statut === 'libre' || !mainsLibres(p)) return null;
+  if (p.statut === 'libre' || !mainsLibres(p) || (p.vie && petitAide(m, p))) return null;
   for (const c of m.sim.chantiers.filter(estUnFeu)) {
     for (const cle of [`c:${c.id}`, `a:${c.id}`]) {
       const t = travailDe(m, cle);
@@ -268,6 +277,7 @@ const porteAuFeu = (m: Monde, p: Personne): boolean => {
 };
 /** L'eau va manquer : le puits commandé d'abord (`soif.ts`), et les pierres qu'il demande. */
 function creuserLePuits(m: Monde, p: Personne): Activite | null {
+  if (p.vie && interditParLAge(m, p, { genre: 'batir' })) return null;
   for (const cle of mainsLibres(p) && m.sim.pas % 5 === 0 ? puitsAuPlusVite(m, p) : []) {
     const t = travailDe(m, cle);
     if (t && !raisonBlocage(m, t, p.id)) return debuter(t);
@@ -361,7 +371,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   const { genre } = p.activite;
   const { faim, sommeil, froid, repos } = p.besoins;
   // Le feu au toit : on lâche tout, même le sommeil. Sauf un joueur que l'on mène ailleurs du doigt.
-  const alarme = promene(p) ? null : appelAuFeu(m, p);
+  const alarme = promene(p) || (p.vie && petitAide(m, p)) ? null : appelAuFeu(m, p);
   if (alarme && !estInaccessible(m, alarme.cle)) return p.activite.cle === alarme.cle ? null : { genre: 'travailler', etape: 'aller', cle: alarme.cle };
   const nuit = heureDeRepos(m);
   const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
@@ -795,7 +805,7 @@ function travailler(m: Monde, p: Personne): Personne {
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
-  const fini = ouvrer(m, t, h * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  const fini = ouvrer(m, t, h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
   // Ce que l'araire a ouvert compte pour la récolte.
   const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
   if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });

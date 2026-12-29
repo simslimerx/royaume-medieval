@@ -17,6 +17,7 @@ import type { EtatFours } from './fours-etat';
 import type { EtatElevage } from './elevage-etat';
 import type { EtatPrets } from './prets-etat';
 import type { EtatFamilles } from './familles-etat';
+import type { EtatLignee, Vie } from './lignee-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 
@@ -353,8 +354,8 @@ export interface Personne {
   echelle?: AEchelle;
   /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */
   heures?: Readonly<Partial<Record<IdMetier, number>>>;
-  /** Chapitre 5, partie B : âge, enfance, vieillesse. Gardé tel quel d'ici là. */
-  vie?: object;
+  /** Chapitre 5, partie B : naissance, visage, ce qu'il apprend (`lignee-etat.ts`). Absent tant que le joueur n'a pas fondé de famille. */
+  vie?: Vie;
   /** Le métier dont il porte le tablier : celui de son dernier vrai ouvrage. Absent : sa vocation. */
   tenue?: IdMetier;
 }
@@ -842,10 +843,10 @@ export interface Simulation {
   /** Ce que le joueur a emprunté (`prets.ts`). Absent : il n'a jamais emprunté. */
   prets?: EtatPrets;
   /**
-   * Chapitre 5, même version de sauvegarde (6) : la lignée du joueur et sa chronique (partie B), la chasse et la météo (C).
-   * Leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`).
+   * La famille du joueur et sa chronique (chapitre 5, partie B, `lignee-etat.ts`). Absente tant qu'il n'a pas commencé de cour.
    */
-  lignee?: object;
+  lignee?: EtatLignee;
+  /** La chasse et la météo (partie C) : leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`). */
   chasse?: object;
   meteo?: object;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */

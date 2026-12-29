@@ -57,3 +57,24 @@ export function jusqua(e: EtatJeu, quand: (e: EtatJeu) => boolean, max = 24 * 40
 export const familles = (e: EtatJeu): readonly S.Famille[] => e.simulation!.familles!.familles;
 /** La première famille est là, et attend la réponse. */
 export const quandIlsAttendent = (e: EtatJeu): EtatJeu => jusqua(e, (x) => familles(x).some((f) => f.etape === 'attend'));
+
+/** L'ouvrière du foyer d'essai. */
+export const ALIX = 'journalier-900';
+let foyer: EtatJeu | null = null;
+/** Le même domaine à neuf heures du matin, avec un lit pour deux, un berceau, Alix qui travaille pour toi, et de quoi manger longtemps : de quoi essayer « Ma famille ». */
+export function unFoyer(): EtatJeu {
+  if (foyer) return foyer;
+  const { e: e0, o, maison } = domaine();
+  let e: EtatJeu = { ...e0, meubles: e0.meubles.filter((m) => !(m.maisonId === maison && m.type === 'paillasse')) };
+  e = ok(M.poserMeuble(e, { type: 'grande_paillasse', point: { x: o.x + 3.1, y: o.y + 3.4 }, angle: 0 })).etat;
+  e = ok(M.poserMeuble(e, { type: 'berceau', point: { x: o.x + 6.2, y: o.y + 3 }, angle: 0 })).etat;
+  e = batiTout(e);
+  const s = e.simulation!;
+  const alix: S.Personne = {
+    id: ALIX, nom: 'Alix', statut: 'solde', vocation: 'menuisier', ordres: [], consignes: [], autonome: true, x: o.x + 12, y: o.y + 10, metiers: { menuisier: 1, paysan: 0.7 }, porte: {}, besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 0.6, regime: [], sante: 1,
+    activite: { genre: 'oisif', etape: 'faire' }, chemin: [], contrat: { salaire: 0, payeJusqua: s.pas, depuis: s.pas, abrite: s.pas },
+  };
+  const lit = e.meubles.find((m) => m.type === 'grande_paillasse')!.id;
+  e = avecSim(e, { numero: 900, personnes: [...s.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, lit } : p)), alix], stocks: [...s.stocks, { id: 'sol-900', genre: 'sol', x: o.x + 9, y: o.y + 9, contenu: { pain: 1500, planches: 60 }, baluchon: true }] });
+  return (foyer = S.avancer(e, (((33 - e.horloge.heure) % 24) + 24) % 24));
+}

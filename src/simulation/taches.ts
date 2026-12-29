@@ -1,3 +1,4 @@
+import { interditParLAge } from './ages';
 import { estFemme } from './embauche';
 import { COTE_DEPART, JOURS_ANNEE } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
@@ -280,6 +281,9 @@ export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, op
     if (file && p.ordres.length >= ORDRES_MAX) return { raison: attendsLaFin(p) };
     const o = traduire(m, p, demande);
     if ('raison' in o) return o;
+    const ouvrage = p.vie && o.cle !== undefined ? travailDe(m, o.cle) : null;
+    const jeune = ouvrage && interditParLAge(m, p, ouvrage);
+    if (jeune) return { raison: jeune };
     // Déjà demandé : il le fera à son tour.
     if (file && o.cle !== undefined && p.ordres.some((x) => x.cle === o.cle)) return p.activite.halte ? remplacer(m.sim.personnes, { ...p, activite: OISIF }) : undefined;
     const transmis = entend(m, p, ID_JOUEUR);

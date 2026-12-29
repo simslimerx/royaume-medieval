@@ -7,6 +7,7 @@ import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
 import { maisonsPrises } from './familles-union';
 import type { Personne, Plainte } from './contrat';
+import type { Vie } from './lignee-etat';
 import { ABRIS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERES, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
@@ -22,6 +23,8 @@ import { poserASol, rationsDe } from './stocks';
 import { reserver } from './designation';
 import { entrees } from './monde';
 import { rejoindreEnVisite, trouverEntree } from './visites';
+import { bouchesDesPetits } from './ages';
+import { LIT_POUR_DEUX } from './donnees/lignee';
 
 /**
  * Les ouvriers à sa solde, avant que des familles s'établissent (étape 4) : des journaliers de passage. Il en vient un quand le domaine peut
@@ -52,6 +55,15 @@ export function couchages(etat: EtatJeu): number {
   const roche = creuseDe(etat).demeures.reduce((n, d) => n + (lits.get(d.id) ?? 1), 0);
   return maisons + roche + etat.exterieurs.filter((e) => Object.hasOwn(ABRIS, e.type) && estFait(etat, e.id)).length;
 }
+/** Combien de lits il leur faut : un couple partage un lit large, un petit de trois à sept ans en demande un. */
+export function litsVoulus(m: Pick<Monde, 'sim' | 'etat'>, siens: number): number {
+  const l = m.sim.lignee;
+  if (!l) return siens;
+  const large = l.conjoint !== undefined && m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit' && MEUBLES[f.type]!.l >= LIT_POUR_DEUX && estFait(m.etat, f.id));
+  // Deux enfants de moins de douze ans dorment ensemble ; au berceau, ils n'ont pas de lit.
+  const petits = l.enfants.filter((e) => m.sim.pas - e.ne >= 3 * JOURS_ANNEE * MINUTES_JOUR).length;
+  return siens - (large ? 1 : 0) + Math.ceil(petits / 2);
+}
 export interface Attrait {
   /** Quelqu'un peut-il venir se présenter ? */
   pret: boolean;
@@ -71,9 +83,9 @@ function attraitDe(m: Monde): Attrait {
   if (!m.sim.visiteurs) return { pret: false, places: 0, vivres: 0, phrase: '' };
   const voulus = vivresVoulus(m.jour);
   const siens = m.sim.personnes.filter((p) => p.statut !== 'libre').length;
-  const places = couchages(m.etat) - siens;
+  const places = couchages(m.etat) - litsVoulus(m, siens);
   const feu = m.sim.stocks.some((s) => s.genre === 'foyer');
-  const vivres = m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0) / (siens + 1);
+  const vivres = m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0) / (siens + bouchesDesPetits(m.sim) + 1);
   const pret = places > 0 && vivres >= voulus && m.jour >= ACCUEIL.jour && m.climat.saison !== 'hiver';
   const phrase = places <= 0 ? 'Pour engager quelqu’un, il faut le loger : pose un lit de plus sous un toit, ou une hutte.'
     : vivres < voulus ? `Pour engager quelqu’un, il faut le nourrir : garde ${voulus} jours de vivres pour chacun, lui compris ; tu en as ${Math.floor(vivres)}.`
@@ -168,8 +180,8 @@ export function sEnAller(m: Monde, p: Personne, motif: string): Personne {
   return { ...reste, statut: 'libre', ordres: [], consignes: [], autonome: false, porte: {}, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, venue: { etape: 'repartir', sortie: trouverEntree(m, joueur) ?? { x: p.x, y: p.y }, depuis: m.sim.pas, motif } };
 }
 
-/** On le sait à son prénom : le métier, lui, peut changer. */
-export const estFemme = (p: Pick<Personne, 'nom'>): boolean => (NOMS_JOURNALIERES as readonly string[]).includes(p.nom);
+/** On le sait à son prénom, ou c'est écrit : le métier, lui, peut changer. */
+export const estFemme = (p: Pick<Personne, 'nom'> & { vie?: Vie | undefined }): boolean => (p.vie?.sexe ? p.vie.sexe === 'femme' : (NOMS_JOURNALIERES as readonly string[]).includes(p.nom));
 const motsDe = (p: Personne, raison: Plainte['raison']): { ouvrier: string; remede: string; depart: string } => ({ ...PLAINTES[raison], ...(estFemme(p) && PLAINTES[raison].elle) });
 const abrite = (p: Personne): boolean => p.activite.genre === 'dormir' && p.activite.etape === 'faire' && (p.activite.meubleId !== undefined || p.activite.vers !== undefined);
 /** De quoi se plaint-il ? Null : il est payé, nourri, logé et pas à bout. */
@@ -215,13 +227,13 @@ export function phrasePlainte(m: Pick<Monde, 'sim'>, p: Personne): string | null
   const f = motsDe(p, plainte.raison);
   return `${p.nom} ${f.ouvrier} et travaille mal : ${f.remede}, ou ${estFemme(p) ? 'elle' : 'il'} partira dans ${n} jour${n > 1 ? 's' : ''}.`;
 }
-/** Le nom d'un métier pour cette personne : « fileuse », « fileur ». Le personnage du joueur est un homme, quel que soit son nom. */
-export const metierPour = (x: IdMetier, p: Pick<Personne, 'id' | 'nom'>): string => {
+/** Le nom d'un métier pour cette personne : « fileuse », « fileur ». Le personnage du joueur est un homme, quel que soit son nom, sauf s'il a choisi. */
+export const metierPour = (x: IdMetier, p: Pick<Personne, 'id' | 'nom'> & { vie?: Vie | undefined }): string => {
   const { nom, elle, lui } = METIERS[x];
-  return (p.id !== ID_JOUEUR && estFemme(p) ? elle : lui) ?? nom;
+  return ((p.id !== ID_JOUEUR || p.vie?.sexe) && estFemme(p) ? elle : lui) ?? nom;
 };
 /** « Charpentier ». */
-export const metierDit = (p: Pick<Personne, 'id' | 'nom' | 'vocation'>): string => {
+export const metierDit = (p: Pick<Personne, 'id' | 'nom' | 'vocation'> & { vie?: Vie | undefined }): string => {
   const n = metierPour(p.vocation, p);
   return n.charAt(0).toUpperCase() + n.slice(1);
 };
