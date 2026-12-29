@@ -97,6 +97,7 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
     }
     case 'porter': {
       if (suivi && p.activite.genre === 'porter') return p.activite;
+      if (o.lieu) return stockDe(m, o.de)?.baluchon ? { genre: 'porter', etape: 'aller', de: o.de!, lieu: { ...o.lieu, portee: 1 }, ordre: o.id } : 'fini';
       const r = o.ressource!;
       const main = quantite(p.porte, r);
       const de = stockDe(m, o.de);

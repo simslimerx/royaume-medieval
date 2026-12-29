@@ -37,6 +37,7 @@ import { aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, en
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
+import { placeDuTas, porteUnSac } from './tas';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
 import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
@@ -526,7 +527,7 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   const g = saGrille(m, p);
   // Il vient prendre ou poser quelque chose : il reste à portée, sans quoi il reviendrait sans fin ; pas de place à côté, il se sert d'où il est.
   // Un transport de chantier, lui, se tient près de l'ouvrage (`travailDe`).
-  const sert = p.activite.etape !== 'faire' && (p.activite.genre === 'manger' || p.activite.genre === 'boire' || (p.activite.genre === 'porter' && !p.activite.cle) || p.activite.cle?.[0] === 'w' || (p.activite.cle !== undefined && estCruche(p.activite.cle)));
+  const sert = p.activite.etape !== 'faire' && (p.activite.genre === 'manger' || p.activite.genre === 'boire' || (p.activite.genre === 'porter' && !p.activite.cle && !(porteUnSac(p.activite) && p.activite.etape === 'livrer')) || p.activite.cle?.[0] === 'w' || (p.activite.cle !== undefined && estCruche(p.activite.cle)));
   const but = sert ? ouSeServir(m, p) : p.activite.cle ? travailDe(m, p.activite.cle) : p.activite.lieu;
   if (sert && !but) return p;
   for (let k = 0; k < 16; k++) {
@@ -834,6 +835,7 @@ function porter(m: Monde, p: Personne): Personne {
   const a = p.activite;
   const vide = (): Personne => ({ ...couper(m, p), activite: OISIF });
   if (a.cle?.[0] === 'c') return poserMeuble(m, p);
+  if (porteUnSac(a)) return porterLeSac(m, p);
   if (a.etape === 'aller') {
     const s = stockDe(m, a.de);
     if (!s || quantite(s.contenu, a.ressource!) <= RIEN || placeVers(m, a.vers!, a.ressource!) <= RIEN) return vide();
@@ -909,6 +911,31 @@ function porter(m: Monde, p: Personne): Personne {
 }
 /** Une minute à charger. */
 const patienter = (p: Personne): Personne => { const { reste, ...a } = p.activite; return reste! > DT ? { ...p, activite: { ...a, reste: reste! - DT } } : { ...p, activite: a }; };
+/** Va prendre le sac du départ, le porte sur l'épaule avec tout ce qu'il contient, et le pose où on l'a demandé. Le sac suit celui qui le porte : dérangé en route, il le laisse à ses pieds, et rien ne se perd. */
+function porterLeSac(m: Monde, p: Personne): Personne {
+  const a = p.activite;
+  const s = stockDe(m, a.de);
+  if (!s?.baluchon) return { ...sansOrdre(p, a.ordre), activite: OISIF, chemin: [] };
+  if (p.mene) p = detacher(m, p);
+  if (a.etape === 'aller') {
+    const r = rejoindre(m, p, abordStock(m.etat, s));
+    if (r.ou === 'impossible') return renoncer(m, p, s.id, r.motif);
+    if (r.ou === 'route') return r.p;
+    // Ce qu'il avait dans les bras reste à terre ; ses vivres de route vont dans le sac.
+    for (const [res, q] of entrees(p.porte)) {
+      const n = Math.min(q, placePour(m.etat, stockDe(m, s.id)!, res));
+      if (n > RIEN) deposer(m, stockDe(m, s.id)!, res, n);
+      poserASol(m, res, q - n, p.x, p.y, p.etage);
+    }
+    return { ...p, porte: {}, chemin: [], activite: { ...a, etape: 'livrer' } };
+  }
+  const r = rejoindre(m, p, a.lieu!);
+  const la = r.ou === 'la' ? placeDuTas(m, a.lieu!) : { x: r.p.x, y: r.p.y };
+  const { etage: _etage, ...sac } = s;
+  remplacer(m.sim.stocks, { ...sac, ...la, ...(r.ou !== 'la' && r.p.etage !== undefined && r.p.etage < -1 && { etage: r.p.etage }) });
+  if (r.ou === 'impossible') return renoncer(m, p, `${s.id}/pose`, r.motif);
+  return r.ou === 'route' ? r.p : { ...sansOrdre(r.p, a.ordre), activite: OISIF, chemin: [] };
+}
 /** Va chercher un meuble fini à l'atelier, le porte à sa place et l'y met. */
 function poserMeuble(m: Monde, p: Personne): Personne {
   const a = p.activite;

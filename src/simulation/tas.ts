@@ -7,6 +7,7 @@ import { estMeubleMural } from '../modele/muraux';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { estDebout, estFait } from './bati';
+import type { Activite, Personne } from './contrat';
 import { TAS } from './donnees/travaux';
 import { type Grille, caseLibre, coince, coutCase, coutEn, ecartAuMur, enclosDe, grilleDe, pointCase, porteProche, voieLibre } from './grille';
 import { type Monde, estVide, grille, memoireDe, mettre } from './monde';
@@ -121,11 +122,16 @@ function malPose(m: Monde, s: Vec): boolean {
   if (r === undefined) k.vus.set(cle, (r = surUnMeubleOuUnMur(m.etat, g, s, DESSUS)));
   return r;
 }
+/** Cette occupation est-elle de porter un sac ailleurs ? (Porter d'une réserve à l'autre nomme une ressource, poser un meuble a une clé.) */
+export const porteUnSac = (a: Pick<Activite, 'genre' | 'de' | 'lieu' | 'cle' | 'ressource'>): boolean => a.genre === 'porter' && a.lieu !== undefined && a.de !== undefined && a.cle === undefined && a.ressource === undefined;
+/** L'identifiant du sac qu'il a sur l'épaule. */
+export const sacPorte = (p: Pick<Personne, 'activite'>): string | undefined => (porteUnSac(p.activite) && p.activite.etape === 'livrer' ? p.activite.de : undefined);
+
 /** Un tas emmuré, ou pris sous un mur ou un objet : le voilà remis à côté, et on le dit. Posé sur un meuble, il descend à côté, sans un mot. */
 export function degagerLesTas(m: Monde): void {
   if (m.sim.seulement === 'deplacements') return;
   for (const [i, s] of m.sim.stocks.entries()) {
-    if (s.genre !== 'sol' || s.charrette || (estVide(s.contenu) && !s.baluchon)) continue;
+    if (s.genre !== 'sol' || s.charrette || (estVide(s.contenu) && !s.baluchon) || (s.baluchon && m.sim.personnes.some((p) => sacPorte(p) === s.id))) continue;
     const perdu = !tasAtteignable(m, s);
     if (!perdu && (s.etage !== undefined || !malPose(m, s))) continue;
     const dessous = s.etage === undefined ? null : caseLibre(grilleDe(m.etat, m.labours, s.etage), s);

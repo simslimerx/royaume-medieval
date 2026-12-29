@@ -134,7 +134,8 @@ function ligneOrdre(etat: EtatJeu, o: Ordre): LigneFile {
     case 'manger': return { ...base, icone: 'ble', nom: 'Manger' };
     case 'dormir': return { ...base, icone: 'lune', nom: 'Dormir' };
     case 'prevenir': return { ...base, icone: 'moi', nom: `Aller voir ${gens(etat).find((g) => g.id === o.personneId)?.nom ?? 'quelqu’un'}` };
-    case 'porter': return { ...base, icone: 'reserve', ...(o.ressource && { donne: o.ressource }), nom: `Porter : ${petit(o.ressource ? RESSOURCES[o.ressource].nom : 'ce qu’il a')}` };
+    case 'porter': if (o.lieu) return { ...base, icone: 'reserve', nom: 'Déplacer : le sac', ou: o.lieu };
+      return { ...base, icone: 'reserve', ...(o.ressource && { donne: o.ressource }), nom: `Porter : ${petit(o.ressource ? RESSOURCES[o.ressource].nom : 'ce qu’il a')}` };
     case 'travailler': return { ...base, ...autreTravail(etat, o) };
   }
 }
@@ -188,7 +189,8 @@ function refaire(etat: EtatJeu, o: Ordre): Demande | null {
   if (o.quoi) return o.lieu ? { genre: o.quoi, point: o.lieu, ...charrette } : null;
   switch (o.genre) {
     case 'travailler': return o.cle![0] === 'd' ? { genre: 'reprendre', cle: o.cle! } : o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : o.cle![0] === 'w' ? { genre: 'arroser', parcelleId: id } : o.cle === 'g:*' ? { genre: 'ranger' } : o.cle![0] === 'e' ? { genre: 'terrasser', projetId: id } : o.cle!.startsWith('x:k:') ? { genre: 'conserver', objetId: o.cle!.slice(4) } : null;
-    case 'porter': return o.ressource && o.de !== undefined ? { genre: 'porter', ressource: o.ressource, de: o.de, ...(o.vers !== undefined && { vers: o.vers }) } : null;
+    case 'porter': if (o.lieu && o.de !== undefined) return { genre: 'deplacer_sac', sacId: o.de, point: o.lieu };
+      return o.ressource && o.de !== undefined ? { genre: 'porter', ressource: o.ressource, de: o.de, ...(o.vers !== undefined && { vers: o.vers }) } : null;
     case 'aller': return o.lieu ? { genre: 'aller', vers: o.lieu } : null;
     case 'manger': return { genre: 'manger' };
     case 'dormir': return { genre: 'dormir' };

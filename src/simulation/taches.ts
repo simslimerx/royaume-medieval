@@ -12,15 +12,16 @@ import { rayonGenant } from '../modele/regles';
 import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
 import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
-import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation } from './contrat';
+import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation, Stock } from './contrat';
 import { BALUCHON, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { REPIT } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { CHAMP, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, entrees, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer, ajouterA } from './monde';
-import { placePour, prendre } from './stocks';
+import { MINUTES_JOUR, type Monde, RIEN, entrees, estVide, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer, ajouterA } from './monde';
+import { contenancePour, placePour, prendre } from './stocks';
+import { placeDuTas, sacPorte } from './tas';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
 import { recevoirCaravane } from './caravane';
 import { toutEstBati } from './ouvrages';
@@ -175,6 +176,8 @@ export type Demande =
   /** Une maison, un meuble ou un objet à bâtir : apporter les matériaux et y travailler jusqu'au bout. */
   | { genre: 'chantier'; chantierId: string }
   | { genre: 'porter'; ressource: IdRessource; de: string; vers?: string }
+  /** Le sac du départ, avec tout ce qu'il contient : le prendre sur l'épaule et le poser là, ou au plus près. */
+  | { genre: 'deplacer_sac'; sacId: string; point: Vec }
   /** La charrette : la mener là, la charger des tas de cet endroit, la décharger (dans cette réserve, à terre à cet endroit, ou sans rien dire là où chaque chose se range). */
   | { genre: 'conduire' | 'charger'; point: Vec; charretteId?: string }
   | { genre: 'decharger'; point?: Vec; vers?: string; charretteId?: string }
@@ -239,6 +242,14 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       if (d.vers !== undefined && (d.vers === d.de || !m.sim.stocks.some((x) => x.id === d.vers && placePour(m.etat, x, d.ressource) > 0))) return { raison: `On ne peut pas ranger ${AVEC_ARTICLE[d.ressource]} à cet endroit.` };
       return { genre: 'porter', ressource: d.ressource, de: d.de, ...(d.vers !== undefined && { vers: d.vers }) };
     }
+    case 'deplacer_sac': {
+      const s = m.sim.stocks.find((x) => x.id === d.sacId);
+      if (!s?.baluchon || estUneBache(s)) return { raison: 'Ce sac n’est plus là.' };
+      if (m.sim.personnes.some((q) => q.id !== p.id && (sacPorte(q) === s.id || q.ordres.some((o) => o.genre === 'porter' && o.lieu && o.de === s.id)))) return { raison: 'Quelqu’un s’en occupe déjà.' };
+      if (!Number.isFinite(d.point.x) || !Number.isFinite(d.point.y) || !coutCase(grilleDe(m.etat), Math.floor(d.point.x), Math.floor(d.point.y))) return { raison: 'On ne peut pas poser le sac à cet endroit.', zone: [d.point] };
+      const lieu = placeDuTas(m, { x: d.point.x, y: d.point.y });
+      return { genre: 'porter', de: s.id, lieu: { x: lieu.x, y: lieu.y } };
+    }
     case 'tache': {
       const t = m.sim.taches.find((x) => x.id === d.tacheId);
       if (!t) return { raison: 'Cette tâche n’existe plus.' };
@@ -251,6 +262,19 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     }
   }
 }
+/** Ce que la caravane gardait, resté à terre sous sa bâche : ce n'est pas un sac, cela ne se porte pas. */
+export const estUneBache = (s: Pick<Stock, 'id'>): boolean => s.id.startsWith('bache-');
+/** Replie le sac du départ, une fois vide, quand un vrai rangement garde les vivres. Avant, il sert encore. */
+export const retirerLeSac = (etat: EtatJeu, sacId: string): ResultatTache =>
+  commander(etat, (m) => {
+    const s = m.sim.stocks.find((x) => x.id === sacId);
+    if (!s?.baluchon || estUneBache(s)) return { raison: 'Ce sac n’est plus là.' };
+    if (m.sim.personnes.some((p) => sacPorte(p) === s.id)) return { raison: 'Il l’a sur l’épaule.' };
+    if (!estVide(s.contenu)) return { raison: 'Il n’est pas vide : sors d’abord ce qu’il contient.' };
+    if (!m.sim.stocks.some((x) => x.genre === 'reserve' && x.objetId !== m.sim.caravane?.objetId && contenancePour(m.etat, x, 'pain'))) return { raison: 'Il te faut d’abord un vrai rangement pour tes vivres.' };
+    retirer(m.sim.stocks, s.id);
+    return undefined;
+  });
 /** Les tâches qu'un ordre oublié réservait redeviennent à tout le monde. */
 function liberer(m: Monde, p: Personne, garder: readonly Ordre[] = []): void {
   for (const t of m.sim.taches.filter((x) => x.pour === p.id && !garder.some((o) => o.cle === `t:${x.id}`))) remplacer(m.sim.taches, reserver(t, undefined));

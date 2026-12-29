@@ -337,3 +337,11 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - Sans grain, les poules picorent et pondent moitié moins ; aucune bête ne meurt de négligence.
 - Le poulailler mesure 2,2 × 1,7 m, comme le croquis approuvé.
 - Défauts connus à l'envoi (vérification indépendante, rapport 20), à corriger dans un lot suivant : mangeoire plus remplie quand la tempête ouvre la clôture ; fiche de l'enclos qui coupe son texte ; portail retiré sans alerte.
+
+### Chantiers, vitesse et sac du départ (29 décembre)
+
+- Un tas ne se pose jamais sur un meuble, un mur ou une porte ; un tas d'avant posé sur un lit descend à côté, entier.
+- « Voir si les autres meubles doivent être faits de façon différente qu'avec un chantier de menuisier » : la façon se lit dans la recette (bois, bois brut, maçonnerie, pierre taillée, forge, paille, poterie, étoffe, creusement, plantation).
+- « Pourquoi bâtir et non semer » : Planter un arbre, Creuser un puits, Bâtir le reste ; la ligne du moment nomme l'ouvrage.
+- « Ajoute un x10 aussi » : vitesse ×10. La partie est la même qu'à ×1 ; dans une très grande ville, elle va seulement aussi vite que l'appareil le peut.
+- Le sac du départ se déplace, d'un seul voyage et avec TOUT ce qu'il contient (bûches et pierres comprises), et sert de réserve dans la maison même vide. Il ne se replie que vide, et quand un vrai rangement garde les vivres. La bâche de la caravane ne bouge pas.

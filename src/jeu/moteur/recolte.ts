@@ -186,7 +186,7 @@ export class Recolte {
         if (type !== undefined && type in PAR_SORTE) gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite), stock: parSorte(type, q.contenu) });
         if (type !== undefined && type !== 'ratelier_outils' && MEUBLES[type]?.categorie === 'reserve') gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite) });
       }
-      if (q.genre !== 'sol') continue;
+      if (q.genre !== 'sol' || q.porte) continue;
       const ici = q.etage !== undefined && { etage: q.etage };
       const graine = graineTexte(q.id) % 7;
       const base = { type: '', modele: 0, graine, angle: 0, echelle: 1, vers: 0, fin: 0 };

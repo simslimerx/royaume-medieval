@@ -11,6 +11,7 @@ import { MEUBLES } from '../../donnees/meubles';
 import { type Offre, nomCulture, offresVivres } from './vivres';
 import type { Travail } from './outils/pinceau';
 import { beteSous, demandePointee, ouEstBete } from './betes';
+import { ouEstLeSac, sacSous } from './sac';
 import { creuxSous } from './creux';
 import { preSous, vueEnclos } from './elevage';
 import { SEUIL_GLISSER } from './gestes';
@@ -235,6 +236,8 @@ export class Recolte {
     if (autre) return permis({ personneId: autre.id });
     const attelee = montre ? null : beteSous(etat, p);
     if (attelee) return attelee;
+    const sac = montre ? null : sacSous(etat, p, s.camera.metres(PORTEE / 2));
+    if (sac) return sac;
     const pose = colletSous(etat, p);
     if (pose) return { point: { x: pose.x, y: pose.y } };
     const c0 = caravane(etat);
@@ -325,7 +328,7 @@ export class Recolte {
   }
   /** Ces lignes-là se voient toutes seules : rien à confirmer. */
   muette(id: string): boolean {
-    return PAGES.has(id) || id.startsWith('semer-') || id === 'toit' || id === 'maison' || id === 'lit' || id === 'ici' || id === 'montrer' || id === 'conduire' || id === 'charger-la' || id === 'bete-attacher' || id.startsWith('pinceau-') || (id.startsWith('roche-') && id !== 'roche-prospecter');
+    return PAGES.has(id) || id.startsWith('semer-') || id === 'toit' || id === 'maison' || id === 'lit' || id === 'ici' || id === 'montrer' || id === 'conduire' || id === 'charger-la' || id === 'sac-deplacer' || id === 'bete-attacher' || id.startsWith('pinceau-') || (id.startsWith('roche-') && id !== 'roche-prospecter');
   }
   /** Ce que montre la petite carte ; null si la chose n'est plus là. */
   lire(): Fiche | null {
@@ -367,7 +370,7 @@ export class Recolte {
     else if (l.geste === 'semer' && l.culture && c0 && 'semer' in c0) this.choisirCulture(l.culture, c0.semer);
     else if (l.geste === 'terre') this.s.prendreTerre(id === 'pinceau-remblayer' ? 'remblayer' : id === 'pinceau-pre' || id === 'semer-pre' ? 'pre' : 'creuser');
     else if (l.geste === 'roche') this.s.prendreTerre(id === 'roche-galerie' ? 'galerie' : id === 'roche-carriere' ? 'carriere' : 'salle');
-    else if (l.geste === 'pointer' && c0 && ('beteId' in c0 || 'charretteId' in c0 || 'caravane' in c0)) {
+    else if (l.geste === 'pointer' && c0 && ('beteId' in c0 || 'charretteId' in c0 || 'caravane' in c0 || 'sacId' in c0)) {
       const d = demandePointee(id, c0);
       if (d) this.pointage = d;
       this.s.ouvrir(null);
@@ -510,6 +513,10 @@ export class Recolte {
       return k ? [[{ x: k.x + x0, y: k.y + y0 }, { x: k.x + x1, y: k.y + y0 }, { x: k.x + x1, y: k.y + y1 }, { x: k.x + x0, y: k.y + y1 }]] : [];
     }
     if ('roche' in c) return [rond(c.roche.x, c.roche.y, 0.8)];
+    if ('sacId' in c) {
+      const q = ouEstLeSac(etat, c.sacId);
+      return q ? [rond(q.x, q.y, 0.7)] : [];
+    }
     if ('beteId' in c || 'charretteId' in c) {
       const q = ouEstBete(etat, c);
       return q ? [rond(q.x, q.y, 'beteId' in c ? 0.9 : 1.5)] : [];

@@ -3,6 +3,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { RESSOURCES } from '../donnees/ressources';
 import type { Masque, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
+import { porteUnSac } from './tas';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { relireLegendes } from './legendes';
 import { relireOutils } from './outils-etat';
@@ -105,14 +106,14 @@ function activite(v: unknown): Activite {
     ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(t('ordre') && { ordre: t('ordre')! }), ...(v['genre'] === 'conduire' && { quoi: parmi(v['quoi'], CONDUITES, 'conduire') }), ...(v['attele'] === 'non' ? { attele: 'non' as const } : atteleLu(v['attele'])), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }),
   } satisfies Activite;
   // Une occupation à laquelle il manque l'essentiel : la personne en choisira une autre.
-  const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de))) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
+  const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de)) || porteUnSac(a)) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
   return bonne ? a : rien;
 }
 
 function ordre(b: Brut, id: string): Ordre | null {
   const genre = parmi(b['genre'], ['aller', 'travailler', 'porter', 'manger', 'dormir', 'prevenir'] as const, 'aller');
   const [lieu, cle, ressource, de, vers, donnePar, personneId] = [b['lieu'], texte(b['cle']), texte(b['ressource']), texte(b['de']), texte(b['vers']), texte(b['donnePar']), texte(b['personneId'])];
-  if (!donnePar || (genre === 'aller' && !point(lieu)) || (genre === 'travailler' && !cle) || (genre === 'prevenir' && !personneId) || (genre === 'porter' && (!de || !ressource || !Object.hasOwn(RESSOURCES, ressource)))) return null;
+  if (!donnePar || (genre === 'aller' && !point(lieu)) || (genre === 'travailler' && !cle) || (genre === 'prevenir' && !personneId) || (genre === 'porter' && (!de || (ressource ? !Object.hasOwn(RESSOURCES, ressource) : !point(lieu))))) return null;
   return {
     id, donnePar, transmis: b['transmis'] !== false, ...(b['remplace'] === true && { remplace: true as const }), ...(b['presse'] === true && { presse: true as const }), genre, ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y } }), ...(b['quoi'] !== undefined && { quoi: parmi(b['quoi'], CONDUITES, 'conduire') }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }), ...(cle && { cle }),
     ...(PHASES.includes(b['phase'] as PhaseParcelle) && { phase: b['phase'] as PhaseParcelle }), ...(ressource && { ressource: ressource as keyof typeof RESSOURCES }), ...(de && { de }), ...(vers && { vers }), ...(personneId && { personneId }),

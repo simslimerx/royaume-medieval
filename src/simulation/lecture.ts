@@ -22,6 +22,7 @@ import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueE
 import { faitDuTravail, nomEtape } from './libelles';
 import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
+import { porteUnSac, sacPorte } from './tas';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
@@ -136,7 +137,8 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'boire': return enRoute ? 'Va boire' : 'Boit';
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'souffler': return 'Reprend son souffle';
-    case 'porter': return t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve';
+    case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
+      return t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve';
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
@@ -454,6 +456,8 @@ export interface VueStock {
   /** Absent pour un tas à terre. */
   capacite?: number;
   baluchon?: true;
+  /** Quelqu'un l'a sur l'épaule : il se voit sur lui, et non à terre. */
+  porte?: true;
   /** −2 à −5. Absent : à la surface, ou au premier étage. */
   etage?: number;
 }
@@ -463,7 +467,7 @@ export const stocks = parEtat((etat: EtatJeu): readonly VueStock[] => {
   // Le chargement de la charrette se lit et se dessine avec elle (`attelage`).
   return (m?.sim.stocks ?? []).filter((s) => !s.charrette).map((s) => {
     const k = c!.get(s.id);
-    return { ...s, occupe: total(s.contenu), ...(k && { capacite: capaciteDe(k.type)!.quantite }), ...(s.baluchon && { capacite: SAC }) };
+    return { ...s, occupe: total(s.contenu), ...(k && { capacite: capaciteDe(k.type)!.quantite }), ...(s.baluchon && { capacite: SAC }), ...(s.baluchon && m!.sim.personnes.some((p) => sacPorte(p) === s.id) && { porte: true as const }) };
   });
 });
 /** Contenu d'un meuble ou d'un objet du dehors, ou null s'il ne garde rien. */

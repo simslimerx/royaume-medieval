@@ -22,6 +22,7 @@ import { gesteDessine } from './postes';
 import { depasse } from './enjamber';
 import { type Grille, coutEn, ecartAuMur, gueEn, surGlace } from './grille';
 import { type Monde, entrees, froideur } from './monde';
+import { sacPorte } from './tas';
 import { eauLaPlusProche } from './terre';
 
 /** De la simulation au dessin : qui dessiner, dans quelle pose, à quel moment du geste (`dessinerPersonne`, `src/rendu/personnages`). */
@@ -157,7 +158,7 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
 /** Qui remplit une cruche porte aussi son seau. */
 const CRUCHE = 'd:soif/cruche/';
 /** Le seau de qui arrose, sur le trajet : vide jusqu'à la rive, plein au retour. */
-export const seauDe = (p: Personne): Objet | undefined => (p.activite.genre === 'travailler' && p.activite.cle?.startsWith(CRUCHE) ? ((p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide') : p.activite.genre !== 'travailler' || (p.activite.cle?.[0] !== 'w' && p.activite.cle?.[0] !== 'r') ? undefined : p.activite.cle[0] === 'r' || (p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide');
+export const seauDe = (p: Personne): Objet | undefined => (sacPorte(p) !== undefined ? 'baluchon' : p.activite.genre === 'travailler' && p.activite.cle?.startsWith(CRUCHE) ? ((p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide') : p.activite.genre !== 'travailler' || (p.activite.cle?.[0] !== 'w' && p.activite.cle?.[0] !== 'r') ? undefined : p.activite.cle[0] === 'r' || (p.activite.reste ?? 0) > 1e-6 ? 'seau' : 'seau_vide');
 /** Il boit : tourné vers l'eau, à genoux à la rive, debout au puits. Null : il ne boit pas, ou n'a pas à se tourner. */
 function boitA(etat: EtatJeu, p: Personne, pose: PoseDessin, ou: Vec): { pose: PoseDessin; angle?: number } | null {
   const { genre, etape, de, lieu } = p.activite;

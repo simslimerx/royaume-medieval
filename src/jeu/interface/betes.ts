@@ -73,8 +73,9 @@ export function ligneCaravane(etat: EtatJeu): LigneFiche[] {
   return [a.refusCharrette ? { ...l, sorte: 'refusee', detail: a.refusCharrette, court: 'Pas encore' } : { ...l, sorte: 'proposee', geste: 'pointer', detail: 'Touche ensuite l’endroit. Ce qu’elle garde au sec restera ici, sous sa bâche.' }];
 }
 /** La demande derrière « touche l'endroit ». */
-export function demandePointee(id: string, c: { beteId: string } | { charretteId: string } | { caravane: true }): { texte: string; dit: string; faire(etat: EtatJeu, p: Vec): ReturnType<typeof placerPiquet> } | null {
+export function demandePointee(id: string, c: { beteId: string } | { charretteId: string } | { sacId: string } | { caravane: true }): { texte: string; dit: string; faire(etat: EtatJeu, p: Vec): ReturnType<typeof placerPiquet> } | null {
   if ('beteId' in c) return { texte: 'Touche l’endroit où l’attacher.', dit: 'Son piquet est changé.', faire: (e, p) => placerPiquet(e, c.beteId, p) };
+  if ('sacId' in c) return { texte: 'Touche l’endroit où poser le sac.', dit: 'Il y porte le sac.', faire: (e, p) => ordonner(e, ID_JOUEUR, { genre: 'deplacer_sac', sacId: c.sacId, point: p }) };
   const genre = id === 'conduire' ? 'conduire' as const : 'charger' as const;
   return { texte: genre === 'conduire' ? 'Touche l’endroit où conduire la charrette.' : 'Touche un tas, ton sac ou une réserve.', dit: 'Ton personnage s’en charge.', faire: (e, p) => ordonner(e, ID_JOUEUR, { genre, point: p, ...('charretteId' in c && { charretteId: c.charretteId }) }) };
 }
