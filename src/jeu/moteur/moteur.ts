@@ -814,7 +814,11 @@ export class MoteurGl implements MoteurJeu {
       const coin = pleut || this.blocsMontres || this.ombresPretes ? null : this.coinDesGens(camera, (this.flammesNeuves = this.vivant && (this.nuit > 0 || this.lampesVues().length > 0) && t - this.flammesA >= CADENCE_REPOS.vivant - 8));
       this.peindreGens(coin && this.versMonde(coin, camera));
       this.preparerDevants();
-      if (coin) this.composerAutour(coin, vu, affichage, t);
+      if (coin && !coin.length) {
+        if (this.flammesNeuves) this.flammesA = t;
+        this.flammesNeuves = false;
+      }
+      else if (coin) this.composerAutour(coin, vu, affichage, t);
       else this.afficherEcran(envVu, vu, t);
       this.rendreDoubles();
       if (foule) foule.anime = false;
@@ -1599,6 +1603,11 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Refait la scène, puis salit les blocs aux seuls endroits où quelque chose a changé. */
+  /**
+   * Dernière image composée. La brume et la carte ancienne ne sont relues qu'en composant l'écran, après la scène : sans cela, la mémoire trop pleine jetait
+   * leurs tuiles encore à l'écran, les redemandait aussitôt, et chaque retour faisait tout redessiner.
+   */
+  private affichee = 0;
   private monter(etat: EtatJeu, affichage: Affichage, env: Env, dt: number, t: number): void {
     this.chantier.nouvelleListe();
     this.manque = this.remuant = this.fondu = this.toitAttend = false;
@@ -1640,7 +1649,7 @@ export class MoteurGl implements MoteurJeu {
     this.comparer(avant, s, etat);
     // Des images lointaines sont parties : la scène suivante se rabattra sur leur image de base.
     // Le temps de passer à une autre saison, il faut les images des deux : on dépasse un peu, sinon les unes chassent les autres sans fin.
-    if ((!(monde?.saisons.presse || monde?.saisons.bascule) || this.images.poids > this.images.plafond * 1.35) && this.images.evincer(this.image) && s.collages.some((c) => c.a.morte || c.b.morte)) this.aRefaire = true;
+    if ((!(monde?.saisons.presse || monde?.saisons.bascule) || this.images.poids > this.images.plafond * 1.35) && this.images.evincer(Math.min(this.image, this.affichee)) && s.collages.some((c) => c.a.morte || c.b.morte)) this.aRefaire = true;
     this.fiches.evincer(this.image);
     this.fichesJetees.vider(new Set(s.ombres.flatMap((o) => (o.a.f2 ? [o.a.f, o.a.f2] : [o.a.f]))));
     const montrees = new Set<Image>();
@@ -3376,7 +3385,7 @@ export class MoteurGl implements MoteurJeu {
 
   /**
    * Quand seuls des gens ont bougé, les rectangles de l'écran (px, depuis le bas) où recomposer : leurs places d'avant et de
-   * maintenant. Null s'il faut tout refaire. La nuit, leur lueur s'y ajoute, là où la carte de lumière la montre encore et là où elle sera.
+   * maintenant. Null s'il faut tout refaire, vide s'il n'y a rien à refaire. La nuit, leur lueur s'y ajoute, là où la carte de lumière la montre encore et là où elle sera.
    */
   private coinDesGens(camera: Camera, flammes = false): Coin[] | null {
     const { compose: c, monde, foule, canvas } = this;
@@ -3387,7 +3396,8 @@ export class MoteurGl implements MoteurJeu {
     const brillent = nuit && flammes ? this.eclairee!.portees.filter((_, i) => this.eclairee!.lumieres[i]!.l.scintille) : [];
     const lampes = flammes ? this.lampesVues().map((l) => ({ x0: l.x - LUEUR_LAMPE, y0: l.y - LUEUR_LAMPE, x1: l.x + LUEUR_LAMPE, y1: l.y + LUEUR_LAMPE })) : [];
     const zones = [...brillent, ...lampes, ...this.zonesMontrees, ...this.signesChanges(camera), ...this.placesChangees(foule?.vus ?? []), ...(nuit ? [...this.carte!.places, ...(foule?.vus ?? []).flatMap((v) => (v.aura ? [porteeDe(lueurAura(v.aura))] : []))] : [])];
-    if (!zones.length) return null;
+    // Personne n'a bougé d'un point : l'image en place est encore la bonne.
+    if (!zones.length) return [];
     const k = camera.echelle * this.ratio;
     const borner = (v: number, max: number): number => Math.max(0, Math.min(max, v));
     // Sur une grille de l'écran : des rectangles serrés autour de chacun, qui ne se recouvrent jamais.
@@ -3407,7 +3417,7 @@ export class MoteurGl implements MoteurJeu {
       }
     }
     // Des gens partout : le découpage n'apporterait plus rien.
-    if (!n || n > 0.65 * nx * ny) return null;
+    if (n > 0.65 * nx * ny) return null;
     const coins: Coin[] = [];
     let dessus = new Map<string, Coin>();
     for (let j = 0; j < ny; j++) {
@@ -4269,6 +4279,7 @@ export class MoteurGl implements MoteurJeu {
 
   /** Pose les blocs à l'écran, sous la lumière du moment. */
   private afficherEcran(env: Env, etat: EtatJeu, t: number): void {
+    this.affichee = this.image;
     const { gl, outils, zone } = this;
     const L = this.canvas.width;
     const H = this.canvas.height;

@@ -6,7 +6,8 @@
  *   … --profil            les fonctions les plus lourdes du fil principal
  *   … --photos=dossier    une image par ville et par vue, jeu en pause et à la même heure : pour comparer deux versions du dessin
  *   … --contre=../avant   mesure aussi le code d'une autre copie du dépôt, avec les mêmes villes, tour à tour ; --dossier : elle seule
- *   … --ciels=pluie,neige la même ville sous la pluie et la neige ; --heure=20 : le soir ; --depot=1 : dix aires de dépôt pleines en plus
+ *   … --ciels=pluie,neige la même ville sous la pluie et la neige ; --heure=20 : le soir ; --depot=1 : des aires de dépôt pleines en plus
+ *   … --memoire=4         la mémoire d'un téléphone ordinaire (Go) : le jeu y garde bien moins d'images
  * `35-sans` : la ville de 35 familles, dont on ne montre pas les gens (les maisons et les jardins restent). `0` : le même pays, sans rien des familles.
  *   … --fidele            l'écran refait par morceaux doit être, au point près, celui que l'on aurait refait en entier (code de sortie 1 sinon)
  * Le navigateur d'essai imite la carte graphique avec le processeur : seuls les écarts entre deux cas comptent, jamais les images par seconde d'un vrai téléphone.
@@ -98,6 +99,7 @@ async function ouvrir(q) {
     window.lente = true;
     window.geler = (g) => { gele = g; if (!g) { const l = file; file = []; l.forEach((f) => vrai(f)); } };
   });
+  if (options.memoire) await page.addInitScript((x) => Object.defineProperty(navigator, 'deviceMemory', { get: () => x }), Number(options.memoire));
   await page.goto(`${q.version.serveur.resolvedUrls.local[0]}jeu.html`);
   await page.waitForSelector('.accueil[data-lu="oui"]', { timeout: 60000 });
   await page.locator('.entree').filter({ has: page.locator('b', { hasText: 'Reprendre une partie copiée' }) }).first().click();
@@ -269,7 +271,7 @@ async function villes() {
   const h = createHash('sha1');
   const lire = (d) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); if (statSync(p).isDirectory()) lire(p); else if (p.endsWith('.ts')) h.update(readFileSync(p)); } };
   for (const d of ['src/simulation', 'src/modele', 'src/carte', 'src/donnees']) lire(d);
-  for (const f of ['village', 'domaine', 'ferme', 'ciel']) h.update(readFileSync(`src/jeu/banc/${f}.ts`));
+  for (const f of ['village', 'domaine', 'ferme', 'ciel', 'entrepots']) h.update(readFileSync(`src/jeu/banc/${f}.ts`));
   h.update(villes.toString());
   const cache = join('node_modules/.cache/fluidite', h.digest('hex').slice(0, 16));
   mkdirSync(cache, { recursive: true });
@@ -278,7 +280,7 @@ async function villes() {
   const fichier = (cle) => join(cache, `${cle.replaceAll('/', '-')}.json`);
   if (existsSync(fichier('pre')) && cles.every((k) => existsSync(fichier(k)))) return { pre: JSON.parse(readFileSync(fichier('pre'), 'utf8')), textes: Object.fromEntries(cles.map((k) => [k, readFileSync(fichier(k), 'utf8')])) };
   const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
-  const [M, c, S, D, V, F, C, Ciel] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/domaine.ts', '/src/jeu/banc/village.ts', '/src/jeu/banc/ferme.ts', '/src/simulation/meteo-ciel.ts', '/src/jeu/banc/ciel.ts'].map((x) => v.ssrLoadModule(x)));
+  const [M, c, D, V, F, E, Ciel] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/domaine.ts', '/src/jeu/banc/village.ts', '/src/jeu/banc/ferme.ts', '/src/jeu/banc/entrepots.ts', '/src/jeu/banc/ciel.ts'].map((x) => v.ssrLoadModule(x)));
   M.brancherCarte(c.generateur, c.climatPour);
   const { pre } = D.domaine();
   const res = {};
@@ -287,7 +289,19 @@ async function villes() {
     let e = V.uneVille(village, 35);
     for (let i = 0; i < 40; i++) e = F.engager(e, ['paysan', 'bucheron', 'macon', 'menuisier'][i % 4], { x: pre.x + 3 + (i % 8) * 4, y: pre.y + 11 + Math.floor(i / 8) * 3 }, `ouvrier-${i}`);
     e = F.donner(F.donner(e, 'pain', 400, { x: pre.x + 14, y: pre.y + 20.5 }), 'bois', 200, { x: pre.x + 16, y: pre.y + 20.5 });
-    if (depot) for (let k = 0; k < 10; k++) for (const [i, r] of ['bois', 'pierre', 'planche', 'paille'].entries()) e = F.donner(e, r, 60, { x: pre.x + 2 + k * 2.4, y: pre.y + 24 + i * 1.6 });
+    if (depot) {
+      const siennes = [];
+      for (let y = pre.y + 21; y < pre.y + 60 && siennes.length < 10; y += 3) for (let x = pre.x + 2; x < pre.x + 31 && siennes.length < 10; x += 3) {
+        const avant = new Set(e.exterieurs.map((q) => q.id));
+        const r = M.poserExterieur(e, { type: 'aire_depot', point: { x, y } });
+        if (!r.ok) continue;
+        e = r.etat;
+        siennes.push(e.exterieurs.find((q) => !avant.has(q.id)).id);
+      }
+      e = F.batiTout(e);
+      for (const id of siennes) for (const r of ['bois', 'pierre', 'planches', 'paille', 'ble', 'legumes', 'argile', 'charbon', 'briques', 'laine']) e = E.garnir(e, id, r, 40);
+      console.log(`${siennes.length} aires de dépôt, ${e.simulation.stocks.filter((x) => siennes.includes(x.objetId)).length} pleines`);
+    }
     // Les plus proches du pré restent : la même ville, moins peuplée.
     const l = [...D.familles(e)].sort((a, b) => Math.hypot(a.maison.x - pre.x, a.maison.y - pre.y) - Math.hypot(b.maison.x - pre.x, b.maison.y - pre.y)).slice(0, Number(n));
     const gardees = new Set(l.map((f) => f.id));
@@ -301,7 +315,6 @@ async function villes() {
         const jour = Ciel.jourDe((x, j) => x.temps === ciel && x.debut < 13 && x.fin > 16 && x.force >= 0.5, graine);
         q = V.decaler(e, jour - Math.floor(e.horloge.jour));
         q = { ...q, simulation: { ...q.simulation, meteo: { ...q.simulation.meteo, depuis: 0 } } };
-        void C;
       }
       res[`${n}/${ciel}/${depot}`] = JSON.stringify({ nom: 'La ville', partie: M.serialiser(q) });
     }
