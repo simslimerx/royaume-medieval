@@ -3144,7 +3144,7 @@ async function champ(vue) {
   const centre = { x: x0 + 5, y: y0 + 4 };
   await autour(centre, 9);
   for (const y of [1, 4, 7]) await o.peindre({ x: x0 + 1, y: y0 + y }, { x: x0 + 9, y: y0 + y });
-  verifier(/nourrit \d+ jours? · \d+ graines?, tu en as/.test(await o.bandeau()), `ce que le champ donnera (${await o.bandeau()})`);
+  verifier(/environ \d+ paniers? .* · nourrit \d+\sjours?(\set\sdemi)? · \d+ graines?, tu en as/.test(await o.bandeau()), `ce que le champ donnera (${await o.bandeau()})`);
   await photo('trace');
   await t.bouton('Valider', '.outils');
   verifier((await t.etat()).simulation.parcelles.length === 1, 'le champ est créé');
@@ -5229,6 +5229,30 @@ async function alertes(vue) {
   await attendre(null);
   await vivres(0);
   await attendre('Il n’y a plus rien');
+  // Un seul panneau à la fois, et les annonces repliées à côté, jamais dessous.
+  if (vue === 'portrait') await page.setViewportSize({ width: 360, height: 740 });
+  await o.attendre(500);
+  const panneaux = () => lire(() => {
+    const vus = (l) => l.flatMap((x) => [...document.querySelectorAll(x)]).filter((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && +getComputedStyle(e).opacity > 0.05);
+    const ouverts = vus(['.roulette', '.carte-file']);
+    const annonces = vus(['.messages-vie > *', '.annonces > .bulle.visible']);
+    return { ouverts: ouverts.map((e) => e.className.split(' ')[0]), trace: annonces.some((e) => e.matches('.trace-alerte')), dessous: ouverts.flatMap((e) => { const a = e.getBoundingClientRect(); return annonces.filter((x) => { const b = x.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((x) => x.className); }) };
+  });
+  await taper(o, '.vie');
+  await o.attendre(700);
+  let p = await panneaux();
+  verifier(p.ouverts.join() === 'carte-file' && p.trace && !p.dessous.length, `« Ce que je fais », et les annonces repliées (${JSON.stringify(p)})`);
+  await photo('ce-que-je-fais');
+  for (const part of [0.2, 0.5, 0.8]) {
+    await lire((x) => { const { session: s } = window.jeu; const q = s.promeneur.ou(); s.recolte.derouler({ caravane: true }, q, { x: innerWidth * x, y: innerHeight * 0.3 }, false); }, part);
+    await o.attendre(500);
+    p = await panneaux();
+    verifier(p.ouverts.join() === 'roulette' && !p.dessous.length, `le petit menu seul (${part}, ${JSON.stringify(p)})`);
+  }
+  await photo('petit-menu');
+  if (p.trace) await taper(o, '.trace-alerte'); else await lire(() => window.jeu.session.roulette.fermer());
+  await attendre('Il n’y a plus rien');
+  verifier(!(await panneaux()).ouverts.length, 'la pastille referme le panneau et remontre l’alerte');
   await o.contexte.close();
   console.log(`Une alerte s’écarte, et revient au cran suivant (${vue}).`);
 }
