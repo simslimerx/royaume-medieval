@@ -310,6 +310,11 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   peau_bete: { materiaux: { peaux: 3, sel: 1 }, jours: 1, metier: 'tanneur' },
   vase_fleurs: { materiaux: { poterie: 2, graines_plants: 3 }, jours: 0.75, metier: 'jardinier' },
   trophee_chasse: { materiaux: { peaux: 2, planches: 3, clous: 1 }, jours: 2.5, metier: 'tanneur' },
+  // Les trophées de la chasse : personne ne les fait, la recette ne dit que ce qu'ils valent.
+  bois_cerf: { materiaux: { peaux: 1, planches: 2, clous: 1 }, jours: 1.5, metier: 'tanneur' },
+  hure_sanglier: { materiaux: { peaux: 2, planches: 2, clous: 1 }, jours: 2, metier: 'tanneur' },
+  peau_loup: { materiaux: { fourrures: 2, sel: 1 }, jours: 1, metier: 'tanneur' },
+  peau_ours: { materiaux: { fourrures: 3, sel: 2 }, jours: 1.5, metier: 'tanneur' },
   cage_oiseau: { materiaux: { cuivre: 2, planches: 2, osier: 2 }, jours: 1.5, metier: 'forgeron' },
   instrument: { materiaux: { planches: 4, tissu: 1, plumes: 1, cire: 1 }, jours: 7, metier: 'menuisier' },
   // Une glace étamée. Au-delà, les objets de décor qui ont un vrai bâti de bois s'améliorent comme les autres meubles.

@@ -11,7 +11,7 @@ export const NE_TOURNE_PAS = 'Cet objet est accroché au mur : il ne tourne pas.
  * Meubles accrochés, en attendant un champ `mural` dans leur fiche (`true`, ou la liste des modèles concernés).
  * La fiche l'emporte dès qu'elle le porte.
  */
-const MURAUX: Readonly<Record<string, true | readonly number[]>> = { trophee_chasse: true, torche: [1] };
+const MURAUX: Readonly<Record<string, true | readonly number[]>> = { trophee_chasse: true, bois_cerf: true, hure_sanglier: true, torche: [1] };
 
 export function estMeubleMural(m: Pick<MeublePose, 'type' | 'modele'>): boolean {
   const v = (MEUBLES[m.type] as { mural?: boolean | readonly number[] } | undefined)?.mural ?? MURAUX[m.type] ?? false;

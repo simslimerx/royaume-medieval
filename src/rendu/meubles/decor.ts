@@ -123,8 +123,10 @@ export function peauBete(p: Plan): ObjetScene[] {
   const demi = v([[-a * 0.7, -b * 0.2], [-a * 0.56, -b * 0.46], [-a * 0.66, -b * 0.92], [-a * 0.42, -b * 0.96], [-a * 0.24, -b * 0.58], [a * 0.16, -b * 0.55], [a * 0.42, -b * 0.66], [a * 0.62, -b * 0.96], [a * 0.8, -b * 0.8], [a * 0.68, -b * 0.42], [a * 0.72, -b * 0.13], [a * 0.96, -b * 0.05]]);
   const haut = courbe(demi, 6);
   const nu = [...haut, ...haut.map((q) => ({ x: q.x, y: -q.y })).reverse()];
-  const teinte = p.nuance(['#efe4cb', '#f3ebdc', '#7a5236'][modele]!, 1, 0.05);
-  const forme = modele === 0 ? contourDentele(nu, 0.022, graine, 0.055) : modele === 2 ? contourDentele(nu, 0.014, graine, 0.035) : onduler(nu, 0.01, graine);
+  const teinte = p.nuance(['#efe4cb', '#f3ebdc', '#7a5236', '#8b8378'][modele]!, 1, 0.05);
+  // L'ours et le loup : long poil couché. Le loup est gris, l'échine sombre, le museau fin et les oreilles pointues.
+  const poilu = modele >= 2;
+  const forme = modele === 0 ? contourDentele(nu, 0.022, graine, 0.055) : poilu ? contourDentele(nu, 0.014, graine, 0.035) : onduler(nu, 0.01, graine);
   return [{
     couche: 'tapis',
     dessiner(ctx) {
@@ -153,15 +155,15 @@ export function peauBete(p: Plan): ObjetScene[] {
           ctx.strokeStyle = c;
           ctx.lineWidth = 0.009;
           ctx.beginPath();
-          for (let i = 0; i < (modele === 2 ? 330 : 150); i++) {
+          for (let i = 0; i < (poilu ? 330 : 150); i++) {
             const [x, y] = [(hacher(graine, i, k) - 0.5) * l, (hacher(graine, i, k + 1) - 0.5) * h];
-            const t = modele === 2 ? 0.05 : 0.03;
+            const t = poilu ? 0.05 : 0.03;
             ctx.moveTo(x, y);
             ctx.lineTo(x + t * 0.7, y + Math.sign(y) * t * 0.6);
           }
           ctx.stroke();
         }
-        if (modele === 2) for (const w of [0.09, 0.045]) filet(ctx, v([[-a * 0.6, 0], [a * 0.75, 0]]), alpha(assombrir(teinte, 0.6), 0.22), w);
+        if (poilu) for (const w of modele === 3 ? [0.2, 0.13, 0.06] : [0.09, 0.045]) filet(ctx, v([[-a * 0.6, 0], [a * 0.75, 0]]), alpha(assombrir(teinte, 0.6), 0.22), w);
       }
       ombreInterne(ctx, forme, 0.1, 0.26);
       ctx.restore();
@@ -172,7 +174,7 @@ export function peauBete(p: Plan): ObjetScene[] {
       const cx = -a * 0.76;
       const poil = modele === 0 ? '#5a4a44' : modele === 1 ? '#7a4630' : teinte;
       for (const s of [-1, 1]) {
-        const o = ovale(cx + 0.07, s * 0.115, modele === 2 ? 0.042 : 0.03, modele === 2 ? 0.042 : 0.062, graine, 0.03, s * 0.5, 18);
+        const o = modele === 3 ? v([[cx + 0.03, s * 0.06], [cx + 0.15, s * 0.165], [cx + 0.115, s * 0.05]]) : ovale(cx + 0.07, s * 0.115, modele === 2 ? 0.042 : 0.03, modele === 2 ? 0.042 : 0.062, graine, 0.03, s * 0.5, 18);
         remplir(ctx, o, poil);
         filet(ctx, o, PALETTE.encre, 0.017, true);
         remplir(ctx, ovale(cx + 0.066, s * 0.115, 0.018, 0.024, 1, 0, s * 0.5, 12), '#c99884');
@@ -275,12 +277,19 @@ export function cageOiseau(p: Plan) {
   })];
 }
 
+/** Les peaux rapportées de la chasse, à étendre par terre : le loup et l'ours. */
+export const peauLoup = (p: Plan): ObjetScene[] => peauBete({ ...p, modele: 3 });
+export const peauOurs = (p: Plan): ObjetScene[] => peauBete({ ...p, modele: 2 });
+/** Les bois du cerf sur leur écusson, sans la tête ; et la hure du sanglier. */
+export const boisDeCerf = (p: Plan) => tropheeChasse({ ...p, modele: 3 });
+export const hureDeSanglier = (p: Plan) => tropheeChasse({ ...p, modele: 1 });
+
 /** Trophée de chasse : écusson au mur, tête empaillée tournée vers la pièce. */
 export function tropheeChasse(p: Plan) {
   const { h, modele, graine } = p;
   const y0 = -h / 2;
   const bois = p.nuance('#7a4b2d', 1, 0.08);
-  const poil = p.nuance(['#a06a3f', '#5b4a42', '#b59a72'][modele]!, 2, 0.06);
+  const poil = p.nuance(['#a06a3f', '#5b4a42', '#b59a72', '#e2d2ae'][modele]!, 2, 0.06);
   const masse = rectangleArrondi(0, y0 + h * 0.36, 0.34, h * 0.7, 0.1);
   const tete = (ctx: Ctx): void => peindreTete(ctx, modele, y0, poil, graine);
   if (p.decroche) {
@@ -326,6 +335,19 @@ function peindreTete(ctx: Ctx, modele: number, y0: number, poil: string, graine:
       filet(ctx, q.map((t) => ({ x: t.x - w * 0.15, y: t.y - w * 0.18 })), alpha('#fff4d6', 0.55), w * 0.25);
     }
   };
+  if (modele === 3) {
+    // Rien que l'os du front, et les grands bois qui en partent.
+    const front = symetrique([[0, y0 + 0.13], [0.05, y0 + 0.15], [0.058, y0 + 0.21], [0.03, y0 + 0.27], [0, y0 + 0.285]]);
+    ombreContact(ctx, front, 0.04, 0.5);
+    const [b, w] = ['#d8b98a', 0.024];
+    for (const q of [[[0.13, y0 + 0.17], [0.15, y0 + 0.33]], [[0.23, y0 + 0.13], [0.26, y0 + 0.3]], [[0.33, y0 + 0.13], [0.36, y0 + 0.28]], [[0.36, y0 + 0.13], [0.43, y0 + 0.18]]] as const) os(q, w, b);
+    os([[0.03, y0 + 0.2], [0.1, y0 + 0.155], [0.23, y0 + 0.11], [0.36, y0 + 0.13], [0.425, y0 + 0.065]], 0.036, b);
+    remplir(ctx, front, poil);
+    bomber(ctx, front, 0.4);
+    contourEncre(ctx, front, { ep: 0.02, graine });
+    for (const s of [-1, 1]) remplir(ctx, ovale(s * 0.024, y0 + 0.225, 0.009, 0.012, 1, 0, 0, 10), '#6a5236');
+    return;
+  }
   const cou = symetrique([[0, y0 + 0.06], [0.125, y0 + 0.08], [0.115, y0 + 0.17], [0.07, y0 + 0.25]]);
   ombreContact(ctx, cou, 0.04, 0.5);
   remplir(ctx, cou, assombrir(poil, 0.12));

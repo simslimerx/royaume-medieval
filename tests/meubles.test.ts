@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FINITIONS, type IdFinition } from '../src/donnees/finitions';
-import { PROFONDEUR_PLAN, MEUBLES, listerMeubles } from '../src/donnees/meubles';
+import { PROFONDEUR_PLAN, MEUBLES, listerMeubles, PEAUX_AU_SOL, TROPHEES } from '../src/donnees/meubles';
 import { RECETTES_MEUBLES } from '../src/donnees/recettes';
 import { GROUPES, RESSOURCES } from '../src/donnees/ressources';
 import { envPourHeure } from '../src/rendu/env';
@@ -91,7 +91,7 @@ describe('meubles', () => {
           expect(objets.length).toBeGreaterThan(0);
           const { ctx, remplissages } = fauxContexte();
           for (const o of objets) {
-            expect(o.couche).toBe(['tapis', 'peau_bete'].includes(fiche.id) ? 'tapis' : fiche.suspendu ? 'exterieurHaut' : 'meuble');
+            expect(o.couche).toBe((fiche.id === 'tapis' || PEAUX_AU_SOL.has(fiche.id)) ? 'tapis' : fiche.suspendu ? 'exterieurHaut' : 'meuble');
             o.dessiner(ctx, nuit);
             o.dessinerOmbre?.(ctx, nuit);
           }
@@ -105,7 +105,8 @@ describe('meubles', () => {
   it('a une fiche cohérente pour chaque meuble', () => {
     for (const [id, f] of Object.entries(MEUBLES)) {
       expect(f.id).toBe(id);
-      expect(f.modeles.length).toBeGreaterThanOrEqual(2);
+      // Un trophée est tel qu'on l'a rapporté : un seul modèle.
+      expect(f.modeles.length).toBeGreaterThanOrEqual(TROPHEES.has(id) ? 1 : 2);
       expect(new Set(f.modeles).size).toBe(f.modeles.length);
       expect(f.niveau).toBeGreaterThanOrEqual(1);
       expect(f.niveau).toBeLessThanOrEqual(9);

@@ -168,7 +168,7 @@ export function objetsDecroches(etat: EtatJeu): ReadonlySet<string> {
   return r;
 }
 
-const NOMS: Readonly<Record<string, string>> = { torche: 'Une torche', enseigne: 'Une enseigne', lanterne_murale: 'Une lanterne', trophee_chasse: 'Un trophée' };
+const NOMS: Readonly<Record<string, string>> = { torche: 'Une torche', enseigne: 'Une enseigne', lanterne_murale: 'Une lanterne', trophee_chasse: 'Un trophée', bois_cerf: 'Un trophée', hure_sanglier: 'Un trophée' };
 /** Ce qui vient de perdre son mur, en une phrase ; rien si rien. */
 export function direDecroches(avant: EtatJeu, apres: EtatJeu): string | undefined {
   const deja = objetsDecroches(avant);
