@@ -82,3 +82,12 @@ it('le foin coupé reste au pré tant qu’il n’est pas en bottes ; en bottes,
   expect(sien(fin).phase).toBe('pousse');
   expect(foin(fin)).toBeGreaterThan(avant);
 });
+it('transi devant un foyer vide, des bûches plein les bras : il les met au feu, même avec un ordre qui l’attend', () => {
+  const { e, logis } = paysDeChasse({ jour: 44, heure: 9 });
+  const s = e.simulation!;
+  const feu = s.stocks.find((x) => x.genre === 'foyer')!;
+  const vide = avecSim(e, { chasse: undefined as never, stocks: s.stocks.map((x) => (x.id === feu.id ? { ...x, contenu: {} } : x)), personnes: s.personnes.map((x) => (x.statut === 'joueur' ? { ...x, x: logis.x + 3, y: logis.y + 3, porte: { bois: 4 }, besoins: { ...x.besoins, froid: 1, faim: 0, sommeil: 0 } } : x)) });
+  const part = S.ordonner(vide, S.ID_JOUEUR, { genre: 'aller', vers: { x: logis.x + 30, y: logis.y + 3 } });
+  const f = suivre(part.ok ? part.etat : vide, 60, (x) => (x.simulation!.stocks.find((q) => q.id === feu.id)!.contenu.bois ?? 0) > 0);
+  expect(f.simulation!.stocks.find((q) => q.id === feu.id)!.contenu.bois ?? 0).toBeGreaterThan(0);
+});

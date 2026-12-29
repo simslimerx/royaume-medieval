@@ -257,9 +257,12 @@ function lieuChaud(m: Monde, p: Personne): Activite | null {
 }
 /** Il a froid et tous les feux sont vides, mais il y a du bois : en porter à un feu passe avant l'ouvrage. */
 function rallumer(m: Monde, p: Personne): Activite | null {
-  if (p.statut === 'libre' || !mainsLibres(p)) return null;
+  // Des bûches plein les bras, il les y porte : il gelait sinon devant son foyer vide, son bois sur l'épaule.
+  const charge = quantite(p.porte, 'bois') > RIEN;
+  if (p.statut === 'libre' || (!charge && !mainsLibres(p))) return null;
   for (const s of m.sim.stocks) {
     const t = s.genre === 'foyer' && !estInaccessible(m, s.id) ? travailDe(m, `b:${s.id}`) : null;
+    if (t && charge) return { genre: 'porter', etape: 'livrer', cle: t.cle, vers: s.id, ressource: 'bois' };
     if (t?.transport) return debuter(t);
   }
   return null;
