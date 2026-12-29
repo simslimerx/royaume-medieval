@@ -67,6 +67,7 @@ export { recevoirCaravane } from './caravane';
 export type { DevisOuvrage, DevisTrace } from './chantiers';
 export { type Alternative, choisirAlternative, solConseille } from './alternatives';
 export { appuisDuChantier } from './postes';
+export { depotsDuChantier } from './tas';
 export { type Geste, GESTES_REPLI, ROLES_CHANTIER, type RoleChantier } from './donnees/postes';
 // Cultures, cuisine et eau : éteintes tant qu'on n'appelle pas `activerCultures`.
 export { type Conseil, type PerteChange, type VueCulture, activerCultures, culturesActives, declarerCommun, estCommun } from './cultures';

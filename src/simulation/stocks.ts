@@ -15,7 +15,7 @@ import { ETABLE, MANGEOIRE } from './donnees/elevage';
 import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
-import { placeDuTas, surUnOuvrage } from './tas';
+import { placeDuTas, surUnMeubleOuUnMur, surUnOuvrage } from './tas';
 import { type Monde, RIEN, changer, entrees, estVide, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
 
 /** Les stocks : réserves posées, bois près du feu, tas à terre. */
@@ -125,7 +125,7 @@ function placeDeTas(m: Monde, x: number, y: number, etage?: number): { x: number
     for (let i = 0; i < 16; i++) {
       const a = ((i % 4) * Math.PI) / 2 + (Math.floor(i / 4) * Math.PI) / 8;
       const p = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
-      if (!coutEn(g, p) || coince(g, p, 0.6) || !voieLibre(g, { x, y }, p) || (etage === undefined && surUnOuvrage(m.etat, p)) || m.sim.stocks.some((s) => memeEtage(s, etage) && Math.hypot(s.x - p.x, s.y - p.y) < TAS.ecart - 1e-6)) continue;
+      if (!coutEn(g, p) || coince(g, p, 0.6) || !voieLibre(g, { x, y }, p) || (etage === undefined && (surUnOuvrage(m.etat, p) || surUnMeubleOuUnMur(m.etat, g, p))) || m.sim.stocks.some((s) => memeEtage(s, etage) && Math.hypot(s.x - p.x, s.y - p.y) < TAS.ecart - 1e-6)) continue;
       if (coutMarche(m.etat, p) === null) return p;
       chemin ??= p;
     }

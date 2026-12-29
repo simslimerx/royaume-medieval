@@ -25,6 +25,7 @@ import { ouTrouver } from './fours';
 import { prixLecon } from './lecons';
 import { enSaisonDeRamasser, estGlanable, trouverOu } from './lieux';
 import { poserASol } from './stocks';
+import { ailleurs, surUnMeubleOuUnMur } from './tas';
 import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
@@ -697,7 +698,9 @@ function atelier(m: Monde, x: Objet): Vec {
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e < d) [mieux, d] = [s, e];
   }
-  return (mieux && caseLibre(grilleDe(m.etat), { x: mieux.x + 1.5, y: mieux.y + 1 })) ?? p;
+  const la = mieux && caseLibre(grilleDe(m.etat), { x: mieux.x + 1.5, y: mieux.y + 1 });
+  // Ni sur un lit, ni contre un mur : le meuble y attendra d'être porté.
+  return la ? (surUnMeubleOuUnMur(m.etat, grilleDe(m.etat), la) ? (ailleurs(m, la) ?? la) : la) : p;
 }
 
 // ───────────── L'ouvrage avance ─────────────

@@ -5,7 +5,7 @@ import { HERBACE, PERSISTANT, type TeintesFeuillage } from '../exterieur/feuilla
 import { neigeSur } from '../exterieur/neige';
 import { type Lame, axeCourbe, contourLame, lame, peindreLame, teintesDuMoment } from '../exterieur/pinceaux';
 import { etatDe } from '../exterieur/saisons';
-import { contourDentele, ovale } from '../formes';
+import { contourDentele, ovale, rectangleArrondi } from '../formes';
 import { lumiereFlamme } from '../lumieres';
 import { braises, buche, chaudron, flammes } from '../meubles/feux';
 import { filet, moellon } from '../meubles/outils';
@@ -182,6 +182,47 @@ export interface OptionsFeu {
   force?: number;
   /** Marmite posée au bord des braises. */
   marmite?: boolean;
+}
+
+/** Pierres d'un feu que l'on bâtit, dans l'ordre où elles se posent : un cercle, ou le tour d'un âtre ou d'un four. */
+function assise(l: number, h: number, graine: number, rond: boolean): Vec[][] {
+  if (rond) {
+    const r = Math.min(l, h) / 2 - 0.09;
+    return Array.from({ length: 10 }, (_, i) => {
+      const a = (i / 10) * Math.PI * 2 + (hacher(graine, i, 1) - 0.5) * 0.14 + graine;
+      const t = 0.1 * (0.92 + 0.22 * hacher(graine, i, 2));
+      return ovale(Math.cos(a) * r, Math.sin(a) * r, t * 0.88, t * 1.08, graine + i, 0.11, a);
+    });
+  }
+  const blocs: Vec[][] = [];
+  const e = 0.2;
+  const rang = (n: number, bloc: (t: number, i: number) => Vec[]): void => { for (let i = 0; i < n; i++) blocs.push(bloc((i + 0.5) / n - 0.5, i)); };
+  const [nl, nh] = [Math.max(3, Math.round(l / 0.32)), Math.max(1, Math.round((h - 2 * e) / 0.32))];
+  // Le fond d'abord, puis les côtés ; l'ouverture du devant reste libre au milieu.
+  rang(nl, (t) => rectangleArrondi(t * l, -h / 2 + e / 2, l / nl - 0.02, e, 0.04));
+  for (const s of [-1, 1]) rang(nh, (t) => rectangleArrondi((s * (l - e)) / 2, t * (h - 2 * e), e, (h - 2 * e) / nh - 0.02, 0.04));
+  for (const s of [-1, 1]) blocs.push(rectangleArrondi((s * (l - 0.32)) / 2, h / 2 - e / 2, 0.32, e, 0.04));
+  return blocs;
+}
+/** Feu que l'on bâtit : la terre grattée, les pierres posées une à une (`part` 0..1), puis les bûches d'un feu de camp. `l` et `h` : la place du meuble. */
+export function creerFeuEnChantier({ l, h }: { l: number; h: number }, part: number, graine: number, rond = true): ObjetScene[] {
+  const p = borner(part);
+  const toutes = assise(l, h, graine, rond);
+  const posees = toutes.slice(0, Math.max(1, Math.ceil(toutes.length * Math.min(1, p / 0.75))));
+  const fond = rond ? ovale(0, 0, l / 2 - 0.05, h / 2 - 0.05, graine, 0.06) : rectangleArrondi(0, 0, l - 0.08, h - 0.08, 0.08);
+  return [objet('exterieurBas', (ctx) => {
+    tacheDeSol(ctx, ovale(0, 0, l / 2 + 0.14, h / 2 + 0.12, graine, 0.1), '#5e4a38', graine, 0.55);
+    remplir(ctx, fond, alpha('#4b3a2d', 0.75));
+    ombreInterne(ctx, fond, 0.07, 0.4);
+    if (rond && p > 0.75) for (let i = 0; i < Math.ceil((p - 0.75) * 12); i++) {
+      const a = 0.4 + i * 2.09;
+      buche(ctx, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.3, a, graine + i, 0.075);
+    }
+    posees.forEach((f, i) => {
+      ombreContact(ctx, f, 0.04, 0.5);
+      moellon(ctx, f, melanger(PALETTE.pierreGrise, '#8d8378', 0.3 + 0.4 * hacher(graine, i, 3)), graine * 3 + i, { rond, ep: 0.028 });
+    });
+  }, { emprise: Math.hypot(l, h) / 2 + 0.3, graine, neige: { force: 0.8 }, ombre: (ctx, env) => posees.forEach((f) => ombreVolume(ctx, f, 0.13, env)) })];
 }
 
 /** Feu de camp : cercle de pierres noircies, bûches en étoile. Centré sur (0, 0). */
