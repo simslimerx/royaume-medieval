@@ -12,6 +12,7 @@ import { relireRichesse } from './richesse-etat';
 import { relireSoif } from './soif-etat';
 import { relireElevage } from './elevage-etat';
 import { relireFamilles } from './familles-etat';
+import { relirePrets } from './prets-etat';
 import { relireFours } from './fours-etat';
 import { etageDePersonne, etageLu, relireEtages } from './etages-etat';
 import { relireSentiers } from './sentiers-etat';
@@ -361,7 +362,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),
     ...(Array.isArray(v['faits']) && Array.isArray(v['batis']) && { faits, batis }), ...(estObjet(v['ouvrages']) && { ouvrages: { bouts: bouts(v['ouvrages']), sols: sols(v['ouvrages']) } }), ...(caravane && { caravane }), ...(attelage && { attelage }), ...(creuse && { montagne: creuse }), ...(estObjet(v['terrassement']) && { terrassement: relireTerrassement(v['terrassement']) }), ...(creuse && estObjet(v['legendes']) && { legendes: relireLegendes(v['legendes']) }), ...(Array.isArray(v['ranges']) && { ranges }), ...relireNature(v), ...((o) => o && { outils: o })(relireOutils(v['outils'])), ...((l) => l && { lecons: l })(relireLecons(v['lecons'])), ...((c) => c && { cuisine: c })(lireCuisine(v['cuisine'])),
     ...((r) => r && { richesse: r })(relireRichesse(v['richesse'])), ...((s) => s && { soif: s })(relireSoif(v['soif'])), ...((f) => f && { fours: f })(relireFours(v['fours'])), ...((s) => s && { sentiers: s })(relireSentiers(v['sentiers'])), ...(v['metiersNouveaux'] === true && { metiersNouveaux: true as const }),
-    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((f) => f && { familles: f })(relireFamilles(v['familles'])), ...gardes(v, CHAPITRE_5),
+    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((f) => f && { familles: f })(relireFamilles(v['familles'])), ...((p) => p && { prets: p })(relirePrets(v['prets'])), ...gardes(v, CHAPITRE_5),
     chantiers, ...(estObjet(v['installe']) && fini(v['installe']['jour']) && { installe: { jour: entier(v['installe']['jour']), ...(texte(v['installe']['maisonId']) && { maisonId: texte(v['installe']['maisonId'])! }) } }), lettres, terrainOffert: positif(v['terrainOffert']),
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],

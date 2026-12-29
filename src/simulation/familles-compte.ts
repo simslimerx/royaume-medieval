@@ -1,5 +1,6 @@
 import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
+import type { IdMetier } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { coutRessource, quantiteEnClair } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
@@ -12,6 +13,7 @@ import { CHARGEMENT, IMPOTS, JOURS_VERSEMENT } from './donnees/impots';
 import { REPOS_TOUS_LES } from './donnees/familles';
 import { AIDE, type AnneeRecolte, BONHEUR, COMPTE_FAMILLE, CREDIT, DOUBLE, LOYER_EN, PATIENCES, PORTEE_COMMUN, RECOLTES, TOIT } from './donnees/village';
 import { ARTISANS, CLIENTS, GARDE_PIECES } from './donnees/marche';
+import { DETTE, METIERS_VILLAGE } from './donnees/prets';
 import { produitDe } from './familles';
 import { type AnneeFamille, ANNEE_VIDE, type CauseDepart, type CompteFamille, type EtatFamilles, type EtatVillage, type Famille, type LivreVillage, VILLAGE_NEUF } from './familles-etat';
 import { ageDe } from './familles-vie';
@@ -30,6 +32,9 @@ export const tousDe = (f: Pick<Famille, 'membres'>, pas: number): number => f.me
 /** Ce qu'elle mange en un jour ; ce qu'il lui faut de bois, de sel et d'habits. */
 export const nourritureDe = (f: Pick<Famille, 'membres'>, pas: number): number => COMPTE_FAMILLE.nourriture * tousDe(f, pas);
 export const besoinsDe = (f: Pick<Famille, 'membres'>): number => (COMPTE_FAMILLE.besoins * f.membres.length) / JOURS_ANNEE;
+/** Quelqu'un tient-il ce métier au village : une famille chez elle, ou l'un des gens du joueur ? */
+export const metierAuVillage = (m: Pick<Monde, 'sim'>, metier: IdMetier): Famille | 'toi' | null =>
+  m.sim.familles?.familles.find((f) => vitIci(f) && f.metier === metier) ?? (m.sim.personnes.some((p) => p.statut === 'solde' && p.vocation === metier && p.metiers[metier] !== undefined) ? 'toi' : null);
 /** Vit-elle de son travail en ce moment ? */
 export const vitIci = (f: Famille): f is Famille & { compte: CompteFamille } => f.etape === 'installee' && !!f.compte;
 
@@ -93,7 +98,8 @@ export const nomRessource = (r: IdRessource): string => RESSOURCES[r].nom.toLowe
 // ───────────── Le bonheur ─────────────
 
 export interface CauseBonheur { quoi: string; points: number }
-export interface Alentours { communs: readonly LieuCommun[]; voisins: readonly Famille[]; estime: number; poids: number; pas: number; /** Le jour du calendrier. */ jour: number }
+/** `barbier` : la porte de celui du village. */
+export interface Alentours { barbier?: Vec; communs: readonly LieuCommun[]; voisins: readonly Famille[]; estime: number; poids: number; pas: number; /** Le jour du calendrier. */ jour: number }
 /** Tout ce qui compte dans son bonheur, avec ses points ; la somme, plus `base`, est ce vers quoi il va. */
 export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentours, etat: EtatJeu): CauseBonheur[] {
   const c = f.compte;
@@ -112,6 +118,8 @@ export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentou
   const [ici, proches] = [porteDe(f), a.voisins.filter((v) => v.id !== f.id && vitIci(v))];
   const voisin = proches.map((v) => ({ v, d: Math.hypot(porteDe(v).x - ici.x, porteDe(v).y - ici.y) })).filter((x) => x.d <= BONHEUR.voisins).sort((x, y) => x.d - y.d)[0]?.v;
   if (voisin) { const [p, q] = [Math.min(f.numero, voisin.numero), Math.max(f.numero, voisin.numero)]; const fache = hacher(p, q, 5070) < BONHEUR.brouille; dire(`${fache ? 'Ils sont brouillés avec' : 'Ils s’entendent avec'} les ${voisin.nom}`, fache ? BONHEUR.querelle : BONHEUR.amis); }
+  if (a.barbier && f.metier !== 'barbier' && Math.hypot(a.barbier.x - ici.x, a.barbier.y - ici.y) <= METIERS_VILLAGE.barbier.portee) dire('Le barbier est tout près', METIERS_VILLAGE.barbier.bonheur);
+  if (c.dette && a.pas - c.dette.depuis > DETTE.vend * MINUTES_JOUR) dire('Leur dette leur pèse', -5);
   if (c.cadeau !== undefined) dire(c.aime ? 'Ton cadeau était à leur goût' : 'Ton cadeau les a touchés', Math.round(BONHEUR.cadeau * (c.aime ? DOUBLE : 1) * Math.max(0, 1 - (a.pas - c.cadeau) / (BONHEUR.oubli * MINUTES_JOUR))));
   const e = ((a.estime - 50) / 50) * BONHEUR.estime * (f.caractere === 'mefiant' ? 0.5 : 1);
   dire(e > 0 ? 'Ils t’estiment' : 'Ils ne t’estiment pas', Math.round(e));
@@ -168,7 +176,7 @@ function suiteDe(c: CompteFamille, a: Alentours, f: Famille): Pick<CompteFamille
   const cause: CauseDepart = c.faim > 0 ? 'faim' : c.toit >= TOIT.fuit ? 'toit' : a.poids > 25 ? 'impots' : 'malheur';
   // L'impôt presse plus que le malheur : il fixe le jour. Le malheur, une fois dit, ne s'efface que s'ils vont mieux.
   // Renvoyée, elle s'en ira au jour dit : rien ne l'avance ni ne l'efface.
-  const part = c.part?.cause === 'renvoi' ? c.part : c.colere >= 1 ? { pas, cause: 'impots' as const } : reste !== null ? { pas: pas + Math.ceil(reste) * MINUTES_JOUR, cause: 'impots' as const }
+  const part = c.part?.cause === 'renvoi' || (c.part?.cause === 'dette' && c.dette) ? c.part : c.colere >= 1 ? { pas, cause: 'impots' as const } : reste !== null ? { pas: pas + Math.ceil(reste) * MINUTES_JOUR, cause: 'impots' as const }
     : c.part && c.part.cause !== 'impots' && c.triste > 0 ? c.part : c.triste >= BONHEUR.patience ? { pas: pas + BONHEUR.preavis * MINUTES_JOUR, cause } : undefined;
   const d = c.demande;
   const bas = joursDeVivres({ ...f, compte: c }, pas) < AIDE.jours && (c.faim > 0 || c.an.produit < c.an.mange + c.an.besoins + c.an.impots);

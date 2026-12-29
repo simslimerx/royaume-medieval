@@ -5,7 +5,7 @@ import type { Marque } from '../contrat';
 import type { Action } from './actions';
 import {
   type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, racheterMaison, refusLogement,
-  refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, reparerLeurToit, trierParcelle, trierZone, venteMaison,
+  refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison,
 } from './lectures';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
@@ -104,6 +104,7 @@ export class Familles {
   }
   /** Ils demandent un ouvrier : le leur prêter quelques jours, ou non. */
   repondreBras(oui: boolean): void { this.faire((e) => repondreBras(e, oui)); }
+  repondreEmprunt(oui: boolean): void { this.faire((e) => repondreEmprunt(e, oui)); }
   refuserAide(): void { if (this.faire(refuserAide)) this.fermer(); }
   reparerToit(): void { this.faire(reparerLeurToit); }
   /** Racheter une maison laissée. */

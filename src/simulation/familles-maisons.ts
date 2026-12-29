@@ -251,7 +251,7 @@ export function ameliorations(etat: EtatJeu, f: Famille, budget: number, desire?
     for (let n = nombre; n >= 1; n--) {
       const apres = changerRang(f, cle, la + 1, n);
       if (!apres) return null;
-      const r = essayer({ cle, quoi: cle === 'toit' ? `un toit ${{ bardeaux: 'de bardeaux', tuiles: 'de tuiles', ardoise: 'd’ardoises' }[e[la + 1]![0] as 'tuiles'] ?? 'neuf'}` : cle === 'lit' && n > 1 ? 'de meilleurs lits' : EN_MOTS[cle], apres, ...(vieux && { ancien: { cle, type: vieux } }) });
+      const r = essayer({ cle, quoi: cle === 'toit' ? `un toit ${{ bardeaux: 'de bardeaux', tuiles: 'de tuiles', ardoise: 'd’ardoises', tuiles_vernissees: 'de tuiles vernissées' }[e[la + 1]![0] as 'tuiles'] ?? 'neuf'}` : cle === 'lit' && n > 1 ? 'de meilleurs lits' : EN_MOTS[cle], apres, ...(vieux && { ancien: { cle, type: vieux } }) });
       if (r) return r;
     }
     return null;

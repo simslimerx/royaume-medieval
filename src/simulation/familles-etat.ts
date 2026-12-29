@@ -78,7 +78,7 @@ export interface AnneeFamille {
   readonly maison: number;
 }
 export const ANNEE_VIDE: AnneeFamille = { produit: 0, mange: 0, besoins: 0, impots: 0, rendu: 0, recu: 0, gagne: 0, depense: 0, maison: 0 };
-export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur' | 'renvoi';
+export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur' | 'renvoi' | 'dette';
 /** Ce que tient une famille installée. Tout y est compté en pièces, au prix des choses : c'est de la récolte et de l'ouvrage, pas de l'argent. */
 export interface CompteFamille {
   /** Pas où elle s'est mise à vivre de son travail. */
@@ -112,6 +112,10 @@ export interface CompteFamille {
   readonly commande?: number;
   /** Ce qu'elle voudrait acheter et n'a pas encore fait une unité, au prix des choses. */
   readonly envies?: Readonly<Partial<Record<IdRessource, number>>>;
+  /** Ce qu'elle doit encore : au joueur s'il est bourgeois, sinon au marchand. */
+  readonly dette?: DetteFamille;
+  /** Pas de sa dernière demande de prêt. */
+  readonly emprunte?: number;
   /** Ses derniers grands achats, pour sa maison. */
   readonly achats?: readonly AchatMaison[];
   /** Pas du dernier cadeau du joueur. */
@@ -128,7 +132,8 @@ export interface CompteFamille {
   readonly avant?: AnneeFamille;
 }
 /** Une chose de mieux dans sa maison : « un toit de tuiles ». */
-export interface AchatMaison { readonly pas: number; readonly quoi: string; readonly prix: number }
+export interface AchatMaison { readonly pas: number; readonly quoi: string; readonly prix: number; /** Une fête, des habits, un don : rien de neuf dans la maison. */ readonly fete?: boolean }
+export interface DetteFamille { readonly a: 'toi' | 'marchand'; readonly capital: number; readonly prete: number; readonly courus: number; readonly maj: number; readonly depuis: number; /** Elle a déjà vendu un meuble pour rendre. */ readonly vendu?: boolean }
 /** Un meuble commandé au village, déjà payé. `attend` : prêt, mais sans place pour le recevoir. */
 export interface Commande { readonly id: string; readonly type: string; readonly modele: number; readonly graine: number; readonly famille: string; readonly nom: string; readonly prix: number; readonly pret: number; readonly attend?: boolean }
 /** Ce que le joueur vend aux familles : son prix, en part de la valeur, et ce qu'il garde pour lui. */
@@ -165,6 +170,8 @@ export interface Famille {
   readonly chemins?: Readonly<Record<string, readonly Vec[]>>;
   /** Une fois installée. */
   readonly compte?: CompteFamille;
+  /** L'ouvrier du joueur qui la fonde : tant qu'il attend la réponse, il travaille encore, et on ne le montre pas deux fois. */
+  readonly fondateur?: string;
 }
 /** Une maison laissée. Le joueur a un an pour la racheter à moitié prix ; ensuite une autre famille peut la prendre. */
 export interface MaisonLaissee {
@@ -181,8 +188,10 @@ export interface MaisonLaissee {
   /** Rang d'arrivée de ceux qui y vivaient, et l'entrée de leur terre. */
   readonly numero?: number;
   readonly entree?: Vec;
+  /** Prise par un prêteur : elle se rachète à son prix, et non à moitié. */
+  readonly saisie?: true;
 }
-export type CleEvenement = 'grace' | 'don' | 'toit' | 'depart' | 'offre' | 'renvoi';
+export type CleEvenement = 'grace' | 'don' | 'toit' | 'depart' | 'offre' | 'renvoi' | 'saisie';
 /** Un fait qui a fait bouger une jauge, d'un coup. */
 export interface FaitVillage { readonly pas: number; readonly quoi: CleEvenement; readonly nom?: string; readonly estime?: number; readonly reputation?: number }
 /** Une zone commune : un rectangle de cases entières. */
@@ -210,6 +219,8 @@ export interface EtatVillage {
   /** Les derniers meubles livrés, pour le dire. */
   readonly livres?: readonly { readonly nom: string; readonly type: string; readonly pas: number }[];
   readonly bras?: BrasPretes;
+  /** Une famille demande un prêt au joueur, et attend sa réponse. */
+  readonly emprunt?: { readonly famille: string; readonly somme: number; readonly pas: number };
   readonly brasDit?: number;
   /** Part d'un sac de farine que les familles laissent au moulin du joueur. */
   readonly mouture?: number;
@@ -256,6 +267,8 @@ export interface EtatFamilles {
   /** Absent : aucune. */
   readonly laissees?: readonly MaisonLaissee[];
   readonly village?: EtatVillage;
+  /** Ouvriers à qui l'on a dit non : pas du refus. */
+  readonly refusFondateurs?: Readonly<Record<string, number>>;
 }
 export const SANS_FAMILLE: EtatFamilles = { familles: [], venues: 0 };
 
@@ -297,7 +310,7 @@ const chantierLu = (c: unknown): ChantierFamille =>
     ? { fait: Math.max(0, c['fait']), debout: fini(c['debout']) ? c['debout'] : c['maison'] * 0.5, couverte: fini(c['couverte']) ? c['couverte'] : c['maison'] * 0.85, maison: c['maison'] }
     : { fait: 0, debout: 45, couverte: 75, maison: 90 };
 const nombres = <T extends object>(v: unknown, vide: T): T => (estObjet(v) ? (Object.fromEntries(Object.entries(vide).map(([k, d]) => [k, fini(v[k]) ? Math.max(0, v[k]) : d])) as T) : vide);
-const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur', 'renvoi'];
+const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur', 'renvoi', 'dette'];
 const cent = (v: unknown, defaut: number): number => (fini(v) ? Math.min(100, Math.max(0, v)) : defaut);
 /** Une table par ressource : ce qui ne se lit pas est laissé. */
 const parRessource = <T>(v: Brut, un: (x: unknown) => T | null): Partial<Record<IdRessource, T>> => Object.fromEntries(Object.entries(v).flatMap(([k, x]) => { const y = Object.hasOwn(RESSOURCES, k) ? un(x) : null; return y === null ? [] : [[k, y]]; })) as Partial<Record<IdRessource, T>>;
@@ -309,6 +322,7 @@ function marcheLu(v: Brut): Partial<EtatVillage> {
     ...(estObjet(v['etal']) && { etal: parRessource(v['etal'], (x): EtalJoueur | null => (estObjet(x) && fini(x['prix']) && x['prix'] > 0 ? { prix: x['prix'], garde: fini(x['garde']) ? Math.max(0, x['garde']) : 0, ...(fini(x['vendu']) && { vendu: x['vendu'] }), ...(fini(x['recu']) && { recu: x['recu'] }) } : null)) }),
     ...(Array.isArray(v['commandes']) && { commandes }), ...(Array.isArray(v['livres']) && { livres: liste(v['livres']).flatMap((x) => (texte(x['nom']) && texte(x['type']) && fini(x['pas']) ? [{ nom: x['nom'] as string, type: x['type'] as string, pas: x['pas'] }] : [])) }),
     ...(estObjet(b) && texte(b['famille']) && texte(b['personne']) && fini(b['prix']) && fini(b['depuis']) && { bras: { famille: b['famille'] as string, personne: b['personne'] as string, prix: b['prix'], depuis: b['depuis'], etape: b['etape'] === 'la' ? ('la' as const) : ('demande' as const) } }),
+    ...((e) => (estObjet(e) && texte(e['famille']) && fini(e['somme']) && fini(e['pas']) ? { emprunt: { famille: e['famille'] as string, somme: e['somme'], pas: e['pas'] } } : {}))(v['emprunt']),
     ...(fini(v['brasDit']) && { brasDit: v['brasDit'] }), ...(fini(v['mouture']) && { mouture: Math.max(0, v['mouture']) }),
   };
 }
@@ -321,12 +335,13 @@ function compteLu(v: unknown): CompteFamille | null {
     depuis: v['depuis'], ...n, colere: Math.min(1, n.colere), bonheur: cent(v['bonheur'], 50),
     ...(fini(v['verse']) && { verse: v['verse'] }), ...(estObjet(d) && fini(d['pas']) && fini(d['quantite']) && typeof d['ressource'] === 'string' && Object.hasOwn(RESSOURCES, d['ressource']) && { dernier: { pas: d['pas'], ressource: d['ressource'] as IdRessource, quantite: d['quantite'], ...(fini(d['pieces']) && { pieces: d['pieces'] }) } }),
     ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
-    ...(Array.isArray(v['achats']) && { achats: liste(v['achats']).flatMap((x): AchatMaison[] => (fini(x['pas']) && texte(x['quoi']) && fini(x['prix']) ? [{ pas: x['pas'], quoi: x['quoi'] as string, prix: x['prix'] }] : [])) }),
+    ...(Array.isArray(v['achats']) && { achats: liste(v['achats']).flatMap((x): AchatMaison[] => (fini(x['pas']) && texte(x['quoi']) && fini(x['prix']) ? [{ pas: x['pas'], quoi: x['quoi'] as string, prix: x['prix'], ...(x['fete'] === true && { fete: true }) }] : [])) }),
+    ...(fini(v['emprunte']) && { emprunte: v['emprunte'] }), ...((t) => (estObjet(t) && fini(t['capital']) && t['capital'] >= 0 && fini(t['maj']) ? { dette: { a: t['a'] === 'toi' ? ('toi' as const) : ('marchand' as const), capital: t['capital'], prete: fini(t['prete']) ? t['prete'] : t['capital'], courus: fini(t['courus']) ? Math.max(0, t['courus']) : 0, maj: t['maj'], depuis: fini(t['depuis']) ? t['depuis'] : t['maj'], ...(t['vendu'] === true && { vendu: true }) } } : {}))(v['dette']),
     ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
     ...(fini(v['libre']) && { libre: v['libre'] }), an: nombres(v['an'], ANNEE_VIDE), ...(estObjet(v['avant']) && { avant: nombres(v['avant'], ANNEE_VIDE) }),
   };
 }
-const FAITS: readonly unknown[] = ['grace', 'don', 'toit', 'depart', 'offre', 'renvoi'];
+const FAITS: readonly unknown[] = ['grace', 'don', 'toit', 'depart', 'offre', 'renvoi', 'saisie'];
 function villageLu(v: unknown): EtatVillage | null {
   if (!estObjet(v)) return null;
   const { taux, communs } = v;
@@ -364,7 +379,7 @@ function familleLue(b: Brut): Famille | null {
       meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[],
       chantier: chantierLu(c),
     }),
-    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }),
+    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }),
   };
 }
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
@@ -373,10 +388,11 @@ export function relireFamilles(v: unknown): EtatFamilles | undefined {
   const familles = liste(v['familles']).flatMap((b) => familleLue(b) ?? []);
   const laissees = liste(v['laissees']).flatMap((b): MaisonLaissee[] => {
     const [id, de, terre] = [texte(b['id']), texte(b['de']), terreLue(b['terre'])];
-    return id && de && terre && estPlan(b['maison']) ? [{ id, de, ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison: b['maison'], meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[], depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
+    return id && de && terre && estPlan(b['maison']) ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison: b['maison'], meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[], depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
   });
   const [appel, appele] = [v['appel'], estObjet(v['appel']) ? metierLu(v['appel']['metier']) : null];
   const village = villageLu(v['village']);
   const venues = Number.isSafeInteger(v['venues']) ? Math.max(0, v['venues'] as number) : 0;
-  return { familles, venues: Math.max(venues, ...familles.map((f) => f.numero)), ...(fini(v['prochaine']) && { prochaine: v['prochaine'] }), ...(fini(v['annonce']) && { annonce: v['annonce'] }), ...(appele && estObjet(appel) && fini(appel['prix']) && fini(appel['pas']) && { appel: { metier: appele, prix: Math.max(0, appel['prix']), pas: appel['pas'] } }), ...(laissees.length && { laissees }), ...(village && { village }) };
+  const refus = v['refusFondateurs'];
+  return { ...(estObjet(refus) && { refusFondateurs: Object.fromEntries(Object.entries(refus).filter((x): x is [string, number] => fini(x[1]))) }), familles, venues: Math.max(venues, ...familles.map((f) => f.numero)), ...(fini(v['prochaine']) && { prochaine: v['prochaine'] }), ...(fini(v['annonce']) && { annonce: v['annonce'] }), ...(appele && estObjet(appel) && fini(appel['prix']) && fini(appel['pas']) && { appel: { metier: appele, prix: Math.max(0, appel['prix']), pas: appel['pas'] } }), ...(laissees.length && { laissees }), ...(village && { village }) };
 }

@@ -17,6 +17,7 @@ import { ARRIVEE } from './lettre';
 import { creerGens } from './gens';
 import { creerFamilles } from './familles';
 import { creerImpots } from './impots';
+import { creerPrets } from './prets';
 import { creerEstime } from './estime';
 import { creerCommuns } from './communs';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
@@ -326,7 +327,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), Impôts: creerImpots(outils), 'Estime et réputation': creerEstime(outils), Logements: creerCommuns(outils) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerCommuns(outils) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }

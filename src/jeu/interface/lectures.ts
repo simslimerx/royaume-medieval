@@ -233,6 +233,12 @@ export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
 export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
 export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
 export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
+/** Emprunter, prêter (page Royaume, Argent, Prêts). */
+export const [emprunter, rendrePret, prolongerPret, repondreEmprunt, effacerDette] = [sure('emprunter', S.emprunter, REFUS), sure('rendrePret', S.rendrePret, REFUS), sure('prolongerPret', S.prolongerPret, REFUS), sure('repondreEmprunt', S.repondreEmprunt, REFUS), sure('effacerDette', S.effacerDette, REFUS)];
+export const lirePrets = sure('lirePrets', S.lirePrets, null);
+export const devisPret = sure('devisPret', S.devisPret, null);
+export const toucheAuGage = sure('toucheAuGage', S.toucheAuGage, null);
+export type { IdPreteur, VueGage, VuePret, VuePrets } from '../../simulation';
 export const [acheterAuVillage, commanderMeuble, reglerEtal, repondreBras, rappelerBras] = [sure('acheterAuVillage', S.acheterAuVillage, REFUS), sure('commanderMeuble', S.commanderMeuble, REFUS), sure('reglerEtal', S.reglerEtal, REFUS), sure('repondreBras', S.repondreBras, REFUS), sure('rappelerBras', S.rappelerBras, REFUS)];
 export const renvoyerFamille = sure('renvoyerFamille', S.renvoyerFamille, REFUS);
 export const reparerLeurToit = sure('reparerLeurToit', S.reparerLeurToit, REFUS);

@@ -26,7 +26,7 @@ import { RecolteMinerale } from './minerai';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
-import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, maisonsDesFamilles } from './lectures';
+import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -735,7 +735,7 @@ export class Session implements EcouteurGestes {
   }
   /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
   permis(avant: EtatJeu, apres: EtatJeu): boolean {
-    const refus = empieteChezEux(avant, apres);
+    const refus = empieteChezEux(avant, apres) ?? toucheAuGage(avant, apres);
     if (!refus) return true;
     this.avis(refus, 'limite', true);
     this.vibrer(22);

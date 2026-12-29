@@ -24,6 +24,7 @@ import { valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, entrees, memoire } from './monde';
 import type { EtatRichesse, TerresComptees } from './richesse-etat';
 import { creuseDe } from './roche';
+import { detteTotale } from './prets-etat';
 import type { TerreFamille } from './familles-etat';
 import { occupants } from './familles-union';
 import { entier, familleDe, ouvrageDe } from './troncons';
@@ -333,7 +334,9 @@ export const avoirDe = garder((etat: EtatJeu): Avoir => {
   const [m, c, d, r, t] = [maisons(etat, sim), caravane(etat, sim), dehors(etat, sim), reserves(etat, sim), terres(etat, sim)];
   const [bati, mobilier, animaux] = [m.valeur + demeures(etat, sim) + c.maison + d.valeur, meubles(etat, sim) + c.lit, betes(sim)];
   // Au plus un cinquième du tout : un quart de ce qui n'est pas en réserve. La terre payée y compte comme les pièces qu'elle a coûtées, pour qu'un achat ne change rien.
-  const plafond = ((bati + mobilier + animaux + r.durables + sim.pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
-  const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces: sim.pieces };
+  // Ce que l'on doit n'est pas à soi : emprunter ne fait pas monter de niveau.
+  const pieces = sim.prets?.liste.length ? sim.pieces - detteTotale(sim) : sim.pieces;
+  const plafond = Math.max(0, (bati + mobilier + animaux + r.durables + pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
+  const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces };
   return { total: Object.values(familles).reduce((s, v) => s + v, 0), familles, use: { toits: m.use, outils: r.use, clotures: d.use } };
 });

@@ -17,7 +17,7 @@ import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, JOURNAL, LAISSEE, OFFRIR, PREVEN
 import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
 import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
-  type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
+  metierAuVillage, type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
 } from './familles-compte';
 import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
 import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
@@ -45,7 +45,13 @@ function marquer(m: Monde, f: Omit<FaitVillage, 'pas'>, v: Partial<EtatVillage>)
 }
 const poidsActuel = (m: Pick<Monde, 'sim'>, f: Famille, communs: readonly LieuCommun[], voulus = tauxVoulus(m.sim.familles)): number =>
   poidsPour(f, tauxPour(f, voulus, rangDe(m), m.sim.pas, enGrace(m.sim.familles, m.sim.pas)), communsPres(communs, f).some((x) => x.quoi === 'four' && !enPanne(x.etat)));
-const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly LieuCommun[]): Alentours => ({ communs, voisins: m.sim.familles!.familles, estime: villageDe(m.sim.familles).estime, poids: Math.min(poidsActuel(m, f, communs), f.compte?.poids ?? 0), pas: m.sim.pas, jour: Math.floor(m.jour) });
+/** La porte du barbier : une famille chez elle, ou l'un des gens du joueur, qui rase devant sa maison. */
+function barbierDe(m: Pick<Monde, 'sim'>): Vec | undefined {
+  const b = metierAuVillage(m, 'barbier');
+  if (!b) return undefined;
+  return b === 'toi' ? m.sim.familles!.familles.find((f) => f.chemins?.['chezToi']?.length)?.chemins!['chezToi']!.at(-1) : b.chemins?.['entree']?.[0];
+}
+const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly LieuCommun[]): Alentours => ({ ...((b) => b && { barbier: b })(barbierDe(m)), communs, voisins: m.sim.familles!.familles, estime: villageDe(m.sim.familles).estime, poids: Math.min(poidsActuel(m, f, communs), f.compte?.poids ?? 0), pas: m.sim.pas, jour: Math.floor(m.jour) });
 
 // ───────────── Le temps ─────────────
 
@@ -129,6 +135,8 @@ function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: Cau
 export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours); };
 /** Ce qu'on en demande : la moitié de ce qu'elle vaut dans l'état où elle est, et la moitié de la terre qu'ils avaient payée. */
 export function prixLaissee(etat: EtatJeu, l: MaisonLaissee): number {
+  // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
+  if (l.saisie && l.terre.prix) return Math.max(1, Math.round(l.terre.prix * etatLaissee(l, etat.simulation!.pas)));
   const neuve = l.terre.facon === 'maison' ? valeurDeLOrigine(etat, l) : valeurChezEux(etat, l);
   return Math.max(1, Math.round(LAISSEE.part * (neuve * etatLaissee(l, etat.simulation!.pas) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
 }
@@ -227,7 +235,7 @@ function sortir(m: Monde, r: IdRessource, q: number): void {
   }
 }
 /** Un cadeau ne compte dans l'estime qu'une fois tous les douze jours par famille. */
-function remercier(m: Monde, f: Famille & { compte: CompteFamille }, quoi: 'don' | 'toit'): void {
+export function remercier(m: Monde, f: Famille & { compte: CompteFamille }, quoi: 'don' | 'toit'): void {
   const v = villageDe(m.sim.familles);
   const recent = f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
   const estime = recent ? v.estime : marquerEstime(v.estime, 'don');
@@ -436,7 +444,7 @@ export interface VueEstime {
   vit: boolean;
 }
 const SAISON = 12;
-const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis`, offre: (n) => `Tu as fait un cadeau aux ${n}`, renvoi: (n) => `Tu as renvoyé les ${n}` };
+const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis`, offre: (n) => `Tu as fait un cadeau aux ${n}`, renvoi: (n) => `Tu as renvoyé les ${n}`, saisie: () => 'Une dette n’a pas été rendue' };
 export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
   const m = recu.simulation?.familles ? lire(recu) : null;
   if (!m) return null;
@@ -583,7 +591,7 @@ export interface VueCompte {
   avant?: CompteFamille['an'];
   cote: number;
 }
-const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés' };
+const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés', dette: 'ils ne peuvent plus rendre leur dette' };
 export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   if (!vitIci(f)) return null;
   const communs = lieuxCommunsDe(m.etat);

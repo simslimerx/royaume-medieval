@@ -44,6 +44,7 @@ import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
 import { alertesElevage } from './elevage';
+import { alertesPrets } from './prets';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
@@ -300,6 +301,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
+  if (m.sim.prets) res.push(...alertesPrets(m));
   res.push(...alertesFamilles(m), ...alertesNature(m), ...alertesBetes(m));
   if (m.sim.richesse) res.push(...alertesRichesse(m));
   if (m.sim.soif) res.push(...alertesSoif(m));

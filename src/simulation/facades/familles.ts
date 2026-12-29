@@ -8,7 +8,7 @@ export {
   offrirCadeau, racheterMaison, refuserAide, renvoyerFamille, reglerImpots, reparerCommun, reparerLeurToit, retirerZoneCommune, trierZone,
 } from '../village';
 export {
-  type LigneEtal, type OffreMeuble, type OffreVillage, type VueArgent, type VueVillageMarche, acheterAuVillage, commanderMeuble, jourDesCourses, lireAuVillage, rappelerBras, reglerEtal, repondreBras,
+  type LigneEtal, type OffreMeuble, type OffreVillage, type VueArgent, type VueVillageMarche, acheterAuVillage, commanderMeuble, jourDesCourses, lireAuVillage, rappelerBras, reglerEtal, repondreBras, effacerDette, repondreEmprunt,
 } from '../familles-marche';
 export { valeurMaison } from '../familles-maisons';
 export { type CauseBonheur, type LieuCommun, anneeDe, lieuxCommunsDe } from '../familles-compte';

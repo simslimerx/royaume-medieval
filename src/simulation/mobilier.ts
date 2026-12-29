@@ -14,6 +14,7 @@ import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { ID_JOUEUR } from './donnees/depart';
 import { type Monde, nouvelId, publier, remplacer, retirer, vue, ajouterA } from './monde';
 import { entend } from './ordres';
+import { detteTotale } from './prets-etat';
 import { estOffert } from './richesse';
 import { minerauxRanges } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -92,6 +93,15 @@ function oterDuPlan(m: Monde, id: string): void {
   m.sim.faits = m.sim.faits!.filter((f) => f.id !== id);
   publier(m);
 }
+/** Un prêteur l'emporte, posé ou rangé. Faux : il n'est plus là. */
+export function oterMeuble(m: Monde, id: string): boolean {
+  const [pose, range] = [m.etat.meubles.some((x) => x.id === id), m.sim.ranges?.some((x) => x.id === id)];
+  if (range) m.sim.ranges = m.sim.ranges!.filter((x) => x.id !== id);
+  if (pose) oterDuPlan(m, id);
+  return pose || !!range;
+}
+/** Mis en garantie d'un prêt : il ne se vend pas. */
+const enGage = (m: Monde, id: string): boolean => !!m.sim.prets && [...m.sim.prets.liste, ...m.sim.prets.demandes].some((p) => p.gages.some((g) => g.genre === 'meuble' && g.id === id));
 const contenuDe = (m: Monde, id: string): boolean => m.sim.stocks.some((s) => s.objetId === id && Object.keys(s.contenu).length > 0);
 const VIDE = 'Ce qu’il contenait est posé à terre.';
 
@@ -161,7 +171,7 @@ export function richesseDe(etat: EtatJeu): number {
   const sim = etat.simulation;
   if (!sim) return 0;
   const meubles = etat.meubles.reduce((s, m) => s + (faitDe(etat, m.id) ? valeur({ type: m.type, finition: finitionDe(etat, m), ...(m.l !== undefined && { l: m.l }), ...(m.h !== undefined && { h: m.h }) }) : 0), 0);
-  return sim.pieces + meubles + (sim.ranges ?? []).reduce((s, r) => s + valeur(r), 0) + etat.maisons.reduce((s, h) => s + (estCouverte(etat, h) ? devisMaison(h).total : 0), 0);
+  return sim.pieces - (sim.prets ? detteTotale(sim) : 0) + meubles + (sim.ranges ?? []).reduce((s, r) => s + valeur(r), 0) + etat.maisons.reduce((s, h) => s + (estCouverte(etat, h) ? devisMaison(h).total : 0), 0);
 }
 export const niveauDuMarchand = (richesse: number): number => 2 + MOBILIER.richesse.filter((s) => richesse >= s).length;
 /** Les meubles de ce passage : toujours les mêmes pour le même jour, le même pays et la même richesse. */
@@ -194,6 +204,7 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     if (!m.sim.ranges) return { raison: PAS_ACTIF };
     const a = aLetal(m);
     if (typeof a === 'string') return { raison: a };
+    if (enGage(m, id)) return { raison: 'Ce meuble est en garantie d’un prêt : rends d’abord ce que tu dois.' };
     const pose = m.etat.meubles.some((x) => x.id === id);
     const d = pose ? decrire(m, id, 'vend') : null;
     if (typeof d === 'string') return { raison: d };

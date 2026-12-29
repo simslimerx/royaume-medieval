@@ -34,7 +34,7 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   couvreur: 'couvreur', charbonnier: 'charbonnier', tonnelier: 'tonnelier', boucher: 'boucher', menestrel: 'menestrel',
   cuisinier: 'cuisinier', chaufournier: 'chaufournier', tuilier: 'tuilier', terrassier: 'terrassier', puisatier: 'puisatier', charretier: 'charretier', marechal_ferrant: 'marechal_ferrant', charron: 'charron', bourrelier: 'bourrelier',
   // Le fromager met la toque et le tablier blanc du cuisinier.
-  fromager: 'cuisinier', saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
+  fromager: 'cuisinier', saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier', barbier: 'barbier', boutiquier: 'boutiquier', banquier: 'banquier',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',

@@ -104,7 +104,7 @@ describe('où tout se range', () => {
     for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Commerce'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
-      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Chronique|Ma famille|Prêts)$/.test(x.textContent)));
+      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Chronique|Ma famille)$/.test(x.textContent)));
       expect(gris.length, ecran).toBeGreaterThan(0);
       for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
       expect(p.racine().textContent).toBe(avant);
@@ -299,12 +299,12 @@ describe('les minéraux dans la page Réserves', () => {
 });
 
 describe('les métiers', () => {
-  it('tous y sont, une seule fois ; les quinze gris avec leur raison', () => {
+  it('tous y sont, une seule fois ; les douze gris avec leur raison', () => {
     const v = S.lireMetiers(ok(S.activerMetiers(village)))!;
     const groupes = rangerMetiers(v.metiers);
     expect(groupes.flatMap((g) => g.metiers.map((m) => m.id)).sort()).toEqual(v.metiers.map((m) => m.id).sort());
     const gris = groupes.find((g) => g.gris)!;
-    expect(gris.metiers).toHaveLength(15);
+    expect(gris.metiers).toHaveLength(12);
     expect(gris.metiers.every((m) => m.grise && m.raison)).toBe(true);
   });
 });

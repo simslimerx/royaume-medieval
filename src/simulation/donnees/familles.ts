@@ -25,6 +25,9 @@ export const VENUE = {
 /** L'annonce au babillard, pour un métier précis : frais de route en jours de salaire ; quelqu'un répond dans ces jours-là ; passé ce délai, les pièces reviennent. Un artisan qu'on appelle a de quoi. */
 export const ANNONCE = { salaires: 10, reponse: [4, 8], rendu: 20, bourse: [300, 600] } as const;
 
+/** Un ouvrier fonde sa famille : après deux ans à la solde du joueur ; refusé, il ne redemande qu'un an plus tard. Il a mis de côté tant de pièces par an, dans ces bornes. */
+export const FONDER = { jours: 96, apresRefus: 48, parAn: 60, bourse: [80, 300] } as const;
+
 export const PARCELLE = {
   /** Part de la surface voulue qui leur suffit, et au plus combien de fois cette surface. */
   assez: 0.75,
@@ -63,6 +66,9 @@ export const METIERS_FAMILLES: readonly MetierDeFamille[] = [
   // On les fait venir par une annonce : d'eux-mêmes, ils ne passent pas par ici.
   { metier: 'meunier', surface: 120, produit: 1070, poids: 0 },
   { metier: 'brasseur', surface: 120, produit: 1110, poids: 0 },
+  { metier: 'boutiquier', surface: 120, produit: 1250, poids: 0 },
+  { metier: 'barbier', surface: 100, produit: 1150, poids: 0 },
+  { metier: 'banquier', surface: 150, produit: 1500, poids: 0 },
 ];
 /** La toute première demande une petite terre : à ce niveau, on n'a guère de place. */
 export const SURFACE_PREMIERE = 150;

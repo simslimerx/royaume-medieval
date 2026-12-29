@@ -30,6 +30,7 @@ import { accorderFours, tenirFours } from './fours';
 import { accorderSoif } from './soif';
 import { tenirElevage } from './elevage';
 import { tenirFamilles } from './familles';
+import { tenirPrets } from './prets';
 import { vieillirSentiers } from './sentiers';
 import { HEURE_SENTIERS } from './donnees/sentiers';
 
@@ -106,6 +107,7 @@ function unPas(m: Monde): void {
     tenirLesContrats(m);
     // En dernier, et à part : les familles ne lisent que ce qui est, et n'écrivent que chez elles.
     if (m.sim.familles) tenirFamilles(m);
+    if (m.sim.prets) tenirPrets(m);
   }
   const perimes = Object.entries(m.sim.inaccessibles).filter(([, pas]) => pas > m.sim.pas);
   if (perimes.length !== Object.keys(m.sim.inaccessibles).length) {

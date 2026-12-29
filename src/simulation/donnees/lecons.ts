@@ -42,4 +42,7 @@ export const OUVRE: Readonly<Partial<Record<IdMetier, string>>> = {
   menestrel: 'donner plus d’entrain à tes fêtes',
   intendant: 'savoir d’un coup d’œil ce qui manque à ton domaine',
   armurier: 'garder plus longtemps tes outils d’acier et de bronze',
+  barbier: 'guérir les petites blessures, et rendre les familles voisines plus contentes',
+  boutiquier: 'adoucir les prix du village, et vendre ce que personne ne fait ici',
+  banquier: 'prêter sans attendre de lettre',
 };

@@ -361,7 +361,7 @@ export function charrettesDesFamilles(etat: EtatJeu): VueCharretteFamille[] {
   if (!l?.length || !etat.carte) return [];
   const t = instantDe(etat);
   return l.flatMap((f): VueCharretteFamille[] => {
-    if (enRoute(f) || f.etape === 'attend') {
+    if (!f.fondateur && (enRoute(f) || f.etape === 'attend')) {
       if (!f.trajet) return [];
       const { d, tout } = avance(f, t.pas);
       return [{ id: f.id, ...surLeChemin(f.trajet.points, d - CHARRETTE), roule: enRoute(f) && d < tout, chemin: d }];
@@ -377,7 +377,7 @@ export function tentesDesFamilles(etat: EtatJeu): { id: string; x: number; y: nu
   if (!l?.length || !etat.carte) return [];
   const t = instantDe(etat);
   return l.flatMap((f) => {
-    if (f.etape === 'attend' && f.trajet && nuitDehors(t.heure)) { const q = surLeChemin(f.trajet.points, longueurDe(f.trajet.points) - 4.9); return [{ id: f.id, ...q, graine: f.numero }]; }
+    if (f.etape === 'attend' && !f.fondateur && f.trajet && nuitDehors(t.heure)) { const q = surLeChemin(f.trajet.points, longueurDe(f.trajet.points) - 4.9); return [{ id: f.id, ...q, graine: f.numero }]; }
     const c = f.chantier;
     const b = f.exterieurs?.find((x) => x.type === 'bucher');
     return f.etape === 'bati' && c && c.fait < c.couverte && b ? [{ id: f.id, x: b.x, y: b.y, angle: b.angle, graine: f.numero }] : [];
@@ -425,7 +425,8 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
   const t = instantDe(etat);
   const hiver = froideur({ climat: climatDe(etat) }) > 0.3;
   const nuit = etat.horloge.heure >= 20 || etat.horloge.heure < 6 ? 1 : 0;
-  return l.flatMap((f) => f.membres.map((m, i): Gens => {
+  // Un ouvrier qui attend la réponse travaille encore : lui seul se voit, parmi les gens du joueur.
+  return l.flatMap((f) => (f.fondateur ? [] : f.membres).map((m, i): Gens => {
     const personne = apparenceDuMembre(f, m, t.pas);
     let lit: string | undefined;
     let [x, y, angle, pose, dit, metres, porte, abri]: [number, number, number, PoseDessin, string, number | null, Objet | null, string | undefined] = [f.sortie.x, f.sortie.y, 0, 'attendre', '', null, null, undefined];

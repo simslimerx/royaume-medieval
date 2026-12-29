@@ -38,7 +38,7 @@ export function creerAuVillage(o: Outils): { lire(e: EtatJeu): unknown; corps():
     const b = bouton('plat-r', () => { if (o.agir((e) => acheterAuVillage(e, x.famille, x.ressource, n))?.ok) voulu.delete(cle); o.peindre(); }, n ? `Acheter, ${o.nombre(total)}` : 'Acheter');
     b.dataset.cle = `village/acheter/${cle}`;
     b.disabled = !n || !o.peutAgir;
-    return h('div', 'ligne-r offre-r village-r', o.dessinRes('village', x.ressource), h('p', '', h('b', '', `${RESSOURCES[x.ressource].nom}, chez les ${x.nom}`), h('span', 'doux', `${enPieces(x.prix)} par ${un(x.ressource)}, ${x.dit}`), h('span', 'doux', x.quantite ? `Ils en ont ${o.nombre(x.quantite)}${autres ? ` ; ${autres} autre${s(autres)} famille${s(autres)} en vend${autres > 1 ? 'ent' : ''}` : ''}` : 'Ils n’en ont plus à vendre')),
+    return h('div', 'ligne-r offre-r village-r', o.dessinRes('village', x.ressource), h('p', '', h('b', '', `${RESSOURCES[x.ressource].nom}, chez ${x.famille === 'boutique' ? (x.nom.startsWith('ton') ? x.nom : `${x.nom}, boutiquiers`) : `les ${x.nom}`}`), h('span', 'doux', `${enPieces(x.prix)} par ${un(x.ressource)}, ${x.dit}`), h('span', 'doux', x.famille === 'boutique' ? `Jusqu’à ${o.nombre(x.quantite)} à la fois` : x.quantite ? `Ils en ont ${o.nombre(x.quantite)}${autres ? ` ; ${autres} autre${s(autres)} famille${s(autres)} en vend${autres > 1 ? 'ent' : ''}` : ''}` : 'Ils n’en ont plus à vendre')),
       x.quantite ? o.compteur({ cle: `village/${cle}`, nom: RESSOURCES[x.ressource].nom, valeur: n, min: 0, max: x.quantite, regler: (k) => { voulu.set(cle, k); o.peindre(); } }) : null, x.quantite ? b : null);
   })) : o.vide('Personne ici n’a quelque chose à vendre.'));
 

@@ -324,4 +324,16 @@ export const VARIANTES: Readonly<Record<Role, readonly [Variante, Variante]>> = 
     { sexe: 'femme', coiffe: 'coiffe', coiffeC: LIN, haut: '#5fa096' },
     { coiffe: 'capuchon', coiffeC: '#3f746e', haut: '#6fa59a' },
   ],
+  barbier: [
+    { sexe: 'femme', coiffe: 'coiffe', coiffeC: LIN, haut: '#6f93ab' },
+    { coiffe: 'bandeau', coiffeC: '#a8443c', haut: '#7a8f6a' },
+  ],
+  boutiquier: [
+    { sexe: 'femme', coiffe: 'fichu', coiffeC: '#4a7a4a', haut: '#b58a45' },
+    { coiffe: 'bonnet', coiffeC: '#7a4a34', haut: '#8f6a9a' },
+  ],
+  banquier: [
+    { sexe: 'femme', coiffe: 'voile', coiffeC: '#e6dcc4', haut: '#4a3a52' },
+    { coiffe: 'barrette', coiffeC: '#3a2f58', haut: '#5a3a34' },
+  ],
 };

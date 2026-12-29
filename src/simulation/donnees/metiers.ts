@@ -39,6 +39,10 @@ export const AIDES: Readonly<Partial<Record<IdMetier, Aide>>> = {
   soigneur: { dit: 'guérit un malade deux fois plus vite', chiffre: 'deux fois plus vite' },
   menestrel: { dit: 'donne plus d’entrain à la fête', chiffre: 'deux fois plus d’entrain' },
   intendant: { dit: 'tient le babillard à ta place et dit ce qui manque', chiffre: 'tous les panneaux tenus' },
+  // Ceux que le village fait vivre (`familles-marche.ts`, `prets.ts`).
+  barbier: { dit: 'rase et soigne les petites blessures ; les familles à moins de 100 m sont plus contentes', chiffre: '2 points de bonheur, guérison un quart plus vite' },
+  boutiquier: { dit: 'tient boutique : les prix du village sont plus doux, et il fait venir ce que personne ne fait ici', chiffre: 'prix deux fois moins loin de la valeur' },
+  banquier: { dit: 'prête sans attendre de lettre, jusqu’à la valeur de ta garantie', chiffre: 'réponse tout de suite, au lieu de trois jours' },
   // Il forge aussi bien qu'un forgeron : sans cela, personne ne le laisserait faire de l'acier.
   armurier: { dit: 'forge des outils d’acier et de bronze qui durent plus longtemps', chiffre: 'un quart plus longtemps', connait: { forgeron: 1.05 } },
 };
@@ -65,7 +69,7 @@ export const EFFETS = {
   /** Une ligne et un collet durent tant de fois plus longtemps. */
   cordier: 2,
   /** On guérit tant de fois plus vite. L'un et l'autre s'ajoutent. */
-  guerison: { herboriste: 1.25, soigneur: 2 },
+  guerison: { herboriste: 1.25, soigneur: 2, barbier: 1.25 },
   /** Entrain d'une fête. */
   menestrel: 2,
   /** Un outil d'acier ou de bronze dure tant de fois plus longtemps. */

@@ -15,6 +15,7 @@ import type { EtatRichesse } from './richesse-etat';
 import type { EtatSoif } from './soif-etat';
 import type { EtatFours } from './fours-etat';
 import type { EtatElevage } from './elevage-etat';
+import type { EtatPrets } from './prets-etat';
 import type { EtatFamilles } from './familles-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
@@ -838,6 +839,8 @@ export interface Simulation {
   elevage?: EtatElevage;
   /** RÉGLAGE (`activerFamilles`). Présent : des familles viennent vivre dans le pays (`familles-etat.ts`). */
   familles?: EtatFamilles;
+  /** Ce que le joueur a emprunté (`prets.ts`). Absent : il n'a jamais emprunté. */
+  prets?: EtatPrets;
   /**
    * Chapitre 5, même version de sauvegarde (6) : la lignée du joueur et sa chronique (partie B), la chasse et la météo (C).
    * Leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`).
