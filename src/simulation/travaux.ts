@@ -54,7 +54,8 @@ import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailEl
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
-import { placeReglee, travailEntrepot } from './entrepots';
+import { entrepotQuiManque, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
+import { fabriquePourGarder, fumageVoulu, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
 import { maisonsPrises } from './familles-union';
 import { heureDAider, interditParLAge, petitAide } from './ages';
 import { partLibre } from './ramassage';
@@ -99,6 +100,8 @@ export interface Travail {
   transport?: { ressource: IdRessource; de: string; vers: string };
   /** Le stock près duquel il faut se tenir : hors d'atteinte, on en prend un autre. */
   source?: string;
+  /** Pour garnir un entrepôt, sans que personne ne l'ait demandé (`production.ts`) : seulement qui veut bien (`veutFabriquer`). */
+  fabrique?: true;
   /** Réservé à cette personne. */
   pour?: string;
   /** Vers où il se tourne en travaillant ; absent : vers `x`, `y`. */
@@ -141,13 +144,17 @@ function gardiens(m: Monde, r: IdRessource): readonly Gardien[] {
   })));
   return l;
 }
+/** Plus loin que tout. */
+const HORS_ENTREPOT = 1e6;
 /** Réserve la plus proche qui a de la place, sans compter celles qu'on ne peut pas atteindre. */
 export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
+  // Ce que l'on fabrique pour un entrepôt ne va dans la caravane ou le sac que faute de mieux : on ne l'en ressortirait plus, et l'on en referait sans fin.
+  const garde = fabriquePourGarder(m, r);
   for (const { i, contenance, attrait } of gardiens(m, r)) {
     const s = m.sim.stocks[i]!;
-    const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
+    const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0);
     if (!(e < d)) continue;
     const place = contenance === 'compter' ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
     if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
@@ -192,7 +199,7 @@ const grainesGardees = (m: Monde, p: Parcelle): number =>
 const phasesDesChamps = memoire<string>();
 let vus: { pas: number; parcelles: unknown; stocks: number; assure: boolean } | null = null;
 /** Ce qu'on a et ce qui pousse suffit-il jusqu'au printemps ? Gardé en mémoire pour la minute. */
-function vivresAssures(m: Monde): boolean {
+export function vivresAssures(m: Monde): boolean {
   const [pas, stocks] = [m.sim.pas, rationsDesStocks(m, true)];
   const phases = phasesDesChamps([m.sim.parcelles, version(m.sim.parcelles)], () => m.sim.parcelles.map((p) => `${p.id}${p.phase}${p.surface}`).join());
   if (vus && vus.pas === pas && vus.parcelles === phases && vus.stocks === stocks) return vus.assure;
@@ -225,7 +232,7 @@ function rangement(m: Monde, s: Stock): Travail | null {
   let t: Travail['transport'];
   for (const [r, q] of entrees(s.contenu)) {
     if (s.baluchon && tientDansLeSac(r)) continue; // bien au sec où il est
-    const vers = reservePour(m, r, q, s);
+    const vers = (fabriquePourGarder(m, r) ? entrepotQuiManque(m, r, s) : null) ?? reservePour(m, r, q, s);
     if (!vers) continue;
     t = { ressource: r, de: s.id, vers: vers.id };
     break;
@@ -252,8 +259,10 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
   }
   return mieux;
 }
+/** Il a coché « Fabriquer ce qui manque aux entrepôts », et il y manque du poisson fumé. */
+const joueurFume = (m: Monde): boolean => m.sim.fabrication?.joueur === true && fumageVoulu(m);
 /** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser, fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
-const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || t.genre === 'conserver' || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
+const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || (t.genre === 'conserver' && !joueurFume(m)) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**
  * Les feux que l'on entretient : un par personne, pas ceux des maisons vides. D'abord là où il y a un lit, puis celui qui a déjà du bois :
  * on ne change pas de feu tous les jours.
@@ -388,6 +397,13 @@ function sciage(m: Monde): Travail | null {
   const la = enTout(m, 'planches') + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'planches'), 0);
   const de = la < voulues - 1e-6 ? sourceDe(m, 'bois', m.sim.personnes[0]!, SCIAGE.bois) : null;
   return de && unSciage(m, 'q:1', priorite, de);
+}
+/** Il manque des planches à un entrepôt, et rien d'autre ne les demande. */
+const SCIAGE_VOULU = 'q:2';
+function sciagePourGarder(m: Monde): Travail | null {
+  if (!sciageVoulu(m) || sciage(m)) return null;
+  const de = sourceDe(m, 'bois', m.sim.personnes[0]!, SCIAGE.bois);
+  return de && { ...unSciage(m, SCIAGE_VOULU, 2, de), fabrique: true };
 }
 /** Deux bûches au chevalet : la même façon, qu'un chantier les demande ou que le joueur l'ordonne. Une planche commencée se finit pour l'un ou pour l'autre. */
 const unSciage = (m: Monde, cle: string, priorite: Priorite, de: Stock): Travail => ({ cle, genre: 'scier', priorite, ...pres(m, de, de), heures: SCIAGE.heures, fait: m.sim.outillage.sciage ?? 0, ensemble: 1 });
@@ -540,10 +556,10 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'i': return travailLecon(m, id);
     case 'n': return travailEntretien(m, id);
     case 'j': return travailCommande(m, id);
-    case 'q': { const o = lireSciage(cle); return o ? sciageOrdonne(m, cle, o) : sciage(m); }
+    case 'q': { const o = lireSciage(cle); return o ? sciageOrdonne(m, cle, o) : cle === SCIAGE_VOULU ? sciagePourGarder(m) : sciage(m); }
     case 'z': { const b = beteDe(m.sim, id); return b && (aRamener(m, b) || m.sim.personnes.some((p) => p.id === b.meneur && p.activite.cle === cle)) ? { cle, genre: 'soigner', priorite: 2, x: b.x, y: b.y, portee: 1.5, heures: 0, fait: 0, ensemble: 1 } : null; }
     case 'h': return equipement(m);
-    case 'k': { const t = tailleEnCours(m); return t && { cle: 'k:1', genre: 'tailler', priorite: 2, x: t.x, y: t.y, portee: 1.6, heures: TAILLE.heures, fait: t.fait, ensemble: 1, metier: 'tailleur_pierre', niveau: 3 }; }
+    case 'k': { const t = tailleEnCours(m); return t && { cle: 'k:1', genre: 'tailler', priorite: 2, x: t.x, y: t.y, portee: 1.6, heures: TAILLE.heures, fait: t.fait, ensemble: 1, metier: 'tailleur_pierre', niveau: 3, ...(t.fabrique && { fabrique: true as const }) }; }
     case 'y': return travailLegende(m);
     case 'v': return affichage(m, id);
     case 'u': return travailCuisine(m, id);
@@ -575,18 +591,21 @@ function listerTravaux(m: Monde): Travail[] {
   }
   if (!m.sim.outils) garder(tailleOutil(m));
   garder(sciage(m));
+  if (m.sim.entrepots) garder(sciagePourGarder(m));
   if (m.sim.attelage) {
     for (const b of m.sim.attelage.betes) garder(travailDe(m, `z:${b.id}`));
     garder(equipement(m));
   }
-  if (m.sim.montagne?.taille) garder(travailDe(m, 'k:1'));
+  if (m.sim.montagne?.taille || (m.sim.montagne && tailleVoulue(m))) garder(travailDe(m, 'k:1'));
   if (m.sim.terrassement) res.push(...travauxTerre(m));
   if (m.sim.legendes) garder(travailLegende(m));
   if (m.sim.avis?.length) res.push(...affichages(m));
   if (m.sim.cuisine) {
     for (const c of m.sim.cuisine.commandes) garder(travailCuisine(m, c.id));
     // Seul, on n'arrose que sur ordre : c'est au joueur de choisir. Ses gens, eux, y pensent d'eux-mêmes.
-    if (m.sim.personnes.some((p) => p.statut === 'solde')) {
+    const aide = m.sim.personnes.some((p) => p.statut === 'solde');
+    if (!aide && joueurFume(m)) for (const id of fournees(m)) garder(travailConserver(m, id));
+    if (aide) {
       for (const p of m.sim.parcelles) garder(refusArroser(m, p) ? null : arrosage(m, p.id));
       for (const id of fournees(m)) garder(travailConserver(m, id));
     }
@@ -813,7 +832,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   // Un enfant n'aide que trois heures par jour, et chacun selon son âge.
   if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
-  const peutFaire = (t: Travail): boolean => (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
+  const peutFaire = (t: Travail): boolean => (!t.fabrique || veutFabriquer(m.sim, p)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;

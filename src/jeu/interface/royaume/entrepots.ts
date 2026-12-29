@@ -3,6 +3,7 @@ import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { bouton, h, presser } from '../dom';
 import { cranMoins, cranPlus, direLieu, direLigne, direTenues, premierCran } from '../entrepots';
 import { icone } from '../icones';
+import { insecables } from '../mode';
 import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerCase, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
@@ -114,7 +115,8 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     curseur.addEventListener('change', () => regler(f, l.ressource, Number(curseur.value)));
     return h('article', 'quantite-r', h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', direLigne(l, nombre))), barre(l))),
       o.peutAgir ? h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(l.garder), '−', 'moins'), champ, pas(cranPlus(l.garder, max), '+', 'plus')), curseur) : null,
-      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, l.phrase) : null,
+      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, insecables(l.phrase)) : null,
+      l.fabrique ? h('p', 'raison-r doux', insecables(`Se fabrique ici : ${l.fabrique}.`)) : null,
       plafond(f, l));
   }
   function ajout(f: FicheEntrepot): HTMLElement | null {
@@ -181,7 +183,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       ajout(f), priorite(f),
       o.peutAgir ? h('div', 'actions-r', f.id !== undefined && manque ? bout('remplir', 'principal', 'Le remplir maintenant', () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'remplir', entrepotId: f.id! }), 'Ton personnage s’en charge.')) : null,
         f.occupe >= 1 ? bout('aujourdhui', 'plat-r', 'Garder ce qu’il y a aujourd’hui', () => void o.agir((e) => garderAujourdhui(e, f.cle), 'C’est noté : ces quantités seront regarnies.')) : null) : null,
-      h('p', 'doux note-r', 'Un transporteur regarnit jusque-là ; sans lui, tes gens le font quand ils n’ont rien d’autre à faire. Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre. « Au plus » : ce qui dépasse s’en va dans un autre rangement.'));
+      h('p', 'doux note-r', 'Un transporteur regarnit jusque-là ; sans lui, tes gens le font quand ils n’ont rien d’autre à faire. S’il n’y en a nulle part, tes gens du métier en fabriquent, étape par étape, avec ce que tu as. Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre. « Au plus » : ce qui dépasse s’en va dans un autre rangement.'));
   }
   return {
     get ouverte() { return cle !== null && fiche !== null; },

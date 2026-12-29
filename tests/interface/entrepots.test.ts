@@ -178,7 +178,7 @@ describe('la page', () => {
   });
   it('une phrase dit ce qui manque, ou qui l’apporte ; un tas promis se dit aussi', () => {
     let e = ok(S.reglerEntrepot(engagerA(epandre(depart(), 'bois', 12, { x: D.o.x + 24, y: D.o.y + 20 }), 'transporteur', { x: D.o.x + 22, y: D.o.y + 18 }), HALLE(), 'bois', 40));
-    expect(ouvrir(e, HALLE()).texte()).toContain('Colin est occupé : il y viendra.');
+    expect(ouvrir(e, HALLE()).texte()).toMatch(/Colin est occupé\s: il y viendra\./);
     e = S.avancer(e, 3 / 60);
     expect(ouvrir(e, HALLE()).texte()).toContain('Colin en apporte 4.');
     expect(ouvrir(e).texte()).toContain('Colin vient le chercher.');

@@ -3,6 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { IdMetier } from '../../src/donnees/metiers';
 import { METIERS } from '../../src/donnees/metiers';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
 import { classeDeJauge, lireFatigue } from '../../src/jeu/interface/fatigue';
 import { TRACES } from '../../src/jeu/interface/icones';
 import { type Fiche, type LigneFiche, ficheDe, jaugesDuJoueur } from '../../src/jeu/interface/fiches';
@@ -105,6 +106,18 @@ describe('la soif', () => {
     expect(new Set(toutes.map((j) => TRACES[j.icone])).size).toBe(toutes.length);
     expect(jaugesDuJoueur(changer(base, MOI, { moral: 0.3 })).find((j) => j.nom === 'Humeur')!.part).toBe(0.3);
     expect([classeDeJauge({ part: 1 }), classeDeJauge({ part: 1, teinte: 'or' }), classeDeJauge({ part: 0.4, teinte: 'or' })]).toEqual(['', 'or', 'or gene']);
+  });
+  it('l’estime du village, en jaune et tout à gauche, dès qu’une famille y vit', () => {
+    const avec = (etape: 'installee' | 'attend', estime = 64): EtatJeu => sim(base, { familles: { venues: 1, village: { ...VILLAGE_NEUF, estime }, familles: [{ id: 'famille-1', numero: 1, nom: 'Marchand', metier: 'paysan', membres: [], etape, ...(etape === 'installee' && { terre: { facon: 'maison', maisonId: 'm' }, compte: { part: null } }) }] } } as unknown as Partial<NonNullable<EtatJeu['simulation']>>);
+    const l = jaugesDuJoueur(avec('installee'));
+    expect(l.map((j) => j.nom)).toEqual(['Estime', 'Humeur', 'Repas', 'Eau', 'Fatigue', 'Chaleur', 'Santé']);
+    expect(l[0]).toEqual({ nom: 'Estime', icone: 'estime', part: 0.65, teinte: 'or' });
+    expect(new Set(l.map((j) => TRACES[j.icone])).size).toBe(7);
+    // Cinquante, c'est l'ordinaire : jaune. En dessous, orange, puis rouge.
+    expect([50, 40, 10].map((n) => classeDeJauge(jaugesDuJoueur(avec('installee', n))[0]!))).toEqual(['or', 'or gene', 'or mal']);
+    // En route, ou à l'entrée : elle ne vit pas encore là.
+    for (const e of [base, avec('attend')]) expect(jaugesDuJoueur(e).map((j) => j.nom)).not.toContain('Estime');
+    expect(fiche(avec('installee'), { personneId: MOI }).jauges![0]!.nom).toBe('Estime');
   });
   it('« Fatigue » : la plus basse du sommeil et du repos, et laquelle des deux pèse', () => {
     expect(lireFatigue({ sommeil: 0.2, repos: 0.1 })).toEqual({ part: 0.8 });

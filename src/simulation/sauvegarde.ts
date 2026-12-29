@@ -27,7 +27,7 @@ import { relireSentiers } from './sentiers-etat';
 import { PALIERS } from '../donnees/cases';
 import { relireCases } from './cases';
 import { relireTriche } from './triche-etat';
-import { relireEntrepots } from './entrepots-etat';
+import { relireEntrepots, relireFabrication } from './entrepots-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
 import type { Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
@@ -241,13 +241,13 @@ export function lireSimulation(v: unknown): Simulation | null {
     if (!id || !point(b) || (genre === 'amelioration' && !vers && !(type && Object.values(PALIERS).includes(type)))) return [];
     return [{
       id, genre, etape: parmi(b['etape'], ETAPES, genre === 'maison' ? 'piquets' : 'ouvrage'), fait: positif(b['fait']), total: positif(b['total']), ...(type && { type }), ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }),
-      apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
+      apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
     }];
   }));
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
   /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
   const debout = (x: unknown): PlanMaison | null => {
@@ -312,7 +312,7 @@ export function lireSimulation(v: unknown): Simulation | null {
       }),
       connus: rangs(o['connus']),
       ...(estObjet(trouve) && point(trouve) && { trouve: { pas: positif((trouve as Brut)['pas']), gisements: rangs((trouve as Brut)['gisements']), x: trouve.x, y: trouve.y } }),
-      ...(estObjet(taille) && positif(taille['voulus']) > 0 && { taille: { voulus: positif(taille['voulus']), fait: positif(taille['fait']) } }),
+      ...(estObjet(taille) && (positif(taille['voulus']) > 0 || positif(taille['fait']) > 0) && { taille: { voulus: positif(taille['voulus']), fait: positif(taille['fait']) } }),
       ...(meublesRoche(o['meubles'])),
       ...relireEtages(o),
     };
@@ -388,7 +388,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},
-    ...((c) => c && { cases: c })(relireCases(v['cases'], RESSOURCES)), ...(v['rangeSeul'] === false && { rangeSeul: false as const }), ...(v['moissonne'] === true && { moissonne: true as const }), ...(fini(v['grace']) && { grace: positif(v['grace']) }),
+    ...((c) => c && { cases: c })(relireCases(v['cases'], RESSOURCES)), ...(v['rangeSeul'] === false && { rangeSeul: false as const }), ...((x) => x && { fabrication: x })(relireFabrication(v['fabrication'])), ...(v['moissonne'] === true && { moissonne: true as const }), ...(fini(v['grace']) && { grace: positif(v['grace']) }),
     ...(point(v['tasDegage']) && { tasDegage: { pas: positif((v['tasDegage'] as unknown as Brut)['pas']), x: v['tasDegage'].x, y: v['tasDegage'].y } }),
     ...(estObjet(v['avancees']) && { avancees: Object.fromEntries(Object.entries(v['avancees']).flatMap(([k, x]) => (estObjet(x) && typeof x['ou'] === 'string' ? [[k, { ou: x['ou'], pas: positif(x['pas']) }]] : []))) }),
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),

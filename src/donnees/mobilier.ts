@@ -610,10 +610,11 @@ export const MOBILIER = {
     modeles: [{ nom: 'Toit brun' }, { nom: 'Toit gris' }],
     notice: 'Seize gerbes y donnent quatre sacs de farine en un jour, presque sans personne. Il lui faut du vent : aucun arbre à moins de quinze mètres.',
   },
+  // Niveau 2 pour ses six planches ; tout le monde peut la bâtir dès le début (`niveaux-objets.ts`).
   aire_depot: {
     nom: 'Aire de dépôt',
     categorie: 'mobilier',
-    niveau: 1,
+    niveau: 2,
     mode: 'pose',
     rayon: 2.8,
     l: 5.6,

@@ -66,6 +66,8 @@ export interface FicheAbri {
   recette: Recette;
 }
 /** Abris de fortune posés dehors. */
+/** Ce qui a changé de prix en cours de route : l'ancien, pour ce qui était déjà posé, bâti ou non (`Chantier.tarif`, `Fait.tarif`). On ne redemande rien, et l'on ne rend que ce qui fut payé. */
+export const ANCIENS_PRIX: Readonly<Record<string, Readonly<Partial<Record<IdRessource, number>>>>> = { aire_depot: { bois: 10 } };
 export const ABRIS: Readonly<Record<string, FicheAbri>> = {
   hutte_branches: { sommeil: 0.058, froid: 0.75, dormeurs: 1, recette: { materiaux: { bois: 8 }, jours: 1.5, metier: 'paysan' } },
 };

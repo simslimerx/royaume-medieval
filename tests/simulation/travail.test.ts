@@ -135,6 +135,30 @@ describe('abattre, enlever, déplacer', () => {
     expect(S.actionsSur(vieux, { exterieurId: pommier! }).map((x) => x.id)).toContain('ramasser');
   });
 
+  it('un buisson planté donne ses baies un an après, comme un buisson sauvage ; d’ici là, le menu dit dans combien de jours', () => {
+    const { e: e0, d } = avec();
+    const plante = ok(M.poserExterieur(e0, { type: 'buisson', point: { x: d.x + 24, y: d.y + 15 } })).etat;
+    const { id } = plante.exterieurs[0]!;
+    const menu = (x: EtatJeu) => S.actionsSur(x, { exterieurId: id });
+    // Encore à planter : rien.
+    expect(menu(plante)).toEqual([]);
+    const e = S.avancer(pret(plante), 1);
+    expect(menu(e)).toMatchObject([{ id: 'ramasser', nom: 'Ramasser des baies', possible: false, revient: 48, raison: 'Ce buisson est encore jeune : ses premières baies viendront dans 48 jours.' }]);
+    expect(S.commeSauvage(e, e.exterieurs[0]!)).toBeNull();
+    expect(refus(S.ordonner(e, S.ID_JOUEUR, menu(e)[0]!.demande))).toMatch(/rien à ramasser|On ne trouve pas/);
+    const vieillir = (x: EtatJeu, n: number): EtatJeu => ({ ...x, horloge: { ...x.horloge, jour: 60 }, simulation: { ...x.simulation!, pas: x.simulation!.pas + n * 1440 } });
+    expect(menu(vieillir(e, 47))[0]).toMatchObject({ possible: false, revient: 1, raison: expect.stringMatching(/dans 1 jour\.$/) });
+    // Un an : les mêmes baies, le même temps, au même menu qu'un sauvage (l'été).
+    const vieux = vieillir(e, 48);
+    const sauvage = S.actionsSur(vieux, { sauvageId: proches(vieux, 'buisson', 1)[0]!.id })[0]!;
+    expect(menu(vieux)).toMatchObject([{ nom: 'Ramasser des baies', possible: true, donne: sauvage.donne, heures: sauvage.heures }]);
+    expect(S.aRamasserAuPied(vieux, S.commeSauvage(vieux, vieux.exterieurs[0]!)!)).toMatchObject({ ressource: 'fruits', part: 1 });
+    const relu = M.deserialiser(M.serialiser(vieux));
+    expect(relu.ok && relu.etat.simulation!.fruitiers).toEqual(vieux.simulation!.fruitiers);
+    // Le sauvage n'a pas changé, et le buisson arraché s'oublie.
+    expect(S.avancer(ok(M.supprimerExterieur(vieux, id)).etat, 12).simulation!.fruitiers).toEqual([]);
+  });
+
   it('un rocher donne de la pierre, ou change de place', () => {
     const r = designerProche(avec().e, 'rocher', 'enlever_rocher');
     const casse = jours(r.e, 12);

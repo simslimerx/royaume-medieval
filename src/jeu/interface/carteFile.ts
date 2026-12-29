@@ -5,7 +5,7 @@ import type { EtatJeu } from '../contrat';
 import { bouton, h } from './dom';
 import { type FileJoueur, type LigneFile, deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from './file';
 import { type NomIcone, icone } from './icones';
-import { ID_JOUEUR, reglerRangementAuto, trousse } from './lectures';
+import { ID_JOUEUR, reglerFabrication, reglerRangementAuto, trousse } from './lectures';
 import { insecables } from './mode';
 import { imageRessource } from './royaume/images';
 import type { Session } from './session';
@@ -22,6 +22,15 @@ export interface GestesFile {
 const RIEN_A_FAIRE = 'Rien à faire : tiens le doigt sur un arbre, un champ, un chantier.';
 const AUCUN_ORDRE = 'Aucun ordre ensuite : tiens le doigt sur un arbre, un champ, un chantier.';
 
+/** « Fabriquer ce qui manque aux entrepôts » : la même case pour le personnage du joueur et pour chacun de ses ouvriers. Sans `regler` : on lit. */
+export function caseAFabriquer(cle: string, coche: boolean, regler?: (oui: boolean) => void): HTMLElement {
+  const b = bouton('ligne-file case-file', () => regler?.(!coche), h('span', 'boite-case'), h('span', '', insecables('Fabriquer ce qui manque aux entrepôts')));
+  b.setAttribute('role', 'checkbox');
+  b.setAttribute('aria-checked', String(coche));
+  b.dataset.cle = cle;
+  b.disabled = !regler;
+  return b;
+}
 /** La file d'ordres, la même sur la carte et dans la page Royaume : maintenant, ensuite, puis de lui-même. */
 export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, f: FileJoueur, o: GestesFile): HTMLElement {
   const image = (l: { cle?: string; donne?: IdRessource; icone: NomIcone }): Element => (l.donne ? dessin(l.donne, l.cle ?? 'maintenant') : icone(l.icone));
@@ -64,6 +73,7 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
     b.disabled = !agir;
     return b;
   };
+  const caseFabriquer = (): HTMLElement => caseAFabriquer('file/fabriquer-seul', !!f.fabrique, o.agir && ((oui) => o.agir!((e) => reglerFabrication(e, ID_JOUEUR, oui), oui ? 'Il fabriquera ce qui manque.' : 'Il ne fabriquera plus de lui-même.')));
   const m = f.maintenant;
   return h('div', 'file-joueur',
     // Le travail du moment, s'il vient d'un ordre, se déplace et s'oublie comme les autres.
@@ -72,7 +82,7 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
     ...(m.avant ? [h('p', 'sous', insecables(m.avant))] : []),
     ...(f.ensuite.length ? [h('h4', '', 'Ensuite'), ...f.ensuite.map((l) => ligne(l))] : []),
     ...(f.apres.length || f.range !== undefined ? [h('h4', '', 'Puis, de lui-même'), ...f.apres.map((l) => ligne(l))] : []),
-    ...(f.range !== undefined ? [caseRanger()] : []),
+    ...(f.range !== undefined ? [caseRanger(), caseFabriquer()] : []),
     ...(!f.ordres && !f.apres.length && !f.voyage ? [h('p', 'sous', insecables(/^Attend/.test(m.nom) ? RIEN_A_FAIRE : AUCUN_ORDRE))] : []));
 }
 
@@ -125,7 +135,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       const f = lireFile(s.partie.etat);
       if (!f) return s.montrerFile(false);
       const arrondi = (x?: number): number | undefined => x && Math.round(x * 100);
-      const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, f.range, choisie]);
+      const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, f.range, f.fabrique, choisie]);
       arreter.hidden = !f.ordres && !f.voyage;
       motArreter.textContent = f.ordres ? 'Tout arrêter' : 'Arrêter le voyage';
       planches.hidden = !!s.partie.etat.simulation?.seulement;

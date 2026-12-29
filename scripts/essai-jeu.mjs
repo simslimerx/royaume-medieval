@@ -5986,7 +5986,21 @@ async function preparerDomaines() {
   for (const [k, r2, n] of [[`maison/${d.halle}`, 'bois', 40], [`objet/${d.grenier}`, 'ble', 40]]) { const r3 = S.reglerEntrepot(attente, k, r2, n); if (!r3.ok) throw new Error(r3.raison); attente = r3.etat; }
   attente = S.avancer({ ...attente, horloge: { ...attente.horloge, vitesse: 1 } }, 26);
   if (!S.alertes(attente).some((a) => a.id === 'entrepots')) throw new Error('pas d’alerte');
-  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), aConfier, roues: texte('Clairval', { ...roues, horloge: { ...roues.horloge, vitesse: 0 } }), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
+  // Du blé, une meule à bras et un four : le pain se fait tout seul ; les briques attendent leur meule. Une aire de dépôt pleine de sacs, de paniers et de pots.
+  let fabrique = E.sansSouci(E.vider({ ...d.e, horloge: { ...d.e.horloge, jour: 60, heure: 8, vitesse: 1 } }));
+  fabrique = F.avecSim(fabrique, { personnes: fabrique.simulation.personnes.map((q) => (q.id === 'joueur' ? { ...q, ...p(17, 14), chemin: [], autonome: true } : q)) });
+  const poser = (r3) => { if (!r3.ok) throw new Error(r3.raison); fabrique = r3.etat; };
+  for (const [i, type] of ['meule_bras', 'huche_pain', 'huche_pain'].entries()) poser(M.poserMeuble(fabrique, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 }));
+  poser(M.poserExterieur(fabrique, { type: 'four_banal', point: p(22, 20) }));
+  poser(M.poserExterieur(fabrique, { type: 'aire_depot', point: p(30, 12) }));
+  const aire = fabrique.exterieurs.at(-1).id;
+  fabrique = F.donner(F.batiTout(fabrique), 'outils', 6, p(10, 13));
+  for (const [i, v2] of ['meunier', 'boulanger'].entries()) fabrique = E.engagerA(fabrique, v2, p(17 + i, 13), i);
+  for (const [i, [r2, q]] of [['farine', 20], ['legumes', 40], ['fruits', 5], ['poterie', 20], ['fer', 40], ['laine', 30], ['poisson', 40], ['sel', 10], ['bois', 40]].entries()) { poser(S.reglerCase(fabrique, aire, i, r2)); fabrique = E.garnir(fabrique, aire, r2, q); }
+  fabrique = F.donner(F.donner(fabrique, 'ble', 24, p(16, 16)), 'bois', 20, p(18, 17));
+  // La farine de l'aire est gardée là : celle du pain vient du blé.
+  for (const [k, r2, n] of [[`objet/${aire}`, 'farine', 20], [`maison/${d.halle}`, 'pain', 20], [`maison/${d.halle}`, 'pierre', 20], [`maison/${d.halle}`, 'briques', 12]]) poser(S.reglerEntrepot(fabrique, k, r2, n));
+  domaines = { fabrique: texte('Clairval', { ...fabrique, horloge: { ...fabrique.horloge, vitesse: 0 } }), d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), aConfier, roues: texte('Clairval', { ...roues, horloge: { ...roues.horloge, vitesse: 0 } }), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
   await v.close();
   return domaines;
 }
@@ -6136,7 +6150,7 @@ async function meteo(vue) {
   await o.contexte.close();
 }
 async function entrepots(vue) {
-  const { d, equipe, seul, attente, aConfier, roues, o: coin } = await preparerDomaines();
+  const { d, equipe, seul, attente, aConfier, roues, fabrique, o: coin } = await preparerDomaines();
   const halle = { x: coin.x + 9, y: coin.y + 7.5 };
   const bucher = { x: coin.x + 11.5, y: coin.y + 6 };
   const cle = `maison/${d.halle}`;
@@ -6284,6 +6298,46 @@ async function entrepots(vue) {
   verifier(await o.passer(4, () => window.jeu.session.partie.etat.simulation.personnes[0].porte.bois > 0), 'il va chercher des bûches');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await photo('sur-ordre');
+  await o.contexte.close();
+  // Ce qui se fabrique et manque se fabrique tout seul : la chaîne, les blocages, les cases à cocher, et les cases de l'aire vues de près.
+  o = await paysNeuf(vue, 'entrepots-fabrique', undefined, fabrique);
+  ({ page, t, lire, photo } = o);
+  await o.autour({ x: coin.x + 30, y: coin.y + 12 }, 3.2);
+  await o.attendre(2000);
+  await photo('aire-garnie');
+  if (vue === 'portrait') await page.setViewportSize({ width: 360, height: 740 });
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  verifier(/D’abord : farine ← blé \(meule à bras, Colin\)/.test(await texte()) && /Se fabrique ici : pain ← farine et bois \(four du village, Aubin\)/.test(await texte()), 'la chaîne se lit, avec qui s’en charge');
+  verifier(/Pour les briques, il faut une meule à briques/.test(await texte()), 'et ce qui manque se dit');
+  const large = () => lire(() => { const r = document.querySelector('.royaume'); return [...r.querySelectorAll('.quantite-r, .raison-r, .case-file')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent.slice(0, 40)); });
+  verifier(!(await large()).length, `rien ne déborde (${(await large()).join(' | ')})`);
+  for (const [i, r] of ['pain', 'briques'].entries()) { await page.locator(`[data-cle="entrepot/champ/${r}"]`).evaluate((x) => x.scrollIntoView({ block: 'center' })); await o.attendre(300); await photo(`fabrique-${i + 1}`); }
+  await page.locator('.royaume .retour').click();
+  await o.attendre(500);
+  await lire(() => window.jeu.session.ouvrirRoyaume('Gens', { ecran: 'travaux', id: 'ouvrier-0' }));
+  const sa = page.locator('[data-cle="fabriquer/ouvrier-0"]');
+  await sa.waitFor({ timeout: 20000 });
+  await sa.evaluate((x) => x.scrollIntoView({ block: 'center' }));
+  verifier((await sa.getAttribute('aria-checked')) === 'true' && !(await large()).length, 'un ouvrier fabrique, tant qu’on ne le décoche pas');
+  await photo('ses-travaux');
+  await sa.click();
+  await o.attendre(500);
+  verifier((await sa.getAttribute('aria-checked')) === 'false' && (await lire(() => window.jeu.session.partie.etat.simulation.fabrication?.sauf?.[0])) === 'ouvrier-0', 'décoché, il ne fabrique plus');
+  await sa.click();
+  await o.attendre(500);
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.fabrication)) === undefined, 'recoché, rien ne reste écrit');
+  await page.locator('.royaume .retour').click();
+  await t.bouton('Agir', '.outils');
+  await o.attendre(500);
+  await page.locator('.vie').click();
+  const moi = page.locator('.carte-file [data-cle="file/fabriquer-seul"]');
+  await moi.waitFor({ timeout: 10000 });
+  await photo('ce-que-je-fais');
+  verifier((await moi.getAttribute('aria-checked')) === 'false', 'le personnage du joueur, lui, attend qu’on le coche');
+  await moi.click();
+  await o.attendre(900);
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.fabrication?.joueur)) === true, 'coché, il s’y met aussi');
   await o.contexte.close();
   // La brouette et la charrette au travail, vues de près.
   o = await paysNeuf(vue, 'entrepots-roues', undefined, roues);
@@ -6840,6 +6894,20 @@ async function impots(vue) {
     await o.attendre(600);
   };
   await vitesse(0);
+  // L'estime du village : une barre jaune de plus, tout à gauche, et la même dans la fiche « Toi ».
+  await page.waitForSelector('.barres-vie > .or', { timeout: 20000 });
+  verifier(await lire(() => { const l = [...document.querySelectorAll('.barres-vie > span')]; return l.length === 7 && l[0].classList.contains('or') && /^Toi : estime \d+ sur 100, humeur/.test(document.querySelector('.vie').getAttribute('aria-label')); }), 'l’estime est la première des sept barres, en jaune');
+  if (vue === 'portrait') await page.setViewportSize({ width: 360, height: 740 });
+  await o.attendre(600);
+  verifier(await lire(() => { const [a, b] = ['.vie', '.pastille-debuts'].map((x) => document.querySelector(x)); const r = b && !b.hidden && b.offsetParent ? b.getBoundingClientRect() : null; const v = a.getBoundingClientRect(); return v.right <= innerWidth && (!r || (r.left >= v.right - 1 && r.right <= innerWidth)); }), 'et rien ne se chevauche');
+  await photo('estime');
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('agir'); s.recolte.ouvrir({ personneId: 'joueur' }); });
+  await o.attendre(700);
+  verifier(/Estime/.test(await page.locator('.jauges-fiche').first().innerText()), 'la même jauge dans la fiche « Toi »');
+  await photo('estime-fiche');
+  await lire(() => window.jeu.session.ouvrir(null));
+  if (vue === 'portrait') await page.setViewportSize(VUES.portrait);
+  await o.attendre(400);
   const p0 = (await f()).terre.parcelle;
   const chez = { x: p0.x + p0.l / 2, y: p0.y + p0.h / 2 };
 

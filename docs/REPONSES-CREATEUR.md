@@ -595,3 +595,40 @@ Dépôts de bois massif, de pierre et de marbre, casiers de pierre et de marbre,
 
 - Quand on démolit un mur bâti, le jeu dit comme pour une maison ou un meuble : « Mur démoli dans six heures de jeu : d'ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient. » Un mur seulement tracé s'enlève sans un mot.
 - Pendant qu'on agrandit une maison, il pleut dans la partie neuve et pas dans l'ancienne ; sous l'orage, on s'abrite dans l'ancienne.
+
+### Fabriquer ce qui manque aux entrepôts (29 décembre), à confirmer
+
+Demande du créateur : « si nous insérons une ressource transformée, fais en sorte que la transformation ou la chaîne complète se fasse automatiquement si nous avons mis des gens dessus ».
+
+Choix faits en construisant :
+
+- Dans « Quantités à garder », une chose qui se fabrique et qui n'est plus nulle part se fabrique d'elle-même : planches, farine, pain, fromage, fil, tissu, cuir, chandelles, bière, pots, briques, tuiles, chaux, charbon de bois, barres de métal, pierre taillée, pierres fines, poisson fumé. Ce qu'il lui faut se fabrique d'abord : blé, farine, pain.
+- Il faut l'atelier, et quelqu'un du métier à la solde. La scie et le fumoir sont à tout le monde.
+- Personne ne sème, n'abat, ne creuse ni n'achète pour cela. S'il manque du blé, l'écran le dit, et l'alerte des entrepôts aussi, après un jour.
+- La case « Fabriquer ce qui manque aux entrepôts » est cochée pour chaque ouvrier (Royaume, Gens, « Ses travaux »). Pour le personnage du joueur, elle est dans « Ce que je fais » et DÉCOCHÉE d'avance : on ne veut pas le retrouver à la scie toute la journée sans l'avoir demandé. À confirmer.
+- L'ordre : la priorité du lieu d'abord ; à égalité, ce qui se mange, puis le reste, et la bière en dernier. Bière et bougies attendent que l'on ait de quoi manger jusqu'au printemps.
+- On n'entame jamais ce qu'une quantité garde ailleurs. Garder 30 gerbes au grenier, c'est aussi empêcher qu'on les moule : l'écran le dit.
+- Pas de fournée de vingt miches pour une miche : on attend qu'il en manque dix, ou le quart de la quantité voulue ; et il faut la place pour ce qui est en trop.
+- « Garder 10 » n'est toujours pas un plafond : un atelier laissé libre (« Laisser faire sans ordre ») continue au-delà, comme avant. « Au plus » l'arrête maintenant.
+- La cire ne part toujours pas en bougies sans un ordre.
+
+### Un buisson planté donne des baies (29 décembre)
+
+- Un buisson planté donne des baies comme un buisson sauvage (été et automne ; il se regarnit en cinq jours), mais seulement un an après, soit 48 jours de jeu. Avant, le menu dit : « Ce buisson est encore jeune : ses premières baies viendront dans 37 jours. »
+- Les buissons déjà plantés dans les parties commencées comptent leur année à partir de maintenant : on n'avait pas retenu quand ils avaient été mis en terre.
+- On ne débroussaille pas un buisson planté : on l'enlève dans Construire, comme avant.
+
+### Le prix de l'aire de dépôt (29 décembre)
+
+- Une aire de dépôt coûte maintenant 30 bûches et 6 planches (elle garde toujours 400 : dix cases de 40), et toujours une journée d'ouvrage, sans métier.
+- Les aires déjà posées ne coûtent rien de plus, même celles encore en chantier. Démolie ou améliorée, une aire rend la moitié de ce qu'elle a vraiment coûté : l'ancien prix pour les anciennes.
+- L'améliorer en aire couverte demande donc moins de bois quand elle est au nouveau prix : 3 bûches, 11 planches et 8 bottes de paille.
+
+### Sacs, paniers et pots dans les cases (29 décembre)
+
+- Dans une aire de dépôt et dans un casier, tout ce qui est dans un récipient (sacs, paniers, pots, caisses, ballots) se range maintenant bord à bord, trois de front, depuis le fond. À moitié pleine, la case est couverte à moitié ; pleine, il n'y a plus de vide sur les bords. Une rangée entamée s'étale sur toute la largeur au lieu de rester dans un coin.
+
+### La barre d'estime (29 décembre)
+
+- Une barre jaune, « Estime », s'ajoute tout à gauche des petites barres, avec une étoile : c'est l'estime du village (0 à 100). Elle n'apparaît que lorsqu'une famille vit chez toi. L'ordre : Estime, Humeur, Repas, Eau, Fatigue, Chaleur, Santé. La même jauge est dans la fiche « Toi ».
+- À 50, l'estime est ordinaire : la barre reste jaune. En dessous, elle devient orange, puis rouge sous 25, comme les autres.

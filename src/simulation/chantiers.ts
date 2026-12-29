@@ -18,7 +18,7 @@ import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
-import { ABRIS, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, MODELES_SIMPLES, NOMS_SIMPLES, type PhaseMaison, PREMIERE_MAISON, SCIAGE, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
+import { ABRIS, ANCIENS_PRIX, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, MODELES_SIMPLES, NOMS_SIMPLES, type PhaseMaison, PREMIERE_MAISON, SCIAGE, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase } from './grille';
@@ -177,6 +177,11 @@ function besoinObjet(genre: Fait['genre'], type: string, mesure: number): Besoin
     return r && { heures: r.jours * HEURES_JOURNEE, materiaux: r.materiaux, metier: r.metier, niveau: 1 };
   }
 }
+/** Au prix où il fut posé : l'ancien, quand rien ne dit le contraire (`ANCIENS_PRIX`). */
+const auTarif = (b: Besoin | null, type: string, tarif: 2 | undefined): Besoin | null => (b && !tarif && Object.hasOwn(ANCIENS_PRIX, type) ? { ...b, materiaux: ANCIENS_PRIX[type]! } : b);
+const tarifNeuf = (type: string): { tarif?: 2 } => (Object.hasOwn(ANCIENS_PRIX, type) ? { tarif: 2 } : {});
+/** Le tarif de ce qui est bâti là. */
+export const tarifDe = (etat: EtatJeu, id: string): 2 | undefined => faitDe(etat, id)?.tarif;
 /** Les index par identifiant, gardés tant que la liste ne change pas. */
 const index = new WeakMap<readonly { id: string }[], Map<string, unknown>>();
 function trouver<T extends { id: string }>(liste: readonly T[], id: string): T | undefined {
@@ -190,8 +195,8 @@ function objetDe(etat: EtatJeu, c: Pick<Chantier, 'id' | 'genre'>): Objet | null
   return c.genre === 'exterieur' || (c.genre === 'amelioration' && !trouver(etat.meubles, c.id)) ? de('exterieur', trouver(etat.exterieurs, c.id)) : c.genre === 'trace' ? de('trace', trouver(etat.traces, c.id)) : de('meuble', trouver(etat.meubles, c.id));
 }
 /** Passer d'un palier au suivant : tout l'ouvrage du nouveau, moins la moitié de ce dont l'ancien est fait, que l'on reprend. */
-export function besoinPalier(genre: Fait['genre'], de: string, vers: string): Besoin | null {
-  const [avant, apres] = [besoinObjet(genre, de, 1), besoinObjet(genre, vers, 1)];
+export function besoinPalier(genre: Fait['genre'], de: string, vers: string, tarif?: 2): Besoin | null {
+  const [avant, apres] = [auTarif(besoinObjet(genre, de, 1), de, tarif), besoinObjet(genre, vers, 1)];
   return apres && { ...apres, materiaux: Object.fromEntries(entrees(apres.materiaux).map(([r, q]) => [r, Math.max(0, Math.ceil(q - quantite(avant?.materiaux ?? {}, r) * TAUX_DEMOLITION))] as const).filter(([, q]) => q > 0)) };
 }
 const maisonDe = (etat: EtatJeu, id: string): PlanMaison | undefined => trouver(etat.maisons, id);
@@ -216,8 +221,8 @@ function calculerBesoin(etat: EtatJeu, c: Chantier): Besoin | null {
   const x = objetDe(etat, c);
   if (!x) return null;
   if (c.etape === 'pose') return { heures: HEURES_POSE, materiaux: {}, metier: 'paysan', niveau: 1 };
-  if (c.genre !== 'amelioration') return besoinObjet(x.genre, x.o.type, mesureDe(x));
-  if (!c.vers) return besoinPalier(x.genre, x.o.type, c.type!);
+  if (c.genre !== 'amelioration') return auTarif(besoinObjet(x.genre, x.o.type, mesureDe(x)), x.o.type, c.tarif);
+  if (!c.vers) return besoinPalier(x.genre, x.o.type, c.type!, tarifDe(etat, c.id));
   const k = coutAmelioration(x.o.type, finitionDe(etat, x.o as MeublePose), c.vers!);
   return { heures: k.jours * HEURES_JOURNEE, materiaux: k.materiaux, metier: 'menuisier', niveau: FINITIONS[c.vers!].niveau };
 }
@@ -702,7 +707,7 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       change = true;
       continue;
     }
-    ajouterA(m.sim.chantiers, { ...nouveauChantier(id, x.genre, 'ouvrage', atelier(m, x)), type, ...(mesureDe(x) !== 1 && { mesure: mesureDe(x) }) });
+    ajouterA(m.sim.chantiers, { ...nouveauChantier(id, x.genre, 'ouvrage', atelier(m, x)), type, ...tarifNeuf(type), ...(mesureDe(x) !== 1 && { mesure: mesureDe(x) }) });
   }
   for (const f of m.sim.faits!) {
     if (vus.has(f.id)) continue;
@@ -711,7 +716,7 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       continue;
     }
     const vegetal = f.genre === 'exterieur' && VEGETAL.has(ficheExterieur(f.type)?.categorie ?? '');
-    const b = !vegetal && !enleves.has(f.id) && besoinObjet(f.genre, f.type, f.mesure ?? 1);
+    const b = !vegetal && !enleves.has(f.id) && auTarif(besoinObjet(f.genre, f.type, f.mesure ?? 1), f.type, f.tarif);
     if (b && !(f.enTrop !== undefined && tropTard(m, f.enTrop))) {
       faits.push(f.enTrop === undefined ? { ...f, enTrop: m.sim.pas } : f);
       change ||= f.enTrop === undefined;
@@ -796,7 +801,7 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
     return remplacer(m.sim.chantiers, { ...c, etape: 'pose', fait: 0, apporte: {} });
   } else {
     const range = m.sim.ranges?.find((r) => r.id === c.id);
-    const f = enregistrer(m.etat, x, qualite);
+    const f: Fait = { ...enregistrer(m.etat, x, qualite), ...(c.tarif && { tarif: c.tarif }) };
     m.sim.faits = [...m.sim.faits!, range ? faitDuRange(range, f) : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
     if (range) m.sim.ranges = m.sim.ranges!.filter((r) => r !== range);
   }

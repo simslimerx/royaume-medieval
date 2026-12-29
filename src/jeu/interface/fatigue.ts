@@ -10,8 +10,8 @@ export interface JaugeFiche {
 }
 /** Rouge sous le quart, orange jusqu'à la moitié. */
 export const tonDeJauge = (part: number): '' | 'gene' | 'mal' => (part < 0.25 ? 'mal' : part <= 0.5 ? 'gene' : '');
-/** Les classes d'une jauge : sa couleur à elle, puis son alerte. */
-export const classeDeJauge = (j: Pick<JaugeFiche, 'part' | 'teinte'>): string => [j.teinte, tonDeJauge(j.part)].filter(Boolean).join(' ');
+/** Les classes d'une jauge : sa couleur à elle, puis son alerte. À la moitié juste, l'estime est ordinaire : rien ne va mal. */
+export const classeDeJauge = (j: Pick<JaugeFiche, 'part' | 'teinte'>): string => [j.teinte, j.teinte && j.part === 0.5 ? '' : tonDeJauge(j.part)].filter(Boolean).join(' ');
 /** Par pas d'un vingtième, pour ne pas redessiner sans raison. */
 export const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
 

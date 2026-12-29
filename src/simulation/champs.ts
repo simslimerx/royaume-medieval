@@ -19,7 +19,7 @@ import { ALTERNANCE, LIN_A_FILER, TOUTES_CULTURES as CULTURES } from './donnees/
 import { depotDeLaMoisson } from './depot';
 import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
-import { CHAMP, EPOUVANTAIL, FRUITIERS, OISEAUX } from './donnees/travaux';
+import { CHAMP, EPOUVANTAIL, OISEAUX, aUnAge } from './donnees/travaux';
 import { FUMIER } from './donnees/elevage';
 import { ARAIRE } from './donnees/attelage';
 import { type Monde, MINUTES_JOUR, memoire, nouvelId, noter, remplacer, retirer, saisonLe, selonSaison, ajouterA, mettre } from './monde';
@@ -363,7 +363,7 @@ export function accorderPlantations(m: Monde): void {
       change = true;
       ajouterA(m.sim.parcelles, nouvelleParcelle(m, 'legumes', { x: e.x, y: e.y }, [], CHAMP.potager, 1, e.id));
     }
-    if (Object.hasOwn(FRUITIERS, e.type) && !arbres.has(e.id)) {
+    if (aUnAge(e.type) && !arbres.has(e.id)) {
       change = true;
       ajouterA(m.sim.fruitiers, { id: e.id, depuis: m.sim.pas, cueilli: 0, fait: 0 });
     }

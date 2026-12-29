@@ -931,7 +931,6 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Babillard | 1 | 5 bûches, ¾ de jour de charpentier | 24 |
 | Meule à affûter | 1 | 4 bûches, 3 blocs de pierre, 1 jour de paysan | 24 |
 | Banc de jardin | 1 | 6 bûches, 1 jour de menuisier | 30 |
-| Aire de dépôt | 1 | 10 bûches, 1 jour de paysan | 30 |
 | Hutte de branches | 1 | 8 bûches, 1,5 jour de paysan | 31 |
 | Bûcher | 1 | 10 bûches, 3 bottes de paille, 1,5 jour de charpentier | 49 |
 | Tonneaux et caisses | 1 | 10 bûches, 3 fagots d’osier, 1 botte de paille, 2,5 jours de menuisier | 69 |
@@ -947,6 +946,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Abreuvoir | 2 | 8 planches, 1 barre de fer, 1,5 jour de menuisier | 52 |
 | Appentis à charbon | 2 | 8 bûches, 10 planches, 4 bottes de paille, 2 jours de charpentier | 75 |
 | Cuve de tanneur | 2 | 12 planches, 2 barres de fer, 2 jours de menuisier | 78 |
+| Aire de dépôt | 2 | 30 bûches, 6 planches, 1 jour de paysan | 83 |
 | Bas fourneau | 2 | 20 paniers d’argile, 12 blocs de pierre, 2 jours de paysan | 84 |
 | Aire couverte | 2 | 18 bûches, 14 planches, 8 bottes de paille, 3 jours de charpentier | 124 |
 | Puits | 2 | 40 blocs de pierre, 6 planches, 1 barre de fer, 6 jours de maçon | 209 |
