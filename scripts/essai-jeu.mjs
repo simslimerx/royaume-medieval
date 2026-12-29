@@ -5976,11 +5976,15 @@ async function entrepots(vue) {
   if (vue === 'portrait') {
     await page.setViewportSize({ width: 360, height: 740 });
     await o.attendre(600);
+    await lire(() => window.jeu.session.recolte.ouvrirMenu({ confier: 'ouvrier-0' }));
+    await o.attendre(500);
     const coupes = await lire(() => [...document.querySelectorAll('.roulette .tete-crans span, .roulette .cran b')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent));
     verifier(!coupes.length, `à 360 pixels, ce qu’il mène se lit en entier (${coupes.join(' | ')})`);
     await photo('confiee-360');
     await page.setViewportSize(VUES.portrait);
     await o.attendre(400);
+    await lire(() => window.jeu.session.recolte.ouvrirMenu({ confier: 'ouvrier-0' }));
+    await o.attendre(500);
   }
   await t.cran('Reprendre la charrette');
   await o.attendre(500);

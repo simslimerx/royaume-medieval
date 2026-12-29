@@ -160,6 +160,8 @@
 .roulette .action-meuble { flex-direction: column; justify-content: center; height: 42px; }
 .roulette .action-meuble > b { font: inherit; }
 .roulette .etat-cran.manque { color: var(--accent); }
+/* Rien à dire à droite : l'écart non plus ne prend pas de place. */
+.roulette .etat-cran:empty { display: none; }
 .petit-menu .cran { width: 100%; }
 @media (orientation: landscape) { .meubler .carte > .prix-carte.prix-carte { white-space: normal; } }
 @media (orientation: portrait) and (max-height: 700px) { .meubler .carte > .prix-carte.prix-carte { font-size: 10.5px; letter-spacing: -0.03em; } }
