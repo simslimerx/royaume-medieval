@@ -6204,7 +6204,7 @@ async function preparerFoyers() {
   M.brancherCarte(c.generateur, c.climatPour);
   const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
   const { o } = D.domaine();
-  const r = { o, seul: texte('Le foyer', D.plait(D.unFoyer(), 62)), six: texte('La maisonnée', D.uneFamille()) };
+  const r = { o, seul: texte('Le foyer', D.plait(D.unFoyer(), 62)), six: texte('La maisonnée', D.uneFamille()), lettre: texte('La lettre', D.uneLettre()), adopter: texte('Adopter', D.deQuoiAdopter()), vieille: texte('La vieille maison', D.uneVieilleFamille()), veille: texte('La veille', D.laVeille()) };
   await v.close();
   return (foyers = r);
 }
@@ -6319,10 +6319,114 @@ async function maFamille(vue) {
   await o.lire(() => { const s = window.jeu.session; const id = s.partie.etat.simulation.lignee.maisonId; if (!s.toits.has(id)) s.basculerToitDe(id); });
   await o.attendre(2500);
   await o.photo('la-maisonnee');
-  const jean = await o.lire(() => { const g = window.jeu.gens?.() ?? null; return g; });
-  if (jean) await o.attendre(1);
   await o.contexte.close();
-  console.log(`Se plaire, se promener, se marier ; une famille de six, ses questions, sa chronique (${vue}).`);
+
+  // La lettre d'un parti, au doigt : l'annonce, la lettre, inviter ; il ou elle arrive, et l'on touche l'invité.
+  const passer5 = async (heures, fini) => { await vitesse(5); const r = await o.passer(heures, fini); await vitesse(0); return r; };
+  o = await paysNeuf(vue, 'mafamille-lettre', undefined, d.lettre);
+  await vitesse(1);
+  await o.page.waitForFunction(() => { const b = document.querySelector('.annonce-visiteur'); return b && !b.hidden && /lettre propose/.test(b.textContent); }, null, { timeout: 40000 });
+  await vitesse(0);
+  await o.photo('annonce');
+  await taper(o, '.annonce-visiteur');
+  await o.page.waitForSelector('.royaume:visible', { timeout: 8000 });
+  verifier(/t’écrit/.test(await royaume(o)), `la lettre attend (${await royaume(o)})`);
+  const doigt = async (cle) => { const b = o.page.locator(`.royaume [data-cle="${cle}"]`).first(); await b.evaluate((x) => x.scrollIntoView({ block: 'center', behavior: 'instant' })); await o.attendre(700); const r = await b.evaluate((x) => { const q = x.getBoundingClientRect(); return { x: q.x, y: q.y, width: q.width, height: q.height }; }); await o.t.toucher({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); await o.attendre(500); };
+  await doigt('lire-parti');
+  verifier(/passer trois jours chez toi/.test(await royaume(o)) && /pièces/.test(await royaume(o)), 'la lettre se lit');
+  await tient(o, 'la lettre');
+  await o.photo('la-lettre');
+  await doigt('parti/oui');
+  verifier((await lignee()).invite?.etape === 'vient', 'l’invité se met en route');
+  await o.page.locator('.royaume .retour').first().click();
+  verifier(await passer5(24 * 3, () => window.jeu.session.partie.etat.simulation.lignee.invite?.etape === 'la' && window.jeu.session.partie.etat.horloge.heure > 8 && window.jeu.session.partie.etat.horloge.heure < 17), 'l’invité est arrivé');
+  const coin = await o.lire(() => window.jeu.session.partie.etat.simulation.lignee.invite.coin[0]);
+  await o.autour(coin, 6);
+  await o.attendre(1200);
+  await o.t.toucher(await o.m(coin.x, coin.y));
+  await o.page.waitForSelector('.carte-rencontre:visible', { timeout: 8000 });
+  verifier(/par lettre/.test(await carte()), `sa carte s’ouvre (${await carte()})`);
+  await o.photo('l-invite');
+  await o.contexte.close();
+
+  // Adopter, au doigt : le bouton, le lendemain matin, et son prénom.
+  o = await paysNeuf(vue, 'mafamille-adopter', undefined, d.adopter);
+  await vitesse(0);
+  await ecran(o, 'Gens', 'Ma famille');
+  await doigt('adopter');
+  verifier((await lignee()).adoption !== undefined, `un enfant est en route (${await royaume(o)})`);
+  await o.page.locator('.royaume .retour').first().click();
+  verifier(await passer5(40, () => window.jeu.session.partie.etat.simulation.lignee.nes > 0), 'l’enfant est arrivé');
+  await vitesse(1);
+  await o.page.waitForFunction(() => { const b = document.querySelector('.annonce-visiteur'); return b && !b.hidden && /arrivée? chez toi/.test(b.textContent); }, null, { timeout: 40000 });
+  await vitesse(0);
+  await taper(o, '.annonce-visiteur');
+  await o.page.waitForSelector('.royaume:visible', { timeout: 8000 });
+  verifier(/arrive chez toi/.test(await royaume(o)), `on lui souhaite la bienvenue (${await royaume(o)})`);
+  await tient(o, 'l’enfant adopté');
+  await o.photo('adopte');
+  await o.page.locator('.question-r .principal').first().click();
+  await o.attendre(500);
+  verifier(!(await o.page.locator('.question-r').count()), 'son prénom est gardé');
+  await o.contexte.close();
+
+  // Passer la main, au doigt.
+  o = await paysNeuf(vue, 'mafamille-suite', undefined, d.vieille);
+  await vitesse(0);
+  const richesse = () => o.lire(() => { const s = window.jeu.session.partie.etat.simulation; return JSON.stringify([s.pieces, s.richesse.niveau, s.richesse.rang, s.personnes.length, window.jeu.session.partie.etat.maisons.length]); });
+  const avant = await richesse();
+  await ecran(o, 'Gens', 'Ma famille');
+  await doigt('heritier');
+  verifier(/Qui te suivra/.test(await royaume(o)) && /Thomas/.test(await royaume(o)) && /neveu/.test(await royaume(o)), `Mon héritier (${await royaume(o)})`);
+  await tient(o, 'Mon héritier');
+  await o.photo('mon-heritier');
+  await doigt('heritier/passer');
+  verifier(/On ne revient pas en arrière/.test(await royaume(o)), 'on demande si l’on est sûr');
+  await tient(o, 'passer la main');
+  await o.photo('es-tu-sur');
+  await doigt('heritier/oui');
+  await o.page.waitForSelector('.dialogue:visible', { timeout: 8000 });
+  verifier(/Te voilà Thomas/.test(await o.page.locator('.dialogue').innerText()), 'on l’explique');
+  await o.photo('te-voila-thomas');
+  await o.page.locator('.dialogue .principal').click();
+  await vitesse(0);
+  verifier((await richesse()) === avant, `rien ne s’est perdu (${avant} ; ${await richesse()})`);
+  if (!(await o.page.locator('.royaume').isVisible())) await ecran(o, 'Gens', 'Ma famille');
+  verifier(/Génération 2 sur 2/.test(await royaume(o)) && /Sous ton toit/.test(await royaume(o)), `l’arbre a deux générations (${await royaume(o)})`);
+  await tient(o, 'deux générations');
+  await o.photo('deux-generations');
+  await doigt('arbre/Génération d’avant');
+  verifier(/Génération 1 sur 2/.test(await royaume(o)), 'la flèche remonte');
+  await o.page.locator('.royaume .retour').first().click();
+  await o.attendre(1200);
+  await o.photo('thomas');
+  await o.contexte.close();
+
+  // La dernière nuit : le jeu s'arrête, l'explique, et l'on pose une pierre.
+  o = await paysNeuf(vue, 'mafamille-pierre', undefined, d.veille);
+  verifier(await passer5(48, () => !!window.jeu.session.partie.etat.simulation.lignee.passage), 'la nuit est passée');
+  await vitesse(5);
+  await o.page.waitForSelector('.dialogue:visible', { timeout: 60000 });
+  verifier(/éteint paisiblement/.test(await o.page.locator('.dialogue').innerText()), 'la nuit est racontée');
+  verifier(await o.lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'le jeu est en pause');
+  await o.photo('la-nuit');
+  await o.page.locator('.dialogue .principal').click();
+  await vitesse(0);
+  await ecran(o, 'Gens', 'Ma famille');
+  verifier(/Poser sa pierre/.test(await royaume(o)), `sa carte (${await royaume(o)})`);
+  await o.photo('adieu');
+  await doigt('adieu/pierre');
+  const la = { x: d.o.x + 14, y: d.o.y + 13 };
+  await o.autour(la, 5);
+  await o.poser(la);
+  const pose = await o.lire(() => window.jeu.session.partie.etat.exterieurs.find((e) => e.type === 'pierre_souvenir'));
+  verifier(!!pose, 'la pierre est posée');
+  await o.lire((id) => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, chantiers: e.simulation.chantiers.filter((c) => c.id !== id), faits: [...e.simulation.faits, { id, genre: 'exterieur', type: 'pierre_souvenir', x: 0, y: 0, qualite: 1 }].map((f) => (f.id === id ? { ...f, x: e.exterieurs.find((x) => x.id === id).x, y: e.exterieurs.find((x) => x.id === id).y } : f)) } }); }, pose.id);
+  await o.autour(pose, 3);
+  await o.attendre(1500);
+  await o.photo('la-pierre');
+  await o.contexte.close();
+  console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre (${vue}).`);
 }
 
 const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];

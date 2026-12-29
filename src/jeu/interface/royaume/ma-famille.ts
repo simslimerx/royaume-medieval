@@ -100,7 +100,7 @@ export function creerMaFamille(o: Outils): Rubrique {
     const t = v.heritage;
     if (sur) return interieur(`Passer la main à ${t.choisi.nom} ?`, h('p', '', insecables('On ne revient pas en arrière. Tu joueras désormais avec lui ou elle, avec son âge et son métier.')),
       o.cadre('', ([['Ce qui passe', 'Les pièces, les maisons, les terres, les réserves, les bêtes, les gens, le rang, la réputation, les couleurs et les dettes.'], ['L’estime', 'Les deux tiers.'], ['Le savoir-faire', t.savoirs.length ? `Le sien. Ce que tu sais en maître (${t.savoirs.join(', ')}), il ou elle l’apprendra deux fois plus vite.` : 'Le sien.'], ['Toi', 'Tu restes à la maison, et tu aides un peu.']] as const).map(([a, b]) => h('div', 'ligne-r', h('p', '', h('b', '', a), h('span', 'doux', insecables(b)))))),
-      h('div', 'actions-r', bout('heritier/non', 'plat-r', 'Pas encore', () => aller({ genre: 'heritier' })), bout('heritier/oui', 'principal', 'Passer la main', () => { if (agir(passerLaMain)) aller({ genre: 'tout' }); })));
+      h('div', 'actions-r', bout('heritier/non', 'plat-r', 'Pas encore', () => aller({ genre: 'heritier' })), bout('heritier/oui', 'principal', 'Passer la main', () => { if (agir(passerLaMain)) { ecran = { genre: 'tout' }; o.quitter(); } })));
     const NOTES = { enfant: '', apprenti: 'travaille chez toi ; tu l’adopterais', neveu: 'viendrait d’un autre pays' } as const;
     const autres = v.enfants.filter((e) => e.age >= 18 && e.id !== t.choisi.id);
     return interieur('Mon héritier', h('p', 'doux', insecables(`${t.phrase} Ton héritier garde tes terres, ton rang et ton nom, et les deux tiers de ton estime.`)),

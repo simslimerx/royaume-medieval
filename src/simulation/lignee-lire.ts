@@ -213,7 +213,7 @@ export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
   const maisonnee = [...grands, ...petits].sort((a, b) => b.age - a.age);
   // Ceux d'avant toi : l'ancien, sa moitié.
   const aines = m.sim.personnes.filter((p) => p.id !== ID_JOUEUR && p.id !== c?.id && !p.parente?.parents?.length && (l.generations?.includes(p.id) || (p.parente && p.statut === 'solde')))
-    .map((p): VueEnfant => ({ id: p.id, nom: p.nom, sexe: sexeDe(p), age: annees(naissance(p, pas), pas), quoi: l.generations?.includes(p.id) ? 'A mené la maison avant toi ; aide encore un peu' : p.vie?.retraite ? 'Se repose, et aide un peu' : 'Vit avec vous', aChoisir: false, aNommer: false, adopte: false, personne: apparence(p, pas), ...lieu(p.id) }));
+    .map((p): VueEnfant => ({ id: p.id, nom: p.nom, sexe: sexeDe(p), age: annees(naissance(p, pas), pas), quoi: l.generations?.includes(p.id) ? 'A mené la maison avant toi ; aide encore un peu' : moi.parente?.parents?.includes(p.id) ? (sexeDe(p) === 'femme' ? 'Ta mère' : 'Ton père') : p.vie?.retraite ? 'Se repose, et aide un peu' : 'Vit avec vous', aChoisir: false, aNommer: false, adopte: false, personne: apparence(p, pas), ...lieu(p.id) }));
   const adieu = l.adieu && pas - l.adieu.pas < FIN.deuil * MINUTES_JOUR ? l.anciens?.find((a) => a.id === l.adieu!.id) : undefined;
   const p = partiDeLAnnee(m);
   const [souhait, adopte] = [refusSouhait(m), refusAdopter(m)];

@@ -155,6 +155,8 @@ export const FAMILLES: Readonly<Record<string, Famille>> = {
   'e|epouvantail|0': {places: [[-0.75, -0.5, 0.7, 0.8], [-1.14, -0.54, 1.1, 0.6]], habitudes: [[0, 1, 1], [0, 1, 1]]},
   'e|epouvantail|1': {places: [[-0.75, -0.5, 0.7, 0.8], [-1.14, -0.54, 1.1, 0.6]], habitudes: [[0, 1, 1], [0, 1, 1]]},
   'e|epouvantail|2': {places: [[-0.75, -0.5, 0.7, 0.8], [-1.14, -0.54, 1.1, 0.6]], habitudes: [[0, 1, 1], [0, 1, 1]]},
+  'e|pierre_souvenir|0': {places: [[-0.76, -0.71, 0.76, 0.76]], habitudes: [[0, 1, 1]]},
+  'e|pierre_souvenir|1': {places: [[-0.76, -0.71, 0.76, 0.76]], habitudes: [[0, 1, 1]]},
   'e|meule_affuter|0': {places: [[-0.8, -0.55, 0.8, 0.65]], habitudes: [[0, 1, 1]]},
   'e|meule_affuter|1': {places: [[-0.8, -0.55, 0.8, 0.65]], habitudes: [[0, 1, 1]]},
   'e|fumoir|0': {places: [[-0.98, -1.13, 0.98, 1.08]], habitudes: [[0, 1, 1]]},

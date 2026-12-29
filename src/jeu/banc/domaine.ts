@@ -76,7 +76,8 @@ export function unFoyer(): EtatJeu {
     activite: { genre: 'oisif', etape: 'faire' }, chemin: [], contrat: { salaire: 0, payeJusqua: s.pas, depuis: s.pas, abrite: s.pas },
   };
   const lit = e.meubles.find((m) => m.type === 'grande_paillasse')!.id;
-  e = avecSim(e, { numero: 900, personnes: [...s.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, lit } : p)), alix], stocks: [...s.stocks, { id: 'sol-900', genre: 'sol', x: o.x + 9, y: o.y + 9, contenu: { pain: 1500, planches: 60 }, baluchon: true }] });
+  // Aucune famille ne vient frapper à la porte pendant l'essai.
+  e = avecSim(e, { numero: 900, familles: { ...s.familles!, prochaine: 9e6, annonce: s.pas }, personnes: [...s.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, lit } : p)), alix], stocks: [...s.stocks, { id: 'sol-900', genre: 'sol', x: o.x + 9, y: o.y + 9, contenu: { pain: 1500, planches: 60 }, baluchon: true }] });
   return (foyer = S.avancer(e, (((33 - e.horloge.heure) % 24) + 24) % 24));
 }
 const AN = 48 * 1440;
@@ -121,3 +122,15 @@ export function uneVieilleFamille(): EtatJeu {
 }
 /** Fixe l'âge de quelqu'un, en années. */
 export const donnerLAge = (e: EtatJeu, id: string, ans: number): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === id ? { ...p, vie: { ...p.vie, ne: e.simulation!.pas - Math.round(ans * AN) } } : p)) });
+/** Un pays de paysan libre, le jour où la lettre d'un parti attend sa réponse. */
+export function uneLettre(): EtatJeu {
+  const e = unFoyer();
+  return jusqua(avecSim(e, { richesse: { ...e.simulation!.richesse!, rang: 2, niveau: 6 } }), (x) => !!S.lireLignee(x)!.lettre && x.horloge.heure >= 9 && x.horloge.heure < 12, 24 * 60);
+}
+/** Mariés depuis longtemps, sans enfant, à trente-trois ans : on peut adopter. */
+export const deQuoiAdopter = (): EtatJeu => S.avancer(vieillir(maries(unFoyer()), 13), 20);
+/** La vieille famille, la veille de ta dernière nuit. */
+export function laVeille(): EtatJeu {
+  const e = S.avancer(donnerLAge(uneVieilleFamille(), S.ID_JOUEUR, 79), 24);
+  return avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, vie: { ...p.vie, fin: e.simulation!.pas + 1200 } } : p)) });
+}
