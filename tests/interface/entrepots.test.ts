@@ -9,8 +9,10 @@ import { ficheDe } from '../../src/jeu/interface/fiches';
 import { lireFile, oublierOrdre } from '../../src/jeu/interface/file';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
-import { brancherCarte } from '../../src/modele';
+import { peupler } from '../../src/jeu/interface/morceaux';
+import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
 import * as S from '../../src/simulation';
+import { CHARIOT } from '../../src/simulation/donnees/attelage';
 import { type FauxElement, faussePage } from './faux-dom';
 
 /** L'écran « Quantités à garder » : ce que l'on touche, et ce que l'on lit. */
@@ -111,6 +113,19 @@ describe('confier', () => {
     expect(ficheDe(c, lui)!.infos![0]!.texte).toBe(`${a.betes[0]!.nom} et la charrette.`);
     expect(l(c, lui, 'reprendre-charrette-900')!.nom).toBe('Reprendre la charrette');
     expect(l(c, { charretteId: 'charrette-900' }, 'reprendre')!.nom).toBe('Reprendre à Colin');
+  });
+  it('la charrette de la caravane se lit aussi : on la confie une fois vide, et sinon on dit pourquoi', () => {
+    const base = equipe();
+    const a = base.simulation!.attelage!;
+    const cle = `confier-${CHARIOT}`;
+    const e = { ...base, simulation: { ...base.simulation!, attelage: { ...a, charrettes: [{ id: CHARIOT, x: D.o.x + 26, y: D.o.y + 26, angle: 0 }] } } };
+    // Tant que la caravane est posée, la carte ne dessine pas la charrette à part.
+    expect(S.attelage(e)!.charrettes.length).toBe(e.exterieurs.some((x) => x.id === e.simulation!.caravane?.objetId) ? 0 : 1);
+    const r = S.confier(e, 'ouvrier-0', { charrette: CHARIOT });
+    expect(l(e, lui, cle)).toMatchObject(r.ok ? { nom: 'Lui confier la charrette', sorte: 'proposee' } : { sorte: 'refusee', detail: r.raison });
+    const neuf = engagerA(peupler(nouvellePartieCarte({ taille: 'petite', graine: 1 })), 'transporteur', { x: 0, y: 0 });
+    expect(S.attelage(neuf)!.charrettes).toEqual([]);
+    expect(l(neuf, lui, cle)).toMatchObject({ sorte: 'refusee', court: 'Pas encore', detail: expect.stringMatching(/porte encore les pièces de ta maison/) });
   });
   it('la brouette se commande là, et l’on dit ce qu’il manque', () => {
     expect(l(equipe(), lui, 'brouette')).toMatchObject({ sorte: 'refusee', court: 'Il manque', detail: 'Pour une brouette, il faut cinq planches et deux bûches.' });

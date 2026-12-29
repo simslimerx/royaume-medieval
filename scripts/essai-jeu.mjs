@@ -5297,7 +5297,7 @@ async function tournerLesPages(o) {
   verifier(!places.petits.length, `les onglets se touchent et se lisent (${places.petits})`);
   verifier(o.ordi ? places.ecrans.bas <= places.contenu.y : places.ecrans.y >= places.contenu.bas - 1 && places.ecrans.bas === (l < h ? places.rubriques.y : h), `les onglets sont à leur place (${JSON.stringify(places)})`);
   if (o.ordi) {
-    for (const [touche, attendu] of [['ArrowLeft', 'Rang'], ['ArrowRight', 'Échelle'], ['ArrowRight', 'Échelle'], ['ArrowLeft', 'Rang']]) {
+    for (const [touche, attendu] of [['ArrowLeft', 'Rang'], ['ArrowRight', 'Échelle'], ['ArrowRight', 'Estime et réputation'], ['ArrowRight', 'Chronique'], ['ArrowRight', 'Chronique'], ['ArrowLeft', 'Estime et réputation'], ['ArrowLeft', 'Échelle'], ['ArrowLeft', 'Rang']]) {
       await page.keyboard.press(touche);
       await o.attendre(350);
       verifier((await ouvert()) === attendu, `${touche} : ${attendu} (${await ouvert()})`);
@@ -5319,11 +5319,17 @@ async function tournerLesPages(o) {
   await tourner(droite, gauche, 'Échelle');
   verifier(suivi < -40, `la page suit le doigt (${suivi})`);
   verifier(/Journalier/.test(await royaume.locator('.contenu').innerText()), 'et montre l’échelle');
+  // Les écrans des familles se tournent comme les autres.
+  await tourner(droite, gauche, 'Estime et réputation');
+  await tourner(droite, gauche, 'Chronique');
+  verifier(/Tu arrives/.test(await royaume.locator('.contenu').innerText()), 'et montre la chronique');
   await t.glisser([droite, gauche]);
   await o.attendre(300);
-  verifier((await ouvert()) === 'Échelle' && (await decale()) === 0, 'au bout, la page bute et revient');
+  verifier((await ouvert()) === 'Chronique' && (await decale()) === 0, 'au bout, la page bute et revient');
   await t.glisser([{ x: 10, y }, { x: l * 0.6, y }]);
-  verifier((await ouvert()) === 'Échelle', 'le bord de l’écran reste au geste « retour »');
+  verifier((await ouvert()) === 'Chronique', 'le bord de l’écran reste au geste « retour »');
+  await tourner(gauche, droite, 'Estime et réputation');
+  await tourner(gauche, droite, 'Échelle');
   await tourner(gauche, droite, 'Rang');
   verifier(Math.abs((await hauteur()) - la) < 2, `chaque onglet garde sa hauteur (${la}, ${await hauteur()})`);
   await t.glisser([gauche, droite]);
@@ -5967,6 +5973,15 @@ async function entrepots(vue) {
   await lire(() => window.jeu.session.recolte.ouvrirMenu({ confier: 'ouvrier-0' }));
   await o.attendre(600);
   await photo('confiee');
+  if (vue === 'portrait') {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await o.attendre(600);
+    const coupes = await lire(() => [...document.querySelectorAll('.roulette .tete-crans span, .roulette .cran b')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent));
+    verifier(!coupes.length, `à 360 pixels, ce qu’il mène se lit en entier (${coupes.join(' | ')})`);
+    await photo('confiee-360');
+    await page.setViewportSize(VUES.portrait);
+    await o.attendre(400);
+  }
   await t.cran('Reprendre la charrette');
   await o.attendre(500);
   verifier((await confie()) && !(await confie()).charrette, 'puis reprise');

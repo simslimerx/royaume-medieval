@@ -113,8 +113,8 @@ export const BOUTON_TITRE = 38;
 const LARGEUR = { min: 148, max: 226 };
 /** Sous le titre d'un chantier : une rangée de matériaux, une ligne de la phrase (entière, jamais coupée), l'air autour ; l'image et l'écart d'un matériau, les marges du bloc (px). */
 const SUITE = { rang: 19, ligne: 13, air: 6, image: 19, ecart: 9, marge: 21 };
-/** Autour du mot : l'icône et les marges ; entre lui et ce qui est à droite (px). */
-const AUTOUR = 44;
+/** Autour du mot : l'icône, les marges et le bord du menu ; entre lui et ce qui est à droite (px). */
+const AUTOUR = 48;
 const ENTRE = 10;
 /** Au-delà, le menu défile. */
 const LIGNES_MAX = 5;
