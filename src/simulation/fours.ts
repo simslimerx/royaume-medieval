@@ -12,9 +12,10 @@ import { estCouverte, estFait } from './bati';
 import { manqueEnTout } from './chantiers';
 import type { But } from './chemin';
 import type { Contenu, Personne, Priorite } from './contrat';
-import { FROIDEUR_FEU } from './donnees/besoins';
+import { FROIDEUR_FEU, SANTE } from './donnees/besoins';
 import { OUVRAGES, OU_TROUVER } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
+import { ELEVAGE } from './donnees/elevage';
 import { ATELIERS, CHALEUR, COMBUSTIBLES, type Combustible, D_OU_VIENT, ENCORE_MAX, IDS_PIERRES, IDS_RECETTES_FOUR, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, type MotsAtelier, PIERRES, PIERRES_MAX, RECETTES_FOUR, type RecetteFour, SEULS, SURVEILLER } from './donnees/fours';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
@@ -45,7 +46,8 @@ const TRI = 'tri';
 const PETIT = 1e-6;
 const etat = (m: Monde): EtatFours => m.sim.fours!;
 const ecrire = (m: Monde, e: Partial<EtatFours>): void => void (m.sim.fours = { ...etat(m), ...e });
-const cleDe = (id: string): string => `d:four/${id}`;
+const CLE = 'd:four/';
+const cleDe = (id: string): string => CLE + id;
 const idDe = (t: Pick<Travail, 'cle'>): string => t.cle.slice('d:four/'.length);
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -182,6 +184,34 @@ export function tenirFours(m: Monde): void {
 
 /** Un ouvrier de ce métier est-il à la solde du joueur ? C'est lui qui fait marcher l'atelier ; le personnage du joueur, lui, attend qu'on le lui dise. */
 const tenuPar = (m: Monde, r: RecetteFour): boolean => m.sim.personnes.some((p) => p.statut === 'solde' && r.metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
+/**
+ * Un FROMAGER à la solde, un égouttoir libre ou qui attend son lait : ce qu'il lui en faut encore est mis de côté d'abord, et les gens boivent le reste. Sans cela, le lait se
+ * buvait avant que six seaux soient réunis. Un éleveur, qui sait aussi le faire, ne met rien de côté.
+ */
+const fromagerLa = (m: Monde): boolean => m.sim.personnes.some((p) => p.statut === 'solde' && p.vocation === 'fromager' && p.metiers.fromager !== undefined);
+export function laitDeCote(m: Monde): number {
+  if (!m.sim.fours || !fromagerLa(m)) return 0;
+  const r: RecetteFour = RECETTES_FOUR.fromage;
+  const l = etat(m).fournees.filter((f) => f.recette === 'fromage' && f.etape === 'charger');
+  if (l.length) return l.reduce((n, f) => n + Math.max(0, quantite(r.materiaux, 'lait') - quantite(f.apporte, 'lait')), 0);
+  return ateliersPoses(m).some((e) => e.type === r.atelier && !etat(m).arretes?.includes(e.id) && !refusDeLancer(m, e, r)) ? quantite(r.materiaux, 'lait') : 0;
+}
+/** Seaux de lait que cette personne peut boire : ce que le fromager n'a pas mis de côté. À bout de faim, tout. */
+export const partDuLait = (m: Monde, p: Personne): number => { const n = p.besoins.faim >= SANTE.bout ? 0 : laitDeCote(m); return n ? Math.max(0, horsDesFeux(m, 'lait') - n) : Infinity; };
+export const sansLait = (c: Contenu, part: number): Contenu => { const q = quantite(c, 'lait'); return q > part ? changer(c, 'lait', part - q) : c; };
+/** Seaux que donnent les bêtes du pays par jour, en cette saison. */
+const laitParJour = (m: Monde): number => (m.sim.elevage?.enclos ?? []).reduce((n, e) => n + e.troupes.reduce((k, t) => { const d = ELEVAGE[t.espece].parJour; return k + (d?.ressource === 'lait' && t.malade === undefined ? t.adultes * d.quantite[m.climat.saison] : 0); }, 0), 0);
+/** Il n'y a qu'à attendre : le fromager remplit son égouttoir à mesure que les bêtes donnent. Ce n'est pas un travail arrêté (`bloques`). */
+export function attendSonLait(m: Monde, cle: string): boolean {
+  const f = cle.startsWith(CLE) ? fourneeDe(m, cle.slice(CLE.length)) : undefined;
+  return f?.recette === 'fromage' && f.etape === 'charger' && fromagerLa(m) && laitParJour(m) > PETIT;
+}
+/** Pourquoi le fromager n'a pas encore commencé, avec ce que donnent les bêtes. */
+function phraseLait(m: Monde, manque: number): string {
+  const n = laitParJour(m);
+  const donne = n > PETIT ? `Tes bêtes en donnent ${n < 1 ? 'moins d’un' : `environ ${Math.round(n)}`} par jour.` : m.sim.elevage?.enclos.some((e) => e.troupes.some((t) => ELEVAGE[t.espece].parJour?.ressource === 'lait')) ? 'Tes bêtes n’en donnent pas en ce moment.' : 'Il te faut une vache ou des chèvres.';
+  return `Ton fromager met le lait de côté : il en manque encore ${quantiteEnClair('lait', Math.ceil(manque - PETIT))}. ${donne}`;
+}
 /** Le moment où la main compte : c'est à lui de s'y mettre, et personne ne perd de la matière à sa place. Sauf si le joueur a dit à quelqu'un de s'en occuper. */
 function reserve(m: Monde, r: RecetteFour, cle: string): Pick<Travail, 'pour'> {
   if (!ATELIERS[r.atelier].seul || m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === cle))) return {};
@@ -202,7 +232,9 @@ function allerSeuls(m: Monde): void {
     voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((x) => [x.ressource, x.voulu]));
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
     const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
-    if (entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(voulus!, x)) - PETIT)) continue;
+    // Le fromager commence avec le premier seau : dans l'égouttoir, le lait attend les autres sans se perdre.
+    const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') >= SEULS.lait;
+    if (!peu && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(voulus!, x)) - PETIT)) continue;
     ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0 }] });
     break;
   }
@@ -323,6 +355,7 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   const [matiere] = resteAMettre(r, f);
   if (matiere) {
     const [x, q] = matiere;
+    if (x === 'lait' && f.recette === 'fromage' && fromagerLa(m)) return phraseLait(m, q);
     if (x === 'bois' && enReserve(m, x) > PETIT && boisGarde(m, f)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre, ou mets cette fournée en priorité.';
     const ou = ATELIERS[r.atelier].mots ? ouTrouver(m.etat, x) : (D_OU_VIENT[x] ?? OU_TROUVER[x]);
     return `Il manque ${quantiteEnClair(x, Math.ceil(q - PETIT))} pour ${ATELIERS[r.atelier].mots ? ATELIERS[r.atelier].ton : 'cette fournée'}${ou ? ` : ${ou}` : ''}.`;
@@ -564,6 +597,8 @@ export interface VueFour {
   seul?: 'oui' | 'attend' | 'non';
   /** Le métier qui le tient. */
   metier?: IdMetier;
+  /** Libre, et tenu par quelqu'un qui n'a pas de quoi commencer : ce qui manque. */
+  attend?: string;
   /** Les mots de cet atelier, s'ils ne sont pas ceux d'un four. */
   mots?: MotsAtelier;
   offres: readonly OffreFour[];
@@ -646,7 +681,7 @@ export function vueFours(m: Monde): VueFours | null {
         const sort = attendue(m, o);
         return { recette: id, nom: o.nom, matieres: lignes(m, o, {}), ...combustibleVu(m, o, {}), sort: produitVu(o, sort), ...(sort < o.produit.quantite && { avecLeMetier: { quantite: o.produit.quantite, metier: METIERS[o.metiers[0]!].nom } }), cuisson: o.cuisson, ouvrage: o.ouvrage + o.visites * o.visite + o.sortir, possible: !raison, ...(raison && { raison }) };
       });
-      return [{ objetId: e.id, type: e.type, nom: a.nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(f && r && { fournee: vueFournee(m, f, r) }), ...(a.mots && { mots: a.mots }), ...(a.seul && tenu(m, e)), offres }];
+      return [{ objetId: e.id, type: e.type, nom: a.nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(f && r && { fournee: vueFournee(m, f, r) }), ...(a.mots && { mots: a.mots }), ...(a.seul && tenu(m, e)), ...(!f && e.type === 'egouttoir' && fromagerLa(m) && !etat(m).arretes?.includes(e.id) && offres[0]!.possible && enReserve(m, 'lait') < quantite(RECETTES_FOUR.fromage.materiaux, 'lait') && { attend: phraseLait(m, quantite(RECETTES_FOUR.fromage.materiaux, 'lait') - enReserve(m, 'lait')) }), offres }];
     }),
     pierres: IDS_PIERRES.flatMap((pierre): VuePierre[] => {
       const { brute, nombre } = PIERRES[pierre];

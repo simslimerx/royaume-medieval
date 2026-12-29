@@ -56,7 +56,7 @@ import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
 import { type Travail, avantLeFilon, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
-import { abordDuFour, livrerAuFour, placeAuFour } from './fours';
+import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
 import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
@@ -302,12 +302,13 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
   let mieux: Stock | null = null;
   let feu: Stock | null = null;
   let d = Infinity;
+  const part = partDuLait(m, p);
   for (const s of m.sim.stocks) {
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     // La distance d'abord : c'est ce qui se lit le plus vite.
     if (!(e < d) || s.genre === 'foyer' || !entrees(s.contenu).some(([r]) => estNourriture(r)) || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
-    if (rationsDe(s.contenu, !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
+    if (rationsDe(sansLait(s.contenu, part), !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
   }
   return mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) };
 }
@@ -627,11 +628,12 @@ function manger(m: Monde, p: Personne): Personne {
   if (!a.de) return avaler(m, p, composer(p.porte, besoin, false, p.regime), false);
   const s = stockDe(m, a.de);
   const cuit = !!a.vers;
-  if (!s || !(rationsDe(s.contenu, cuit) > 0)) return { ...p, activite: OISIF, chemin: [] };
+  const contenu = s ? sansLait(s.contenu, partDuLait(m, p)) : {};
+  if (!s || !(rationsDe(contenu, cuit) > 0)) return { ...p, activite: OISIF, chemin: [] };
   const r = rejoindre(m, p, abordStock(m.etat, s));
   if (r.ou === 'impossible') return renoncer(m, p, s.id, r.motif);
   if (r.ou === 'route') return r.p;
-  const pris = composer(s.contenu, besoin, cuit, p.regime);
+  const pris = composer(contenu, besoin, cuit, p.regime);
   let { porte } = p;
   for (const [x, q] of entrees(pris)) {
     prendre(m, stockDe(m, s.id)!, x, q);

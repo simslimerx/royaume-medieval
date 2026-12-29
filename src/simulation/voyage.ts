@@ -5,6 +5,7 @@ import type { Contenu, Ordre, Personne, Stock } from './contrat';
 import { CAPACITE_PORTAGE, FROIDEUR_FEU, RATIONS_MIN_REPAS, ROUTE, SEUILS } from './donnees/besoins';
 import { ID_JOUEUR } from './donnees/depart';
 import { NOURRITURE } from './donnees/ressources';
+import { partDuLait, sansLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
 import { etageVise } from './etages';
 import { type Monde, RIEN, changer, entrees, estVide, froideur, quantite } from './monde';
@@ -104,7 +105,8 @@ export function loinDeSesVivres(m: Monde, p: Personne): Stock | null {
   return d > ROUTE.chez ? mieux : null;
 }
 /** Ce qu'il emporte d'une réserve pour la route : l'aller, un jour sur place et le retour, sauf si une réserve l'attend là-bas ; ce qui se mange sans feu, sans prendre la part des autres. */
-export function vivresDeRoute(m: Monde, p: Personne, s: Stock): Contenu {
+export function vivresDeRoute(m: Monde, p: Personne, recu: Stock): Contenu {
+  const s = { ...recu, contenu: sansLait(recu.contenu, partDuLait(m, p)) };
   const but = enRoute(m, p);
   if (!but || aCote(p, but)) return {};
   const bouches = Math.max(1, m.sim.personnes.filter((q) => q.statut !== 'libre').length);

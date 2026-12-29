@@ -1,3 +1,4 @@
+import { attendSonLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte } from '../rendu/alea';
@@ -540,6 +541,7 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
       const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
       if (manque.every(([r]) => enRoute(r))) return [];
     }
+    if (attendSonLait(m, travail.cle)) return [];
     const raison = raisonBlocage(m, travail);
     return raison ? [{ travail, raison }] : [];
   });

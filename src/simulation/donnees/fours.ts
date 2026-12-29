@@ -61,7 +61,7 @@ export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   moule_chandelles: { nom: 'Moule à chandelles', ton: 'ton moule à chandelles', feminin: false, loinDesToits: 0, dedans: true, feu: 8, seul: true, mots: { tour: 'un tour', commencer: 'il reste à fondre et à couler', sortir: 'il reste à démouler', lance: 'il y porte ce qu’il faut, puis il coule les chandelles' } },
 };
 /** Ce que l'on n'entame jamais de soi-même, sans un ordre du joueur : de quoi faire encore un lit, un banc ou un canapé (8 toisons au plus), et un feu. */
-export const SEULS: { readonly garde: Quantites; /** Un tour d'avance pour chaque atelier, jamais plus. */ readonly heures: readonly [number, number] } = { garde: { laine: 8, suif: 1, peaux: 2, bois: 12 }, heures: [6, 18] };
+export const SEULS: { readonly garde: Quantites; /** Un tour d'avance pour chaque atelier, jamais plus. */ readonly heures: readonly [number, number]; /** Seaux avec lesquels un fromager commence. */ readonly lait: number } = { garde: { laine: 8, suif: 1, peaux: 2, bois: 12 }, heures: [6, 18], lait: 0.5 };
 
 /** Ce que chauffe un panier. Celui de la mine vaut deux fois celui de bois, et coûte deux fois plus. Dans l'ordre où on les brûle. */
 export const CHALEUR = { charbon_bois: 1, charbon: 2 } as const satisfies Partial<Record<IdRessource, number>>;
