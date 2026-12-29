@@ -7,6 +7,7 @@ import { auDebutDe, auRang, unVillage, uneVille, village } from '../../src/jeu/b
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { constructible, estEau, sauvagesPres } from '../../src/modele/monde';
+import { essaiDeplacer } from '../../src/jeu/interface/outils/deplacer';
 import { telephone } from '../interface/outils';
 import type { ExterieurPose } from '../../src/jeu/contrat';
 import { avecSim, engager } from './ferme';
@@ -123,6 +124,14 @@ describe('la roue du moulin cherche l’eau', () => {
     const m = poserAuDoigt(canal, { x: at.x - 5, y: at.y })!;
     expect(m).toBeDefined();
     expect(canaux.some((c) => c.x === Math.floor(roue(m).x) && c.y === Math.floor(roue(m).y))).toBe(true);
+    // Poussé de l'autre côté du canal, il se retourne.
+    const t = telephone({ ...canal, exterieurs: [m] });
+    t.s.selection.choisir({ genre: 'exterieur', exterieurId: m.id });
+    const pousse = essaiDeplacer(t.s, t.s.partie.etat, { genre: 'exterieur', exterieurId: m.id }, { x: at.x + 5 - m.x, y: 0 }, false)!.r;
+    if (!pousse.ok) throw new Error(pousse.raison);
+    const n = pousse.etat.exterieurs[0]!;
+    expect(n.x).toBeGreaterThan(at.x + 2);
+    expect(canaux.some((c) => c.x === Math.floor(roue(n).x) && c.y === Math.floor(roue(n).y))).toBe(true);
     // Une vraie rive du pays, toute la terre ferme autour étant au joueur.
     const carte = M.carteDe(nue)!;
     const lignes = Array.from({ length: carte.cote }, (_, y) => { const l: number[] = []; for (let x = 0; x < carte.cote; x++) { const la = constructible(carte, x, y); if (la !== (l.length % 2 === 1)) l.push(x); } if (l.length % 2) l.push(carte.cote); return l; });
