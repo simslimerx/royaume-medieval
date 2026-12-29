@@ -61,7 +61,7 @@ const ICONES: Readonly<Record<string, NomIcone>> = {
   salaire: 'commerce', 'sol-reste': 'sol', supprimer: 'supprimer', toit: 'toit', travaux: 'heure', venir: 'moi', 'voir-avis': 'catalogue',
 };
 const POSTES: Readonly<Record<string, NomIcone>> = { sol: 'sol', mur: 'mur', cloison: 'mur', toit: 'toit', porte: 'porte', fenetre: 'fenetre' };
-export const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('vendre-') ? 'commerce' : id.startsWith('boucher-') ? 'sabot' : id.startsWith('lecon-') ? 'plume' : /^(metier|savoir)-/.test(id) ? 'marteau' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
+export const iconeDe = (id: string): NomIcone => ICONES[id] ?? (id.startsWith('vendre-') ? 'commerce' : id.startsWith('boucher-') ? 'sabot' : /^garder-(poule|oie)$/.test(id) ? 'poule' : id.startsWith('garder-') ? 'sabot' : id.startsWith('lecon-') ? 'plume' : /^(metier|savoir)-/.test(id) ? 'marteau' : undefined) ?? (/^(plat|chef)-/.test(id) ? (id === 'plat-libre' ? 'toque' : id === 'chef-personne' ? 'croix' : ICONES[id.split('-')[0]!]) : undefined) ?? (id.startsWith('autre-') ? POSTES[id.split('-')[1]!] : undefined) ?? 'agir';
 /** Les gestes sans travail : ils tiennent côte à côte. */
 const GESTES: Readonly<Record<string, string>> = { ici: 'Aller', aller: 'Aller', venir: 'Viens', toit: '' };
 const BREFS: Readonly<Record<string, string>> = {

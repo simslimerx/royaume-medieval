@@ -4,7 +4,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import type { Fiche, InfoFiche, LigneFiche } from './fiches';
-import { type EspeceElevage, type VueEnclos, type VuePre, type VueRuche, type VueTroupe, BETAIL, ELEVAGE, ETABLE, FUMIER, ID_JOUEUR, POULAILLER, PRE, allerA, annulerOrdres, candidatEnclos, creerEnclos, direContenance, enclosA, etablesDe, fumerChamp, lireElevage, lireRuche, menerBoucher, nommerBetes, ordonner, prioriserPre, reglerEnclos, retirerEnclos, supprimerPre, vendreVolaille } from './lectures';
+import { type EspeceElevage, type VueEnclos, type VuePre, type VueRuche, type VueTroupe, BETAIL, COUPLE, ELEVAGE, ETABLE, FUMIER, ID_JOUEUR, MONTREES, POULAILLER, PRE, allerA, annulerOrdres, candidatEnclos, creerEnclos, direContenance, enclosA, etablesDe, fumerChamp, garderBetes, lireElevage, lireRuche, menerBoucher, nommerBetes, ordonner, prioriserPre, reglerEnclos, retirerEnclos, supprimerPre, vendreVolaille } from './lectures';
 
 /**
  * L'enclos, le poulailler et le pré à foin dans les petits menus d'Agir. Tout vient des règles (`lireElevage`) ; chaque bouton porte sa commande.
@@ -97,6 +97,7 @@ function infosEnclos(e: VueEnclos): InfoFiche[] {
   if (!e.tetes) return [{ texte: `De quoi loger ${direContenance(e.surface)}.` }, { texte: e.surface >= 2 * ELEVAGE.mouton.prairie ? 'Le marchand ambulant vend des volailles, des moutons, des chèvres, des cochons et des vaches.' : 'Le marchand ambulant vend des poules et des oies.' }];
   const nourri = (ressource: 'ble' | 'fourrage'): string => (ressource === 'ble' ? 'Grain pour l’hiver' : 'Foin pour l’hiver');
   return [
+    ...(e.depart ? [{ texte: e.depart, ton: 'manque' as const }] : []),
     ...soucis(e).map((x) => ({ texte: x.phrase, ton: 'manque' as const })),
     ...e.troupes.flatMap((t): InfoFiche[] => [
       { texte: t.dit, etat: allure(t), ton: allure(t) === BIEN ? 'bon' : 'manque' },
@@ -108,6 +109,7 @@ function infosEnclos(e: VueEnclos): InfoFiche[] {
     ...(e.betail || e.etable.surface ? [{ texte: e.etable.surface ? `${nombre(e.etable.surface)} m² d’étable` : 'Pas d’étable', ...(e.betailDehors ? { etat: `${e.betailDehors} dehors`, ton: 'manque' as const } : { etat: `${nombre(e.etable.libre)} m² libres`, ton: 'bon' as const }) }] : []),
     ...(e.betail ? [{ texte: `Fumier : ${e.fumier} charge${s(e.fumier)}`, etat: 'pour tes champs' }] : []),
     ...e.hiver.map((h) => ({ ressource: h.ressource, texte: nourri(h.ressource), etat: `${nombre(Math.floor(h.la))} sur ${nombre(Math.ceil(h.voulu))}`, ton: h.la >= h.voulu - 0.5 ? 'bon' as const : 'manque' as const })),
+    ...([['troupeaux', e.betail], ['volailles', e.tetes - e.betail]] as const).flatMap(([quoi, n]) => (n > MONTREES[quoi] ? [{ texte: `À l’image, on en voit ${MONTREES[quoi]} au plus : les ${nombre(n)} sont bien là.` }] : [])),
     { texte: 'Herbe à brouter', etat: `${Math.round(e.herbe * 100)} %` },
     { texte: e.soigne === undefined ? 'Personne ne s’en est encore occupé.' : e.soigne < 1 ? 'On vient de s’en occuper.' : e.soigne < 48 ? `On s’en est occupé il y a ${Math.round(e.soigne)} h.` : `Personne ne s’en occupe depuis ${Math.floor(e.soigne / 24)} jours.` },
   ];
@@ -131,7 +133,7 @@ function soucis(e: VueEnclos): { bref: string; phrase: string }[] {
 }
 /** Deux ou trois lignes sous le titre du petit menu : le souci s'il y en a un, puis comment vont les bêtes. */
 function resumer(e: VueEnclos): string {
-  const [souci] = soucis(e).filter((x) => x.bref);
+  const [souci] = [...(e.depart ? [{ bref: `Départ ${/^Demain/.test(e.depart) ? 'demain' : 'aujourd’hui'}` }] : []), ...soucis(e).filter((x) => x.bref)];
   if (!e.tetes) return `${souci ? `${souci.bref}. ` : ''}Vide : de quoi loger ${direContenance(e.surface)}.`;
   const bete = (t: VueTroupe): string => nommerBetes(t.espece, t.adultes || t.petits, !t.adultes);
   const mal = e.troupes.filter((t) => allure(t) !== BIEN);
@@ -143,21 +145,39 @@ function resumer(e: VueEnclos): string {
 }
 /** Trois façons de faire, l'une après l'autre au toucher. */
 const SURPLUS = {
-  eleveur: { nom: 'En trop : vendues', detail: 'Qui s’en occupe vend celles qui dépassent au marchand ; aux premiers froids, le reste va à la cuisine.', dit: 'Celles qui dépassent seront vendues au marchand.', suite: 'cuisine' },
-  cuisine: { nom: 'En trop : à la cuisine', detail: 'Une par jour au plus, tant qu’il y en a trop. Rien n’est vendu.', dit: 'Celles qui dépassent iront à la cuisine, une par jour.', suite: 'naissances' },
+  eleveur: { nom: 'En trop : vendues', detail: 'Qui s’en occupe vend celles qui dépassent au marchand, les jeunes mâles d’abord ; aux premiers froids, le reste va à la cuisine. Jamais une mère pleine ou qui allaite.', dit: 'Celles qui dépassent seront vendues au marchand.', suite: 'cuisine' },
+  cuisine: { nom: 'En trop : à la cuisine', detail: 'Une par jour au plus, tant qu’il y en a trop. Rien n’est vendu. Jamais une mère pleine ou qui allaite.', dit: 'Celles qui dépassent iront à la cuisine, une par jour.', suite: 'naissances' },
   naissances: { nom: 'En trop : aucune naissance', detail: 'Au nombre voulu, il n’en naît plus. Rien n’est vendu.', dit: 'Au nombre voulu, il n’en naîtra plus.', suite: 'eleveur' },
 } as const;
-/** Le réglage de l'enclos : combien en garder, et que faire des autres. Le jeu ne pose jamais la question ensuite. */
+/** Ce qui part demain, et de quoi dire non : en premier, tant que c'est annoncé. */
+const ligneDepart = (e: VueEnclos): LigneFiche[] => (e.depart ? [{ id: 'garder-depart', nom: 'Garder celles qui partent', bouton: 'Garder', court: /^Demain/.test(e.depart) ? 'demain' : 'aujourd’hui', detail: e.depart, sorte: 'proposee', dit: () => 'On les garde.', ordre: (x) => garderBetes(x, e.id) }] : []);
+/** Le réglage de l'enclos : combien garder de chaque sorte (un petit menu chacune), et que faire des autres. */
 function lignesReglage(e: VueEnclos): LigneFiche[] {
   if (!e.tetes) return [];
-  const n = e.garder;
-  const change = (id: string, nom: string, garder: number | null, detail: string): LigneFiche => ({ id, nom, bouton: 'Régler', detail, court: garder === null ? 'autant que possible' : nombre(garder), sorte: 'proposee', dit: () => (garder === null ? 'On en garde autant qu’il y a de place.' : `On en gardera ${garder}.`), ordre: (x) => reglerEnclos(x, e.id, { garder }) });
   return [
-    change('garder-plus', n === undefined ? `En garder ${e.tetes}` : `En garder ${n + 1}`, n === undefined ? e.tetes : n + 1, n === undefined ? 'Aujourd’hui : autant qu’il y a de place.' : `Aujourd’hui : ${n}.`),
-    ...(n === undefined ? [] : [...(n > 1 ? [change('garder-moins', `En garder ${n - 1}`, n - 1, `Aujourd’hui : ${n}.`)] : []), change('garder-tout', 'Autant qu’il y a de place', null, `Aujourd’hui : ${n}.`)]),
-    { id: 'surplus', nom: SURPLUS[e.surplus].nom, bouton: 'Changer', court: n === undefined ? '' : e.enTrop ? `${e.enTrop} en trop` : 'aucune', sorte: 'proposee',
-      detail: SURPLUS[e.surplus].detail, dit: () => SURPLUS[SURPLUS[e.surplus].suite].dit, ordre: (x) => reglerEnclos(x, e.id, { surplus: SURPLUS[e.surplus].suite }) },
+    ...e.troupes.map((t): LigneFiche => ({ id: `garder-${t.espece}`, nom: `${t.nom} à garder`, bouton: 'Régler', court: t.garder === undefined ? 'sans limite' : nombre(t.garder), sorte: 'proposee', vers: { enclosId: e.id, garder: t.espece },
+      detail: t.garder === undefined ? 'Autant qu’il y a de place.' : `${nommerBetes(t.espece, t.garder)}. Les petits ne comptent qu’une fois grands.` })),
+    ...(e.troupes.some((t) => t.garder !== undefined) ? [{ id: 'surplus', nom: SURPLUS[e.surplus].nom, bouton: 'Changer', court: e.enTrop ? `${e.enTrop} en trop` : 'aucune', sorte: 'proposee' as const,
+      detail: SURPLUS[e.surplus].detail, dit: () => SURPLUS[SURPLUS[e.surplus].suite].dit, ordre: (x: EtatJeu) => reglerEnclos(x, e.id, { surplus: SURPLUS[e.surplus].suite }) }] : []),
   ];
+}
+/** Combien garder d'une sorte. Le premier choix est ce que l'on a : il ne fait partir personne. */
+export function ficheGarder(etat: EtatJeu, id: string, espece: EspeceElevage): Fiche | null {
+  const e = vueEnclos(etat, id);
+  const t = e?.troupes.find((x) => x.espece === espece);
+  if (!e || !t) return null;
+  const la = Math.max(COUPLE, t.adultes);
+  const n = t.garder ?? la;
+  const change = (cle: string, garder: number | null): LigneFiche => {
+    const partent = garder === null || e.surplus === 'naissances' ? 0 : Math.max(0, t.adultes - (t.abattre ?? 0) - garder);
+    return { id: cle, nom: garder === null ? 'Autant qu’il y a de place' : `En garder ${nombre(garder)}`, bouton: 'Régler', sorte: 'proposee', ...(garder === (t.garder ?? null) && { choisie: true as const }), court: partent ? `${partent} en trop` : '',
+      detail: partent ? 'Celles qui dépassent partiront plus tard, et tu en seras prévenu la veille.' : 'Aucune ne part.', dit: () => (garder === null ? 'On en garde autant qu’il y a de place.' : `On en gardera ${nombre(garder)}.${partent ? ' Tu seras prévenu la veille d’un départ.' : ''}`), ordre: (x) => reglerEnclos(x, id, { garder: { [espece]: garder } }) };
+  };
+  return {
+    titre: `${t.nom} à garder`, details: null, sansPause: true, infos: [],
+    resume: `${majuscule(t.dit)}. ${t.petits ? 'Les petits ne comptent qu’une fois grands. ' : ''}Il reste toujours un couple.`,
+    lignes: [change('garder-ici', n), change('garder-plus', n + 1), ...(n > COUPLE ? [change('garder-moins', n - 1)] : []), ...(n !== la && n + 1 !== la && n - 1 !== la ? [change('garder-la', la)] : []), change('garder-tout', null)],
+  };
 }
 /** `ouvert` : le toit du poulailler. `poulaillerId` : c'est lui que l'on a touché. */
 export function ficheEnclos(etat: EtatJeu, id: string, { ici, ouvert }: { ici?: Vec; ouvert?: boolean } = {}, poulaillerId?: string): Fiche | null {
@@ -165,7 +185,7 @@ export function ficheEnclos(etat: EtatJeu, id: string, { ici, ouvert }: { ici?: 
   if (!e) return null;
   const pose = poulaillerId ?? e.poulaillers[0];
   const lignes: LigneFiche[] = [
-    ...ligneSoins(etat, e), ...lignesTroupeau(etat, e), ...lignesMangeoire(etat, e),
+    ...ligneDepart(e), ...ligneSoins(etat, e), ...lignesTroupeau(etat, e), ...lignesMangeoire(etat, e),
     ...(e.tetes ? [{ id: 'tous-les-jours', nom: e.tousLesJours ? 'Il s’en occupe chaque jour' : 'S’en occuper chaque jour', bouton: e.tousLesJours ? 'Ne plus' : 'Chaque jour', detail: e.tousLesJours ? 'Ton personnage y va de lui-même.' : 'Un éleveur à ta solde le fait sans qu’on le lui dise.', court: e.tousLesJours ? 'Oui' : 'Non', sorte: e.tousLesJours ? 'demandee' as const : 'proposee' as const, dit: () => (e.tousLesJours ? 'Il ne le fera plus que sur ton ordre.' : 'Il s’en occupera chaque jour.'), ordre: (x: EtatJeu) => reglerEnclos(x, id, { tousLesJours: !e.tousLesJours }) }] : []),
     ...(pose || e.etable.maisons.length ? [{ id: 'toit', nom: ouvert ? 'Refermer le toit' : 'Voir dedans', bouton: ouvert ? 'Fermer' : 'Ouvrir', detail: pose && e.etable.maisons.length ? 'Le poulailler et l’étable.' : pose ? 'Le toit du poulailler.' : 'Le toit de l’étable.', sorte: 'proposee' as const, geste: 'toit' as const }] : []),
     ...lignesReglage(e),
@@ -230,7 +250,7 @@ export function ficheRuche(etat: EtatJeu, id: string, { ici }: { ici?: Vec } = {
   const dire = (c: VueRuche['donne']): InfoFiche[] => (Object.entries(c) as [IdRessource, number][]).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, q), etat: r.etat === 'pleine' ? 'À prendre' : 'Par an' }));
   const mieux = r.avecLeMetier && (Object.entries(r.avecLeMetier) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q)).join(' et ');
   return {
-    titre: ficheExterieur(etat.exterieurs.find((x) => x.id === id)!.type)?.nom ?? 'Ruche', details: null, infos: [{ texte: r.phrase }, ...(r.etat === 'nue' ? [] : dire(r.donne)), ...(mieux ? [{ texte: `Un apiculteur en tire ${mieux}, sans un ordre.` }] : [])],
+    titre: ficheExterieur(etat.exterieurs.find((x) => x.id === id)!.type)?.nom ?? 'Ruche', resume: r.phrase, infos: [{ texte: r.phrase }, ...(r.etat === 'nue' ? [] : dire(r.donne)), ...(mieux ? [{ texte: `Un apiculteur en tire ${mieux}, sans un ordre.` }] : [])],
     lignes: [...faire, ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (x: EtatJeu) => allerA(x, ici) }] : [])],
   };
 }
@@ -274,9 +294,11 @@ export function basseCour(etat: EtatJeu): LigneBasseCour[] {
       // Les nids sont à toutes : leurs œufs ne se disent qu'une fois.
       const oeufs = e.aRamasser.find((x) => x.ressource === 'oeufs')?.quantite;
       const pondeuse = e.troupes.find((t) => t.parJour?.ressource === 'oeufs') ?? e.troupes.find((t) => ELEVAGE[t.espece].parJour?.ressource === 'oeufs');
+      // Le foin aussi est à toutes : il se dit une fois, avec la première qui en mange.
+      const premiere = e.troupes.find((t) => estBetail(t.espece));
       return e.troupes.length ? e.troupes.map((t) => ({
       id: `${e.id}/${t.espece}`, nom: t.dit.charAt(0).toUpperCase() + t.dit.slice(1), icone: estBetail(t.espece) ? 'sabot' as const : 'poule' as const, part: Math.round(Math.min(t.ventre, t.forme) * 20) / 20, ou: ou(e),
-      phrase: [t.phrase, t.parJour ? `${majuscule(parJour(t.parJour))} par jour.` : '', t.laine === 'a_tondre' ? 'Laine : à tondre.' : '', t === pondeuse && oeufs ? `${enMots('oeufs', oeufs)} à ramasser.` : '', estBetail(t.espece) ? foinDit(e) : ''].filter(Boolean).join(' '),
+      phrase: [t.phrase, t.parJour ? `${majuscule(parJour(t.parJour))} par jour.` : '', t.laine === 'a_tondre' ? 'Laine : à tondre.' : '', t === pondeuse && oeufs ? `${enMots('oeufs', oeufs)} à ramasser.` : '', t === premiere ? foinDit(e) : ''].filter(Boolean).join(' '),
       ...(t.malade !== undefined || t.ventre < 0.4 ? { refus: t.phrase } : !e.ferme ? { refus: 'La clôture est ouverte.' } : !e.acces ? { refus: 'Plus de portail : personne n’entre.' } : !estBetail(t.espece) && e.dehors ? { refus: `${e.dehors} sans place au poulailler.` } : estBetail(t.espece) && e.betailDehors ? { refus: `${e.betailDehors} sans place à l’étable.` } : {}),
       })) : [{ id: e.id, nom: 'Enclos vide', phrase: `De quoi loger ${direContenance(e.surface)}.`, part: 0, ou: ou(e), icone: 'poule' as const }];
     }),

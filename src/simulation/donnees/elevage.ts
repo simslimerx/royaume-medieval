@@ -127,12 +127,22 @@ export const SOINS_ELEVAGE = {
   /** « S'en occupe » veut dire : il y a moins de tant d'heures. */
   suivi: 48,
 } as const;
-/** Au printemps, du matin de ce jour au soir de l'autre. */
-export const NAISSANCES = { jours: [3, 10] as const, heure: 8 } as const;
+/** Au printemps, du matin de ce jour au soir de l'autre. `pleines` : du jour de l'hiver où les mères d'un troupeau portent leurs petits, jusqu'aux naissances. */
+export const NAISSANCES = { jours: [3, 10] as const, heure: 8, pleines: 3 } as const;
+/** On ne descend jamais plus bas de soi-même : une femelle et un mâle. */
+export const COUPLE = 2;
 /** Les bêtes en trop : ce que le marchand en donne, et le jour d'hiver où l'on n'en garde que le nombre voulu. */
-export const SURNOMBRE = { part: 0.5, jourHiver: 1 } as const;
+export const SURNOMBRE = { part: 0.5, jourHiver: 1, /** Un départ s'annonce la veille, jusqu'à cette heure-là : passé elle, ce sera pour une autre fois. */ annonce: 20 } as const;
+/** Celles qui partent, d'un troupeau : les jeunes mâles nés ici d'abord, puis les plus vieilles. */
+export const PARTANTES: Readonly<Partial<Record<EspeceElevage, { readonly jeune: readonly [string, string]; readonly vieille: readonly [string, string] }>>> = {
+  mouton: { jeune: ['jeune bélier', 'jeunes béliers'], vieille: ['vieille brebis', 'vieilles brebis'] }, chevre: { jeune: ['jeune bouc', 'jeunes boucs'], vieille: ['vieille chèvre', 'vieilles chèvres'] },
+  cochon: { jeune: ['jeune cochon mâle', 'jeunes cochons mâles'], vieille: ['vieille truie', 'vieilles truies'] }, vache: { jeune: ['jeune taureau', 'jeunes taureaux'], vieille: ['vieille vache', 'vieilles vaches'] },
+};
 /** Ce que le marchand a dans ses cages à chaque passage. */
 export const CAGES: Readonly<Partial<Record<EspeceElevage, number>>> = { poule: 8, oie: 4, mouton: 6, chevre: 4, cochon: 4, vache: 2 };
+
+/** Bêtes que l'on dessine au plus, par enclos : chacune cherche sa place parmi les autres, et au-delà le téléphone peine. Les règles les comptent toutes. */
+export const MONTREES = { volailles: 70, troupeaux: 120 } as const;
 
 export const RENARD = {
   /** Une chance par saison qu'il rôde, et la nuit de son passage (jours de la saison). */

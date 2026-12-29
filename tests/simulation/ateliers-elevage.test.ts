@@ -230,7 +230,7 @@ describe('ce qui quitte l’étal', () => {
   const TOUT = { laine: 6, lait: 3, suif: 3, plumes: 2 };
   it('les cinq, quand le pays les donne vraiment', () => {
     const { e } = rucher();
-    const plein = regler(recolte(e, TOUT), { troupes: [troupe('oie', 2), troupe('mouton', 3), troupe('vache', 1)] });
+    const plein = regler(recolte(e, TOUT), { troupes: [troupe('oie', 32), troupe('mouton', 6), troupe('cochon', 2), troupe('vache', 1)] });
     expect(parties(plein)).toEqual(['laine', 'lait', 'plumes', 'suif']);
     const ruches = avecSim(plein, { elevage: { ...el(plein), ruches: el(plein).ruches!.map((r) => ({ ...r, annee: 1 })) } });
     // 3,7 pains par an sans apiculteur : assez jusqu'au niveau 7 (3 pains à l'étal), pas au-delà (8, puis 14).
@@ -242,14 +242,14 @@ describe('ce qui quitte l’étal', () => {
     const { e } = ferme();
     expect(parties(regler(e, { troupes: [troupe('mouton', 6), troupe('vache', 2)] }))).toEqual([]);
     expect(parties(recolte(e, TOUT))).toEqual([]);
-    expect(parties(regler(recolte(e, TOUT), { troupes: [troupe('chevre', 1)] }))).toEqual(['lait', 'suif']);
+    expect(parties(regler(recolte(e, TOUT), { troupes: [troupe('chevre', 1)] }))).toEqual(['lait']);
     // Vingt poules à la marmite donnent un sac de plumes, pas de quoi faire un lit.
     expect(parties(regler(recolte(e, TOUT), { troupes: [troupe('poule', 8)] }))).toEqual([]);
   });
   it('vendues ou perdues, la matière revient à l’étal avant un an', () => {
     const passages = Array.from({ length: 48 }, (_, j) => j).filter((j) => S.prochainPassage(j).dans === 0);
     const { e } = ferme();
-    const avec = regler(recolte(e, TOUT), { troupes: [troupe('mouton', 3), troupe('vache', 1), troupe('oie', 2)] });
+    const avec = regler(recolte(e, TOUT), { troupes: [troupe('mouton', 6), troupe('cochon', 2), troupe('vache', 1), troupe('oie', 32)] });
     const vus = (x: EtatJeu): Set<string> => new Set(passages.flatMap((j) => Object.keys(attendues(j, 20, new Set(), quittees(ouvrir(x), 20)))));
     for (const r of ['laine', 'lait', 'suif', 'plumes']) { expect(vus(avec).has(r), r).toBe(false); expect(vus(regler(avec, { troupes: [] })).has(r), r).toBe(true); }
   });
@@ -282,7 +282,8 @@ describe('le lit en bois : 16 planches, 3 clous, 4 tissus, 6 laines, 1 teinture'
     let e = regler(l.e, { troupes: [troupe('mouton', 3)], pature: 100 });
     e = auJour(engager(engager(e, 'eleveur', { x: l.f.milieu.x, y: l.f.milieu.y + 3 }), 'fileuse', { x: l.c.x + 3.5, y: l.c.y + 7 }), 8);
     e = jusqua(donnerTout(l, e, { planches: 16, clous: 3, tissu: 4, teinture: 1 }), (x) => (x.simulation!.bilan.recolte.laine ?? 0) >= 6, 24 * 5);
-    expect([...quittees(ouvrir(e))]).toEqual(['laine']);
+    // Six toisons par an : ce que le marchand apporte à la fois jusqu'au niveau 14, la moitié de ce qu'il apporte ensuite.
+    expect([[...quittees(ouvrir(e), 10)], [...quittees(ouvrir(e), 15)]]).toEqual([['laine'], []]);
     e = bati(e, l, 24 * 14);
     expect([e.simulation!.bilan.recolte.laine, e.simulation!.bilan.utilise.laine, e.simulation!.bilan.fabrique.fil]).toEqual([6, 6, undefined]);
   });

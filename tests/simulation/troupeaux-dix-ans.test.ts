@@ -31,9 +31,9 @@ function ravitailler(e: EtatJeu): EtatJeu {
   return avecSim(e, { personnes, stocks, bilan: { ...s.bilan, recolte: { ...s.bilan.recolte, fourrage: (s.bilan.recolte.fourrage ?? 0) + foin } } });
 }
 interface Compte { tetes: number; parJour: number; heures: number; produits: number; nourriture: number; malades: number; petits: number }
-function dixAns(troupes: S.Troupe[], garder: number, l: number, h: number, etable: number): Compte {
+function dixAns(troupes: S.Troupe[], gardes: NonNullable<S.Enclos['gardes']>, l: number, h: number, etable: number): Compte {
   const f = ferme({ l, h, etable, taille: 'moyenne' });
-  let e = engager(regler(f.e, { troupes, garder, surplus: 'cuisine' }), 'eleveur', { x: f.milieu.x, y: f.milieu.y });
+  let e = engager(regler(f.e, { troupes, gardes, surplus: 'cuisine' }), 'eleveur', { x: f.milieu.x, y: f.milieu.y });
   // Ni marchand ni passants : on ne mesure que l'enclos.
   e = avecSim(e, { visiteurs: undefined as never });
   let [tetes, malades, petits, jours] = [0, 0, 0, 0];
@@ -65,9 +65,9 @@ it('dix ans avec 1, 5 puis 20 bêtes : jamais plus du double d’un autre artisa
   const artisans = Object.values(METIERS).filter((m) => !m.attend && m.id !== 'eleveur').map((m) => m.salaire);
   const moyen = artisans.reduce((n, x) => n + x, 0) / artisans.length;
   const cas = {
-    une: dixAns([troupe('vache', 1)], 1, 16, 14, 7),
-    cinq: dixAns([troupe('vache', 1), troupe('mouton', 4)], 5, 20, 20, 7),
-    vingt: dixAns([troupe('vache', 6), troupe('mouton', 14)], 20, 34, 34, 14),
+    une: dixAns([troupe('vache', 1)], { vache: 1 }, 16, 14, 7),
+    cinq: dixAns([troupe('vache', 1), troupe('mouton', 4)], { vache: 1, mouton: 4 }, 20, 20, 7),
+    vingt: dixAns([troupe('vache', 6), troupe('mouton', 14)], { vache: 6, mouton: 14 }, 34, 34, 14),
   };
   for (const [nom, c] of Object.entries(cas)) console.info(nom, Object.fromEntries(Object.entries(c).map(([k, x]) => [k, Math.round(x * 100) / 100])));
   console.info('artisan moyen', moyen, 'prix de vente', SURNOMBRE.part, ELEVAGE.vache.prix);

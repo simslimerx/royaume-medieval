@@ -1,5 +1,6 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
+import type { EspeceElevage } from '../../simulation';
 import type { Saison } from '../../carte/contrat';
 import type { IdRessource } from '../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../economie';
@@ -24,8 +25,9 @@ import { ficheSac } from './sac';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
 import { direPerte, moissonDe } from './moissons';
-import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
+import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
+import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
 import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
@@ -35,7 +37,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -522,7 +524,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('charretteId' in cible) return ficheCharrette(etat, cible.charretteId);
   if ('sacId' in cible) return ficheSac(etat, cible.sacId);
   if ('roche' in cible) return ficheRoche(etat, cible.roche);
-  if ('enclosId' in cible) return ficheEnclos(etat, cible.enclosId, touche);
+  if ('enclosId' in cible) return cible.garder ? ficheGarder(etat, cible.enclosId, cible.garder) : ficheEnclos(etat, cible.enclosId, touche);
   if ('preId' in cible) return fichePre(etat, cible.preId, touche);
   if ('trousse' in cible) return ficheTrousse(etat, cible.trousse);
   if ('soif' in cible) return ficheSoif(etat, cible.soif);

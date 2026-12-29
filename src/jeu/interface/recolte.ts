@@ -1,7 +1,7 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, type IdCulture, creerPre, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
@@ -137,7 +137,7 @@ export class Recolte {
   private proposer(liste: readonly Alerte[]): void {
     const range = liste.find((a) => a.id === 'tout_ranger');
     for (const [cle, quand] of this.remises) if (quand === Infinity && !liste.some((a) => a.id === cle)) this.remises.delete(cle);
-    const offres: NonNullable<Recolte['offre']>[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : []),
+    const offres: NonNullable<Recolte['offre']>[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...liste.filter((a) => a.id.startsWith('betes_depart:')).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Garder', refus: 'Laisser partir', dit: 'On les garde.', ordre: (e: EtatJeu) => garderBetes(e, a.id.split(':')[2]!), ...(a.ou && { ou: a.ou }) })), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : []),
       ...liste.filter((a) => AU_RANG.test(a.id)).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Voir', page: 'Mon rang' as const }))];
     // Ses premiers jours : la maison d'abord. Une chose à la fois.
     const debute = debuts(this.etat)?.[0]?.fait === false;

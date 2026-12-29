@@ -37,7 +37,7 @@ describe('les petits menus', () => {
     expect(infos).toMatch(/Foin pour l’hiver/);
   });
   it('les bêtes en trop : trois réglages, l’un après l’autre', () => {
-    let e = avec([troupe('mouton', 6)]);
+    let e = avec([troupe('mouton', 6)], { gardes: { mouton: 6 } });
     const noms: string[] = [];
     for (let i = 0; i < 4; i++) { noms.push(ligne(e, 'surplus')!.nom); e = ok(ligne(e, 'surplus')!.ordre!(e)).etat; }
     expect(noms).toEqual(['En trop : vendues', 'En trop : à la cuisine', 'En trop : aucune naissance', 'En trop : vendues']);

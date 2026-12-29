@@ -1,7 +1,7 @@
 import type { Vec } from '../rendu/contrat';
 import type { IdMetier } from '../donnees/metiers';
 import type { Contenu, Priorite } from './contrat';
-import { ELEVAGE, type EspeceElevage } from './donnees/elevage';
+import { COUPLE, ELEVAGE, type EspeceElevage } from './donnees/elevage';
 
 /**
  * Ce que l'état retient de l'élevage, et sa relecture. Les bêtes ne sont pas des personnes : on ne garde que des nombres, par enclos et par sorte. Où
@@ -15,6 +15,8 @@ export interface Portee {
 export interface Troupe {
   readonly espece: EspeceElevage;
   readonly adultes: number;
+  /** Mâles parmi les grandes bêtes d'un troupeau. Absent : un seul, dès qu'elles sont deux. Les jeunes nés ici s'y ajoutent en grandissant, et partent les premiers. */
+  readonly males?: number;
   readonly petits?: readonly Portee[];
   /** 0..1, 1 au pire. */
   readonly faim: number;
@@ -32,6 +34,14 @@ export type QuoiDeNeuf = 'naissance' | 'renard' | 'vente' | 'marmite';
 /** Trop de bêtes : celui qui s'en occupe les vend au marchand (et ce qui reste part aux premiers froids), ou les mène à la cuisine, ou bien il n'en naît plus. */
 export type Surplus = 'eleveur' | 'cuisine' | 'naissances';
 const SURPLUS: readonly unknown[] = ['eleveur', 'cuisine', 'naissances'];
+export type Gardes = Readonly<Partial<Record<EspeceElevage, number>>>;
+export interface Depart {
+  /** Jour de la partie. */
+  readonly jour: number;
+  /** Au marchand, ou à la cuisine (une grosse bête : chez le boucher). */
+  readonly quoi: 'vente' | 'marmite';
+  readonly betes: Gardes;
+}
 export interface Enclos {
   readonly id: string;
   readonly nom?: string;
@@ -45,8 +55,10 @@ export interface Enclos {
   /** Bottes d'herbe debout. */
   readonly pature: number;
   readonly troupes: readonly Troupe[];
-  /** Combien en garder. Absent : autant qu'il y a de place. */
-  readonly garder?: number;
+  /** Combien de grandes bêtes garder, sorte par sorte. Une sorte absente : autant qu'il y a de place. */
+  readonly gardes?: Gardes;
+  /** Ce qui partira ce jour-là, annoncé la veille : rien ne part sans l'avoir été. */
+  readonly depart?: Depart;
   readonly surplus: Surplus;
   /** Le personnage du joueur s'en occupe de lui-même, chaque jour. */
   readonly tousLesJours?: true;
@@ -64,7 +76,7 @@ export interface Enclos {
   readonly attente: Contenu;
   /** Dernière saison (comptée depuis le début) où le renard est venu. */
   readonly renard?: number;
-  readonly nouvelle?: { readonly quoi: QuoiDeNeuf; readonly espece: EspeceElevage; readonly nombre: number; readonly pas: number };
+  readonly nouvelle?: { readonly quoi: QuoiDeNeuf; readonly espece: EspeceElevage; readonly nombre: number; readonly pas: number; /** Les autres sortes, le même matin. */ readonly aussi?: readonly { readonly espece: EspeceElevage; readonly nombre: number }[] };
 }
 /** `pousse` : l'herbe monte ; `seche` : coupée, étalée au soleil ; `sec` : à mettre en bottes. */
 export type PhasePre = 'pousse' | 'seche' | 'sec';
@@ -130,9 +142,22 @@ const espece = (v: unknown): v is EspeceElevage => typeof v === 'string' && Obje
 const NOUVELLES: readonly unknown[] = ['naissance', 'renard', 'vente', 'marmite'];
 
 /** Un nombre de bêtes par sorte ; rien s'il n'y en a aucune. */
-function compter(cle: 'abattre', v: unknown): { abattre?: Partial<Record<EspeceElevage, number>> } {
+function compter<C extends 'abattre' | 'gardes'>(cle: C, v: unknown): { [k in C]?: Partial<Record<EspeceElevage, number>> } {
   const l = estObjet(v) ? Object.entries(v).filter(([e, n]) => espece(e) && entier(n) > 0).map(([e, n]) => [e, entier(n)] as const) : [];
-  return l.length ? { [cle]: Object.fromEntries(l) } : {};
+  return (l.length ? { [cle]: Object.fromEntries(l) } : {}) as { [k in C]?: Partial<Record<EspeceElevage, number>> };
+}
+/**
+ * Combien en garder. Avant, un seul nombre valait pour l'enclos entier, toutes sortes mêlées : il passe à chaque sorte, mais jamais sous le nombre de grandes bêtes
+ * présentes. Ouvrir une ancienne partie n'en fait donc partir aucune.
+ */
+function gardes(b: Brut, troupes: readonly Troupe[]): { gardes?: Gardes } {
+  if (estObjet(b['gardes'])) return compter('gardes', b['gardes']);
+  const { garder } = b;
+  return estNombre(garder) && troupes.length ? { gardes: Object.fromEntries(troupes.map((t) => [t.espece, Math.max(COUPLE, entier(garder), t.adultes)])) } : {};
+}
+function depart(v: unknown): { depart?: Depart } {
+  const { gardes: betes } = estObjet(v) ? compter('gardes', v['betes']) : {};
+  return estObjet(v) && betes && estNombre(v['jour']) && (v['quoi'] === 'vente' || v['quoi'] === 'marmite') ? { depart: { jour: entier(v['jour']), quoi: v['quoi'], betes } } : {};
 }
 function troupe(b: Brut): Troupe[] {
   if (!espece(b['espece'])) return [];
@@ -140,7 +165,7 @@ function troupe(b: Brut): Troupe[] {
   const adultes = entier(b['adultes']);
   if (!adultes && !petits.length) return [];
   return [{
-    espece: b['espece'], adultes, ...(petits.length && { petits }), faim: part(b['faim']), etat: part(b['etat'], 1),
+    espece: b['espece'], adultes, ...(entier(b['males']) > 1 && { males: entier(b['males']) }), ...(petits.length && { petits }), faim: part(b['faim']), etat: part(b['etat'], 1),
     ...(estNombre(b['malade']) && { malade: b['malade'] }), ...(estNombre(b['nees']) && { nees: b['nees'] }), ...(estNombre(b['mue']) && { mue: b['mue'] }), ...(estNombre(b['tondu']) && { tondu: b['tondu'] }),
   }];
 }
@@ -157,12 +182,13 @@ export function relireElevage(v: unknown, contenu: (v: unknown) => Contenu): Eta
       if (!p || !neuf(b)) return [];
       const n = b['nouvelle'];
       const especes = new Set<string>();
+      const troupes = liste(b['troupes']).flatMap(troupe).filter((t) => !especes.has(t.espece) && !!especes.add(t.espece));
+      const aussi = estObjet(n) ? liste(n['aussi']).flatMap((x) => (espece(x['espece']) && entier(x['nombre']) > 0 ? [{ espece: x['espece'], nombre: entier(x['nombre']) }] : [])) : [];
       return [{
         id: b.id, ...(texte(b['nom']) && { nom: b['nom'].slice(0, 40) }), x: p.x, y: p.y, surface: positif(b['surface']), ...(estNombre(b['ouvert']) && { ouvert: b['ouvert'] }), pature: positif(b['pature']),
-        troupes: liste(b['troupes']).flatMap(troupe).filter((t) => !especes.has(t.espece) && !!especes.add(t.espece)),
-        ...(estNombre(b['garder']) && { garder: entier(b['garder']) }), surplus: SURPLUS.includes(b['surplus']) ? (b['surplus'] as Surplus) : 'eleveur', ...(b['tousLesJours'] === true && { tousLesJours: true as const }),
+        troupes, ...gardes(b, troupes), ...depart(b['depart']), surplus: SURPLUS.includes(b['surplus']) ? (b['surplus'] as Surplus) : 'eleveur', ...(b['tousLesJours'] === true && { tousLesJours: true as const }),
         ...(estNombre(b['soigne']) && { soigne: b['soigne'] }), ...(positif(b['fait']) > 0 && { fait: positif(b['fait']) }), ...(positif(b['tonte']) > 0 && { tonte: positif(b['tonte']) }), ...compter('abattre', b['abattre']), ...(positif(b['decoupe']) > 0 && { decoupe: positif(b['decoupe']) }), ...(positif(b['fumier']) > 0 && { fumier: positif(b['fumier']) }), attente: contenu(b['attente']), ...(estNombre(b['renard']) && { renard: b['renard'] }),
-        ...(estObjet(n) && espece(n['espece']) && NOUVELLES.includes(n['quoi']) && { nouvelle: { quoi: n['quoi'] as QuoiDeNeuf, espece: n['espece'], nombre: entier(n['nombre']), pas: positif(n['pas']) } }),
+        ...(estObjet(n) && espece(n['espece']) && NOUVELLES.includes(n['quoi']) && { nouvelle: { quoi: n['quoi'] as QuoiDeNeuf, espece: n['espece'], nombre: entier(n['nombre']), pas: positif(n['pas']), ...(aussi.length && { aussi }) } }),
       }];
     }),
     pres: liste(v['pres']).flatMap((b): Pre[] => {

@@ -105,7 +105,7 @@ describe('les poules', () => {
   /** Une année de soins faits chaque jour, sans attendre personne : on ramasse, et l'on compte. */
   function annee(troupes: S.Troupe[], o: Partial<S.Enclos> = {}, grain = 30): { oeufs: number; plumes: number; e: EtatJeu; mange: number } {
     const { e: e0, milieu } = ferme(true, 10, 10);
-    let e = regler(e0, { troupes, surplus: 'naissances', garder: troupes.reduce((n, t) => n + t.adultes, 0), ...o });
+    let e = regler(e0, { troupes, surplus: 'naissances', gardes: Object.fromEntries(troupes.map((t) => [t.espece, t.adultes])), ...o });
     if (grain) e = donner(e, 'ble', grain, milieu);
     let [oeufs, plumes] = [0, 0];
     for (let j = 0; j < 48; j++) {
@@ -167,8 +167,8 @@ describe('les poules', () => {
     const naitre = (o: Partial<S.Enclos>, toit = true): number => { const f = toit ? { e: e0 } : ferme(false); let e = donner(regler(f.e, o), 'ble', 10, milieu); e = S.avancer(e, 24 * 6); return vue(e).troupes[0]!.petits; };
     expect(naitre({ troupes: [troupe('poule', 8)] })).toBe(0);
     expect(naitre({ troupes: [troupe('poule', 4)] }, false)).toBe(0);
-    expect(naitre({ troupes: [troupe('poule', 4)], garder: 4, surplus: 'naissances' })).toBe(0);
-    expect(naitre({ troupes: [troupe('poule', 4)], garder: 5, surplus: 'naissances' })).toBe(1);
+    expect(naitre({ troupes: [troupe('poule', 4)], gardes: { poule: 4 }, surplus: 'naissances' })).toBe(0);
+    expect(naitre({ troupes: [troupe('poule', 4)], gardes: { poule: 5 }, surplus: 'naissances' })).toBe(1);
     expect(naitre({ troupes: [troupe('poule', 1)] })).toBe(0);
   });
 });
@@ -178,7 +178,7 @@ describe('le renard', () => {
   const saisons = [0, 12, 26, 38];
   function anneeDuRenard(prep: (e: EtatJeu) => EtatJeu, poulailler: boolean): { prises: number; annonces: number; sansAnnonce: number; e: EtatJeu } {
     const { e: e0, milieu } = ferme(poulailler);
-    let e = prep(donner(regler(e0, { troupes: [troupe('poule', 8)], surplus: 'naissances', garder: 1 }), 'ble', 30, milieu));
+    let e = prep(donner(regler(e0, { troupes: [troupe('poule', 8)], surplus: 'naissances', gardes: { poule: 1 } }), 'ble', 30, milieu));
     let [prises, annonces, sansAnnonce, vuesDepuis] = [0, 0, 0, -99];
     for (let h = 0; h < 48 * 24; h++) {
       const avant = vue(e).tetes;
@@ -248,7 +248,7 @@ describe('s’en occuper', () => {
   });
   it('trop de bêtes : celui qui s’en occupe les vend au marchand, le reste part aux premiers froids ; jamais une question', () => {
     const { e: e0, milieu } = ferme();
-    let e = donner(regler(auJour(e0, 37, 22), { troupes: [troupe('poule', 8)], garder: 5, soigne: 37 * 1440 + 1200 }), 'ble', 20, milieu);
+    let e = donner(regler(auJour(e0, 37, 22), { troupes: [troupe('poule', 8)], gardes: { poule: 5 }, soigne: 37 * 1440 + 1200, depart: { jour: 38, quoi: 'marmite', betes: { poule: 3 } } }), 'ble', 20, milieu);
     expect(vue(e).enTrop).toBe(3);
     e = regler(e, { soigne: e.simulation!.pas });
     e = S.avancer(e, 24);
@@ -314,7 +314,8 @@ describe('le marchand', () => {
     const apres = ouvrir(avecSim(e, { bilan: { ...e.simulation!.bilan, recolte: { ...e.simulation!.bilan.recolte, plumes: 2 } } }));
     // Il faut aussi avoir encore les oies qui les donnent.
     expect([...quittees(apres)]).toEqual([]);
-    expect([...quittees(ouvrir(regler(fermer(apres), { troupes: [troupe('oie', 2)] })))]).toEqual(['plumes']);
+    expect([...quittees(ouvrir(regler(fermer(apres), { troupes: [troupe('oie', 9)] })))]).toEqual([]);
+    expect([...quittees(ouvrir(regler(fermer(apres), { troupes: [troupe('oie', 32)] })))]).toEqual(['plumes']);
     const passages = Array.from({ length: 480 }, (_, j) => j).filter((j) => S.prochainPassage(j).dans === 0);
     const vus = (sans: ReadonlySet<'plumes'>): Set<string> => new Set(passages.flatMap((j) => Object.keys(attendues(j, 20, new Set(['plumes']), sans))));
     expect(vus(new Set()).has('plumes')).toBe(true);
@@ -325,7 +326,7 @@ describe('le marchand', () => {
 describe('la sauvegarde', () => {
   it('tout se relit ; ce que les autres lots écriront un jour est gardé tel quel', () => {
     const { e: e0, o } = ferme();
-    let e = regler(e0, { nom: 'La cour', troupes: [troupe('poule', 5, { petits: [{ nombre: 2, depuis: 3 }], malade: 4, nees: 1 }), troupe('oie', 2, { mue: 1 })], garder: 6, attente: { oeufs: 2.5 }, soigne: 60, tousLesJours: true, renard: 2, nouvelle: { quoi: 'naissance', espece: 'poule', nombre: 2, pas: 3 } });
+    let e = regler(e0, { nom: 'La cour', troupes: [troupe('poule', 5, { petits: [{ nombre: 2, depuis: 3 }], malade: 4, nees: 1 }), troupe('oie', 2, { mue: 1 })], gardes: { poule: 6 }, depart: { jour: 4, quoi: 'vente', betes: { poule: 1 } }, attente: { oeufs: 2.5 }, soigne: 60, tousLesJours: true, renard: 2, nouvelle: { quoi: 'naissance', espece: 'poule', nombre: 2, pas: 3 } });
     e = ok(S.creerPre(e, rect(o.x, o.y + 12, 6, 6))).etat;
     expect(el(relue(e))).toEqual(el(e));
     const b = JSON.parse(M.serialiser(e)) as { simulation: Record<string, unknown> & { personnes: Record<string, unknown>[] } };

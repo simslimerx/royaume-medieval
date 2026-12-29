@@ -206,6 +206,7 @@ export const activerElevage = sure('activerElevage', S.activerElevage, REFUS);
 export const creerEnclos = sure('creerEnclos', S.creerEnclos, REFUS);
 export const retirerEnclos = sure('retirerEnclos', S.retirerEnclos, REFUS);
 export const reglerEnclos = sure('reglerEnclos', S.reglerEnclos, REFUS);
+export const garderBetes = sure('garderBetes', S.garderBetes, REFUS);
 export const acheterVolaille = sure('acheterVolaille', S.acheterVolaille, REFUS);
 export const vendreVolaille = sure('vendreVolaille', S.vendreVolaille, REFUS);
 export const menerBoucher = sure('menerBoucher', S.menerBoucher, REFUS);

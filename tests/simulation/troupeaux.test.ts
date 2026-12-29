@@ -149,7 +149,7 @@ describe('ce qu’ils donnent, l’éleveur seul', () => {
 });
 
 describe('le nombre voulu', () => {
-  const trop = (surplus: S.Surplus, jour: number): { f: Ferme; e: EtatJeu } => { const f = ferme(); return { f, e: auJour(remplir(seul(f, [troupe('mouton', 8, { mue: 1 })], { garder: 6, surplus }), 'meule_foin', 'fourrage', 38), jour) }; };
+  const trop = (surplus: S.Surplus, jour: number): { f: Ferme; e: EtatJeu } => { const f = ferme(); return { f, e: auJour(remplir(seul(f, [troupe('mouton', 8, { mue: 1 })], { gardes: { mouton: 6 }, surplus }), 'meule_foin', 'fourrage', 38), jour) }; };
   it('« cuisine » : une bête par jour chez le boucher, jamais sous le nombre voulu', () => {
     let { e } = trop('cuisine', 14);
     e = jours(e, 6);
@@ -169,7 +169,7 @@ describe('le nombre voulu', () => {
   });
   it('« aucune naissance » : rien ne part, rien ne naît', () => {
     let { e } = trop('naissances', 0);
-    e = jours(regler(e, { garder: 8 }), 12);
+    e = jours(regler(e, { gardes: { mouton: 8 } }), 12);
     expect(vue(e)).toMatchObject({ tetes: 8 });
     expect(recolte(e, 'viande')).toBe(0);
   });
@@ -273,7 +273,7 @@ describe('le marchand et la sauvegarde', () => {
   });
   it('tout se relit, et une valeur abîmée ne gêne rien', () => {
     const f = ferme();
-    const e = regler(f.e, { troupes: [troupe('mouton', 5, { mue: 1, tondu: 9000 }), troupe('vache', 2, { malade: 3 })], surplus: 'cuisine', garder: 4, tonte: 0.5, abattre: { mouton: 2 }, decoupe: 0.4, fumier: 7.5 });
+    const e = regler(f.e, { troupes: [troupe('mouton', 5, { males: 2, mue: 1, tondu: 9000 }), troupe('vache', 2, { malade: 3 })], surplus: 'cuisine', gardes: { mouton: 4 }, depart: { jour: 3, quoi: 'marmite', betes: { mouton: 1 } }, tonte: 0.5, abattre: { mouton: 2 }, decoupe: 0.4, fumier: 7.5 });
     const relue = ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
     expect(el(relue)).toEqual(el(e));
     const b = JSON.parse(M.serialiser(e)) as { version: number; simulation: { elevage: { enclos: Record<string, unknown>[] } } };
@@ -288,6 +288,6 @@ describe('le marchand et la sauvegarde', () => {
     for (let i = 0; i < 60; i++) petits = S.avancer(petits, 0.5);
     const grand = S.avancer(e, 30);
     expect(el(petits)).toEqual(el(grand));
-    for (const x of [e, grand, regler(grand, { surplus: 'cuisine', garder: 3 })]) expect(S.lireElevage(x)).toEqual(S.lireElevage(ok(M.deserialiser(M.serialiser(x)) as { ok: true; etat: EtatJeu }).etat));
+    for (const x of [e, grand, regler(grand, { surplus: 'cuisine', gardes: { mouton: 3 }, depart: { jour: 9, quoi: 'marmite', betes: { mouton: 1 } } })]) expect(S.lireElevage(x)).toEqual(S.lireElevage(ok(M.deserialiser(M.serialiser(x)) as { ok: true; etat: EtatJeu }).etat));
   });
 });

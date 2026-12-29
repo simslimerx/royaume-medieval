@@ -1,5 +1,5 @@
 import type { Enclos, Region } from '../../simulation';
-import { type Etable, POULAILLER, dansLaRegion, etablesDe, objetsDeLEnclos, regionEnclos } from '../../simulation';
+import { type Etable, MONTREES, POULAILLER, dansLaRegion, etablesDe, objetsDeLEnclos, regionEnclos } from '../../simulation';
 import { climatDe } from '../../modele';
 import { graineTexte, hacher } from '../../rendu/alea';
 import type { Env, Vec } from '../../rendu/contrat';
@@ -40,11 +40,8 @@ interface Marcheuse {
 const ALLURE: Readonly<Record<Volaille, readonly [number, number]>> = { poule: [0.45, 0.26], coq: [0.5, 0.3], poussin: [0.6, 0.12], oie: [0.4, 0.42], oison: [0.55, 0.2] };
 /** Heures où elles sortent et où elles rentrent, à quelques minutes près. */
 const JOUR = [6, 20] as const;
-/** Au plus, par enclos : au-delà, la cour paraît déjà pleine. */
-const MONTREES = 70;
 const ANGLES = 8;
-/** Troupeaux : au plus par enclos, allure et longueur d'un cycle de pas, place qu'il leur faut autour d'elles (m). */
-const MONTREES_TROUPEAU = 120;
+/** Troupeaux : allure et longueur d'un cycle de pas, place qu'il leur faut autour d'elles (m). */
 const PAS_TROUPEAU: Readonly<Record<BeteDuTroupeau, readonly [number, number, number]>> = {
   vache: [0.55, 1.05, 0.8], veau: [0.7, 0.66, 0.5], mouton: [0.5, 0.56, 0.45], mi_laine: [0.5, 0.56, 0.45], tondu: [0.5, 0.56, 0.4], agneau: [0.75, 0.34, 0.3], chevre: [0.6, 0.58, 0.45], chevreau: [0.85, 0.36, 0.3], cochon: [0.45, 0.6, 0.5], porcelet: [0.65, 0.28, 0.28],
 };
@@ -93,7 +90,7 @@ export class BasseCour {
     for (const t of e.troupes) {
       if (t.espece !== 'poule' && t.espece !== 'oie') continue;
       const petits = (t.petits ?? []).reduce((n, p) => n + p.nombre, 0);
-      for (let k = 0; k < t.adultes + petits && rang < MONTREES; k++, rang++) {
+      for (let k = 0; k < t.adultes + petits && rang < MONTREES.volailles; k++, rang++) {
         const petit = k >= t.adultes;
         const nom: Volaille = t.espece === 'oie' ? (petit ? 'oison' : 'oie') : petit ? 'poussin' : k === 0 && t.adultes >= 3 ? 'coq' : 'poule';
         const cle = `${e.id}/${t.espece}${petit ? 'p' : ''}${petit ? k - t.adultes : k}`;
@@ -112,7 +109,7 @@ export class BasseCour {
   }
 
   private troupeau(etat: EtatJeu, e: Enclos, r: Region, temps: number, ouverts: ReadonlySet<string>, res: Bete[]): void {
-    const betes = betesDuTroupeau(etat, e, MONTREES_TROUPEAU);
+    const betes = betesDuTroupeau(etat, e, MONTREES.troupeaux);
     if (!betes.length && !e.fumier) return;
     const etables = etablesDe(etat, e.id);
     const cle = betes.map((b) => b.nom.slice(0, 3) + Number(b.petit)).join('');

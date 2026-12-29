@@ -36,7 +36,7 @@ describe('les petits menus', () => {
     expect(JSON.stringify(f)).toMatch(/20 poules/);
     expect(lignes(f)).toContain('enclos-retirer');
     const e = avec(vide, [poules(4)]);
-    expect(lignes(ficheEnclos(e, id(e)))).toEqual(expect.arrayContaining(['tous-les-jours', 'surplus']));
+    expect(lignes(ficheEnclos(e, id(e)))).toEqual(expect.arrayContaining(['tous-les-jours', 'garder-poule']));
     expect(lignes(ficheEnclos(e, id(e)))).not.toContain('enclos-retirer');
   });
   it('« S’en occuper chaque jour » se met et s’enlève de la même ligne', () => {
