@@ -9,7 +9,7 @@ import * as S from '../../src/simulation';
 
 /**
  * Une partie où personne ne chasse est STRICTEMENT celle d'avant la chasse. Les empreintes de `chasse-identite.json`, une par jour, ont été calculées avec le code du commit
- * 3685dab, avant la première ligne de la chasse. Elles se refont seulement si une autre correction voulue change ces parties : `EMPREINTES=1 npx vitest run <ce fichier>`.
+ * ef4982a (familles et retouches comprises), qui n'a pas une ligne de la chasse. Elles se refont seulement si une autre correction voulue change ces parties : `EMPREINTES=1 npx vitest run <ce fichier>`.
  */
 const FICHIER = new URL('./chasse-identite.json', import.meta.url);
 const lire = (nom: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${nom}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;
