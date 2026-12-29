@@ -9,11 +9,17 @@ import { type Plugin } from 'vite';
 
 /** Chapitre en cours du jeu : premier chiffre du numéro de version. À changer à chaque nouveau chapitre. */
 const CHAPITRE = 5;
+/**
+ * Numéro du dernier envoi en ligne du chapitre précédent : la suite repart de zéro à chaque chapitre (« v6.000 », « v6.001 »…).
+ * À un nouveau chapitre : changer CHAPITRE, et mettre ici le numéro du dernier envoi fait (celui de la dernière version en ligne), plus un.
+ * Le chapitre 5 a gardé la suite d'avant : 0.
+ */
+const PREMIER_ENVOI = 0;
 
 /** Numéro lisible de la version : « v2.020 » au vingtième envoi en ligne ; à défaut, le commit. */
 function commit(): string {
   const envoi = Number(process.env['GITHUB_RUN_NUMBER']);
-  if (Number.isInteger(envoi) && envoi > 0) return `v${CHAPITRE}.${String(envoi).padStart(3, '0')}`;
+  if (Number.isInteger(envoi) && envoi > 0) return `v${CHAPITRE}.${String(Math.max(0, envoi - PREMIER_ENVOI)).padStart(3, '0')}`;
   const connu = process.env['GITHUB_SHA'];
   if (connu) return connu.slice(0, 7);
   try {
