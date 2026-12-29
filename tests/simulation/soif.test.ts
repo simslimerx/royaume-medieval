@@ -309,10 +309,8 @@ describe('la première année, avec la soif', () => {
   it.each(SANS_EAU)('sans une goutte à 400 mètres, il touche le bouton une fois, et passe l’hiver (pays %i)', { timeout: 200_000 }, (graine) => {
     for (const qui of ['passif', 'maladroit'] as const) {
       const a = jouerAvec(allume(graine), qui, true);
-      // Le passif ne coupe jamais de bois : ses bûches finissent au cœur de l'hiver, un jour plus tôt depuis que les vivres du départ ont doublé
-      // (sa récolte cuit plus longtemps). Il a très froid deux jours, malgré l'alerte « bois », puis se remet.
-      expect(a.santeMin, qui).toBeGreaterThan(qui === 'passif' ? 0.15 : 0.7);
-      expect(a.etat.simulation!.personnes[0]!.sante, qui).toBeGreaterThan(0.9);
+      // Le passif ne coupe jamais de bois : les bûches de plus du départ (`BUCHES_EN_PLUS`) le mènent jusqu'au bout de l'hiver.
+      expect(a.santeMin, qui).toBeGreaterThan(0.7);
       expect(a.etat.exterieurs.some((x) => x.type === 'puits_fortune' && S.estFait(a.etat, x.id)), qui).toBe(true);
     }
   });

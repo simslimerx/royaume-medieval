@@ -130,7 +130,7 @@ describe('le jeu dit quoi faire, et combien', () => {
     e = pret(ok(M.poserMeuble(e, { type: 'foyer', point: { x: d.x + 22, y: d.y + 16 } })).etat);
     const s = e.simulation!;
     e = { ...e, simulation: { ...s, stocks: s.stocks.map((x) => (x.genre === 'foyer' ? { ...x, contenu: { bois: 3 } } : x)) } };
-    expect(S.quantiteDe(e, 'bois')).toBe(40);
+    expect(S.quantiteDe(e, 'bois')).toBe(43);
     expect(S.inventaire(e)).toEqual(S.disponible(e));
   });
   it('qui dort ne se fait pas gronder de manquer de sommeil', () => {

@@ -101,7 +101,7 @@ describe('déplacer le sac du départ', { timeout: 120_000 }, () => {
 describe('les vivres du départ, doublés le 29 décembre', () => {
   it('un pays neuf : deux fois plus à manger, tout tient dans le sac, et rien ne s’y gâte', () => {
     const e = nouvelle(1);
-    expect(sac(e).contenu).toEqual({ outils: 3, pain: 28, fromage: 4, legumes: 6, graines_plants: 8, bois: 40, pierre: 15, paille: 32 });
+    expect(sac(e).contenu).toEqual({ outils: 3, pain: 28, fromage: 4, legumes: 6, graines_plants: 8, bois: 43, pierre: 15, paille: 32 });
     expect(e.simulation!.pieces).toBe(30);
     expect(S.joursDeNourriture(e)).toBeCloseTo(24.8, 5);
     const v = S.stocks(e).find((s) => s.id === SAC)!;

@@ -1,3 +1,4 @@
+import { BALUCHON } from '../../src/simulation/donnees/depart';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { climatPour, generateur } from '../../src/carte';
 import { toutEstFait } from '../../src/simulation/chantiers';
@@ -25,10 +26,10 @@ export const nouvelle = (graine: number, taille: 'petite' | 'moyenne' | 'grande'
 /** Les mêmes, quand journaliers et marchand entrent dans le pays (`activerVisiteurs`, éteint par défaut). */
 export const accueillant: typeof nouvelle = (graine, taille) => ok(S.activerVisiteurs(nouvelle(graine, taille))).etat;
 export const avecAccueil: typeof avec = (graine = 1) => { const e = accueillant(graine); return { e, d: M.carteDe(e)!.depart }; };
-/** Le même pays, avec les vivres que l'on recevait avant le 29 décembre (ils ont doublé) : pour ce qui se compare aux parties d'avant, ou se compte au jour près. */
+/** Le même pays, avec les vivres que l'on recevait avant le 29 décembre (ils ont doublé) et sans les bûches ajoutées ensuite : pour ce qui se compare aux parties d'avant, ou se compte au jour près. */
 export function vivresDAvant(e: EtatJeu): EtatJeu {
   const s = e.simulation!;
-  const moins = <C extends object>(c: C): C => ({ ...c, pain: 14, fromage: 2, legumes: 3 });
+  const moins = <C extends object>(c: C): C => ({ ...c, pain: 14, fromage: 2, legumes: 3, bois: BALUCHON.bois });
   return { ...e, simulation: { ...s, bilan: { ...s.bilan, depart: moins(s.bilan.depart) }, stocks: s.stocks.map((x) => { if (!x.baluchon) return x; const { place: _place, ...sac } = x; return { ...sac, contenu: moins(x.contenu) }; }) } };
 }
 export const heureDe = (e: EtatJeu): number => M.jourDe(e) * 24;

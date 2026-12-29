@@ -15,6 +15,12 @@ export const BALUCHON: Contenu = {
   pierre: 15,
   paille: 32,
 };
+/**
+ * Bûches de plus, pour qui arrive seulement : sa récolte, doublée, cuit plus longtemps, et les bûches manquaient au cœur de l'hiver à qui ne
+ * coupe jamais de bois. Trois, mesurées sur les pays sans eau (deux laissaient encore la santé à 72 %). Elles ne sont pas dans `BALUCHON` :
+ * ses 40 bûches restent ce que l'on garde pour l'hiver avant de creuser un puits de soi-même (`soif.ts`), dans toutes les parties.
+ */
+export const BUCHES_EN_PLUS = 3;
 export const PIECES_DEPART = 30;
 /** Le premier bon de terrain : le messager entre à cette heure, le lendemain du jour où la première maison est couverte, ou au plus tard après tant de jours ; dans un pays d'avant la caravane, au premier matin. Mètres carrés offerts. */
 export const PREMIER_BON = { auPlusTard: 10, sansCaravane: 1, heure: 8, surface: 400 };
