@@ -1,7 +1,6 @@
 import { ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
-import { MEUBLES } from '../../donnees/meubles';
 import { climatDe, poseMonde } from '../../modele';
 import { cleDuToit } from '../../rendu/maison';
 import { parIdentifiant } from '../../modele/index-spatial';
@@ -12,6 +11,7 @@ import type { Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
 import { ombresDesAppuis } from './appuis';
+import { faconDe } from './facons';
 import type { Figure } from './foule';
 import { type ChargeVue, chargeDe } from './caravane';
 import { type DessinChantier, type Ouvrage, type Pose, type ToitUse, type TraceAbimee, poseCarreau, posePre, posePieces, cleOuvrage, poseRecolte } from './sujets';
@@ -174,7 +174,7 @@ export class Vie {
     };
     const base = { modele: 0, angle: 0, echelle: 1, vers: 0, part: 0, fin: 0 };
     for (const c of chantiers(etat)) {
-      let etabli = false;
+      let ouvree: { surPlace: boolean; sujet: Parameters<typeof poseRecolte>[2] } | null = null;
       if (c.genre === 'maison') {
         const e = etapeMaison(etat, c.id);
         const plan = etat.maisons.find((m) => m.id === c.id);
@@ -197,12 +197,13 @@ export class Vie {
         const ici = e ?? { x: c.x, y: c.y };
         if (e && BATIS_A_VUE.has(e.type) && part > 0 && !pret) ouvrages.set(e.id, { atelier: 'chantier', avance: part });
         places.set(`o:${c.id}`, { cle: `${part}|${pret}`, zone: carre(ici, 4) });
-        // Un feu se maçonne à sa place, pierre après pierre ; un autre meuble se fabrique à l'établi, près du bois, tant qu'il n'est pas fini.
-        if (m && !pret && !enCaravane && c.avancement > 0) {
-          if (MEUBLES[m.type]?.categorie === 'cuisson') {
-            const p = poseMonde(etat, m);
-            poser(poseRecolte(`b:${c.id}`, p, { ...base, quoi: 'feu', type: m.type, graine: graineTexte(c.id) % 7, angle: p.angle, part }), 2.2);
-          } else etabli = true;
+        // Chaque chose se fabrique selon sa matière : à sa place si on la maçonne ou la creuse, sinon à côté, tant qu'elle n'est pas finie.
+        const f = pret || enCaravane || c.avancement <= 0 || (e && (BATIS_A_VUE.has(e.type) || e.type === 'hutte_branches')) ? null : m ? faconDe('meuble', m.type) : e ? faconDe('exterieur', e.type) : null;
+        const chose = f && (m ?? e!);
+        if (f && chose) {
+          const p = m ? poseMonde(etat, m) : e!;
+          ouvree = { surPlace: f.surPlace, sujet: { ...base, quoi: 'facon', type: f.surPlace ? `${f.facon}/${m ? 'meuble' : 'exterieur'}/${chose.type}` : f.facon, modele: f.ton, graine: graineTexte(c.id) % 7, angle: f.surPlace ? p.angle : 0, part: f.facon === 'menuiserie' ? 1 : part } };
+          if (ouvree.surPlace) poser(poseRecolte(`b:${c.id}`, p, ouvree.sujet), 3);
         }
       } else continue;
       // Ce qu'on a vraiment apporté, en petits tas autour du point de dépôt.
@@ -215,10 +216,11 @@ export class Vie {
         const rang = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.8;
         return plan ? { x: c.x + Math.cos(vers) * 1.6 - Math.sin(vers) * rang, y: c.y + Math.sin(vers) * 1.6 + Math.cos(vers) * rang } : { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
       });
+      const etabli = ouvree && !ouvree.surPlace ? ouvree.sujet : null;
       if (!etabli && !voulues.length) continue;
       // Jamais sur un lit ni sur un mur : au plus près, là où il y a la place.
       const ou = [...depotsDuChantier(etat, c, etabli ? [{ x: c.x, y: c.y, large: true }, ...voulues] : voulues)];
-      if (etabli) poser(poseRecolte(`b:${c.id}`, ou.shift()!, { ...base, quoi: 'etabli', type: '', graine: graineTexte(c.id) % 7 }), 2);
+      if (etabli) poser(poseRecolte(`b:${c.id}`, ou.shift()!, etabli), 2);
       apportes.forEach((q, i) => poser(poseRecolte(`a:${c.id}/${q.ressource}`, ou[i]!, { ...base, quoi: 'tas', type: q.ressource, graine: graineTexte(c.id + q.ressource) % 7, part: quantiteDuPalier(q.ressource, paliersDeTas(q.ressource, q.apporte)) }), 2.5));
     }
     for (const [id, o] of ouvrages) {

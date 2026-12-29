@@ -10,6 +10,7 @@
  *   creerArbreEntame, creerArbreCouche, creerSouche, creerFagots, creerBranchages, creerStere
  *                                                une souche reste (`age` 0 à 1) jusqu'à ce qu'on l'arrache
  *   creerRocherExploite(k)                       du rocher intact aux blocs taillés
+ *   creerFacon                                  ce que l'on fabrique ou bâtit, selon sa matière
  *   creerHutte, creerFeuDeCamp, creerSiege       `hutte_branches` et le feu du premier soir
  *   creerBabillard(graine, { avis, marque })     les feuilles s'accumulent ; le jeu donne la couleur de la zone
  *                                                (`MARQUES_BABILLARD`), le joueur peut la changer
@@ -30,7 +31,8 @@ export { type OptionsMenuiseries, TAILLE_TAS, TAS, type TypeTas, creerEchafaudag
 export { CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, type PhaseChamp, COTE_CARREAU, type Carreau, type Friche, type OptionsApercuChamp, type SujetCarreau, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, creerChamp, creerGerbes, DEMI_VIGNETTE_CULTURE, etatDuChamp, vignetteCulture } from './champs';
 export { ESSENCES_ABATTUES, type OptionsArbre, creerArbreCouche, creerArbreEntame, creerBranchages, creerEntaille, creerFagots, creerSouche, creerStere } from './abattage';
 export { type OptionsRocherExploite, creerRocherExploite } from './carriere';
-export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerFeuEnChantier, creerHutte, creerSiege } from './abri';
+export { type Facon, type OptionsFacon, creerFacon } from './facons';
+export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerHutte, creerSiege } from './abri';
 export { type FeuilletAffiche, MARQUES_BABILLARD, type OptionsBabillard, creerBabillard, marqueDe } from './babillard';
 export { type MatiereOutil, OUTILS_DESSINES, type OptionsOutil, type OutilDessine, type SorteGraines, creerBaluchon, creerLettre, creerOutil, creerSacGraines } from './outillage';
 export { CHARGES_MAX, type OptionsTerreNue, SORTES_TAS, type SorteTas, type TailleTas, chargeDUnVoyage, creerTasAuSol, creerTerreNue, paliersDeTas, quantiteDuPalier, sorteDeTas, tailleDeTas } from './recoltes';

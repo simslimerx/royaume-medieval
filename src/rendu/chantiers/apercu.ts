@@ -11,7 +11,7 @@ import { herbe } from '../textures';
 import { placer } from '../volume';
 import { creerExterieur } from '../exterieur';
 import { POSE_REPOS, type PoseAnimal, creerAnimaux, creerRocherSauvage, dessinerAnimal, dessinerLievre, estLievre, ombreAnimal, ombreLievre } from '../nature';
-import { VIGNETTES_PECHE, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, vignettePeche, vignetteCulture, type OptionsCaravane, creerCaravane, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerMenuiseries, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
+import { VIGNETTES_PECHE, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, vignettePeche, vignetteCulture, type OptionsCaravane, creerCaravane, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFacon, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerMenuiseries, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
 import { nappeEau } from '../nature/outils';
 import { creerMeuble } from '../meubles';
 import { creerPersonnage } from '../personnages';
@@ -397,6 +397,16 @@ const PLANCHES: Record<string, Planche> = {
         { titre: 'Feu : éteint, braises, allumé', heure: 20.6, objets: [...en(creerFeuDeCamp(3, { etat: 'eteint' }), 1.5, 1.5, 0, 1.5), ...en(creerFeuDeCamp(5, { etat: 'braises' }), 4.1, 1.8, 0, 1.5), ...en(creerFeuDeCamp(7, { etat: 'allume', force: 1 }), 2.8, 4.3, 0, 1.5)] },
       ];
     },
+  },
+  // Une chose que l'on fabrique ou bâtit, selon sa matière : au début, et presque finie.
+  facons: {
+    l: 5, h: 2.6, colonnes: 4, echelle: 96,
+    cases: () => ([
+      ['Bois : lit, table, coffre', 'menuiserie', {}], ['Bois brut : billot, banc', 'rondin', {}], ['Feu de camp', 'maconnerie', { l: 0.8, h: 0.8, foyer: true }], ['Âtre, cheminée', 'maconnerie', { l: 1.4, h: 0.7, rond: false }],
+      ['Four de brique', 'maconnerie', { l: 1.4, h: 1.4, ton: 1, rond: false }], ['Fontaine', 'maconnerie', { l: 1.9, h: 1.9 }], ['Pierre à part : évier', 'taille', {}], ['Marbre : table, bain', 'taille', { ton: 2 }],
+      ['Métal : enclume, brasero', 'forge', {}], ['Paille, osier : paillasse', 'paille', {}], ['Terre cuite : jarre', 'poterie', {}], ['Étoffe : tapis', 'etoffe', {}],
+      ['Creusé : puits', 'creuse', { l: 1.5, h: 1.5 }], ['Planté : arbre, fleurs', 'plantation', { l: 1.2, h: 1.2 }],
+    ] as const).map(([titre, facon, o]) => ({ titre, objets: [0.25, 0.9].flatMap((p, i) => en(creerFacon(facon, p, 4, o), 1.25 + i * 2.5, 1.3)) })),
   },
   // La hutte : son chantier, puis l'objet fini tel que le jeu le pose, au fil des saisons.
   hutte: {

@@ -4,7 +4,7 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import type { ObjetScene } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
-import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerEtabli, creerFeuEnChantier, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET } from '../../rendu/chantiers';
+import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
@@ -36,8 +36,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'terre': return carre(Math.max(0.3, k) * 1.25 * 1.15 + 0.35);
     case 'baluchon': return carre(1.15);
     case 'hutte': return carre(1.95 * k);
-    case 'etabli': return carre(1.4);
-    case 'feu': { const { l, h } = MEUBLES[s.type]!; return carre(Math.hypot(l, h) / 2 + 0.45); }
+    case 'facon': return carre(Math.max(1.4, Math.hypot(...tailleOuvree(s.type)) / 2 + 0.75));
     case 'caravane': return boiteChariot(s.angle);
     case 'pieces': return carre(2.7);
     case 'halte': return carre(3.1);
@@ -47,6 +46,16 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
   }
+}
+/** Ce que l'on bâtit, `façon/genre/type` ou la façon seule : sa longueur et sa largeur. */
+function tailleOuvree(cle: string): [number, number] {
+  const [, genre, type] = cle.split('/');
+  // Fabriqué à côté : l'atelier a toujours la même taille.
+  if (!type) return [1.4, 1.4];
+  if (genre === 'meuble') return [MEUBLES[type]!.l, MEUBLES[type]!.h];
+  const f = ficheExterieur(type);
+  const d = f?.mode === 'pose' ? f.rayon * 2 : 1;
+  return [d, d];
 }
 const couronneDe = (type: string): number => {
   const f = ficheExterieur(type);
@@ -79,8 +88,11 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'terre': return creerTerreNue(s.graine, { rayon: s.echelle, reste: s.part, ...(s.fin && { racines: false }) });
     case 'baluchon': return creerBaluchon(s.graine, s.part);
     case 'hutte': return poser(creerHutte(s.graine, { avancement: s.part, modele: s.modele }), s.angle);
-    case 'etabli': return creerEtabli(s.graine);
-    case 'feu': return poser(creerFeuEnChantier(MEUBLES[s.type]!, s.part, s.graine, s.type === 'foyer'), s.angle);
+    case 'facon': {
+      const [l, h] = tailleOuvree(s.type);
+      const [facon, , type] = s.type.split('/');
+      return poser(creerFacon(facon as Facon, s.part, s.graine, { l, h, ton: s.modele, rond: type === 'foyer' || !type || !MEUBLES[type], foyer: type === 'foyer' }), s.angle, 1);
+    }
     // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
     // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
     case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);

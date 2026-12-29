@@ -75,7 +75,7 @@ describe('le chantier d’un feu', { timeout: 120_000 }, () => {
   it('se dessine en cercle de pierres, à sa place, et non à l’établi', () => {
     const f = poses.find((p) => p.id === `b:${id}`)!;
     const m = M.poseMonde(e, e.meubles.find((x) => x.id === id)!);
-    expect(f.sujet).toMatchObject({ genre: 'recolte', quoi: 'feu', type: 'foyer' });
+    expect(f.sujet).toMatchObject({ genre: 'recolte', quoi: 'facon', type: 'maconnerie/meuble/foyer' });
     expect([f.x, f.y]).toEqual([m.x, m.y]);
     if (f.sujet.genre === 'recolte') expect(objetsRecolte(f.sujet)).toHaveLength(1);
   });
@@ -100,7 +100,7 @@ describe('le chantier d’un feu', { timeout: 120_000 }, () => {
     const v = new Vie();
     v.suivre(f, 1e6, 0);
     const b = v.abords.map((q) => q.pose).find((p) => p.id === `b:${tid}`)!;
-    expect(b.sujet).toMatchObject({ quoi: 'etabli' });
+    expect(b.sujet).toMatchObject({ quoi: 'facon', type: 'menuiserie' });
     expect(b.x).toBeLessThan(coin.x + DANS.l - 1.1);
   });
 });
