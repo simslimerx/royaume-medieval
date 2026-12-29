@@ -27,7 +27,6 @@ import { ficheRoche } from './mine';
 import { direPerte, moissonDe } from './moissons';
 import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
-import { raisonClaire } from './raisons';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
 import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';

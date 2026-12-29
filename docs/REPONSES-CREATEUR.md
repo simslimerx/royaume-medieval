@@ -347,3 +347,14 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - Le sac du départ se déplace, d'un seul voyage et avec TOUT ce qu'il contient (bûches et pierres comprises), et sert de réserve dans la maison même vide. Il ne se replie que vide, et quand un vrai rangement garde les vivres. La bâche de la caravane ne bouge pas.
 - « Tu doubleras les vivres dans le baluchon » : 28 pains, 4 fromages, 6 légumes dans les NOUVELLES parties (environ 25 rations au lieu de 12) ; bois, pierre, paille, graines, outils et pièces inchangés. Le sac passe de 40 à 59 unités. Les parties commencées ne changent pas.
 - « Un code triche dans le menu » : section Triche, repliée, tout en bas du Menu : donner des ressources, un personnage ×5, ×10 ou ×20 (marche ×3 au plus), « plus de besoins » pour lui et, à part, pour ses gens et ses bêtes. À CONFIRMER : une partie où l'on a triché s'en souvient et le dit dans le Menu, mais rien n'y est pénalisé, aucun rang n'est bloqué.
+### Élevage, retouches après le rapport 21 : choix faits
+
+- « En garder » se règle PAR SORTE de bête, en comptant les grandes seulement. Partent d'abord les jeunes mâles nés ici, puis les plus vieilles. Il reste toujours une femelle et un mâle. Une mère pleine ou qui allaite ne part jamais.
+- Ni l'âge ni le sexe ne sont suivis bête par bête : le jeu compte les mâles d'un troupeau. Les bêtes achetées sont des femelles, sauf un mâle dès qu'il y en a deux ; les petits se partagent par moitié. Pour les poules et les oies, on ne distingue pas les jeunes mâles.
+- « Pleine » veut dire : du 3e jour de l'hiver jusqu'à la naissance (au plus tard le 10e jour du printemps). Le premier jour de l'hiver, on peut donc encore mener une bête en trop chez le boucher.
+- Rien ne part sans annonce la veille, avec « Garder ». Dire « Garder » relève aussi le nombre voulu : sans cela, la même annonce reviendrait au passage suivant.
+- Une ancienne partie, réglée pour l'enclos entier, garde ce nombre pour chaque sorte, et jamais moins que les bêtes présentes : l'ouvrir ne fait partir personne. Il faut donc peut-être baisser le réglage.
+- Laine, plumes, lait et suif quittent l'étal comme la cire : quand le pays en donne en un an autant que le marchand en apporte à la fois.
+- Un fromager à la solde passe avant la table pour le lait. Un éleveur, qui sait aussi faire le fromage, ne réserve rien. Quelqu'un à bout de faim boit quand même.
+- 120 bêtes de troupeau montrées au plus par enclos : la limite reste, car la lever coûterait cher à l'image ; la fiche le dit.
+- Page restée sur l'ancienne version : l'ancien code, déjà en ligne, ne peut plus être corrigé. Depuis ce lot, une page qui voit qu'une version plus récente a joué dans le même navigateur propose de se recharger avant d'ouvrir un pays. Cela protège des prochains lots, pas de celui-ci, et pas entre deux appareils.
