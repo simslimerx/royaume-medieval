@@ -6827,7 +6827,7 @@ async function prets(vue) {
   await photo('la-page');
   await cle('preteur/banquier');
   await cle(`gage/${d.gage}`);
-  verifier(/Tu rendras dans un an 110 pièces/.test(await royaume()) && /Et rien d’autre/.test(await royaume()), `la somme, l’intérêt, la garantie (${(await royaume()).slice(0, 900)})`);
+  verifier(/Tu rendras dans un an 110 pièces/.test(await royaume()) && /prendra ta garantie : [^.]+\. Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre\./.test(await royaume()), `la somme, l’intérêt, la garantie, et ce qu’il prendrait de plus, dits avant d’emprunter (${(await royaume()).slice(0, 900)})`);
   await droit('un nouveau prêt');
   await photo('nouveau-pret');
   const p0 = (await sim()).pieces;
