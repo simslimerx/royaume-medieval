@@ -155,14 +155,16 @@ function phraseTournee(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   if (!a.cle?.startsWith('m:') && !estPorteur(m, p)) return null;
   const trop = deLaCle(a.cle)?.trop;
   const [premier, ...autres] = entrees(p.porte).sort((x, y) => Number(y[0] === a.ressource) - Number(x[0] === a.ressource));
+  if (a.puis && a.ressource) return `Ramasse ${partitif(a.ressource)} en passant`;
   if (a.etape === 'aller') return premier && a.ressource && !Object.hasOwn(p.porte, a.ressource) ? `Ramasse ${partitif(a.ressource)} en passant` : a.ressource ? `Va chercher ${partitif(a.ressource)}${trop ? ' en trop' : ''}` : null;
   if (!premier) return null;
   const quoi = [premier[1] >= 1 ? quantiteEnClair(premier[0], Math.floor(premier[1] + 1e-6)) : partitif(premier[0]), ...autres.map(([r]) => partitif(r))];
   return `${trop ? 'Emporte ailleurs' : 'Rapporte'} ${quoi.length > 1 ? `${quoi.slice(0, -1).join(', ')} et ${quoi.at(-1)}` : quoi[0]}`;
 }
-/** La même, avec la bête qu'il mène : « Rapporte 12 bûches avec son âne ». */
+/** La même, avec ce qu'il mène : « Rapporte 12 bûches avec son âne », « à la brouette », « avec la charrette ». */
 function phraseAuBat(m: Pick<Monde, 'sim'>, p: Personne): string | null {
-  const dit = p.mene?.avec === 'bat' && !p.mene.geste && !p.mene.longe && p.activite.genre === 'porter' ? phraseTournee(m, p) : null;
+  const dit = p.mene && p.mene.avec !== 'araire' && p.mene.avec !== 'selle' && !p.mene.geste && !p.mene.longe && p.activite.genre === 'porter' ? phraseTournee(m, p) : null;
+  if (dit && p.mene!.avec !== 'bat') return `${dit} ${p.mene!.avec === 'brouette' ? 'à la brouette' : 'avec la charrette'}`;
   return dit && `${dit} avec son ${m.sim.attelage?.betes.find((b) => b.id === p.mene!.bete)?.espece === 'cheval' ? 'cheval' : 'âne'}`;
 }
 /** « Transporte avec la charrette ». Null : rien de plus à dire. */
@@ -175,7 +177,7 @@ function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   if (p.activite.cle?.[0] === 'z') return ane ? 'Ramène son âne' : 'Ramène son cheval';
   if (p.activite.genre === 'conduire' && p.activite.etape === 'faire') return null;
   if (p.activite.genre === 'conduire' && p.mene.avec !== 'charrette') return 'Va atteler la charrette';
-  return { charrette: 'Mène la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
+  return { brouette: 'Pousse sa brouette', charrette: 'Mène la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
 }
 function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etat, p);

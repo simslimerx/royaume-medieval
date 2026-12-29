@@ -394,6 +394,11 @@ function fabriquer(m: Monde, t: Travail, heures: number): boolean {
     ecrireAttelage(m, { ouvrage: { ...a.ouvrage!, fait } });
     return false;
   }
+  if (a.ouvrage!.quoi === 'brouette') {
+    if (!prelever(m, EQUIPEMENTS.brouette.materiaux)) return true;
+    ecrireAttelage(m, { ouvrage: undefined, brouettes: [...(a.brouettes ?? []), { id: nouvelId(m, 'brouette'), x: t.x + 1.4, y: t.y + 0.8, angle: 0 }] });
+    return true;
+  }
   if (a.ouvrage!.quoi === 'charrette') {
     if (!prelever(m, EQUIPEMENTS.charrette.materiaux)) return true;
     ecrireAttelage(m, { ouvrage: undefined, charrettes: [...a.charrettes, { id: nouvelId(m, 'charrette'), x: t.x + 2, y: t.y + 1.5, angle: -Math.PI / 2 }] });

@@ -70,12 +70,14 @@ export interface Activite {
   dit?: true;
   /** Arrêts déjà faits en chemin, pendant ce voyage (`ramassage.ts`). */
   arrets?: number;
+  /** Pris au passage, à l'aller : ce qu'il va chercher ensuite, et qui a décidé du voyage. */
+  puis?: { de: string; ressource: IdRessource };
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
   /** Pour `conduire` : ce que l'on fait de la charrette. */
   quoi?: Conduite;
   /** La bête qu'il prend pour cela, et comment ; `quai` : où elle s'arrête quand la réserve est dans la maison, et mètres qui restent à bras. `non` : à pied, c'est décidé. */
-  attele?: { bete: string; avec: Mene['avec']; charrette?: string; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
+  attele?: { bete: string; avec: Mene['avec']; charrette?: string; brouette?: string; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
 }
 
 /**
@@ -211,10 +213,13 @@ export interface PosteTenu {
 }
 export type EspeceBete = 'ane' | 'cheval';
 export interface Mene {
+  /** Vide : il n'y en a pas, il pousse une brouette. */
   bete: string;
-  avec: 'bat' | 'charrette' | 'araire' | 'selle';
+  avec: 'bat' | 'charrette' | 'araire' | 'selle' | 'brouette';
   /** Laquelle il mène. */
   charrette?: string;
+  /** Celle qu'il pousse. */
+  brouette?: string;
   /** Minutes qui restent pour monter en selle, ou pour mettre pied à terre (`descend`). */
   geste?: number;
   descend?: true;
@@ -253,8 +258,10 @@ export interface Attelage {
   /** Autant qu'on veut. La première (`CHARIOT`) est celle de la caravane. */
   readonly charrettes: readonly Charrette[];
   readonly araire?: { readonly x: number; readonly y: number; readonly angle: number };
+  /** Les brouettes, là où on les a laissées. Absent : aucune. */
+  readonly brouettes?: readonly Charrette[];
   /** Ce que l'on fabrique, et heures faites. */
-  readonly ouvrage?: { readonly quoi: 'araire' | 'charrette'; readonly fait: number } | undefined;
+  readonly ouvrage?: { readonly quoi: 'araire' | 'charrette' | 'brouette'; readonly fait: number } | undefined;
   /** Faux : les bêtes restent à leur piquet. */
   readonly seul?: boolean;
 }
@@ -314,6 +321,8 @@ export interface Personne {
   perche?: Perche;
   /** La bête qu'il mène ou qu'il monte. */
   mene?: Mene;
+  /** La bête et la charrette que le joueur lui a confiées (`confier`). Ne compte que pour un transporteur ou un charretier à sa solde. */
+  confie?: { readonly bete: string; readonly charrette?: string };
   /** Le cheval vers lequel il marche, pour le monter. */
   monture?: string;
   /** Minutes passées à attendre son tour devant une porte. */

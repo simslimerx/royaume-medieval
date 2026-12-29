@@ -140,6 +140,8 @@ describe('le transporteur', () => {
   it.each([['à pied', false], ['avec l’âne', true]] as const)('dans une réserve mélangée, %s, il ne prend que ce qui est demandé', (_nom, ane) => {
     let e = batiTout(ok(M.poserExterieur(depart(['transporteur'], ane), { type: 'bucher', point: p(44, 30) })).etat);
     const mele = e.exterieurs.at(-1)!.id;
+    // L'âne ne sort que confié.
+    if (ane) e = ok(S.confier(e, 'ouvrier-0', { bete: e.simulation!.attelage!.betes[0]!.id })).etat;
     e = regler(garnir(garnir(garnir(e, mele, 'bois', 20), mele, 'planches', 10), mele, 'osier', 8), 'planches', 10);
     let bete = false;
     e = suivre(e, 60 * 20, (x) => { bete ||= !!lui(x).mene; expect([dansLesBras(x, 'bois'), dansLesBras(x, 'osier')]).toEqual([0, 0]); });

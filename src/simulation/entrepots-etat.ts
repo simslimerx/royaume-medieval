@@ -10,7 +10,7 @@ export interface RegleEntrepot {
   readonly garder?: number;
   /** Au plus : on n'y range plus rien au-delà, et ce qui dépasse s'en va ailleurs. 0 : rien de cela ici. Jamais sous `garder`. */
   readonly max?: number;
-  /** Pas depuis lequel la quantité manque sans que personne n'en apporte (`noterManques`). Absent : elle est tenue, ou quelqu'un s'en charge. */
+  /** Pas depuis lequel la quantité manque sans que personne n'en apporte, ou depuis lequel il y en a trop sans place ailleurs (`noterManques`). Absent : tout va, ou quelqu'un s'en charge. */
   readonly depuis?: number;
 }
 /** Un bâtiment, retrouvé par ses pièces quand on le réunit à un autre ou qu'on le coupe ; ou un meuble seul dehors. */
@@ -42,7 +42,7 @@ export function relireEntrepots(v: unknown, ressources: object): readonly Entrep
     if (!texte(id) || vus.has(id) || !lieu || !estObjet(b['regles'])) return [];
     const regles = Object.fromEntries(Object.entries(b['regles']).flatMap(([r, x]) => {
       if (!Object.hasOwn(ressources, r) || !estObjet(x)) return [];
-      const regle: RegleEntrepot = { ...(compte(x['garder']) && { garder: Math.floor(x['garder']) }), ...(plafond(x['max']) && { max: Math.floor(x['max']) }), ...(compte(x['garder']) && plafond(x['depuis']) && { depuis: x['depuis'] }) };
+      const regle: RegleEntrepot = { ...(compte(x['garder']) && { garder: Math.floor(x['garder']) }), ...(plafond(x['max']) && { max: Math.floor(x['max']) }), ...((compte(x['garder']) || plafond(x['max'])) && plafond(x['depuis']) && { depuis: x['depuis'] }) };
       return regle.garder === undefined && regle.max === undefined ? [] : [[r, regle] as const];
     })) as Entrepot['regles'];
     if (!Object.keys(regles).length) return [];

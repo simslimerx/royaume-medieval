@@ -9,7 +9,7 @@ import { ENTREPOTS, MATIERES_FRAGILES, RAMASSAGE, RECOLTES } from './donnees/ent
 import { PERTE_A_DIRE } from './donnees/rangement';
 import { AVEC_ARTICLE, FRAGILES } from './donnees/ressources';
 import { DISTANCE_REFERENCE, PERTE_AU_SOL } from './donnees/travaux';
-import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, tropDe } from './entrepots';
+import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, tropDe, vaPrendre } from './entrepots';
 import { attentesDesFours } from './fours';
 import { nomDuChantier } from './libelles';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, estVide, froideur, memoire, quantite, version } from './monde';
@@ -77,8 +77,7 @@ function reserveParLesGens(m: Monde, s: Stock, r: IdRessource, sauf?: string): {
   let qui: Personne | undefined;
   for (const x of allees(m).de.get(s.id) ?? []) {
     if (x.id === sauf) continue;
-    const a = x.activite;
-    const vient = a.genre === 'porter' && a.etape === 'aller' && a.de === s.id && a.ressource === r;
+    const vient = vaPrendre(x.activite, s.id, r);
     if (!vient && !x.ordres.some((o) => o.genre === 'porter' && o.de === s.id && o.ressource === r)) continue;
     q += vient ? chargeProbable(m, x, r) : CAPACITE_PORTAGE / poidsDe(r);
     qui ??= x;
@@ -165,7 +164,7 @@ export const enTournee = (m: Pick<Monde, 'sim'>, p: Personne): boolean => {
   return !!cle?.startsWith('m:') || (!!cle?.startsWith('g:') && ordre === undefined && estPorteur(m, p));
 };
 /** Ce qui a décidé du voyage : la ressource de l'entrepôt, ou ce qu'il est venu ranger. */
-const principal = (p: Personne): IdRessource => { const c = deLaCle(p.activite.cle); return c && c.ressource !== '*' ? c.ressource : p.activite.ressource!; };
+const principal = (p: Personne): IdRessource => { const c = deLaCle(p.activite.cle); return c && c.ressource !== '*' ? c.ressource : p.activite.puis?.ressource ?? p.activite.ressource!; };
 /** Combien il peut encore en prendre, avec une place où le poser. `promise` : la place que la charge principale prendra encore là où elle va. */
 function voulu(m: Monde, p: Personne, porte: Contenu, r: IdRessource, ou: Vec, promise = 0): number {
   const a = p.activite;
@@ -197,34 +196,64 @@ function pressant(m: Monde, p: Personne): boolean {
   const e = l && entrepotDe(m, l);
   return !!e && c!.ressource !== '*' && (e.priorite === 3 || enStock(m, l, c!.ressource) <= RIEN);
 }
-/** Un tas sur son chemin, une fois chargé ici : d'abord ce qui manque ou se gâte, puis le plus petit détour. Le tri se fait à vol d'oiseau ; seul celui que l'on retient demande un vrai chemin, et l'on y renonce s'il est trop long (une rivière, un mur). */
-function enChemin(m: Monde, p: Personne, porte: Contenu, s: Stock, libre: number): { de: string; ressource: IdRessource } | null {
-  const a = p.activite;
-  const vers = stockDe(m, a.vers);
-  if (!vers || s.etage !== undefined || vers.etage !== undefined || (a.arrets ?? 0) >= RAMASSAGE.arrets || pressant(m, p)) return null;
-  const droit = Math.hypot(vers.x - s.x, vers.y - s.y);
-  const max = Math.min(RAMASSAGE.detour, droit * RAMASSAGE.partDetour);
+/** Un détour permis : ni plus de tant de mètres, ni plus de cette part du trajet. */
+const detourPermis = (trajet: number): number => Math.min(RAMASSAGE.detour, trajet * RAMASSAGE.partDetour);
+/** Un tas sur la route de `de` à `vers` : d'abord ce qui manque ou se gâte, puis le plus petit détour. `va` : ce qu'on y prend a-t-il sa place là où l'on va ? Le tri se fait à vol d'oiseau ; seul celui que l'on retient demande un vrai chemin, et l'on y renonce s'il est trop long (une rivière, un mur). */
+function surLaRoute(m: Monde, p: Personne, porte: Contenu, de: Vec & { id?: string }, vers: Stock, libre: number, va: (ou: Stock) => boolean, promise = 0): { de: string; ressource: IdRessource } | null {
+  const droit = Math.hypot(vers.x - de.x, vers.y - de.y);
+  const max = detourPermis(droit);
+  const premier = principal(p);
   let mieux: { t: Stock; r: IdRessource; n: number } | null = null;
   for (const t of tasEtFeux(m)) {
-    if (t.genre !== 'sol' || t.charrette || t.etage !== undefined || t.id === s.id) continue;
-    const plus = Math.hypot(t.x - s.x, t.y - s.y) + Math.hypot(t.x - vers.x, t.y - vers.y) - droit;
+    if (t.genre !== 'sol' || t.charrette || t.etage !== undefined || t.id === de.id || t.id === vers.id) continue;
+    const plus = Math.hypot(t.x - de.x, t.y - de.y) + Math.hypot(t.x - vers.x, t.y - vers.y) - droit;
     if (plus > max || estInaccessible(m, t.id) || estInaccessible(m, `g:${t.id}`) || !tasAtteignable(m, t)) continue;
     for (const [r, la] of entrees(t.contenu)) {
       if ((t.baluchon && tientDansLeSac(r)) || !peutPrendre(p, porte, r)) continue;
       const q = Math.min(partLibre(m, t, r, p.id), libre / poidsDe(r));
-      if (q * poidsDe(r) < RAMASSAGE.arret || Math.min(q, voulu(m, p, porte, r, t)) * poidsDe(r) < RAMASSAGE.arret) continue;
-      // Rangé à l'autre bout du pays, ce ne serait plus « en passant ».
-      const ou = r === principal(p) ? vers : arrivee(m, r, 1, t, p.id);
-      if (!ou || Math.hypot(ou.x - vers.x, ou.y - vers.y) > RAMASSAGE.detour) continue;
+      if (q * poidsDe(r) < RAMASSAGE.arret || Math.min(q, voulu(m, p, porte, r, t, promise)) * poidsDe(r) < RAMASSAGE.arret) continue;
+      const ou = r === premier ? stockDe(m, p.activite.vers) : arrivee(m, r, 1, t, p.id);
+      if (!ou || !va(ou)) continue;
       const n = rangDe(m, t, r, la, p.id) - plus / 1e3;
       if (!mieux || n > mieux.n) mieux = { t, r, n };
     }
   }
   if (!mieux) return null;
   const [au, but] = [abordStock(m.etat, mieux.t), abordStock(m.etat, vers)];
-  const trajet = longueurAPied(m, p, s, but);
-  const [aller, suite] = trajet === null ? [null, null] : [longueurAPied(m, p, s, au), longueurAPied(m, p, mieux.t, but)];
-  return trajet !== null && aller !== null && suite !== null && aller + suite - trajet <= Math.min(RAMASSAGE.detour, trajet * RAMASSAGE.partDetour) ? { de: mieux.t.id, ressource: mieux.r } : null;
+  const trajet = longueurAPied(m, p, de, but);
+  const [aller, suite] = trajet === null ? [null, null] : [longueurAPied(m, p, de, au), longueurAPied(m, p, mieux.t, but)];
+  return trajet !== null && aller !== null && suite !== null && aller + suite - trajet <= detourPermis(trajet) ? { de: mieux.t.id, ressource: mieux.r } : null;
+}
+/** Une fois chargé ici, un tas sur le chemin du rangement. Rangé à l'autre bout du pays, ce ne serait plus « en passant ». */
+function enChemin(m: Monde, p: Personne, porte: Contenu, s: Stock, libre: number): { de: string; ressource: IdRessource } | null {
+  const vers = stockDe(m, p.activite.vers);
+  if (!vers || s.etage !== undefined || vers.etage !== undefined || (p.activite.arrets ?? 0) >= RAMASSAGE.arrets || pressant(m, p)) return null;
+  return surLaRoute(m, p, porte, s, vers, libre, (ou) => Math.hypot(ou.x - vers.x, ou.y - vers.y) <= RAMASSAGE.detour);
+}
+/** Place que prendra la charge qui a décidé du voyage, une fois arrivé à ce stock (charge). */
+function chargePrincipale(m: Monde, p: Personne, s: Stock | undefined): number {
+  const r = principal(p);
+  return s ? Math.min(portage(m, p), Math.min(libreDans(m, s, r, p.id).q, voulu(m, p, p.porte, r, s)) * poidsDe(r)) : 0;
+}
+/** À l'aller, les mains vides : un tas sur sa route qui se range LÀ OÙ IL IRA ENSUITE, s'il garde la place de sa charge principale. */
+export function aLAller(m: Monde, p: Personne, s: Stock): { de: string; ressource: IdRessource } | null {
+  const vers = stockDe(m, p.activite.vers);
+  if (!vers || !estVide(p.porte) || p.etage !== undefined || s.etage !== undefined || vers.etage !== undefined || Math.hypot(s.x - p.x, s.y - p.y) <= RAMASSAGE.surPlace || pressant(m, p)) return null;
+  const promise = chargePrincipale(m, p, s);
+  const libre = portage(m, p) - promise;
+  if (libre < RAMASSAGE.arret) return null;
+  const lieu = lieuDuStockId(m.etat, vers.id);
+  return surLaRoute(m, p, p.porte, { x: p.x, y: p.y }, s, libre, (ou) => ou.id === vers.id || (!!lieu && lieuDuStockId(m.etat, ou.id) === lieu), promise / poidsDe(principal(p)));
+}
+/** Ce qu'il prend à ce tas en passant : jamais la place de sa charge principale, qui l'attend plus loin. */
+export function auPassage(m: Monde, p: Personne, s: Stock): Contenu {
+  const { ressource, puis } = p.activite;
+  const r = ressource!;
+  const promise = chargePrincipale(m, p, stockDe(m, puis!.de));
+  const q = Math.min(libreDans(m, s, r, p.id).q, (portage(m, p) - chargeDe(p.porte) - promise) / poidsDe(r), voulu(m, p, p.porte, r, s, promise / poidsDe(principal(p))));
+  if (q <= RIEN || !peutPrendre(p, p.porte, r)) return p.porte;
+  prendre(m, s, r, q);
+  return changer(p.porte, r, q);
 }
 
 /** Prend dans ce stock ce que la tournée y veut, et dit où aller ensuite. Null : il n'y a plus rien à y prendre pour lui. */

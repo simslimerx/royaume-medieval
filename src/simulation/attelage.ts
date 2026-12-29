@@ -8,7 +8,7 @@ import { estCouverte, estFait } from './bati';
 import { type But, type Trajet, chercherChemin, longueurChemin } from './chemin';
 import type { Activite, Charrette, Conduite, Attelage, Simulation, Bete, Contenu, EspeceBete, Mene, Personne, Stock } from './contrat';
 import { ABRIS } from './donnees/chantiers';
-import { ACHATS, ALLURES, ATTELAGE, BETES, CHARIOT, EQUIPEMENTS, NOMS_BETES, SOINS, TRAIN } from './donnees/attelage';
+import { ACHATS, ALLURES, ATTELAGE, BETES, BROUETTE, CHARIOT, EQUIPEMENTS, NOMS_BETES, SOINS, TRAIN } from './donnees/attelage';
 import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU, ROUTE } from './donnees/besoins';
 import { ID_JOUEUR } from './donnees/depart';
 import { MARCHE } from './donnees/travaux';
@@ -36,6 +36,8 @@ export const ecrireAttelage = (m: Monde, o: Partial<Attelage>): void => {
 const changerBete = (m: Monde, id: string, o: Partial<Bete>): void => ecrireAttelage(m, { betes: m.sim.attelage!.betes.map((b) => (b.id === id ? { ...b, ...o } : b)) });
 const changerCharrette = (m: Monde, id: string, o: Partial<Charrette>): void => ecrireAttelage(m, { charrettes: m.sim.attelage!.charrettes.map((c) => (c.id === id ? { ...c, ...o } : c)) });
 export const charretteDe = (sim: { attelage?: Attelage }, id: string | undefined): Charrette | undefined => sim.attelage?.charrettes.find((c) => c.id === id);
+export const brouetteDe = (sim: { attelage?: Attelage }, id: string | undefined): Charrette | undefined => sim.attelage?.brouettes?.find((c) => c.id === id);
+const changerBrouette = (m: Monde, id: string, o: Partial<Charrette>): void => ecrireAttelage(m, { brouettes: (m.sim.attelage!.brouettes ?? []).map((c) => (c.id === id ? { ...c, ...o } : c)) });
 export const beteDe = (sim: { attelage?: Attelage }, id: string | undefined): Bete | undefined => sim.attelage?.betes.find((b) => b.id === id);
 
 /** RÉGLAGE. L'état lui-même si c'est déjà fait. À appeler une fois, après `commencer`. Va aux pays déjà créés. */
@@ -62,28 +64,35 @@ function neuve(m: Monde, espece: EspeceBete, ou: Vec): Bete {
 
 // ───────────── Ce qu'elle porte, où elle passe, à quelle allure ─────────────
 
-/** Ce que quelqu'un porte en un voyage, avec la bête qu'il mène. */
+/** Ce que porterait quelqu'un avec cela, en un voyage : ses bras compris. */
+export function forceAvec(sim: { attelage?: Attelage }, avec: Mene['avec'], bete: string | undefined): number {
+  const b = beteDe(sim, bete);
+  return CAPACITE_PORTAGE * (1 + (avec === 'brouette' ? BROUETTE.charges : b && (avec === 'bat' || avec === 'charrette') ? BETES[b.espece].charges[avec] : 0));
+}
+/** Ce que quelqu'un porte en un voyage, avec la bête qu'il mène ou la brouette qu'il pousse. */
 export function portage(m: Pick<Monde, 'sim'>, p: Personne): number {
+  if (p.mene?.avec === 'brouette') return forceAvec(m.sim, 'brouette', undefined);
   const b = beteDe(m.sim, p.mene?.bete);
   return CAPACITE_PORTAGE * (1 + (b && (p.mene!.avec === 'bat' || p.mene!.avec === 'charrette') ? BETES[b.espece].charges[p.mene!.avec] + chargesEnPlus(m, p) : 0));
 }
-/** Peut-il encore prendre de cette sorte ? Quatre sur la charrette, deux au bât ; dans les bras, comme avant. */
+/** Peut-il encore prendre de cette sorte ? Quatre sur la charrette et dans la brouette, deux au bât ; dans les bras, comme avant. */
 export const prendSorte = (p: Personne, porte: Contenu, r: string): boolean => {
   const avec = p.mene?.avec;
-  return (avec !== 'bat' && avec !== 'charrette') || Object.hasOwn(porte, r) || Object.keys(porte).length < ATTELAGE.sortes[avec];
+  return (avec !== 'bat' && avec !== 'charrette' && avec !== 'brouette') || Object.hasOwn(porte, r) || Object.keys(porte).length < ATTELAGE.sortes[avec];
 };
 /** Une bête lasse ou mal soignée traîne. */
 const entrain = (b: Bete): number => (b.etat < SOINS.las || b.fatigue > 0.7 ? 1.4 : 1);
 /** Ce que coûte un mètre à qui mène ou monte une bête, par rapport à quelqu'un à pied. */
 export function lenteur(sim: Simulation, p: Personne, cout: number): number {
+  if (p.mene?.avec === 'brouette') return BROUETTE.allure[cout <= MARCHE.pave + 1e-6 ? 0 : 1];
   const b = beteDe(sim, p.mene?.bete);
-  return b ? ALLURES[p.mene!.avec][b.espece][cout <= MARCHE.pave + 1e-6 ? 0 : 1] * entrain(b) * allureFerree({ sim }, b.espece) : 1;
+  return b ? ALLURES[p.mene!.avec as keyof typeof ALLURES][b.espece][cout <= MARCHE.pave + 1e-6 ? 0 : 1] * entrain(b) * allureFerree({ sim }, b.espece) : 1;
 }
 /** Ni roue ni cavalier dans les bois, sur la glace, ni par une porte de maison ; la charrette veut un portail assez large et pas de gué. */
-export const trainDe = (p: Personne): 'roues' | 'selle' | undefined => (p.mene?.avec === 'charrette' ? 'roues' : p.mene?.avec === 'selle' ? 'selle' : undefined);
+export const trainDe = (p: Personne): 'roues' | 'selle' | undefined => (p.mene?.avec === 'charrette' || p.mene?.avec === 'brouette' ? 'roues' : p.mene?.avec === 'selle' ? 'selle' : undefined);
 export function passeAvec(m: Pick<Monde, 'etat' | 'heure'>, p: Personne, train: ReturnType<typeof trainDe>, porte: Porte): boolean {
   if (p.mene && porte.maisonId) return false;
-  if (train === 'roues') for (const t of m.etat.traces) for (const q of t.portails ?? []) if (q.id === porte.ouvertureId && q.largeur < ATTELAGE.largeur) return false;
+  if (train === 'roues' && p.mene?.avec !== 'brouette') for (const t of m.etat.traces) for (const q of t.portails ?? []) if (q.id === porte.ouvertureId && q.largeur < ATTELAGE.largeur) return false;
   return portes().peutPasser(vue(m as Monde), p.id, porte, m.heure);
 }
 const chemin = (m: Monde, p: Personne, avec: Mene['avec'] | 'pied', de: Vec, but: But, max = avec === 'pied' ? 12_000 : 8000, loin = false): Trajet => {
@@ -104,7 +113,55 @@ function libres(m: Pick<Monde, 'etat' | 'sim'>, p?: Personne): Charrette[] {
     const vers = q.activite.attele && q.activite.attele !== 'non' ? q.activite.attele.charrette : undefined;
     return [q.mene?.charrette, vers].filter((x) => x !== undefined);
   }));
-  return (m.sim.attelage?.charrettes ?? []).filter((c) => !prises.has(c.id) && !(c.id === CHARIOT && pasEncoreVide(m.etat, m.sim)));
+  return (m.sim.attelage?.charrettes ?? []).filter((c) => !prises.has(c.id) && (!p || (detenteur(m.sim, c.id)?.id ?? p.id) === p.id) && !(c.id === CHARIOT && pasEncoreVide(m.etat, m.sim)));
+}
+// ───────────── Confier ─────────────
+
+/** Ce qu'on lui a confié ; rien s'il a changé de métier ou n'est plus à sa solde : on le reprend sans y penser. */
+export const confieDe = (p: Personne): Personne['confie'] => (p.confie && p.statut === 'solde' && (p.vocation === 'transporteur' || p.vocation === 'charretier') ? p.confie : undefined);
+/** À qui cette bête ou cette charrette est confiée. */
+export const detenteur = (sim: Pick<Simulation, 'personnes'>, id: string): Personne | undefined => sim.personnes.find((p) => { const c = p.confie && confieDe(p); return !!c && (c.bete === id || c.charrette === id); });
+/** Le joueur les lui confie : lui seul s'en sert, et de lui-même. Une charrette vient avec une bête pour la tirer. */
+export const confier = (etat: EtatJeu, personneId: string, quoi: { bete: string } | { charrette: string }): ResultatTache =>
+  commander(etat, (m) => {
+    const p = m.sim.personnes.find((x) => x.id === personneId);
+    if (!m.sim.attelage) return { raison: PAS_ACTIF };
+    if (!p || p.statut !== 'solde' || (p.vocation !== 'transporteur' && p.vocation !== 'charretier')) return { raison: 'On ne confie une bête ou une charrette qu’à un transporteur.' };
+    const id = 'bete' in quoi ? quoi.bete : quoi.charrette;
+    const autre = detenteur(m.sim, id);
+    if (autre && autre.id !== p.id) return { raison: `C’est déjà confié à ${autre.nom} : reprends-le d’abord.` };
+    const la = confieDe(p);
+    if ('bete' in quoi) {
+      if (!beteDe(m.sim, id)) return { raison: 'Cette bête n’est plus là.' };
+      remplacer(m.sim.personnes, { ...p, confie: { ...la, bete: id } });
+      return undefined;
+    }
+    if (!charretteDe(m.sim, id)) return { raison: 'Cette charrette n’est plus là.' };
+    if (id === CHARIOT && pasEncoreVide(m.etat, m.sim)) return { raison: 'La charrette porte encore les pièces de ta maison : elle sera libre quand la maison sera montée.' };
+    // Le cheval tire mieux ; une bête bien portante d'abord.
+    const bete = la?.bete ?? [...m.sim.attelage.betes].filter((b) => !detenteur(m.sim, b.id)).sort((a, b) => Number(a.malade !== undefined) - Number(b.malade !== undefined) || Number(b.espece === 'cheval') - Number(a.espece === 'cheval'))[0]?.id;
+    if (bete === undefined) return { raison: 'Il faut une bête pour la tirer, et toutes sont déjà confiées.' };
+    remplacer(m.sim.personnes, { ...p, confie: { bete, charrette: id } });
+    return undefined;
+  });
+/** Il ne s'en sert plus. Sans bête, la charrette ne roule pas : on reprend les deux. */
+export const reprendre = (etat: EtatJeu, personneId: string, quoi: 'bete' | 'charrette'): ResultatTache =>
+  commander(etat, (m) => {
+    const p = m.sim.personnes.find((x) => x.id === personneId);
+    if (!p?.confie || (quoi === 'charrette' && p.confie.charrette === undefined)) return { raison: 'Rien ne lui est confié.' };
+    const { confie, ...reste } = p;
+    remplacer(m.sim.personnes, quoi === 'charrette' ? { ...reste, confie: { bete: confie!.bete } } : reste);
+    return undefined;
+  });
+
+/** Ce qu'il a laissé sur la charrette qu'on lui a confiée, s'il y a où le ranger : la rentrer. */
+export function chargeARentrer(m: Monde, p: Personne): Activite | null {
+  const la = p.confie && confieDe(p);
+  if (la?.charrette === undefined || !p.autonome) return null;
+  const s = m.sim.stocks.find((x) => x.charrette === la.charrette);
+  const b = s && beteDe(m.sim, la.bete);
+  if (!b || refusDe(m, b, 'charrette', p) || !entrees(s.contenu).some(([r, q]) => reservePour(m, r, q, s)?.genre === 'reserve')) return null;
+  return { genre: 'conduire', etape: 'aller', quoi: 'decharger', attele: { bete: b.id, avec: 'charrette', charrette: la.charrette } };
 }
 /** Pourquoi cette bête ne travaillera pas ; null si elle est prête. */
 export function refusDe(m: Pick<Monde, 'etat' | 'sim' | 'climat'>, b: Bete, avec?: Mene['avec'], p?: Personne): string | null {
@@ -113,6 +170,9 @@ export function refusDe(m: Pick<Monde, 'etat' | 'sim' | 'climat'>, b: Bete, avec
   if ((b.meneur !== undefined && b.meneur !== p?.id) || m.sim.personnes.some((q) => q.id !== p?.id && q.activite.attele && q.activite.attele !== 'non' && q.activite.attele.bete === b.id)) return `${dit} est déjà au travail.`;
   // Son cavalier s'est arrêté en route : il l'attend.
   if (m.sim.personnes.some((q) => q.id !== p?.id && q.cheval === b.id)) return `${dit} attend ton personnage.`;
+  // Confiée : à lui seul, tant qu'on ne l'a pas reprise. Sans `p`, on ne parle que de la bête.
+  const lui = p && detenteur(m.sim, b.id);
+  if (lui && lui.id !== p.id) return `${dit} est confié à ${lui.nom} : reprends-le d’abord.`;
   if (b.malade !== undefined) return `${dit} est malade : garde-le à l’abri et nourris-le quelques jours, ou attends le printemps.`;
   if (b.etat < SOINS.refus) return `${dit} est trop faible pour travailler : du foin, un abri, et il reprendra des forces.`;
   if (b.faim >= 0.95) return `${dit} a trop faim : mets du foin ou de la paille près de son piquet.`;
@@ -122,6 +182,8 @@ export function refusDe(m: Pick<Monde, 'etat' | 'sim' | 'climat'>, b: Bete, avec
     if (!l.length) return 'Tu n’as pas de charrette.';
     if (l.length === 1 && l[0]!.id === CHARIOT && pasEncoreVide(m.etat, m.sim)) return 'La charrette porte encore les pièces de ta maison : elle sera libre quand la maison sera montée.';
     if (m.climat.neige > ATTELAGE.neige) return 'Il y a trop de neige pour la charrette.';
+    const a = p && l.length === 1 ? detenteur(m.sim, l[0]!.id) : undefined;
+    if (a && a.id !== p!.id) return `La charrette est confiée à ${a.nom} : reprends-la d’abord.`;
     if (!libres(m, p).length) return l.length > 1 ? 'Toutes tes charrettes sont déjà prises.' : 'La charrette est déjà prise.';
   }
   if (avec === 'araire' && m.sim.personnes.some((q) => q.id !== p?.id && q.mene?.avec === 'araire')) return 'L’araire est déjà pris.';
@@ -148,19 +210,42 @@ function quaiSur(m: Monde, de: Vec, pas: readonly Vec[], vers: Vec): Quai | unde
 export function suiteDuVoyage(m: Monde, p: Personne, vers: But): Attele {
   const pas = chemin(m, p, 'pied', p, vers).points;
   const quai = pas ? quaiSur(m, p, pas, vers) : undefined;
-  return { bete: p.mene!.bete, avec: p.mene!.avec, ...(quai && { quai }) };
+  return { bete: p.mene!.bete, avec: p.mene!.avec, ...(p.mene!.brouette !== undefined && { brouette: p.mene!.brouette }), ...(quai && { quai }) };
 }
-/** Vaut-il la peine de prendre l'âne au bât pour ce transport ? La charrette, elle, ne sort que sur ordre (décision du créateur : `conduire`). `charges` : charges d'homme en tout. */
 /** Mètres à marcher de là jusqu'à ce but, à pied ; null : on n'y va pas, ou l'on a assez cherché pour cette minute. */
 export function longueurAPied(m: Monde, p: Personne, de: Vec, but: But): number | null {
   if (m.budget <= 0) return null;
   const { points } = chemin(m, p, 'pied', de, but);
   return points && longueurChemin(de, points);
 }
+/** Les brouettes que personne ne pousse ni ne va prendre. */
+const brouettesLibres = (m: Pick<Monde, 'sim'>, p: Personne): Charrette[] => (m.sim.attelage?.brouettes ?? []).filter((c) => !m.sim.personnes.some((q) => q.id !== p.id && (q.mene?.brouette === c.id || (q.activite.attele && q.activite.attele !== 'non' && q.activite.attele.brouette === c.id))));
+/** Ce qu'il peut prendre pour porter : avec quoi, et où c'est. */
+interface Facon extends Vec { avec: 'bat' | 'charrette' | 'brouette'; bete?: Bete; id?: string }
+/**
+ * Avec quoi il a le droit de porter, de lui-même. Un transporteur : une brouette, et la bête ou la charrette qu'on lui a CONFIÉES, rien d'autre
+ * (décision du créateur pour la charrette). Les autres : une bête au bât, comme avant, sauf celles qui sont confiées ; et la charrette, si on la leur confie.
+ */
+function facons(m: Monde, p: Personne): Facon[] {
+  const a = m.sim.attelage!;
+  const la = confieDe(p);
+  const transporteur = p.statut === 'solde' && p.vocation === 'transporteur';
+  const l: Facon[] = a.betes.filter((b) => (b.id === la?.bete || (!transporteur && a.seul !== false)) && !refusDe(m, b, 'bat', p)).map((b) => ({ avec: 'bat', bete: b, x: b.x, y: b.y }));
+  const c = la?.charrette !== undefined ? charretteDe(m.sim, la.charrette) : undefined;
+  const b = c && beteDe(m.sim, la!.bete);
+  if (b && !refusDe(m, b, 'charrette', p) && libres(m, p).includes(c)) l.push({ avec: 'charrette', bete: b, id: c.id, x: c.x, y: c.y });
+  if (transporteur && a.brouettes && m.climat.neige <= ATTELAGE.neige) {
+    const pres = brouettesLibres(m, p).sort((x, y) => Number(y.id === p.mene?.brouette) - Number(x.id === p.mene?.brouette) || Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0];
+    if (pres) l.push({ avec: 'brouette', id: pres.id, x: pres.x, y: pres.y });
+  }
+  return l;
+}
+/** Vaut-il la peine de prendre une bête au bât, ou une brouette, pour ce transport ? La charrette ne sort que sur ordre (`conduire`), ou confiée. `charges` : charges d'homme en tout. */
 export function pourPorter(m: Monde, p: Personne, de: But, vers: But, charges: number): NonNullable<Activite['attele']> {
   const a = m.sim.attelage;
-  if (!a || a.seul === false || charges < ATTELAGE.min || m.budget <= 0) return 'non';
-  if (!a.betes.some((b) => !refusDe(m, b, 'bat', p)) || !dehorsIci(m, de)) return 'non';
+  if (!a || (a.seul === false && !p.confie && !a.brouettes) || charges < (a.brouettes ? BROUETTE.min : ATTELAGE.min) || m.budget <= 0) return 'non';
+  const l = facons(m, p).filter((f) => f.avec === 'brouette' || charges >= ATTELAGE.min);
+  if (!l.length || !dehorsIci(m, de)) return 'non';
   const pas = chemin(m, p, 'pied', de, vers).points;
   if (!pas) return 'non';
   const pied = longueurChemin(de, pas);
@@ -169,30 +254,39 @@ export function pourPorter(m: Monde, p: Personne, de: But, vers: But, charges: n
   let mieux: Attele | null = null;
   let duree = 2 * pied * Math.ceil(charges - 1e-6) * (1 - ATTELAGE.gain);
   const parMinute = 0.5;
-  for (const b of a.betes) {
-    const avec = 'bat';
-    if (refusDe(m, b, avec, p)) continue;
-    const menee = p.mene?.bete === b.id;
+  for (const { avec, bete: b, id, x, y } of l) {
+    const menee = avec === 'brouette' ? p.mene?.brouette === id : p.mene?.bete === b!.id;
     const attelee = menee && p.mene!.avec === avec;
-    const chercher = menee ? 0 : Math.hypot(b.x - p.x, b.y - p.y);
+    // Pour la charrette : la bête d'abord, puis la charrette où elle attend.
+    const chercher = attelee ? 0 : (menee ? 0 : Math.hypot((b?.x ?? x) - p.x, (b?.y ?? y) - p.y)) + (avec === 'charrette' ? Math.hypot(b!.x - x, b!.y - y) : 0);
     if (chercher > ATTELAGE.loin) continue;
-    const detour = Math.hypot(b.x - de.x, b.y - de.y);
-    const voyages = Math.ceil(charges / (1 + BETES[b.espece].charges[avec]) - 1e-6);
-    const allure = ((ALLURES[avec][b.espece][0] + ALLURES[avec][b.espece][1]) / 2) * entrain(b);
-    const temps = chercher + detour * 1.1 + (attelee ? 0 : ATTELAGE.minutes[avec] * parMinute) + 2 * ATTELAGE.charger * charges * parMinute + 2 * Math.max(0, pied - dedans) * voyages * allure + 2 * dedans * Math.ceil(charges - 1e-6);
+    const detour = Math.hypot(x - de.x, y - de.y);
+    const voyages = Math.ceil((charges * CAPACITE_PORTAGE) / forceAvec(m.sim, avec, b?.id) - 1e-6);
+    const allure = avec === 'brouette' ? (BROUETTE.allure[0] + BROUETTE.allure[1]) / 2 : ((ALLURES[avec][b!.espece][0] + ALLURES[avec][b!.espece][1]) / 2) * entrain(b!);
+    // La brouette est souvent sur sa route : on ne compte que le détour.
+    const approche = avec === 'brouette' ? Math.max(0, chercher + detour * 1.1 - Math.hypot(p.x - de.x, p.y - de.y)) : chercher + detour * 1.1;
+    const temps = approche + (attelee ? 0 : ATTELAGE.minutes[avec] * parMinute) + 2 * ATTELAGE.charger * charges * parMinute + 2 * Math.max(0, pied - dedans) * voyages * allure + 2 * dedans * Math.ceil(charges - 1e-6);
     if (temps >= duree) continue;
     // Passe-t-elle vraiment, de là où elle est jusqu'au tas, puis du tas à la réserve ?
-    const depuis = menee ? p : b;
+    const depuis = menee && (attelee || avec === 'bat') ? p : { x, y };
     const la = chemin(m, p, avec, caseLibre(grille(m), depuis) ?? depuis, { ...de, portee: Math.max(de.portee, 1.2) });
     if (!la.points || !chemin(m, p, avec, la.points.at(-1) ?? depuis, but).points) continue;
-    [mieux, duree] = [{ bete: b.id, avec, ...(quai && { quai }) }, temps];
+    [mieux, duree] = [{ bete: b?.id ?? '', avec, ...(avec === 'charrette' && { charrette: id! }), ...(avec === 'brouette' && { brouette: id! }), ...(quai && { quai }) }, temps];
   }
   return mieux ?? 'non';
 }
 /** Une minute pour aller chercher la bête, la harnacher. `pret` : c'est fait. */
 export function prendreBete(m: Monde, p: Personne, voulu: Attele, rejoindre: Rejoindre): { p: Personne; pret: boolean } {
   const rate = (q: Personne): { p: Personne; pret: boolean } => ({ p: { ...detacher(m, q), chemin: [], activite: { ...sansReste(q.activite), attele: 'non' } }, pret: false });
-  if (p.mene?.bete === voulu.bete && p.mene.avec === voulu.avec && p.mene.charrette === voulu.charrette) return { p, pret: true };
+  if (p.mene?.bete === voulu.bete && p.mene.avec === voulu.avec && p.mene.charrette === voulu.charrette && p.mene.brouette === voulu.brouette) return { p, pret: true };
+  if (voulu.avec === 'brouette') {
+    const la = brouettesLibres(m, p).find((c) => c.id === voulu.brouette);
+    if (!la) return rate(p);
+    if (p.mene) p = detacher(m, p);
+    const r = rejoindre(m, p, { x: la.x, y: la.y, portee: 1.2 });
+    if (r.ou !== 'la') return r.ou === 'route' ? { p: r.p, pret: false } : rate(p);
+    return { p: { ...r.p, chemin: [], mene: { bete: '', avec: 'brouette', brouette: la.id } }, pret: false };
+  }
   const b = beteDe(m.sim, voulu.bete);
   if (!b || refusDe(m, b, voulu.avec, p)) return rate(p);
   const a = p.activite;
@@ -283,6 +377,9 @@ export function detacher(m: Monde, p: Personne): Personne {
     const bonne = coutEn(g, b) > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 6 && (mene.avec !== 'bat' || voieLibre(g, p, b)) ? b : (caseLibre(g, p, 3) ?? p);
     changerBete(m, mene.bete, { meneur: undefined, x: bonne.x, y: bonne.y });
   }
+  // La brouette reste devant lui, ou à ses pieds s'il y a un mur.
+  const br = brouetteDe(m.sim, mene.brouette);
+  if (br && (!coutEn(g, br) || !voieLibre(g, p, br))) changerBrouette(m, br.id, { x: p.x, y: p.y });
   const c = charretteDe(m.sim, mene.charrette);
   if (c && !coutEn(g, c)) changerCharrette(m, c.id, { x: p.x, y: p.y });
   let { porte } = libre;
@@ -598,7 +695,7 @@ export function gesteDeSelle(m: Monde, p: Personne): Personne {
 interface Pose3 { x: number; y: number; angle: number }
 const tourner = (de: number, vers: number, max: number): number => de + Math.max(-max, Math.min(max, Math.atan2(Math.sin(vers - de), Math.cos(vers - de))));
 /** Où sont la bête et ce qu'elle tire quand son meneur arrive en `p`, après `minutes` (0..1) : elle suit à la longe, la charrette suit la bête, sans jamais glisser de côté. */
-export function suivreMeneur(avec: Mene['avec'], espece: EspeceBete, b: Pose3, c: Pose3 | undefined, p: Vec, minutes: number): { bete: Pose3; charrette?: Pose3; araire?: Pose3 } {
+export function suivreMeneur(avec: Exclude<Mene['avec'], 'brouette'>, espece: EspeceBete, b: Pose3, c: Pose3 | undefined, p: Vec, minutes: number): { bete: Pose3; charrette?: Pose3; araire?: Pose3 } {
   if (avec === 'selle' || avec === 'araire') {
     const d = avec === 'selle' ? 0 : TRAIN.soc + TRAIN.araire[espece];
     const avant = { x: b.x - u(b.angle).x * d, y: b.y - u(b.angle).y * d };
@@ -620,11 +717,25 @@ export function suivreMeneur(avec: Mene['avec'], espece: EspeceBete, b: Pose3, c
   caisse = angle + Math.max(-TRAIN.braquage, Math.min(TRAIN.braquage, Math.atan2(Math.sin(caisse - angle), Math.cos(caisse - angle))));
   return { bete, charrette: { x: pivot.x - u(caisse).x * TRAIN.pivot, y: pivot.y - u(caisse).y * TRAIN.pivot, angle: caisse } };
 }
+/** Où est la brouette quand il arrive en `p` : devant lui, dans le sens où il va. */
+export function pousser(b: Pose3, p: Vec, minutes: number): Pose3 {
+  const avant = { x: b.x - u(b.angle).x * BROUETTE.devant, y: b.y - u(b.angle).y * BROUETTE.devant };
+  const l = Math.hypot(p.x - avant.x, p.y - avant.y);
+  // Tout juste prise, elle peut être de travers : il se met derrière sans qu'elle saute.
+  const angle = l > 0.005 ? tourner(b.angle, Math.atan2(p.y - avant.y, p.x - avant.x), l > 3 ? Math.PI : BROUETTE.virage * minutes) : b.angle;
+  return { x: p.x + u(angle).x * BROUETTE.devant, y: p.y + u(angle).y * BROUETTE.devant, angle };
+}
 /** À la fin de sa minute, la bête et la charrette l'ont suivi. */
 export function trainer(m: Monde, p: Personne): void {
+  const br = brouetteDe(m.sim, p.mene?.brouette);
+  if (br) {
+    const s = pousser(br, p, 1);
+    if (s.x !== br.x || s.y !== br.y || s.angle !== br.angle) changerBrouette(m, br.id, s);
+    return;
+  }
   const b = beteDe(m.sim, p.mene?.bete);
   if (!b || p.mene!.geste) return;
-  const s = suivreMeneur(p.mene!.avec, b.espece, b, charretteDe(m.sim, p.mene!.charrette), p, 1);
+  const s = suivreMeneur(p.mene!.avec as Exclude<Mene['avec'], 'brouette'>, b.espece, b, charretteDe(m.sim, p.mene!.charrette), p, 1);
   if (s.bete.x !== b.x || s.bete.y !== b.y || s.bete.angle !== b.angle || b.meneur !== p.id) changerBete(m, b.id, { ...s.bete, meneur: p.id });
   if (s.charrette) changerCharrette(m, p.mene!.charrette!, s.charrette);
   if (s.araire) ecrireAttelage(m, { araire: s.araire });
@@ -822,6 +933,7 @@ export const fabriquerEquipement = (etat: EtatJeu, quoi: keyof typeof EQUIPEMENT
     if (quoi === 'araire' && m.sim.attelage.araire) return { raison: 'Tu as déjà un araire.' };
     if (quoi === 'charrette' && !forceDe(m, 'charron')) return { raison: 'Il faut un charron pour faire une charrette : engage-en un, ou achète-la au marchand.' };
     if (quoi === 'charrette' && !recetteTenue(m, [EQUIPEMENTS.charrette.materiaux])) return { raison: 'Pour une charrette, il faut seize planches et quatre barres de fer.' };
+    if (quoi === 'brouette' && !recetteTenue(m, [EQUIPEMENTS.brouette.materiaux])) return { raison: 'Pour une brouette, il faut cinq planches et deux bûches.' };
     if (m.sim.attelage.ouvrage) return { raison: 'On y travaille déjà.' };
     ecrireAttelage(m, { ouvrage: { quoi, fait: 0 } });
     return undefined;
@@ -920,6 +1032,8 @@ export interface VueCharrette {
   /** Part remplie, 0..1. */
   part: number;
 }
+/** Une brouette. `x`, `y` : le milieu de sa caisse. `charge`, `plein` et `chemin` : à passer tels quels à `creerBrouette`. */
+export interface VueBrouette { id: string; x: number; y: number; angle: number; meneur?: string; roule: boolean; chemin: number; charge: { ressource: string; quantite: number }[]; plein: number; part: number }
 export interface OffreBete { prix: number; possible: boolean; raison?: string }
 export interface VueAttelage {
   betes: VueBete[];
@@ -933,6 +1047,8 @@ export interface VueAttelage {
   araire: { x: number; y: number; angle: number; bete?: EspeceBete; chemin: number } | null;
   /** Part faite, pendant qu'on le fabrique. */
   araireEnCours?: number;
+  brouettes: VueBrouette[];
+  brouetteEnCours?: number;
   seul: boolean;
   /** Chez le marchand (`acheterBete`, `acheterCharrette`). `cheval` : la même offre, à part. */
   achats: { ane: OffreBete; cheval: OffreBete; charrette: OffreBete };
@@ -940,9 +1056,13 @@ export interface VueAttelage {
 }
 /** L'angle de qui monte ou laboure, et le geste de monter : ils viennent de la bête. Null : rien à changer. */
 export function dessinDuMeneur(m: Pick<Monde, 'sim'>, p: Personne, ou: Vec, minutes: number, bouge: boolean, metres: number): { angle?: number; pose: 'mener_bete' | 'labourer_araire' | 'cavalier' | 'monter_en_selle'; phase?: number } | null {
+  const br = brouetteDe(m.sim, p.mene?.brouette);
+  // Les deux mains sur les brancards, comme au mancheron ; à l'arrêt, il attend sans marcher sur place.
+  if (br) return { angle: pousser(br, ou, minutes).angle, pose: 'labourer_araire', ...(!bouge && { phase: 0 }) };
   const b = beteDe(m.sim, p.mene?.bete);
   if (!b) return null;
-  const { avec, geste, descend } = p.mene!;
+  const { geste, descend } = p.mene!;
+  const avec = p.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
   if (geste) {
     const t = Math.min(1, (ATTELAGE.minutes.selle - geste + minutes) / ATTELAGE.minutes.selle);
     return { angle: b.angle, pose: 'monter_en_selle', phase: descend ? 1 - t : t };
@@ -978,7 +1098,8 @@ export function attelage(m: Monde, gens: readonly { id: string; x: number; y: nu
       const phrase = b.malade !== undefined ? 'Est malade' : attendue(m, b) ? (dessin === 'broute' ? 'Broute en attendant ton personnage' : 'Attend ton personnage') : dessin === 'couche' ? 'Se repose' : dessin === 'arret' ? 'Attend à son piquet' : dansLHerbe(m, b) ? 'Broute près de son piquet' : 'Mange son foin';
       return { id: b.id, espece: b.espece, nom: b.nom, x: b.x, y: b.y, angle: b.angle, dessin, allure: 'arret', phase: 0, monte: false, avec: 'longe', piquet: { x: b.x, y: b.y }, charge: [], charges: 0, faim: b.faim, fatigue: b.fatigue, etat: b.etat, phrase, ...(refus && { refus }), ...(b.malade !== undefined && { malade: Math.min(1, b.malade / SOINS.guerison) }) };
     }
-    const { avec, geste } = p.mene!;
+    const { geste } = p.mene!;
+    const avec = p.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
     const { bouge, metres } = metresDe(p);
     const s = geste ? { bete: { x: b.x, y: b.y, angle: b.angle } } : suivreMeneur(avec, b.espece, b, charretteDe(m.sim, p.mene!.charrette), g, t);
     // Elle marche un peu à la droite de son meneur : c'est là qu'il tient la longe.
@@ -996,10 +1117,18 @@ export function attelage(m: Monde, gens: readonly { id: string; x: number; y: nu
       phrase: { charrette: 'Tire la charrette', bat: charge.length ? 'Porte sur son dos' : 'Suit à la longe', araire: 'Tire l’araire', selle: 'Porte son cavalier' }[avec],
     };
   });
+  const brouettes = (a.brouettes ?? []).map((c): VueBrouette => {
+    const p = m.sim.personnes.find((q) => q.mene?.brouette === c.id);
+    const g = p && gens.find((x) => x.id === p.id);
+    if (!p || !g) return { ...c, roule: false, chemin: 0, ...chargement({}, 1) };
+    const { bouge, metres } = metresDe(p);
+    return { id: c.id, ...pousser(c, g, t), meneur: p.id, roule: bouge, chemin: metres, ...chargement(p.porte, portage(m, p)) };
+  });
   const refusC = a.betes[0] && refusDe(m, a.betes[0], 'charrette');
   const achats = { ane: offreDe(m, 'ane'), cheval: offreDe(m, 'cheval'), charrette: offreDe(m, 'charrette') };
   return {
     betes, charrettes, charrette: charrettes.find((c) => c.bete) ?? charrettes[0] ?? null, ...(refusC && !a.betes[0]!.meneur && { refusCharrette: refusC }), araire, ...(a.ouvrage?.quoi === 'araire' && { araireEnCours: a.ouvrage.fait / EQUIPEMENTS[a.ouvrage.quoi].heures }),
+    brouettes, ...(a.ouvrage?.quoi === 'brouette' && { brouetteEnCours: a.ouvrage.fait / EQUIPEMENTS.brouette.heures }),
     seul: a.seul !== false, achats, cheval: achats.cheval,
   };
 }

@@ -4,11 +4,10 @@ import { estHalle, pieceSous } from '../modele';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { estFemme } from './embauche';
-import { beteDe, portage } from './attelage';
+import { forceAvec, portage } from './attelage';
 import { meubleDe } from './bati';
 import { PHRASES_MOTIF } from './chemin';
 import type { Personne, Priorite, Stock } from './contrat';
-import { BETES } from './donnees/attelage';
 import { CAPACITE_PORTAGE } from './donnees/besoins';
 import { CARAVANE } from './donnees/caravane';
 import { ID_JOUEUR } from './donnees/depart';
@@ -191,7 +190,7 @@ export const allees = (m: Pick<Monde, 'sim'>): Allees => alleesVues([m.sim.perso
   const noter = (ou: Map<string, Personne[]>, id: string | undefined, q: Personne): void => { if (id === undefined) return; const l = ou.get(id); if (!l) ou.set(id, [q]); else if (l.at(-1) !== q) l.push(q); };
   for (const q of m.sim.personnes) {
     const a = q.activite;
-    if (a.genre === 'porter') { porteurs.push(q); noter(vers, a.vers, q); if (a.etape === 'aller') noter(de, a.de, q); }
+    if (a.genre === 'porter') { porteurs.push(q); noter(vers, a.vers, q); if (a.etape === 'aller') { noter(de, a.de, q); noter(de, a.puis?.de, q); } }
     else if (a.genre === 'travailler') ouvriers.push(q);
     for (const o of q.ordres) if (o.genre === 'porter') noter(de, o.de, q);
   }
@@ -201,10 +200,11 @@ export const allees = (m: Pick<Monde, 'sim'>): Allees => alleesVues([m.sim.perso
 /** Ce qu'il chargera encore de cette ressource, là où il va : ce qui tient dans ses bras, ou sur la bête qu'il prend. */
 export function chargeProbable(m: Pick<Monde, 'sim'>, q: Personne, r: IdRessource): number {
   const { attele } = q.activite;
-  const b = !q.mene && attele && attele !== 'non' ? beteDe(m.sim, attele.bete) : undefined;
-  const force = b && (attele as { avec: string }).avec === 'bat' ? CAPACITE_PORTAGE * (1 + BETES[b.espece].charges.bat) : portage(m, q);
+  const force = attele && attele !== 'non' && attele.avec !== q.mene?.avec ? forceAvec(m.sim, attele.avec, attele.bete) : portage(m, q);
   return Math.max(0, force - chargeDe(q.porte)) / poidsDe(r);
 }
+/** Va-t-il prendre de cela dans ce stock, tout de suite ou après ce qu'il ramasse en passant ? */
+export const vaPrendre = ({ genre, etape, de, ressource, puis }: Personne['activite'], id: string, r: IdRessource): boolean => genre === 'porter' && etape === 'aller' && ((de === id && ressource === r) || (puis?.de === id && puis.ressource === r));
 /** Ce que d'autres apportent en ce moment dans ce lieu, dans les bras ou encore à charger. */
 export function enRouteVers(m: Pick<Monde, 'sim' | 'etat'>, l: LieuDeRangement, r: IdRessource, sauf?: string): { quantite: number; qui?: Personne } {
   let n = 0;
@@ -212,7 +212,8 @@ export function enRouteVers(m: Pick<Monde, 'sim' | 'etat'>, l: LieuDeRangement, 
   for (const q of allees(m).porteurs) {
     const a = q.activite;
     if (a.vers === undefined || q.id === sauf || !l.meubles.some((k) => k.id === a.vers)) continue;
-    const x = quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? Math.min(chargeProbable(m, q, r), quantite(stockDe(m, a.de)?.contenu ?? {}, r)) : 0);
+    const la = a.puis ?? a;
+    const x = quantite(q.porte, r) + (a.etape === 'aller' && la.ressource === r ? Math.min(chargeProbable(m, q, r), quantite(stockDe(m, la.de)?.contenu ?? {}, r)) : 0);
     if (x <= RIEN) continue;
     n += x;
     qui ??= q;
@@ -220,7 +221,7 @@ export function enRouteVers(m: Pick<Monde, 'sim' | 'etat'>, l: LieuDeRangement, 
   return { quantite: n, ...(qui && { qui }) };
 }
 /** Ce que d'autres vont prendre dans cette réserve. */
-const enPartance = (m: Pick<Monde, 'sim'>, id: string, r: IdRessource, sauf?: string): number => (allees(m).de.get(id) ?? []).reduce((n, q) => n + (q.id !== sauf && q.activite.genre === 'porter' && q.activite.etape === 'aller' && q.activite.de === id && q.activite.ressource === r ? chargeProbable(m, q, r) : 0), 0);
+const enPartance = (m: Pick<Monde, 'sim'>, id: string, r: IdRessource, sauf?: string): number => (allees(m).de.get(id) ?? []).reduce((n, q) => n + (q.id !== sauf && vaPrendre(q.activite, id, r) ? chargeProbable(m, q, r) : 0), 0);
 
 // ───────────── Où prendre ─────────────
 
@@ -433,7 +434,8 @@ export function noterManques(m: Monde): void {
     const lieu = lieuxDeRangement(m.etat).get(cleDe(m.etat, e.lieu));
     let { regles: res } = e;
     for (const [r, x] of Object.entries(e.regles) as [IdRessource, RegleEntrepot][]) {
-      const manque = !!lieu && !!x.garder && !tenue(enStock(m, lieu, r), x.garder) && !enRouteVers(m, lieu, r).qui;
+      const la = lieu ? enStock(m, lieu, r) : 0;
+      const manque = !!lieu && (x.garder && !tenue(la, x.garder) ? !enRouteVers(m, lieu, r).qui : deTrop(la, x) > 0 && !ailleurs(m, lieu, r));
       if (manque === (x.depuis !== undefined)) continue;
       const { depuis: _depuis, ...reste } = x;
       res = { ...res, [r]: manque ? { ...reste, depuis: m.sim.pas } : reste };
@@ -595,7 +597,7 @@ const entier = (q: number): number => Math.floor(q + 1e-6);
 const PLUS_TARD = 'Tes gens en apporteront quand ils n’auront rien d’autre à faire. Un transporteur ne fait que cela.';
 const OCCUPES = 'Tes transporteurs sont occupés : ils y viendront.';
 const viendra = (p: Personne): string => `${p.nom} est ${estFemme(p) ? 'occupée : elle' : 'occupé : il'} y viendra.`;
-type Cause = 'meuble' | 'personne' | 'plein' | 'rien' | 'promis' | 'loin' | 'chemin' | 'temps' | 'occupes';
+type Cause = 'trop' | 'meuble' | 'personne' | 'plein' | 'rien' | 'promis' | 'loin' | 'chemin' | 'temps' | 'occupes';
 /** Pourquoi cette quantité n'est pas tenue : une seule raison, la première vraie. `ordre` : c'est le joueur qui s'en charge, la question des porteurs ne se pose pas. */
 function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): { cause: Cause; phrase: string } | null {
   const dire = (cause: Cause, phrase: string): { cause: Cause; phrase: string } => ({ cause, phrase });
@@ -632,11 +634,14 @@ function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): 
 /** Une seule alerte pour tous les lieux : des quantités manquent depuis un jour, personne n'est en route, et le joueur y peut quelque chose. `cause` : ce qui ne va pas, sans détail ; c'est elle qui dit si l'alerte est la même. */
 export function alerteEntrepots(m: Monde): { cause: string; phrase: string; lieux: readonly LieuDeRangement[] } | null {
   if (!m.sim.entrepots || m.sim.importances.approvisionner === 0) return null;
-  const rangs: Partial<Record<Cause, number>> = { personne: 0, temps: 1, loin: 2, chemin: 3, plein: 4, meuble: 5, rien: 6 };
+  const rangs: Partial<Record<Cause, number>> = { personne: 0, temps: 1, trop: 2, loin: 3, chemin: 4, plein: 5, meuble: 6, rien: 7 };
   const vus = [...regles(m)].flatMap(([cle, e]) => {
     const l = lieuxDeRangement(m.etat).get(cle);
-    return l ? (Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([r, { garder, depuis }]) => {
-      if (!garder || depuis === undefined || m.sim.pas - depuis < ENTREPOTS.signaler * MINUTES_JOUR || tenue(enStock(m, l, r), garder) || enRouteVers(m, l, r).qui) return [];
+    return l ? (Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([r, { depuis, ...x0 }]) => {
+      if (depuis === undefined || m.sim.pas - depuis < ENTREPOTS.signaler * MINUTES_JOUR) return [];
+      const la = enStock(m, l, r);
+      if (!x0.garder || tenue(la, x0.garder)) return deTrop(la, x0) > 0 && !ailleurs(m, l, r) ? [{ l, r, cause: 'trop' as const, phrase: 'Plus de place nulle part : pose un rangement de plus.' }] : [];
+      if (enRouteVers(m, l, r).qui) return [];
       const x = pourquoi(m, l, r);
       return x && rangs[x.cause] !== undefined ? [{ l, r, ...x }] : [];
     }) : [];
@@ -647,7 +652,10 @@ export function alerteEntrepots(m: Monde): { cause: string; phrase: string; lieu
   const nom = nomDuLieu(m.etat, pire.l);
   const raison = pire.cause === 'personne' ? 'Personne pour porter : engage un transporteur.' : pire.cause === 'temps' ? 'Tes gens n’ont pas le temps d’en apporter : engage un transporteur.' : pire.phrase;
   const deTous = pire.cause === 'personne' || pire.cause === 'temps';
-  const debut = vus.length === 1 ? `${nom} : il manque ${partitif(pire.r)}` : lieux.length === 1 ? `${nom} : il manque ${vus.length} choses à garder` : `Il manque ${vus.length} choses à garder dans ${lieux.length} lieux`;
+  const trop = vus.filter((x) => x.cause === 'trop').length;
+  // « Il manque », « il y a en trop », ou les deux à la fois.
+  const quoi = trop === vus.length ? `il y a ${vus.length} choses en trop` : trop ? `${vus.length} quantités ne vont pas` : `il manque ${vus.length} choses à garder`;
+  const debut = vus.length === 1 ? `${nom} : ${trop ? `il y a trop ${partitif(pire.r).replace(/^du /, 'de ').replace(/^des /, 'de ').replace(/^de l’/, 'd’').replace(/^de la /, 'de ')}` : `il manque ${partitif(pire.r)}`}` : lieux.length === 1 ? `${nom} : ${quoi}` : `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} dans ${lieux.length} lieux`;
   return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${nom.toLowerCase()})` : ''} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}`}` };
 }
 /** « Halle », « Chez toi », « Maison 2 », « Bûcher »… */
@@ -668,8 +676,10 @@ export function nomDuBatiment(etat: EtatJeu, id: string): string {
   return halle(h) ? `Halle${n}` : n ? `Maison${n}` : 'Chez toi';
 }
 const tenue = (la: number, garder: number): boolean => garder - la < Math.min(ENTREPOTS.miettes, garder) - 1e-6;
+/** Ce qui passe le « au plus » ; 0 : rien, ou des miettes. */
+const deTrop = (la: number, { max }: RegleEntrepot): number => (max !== undefined && la - max >= ENTREPOTS.miettes - 1e-6 ? la - max : 0);
 /** Ni trop peu, ni trop. */
-const bonCompte = (la: number, { garder, max }: RegleEntrepot): boolean => (!garder || tenue(la, garder)) && (max === undefined || la - max < ENTREPOTS.miettes - 1e-6);
+const bonCompte = (la: number, x: RegleEntrepot): boolean => (!x.garder || tenue(la, x.garder)) && !deTrop(la, x);
 function vueLieu(m: Monde, l: LieuDeRangement): VueEntrepot {
   const e = entrepotDe(m, l);
   const g = Object.entries(e?.regles ?? {}) as [IdRessource, RegleEntrepot][];

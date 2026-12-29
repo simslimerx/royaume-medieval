@@ -19,7 +19,7 @@ export const BETES: Readonly<Record<EspeceBete, {
   cheval: { nom: 'Cheval', dit: 'ton cheval', charges: { bat: 3, charrette: 14 }, labour: 3, bottes: 2, peine: 0.07 },
 };
 /** Ce que coûte un mètre, par rapport à quelqu'un à pied et les mains vides : sur un chemin ou un pont, puis ailleurs. */
-export const ALLURES: Readonly<Record<Mene['avec'], Readonly<Record<EspeceBete, readonly [route: number, herbe: number]>>>> = {
+export const ALLURES: Readonly<Record<Exclude<Mene['avec'], 'brouette'>, Readonly<Record<EspeceBete, readonly [route: number, herbe: number]>>>> = {
   // Une roue sur un chemin ne pèse rien ; dans l'herbe elle s'enfonce.
   charrette: { ane: [0.95, 1.7], cheval: [0.7, 1.3] },
   bat: { ane: [1.05, 1.1], cheval: [0.95, 1] },
@@ -29,7 +29,7 @@ export const ALLURES: Readonly<Record<Mene['avec'], Readonly<Record<EspeceBete, 
 };
 export const ATTELAGE = {
   /** Sortes de choses portées à la fois (décision du créateur : quatre) ; une cinquième attend le voyage suivant. */
-  sortes: { bat: 2, charrette: 4 },
+  sortes: { bat: 2, charrette: 4, brouette: 4 },
   /** Largeur libre qu'il faut à la charrette (m) : un portail plus étroit l'arrête. */
   largeur: 2,
   /** Neige (0..1) où la charrette reste sur place. */
@@ -37,7 +37,7 @@ export const ATTELAGE = {
   /** On charge les tas à tant de mètres de l'endroit touché. */
   ramasse: 9,
   /** Minutes pour harnacher, atteler, seller ; et pour charger ou décharger une charge d'homme. */
-  minutes: { bat: 6, charrette: 12, araire: 12, selle: 6 },
+  minutes: { bat: 6, charrette: 12, araire: 12, selle: 6, brouette: 0 },
   charger: 2,
   /** On ne sort la bête que si l'on y gagne au moins cette part du temps, et pour tant de charges. */
   gain: 0.2,
@@ -80,9 +80,21 @@ export const SOINS = {
   /** Jours de foin à garder pour l'hiver, et jour de l'année où l'on prévient. */
   hiver: { jours: 14, prevenir: 30 },
 } as const;
+/** Poussée par un transporteur, sans bête. Ni bois serré, ni gué, ni neige épaisse, ni échelle ; elle attend devant la porte d'une maison. */
+export const BROUETTE = {
+  /** Charges d'homme dedans, en plus de celle qu'il aurait dans les bras : trois fois plus en tout. */
+  charges: 2,
+  /** Ce que coûte un mètre : sur un chemin, puis ailleurs. */
+  allure: [1, 1.15] as readonly [number, number],
+  /** On la sort dès qu'il y a plus que cela à porter (charges d'homme). */
+  min: 1.1,
+  /** De ses pieds au milieu de la caisse (m), et de combien elle tourne par minute de jeu (rad). */
+  devant: 1.02, virage: 1.4,
+} as const;
 /** Ce que l'on fabrique soi-même : du bois, et des heures. */
-export const EQUIPEMENTS: Readonly<Record<'araire' | 'charrette', { nom: string; materiaux: Contenu; heures: number }>> = {
+export const EQUIPEMENTS: Readonly<Record<'araire' | 'charrette' | 'brouette', { nom: string; materiaux: Contenu; heures: number }>> = {
   araire: { nom: 'Araire de bois', materiaux: { bois: 6 }, heures: 9 },
+  brouette: { nom: 'Brouette', materiaux: { planches: 5, bois: 2 }, heures: 5 },
   // La charrette du charron : la recette de celle du catalogue, sans les clous que personne ne forge encore. Il lui faut un charron.
   charrette: { nom: 'Charrette', materiaux: { planches: 16, fer: 4 }, heures: 54 },
 };

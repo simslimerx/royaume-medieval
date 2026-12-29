@@ -33,13 +33,13 @@ import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
+import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte } from './entrepots';
-import { arrivee, charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
+import { aLAller, arrivee, auPassage, charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
@@ -926,20 +926,29 @@ function tournee(m: Monde, p: Personne): Personne {
     return ressource ? { ...q, chemin: [], activite: { ...q.activite, etape: 'livrer', ressource } } : { ...couper(m, q), activite: OISIF };
   };
   const s = stockDe(m, a.de);
+  // Ce qu'il voulait ramasser en passant n'est plus là, ou c'est fait : il va où il allait.
+  const continuer = (q: Personne): Personne => { const { puis, ...reste } = q.activite; return { ...q, chemin: [], activite: { ...reste, ...puis } }; };
+  if (a.puis && (!s || quantite(s.contenu, a.ressource!) <= RIEN)) return continuer(p);
   // En chemin, un coup d'œil suffit ; au départ et à l'arrivée, on recompte ce qui est libre.
-  if (!s || quantite(s.contenu, a.ressource!) <= RIEN || (!p.chemin.length && a.reste === undefined && !resteAPrendre(m, p, s))) return partir(p);
+  if (!s || quantite(s.contenu, a.ressource!) <= RIEN || (!p.chemin.length && a.reste === undefined && !a.puis && !resteAPrendre(m, p, s))) return partir(p);
   if (m.sim.attelage) {
     const vers = stockDe(m, a.vers);
     if (a.attele === undefined) return { ...p, activite: { ...a, attele: vers && s.etage === undefined ? pourPorter(m, p, abordStock(m.etat, s), abordStock(m.etat, vers), chargesDeTournee(m, p, s)) : 'non' } };
     if (a.attele !== 'non') { const r = prendreBete(m, p, a.attele, rejoindre); if (!r.pret) return r.p; p = r.p; if (a.reste !== undefined) return patienter(p); }
     else if (p.mene) p = detacher(m, p);
   }
+  if (!p.chemin.length && !a.puis && a.arrets === undefined && estVide(p.porte)) {
+    const t = aLAller(m, p, s);
+    if (t) return { ...p, activite: { ...p.activite, ...t, arrets: 1, puis: { de: s.id, ressource: a.ressource! } } };
+  }
   const r = rejoindre(m, p, abordStock(m.etat, s));
   if (r.ou === 'impossible') {
     noterInaccessible(m, s.id, r.motif, PAS_AVANT_SOURCE);
+    if (a.puis) return continuer(p);
     return partir({ ...p, chemin: [] });
   }
   if (r.ou === 'route') return r.p;
+  if (a.puis) return continuer({ ...p, porte: auPassage(m, p, s) });
   const c = charger(m, p, s);
   if (!c) return partir(p);
   const q: Personne = { ...p, porte: c.porte, chemin: [] };
@@ -1011,7 +1020,13 @@ function chercher(m: Monde, p: Personne): Personne {
       return { ...p, porte: garde };
     }
   }
-  const t = heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit ? null : prochainTravail(m, p);
+  const repos = heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit;
+  // Sa charrette confiée est restée chargée (la nuit, un repas) : il la rentre d'abord.
+  const reste = repos ? null : chargeARentrer(m, p);
+  if (reste) return { ...p, activite: reste };
+  const t = repos ? null : prochainTravail(m, p);
+  // Une brouette n'a pas de piquet : elle attend là, devant le rangement.
+  if (!t && p.mene?.avec === 'brouette') p = detacher(m, p);
   // Plus rien à faire de la bête : il la ramène.
   if (!t && p.mene) return { ...p, activite: { genre: 'travailler', etape: 'aller', cle: `z:${p.mene.bete}` } };
   if (!t) return { ...p, activite: intention(m, p) ?? { ...OISIF, reste: ATTENTE } };
