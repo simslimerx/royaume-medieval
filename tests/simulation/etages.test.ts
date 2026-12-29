@@ -190,7 +190,9 @@ describe('vivre au fond', () => {
     expect(r['minerai_fer']! + r['minerai_argent']!).toBeGreaterThan(60);
     expect(mine(e).creusees.filter((c) => c.etage === -3).length).toBe(9);
     const reserve = e.simulation!.stocks.find((s) => s.objetId === 'pierres-1')!.contenu as Record<string, number>;
-    expect((reserve['minerai_fer'] ?? 0) + (reserve['minerai_argent'] ?? 0)).toBeGreaterThan(20);
+    // Le tas est plein : le joueur y remonte aussi la pierre des galeries.
+    expect(Object.values(reserve).reduce((n, q) => n + q, 0)).toBeCloseTo(40, 5);
+    expect((reserve['minerai_fer'] ?? 0) + (reserve['minerai_argent'] ?? 0)).toBeGreaterThan(10);
     expect(relue(e).simulation).toEqual(e.simulation);
   }, 120_000);
   it('une galerie sans échelle, dans une partie abîmée : on se retrouve dehors', () => {
