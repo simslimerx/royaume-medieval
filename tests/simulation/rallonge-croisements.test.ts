@@ -5,6 +5,8 @@ import { decaler, unVillage } from '../../src/jeu/banc/village';
 import { domaine, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { ficheDe } from '../../src/jeu/interface/fiches';
+import { compterPieces } from '../../src/jeu/interface/caravane';
+import { peupler } from '../../src/jeu/interface/morceaux';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { attenteDePose } from '../../src/simulation/chantiers';
@@ -12,7 +14,7 @@ import { maisonOu } from '../../src/simulation/gens';
 import { cielDu } from '../../src/simulation/meteo-ciel';
 import { sousUnToit } from '../../src/simulation/meteo';
 import { ouvrir } from '../../src/simulation/monde';
-import { tracerPiece } from '../modele/outils';
+import { tirerCote, tracerPiece } from '../modele/outils';
 import { avec, brancher, ok, pret } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -51,6 +53,45 @@ describe('une rallonge en chantier', () => {
     const lieux = new Set<string>();
     for (let k = 0; k < 90; k++) { r = S.avancer(r, 1 / 60); const p = r.simulation!.personnes[0]!; if (p.activite.genre === 's_abriter' && p.activite.etape === 'faire') lieux.add(maisonOu(ouvrir(r), p)?.id ?? 'dehors'); }
     expect([...lieux]).toEqual([e.maisons[0]!.id]);
+  });
+  it('un trophée au mur que l’on tire se voit sur l’ancien mur pendant les travaux, puis sur le neuf ; jamais dehors', () => {
+    const { finie, o } = rallonge();
+    // Un trophée au mur du nord, du côté de la salle.
+    const avant = batiTout(ok(M.poserMeuble(finie, { type: 'trophee_chasse', point: { x: o.x + 1.2, y: o.y + 0.3 }, angle: 0 })).etat);
+    const vu = (e: EtatJeu) => { const q = S.pourDessin(e); const m = q.meubles.find((x) => x.type === 'trophee_chasse')!; return { ...M.poseMonde(q, m), dedans: !!M.pieceSous(q, M.poseMonde(q, m)), decroche: M.objetsDecroches(q).has(m.id) }; };
+    const la = vu(avant);
+    expect(la).toMatchObject({ dedans: true, decroche: false });
+    const h = avant.maisons[0]!;
+    for (const [recul, y] of [[-3, o.y - 3], [1, o.y + 1]] as const) {
+      const tire = ok(tirerCote(avant, h.id, h.pieces[0]!.id, 0, -recul)).etat;
+      let e = S.avancer(tire, 0.1);
+      expect(e.simulation!.chantiers.some((c) => c.genre === 'maison') || recul > 0).toBe(true);
+      const pendant = vu(e);
+      if (recul < 0) {
+        expect(pendant).toMatchObject({ dedans: true, decroche: false });
+        expect(Math.hypot(pendant.x - la.x, pendant.y - la.y)).toBeLessThan(0.05);
+        // L'aperçu du geste montre la maison telle qu'on la veut ; le même état rend le même objet.
+        expect(S.pourDessin(e)).toBe(S.pourDessin(e));
+      }
+      e = finir(e);
+      expect(vu(e)).toMatchObject({ dedans: true, decroche: false });
+      expect(Math.abs(vu(e).y - y)).toBeLessThan(0.5);
+    }
+  });
+  it('le devis d’un mur que l’on tire ne demande à la caravane que ce qui s’ajoute', () => {
+    const n = peupler(M.nouvellePartieCarte({ taille: 'petite', graine: 7 }));
+    const { x, y } = n.simulation!.personnes[0]!;
+    const o = { x: Math.round(x) - 15, y: Math.round(y) + 4 };
+    let e = ok(tracerPiece(n, o, { x: o.x + 7, y: o.y + 6 })).etat;
+    e = batiTout(ok(M.poserOuvertureAuPoint(e, 'porte', { x: o.x + 5, y: o.y + 6 }, 1)).etat);
+    const h = e.maisons[0]!;
+    expect(e.simulation!.caravane!.lot.mur).toBe(16);
+    const dits = (q: EtatJeu) => compterPieces(q, q.maisons[0]!, h.id).map((c) => c.texte.replaceAll('\u00a0', ' '));
+    expect(dits(e)).toEqual([]);
+    const tire = ok(tirerCote(e, h.id, h.pieces[0]!.id, 0, 3)).etat;
+    // Le toit déborde des murs : trois mètres de plus en font un peu plus de 21 m².
+    expect(dits(tire)).toEqual(['6 sur 16 m', expect.stringMatching(/^2\d(,\d)? sur 14 m²$/)]);
+    expect(dits(S.avancer(tire, 1))).toEqual(dits(tire));
   });
   it('un casier posé dans la partie neuve attend qu’elle soit finie, puis se fait', () => {
     const { e, neuve, o } = rallonge();

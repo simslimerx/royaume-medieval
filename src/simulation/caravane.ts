@@ -47,18 +47,23 @@ export function couvert(etat: EtatJeu, maisonId: string, cle: string, q: number)
   const h = s && etat.simulation?.caravane?.maisons.find((x) => x.id === maisonId);
   return s && h ? Math.min(q, Math.max(0, (h.pris[s] ?? 0) - (h.montes[cle] ?? 0))) : 0;
 }
+/** Ce que ce plan demande de cette pièce : ce qui est déjà bâti autrement qu'avec elle ne se demande plus. */
+export function demande(etat: EtatJeu, plan: PlanMaison, s: Piece): number {
+  const montes = etat.simulation?.caravane?.maisons.find((x) => x.id === plan.id)?.montes;
+  const bati = batiMaisonDe(etat, plan.id)?.postes ?? {};
+  let voulu = 0;
+  for (const p of planDe(plan).values()) if (p.etape === DERNIERE[s] && pieceDe(p.cle) === s) voulu += Math.max(0, p.quantite - Math.max(0, (bati[p.cle] ?? 0) - (montes?.[p.cle] ?? 0)));
+  return voulu;
+}
 /** Ce que ce plan prendrait, avec ce qui reste (et ce que cette maison a déjà). */
 export function prendrait(etat: EtatJeu, plan: PlanMaison): Partial<Record<Piece, number>> {
   const c = etat.simulation?.caravane;
   if (!c) return {};
   const siens = c.maisons.find((x) => x.id === plan.id);
   const libre = reste(c);
-  const bati = batiMaisonDe(etat, plan.id)?.postes ?? {};
   const res: Partial<Record<Piece, number>> = {};
   for (const s of SORTES) {
-    let voulu = 0;
-    for (const p of planDe(plan).values()) if (p.etape === DERNIERE[s] && pieceDe(p.cle) === s) voulu += Math.max(0, p.quantite - Math.max(0, (bati[p.cle] ?? 0) - (siens?.montes[p.cle] ?? 0)));
-    const q = Math.min(voulu, libre[s] + (siens?.pris[s] ?? 0));
+    const q = Math.min(demande(etat, plan, s), libre[s] + (siens?.pris[s] ?? 0));
     if (q > 1e-6) res[s] = q;
   }
   return res;

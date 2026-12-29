@@ -25,8 +25,10 @@ export function ficheScier(etat: EtatJeu, de: string | null): Fiche {
   if (o) lignes.push({ id: 'scier-fin', nom: 'Oublier ses ordres', bouton: 'Arrêter', detail: 'Il ne scie plus.', sorte: 'proposee', ordre: (e) => annulerOrdres(e, ID_JOUEUR) });
   // Refusées, elles disent toutes la même raison : elle se lit une fois, en entier.
   const refus = lignes[0]!.sorte === 'refusee' ? lignes[0]!.detail : null;
+  const dits = [refus ?? `${planches} planches dans ${bois} bûches, ${heures} h.`, `Tu as ${Math.floor(quantiteDe(etat, 'planches'))} planches.`.replace(/ ([01]) planches/, ' $1 planche')];
   return {
-    titre: 'Scier des planches', details: null, lignes: lignes.map((l) => (l.sorte === 'refusee' ? { ...l, court: 'Pas de bois' } : l)),
-    infos: [{ texte: refus ?? `${planches} planches dans ${bois} bûches, ${heures} h.` }, { texte: `Tu as ${Math.floor(quantiteDe(etat, 'planches'))} planches.`.replace(/ ([01]) planches/, ' $1 planche') }],
+    // Dans le petit menu d'un téléphone, cela passe à la ligne au lieu de se couper.
+    titre: 'Scier des planches', resume: dits.join(' '), details: null, lignes: lignes.map((l) => (l.sorte === 'refusee' ? { ...l, court: 'Pas de bois' } : l)),
+    infos: dits.map((texte) => ({ texte })),
   };
 }

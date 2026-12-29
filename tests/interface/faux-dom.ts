@@ -32,6 +32,9 @@ export class FauxElement {
   focus(): void {}
   get textContent(): string { return this.enfants.map((e) => (typeof e === 'string' ? e : e.textContent)).join(''); }
   set textContent(t: string) { this.enfants = [t]; }
+  /** Par une seule classe : « .combien ». */
+  querySelector(q: string): FauxElement | null { return this.tous().slice(1).find((e) => e.className.split(' ').includes(q.slice(1))) ?? null; }
+  remove(): void { this.hidden = true; }
   /** Lui et tout ce qu'il contient. */
   tous(): FauxElement[] { return [this, ...this.enfants.flatMap((e) => (typeof e === 'string' ? [] : e.tous()))]; }
   contains(e: unknown): boolean { return this.tous().includes(e as FauxElement); }

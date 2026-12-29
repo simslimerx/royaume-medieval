@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { chasseDe, equiper, legroupe, paysDeChasse, poserLeJoueur } from '../../src/jeu/banc/chasse';
 import { sousLeCiel } from '../../src/jeu/banc/ciel';
-import { domaine, familles, quandIlsAttendent, uneFamille } from '../../src/jeu/banc/domaine';
+import { domaine, familles, jusqua, quandIlsAttendent, uneFamille, uneLettre } from '../../src/jeu/banc/domaine';
 import { auJour, avecSim } from '../../src/jeu/banc/ferme';
 import { unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -69,6 +69,37 @@ describe('sous l’orage, les familles', () => {
     for (const p of S.gens(l).filter((g) => l.simulation!.personnes.some((q) => q.id === g.id && q.parente?.parents))) expect(p.lieu, `${p.nom} : ${p.phrase}`).toBe('dedans');
     const apres = S.avancer(l, a - l.horloge.heure + 0.3);
     expect(apres.simulation!.personnes.some((p) => p.activite.genre === 's_abriter')).toBe(false);
+  });
+  it('l’invité venu par lettre rentre sous ton toit, en ressort après, et n’entre jamais chez une famille', () => {
+    let e = ok(S.repondreAuParti(uneLettre(), true)).etat;
+    e = S.avancer(jusqua(e, (x) => x.simulation!.lignee!.invite?.etape === 'la', 24 * 4), 1);
+    const id = e.simulation!.lignee!.invite!.membre.id;
+    // Son séjour suit le pays jusqu'au jour d'orage ; `depuis` : l'heure où il arrive ce jour-là, sinon la veille.
+    const jour = jourDOrage(e);
+    const [de, a] = abri(versLe(e, jour, 12));
+    const chez = (h: number, depuis = -12, base = e): EtatJeu => { const q = versLe(base, jour, h); const l = q.simulation!.lignee!; return avecSim(q, { lignee: { ...l, invite: { ...l.invite!, depuis: Math.round(q.simulation!.pas + (depuis - h) * 60) } } }); };
+    const lui = (q: EtatJeu) => S.gens(q).find((g) => g.id === id)!;
+    expect(de).toBeGreaterThan(7.5);
+    expect(lui(chez(de - 0.1)).lieu).toBe('dehors');
+    const milieu = Math.min(a - 0.02, de + 0.5);
+    expect(lui(chez(milieu))).toMatchObject({ lieu: 'dedans', phrase: 'S’abrite de l’orage' });
+    if (a < 20) expect(lui(chez(a + 0.4)).lieu).toBe('dehors');
+    // Pas à pas, jamais un bond ; de même s'il arrive en plein orage.
+    for (const depuis of [-12, de + 0.2]) {
+      let avant = lui(chez(Math.max(de - 0.3, depuis), depuis));
+      for (let h = Math.max(de - 0.3, depuis); h < a + 1; h += 1 / 60) {
+        const g = lui(chez(h, depuis));
+        expect(Math.hypot(g.x - avant.x, g.y - avant.y), `à ${h.toFixed(2)} h : ${avant.phrase}, ${g.phrase}`).toBeLessThan(3);
+        avant = g;
+      }
+    }
+    // Son séjour fini, il ne s'en va pas sous l'orage.
+    expect(S.avancer(chez(milieu, -100), 0.05).simulation!.lignee!.invite!.etape).toBe('la');
+    // Une famille loge désormais dans cette maison : il reste dehors.
+    const toit = lui(chez(milieu)).maisonId!;
+    const f = { ...quandIlsAttendent(domaine().e).simulation!.familles!.familles[0]!, etape: 'installee' as const, terre: { facon: 'maison' as const, maisonId: toit, depuis: 0 } };
+    const prise = avecSim(e, { familles: { ...e.simulation!.familles!, familles: [f] } });
+    expect(lui(chez(milieu, -12, prise)).lieu).toBe('dehors');
   });
 });
 

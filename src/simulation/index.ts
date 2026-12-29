@@ -64,7 +64,7 @@ export { type DemandeBete, type OffreBete, type VueAttelage, type VueBete, type 
 export { attelage, demandesBete } from './lectures';
 export type { Provisions } from './provisions';
 export type { VueCaravane } from './caravane';
-export { recevoirCaravane } from './caravane';
+export { demande as demandeDeCaravane, recevoirCaravane } from './caravane';
 export type { DevisOuvrage, DevisTrace } from './chantiers';
 export { type Alternative, choisirAlternative, solConseille } from './alternatives';
 export { appuisDuChantier } from './postes';

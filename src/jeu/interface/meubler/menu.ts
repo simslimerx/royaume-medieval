@@ -6,7 +6,7 @@ import { coutCourt } from '../devis';
 import { bouton, h, presser } from '../dom';
 import { type NomIcone, icone } from '../icones';
 import { imageRessource } from '../royaume/images';
-import { type Amelioration, type Dispo, type Version, compter, direPose, lireMeublePose, lireSorte, ouverture, premiereVue, vit } from './donnees';
+import { type Amelioration, type Dispo, LIBRE, type Version, type VueSorte, compter, direPose, lireMeublePose, lireSorte, ouverture, premiereVue, vit } from './donnees';
 import { type Choix, type EvenementsMeubler, RELIRE, type SourceMeubler, image } from './outils';
 import { type Boite, placer } from './place';
 import { niveauDeFiche, niveauDuJoueur } from '../tiroirs/offre';
@@ -14,7 +14,7 @@ import { niveauDe } from '../tiroirs/etagere';
 import { insecables } from '../mode';
 import { type LectureMeuble, lireMeuble } from './lecture';
 import { corpsInfos } from './panneau';
-import { entreeDehors, entreeMeuble, recetteBatir, sorte, utiliteBatir } from './rubriques';
+import { entreeDehors, entreeMeuble, type Sorte, recetteBatir, sorte, utiliteBatir } from './rubriques';
 
 /** Le petit menu compact : les versions d'une sorte de meuble, ou ce que l'on peut faire d'un meuble déjà posé. Un seul à la fois. */
 export interface MenuMeubler {
@@ -41,6 +41,17 @@ export interface Emploi {
   /** Celle que porte déjà ce qui est choisi. */
   courant(): string | null | undefined;
   prendre(e: EntreeCatalogue): void;
+  /** Un outil, et non une chose déjà bâtie : toucher la carte prend aussitôt la version qu'elle montre, et le menu ne sert plus qu'à en changer. */
+  direct?: true;
+  /** Ce travail-là ne coûte rien et se fait aussitôt, quoi que l'on ait en réserve. */
+  gratuit?(): boolean;
+}
+/** Ce que ce tiroir propose de cette sorte. Un travail gratuit est possible, même si le prix de la matière dit le contraire. */
+export function lirePour(etat: EtatJeu, s: Sorte, emploi?: Emploi): VueSorte {
+  const vue = lireSorte(etat, s);
+  if (!emploi?.gratuit?.()) return vue;
+  const versions = vue.versions.map((v): Version => (v.acquis ? v : { ...v, dispo: LIBRE, caravane: false }));
+  return { ...vue, versions, meilleur: versions[vue.versions.indexOf(vue.meilleur)]! };
 }
 
 const MENUS = new WeakMap<Peintre, MenuMeubler>();
@@ -139,16 +150,18 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
   /** Sans « le m² », dit une fois en tête : la ligne tient alors en entier. */
   const prixCourt = (e: EntreeCatalogue): string => coutCourt(e, source.etat()).replace(/ le (mètre|m²)$/, '') || 'Gratuit';
   /** Une matière ou un modèle de Bâtir : le prix sous chaque nom, et « Détails » en tête. */
-  function versionsBatir(sorteId: string, { courant, prendre }: Emploi): Contenu | null {
+  function versionsBatir(sorteId: string, pour: Emploi): Contenu | null {
     const s = sorte(sorteId);
     if (!s) return null;
-    const { versions: l } = lireSorte(source.etat(), s);
+    const { courant, prendre } = pour;
+    const { versions: l } = lirePour(source.etat(), s, pour);
+    const gratuit = !!pour.gratuit?.();
     const la = courant();
     const { ligne: ouvre } = reperer(l);
-    const unite = vit(source.etat()) && s.batir !== 'ouverture' ? ` · prix ${s.batir === 'mur' ? 'au mètre' : 'au m²'}` : '';
+    const unite = vit(source.etat()) && !gratuit && s.batir !== 'ouverture' ? ` · prix ${s.batir === 'mur' ? 'au mètre' : 'au m²'}` : '';
     return {
       ouvre, titre: `${s.nom}${unite}`, tete: true, details: () => aller({ genre: 'details', sorteId }),
-      lignes: l.map((v) => ({ cle: v.type, nom: v.entree.nom, ...(vit(source.etat()) && { sous: prixCourt(v.entree) }), dispo: v.dispo, image: { entree: v.entree }, courante: v.type === la, inactive: !!v.acquis && v.type !== la, faire: () => {
+      lignes: l.map((v) => ({ cle: v.type, nom: v.entree.nom, ...(vit(source.etat()) && { sous: gratuit ? 'Gratuit' : prixCourt(v.entree) }), dispo: v.dispo, image: { entree: v.entree }, courante: v.type === la, inactive: !!v.acquis && v.type !== la, faire: () => {
         fermer();
         prendre(v.entree);
       } })),
@@ -158,11 +171,11 @@ export function creerMenuMeubler(peintre: Peintre, source: SourceMeubler, ev: Ev
     const s = sorte(sorteId);
     if (!s?.batir) return null;
     const etat = source.etat();
-    const vue = lireSorte(etat, s);
+    const vue = lirePour(etat, s, emploi);
     const { entree, dispo, type } = vue.versions.find((v) => v.type === emploi?.courant()) ?? vue.meilleur;
     return { titre: entree.nom, tete: true, lignes: [], infos: [
       ['À quoi cela sert', utiliteBatir(s.batir, type)],
-      ...(vit(etat) ? [['Ce qu’il faut', recetteBatir(s.batir, type)], ['En ce moment', dispo.raison ?? dispo.texte]] satisfies [string, string][] : []),
+      ...(vit(etat) ? [['Ce qu’il faut', emploi?.gratuit?.() ? 'Rien : ce sol se peint aussitôt.' : recetteBatir(s.batir, type)], ['En ce moment', dispo.raison ?? dispo.texte]] satisfies [string, string][] : []),
       ...(niveauDuJoueur(etat) === null ? [['Richesse', niveauDe(entree)]] satisfies [string, string][] : []),
     ] };
   }

@@ -189,6 +189,9 @@ const SOLS_DEHORS: Rubrique = { ...RUBRIQUES_BATIR.sols, sortes: [...RUBRIQUES_B
 /** L'outil Sol : la matière à peindre. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
 export const tiroirOutilSol = (s: Session, peintre: Peintre): Contenu => tiroirBatir(s, peintre, {
   titre: 'Sol à peindre', rubriques: [SOLS_DEHORS], emploi: {
+    direct: true,
+    // Tant que les sols ne sont pas un ouvrage, on peint sans rien dépenser : ni la caravane ni un maçon n'y sont pour rien.
+    gratuit: () => !s.partie.etat.simulation?.ouvrages,
     courant: () => (s.brosse.mode === 'gommer' ? null : s.brosse.sol),
     prendre(e) {
       s.brosse.sol = e.id;
@@ -214,7 +217,7 @@ export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
   barre.setAttribute('aria-label', 'Hauteur, et aimant');
   const tiroir = tiroirBatir(s, peintre, {
     titre: 'Mur à tracer', barre, rubriques: [RUBRIQUES_BATIR.murs], emploi: {
-      courant: () => s.materiaux.mur ?? 'bois',
+      direct: true, courant: () => s.materiaux.mur ?? 'bois',
       prendre(e) {
         s.materiaux = { ...s.materiaux, mur: e.id };
         s.nouvelleAction();

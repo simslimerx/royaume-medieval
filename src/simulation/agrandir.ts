@@ -1,7 +1,9 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { type PlanMaison, type PlanMurs, estEnMurs } from '../modele/plan';
+import { boiteMaison } from '../modele/etat';
 import { fondre } from '../modele/murs';
 import { accorder } from '../modele/pont';
+import { suivreMurs } from '../modele/raccrocher';
 import { batiMaisonDe } from './bati';
 import { planDe } from './chantiers';
 import type { BatiMaison } from './contrat';
@@ -100,10 +102,29 @@ export const etatMarche = (etat: EtatJeu): EtatJeu => voir(etat, 'marcher');
 /** La maison debout de ce nom ; `h` elle-même hors travaux. */
 export const maisonDebout = (etat: EtatJeu, h: PlanMaison): PlanMaison => travauxDe(h, batiMaisonDe(etat, h.id))?.debout ?? h;
 
+let muraux: { de: readonly unknown[]; meubles: EtatJeu['meubles'] } | null = null;
+/**
+ * Un trophée, une torche accrochés à un mur que l'on tire : le plan les met déjà sur le mur neuf, mais tant que les travaux durent ils tiennent à
+ * l'ancien, à la même hauteur du mur. Rien n'est écrit : à la fin, le mur neuf est là et ils y sont.
+ */
+function auxVieuxMurs(vu: EtatJeu, voulu: EtatJeu): EtatJeu {
+  const de = [vu.maisons, voulu.maisons, vu.meubles, vu.enceintes];
+  if (!muraux || muraux.de.some((x, i) => x !== de[i])) {
+    const travaux = vu.maisons.filter((h) => !voulu.maisons.includes(h));
+    const boites = travaux.map((h) => boiteMaison(h));
+    const zone = { x0: Math.min(...boites.map((b) => b.x0)), y0: Math.min(...boites.map((b) => b.y0)), x1: Math.max(...boites.map((b) => b.x1)), y1: Math.max(...boites.map((b) => b.y1)) };
+    muraux = { de, meubles: travaux.length ? suivreMurs(voulu, vu, travaux, zone).meubles : vu.meubles };
+  }
+  if (muraux.meubles === vu.meubles) return vu;
+  let r = raccroches.get(vu);
+  if (r?.meubles !== muraux.meubles) raccroches.set(vu, (r = { ...vu, meubles: muraux.meubles } as EtatJeu));
+  return r!;
+}
+const raccroches = new WeakMap<EtatJeu, EtatJeu>();
 /** Pour le dessin. Les lectures de la vue rendue restent celles de l'état reçu. */
 export function pourDessin(etat: EtatJeu): EtatJeu {
   const r = etatDebout(etat);
-  return r === etat ? etat : venantDe(r, etat);
+  return r === etat ? etat : venantDe(auxVieuxMurs(r, etat), etat);
 }
 let apercus: { apercu: EtatJeu; la: unknown; r: EtatJeu } | null = null;
 /** L'aperçu d'un geste : la maison qu'on retouche s'y voit comme on la veut, les autres comme elles sont. */
@@ -113,7 +134,7 @@ export function apercuPourDessin(apercu: EtatJeu, etat: EtatJeu): EtatJeu {
   if (la === etat.maisons) return apercu;
   if (apercus?.apercu !== apercu || apercus.la !== la) {
     const maisons = apercu.maisons === etat.maisons ? la : apercu.maisons.map((h) => { const i = etat.maisons.indexOf(h); return i < 0 ? h : la[i]!; });
-    apercus = { apercu, la, r: venantDe({ ...apercu, maisons } as EtatJeu, apercu) };
+    apercus = { apercu, la, r: venantDe(auxVieuxMurs({ ...apercu, maisons } as EtatJeu, apercu), apercu) };
   }
   return apercus.r;
 }

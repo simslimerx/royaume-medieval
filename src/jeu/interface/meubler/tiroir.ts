@@ -2,8 +2,8 @@ import type { Peintre } from '../../../catalogue/peintre';
 import { bouton, h, presser } from '../dom';
 import { type Carte, type Extraire, carte, etagere } from '../tiroirs/etagere';
 import { auxNiveaux } from '../tiroirs/offre';
-import { type Version, type VueSorte, compter, lireSorte, sortesOffertes } from './donnees';
-import type { Emploi, MenuMeubler } from './menu';
+import { type Version, type VueSorte, compter, sortesOffertes } from './donnees';
+import { type Emploi, type MenuMeubler, lirePour } from './menu';
 import { type Choix, RELIRE, type SourceMeubler, iconeRubrique, image } from './outils';
 import { type IdRubrique, RUBRIQUES, type Rubrique, type Sorte, rubriqueDe, sorteDehors, sorteDuMeuble } from './rubriques';
 
@@ -63,11 +63,22 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
   /** La version que montre la carte : celle que l'on a déjà, dans Bâtir ; sinon la meilleure. */
   const montree = ({ sorte: s, vue }: Pick<Montree, 'sorte' | 'vue'>): Version => (s.batir && vue.versions.find((v) => v.type === emploi?.courant())) || vue.meilleur;
 
+  /** Dans Bâtir, une carte qui n'a qu'une version se choisit d'un seul toucher ; la retoucher ouvre son petit menu, pour ses détails. */
+  function toucher(m: Montree): void {
+    const v = montree(m);
+    const seule = m.vue.versions.length < 2;
+    const prend = !!emploi && !v.acquis && emploi.courant() !== v.type && (seule || !!emploi.direct);
+    if (prend) {
+      menu.fermer();
+      emploi.prendre(v.entree);
+    }
+    if (!prend || !seule) menu.versions(m.sorte.id, m.carte.element, emploi);
+  }
   function faire(s: Sorte): Montree {
-    const vue = lireSorte(source.etat(), s);
+    const vue = lirePour(source.etat(), s, emploi);
     const m: Montree = { sorte: s, vue, carte: carte({
       cle: s.id, nom: s.nom, cout: '', dessin: h('div', 'cadre-vignette'),
-      choisir: () => menu.versions(s.id, m.carte.element, emploi),
+      choisir: () => toucher(m),
       ...(tirer && { tirer: (e, d) => {
         menu.fermer();
         if (m.vue.meilleur.acquis) return;
@@ -75,7 +86,6 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
       } }),
     }) };
     m.carte.element.dataset.cle = s.id;
-    m.carte.element.setAttribute('aria-haspopup', 'dialog');
     dessiner(m);
     return m;
   }
@@ -83,6 +93,8 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
   function dessiner(m: Montree): void {
     const { carte: { element, etat }, vue: { versions }, sorte: s } = m;
     const meilleur = montree(m);
+    if (emploi && versions.length < 2) element.removeAttribute('aria-haspopup');
+    else element.setAttribute('aria-haspopup', 'dialog');
     const compte = element.querySelector('.combien');
     if (versions.length > 1 && !compte) element.append(h('span', 'combien', String(versions.length)));
     else if (versions.length < 2) compte?.remove();
@@ -125,7 +137,7 @@ export function creerTiroirMeubler(peintre: Peintre, source: SourceMeubler, menu
     preparer(ouverte);
     if (pretes.get(ouverte)!.cle !== cle) place.replaceChildren(pretes.get(ouverte)!.element);
     for (const m of pretes.get(ouverte)!.cartes) {
-      m.vue = lireSorte(source.etat(), m.sorte);
+      m.vue = lirePour(source.etat(), m.sorte, emploi);
       dessiner(m);
     }
   }
