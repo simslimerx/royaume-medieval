@@ -205,6 +205,8 @@ export class Ciel {
       if (u < 0.6) {
         const long = TRAIT * ratio * (0.7 + 0.6 * o[j + 4]!) * (this.temps === 'pluie' ? 0.72 : 1);
         const d = (0.6 - u) * 5 * long + long / 2;
+        // Elle vient de biais : son trait ne passe pas non plus au-dessus d'une pièce ouverte.
+        if (abri && [0, long].some((q) => abri({ x: (x - c * (d - long / 2 + q) - ox) / k, y: (y - s * (d - long / 2 + q) - oy) / k }))) continue;
         this.quad(x - c * d, y - s * d, (c * long) / 2, (s * long) / 2, -s * 1.4 * ratio, c * 1.4 * ratio, CASES.goutte);
       } else {
         const r = ratio * (1.2 + 6 * (u - 0.6));
