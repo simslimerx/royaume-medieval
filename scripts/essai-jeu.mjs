@@ -118,6 +118,11 @@ async function choisirMeuble(lire, toucher, nom) {
   };
   if (rubrique) await viser(`.six button[data-cle="${rubrique}"]`);
   await viser(`.meubler .carte[data-cle="${sorte}"]`);
+  // Dans Bâtir, une carte qui n'a qu'une version se choisit d'un seul toucher.
+  if (sorte.startsWith('b-')) {
+    await new Promise((f) => setTimeout(f, 250));
+    if (await lire((x) => document.querySelector('.petit-menu').hidden && document.querySelector(`.meubler .carte[data-cle="${x}"]`)?.getAttribute('aria-pressed') === 'true', sorte)) return;
+  }
   await viser('.petit-menu .cran', nom);
 }
 /** Où se trouve chaque meuble des essais : sa rubrique, puis sa carte. */

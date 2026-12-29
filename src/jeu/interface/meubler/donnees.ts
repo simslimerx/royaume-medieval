@@ -52,7 +52,7 @@ const enUnMot = (t: string): string => {
   return m.charAt(0).toUpperCase() + m.slice(1);
 };
 const dire = (texte: string, ton: Dispo['ton'], raison?: string): Dispo => ({ mot: enUnMot(court(texte)), texte: court(texte), ton, ...(raison && { raison }) });
-const LIBRE: Dispo = { mot: 'Possible', texte: 'Possible', ton: 'bon' };
+export const LIBRE: Dispo = { mot: 'Possible', texte: 'Possible', ton: 'bon' };
 
 /** « … : choisis un modèle plus simple » nomme ce modèle quand la même carte en a un possible ; sinon, on dit seulement ce qui manque. */
 export function nommerPlutot(etat: EtatJeu, entree: EntreeCatalogue, raison: string): string {
