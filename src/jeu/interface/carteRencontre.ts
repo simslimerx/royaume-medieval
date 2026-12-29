@@ -48,8 +48,8 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): { eleme
       // Une seule phrase : ce qui manque pour le geste suivant.
       const mot = !v.demander.possible && v.barre >= 55 ? v.demander.raison! : v.demander.possible ? (v.demander.risque ? 'Tu peux demander, mais c’est encore tôt : la réponse peut être non.' : `Tu peux demander ${v.nom.split(' ')[0]} en mariage.`) : !v.promener.possible ? v.promener.raison! : 'Promenez-vous : vous vous connaîtrez mieux.';
       corps.replaceChildren(
-        h('div', 'ligne-famille', iconeRoyaume('coeur'), h('span', '', v.humeur, h('span', 'jauge-recolte', plein)), h('b', '', `${v.barre} sur 100`)),
-        ligne(portrait(peintre, `rencontre/${v.id}`, v.nom, v.personne), `${v.age} ans`, v.metier), ligne(iconeRoyaume('gens'), v.qui), ligne(iconeRoyaume('valide'), `Aime ${v.aime}`), h('p', 'mot-famille', insecables(mot)),
+        h('div', 'ligne-famille', iconeRoyaume('coeur'), h('span', '', v.humeur, h('span', 'jauge-recolte', plein)), h('b', '', `${v.barre} sur 100`)), h('p', 'mot-famille', insecables(mot)),
+        ligne(portrait(peintre, `rencontre/${v.id}`, v.nom, v.personne), `${v.age} ans`, v.metier), ligne(iconeRoyaume('gens'), v.qui), ligne(iconeRoyaume('valide'), `Aime ${v.aime}`),
         h('p', 'mot-famille', insecables(v.offrir.possible ? `Offrir : ${v.offrir.dit}.` : v.offrir.dit)),
       );
       pied.replaceChildren(geste('regarder', 'Se promener', v.promener.possible, () => f.promener()), geste('reserve', 'Offrir', v.offrir.possible, () => f.offrir()), geste(iconeRoyaume('coeur'), 'Demander', v.demander.possible, () => f.demander()));
