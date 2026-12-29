@@ -228,8 +228,8 @@
 .raison-devis.hiver { color: #ffc9a0; font-weight: 600; }
 
 /* Le temps qu'il fait : l'icône à la place du cadran, et sa petite fiche sous l'heure. */
-.cadran.ciel { border: 0; border-radius: 0; width: 22px; height: 22px; }
-.cadran.ciel .icone { display: block; width: 22px; height: 22px; }
+.heure:has(.moment) .cadran.ciel { border: 0; border-radius: 0; width: 21px; height: 21px; }
+.heure .cadran.ciel .icone { display: block; width: 100%; height: 100%; }
 .fiche-ciel { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); width: min(330px, calc(100% - 12px)); max-height: calc(100% - 140px); overflow: hidden auto; display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); box-shadow: 0 4px 18px rgb(20 10 5 / 0.22); font-size: 14px; line-height: 1.3; }
 .fiche-ciel[hidden] { display: none; }
 .fiche-ciel .icone { flex: none; width: 24px; height: 24px; }
@@ -244,3 +244,4 @@
 .reglage-ciel { padding-top: 10px; }
 .reglage-ciel .sous { margin: 0 0 6px; }
 @media (orientation: landscape) and (max-height: 520px) { .fiche-ciel { max-height: calc(100% - 64px); width: min(400px, 60%); } }
+.cadran { flex: none; }

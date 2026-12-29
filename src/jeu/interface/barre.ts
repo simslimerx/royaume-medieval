@@ -203,7 +203,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
     },
     battre() {
       const { heure: maintenant } = s.partie.etat.horloge;
-      const m = Math.floor(maintenant * 60);
+      const m = Math.floor(maintenant * 60) + (s.partie.etat.horloge.jour ?? 0) * 1440;
       if (m !== minute) {
         minute = m;
         lecture.textContent = texteHeure(maintenant);

@@ -47,8 +47,8 @@ export const METEO = {
   foin: 1 / 3,
   /** Un jour de vent sèche le foin tant de fois plus vite. */
   sechage: 2,
-  /** Faucher, sécher et rentrer prend trois jours : on ne commence pas s'il doit pleuvoir d'ici là. */
-  sentir: 3,
+  /** On ne commence pas à faucher s'il doit pleuvoir d'ici tant de jours : le temps de couper, et de sécher à moitié. Au-delà, on rentrera un peu vert. */
+  sentir: 2,
   peche: 1.2,
   /** Force de l'orage à partir de laquelle on s'abrite, et jusqu'où l'on va chercher un toit (m). */
   abri: { force: 0.4, rayon: 60 },

@@ -36,7 +36,7 @@ const ECLAIR = { toutes: 17, chance: 0.6, monte: 0.18, tombe: 1.1, lueur: 0.15, 
 
 /** Ce que chaque temps fait au ciel : `sombre`, la teinte ; `ombre`, la part des ombres qu'il efface. */
 const TEINTES: Readonly<Record<Temps, { sombre: number; ombre: number }>> = {
-  beau: { sombre: 0, ombre: 0 }, sec: { sombre: 0, ombre: 0 }, nuage: { sombre: 0.3, ombre: 0.34 }, vent: { sombre: 0.1, ombre: 0 }, brume: { sombre: 0.25, ombre: 0.67 },
+  beau: { sombre: 0, ombre: 0 }, sec: { sombre: 0, ombre: 0 }, nuage: { sombre: 0.3, ombre: 0.34 }, vent: { sombre: 0.1, ombre: 0 }, brume: { sombre: 0.25, ombre: 1 },
   neige: { sombre: 0.3, ombre: 0.67 }, pluie: { sombre: 0.85, ombre: 1 }, orage: { sombre: 1.15, ombre: 1 }, tempete: { sombre: 1, ombre: 1 },
 };
 export interface Voile { sombre: number; ombre: number }

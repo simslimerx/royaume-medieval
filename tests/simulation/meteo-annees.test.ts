@@ -69,7 +69,10 @@ it('trois ans d’une ferme déjà lancée, avec ses champs, son foin et ses vac
       for (let j = 0; j < ANS * 48; j++) {
         // De quoi manger et se chauffer : l'essai ne porte que sur le temps.
         if (j % 6 === 0) e1 = donner(donner(e1, 'pain', 30, la), 'bois', 12, la);
+        const av = e1.simulation!.elevage!.pres[0]!;
         e1 = S.avancer(e1, 24);
+        const ap = e1.simulation!.elevage!.pres[0]!;
+        if (process.env.PRE && (av.phase !== ap.phase || ap.mouille !== av.mouille || j % 48 === 12 || j % 48 === 26)) dire(e0.simulation!.meteo ? 'avec' : 'sans', j, av.phase, '>', ap.phase, ap.mouille ?? '', ap.herbe.toFixed(2), 'fait', ap.fait.toFixed(1), JSON.stringify(ap.coupes), recolte(e1, 'fourrage').toFixed(1), e1.simulation!.personnes.map((p) => `${p.id.slice(0, 12)} ${p.sante.toFixed(2)} ${JSON.stringify(Object.values(p.besoins).map((b) => +b.toFixed(1)))}`).join(' '));
         sante = Math.min(sante, ...e1.simulation!.personnes.filter((p) => p.statut !== 'libre').map((p) => p.sante));
         if (e1.simulation!.elevage!.enclos[0]!.troupes.some((t) => t.malade !== undefined)) malades++;
       }

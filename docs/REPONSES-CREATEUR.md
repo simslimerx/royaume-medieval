@@ -400,3 +400,19 @@ Choix faits en construisant le troisième lot :
 - Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
 - Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
 - Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »
+
+### Météo (29 décembre)
+
+Déjà décidé : la météo est visible et utile ; sous la pluie on continue plus lentement, sous un gros orage on s'abrite quelques heures ; la courbe de l'hiver ne change pas. Pour le reste, les réponses recommandées de la conception, sans redemander. Choix faits en construisant, à changer s'il le souhaite :
+
+- Un pays déjà commencé a DIX JOURS TRANQUILLES, puis une seule annonce ; un pays neuf aussi. Ni gros orage ni gelée le premier printemps d'un pays.
+- L'orage dure trois à quatre heures, l'après-midi : un au printemps, un ou deux l'été, un en automne. Sans toit à soixante mètres, on continue dehors, au quart plus lentement : personne n'est jamais bloqué.
+- Un ordre donné attend la fin de l'orage, puis reprend tout seul. Une petite marche au doigt se fait quand même.
+- L'icône du temps prend la place du petit cadran, près de l'heure ; toucher l'heure ouvre « Aujourd'hui, demain ».
+- La gelée tardive ôte au plus un quart d'un champ, et seulement aux pousses toutes jeunes. On prévient deux jours avant, avec un bouton « Couvrir » (une botte de paille pour 10 m²). La paille ne se récupère pas.
+- Le personnage et les ouvriers ne fauchent pas d'eux-mêmes quand la pluie vient dans les deux jours. Ajouté à la conception : à moitié sec, le foin peut se rentrer avant la pluie, avec un dixième de moins au lieu d'un tiers.
+- La boue ne touche que les sentiers que l'on a tracés en marchant, et les roues hors d'un sol peint. La terre battue peinte au pinceau garde son avantage.
+- La foudre laisse trois bûches au pied d'un arbre à l'écart ; l'arbre reste debout, et rien d'autre n'est touché.
+- L'éclair est une lueur douce, avec parfois un trait pâle, au plus toutes les dix-sept secondes : jamais un flash.
+- Menu : « Pluie et neige à l'écran », Complètes, Légères ou Coupées. Les règles, elles, ne changent pas.
+- Pas faits : le baquet qui se remplit sous la pluie, les flaques du croquis, une capuche sous la pluie, l'herbe jaunie par le temps sec, l'arbre foudroyé dessiné.

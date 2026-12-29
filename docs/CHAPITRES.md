@@ -132,7 +132,6 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 
 - Lieux de prestige.
 - Petites histoires.
-- Météo.
 - Ambiance sonore.
 
 ## En résumé
