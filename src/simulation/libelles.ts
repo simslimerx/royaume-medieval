@@ -12,14 +12,31 @@ import { nomOuvrage } from './ouvrages';
 
 /** Comment se nomme le travail d'un chantier : on plante un bouleau, on creuse un puits, on bâtit une maison. Des mots seulement, aucune règle. */
 
-export type ActionOuvrage = 'batir' | 'planter' | 'creuser' | 'poser' | 'ameliorer' | 'accueillir';
+export type ActionOuvrage = 'batir' | 'fabriquer' | 'tailler' | 'peindre' | 'monter' | 'amenager' | 'planter' | 'creuser' | 'poser' | 'ameliorer' | 'accueillir';
 const VERBES: Readonly<Record<ActionOuvrage, readonly [ordre: string, fait: string, etape: string]>> = {
-  batir: ['Bâtir', 'bâtit', NOMS_ETAPES.ouvrage], planter: ['Planter', 'plante', 'Plantation'], creuser: ['Creuser', 'creuse', 'Creusement'],
+  batir: ['Bâtir', 'bâtit', NOMS_ETAPES.ouvrage], fabriquer: ['Fabriquer', 'fabrique', NOMS_ETAPES.ouvrage], tailler: ['Tailler', 'taille', 'Taille'],
+  peindre: ['Peindre', 'peint', 'Peinture'], monter: ['Monter', 'monte', 'Montage'], amenager: ['Aménager', 'aménage', 'Aménagement'], planter: ['Planter', 'plante', 'Plantation'], creuser: ['Creuser', 'creuse', 'Creusement'],
   poser: ['Poser', 'pose', 'Mise en place'], ameliorer: ['Améliorer', 'améliore', 'Amélioration'], accueillir: ['Accueillir', 'accueille', 'Arrivée'],
 };
 type Ouvrage = Pick<Chantier, 'genre' | 'id' | 'type'>;
 
-/** Le métier de la recette suffit : ce que fait le jardinier se plante. */
+const liste = (ids: string): readonly string[] => ids.split(' ');
+/**
+ * Ce qui ne suit pas la règle du genre : un meuble se fabrique, le reste du dehors se bâtit. Un essai parcourt tous les ouvrages : un
+ * nouveau venu s'y range.
+ */
+const PARTICULIERS: ReadonlyMap<string, ActionOuvrage> = new Map(([
+  // La maçonnerie monte à sa place.
+  ['batir', liste('foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee')],
+  ['fabriquer', liste('banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur')],
+  ['tailler', liste('souche buche billot buste pierre_gravee')],
+  ['peindre', liste('portrait')],
+  ['monter', liste('etal meule_foin meule_charbon meule_briques')],
+  ['amenager', liste('route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai')],
+  ['poser', liste('statue lampadaire rocher')],
+] as const).flatMap(([action, ids]) => ids.map((id) => [id, action] as const)));
+
+/** Ce que fait le jardinier se plante, ce que garde l'éleveur s'accueille ; le reste se lit ci-dessus. */
 export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>): ActionOuvrage {
   if (genre === 'roche') return 'creuser';
   if (genre === 'amelioration') return 'ameliorer';
@@ -32,11 +49,11 @@ export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>)
   try {
     metier = (genre === 'meuble' ? recetteMeuble(id) : recetteExterieur(id)).metier;
   } catch {
-    // Les abris et les objets de la ferme ont leur recette à part : tous se bâtissent.
+    // Les abris et les objets de la ferme ont leur recette à part.
   }
   if (metier === 'eleveur') return 'accueillir';
   if (metier === 'jardinier') return genre === 'meuble' ? 'poser' : 'planter';
-  return metier === 'carrier' && genre === 'exterieur' ? 'poser' : 'batir';
+  return PARTICULIERS.get(id) ?? (genre === 'meuble' ? 'fabriquer' : 'batir');
 }
 
 /** Noms féminins, par leur premier mot. Un essai vérifie que chaque chose du jeu a le sien, ici ou parmi les masculins de l'essai. */
@@ -64,7 +81,7 @@ export function nomDuChantier(etat: EtatJeu, c: Ouvrage): string {
     default: return c.type?.includes('/') || c.genre !== 'trace' ? nomOuvrage(c) : ficheExterieur(c.type ?? '')?.nom ?? 'Clôture';
   }
 }
-/** Dans une liste : « Planter : bouleau », « Creuser : puits », « Bâtir : maison ». */
+/** Dans une liste : « Planter : bouleau », « Creuser : puits », « Fabriquer : bougie », « Bâtir : maison ». */
 export const direOuvrage = (etat: EtatJeu, c: Ouvrage): string => `${VERBES[actionDe(c)][0]} : ${petit(nomDuChantier(etat, c))}`;
 /** Pour un bouton : « Planter ». */
 export const verbeOuvrage = (c: Pick<Chantier, 'genre' | 'type'>): string => VERBES[actionDe(c)][0];

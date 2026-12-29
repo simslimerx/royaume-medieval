@@ -229,7 +229,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       const r = commanderPlat(m, p, d);
       return 'raison' in r ? r : { genre: 'travailler', cle: r.cle };
     }
-    case 'chantier': return m.sim.chantiers.some((x) => x.id === d.chantierId) ? { genre: 'travailler', cle: `c:${d.chantierId}` } : { raison: 'Il n’y a plus rien à bâtir ici.' };
+    case 'chantier': return m.sim.chantiers.some((x) => x.id === d.chantierId) ? { genre: 'travailler', cle: `c:${d.chantierId}` } : { raison: 'Il n’y a plus rien à faire ici.' };
     case 'terrasser': {
       const r = 'projetId' in d ? { projetId: d.projetId } : ouvrirProjet(m, d.quoi, d.cases);
       if ('raison' in r) return r;

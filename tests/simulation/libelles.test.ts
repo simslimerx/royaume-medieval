@@ -27,7 +27,9 @@ describe('le verbe suit la nature de l’ouvrage', () => {
     expect(dit({ id: 'x', genre: 'trace', type: 'haie' })).toEqual(['Planter : haie', 'plante une haie']);
     expect(dit(dehors('puits'))).toEqual(['Creuser : puits', 'creuse un puits']);
     expect(dit({ id: 'x', genre: 'roche', type: 'roche/galerie' })).toEqual(['Creuser : galerie de mine', 'creuse une galerie de mine']);
-    expect(dit(dehors('epouvantail'))).toEqual(['Bâtir : épouvantail', 'bâtit un épouvantail']);
+    expect(dit(dehors('epouvantail'))).toEqual(['Fabriquer : épouvantail', 'fabrique un épouvantail']);
+    expect(dit({ id: 'x', genre: 'meuble', type: 'bougie' })).toEqual(['Fabriquer : bougie', 'fabrique une bougie']);
+    expect(dit({ id: 'x', genre: 'meuble', type: 'souche' })).toEqual(['Tailler : souche', 'taille une souche']);
     expect(dit(dehors('hutte_branches'))).toEqual(['Bâtir : hutte de branches', 'bâtit une hutte de branches']);
     expect(dit({ id: 'x', genre: 'meuble', type: 'foyer' })).toEqual(['Bâtir : foyer', 'bâtit un foyer']);
     expect(dit({ id: 'x', genre: 'mur', type: 'mur/mur/bois' })[1]).toBe('bâtit un mur');
@@ -43,6 +45,31 @@ describe('le verbe suit la nature de l’ouvrage', () => {
       if ((f.categorie === 'arbre' || f.categorie === 'fleurs' || t === 'haie') && t !== 'rocher') expect([t, S.actionDe({ genre: f.mode === 'trace' ? 'trace' : 'exterieur', type: t })]).toEqual([t, 'planter']);
     }
     for (const t of Object.keys(MEUBLES)) expect(S.actionDe({ genre: 'meuble', type: t }), t).not.toBe('planter');
+  });
+  it('chaque ouvrage du jeu a son verbe, relu un par un', () => {
+    const attendus: Record<string, string> = {
+      Planter: 'chene arbre_bleu buisson massif_fleurs haie bouleau sapin hetre pin saule pommier cerisier olivier fougere herbes_hautes roseaux potager bac_fleurs roses lavande tulipes marguerites tournesols coquelicots bordure_fleurs rang_vigne',
+      Creuser: 'puits puits_fortune',
+      Accueillir: 'chat chien',
+      Poser: 'plante_pot vase_fleurs rocher statue lampadaire',
+      Tailler: 'souche buche billot buste pierre_gravee',
+      Peindre: 'portrait',
+      Monter: 'etal meule_foin meule_charbon meule_briques',
+      Aménager: 'route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai',
+      Bâtir: 'foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee cloture_piquets muret_pierre palissade cloture_tressee grille_fer fontaine kiosque horloge_publique petite_serre grande_serre fumoir hutte_branches bucher bas_fourneau four_fondeur appentis_charbon poulailler grenier_pilotis rucher_planches',
+      Fabriquer:
+        'paillasse lit_bois coffre etagere table_bois chaise bougie lanterne tapis tonneau banc baquet lit_planches lit_sculpte panier armoire treteaux table_ciree tabouret banc_coussins tablette ecritoire bureau_simple comptoir seau bassine baignoire_bois torche chandelier ' +
+        'lit_colonnes lit_rideaux lit_courtines baldaquin baldaquin_dore buffet commode cabinet_tiroirs armoire_marquetee armoire_joyaux table_ronde table_sculptee table_marquetee table_marbre table_banquet chaise_haut_dossier fauteuil canape fauteuil_brode trone bureau_casiers secretaire table_ecriture bureau_marbre cabinet_royal ' +
+        'cuve_drap baignoire_cuivre baignoire_etain bain_pierre bassin_marbre lampe_huile candelabre torchere lustre lustre_diamants pot_cache bourse_cuir cassette coffre_serrure coffre_cloute coffre_fort coffre_fort_scelle armoire_forte tresor_royal sacs_grain jarre caisse huche_pain saloir ratelier_outils garde_manger casier_vin coffre_grain cellier armoire_etoffes sechoir_herbes crochets_cheminee ' +
+        'ratelier_barres ratelier_foin rouet egouttoir moule_chandelles ecrin_gemmes table_cuisine etabli_cuisine comptoir_cuisine plan_carrele pierre_eau comptoir_patissier comptoir_marbre office_royal balai_seau cruche_bols peau_bete trophee_chasse cage_oiseau instrument miroir metier_tapisserie horloge armure harpe garde_feu chaudron_cuivre mortier_bronze pichets_etain vaisselier_etain evier_gres coutellerie_acier miroir_argent gueridon_marbre aiguiere_argent nef_or enclume soufflet_forge ' +
+        'banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur',
+    };
+    const du = new Map(Object.entries(attendus).flatMap(([verbe, ids]) => ids.split(' ').map((id) => [id, verbe] as const)));
+    const dehorsTous = [...new Set([...Object.keys(RECETTES_EXTERIEUR), ...Object.keys(ABRIS), ...Object.keys(RECETTES_OBJETS)])];
+    const tous = [...Object.keys(MEUBLES).map((t) => ({ genre: 'meuble' as const, type: t })), ...dehorsTous.map((t) => ({ genre: ficheExterieur(t)?.mode === 'trace' ? ('trace' as const) : ('exterieur' as const), type: t }))];
+    // Un nouvel ouvrage ? Donne-lui son verbe ici, et dans `libelles.ts` s'il ne suit pas la règle.
+    expect(tous.map((c) => [c.type, S.verbeOuvrage(c)])).toEqual(tous.map((c) => [c.type, du.get(c.type)]));
+    expect([...du.keys()].filter((id) => !tous.some((c) => c.type === id))).toEqual([]);
   });
   it('chaque chose du jeu a le bon article', () => {
     const masculins = new Set(('abreuvoir appentis arbre âtre babillard bac bain balai baldaquin banc baquet bas bassin billot bouleau brasero bûcher buffet buisson bureau buste cabinet canapé candélabre casier cerisier chandelier chat chaudron ' +
