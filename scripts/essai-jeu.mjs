@@ -1527,6 +1527,8 @@ async function familles(vue) {
       if (await monter((f, a) => page.evaluate(f, a), clic, texte)) return;
     }
     let b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}(\\s*Niveau \\d)?\\s*$`) }).first();
+    // Juste après un choix, la barre change à l'image suivante : on lui laisse une seconde avant de chercher le bouton dans « Plus ».
+    if (dans === '.outils' && texte !== 'Plus') await b.waitFor({ timeout: 1000 }).catch(() => {});
     // Cinq boutons au plus : le reste est dans « Plus ».
     if (dans === '.outils' && texte !== 'Plus' && !(await b.count()) && (await page.locator('.outils button:visible', { hasText: 'Plus' }).count())) {
       await bouton('Plus', '.outils');
