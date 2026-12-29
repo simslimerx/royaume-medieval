@@ -234,7 +234,7 @@ describe('catalogue', () => {
   it('relie une fiche à sa famille et à son niveau', () => {
     const e = (cle: string) => entrees.find((x) => x.cle === cle)!;
     const famille = (cle: string) => familleDe(catalogue, e(cle)).map((x) => x.nom);
-    expect(famille('meuble-paillasse').slice(0, 4)).toEqual(['Paillasse', 'Lit de planches', 'Lit en bois', 'Lit sculpté']);
+    expect(famille('meuble-paillasse').slice(0, 5)).toEqual(['Paillasse', 'Grande paillasse', 'Lit de planches', 'Lit en bois', 'Lit sculpté']);
     expect(famille('toit-tuiles')[0]).toBe('Chaume');
     expect(famille('toit-tuiles').at(-1)).toBe('Ardoise et or');
     expect(famille('ouverture-vitrail')).toEqual(Object.values(FENETRES).map((f) => f.nom));

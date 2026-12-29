@@ -147,7 +147,7 @@ Les meubles de chaque niveau, avec le matériau qui fait leur rang :
 
 | Niveau | Meubles |
 |---:|---|
-| 1 | paillasse (bois), foyer (pierre), souche (bois), bougie (bois), bûche (bois), tablette (bois), seau (bois), pot de terre caché (argile), jarre de terre (argile), séchoir à herbes (bois), billot de cuisine (bois), balai et seau (bois), cruche et bols (argile) |
+| 1 | paillasse (bois), grande paillasse (bois), berceau (bois), foyer (pierre), souche (bois), bougie (bois), bûche (bois), tablette (bois), seau (bois), pot de terre caché (argile), jarre de terre (argile), séchoir à herbes (bois), billot de cuisine (bois), balai et seau (bois), cruche et bols (argile) |
 | 2 | coffre (fer), âtre en pierre (fer), tonneau (fer), banc (clous), plante en pot (argile), lit de planches (clous), table à tréteaux (clous), tabouret (bois), écritoire (clous), bassine (fer), torche (fer), bourse et coffret (clous), caisse de bois (clous), huche à pain (clous), râtelier à barres (fer), râtelier à foin (clous), rouet (clous), égouttoir à fromage (bois), moule à chandelles (fer), meule à bras (pierre), table de cuisine (clous), enclume (fer), soufflet de forge (bois) |
 | 3 | lit en bois (clous), étagère (clous), table en bois (clous), chaise (clous), lanterne (verre), baquet (fer), four à pain (briques), bureau simple (clous), cassette ferrée (fer), saloir (fer), râtelier à outils (fer), crochets de cheminée (fer), métier à tisser (clous), plan de travail à étagère (fer), vase de fleurs (argile), garde-feu de fer (fer) |
 | 4 | lit sculpté (clous), armoire (bronze), four double (briques), table cirée (clous), banc à coussins (clous), comptoir (étain), baignoire en bois (fer), chandelier (bronze), coffre à serrure (fer), garde-manger (fer), casier à vin (clous), cuve à bière (cuivre), comptoir à tiroirs (fer), trophée de chasse (clous), cage à oiseau (cuivre), chaudron de cuivre (cuivre), mortier de bronze (bronze), pichets d’étain (étain) |
@@ -331,6 +331,7 @@ Chaque famille de meubles monte du niveau 1 au niveau 9, et le prix monte à cha
 | Meuble | Niv. | Coût | Travail d’un paysan |
 |---|---:|---:|---:|
 | Paillasse | 1 | 27 | 3 jours |
+| Grande paillasse | 1 | 40 | 4 jours |
 | Lit de planches | 2 | 86 | 9 jours |
 | Lit en bois | 3 | 216 | 22 jours |
 | Lit sculpté | 4 | 403 | 40 jours |
@@ -626,6 +627,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Objet | Niv. | Recette | Coût |
 |---|---:|---|---:|
 | Paillasse | 1 | 12 bottes de paille, 3 bûches, 1,5 jour de paysan | 27 |
+| Grande paillasse | 1 | 20 bottes de paille, 5 bûches, 2 jours de paysan | 40 |
 | Lit de planches | 2 | 10 planches, 2 poignées de clous, 1 coupon de tissu, 8 bottes de paille, 2,5 jours de menuisier | 86 |
 | Lit en bois | 3 | 16 planches, 3 poignées de clous, 4 coupons de tissu, 6 toisons de laine, 1 pot de teinture, 5,5 jours de menuisier | 216 |
 | Lit sculpté | 4 | 22 planches, 4 poignées de clous, 8 coupons de tissu, 4 toisons de laine, 6 sacs de plumes, 3 pots de teinture, 11 jours de menuisier | 403 |
@@ -761,6 +763,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Cruche et bols | 1 | 2 paniers d’argile, 1 botte de paille, 0,35 jour de potier | 10 |
 | Chien | 1 | 2 paniers de légumes, 2 gerbes de blé, 2 bottes de paille, 0,1 jour d’éleveur | 12 |
 | Balai et seau | 1 | 2 bûches, 2 bottes de paille, 1 fagot d’osier, 0,4 jour de menuisier | 13 |
+| Berceau | 1 | 6 bûches, 2 bottes de paille, 1 jour de paysan | 23 |
 | Plante en pot | 2 | 2 pots en terre cuite, 1 lot de graines et plants, ½ jour de jardinier | 15 |
 | Soufflet de forge | 2 | 2 planches, 1 peau, ½ jour de paysan | 17 |
 | Râtelier à foin | 2 | 4 planches, 1 poignée de clous, ½ jour de menuisier | 21 |
