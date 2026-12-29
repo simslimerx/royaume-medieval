@@ -627,7 +627,7 @@ export class Recolte {
     // Une famille attend une réponse : elle passe devant un journalier, et reste annoncée tant qu'on ne lui a pas répondu.
     const f = liste.find((a) => a.familleId && a.ou && /^famille(_aide|_bras)?:/.test(a.id));
     // Une question de ma famille : un prénom, un métier, la lettre d'un parti. Elle mène à sa page.
-    const q = f ? undefined : liste.find((a) => a.maFamille && /^(nommer|metier|parti|invite):/.test(a.id));
+    const q = f ? undefined : liste.find((a) => a.maFamille && /^(nommer|metier|parti|invite|fin|age|adieu):/.test(a.id));
     if (q) {
       const cle = `ma-famille/${q.id}`;
       if (this.visiteur?.personneId !== cle) { this.visiteur = { personneId: cle, ou: { x: 0, y: 0 }, texte: q.phrase.replace(/ Réponds dans .*/, '').replace(/ : .*/, '') }; s.version++; }

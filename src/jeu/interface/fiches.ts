@@ -8,7 +8,7 @@ import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, etapeMaison, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, voyageDuJoueur,
-  ageAffiche, peutPlaire,
+  ageAffiche, lirePierre, peutPlaire, PIERRE,
 } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import type { Vec } from '../../rendu/contrat';
@@ -83,7 +83,7 @@ export interface LigneFiche {
   /** Ouvre un autre petit menu. */
   vers?: CibleAgir;
   /** Ouvre la page Royaume. */
-  page?: { onglet: 'Gens' | 'Commerce'; sujet?: SujetGens };
+  page?: { onglet: 'Gens' | 'Commerce' | 'Ma famille'; sujet?: SujetGens };
 }
 export interface InfoFiche {
   texte: string;
@@ -392,6 +392,13 @@ const rejoindre = (g: Gens, f = false): LigneFiche => ({ id: 'ici', nom: f ? 'La
 const pages = (id: string, nom: string, bouton: string, detail: string, page: NonNullable<LigneFiche['page']>): LigneFiche => ({ id, nom, bouton, detail, sorte: 'proposee', page });
 const enPieces = (n: number): string => `${n} pièce${n > 1 ? 's' : ''}`;
 
+/** Une pierre du souvenir : de qui elle parle, et sa page dans le livre. */
+function fichePierre(etat: EtatJeu, id: string): Fiche {
+  const a = lirePierre(etat, id);
+  if (!a) return { titre: 'Pierre du souvenir', infos: [{ texte: 'Elle attend un nom.' }], details: null, lignes: [] };
+  return { titre: a.nom, infos: [{ texte: a.phrase }, ...a.lignes.map((texte) => ({ texte }))], details: null, lignes: [{ id: 'page', nom: 'Sa page dans le livre', bouton: 'Lire', detail: 'Sa vie, et ce qu’en dit la chronique.', sorte: 'proposee', page: { onglet: 'Ma famille', sujet: { ecran: 'personne', id: a.id } } }] };
+}
+
 /** Quelqu'un d'autre : qui il est, ce qu'il fait, et ce que l'on peut lui dire. */
 function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   const g = gens(etat).find((x) => x.id === id);
@@ -555,6 +562,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     const champ = champs(etat).find((p) => p.exterieurId === x.id);
     if (champ) return ficheChamp(etat, champ);
     if (x.type === BABILLARD.type) return ficheBabillard(etat, x.id);
+    if (x.type === PIERRE && MA_FAMILLE_BRANCHEE) return fichePierre(etat, x.id);
     const basse = ficheBasseCour(etat, x, touche);
     if (basse) return basse;
     const ruche = ficheRuche(etat, x.id, touche);

@@ -137,7 +137,8 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
     lire(etat) {
       vue = lireGens(etat);
       if (voulu) {
-        const { ecran: genre, id } = voulu;
+        const { id } = voulu;
+        const genre = voulu.ecran as Exclude<SujetGens['ecran'], 'personne' | 'heritier' | 'couleurs'>;
         const x = vue?.ouvriers.find((q) => q.id === id);
         voulu = undefined;
         ecran = genre === 'avis' ? { genre, id, travaux: null, permanent: false, priorite: 2, bras: 1 } : !x ? { genre: 'liste' } : genre === 'travaux' ? { genre, id, liste: [...x.consignes], autonome: x.autonome } : genre === 'salaire' ? { genre, id, salaire: x.salaire } : { genre, id };
@@ -169,7 +170,7 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
     },
     ouvrir(sujet) {
       ecran = { genre: 'liste' };
-      voulu = sujet;
+      voulu = sujet && !['personne', 'heritier', 'couleurs'].includes(sujet.ecran) ? sujet : undefined;
     },
   };
 }

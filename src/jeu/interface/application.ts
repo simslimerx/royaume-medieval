@@ -233,6 +233,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
           rendre(z);
         });
       },
+      poser(type) {
+        fermerRoyaume();
+        s.changerOnglet('jardin');
+        s.ouvrir(null);
+        s.prendre({ genre: 'exterieur', type, modele: 0 });
+      },
       commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres },
     });
     if (!pageRoyaume.element.isConnected) racine.append(pageRoyaume.element);
@@ -527,6 +533,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   s.recolte.apprendre = () => [1, 2, 3].some((n) => !dejaVu(`royaume-conseil-tenir-${n}`));
   s.porteTouchee = () => void dejaVu('royaume-conseil-porte');
   s.garderPlan = (id) => void enregistrerPlan(id);
+  s.annoncer = (titre, texte, oui, suite) => void demander(racine, titre, texte, [{ texte: oui, valeur: 'oui', principal: true }], { obligatoire: true }).then(suite);
   s.confirmer = (titre, texte, oui, suite) => void demander(racine, titre, texte, [{ texte: 'Garder', valeur: '' }, { texte: oui, valeur: 'oui', principal: true }]).then((v) => { if (v === 'oui') suite(); });
   const emporter = (): void => {
     s.ouvrir(null);

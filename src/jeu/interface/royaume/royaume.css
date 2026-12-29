@@ -381,3 +381,12 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .chronique-r .ligne-r > p { padding-left: 12px; border-left: 2px solid var(--trait); }
 .lettre-famille { padding: 14px 16px; line-height: 1.45; }
 .lettre-famille p + p { margin-top: 9px; }
+
+.generations-r { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; font: 700 14px/1.2 var(--serif); }
+.fleche-r { width: 44px; height: 44px; font-size: 14px; color: var(--accent); }
+.fleche-r:disabled { opacity: 0.3; }
+.tete-r.parti { opacity: 0.72; }
+.ligne-r.choisi-r { margin-inline: -12px; padding-inline: 9px 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.autre-r { flex-wrap: wrap; }
+.autre-r > p { flex: 1 1 200px; }
+.autre-r .actions-r { padding: 0; }

@@ -236,7 +236,8 @@ export class Session implements EcouteurGestes {
     if (r && this.appliquer(r, false)) this.avis('Chantier abandonné.');
   }
   /** Une question avant ce qui ne s'annule pas ; posée par la page. */
-  confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
+  annoncer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_titre, _texte, _oui, suite) => suite();
+    confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
   /** La carte « Ce que je fais » du personnage est ouverte. */
   fileOuverte = false;
   /** La loupe d'un tiroir de Construire est ouverte : son champ remplace les onglets. */
