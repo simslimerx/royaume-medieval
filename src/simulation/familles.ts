@@ -110,7 +110,7 @@ export const produitDe = (f: Pick<Famille, 'metier' | 'membres' | 'caractere' | 
   // La table compte deux parents et deux enfants. Seul, il manque un gagne-pain.
   // Un artisan sans clients cultive et se loue à la journée : il gagne alors comme un paysan.
   const [champ, part] = [Math.min(produit, METIERS_FAMILLES[0]!.produit), f.compte?.clients ?? 1];
-  return Math.round((champ + (produit - champ) * part - (adultes < 2 ? GAIN.jours * GAIN.autres : 0) + (enfants - 2) * (GAIN.enfant / 2)) * (f.caractere === 'travailleur' ? 1.1 : 1));
+  return Math.round((champ + (produit - champ) * part - (adultes < 2 ? GAIN.jours * GAIN.autres : 0) + Math.max(0, adultes - 2) * GAIN.adulte + (enfants - 2) * (GAIN.enfant / 2)) * (f.caractere === 'travailleur' ? 1.1 : 1));
 };
 /** Le loyer d'une année à ce taux. Il n'est levé qu'à partir du rang de paysan libre. */
 export const loyerParAn = (f: Pick<Famille, 'metier' | 'membres' | 'caractere' | 'compte'>, taux: number = LOYER.taux): number => Math.round(produitDe(f) * taux);

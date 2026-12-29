@@ -30,6 +30,7 @@ import { rationsEnReserve, servir } from './richesse';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { trouverEntree } from './visites';
+import { tenirLesLignees } from './familles-lignees';
 import { tenirLesFins, tenirLesPierres } from './succession';
 
 /**
@@ -93,7 +94,7 @@ export function promisPossibles(m: Pick<Monde, 'sim' | 'etat'>): Promis[] {
   for (const f of m.sim.familles?.familles ?? []) if (vitIci(f)) for (const x of f.membres) {
     // Un grand enfant de la maison ; ses parents, eux, ont déjà leur vie.
     const age = annees(x.ne, pas);
-    if (x.parents?.length && va(age)) l.push({ id: x.id, nom: x.nom, sexe: x.sexe, age, metier: x.metier ?? f.metier, aime: goutDe(graine, x.id), genre: 'famille', famille: f, membre: x });
+    if (x.parents?.length && x.conjoint === undefined && va(age)) l.push({ id: x.id, nom: x.nom, sexe: x.sexe, age, metier: x.metier ?? f.metier, aime: goutDe(graine, x.id), genre: 'famille', famille: f, membre: x });
   }
   const i = m.sim.lignee?.invite;
   if (i && i.etape === 'la') l.push({ id: i.membre.id, nom: i.membre.nom, sexe: i.membre.sexe, age: annees(i.membre.ne, pas), metier: i.membre.metier ?? 'paysan', aime: i.aime, genre: 'invite', membre: i.membre });
@@ -630,6 +631,7 @@ export function tenirLignee(m: Monde): void {
   grandir(m);
   apprendreChaqueNuit(m);
   tenirLesFins(m);
+  tenirLesLignees(m);
   refaireLesChemins(m);
   regarderLeDomaine(m);
 }

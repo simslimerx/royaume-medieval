@@ -42,7 +42,8 @@ export const PARCELLE = {
 export const LOYER = { taux: 0.1, rang: 2 } as const;
 
 /** Jours ouvrés d'une année de 48 jours ; ce que rapportent les autres jours, et un enfant. */
-export const GAIN = { jours: 41, enfant: 80, autres: 10, auMetier: 0.6 } as const;
+/** `adulte` : ce que gagne par an chaque adulte au-delà de deux, quand les anciens et les jeunes vivent sous le même toit. */
+export const GAIN = { jours: 41, enfant: 80, adulte: 170, autres: 10, auMetier: 0.6 } as const;
 
 export interface MetierDeFamille {
   metier: IdMetier;

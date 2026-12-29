@@ -68,6 +68,7 @@ export interface Invite { readonly membre: Membre; readonly aime: Gout; readonly
 export type Moment = 'mariage' | 'naissance' | 'adoption' | 'aide' | 'apprend' | 'metier' | 'niveau' | 'maison' | 'puits' | 'mine' | 'four' | 'nom' | 'fete' | 'passage' | 'fin' | 'dot' | 'terre';
 /** Un grand moment. `qui` : identifiants ; `nom`, `mot`, `n` : ce qu'il faut pour l'écrire, tel que c'était ce jour-là. */
 export interface Ligne { readonly pas: number; readonly quoi: Moment; readonly qui?: readonly string[]; readonly nom?: string; readonly mot?: string; readonly n?: number }
+export interface LigneVillage { readonly pas: number; readonly quoi: 'naissance' | 'mariage' | 'fin' | 'part' | 'reprise'; readonly nom: string; readonly famille: string }
 export interface EtatLignee {
   /** « Brive » : ta maison s'appelle « Maison de Brive ». */
   readonly nom?: string;
@@ -96,6 +97,8 @@ export interface EtatLignee {
   /** Jours de suite où les petits ont manqué. */
   readonly faim?: number;
   readonly livre: readonly Ligne[];
+  /** Ce qui arrive dans les autres foyers. */
+  readonly village?: readonly LigneVillage[];
   /** Celui que tu as choisi pour prendre ta suite, ou « neveu ». */
   readonly heritier?: string;
   /** Ceux qui ont mené la maison avant toi, du premier au dernier. */
@@ -184,6 +187,7 @@ export function relireLignee(v: unknown): EtatLignee | undefined {
     ...(texte(v['heritier']) && { heritier: texte(v['heritier'])! }), ...(textes(v['generations']).length && { generations: textes(v['generations']) }), ...(anciens.length && { anciens }), ...(savoir.length && { savoir }), ...(fini(v['veuf']) && { veuf: v['veuf'] }), ...(fini(v['deuil']) && { deuil: v['deuil'] }),
     ...(estObjet(pa) && fini(pa['pas']) && texte(pa['de']) && { passage: { pas: pa['pas'], de: texte(pa['de'])!, nom: texte(pa['nom']) ?? 'L’ancien', vers: texte(pa['vers']) ?? '', ...(pa['deces'] === true && { deces: true as const }) } }), ...(estObjet(ad) && fini(ad['pas']) && texte(ad['id']) && { adieu: { pas: ad['pas'], id: texte(ad['id'])! } }),
     ...(estObjet(pi) && { pierres: Object.fromEntries(Object.entries(pi).filter((x): x is [string, string] => typeof x[1] === 'string')) }), ...(texte(v['pierreVoulue']) && { pierreVoulue: texte(v['pierreVoulue'])! }),
+    ...(Array.isArray(v['village']) && { village: liste(v['village']).flatMap((x): LigneVillage[] => (fini(x['pas']) && texte(x['nom']) && texte(x['famille']) && ['naissance', 'mariage', 'fin', 'part', 'reprise'].includes(x['quoi'] as string) ? [{ pas: x['pas'], quoi: x['quoi'] as LigneVillage['quoi'], nom: texte(x['nom'])!, famille: texte(x['famille'])! }] : [])) }),
     ...(estObjet(vu) && { vu: { niveau: fini(vu['niveau']) ? vu['niveau'] : 0, maisons: Array.isArray(vu['maisons']) ? vu['maisons'].filter((x): x is string => typeof x === 'string') : [], puits: fini(vu['puits']) ? vu['puits'] : 0, mine: vu['mine'] === true, fours: fini(vu['fours']) ? vu['fours'] : 0 } }),
   };
 }

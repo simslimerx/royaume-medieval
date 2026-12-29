@@ -24,6 +24,10 @@ export interface Membre {
   readonly parents?: readonly string[];
   /** Son métier. Absent : un enfant. */
   readonly metier?: IdMetier;
+  /** Marié sous ce toit (lot B6). */
+  readonly conjoint?: string;
+  /** Enfants qu'elle a eus en tout. */
+  readonly nes?: number;
 }
 /**
  * `arrive` : en route vers toi ; `attend` : ils attendent ta réponse ; `repart` : ils s'en vont ; `emmenage` : en route vers leur terre ou leur maison ;
@@ -172,6 +176,8 @@ export interface Famille {
   readonly compte?: CompteFamille;
   /** L'ouvrier du joueur qui la fonde : tant qu'il attend la réponse, il travaille encore, et on ne le montre pas deux fois. */
   readonly fondateur?: string;
+  /** Le dernier numéro donné à quelqu'un de cette famille : un identifiant ne sert qu'une fois. */
+  readonly derniers?: number;
 }
 /** Une maison laissée. Le joueur a un an pour la racheter à moitié prix ; ensuite une autre famille peut la prendre. */
 export interface MaisonLaissee {
@@ -286,7 +292,7 @@ function membreLu(b: Brut): Membre[] {
   const [id, nom, metier] = [texte(b['id']), texte(b['nom']), metierLu(b['metier'])];
   if (!id || !nom || !fini(b['ne'])) return [];
   const parents = Array.isArray(b['parents']) ? b['parents'].filter((x): x is string => typeof x === 'string') : [];
-  return [{ id, nom, sexe: b['sexe'] === 'femme' ? 'femme' : 'homme', ne: b['ne'], ...(parents.length && { parents }), ...(metier && { metier }) }];
+  return [{ id, nom, sexe: b['sexe'] === 'femme' ? 'femme' : 'homme', ne: b['ne'], ...(parents.length && { parents }), ...(metier && { metier }), ...(texte(b['conjoint']) && { conjoint: b['conjoint'] as string }), ...(fini(b['nes']) && { nes: b['nes'] }) }];
 }
 function terreLue(v: unknown): TerreFamille | null {
   if (!estObjet(v) || !['loue', 'vendue', 'maison'].includes(v['facon'] as string)) return null;
@@ -379,7 +385,7 @@ function familleLue(b: Brut): Famille | null {
       meubles: liste(b['meubles']).filter(estPose) as unknown as MeublePose[], exterieurs: liste(b['exterieurs']).filter(estPose) as unknown as ExterieurPose[], traces: liste(b['traces']).filter(estTrace) as unknown as TracePose[],
       chantier: chantierLu(c),
     }),
-    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }),
+    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }), ...(fini(b['derniers']) && { derniers: b['derniers'] }),
   };
 }
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */

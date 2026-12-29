@@ -127,3 +127,16 @@ export const SUCCESSION = {
   /** Jours avant de pouvoir se remarier. */
   veuvage: 48,
 } as const;
+
+/** Les autres foyers (lot B6). */
+export const VILLAGEOIS = {
+  /** Âge où l'on prend le métier de la maison ; où l'on peut se marier, et où c'est sûr ; une chance par an d'ici là. */
+  metier: 16, mariage: 20, auPlusTard: 25, chance: 0.4,
+  /** Un chef de famille plus vieux laisse la maison à l'aîné marié. */
+  reprise: 60,
+  mere: [18, 42], enfants: 3, ecart: 2, naissance: 0.5,
+  /** Personnes sous un toit, et dans tout le pays, au plus : au-delà, on ne naît plus. */
+  auPlus: 8, pays: 300,
+  /** Lignes que garde la chronique du village, et au-delà de combien par saison on les regroupe. */
+  lignes: 400, parSaison: 3,
+} as const;

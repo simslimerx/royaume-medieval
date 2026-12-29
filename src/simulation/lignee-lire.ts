@@ -10,7 +10,7 @@ import { apparence, paliers } from './dessin';
 import { ancienDeLaPierre, heritierDe, pretendants, refusPasser } from './succession';
 import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS } from './donnees/familles';
-import { AGES_VIE, COUR, FIN, METIERS_ENFANT, NOCES, NOMS_MAISON, SUCCESSION } from './donnees/lignee';
+import { AGES_VIE, COUR, FIN, METIERS_ENFANT, NOCES, NOMS_MAISON, SUCCESSION, VILLAGEOIS } from './donnees/lignee';
 import { NIVEAUX_RICHESSE, RANGS } from './donnees/richesse';
 import { metierPour } from './embauche';
 import type { Sexe } from './familles-etat';
@@ -19,7 +19,7 @@ import { gens, lire } from './lecture';
 import {
   Il, NAISSANCE_ANNONCEE, type Promis, barreDe, cadeauPour, il, invitesDeLaNoce, ligneeDe, maitreDe, mereDe, partiDeLAnnee, prenomAuHasard, promisPossibles, refusAdopter, refusDemande, refusPromenade, refusSouhait,
 } from './lignee';
-import { type Ancien, type Ligne, familleFondee } from './lignee-etat';
+import { type Ancien, type Ligne, type LigneVillage, familleFondee } from './lignee-etat';
 import { apparenceEnfant } from './maisonnee-vie';
 import { MINUTES_JOUR, type Monde, parEtat } from './monde';
 
@@ -278,6 +278,31 @@ function dire(l: Ligne, mene: string | null): string {
     case 'terre': return `${nom} s’établit sur sa terre.`;
   }
 }
+const SAISONS_DITES = ['ce printemps', 'cet été', 'cet automne', 'cet hiver'] as const;
+const NOMBRES = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix'] as const;
+function direVillage(x: LigneVillage): string {
+  switch (x.quoi) {
+    case 'naissance': return `Naissance de ${x.nom}, chez les ${x.famille}.`;
+    case 'mariage': return `Noces chez les ${x.famille} : ${x.nom}.`;
+    case 'fin': return `${x.nom} s’éteint paisiblement, chez les ${x.famille}.`;
+    case 'part': return `${x.nom} quitte les ${x.famille} pour se marier.`;
+    case 'reprise': return `${x.nom} reprend la maison des ${x.famille}.`;
+  }
+}
+/** Trois lignes par saison au plus ; au-delà, « Trois naissances ce printemps. » */
+function regrouper(l: readonly LigneVillage[], jourDe: (pas: number) => number): { pas: number; texte: string }[] {
+  const par = new Map<number, LigneVillage[]>();
+  for (const x of l) { const k = Math.floor(jourDe(x.pas) / (JOURS_ANNEE / 4)); par.set(k, [...(par.get(k) ?? []), x]); }
+  return [...par.entries()].flatMap(([k, siens]) => {
+    if (siens.length <= VILLAGEOIS.parSaison) return siens.map((x) => ({ pas: x.pas, texte: direVillage(x) }));
+    return (['naissance', 'mariage', 'fin', 'part', 'reprise'] as const).flatMap((quoi) => {
+      const q = siens.filter((x) => x.quoi === quoi);
+      if (q.length < 2) return q.map((x) => ({ pas: x.pas, texte: direVillage(x) }));
+      const mots = { naissance: 'naissances', mariage: 'noces', fin: 'fins de vie paisibles', part: 'départs pour se marier', reprise: 'maisons reprises' }[quoi];
+      return [{ pas: q[0]!.pas, texte: `${NOMBRES[q.length] ?? q.length} ${mots} ${SAISONS_DITES[k % 4]} : ${q.map((x) => x.nom).join(', ')}.` }];
+    });
+  });
+}
 /**
  * Ce que l'on sait des débuts, retrouvé dans l'état (lettres, contrats, terres) : rien n'est écrit, rien n'est inventé. Puis le livre, tenu depuis le jour
  * où la famille est fondée.
@@ -304,6 +329,7 @@ export const lireChronique = parEtat((recu: EtatJeu): VueChronique | null => {
   for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, texte: dire(x, mene(x.pas)), qui: x.qui ?? [] });
   for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ pas: f.terre.depuis, texte: `Les ${f.nom} s’installent : ${METIERS[f.metier].nom}.` });
   for (const x of s.familles?.laissees ?? []) v.push({ pas: x.depuis, texte: `Les ${x.de} s’en vont. Leur maison reste vide.` });
+  v.push(...regrouper(s.lignee?.village ?? [], jourDe));
   const ranger = (t: typeof l): LigneChronique[] => t.sort((a, b) => a.pas - b.pas).map((x) => { const j = jourDe(x.pas); return { an: Math.floor(j / JOURS_ANNEE) + 1, jour: (j % JOURS_ANNEE) + 1, texte: x.texte, qui: x.qui ?? [] }; });
   return { maison: ranger(l), village: ranger(v) };
 });

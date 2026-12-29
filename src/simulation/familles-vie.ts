@@ -222,6 +222,9 @@ function journeeChezSoi(f: Famille, i: number, jour: number, age: number): Momen
   const four: Moment[] = i === (seul ? 0 : 1) && (jour + f.numero) % 2 === 1 ? [{ a: 9.4 * H + d, ou: `four:${i}`, pose: 'cuisiner', dit: 'Cuit son pain au four de tous', porte: 'panier', sinon: 25 }] : [];
   // Une fois tous les six jours, elle fait ses courses chez un voisin, ou chez toi.
   const courses: Moment[] = i === (seul ? 0 : 1) && f.compte ? [{ a: 9.9 * H + d, ou: `courses:${i}`, pose: 'parler', dit: 'Fait ses courses', porte: 'panier', sinon: 12 }] : [];
+  // Un nourrisson reste au chaud ; un ancien garde le feu, et prend le soleil devant la porte.
+  if (age < 3) return [{ a: 0, ou: `lit:${i}`, pose: 'dormir', dit: 'Dort dans ses langes' }];
+  if (i > 1 && age >= AGES.vieux) return [lit, { a: 6.5 * H + d, ou: feu, pose: 'chauffer', dit: 'Garde le feu' }, { a: 9 * H + d, ou: `jeu:${i}`, pose: 'assis_sol', dit: 'Prend le soleil' }, repas(12), { a: 13.5 * H + d, ou: `jeu2:${i}`, pose: 'assis_sol', dit: 'Regarde jouer les petits' }, { a: 16.5 * H + d, ou: feu, pose: 'chauffer', dit: 'Garde le feu' }, repas(19), coucher(20.5)];
   if (repos) return estAdulte(m)
     ? [lit, { a: 6.5 * H + d, ou: feu, pose: 'chauffer', dit: 'Se chauffe près du feu' }, { a: 8.5 * H + d, ou: `balade:${i}`, pose: 'parler', dit: 'Se promène', sinon: 20 }, ...loyer, { a: 11.3 * H, ou: 'seuil', pose: 'attendre', dit: 'Prend l’air devant sa porte' }, repas(12), { a: 13.5 * H + d, ou: `chezToi:${i}`, pose: 'parler', dit: 'Vient aux nouvelles', sinon: 30 }, { a: 17.5 * H, ou: `jeu:${i}`, pose: 'assis_sol', dit: 'Se repose' }, repas(19.3), coucher(21)]
     : [lit, { a: 7.5 * H + d, ou: feu, pose: 'manger_debout', dit: 'Mange' }, { a: 9 * H + d, ou: `jeu:${i}`, pose: 'jouer', dit: 'Joue' }, repas(12), { a: 13 * H + d, ou: `jeu2:${i}`, pose: 'jouer', dit: 'Joue' }, repas(19.3), coucher(20.3)];
@@ -411,13 +414,13 @@ const tenues = new Map<string, Apparence>();
 /** Même personne, même objet : le dessin s'en sert pour la reconnaître. */
 export function apparenceDuMembre(f: Pick<Famille, 'id' | 'bourse' | 'meubles' | 'compte'>, m: Membre, pas: number): Apparence {
   const age = ageDe(m, pas);
-  const palier = age < AGES.ado ? 'enfant' : age < AGES.adulte ? 'adolescent' : age < AGES.vieux ? 'adulte' : 'vieillard';
+  const palier = age < 3 ? 'nourrisson' : age < 8 ? 'petit' : age < AGES.ado ? 'enfant' : age < AGES.adulte ? 'adolescent' : age < 50 ? 'adulte' : age < AGES.vieux ? 'grisonnant' : 'vieillard';
   const niveau = aisance(f);
   const cle = `${m.id}/${m.nom}/${m.sexe}/${m.metier ?? ''}/${palier}/${niveau}`;
   const connue = tenues.get(cle);
   if (connue) return connue;
   if (tenues.size > 2000) tenues.clear();
-  const role: Role = palier === 'enfant' ? 'enfant' : (m.metier && ROLES[m.metier]?.[m.sexe === 'femme' ? 1 : 0]) ?? (m.sexe === 'femme' ? 'paysanne' : 'paysan');
+  const role: Role = age < AGES.ado ? 'enfant' : (m.metier && ROLES[m.metier]?.[m.sexe === 'femme' ? 1 : 0]) ?? (m.sexe === 'femme' ? 'paysanne' : 'paysan');
   const a: Apparence = { graine: graineTexte(`${m.id}/${m.nom}`), role, sexe: m.sexe, age: palier, ...(!m.metier || palier === 'adolescent' ? { civil: true, niveau } : { niveau }) };
   tenues.set(cle, a);
   return a;
