@@ -4873,13 +4873,11 @@ async function apparence(vue) {
     if (!o.ordi && quel === 'jour') {
       const actif = () => page.locator('.royaume .onglets [aria-pressed="true"]').innerText();
       const [l, h2] = [page.viewportSize().width, page.viewportSize().height];
-      // Trop lent, ce n'est plus un glissé : une machine chargée a droit à plusieurs essais.
-      for (let k = 0; k < 4 && (await actif()).trim() !== 'Mon rang'; k++) await t.effleurer({ x: l * 0.7, y: h2 / 2 }, { x: l * 0.25, y: h2 / 2 + 6 });
-      verifier((await actif()).trim() === 'Mon rang', `glisser de côté change de rubrique (${await actif()})`);
+      // Une seule page dans cette rubrique : glisser n'en sort pas. Entre les écrans d'une rubrique : l'essai « rangs ».
+      await t.effleurer({ x: l * 0.7, y: h2 / 2 }, { x: l * 0.25, y: h2 / 2 + 6 });
+      verifier((await actif()).trim() === 'Aujourd’hui', `glisser de côté ne change pas de rubrique (${await actif()})`);
       await t.glisser([{ x: l / 2, y: h2 * 0.7 }, { x: l / 2 + 10, y: h2 * 0.35 }]);
-      verifier((await actif()).trim() === 'Mon rang', 'de bas en haut, la page défile');
-      for (let k = 0; k < 4 && (await actif()).trim() !== 'Aujourd’hui'; k++) await t.effleurer({ x: l * 0.25, y: h2 / 2 }, { x: l * 0.7, y: h2 / 2 });
-      verifier((await actif()).trim() === 'Aujourd’hui', 'et retour');
+      verifier((await actif()).trim() === 'Aujourd’hui', 'de bas en haut, la page défile');
     }
     await page.locator('.royaume .retour').click();
     await o.attendre(300);
@@ -5171,6 +5169,51 @@ async function soif(vue) {
   console.log(`La soif et les métiers se voient et se commandent (${vue}).`);
 }
 
+/** Les écrans d'une rubrique : en bas sous le pouce (en haut sur ordinateur), et l'on passe de l'un à l'autre en glissant, ou avec les flèches. On part de « Mon rang » et l'on y revient. */
+async function tournerLesPages(o) {
+  const { page, lire, t } = o;
+  const royaume = page.locator('.royaume');
+  const ouvert = async () => (await royaume.locator('.ecrans-r [aria-selected="true"]').innerText()).trim();
+  const places = await lire(() => { const de = (x) => { const b = document.querySelector(`.royaume > ${x}`).getBoundingClientRect(); return { y: Math.round(b.y), bas: Math.round(b.bottom) }; }; return { ecrans: de('.ecrans-r'), contenu: de('.contenu'), rubriques: de('.onglets'), h: innerHeight, petits: [...document.querySelectorAll('.royaume .ecrans-r button')].filter((b) => b.offsetHeight < 44 || b.offsetWidth < 44 || b.scrollWidth > b.clientWidth || b.getClientRects().length !== 1).map((b) => b.textContent) }; });
+  const { width: l, height: h } = page.viewportSize();
+  verifier(!places.petits.length, `les onglets se touchent et se lisent (${places.petits})`);
+  verifier(o.ordi ? places.ecrans.bas <= places.contenu.y : places.ecrans.y >= places.contenu.bas - 1 && places.ecrans.bas === (l < h ? places.rubriques.y : h), `les onglets sont à leur place (${JSON.stringify(places)})`);
+  if (o.ordi) {
+    for (const [touche, attendu] of [['ArrowLeft', 'Rang'], ['ArrowRight', 'Échelle'], ['ArrowRight', 'Échelle'], ['ArrowLeft', 'Rang']]) {
+      await page.keyboard.press(touche);
+      await o.attendre(350);
+      verifier((await ouvert()) === attendu, `${touche} : ${attendu} (${await ouvert()})`);
+    }
+    return;
+  }
+  const y = h * 0.45;
+  const [gauche, droite] = [{ x: l * 0.2, y }, { x: l * 0.65, y: y + 5 }];
+  const hauteur = () => lire(() => Math.round(document.querySelector('.royaume .contenu').scrollTop));
+  // Le doigt encore posé, la page l'a suivi.
+  const decale = () => lire(() => new DOMMatrix(getComputedStyle(document.querySelector('.royaume .contenu > *')).transform).e);
+  let suivi = 0;
+  // Trop de moments sans image, et le geste peut se perdre : une machine chargée a droit à plusieurs essais.
+  const tourner = async (a, b, attendu) => { for (let k = 0; k < 4 && (await ouvert()) !== attendu; k++) await t.glisser([a, b], async () => { suivi = await decale(); }); await o.attendre(300); verifier((await ouvert()) === attendu, `glisser mène à ${attendu} (${await ouvert()})`); };
+  await t.glisser([{ x: l / 2, y: h * 0.6 }, { x: l / 2 + 12, y: h * 0.3 }]);
+  await o.attendre(500);
+  const la = await hauteur();
+  verifier((await ouvert()) === 'Rang' && la > 20, `de bas en haut, la page défile et l’onglet reste (${await ouvert()}, ${la})`);
+  await tourner(droite, gauche, 'Échelle');
+  verifier(suivi < -40, `la page suit le doigt (${suivi})`);
+  verifier(/Journalier/.test(await royaume.locator('.contenu').innerText()), 'et montre l’échelle');
+  await t.glisser([droite, gauche]);
+  await o.attendre(300);
+  verifier((await ouvert()) === 'Échelle' && (await decale()) === 0, 'au bout, la page bute et revient');
+  await t.glisser([{ x: 10, y }, { x: l * 0.6, y }]);
+  verifier((await ouvert()) === 'Échelle', 'le bord de l’écran reste au geste « retour »');
+  await tourner(gauche, droite, 'Rang');
+  verifier(Math.abs((await hauteur()) - la) < 2, `chaque onglet garde sa hauteur (${la}, ${await hauteur()})`);
+  await t.glisser([gauche, droite]);
+  verifier((await ouvert()) === 'Rang' && (await royaume.locator('.onglets [aria-pressed="true"]').innerText()).trim() === 'Mon rang', 'on ne change pas de rubrique');
+  verifier((await royaume.locator('.contenu > *').count()) === 1, 'l’ancien écran est parti');
+  await lire(() => { document.querySelector('.royaume .contenu').scrollTop = 0; });
+}
+
 /** La page Royaume en cinq rubriques : le rang, l'avoir, l'échelle, la lettre du seigneur, la fête, et ce qui reste gris (`#allume=niveaux,metiers`). */
 async function rangs(vue) {
   const o = await paysNeuf(vue, 'rangs');
@@ -5197,8 +5240,9 @@ async function rangs(vue) {
   verifier(/Quêteux Gens de peu Niveau 1 sur 30[\s\S]*Encore [\d ]+ pièces pour être Vagabond/.test(await texte()), `un pays neuf (${await texte()})`);
   await photo('neuf');
   const avant = await texte();
-  for (const nom of ['Estime et réputation', 'Chronique', 'Vassaux']) await royaume.locator('.contenu button', { hasText: nom }).evaluate((b) => { b.scrollIntoView({ block: 'center' }); const c = b.getBoundingClientRect(); document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2).click(); });
+  for (const nom of ['Estime et réputation', 'Chronique', 'Vassaux']) await royaume.locator('.contenu button, .ecrans-r button', { hasText: nom }).evaluate((b) => { b.scrollIntoView({ block: 'center' }); const c = b.getBoundingClientRect(); document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2).click(); });
   verifier((await texte()).slice(60) === avant.slice(60), 'ce qui est gris ne répond pas');
+  await tournerLesPages(o);
   await cle('rang/avoir/terres');
   verifier(/Ta terre du départ : 1 600 m²/.test(await texte()), 'une famille de l’avoir s’ouvre');
   await photo('avoir');
