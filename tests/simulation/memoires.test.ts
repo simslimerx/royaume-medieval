@@ -206,12 +206,13 @@ describe('ce qui change se voit tout de suite', () => {
     for (const [r, q, x, y] of [['fruits', 6, 28, 18], ['legumes', 9, 30, 26], ['ble', 20, 34, 24], ['pain', 60, 18, 14]] as const) e = donner(e, r, q, ici(x, y));
     e = ok(S.reglerEntrepot(ok(S.reglerEntrepot(e, halle, 'bois', 40)).etat, `objet/${d.grenier}`, 'ble', 15)).etat;
     verifier(e, 'réglé');
-    const plus = ok(S.reglerEntrepot(e, halle, 'planches', 20)).etat;
+    const plus = ok(S.limiterEntrepot(ok(S.prioriteEntrepot(ok(S.reglerEntrepot(e, halle, 'planches', 20)).etat, halle, 3)).etat, halle, 'bois', 45)).etat;
     verifier(plus, 'une quantité de plus');
     expect(S.lireEntrepot(plus, halle)!.lignes).toHaveLength(2);
     expect(S.lireEntrepot(e, halle)!.lignes).toHaveLength(1);
     verifier(ok(M.poserExterieur(e, { type: 'bucher', point: ici(32, 14) })).etat, 'un bûcher en chantier : son bois est promis', 30);
     for (let k = 0; k < 24; k++) { e = S.avancer(e, 1.1); verifier(e, `après ${k + 1} tours`, 3); }
+    verifier(ok(S.limiterEntrepot(e, halle, 'bois', 8)).etat, 'un trop-plein à porter ailleurs', 40);
     verifier(ok(S.reglerEntrepot(e, halle, 'bois', 0)).etat, 'plus réglé');
     verifier(ok(M.supprimerExterieur(e, d.buchers[0]!)).etat, 'un bûcher de moins', 30);
   });

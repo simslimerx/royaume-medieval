@@ -4,6 +4,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type Domaine, domaine, engagerA, epandre, garnir, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { cranMoins, cranPlus, direTenues, premierCran } from '../../src/jeu/interface/entrepots';
+import { Ecartees } from '../../src/jeu/interface/ecartees';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { lireFile, oublierOrdre } from '../../src/jeu/interface/file';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
@@ -61,6 +62,23 @@ describe('le petit menu d’Agir', () => {
   });
 });
 
+describe('l’alerte', () => {
+  it('reste affichée tant qu’elle dure ; écartée, elle se lit encore dans Royaume, Aujourd’hui, et mène au lieu', () => {
+    const e = S.avancer(ok(S.reglerEntrepot(depart(), HALLE(), 'bois', 40)), 26);
+    const [a] = S.alertes(e).filter((x) => x.id === 'entrepots');
+    const ecartees = new Ecartees();
+    ecartees.ecarter(a!, e.simulation!.pas);
+    const apres = S.avancer(e, 24);
+    ecartees.suivre(S.alertes(apres), apres.simulation!.pas);
+    expect(ecartees.a('entrepots')).toBe(true);
+    const p = ouvrir(e);
+    p.page.ouvrir(e, 'Aujourd’hui');
+    expect(p.texte()).toContain(a!.phrase.replace(/ :/g, '\u00a0:').slice(0, 5));
+    p.contenu().tous().find((x) => x.dataset['cle'] === 'manque/entrepots')!.click();
+    expect(p.texte()).toContain('Halle : quantités à garder');
+  });
+});
+
 describe('la page', () => {
   it('une pastille par lieu, et l’écran s’ouvre d’un toucher', () => {
     const p = ouvrir(ok(S.reglerEntrepot(depart(), HALLE(), 'bois', 40)));
@@ -109,6 +127,36 @@ describe('la page', () => {
     e = S.avancer(e, 3 / 60);
     expect(ouvrir(e, HALLE()).texte()).toContain('Colin en apporte 4.');
     expect(ouvrir(e).texte()).toContain('Colin vient le chercher.');
+  });
+  it('« Au plus » se déplie, se baisse au cran, et s’enlève', () => {
+    const p = ouvrir(ok(S.reglerEntrepot(garnir(depart(), D.buchers[0]!, 'bois', 30), HALLE(), 'bois', 20)), HALLE());
+    const max = (): number | undefined => p.etat().simulation!.entrepots![0]!.regles.bois!.max;
+    expect(p.texte()).toContain('Au plus : sans limite');
+    expect(() => p.bouton('moins/max/bois')).toThrow();
+    p.toucher('plafond/bois');
+    p.toucher('moins/max/bois');
+    expect(max()).toBe(60);
+    p.toucher('moins/max/bois');
+    p.toucher('moins/max/bois');
+    p.toucher('moins/max/bois');
+    expect(max()).toBe(10);
+    // Il ramène la quantité à garder avec lui, et l'écran dit ce qui est de trop.
+    expect(p.texte()).toContain('30 sur 10 à garder, 10 au plus');
+    expect(p.texte()).toContain('Il y en a 20 de trop');
+    p.toucher('sans/bois');
+    expect([max(), regle(p.etat())]).toEqual([undefined, 10]);
+  });
+  it('« En premier », et la pastille du lieu le dit', () => {
+    const p = ouvrir(depart(), HALLE());
+    expect(() => p.bouton('priorite/3')).toThrow();
+    p.toucher('plus/bois');
+    p.toucher('priorite/3');
+    expect(p.etat().simulation!.entrepots![0]!.priorite).toBe(3);
+    p.page.reculer();
+    expect(p.texte()).toContain('En premier. 0 quantité sur 1 tenue');
+    p.toucher(HALLE());
+    p.toucher('priorite/2');
+    expect(p.etat().simulation!.entrepots![0]!.priorite).toBeUndefined();
   });
   it('un lieu disparu ramène à la page', () => {
     const p = ouvrir(depart(), 'maison/inconnue');

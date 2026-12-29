@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../contrat';
 import type { LigneFiche } from './fiches';
-import { ENTREPOTS, type VueEntrepot, lireEntrepots } from './lectures';
+import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, lireEntrepots } from './lectures';
 
 /** Les quantités à garder, côté écran : les crans des boutons, les mots, et la ligne du petit menu. Sans DOM ; la page est `royaume/entrepots.ts`. */
 
@@ -15,6 +15,13 @@ export const premierCran = (quantite: number, max: number): number => Math.min(m
 export const direTenues = (v: Pick<VueEntrepot, 'reglees' | 'tenues'>): string =>
   !v.reglees ? 'Rien de réglé' : v.tenues === v.reglees ? (v.reglees > 1 ? `${v.reglees} quantités tenues` : 'La quantité est tenue') : `${v.tenues} quantité${v.tenues > 1 ? 's' : ''} sur ${v.reglees} tenue${v.tenues > 1 ? 's' : ''}`;
 
+/** « En premier. 3 quantités sur 4 tenues » : la pastille d'un lieu. */
+export const direLieu = (v: Pick<VueEntrepot, 'reglees' | 'tenues' | 'priorite'>): string => `${v.reglees && v.priorite !== 2 ? `${v.priorite === 3 ? 'En premier' : 'En dernier'}. ` : ''}${direTenues(v)}`;
+/** « 34 sur 60 à garder, 80 au plus », « 12 ici, 20 au plus », « 5 ici, à porter ailleurs ». */
+export const direLigne = (l: Pick<LigneEntrepot, 'quantite' | 'garder' | 'max'>, nombre: (n: number) => string): string => {
+  const la = nombre(Math.floor(l.quantite + 1e-6));
+  return `${l.garder ? `${la} sur ${nombre(l.garder)} à garder` : `${la} ici`}${l.max === undefined ? '' : l.max ? `, ${nombre(l.max)} au plus` : ', à ranger ailleurs'}`;
+};
 /** Le lieu où l'on range ici : ce bâtiment, celui de ce meuble, ou ce meuble seul. */
 export function lieuTouche(etat: EtatJeu, c: { maisonId: string } | { stockId: string }, lieuDe: (etat: EtatJeu, stockId: string) => { cle: string } | undefined): VueEntrepot | undefined {
   const cle = 'maisonId' in c ? `maison/${c.maisonId}` : lieuDe(etat, c.stockId)?.cle;

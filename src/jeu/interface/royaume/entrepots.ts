@@ -1,9 +1,9 @@
 import type { EtatJeu } from '../../contrat';
 import type { IdRessource } from '../../../donnees/ressources';
-import { bouton, h } from '../dom';
-import { cranMoins, cranPlus, direTenues, premierCran } from '../entrepots';
+import { bouton, h, presser } from '../dom';
+import { cranMoins, cranPlus, direLieu, direLigne, direTenues, premierCran } from '../entrepots';
 import { icone } from '../icones';
-import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueEntrepot, garderAujourdhui, lireEntrepot, lireEntrepots, ordonner, reglerEntrepot } from '../lectures';
+import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
 /** Royaume, Biens, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
@@ -20,7 +20,9 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   let fiche: FicheEntrepot | null = null;
   let cle: string | null = null;
   let [tous, ajouter] = [false, false];
-  const ouvrirLieu = (c: string | null): void => { [cle, ajouter] = [c, false]; fiche = c && dernier ? lireEntrepot(dernier, c) : null; o.peindre(); };
+  /** Les « au plus » dépliés. */
+  let plafonds = new Set<IdRessource>();
+  const ouvrirLieu = (c: string | null): void => { [cle, ajouter, plafonds] = [c, false, new Set()]; fiche = c && dernier ? lireEntrepot(dernier, c) : null; o.peindre(); };
   let dernier: EtatJeu | null = null;
   const bout = (id: string, classe: string, texte: string, faire: () => void, inactif = false): HTMLButtonElement => {
     const b = bouton(classe, faire, texte);
@@ -31,9 +33,9 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
 
   // ── Dans la page Réserves
   const pastille = (l: VueEntrepot): HTMLElement => {
-    const b = bouton('ligne-r lieu-r', () => ouvrirLieu(l.cle), icone(l.maisonId === undefined ? 'reserve' : 'maison'), h('span', 'texte-r', h('b', '', l.nom), h('span', 'doux', direTenues(l))), h('span', `etat-r ${!l.reglees ? '' : l.tenues === l.reglees ? 'bien' : 'gene'}`, l.reglees ? `${l.tenues}/${l.reglees}` : 'Régler'), icone('retour'));
+    const b = bouton('ligne-r lieu-r', () => ouvrirLieu(l.cle), icone(l.maisonId === undefined ? 'reserve' : 'maison'), h('span', 'texte-r', h('b', '', l.nom), h('span', 'doux', direLieu(l))), h('span', `etat-r ${!l.reglees ? '' : l.tenues === l.reglees ? 'bien' : 'gene'}`, l.reglees ? `${l.tenues}/${l.reglees}` : 'Régler'), icone('retour'));
     b.dataset.cle = `entrepot/${l.cle}`;
-    b.setAttribute('aria-label', `${l.nom} : ${direTenues(l)}. Quantités à garder`);
+    b.setAttribute('aria-label', `${l.nom} : ${direLieu(l)}. Quantités à garder`);
     return b;
   };
   function section(): HTMLElement | null {
@@ -48,13 +50,47 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   // ── Un lieu
   /** La barre va jusqu'à la place qu'il y a ; le repère est la quantité voulue. */
   function barre(l: LigneEntrepot): HTMLElement {
-    const max = Math.max(1, l.auPlus, l.quantite, l.garder);
-    const [plein, repere] = [h('i', ''), h('em', '')];
+    const max = Math.max(1, l.auPlus, l.quantite, l.garder, l.max ?? 0);
+    const plein = h('i', '');
+    const repere = (n: number, classe: string): HTMLElement => { const e = h('em', classe); e.style.left = `${Math.min(100, (n / max) * 100)}%`; return e; };
     plein.style.width = `${Math.min(100, (l.quantite / max) * 100)}%`;
-    repere.style.left = `${Math.min(100, (l.garder / max) * 100)}%`;
-    return h('span', `jauge-r garder-r${l.tenue ? '' : ' gene'}`, plein, repere);
+    return h('span', `jauge-r garder-r${l.tenue ? '' : ' gene'}`, plein, l.garder ? repere(l.garder, '') : null, l.max !== undefined && l.max !== l.garder ? repere(l.max, 'max-r') : null);
   }
   const regler = (l: FicheEntrepot, r: IdRessource, n: number): void => void o.agir((e) => reglerEntrepot(e, l.cle, r, n));
+  const limiter = (f: FicheEntrepot, r: IdRessource, n: number | null): void => void o.agir((e) => limiterEntrepot(e, f.cle, r, n));
+  /** « Au plus », replié : la plupart du temps, on n'en a pas besoin. */
+  function plafond(f: FicheEntrepot, l: LigneEntrepot): HTMLElement | null {
+    const ouvert = plafonds.has(l.ressource);
+    if (!o.peutAgir && l.max === undefined) return null;
+    const titre = l.max === undefined ? 'Au plus : sans limite' : l.max ? `Au plus : ${nombre(l.max)}` : 'Au plus : rien de cela ici';
+    if (!o.peutAgir) return h('p', 'doux raison-r', titre);
+    const b = bout(`plafond/${l.ressource}`, 'lien-r plafond-r', titre, () => { if (!plafonds.delete(l.ressource)) plafonds.add(l.ressource); o.peindre(); });
+    b.setAttribute('aria-expanded', String(ouvert));
+    if (!ouvert) return b;
+    const n = l.max ?? l.plafond;
+    const pas = (v: number, signe: string, dit: string, inactif: boolean): HTMLButtonElement => { const x = bout(`${dit}/max/${l.ressource}`, '', signe, () => limiter(f, l.ressource, v), inactif); x.setAttribute('aria-label', `${l.nom}, au plus : ${dit}`); return x; };
+    const champ = h('input');
+    Object.assign(champ, { type: 'text', inputMode: 'numeric', value: l.max === undefined ? '' : String(l.max), placeholder: '∞', autocomplete: 'off' });
+    champ.dataset.cle = `entrepot/champ/max/${l.ressource}`;
+    champ.setAttribute('aria-label', `${l.nom}, au plus`);
+    champ.addEventListener('focus', () => champ.select());
+    champ.addEventListener('change', () => { const v = parseInt(champ.value, 10); if (Number.isFinite(v) || !champ.value.trim()) limiter(f, l.ressource, Number.isFinite(v) ? Math.max(0, v) : null); else champ.value = l.max === undefined ? '' : String(l.max); });
+    champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
+    return h('div', '', b, h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(n), '−', 'moins', n <= 0), champ, pas(cranPlus(n, l.plafond), '+', 'plus', l.max === undefined)),
+      l.max === undefined ? h('span', 'doux', 'Au-delà, on range ailleurs.') : bout(`sans/${l.ressource}`, 'plat-r', 'Sans limite', () => limiter(f, l.ressource, null))));
+  }
+  /** Quel lieu passe d'abord, quand tout manque. */
+  function priorite(f: FicheEntrepot): HTMLElement | null {
+    if (f.id === undefined || !o.peutAgir) return null;
+    const s = h('div', 'segments choix-r', ...([[1, 'En dernier'], [2, 'Normal'], [3, 'En premier']] as const).map(([v, texte]) => {
+      const b = bout(`priorite/${v}`, '', texte, () => void o.agir((e) => prioriteEntrepot(e, f.cle, v)));
+      presser(b, v === f.priorite);
+      return b;
+    }));
+    s.setAttribute('role', 'group');
+    s.setAttribute('aria-label', 'Remplir ce lieu');
+    return h('div', 'champ-r', h('h3', '', 'Remplir ce lieu'), s);
+  }
   function ligne(f: FicheEntrepot, l: LigneEntrepot): HTMLElement {
     const max = Math.max(l.auPlus, l.garder);
     const pas = (n: number, signe: string, dit: string): HTMLButtonElement => { const b = bout(`${dit}/${l.ressource}`, '', signe, () => regler(f, l.ressource, n), n === l.garder); b.setAttribute('aria-label', `${l.nom} : ${dit}`); return b; };
@@ -71,9 +107,10 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     curseur.setAttribute('aria-label', `${l.nom} à garder, de 0 à ${max}`);
     curseur.addEventListener('input', () => { champ.value = curseur.value; });
     curseur.addEventListener('change', () => regler(f, l.ressource, Number(curseur.value)));
-    return h('article', 'quantite-r', h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', `${nombre(Math.floor(l.quantite + 1e-6))} sur ${nombre(l.garder)} à garder`)), barre(l))),
+    return h('article', 'quantite-r', h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', direLigne(l, nombre))), barre(l))),
       o.peutAgir ? h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(l.garder), '−', 'moins'), champ, pas(cranPlus(l.garder, max), '+', 'plus')), curseur) : null,
-      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, l.phrase) : null);
+      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, l.phrase) : null,
+      plafond(f, l));
   }
   function ajout(f: FicheEntrepot): HTMLElement | null {
     if (!o.peutAgir || !f.autres.length) return null;
@@ -97,14 +134,14 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     retour.dataset.cle = 'retour-reserves';
     const pris = h('i', '');
     pris.style.width = `${Math.min(100, (f.occupe / Math.max(1, f.capacite)) * 100)}%`;
-    const manque = f.reglees > f.tenues;
+    const manque = f.lignes.some((l) => l.garder - l.quantite >= Math.min(1, l.garder) - 1e-6 && l.garder > 0);
     return h('div', 'une-r ecran-r entrepot-r', retour, h('div', 'titre-r', h('h2', '', `${f.nom} : quantités à garder`), o.voir(`entrepot/${f.cle}`, f.nom, f)),
       h('p', 'doux', `Place prise : ${nombre(Math.floor(f.occupe))} sur ${nombre(f.capacite)}${f.reglees ? `. ${direTenues(f)}` : ''}.`), h('span', `jauge-r${f.occupe >= f.capacite ? ' plein-r' : ''}`, pris),
       f.lignes.length ? h('div', 'cadre-r', ...f.lignes.map((l) => ligne(f, l))) : null,
-      ajout(f),
+      ajout(f), priorite(f),
       o.peutAgir ? h('div', 'actions-r', f.id !== undefined && manque ? bout('remplir', 'principal', 'Le remplir maintenant', () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'remplir', entrepotId: f.id! }), 'Ton personnage s’en charge.')) : null,
         f.occupe >= 1 ? bout('aujourdhui', 'plat-r', 'Garder ce qu’il y a aujourd’hui', () => void o.agir((e) => garderAujourdhui(e, f.cle), 'C’est noté : ces quantités seront regarnies.')) : null) : null,
-      h('p', 'doux note-r', 'Un transporteur regarnit jusque-là ; sans lui, tes gens le font quand ils n’ont rien d’autre à faire. Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre.'));
+      h('p', 'doux note-r', 'Un transporteur regarnit jusque-là ; sans lui, tes gens le font quand ils n’ont rien d’autre à faire. Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre. « Au plus » : ce qui dépasse s’en va dans un autre rangement.'));
   }
   return {
     get ouverte() { return cle !== null && fiche !== null; },
@@ -116,7 +153,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       // Le bâtiment n'est plus là : on revient à la page.
       if (!fiche) cle = null;
       const ronde = (q: number): number => Math.floor(q + 1e-6);
-      return [lieux.map((l) => [l.cle, l.nom, l.reglees, l.tenues]), fiche && { ...fiche, occupe: ronde(fiche.occupe), lignes: fiche.lignes.map((l) => ({ ...l, quantite: ronde(l.quantite) })), autres: fiche.autres.map((l) => ({ ...l, quantite: ronde(l.quantite) })) }];
+      return [lieux.map((l) => [l.cle, l.nom, l.reglees, l.tenues, l.priorite]), fiche && { ...fiche, occupe: ronde(fiche.occupe), lignes: fiche.lignes.map((l) => ({ ...l, quantite: ronde(l.quantite) })), autres: fiche.autres.map((l) => ({ ...l, quantite: ronde(l.quantite) })) }];
     },
     corps: () => (fiche ? ecran(fiche) : h('div')),
     reculer() {
@@ -124,6 +161,6 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       ouvrirLieu(null);
       return true;
     },
-    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [tous, ajouter] = [false, false]; },
+    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [tous, ajouter, plafonds] = [false, false, new Set()]; },
   };
 }

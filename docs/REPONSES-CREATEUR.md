@@ -371,5 +371,12 @@ Choix faits en construisant le premier lot, à changer s'il le souhaite :
 - Les vivres d'une maison où quelqu'un dort ne sont à prendre que si une quantité y est réglée pour cette denrée-là.
 - Dans la page Réserves, ce qui est sous une halle se lit maintenant sous « Halle », et non plus sous « Dehors ».
 - Rien n'est réglé d'avance. « Garder ce qu'il y a aujourd'hui » règle tout d'un toucher.
-- Pas encore d'alerte quand une quantité n'est pas tenue : la raison se lit sur l'écran du lieu, et une pastille par lieu dans Réserves. L'alerte viendra avec le lot 2.
-- Reste à faire : lot 2 (« au plus », priorités, ramasser en chemin avec un détour) et lot 3 (brouette, charrette confiée).
+- Reste à faire : lot 3 (brouette, charrette confiée).
+
+Choix faits en construisant le second lot :
+
+- « Au plus » est replié sous chaque ressource : on n'en a pas souvent besoin. Baisser « au plus » sous la quantité à garder baisse aussi celle-ci. À zéro : rien de cela ici.
+- Ce qui est de trop part vers un autre rangement. S'il n'y a de place nulle part, on le laisse où il est : rien ne va par terre, et l'écran le dit.
+- Trois choix pour chaque lieu : « En dernier », « Normal », « En premier ». Un lieu en premier est servi avant tout le reste, sauf le feu par grand froid ; il ne vide jamais un autre lieu sous sa quantité.
+- En chemin, une fois chargé, il s'arrête à un tas si cela ne lui coûte ni plus de 20 mètres ni plus du quart de son trajet, trois fois au plus. Si l'entrepôt est vide ou « En premier », il va droit au but. À l'aller, les mains vides, il ne s'arrête pas : il prendra au retour.
+- Une seule alerte pour tous les lieux, après un jour entier sans que personne n'en apporte, et seulement si l'on y peut quelque chose. On la glisse pour l'écarter ; elle ne revient que si la raison change, et se lit toujours dans Royaume, Aujourd'hui.

@@ -5722,13 +5722,18 @@ async function preparerDomaines() {
   for (const [r2, q, x, y] of [['bois', 24, 26, 18], ['bois', 24, 34, 14], ['pierre', 12, 30, 22], ['fruits', 3, 27.5, 21], ['planches', 6, 16.5, 9]]) e = F.donner(e, r2, q, p(x, y));
   const seul = e;
   for (const [i, x] of [19, 21].entries()) e = E.engagerA(e, 'transporteur', p(x, 15), i);
-  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), o: d.o };
+  // Un jour de plus, deux lieux réglés, et personne pour porter : l'alerte est là.
+  let attente = seul;
+  for (const [k, r2, n] of [[`maison/${d.halle}`, 'bois', 40], [`objet/${d.grenier}`, 'ble', 40]]) { const r3 = S.reglerEntrepot(attente, k, r2, n); if (!r3.ok) throw new Error(r3.raison); attente = r3.etat; }
+  attente = S.avancer({ ...attente, horloge: { ...attente.horloge, vitesse: 1 } }, 26);
+  if (!S.alertes(attente).some((a) => a.id === 'entrepots')) throw new Error('pas d’alerte');
+  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
   await v.close();
   return domaines;
 }
 /** Dire combien garder sous une halle, voir les transporteurs s'en charger, et lire pourquoi il en manque. */
 async function entrepots(vue) {
-  const { d, equipe, seul, o: coin } = await preparerDomaines();
+  const { d, equipe, seul, attente, o: coin } = await preparerDomaines();
   const halle = { x: coin.x + 9, y: coin.y + 7.5 };
   const bucher = { x: coin.x + 11.5, y: coin.y + 6 };
   const cle = `maison/${d.halle}`;
@@ -5803,6 +5808,52 @@ async function entrepots(vue) {
   await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
   await page.waitForSelector('.royaume .entrepot-r');
   await photo('tout-est-tenu');
+  // « Au plus » : le trop-plein s'en ira, s'il a une autre place. Et ce lieu passe en premier.
+  await bouton('plafond/bois');
+  for (let k = 0; k < 4; k++) await bouton('moins/max/bois');
+  const max = () => lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].regles.bois.max);
+  verifier((await max()) === 10 && (await regle('bois')) === 10, `au plus dix, et l’on n’en garde pas davantage (${await max()}, ${await regle('bois')})`);
+  verifier(/de trop, mais il n’y a de place nulle part ailleurs/.test(await texte()), 'ce qui est de trop se dit');
+  await photo('au-plus');
+  if (vue === 'portrait') {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await o.attendre(600);
+    await photo('au-plus-360');
+    verifier(await lire(() => [...document.querySelectorAll('.entrepot-r, .entrepot-r *')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5)), 'tout tient à 360 pixels');
+  }
+  await bouton('priorite/3');
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].priorite)) === 3, 'servi en premier');
+  await photo('en-premier');
+  if (vue === 'portrait') await page.setViewportSize(VUES.portrait);
+  await page.locator('[data-cle="retour-reserves"]').click();
+  await o.attendre(500);
+  verifier(/En premier\./.test(await texte()), 'la pastille le dit');
+  await o.contexte.close();
+  // Un jour sans que personne n'en apporte : une seule alerte, que l'on ouvre ou que l'on glisse.
+  o = await paysNeuf(vue, 'entrepots-alerte', undefined, attente);
+  ({ page, t, lire, photo } = o);
+  if (await page.locator('.invite.debuts > .fermer').isVisible()) await taper(o, '.invite.debuts > .fermer');
+  const dite = () => lire(() => { const b = document.querySelector('.alerte-grave'); return b?.offsetParent ? b.textContent.replace(/\s/g, ' ') : ''; });
+  await page.waitForFunction(() => /choses à garder dans 2 lieux/.test((document.querySelector('.alerte-grave')?.textContent ?? '').replace(/\s/g, ' ')), null, { timeout: 20000 });
+  verifier(/engage un transporteur/.test(await dite()), `la raison est claire (${await dite()})`);
+  await photo('une-seule-alerte');
+  await page.locator('.alerte-grave').click();
+  await page.waitForSelector('.royaume:visible');
+  verifier(/Quantités à garder/.test(await texte()), 'elle mène aux quantités à garder');
+  await page.locator('.royaume .retour').click();
+  await o.attendre(500);
+  if (o.ordi) await page.locator('.ecarter-alerte').click();
+  else {
+    const b = await page.locator('.boite-alerte').boundingBox();
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await t.glisser([{ x: x - 60, y }, { x: x + 90, y: y + 4 }]);
+  }
+  await o.attendre(2500);
+  verifier(!/à garder/.test(await dite()), 'glissée, elle s’en va');
+  await photo('ecartee');
+  await t.bouton('Royaume', '.outils');
+  await page.waitForSelector('.royaume:visible');
+  verifier(/choses à garder dans 2 lieux/.test(await texte()), 'elle se lit toujours dans Aujourd’hui');
   await o.contexte.close();
   // Seul : personne pour porter, mais « Le remplir maintenant ».
   o = await paysNeuf(vue, 'entrepots-seul', undefined, seul);

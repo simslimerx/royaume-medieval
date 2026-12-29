@@ -202,6 +202,8 @@ export const lireEntrepots = sure('lireEntrepots', S.lireEntrepots, []);
 export const lireEntrepot = sure('lireEntrepot', S.lireEntrepot, null);
 export const promisA = sure('promisA', S.promisA, null);
 export const reglerEntrepot = sure('reglerEntrepot', S.reglerEntrepot, REFUS);
+export const limiterEntrepot = sure('limiterEntrepot', S.limiterEntrepot, REFUS);
+export const prioriteEntrepot = sure('prioriteEntrepot', S.prioriteEntrepot, REFUS);
 export const garderAujourdhui = sure('garderAujourdhui', S.garderAujourdhui, REFUS);
 
 // L'élevage.

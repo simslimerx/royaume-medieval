@@ -180,8 +180,15 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (sorte !== 'fete') b.setAttribute('aria-label', 'Voir mon rang');
     return b;
   };
+  /** Des quantités qui manquent : droit sur le lieu, ou sur la liste s'il y en a plusieurs. */
+  const boutonEntrepots = (lieux: readonly string[]): HTMLElement => {
+    const b = bouton('voir', () => aller('Réserves', lieux.length === 1 ? { ecran: 'entrepot', id: lieux[0]! } : undefined), 'Voir');
+    b.dataset.cle = 'manque/entrepots';
+    b.setAttribute('aria-label', 'Voir les quantités à garder');
+    return b;
+  };
   const manque = (m: Manque): HTMLElement =>
-    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', insecables(m.phrase)), m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
+    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', insecables(m.phrase)), m.entrepots ? boutonEntrepots(m.entrepots) : m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
   const ouvrage = (x: Ouvrage): HTMLElement =>
     h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', x.nom), h('span', 'doux', x.detail)), x.avancement === undefined ? null : jauge(x.avancement),
       x.manque ? h('p', 'manque-r', x.manque) : null, x.raison ? h('p', 'doux', x.raison) : null), voir(`ouvrage/${x.id}`, x.nom));
