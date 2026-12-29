@@ -10,7 +10,7 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { avecFamilles, charrettesDesFamilles, portesTenues, type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
+import { avecFamilles, charrettesDesFamilles, commeSauvage, portesTenues, type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
@@ -2223,6 +2223,10 @@ export class MoteurGl implements MoteurJeu {
       const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), ouvrage, this.stockVu(etat, e)));
       scene.horloges ||= !!pose.suitHeure;
       ajouter(pose, autour(e, 3));
+      // Un arbre ou un rocher posé : les mêmes branches, les mêmes pierres à son pied, de près seulement.
+      const pied = monde && this.palier > PALIER_FORET ? commeSauvage(etat, e) : null;
+      const auSol = pied && this.recolte.auSol(etat, pied);
+      if (auSol) ajouter(sous(auSol), autour(auSol, 5), { detail: true });
     }
     for (const { pose, place } of posesTraces(etat.traces, this.vie.clotures)) if (envue(place.x0, place.y0, place.x1, place.y1)) ajouter(sous(pose), place);
     for (const p of etat.ponts ?? []) {

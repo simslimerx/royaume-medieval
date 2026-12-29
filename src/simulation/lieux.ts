@@ -1,19 +1,54 @@
 import { solEn } from '../carte/lecture';
 import type { IdRessource } from '../donnees/ressources';
 import type { Sauvage } from '../carte/contrat';
-import type { EtatJeu } from '../jeu/contrat';
-import { carteDe, climatDe, constructible, estBuisson, estDecouvert, jourDe } from '../modele';
+import { ficheExterieur } from '../donnees/exterieur';
+import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
+import { carteDe, climatDe, constructible, estBuisson, estDecouvert, jourDe, sauvageDe } from '../modele';
+import { objetsAutour, parIdentifiant } from '../modele/index-spatial';
 import { sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
+import { estFait } from './bati';
 import { resteARamasser } from './designation';
 import { ID_JOUEUR } from './donnees/depart';
-import { GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES } from './donnees/travaux';
+import { FRUITIERS, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER } from './donnees/travaux';
+import { MINUTES_JOUR } from './monde';
 
 /** Où trouver ce qui se ramasse : tout ce que le jeu conseille doit pouvoir se toucher. */
 
 /** Ce qu'un sauvage donne à qui le touche, dans l'ordre où le proposer. */
 export const sourcesDe = (s: Pick<Sauvage, 'sorte' | 'type'>): readonly IdGlanage[] =>
   s.sorte === 'arbre' ? ['bois'] : s.sorte === 'rocher' ? ['pierre'] : estBuisson(s) ? ['fruits'] : (SOURCES[s.type] ?? []);
+
+/** Au pied de quoi l'on ramasse : un sauvage, ou un arbre ou un rocher que le joueur a posé. */
+export interface AuPied { sauvageId?: string; exterieurId?: string }
+export const idDuPied = (p: AuPied): string | undefined => p.sauvageId ?? p.exterieurId;
+const commeSauvages = new WeakMap<ExterieurPose, Sauvage>();
+/**
+ * Un arbre ou un rocher posé, vu comme un sauvage : il donne alors la même chose, de la même façon. Null s'il ne donne rien : autre objet,
+ * chantier pas fini, ou fruitier encore trop jeune pour porter (`VERGER`). Les autres arbres se plantent déjà grands.
+ */
+export function commeSauvage(etat: EtatJeu, e: ExterieurPose): Sauvage | null {
+  const sorte = ficheExterieur(e.type)?.categorie === 'arbre' ? 'arbre' : e.type === 'rocher' ? 'rocher' : null;
+  if (!sorte || !estFait(etat, e.id)) return null;
+  if (Object.hasOwn(FRUITIERS, e.type)) {
+    const f = etat.simulation?.fruitiers.find((x) => x.id === e.id);
+    if (!f || etat.simulation!.pas - f.depuis < VERGER.jours * MINUTES_JOUR) return null;
+  }
+  let s = commeSauvages.get(e);
+  if (!s) commeSauvages.set(e, (s = { id: e.id, sorte, type: e.type, modele: e.modele, x: e.x, y: e.y, angle: e.angle, echelle: e.echelle ?? 1 }));
+  return s;
+}
+/** Ce qui se trouve là, sauvage ou posé ; undefined s'il n'y est plus ou ne donne rien. */
+export function piedDe(etat: EtatJeu, p: AuPied): Sauvage | undefined {
+  if (p.sauvageId !== undefined) return sauvageDe(etat, p.sauvageId);
+  const e = p.exterieurId === undefined ? undefined : parIdentifiant(etat.exterieurs).get(p.exterieurId);
+  return (e && commeSauvage(etat, e)) ?? undefined;
+}
+/** Tout ce qui donne quelque chose à moins de `marge` m, sauvage ou posé. */
+export const piedsPres = (etat: EtatJeu, p: Vec, marge: number): Sauvage[] => {
+  const b = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  return [...sauvagesPres(etat, b, marge), ...objetsAutour(etat, b).flatMap((e) => commeSauvage(etat, e) ?? [])];
+};
 /** Ce que donne le sol lui-même, touché sans rien dessus. */
 export const duSol = (etat: EtatJeu, p: Vec): readonly IdGlanage[] => {
   const carte = carteDe(etat);

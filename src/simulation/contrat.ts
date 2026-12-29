@@ -710,6 +710,8 @@ export interface EndroitRamasse {
   ressource: IdRessource;
   /** L'arbre, le rocher ou le buisson au pied duquel on a ramassé. */
   sauvageId?: string;
+  /** Le même, posé par le joueur. */
+  exterieurId?: string;
   x: number;
   y: number;
   /** Ce qu'on y a pris. */

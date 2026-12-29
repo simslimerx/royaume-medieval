@@ -1,7 +1,7 @@
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Sauvage } from '../carte/contrat';
-import { climatDe, estBuisson, sauvageDe } from '../modele';
+import { climatDe, estBuisson } from '../modele';
 import { rayonSauvage } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
@@ -11,7 +11,7 @@ import { CUEILLETTE, GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travau
 import { vigueur } from './gens';
 import { caseLibre, grilleDe } from './grille';
 import { actionsNature } from './nature';
-import { duSol, sourcesDe } from './lieux';
+import { type AuPied, duSol, idDuPied, piedDe, sourcesDe } from './lieux';
 import { lire } from './lecture';
 import { vitesseOutil, outilPour } from './outils';
 import { entrees, ouvrir } from './monde';
@@ -68,7 +68,7 @@ function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecol
   const action = (id: ActionRecolte['id'], nom: string, d: Designation): ActionRecolte => {
     const n = preparer(m.etat, d);
     if ('raison' in n) {
-      const revient = d.genre === 'glaner' ? resteARamasser(m.etat, d.ressource, d.point, d.sauvageId).revient : undefined;
+      const revient = d.genre === 'glaner' ? resteARamasser(m.etat, d.ressource, d.point, idDuPied(d)).revient : undefined;
       return { id, nom, demande: d, possible: false, raison: n.raison, ...(revient !== undefined && { revient }), donne: [], heures: 0 };
     }
     const la = m.sim.taches.find((t) => t.genre === n.genre && (n.genre !== 'glaner' || Object.keys(t.produit)[0] === Object.keys(n.produit)[0]) && t.sauvageId === n.sauvageId && t.exterieurId === n.exterieurId && t.marqueId === n.marqueId);
@@ -80,31 +80,32 @@ function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecol
     const allure = habilete(joueur, t) * vigueur(joueur) * (m.sim.outils ? vitesseOutil(essai, outilPour(essai, joueur, t), t) : n.genre !== 'glaner' && sorte ? OUTILS[sorte].efficacite : 1);
     return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne: entrees(n.produit), heures: (n.heures - (la?.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
   };
-  if ('marqueId' in cible) return m.sim.marques.some((x) => x.id === cible.marqueId && x.genre === 'souche') ? [action('arracher', NOMS.arracher, { genre: 'arracher_souche', marqueId: cible.marqueId })] : [];
-  if ('exterieurId' in cible) {
-    const couper = action('couper', NOMS.couper, { genre: 'abattre', exterieurId: cible.exterieurId });
-    if (!couper.donne.length) return [];
-    const t = travailDe(m, `f:${cible.exterieurId}`);
-    if (!t) return [couper];
-    const raison = raisonBlocage(m, t, ID_JOUEUR);
-    return [{ id: 'cueillir', nom: NOMS.cueillir, demande: { genre: 'cueillir', exterieurId: cible.exterieurId }, possible: !raison, ...(raison && { raison }), donne: [], heures: (t.heures - t.fait) / (habilete(joueur, t) * vigueur(joueur)), avancement: t.fait / t.heures }, couper];
-  }
-  const terre = 'point' in cible && m.sim.terrassement ? actionsTerre(m, cible.point) : [];
-  if (terre.length) return terre;
-  if ('point' in cible) return duSol(m.etat, cible.point).map((r) => action(RAMASSER[r].id, RAMASSER[r].nom, { genre: 'glaner', ressource: r, point: cible.point, quantite: { ...RAMASSAGE, ...CUEILLETTE }[r] }));
-  const s = sauvageDe(m.etat, cible.sauvageId);
-  if (!s) return [];
   /** Au pied de la chose, du côté d'où il vient. */
-  const pied = (): Vec => {
+  const pied = (s: Sauvage): Vec => {
     const d = Math.hypot(joueur.x - s.x, joueur.y - s.y) || 1;
     const r = rayonSauvage(s) + 0.6;
     const p = { x: s.x + ((joueur.x - s.x) / d) * r, y: s.y + ((joueur.y - s.y) / d) * r };
     return caseLibre(g, p, 3) ?? p;
   };
-  const ramasser = (ressource: IdGlanage): ActionRecolte => action(RAMASSER[ressource].id, RAMASSER[ressource].nom, { genre: 'glaner', ressource, sauvageId: s.id, point: pied(), quantite: { ...RAMASSAGE, ...CUEILLETTE }[ressource] });
-  if (s.sorte === 'arbre') return [action('couper', NOMS.couper, { genre: 'abattre', sauvageId: s.id }), ramasser('bois')];
-  if (s.sorte === 'rocher') return [action('casser', NOMS.casser, { genre: 'enlever_rocher', sauvageId: s.id }), ramasser('pierre')];
-  return estBuisson(s) ? [ramasser('fruits'), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : sourcesDe(s).map(ramasser);
+  const ramasser = (s: Sauvage, ressource: IdGlanage, ou: AuPied): ActionRecolte => action(RAMASSER[ressource].id, RAMASSER[ressource].nom, { genre: 'glaner', ressource, ...ou, point: pied(s), quantite: { ...RAMASSAGE, ...CUEILLETTE }[ressource] });
+  if ('marqueId' in cible) return m.sim.marques.some((x) => x.id === cible.marqueId && x.genre === 'souche') ? [action('arracher', NOMS.arracher, { genre: 'arracher_souche', marqueId: cible.marqueId })] : [];
+  if ('exterieurId' in cible) {
+    const couper = action('couper', NOMS.couper, { genre: 'abattre', exterieurId: cible.exterieurId });
+    const s = piedDe(m.etat, cible);
+    const siens = [...(couper.donne.length ? [couper] : []), ...(s ? sourcesDe(s).map((r) => ramasser(s, r, cible)) : [])];
+    const t = travailDe(m, `f:${cible.exterieurId}`);
+    if (!t) return siens;
+    const raison = raisonBlocage(m, t, ID_JOUEUR);
+    return [{ id: 'cueillir', nom: NOMS.cueillir, demande: { genre: 'cueillir', exterieurId: cible.exterieurId }, possible: !raison, ...(raison && { raison }), donne: [], heures: (t.heures - t.fait) / (habilete(joueur, t) * vigueur(joueur)), avancement: t.fait / t.heures }, ...siens];
+  }
+  const terre = 'point' in cible && m.sim.terrassement ? actionsTerre(m, cible.point) : [];
+  if (terre.length) return terre;
+  if ('point' in cible) return duSol(m.etat, cible.point).map((r) => action(RAMASSER[r].id, RAMASSER[r].nom, { genre: 'glaner', ressource: r, point: cible.point, quantite: { ...RAMASSAGE, ...CUEILLETTE }[r] }));
+  const s = piedDe(m.etat, cible);
+  if (!s) return [];
+  if (s.sorte === 'arbre') return [action('couper', NOMS.couper, { genre: 'abattre', sauvageId: s.id }), ramasser(s, 'bois', cible)];
+  if (s.sorte === 'rocher') return [action('casser', NOMS.casser, { genre: 'enlever_rocher', sauvageId: s.id }), ramasser(s, 'pierre', cible)];
+  return estBuisson(s) ? [ramasser(s, 'fruits', cible), action('debroussailler', NOMS.debroussailler, { genre: 'debroussailler', sauvageId: s.id })] : sourcesDe(s).map((r) => ramasser(s, r, cible));
 }
 
 /** Ce qui traîne au pied d'un arbre (branches), d'un rocher (pierres) ou sur un buisson (baies), et la part qu'il en reste. */
