@@ -367,7 +367,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},
-    ...(v['moissonne'] === true && { moissonne: true as const }), ...(fini(v['grace']) && { grace: positif(v['grace']) }),
+    ...(v['rangeSeul'] === false && { rangeSeul: false as const }), ...(v['moissonne'] === true && { moissonne: true as const }), ...(fini(v['grace']) && { grace: positif(v['grace']) }),
     ...(point(v['tasDegage']) && { tasDegage: { pas: positif((v['tasDegage'] as unknown as Brut)['pas']), x: v['tasDegage'].x, y: v['tasDegage'].y } }),
     ...(estObjet(v['avancees']) && { avancees: Object.fromEntries(Object.entries(v['avancees']).flatMap(([k, x]) => (estObjet(x) && typeof x['ou'] === 'string' ? [[k, { ou: x['ou'], pas: positif(x['pas']) }]] : []))) }),
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),

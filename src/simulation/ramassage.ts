@@ -10,6 +10,7 @@ import { PERTE_A_DIRE } from './donnees/rangement';
 import { AVEC_ARTICLE, FRAGILES } from './donnees/ressources';
 import { DISTANCE_REFERENCE, PERTE_AU_SOL } from './donnees/travaux';
 import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, tropDe, vaPrendre } from './entrepots';
+import { tasDesBetes } from './elevage';
 import { attentesDesFours } from './fours';
 import { nomDuChantier } from './libelles';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, estVide, froideur, memoire, quantite, version } from './monde';
@@ -20,11 +21,12 @@ import { type Travail, auTravail, estInaccessible, foyersUtiles, reservePour, tr
 
 /**
  * Ce qui traîne par terre, et ceux dont c'est le métier de le ramasser. Un tas a une PART LIBRE : ce qu'il contient, moins ce qui est promis à quelqu'un
- * en chemin, à un chantier, à une fournée, à un champ ou à un feu. Aucune promesse n'est enregistrée : on les relit à chaque choix dans ce que chacun fait,
+ * en chemin, à un chantier, à une fournée, à un champ, à un feu ou aux bêtes. Aucune promesse n'est enregistrée : on les relit à chaque choix dans ce que chacun fait,
  * si bien qu'aucune ne reste bloquée après un départ, un sommeil ou un rechargement.
  *
  * Une tournée : ce qui a décidé du voyage d'abord, puis ce qui est par terre à quelques mètres, s'il reste de la place dans les bras et une place où le
- * poser. Dans une réserve, on ne prend que ce qui est demandé. Seuls y passent les transporteurs, et ceux qui remplissent un entrepôt.
+ * poser. Dans une réserve, on ne prend que ce qui est demandé. Seuls y passent les transporteurs, ceux qui remplissent un entrepôt, et
+ * le personnage du joueur quand il range de lui-même.
  */
 
 // ───────────── Ce qui est promis ─────────────
@@ -38,7 +40,7 @@ const enRouteVersOuvrage = (m: Monde, id: string, r: IdRessource): number => (al
 }, 0);
 const promessesVues = memoire<ReadonlyMap<string, Promesse>>();
 /** Ce que chaque tas doit garder pour un ouvrage tout proche. Ne se calcule que lorsqu'un porteur choisit. */
-export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesVues([m.sim.stocks, version(m.sim.stocks), m.sim.personnes, version(m.sim.personnes), m.sim.chantiers, version(m.sim.chantiers), m.sim.parcelles, version(m.sim.parcelles), m.sim.fours, m.sim.attelage, m.sim.avancees, m.sim.importances, m.sim.inaccessibles, m.sim.pas, m.etat], () => {
+export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesVues([m.sim.stocks, version(m.sim.stocks), m.sim.personnes, version(m.sim.personnes), m.sim.chantiers, version(m.sim.chantiers), m.sim.parcelles, version(m.sim.parcelles), m.sim.fours, m.sim.elevage, m.sim.attelage, m.sim.avancees, m.sim.importances, m.sim.inaccessibles, m.sim.pas, m.etat], () => {
   const res = new Map<string, { parts: Map<IdRessource, number>; phrase?: string }>();
   const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.charrette && !estVide(s.contenu));
   if (!tas.length) return res;
@@ -69,6 +71,10 @@ export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesV
   for (const f of attentesDesFours(m)) for (const [r, q] of f.manque) if (avec.has(r)) retenir(f, r, q - enRouteVersOuvrage(m, f.id, r), 'Gardé pour l’atelier d’à côté.');
   if (avec.has('graines_plants')) for (const p of m.sim.parcelles) if (p.phase === 'bechee' && semable(p, m.jour)) retenir(p, 'graines_plants', grainesVoulues(p) - p.graines - enRouteVersOuvrage(m, p.id, 'graines_plants'), 'Gardé pour semer.');
   if (avec.has('bois') && !m.sim.seulement && froideur(m) >= FROIDEUR_FEU) for (const s of foyersUtiles(m)) retenir(s, 'bois', CAPACITE_PORTAGE - enRouteVersOuvrage(m, s.id, 'bois'), 'Gardé pour le feu.');
+  if (m.sim.elevage && (['ble', 'fourrage', 'paille'] as const).some((r) => avec.has(r))) for (const [id, quoi] of tasDesBetes(m)) for (const r of quoi) {
+    const q = quantite(stockDe(m, id)?.contenu ?? {}, r);
+    if (q > RIEN) res.set(id, { phrase: 'Tes bêtes y mangent.', parts: new Map([...(res.get(id)?.parts ?? []), [r, q]]) });
+  }
   return res;
 });
 /** Ce que quelqu'un d'autre vient déjà chercher là, ou que le joueur lui a dit d'y prendre. */
@@ -115,18 +121,18 @@ function perte(m: Monde, s: Stock, r: IdRessource): number {
 const onYRamasse = (m: Monde, s: Stock, sauf: string): boolean => allees(m).ouvriers.some((q) => q.id !== sauf && Math.hypot(q.x - s.x, q.y - s.y) <= RAMASSAGE.recolte && RECOLTES.includes(travailDe(m, q.activite.cle)?.genre ?? 'ranger'));
 
 /** Le tas à ranger d'abord : la plus grosse perte par jour, au plus près ; puis les autres matières fragiles ; puis le reste, le plus proche. `presse` : des vivres s'y perdent pour de bon. */
-export function tasAPrendre(m: Monde, p: Personne): { t: Travail; presse: boolean } | null {
+export function tasAPrendre(m: Monde, p: Personne, loin = Infinity): { t: Travail; presse: boolean } | null {
   if (m.sim.importances.ranger === 0) return null;
   const liste: { s: Stock; r: IdRessource; q: number; classe: number; note: number; presse: boolean }[] = [];
   for (const s of tasEtFeux(m)) {
-    if (s.genre !== 'sol' || s.charrette || estInaccessible(m, s.id) || estInaccessible(m, `g:${s.id}`)) continue;
+    if (s.genre !== 'sol' || s.charrette || Math.hypot(s.x - p.x, s.y - p.y) > loin || estInaccessible(m, s.id) || estInaccessible(m, `g:${s.id}`)) continue;
     const libres = entrees(s.contenu).flatMap(([r]) => { const q = s.baluchon && tientDansLeSac(r) ? 0 : partLibre(m, s, r, p.id); return q > 0.01 ? [[r, q] as const] : []; });
     if (!libres.length || (libres.reduce((n, [r, q]) => n + q * poidsDe(r), 0) < CAPACITE_PORTAGE && onYRamasse(m, s, p.id))) continue;
-    const loin = 1 + Math.hypot(s.x - p.x, s.y - p.y) / DISTANCE_REFERENCE;
+    const marche = 1 + Math.hypot(s.x - p.x, s.y - p.y) / DISTANCE_REFERENCE;
     for (const [r, q] of libres) {
       const parJour = q * perte(m, s, r);
       const classe = estNourriture(r) && parJour > 0 ? 0 : MATIERES_FRAGILES.includes(r) || parJour > 0 ? 1 : 2;
-      liste.push({ s, r, q, classe, note: (classe === 2 ? 1 : parJour || q * PERTE_AU_SOL) / loin, presse: classe === 0 && parJour > PERTE_A_DIRE });
+      liste.push({ s, r, q, classe, note: (classe === 2 ? 1 : parJour || q * PERTE_AU_SOL) / marche, presse: classe === 0 && parJour > PERTE_A_DIRE });
     }
   }
   liste.sort((a, b) => a.classe - b.classe || b.note - a.note);
@@ -141,6 +147,20 @@ export function tasAPrendre(m: Monde, p: Personne): { t: Travail; presse: boolea
   }
   return null;
 }
+/** Une chose par terre a-t-elle sa place quelque part ? Se demande avant de relire toutes les promesses : un oisif cherche toutes les cinq minutes. */
+function aUnePlace(m: Monde, p: Personne): boolean {
+  const vues = new Set<IdRessource>();
+  for (const s of tasEtFeux(m)) if (s.genre === 'sol' && !s.charrette) for (const [r, q] of entrees(s.contenu)) {
+    if (vues.has(r) || (s.baluchon && tientDansLeSac(r))) continue;
+    if (arrivee(m, r, q, p, p.id)) return true;
+    if (q >= 0.5) vues.add(r);
+  }
+  return false;
+}
+/** Le personnage du joueur qui n'a plus rien d'autre à faire range ce qui traîne, sans qu'aucune quantité soit réglée : le même tas qu'un transporteur prendrait, mais pas à l'autre bout du pays. Décoché : jamais. */
+export const rangerAuRepos = (m: Monde, p: Personne): Travail | null => (p.statut === 'joueur' && p.autonome && m.sim.rangeSeul !== false && aUnePlace(m, p) ? tasAPrendre(m, p, ENTREPOTS.loin)?.t ?? null : null);
+/** Range-t-il de lui-même, sans qu'un ordre permanent le lui dise ? */
+const rangeDeLuiMeme = (p: Personne): boolean => p.statut === 'joueur' && !p.consignes.some((c) => c.travaux.includes('ranger'));
 /** Le transporteur, et le charretier dès qu'une quantité est réglée. */
 export const estPorteur = (m: Pick<Monde, 'sim'>, p: Personne): boolean => p.statut === 'solde' && (p.vocation === 'transporteur' || (p.vocation === 'charretier' && !!m.sim.entrepots));
 /** Ce que fait un porteur de lui-même : un entrepôt vide, des vivres qui se perdent, les entrepôts entamés, ce qui traîne, ce qui est de trop, puis les derniers manques. Un feu qui baisse par grand froid passe avant. */
@@ -158,10 +178,10 @@ export function travailDuPorteur(m: Monde, p: Personne): Travail | null {
 
 // ───────────── La tournée ─────────────
 
-/** Fait-il une tournée ? Il remplit un entrepôt, ou c'est son métier de ranger. Un ordre « Tout ranger » reste comme il est. */
+/** Fait-il une tournée ? Il remplit un entrepôt, c'est son métier de ranger, ou c'est le personnage du joueur qui n'a rien d'autre à faire. Un ordre « Tout ranger » reste comme il est. */
 export const enTournee = (m: Pick<Monde, 'sim'>, p: Personne): boolean => {
   const { cle, ordre } = p.activite;
-  return !!cle?.startsWith('m:') || (!!cle?.startsWith('g:') && ordre === undefined && estPorteur(m, p));
+  return !!cle?.startsWith('m:') || (!!cle?.startsWith('g:') && ordre === undefined && (estPorteur(m, p) || rangeDeLuiMeme(p)));
 };
 /** Ce qui a décidé du voyage : la ressource de l'entrepôt, ou ce qu'il est venu ranger. */
 const principal = (p: Personne): IdRessource => { const c = deLaCle(p.activite.cle); return c && c.ressource !== '*' ? c.ressource : p.activite.puis?.ressource ?? p.activite.ressource!; };

@@ -5,7 +5,7 @@ import type { EtatJeu } from '../contrat';
 import { bouton, h } from './dom';
 import { type FileJoueur, type LigneFile, deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from './file';
 import { type NomIcone, icone } from './icones';
-import { ID_JOUEUR, trousse } from './lectures';
+import { ID_JOUEUR, reglerRangementAuto, trousse } from './lectures';
 import { insecables } from './mode';
 import { imageRessource } from './royaume/images';
 import type { Session } from './session';
@@ -54,6 +54,16 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
         outil('oter', 'croix', 'Oublier', () => agir((e) => oublierOrdre(e, id), 'C’est oublié.')),
       ] : [])));
   };
+  /** La case de ce qu'il fait en dernier, de lui-même. */
+  const caseRanger = (): HTMLElement => {
+    const { agir } = o;
+    const b = bouton('ligne-file case-file', () => agir?.((e) => reglerRangementAuto(e, !f.range), f.range ? 'Il ne rangera plus de lui-même.' : 'Il rangera ce qui traîne.'), h('span', 'boite-case'), h('span', '', insecables('Ranger ce qui traîne quand il n’a rien à faire')));
+    b.setAttribute('role', 'checkbox');
+    b.setAttribute('aria-checked', String(!!f.range));
+    b.dataset.cle = 'file/ranger-seul';
+    b.disabled = !agir;
+    return b;
+  };
   const m = f.maintenant;
   return h('div', 'file-joueur',
     // Le travail du moment, s'il vient d'un ordre, se déplace et s'oublie comme les autres.
@@ -61,7 +71,8 @@ export function dessinerFile(dessin: (id: IdRessource, cle: string) => Element, 
       : h('div', 'maintenant-file', image(m), h('b', '', m.nom), m.part ? h('span', 'etat-cran', `${Math.round(m.part * 100)} %`) : null, jauge(m.part)),
     ...(m.avant ? [h('p', 'sous', insecables(m.avant))] : []),
     ...(f.ensuite.length ? [h('h4', '', 'Ensuite'), ...f.ensuite.map((l) => ligne(l))] : []),
-    ...(f.apres.length ? [h('h4', '', 'Puis, de lui-même'), ...f.apres.map((l) => ligne(l))] : []),
+    ...(f.apres.length || f.range !== undefined ? [h('h4', '', 'Puis, de lui-même'), ...f.apres.map((l) => ligne(l))] : []),
+    ...(f.range !== undefined ? [caseRanger()] : []),
     ...(!f.ordres && !f.apres.length && !f.voyage ? [h('p', 'sous', insecables(/^Attend/.test(m.nom) ? RIEN_A_FAIRE : AUCUN_ORDRE))] : []));
 }
 
@@ -109,7 +120,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       const f = lireFile(s.partie.etat);
       if (!f) return s.montrerFile(false);
       const arrondi = (x?: number): number | undefined => x && Math.round(x * 100);
-      const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, choisie]);
+      const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, f.range, choisie]);
       arreter.hidden = !f.ordres && !f.voyage;
       motArreter.textContent = f.ordres ? 'Tout arrêter' : 'Arrêter le voyage';
       outils.hidden = !trousse(s.partie.etat, ID_JOUEUR).length;

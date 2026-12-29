@@ -16,7 +16,7 @@ import { grilleDe, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
-import { estPorteur, livraison, travailDuPorteur } from './ramassage';
+import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
 
@@ -183,8 +183,8 @@ export const estPrete = (m: Monde, p: Personne): boolean => { const b = m.sim.fa
 const joue = (m: Monde, p: Personne): boolean => p.vie !== undefined && petitAide(m, p) && !heureDAider(m.heure);
 /** Le reste, comme tout le monde. Un porteur a déjà regardé les tas à sa façon : ceux qu'il laisse sont promis, ou l'on y ramasse encore. */
 const lOrdinaire = (m: Monde, p: Personne): Travail | null => (estPorteur(m, p) ? (p.autonome ? lePlusUtile(m, p, (t) => t.genre !== 'ranger') : null) : choisirTravail(m, p));
-/** Plus rien à faire : ses gens regarnissent les entrepôts, même sans transporteur (décision du créateur). Le personnage du joueur, lui, ne le fait que sur ordre. */
-const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') ?? aDegager(m, p) : null);
+/** Plus rien à faire : ses gens regarnissent les entrepôts, même sans transporteur (décision du créateur). Le personnage du joueur, lui, ne le fait que sur ordre : il range seulement ce qui est par terre (`rangerAuRepos`). */
+const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') ?? aDegager(m, p) : rangerAuRepos(m, p));
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
 /** « Coupe du bois ici chaque jour » : rien n'est désigné dans la zone, on y désigne soi-même le plus proche. */
 function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {

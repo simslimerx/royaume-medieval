@@ -84,7 +84,11 @@ describe.each(parties)('une partie du format 4, %s', (_nom, texte) => {
 
 describe('éteint, c’est la version 3.042 au détail près', () => {
   it.each(Object.keys(v042.apres48h!))('%s : 48 heures plus tard, le même pays', { timeout: 120_000 }, (nom) => {
-    const e = avancer(relire(v042.parties[nom]!).etat, 48);
+    // Depuis, il range de lui-même ce qui traîne : la case décochée, il vit comme avant.
+    const avant = relire(v042.parties[nom]!).etat;
+    const plusTard = avancer({ ...avant, simulation: { ...avant.simulation!, rangeSeul: false } }, 48);
+    const { rangeSeul: _case, ...simulation } = plusTard.simulation!;
+    const e = { ...plusTard, simulation };
     expect(createHash('sha256').update(JSON.stringify(sansVersion(serialiser(e)))).digest('hex')).toBe(v042.apres48h![nom]);
   });
   it('un pays neuf joué dix jours s’enregistre pareil, sans un seul champ nouveau', { timeout: 120_000 }, () => {

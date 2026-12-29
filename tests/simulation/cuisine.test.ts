@@ -202,7 +202,8 @@ describe('ranger, c’est garder', () => {
     // Le sac est plein : il reste la caisse.
     e = { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => (s.baluchon ? { ...s, contenu: { ...s.contenu, pain: 40 } } : s)) } };
     expect(S.reserveDe(e, caisse)).toMatchObject({ plein: 0, occupe: 0 });
-    // Seul, il ne range les vivres que sur ordre, d'un seul toucher.
+    // La case décochée, il ne range les vivres que sur ordre, d'un seul toucher.
+    e = ok(S.reglerRangementAuto(e, false)).etat;
     expect(S.reserveDe(S.avancer(e, 6), caisse)!.occupe).toBe(0);
     e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'ranger' })).etat;
     e = S.avancer(e, 6);

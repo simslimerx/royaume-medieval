@@ -532,3 +532,17 @@ Déjà décidé : la météo est visible et utile ; sous la pluie on continue pl
 - Menu : « Pluie et neige à l'écran », Complètes, Légères ou Coupées. Les règles, elles, ne changent pas.
 - Avec le reste : sous l'orage, les familles du village et tes enfants rentrent aussi, puis reprennent leur journée ; ceux qui attendent une terre se mettent sous la toile. Un ouvrier prêté retourne chez la famille l'orage passé. On ne s'abrite pas dans une maison où vit une famille, et la foudre ne tombe pas sur sa terre. Une partie de chasse attend la fin de l'orage ; dans la brume, un quart de chances en plus pour les canards.
 - Pas faits : le baquet qui se remplit sous la pluie, les flaques du croquis, une capuche sous la pluie, l'herbe jaunie par le temps sec, l'arbre foudroyé dessiné.
+
+### Ranger ce qui traîne (29 décembre)
+
+Demande du créateur : quand son personnage n'a rien à faire, il ramasse de lui-même ce qui est par terre et le range. C'est une option à cocher ou à décocher.
+
+Choix faits en construisant, à changer s'il le souhaite :
+
+- La case « Ranger ce qui traîne quand il n'a rien à faire » est dans la carte « Ce que je fais », sous « Puis, de lui-même », et dans la même liste de la page Royaume. Cochée d'avance, dans les parties commencées aussi.
+- Les vivres d'abord, puis ce que la pluie abîme (paille, foin, laine…), puis le bois, la pierre et le reste. À 250 mètres au plus.
+- Il ne touche pas à ce qu'un chantier, un atelier, un champ à semer ou le feu attend à moins de 40 mètres : une maison en chantier garde donc près d'elle le bois et la paille dont elle a encore besoin. Il laisse aussi en place le tas de grain ou de foin où mangent des bêtes ; les transporteurs font maintenant de même.
+- Ranger passe maintenant après tous ses autres travaux ; avant, il rangeait le bois et la pierre entre deux ouvrages. Les œufs, qui se perdent vite, gardent leur tour d'avant.
+- Décochée, il ne range plus rien de lui-même ; le bouton « Tout ranger » marche toujours.
+- Sans rangement pour une chose, il ne fait rien : l'alerte dit déjà lequel poser (« Pas de réserve pour le bois : pose un bûcher. »).
+- Il ne remplit toujours pas les quantités à garder de lui-même en puisant dans un autre rangement ; mais ce qu'il ramasse par terre va d'abord là où il en manque.

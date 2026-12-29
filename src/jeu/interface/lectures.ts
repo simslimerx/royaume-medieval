@@ -143,6 +143,7 @@ export const reglerSalaire = sure('reglerSalaire', S.reglerSalaire, REFUS);
 export const renvoyer = sure('renvoyer', S.renvoyer, REFUS);
 export const donnerConsignes = sure('donnerConsignes', S.donnerConsignes, REFUS);
 export const reglerAutonomie = sure('reglerAutonomie', S.reglerAutonomie, REFUS);
+export const reglerRangementAuto = sure('reglerRangementAuto', S.reglerRangementAuto, REFUS);
 export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
 export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);
 export const nommerIntendant = sure('nommerIntendant', S.nommerIntendant, REFUS);
