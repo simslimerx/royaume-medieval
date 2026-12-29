@@ -339,6 +339,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const vie = s.surLaCarte ? creerVie(s, { alerte() {
     const { aPoser } = s.recolte;
     if (aPoser) return s.prendreFoyer(aPoser.type, aPoser.maisonId);
+    const lieux = s.recolte.grave?.entrepots;
+    if (lieux) return ouvrirRoyaume('Réserves', lieux.length === 1 ? { ecran: 'entrepot', id: lieux[0]! } : undefined);
     const ou = s.recolte.grave?.ou;
     if (!ou) return ouvrirRoyaume();
     voir(ou);

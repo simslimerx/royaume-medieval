@@ -39,11 +39,14 @@ describe('la loupe des tiroirs', () => {
     for (const mot of ['tanneur', 'cuir', 'peaux']) expect(noms(chercher(jardin, mot)), mot).toContain('Cuve de tanneur');
     expect(noms(chercher(jardin, 'miel')).some((n) => /[Rr]uche/.test(n))).toBe(true);
   });
+  it('un entrepôt et un transporteur se cherchent partout, et mènent à la page Royaume', () => {
+    for (const mode of ['meubler', 'jardin', 'batir'] as const) for (const mot of ['entrepot', 'Entrepôt', 'transporteur']) expect(noms(chercher(dans(mode), mot))[0], `${mode}, ${mot}`).toBe(mot === 'transporteur' ? 'Transporteur' : 'Entrepôt');
+  });
   it('sans accents ni majuscules, dès la première lettre, toutes rubriques confondues', () => {
     expect(aplatir('Épouvantail d’Œuf')).toBe('epouvantail d oeuf');
     const jardin = dans('jardin');
     expect(noms(chercher(jardin, 'EPOU'))[0]).toBe('Épouvantail');
-    expect(new Set(jardin.map((x) => x.rubrique)).size).toBe(6);
+    expect(new Set(jardin.map((x) => x.rubrique)).size).toBe(7);
     const p = chercher(jardin, 'p');
     expect(p.length).toBeGreaterThan(3);
     // Ce qui commence par la lettre vient d'abord.
@@ -106,7 +109,7 @@ describe('la loupe des tiroirs', () => {
     expect(new Set(cles).size).toBe(cles.length);
   });
   it('Bâtir : murs, sols, toits, portes, fenêtres et plans ; choisir met en main, ou change ce qui est choisi', () => {
-    expect(new Set(dans('batir').map((x) => x.rubrique))).toEqual(new Set(['Bâtir', 'Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Plans tout faits']));
+    expect(new Set(dans('batir').map((x) => x.rubrique))).toEqual(new Set(['Bâtir', 'Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Plans tout faits', 'Royaume']));
     const t = telephone();
     t.s.changerOutil('batir');
     const e = (id: string) => entrees.find((x) => x.id === id && x.source !== 'meuble')!;

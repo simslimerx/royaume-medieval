@@ -147,6 +147,19 @@ function aPorter(m: Monde, r: RecetteFour, f: Fournee, ou: Vec): Travail['transp
   return undefined;
 }
 
+/** Ce que les fournées lancées attendent encore, matière et combustible : les transporteurs le laissent à côté (`ramassage.ts`). Du combustible, la première sorte que l'on a. */
+export function attentesDesFours(m: Monde): { id: string; x: number; y: number; manque: [IdRessource, number][] }[] {
+  if (!m.sim.fours) return [];
+  return etat(m).fournees.flatMap((f) => {
+    const r = f.etape === 'charger' ? recetteDe(f.recette) : undefined;
+    const e = r && objetDe(m, f.objetId);
+    if (!r || !e) return [];
+    const chaleur = resteAChauffer(r, f);
+    const feu = chaleur > PETIT ? COMBUSTIBLES.find((x) => enReserve(m, x) > PETIT) : undefined;
+    return [{ id: f.id, x: e.x, y: e.y, manque: [...resteAMettre(r, f), ...(feu ? [[feu, Math.ceil(chaleur / CHALEUR[feu] - PETIT)] as [IdRessource, number]] : [])] }];
+  });
+}
+
 /** Ce qu'elle contient revient à terre, entier. Au feu, il n'y a plus rien à rendre. */
 function vider(m: Monde, f: Fournee, ou: Vec): void {
   for (const [r, q] of entrees(f.apporte)) poserASol(m, r, q, ou.x, ou.y);

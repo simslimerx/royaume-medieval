@@ -14,8 +14,9 @@ import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
+import { nomDuBatiment, placeOuverte } from './entrepots';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
-import { accepte, capaciteDe, conteneursDe, deposer, placePour, prendre } from './stocks';
+import { accepte, capaciteDe, conteneursDe, deposer, prendre } from './stocks';
 
 /**
  * Ranger, c'est garder. Rien n'oblige à le faire : le sac et la caravane du départ tiennent tout au sec, et un tas se mange d'abord. Mais par
@@ -48,7 +49,7 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
   return l.map((x) => ({ culture: x.culture, part: x.q / somme, tenue: TENUE[x.culture] ?? 1 }));
 }
 /** Part perdue chaque jour. */
-function perteDe(m: Monde, s: Stock, r: IdRessource): number {
+export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   const j = dureeDe(r, lieuDuStock(m, s), typeDe(m, s)) * gardeAuSel(m, r, typeDe(m, s));
   if (!Number.isFinite(j)) return 0;
   const force = m.climat.gel > GEL_GARDE.gel && GEL_GARDE.quoi.includes(r) ? GEL_GARDE.part : 1;
@@ -190,6 +191,8 @@ export function dureeEnClair(j: number): string {
 const huitieme = (p: number): number => (p <= 0 ? 0 : p >= 1 ? 1 : Math.max(1, Math.min(7, Math.round(p * 8))) / 8);
 const nomDe = (type: string | undefined): string => (type === CARAVANE.id ? 'Caravane' : type && Object.hasOwn(MEUBLES, type) ? MEUBLES[type]!.nom : (MOBILIER as Readonly<Record<string, { nom: string }>>)[type ?? '']?.nom ?? 'Tas');
 
+export { nomDe as nomDuRangement };
+
 export interface DenreeRangee {
   ressource: IdRessource;
   nom: string;
@@ -240,13 +243,13 @@ export interface LieuReserves {
   nom: string;
   reserves: readonly VueReserve[];
 }
-/** La page Réserves, lieu par lieu : chaque maison, puis dehors. Les feux n'y sont pas. */
+/** La page Réserves, lieu par lieu : chaque bâtiment, halles comprises, puis dehors. Les feux n'y sont pas. */
 export function reservesParLieu(m: Monde): LieuReserves[] {
-  const maisonDe = (s: Stock): string => conteneursDe(m.etat).get(s.id)?.maisonId ?? (lieuSous(m.etat, s) === 'dedans' ? pieceSous(m.etat, s)?.maison.id : undefined) ?? 'dehors';
+  const maisonDe = (s: Stock): string => conteneursDe(m.etat).get(s.id)?.maisonId ?? pieceSous(m.etat, s)?.maison.id ?? 'dehors';
   const par = new Map<string, VueReserve[]>();
   for (const s of m.sim.stocks) if (s.genre !== 'foyer') par.set(maisonDe(s), [...(par.get(maisonDe(s)) ?? []), vueReserve(m, s)]);
   const rang = (id: string): number => { const i = m.etat.maisons.findIndex((h) => h.id === id); return id === 'dehors' ? 1e6 : i < 0 ? 1e5 : i; };
-  return [...par].sort((a, b) => rang(a[0]) - rang(b[0])).map(([id, reserves]) => ({ id, nom: id === 'dehors' ? 'Dehors' : rang(id) === 1e5 ? 'Dans la montagne' : m.etat.maisons.length > 1 ? `Maison ${rang(id) + 1}` : 'Chez toi', reserves }));
+  return [...par].sort((a, b) => rang(a[0]) - rang(b[0])).map(([id, reserves]) => ({ id, nom: id === 'dehors' ? 'Dehors' : nomDuBatiment(m.etat, id), reserves }));
 }
 
 export interface SePerd {
@@ -284,7 +287,7 @@ export function seGate(m: Monde): SePerd[] {
   }
   return [...par].sort((a, b) => b[1].p - a[1].p).map(([ressource, { q, p, ou }]) => {
     const f = RANGEMENT[ressource]!;
-    const pose = m.sim.stocks.find((s) => s.genre === 'reserve' && lieuDuStock(m, s) !== 'depart' && !FOURNEES[typeDe(m, s) ?? ''] && placePour(m.etat, s, ressource) >= 1);
+    const pose = m.sim.stocks.find((s) => s.genre === 'reserve' && lieuDuStock(m, s) !== 'depart' && !FOURNEES[typeDe(m, s) ?? ''] && placeOuverte(m, s, ressource) >= 1);
     const type = pose ? typeDe(m, pose) : meublePour(m, { ...f, ressource }, q);
     const pluriel = PLURIELS.has(ressource);
     const nom = AVEC_ARTICLE[ressource];
@@ -310,7 +313,7 @@ export function alerteToutRanger(m: Monde): { phrase: string; ou: Vec } | null {
     if (lieu !== 'dehors' && lieu !== 'abri') continue;
     for (const [r, q] of entrees(s.contenu)) {
       const p = r === 'paille' || r === 'fourrage' || !estGardee(r) ? 0 : q * perteDe(m, s, r);
-      if (p <= 0 || !m.sim.stocks.some((x) => (x.genre === 'reserve' || x.baluchon) && !FOURNEES[typeDe(m, x) ?? ''] && placePour(m.etat, x, r) >= 1)) continue;
+      if (p <= 0 || !m.sim.stocks.some((x) => (x.genre === 'reserve' || x.baluchon) && !FOURNEES[typeDe(m, x) ?? ''] && placeOuverte(m, x, r) >= 1)) continue;
       somme += p;
       if (!mieux || p > mieux.p) mieux = { p, r, ou: { x: s.x, y: s.y } };
     }

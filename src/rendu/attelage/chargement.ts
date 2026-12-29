@@ -294,6 +294,28 @@ function pendre(ctx: Ctx, g: number, n: number): void {
 /** Clé d'image d'un chargement : ce qui se voit, rien d'autre. */
 export const cleCharge = (l: readonly Emplacement[]): string => l.map((e) => `${e.ressource}${e.palier}`).join('+') || 'vide';
 
+/** La caisse d'une brouette, dans ce repère (avant vers -y). */
+const CAISSE: Zone = { x0: -0.2, x1: 0.2, y0: -0.35, y1: 0.36 };
+/** Hauteur du tas dans la brouette : un, deux ou trois rangs. */
+const rangsDe = (charge: readonly Charge[], plein?: number): number => { const n = charge.reduce((s, c) => s + c.quantite, 0) / (plein ?? 12); return n > 0.7 ? 3 : n > 0.36 ? 2 : 1; };
+/** Clé d'image de ce que porte une brouette. */
+export const cleBrouettee = (charge: readonly Charge[] = [], plein?: number): string => (charge.length ? `${charge.slice(0, SORTES_MAX).map((c) => c.ressource).join('+')}|${rangsDe(charge, plein)}` : 'vide');
+/** Ce que porte une brouette : les mêmes bûches, pierres, sacs et paniers que sur le chariot, chaque sorte derrière la précédente. À peindre dans le repère de la brouette (avant vers +x). */
+export function peindreBrouettee(ctx: Ctx, env: Env, charge: readonly Charge[] = [], plein: number | undefined, g: number): void {
+  const l = charge.filter((c) => c.quantite > 0).slice(0, SORTES_MAX);
+  if (!l.length) return;
+  const n = rangsDe(l, plein);
+  const h = long(CAISSE) / l.length;
+  ici(ctx, 0, 0, Math.PI / 2, () => {
+    for (let rang = 0; rang < n; rang++) l.forEach((c, i) => {
+      const r = 0.035 * rang;
+      ctx.save();
+      empilageDe(c.ressource)(ctx, env, { x0: CAISSE.x0 + r, x1: CAISSE.x1 - r, y0: CAISSE.y0 + i * h + r, y1: CAISSE.y0 + (i + 1) * h - r }, rang, g + i * 13 + rang * 97);
+      ctx.restore();
+    });
+  });
+}
+
 /** Le chargement entier, à peindre sur le chariot vide. */
 export function creerChargement(l: readonly Emplacement[], graine: number): ObjetScene[] {
   if (!l.length) return [];

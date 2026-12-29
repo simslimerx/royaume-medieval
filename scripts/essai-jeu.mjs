@@ -5732,7 +5732,249 @@ async function foyer(vue) {
   console.log(`Le foyer de l’alerte se pose sur la bonne maison (${vue}).`);
 }
 
-const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer'];
+/** Le domaine des essais (`src/jeu/banc/entrepots.ts`) : une halle, un grenier, des tas ici et là, un buisson récolté, un chantier ; deux transporteurs et l'âne. Et le même sans personne pour porter. */
+let domaines = null;
+async function preparerDomaines() {
+  if (domaines) return domaines;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, F, E] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/ferme.ts', '/src/jeu/banc/entrepots.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = E.domaine();
+  const p = (x, y) => ({ x: d.o.x + x, y: d.o.y + y });
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  let e = E.sansSouci(E.vider({ ...d.e, horloge: { ...d.e.horloge, heure: 8, vitesse: 0 } }), true);
+  e = F.avecSim(e, { personnes: e.simulation.personnes.map((q) => (q.id === 'joueur' ? { ...q, ...p(17, 14), chemin: [] } : q)) });
+  // Un meuble en chantier, et le tas de planches qui l'attend.
+  const r = M.poserMeuble(e, { type: 'table_bois', point: p(9, 7.6) });
+  if (!r.ok) throw new Error(r.raison);
+  e = S.avancer(r.etat, 1 / 60);
+  e = E.garnir(E.garnir(E.garnir(e, d.buchers[0], 'bois', 14), d.grenier, 'ble', 22), d.caisse, 'legumes', 6);
+  for (const [r2, q, x, y] of [['bois', 24, 26, 18], ['bois', 24, 34, 14], ['pierre', 12, 30, 22], ['fruits', 3, 27.5, 21], ['planches', 6, 16.5, 9]]) e = F.donner(e, r2, q, p(x, y));
+  const seul = e;
+  for (const [i, x] of [19, 21].entries()) e = E.engagerA(e, 'transporteur', p(x, 15), i);
+  // Colin à la brouette, Aubin avec l'âne et la charrette qu'on lui a confiés : on s'arrête quand les deux rapportent quelque chose.
+  let roues = E.sansSouci(E.vider({ ...d.e, horloge: { ...d.e.horloge, heure: 8, vitesse: 1 } }));
+  roues = F.avecSim(roues, { personnes: roues.simulation.personnes.map((q) => (q.id === 'joueur' ? { ...q, ...p(17, 14), chemin: [] } : q)) });
+  for (const [i, x] of [19, 21].entries()) roues = E.engagerA(roues, 'transporteur', p(x, 16), i);
+  roues = E.garnir(E.garnir(roues, d.buchers[0], 'planches', 5), d.buchers[0], 'bois', 2);
+  const aConfier = JSON.stringify({ nom: 'Clairval', partie: M.serialiser({ ...F.avecSim(roues, { attelage: { ...roues.simulation.attelage, charrettes: [{ id: 'charrette-900', ...p(27, 27), angle: 0 }] } }), horloge: { ...roues.horloge, vitesse: 0 } }) });
+  for (const [r2, q, x, y] of [['bois', 40, 40, 22], ['pierre', 12, 43, 24], ['fruits', 3, 41, 26], ['bois', 30, 42, 34], ['pierre', 14, 44, 36]]) roues = F.donner(roues, r2, q, p(x, y));
+  roues = F.avecSim(roues, { attelage: { ...roues.simulation.attelage, charrettes: [{ id: 'charrette-900', ...p(27, 27), angle: 0 }], brouettes: [{ id: 'brouette-900', ...p(22, 18), angle: 0 }, { id: 'brouette-901', ...p(16.5, 12.5), angle: 2.2 }] } });
+  for (const f of [(e2) => S.confier(e2, 'ouvrier-1', { charrette: 'charrette-900' }), (e2) => S.reglerEntrepot(e2, `maison/${d.halle}`, 'bois', 70), (e2) => S.reglerEntrepot(e2, `maison/${d.halle}`, 'pierre', 20)]) { const r3 = f(roues); if (!r3.ok) throw new Error(r3.raison); roues = r3.etat; }
+  const rapporte = (e2, id, avec) => { const q = e2.simulation.personnes.find((x) => x.id === id); return q.mene?.avec === avec && q.activite.etape === 'livrer' && q.activite.reste === undefined && q.chemin.length > 0; };
+  let k2 = 0;
+  while (k2++ < 1500 && !(rapporte(roues, 'ouvrier-0', 'brouette') && rapporte(roues, 'ouvrier-1', 'charrette'))) roues = S.avancer(roues, 1 / 60);
+  if (k2 > 1500) throw new Error('la brouette et la charrette ne se croisent pas');
+  roues = S.avancer(roues, 12 / 60);
+  // Un jour de plus, deux lieux réglés, et personne pour porter : l'alerte est là.
+  let attente = seul;
+  for (const [k, r2, n] of [[`maison/${d.halle}`, 'bois', 40], [`objet/${d.grenier}`, 'ble', 40]]) { const r3 = S.reglerEntrepot(attente, k, r2, n); if (!r3.ok) throw new Error(r3.raison); attente = r3.etat; }
+  attente = S.avancer({ ...attente, horloge: { ...attente.horloge, vitesse: 1 } }, 26);
+  if (!S.alertes(attente).some((a) => a.id === 'entrepots')) throw new Error('pas d’alerte');
+  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), aConfier, roues: texte('Clairval', { ...roues, horloge: { ...roues.horloge, vitesse: 0 } }), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
+  await v.close();
+  return domaines;
+}
+/** Dire combien garder sous une halle, voir les transporteurs s'en charger, et lire pourquoi il en manque. */
+async function entrepots(vue) {
+  const { d, equipe, seul, attente, aConfier, roues, o: coin } = await preparerDomaines();
+  const halle = { x: coin.x + 9, y: coin.y + 7.5 };
+  const bucher = { x: coin.x + 11.5, y: coin.y + 6 };
+  const cle = `maison/${d.halle}`;
+  let o = await paysNeuf(vue, 'entrepots', undefined, equipe);
+  let { page, t, lire, photo } = o;
+  const bouton = async (c) => { await page.locator(`[data-cle="entrepot/${c}"]`).evaluate((x) => x.scrollIntoView({ block: 'center' })); await page.locator(`[data-cle="entrepot/${c}"]`).click(); await o.attendre(400); };
+  const texte = async () => (await page.locator('.royaume').innerText()).replace(/\s+/g, ' ');
+  const regle = (r) => lire((x) => window.jeu.session.partie.etat.simulation.entrepots?.[0]?.regles[x]?.garder ?? 0, r);
+  const tient = () => lire(() => window.jeu.session.partie.etat.simulation.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.bois ?? 0), 0));
+  await t.bouton('Agir', '.outils');
+  await lire((x) => { const { session: s } = window.jeu; if (!s.toits.has(x)) s.basculerToitDe(x); }, d.halle);
+  await o.autour(halle, vue === 'portrait' ? 7 : 6);
+  await o.attendre(1500);
+  await photo('la-halle');
+  await t.derouler(await o.m(bucher.x, bucher.y));
+  verifier(/Quantités à garder/.test(await t.crans()), `le doigt tenu sur le bûcher (${await t.crans()})`);
+  await photo('le-petit-menu');
+  await t.cran('Quantités à garder');
+  await page.waitForSelector('.royaume .entrepot-r', { timeout: 20000 });
+  verifier(/Halle : quantités à garder/.test(await texte()), 'l’écran de la halle s’ouvre');
+  await photo('rien-de-regle');
+  // Garder ce qu'il y a, puis davantage de bûches.
+  await bouton('aujourdhui');
+  verifier((await regle('bois')) === 14 && (await regle('legumes')) === 6, `ce qu’il y a aujourd’hui (${await regle('bois')}, ${await regle('legumes')})`);
+  await bouton('plus/bois');
+  await bouton('plus/bois');
+  verifier((await regle('bois')) === 40, `deux crans de plus (${await regle('bois')})`);
+  await bouton('ajouter');
+  await photo('ajouter-une-ressource');
+  await bouton('plus/pierre');
+  verifier((await regle('pierre')) === 5, 'la pierre aussi');
+  await page.locator('[data-cle="entrepot/champ/pierre"]').fill('12');
+  await page.locator('[data-cle="entrepot/champ/pierre"]').blur();
+  await o.attendre(500);
+  verifier((await regle('pierre')) === 12, `écrit au clavier (${await regle('pierre')})`);
+  verifier(/Tes transporteurs sont occupés/.test(await texte()), 'la raison se lit');
+  await photo('un-manque');
+  if (vue === 'portrait') {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await o.attendre(600);
+    await photo('un-manque-360');
+    verifier(await lire(() => [...document.querySelectorAll('.entrepot-r, .entrepot-r *')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5)), 'tout tient à 360 pixels');
+    await page.setViewportSize(VUES.portrait);
+  }
+  await page.locator('[data-cle="retour-reserves"]').click();
+  await o.attendre(500);
+  verifier(/2 quantités? sur 3|1 quantité sur 3/.test(await texte()), 'une pastille par lieu');
+  await photo('une-pastille-par-lieu');
+  await page.locator('.royaume .retour').click();
+  // Ils s'y mettent.
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(4, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.activite.cle?.startsWith('m:') && p.activite.etape === 'livrer')), 'l’un d’eux rapporte des bûches');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  const qui = await lire(() => { const { id, x, y } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.activite.cle?.startsWith('m:') && p.activite.etape === 'livrer'); return { id, x, y }; });
+  await o.autour(qui, 3.5);
+  await o.attendre(2500);
+  await photo('il-rapporte');
+  await lire(() => window.jeu.session.ouvrirRoyaume('Gens'));
+  await page.waitForSelector('.royaume:visible');
+  verifier(/Rapporte \d+ /.test(await texte()), 'sa phrase dit ce qu’il porte');
+  await page.locator('.royaume .retour').click();
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  verifier(/en apporte \d+/.test(await texte()), 'on lit qui en apporte');
+  await photo('quelqu-un-en-apporte');
+  await page.locator('.royaume .retour').click();
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(60, () => window.jeu.session.partie.etat.simulation.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.bois ?? 0), 0) >= 40), 'les quarante bûches sont là');
+  verifier(await o.passer(60, () => window.jeu.session.partie.etat.simulation.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.pierre ?? 0), 0) >= 11.5), 'les pierres aussi');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  verifier((await tient()) >= 40, 'le compte est bon');
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  await photo('tout-est-tenu');
+  // « Au plus » : le trop-plein s'en ira, s'il a une autre place. Et ce lieu passe en premier.
+  await bouton('plafond/bois');
+  for (let k = 0; k < 4; k++) await bouton('moins/max/bois');
+  const max = () => lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].regles.bois.max);
+  verifier((await max()) === 10 && (await regle('bois')) === 10, `au plus dix, et l’on n’en garde pas davantage (${await max()}, ${await regle('bois')})`);
+  verifier(/de trop, mais il n’y a de place nulle part ailleurs/.test(await texte()), 'ce qui est de trop se dit');
+  await photo('au-plus');
+  if (vue === 'portrait') {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await o.attendre(600);
+    await photo('au-plus-360');
+    verifier(await lire(() => [...document.querySelectorAll('.entrepot-r, .entrepot-r *')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5)), 'tout tient à 360 pixels');
+  }
+  await bouton('priorite/3');
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].priorite)) === 3, 'servi en premier');
+  await photo('en-premier');
+  if (vue === 'portrait') await page.setViewportSize(VUES.portrait);
+  await page.locator('[data-cle="retour-reserves"]').click();
+  await o.attendre(500);
+  verifier(/En premier\./.test(await texte()), 'la pastille le dit');
+  await o.contexte.close();
+  // Un jour sans que personne n'en apporte : une seule alerte, que l'on ouvre ou que l'on glisse.
+  o = await paysNeuf(vue, 'entrepots-alerte', undefined, attente);
+  ({ page, t, lire, photo } = o);
+  if (await page.locator('.invite.debuts > .fermer').isVisible()) await taper(o, '.invite.debuts > .fermer');
+  const dite = () => lire(() => { const b = document.querySelector('.alerte-grave'); return b?.offsetParent ? b.textContent.replace(/\s/g, ' ') : ''; });
+  await page.waitForFunction(() => /choses à garder dans 2 lieux/.test((document.querySelector('.alerte-grave')?.textContent ?? '').replace(/\s/g, ' ')), null, { timeout: 20000 });
+  // Les fêtes du niveau parlent d'abord, l'une après l'autre : on les remet à plus tard, jusqu'à ce que l'alerte reste seule un moment.
+  const seule = async () => {
+    for (let calme = 0, k = 0; calme < 4 && k < 40; k++) {
+      const tard = page.locator('.messages-vie button:visible').filter({ hasText: 'Plus tard' }).first();
+      if (await tard.isVisible()) { calme = 0; await tard.click({ timeout: 3000 }).catch(() => {}); } else calme = (await dite()) ? calme + 1 : 0;
+      await o.attendre(700);
+    }
+  };
+  await seule();
+  verifier(/engage un transporteur/.test(await dite()), `la raison est claire (${await dite()})`);
+  await photo('une-seule-alerte');
+  await page.locator('.alerte-grave').click();
+  await page.waitForSelector('.royaume:visible');
+  verifier(/Quantités à garder/.test(await texte()), 'elle mène aux quantités à garder');
+  await page.locator('.royaume .retour').click();
+  await seule();
+  if (o.ordi) await page.locator('.ecarter-alerte').click();
+  else {
+    const b = await page.locator('.boite-alerte').boundingBox();
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await t.glisser([{ x: x - 60, y }, { x: x + 90, y: y + 4 }]);
+  }
+  await o.attendre(2500);
+  verifier(!/à garder/.test(await dite()), 'glissée, elle s’en va');
+  await photo('ecartee');
+  await t.bouton('Royaume', '.outils');
+  await page.waitForSelector('.royaume:visible');
+  verifier(/choses à garder dans 2 lieux/.test(await texte()), 'elle se lit toujours dans Aujourd’hui');
+  await o.contexte.close();
+  // Seul : personne pour porter, mais « Le remplir maintenant ».
+  o = await paysNeuf(vue, 'entrepots-seul', undefined, seul);
+  ({ page, t, lire, photo } = o);
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  await bouton('plus/bois');
+  await bouton('plus/bois');
+  verifier(/Personne pour porter/.test(await texte()), 'on dit qu’il n’y a personne');
+  await photo('personne-pour-porter');
+  await bouton('remplir');
+  verifier(/Ton personnage s’en charge/.test(await texte()), 'l’ordre est donné');
+  await page.locator('.royaume .retour').click();
+  await t.bouton('Agir', '.outils');
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(4, () => window.jeu.session.partie.etat.simulation.personnes[0].porte.bois > 0), 'il va chercher des bûches');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  await photo('sur-ordre');
+  await o.contexte.close();
+  // La brouette et la charrette au travail, vues de près.
+  o = await paysNeuf(vue, 'entrepots-roues', undefined, roues);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  const ou = (id) => lire((x) => { const { x: a, y: b, mene, porte } = window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === x); return { x: a, y: b, avec: mene?.avec, porte }; }, id);
+  for (let k = 0; k < 4; k++) { const tard = page.locator('.messages-vie button:visible').filter({ hasText: 'Plus tard' }).first(); if (await tard.isVisible()) await tard.click({ timeout: 3000 }).catch(() => {}); await o.attendre(600); }
+  for (const [id, avec, d2] of [['ouvrier-0', 'brouette', 2.6], ['ouvrier-1', 'charrette', 4.5]]) {
+    const q = await ou(id);
+    verifier(q.avec === avec, `${id} mène ${avec} (${q.avec})`);
+    await o.autour(q, d2);
+    await o.attendre(3000);
+    await photo(`a-la-${avec}`);
+  }
+  await o.autour({ x: coin.x + 16.5, y: coin.y + 12.5 }, 3);
+  await o.attendre(2000);
+  await photo('brouette-posee');
+  await lire(() => window.jeu.session.ouvrirRoyaume('Gens'));
+  await page.waitForSelector('.royaume:visible');
+  verifier(/à la brouette/.test(await texte()) && /avec la charrette/.test(await texte()), 'leurs phrases le disent');
+  await o.contexte.close();
+  // Confier, reprendre : depuis la fiche du transporteur.
+  o = await paysNeuf(vue, 'entrepots-confier', undefined, aConfier);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  const colin = await ou('ouvrier-0');
+  await o.autour(colin, 6);
+  await t.derouler(await o.m(colin.x, colin.y));
+  verifier(/Avec quoi porter/.test(await t.crans()), `sa fiche (${await t.crans()})`);
+  await photo('sa-fiche');
+  await t.entrer('Avec quoi porter');
+  await o.attendre(500);
+  verifier(/Fabriquer une brouette/.test(await t.crans()) && /Lui confier la charrette/.test(await t.crans()), `ce qu’on peut lui confier (${await t.crans()})`);
+  await photo('avec-quoi-porter');
+  if (vue === 'portrait') { await page.setViewportSize({ width: 360, height: 740 }); await o.attendre(600); await photo('avec-quoi-porter-360'); await page.setViewportSize(VUES.portrait); await o.attendre(400); }
+  await t.cran('Lui confier la charrette');
+  await o.attendre(600);
+  const confie = () => lire(() => window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === 'ouvrier-0').confie);
+  verifier((await confie())?.charrette === 'charrette-900', 'la charrette lui est confiée');
+  await lire(() => window.jeu.session.recolte.ouvrirMenu({ confier: 'ouvrier-0' }));
+  await o.attendre(600);
+  await photo('confiee');
+  await t.cran('Reprendre la charrette');
+  await o.attendre(500);
+  verifier((await confie()) && !(await confie()).charrette, 'puis reprise');
+  await o.contexte.close();
+  console.log(`Les quantités à garder se règlent, se remplissent et se lisent (${vue}).`);
+}
+
+const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -5756,7 +5998,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

@@ -59,9 +59,9 @@ const relever = (p: Personne, o: OptionsPersonne = {}): string => {
 const jour = envPourHeure(14, { pxParM: 80 });
 
 describe('personnages', { timeout: 60_000 }, () => {
-  it('compte soixante-seize rôles, chacun avec trois tenues distinctes', () => {
-    expect(IDS_ROLES).toHaveLength(76);
-    expect(new Set(IDS_ROLES.map((r) => ROLES[r].nom)).size).toBe(76);
+  it('compte soixante-dix-sept rôles, chacun avec trois tenues distinctes', () => {
+    expect(IDS_ROLES).toHaveLength(77);
+    expect(new Set(IDS_ROLES.map((r) => ROLES[r].nom)).size).toBe(77);
     for (const role of IDS_ROLES) {
       expect(VARIANTES[role]).toHaveLength(2);
       const tenues = [0, 1, 2].map((variante) => relever({ role, graine: 5, variante }));

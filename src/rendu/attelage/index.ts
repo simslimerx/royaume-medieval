@@ -8,6 +8,7 @@ import { creerLonge, licolDe, positionAuPiquet } from './longe';
  * L'âne, le cheval et ce qu'ils tirent. Tout regarde vers +x (angle 0), en mètres ; `placer` les met à leur place.
  *
  *   creerBete(espece, etat, options)              une bête, libre ou harnachée
+ *   creerBrouette(graine, options)                la brouette et ce qu'elle porte
  *   creerCharretteAttelee(graine, options)        le chariot de la caravane, tiré ou dételé, avec son chargement
  *   creerAraire / creerAraireAuRepos / creerLabour  l'araire, son sillon, et le même avec sa bête
  *   SELLE, PLACE_MENEE, PLACE_LABOUREUR           où se met la personne, ou la bête, d'après `ATTACHES` des personnages
@@ -20,6 +21,7 @@ export * from './betes';
 export { EMPRISE_ATTELAGE, EMPRISE_BRANCARDS, PIVOT, PLACE_BETE, PLACE_MENEUR, type OptionsCharrette, cleCharrette, creerBrancards, creerCharretteAttelee, creerChariot, placeAttelee, dessinerRoues } from './charrette';
 export { type Charge, type Emplacement, PALIERS, SORTES_MAX, VOYAGES_PLEINS, repartirCharge } from './chargement';
 export { BETE_ARAIRE, EMPRISE_ARAIRE, PLACE_LABOUREUR, type OptionsAraire, VITESSE_LABOUR, creerAraire, creerAraireAuRepos } from './araire';
+export { EMPRISE_BROUETTE, PLACE_POUSSEUR, type OptionsBrouette, cleBrouette, creerBrouette } from './brouette';
 export { LONGE, creerLonge, licolDe, positionAuPiquet } from './longe';
 
 /** L'araire et sa bête, d'un seul tenant. */

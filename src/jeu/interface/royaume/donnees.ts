@@ -13,7 +13,7 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { deLa } from '../vivres';
@@ -83,6 +83,8 @@ export interface Manque {
   niveau: NiveauAlerte;
   phrase: string;
   ou?: Vec;
+  /** Elle s'ouvre sur les quantités à garder de ces lieux. */
+  entrepots?: readonly string[];
   /** À montrer à côté de la phrase. */
   ressource?: IdRessource;
 }
@@ -182,7 +184,7 @@ export interface VueRoyaume {
   /** Les vrais outils, la pêche ; null tant qu'ils ne sont pas branchés. */
   outils: VueOutils | null;
   peche: VuePeche | null;
-  betes: { id: string; nom: string; phrase: string; refus?: string; part: number; ou: Vec; icone?: 'sabot' | 'foin' | 'poule' }[];
+  betes: { id: string; nom: string; phrase: string; refus?: string; part: number; ou: Vec; icone?: 'sabot' | 'foin' | 'poule' | 'brouette' }[];
   filons: readonly Filon[];
   terreDeCote: number;
   /** Rangements, pierres et filons du chapitre 4 ; null tant que ni les fours ni les étages ne sont branchés. */
@@ -339,8 +341,9 @@ function attelees(etat: EtatJeu): VueRoyaume['betes'] {
   const a = attelage(etat);
   const ou = (q: Vec): Vec => ({ x: Math.round(q.x), y: Math.round(q.y) });
   return a ? [
-    ...a.betes.map((b) => ({ id: b.id, nom: b.nom, phrase: `${b.phrase}.`, ...(b.refus && { refus: b.refus }), part: cran(1 - b.faim), ou: ou(b) })),
+    ...a.betes.map((b) => ({ id: b.id, nom: b.nom, phrase: `${b.phrase}.${((d) => (d ? ` Confié à ${d.nom}.` : ''))(detenteur(etat.simulation!, b.id))}`, ...(b.refus && { refus: b.refus }), part: cran(1 - b.faim), ou: ou(b) })),
     ...a.charrettes.map((c) => ({ id: c.id, nom: 'Charrette', phrase: c.charge.length ? c.charge.map((x) => quantiteEnClair(x.ressource as IdRessource, Math.round(x.quantite))).join(', ') : 'Vide', part: cran(c.part), ou: ou(c) })),
+    ...a.brouettes.map((b, i) => ({ id: b.id, nom: a.brouettes.length > 1 ? `Brouette ${i + 1}` : 'Brouette', icone: 'brouette' as const, phrase: b.charge.length ? b.charge.map((x) => quantiteEnClair(x.ressource as IdRessource, Math.round(x.quantite))).join(', ') : 'Vide', part: cran(b.part), ou: ou(b) })),
   ] : [];
 }
 function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
@@ -421,7 +424,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const logements = logementsDe(etat, new Map(cs.map((c) => [c.id, c])));
   const couchages = logements.reduce((n, l) => n + l.couchages, 0);
 
-  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }) }));
+  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }) }));
   const manques = dites.filter((a) => a.niveau !== 'info');
   const materiaux = aTrouver(etat);
   if (materiaux.length) {

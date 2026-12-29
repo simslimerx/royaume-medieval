@@ -24,6 +24,7 @@ export const AIDES: Readonly<Partial<Record<IdMetier, Aide>>> = {
   terrassier: { dit: 'creuse et remblaie plus vite', chiffre: 'un tiers plus vite', vitesse: 4 / 3 },
   puisatier: { dit: 'creuse deux fois plus vite les puits, d’eau ou de mine', chiffre: 'deux fois plus vite', vitesse: 2, connait: { macon: 0.9, mineur: 0.9 } },
   charretier: { dit: 'charge et décharge plus vite, et en emporte davantage', chiffre: 'deux fois plus vite, une charge de plus' },
+  transporteur: { dit: 'remplit tes entrepôts et range tout ce qui traîne, ce qui s’abîme d’abord', chiffre: 'jusqu’à trois sortes de choses par voyage' },
   marechal_ferrant: { dit: 'ferre le cheval, qui va plus vite', chiffre: 'un dixième de temps en moins', connait: { forgeron: 0.9 } },
   charron: { dit: 'fabrique une charrette, et l’araire plus vite', chiffre: 'deux fois plus vite', vitesse: 2, connait: { charpentier: 0.9, menuisier: 0.9 } },
   bourrelier: { dit: 'coud des outres plus grandes et de meilleurs harnais', chiffre: 'outre de 6 gorgées, un quart de fatigue en moins', connait: { tanneur: 0.9 } },

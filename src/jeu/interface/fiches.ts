@@ -22,12 +22,15 @@ import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { ficheSac } from './sac';
+import { lieuTouche, lignesQuantites } from './entrepots';
+import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
 import { direPerte, moissonDe } from './moissons';
 import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
+import { ficheConfier, lignesConfier } from './confier';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
 import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
 
@@ -36,7 +39,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -84,7 +87,7 @@ export interface LigneFiche {
   /** Ouvre un autre petit menu. */
   vers?: CibleAgir;
   /** Ouvre la page Royaume. */
-  page?: { onglet: 'Gens' | 'Commerce'; sujet?: SujetGens };
+  page?: { onglet: 'Gens' | 'Commerce' | 'Réserves'; sujet?: SujetGens };
 }
 export interface InfoFiche {
   texte: string;
@@ -250,7 +253,8 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 /** Une maison finie : son toit, et y aller. */
 function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
   const etable = infosEtable(etat, id);
-  return { titre: etable?.titre ?? 'Maison', details: null, ...(etable && { infos: etable.infos, resume: etable.infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  const h = etat.maisons.find((m) => m.id === id);
+  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(etable && { infos: etable.infos, resume: etable.infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -362,7 +366,7 @@ function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
   return {
     titre: nom, ...(s.capacite && { avance: { texte: `${Math.floor(s.occupe)} sur ${s.capacite}`, part: s.occupe / s.capacite } }),
     infos: vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
-    lignes: [...(s.objetId === undefined ? [] : lignesFournee(etat, s.objetId)), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
+    lignes: [...(s.objetId === undefined ? [] : lignesFournee(etat, s.objetId)), ...lignesQuantites(lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
   };
 }
 /** Un meuble ou un objet bâti : ce qu'il permet. Null s'il ne sert à rien de plus : on va alors à côté. */
@@ -436,7 +440,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Tiens ensuite le doigt sur la chose, ou touche le sol.', sorte: 'proposee', geste: 'montrer' });
   const moi = lui(etat);
   if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: g.aPortee ? `${il} te rejoint.` : `${il} est trop loin pour entendre.` }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
-  lignes.push(...ligneSoif(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
+  lignes.push(...ligneSoif(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   lignes.push(
@@ -528,6 +532,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('trousse' in cible) return ficheTrousse(etat, cible.trousse);
   if ('soif' in cible) return ficheSoif(etat, cible.soif);
   if ('carriere' in cible) return ficheCarriere(etat, cible.carriere);
+  if ('confier' in cible) return ficheConfier(etat, cible.confier);
   if ('lecons' in cible) return ficheLecons(etat, cible.lecons);
   if ('metier' in cible) return ficheMetiers(etat, cible.metier, cible.tous);
   if ('outil' in cible) return ficheOutil(etat, cible.outil);

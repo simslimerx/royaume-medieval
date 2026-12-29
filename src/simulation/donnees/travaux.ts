@@ -68,6 +68,8 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   ouvrager: { nom: 'Tenir un atelier', fait: 'travaille à l’atelier', metier: 'tanneur', ensemble: 1, outil: false, utilite: 1.6 },
   recolter_ruche: { nom: 'Récolter les ruches', fait: 'récolte une ruche', metier: 'apiculteur', ensemble: 1, outil: false, utilite: 1.7 },
   botteler: { nom: 'Mettre le foin en bottes', fait: 'met le foin en bottes', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.8 },
+  // Les transporteurs (`entrepots.ts`).
+  approvisionner: { nom: 'Remplir un entrepôt', fait: 'remplit un entrepôt', metier: 'transporteur', ensemble: 99, outil: false, utilite: 1 },
   apporter_graines: { nom: 'Apporter les graines', fait: 'porte des graines au champ', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
 };
 

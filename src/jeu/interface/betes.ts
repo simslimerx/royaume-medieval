@@ -2,10 +2,11 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../economie';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
+import { lignesDetenteur } from './confier';
 import { type Fiche, type LigneFiche, proposer } from './fiches';
 import { type VueCharrette, ID_JOUEUR, attelage, demandesBete, fabriquerEquipement, ordonner, placerPiquet, reglerAttelage } from './lectures';
 
-/** L'âne, le cheval et les charrettes, dans les petits menus. La charrette ne roule que sur ordre. */
+/** L'âne, le cheval et les charrettes, dans les petits menus. La charrette ne roule que sur ordre, ou confiée (`confier.ts`). */
 const PRES = { bete: 1, charrette: 1.5 };
 export function beteSous(etat: EtatJeu, p: Vec): { beteId: string } | { charretteId: string } | null {
   const a = attelage(etat);
@@ -33,6 +34,7 @@ export function ficheBete(etat: EtatJeu, id: string): Fiche | null {
       const l = { id: `bete-${d.id}`, nom: d.nom, bouton: 'Demander', detail: d.raison ?? (d.id === 'attacher' ? 'Touche ensuite l’endroit.' : 'Son piquet y sera planté.') };
       return !d.possible ? { ...l, sorte: 'refusee' } : d.id === 'attacher' ? { ...l, sorte: 'proposee', geste: 'pointer' } : { ...l, sorte: 'proposee', ordre: (e) => placerPiquet(e, id, d.ou!) };
     }),
+    ...lignesDetenteur(etat, { bete: id }),
     { id: 'attelage-seul', nom: a.seul ? 'Laisser les bêtes au piquet' : 'Laisser les bêtes aider', bouton: 'Changer', detail: a.seul ? 'Elles n’aideront plus d’elles-mêmes à porter.' : 'Elles aideront à porter quand on y gagne du temps.', sorte: 'proposee', ordre: (e) => reglerAttelage(e, !a.seul) },
     ...(a.araire ? [] : a.araireEnCours !== undefined ? [{ id: 'araire', nom: 'L’araire', bouton: '', detail: 'Il le fabrique.', sorte: 'etat' as const, avancement: a.araireEnCours, court: `${Math.round(a.araireEnCours * 100)} %` }]
       : [{ id: 'araire', nom: 'Fabriquer un araire', bouton: 'Fabriquer', detail: 'Six bûches, une journée : le champ labouré avec lui est prêt trois fois plus vite.', sorte: 'proposee' as const, court: '6 bûches', ordre: (e: EtatJeu) => fabriquerEquipement(e, 'araire') }]),
@@ -61,6 +63,7 @@ export function ficheCharrette(etat: EtatJeu, id: string): Fiche | null {
       { id: 'conduire', nom: 'Conduire', bouton: 'Conduire', detail: 'Touche ensuite l’endroit où la mener.', sorte: 'proposee', geste: 'pointer' },
       proposer(etat, { id: 'charger', nom: 'Charger ce qui est ici', bouton: 'Charger', detail: 'Les tas à neuf mètres à la ronde.' }, { genre: 'charger', point: ici, ...de }),
       { id: 'charger-la', nom: 'Aller charger', bouton: 'Charger', detail: 'Touche ensuite le tas, le sac ou la réserve.', sorte: 'proposee', geste: 'pointer' },
+      ...lignesDetenteur(etat, { charrette: id }),
       ...(c.charge.length ? [proposer(etat, { id: 'decharger', nom: 'Tout rentrer', bouton: 'Ranger', detail: 'Chaque chose dans sa réserve.' }, { genre: 'decharger', ...de }), proposer(etat, { id: 'decharger-ici', nom: 'Décharger ici', bouton: 'Décharger', detail: 'À terre, à côté d’elle.' }, { genre: 'decharger', point: ici, ...de })] : []),
     ],
   };

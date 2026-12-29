@@ -23,6 +23,9 @@ import { faitDuTravail, nomEtape } from './libelles';
 import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe, tailleDuSac } from './stocks';
 import { porteUnSac, sacPorte } from './tas';
+import { quantiteEnClair } from '../economie';
+import { deLaCle } from './entrepots';
+import { estPorteur, partitif } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
@@ -138,7 +141,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'souffler': return 'Reprend son souffle';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
-      return t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve';
+      return phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
@@ -147,6 +150,24 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
   }
 }
 
+/** « Rapporte 3 bûches et des fruits », « Ramasse des fruits en passant ». Null : ce n'est pas une tournée. */
+function phraseTournee(m: Pick<Monde, 'sim'>, p: Personne): string | null {
+  const a = p.activite;
+  if (!a.cle?.startsWith('m:') && !estPorteur(m, p)) return null;
+  const trop = deLaCle(a.cle)?.trop;
+  const [premier, ...autres] = entrees(p.porte).sort((x, y) => Number(y[0] === a.ressource) - Number(x[0] === a.ressource));
+  if (a.puis && a.ressource) return `Ramasse ${partitif(a.ressource)} en passant`;
+  if (a.etape === 'aller') return premier && a.ressource && !Object.hasOwn(p.porte, a.ressource) ? `Ramasse ${partitif(a.ressource)} en passant` : a.ressource ? `Va chercher ${partitif(a.ressource)}${trop ? ' en trop' : ''}` : null;
+  if (!premier) return null;
+  const quoi = [premier[1] >= 1 ? quantiteEnClair(premier[0], Math.floor(premier[1] + 1e-6)) : partitif(premier[0]), ...autres.map(([r]) => partitif(r))];
+  return `${trop ? 'Emporte ailleurs' : 'Rapporte'} ${quoi.length > 1 ? `${quoi.slice(0, -1).join(', ')} et ${quoi.at(-1)}` : quoi[0]}`;
+}
+/** La même, avec ce qu'il mène : « Rapporte 12 bûches avec son âne », « à la brouette », « avec la charrette ». */
+function phraseAuBat(m: Pick<Monde, 'sim'>, p: Personne): string | null {
+  const dit = p.mene && p.mene.avec !== 'araire' && p.mene.avec !== 'selle' && !p.mene.geste && !p.mene.longe && p.activite.genre === 'porter' ? phraseTournee(m, p) : null;
+  if (dit && p.mene!.avec !== 'bat') return `${dit} ${p.mene!.avec === 'brouette' ? 'à la brouette' : 'avec la charrette'}`;
+  return dit && `${dit} avec son ${m.sim.attelage?.betes.find((b) => b.id === p.mene!.bete)?.espece === 'cheval' ? 'cheval' : 'âne'}`;
+}
 /** « Transporte avec la charrette ». Null : rien de plus à dire. */
 function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   if (p.monture !== undefined) return 'Va à son cheval';
@@ -157,7 +178,7 @@ function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   if (p.activite.cle?.[0] === 'z') return ane ? 'Ramène son âne' : 'Ramène son cheval';
   if (p.activite.genre === 'conduire' && p.activite.etape === 'faire') return null;
   if (p.activite.genre === 'conduire' && p.mene.avec !== 'charrette') return 'Va atteler la charrette';
-  return { charrette: 'Mène la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
+  return { brouette: 'Pousse sa brouette', charrette: 'Mène la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
 }
 function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etat, p);
@@ -206,7 +227,7 @@ export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
       ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? metierDit({ ...p, vocation: 'cuisinier' }) : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && (p.etal.reduite ? { halteReduite: p.etal.halte } : { halte: p.etal.halte })) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),

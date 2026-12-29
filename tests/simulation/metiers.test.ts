@@ -328,8 +328,8 @@ describe('ce que chacun change', () => {
     const m = (x: IdMetier): Monde => monde(allume(avecAubin(nouvelle(1), x, { [x]: 1 })));
     expect([dureeDOutil(m('paysan'), 'acier'), dureeDOutil(m('armurier'), 'acier'), dureeDOutil(m('armurier'), 'bronze'), dureeDOutil(m('armurier'), 'fer')]).toEqual([400, 500, 500, 200]);
   });
-  it('chaque chiffre annoncé est un vrai texte, et chacun des 23 a le sien', () => {
-    expect(NOUVEAUX).toHaveLength(23);
+  it('chaque chiffre annoncé est un vrai texte, et chacun des 24 a le sien', () => {
+    expect(NOUVEAUX).toHaveLength(24);
     for (const x of NOUVEAUX) expect(AIDES[x]!.chiffre.length, x).toBeGreaterThan(8);
     expect(EFFETS.cordier).toBe(2);
   });
@@ -494,7 +494,7 @@ describe('spécialité et tablier', () => {
   it('chaque métier utile du chapitre 4 porte sa propre tenue', () => {
     const p = nouvelle(1).simulation!.personnes[0]!;
     const utiles = Object.keys(AIDES) as IdMetier[];
-    expect(utiles).toHaveLength(23);
+    expect(utiles).toHaveLength(24);
     for (const id of NOUVEAUX_ROLES) expect(utiles).toContain(id);
     for (const id of utiles) expect(apparence({ ...p, id: 'autre', statut: 'solde', tenue: id }).role, id).toBe(id === 'fromager' ? 'cuisinier' : id);
   });

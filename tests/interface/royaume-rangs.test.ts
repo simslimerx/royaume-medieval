@@ -301,9 +301,11 @@ describe('les minéraux dans la page Réserves', () => {
       expect(texte).toMatch(/17 morceaux bruts, il en faut 23 pour une pierre/);
       expect(texte).toMatch(/Il reste 119 sur 120/);
       // Avec sa section, un rangement n'est plus répété dans son lieu.
-      expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === 'Parc à minerai')).toEqual([]);
+      // Les pastilles « Quantités à garder » nomment les lieux, pas ce qu'ils contiennent.
+      const lieux = (c: ReturnType<typeof p.contenu>) => new Set(c.tous().filter((x) => x.className.includes('lieu-r')).flatMap((x) => x.tous()));
+      expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === 'Parc à minerai' && !lieux(p.contenu()).has(x))).toEqual([]);
       p.toucher('Voir ce qui se garde, et où');
-      for (const t of ['Parc à minerai', 'Appentis à charbon', 'Râtelier à barres', 'Écrin à gemmes']) expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === t), t).toHaveLength(1);
+      for (const t of ['Parc à minerai', 'Appentis à charbon', 'Râtelier à barres', 'Écrin à gemmes']) expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === t && !lieux(p.contenu()).has(x)), t).toHaveLength(1);
     }
   });
   it('éteints, rien n’en parle ; allumés, « Tout montrer » nomme les dix ressources neuves', () => {

@@ -19,7 +19,9 @@ function joursDits({ id, phrase }: Pick<Alerte, 'id' | 'phrase'>): number | unde
   const n = /(\d+)\sjours?/.exec(debut) ?? (id === 'nourriture' ? null : /(\d+)\sjours?/.exec(phrase));
   return n ? Number(n[1]) : undefined;
 }
-export function cranDe(a: Pick<Alerte, 'id' | 'niveau' | 'phrase'>): Cran {
+export function cranDe(a: Pick<Alerte, 'id' | 'niveau' | 'phrase' | 'cause'>): Cran {
+  // Elle dit elle-même ce qui compte : le reste de sa phrase peut changer d'une heure à l'autre.
+  if (a.cause !== undefined) return { niveau: a.niveau, dit: a.cause };
   const jours = joursDits(a);
   return { niveau: a.niveau, ...(jours !== undefined && { jours }), dit: jours === undefined ? a.phrase.replace(/\d+/g, '#') : '' };
 }

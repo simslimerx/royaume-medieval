@@ -3,7 +3,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
+import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireEntrepots, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -42,7 +42,7 @@ export interface FileJoueur {
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
-  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
+  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', ouvrager: 'marteau', recolter_ruche: 'agir', trier: 'marteau',
   garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
@@ -85,6 +85,8 @@ function travailDuLot(etat: EtatJeu, cle: string): { icone: NomIcone; nom: strin
   }
   return { icone: 'agir', nom: 'Un travail' };
 }
+/** L'entrepôt d'une clé « m:<entrepôt>/* ». */
+const entrepotDe = (cle: string): string => cle.slice(2, cle.lastIndexOf('/'));
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 type Tache = ReturnType<typeof tachesMarquees>[number]['tache'];
@@ -112,6 +114,7 @@ function autreTravail(etat: EtatJeu, o: Ordre): { icone: NomIcone; nom: string; 
     case 'd': return travailDuLot(etat, o.cle!);
     case 'u': return { icone: 'marmite', nom: 'Faire à manger' };
     case 'g': return { icone: 'reserve', nom: id === '*' ? 'Tout ranger' : 'Ranger' };
+    case 'm': { const l = lireEntrepots(etat).find((x) => x.id === entrepotDe(o.cle!)); return { icone: 'reserve', nom: l ? `Remplir : ${petit(l.nom)}` : 'Remplir un entrepôt', ...(l && { ou: { x: l.x, y: l.y } }) }; }
     case 'w': {
       const c = champs(etat).find((x) => x.id === id);
       return { icone: 'arrosoir', nom: c ? `Arroser : champ ${nomDuChamp(etat, c)}` : 'Arroser' };
@@ -188,7 +191,7 @@ function refaire(etat: EtatJeu, o: Ordre): Demande | null {
   if (o.quoi === 'decharger') return { genre: 'decharger', ...charrette, ...(o.lieu && { point: o.lieu }), ...(o.vers !== undefined && { vers: o.vers }) };
   if (o.quoi) return o.lieu ? { genre: o.quoi, point: o.lieu, ...charrette } : null;
   switch (o.genre) {
-    case 'travailler': return o.cle![0] === 'd' ? { genre: 'reprendre', cle: o.cle! } : o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : o.cle![0] === 'w' ? { genre: 'arroser', parcelleId: id } : o.cle === 'g:*' ? { genre: 'ranger' } : o.cle![0] === 'e' ? { genre: 'terrasser', projetId: id } : o.cle!.startsWith('x:k:') ? { genre: 'conserver', objetId: o.cle!.slice(4) } : null;
+    case 'travailler': return o.cle![0] === 'd' ? { genre: 'reprendre', cle: o.cle! } : o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : o.cle![0] === 'w' ? { genre: 'arroser', parcelleId: id } : o.cle === 'g:*' ? { genre: 'ranger' } : o.cle![0] === 'm' ? { genre: 'remplir', entrepotId: entrepotDe(o.cle!) } : o.cle![0] === 'e' ? { genre: 'terrasser', projetId: id } : o.cle!.startsWith('x:k:') ? { genre: 'conserver', objetId: o.cle!.slice(4) } : null;
     case 'porter': if (o.lieu && o.de !== undefined) return { genre: 'deplacer_sac', sacId: o.de, point: o.lieu };
       return o.ressource && o.de !== undefined ? { genre: 'porter', ressource: o.ressource, de: o.de, ...(o.vers !== undefined && { vers: o.vers }) } : null;
     case 'aller': return o.lieu ? { genre: 'aller', vers: o.lieu } : null;

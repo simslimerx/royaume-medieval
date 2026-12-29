@@ -330,3 +330,25 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 /* Une sorte par ligne ; le nom et le compte tiennent toujours. */
 .mineral-r .stock-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .places-r { margin-bottom: 10px; }
+
+/* Les quantités à garder : une pastille par lieu, puis l'écran d'un lieu. */
+.lieu-r { width: 100%; text-align: left; cursor: pointer; }
+.lieu-r > svg:last-child { flex: none; width: 16px; height: 16px; transform: rotate(180deg); opacity: 0.6; }
+.lieu-r .texte-r > b, .lieu-r .texte-r > span { display: block; }
+.quantite-r { padding: 4px 0 10px; }
+.quantite-r + .quantite-r { border-top: 1px solid var(--trait); }
+.quantite-r > .ligne-r { border: 0; }
+.garder-r { position: relative; height: 10px; border-radius: 5px; overflow: visible; }
+.garder-r i { border-radius: 5px; }
+/* Le repère : là où l'on veut arriver. */
+.garder-r em { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--titre); box-shadow: 0 0 0 1px var(--carte); }
+.garder-r em.max-r { background: var(--encre-douce); height: 10px; top: 0; }
+.plafond-r { margin: 0 12px; min-height: 44px; }
+.reglage-r { display: flex; align-items: center; gap: 12px; padding: 4px 12px 0; }
+.large-r input { width: 58px; }
+.curseur-r { flex: 1; min-width: 60px; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+.raison-r { padding: 6px 12px 0; font-size: 14px; line-height: 1.35; }
+.ajout-r { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 6px; }
+.ajout-r > .image-res { width: 30px; height: 30px; }
+.ajout-r small { display: inline; margin-left: 5px; opacity: 0.7; }
+.ajout-r:disabled { opacity: 0.45; }

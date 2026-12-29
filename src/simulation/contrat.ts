@@ -18,6 +18,7 @@ import type { EtatFours } from './fours-etat';
 import type { EtatElevage } from './elevage-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
+import type { Entrepot } from './entrepots-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -67,12 +68,16 @@ export interface Activite {
   halte?: true;
   /** On a déjà dit, pour ce trajet, que la glace ne portait pas. */
   dit?: true;
+  /** Arrêts déjà faits en chemin, pendant ce voyage (`ramassage.ts`). */
+  arrets?: number;
+  /** Pris au passage, à l'aller : ce qu'il va chercher ensuite, et qui a décidé du voyage. */
+  puis?: { de: string; ressource: IdRessource };
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
   /** Pour `conduire` : ce que l'on fait de la charrette. */
   quoi?: Conduite;
   /** La bête qu'il prend pour cela, et comment ; `quai` : où elle s'arrête quand la réserve est dans la maison, et mètres qui restent à bras. `non` : à pied, c'est décidé. */
-  attele?: { bete: string; avec: Mene['avec']; charrette?: string; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
+  attele?: { bete: string; avec: Mene['avec']; charrette?: string; brouette?: string; quai?: { x: number; y: number; portee: number; reste: number } } | 'non';
 }
 
 /**
@@ -208,10 +213,13 @@ export interface PosteTenu {
 }
 export type EspeceBete = 'ane' | 'cheval';
 export interface Mene {
+  /** Vide : il n'y en a pas, il pousse une brouette. */
   bete: string;
-  avec: 'bat' | 'charrette' | 'araire' | 'selle';
+  avec: 'bat' | 'charrette' | 'araire' | 'selle' | 'brouette';
   /** Laquelle il mène. */
   charrette?: string;
+  /** Celle qu'il pousse. */
+  brouette?: string;
   /** Minutes qui restent pour monter en selle, ou pour mettre pied à terre (`descend`). */
   geste?: number;
   descend?: true;
@@ -250,8 +258,12 @@ export interface Attelage {
   /** Autant qu'on veut. La première (`CHARIOT`) est celle de la caravane. */
   readonly charrettes: readonly Charrette[];
   readonly araire?: { readonly x: number; readonly y: number; readonly angle: number };
+  /** Les brouettes, là où on les a laissées. Absent : aucune. */
+  readonly brouettes?: readonly Charrette[];
+  /** Quelqu'un a reçu une bête ou une charrette (`Personne.confie`). Absent : inutile de chercher qui. */
+  readonly confie?: true;
   /** Ce que l'on fabrique, et heures faites. */
-  readonly ouvrage?: { readonly quoi: 'araire' | 'charrette'; readonly fait: number } | undefined;
+  readonly ouvrage?: { readonly quoi: 'araire' | 'charrette' | 'brouette'; readonly fait: number } | undefined;
   /** Faux : les bêtes restent à leur piquet. */
   readonly seul?: boolean;
 }
@@ -311,6 +323,8 @@ export interface Personne {
   perche?: Perche;
   /** La bête qu'il mène ou qu'il monte. */
   mene?: Mene;
+  /** La bête et la charrette que le joueur lui a confiées (`confier`). Ne compte que pour un transporteur ou un charretier à sa solde. */
+  confie?: { readonly bete: string; readonly charrette?: string };
   /** Le cheval vers lequel il marche, pour le monter. */
   monture?: string;
   /** Minutes passées à attendre son tour devant une porte. */
@@ -708,7 +722,9 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   // Chapitre 5 : le foin. Donner le grain et ramasser les œufs se comptent avec `soigner`.
   | 'faucher_foin' | 'botteler' | 'tondre' | 'boucherie' | 'fumer_champ'
   // Ses ateliers : la cuve, le rouet, l'égouttoir, le moule à chandelles ; et les ruches.
-  | 'ouvrager' | 'recolter_ruche';
+  | 'ouvrager' | 'recolter_ruche'
+  // Les transporteurs : regarnir un entrepôt.
+  | 'approvisionner';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -848,6 +864,8 @@ export interface Simulation {
   lignee?: object;
   chasse?: object;
   meteo?: object;
+  /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
+  entrepots?: readonly Entrepot[] | undefined;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;
   /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */

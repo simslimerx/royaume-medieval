@@ -33,11 +33,13 @@ import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
+import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
+import { placeOuverte } from './entrepots';
+import { aLAller, arrivee, auPassage, charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
@@ -808,10 +810,10 @@ function travailler(m: Monde, p: Personne): Personne {
   return m.sim.metiersNouveaux ? noterOuvrage(m, q, t) : q;
 }
 
-/** Place à la destination d'un transport. */
-function placeVers(m: Monde, vers: string, r: IdRessource): number {
+/** Place à la destination d'un transport. Un ordre direct du joueur (`passeOutre`) ne regarde pas les quantités à garder. */
+function placeVers(m: Monde, vers: string, r: IdRessource, passeOutre = false): number {
   const s = stockDe(m, vers);
-  if (s) return placePour(m.etat, s, r);
+  if (s) return m.sim.entrepots && !passeOutre ? placeOuverte(m, s, r) : placePour(m.etat, s, r);
   const k = m.sim.chantiers.find((x) => x.id === vers);
   if (k) return Math.max(0, quantite(materiauxAttendus(m.etat, k), r) - quantite(k.apporte, r));
   const c = m.sim.parcelles.find((x) => x.id === vers);
@@ -840,9 +842,11 @@ function porter(m: Monde, p: Personne): Personne {
   const vide = (): Personne => ({ ...couper(m, p), activite: OISIF });
   if (a.cle?.[0] === 'c') return poserMeuble(m, p);
   if (porteUnSac(a)) return porterLeSac(m, p);
+  if (a.etape === 'aller' && enTournee(m, p)) return tournee(m, p);
+  const ordonne = a.ordre !== undefined && a.cle === undefined;
   if (a.etape === 'aller') {
     const s = stockDe(m, a.de);
-    if (!s || quantite(s.contenu, a.ressource!) <= RIEN || placeVers(m, a.vers!, a.ressource!) <= RIEN) return vide();
+    if (!s || quantite(s.contenu, a.ressource!) <= RIEN || placeVers(m, a.vers!, a.ressource!, ordonne) <= RIEN) return vide();
     // Avec l'âne ou la charrette, s'il y gagne.
     if (m.sim.attelage && a.cle && a.cle[0] !== 'c') {
       if (a.attele === undefined) return { ...p, activite: { ...a, attele: sortirUneBete(m, p, s) } };
@@ -859,14 +863,14 @@ function porter(m: Monde, p: Personne): Personne {
     let { porte } = p;
     // Un ordre l'a pris les bras chargés d'autre chose : il s'en débarrasse, sinon il ferait la route à vide, sans fin.
     if (!p.mene) for (const [res, q] of entrees(porte)) {
-      if (placeVers(m, a.vers!, res) > RIEN || (p.vivres && estNourriture(res))) continue;
+      if (placeVers(m, a.vers!, res, ordonne) > RIEN || (p.vivres && estNourriture(res))) continue;
       poserASol(m, res, q, p.x, p.y, p.etage);
       porte = changer(porte, res, -q);
     }
     const avant = chargeDe(porte);
     let libre = portage(m, p) - avant;
     for (const [res, q0] of [[a.ressource!, quantite(s.contenu, a.ressource!)] as const, ...entrees(s.contenu).filter(([x]) => x !== a.ressource && !(s.baluchon && tientDansLeSac(x) && stockDe(m, a.vers)))]) {
-      const place = placeVers(m, a.vers!, res) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, res));
+      const place = placeVers(m, a.vers!, res, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, res));
       const q = Math.min(q0, libre / poidsDe(res), place);
       if (q <= RIEN || !prendSorte(p, porte, res)) continue;
       prendre(m, stockDe(m, s.id)!, res, q);
@@ -876,7 +880,7 @@ function porter(m: Monde, p: Personne): Personne {
     // Il reste de la place dans ses bras : il finit de se charger au tas d'à côté. On vide ainsi un tas après l'autre.
     const r1 = a.ressource!;
     const voisin = s.genre === 'sol' && !s.baluchon && libre / poidsDe(r1) >= 1 ? tasVoisin(m, s, r1) : undefined;
-    if (voisin && placeVers(m, a.vers!, r1) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, r1)) >= 1 && !estInaccessible(m, `g:${voisin.id}`)) return { ...p, porte, chemin: [], activite: { ...a, de: voisin.id, ...(a.cle?.startsWith('g:') && { cle: `g:${voisin.id}` }) } };
+    if (voisin && placeVers(m, a.vers!, r1, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, r1)) >= 1 && !estInaccessible(m, `g:${voisin.id}`)) return { ...p, porte, chemin: [], activite: { ...a, de: voisin.id, ...(a.cle?.startsWith('g:') && { cle: `g:${voisin.id}` }) } };
     // Charger la bête ou la charrette prend un moment ; s'il y reste de la place, il y ajoute ce qui traîne à côté et va au même endroit.
     if (p.mene) {
       const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
@@ -899,7 +903,7 @@ function porter(m: Monde, p: Personne): Personne {
   if (r.ou === 'route') return r.p;
   let { porte } = p;
   for (const [res, q0] of entrees(p.porte)) {
-    const q = Math.min(q0, placeVers(m, a.vers!, res));
+    const q = Math.min(q0, placeVers(m, a.vers!, res, ordonne));
     if (q <= RIEN) continue;
     if (s) deposer(m, stockDe(m, s.id)!, res, q);
     else if (k) {
@@ -912,6 +916,48 @@ function porter(m: Monde, p: Personne): Personne {
   // Décharger prend un moment ; de la porte à la réserve, on finit à bras.
   const charges = (chargeDe(p.porte) - chargeDe(porte)) / CAPACITE_PORTAGE;
   return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) } : OISIF };
+}
+/** Une tournée : celui qui remplit un entrepôt, ou dont c'est le métier de ranger (`ramassage.ts`). Il va à un tas ou à une réserve, prend ce qui est demandé, complète à côté, et ne repose rien par terre en route. La livraison est celle de tout le monde (`porter`). */
+function tournee(m: Monde, p: Personne): Personne {
+  const a = p.activite;
+  const partir = (q: Personne): Personne => {
+    // La charge principale là où elle va ; le reste suivra (`chercher`).
+    const porte = entrees(q.porte).filter(([r]) => !(q.vivres && estNourriture(r)));
+    if (!porte.length) return { ...couper(m, q), activite: OISIF };
+    const ressource = porte.find(([r]) => placeVers(m, a.vers!, r) > RIEN)?.[0];
+    return ressource ? { ...q, chemin: [], activite: { ...q.activite, etape: 'livrer', ressource } } : { ...couper(m, q), activite: OISIF };
+  };
+  const s = stockDe(m, a.de);
+  // Ce qu'il voulait ramasser en passant n'est plus là, ou c'est fait : il va où il allait.
+  const continuer = (q: Personne): Personne => { const { puis, ...reste } = q.activite; return { ...q, chemin: [], activite: { ...reste, ...puis } }; };
+  if (a.puis && (!s || quantite(s.contenu, a.ressource!) <= RIEN)) return continuer(p);
+  // En chemin, un coup d'œil suffit ; au départ et à l'arrivée, on recompte ce qui est libre.
+  if (!s || quantite(s.contenu, a.ressource!) <= RIEN || (!p.chemin.length && a.reste === undefined && !a.puis && !resteAPrendre(m, p, s))) return partir(p);
+  if (m.sim.attelage) {
+    const vers = stockDe(m, a.vers);
+    if (a.attele === undefined) return { ...p, activite: { ...a, attele: vers && s.etage === undefined ? pourPorter(m, p, abordStock(m.etat, s), abordStock(m.etat, vers), chargesDeTournee(m, p, s)) : 'non' } };
+    if (a.attele !== 'non') { const r = prendreBete(m, p, a.attele, rejoindre); if (!r.pret) return r.p; p = r.p; if (a.reste !== undefined) return patienter(p); }
+    else if (p.mene) p = detacher(m, p);
+  }
+  if (!p.chemin.length && !a.puis && a.arrets === undefined && estVide(p.porte)) {
+    const t = aLAller(m, p, s);
+    if (t) return { ...p, activite: { ...p.activite, ...t, arrets: 1, puis: { de: s.id, ressource: a.ressource! } } };
+  }
+  const r = rejoindre(m, p, abordStock(m.etat, s));
+  if (r.ou === 'impossible') {
+    noterInaccessible(m, s.id, r.motif, PAS_AVANT_SOURCE);
+    if (a.puis) return continuer(p);
+    return partir({ ...p, chemin: [] });
+  }
+  if (r.ou === 'route') return r.p;
+  if (a.puis) return continuer({ ...p, porte: auPassage(m, p, s) });
+  const c = charger(m, p, s);
+  if (!c) return partir(p);
+  const q: Personne = { ...p, porte: c.porte, chemin: [] };
+  // En rangeant, une autre sorte a son propre rangement : c'est là qu'il ira d'abord, et le reste suivra.
+  const suite = c.suite ? { ...q, activite: { ...a, ...c.suite, ...(a.cle?.startsWith('g:') && { cle: `g:${c.suite.de}`, ...(c.suite.ressource !== a.ressource && { vers: arrivee(m, c.suite.ressource, 1, stockDe(m, c.suite.de) ?? p, p.id)?.id ?? a.vers! }) }) } } : partir(q);
+  if (!p.mene) return suite;
+  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) } };
 }
 /** Une minute à charger. */
 const patienter = (p: Personne): Personne => { const { reste, ...a } = p.activite; return reste! > DT ? { ...p, activite: { ...a, reste: reste! - DT } } : { ...p, activite: a }; };
@@ -963,6 +1009,9 @@ function chercher(m: Monde, p: Personne): Personne {
   if (!estVide(p.porte)) {
     // Loin de toute réserve, ses vivres de route restent sur lui : il aura le retour à faire.
     let garde: Contenu = {};
+    // Un porteur, ou n'importe qui dès qu'une quantité est réglée : ce qui manque à un entrepôt y va d'abord.
+    const l = m.sim.entrepots || estPorteur(m, p) ? livraison(m, p, (r, s) => !!p.vivres && estNourriture(r) && !(s && aCote(p, s))) : null;
+    if (l) return { ...p, activite: { genre: 'porter', etape: 'livrer', ...l } };
     for (const [r, q] of entrees(p.porte)) {
       const s = reservePour(m, r, q, p);
       if (p.vivres && estNourriture(r) && !(s && aCote(p, s))) garde = changer(garde, r, q);
@@ -973,7 +1022,13 @@ function chercher(m: Monde, p: Personne): Personne {
       return { ...p, porte: garde };
     }
   }
-  const t = heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit ? null : prochainTravail(m, p);
+  const repos = heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit;
+  // Sa charrette confiée est restée chargée (la nuit, un repas) : il la rentre d'abord.
+  const reste = repos ? null : chargeARentrer(m, p);
+  if (reste) return { ...p, activite: reste };
+  const t = repos ? null : prochainTravail(m, p);
+  // Une brouette n'a pas de piquet : elle attend là, devant le rangement.
+  if (!t && p.mene?.avec === 'brouette') p = detacher(m, p);
   // Plus rien à faire de la bête : il la ramène.
   if (!t && p.mene) return { ...p, activite: { genre: 'travailler', etape: 'aller', cle: `z:${p.mene.bete}` } };
   if (!t) return { ...p, activite: intention(m, p) ?? { ...OISIF, reste: ATTENTE } };

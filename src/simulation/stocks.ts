@@ -45,7 +45,7 @@ const accepteIci = (etat: EtatJeu, type: string, r: IdRessource): boolean => acc
 export const minerauxRanges = (etat: Pick<EtatJeu, 'simulation'>): boolean => !!(etat.simulation?.fours ?? etat.simulation?.montagne?.filons);
 export const accepte = (c: CapaciteReserve, r: IdRessource): boolean => c.ressources.includes(r) || !!c.groupes?.includes(RESSOURCES[r].groupe);
 
-interface Conteneur {
+export interface Conteneur {
   id: string;
   objetId: string;
   type: string;
@@ -249,6 +249,8 @@ export function gater(m: Monde): void {
 
 /** Est-ce fait pour garder ? 0 : une réserve ; 1 : un meuble où l'on range aussi ; 2 : un ornement ou une table, où quelques choses tiennent par surcroît : on ne le conseille jamais. */
 const vocation = (id: string): 0 | 1 | 2 => { const c = MEUBLES[id]?.categorie; return c === undefined || c === 'reserve' ? 0 : c === 'rangement' || c === 'preparation' ? 1 : 2; };
+/** Fait pour garder, ou pour ranger, ou la place d'un minéral : ni une table, ni un ornement. */
+export const faitPourGarder = (type: string): boolean => vocation(type) < 2 || Object.hasOwn(RANGEMENTS_MINERAUX, type);
 const conseils = new Map<string, string>();
 /** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. `mineraux` (`minerauxRanges`) : la place faite pour eux, avant toute autre. */
 export function reserveConseillee(r: IdRessource, mineraux = false): string {

@@ -161,6 +161,8 @@ export const dureeDOutil = (m: Pick<Monde, 'sim'>, qualite: keyof typeof QUALITE
 export function minuteDesMetiers(m: Monde): void {
   m.sim.personnes.forEach((p, i) => {
     const a = p.activite;
+    // Son métier s'apprend en portant.
+    if (p.vocation === 'transporteur' && a.genre === 'porter') mettre(m.sim.personnes, i, (p = pratiquer(m, compter(p, 'transporteur', 1), 'transporteur', DT)));
     if ((p.mene?.avec !== 'bat' && p.mene?.avec !== 'charrette') || (a.genre !== 'porter' && a.genre !== 'conduire' && !(a.genre === 'oisif' && a.reste !== undefined))) return;
     let q = compter(p, 'charretier', 1);
     // Harnacher n'est pas charger.
@@ -303,6 +305,7 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   cirier: (m) => four(m, 'moule_chandelles'),
   fromager: (m) => four(m, 'egouttoir'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
+  transporteur: (m) => !!m.sim.entrepots?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),

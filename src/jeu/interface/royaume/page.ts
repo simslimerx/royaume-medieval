@@ -19,10 +19,11 @@ import { creerGens } from './gens';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
+import { creerEntrepots } from './entrepots';
 import type { Commande, Outils, Rubrique, SujetGens, Zoner } from './outils';
 import { creerRang } from './rang';
 import { type EcranRoyaume, type FicheRubrique, rubriquesRoyaume } from './rubriques';
-import { type ResultatTache, ID_JOUEUR, lancerFete, lireRichesse, ordonner, tableRangement, taillerOutilDeBois } from '../lectures';
+import { type ResultatTache, ID_JOUEUR, lancerFete, lireRichesse, ordonner, promisA, tableRangement, taillerOutilDeBois } from '../lectures';
 
 /** La page Royaume, plein écran. Elle montre et ne change rien ; elle commence par ce qui manque. Où tout se range : `rubriques.ts`. */
 export interface PageRoyaume {
@@ -179,8 +180,15 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (sorte !== 'fete') b.setAttribute('aria-label', 'Voir mon rang');
     return b;
   };
+  /** Des quantités qui manquent : droit sur le lieu, ou sur la liste s'il y en a plusieurs. */
+  const boutonEntrepots = (lieux: readonly string[]): HTMLElement => {
+    const b = bouton('voir', () => aller('Réserves', lieux.length === 1 ? { ecran: 'entrepot', id: lieux[0]! } : undefined), 'Voir');
+    b.dataset.cle = 'manque/entrepots';
+    b.setAttribute('aria-label', 'Voir les quantités à garder');
+    return b;
+  };
   const manque = (m: Manque): HTMLElement =>
-    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', insecables(m.phrase)), m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
+    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', insecables(m.phrase)), m.entrepots ? boutonEntrepots(m.entrepots) : m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
   const ouvrage = (x: Ouvrage): HTMLElement =>
     h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', x.nom), h('span', 'doux', x.detail)), x.avancement === undefined ? null : jauge(x.avancement),
       x.manque ? h('p', 'manque-r', x.manque) : null, x.raison ? h('p', 'doux', x.raison) : null), voir(`ouvrage/${x.id}`, x.nom));
@@ -284,7 +292,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       ...(g.perd.length ? [section('Se gâte bientôt', cadre('', g.perd.map((p) => h('div', 'ligne-r', dessinRes('perd', p.ressource), h('p', '', p.phrase)))), ranger)] : ranger ? [section('Par terre', ranger)] : []),
       ...(m ? lesMineraux(m) : []),
       ...lieux.map((l) => section(l.nom, cadre('', l.reserves.map((r) => h('div', 'ligne-r garde-r', r.principale ? dessinRes(`garde/${r.stockId}`, r.principale) : icone('reserve'),
-        h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.contenu.length ? r.contenu.map((d) => `${d.nom} ${d.quantite < 1 ? 'moins de 1' : nombre(Math.floor(d.quantite))}${d.jours === undefined ? '' : `, ${d.garde}`}`).join(' · ') : 'Vide')), r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null),
+        h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.contenu.length ? r.contenu.map((d) => `${d.nom} ${d.quantite < 1 ? 'moins de 1' : nombre(Math.floor(d.quantite))}${d.jours === undefined ? '' : `, ${d.garde}`}`).join(' · ') : 'Vide'), ((t) => (t ? h('span', 'doux', t) : null))(r.objetId === undefined && dernier ? promisA(dernier, r.stockId) : null)), r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null),
         h('b', 'total-garde', r.capacite ? `${nombre(Math.floor(r.occupe))}/${nombre(r.capacite)}` : nombre(Math.floor(r.occupe))), voirEn(`garde/${r.stockId}`, r.nom, r)))))),
       section('Où va quoi ?', ouRanger(m)),
     ];
@@ -344,7 +352,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       h('div', 'resume-r trois', tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.reserves.filter((l) => l.quantite).length), v.reserves.filter((l) => l.quantite).length > 1 ? 'ressources' : 'ressource'), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')), bascule,
       h('div', 'colonnes-r deux-un',
         h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')])),
-        h('div', '', ...(v.garde ? gardees(v.garde, v.mineraux) : []), ...(niveaux ? [] : [...outillage(v), v.betes.length ? lesBetes(v.betes) : null]), v.filons.length ? laMontagne(v.filons) : null, v.terreDeCote ? h('p', 'doux', `Terre de côté : de quoi combler ${nombre(v.terreDeCote)} m².`) : null, ...(v.garde ? [] : [...(v.mineraux ? lesMineraux(v.mineraux) : []), section('Où c’est rangé', ailleurs.length ? cadre('', ailleurs.map(rangement)) : vide('Aucune réserve.'))]))));
+        h('div', '', entrepots.section(), ...(v.garde ? gardees(v.garde, v.mineraux) : []), ...(niveaux ? [] : [...outillage(v), v.betes.length ? lesBetes(v.betes) : null]), v.filons.length ? laMontagne(v.filons) : null, v.terreDeCote ? h('p', 'doux', `Terre de côté : de quoi combler ${nombre(v.terreDeCote)} m².`) : null, ...(v.garde ? [] : [...(v.mineraux ? lesMineraux(v.mineraux) : []), section('Où c’est rangé', ailleurs.length ? cadre('', ailleurs.map(rangement)) : vide('Aucune réserve.'))]))));
   }
   const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
     h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
@@ -390,14 +398,15 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils) };
+  const entrepots = creerEntrepots(outils);
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Réserves: entrepots };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
       case 'Aujourd’hui': return aujourdhui(v);
-      case 'Réserves': return reserves(v);
+      case 'Réserves': return entrepots.ouverte ? entrepots.corps() : reserves(v);
       case 'Gens': return gens(v);
       case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');

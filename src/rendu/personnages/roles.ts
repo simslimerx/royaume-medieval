@@ -1,5 +1,5 @@
 /**
- * Les soixante-seize rôles du bourg : les soixante premiers, puis les seize métiers du chapitre 4 (`NOUVEAUX_ROLES`). Une fiche ne dit que ce qui rend le rôle reconnaissable du dessus : la coiffe,
+ * Les soixante-dix-sept rôles du bourg : les soixante premiers, puis les seize métiers du chapitre 4 et le transporteur (`NOUVEAUX_ROLES`). Une fiche ne dit que ce qui rend le rôle reconnaissable du dessus : la coiffe,
  * la silhouette, ce qu'il porte. Peau, cheveux, carrure et nuances viennent de la graine (`apparence.ts`).
  */
 export type Sexe = 'homme' | 'femme';
@@ -15,7 +15,7 @@ export type Objet =
   | 'sac' | 'fagot' | 'gerbe' | 'planche' | 'tonneau' | 'tuiles' | 'peau' | 'baluchon' | 'rouleaux'
   | 'seau' | 'panier' | 'semence' | 'poule' | 'enfumoir' | 'joug' | 'pierre' | 'auge' | 'brouette' | 'pince' | 'pot' | 'ciseaux' | 'coupe' | 'chandelles'
   | 'pains' | 'couperet' | 'chopes' | 'marmite' | 'poissons' | 'bourse' | 'lettre' | 'luth' | 'bol' | 'epee' | 'ecu' | 'parchemin' | 'livre' | 'plume' | 'fioles' | 'linge' | 'cerceau' | 'arc' | 'eventail' | 'chapelet'
-  | 'hotte_raisin' | 'hotte_charbon' | 'hotte_minerai' | 'ballot' | 'colportage' | 'carquois'
+  | 'hotte_raisin' | 'hotte_charbon' | 'hotte_minerai' | 'ballot' | 'colportage' | 'crochets' | 'carquois'
   | 'chevron' | 'plat' | 'pelle' | 'lapin' | 'bourriche' | 'seau_vide' | 'outre' | 'outre_vide'
   | 'poelon' | 'pelle_chaux' | 'corde_epaule' | 'fouet' | 'rateau_sel' | 'sac_sel' | 'echeveau' | 'quenouille' | 'fuseau' | 'herbes' | 'serpette' | 'registre' | 'cles'
   | 'moule_briques' | 'brouette_terre' | 'fer_cheval' | 'roue' | 'collier' | 'gantelet' | 'besace' | 'bandes'
@@ -149,10 +149,11 @@ export const ROLES = {
   bourrelier: { nom: 'Bourrelier sellier', famille: "L'atelier", niveau: 3, sexe: 'homme', coiffe: 'beret', coiffeC: '#3f5480', haut: '#50688f', tablier: '#a5652f', objets: ['collier'] },
   armurier: { nom: 'Armurier', famille: "L'atelier", niveau: 5, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#c23f35', haut: '#8b909a', tablier: '#322c33', marques: ['nu'], objets: ['marteau', 'gantelet'], travail: 'marteler' },
   soigneur: { nom: 'Soigneur', famille: "L'ordre et le savoir", niveau: 3, sexe: 'homme', coiffe: 'calotte', coiffeC: LIN, haut: '#4f9088', tablier: LIN, objets: ['besace', 'bandes'] },
+  transporteur: { nom: 'Transporteur', famille: 'Le commerce et la route', niveau: 1, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#b4532e', haut: '#6f7f8a', bas: '#5b4a3a', tablier: '#8a8a4a', marques: ['bretelles'], objets: ['crochets'] },
 } as const satisfies Record<string, FicheRole>;
 
 export type Role = keyof typeof ROLES;
 export const IDS_ROLES = Object.keys(ROLES) as Role[];
-/** Les métiers venus au chapitre 4. À part : le hasard des habitants (`habitant`) ne tire que parmi les soixante premiers, pour ne changer personne. */
-export const NOUVEAUX_ROLES: ReadonlySet<Role> = new Set<Role>(['cuisinier', 'chaufournier', 'puisatier', 'charretier', 'saunier', 'cordier', 'fileuse', 'herboriste', 'intendant', 'tuilier', 'terrassier', 'marechal_ferrant', 'charron', 'bourrelier', 'armurier', 'soigneur']);
+/** Les métiers venus au chapitre 4 et après. À part : le hasard des habitants (`habitant`) ne tire que parmi les soixante premiers, pour ne changer personne. */
+export const NOUVEAUX_ROLES: ReadonlySet<Role> = new Set<Role>(['cuisinier', 'chaufournier', 'puisatier', 'charretier', 'saunier', 'cordier', 'fileuse', 'herboriste', 'intendant', 'tuilier', 'terrassier', 'marechal_ferrant', 'charron', 'bourrelier', 'armurier', 'soigneur', 'transporteur']);
 export const fiche = (role: Role): FicheRole => ROLES[role];

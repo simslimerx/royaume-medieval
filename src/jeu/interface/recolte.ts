@@ -49,7 +49,7 @@ const VIVRES_SURS = 20;
 /** On ne cherche si un champ attend « Semer quand même » que de temps en temps (s) : il faut essayer l'ordre. */
 const TARD = 3;
 /** Ces lignes ouvrent une page, ou mènent quelque part : le voir suffit. */
-const PAGES: ReadonlySet<string> = new Set(['battant', 'barrer', 'abandonner', 'supprimer', 'conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand']);
+const PAGES: ReadonlySet<string> = new Set(['battant', 'barrer', 'abandonner', 'supprimer', 'conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand', 'quantites']);
 
 /** Niveau gagné ou perdu, rang proposé, fête à donner, fortune qui baisse : une page le raconte, l'annonce y mène. */
 const AU_RANG = /^(?:niveau:|rang:|fete$|sous_le_seuil$)/;
@@ -641,7 +641,7 @@ export class Recolte {
   private montrerLaPire(liste: readonly Alerte[]): void {
     this.dernieres = liste;
     const la = liste.filter((a) => !this.ecartees.a(a.id));
-    const grave = la.find((a) => a.niveau === 'grave') ?? la.find((a) => a.id === 'feu_de_toit') ?? la.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? la.find((a) => a.poser) ?? null;
+    const grave = la.find((a) => a.niveau === 'grave') ?? la.find((a) => a.id === 'feu_de_toit') ?? la.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? la.find((a) => a.poser) ?? la.find((a) => a.id === 'entrepots') ?? null;
     const cachees = liste.filter((a) => a.niveau === 'grave' && this.ecartees.a(a.id));
     if (grave?.phrase === this.grave?.phrase && grave?.id === this.grave?.id && cachees.map((a) => a.phrase).join() === this.cachees.map((a) => a.phrase).join()) return;
     [this.grave, this.cachees] = [grave, cachees];

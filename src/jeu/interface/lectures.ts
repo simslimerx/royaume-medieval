@@ -105,6 +105,10 @@ export const terrassements = sure('terrassements', S.terrassements, []);
 export const deblais = sure('deblais', S.deblais, 0);
 export const devisTerrassement = sure('devisTerrassement', S.devisTerrassement, { bonnes: [], refusees: [], aAcheter: [], valide: false, heures: 0, jours: 0, deblais: { donne: 0, prend: 0, reserve: 0, manque: 0 }, enEau: 0, champ: 0, chemin: 0 });
 export const attelage = sure('attelage', S.attelage, null);
+export const confieDe = sure('confieDe', S.confieDe, undefined);
+export const detenteur = sure('detenteur', S.detenteur, undefined);
+export const confier = sure('confier', S.confier, REFUS);
+export const reprendre = sure('reprendre', S.reprendre, REFUS);
 export const demandesBete = sure('demandesBete', S.demandesBete, []);
 export const roche = sure('roche', S.roche, null);
 export const filons = sure('filons', S.filons, []);
@@ -196,6 +200,15 @@ export const creuserPuitsDeFortune = sure('creuserPuitsDeFortune', S.creuserPuit
 export const annulerPuits = sure('annulerPuits', S.annulerPuits, REFUS);
 export const changerMetier = sure('changerMetier', S.changerMetier, REFUS);
 export { estFemme, metierPour } from '../../simulation/embauche';
+
+// Les entrepôts et les transporteurs.
+export const lireEntrepots = sure('lireEntrepots', S.lireEntrepots, []);
+export const lireEntrepot = sure('lireEntrepot', S.lireEntrepot, null);
+export const promisA = sure('promisA', S.promisA, null);
+export const reglerEntrepot = sure('reglerEntrepot', S.reglerEntrepot, REFUS);
+export const limiterEntrepot = sure('limiterEntrepot', S.limiterEntrepot, REFUS);
+export const prioriteEntrepot = sure('prioriteEntrepot', S.prioriteEntrepot, REFUS);
+export const garderAujourdhui = sure('garderAujourdhui', S.garderAujourdhui, REFUS);
 
 // L'élevage.
 export const lireElevage = sure('lireElevage', S.lireElevage, null);

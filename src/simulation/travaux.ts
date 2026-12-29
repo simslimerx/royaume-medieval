@@ -51,11 +51,13 @@ import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from '.
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
+import { placeReglee, travailEntrepot } from './entrepots';
 
 /**
  * Tout ce qu'il y a à faire, vu d'une seule façon : ce que le joueur a désigné (`t:`), les champs (`p:`), les arbres fruitiers (`f:`),
  * les chantiers (`c:` l'ouvrage, `a:` les matériaux), et ce que les gens font d'eux-mêmes : ranger un tas (`g:`), garnir le feu (`b:`),
  * apporter des graines (`s:`), tailler un outil de bois (`o:`). Ceux du premier lot du chapitre 4 : `d:etage/`, `d:four/`, `d:soif/` ; du chapitre 5 : `d:elevage/`.
+ * À PART, hors de `tousLesTravaux` : regarnir un entrepôt (`m:<entrepôt>/<ressource>`, `entrepots.ts`), que seuls cherchent les porteurs, et les ouvriers qui n'ont rien d'autre à faire.
  */
 export interface Travail {
   cle: string;
@@ -104,7 +106,7 @@ export interface Travail {
 /** Où se tenir et où l'on en est, pour les travaux qui changent de place en route. */
 export type Lieu = Pick<Travail, 'x' | 'y' | 'heures' | 'fait' | 'regard'> & Partial<Pick<Travail, 'portee' | 'source'>>;
 
-const EST_TRANSPORT: ReadonlySet<GenreTravail> = new Set(['ranger', 'garnir_feu', 'apporter_graines', 'apporter_materiaux', 'poser']);
+const EST_TRANSPORT: ReadonlySet<GenreTravail> = new Set(['ranger', 'approvisionner', 'garnir_feu', 'apporter_graines', 'apporter_materiaux', 'poser']);
 export const estTransport = (g: GenreTravail): boolean => EST_TRANSPORT.has(g);
 
 export const tropTard = (c: IdCulture): string => `Trop tard pour semer ${CULTURES[c].mots.du} : ${CULTURES[c].mots.pasMur} avant le gel.`;
@@ -138,7 +140,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
     if (!(e < d)) continue;
     const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
-    if (place < Math.min(0.5, q) || estInaccessible(m, s.id)) continue;
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
     [mieux, d] = [s, e];
   }
   return mieux;
@@ -222,7 +224,7 @@ function rangement(m: Monde, s: Stock): Travail | null {
 }
 const tasARangerVus = memoire<ReadonlyMap<string, Travail>>();
 /** Tous les tas à ranger, par identifiant. Gardés tant que ni les stocks, ni les réserves, ni les endroits oubliés n'ont changé. */
-const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas], () => {
+const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots], () => {
   const r = new Map<string, Travail>();
   for (const s of m.sim.stocks) { const t = s.genre === 'sol' ? rangement(m, s) : null; if (t) r.set(s.id, t); }
   return r;
@@ -392,6 +394,11 @@ function fabriquer(m: Monde, t: Travail, heures: number): boolean {
     ecrireAttelage(m, { ouvrage: { ...a.ouvrage!, fait } });
     return false;
   }
+  if (a.ouvrage!.quoi === 'brouette') {
+    if (!prelever(m, EQUIPEMENTS.brouette.materiaux)) return true;
+    ecrireAttelage(m, { ouvrage: undefined, brouettes: [...(a.brouettes ?? []), { id: nouvelId(m, 'brouette'), x: t.x + 1.4, y: t.y + 0.8, angle: 0 }] });
+    return true;
+  }
   if (a.ouvrage!.quoi === 'charrette') {
     if (!prelever(m, EQUIPEMENTS.charrette.materiaux)) return true;
     ecrireAttelage(m, { ouvrage: undefined, charrettes: [...a.charrettes, { id: nouvelId(m, 'charrette'), x: t.x + 2, y: t.y + 1.5, angle: -Math.PI / 2 }] });
@@ -499,6 +506,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'e': return travailTerre(m, id);
     case 'd': return travailDuLot(m, cle);
     case 'r': return feuAEteindre(m, id);
+    case 'm': return travailEntrepot(m, cle);
   }
   const s = stockDe(m, id);
   return !s ? null : cle[0] === 'g' ? rangement(m, s) : garnissage(m, s);
