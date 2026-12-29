@@ -177,18 +177,18 @@ export const aFaireDedans = (m: Monde) => (t: Travail): boolean => !t.transport 
 
 // ───────────── Le foin ─────────────
 
-/** Il pleut ou il va pleuvoir, aujourd'hui ou demain : ce que chacun sait en regardant le ciel. */
-export function pluieEnVue(m: Lu): { dans: number; ciel: CielDuJour; jour: number } | null {
+/** Il pleut ou il va pleuvoir, aujourd'hui ou demain : ce que chacun sait en regardant le ciel. `jours` : plus loin, pour qui sent le temps venir. */
+export function pluieEnVue(m: Lu, jours = 1): { dans: number; ciel: CielDuJour; jour: number } | null {
   if (!m.sim.meteo || !m.etat.carte) return null;
   const jour = Math.floor(m.jour);
-  for (const j of [jour, jour + 1]) {
+  for (let j = jour; j <= jour + jours; j++) {
     const c = cielVrai(m, j);
     if (mouillant(c) && (j > jour || m.heure < c.fin)) return { dans: Math.max(0, (j - jour) * 24 + c.debut - m.heure), ciel: c, jour: j };
   }
   return null;
 }
-/** Personne ne fauche de lui-même quand la pluie est annoncée. Sur ordre du joueur, si. */
-export const attendLeBeau = (m: Monde, t: Pick<Travail, 'genre' | 'fait'>): boolean => t.genre === 'faucher_foin' && t.fait === 0 && pluieEnVue(m) !== null;
+/** Personne ne fauche de lui-même si la pluie doit tomber avant que le foin ne soit rentré : on sent le temps venir. Sur ordre du joueur, si. */
+export const attendLeBeau = (m: Monde, t: Pick<Travail, 'genre' | 'fait'>): boolean => t.genre === 'faucher_foin' && t.fait === 0 && pluieEnVue(m, METEO.sentir) !== null;
 /** Une heure de séchage de plus : le vent sec l'avance, la pluie mouille, une seule fois. L'objet reçu si rien ne change. */
 export function foinAuSoleil(m: Monde, p: Pre): Pre {
   const e = effetsDuTemps(m);

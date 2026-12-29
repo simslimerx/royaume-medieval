@@ -302,6 +302,8 @@ export interface Affichage {
   etiquettes?: 'auto' | 'toujours' | 'jamais';
   /** Étage montré : `lieu` vaut `montagne`, ou plus tard l'identifiant d'une maison ; `n` : 0 la surface, −1 et plus bas sous terre. Absent : comme avant, d'après `toitsOuverts`. */
   etage?: { lieu: string; n: number };
+  /** Pluie, neige, brume et feuilles au vent : toutes (défaut), un tiers, ou aucune. La couleur du ciel, elle, change toujours. */
+  ciel?: 'completes' | 'legeres' | 'coupees';
   /** Partie sur la carte : cases en cours de peinture au doigt, à ajouter au terrain ou à rendre (voir `devisTerrain`). */
   zonePeinte?: ZonePeinte;
 }

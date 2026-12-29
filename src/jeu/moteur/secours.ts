@@ -13,8 +13,8 @@ import { MiniCarte } from './mini-carte';
 import type { MoteurJeu } from './moteur';
 import { dessinerFanion, peindreSigne, signeMontre } from './guides';
 import { SIGNE, faiteDe, hauteurFanion, toitDe } from './moteur';
-import { gens, tempete } from '../../simulation';
-import { Orage, assombrir } from './orage';
+import { cielVu, gens } from '../../simulation';
+import { assombrir, voileDe } from './ciel';
 import { Fouille, MONTAGNE } from './fouilles';
 import { peindreTerrain } from './fouilles-dessin';
 import { estCouverte, sceneReference } from './scene';
@@ -70,13 +70,14 @@ export class MoteurSecours implements MoteurJeu {
     const carte = carteDe(vu);
     const climat = climatPour((etat.horloge.jour ?? 0) + etat.horloge.heure / 24);
     this.vueLointaine = !!carte && camera.echelle < seuilsVueLointaine(L, H).loin;
-    const q = Orage.montree && vu.simulation?.usure ? tempete(vu) : null;
-    const orage = q?.phase === 'en_cours' ? Math.round(q.force * 8) / 8 : 0;
+    // Ce rendu lent ne montre que la couleur du ciel : ni pluie, ni flocons, ni brume.
+    const q = vu.simulation?.meteo ? cielVu(vu) : null;
+    const voile = q ? voileDe(q.temps, Math.round(q.force * 8) / 8) : { sombre: 0, ombre: 0 };
     // Même règle que l'autre moteur : sans le réglage des étages, ce que demande l'écran ne change rien.
     const etage = affichage.etage?.lieu === MONTAGNE && vu.simulation?.montagne?.filons ? affichage.etage : undefined;
     this.etageMontre = this.vueLointaine ? 0 : Math.max(-5, Math.min(0, etage?.n ?? 0));
     const auFond = this.etageMontre < -1;
-    const cle = [orage, etage?.n ?? '', carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
+    const cle = [voile.sombre, voile.ombre, etage?.n ?? '', carte ? [climat.neige, climat.gel, ...Object.values(climat.poids)].map((q) => q.toFixed(2)).join() : '', camera.cx, camera.cy, camera.echelle, Math.round(etat.horloge.heure * 4), affichage.toitsOuverts.join()].join('|');
     if (cle !== this.peint || vu !== this.etatPeint) {
       if (!this.change) this.change = t;
       if (!this.vueFond || t - this.change > 250) {
@@ -86,7 +87,7 @@ export class MoteurSecours implements MoteurJeu {
         const f = this.fond.getContext('2d')!;
         f.fillStyle = '#2b2420';
         f.fillRect(0, 0, L, H);
-        rendreScene(f, objets, auFond ? envDuFond({ pxParM: camera.echelle }) : assombrir(envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), orage), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
+        rendreScene(f, objets, auFond ? envDuFond({ pxParM: camera.echelle }) : assombrir(envDuJeu(etat.horloge.heure, { pxParM: camera.echelle, climat: carte ? climat : undefined }), voile), { ...camera, px: 0, py: 0, largeur: L, hauteur: H });
         if (carte) {
           const [l, h] = [zone.x1 - zone.x0, zone.y1 - zone.y0];
           f.save();

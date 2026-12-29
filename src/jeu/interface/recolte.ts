@@ -10,6 +10,7 @@ import { EMPRISE_HALTE } from '../../rendu/chantiers';
 import type { EtatJeu } from '../contrat';
 import { MEUBLES } from '../../donnees/meubles';
 import { type Offre, nomCulture, offresVivres } from './vivres';
+import { offresCiel } from './ciel';
 import type { Travail } from './outils/pinceau';
 import { beteSous, demandePointee, ouEstBete } from './betes';
 import { ouEstLeSac, sacSous } from './sac';
@@ -137,7 +138,7 @@ export class Recolte {
   private proposer(liste: readonly Alerte[]): void {
     const range = liste.find((a) => a.id === 'tout_ranger');
     for (const [cle, quand] of this.remises) if (quand === Infinity && !liste.some((a) => a.id === cle)) this.remises.delete(cle);
-    const offres: NonNullable<Recolte['offre']>[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...liste.filter((a) => a.id.startsWith('betes_depart:')).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Garder', refus: 'Laisser partir', dit: 'On les garde.', ordre: (e: EtatJeu) => garderBetes(e, a.id.split(':')[2]!), ...(a.ou && { ou: a.ou }) })), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : []),
+    const offres: NonNullable<Recolte['offre']>[] = [...offreOutil(liste.find((a) => a.action), this.etat), ...offresVivres(this.etat), ...offresCiel(this.etat, liste), ...liste.filter((a) => a.id.startsWith('betes_depart:')).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Garder', refus: 'Laisser partir', dit: 'On les garde.', ordre: (e: EtatJeu) => garderBetes(e, a.id.split(':')[2]!), ...(a.ou && { ou: a.ou }) })), ...offreReparer(liste.find((a) => a.id.startsWith('reparer:')), this.etat), ...(range ? [{ cle: 'tout_ranger', texte: range.phrase, bouton: 'Tout ranger', dit: 'Ton personnage va tout rentrer.', ordre: (e: EtatJeu) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }) }] : []),
       ...liste.filter((a) => AU_RANG.test(a.id)).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Voir', page: 'Mon rang' as const }))];
     // Ses premiers jours : la maison d'abord. Une chose à la fois.
     const debute = debuts(this.etat)?.[0]?.fait === false;
@@ -664,7 +665,7 @@ export class Recolte {
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.
     const cle = (a: Alerte): string => (a.id.startsWith('travail:') ? a.phrase : a.id);
-    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
+    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche', 'meteo', 'orage', 'foudre'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
     if (a) {
       this.dites.set(cle(a), this.heure);
       return s.avis(a.phrase, 'info', true);

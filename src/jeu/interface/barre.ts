@@ -6,7 +6,9 @@ import type { Peintre } from '../../catalogue/peintre';
 import type { Commandes } from './commandes';
 import { indiquerSuite } from './defilement';
 import { bouton, boutonIcone, h, habillerBouton, presser } from './dom';
+import { iconeDuMoment } from './ciel';
 import { type NomIcone, icone } from './icones';
+import { lireMeteo } from './lectures';
 import { type ModeDeJeu, insecables, selonMode } from './mode';
 import { creerBandeauDevis } from './bandeauDevis';
 import { devisDuMoment } from './devis';
@@ -48,6 +50,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   // ── En haut
   const aiguille = h('span', 'aiguille');
   const lecture = h('span', '');
+  const cadran = h('span', 'cadran', aiguille);
   // Le calendrier n'existe que sur la carte.
   const date = s.surLaCarte ? h('span', 'date') : null;
   /** Bouton d'une commande : le clic et la touche font la même chose. */
@@ -62,8 +65,8 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
     touchers = [];
     s.ouvrir(null);
     commandes['diagnostic']!();
-  }, h('span', 'cadran', aiguille), date ? h('span', 'moment', lecture, date) : lecture), 'heure', 'Régler l’heure');
-  heure.setAttribute('aria-label', 'Régler l’heure');
+  }, cadran, date ? h('span', 'moment', lecture, date) : lecture), 'heure', s.surLaCarte ? 'Le temps qu’il fait' : 'Régler l’heure');
+  heure.setAttribute('aria-label', s.surLaCarte ? 'L’heure et le temps qu’il fait' : 'Régler l’heure');
   const vitesse = marquer(boutonIcone('', 'lecture', '', () => commandes['basculerVitesse']!()), 'pause', 'Changer la vitesse du temps ; Espace : pause ou reprise');
   vitesse.classList.add('vitesse');
   const annuler = cmd('annuler', 'annuler', 'Annuler');
@@ -180,6 +183,8 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
 
   let minute = -1;
   let jour = '';
+  let annonce = '';
+  let cielVu = '';
   let zoneVue = -1;
   let solVu = -1;
   let dit: string | null = '';
@@ -203,13 +208,23 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
         minute = m;
         lecture.textContent = texteHeure(maintenant);
         aiguille.style.transform = `rotate(${(maintenant / 12) * 360}deg)`;
+        const ciel = date ? lireMeteo(s.partie.etat) : null;
         if (date) {
           const c = climatDe(s.partie.etat);
           const dit = `${texteJour(c)}, année ${c.annee}`;
           if (dit !== jour) {
             jour = dit;
             date.replaceChildren(texteJour(c), h('span', 'annee', `, an ${c.annee}`));
-            heure.setAttribute('aria-label', `${dit}. Régler l’heure`);
+            annonce = dit;
+            cielVu = '';
+          }
+          // Dans un pays, le cadran laisse sa place au temps qu'il fait : l'heure est déjà écrite à côté.
+          const nom = ciel ? iconeDuMoment(s.partie.etat, ciel) : '';
+          if (`${nom}|${ciel?.phrase ?? ''}` !== cielVu) {
+            cielVu = `${nom}|${ciel?.phrase ?? ''}`;
+            cadran.classList.toggle('ciel', !!nom);
+            cadran.replaceChildren(nom ? icone(nom) : aiguille);
+            heure.setAttribute('aria-label', `${annonce}.${ciel ? ` ${ciel.phrase} Voir le temps qu’il fait` : ''}`);
           }
         }
       }

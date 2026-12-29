@@ -44,7 +44,7 @@ type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: s
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
   abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', ouvrager: 'marteau', recolter_ruche: 'agir', trier: 'marteau',
-  garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
+  garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', pailler: 'foin', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
 const ICONE_OUVRAGE: Readonly<Record<ActionOuvrage, NomIcone>> = { batir: 'construire', fabriquer: 'construire', tailler: 'construire', peindre: 'construire', monter: 'construire', amenager: 'construire', planter: 'jardin', creuser: 'pioche', poser: 'meubler', ameliorer: 'marteau', accueillir: 'agir' };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
@@ -79,10 +79,11 @@ function travailDuLot(etat: EtatJeu, cle: string): { icone: NomIcone; nom: strin
     if (quoi === 'boucherie') return { icone: 'sabot', nom: 'Aller chez le boucher', donne: 'viande', ...la };
     if (quoi === 'ruche') { const r = etat.exterieurs.find((x) => x.id === reste); return { icone: 'agir', nom: 'Récolter une ruche', donne: 'miel', ...(r && { ou: { x: r.x, y: r.y } }) }; }
     if (quoi === 'fumier') { const p = etat.simulation?.parcelles.find((x) => x.id === reste); return { icone: 'pelle', nom: 'Fumer un champ', ...(p && { ou: { x: p.x, y: p.y } }) }; }
-    if (quoi === 'pre') { const p = v?.pres.find((x) => x.id === reste); return { icone: 'foin', nom: p?.phase === 'sec' ? 'Mettre le foin en bottes' : 'Faucher le pré', donne: 'fourrage', ...(p && { ou: { x: p.x, y: p.y } }) }; }
+    if (quoi === 'pre') { const p = v?.pres.find((x) => x.id === reste); return { icone: 'foin', nom: p?.phase === 'sec' || p?.phase === 'seche' ? 'Mettre le foin en bottes' : 'Faucher le pré', donne: 'fourrage', ...(p && { ou: { x: p.x, y: p.y } }) }; }
     const e = quoi === 'soin' ? v?.enclos.find((x) => x.id === reste) : undefined;
     return { icone: e?.betail ? 'sabot' : 'poule', nom: quoi === 'mangeoire' ? 'Garnir la mangeoire' : 'S’occuper des bêtes', ...(e && { ou: { x: e.x, y: e.y } }) };
   }
+  if (lot === 'meteo') { const p = etat.simulation?.parcelles.find((x) => x.id === reste); return { icone: 'foin', nom: 'Couvrir un champ de paille', ...(p && { ou: { x: p.x, y: p.y } }) }; }
   return { icone: 'agir', nom: 'Un travail' };
 }
 /** L'entrepôt d'une clé « m:<entrepôt>/* ». */

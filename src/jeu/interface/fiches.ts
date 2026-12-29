@@ -1,3 +1,4 @@
+import { lignesGelee } from './ciel';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
 import type { EspeceElevage } from '../../simulation';
@@ -309,6 +310,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   // Rien à y faire pour le moment : on ne montre pas un bouton qui dit non.
   if (nouveau && premiere.sorte === 'refusee' && !genre) lignes.shift();
   if (nouveau) lignes.push(...lignesEau(etat, c.id, c.soif ?? 0, !!c.arrose));
+  lignes.push(...lignesGelee(etat, c.id));
   const fumier = lignesFumier(etat, c.id);
   lignes.push(...fumier.lignes);
   if (nouveau && c.exterieurId === undefined) lignes.push({ id: 'changer', nom: 'Changer de culture', bouton: 'Changer', detail: 'Choisir ce qui poussera ici.', sorte: 'proposee', vers: { semer: c.id }, ...(c.ensuite && { court: 'Ensuite' }) });

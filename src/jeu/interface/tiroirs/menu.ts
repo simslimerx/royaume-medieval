@@ -3,6 +3,7 @@ import { climatDe } from '../../../modele';
 import { VITESSES } from '../../../modele/horloge';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
 import { apparence, choisirApparence } from '../apparence';
+import { sectionCiel } from '../ciel';
 import { icone } from '../icones';
 import { boutonIcone, bouton, h, habillerBouton, presser } from '../dom';
 import { marquer } from '../pastilles';
@@ -12,6 +13,7 @@ import { sectionTriche } from './triche';
 
 /** Menu : l'heure, les plans, le terrain, l'aide. */
 export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void }, peintre: Peintre): Contenu {
+  const ciel = s.surLaCarte && s.partie.etat.simulation?.meteo ? sectionCiel() : null;
   const triche = s.surLaCarte ? sectionTriche(s, peintre) : null;
   const curseur = h('input', 'curseur');
   Object.assign(curseur, { type: 'range', min: '0', max: '24', step: '0.25' });
@@ -53,8 +55,9 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
       h('div', 'grille-menu',
         ...(s.surLaCarte ? [] : [marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'), boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau)]),
         boutonIcone('', 'accueil', s.surLaCarte ? 'Changer de pays' : 'Mes pays', o.accueil),
-        boutonIcone('', 'dupliquer', 'Sauvegarder ailleurs', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits), triche?.element ?? null),
+        boutonIcone('', 'dupliquer', 'Sauvegarder ailleurs', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits), ciel?.element ?? null, triche?.element ?? null),
     rafraichir() {
+      ciel?.rafraichir();
       triche?.rafraichir();
       dire();
       direApparence();
