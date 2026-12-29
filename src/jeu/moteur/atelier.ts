@@ -597,7 +597,7 @@ function rayonEssai(s: Sujet): Boite {
   }
   if (s.genre === 'lieu') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, s.lieu.rayon * 1.6 + 2);
   // La litière et la cloison du râtelier vont bien plus loin que lui.
-  if (s.genre === 'meuble') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, Math.hypot(s.l ?? 0, s.h ?? 0) / 2 + (s.type === 'ratelier_foin' ? 2.7 : 1.5));
+  if (s.genre === 'meuble') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, Math.hypot(s.l ?? 0, s.h ?? 0) / 2 + (s.type === 'ratelier_foin' ? 2.7 : MEUBLES[s.type]?.capacite && 'cases' in MEUBLES[s.type]!.capacite! ? 0.5 + Math.hypot(MEUBLES[s.type]!.l, MEUBLES[s.type]!.h) / 2 : 1.5));
   return { x0: -2, y0: -2, x1: 2, y1: 2 };
 }
 

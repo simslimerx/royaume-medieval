@@ -149,6 +149,7 @@ function capaciteBrute(e: EntreeCatalogue): CapaciteTresor | CapaciteReserve | u
 export function capaciteDe(e: EntreeCatalogue): Capacite | undefined {
   const c = capaciteBrute(e);
   if (!c || 'or' in c) return c;
+  if (c.cases) return { quantite: c.quantite, ressources: [], groupes: [c.cases > 1 ? `tout ce qui se met en tas, une sorte par case (${c.cases} cases)` : 'une seule sorte, au choix'] };
   const groupes = c.groupes ?? [];
   // Une ressource d'un groupe entier est déjà comprise dedans. Celles que rien ne donne encore (`attend`) n'ont pas de fiche où mener.
   return { quantite: c.quantite, ressources: c.ressources.filter((r) => !RESSOURCES[r].attend).map(ressource).filter((r) => !groupes.includes(r.groupe)), groupes: groupes.map((g) => GROUPES_ENTIERS[g]) };
@@ -170,11 +171,11 @@ export function postesEnClair(postes: number): string {
 /** Combien de personnes travaillent à ce meuble ; rien si sa fiche n'en parle pas. */
 export const postesDe = (e: EntreeCatalogue): number | undefined => (e.source === 'meuble' ? MEUBLES[e.id]?.usage?.postes : undefined);
 
-/** Les réserves qui acceptent une ressource, de la plus modeste à la plus grande. */
+/** Les réserves faites pour une ressource, de la plus modeste à la plus grande. Un rangement à cases prend de tout : il n'y est pas. */
 export function rangementsDe(id: IdRessource, entrees: readonly EntreeCatalogue[]): { e: EntreeCatalogue; quantite: number }[] {
   return entrees.flatMap((e) => {
     const c = capaciteBrute(e);
-    if (!c || 'or' in c || !(c.ressources.includes(id) || c.groupes?.includes(RESSOURCES[id].groupe))) return [];
+    if (!c || 'or' in c || c.cases || !(c.ressources.includes(id) || c.groupes?.includes(RESSOURCES[id].groupe))) return [];
     return [{ e, quantite: c.quantite }];
   }).sort((a, b) => a.e.niveau! - b.e.niveau! || a.quantite - b.quantite);
 }

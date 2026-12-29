@@ -542,7 +542,7 @@ Choix faits en construisant, à changer s'il le souhaite :
 - La case « Ranger ce qui traîne quand il n'a rien à faire » est dans la carte « Ce que je fais », sous « Puis, de lui-même », et dans la même liste de la page Royaume. Cochée d'avance, dans les parties commencées aussi.
 - Les vivres d'abord, puis ce que la pluie abîme (paille, foin, laine…), puis le bois, la pierre et le reste. À 250 mètres au plus.
 - Il ne touche pas à ce qu'un chantier, un atelier, un champ à semer ou le feu attend à moins de 40 mètres : une maison en chantier garde donc près d'elle le bois et la paille dont elle a encore besoin. Il laisse aussi en place le tas de grain ou de foin où mangent des bêtes ; les transporteurs font maintenant de même.
-- Ranger passe maintenant après tous ses autres travaux ; avant, il rangeait le bois et la pierre entre deux ouvrages. Les œufs, qui se perdent vite, gardent leur tour d'avant.
+- Ranger passe maintenant après tous ses autres travaux ; avant, il rangeait le bois et la pierre entre deux ouvrages. Les œufs, qui se perdent vite, gardent leur tour d'avant. Une exception : le filon d'une mine, qui dure des semaines ; il range d'abord, puis y retourne.
 - Décochée, il ne range plus rien de lui-même ; le bouton « Tout ranger » marche toujours.
 - Sans rangement pour une chose, il ne fait rien : l'alerte dit déjà lequel poser (« Pas de réserve pour le bois : pose un bûcher. »).
 - Il ne remplit toujours pas les quantités à garder de lui-même en puisant dans un autre rangement ; mais ce qu'il ramasse par terre va d'abord là où il en manque.
@@ -550,3 +550,38 @@ Choix faits en construisant, à changer s'il le souhaite :
 ### La récolte à côté du champ (réponse du créateur, 29 décembre)
 
 - « Pour la récolte, oui, les gens peuvent la déplacer à côté » : ce que l'on moissonne se pose contre le champ, et non plus au milieu, sur la bordure la plus proche du rangement qui en veut ; sans rangement, la plus proche de la maison. Jamais sur un autre champ, un pré, un chantier, un chemin peint, l'eau, un enclos ni la terre d'une famille. S'il n'y a aucune case libre autour, elle reste dans le champ, comme avant. Les tas déjà posés dans les champs n'ont pas bougé.
+
+### Rangements à cases (29 décembre), à confirmer
+
+Demande du créateur : un rangement de dix cases dehors, dont on décide le contenu, que tout le monde peut faire dès le début ; puis des versions améliorées, et des casiers pour l'intérieur.
+
+Choix faits en construisant l'aire de dépôt, à confirmer :
+
+- Dix bûches et une journée d'ouvrage, sans métier. Dix cases de 40, soit 400 en tout.
+- Chaque case se règle sur une sorte, ou reste « Libre » : elle prend alors la première chose qu'on y apporte, et la garde tant qu'il en reste. Rien de liquide (lait, bière, vin).
+- Changer une case qui contient autre chose : ce qui n'y tient plus est posé en tas juste à côté.
+- À ciel ouvert : les vivres et la paille s'y perdent moins vite que par terre, plus vite que dans un vrai meuble (le taux d'un tas sous un toit).
+- Un rangement fait pour une chose (bûcher, meule…) passe avant une case libre ; une case choisie pour cette chose passe avant lui.
+- Les cases se choisissent en haut de l'écran « Quantités à garder » : les cases disent quoi va où, les quantités disent combien en garder.
+
+Aire couverte et amélioration sur place, à confirmer :
+
+- L'aire couverte : 18 bûches, 14 planches, 8 bottes de paille et trois jours d'ouvrage ; dix cases de 60. On peut la bâtir seul. Le toit ne couvre que le fond du dessin, pour que l'on voie toujours ce qu'il y a dans les cases ; dans les règles, tout est à l'abri.
+- « Améliorer » est dans le petit menu de l'aire. On paie l'ouvrage du nouveau, moins la moitié de ce dont l'ancien est fait. Rien n'en sort, le choix des cases et les quantités restent, et l'on s'en sert pendant les travaux.
+
+Casiers d'intérieur, à confirmer :
+
+- Un « Casier de rangement » d'une case (six planches, un sac de clous, un jour) et une « Rangée de casiers » de cinq (26 planches, quatre de clous, quatre jours) ; un mètre de profondeur, 60 par case. Ils se posent partout où l'on pose un meuble, dos au mur, et se trouvent dans Meubler, Ranger : « Casier » à l'unité, « Casiers » par rangée.
+- Le bâtiment qui en contient reste UN entrepôt : ses cases disent quoi va où, ses quantités disent combien garder en tout. Demander de garder une chose qu'aucune case n'accepte est refusé, avec la raison.
+
+Réponses du créateur (29 décembre) :
+
+- L'aire de dépôt est approuvée. « Que l'aire soit plus pleine de chaque bord » : chaque case se remplit maintenant presque d'un bord à l'autre, rangée après rangée depuis le fond, et l'on voit ce qu'il y reste.
+- « Tu peux doubler la quantité de chaque case » : dehors, 40 (aire de dépôt), 60 (couverte), 80 (bois massif), 120 (pierre), 160 (marbre) ; à l'intérieur, 60 (bois), 100 (pierre), 140 (marbre). Les coûts ne changent pas.
+
+Dépôts de bois massif, de pierre et de marbre, casiers de pierre et de marbre, à confirmer :
+
+- Dépôt de bois massif : 24 bûches, 44 planches, 8 de clous, sept jours, un charpentier. Dépôt de pierre : 34 pierres taillées, 6 de chaux, 16 planches, 14 de tuiles, quatorze jours, un maçon ; les vivres y tiennent comme dans un cellier. Dépôt de marbre : 30 dalles de marbre poli, 20 pierres taillées, 8 de chaux, 16 planches, 14 d'ardoises, 28 jours, un marbrier ; même fraîcheur, et sa valeur compte dans les biens du joueur.
+- Casiers : 5 pierres taillées (22 par rangée) et un maçon ; 5 dalles de marbre poli (22 par rangée) et un marbrier. Ils s'améliorent sur place, comme les dépôts.
+- Le marbre ne se montre qu'à l'approche du rang qui le permet, comme les autres ouvrages de marbre.
+- Chaque palier se bâtit aussi directement, sans passer par le précédent.

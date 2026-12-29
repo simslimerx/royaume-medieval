@@ -1,3 +1,4 @@
+import { MOBILIER } from '../../src/donnees/mobilier';
 import { describe, expect, it } from 'vitest';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { RESSOURCES } from '../../src/donnees/ressources';
@@ -172,7 +173,7 @@ describe('ranger, c’est garder', () => {
       expect(d.meuble.jours).toBeLessThanOrEqual(d.frais.jours);
       expect(l.id in RESSOURCES || l.id in S.TOUTES_CULTURES).toBe(true);
     }
-    expect(AU_FRAIS.every((t) => t in MEUBLES)).toBe(true);
+    expect(AU_FRAIS.every((t) => t in MEUBLES || t in MOBILIER)).toBe(true);
   });
   it('par terre on perd, dans une caisse presque rien, dans le sac du départ rien du tout', { timeout: 60_000 }, () => {
     const perdu = (e: EtatJeu): number => {

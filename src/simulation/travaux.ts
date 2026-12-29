@@ -32,7 +32,7 @@ import { aArroser, refusArroser } from './eau';
 import { attraitDuRangement, avancerFournee, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
-import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture } from './stocks';
+import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
@@ -123,20 +123,20 @@ export const cleLongue = (cle: string): string => `long/${cle}`;
 /** Pour un besoin, qui va aussi loin qu'il faut : « trop loin » pour un ouvrage ne condamne pas la réserve où l'on rentre manger. */
 export const condamne = (m: Pick<Monde, 'sim'>, cle: string): boolean => (estInaccessible(m, cle) && m.sim.motifs?.[cle] !== 'loin') || estInaccessible(m, cleLongue(cle));
 
-interface Gardien { i: number; contenance: number | null; attrait: number }
+interface Gardien { i: number; contenance: number | 'compter'; attrait: number }
 const gardiensVus = memoire<Map<IdRessource, readonly Gardien[]>>();
-/** Les réserves qui gardent cette ressource, dans l'ordre de la liste, pleines ou non. Gardées tant que rien n'est posé ni retiré. `contenance` nulle : le sac du départ, dont la place se compte autrement. */
+/** Les réserves qui gardent cette ressource, dans l'ordre de la liste, pleines ou non. Gardées tant que rien n'est posé ni retiré. `contenance` « compter » : le sac du départ, ou des cases, dont la place ne se lit pas d'un seul nombre. */
 function gardiens(m: Monde, r: IdRessource): readonly Gardien[] {
   const prises = maisonsPrises(m.etat);
-  const par = gardiensVus([reservesDe(m), conteneursDe(m.etat), prises, !!m.sim.cuisine, m.etat.simulation?.fours], () => new Map());
+  const par = gardiensVus([reservesDe(m), conteneursDe(m.etat), prises, !!m.sim.cuisine, m.etat.simulation?.fours, m.etat.simulation?.cases], () => new Map());
   let l = par.get(r);
   if (!l) par.set(r, (l = reservesDe(m).flatMap(({ i }): Gardien[] => {
     const s = m.sim.stocks[i]!;
     // Chez une famille : ses coffres ne sont plus les nôtres.
     const chez = prises.size ? conteneursDe(m.etat).get(s.id)?.maisonId : undefined;
     if (chez != null && prises.has(chez)) return [];
-    const contenance = s.baluchon ? null : contenancePour(m.etat, s, r);
-    return s.baluchon || contenance !== null ? [{ i, contenance, attrait: attraitDuRangement(m, s, r) }] : [];
+    const contenance = s.baluchon ? 'compter' : contenancePour(m.etat, s, r);
+    return contenance !== null ? [{ i, contenance: aDesCases(conteneursDe(m.etat).get(s.id)?.type ?? '') ? 'compter' : contenance, attrait: attraitDuRangement(m, s, r) }] : [];
   })));
   return l;
 }
@@ -148,7 +148,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const s = m.sim.stocks[i]!;
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
     if (!(e < d)) continue;
-    const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
+    const place = contenance === 'compter' ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
     if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
     [mieux, d] = [s, e];
   }
@@ -233,7 +233,7 @@ function rangement(m: Monde, s: Stock): Travail | null {
 }
 const tasARangerVus = memoire<ReadonlyMap<string, Travail>>();
 /** Tous les tas à ranger, par identifiant. Gardés tant que ni les stocks, ni les réserves, ni les endroits oubliés n'ont changé. */
-const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots], () => {
+const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots, m.etat.simulation?.cases], () => {
   const r = new Map<string, Travail>();
   for (const s of m.sim.stocks) { const t = s.genre === 'sol' ? rangement(m, s) : null; if (t) r.set(s.id, t); }
   return r;

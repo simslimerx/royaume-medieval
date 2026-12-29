@@ -182,7 +182,9 @@ export const estPrete = (m: Monde, p: Personne): boolean => { const b = m.sim.fa
 /** Un enfant hors de ses heures d'aide : `lePlusUtile` le sait, les tournées des entrepôts doivent le savoir aussi. */
 const joue = (m: Monde, p: Personne): boolean => p.vie !== undefined && petitAide(m, p) && !heureDAider(m.heure);
 /** Le reste, comme tout le monde. Un porteur a déjà regardé les tas à sa façon : ceux qu'il laisse sont promis, ou l'on y ramasse encore. */
-const lOrdinaire = (m: Monde, p: Personne): Travail | null => (estPorteur(m, p) ? (p.autonome ? lePlusUtile(m, p, (t) => t.genre !== 'ranger') : null) : choisirTravail(m, p));
+const lOrdinaire = (m: Monde, p: Personne): Travail | null => (estPorteur(m, p) ? (p.autonome ? lePlusUtile(m, p, (t) => t.genre !== 'ranger') : null) : avantUnFilon(m, p, choisirTravail(m, p)));
+/** Un filon dure des semaines, et personne ne l'a demandé pour ce soir : ce qui traîne se range d'abord, sans quoi le personnage du joueur ne rangerait plus jamais rien. */
+const avantUnFilon = (m: Monde, p: Personne, t: Travail | null): Travail | null => (t?.genre === 'extraire' ? rangerAuRepos(m, p) ?? t : t);
 /** Plus rien à faire : ses gens regarnissent les entrepôts, même sans transporteur (décision du créateur). Le personnage du joueur, lui, ne le fait que sur ordre : il range seulement ce qui est par terre (`rangerAuRepos`). */
 const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') ?? aDegager(m, p) : rangerAuRepos(m, p));
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;

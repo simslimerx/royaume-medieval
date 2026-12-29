@@ -38,6 +38,7 @@ import * as sentier from './sentiers';
 import * as elevage from './elevage';
 import * as ruche from './ruches';
 import * as entrepot from './entrepots';
+import * as depot from './depots';
 import * as ramassage from './ramassage';
 import * as chasse from './chasse';
 import * as clos from './clos';
@@ -213,6 +214,19 @@ const vueEntrepots = parEtat((etat: EtatJeu): entrepot.VueEntrepot[] => { const 
 export const lireEntrepots = sure('lireEntrepots', () => vueEntrepots, vide);
 /** Un seul lieu, ressource par ressource, et pourquoi il en manque. `cle` : celle de `lireEntrepots`. Null : on n'y range rien. */
 export const lireEntrepot = sure('lireEntrepot', () => (etat: EtatJeu, cle: string): entrepot.FicheEntrepot | null => { const m = lecture.lire(etat); return m && entrepot.ficheEntrepot(m, cle); }, nul);
+const vuesCases = parEtat((etat: EtatJeu) => { const m = lecture.lire(etat); return m && entrepot.lieuxDeRangement(m.etat).size ? { m, par: new Map<string, depot.VueCases | null>() } : null; });
+/** Ce qu'il y a dans chaque case de ce rangement, et ce que le joueur y a choisi. Null : il n'a pas de cases. */
+export const lireCases = sure('lireCases', () => (etat: EtatJeu, objetId: string): depot.VueCases | null => {
+  const l = vuesCases(etat);
+  if (l && !l.par.has(objetId)) l.par.set(objetId, depot.vueCases(l.m, objetId));
+  return l?.par.get(objetId) ?? null;
+}, nul);
+/** Ce que ce rangement à cases peut devenir, sur place ; null : rien de plus. */
+export const lireAmelioration = sure('lireAmelioration', () => (etat: EtatJeu, objetId: string): depot.VueAmelioration | null => { const m = lecture.lire(etat); return m && depot.vueAmelioration(m, objetId); }, nul);
+/** Tous les rangements à cases d'un lieu ; `cle` : celle de `lireEntrepots`. */
+export const lireCasesDuLieu = sure('lireCasesDuLieu', () => (etat: EtatJeu, cle: string): depot.VueCases[] => { const m = lecture.lire(etat); const l = m && entrepot.lieuxDeRangement(m.etat).get(cle); return l ? depot.casesDuLieu(m, l.meubles) : []; }, vide);
+/** Ce que l'on peut mettre dans une case, ce que l'on a d'abord. */
+export const lireChoixDeCase = sure('lireChoixDeCase', () => (etat: EtatJeu): IdRessource[] => { const m = lecture.lire(etat); return m ? depot.choixDeCase(m) : []; }, vide);
 /** À qui ce tas est promis (« Colin vient le chercher. ») ; null : à personne, ou aucun transporteur ne s'en soucie. */
 export const promisA = sure('promisA', () => (etat: EtatJeu, stockId: string): string | null => {
   if (!etat.simulation?.entrepots && !etat.simulation?.personnes.some((p) => p.vocation === 'transporteur')) return null;

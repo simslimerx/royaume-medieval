@@ -1,6 +1,8 @@
+import type { IdRessource } from '../../donnees/ressources';
+import { quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
 import type { LigneFiche } from './fiches';
-import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, lireEntrepots } from './lectures';
+import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, ID_JOUEUR, ameliorerDepot, annulerAmelioration, chantierDe, lireAmelioration, lireCases, lireEntrepots, ordonner } from './lectures';
 
 /** Les quantités à garder, côté écran : les crans des boutons, les mots, et la ligne du petit menu. Sans DOM ; la page est `royaume/entrepots.ts`. */
 
@@ -27,8 +29,32 @@ export function lieuTouche(etat: EtatJeu, c: { maisonId: string } | { stockId: s
   const cle = 'maisonId' in c ? `maison/${c.maisonId}` : lieuDe(etat, c.stockId)?.cle;
   return cle === undefined ? undefined : lireEntrepots(etat).find((l) => l.cle === cle);
 }
+/** « Choisir les cases », pour un rangement qui en a : la même page, dont la grille est en haut. */
+export function lignesCases(etat: EtatJeu, objetId: string, v: VueEntrepot | undefined): LigneFiche[] {
+  const cases = lireCases(etat, objetId)?.cases;
+  if (!v || !cases) return [];
+  const n = cases.filter((c) => c.choix).length;
+  return [{ id: 'cases', nom: cases.length > 1 ? 'Choisir les cases' : 'Choisir ce qu’on y met', bouton: 'Choisir', detail: n ? `${n} case${n > 1 ? 's' : ''} sur ${cases.length} : tu as dit quoi y mettre.` : 'Tout est libre : dis ce que tu veux dans chaque case.', court: `${n} sur ${cases.length}`, sorte: 'proposee', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: v.cle } } }];
+}
+/** Le palier suivant d'un rangement à cases, ou les travaux en cours. */
+export function lignesAmelioration(etat: EtatJeu, objetId: string): LigneFiche[] {
+  const v = lireAmelioration(etat, objetId);
+  if (!v) return [];
+  const nom = `${v.nom.charAt(0).toLowerCase()}${v.nom.slice(1)}`;
+  if (v.avancement !== undefined) {
+    const c = chantierDe(etat, objetId);
+    return [
+      { id: 'batir', nom: `Améliorer : ${nom}`, bouton: 'Y travailler', detail: c?.raison ?? 'Tu t’en sers toujours pendant les travaux.', sorte: 'demandee', avancement: v.avancement, demande: { genre: 'chantier', chantierId: objetId }, ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: objetId }) },
+      { id: 'arreter-ameliorer', nom: 'Arrêter les travaux', bouton: 'Arrêter', detail: 'Ce qu’on avait apporté est posé à côté. Le rangement reste comme il est.', sorte: 'proposee', ordre: (e) => annulerAmelioration(e, objetId) },
+    ];
+  }
+  const prix = (Object.entries(v.materiaux) as [IdRessource, number][]).map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+  return [{ id: 'ameliorer', nom: `Améliorer : ${nom}`, bouton: 'Améliorer', detail: v.raison ?? `${v.par} par case. Il faut ${prix}. Rien n’en sort.`, sorte: v.raison ? 'refusee' : 'proposee', ordre: (e) => ameliorerDepot(e, objetId), dit: () => 'C’est noté : on l’améliore sur place, sans rien en sortir.' }];
+}
 /** « Quantités à garder », dans le petit menu d'Agir. Vide : on ne range rien là. */
 export function lignesQuantites(v: VueEntrepot | undefined): LigneFiche[] {
   if (!v) return [];
   return [{ id: 'quantites', nom: 'Quantités à garder', bouton: 'Régler', detail: v.reglees ? `${direTenues(v)}.` : 'Dis combien garder de chaque chose : tes gens regarnissent.', ...(v.reglees && { court: `${v.tenues} sur ${v.reglees}` }), sorte: 'proposee', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: v.cle } } }];
 }
+/** On l'améliore sur place : sa fiche reste celle d'un rangement, on s'en sert toujours. */
+export const enAmelioration = (etat: EtatJeu, objetId: string): boolean => lireAmelioration(etat, objetId)?.avancement !== undefined;

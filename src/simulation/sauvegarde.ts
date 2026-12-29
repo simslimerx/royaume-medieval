@@ -20,6 +20,8 @@ import { relireFours } from './fours-etat';
 import { etageDePersonne, etageLu, relireEtages } from './etages-etat';
 import { relireMeteo } from './meteo-etat';
 import { relireSentiers } from './sentiers-etat';
+import { PALIERS } from '../donnees/cases';
+import { relireCases } from './cases';
 import { relireTriche } from './triche-etat';
 import { relireEntrepots } from './entrepots-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
@@ -232,7 +234,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const chantiers = uniques(liste(v['chantiers']).flatMap((b): Chantier[] => {
     const [id, vers, type] = [texte(b['id']), finition(b['vers']), texte(b['type'])];
     const genre = parmi(b['genre'], ['maison', 'meuble', 'exterieur', 'trace', 'amelioration', 'mur', 'pont', 'sol', 'roche'] as const, 'meuble');
-    if (!id || !point(b) || (genre === 'amelioration' && !vers)) return [];
+    if (!id || !point(b) || (genre === 'amelioration' && !vers && !(type && Object.values(PALIERS).includes(type)))) return [];
     return [{
       id, genre, etape: parmi(b['etape'], ETAPES, genre === 'maison' ? 'piquets' : 'ouvrage'), fait: positif(b['fait']), total: positif(b['total']), ...(type && { type }), ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }),
       apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
@@ -367,7 +369,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],
     inaccessibles: estObjet(v['inaccessibles']) ? (Object.fromEntries(Object.entries(v['inaccessibles']).filter(([, n]) => fini(n))) as Record<string, number>) : {},
-    ...(v['rangeSeul'] === false && { rangeSeul: false as const }), ...(v['moissonne'] === true && { moissonne: true as const }), ...(fini(v['grace']) && { grace: positif(v['grace']) }),
+    ...((c) => c && { cases: c })(relireCases(v['cases'], RESSOURCES)), ...(v['rangeSeul'] === false && { rangeSeul: false as const }), ...(v['moissonne'] === true && { moissonne: true as const }), ...(fini(v['grace']) && { grace: positif(v['grace']) }),
     ...(point(v['tasDegage']) && { tasDegage: { pas: positif((v['tasDegage'] as unknown as Brut)['pas']), x: v['tasDegage'].x, y: v['tasDegage'].y } }),
     ...(estObjet(v['avancees']) && { avancees: Object.fromEntries(Object.entries(v['avancees']).flatMap(([k, x]) => (estObjet(x) && typeof x['ou'] === 'string' ? [[k, { ou: x['ou'], pas: positif(x['pas']) }]] : []))) }),
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),

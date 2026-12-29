@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ateliersDesFamilles, ETABLE, type IdAtelier, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -63,6 +63,11 @@ export const remplissage = (v: number): number => (v <= 0 ? 0 : v >= 1 ? 1 : Mat
 const parSorte = (type: string, contenu: Readonly<Record<string, number | undefined>>): Stocke => {
   const huitieme = PAR_SORTE[type]! / 8;
   return Object.fromEntries(Object.entries(contenu).filter(([, q]) => q! > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, q]) => [k, Math.max(1, Math.min(8, Math.round(q! / huitieme))) * huitieme]));
+};
+/** Case par case, comme les rangements à cases se dessinent : « <case>/<ressource> », par huitièmes de case. */
+const parCase = (etat: EtatJeu, objetId: string): Stocke | undefined => {
+  const v = lireCases(etat, objetId);
+  return v ? Object.fromEntries(v.cases.flatMap((c, i) => (c.ressource && c.quantite > 0 ? [[`${i}/${c.ressource}`, (Math.max(1, Math.min(8, Math.round((c.quantite / v.par) * 8))) * v.par) / 8] as const] : []))) : undefined;
 };
 const cran = (v: number, n: number): number => Math.max(0, Math.min(n, Math.round(v * n))) / n;
 
@@ -180,11 +185,14 @@ export class Recolte {
       if (q.objetId !== undefined && q.capacite) {
         const e = parIdentifiant(etat.exterieurs).get(q.objetId);
         if (e && (SE_REMPLISSENT.has(e.type) || (cultures && AVEC_CULTURES.has(e.type)))) pleins.set(e.id, remplissage(q.occupe / q.capacite));
+        const cases = parCase(etat, q.objetId);
+        if (e && cases) sortes.set(e.id, cases);
         if (e && e.type in PAR_SORTE) sortes.set(e.id, parSorte(e.type, q.contenu));
         const type = interieur(q.objetId);
         // Rangés avec les décors : eux aussi montrent ce qu'ils gardent.
         if (type !== undefined && type in PAR_SORTE) gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite), stock: parSorte(type, q.contenu) });
-        if (type !== undefined && type !== 'ratelier_outils' && MEUBLES[type]?.categorie === 'reserve') gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite) });
+        if (cases && !e) gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite), stock: cases });
+        else if (type !== undefined && type !== 'ratelier_outils' && MEUBLES[type]?.categorie === 'reserve') gardes.set(q.objetId, { plein: remplissage(q.occupe / q.capacite) });
       }
       if (q.genre !== 'sol' || q.porte) continue;
       const ici = q.etage !== undefined && { etage: q.etage };

@@ -18,6 +18,7 @@ import { egouttoir, mouleChandelles, rouet } from './laine-lait';
 import { ratelierFoin } from './etable';
 import { atrePierre, foyer } from './feux';
 import { enclume, souffletForge } from './forge';
+import { casiers } from '../mobilier/depots';
 import { ecrinGemmes, ratelierBarres } from './rangements-metaux';
 import { fourDouble, fourPain } from './fours';
 import { garnir } from './garnitures';
@@ -196,6 +197,12 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   nef_or: nefOr,
   enclume,
   soufflet_forge: souffletForge,
+  casier_bois: (p) => casiers('bois')(p),
+  rangee_bois: (p) => casiers('bois')(p),
+  casier_pierre: (p) => casiers('pierre')(p),
+  rangee_pierre: (p) => casiers('pierre')(p),
+  casier_marbre: (p) => casiers('marbre')(p),
+  rangee_marbre: (p) => casiers('marbre')(p),
   ratelier_barres: ratelierBarres,
   ratelier_foin: ratelierFoin,
   rouet,

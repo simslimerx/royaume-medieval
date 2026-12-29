@@ -183,7 +183,13 @@ function trouver<T extends { id: string }>(liste: readonly T[], id: string): T |
 }
 function objetDe(etat: EtatJeu, c: Pick<Chantier, 'id' | 'genre'>): Objet | null {
   const de = <G extends Fait['genre']>(genre: G, o: unknown): Objet | null => (o ? ({ genre, o } as Objet) : null);
-  return c.genre === 'exterieur' ? de('exterieur', trouver(etat.exterieurs, c.id)) : c.genre === 'trace' ? de('trace', trouver(etat.traces, c.id)) : de('meuble', trouver(etat.meubles, c.id));
+  // Une amélioration : d'une finition, celle d'un meuble ; d'un palier, dehors aussi.
+  return c.genre === 'exterieur' || (c.genre === 'amelioration' && !trouver(etat.meubles, c.id)) ? de('exterieur', trouver(etat.exterieurs, c.id)) : c.genre === 'trace' ? de('trace', trouver(etat.traces, c.id)) : de('meuble', trouver(etat.meubles, c.id));
+}
+/** Passer d'un palier au suivant : tout l'ouvrage du nouveau, moins la moitié de ce dont l'ancien est fait, que l'on reprend. */
+export function besoinPalier(genre: Fait['genre'], de: string, vers: string): Besoin | null {
+  const [avant, apres] = [besoinObjet(genre, de, 1), besoinObjet(genre, vers, 1)];
+  return apres && { ...apres, materiaux: Object.fromEntries(entrees(apres.materiaux).map(([r, q]) => [r, Math.max(0, Math.ceil(q - quantite(avant?.materiaux ?? {}, r) * TAUX_DEMOLITION))] as const).filter(([, q]) => q > 0)) };
 }
 const maisonDe = (etat: EtatJeu, id: string): PlanMaison | undefined => trouver(etat.maisons, id);
 
@@ -208,6 +214,7 @@ function calculerBesoin(etat: EtatJeu, c: Chantier): Besoin | null {
   if (!x) return null;
   if (c.etape === 'pose') return { heures: HEURES_POSE, materiaux: {}, metier: 'paysan', niveau: 1 };
   if (c.genre !== 'amelioration') return besoinObjet(x.genre, x.o.type, mesureDe(x));
+  if (!c.vers) return besoinPalier(x.genre, x.o.type, c.type!);
   const k = coutAmelioration(x.o.type, finitionDe(etat, x.o as MeublePose), c.vers!);
   return { heures: k.jours * HEURES_JOURNEE, materiaux: k.materiaux, metier: 'menuisier', niveau: FINITIONS[c.vers!].niveau };
 }
@@ -296,7 +303,7 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
     return { ...autour(etat, h, part), portee: 1.3 };
   }
   const x = objetDe(etat, c)!;
-  if (c.etape === 'pose' || c.genre === 'amelioration' || (x.genre === 'meuble' && !portable(x.o.type))) {
+  if (c.etape === 'pose' || (c.genre === 'amelioration' && x.genre === 'meuble') || (x.genre === 'meuble' && !portable(x.o.type))) {
     const p = poseMonde(etat, x.o as MeublePose);
     const t = tailleMeuble(x.o as MeublePose);
     return { x: p.x, y: p.y, portee: Math.hypot(t.l, t.h) / 2 + 1 };
@@ -349,7 +356,7 @@ export function rendre(m: Monde, materiaux: Contenu, part: number, x: number, y:
 const VEGETAL: ReadonlySet<string> = new Set(['arbre', 'vegetation', 'fleurs']);
 
 /** Arrête un chantier : ce qui n'est pas employé revient entier, ce qui l'est rend la moitié. */
-function abandonner(m: Monde, c: Chantier): void {
+export function abandonner(m: Monde, c: Chantier): void {
   retirer(m.sim.chantiers, c.id);
   const part = c.total > 0 ? Math.min(1, c.fait / c.total) : 0;
   for (const [r, q] of entrees(c.apporte)) {
@@ -755,7 +762,13 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
   for (const [r, q] of entrees(apporte)) poserASol(m, r, q, c.x, c.y);
   const x = objetDe(m.etat, c)!;
   const qualite = Math.max(0.1, Math.min(1, c.heures > 0 ? c.soin / c.heures : 1));
-  if (c.genre === 'amelioration') {
+  if (c.genre === 'amelioration' && !c.vers) {
+    // Le même objet, au palier suivant : son contenu et le choix de ses cases ne bougent pas.
+    const type = c.type!;
+    const changer_ = <T extends { id: string; type: string }>(l: readonly T[]): T[] => l.map((o) => (o.id === c.id ? { ...o, type } : o));
+    m.etat = x.genre === 'meuble' ? { ...m.etat, meubles: changer_(m.etat.meubles) } : { ...m.etat, exterieurs: changer_(m.etat.exterieurs) };
+    m.sim.faits = m.sim.faits!.map((f) => (f.id === c.id ? { ...f, type, qualite } : f));
+  } else if (c.genre === 'amelioration') {
     m.sim.faits = m.sim.faits!.map((f) => (f.id === c.id ? { ...f, finition: c.vers! } : f));
   } else if (c.etape === 'ouvrage' && x.genre === 'meuble' && portable(x.o.type)) {
     return remplacer(m.sim.chantiers, { ...c, etape: 'pose', fait: 0, apporte: {} });

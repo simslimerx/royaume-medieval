@@ -15,7 +15,7 @@ const FORCE: Record<string, number> = {
 const SOUS_VERRE: ReadonlySet<string> = new Set(['petite_serre', 'grande_serre']);
 
 /** Leur dessin porte déjà sa neige, branche par branche. */
-const NEIGE_PROPRE: ReadonlySet<string> = new Set(['hutte_branches', 'babillard', 'fumoir', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'puits_fortune', 'parc_minerai', 'appentis_charbon']);
+const NEIGE_PROPRE: ReadonlySet<string> = new Set(['hutte_branches', 'babillard', 'fumoir', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'puits_fortune', 'parc_minerai', 'appentis_charbon', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre']);
 
 /** Bassins et trous, dans le repère de l'objet. `part` : neige qui s'y tient une fois l'eau prise. */
 function eaux(type: string, modele: number, fiche: MobilierPose): Epargne[] {

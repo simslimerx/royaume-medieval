@@ -335,6 +335,14 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .lieu-r { width: 100%; text-align: left; cursor: pointer; }
 .lieu-r > svg:last-child { flex: none; width: 16px; height: 16px; transform: rotate(180deg); opacity: 0.6; }
 .lieu-r .texte-r > b, .lieu-r .texte-r > span { display: block; }
+.grille-cases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 420px; margin: 6px 0; }
+.case-r { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px; padding: 4px 2px; border: 1.5px dashed var(--trait); border-radius: 8px; background: var(--carte); font-size: 12px; font-variant-numeric: tabular-nums; }
+.case-r.choisie-r { border-style: solid; border-color: var(--accent); }
+.case-r[aria-expanded='true'] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.case-r > canvas { width: 32px; height: 32px; }
+.case-r.vide-r > canvas { opacity: 0.45; }
+.choix-case { margin: 2px 0 10px; }
+.choix-case h4 { margin: 4px 0; }
 .quantite-r { padding: 4px 0 10px; }
 .quantite-r + .quantite-r { border-top: 1px solid var(--trait); }
 .quantite-r > .ligne-r { border: 0; }

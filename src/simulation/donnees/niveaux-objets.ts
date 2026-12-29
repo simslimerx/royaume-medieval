@@ -23,7 +23,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1), grande_paillasse: libre('Grande paillasse', 1), berceau: libre('Berceau', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
-    chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
+    chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), casier_bois: libre('Casier de rangement', 5), rangee_bois: libre('Rangée de casiers', 6), casier_pierre: libre('Casier de pierre', 11), rangee_pierre: libre('Rangée de casiers de pierre', 12), casier_marbre: des('Casier de marbre', 20), rangee_marbre: des('Rangée de casiers de marbre', 23), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
     plante_pot: libre('Plante en pot', 5), caisse: libre('Caisse de bois', 5), bassine: libre('Bassine', 5), treteaux: libre('Table à tréteaux', 5), peau_bete: libre('Peau de bête', 5), tonneau: libre('Tonneau', 5),
     tabouret: libre('Tabouret', 6), huche_pain: libre('Huche à pain', 6), crochets_cheminee: libre('Crochets de cheminée', 6), coffre: libre('Coffre', 6), lit_planches: libre('Lit de planches', 6), atre_pierre: libre('Âtre en pierre', 6),
     // Arrivés après l'annexe : avec les outils de fer.
@@ -62,7 +62,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
     hutte_branches: libre('Hutte de branches', 1),
-    tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
+    aire_depot: libre('Aire de dépôt', 1), aire_couverte: libre('Aire couverte', 4), depot_bois: libre('Dépôt de bois massif', 8), depot_pierre: libre('Dépôt de pierre', 13), depot_marbre: des('Dépôt de marbre', 23), tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
     panneau: libre('Panneau', 3), meule_foin: libre('Meule de foin', 3), pancarte_piquet: libre('Pancarte sur piquet', 3),
     pierre_souvenir: libre('Pierre du souvenir', 1), epouvantail: libre('Épouvantail', 4), babillard: libre('Babillard', 4), meule_affuter: libre('Meule à affûter', 4),
     torche_jardin: libre('Torche de jardin', 5), banc_jardin: libre('Banc de jardin', 5), puits: libre('Puits', 5),

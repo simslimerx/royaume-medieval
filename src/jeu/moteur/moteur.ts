@@ -2060,6 +2060,8 @@ export class MoteurGl implements MoteurJeu {
       return true;
     };
     const autour = (p: { x: number; y: number }, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
+    /** La place d'un meuble : la même pour tous, sauf les plus longs (une rangée de casiers fait cinq mètres). */
+    const duMeuble = (p: { x: number; y: number; meuble: { type: string } }, r: number): Boite => { const f = MEUBLES[p.meuble.type]; return autour(p, Math.max(r, f ? Math.hypot(f.l, f.h) / 2 : 0)); };
 
     const sous = (p: Pose): Pose => (monde ? saisonner(p, monde.etape) : p);
     /** Marge pour les couronnes et les ombres qui entrent dans la scène. */
@@ -2098,7 +2100,7 @@ export class MoteurGl implements MoteurJeu {
       if (!p.maison || (proches && !proches.has(p.maison.id)) || (haut && !affichage.toitsOuverts.includes(p.maison.id))) continue;
       const o = this.toits.get(p.maison.id);
       if (!o || o.t < 1 || this.vie.objets.has(p.meuble.id) || (monde && !ouverts.has(p.maison.id) && this.memoirePleine)) continue;
-      if (!ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id)), autour(p, 2), { dessous: dessous(p.maison.id) })) prets.set(p.maison.id, false);
+      if (!ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id)), duMeuble(p, 2), { dessous: dessous(p.maison.id) })) prets.set(p.maison.id, false);
     }
     /** Portes et volets d'un bâti, à leur place du moment. `prevoir` : seulement les commander, sous un toit fermé. */
     const battants = (plan: PlanMaison, prevoir?: number): boolean => {
@@ -2171,17 +2173,17 @@ export class MoteurGl implements MoteurJeu {
       const chantier = this.vie.objets.get(p.meuble.id);
       if (chantier) {
         // Pas encore là : on devine sa place ; fini, il attend d'être porté, là où on l'a fait.
-        if (toit < 0.997 || !p.pieceId) ajouter(poseMeuble(p, 'garni'), autour(p, 1.5), { voile: 0.4 * (1 - toit) });
+        if (toit < 0.997 || !p.pieceId) ajouter(poseMeuble(p, 'garni'), duMeuble(p, 1.5), { voile: 0.4 * (1 - toit) });
         if (chantier.pret) ajouter({ ...poseMeuble(p, 'garni'), id: `r:pret/${p.meuble.id}`, x: chantier.x, y: chantier.y }, autour(chantier, 1.5));
         continue;
       }
       const halle = !!p.pieceId && estHalle(p.maison!, p.pieceId);
       // La lanterne d'une halle éclaire l'herbe autour, même quand le toit la cache.
-      if (halle && toit > 0.003 && nuit && !p.decroche && MEUBLES[p.meuble.type]?.lumiere) ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id)), autour(p, 1.5), { toits: this.toitMonde(p.maison!), part: toit });
+      if (halle && toit > 0.003 && nuit && !p.decroche && MEUBLES[p.meuble.type]?.lumiere) ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id)), duMeuble(p, 1.5), { toits: this.toitMonde(p.maison!), part: toit });
       if (toit < 0.997 || !p.pieceId) {
         const pose = poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.recolte.gardes.get(p.meuble.id));
         if (p.pieceId) this.logis.set(pose.id, p.maison!.id);
-        ajouter(pose, autour(p, 1.5), { salles: p.pieceId && !halle ? this.sallesMonde(p.maison!, p.pieceId) : null, part: 1 - toit });
+        ajouter(pose, duMeuble(p, 1.5), { salles: p.pieceId && !halle ? this.sallesMonde(p.maison!, p.pieceId) : null, part: 1 - toit });
       }
       if (A_CONDUIT.has(p.meuble.type) && p.maison && p.pieceId) {
         const rang = rangs.get(p.maison.id) ?? 0;

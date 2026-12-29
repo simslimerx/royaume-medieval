@@ -15,6 +15,7 @@ import { ETABLE, MANGEOIRE } from './donnees/elevage';
 import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, FRAGILES, NOURRITURE, POIDS, RESERVES_ARTICLE, SAC } from './donnees/ressources';
 import { CHARGES_PAR_TAS, PERTE_AU_SOL, TAS } from './donnees/travaux';
+import { type ChoixCases, contenanceCases, placeCases } from './cases';
 import { placeDuTas, surUnMeubleOuUnMur, surUnOuvrage } from './tas';
 import { type Monde, RIEN, changer, entrees, estVide, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
 
@@ -39,6 +40,15 @@ export function capaciteDe(type: string): CapaciteReserve | null {
   return c;
 }
 export const estFeu = (type: string): boolean => MEUBLES[type]?.categorie === 'cuisson';
+/** Les cases de ce rangement, et ce que chacune contient au plus ; null : il n'en a pas. */
+export function casesDe(etat: Pick<EtatJeu, 'simulation'>, k: Pick<Conteneur, 'objetId' | 'type'>): { choix: ChoixCases; par: number } | null {
+  const c = capaciteDe(k.type);
+  if (!c?.cases) return null;
+  const choix = etat.simulation?.cases?.[k.objetId];
+  return { par: c.quantite / c.cases, choix: choix?.length === c.cases ? choix : Array.from({ length: c.cases }, (_, i) => choix?.[i] ?? null) };
+}
+/** Ce rangement est-il partagé en cases ? */
+export const aDesCases = (type: string): boolean => !!capaciteDe(type)?.cases;
 /** Ce qu'une réserve garde dans CE pays : fours allumés, une caisse prend aussi les barres. */
 export const accepteIci = (etat: Pick<EtatJeu, 'simulation'>, type: string, r: IdRessource): boolean => accepte(capaciteDe(type)!, r) || (type === CAISSE_A_BARRES && !!etat.simulation?.fours && BARRES.includes(r));
 /** Les rangements des minéraux n'existent qu'avec les fours ou les étages de la mine. */
@@ -64,7 +74,7 @@ export function conteneursDe(etat: EtatJeu): ReadonlyMap<string, Conteneur> {
     if (!capaciteDe(f.type) || !estFait(etat, f.id)) continue;
     const { x, y } = poseMonde(etat, f);
     const t = tailleMeuble(f);
-    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
+    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: capaciteDe(f.type)!.cases ? Math.min(t.l, t.h) / 2 + 0.6 : Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
   }
   const chariot = etat.simulation?.caravane?.objetId;
   const typeDe = (e: { id: string; type: string }): string => (e.id === chariot ? CARAVANE.id : e.type);
@@ -181,7 +191,9 @@ export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   if (s.baluchon) return tientDansLeSac(r) ? Math.max(0, tailleDuSac(s) - auSec(s.contenu)) : 0;
   const k = conteneursDe(etat).get(s.id);
   const c = k && capaciteDe(k.type);
-  return c && accepteIci(etat, k.type, r) ? Math.max(0, c.quantite - total(s.contenu)) : 0;
+  if (!c || !accepteIci(etat, k.type, r)) return 0;
+  const x = casesDe(etat, k);
+  return x ? placeCases(s.contenu, x.choix, x.par, r) : Math.max(0, c.quantite - total(s.contenu));
 }
 const reservesVues = memoire<readonly { i: number; id: string }[]>();
 let reserves: readonly { i: number; id: string }[] = [];
@@ -195,7 +207,9 @@ export const reservesDe = (m: Pick<Monde, 'sim'>): readonly { i: number; id: str
 export function contenancePour(etat: EtatJeu, s: Stock, r: IdRessource): number | null {
   const k = conteneursDe(etat).get(s.id);
   const c = k && capaciteDe(k.type);
-  return c && accepteIci(etat, k.type, r) ? c.quantite : null;
+  if (!c || !accepteIci(etat, k.type, r)) return null;
+  const x = casesDe(etat, k);
+  return x ? contenanceCases(x.choix, x.par, r) || null : c.quantite;
 }
 /** Comment y aller : son centre, et la distance à laquelle on l'atteint. */
 export const abordStock = (etat: EtatJeu, s: Stock): { x: number; y: number; portee: number; etage?: number } => ({ x: s.x, y: s.y, portee: (conteneursDe(etat).get(s.id)?.rayon ?? 0.3) + 0.95, ...(s.etage !== undefined && { etage: s.etage }) });
@@ -250,7 +264,7 @@ export function gater(m: Monde): void {
 /** Est-ce fait pour garder ? 0 : une réserve ; 1 : un meuble où l'on range aussi ; 2 : un ornement ou une table, où quelques choses tiennent par surcroît : on ne le conseille jamais. */
 const vocation = (id: string): 0 | 1 | 2 => { const c = MEUBLES[id]?.categorie; return c === undefined || c === 'reserve' ? 0 : c === 'rangement' || c === 'preparation' ? 1 : 2; };
 /** Fait pour garder, ou pour ranger, ou la place d'un minéral : ni une table, ni un ornement. */
-export const faitPourGarder = (type: string): boolean => vocation(type) < 2 || Object.hasOwn(RANGEMENTS_MINERAUX, type);
+export const faitPourGarder = (type: string): boolean => vocation(type) < 2 || aDesCases(type) || Object.hasOwn(RANGEMENTS_MINERAUX, type);
 const conseils = new Map<string, string>();
 /** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. `mineraux` (`minerauxRanges`) : la place faite pour eux, avant toute autre. */
 export function reserveConseillee(r: IdRessource, mineraux = false): string {
@@ -262,7 +276,7 @@ export function reserveConseillee(r: IdRessource, mineraux = false): string {
       const k = !estFeu(id) && capaciteDe(id);
       return k && id !== MANGEOIRE.type && id !== ETABLE.ratelier && accepte(k, r) && (faitPour(id) ? mineraux : vocation(id) < 2);
     });
-    const id = fiches.sort((a, b) => Number(faitPour(b[0])) - Number(faitPour(a[0])) || vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
+    const id = fiches.sort((a, b) => Number(aDesCases(a[0])) - Number(aDesCases(b[0])) || Number(faitPour(b[0])) - Number(faitPour(a[0])) || vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
     conseils.set(cle, (c = id ? RESERVES_ARTICLE[id]! : ''));
   }
   return c;
@@ -274,7 +288,7 @@ export function phraseSansPlace(etat: EtatJeu, stocks: readonly Stock[], r: IdRe
   if (!conseil) return `Aucune réserve ne sait garder ${nom} pour le moment.`;
   const existe = stocks.some((s) => {
     const k = s.genre === 'reserve' && conteneursDe(etat).get(s.id);
-    return k && accepteIci(etat, k.type, r);
+    return k && !aDesCases(k.type) && accepteIci(etat, k.type, r);
   });
   return existe ? `Plus de place pour ${nom} : pose encore ${conseil}.` : `Pas de réserve pour ${nom} : pose ${conseil}.`;
 }

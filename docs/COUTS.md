@@ -31,10 +31,10 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 68 ressources
+## Les 69 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
-### Ressources primaires (36)
+### Ressources primaires (37)
 
 Ces valeurs sont choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.
 
@@ -63,6 +63,7 @@ Ces valeurs sont choisies à la main : elles représentent le travail de récolt
 | Fer (barre) | Montagne | 2 | 8 |
 | Sable (seau) | Rive et côte | 3 | 1 |
 | Riz (sac) | Terrain humide | 3 | 5 |
+| Fourrures (fourrure) | Forêt | 3 | 12 |
 | Plumes (sac) | Plaine | 4 | 5,8 * |
 | Plomb (barre) | Montagne | 4 | 10 |
 | Cuivre (barre) | Montagne | 4 | 12 |
@@ -148,12 +149,12 @@ Les meubles de chaque niveau, avec le matériau qui fait leur rang :
 | Niveau | Meubles |
 |---:|---|
 | 1 | paillasse (bois), grande paillasse (bois), berceau (bois), foyer (pierre), souche (bois), bougie (bois), bûche (bois), tablette (bois), seau (bois), pot de terre caché (argile), jarre de terre (argile), séchoir à herbes (bois), billot de cuisine (bois), balai et seau (bois), cruche et bols (argile) |
-| 2 | coffre (fer), âtre en pierre (fer), tonneau (fer), banc (clous), plante en pot (argile), lit de planches (clous), table à tréteaux (clous), tabouret (bois), écritoire (clous), bassine (fer), torche (fer), bourse et coffret (clous), caisse de bois (clous), huche à pain (clous), râtelier à barres (fer), râtelier à foin (clous), rouet (clous), égouttoir à fromage (bois), moule à chandelles (fer), meule à bras (pierre), table de cuisine (clous), enclume (fer), soufflet de forge (bois) |
+| 2 | coffre (fer), âtre en pierre (fer), tonneau (fer), banc (clous), plante en pot (argile), lit de planches (clous), table à tréteaux (clous), tabouret (bois), écritoire (clous), bassine (fer), torche (fer), bourse et coffret (clous), casier de rangement (clous), rangée de casiers (clous), caisse de bois (clous), huche à pain (clous), râtelier à barres (fer), râtelier à foin (clous), rouet (clous), égouttoir à fromage (bois), moule à chandelles (fer), meule à bras (pierre), table de cuisine (clous), enclume (fer), soufflet de forge (bois) |
 | 3 | lit en bois (clous), étagère (clous), table en bois (clous), chaise (clous), lanterne (verre), baquet (fer), four à pain (briques), bureau simple (clous), cassette ferrée (fer), saloir (fer), râtelier à outils (fer), crochets de cheminée (fer), métier à tisser (clous), plan de travail à étagère (fer), vase de fleurs (argile), garde-feu de fer (fer) |
-| 4 | lit sculpté (clous), armoire (bronze), four double (briques), table cirée (clous), banc à coussins (clous), comptoir (étain), baignoire en bois (fer), chandelier (bronze), coffre à serrure (fer), garde-manger (fer), casier à vin (clous), cuve à bière (cuivre), comptoir à tiroirs (fer), trophée de chasse (clous), cage à oiseau (cuivre), chaudron de cuivre (cuivre), mortier de bronze (bronze), pichets d’étain (étain) |
+| 4 | lit sculpté (clous), armoire (bronze), four double (briques), table cirée (clous), banc à coussins (clous), comptoir (étain), baignoire en bois (fer), chandelier (bronze), coffre à serrure (fer), casier de pierre (pierre taillée), rangée de casiers de pierre (pierre taillée), garde-manger (fer), casier à vin (clous), cuve à bière (cuivre), comptoir à tiroirs (fer), trophée de chasse (clous), ramure de cerf (clous), hure de sanglier (clous), cage à oiseau (cuivre), chaudron de cuivre (cuivre), mortier de bronze (bronze), pichets d’étain (étain) |
 | 5 | lit à colonnes (cuivre), buffet (étain), fourneau de brique (grès), table ronde (cuivre), chaise à haut dossier (cuivre), bureau à casiers (cuivre), cuve doublée de drap (fer), lampe à huile (bronze), coffre clouté (acier), maie à grain (cuivre), cave voûtée (cuivre), plan de travail carrelé (grès), instrument de musique (bois), miroir sur pied (étain), vaisselier d’étain (étain), évier de grès (grès), coutellerie d’acier (acier) |
 | 6 | lit à rideaux (cuivre), commode (argent), cuisinière en pierre (grès), table sculptée (argent), fauteuil (cuivre), secrétaire (argent), baignoire en cuivre (cuivre), candélabre (bronze), coffre-fort (acier), rayonnage de cellier (cuivre), comptoir de pierre à évier (grès), métier à tapisser (bois), miroir d’argent (argent), guéridon de marbre (marbre poli), cheminée de calcaire sculpté (calcaire) |
-| 7 | lit à courtines de velours (bois précieux), cabinet à tiroirs (bois précieux), cheminée à tournebroche (acier), table marquetée (bois précieux), canapé (bois précieux), table d’écriture marquetée (bois précieux), baignoire d’étain (argent), torchère (argent), coffre-fort scellé (acier), armoire à étoffes (bois précieux), écrin à gemmes (or), comptoir de pâtissier (bois précieux), horloge astronomique (or), portrait sur chevalet (bois précieux), aiguière d’argent (bois précieux) |
+| 7 | lit à courtines de velours (bois précieux), cabinet à tiroirs (bois précieux), cheminée à tournebroche (acier), table marquetée (bois précieux), canapé (bois précieux), table d’écriture marquetée (bois précieux), baignoire d’étain (argent), torchère (argent), coffre-fort scellé (acier), casier de marbre (marbre poli), rangée de casiers de marbre (marbre poli), armoire à étoffes (bois précieux), écrin à gemmes (or), comptoir de pâtissier (bois précieux), horloge astronomique (or), portrait sur chevalet (bois précieux), aiguière d’argent (bois précieux) |
 | 8 | baldaquin (or), armoire marquetée (or), grande cheminée (or), table en marbre (or), fauteuil brodé (or), bureau en marbre (or), bain en pierre (or), lustre (or), armoire forte (or), comptoir de marbre (or), armure d’apparat (or), buste lauré (or), nef de table en or (lapis-lazuli) |
 | 9 | baldaquin doré (diamant), armoire à joyaux (diamant), cuisine en marbre (émeraude), table de banquet (émeraude), trône (diamant), cabinet royal (émeraude), bassin en marbre (émeraude), lustre à diamants (diamant), trésor royal (diamant), office royal (émeraude), harpe de cour (émeraude) |
 
@@ -292,6 +293,7 @@ En pièces par jour.
 | Terrassier | 12 |
 | Puisatier | 16 |
 | Charretier | 13 |
+| Transporteur | 11 |
 | Maréchal-ferrant | 19 |
 | Charron | 18 |
 | Bourrelier-sellier | 16 |
@@ -306,6 +308,7 @@ En pièces par jour.
 | Intendant | 24 |
 | Armurier | 26 |
 | Berger | 11 |
+| Chasseur | 14 |
 | Fromager | 13 |
 | Cordonnier | 16 |
 | Barbier | 15 |
@@ -318,7 +321,6 @@ En pièces par jour.
 | Banquier | 30 |
 | Garde | 16 |
 | Prévôt | 28 |
-| Chasseur | 14 |
 | Veneur | 20 |
 | Fauconnier | 22 |
 | Héraut | 18 |
@@ -491,7 +493,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, cuve à bière, trophée de chasse, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -770,29 +772,39 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Moule à chandelles | 2 | 2 planches, 1 barre de fer, ½ jour de menuisier | 21 |
 | Tapis (le m²) | 2 | 1 m² de tapis, 0,1 jour de tisserand | 28 |
 | Égouttoir à fromage | 2 | 5 planches, 1 fagot d’osier, 1 jour de menuisier | 30 |
+| Casier de rangement | 2 | 6 planches, 1 poignée de clous, 1 jour de menuisier | 34 |
 | Enclume | 2 | 3 barres de fer, 2 bûches, 1 jour de paysan | 38 |
 | Peau de bête | 2 | 3 peaux, 1 sac de sel, 1 jour de tanneur | 40 |
 | Meule à bras | 2 | 6 blocs de pierre, 3 planches, 1,5 jour de tailleur de pierre | 48 |
 | Rouet | 2 | 6 planches, 1 poignée de clous, 2 jours de menuisier | 52 |
 | Râtelier à barres | 2 | 8 planches, 2 barres de fer, 1,5 jour de menuisier | 60 |
+| Rangée de casiers | 2 | 26 planches, 4 poignées de clous, 4 jours de menuisier | 141 |
 | Vase de fleurs | 3 | 2 pots en terre cuite, 3 lots de graines et plants, ¾ de jour de jardinier | 22 |
 | Garde-feu de fer | 3 | 4 barres de fer, 1 poignée de clous, 1,5 jour de forgeron | 66 |
 | Métier à tisser | 3 | 14 planches, 2 poignées de clous, 4 jours de menuisier | 109 |
+| Ramure de cerf | 4 | 1 peau, 2 planches, 1 poignée de clous, 1,5 jour de tanneur | 37 |
+| Hure de sanglier | 4 | 2 peaux, 2 planches, 1 poignée de clous, 2 jours de tanneur | 51 |
 | Cage à oiseau | 4 | 2 barres de cuivre, 2 planches, 2 fagots d’osier, 1,5 jour de forgeron | 60 |
 | Trophée de chasse | 4 | 2 peaux, 3 planches, 1 poignée de clous, 2,5 jours de tanneur | 61 |
+| Casier de pierre | 4 | 5 blocs de pierre taillée, 1 sac de chaux, 2 jours de maçon | 68 |
 | Mortier de bronze | 4 | 3 barres de bronze, 2 bûches, 1,5 jour de fondeur | 86 |
+| Peau de loup | 4 | 5 fourrures, 1 sac de sel, 2,5 jours de tanneur | 98 |
 | Pichets d’étain | 4 | 4 barres d’étain, 3 planches, 1 poignée de clous, 2 jours de fondeur | 114 |
+| Peau d’ours | 4 | 7 fourrures, 2 sacs de sel, 3 jours de tanneur | 132 |
 | Chaudron de cuivre | 4 | 6 barres de cuivre, 2 barres de fer, 2 paniers de charbon, 2,5 jours de forgeron | 144 |
 | Cuve à bière | 4 | 8 piles de briques, 4 barres de cuivre, 4 planches, 3 jours de menuisier | 151 |
+| Rangée de casiers de pierre | 4 | 22 blocs de pierre taillée, 4 sacs de chaux, 8 jours de maçon | 284 |
 | Instrument de musique | 5 | 4 planches, 1 coupon de tissu, 1 sac de plumes, 1 pain de cire, 7 jours de menuisier | 154 |
 | Coutellerie d’acier | 5 | 4 barres d’acier, 4 planches, 1 pain de cire, 4 jours de forgeron | 168 |
 | Miroir sur pied | 5 | 3 plaques de verre, 2 barres d’étain, 6 planches, 2 barres de cuivre, 5 jours de menuisier | 185 |
 | Métier à tapisser | 6 | 14 planches, 12 toisons de laine, 6 pots de teinture, 13,5 jours de tapissier | 423 |
 | Miroir d’argent | 6 | 4 barres d’argent, 1 plaque de verre, 8 planches, 1 pain de cire, 6 jours d’orfèvre | 452 |
+| Casier de marbre | 7 | 5 dalles de marbre poli, 2 blocs de pierre taillée, 1 sac de chaux, 4 jours de marbrier | 233 |
 | Écrin à gemmes | 7 | 2 planches, 2 planches de bois précieux, 1 coupon de tissu, 1 barre d’argent, 2 pépites d’or, 7,5 jours d’ébéniste | 553 |
 | Portrait sur chevalet | 7 | 4 coupons de tissu, 10 pots de teinture, 6 planches, 4 planches de bois précieux, 27 jours de copiste | 904 |
 | Aiguière d’argent | 7 | 9 barres d’argent, 8 planches, 2 planches de bois précieux, 1 coupon de tissu, 11 jours d’orfèvre | 931 |
 | Horloge astronomique | 7 | 10 barres de cuivre, 1 pépite d’or, 8 planches, 3 planches de bois précieux, 25 jours de fondeur | 947 |
+| Rangée de casiers de marbre | 7 | 22 dalles de marbre poli, 8 blocs de pierre taillée, 4 sacs de chaux, 16 jours de marbrier | 977 |
 | Buste lauré | 8 | 16 dalles de marbre poli, 3 pépites d’or, 6 barres de bronze, 42 jours de marbrier | 1 904 |
 | Armure d’apparat | 8 | 6 barres de fer, 10 barres d’acier, 4 pièces de cuir, 4 sacs de plumes, 4 dalles de marbre poli, 3 pépites d’or, 62 jours de forgeron | 1 993 |
 | Nef de table en or | 8 | 8 pépites d’or, 2 barres d’argent, 1 pierre de lapis-lazuli, 8 planches, 2 planches de bois précieux, 3 coupons de tissu, 2 pots de teinture, 22 jours d’orfèvre | 2 136 |
@@ -919,6 +931,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Babillard | 1 | 5 bûches, ¾ de jour de charpentier | 24 |
 | Meule à affûter | 1 | 4 bûches, 3 blocs de pierre, 1 jour de paysan | 24 |
 | Banc de jardin | 1 | 6 bûches, 1 jour de menuisier | 30 |
+| Aire de dépôt | 1 | 10 bûches, 1 jour de paysan | 30 |
 | Hutte de branches | 1 | 8 bûches, 1,5 jour de paysan | 31 |
 | Bûcher | 1 | 10 bûches, 3 bottes de paille, 1,5 jour de charpentier | 49 |
 | Tonneaux et caisses | 1 | 10 bûches, 3 fagots d’osier, 1 botte de paille, 2,5 jours de menuisier | 69 |
@@ -935,6 +948,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Appentis à charbon | 2 | 8 bûches, 10 planches, 4 bottes de paille, 2 jours de charpentier | 75 |
 | Cuve de tanneur | 2 | 12 planches, 2 barres de fer, 2 jours de menuisier | 78 |
 | Bas fourneau | 2 | 20 paniers d’argile, 12 blocs de pierre, 2 jours de paysan | 84 |
+| Aire couverte | 2 | 18 bûches, 14 planches, 8 bottes de paille, 3 jours de charpentier | 124 |
 | Puits | 2 | 40 blocs de pierre, 6 planches, 1 barre de fer, 6 jours de maçon | 209 |
 | Fanions (le mètre) | 3 | 0,5 coupon de tissu, 0,25 pot de teinture, 0,15 jour de tailleur | 8,7 |
 | Banderole (le mètre) | 3 | 0,5 bûche, 1 coupon de tissu, 0,5 pot de teinture, 0,3 jour de tailleur | 18 |
@@ -946,11 +960,13 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Four de potier | 3 | 8 blocs de pierre, 12 piles de briques, 6 planches, 4 jours de maçon | 161 |
 | Charrette | 3 | 16 planches, 3 poignées de clous, 4 barres de fer, 6 jours de charpentier | 185 |
 | Four du village | 3 | 18 blocs de pierre, 14 piles de briques, 4 sacs de chaux, 5 jours de maçon | 219 |
+| Dépôt de bois massif | 3 | 24 bûches, 44 planches, 8 poignées de clous, 7 jours de charpentier | 296 |
 | Grenier sur pilotis | 3 | 20 bûches, 30 planches, 8 blocs de pierre, 20 bottes de paille, 6 poignées de clous, 10 jours de charpentier | 331 |
 | Pierre gravée | 4 | 3 blocs de pierre taillée, 0,5 sac de chaux, 4,5 jours de tailleur de pierre | 109 |
 | Rucher de planches | 4 | 26 planches, 4 poignées de clous, 2 pots de teinture, 4 jours de menuisier | 153 |
 | Four de fondeur | 4 | 24 piles de briques, 10 paniers d’argile, 8 blocs de pierre, 1 pièce de cuir, 5 jours de maçon | 257 |
 | Fontaine | 4 | 30 blocs de pierre taillée, 6 sacs de chaux, 2 barres de cuivre, 15 jours de tailleur de pierre | 519 |
+| Dépôt de pierre | 4 | 34 blocs de pierre taillée, 6 sacs de chaux, 16 planches, 14 piles de tuiles, 14 jours de maçon | 586 |
 | Moulin à eau | 4 | 50 blocs de pierre, 50 planches, 10 poignées de clous, 6 barres de fer, 24 jours de charpentier | 721 |
 | Moulin à vent | 4 | 40 blocs de pierre, 60 planches, 12 poignées de clous, 6 barres de fer, 10 coupons de tissu, 26 jours de charpentier | 856 |
 | Petite serre | 5 | 9 plaques de verre, 16 planches, 10 blocs de pierre, 3 poignées de clous, 4 lots de graines et plants, 6 jours de charpentier | 271 |
@@ -959,6 +975,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Plaque commémorative | 6 | 6 barres de bronze, 1 bloc de pierre taillée, 6 jours de fondeur | 242 |
 | Horloge publique | 6 | 20 blocs de pierre taillée, 8 barres de fer, 6 barres de bronze, 2 plaques de verre, 1 barre d’argent, 25 jours de forgeron | 828 |
 | Grande serre | 7 | 34 plaques de verre, 18 barres de fer, 5 barres de plomb, 15 blocs de pierre taillée, 10 lots de graines et plants, 20 jours de forgeron | 1 034 |
+| Dépôt de marbre | 7 | 30 dalles de marbre poli, 20 blocs de pierre taillée, 8 sacs de chaux, 16 planches, 14 piles d’ardoises, 28 jours de marbrier | 1 646 |
 
 ## Chemins, ponts et portails
 

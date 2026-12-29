@@ -1,9 +1,9 @@
 import type { EtatJeu } from '../../contrat';
-import type { IdRessource } from '../../../donnees/ressources';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { bouton, h, presser } from '../dom';
 import { cranMoins, cranPlus, direLieu, direLigne, direTenues, premierCran } from '../entrepots';
 import { icone } from '../icones';
-import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerEntrepot } from '../lectures';
+import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerCase, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
 /** Royaume, Biens, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
@@ -22,8 +22,13 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   let [tous, ajouter] = [false, false];
   /** Les « au plus » dépliés. */
   let plafonds = new Set<IdRessource>();
-  const ouvrirLieu = (c: string | null): void => { [cle, ajouter, plafonds] = [c, false, new Set()]; fiche = c && dernier ? lireEntrepot(dernier, c) : null; o.peindre(); };
+  const ouvrirLieu = (c: string | null): void => { [cle, ajouter, plafonds, caseVue] = [c, false, new Set(), null]; relire(); o.peindre(); };
+  const relire = (): void => { fiche = cle !== null && dernier ? lireEntrepot(dernier, cle) : null; depots = fiche && dernier ? lireCasesDuLieu(dernier, fiche.cle) : []; choix = depots.length ? lireChoixDeCase(dernier!) : []; };
   let dernier: EtatJeu | null = null;
+  /** Les rangements à cases de ce lieu, ce que l'on peut y mettre, et la case que l'on règle. */
+  let depots: readonly VueCases[] = [];
+  let choix: readonly IdRessource[] = [];
+  let caseVue: string | null = null;
   const bout = (id: string, classe: string, texte: string, faire: () => void, inactif = false): HTMLButtonElement => {
     const b = bouton(classe, faire, texte);
     b.dataset.cle = `entrepot/${id}`;
@@ -129,15 +134,50 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     };
     return h('section', '', f.lignes.length ? b : h('h3', '', 'Que veux-tu garder ici ?'), montres.length ? h('div', 'puces-r', ...montres.map(puce)) : null, f.lignes.length || !la.length ? null : b);
   }
+  /** Quoi va où : une grille par rangement à cases, comme il est dessiné ; toucher une case ouvre le choix. */
+  function lesCases(): HTMLElement | null {
+    if (!depots.length) return null;
+    // Les casiers d'une seule case se montrent ensemble, comme une rangée.
+    const groupes = depots.reduce<VueCases[][]>((l, d) => { const avec = d.cases.length === 1 ? l.find((x) => x[0]!.nom === d.nom) : undefined; if (avec) avec.push(d); else l.push([d]); return l; }, []);
+    const memes = (d: VueCases): VueCases[] => depots.filter((x) => x.nom === d.nom);
+    return h('section', 'cases-r', h('h3', '', depots.some((d) => d.cases.length > 1) || depots.length > 1 ? 'Quoi dans chaque case ?' : 'Quoi dans cette case ?'),
+      ...groupes.map((l) => h('div', '', depots.length > 1 ? h('p', 'doux', l.length > 1 ? `${l[0]!.nom} : ${l.length}` : memes(l[0]!).length > 1 ? `${l[0]!.nom} ${memes(l[0]!).indexOf(l[0]!) + 1}` : l[0]!.nom) : null, h('div', 'grille-cases', ...l.flatMap((d) => d.cases.map((c, i) => tuileCase(d, c, i)))), ...l.map(choisir))),
+      h('p', 'doux note-r', 'Une case garde une seule sorte. Libre, elle prend la première chose qu’on y apporte, et la garde tant qu’il en reste. Les quantités, plus bas, disent combien en garder en tout : elles ne choisissent pas la case.'));
+  }
+  function tuileCase(d: VueCases, c: VueCases['cases'][number], i: number): HTMLElement {
+    const id = `case/${d.objetId}/${i}`;
+    const montre = c.ressource ?? c.choix;
+    const n = Math.floor(c.quantite + 1e-6);
+    const dit = c.choix ? RESSOURCES[c.choix].nom : 'Libre';
+    const b = bout(id, `case-r${c.choix ? ' choisie-r' : ''}${c.ressource ? '' : ' vide-r'}`, '', () => { caseVue = caseVue === id ? null : id; o.peindre(); }, !o.peutAgir);
+    b.append(...(montre ? [o.dessinRes(id, montre)] : []), h('span', '', c.ressource || c.choix ? `${nombre(c.ressource && !n ? 1 : n)}/${nombre(d.par)}` : 'Libre'));
+    b.setAttribute('aria-label', `Case ${i + 1} : ${dit}, ${n} sur ${d.par}`);
+    b.setAttribute('aria-expanded', String(caseVue === id));
+    return b;
+  }
+  function choisir(d: VueCases): HTMLElement | null {
+    const i = d.cases.findIndex((_, k) => caseVue === `case/${d.objetId}/${k}`);
+    const c = d.cases[i];
+    if (!c || !o.peutAgir) return null;
+    const prendre = (r: IdRessource | null): void => { caseVue = null; void o.agir((e) => reglerCase(e, d.objetId, i, r)); };
+    const puce = (r: IdRessource | null, nom: string): HTMLElement => {
+      const p = bouton('puce-r ajout-r', () => prendre(r), ...(r ? [o.dessinRes('case-choix', r)] : [icone('reserve')]), h('span', '', nom));
+      p.dataset.cle = `entrepot/case-choix/${r ?? 'libre'}`;
+      presser(p, c.choix === r);
+      return p;
+    };
+    return h('div', 'choix-case', h('h4', '', d.cases.length > 1 ? `Case ${i + 1} : que veux-tu y mettre ?` : 'Que veux-tu y mettre ?'), h('div', 'puces-r', puce(null, 'Libre'), ...choix.map((r) => puce(r, RESSOURCES[r].nom))));
+  }
   function ecran(f: FicheEntrepot): HTMLElement {
     const retour = bouton('retour-r', () => ouvrirLieu(null), icone('retour'), h('span', '', 'Réserves'));
     retour.dataset.cle = 'retour-reserves';
     const pris = h('i', '');
     pris.style.width = `${Math.min(100, (f.occupe / Math.max(1, f.capacite)) * 100)}%`;
     const manque = f.lignes.some((l) => l.garder - l.quantite >= Math.min(1, l.garder) - 1e-6 && l.garder > 0);
-    return h('div', 'une-r ecran-r entrepot-r', retour, h('div', 'titre-r', h('h2', '', `${f.nom} : quantités à garder`), o.voir(`entrepot/${f.cle}`, f.nom, f)),
+    return h('div', 'une-r ecran-r entrepot-r', retour, h('div', 'titre-r', h('h2', '', depots.length ? `${f.nom} : cases et quantités` : `${f.nom} : quantités à garder`), o.voir(`entrepot/${f.cle}`, f.nom, f)),
       h('p', 'doux', `Place prise : ${nombre(Math.floor(f.occupe))} sur ${nombre(f.capacite)}${f.reglees ? `. ${direTenues(f)}` : ''}.`), h('span', `jauge-r${f.occupe >= f.capacite ? ' plein-r' : ''}`, pris),
-      f.lignes.length ? h('div', 'cadre-r', ...f.lignes.map((l) => ligne(f, l))) : null,
+      lesCases(),
+      depots.length && f.lignes.length ? h('h3', '', 'Combien en garder ?') : null, f.lignes.length ? h('div', 'cadre-r', ...f.lignes.map((l) => ligne(f, l))) : null,
       ajout(f), priorite(f),
       o.peutAgir ? h('div', 'actions-r', f.id !== undefined && manque ? bout('remplir', 'principal', 'Le remplir maintenant', () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'remplir', entrepotId: f.id! }), 'Ton personnage s’en charge.')) : null,
         f.occupe >= 1 ? bout('aujourdhui', 'plat-r', 'Garder ce qu’il y a aujourd’hui', () => void o.agir((e) => garderAujourdhui(e, f.cle), 'C’est noté : ces quantités seront regarnies.')) : null) : null,
@@ -149,11 +189,11 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     lire(etat) {
       dernier = etat;
       lieux = lireEntrepots(etat);
-      fiche = cle === null ? null : lireEntrepot(etat, cle);
+      relire();
       // Le bâtiment n'est plus là : on revient à la page.
       if (!fiche) cle = null;
       const ronde = (q: number): number => Math.floor(q + 1e-6);
-      return [lieux.map((l) => [l.cle, l.nom, l.reglees, l.tenues, l.priorite]), fiche && { ...fiche, occupe: ronde(fiche.occupe), lignes: fiche.lignes.map((l) => ({ ...l, quantite: ronde(l.quantite) })), autres: fiche.autres.map((l) => ({ ...l, quantite: ronde(l.quantite) })) }];
+      return [depots.map((d) => [d.objetId, d.cases.map((c) => [c.choix, c.ressource, ronde(c.quantite)])]), choix, lieux.map((l) => [l.cle, l.nom, l.reglees, l.tenues, l.priorite]), fiche && { ...fiche, occupe: ronde(fiche.occupe), lignes: fiche.lignes.map((l) => ({ ...l, quantite: ronde(l.quantite) })), autres: fiche.autres.map((l) => ({ ...l, quantite: ronde(l.quantite) })) }];
     },
     corps: () => (fiche ? ecran(fiche) : h('div')),
     reculer() {
@@ -161,6 +201,6 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       ouvrirLieu(null);
       return true;
     },
-    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [tous, ajouter, plafonds] = [false, false, new Set()]; },
+    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [tous, ajouter, plafonds, caseVue] = [false, false, new Set(), null]; },
   };
 }

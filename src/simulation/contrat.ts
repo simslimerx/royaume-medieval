@@ -1,3 +1,4 @@
+import type { ChoixCases } from './cases';
 import type { EtatTriche } from './triche-etat';
 import type { IdFinition } from '../donnees/finitions';
 import type { Metal } from '../donnees/legendes';
@@ -578,7 +579,7 @@ export interface Chantier {
   transforme?: true;
   /** Pas auquel ce qu'on bâtissait a disparu du plan : abandonné après `DELAI_DEMOLITION`. */
   absent?: number;
-  /** Amélioration : finition visée. */
+  /** Amélioration : finition visée. Absente : c'est le palier suivant d'un rangement à cases, et `type` dit lequel (`PALIERS`). */
   vers?: IdFinition;
 }
 
@@ -840,6 +841,8 @@ export interface Simulation {
     /** Objets de prestige forgés, par identifiant de `PRESTIGE`. */
     readonly objets: Readonly<Record<string, number>>;
   };
+  /** Ce que le joueur a choisi pour chaque case de ses rangements à cases, par identifiant d'objet (`cases.ts`). Absent, ou sans son entrée : toutes libres. */
+  cases?: Readonly<Record<string, ChoixCases>>;
   /** Le personnage du joueur ne range plus de lui-même ce qui traîne (`reglerRangementAuto`). Absent : il le fait quand il n'a rien d'autre à faire. */
   rangeSeul?: false;
   /** La triche, pour essayer (`triche-etat.ts`). Absente : on n'y a jamais touché dans ce pays. */

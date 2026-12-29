@@ -32,7 +32,7 @@ const PARTICULIERS: ReadonlyMap<string, ActionOuvrage> = new Map(([
   ['tailler', liste('souche buche billot buste pierre_gravee pierre_souvenir')],
   ['peindre', liste('portrait')],
   ['monter', liste('etal meule_foin meule_charbon meule_briques')],
-  ['amenager', liste('route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai')],
+  ['amenager', liste('route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai aire_depot')],
   ['poser', liste('statue lampadaire rocher')],
 ] as const).flatMap(([action, ids]) => ids.map((id) => [id, action] as const)));
 
@@ -57,9 +57,9 @@ export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>)
 }
 
 /** Noms féminins, par leur premier mot. Un essai vérifie que chaque chose du jeu a le sien, ici ou parmi les masculins de l'essai. */
-const FEMININS: ReadonlySet<string> = new Set(('aiguière ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
+const FEMININS: ReadonlySet<string> = new Set(('aiguière aire ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
   'coutellerie cruche cuisine cuisinière cuve enclume enseigne étagère fontaine fougère galerie grande grille guirlande haie halle harpe horloge huche hure hutte jarre lampe lanterne maie maison mangeoire meule montagne nef palissade ' +
-  'paillasse pancarte peau petite pierre plante plaque ramure route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
+  'paillasse pancarte peau petite pierre plante plaque ramure rangée route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
 const PLURIELS: ReadonlySet<string> = new Set('coquelicots crochets fanions herbes marguerites pichets poteaux roseaux roses sacs tonneaux tournesols tulipes'.split(' '));
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** « un bouleau », « une haie », « des roses », « de la lavande ». */
@@ -76,7 +76,9 @@ export function nomDuChantier(etat: EtatJeu, c: Ouvrage): string {
       const h = parIdentifiant(etat.maisons).get(c.id);
       return h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison';
     }
-    case 'meuble': case 'amelioration': return MEUBLES[parIdentifiant(etat.meubles).get(c.id)?.type ?? c.type ?? '']?.nom ?? 'Ouvrage';
+    // Une amélioration porte le nom de ce que l'objet va devenir.
+    case 'amelioration': return MEUBLES[c.type ?? '']?.nom ?? ficheExterieur(c.type ?? '')?.nom ?? 'Ouvrage';
+    case 'meuble': return MEUBLES[parIdentifiant(etat.meubles).get(c.id)?.type ?? c.type ?? '']?.nom ?? 'Ouvrage';
     case 'exterieur': return ficheExterieur(parIdentifiant(etat.exterieurs).get(c.id)?.type ?? c.type ?? '')?.nom ?? 'Ouvrage';
     default: return c.type?.includes('/') || c.genre !== 'trace' ? nomOuvrage(c) : ficheExterieur(c.type ?? '')?.nom ?? 'Clôture';
   }
