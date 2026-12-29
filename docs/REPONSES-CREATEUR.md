@@ -617,12 +617,12 @@ Choix faits en construisant, à confirmer. Tout est modeste, rien n'est obligato
 
 ### Ranger les peaux et les étoffes (demande du créateur : « des armoires de peaux plus tôt, et avec des modèles plus haut de gamme »)
 
-Quatre paliers, dans Meubler, Ranger, « Peaux et étoffes ». Tous prennent peaux, cuir, fourrures, laine, lin, fil, tissu, plumes, teinture et cire. On les améliore sur place, depuis le petit menu du meuble : rien n'en sort. À confirmer :
+Quatre paliers, dans Meubler, Ranger, « Peaux ». Tous prennent peaux, cuir, fourrures, laine, lin, fil, tissu, plumes, teinture et cire. On les améliore sur place, depuis le petit menu du meuble : rien n'en sort. À confirmer :
 
 - **Perche à peaux** : dès le niveau 3, avec la fronde. Trois bûches et un fagot d'osier, sans métier. En garde 16.
 - **Armoire à peaux** : niveau 9, juste après l'arc. 14 planches et trois poignées de clous, un menuisier. En garde 50.
 - **Armoire à étoffes** : niveau 23, comme avant. En garde 100.
-- **Armoire d'apparat** : niveau 26, dorée, avec de l'hermine sur du velours. En garde 160.
+- **Armoire d'apparat** : niveau 25, dorée, avec de l'hermine sur du velours. En garde 160.
 - Les peaux et le cuir ne s'abîment pas. Le tissu, lui, se garde de mieux en mieux : 4, 8, 12 puis 16 ans.
 - L'armoire et la commode ordinaires prennent aussi tout cela.
 

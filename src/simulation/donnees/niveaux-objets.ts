@@ -53,7 +53,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     canape: des('Canapé', 21), table_marquetee: des('Table marquetée', 21), aiguiere_argent: des('Aiguière d’argent', 21), coffre_fort_scelle: des('Coffre-fort scellé', 21), cheminee_tournebroche: des('Cheminée à tournebroche', 21), bureau_marbre: des('Bureau en marbre', 21),
     horloge: des('Horloge astronomique', 22), armoire_marquetee: des('Armoire marquetée', 22), bain_pierre: des('Bain en pierre', 22), baldaquin: des('Baldaquin', 22), cabinet_royal: des('Grand cabinet', 22),
     armoire_etoffes: des('Armoire à étoffes', 23), buste: des('Buste lauré', 23), armure: des('Armure d’apparat', 23), armoire_forte: des('Armoire forte', 23), grande_cheminee: des('Grande cheminée', 23), lustre_diamants: des('Lustre à diamants', 23),
-    fauteuil_brode: des('Fauteuil brodé', 24), table_marbre: des('Table en marbre', 24), armoire_apparat: des('Armoire d’apparat', 26), nef_or: des('Nef de table en or', 24), comptoir_marbre: des('Comptoir de marbre', 24), tresor_royal: des('Grand trésor', 24), baldaquin_dore: des('Baldaquin doré', 24),
+    fauteuil_brode: des('Fauteuil brodé', 24), table_marbre: des('Table en marbre', 24), armoire_apparat: des('Armoire d’apparat', 25), nef_or: des('Nef de table en or', 24), comptoir_marbre: des('Comptoir de marbre', 24), tresor_royal: des('Grand trésor', 24), baldaquin_dore: des('Baldaquin doré', 24),
     harpe: des('Harpe de cour', 25), table_banquet: des('Table de banquet', 25), office_royal: des('Grand office', 25), armoire_joyaux: des('Armoire à joyaux', 25), bassin_marbre: des('Bassin en marbre', 25), cuisine_marbre: des('Cuisine en marbre', 25),
   },
   dehors: {

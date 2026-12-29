@@ -27,7 +27,7 @@ function pendue(ctx: Ctx, x: number, y: number, l: number, h: number, teinte: st
 export function perchePeaux(p: Plan) {
   const { l, h, modele, graine } = p;
   const bois = p.nuance('#a57a4b', 1, 0.12);
-  const places = modele ? 4 : 2;
+  const places = modele ? 4 : 3;
   const n = combien(p, places);
   const y = -h / 2 + 0.1;
   return [objetMeuble(p, rectangleArrondi(0, 0, l - 0.04, h - 0.04, 0.04), (ctx) => {
