@@ -916,6 +916,7 @@ Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs,
 - **Les trois métiers** : `metierAuVillage(m, metier)` rend la famille, ou `'toi'` si c'est un ouvrier du joueur. Le boutiquier vend sous l'identifiant `BOUTIQUE` dans les offres.
 - **Fonder une famille** : `fonderUneFamille`. Tant que l'ouvrier attend, la famille porte `fondateur` : on ne la dessine pas, c'est lui que l'on voit. Jamais dans une partie sans famille installée.
 - **Le moulin à eau** : `versLEau(etat, type, point, angle, peut)` rend la place et l'angle qui mettent la roue dans l'eau.
+- **La ville** (A11) : `uneVille(etat, 35)` (`src/jeu/banc/village.ts`) recopie un village en trente-cinq familles. `node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]` la mesure avec quarante ouvriers. À partir de trente personnes à l'écran (`FOULE`, `foule.ts`), qui passe sous un toit ou un arbre avance par pas de 90 ms ; et un morceau de carte n'est repeint que si quelqu'un y a bougé, ou si le bloc a été retouché juste là.
 - **Le marchand** : `prochainPassage(jour, reputation)` saute les passages qu'il ne fera pas quand on est mal vu. Avec 45 ou plus, comme avant.
 
 ## Aller vite : ce que la simulation retient
