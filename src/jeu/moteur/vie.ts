@@ -1,4 +1,8 @@
 import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles';
+import { TEINTES } from '../../simulation/donnees/lignee';
+import { estCouverte } from '../../simulation/bati';
+import { estDeFamille } from '../../simulation/familles-union';
+import { placerOuvertures } from '../../modele/plan';
 import { TOIT } from '../../simulation/donnees/village';
 import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
@@ -298,6 +302,24 @@ export class Vie {
     for (const z of etat.simulation?.familles?.village?.zones ?? []) {
       poser(poseRecolte(`f:${z.id}/limite`, { x: z.x + z.l / 2, y: z.y + z.h / 2 }, { ...base, quoi: 'commune', type: `${z.l}x${z.h}`, graine: 1 }), Math.max(z.l, z.h) / 2 + 1);
       [[z.x, z.y], [z.x + z.l, z.y], [z.x + z.l, z.y + z.h], [z.x, z.y + z.h]].forEach(([x, y], i) => poser(poseRecolte(`f:${z.id}/borne-${i}`, { x: x!, y: y! }, { ...base, quoi: 'borne', type: '#4f9a62', graine: i + 5 }), 0.8));
+    }
+    // Tes couleurs : un grand fanion devant ta maison, un petit à la porte de chacune des autres.
+    const c = etat.simulation?.lignee?.couleurs;
+    if (c) {
+      const prises = new Set(occupants(etat).flatMap((f) => f.terre?.maisonId ?? []));
+      const miennes = etat.maisons.filter((h) => !estDeFamille(h.id) && !prises.has(h.id) && estCouverte(etat, h));
+      const premiere = miennes.find((h) => h.id === etat.simulation!.lignee!.maisonId) ?? miennes[0];
+      for (const h of miennes) {
+        const porte = placerOuvertures(h).find((q) => q.ouverture.type === 'porte' && q.segment.type === 'exterieur');
+        if (!porte) continue;
+        const [co, si] = [Math.cos(h.angle), Math.sin(h.angle)];
+        const tourner = (q: { x: number; y: number }): { x: number; y: number } => ({ x: q.x * co - q.y * si, y: q.x * si + q.y * co });
+        const [k, normale] = [tourner(porte.centre), tourner(porte.segment.normale)];
+        const o = { centre: { x: h.x + k.x, y: h.y + k.y }, normale };
+        const grand = h === premiere;
+        const [d, e] = grand ? [1.25, 1.35] : [0.95, 0.75];
+        poser(poseRecolte(`f:mien/${h.id}/fanion`, { x: o.centre.x + o.normale.x * e - o.normale.y * d, y: o.centre.y + o.normale.y * e + o.normale.x * d - (grand ? 0.9 : 0.5) }, { ...base, quoi: 'fanion', type: `${TEINTES[c.a].teinte}|${TEINTES[c.b].teinte}|${c.dessin}|${grand ? 0.85 : 0.5}`, graine: 3 }), 2);
+      }
     }
     for (const p of planchesDeVente(etat)) poser(poseRecolte(`f:${p.id}/planche`, p, { ...base, quoi: 'planche', type: p.quoi, graine: p.graine, angle: p.angle }), 1);
     for (const f of occupants(etat)) {

@@ -8,7 +8,7 @@ import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, etapeMaison, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, voyageDuJoueur,
-  ageAffiche, lirePierre, peutPlaire, PIERRE,
+  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE,
 } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import type { Vec } from '../../rendu/contrat';
@@ -407,7 +407,7 @@ function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   const f = auFeminin(etat, id);
   // Un messager porte déjà son métier dans son nom.
   const age = MA_FAMILLE_BRANCHEE && !/messager/.test(id) ? ageAffiche(etat, id) : null;
-  const infos: InfoFiche[] = [{ texte: g.venue || g.statut !== 'libre' ? `${g.metier}. ${g.phrase}.` : `${g.phrase}.` }, ...(age === null ? [] : [{ texte: age < 1 ? 'Moins d’un an' : `${age} an${age > 1 ? 's' : ''}` }])];
+  const infos: InfoFiche[] = [{ texte: g.venue || g.statut !== 'libre' ? `${g.metier}. ${g.phrase}.` : `${g.phrase}.` }, ...(age === null ? [] : [{ texte: age < 1 ? 'Moins d’un an' : `${age} an${age > 1 ? 's' : ''}` }]), ...((x) => (x ? [{ texte: `${x.phrase}. ${x.conseil}` }] : []))(lireMal(etat, id))];
   if (g.statut === 'solde') return { titre: g.nom, ...ficheOuvrier(etat, g, infos) };
   if (!g.venue || g.venue === 'repartir') return { titre: g.nom, infos, details: null, lignes: [{ ...rejoindre(g, f), nom: g.venue ? rejoindre(g, f).nom : 'Aller à sa rencontre' }] };
   const essai = engager(etat, id, { aller: true });

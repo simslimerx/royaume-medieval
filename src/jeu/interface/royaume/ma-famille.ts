@@ -1,7 +1,7 @@
 import type { IdMetier } from '../../../donnees/metiers';
 import { bouton, h } from '../dom';
 import {
-  ID_JOUEUR, LONGUEUR_NOM, type VueEnfant, type VueLignee, type VuePromis, adopter, choisirMetierEnfant, choisirSexe, demanderEnMariage, fixerNoces, lireChronique, lireLignee, PIERRE, choisirHeritier, donnerUneTerre, doter, lireAncien, lireArbre, passerLaMain, voulezPierre, neplusSouhaiter, nomDeMaisonPropose, nommerMaison, offrirA, prenomPropose, renommer, repondreAuParti, sePromener, souhaiterUnEnfant,
+  ID_JOUEUR, LONGUEUR_NOM, type Couleurs, DESSINS_FANION, type DessinFanion, TEINTES, type Teinte, choisirCouleurs, type VueEnfant, type VueLignee, type VuePromis, adopter, choisirMetierEnfant, choisirSexe, demanderEnMariage, fixerNoces, lireChronique, lireLignee, PIERRE, choisirHeritier, donnerUneTerre, doter, lireAncien, lireArbre, passerLaMain, voulezPierre, neplusSouhaiter, nomDeMaisonPropose, nommerMaison, offrirA, prenomPropose, renommer, repondreAuParti, sePromener, souhaiterUnEnfant,
 } from '../lectures';
 import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
@@ -10,7 +10,7 @@ import type { Outils, Rubrique } from './outils';
 /** L'écran « Ma famille » (maquette b19) : ce qui attend ta réponse, l'arbre, tes enfants, qui te plaît, et la page de chacun. */
 const ans = (n: number): string => (n < 1 ? 'moins d’un an' : `${n} an${n > 1 ? 's' : ''}`);
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-type Ecran = { genre: 'tout' } | { genre: 'personne'; id: string } | { genre: 'lettre' } | { genre: 'metier'; id: string } | { genre: 'heritier'; sur?: boolean };
+type Ecran = { genre: 'tout' } | { genre: 'personne'; id: string } | { genre: 'lettre' } | { genre: 'metier'; id: string } | { genre: 'heritier'; sur?: boolean } | { genre: 'couleurs'; c: Couleurs };
 
 export function creerMaFamille(o: Outils): Rubrique {
   let vue: VueLignee | null = null;
@@ -112,12 +112,36 @@ export function creerMaFamille(o: Outils): Rubrique {
       autres.length ? o.section('Pour les autres', o.cadre('', autres.map((e) => h('div', 'ligne-r autre-r', h('p', '', h('b', '', e.nom), h('span', 'doux', insecables(`Reste aider, si tu ne changes rien. Une terre ici, ou un mariage ailleurs, te coûte ${t.dot} pièces.`))), h('div', 'actions-r', bout(`terre/${e.id}`, 'plat-r', 'Une terre', () => void agir((x) => donnerUneTerre(x, e.id))), bout(`dot/${e.id}`, 'plat-r', 'Une dot', () => void agir((x) => doter(x, e.id)))))))) : null,
       t.raison ? h('p', 'doux note-r', insecables(t.raison)) : null, h('div', 'actions-r', bout('heritier/passer', 'principal', `Passer la main à ${t.choisi.nom}`, () => aller({ genre: 'heritier', sur: true }), !!t.raison)));
   }
+  // ── Les couleurs
+  /** Le fanion, tel qu'il flottera : l'étoffe, son dessin, sa queue fendue. */
+  function fanion(c: Couleurs, classe = 'fanion-r'): Element {
+    const [a, b] = [TEINTES[c.a].teinte, TEINTES[c.b].teinte];
+    const dedans = { uni: '', moities: `<path d="M40 0H80V100H40z" fill="${b}"/>`, bandes: `<path d="M0 16H80V34H0zM0 56H80V74H0z" fill="${b}"/>`, croix: `<path d="M32 0H48V100H32zM0 28H80V44H0z" fill="${b}"/>` }[c.dessin];
+    const e = h('span', classe);
+    e.innerHTML = `<svg viewBox="-3 -3 86 106" aria-hidden="true"><clipPath id="etoffe-r"><path d="M0 0H80V100L40 80L0 100z"/></clipPath><g clip-path="url(#etoffe-r)"><path d="M0 0H80V100H0z" fill="${a}"/>${dedans}</g><path d="M0 0H80V100L40 80L0 100z" fill="none" stroke="#2a1a16" stroke-width="3"/></svg>`;
+    return e;
+  }
+  function couleurs(c: Couleurs): HTMLElement {
+    const mettre = (x: Partial<Couleurs>): void => aller({ genre: 'couleurs', c: { ...c, ...x } });
+    const pots = (cle: 'a' | 'b', titre: string): HTMLElement => o.section(titre, h('div', 'cadre-r pots-r', ...(Object.keys(TEINTES) as Teinte[]).map((id) => {
+      const b = bouton('pot-r', () => mettre({ [cle]: id }), h('i', ''));
+      b.dataset.cle = `couleur/${cle}/${id}`;
+      (b.firstChild as HTMLElement).style.background = TEINTES[id].teinte;
+      b.setAttribute('aria-label', TEINTES[id].nom);
+      b.setAttribute('aria-pressed', String(c[cle] === id));
+      return b;
+    })));
+    return interieur('Mes couleurs', h('div', 'essai-fanion', fanion(c)), h('p', 'doux note-r', 'Sur ton fanion, à tes portes et sur l’habit de tes gens.'),
+      h('div', 'segments choix-r', ...(Object.keys(DESSINS_FANION) as DessinFanion[]).map((d) => { const b = bout(`dessin/${d}`, '', DESSINS_FANION[d], () => mettre({ dessin: d })); b.setAttribute('aria-pressed', String(c.dessin === d)); return b; })),
+      pots('a', 'Première couleur'), c.dessin === 'uni' ? null : pots('b', 'Seconde couleur'), h('div', 'actions-r', bout('couleurs/oui', 'principal', 'Prendre ces couleurs', () => { if (agir((x) => choisirCouleurs(x, c))) aller({ genre: 'tout' }); })));
+  }
+  const mesCouleurs = (v: VueLignee): HTMLElement | null => (!o.peutAgir ? null : o.section('Tes couleurs', o.cadre('', [h('div', 'ligne-r', v.couleurs.choix ? fanion(v.couleurs.choix, 'petit-fanion') as HTMLElement : null, h('p', '', h('b', '', v.couleurs.choix ? `${TEINTES[v.couleurs.choix.a].nom} et ${TEINTES[v.couleurs.choix.b].nom.toLowerCase()}` : 'Pas encore choisies'), h('span', 'doux', insecables(v.couleurs.raison ?? 'Sur ton fanion, à tes portes et sur l’habit de tes gens.'))), bout('couleurs', 'voir', v.couleurs.choix ? 'Changer' : 'Choisir', () => aller({ genre: 'couleurs', c: v.couleurs.choix ?? { a: 'rouge', b: 'or', dessin: 'moities' } }), !!v.couleurs.raison))])));
   function tout(v: VueLignee): HTMLElement {
     const connus = v.promis.filter((p) => p.connu);
     const autres = v.promis.filter((p) => !p.connu);
     return h('div', '', ...questions(v), v.invite ? h('p', 'doux note-r', v.invite.phrase) : null,
       h('section', '', h('div', 'titre-r', h('h2', '', v.maison ?? 'Ma famille')), arbre(v)),
-      v.enfants.length ? o.section('Tes enfants', o.cadre('', v.enfants.map(enfant))) : null, v.proches.length ? o.section('Sous ton toit', o.cadre('', v.proches.map(enfant))) : null, projets(v), suite(v),
+      v.enfants.length ? o.section('Tes enfants', o.cadre('', v.enfants.map(enfant))) : null, v.proches.length ? o.section('Sous ton toit', o.cadre('', v.proches.map(enfant))) : null, projets(v), suite(v), mesCouleurs(v),
       v.toi.libre && !v.noces ? o.section('Qui te plaît ?', v.promis.length ? h('div', 'fiches-r', ...[...connus, ...autres].slice(0, 8).map(promis)) : o.vide('Personne de libre près de chez toi pour le moment. Engage quelqu’un, attends que les enfants des familles grandissent, ou une lettre, quand tu seras paysan libre.')) : null,
       o.peutAgir ? o.section('Le nom de ta maison', nommer('maison', 'Le nom de ta maison', v.maison?.replace(/^Maison (de |d’)/, '') ?? '', () => nomDeMaisonPropose(etat!, ++essai), (nom) => void agir((x) => nommerMaison(x, nom), 'Ta maison a un nom.'))) : null);
   }
@@ -168,7 +192,7 @@ export function creerMaFamille(o: Outils): Rubrique {
     lire(e) { etat = e; return [(vue = lireLignee(e)), ecran.genre === 'personne' ? [lireChronique(e)?.maison.length, lireAncien(e, ecran.id)] : 0, lireArbre(e, aieul)]; },
     corps() {
       if (!vue) return o.vide('Ta famille commence sur la carte.');
-      const dedans = ecran.genre === 'personne' ? page(vue, ecran.id) : ecran.genre === 'lettre' ? lettre(vue) : ecran.genre === 'metier' ? metier(vue, ecran.id) : ecran.genre === 'heritier' ? heritier(vue, !!ecran.sur) : null;
+      const dedans = ecran.genre === 'personne' ? page(vue, ecran.id) : ecran.genre === 'lettre' ? lettre(vue) : ecran.genre === 'metier' ? metier(vue, ecran.id) : ecran.genre === 'heritier' ? heritier(vue, !!ecran.sur) : ecran.genre === 'couleurs' ? couleurs(ecran.c) : null;
       if (!dedans) ecran = { genre: 'tout' };
       return dedans ?? tout(vue);
     },

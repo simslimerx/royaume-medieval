@@ -6204,7 +6204,7 @@ async function preparerFoyers() {
   M.brancherCarte(c.generateur, c.climatPour);
   const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
   const { o } = D.domaine();
-  const r = { o, seul: texte('Le foyer', D.plait(D.unFoyer(), 62)), six: texte('La maisonnée', D.uneFamille()), lettre: texte('La lettre', D.uneLettre()), adopter: texte('Adopter', D.deQuoiAdopter()), vieille: texte('La vieille maison', D.uneVieilleFamille()), veille: texte('La veille', D.laVeille()) };
+  const r = { o, seul: texte('Le foyer', D.plait(D.unFoyer(), 62)), six: texte('La maisonnée', D.uneFamille()), lettre: texte('La lettre', D.uneLettre()), adopter: texte('Adopter', D.deQuoiAdopter()), vieille: texte('La vieille maison', D.uneVieilleFamille()), veille: texte('La veille', D.laVeille()), libre: texte('Paysan libre', D.familleLibre()) };
   await v.close();
   return (foyers = r);
 }
@@ -6426,7 +6426,26 @@ async function maFamille(vue) {
   await o.attendre(1500);
   await o.photo('la-pierre');
   await o.contexte.close();
-  console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre (${vue}).`);
+
+  // Les couleurs, au doigt ; puis on les voit sur le pays.
+  o = await paysNeuf(vue, 'mafamille-couleurs', undefined, d.libre);
+  await vitesse(0);
+  await ecran(o, 'Gens', 'Ma famille');
+  await doigt('couleurs');
+  await doigt('dessin/croix');
+  await doigt('couleur/a/bleu');
+  await doigt('couleur/b/or');
+  await tient(o, 'Mes couleurs');
+  await o.photo('mes-couleurs');
+  await doigt('couleurs/oui');
+  verifier((await lignee()).couleurs?.dessin === 'croix' && (await lignee()).couleurs.a === 'bleu', 'les couleurs sont prises');
+  verifier(/Bleu et jaune d’or/.test(await royaume(o)), `elles se lisent (${await royaume(o)})`);
+  await o.page.locator('.royaume .retour').first().click();
+  await o.autour({ x: d.o.x + 5, y: d.o.y + 8 }, 7);
+  await o.attendre(2500);
+  await o.photo('la-maison-en-couleurs');
+  await o.contexte.close();
+  console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre, des couleurs (${vue}).`);
 }
 
 const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];

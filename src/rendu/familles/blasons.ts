@@ -36,3 +36,13 @@ const QUEUE = [P(-0.5, 0), P(0.5, 0), P(0.49, 0.6), P(0.5, 1.2), P(0.02, 0.95), 
 export const fanion = (b: Blason, x: number, y: number, e = 1, g = 1): ObjetScene[] => [
   placer({ couche: 'exterieurBas', dessiner(c) { herbes(c, ovale(0, 1.42, 0.12, 0.08), g, 0.9); for (let i = 0; i < 6; i++) bosse(c, ovale(Math.cos(i * 1.05) * 0.11, 1.42 + Math.sin(i * 1.05) * 0.07, 0.05, 0.04, i, 0.1), PALETTE.pierre, g + i, { ep: 0.018 }); latte(c, 0, 0.62, 1.6, 0.075, '#8a5f3a', { angle: Math.PI / 2, ep: 0.026, relief: 1 }); }, dessinerOmbre(c, v) { ombreVolume(c, ovale(0, 1.4, 0.05, 0.05), 1.4, v); ombreSuspendue(c, QUEUE, 0.6, v); } }, x, y, 0, e),
   placer({ couche: 'exterieurHaut', dessiner(c) { toile(c, b, QUEUE, g); latte(c, 0, -0.02, 1.18, 0.075, '#8a5f3a', { graine: g, ep: 0.026, relief: 1 }); for (const s of [-1, 1]) bosse(c, ovale(s * 0.6, -0.02, 0.05, 0.05), '#e2b03c', g, { ep: 0.018 }); bosse(c, ovale(0, -0.2, 0.07, 0.085), '#e2b03c', g, { ep: 0.02 }); } }, x, y, 0, e)];
+
+/** Les couleurs du joueur : deux teintes, quatre dessins. */
+export const fanionDe = (a: string, b: string, dessin: string): Blason => ({
+  nom: 'Tes couleurs', sous: '', fond: a, second: b,
+  peindre: (c) => {
+    if (dessin === 'moities') f(c, R(0.26, 0.6, 0.52, 1.3), b);
+    else if (dessin === 'bandes') for (const y of [0.3, 0.78]) f(c, R(0, y, 1.1, 0.22), b);
+    else if (dessin === 'croix') { f(c, R(0, 0.6, 0.2, 1.3), b); f(c, R(0, 0.44, 1.1, 0.2), b); }
+  },
+});

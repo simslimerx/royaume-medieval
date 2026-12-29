@@ -134,3 +134,5 @@ export function laVeille(): EtatJeu {
   const e = S.avancer(donnerLAge(uneVieilleFamille(), S.ID_JOUEUR, 79), 24);
   return avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, vie: { ...p.vie, fin: e.simulation!.pas + 1200 } } : p)) });
 }
+/** La maisonnée d'un paysan libre : il peut choisir ses couleurs. */
+export const familleLibre = (): EtatJeu => { const e = uneFamille(); return avecSim(e, { richesse: { ...e.simulation!.richesse!, rang: 2, niveau: 6 } }); };

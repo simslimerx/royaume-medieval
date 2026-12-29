@@ -48,7 +48,7 @@ import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from
 import { ATTRIBUTS_LUMIERE, Atelier3D, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Passe, type Programme, type Surface } from './gl';
 import { type Etiquette, type ModeEtiquettes, DESSOUS, HAUTEUR_PIED, LARGEUR_PIED, MARGES_DEFAUT, type Marges, POLICE, mesurerEtiquette, peindreEtiquette, peindrePied, rangerEtiquettes } from './etiquettes';
 import { type BlocForet, PALIER_FORET, cleForet } from './foret';
-import { type BesoinMontre, ligne, marquer, peindreFanion, peindreSigne, peindreTexte, peindreZone, placeTexte, remplirForme, signeMontre } from './guides';
+import { type BesoinMontre, ligne, couleursDuFanion, marquer, peindreFanion, peindreSigne, peindreTexte, peindreZone, placeTexte, remplirForme, signeMontre } from './guides';
 import { contourMasque, traitsVus } from './limites';
 import { FLAMMES_MAX, type LumierePosee, distanceAuBord, ecrireLumiere, porteeDe, versRvb } from './lumieres-gl';
 import { ENCRE_MUR, mursLibres, teinteDeLoin } from './loin';
@@ -4798,7 +4798,7 @@ coller(f, ORIGINE, 1, 0, { x0: (e.pied - 0.8) * k, y0: (e.sommet + e.mesure.h + 
         }
       }
       const chez = this.fanion !== null && (!monde || monde.loin < 0.5) ? etat.maisons.find((m) => m.id === this.fanion) : undefined;
-      if (chez) peindreFanion(g, versPx(faiteDe(chez, () => this.toitMonde(chez))), hauteurFanion(this.cam.echelle) * k, versRvb(env.ambiance));
+      if (chez) peindreFanion(g, versPx(faiteDe(chez, () => this.toitMonde(chez))), hauteurFanion(this.cam.echelle) * k, versRvb(env.ambiance), couleursDuFanion(etat));
       if (affichage.zonePeinte) peindreZone(g, affichage.zonePeinte, this.zone, versPx, k);
     }
     // Les poignées passent toujours devant les traits.

@@ -390,3 +390,12 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .autre-r { flex-wrap: wrap; }
 .autre-r > p { flex: 1 1 200px; }
 .autre-r .actions-r { padding: 0; }
+
+.essai-fanion { display: grid; place-items: center; padding: 6px 0; }
+.fanion-r svg { display: block; width: 84px; height: 104px; }
+.petit-fanion { flex: none; }
+.petit-fanion svg { display: block; width: 30px; height: 37px; }
+.pots-r { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; padding: 6px 4px; }
+.pot-r { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; }
+.pot-r i { display: block; width: 32px; height: 32px; border: 2px solid #2a1a16; border-radius: 50%; }
+.pot-r[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }

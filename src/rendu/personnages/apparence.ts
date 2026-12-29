@@ -19,6 +19,8 @@ export interface Personne {
   readonly joueur?: boolean;
   /** Ne tient compte que du niveau de richesse, pas du costume du rôle : c'est la même personne qui s'enrichit. */
   readonly civil?: boolean;
+  /** Un liseré aux couleurs de la maison, en « #rrvvbb ». */
+  readonly lisere?: string;
   /** Le jour de ses noces : une couronne de fleurs. */
   readonly noces?: boolean;
 }
@@ -198,6 +200,7 @@ export function creerApparence(p: Personne): Apparence {
     manteau: teinte(melanger((costume && f.haut) || haut, varier(habit.choix(['#6f5a49', '#7d6a55', '#5f5f6a', '#77503a']), habit, 0.08), marques.has('livree') || n >= 6 ? 0.12 : 0.5)),
     coiffeHiver: 'capuchon',
   };
+  if (p.lisere) a.galon = teinte(p.lisere, 0.8);
   if (p.noces) {
     // Les habits du jour : la robe claire et le voile, ou le pourpoint bleu à galon d'or (planche 5).
     Object.assign(a, { haut: femme ? M.farine : teinte('#2d5490'), second: M.or, tablier: null, gilet: null, cape: null, capuche: null, fourrure: null, pieces: [], galon: M.or, objets: [], marques: new Set<Marque>(), souliers: M.cuirNoir });

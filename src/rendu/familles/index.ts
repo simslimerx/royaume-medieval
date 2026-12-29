@@ -8,10 +8,10 @@ import { accessoire, bosse, herbes, sac } from '../mobilier/outils';
 import { PALETTE, alpha, assombrir, varierDe } from '../palette';
 import { tissu } from '../textures';
 import { biseau, ombreContact, ombreVolume } from '../volume';
-import { BLASONS, type Blason, fanion } from './blasons';
+import { BLASONS, fanion, fanionDe } from './blasons';
 
 /** Ce qu'une famille plante sur sa terre : bornes, cordeau, fanion (planches 7 et 8), et la toile des premiers soirs. */
-export { BLASONS, fanion } from './blasons';
+export { BLASONS, fanion, fanionDe } from './blasons';
 
 const P = (x: number, y: number): Vec => ({ x, y });
 /** Borne de pierre aux coins, tête peinte aux couleurs de la famille. */
@@ -140,4 +140,9 @@ export const creerPlanche = (quoi: string, g = 1): ObjetScene[] => {
 };
 /** Le fanion d'une famille, d'après la couleur qu'elle aime : un des huit blasons de la planche. */
 const PAR_COULEUR: Readonly<Record<string, number>> = { bleu: 0, vert: 1, rouge: 2, violet: 4, orange: 5, or: 7 };
-export const creerFanion = (couleur: string, g = 1): ObjetScene[] => { const b: Blason = BLASONS[PAR_COULEUR[couleur] ?? 2]!; return fanion(b, 0, 0, 0.85, g); };
+/** `couleur` : celle d'une famille ; ou « a|b|dessin|taille », les couleurs du joueur. */
+export const creerFanion = (couleur: string, g = 1): ObjetScene[] => {
+  const [a, b, dessin, taille] = couleur.split('|');
+  if (b !== undefined && dessin !== undefined) return fanion(fanionDe(a!, b, dessin), 0, 0, Number(taille) || 0.85, g);
+  return fanion(BLASONS[PAR_COULEUR[couleur] ?? 2]!, 0, 0, 0.85, g);
+};
