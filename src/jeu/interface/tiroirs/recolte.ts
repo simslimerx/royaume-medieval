@@ -69,6 +69,8 @@ export function tiroirRecolte(s: Session, peintre: Peintre): Contenu {
         x.nom.textContent = l.nom;
         x.detail.textContent = insecables(l.detail);
         x.bouton.textContent = l.bouton;
+        // Cela se lit, et ne se commande pas.
+        x.bouton.hidden = !l.bouton;
         x.bouton.disabled = l.sorte === 'refusee';
         x.bouton.setAttribute('aria-label', l.sorte === 'demandee' ? `${l.bouton} : ${l.nom}` : l.nom);
         x.bouton.classList.toggle('principal', i === premiere && i === 0);

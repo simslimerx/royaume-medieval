@@ -130,6 +130,7 @@
 .ligne-recolte .detail { color: var(--encre-douce); font-size: 13.5px; }
 .ligne-recolte[data-sorte='refusee'] .image-res { filter: grayscale(1); opacity: 0.5; }
 .ligne-recolte > .faire { flex: none; min-width: 104px; min-height: 48px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-weight: 600; }
+.ligne-recolte > .faire[hidden] { display: none; }
 .ligne-recolte > .faire.principal { border-color: transparent; background: var(--accent); }
 .ligne-recolte > .faire:disabled { background: none; color: color-mix(in srgb, var(--encre) 45%, transparent); }
 .jauge-recolte { display: block; height: 6px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 50%, transparent); overflow: hidden; }
