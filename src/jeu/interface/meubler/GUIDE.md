@@ -44,8 +44,11 @@ creerTiroirMeubler(peintre, source, menuMeubler, (x, ev, depart) => {
 - `menuMeubler.reculer()` : sur Retour ou Échap, **avant** le reste ; rend `false` s'il n'y avait rien d'ouvert ;
 - `menuMeubler.fermer()` : quand le tiroir se ferme, quand on change de mode, quand la carte bouge.
 
-Le menu est volontairement serré : des lignes de 40 px, un mot chacune, 226 px de large au plus. Ce qui manque se dit d'un mot rouge
-(`dispo.mot`) ; la phrase entière reste pour la voix (`dispo.texte`, `dispo.raison`). « Détails » est le petit « i » du titre.
+Le menu est volontairement serré : des lignes de 40 px, un mot chacune, 284 px de large au plus. Ce qui manque se dit d'un mot rouge
+(`dispo.mot`) ; la phrase entière reste pour la voix (`dispo.texte`, `dispo.raison`). 
+Le petit « i », au bout de chaque version et dans le titre d'un meuble posé, ouvre le panneau du meuble : à quoi il sert, ce qu'on y range, ce qu'il
+change, ce qu'il coûte. Il ne prend rien en main. Tout vient de `lireMeuble` (`lecture.ts`), qui lit les fiches et les règles ; `corpsInfos`
+(`panneau.ts`) le dessine, ici et dans le tiroir « Détails » d'un objet du dehors.
 
 Toucher à côté le referme tout seul, sans avaler le toucher.
 
@@ -69,7 +72,6 @@ menuMeubler.pose(meubleId, { x, y }); // le doigt, en pixels de la fenêtre
 | `deplacer` | `{ meubleId }` | Sélectionner le meuble, puis dire « Tire-le où tu veux » |
 | `couleur` | `{ meubleId }` | `s.ouvrir('teinte')` (tapis seulement) |
 | `enlever` | `{ meubleId }` | `supprimerMeuble` ; ou `rangerMeuble` si les meubles rangés sont activés |
-| `details` | `{ meubleId }` | Ouvrir sa fiche |
 
 **Remplacer** : poser le nouveau à la place de l'ancien (même endroit, même angle). S'il ne tient pas, garder l'ancien et le dire : le plus sûr est
 alors de mettre le nouveau en main. L'ancien meuble doit aller au rangement (`rangerMeuble`) quand il est activé, pour ne pas être perdu.

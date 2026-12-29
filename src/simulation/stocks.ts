@@ -40,7 +40,7 @@ export function capaciteDe(type: string): CapaciteReserve | null {
 }
 export const estFeu = (type: string): boolean => MEUBLES[type]?.categorie === 'cuisson';
 /** Ce qu'une réserve garde dans CE pays : fours allumés, une caisse prend aussi les barres. */
-const accepteIci = (etat: EtatJeu, type: string, r: IdRessource): boolean => accepte(capaciteDe(type)!, r) || (type === CAISSE_A_BARRES && !!etat.simulation?.fours && BARRES.includes(r));
+export const accepteIci = (etat: Pick<EtatJeu, 'simulation'>, type: string, r: IdRessource): boolean => accepte(capaciteDe(type)!, r) || (type === CAISSE_A_BARRES && !!etat.simulation?.fours && BARRES.includes(r));
 /** Les rangements des minéraux n'existent qu'avec les fours ou les étages de la mine. */
 export const minerauxRanges = (etat: Pick<EtatJeu, 'simulation'>): boolean => !!(etat.simulation?.fours ?? etat.simulation?.montagne?.filons);
 export const accepte = (c: CapaciteReserve, r: IdRessource): boolean => c.ressources.includes(r) || !!c.groupes?.includes(RESSOURCES[r].groupe);

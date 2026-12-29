@@ -96,7 +96,7 @@ try {
     await page.click('.six [data-cle="decorer"]');
     verifier(await page.locator('.meubler .carte').first().textContent().then((t) => t.startsWith('Éclairer')), 'Décorer ne commence pas par Éclairer');
     // La liste s'ouvre sur le niveau de richesse, et défile dans les deux sens.
-    const vues = () => page.evaluate(() => { const f = document.querySelector('.fenetre-crans'), r = f.getBoundingClientRect(); return [[...f.children].filter((l) => { const x = l.getBoundingClientRect(); return x.top > r.top - 2 && x.bottom < r.bottom + 2; }).map((l) => l.dataset.cle).join(), !document.querySelector('.haut-menu').hidden, !document.querySelector('.bas-menu').hidden].join('|'); });
+    const vues = () => page.evaluate(() => { const f = document.querySelector('.fenetre-crans'), r = f.getBoundingClientRect(); return [[...f.querySelectorAll('.cran')].filter((l) => { const x = l.getBoundingClientRect(); return x.top > r.top - 2 && x.bottom < r.bottom + 2; }).map((l) => l.dataset.cle).join(), !document.querySelector('.haut-menu').hidden, !document.querySelector('.bas-menu').hidden].join('|'); });
     for (const [n, attendu] of [[1, 'paillasse,lit_planches,lit_bois,lit_sculpte,lit_colonnes|false|true'], [5, 'lit_bois,lit_sculpte,lit_colonnes,lit_rideaux,lit_courtines|true|true'], [9, 'lit_colonnes,lit_rideaux,lit_courtines,baldaquin,baldaquin_dore|true|false']]) {
       await aller(`sorte=lit&niveau=${n}`);
       verifier(await vues() === attendu, `ouverture à la richesse ${n} : ${await vues()}`);

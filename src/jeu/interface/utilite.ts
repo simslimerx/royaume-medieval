@@ -6,25 +6,27 @@ import { RESSOURCES } from '../../donnees/ressources';
 
 /** À quoi servent les meubles d'une même famille, quand leur fiche ne le dit pas. */
 const USAGES: Readonly<Record<string, string>> = {
-  lit: 'On y dort mieux que par terre.', table: 'On y mange et on y travaille.', siege: 'On s’y assoit.', cuisson: 'Son feu chauffe et cuit le repas.', rangement: 'On y range ses affaires.', tresor: 'Garde ce que l’on a de précieux.',
-  preparation: 'On y prépare à manger.', bureau: 'On y écrit et on y tient ses comptes.', bain: 'On s’y lave.', lumiere: 'Éclaire la pièce la nuit.', decor: 'Embellit la maison.',
+  lit: 'On y dort mieux que par terre.', table: 'On y mange et on y travaille.', siege: 'On s’y assoit.', cuisson: 'Son feu chauffe et cuit le repas.', rangement: 'Range le linge et les petites affaires de la maison.', tresor: 'Un coffre où la famille garde ses pièces.',
+  preparation: 'On y prépare à manger.', bureau: 'On y écrit et on y tient ses comptes.', bain: 'On s’y lave.', lumiere: 'Éclaire la pièce la nuit.', decor: 'Embellit la maison.', reserve: 'Garde tes réserves à l’abri.',
 };
 /** Dehors, presque rien n'a de phrase dans sa fiche : on la tire de sa famille, ou de son nom. */
 const DEHORS: readonly [RegExp, string][] = [
   [/cuve_tanneur/, 'Tanne quatre peaux en cuir, en quatre jours. À poser près d’un puits ou d’une rive, à 12 m des maisons.'],
-  [/puits|fontaine|abreuvoir/, 'Donne de l’eau à boire, et pour arroser les champs.'], [/ruche|rucher/, 'Donne de la cire et du miel à la fin de chaque été, s’il y a des fleurs à moins de 30 m.'], [/serre/, 'Abrite les plantes du froid.'], [/epouvantail/, 'Éloigne les oiseaux des champs.'], [/banc/, 'On s’y assoit.'],
-  [/babillard/, 'On y affiche les travaux à faire.'], [/fumoir/, 'Fume le poisson et la viande, pour les garder longtemps.'], [/potager/, 'Des légumes à portée de la maison.'], [/etal|marche/, 'On y vend et on y achète.'], [/pont/, 'Passe au-dessus de l’eau.'],
+  [/puits|fontaine/, 'Donne de l’eau à boire, et pour arroser les champs.'], [/ruche|rucher/, 'Donne de la cire et du miel à la fin de chaque été, s’il y a des fleurs à moins de 30 m.'], [/epouvantail/, 'Éloigne les oiseaux des champs.'], [/banc/, 'On s’y assoit.'],
+  [/babillard/, 'On y affiche les travaux à faire.'], [/fumoir/, 'Fume le poisson et la viande, pour les garder longtemps.'], [/potager/, 'Des légumes à portée de la maison.'], [/pont/, 'Passe au-dessus de l’eau.'],
 ];
 const FAMILLES_DEHORS: Readonly<Record<string, string>> = { arbre: 'Un arbre : de l’ombre, et du bois un jour.', vegetation: 'De la verdure.', fleurs: 'Embellit le jardin.', lumiere: 'Éclaire la nuit.', mobilier: '' };
+const CLOTURE = /cloture|haie|mur|palissade|barriere|grille/;
+const enclot = (id: string): string => (CLOTURE.test(id) ? 'Ferme un jardin, un champ ou un enclos.' : '');
+const noticeDe = (id: string): string | undefined => { const f = ficheMobilier(id); return f && 'notice' in f ? f.notice : undefined; };
 export function utiliteDehors(id: string): string {
-  const dit = DEHORS.find(([r]) => r.test(id))?.[1];
+  const dit = DEHORS.find(([r]) => r.test(id))?.[1] ?? (Object.hasOwn(ABRIS, id) ? undefined : noticeDe(id));
   const abri = Object.hasOwn(ABRIS, id) ? 'On y dort à l’abri, avant d’avoir une maison.' : '';
   const f = ficheMobilier(id);
   const c = f && 'capacite' in f ? f.capacite : undefined;
   const garde = c && 'ressources' in c ? `Met à l’abri : ${c.ressources.map((r) => RESSOURCES[r].nom.toLowerCase()).join(', ')}.` : '';
   const e = ficheExterieur(id);
-  const cloture = /cloture|haie|mur|palissade|barriere|grille/.test(id) ? 'Ferme un jardin, un champ ou un enclos.' : '';
-  return [dit, abri, garde, cloture, e ? FAMILLES_DEHORS[e.categorie] : ''].filter(Boolean).join(' ');
+  return [dit, abri, garde, enclot(id), e ? FAMILLES_DEHORS[e.categorie] : ''].filter(Boolean).join(' ');
 }
 /** « Garde six bûches au sec… » : ce que ce meuble apporte ; vide si l'on n'en sait rien. */
 export function utiliteDe(type: string): string {
@@ -33,4 +35,11 @@ export function utiliteDe(type: string): string {
   const c = f.capacite;
   const garde = c && 'ressources' in c ? `Garde jusqu’à ${c.quantite} mesures${c.ressources.length <= 3 ? ` : ${c.ressources.map((r) => RESSOURCES[r].nom.toLowerCase()).join(', ')}` : ''}.` : '';
   return f.utilite ?? (garde || USAGES[f.categorie] || '');
+}
+/** À quoi cela sert, en une phrase ou deux, sans rien dire de ce que l'on y range : le panneau « i » le montre à part. */
+export function usageDe(type: string, dehors = false): string {
+  if (!dehors) return MEUBLES[type]?.utilite ?? USAGES[MEUBLES[type]?.categorie ?? ''] ?? '';
+  const f = ficheMobilier(type);
+  const categorie = ficheExterieur(type)?.categorie ?? '';
+  return noticeDe(type) || DEHORS.find(([r]) => r.test(type))?.[1] || enclot(type) || (f && 'texteLibre' in f ? 'Se lit en passant : tu y écris ce que tu veux.' : f && 'capacite' in f ? USAGES['reserve'] : FAMILLES_DEHORS[categorie]) || 'Embellit le village.';
 }

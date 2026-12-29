@@ -37,7 +37,7 @@ const evenements: EvenementsMeubler = {
   remplacer: (x) => { changer(x.meubleId, { type: x.type, modele: x.modele ?? 0 }); noter('remplacer')(x); },
   modele: (x) => { changer(x.meubleId, { modele: x.modele }); noter('modele')(x); },
   enlever: (x) => { etat = { ...etat, meubles: etat.meubles.filter((m) => m.id !== x.meubleId) }; noter('enlever')(x); },
-  deplacer: noter('deplacer'), tourner: noter('tourner'), couleur: noter('couleur'), details: noter('details'),
+  deplacer: noter('deplacer'), tourner: noter('tourner'), couleur: noter('couleur'),
 };
 const niveau = (): number => Number(adresse.get('niveau') ?? (etat.simulation ? niveauDuMarchand(richesseDe(etat)) : 1));
 const source = { etat: () => etat, main: () => main, niveau };

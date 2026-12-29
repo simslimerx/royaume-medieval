@@ -130,3 +130,30 @@
   .meubler.court .carte .vignette { width: 44px; height: 44px; }
   .meubler.court .carte > b { padding-right: 0; }
 }
+
+/* Le petit « i » au bout de chaque version, puis son panneau : à quoi il sert, ce qu'on y range, ce qu'il change, ce qu'il coûte. */
+.petit-menu .rang-cran { display: flex; align-items: stretch; height: 40px; }
+.petit-menu .rang-cran > .cran { flex: 1; min-width: 0; width: auto; padding-right: 2px; }
+.petit-menu .rang-cran > .cran > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 1.12; }
+.rang-cran + .rang-cran { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); box-sizing: border-box; }
+.rang-cran:has(> .vise) { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.rang-cran > .cran.vise { background: none; }
+.info-menu > .icone { width: 16px; height: 16px; }
+.infos-meuble { display: grid; gap: 9px; padding: 8px 12px 12px; font-size: 13.5px; line-height: 1.35; user-select: text; -webkit-user-select: text; }
+.infos-meuble section + section { padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.infos-meuble h3 { margin: 0 0 3px; font: 700 13px/1.2 var(--serif); color: var(--encre-douce); }
+.infos-meuble p { margin: 0; }
+.infos-meuble :is(p, ul) + :is(p, ul) { margin-top: 4px; }
+.infos-meuble ul { margin: 0; padding: 0; list-style: none; }
+.infos-meuble h3 + .ressources-info { margin-top: 6px; }
+.effets-info li { position: relative; padding-left: 12px; }
+.effets-info li + li { margin-top: 3px; }
+.effets-info li::before { content: ''; position: absolute; left: 1px; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: var(--trait); }
+.ressources-info { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.ressources-info:has(li:only-child) { grid-template-columns: 1fr; }
+.ressources-info li { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 1.15; }
+.ressources-info canvas { flex: none; width: 24px; height: 24px; }
+.ressources-info span { min-width: 0; overflow-wrap: anywhere; }
+.ressources-info small { display: block; font-size: 11.5px; color: var(--encre-douce); }
+.infos-meuble .manque, .infos-meuble .manque small { color: var(--accent); }
+.fiche-meuble .infos-meuble { padding-inline: 0; }

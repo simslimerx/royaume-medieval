@@ -400,3 +400,7 @@ Choix faits en construisant le troisième lot :
 - Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
 - Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
 - Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »
+
+### Petit « i » sur les meubles (29 décembre)
+
+- Demande du créateur : un petit « i » pour dire ce que font les meubles, ce qu'on peut y ranger et leur utilité. Il est au bout de chaque ligne de la liste des versions, dans Meubler et dans Jardin, et dans le titre du menu d'un meuble déjà posé. Le toucher ne prend rien en main. Un meuble qui ne sert encore à rien le dit.
