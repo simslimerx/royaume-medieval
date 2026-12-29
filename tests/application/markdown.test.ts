@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { numeroVersion } from '../../scripts/application';
 import { convertir, enLigne } from '../../scripts/markdown';
 import { PAGES_TEXTE, fabriquerPage } from '../../scripts/pages-texte';
 
@@ -53,6 +54,8 @@ describe.each(Object.entries(PAGES_TEXTE))('%s', (nom, { source }) => {
       else pile.push(balise!);
     }
     expect(pile).toEqual([]);
-    expect(fabriquerPage(nom)).toContain(rendu);
+    // La page remplace le repère {{version}} par le numéro de version du jeu.
+    expect(fabriquerPage(nom)).toContain(rendu.replaceAll('{{version}}', numeroVersion()));
+    expect(fabriquerPage(nom)).not.toContain('{{version}}');
   });
 });

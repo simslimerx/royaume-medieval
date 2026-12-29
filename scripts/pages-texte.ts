@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Plugin } from 'vite';
+import { numeroVersion } from './application';
 import { convertir, echapper } from './markdown';
 
 /**
@@ -16,7 +17,8 @@ const lire = (chemin: string): Buffer => readFileSync(new URL(`../${chemin}`, im
 
 export function fabriquerPage(nom: string): string {
   const { source, titre } = PAGES_TEXTE[nom]!;
-  const { html, titres } = convertir(lire(source).toString('utf8'));
+  // Le repère {{version}} d'un texte reçoit le numéro affiché dans le jeu, au moment de la construction.
+  const { html, titres } = convertir(lire(source).toString('utf8').replaceAll('{{version}}', numeroVersion()));
   const sommaire = titres.filter((t) => t.niveau === 2).map((t) => `<li><a href="#${t.id}">${t.html}</a></li>`).join('\n');
   return `<!doctype html>
 <html lang="fr">

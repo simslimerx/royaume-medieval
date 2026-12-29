@@ -17,7 +17,7 @@ const CHAPITRE = 5;
 const PREMIER_ENVOI = 0;
 
 /** Numéro lisible de la version : « v2.020 » au vingtième envoi en ligne ; à défaut, le commit. */
-function commit(): string {
+export function numeroVersion(): string {
   const envoi = Number(process.env['GITHUB_RUN_NUMBER']);
   if (Number.isInteger(envoi) && envoi > 0) return `v${CHAPITRE}.${String(Math.max(0, envoi - PREMIER_ENVOI)).padStart(3, '0')}`;
   const connu = process.env['GITHUB_SHA'];
@@ -33,7 +33,7 @@ function commit(): string {
 const HORS_CACHE = /masque|apple/;
 
 export function application(): Plugin[] {
-  const version = `${new Date().toISOString().slice(0, 19)}Z ${commit()}`;
+  const version = `${new Date().toISOString().slice(0, 19)}Z ${numeroVersion()}`;
   let dossierPublic = '';
   return [
     {

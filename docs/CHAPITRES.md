@@ -1,8 +1,12 @@
 # Où en est le jeu
 
-Le projet, chapitre par chapitre. État au 28 décembre 2026.
+Le projet, chapitre par chapitre. État au 29 décembre 2026.
+
+Version en ligne : **{{version}}**.
 
 ## Chapitre 1 · Construire une maison
+
+Versions : pas de numéro. Le numéro de version n’existait pas encore : le premier est v2.020.
 
 **État : terminé et validé.**
 
@@ -18,6 +22,8 @@ Le projet, chapitre par chapitre. État au 28 décembre 2026.
 - **Aujourd'hui,** c'est le mode « Atelier » du jeu.
 
 ## Chapitre 2 · La carte
+
+Versions : v2.020 à v2.032.
 
 **État : terminé et validé.**
 
@@ -40,6 +46,8 @@ Le projet, chapitre par chapitre. État au 28 décembre 2026.
 
 ## Chapitre 3 · L'économie de base
 
+Versions : v3.033 à v3.042.
+
 **État : terminé et validé (26 décembre).**
 
 *Le but : de paysan à marchand. La boucle : récolter, engager, produire, vendre.*
@@ -59,6 +67,8 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 
 ## Chapitre 4 · La richesse, les rangs et la montagne
 
+Versions : v4.043 à v4.051.
+
 **État : en ligne (v4.049, 28 décembre), à valider par le créateur.**
 
 *Le but : savoir où l'on en est, et avoir de quoi monter.*
@@ -77,28 +87,49 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 
 ## Chapitre 5 · Les familles
 
-**État : à venir.**
+Versions : à partir de v5.052.
+
+**État : en cours, en ligne, pas encore validé par le créateur.**
 
 *(Décision du créateur, 28 décembre : la dernière partie de l'ancien chapitre 4 devient le chapitre 5, et tous les chapitres suivants sont décalés d'un.)*
 
-
 *Le but : le village se peuple de gens qui vivent leur vie.*
 
-- **Le joueur vend ou loue des parcelles** (ou des maisons toutes faites) à des familles et perçoit l'impôt.
-- **Chaque famille** a un nom, des membres, un métier, un caractère, des goûts, une fortune et un niveau de bonheur.
-- **Sur leurs terres, le joueur ne fixe que l'impôt :** elles décident de leurs bâtiments, de leur métier et de leurs prix.
-- **Les maisons évoluent par la dépense :** une famille qui s'enrichit achète un élément à la fois, et sa maison change peu à peu, sur 9 niveaux, de Paysan à Royal.
-- **Acheter ou améliorer :** garder un meuble et lui donner une finition, acheter celui du niveau supérieur, ou faire les deux.
-- **Une famille qui s'appauvrit** garde sa maison, mais l'entretien baisse : tuiles cassées, lierre.
-- **L'argent circule vraiment :** chaque pièce dépensée par quelqu'un est reçue par quelqu'un d'autre.
+En jeu :
 
-- **Avec les familles s'allument** les impôts, l'estime, la réputation et les lieux communs, déjà dessinés.
-- **Ta propre famille :** mariage, enfants, succession.
-- **La chasse et l'élevage**, avec leurs ateliers (cuir, laine, fromage) ; pain et moulin, bière, tissu, poterie.
-- **L'argent et les prêts.**
-- **La météo.**
+- **Les familles du village :** elles s'installent sur une terre louée ou vendue, ou dans une maison à toi. Elles bâtissent, travaillent et améliorent leur maison sans tes ordres.
+- **Loyer et impôts**, estime, réputation et lieux communs.
+- **L'argent et les prêts :** les familles achètent et vendent, tu peux emprunter.
+- **Les ateliers du village :** moulins, pain, bière, tissu, poterie.
+- **Ma famille :** les âges, le mariage, les enfants, la succession et la chronique.
+- **L'élevage et ses ateliers :** bêtes, foin, cuir, fil, fromage, chandelles, ruches.
+- **Les transporteurs**, qui regarnissent les bâtiments selon les quantités à garder.
+- **La petite et la grande chasse.**
+- **La météo**, qui se voit et qui compte.
+- **Le rangement :** ton personnage peut ranger de lui-même ce qui traîne ; aires de dépôt et casiers.
+- **Les maisons :** agrandir une maison est un vrai chantier ; on scie des planches quand on veut.
+
+À venir dans le chapitre 5 :
+
+- **La production automatique** selon les quantités à garder.
+- **Un rôle pour chaque meuble.**
+- **Une gamme d'armoires à peaux.**
+- **Des corrections de ressources :** marbre à polir, fil au métier à tisser, clous, fourrures, sel.
+- **Une barre d'estime.**
+- **Des grandes villes plus fluides.**
+- **Des plans de bâtiments tout prêts.**
+
+Reporté :
+
+- **Au chapitre 6 :** le marché et sa taxe, le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz.
+- **Au chapitre 7 :** la chasse d'apparat (meute, faucon, chasse à courre, garenne).
+- **Plus tard :** jouer à plusieurs.
+
+Après le chapitre 5 : une pause pour rendre le jeu plus solide, avant le chapitre 6.
 
 ## Chapitre 6 · La vie du village
+
+Versions : aucune pour l’instant.
 
 **État : à venir.**
 
@@ -108,10 +139,13 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **Festivals :** foire de printemps, moissons, marché d'hiver, avec étals et fanions.
 - **Étages et caves** dans les maisons.
 - **Quartiers** résidentiels, commerçants et industriels.
+- **Reportés du chapitre 5 :** le marché et sa taxe, le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz.
 - (Mariages, naissances et héritages : avancés au chapitre 5, avec les familles.)
 - **Petites animations** qui expliquent : semer, récolter, engager, produire, vendre.
 
 ## Chapitre 7 · Vers le trône
+
+Versions : aucune pour l’instant.
 
 **État : à venir.**
 
@@ -123,16 +157,20 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 - **Devenir roi demande de bâtir un château.**
 - **Gestion passive :** déléguer à un intendant, puis régner depuis son château.
 - **Embellissements de prestige** pour les meubles royaux.
+- **La chasse d'apparat**, reportée du chapitre 5 : meute, faucon, chasse à courre, garenne.
 - **Difficultés :** dettes et faillite, familles mécontentes qui partent, hiver rude, incendie, mauvaise récolte. Le jeu prévient toujours assez tôt et explique la cause.
 - **La partie continue ensuite sans fin.**
 
 ## Chapitre 8 · Plus tard
+
+Versions : aucune pour l’instant.
 
 **État : à venir.**
 
 - Lieux de prestige.
 - Petites histoires.
 - Ambiance sonore.
+- Jouer à plusieurs.
 
 ## En résumé
 
@@ -142,11 +180,11 @@ En jeu : les gens qui travaillent et les ouvriers engagés, le marchand ambulant
 | 2 | La carte | Terminé et validé |
 | 3 | L'économie de base | Terminé et validé |
 | 4 | La richesse, les rangs et la montagne | En ligne, à valider |
-| 5 | Les familles | À venir |
+| 5 | Les familles | En cours, à valider |
 | 6 | La vie du village | À venir |
 | 7 | Vers le trône | À venir |
 | 8 | Plus tard | À venir |
 
-Dans les chapitres 5 à 8, plusieurs points sont encore des propositions (noms des rangs, comportement des familles…) : ils seront décidés au début de chaque chapitre.
+Dans les chapitres 6 à 8, plusieurs points sont encore des propositions (noms des rangs, pouvoirs…) : ils seront décidés au début de chaque chapitre.
 
 [Télécharger ce résumé en PDF](Royaume-medieval-chapitres.pdf)
