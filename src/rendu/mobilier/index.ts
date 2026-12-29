@@ -12,6 +12,7 @@ import { brasero, lanterneJardin, lanterneMurale, torcheJardin } from './lumiere
 import { charrette, etal, tonneauxCaisses } from './marche';
 import { kiosque, statue } from './monuments';
 import { ardoiseChevalet, banderole, ecriteauSuspendu, pancartePiquet, pancartePoteaux, pierreGravee, plaqueBronze } from './pancartes';
+import { depot } from './depots';
 import { bucher, grenierPilotis, meuleFoin, tasPierres, tasSable } from './reserves';
 import { ruchePaille, rucheTronc, rucherPlanches } from './ruches';
 import { grandeSerre, petiteSerre } from './serres';
@@ -69,6 +70,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   poulailler,
   cuve_tanneur: cuveTanneur,
   mangeoire,
+  aire_depot: depot('aire_depot'),
   tas_pierres: tasPierres,
   tas_sable: tasSable,
   grenier_pilotis: grenierPilotis,

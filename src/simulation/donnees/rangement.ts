@@ -6,11 +6,11 @@ import type { IdCulture } from '../contrat';
  * Les contenances restent celles des fiches (`src/donnees/meubles.ts`, `mobilier.ts`) : un meuble garde plusieurs denrées, dans une seule contenance.
  */
 
-/** Où est une denrée : par terre dehors, en tas sous un toit, dans un bon meuble, au frais dans un cellier, ou dans le sac et la caravane du départ. */
-export type LieuGarde = 'dehors' | 'abri' | 'meuble' | 'frais' | 'depart';
-export const NOMS_LIEUX: Readonly<Record<LieuGarde, string>> = { dehors: 'par terre, dehors', abri: 'en tas, sous un toit', meuble: 'dans un bon meuble', frais: 'au frais, dans un cellier', depart: 'dans le sac ou la caravane du départ' };
+/** Où est une denrée : par terre dehors, en tas sous un toit, dans un bon meuble, au frais dans un cellier, dans le sac et la caravane du départ, ou dans une aire à ciel ouvert (`aire` : elle s'y garde comme en tas sous un toit). */
+export type LieuGarde = 'dehors' | 'abri' | 'meuble' | 'frais' | 'depart' | 'aire';
+export const NOMS_LIEUX: Readonly<Record<LieuGarde, string>> = { dehors: 'par terre, dehors', abri: 'en tas, sous un toit', meuble: 'dans un bon meuble', frais: 'au frais, dans un cellier', depart: 'dans le sac ou la caravane du départ', aire: 'dans une case, à ciel ouvert' };
 /** Jours où cela se garde : chaque jour en perd une part de tant. `depart` : 0, rien ne s'y perd. */
-export type Durees = Readonly<Record<Exclude<LieuGarde, 'depart'>, number>>;
+export type Durees = Readonly<Record<Exclude<LieuGarde, 'depart' | 'aire'>, number>>;
 const AN = 48;
 /** `tete` : dans l'ordre où conseiller les meubles, du plus modeste au plus grand. */
 export interface FicheRangement { durees: Durees; meubles: readonly string[] }
@@ -57,6 +57,10 @@ export const FOURNEE = { rayon: 40, min: 0.25 };
 export const TENUE: Readonly<Partial<Record<IdCulture, number>>> = { raves: 1.25, oignons: 1.5, choux: 0.75, pois: 2, herbes: 1.5, avoine: 0.75 };
 /** Meubles où tout est au frais. */
 export const AU_FRAIS: readonly string[] = ['cellier', 'cave_voutee'];
+/** Rangements sans toit : mieux que par terre, moins bien qu'un vrai meuble. */
+export const A_DECOUVERT: readonly string[] = ['aire_depot'];
+/** On marche deux fois plus loin pour une case choisie pour cette chose ; une case libre passe après un rangement fait pour elle. Multiplie la distance. */
+export const ATTRAIT_CASES = { choisie: 0.5, libre: 1.3 };
 /** Quand il gèle, le froid garde le frais : part de la perte ordinaire. */
 export const GEL_GARDE = { gel: 0.1, part: 0.25, quoi: ['poisson', 'viande', 'lait'] as readonly IdRessource[] };
 /** Un garde-manger à moins de tant de mètres du feu : le plat s'y garde tant d'heures au lieu de `PLAT_SE_GARDE`. */

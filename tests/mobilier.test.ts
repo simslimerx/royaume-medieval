@@ -150,7 +150,7 @@ describe('mise en page du texte', () => {
 describe('réserves d’extérieur', () => {
   it('gardent chacune des ressources connues, dont une utilisable dès leur niveau', () => {
     const reserves = fiches.flatMap(([id, f]) => (f.mode === 'pose' && f.capacite ? [{ id, niveau: f.niveau, ...f.capacite }] : []));
-    expect(reserves.map((r) => r.id).sort()).toEqual(['appentis_charbon', 'bucher', 'fumoir', 'grenier_pilotis', 'mangeoire', 'meule_foin', 'parc_minerai', 'tas_pierres', 'tas_sable']);
+    expect(reserves.map((r) => r.id).sort()).toEqual(['aire_depot', 'appentis_charbon', 'bucher', 'fumoir', 'grenier_pilotis', 'mangeoire', 'meule_foin', 'parc_minerai', 'tas_pierres', 'tas_sable']);
     for (const r of reserves) {
       expect(r.quantite, r.id).toBeGreaterThan(0);
       expect(new Set(r.ressources).size, r.id).toBe(r.ressources.length);

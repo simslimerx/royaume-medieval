@@ -9,14 +9,14 @@ import type { IdCulture, Stock } from './contrat';
 import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
-import { AU_FRAIS, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, TENUE } from './donnees/rangement';
+import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, TENUE } from './donnees/rangement';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
 import { nomDuBatiment, placeOuverte } from './entrepots';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
-import { accepte, capaciteDe, conteneursDe, deposer, prendre } from './stocks';
+import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
 
 /**
  * Ranger, c'est garder. Rien n'oblige à le faire : le sac et la caravane du départ tiennent tout au sec, et un tas se mange d'abord. Mais par
@@ -32,14 +32,14 @@ function sousUnToit(m: Pick<Monde, 'etat'>, p: Vec): boolean {
 export function lieuDuStock(m: Pick<Monde, 'etat'>, s: Stock): LieuGarde {
   if (s.genre === 'sol') return s.baluchon || s.charrette ? 'depart' : sousUnToit(m, s) ? 'abri' : 'dehors';
   const type = typeDe(m, s);
-  return type === CARAVANE.id ? 'depart' : type && AU_FRAIS.includes(type) ? 'frais' : 'meuble';
+  return type === CARAVANE.id ? 'depart' : type && AU_FRAIS.includes(type) ? 'frais' : type && A_DECOUVERT.includes(type) ? 'aire' : 'meuble';
 }
 /** Jours où cette denrée se garde là ; l'infini si rien ne s'y perd. Le frais, lui, se perd même dans le sac du départ. */
 export function dureeDe(r: IdRessource, lieu: LieuGarde, type?: string): number {
   const f = RANGEMENT[r];
   if (!f) return Infinity;
   if (lieu === 'depart') return GEL_GARDE.quoi.includes(r) ? f.durees.abri : Infinity;
-  return (type && SALE[type]?.[r]) || f.durees[lieu];
+  return (type && SALE[type]?.[r]) || f.durees[lieu === 'aire' ? 'abri' : lieu];
 }
 /** De quoi est faite cette réserve commune : pour chaque culture, sa part et sa tenue. */
 function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue: number }[] {
@@ -82,13 +82,17 @@ export function conserver(m: Monde): void {
 }
 /** Où porter une denrée : la réserve la plus proche, mais on marche un peu plus pour un meuble où elle se garde mieux. Multiplie la distance. Réglage éteint : 1. */
 export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: IdRessource): number {
+  // Une case choisie pour cela l'attend ; une case libre passe après un vrai rangement.
+  const k = conteneursDe(m.etat).get(s.id);
+  const cases = k && casesDe(m.etat, k);
+  const gout = !cases ? 1 : cases.choix.includes(r) ? ATTRAIT_CASES.choisie : ATTRAIT_CASES.libre;
   const f = m.sim.cuisine && RANGEMENT[r];
-  if (!f) return RANGEMENTS_MINERAUX[typeDe(m, s) ?? ''] ?? 1;
+  if (!f) return gout * (RANGEMENTS_MINERAUX[typeDe(m, s) ?? ''] ?? 1);
   // Le séchoir n'est que pour les herbes, et le fumoir demande du feu : on ne les remplit pas en rangeant.
   if (FOURNEES[typeDe(m, s) ?? '']) return Infinity;
   const lieu = lieuDuStock(m, s);
   const j = lieu === 'depart' ? f.durees.abri : dureeDe(r, lieu, typeDe(m, s));
-  return Math.max(0.4, Math.min(3, f.durees.meuble / j));
+  return gout * Math.max(0.4, Math.min(3, f.durees.meuble / j));
 }
 /** Heures où ce plat se garde : plus longtemps s'il y a un garde-manger à côté du feu. */
 export const heuresDuPlat = (m: Monde, p: Vec): number =>
@@ -332,7 +336,7 @@ export interface LigneRangement {
   ressource: IdRessource;
   meubles: readonly { type: string; nom: string; niveau: number; place: number; jours: number; garde: string }[];
   /** Jours par lieu, et en clair. */
-  durees: Readonly<Record<Exclude<LieuGarde, 'depart'>, { jours: number; garde: string }>>;
+  durees: Readonly<Record<Exclude<LieuGarde, 'depart' | 'aire'>, { jours: number; garde: string }>>;
 }
 /** Quoi se range où, et pour combien de temps : la table entière, cultures comprises. */
 export function tableRangement(): LigneRangement[] {

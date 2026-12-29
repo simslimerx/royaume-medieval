@@ -76,6 +76,8 @@ export interface CapaciteReserve {
   quantite: number;
   ressources: readonly IdRessource[];
   groupes?: readonly GroupeRessource[];
+  /** Partagé en tant de cases, une seule sorte dans chacune, au choix du joueur (`src/simulation/cases.ts`). Absent : tout se mêle. */
+  cases?: number;
 }
 
 export interface Eclairage {

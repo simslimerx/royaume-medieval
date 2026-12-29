@@ -55,7 +55,7 @@ describe('le verbe suit la nature de l’ouvrage', () => {
       Tailler: 'souche buche billot buste pierre_gravee',
       Peindre: 'portrait',
       Monter: 'etal meule_foin meule_charbon meule_briques',
-      Aménager: 'route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai',
+      Aménager: 'route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai aire_depot',
       Bâtir: 'foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee cloture_piquets muret_pierre palissade cloture_tressee grille_fer fontaine kiosque horloge_publique petite_serre grande_serre fumoir hutte_branches bucher bas_fourneau four_fondeur appentis_charbon poulailler grenier_pilotis rucher_planches',
       Fabriquer:
         'paillasse lit_bois coffre etagere table_bois chaise bougie lanterne tapis tonneau banc baquet lit_planches lit_sculpte panier armoire treteaux table_ciree tabouret banc_coussins tablette ecritoire bureau_simple comptoir seau bassine baignoire_bois torche chandelier ' +

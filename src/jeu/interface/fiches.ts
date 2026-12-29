@@ -22,7 +22,7 @@ import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { ficheSac } from './sac';
-import { lieuTouche, lignesQuantites } from './entrepots';
+import { lieuTouche, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
 import { ficheRoche } from './mine';
@@ -366,7 +366,7 @@ function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
   return {
     titre: nom, ...(s.capacite && { avance: { texte: `${Math.floor(s.occupe)} sur ${s.capacite}`, part: s.occupe / s.capacite } }),
     infos: vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
-    lignes: [...(s.objetId === undefined ? [] : lignesFournee(etat, s.objetId)), ...lignesQuantites(lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
+    lignes: [...(s.objetId === undefined ? [] : [...lignesFournee(etat, s.objetId), ...lignesCases(etat, s.objetId, lieuTouche(etat, { stockId: s.id }, lieuDuStockId))]), ...lignesQuantites(lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
   };
 }
 /** Un meuble ou un objet bâti : ce qu'il permet. Null s'il ne sert à rien de plus : on va alors à côté. */

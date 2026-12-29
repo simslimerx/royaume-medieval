@@ -57,7 +57,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
     hutte_branches: libre('Hutte de branches', 1),
-    tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
+    aire_depot: libre('Aire de dépôt', 1), tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
     panneau: libre('Panneau', 3), meule_foin: libre('Meule de foin', 3), pancarte_piquet: libre('Pancarte sur piquet', 3),
     epouvantail: libre('Épouvantail', 4), babillard: libre('Babillard', 4), meule_affuter: libre('Meule à affûter', 4),
     torche_jardin: libre('Torche de jardin', 5), banc_jardin: libre('Banc de jardin', 5), puits: libre('Puits', 5),

@@ -62,7 +62,7 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
 /** Les réserves du catalogue, avec leur article. */
 export const RESERVES_ARTICLE: Readonly<Record<string, string>> = {
   sacs_grain: 'des sacs de grain', jarre: 'une jarre', caisse: 'une caisse', huche_pain: 'une huche à pain', saloir: 'un saloir', ratelier_outils: 'un râtelier à outils', garde_manger: 'un garde-manger',
-  casier_vin: 'un casier à vin', coffre_grain: 'une maie à grain', cellier: 'un rayonnage de cellier', armoire_etoffes: 'une armoire à étoffes', bucher: 'un bûcher', meule_foin: 'une meule de foin',
+  casier_vin: 'un casier à vin', coffre_grain: 'une maie à grain', cellier: 'un rayonnage de cellier', armoire_etoffes: 'une armoire à étoffes', bucher: 'un bûcher', aire_depot: 'une aire de dépôt', meule_foin: 'une meule de foin',
   mangeoire: 'une mangeoire', ratelier_foin: 'un râtelier à foin', tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
   sechoir_herbes: 'un séchoir à herbes', crochets_cheminee: 'des crochets de cheminée', cave_voutee: 'une cave voûtée', fumoir: 'un fumoir',
   parc_minerai: 'un parc à minerai', appentis_charbon: 'un appentis à charbon', ratelier_barres: 'un râtelier à barres', ecrin_gemmes: 'un écrin à gemmes',

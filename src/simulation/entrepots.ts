@@ -21,7 +21,8 @@ import { MINUTES_JOUR, type Monde, RIEN, entrees, memoire, nouvelId, quantite, t
 import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
-import { type Conteneur, capaciteDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, stockDe, stocksAvec, tientDansLeSac } from './stocks';
+import { repartirCases } from './cases';
+import { type Conteneur, capaciteDe, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, stockDe, stocksAvec, tientDansLeSac } from './stocks';
 import { tasAtteignable } from './tas';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, estInaccessible } from './travaux';
@@ -124,22 +125,23 @@ const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReturnType<typeof regleesDe> =
   return dernieres.r;
 };
 /** Par meuble : `promis`, la place qui attend chaque quantité, et `tout`, leur somme. `marge` : ce qui tient encore sous chaque « au plus ». */
-interface Parts { meubles: ReadonlyMap<string, { promis: ReadonlyMap<IdRessource, number>; tout: number }>; marge: ReadonlyMap<IdRessource, number> }
+interface Parts { meubles: ReadonlyMap<string, { promis: ReadonlyMap<IdRessource, number>; tout: number; /** Un rangement à cases : la place que les autres quantités y ôtent à celle-ci. */ autres?: (r: IdRessource) => number }>; marge: ReadonlyMap<IdRessource, number> }
 /** Le dernier partage de chaque entrepôt, et ce dont il venait : tant qu'aucun de SES meubles n'a changé, il vaut toujours. */
-const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; /** Où ils sont dans la liste : le même objet au même rang, rien n'a changé. */ rangs: readonly number[]; parts: Parts; liste: unknown; version: number }>();
-let dernier: { e: Entrepot; l: LieuDeRangement; fours: unknown; liste: unknown; version: number; parts: Parts } | null = null;
+const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; cases: unknown; stocks: readonly (Stock | undefined)[]; /** Où ils sont dans la liste : le même objet au même rang, rien n'a changé. */ rangs: readonly number[]; parts: Parts; liste: unknown; version: number }>();
+let dernier: { e: Entrepot; l: LieuDeRangement; fours: unknown; cases: unknown; liste: unknown; version: number; parts: Parts } | null = null;
 function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
   const fours = m.etat.simulation?.fours;
+  const cases = m.etat.simulation?.cases;
   // Souvent le même que la fois d'avant.
-  if (dernier?.e === e && dernier.l === l && dernier.fours === fours && dernier.liste === m.sim.stocks && dernier.version === version(m.sim.stocks)) return dernier.parts;
-  const parts = partagerDe(m, l, e, fours);
-  dernier = { e, l, fours, liste: m.sim.stocks, version: version(m.sim.stocks), parts };
+  if (dernier?.e === e && dernier.l === l && dernier.fours === fours && dernier.cases === cases && dernier.liste === m.sim.stocks && dernier.version === version(m.sim.stocks)) return dernier.parts;
+  const parts = partagerDe(m, l, e, fours, cases);
+  dernier = { e, l, fours, cases, liste: m.sim.stocks, version: version(m.sim.stocks), parts };
   return parts;
 }
-function partagerDe(m: Monde, l: LieuDeRangement, e: Entrepot, fours: unknown): Parts {
+function partagerDe(m: Monde, l: LieuDeRangement, e: Entrepot, fours: unknown, cases: unknown): Parts {
   const vu = partages.get(e);
   const v = version(m.sim.stocks);
-  const pareil = !!vu && vu.l === l && vu.fours === fours;
+  const pareil = !!vu && vu.l === l && vu.fours === fours && vu.cases === cases;
   if (pareil && vu.liste === m.sim.stocks && vu.version === v) return vu.parts;
   if (pareil && vu.stocks.every((s, i) => s !== undefined && s === m.sim.stocks[vu.rangs[i]!])) {
     [vu.liste, vu.version] = [m.sim.stocks, v];
@@ -147,13 +149,23 @@ function partagerDe(m: Monde, l: LieuDeRangement, e: Entrepot, fours: unknown): 
   }
   const stocks = l.meubles.map((k) => stockDe(m, k.id));
   const manques = gardes(e).map(([x, n]) => [x, n - enStock(m, l, x)] as const).filter(([, n]) => n > RIEN);
-  const mis = repartir(manques.map(([, n]) => n), stocks.map((x, j) => (x ? Math.max(0, contenance(l.meubles[j]!) - total(x.contenu)) : 0)), (i, j) => !!stocks[j] && contenancePour(m.etat, stocks[j]!, manques[i]![0]) !== null);
+  const places = l.meubles.flatMap((k, j) => (stocks[j] ? placesDe(m, k, stocks[j]!.contenu).map((p) => ({ ...p, j })) : []));
+  const mis = repartir(manques.map(([, n]) => n), places.map((p) => p.libre), (i, p) => places[p]!.accepte(manques[i]![0]));
+  const misLa = (i: number, j: number): number => places.reduce((n, p, x) => n + (p.j === j ? mis[i]![x]! : 0), 0);
+  /** Une case qui attend autre chose n'est plus à prendre ; ailleurs, seulement la part promise. */
+  const otee = (j: number, r: IdRessource): number => places.reduce((n, p, x) => n + (p.j === j && p.accepte(r) && manques.some(([y], i) => y !== r && mis[i]![x]! > RIEN) ? p.libre : 0), 0);
   const parts: Parts = {
-    meubles: new Map(l.meubles.map((k, j) => { const promis = new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : []))); return [k.id, { promis, tout: [...promis.values()].reduce((n, q) => n + q, 0) }] as const; })),
+    meubles: new Map(l.meubles.map((k, j) => { const promis = new Map(manques.flatMap(([x], i) => (misLa(i, j) > RIEN ? [[x, misLa(i, j)] as const] : []))); return [k.id, { promis, tout: [...promis.values()].reduce((n, q) => n + q, 0), ...(casesDe(m.etat, k) && promis.size > 0 && { autres: (r: IdRessource) => otee(j, r) }) }] as const; })),
     marge: new Map((Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([x, { max }]) => (max === undefined ? [] : [[x, Math.max(0, max - enStock(m, l, x))] as const]))),
   };
-  partages.set(e, { l, fours, stocks, rangs: stocks.map((s) => (s ? m.sim.stocks.indexOf(s) : -1)), parts, liste: m.sim.stocks, version: v });
+  partages.set(e, { l, fours, cases, stocks, rangs: stocks.map((s) => (s ? m.sim.stocks.indexOf(s) : -1)), parts, liste: m.sim.stocks, version: v });
   return parts;
+}
+/** Les places de ce meuble : une seule, ou une par case. `libre` : ce qui y tient encore. */
+function placesDe(m: Pick<Monde, 'etat' | 'sim'>, k: Conteneur, contenu: Stock['contenu']): { libre: number; accepte: (r: IdRessource) => boolean }[] {
+  const x = casesDe(m.etat, k);
+  if (!x) return [{ libre: Math.max(0, contenance(k) - total(contenu)), accepte: (r) => accepteLa(m, k, r) }];
+  return repartirCases(contenu, x.choix, x.par).cases.map((c) => ({ libre: x.par - c.quantite, accepte: (r) => accepteLa(m, k, r) && (c.choix === null ? c.ressource === null || c.ressource === r : c.choix === r) }));
 }
 /** Ce que ce meuble contient, plein à ras bord. */
 const contenance = (k: Conteneur): number => capaciteDe(k.type)!.quantite;
@@ -165,14 +177,15 @@ export function placeReglee(m: Monde, s: Stock, r: IdRessource, place: number): 
   const { meubles, marge } = partager(m, ici.l, ici.e);
   // La place des AUTRES quantités : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus.
   const x = meubles.get(s.id);
-  return Math.max(0, Math.min(place - (x?.tout ? x.tout - (x.promis.get(r) ?? 0) : 0), marge.get(r) ?? Infinity));
+  return Math.max(0, Math.min(place - (x?.autres ? x.autres(r) : x?.tout ? x.tout - (x.promis.get(r) ?? 0) : 0), marge.get(r) ?? Infinity));
 }
 /** Place libre pour cette ressource, réglages compris. */
 export const placeOuverte = (m: Monde, s: Stock, r: IdRessource): number => placeReglee(m, s, r, placePour(m.etat, s, r));
 /** Combien on peut demander de garder au plus : ce que les meubles du lieu contiennent, une fois servies les autres quantités. */
 export function gardeAuPlus(m: Pick<Monde, 'etat' | 'sim'>, l: LieuDeRangement, r: IdRessource, autres: readonly (readonly [IdRessource, number])[]): number {
   const tous = [...autres.filter(([x]) => x !== r), [r, l.meubles.reduce((n, k) => n + contenance(k), 0)] as const];
-  const mis = repartir(tous.map(([, n]) => n), l.meubles.map(contenance), (i, j) => accepteLa(m, l.meubles[j]!, tous[i]![0]));
+  const places = l.meubles.flatMap((k) => placesDe(m, k, {}));
+  const mis = repartir(tous.map(([, n]) => n), places.map((p) => p.libre), (i, j) => places[j]!.accepte(tous[i]![0]));
   return Math.floor(mis.at(-1)!.reduce((n, x) => n + x, 0) + 1e-6);
 }
 const accepteLa = (m: Pick<Monde, 'etat' | 'sim'>, k: Conteneur, r: IdRessource): boolean => { const s = stockDe(m, k.id); return !!s && contenancePour(m.etat, s, r) !== null; };

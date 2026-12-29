@@ -32,7 +32,7 @@ const PARTICULIERS: ReadonlyMap<string, ActionOuvrage> = new Map(([
   ['tailler', liste('souche buche billot buste pierre_gravee')],
   ['peindre', liste('portrait')],
   ['monter', liste('etal meule_foin meule_charbon meule_briques')],
-  ['amenager', liste('route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai')],
+  ['amenager', liste('route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai aire_depot')],
   ['poser', liste('statue lampadaire rocher')],
 ] as const).flatMap(([action, ids]) => ids.map((id) => [id, action] as const)));
 
@@ -57,7 +57,7 @@ export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>)
 }
 
 /** Noms féminins, par leur premier mot. Un essai vérifie que chaque chose du jeu a le sien, ici ou parmi les masculins de l'essai. */
-const FEMININS: ReadonlySet<string> = new Set(('aiguière ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
+const FEMININS: ReadonlySet<string> = new Set(('aiguière aire ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
   'coutellerie cruche cuisine cuisinière cuve enclume enseigne étagère fontaine fougère galerie grande grille guirlande haie halle harpe horloge huche hutte jarre lampe lanterne maie maison mangeoire meule montagne nef palissade ' +
   'paillasse pancarte peau petite pierre plante plaque route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
 const PLURIELS: ReadonlySet<string> = new Set('coquelicots crochets fanions herbes marguerites pichets poteaux roseaux roses sacs tonneaux tournesols tulipes'.split(' '));

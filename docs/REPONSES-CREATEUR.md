@@ -414,3 +414,16 @@ Choix faits en construisant, à changer s'il le souhaite :
 - Décochée, il ne range plus rien de lui-même ; le bouton « Tout ranger » marche toujours.
 - Sans rangement pour une chose, il ne fait rien : l'alerte dit déjà lequel poser (« Pas de réserve pour le bois : pose un bûcher. »).
 - Il ne remplit toujours pas les quantités à garder de lui-même en puisant dans un autre rangement ; mais ce qu'il ramasse par terre va d'abord là où il en manque.
+
+### Rangements à cases (29 décembre), à confirmer
+
+Demande du créateur : un rangement de dix cases dehors, dont on décide le contenu, que tout le monde peut faire dès le début ; puis des versions améliorées, et des casiers pour l'intérieur.
+
+Choix faits en construisant l'aire de dépôt, à confirmer :
+
+- Dix bûches et une journée d'ouvrage, sans métier. Dix cases de 20, soit 200 en tout.
+- Chaque case se règle sur une sorte, ou reste « Libre » : elle prend alors la première chose qu'on y apporte, et la garde tant qu'il en reste. Rien de liquide (lait, bière, vin).
+- Changer une case qui contient autre chose : ce qui n'y tient plus est posé en tas juste à côté.
+- À ciel ouvert : les vivres et la paille s'y perdent moins vite que par terre, plus vite que dans un vrai meuble (le taux d'un tas sous un toit).
+- Un rangement fait pour une chose (bûcher, meule…) passe avant une case libre ; une case choisie pour cette chose passe avant lui.
+- Les cases se choisissent en haut de l'écran « Quantités à garder » : les cases disent quoi va où, les quantités disent combien en garder.

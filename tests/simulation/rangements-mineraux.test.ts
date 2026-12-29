@@ -56,7 +56,7 @@ it('la caisse ne prend les barres que fours allumés ; éteints, ni conseil ni �
   expect(place(c, 'caisse', 'charbon')).toBe(20);
   const dire = (x: EtatJeu, r: IdRessource): string => phraseSansPlace(x, x.simulation!.stocks, r);
   expect([minerauxRanges(e), minerauxRanges(fours(e))]).toEqual([false, true]);
-  expect(dire(e, 'fer')).toBe('Aucune réserve ne sait garder le fer pour le moment.');
+  expect(dire(e, 'fer')).toBe('Pas de réserve pour le fer : pose une aire de dépôt.');
   expect(dire(e, 'charbon')).toBe('Pas de réserve pour le charbon : pose une caisse.');
   expect((['minerai_fer', 'charbon', 'fer', 'diamant'] as const).map((r) => dire(fours(e), r).split(' : ')[1])).toEqual(['pose un parc à minerai.', 'pose un appentis à charbon.', 'pose un râtelier à barres.', 'pose un écrin à gemmes.']);
   for (let j = 0; j < 40; j++) for (const x of meublesDuMarchand(ouvrir(ok(M.reglerJour(e, j)).etat))) expect(Object.keys(RANGEMENTS_MINERAUX)).not.toContain(x.type);

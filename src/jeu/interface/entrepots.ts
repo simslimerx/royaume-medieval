@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../contrat';
 import type { LigneFiche } from './fiches';
-import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, lireEntrepots } from './lectures';
+import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, lireCases, lireEntrepots } from './lectures';
 
 /** Les quantités à garder, côté écran : les crans des boutons, les mots, et la ligne du petit menu. Sans DOM ; la page est `royaume/entrepots.ts`. */
 
@@ -26,6 +26,13 @@ export const direLigne = (l: Pick<LigneEntrepot, 'quantite' | 'garder' | 'max'>,
 export function lieuTouche(etat: EtatJeu, c: { maisonId: string } | { stockId: string }, lieuDe: (etat: EtatJeu, stockId: string) => { cle: string } | undefined): VueEntrepot | undefined {
   const cle = 'maisonId' in c ? `maison/${c.maisonId}` : lieuDe(etat, c.stockId)?.cle;
   return cle === undefined ? undefined : lireEntrepots(etat).find((l) => l.cle === cle);
+}
+/** « Choisir les cases », pour un rangement qui en a : la même page, dont la grille est en haut. */
+export function lignesCases(etat: EtatJeu, objetId: string, v: VueEntrepot | undefined): LigneFiche[] {
+  const cases = lireCases(etat, objetId)?.cases;
+  if (!v || !cases) return [];
+  const n = cases.filter((c) => c.choix).length;
+  return [{ id: 'cases', nom: cases.length > 1 ? 'Choisir les cases' : 'Choisir ce qu’on y met', bouton: 'Choisir', detail: n ? `${n} case${n > 1 ? 's' : ''} sur ${cases.length} : tu as dit quoi y mettre.` : 'Tout est libre : dis ce que tu veux dans chaque case.', court: `${n} sur ${cases.length}`, sorte: 'proposee', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: v.cle } } }];
 }
 /** « Quantités à garder », dans le petit menu d'Agir. Vide : on ne range rien là. */
 export function lignesQuantites(v: VueEntrepot | undefined): LigneFiche[] {

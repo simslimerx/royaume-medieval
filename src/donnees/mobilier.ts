@@ -1,4 +1,5 @@
 import type { CategorieExterieur, ExterieurPose, ExterieurTrace } from './exterieur';
+import { RESSOURCES_DE_CASE } from './cases';
 import type { CapaciteReserve } from './meubles';
 
 /**
@@ -532,6 +533,20 @@ export const MOBILIER = {
     seul: true,
     modeles: [{ nom: 'Chevalet à droite' }, { nom: 'Chevalet à gauche' }],
     notice: 'Quatre peaux et un peu d’écorce y trempent quatre jours et deviennent du cuir. À poser à moins de 40 m d’un puits ou d’une rive, et à 12 m des maisons : cela sent fort.',
+  },
+  aire_depot: {
+    nom: 'Aire de dépôt',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 2.8,
+    l: 5.6,
+    h: 3.2,
+    seul: true,
+    hauteur: 0.6,
+    modeles: [{ nom: 'Lattes et piquets' }, { nom: 'Perches et piquets ronds' }],
+    capacite: { quantite: 200, cases: 10, ressources: RESSOURCES_DE_CASE },
+    notice: 'Dix cases à ciel ouvert, une seule sorte dans chacune : tu choisis laquelle, ou tu les laisses libres. Sans toit, les vivres et la paille s’y perdent moins vite que par terre, mais plus vite que dans un vrai meuble.',
   },
   tas_pierres: {
     nom: 'Tas de pierres',

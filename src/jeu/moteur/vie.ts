@@ -34,7 +34,7 @@ const CADENCE = { chantiers: 400, champs: 300, pres: 600 } as const;
 export const cranDe = (v: number, n = CRANS): number => (v <= 0.0005 ? 0 : v >= 0.9995 ? 1 : Math.max(1, Math.min(n - 1, Math.round(v * n))) / n);
 
 /** Rangements dont le dessin sait montrer le chantier, comme les ateliers. */
-const BATIS_A_VUE: ReadonlySet<string> = new Set([...Object.keys(ETATS_ATELIERS), 'parc_minerai', 'appentis_charbon']);
+const BATIS_A_VUE: ReadonlySet<string> = new Set([...Object.keys(ETATS_ATELIERS), 'parc_minerai', 'appentis_charbon', 'aire_depot']);
 /** Part de la cuisson où le métal coule dans la rigole : la fin. */
 const COULEE = 0.88;
 /** Ce que l'on voit d'un atelier, d'après sa vue dans les règles. */

@@ -1,0 +1,8 @@
+import { type IdRessource, RESSOURCES } from './ressources';
+
+/** Les rangements à cases : dans chaque case, une seule sorte, choisie par le joueur ou laissée libre. Aucune logique ici ; leur contenance est dans leur fiche (`capacite.cases`). */
+
+/** Ce qui coule ne se met pas en tas. */
+const LIQUIDES: readonly IdRessource[] = ['lait', 'biere', 'vin'];
+/** Tout ce qu'une case peut garder. */
+export const RESSOURCES_DE_CASE: readonly IdRessource[] = (Object.keys(RESSOURCES) as IdRessource[]).filter((r) => !LIQUIDES.includes(r));
