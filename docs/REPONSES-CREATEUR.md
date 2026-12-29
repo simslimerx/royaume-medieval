@@ -684,3 +684,4 @@ Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix j
 - **L'âge** : le personnage seul ne vieillit pas au-delà de 35 ans ; son âge repart quand il se marie ou adopte. Confirmé.
 - **La perche à peaux** reste au niveau 3.
 - **Une pièce enlevée puis rebâtie ailleurs** dans la même maison coûte bien moins cher qu'elle ne devrait : à corriger pendant la pause de solidité, pas avant.
+- **Les plans de bâtiments tout prêts** : abandonnés. Rien n'en sera ajouté au jeu.

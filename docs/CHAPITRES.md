@@ -116,7 +116,6 @@ En jeu :
 - **Des corrections de ressources :** marbre à polir, fil au métier à tisser, clous, fourrures, sel.
 - **Une barre d'estime.**
 - **Des grandes villes plus fluides.**
-- **Des plans de bâtiments tout prêts.**
 
 Reporté :
 
