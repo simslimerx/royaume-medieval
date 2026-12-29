@@ -212,7 +212,7 @@
 .champ-triche, .nombre-triche { height: 44px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: inherit; font-size: 16px; }
 .champ-triche { width: 100%; }
 .nombre-triche { width: 74px; min-width: 0; }
-.liste-triche { max-height: 214px; margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.liste-triche { max-height: 214px; margin-top: 6px; overflow-y: auto; }
 .puces-triche { display: flex; flex-wrap: wrap; gap: 6px; }
 .puce-triche { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
 .puce-triche .image-res { width: 26px; height: 26px; }
