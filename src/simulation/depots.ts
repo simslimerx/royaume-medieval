@@ -39,7 +39,7 @@ export function vueCases(m: Pick<Monde, 'etat' | 'sim'>, objetId: string): VueCa
 export function choixDeCase(m: Monde): IdRessource[] {
   const mineraux = !!(m.sim.fours ?? m.sim.montagne?.filons);
   const la = (r: IdRessource): number => enTout(m, r) + m.sim.personnes.reduce((n: number, p: Personne) => n + quantite(p.porte, r), 0);
-  const vues = RESSOURCES_DE_CASE.map((r) => ({ r, q: la(r) })).filter(({ r, q }) => q > 0 || (RESSOURCES[r].attend ? mineraux && r !== 'fourrures' : !/mithril|runite/.test(r) || !!m.sim.legendes));
+  const vues = RESSOURCES_DE_CASE.map((r) => ({ r, q: la(r) })).filter(({ r, q }) => q > 0 || (RESSOURCES[r].attend ? mineraux : !/mithril|runite/.test(r) || !!m.sim.legendes));
   return [...vues.filter((x) => x.q >= 1).sort((a, b) => b.q - a.q), ...vues.filter((x) => x.q < 1)].map((x) => x.r);
 }
 /** « Ici, de la paille. » Null : libre, la première chose apportée y va. Ce qui ne tient plus dans les cases se retrouve en tas, juste à côté. */

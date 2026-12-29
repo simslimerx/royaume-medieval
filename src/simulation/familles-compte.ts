@@ -19,8 +19,9 @@ import { type AnneeFamille, ANNEE_VIDE, type CauseDepart, type CompteFamille, ty
 import { ageDe } from './familles-vie';
 import { estFait } from './bati';
 import { type Taux, avancerColere, leverImpots, lireTable, preavis, tauxLeves } from './impots';
+import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, noter } from './monde';
-import { deposer, placePour, poserASol } from './stocks';
+import { conteneursDe, deposer, placePour, poserASol } from './stocks';
 
 /**
  * Le compte d'une famille installée (chapitre 5, lots A3 à A5) : ce qu'elle produit, mange, met de côté, porte chez le joueur, et ce qu'elle en pense. Tout s'y compte en
@@ -233,7 +234,10 @@ function livrer(m: Monde, f: Famille, r: IdRessource, n: number): void {
   const ou = f.chemins?.['chezToi']?.at(-1) ?? m.sim.personnes.find((p) => p.id === 'joueur') ?? f.sortie;
   noter(m, 'achete', r, n);
   let reste = n;
-  const reserves = m.sim.stocks.filter((s) => s.genre === 'reserve' || s.baluchon).map((s) => ({ s, d: Math.hypot(s.x - ou.x, s.y - ou.y) })).filter((x) => x.d < 40).sort((x, y) => x.d - y.d || (x.s.id < y.s.id ? -1 : 1));
+  // Pas dans les coffres d'une maison à toi où vit une famille.
+  const prises = maisonsPrises(m.etat);
+  const chez = conteneursDe(m.etat);
+  const reserves = m.sim.stocks.filter((s) => (s.genre === 'reserve' && !prises.has(chez.get(s.id)?.maisonId ?? '')) || s.baluchon).map((s) => ({ s, d: Math.hypot(s.x - ou.x, s.y - ou.y) })).filter((x) => x.d < 40).sort((x, y) => x.d - y.d || (x.s.id < y.s.id ? -1 : 1));
   for (const { s } of reserves) {
     const q = Math.min(reste, Math.floor(placePour(m.etat, s, r) + 1e-9));
     if (q > 0) { deposer(m, s, r, q); reste -= q; }

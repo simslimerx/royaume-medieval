@@ -112,8 +112,8 @@ describe('l’aire de dépôt', () => {
     const l = ficheDe(e, { exterieurId: id })!.lignes.find((x) => x.id === 'cases')!;
     expect(l).toMatchObject({ nom: 'Choisir les cases', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: `objet/${id}` } } });
     const choix = S.lireChoixDeCase(e);
-    for (const r of ['bois', 'planches', 'pierre', 'paille', 'argile', 'legumes'] as const) expect(choix).toContain(r);
-    for (const r of ['lait', 'fourrures', 'mithril'] as const) expect(choix as string[]).not.toContain(r);
+    for (const r of ['fourrures', 'bois', 'planches', 'pierre', 'paille', 'argile', 'legumes'] as const) expect(choix).toContain(r);
+    for (const r of ['lait', 'mithril'] as const) expect(choix as string[]).not.toContain(r);
     expect(S.lireChoixDeCase(donner(e, 'argile', 30, p(20, 20)))[0]).toBe('argile');
   });
 });

@@ -26,7 +26,8 @@ export function utiliteDehors(id: string): string {
   const abri = Object.hasOwn(ABRIS, id) ? 'On y dort à l’abri, avant d’avoir une maison.' : '';
   const f = ficheMobilier(id);
   const c = f && 'capacite' in f ? f.capacite : undefined;
-  const garde = c && 'ressources' in c ? `Met à l’abri : ${c.ressources.map((r) => RESSOURCES[r].nom.toLowerCase()).join(', ')}.` : '';
+  // Un dépôt à cases garde de tout : sa notice le dit mieux qu'une liste entière.
+  const garde = c && 'ressources' in c && !c.cases ? `Met à l’abri : ${c.ressources.map((r) => RESSOURCES[r].nom.toLowerCase()).join(', ')}.` : '';
   const e = ficheExterieur(id);
   return [dit, abri, garde, enclot(id), e ? FAMILLES_DEHORS[e.categorie] : ''].filter(Boolean).join(' ');
 }

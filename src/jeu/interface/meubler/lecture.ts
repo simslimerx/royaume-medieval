@@ -73,6 +73,8 @@ function lireRangement(etat: EtatJeu, type: string): LectureMeuble['rangement'] 
   const l = ressourcesDe(etat, type);
   if (!c || !l.length) return { phrase: 'On n’y range rien.', lignes: [] };
   if (l.length === 1) return { phrase: '', lignes: [{ ressource: l[0]!, texte: quantiteEnClair(l[0]!, c.quantite) }] };
+  // Des cases : une seule sorte dans chacune.
+  if (c.cases) return { phrase: c.cases === 1 ? `Une case de ${nombre(c.quantite)}, d’une seule sorte à la fois :` : `${nombre(c.cases)} cases de ${nombre(c.quantite / c.cases)}, une seule sorte par case :`, lignes: l.map((r) => ({ ressource: r, texte: RESSOURCES[r].compte[1] })) };
   return { phrase: `${nombre(c.quantite)} en tout, au choix ou mélangés :`, lignes: l.map((r) => ({ ressource: r, texte: RESSOURCES[r].compte[1] })) };
 }
 
