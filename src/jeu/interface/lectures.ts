@@ -146,6 +146,9 @@ export const reglerSalaire = sure('reglerSalaire', S.reglerSalaire, REFUS);
 export const renvoyer = sure('renvoyer', S.renvoyer, REFUS);
 export const donnerConsignes = sure('donnerConsignes', S.donnerConsignes, REFUS);
 export const reglerAutonomie = sure('reglerAutonomie', S.reglerAutonomie, REFUS);
+export const reglerFabrication = sure('reglerFabrication', S.reglerFabrication, REFUS);
+/** Cette personne fabrique-t-elle d'elle-même ce qui manque aux entrepôts ? */
+export const veutFabriquer = (etat: Parameters<typeof S.lireEntrepots>[0], id: string): boolean => { const s = etat.simulation; const p = s?.personnes.find((x) => x.id === id); return !!s && !!p && S.veutFabriquer(s, p); };
 export const reglerRangementAuto = sure('reglerRangementAuto', S.reglerRangementAuto, REFUS);
 export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
 export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);

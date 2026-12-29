@@ -205,6 +205,11 @@ function partageDe(m: Monde, outil: IdOutil, jusqua: number): Partage['l'] {
   }
   return e.l;
 }
+/** Il n'y a plus un seul outil pour ce geste ; null : on en a, même si quelqu'un le tient. */
+export function plusUnOutil(m: Monde, genre: GenreTravail): string | null {
+  const g = outilDuTravail(m, { cle: '-', genre });
+  return g?.requis && !de(m, g.outil).length ? `Il te faut ${un(g.outil)}, et tu n’en as plus : ${conseilTailler(m, g.outil)}` : null;
+}
 /** Pourquoi on ne peut pas s'y mettre faute d'outil ; null : on le peut. `sauf` : la personne qui demande. */
 export function raisonOutil(m: Monde, t: Travail, sauf?: string): string | null {
   const g = outilDuTravail(m, t);

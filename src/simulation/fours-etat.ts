@@ -23,6 +23,8 @@ export interface Fournee {
   readonly main?: number;
   /** Fournées encore voulues après celle-ci. */
   readonly encore?: number;
+  /** Lancée d'elle-même, parce qu'il en manque à un entrepôt (`production.ts`). Absente : voulue par le joueur, ou par l'homme du métier. */
+  readonly auto?: true;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
@@ -52,7 +54,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }),
       }];
     }),
     ...(arretees.length && { arretes: arretees }),

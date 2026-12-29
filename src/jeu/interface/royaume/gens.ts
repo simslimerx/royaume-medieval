@@ -1,6 +1,7 @@
-import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, reglerAutonomie, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
+import { caseAFabriquer } from '../carteFile';
 import type { Habitant } from './donnees';
 import { type Candidat, type Ouvrier, type Panneau, type VueGens, direTravaux, lireGens } from './donnees-gens';
 import type { Outils, Rubrique, SujetGens } from './outils';
@@ -109,6 +110,7 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
       h('h3', '', 'Ajouter'), h('div', 'puces-r', ...BOUQUETS.filter((b) => !e.liste.some((c) => direTravaux(c.travaux) === direTravaux(b.travaux))).map((b) => bout(`plus/${b.id}`, 'puce-r', b.nom, () => ajouter(b.travaux)))),
       h('details', 'precis-r', h('summary', '', 'Un travail précis'), h('div', 'puces-r', ...TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))))),
       segments('autonome', 'Quand rien de cela n’est à faire', [[true, 'Il aide ailleurs'], [false, 'Il se repose']], e.autonome, (a) => { e.autonome = a; }),
+      caseAFabriquer(`fabriquer/${x.id}`, x.fabrique, (oui) => void o.agir((s) => reglerFabrication(s, x.id, oui), oui ? `${x.nom} fabriquera ce qui manque.` : `${x.nom} ne fabriquera plus pour les entrepôts.`)),
       x.aPortee ? null : h('p', 'doux note-r', `${x.nom} est trop loin pour t’entendre : il le saura quand vous vous croiserez.`),
       h('div', 'actions-r', bout('donner', 'principal', 'Donner ces ordres', () => {
         const r = o.agir((s) => donnerConsignes(s, x.id, e.liste), `C’est dit à ${x.nom}.`);

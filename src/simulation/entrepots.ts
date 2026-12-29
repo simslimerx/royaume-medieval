@@ -19,6 +19,7 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import type { Entrepot, LieuEntrepot, RegleEntrepot } from './entrepots-etat';
 import { ouTrouver } from './fours';
 import { MINUTES_JOUR, type Monde, RIEN, entrees, memoire, nouvelId, quantite, total, version } from './monde';
+import { commentSeFabrique, fabricationDe } from './production';
 import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
@@ -77,6 +78,8 @@ const reglesVues = memoire<ReadonlyMap<string, Entrepot>>();
 /** Les entrepôts réglés, par lieu. */
 const regles = (m: Pick<Monde, 'etat' | 'sim'>): ReadonlyMap<string, Entrepot> => reglesVues([m.sim.entrepots, m.etat.maisons, lieuxDeRangement(m.etat)], () => new Map((m.sim.entrepots ?? []).map((e) => [cleDe(m.etat, e.lieu), e])));
 export const entrepotDe = (m: Pick<Monde, 'etat' | 'sim'>, l: Pick<LieuDeRangement, 'cle'> | undefined): Entrepot | undefined => (l && m.sim.entrepots ? regles(m).get(l.cle) : undefined);
+/** Les entrepôts réglés, avec le lieu où ils sont aujourd'hui. */
+export const entrepotsRegles = (m: Pick<Monde, 'etat' | 'sim'>): { l: LieuDeRangement; e: Entrepot }[] => (m.sim.entrepots ? [...regles(m)].flatMap(([cle, e]) => { const l = lieuxDeRangement(m.etat).get(cle); return l ? [{ l, e }] : []; }) : []);
 const gardes = (e: Entrepot): [IdRessource, number][] => (Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([r, x]) => (x.garder ? [[r, x.garder]] : []));
 
 /** Ce qu'il y a de cette ressource dans tout le lieu. */
@@ -266,8 +269,8 @@ export function libreDans(m: Monde, s: Stock, r: IdRessource, sauf?: string): { 
   if (s.genre === 'foyer' || s.charrette) return rien;
   if (s.genre === 'sol') return { q: s.baluchon && tientDansLeSac(r) ? 0 : partLibre(m, s, r, sauf), rang: 1 };
   const l = lieuDuStockId(m.etat, s.id);
-  // Une auge, un fumoir, la caravane : ce qu'il y a là y reste. Un ornement aussi.
-  if (!l) return rien;
+  // Une auge, un fumoir, la caravane : ce qu'il y a là y reste. Un ornement aussi. Le poisson une fois fumé, lui, s'emporte.
+  if (!l) return r === 'poisson_fume' && FOURNEES[conteneursDe(m.etat).get(s.id)?.type ?? '']?.quoi === 'frais' ? { q: Math.max(0, la - enPartance(m, s.id, r, sauf)), rang: 2 } : rien;
   const parti = enPartance(m, s.id, r, sauf);
   const regle = entrepotDe(m, l)?.regles[r];
   const chezEux = estNourriture(r) && l.maisonId !== undefined && habitee(m, l.maisonId);
@@ -309,10 +312,10 @@ export function deLaCle(cle: string | undefined): { id: string; ressource: IdRes
   const trop = cle[i + 1] === '-';
   return { id: cle.slice(CLE.length, i), ressource: cle.slice(i + (trop ? 2 : 1)) as IdRessource | '*', ...(trop && { trop }) };
 }
-interface Trou { e: Entrepot; l: LieuDeRangement; r: IdRessource; garder: number; la: number }
+export interface Trou { e: Entrepot; l: LieuDeRangement; r: IdRessource; garder: number; la: number }
 const trousVus = memoire<readonly Trou[]>();
 /** Les quantités qui ne sont pas atteintes, sans compter ce qui arrive. Gardées tant que les réserves n'ont pas changé. */
-const trous = (m: Monde): readonly Trou[] => trousVus([m.sim.stocks, version(m.sim.stocks), m.sim.entrepots, lieuxDeRangement(m.etat), m.etat.maisons], () => {
+export const quantitesManquantes = (m: Monde): readonly Trou[] => trousVus([m.sim.stocks, version(m.sim.stocks), m.sim.entrepots, lieuxDeRangement(m.etat), m.etat.maisons], () => {
   const lieux = lieuxDeRangement(m.etat);
   return [...regles(m)].flatMap(([cle, e]) => {
     const l = lieux.get(cle);
@@ -329,7 +332,7 @@ export type Urgence = 'presse' | 'entame' | 'reste';
 /** Le travail de regarnir un entrepôt, pour cette personne ; null : rien à faire, ou rien à prendre. `de` : celui-là seulement. */
 export function aRemplir(m: Monde, p: Personne, urgence: Urgence, de?: string): Travail | null {
   if (!m.sim.entrepots || m.sim.importances.approvisionner === 0) return null;
-  const liste = trous(m).flatMap((t) => {
+  const liste = quantitesManquantes(m).flatMap((t) => {
     if (de !== undefined && t.e.id !== de) return [];
     const manque = t.garder - t.la - enRouteVers(m, t.l, t.r, p.id).quantite;
     const presse = t.e.priorite === 3 || (t.garder - manque <= RIEN && t.e.priorite !== 1);
@@ -393,7 +396,7 @@ export function aDegager(m: Monde, p: Personne): Travail | null {
 export function entrepotQuiManque(m: Monde, r: IdRessource, p: Vec, sauf?: string): Stock | null {
   if (!m.sim.entrepots) return null;
   let [mieux, d, rang]: [Stock | null, number, number] = [null, ENTREPOTS.loin, 0];
-  for (const t of trous(m)) {
+  for (const t of quantitesManquantes(m)) {
     if (t.r !== r) continue;
     const e = Math.hypot(t.l.x - p.x, t.l.y - p.y);
     const n = t.e.priorite ?? 2;
@@ -461,7 +464,7 @@ export function noterManques(m: Monde): void {
     let { regles: res } = e;
     for (const [r, x] of Object.entries(e.regles) as [IdRessource, RegleEntrepot][]) {
       const la = lieu ? enStock(m, lieu, r) : 0;
-      const manque = !!lieu && (x.garder && !tenue(la, x.garder) ? !enRouteVers(m, lieu, r).qui : deTrop(la, x) > 0 && !ailleurs(m, lieu, r));
+      const manque = !!lieu && (x.garder && !tenue(la, x.garder) ? !enRouteVers(m, lieu, r).qui && (fabricationDe(m, r)?.etat ?? 'bloque') === 'bloque' : deTrop(la, x) > 0 && !ailleurs(m, lieu, r));
       if (manque === (x.depuis !== undefined)) continue;
       const { depuis: _depuis, ...reste } = x;
       res = { ...res, [r]: manque ? { ...reste, depuis: m.sim.pas } : reste };
@@ -593,6 +596,8 @@ export interface LigneEntrepot {
   plafond: number;
   /** Il n'y a rien à y faire : cela viendra tout seul. */
   attente?: true;
+  /** Comment elle se fabrique ici : « farine ← blé (meule à bras, Basile) ». Absent : elle ne se fabrique pas, ou il manque l'atelier ou quelqu'un. */
+  fabrique?: string;
 }
 export interface VueEntrepot extends Vec {
   cle: string;
@@ -625,11 +630,14 @@ const entier = (q: number): number => Math.floor(q + 1e-6);
 const PLUS_TARD = 'Tes gens en apporteront quand ils n’auront rien d’autre à faire. Un transporteur ne fait que cela.';
 const OCCUPES = 'Tes transporteurs sont occupés : ils y viendront.';
 const viendra = (p: Personne): string => `${p.nom} est ${estFemme(p) ? 'occupée : elle' : 'occupé : il'} y viendra.`;
-type Cause = 'trop' | 'meuble' | 'personne' | 'plein' | 'rien' | 'promis' | 'loin' | 'chemin' | 'temps' | 'occupes';
+type Cause = 'fabrique' | 'trop' | 'meuble' | 'personne' | 'plein' | 'rien' | 'promis' | 'loin' | 'chemin' | 'temps' | 'occupes';
 /** Pourquoi cette quantité n'est pas tenue : une seule raison, la première vraie. `ordre` : c'est le joueur qui s'en charge, la question des porteurs ne se pose pas. */
 function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): { cause: Cause; phrase: string } | null {
   const dire = (cause: Cause, phrase: string): { cause: Cause; phrase: string } => ({ cause, phrase });
   if (!l.meubles.some((k) => accepteLa(m, k, r))) return dire('meuble', phraseAucunMeuble(m, r));
+  // Elle se fabrique, et il n'y en a pas à apporter : c'est de cela qu'il faut parler.
+  const f = fabricationDe(m, r);
+  if (f) return dire(f.etat === 'bloque' ? 'rien' : 'fabrique', f.phrase);
   const bras = m.sim.personnes.filter((p) => p.statut === 'solde' && p.autonome);
   if (!ordre && !bras.length) return dire('personne', 'Personne pour porter : engage un transporteur, ou touche « Le remplir maintenant ».');
   if (!l.meubles.some((k) => { const s = stockDe(m, k.id); return s && placeOuverte(m, s, r) >= 0.5; })) {
@@ -732,10 +740,11 @@ export function ficheEntrepot(m: Monde, cle: string): FicheEntrepot | null {
     const manque = garder > 0 && !tenue(la, garder);
     const route = manque ? enRouteVers(m, l, r) : null;
     const raison = route && !route.qui ? pourquoi(m, l, r) : null;
+    const comment = garder > 0 ? fabricationDe(m, r)?.chaine ?? commentSeFabrique(m, r) : null;
     const trop = !manque && !bonCompte(la, x) ? la - max! : 0;
     const phrase = route?.qui ? `${route.qui.id === ID_JOUEUR ? 'Ton personnage' : route.qui.nom} en apporte ${Math.max(1, entier(route.quantite))}.` : raison?.phrase ?? (trop ? direTrop(m, l, r, entier(trop)) : undefined);
-    const attente = raison?.cause === 'temps' || raison?.cause === 'occupes' || (trop > 0 && phrase !== undefined && !phrase.includes('nulle part'));
-    return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, ...(max !== undefined && { max }), auPlus: gardeAuPlus(m, l, r, g), plafond: gardeAuPlus(m, l, r, []), tenue: bonCompte(la, x), ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }), ...(attente && { attente: true as const }) };
+    const attente = raison?.cause === 'temps' || raison?.cause === 'occupes' || raison?.cause === 'fabrique' || (trop > 0 && phrase !== undefined && !phrase.includes('nulle part'));
+    return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, ...(max !== undefined && { max }), auPlus: gardeAuPlus(m, l, r, g), plafond: gardeAuPlus(m, l, r, []), tenue: bonCompte(la, x), ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }), ...(attente && { attente: true as const }), ...(comment && { fabrique: comment }) };
   });
   const autres = (Object.keys(RESSOURCES) as IdRessource[]).flatMap((r) => (e?.regles[r] || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
   return { ...vueLieu(m, l), lignes, autres };

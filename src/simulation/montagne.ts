@@ -19,6 +19,7 @@ import { ouvrirFilon } from './filons';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { type Monde, changer, entrees, noter, nouvelId, quantite, retirer, ajouterA } from './monde';
 import { aDesEtages, blocDe, cleRoche, creuseDe, creuseEn, creuseesA, demeureEn, estRoche, extrait, facadesDe, gisementCompte, gisementEn, gisementsDe, logementDe, morceauxDuProjet, resteDeRoche, tirageDe, voisines } from './roche';
+import { tailleVoulue } from './production';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -301,13 +302,15 @@ export const reglerTaille = (etat: EtatJeu, voulus: number): ResultatTache =>
   });
 const enTout = (m: Monde, r: IdRessource): number => [...m.sim.stocks.map((s) => s.contenu), ...m.sim.personnes.map((p) => p.porte)].reduce((s, c) => s + quantite(c, r), 0);
 /** Le tas de pierre brute où l'on taille : le plus proche du joueur. Null : rien à tailler. */
-export function tailleEnCours(m: Monde): { x: number; y: number; id: string; fait: number } | null {
+export function tailleEnCours(m: Monde): { x: number; y: number; id: string; fait: number; fabrique?: true } | null {
   const t = m.sim.montagne?.taille;
-  if (!t || enTout(m, 'pierre_taillee') >= t.voulus) return null;
+  const demandee = !!t && enTout(m, 'pierre_taillee') < t.voulus;
+  // Le joueur n'en a pas demandé, mais il en manque à un entrepôt.
+  if (!demandee && !(m.sim.montagne && tailleVoulue(m))) return null;
   const o = m.sim.personnes[0]!;
   let mieux: (typeof m.sim.stocks)[number] | null = null;
   for (const s of m.sim.stocks) if (s.genre !== 'foyer' && s.etage === undefined && quantite(s.contenu, 'pierre') >= TAILLE.pierre && (!mieux || Math.hypot(s.x - o.x, s.y - o.y) < Math.hypot(mieux.x - o.x, mieux.y - o.y))) mieux = s;
-  return mieux && { x: mieux.x, y: mieux.y, id: mieux.id, fait: t.fait };
+  return mieux && { x: mieux.x, y: mieux.y, id: mieux.id, fait: t?.fait ?? 0, ...(!demandee && { fabrique: true as const }) };
 }
 export function taillerPierre(m: Monde, heures: number): boolean {
   const la = tailleEnCours(m);
@@ -320,7 +323,9 @@ export function taillerPierre(m: Monde, heures: number): boolean {
     noter(m, 'fabrique', 'pierre_taillee', TAILLE.produit);
     poserASol(m, 'pierre_taillee', TAILLE.produit, la.x, la.y);
   }
-  ecrire(m, { taille: { ...m.sim.montagne!.taille!, fait: fini ? 0 : fait } });
+  const { taille = { voulus: 0 }, ...reste } = m.sim.montagne!;
+  if (fini && !taille.voulus) m.sim.montagne = reste;
+  else ecrire(m, { taille: { ...taille, fait: fini ? 0 : fait } });
   return fini;
 }
 

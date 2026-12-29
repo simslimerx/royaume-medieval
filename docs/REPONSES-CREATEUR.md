@@ -595,3 +595,19 @@ Dépôts de bois massif, de pierre et de marbre, casiers de pierre et de marbre,
 
 - Quand on démolit un mur bâti, le jeu dit comme pour une maison ou un meuble : « Mur démoli dans six heures de jeu : d'ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient. » Un mur seulement tracé s'enlève sans un mot.
 - Pendant qu'on agrandit une maison, il pleut dans la partie neuve et pas dans l'ancienne ; sous l'orage, on s'abrite dans l'ancienne.
+
+### Fabriquer ce qui manque aux entrepôts (29 décembre), à confirmer
+
+Demande du créateur : « si nous insérons une ressource transformée, fais en sorte que la transformation ou la chaîne complète se fasse automatiquement si nous avons mis des gens dessus ».
+
+Choix faits en construisant :
+
+- Dans « Quantités à garder », une chose qui se fabrique et qui n'est plus nulle part se fabrique d'elle-même : planches, farine, pain, fromage, fil, tissu, cuir, chandelles, bière, pots, briques, tuiles, chaux, charbon de bois, barres de métal, pierre taillée, pierres fines, poisson fumé. Ce qu'il lui faut se fabrique d'abord : blé, farine, pain.
+- Il faut l'atelier, et quelqu'un du métier à la solde. La scie et le fumoir sont à tout le monde.
+- Personne ne sème, n'abat, ne creuse ni n'achète pour cela. S'il manque du blé, l'écran le dit, et l'alerte des entrepôts aussi, après un jour.
+- La case « Fabriquer ce qui manque aux entrepôts » est cochée pour chaque ouvrier (Royaume, Gens, « Ses travaux »). Pour le personnage du joueur, elle est dans « Ce que je fais » et DÉCOCHÉE d'avance : on ne veut pas le retrouver à la scie toute la journée sans l'avoir demandé. À confirmer.
+- L'ordre : la priorité du lieu d'abord ; à égalité, ce qui se mange, puis le reste, et la bière en dernier. Bière et bougies attendent que l'on ait de quoi manger jusqu'au printemps.
+- On n'entame jamais ce qu'une quantité garde ailleurs. Garder 30 gerbes au grenier, c'est aussi empêcher qu'on les moule : l'écran le dit.
+- Pas de fournée de vingt miches pour une miche : on attend qu'il en manque dix, ou le quart de la quantité voulue ; et il faut la place pour ce qui est en trop.
+- « Garder 10 » n'est toujours pas un plafond : un atelier laissé libre (« Laisser faire sans ordre ») continue au-delà, comme avant. « Au plus » l'arrête maintenant.
+- La cire ne part toujours pas en bougies sans un ordre.

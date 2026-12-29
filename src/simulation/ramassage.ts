@@ -36,7 +36,7 @@ import { type Travail, auTravail, estInaccessible, foyersUtiles, reservePour, tr
 export interface Promesse { parts: ReadonlyMap<IdRessource, number>; /** « Gardé pour le chantier : maison. » */ phrase?: string }
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** Ce que des gens apportent déjà à cet ouvrage. */
-const enRouteVersOuvrage = (m: Monde, id: string, r: IdRessource): number => (allees(m).vers.get(id) ?? []).reduce((n, q) => {
+export const allerVers = (m: Monde, id: string, r: IdRessource): number => (allees(m).vers.get(id) ?? []).reduce((n, q) => {
   const a = q.activite;
   return n + quantite(q.porte, r) + (a.etape === 'aller' && a.ressource === r ? chargeProbable(m, q, r) : 0);
 }, 0);
@@ -68,11 +68,11 @@ export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesV
     // En pause, ou en dernier : passé un jour, son tas finit au sec, et le chantier viendra l'y prendre.
     const attend = c.priorite === 1 || importances.batir === 0 || importances.apporter_materiaux === 0;
     if (attend && m.sim.pas - (avancees?.[c.id]?.pas ?? m.sim.pas) >= RAMASSAGE.pause * MINUTES_JOUR) continue;
-    for (const [r, q] of entrees(resteAApporter(m.etat, c))) if (avec.has(r)) retenir(c, r, q - enRouteVersOuvrage(m, c.id, r), `Gardé pour le chantier : ${petit(nomDuChantier(m.etat, c))}.`);
+    for (const [r, q] of entrees(resteAApporter(m.etat, c))) if (avec.has(r)) retenir(c, r, q - allerVers(m, c.id, r), `Gardé pour le chantier : ${petit(nomDuChantier(m.etat, c))}.`);
   }
-  for (const f of attentesDesFours(m)) for (const [r, q] of f.manque) if (avec.has(r)) retenir(f, r, q - enRouteVersOuvrage(m, f.id, r), 'Gardé pour l’atelier d’à côté.');
-  if (avec.has('graines_plants')) for (const p of m.sim.parcelles) if (p.phase === 'bechee' && semable(p, m.jour)) retenir(p, 'graines_plants', grainesVoulues(p) - p.graines - enRouteVersOuvrage(m, p.id, 'graines_plants'), 'Gardé pour semer.');
-  if (avec.has('bois') && !m.sim.seulement && froideur(m) >= FROIDEUR_FEU) for (const s of foyersUtiles(m)) retenir(s, 'bois', CAPACITE_PORTAGE - enRouteVersOuvrage(m, s.id, 'bois'), 'Gardé pour le feu.');
+  for (const f of attentesDesFours(m)) for (const [r, q] of f.manque) if (avec.has(r)) retenir(f, r, q - allerVers(m, f.id, r), 'Gardé pour l’atelier d’à côté.');
+  if (avec.has('graines_plants')) for (const p of m.sim.parcelles) if (p.phase === 'bechee' && semable(p, m.jour)) retenir(p, 'graines_plants', grainesVoulues(p) - p.graines - allerVers(m, p.id, 'graines_plants'), 'Gardé pour semer.');
+  if (avec.has('bois') && !m.sim.seulement && froideur(m) >= FROIDEUR_FEU) for (const s of foyersUtiles(m)) retenir(s, 'bois', CAPACITE_PORTAGE - allerVers(m, s.id, 'bois'), 'Gardé pour le feu.');
   if (m.sim.elevage && (['ble', 'fourrage', 'paille'] as const).some((r) => avec.has(r))) for (const [id, quoi] of tasDesBetes(m)) for (const r of quoi) {
     const q = quantite(stockDe(m, id)?.contenu ?? {}, r);
     if (q > RIEN) res.set(id, { phrase: 'Tes bêtes y mangent.', parts: new Map([...(res.get(id)?.parts ?? []), [r, q]]) });
