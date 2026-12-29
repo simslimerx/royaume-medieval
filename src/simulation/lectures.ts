@@ -37,6 +37,8 @@ import * as boisson from './soif';
 import * as sentier from './sentiers';
 import * as elevage from './elevage';
 import * as ruche from './ruches';
+import * as entrepot from './entrepots';
+import * as ramassage from './ramassage';
 import * as clos from './clos';
 import type { Vec } from '../rendu/contrat';
 import type { EtatSentiers } from './sentiers-etat';
@@ -191,6 +193,19 @@ export const lireSentiers = sure('lireSentiers', () => (etat: EtatJeu): EtatSent
 // Chapitre 5 : l'élevage. Gardé avec les derniers états : la fiche, le moteur et la page Royaume posent la même question sur la même image.
 const vueElevage = parEtat((etat: EtatJeu): elevage.VueElevage | null => { const m = etat.simulation?.elevage ? lecture.lire(etat) : null; return m && elevage.vueElevage(m); });
 export const lireElevage = sure('lireElevage', () => vueElevage, nul);
+// Les entrepôts et les transporteurs.
+const vueEntrepots = parEtat((etat: EtatJeu): entrepot.VueEntrepot[] => { const m = lecture.lire(etat); return m ? entrepot.vueEntrepots(m) : []; });
+/** Tous les lieux où l'on range, chacun avec ses quantités tenues : une pastille par lieu. */
+export const lireEntrepots = sure('lireEntrepots', () => vueEntrepots, vide);
+/** Un seul lieu, ressource par ressource, et pourquoi il en manque. `cle` : celle de `lireEntrepots`. Null : on n'y range rien. */
+export const lireEntrepot = sure('lireEntrepot', () => (etat: EtatJeu, cle: string): entrepot.FicheEntrepot | null => { const m = lecture.lire(etat); return m && entrepot.ficheEntrepot(m, cle); }, nul);
+/** À qui ce tas est promis (« Colin vient le chercher. ») ; null : à personne, ou aucun transporteur ne s'en soucie. */
+export const promisA = sure('promisA', () => (etat: EtatJeu, stockId: string): string | null => {
+  if (!etat.simulation?.entrepots && !etat.simulation?.personnes.some((p) => p.vocation === 'transporteur')) return null;
+  const m = lecture.lire(etat);
+  const s = m?.sim.stocks.find((x) => x.id === stockId);
+  return m && s ? ramassage.phrasePromise(m, s) : null;
+}, nul);
 /** Une ruche touchée : pleine, ou ce qu'elle attend. */
 export const lireRuche = sure('lireRuche', () => (etat: EtatJeu, objetId: string): ruche.VueRuche | null => { const m = etat.simulation?.elevage ? lecture.lire(etat) : null; return m && ruche.vueRuche(m, objetId); }, nul);
 /** Au milieu d'une clôture fermée qui n'est pas encore un enclos : peut-elle en devenir un ? Null : rien ne l'entoure. */

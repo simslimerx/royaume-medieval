@@ -55,6 +55,7 @@ const FICHES = {
   terrassier: { nom: 'terrassier', elle: 'terrassière', salaire: 12 },
   puisatier: { nom: 'puisatier', elle: 'puisatière', salaire: 16 },
   charretier: { nom: 'charretier', elle: 'charretière', salaire: 13 },
+  transporteur: { nom: 'transporteur', elle: 'transporteuse', salaire: 11 },
   marechal_ferrant: { nom: 'maréchal-ferrant', elle: 'maréchale-ferrante', salaire: 19 },
   charron: { nom: 'charron', elle: 'charronne', salaire: 18 },
   bourrelier: { nom: 'bourrelier-sellier', elle: 'bourrelière-sellière', salaire: 16 },

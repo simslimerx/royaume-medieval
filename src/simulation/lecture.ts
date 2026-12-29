@@ -22,6 +22,8 @@ import { faitDuTravail, nomEtape } from './libelles';
 import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe, tailleDuSac } from './stocks';
 import { porteUnSac, sacPorte } from './tas';
+import { quantiteEnClair } from '../economie';
+import { estPorteur, partitif } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
@@ -137,7 +139,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'souffler': return 'Reprend son souffle';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
-      return t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve';
+      return phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
@@ -146,6 +148,16 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
   }
 }
 
+/** « Rapporte 3 bûches et des fruits », « Ramasse des fruits en passant ». Null : ce n'est pas une tournée. */
+function phraseTournee(m: Pick<Monde, 'sim'>, p: Personne): string | null {
+  const a = p.activite;
+  if (!a.cle?.startsWith('m:') && !estPorteur(m, p)) return null;
+  const [premier, ...autres] = entrees(p.porte).sort((x, y) => Number(y[0] === a.ressource) - Number(x[0] === a.ressource));
+  if (a.etape === 'aller') return premier && a.ressource && !Object.hasOwn(p.porte, a.ressource) ? `Ramasse ${partitif(a.ressource)} en passant` : a.ressource ? `Va chercher ${partitif(a.ressource)}` : null;
+  if (!premier) return null;
+  const quoi = [premier[1] >= 1 ? quantiteEnClair(premier[0], Math.floor(premier[1] + 1e-6)) : partitif(premier[0]), ...autres.map(([r]) => partitif(r))];
+  return `Rapporte ${quoi.length > 1 ? `${quoi.slice(0, -1).join(', ')} et ${quoi.at(-1)}` : quoi[0]}`;
+}
 /** « Transporte avec la charrette ». Null : rien de plus à dire. */
 function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   if (p.monture !== undefined) return 'Va à son cheval';

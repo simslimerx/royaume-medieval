@@ -27,6 +27,7 @@ export const OUVRE: Readonly<Partial<Record<IdMetier, string>>> = {
   terrassier: 'creuser et remblayer la terre plus vite',
   puisatier: 'creuser plus vite tes puits, d’eau ou de mine',
   charretier: 'charger et décharger plus vite, et en emporter davantage',
+  transporteur: 'tenir tes entrepôts garnis',
   marechal_ferrant: 'ferrer ton cheval, qui ira plus vite',
   charron: 'fabriquer une charrette, et ton araire plus vite',
   bourrelier: 'coudre de plus grandes outres et de meilleurs harnais',

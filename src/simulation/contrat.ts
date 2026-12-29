@@ -18,6 +18,7 @@ import type { EtatFours } from './fours-etat';
 import type { EtatElevage } from './elevage-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
+import type { Entrepot } from './entrepots-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -708,7 +709,9 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   // Chapitre 5 : le foin. Donner le grain et ramasser les œufs se comptent avec `soigner`.
   | 'faucher_foin' | 'botteler' | 'tondre' | 'boucherie' | 'fumer_champ'
   // Ses ateliers : la cuve, le rouet, l'égouttoir, le moule à chandelles ; et les ruches.
-  | 'ouvrager' | 'recolter_ruche';
+  | 'ouvrager' | 'recolter_ruche'
+  // Les transporteurs : regarnir un entrepôt.
+  | 'approvisionner';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -848,6 +851,8 @@ export interface Simulation {
   lignee?: object;
   chasse?: object;
   meteo?: object;
+  /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
+  entrepots?: readonly Entrepot[] | undefined;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;
   /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */

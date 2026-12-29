@@ -1031,6 +1031,8 @@ function cumuler(debut: Contenu, contenus: readonly Contenu[]): Contenu {
 }
 /** Tout ce que demande encore un chantier, étapes à venir comprises. `jusqua` : pour une maison, s'arrêter après cette étape. */
 const resteDuChantier = (etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { reste: Contenu; voulu: Contenu; heures: number } => restes(c, [jusqua, ...bati(etat)], () => calculerReste(etat, c, jusqua));
+/** Tout ce qu'il faut encore y apporter, jusqu'au bout, ce qui est livré déduit. */
+export const resteAApporter = (etat: EtatJeu, c: Chantier): Contenu => resteDuChantier(etat, c).reste;
 const restes = memoireDe<Chantier, { reste: Contenu; voulu: Contenu; heures: number }>();
 function calculerReste(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { reste: Contenu; voulu: Contenu; heures: number } {
   const h = c.genre === 'maison' ? maisonDe(etat, c.id) : undefined;

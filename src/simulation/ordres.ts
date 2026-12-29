@@ -13,7 +13,9 @@ import { VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
 import { grilleDe, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
-import { phraseSansPlace, placePour, stockDe } from './stocks';
+import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
+import { aRemplir, deLaCle } from './entrepots';
+import { estPorteur, livraison, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, TOUT_RANGER, tasARanger } from './travaux';
 
@@ -84,6 +86,15 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
         if (suivi && p.activite.genre === 'porter') return p.activite;
         const tas = tasARanger(m, p);
         return tas ? { ...debuter(tas), ordre: o.id } : 'fini';
+      }
+      const entrepot = deLaCle(o.cle);
+      if (entrepot) {
+        if (suivi && p.activite.genre === 'porter') return p.activite;
+        // Ce qui lui reste dans les bras d'abord, puis le voyage suivant, jusqu'à ce que le compte soit bon.
+        const l = livraison(m, p, (r) => !!p.vivres && estNourriture(r));
+        if (l) return { genre: 'porter', etape: 'livrer', cle: o.cle!, ...l, ordre: o.id };
+        const t = aRemplir(m, p, 'reste', entrepot.id);
+        return t ? { ...debuter(t), ordre: o.id } : 'fini';
       }
       const id = o.cle!.slice(2);
       const parcelle = o.cle![0] === 'p' ? m.sim.parcelles.find((x) => x.id === id) : undefined;
@@ -164,7 +175,11 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => travailPermanent(m, p) ?? travailAffiche(m, p) ?? choisirTravail(m, p);
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => travailPermanent(m, p) ?? travailAffiche(m, p) ?? travailDuPorteur(m, p) ?? lOrdinaire(m, p) ?? remplirFauteDeMieux(m, p);
+/** Le reste, comme tout le monde. Un porteur a déjà regardé les tas à sa façon : ceux qu'il laisse sont promis, ou l'on y ramasse encore. */
+const lOrdinaire = (m: Monde, p: Personne): Travail | null => (estPorteur(m, p) ? (p.autonome ? lePlusUtile(m, p, (t) => t.genre !== 'ranger') : null) : choisirTravail(m, p));
+/** Plus rien à faire : ses gens regarnissent les entrepôts, même sans transporteur (décision du créateur). Le personnage du joueur, lui, ne le fait que sur ordre. */
+const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') : null);
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
 /** « Coupe du bois ici chaque jour » : rien n'est désigné dans la zone, on y désigne soi-même le plus proche. */
 function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {

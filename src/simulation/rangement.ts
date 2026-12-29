@@ -14,6 +14,7 @@ import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
+import { nomDuBatiment } from './entrepots';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { accepte, capaciteDe, conteneursDe, deposer, placePour, prendre } from './stocks';
 
@@ -48,7 +49,7 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
   return l.map((x) => ({ culture: x.culture, part: x.q / somme, tenue: TENUE[x.culture] ?? 1 }));
 }
 /** Part perdue chaque jour. */
-function perteDe(m: Monde, s: Stock, r: IdRessource): number {
+export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   const j = dureeDe(r, lieuDuStock(m, s), typeDe(m, s)) * gardeAuSel(m, r, typeDe(m, s));
   if (!Number.isFinite(j)) return 0;
   const force = m.climat.gel > GEL_GARDE.gel && GEL_GARDE.quoi.includes(r) ? GEL_GARDE.part : 1;
@@ -190,6 +191,8 @@ export function dureeEnClair(j: number): string {
 const huitieme = (p: number): number => (p <= 0 ? 0 : p >= 1 ? 1 : Math.max(1, Math.min(7, Math.round(p * 8))) / 8);
 const nomDe = (type: string | undefined): string => (type === CARAVANE.id ? 'Caravane' : type && Object.hasOwn(MEUBLES, type) ? MEUBLES[type]!.nom : (MOBILIER as Readonly<Record<string, { nom: string }>>)[type ?? '']?.nom ?? 'Tas');
 
+export { nomDe as nomDuRangement };
+
 export interface DenreeRangee {
   ressource: IdRessource;
   nom: string;
@@ -240,13 +243,13 @@ export interface LieuReserves {
   nom: string;
   reserves: readonly VueReserve[];
 }
-/** La page Réserves, lieu par lieu : chaque maison, puis dehors. Les feux n'y sont pas. */
+/** La page Réserves, lieu par lieu : chaque bâtiment, halles comprises, puis dehors. Les feux n'y sont pas. */
 export function reservesParLieu(m: Monde): LieuReserves[] {
-  const maisonDe = (s: Stock): string => conteneursDe(m.etat).get(s.id)?.maisonId ?? (lieuSous(m.etat, s) === 'dedans' ? pieceSous(m.etat, s)?.maison.id : undefined) ?? 'dehors';
+  const maisonDe = (s: Stock): string => conteneursDe(m.etat).get(s.id)?.maisonId ?? pieceSous(m.etat, s)?.maison.id ?? 'dehors';
   const par = new Map<string, VueReserve[]>();
   for (const s of m.sim.stocks) if (s.genre !== 'foyer') par.set(maisonDe(s), [...(par.get(maisonDe(s)) ?? []), vueReserve(m, s)]);
   const rang = (id: string): number => { const i = m.etat.maisons.findIndex((h) => h.id === id); return id === 'dehors' ? 1e6 : i < 0 ? 1e5 : i; };
-  return [...par].sort((a, b) => rang(a[0]) - rang(b[0])).map(([id, reserves]) => ({ id, nom: id === 'dehors' ? 'Dehors' : rang(id) === 1e5 ? 'Dans la montagne' : m.etat.maisons.length > 1 ? `Maison ${rang(id) + 1}` : 'Chez toi', reserves }));
+  return [...par].sort((a, b) => rang(a[0]) - rang(b[0])).map(([id, reserves]) => ({ id, nom: id === 'dehors' ? 'Dehors' : nomDuBatiment(m.etat, id), reserves }));
 }
 
 export interface SePerd {

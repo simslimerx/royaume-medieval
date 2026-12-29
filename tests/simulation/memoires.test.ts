@@ -7,7 +7,8 @@ import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { Personne } from '../../src/simulation/contrat';
-import { auJour, engager, ferme, regler, troupe } from './ferme';
+import { auJour, donner, engager, ferme, regler, troupe } from './ferme';
+import { domaine, engagerA, epandre, vider } from '../../src/jeu/banc/entrepots';
 import { nouvellePersonne } from '../../src/simulation/gens';
 import { ajouterA, cachetDe, memoire, mettre, ouvrir, raccourcir, remplacer, retirer, version } from '../../src/simulation/monde';
 import { stockDe } from '../../src/simulation/stocks';
@@ -23,7 +24,7 @@ brancher();
 S.lecturesSeveres(true);
 
 const LECTURES: Record<string, (e: EtatJeu) => unknown> = {
-  alertes: S.alertes, taches: S.tachesMarquees, chantiers: S.chantiers, champs: S.champs, gens: S.gens, stocks: S.stocks, feux: S.feux, inventaire: S.inventaire, manque: S.manqueEnTout, vivres: S.vivres,
+  entrepots: S.lireEntrepots, lieux: (e) => S.lireEntrepots(e).map((l) => S.lireEntrepot(e, l.cle)), promis: (e) => e.simulation!.stocks.map((s) => S.promisA(e, s.id)), alertes: S.alertes, taches: S.tachesMarquees, chantiers: S.chantiers, champs: S.champs, gens: S.gens, stocks: S.stocks, feux: S.feux, inventaire: S.inventaire, manque: S.manqueEnTout, vivres: S.vivres,
   cultures: S.cultures, recettes: S.recettes, cuisine: S.cuisineDuJour, reserves: S.reserves, perd: S.seGate, outils: S.outils, aReparer: S.aReparer, richesse: S.lireRichesse, elevage: S.lireElevage, fours: S.lireFours, soif: S.lireSoif, file: lireFile, royaume: lireRoyaume,
 };
 /** Lit tout deux fois : avec ce que le jeu a retenu, et sur une copie qu'il n'a jamais vue ; puis fait vivre l'un et l'autre un moment. */
@@ -196,6 +197,23 @@ describe('ce qui change se voit tout de suite', () => {
     verifier(ouverte, 'clôture ouverte', 90);
     for (let k = 0; k < 5; k++) { e = S.avancer(e, 3); verifier(e, `après ${3 * k + 3} heures`); }
     verifier(ok(S.menerBoucher(e, e.simulation!.elevage!.enclos[0]!.id, 'mouton')).etat, 'un mouton chez le boucher', 90);
+  });
+  it('des entrepôts réglés, des transporteurs en route, un tas promis, une quantité que l’on change', { timeout: 240_000 }, () => {
+    const d = domaine();
+    const ici = (x: number, y: number) => ({ x: d.o.x + x, y: d.o.y + y });
+    const halle = `maison/${d.halle}`;
+    let e = epandre(engagerA(engagerA(engagerA(vider({ ...d.e, horloge: { ...d.e.horloge, heure: 7 } }), 'transporteur', ici(18, 16)), 'transporteur', ici(20, 16), 1), 'paysan', ici(19, 18), 2), 'bois', 60, ici(24, 20));
+    for (const [r, q, x, y] of [['fruits', 6, 28, 18], ['legumes', 9, 30, 26], ['ble', 20, 34, 24], ['pain', 60, 18, 14]] as const) e = donner(e, r, q, ici(x, y));
+    e = ok(S.reglerEntrepot(ok(S.reglerEntrepot(e, halle, 'bois', 40)).etat, `objet/${d.grenier}`, 'ble', 15)).etat;
+    verifier(e, 'réglé');
+    const plus = ok(S.reglerEntrepot(e, halle, 'planches', 20)).etat;
+    verifier(plus, 'une quantité de plus');
+    expect(S.lireEntrepot(plus, halle)!.lignes).toHaveLength(2);
+    expect(S.lireEntrepot(e, halle)!.lignes).toHaveLength(1);
+    verifier(ok(M.poserExterieur(e, { type: 'bucher', point: ici(32, 14) })).etat, 'un bûcher en chantier : son bois est promis', 30);
+    for (let k = 0; k < 24; k++) { e = S.avancer(e, 1.1); verifier(e, `après ${k + 1} tours`, 3); }
+    verifier(ok(S.reglerEntrepot(e, halle, 'bois', 0)).etat, 'plus réglé');
+    verifier(ok(M.supprimerExterieur(e, d.buchers[0]!)).etat, 'un bûcher de moins', 30);
   });
   it('en pause, relire un même état rend la même réponse ; un état changé, une neuve', () => {
     const { e } = hameau();
