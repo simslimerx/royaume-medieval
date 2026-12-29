@@ -23,6 +23,7 @@ import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { ficheSac } from './sac';
+import { ficheTas, superposer } from './tas';
 import { lieuTouche, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
@@ -40,7 +41,8 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+/** `dessous` : ce qu'il y a sous le tas, un champ par exemple. */
+export type CibleAgir = CibleRecolte | CibleSol | { tasId: string; dessous?: CibleAgir } | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -87,6 +89,8 @@ export interface LigneFiche {
   feminin?: true;
   /** Ouvre un autre petit menu. */
   vers?: CibleAgir;
+  /** Un titre au milieu du menu : ce qui suit parle d'une autre chose. Avec où elle en est, si elle avance. */
+  section?: true | NonNullable<Fiche['avance']>;
   /** Ouvre la page Royaume. */
   page?: { onglet: 'Gens' | 'Commerce' | 'Réserves'; sujet?: SujetGens };
 }
@@ -529,6 +533,10 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('beteId' in cible) return ficheBete(etat, cible.beteId);
   if ('charretteId' in cible) return ficheCharrette(etat, cible.charretteId);
   if ('sacId' in cible) return ficheSac(etat, cible.sacId);
+  if ('tasId' in cible) {
+    const f = ficheTas(etat, cible.tasId);
+    return f && cible.dessous ? superposer(f, composer(etat, cible.dessous, touche), cible.dessous) : f;
+  }
   if ('roche' in cible) return ficheRoche(etat, cible.roche);
   if ('enclosId' in cible) return cible.garder ? ficheGarder(etat, cible.enclosId, cible.garder) : ficheEnclos(etat, cible.enclosId, touche);
   if ('preId' in cible) return fichePre(etat, cible.preId, touche);

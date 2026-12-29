@@ -8,6 +8,7 @@ import * as M from '../../src/modele';
 import { carreauxDuPre } from '../../src/rendu/elevage/pre';
 import * as S from '../../src/simulation';
 import { brancher, ok, pret, rect } from '../simulation/joueur';
+import { telephone } from './outils';
 
 /** L'élevage à l'écran : ses petits menus, sa page, et les volailles que l'on voit marcher. */
 vi.setConfig({ testTimeout: 120_000 });
@@ -31,6 +32,13 @@ const lignes = (f: Fiche | null): string[] => f!.lignes.map((l) => l.id);
 const aHeure = (e: EtatJeu, heure: number): EtatJeu => ({ ...e, horloge: { ...e.horloge, heure } });
 
 describe('les petits menus', () => {
+  it('un tas posé dans l’enclos se touche : lui d’abord, l’enclos ensuite', () => {
+    const p = { x: o.x + 7, y: o.y + 5.5 };
+    const t = telephone({ ...vide, simulation: { ...vide.simulation!, stocks: [...vide.simulation!.stocks, { id: 'sol-essai', genre: 'sol', ...p, contenu: { legumes: 4 } }] } });
+    Object.assign(t.s.camera.vue, { cx: p.x, cy: p.y, echelle: 30 });
+    expect(t.s.recolte.sous(p, 6)).toEqual({ tasId: 'sol-essai', dessous: { enclosId: id(vide) } });
+    expect(t.s.recolte.sous({ x: p.x - 1.5, y: p.y }, 6)).toEqual({ enclosId: id(vide) });
+  });
   it('un enclos vide dit ce qu’il peut loger, et se retire ; peuplé, il ne se retire plus', () => {
     const f = ficheEnclos(vide, id(vide))!;
     expect(JSON.stringify(f)).toMatch(/20 poules/);

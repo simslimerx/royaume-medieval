@@ -411,3 +411,8 @@ Choix faits en construisant le troisième lot :
 ### Le puits dans les débuts (29 décembre)
 
 - « Ajoute dans le guide 0/4 quand on commence de construire un puits » : là où l'on a soif, la liste des débuts compte « Mon puits », juste après la maison (0/5). Son bouton met le puits de fortune en main. Une rive ne coche pas l'étape ; mais passé vingt jours, avec de l'eau tout près et le reste fait, la liste s'efface quand même.
+
+### Un tas posé à terre (29 décembre)
+
+- « Pas capable de sélectionner mon panier de nourriture » : un tas à terre (panier, bûches, pierres) se touche maintenant, où qu'il soit posé, et se range de là. Jusqu'ici aucun tas n'avait son menu, sauf le sac du départ.
+- « Toutes les options s'affichent, le panier et la terre, mais le panier en premier » : quand le doigt tombe sur les deux, le même menu montre le tas, puis ce qui est dessous sous son titre. Toucher ce titre ouvre son menu à lui. À côté du tas, c'est le champ seul, comme avant.

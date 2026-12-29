@@ -218,6 +218,10 @@
 .outil-file:disabled { opacity: 0.4; }
 @media (orientation: landscape) { .carte-file { max-height: calc(100% - 118px); } }
 
+/* Ce qui est sous un tas : son titre, puis ses travaux. */
+.roulette .cran.section-cran:not(.action-meuble, .titre-cran) { padding-left: 10px; border-top: 2px solid var(--trait); background: color-mix(in srgb, var(--trait) 18%, transparent); }
+.roulette .cran.section-cran:not(.action-meuble, .titre-cran) > b { font: 700 14px/1.1 var(--serif); color: var(--titre); }
+
 /* Une ligne du petit menu : une culture et ses saisons, un choix en place, un autre menu derrière. */
 .image-culture { border-radius: 5px; }
 .roulette .cran:not(.action-meuble, .titre-cran) > .image-culture { width: 30px; height: 30px; margin-left: -1px; }
