@@ -8,6 +8,7 @@ import { objetsAutour, parIdentifiant } from '../modele/index-spatial';
 import { sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { estFait } from './bati';
+import { estDeFamille } from './familles-union';
 import { resteARamasser } from './designation';
 import { ID_JOUEUR } from './donnees/depart';
 import { FRUITIERS, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER } from './donnees/travaux';
@@ -29,7 +30,8 @@ const commeSauvages = new WeakMap<ExterieurPose, Sauvage>();
  */
 export function commeSauvage(etat: EtatJeu, e: ExterieurPose): Sauvage | null {
   const sorte = ficheExterieur(e.type)?.categorie === 'arbre' ? 'arbre' : e.type === 'rocher' ? 'rocher' : null;
-  if (!sorte || !estFait(etat, e.id)) return null;
+  // L'arbre du jardin d'une famille est à elle : ni ramassé, ni montré avec ses branches (l'écran réunit les deux listes, `avecFamilles`).
+  if (!sorte || estDeFamille(e.id) || !estFait(etat, e.id)) return null;
   if (Object.hasOwn(FRUITIERS, e.type)) {
     const f = etat.simulation?.fruitiers.find((x) => x.id === e.id);
     if (!f || etat.simulation!.pas - f.depuis < VERGER.jours * MINUTES_JOUR) return null;

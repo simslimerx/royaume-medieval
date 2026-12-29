@@ -120,3 +120,26 @@ describe('le foin et la moisson', () => {
     }
   });
 });
+
+describe('les branches d’un arbre planté', () => {
+  const bouleau = (e: EtatJeu): { e: EtatJeu; id: string } => { const r = poser(e, 'bouleau', p(40, 22)); return r; };
+  it('ramassées, elles vont d’elles-mêmes dans l’aire de dépôt', () => {
+    const a = poser(depart(), 'aire_depot', p(34, 16));
+    const b = bouleau(a.e);
+    // Les bûchers sont pleins : il ne reste que l'aire.
+    let e = avecSim(b.e, { stocks: b.e.simulation!.stocks.map((s) => (D.buchers.includes(s.objetId ?? '') ? { ...s, contenu: { bois: S.reserveDe(b.e, s.objetId!)!.capacite! } } : s)) });
+    const d = S.actionsSur(e, { exterieurId: b.id }).find((x) => /branches/.test(x.nom))!;
+    e = ok(S.ordonner(e, S.ID_JOUEUR, d.demande)).etat;
+    for (let h = 0; h < 24 && !(stock(e, a.id).contenu.bois ?? 0); h++) e = S.avancer(e, 1);
+    expect(stock(e, a.id).contenu.bois).toBeGreaterThan(0);
+  });
+  it('l’arbre du jardin d’une famille ne donne rien au joueur, et ne montre pas de branches', () => {
+    const b = bouleau(depart());
+    const sien = b.e.exterieurs.find((x) => x.id === b.id)!;
+    expect(S.commeSauvage(b.e, sien)).not.toBeNull();
+    const leur = { ...sien, id: 'famille-1/arbre' };
+    const vu = { ...b.e, exterieurs: [...b.e.exterieurs, leur], simulation: { ...b.e.simulation!, faits: [...(b.e.simulation!.faits ?? []), { id: leur.id, genre: 'exterieur' as const, type: leur.type, x: leur.x, y: leur.y, qualite: 1 }] } };
+    expect(S.commeSauvage(vu, leur)).toBeNull();
+    expect(S.actionsSur(b.e, { exterieurId: leur.id })).toEqual([]);
+  });
+});
