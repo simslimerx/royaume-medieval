@@ -17,7 +17,7 @@ import { tasDesBetes } from './elevage';
 import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
 import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
-import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, vue } from './monde';
+import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
 import { nomDuRangement } from './rangement';
 import { plusUnOutil } from './outils';
 import { allerVers, partitif } from './ramassage';
@@ -64,6 +64,8 @@ function voies(): ReadonlyMap<IdRessource, readonly Voie[]> {
 }
 /** Cette chose se fabrique-t-elle ? */
 export const seFabrique = (r: IdRessource): boolean => voies().has(r);
+/** On la tire de ce qui se mange. */
+const amontMange = (r: IdRessource): boolean => (voies().get(r) ?? []).some((v) => v.matieres.some(([x]) => estNourriture(x)));
 /** Cette chose se fabrique, et le joueur a dit d'en garder quelque part. */
 export const fabriquePourGarder = (m: Pick<Monde, 'sim'>, r: IdRessource): boolean => !!m.sim.entrepots && seFabrique(r) && m.sim.entrepots.some((e) => e.regles[r]?.garder !== undefined);
 const amonts = new Map<IdRessource, ReadonlySet<IdRessource>>();
@@ -111,6 +113,8 @@ export const reglerFabrication = (etat: EtatJeu, personneId: string, actif: bool
 
 /** `cours` : on en fabrique, ou c'est pour bientôt. `attente` : rien à y faire, cela viendra. `bloque` : `phrase` dit ce qui manque. */
 export interface EtatFabrication { etat: 'cours' | 'attente' | 'bloque'; phrase: string; /** « farine ← blé (meule à bras, Basile) ». */ chaine?: string }
+/** Le même, dans le plan : qui s'en charge se lit au moment de l'écrire, et ne refait donc pas le plan. */
+interface EtatPrevu { etat: EtatFabrication['etat']; phrase: string | ((m: Monde) => string); chaine?: (m: Monde) => string }
 interface Plan {
   lancer: readonly { objetId: string; recette: string }[];
   scier: boolean;
@@ -119,7 +123,7 @@ interface Plan {
   trier: ReadonlySet<IdPierre>;
   /** Ce que ce plan retient de chaque matière. */
   retenu: Contenu;
-  etats: ReadonlyMap<IdRessource, EtatFabrication>;
+  etats: ReadonlyMap<IdRessource, EtatPrevu>;
 }
 const SANS: Plan = { lancer: [], scier: false, tailler: false, fumer: false, trier: new Set(), retenu: {}, etats: new Map() };
 /** Ce qui se décide en chemin ; on en essaie une copie, et l'on ne garde que la meilleure. */
@@ -129,9 +133,28 @@ const copier = (b: Brouillon): Brouillon => ({ ...b, dispo: new Map(b.dispo), li
 const rangDe = (r: IdRessource): number => (r === 'biere' || r === 'vin' ? 3 : r === 'farine' ? 1 : estNourriture(r) ? 0 : 2);
 
 const cibles = (m: Monde) => quantitesManquantes(m).filter((t) => seFabrique(t.r));
-const planVu = memoire<Plan>();
+const [planVu, planLu] = [memoire<Plan>(), memoire<Plan>()];
+const gensLus = memoire<readonly unknown[]>();
+let gensEnCours: readonly unknown[] = [];
+/** Ce que le plan lit des gens : qui est là, son métier, ce qu'il porte et où, où il dort. La même liste tant que rien de cela ne change : marcher, se fatiguer ou devenir plus habile n'y fait rien. */
+const gensDe = (m: Monde): readonly unknown[] => gensLus([m.sim.personnes, version(m.sim.personnes)], () => {
+  const l: unknown[] = [];
+  for (const p of m.sim.personnes) {
+    const a = p.activite;
+    l.push(p.id, p.statut, p.autonome, p.vocation, p.lit, p.ordres, Object.keys(p.metiers).join(), a.genre === 'porter' ? a : a.genre === 'dormir' ? a.vers : null, a.genre === 'porter' ? p.porte : null, a.genre === 'porter' ? p.mene : null);
+  }
+  return l.length === gensEnCours.length && l.every((x, i) => x === gensEnCours[i]) ? gensEnCours : (gensEnCours = l);
+});
+/** Tout ce dont le plan dépend. L'heure ronde : ce qu'un chantier arrêté, une fournée ou l'âge des gens changent se compte à l'heure. */
+const ceQuIlLit = (m: Monde): readonly unknown[] => {
+  const s = m.sim;
+  return [
+    m.etat, s.stocks, version(s.stocks), gensDe(m), s.fours, s.entrepots, s.fabrication, s.chantiers, version(s.chantiers), s.parcelles, version(s.parcelles), s.importances, s.elevage, s.attelage, s.avancees, s.cases, s.montagne, m.climat, !!s.cuisine, Math.floor(s.pas / 60),
+    s.outils ? s.outils.liste.map((o) => o.outil).join() : nombreOutils(m), Object.keys(s.inaccessibles).filter((k) => estInaccessible(m, k)).join(), cibles(m).some((t) => rangDe(t.r) >= 2 && amontMange(t.r)) && vivresAssures(m),
+  ];
+};
 /** Ce qu'il y a à fabriquer en ce moment. */
-export const planDe = (m: Monde): Plan => (!m.sim.entrepots || m.sim.seulement || !cibles(m).length ? SANS : planVu([cachetDe(m)], () => calculer(m)));
+export const planDe = (m: Monde): Plan => (!m.sim.entrepots || m.sim.seulement || !cibles(m).length ? SANS : planVu([cachetDe(m)], () => planLu(ceQuIlLit(m), () => calculer(m))));
 /** Le plan, seulement s'il peut concerner cette chose : la scie se demande à chaque choix de chacun. */
 const planPour = (m: Monde, r: IdRessource): Plan => (m.sim.entrepots && cibles(m).some((t) => amontDe(t.r).has(r)) ? planDe(m) : SANS);
 export const sciageVoulu = (m: Monde): boolean => planPour(m, 'planches').scier;
@@ -174,9 +197,9 @@ function calculer(m: Monde): Plan {
   };
   const oter = (ou: Map<IdRessource, number>, x: IdRessource, q: number): void => { const n = ou.get(x); if (n !== undefined) ou.set(x, n - q); };
   const retenir = (b: Brouillon, x: IdRessource, q: number): void => { dispo(b, x); oter(b.dispo, x, q); oter(b.libre, x, q); b.retenu.set(x, (b.retenu.get(x) ?? 0) + q); };
-  const bloque = (phrase: string): EtatFabrication => ({ etat: 'bloque', phrase });
+  const bloque = (phrase: string): EtatPrevu => ({ etat: 'bloque', phrase });
   /** Où en est cette matière, quand elle manque. */
-  const sansMatiere = (b: Brouillon, x: IdRessource, q: number, pour: IdRessource): EtatFabrication => {
+  const sansMatiere = (b: Brouillon, x: IdRessource, q: number, pour: IdRessource): EtatPrevu => {
     const la = horsDesFeux(m, x);
     const n = Math.max(0, Math.floor(dispo(b, x) + PETIT));
     const ou = ouTrouver(m.etat, x);
@@ -191,7 +214,7 @@ function calculer(m: Monde): Plan {
     return n <= PETIT;
   };
   /** Combien de tours. Pour une quantité à garder, on ne recommence pas pour trois fois rien. */
-  function tours(b: Brouillon, r: IdRessource, n: number, sort: number, garder: number | null): number | EtatFabrication {
+  function tours(b: Brouillon, r: IdRessource, n: number, sort: number, garder: number | null): number | EtatPrevu {
     const pleins = Math.floor(n / sort + PETIT);
     const reste = n - pleins * sort;
     if (reste <= PETIT) return pleins;
@@ -200,12 +223,12 @@ function calculer(m: Monde): Plan {
     return reste >= sort / 2 - PETIT || place(b, r, sort - reste) ? pleins + 1 : pleins || bloque(`Un tour en donne ${dire(sort)}, et il n’y a pas de place pour ce qui serait en trop.`);
   }
   /** De quoi en avoir `n` de plus : ce qui est commencé, sinon la meilleure façon de s'y prendre. */
-  function obtenir(b: Brouillon, r: IdRessource, n: number, pile: readonly IdRessource[], garder: number | null): { b: Brouillon; e: EtatFabrication } {
+  function obtenir(b: Brouillon, r: IdRessource, n: number, pile: readonly IdRessource[], garder: number | null): { b: Brouillon; e: EtatPrevu } {
     const commence = Math.min(n, b.cours.get(r) ?? 0);
-    const enCours = (): EtatFabrication => { const f = fournees.find((x) => recetteDe(x.recette)?.produit.ressource === r); const v = f && voies().get(r)?.find((x) => x.id === f.recette); return { etat: 'cours', phrase: 'On est en train d’en fabriquer.', ...(v && { chaine: chaineDe(m, v, f.objetId, f) }) }; };
+    const enCours = (): EtatPrevu => { const f = fournees.find((x) => recetteDe(x.recette)?.produit.ressource === r); const v = f && voies().get(r)?.find((x) => x.id === f.recette); return { etat: 'cours', phrase: 'On est en train d’en fabriquer.', ...(v && { chaine: (x: Monde) => chaineDe(x, v, f.objetId, f) }) }; };
     if (commence > PETIT) { b = copier(b); oter(b.cours, r, commence); }
     if (n - commence <= PETIT) return { b, e: enCours() };
-    let mieux: { b: Brouillon; e: EtatFabrication; note: number } | null = null;
+    let mieux: { b: Brouillon; e: EtatPrevu; note: number } | null = null;
     for (const v of voies().get(r) ?? []) {
       const c = copier(b);
       const x = essayer(c, v, n - commence, [...pile, r], garder);
@@ -215,18 +238,18 @@ function calculer(m: Monde): Plan {
     return mieux.e.etat === 'cours' ? mieux : { b, e: mieux.e };
   }
   /** `note` : de deux façons bloquées, on parle de celle à qui il manque le moins. */
-  function essayer(b: Brouillon, v: Voie, n: number, pile: readonly IdRessource[], garder: number | null): { b: Brouillon; e: EtatFabrication; note: number } {
-    const non = (note: number, e: EtatFabrication | string): { b: Brouillon; e: EtatFabrication; note: number } => ({ b, note, e: typeof e === 'string' ? bloque(e) : e });
+  function essayer(b: Brouillon, v: Voie, n: number, pile: readonly IdRessource[], garder: number | null): { b: Brouillon; e: EtatPrevu; note: number } {
+    const non = (note: number, e: EtatPrevu | string): { b: Brouillon; e: EtatPrevu; note: number } => ({ b, note, e: typeof e === 'string' ? bloque(e) : e });
     const r = v.produit;
     const atelier = atelierPour(m, v, poses);
     if ('raison' in atelier) return non(atelier.note, atelier.raison);
     if (m.sim.importances[v.genre] === 0) return non(2, `« ${TRAVAUX[v.genre].nom} » est arrêté : remonte son importance.`);
-    const [qui] = mains(m, v);
-    if (!qui) return non(3, sansPersonne(m, v));
+    if (!mains(m, v).length) return non(3, sansPersonne(m, v));
     const outil = m.sim.outils ? plusUnOutil(m, v.genre) : TRAVAUX[v.genre].outil && !nombreOutils(m) ? 'Il faut un outil, et tu n’en as plus.' : null;
     if (outil) return non(3, outil);
-    const chaine = chaineDe(m, v, atelier.libres[0] ?? atelier.tous[0]);
-    const avec = (e: EtatFabrication): EtatFabrication => ({ ...e, chaine });
+    const ou = atelier.libres[0] ?? atelier.tous[0];
+    const chaine = (x: Monde): string => chaineDe(x, v, ou);
+    const avec = (e: EtatPrevu): EtatPrevu => ({ ...e, chaine });
     const sort = sortieDe(m, v);
     const k = tours(b, r, n, sort, garder);
     if (typeof k !== 'number') return non(k.etat === 'attente' ? 9 : 5, avec(k));
@@ -243,7 +266,7 @@ function calculer(m: Monde): Plan {
     }
     /** Tours dont tout est déjà là. */
     let prets = fois;
-    let avant: EtatFabrication | null = null;
+    let avant: EtatPrevu | null = null;
     const prendre = (z: (typeof besoins)[number], q: number): void => {
       if (!z.chaleur) return retenir(b, z.x, q);
       const bois = Math.min(q, Math.max(0, dispo(b, z.x)));
@@ -275,9 +298,10 @@ function calculer(m: Monde): Plan {
         for (const objetId of libres.slice(0, prets)) b.lancer.push({ objetId, recette: v.id });
         if (!libres.length && !fournees.some((f) => f.recette === v.id)) return { b, note: 8, e: avec({ etat: 'cours', phrase: `${majuscule(ATELIERS[v.recette!.atelier].ton)} sert déjà : ce sera juste après.` }) };
       }
-      return { b, note: 10, e: avec({ etat: 'cours', phrase: `Il en manque : ${qui.statut === 'joueur' ? 'ton personnage' : qui.nom} s’en charge.` }) };
+      return { b, note: 10, e: avec({ etat: 'cours', phrase: (x) => { const [p] = mains(x, v); return `Il en manque : ${p?.statut === 'joueur' ? 'ton personnage' : p?.nom ?? 'quelqu’un'} s’en charge.`; } }) };
     }
-    return { b, note: 7, e: avec({ etat: 'cours', phrase: avant?.chaine ? `D’abord : ${avant.chaine}.` : 'On fabrique d’abord ce qu’il lui faut.' }) };
+    const dabord = avant?.chaine;
+    return { b, note: 7, e: avec({ etat: 'cours', phrase: dabord ? (x) => `D’abord : ${dabord(x)}.` : 'On fabrique d’abord ce qu’il lui faut.' }) };
   }
 
   let b = b0;
@@ -304,8 +328,8 @@ function calculer(m: Monde): Plan {
     }
     return Math.max(0, n);
   };
-  const etats = new Map<IdRessource, EtatFabrication>();
-  const poids: Record<EtatFabrication['etat'], number> = { bloque: 2, cours: 1, attente: 0 };
+  const etats = new Map<IdRessource, EtatPrevu>();
+  const poids: Record<EtatPrevu['etat'], number> = { bloque: 2, cours: 1, attente: 0 };
   for (const t of cibles(m).map((t, i) => ({ ...t, i })).sort((x, y) => (y.e.priorite ?? 2) - (x.e.priorite ?? 2) || rangDe(x.r) - rangDe(y.r) || x.i - y.i)) {
     const manque = t.garder - t.la - enRouteVers(m, t.l, t.r).quantite;
     if (manque < Math.min(ENTREPOTS.miettes, t.garder) - PETIT) continue;
@@ -368,7 +392,10 @@ function chaineDe(m: Monde, v: Voie, objetId: string | undefined, f?: Fournee): 
 }
 
 /** Où en est la fabrication de cette chose, là où il en manque ; null : elle ne se fabrique pas, ou il y en a à apporter. */
-export const fabricationDe = (m: Monde, r: IdRessource): EtatFabrication | null => (seFabrique(r) ? planDe(m).etats.get(r) ?? null : null);
+export const fabricationDe = (m: Monde, r: IdRessource): EtatFabrication | null => {
+  const e = seFabrique(r) ? planDe(m).etats.get(r) : undefined;
+  return e ? { etat: e.etat, phrase: typeof e.phrase === 'string' ? e.phrase : e.phrase(m), ...(e.chaine && { chaine: e.chaine(m) }) } : null;
+};
 /** La façon dont elle se fait ici, tant que l'atelier et les gens y sont ; null : personne, ou nulle part. */
 export function commentSeFabrique(m: Monde, r: IdRessource): string | null {
   for (const v of voies().get(r) ?? []) {

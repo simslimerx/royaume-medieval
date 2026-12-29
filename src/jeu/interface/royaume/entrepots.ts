@@ -3,6 +3,7 @@ import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { bouton, h, presser } from '../dom';
 import { cranMoins, cranPlus, direLieu, direLigne, direTenues, premierCran } from '../entrepots';
 import { icone } from '../icones';
+import { insecables } from '../mode';
 import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerCase, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
@@ -114,8 +115,8 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     curseur.addEventListener('change', () => regler(f, l.ressource, Number(curseur.value)));
     return h('article', 'quantite-r', h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', direLigne(l, nombre))), barre(l))),
       o.peutAgir ? h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(l.garder), '−', 'moins'), champ, pas(cranPlus(l.garder, max), '+', 'plus')), curseur) : null,
-      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, l.phrase) : null,
-      l.fabrique ? h('p', 'raison-r doux', `Se fabrique ici : ${l.fabrique}.`) : null,
+      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, insecables(l.phrase)) : null,
+      l.fabrique ? h('p', 'raison-r doux', insecables(`Se fabrique ici : ${l.fabrique}.`)) : null,
       plafond(f, l));
   }
   function ajout(f: FicheEntrepot): HTMLElement | null {
