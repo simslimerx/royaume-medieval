@@ -6,13 +6,15 @@ import type { Vec } from '../rendu/contrat';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import { POSES, type Pose as PoseDessin } from '../rendu/personnages/poses';
 import { annees } from './ages';
-import { estFait } from './bati';
+import { etatDebout } from './agrandir';
+import { estCouverte, estFait } from './bati';
 import type { Simulation } from './contrat';
 import { paliers } from './dessin';
 import { ID_JOUEUR } from './donnees/depart';
 import { AGES_VIE, NOCES } from './donnees/lignee';
 import type { Famille, Membre } from './familles-etat';
-import { PAR_MINUTE, apparenceDuMembre, gensDUneMaisonnee, longueurDe, surLeTrajet, versSaJournee } from './familles-vie';
+import { PAR_MINUTE, apparenceDuMembre, gensDUneMaisonnee, longueurDe, orageDuJour, surLeTrajet, versSaJournee } from './familles-vie';
+import { maisonsPrises } from './familles-union';
 import type { Gens } from './lecture';
 import type { Enfant, EtatLignee } from './lignee-etat';
 
@@ -68,7 +70,22 @@ function auBerceau(etat: EtatJeu, e: Enfant, rang: number, vus: readonly Gens[],
   };
 }
 const instant = (etat: EtatJeu): number => { const minute = etat.horloge.heure * 60; return etat.simulation!.pas + Math.max(0, minute - Math.floor(minute + 1e-6)); };
-/** L'invité : il vient à pied, se tient devant chez toi le jour, dort sous ton toit, puis s'en retourne. */
+/**
+ * Le chemin fait vers ton toit à cause du gros temps, en mètres : il y va à pied quand l'orage éclate, ou dès qu'il arrive, et en ressort à la fin.
+ * Zéro : aucun orage, ou ce toit n'est plus le tien (une famille y loge), et il reste dehors.
+ */
+function versLAbri(etat: EtatJeu, i: NonNullable<EtatLignee['invite']>, tout: number): { d: number; sort: boolean } {
+  const minute = etat.horloge.heure * 60;
+  const pas0 = etat.simulation!.pas - Math.floor(minute + 1e-6);
+  const orage = orageDuJour(etat, Math.floor(etat.horloge.jour ?? 0), pas0);
+  const de = orage && Math.max(orage[0], i.depuis - pas0);
+  if (!orage || minute <= de! || de! >= orage[1]) return { d: 0, sort: false };
+  const toit = pieceSous(etatDebout(etat), i.coin.at(-1)!)?.maison;
+  if (!toit || !estCouverte(etat, toit) || maisonsPrises(etat).has(toit.id)) return { d: 0, sort: false };
+  const alle = Math.min(tout, (Math.min(minute, orage[1]) - de!) * PAR_MINUTE);
+  return { d: Math.max(0, alle - Math.max(0, minute - orage[1]) * PAR_MINUTE), sort: minute > orage[1] };
+}
+/** L'invité : il vient à pied, se tient devant chez toi le jour, dort sous ton toit, puis s'en retourne. Sous l'orage, il rentre s'abriter chez toi. */
 function lInvite(etat: EtatJeu, i: NonNullable<EtatLignee['invite']>, nuit: 0 | 1): Gens[] {
   const pas = instant(etat);
   if (i.etape === 'vient' && pas < i.trajet.depuis) return [];
@@ -80,12 +97,17 @@ function lInvite(etat: EtatJeu, i: NonNullable<EtatLignee['invite']>, nuit: 0 | 
   } else {
     const tout = longueurDe(i.coin);
     const rentre = h >= 20.5 ? (h - 20.5) * 60 * PAR_MINUTE : h < 7 ? tout : tout - (h - 7) * 60 * PAR_MINUTE;
-    const d = Math.max(0, Math.min(tout, rentre));
+    const couche = Math.max(0, Math.min(tout, rentre));
+    const abri = versLAbri(etat, i, tout);
+    const d = Math.max(couche, abri.d);
+    const orage = d > couche;
+    const sort = orage ? abri.sort : h < 12;
     if (d > 0) ou = surLeTrajet(i.coin, d);
-    if (d > 0 && d < tout) [pose, phrase, metres] = ['marcher', h > 12 ? 'Va se coucher' : 'Sort de chez toi', h > 12 ? d : tout - d];
+    if (d > 0 && d < tout) [pose, phrase, metres] = ['marcher', sort ? 'Sort de chez toi' : orage ? 'Court s’abriter' : 'Va se coucher', sort ? tout - d : d];
+    else if (orage) [pose, phrase] = ['chauffer', 'S’abrite de l’orage'];
     else if (d >= tout) [pose, phrase] = ['dormir', 'Dort chez toi'];
     else [pose, phrase] = Math.floor(h) % 4 === 1 ? ['assis_sol', 'Prend le soleil'] : Math.floor(h) % 4 === 2 ? ['cueillir', 'Cueille des fleurs'] : ['attendre', 'Regarde ton domaine'];
-    if (pose === 'marcher' && h < 12 && ou.angle !== null) ou = { ...ou, angle: ou.angle + Math.PI };
+    if (pose === 'marcher' && sort && ou.angle !== null) ou = { ...ou, angle: ou.angle + Math.PI };
   }
   return [enGens(etat, i.membre, ou, ou.angle ?? Math.PI / 2, pose, phrase, metres, nuit)];
 }

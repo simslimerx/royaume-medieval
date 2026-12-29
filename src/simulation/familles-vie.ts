@@ -300,7 +300,7 @@ function auPied(c: Chez, cle: string): Endroit {
   return { p, ou: 'cour', vers: { x: Math.max(c.maison!.x0, Math.min(c.maison!.x1, p.x)), y: Math.max(c.maison!.y0, Math.min(c.maison!.y1, p.y)) } };
 }
 /** Le gros temps du jour, en minutes ; null : aucun. */
-const orageDuJour = (etat: EtatJeu, jour: number, pas0: number): readonly [number, number] | null => {
+export const orageDuJour = (etat: EtatJeu, jour: number, pas0: number): readonly [number, number] | null => {
   const { meteo, usure } = etat.simulation!;
   const h = meteo ? heuresDAbri({ etat, jour, sim: { pas: pas0, meteo, ...(usure && { usure }) } }) : null;
   return h && [h[0] * H, h[1] * H];

@@ -25,6 +25,7 @@ import { aUnePorte, batiDe, caseLibre, coutCase } from './grille';
 import { aDuFeu, gens, joursDeNourriture } from './lecture';
 import { type Couleurs, type EtatLignee, type Cour, type Enfant, type Ligne, SANS_LIGNEE, type Vie, familleFondee } from './lignee-etat';
 import { MAISONNEE, maisonnee } from './maisonnee-vie';
+import { heuresDAbri } from './meteo';
 import { type Monde, ajouterA, entrees, grille, mettre, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { rationsEnReserve, servir } from './richesse';
 import { poserASol, prendre } from './stocks';
@@ -387,7 +388,10 @@ function tenirLInvite(m: Monde): void {
   if (!i) return;
   const { pas } = m.sim;
   if (i.etape === 'vient' && pas >= i.trajet.fin) return ecrireLignee(m, { invite: { ...i, etape: 'la', depuis: i.trajet.fin } });
-  if (i.etape === 'la' && noces?.avec !== i.membre.id && pas - i.depuis >= PARTI.sejour * JOUR && m.heure >= 8 && m.heure < 18) {
+  // On ne part pas quand l'orage menace, ni tant qu'on n'est pas ressorti de l'abri.
+  const orage = i.etape === 'la' ? heuresDAbri(m) : null;
+  const retenu = !!orage && m.heure >= orage[0] - 1 && m.heure < orage[1] + 0.5;
+  if (i.etape === 'la' && noces?.avec !== i.membre.id && pas - i.depuis >= PARTI.sejour * JOUR && m.heure >= 8 && m.heure < 18 && !retenu) {
     const points = [...i.trajet.points].reverse();
     return ecrireLignee(m, { invite: { ...i, etape: 'repart', depuis: pas, trajet: { points, depuis: pas, fin: pas + Math.ceil(longueurDe(points) / PAR_MINUTE) } } });
   }
