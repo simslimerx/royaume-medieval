@@ -38,6 +38,9 @@ export interface Bloc {
   vu: number;
   /** Numéro de sa dernière peinture : tant qu'il ne change pas, ses pixels non plus. */
   tour?: number;
+  /** Numéro de la dernière fois où il a été peint en entier, et ses retouches depuis (dans le monde) : ailleurs, ses pixels sont restés les mêmes. */
+  plein?: number;
+  retouches?: { tour: number; r: Boite }[];
 }
 
 export const unir = (a: Boite | null, b: Boite): Boite => (a ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : { ...b });

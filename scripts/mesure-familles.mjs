@@ -1,6 +1,7 @@
 /**
  * Ce que coûtent les familles : les règles, puis ce que lit chaque image, sans famille, avec une, et avec trente-cinq.
  *   node scripts/mesure-familles.mjs
+ *   node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]   la ville de 35 familles et 40 ouvriers, de près et de loin
  *   node scripts/mesure-familles.mjs --ecran [--tours=3] [--duree=6] [--cas=personne,ouvriers,famille,six,ouvriers24] [--dossier=../autre-copie] [--profil]
  * Chaque mesure est la meilleure de cinq : la machine peut être partagée. `--ecran` joue la même vue dans la page : la même maison, avec personne, quatre ouvriers, une famille de
  * quatre, six familles, ou autant d'ouvriers (trois bêchent, le quatrième va et vient). Le navigateur d'essai imite la carte graphique avec le processeur : seuls les écarts entre deux cas comptent.
@@ -66,7 +67,9 @@ async function ecran() {
     }
     return D.jusqua(e, (x) => D.familles(x).filter((f) => jouees.includes(f.id)).every((f) => f.etape === 'installee') && x.horloge.heure >= 13.4 && x.horloge.heure < 14.5 && (Math.floor(x.horloge.jour) + 1) % 7 !== 0, 24 * 90);
   };
-  const [un, six] = [ordonnee(1), voulus.some((k) => ['six', 'ouvriers24'].includes(k)) ? ordonnee(6) : null];
+  const villes = voulus.some((k) => k.startsWith('ville'));
+  const autres = voulus.some((k) => !k.startsWith('ville'));
+  const [un, six] = !autres ? [null, null] : [ordonnee(1), voulus.some((k) => ['six', 'ouvriers24'].includes(k)) ? ordonnee(6) : null];
   const ouvriers = (e, n) => { let q = e; for (let i = 0; i < n; i++) q = F.engager(q, ['paysan', 'bucheron', 'macon', 'menuisier'][i % 4], { x: d.pre.x + 3 + (i % 8) * 4, y: d.pre.y + 11 + Math.floor(i / 8) * 3 }, `ouvrier-${i}`); return F.donner(F.donner(q, 'pain', 400, { x: d.pre.x + 14, y: d.pre.y + 20.5 }), 'bois', 200, { x: d.pre.x + 16, y: d.pre.y + 20.5 }); };
   // De la terre à bêcher sous leurs yeux, un carré pour chacun : les ouvriers restent à l'écran. Le personnage du joueur, lui, ne s'en mêle pas.
   const avecChamp = (e) => {
@@ -78,8 +81,18 @@ async function ecran() {
     }
     return { ...q, simulation: { ...q.simulation, personnes: q.simulation.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, autonome: false } : x)) } };
   };
-  const [champ1, champ6] = [avecChamp(un), six && avecChamp(six)];
-  const etats = { personne: champ1, ouvriers: ouvriers(champ1, 4), famille: champ1, ...(six && { six: champ6, ouvriers24: ouvriers(champ6, 24) }) };
+  // Trente-cinq familles, quarante ouvriers : la ville du chapitre.
+  let laVille = null;
+  if (villes) {
+    const V = await ssrLoadModule.call(v, '/src/jeu/banc/village.ts');
+    let e = ouvriers(V.uneVille(V.auDebutDe(V.unVillage(6), 'ordinaire'), 35), 40);
+    e = D.jusqua(e, (x) => x.horloge.heure >= 13.4 && x.horloge.heure < 14.5 && (Math.floor(x.horloge.jour) + 1) % 7 !== 0, 24 * 9);
+    laVille = e;
+    const n = D.familles(e);
+    console.log(`la ville : ${n.length} familles, ${n.reduce((s, x) => s + x.membres.length, 0)} âmes, ${e.simulation.personnes.length - 1} ouvriers, ${n.length + e.maisons.length} maisons, ${n.reduce((s, x) => s + (x.exterieurs?.length ?? 0) + (x.traces?.length ?? 0), 0)} objets et clôtures chez elles`);
+  }
+  const [champ1, champ6] = [autres && avecChamp(un), six && avecChamp(six)];
+  const etats = { ...(laVille && Object.fromEntries(['ville', 'ville-sans', 'ville-loin', 'ville-loin-sans'].map((k) => [k, laVille]))), ...(autres && { personne: champ1, ouvriers: ouvriers(champ1, 4), famille: champ1 }), ...(six && { six: champ6, ouvriers24: ouvriers(champ6, 24) }) };
   const textes = Object.fromEntries(voulus.map((k) => [k, JSON.stringify({ nom: 'Le domaine', partie: M.serialiser(etats[k]) })]));
   const ici = process.cwd();
   process.chdir(resolve(options.dossier ?? '.'));
@@ -91,7 +104,7 @@ async function ecran() {
   const res = Object.fromEntries(voulus.map((k) => [k, []]));
   try {
     for (let tour = 0; tour < tours; tour++) for (const k of voulus) {
-      const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+      const ctx = await navigateur.newContext(options.format === 'ordinateur' ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'fr-FR' } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
       const page = await ctx.newPage();
       page.on('pageerror', (e) => console.error(e.stack));
       await page.goto(`${serveur.resolvedUrls.local[0]}jeu.html`);
@@ -100,11 +113,11 @@ async function ecran() {
       await page.locator('.dialogue textarea').fill(textes[k]);
       await page.locator('.dialogue .principal').click();
       await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
-      const large = k === 'six' || k === 'ouvriers24';
-      await page.evaluate(([p, g]) => { window.jeu.session.camera.recadrer({ x0: p.x, y0: p.y, x1: p.x + (g ? 32 : 12), y1: p.y + 20 }, { marge: 0, anime: false }); window.jeu.session.partie.reglerVitesse(1); }, [d.pre, large]);
+      const large = k === 'six' || k === 'ouvriers24' ? 32 : k.startsWith('ville') ? (k.includes('loin') ? 90 : 32) : 0;
+      await page.evaluate(([p, g]) => { window.jeu.session.camera.recadrer({ x0: p.x, y0: p.y, x1: p.x + (g || 12), y1: p.y + (g > 32 ? g : 20) }, { marge: 0, anime: false }); window.jeu.session.partie.reglerVitesse(1); }, [d.pre, large]);
       await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 60000 }).catch(() => {});
       // Les mêmes maisons, mais leurs gens ne se montrent pas.
-      if (/personne|ouvriers/.test(k)) await page.evaluate(() => { const m = window.jeu.moteur; const vrai = m.lireGens; m.lireGens = function (...a) { return vrai.apply(this, a).filter((g) => !g.famille); }; });
+      if (/personne|ouvriers|sans/.test(k)) await page.evaluate(() => { const m = window.jeu.moteur; const vrai = m.lireGens; m.lireGens = function (...a) { return vrai.apply(this, a).filter((g) => !g.famille); }; });
       // Trois ouvriers sur quatre bêchent, le dernier va et vient : ils restent tous à l'écran.
       if (/ouvriers/.test(k)) await page.evaluate((pre) => {
         const m = window.jeu.moteur; const vrai = m.lireGens;

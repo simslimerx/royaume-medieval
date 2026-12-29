@@ -3327,10 +3327,10 @@ export class MoteurGl implements MoteurJeu {
   /** Rectangles en cours de recomposition, ou null pour tout l'écran. */
   private coins: readonly Coin[] | null = null;
 
-  /** Qui n'a pas bougé, sous le même soleil et dans la même scène, garde sa réponse : chercher chaque triangle d'ombre autour de lui coûte cher. */
+  /** Qui n'a pas bougé (dans une foule : à moins de vingt centimètres), sous le même soleil et dans la même scène, garde sa réponse : chercher chaque triangle d'ombre autour de lui coûte cher. */
   private ombrageVu(g: Passant): number {
     const vu = this.ombragesVus.get(g.id);
-    if (vu && vu.scene === this.scene && vu.soleil === this.soleil && vu.etage === this.etageMontre && vu.pret === !!this.scene?.solPret && vu.x === g.x && vu.y === g.y) return vu.ombre;
+    if (vu && vu.scene === this.scene && vu.soleil === this.soleil && vu.etage === this.etageMontre && vu.pret === !!this.scene?.solPret && (this.foule?.dense && !g.personne.joueur ? Math.abs(vu.x - g.x) + Math.abs(vu.y - g.y) < 0.2 : vu.x === g.x && vu.y === g.y)) return vu.ombre;
     const ombre = this.ombrageDe(g);
     if (this.ombragesVus.size > 500) this.ombragesVus.clear();
     this.ombragesVus.set(g.id, { x: g.x, y: g.y, scene: this.scene, soleil: this.soleil, etage: this.etageMontre, pret: !!this.scene?.solPret, ombre });
@@ -3348,9 +3348,10 @@ export class MoteurGl implements MoteurJeu {
     const { dx, dy, force } = this.soleil;
     let ombre = s.forets.length ? this.monde!.foret.ombrage(p.x, p.y, dx, dy) : 0;
     if (ombre < 0) return -1;
-    const r = 0.7;
+    // Dans une foule, ils sont petits : un bras au bord d'un toit ou d'un fanion ne vaut pas un morceau de carte repeint pour chacun.
+    const r = this.foule?.dense ? 0.45 : 0.7;
     const z = { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
-    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z) && (i < s.rangs.haut || this.toitAuDessus(s.collages[i]!.acteur, p, r))) return -1;
+    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z) && (i < s.rangs.haut ? !this.aCoteDuFanion(s.collages[i]!.acteur, p, r) : this.toitAuDessus(s.collages[i]!.acteur, p, r))) return -1;
     if (force <= 0.01) return 0;
     for (const { a, g, zone } of s.ombres) {
       if (ombre || p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) continue;
@@ -3380,6 +3381,12 @@ export class MoteurGl implements MoteurJeu {
     return ombre * force;
   }
 
+  /** Un fanion n'est que son étoffe, bien plus étroite que son image. */
+  private aCoteDuFanion(a: Acteur, p: Vec, r: number): boolean {
+    const { sujet, x, y } = a.pose;
+    if (sujet.genre !== 'recolte' || sujet.quoi !== 'fanion' || !this.foule?.dense) return false;
+    return Math.hypot(Math.max(0, Math.abs(p.x - x) - 0.45), Math.max(0, y - 0.03 - p.y, p.y - y - 1.02)) > r;
+  }
   /** L'image d'un toit est un rectangle, plus large que lui : on regarde ses vrais bords. Qui travaille devant chez soi n'est pas dessous. Autre chose que le toit d'une maison : on s'en tient au rectangle. */
   private toitAuDessus(a: Acteur, p: Vec, r: number): boolean {
     const { sujet, x, y } = a.pose;
@@ -3428,13 +3435,14 @@ export class MoteurGl implements MoteurJeu {
         // pixels tels quels sous la personne, au lieu de découvrir le nouveau dans un petit carré autour d'elle.
         const attendu = unir2(b.sale && seTouchent(b.sale, r) ? b.sale : null, this.lot?.faits.find((q) => q.bloc === b)?.sale ?? null);
         const ancienne = !!attendu && seTouchent(attendu, r);
-        // Les mêmes gens, dans la même attitude, sur les mêmes pixels : le morceau de la dernière fois est encore bon.
+        // Les mêmes gens, dans la même attitude, sur les mêmes pixels : le morceau de la dernière fois est encore bon. Même quand le bloc attend
+        // d'être repeint : tant qu'il ne l'est pas, ses pixels sont les mêmes ; dès qu'il l'est, `copieDe` oublie les morceaux touchés.
         const deja = copie.places.find((q) => q.r.x0 === r.x0 && q.r.y0 === r.y0 && q.r.x1 === r.x1 && q.r.y1 === r.y1);
-        if (!ancienne && deja && deja.la.length === la.length && deja.la.every((v, k) => v.id === la[k]!.id && memeAllure(v, la[k]!)) && deja.lumiere.every((v, k) => v === lumiere[k])) { deja.vu = this.image; continue; }
+        if (deja && deja.la.length === la.length && deja.la.every((v, k) => v.id === la[k]!.id && memeAllure(v, la[k]!)) && deja.lumiere.every((v, k) => v === lumiere[k])) { deja.vu = this.image; continue; }
         this.peindreBloc(j, double, foule, ancienne ? b.s : null);
         // Un morceau que l'on ne montre plus, et dont on vient de repeindre un bout, n'est plus sûr.
         copie.places = copie.places.filter((q) => q !== deja && (q.vu === this.image || demandes.has(`${q.r.x0}/${q.r.y0}/${q.r.x1}/${q.r.y1}`) || !seTouchent(q.r, r)));
-        if (!ancienne) copie.places.push({ r, la, lumiere, vu: this.image });
+        copie.places.push({ r, la, lumiere, vu: this.image });
       }
     }
   }
@@ -3445,6 +3453,11 @@ export class MoteurGl implements MoteurJeu {
     const cle = `${j.px}/${c.i}/${c.j}`;
     let q = this.copies.get(cle);
     if (!q) this.copies.set(cle, (q = { s: this.reserve.prendre(), de: b.s, tour: b.tour, gain: this.scene!.gain, soleil: this.soleil, vu: this.image, places: [] }));
+    if (q.de === b.s && q.tour !== undefined && b.tour !== undefined && q.tour !== b.tour && q.tour >= (b.plein ?? Infinity)) {
+      const neuves = (b.retouches ?? []).filter((x) => x.tour > q!.tour!);
+      q.places = q.places.filter((p) => !neuves.some((x) => seTouchent(x.r, p.r)));
+      q.tour = b.tour;
+    }
     if (q.de !== b.s || q.tour !== b.tour || q.gain !== this.scene!.gain || q.soleil !== this.soleil) Object.assign(q, { de: b.s, tour: b.tour, gain: this.scene!.gain, soleil: this.soleil, places: [] });
     q.vu = this.image;
     return q;
@@ -3664,7 +3677,14 @@ export class MoteurGl implements MoteurJeu {
       const q = bloc.sale;
       r = { x0: Math.max(0, Math.floor((q.x0 - e.x0) * jeu.px / 2 - 1) * 2), y0: Math.max(0, Math.floor((q.y0 - e.y0) * jeu.px / 2 - 1) * 2), x1: Math.min(BLOC, Math.ceil((q.x1 - e.x0) * jeu.px / 2 + 1) * 2), y1: Math.min(BLOC, Math.ceil((q.y1 - e.y0) * jeu.px / 2 + 1) * 2) };
     } else bloc.soleil = soleil;
-    if (!foule) bloc.tour = ++this.tours;
+    if (!foule) {
+      bloc.tour = ++this.tours;
+      // Une retouche ne touche qu'un coin : les gens posés ailleurs dans ce bloc gardent leur morceau.
+      if (r.x1 - r.x0 < BLOC || r.y1 - r.y0 < BLOC) {
+        bloc.retouches = [...(bloc.retouches ?? []), { tour: bloc.tour, r: { x0: e.x0 + r.x0 / jeu.px, y0: e.y0 + r.y0 / jeu.px, x1: e.x0 + r.x1 / jeu.px, y1: e.y0 + r.y1 / jeu.px } }];
+        if (bloc.retouches.length > 12) bloc.plein = bloc.retouches.shift()!.tour;
+      } else [bloc.plein, bloc.retouches] = [bloc.tour, []];
+    }
     if (!foule && this.monde) bloc.troue = s.trous.some((q) => seTouchent(q, e));
     bloc.gain = s.gain;
     bloc.peint = true;

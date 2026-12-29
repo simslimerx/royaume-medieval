@@ -5920,6 +5920,130 @@ async function marche(vue) {
     await o.contexte.close();
   }
 }
+let dettes = null;
+/** Des parties prêtes pour les prêts : de quoi mettre en garantie, une famille qui a faim, un banquier ; la même six jours avant de rendre ; un ouvrier qui voudrait fonder une famille ; un moulin à poser. */
+async function preparerPrets() {
+  if (dettes) return dettes;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, D, F, V] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/domaine.ts', '/src/jeu/banc/ferme.ts', '/src/jeu/banc/village.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = D.domaine();
+  const texte = (x) => JSON.stringify({ nom: 'Les prêts', partie: M.serialiser(x) });
+  const sim = (e, s) => ({ ...e, simulation: { ...e.simulation, ...s } });
+  let e = V.auRang(V.auDebutDe(V.unVillage(6), 'ordinaire'), 4, 16);
+  const l = D.familles(e);
+  e = sim(e, { familles: { ...e.simulation.familles, prochaine: Number.MAX_SAFE_INTEGER, familles: l.map((f, i) => (i === 5 ? { ...f, metier: 'banquier' } : f)) } });
+  const maison = e.maisons[0];
+  for (const type of ['armoire', 'table_bois']) { let fait = false; for (let y = 0.6; y < 8 && !fait; y += 0.3) for (let x = 0.6; x < 8 && !fait; x += 0.3) { const r = M.poserMeuble(e, { type, point: { x: maison.x + x, y: maison.y + y }, angle: 0 }); if (r.ok && r.etat.meubles.at(-1).maisonId) [e, fait] = [r.etat, true]; } }
+  e = S.activerMobilier(F.batiTout(sim(e, { pieces: 260 }))).etat;
+  const matin = (x) => x.horloge.heure > 11 && x.horloge.heure < 13;
+  // Une famille n'a plus de pain, ni de pièces.
+  let faim = sim(e, { familles: { ...e.simulation.familles, familles: D.familles(e).map((f) => (f.id === l[0].id ? { ...f, bourse: 5, compte: { ...f.compte, grenier: 30, repere: 30, cote: 0 } } : f)) } });
+  faim = D.jusqua(faim, (x) => !!x.simulation.familles.village.emprunt && matin(x), 24 * 6);
+  // La même dette, six jours avant de rendre, et la bourse presque vide.
+  const gage = S.lirePrets(e).gages.find((g) => g.genre === 'meuble');
+  const du = S.emprunter(e, 'banquier', 100, [gage.cle]);
+  if (!du.ok) throw new Error(du.raison);
+  const bientot = sim(D.jusqua(sim(du.etat, { prets: { ...du.etat.simulation.prets, liste: du.etat.simulation.prets.liste.map((p) => ({ ...p, maj: 0, fin: du.etat.simulation.pas + 7 * 1440 })) } }), (x) => matin(x) && S.lirePrets(x).prets[0].jours <= 6, 24 * 4), { pieces: 60 });
+  // Un ouvrier de deux ans.
+  let f = V.auDebutDe(V.unVillage(1), 'ordinaire');
+  f = sim(f, { familles: { ...f.simulation.familles, prochaine: Number.MAX_SAFE_INTEGER } });
+  for (let j = 0; j < 42; j++) f = S.avancer(f, 24);
+  f = F.donner(F.engager(V.auRang(f, 3, 12), 'potier', { x: d.o.x + 10, y: d.o.y + 8 }), 'pain', 200, { x: d.o.x + 11, y: d.o.y + 9 });
+  f = sim(f, { personnes: f.simulation.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, depuis: f.simulation.pas - 97 * 1440 } } : p)) });
+  f = D.jusqua(f, (x) => D.familles(x).some((y) => y.fondateur) && matin(x), 24 * 40);
+  // Un canal, et rien autour : le moulin se tourne tout seul.
+  const { sauvagesPres } = await v.ssrLoadModule('/src/modele/monde.ts');
+  const at = { x: d.o.x + 14, y: d.o.y + 36 };
+  let g = d.e;
+  const arbres = sauvagesPres(g, { x0: at.x - 16, y0: at.y - 16, x1: at.x + 16, y1: at.y + 16 }).map((x) => ({ id: x.id }));
+  g = V.auRang(sim({ ...g, carte: { ...g.carte, sauvages: [...g.carte.sauvages, ...arbres] }, exterieurs: g.exterieurs.filter((x) => Math.hypot(x.x - at.x, x.y - at.y) > 16) }, { terrassement: { canaux: Array.from({ length: 24 }, (_, i) => ({ x: Math.floor(at.x) + (i % 2), y: Math.floor(at.y) - 6 + Math.floor(i / 2), depuis: 0 })), fosses: [], remblais: [], portees: [] } }), 3, 14);
+  await v.close();
+  return (dettes = { faim: texte(faim), bientot: texte(bientot), fonder: texte(f), moulin: texte(g), at, gage: gage.cle, affames: l[0].id });
+}
+/** Emprunter, mettre en garantie, rendre ; prêter à une famille ; l'ouvrier qui fonde une famille ; la roue du moulin. */
+async function prets(vue) {
+  const d = await preparerPrets();
+  let o = await paysNeuf(vue, 'prets', undefined, d.faim);
+  let { page, t, lire, photo } = o;
+  const sim = () => lire(() => window.jeu.session.partie.etat.simulation);
+  const carte = async () => (await page.locator('.carte-famille').innerText()).replace(/\s+/g, ' ');
+  const royaume = async () => (await page.locator('.royaume').innerText()).replace(/\s+/g, ' ');
+  const cle = async (c) => { const q = `.royaume [data-cle="${c}"]`; await page.waitForSelector(q, { timeout: 15000 }); await lire((x) => document.querySelector(x).scrollIntoView({ block: 'center' }), q); await o.attendre(250); await taper(o, q); await o.attendre(500); };
+  const pause = () => lire(() => window.jeu.session.partie.reglerVitesse(0));
+  const lesPrets = async () => { await t.bouton('Royaume', '.outils'); await page.locator('.royaume .onglets button', { hasText: 'Argent' }).click(); await o.attendre(400); await page.locator('.royaume button', { hasText: /^Prêts$/ }).first().click(); await o.attendre(500); };
+  const droit = async (quoi) => verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.royaume .ligne-r')].every((x) => x.scrollWidth <= x.clientWidth + 1)), `${quoi} : rien ne dépasse de l’écran`);
+  await pause();
+  await lire((id) => window.jeu.session.familles.ouvrir(id), d.affames);
+  await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
+  await o.attendre(900);
+  verifier(/Nous prêterais-tu \d+ pièces/.test(await carte()) && /Prêter \d+ pièces/.test(await carte()), `la famille demande un prêt (${await carte()})`);
+  await photo('ils-demandent-un-pret');
+  const avant = (await sim()).pieces;
+  const { emprunt } = (await sim()).familles.village;
+  await taper(o, '.pied-famille .principal');
+  await o.attendre(700);
+  verifier((await sim()).pieces === avant - emprunt.somme && /Te doivent/.test(await carte()), `tu leur as prêté (${await carte()})`);
+  await photo('ils-te-doivent');
+  await taper(o, '.carte-famille .fermer');
+  await lesPrets();
+  verifier(/Nouveau prêt/.test(await royaume()) && /Te doivent encore/.test(await royaume()), `la page Prêts (${(await royaume()).slice(0, 500)})`);
+  await droit('la page Prêts');
+  await photo('la-page');
+  await cle('preteur/banquier');
+  await cle(`gage/${d.gage}`);
+  verifier(/Tu rendras dans un an 110 pièces/.test(await royaume()) && /Et rien d’autre/.test(await royaume()), `la somme, l’intérêt, la garantie (${(await royaume()).slice(0, 900)})`);
+  await droit('un nouveau prêt');
+  await photo('nouveau-pret');
+  const p0 = (await sim()).pieces;
+  await cle('pret/emprunter');
+  verifier((await sim()).pieces === p0 + 100 && (await sim()).prets.liste.length === 1 && /Ta dette/.test(await royaume()), `le banquier prête tout de suite (${(await royaume()).slice(0, 400)})`);
+  await photo('emprunte');
+  await taper(o, '.royaume .retour');
+  await o.recharger();
+  verifier((await sim()).prets?.liste.length === 1, 'la dette revient après rechargement');
+  await o.contexte.close();
+  // Six jours avant.
+  o = await paysNeuf(vue, 'prets-bientot', undefined, d.bientot);
+  ({ page, t, lire, photo } = o);
+  await pause();
+  await lesPrets();
+  verifier(/Il te manque/.test(await royaume()) && /12 jours de plus/.test(await royaume()), `il manque des pièces (${(await royaume()).slice(0, 500)})`);
+  await droit('la dette');
+  await photo('il-te-manque');
+  const id = (await sim()).prets.liste[0].id;
+  await cle(`delai/${id}`);
+  verifier((await sim()).prets.liste[0].delais === 1, 'douze jours de plus');
+  await cle(`rendre/${id}`);
+  verifier((await sim()).pieces === 0 && (await sim()).prets.liste.length === 1, 'une partie est rendue');
+  await photo('une-partie-rendue');
+  await o.contexte.close();
+  // Un ouvrier voudrait fonder une famille.
+  o = await paysNeuf(vue, 'prets-fonder', undefined, d.fonder);
+  ({ page, t, lire, photo } = o);
+  await pause();
+  await lire(() => { const f = window.jeu.session.partie.etat.simulation.familles.familles.find((x) => x.fondateur); window.jeu.session.familles.ouvrir(f.id); });
+  await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
+  await o.attendre(1500);
+  verifier(/travaille pour toi depuis deux ans/.test(await carte()) && /Choisir où/.test(await carte()), `l’ouvrier demande une terre (${await carte()})`);
+  await photo('fonder-une-famille');
+  await o.contexte.close();
+  // La roue du moulin.
+  o = await paysNeuf(vue, 'prets-moulin', undefined, d.moulin);
+  ({ page, t, lire, photo } = o);
+  await pause();
+  await o.autour(d.at, 9);
+  await o.attendre(1500);
+  await lire(() => { const { session: s } = window.jeu; s.changerMode?.('construire'); s.prendre({ genre: 'exterieur', type: 'moulin_eau', modele: 0 }); });
+  await o.attendre(600);
+  await t.toucher(await o.m(d.at.x - 4, d.at.y - 3));
+  await o.attendre(2500);
+  const roue = await lire(() => { const e = window.jeu.session.partie.etat.exterieurs.find((x) => x.type === 'moulin_eau'); return e && { x: e.x + 2.6 * Math.cos(e.angle), y: e.y + 2.6 * Math.sin(e.angle) }; });
+  verifier(!!roue && Math.floor(roue.x) >= Math.floor(d.at.x) && Math.floor(roue.x) <= Math.floor(d.at.x) + 1, `la roue est dans l’eau (${JSON.stringify(roue)})`);
+  await photo('la-roue-dans-l-eau');
+  await o.contexte.close();
+  console.log(`Emprunter, rendre, prêter, fonder une famille, la roue du moulin (${vue}).`);
+}
 /** Le loyer porté chez soi, la page des impôts, l'aide à une famille, son départ, la maison rachetée, la zone commune. */
 async function impots(vue) {
   const d = await preparerVillage();
@@ -6071,7 +6195,7 @@ async function impots(vue) {
   console.log(`Le loyer, les impôts, l’aide, le départ, le rachat et la zone commune (${vue}).`);
 }
 
-const SPECIALES = ['installer', 'impots', 'marche', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
+const SPECIALES = ['installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'etages', 'foyer'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -6095,7 +6219,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['installer', installer], ['impots', impots], ['marche', marche], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

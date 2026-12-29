@@ -1,5 +1,7 @@
 import type { EtatJeu } from '../contrat';
 import * as M from '../../modele';
+import { constructible, sauvagesPres } from '../../modele/monde';
+import type { Famille } from '../../simulation';
 import * as S from '../../simulation';
 import { type P, avecSim, donner } from './ferme';
 import { type Domaine, domaine, familles, jusqua, quandIlsAttendent } from './domaine';
@@ -55,4 +57,37 @@ export function unVillage(nombre = 1, facon: 'loue' | 'vendue' = 'loue'): EtatJe
   e = avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).filter((f) => f.compte).map((f) => { const { libre: _l, ...c } = f.compte!; return { ...f, compte: c }; }) } });
   connus.set(cle, e);
   return e;
+}
+
+/** Une ville : les familles de `e`, recopiées tout autour sur de la terre ferme, maisons, cours et trajets compris, jusqu'à `nombre`. Les arbres sauvages y sont coupés. */
+export function uneVille(e: EtatJeu, nombre: number): EtatJeu {
+  const l = familles(e).filter((f) => f.compte && f.terre?.parcelle);
+  const [x0, y0] = [Math.min(...l.map((f) => f.terre!.parcelle!.x)), Math.min(...l.map((f) => f.terre!.parcelle!.y))];
+  const [x1, y1] = [Math.max(...l.map((f) => f.terre!.parcelle!.x + f.terre!.parcelle!.l)), Math.max(...l.map((f) => f.terre!.parcelle!.y + f.terre!.parcelle!.h))];
+  const [pasX, pasY] = [x1 - x0 + 4, y1 - y0 + 4];
+  const carte = M.carteDe(e)!;
+  const { cote } = carte;
+  // Du plus près au plus loin, en tournant autour du premier quartier.
+  const quartiers = Array.from({ length: 169 }, (_, i) => ({ i: (i % 13) - 6, j: Math.floor(i / 13) - 6 })).filter((q) => q.i || q.j).sort((a, b) => Math.hypot(a.i * pasX, a.j * pasY) - Math.hypot(b.i * pasX, b.j * pasY));
+  const ville: Famille[] = [...l];
+  const decale = (f: Famille, k: number, dx: number, dy: number): Famille => {
+    const g = JSON.parse(JSON.stringify(f).replaceAll(`${f.id}/`, `famille-${k}/`).replaceAll(`"${f.id}"`, `"famille-${k}"`)) as Famille;
+    const d = <T extends { x: number; y: number }>(p: T): T => ({ ...p, x: p.x + dx, y: p.y + dy });
+    return { ...g, numero: k, nom: `${f.nom} ${k}`, terre: { ...g.terre!, parcelle: d(g.terre!.parcelle!) }, maison: d(g.maison!), exterieurs: (g.exterieurs ?? []).map(d), meubles: (g.meubles ?? []).map((m) => (m.maisonId === null ? d(m) : m)), traces: (g.traces ?? []).map((t) => ({ ...t, trace: t.trace.map(d) })), ...(g.chemins && { chemins: Object.fromEntries(Object.entries(g.chemins).map(([c, p]) => [c, p!.map(d)])) }) } as Famille;
+  };
+  let k = Math.max(...familles(e).map((f) => f.numero));
+  for (const q of quartiers) for (const f of l) {
+    if (ville.length >= nombre) break;
+    const [p, dx, dy] = [f.terre!.parcelle!, q.i * pasX, q.j * pasY];
+    const r = { x: p.x + dx, y: p.y + dy, l: p.l, h: p.h };
+    if (r.x < 2 || r.y < 2 || r.x + r.l > cote - 2 || r.y + r.h > cote - 2) continue;
+    if (Array.from({ length: r.l * r.h }, (_, i) => ({ x: r.x + (i % r.l), y: r.y + Math.floor(i / r.l) })).some((c) => !constructible(carte, c.x, c.y))) continue;
+    ville.push(decale(f, ++k, dx, dy));
+  }
+  const pris = ville.map((f) => f.terre!.parcelle!);
+  const libre = (x: { x: number; y: number }): boolean => !pris.some((p) => x.x > p.x - 1.5 && x.x < p.x + p.l + 1.5 && x.y > p.y - 1.5 && x.y < p.y + p.h + 1.5);
+  const arbres = pris.flatMap((p) => sauvagesPres(e, { x0: p.x - 1, y0: p.y - 1, x1: p.x + p.l + 1, y1: p.y + p.h + 1 }));
+  const vus = new Set(e.carte!.sauvages.map((x) => x.id));
+  const coupes = [...new Map(arbres.filter((a) => !vus.has(a.id)).map((a) => [a.id, { id: a.id }])).values()];
+  return { ...e, exterieurs: e.exterieurs.filter(libre), carte: { ...e.carte!, sauvages: [...e.carte!.sauvages, ...coupes] }, simulation: { ...e.simulation!, familles: { ...e.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER, venues: k, familles: ville } } };
 }

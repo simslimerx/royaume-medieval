@@ -3,7 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { domaine, familles } from '../../src/jeu/banc/domaine';
 import { batiTout } from '../../src/jeu/banc/ferme';
-import { auDebutDe, auRang, unVillage, village } from '../../src/jeu/banc/village';
+import { auDebutDe, auRang, unVillage, uneVille, village } from '../../src/jeu/banc/village';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { avecSim, engager } from './ferme';
@@ -99,5 +99,21 @@ describe('la roue du moulin cherche l’eau', () => {
     }
     expect(S.versLEau(e, 'moulin_eau', { x: at.x + 20, y: at.y }, 0, () => true)).toBeNull();
     expect(S.versLEau(e, 'moulin_vent', at, 0, () => true)).toBeNull();
+  });
+});
+
+describe('la ville de trente-cinq familles', () => {
+  it('dix jours joués en la regardant, ou en regardant ailleurs : la même partie, au caractère près', () => {
+    const e = uneVille(auDebutDe(unVillage(6), 'ordinaire'), 35);
+    expect(familles(e)).toHaveLength(35);
+    let [vue, ailleurs] = [e, e];
+    for (let h = 0; h < 240; h++) {
+      vue = S.avancer(vue, 1);
+      // Tout ce que lit l'écran, à chaque heure.
+      S.gens(vue); S.ateliersDesFamilles(vue); S.planchesDeVente(vue); S.lireFamilles(vue); S.lireAuVillage(vue); S.alertes(vue); S.lirePrets(vue);
+      if (h % 24 === 23) ailleurs = S.avancer(ailleurs, 24);
+    }
+    expect(M.serialiser(vue)).toBe(M.serialiser(ailleurs));
+    expect(familles(vue).filter((f) => f.compte)).toHaveLength(35);
   });
 });
