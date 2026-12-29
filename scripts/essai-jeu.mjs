@@ -5702,7 +5702,130 @@ async function foyer(vue) {
   console.log(`Le foyer de l’alerte se pose sur la bonne maison (${vue}).`);
 }
 
-const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer'];
+/** Le domaine des essais (`src/jeu/banc/entrepots.ts`) : une halle, un grenier, des tas ici et là, un buisson récolté, un chantier ; deux transporteurs et l'âne. Et le même sans personne pour porter. */
+let domaines = null;
+async function preparerDomaines() {
+  if (domaines) return domaines;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, F, E] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/ferme.ts', '/src/jeu/banc/entrepots.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = E.domaine();
+  const p = (x, y) => ({ x: d.o.x + x, y: d.o.y + y });
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  let e = E.sansSouci(E.vider({ ...d.e, horloge: { ...d.e.horloge, heure: 8, vitesse: 0 } }), true);
+  e = F.avecSim(e, { personnes: e.simulation.personnes.map((q) => (q.id === 'joueur' ? { ...q, ...p(17, 14), chemin: [] } : q)) });
+  // Un meuble en chantier, et le tas de planches qui l'attend.
+  const r = M.poserMeuble(e, { type: 'table_bois', point: p(9, 7.6) });
+  if (!r.ok) throw new Error(r.raison);
+  e = S.avancer(r.etat, 1 / 60);
+  e = E.garnir(E.garnir(E.garnir(e, d.buchers[0], 'bois', 14), d.grenier, 'ble', 22), d.caisse, 'legumes', 6);
+  for (const [r2, q, x, y] of [['bois', 24, 26, 18], ['bois', 24, 34, 14], ['pierre', 12, 30, 22], ['fruits', 3, 27.5, 21], ['planches', 6, 16.5, 9]]) e = F.donner(e, r2, q, p(x, y));
+  const seul = e;
+  for (const [i, x] of [19, 21].entries()) e = E.engagerA(e, 'transporteur', p(x, 15), i);
+  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), o: d.o };
+  await v.close();
+  return domaines;
+}
+/** Dire combien garder sous une halle, voir les transporteurs s'en charger, et lire pourquoi il en manque. */
+async function entrepots(vue) {
+  const { d, equipe, seul, o: coin } = await preparerDomaines();
+  const halle = { x: coin.x + 9, y: coin.y + 7.5 };
+  const bucher = { x: coin.x + 11.5, y: coin.y + 6 };
+  const cle = `maison/${d.halle}`;
+  let o = await paysNeuf(vue, 'entrepots', undefined, equipe);
+  let { page, t, lire, photo } = o;
+  const bouton = async (c) => { await page.locator(`[data-cle="entrepot/${c}"]`).evaluate((x) => x.scrollIntoView({ block: 'center' })); await page.locator(`[data-cle="entrepot/${c}"]`).click(); await o.attendre(400); };
+  const texte = async () => (await page.locator('.royaume').innerText()).replace(/\s+/g, ' ');
+  const regle = (r) => lire((x) => window.jeu.session.partie.etat.simulation.entrepots?.[0]?.regles[x]?.garder ?? 0, r);
+  const tient = () => lire(() => window.jeu.session.partie.etat.simulation.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.bois ?? 0), 0));
+  await t.bouton('Agir', '.outils');
+  await lire((x) => { const { session: s } = window.jeu; if (!s.toits.has(x)) s.basculerToitDe(x); }, d.halle);
+  await o.autour(halle, vue === 'portrait' ? 7 : 6);
+  await o.attendre(1500);
+  await photo('la-halle');
+  await t.derouler(await o.m(bucher.x, bucher.y));
+  verifier(/Quantités à garder/.test(await t.crans()), `le doigt tenu sur le bûcher (${await t.crans()})`);
+  await photo('le-petit-menu');
+  await t.cran('Quantités à garder');
+  await page.waitForSelector('.royaume .entrepot-r', { timeout: 20000 });
+  verifier(/Halle : quantités à garder/.test(await texte()), 'l’écran de la halle s’ouvre');
+  await photo('rien-de-regle');
+  // Garder ce qu'il y a, puis davantage de bûches.
+  await bouton('aujourdhui');
+  verifier((await regle('bois')) === 14 && (await regle('legumes')) === 6, `ce qu’il y a aujourd’hui (${await regle('bois')}, ${await regle('legumes')})`);
+  await bouton('plus/bois');
+  await bouton('plus/bois');
+  verifier((await regle('bois')) === 40, `deux crans de plus (${await regle('bois')})`);
+  await bouton('ajouter');
+  await photo('ajouter-une-ressource');
+  await bouton('plus/pierre');
+  verifier((await regle('pierre')) === 5, 'la pierre aussi');
+  await page.locator('[data-cle="entrepot/champ/pierre"]').fill('12');
+  await page.locator('[data-cle="entrepot/champ/pierre"]').blur();
+  await o.attendre(500);
+  verifier((await regle('pierre')) === 12, `écrit au clavier (${await regle('pierre')})`);
+  verifier(/Tes transporteurs sont occupés/.test(await texte()), 'la raison se lit');
+  await photo('un-manque');
+  if (vue === 'portrait') {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await o.attendre(600);
+    await photo('un-manque-360');
+    verifier(await lire(() => [...document.querySelectorAll('.entrepot-r, .entrepot-r *')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5)), 'tout tient à 360 pixels');
+    await page.setViewportSize(VUES.portrait);
+  }
+  await page.locator('[data-cle="retour-reserves"]').click();
+  await o.attendre(500);
+  verifier(/2 quantités? sur 3|1 quantité sur 3/.test(await texte()), 'une pastille par lieu');
+  await photo('une-pastille-par-lieu');
+  await page.locator('.royaume .retour').click();
+  // Ils s'y mettent.
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(4, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.activite.cle?.startsWith('m:') && p.activite.etape === 'livrer')), 'l’un d’eux rapporte des bûches');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  const qui = await lire(() => { const { id, x, y } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.activite.cle?.startsWith('m:') && p.activite.etape === 'livrer'); return { id, x, y }; });
+  await o.autour(qui, 3.5);
+  await o.attendre(2500);
+  await photo('il-rapporte');
+  await lire(() => window.jeu.session.ouvrirRoyaume('Gens'));
+  await page.waitForSelector('.royaume:visible');
+  verifier(/Rapporte \d+ /.test(await texte()), 'sa phrase dit ce qu’il porte');
+  await page.locator('.royaume .retour').click();
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  verifier(/en apporte \d+/.test(await texte()), 'on lit qui en apporte');
+  await photo('quelqu-un-en-apporte');
+  await page.locator('.royaume .retour').click();
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(60, () => window.jeu.session.partie.etat.simulation.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.bois ?? 0), 0) >= 40), 'les quarante bûches sont là');
+  verifier(await o.passer(60, () => window.jeu.session.partie.etat.simulation.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.pierre ?? 0), 0) >= 11.5), 'les pierres aussi');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  verifier((await tient()) >= 40, 'le compte est bon');
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  await photo('tout-est-tenu');
+  await o.contexte.close();
+  // Seul : personne pour porter, mais « Le remplir maintenant ».
+  o = await paysNeuf(vue, 'entrepots-seul', undefined, seul);
+  ({ page, t, lire, photo } = o);
+  await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
+  await page.waitForSelector('.royaume .entrepot-r');
+  await bouton('plus/bois');
+  await bouton('plus/bois');
+  verifier(/Personne pour porter/.test(await texte()), 'on dit qu’il n’y a personne');
+  await photo('personne-pour-porter');
+  await bouton('remplir');
+  verifier(/Ton personnage s’en charge/.test(await texte()), 'l’ordre est donné');
+  await page.locator('.royaume .retour').click();
+  await t.bouton('Agir', '.outils');
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(4, () => window.jeu.session.partie.etat.simulation.personnes[0].porte.bois > 0), 'il va chercher des bûches');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  await photo('sur-ordre');
+  await o.contexte.close();
+  console.log(`Les quantités à garder se règlent, se remplissent et se lisent (${vue}).`);
+}
+
+const SPECIALES = ['ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -5726,7 +5849,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
