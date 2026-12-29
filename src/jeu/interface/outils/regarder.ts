@@ -2,6 +2,7 @@ import { battantSous, contourMaison, maisonDe, memeCible, mursSous, pieceSous, p
 import { distancePolygone } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import type { Cible } from '../../contrat';
+import { aSesOuvertures, pourDessin } from '../lectures';
 import type { Session } from '../session';
 import { aPlat } from './emprise';
 import type { Outil } from './types';
@@ -42,8 +43,15 @@ export function maisonAVisiter(s: Session, p: Vec): string | null {
 /** En deçà (px par mètre), une porte d'un mètre est trop petite pour un doigt : le toucher va au toit. */
 export const ECHELLE_PORTE = 16;
 /** Porte, ou fenêtre à volets, sous le doigt ; celles du dehors répondent aussi sous un toit fermé. */
-export const battantEn = (s: Session, p: Vec): Extract<Cible, { genre: 'ouverture' }> | null =>
-  s.camera.vue.echelle < ECHELLE_PORTE ? null : battantSous(s.partie.etat, p, { tolerance: s.camera.metres(16), toitsOuverts: [...s.toits] });
+export const battantEn = (s: Session, p: Vec): Extract<Cible, { genre: 'ouverture' }> | null => {
+  if (s.camera.vue.echelle < ECHELLE_PORTE) return null;
+  // Ce qui tient debout : la porte d'une maison ou d'une rallonge en chantier n'est encore qu'un trait. Le doigt y parle du chantier.
+  const etat = pourDessin(s.partie.etat);
+  const c = battantSous(etat, p, { tolerance: s.camera.metres(16), toitsOuverts: [...s.toits] });
+  const h = c && etat.maisons.find((x) => x.id === c.maisonId);
+  const o = h?.ouvertures.find((x) => x.id === c!.ouvertureId);
+  return h && o && aSesOuvertures(etat, h, o.type === 'porte' ? 'porte' : 'fenetre') ? c : null;
+};
 
 /** Portail d'une clôture sous le doigt : il s'ouvre et se ferme comme une porte. */
 export const portailEn = (s: Session, p: Vec): { portailId: string; traceId: string } | null =>

@@ -76,6 +76,7 @@ export const trierChamp = sure('trierChamp', S.trierChamp, { bonnes: [], refusee
 export const devisAchat = sure('devisAchat', S.devisAchat, { acceptees: [], refusees: [], offerts: 0, resteDuBon: 0, pieces: 0, assez: false });
 export const estFait = sure('estFait', S.estFait, true);
 export const estCouverte = sure('estCouverte', S.estCouverte, true);
+export const aSesOuvertures = sure('aSesOuvertures', S.aSesOuvertures, true);
 /** Les maisons telles qu'elles tiennent debout : une rallonge en chantier n'y est pas. */
 export const { pourDessin } = S;
 

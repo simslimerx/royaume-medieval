@@ -25,7 +25,7 @@ export { aDuFeu, avisAffiches, besoinsActifs, pieces, recolteActive, stockDeLObj
 export { type Pillage, type TriChamp, trierChamp } from './champs';
 export { type DevisChantier, type Faisable, type LigneDevis, type MaisonConseillee, type Ouvrage, maisonConseillee, peutDeplacerMaison } from './chantiers';
 export { apercuPourDessin, pourDessin } from './agrandir';
-export { estCouverte, estDebout, estFait, faitDe } from './bati';
+export { aSesOuvertures, estCouverte, estDebout, estFait, faitDe } from './bati';
 export { finitionDe } from './chantiers';
 export { ABRIS, ETAPES_CHANTIER } from './donnees/chantiers';
 export type { DevisAchat, LettreLue } from './visites';

@@ -3,7 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { contexte } from '../../src/jeu/interface/actions';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
-import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, solPeintEn } from '../../src/modele';
+import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, poserOuvertureAuPoint, solPeintEn } from '../../src/modele';
 import { avancer, chantierDe, commencer, creerChamp } from '../../src/simulation';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import { telephone } from './outils';
@@ -101,6 +101,18 @@ describe('démolir un mur bâti', () => {
     const { etat } = t.s.partie;
     expect(demolir(etat).join(' ')).not.toMatch(/six heures/);
     expect(demolir(batiTout(etat)).join(' ')).toMatch(/Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien\. Ensuite, la moitié de ses matériaux te revient\./);
+  });
+});
+
+describe('la porte d’une maison pas encore bâtie', () => {
+  it('ne s’ouvre ni ne se barre : le menu parle du chantier ; bâtie, elle répond', () => {
+    const t = pays();
+    t.s.changerOutil('batir');
+    t.piece(o.x, o.y, o.x + 4, o.y + 4);
+    const avec = faire(poserOuvertureAuPoint(t.s.partie.etat, 'porte', { x: o.x + 2, y: o.y + 4 }, 1));
+    const menu = (e: EtatJeu): string => { const u = pays(e); u.s.camera.vue.echelle = 60; u.s.changerOutil('agir'); u.s.derouler(u.px(o.x + 2, o.y + 4)); return u.s.roulette.crans.map((c) => c.id).join(); };
+    expect(menu(avancer(avec, 0.1))).toMatch(/^batir,/);
+    expect(menu(batiTout(avec))).toMatch(/^battant,barrer/);
   });
 });
 

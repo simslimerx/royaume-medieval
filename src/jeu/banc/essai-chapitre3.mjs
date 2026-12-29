@@ -105,7 +105,7 @@ const preparer = (page) => page.evaluate(() => {
   o.nu = nu;
   const decouvert = (e) => ({ ...e, carte: { ...e.carte, decouvert: { ...e.carte.decouvert, lignes: e.carte.decouvert.lignes.map(() => [0, e.carte.decouvert.largeur]) } } });
   // Le jeu allume tout à l'ouverture d'un pays. Éteindre, c'est ôter ce que chaque `activer…` a posé : le pays d'avant, exactement.
-  const eteindre = (e) => { const { attelage, cuisine, peche, outils, usure, terrassement, montagne, ...simulation } = e.simulation; return { ...e, simulation }; };
+  const eteindre = (e) => { const { attelage, cuisine, peche, outils, usure, terrassement, montagne, meteo, ...simulation } = e.simulation; return { ...e, simulation }; };
   o.tousAllumes = ['attelage', 'cuisine', 'peche', 'outils', 'usure', 'terrassement', 'montagne'].filter((k) => !o.depart.simulation[k]);
   o.vierge = eteindre(nu(decouvert(o.depart)));
 
@@ -480,7 +480,9 @@ const scenes = {
       const sombre = moyenne(); const b = await mesurer();
       res.push([m.ciel.force > 0.5 && sombre < clair * 0.92, `jour ${jour}, 18 h : force ${m.ciel.force}, clarté ${clair.toFixed(0)} puis ${sombre.toFixed(0)}`]);
       res.push([true, `coût sans tempête : ${a} ; avec : ${b}`]);
-      s.partie.remplacer(o.depart);
+      // Le même pays sans météo : avec elle, un simple ciel de nuages aurait déjà sa force.
+      const { meteo: _meteo, ...calme } = o.depart.simulation;
+      s.partie.remplacer({ ...o.depart, simulation: calme });
       await o.pret();
       await o.attendre(2500);
       res.push([m.ciel.force === 0, 'la tempête finie, plus rien']);

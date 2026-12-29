@@ -2763,7 +2763,8 @@ async function recolte(vue) {
   const avantFile = await rangs();
   verifier(avantFile.length === 3 && /Couper.*Ensuite.*3 Couper|Ensuite.*1.*2.*3/.test((await file.innerText()).replace(/\s+/g, ' ')), `trois ordres dans la file (${await file.innerText()})`);
   await photo('file');
-  await appuyer(file.locator('.ligne-file').last());
+  // La dernière ligne est la case « Ranger ce qui traîne » : on veut le dernier ordre.
+  await appuyer(file.locator('.ligne-file:not(.case-file)').last());
   await attendre(700);
   await photo('file-ouverte');
   verifier((await file.locator('.outil-file').evaluateAll((l) => Math.min(...l.map((x) => Math.min(x.offsetWidth, x.offsetHeight))))) >= 40, 'ses boutons sont assez grands');
@@ -2951,7 +2952,13 @@ async function paysNeuf(vue, prefixe, recit, texte) {
     erreurs.push(...(await controlerPlace(t, `${prefixe} ${vue}, ${nom}`)));
     await page.screenshot({ path: join(sortie, `${prefixe}-${vue}-${String(++n).padStart(2, '0')}-${nom}.png`) });
   };
-  const autour = async (p, d = 8) => { await lire(([q, k]) => window.jeu.session.camera.recadrer({ x0: q.x - k, y0: q.y - k, x1: q.x + k, y1: q.y + k }, { marge: 0, anime: false }), [p, d]); await attendre(150); };
+  const autour = async (p, d = 8) => {
+    await lire(([q, k]) => window.jeu.session.camera.recadrer({ x0: q.x - k, y0: q.y - k, x1: q.x + k, y1: q.y + k }, { marge: 0, anime: false }), [p, d]);
+    await attendre(150);
+    // Sur une machine lente, une barre qui change de taille recadre encore la carte : on attend qu'elle ne bouge plus avant de viser.
+    let vu = '';
+    for (let k = 0; k < 20; k++) { const v = await lire(() => { const { vue: c } = window.jeu.session.camera; return [c.cx, c.cy, c.echelle].map((x) => x.toFixed(2)).join(); }); if (v === vu) break; vu = v; await page.waitForTimeout(80); }
+  };
   const o = {
     ordi, contexte, page, t, m, lire, attendre, photo, autour,
     /** Coin de son premier terrain : il arrive au milieu des 40 mètres. */
@@ -5862,7 +5869,10 @@ async function etages(vue) {
   await photo('bas-fourneau-au-feu');
   await lire(() => window.jeu.session.ouvrir(null));
   verifier(await jusqua(24 * 6, etape('bas_fourneau', '!f')), 'la fournée est sortie');
-  verifier((await t.etat()).simulation.stocks.some((s) => (s.contenu.fer ?? 0) >= 3), 'des barres de fer');
+  // Oisif, il les ramasse aussitôt pour les ranger : on compte aussi ce qu'il a dans les bras.
+  const { stocks: tasDeFer, personnes: gensDuFer } = (await t.etat()).simulation;
+  const fer = tasDeFer.reduce((n, s) => n + (s.contenu.fer ?? 0), 0) + gensDuFer.reduce((n, p) => n + (p.porte.fer ?? 0), 0);
+  verifier(fer >= 3, `des barres de fer (${fer})`);
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   verifier(await jusqua(24 * 6, () => { const { stocks } = window.jeu.session.partie.etat.simulation; return stocks.some((s) => s.objetId && window.jeu.session.partie.etat.exterieurs.some((e) => e.id === s.objetId && e.type === 'parc_minerai') && (s.contenu.minerai_fer ?? 0) >= 1); }), 'le minerai est au parc');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));

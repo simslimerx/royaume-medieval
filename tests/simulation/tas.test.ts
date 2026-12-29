@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { retenirDebout } from '../../src/simulation/agrandir';
 import { fermer, ouvrir } from '../../src/simulation/monde';
 import { poserASol } from '../../src/simulation/stocks';
 import { surUnOuvrage, tasAtteignable } from '../../src/simulation/tas';
@@ -62,7 +63,8 @@ describe('aucune maison ne s’arrête pour un tas', { timeout: 600_000 }, () =>
     for (const s of ouvert.simulation!.stocks) if (s.genre === 'sol') expect(tasAtteignable(m, s)).toBe(true);
     expect(phrases(ouvert)).toContain('Un tas s’était trouvé pris sous un mur : le voilà remis à côté, à portée de main.');
     const relue = ok(M.deserialiser(M.serialiser(ouvert)) as { ok: true; etat: EtatJeu }).etat;
-    expect(relue.simulation).toEqual(ouvert.simulation);
+    // Cet état brut n'est pas passé par l'ouverture, qui retient aussi la maison debout (`agrandir.ts`).
+    expect(relue.simulation).toEqual(retenirDebout(ouvert).simulation);
     expect(batir(ouvert).heures).not.toBeNull();
     // Sans passer par l'ouverture, la première minute suffit.
     expect(batir(e).heures).not.toBeNull();
