@@ -919,11 +919,11 @@ Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs,
 - **La ville** (A11) : `uneVille(etat, 35)` (`src/jeu/banc/village.ts`) recopie un village en trente-cinq familles. `node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]` la mesure avec quarante ouvriers. À partir de trente personnes à l'écran (`FOULE`, `foule.ts`), qui passe sous un toit ou un arbre avance par pas de 90 ms ; et un morceau de carte n'est repeint que si quelqu'un y a bougé, ou si le bloc a été retouché juste là.
 - **Le marchand** : `prochainPassage(jour, reputation)` saute les passages qu'il ne fera pas quand on est mal vu. Avec 45 ou plus, comme avant.
 
-## Ma famille (chapitre 5, partie B, lots B0 à B4)
+## Ma famille (chapitre 5, partie B, lots B0 à B8)
 
 Fichiers : `lignee-etat.ts` (types, relecture), `ages.ts` (l'âge de chacun, ce qu'il permet), `lignee.ts` (règles, commandes, temps), `lignee-lire.ts` (lectures, chronique, alertes), `maisonnee-vie.ts` (où sont les petits et l'invité), réglages `donnees/lignee.ts`, façade `facades/lignee.ts`.
 
-- **Seul, rien ne s'écrit.** `simulation.lignee` naît du premier geste du joueur (se promener, offrir, inviter, nommer sa maison) ; `Personne.vie.ne` s'écrit pour tous le jour où un conjoint ou un enfant arrive (`inscrireLesAges`). Avant, l'âge se lit par une formule et ne pèse sur rien ; toi, trente-cinq ans au plus. La lettre d'un parti est aussi une formule (`partiDeLAnnee`). `tests/simulation/ma-famille-identite.test.ts` compare jour par jour quatorze parties aux empreintes du code d'avant : ne les refais que pour une correction voulue ailleurs.
+- **Seul, rien ne s'écrit.** `simulation.lignee` naît du premier geste du joueur (se promener, offrir, inviter, nommer sa maison) ; `Personne.vie.ne` s'écrit pour tous le jour où un conjoint ou un enfant arrive (`inscrireLesAges`). Avant, l'âge se lit par une formule et ne pèse sur rien ; toi, trente-cinq ans au plus. La lettre d'un parti est aussi une formule (`partiDeLAnnee`). `tests/simulation/ma-famille-identite.test.ts` compare jour par jour seize parties aux empreintes du code d'avant : ne les refais que pour une correction voulue ailleurs.
 - **Deux meubles de plus** (`grande_paillasse`, `berceau`) sont dans `MOBILIER.ailleurs` : le marchand tire ses meubles par rang dans la liste, un de plus changerait tout son étal.
 - **L'âge** : `interditParLAge` est appelé par `raisonBlocage` et par `ordonner` : aucun travail n'échappe à la règle. `vie.ouvrage`, `vie.marche`, `vie.faim` sont refaits chaque nuit à 3 h.
 - **La cour** : `promisPossibles`, `barreDe` (baisse d'un point par jour, calculée à la lecture), `sePromener`, `offrirA`, `demanderEnMariage`, `fixerNoces`. Un ouvrier marche avec de vrais ordres ; quelqu'un d'une famille ou l'invité suit une formule (`enPromenade`).
@@ -933,7 +933,22 @@ Fichiers : `lignee-etat.ts` (types, relecture), `ages.ts` (l'âge de chacun, ce 
 - **Leur visage** : `Vie.visage` est une graine ; `graineRessemblante` en cherche une qui a la peau d'un parent et les cheveux de l'autre.
 - **Attention** : ces fichiers se chargent en rond avec `monde.ts` et `gens.ts`. Au premier niveau d'un module, n'y lis pas une constante d'un autre fichier de règles (`MINUTES_JOUR` y vaut encore `undefined`).
 - **Lire** : `lireLignee`, `lirePromis`, `lireChronique`, `ageAffiche`, `questionsLignee` (ce qui fait repasser de ×5 à ×1). Alertes : elles portent `maFamille`.
-- **Pas encore** : la succession et la fin de vie (B5 : personne ne meurt), les naissances au village (B6), les couleurs (B7), les maladies douces (B8). Essais : `unFoyer`, `uneFamille`, `vieillir` dans `src/jeu/banc/domaine.ts` ; `npm run essai -- --vue=mafamille`.
+- **Essais** : `unFoyer`, `uneFamille`, `uneVieilleFamille`, `laVeille`, `vieillir`, `donnerLAge` dans `src/jeu/banc/domaine.ts` ; `npm run essai -- --vue=mafamille`.
+
+### La succession (B5, `succession.ts`)
+
+- **Changer de personnage, c'est échanger des identifiants.** L'héritier devient `ID_JOUEUR`, l'ancien reçoit `aieul-N`. `renommerIds` parcourt TOUTE la simulation (clés, valeurs, fin d'une clé de travail), sauf `statut` et `donnePar`, qui sont des rôles. Un champ neuf qui range un identifiant de personne n'a donc rien à faire ; mais un champ où `'joueur'` serait un rôle doit s'ajouter à la liste des exceptions. `tests/simulation/succession.test.ts` cherche les restes.
+- **La fin d'une vie** : `finTiree`, de 66 à 76 ans, écrite dans `Vie.fin` un an d'avance, et jamais par faim, froid ou fatigue. S'il n'y a que des enfants trop jeunes, elle attend les dix-huit ans de l'aîné ; sans enfant, un neveu arrive.
+- **Qui n'est plus là** : une fiche courte dans `lignee.anciens` ; `lireAncien`, `lireArbre(etat, rang)`. La pierre (`pierre_souvenir`) est un objet ordinaire ; `lignee.pierres` dit de qui elle parle.
+- **L'écran** guette `lignee.passage` (`maFamille.ts`), met en pause et l'explique.
+
+### Le village vit (B6, `familles-lignees.ts`)
+
+`nuitDuVillage(graine, familles, pas, reserves, place)` : une fonction pure, une fois par nuit, seulement si `familleFondee`. Les enfants s'ajoutent toujours à la FIN de `membres` (le lit suit le rang). `Membre.conjoint` et `Membre.nes` sont optionnels ; `Famille.derniers` empêche qu'un identifiant serve deux fois. Cent ans simulés dans `village-lignees.test.ts`.
+
+### Couleurs (B7) et maladies (B8, `maladies.ts`)
+
+`lignee.couleurs` : deux teintes et un dessin ; `couleursDuFanion` (toit), `creerFanion('a|b|dessin|taille')` (portes), `Apparence.lisere` (habits). `Vie.mal` : `reste` en jours sans soin, compté chaque heure ; `selonLAge` y met le quart d'ouvrage en moins.
 
 ## Aller vite : ce que la simulation retient
 

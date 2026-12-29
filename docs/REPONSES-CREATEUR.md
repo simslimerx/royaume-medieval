@@ -385,7 +385,7 @@ Réponses du créateur et réponses recommandées de la conception. Choix pris, 
 
 - Seul, tu vieillis jusqu'à trente-cinq ans, puis ton âge attend. Il repart le jour où tu te maries ou adoptes : c'est aussi ce jour-là que l'âge de tes gens commence à compter.
 - Un ouvrier a entre 19 et 42 ans quand il se présente ; ceux que le jeu dessine déjà les cheveux gris ont 45 ans.
-- Personne ne meurt : la fin de vie viendra avec la succession (lot B5).
+- La fin de vie est venue avec la succession (lot B5), plus bas.
 - Qui épouser : un ouvrier à toi, un grand enfant d'une famille du village, ou quelqu'un présenté par lettre ; quinze ans d'écart au plus. Un journalier de passage doit d'abord être engagé.
 - On peut oser demander dès 55 sur 100, sans être sûr de la réponse ; à 70, c'est toujours oui. Après un non, on redemande douze jours plus tard.
 - « Offrir » : ce qu'il ou elle aime si tu l'as en réserve (douze points) ; sinon un panier de vivres (quatre points).
@@ -397,3 +397,17 @@ Réponses du créateur et réponses recommandées de la conception. Choix pris, 
 - « Homme ou femme » se choisit dans ta page, tant que tu n'es pas marié.
 - La grande paillasse et le berceau se fabriquent ; le marchand n'en vend pas (cela aurait changé son étal dans les parties en cours).
 - La chronique retrouve tes débuts dans tes lettres et tes contrats. Les niveaux, puits, mines, fours et grandes maisons ne s'y notent qu'à partir du mariage ou de l'adoption.
+
+### Ma famille, lots B5 à B8 (succession, village, couleurs, maladies) : choix faits en construisant
+
+- Le souvenir est une pierre, comme décidé : trois pierres de matériau, à poser où l'on veut. Personne ne meurt de faim, de froid ou de négligence.
+- La vie finit entre 66 et 76 ans, la nuit, chez soi ; le jeu le dit un an avant. Seulement si l'on a fondé une famille.
+- On peut passer la main quand on veut, à un enfant adulte, un ouvrier de 45 ans au plus, ou un neveu de 22 ans venu d'ailleurs. L'ancien reste et aide un peu.
+- L'héritier garde tout : pièces, terres, rang, gens, dettes. L'estime garde deux tiers. Il apprend deux fois plus vite ce que l'ancien savait en maître.
+- Sans enfant adulte, la dernière nuit attend les dix-huit ans de l'aîné.
+- Un enfant qui n'hérite pas reste aider. Lui donner une terre, ou le marier ailleurs, coûte 200 pièces.
+- Veuf ou veuve, on peut se remarier un an plus tard.
+- Au village : une mère a trois enfants au plus ; on s'y marie de vingt à vingt-cinq ans ; l'aîné reprend la maison, les cadets s'en vont. Huit personnes au plus par toit. Rien de cela n'arrive tant que tu n'as pas fondé ta famille.
+- Les couleurs se choisissent au rang de paysan libre : dix couleurs, quatre dessins, et on peut en changer quand on veut.
+- Le rhume vient après douze heures à geler dans l'hiver ; il dure trois à cinq jours, un quart d'ouvrage en moins, une fois par hiver, un malade à la fois pour huit personnes. Une fois sur quatre, c'est une petite fièvre, soignée pareil.
+- Pour guérir plus vite : un feu garni sous son toit, un séchoir à herbes, un herboriste ou un soigneur. L'âne et le cheval avaient déjà leur maladie d'hiver ; elle ne change pas.

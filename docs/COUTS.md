@@ -911,6 +911,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 |---|---:|---|---:|
 | Épouvantail | 1 | 2 bûches, 1 botte de paille, 0,4 jour de paysan | 8,5 |
 | Tas de pierres | 1 | 2 bûches, ½ jour de paysan | 9 |
+| Pierre du souvenir | 1 | 3 blocs de pierre, 0,4 jour de paysan | 10 |
 | Tas de sable et d’argile | 1 | 3 bûches, ½ jour de paysan | 11 |
 | Panneau | 1 | 2 bûches, ½ jour de menuisier | 13 |
 | Meule de foin | 1 | 3 bûches, 4 bottes de paille, ¾ de jour de paysan | 16 |
