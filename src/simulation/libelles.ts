@@ -59,7 +59,7 @@ export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>)
 /** Noms féminins, par leur premier mot. Un essai vérifie que chaque chose du jeu a le sien, ici ou parmi les masculins de l'essai. */
 const FEMININS: ReadonlySet<string> = new Set(('aiguière aire ardoise armoire armure baignoire banderole bassine bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode ' +
   'coutellerie cruche cuisine cuisinière cuve enclume enseigne étagère fontaine fougère galerie grande grille guirlande haie halle harpe horloge huche hutte jarre lampe lanterne maie maison mangeoire meule montagne nef palissade ' +
-  'paillasse pancarte peau petite pierre plante plaque route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
+  'paillasse pancarte peau petite pierre plante plaque rangée route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
 const PLURIELS: ReadonlySet<string> = new Set('coquelicots crochets fanions herbes marguerites pichets poteaux roseaux roses sacs tonneaux tournesols tulipes'.split(' '));
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** « un bouleau », « une haie », « des roses », « de la lavande ». */

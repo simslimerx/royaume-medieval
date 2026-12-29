@@ -432,3 +432,8 @@ Aire couverte et amélioration sur place, à confirmer :
 
 - L'aire couverte : 18 bûches, 14 planches, 8 bottes de paille et trois jours d'ouvrage ; dix cases de 30. On peut la bâtir seul. Le toit ne couvre que le fond du dessin, pour que l'on voie toujours ce qu'il y a dans les cases ; dans les règles, tout est à l'abri.
 - « Améliorer » est dans le petit menu de l'aire. On paie l'ouvrage du nouveau, moins la moitié de ce dont l'ancien est fait. Rien n'en sort, le choix des cases et les quantités restent, et l'on s'en sert pendant les travaux.
+
+Casiers d'intérieur, à confirmer :
+
+- Un « Casier de rangement » d'une case (six planches, un sac de clous, un jour) et une « Rangée de casiers » de cinq (26 planches, quatre de clous, quatre jours) ; un mètre de profondeur, 30 par case. Ils se posent partout où l'on pose un meuble, dos au mur, et se trouvent dans Meubler, Ranger, Casiers.
+- Le bâtiment qui en contient reste UN entrepôt : ses cases disent quoi va où, ses quantités disent combien garder en tout. Demander de garder une chose qu'aucune case n'accepte est refusé, avec la raison.

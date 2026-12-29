@@ -270,6 +270,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   
   // Réserves : vides aussi. Les sacs du niveau 1 sont en paille tressée, le tissu venant au niveau 2.
   sacs_grain: { materiaux: { paille: 4, osier: 1 }, jours: 0.7, metier: 'paysan' },
+  casier_bois: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier' },
+  rangee_bois: { materiaux: { planches: 26, clous: 4 }, jours: 4, metier: 'menuisier' },
   jarre: { materiaux: { argile: 3, bois: 2 }, jours: 0.35, metier: 'potier' },
   caisse: { materiaux: { planches: 4, clous: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.8 },
   huche_pain: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1 },

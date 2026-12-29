@@ -21,7 +21,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
-    chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
+    chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), casier_bois: libre('Casier de rangement', 5), rangee_bois: libre('Rangée de casiers', 6), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
     plante_pot: libre('Plante en pot', 5), caisse: libre('Caisse de bois', 5), bassine: libre('Bassine', 5), treteaux: libre('Table à tréteaux', 5), peau_bete: libre('Peau de bête', 5), tonneau: libre('Tonneau', 5),
     tabouret: libre('Tabouret', 6), huche_pain: libre('Huche à pain', 6), crochets_cheminee: libre('Crochets de cheminée', 6), coffre: libre('Coffre', 6), lit_planches: libre('Lit de planches', 6), atre_pierre: libre('Âtre en pierre', 6),
     // Arrivés après l'annexe : avec les outils de fer.

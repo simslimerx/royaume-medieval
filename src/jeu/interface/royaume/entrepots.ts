@@ -137,9 +137,11 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   /** Quoi va où : une grille par rangement à cases, comme il est dessiné ; toucher une case ouvre le choix. */
   function lesCases(): HTMLElement | null {
     if (!depots.length) return null;
+    // Les casiers d'une seule case se montrent ensemble, comme une rangée.
+    const groupes = depots.reduce<VueCases[][]>((l, d) => { const avec = d.cases.length === 1 ? l.find((x) => x[0]!.nom === d.nom) : undefined; if (avec) avec.push(d); else l.push([d]); return l; }, []);
     const memes = (d: VueCases): VueCases[] => depots.filter((x) => x.nom === d.nom);
     return h('section', 'cases-r', h('h3', '', depots.some((d) => d.cases.length > 1) || depots.length > 1 ? 'Quoi dans chaque case ?' : 'Quoi dans cette case ?'),
-      ...depots.map((d) => h('div', '', depots.length > 1 ? h('p', 'doux', memes(d).length > 1 ? `${d.nom} ${memes(d).indexOf(d) + 1}` : d.nom) : null, h('div', 'grille-cases', ...d.cases.map((c, i) => tuileCase(d, c, i))), choisir(d))),
+      ...groupes.map((l) => h('div', '', depots.length > 1 ? h('p', 'doux', l.length > 1 ? `${l[0]!.nom} : ${l.length}` : memes(l[0]!).length > 1 ? `${l[0]!.nom} ${memes(l[0]!).indexOf(l[0]!) + 1}` : l[0]!.nom) : null, h('div', 'grille-cases', ...l.flatMap((d) => d.cases.map((c, i) => tuileCase(d, c, i)))), ...l.map(choisir))),
       h('p', 'doux note-r', 'Une case garde une seule sorte. Libre, elle prend la première chose qu’on y apporte, et la garde tant qu’il en reste. Les quantités, plus bas, disent combien en garder en tout : elles ne choisissent pas la case.'));
   }
   function tuileCase(d: VueCases, c: VueCases['cases'][number], i: number): HTMLElement {

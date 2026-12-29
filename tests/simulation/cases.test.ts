@@ -251,3 +251,43 @@ describe('améliorer sur place', { timeout: 60_000 }, () => {
     expect(['aire_depot', 'aire_couverte'].map(lieu)).toEqual(['aire', 'meuble']);
   });
 });
+
+describe('les casiers d’intérieur', { timeout: 60_000 }, () => {
+  const HALLE = `maison/${D.halle}`;
+  /** La halle du domaine, vidée de ses rangements, avec des casiers le long du fond. */
+  function garnie(types: readonly string[]): { e: EtatJeu; ids: string[] } {
+    let e: EtatJeu = { ...D.e, exterieurs: D.e.exterieurs.filter((x) => ![...D.buchers, D.grenier].includes(x.id) && x.type !== 'tas_pierres'), meubles: D.e.meubles.filter((x) => x.id !== D.caisse) };
+    const ids: string[] = [];
+    for (const [i, type] of types.entries()) { e = ok(M.poserMeuble(e, { type, point: p(type.startsWith('rangee') ? 7.2 : 11 + i * 1.1, 5) })).etat; ids.push(e.meubles.at(-1)!.id); }
+    e = placer(sansSouci(vider({ ...batiTout(e), horloge: { ...e.horloge, heure: 8, vitesse: 1 } })), { autonome: true, ...p(9, 9), chemin: [], activite: { genre: 'oisif', etape: 'faire' } });
+    return { e, ids };
+  }
+  it('se posent dans un bâtiment, qui devient un seul entrepôt, et s’y règlent case par case', () => {
+    const { e: e0, ids } = garnie(['rangee_bois', 'casier_bois', 'casier_bois']);
+    expect(S.lireEntrepots(e0)).toMatchObject([{ cle: HALLE, nom: 'Halle', capacite: 210 }]);
+    expect(S.lireCasesDuLieu(e0, HALLE).map((v) => [v.nom, v.par, v.cases.length])).toEqual([['Rangée de casiers', 30, 5], ['Casier de rangement', 30, 1], ['Casier de rangement', 30, 1]]);
+    let e = regler(regler(e0, ids[0]!, ['bois', 'pierre']), ids[1]!, ['paille']);
+    // Quoi va où : les cases. Combien en tout : la quantité à garder. L'une ne défait pas l'autre.
+    expect(refus(S.reglerEntrepot(regler(regler(e, ids[0]!, Array(5).fill('bois')), ids[2]!, ['bois']), HALLE, 'pierre', 10))).toMatch(/Aucun meuble ici ne garde la pierre/);
+    e = ok(S.reglerEntrepot(e, HALLE, 'bois', 40)).etat;
+    e = engagerA(placer(e, { autonome: false }), 'transporteur', p(12, 13));
+    e = donner(donner(epandre(e, 'bois', 48, p(20, 8)), 'pierre', 8, p(20, 14)), 'paille', 10, p(18, 12));
+    for (let k = 0; k < 40; k++) { e = S.avancer(e, 1); verifierComptes(e); }
+    const [rangee, seul] = [S.lireCases(e, ids[0]!)!.cases, S.lireCases(e, ids[1]!)!.cases];
+    expect(rangee.slice(0, 2)).toMatchObject([{ ressource: 'bois', quantite: 30 }, { ressource: 'pierre', quantite: 8 }]);
+    expect(seul[0]!.ressource).toBe('paille');
+    expect(S.lireEntrepot(e, HALLE)).toMatchObject({ tenues: 1 });
+    expect(parTerre(e, 'pierre') + parTerre(e, 'paille') + parTerre(e, 'bois')).toBe(0);
+  });
+  it('à l’abri : on s’y garde comme dans un meuble', () => {
+    const { e, ids } = garnie(['casier_bois']);
+    expect(S.reserveDe(mettre(e, ids[0]!, { legumes: 5 }), ids[0]!)).toMatchObject({ lieu: 'meuble', capacite: 30 });
+    expect(ficheDe(mettre(e, ids[0]!, { legumes: 5 }), { meubleId: ids[0]! })!.lignes.map((l) => l.nom)).toContain('Choisir ce qu’on y met');
+  });
+  it('vendu ou enlevé, son contenu reste sur place, par terre', () => {
+    const { e: e0, ids } = garnie(['casier_bois']);
+    const e = S.avancer({ ...placer(mettre(e0, ids[0]!, { pierre: 12 }), { autonome: false }), meubles: e0.meubles.filter((x) => x.id !== ids[0]) }, 12);
+    expect(parTerre(e, 'pierre')).toBe(12);
+    verifierComptes(e);
+  });
+});

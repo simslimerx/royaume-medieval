@@ -74,7 +74,7 @@ export function conteneursDe(etat: EtatJeu): ReadonlyMap<string, Conteneur> {
     if (!capaciteDe(f.type) || !estFait(etat, f.id)) continue;
     const { x, y } = poseMonde(etat, f);
     const t = tailleMeuble(f);
-    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
+    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: capaciteDe(f.type)!.cases ? Math.min(t.l, t.h) / 2 + 0.6 : Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
   }
   const chariot = etat.simulation?.caravane?.objetId;
   const typeDe = (e: { id: string; type: string }): string => (e.id === chariot ? CARAVANE.id : e.type);
@@ -264,7 +264,7 @@ export function gater(m: Monde): void {
 /** Est-ce fait pour garder ? 0 : une réserve ; 1 : un meuble où l'on range aussi ; 2 : un ornement ou une table, où quelques choses tiennent par surcroît : on ne le conseille jamais. */
 const vocation = (id: string): 0 | 1 | 2 => { const c = MEUBLES[id]?.categorie; return c === undefined || c === 'reserve' ? 0 : c === 'rangement' || c === 'preparation' ? 1 : 2; };
 /** Fait pour garder, ou pour ranger, ou la place d'un minéral : ni une table, ni un ornement. */
-export const faitPourGarder = (type: string): boolean => vocation(type) < 2 || Object.hasOwn(RANGEMENTS_MINERAUX, type);
+export const faitPourGarder = (type: string): boolean => vocation(type) < 2 || aDesCases(type) || Object.hasOwn(RANGEMENTS_MINERAUX, type);
 const conseils = new Map<string, string>();
 /** La plus modeste réserve qui garde une ressource : « un bûcher ». À niveau égal, un meuble de la maison d'abord. `mineraux` (`minerauxRanges`) : la place faite pour eux, avant toute autre. */
 export function reserveConseillee(r: IdRessource, mineraux = false): string {

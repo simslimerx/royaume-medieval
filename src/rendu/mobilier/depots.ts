@@ -140,12 +140,12 @@ export const casiers = (m: 'bois' | 'pierre' | 'marbre') => (p: Plan): ObjetScen
   return [objetMeuble(p, forme, (ctx, env) => {
     if (m === 'bois') {
       remplir(ctx, forme, assombrir(bois, 0.45));
-      for (let i = 0; i < n * 4; i++) latte(ctx, -p.l / 2 + (w / 4) * (i + 0.5), 0, p.h - 0.06, w / 4 - 0.012, p.nuance(assombrir(bois, 0.22), 10 + i, 0.1), { angle: Math.PI / 2, graine: p.graine + i, ep: 0.014, usure: p.usure });
+      for (let i = 0; i < n * 4; i++) latte(ctx, -p.l / 2 + (w / 4) * (i + 0.5), 0, p.h - 0.06, w / 4 - 0.012, p.nuance(assombrir(bois, 0.42), 10 + i, 0.08), { angle: Math.PI / 2, graine: p.graine + i, ep: 0.014, usure: p.usure });
     } else carreaux(ctx, forme, { taille: 0.25, teinte: assombrir(PIERRES[m][p.modele % 2]!, 0.14), graine: p.graine });
     ombreInterne(ctx, forme, 0.2, 0.5);
     garnir(ctx, env, stock, cases, p.fiche.capacite && 'quantite' in p.fiche.capacite ? p.fiche.capacite.quantite / n : 1, p.graine, 0.41 / 1.2);
     const k = p.modele % 2;
-    for (let i = 0; i <= n; i++) cloison(ctx, matiere, k, Math.max(-p.l / 2 + ep / 2 + 0.01, Math.min(p.l / 2 - ep / 2 - 0.01, -p.l / 2 + w * i)), 0, p.h - 0.04, Math.PI / 2, ep, p.nuance(bois, 30 + i, 0.08), p.graine + i * 5);
+    for (let i = 0; i <= n; i++) cloison(ctx, matiere, k, Math.max(-p.l / 2 + ep / 2 + 0.01, Math.min(p.l / 2 - ep / 2 - 0.01, -p.l / 2 + w * i)), 0, p.h - 0.04, Math.PI / 2, ep, p.nuance(eclaircir(bois, 0.14), 30 + i, 0.06), p.graine + i * 5);
     cloison(ctx, matiere, k, 0, -p.h / 2 + ep / 2 + 0.01, p.l - 0.02, 0, ep, bois, p.graine + 60);
     // Le devant est plus bas : on y plonge les bras.
     cloison(ctx, matiere, k, 0, p.h / 2 - ep * 0.35 - 0.01, p.l - 0.02, 0, ep * 0.7, eclaircir(bois, 0.12), p.graine + 61);

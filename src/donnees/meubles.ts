@@ -1,3 +1,4 @@
+import { RESSOURCES_DE_CASE } from './cases';
 import type { IdFinition } from './finitions';
 import type { GroupeRessource, IdRessource } from './ressources';
 
@@ -183,6 +184,9 @@ const FICHES = {
   tresor_royal: { nom: 'Trésor royal', categorie: 'tresor', niveau: 9, finition: 'serti', l: 2.0, h: 1.2, hauteur: 0.8, modeles: ['Tapis pourpre', 'Tapis lapis', 'Tapis émeraude'], capacite: { or: 100000 } },
   // Réserves : où la maison garde ses ressources. Capacités proposées (en unités de ressource).
   sacs_grain: { nom: 'Sacs de grain', categorie: 'reserve', niveau: 1, l: 0.8, h: 0.6, hauteur: 0.55, modeles: ['Trois sacs', 'Deux gros sacs', 'Blé et riz'], finitionVisible: false, capacite: { quantite: 12, ressources: ['ble', 'riz', 'farine', 'graines_plants'] } },
+  // Une seule sorte par case, au choix. On en aligne autant qu'on veut le long d'un mur : un entrepôt sous un toit.
+  casier_bois: { nom: 'Casier de rangement', categorie: 'decor', niveau: 2, l: 1, h: 1, hauteur: 1, modeles: ['Planches claires', 'Planches brunes'], finitionVisible: false, contreMur: true, capacite: { quantite: 30, cases: 1, ressources: RESSOURCES_DE_CASE }, utilite: 'Garde trente unités d’une seule sorte, celle que tu choisis, à l’abri de la pluie.' },
+  rangee_bois: { nom: 'Rangée de casiers', categorie: 'decor', niveau: 2, l: 5, h: 1, hauteur: 1, modeles: ['Planches claires', 'Planches brunes'], finitionVisible: false, contreMur: true, capacite: { quantite: 150, cases: 5, ressources: RESSOURCES_DE_CASE }, utilite: 'Cinq cases de trente, une seule sorte dans chacune, celle que tu choisis, à l’abri de la pluie.' },
   jarre: { nom: 'Jarre de terre', categorie: 'reserve', niveau: 1, l: 0.5, h: 0.5, hauteur: 0.7, modeles: ['Fermée d’un linge', 'Pleine d’eau', 'Pleine d’olives'], finitionVisible: false, capacite: { quantite: 6, ressources: ['lait', 'miel', 'fruits', 'legumes', 'suif', 'oeufs'] } },
   caisse: { nom: 'Caisse de bois', categorie: 'reserve', niveau: 2, finition: 'huile', l: 0.7, h: 0.7, hauteur: 0.5, modeles: ['Clouée', 'Légumes dans la paille', 'Pleine de pommes'], capacite: { quantite: 20, ressources: ['legumes', 'legumes_serre', 'fruits', 'paille', 'poterie', 'clous', 'charbon', 'oeufs'] } },
   huche_pain: { nom: 'Huche à pain', categorie: 'reserve', niveau: 2, finition: 'huile', l: 1.0, h: 0.5, hauteur: 0.8, modeles: ['Miches rondes', 'Pains longs et miches'], contreMur: true, capacite: { quantite: 16, ressources: ['pain', 'farine'] } },
