@@ -74,7 +74,7 @@ export const COFFRE_ATTENDU: readonly (readonly [IdRessource, readonly (readonly
 export const ATTENDUES: ReadonlySet<IdRessource> = new Set(COFFRE_ATTENDU.map(([r]) => r));
 
 /**
- * Parmi elles, ce que l'élevage sait donner, et les bêtes qui le donnent : elles quittent l'étal après la première récolte du joueur, TANT QU'IL A ENCORE CES BÊTES (`quittees`,
+ * Parmi elles, ce que l'élevage sait donner, et les bêtes qui le donnent : elles quittent l'étal après la première récolte du joueur, TANT QU'IL A ASSEZ DE CES BÊTES (`quittees`,
  * `commerce.ts`). Qui les perd ou les vend les retrouve au passage suivant. Une poule ne compte pas pour les plumes : il en faut vingt pour un sac.
  */
 export const PRODUITES_ICI: Readonly<Partial<Record<IdRessource, readonly EspeceElevage[]>>> = { plumes: ['oie'], laine: ['mouton'], lait: ['vache', 'chevre'], suif: ['mouton', 'chevre', 'cochon', 'vache'] };

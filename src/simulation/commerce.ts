@@ -10,7 +10,8 @@ import { champDans } from './champs';
 import { manqueEnTout } from './chantiers';
 import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
-import type { EspeceElevage } from './donnees/elevage';
+import { COUPLE, ELEVAGE, type EspeceElevage } from './donnees/elevage';
+import type { Enclos } from './elevage-etat';
 import { babillardDe } from './embauche';
 import { aDuFeu, lire } from './lecture';
 import { contoursMonde } from '../modele';
@@ -29,7 +30,7 @@ import { rejoindreEnVisite, trouverEntree } from './visites';
 
 /** Vendre et acheter au marchand ambulant. Une vraie personne : elle entre à pied, tient son étal jusqu'au soir, et repart. */
 
-const estJourDeMarche = (jour: number): boolean => {
+export const estJourDeMarche = (jour: number): boolean => {
   const c = saisonLe(jour);
   return MARCHAND.saisons.includes(c.saison) && (MARCHAND.jours as readonly number[]).includes(c.jourDeSaison);
 };
@@ -77,16 +78,27 @@ export function attendues(jour: number, niveau: number, manque: ReadonlySet<IdRe
 }
 /** Ce qu'il en apporte d'un coup à ce niveau. */
 const apportee = (r: IdRessource, niveau: number): number => COFFRE_ATTENDU.find(([x]) => x === r)?.[1].filter(([des]) => des <= niveau).at(-1)?.[1] ?? 0;
+/** Ce que ses bêtes en donnent en un an, bien soignées. */
+function parAn(enclos: readonly Enclos[], r: IdRessource, especes: readonly EspeceElevage[]): number {
+  // Tout un pays ne fait qu'un troupeau : deux bêtes de deux enclos ne comptent pas moins.
+  return especes.reduce((n, x) => {
+    const adultes = enclos.reduce((k, e) => k + (e.troupes.find((t) => t.espece === x)?.adultes ?? 0), 0);
+    const { parJour, parAn: an, boucherie, naissance: { pour, parCouple } } = ELEVAGE[x];
+    if (an?.ressource === r) return n + adultes * an.quantite;
+    if (parJour?.ressource === r) return n + (adultes * Object.values(parJour.quantite).reduce((k, q) => k + q, 0) * JOURS_ANNEE) / 4;
+    // Chez le boucher : autant de bêtes par an qu'il en naît, sans entamer le troupeau.
+    return n + (adultes < COUPLE ? 0 : parCouple ? Math.floor(adultes / 2) * parCouple : Math.max(1, Math.floor(adultes / pour))) * quantite(boucherie, r);
+  }, 0);
+}
 /**
  * Celles que le joueur produit vraiment : elles quittent l'étal dans SON pays, après sa première récolte (décision du créateur : « le jour où un métier en donne une »), et tant
  * qu'il a encore les bêtes qui la donnent. Un joueur sans mouton, ou qui n'en a plus, en trouve toujours : sans cela, il ne pourrait plus faire un seul lit en bois.
- * La cire attend davantage : une ruche n'en donne qu'un pain par an, et un beau meuble en veut trois ou quatre. Elle part quand les ruches en donnent en un an autant que le
- * marchand en apporte à la fois.
+ * Et seulement quand ce pays en donne en un an autant que le marchand en apporte à la fois : un mouton donne deux toisons par an, et un lit en veut six ; une ruche, un pain de
+ * cire, et un beau meuble en veut trois ou quatre.
  */
 export function quittees(m: Pick<Monde, 'sim' | 'etat' | 'climat'>, niveau: number = NIVEAUX_RICHESSE.length): ReadonlySet<IdRessource> {
   const enclos = m.sim.elevage?.enclos ?? [];
-  const ici = new Set(enclos.flatMap((e) => e.troupes.map((t) => t.espece)));
-  const res = new Set((Object.entries(PRODUITES_ICI) as [IdRessource, readonly EspeceElevage[]][]).filter(([r, especes]) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6 && especes.some((x) => ici.has(x))).map(([r]) => r));
+  const res = new Set((Object.entries(PRODUITES_ICI) as [IdRessource, readonly EspeceElevage[]][]).filter(([r, especes]) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6 && enclos.some((e) => e.troupes.some((t) => especes.includes(t.espece))) && parAn(enclos, r, especes) >= apportee(r, niveau) - 1e-6).map(([r]) => r));
   const cire = m.sim.elevage?.ruches?.length ? cireParAn(m) : 0;
   if (cire > 0 && cire >= apportee('cire', niveau) - 1e-6) res.add('cire');
   return res;
