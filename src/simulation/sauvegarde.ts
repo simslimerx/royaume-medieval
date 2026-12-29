@@ -350,7 +350,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(b['choisi'] === true && { choisi: true as const }), ...(texte(b['meneur']) && { meneur: texte(b['meneur'])! }), ...(b['demande'] === true && { demande: true as const }), ...(fini(b['malade']) && { malade: positif(b['malade']) }),
   } : null)) : [];
   const attelage: Attelage | null = estObjet(at) ? {
-    betes, charrettes: lire<Charrette>(at['charrettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)), ...(poseLue(at['araire']) && { araire: poseLue(at['araire'])! }), ...(Array.isArray(at['brouettes']) && { brouettes: lire<Charrette>(at['brouettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)) }),
+    betes, charrettes: lire<Charrette>(at['charrettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)), ...(poseLue(at['araire']) && { araire: poseLue(at['araire'])! }), ...((at['confie'] === true || personnes.some((p) => p.confie)) && { confie: true as const }), ...(Array.isArray(at['brouettes']) && { brouettes: lire<Charrette>(at['brouettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)) }),
     ...(estObjet(at['ouvrage']) && { ouvrage: { quoi: parmi(at['ouvrage']['quoi'], ['araire', 'charrette', 'brouette'] as const, 'araire'), fait: positif(at['ouvrage']['fait']) } }), ...(typeof at['seul'] === 'boolean' && { seul: at['seul'] }),
   } : null;
   const entier = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) >= 0 ? (n as number) : 0);

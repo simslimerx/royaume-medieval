@@ -116,18 +116,27 @@ export function repartir(demandes: readonly number[], places: readonly number[],
 const reglesParStock = memoire<ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }>>();
 /** Les seules réserves qu'une quantité concerne. */
 const regleesDe = (m: Pick<Monde, 'etat' | 'sim'>): ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }> => reglesParStock([m.sim.entrepots, m.etat.maisons, lieuxDeRangement(m.etat)], () => new Map([...lieuxDeRangement(m.etat).values()].flatMap((l) => { const e = entrepotDe(m, l); return e ? l.meubles.map((k) => [k.id, { l, e }] as const) : []; })));
-let dernieres: { etat: EtatJeu; entrepots: unknown; r: ReturnType<typeof regleesDe> } | null = null;
-/** La même, sans rien revérifier tant que l'état n'a pas bougé : on la demande des milliers de fois par pas. */
+let dernieres: { meubles: unknown; maisons: unknown; entrepots: unknown; r: ReturnType<typeof regleesDe> } | null = null;
+/** La même, sans rien allouer tant que rien n'est posé, bâti ni réglé : on la demande des milliers de fois par pas. */
 const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReturnType<typeof regleesDe> => {
-  if (dernieres?.etat !== m.etat || dernieres.entrepots !== m.sim.entrepots) dernieres = { etat: m.etat, entrepots: m.sim.entrepots, r: regleesDe(m) };
+  const meubles = conteneursDe(m.etat);
+  if (dernieres?.meubles !== meubles || dernieres.maisons !== m.etat.maisons || dernieres.entrepots !== m.sim.entrepots) dernieres = { meubles, maisons: m.etat.maisons, entrepots: m.sim.entrepots, r: regleesDe(m) };
   return dernieres.r;
 };
 /** Par meuble : `promis`, la place qui attend chaque quantité, et `tout`, leur somme. `marge` : ce qui tient encore sous chaque « au plus ». */
 interface Parts { meubles: ReadonlyMap<string, { promis: ReadonlyMap<IdRessource, number>; tout: number }>; marge: ReadonlyMap<IdRessource, number> }
 /** Le dernier partage de chaque entrepôt, et ce dont il venait : tant qu'aucun de SES meubles n'a changé, il vaut toujours. */
 const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; /** Où ils sont dans la liste : le même objet au même rang, rien n'a changé. */ rangs: readonly number[]; parts: Parts; liste: unknown; version: number }>();
+let dernier: { e: Entrepot; l: LieuDeRangement; fours: unknown; liste: unknown; version: number; parts: Parts } | null = null;
 function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
   const fours = m.etat.simulation?.fours;
+  // Souvent le même que la fois d'avant.
+  if (dernier?.e === e && dernier.l === l && dernier.fours === fours && dernier.liste === m.sim.stocks && dernier.version === version(m.sim.stocks)) return dernier.parts;
+  const parts = partagerDe(m, l, e, fours);
+  dernier = { e, l, fours, liste: m.sim.stocks, version: version(m.sim.stocks), parts };
+  return parts;
+}
+function partagerDe(m: Monde, l: LieuDeRangement, e: Entrepot, fours: unknown): Parts {
   const vu = partages.get(e);
   const v = version(m.sim.stocks);
   const pareil = !!vu && vu.l === l && vu.fours === fours;

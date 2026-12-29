@@ -63,7 +63,7 @@ export function ficheConfier(etat: EtatJeu, id: string): Fiche | null {
     lignes.push(r.ok ? { ...l, sorte: 'proposee', ...(avec && { petit: `avec ${avec}` }), detail: `${lui} l’attellera pour les gros transports${avec ? `. ${avec} lui est confié aussi` : ''}.`, dit: () => `La charrette est confiée à ${lui}.`, ordre: (e) => confier(e, id, { charrette: c.id }) }
       : { ...l, sorte: 'refusee', detail: r.raison, court: /bête/.test(r.raison) ? 'Sans bête' : 'Pas encore' });
   });
-  return { titre: lui, details: null, sansPause: true, lignes, infos: [{ texte: la ? `${il} mène ${resume(etat, id)}.` : p.vocation === 'transporteur' ? `${il} ne prend ni bête ni charrette sans ton accord.` : `${il} prend une bête au bât quand il y gagne ; la charrette, avec ton accord.` }] };
+  return { titre: lui, details: null, sansPause: true, lignes, infos: [{ texte: la ? `${il} mène ${resume(etat, id)}.` : 'Rien ne lui est confié.' }] };
 }
 /** Dans la fiche d'une bête ou d'une charrette : à qui elle est confiée, ou à qui la confier. */
 export function lignesDetenteur(etat: EtatJeu, quoi: { bete: string } | { charrette: string }): LigneFiche[] {

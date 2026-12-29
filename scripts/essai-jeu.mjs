@@ -5722,18 +5722,32 @@ async function preparerDomaines() {
   for (const [r2, q, x, y] of [['bois', 24, 26, 18], ['bois', 24, 34, 14], ['pierre', 12, 30, 22], ['fruits', 3, 27.5, 21], ['planches', 6, 16.5, 9]]) e = F.donner(e, r2, q, p(x, y));
   const seul = e;
   for (const [i, x] of [19, 21].entries()) e = E.engagerA(e, 'transporteur', p(x, 15), i);
+  // Colin à la brouette, Aubin avec l'âne et la charrette qu'on lui a confiés : on s'arrête quand les deux rapportent quelque chose.
+  let roues = E.sansSouci(E.vider({ ...d.e, horloge: { ...d.e.horloge, heure: 8, vitesse: 1 } }));
+  roues = F.avecSim(roues, { personnes: roues.simulation.personnes.map((q) => (q.id === 'joueur' ? { ...q, ...p(17, 14), chemin: [] } : q)) });
+  for (const [i, x] of [19, 21].entries()) roues = E.engagerA(roues, 'transporteur', p(x, 16), i);
+  roues = E.garnir(E.garnir(roues, d.buchers[0], 'planches', 5), d.buchers[0], 'bois', 2);
+  const aConfier = JSON.stringify({ nom: 'Clairval', partie: M.serialiser({ ...F.avecSim(roues, { attelage: { ...roues.simulation.attelage, charrettes: [{ id: 'charrette-900', ...p(27, 27), angle: 0 }] } }), horloge: { ...roues.horloge, vitesse: 0 } }) });
+  for (const [r2, q, x, y] of [['bois', 40, 40, 22], ['pierre', 12, 43, 24], ['fruits', 3, 41, 26], ['bois', 30, 42, 34], ['pierre', 14, 44, 36]]) roues = F.donner(roues, r2, q, p(x, y));
+  roues = F.avecSim(roues, { attelage: { ...roues.simulation.attelage, charrettes: [{ id: 'charrette-900', ...p(27, 27), angle: 0 }], brouettes: [{ id: 'brouette-900', ...p(22, 18), angle: 0 }, { id: 'brouette-901', ...p(16.5, 12.5), angle: 2.2 }] } });
+  for (const f of [(e2) => S.confier(e2, 'ouvrier-1', { charrette: 'charrette-900' }), (e2) => S.reglerEntrepot(e2, `maison/${d.halle}`, 'bois', 70), (e2) => S.reglerEntrepot(e2, `maison/${d.halle}`, 'pierre', 20)]) { const r3 = f(roues); if (!r3.ok) throw new Error(r3.raison); roues = r3.etat; }
+  const rapporte = (e2, id, avec) => { const q = e2.simulation.personnes.find((x) => x.id === id); return q.mene?.avec === avec && q.activite.etape === 'livrer' && q.activite.reste === undefined && q.chemin.length > 0; };
+  let k2 = 0;
+  while (k2++ < 1500 && !(rapporte(roues, 'ouvrier-0', 'brouette') && rapporte(roues, 'ouvrier-1', 'charrette'))) roues = S.avancer(roues, 1 / 60);
+  if (k2 > 1500) throw new Error('la brouette et la charrette ne se croisent pas');
+  roues = S.avancer(roues, 12 / 60);
   // Un jour de plus, deux lieux réglés, et personne pour porter : l'alerte est là.
   let attente = seul;
   for (const [k, r2, n] of [[`maison/${d.halle}`, 'bois', 40], [`objet/${d.grenier}`, 'ble', 40]]) { const r3 = S.reglerEntrepot(attente, k, r2, n); if (!r3.ok) throw new Error(r3.raison); attente = r3.etat; }
   attente = S.avancer({ ...attente, horloge: { ...attente.horloge, vitesse: 1 } }, 26);
   if (!S.alertes(attente).some((a) => a.id === 'entrepots')) throw new Error('pas d’alerte');
-  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
+  domaines = { d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), aConfier, roues: texte('Clairval', { ...roues, horloge: { ...roues.horloge, vitesse: 0 } }), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
   await v.close();
   return domaines;
 }
 /** Dire combien garder sous une halle, voir les transporteurs s'en charger, et lire pourquoi il en manque. */
 async function entrepots(vue) {
-  const { d, equipe, seul, attente, o: coin } = await preparerDomaines();
+  const { d, equipe, seul, attente, aConfier, roues, o: coin } = await preparerDomaines();
   const halle = { x: coin.x + 9, y: coin.y + 7.5 };
   const bucher = { x: coin.x + 11.5, y: coin.y + 6 };
   const cle = `maison/${d.halle}`;
@@ -5881,6 +5895,51 @@ async function entrepots(vue) {
   verifier(await o.passer(4, () => window.jeu.session.partie.etat.simulation.personnes[0].porte.bois > 0), 'il va chercher des bûches');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await photo('sur-ordre');
+  await o.contexte.close();
+  // La brouette et la charrette au travail, vues de près.
+  o = await paysNeuf(vue, 'entrepots-roues', undefined, roues);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  const ou = (id) => lire((x) => { const { x: a, y: b, mene, porte } = window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === x); return { x: a, y: b, avec: mene?.avec, porte }; }, id);
+  for (let k = 0; k < 4; k++) { const tard = page.locator('.messages-vie button:visible').filter({ hasText: 'Plus tard' }).first(); if (await tard.isVisible()) await tard.click({ timeout: 3000 }).catch(() => {}); await o.attendre(600); }
+  for (const [id, avec, d2] of [['ouvrier-0', 'brouette', 2.6], ['ouvrier-1', 'charrette', 4.5]]) {
+    const q = await ou(id);
+    verifier(q.avec === avec, `${id} mène ${avec} (${q.avec})`);
+    await o.autour(q, d2);
+    await o.attendre(3000);
+    await photo(`a-la-${avec}`);
+  }
+  await o.autour({ x: coin.x + 16.5, y: coin.y + 12.5 }, 3);
+  await o.attendre(2000);
+  await photo('brouette-posee');
+  await lire(() => window.jeu.session.ouvrirRoyaume('Gens'));
+  await page.waitForSelector('.royaume:visible');
+  verifier(/à la brouette/.test(await texte()) && /avec la charrette/.test(await texte()), 'leurs phrases le disent');
+  await o.contexte.close();
+  // Confier, reprendre : depuis la fiche du transporteur.
+  o = await paysNeuf(vue, 'entrepots-confier', undefined, aConfier);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  const colin = await ou('ouvrier-0');
+  await o.autour(colin, 6);
+  await t.derouler(await o.m(colin.x, colin.y));
+  verifier(/Avec quoi porter/.test(await t.crans()), `sa fiche (${await t.crans()})`);
+  await photo('sa-fiche');
+  await t.entrer('Avec quoi porter');
+  await o.attendre(500);
+  verifier(/Fabriquer une brouette/.test(await t.crans()) && /Lui confier la charrette/.test(await t.crans()), `ce qu’on peut lui confier (${await t.crans()})`);
+  await photo('avec-quoi-porter');
+  if (vue === 'portrait') { await page.setViewportSize({ width: 360, height: 740 }); await o.attendre(600); await photo('avec-quoi-porter-360'); await page.setViewportSize(VUES.portrait); await o.attendre(400); }
+  await t.cran('Lui confier la charrette');
+  await o.attendre(600);
+  const confie = () => lire(() => window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === 'ouvrier-0').confie);
+  verifier((await confie())?.charrette === 'charrette-900', 'la charrette lui est confiée');
+  await lire(() => window.jeu.session.recolte.ouvrirMenu({ confier: 'ouvrier-0' }));
+  await o.attendre(600);
+  await photo('confiee');
+  await t.cran('Reprendre la charrette');
+  await o.attendre(500);
+  verifier((await confie()) && !(await confie()).charrette, 'puis reprise');
   await o.contexte.close();
   console.log(`Les quantités à garder se règlent, se remplissent et se lisent (${vue}).`);
 }

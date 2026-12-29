@@ -89,7 +89,7 @@ describe('confier', () => {
     const e = equipe();
     expect(l(e, { personneId: 'ouvrier-0' }, 'confier')).toMatchObject({ nom: 'Avec quoi porter', petit: 'à pied', vers: lui });
     expect(l(e, { personneId: 'ouvrier-1' }, 'confier')).toBeUndefined();
-    expect(ficheDe(e, lui)!.infos![0]!.texte).toBe('Il ne prend ni bête ni charrette sans ton accord.');
+    expect(ficheDe(e, lui)!.infos![0]!.texte).toBe('Rien ne lui est confié.');
   });
   it('confier l’âne, puis le reprendre, de chez lui ou de la fiche de l’âne', () => {
     const [ane] = equipe().simulation!.attelage!.betes;

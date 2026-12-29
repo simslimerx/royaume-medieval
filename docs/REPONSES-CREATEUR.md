@@ -354,7 +354,7 @@ Réponses du créateur :
 
 - La quantité à garder se règle sur LE BÂTIMENT ENTIER ; un meuble seul dehors est un petit entrepôt.
 - Un chantier ou un atelier PEUT prendre sous la quantité à garder ; on regarnit ensuite.
-- La charrette ne sort que si on la CONFIE au transporteur (lot 3, pas encore fait).
+- La charrette ne sort que si on la CONFIE au transporteur.
 - Sans transporteur, les autres ouvriers remplissent AUSSI les entrepôts, QUAND ILS N'ONT RIEN À FAIRE.
 - « Si un transporteur peut apporter d'autres ressources à l'endroit, genre des baies récoltées et déposées à terre, alors il pourra les prendre et les entreposer aussi. »
 
@@ -364,19 +364,28 @@ Choix faits en construisant le premier lot, à changer s'il le souhaite :
 - Les autres ouvriers aident quand ils n'ont rien à faire, même s'il y a un transporteur. Le personnage du joueur, lui, ne le fait que sur l'ordre « Le remplir maintenant ».
 - Un charretier fait le même travail qu'un transporteur dès qu'une quantité est réglée.
 - Il prend d'abord par terre, puis dans les rangements sans réglage, puis ce qu'un autre entrepôt a en trop ; mais il va au plus court quand cela épargne cent mètres de marche.
-- Quelqu'un qui porte marche lentement (4 bûches et une vingtaine de mètres prennent environ une heure de jeu, aller et retour) : 40 bûches demandent plus d'une journée à un seul homme à pied. L'âne au bât sort de lui-même quand on y gagne.
+- Quelqu'un qui porte marche lentement (4 bûches et une vingtaine de mètres prennent environ une heure de jeu, aller et retour) : 40 bûches demandent plus d'une journée à un seul homme à pied. L'âne au bât aide beaucoup, si on le lui confie (troisième lot).
 - Un entrepôt vide passe avant tout ; des vivres qui pourrissent par terre passent avant un entrepôt seulement entamé ; le feu, l'hiver, passe avant les deux.
 - Un chantier retient, dans les tas à quarante mètres, tout ce qu'il lui faut encore jusqu'au bout, et pas seulement pour l'étape en cours.
 - Les vivres de la caravane du départ, comme ceux du sac, ne sont jamais pris pour remplir un entrepôt.
 - Les vivres d'une maison où quelqu'un dort ne sont à prendre que si une quantité y est réglée pour cette denrée-là.
 - Dans la page Réserves, ce qui est sous une halle se lit maintenant sous « Halle », et non plus sous « Dehors ».
 - Rien n'est réglé d'avance. « Garder ce qu'il y a aujourd'hui » règle tout d'un toucher.
-- Reste à faire : lot 3 (brouette, charrette confiée).
 
 Choix faits en construisant le second lot :
 
 - « Au plus » est replié sous chaque ressource : on n'en a pas souvent besoin. Baisser « au plus » sous la quantité à garder baisse aussi celle-ci. À zéro : rien de cela ici.
 - Ce qui est de trop part vers un autre rangement. S'il n'y a de place nulle part, on le laisse où il est : rien ne va par terre, et l'écran le dit.
 - Trois choix pour chaque lieu : « En dernier », « Normal », « En premier ». Un lieu en premier est servi avant tout le reste, sauf le feu par grand froid ; il ne vide jamais un autre lieu sous sa quantité.
-- En chemin, une fois chargé, il s'arrête à un tas si cela ne lui coûte ni plus de 20 mètres ni plus du quart de son trajet, trois fois au plus. Si l'entrepôt est vide ou « En premier », il va droit au but. À l'aller, les mains vides, il ne s'arrête pas : il prendra au retour.
+- En chemin, une fois chargé, il s'arrête à un tas si cela ne lui coûte ni plus de 20 mètres ni plus du quart de son trajet, trois fois au plus. Si l'entrepôt est vide ou « En premier », il va droit au but. À l'aller, les mains vides, il ne prend au passage que ce qui se range là où il ira ensuite.
 - Une seule alerte pour tous les lieux, après un jour entier sans que personne n'en apporte, et seulement si l'on y peut quelque chose. On la glisse pour l'écarter ; elle ne revient que si la raison change, et se lit toujours dans Royaume, Aujourd'hui.
+
+Choix faits en construisant le troisième lot :
+
+- La brouette : cinq planches et deux bûches, une demi-journée d'ouvrage pour n'importe qui. Elle porte 12 bûches au lieu de 4, quatre sortes au plus, et ralentit à peine dans l'herbe. Elle n'entre ni dans un bois, ni dans un gué, ni dans une maison, ni dans la neige épaisse : il y va alors à pied.
+- Le transporteur prend une brouette libre de lui-même : c'est son outil. Une seule personne la pousse, et elle reste là où il s'arrête.
+- L'ÂNE AUSSI se confie au transporteur, comme la charrette. La réponse du créateur ne parlait que de la charrette ; on a étendu la règle à la bête pour qu'il n'y ait qu'un geste à retenir. Les autres métiers sortent toujours l'âne au bât d'eux-mêmes, comme avant.
+- Ce qui est confié n'est qu'à lui : personne d'autre ne s'en sert, pas même le joueur, tant qu'on ne l'a pas repris. Confier une charrette confie aussi une bête pour la tirer (le cheval d'abord) ; reprendre la bête reprend les deux.
+- Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
+- Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
+- Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »

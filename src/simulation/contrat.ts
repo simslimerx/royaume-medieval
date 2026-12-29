@@ -260,6 +260,8 @@ export interface Attelage {
   readonly araire?: { readonly x: number; readonly y: number; readonly angle: number };
   /** Les brouettes, là où on les a laissées. Absent : aucune. */
   readonly brouettes?: readonly Charrette[];
+  /** Quelqu'un a reçu une bête ou une charrette (`Personne.confie`). Absent : inutile de chercher qui. */
+  readonly confie?: true;
   /** Ce que l'on fabrique, et heures faites. */
   readonly ouvrage?: { readonly quoi: 'araire' | 'charrette' | 'brouette'; readonly fait: number } | undefined;
   /** Faux : les bêtes restent à leur piquet. */

@@ -295,7 +295,7 @@ function pendre(ctx: Ctx, g: number, n: number): void {
 export const cleCharge = (l: readonly Emplacement[]): string => l.map((e) => `${e.ressource}${e.palier}`).join('+') || 'vide';
 
 /** La caisse d'une brouette, dans ce repère (avant vers -y). */
-const CAISSE: Zone = { x0: -0.24, x1: 0.24, y0: -0.35, y1: 0.36 };
+const CAISSE: Zone = { x0: -0.2, x1: 0.2, y0: -0.35, y1: 0.36 };
 /** Hauteur du tas dans la brouette : un, deux ou trois rangs. */
 const rangsDe = (charge: readonly Charge[], plein?: number): number => { const n = charge.reduce((s, c) => s + c.quantite, 0) / (plein ?? 12); return n > 0.7 ? 3 : n > 0.36 ? 2 : 1; };
 /** Clé d'image de ce que porte une brouette. */

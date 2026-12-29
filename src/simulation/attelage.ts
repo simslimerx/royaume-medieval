@@ -120,7 +120,7 @@ function libres(m: Pick<Monde, 'etat' | 'sim'>, p?: Personne): Charrette[] {
 /** Ce qu'on lui a confié ; rien s'il a changé de métier ou n'est plus à sa solde : on le reprend sans y penser. */
 export const confieDe = (p: Personne): Personne['confie'] => (p.confie && p.statut === 'solde' && (p.vocation === 'transporteur' || p.vocation === 'charretier') ? p.confie : undefined);
 /** À qui cette bête ou cette charrette est confiée. */
-export const detenteur = (sim: Pick<Simulation, 'personnes'>, id: string): Personne | undefined => sim.personnes.find((p) => { const c = p.confie && confieDe(p); return !!c && (c.bete === id || c.charrette === id); });
+export const detenteur = (sim: Pick<Simulation, 'personnes' | 'attelage'>, id: string): Personne | undefined => (sim.attelage?.confie ? sim.personnes.find((p) => { const c = p.confie && confieDe(p); return !!c && (c.bete === id || c.charrette === id); }) : undefined);
 /** Le joueur les lui confie : lui seul s'en sert, et de lui-même. Une charrette vient avec une bête pour la tirer. */
 export const confier = (etat: EtatJeu, personneId: string, quoi: { bete: string } | { charrette: string }): ResultatTache =>
   commander(etat, (m) => {
@@ -134,6 +134,7 @@ export const confier = (etat: EtatJeu, personneId: string, quoi: { bete: string 
     if ('bete' in quoi) {
       if (!beteDe(m.sim, id)) return { raison: 'Cette bête n’est plus là.' };
       remplacer(m.sim.personnes, { ...p, confie: { ...la, bete: id } });
+      ecrireAttelage(m, { confie: true });
       return undefined;
     }
     if (!charretteDe(m.sim, id)) return { raison: 'Cette charrette n’est plus là.' };
@@ -142,6 +143,7 @@ export const confier = (etat: EtatJeu, personneId: string, quoi: { bete: string 
     const bete = la?.bete ?? [...m.sim.attelage.betes].filter((b) => !detenteur(m.sim, b.id)).sort((a, b) => Number(a.malade !== undefined) - Number(b.malade !== undefined) || Number(b.espece === 'cheval') - Number(a.espece === 'cheval'))[0]?.id;
     if (bete === undefined) return { raison: 'Il faut une bête pour la tirer, et toutes sont déjà confiées.' };
     remplacer(m.sim.personnes, { ...p, confie: { bete, charrette: id } });
+    ecrireAttelage(m, { confie: true });
     return undefined;
   });
 /** Il ne s'en sert plus. Sans bête, la charrette ne roule pas : on reprend les deux. */
@@ -151,6 +153,7 @@ export const reprendre = (etat: EtatJeu, personneId: string, quoi: 'bete' | 'cha
     if (!p?.confie || (quoi === 'charrette' && p.confie.charrette === undefined)) return { raison: 'Rien ne lui est confié.' };
     const { confie, ...reste } = p;
     remplacer(m.sim.personnes, quoi === 'charrette' ? { ...reste, confie: { bete: confie!.bete } } : reste);
+    if (!m.sim.personnes.some((q) => q.confie)) { const { confie: _confie, ...a } = m.sim.attelage!; m.sim.attelage = a; }
     return undefined;
   });
 
