@@ -5869,11 +5869,12 @@ async function etages(vue) {
   await photo('bas-fourneau-au-feu');
   await lire(() => window.jeu.session.ouvrir(null));
   verifier(await jusqua(24 * 6, etape('bas_fourneau', '!f')), 'la fournée est sortie');
-  // Oisif, il les ramasse aussitôt pour les ranger, et une pioche usée se répare avec : trois barres faites, et aucune de perdue.
+  // Oisif, il les ramasse aussitôt pour les ranger, et une pioche usée se répare avec : aucune barre ne doit se perdre.
+  // Trois barres s'il est passé trois fois au fourneau ; deux si une visite est tombée pendant sa nuit (`SURVEILLER.perte`, une part entière en moins).
   const { stocks: tasDeFer, personnes: gensDuFer, bilan } = (await t.etat()).simulation;
   const la = tasDeFer.reduce((n, s) => n + (s.contenu.fer ?? 0), 0) + gensDuFer.reduce((n, p) => n + (p.porte.fer ?? 0), 0);
   const [faites, employees] = [bilan.fabrique.fer ?? 0, bilan.utilise.fer ?? 0];
-  verifier(faites >= 3 && la + employees >= faites - 1e-6, `des barres de fer (${faites} faites, ${la} là, ${employees} employées)`);
+  verifier(faites >= 2 && la + employees >= faites - 1e-6, `des barres de fer (${faites} faites, ${la} là, ${employees} employées)`);
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   verifier(await jusqua(24 * 6, () => { const { stocks } = window.jeu.session.partie.etat.simulation; return stocks.some((s) => s.objetId && window.jeu.session.partie.etat.exterieurs.some((e) => e.id === s.objetId && e.type === 'parc_minerai') && (s.contenu.minerai_fer ?? 0) >= 1); }), 'le minerai est au parc');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
