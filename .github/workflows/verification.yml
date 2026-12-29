@@ -1,0 +1,80 @@
+# Les grandes vérifications, sur les machines de GitHub : une machine par vue d'écran et par banc de mesure.
+# Ne met rien en ligne. Se lance à chaque envoi sur une branche d'essai, ou à la main.
+name: Vérification complète
+
+on:
+  push:
+    branches: ['claude/essai-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  socle:
+    name: Construction et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  bancs:
+    name: Banc ${{ matrix.banc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        banc: [chapitre3, chapitre4, interieur]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node src/jeu/banc/essai-${{ matrix.banc }}.mjs
+
+  vues:
+    name: Vue ${{ matrix.vue }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        vue: [portrait, paysage, ordinateur, village, murs, personnage, chantier, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, ateliers, entrepots, mafamille, installer, impots, marche, prets]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: npm run essai -- --vue=${{ matrix.vue }} --sortie=captures-essai
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: echec-${{ matrix.vue }}
+          path: captures-essai
+          if-no-files-found: ignore
