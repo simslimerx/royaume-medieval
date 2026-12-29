@@ -29,7 +29,7 @@ describe('la triche', { timeout: 200_000 }, () => {
     expect(jamais.simulation).not.toHaveProperty('triche');
     const eteinte = ok(S.reglerTriche(allumer(chez, { vite: 20, sansBesoins: undefined }), { allumee: undefined })).etat;
     const { triche, ...reste } = S.avancer(eteinte, 72).simulation!;
-    expect(triche).toEqual({ vite: 20 });
+    expect(triche).toEqual({ vite: 20, fois: 1 });
     expect(reste).toEqual(jamais.simulation);
     for (const r of [S.donnerRessource(chez, 'bois', 5), S.toutRemplir(chez), S.donnerRessource(eteinte, 'bois', 5), S.donnerCeQuiManque(chez, 'x')]) expect(refus(r)).toMatch(/éteinte/);
   });
@@ -37,7 +37,7 @@ describe('la triche', { timeout: 200_000 }, () => {
     const e = allumer(chez, { vite: 10, ouvriers: true, sansBesoins: true, gensSansBesoins: true });
     expect(relue(e).simulation).toEqual(e.simulation);
     const texte = M.serialiser(e).replace('"vite":10', '"vite":7');
-    expect(ok(M.deserialiser(texte) as { ok: true; etat: EtatJeu }).etat.simulation!.triche).toEqual({ allumee: true, ouvriers: true, sansBesoins: true, gensSansBesoins: true });
+    expect(ok(M.deserialiser(texte) as { ok: true; etat: EtatJeu }).etat.simulation!.triche).toEqual({ allumee: true, ouvriers: true, sansBesoins: true, gensSansBesoins: true, fois: 4 });
     let petit = e;
     for (let k = 0; k < 96; k++) petit = S.avancer(petit, 0.5);
     expect(petit.simulation).toEqual(S.avancer(e, 48).simulation);
@@ -56,6 +56,31 @@ describe('la triche', { timeout: 200_000 }, () => {
     expect(S.stockDeLObjet(g, huche.meubles.at(-1)!.id)!.contenu.pain).toBeGreaterThan(5);
     expect(ok(S.donnerRessource(e, 'pieces', 100)).etat.simulation!.pieces).toBe(e.simulation!.pieces + 100);
     for (const q of [0, -3, 1.5, 1e9, NaN]) expect(refus(S.donnerRessource(e, 'bois', q))).toMatch(/quantité/);
+  });
+  it('laisse sa marque : une fois par don et par effet allumé, jamais pour le menu, et pour toujours', () => {
+    const dit = (e: EtatJeu): string | null => S.direTriche(e.simulation);
+    const regler = (e: EtatJeu, r: Parameters<typeof S.reglerTriche>[1]): EtatJeu => ok(S.reglerTriche(e, r)).etat;
+    expect(dit(chez)).toBeNull();
+    let e = allumer(chez);
+    expect(dit(e)).toBeNull();
+    e = ok(S.donnerRessource(e, 'bois', 500)).etat;
+    expect(dit(e)).toBe('Triche utilisée 1 fois');
+    refus(S.donnerRessource(e, 'bois', 0));
+    e = regler(regler(e, { sansBesoins: true }), { sansBesoins: undefined });
+    expect(dit(e)).toBe('Triche utilisée 2 fois');
+    e = regler(regler(e, { vite: 5 }), { vite: 20 });
+    expect(dit(e)).toBe('Triche utilisée 3 fois');
+    e = regler(regler(e, { vite: undefined }), { allumee: undefined });
+    expect(dit(relue(S.avancer(e, 24)))).toBe('Triche utilisée 3 fois');
+  });
+  it('une partie d’avant ce compte : dite sans nombre si un effet y est réglé, sinon rien ; et la marque reste', () => {
+    const avec = (triche: S.EtatTriche): EtatJeu => ({ ...chez, simulation: { ...chez.simulation!, triche } });
+    expect([{}, { allumee: true as const }].map((t) => S.direTriche(avec(t).simulation))).toEqual([null, null]);
+    const vieille = relue(avec({ allumee: true, sansBesoins: true }));
+    expect(S.direTriche(vieille.simulation)).toBe('Triche utilisée');
+    const coupee = ok(S.reglerTriche(vieille, { sansBesoins: undefined, allumee: undefined })).etat;
+    expect(S.direTriche(relue(coupee).simulation)).toBe('Triche utilisée');
+    expect(S.direTriche(ok(S.donnerRessource(vieille, 'bois', 1)).etat.simulation)).toBe('Triche utilisée');
   });
   it('donne ce qui manque à un chantier, depuis sa fiche', () => {
     let e = allumer(nouvelle(1));

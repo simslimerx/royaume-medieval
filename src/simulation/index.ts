@@ -72,7 +72,7 @@ export { tarifSciage } from './chantiers';
 export { type OrdreDeScier, lireSciage } from './travaux';
 export { depotsDuChantier } from './tas';
 export { DON_MAX, donnerCeQuiManque, donnerRessource, reglerTriche, toutRemplir } from './triche';
-export { ALLURES_TRICHE, type EtatTriche } from './triche-etat';
+export { ALLURES_TRICHE, type EtatTriche, direTriche } from './triche-etat';
 export { estUneBache, retirerLeSac } from './taches';
 export { type ActionOuvrage, actionDe, avecUn, direOuvrage, faitOuvrage, verbeOuvrage } from './libelles';
 export { type Geste, GESTES_REPLI, ROLES_CHANTIER, type RoleChantier } from './donnees/postes';

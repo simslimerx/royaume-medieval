@@ -7,19 +7,21 @@ import type { Troupe } from './elevage-etat';
 import { type Monde, RIEN, mettre, noter } from './monde';
 import { deposer, placePour, poserASol, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { type EtatTriche, betesSansBesoins, comble } from './triche-etat';
+import { type EtatTriche, allumages, betesSansBesoins, comble, servie } from './triche-etat';
 import { reservePour } from './travaux';
 
 /** Les commandes de la triche. Elles passent par le plan de travail comme les autres : même partie, mêmes commandes, même résultat. */
 
-export type ReglageTriche = { [K in keyof EtatTriche]?: EtatTriche[K] | undefined };
+export type ReglageTriche = { [K in Exclude<keyof EtatTriche, 'fois' | 'avant'>]?: EtatTriche[K] | undefined };
 const ETEINTE = 'La triche est éteinte : allume-la dans le Menu.';
 const PAS_ICI = 'Il n’y a personne ici à aider.';
 /** Allume, éteint ou règle. Une fois touchée, le pays s'en souvient (`triche` reste, même éteinte). */
 export const reglerTriche = (etat: EtatJeu, r: ReglageTriche): ResultatTache =>
   commander(etat, (m) => {
     if (m.sim.seulement) return { raison: PAS_ICI };
-    m.sim.triche = Object.fromEntries(Object.entries({ ...m.sim.triche, ...r }).filter(([, v]) => v !== undefined)) as EtatTriche;
+    const avant = m.sim.triche;
+    const t = Object.fromEntries(Object.entries({ ...avant, ...r }).filter(([, v]) => v !== undefined)) as EtatTriche;
+    m.sim.triche = servie(t, allumages(avant, t), avant ?? {});
     comblerTous(m, false);
     return undefined;
   });
@@ -46,6 +48,7 @@ export const donnerRessource = (etat: EtatJeu, r: IdRessource | 'pieces', q: num
     if (!Number.isSafeInteger(q) || q < 1 || q > DON_MAX) return { raison: `Choisis une quantité de 1 à ${DON_MAX}.` };
     if (r === 'pieces') m.sim.pieces += q;
     else donner(m, r, q);
+    m.sim.triche = servie(m.sim.triche, 1);
     return undefined;
   });
 /** Tout ce qui manque encore à ce chantier, jusqu'au bout. */
@@ -55,6 +58,7 @@ export const donnerCeQuiManque = (etat: EtatJeu, chantierId: string): ResultatTa
     const manque = (devisChantier(m.etat, chantierId)?.materiaux ?? []).filter((l) => l.manque > RIEN);
     if (!manque.length) return { raison: 'Il ne manque rien à ce chantier.' };
     for (const l of manque) donner(m, l.ressource, Math.ceil(l.manque - 1e-6));
+    m.sim.triche = servie(m.sim.triche, 1);
     return undefined;
   });
 
@@ -75,5 +79,6 @@ export const toutRemplir = (etat: EtatJeu): ResultatTache =>
   commander(etat, (m) => {
     if (!m.sim.triche?.allumee) return { raison: ETEINTE };
     comblerTous(m, true);
+    m.sim.triche = servie(m.sim.triche, 1);
     return undefined;
   });

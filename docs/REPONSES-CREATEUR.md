@@ -685,3 +685,4 @@ Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix j
 - **La perche à peaux** reste au niveau 3.
 - **Une pièce enlevée puis rebâtie ailleurs** dans la même maison coûte bien moins cher qu'elle ne devrait : à corriger pendant la pause de solidité, pas avant.
 - **Les plans de bâtiments tout prêts** : abandonnés. Rien n'en sera ajouté au jeu.
+- **Triche** : la partie est marquée, avec le nombre de fois. Royaume, Mon rang : « Triche utilisée 3 fois ». Aucun autre effet. Une fois par don, par « Tout remplir » et par effet allumé. Une partie d'avant ce compte où un effet est encore réglé dit seulement « Triche utilisée ».

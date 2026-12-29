@@ -349,3 +349,12 @@ describe('les métiers', () => {
     expect(gris.metiers.every((m) => m.grise && m.raison)).toBe(true);
   });
 });
+
+describe('la marque de la triche', () => {
+  it('se lit dans « Mon rang », et seulement si elle a servi', () => {
+    const texte = (e: EtatJeu): string => mots(ouvrir(e, 'Mon rang').contenu()).join('\n');
+    expect(texte(riche)).not.toMatch(/Triche/);
+    const e = ok(S.donnerRessource(ok(S.reglerTriche(riche, { allumee: true })), 'pieces', 1));
+    expect(texte(e)).toMatch(/p : Triche utilisée 1 fois/);
+  });
+});

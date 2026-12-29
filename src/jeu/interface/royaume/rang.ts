@@ -2,7 +2,7 @@ import type { EtatJeu } from '../../contrat';
 import { CACHES } from '../ajouts';
 import { bouton, h } from '../dom';
 import { type NomIcone, icone } from '../icones';
-import { type FamilleAvoir, type FamilleObjet, type Ouverture, type VueRichesse, NIVEAUX_RICHESSE, RANGS, accepterRang, attelage, avoirDe, lancerFete, lireRichesse, ouvertesAuNiveau, rangDuNiveau, refuserRang } from '../lectures';
+import { type FamilleAvoir, type FamilleObjet, type Ouverture, type VueRichesse, NIVEAUX_RICHESSE, RANGS, accepterRang, attelage, avoirDe, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, rangDuNiveau, refuserRang } from '../lectures';
 import { insecables } from '../mode';
 import type { Habitant } from './donnees';
 import { type NomIconeRoyaume, iconeRoyaume } from './icones';
@@ -85,6 +85,7 @@ export function detailAvoir(etat: EtatJeu, nombre: (n: number) => string): Recor
 export function creerRang(o: Outils, joueur: () => Habitant | undefined): { rang: Rubrique; echelle: Rubrique } {
   let vue: VueRichesse | null = null;
   let detail: Record<FamilleAvoir, string[]> | null = null;
+  let triche: string | null = null;
   const ouvertes = new Set<string>();
   const { nombre } = o;
   const enPieces = (n: number): string => `${nombre(n)} pièce${s(n)}`;
@@ -142,7 +143,7 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): { rang
     const bon = p ? parFamille(p.ouvre) : [];
     // Le compte est celui de la liste qui suit, rien d'autre.
     const neuf = bon.reduce((n, l) => n + l.noms.length, 0);
-    return h('div', '', carte(v), ...aRepondre(v), h('div', 'colonnes-r rang-colonnes',
+    return h('div', '', carte(v), triche === null ? null : h('p', 'doux note-r', triche), ...aRepondre(v), h('div', 'colonnes-r rang-colonnes',
       h('div', '', o.section('Ton avoir : ce qui compte', o.cadre('', v.familles.map((f) => ligne(`avoir/${f.id}`, icone(ICONES_AVOIR[f.id]), f.nom, nombre(f.valeur), () => h('div', 'dedans-r', ...(detail?.[f.id] ?? []).map((t) => h('p', 'doux', insecables(t))))))))),
       h('div', '', p ? o.section(`Ensuite, ${p.nom}`, o.cadre('', [
         ...(p.nouveauRang ? [h('div', 'ligne-r', icone('royaume'), h('p', '', h('b', '', `Un nouveau rang : ${p.nouveauRang}`), h('span', 'doux', 'Le seigneur te l’écrira. Tu pourras dire oui, ou plus tard.')))] : []),
@@ -158,7 +159,8 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): { rang
   const lire = (etat: EtatJeu): unknown => {
     vue = lireRichesse(etat);
     detail = vue && detailAvoir(etat, nombre);
-    return [vue, detail];
+    triche = direTriche(etat.simulation);
+    return [vue, detail, triche];
   };
   const faire = (corps: (v: VueRichesse) => HTMLElement): Rubrique => ({ lire, corps: () => (vue ? corps(vue) : o.vide('Rien à montrer pour le moment.')), reculer: () => false, ouvrir: () => ouvertes.clear() });
   return { rang: faire(monRang), echelle: faire(echelle) };
