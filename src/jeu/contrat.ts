@@ -122,8 +122,8 @@ export interface Pont {
 /** Le temps du jeu. */
 export interface Horloge {
   heure: number; // 0..24
-  /** 0 = en pause ; 1 = une journée en `DUREE_JOUR_S` secondes réelles ; 2 et 3 = plus vite. */
-  vitesse: 0 | 1 | 2 | 3 | 5;
+  /** 0 = en pause ; 1 = une journée en `DUREE_JOUR_S` secondes réelles ; les autres, tant de fois plus vite. */
+  vitesse: 0 | 1 | 2 | 3 | 5 | 10;
   /** Jours entiers écoulés depuis le début de la partie (partie sur la carte). Absent en Atelier : pas de calendrier. */
   jour?: number;
 }

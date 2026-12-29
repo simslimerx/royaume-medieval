@@ -5,11 +5,11 @@ import { climatBranche } from './monde';
 import { faitNuit } from './portes';
 import { type ResultatDetaille, echec } from './resultat';
 
-/** Les vitesses du jeu, ×5 compris (décision du créateur) : `Horloge['vitesse']` du contrat ne la nomme pas encore. */
-export type Vitesse = Horloge['vitesse'] | 5;
-export const VITESSES: readonly Vitesse[] = [0, 1, 2, 3, 5];
+/** Les vitesses du jeu, ×5 et ×10 compris (décisions du créateur). */
+export type Vitesse = Horloge['vitesse'];
+export const VITESSES: readonly Vitesse[] = [0, 1, 2, 3, 5, 10];
 /** Combien de fois plus vite que la vitesse 1 : le numéro de la vitesse dit exactement son allure. */
-export const ALLURES: Record<Vitesse, number> = { 0: 0, 1: 1, 2: 2, 3: 3, 5: 5 };
+export const ALLURES: Record<Vitesse, number> = { 0: 0, 1: 1, 2: 2, 3: 3, 5: 5, 10: 10 };
 
 /** Facteur réel d'une vitesse, pour l'afficher (« ×2 ») sans l'écrire en dur. */
 export const facteurVitesse = (vitesse: Vitesse): number => ALLURES[vitesse];

@@ -150,7 +150,7 @@ describe('G2 : aucune action validée n’est perdue', () => {
 });
 
 describe('M2 : vitesses', () => {
-  it.each([0, 1, 2, 3] as Horloge['vitesse'][])('la vitesse %i va exactement à son numéro', (v) => {
+  it.each([0, 1, 2, 3, 5, 10] as Horloge['vitesse'][])('la vitesse %i va exactement à son numéro', (v) => {
     expect(facteurVitesse(v)).toBe(v);
     const e = ok(reglerVitesse(heure(0), v)).etat;
     expect(avancer(e, DUREE_JOUR_S / 24).horloge.heure).toBeCloseTo(v);

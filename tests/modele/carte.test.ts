@@ -282,6 +282,7 @@ describe('calendrier', () => {
     expect(climatDe(ok(reglerJour(e, 40)).etat)).toMatchObject({ saison: 'hiver', jourDeSaison: 3, neige: 1 });
     // ×5 (décision du créateur) ; ×4 n'existe pas.
     expect(jourDe(avancer(ok(reglerVitesse(e, 5)).etat, DUREE_JOUR_S)) - jourDe(e)).toBeCloseTo(5);
+    expect(jourDe(avancer(ok(reglerVitesse(e, 10)).etat, DUREE_JOUR_S)) - jourDe(e)).toBeCloseTo(10);
     refus(reglerVitesse(e, 4));
     const pause = ok(reglerVitesse(e, 0)).etat;
     expect(avancer(pause, 100)).toBe(pause);

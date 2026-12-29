@@ -22,7 +22,7 @@ import type { Session } from './session';
 
 /** Onglets de Construire ; les deux derniers n'existent que sur la carte. */
 const ONGLETS: readonly [Onglet, NomIcone, string][] = [['batir', 'batir', 'Bâtir'], ['meubler', 'meubler', 'Meubler'], ['jardin', 'jardin', 'Jardin'], ['terrain', 'terrain', 'Terrain']];
-const ICONES_VITESSE: Readonly<Record<Horloge['vitesse'], NomIcone>> = { 0: 'pause', 1: 'lecture', 2: 'vite', 3: 'vite', 5: 'vite' };
+const ICONES_VITESSE: Readonly<Record<Horloge['vitesse'], NomIcone>> = { 0: 'pause', 1: 'lecture', 2: 'vite', 3: 'vite', 5: 'vite', 10: 'vite' };
 /** Ce que le modèle annonce pour chaque vitesse : aucun chiffre écrit ici. */
 export const texteVitesse = (v: Horloge['vitesse']): string => (v ? `×${String(ALLURES[v]).replace('.', ',')}` : 'Pause');
 

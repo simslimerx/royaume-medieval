@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { Souffle, minutesEntre } from '../../src/jeu/interface/souffle';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { creerAlea } from '../../src/rendu/alea';
@@ -53,11 +54,12 @@ describe('le temps', () => {
 
   it('suit la vitesse, s’arrête en pause, et ne rattrape pas un onglet endormi', () => {
     const e = depart();
-    const en = (v: 0 | 1 | 2 | 3 | 5, s: number): number => (M.jourDe(S.avancerPartie(ok(M.reglerVitesse(e, v)).etat, s)) - M.jourDe(e)) * 24;
+    const en = (v: 0 | 1 | 2 | 3 | 5 | 10, s: number): number => (M.jourDe(S.avancerPartie(ok(M.reglerVitesse(e, v)).etat, s)) - M.jourDe(e)) * 24;
     // Une journée dure huit minutes à ×1 (décision du créateur) : une heure de jeu, vingt secondes.
     expect(en(1, 0.5)).toBeCloseTo(0.025, 6);
     expect(en(3, 0.5)).toBeCloseTo(0.075, 6);
     expect(en(5, 0.5)).toBeCloseTo(0.125, 6);
+    expect(en(10, 0.5)).toBeCloseTo(0.25, 6);
     expect(en(1, 9999)).toBeCloseTo(0.05, 6);
     const pause = ok(M.reglerVitesse(e, 0)).etat;
     expect(S.avancerPartie(pause, 1)).toBe(pause);
@@ -88,6 +90,37 @@ describe('le temps', () => {
     expect(fins[0]!.simulation!.pas - e.simulation!.pas).toBeGreaterThanOrEqual(719);
     // Les mêmes minutes, vécues pareil ; à une minute près, celle que l'on est en train de passer.
     for (const f of fins) expect(S.avancer(f, Math.max(1e-9, e.horloge.heure + 12.05 - f.horloge.heure)).simulation).toEqual(S.avancer(e, 12.05).simulation);
+  });
+
+  it('à ×10, trois jours donnent exactement la même partie qu’à ×1, même quand la machine ne suit pas', { timeout: 300_000 }, () => {
+    const de = depart();
+    const but = M.jourDe(de) + 3;
+    // Image par image, avec le frein du jeu ; `ms` : ce que coûte une minute sur cette machine imaginaire.
+    const jouer = (v: 1 | 10, dt: number, ms: number): { e: EtatJeu; images: number; pire: number } => {
+      const souffle = new Souffle();
+      let e = ok(M.reglerVitesse(de, v)).etat;
+      let [images, pire] = [0, 0];
+      while (M.jourDe(e) < but - 0.02) {
+        const f = S.avancerPartie(e, souffle.tenir(dt, v));
+        const n = minutesEntre(e.horloge, f.horloge);
+        souffle.noter(n, n * ms);
+        [e, images, pire] = [f, images + 1, Math.max(pire, n)];
+      }
+      // Jusqu'au même instant, un peu après une minute juste.
+      e = S.avancer(e, (but - M.jourDe(e)) * 24 + 0.001);
+      return { e: { ...e, horloge: { ...e.horloge, vitesse: 1, heure: 0 } }, images, pire };
+    };
+    const lent = jouer(1, 1 / 20, 1);
+    const vif = jouer(10, 1 / 60, 1);
+    const charge = jouer(10, 0.1, 40);
+    expect(lent.e.simulation!.pas).toBeGreaterThan(de.simulation!.pas + 4300);
+    expect(vif.e).toEqual(lent.e);
+    expect(charge.e).toEqual(lent.e);
+    expect(JSON.stringify(vif.e.simulation)).toBe(JSON.stringify(lent.e.simulation));
+    // Dix fois plus vite ; et sur la machine trop lente, jamais plus de deux minutes par image, donc plus d'images.
+    expect(vif.images).toBeLessThan((lent.images * 3) / 9.5);
+    expect(charge.pire).toBeLessThanOrEqual(3);
+    expect(charge.images).toBeGreaterThan((4320 / 3) * 1.9);
   });
 
   it('en Atelier, seule l’heure passe ; sans les gens, la carte vit comme avant', () => {

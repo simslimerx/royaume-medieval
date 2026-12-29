@@ -6,6 +6,7 @@ import {
 } from '../../modele';
 import { unir } from '../../modele/masque';
 import { avancerPartie } from './lectures';
+import { Souffle, minutesEntre } from './souffle';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
 
@@ -124,8 +125,13 @@ export class Partie {
 
   /** Le temps passe, et les gens marchent : ni pas d'annulation, ni sauvegarde. */
   avancer(dt: number): void {
-    this.h = passerLeTemps(this.h, avancerPartie(this.h.present, dt));
+    const de = this.h.present;
+    const { vitesse } = de.horloge;
+    const debut = performance.now();
+    this.h = passerLeTemps(this.h, avancerPartie(de, this.souffle.tenir(dt, vitesse)));
+    this.souffle.noter(minutesEntre(de.horloge, this.h.present.horloge), performance.now() - debut);
   }
+  private readonly souffle = new Souffle();
   reglerHeure(heure: number): void {
     const r = reglerHeure(this.etat, heure);
     if (r.ok) this.h = pousser(this.h, r.etat);
