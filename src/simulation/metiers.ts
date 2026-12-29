@@ -141,7 +141,7 @@ function tirerPlus(m: Monde, a: Avant, t: Travail): void {
     if (culture) entrer(m, culture, r, q);
   };
   if (t.genre === 'relever_collet' || t.genre === 'boucherie') donner('boucher', 'viande', EFFETS.boucher);
-  if (t.genre === 'recolter' && a.culture === 'lin') donner('fileuse', 'tissu', EFFETS.fileuse);
+  if (t.genre === 'recolter' && a.culture === 'lin') { donner('fileuse', 'tissu', EFFETS.fileuse); donner('fileuse', 'lin', EFFETS.fileuse); }
   if (t.genre === 'recolter' && a.culture === 'herbes') donner('herboriste', 'legumes', EFFETS.herboriste, 'herbes');
   // Une ligne nouée par un cordier s'use moins : on lui rend sa part de cette minute.
   const peche = m.sim.peche;
@@ -302,6 +302,11 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   tanneur: (m) => four(m, 'cuve_tanneur'),
   cirier: (m) => four(m, 'moule_chandelles'),
   fromager: (m) => four(m, 'egouttoir'),
+  meunier: (m) => four(m, 'meule_bras', 'moulin_eau', 'moulin_vent'),
+  boulanger: (m) => four(m, 'four_banal'),
+  brasseur: (m) => four(m, 'cuve_biere'),
+  tisserand: (m) => four(m, 'metier_tisser'),
+  potier: (m) => four(m, 'four_potier'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),

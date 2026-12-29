@@ -5,7 +5,9 @@ import type { EtatJeu } from '../jeu/contrat';
 import { contoursMonde, poseMonde, tailleMeuble } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
 import { maisonsAutour, parIdentifiant } from '../modele/index-spatial';
+import { sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
+import { ficheExterieur } from '../donnees/exterieur';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
 import { estCouverte, estFait } from './bati';
@@ -19,6 +21,7 @@ import { ATELIERS, CHALEUR, COMBUSTIBLES, type Combustible, D_OU_VIENT, ENCORE_M
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import { pointDEau } from './eau';
+import { estEau } from './terre';
 import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { conteneursDe, poserASol, prendre, horsDesFeux } from './stocks';
@@ -54,11 +57,11 @@ const estAtelier = (type: string): type is IdAtelier => Object.hasOwn(ATELIERS, 
 const estCombustible = (r: IdRessource): r is Combustible => Object.hasOwn(CHALEUR, r);
 const fourneeDe = (m: Monde, id: string): Fournee | undefined => etat(m).fournees.find((f) => f.id === id);
 /** L'atelier posé, dehors ou dans une maison, dans le monde. `rayon` : ce qu'il prend au sol, autour de son centre. */
-interface Pose extends Vec { readonly id: string; readonly type: string; readonly rayon: number; readonly maisonId?: string | null }
+interface Pose extends Vec { readonly id: string; readonly type: string; readonly rayon: number; readonly angle?: number; readonly maisonId?: string | null }
 /** L'objet posé où elle se fait ; absent : enlevé, ou pas encore démoli. */
 function objetDe(m: Monde, objetId: string): Pose | undefined {
   const e = m.etat.exterieurs.find((x) => x.id === objetId);
-  if (e) return { id: e.id, type: e.type, x: e.x, y: e.y, rayon: rayonGenant(e) };
+  if (e) return { id: e.id, type: e.type, x: e.x, y: e.y, rayon: rayonGenant(e), angle: e.angle };
   const f = m.etat.meubles.find((x) => x.id === objetId);
   if (!f) return undefined;
   const { x, y } = poseMonde(m.etat, f);
@@ -202,7 +205,7 @@ function allerSeuls(m: Monde): void {
     voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((x) => [x.ressource, x.voulu]));
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
     const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
-    if (entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(voulus!, x)) - PETIT)) continue;
+    if (entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x)) - PETIT)) continue;
     ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0 }] });
     break;
   }
@@ -376,6 +379,16 @@ const presDUnToit = (m: Monde, e: Pose, d: number): boolean =>
 /** Une pièce couverte, pour le rouet, l'égouttoir et le moule. */
 const aCouvert = (m: Monde, e: Pose): boolean => { const h = e.maisonId ? parIdentifiant(m.etat.maisons).get(e.maisonId) : undefined; return !!h && estCouverte(m.etat, h); };
 const presDuFeu = (m: Monde, e: Pose, d: number): boolean => [...conteneursDe(m.etat).values()].some((k) => k.genre === 'foyer' && Math.hypot(k.x - e.x, k.y - e.y) <= d);
+/** Au-delà, la glace tient la roue. */
+const GEL = 0.5;
+/** L'eau sous la roue, à un mètre près. */
+const roueDansLEau = (m: Monde, e: Pose, d: number): boolean => {
+  const [c, s] = [Math.cos(e.angle ?? 0), Math.sin(e.angle ?? 0)];
+  return [[0, 0], [0.8, 0], [0.4, 0.8], [0.4, -0.8]].some(([x, y]) => estEau(m.etat, { x: e.x + (d + x!) * c - y! * s, y: e.y + (d + x!) * s + y! * c }));
+};
+/** Un arbre debout, sauvage ou planté, trop près des ailes. */
+const arbrePres = (m: Monde, e: Pose, d: number): boolean =>
+  m.etat.exterieurs.some((x) => ficheExterieur(x.type)?.categorie === 'arbre' && Math.hypot(x.x - e.x, x.y - e.y) < d) || (!!m.etat.carte && sauvagesPres(m.etat, { x0: e.x - d, y0: e.y - d, x1: e.x + d, y1: e.y + d }, 0).some((s) => s.sorte === 'arbre' && Math.hypot(s.x - e.x, s.y - e.y) < d));
 /** Tous les ateliers posés, dehors puis dans les maisons. */
 const ateliersPoses = (m: Monde): Pose[] => [...m.etat.exterieurs, ...m.etat.meubles].filter((x) => estAtelier(x.type)).flatMap((x) => objetDe(m, x.id) ?? []);
 /** Ce que sa place empêche ; null : il est bien là. */
@@ -384,6 +397,9 @@ function malPlace(m: Monde, e: Pose): string | null {
   if (presDUnToit(m, e, a.loinDesToits)) return `${majuscule(a.ton)} est trop près d’un toit : il faut ${a.loinDesToits === 4 ? 'quatre' : a.loinDesToits} mètres, ${a.raisonDesToits ?? 'à cause des étincelles'}.`;
   if (a.dedans && !aCouvert(m, e)) return `${majuscule(a.ton)} doit être dans une maison couverte.`;
   if (a.eau && !pointDEau(m, e, a.eau)) return `${majuscule(a.ton)} est trop loin de l’eau : il faut un puits ou une rive à moins de ${a.eau} m.`;
+  if (a.roue && !roueDansLEau(m, e, a.roue)) return `La roue de ton moulin ne touche pas l’eau : pose-le au bord d’une rivière ou d’un canal, la roue du côté de l’eau.`;
+  if (a.roue && m.climat.gel > GEL) return 'L’eau est gelée : la roue ne tourne plus jusqu’au redoux.';
+  if (a.vent && arbrePres(m, e, a.vent)) return `Un arbre prend le vent de ton moulin : coupe ceux qui sont à moins de ${a.vent} m, ou pose-le ailleurs.`;
   if (a.feu && !presDuFeu(m, e, a.feu)) return `${majuscule(a.ton)} est trop loin d’un feu pour fondre le suif : pose-le à moins de ${a.feu} m d’un foyer.`;
   return null;
 }

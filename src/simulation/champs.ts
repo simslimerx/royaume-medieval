@@ -14,7 +14,7 @@ import { estCreusee } from './terre';
 import type { Vec } from '../rendu/contrat';
 import type { GenreTravail, IdCulture, OrigineFriche, Parcelle } from './contrat';
 import type { Boite } from '../rendu/formes';
-import { ALTERNANCE, TOUTES_CULTURES as CULTURES } from './donnees/cultures';
+import { ALTERNANCE, LIN_A_FILER, TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
 import { CHAMP, EPOUVANTAIL, FRUITIERS, OISEAUX } from './donnees/travaux';
@@ -113,9 +113,11 @@ export const autreCulture = (m: Monde, p: Parcelle, culture: IdCulture): Parcell
 /** On retourne ce qui poussait, pas encore mûr : tout est perdu. */
 export const retourner = (m: Monde, p: Parcelle, culture: IdCulture): Parcelle => enFriche(m, { ...p, ensuite: culture }, 'perdue');
 
+/** Un métier à tisser bâti : le lin se moissonne à filer, et donnera un tiers de toile en plus. */
+export const aFiler = (m: Pick<Monde, 'etat'>): boolean => m.etat.meubles.some((x) => x.type === 'metier_tisser' && estFait(m.etat, x.id));
 /** On récolte cette part du champ : elle est aussitôt là, à manger ou à ranger. Un champ à moitié fait nourrit déjà. */
 export function moissonner(m: Monde, p: Parcelle, part: number): void {
-  for (const [r, q] of recolteDe(p)) {
+  for (const [r, q] of p.culture === 'lin' && aFiler(m) ? recolteDe(p).map(([r, q]): [IdRessource, number] => (r === 'tissu' ? ['lin', q * LIN_A_FILER] : [r, q])) : recolteDe(p)) {
     poserASol(m, r, q * part, p.x, p.y);
     noter(m, 'recolte', r, q * part);
     entrer(m, p.culture, r, q * part);

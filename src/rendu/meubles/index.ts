@@ -13,6 +13,7 @@ import { bureauRiche } from './bureaux-nobles';
 import { armoireForte, bourseCuir, coffreDeBois, coffreFort, potCache, tresorRoyal } from './coffres';
 import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
+import { cuveBiere, metierTisser, meuleBras } from './pain-toile';
 import { egouttoir, mouleChandelles, rouet } from './laine-lait';
 import { ratelierFoin } from './etable';
 import { atrePierre, foyer } from './feux';
@@ -193,6 +194,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   rouet,
   egouttoir,
   moule_chandelles: mouleChandelles,
+  meule_bras: meuleBras,
+  cuve_biere: cuveBiere,
+  metier_tisser: metierTisser,
   ecrin_gemmes: ecrinGemmes,
 };
 

@@ -61,7 +61,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'travailler', nom: 'Travailler', sortes: [
     { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
     { id: 'outils', nom: 'Outils', types: ['enclume', 'soufflet_forge', 'ratelier_outils', 'ratelier_foin', 'metier_tapisserie'], melange: true },
-    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'rouet'], melange: true },
+    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'cuve_biere'], melange: true },
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
@@ -83,7 +83,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
     seul('hutte_branches', 'Hutte'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [
-    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('cuve_tanneur', 'Tannerie'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
+    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('cuve_tanneur', 'Tannerie'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
   ] },
   { id: 'arbres', nom: 'Arbres', sortes: [
     seul('chene', 'Chêne'), seul('bouleau', 'Bouleau'), seul('sapin', 'Sapin'), seul('hetre', 'Hêtre'), seul('pin', 'Pin'), seul('saule', 'Saule'), seul('pommier', 'Pommier'), seul('cerisier', 'Cerisier'), seul('olivier', 'Olivier'), seul('arbre_bleu', 'Arbre bleu'),
@@ -97,7 +97,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   { id: 'village', nom: 'Village', sortes: [
     seul('banc_jardin', 'Banc'), seul('eclairage', 'Lumière', 'torche_jardin', 'brasero', 'lanterne_jardin', 'lampadaire', 'lanterne_murale', 'guirlande_lanternes'),
     mele('pancartes', 'Pancarte', 'panneau', 'pancarte_piquet', 'pancarte_poteaux', 'ecriteau_suspendu', 'ardoise_chevalet', 'pierre_gravee', 'plaque_bronze', 'enseigne'), seul('babillard', 'Babillard'),
-    seul('etal', 'Étal'), seul('fontaine', 'Fontaine'), seul('statue', 'Statue'), seul('kiosque', 'Kiosque'), seul('horloge_publique', 'Horloge'), mele('fete', 'Fête', 'fanions', 'banderole'), seul('meule_affuter', 'Meule à affûter'), mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'),
+    seul('etal', 'Étal'), seul('fontaine', 'Fontaine'), seul('statue', 'Statue'), seul('kiosque', 'Kiosque'), seul('horloge_publique', 'Horloge'), mele('fete', 'Fête', 'fanions', 'banderole'), seul('meule_affuter', 'Meule à affûter'), mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'),
   ] },
 ];
 

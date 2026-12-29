@@ -343,6 +343,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   rouet: { materiaux: { planches: 6, clous: 1 }, jours: 2, metier: 'menuisier' },
   egouttoir: { materiaux: { planches: 5, osier: 1 }, jours: 1, metier: 'menuisier' },
   moule_chandelles: { materiaux: { planches: 2, fer: 1 }, jours: 0.5, metier: 'menuisier' },
+  meule_bras: { materiaux: { pierre: 6, planches: 3 }, jours: 1.5, metier: 'tailleur_pierre' },
+  cuve_biere: { materiaux: { briques: 8, cuivre: 4, planches: 4 }, jours: 3, metier: 'menuisier' },
+  metier_tisser: { materiaux: { planches: 14, clous: 2 }, jours: 4, metier: 'menuisier' },
   ratelier_foin: { materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   soufflet_forge: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' },
 };
@@ -533,6 +536,10 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   poulailler: { par: 'objet', materiaux: { planches: 10, paille: 4, clous: 1 }, jours: 1, metier: 'menuisier' },
   mangeoire: { par: 'objet', materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   cuve_tanneur: { par: 'objet', materiaux: { planches: 12, fer: 2 }, jours: 2, metier: 'menuisier' },
+  four_banal: { par: 'objet', materiaux: { pierre: 18, briques: 14, chaux: 4 }, jours: 5, metier: 'macon' },
+  four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
+  moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },
+  moulin_vent: { par: 'objet', materiaux: { pierre: 40, planches: 60, clous: 12, fer: 6, tissu: 10 }, jours: 26, metier: 'charpentier' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },
   grenier_pilotis: { par: 'objet', materiaux: { bois: 20, planches: 30, pierre: 8, paille: 20, clous: 6 }, jours: 10, metier: 'charpentier' },
 };

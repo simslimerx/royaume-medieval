@@ -1,8 +1,8 @@
 /** RÉGLAGES des lieux communs : une zone que le joueur trace, et tout ce qui s'y trouve sert à tous. */
 
-/** Ce qui se partage, par type de meuble ou d'objet, et comment on le nomme. Le reste d'une zone reste à soi. Le moulin viendra avec les familles. */
+/** Ce qui se partage, par type de meuble ou d'objet, et comment on le nomme. Le reste d'une zone reste à soi. */
 export const PARTAGES: Readonly<Record<string, 'four' | 'moulin' | 'puits' | 'fumoir'>> = {
-  four_pain: 'four', four_double: 'four', moulin: 'moulin', puits: 'puits', puits_fortune: 'puits', fumoir: 'fumoir',
+  four_pain: 'four', four_double: 'four', moulin: 'moulin', moulin_eau: 'moulin', moulin_vent: 'moulin', four_banal: 'four', puits: 'puits', puits_fortune: 'puits', fumoir: 'fumoir',
 };
 /** Cases d'une zone, au plus et au moins. */
 export const ZONE_COMMUNE = { min: 4, max: 400 } as const;

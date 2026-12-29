@@ -28,6 +28,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ratelier_foin: des('Râtelier à foin', 6), enclume: libre('Enclume', 6), soufflet_forge: libre('Soufflet de forge', 6),
     // Les ateliers de l'élevage : avec les bêtes qui leur donnent de l'ouvrage.
     egouttoir: des('Égouttoir à fromage', 6), moule_chandelles: des('Moule à chandelles', 6), rouet: des('Rouet', 7),
+    // Ceux du village : la farine d'abord, la bière ensuite, la toile avec les tisserands.
+    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), metier_tisser: des('Métier à tisser', 15),
     // Les rangements de la mine et des fours ; les deux autres sont dehors.
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
@@ -53,6 +55,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   dehors: {
     // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
     poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4), cuve_tanneur: des('Cuve de tanneur', 7),
+    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
