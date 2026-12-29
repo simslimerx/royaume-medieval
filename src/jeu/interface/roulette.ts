@@ -189,6 +189,8 @@ export class Roulette {
     if (!this.lire()) return false;
     // Un seul panneau à la fois.
     this.s.fileOuverte = false;
+    this.s.familles.fermer();
+    this.s.maFamille.fermer();
     this.index = Math.max(0, this.crans_.findIndex((c) => c.choisie));
     this.ancre = ecran;
     this.defil = 0;

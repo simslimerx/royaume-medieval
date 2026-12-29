@@ -22,6 +22,7 @@ export class MaFamille {
     if (!lirePromis(this.etat, id)) return this.s.avis('Cette personne n’est plus libre.', 'limite');
     this.s.familles.fermer();
     this.s.tiroir = null;
+    this.s.fileOuverte = false;
     this.s.roulette.fermer();
     this.carte = id;
     this.s.version++;

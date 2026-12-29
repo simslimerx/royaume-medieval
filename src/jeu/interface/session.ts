@@ -248,6 +248,8 @@ export class Session implements EcouteurGestes {
   }
   montrerFile(oui: boolean): void {
     if (oui) {
+      this.familles.fermer();
+      this.maFamille.fermer();
       this.roulette.fermer();
       this.menuMeuble?.fermer();
       this.tiroir = null;

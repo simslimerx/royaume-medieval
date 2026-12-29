@@ -70,8 +70,11 @@ export class Familles {
   ouvrir(id: string, details = false): void {
     if (!this.lire(id) && !this.lireLaissee(id)) return;
     this.suivi = null;
+    this.s.maFamille.fermer();
     this.carte = { id, details };
     this.s.tiroir = null;
+    // Un seul panneau à la fois.
+    this.s.fileOuverte = false;
     this.s.roulette.fermer();
     this.s.version++;
   }

@@ -6464,7 +6464,7 @@ async function impots(vue) {
     await t.bouton('Royaume', '.outils');
     await page.locator('.royaume .onglets button', { hasText: onglet }).click();
     await o.attendre(300);
-    if (ecran) await page.locator('.royaume .segments button', { hasText: ecran }).first().click();
+    if (ecran) await page.locator('.royaume .ecrans-r button', { hasText: ecran }).first().click();
     await o.attendre(600);
   };
   await vitesse(0);
@@ -6520,7 +6520,7 @@ async function impots(vue) {
   await photo('grace');
   await page.locator('.royaume .onglets button', { hasText: 'Mon rang' }).click();
   await o.attendre(300);
-  await page.locator('.royaume .segments button', { hasText: 'Estime' }).click();
+  await page.locator('.royaume .ecrans-r button', { hasText: 'Estime' }).click();
   await o.attendre(600);
   verifier(/Tu as fait grâce/.test(await royaume()) && /Réputation/.test(await royaume()), 'la page de l’estime');
   await photo('estime');

@@ -394,7 +394,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .royaume .choix-pret[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .royaume .choix-pret:disabled { opacity: 0.62; cursor: default; }
 .royaume .gage-r { display: flex; align-items: center; }
-.royaume .garde-r { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-end; }
+.royaume .village-r .garde-r { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-end; }
 
 /* Ma famille et la chronique. */
 .question-r { display: grid; gap: 8px; padding: 12px; margin-bottom: 12px; }

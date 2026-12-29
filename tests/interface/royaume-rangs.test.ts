@@ -112,11 +112,11 @@ describe('où tout se range', () => {
   });
   it('« Ma famille » et « Chronique » répondent, même tout seul', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Gens');
-    p.contenu().tous().find((x) => x.balise === 'button' && x.textContent === 'Ma famille')!.click();
+    p.racine().tous().find((x) => x.balise === 'button' && x.textContent === 'Ma famille')!.click();
     expect(p.contenu().textContent).toMatch(/Toi/);
     expect(p.contenu().textContent).toMatch(/Qui te plaît/);
     p.page.ouvrir(p.etat(), 'Mon rang');
-    p.contenu().tous().find((x) => x.balise === 'button' && x.textContent === 'Chronique')!.click();
+    p.racine().tous().find((x) => x.balise === 'button' && x.textContent === 'Chronique')!.click();
     expect(p.contenu().textContent).toMatch(/An 1.*Tu arrives/);
   });
 });
