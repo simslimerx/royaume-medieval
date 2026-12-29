@@ -8,10 +8,13 @@ import { OUVERTURES } from '../donnees/ouvertures';
 import { TAUX_DEMOLITION } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contrat';
-import { type PlanMaison, contoursMonde, poseMonde, tailleMeuble } from '../modele';
+import { type PlanMaison, contoursMonde, pieceSous, poseMonde, tailleMeuble } from '../modele';
+import { estHalle } from '../modele/halles';
+import { placerOuvertures, segmentsMur } from '../modele/plan';
 import { centreDeGravite, versMonde } from '../modele/geometrie';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
+import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
@@ -293,13 +296,29 @@ const estDedans = (c: readonly Vec[], p: Vec): boolean => {
     return Math.sign(k) === s;
   });
 };
+const ouvertes = new WeakMap<PlanMaison, ReadonlySet<string>>();
+/** Les salles où l'on entre du dehors, de porte en porte. Une pièce sans porte se finit du dehors : personne n'y entrerait, et ses travaux ne finiraient jamais. */
+function sallesOuvertes(h: PlanMaison): ReadonlySet<string> {
+  let r = ouvertes.get(h) as Set<string> | undefined;
+  if (r) return r;
+  r = new Set(h.pieces.flatMap((p) => (estHalle(h, p.id) ? [p.salle ?? p.id] : [])));
+  const portes = placerOuvertures(h).filter((o) => o.ouverture.type === 'porte').map(({ segment: s }) => [s.piece, s.type === 'cloison' ? s.autre : undefined] as const);
+  const passages = [...portes, ...segmentsMur(h).filter((s) => s.type === 'cloison' && s.genre === 'poteaux').map((s) => [s.piece, s.autre] as const)];
+  for (let n = -1; n !== r.size;) {
+    n = r.size;
+    for (const [a, b] of passages) if (b === undefined || r.has(a) || r.has(b)) for (const s of [a, b]) if (s) r.add(s);
+  }
+  ouvertes.set(h, r);
+  return r;
+}
 /** Où se tenir pour l'étape en cours, et à quelle distance. */
 export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: number; y: number; portee: number } {
   if (auMetre(etat, c)) return placeAuMetre(etat, c);
   const part = b.heures > 0 ? Math.min(0.999, c.fait / b.heures) : 0;
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id)!;
-    if (c.etape === 'sols') return { ...centreDeGravite([contoursMonde(h)[Math.floor(part * h.pieces.length)]!]), portee: 1.2 };
+    const i = Math.floor(part * h.pieces.length);
+    if (c.etape === 'sols' && sallesOuvertes(h).has(h.pieces[i]!.salle ?? h.pieces[i]!.id)) return { ...centreDeGravite([contoursMonde(h)[i]!]), portee: 1.2 };
     return { ...autour(etat, h, part), portee: 1.3 };
   }
   const x = objetDe(etat, c)!;
@@ -394,7 +413,7 @@ const enregistrer = (etat: EtatJeu, x: Objet, qualite: number): Fait => {
 };
 const batiEntier = (h: PlanMaison, offert: boolean): BatiMaison => {
   const postes = Object.fromEntries([...planDe(h).values()].map((p) => [p.cle, p.quantite]));
-  return { id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), reperes: reperesDe(h), postes, ...(offert && { offerts: postes }) };
+  return { id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), reperes: reperesDe(h), debout: h, postes, ...(offert && { offerts: postes }) };
 };
 
 /** Tout ce qui est posé existe : au début d'une partie, et pour une partie d'avant les chantiers. `offert` : ce fut gratuit, et ne rendra donc rien. */
@@ -555,8 +574,11 @@ function accorderMaisons(m: Monde): void {
     const de = l.h ? undefined : (l.b!.de ?? (id === l.b!.id ? undefined : l.b!.id));
     if (!Object.keys(l.postes).length) return;
     const { b } = l;
-    const meme = b && b.id === id && b.x === lieu.x && b.y === lieu.y && b.enTrop === enTrop && memes(b.pieces, pieces) && pareils(l.postes, b.postes) && pareils(l.offerts, b.offerts) && JSON.stringify(b.reperes) === JSON.stringify(reperes);
-    apres.push(meme ? b : { id, ...(de !== undefined && { de }), pieces, x: lieu.x, y: lieu.y, ...(reperes && { reperes }), postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }), ...(enTrop !== undefined && { enTrop }) });
+    // Achevée, elle tient debout telle qu'on la voulait ; en travaux, telle qu'elle était, avec celles qu'on y réunit.
+    const debout = !l.h ? b?.debout : [...planDe(l.h).values()].every((p) => p.quantite - (l.postes[p.cle] ?? 0) <= 0.01) ? l.h
+      : deboutEnsemble([b?.debout, ...lots.filter((x) => x !== l && !x.h && x.b!.debout && l.h!.pieces.some((p) => x.pieces.has(p.id))).map((x) => x.b!.debout)]);
+    const meme = b && b.id === id && b.x === lieu.x && b.y === lieu.y && b.enTrop === enTrop && memes(b.pieces, pieces) && pareils(l.postes, b.postes) && pareils(l.offerts, b.offerts) && b.debout === debout && JSON.stringify(b.reperes) === JSON.stringify(reperes);
+    apres.push(meme ? b : { id, ...(de !== undefined && { de }), pieces, x: lieu.x, y: lieu.y, ...(reperes && { reperes }), ...(debout && { debout }), postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }), ...(enTrop !== undefined && { enTrop }) });
   };
   for (const l of siens) {
     const plan = planDe(l.h!);
@@ -787,7 +809,8 @@ export function attenteDePose(etat: EtatJeu, c: Chantier): string | null {
   const x = c.genre === 'meuble' ? objetDe(etat, c) : null;
   if (x?.genre !== 'meuble' || x.o.maisonId === null || (c.etape !== 'pose' && portable(x.o.type))) return null;
   const h = maisonDe(etat, x.o.maisonId);
-  return h && !estCouverte(etat, h) ? 'Ce meuble attend que la maison ait un toit.' : null;
+  if (h && !estCouverte(etat, h)) return 'Ce meuble attend que la maison ait un toit.';
+  return h && maisonDebout(etat, h) !== h && !pieceSous(etatDebout(etat), poseMonde(etat, x.o)) ? 'Ce meuble attend que la rallonge soit finie.' : null;
 }
 
 // ───────────── Est-ce à ma portée ? ─────────────
@@ -901,6 +924,8 @@ export function faisable(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Faisable {
 }
 /** Planches que l'on tire de deux bûches, ici et maintenant. */
 export const planchesParSciage = (sim: Pick<NonNullable<EtatJeu['simulation']>, 'personnes'>): number => (sim.personnes.some((p) => p.statut !== 'libre' && p.metiers.menuisier !== undefined) ? SCIAGE.planches : SCIAGE.sansMetier);
+/** Deux bûches au chevalet : ce qu'on en tire ici, et le temps qu'il y faut. */
+export const tarifSciage = (etat: EtatJeu): { bois: number; planches: number; heures: number } => ({ bois: SCIAGE.bois, planches: planchesParSciage(etat.simulation!), heures: SCIAGE.heures });
 const sciagePour = (etat: EtatJeu, planches: number): { planches: number; bois: number; jours: number } | null => {
   const n = planches - quantite(disponible(etat), 'planches');
   if (n <= MINI) return null;
@@ -1146,6 +1171,9 @@ export const resteDe = (etat: EtatJeu, c: Chantier): { etape: IdEtape; total: nu
   if (c.genre !== 'maison') return [{ etape: c.etape, total: b.heures, fait: c.fait }];
   return heuresMaison(etat, maisonDe(etat, c.id)!, c);
 };
+/** Heures d'une étape que `h` demande en plus de ce qu'il y a, poste par poste. */
+export const heuresEnPlus = (h: PlanMaison, etape: EtapeMaison, la: (cle: string) => number): number =>
+  [...planDe(h).values()].reduce((s, p) => s + (p.etape === etape ? p.heures * Math.max(0, p.quantite - la(p.cle)) : 0), 0);
 /** Les dix étapes d'une maison, toujours toutes : sans fenêtre, celle des fenêtres demande zéro heure. `c` : son chantier. */
 export function heuresMaison(etat: EtatJeu, h: PlanMaison, c: Chantier): { etape: EtapeMaison; total: number; fait: number }[] {
   const bati = batiMaisonDe(etat, h.id);

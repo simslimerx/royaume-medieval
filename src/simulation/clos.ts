@@ -4,6 +4,7 @@ import { aire } from '../modele/geometrie';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import type { Boite } from '../rendu/formes';
+import { etatDebout } from './agrandir';
 import { estCouverte, estFait } from './bati';
 import { ENCLOS, ETABLE } from './donnees/elevage';
 import type { Enclos } from './elevage-etat';
@@ -152,12 +153,13 @@ const AUCUNE: readonly Etable[] = [];
 function etables(etat: EtatJeu, enclos: readonly Enclos[]): ReadonlyMap<string, readonly Etable[]> {
   const s = etat.simulation;
   return etablesVues([etat.meubles, etat.maisons, etat.traces, etat.enceintes, s?.ouvrages?.bouts, s?.faits, s?.batis, s?.usure?.degats, enclos.map((e) => `${e.id},${e.x},${e.y},${e.surface}`).join(';')], () => {
+    const debout = etatDebout(etat);
     const res = new Map<string, Etable[]>();
     const pieces = new Map<string, { maisonId: string; rateliers: string[]; contours: (readonly Vec[])[]; murs: readonly (readonly Vec[])[] }>();
     for (const f of etat.meubles) {
       if (f.type !== ETABLE.ratelier || f.maisonId === null || !estFait(etat, f.id)) continue;
-      const h = parIdentifiant(etat.maisons).get(f.maisonId);
-      const p = h && estCouverte(etat, h) ? pieceSous(etat, poseMonde(etat, f)) : null;
+      const h = parIdentifiant(debout.maisons).get(f.maisonId);
+      const p = h && estCouverte(etat, h) ? pieceSous(debout, poseMonde(etat, f)) : null;
       if (!h || p?.maison.id !== h.id) continue;
       const salle = p.piece.salle ?? p.piece.id;
       const la = pieces.get(`${h.id}/${salle}`);

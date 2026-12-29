@@ -214,7 +214,7 @@ export function memoireDe<O extends object, R>(): (o: O, de: readonly unknown[],
  * le vrai : une maison de famille n'y est jamais prise pour celle du joueur.
  */
 const sources = new WeakMap<EtatJeu, EtatJeu>();
-export const venantDe = (reuni: EtatJeu, vrai: EtatJeu): EtatJeu => { sources.set(reuni, vrai); return reuni; };
+export const venantDe = (reuni: EtatJeu, vrai: EtatJeu): EtatJeu => { sources.set(reuni, sourceDe(vrai)); return reuni; };
 export const sourceDe = (etat: EtatJeu): EtatJeu => sources.get(etat) ?? etat;
 
 /**

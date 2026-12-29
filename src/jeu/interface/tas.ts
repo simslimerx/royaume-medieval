@@ -5,6 +5,7 @@ import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import type { Fiche, LigneFiche } from './fiches';
 import { type VueStock, ID_JOUEUR, allerA, annulerOrdres, estCouverte, gens, ordonner, stocks } from './lectures';
+import { ligneScier } from './scier';
 import { ligneRanger } from './vivres';
 
 /**
@@ -50,7 +51,7 @@ export function ficheTas(etat: EtatJeu, id: string): Fiche | null {
   return {
     titre: contenu.length > 1 ? 'Tas posé à terre' : `${RESSOURCES[premier].nom}, à terre`, details: null,
     infos: contenu.map(([ressource, q]) => ({ ressource, texte: q < 1 ? `${RESSOURCES[ressource].nom} : moins de 1` : quantiteEnClair(ressource, Math.floor(q)) })),
-    lignes: [ranger, ...ligneRanger(etat), { id: 'ici', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, { x: s.x, y: s.y }) }],
+    lignes: [ranger, ...((s.contenu.bois ?? 0) >= 1 ? [ligneScier(id)] : []), ...ligneRanger(etat), { id: 'ici', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, { x: s.x, y: s.y }) }],
   };
 }
 

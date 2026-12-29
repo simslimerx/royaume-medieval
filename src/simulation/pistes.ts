@@ -2,6 +2,7 @@ import type { Vec } from '../rendu/contrat';
 import { graineTexte } from '../rendu/alea';
 import type { EtatJeu } from '../jeu/contrat';
 import { lieuSous } from '../modele';
+import { etatDebout } from './agrandir';
 import type { Personne, PisteGens, TrajetFoule } from './contrat';
 import { PISTES } from './donnees/besoins';
 import { MINUTES_JOUR, type Monde } from './monde';
@@ -13,7 +14,7 @@ import { MINUTES_JOUR, type Monde } from './monde';
 
 /** La personne vient d'avancer : prolonge sa piste s'il y a de la neige. */
 export function marquerPas(m: Monde, p: Personne, avant: Vec): void {
-  if (m.climat.neige < PISTES.neige || (p.x === avant.x && p.y === avant.y) || lieuSous(m.etat, p) !== 'dehors') return;
+  if (m.climat.neige < PISTES.neige || (p.x === avant.x && p.y === avant.y) || lieuSous(etatDebout(m.etat), p) !== 'dehors') return;
   let pistes = [...(m.sim.pistes ?? [])];
   const i = pistes.reduce((k, q, n) => (q.qui === p.id ? n : k), -1);
   const ici = { x: p.x, y: p.y, pas: m.sim.pas };

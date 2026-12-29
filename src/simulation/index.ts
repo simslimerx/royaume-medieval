@@ -24,6 +24,7 @@ export type { Abattage, Champ, EtapeDeMaison, Gens, VueChantier, Marquee, Ouvrag
 export { aDuFeu, avisAffiches, besoinsActifs, pieces, recolteActive, stockDeLObjet } from './lecture';
 export { type Pillage, type TriChamp, trierChamp } from './champs';
 export { type DevisChantier, type Faisable, type LigneDevis, type MaisonConseillee, type Ouvrage, maisonConseillee, peutDeplacerMaison } from './chantiers';
+export { apercuPourDessin, pourDessin } from './agrandir';
 export { estCouverte, estDebout, estFait, faitDe } from './bati';
 export { finitionDe } from './chantiers';
 export { ABRIS, ETAPES_CHANTIER } from './donnees/chantiers';
@@ -67,6 +68,8 @@ export { recevoirCaravane } from './caravane';
 export type { DevisOuvrage, DevisTrace } from './chantiers';
 export { type Alternative, choisirAlternative, solConseille } from './alternatives';
 export { appuisDuChantier } from './postes';
+export { tarifSciage } from './chantiers';
+export { type OrdreDeScier, lireSciage } from './travaux';
 export { depotsDuChantier } from './tas';
 export { DON_MAX, donnerCeQuiManque, donnerRessource, reglerTriche, toutRemplir } from './triche';
 export { ALLURES_TRICHE, type EtatTriche } from './triche-etat';

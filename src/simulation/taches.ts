@@ -21,7 +21,7 @@ import { CHAMP, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, entrees, estVide, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer, ajouterA } from './monde';
-import { contenancePour, placePour, prendre } from './stocks';
+import { contenancePour, placePour, prendre, stockDe } from './stocks';
 import { placeDuTas, sacPorte } from './tas';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
 import { recevoirCaravane } from './caravane';
@@ -44,7 +44,8 @@ import { type DemandeChasse, ordreDeChasse } from './chasse';
 import { refusArroser } from './eau';
 import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
-import { TOUT_RANGER, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
+import { SCIAGE } from './donnees/chantiers';
+import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
 
@@ -167,6 +168,8 @@ export type Demande =
   | { genre: 'arroser'; parcelleId: string }
   /** Tout ce qui est par terre et a une place quelque part : il y va jusqu'au dernier tas. */
   | { genre: 'ranger' }
+  /** Scier des planches, sans attendre qu'un chantier en demande. `quantite` absente : tant qu'il y a du bois. `de` : le tas de bûches ou le bûcher touché. */
+  | { genre: 'scier'; quantite?: number; de?: string }
   /** « Le remplir maintenant » : jusqu'à ce que les quantités de cet entrepôt soient là, ou qu'il n'y ait plus rien à prendre. */
   | { genre: 'remplir'; entrepotId: string }
   /** Fumer, ou pendre les herbes : l'objet est un fumoir ou un séchoir. */
@@ -222,6 +225,11 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       return raison ? { raison } : { genre: 'travailler', cle: `w:${d.parcelleId}` };
     }
     case 'ranger': return tasARanger(m, p) ? { genre: 'travailler', cle: TOUT_RANGER } : { raison: 'Il n’y a rien à ranger, ou plus de place : pose une réserve de plus.' };
+    case 'scier': {
+      if (d.quantite !== undefined && (!Number.isSafeInteger(d.quantite) || d.quantite < 1 || d.quantite > SCIAGE.plusGrand)) return { raison: `Choisis de 1 à ${SCIAGE.plusGrand} planches.` };
+      const raison = refusDeScier(m, stockDe(m, d.de) ?? p);
+      return raison ? { raison } : { genre: 'travailler', cle: cleDeSciage({ qui: p.id, faites: 0, voulues: d.quantite ?? null }), ...(d.de !== undefined && { de: d.de }) };
+    }
     case 'remplir': {
       const raison = refusDeRemplir(m, p, d.entrepotId);
       return raison ? { raison } : { genre: 'travailler', cle: cleEntrepot(d.entrepotId, '*') };

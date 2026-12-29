@@ -2,7 +2,8 @@ import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles
 import { TEINTES } from '../../simulation/donnees/lignee';
 import { estCouverte } from '../../simulation/bati';
 import { estDeFamille } from '../../simulation/familles-union';
-import { placerOuvertures } from '../../modele/plan';
+import { type PlanMaison, placerOuvertures, segmentsMur } from '../../modele/plan';
+import { boiteMaison } from '../../modele/etat';
 import { TOIT } from '../../simulation/donnees/village';
 import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
@@ -62,6 +63,7 @@ export interface MaisonEnChantier {
   /** Son toit cache l'intérieur : il s'ouvre et se ferme comme celui d'une maison finie. */
   couverte: boolean;
 }
+export interface Rallonge { plan: PlanMaison; debout: PlanMaison; dessin: DessinChantier }
 export interface ObjetEnChantier {
   /** 0..1, par crans. */
   part: number;
@@ -89,10 +91,19 @@ export interface Bande {
 
 /** Tous les pans et le faîtage posés : les derniers se font avec les portes et les fenêtres (`creerMaisonEnChantier`). */
 export const toitFini = (d: AvancementMaison): boolean => d.toit >= 0.9995 && ((d.fenetres ?? d.ouvertures) >= 0.86 || d.sols > 0);
+/** Un mur là où rien ne tient debout : sinon, l'ancienne maison cache tout ce que l'on y change. */
+const aDesMursNeufs = ({ plan, debout }: { plan: PlanMaison; debout: PlanMaison }): boolean => {
+  const vieux = segmentsMur(debout);
+  const l = (p: Vec, q: Vec): number => Math.hypot(p.x - q.x, p.y - q.y);
+  return segmentsMur(plan).some((s) => { const p = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }; return s.type !== 'libre' && !vieux.some(({ a, b }) => l(a, p) + l(p, b) - l(a, b) < 0.02); });
+};
+const large = (b: Boite): Boite => ({ x0: b.x0 - 5, y0: b.y0 - 5, x1: b.x1 + 5, y1: b.y1 + 5 });
 const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
 
 export class Vie {
   maisons: ReadonlyMap<string, MaisonEnChantier> = new Map();
+  /** Ce qu'on ajoute à une maison qui tient debout : elle se dessine entière, et la rallonge à côté, en chantier. */
+  rallonges: ReadonlyMap<string, Rallonge> = new Map();
   /** Meubles et objets qui ne sont pas encore à leur place, par identifiant. */
   objets: ReadonlyMap<string, ObjetEnChantier> = new Map();
   /** Matériaux apportés, établi. */
@@ -123,7 +134,7 @@ export class Vie {
   /** Toits qu'on a vu abîmés, puis refaits : la simulation, elle, a déjà oublié. */
   private readonly refaits = new Map<string, { toit: ToitUse; jour: number }>();
   private luA = { chantiers: -Infinity, champs: -Infinity, pres: -Infinity };
-  private lu: { simulation: unknown; exterieurs: unknown; parcelles: unknown; pres: unknown; saison: string } = { simulation: null, exterieurs: null, parcelles: null, pres: undefined, saison: '' };
+  private lu: { simulation: unknown; maisons?: unknown; exterieurs: unknown; parcelles: unknown; pres: unknown; saison: string } = { simulation: null, exterieurs: null, parcelles: null, pres: undefined, saison: '' };
   private places = new Map<string, { cle: string; zone: Boite }>();
   private posesCarreaux = new Map<string, Placee>();
 
@@ -132,15 +143,16 @@ export class Vie {
     const { simulation: sim } = etat;
     if (!sim || !etat.carte || !recolteActive(etat)) {
       if (!this.places.size) return [];
-      Object.assign(this, { maisons: new Map(), ouvrages: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], pres: [], bandes: [] });
+      Object.assign(this, { maisons: new Map(), rallonges: new Map(), ouvrages: new Map(), appuis: [], objets: new Map(), abords: [], eteints: new Map(), cleEteints: '', feuilles: new Map(), toits: new Map(), clotures: new Map(), couches: new Set(), feu: null, caravane: null, carreaux: [], pres: [], bandes: [] });
       return this.changer(new Map());
     }
     const zones: Boite[] = [];
     const nouvelles = new Map(this.places);
     let relu = false;
     // Enlever la charrette ou pousser un objet, temps arrêté, ne touche pas à la simulation.
-    if ((sim !== this.lu.simulation || etat.exterieurs !== this.lu.exterieurs) && t - this.luA.chantiers >= CADENCE.chantiers) {
+    if ((sim !== this.lu.simulation || etat.maisons !== this.lu.maisons || etat.exterieurs !== this.lu.exterieurs) && t - this.luA.chantiers >= CADENCE.chantiers) {
       this.lu.simulation = sim;
+      this.lu.maisons = etat.maisons;
       this.lu.exterieurs = etat.exterieurs;
       this.luA.chantiers = t;
       relu = true;
@@ -169,6 +181,7 @@ export class Vie {
 
   private lireChantiers(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {
     const maisons = new Map<string, MaisonEnChantier>();
+    const rallonges = new Map<string, Rallonge>();
     const objets = new Map<string, ObjetEnChantier>();
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
@@ -185,15 +198,19 @@ export class Vie {
       let ouvree: { surPlace: boolean; sujet: Parameters<typeof poseRecolte>[2] } | null = null;
       if (c.genre === 'maison') {
         const e = etapeMaison(etat, c.id);
-        const plan = etat.maisons.find((m) => m.id === c.id);
-        if (!e || !plan || e.finie || e.transforme) continue;
+        const plan = e?.rallonge?.plan ?? etat.maisons.find((m) => m.id === c.id);
+        if (!e || !plan || e.finie) continue;
         const dessin = Object.fromEntries(Object.entries(e.dessin).map(([k, v]) => [k, cranDe(v)])) as unknown as DessinChantier;
-        maisons.set(c.id, { dessin, couverte: toitFini(e.dessin) });
+        if (e.rallonge && aDesMursNeufs(e.rallonge)) {
+          rallonges.set(c.id, { ...e.rallonge, dessin });
+          places.set(`x:${c.id}`, { cle: Object.values(dessin).join(), zone: large(boiteMaison(e.rallonge.plan)) });
+        }
+        if (!e.transforme) maisons.set(c.id, { dessin, couverte: toitFini(e.dessin) });
         // Aux mêmes étapes que `creerMaisonEnChantier`.
-        const q = e.dessin.murs > 0.38 && (e.dessin.fenetres ?? e.dessin.ouvertures) < 0.83 ? appuisDuChantier(etat, c.id) : null;
+        const q = !e.transforme && e.dessin.murs > 0.38 && (e.dessin.fenetres ?? e.dessin.ouvertures) < 0.83 ? appuisDuChantier(etat, c.id) : null;
         if (q) appuis.push(...ombresDesAppuis(c.id, q));
         const r = Math.max(3, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)))) + 5;
-        places.set(`h:${c.id}`, { cle: Object.values(dessin).join(), zone: carre(plan, r) });
+        if (!e.transforme) places.set(`h:${c.id}`, { cle: Object.values(dessin).join(), zone: carre(plan, r) });
       } else if (c.genre === 'meuble' || c.genre === 'exterieur') {
         // Le lit de la caravane arrive tout monté : jusqu'à ce qu'on le pose, c'est sur le chariot qu'on le voit.
         const enCaravane = !!etat.simulation?.caravane?.lits.includes(c.id);
@@ -217,7 +234,7 @@ export class Vie {
       // Ce qu'on a vraiment apporté, en petits tas autour du point de dépôt.
       const apportes = c.materiaux.filter((q) => q.apporte > 0);
       // Une maison les reçoit devant son mur, côte à côte ; un objet, tout autour.
-      const plan = c.genre === 'maison' ? etat.maisons.find((m) => m.id === c.id) : undefined;
+      const plan = c.genre === 'maison' ? rallonges.get(c.id)?.plan ?? etat.maisons.find((m) => m.id === c.id) : undefined;
       const vers = plan ? Math.atan2(c.y - plan.y, c.x - plan.x) : 0;
       const voulues = apportes.map((_, i) => {
         const [a, d] = [0.7 + i * 1.9, 1.3 + i * 0.3];
@@ -313,7 +330,7 @@ export class Vie {
       panneaux.set(e.id, l);
       places.set(`v:${e.id}`, { cle: JSON.stringify(l), zone: carre(e, 3) });
     }
-    Object.assign(this, { ouvrages, feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+    Object.assign(this, { ouvrages, feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, rallonges, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
   }
 
   /** Les maisons que les familles bâtissent, et ce qu'elles plantent sur leur terre : bornes, cordeau, toile, fanion. */

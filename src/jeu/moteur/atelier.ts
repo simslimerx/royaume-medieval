@@ -344,7 +344,7 @@ export function objetSol(l: number, h: number, graine: number): ObjetScene {
 /** Une maison en travaux : le sol, les murs, la charpente et sa couverture, puis ce qui l'entoure, chacun à sa place. */
 function contenuChantier(cle: string, s: Extract<Sujet, { genre: 'chantier' }>): Contenu {
   // Les tas sont ceux de la simulation : le dessin n'en invente pas.
-  const objets = creerMaisonEnChantier(s.plan, s.dessin, { tas: false });
+  const objets = creerMaisonEnChantier(s.plan, s.dessin, { tas: false, ...(s.debout && { debout: s.debout }) });
   const b = boite([...s.plan.pieces.flatMap((p) => p.contour), ...(s.plan.coins ?? [])].map((q) => tourner(q, s.plan.angle)));
   const marge: Partial<Record<Couche, number>> = { sol: 1.9, mur: 0.9, toit: (TOITS[s.plan.toit]?.debord ?? 0.44) + 0.5 };
   const groupes = objets.flatMap((o, i): Contenu['groupes'] => {

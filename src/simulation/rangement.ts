@@ -3,6 +3,7 @@ import { MOBILIER } from '../donnees/mobilier';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import { lieuSous, pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
+import { etatDebout } from './agrandir';
 import { estCouverte } from './bati';
 import { faisable } from './chantiers';
 import type { IdCulture, Stock } from './contrat';
@@ -26,7 +27,8 @@ import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './
 const typeDe = (m: Pick<Monde, 'etat'>, s: Stock): string | undefined => conteneursDe(m.etat).get(s.id)?.type;
 /** Sous le toit de quelqu'un ? */
 function sousUnToit(m: Pick<Monde, 'etat'>, p: Vec): boolean {
-  const h = m.etat.maisons.length && lieuSous(m.etat, p) === 'dedans' ? pieceSous(m.etat, p)?.maison : undefined;
+  const la = m.etat.maisons.length ? etatDebout(m.etat) : null;
+  const h = la && lieuSous(la, p) === 'dedans' ? pieceSous(la, p)?.maison : undefined;
   return !!h && estCouverte(m.etat, h);
 }
 export function lieuDuStock(m: Pick<Monde, 'etat'>, s: Stock): LieuGarde {

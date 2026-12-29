@@ -1,3 +1,5 @@
+import type { PlanMaison } from '../modele/plan';
+import { etatDebout, maisonDebout } from './agrandir';
 import { attendSonLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
 import { MOBILIER } from '../donnees/mobilier';
@@ -16,11 +18,11 @@ import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
 import { metierDit, phrasePlainte } from './embauche';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
-import { estCouverte } from './bati';
-import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresMaison, materiauxAttendus, resteDe } from './chantiers';
+import { batiMaisonDe, estCouverte } from './bati';
+import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresEnPlus, heuresMaison, materiauxAttendus, planDe, resteDe } from './chantiers';
 import { faitDuTravail, nomEtape } from './libelles';
 import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe, tailleDuSac } from './stocks';
@@ -46,7 +48,7 @@ import { rentreManger } from './voyage';
 import { phraseVocation } from './vocation';
 import type { IdOutil, IdQualite } from './donnees/outils';
 import { enMain } from './outils';
-import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe, lireSciage } from './travaux';
 
 /** Lire la simulation : ce que le moteur dessine et ce que l'interface affiche. Rien ici ne change l'état. */
 
@@ -152,7 +154,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 's_abriter': return enRoute ? 'Court s’abriter' : 'S’abrite du gros temps';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
       return phraseRangement(m, p) ?? phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
-    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
+    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t && enRoute && lireSciage(t.cle) ? 'Va scier des planches' : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
@@ -206,7 +208,7 @@ function phraseDeBete(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   return { brouette: 'Pousse sa brouette', charrette: 'Mène la charrette', bat: ane ? 'Transporte avec son âne' : 'Transporte avec son cheval', araire: ane ? 'Laboure avec son âne' : 'Laboure avec son cheval', selle: 'Va à cheval' }[p.mene.avec];
 }
 function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
-  const ici = pieceSous(etat, p);
+  const ici = pieceSous(etatDebout(etat), p);
   return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
 }
 /** Les gens de la simulation, tels qu'il faut les dessiner à cet instant. */
@@ -411,17 +413,27 @@ export interface EtapeDeMaison {
   transforme?: true;
   /** À donner tel quel à `creerMaisonEnChantier(plan, dessin)`. */
   dessin: Readonly<Record<PhaseMaison, number>> & { readonly portes: number; readonly fenetres: number };
+  /** Agrandie : le plan voulu, et la maison qui tient debout, à dessiner entière. `dessin` ne compte alors que ce qui s'y ajoute. */
+  rallonge?: { plan: PlanMaison; debout: PlanMaison };
 }
 /** L'étape en cours d'une maison ; null si elle n'existe pas. Ce qui se bâtit sans chantier (Atelier, premier morceau du chapitre 3) est fini. */
 export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | null {
-  const h = etat.maisons.find((x) => x.id === maisonId);
+  // Une vue du dessin montre la maison qui tient debout : les travaux se comptent sur le plan voulu.
+  const h = sourceDe(etat).maisons.find((x) => x.id === maisonId) ?? etat.maisons.find((x) => x.id === maisonId);
   if (!h) return null;
   const m = lire(etat);
   const c = m?.sim.chantiers.find((x) => x.id === maisonId && x.genre === 'maison');
   const heures = m && c ? heuresMaison(m.etat, h, c) : [];
+  const debout = m && c ? maisonDebout(m.etat, h) : h;
   const part = (id: EtapeMaison): number => {
     const x = heures.find((y) => y.etape === id);
-    return x?.total ? x.fait / x.total : 1;
+    if (!x?.total) return 1;
+    if (debout === h) return x.fait / x.total;
+    // Une rallonge part de rien : seul compte ce que le plan a de plus que la maison debout.
+    const neuf = heuresEnPlus(h, id, (cle) => planDe(debout).get(cle)?.quantite ?? 0);
+    if (neuf <= RIEN) return 1;
+    const encours = id === c!.etape ? c!.fait / (x.total - x.fait + c!.fait || 1) : 0;
+    return Math.max(0, Math.min(1, 1 - (heuresEnPlus(h, id, (cle) => batiMaisonDe(m!.etat, h.id)?.postes[cle] ?? 0) * (1 - encours)) / neuf));
   };
   const i = c ? ETAPES_CHANTIER.findIndex((e) => e.id === c.etape) : ETAPES_CHANTIER.length - 1;
   const { id, nom } = ETAPES_CHANTIER[i]!;
@@ -433,6 +445,7 @@ export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | nu
   return {
     numero: i + 1, etape: id, nom, fraction: part(id), avancement: tout ? fait / tout : 1, finie: !c, ...(c?.transforme && estCouverte(m!.etat, h) && { transforme: true as const }),
     dessin: { ...phases, ouvertures: n ? (portes * np + fenetres * (n - np)) / n : 1, portes, fenetres },
+    ...(debout !== h && { rallonge: { plan: h, debout } }),
   };
 }
 

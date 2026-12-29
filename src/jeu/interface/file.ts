@@ -4,7 +4,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireEntrepots, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
+import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -124,6 +124,10 @@ function autreTravail(etat: EtatJeu, o: Ordre): { icone: NomIcone; nom: string; 
       const c = champs(etat).find((x) => x.id === id);
       return { icone: 'arrosoir', nom: c ? `Arroser : champ ${nomDuChamp(etat, c)}` : 'Arroser' };
     }
+    case 'q': {
+      const q = lireSciage(o.cle);
+      return { icone: 'couper', donne: 'planches', nom: q && q.voulues !== null ? `Planches : ${Math.min(q.faites, q.voulues)} sur ${q.voulues}` : 'Scier des planches' };
+    }
     case 'x': return { icone: 'soleil', nom: 'Mettre à sécher ou à fumer' };
     case 'f': return { icone: 'ble', nom: 'Cueillir les fruits' };
     case 'e': return { icone: 'pelle', nom: 'Creuser la terre' };
@@ -192,6 +196,8 @@ function refaire(etat: EtatJeu, o: Ordre): Demande | null {
   const id = o.cle?.slice(2) ?? '';
   const plat = o.cle?.[0] === 'u' ? etat.simulation?.cuisine?.commandes.find((c) => c.id === id) : undefined;
   if (plat) return { genre: 'cuisiner', ...(!plat.menu && { recette: plat.recette }), tous: plat.rations > 1.01 };
+  const planches = lireSciage(o.cle);
+  if (planches) return { genre: 'scier', ...(planches.voulues !== null && { quantite: Math.max(1, planches.voulues - planches.faites) }), ...(o.de !== undefined && { de: o.de }) };
   const charrette = o.charrette !== undefined ? { charretteId: o.charrette } : {};
   if (o.quoi === 'decharger') return { genre: 'decharger', ...charrette, ...(o.lieu && { point: o.lieu }), ...(o.vers !== undefined && { vers: o.vers }) };
   if (o.quoi) return o.lieu ? { genre: o.quoi, point: o.lieu, ...charrette } : null;
