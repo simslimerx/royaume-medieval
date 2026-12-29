@@ -617,3 +617,9 @@ Choix faits en construisant :
 - Un buisson planté donne des baies comme un buisson sauvage (été et automne ; il se regarnit en cinq jours), mais seulement un an après, soit 48 jours de jeu. Avant, le menu dit : « Ce buisson est encore jeune : ses premières baies viendront dans 37 jours. »
 - Les buissons déjà plantés dans les parties commencées comptent leur année à partir de maintenant : on n'avait pas retenu quand ils avaient été mis en terre.
 - On ne débroussaille pas un buisson planté : on l'enlève dans Construire, comme avant.
+
+### Le prix de l'aire de dépôt (29 décembre)
+
+- Une aire de dépôt coûte maintenant 30 bûches et 6 planches (elle garde toujours 400 : dix cases de 40), et toujours une journée d'ouvrage, sans métier.
+- Les aires déjà posées ne coûtent rien de plus, même celles encore en chantier. Démolie ou améliorée, une aire rend la moitié de ce qu'elle a vraiment coûté : l'ancien prix pour les anciennes.
+- L'améliorer en aire couverte demande donc moins de bois quand elle est au nouveau prix : 3 bûches, 11 planches et 8 bottes de paille.

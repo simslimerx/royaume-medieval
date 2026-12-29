@@ -52,14 +52,30 @@ describe('le compte des cases', () => {
 });
 
 describe('l’aire de dépôt', () => {
-  it('se bâtit dès le début, seul et sans métier, avec quelques bûches', () => {
-    let e = ok(M.poserExterieur(placer(sansSouci(D.e), { autonome: true, metiers: {}, ...p(26, 17) }), { type: 'aire_depot', point: p(30, 12) })).etat;
+  it('se bâtit dès le début, seul et sans métier, avec trente bûches et six planches', () => {
+    let e = ok(M.poserExterieur(epandre(epandre(placer(sansSouci(D.e), { autonome: true, metiers: {}, ...p(26, 17) }), 'bois', 40, p(24, 20)), 'planches', 8, p(24, 24)), { type: 'aire_depot', point: p(30, 12) })).etat;
     const id = e.exterieurs.at(-1)!.id;
     e = S.avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, 1 / 60);
-    expect(S.devisChantier(e, id)!.materiaux.map((l) => [l.ressource, l.reste])).toEqual([['bois', 10]]);
+    expect(S.devisChantier(e, id)!.materiaux.map((l) => [l.ressource, l.reste])).toEqual([['bois', 30], ['planches', 6]]);
     for (let h = 0; h < 60 && !S.lireCases(e, id); h++) e = S.avancer(e, 1);
     expect(S.lireCases(e, id)).toMatchObject({ nom: 'Aire de dépôt', par: 40 });
     expect(S.lireCases(e, id)!.cases).toHaveLength(10);
+    // Payée au prix d'aujourd'hui : l'améliorer en reprend la moitié.
+    expect(S.lireAmelioration(e, id)!.materiaux).toEqual({ bois: 3, planches: 11, paille: 8 });
+  });
+  it('une aire d’avant le nouveau prix ne redemande rien, bâtie ou en chantier, et ne rend que ce qu’elle a coûté', () => {
+    const sans = (e: EtatJeu): EtatJeu => avecSim(e, { chantiers: e.simulation!.chantiers.map(({ tarif: _t, ...c }) => c), faits: e.simulation!.faits!.map(({ tarif: _t, ...f }) => f) });
+    let e = ok(M.poserExterieur(epandre(placer(sansSouci(D.e), { autonome: true, metiers: {}, ...p(26, 17) }), 'bois', 14, p(24, 20)), { type: 'aire_depot', point: p(30, 12) })).etat;
+    const id = e.exterieurs.at(-1)!.id;
+    e = sans(S.avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, 1 / 60));
+    expect(S.devisChantier(e, id)!.materiaux.map((l) => [l.ressource, l.reste])).toEqual([['bois', 10]]);
+    for (let h = 0; h < 60 && !S.lireCases(e, id); h++) e = S.avancer(e, 1);
+    expect(S.lireAmelioration(e, id)!.materiaux).toEqual({ bois: 13, planches: 14, paille: 8 });
+    const rendu = e.simulation!.bilan.rendu?.bois ?? 0;
+    const apres = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 12);
+    expect((apres.simulation!.bilan.rendu?.bois ?? 0) - rendu).toBe(5);
+    expect(apres.simulation!.bilan.rendu?.planches ?? 0).toBe(e.simulation!.bilan.rendu?.planches ?? 0);
+    verifierComptes(apres);
   });
   it('se règle case par case, et le garde avec la partie', () => {
     const { e: e0, id } = avecAire();

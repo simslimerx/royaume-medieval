@@ -924,6 +924,7 @@ Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`
   - **À l'écran** : `LigneEntrepot.fabrique` (« farine ← blé (meule à bras, Basile) ») et `phrase`. Un blocage a la cause `rien`, et entre donc dans l'alerte groupée ; `fabrique` : on s'en occupe, l'alerte se tait.
   - Ce que l'on fabrique pour un entrepôt ne se range dans la caravane ou le sac que faute de mieux (`reservePour`) : on ne l'en ressortirait plus, et l'on en referait sans fin.
 - **Buisson planté** (`BUISSON_A_BAIES`, `aUnAge`, `donnees/travaux.ts`) : son âge est dans `simulation.fruitiers`, comme celui d'un pommier ; `commeSauvage` le rend au bout de `VERGER.jours`, et `joursAvantDePorter` dit ce qu'il reste.
+- **Un prix qui change** (`ANCIENS_PRIX`, `donnees/chantiers.ts`) : `tarif: 2` sur le chantier, puis sur le fait, dit « payé au prix d'aujourd'hui ». Absent, l'ancien prix compte pour ce qui reste à apporter, l'amélioration et la démolition.
 - Un domaine tout bâti pour les essais : `src/jeu/banc/entrepots.ts` ; à l'écran : `--vue=entrepots`.
 
 ## Les familles (chapitre 5, partie A, lots A0 à A5)

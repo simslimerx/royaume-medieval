@@ -6,7 +6,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { poseMonde } from '../modele';
 import type { Vec } from '../rendu/contrat';
 import { type Case, repartirCases } from './cases';
-import { abandonner, besoinPalier, faisable, nouveauChantier } from './chantiers';
+import { abandonner, besoinPalier, faisable, nouveauChantier, tarifDe } from './chantiers';
 import type { Chantier, Contenu, Personne } from './contrat';
 import { caseLibre, grilleDe } from './grille';
 import { type Monde, ajouterA, entrees, quantite } from './monde';
@@ -92,7 +92,7 @@ export function vueAmelioration(m: Pick<Monde, 'etat' | 'sim'>, objetId: string)
   const f = c ? null : faisable(m.etat, { genre, type });
   const raison = c ? undefined : !offre.permis ? 'Ton rang ne le permet pas encore.' : f?.possible === false ? f.raison : undefined;
   const par = casesDe(m.etat, { objetId, type })!.par;
-  return { type, nom: nomDuRangement(type), par, materiaux: besoinPalier(genre, k.type, type)?.materiaux ?? {}, ...(c && { avancement: c.total > 0 ? Math.min(1, c.fait / c.total) : 0 }), ...(raison && { raison }) };
+  return { type, nom: nomDuRangement(type), par, materiaux: besoinPalier(genre, k.type, type, tarifDe(m.etat, objetId))?.materiaux ?? {}, ...(c && { avancement: c.total > 0 ? Math.min(1, c.fait / c.total) : 0 }), ...(raison && { raison }) };
 }
 /** Où déposer les matériaux : devant, puisqu'on ne marche pas dans un rangement déjà bâti. */
 function devant(m: Monde, objetId: string, k: Conteneur): Vec {

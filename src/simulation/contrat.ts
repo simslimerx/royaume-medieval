@@ -416,6 +416,8 @@ export interface Fait {
   finition?: IdFinition;
   /** Posé quand bâtir était gratuit : enlevé, il ne rend rien. */
   offert?: true;
+  /** Payé au prix d'aujourd'hui. Absent, pour ce dont le prix a changé : à l'ancien (`ANCIENS_PRIX`). */
+  tarif?: 2;
   /** Le joueur l'a enlevé à ce pas ; il a quelques heures pour changer d'avis (`DELAI_DEMOLITION`). */
   enTrop?: number;
 }
@@ -580,6 +582,8 @@ export interface Chantier {
   heures: number;
   /** Une maison déjà bâtie que l'on agrandit ou change : on l'habite pendant les travaux. */
   transforme?: true;
+  /** Comme `Fait.tarif`. */
+  tarif?: 2;
   /** Pas auquel ce qu'on bâtissait a disparu du plan : abandonné après `DELAI_DEMOLITION`. */
   absent?: number;
   /** Amélioration : finition visée. Absente : c'est le palier suivant d'un rangement à cases, et `type` dit lequel (`PALIERS`). */

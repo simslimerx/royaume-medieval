@@ -538,7 +538,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },
   // Dix cases d'un coup : des piquets et des lattes, à la portée de n'importe qui dès le premier jour.
-  aire_depot: { par: 'objet', materiaux: { bois: 10 }, jours: 1, metier: 'paysan' },
+  aire_depot: { par: 'objet', materiaux: { bois: 30, planches: 6 }, jours: 1, metier: 'paysan' },
   aire_couverte: { par: 'objet', materiaux: { bois: 18, planches: 14, paille: 8 }, jours: 3, metier: 'charpentier' },
   depot_bois: { par: 'objet', materiaux: { bois: 24, planches: 44, clous: 8 }, jours: 7, metier: 'charpentier' },
   depot_pierre: { par: 'objet', materiaux: { pierre_taillee: 34, chaux: 6, planches: 16, tuiles: 14 }, jours: 14, metier: 'macon' },
