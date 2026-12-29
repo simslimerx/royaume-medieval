@@ -1,11 +1,9 @@
 import type { Vec } from '../../rendu/contrat';
-import { ficheExterieur } from '../../donnees/exterieur';
-import { MEUBLES } from '../../donnees/meubles';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type Demande, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
+import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, lireEtages, lireElevage, lireFours, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -48,6 +46,7 @@ const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', ouvrager: 'marteau', recolter_ruche: 'agir', trier: 'marteau',
   garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
+const ICONE_OUVRAGE: Readonly<Record<ActionOuvrage, NomIcone>> = { batir: 'construire', planter: 'jardin', creuser: 'pioche', poser: 'meubler', ameliorer: 'marteau', accueillir: 'agir' };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
 const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
 const nomDuChamp = (etat: EtatJeu, c: ReturnType<typeof champs>[number]): string => (culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes');
@@ -98,8 +97,7 @@ function ligneTache(etat: EtatJeu, t: Tache, part: number): LigneFile {
 function ligneChantier(etat: EtatJeu, id: string): LigneFile | null {
   const c = chantierDe(etat, id);
   if (!c) return null;
-  const nom = c.ouvrage?.nom ?? (c.genre === 'maison' ? 'Maison' : MEUBLES[etat.meubles.find((m) => m.id === id)?.type ?? '']?.nom ?? ficheExterieur(etat.exterieurs.find((e) => e.id === id)?.type ?? '')?.nom ?? 'Ouvrage');
-  return { cle: `c:${id}`, icone: c.genre === 'maison' ? 'maison' : 'construire', nom: `Bâtir : ${petit(nom)}`, ou: { x: c.x, y: c.y }, ...(c.avancement > 0 && { part: Math.round(c.avancement * 100) / 100 }), ...(c.raison && !c.gens && { detail: c.raison }) };
+  return { cle: `c:${id}`, icone: c.genre === 'maison' ? 'maison' : ICONE_OUVRAGE[actionDe(c)], nom: direOuvrage(etat, c), ou: { x: c.x, y: c.y }, ...(c.avancement > 0 && { part: Math.round(c.avancement * 100) / 100 }), ...(c.raison && !c.gens && { detail: c.raison }) };
 }
 function ligneChamp(etat: EtatJeu, id: string): LigneFile | null {
   const c = champs(etat).find((x) => x.id === id);

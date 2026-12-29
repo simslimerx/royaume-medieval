@@ -19,6 +19,7 @@ import { SAC } from './donnees/ressources';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
 import { estCouverte } from './bati';
 import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresMaison, materiauxAttendus, resteDe } from './chantiers';
+import { faitDuTravail, nomEtape } from './libelles';
 import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe } from './stocks';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
@@ -122,7 +123,7 @@ export interface Gens {
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** `seul` : on ne fait que se déplacer. */
-function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean): string {
+function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null, seul: boolean, attend: boolean): string {
   if (p.etal) return { aller: 'Vient tenir son étal', tenir: 'Tient son étal', repartir: 'Reprend la route' }[p.etal.etape];
   if (p.venue && p.venue.etape !== 'attendre') return p.venue.etape === 'aller' ? 'Vient chercher du travail' : 'S’en va';
   if (p.venue && (p.activite.genre === 'oisif' || p.activite.genre === 'vaquer')) return 'Cherche du travail';
@@ -135,8 +136,8 @@ function phraseDe(p: Personne, t: Travail | null, seul: boolean, attend: boolean
     case 'boire': return enRoute ? 'Va boire' : 'Boit';
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'souffler': return 'Reprend son souffle';
-    case 'porter': return t ? majuscule(TRAVAUX[t.genre].fait) : 'Porte à la réserve';
-    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(TRAVAUX[t.genre].fait) : 'Attend du travail';
+    case 'porter': return t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve';
+    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
@@ -203,7 +204,7 @@ export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(p, t, !!m.sim.seulement, !v.reste.length),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
       ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? metierDit({ ...p, vocation: 'cuisinier' }) : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && (p.etal.reduite ? { halteReduite: p.etal.halte } : { halte: p.etal.halte })) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
@@ -273,8 +274,8 @@ export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
   const t = m && p && travailDe(m, p.activite.cle ?? p.ordres.find((o) => o.transmis)?.cle);
   if (!m || !p) return null;
   const suite = Math.max(0, p.ordres.length - 1);
-  if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
-  return { phrase: majuscule(TRAVAUX[t.genre].fait), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
+  if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(m, p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
+  return { phrase: majuscule(faitDuTravail(m, t)), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
 export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;
@@ -286,6 +287,8 @@ export interface VueChantier {
   /** Identifiant de la maison, du meuble, de l'objet ou du tracé. */
   id: string;
   genre: Chantier['genre'];
+  /** Type de l'objet : avec `genre`, il dit s'il se plante, se creuse ou se bâtit (`direOuvrage`). */
+  type?: string;
   etape: IdEtape;
   /** « Murs à mi-hauteur ». */
   nom: string;
@@ -327,8 +330,8 @@ export const chantiers = parEtat((etat: EtatJeu): readonly VueChantier[] => {
     const raisons = travaux.map((t) => raisonBlocage(m, t));
     const raison = n || raisons.some((x) => x === null) ? null : raisons[0];
     return [{
-      id: c.id, genre: c.genre, etape: c.etape, nom: NOMS_ETAPES[c.etape], fraction: auMetre(m.etat, c) ? fait / (tout || 1) : b.heures ? Math.min(1, c.fait / b.heures) : 1, avancement: tout ? fait / tout : 1,
-      etapes: r.map((x, i) => ({ etape: x.etape, nom: NOMS_ETAPES[x.etape], fraction: x.total ? x.fait / x.total : i < r.findIndex((y) => y.etape === c.etape) ? 1 : 0 })),
+      id: c.id, genre: c.genre, ...(c.type !== undefined && { type: c.type }), etape: c.etape, nom: nomEtape(c), fraction: auMetre(m.etat, c) ? fait / (tout || 1) : b.heures ? Math.min(1, c.fait / b.heures) : 1, avancement: tout ? fait / tout : 1,
+      etapes: r.map((x, i) => ({ etape: x.etape, nom: nomEtape({ ...c, etape: x.etape }), fraction: x.total ? x.fait / x.total : i < r.findIndex((y) => y.etape === c.etape) ? 1 : 0 })),
       materiaux: entrees(b.materiaux).map(([ressource, voulu]) => ({ ressource, voulu, apporte: Math.min(voulu, quantite(c.apporte, ressource)) })), x: c.x, y: c.y, priorite: c.priorite, gens: n, ...(auMetre(m.etat, c) && { ouvrage: mesure(m.etat, c) }), ...(c.transforme && maisonCouverte(m.etat, c.id) && { transforme: true as const }), ...(raison && { raison }),
     }];
   });
