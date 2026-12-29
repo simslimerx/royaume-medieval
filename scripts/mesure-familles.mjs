@@ -4,6 +4,7 @@
  *   node scripts/mesure-familles.mjs --ecran [--tours=3] [--duree=6] [--cas=personne,ouvriers,famille,six,ouvriers24] [--dossier=../autre-copie] [--profil]
  * Chaque mesure est la meilleure de cinq : la machine peut être partagée. `--ecran` joue la même vue dans la page : la même maison, avec personne, quatre ouvriers, une famille de
  * quatre, six familles, ou autant d'ouvriers (trois bêchent, le quatrième va et vient). Le navigateur d'essai imite la carte graphique avec le processeur : seuls les écarts entre deux cas comptent.
+ * Sur une machine occupée, les morceaux de carte repeints disent mieux le travail que les images par seconde.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -128,7 +129,9 @@ async function ecran() {
       const r = await page.evaluate((duree) => new Promise((fin) => {
         const { moteur: m } = window.jeu;
         // Ce que coûte une image au moteur, à part de la carte graphique imitée ; et les attitudes peintes, les morceaux recomposés.
-        const c = { ms: 0, neuves: 0, dessinees: 0 };
+        const c = { ms: 0, neuves: 0, dessinees: 0, morceaux: 0, m2: 0 };
+        const bloc = m.peindreBloc;
+        m.peindreBloc = function (j, b, qui, ...a) { if (qui && b.sale) { c.morceaux++; c.m2 += (b.sale.x1 - b.sale.x0) * (b.sale.y1 - b.sale.y0); } return bloc.call(this, j, b, qui, ...a); };
         const vrai = m.rendre;
         m.rendre = function (...a) { const t = performance.now(); const avant = this.dessineA; try { return vrai.apply(this, a); } finally { c.ms += performance.now() - t; if (this.dessineA !== avant) c.dessinees++; } };
         const f = m.foule;
@@ -139,9 +142,9 @@ async function ecran() {
         const pas = () => {
           n++;
           if (performance.now() - debut < duree) return void requestAnimationFrame(pas);
-          m.rendre = vrai; if (f) f.peindre = peindre;
+          m.rendre = vrai; m.peindreBloc = bloc; if (f) f.peindre = peindre;
           const s = (performance.now() - debut) / 1000;
-          fin({ images: n / s, dessinees: c.dessinees / s, ms: c.ms / n, neuves: c.neuves / s, vus: m.foule?.vus.length ?? 0, directs: m.foule?.vus.filter((v) => v.direct).length ?? 0 });
+          fin({ images: n / s, dessinees: c.dessinees / s, ms: c.ms / n, neuves: c.neuves / s, morceaux: c.morceaux / Math.max(1, c.dessinees), m2: c.m2 / Math.max(1, c.dessinees), vus: m.foule?.vus.length ?? 0, directs: m.foule?.vus.filter((v) => v.direct).length ?? 0 });
         };
         requestAnimationFrame(pas);
       }), duree);
@@ -160,7 +163,7 @@ async function ecran() {
     for (const k of voulus) {
       const l = res[k];
       const m = (c) => med(l.map((x) => x[c]));
-      console.log(`${k.padEnd(10)} : ${m('images').toFixed(1)} images par seconde (${l.map((x) => x.images.toFixed(0)).join(', ')}) ; ${m('dessinees').toFixed(1)} redessinées ; moteur ${m('ms').toFixed(2)} ms par image ; ${m('neuves').toFixed(1)} attitudes peintes par seconde ; ${m('vus')} gens à l’écran, dont ${m('directs')} posés tels quels`);
+      console.log(`${k.padEnd(10)} : ${m('images').toFixed(1)} images par seconde (${l.map((x) => x.images.toFixed(0)).join(', ')}) ; ${m('dessinees').toFixed(1)} redessinées ; moteur ${m('ms').toFixed(2)} ms par image ; ${m('morceaux').toFixed(1)} morceaux de carte repeints par image dessinée (${m('m2').toFixed(1)} m²) ; ${m('neuves').toFixed(1)} attitudes peintes par seconde ; ${m('vus')} gens à l’écran, dont ${m('directs')} posés tels quels`);
     }
   } finally {
     await navigateur.close();

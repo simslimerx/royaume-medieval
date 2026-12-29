@@ -364,15 +364,18 @@ const memeAllure = (a: Foule['vus'][number], b: Foule['vus'][number]): boolean =
   a.aura?.k === b.aura?.k && a.aura?.x === b.aura?.x && a.aura?.y === b.aura?.y && a.zone.x0 === b.zone.x0 && a.zone.y0 === b.zone.y0 && a.zone.x1 === b.zone.x1 && a.zone.y1 === b.zone.y1;
 /** Rectangle de l'écran, en pixels de canevas depuis le bas. */
 interface Coin { x: number; y: number; l: number; h: number }
-/** Réunit les boîtes voisines quand leur réunion ne couvre guère plus que leur somme. Celles qui se touchent n'en font toujours qu'une. */
-function regrouperBoites(boites: readonly Boite[], trop = 1.35): Boite[] {
+/**
+ * Réunit les boîtes quand leur réunion ne couvre pas plus que leur somme. Deux qui se touchent à peine restent deux : là où elles se recouvrent, on
+ * peint deux fois les mêmes pixels, mais une file de gens ne fait plus un seul grand morceau à refaire dès que l'un d'eux bouge.
+ */
+function regrouperBoites(boites: readonly Boite[]): Boite[] {
   const surface = (b: Boite): number => (b.x1 - b.x0) * (b.y1 - b.y0);
   const res: Boite[] = [];
   for (const b of boites) {
     let q = b;
     for (let i = 0; i < res.length; i++) {
       const u = unir(res[i]!, q);
-      if (surface(u) > trop * (surface(res[i]!) + surface(q)) && !seTouchent(res[i]!, q)) continue;
+      if (surface(u) > surface(res[i]!) + surface(q)) continue;
       res.splice(i, 1);
       q = u;
       i = -1;
@@ -560,6 +563,7 @@ export class MoteurGl implements MoteurJeu {
     this.foule = this.empreintes = null;
     this.rodage = null;
     this.doubles = [];
+    this.copies.clear();
     this.eclairee = this.carte = null;
     this.aRefaire = true;
     this.outils = new Atelier3D(this.gl);
@@ -3406,27 +3410,48 @@ export class MoteurGl implements MoteurJeu {
     if (!foule?.vus.length || !j || !this.scene?.solPret) return;
     this.preparerTampons();
     // Des gens serrés les uns contre les autres se repeignent d'un seul coup ; un bloc n'a qu'une copie, quel que soit leur nombre.
-    const copies = new Map<Bloc, Surface>();
-    for (const zone of regrouperBoites(foule.vus.filter((v) => !v.direct && (!dans || dans.some((q) => seTouchent(q, v.zone)))).map((v) => v.zone))) {
+    const siens = foule.vus.filter((v) => !v.direct);
+    const lumiere = [foule.lueur, foule.couvert, foule.point] as const;
+    const zones = regrouperBoites(siens.filter((v) => !dans || dans.some((q) => seTouchent(q, v.zone))).map((v) => v.zone));
+    const demandes = new Set(zones.flatMap((zone) => j.cases(zone, this.limite).map((c) => `${Math.max(zone.x0, c.i * j.cote)}/${Math.max(zone.y0, c.j * j.cote)}/${Math.min(zone.x1, c.i * j.cote + j.cote)}/${Math.min(zone.y1, c.j * j.cote + j.cote)}`)));
+    for (const zone of zones) {
+      const la = siens.filter((v) => seTouchent(v.zone, zone));
       for (const c of j.cases(zone, this.limite)) {
         const b = j.lire(c.i, c.j);
         if (!b?.peint || b.ne === Infinity) continue;
         const [x, y] = [c.i * j.cote, c.j * j.cote];
         const r = { x0: Math.max(zone.x0, x), y0: Math.max(zone.y0, y), x1: Math.min(zone.x1, x + j.cote), y1: Math.min(zone.y1, y + j.cote) };
-        let s = copies.get(b);
-        if (!s) copies.set(b, (s = this.reserve.prendre()));
-        const double: Bloc = { ...b, s, sale: r, gain: this.scene.gain, soleil: this.soleil };
+        const copie = this.copieDe(j, b, c);
+        const double: Bloc = { ...b, s: copie.s, sale: r, gain: this.scene.gain, soleil: this.soleil };
+        this.doubles.push({ j, b: double, x, y, r });
         // Ce bloc montre encore l'ancien contenu à cet endroit (il attend son tour, ou se prépare en coulisse) : on garde ses
         // pixels tels quels sous la personne, au lieu de découvrir le nouveau dans un petit carré autour d'elle.
         const attendu = unir2(b.sale && seTouchent(b.sale, r) ? b.sale : null, this.lot?.faits.find((q) => q.bloc === b)?.sale ?? null);
-        this.peindreBloc(j, double, foule, attendu && seTouchent(attendu, r) ? b.s : null);
-        this.doubles.push({ j, b: double, x, y, r });
+        const ancienne = !!attendu && seTouchent(attendu, r);
+        // Les mêmes gens, dans la même attitude, sur les mêmes pixels : le morceau de la dernière fois est encore bon.
+        const deja = copie.places.find((q) => q.r.x0 === r.x0 && q.r.y0 === r.y0 && q.r.x1 === r.x1 && q.r.y1 === r.y1);
+        if (!ancienne && deja && deja.la.length === la.length && deja.la.every((v, k) => v.id === la[k]!.id && memeAllure(v, la[k]!)) && deja.lumiere.every((v, k) => v === lumiere[k])) { deja.vu = this.image; continue; }
+        this.peindreBloc(j, double, foule, ancienne ? b.s : null);
+        // Un morceau que l'on ne montre plus, et dont on vient de repeindre un bout, n'est plus sûr.
+        copie.places = copie.places.filter((q) => q !== deja && (q.vu === this.image || demandes.has(`${q.r.x0}/${q.r.y0}/${q.r.x1}/${q.r.y1}`) || !seTouchent(q.r, r)));
+        if (!ancienne) copie.places.push({ r, la, lumiere, vu: this.image });
       }
     }
   }
+  /** Les morceaux de blocs où quelqu'un passe entre deux couches, gardés d'une image à l'autre : on ne repeint que ceux où quelqu'un a bougé. */
+  private readonly copies = new Map<string, { s: Surface; de: Surface; tour: number | undefined; gain: number; soleil: unknown; vu: number; places: { r: Boite; la: readonly Foule['vus'][number][]; lumiere: readonly number[]; vu: number }[] }>();
+  private tours = 0;
+  private copieDe(j: Jeu, b: Bloc, c: { i: number; j: number }): { s: Surface; places: { r: Boite; la: readonly Foule['vus'][number][]; lumiere: readonly number[]; vu: number }[] } {
+    const cle = `${j.px}/${c.i}/${c.j}`;
+    let q = this.copies.get(cle);
+    if (!q) this.copies.set(cle, (q = { s: this.reserve.prendre(), de: b.s, tour: b.tour, gain: this.scene!.gain, soleil: this.soleil, vu: this.image, places: [] }));
+    if (q.de !== b.s || q.tour !== b.tour || q.gain !== this.scene!.gain || q.soleil !== this.soleil) Object.assign(q, { de: b.s, tour: b.tour, gain: this.scene!.gain, soleil: this.soleil, places: [] });
+    q.vu = this.image;
+    return q;
+  }
   private rendreDoubles(): void {
-    for (const s of new Set(this.doubles.map((d) => d.b.s))) this.reserve.rendre(s);
     this.doubles = [];
+    for (const [cle, q] of this.copies) if (this.image - q.vu > 40) { this.reserve.rendre(q.s); this.copies.delete(cle); }
   }
 
   /** Sentiers dans l'herbe et pas dans la neige : leurs tuiles, puis les seuls coins de blocs où une trace a changé. */
@@ -3639,6 +3664,7 @@ export class MoteurGl implements MoteurJeu {
       const q = bloc.sale;
       r = { x0: Math.max(0, Math.floor((q.x0 - e.x0) * jeu.px / 2 - 1) * 2), y0: Math.max(0, Math.floor((q.y0 - e.y0) * jeu.px / 2 - 1) * 2), x1: Math.min(BLOC, Math.ceil((q.x1 - e.x0) * jeu.px / 2 + 1) * 2), y1: Math.min(BLOC, Math.ceil((q.y1 - e.y0) * jeu.px / 2 + 1) * 2) };
     } else bloc.soleil = soleil;
+    if (!foule) bloc.tour = ++this.tours;
     if (!foule && this.monde) bloc.troue = s.trous.some((q) => seTouchent(q, e));
     bloc.gain = s.gain;
     bloc.peint = true;
