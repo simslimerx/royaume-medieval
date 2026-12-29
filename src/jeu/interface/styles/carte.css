@@ -108,9 +108,9 @@
 :root[data-moment='nuit'] .invite.debuts .principal.fait { color: #a9c67c; }
 .invite.debuts .principal .icone { width: 20px; height: 20px; }
 /* « Débuts 1/3 », à côté des jauges. */
-.pastille-debuts { position: absolute; left: calc(112px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px; border-radius: 12px; background: var(--verre); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pastille-debuts { position: absolute; left: var(--apres-vie); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px; border-radius: 12px; background: var(--verre); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pastille-debuts .icone { width: 18px; height: 18px; }
-@media (orientation: landscape) and (max-width: 1000px) { .pastille-debuts:not([hidden]) ~ .annonces { left: 240px; } }
+@media (orientation: landscape) and (max-width: 1000px) { .pastille-debuts:not([hidden]) ~ .annonces { left: calc(var(--apres-vie) + 130px); } }
 .invite.debuts .maison-conseillee { grid-column: 1 / -1; min-height: 44px; }
 /* Téléphone couché : plus large que haut, et jamais coupé. */
 @media (orientation: landscape) and (max-height: 520px) {

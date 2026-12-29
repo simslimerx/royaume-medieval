@@ -3118,7 +3118,7 @@ async function chantier(vue) {
   await photo('ce-que-je-fais');
   await page.locator('.pied-file button', { hasText: 'Ses besoins' }).click();
   await o.attendre(400);
-  verifier(/Repas Eau Sommeil Chaleur Repos Santé/.test(await carte()), `ses jauges (${await carte()})`);
+  verifier(/Humeur Repas Eau Fatigue Chaleur Santé/.test(await carte()), `ses jauges (${await carte()})`);
   await photo('ses-jauges');
   await lire(() => { window.jeu.session.ouvrir(null); window.jeu.session.partie.reglerVitesse(0); });
   const range = await o.garde();
@@ -4991,7 +4991,7 @@ async function secours(vue) {
   console.log(`Un pays abîmé se rouvre toujours (${vue}).`);
 }
 
-/** La soif et les métiers : six jauges, l'alerte et son bouton, boire, la caravane, une cruche ; une spécialité, une leçon, changer de métier ; un pays sans eau. */
+/** La soif et les métiers : les jauges, l'alerte et son bouton, boire, la caravane, une cruche ; une spécialité, une leçon, changer de métier ; un pays sans eau. */
 ALLUME.soif = 'soif,metiers';
 async function soif(vue) {
   const o = await paysNeuf(vue, 'soif');
@@ -5035,7 +5035,7 @@ async function soif(vue) {
   await page.waitForFunction(() => window.jeu.session.recolte.offre?.cle === 'soif:joueur', null, { timeout: 15000 });
   await pause(0);
   await o.attendre(1200);
-  verifier((await page.locator('.barres-vie > span').count()) === 6, 'six jauges');
+  verifier(await lire(() => { const l = [...document.querySelectorAll('.barres-vie > span')]; return l.length >= 6 && l.every((x) => x.querySelector('svg')); }), 'toutes les jauges, chacune avec son symbole');
   verifier(/Soif/.test(await page.locator('.vie').innerText()), 'la soif se dit');
   await photo('soif');
   if (vue === 'portrait') {

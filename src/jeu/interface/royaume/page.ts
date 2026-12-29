@@ -37,7 +37,7 @@ export interface PageRoyaume {
 }
 
 const PAUSE = 1000;
-const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['sommeil', 'sommeil', 'Sommeil'], ['chaleur', 'chaleur', 'Chaleur'], ['repos', 'repos', 'Repos']];
+const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['fatigue', 'fatigue', 'Fatigue'], ['chaleur', 'chaleur', 'Chaleur']];
 
 export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
   const niveaux = o.niveaux ?? NIVEAUX_BRANCHES;
@@ -357,7 +357,8 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
     h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
       h('p', 'fait-r', h('span', '', p.phrase), voir(`gens/${p.id}`, p.nom)),
-      vue?.vit ? h('div', 'jauges-r', ...JAUGES.flatMap(([id, ic, nom]) => { const part = p.jauges[id]; return part === undefined ? [] : [mesure(iconeRoyaume(ic), nom, part)]; }), mesure(null, 'Santé', p.sante), mesure(null, 'Entrain', p.entrain)) : null,
+      vue?.vit ? h('div', 'jauges-r', mesure(iconeRoyaume('humeur'), 'Humeur', p.humeur), ...JAUGES.flatMap(([id, ic, nom]) => { const part = p.jauges[id]; return part === undefined ? [] : [mesure(iconeRoyaume(ic), nom, part)]; }), mesure(iconeRoyaume('sante'), 'Santé', p.sante)) : null,
+      vue?.vit && p.fatigue ? h('p', 'doux', p.fatigue) : null,
       p.ordres ? h('p', 'doux', `${nombre(p.ordres)} ordre${p.ordres > 1 ? 's' : ''} à suivre${p.attend ? ', pas encore entendu' : ''}.`) : null, ...plus);
   const mesure = (ic: SVGElement | null, nom: string, part: number): HTMLElement => {
     const b = h('span', 'mesure-r', ic, h('span', '', nom), jauge(part, part < 0.25 ? 'mal' : part <= 0.5 ? 'gene' : ''));

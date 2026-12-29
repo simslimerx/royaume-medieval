@@ -400,3 +400,10 @@ Choix faits en construisant le troisième lot :
 - Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
 - Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
 - Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »
+
+### Jauges du personnage (29 décembre)
+
+- « Possible plutôt de combiner sommeil et repos ? » : Sommeil et Repos se lisent en une seule jauge, Fatigue (demande du créateur) ; la simulation garde les deux. La jauge montre la plus basse des deux, et la fiche dit laquelle pèse : « Il a besoin de dormir. » ou « Il a besoin de souffler. »
+- Les petites barres, en haut à gauche, portent chacune leur symbole : visage, bol, goutte, « zz », flamme, cœur. Les mêmes se lisent dans la fiche « Toi » et la page Royaume. Toutes restent toujours affichées.
+- L'humeur, que le jeu comptait déjà, a sa jauge (demande du créateur). La page Royaume l'appelait « Entrain » : elle dit maintenant « Humeur ».
+- L'ordre, de gauche à droite : Estime (barre JAUNE, elle arrivera avec les familles), Humeur, puis Repas, Eau, Fatigue, Chaleur, Santé.

@@ -17,6 +17,7 @@ import { problemeSol } from './plancher';
 import { utiliteDe } from './utilite';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
+import { type JaugeFiche, cran, lireFatigue } from './fatigue';
 import { direVoyage } from './file';
 import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
@@ -101,7 +102,7 @@ export interface Fiche {
   titre: string;
   /** Une barre sous le titre : l'étape d'un chantier, la pousse d'un champ, ce que garde une réserve. */
   avance?: { texte: string; part: number };
-  jauges?: { nom: string; part: number }[];
+  jauges?: JaugeFiche[];
   infos?: InfoFiche[];
   lignes: LigneFiche[];
   note?: string;
@@ -379,12 +380,12 @@ function ficheUsage(etat: EtatJeu, id: string, nom: string, abrite: boolean): Fi
 // ───────────────────────────── Le personnage ─────────────────────────────
 
 /** Ses jauges, pleines quand tout va bien ; vide tant que personne n'a faim ni froid. */
-export function jaugesDuJoueur(etat: EtatJeu): { nom: string; part: number }[] {
+export function jaugesDuJoueur(etat: EtatJeu): JaugeFiche[] {
   const p = besoinsActifs(etat) ? etat.simulation!.personnes.find((x) => x.id === ID_JOUEUR) : null;
   if (!p) return [];
-  const cran = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 20) / 20;
   const eau = jaugeDeSoif(etat);
-  return [['Repas', 1 - p.besoins.faim], ...(eau ? [[eau.nom, eau.part]] : []), ['Sommeil', 1 - p.besoins.sommeil], ['Chaleur', 1 - p.besoins.froid], ['Repos', 1 - p.besoins.repos], ['Santé', p.sante]].map(([nom, x]) => ({ nom: nom as string, part: cran(x as number) }));
+  const jauge = (nom: string, icone: JaugeFiche['icone'], x: number): JaugeFiche => ({ nom, icone, part: cran(x) });
+  return [jauge('Humeur', 'humeur', p.moral), jauge('Repas', 'repas', 1 - p.besoins.faim), ...(eau ? [jauge(eau.nom, 'goutte', eau.part)] : []), jauge('Fatigue', 'dodo', lireFatigue(p.besoins).part), jauge('Chaleur', 'chaleur', 1 - p.besoins.froid), jauge('Santé', 'sante', p.sante)];
 }
 const repas = (etat: EtatJeu, id: string): InfoFiche[] => { const r = direRepas(etat, id); return r ? [r] : []; };
 const MANGER = { id: 'manger', nom: 'Manger', bouton: 'Manger' };
@@ -393,6 +394,8 @@ function ficheJoueur(etat: EtatJeu): Fiche | null {
   if (!g) return null;
   const n = Math.floor(joursDeNourriture(etat));
   const vit = besoinsActifs(etat);
+  const besoins = vit ? etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.besoins : undefined;
+  const fatigue = besoins && lireFatigue(besoins).dit;
   const lignes: LigneFiche[] = vit ? [
     besoin(etat, 'faim') ? proposer(etat, { ...MANGER, detail: n >= 1 ? `Tu as à manger pour ${jours(n)}.` : 'Tu n’as presque plus rien.' }, { genre: 'manger' }) : { ...MANGER, sorte: 'refusee', detail: 'Il n’a pas faim.' },
     ...ligneBoire(etat, ID_JOUEUR, 'Boire'),
@@ -402,7 +405,7 @@ function ficheJoueur(etat: EtatJeu): Fiche | null {
   const voyage = voyageDuJoueur(etat);
   if (voyage) lignes.push({ id: 'voyage', nom: 'Arrêter le voyage', bouton: 'Arrêter', detail: 'Il n’ira plus là où tu l’envoyais.', sorte: 'proposee', dit: () => 'Il n’y va plus.', ordre: arreterJoueur });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier ses ordres', bouton: 'Arrêter', detail: 'Il reprend ce qu’il fait de lui-même.', sorte: 'proposee', ordre: arreter });
-  return { titre: 'Toi', jauges: jaugesDuJoueur(etat), infos: [{ texte: `${g.phrase}.` }, ...(voyage ? [{ texte: direVoyage(g, voyage) }] : []), ...repas(etat, ID_JOUEUR)], lignes };
+  return { titre: 'Toi', jauges: jaugesDuJoueur(etat), infos: [{ texte: `${g.phrase}.` }, ...(fatigue ? [{ texte: fatigue }] : []), ...(voyage ? [{ texte: direVoyage(g, voyage) }] : []), ...repas(etat, ID_JOUEUR)], lignes };
 }
 
 const rejoindre = (g: Gens, f = false): LigneFiche => ({ id: 'ici', nom: f ? 'La rejoindre' : 'Le rejoindre', bouton: 'Y aller', detail: `Ton personnage va jusqu’à ${f ? 'elle' : 'lui'}.`, sorte: 'proposee', ordre: (e) => allerA(e, { x: g.x, y: g.y }) });

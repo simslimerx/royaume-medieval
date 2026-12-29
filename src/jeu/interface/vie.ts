@@ -1,4 +1,5 @@
 import { bouton, h } from './dom';
+import { classeDeJauge } from './fatigue';
 import { jaugesDuJoueur } from './fiches';
 import { glisserDeCote, mouvementReduit } from './glissement';
 import { icone } from './icones';
@@ -58,7 +59,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     const la = s.fileOuverte;
     s.changerOutil('agir');
     s.montrerFile(!la);
-  }, icone('moi'), barres, soif);
+  }, barres, soif);
   jauges.hidden = true;
   const texteAlerte = h('span', '');
   const annonceAlerte = bouton('alerte-grave', () => {
@@ -229,10 +230,12 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       vu = cle;
       soif.hidden = !mot;
       barres.replaceChildren(...liste.map((j) => {
-        const plein = h('i', j.part < 0.25 ? 'mal' : j.part <= 0.5 ? 'gene' : '');
+        const plein = h('i', '');
         plein.style.height = `${Math.round(j.part * 100)}%`;
-        return h('span', '', plein);
+        return h('span', classeDeJauge(j), h('span', '', plein), icone(j.icone));
       }));
+      // Ce qui suit les barres se range après elles, quel que soit leur nombre.
+      jauges.parentElement?.style.setProperty('--barres', `${liste.length}`);
       jauges.setAttribute('aria-label', `Toi : ${liste.map((j) => `${j.nom.toLowerCase()} ${Math.round(j.part * 100)} sur 100`).join(', ')}. Voir ce qu’il fait et ce qui l’attend.`);
     },
   };

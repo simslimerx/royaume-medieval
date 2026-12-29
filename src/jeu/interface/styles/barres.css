@@ -166,19 +166,25 @@
 .choix-sol { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0; pointer-events: auto; }
 .choix-sol button { min-height: 44px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 10px; font-weight: 600; font-size: 13.5px; color: inherit; }
 
-/* Les jauges du personnage : cinq ou six petits traits sous la bande, à gauche. */
-.vie { position: absolute; left: calc(6px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 12px 0 9px; border-radius: 12px; background: var(--verre); }
-.vie .icone { width: 20px; height: 20px; }
-.barres-vie { display: flex; gap: 4px; height: 24px; }
-.barres-vie > span { display: flex; align-items: flex-end; width: 6px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 55%, transparent); overflow: hidden; }
+/* Où finissent les jauges : 17 px par barre, et leur nombre vient de `vie.ts`. Le jaune d'une jauge à part (`teinte: 'or'`). */
+:root { --or-jauge: #dcb52f; }
+:is(.vie, .pastille-debuts, .annonces) { --apres-vie: calc(23px + 17px * var(--barres, 6) + env(safe-area-inset-left)); }
+/* Les jauges du personnage : des petits traits sous la bande, à gauche, chacun sur son symbole. */
+.vie { position: absolute; left: calc(6px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 9px; border-radius: 12px; background: var(--verre); }
+.barres-vie { display: flex; gap: 3px; }
+.barres-vie > span { display: grid; justify-items: center; gap: 3px; color: var(--encre-douce); }
+.barres-vie > .gene { color: #c07f22; }
+.barres-vie > .mal { color: var(--accent); }
+.barres-vie .icone { width: 14px; height: 14px; stroke-width: 2.4; }
+.barres-vie > span > span { display: flex; align-items: flex-end; width: 6px; height: 22px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 55%, transparent); overflow: hidden; }
 .barres-vie i { display: block; width: 100%; border-radius: 3px; background: #6d8f3c; }
-.barres-vie i.gene { background: #c07f22; }
-.barres-vie i.mal { background: var(--accent); }
-/* La soif, en toutes lettres, à côté des six jauges. */
+.barres-vie > .or i { background: var(--or-jauge); }
+.barres-vie > :is(.gene, .mal) i { background: currentColor; }
+/* La soif, en toutes lettres, à côté des jauges. */
 .mot-vie { display: flex; align-items: center; gap: 4px; padding-left: 3px; color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .mot-vie .icone { width: 18px; height: 18px; }
 /* La pastille des débuts se pousse. */
-.vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts { left: calc(180px + env(safe-area-inset-left)); }
+.vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts { left: calc(var(--apres-vie) + 70px); }
 .messages-vie { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
 .messages-vie:not(:has(> :not([hidden]))) { display: none; }
 .boite-alerte { position: relative; display: flex; align-items: center; gap: 6px; max-width: 100%; pointer-events: auto; touch-action: none; }
@@ -204,7 +210,7 @@
 .messages-vie > :is(.annonce-lettre, .annonce-visiteur) { font: 600 16px var(--serif); }
 /* Debout, les annonces passent sous les jauges ; couché, il y a la place à côté. */
 @media (orientation: portrait) { .vie:not([hidden]) ~ .annonces { top: calc(110px + env(safe-area-inset-top)); } }
-@media (orientation: landscape) and (max-width: 1000px) { .vie:not([hidden]) ~ .annonces { left: 128px; } .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .annonces { left: 192px; } .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts:not([hidden]) ~ .annonces { left: 312px; } }
+@media (orientation: landscape) and (max-width: 1000px) { .vie:not([hidden]) ~ .annonces { left: calc(var(--apres-vie) + 14px); } .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .annonces { left: calc(var(--apres-vie) + 80px); } .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts:not([hidden]) ~ .annonces { left: calc(var(--apres-vie) + 202px); } }
 /* Couché, le bandeau et son devis ne tiennent pas dans la barre du haut : ils passent dessous. */
 @media (orientation: landscape) and (max-width: 1100px) { .haut.avec-bande .consigne { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); max-width: 340px; padding: 5px 14px; } .haut.avec-bande:has(.consigne:not([hidden])) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); } }
 @media (orientation: portrait) { .haut:has(.devis:not([hidden])) ~ .annonces { top: calc(134px + env(safe-area-inset-top)); } }

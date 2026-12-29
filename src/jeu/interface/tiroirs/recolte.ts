@@ -1,5 +1,7 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import { bouton, h } from '../dom';
+import { classeDeJauge, tonDeJauge } from '../fatigue';
+import { icone } from '../icones';
 import type { Fiche, InfoFiche, LigneFiche } from '../fiches';
 import { insecables } from '../mode';
 import { imageRessource } from '../royaume/images';
@@ -10,7 +12,7 @@ import type { Contenu } from './contenus';
 export const jaugeFine = (part: number, juge = false): HTMLElement => {
   const plein = h('i', '');
   plein.style.width = `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%`;
-  return h('span', `jauge-recolte${juge ? (part < 0.25 ? ' mal' : part <= 0.5 ? ' gene' : '') : ''}`, plein);
+  return h('span', `jauge-recolte${juge ? ` ${tonDeJauge(part)}` : ''}`, plein);
 };
 
 /** La fiche à lire, ouverte par « Détails » : ce qu'est la chose, où elle en est, ce qu'elle demande. */
@@ -41,7 +43,7 @@ export function tiroirRecolte(s: Session, peintre: Peintre): Contenu {
     const pourcent = vue.avance && `${Math.floor(vue.avance.part * 100 + 1e-6)} %`;
     tete.replaceChildren(
       ...(vue.avance ? [h('div', 'avance-fiche', h('p', '', h('b', '', insecables(vue.avance.texte)), h('span', '', pourcent)), jaugeFine(vue.avance.part))] : []),
-      ...(vue.jauges?.length ? [h('div', 'jauges-fiche', ...vue.jauges.map((j) => h('span', '', h('span', '', j.nom), jaugeFine(j.part, true))))] : []),
+      ...(vue.jauges?.length ? [h('div', 'jauges-fiche', ...vue.jauges.map((j) => h('span', classeDeJauge(j), h('span', 'nom-jauge', icone(j.icone), j.nom), jaugeFine(j.part, true))))] : []),
       ...(vue.infos ?? []).map(info));
   };
   const contenu: Contenu = {

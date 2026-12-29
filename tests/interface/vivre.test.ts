@@ -247,7 +247,7 @@ describe('vivre', () => {
     autour(t, g!);
     t.toucher(g!.x, g!.y);
     expect(t.s.recolte.ouverte).toEqual({ personneId: ID_JOUEUR });
-    expect(fiche(t).jauges!.map((j) => j.nom)).toEqual(['Repas', 'Sommeil', 'Chaleur', 'Repos', 'Santé']);
+    expect(fiche(t).jauges!.map((j) => j.nom).slice(-5)).toEqual(['Humeur', 'Repas', 'Fatigue', 'Chaleur', 'Santé']);
     expect(fiche(t).lignes.map((l) => l.id)).toEqual(['manger', 'dormir']);
     expect(ligne(t, 'dormir')).toMatchObject({ sorte: 'refusee', detail: 'Il n’a pas sommeil.' });
     heures(t, 9);
