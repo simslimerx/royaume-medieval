@@ -4,8 +4,10 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { seFabrique } from '../../src/simulation/production';
 import { brancher, ok, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -43,6 +45,8 @@ function jusqua(e: EtatJeu, fin: (e: EtatJeu) => boolean, jours = 12): EtatJeu {
   for (let i = 0; i < jours * 24; i++) { if (fin(e)) return e; e = S.avancer(e, 1); verifierComptes(e); }
   throw new Error(`jamais fini : ${JSON.stringify(S.lireEntrepots(e).filter((x) => x.reglees).map((x) => S.lireEntrepot(e, x.cle)!.lignes.map((l) => [l.nom, l.quantite, l.phrase, l.fabrique])))} ${JSON.stringify(e.simulation!.fours?.fournees)}`);
 }
+/** L'aire de dépôt posée là : sa clé d'entrepôt. */
+const cleAire = (e: EtatJeu): string => `objet/${objet(e, 'aire_depot')}`;
 const jours = (e: EtatJeu, n: number): EtatJeu => { for (let i = 0; i < n * 4; i++) { e = S.avancer(e, 6); verifierComptes(e); } return e; };
 
 describe('la chaîne remonte toute seule', () => {
@@ -71,6 +75,21 @@ describe('la chaîne remonte toute seule', () => {
     expect([fait(e, 'fil'), fait(e, 'tissu')]).toEqual([10, 4]);
     const lait = jusqua(regler(lieu({ gens: ['fromager'], dedans: ['egouttoir', 'garde_manger'], terre: { lait: 10 } }), 'fromage', 2), (x) => la(x, 'fromage') >= 1);
     expect(fait(lait, 'fromage')).toBe(2);
+  });
+  it('laine → fil → tissu : une seule chaîne ; sans fileuse, la laine se tisse telle quelle', () => {
+    let e = regler(lieu({ gens: ['fileuse', 'tisserand'], dedans: ['rouet', 'metier_tisser', 'armoire_etoffes'], terre: { laine: 8 } }), 'tissu', 8);
+    expect(ligne(e, 'tissu').phrase).toMatch(/^D’abord : fil de laine ← laine \(rouet, /);
+    e = jusqua(e, (x) => fait(x, 'tissu') >= 8 - 1e-6);
+    expect([fait(e, 'fil'), fait(e, 'tissu'), e.simulation!.bilan.utilise.laine]).toEqual([10, 8, 8]);
+    const seul = jusqua(regler(lieu({ gens: ['tisserand'], dedans: ['rouet', 'metier_tisser', 'armoire_etoffes'], terre: { laine: 8 } }), 'tissu', 8), (x) => fait(x, 'tissu') >= 8 - 1e-6);
+    expect([fait(seul, 'fil'), fait(seul, 'tissu')]).toEqual([0, 8]);
+  });
+  it('marbre → marbre poli ; une tapisserie, elle, ne se tisse que sur ordre', () => {
+    const e = jusqua(regler(lieu({ gens: ['marbrier'], dehors: ['banc_polisseur', 'aire_depot'], terre: { marbre: 4 } }), 'marbre_poli', 4, cleAire(lieu({ dehors: ['banc_polisseur', 'aire_depot'] }))), (x) => fait(x, 'marbre_poli') >= 4 - 1e-6);
+    expect(fait(e, 'marbre_poli')).toBe(4);
+    expect(seFabrique('clous')).toBe(true);
+    expect(seFabrique('meubles')).toBe(false);
+    for (const r of ['sel', 'clous', 'fourrures', 'marbre_poli', 'fil', 'cuir'] as const) expect(RESSOURCES_DE_CASE).toContain(r);
   });
   it('minerai → cuivre et étain → bronze, avec du charbon que l’on fait d’abord', () => {
     let e = lieu({ gens: ['fondeur', 'charbonnier'], dehors: ['four_fondeur', 'meule_charbon', 'four_fondeur'], terre: { minerai_cuivre: 32, minerai_etain: 16, bois: 40 } });

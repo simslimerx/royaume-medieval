@@ -55,8 +55,8 @@ function voies(): ReadonlyMap<IdRessource, readonly Voie[]> {
   ajouter({ sorte: 'taille', id: 'pierre_taillee', produit: 'pierre_taillee', matieres: [['pierre', TAILLE.pierre]], chaleur: 0, genre: 'tailler' });
   for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
-    // La cire ne part en bougies que si le joueur le dit.
-    if (!r.surOrdre) ajouter({ sorte: 'four', id, produit: r.produit.ressource, matieres: entrees(r.materiaux), chaleur: r.chaleur, genre: ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre', recette: r });
+    // La cire ne part en bougies que si le joueur le dit. Une tapisserie sort en meuble, jamais dans un entrepôt : on en tisserait sans fin.
+    if (!r.surOrdre && !r.meuble) ajouter({ sorte: 'four', id, produit: r.produit.ressource, matieres: entrees(r.materiaux), chaleur: r.chaleur, genre: ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre', recette: r });
   }
   for (const p of IDS_PIERRES) ajouter({ sorte: 'tri', id: p, produit: p, matieres: [[PIERRES[p].brute, PIERRES[p].nombre]], chaleur: 0, genre: 'trier' });
   ajouter({ sorte: 'fumoir', id: 'fumoir', produit: 'poisson_fume', matieres: [['poisson', 1], ['bois', FOURNEES['fumoir']!.bois / FOURNEES['fumoir']!.parFournee]], chaleur: 0, genre: 'conserver' });
@@ -68,6 +68,8 @@ export const seFabrique = (r: IdRessource): boolean => voies().has(r);
 const amontMange = (r: IdRessource): boolean => (voies().get(r) ?? []).some((v) => v.matieres.some(([x]) => estNourriture(x)));
 /** Cette chose se fabrique, et le joueur a dit d'en garder quelque part. */
 export const fabriquePourGarder = (m: Pick<Monde, 'sim'>, r: IdRessource): boolean => !!m.sim.entrepots && seFabrique(r) && m.sim.entrepots.some((e) => e.regles[r]?.garder !== undefined);
+/** Ces façons passent avant les plus courtes, même s'il faut d'abord en fabriquer la matière : huit laines filées font dix coupons, tissées telles quelles huit. */
+const PAR_ETAPES: ReadonlySet<string> = new Set(['tissu_fil']);
 const amonts = new Map<IdRessource, ReadonlySet<IdRessource>>();
 /** Cette chose, et tout ce qu'il faudrait fabriquer avant elle. */
 function amontDe(r: IdRessource): ReadonlySet<IdRessource> {
@@ -301,7 +303,7 @@ function calculer(m: Monde): Plan {
       return { b, note: 10, e: avec({ etat: 'cours', phrase: (x) => { const [p] = mains(x, v); return `Il en manque : ${p?.statut === 'joueur' ? 'ton personnage' : p?.nom ?? 'quelqu’un'} s’en charge.`; } }) };
     }
     const dabord = avant?.chaine;
-    return { b, note: 7, e: avec({ etat: 'cours', phrase: dabord ? (x) => `D’abord : ${dabord(x)}.` : 'On fabrique d’abord ce qu’il lui faut.' }) };
+    return { b, note: PAR_ETAPES.has(v.id) ? 10 : 7, e: avec({ etat: 'cours', phrase: dabord ? (x) => `D’abord : ${dabord(x)}.` : 'On fabrique d’abord ce qu’il lui faut.' }) };
   }
 
   let b = b0;

@@ -650,7 +650,7 @@ export const MOBILIER = {
     hauteur: 1.9,
     modeles: [{ nom: 'Toit de chaume' }, { nom: 'Toit de bardeaux' }],
     capacite: { quantite: 600, cases: 10, ressources: RESSOURCES_DE_CASE },
-    notice: 'Dix cases sous un toit posé sur des poteaux : la pluie n’y entre plus, et tout s’y garde comme dans un bon meuble. Une aire de dépôt s’améliore en aire couverte sans rien en sortir.',
+    notice: 'Dix cases sous un toit posé sur des poteaux : la pluie n’y entre plus, et tout s’y garde comme dans un bon meuble. Une aire de dépôt s’améliore en aire couverte sans être vidée.',
   },
   depot_bois: {
     nom: 'Dépôt de bois massif',
@@ -664,7 +664,7 @@ export const MOBILIER = {
     hauteur: 2.1,
     modeles: [{ nom: 'Madriers clairs' }, { nom: 'Madriers bruns' }],
     capacite: { quantite: 800, cases: 10, ressources: RESSOURCES_DE_CASE },
-    notice: 'Dix grandes cases entre des madriers, sous un toit de bardeaux. Tout s’y garde comme dans un bon meuble. Une aire couverte s’améliore en dépôt de bois massif sans rien en sortir.',
+    notice: 'Dix grandes cases entre des madriers, sous un toit de bardeaux. Tout s’y garde comme dans un bon meuble. Une aire couverte s’améliore en dépôt de bois massif sans être vidée.',
   },
   depot_pierre: {
     nom: 'Dépôt de pierre',
