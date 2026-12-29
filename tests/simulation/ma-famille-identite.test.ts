@@ -8,8 +8,9 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 
-// La météo n'est jamais allumée ici : elle change ces parties, et c'est voulu. Elle a ses propres essais (`meteo.test.ts`).
-vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<object>()), METEO_BRANCHEE: false }));
+// La météo et le rôle des meubles ne sont jamais allumés ici : ils changent ces parties, et c'est voulu. Ils ont leurs propres essais (`meteo.test.ts`, `roles.test.ts`).
+// Sans eux, ces empreintes, faites avant, n'ont pas bougé : c'est la preuve qu'un pays où ils sont éteints se joue comme avant.
+vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<object>()), METEO_BRANCHEE: false, ROLES_BRANCHES: false }));
 
 /**
  * Qui n'a ni conjoint ni enfant joue EXACTEMENT la partie d'avant « Ma famille ». Les empreintes de ce fichier ont été faites avec le code du commit

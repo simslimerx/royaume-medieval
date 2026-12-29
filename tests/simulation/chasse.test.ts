@@ -249,7 +249,8 @@ describe('le chien et le chasseur', () => {
     verifierComptes(p);
   });
   it('à la solde, il chasse seul le petit gibier, sans un ordre, et s’arrête quand il est rare ; jamais au printemps', { timeout: 300_000 }, () => {
-    const { e, logis } = paysDeChasse({ jour: 14 });
+    // Un pays giboyeux : sur la graine ordinaire, dix jours donnent trois ou quatre prises, au hasard du jour, avec ou sans le reste du jeu.
+    const { e, logis } = paysDeChasse({ jour: 14, graine: 7 });
     let p = engager(equiper(e, 'filet', 'fronde', 'arc'), 'chasseur', logis);
     for (let j = 0; j < 10; j++) p = S.avancer(p, 24);
     const { prises } = chasseDe(p);

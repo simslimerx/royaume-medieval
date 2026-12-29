@@ -32,9 +32,9 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
     const e = lire(texte).etat;
     const p = peupler(e);
     expect(p.simulation!.elevage).toEqual({ enclos: [], pres: [] });
-    // Les familles aussi ont leur place, vide (`tests/interface/familles.test.ts`) ; la météo arrive avec eux (`meteo.test.ts`).
+    // Les familles aussi ont leur place, vide (`tests/interface/familles.test.ts`) ; la météo et le rôle des meubles arrivent avec eux (`meteo.test.ts`, `roles.test.ts`).
     expect(p.simulation!.familles).toEqual({ familles: [], venues: 0 });
-    const { elevage: _e, familles: _g, meteo: _m, ...reste } = p.simulation!;
+    const { elevage: _e, familles: _g, meteo: _m, roles: _r, ...reste } = p.simulation!;
     const { elevage: _f, ...avant } = peupler(e, false).simulation!;
     expect(sansRendre(reste as unknown as Brut)).toEqual(sansRendre(avant as unknown as Brut));
     const plusTard = S.avancer(p, 48);

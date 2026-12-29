@@ -14,9 +14,11 @@ export interface VieDuVillage {
   poids: number;
   gratuits?: number;
   pannes?: number;
+  /** Points que donnent les beaux meubles du joueur (`roles.ts`). */
+  meubles?: number;
 }
-export const estimeParJour = ({ poids, gratuits = 0, pannes = 0 }: VieDuVillage): number =>
-  lireTable(ESTIME_IMPOTS, poids) + Math.min(ESTIME_COMMUNS.lieux, gratuits) * ESTIME_COMMUNS.gratuit + Math.min(ESTIME_COMMUNS.lieux, pannes) * ESTIME_COMMUNS.panne;
+export const estimeParJour = ({ poids, gratuits = 0, pannes = 0, meubles = 0 }: VieDuVillage): number =>
+  lireTable(ESTIME_IMPOTS, poids) + Math.min(ESTIME_COMMUNS.lieux, gratuits) * ESTIME_COMMUNS.gratuit + Math.min(ESTIME_COMMUNS.lieux, pannes) * ESTIME_COMMUNS.panne + meubles;
 export const avancerEstime = (estime: number, vie: VieDuVillage, jours: number): number => borner(estime + estimeParJour(vie) * jours);
 export const marquerEstime = (estime: number, quoi: EvenementEstime): number => borner(estime + ESTIME_EVENEMENTS[quoi]);
 

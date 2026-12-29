@@ -32,6 +32,8 @@ import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { trouverEntree } from './visites';
 import { tenirLesMalades } from './maladies';
+import { ETUDE } from './donnees/roles';
+import { TAPISSERIE_DITE, aOffrir, etudeDe, fetesATable } from './roles';
 import { tenirLesLignees } from './familles-lignees';
 import { tenirLesFins, tenirLesPierres } from './succession';
 
@@ -183,7 +185,7 @@ export function finirLaPromenade(m: Monde): void {
   if (c && !c.personne) ecrireLignee(m, { rentre: { avec: c.id, pas: p.fin, de: fin } });
   if (c && moi && Math.hypot(moi.x - fin.x, moi.y - fin.y) < 14) plaire(m, c, COUR.promenade, { promene: m.sim.pas });
 }
-export type Cadeau = { r: 'panier'; q: number } | { r: (typeof OFFRIR)[Gout]['ressource']; q: number };
+export type Cadeau = { r: 'panier'; q: number } | { r: 'tapisserie'; q: number } | { r: (typeof OFFRIR)[Gout]['ressource']; q: number };
 /** Ce que l'on offrirait maintenant : ce qu'il ou elle aime si on l'a, sinon un panier de vivres ; ou ce qui manque. */
 export function cadeauPour(m: Monde, c: Promis): { cadeau: Cadeau; aSonGout: boolean; dit: string } | { raison: string } {
   const cour = m.sim.lignee?.cours?.[c.id];
@@ -192,6 +194,7 @@ export function cadeauPour(m: Monde, c: Promis): { cadeau: Cadeau; aSonGout: boo
   const { ressource, quantite: q } = OFFRIR[c.aime];
   const la = m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, ressource)), 0);
   if (la >= q - 1e-6) return { cadeau: { r: ressource, q }, aSonGout: true, dit: enClair(ressource, q) };
+  if (aOffrir(m)) return { cadeau: { r: 'tapisserie', q: 1 }, aSonGout: true, dit: TAPISSERIE_DITE };
   if (rationsEnReserve(m, aDuFeu(m.etat)) >= PANIER + 1) return { cadeau: { r: 'panier', q: PANIER }, aSonGout: false, dit: 'un panier de vivres' };
   return { raison: `Il te faut ${enClair(ressource, q)}, ou de quoi remplir un panier.` };
 }
@@ -202,6 +205,7 @@ export const offrirA = (recu: EtatJeu, id: string): ResultatTache =>
     const k = cadeauPour(m, c);
     if ('raison' in k) return k;
     if (k.cadeau.r === 'panier') servir(m, k.cadeau.q, aDuFeu(m.etat));
+    else if (k.cadeau.r === 'tapisserie') { const t = aOffrir(m); m.sim.ranges = m.sim.ranges!.filter((x) => x !== t); }
     else {
       let reste = k.cadeau.q;
       const { r } = k.cadeau;
@@ -307,7 +311,8 @@ function marier(m: Monde, c: Promis): void {
   m.sim.pieces += dot;
   remplacer(m.sim.personnes, { ...joueurDe(m)!, parente: { ...moi.parente, conjoint: conjoint.id } });
   inscrireLesAges(m);
-  m.sim.personnes.forEach((p, i) => { if (p.statut !== 'libre') mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + NOCES.entrain), besoins: { ...p.besoins, faim: 0 } }); });
+  const table = fetesATable(m, maMaison(m)?.id);
+  m.sim.personnes.forEach((p, i) => { if (p.statut !== 'libre') mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + NOCES.entrain + table), besoins: { ...p.besoins, faim: 0 } }); });
   oublierDeLaLignee(m, 'cours', 'noces', 'promenade');
   ecrireLignee(m, { conjoint: conjoint.id, mariage: m.sim.pas, fete: { avec: conjoint.id, pas: m.sim.pas }, ...(maMaison(m) && { maisonId: maMaison(m)!.id }) });
   inscrireAuLivre(m, { quoi: 'mariage', qui: [ID_JOUEUR, conjoint.id], nom: `${c.nom}${c.famille ? ` ${c.famille.nom}` : ''}`, ...(dot && { n: dot }) });
@@ -503,7 +508,7 @@ function apprendreChaqueNuit(m: Monde): void {
     let q = p;
     if (v.apprend && age < AGES_VIE.adulte) {
       const [maitre, doue] = [maitreDe(m, p, v.apprend), v.doue === v.apprend];
-      const cible = maitre ? (doue ? SAVOIR.doue : SAVOIR.maitre) : doue ? SAVOIR.doueSeul : SAVOIR.seul;
+      const cible = (maitre ? (doue ? SAVOIR.doue : SAVOIR.maitre) : doue ? SAVOIR.doueSeul : SAVOIR.seul) + ETUDE.enfant * etudeDe(m, p);
       const reste = Math.max(1, (v.ne + AGES_VIE.adulte * PAS_PAR_AN - m.sim.pas) / JOUR);
       const h = p.metiers[v.apprend] ?? SAVOIR.debut;
       q = { ...q, metiers: { ...q.metiers, [v.apprend]: h + Math.max(0, cible - h) / reste } };

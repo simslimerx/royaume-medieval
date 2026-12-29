@@ -35,7 +35,7 @@ export { type Facon, type OptionsFacon, creerFacon } from './facons';
 export { type EtatFeu, type OptionsFeu, type OptionsHutte, creerFeuDeCamp, creerHutte, creerSiege } from './abri';
 export { type FeuilletAffiche, MARQUES_BABILLARD, type OptionsBabillard, creerBabillard, marqueDe } from './babillard';
 export { type MatiereOutil, OUTILS_DESSINES, type OptionsOutil, type OutilDessine, type SorteGraines, creerBaluchon, creerLettre, creerOutil, creerSacGraines } from './outillage';
-export { CHARGES_MAX, type OptionsTerreNue, SORTES_TAS, type SorteTas, type TailleTas, chargeDUnVoyage, creerTasAuSol, creerTerreNue, paliersDeTas, quantiteDuPalier, sorteDeTas, tailleDeTas } from './recoltes';
+export { CHARGES_MAX, type OptionsTerreNue, SORTES_TAS, type SorteTas, type TailleTas, chargeDUnVoyage, creerCrouteDeSel, creerTasAuSol, creerTerreNue, paliersDeTas, quantiteDuPalier, sorteDeTas, tailleDeTas } from './recoltes';
 export { type OptionsRamassage, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, piecesQuiRestent } from './ramassage';
 export { type EspecePilleur, type OptionsPilleurs, PILLEURS, creerPilleurs, positionPilleur } from './pilleurs';
 export { EMPRISE_HALTE, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand } from './marchand';

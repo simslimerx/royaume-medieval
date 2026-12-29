@@ -21,6 +21,7 @@ import { type Monde, changer, entrees, noter, nouvelId, quantite, retirer, ajout
 import { aDesEtages, blocDe, cleRoche, creuseDe, creuseEn, creuseesA, demeureEn, estRoche, extrait, facadesDe, gisementCompte, gisementEn, gisementsDe, logementDe, morceauxDuProjet, resteDeRoche, tirageDe, voisines } from './roche';
 import { tailleVoulue } from './production';
 import { poserASol, prendre } from './stocks';
+import { matiereTriee } from './roles';
 import { type ResultatTache, commander } from './taches';
 
 /**
@@ -312,11 +313,13 @@ export function tailleEnCours(m: Monde): { x: number; y: number; id: string; fai
   for (const s of m.sim.stocks) if (s.genre !== 'foyer' && s.etage === undefined && quantite(s.contenu, 'pierre') >= TAILLE.pierre && (!mieux || Math.hypot(s.x - o.x, s.y - o.y) < Math.hypot(mieux.x - o.x, mieux.y - o.y))) mieux = s;
   return mieux && { x: mieux.x, y: mieux.y, id: mieux.id, fait: t?.fait ?? 0, ...(!demandee && { fabrique: true as const }) };
 }
+/** Les blocs triés sur un tas de pierres se taillent plus vite. */
+export const heuresDeTaille = (m: Monde, la: Vec): number => TAILLE.heures * (1 - matiereTriee(m, 'tas_pierres', la));
 export function taillerPierre(m: Monde, heures: number): boolean {
   const la = tailleEnCours(m);
   if (!la) return true;
   const fait = la.fait + heures;
-  const fini = fait >= TAILLE.heures;
+  const fini = fait >= heuresDeTaille(m, la);
   if (fini) {
     prendre(m, m.sim.stocks.find((s) => s.id === la.id)!, 'pierre', TAILLE.pierre);
     noter(m, 'utilise', 'pierre', TAILLE.pierre);

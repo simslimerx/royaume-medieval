@@ -415,7 +415,7 @@ export function fromage(ctx: Ctx, x: number, y: number, r: number, teinte: strin
 }
 
 /** Cadre commun des meubles à rayons : fond, joues, devant ; le contenu se dessine entre les deux. */
-function rayonnage(ctx: Ctx, p: Plan, bois: string, moulure: string, fer: string, contenu: () => void): void {
+export function rayonnage(ctx: Ctx, p: Plan, bois: string, moulure: string, fer: string, contenu: () => void): void {
   const { l, h, graine } = p;
   const e = 0.055;
   plateau(ctx, 0, 0, l - e, h - 0.02, 2, assombrir(bois, 0.35), { graine, usure: 0.2 });
@@ -663,7 +663,7 @@ export function cellier(p: Plan) {
 }
 
 /** Rouleau d'étoffe couché, bout galonné vers la pièce. */
-function rouleau(ctx: Ctx, x: number, y: number, L: number, W: number, teinte: string, or: string, brode: boolean, graine: number): void {
+export function rouleau(ctx: Ctx, x: number, y: number, L: number, W: number, teinte: string, or: string, brode: boolean, graine: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.PI / 2);

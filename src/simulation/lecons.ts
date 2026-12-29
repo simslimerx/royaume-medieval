@@ -10,6 +10,7 @@ import { lire } from './lecture';
 import { minuteDesMetiers } from './metiers';
 import { MINUTES_JOUR, type Monde, nouvelId, remplacer } from './monde';
 import { type ResultatTache, commander } from './taches';
+import { etudeDe } from './roles';
 import type { Travail } from './travaux';
 
 /**
@@ -62,7 +63,7 @@ export function apprendre(m: Monde, t: Travail, heures: number): boolean {
   const la = (p: Personne): boolean => p.activite.cle === t.cle && p.activite.etape === 'faire';
   const attend = maitre.venue?.etape === 'attendre' && maitre.activite.genre !== 'dormir' && Math.hypot(maitre.x - l.x, maitre.y - l.y) <= LECON.portee;
   if (!la(eleve) || !(attend || la(maitre))) return false;
-  const fait = Math.min(LECON.heures, l.fait + heures * (attend ? 1 : 0.5));
+  const fait = Math.min(LECON.heures, l.fait + heures * (attend ? 1 : 0.5) * (1 + etudeDe(m, eleve)));
   m.sim.lecons = { ...etat(m), enCours: { ...l, fait } };
   return fait >= LECON.heures;
 }

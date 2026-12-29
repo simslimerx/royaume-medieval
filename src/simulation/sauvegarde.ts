@@ -23,6 +23,7 @@ import { relirePrets } from './prets-etat';
 import { relireFours } from './fours-etat';
 import { etageDePersonne, etageLu, relireEtages } from './etages-etat';
 import { relireMeteo } from './meteo-etat';
+import { relireRoles } from './roles-etat';
 import { relireSentiers } from './sentiers-etat';
 import { PALIERS } from '../donnees/cases';
 import { relireCases } from './cases';
@@ -67,7 +68,7 @@ function masque(v: unknown): Masque | null {
   const bonne = (l: unknown): boolean => Array.isArray(l) && l.length % 2 === 0 && l.every((x, i) => Number.isSafeInteger(x) && x >= 0 && x <= (largeur as number) && (!i || x > l[i - 1]));
   return lignes.every(bonne) ? { largeur: largeur as number, hauteur: hauteur as number, lignes: lignes as number[][] } : null;
 }
-const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire', 'boire', 's_abriter'];
+const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire', 'boire', 's_abriter', 'se_laver'];
 const TACHES: readonly GenreTache[] = ['arracher_souche', 'abattre', 'enlever_rocher', 'deplacer_rocher', 'debroussailler', 'glaner', 'prospecter', 'pecher', 'poser_collet', 'relever_collet', 'reparer'];
 /** Celles qui visent un point ou un `objetId`, et non une chose sauvage. */
 const DE_NATURE: readonly GenreTache[] = ['pecher', 'poser_collet', 'relever_collet', 'reparer'];
@@ -110,10 +111,10 @@ function activite(v: unknown): Activite {
     ...(ressource && Object.hasOwn(RESSOURCES, ressource) && { ressource: ressource as keyof typeof RESSOURCES }),
     ...(t('meubleId') && { meubleId: t('meubleId')! }),
     ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y, portee: positif((lieu as unknown as Brut)['portee'], 1) } }),
-    ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(v['genre'] === 'porter' && fini(v['arrets']) && v['arrets'] >= 1 && { arrets: Math.floor(v['arrets']) }), ...(v['genre'] === 'porter' && estObjet(v['puis']) && texte(v['puis']['de']) && Object.hasOwn(RESSOURCES, String(v['puis']['ressource'])) && { puis: { de: texte(v['puis']['de'])!, ressource: v['puis']['ressource'] as keyof typeof RESSOURCES } }), ...(t('ordre') && { ordre: t('ordre')! }), ...(v['genre'] === 'conduire' && { quoi: parmi(v['quoi'], CONDUITES, 'conduire') }), ...(v['attele'] === 'non' ? { attele: 'non' as const } : atteleLu(v['attele'])), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }),
+    ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(v['genre'] === 'porter' && fini(v['arrets']) && v['arrets'] >= 1 && { arrets: Math.floor(v['arrets']) }), ...(v['genre'] === 'porter' && estObjet(v['puis']) && texte(v['puis']['de']) && Object.hasOwn(RESSOURCES, String(v['puis']['ressource'])) && { puis: { de: texte(v['puis']['de'])!, ressource: v['puis']['ressource'] as keyof typeof RESSOURCES } }), ...(t('ordre') && { ordre: t('ordre')! }), ...(v['genre'] === 'conduire' && { quoi: parmi(v['quoi'], CONDUITES, 'conduire') }), ...(v['attele'] === 'non' ? { attele: 'non' as const } : atteleLu(v['attele'])), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }), ...(v['genre'] === 'manger' && t('siege') && { siege: t('siege')! }),
   } satisfies Activite;
   // Une occupation à laquelle il manque l'essentiel : la personne en choisira une autre.
-  const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de)) || porteUnSac(a)) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
+  const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de)) || porteUnSac(a)) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_laver' || (a.lieu && a.meubleId)) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
   return bonne ? a : rien;
 }
 
@@ -383,7 +384,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),
     ...(Array.isArray(v['faits']) && Array.isArray(v['batis']) && { faits, batis }), ...(estObjet(v['ouvrages']) && { ouvrages: { bouts: bouts(v['ouvrages']), sols: sols(v['ouvrages']) } }), ...(caravane && { caravane }), ...(attelage && { attelage }), ...(creuse && { montagne: creuse }), ...(estObjet(v['terrassement']) && { terrassement: relireTerrassement(v['terrassement']) }), ...(creuse && estObjet(v['legendes']) && { legendes: relireLegendes(v['legendes']) }), ...(Array.isArray(v['ranges']) && { ranges }), ...relireNature(v), ...((o) => o && { outils: o })(relireOutils(v['outils'])), ...((l) => l && { lecons: l })(relireLecons(v['lecons'])), ...((c) => c && { cuisine: c })(lireCuisine(v['cuisine'])),
     ...((r) => r && { richesse: r })(relireRichesse(v['richesse'])), ...((s) => s && { soif: s })(relireSoif(v['soif'])), ...((f) => f && { fours: f })(relireFours(v['fours'])), ...((t) => t && { triche: t })(relireTriche(v['triche'])), ...((s) => s && { sentiers: s })(relireSentiers(v['sentiers'])), ...((l) => l && { entrepots: l })(relireEntrepots(v['entrepots'], RESSOURCES)), ...(v['metiersNouveaux'] === true && { metiersNouveaux: true as const }),
-    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((f) => f && { familles: f })(relireFamilles(v['familles'])), ...((l) => l && { lignee: l })(relireLignee(v['lignee'])), ...((p) => p && { prets: p })(relirePrets(v['prets'])), ...((c) => c && { chasse: c })(relireChasse(v['chasse'])), ...((t) => t && { meteo: t })(relireMeteo(v['meteo'])),
+    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((f) => f && { familles: f })(relireFamilles(v['familles'])), ...((l) => l && { lignee: l })(relireLignee(v['lignee'])), ...((p) => p && { prets: p })(relirePrets(v['prets'])), ...((c) => c && { chasse: c })(relireChasse(v['chasse'])), ...((t) => t && { meteo: t })(relireMeteo(v['meteo'])), ...((r) => r && { roles: r })(relireRoles(v['roles'])),
     chantiers, ...(estObjet(v['installe']) && fini(v['installe']['jour']) && { installe: { jour: entier(v['installe']['jour']), ...(texte(v['installe']['maisonId']) && { maisonId: texte(v['installe']['maisonId'])! }) } }), lettres, terrainOffert: positif(v['terrainOffert']),
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],

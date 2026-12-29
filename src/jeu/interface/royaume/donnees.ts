@@ -263,6 +263,7 @@ export function parRubrique(reserves: readonly LigneStock[], tout: boolean, mine
   return listerRessources((id) => la.has(id) || (mineraux && MINERAUX_NEUFS.has(id))).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
     const l = la.get(r.id);
     if (l) return [l];
+    if (!mineraux && MINERAUX_NEUFS.has(r.id)) return [];
     const dou = (mineraux ? origineMinerale(r.id) : undefined) ?? [r.origine, r.metier].filter(Boolean).join(' · ');
     return tout ? [{ id: r.id, nom: r.nom, quantite: 0, ...(dou && { ou: dou }) }] : [];
   }) })).filter((g) => g.lignes.length);

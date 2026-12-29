@@ -32,7 +32,7 @@ import { type EtatFeu, type Dessinateur, type Plan, huitieme } from './outils';
 import { aiguiereArgent, chaudronCuivre, chemineeCalcaire, coutellerieAcier, evierGres, gardeFeu, gueridonMarbre, miroirArgent, mortierBronze, nefOr, pichetsEtain, vaisselier } from './metaux';
 import { plantePot } from './plantes';
 import { chat, chien } from './animaux';
-import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, boisDeCerf, hureDeSanglier, instrument, metierTapisserie, miroir, peauBete, peauLoup, peauOurs, portrait, tropheeChasse, vaseFleurs } from './decor';
+import { armure, balaiSeau, buste, cageOiseau, crucheBols, harpe, horloge, boisDeCerf, hureDeSanglier, instrument, metierTapisserie, miroir, peauBete, peauLoup, peauOurs, portrait, tapisserie, tropheeChasse, vaseFleurs } from './decor';
 import { billot, planDeTravail } from './plans-de-travail';
 import { armoireEtoffes, caisse, casierVin, cellier, coffreGrain, gardeManger, huchePain, jarre, ratelierOutils, sacsGrain, saloir } from './reserves';
 import { coffre, etagere } from './rangements';
@@ -43,6 +43,7 @@ import { chaiseHautDossier, siegeRembourre, trone } from './sieges-nobles';
 import { tableBanquet, tableRiche, tableRonde } from './tables-nobles';
 import { tableCiree, treteaux } from './tables-ouvrages';
 import { tapis } from './tapis';
+import { armoireApparat, armoirePeaux, perchePeaux } from './peaux';
 import { baquet, tonneau } from './tonnellerie';
 import { panier } from './vannerie';
 
@@ -148,6 +149,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   coffre_grain: coffreGrain,
   cellier,
   armoire_etoffes: armoireEtoffes,
+  perche_peaux: perchePeaux,
+  armoire_peaux: armoirePeaux,
+  armoire_apparat: armoireApparat,
   sechoir_herbes: sechoirHerbes,
   crochets_cheminee: crochetsCheminee,
   cave_voutee: caveVoutee,
@@ -179,6 +183,7 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   metier_tapisserie: metierTapisserie,
   horloge,
   portrait,
+  tapisserie,
   armure,
   buste,
   harpe,

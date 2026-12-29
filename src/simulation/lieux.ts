@@ -1,11 +1,12 @@
 import { solEn } from '../carte/lecture';
 import type { IdRessource } from '../donnees/ressources';
-import type { Sauvage } from '../carte/contrat';
+import type { Carte, Gisement, Sauvage } from '../carte/contrat';
 import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { carteDe, climatDe, constructible, estBuisson, estDecouvert, jourDe, sauvageDe } from '../modele';
 import { objetsAutour, parIdentifiant } from '../modele/index-spatial';
 import { sauvagesPres } from '../modele/monde';
+import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { estFait } from './bati';
 import { estDeFamille } from './familles-union';
@@ -53,10 +54,34 @@ export const piedsPres = (etat: EtatJeu, p: Vec, marge: number): Sauvage[] => {
   const b = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
   return [...sauvagesPres(etat, b, marge), ...objetsAutour(etat, b).flatMap((e) => commeSauvage(etat, e) ?? [])];
 };
+const selDe = new WeakMap<Carte, readonly Gisement[]>();
+/** Les croûtes de sel du bord de mer. */
+export function selsDe(etat: EtatJeu): readonly Gisement[] {
+  const carte = carteDe(etat);
+  if (!carte) return [];
+  let l = selDe.get(carte);
+  if (!l) selDe.set(carte, (l = carte.gisements.filter((g) => g.ressource === 'sel')));
+  return l;
+}
+/** La mer a-t-elle laissé du sel ici ? */
+export const selIci = (etat: EtatJeu, p: Vec): boolean => selsDe(etat).some((g) => Math.hypot(g.x - p.x, g.y - p.y) <= g.rayon);
+export interface CrouteDeSel extends Vec { readonly id: string; readonly r: number }
+/** Où la rive blanchit, pour le dessin : quelques croûtes par dépôt découvert, sauf là où l'on vient de tout ramasser. */
+export function croutesDeSel(etat: EtatJeu): CrouteDeSel[] {
+  const carte = carteDe(etat);
+  if (!carte) return [];
+  return selsDe(etat).flatMap((g, i) => Array.from({ length: Math.round(4 + g.rayon * 2) }, (_, k): CrouteDeSel => {
+    const a = hacher(carte.graine, i, k, 6601) * 2 * Math.PI;
+    const d = Math.sqrt(hacher(carte.graine, i, k, 6602)) * g.rayon * 0.95;
+    return { id: `${i}:${k}`, x: g.x + Math.cos(a) * d, y: g.y + Math.sin(a) * d, r: 0.45 + 0.6 * hacher(carte.graine, i, k, 6603) };
+  }).filter((p) => p.x > 0 && p.y > 0 && p.x < carte.cote && p.y < carte.cote && estDecouvert(etat, p.x, p.y) && duSol(etat, p).includes('sel') && resteARamasser(etat, 'sel', p).revient === undefined));
+}
 /** Ce que donne le sol lui-même, touché sans rien dessus. */
 export const duSol = (etat: EtatJeu, p: Vec): readonly IdGlanage[] => {
   const carte = carteDe(etat);
-  return carte && constructible(carte, Math.floor(p.x), Math.floor(p.y)) ? (SOLS_TOUCHES[solEn(carte, p.x, p.y)] ?? []) : [];
+  if (!carte || !constructible(carte, Math.floor(p.x), Math.floor(p.y))) return [];
+  const sol = solEn(carte, p.x, p.y);
+  return sol === 'rive' && selIci(etat, p) ? ['sel', ...SOLS_TOUCHES.rive!] : SOLS_TOUCHES[sol] ?? [];
 };
 export const estGlanable = (r: IdRessource): r is IdGlanage => Object.hasOwn(GLANAGE, r);
 export const enSaisonDeRamasser = (etat: EtatJeu, r: IdGlanage): boolean => (GLANAGE[r].saisons as readonly string[]).includes(climatDe(etat).saison);

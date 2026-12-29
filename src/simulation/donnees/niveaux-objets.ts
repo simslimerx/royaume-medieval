@@ -20,9 +20,11 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     trone: { nom: 'Trône', niveau: 30, attend: true },
     // Les trophées de la chasse ne se proposent jamais : on les rapporte. Leur niveau est celui de la bête.
     bois_cerf: { nom: 'Ramure de cerf', niveau: 21, attend: true }, hure_sanglier: { nom: 'Hure de sanglier', niveau: 23, attend: true }, peau_loup: { nom: 'Peau de loup', niveau: 24, attend: true }, peau_ours: { nom: 'Peau d’ours', niveau: 25, attend: true },
+    // Elle sort du métier à tapisser : jamais proposée à la commande.
+    tapisserie: { nom: 'Tapisserie', niveau: 18, attend: true },
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1), grande_paillasse: libre('Grande paillasse', 1), berceau: libre('Berceau', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
-    pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
+    pot_cache: libre('Pot de terre caché', 3), perche_peaux: libre('Perche à peaux', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
     chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), casier_bois: libre('Casier de rangement', 5), rangee_bois: libre('Rangée de casiers', 6), casier_pierre: libre('Casier de pierre', 11), rangee_pierre: libre('Rangée de casiers de pierre', 12), casier_marbre: des('Casier de marbre', 20), rangee_marbre: des('Rangée de casiers de marbre', 23), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
     plante_pot: libre('Plante en pot', 5), caisse: libre('Caisse de bois', 5), bassine: libre('Bassine', 5), treteaux: libre('Table à tréteaux', 5), peau_bete: libre('Peau de bête', 5), tonneau: libre('Tonneau', 5),
     tabouret: libre('Tabouret', 6), huche_pain: libre('Huche à pain', 6), crochets_cheminee: libre('Crochets de cheminée', 6), coffre: libre('Coffre', 6), lit_planches: libre('Lit de planches', 6), atre_pierre: libre('Âtre en pierre', 6),
@@ -36,7 +38,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
     vase_fleurs: libre('Vase de fleurs', 8), lanterne: libre('Lanterne', 8), cassette: libre('Cassette ferrée', 8), etabli_cuisine: libre('Plan de travail à étagère', 8), bureau_simple: libre('Bureau simple', 8), four_pain: libre('Four à pain', 8),
-    chaise: libre('Chaise', 9), garde_feu: libre('Garde-feu de fer', 9), etagere: libre('Étagère', 9), table_bois: libre('Table en bois', 9), casier_vin: des('Casier à vin', 9),
+    chaise: libre('Chaise', 9), garde_feu: libre('Garde-feu de fer', 9), etagere: libre('Étagère', 9), armoire_peaux: libre('Armoire à peaux', 9), table_bois: libre('Table en bois', 9), casier_vin: des('Casier à vin', 9),
     cage_oiseau: des('Cage à oiseau', 10), trophee_chasse: des('Trophée de chasse', 10), baquet: libre('Baquet', 10), comptoir_cuisine: des('Comptoir à tiroirs', 10), lit_bois: des('Lit en bois', 10),
     mortier_bronze: des('Mortier de bronze', 11), pichets_etain: des('Pichets d’étain', 11), table_ciree: des('Table cirée', 11), garde_manger: des('Garde-manger', 11), comptoir: des('Comptoir', 11),
     chandelier: des('Chandelier', 12), chaudron_cuivre: des('Chaudron de cuivre', 12), baignoire_bois: des('Baignoire en bois', 12), armoire: des('Armoire', 12), four_double: des('Four double', 12),
@@ -51,13 +53,13 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     canape: des('Canapé', 21), table_marquetee: des('Table marquetée', 21), aiguiere_argent: des('Aiguière d’argent', 21), coffre_fort_scelle: des('Coffre-fort scellé', 21), cheminee_tournebroche: des('Cheminée à tournebroche', 21), bureau_marbre: des('Bureau en marbre', 21),
     horloge: des('Horloge astronomique', 22), armoire_marquetee: des('Armoire marquetée', 22), bain_pierre: des('Bain en pierre', 22), baldaquin: des('Baldaquin', 22), cabinet_royal: des('Grand cabinet', 22),
     armoire_etoffes: des('Armoire à étoffes', 23), buste: des('Buste lauré', 23), armure: des('Armure d’apparat', 23), armoire_forte: des('Armoire forte', 23), grande_cheminee: des('Grande cheminée', 23), lustre_diamants: des('Lustre à diamants', 23),
-    fauteuil_brode: des('Fauteuil brodé', 24), table_marbre: des('Table en marbre', 24), nef_or: des('Nef de table en or', 24), comptoir_marbre: des('Comptoir de marbre', 24), tresor_royal: des('Grand trésor', 24), baldaquin_dore: des('Baldaquin doré', 24),
+    fauteuil_brode: des('Fauteuil brodé', 24), table_marbre: des('Table en marbre', 24), armoire_apparat: des('Armoire d’apparat', 25), nef_or: des('Nef de table en or', 24), comptoir_marbre: des('Comptoir de marbre', 24), tresor_royal: des('Grand trésor', 24), baldaquin_dore: des('Baldaquin doré', 24),
     harpe: des('Harpe de cour', 25), table_banquet: des('Table de banquet', 25), office_royal: des('Grand office', 25), armoire_joyaux: des('Armoire à joyaux', 25), bassin_marbre: des('Bassin en marbre', 25), cuisine_marbre: des('Cuisine en marbre', 25),
   },
   dehors: {
     // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
     poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4), cuve_tanneur: des('Cuve de tanneur', 7),
-    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
+    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),

@@ -13,6 +13,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERES, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
 import { MAITRE } from './donnees/legendes';
 import { attraitsDe } from './estime';
+import { attraitDesMeubles } from './roles';
 import { JOURNALIERS_ROCHE } from './donnees/montagne';
 import { creuseDe, logementDe } from './roche';
 import { BABILLARD } from './donnees/vocations';
@@ -112,7 +113,7 @@ export function accueillir(m: Monde): void {
   // Ce qu'on dit du joueur au loin ; ordinaire, rien ne change.
   const v = m.sim.familles?.village;
   const vu = v ? attraitsDe(v.estime, v.reputation) : { metiers: 1, habilete: 1 };
-  if (m.sim.pas - venus.pas < ((affiche ? ACCUEIL.ecartAvis : ACCUEIL.ecart + ACCUEIL.refus * Math.min(3, venus.refus ?? 0)) * MINUTES_JOUR) / vu.metiers || !attraitDe(m).pret) return;
+  if (m.sim.pas - venus.pas < ((affiche ? ACCUEIL.ecartAvis : ACCUEIL.ecart + ACCUEIL.refus * Math.min(3, venus.refus ?? 0)) * MINUTES_JOUR) / (vu.metiers * attraitDesMeubles(m)) || !attraitDe(m).pret) return;
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   const entree = joueur && trouverEntree(m, joueur);
   // Compté comme laissé repartir tant qu'on ne l'engage pas.

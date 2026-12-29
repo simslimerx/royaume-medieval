@@ -1,4 +1,4 @@
-import { type IdRessource, RESSOURCES } from '../donnees/ressources';
+import { type IdRessource, estBrute } from '../donnees/ressources';
 import { PALIERS, RESSOURCES_DE_CASE } from '../donnees/cases';
 import { MEUBLES } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
@@ -12,7 +12,7 @@ import { caseLibre, grilleDe } from './grille';
 import { type Monde, ajouterA, entrees, quantite } from './monde';
 import { nomDuRangement } from './rangement';
 import { estOffert } from './richesse';
-import { type Conteneur, aDesCases, casesDe, conteneursDe, enTout, poserASol, prendre, stockDe } from './stocks';
+import { type Conteneur, aDesCases, capaciteDe, casesDe, conteneursDe, enTout, poserASol, prendre, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
 /** Les rangements à cases, côté joueur : lire ce qu'il y a dans chacune, et choisir ce qu'on y met. Le compte des cases : `cases.ts` ; ce qu'elles valent pour qui range : `stocks.ts`, `rangement.ts`, `entrepots.ts`. */
@@ -39,7 +39,7 @@ export function vueCases(m: Pick<Monde, 'etat' | 'sim'>, objetId: string): VueCa
 export function choixDeCase(m: Monde): IdRessource[] {
   const mineraux = !!(m.sim.fours ?? m.sim.montagne?.filons);
   const la = (r: IdRessource): number => enTout(m, r) + m.sim.personnes.reduce((n: number, p: Personne) => n + quantite(p.porte, r), 0);
-  const vues = RESSOURCES_DE_CASE.map((r) => ({ r, q: la(r) })).filter(({ r, q }) => q > 0 || (RESSOURCES[r].attend ? mineraux : !/mithril|runite/.test(r) || !!m.sim.legendes));
+  const vues = RESSOURCES_DE_CASE.map((r) => ({ r, q: la(r) })).filter(({ r, q }) => q > 0 || (estBrute(r) ? mineraux : !/mithril|runite/.test(r) || !!m.sim.legendes));
   return [...vues.filter((x) => x.q >= 1).sort((a, b) => b.q - a.q), ...vues.filter((x) => x.q < 1)].map((x) => x.r);
 }
 /** « Ici, de la paille. » Null : libre, la première chose apportée y va. Ce qui ne tient plus dans les cases se retrouve en tas, juste à côté. */
@@ -71,7 +71,7 @@ export interface VueAmelioration {
   /** Ce qu'il va devenir. */
   type: string;
   nom: string;
-  /** Ce que gardera une case. */
+  /** Ce que gardera une case ; sans cases, le meuble entier. */
   par: number;
   materiaux: Contenu;
   /** On y travaille déjà : où l'on en est, 0..1. */
@@ -91,7 +91,7 @@ export function vueAmelioration(m: Pick<Monde, 'etat' | 'sim'>, objetId: string)
   if (!c && !offre.visible) return null;
   const f = c ? null : faisable(m.etat, { genre, type });
   const raison = c ? undefined : !offre.permis ? 'Ton rang ne le permet pas encore.' : f?.possible === false ? f.raison : undefined;
-  const par = casesDe(m.etat, { objetId, type })!.par;
+  const par = casesDe(m.etat, { objetId, type })?.par ?? capaciteDe(type)?.quantite ?? 0;
   return { type, nom: nomDuRangement(type), par, materiaux: besoinPalier(genre, k.type, type, tarifDe(m.etat, objetId))?.materiaux ?? {}, ...(c && { avancement: c.total > 0 ? Math.min(1, c.fait / c.total) : 0 }), ...(raison && { raison }) };
 }
 /** Où déposer les matériaux : devant, puisqu'on ne marche pas dans un rangement déjà bâti. */
@@ -103,7 +103,7 @@ function devant(m: Monde, objetId: string, k: Conteneur): Vec {
   const p = { x: k.x - Math.sin(angle) * (loin / 2 + 1), y: k.y + Math.cos(angle) * (loin / 2 + 1) };
   return caseLibre(grilleDe(m.etat, m.labours), p) ?? p;
 }
-/** Commande le palier suivant. On s'en sert pendant les travaux, et rien n'en sort. */
+/** Commande le palier suivant. On s'en sert pendant les travaux ; il n'en sort que les matériaux qu'il gardait et qu'il faut pour l'améliorer. */
 export const ameliorerDepot = (etat: EtatJeu, objetId: string): ResultatTache =>
   commander(etat, (m) => {
     const v = vueAmelioration(m, objetId);

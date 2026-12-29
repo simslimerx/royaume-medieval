@@ -6,12 +6,15 @@ import type { Commande, Plat, RepasPris } from './cuisine-etat';
 import { CUISINE, FAIM_PAR_RATION, MORAL, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS } from './donnees/besoins';
 import { type Atouts, CUISINIER, FEUX, IDS_RECETTES, type IdRecette, type Ingredient, NOMS_FEU, NOMS_INGREDIENTS, PALIERS, type Palier, RECETTES_CUISINE, REPAS_SERVI, type RecetteCuisine, type SorteFeu } from './donnees/cuisine';
 import { ID_JOUEUR } from './donnees/depart';
-import { pieceSous } from '../modele';
+import { MEUBLES } from '../donnees/meubles';
+import { pieceSous, poseMonde } from '../modele';
+import { estFait } from './bati';
 import { type GenreEffet, effetIci, meublesActifs, prestigeDesMeubles } from './effets';
 import { logementDe } from './roche';
 import { communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
-import { type Monde, RIEN, nouvelId, noter, quantite } from './monde';
+import { type Monde, RIEN, memoire, nouvelId, noter, quantite } from './monde';
 import { heuresDuPlat } from './rangement';
+import { boisSec } from './roles';
 import { boireATable } from './soif';
 import { conteneursDe, prendre, rationsUnite, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -59,7 +62,7 @@ function feuPourRecette(m: Monde, p: Vec, sorte: SorteFeu): Stock | null {
 /** Où est ce feu, pour les avantages des meubles d'à côté. */
 const logementDuFeu = (m: Pick<Monde, 'etat'>, s: Stock): string | null => conteneursDe(m.etat).get(s.id)?.maisonId ?? null;
 /** Part du bois ordinaire que mange ce feu : un garde-feu tout près en épargne. */
-export const boisDuFeuIci = (m: Pick<Monde, 'etat'>, s: Stock): number => 1 - effetIci(m.etat, 'epargne_bois', s, logementDuFeu(m, s));
+export const boisDuFeuIci = (m: Pick<Monde, 'etat' | 'sim'>, s: Stock): number => (1 - effetIci(m.etat, 'epargne_bois', s, logementDuFeu(m, s))) * (1 - boisSec(m, s));
 const maisonDe = (m: Pick<Monde, 'etat'>, p: Vec): string | null => logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
 /** Goût en plus quand on mange près du vaisselier. */
 export const goutDeLaTable = (m: Pick<Monde, 'etat'>, p: Vec): number => effetIci(m.etat, 'gout', p, maisonDe(m, p));
@@ -228,6 +231,25 @@ function menuDuChef(m: Monde, p: Personne, rations: number): { recette: IdRecett
 
 // ───────────── Cuisiner ─────────────
 
+const plans = memoire<readonly (Vec & { id: string; type: string; postes: number; logement: string | null })[]>();
+/** Les places aux plans de travail à côté de ce feu, dans la même maison : autant de personnes de plus qui peuvent aider au plat. */
+export function postesPres(m: Pick<Monde, 'etat'>, feu: Stock): number {
+  const l = plans([m.etat.meubles, m.etat.simulation?.faits, m.etat.maisons], () => m.etat.meubles.flatMap((f) => { const postes = MEUBLES[f.type]?.usage?.postes; return postes && estFait(m.etat, f.id) ? [{ ...poseMonde(m.etat, f), id: f.id, type: f.type, postes, logement: logementDe(m.etat, f) }] : []; }));
+  const chez = logementDuFeu(m, feu);
+  return l.reduce((n, x) => n + (x.logement === chez && Math.hypot(x.x - feu.x, x.y - feu.y) <= CUISINIER.plan ? x.postes : 0), 0);
+}
+/** Quelqu'un cuisine, il reste une place à un plan de travail, et l'on n'a rien d'autre à faire : on l'aide. */
+export function aiderEnCuisine(m: Monde, p: Personne): string | null {
+  if (!m.sim.roles || !m.sim.cuisine?.commandes.length || p.statut === 'libre') return null;
+  for (const c of m.sim.cuisine.commandes) {
+    const t = c.pour === p.id ? null : travailCuisine(m, c.id);
+    if (t?.genre !== 'cuisiner' || Math.hypot(t.x - p.x, t.y - p.y) > CUISINIER.aide) continue;
+    const la = m.sim.personnes.filter((q) => q.id !== p.id && q.activite.cle === t.cle);
+    if (la.some((q) => q.id === c.pour && q.activite.etape === 'faire') && la.length < t.ensemble) return t.cle;
+  }
+  return null;
+}
+
 const commandeDe = (m: Pick<Monde, 'sim'>, id: string): Commande | undefined => m.sim.cuisine?.commandes.find((c) => c.id === id);
 /** Le travail d'une commande, dans la forme attendue par `travaux.ts`. */
 export function travailCuisine(m: Monde, id: string) {
@@ -236,7 +258,7 @@ export function travailCuisine(m: Monde, id: string) {
   // Le feu est vide et il y a du bois à portée : il va d'abord en chercher.
   const de = c && feu && recetteDe(c.recette).feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois ? boisPour(m, feu) : undefined;
   if (c && feu && de) return { cle: `u:${id}`, genre: 'garnir_feu' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.25, heures: 0, fait: 0, ensemble: 1, pour: c.pour, ...(c.auto && { presse: true as const }), transport: { ressource: 'bois' as const, de: de.id, vers: feu.id } };
-  return c && feu ? { cle: `u:${id}`, genre: 'cuisiner' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.8, heures: c.heures, fait: c.fait, ensemble: 1, pour: c.pour, ...(c.auto && { presse: true as const }) } : null;
+  return c && feu ? { cle: `u:${id}`, genre: 'cuisiner' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.8, heures: c.heures, fait: c.fait, ensemble: 1 + (m.sim.roles ? postesPres(m, feu) : 0), pour: c.pour, ...(c.auto && { presse: true as const }) } : null;
 }
 export function raisonCuisine(m: Monde, id: string): string | null {
   const c = commandeDe(m, id);

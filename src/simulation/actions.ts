@@ -25,7 +25,7 @@ export type CibleRecolte = { sauvageId: string } | { exterieurId: string } | { m
 /** Le sol nu, par un appui long : pré, bois, marais, bord de l'eau. */
 export type CibleSol = { point: Vec };
 export interface ActionRecolte {
-  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir' | 'faucher' | 'graines' | 'racines' | 'osier' | 'argile' | 'sable' | 'creuser' | 'remblayer' | 'pecher' | 'collet';
+  id: 'couper' | 'casser' | 'debroussailler' | 'arracher' | 'ramasser' | 'cueillir' | 'faucher' | 'graines' | 'racines' | 'osier' | 'argile' | 'sable' | 'sel' | 'creuser' | 'remblayer' | 'pecher' | 'collet';
   /** « Couper ». */
   nom: string;
   /** À passer à `ordonner(etat, ID_JOUEUR, demande)`. */
@@ -50,7 +50,7 @@ const NOMS = { couper: 'Couper', casser: 'Casser', debroussailler: 'Débroussail
 const RAMASSER: Readonly<Record<IdGlanage, { id: ActionRecolte['id']; nom: string }>> = {
   bois: { id: 'ramasser', nom: 'Ramasser des branches' }, pierre: { id: 'ramasser', nom: 'Ramasser des pierres' }, fruits: { id: 'ramasser', nom: 'Ramasser des baies' },
   paille: { id: 'faucher', nom: 'Faucher pour la paille' }, graines_plants: { id: 'graines', nom: 'Ramasser des graines' }, legumes: { id: 'racines', nom: 'Déterrer des racines' },
-  osier: { id: 'osier', nom: 'Couper de l’osier' }, argile: { id: 'argile', nom: 'Ramasser de l’argile' }, sable: { id: 'sable', nom: 'Ramasser du sable' },
+  osier: { id: 'osier', nom: 'Couper de l’osier' }, argile: { id: 'argile', nom: 'Ramasser de l’argile' }, sable: { id: 'sable', nom: 'Ramasser du sable' }, sel: { id: 'sel', nom: 'Ramasser du sel' },
 };
 
 /** Les actions possibles ou non, dans l'ordre où les proposer. Vide : rien à récolter ici, ou ce morceau du jeu n'est pas encore là. */

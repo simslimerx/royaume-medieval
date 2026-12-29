@@ -36,6 +36,8 @@ describe('tout ce que demande le chapitre 4 se trouve quelque part', () => {
     ...ids(PRODUITES_ICI), ...Object.values(RUCHES).flatMap((x) => ids(x.main)),
     // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti.
     'lin',
+    // Le chapitre 5 : la teinture du marchand, et les filons de marbre d'un massif de calcaire, qui sortent en blocs (`gisementEn`).
+    'teinture', 'marbre',
     ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
   ]);
   const recettes: [string, Contenu][] = [

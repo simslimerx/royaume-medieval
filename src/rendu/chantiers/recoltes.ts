@@ -102,6 +102,25 @@ export function creerTerreNue(graine: number, o: OptionsTerreNue = {}): ObjetSce
   }, { emprise: R * 1.5, graine, neige: { trace: 0.4, cerne: false, force: 0.9 } })];
 }
 
+/** Le sel que la mer a laissé en séchant : une croûte blanche craquelée, et quelques grains qui brillent. Au ras du sol. */
+export function creerCrouteDeSel(graine: number, rayon: number): ObjetScene[] {
+  return [objet('sol', (ctx) => {
+    tacheDeSol(ctx, ovale(0, 0, rayon * 1.05, rayon * 0.92, graine, 0.16), '#cdbf9c', graine, 0.55);
+    tacheDeSol(ctx, ovale(0, 0, rayon * 0.82, rayon * 0.7, graine + 1, 0.18), '#f1f2ee', graine + 1, 0.95);
+    for (let i = 0; i < 7; i++) {
+      const [a, d] = [hacher(graine, i, 1) * 6.28, rayon * 0.6 * hacher(graine, i, 2)];
+      const p = { x: Math.cos(a) * d, y: Math.sin(a) * d };
+      filet(ctx, [p, { x: p.x + (hacher(graine, i, 3) - 0.5) * 0.4, y: p.y + (hacher(graine, i, 4) - 0.5) * 0.4 }], alpha('#a9a08a', 0.5), 0.012);
+    }
+    for (let i = 0; i < 12; i++) {
+      const [a, d] = [i * 2.4, rayon * 0.72 * Math.sqrt((i + 0.5) / 12)];
+      const g = ovale(Math.cos(a) * d, Math.sin(a) * d * 0.88, 0.03 + 0.03 * hacher(graine, i, 5), 0.028 + 0.02 * hacher(graine, i, 6), graine + i, 0.15, 0, 9);
+      remplir(ctx, g, '#ffffff');
+      filet(ctx, g, alpha('#8f948f', 0.55), 0.008, true);
+    }
+  }, { emprise: rayon * 1.1, graine, neige: { trace: 0.3, cerne: false, force: 0.9 } })];
+}
+
 // ───────────── Petits tas à terre ─────────────
 
 /** Allures d'un tas que `creerTas` ne connaît pas. `divers` : tout le reste. */

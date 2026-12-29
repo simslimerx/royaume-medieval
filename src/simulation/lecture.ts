@@ -19,6 +19,7 @@ import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
+import { placeAssise } from './roles';
 import { metierDit, phrasePlainte } from './embauche';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
 import { batiMaisonDe, estCouverte } from './bati';
@@ -147,9 +148,11 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
   const enRoute = a.etape !== 'faire';
   switch (a.genre) {
     case 'dormir': return enRoute ? 'Va se coucher' : a.meubleId ? (a.meubleId.startsWith('objet') ? 'Dort dans sa hutte' : 'Dort dans son lit') : a.vers ? 'Dort par terre, à l’abri' : 'Dort dehors';
-    case 'manger': return a.etape === 'livrer' ? 'Va cuire son repas' : enRoute ? 'Va manger' : a.cuit ? 'Mange un repas chaud' : 'Mange';
+    case 'manger': if (a.siege !== undefined) return enRoute ? 'Va s’asseoir à table' : a.cuit ? 'Mange chaud, à table' : 'Mange à table';
+      return a.etape === 'livrer' ? 'Va cuire son repas' : enRoute ? 'Va manger' : a.cuit ? 'Mange un repas chaud' : 'Mange';
     case 'boire': return enRoute ? 'Va boire' : 'Boit';
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
+    case 'se_laver': return enRoute ? 'Va se laver' : 'Prend son bain';
     case 'souffler': return 'Reprend son souffle';
     case 's_abriter': return enRoute ? 'Court s’abriter' : 'S’abrite du gros temps';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
@@ -211,6 +214,11 @@ function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etatDebout(etat), p);
   return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
 }
+/** Sur son siège, tourné vers la table. */
+function assis(m: Monde, p: Personne): { x: number; y: number; angle: number; abri?: string } | null {
+  const { genre, etape, siege } = p.activite;
+  return genre === 'manger' && etape === 'faire' && siege !== undefined ? placeAssise(m, p, siege) : null;
+}
 /** Les gens de la simulation, tels qu'il faut les dessiner à cet instant. */
 const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
   const m = lire(etat);
@@ -231,7 +239,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
     // La lettre passe de main en main : ils se font face.
     const face = messager && (p === messager ? m.sim.personnes.find((q) => q.id === ID_JOUEUR) : p.id === ID_JOUEUR ? messager : undefined);
     const enMarche = !face && v.reste.length > 0 && !(p.file ?? 0);
-    const lit = face ? null : couche(etat, p);
+    const lit = face ? null : couche(etat, p) ?? assis(m, p);
     const { passage } = v;
     // Par-dessus une clôture, on ne s'écarte pas de son trait.
     // Son poste, et ce qu'il y fait à cet instant.
@@ -252,7 +260,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
       ? 'marche'
       : a.etape !== 'faire' || face
         ? 'debout'
-        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout', s_abriter: 'debout' } as const)[a.genre];
+        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout', s_abriter: 'debout', se_laver: 'se_repose' } as const)[a.genre];
     return {
       id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length, p.vie !== undefined && petitAide(m, p)),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),

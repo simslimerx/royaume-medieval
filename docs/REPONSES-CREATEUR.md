@@ -632,3 +632,44 @@ Choix faits en construisant :
 
 - Une barre jaune, « Estime », s'ajoute tout à gauche des petites barres, avec une étoile : c'est l'estime du village (0 à 100). Elle n'apparaît que lorsqu'une famille vit chez toi. L'ordre : Estime, Humeur, Repas, Eau, Fatigue, Chaleur, Santé. La même jauge est dans la fiche « Toi ».
 - À 50, l'estime est ordinaire : la barre reste jaune. En dessous, elle devient orange, puis rouge sous 25, comme les autres.
+
+### Un rôle pour chaque meuble (décision du créateur : « toutes les idées »)
+
+Choix faits en construisant, à confirmer. Tout est modeste, rien n'est obligatoire, et le « i » de chaque meuble dit son rôle et ses nombres.
+
+- **Lits** : on récupère 7 % moins vite sur une paillasse, comme avant dans un lit de planches, puis de 4 à 16 % plus vite dans les plus beaux, qui donnent aussi un peu d'entrain au réveil.
+- **Table et sièges** : manger assis à table donne 1 à 2 % d’entrain par repas. Le siège doit toucher la table, et le tout être à moins de six mètres du feu. Une table de huit convives rend les noces plus gaies.
+- **Bain** : un le soir, tous les six jours, s'il y a de l'eau à moins de 40 mètres ; une demi-bûche s'il est chauffé. On résiste une fois et demie plus longtemps au froid avant d'attraper un rhume, pendant huit jours. Un seau ou une bassine font un peu moins.
+- **Bureau, pupitre** : on apprend un métier de 7 à 16 % plus vite ; un enfant qui a grandi près d'un bureau en sait un peu plus.
+- **Coffre** : ses étoffes et ses objets précieux ne peuvent pas être saisis.
+- **Dettes** : pour que le coffre et les cachettes servent, un prêteur qui n'est pas remboursé par la bourse et la garantie prend maintenant aussi des marchandises. Jamais de vivres, d'outils, de bois ni de graines ; et seulement pour un prêt demandé après cette mise à jour. Avant, ce reste était oublié.
+- **Cachettes** (pot, bourse, cassette, coffre-fort…) : chacune garde ses pièces à l'abri d'un prêteur, et elles s'additionnent.
+- **Tonneau** : bière, vin, viande et poisson salés. **Panier** : légumes, fruits, œufs, dedans ou dehors.
+- **Armoires, commode, cabinet** : étoffes, fil, laine, cuir, fourrures, cire, plumes, teinture. **Buffet, étagère** : vaisselle, pain, miel, bougies.
+- **Plan de travail** : un de plus près du feu, une personne de plus à la cuisine. Le plat est prêt plus tôt.
+- **Instruments** : une veillée par soir, 3 % d'entrain (5 % avec la harpe) pour qui dort dans la maison.
+- **Métier à tapisser** : dix pelotes de fil et deux pots de teinture font une tapisserie, à pendre, à vendre ou à offrir. Elle plaît à tout le monde.
+- **Beaux meubles** (niveau 5 et plus) : chaque sorte différente ajoute un peu d'estime chaque jour, jusqu'à dix sortes, et fait venir jusqu'à 10 % de journaliers en plus.
+- **Dehors** : le feu brûle 12 % de bois en moins près d'un bûcher garni. Sous la pluie, le foin et la paille à découvert se perdent trois fois plus vite, pas dans la meule. Tas de pierres et tas de sable : 10 % de temps en moins pour qui travaille à côté ; parc à minerai : 15 %.
+
+### Ranger les peaux et les étoffes (demande du créateur : « des armoires de peaux plus tôt, et avec des modèles plus haut de gamme »)
+
+Quatre paliers, dans Meubler, Ranger, « Peaux ». Tous prennent peaux, cuir, fourrures, laine, lin, fil, tissu, plumes, teinture et cire. On les améliore sur place, depuis le petit menu du meuble : rien n'en sort. À confirmer :
+
+- **Perche à peaux** : dès le niveau 3, avec la fronde. Trois bûches et un fagot d'osier, sans métier. En garde 16.
+- **Armoire à peaux** : niveau 9, juste après l'arc. 14 planches et trois poignées de clous, un menuisier. En garde 50.
+- **Armoire à étoffes** : niveau 23, comme avant. En garde 100.
+- **Armoire d'apparat** : niveau 25, dorée, avec de l'hermine sur du velours. En garde 160.
+- Les peaux et le cuir ne s'abîment pas. Le tissu, lui, se garde de mieux en mieux : 4, 8, 12 puis 16 ans.
+- L'armoire et la commode ordinaires prennent aussi tout cela.
+
+### Six ressources complétées
+
+- **Marbre poli** : deux blocs de marbre donnent quatre dalles au « Banc de polisseur » (dehors, niveau 17). Le marchand en vend toujours.
+- **Tissu** : quatre pelotes de fil donnent aussi quatre coupons, plus vite qu'avec la laine.
+- **Clous** : à l'enclume, près d'un foyer : deux barres de fer et du charbon donnent douze sacs, neuf sans forgeron.
+- **Fourrures** : deux font un manteau, que l'on donne à quelqu'un depuis sa fiche. Un cinquième de froid en moins dehors, pendant deux ans.
+- **Minerais, pierres brutes, charbon de bois** : ils paraissent maintenant au catalogue.
+- **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Le saloir et le tonneau en prennent un sac pour cent jours et par quartier gardé. Sans sel, la viande s'y garde seulement comme dans un bon meuble.
+
+Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix jours, la paillasse, le saloir sans sel et le foin sous la pluie restent comme avant ; tout ce qui est meilleur compte tout de suite.

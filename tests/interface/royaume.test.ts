@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { joursCourts, joursEnMots, lireBande, lireCourrier, lireRoyaume, parRubrique, royaumeVivant } from '../../src/jeu/interface/royaume/donnees';
+import { MINERAUX_NEUFS, joursCourts, joursEnMots, lireBande, lireCourrier, lireRoyaume, parRubrique, royaumeVivant } from '../../src/jeu/interface/royaume/donnees';
 import { creerExemple } from '../../src/jeu/interface/royaume/exemple';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { RESSOURCES } from '../../src/donnees/ressources';
@@ -155,8 +155,8 @@ it('« Tout montrer » : ce que l’on n’a pas aussi, à zéro, avec d’où c
   const [court, long] = [parRubrique(v.reserves, false), parRubrique(v.reserves, true)];
   const ids = (l: typeof court): string[] => l.flatMap((g) => g.lignes.map((x) => x.id));
   expect(ids(court).sort()).toEqual(v.reserves.map((l) => l.id).sort());
-  // Ce que rien ne donne encore (`attend`, chapitre 4 éteint) n'y est pas.
-  expect([...ids(long)].sort()).toEqual(Object.values(RESSOURCES).filter((r) => !r.attend).map((r) => r.id).sort());
+  // Les minerais, les pierres brutes et le charbon de bois n'y sont pas : la mine et les fours sont éteints ici.
+  expect([...ids(long)].sort()).toEqual(Object.values(RESSOURCES).filter((r) => !(MINERAUX_NEUFS as ReadonlySet<string>).has(r.id)).map((r) => r.id).sort());
   expect(ids(long)).toEqual(expect.arrayContaining(ids(court)));
   expect(ids(long).some((x) => /mithril|runite/.test(x))).toBe(false);
   const absentes = long.flatMap((g) => g.lignes).filter((l) => !ids(court).includes(l.id));

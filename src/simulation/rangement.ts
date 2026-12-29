@@ -10,12 +10,14 @@ import type { IdCulture, Stock } from './contrat';
 import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
-import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, TENUE } from './donnees/rangement';
+import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, TENUE, lieuDuType } from './donnees/rangement';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
 import { nomDuBatiment, placeOuverte } from './entrepots';
+import { effetsDuTemps } from './meteo';
+import { mouille, sansSel } from './roles';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
 
@@ -52,11 +54,14 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
 }
 /** Part perdue chaque jour. */
 export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
-  const j = dureeDe(r, lieuDuStock(m, s), typeDe(m, s)) * gardeAuSel(m, r, typeDe(m, s));
+  const [lieu, type] = [lieuDuStock(m, s), typeDe(m, s)];
+  // Au saloir sans un grain de sel, la viande ne tient que comme dans un bon meuble.
+  const j = dureeDe(r, lieu, sansSel(m, s, type, r) ? undefined : type) * gardeAuSel(m, r, type);
   if (!Number.isFinite(j)) return 0;
+  const decouvert = m.sim.roles ? mouille(m, r, lieu === 'dehors' || lieu === 'aire', effetsDuTemps(m).mouille) : 1;
   const force = m.climat.gel > GEL_GARDE.gel && GEL_GARDE.quoi.includes(r) ? GEL_GARDE.part : 1;
   const tenue = r === 'ble' || r === 'legumes' ? tenues(m, r).reduce((n, x) => n + x.part / x.tenue, 0) || 1 : 1;
-  return Math.min(1, (force * tenue) / j);
+  return Math.min(1, (force * tenue * decouvert) / j);
 }
 /** Une fois par jour, à la place de `gater` : ce qui est mal rangé se perd plus vite. */
 export function conserver(m: Monde): void {
@@ -239,7 +244,7 @@ export function vueReserve(m: Monde, s: Stock): VueReserve {
   const occupe = total(s.contenu);
   const contenu = entrees(s.contenu).sort((a, b) => b[1] - a[1]).map(([r, q]) => denree(m, s, r, q));
   return {
-    stockId: s.id, ...(s.objetId !== undefined && { objetId: s.objetId }), nom: s.charrette ? 'Charrette' : s.baluchon ? 'Sac du départ' : nomDe(type), lieu, ou: NOMS_LIEUX[lieu], x: s.x, y: s.y, occupe, ...(capacite !== undefined && { capacite }),
+    stockId: s.id, ...(s.objetId !== undefined && { objetId: s.objetId }), nom: s.charrette ? 'Charrette' : s.baluchon ? 'Sac du départ' : nomDe(type), lieu, ou: type === 'panier' ? 'dans un panier' : NOMS_LIEUX[lieu], x: s.x, y: s.y, occupe, ...(capacite !== undefined && { capacite }),
     plein: capacite ? huitieme(occupe / capacite) : occupe > 0 ? 1 : 0, contenu, ...(contenu[0] && { principale: contenu[0].ressource }),
   };
 }
@@ -298,7 +303,7 @@ export function seGate(m: Monde): SePerd[] {
     const pluriel = PLURIELS.has(ressource);
     const nom = AVEC_ARTICLE[ressource];
     const sujet = `${nom.charAt(0).toUpperCase()}${nom.slice(1)}`;
-    const j = type ? dureeDe(ressource, AU_FRAIS.includes(type) ? 'frais' : 'meuble', type) : 0;
+    const j = type ? dureeDe(ressource, lieuDuType(type), type) : 0;
     const meuble = type ? (RESERVES_ARTICLE[type] ?? nomDe(type).toLowerCase()) : '';
     const phrase = GEL_GARDE.quoi.includes(ressource) && !type ? `${sujet} ne se garde pas : mange-${'viande' === ressource ? 'la' : 'le'} d’abord.`
       : pose ? `${sujet} ${pluriel ? 'attendent' : 'attend'} par terre, et tu as ${meuble} : dis « Tout ranger ».`
@@ -349,7 +354,7 @@ export function tableRangement(): LigneRangement[] {
     const fiche = (t: string): { niveau: number } => MEUBLES[t] ?? (MOBILIER as Readonly<Record<string, { niveau: number }>>)[t]!;
     return {
       id, nom, ressource, durees: { dehors: d(f.durees.dehors), abri: d(f.durees.abri), meuble: d(f.durees.meuble), frais: d(f.durees.frais) },
-      meubles: f.meubles.map((type) => ({ type, nom: nomDe(type), niveau: fiche(type).niveau, place: capaciteDe(type)!.quantite, ...d(dureeDe(ressource, AU_FRAIS.includes(type) ? 'frais' : 'meuble', type)) })),
+      meubles: f.meubles.map((type) => ({ type, nom: nomDe(type), niveau: fiche(type).niveau, place: capaciteDe(type)!.quantite, ...d(dureeDe(ressource, lieuDuType(type), type)) })),
     };
   };
   return (Object.keys(RANGEMENT) as IdRessource[]).flatMap((r) => [

@@ -314,7 +314,7 @@ const MOTS_PROPRES: Readonly<Record<string, string>> = {
   gravier: 'cour dehors', paves: 'pavé cour parvis dehors',
   chat: 'animal compagnon adopter', chien: 'animal compagnon adopter', cage_oiseau: 'animal', instrument: 'musique', harpe: 'musique instrument',
   garde_feu: 'foyer cheminée fer bûche', chaudron_cuivre: 'cuisine marmite foyer', mortier_bronze: 'cuisine épice herbe pilon', pichets_etain: 'boisson vin bière vaisselle', vaisselier_etain: 'vaisselle assiette étagère', evier_gres: 'eau laver pierre',
-  enclume: 'forge marteau fer outil', soufflet_forge: 'forge feu cuir outil',
+  enclume: 'forge marteau fer outil clou', tapisserie: 'décor mur laine fil cadeau offrir', metier_tapisserie: 'tapisserie atelier fil teinture', banc_polisseur: 'marbre polir dalle atelier marbrier', perche_peaux: 'peau cuir fourrure chasse laine tissu étoffe', armoire_peaux: 'peau cuir fourrure chasse laine tissu étoffe', armoire_etoffes: 'peau cuir fourrure laine tissu', armoire_apparat: 'peau cuir fourrure laine tissu étoffe or', tonneau: 'bière vin poisson salé sel réserve', panier: 'récolte légume fruit réserve dehors', soufflet_forge: 'forge feu cuir outil',
   coutellerie_acier: 'cuisine couteau', miroir_argent: 'glace console', gueridon_marbre: 'petite table ronde', cheminee_calcaire: 'foyer âtre pierre chauffer', aiguiere_argent: 'bassin laver eau argenterie', nef_or: 'navire bateau orfèvrerie',
   ruche_paille: 'abeille miel cire', ruche_tronc: 'abeille miel cire', rucher_planches: 'ruche abeille miel cire', petite_serre: 'légume verre', grande_serre: 'légume verre',
   cerf: 'animal', biche: 'animal', lapin: 'animal', renard: 'animal', sanglier: 'animal', oiseau: 'animal', canard: 'animal', poisson: 'animal',

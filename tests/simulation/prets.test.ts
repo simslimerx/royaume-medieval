@@ -246,3 +246,47 @@ describe('un ouvrier fonde une famille', () => {
     expect(demande(jours(e, 6).e)).toBeUndefined();
   });
 });
+
+describe('le trésor et le coffre', () => {
+  /** Un prêt mal rendu : la garantie ne vaut que la somme, sans les intérêts ; soixante coupons, dont le coffre ne garde qu'une part ; une cachette. */
+  const endette = (roles: boolean): EtatJeu => {
+    let e = chezMoi();
+    const h = e.maisons[0]!;
+    for (const type of ['cassette', 'coffre']) pose: for (let y = 0.4; y < 9; y += 0.2) for (let x = 0.4; x < 9; x += 0.2) {
+      const r = M.poserMeuble(e, { type, point: { x: h.x + x, y: h.y + y }, angle: 0 });
+      if (r.ok && r.etat.meubles.at(-1)!.maisonId) { e = r.etat; break pose; }
+    }
+    e = batiTout(e);
+    expect(e.meubles.slice(-2).map((x) => x.type)).toEqual(['cassette', 'coffre']);
+    e = ok(S.activerRoles(e)).etat;
+    if (!roles) { const { roles: _roles, ...s } = e.simulation!; e = { ...e, simulation: s }; }
+    const g = prets(e).gages.filter((x) => x.genre === 'meuble').sort((a, b) => b.valeur - a.valeur)[0]!;
+    e = ok(S.emprunter(e, 'suzerain', Math.floor(g.valeur), [g.cle])).etat;
+    for (let i = 0; i < 10 && !e.simulation!.prets!.liste.length; i++) e = S.avancer(e, 24);
+    expect(e.simulation!.prets!.liste.length).toBe(1);
+    return donner(avecPieces(e, 30), 'tissu', 60, { x: h.x - 3, y: h.y - 3 });
+  };
+  const fin = (e: EtatJeu): EtatJeu => { let q = e; for (let j = 0; j < 60 && prets(q).prets.length; j++) q = S.avancer(q, 24); expect(prets(q).prets).toEqual([]); return q; };
+  const tissu = (e: EtatJeu): number => e.simulation!.bilan.vendu.tissu ?? 0;
+  it('la cachette garde les pièces, et le reste de la dette se prend en marchandises, jamais en vivres', () => {
+    const e = endette(true);
+    const vivres = (x: EtatJeu): number => (x.simulation!.bilan.vendu.pain ?? 0) + (x.simulation!.bilan.vendu.ble ?? 0);
+    const q = fin(e);
+    // Les petits frais des jours passés (impôts) peuvent en prendre quelques-unes, pas le prêteur.
+    expect(q.simulation!.pieces).toBeGreaterThan(20);
+    expect(tissu(q)).toBeGreaterThan(tissu(e));
+    expect(vivres(q)).toBe(vivres(e));
+    expect(S.alertes(q).find((a) => /a pris/.test(a.phrase))!.phrase).toMatch(/tissu/);
+    expect(relu(q)).toEqual(q);
+    verifierComptes(q);
+  });
+  it('sans les rôles, ou pour un prêt demandé avant eux : la bourse, la garantie, et rien d’autre', () => {
+    // Le village peut acheter du tissu entre-temps : c'est la phrase de la saisie qui dit ce qui a été pris.
+    const e = endette(false);
+    for (const x of [e, ok(S.activerRoles(e)).etat]) {
+      const dit = S.alertes(fin(x)).find((a) => /a pris/.test(a.phrase))!.phrase;
+      expect(dit).toMatch(/armoire/i);
+      expect(dit).not.toMatch(/tissu/);
+    }
+  });
+});

@@ -414,7 +414,7 @@ export const vignettes: Vignette[] = [
 
   // ---- Décor : du balai à la harpe, et les animaux de la maison.
   ...neufs('Décor modeste : du balai à la cage à oiseau', 1.5, 'bois', ['balai_seau', 'cruche_bols', 'chat', 'chien', 'peau_bete', 'vase_fleurs', 'trophee_chasse', 'cage_oiseau'], 'milieu'),
-  ...neufs('Décor riche : de l’instrument à la harpe', 1.2, 'parquet', ['instrument', 'miroir', 'metier_tapisserie', 'horloge', 'portrait', 'armure', 'buste', 'harpe'], 'milieu'),
+  ...neufs('Décor riche : de l’instrument à la harpe', 1.2, 'parquet', ['instrument', 'miroir', 'metier_tapisserie', 'horloge', 'portrait', 'tapisserie', 'armure', 'buste', 'harpe'], 'milieu'),
 
   ...neufs('Métaux et belles pierres', 1.35, 'parquet', ['garde_feu', 'chaudron_cuivre', 'mortier_bronze', 'pichets_etain', 'vaisselier_etain', 'evier_gres', 'coutellerie_acier', 'miroir_argent', 'gueridon_marbre', 'cheminee_calcaire', 'aiguiere_argent', 'nef_or', 'enclume', 'soufflet_forge'], 'dos', false),
 

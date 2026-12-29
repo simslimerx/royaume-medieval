@@ -1,0 +1,15 @@
+/** Ce que `src/simulation/index.ts` montre du rôle des meubles. Des noms qui se reconnaissent : `index.ts` les reprend tous. */
+import type { EtatJeu } from '../../jeu/contrat';
+import { lire } from '../lecture';
+import { sure } from '../lectures';
+import * as lieux from '../lieux';
+import * as roles from '../roles';
+
+export { type VueManteau, activerRoles, donnerManteau } from '../roles';
+export type { EtatRoles } from '../roles-etat';
+/** Le manteau de fourrure de quelqu'un ; null : rien à en dire. */
+export const lireManteau = sure('lireManteau', () => (etat: EtatJeu, id: string): roles.VueManteau | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && roles.vueManteau(m, id); }, (): null => null);
+/** Pièces à l'abri d'un prêteur dans les cachettes et les coffres-forts, et ce que l'on a en tout ; null : ces règles n'existent pas dans ce pays. */
+export const lireTresor = sure('lireTresor', () => (etat: EtatJeu): { abri: number; pieces: number } | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && { abri: roles.piecesALAbri(m), pieces: Math.floor(m.sim.pieces) }; }, (): null => null);
+/** Les croûtes de sel du bord de mer, pour le dessin. */
+export const croutesDeSel = sure('croutesDeSel', () => lieux.croutesDeSel, (): never[] => []);

@@ -131,12 +131,13 @@ describe('à la cuisine (activerCultures)', () => {
 });
 
 it('le conseil de rangement : ce qui est fait pour garder, jamais un ornement', () => {
-  expect(reserveConseillee('vetements')).toBe('une armoire à étoffes');
+  expect(reserveConseillee('vetements')).toBe('une perche à peaux');
   expect(reserveConseillee('poterie')).toBe('une caisse');
   expect(reserveConseillee('sel')).toBe('un saloir');
-  expect(reserveConseillee('teinture')).toBe('une armoire à étoffes');
-  // Rien n'est fait pour eux : une case, où l'on met ce que l'on veut.
-  expect(reserveConseillee('bijoux')).toBe('une aire de dépôt');
+  expect(reserveConseillee('teinture')).toBe('une perche à peaux');
+  expect(reserveConseillee('bijoux')).toBe('un coffre');
+  // Rien n'est fait pour elles : une case, où l'on met ce que l'on veut.
+  expect(reserveConseillee('tuiles')).toBe('une aire de dépôt');
 });
 
 describe('la halte du marchand dans un pays dense', () => {

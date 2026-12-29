@@ -124,7 +124,7 @@ function bouclettes(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: num
 }
 
 /** Peau de bête étalée : cou en haut, quatre pattes, poils couchés de l'échine vers les bords. */
-function fourrure(ctx: Ctx, x: number, y: number, l: number, h: number, teinte: string, graine: number): void {
+export function fourrure(ctx: Ctx, x: number, y: number, l: number, h: number, teinte: string, graine: number): void {
   const droite: Vec[] = [[0, -0.49], [0.13, -0.5], [0.2, -0.43], [0.37, -0.47], [0.49, -0.41], [0.47, -0.31], [0.36, -0.22], [0.355, 0], [0.38, 0.2], [0.49, 0.33], [0.47, 0.44], [0.35, 0.42], [0.2, 0.36], [0.07, 0.4], [0.035, 0.5]].map(([u, v]) => ({ x: u! * l, y: v! * h }));
   const gauche = droite.slice(1).map((q) => ({ x: -q.x * 0.98, y: q.y + 0.012 })).reverse();
   const bord = contourDentele(courbe([...droite, ...gauche, droite[0]!], 6), 0.022, graine, 0.028);
