@@ -76,6 +76,8 @@ export const trierChamp = sure('trierChamp', S.trierChamp, { bonnes: [], refusee
 export const devisAchat = sure('devisAchat', S.devisAchat, { acceptees: [], refusees: [], offerts: 0, resteDuBon: 0, pieces: 0, assez: false });
 export const estFait = sure('estFait', S.estFait, true);
 export const estCouverte = sure('estCouverte', S.estCouverte, true);
+/** Les maisons telles qu'elles tiennent debout : une rallonge en chantier n'y est pas. */
+export const { pourDessin } = S;
 
 export const cultures = sure('cultures', S.cultures, []);
 export const cultureConseillee = sure('cultureConseillee', S.cultureConseillee, { culture: 'legumes', phrase: '' });

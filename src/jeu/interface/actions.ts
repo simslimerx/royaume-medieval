@@ -12,7 +12,7 @@ import type { Cible, CibleMur, EtatJeu } from '../contrat';
 import { QUART, changerModele, modelesDe, tournerDe } from './edition';
 import type { NomIcone } from './icones';
 import { resteCaravane } from './caravane';
-import { culturesActives, peutDeplacerMaison, terrassementActif } from './lectures';
+import { culturesActives, estCouverte, pourDessin, peutDeplacerMaison, terrassementActif } from './lectures';
 import { ficheDe } from './fiches';
 import { offre } from './tiroirs/offre';
 import { nomCulture } from './vivres';
@@ -345,7 +345,12 @@ function menuMur(s: Session, a: Faire, c: Extract<CibleMur, { genre: 'pan' }>, m
       materiau,
       a('supprimer', s.vit ? 'Démolir' : 'Supprimer', 'supprimer', () => {
         // Rien ne reste choisi : « Démolir la maison » viendrait sinon sous le doigt, au même endroit.
-        if (s.appliquer(supprimerMur(etat, m.id, c.murId), !s.vit) && s.vit) s.selection.choisir(null);
+        const r = supprimerMur(etat, m.id, c.murId);
+        // Ce qui tient debout, et non un mur seulement tracé, qui ne coûte rien à enlever.
+        const debout = s.vit && estCouverte(etat, m) && !!pourDessin(etat).maisons.find((h) => h.id === m.id)?.murs?.some((x) => x.id === c.murId);
+        if (!s.appliquer(r, !s.vit) || !s.vit) return;
+        s.selection.choisir(null);
+        if (debout && r.ok) s.avis(`${r.avis ? `${r.avis} ` : ''}Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient.`);
       }, { danger: true }),
       ...(poteaux ? [] : [a('passage', 'Passage', 'passage', poser('porte', true), { second: true })]),
       // Changer la hauteur d'un mur d'une maison bâtie l'ouvrirait : c'est pour les murs libres.

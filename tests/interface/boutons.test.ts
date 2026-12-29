@@ -5,6 +5,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, solPeintEn } from '../../src/modele';
 import { avancer, chantierDe, commencer, creerChamp } from '../../src/simulation';
+import { batiTout } from '../../src/jeu/banc/ferme';
 import { telephone } from './outils';
 
 let base: EtatJeu;
@@ -74,6 +75,32 @@ describe('démolir un mur entre deux pièces', () => {
     expect(pieces()).toEqual([1]);
     expect(t.s.selection.cible).toBeNull();
     expect(boutons(t)).not.toContain('Démolir');
+  });
+});
+
+describe('démolir un mur bâti', () => {
+  it('dit le délai et ce qui revient ; un mur seulement tracé ne dit rien', () => {
+    const t = pays();
+    t.s.changerOutil('batir');
+    t.piece(o.x, o.y, o.x + 7, o.y + 4);
+    t.s.prendreMur();
+    t.toucher(o.x + 3.5, o.y);
+    t.toucher(o.x + 3.5, o.y + 4);
+    t.s.terminer();
+    const demolir = (e: EtatJeu): string[] => {
+      const u = pays(e);
+      const dits: string[] = [];
+      const avis = u.s.avis.bind(u.s);
+      u.s.avis = (x: string, ...r: never[]) => { dits.push(x); return avis(x, ...r); };
+      u.s.changerOutil('batir');
+      u.toucher(o.x + 3.5, o.y + 3);
+      expect(contexte(u.s).titre).toBe('Mur, 4 m');
+      contexte(u.s).actions.find((x) => x.libelle === 'Démolir')!.faire();
+      return dits;
+    };
+    const { etat } = t.s.partie;
+    expect(demolir(etat).join(' ')).not.toMatch(/six heures/);
+    expect(demolir(batiTout(etat)).join(' ')).toMatch(/Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien\. Ensuite, la moitié de ses matériaux te revient\./);
   });
 });
 

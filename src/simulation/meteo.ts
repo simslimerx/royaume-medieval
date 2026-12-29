@@ -5,6 +5,7 @@ import { sauvagesPres } from '../modele/monde';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
+import { etatDebout, maisonDebout } from './agrandir';
 import { estCouverte } from './bati';
 import type { Activite, Parcelle, Personne } from './contrat';
 import { TOUTES_CULTURES } from './donnees/cultures';
@@ -126,7 +127,8 @@ const abris = memoire<readonly [number, number] | null>();
 /** Sous un toit, une halle ou la roche : ni pluie, ni orage. */
 export function sousUnToit(m: Pick<Monde, 'etat'>, p: Vec & { etage?: number }): boolean {
   if (p.etage !== undefined || demeureEn(m.etat, p)) return true;
-  const h = m.etat.maisons.length ? pieceSous(m.etat, p)?.maison : undefined;
+  // Une rallonge en chantier est à ciel ouvert : seule compte la maison telle qu'elle tient debout.
+  const h = m.etat.maisons.length ? pieceSous(etatDebout(m.etat), p)?.maison : undefined;
   return !!h && estCouverte(m.etat, h);
 }
 /** Ce que le temps laisse à qui travaille là. */
@@ -150,8 +152,9 @@ function toitProche(m: Monde, p: Personne): Activite | null {
   };
   // Une maison à soi où vit une famille est à elle : on ne s'y abrite pas.
   const prises = maisonsPrises(m.etat);
-  for (const h of m.etat.maisons) {
-    if (prises.has(h.id)) continue;
+  for (const voulue of m.etat.maisons) {
+    if (prises.has(voulue.id)) continue;
+    const h = maisonDebout(m.etat, voulue);
     const halle = h.pieces.every((q) => estHalle(h, q.id));
     if (!estCouverte(m.etat, h) || (!halle && !aUnePorte(h))) continue;
     voir(h.id, centreDeGravite([contoursMonde(h)[halle ? 0 : Math.max(0, h.pieces.findIndex((q) => !estHalle(h, q.id)))]!]));
