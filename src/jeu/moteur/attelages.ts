@@ -5,7 +5,7 @@ import type { ObjetScene, Vec } from '../../rendu/contrat';
 import { tourner } from '../../rendu/formes';
 import { creerFilDePeche } from '../../rendu/chantiers';
 import {
-  EMPRISE_BRANCARDS, type EspeceBete, FICHES_BETES, PIVOT, cleBete, cleCharrette, creerAraire, creerAraireAuRepos, creerBrancards, creerChariot,
+  EMPRISE_BRANCARDS, type EspeceBete, FICHES_BETES, PIVOT, cleBete, cleBrouette, cleCharrette, creerAraire, creerAraireAuRepos, creerBrancards, creerBrouette, creerChariot,
   creerLonge, dessinerBete, dessinerRoues, licolDe, placeAttelee, poseBete, positionAuPiquet,
 } from '../../rendu/attelage';
 import { GRANDEUR, apparenceDe } from '../../rendu/personnages';
@@ -30,7 +30,7 @@ const [CLOU, CRANS_ROUE] = [(0.44 * 2 * Math.PI) / 9, 3] as const;
 const DEMI_BETE = { ane: 1.08, cheval: 1.5 } as const;
 /** Hauteurs où l'on répète chaque silhouette : assez serrées pour que l'ombre d'une patte ou d'un brancard ne fasse pas de barreaux. */
 const jusqua = (haut: number): number[] => Array.from({ length: Math.ceil(haut / 0.11) }, (_, i, l = Math.ceil(haut / 0.11)) => (haut * (i + 1)) / l);
-const HAUTS = { ane: jusqua(1), cheval: jusqua(1.35), couche: jusqua(0.4), chariot: jusqua(1.1), araire: jusqua(0.35), ras: [0.02, 0.03, 0.04] } as const;
+const HAUTS = { ane: jusqua(1), cheval: jusqua(1.35), couche: jusqua(0.4), chariot: jusqua(1.1), araire: jusqua(0.35), brouette: jusqua(0.55), ras: [0.02, 0.03, 0.04] } as const;
 
 const peindre = (objets: () => readonly ObjetScene[], dx = 0, dy = 0): Figure['peindre'] => (ctx, env) => {
   ctx.translate(-dx, -dy);
@@ -143,6 +143,13 @@ function araire(a: NonNullable<VueAttelage['araire']>, graine: number, saison: s
   return { id: 'araire', ...dans(a, milieu), angle: a.angle, demi: 2.75, hauts: HAUTS.araire, cle: `araire|${graine}|${a.bete}|${chemin.toFixed(2)}|${saison}`, peindre: peindre(() => creerAraire(graine, { bete: a.bete, chemin }), milieu.x) };
 }
 
+function brouette(b: VueAttelage['brouettes'][number], saison: string): Figure {
+  const graine = graineTexte(b.id) % 97;
+  const o = { charge: b.charge, plein: b.plein, posee: b.meneur === undefined };
+  const milieu = { x: 0.12, y: 0 };
+  return { id: `brouette/${b.id}`, ...dans(b, milieu), angle: b.angle, demi: 0.95, hauts: HAUTS.brouette, cle: `brouette|${graine}|${cleBrouette(o)}|${saison}`, peindre: peindre(() => creerBrouette(graine, o), milieu.x) };
+}
+
 /** Tout l'attelage, du dessous au-dessus. `obstacles` : ce qui cacherait une bête (caravane, toits), dans le monde. `graine` : celle du chariot arrivé avec la caravane. */
 export function figuresAttelage(a: VueAttelage, graine: number, temps: number, etape: Etape, obstacles: readonly (readonly Vec[])[] = []): Figure[] {
   const genes = [...obstacles, ...a.charrettes.filter((c) => !c.bete).map(emprise)];
@@ -151,6 +158,7 @@ export function figuresAttelage(a: VueAttelage, graine: number, temps: number, e
   return [
     // Dételées, on passe devant elles ; attelées, elles viennent avec leur bête.
     ...charrettes(false),
+    ...a.brouettes.map((b) => brouette(b, saison)),
     ...(a.araire ? [araire(a.araire, graine, saison)] : []),
     ...a.betes.filter((b) => b.dessin !== 'attele').flatMap((b) => bete(b, temps, saison, genes)),
     ...charrettes(true),

@@ -29,6 +29,7 @@ import { direPerte, moissonDe } from './moissons';
 import { closAupres, ficheBasseCour, ficheEnclos, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
+import { ficheConfier, lignesConfier } from './confier';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
 import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
 
@@ -37,7 +38,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  * bouton porte l'ordre à lui donner, et rien n'est changé ici. Sans DOM.
  */
 
-export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -438,7 +439,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Tiens ensuite le doigt sur la chose, ou touche le sol.', sorte: 'proposee', geste: 'montrer' });
   const moi = lui(etat);
   if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: g.aPortee ? `${il} te rejoint.` : `${il} est trop loin pour entendre.` }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
-  lignes.push(...ligneSoif(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
+  lignes.push(...ligneSoif(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   lignes.push(
@@ -530,6 +531,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('trousse' in cible) return ficheTrousse(etat, cible.trousse);
   if ('soif' in cible) return ficheSoif(etat, cible.soif);
   if ('carriere' in cible) return ficheCarriere(etat, cible.carriere);
+  if ('confier' in cible) return ficheConfier(etat, cible.confier);
   if ('lecons' in cible) return ficheLecons(etat, cible.lecons);
   if ('metier' in cible) return ficheMetiers(etat, cible.metier, cible.tous);
   if ('outil' in cible) return ficheOutil(etat, cible.outil);

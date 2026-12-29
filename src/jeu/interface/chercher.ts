@@ -112,6 +112,13 @@ const CHAMP = (rubrique: string): Trouvable => deOutil('champ', 'Champ', rubriqu
 const ENTREPOTS_ICI: readonly Trouvable[] = [
   deOutil('entrepot', 'Entrepôt', 'Royaume', 'Garder une quantité de chaque chose dans une maison, une halle ou un rangement.', 'reserve', (x) => x.ouvrirRoyaume('Réserves')),
   deOutil('transporteur', 'Transporteur', 'Royaume', 'Il porte et remplit tes entrepôts. Change le métier d’un ouvrier pour en avoir un.', 'moi', (x) => x.ouvrirRoyaume('Gens')),
+  // Elle ne se pose pas non plus : elle se fabrique, dans la fiche d'un transporteur.
+  deOutil('brouette', 'Brouette', 'Royaume', 'Un transporteur y porte trois fois plus. Elle se fabrique dans sa fiche : Avec quoi porter.', 'brouette', (x) => {
+    const p = x.partie.etat.simulation?.personnes.find((q) => q.statut === 'solde' && q.vocation === 'transporteur');
+    if (!p) return x.ouvrirRoyaume('Gens');
+    x.changerOutil('agir');
+    x.recolte.ouvrirMenu({ confier: p.id });
+  }),
 ];
 /**
  * Tout ce que ce mode propose aujourd'hui. Cela passe par les mêmes listes que les tiroirs (`sortesOffertes`, `versionsOffertes`) : ce qu'ils

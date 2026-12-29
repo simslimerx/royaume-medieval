@@ -79,6 +79,46 @@ describe('l’alerte', () => {
   });
 });
 
+describe('confier', () => {
+  const equipe = (): EtatJeu => engagerA(engagerA(depart(), 'transporteur', { x: D.o.x + 20, y: D.o.y + 14 }), 'paysan', { x: D.o.x + 22, y: D.o.y + 14 }, 1);
+  const lignes = (e: EtatJeu, c: Parameters<typeof ficheDe>[1]) => ficheDe(e, c)!.lignes;
+  const l = (e: EtatJeu, c: Parameters<typeof ficheDe>[1], id: string) => lignes(e, c).find((x) => x.id === id);
+  const faire = (e: EtatJeu, c: Parameters<typeof ficheDe>[1], id: string): EtatJeu => ok(l(e, c, id)!.ordre!(e) as S.ResultatTache);
+  const lui = { confier: 'ouvrier-0' } as const;
+  it('une ligne dans sa fiche, qui dit avec quoi il porte ; rien chez un autre métier', () => {
+    const e = equipe();
+    expect(l(e, { personneId: 'ouvrier-0' }, 'confier')).toMatchObject({ nom: 'Avec quoi porter', petit: 'à pied', vers: lui });
+    expect(l(e, { personneId: 'ouvrier-1' }, 'confier')).toBeUndefined();
+    expect(ficheDe(e, lui)!.infos![0]!.texte).toBe('Il ne prend ni bête ni charrette sans ton accord.');
+  });
+  it('confier l’âne, puis le reprendre, de chez lui ou de la fiche de l’âne', () => {
+    const [ane] = equipe().simulation!.attelage!.betes;
+    let e = faire(equipe(), lui, `confier-${ane!.id}`);
+    expect(e.simulation!.personnes.find((p) => p.id === 'ouvrier-0')!.confie).toEqual({ bete: ane!.id });
+    expect(ficheDe(e, lui)!.infos![0]!.texte).toBe(`Il mène ${ane!.nom}.`);
+    expect(l(e, { beteId: ane!.id }, 'reprendre')!.nom).toBe('Reprendre à Colin');
+    e = faire(e, { beteId: ane!.id }, 'reprendre');
+    expect(l(e, { beteId: ane!.id }, 'confier-ouvrier-0')!.nom).toBe('Confier à Colin');
+    e = faire(faire(e, { beteId: ane!.id }, 'confier-ouvrier-0'), lui, `reprendre-${ane!.id}`);
+    expect(e.simulation!.personnes.find((p) => p.id === 'ouvrier-0')!.confie).toBeUndefined();
+  });
+  it('la charrette vient avec une bête, et l’écran le dit ; pleine de la maison, elle attend', () => {
+    const base = equipe();
+    const a = base.simulation!.attelage!;
+    const e = { ...base, simulation: { ...base.simulation!, attelage: { ...a, charrettes: [{ id: 'charrette-900', x: D.o.x + 26, y: D.o.y + 26, angle: 0 }] } } };
+    expect(l(e, lui, 'confier-charrette-900')).toMatchObject({ sorte: 'proposee', petit: `avec ${a.betes[0]!.nom}` });
+    const c = faire(e, lui, 'confier-charrette-900');
+    expect(ficheDe(c, lui)!.infos![0]!.texte).toBe(`Il mène ${a.betes[0]!.nom} et la charrette.`);
+    expect(l(c, lui, 'reprendre-charrette-900')!.nom).toBe('Reprendre la charrette');
+    expect(l(c, { charretteId: 'charrette-900' }, 'reprendre')!.nom).toBe('Reprendre à Colin');
+  });
+  it('la brouette se commande là, et l’on dit ce qu’il manque', () => {
+    expect(l(equipe(), lui, 'brouette')).toMatchObject({ sorte: 'refusee', court: 'Il manque', detail: 'Pour une brouette, il faut cinq planches et deux bûches.' });
+    const e = faire(garnir(garnir(equipe(), D.buchers[0]!, 'planches', 5), D.buchers[0]!, 'bois', 2), lui, 'brouette');
+    expect(l(e, lui, 'brouette')).toMatchObject({ sorte: 'etat', court: '0 %' });
+  });
+});
+
 describe('la page', () => {
   it('une pastille par lieu, et l’écran s’ouvre d’un toucher', () => {
     const p = ouvrir(ok(S.reglerEntrepot(depart(), HALLE(), 'bois', 40)));

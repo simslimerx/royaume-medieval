@@ -1,3 +1,4 @@
+import { BROUETTE } from '../src/simulation/donnees/attelage';
 import { describe, expect, it, vi } from 'vitest';
 import type { Climat } from '../src/carte/contrat';
 import { RESSOURCES } from '../src/donnees/ressources';
@@ -5,7 +6,7 @@ import { enregistrerOmbre } from '../src/jeu/moteur/enregistreur';
 import type { ObjetScene } from '../src/rendu/contrat';
 import { envPourHeure } from '../src/rendu/env';
 import {
-  ESPECES, ETATS_BETE, FICHES_BETES, LONGE, type NomRobe, PALIERS, repartirCharge, ROBES, cleBete, cleCharrette, creerAraire, creerAraireAuRepos, creerBete, creerBeteAuPiquet, creerCharretteAttelee, creerChariot, creerLabour, creerLonge,
+  ESPECES, ETATS_BETE, FICHES_BETES, LONGE, type NomRobe, PALIERS, repartirCharge, ROBES, cleBete, cleBrouette, cleCharrette, creerAraire, creerAraireAuRepos, PLACE_POUSSEUR, creerBrouette, creerBete, creerBeteAuPiquet, creerCharretteAttelee, creerChariot, creerLabour, creerLonge,
   PLACE_LABOUREUR, PLACE_MENEE, dessinerBete, licolDe, poseBete, positionAuPiquet, robeDe,
 } from '../src/rendu/attelage';
 import { creerChargement } from '../src/rendu/attelage/chargement';
@@ -151,6 +152,17 @@ describe('la charrette et l’araire', () => {
     expect(cle(5, 10)).toBe(cle(50, 100));
     expect(cle(64)).toBe(cle(5000));
     expect(new Set(Array.from({ length: 400 }, (_, i) => cle(i, 400))).size).toBe(PALIERS.length);
+  });
+  it('la brouette, vide, chargée ou posée ; et tout s’y porte', () => {
+    verifier(creerBrouette(3));
+    verifier(creerBrouette(3, { posee: true }));
+    verifier(creerBrouette(3, { charge: [{ ressource: 'bois', quantite: 8 }, { ressource: 'fruits', quantite: 2 }, { ressource: 'pierre', quantite: 1 }], plein: 12 }));
+    for (const ressource of Object.keys(RESSOURCES)) expect(tracer(creerBrouette(3, { charge: [{ ressource, quantite: 12 }], plein: 12 })), ressource).toBeGreaterThan(20);
+    const cle = (quantite: number): string => cleBrouette({ charge: [{ ressource: 'bois', quantite }], plein: 12 });
+    expect(new Set(Array.from({ length: 12 }, (_, i) => cle(i + 1))).size).toBe(3);
+    expect(cleBrouette()).toBe('vide');
+    // Les règles et le dessin parlent de la même brouette.
+    expect(BROUETTE.devant).toBe(PLACE_POUSSEUR);
   });
   it('l’araire laboure, ou attend', () => {
     for (const bete of ESPECES) verifier(creerLabour(2, { bete, temps: 3 }));

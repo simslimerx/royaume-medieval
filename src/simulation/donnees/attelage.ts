@@ -89,7 +89,7 @@ export const BROUETTE = {
   /** On la sort dès qu'il y a plus que cela à porter (charges d'homme). */
   min: 1.1,
   /** De ses pieds au milieu de la caisse (m), et de combien elle tourne par minute de jeu (rad). */
-  devant: 1.02, virage: 1.4,
+  devant: 1.15, virage: 1.4,
 } as const;
 /** Ce que l'on fabrique soi-même : du bois, et des heures. */
 export const EQUIPEMENTS: Readonly<Record<'araire' | 'charrette' | 'brouette', { nom: string; materiaux: Contenu; heures: number }>> = {
