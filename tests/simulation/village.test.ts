@@ -21,7 +21,11 @@ const taux = (e: EtatJeu, loyer: number): EtatJeu => ok(S.reglerImpots(e, { loye
 const jours = (e: EtatJeu, n: number, fini: (e: EtatJeu, j: number) => boolean = () => false): { e: EtatJeu; j: number } => { let q = e; let j = 0; for (; j < n && !fini(q, j); j++) q = S.avancer(q, 24); return { e: q, j }; };
 /** Tout ce que gardent les familles, en pièces au prix des choses ; et ce que dit le grand livre. */
 const greniers = (e: EtatJeu): number => familles(e).reduce((s, f) => s + (f.compte ? f.compte.grenier + f.compte.cote : 0), 0);
-const selonLeLivre = (e: EtatJeu): number => { const l = village(e).livre; return l.apporte + l.produit + l.recu - l.mange - l.besoins - l.verse - l.emporte - l.perdu; };
+const selonLeLivre = (e: EtatJeu): number => { const l = village(e).livre; return l.apporte + l.produit + l.recu + l.achete - l.mange - l.besoins - l.verse - l.emporte - l.perdu - l.vendu - l.bati; };
+/** Ce qu'elles ont porté chez le joueur, en récolte et en pièces. */
+const porte = (e: EtatJeu): number => village(e).livre.verse + village(e).livre.piecesVersees;
+/** La même année sans une pièce chez elles : tout se paie en récolte. */
+const sansPieces = (e: EtatJeu): EtatJeu => regler(e, {}, { bourse: 0 });
 const bourses = (e: EtatJeu): number => familles(e).filter((f) => f.terre).reduce((s, f) => s + f.bourse, 0);
 const vaut = (c: Readonly<Partial<Record<IdRessource, number>>>): number => (Object.entries(c) as [IdRessource, number][]).reduce((s, [r, q]) => s + coutRessource(r) * q, 0);
 
@@ -37,20 +41,21 @@ describe('A3, leur compte et leur bonheur', () => {
     expect(produit).toBeGreaterThan(attendu * 0.93 * (f.caractere === 'travailleur' ? 1.1 : 1));
     expect(produit).toBeLessThan(attendu * 1.07 * (f.caractere === 'travailleur' ? 1.1 : 1));
     // Un dixième, à une unité près et selon ce qui tombait avant et après.
-    expect((a.verse - b.verse) / produit).toBeGreaterThan(0.085);
-    expect((a.verse - b.verse) / produit).toBeLessThan(0.115);
-    expect(greniers(fin)).toBeGreaterThan(greniers(e) + 100);
+    expect((porte(fin) - porte(e)) / produit).toBeGreaterThan(0.085);
+    expect((porte(fin) - porte(e)) / produit).toBeLessThan(0.115);
+    // Mis de côté : au grenier, dans la bourse, ou dans la maison.
+    expect(greniers(fin) + bourses(fin) + village(fin).livre.bati).toBeGreaterThan(greniers(e) + bourses(e) + village(e).livre.bati + 60);
     expect(compte(fin).faim).toBe(0);
     expect(compte(fin).bonheur).toBeGreaterThan(75);
     expect(S.lireFamilles(fin)!.familles[0]!.compte).toMatchObject({ humeur: 'Contents', demande: false, toitFuit: false });
   }, 60_000);
-  it('le loyer est payé en récolte, tous les six jours, dans les réserves ou devant la porte ; pas une pièce ne bouge', () => {
-    const e = auDebutDe(unVillage(), 'ordinaire');
+  it('sans pièces, le loyer est payé en récolte, tous les six jours, dans les réserves ou devant la porte ; pas une pièce ne bouge', () => {
+    const e = sansPieces(auDebutDe(unVillage(), 'ordinaire'));
     let q = e;
     const versements: number[] = [];
     for (let j = 0; j < 48; j++) {
       const avant = q.simulation!.bilan.achete.ble ?? 0;
-      q = S.avancer(q, 24);
+      q = sansPieces(S.avancer(q, 24));
       const n = (q.simulation!.bilan.achete.ble ?? 0) - avant;
       if (n > 0) versements.push(n);
       verifierComptes(q, `jour ${j}`);
@@ -79,17 +84,17 @@ describe('A3, leur compte et leur bonheur', () => {
     let e = auDebutDe(auRang(unVillage(), 1, 3), 'ordinaire');
     e = regler(e, { libre: Number.MAX_SAFE_INTEGER });
     const sans = jours(e, 14).e;
-    expect(village(sans).livre.verse).toBe(village(e).livre.verse);
+    expect(porte(sans)).toBe(porte(e));
     expect(S.lireFamilles(sans)!.familles[0]!.loyerDit).toMatch(/pas paysan libre/);
     expect(S.lireImpots(sans)).toMatchObject({ impots: [], phrase: expect.stringMatching(/paysan libre/) });
     expect(refus(S.reglerImpots(sans, { loyer: 20 }))).toMatch(/paysan libre/);
     const libre = S.avancer(auRang(sans, 2, 6), 2);
     expect(S.alertes(libre).find((a) => a.id.startsWith('famille_loyer:'))?.phrase).toMatch(/dans 12 jours/);
-    expect(village(jours(libre, 11).e).livre.verse).toBe(village(libre).livre.verse);
-    expect(village(jours(libre, 20).e).livre.verse).toBeGreaterThan(village(libre).livre.verse);
+    expect(porte(jours(libre, 11).e)).toBe(porte(libre));
+    expect(porte(jours(libre, 20).e)).toBeGreaterThan(porte(libre));
   }, 60_000);
   it('une disette sans rien devant elle : la faim, un mot, le toit qui fuit, le départ annoncé douze jours avant avec sa cause, puis la route', () => {
-    let e = regler(auDebutDe(unVillage(), 'disette'), { grenier: 60, repere: 60, cote: 0 });
+    let e = regler(auDebutDe(unVillage(), 'disette'), { grenier: 60, repere: 60, cote: 0 }, { bourse: 0 });
     e = taux(e, 25);
     expect(S.alertes(S.avancer(e, 1)).find((a) => a.id === 'famille_annee')?.phrase).toMatch(/Mauvaise année/);
     const quand: Record<string, number> = {};
@@ -112,7 +117,7 @@ describe('A3, leur compte et leur bonheur', () => {
     if (!familles(fin).some((f) => f.compte)) expect(S.lireLaissees(fin)[0]).toMatchObject({ jours: 48 });
   }, 60_000);
   it('sauver une famille : la même disette, avec trois ou quatre dons, et personne n’a faim', () => {
-    let e = regler(auDebutDe(unVillage(), 'disette'), { grenier: 60, repere: 60, cote: 0 });
+    let e = regler(auDebutDe(unVillage(), 'disette'), { grenier: 60, repere: 60, cote: 0 }, { bourse: 0 });
     e = donner(taux(e, 25), 'legumes', 300, { x: domaine().o.x + 12, y: domaine().o.y + 9 });
     const debut = greniers(e) - selonLeLivre(e);
     let dons = 0;
@@ -227,7 +232,7 @@ describe('A3, la maison laissée', () => {
     expect(f.exterieurs![0]!.texte).toBe(`Les ${f.nom}`);
     e = jusqua(e, (x) => familles(x).some((y) => y.id === f.id && y.compte), 24 * 4);
     expect(S.gens(e).filter((g) => g.famille === f.id)).toHaveLength(f.membres.length);
-    const pieces = bourses(e) - village(e).livre.piecesVenues + village(e).livre.piecesParties;
+    const pieces = bourses(e) - village(e).livre.piecesVenues + village(e).livre.piecesParties + village(e).livre.piecesVersees - village(e).livre.piecesRecues;
     // Ce qu'il a payé est parti avec les anciens.
     expect(pieces).toBeCloseTo(-village(e).livre.piecesRachat, 6);
   }, 120_000);
@@ -252,13 +257,13 @@ describe('acheter une terre à crédit', () => {
     let q = auRang(jusqua(r.etat, (x) => !!premiere(x).compte), 2, 6);
     const du = premiere(q).terre!.du!;
     expect(du).toBe(t.prix - t.comptant);
-    const avant = village(q).livre.verse;
+    const avant = porte(q);
     const { e: fin, j } = jours(q, 48 * 3, (x) => premiere(x).terre?.du === undefined);
     q = fin;
     expect(j).toBeGreaterThan(80);
     expect(j).toBeLessThan(115);
-    expect(village(q).livre.verse - avant).toBeGreaterThan(du - 25);
-    expect(village(q).livre.verse - avant).toBeLessThanOrEqual(du + 1e-6);
+    expect(porte(q) - avant).toBeGreaterThan(du - 25);
+    expect(porte(q) - avant).toBeLessThanOrEqual(du + 1e-6);
     expect(S.lireFamilles(q)!.familles[0]!.loyerDit).toBe('Pas de loyer : ils sont chez eux.');
   }, 120_000);
   it('une maison à soi se vend de la même façon', () => {
@@ -307,10 +312,10 @@ describe('A4, les impôts, l’estime et la réputation', () => {
     // Tout le monde part de l'ordinaire.
     let q = taux(auDebutDe(unVillage(6), 'ordinaire'), t);
     q = { ...q, simulation: { ...q.simulation!, familles: { ...q.simulation!.familles!, village: { ...village(q), estime: 50, reputation: 50 } } } };
-    const depart = village(q).livre.verse;
+    const depart = porte(q);
     let premier: number | null = null;
     for (let j = 0; j < 48; j++) { q = S.avancer(q, 24); if (premier === null && (q.simulation!.familles!.village!.partis?.length ?? 0)) premier = j; }
-    return { restent: familles(q).filter((f) => f.compte && f.numero <= 6).length, premier, verse: village(q).livre.verse - depart, estime: village(q).estime, reputation: village(q).reputation };
+    return { restent: familles(q).filter((f) => f.compte && f.numero <= 6).length, premier, verse: porte(q) - depart, estime: village(q).estime, reputation: village(q).reputation };
   };
   it('0, 10, 30, 60 et 100 % pendant un an, avec six familles', () => {
     const r = Object.fromEntries([0, 10, 30, 60, 100].map((t) => [t, annee(t)])) as Record<number, ReturnType<typeof annee>>;
@@ -361,8 +366,8 @@ describe('A4, les impôts, l’estime et la réputation', () => {
     expect(village(r).estime - village(e).estime).toBeCloseTo(Math.min(15, 100 - village(e).estime), 6);
     expect(refus(S.faireGrace(r))).toMatch(/déjà grâce/);
     const apres = jours(r, 11).e;
-    expect(village(apres).livre.verse).toBe(village(r).livre.verse);
-    expect(village(jours(apres, 9).e).livre.verse).toBeGreaterThan(village(r).livre.verse);
+    expect(porte(apres)).toBe(porte(r));
+    expect(porte(jours(apres, 9).e)).toBeGreaterThan(porte(r));
     expect(S.lireEstime(r)!.monteEstime.map((x) => x.quoi)).toContain('Tu as fait grâce');
   }, 120_000);
   it('monter puis baisser : la colère retombe, et ceux qui allaient partir restent', () => {

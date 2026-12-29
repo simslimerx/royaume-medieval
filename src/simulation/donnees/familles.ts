@@ -60,6 +60,9 @@ export const METIERS_FAMILLES: readonly MetierDeFamille[] = [
   { metier: 'charpentier', surface: 150, produit: 1230, poids: 1 },
   { metier: 'macon', surface: 150, produit: 1230, poids: 1 },
   { metier: 'forgeron', surface: 150, produit: 1310, poids: 1 },
+  // On les fait venir par une annonce : d'eux-mêmes, ils ne passent pas par ici.
+  { metier: 'meunier', surface: 120, produit: 1070, poids: 0 },
+  { metier: 'brasseur', surface: 120, produit: 1110, poids: 0 },
 ];
 /** La toute première demande une petite terre : à ce niveau, on n'a guère de place. */
 export const SURFACE_PREMIERE = 150;

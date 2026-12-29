@@ -1,4 +1,5 @@
 import { type IdMetier, METIERS } from '../donnees/metiers';
+import { MEUBLES } from '../donnees/meubles';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { IMPOTS, type IdImpot } from './donnees/impots';
 import type { Taux } from './impots';
@@ -70,8 +71,13 @@ export interface AnneeFamille {
   readonly rendu: number;
   /** Donné par le joueur. */
   readonly recu: number;
+  /** En vraies pièces : reçues de ce qu'elle vend, et données pour ce qu'elle achète. */
+  readonly gagne: number;
+  readonly depense: number;
+  /** Mis dans sa maison. */
+  readonly maison: number;
 }
-export const ANNEE_VIDE: AnneeFamille = { produit: 0, mange: 0, besoins: 0, impots: 0, rendu: 0, recu: 0 };
+export const ANNEE_VIDE: AnneeFamille = { produit: 0, mange: 0, besoins: 0, impots: 0, rendu: 0, recu: 0, gagne: 0, depense: 0, maison: 0 };
 export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur' | 'renvoi';
 /** Ce que tient une famille installée. Tout y est compté en pièces, au prix des choses : c'est de la récolte et de l'ouvrage, pas de l'argent. */
 export interface CompteFamille {
@@ -99,7 +105,15 @@ export interface CompteFamille {
   /** Jours de cette partie où elle apporte son loyer : le dernier décidé, la nuit d'avant. */
   readonly verse?: number;
   /** Ce qu'elle a apporté la dernière fois. */
-  readonly dernier?: { readonly pas: number; readonly ressource: IdRessource; readonly quantite: number };
+  readonly dernier?: { readonly pas: number; readonly ressource: IdRessource; readonly quantite: number; /** Payé en pièces, et non en récolte. */ readonly pieces?: number };
+  /** Part de son temps que lui prennent ses clients, 0 à 1. Absent : on ne l'a pas encore compté. */
+  readonly clients?: number;
+  /** Pas de la dernière chose que le joueur ou un voisin lui a commandée. */
+  readonly commande?: number;
+  /** Ce qu'elle voudrait acheter et n'a pas encore fait une unité, au prix des choses. */
+  readonly envies?: Readonly<Partial<Record<IdRessource, number>>>;
+  /** Ses derniers grands achats, pour sa maison. */
+  readonly achats?: readonly AchatMaison[];
   /** Pas du dernier cadeau du joueur. */
   readonly cadeau?: number;
   /** Il était à leur goût : il compte double. */
@@ -113,6 +127,14 @@ export interface CompteFamille {
   readonly an: AnneeFamille;
   readonly avant?: AnneeFamille;
 }
+/** Une chose de mieux dans sa maison : « un toit de tuiles ». */
+export interface AchatMaison { readonly pas: number; readonly quoi: string; readonly prix: number }
+/** Un meuble commandé au village, déjà payé. `attend` : prêt, mais sans place pour le recevoir. */
+export interface Commande { readonly id: string; readonly type: string; readonly modele: number; readonly graine: number; readonly famille: string; readonly nom: string; readonly prix: number; readonly pret: number; readonly attend?: boolean }
+/** Ce que le joueur vend aux familles : son prix, en part de la valeur, et ce qu'il garde pour lui. */
+export interface EtalJoueur { readonly prix: number; readonly garde: number; readonly vendu?: number; readonly recu?: number }
+/** Une famille demande un ouvrier du joueur, ou l'a chez elle. */
+export interface BrasPretes { readonly famille: string; readonly personne: string; readonly prix: number; readonly depuis: number; readonly etape: 'demande' | 'la' }
 export interface Famille {
   readonly id: string;
   /** Rang d'arrivée dans ce pays : tout ce qu'elle est en découle. */
@@ -181,6 +203,16 @@ export interface EtatVillage {
   readonly communs?: Readonly<Record<string, number>>;
   /** Les derniers partis : de quoi l'annoncer. */
   readonly partis?: readonly { readonly nom: string; readonly pas: number; readonly cause: CauseDepart }[];
+  /** Prix du jour au village, en part de la valeur du catalogue. */
+  readonly prix?: Readonly<Partial<Record<IdRessource, number>>>;
+  readonly etal?: Readonly<Partial<Record<IdRessource, EtalJoueur>>>;
+  readonly commandes?: readonly Commande[];
+  /** Les derniers meubles livrés, pour le dire. */
+  readonly livres?: readonly { readonly nom: string; readonly type: string; readonly pas: number }[];
+  readonly bras?: BrasPretes;
+  readonly brasDit?: number;
+  /** Part d'un sac de farine que les familles laissent au moulin du joueur. */
+  readonly mouture?: number;
   /** Le grand livre, depuis le début, en pièces au prix des choses : tout ce qui est entré chez les familles, et tout ce qui en est sorti. */
   readonly livre: LivreVillage;
 }
@@ -200,8 +232,16 @@ export interface LivreVillage {
   readonly piecesVenues: number;
   readonly piecesParties: number;
   readonly piecesRachat: number;
+  /** Vendu au marchand ou au joueur ; acheté au marchand ou au joueur ; mis dans leurs maisons. */
+  readonly vendu: number;
+  readonly achete: number;
+  readonly bati: number;
+  /** Pièces données au joueur ; reçues de lui ; passées d'une famille à l'autre. */
+  readonly piecesVersees: number;
+  readonly piecesRecues: number;
+  readonly echange: number;
 }
-export const LIVRE_VIDE: LivreVillage = { apporte: 0, produit: 0, recu: 0, mange: 0, besoins: 0, verse: 0, emporte: 0, perdu: 0, piecesVenues: 0, piecesParties: 0, piecesRachat: 0 };
+export const LIVRE_VIDE: LivreVillage = { apporte: 0, produit: 0, recu: 0, mange: 0, besoins: 0, verse: 0, emporte: 0, perdu: 0, piecesVenues: 0, piecesParties: 0, piecesRachat: 0, vendu: 0, achete: 0, bati: 0, piecesVersees: 0, piecesRecues: 0, echange: 0 };
 export const VILLAGE_NEUF: EtatVillage = { estime: 50, reputation: 50, parties: 0, journal: [], livre: LIVRE_VIDE };
 export interface EtatFamilles {
   readonly familles: readonly Famille[];
@@ -259,6 +299,19 @@ const chantierLu = (c: unknown): ChantierFamille =>
 const nombres = <T extends object>(v: unknown, vide: T): T => (estObjet(v) ? (Object.fromEntries(Object.entries(vide).map(([k, d]) => [k, fini(v[k]) ? Math.max(0, v[k]) : d])) as T) : vide);
 const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur', 'renvoi'];
 const cent = (v: unknown, defaut: number): number => (fini(v) ? Math.min(100, Math.max(0, v)) : defaut);
+/** Une table par ressource : ce qui ne se lit pas est laissé. */
+const parRessource = <T>(v: Brut, un: (x: unknown) => T | null): Partial<Record<IdRessource, T>> => Object.fromEntries(Object.entries(v).flatMap(([k, x]) => { const y = Object.hasOwn(RESSOURCES, k) ? un(x) : null; return y === null ? [] : [[k, y]]; })) as Partial<Record<IdRessource, T>>;
+function marcheLu(v: Brut): Partial<EtatVillage> {
+  const b = v['bras'];
+  const commandes = liste(v['commandes']).flatMap((x): Commande[] => (texte(x['id']) && typeof x['type'] === 'string' && Object.hasOwn(MEUBLES, x['type']) && texte(x['famille']) && texte(x['nom']) && fini(x['pret']) ? [{ id: x['id'] as string, type: x['type'], modele: fini(x['modele']) ? x['modele'] : 0, graine: fini(x['graine']) ? x['graine'] : 1, famille: x['famille'] as string, nom: x['nom'] as string, prix: fini(x['prix']) ? x['prix'] : 0, pret: x['pret'], ...(x['attend'] === true && { attend: true }) }] : []));
+  return {
+    ...(estObjet(v['prix']) && { prix: parRessource(v['prix'], (x) => (fini(x) && x > 0 ? x : null)) }),
+    ...(estObjet(v['etal']) && { etal: parRessource(v['etal'], (x): EtalJoueur | null => (estObjet(x) && fini(x['prix']) && x['prix'] > 0 ? { prix: x['prix'], garde: fini(x['garde']) ? Math.max(0, x['garde']) : 0, ...(fini(x['vendu']) && { vendu: x['vendu'] }), ...(fini(x['recu']) && { recu: x['recu'] }) } : null)) }),
+    ...(Array.isArray(v['commandes']) && { commandes }), ...(Array.isArray(v['livres']) && { livres: liste(v['livres']).flatMap((x) => (texte(x['nom']) && texte(x['type']) && fini(x['pas']) ? [{ nom: x['nom'] as string, type: x['type'] as string, pas: x['pas'] }] : [])) }),
+    ...(estObjet(b) && texte(b['famille']) && texte(b['personne']) && fini(b['prix']) && fini(b['depuis']) && { bras: { famille: b['famille'] as string, personne: b['personne'] as string, prix: b['prix'], depuis: b['depuis'], etape: b['etape'] === 'la' ? ('la' as const) : ('demande' as const) } }),
+    ...(fini(v['brasDit']) && { brasDit: v['brasDit'] }), ...(fini(v['mouture']) && { mouture: Math.max(0, v['mouture']) }),
+  };
+}
 /** Illisible : elle repart avec un compte tout neuf, dès le soir. */
 function compteLu(v: unknown): CompteFamille | null {
   if (!estObjet(v) || !fini(v['depuis']) || !fini(v['grenier'])) return null;
@@ -266,7 +319,9 @@ function compteLu(v: unknown): CompteFamille | null {
   const n = nombres(v, { grenier: 0, cote: 0, gagne: 0, cuit: 0, repere: 0, poids: 0, reste: 0, triste: 0, faim: 0, toit: 0, colere: 0 });
   return {
     depuis: v['depuis'], ...n, colere: Math.min(1, n.colere), bonheur: cent(v['bonheur'], 50),
-    ...(fini(v['verse']) && { verse: v['verse'] }), ...(estObjet(d) && fini(d['pas']) && fini(d['quantite']) && typeof d['ressource'] === 'string' && Object.hasOwn(RESSOURCES, d['ressource']) && { dernier: { pas: d['pas'], ressource: d['ressource'] as IdRessource, quantite: d['quantite'] } }),
+    ...(fini(v['verse']) && { verse: v['verse'] }), ...(estObjet(d) && fini(d['pas']) && fini(d['quantite']) && typeof d['ressource'] === 'string' && Object.hasOwn(RESSOURCES, d['ressource']) && { dernier: { pas: d['pas'], ressource: d['ressource'] as IdRessource, quantite: d['quantite'], ...(fini(d['pieces']) && { pieces: d['pieces'] }) } }),
+    ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
+    ...(Array.isArray(v['achats']) && { achats: liste(v['achats']).flatMap((x): AchatMaison[] => (fini(x['pas']) && texte(x['quoi']) && fini(x['prix']) ? [{ pas: x['pas'], quoi: x['quoi'] as string, prix: x['prix'] }] : [])) }),
     ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
     ...(fini(v['libre']) && { libre: v['libre'] }), an: nombres(v['an'], ANNEE_VIDE), ...(estObjet(v['avant']) && { avant: nombres(v['avant'], ANNEE_VIDE) }),
   };
@@ -281,7 +336,7 @@ function villageLu(v: unknown): EtatVillage | null {
     ...(estObjet(taux) && { taux: Object.fromEntries(Object.entries(taux).filter(([k, n]) => Object.hasOwn(IMPOTS, k) && fini(n)).map(([k, n]) => [k as IdImpot, Math.round(cent(n, 0))])) as Taux }), ...(fini(v['grace']) && { grace: v['grace'] }),
     estime: cent(v['estime'], 50), reputation: cent(v['reputation'], 50), parties: Number.isSafeInteger(v['parties']) ? Math.max(0, v['parties'] as number) : 0,
     journal: liste(v['journal']).flatMap((x): FaitVillage[] => (fini(x['pas']) && FAITS.includes(x['quoi']) ? [{ pas: x['pas'], quoi: x['quoi'] as CleEvenement, ...(texte(x['nom']) && { nom: x['nom'] as string }), ...(fini(x['estime']) && { estime: x['estime'] }), ...(fini(x['reputation']) && { reputation: x['reputation'] }) }] : [])),
-    ...(zones.length && { zones }), ...(estObjet(communs) && { communs: Object.fromEntries(Object.entries(communs).filter((x): x is [string, number] => fini(x[1])).map(([k, n]) => [k, Math.min(1, Math.max(0, n))])) }), ...(partis.length && { partis }), livre: nombres(v['livre'], LIVRE_VIDE),
+    ...(zones.length && { zones }), ...(estObjet(communs) && { communs: Object.fromEntries(Object.entries(communs).filter((x): x is [string, number] => fini(x[1])).map(([k, n]) => [k, Math.min(1, Math.max(0, n))])) }), ...(partis.length && { partis }), ...marcheLu(v), livre: nombres(v['livre'], LIVRE_VIDE),
   };
 }
 /** Relit une famille. Null : elle n'est pas lisible, et s'en va sans rien casser. */

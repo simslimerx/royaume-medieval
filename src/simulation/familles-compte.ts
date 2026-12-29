@@ -11,6 +11,7 @@ import { PARTAGES } from './donnees/communs';
 import { CHARGEMENT, IMPOTS, JOURS_VERSEMENT } from './donnees/impots';
 import { REPOS_TOUS_LES } from './donnees/familles';
 import { AIDE, type AnneeRecolte, BONHEUR, COMPTE_FAMILLE, CREDIT, DOUBLE, LOYER_EN, PATIENCES, PORTEE_COMMUN, RECOLTES, TOIT } from './donnees/village';
+import { ARTISANS, CLIENTS, GARDE_PIECES } from './donnees/marche';
 import { produitDe } from './familles';
 import { type AnneeFamille, ANNEE_VIDE, type CauseDepart, type CompteFamille, type EtatFamilles, type EtatVillage, type Famille, type LivreVillage, VILLAGE_NEUF } from './familles-etat';
 import { ageDe } from './familles-vie';
@@ -25,9 +26,9 @@ import { deposer, placePour, poserASol } from './stocks';
  */
 
 export const villageDe = (s: EtatFamilles | undefined): EtatVillage => s?.village ?? VILLAGE_NEUF;
-const tous = (f: Pick<Famille, 'membres'>, pas: number): number => f.membres.reduce((s, m) => s + (ageDe(m, pas) < COMPTE_FAMILLE.petit ? 0.5 : 1), 0);
+export const tousDe = (f: Pick<Famille, 'membres'>, pas: number): number => f.membres.reduce((s, m) => s + (ageDe(m, pas) < COMPTE_FAMILLE.petit ? 0.5 : 1), 0);
 /** Ce qu'elle mange en un jour ; ce qu'il lui faut de bois, de sel et d'habits. */
-export const nourritureDe = (f: Pick<Famille, 'membres'>, pas: number): number => COMPTE_FAMILLE.nourriture * tous(f, pas);
+export const nourritureDe = (f: Pick<Famille, 'membres'>, pas: number): number => COMPTE_FAMILLE.nourriture * tousDe(f, pas);
 export const besoinsDe = (f: Pick<Famille, 'membres'>): number => (COMPTE_FAMILLE.besoins * f.membres.length) / JOURS_ANNEE;
 /** Vit-elle de son travail en ce moment ? */
 export const vitIci = (f: Famille): f is Famille & { compte: CompteFamille } => f.etape === 'installee' && !!f.compte;
@@ -103,7 +104,8 @@ export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentou
   if (c.toit >= TOIT.fuit) dire('Leur toit fuit', BONHEUR.fuite);
   else if (lits >= Math.min(f.membres.length, 3)) dire('Ils sont bien logés', BONHEUR.toit);
   dire(a.poids > 25 ? 'L’impôt est trop lourd' : a.poids > 0 ? 'L’impôt est supportable' : 'Ils ne paient pas d’impôt', Math.round(lireTable(BONHEUR.impots, a.poids)));
-  dire('Ils ont du travail', BONHEUR.travail);
+  const peu = !!ARTISANS[f.metier]?.sert && c.clients !== undefined && c.clients < CLIENTS.peu;
+  dire(peu ? 'Ils n’ont pas de clients' : 'Ils ont du travail', peu ? BONHEUR.sansClients : BONHEUR.travail);
   const pres = communsPres(a.communs, f);
   dire('Ils se servent des lieux communs', Math.min(BONHEUR.communs, pres.filter((x) => !enPanne(x.etat)).length) * BONHEUR.commun);
   dire('Un lieu commun est en panne', pres.filter((x) => enPanne(x.etat)).length * BONHEUR.panne);
@@ -188,15 +190,36 @@ export function verser(m: Monde, f: Famille & { compte: CompteFamille }, taux: T
   const { grenier, cote, pris } = puiser(c, n * prix);
   // Les impôts d'abord ; ce qui manque alors se rendra plus tard.
   const rendu = Math.max(0, Math.min(credit, a - c.reste - v.pris));
+  // De vraies pièces d'abord, si la bourse suffit à tout ce versement ; sinon, en récolte ou en ouvrage.
+  const comptant = Math.floor(du + 1e-9);
+  if (comptant > 0 && f.bourse - comptant >= GARDE_PIECES) return payer(m, f, comptant, { du, credit, pris: v.pris, poids: v.poids, a });
   if (n > 0) livrer(m, f, r, n);
   const total = v.pris + rendu;
   const an = plus(c.an, { impots: total > 0 ? (pris * v.pris) / total : 0, rendu: total > 0 ? (pris * rendu) / total : 0 });
   const terre = f.terre && dette > 0 ? (({ du: _du, part: _part, ...t }) => (dette - rendu > 0.01 ? { ...t, du: dette - rendu, part: f.terre!.part! } : t))(f.terre) : f.terre;
-  // Ce qui s'est ajouté depuis la dernière fois, une fois tout payé, se partage entre le grenier et la maison.
-  const garde = (nourritureDe(f, m.sim.pas) + besoinsDe(f)) * (f.caractere === 'econome' || f.caractere === 'depensier' ? COMPTE_FAMILLE.garde[f.caractere] : COMPTE_FAMILLE.garde.ordinaire);
-  const gain = Math.max(0, Math.min(grenier - c.repere, grenier - garde)) * COMPTE_FAMILLE.cote;
-  return { f: { ...f, ...(terre && { terre }), compte: { ...c, grenier: grenier - gain, cote: cote + gain, repere: grenier - gain, poids: v.poids, gagne: 0, cuit: 0, reste: du - n * prix, an, ...(n > 0 && { dernier: { pas: m.sim.pas, ressource: r, quantite: n } }) } }, livre: { verse: pris } };
+  const partage = partager(f, { grenier, cote, repere: c.repere }, m.sim.pas);
+  return { f: { ...f, ...(terre && { terre }), compte: { ...c, ...partage, repere: partage.grenier, poids: v.poids, gagne: 0, cuit: 0, reste: du - n * prix, an, ...(n > 0 && { dernier: { pas: m.sim.pas, ressource: r, quantite: n } }) } }, livre: { verse: pris } };
 }
+/** Le même versement, en pièces : rien ne quitte son grenier. */
+function payer(m: Monde, f: Famille & { compte: CompteFamille }, n: number, v: { du: number; credit: number; pris: number; poids: number; a: number }): { f: Famille; livre: Ecriture } {
+  const c = f.compte;
+  const dette = f.terre?.du ?? 0;
+  const rendu = Math.max(0, Math.min(v.credit, v.a - c.reste - v.pris));
+  const total = v.pris + rendu;
+  m.sim.pieces += n;
+  const terre = f.terre && dette > 0 ? (({ du: _du, part: _part, ...t }) => (dette - rendu > 0.01 ? { ...t, du: dette - rendu, part: f.terre!.part! } : t))(f.terre) : f.terre;
+  const an = plus(c.an, { impots: total > 0 ? (n * v.pris) / total : 0, rendu: total > 0 ? (n * rendu) / total : 0, depense: n });
+  const { grenier, cote } = partager(f, c, m.sim.pas);
+  return { f: { ...f, bourse: f.bourse - n, ...(terre && { terre }), compte: { ...c, grenier, cote, repere: grenier, poids: v.poids, gagne: 0, cuit: 0, reste: v.du - n, an, dernier: { pas: m.sim.pas, ressource: ressourceDe(f), quantite: 0, pieces: n } } }, livre: { piecesVersees: n } };
+}
+/** Ce qui s'est ajouté depuis la dernière fois, une fois tout payé, se partage entre le grenier et la maison. */
+function partager(f: Famille, c: Pick<CompteFamille, 'grenier' | 'cote' | 'repere'>, pas: number): { grenier: number; cote: number } {
+  const garde = (nourritureDe(f, pas) + besoinsDe(f)) * (f.caractere === 'econome' || f.caractere === 'depensier' ? COMPTE_FAMILLE.garde[f.caractere] : COMPTE_FAMILLE.garde.ordinaire);
+  const gain = Math.max(0, Math.min(c.grenier - c.repere, c.grenier - garde)) * COMPTE_FAMILLE.cote;
+  return { grenier: c.grenier - gain, cote: c.cote + gain };
+}
+/** Ce qu'elle a porté la dernière fois : « 7 pains », « 12 pièces ». */
+export const direDernier = (d: NonNullable<CompteFamille['dernier']>): string => (d.pieces !== undefined ? `${d.pieces} pièce${d.pieces > 1 ? 's' : ''}` : enClair(d.ressource, d.quantite));
 /** Rangé dans la réserve du joueur la plus proche de sa porte qui en veut ; à défaut, posé devant. */
 function livrer(m: Monde, f: Famille, r: IdRessource, n: number): void {
   const ou = f.chemins?.['chezToi']?.at(-1) ?? m.sim.personnes.find((p) => p.id === 'joueur') ?? f.sortie;

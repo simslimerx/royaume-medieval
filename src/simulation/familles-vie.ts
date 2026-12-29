@@ -13,6 +13,7 @@ import type { Objet, Role } from '../rendu/personnages/roles';
 import { ALLURE } from './donnees/besoins';
 import { AGES, CHANTIER_FAMILLE, REPOS_TOUS_LES } from './donnees/familles';
 import type { Famille, Membre } from './familles-etat';
+import { atelierDe } from './familles-maisons';
 import { batiDeFamille } from './familles-union';
 import { FINS } from './familles-plans';
 import { batiDe } from './grille';
@@ -115,7 +116,7 @@ function chezDe(etat: EtatJeu, f: Famille): Chez {
       // Plus de monde que de lits : le dernier se serre au pied d'un autre.
       if (l) dedans(`lit:${i}`, m(l.x + (lits[i] ? 0 : 0.25), l.y), { angle: l.angle + h.angle, meubleId: l.id });
     });
-    const feu = (f.meubles ?? []).find((x) => x.type === 'foyer');
+    const feu = (f.meubles ?? []).find((x) => x.id.endsWith('/foyer'));
     const u = feu ?? { x: 1.5, y: 2.6 };
     f.membres.forEach((_, i) => { const a = -0.4 + i * 1.05; dedans(`feu:${i}`, m(Math.max(0.5, u.x + Math.cos(a) * 0.85), u.y + Math.sin(a) * 0.62), { vers: m(u.x, u.y) }); });
     const [potager, bois] = [f.exterieurs?.find((x) => x.type === 'potager'), f.exterieurs?.find((x) => x.type === 'bucher')];
@@ -132,6 +133,9 @@ function chezDe(etat: EtatJeu, f: Famille): Chez {
       if (bois) cour(`tente:${i}`, { x: bois.x + ((i % 3) - 1) * 0.55, y: bois.y + (i > 2 ? 0.7 : -0.5) });
     });
     if (bois) cour('bois', dans({ x: bois.x + Math.sign(seuil[0].x - bois.x) * 1, y: bois.y + avant.y * 0.7 }), bois);
+    // Devant son atelier, s'il en a un ; tourné vers lui.
+    const atelier = atelierDe(f);
+    if (atelier) cour('atelier', dans({ x: atelier.x, y: atelier.y + (atelier.type === 'metier_tisser' ? 1.35 : atelier.type === 'four_banal' ? 1.65 : atelier.type === 'four_potier' ? 1.35 : 0.95) }), atelier);
     cour('cour', pas(seuil[0], 0.5, 0.5));
     cour('seuil', seuil[0]);
     const entree = f.chemins?.['entree']?.[0] ?? seuil[0];
@@ -152,7 +156,7 @@ function chezDe(etat: EtatJeu, f: Famille): Chez {
     for (const [cle, de] of [['cour', 'cour-1'], ['seuil', 'cour-1'], ['bois', 'cour-2']] as const) { const ici = f.chemins?.[de]; if (ici?.length) e.set(cle, { p: ici[ici.length - 1]!, ou: 'loin', chemin: ici }); }
   }
   e.set('entree', { p: r.entree, ou: 'loin', chemin: [r.entree] });
-  for (const cle of ['eau', 'chezToi', 'balade', 'four']) {
+  for (const cle of ['eau', 'chezToi', 'balade', 'four', 'courses']) {
     const c = f.chemins?.[cle];
     if (c?.length) f.membres.forEach((_, i) => { const q = c[c.length - 1]!; e.set(`${cle}:${i}`, { p: q, ou: 'loin', chemin: c }); });
   }
@@ -190,10 +194,10 @@ interface Moment {
 /** Le geste d'un métier, devant chez soi, en attendant les ateliers. */
 const AU_METIER: Readonly<Partial<Record<IdMetier, readonly [PoseDessin, string]>>> = {
   paysan: ['becher', 'Bêche son potager'], bucheron: ['bucheronner', 'Fend du bois'], boulanger: ['petrir', 'Pétrit la pâte'], tisserand: ['tisser', 'Tisse devant sa porte'], potier: ['petrir', 'Pétrit l’argile'],
-  menuisier: ['scier', 'Scie des planches'], charpentier: ['scier', 'Taille une poutre'], macon: ['tailler_pierre', 'Taille une pierre'], forgeron: ['marteler', 'Martèle une ferrure'],
+  menuisier: ['scier', 'Scie des planches'], charpentier: ['scier', 'Taille une poutre'], meunier: ['petrir', 'Moud du blé'], brasseur: ['gacher_torchis', 'Brasse sa bière'], macon: ['tailler_pierre', 'Taille une pierre'], forgeron: ['marteler', 'Martèle une ferrure'],
 };
 /** Ce qu'il porte sur l'épaule ou dans les bras en allant payer. */
-const CHARGES: Readonly<Partial<Record<IdMetier, Objet>>> = { paysan: 'sac', bucheron: 'fagot', boulanger: 'pains', tisserand: 'ballot', potier: 'pot', menuisier: 'planche', charpentier: 'planche', macon: 'pierre', forgeron: 'sac' };
+const CHARGES: Readonly<Partial<Record<IdMetier, Objet>>> = { paysan: 'sac', bucheron: 'fagot', boulanger: 'pains', tisserand: 'ballot', potier: 'pot', menuisier: 'planche', charpentier: 'planche', macon: 'pierre', meunier: 'sac', brasseur: 'sac', forgeron: 'sac' };
 const H = 60;
 function journeeChezSoi(f: Famille, i: number, jour: number, age: number): Moment[] {
   const m = f.membres[i]!;
@@ -209,6 +213,8 @@ function journeeChezSoi(f: Famille, i: number, jour: number, age: number): Momen
   const loyer: Moment[] = i === 0 && f.compte?.verse === jour ? [{ a: 10.4 * H + d, ou: 'chezToi:0', pose: 'donner', dit: 'Apporte son loyer', porte: CHARGES[f.metier] ?? 'sac', sinon: 12 }] : [];
   // Un jour sur deux, la mère cuit le pain au four de tous.
   const four: Moment[] = i === (seul ? 0 : 1) && (jour + f.numero) % 2 === 1 ? [{ a: 9.4 * H + d, ou: `four:${i}`, pose: 'cuisiner', dit: 'Cuit son pain au four de tous', porte: 'panier', sinon: 25 }] : [];
+  // Une fois tous les six jours, elle fait ses courses chez un voisin, ou chez toi.
+  const courses: Moment[] = i === (seul ? 0 : 1) && f.compte ? [{ a: 9.9 * H + d, ou: `courses:${i}`, pose: 'parler', dit: 'Fait ses courses', porte: 'panier', sinon: 12 }] : [];
   if (repos) return estAdulte(m)
     ? [lit, { a: 6.5 * H + d, ou: feu, pose: 'chauffer', dit: 'Se chauffe près du feu' }, { a: 8.5 * H + d, ou: `balade:${i}`, pose: 'parler', dit: 'Se promène', sinon: 20 }, ...loyer, { a: 11.3 * H, ou: 'seuil', pose: 'attendre', dit: 'Prend l’air devant sa porte' }, repas(12), { a: 13.5 * H + d, ou: `chezToi:${i}`, pose: 'parler', dit: 'Vient aux nouvelles', sinon: 30 }, { a: 17.5 * H, ou: `jeu:${i}`, pose: 'assis_sol', dit: 'Se repose' }, repas(19.3), coucher(21)]
     : [lit, { a: 7.5 * H + d, ou: feu, pose: 'manger_debout', dit: 'Mange' }, { a: 9 * H + d, ou: `jeu:${i}`, pose: 'jouer', dit: 'Joue' }, repas(12), { a: 13 * H + d, ou: `jeu2:${i}`, pose: 'jouer', dit: 'Joue' }, repas(19.3), coucher(20.3)];
@@ -222,15 +228,15 @@ function journeeChezSoi(f: Famille, i: number, jour: number, age: number): Momen
     ];
   }
   const [pose, dit] = AU_METIER[m.metier!] ?? ['parler', 'Travaille devant chez lui'];
-  const atelier = m.metier === 'paysan' ? `potager:${i}` : m.metier === 'bucheron' ? 'bois' : 'cour';
+  const atelier = m.metier === 'paysan' ? `potager:${i}` : m.metier === 'bucheron' ? 'bois' : atelierDe(f) ? 'atelier' : 'cour';
   // Un grand enfant y va le matin ; sans lui, c'est la mère.
   const vaALEau = !f.membres.some((x) => !estAdulte(x) && ageDe(x, jour * MINUTES_JOUR) >= AGES.ado);
   if (i === 0) return [
-    lit, { a: 5.3 * H + d, ou: feu, pose: 'chauffer', dit: 'Rallume le feu' }, { a: 6.2 * H + d, ou: feu, pose: 'manger_debout', dit: 'Mange' }, { a: 7 * H + d, ou: atelier, pose, dit }, ...(seul ? eau(8.6) : []), ...four, ...loyer, ...(loyer.length || four.length ? [{ a: 11.4 * H + d, ou: atelier, pose, dit }] : []), repas(12),
+    lit, { a: 5.3 * H + d, ou: feu, pose: 'chauffer', dit: 'Rallume le feu' }, { a: 6.2 * H + d, ou: feu, pose: 'manger_debout', dit: 'Mange' }, { a: 7 * H + d, ou: atelier, pose, dit }, ...(seul ? eau(8.6) : []), ...four, ...courses, ...loyer, ...(loyer.length || four.length ? [{ a: 11.4 * H + d, ou: atelier, pose, dit }] : []), repas(12),
     { a: 13 * H + d, ou: atelier, pose, dit }, { a: 16.5 * H + d, ou: 'bois', pose: 'bucheronner', dit: 'Fend du bois pour le soir' }, { a: 18 * H + d, ou: `jeu:${i}`, pose: 'assis_sol', dit: 'Se repose devant chez lui' }, repas(19), coucher(21),
   ];
   return [
-    lit, { a: 5.8 * H + d, ou: feu, pose: 'cuisiner', dit: 'Prépare le repas' }, ...(vaALEau ? eau(7) : []), { a: 8.8 * H + d, ou: `potager:${i}`, pose: 'becher', dit: 'Bêche le potager' }, ...four, { a: 11 * H + d, ou: feu, pose: 'cuisiner', dit: 'Prépare le repas' }, repas(12),
+    lit, { a: 5.8 * H + d, ou: feu, pose: 'cuisiner', dit: 'Prépare le repas' }, ...(vaALEau ? eau(7) : []), { a: 8.8 * H + d, ou: `potager:${i}`, pose: 'becher', dit: 'Bêche le potager' }, ...four, ...courses, { a: 11 * H + d, ou: feu, pose: 'cuisiner', dit: 'Prépare le repas' }, repas(12),
     { a: 13.3 * H + d, ou: 'seuil', pose: 'petrir', dit: 'Lave le linge' }, { a: 15 * H + d, ou: `potager:${i}`, pose: 'cueillir', dit: 'Cueille au potager' }, { a: 17.6 * H + d, ou: feu, pose: 'cuisiner', dit: 'Prépare la soupe' }, repas(19), coucher(21),
   ];
 }
@@ -382,14 +388,20 @@ export function tentesDesFamilles(etat: EtatJeu): { id: string; x: number; y: nu
 
 const ROLES: Readonly<Partial<Record<IdMetier, readonly [homme: Role, femme: Role]>>> = {
   paysan: ['paysan', 'paysanne'], bucheron: ['bucheron', 'paysanne'], boulanger: ['boulanger', 'boulanger'], tisserand: ['tailleur', 'tisserande'], potier: ['potier', 'potier'], menuisier: ['charpentier', 'charpentier'],
-  charpentier: ['charpentier', 'charpentier'], macon: ['macon', 'macon'], forgeron: ['forgeron', 'forgeron'],
+  charpentier: ['charpentier', 'charpentier'], macon: ['macon', 'macon'], meunier: ['meunier', 'meunier'], brasseur: ['tavernier', 'tavernier'], forgeron: ['forgeron', 'forgeron'],
+};
+/** Leur mise suit leur maison, et non la bourse du jour : on ne change pas d'habit à chaque marché. */
+const aisance = (f: Pick<Famille, 'bourse' | 'meubles' | 'compte'>): number => {
+  if (!f.compte) return f.bourse >= 220 ? 3 : f.bourse >= 120 ? 2 : 1;
+  const l = (f.meubles ?? []).filter((x) => x.id.includes('/lit-') && x.type !== 'paillasse').length;
+  return Math.min(3, 1 + (l >= 2 || (f.compte.achats?.length ?? 0) >= 2 ? 1 : 0) + ((f.compte.achats?.length ?? 0) >= 5 ? 1 : 0));
 };
 const tenues = new Map<string, Apparence>();
 /** Même personne, même objet : le dessin s'en sert pour la reconnaître. */
-export function apparenceDuMembre(f: Pick<Famille, 'id' | 'bourse'>, m: Membre, pas: number): Apparence {
+export function apparenceDuMembre(f: Pick<Famille, 'id' | 'bourse' | 'meubles' | 'compte'>, m: Membre, pas: number): Apparence {
   const age = ageDe(m, pas);
   const palier = age < AGES.ado ? 'enfant' : age < AGES.adulte ? 'adolescent' : age < AGES.vieux ? 'adulte' : 'vieillard';
-  const niveau = f.bourse >= 220 ? 3 : f.bourse >= 120 ? 2 : 1;
+  const niveau = aisance(f);
   const cle = `${m.id}/${m.nom}/${m.sexe}/${m.metier ?? ''}/${palier}/${niveau}`;
   const connue = tenues.get(cle);
   if (connue) return connue;
@@ -452,7 +464,7 @@ export const gensDesFamilles = parEtat((etat: EtatJeu): readonly Gens[] => {
           }
           if (pose === 'dormir_lit') { lit = s.la.meubleId; if (!lit) pose = 'dormir'; }
           if (s.ou.startsWith('tente:')) abri = `${f.id}/tente`;
-          if (s.ou.startsWith('chezToi:') || s.ou.startsWith('balade:') || s.ou.startsWith('eau:') || s.ou.startsWith('four:')) { x += 0.55 * Math.cos(i * 2.4); y += 0.55 * Math.sin(i * 2.4); }
+          if (s.ou.startsWith('chezToi:') || s.ou.startsWith('balade:') || s.ou.startsWith('eau:') || s.ou.startsWith('four:') || s.ou.startsWith('courses:')) { x += 0.55 * Math.cos(i * 2.4); y += 0.55 * Math.sin(i * 2.4); }
         }
       }
     }
@@ -489,5 +501,5 @@ export const portesTenues = parEtat((etat: EtatJeu): { portes: readonly string[]
 export function foyersDesFamilles(etat: EtatJeu): { id: string; allume: boolean }[] {
   const h = etat.horloge.heure;
   const allume = (h >= 5.2 && h < 8) || (h >= 10.8 && h < 13) || (h >= 17.5 && h < 21);
-  return (etat.simulation?.familles?.familles ?? []).flatMap((f) => batiDeFamille(f).meubles.filter((m) => m.type === 'foyer').map((m) => ({ id: m.id, allume })));
+  return (etat.simulation?.familles?.familles ?? []).flatMap((f) => batiDeFamille(f).meubles.filter((m) => m.id.endsWith('/foyer')).map((m) => ({ id: m.id, allume })));
 }

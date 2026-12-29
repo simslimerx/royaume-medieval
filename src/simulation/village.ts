@@ -17,10 +17,12 @@ import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, JOURNAL, LAISSEE, OFFRIR, PREVEN
 import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
 import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
-  type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
+  type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
 } from './familles-compte';
 import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
 import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
+import { poserAtelier } from './familles-maisons';
+import { type VueArgent, alertesMarche, lireArgent, tenirMarche } from './familles-marche';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
@@ -56,7 +58,7 @@ export function tenirVillage(m: Monde): void {
   const siens = (): (Famille & { compte: CompteFamille })[] => m.sim.familles!.familles.filter(vitIci);
   for (const f of m.sim.familles!.familles) if (f.etape === 'installee' && !f.compte) {
     const { compte, livre } = ouvrirCompte(f, pas, rangDe(m) < LOYER.rang);
-    changer(m, { ...f, compte });
+    changer(m, { ...poserAtelier(f), compte });
     inscrire(m, livre);
   }
   // Paysan libre depuis peu : ceux qui étaient déjà là sont prévenus avant leur premier loyer.
@@ -71,6 +73,7 @@ export function tenirVillage(m: Monde): void {
     inscrire(m, r.livre);
   }
   if (heure === COMPTE_FAMILLE.soir) finDuJour(m);
+  tenirMarche(m);
 }
 const doitPorter = (m: Monde, f: Famille & { compte: CompteFamille }): boolean => !!f.terre?.du || Object.keys(tauxPour(f, tauxVoulus(m.sim.familles), rangDe(m), m.sim.pas, enGrace(m.sim.familles, m.sim.pas))).length > 0;
 function finDuJour(m: Monde): void {
@@ -567,6 +570,8 @@ export interface VueCompte {
   /** Ils demandent des vivres ; et ce que le joueur donnerait. */
   demande: boolean;
   don: { jours: number; quoi: string; possible: boolean };
+  /** Son argent, ses clients, sa maison. */
+  argent: VueArgent;
   /** Ce qu'ils aimeraient recevoir ; `refus` : pourquoi on ne peut pas l'offrir maintenant. */
   cadeau: { quoi: string; refus?: string };
   /** On peut les renvoyer : la terre est au joueur, et ce n'est pas déjà dit. */
@@ -595,8 +600,8 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   const reste = p ? Math.max(1, Math.ceil((p.pas - m.sim.pas) / MINUTES_JOUR)) : 0;
   return {
     bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
-    ...(c.dernier && { dernier: enClair(c.dernier.ressource, c.dernier.quantite) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
-    cadeau: { quoi: enClair(aime.ressource, aime.quantite), ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
+    ...(c.dernier && { dernier: direDernier(c.dernier) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
+    argent: lireArgent(m, f), cadeau: { quoi: enClair(aime.ressource, aime.quantite), ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
     ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
   };
 }
@@ -630,7 +635,7 @@ export function alertesVillage(m: Monde): Alerte[] {
     else if (c.demande?.ouverte) res.push({ id: `famille_aide:${f.id}`, niveau: 'attention', phrase: `Les ${f.nom} n’ont presque plus rien : « Il nous manque ${AIDE.jours} jours de pain. »`, ...plus });
     else if (c.toit >= TOIT.fuit) res.push({ id: `famille_toit:${f.id}`, niveau: 'info', phrase: `Le toit des ${f.nom} fuit : ils n’ont plus de quoi l’entretenir.`, ...plus });
     if (c.libre !== undefined && c.libre > pas && c.libre <= pas + PREVENIR_LOYER * MINUTES_JOUR && c.libre - pas > (PREVENIR_LOYER - 1) * MINUTES_JOUR) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Tu es paysan libre : les ${f.nom} te porteront un loyer dans ${PREVENIR_LOYER} jours.`, ...plus });
-    if (c.dernier && c.dernier.pas - c.depuis < 12 * MINUTES_JOUR && pas - c.dernier.pas < 180) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Les ${f.nom} t’ont apporté leur ${f.terre?.facon === 'vendue' || f.terre?.vendue ? 'dû' : 'loyer'} : ${enClair(c.dernier.ressource, c.dernier.quantite)}.`, ...plus });
+    if (c.dernier && c.dernier.pas - c.depuis < 12 * MINUTES_JOUR && pas - c.dernier.pas < 180) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Les ${f.nom} t’ont apporté leur ${f.terre?.facon === 'vendue' || f.terre?.vendue ? 'dû' : 'loyer'} : ${direDernier(c.dernier)}.`, ...plus });
   }
   for (const p of s.village?.partis ?? []) if (pas - p.pas < 1.5 * MINUTES_JOUR) { const l = s.laissees?.find((x) => x.de === p.nom && x.depuis === p.pas); res.push({ id: `famille_partie:${p.nom}`, niveau: 'attention', phrase: `Les ${p.nom} sont partis : ${CAUSES[p.cause]}.${l ? ' Tu as un an pour racheter leur maison.' : ''}`, ...(l && { ou: l.entree ?? { x: l.maison.x, y: l.maison.y }, familleId: l.id }) }); }
   if (siens.length) {
@@ -640,5 +645,6 @@ export function alertesVillage(m: Monde): Alerte[] {
     if (debut < RECOLTES.annonce && a !== 'ordinaire') res.push({ id: 'famille_annee', niveau: a === 'disette' ? 'attention' : 'info', phrase: a === 'disette' ? 'Mauvaise année chez les familles : leurs récoltes seront maigres jusqu’à l’été prochain. Baisse l’impôt, ou garde de quoi les aider.' : 'Belle année chez les familles : leurs granges seront pleines.' });
     for (const x of lieuxCommunsDe(m.etat)) if (enPanne(x.etat) && siens.some((f) => communsPres([x], f).length)) res.push({ id: `famille_panne:${x.id}`, niveau: 'info', phrase: `${majuscule(NOMS_COMMUNS[x.quoi])} commun est en panne : remets-le en état.`, ou: { x: x.x, y: x.y } });
   }
+  if (siens.length) res.push(...alertesMarche(m));
   return res;
 }

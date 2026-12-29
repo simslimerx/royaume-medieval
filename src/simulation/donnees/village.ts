@@ -28,12 +28,12 @@ export type AnneeRecolte = keyof typeof RECOLTES.part;
 
 /** Ce que chacun apporte pour son loyer : son grain, ou son ouvrage. */
 export const LOYER_EN: Readonly<Partial<Record<IdMetier, IdRessource>>> = {
-  paysan: 'ble', bucheron: 'bois', boulanger: 'pain', tisserand: 'tissu', potier: 'poterie', menuisier: 'planches', charpentier: 'planches', macon: 'pierre', forgeron: 'clous',
+  paysan: 'ble', bucheron: 'bois', boulanger: 'pain', tisserand: 'tissu', potier: 'poterie', meunier: 'farine', brasseur: 'biere', menuisier: 'planches', charpentier: 'planches', macon: 'pierre', forgeron: 'clous',
 };
 
 /** Le bonheur, de 0 à 100 : ce qu'on ajoute à `base` (table C4 de la conception). */
 export const BONHEUR = {
-  base: 50, nourris: 10, faim: -25, toit: 10, fuite: -15, travail: 10, commun: 2, communs: 4, panne: -2, amis: 5, querelle: -5, cadeau: 10, estime: 5,
+  base: 50, nourris: 10, faim: -25, toit: 10, fuite: -15, travail: 10, sansClients: -5, commun: 2, communs: 4, panne: -2, amis: 5, querelle: -5, cadeau: 10, estime: 5,
   impots: [[0, 10], [10, 5], [25, 0], [40, -20], [60, -40], [100, -60]],
   /** Il change au plus de tant par jour. */
   pas: 10,

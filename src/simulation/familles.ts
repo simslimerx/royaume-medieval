@@ -30,9 +30,10 @@ import { jardinFait, maisonsDesFamilles, occupants } from './familles-union';
 import { attraitsDe } from './estime';
 import { AIDE, CREDIT, PORTEE_COMMUN } from './donnees/village';
 import { JOURS_VERSEMENT } from './donnees/impots';
-import { enClair, enGrace, lieuxCommunsDe, tauxPour, tauxVoulus } from './familles-compte';
+import { direDernier, enGrace, lieuxCommunsDe, tauxPour, tauxVoulus } from './familles-compte';
 import { enPanne } from './communs';
 import { type VueCompte, type VueLaissee, aReprendre, alertesVillage, lireCompte, lireLaissees, reprendre, tenirVillage } from './village';
+import { ouFaireLesCourses } from './familles-marche';
 import { PAR_MINUTE, ageDe, etapeDeLeurMaison, gensDesFamilles, longueurDe, surLeTrajet } from './familles-vie';
 import { aUnePorte, batiDe, coutCase, pointCase } from './grille';
 import { lire } from './lecture';
@@ -99,15 +100,17 @@ function tirer(graine: number, numero: number, pas: number, dejaPris: ReadonlySe
   };
 }
 /** Ce qu'elle produit en une année ordinaire, en pièces. */
-export const produitDe = (f: Pick<Famille, 'metier' | 'membres' | 'caractere'>): number => {
+export const produitDe = (f: Pick<Famille, 'metier' | 'membres' | 'caractere' | 'compte'>): number => {
   const { produit } = METIERS_FAMILLES.find((x) => x.metier === f.metier) ?? { produit: METIERS[f.metier].salaire * GAIN.jours * 2 };
   const adultes = f.membres.filter((m) => m.metier).length;
   const enfants = f.membres.length - adultes;
   // La table compte deux parents et deux enfants. Seul, il manque un gagne-pain.
-  return Math.round((produit - (adultes < 2 ? GAIN.jours * GAIN.autres : 0) + (enfants - 2) * (GAIN.enfant / 2)) * (f.caractere === 'travailleur' ? 1.1 : 1));
+  // Un artisan sans clients cultive et se loue à la journée : il gagne alors comme un paysan.
+  const [champ, part] = [Math.min(produit, METIERS_FAMILLES[0]!.produit), f.compte?.clients ?? 1];
+  return Math.round((champ + (produit - champ) * part - (adultes < 2 ? GAIN.jours * GAIN.autres : 0) + (enfants - 2) * (GAIN.enfant / 2)) * (f.caractere === 'travailleur' ? 1.1 : 1));
 };
 /** Le loyer d'une année à ce taux. Il n'est levé qu'à partir du rang de paysan libre. */
-export const loyerParAn = (f: Pick<Famille, 'metier' | 'membres' | 'caractere'>, taux: number = LOYER.taux): number => Math.round(produitDe(f) * taux);
+export const loyerParAn = (f: Pick<Famille, 'metier' | 'membres' | 'caractere' | 'compte'>, taux: number = LOYER.taux): number => Math.round(produitDe(f) * taux);
 
 // ───────────── Où peut-on les mettre ─────────────
 
@@ -341,7 +344,7 @@ export function tenirFamilles(m: Monde): void {
   tenirVillage(m);
 }
 /** Leurs murs se lèvent : qui se trouvait dedans est remis devant la porte, tas compris (`degager` et `degagerLesTas` ne voient que ce qui est pris DANS un mur). */
-function degagerLeurMaison(m: Monde, f: Famille): void {
+export function degagerLeurMaison(m: Monde, f: Famille): void {
   const h = f.maison!;
   const contours = contoursMonde(h);
   const dehors = f.chemins?.['entree']?.[0] ?? f.sortie;
@@ -366,6 +369,8 @@ export function cheminsDe(m: Monde, f: Famille): Readonly<Record<string, readonl
   const chezToi = m.etat.maisons.find((x) => estCouverte(m.etat, x) && x.id !== h?.id && aUnePorte(x));
   const porte = chezToi && batiDe(chezToi).portes[0];
   if (porte) chemin('chezToi', { x: porte.centre.x + porte.normale.x * 1.6, y: porte.centre.y + porte.normale.y * 1.6, portee: 1 });
+  const courses = ouFaireLesCourses(m, f);
+  if (courses === 'toi') { if (r['chezToi']) r['courses'] = r['chezToi']; } else if (courses) chemin('courses', { ...courses, portee: 1.4 });
   // Une promenade, chaque fois ailleurs : un point à une vingtaine de mètres, où l'on peut aller.
   const jour = Math.floor(m.jour);
   const g = grille(m);
@@ -666,7 +671,7 @@ function direLoyer(m: Monde, f: Famille): string {
   if (enGrace(s, pas)) return 'Tu leur fais grâce en ce moment.';
   if (f.terre?.facon === 'vendue' || f.terre?.vendue) return f.terre.du ? `Pas de loyer : ils sont chez eux. Ils te doivent encore ${Math.ceil(f.terre.du)} pièces, qu’ils rendent sur leur récolte.` : 'Pas de loyer : ils sont chez eux.';
   if (!Object.keys(tauxPour(f, tauxVoulus(s), m.sim.richesse?.rang ?? 1, pas, false)).length) return 'Tu ne leur prends rien.';
-  return c?.dernier ? `Dernier loyer : ${enClair(c.dernier.ressource, c.dernier.quantite)}.` : 'Ils le portent en grain ou en ouvrage, tous les six jours.';
+  return c?.dernier ? `Dernier loyer : ${direDernier(c.dernier)}.` : 'Ils le portent tous les six jours : en pièces s’ils en ont, sinon en grain ou en ouvrage.';
 }
 const voir = (m: Monde, f: Famille): VueFamille => {
   const adultes = f.membres.filter((x) => x.metier);
