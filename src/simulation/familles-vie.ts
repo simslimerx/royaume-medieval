@@ -498,6 +498,43 @@ export const portesTenues = parEtat((etat: EtatJeu): { portes: readonly string[]
   }
   return { portes, fermes, ouverts };
 });
+/** Leurs ateliers, au travail tant que quelqu'un s'y tient : le four fume, la meule tourne. */
+export const ateliersDesFamilles = parEtat((etat: EtatJeu): readonly { id: string; type: string; dehors: boolean; au: boolean }[] => {
+  const l = etat.simulation?.familles?.familles;
+  if (!l?.length || !etat.carte) return [];
+  const t = instantDe(etat);
+  return l.flatMap((f) => {
+    const a = f.etape === 'installee' && f.maison && f.terre?.parcelle ? atelierDe(f) : undefined;
+    if (!a) return [];
+    const j = journee(etat, f, 0, t.jour, t.pas0, t.minute);
+    const s = j.filter((x) => x.a <= t.minute).at(-1);
+    return [{ id: a.id, type: a.type, dehors: !!f.exterieurs?.some((x) => x.id === a.id), au: s?.ou === 'atelier' && t.minute >= s.arrive }];
+  });
+});
+const planches = new WeakMap<Famille, { x: number; y: number; angle: number } | null>();
+/** Où tient une planche de vente : contre le mur, à côté de la porte, là où rien n'est posé. */
+export function placeDeLaPlanche(etat: EtatJeu, f: Famille): { x: number; y: number; angle: number } | null {
+  const vu = planches.get(f);
+  if (vu !== undefined) return vu;
+  let res: { x: number; y: number; angle: number } | null = null;
+  const p = f.terre?.parcelle;
+  if (f.maison && p) {
+    const porte = batiDe(f.maison).portes[0]!;
+    const seuil = chezDe(etat, f).endroits.get('seuil')!.p;
+    const s = (seuil.x - porte.centre.x) * porte.normale.x + (seuil.y - porte.centre.y) * porte.normale.y > 0 ? 1 : -1;
+    const n = { x: porte.normale.x * s, y: porte.normale.y * s };
+    const choses = [...(f.exterieurs ?? []), ...(f.meubles ?? []).filter((x) => x.maisonId === null)];
+    for (const cote of [1.35, -1.35, 1.7, -1.7, 2.1, -2.1]) {
+      const q = { x: porte.centre.x + n.x * 0.62 - n.y * cote, y: porte.centre.y + n.y * 0.62 + n.x * cote };
+      if (q.x < p.x + 0.6 || q.y < p.y + 0.4 || q.x > p.x + p.l - 0.6 || q.y > p.y + p.h - 0.4) continue;
+      if (choses.some((x) => Math.hypot(x.x - q.x, x.y - q.y) < 1.25)) continue;
+      res = { ...q, angle: Math.atan2(n.y, n.x) - Math.PI / 2 };
+      break;
+    }
+  }
+  planches.set(f, res);
+  return res;
+}
 /** Leurs foyers éteints : quand tout le monde dort, et l'été hors des repas. */
 export function foyersDesFamilles(etat: EtatJeu): { id: string; allume: boolean }[] {
   const h = etat.horloge.heure;

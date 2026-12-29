@@ -10,10 +10,11 @@ import { estCouverte } from './bati';
 import { marchandDe } from './commerce';
 import type { Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
-import { FONDER } from './donnees/familles';
+import { FONDER, REPOS_TOUS_LES } from './donnees/familles';
+import { placeDeLaPlanche } from './familles-vie';
 import { EVOLUER } from './donnees/maisons-familles';
 import { type AnneeRecolte } from './donnees/village';
-import { ACHETER_A_MANGER, ARTISANS, BRAS, CLIENTS, COMMANDE, COURSES, GARDE_PIECES, GARDE_VENTE, GOURMAND, JOUR_DES_COURSES, LARGESSE, MARCHAND_FAMILLES, PART_DU_MEUNIER, PIECES_RARES, PLAISIR_DU_RESTE, PRIX_VILLAGE } from './donnees/marche';
+import { ACHETER_A_MANGER, ARTISANS, BRAS, CLIENTS, COMMANDE, COURSES, GARDE_PIECES, GARDE_VENTE, GOURMAND, JOUR_DES_COURSES, LARGESSE, MARCHAND_FAMILLES, PART_DU_MEUNIER, PIECES_RARES, PLAISIR_DU_RESTE, PLANCHE, PRIX_VILLAGE } from './donnees/marche';
 import { JOURS_VERSEMENT } from './donnees/impots';
 import { BONHEUR, COMPTE_FAMILLE, PORTEE_COMMUN } from './donnees/village';
 import { anneeDe, besoinsDe, enClair, jourDeVersement, metierAuVillage, nourritureDe, tousDe, villageDe, vitIci } from './familles-compte';
@@ -602,6 +603,21 @@ export const rappelerBras = (recu: EtatJeu): ResultatTache =>
     finirBras(m);
     return { avis: 'Il revient travailler pour toi.' };
   });
+
+/** De jour, qui a de quoi vendre sort une planche devant sa porte ; pas les jours de repos. Avec un joli mot : ce qu'il y a dessus. */
+export const planchesDeVente = parEtat((etat: EtatJeu): readonly { id: string; x: number; y: number; angle: number; quoi: IdRessource; graine: number }[] => {
+  const l = etat.simulation?.familles?.familles;
+  const h = etat.horloge.heure;
+  if (!l?.length || h < PLANCHE.de || h >= PLANCHE.a) return [];
+  const m = { sim: etat.simulation! };
+  const jour = Math.floor(etat.horloge.jour ?? 0);
+  return l.flatMap((f) => {
+    const r = ARTISANS[f.metier]?.vend[0] ?? (f.metier === 'boutiquier' ? ('biere' as const) : undefined);
+    if (!r || !vitIci(f) || (jour + f.numero) % REPOS_TOUS_LES === 0 || (f.metier !== 'boutiquier' && disponible(m, f) < coutRessource(r))) return [];
+    const ou = placeDeLaPlanche(etat, f);
+    return ou ? [{ id: f.id, ...ou, quoi: r, graine: f.numero }] : [];
+  });
+});
 
 // ───────────── Un ouvrier fonde une famille ─────────────
 

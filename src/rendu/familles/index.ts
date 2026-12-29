@@ -3,7 +3,8 @@ import { contourEncre, remplir } from '../encre';
 import { courbe, ovale, rectangle } from '../formes';
 import { hacher } from '../alea';
 import { filet, latte, moellon } from '../meubles/outils';
-import { bosse, herbes } from '../mobilier/outils';
+import { chou, courge, jarre, miche } from '../mobilier/marchandises';
+import { accessoire, bosse, herbes, sac } from '../mobilier/outils';
 import { PALETTE, alpha, assombrir, varierDe } from '../palette';
 import { tissu } from '../textures';
 import { biseau, ombreContact, ombreVolume } from '../volume';
@@ -110,6 +111,31 @@ export const creerToile = (g: number): ObjetScene[] => {
       latte(c, 0, 0, l + 0.34, 0.075, '#7d5636', { graine: g, ep: 0.026, relief: 1 });
     },
     dessinerOmbre: (c, e) => ombreVolume(c, rectangle(0, 0, l - 0.1, h - 0.1), 0.9, e),
+  }];
+};
+/** La planche de vente : deux tréteaux, un bout de toile, et ce que la maison sait faire. Le chaland est du côté des y positifs. */
+export const creerPlanche = (quoi: string, g = 1): ObjetScene[] => {
+  const table = rectangle(0, 0, 1.15, 0.5);
+  return [{
+    couche: 'exterieurBas',
+    dessiner(c, env) {
+      for (const x of [-0.42, 0.42]) latte(c, x, 0, 0.075, 0.6, '#8a5f3a', { graine: g + x, ep: 0.02 });
+      ombreContact(c, table, 0.1, 0.45);
+      for (const y of [-0.125, 0.125]) latte(c, 0, y, 1.15, 0.25, varierDe('#b98a55', hacher(g, y), hacher(g, 3), 0.12), { graine: g + y * 8, ep: 0.024, relief: 1 });
+      const nappe = rectangle(0, 0.03, 0.46, 0.56, 0.02);
+      tissu(c, nappe, { teinte: ['#c9573f', '#4f7fae', '#e0b04a', '#6f9a5a'][g % 4]!, graine: g });
+      contourEncre(c, nappe, { ep: 0.018, graine: g });
+      const place = (f: (x: number, y: number, i: number) => void): void => { for (let i = 0; i < 6; i++) f(-0.4 + (i % 3) * 0.4 + (hacher(g, i) - 0.5) * 0.06, i < 3 ? -0.1 : 0.12, g * 7 + i); };
+      if (quoi === 'pain') place((x, y, i) => miche(c, x, y, 0.115, i));
+      else if (quoi === 'poterie') place((x, y, i) => jarre(c, x, y, 0.1 + 0.02 * hacher(i, 2), ['#b0603a', '#c98352', '#8a5f45'][i % 3]!, i, 0, i % 2 > 0));
+      else if (quoi === 'biere') for (const x of [-0.32, 0.32]) accessoire(c, env, 'tonneau', x, 0, hacher(g, x) * 6, 0.62, g + (x > 0 ? 1 : 0), 0);
+      else if (quoi === 'tissu') [-0.36, 0, 0.36].forEach((x, i) => { const f = rectangle(x, 0, 0.27, 0.36, 0.05 * (i - 1)); tissu(c, f, { teinte: ['#3f6f9a', '#d9c598', '#8f3f55'][(i + g) % 3]!, graine: g + i }); filet(c, [P(x - 0.11, 0.05), P(x + 0.11, 0.05)], alpha(PALETTE.fondOmbre, 0.3), 0.02); contourEncre(c, f, { ep: 0.02, graine: g + i }); });
+      else if (quoi === 'farine' || quoi === 'ble') { sac(c, -0.3, 0, 0.18, 0.2, g); sac(c, 0.3, 0.02, 0.17, 0.5, g + 1, '#efe6cf'); }
+      else if (quoi === 'bois' || quoi === 'planches') for (let i = 0; i < 4; i++) latte(c, 0, -0.15 + i * 0.1, 0.85, 0.075, varierDe('#a8764a', hacher(g, i), 0.5, 0.2), { graine: g + i, ep: 0.018, relief: 1 });
+      else if (quoi === 'legumes') [-0.32, 0.02, 0.34].forEach((x, i) => (i === 1 ? courge(c, x, 0, 0.13, g + i) : chou(c, x, 0.02, 0.13, g + i)));
+      else place((x, y, i) => bosse(c, ovale(x, y, 0.07, 0.06, i, 0.1), '#8b909a', i, { ep: 0.018, ombre: 0.02 }));
+    },
+    dessinerOmbre: (c, e) => ombreVolume(c, table, 0.7, e),
   }];
 };
 /** Le fanion d'une famille, d'après la couleur qu'elle aime : un des huit blasons de la planche. */

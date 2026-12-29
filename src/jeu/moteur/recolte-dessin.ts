@@ -5,7 +5,7 @@ import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
 import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerEtabli, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
-import { creerBorne, creerCordeau, creerFanion, creerLierre, creerLimiteCommune, creerToile } from '../../rendu/familles';
+import { creerBorne, creerCordeau, creerFanion, creerLierre, creerLimiteCommune, creerPlanche, creerToile } from '../../rendu/familles';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
 import { dessinerEntreeEffondree } from '../../rendu/terrain';
@@ -48,6 +48,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'toile': return carre(2.5);
     // Au plus juste : qui passe à côté du fanion n'est pas dessous, et ne coûte donc pas un morceau de carte à repeindre.
     case 'fanion': return { x0: -0.75, y0: -0.45, x1: 0.75, y1: 1.55 };
+    case 'planche': return carre(0.85);
     case 'commune': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
     case 'lierre': {
       const [l, h] = mesure(s.type);
@@ -101,6 +102,7 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'cordeau': return creerCordeau(...mesure(s.type));
     case 'toile': return poser(creerToile(s.graine), s.angle);
     case 'fanion': return creerFanion(s.type, s.graine);
+    case 'planche': return poser(creerPlanche(s.type, s.graine), s.angle);
     case 'commune': return creerLimiteCommune(...mesure(s.type));
     case 'lierre': return poser(creerLierre(...mesure(s.type), s.graine, s.part), s.angle, 1);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });

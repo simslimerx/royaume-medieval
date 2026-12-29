@@ -1,5 +1,5 @@
 import { demeureSous } from '../mine';
-import { meublerDemeure } from '../lectures';
+import { meublerDemeure, versLEau } from '../lectures';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
@@ -56,6 +56,8 @@ function surPosee(s: Session, ecran: Vec): boolean {
 
 type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'sol' | 'trace' }>;
 
+/** Ce que l'on dit du moulin à eau pendant qu'on le pose ou qu'on le pousse. */
+export const ROUE = { oui: 'La roue est dans l’eau.', non: 'La roue ne touche pas l’eau : approche le moulin d’une rivière ou d’un canal, il se tournera tout seul.' } as const;
 function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
   switch (m.genre) {
     case 'meuble': {
@@ -71,8 +73,10 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       const ou = estMural(m) ? 'dehors' : lieuSous(base, p);
       if (ou === 'halle' && f?.categorie === 'arbre') return { r: { ok: false, raison: 'Un arbre ne pousse pas sous un toit.' }, fantomes };
       if (ou === 'dedans') return { r: { ok: false, raison: f?.categorie === 'arbre' ? 'Un arbre se plante dehors, pas dans une maison.' : 'Cet objet se pose dehors, pas dans une maison.' }, fantomes };
-      const r = poserExterieur(base, { type: m.type, modele: m.modele, point: p, angle });
-      return { r, fantomes };
+      // La roue du moulin se tourne toute seule vers l'eau, si elle est à portée.
+      const eau = versLEau(base, m.type, p, angle, (point, a) => poserExterieur(base, { type: m.type, modele: m.modele, point, angle: a }).ok);
+      const r = poserExterieur(base, { type: m.type, modele: m.modele, point: eau?.point ?? p, angle: eau?.angle ?? angle });
+      return { r: m.type === 'moulin_eau' && r.ok ? { ...r, avis: eau ? ROUE.oui : ROUE.non } : r, fantomes };
     }
     case 'ouverture':
       return { r: poserOuvertureAuPoint(base, m.type, p, rayonMur(s), undefined, m.libre ? undefined : m.style, m.libre) };

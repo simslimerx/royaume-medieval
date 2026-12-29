@@ -233,6 +233,8 @@ export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
 export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
 export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
 export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
+/** La roue du moulin se tourne vers l'eau. */
+export const versLEau = sure('versLEau', S.versLEau, null);
 /** Emprunter, prêter (page Royaume, Argent, Prêts). */
 export const [emprunter, rendrePret, prolongerPret, repondreEmprunt, effacerDette] = [sure('emprunter', S.emprunter, REFUS), sure('rendrePret', S.rendrePret, REFUS), sure('prolongerPret', S.prolongerPret, REFUS), sure('repondreEmprunt', S.repondreEmprunt, REFUS), sure('effacerDette', S.effacerDette, REFUS)];
 export const lirePrets = sure('lirePrets', S.lirePrets, null);

@@ -1,6 +1,6 @@
 import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles';
 import { TOIT } from '../../simulation/donnees/village';
-import { ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
+import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe } from '../../modele';
@@ -168,6 +168,8 @@ export class Vie {
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
     for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans) ouvrages.set(f.objetId, ouvrageDe(f));
+    // Chez les familles, un atelier où l'on travaille fume ou tourne ; sinon il attend, vide.
+    for (const a of ateliersDesFamilles(etat)) if (a.dehors && a.au && a.type in ATELIERS) ouvrages.set(a.id, { atelier: 'cuire', contenu: a.type === 'four_potier' ? 'poterie' : 'pain' });
     const appuis: Figure[] = [];
     const poser = (pose: Pose, r: number): void => {
       abords.push({ pose, place: carre(pose, r) });
@@ -297,6 +299,7 @@ export class Vie {
       poser(poseRecolte(`f:${z.id}/limite`, { x: z.x + z.l / 2, y: z.y + z.h / 2 }, { ...base, quoi: 'commune', type: `${z.l}x${z.h}`, graine: 1 }), Math.max(z.l, z.h) / 2 + 1);
       [[z.x, z.y], [z.x + z.l, z.y], [z.x + z.l, z.y + z.h], [z.x, z.y + z.h]].forEach(([x, y], i) => poser(poseRecolte(`f:${z.id}/borne-${i}`, { x: x!, y: y! }, { ...base, quoi: 'borne', type: '#4f9a62', graine: i + 5 }), 0.8));
     }
+    for (const p of planchesDeVente(etat)) poser(poseRecolte(`f:${p.id}/planche`, p, { ...base, quoi: 'planche', type: p.quoi, graine: p.graine, angle: p.angle }), 1);
     for (const f of occupants(etat)) {
       const p = f.terre?.parcelle;
       if (!p) continue;

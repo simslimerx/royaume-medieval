@@ -72,6 +72,8 @@ export const BRAS = { jours: 4, prix: 1.25, rapporte: 1.5, attente: 2, ecart: 16
 
 /** Farine laissée au moulin du joueur par une famille qui y moud : un sac sur dix, dès le rang de gens de métier, s'il y a un meunier. Une famille y moud tant de sacs par an. */
 export const PART_DU_MEUNIER = { rang: 3, part: 0.1, sacs: 7.2 } as const;
+/** Heures où la planche de vente est dehors. */
+export const PLANCHE = { de: 7.5, a: 18 } as const;
 /** L'argent qui reste ne dort pas : au jour anniversaire, une fois la maison servie, une famille dépense la moitié de ce qui dépasse sa réserve en fête et en habits, chez ses voisins d'abord ; et les plus riches aident le plus pauvre. */
 export const PLAISIR_DU_RESTE = { des: 60, part: 0.5, max: 600, riche: 400, don: 0.15, donMax: 120, pauvre: 60 } as const;
 /** Moins de tant de jours de vivres, et des pièces : on achète de quoi manger, au voisin, au joueur, sinon à ceux du dehors, un quart plus cher. */

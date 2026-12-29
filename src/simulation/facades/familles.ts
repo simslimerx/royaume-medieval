@@ -8,11 +8,11 @@ export {
   offrirCadeau, racheterMaison, refuserAide, renvoyerFamille, reglerImpots, reparerCommun, reparerLeurToit, retirerZoneCommune, trierZone,
 } from '../village';
 export {
-  type LigneEtal, type OffreMeuble, type OffreVillage, type VueArgent, type VueVillageMarche, acheterAuVillage, commanderMeuble, jourDesCourses, lireAuVillage, rappelerBras, reglerEtal, repondreBras, effacerDette, repondreEmprunt,
+  type LigneEtal, type OffreMeuble, type OffreVillage, type VueArgent, type VueVillageMarche, acheterAuVillage, commanderMeuble, jourDesCourses, lireAuVillage, rappelerBras, planchesDeVente, reglerEtal, repondreBras, effacerDette, repondreEmprunt,
 } from '../familles-marche';
 export { valeurMaison } from '../familles-maisons';
 export { type CauseBonheur, type LieuCommun, anneeDe, lieuxCommunsDe } from '../familles-compte';
 export type { AnneeFamille, CauseDepart, CompteFamille, EtatVillage, LivreVillage, ZonePosee } from '../familles-etat';
 export type { EtatFamilles, EtapeFamille, FaconFamille, Famille, MaisonLaissee, Membre, TerreFamille } from '../familles-etat';
 export { avecFamilles, estDeFamille, maisonsDesFamilles, occupants } from '../familles-union';
-export { type VueCharretteFamille, charrettesDesFamilles, etapeDeLeurMaison, foyersDesFamilles, portesTenues, tentesDesFamilles } from '../familles-vie';
+export { type VueCharretteFamille, ateliersDesFamilles, charrettesDesFamilles, etapeDeLeurMaison, foyersDesFamilles, portesTenues, tentesDesFamilles } from '../familles-vie';

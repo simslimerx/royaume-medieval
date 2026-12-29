@@ -386,6 +386,22 @@ const roueDansLEau = (m: Monde, e: Pose, d: number): boolean => {
   const [c, s] = [Math.cos(e.angle ?? 0), Math.sin(e.angle ?? 0)];
   return [[0, 0], [0.8, 0], [0.4, 0.8], [0.4, -0.8]].some(([x, y]) => estEau(m.etat, { x: e.x + (d + x!) * c - y! * s, y: e.y + (d + x!) * s + y! * c }));
 };
+/** La roue du moulin cherche l'eau toute seule : le quart de tour, puis le pas, qui l'y mettent, au plus près du doigt. Null : pas d'eau à portée. `peut` : la place est-elle libre ? */
+export function versLEau(etat: EtatJeu, type: string, point: Vec, angle: number, peut: (p: Vec, angle: number) => boolean): { point: Vec; angle: number } | null {
+  const d = ATELIERS[type as IdAtelier]?.roue;
+  if (!d) return null;
+  const dans = (e: { x: number; y: number }, a: number): boolean => { const [c, s] = [Math.cos(a), Math.sin(a)]; return [[0, 0], [0.8, 0], [0.4, 0.8], [0.4, -0.8]].every(([x, y]) => estEau(etat, { x: e.x + (d + x!) * c - y! * s, y: e.y + (d + x!) * s + y! * c })); };
+  // Déjà bien mis : on n'y touche pas.
+  for (const r of [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]) {
+    const n = r ? 12 : 1;
+    for (let q = 0; q < 24; q++) {
+      // De l'angle voulu vers les autres, à gauche puis à droite.
+      const a = angle + (q % 2 ? -1 : 1) * Math.ceil(q / 2) * (Math.PI / 12);
+      for (let k = 0; k < n; k++) { const p = { x: point.x + r * Math.cos((k * Math.PI) / 6), y: point.y + r * Math.sin((k * Math.PI) / 6) }; if (dans(p, a) && peut(p, a)) return { point: p, angle: a }; }
+    }
+  }
+  return null;
+}
 /** Un arbre debout, sauvage ou planté, trop près des ailes. */
 const arbrePres = (m: Monde, e: Pose, d: number): boolean =>
   m.etat.exterieurs.some((x) => ficheExterieur(x.type)?.categorie === 'arbre' && Math.hypot(x.x - e.x, x.y - e.y) < d) || (!!m.etat.carte && sauvagesPres(m.etat, { x0: e.x - d, y0: e.y - d, x1: e.x + d, y1: e.y + d }, 0).some((s) => s.sorte === 'arbre' && Math.hypot(s.x - e.x, s.y - e.y) < d));
