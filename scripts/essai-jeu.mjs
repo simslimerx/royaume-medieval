@@ -4879,7 +4879,7 @@ async function apparence(vue) {
   const entier = () => lire(() => {
     const place = document.querySelector('.tiroir .place');
     const zone = place.getBoundingClientRect();
-    return [...place.querySelectorAll('button')].filter((b) => b.offsetParent).filter((b) => { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return r.bottom > zone.bottom + 1 || r.top < zone.top - 1; }).map((b) => b.textContent);
+    return [...place.querySelectorAll('button')].filter((b) => b.offsetParent && !b.closest('details:not([open])')).filter((b) => { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return r.bottom > zone.bottom + 1 || r.top < zone.top - 1; }).map((b) => b.textContent);
   });
   for (const [nom, quel] of [['Clair', 'jour'], ['Sombre', 'nuit']]) {
     await t.bouton('Menu', '.outils');
