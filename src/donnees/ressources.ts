@@ -47,7 +47,7 @@ export interface FicheRessource {
   metier?: IdMetier;
   /** Valeur de base d'une unité, en pièces : travail de récolte, ou prix d'achat d'une ressource importée. Absente : une recette la fabrique. */
   valeur?: number;
-  /** Rien ne la donne encore : le catalogue n'en parle pas. À retirer le jour où la mine à étages et les fours s'allument. */
+  /** Rien ne la donne encore : le catalogue n'en parle pas. Plus aucune ressource n'attend, mais une à venir pourra. */
   attend?: true;
 }
 
@@ -107,25 +107,25 @@ const PRIMAIRES = {
  * ce qu'il en faut (3 pour une barre de fer, 12 pour une pépite d'or, 23 pour un diamant) ; celle des barres et des pierres finies ne change pas.
  */
 const BRUTES = {
-  minerai_fer: { nom: 'Minerai de fer', unite: 'morceau', compte: ['morceau de minerai de fer', 'morceaux de minerai de fer'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 1.5, attend: true },
-  minerai_cuivre: { nom: 'Minerai de cuivre', unite: 'morceau', compte: ['morceau de minerai de cuivre', 'morceaux de minerai de cuivre'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2.5, attend: true },
-  minerai_etain: { nom: 'Minerai d’étain', unite: 'morceau', compte: ['morceau de minerai d’étain', 'morceaux de minerai d’étain'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2.5, attend: true },
-  minerai_plomb: { nom: 'Minerai de plomb', unite: 'morceau', compte: ['morceau de minerai de plomb', 'morceaux de minerai de plomb'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2, attend: true },
-  minerai_argent: { nom: 'Minerai d’argent', unite: 'morceau', compte: ['morceau de minerai d’argent', 'morceaux de minerai d’argent'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 5, attend: true },
-  minerai_or: { nom: 'Minerai d’or', unite: 'morceau', compte: ['morceau de minerai d’or', 'morceaux de minerai d’or'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 9, attend: true },
-  lapis_brut: { nom: 'Lapis-lazuli brut', unite: 'morceau', compte: ['morceau de lapis-lazuli brut', 'morceaux de lapis-lazuli brut'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
-  emeraude_brute: { nom: 'Émeraude brute', unite: 'morceau', compte: ['morceau d’émeraude brute', 'morceaux d’émeraude brute'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
-  diamant_brut: { nom: 'Diamant brut', unite: 'morceau', compte: ['morceau de diamant brut', 'morceaux de diamant brut'], niveau: 8, terrain: 'montagne', metier: 'mineur', valeur: 15, attend: true },
+  minerai_fer: { nom: 'Minerai de fer', unite: 'morceau', compte: ['morceau de minerai de fer', 'morceaux de minerai de fer'], niveau: 2, terrain: 'montagne', metier: 'mineur', valeur: 1.5 },
+  minerai_cuivre: { nom: 'Minerai de cuivre', unite: 'morceau', compte: ['morceau de minerai de cuivre', 'morceaux de minerai de cuivre'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2.5 },
+  minerai_etain: { nom: 'Minerai d’étain', unite: 'morceau', compte: ['morceau de minerai d’étain', 'morceaux de minerai d’étain'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2.5 },
+  minerai_plomb: { nom: 'Minerai de plomb', unite: 'morceau', compte: ['morceau de minerai de plomb', 'morceaux de minerai de plomb'], niveau: 4, terrain: 'montagne', metier: 'mineur', valeur: 2 },
+  minerai_argent: { nom: 'Minerai d’argent', unite: 'morceau', compte: ['morceau de minerai d’argent', 'morceaux de minerai d’argent'], niveau: 6, terrain: 'montagne', metier: 'mineur', valeur: 5 },
+  minerai_or: { nom: 'Minerai d’or', unite: 'morceau', compte: ['morceau de minerai d’or', 'morceaux de minerai d’or'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 9 },
+  lapis_brut: { nom: 'Lapis-lazuli brut', unite: 'morceau', compte: ['morceau de lapis-lazuli brut', 'morceaux de lapis-lazuli brut'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 15 },
+  emeraude_brute: { nom: 'Émeraude brute', unite: 'morceau', compte: ['morceau d’émeraude brute', 'morceaux d’émeraude brute'], niveau: 7, terrain: 'montagne', metier: 'mineur', valeur: 15 },
+  diamant_brut: { nom: 'Diamant brut', unite: 'morceau', compte: ['morceau de diamant brut', 'morceaux de diamant brut'], niveau: 8, terrain: 'montagne', metier: 'mineur', valeur: 15 },
   // Cuit en meule. Il chauffe deux fois moins que celui de la mine, et vaut deux fois moins.
-  charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5, attend: true },
-} satisfies Record<string, Recoltee & { attend: true }>;
+  charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5 },
+} satisfies Record<string, Recoltee>;
 
 /** Chapitre 5 : le fil, que donne le rouet, le lin à filer, que l'on moissonne quand on a un métier à tisser, et la fourrure du renard, du loup et de l'ours. */
 const A_VENIR = {
   fil: { nom: 'Fil de laine', unite: 'pelote', compte: ['pelote de fil', 'pelotes de fil'], niveau: 2, terrain: 'plaine', metier: 'fileuse', valeur: 5 },
   lin: { nom: 'Lin à filer', unite: 'botte', compte: ['botte de lin', 'bottes de lin'], niveau: 2, terrain: 'plaine', metier: 'paysan', valeur: 5 },
   fourrures: { nom: 'Fourrures', unite: 'fourrure', compte: ['fourrure', 'fourrures'], niveau: 3, terrain: 'foret', metier: 'chasseur', valeur: 12 },
-} satisfies Record<string, Recoltee & { attend?: true }>;
+} satisfies Record<string, Recoltee>;
 
 const IMPORTEES = {
   // Noyer, ébène, citronnier : ils ne poussent pas ici. Débloqué avec les premiers meubles marquetés (notable).
@@ -173,6 +173,8 @@ const BIENS = {
 } satisfies Record<string, Fabriquee>;
 
 export type IdBrute = keyof typeof BRUTES;
+/** Les minerais, les pierres brutes et le charbon de bois : sans les fours ni les étages de la mine, un pays n'en parle pas. */
+export const estBrute = (r: IdRessource): r is IdBrute => Object.hasOwn(BRUTES, r);
 export type IdPrimaire = keyof typeof PRIMAIRES | IdBrute | keyof typeof A_VENIR;
 export type IdImportee = keyof typeof IMPORTEES;
 /** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
