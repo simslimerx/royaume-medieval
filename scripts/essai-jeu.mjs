@@ -5833,6 +5833,9 @@ async function meteo(vue) {
   const maison = await lire(() => { const { session: s } = window.jeu; const h = s.partie.etat.maisons[1]; if (!s.toits.has(h.id)) s.basculerToitDe(h.id); s.version++; return { x: h.x, y: h.y }; });
   const dedans = { x: f.o.x + f.l + 9.5, y: f.o.y + 3.5 };
   await o.autour(dedans, 6);
+  await o.attendre(2000);
+  // Le toit s'est effacé, et ses meubles sont peints : sinon c'est lui que l'on verrait changer.
+  await page.waitForFunction(() => { const { moteur: m, session: s } = window.jeu; return !m.toitsEnAttente().length && !m.manque && [...s.toits].every((x) => (m.toits.get(x)?.t ?? 1) < 0.01); }, null, { timeout: 60000 });
   await o.attendre(4000);
   const change = (p) => lire(async (q) => {
     const c = document.querySelector('canvas.scene'); const k = c.width / c.clientWidth; const e = window.jeu.session.camera.versEcran(q);
