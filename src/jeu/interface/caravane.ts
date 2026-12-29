@@ -1,9 +1,9 @@
-import type { PlanTout } from '../../modele';
+import type { PlanMaison, PlanTout } from '../../modele';
 import { type PlanAChiffrer, devisMaison } from '../../economie';
 import { LIT_CARAVANE, PIECES } from '../../simulation/donnees/caravane';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
-import { type VueCaravane, caravane } from './lectures';
+import { type VueCaravane, caravane, demandeDeCaravane } from './lectures';
 
 /** La maison en pièces que l'on apporte dans sa caravane : ce qu'il en reste, et ce qu'un tracé en prendrait. Sans DOM. */
 
@@ -55,6 +55,8 @@ export function compterPieces(etat: EtatJeu, plan: PlanAChiffrer | PlanTout['mai
   const c = caravane(connue ? etat : { ...etat, maisons: etat.maisons.filter((m) => m.id !== id) });
   if (!c) return [];
   const siens = connue?.pris ?? {};
+  // Une maison que l'on agrandit : ce qui en tient déjà debout ne se demande plus à la caravane.
+  const debout = id !== undefined && !!etat.simulation?.batis?.find((b) => b.id === id)?.debout;
   let postes: ReturnType<typeof devisMaison>['postes'];
   try {
     postes = devisMaison(plan as PlanAChiffrer).postes;
@@ -65,7 +67,7 @@ export function compterPieces(etat: EtatJeu, plan: PlanAChiffrer | PlanTout['mai
     if (!p.cle) return [];
     const la = c.reste[p.id] + (siens[p.cle] ?? 0);
     const { poste, materiaux } = PIECES[p.cle];
-    const q = postes.filter((x) => x.poste === poste && materiaux.includes(x.materiau)).reduce((n, x) => n + x.quantite, 0);
+    const q = debout ? demandeDeCaravane(etat, plan as PlanMaison, p.cle) : postes.filter((x) => x.poste === poste && materiaux.includes(x.materiau)).reduce((n, x) => n + x.quantite, 0);
     return q > MINI && la > MINI ? [compteur(p, q, la)] : [];
   });
 }
