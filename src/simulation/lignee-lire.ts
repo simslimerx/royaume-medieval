@@ -17,9 +17,10 @@ import type { Sexe } from './familles-etat';
 import { hacher } from '../rendu/alea';
 import { gens, lire } from './lecture';
 import {
-  Il, NAISSANCE_ANNONCEE, type Promis, barreDe, cadeauPour, il, invitesDeLaNoce, ligneeDe, maitreDe, mereDe, partiDeLAnnee, prenomAuHasard, promisPossibles, refusAdopter, refusDemande, refusPromenade, refusSouhait,
+  Il, NAISSANCE_ANNONCEE, type Promis, barreDe, cadeauPour, il, invitesDeLaNoce, ligneeDe, maitreDe, mereDe, partiDeLAnnee, prenomAuHasard, promisPossibles, refusAdopter, refusDemande, refusPromenade, refusSouhait, refusCouleurs,
 } from './lignee';
-import { type Ancien, type Ligne, type LigneVillage, familleFondee } from './lignee-etat';
+import { type Ancien, type Ligne, type Couleurs, type LigneVillage, familleFondee } from './lignee-etat';
+import { direLeMal } from './maladies';
 import { apparenceEnfant } from './maisonnee-vie';
 import { MINUTES_JOUR, type Monde, parEtat } from './monde';
 
@@ -85,6 +86,8 @@ export interface VueLignee {
   /** Ceux qui vivent avec toi sans être tes enfants : l'ancien, ses autres enfants, un veuf. */
   proches: readonly VueEnfant[];
   heritage: VueHeritage;
+  /** Tes couleurs ; `raison` : pourquoi l'on ne les choisit pas encore. */
+  couleurs: { choix?: Couleurs; raison?: string };
   /** Quelqu'un vient de s'éteindre : on en parle six jours. */
   adieu: VueAncien | null;
   /** Tu viens de prendre la suite. */
@@ -222,7 +225,7 @@ export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
   return {
     maison: l.nom === undefined ? null : deMaison(l.nom), toi: { id: ID_JOUEUR, nom: moi.nom, age: annees(naissance(moi, pas), pas), sexe: sexeDe(moi), personne: apparence(moi, pas), libre: !c },
     conjoint: c ? { id: c.id, nom: c.nom, age: annees(naissance(c, pas), pas), sexe: sexeDe(c), metier: metierPour(c.vocation, c), depuis: Math.floor((pas - (l.mariage ?? pas)) / MINUTES_JOUR / JOURS_ANNEE), personne: apparence(c, pas), ...lieu(c.id) } : null,
-    enfants: maisonnee.filter((x) => x.mien), proches: [...aines, ...maisonnee.filter((x) => !x.mien)], heritage: vueHeritage(m, moi), adieu: adieu ? vueAncien(m.sim as NonNullable<EtatJeu['simulation']>, adieu) : null,
+    enfants: maisonnee.filter((x) => x.mien), proches: [...aines, ...maisonnee.filter((x) => !x.mien)], heritage: vueHeritage(m, moi), couleurs: { ...(l.couleurs && { choix: l.couleurs }), ...((x) => x && { raison: x })(refusCouleurs(m.sim)) }, adieu: adieu ? vueAncien(m.sim as NonNullable<EtatJeu['simulation']>, adieu) : null,
     passage: l.passage && pas - l.passage.pas < 3 * MINUTES_JOUR ? { nom: l.passage.nom, vers: l.passage.vers, deces: !!l.passage.deces, jours: Math.floor((pas - l.passage.pas) / MINUTES_JOUR), pas: l.passage.pas } : null, promis,
     noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: joursAvant(m, l.noces.pas), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees } : null,
     lettre: p && { nom: p.membre.nom, sexe: p.membre.sexe, age: annees(p.membre.ne, pas), metier: nomMetier(p.membre.metier!, p.membre.sexe), aime: GOUTS[p.aime], dot: p.dot, famille: p.famille, reste: p.reste, texte: texteParti(p.membre.nom, p.membre.sexe, annees(p.membre.ne, pas), nomMetier(p.membre.metier!, p.membre.sexe), GOUTS[p.aime], p.dot, p.famille) },
@@ -275,6 +278,7 @@ function dire(l: Ligne, mene: string | null): string {
     case 'passage': return `${nom}${l.n ? ', venu d’ailleurs,' : ''} prend la suite ${de(l.mot ?? 'l’ancien')}.`;
     case 'fin': return `${nom} s’éteint paisiblement, à ${ans(l.n ?? 0)}.`;
     case 'dot': return `${nom} part se marier, avec ${l.n ?? 0} pièces.`;
+    case 'couleurs': return `La maison prend ses couleurs : ${l.mot ?? 'les siennes'}.`;
     case 'terre': return `${nom} s’établit sur sa terre.`;
   }
 }
@@ -341,6 +345,7 @@ export function alertesLignee(m: Monde): Alerte[] {
   const p = partiDeLAnnee(m);
   if (p) res.push({ id: `parti:${p.annee}`, niveau: 'info', phrase: `Une lettre propose de te présenter ${p.membre.nom}. Réponds dans Royaume, Gens, Ma famille.`, maFamille: true });
   const l = m.sim.lignee;
+  if (!l?.couleurs && !refusCouleurs(m.sim)) res.push({ id: 'couleurs', niveau: 'info', phrase: 'Te voilà paysan libre : choisis les couleurs de ta maison, dans Ma famille.', maFamille: true });
   if (!l) return res;
   const { pas } = m.sim;
   if (l.invite?.etape === 'la' && pas - l.invite.depuis < MINUTES_JOUR) res.push({ id: `invite:${l.invite.membre.id}`, niveau: 'info', phrase: `${l.invite.membre.nom} est chez toi pour trois jours : promenez-vous, faites connaissance.`, maFamille: true });
@@ -370,6 +375,7 @@ export function alertesLignee(m: Monde): Alerte[] {
       if (palier !== undefined && (palier <= 3 || palier - n < 3)) res.push({ id: `fin:${palier}:${moi.vie.ne}`, niveau: 'attention', phrase: `Tes forces baissent. Il te reste ${n > 40 ? 'à peu près une année' : jours(n)}. ${suite}`, maFamille: true });
     } else if ((a === 50 || a === 60) && jourDeLAn < 4) res.push({ id: `age:${a}:${moi.vie.ne}`, niveau: 'info', phrase: a === 50 ? 'Tu as cinquante ans. Pense à choisir un héritier.' : 'Tu te fais vieux : tu te fatigues plus vite. Choisis un héritier, ou passe la main.', maFamille: true });
   }
+  for (const q of m.sim.personnes) { const mal = direLeMal(m, q); if (mal) res.push({ id: `mal:${q.id}`, niveau: 'info', phrase: `${q.id === ID_JOUEUR ? 'Tu as pris froid' : `${q.nom} a pris froid`}. ${mal.conseil}` }); }
   for (const q of m.sim.personnes) if (q.id !== ID_JOUEUR && q.vie?.fin !== undefined && q.vie.fin - pas < 3 * MINUTES_JOUR && (q.parente || l.generations?.includes(q.id))) res.push({ id: `veille:${q.id}`, niveau: 'info', phrase: `${q.nom} est bien fatigué${sexeDe(q) === 'femme' ? 'e' : ''}, et n’en a plus pour longtemps. Va lui parler, si tu veux.`, maFamille: true });
   if (l.adieu && pas - l.adieu.pas < FIN.deuil * MINUTES_JOUR) { const a = l.anciens?.find((x) => x.id === l.adieu!.id); if (a && !(l.passage?.deces && l.passage.de === a.id && pas - l.passage.pas < MINUTES_JOUR)) res.push({ id: `adieu:${a.id}`, niveau: 'info', phrase: `Cette nuit-là, ${a.nom} s’est éteint${a.sexe === 'femme' ? 'e' : ''} paisiblement. La maisonnée est un peu triste.`, maFamille: true }); }
   if ((l.faim ?? 0) > 0) res.push({ id: 'petits_faim', niveau: 'attention', phrase: 'Il n’y a pas eu assez à manger pour tes enfants hier soir : remplis tes réserves.', maFamille: true });
@@ -383,3 +389,6 @@ export const questionsLignee = (recu: EtatJeu): readonly string[] => {
   return m ? alertesLignee(m).filter((a) => /^(parti|invite|nommer|metier|fin|age|adieu):/.test(a.id)).map((a) => a.id) : [];
 };
 export const aUneFamille = (etat: EtatJeu): boolean => familleFondee(etat.simulation?.lignee);
+
+/** Ce qu'a cette personne, si elle est malade. */
+export const lireMal = (etat: EtatJeu, id: string): { phrase: string; conseil: string } | null => { const p = etat.simulation?.personnes.find((x) => x.id === id); return p?.vie?.mal ? direLeMal({ sim: etat.simulation!, etat }, p) : null; };

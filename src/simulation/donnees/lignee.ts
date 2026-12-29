@@ -140,3 +140,16 @@ export const VILLAGEOIS = {
   /** Lignes que garde la chronique du village, et au-delà de combien par saison on les regroupe. */
   lignes: 400, parSaison: 3,
 } as const;
+
+/** Tes couleurs (lot B7) : choisies en devenant paysan libre (décision du créateur). Dix teintes, quatre dessins, comme sur la maquette. */
+export const TEINTES = {
+  bleu: { nom: 'Bleu', teinte: '#2d5490' }, rouge: { nom: 'Rouge', teinte: '#a8322a' }, vert: { nom: 'Vert', teinte: '#3a7048' }, violet: { nom: 'Violet', teinte: '#693f78' }, noir: { nom: 'Noir', teinte: '#352c34' },
+  orange: { nom: 'Orangé', teinte: '#b8662e' }, turquoise: { nom: 'Bleu-vert', teinte: '#2f7d76' }, or: { nom: 'Jaune d’or', teinte: '#dfae3e' }, creme: { nom: 'Crème', teinte: '#efe6d0' }, gris: { nom: 'Gris', teinte: '#8d8f94' },
+} as const;
+export type Teinte = keyof typeof TEINTES;
+export const DESSINS_FANION = { uni: 'Uni', moities: 'Moitiés', bandes: 'Bandes', croix: 'Croix' } as const;
+export type DessinFanion = keyof typeof DESSINS_FANION;
+export const RANG_COULEURS = 2;
+
+/** Les maladies douces (lot B8). `froid` : à partir d'où l'on gèle ; `heures` passées ainsi dans l'hiver avant de tomber malade ; un malade à la fois pour `pour` personnes. */
+export const MALADIES = { froid: 0.7, heures: 12, jours: [3, 5], ouvrage: 0.75, pour: 8, fievre: 0.25, feu: 1.5, herbes: 1.25 } as const;

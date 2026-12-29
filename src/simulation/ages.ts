@@ -5,7 +5,7 @@ import { creerApparence } from '../rendu/personnages/apparence';
 import type { GenreTravail, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { NOMS_JOURNALIERES } from './donnees/embauche';
-import { AGES_VIE, AIDE_ENFANT, DANGEREUX, DOUX, FORCES } from './donnees/lignee';
+import { AGES_VIE, AIDE_ENFANT, DANGEREUX, DOUX, FORCES, MALADIES } from './donnees/lignee';
 import type { Sexe } from './familles-etat';
 import type { EtatLignee, Vie } from './lignee-etat';
 import type { Monde } from './monde';
@@ -42,7 +42,8 @@ export const forceDe = (age: number): (typeof FORCES)[number] => FORCES.filter((
 export function selonLAge(vie: Vie, pas: number): Vie {
   const { ouvrage: _o, marche: _m, faim: _f, ...v } = vie;
   if (v.ne === undefined) return v;
-  const f = forceDe(annees(v.ne, pas));
+  const force = forceDe(annees(v.ne, pas));
+  const f = v.mal ? { ...force, ouvrage: force.ouvrage * MALADIES.ouvrage } : force;
   return { ...v, ...(f.ouvrage !== 1 && { ouvrage: f.ouvrage }), ...(f.marche !== 1 && { marche: f.marche }), ...(f.faim !== 1 && { faim: f.faim }) };
 }
 

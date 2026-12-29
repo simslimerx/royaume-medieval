@@ -1,6 +1,7 @@
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { Vec } from '../rendu/contrat';
 import { GOUTS, type Gout } from './donnees/familles';
+import { DESSINS_FANION, type DessinFanion, TEINTES, type Teinte } from './donnees/lignee';
 import type { Membre, Sexe, TrajetFamille } from './familles-etat';
 
 /**
@@ -10,7 +11,13 @@ import type { Membre, Sexe, TrajetFamille } from './familles-etat';
  */
 
 /** Ce que l'on sait de la vie d'une personne (`Personne.vie`). */
+/** Un rhume, une petite fièvre : `reste`, en jours, sans aucun soin. */
+export interface Mal { readonly sorte: 'rhume' | 'fievre'; readonly depuis: number; readonly reste: number }
 export interface Vie {
+  readonly mal?: Mal;
+  /** Heures passées à geler cet hiver ; le dernier hiver où l'on fut malade. */
+  readonly gele?: number;
+  readonly hiver?: number;
   /** Pas de sa naissance, souvent négatif. Absent : son âge est une formule et ne pèse sur rien. */
   readonly ne?: number;
   /** Absent : d'après son prénom. */
@@ -65,9 +72,11 @@ export interface Cour { readonly barre: number; readonly maj: number; readonly p
 export interface Promenade { readonly avec: string; readonly depuis: number; readonly rejoint: number; readonly fin: number; readonly points: readonly Vec[] }
 /** Quelqu'un venu par lettre. `vient`, `la`, `repart`. */
 export interface Invite { readonly membre: Membre; readonly aime: Gout; readonly dot: number; readonly etape: 'vient' | 'la' | 'repart'; readonly depuis: number; readonly trajet: TrajetFamille; /** De la cour, où il se tient le jour, à la pièce où il dort. */ readonly coin: readonly Vec[] }
-export type Moment = 'mariage' | 'naissance' | 'adoption' | 'aide' | 'apprend' | 'metier' | 'niveau' | 'maison' | 'puits' | 'mine' | 'four' | 'nom' | 'fete' | 'passage' | 'fin' | 'dot' | 'terre';
+export type Moment = 'mariage' | 'naissance' | 'adoption' | 'aide' | 'apprend' | 'metier' | 'niveau' | 'maison' | 'puits' | 'mine' | 'four' | 'nom' | 'fete' | 'passage' | 'fin' | 'dot' | 'terre' | 'couleurs';
 /** Un grand moment. `qui` : identifiants ; `nom`, `mot`, `n` : ce qu'il faut pour l'écrire, tel que c'était ce jour-là. */
 export interface Ligne { readonly pas: number; readonly quoi: Moment; readonly qui?: readonly string[]; readonly nom?: string; readonly mot?: string; readonly n?: number }
+/** Deux teintes et un dessin. */
+export interface Couleurs { readonly a: Teinte; readonly b: Teinte; readonly dessin: DessinFanion }
 export interface LigneVillage { readonly pas: number; readonly quoi: 'naissance' | 'mariage' | 'fin' | 'part' | 'reprise'; readonly nom: string; readonly famille: string }
 export interface EtatLignee {
   /** « Brive » : ta maison s'appelle « Maison de Brive ». */
@@ -97,6 +106,8 @@ export interface EtatLignee {
   /** Jours de suite où les petits ont manqué. */
   readonly faim?: number;
   readonly livre: readonly Ligne[];
+  /** Les couleurs de ta maison. */
+  readonly couleurs?: Couleurs;
   /** Ce qui arrive dans les autres foyers. */
   readonly village?: readonly LigneVillage[];
   /** Celui que tu as choisi pour prendre ta suite, ou « neveu ». */
@@ -139,7 +150,7 @@ export function relireVie(v: unknown): Vie | undefined {
   const [s, d, a, g] = [sexe(v['sexe']), metier(v['doue']), metier(v['apprend']), gout(v['aime'])];
   const r: Vie = {
     ...(fini(v['ne']) && { ne: v['ne'] }), ...(s && { sexe: s }), ...(fini(v['visage']) && { visage: v['visage'] }), ...(part(v['ouvrage']) && { ouvrage: v['ouvrage'] }), ...(part(v['marche']) && { marche: v['marche'] }), ...(part(v['faim']) && { faim: v['faim'] }),
-    ...(d && { doue: d }), ...(a && { apprend: a }), ...(v['adopte'] === true && { adopte: true as const }), ...(fini(v['repos']) && { repos: v['repos'] }), ...(g && { aime: g }), ...(v['retraite'] === true && { retraite: true as const }), ...(fini(v['fin']) && { fin: v['fin'] }),
+    ...(d && { doue: d }), ...(a && { apprend: a }), ...(v['adopte'] === true && { adopte: true as const }), ...(fini(v['repos']) && { repos: v['repos'] }), ...(g && { aime: g }), ...(v['retraite'] === true && { retraite: true as const }), ...(fini(v['gele']) && { gele: v['gele'] }), ...(fini(v['hiver']) && { hiver: v['hiver'] }), ...((x) => (estObjet(x) && fini(x['reste']) && fini(x['depuis']) ? { mal: { sorte: x['sorte'] === 'fievre' ? ('fievre' as const) : ('rhume' as const), depuis: x['depuis'], reste: Math.min(5, x['reste']) } } : {}))(v['mal']), ...(fini(v['fin']) && { fin: v['fin'] }),
   };
   return Object.keys(r).length ? r : undefined;
 }
@@ -150,7 +161,7 @@ function membre(b: unknown): Membre | null {
   const parents = Array.isArray(b['parents']) ? b['parents'].filter((x): x is string => typeof x === 'string') : [];
   return { id, nom, sexe: sexe(b['sexe']) ?? 'homme', ne: b['ne'], ...(parents.length && { parents }), ...(m && { metier: m }) };
 }
-const MOMENTS: readonly unknown[] = ['mariage', 'naissance', 'adoption', 'aide', 'apprend', 'metier', 'niveau', 'maison', 'puits', 'mine', 'four', 'nom', 'fete', 'passage', 'fin', 'dot', 'terre'] satisfies Moment[];
+const MOMENTS: readonly unknown[] = ['mariage', 'naissance', 'adoption', 'aide', 'apprend', 'metier', 'niveau', 'maison', 'puits', 'mine', 'four', 'nom', 'fete', 'passage', 'fin', 'dot', 'terre', 'couleurs'] satisfies Moment[];
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
 export function relireLignee(v: unknown): EtatLignee | undefined {
   if (!estObjet(v)) return undefined;
@@ -187,6 +198,7 @@ export function relireLignee(v: unknown): EtatLignee | undefined {
     ...(texte(v['heritier']) && { heritier: texte(v['heritier'])! }), ...(textes(v['generations']).length && { generations: textes(v['generations']) }), ...(anciens.length && { anciens }), ...(savoir.length && { savoir }), ...(fini(v['veuf']) && { veuf: v['veuf'] }), ...(fini(v['deuil']) && { deuil: v['deuil'] }),
     ...(estObjet(pa) && fini(pa['pas']) && texte(pa['de']) && { passage: { pas: pa['pas'], de: texte(pa['de'])!, nom: texte(pa['nom']) ?? 'L’ancien', vers: texte(pa['vers']) ?? '', ...(pa['deces'] === true && { deces: true as const }) } }), ...(estObjet(ad) && fini(ad['pas']) && texte(ad['id']) && { adieu: { pas: ad['pas'], id: texte(ad['id'])! } }),
     ...(estObjet(pi) && { pierres: Object.fromEntries(Object.entries(pi).filter((x): x is [string, string] => typeof x[1] === 'string')) }), ...(texte(v['pierreVoulue']) && { pierreVoulue: texte(v['pierreVoulue'])! }),
+    ...((c) => (estObjet(c) && Object.hasOwn(TEINTES, String(c['a'])) && Object.hasOwn(TEINTES, String(c['b'])) ? { couleurs: { a: c['a'] as Teinte, b: c['b'] as Teinte, dessin: Object.hasOwn(DESSINS_FANION, String(c['dessin'])) ? (c['dessin'] as DessinFanion) : 'moities' } } : {}))(v['couleurs']),
     ...(Array.isArray(v['village']) && { village: liste(v['village']).flatMap((x): LigneVillage[] => (fini(x['pas']) && texte(x['nom']) && texte(x['famille']) && ['naissance', 'mariage', 'fin', 'part', 'reprise'].includes(x['quoi'] as string) ? [{ pas: x['pas'], quoi: x['quoi'] as LigneVillage['quoi'], nom: texte(x['nom'])!, famille: texte(x['famille'])! }] : [])) }),
     ...(estObjet(vu) && { vu: { niveau: fini(vu['niveau']) ? vu['niveau'] : 0, maisons: Array.isArray(vu['maisons']) ? vu['maisons'].filter((x): x is string => typeof x === 'string') : [], puits: fini(vu['puits']) ? vu['puits'] : 0, mine: vu['mine'] === true, fours: fini(vu['fours']) ? vu['fours'] : 0 } }),
   };

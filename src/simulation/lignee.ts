@@ -12,7 +12,7 @@ import { estCouverte, estFait } from './bati';
 import type { Activite, Ordre, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS, type Gout, NOMS_FAMILLES } from './donnees/familles';
-import { ADOPTER, AGES_VIE, COUR, LIVRE_AU_PLUS, LONGUEUR_NOM, METIERS_ENFANT, NAISSANCE, NOCES, PANIER, PARTI, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
+import { ADOPTER, AGES_VIE, COUR, LIVRE_AU_PLUS, LONGUEUR_NOM, METIERS_ENFANT, NAISSANCE, NOCES, PANIER, PARTI, PRENOMS_VIE, RANG_COULEURS, SAVOIR, SUCCESSION, DESSINS_FANION, TEINTES } from './donnees/lignee';
 import { OFFRIR } from './donnees/village';
 import { couchages, estFemme, litsVoulus } from './embauche';
 import { enClair, villageDe, vitIci } from './familles-compte';
@@ -23,13 +23,14 @@ import { PAR_MINUTE, longueurDe } from './familles-vie';
 import { litPourDeux, nouvellePersonne } from './gens';
 import { aUnePorte, batiDe, caseLibre, coutCase } from './grille';
 import { aDuFeu, gens, joursDeNourriture } from './lecture';
-import { type EtatLignee, type Cour, type Enfant, type Ligne, SANS_LIGNEE, type Vie, familleFondee } from './lignee-etat';
+import { type Couleurs, type EtatLignee, type Cour, type Enfant, type Ligne, SANS_LIGNEE, type Vie, familleFondee } from './lignee-etat';
 import { MAISONNEE, maisonnee } from './maisonnee-vie';
 import { type Monde, ajouterA, entrees, grille, mettre, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { rationsEnReserve, servir } from './richesse';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { trouverEntree } from './visites';
+import { tenirLesMalades } from './maladies';
 import { tenirLesLignees } from './familles-lignees';
 import { tenirLesFins, tenirLesPierres } from './succession';
 
@@ -584,6 +585,22 @@ export const choisirSexe = (recu: EtatJeu, sexe: Sexe): ResultatTache =>
     return undefined;
   });
 
+// ───────────── Les couleurs ─────────────
+
+/** Pourquoi l'on ne choisit pas encore ses couleurs ; null : on peut. */
+export const refusCouleurs = (sim: Pick<Monde['sim'], 'richesse'>): string | null => ((sim.richesse?.rang ?? 0) >= RANG_COULEURS ? null : 'Tu choisiras tes couleurs en devenant paysan libre.');
+export const choisirCouleurs = (recu: EtatJeu, c: Couleurs): ResultatTache =>
+  commander(recu, (m) => {
+    const raison = refusCouleurs(m.sim);
+    if (raison) return { raison };
+    if (!Object.hasOwn(TEINTES, c.a) || !Object.hasOwn(TEINTES, c.b) || !Object.hasOwn(DESSINS_FANION, c.dessin)) return { raison: 'Choisis deux couleurs et un dessin.' };
+    if (c.a === c.b && c.dessin !== 'uni') return { raison: 'Prends deux couleurs différentes.' };
+    const premieres = ligneeDe(m).couleurs === undefined;
+    ecrireLignee(m, { couleurs: { a: c.a, b: c.b, dessin: c.dessin } });
+    if (premieres) inscrireAuLivre(m, { quoi: 'couleurs', mot: `${TEINTES[c.a].nom.toLowerCase()} et ${TEINTES[c.b].nom.toLowerCase()}` });
+    return { avis: 'Voilà tes couleurs : sur ton fanion, à tes portes, et sur l’habit de tes gens.' };
+  });
+
 // ───────────── Le temps ─────────────
 
 /** Ce que la chronique remarque : un niveau, une grande maison, un puits, une mine, un four. */
@@ -618,6 +635,7 @@ export function tenirLignee(m: Monde): void {
   }
   if (!familleFondee(ligneeDe(m))) return;
   tenirLesPierres(m);
+  tenirLesMalades(m);
   if (heure === 19) nourrirLesPetits(m);
   if (heure !== 3) return;
   const n = ligneeDe(m).naissance;
