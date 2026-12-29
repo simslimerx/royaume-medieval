@@ -4,6 +4,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { carteDe, contoursMonde, lieuSous } from '../modele';
 import { projeter } from '../modele/geometrie';
 import type { Vec } from '../rendu/contrat';
+import { etatDebout } from './agrandir';
 import { estCouverte, estFait } from './bati';
 import { type But, type Trajet, chercherChemin, longueurChemin } from './chemin';
 import type { Activite, Charrette, Conduite, Attelage, Simulation, Bete, Contenu, EspeceBete, Mene, Personne, Stock } from './contrat';
@@ -199,7 +200,7 @@ export function refusDe(m: Pick<Monde, 'etat' | 'sim' | 'climat'>, b: Bete, avec
 
 export type Rejoindre = (m: Monde, p: Personne, but: But) => { ou: 'la' | 'route' | 'impossible'; p: Personne };
 type Attele = Exclude<NonNullable<Activite['attele']>, 'non'>;
-const dehorsIci = (m: Monde, p: Vec): boolean => lieuSous(m.etat, p) !== 'dedans';
+const dehorsIci = (m: Monde, p: Vec): boolean => lieuSous(etatDebout(m.etat), p) !== 'dedans';
 type Quai = NonNullable<Attele['quai']>;
 /** Une réserve dans la maison : la bête s'arrête devant la porte, et l'on finit à bras. */
 function quaiSur(m: Monde, de: Vec, pas: readonly Vec[], vers: Vec): Quai | undefined {

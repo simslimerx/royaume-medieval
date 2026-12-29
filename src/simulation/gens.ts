@@ -7,6 +7,7 @@ import { faitNuit, ouvrirPour, refermerApres } from '../modele/portes';
 import { rayonGenant } from '../modele/regles';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
+import { etatDebout } from './agrandir';
 import { type But, COUT_RECHERCHE, type Motif, PART, PHRASES_MOTIF, type ParTranches, type Trajet, arrive, avecPart, chercherParTranches, longueurChemin, praticable, toutDroit } from './chemin';
 import { marquerPas, tracerSillage } from './pistes';
 import { grainesVoulues } from './champs';
@@ -97,7 +98,8 @@ export const ralentiNeige = (neige: number, cout: number): number => 1 + neige *
 
 export const maisonOu = (m: Pick<Monde, 'etat'>, p: { x: number; y: number }): PlanMaison | null => {
   // Sous une halle, on est dehors : ni chaleur, ni bon sommeil.
-  const h = m.etat.maisons.length && lieuSous(m.etat, p) === 'dedans' ? pieceSous(m.etat, p)?.maison : undefined;
+  const la = m.etat.maisons.length ? etatDebout(m.etat) : null;
+  const h = la && lieuSous(la, p) === 'dedans' ? pieceSous(la, p)?.maison : undefined;
   // Un chantier sans toit n'abrite personne.
   return h && estCouverte(m.etat, h) ? h : null;
 };

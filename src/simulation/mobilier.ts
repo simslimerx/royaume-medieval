@@ -6,6 +6,7 @@ import { type PlanMaison, estHalle, poseMonde, poserMeuble, tailleMeuble } from 
 import { aire } from '../modele/geometrie';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
+import { maisonDebout } from './agrandir';
 import { estCouverte, faitDe } from './bati';
 import { finitionDe, nouveauChantier } from './chantiers';
 import type { Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
@@ -39,7 +40,7 @@ const prisDans = (ranges: readonly MeubleRange[], id: string): number => ranges.
 function maisonPour(m: Monde, x: Pick<MeublePose, 'type' | 'l' | 'h'>, p: Vec): PlanMaison | string {
   const couvertes = m.etat.maisons.filter((h) => estCouverte(m.etat, h));
   if (!couvertes.length) return DEHORS;
-  const libres = couvertes.filter((h) => prisDans(m.sim.ranges!, h.id) + encombrement(x) <= grenierDe(h) + 1e-6);
+  const libres = couvertes.filter((h) => prisDans(m.sim.ranges!, h.id) + encombrement(x) <= grenierDe(maisonDebout(m.etat, h)) + 1e-6);
   return libres.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? 'Il n’y a plus de place sous ton toit : ressors ou vends un meuble.';
 }
 /** Où mettre un meuble livré : la maison couverte la plus proche du joueur, s'il y tient. */
@@ -171,7 +172,7 @@ export function richesseDe(etat: EtatJeu): number {
   const sim = etat.simulation;
   if (!sim) return 0;
   const meubles = etat.meubles.reduce((s, m) => s + (faitDe(etat, m.id) ? valeur({ type: m.type, finition: finitionDe(etat, m), ...(m.l !== undefined && { l: m.l }), ...(m.h !== undefined && { h: m.h }) }) : 0), 0);
-  return sim.pieces - (sim.prets ? detteTotale(sim) : 0) + meubles + (sim.ranges ?? []).reduce((s, r) => s + valeur(r), 0) + etat.maisons.reduce((s, h) => s + (estCouverte(etat, h) ? devisMaison(h).total : 0), 0);
+  return sim.pieces - (sim.prets ? detteTotale(sim) : 0) + meubles + (sim.ranges ?? []).reduce((s, r) => s + valeur(r), 0) + etat.maisons.reduce((s, h) => s + (estCouverte(etat, h) ? devisMaison(maisonDebout(etat, h)).total : 0), 0);
 }
 export const niveauDuMarchand = (richesse: number): number => 2 + MOBILIER.richesse.filter((s) => richesse >= s).length;
 /** Les meubles de ce passage : toujours les mêmes pour le même jour, le même pays et la même richesse. */
@@ -255,7 +256,7 @@ export interface MeubleEnReserve extends MeubleRange {
 export function reserveDeMeubles(etat: EtatJeu): { meubles: MeubleEnReserve[]; place: number; pris: number; maisons: { id: string; place: number; pris: number }[] } | null {
   const ranges = etat.simulation?.ranges;
   if (!ranges) return null;
-  const maisons = etat.maisons.filter((h) => estCouverte(etat, h)).map((h) => ({ id: h.id, place: grenierDe(h), pris: prisDans(ranges, h.id) }));
+  const maisons = etat.maisons.filter((h) => estCouverte(etat, h)).map((h) => ({ id: h.id, place: grenierDe(maisonDebout(etat, h)), pris: prisDans(ranges, h.id) }));
   return {
     meubles: ranges.map((r) => ({ ...r, nom: MEUBLES[r.type]?.nom ?? 'Meuble', place: encombrement(r), prix: prixOccasion(r), sorti: etat.meubles.some((x) => x.id === r.id) })),
     place: maisons.reduce((s, h) => s + h.place, 0), pris: ranges.reduce((s, r) => s + encombrement(r), 0), maisons,

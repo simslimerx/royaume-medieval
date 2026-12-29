@@ -1,5 +1,6 @@
 import type { MateriauMur, MateriauToit } from '../../donnees/materiaux';
 import { type OuverturePlacee, type PlanMaison, SANS_SOL, contoursExterieurs, noeudsMur, placerOuvertures, segmentsMur } from '../../modele/plan';
+import { centreDeGravite, contient } from '../../modele/geometrie';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { ajouter, contourEncre, remplir } from '../encre';
@@ -128,6 +129,8 @@ export interface OptionsChantier {
   tas?: boolean;
   /** Cheminées de la maison finie (voir `creerMaison`) : maçonnées à la dernière étape. */
   cheminees?: OptionsMaison['cheminees'];
+  /** Une maison que l'on agrandit : la partie qui tient déjà debout, dans le même repère. Elle se dessine à part, par `creerMaison` ; ici, seulement ce qui s'y ajoute. */
+  debout?: PlanMaison;
   /** Meubles, posés quand tout est fini. */
   meubles?: OptionsMaison['meubles'];
 }
@@ -148,10 +151,31 @@ interface Troncon {
   graine: number;
 }
 
+/** Ce que prend un mur de chaque côté de son axe (m). */
+const DEMI_MUR = 0.2;
+const surLeTrait = (p: Vec, a: Vec, b: Vec): boolean => longueur(a, p) + longueur(p, b) - longueur(a, b) < 0.02;
+const entier = (o: ObjetScene): ObjetScene => o;
+/** Le même objet, sans rien peindre dans ces formes. */
+const sauf = (formes: readonly (readonly Vec[])[]) => (o: ObjetScene): ObjetScene => {
+  const dehors = (ctx: Ctx, peindre: () => void): void => {
+    ctx.save();
+    for (const f of formes) {
+      ctx.beginPath();
+      ajouter(ctx, [{ x: -500, y: -500 }, { x: 500, y: -500 }, { x: 500, y: 500 }, { x: -500, y: 500 }]);
+      ajouter(ctx, f);
+      ctx.clip('evenodd');
+    }
+    peindre();
+    ctx.restore();
+  };
+  // Les ombres, relevées à part, n'acceptent qu'une découpe : ce qui tient debout n'y est simplement pas dessiné.
+  return { ...o, dessiner: (ctx, env) => dehors(ctx, () => o.dessiner(ctx, env)) };
+};
+
 export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | AvancementMaison, options: OptionsChantier = {}): ObjetScene[] {
   const a = typeof avancement === 'number' ? avancementGlobal(avancement, partPortes(plan)) : avancement;
   const opacite = borner(options.opaciteToit ?? 1);
-  if (ORDRE.every((e) => a[e] >= 0.9995) && (a.portes ?? 1) >= 0.9995 && (a.fenetres ?? 1) >= 0.9995) return creerMaison(plan, { opaciteToit: opacite, cheminees: options.cheminees, meubles: options.meubles });
+  if (!options.debout && ORDRE.every((e) => a[e] >= 0.9995) && (a.portes ?? 1) >= 0.9995 && (a.fenetres ?? 1) >= 0.9995) return creerMaison(plan, { opaciteToit: opacite, cheminees: options.cheminees, meubles: options.meubles });
   const g = plan.graine;
   const segments = segmentsMur(plan);
   const noeuds = noeudsMur(segments);
@@ -196,6 +220,10 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
     });
   });
   const enBois = murs.some((m) => !MACONNES.has(m.materiau.texture));
+  const vieux = options.debout ? segmentsMur(options.debout) : [];
+  const surUnVieuxMur = (p: Vec): boolean => vieux.some((s) => surLeTrait(p, s.a, s.b));
+  const neufs = murs.filter((m) => !surUnVieuxMur(entre(m.segment.a, m.segment.b, 0.5)));
+  const chezLesVieux = (p: Vec): boolean => !!options.debout?.pieces.some((q) => contient(q.contour, p));
   const tout = boite((dehors.length ? dehors.flat() : segments.flatMap((s) => [s.a, s.b])));
 
   // ───────────── Le sol : terrain dégagé, cordeau, tranchées, solin ─────────────
@@ -249,11 +277,11 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
         copeaux(ctx, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, Math.min(z.x1 - z.x0, z.y1 - z.y0) * 0.42, Math.round(34 * sale), g + i);
       }
       const fil = 1 - part(0.55, 1, a.fondations);
-      if (fil > 0) cordeau(ctx, murs, fil, g);
+      if (fil > 0) cordeau(ctx, neufs, fil, g);
     },
     dessinerOmbre(ctx, env) {
       const k = 1 - part(0.55, 1, a.fondations);
-      if (k > 0.02) for (const p of piquets(murs)) ombreVolume(ctx, rectangle(p.x, p.y, 0.05, 0.05), 0.5 * k, env);
+      if (k > 0.02) for (const p of piquets(neufs)) ombreVolume(ctx, rectangle(p.x, p.y, 0.05, 0.05), 0.5 * k, env);
     },
   };
 
@@ -303,11 +331,11 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
       if (a.murs <= 0) return;
       const morceaux = troncons.flatMap((t) => {
         const n = Math.max(1, Math.round(t.l / 0.9));
-        return Array.from({ length: n }, (_, i) => ({ q: bande(entre(t.a, t.b, i / n), entre(t.a, t.b, (i + 1) / n), t.m.epaisseur), h: hauteurOmbre(t, (i + 0.5) / n, a.murs) * t.m.materiau.hauteur }));
+        return Array.from({ length: n }, (_, i) => i).filter((i) => !surUnVieuxMur(entre(t.a, t.b, (i + 0.5) / n))).map((i) => ({ q: bande(entre(t.a, t.b, i / n), entre(t.a, t.b, (i + 1) / n), t.m.epaisseur), h: hauteurOmbre(t, (i + 0.5) / n, a.murs) * t.m.materiau.hauteur }));
       }).filter((q) => q.h > 0.03);
       // Les poteaux d'angle, dressés avant les murs : même règle qu'eux.
       if (enBois && a.murs < 0.6) piliers.forEach((p, i) => {
-        if (a.murs * 1.6 > i / piliers.length && estBois(p)) morceaux.push({ q: emprisePoteau(p), h: p.materiau.hauteur });
+        if (a.murs * 1.6 > i / piliers.length && estBois(p) && !surUnVieuxMur(p.p)) morceaux.push({ q: emprisePoteau(p), h: p.materiau.hauteur });
       });
       // Dehors, la vraie hauteur ; dedans, une ombre courte, comme dans une maison finie.
       const b = { x0: tout.x0 - 12, y0: tout.y0 - 12, x1: tout.x1 + 12, y1: tout.y1 + 12 };
@@ -329,7 +357,9 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
     },
   };
 
-  const objets: ObjetScene[] = [placer(sol, plan.x, plan.y, plan.angle), placer(mur, plan.x, plan.y, plan.angle)];
+  // La maison qui tient debout garde sa place : rien ne se peint sur elle, sauf une cloison neuve entre ses murs.
+  const [horsDElle, horsDesMurs] = options.debout ? [sauf(options.debout.pieces.map((p) => decaler(p.contour, Math.sign(aire(p.contour)) * DEMI_MUR))), sauf(vieux.map((s) => bande(s.a, s.b, DEMI_MUR * 2)))] : [entier, entier];
+  const objets: ObjetScene[] = [placer(horsDElle(sol), plan.x, plan.y, plan.angle), placer(horsDesMurs(mur), plan.x, plan.y, plan.angle)];
 
   // ───────────── La charpente, puis la couverture ─────────────
 
@@ -382,11 +412,11 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
           ajouter(ctx, pts.map((p) => ({ x: p.x + env.ombre.dx * hauteur(p), y: p.y + env.ombre.dy * hauteur(p) })));
           ctx.fill();
         };
-        for (const p of montees) projeter(bande(p.a, p.b, p.ep), (q) => h({ x: p.a.x + (p.b.x - p.a.x) * (longueur(p.a, q) > longueur(p.b, q) ? 1 : 0), y: p.a.y + (p.b.y - p.a.y) * (longueur(p.a, q) > longueur(p.b, q) ? 1 : 0) }));
-        for (const [i, r] of couverture.pans.entries()) projeter(r, (q) => haut * 0.92 + valeur(couverture.plans[i]!, q) * 0.85);
+        for (const p of montees) if (!chezLesVieux(entre(p.a, p.b, 0.5))) projeter(bande(p.a, p.b, p.ep), (q) => h({ x: p.a.x + (p.b.x - p.a.x) * (longueur(p.a, q) > longueur(p.b, q) ? 1 : 0), y: p.a.y + (p.b.y - p.a.y) * (longueur(p.a, q) > longueur(p.b, q) ? 1 : 0) }));
+        for (const [i, r] of couverture.pans.entries()) if (!chezLesVieux(centreDeGravite([r]))) projeter(r, (q) => haut * 0.92 + valeur(couverture.plans[i]!, q) * 0.85);
       },
     };
-    objets.push(placer(comble, plan.x, plan.y, plan.angle));
+    objets.push(placer(horsDElle(comble), plan.x, plan.y, plan.angle));
   }
 
   if (options.abords === false) return objets;
@@ -397,7 +427,7 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
   // L'échelle suffit aux maisons de bois ; on n'échafaude que la pierre et les grandes demeures (décision du créateur).
   const surface = dehors.reduce((s, c) => s + Math.abs(aire(c)), 0);
   const aEchafaudage = surface > GRANDE_DEMEURE || murs.some((m) => m.segment.type === 'exterieur' && MACONNES.has(m.materiau.texture));
-  const facades = murs.filter((m) => m.segment.type === 'exterieur').sort((p, q) => q.longueur - p.longueur);
+  const facades = neufs.filter((m) => m.segment.type === 'exterieur').sort((p, q) => q.longueur - p.longueur);
   if (facades[0] && a.murs > 0.38 && travaux && travaux.faitage < 0.95) {
     // Devant la plus longue façade sans porte, si possible.
     const sansPorte = facades.filter((m) => !ouvertures.some((o) => o.segment === m.segment && o.ouverture.type === 'porte'));

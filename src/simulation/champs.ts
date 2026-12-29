@@ -2,6 +2,7 @@ import { JOURS_ANNEE, type Saison } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import { solEn } from '../carte/lecture';
 import type { EtatJeu } from '../jeu/contrat';
+import { etatDebout } from './agrandir';
 import { chezUneFamille } from './familles-union';
 import { type Case, carteDe, climatDe, contoursMonde, coutMarche, estAMoi, jourDe, lieuSous, pieceSous } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
@@ -210,8 +211,9 @@ function couverte(etat: EtatJeu, c: Vec): boolean {
   if (estCreusee(etat, c)) return true;
   const p = { x: c.x + 0.5, y: c.y + 0.5 };
   if (coutMarche(etat, p) !== null) return true;
-  const ici = pieceSous(etat, p);
-  if (ici && lieuSous(etat, p) === 'dedans' && estDebout(etat, ici.maison)) return true;
+  const debout = etatDebout(etat);
+  const ici = pieceSous(debout, p);
+  if (ici && lieuSous(debout, p) === 'dedans' && estDebout(etat, ici.maison)) return true;
   return objetsAutour(etat, { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 }).some((e) => e.type !== EPOUVANTAIL.type && Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) && estFait(etat, e.id));
 }
 /** Ce champ touche-t-il ce rectangle ? Un potager n'a pas de cases : il compte par le carré de sa surface, autour de son milieu. */

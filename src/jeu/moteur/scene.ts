@@ -14,7 +14,7 @@ import { creerFeuDeToit, creerMaison } from '../../rendu/maison';
 import { creerMeuble } from '../../rendu/meubles';
 import { centreAuSol, creerAuraJoueur, creerPersonnage } from '../../rendu/personnages';
 import { creerTraces, milieuDuTerrain, tassement } from '../../rendu/nature/traces';
-import { ID_JOUEUR, attelage, etapeMaison, gens, lignesTendues, traces } from '../../simulation';
+import { ID_JOUEUR, attelage, etapeMaison, gens, lignesTendues, pourDessin, traces } from '../../simulation';
 import { figuresAttelage, lancer } from './attelages';
 import { ETAPES, situer } from './etapes';
 import { placer } from '../../rendu/volume';
@@ -51,7 +51,8 @@ export interface MorceauDeCarte {
  * L'état du jeu sous forme d'objets pour `rendreScene` : le rendu de RÉFÉRENCE, lent mais exact.
  * Sert au banc d'essai (comparaison) et de secours si WebGL 2 manque.
  */
-export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte, montagneOuverte = false, etage?: Affichage['etage']): ObjetScene[] {
+export function sceneReference(recu: EtatJeu, opaciteToit: (maisonId: string) => number, morceau?: MorceauDeCarte, montagneOuverte = false, etage?: Affichage['etage']): ObjetScene[] {
+  const etat = pourDessin(recu);
   const { places } = repartir(etat, objetsDecroches(etat));
   const { largeur, hauteur, graine } = etat.terrain;
   const fouille = new Fouille();
@@ -99,6 +100,7 @@ export function sceneReference(etat: EtatJeu, opaciteToit: (maisonId: string) =>
     const feu = vie.feu?.maisonId === plan.id && opaciteToit(plan.id) > 0.5 ? creerFeuDeToit(plan, { force: vie.feu.force }) : null;
     if (feu) objets.push(feu);
   }
+  for (const { plan, debout, dessin } of vie.rallonges.values()) if (!loin(plan.x, plan.y, 25)) objets.push(...creerMaisonEnChantier(plan, dessin, { tas: false, debout, opaciteToit: 0.62 }));
   for (const plan of etat.enceintes ?? []) if (!loin(plan.x, plan.y, 25)) objets.push(...solsEnAttente(plan), ...creerMaison(plan, { opaciteToit: 0, etats: etatsOuvertures(etat, plan) }));
   for (const p of places) {
     const chantier = vie.objets.get(p.meuble.id);

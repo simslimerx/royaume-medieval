@@ -2,6 +2,7 @@ import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contr
 import type { PlanMaison } from '../modele/plan';
 import type { BatiMaison, Fait } from './contrat';
 import type { EtatFamilles, Famille, MaisonLaissee } from './familles-etat';
+import { etatMarche } from './agrandir';
 import { venantDe } from './monde';
 
 /**
@@ -118,7 +119,8 @@ const sansPorte = (h: PlanMaison): PlanMaison => {
 const pourMarcher = { maisons: reunir<PlanMaison>(), exterieurs: reunir<ExterieurPose>(), traces: reunir<TracePose>(), faits: reunir<Fait>(), batis: reunir<BatiMaison>() };
 let marche: { de: EtatJeu; r: EtatJeu } | null = null;
 /** Pour la marche : ce qu'elles ont levé, en plus de ce qui est au joueur. Demandé plusieurs fois par minute de jeu pour le même état. */
-export function avecObstacles(etat: EtatJeu): EtatJeu {
+export function avecObstacles(recu: EtatJeu): EtatJeu {
+  const etat = etatMarche(recu);
   if (!occupants(etat).length) return etat;
   if (marche?.de !== etat) marche = { de: etat, r: lever(etat) };
   return marche.r;

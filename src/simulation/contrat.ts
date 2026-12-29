@@ -4,6 +4,7 @@ import type { Metal } from '../donnees/legendes';
 import type { IdMetier } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
 import type { Masque, MeublePose } from '../jeu/contrat';
+import type { PlanMaison } from '../modele/plan';
 import type { Vec } from '../rendu/contrat';
 import type { Motif } from './chemin';
 import type { Terrassement } from './terrassement-etat';
@@ -424,6 +425,8 @@ export interface BatiMaison {
   y: number;
   /** Où étaient ses coins : déplacée d'un bloc, elle est à rebâtir. */
   reperes?: Readonly<Record<string, Vec>>;
+  /** La maison telle qu'elle était finie pour la dernière fois : pendant qu'on l'agrandit, c'est elle qui tient debout (`agrandir.ts`). Absent : jamais finie. */
+  debout?: PlanMaison;
   /** L'ancienne place de cette maison, déplacée depuis, en attendant qu'on la démolisse. */
   de?: string;
   postes: Readonly<Record<string, number>>;

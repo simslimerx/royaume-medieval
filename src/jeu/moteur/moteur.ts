@@ -10,7 +10,7 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { avecFamilles, charrettesDesFamilles, portesTenues, type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
+import { apercuPourDessin, avecFamilles, pourDessin, charrettesDesFamilles, portesTenues, type Gens, attelage, gens, lapinsPris, lignesTendues, traces } from '../../simulation';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { ancreTexteTrace } from '../../rendu/mobilier';
@@ -60,7 +60,7 @@ import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
 import { A_CONDUIT, type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
 import { distancePolygone } from '../../modele/geometrie';
-import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, FERME, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseRallonge, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -646,7 +646,7 @@ export class MoteurGl implements MoteurJeu {
     const carte = carteDe(etat);
     if (!carte) return null;
     if (this.mini?.carte !== carte || this.mini.cote !== cote) this.mini = new MiniCarte(carte, cote);
-    return this.mini.lire(avecFamilles(etat), climatPour(joursDe(etat)));
+    return this.mini.lire(avecFamilles(pourDessin(etat)), climatPour(joursDe(etat)));
   }
 
   detruire(): void {
@@ -663,8 +663,8 @@ export class MoteurGl implements MoteurJeu {
     if (this.detruit || this.perdu) return;
     // Ce que les familles ont bâti se dessine avec le reste ; les règles, elles, ne lisent que l'état reçu (`familles-union.ts`).
     const tenus = portesTenues(recu);
-    const etat = avecFamilles(recu, tenus);
-    const affichage = voulu.apercu ? { ...voulu, apercu: avecFamilles(voulu.apercu, tenus) } : voulu;
+    const etat = avecFamilles(pourDessin(recu), tenus);
+    const affichage = voulu.apercu ? { ...voulu, apercu: avecFamilles(apercuPourDessin(voulu.apercu, recu), tenus) } : voulu;
     const t = performance.now();
     const ecart = this.chrono.debut(heureImage());
     const vu = affichage.apercu ?? etat;
@@ -2149,6 +2149,11 @@ export class MoteurGl implements MoteurJeu {
       battants(plan);
       const { feu } = this.vie;
       if (feu?.maisonId === plan.id && toit > 0.003) ajouter(poseFeuDeToit(plan, feu.force), autour(plan, portee + 4), { toit });
+    }
+    // Ce qu'on ajoute à une maison : un chantier à ciel ouvert, à côté de ce qui tient debout.
+    for (const { plan, debout, dessin } of this.vie.rallonges.values()) {
+      const b = boiteMaison(plan);
+      if (envue(b.x0, b.y0, b.x1, b.y1)) ajouter(sous(poseRallonge(plan, dessin, debout)), elargir(b, 4), { toit: TOIT_EN_COURS, interieur: true });
     }
     for (const id of this.toits.keys()) if (!vusToits.has(id)) this.toits.delete(id);
 

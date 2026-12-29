@@ -4,6 +4,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { COTE_CARTE, type TailleCarte, VERSION_GENERATEUR } from '../carte/contrat';
 import { type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
+import { estAchevee, retenirDebout } from '../simulation/agrandir';
 import { lireSimulation } from '../simulation/sauvegarde';
 import { avecDallages, grilleSol, rognerDallages } from './dallage';
 import { ecrireMurs, lireMurs } from './lecture-murs';
@@ -35,6 +36,10 @@ export function serialiser(etat: EtatJeu): string {
   return JSON.stringify({
     ...etat,
     maisons: etat.maisons.map(ecrire),
+    ...(etat.simulation?.batis?.some((b) => b.debout) && {
+      // Achevée, une maison tient debout telle que son plan la montre : on ne l'écrit pas deux fois (`retenirDebout` la retrouve).
+      simulation: { ...etat.simulation, batis: etat.simulation.batis.map(({ debout, ...b }) => { const h = etat.maisons.find((m) => m.id === b.id); return debout && !(h && estAchevee(h, b)) ? { ...b, debout: ecrire(debout) } : b; }) },
+    }),
     ...(enceintes && { enceintes: enceintes.map(ecrire) }),
     ...(etat.dallages && { dallages: etat.dallages.map((d) => ({ ...d, cases: coderMasque(d.cases) })) }),
     version: VERSION_ETAT,
@@ -360,7 +365,7 @@ function lire(b: Brut, version: number): Lecture {
   }
   etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets'], traces.flatMap((t) => t.portails ?? [])) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
-  return { ok: true, etat: convertirRoutes(fini), reparations };
+  return { ok: true, etat: retenirDebout(convertirRoutes(fini)), reparations };
 }
 
 /** Un mur redressé peut mordre d'autant sur un meuble collé contre lui (m) : cela ne se voit pas, et ne se répare pas. */

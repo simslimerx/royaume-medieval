@@ -1,7 +1,11 @@
 import { METIERS, type IdMetier } from '../donnees/metiers';
+import { TOITS } from '../donnees/materiaux';
 import { MEUBLES } from '../donnees/meubles';
 import { RESSOURCES } from '../donnees/ressources';
 import type { Masque, MeublePose } from '../jeu/contrat';
+import { lireMurs } from '../modele/lecture-murs';
+import type { PlanMaison } from '../modele/plan';
+import { lireHabitudes } from '../modele/portes';
 import type { Vec } from '../rendu/contrat';
 import { porteUnSac } from './tas';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
@@ -247,10 +251,25 @@ export function lireSimulation(v: unknown): Simulation | null {
     if (!id || !type || !point(b)) return [];
     return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
+  /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
+  const debout = (x: unknown): PlanMaison | null => {
+    if (!estObjet(x) || !point(x) || !fini(x['angle'])) return null;
+    const { id, toit, graine, x: px, y: py, angle } = x as Brut & Vec;
+    if (typeof id !== 'string' || typeof toit !== 'string' || !Object.hasOwn(TOITS, toit) || !fini(graine)) return null;
+    let abime = false;
+    const jamais = (): never => { throw new Error('plan abîmé'); };
+    try {
+      const plan = lireMurs({ id, x: px, y: py, angle: angle as number, toit, graine, ...lireHabitudes(x as Brut), ...(texte(x['proprietaire']) && { proprietaire: texte(x['proprietaire'])! }) }, x, { identifier: (brut) => brut as string, neuf: jamais, reparer: () => { abime = true; } });
+      return abime ? null : plan;
+    } catch {
+      return null;
+    }
+  };
   const batis = uniques(liste(v['batis']).flatMap((b): BatiMaison[] => {
     const id = texte(b['id']);
     if (!id || !point(b)) return [];
-    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, ...(texte(b['de']) && { de: texte(b['de'])! }), ...(estObjet(b['reperes']) && { reperes: Object.fromEntries(Object.entries(b['reperes']).flatMap(([k, p]) => (point(p) ? [[k, { x: p.x, y: p.y }]] : []))) }), postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    const avant = debout(b['debout']);
+    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, ...(texte(b['de']) && { de: texte(b['de'])! }), ...(estObjet(b['reperes']) && { reperes: Object.fromEntries(Object.entries(b['reperes']).flatMap(([k, p]) => (point(p) ? [[k, { x: p.x, y: p.y }]] : []))) }), ...(avant && { debout: avant }), postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
   const finVec = (v: Vec): Vec => ({ x: v.x, y: v.y });
   const bouts = (o: Brut): Bout[] => liste(o['bouts']).flatMap((b): Bout[] => {

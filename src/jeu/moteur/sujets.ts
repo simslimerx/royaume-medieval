@@ -81,7 +81,7 @@ export type Sujet =
   | { genre: 'lieu'; lieu: Lieu; angle: number; climat?: Climat }
   | SujetRecolte
   /** Maison en travaux, à une étape donnée (`creerMaisonEnChantier`). */
-  | { genre: 'chantier'; plan: PlanMaison; dessin: DessinChantier; climat?: Climat }
+  | { genre: 'chantier'; plan: PlanMaison; dessin: DessinChantier; /** On l'agrandit : ce qui tient debout, et n'est pas peint ici. */ debout?: PlanMaison; climat?: Climat }
   /** Huit mètres de champ. `origine` : son coin dans le monde ; `bornage` : cases du champ qu'on vient de tracer. */
   | { genre: 'carreau'; carreau: SujetCarreau; origine: Vec; boite: Boite; bornage?: readonly Vec[]; climat?: Climat }
   /** Huit mètres de pré à foin, dans le monde ; `origine` : son coin. */
@@ -240,6 +240,12 @@ export function poseMaison(plan: PlanMaison, puissances: number[], etats?: Etats
   };
 }
 
+/** Ce qu'on ajoute à une maison qui tient debout : elle se dessine à part, sous son propre nom. */
+export function poseRallonge(plan: PlanMaison, dessin: DessinChantier, debout: PlanMaison): Pose {
+  const p = poseChantier(plan, dessin);
+  const cle = `${p.cle}|${clePlan(debout).cle}`;
+  return { ...p, id: `x:${plan.id}`, cle, cleSansAngle: cle, sujet: { genre: 'chantier', plan: aLorigine(plan), dessin, debout: aLorigine(debout) } };
+}
 /** Une maison en travaux. Elle garde l'identité de la maison : quand elle est finie, l'une remplace l'autre sans trou. */
 export function poseChantier(plan: PlanMaison, dessin: DessinChantier): Pose {
   const cle = `H|${clePlan(plan).cle}|${Object.entries(dessin).map(([k, v]) => `${k[0]}${m3(v as number)}`).join()}`;
