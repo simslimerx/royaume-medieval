@@ -42,6 +42,8 @@ import { MINUTES_JOUR, type Monde, grille, mettre, parEtat, retirer } from './mo
 import { type ResultatTache, commander } from './taches';
 import { eauLaPlusProche, estCreusee } from './terre';
 import { trouverEntree } from './visites';
+import { inscrireAuLivre } from './lignee';
+import { compterDot, quitterLaMaison } from './succession';
 
 /**
  * Les familles (chapitre 5, partie A). Une famille se présente ; on refuse, on la laisse attendre, ou on l'installe : sur une terre louée
@@ -320,7 +322,7 @@ export function repartir(m: Monde, f: Famille): Famille {
   return partir(reste, retour.length > 1 ? retour : [ici, f.sortie], 'repart', m.sim.pas);
 }
 /** Un ouvrier du joueur demande une terre pour s'y marier et bâtir. Il continue de travailler en attendant la réponse. Faux : ce n'est pas le moment. */
-export function fonderUneFamille(m: Monde, p: Personne): boolean {
+export function fonderUneFamille(m: Monde, p: Personne, plus: { bourse?: number; nom?: string } = {}): boolean {
   const s = etat(m);
   if (s.familles.some(enChemin) || s.familles.length >= famillesPermises(niveauDe(m))) return false;
   const numero = s.venues + 1;
@@ -330,20 +332,26 @@ export function fonderUneFamille(m: Monde, p: Personne): boolean {
   const elle = estFemme(p);
   const a = f.membres[0]!;
   const l = PRENOMS[elle ? 'homme' : 'femme'];
-  const membres: Membre[] = [{ ...a, nom: p.nom, sexe: elle ? 'femme' : 'homme', metier }, { id: `${f.id}/2`, nom: l.filter((x) => x !== p.nom)[Math.floor(hacher(numero, 5013) * (l.length - 1))]!, sexe: elle ? 'homme' : 'femme', ne: a.ne + Math.round((hacher(numero, 5014) - 0.3) * 4 * JOURS_ANNEE * MINUTES_JOUR), metier: 'paysan' }];
-  const epargne = Math.round(((m.sim.pas - p.contrat!.depuis) / (JOURS_ANNEE * MINUTES_JOUR)) * FONDER.parAn);
+  const membres: Membre[] = [{ ...a, ...(p.vie?.ne !== undefined && p.parente && { ne: p.vie.ne }), nom: p.nom, sexe: elle ? 'femme' : 'homme', metier }, { id: `${f.id}/2`, nom: l.filter((x) => x !== p.nom)[Math.floor(hacher(numero, 5013) * (l.length - 1))]!, sexe: elle ? 'homme' : 'femme', ne: a.ne + Math.round((hacher(numero, 5014) - 0.3) * 4 * JOURS_ANNEE * MINUTES_JOUR), metier: 'paysan' }];
+  const epargne = Math.round(((m.sim.pas - (p.contrat?.depuis ?? m.sim.pas)) / (JOURS_ANNEE * MINUTES_JOUR)) * FONDER.parAn);
   const ici = { x: p.x, y: p.y };
-  m.sim.familles = { ...s, venues: numero, familles: [...s.familles, { ...f, bourse: Math.max(FONDER.bourse[0], Math.min(FONDER.bourse[1], epargne)), membres, sortie: ici, etape: 'attend', depuis: m.sim.pas, trajet: { points: [ici, ici], depuis: m.sim.pas, fin: m.sim.pas }, fondateur: p.id }] };
+  m.sim.familles = { ...s, venues: numero, familles: [...s.familles, { ...f, ...(plus.nom !== undefined && { nom: plus.nom }), bourse: plus.bourse ?? Math.max(FONDER.bourse[0], Math.min(FONDER.bourse[1], epargne)), membres, sortie: ici, etape: 'attend', depuis: m.sim.pas, trajet: { points: [ici, ici], depuis: m.sim.pas, fin: m.sim.pas }, fondateur: p.id }] };
   return true;
 }
 /** La réponse est non, ou n'est pas venue : il reste ouvrier, et redemandera dans un an. */
-const renoncer = (m: Monde, f: Famille): void => ecrire(m, { familles: etat(m).familles.filter((x) => x.id !== f.id), refusFondateurs: { ...etat(m).refusFondateurs, [f.fondateur!]: m.sim.pas } });
+const renoncer = (m: Monde, f: Famille): void => {
+  // C'était un enfant du joueur : l'aide pour s'installer revient dans sa bourse.
+  if (m.sim.personnes.find((p) => p.id === f.fondateur)?.parente) { m.sim.pieces += f.bourse; compterDot(m, -f.bourse); }
+  ecrire(m, { familles: etat(m).familles.filter((x) => x.id !== f.id), refusFondateurs: { ...etat(m).refusFondateurs, [f.fondateur!]: m.sim.pas } });
+};
 /** Il quitte la solde du joueur et part de là où il est ; ce qu'il portait reste à terre. La famille prête à s'installer ; null : il n'est plus là. */
 function quitterLaSolde(m: Monde, f: Famille): Famille | null {
   if (!f.fondateur) return f;
   const p = m.sim.personnes.find((x) => x.id === f.fondateur && x.statut === 'solde');
   if (!p) return null;
   const { venue } = sEnAller(m, p, '');
+  // Un enfant du joueur s'établit : sa page reste dans le livre.
+  if (p.parente && m.sim.lignee) { quitterLaMaison(m, p, 'etabli'); inscrireAuLivre(m, { quoi: 'terre', qui: [p.id], nom: p.nom }); }
   retirer(m.sim.personnes, p.id);
   if (m.sim.cuisine && m.sim.cuisine.cuisiniers[p.id] !== undefined) { const { [p.id]: _c, ...cuisiniers } = m.sim.cuisine.cuisiniers; m.sim.cuisine = { ...m.sim.cuisine, cuisiniers }; }
   const { fondateur: _f, ...reste } = f;

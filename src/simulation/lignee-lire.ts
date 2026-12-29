@@ -6,10 +6,11 @@ import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import { annees, naissance, sexeDe } from './ages';
 import type { Alerte } from './alertes';
 import type { Personne } from './contrat';
-import { apparence } from './dessin';
+import { apparence, paliers } from './dessin';
+import { ancienDeLaPierre, heritierDe, pretendants, refusPasser } from './succession';
 import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS } from './donnees/familles';
-import { AGES_VIE, COUR, METIERS_ENFANT, NOCES, NOMS_MAISON } from './donnees/lignee';
+import { AGES_VIE, COUR, FIN, METIERS_ENFANT, NOCES, NOMS_MAISON, SUCCESSION } from './donnees/lignee';
 import { NIVEAUX_RICHESSE, RANGS } from './donnees/richesse';
 import { metierPour } from './embauche';
 import type { Sexe } from './familles-etat';
@@ -18,7 +19,7 @@ import { gens, lire } from './lecture';
 import {
   Il, NAISSANCE_ANNONCEE, type Promis, barreDe, cadeauPour, il, invitesDeLaNoce, ligneeDe, maitreDe, mereDe, partiDeLAnnee, prenomAuHasard, promisPossibles, refusAdopter, refusDemande, refusPromenade, refusSouhait,
 } from './lignee';
-import { type Ligne, familleFondee } from './lignee-etat';
+import { type Ancien, type Ligne, familleFondee } from './lignee-etat';
 import { apparenceEnfant } from './maisonnee-vie';
 import { MINUTES_JOUR, type Monde, parEtat } from './monde';
 
@@ -81,9 +82,30 @@ export interface VueLignee {
   attendu: { annonce: boolean; jours: number } | null;
   adopter: { possible: boolean; raison?: string };
   metiers: readonly { id: IdMetier; nom: string }[];
+  /** Ceux qui vivent avec toi sans être tes enfants : l'ancien, ses autres enfants, un veuf. */
+  proches: readonly VueEnfant[];
+  heritage: VueHeritage;
+  /** Quelqu'un vient de s'éteindre : on en parle six jours. */
+  adieu: VueAncien | null;
+  /** Tu viens de prendre la suite. */
+  passage: { nom: string; vers: string; deces: boolean; jours: number; pas: number } | null;
 }
+export interface VueHeritage {
+  /** Qui prendrait ta suite aujourd'hui. */
+  choisi: { id: string; nom: string; genre: 'enfant' | 'apprenti' | 'neveu' };
+  liste: readonly { id: string; nom: string; age: number; genre: 'enfant' | 'apprenti' | 'neveu'; metier: string; dans: number; personne?: Apparence }[];
+  /** Pourquoi l'on ne peut pas passer la main maintenant. */
+  raison?: string;
+  /** Ce que l'on dit de tes années, quand il est temps d'y penser. */
+  phrase: string;
+  /** Ce que tu sais en maître : il l'apprendra deux fois plus vite. */
+  savoirs: readonly string[];
+  dot: number;
+}
+export interface VueAncien { id: string; nom: string; sexe: Sexe; age: number; sort: 'mort' | 'parti' | 'etabli'; metier: string; phrase: string; lignes: readonly string[]; personne: Apparence; aUnePierre: boolean }
 /** Combien de nuits d'ici là : « dans 3 jours » se compte au calendrier. */
 const joursAvant = (m: Monde, pas: number): number => Math.max(0, Math.floor((pas - m.sim.pas + m.heure * 60) / MINUTES_JOUR + 1e-6));
+const de = (nom: string): string => `${/^[aeiouyéèêh]/i.test(nom) ? 'd’' : 'de '}${nom}`;
 const deMaison = (nom: string): string => `Maison ${/^[AEIOUYÉÈÊHaeiouyéèêh]/.test(nom) ? 'd’' : 'de '}${nom}`;
 const humeur = (b: number): string => (b >= COUR.sur ? 'Vous vous plaisez beaucoup' : b >= COUR.oser ? 'Vous vous plaisez' : b >= 40 ? 'Vous vous entendez bien' : 'Vous vous connaissez peu');
 
@@ -114,6 +136,66 @@ function vueEnfant(m: Monde, p: Personne, etat: EtatJeu): VueEnfant {
     ...(v.apprend && { apprend: v.apprend, savoir: Math.min(1, p.metiers[v.apprend] ?? 0) }),
   };
 }
+const anciensVus = new Map<string, Apparence>();
+function vueAncien(sim: NonNullable<EtatJeu['simulation']>, a: Ancien): VueAncien {
+  const age = annees(a.ne, a.fin);
+  const cle = `${a.id}/${a.visage}`;
+  let personne = anciensVus.get(cle);
+  if (!personne) anciensVus.set(cle, (personne = { graine: a.visage, role: 'paysan', sexe: a.sexe, age: paliers(age), civil: true, niveau: 2 }));
+  const e = a.sexe === 'femme' ? 'e' : '';
+  const n = a.enfants?.length ?? 0;
+  return {
+    id: a.id, nom: a.nom, sexe: a.sexe, age, sort: a.sort, metier: nomMetier(a.metier, a.sexe), personne, aUnePierre: Object.values(sim.lignee?.pierres ?? {}).includes(a.id),
+    phrase: a.sort === 'mort' ? `${a.nom} s’est éteint${e} paisiblement, chez ${a.sexe === 'femme' ? 'elle' : 'lui'}, à ${ans(age)}.` : a.sort === 'parti' ? `${a.nom} s’est marié${e} dans un autre pays.` : `${a.nom} s’est établi${e} sur sa terre.`,
+    lignes: [`${nomMetier(a.metier, a.sexe).replace(/^./, (t) => t.toUpperCase())}.`, ...(n ? [`${n > 1 ? `${n} enfants` : 'Un enfant'} : ${a.enfants!.join(', ')}.`] : []), ...(a.maisons ? [`${Il(a.sexe)} laisse ${a.maisons > 1 ? `${a.maisons} maisons debout` : 'une maison debout'}.`] : [])],
+  };
+}
+export const lireAncien = (recu: EtatJeu, id: string): VueAncien | null => { const s = recu.simulation; const a = s?.lignee?.anciens?.find((x) => x.id === id); return s && a ? vueAncien(s, a) : null; };
+/** De qui parle cette pierre du souvenir. */
+export const lirePierre = (recu: EtatJeu, objetId: string): VueAncien | null => { const s = recu.simulation; const a = s && ancienDeLaPierre(s, objetId); return s && a ? vueAncien(s, a) : null; };
+function phraseDHeritage(m: Monde, moi: Personne): string {
+  const a = annees(naissance(moi, m.sim.pas), m.sim.pas);
+  const fin = moi.vie?.fin;
+  if (fin !== undefined) { const n = Math.max(1, Math.ceil((fin - m.sim.pas) / MINUTES_JOUR)); return `Tes forces baissent. Il te reste ${n > 40 ? 'à peu près une année' : jours(n)}.`; }
+  return a >= 60 ? 'Tu te fais vieux : tu te fatigues plus vite. Choisis un héritier, ou passe la main.' : a >= 50 ? `Tu as ${ans(a)}. Pense à choisir un héritier.` : 'Rien ne presse. L’aîné est proposé d’avance.';
+}
+function vueHeritage(m: Monde, moi: Personne): VueHeritage {
+  const h = heritierDe(m);
+  const raison = refusPasser(m);
+  const nommer = (x: { nom: string; genre: string }): string => (x.genre === 'neveu' ? 'Un neveu ou une nièce' : x.nom);
+  return {
+    choisi: { id: h.id, nom: nommer(h), genre: h.genre }, ...(raison && { raison }), phrase: phraseDHeritage(m, moi), dot: SUCCESSION.dot,
+    liste: pretendants(m).map((p) => ({ id: p.id, nom: nommer(p), age: p.age, genre: p.genre, dans: p.dans, metier: p.personne ? metierPour(p.personne.vocation, p.personne) : '', ...(p.personne && { personne: apparence(p.personne, m.sim.pas) }) })),
+    savoirs: (Object.entries(moi.metiers) as [IdMetier, number][]).filter(([, x]) => x >= SUCCESSION.maitre).map(([k]) => nomMetier(k, 'homme')),
+  };
+}
+export interface VueArbre {
+  /** Rang de celui que l'on regarde, et combien ont mené la maison, toi compris. */
+  rang: number;
+  sur: number;
+  parents: readonly TeteArbre[];
+  couple: readonly TeteArbre[];
+  enfants: readonly TeteArbre[];
+}
+export interface TeteArbre { id: string; nom: string; age: number; parti: boolean; personne: Apparence }
+/** L'arbre, trois générations à la fois, autour de celui qui a mené la maison en `rang` (1 : le premier ; absent : toi). */
+export const lireArbre = (recu: EtatJeu, rang?: number): VueArbre | null => {
+  const s = recu.simulation;
+  if (!s || !s.personnes.some((p) => p.id === ID_JOUEUR)) return null;
+  const meneurs = [...(s.lignee?.generations ?? []), ID_JOUEUR];
+  const r = Math.max(1, Math.min(meneurs.length, rang ?? meneurs.length));
+  interface Quelquun { tete: TeteArbre; parents: readonly string[]; conjoint?: string | undefined }
+  const tous = new Map<string, Quelquun>();
+  for (const a of s.lignee?.anciens ?? []) { const v = vueAncien(s, a); tous.set(a.id, { tete: { id: a.id, nom: a.nom, age: v.age, parti: true, personne: v.personne }, parents: a.parents ?? [], conjoint: a.conjoint }); }
+  for (const p of s.personnes) if (p.statut !== 'libre') tous.set(p.id, { tete: { id: p.id, nom: p.nom, age: annees(naissance(p, s.pas), s.pas), parti: false, personne: apparence(p, s.pas) }, parents: p.parente?.parents ?? [], conjoint: p.parente?.conjoint });
+  for (const e of s.lignee?.enfants ?? []) tous.set(e.id, { tete: { id: e.id, nom: e.nom, age: annees(e.ne, s.pas), parti: false, personne: apparenceEnfant(e, s.pas) }, parents: e.parents ?? [] });
+  const lui = tous.get(meneurs[r - 1]!);
+  if (!lui) return null;
+  // Son conjoint, même s'il l'a perdu : l'autre s'en souvient.
+  const moitie = lui.conjoint !== undefined ? tous.get(lui.conjoint) : [...tous.values()].find((x) => x.conjoint === lui.tete.id);
+  const tetes = (l: readonly (Quelquun | undefined)[]): TeteArbre[] => l.flatMap((x) => x?.tete ?? []);
+  return { rang: r, sur: meneurs.length, parents: tetes(lui.parents.map((x) => tous.get(x))), couple: tetes([lui, moitie]), enfants: [...tous.values()].filter((x) => x.parents.includes(lui.tete.id)).map((x) => x.tete).sort((a, b) => b.age - a.age) };
+};
 export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
   const m = recu.simulation && recu.carte ? lire(recu) : null;
   const moi = m?.sim.personnes.find((p) => p.id === ID_JOUEUR);
@@ -123,11 +205,16 @@ export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
   const c = m.sim.personnes.find((p) => p.id === moi.parente?.conjoint);
   const vus = gens(recu);
   const lieu = (id: string): { ou?: Vec } => { const g = vus.find((x) => x.id === id); return g ? { ou: { x: g.x, y: g.y } } : {}; };
-  const petits = l.enfants.map((e): VueEnfant => {
+  const petits = l.enfants.map((e): VueEnfant & { mien: boolean } => {
     const age = annees(e.ne, pas);
-    return { id: e.id, nom: e.nom, sexe: e.sexe, age, quoi: age < AGES_VIE.berceau ? 'Au berceau' : 'Joue près de la maison', aChoisir: false, aNommer: !!e.aNommer, adopte: !!e.adopte, personne: apparenceEnfant(e, pas), ...lieu(e.id) };
+    return { id: e.id, nom: e.nom, sexe: e.sexe, age, quoi: age < AGES_VIE.berceau ? 'Au berceau' : 'Joue près de la maison', aChoisir: false, aNommer: !!e.aNommer, adopte: !!e.adopte, personne: apparenceEnfant(e, pas), ...lieu(e.id), mien: !!e.parents?.includes(ID_JOUEUR) };
   });
-  const grands = m.sim.personnes.filter((p) => p.parente?.parents?.includes(ID_JOUEUR)).map((p) => vueEnfant(m, p, recu));
+  const grands = m.sim.personnes.filter((p) => p.parente?.parents?.length && p.id !== ID_JOUEUR).map((p) => ({ ...vueEnfant(m, p, recu), mien: p.parente!.parents!.includes(ID_JOUEUR) }));
+  const maisonnee = [...grands, ...petits].sort((a, b) => b.age - a.age);
+  // Ceux d'avant toi : l'ancien, sa moitié.
+  const aines = m.sim.personnes.filter((p) => p.id !== ID_JOUEUR && p.id !== c?.id && !p.parente?.parents?.length && (l.generations?.includes(p.id) || (p.parente && p.statut === 'solde')))
+    .map((p): VueEnfant => ({ id: p.id, nom: p.nom, sexe: sexeDe(p), age: annees(naissance(p, pas), pas), quoi: l.generations?.includes(p.id) ? 'A mené la maison avant toi ; aide encore un peu' : p.vie?.retraite ? 'Se repose, et aide un peu' : 'Vit avec vous', aChoisir: false, aNommer: false, adopte: false, personne: apparence(p, pas), ...lieu(p.id) }));
+  const adieu = l.adieu && pas - l.adieu.pas < FIN.deuil * MINUTES_JOUR ? l.anciens?.find((a) => a.id === l.adieu!.id) : undefined;
   const p = partiDeLAnnee(m);
   const [souhait, adopte] = [refusSouhait(m), refusAdopter(m)];
   const promis = promisPossibles(m).flatMap((x) => vuePromis(m, recu, x) ?? []).sort((a, b) => Number(b.connu) - Number(a.connu) || b.barre - a.barre);
@@ -135,7 +222,8 @@ export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
   return {
     maison: l.nom === undefined ? null : deMaison(l.nom), toi: { id: ID_JOUEUR, nom: moi.nom, age: annees(naissance(moi, pas), pas), sexe: sexeDe(moi), personne: apparence(moi, pas), libre: !c },
     conjoint: c ? { id: c.id, nom: c.nom, age: annees(naissance(c, pas), pas), sexe: sexeDe(c), metier: metierPour(c.vocation, c), depuis: Math.floor((pas - (l.mariage ?? pas)) / MINUTES_JOUR / JOURS_ANNEE), personne: apparence(c, pas), ...lieu(c.id) } : null,
-    enfants: [...grands, ...petits].sort((a, b) => b.age - a.age), promis,
+    enfants: maisonnee.filter((x) => x.mien), proches: [...aines, ...maisonnee.filter((x) => !x.mien)], heritage: vueHeritage(m, moi), adieu: adieu ? vueAncien(m.sim as NonNullable<EtatJeu['simulation']>, adieu) : null,
+    passage: l.passage && pas - l.passage.pas < 3 * MINUTES_JOUR ? { nom: l.passage.nom, vers: l.passage.vers, deces: !!l.passage.deces, jours: Math.floor((pas - l.passage.pas) / MINUTES_JOUR), pas: l.passage.pas } : null, promis,
     noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: joursAvant(m, l.noces.pas), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees } : null,
     lettre: p && { nom: p.membre.nom, sexe: p.membre.sexe, age: annees(p.membre.ne, pas), metier: nomMetier(p.membre.metier!, p.membre.sexe), aime: GOUTS[p.aime], dot: p.dot, famille: p.famille, reste: p.reste, texte: texteParti(p.membre.nom, p.membre.sexe, annees(p.membre.ne, pas), nomMetier(p.membre.metier!, p.membre.sexe), GOUTS[p.aime], p.dot, p.famille) },
     invite: l.invite ? { nom: l.invite.membre.nom, phrase: l.invite.etape === 'vient' ? `${l.invite.membre.nom} est en route vers chez toi.` : l.invite.etape === 'la' ? `${l.invite.membre.nom} est chez toi pour quelques jours.` : `${l.invite.membre.nom} rentre dans son pays.` } : null,
@@ -166,22 +254,28 @@ export const ageAffiche = (recu: EtatJeu, id: string): number | null => {
 export interface LigneChronique { an: number; jour: number; texte: string; /** Gens dont on parle, à toucher. */ qui: readonly string[] }
 export interface VueChronique { maison: readonly LigneChronique[]; village: readonly LigneChronique[] }
 const nomNiveau = (n: number): string => NIVEAUX_RICHESSE[Math.max(1, Math.min(NIVEAUX_RICHESSE.length, n)) - 1]!.nom;
-function dire(l: Ligne): string {
+/** `mene` : celui qui menait la maison ce jour-là, s'il n'est plus toi. */
+function dire(l: Ligne, mene: string | null): string {
   const nom = l.nom ?? 'Quelqu’un';
+  const tu = (toi: string, lui: string): string => (mene === null ? toi : lui.replace('*', mene));
   switch (l.quoi) {
-    case 'mariage': return `Tu épouses ${nom}.${l.n ? ` Sa dot : ${l.n} pièces.` : ''}`;
+    case 'mariage': return `${tu('Tu épouses', '* épouse')} ${nom}.${l.n ? ` Sa dot : ${l.n} pièces.` : ''}`;
     case 'naissance': return `Naissance de ${nom}.`;
-    case 'adoption': return `Tu adoptes ${nom}, ${ans(l.n ?? 0)}.`;
+    case 'adoption': return `${tu('Tu adoptes', '* adopte')} ${nom}, ${ans(l.n ?? 0)}.`;
     case 'aide': return `${nom} a huit ans, et commence à aider.`;
     case 'apprend': return `${nom} apprend le métier de ${l.mot && Object.hasOwn(METIERS, l.mot) ? METIERS[l.mot as IdMetier].nom : 'paysan'}.`;
     case 'metier': return `${nom} a dix-huit ans : ${l.mot && Object.hasOwn(METIERS, l.mot) ? METIERS[l.mot as IdMetier].nom : 'paysan'}.`;
-    case 'niveau': return `Te voilà ${nomNiveau(l.n ?? 1)}.`;
+    case 'niveau': return tu(`Te voilà ${nomNiveau(l.n ?? 1)}.`, `* devient ${nomNiveau(l.n ?? 1)}.`);
     case 'maison': return `Une grande maison est bâtie : ${l.n} m².`;
     case 'puits': return 'Un puits est creusé.';
-    case 'mine': return 'Tu ouvres la montagne.';
+    case 'mine': return tu('Tu ouvres la montagne.', '* ouvre la montagne.');
     case 'four': return 'Un four à minerai est bâti.';
-    case 'nom': return `Ta maison prend un nom : ${deMaison(nom)}.`;
+    case 'nom': return tu(`Ta maison prend un nom : ${deMaison(nom)}.`, `La maison prend un nom : ${deMaison(nom)}.`);
     case 'fete': return 'Une fête est donnée.';
+    case 'passage': return `${nom}${l.n ? ', venu d’ailleurs,' : ''} prend la suite ${de(l.mot ?? 'l’ancien')}.`;
+    case 'fin': return `${nom} s’éteint paisiblement, à ${ans(l.n ?? 0)}.`;
+    case 'dot': return `${nom} part se marier, avec ${l.n ?? 0} pièces.`;
+    case 'terre': return `${nom} s’établit sur sa terre.`;
   }
 }
 /**
@@ -195,15 +289,19 @@ export const lireChronique = parEtat((recu: EtatJeu): VueChronique | null => {
   const l: { pas: number; texte: string; qui?: readonly string[] }[] = [];
   const v: typeof l = [];
   const pas0 = s.pas - ((recu.horloge.jour ?? 0) * MINUTES_JOUR + recu.horloge.heure * 60);
-  l.push({ pas: pas0, texte: s.caravane ? 'Tu arrives avec ton âne et ta caravane.' : 'Tu arrives dans ce pays.' });
-  if (s.installe) l.push({ pas: pas0 + s.installe.jour * MINUTES_JOUR + 720, texte: 'Ton premier toit est posé.' });
+  // Qui menait la maison, d'après les passages de main : avant le premier, c'est l'ancien dont on parle.
+  const mains = (s.lignee?.livre ?? []).filter((x) => x.quoi === 'passage');
+  const mene = (pas: number): string | null => mains.find((x) => x.pas > pas)?.mot ?? null;
+  const tu = (pas: number, toi: string, lui: string): string => { const n = mene(pas); return n === null ? toi : lui.replace('*', n); };
+  l.push({ pas: pas0, texte: s.caravane ? tu(pas0, 'Tu arrives avec ton âne et ta caravane.', '* arrive avec son âne et sa caravane.') : tu(pas0, 'Tu arrives dans ce pays.', '* arrive dans ce pays.') });
+  if (s.installe) l.push({ pas: pas0 + s.installe.jour * MINUTES_JOUR + 720, texte: tu(pas0 + s.installe.jour * MINUTES_JOUR + 720, 'Ton premier toit est posé.', '* pose son premier toit.') });
   for (const x of s.lettres) if (x.recue !== undefined) {
-    if (x.genre === 'moisson') l.push({ pas: x.recue, texte: 'Ta première moisson est rentrée.' });
-    if (x.genre === 'maison') l.push({ pas: x.recue, texte: 'Ta première maison bâtie de tes mains est finie.' });
-    if (x.genre === 'rang' && x.rang !== undefined && (s.richesse?.rang ?? 0) >= x.rang && !s.lettres.some((y) => y.genre === 'rang' && y.rang === x.rang && (y.recue ?? 0) > x.recue!)) l.push({ pas: x.recue, texte: `Le seigneur te propose un rang, et tu l’acceptes : ${RANGS[x.rang - 1]!.nom.toLowerCase()}.` });
+    if (x.genre === 'moisson') l.push({ pas: x.recue, texte: tu(x.recue, 'Ta première moisson est rentrée.', '* rentre sa première moisson.') });
+    if (x.genre === 'maison') l.push({ pas: x.recue, texte: tu(x.recue, 'Ta première maison bâtie de tes mains est finie.', '* finit une maison bâtie de ses mains.') });
+    if (x.genre === 'rang' && x.rang !== undefined && (s.richesse?.rang ?? 0) >= x.rang && !s.lettres.some((y) => y.genre === 'rang' && y.rang === x.rang && (y.recue ?? 0) > x.recue!)) l.push({ pas: x.recue, texte: tu(x.recue, 'Le seigneur te propose un rang, et tu l’acceptes', 'Le seigneur propose un rang à *') + ` : ${RANGS[x.rang - 1]!.nom.toLowerCase()}.` });
   }
-  for (const p of s.personnes) if (p.contrat) l.push({ pas: p.contrat.depuis, texte: `${p.nom} entre à ton service.`, qui: [p.id] });
-  for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, texte: dire(x), ...(x.qui && { qui: x.qui.filter((q) => q !== ID_JOUEUR) }) });
+  for (const p of s.personnes) if (p.contrat) l.push({ pas: p.contrat.depuis, texte: `${p.nom} entre à ${mene(p.contrat.depuis) === null ? 'ton service' : 'son service'}.`, qui: [p.id] });
+  for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, texte: dire(x, mene(x.pas)), qui: x.qui ?? [] });
   for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ pas: f.terre.depuis, texte: `Les ${f.nom} s’installent : ${METIERS[f.metier].nom}.` });
   for (const x of s.familles?.laissees ?? []) v.push({ pas: x.depuis, texte: `Les ${x.de} s’en vont. Leur maison reste vide.` });
   const ranger = (t: typeof l): LigneChronique[] => t.sort((a, b) => a.pas - b.pas).map((x) => { const j = jourDe(x.pas); return { an: Math.floor(j / JOURS_ANNEE) + 1, jour: (j % JOURS_ANNEE) + 1, texte: x.texte, qui: x.qui ?? [] }; });
@@ -232,7 +330,22 @@ export function alertesLignee(m: Monde): Alerte[] {
     res.push({ id: `attendu:${l.naissance!.pas}`, niveau: 'info', phrase: `${mere?.id === ID_JOUEUR ? 'Tu attends' : `${mere?.nom ?? 'Ton conjoint'} attend`} un enfant : il naîtra dans ${jours(Math.max(1, Math.ceil(n / MINUTES_JOUR)))}. Prépare un berceau, et sème un peu plus.`, maFamille: true });
   }
   for (const e of l.enfants) if (e.aNommer) res.push({ id: `nommer:${e.id}`, niveau: 'info', phrase: e.adopte ? `${e.nom} est arrivé${e.sexe === 'femme' ? 'e' : ''} chez toi : souhaite-lui la bienvenue.` : `Tu as ${e.sexe === 'femme' ? 'une fille' : 'un fils'} ! Choisis son prénom.`, maFamille: true });
-  for (const q of m.sim.personnes) if (q.parente?.parents?.includes(ID_JOUEUR) && q.vie?.ne !== undefined && !q.vie.apprend) { const age = annees(q.vie.ne, pas); if (age >= AGES_VIE.apprend && age < AGES_VIE.adulte) res.push({ id: `metier:${q.id}`, niveau: 'info', phrase: `${q.nom} a ${ans(age)}. Que va-t-${il(sexeDe(q))} apprendre ?`, maFamille: true }); }
+  for (const q of m.sim.personnes) if (q.parente?.parents?.length && q.id !== ID_JOUEUR && q.vie?.ne !== undefined && !q.vie.apprend) { const age = annees(q.vie.ne, pas); if (age >= AGES_VIE.apprend && age < AGES_VIE.adulte) res.push({ id: `metier:${q.id}`, niveau: 'info', phrase: `${q.nom} a ${ans(age)}. Que va-t-${il(sexeDe(q))} apprendre ?`, maFamille: true }); }
+  // Vieillir : on prévient tôt, puis on rappelle, sans insister.
+  const moi = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  if (moi?.vie?.ne !== undefined && familleFondee(l)) {
+    const a = annees(moi.vie.ne, pas);
+    const jourDeLAn = ((pas - moi.vie.ne) % (JOURS_ANNEE * MINUTES_JOUR)) / MINUTES_JOUR;
+    const h = heritierDe(m);
+    const suite = h.genre === 'neveu' ? 'Un neveu ou une nièce prendra ta suite, sauf si tu choisis quelqu’un.' : `${h.nom} prendra ta suite.`;
+    if (moi.vie.fin !== undefined) {
+      const n = Math.max(1, Math.ceil((moi.vie.fin - pas) / MINUTES_JOUR));
+      const palier = FIN.annonces.filter((x) => n <= x).at(-1);
+      if (palier !== undefined && (palier <= 3 || palier - n < 3)) res.push({ id: `fin:${palier}:${moi.vie.ne}`, niveau: 'attention', phrase: `Tes forces baissent. Il te reste ${n > 40 ? 'à peu près une année' : jours(n)}. ${suite}`, maFamille: true });
+    } else if ((a === 50 || a === 60) && jourDeLAn < 4) res.push({ id: `age:${a}:${moi.vie.ne}`, niveau: 'info', phrase: a === 50 ? 'Tu as cinquante ans. Pense à choisir un héritier.' : 'Tu te fais vieux : tu te fatigues plus vite. Choisis un héritier, ou passe la main.', maFamille: true });
+  }
+  for (const q of m.sim.personnes) if (q.id !== ID_JOUEUR && q.vie?.fin !== undefined && q.vie.fin - pas < 3 * MINUTES_JOUR && (q.parente || l.generations?.includes(q.id))) res.push({ id: `veille:${q.id}`, niveau: 'info', phrase: `${q.nom} est bien fatigué${sexeDe(q) === 'femme' ? 'e' : ''}, et n’en a plus pour longtemps. Va lui parler, si tu veux.`, maFamille: true });
+  if (l.adieu && pas - l.adieu.pas < FIN.deuil * MINUTES_JOUR) { const a = l.anciens?.find((x) => x.id === l.adieu!.id); if (a && !(l.passage?.deces && l.passage.de === a.id && pas - l.passage.pas < MINUTES_JOUR)) res.push({ id: `adieu:${a.id}`, niveau: 'info', phrase: `Cette nuit-là, ${a.nom} s’est éteint${a.sexe === 'femme' ? 'e' : ''} paisiblement. La maisonnée est un peu triste.`, maFamille: true }); }
   if ((l.faim ?? 0) > 0) res.push({ id: 'petits_faim', niveau: 'attention', phrase: 'Il n’y a pas eu assez à manger pour tes enfants hier soir : remplis tes réserves.', maFamille: true });
   return res;
 }
@@ -241,6 +354,6 @@ export const questionsLignee = (recu: EtatJeu): readonly string[] => {
   const s = recu.simulation;
   if (!s || !recu.carte || s.seulement) return [];
   const m = lire(recu);
-  return m ? alertesLignee(m).filter((a) => /^(parti|invite|nommer|metier):/.test(a.id)).map((a) => a.id) : [];
+  return m ? alertesLignee(m).filter((a) => /^(parti|invite|nommer|metier|fin|age|adieu):/.test(a.id)).map((a) => a.id) : [];
 };
 export const aUneFamille = (etat: EtatJeu): boolean => familleFondee(etat.simulation?.lignee);

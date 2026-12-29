@@ -56,6 +56,7 @@ export function interditParLAge(m: Pick<Monde, 'sim'>, p: Personne, t: { genre: 
   if (v?.ne === undefined || p.statut === 'joueur') return null;
   const age = annees(v.ne, m.sim.pas);
   if ((v.repos ?? 0) > m.sim.pas && !DOUX.has(t.genre)) return `${p.nom} se repose : rien que des travaux doux.`;
+  if (v.retraite) return DOUX.has(t.genre) ? null : `${p.nom} se repose : rien que des travaux doux.`;
   if (age >= AGES_VIE.adulte && age < AGES_VIE.ancien) return null;
   if (age < AGES_VIE.apprend) return DOUX.has(t.genre) ? null : `${p.nom} est trop jeune pour cela : ${sexeDe(p) === 'femme' ? 'elle' : 'il'} peut cueillir, désherber, ranger ou garnir le feu.`;
   if (age >= AGES_VIE.vieux) return DOUX.has(t.genre) ? null : `À cet âge, ${p.nom} ne fait plus que des travaux doux.`;

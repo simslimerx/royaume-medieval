@@ -112,3 +112,12 @@ export function uneFamille(): EtatJeu {
   }
   return (famille = S.avancer(e, (((34 - e.horloge.heure) % 24) + 24) % 24));
 }
+let vieux: EtatJeu | null = null;
+/** La même maison, douze ans plus tard : l'aîné a vingt-quatre ans et son métier, et toi quarante-deux. */
+export function uneVieilleFamille(): EtatJeu {
+  if (vieux) return vieux;
+  const e = ok(S.choisirMetierEnfant(uneFamille(), 'enfant-1', 'menuisier')).etat;
+  return (vieux = S.avancer(vieillir(e, 12.1), 48));
+}
+/** Fixe l'âge de quelqu'un, en années. */
+export const donnerLAge = (e: EtatJeu, id: string, ans: number): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === id ? { ...p, vie: { ...p.vie, ne: e.simulation!.pas - Math.round(ans * AN) } } : p)) });

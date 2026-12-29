@@ -138,7 +138,8 @@ export function enPromenade(etat: EtatJeu, g: readonly Gens[]): readonly Gens[] 
       // Aux tournants, on tourne en marchant : le côté ne change pas d'un coup.
       const [avant, apres] = [surLeTrajet(p.points, d - 1), surLeTrajet(p.points, Math.min(tout, d + 1))];
       const angle = Math.hypot(apres.x - avant.x, apres.y - avant.y) > 0.05 ? Math.atan2(apres.y - avant.y, apres.x - avant.x) : (q.angle ?? 0);
-      return enMarche(etat, x, { x: q.x - Math.sin(angle) * e, y: q.y + Math.cos(angle) * e }, angle, d > 0 && d < tout ? d : null, d > 0 && d < tout ? 'Se promène avec toi' : 'T’attend');
+      const cote = e * Math.min(1, Math.hypot(apres.x - avant.x, apres.y - avant.y) / 1.7) ** 2;
+      return enMarche(etat, x, { x: q.x - Math.sin(angle) * cote, y: q.y + Math.cos(angle) * cote }, angle, d > 0 && d < tout ? d : null, d > 0 && d < tout ? 'Se promène avec toi' : 'T’attend');
     }
     const [de, depuis] = p ? [p.points.at(-1)!, p.fin] : [r!.de, r!.pas];
     const v = rentrer(etat, x, de, depuis);

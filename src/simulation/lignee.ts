@@ -12,7 +12,7 @@ import { estCouverte, estFait } from './bati';
 import type { Activite, Ordre, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS, type Gout, NOMS_FAMILLES } from './donnees/familles';
-import { ADOPTER, AGES_VIE, COUR, LIVRE_AU_PLUS, LONGUEUR_NOM, METIERS_ENFANT, NAISSANCE, NOCES, PANIER, PARTI, PRENOMS_VIE, SAVOIR } from './donnees/lignee';
+import { ADOPTER, AGES_VIE, COUR, LIVRE_AU_PLUS, LONGUEUR_NOM, METIERS_ENFANT, NAISSANCE, NOCES, PANIER, PARTI, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
 import { OFFRIR } from './donnees/village';
 import { couchages, estFemme, litsVoulus } from './embauche';
 import { enClair, villageDe, vitIci } from './familles-compte';
@@ -30,6 +30,7 @@ import { rationsEnReserve, servir } from './richesse';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { trouverEntree } from './visites';
+import { tenirLesFins, tenirLesPierres } from './succession';
 
 /**
  * Ma famille (chapitre 5, partie B, lots B0 à B4) : la cour, les noces, les enfants, ce qu'ils apprennent. Tout part d'un geste du joueur ; tant qu'il n'en
@@ -40,7 +41,7 @@ import { trouverEntree } from './visites';
 export const ligneeDe = (m: Pick<Monde, 'sim'>): EtatLignee => m.sim.lignee ?? SANS_LIGNEE;
 export const ecrireLignee = (m: Monde, l: Partial<EtatLignee>): void => void (m.sim.lignee = { ...ligneeDe(m), ...l });
 /** Retire des champs. */
-function oublier(m: Monde, ...cles: readonly (keyof EtatLignee)[]): void {
+export function oublierDeLaLignee(m: Monde, ...cles: readonly (keyof EtatLignee)[]): void {
   m.sim.lignee = Object.fromEntries(Object.entries(ligneeDe(m)).filter(([k]) => !cles.includes(k as keyof EtatLignee))) as unknown as EtatLignee;
 }
 export const inscrireAuLivre = (m: Monde, l: Omit<Ligne, 'pas'>): void => ecrireLignee(m, { livre: [...ligneeDe(m).livre, { pas: m.sim.pas, ...l }].slice(-LIVRE_AU_PLUS) });
@@ -71,16 +72,19 @@ export interface Promis {
 }
 const gouts = Object.keys(GOUTS) as Gout[];
 const goutDe = (graine: number, id: string): Gout => gouts[Math.floor(hacher(graine, graineTexte(id), 6110) * gouts.length)]!;
+/** Jours avant de pouvoir se remarier. */
+export const resteDeVeuvage = (m: Pick<Monde, 'sim'>): number => (m.sim.lignee?.veuf === undefined ? 0 : Math.max(0, Math.ceil(SUCCESSION.veuvage - (m.sim.pas - m.sim.lignee.veuf) / JOUR)));
 /** Tous ceux qui sont libres, adultes et d'un âge proche du tien, chez toi, au village, ou venus par lettre. */
 export function promisPossibles(m: Pick<Monde, 'sim' | 'etat'>): Promis[] {
   const moi = joueurDe(m);
-  if (!moi || moi.parente?.conjoint) return [];
+  // Veuf ou veuve, on laisse passer un an.
+  if (!moi || moi.parente?.conjoint || resteDeVeuvage(m) > 0) return [];
   const [graine, pas] = [graineDe(m), m.sim.pas];
   const mien = annees(naissance(moi, pas), pas);
   const va = (age: number): boolean => age >= AGES_VIE.adulte && Math.abs(age - mien) <= COUR.ecart;
   const l: Promis[] = [];
   for (const p of m.sim.personnes) {
-    if (p.statut !== 'solde' || p.parente?.conjoint || p.parente?.parents?.includes(ID_JOUEUR)) continue;
+    if (p.statut !== 'solde' || p.parente?.conjoint || p.parente?.parents?.length || p.vie?.retraite) continue;
     // Il fonde déjà sa famille, ou travaille chez un voisin ces jours-ci.
     if (m.sim.familles?.familles.some((f) => f.fondateur === p.id) || (m.sim.familles?.village?.bras?.etape === 'la' && m.sim.familles.village.bras.personne === p.id)) continue;
     const age = annees(naissance(p, pas), pas);
@@ -171,7 +175,7 @@ export function finirLaPromenade(m: Monde): void {
   const p = m.sim.lignee?.promenade;
   if (!p || m.sim.pas < p.fin) return;
   const [c, moi] = [promis(m, p.avec), joueurDe(m)];
-  oublier(m, 'promenade');
+  oublierDeLaLignee(m, 'promenade');
   const fin = p.points.at(-1)!;
   if (c && !c.personne) ecrireLignee(m, { rentre: { avec: c.id, pas: p.fin, de: fin } });
   if (c && moi && Math.hypot(moi.x - fin.x, moi.y - fin.y) < 14) plaire(m, c, COUR.promenade, { promene: m.sim.pas });
@@ -258,7 +262,7 @@ export const fixerNoces = (recu: EtatJeu, dans: number): ResultatTache =>
 export const invitesDeLaNoce = (m: Pick<Monde, 'sim'>): number => m.sim.personnes.filter((p) => p.statut !== 'libre').length + (m.sim.familles?.familles ?? []).filter(vitIci).reduce((s, f) => s + f.membres.length, 0);
 
 /** Une personne de plus dans la maison, avec son visage à elle. */
-function entrer(m: Monde, q: { nom: string; sexe: Sexe; ne: number; visage: number; metier: IdMetier; habilete: number }, plus: Partial<Personne>, id: string, ou?: Vec): Personne {
+export function entrer(m: Monde, q: { nom: string; sexe: Sexe; ne: number; visage: number; metier: IdMetier; habilete: number }, plus: Partial<Personne>, id: string, ou?: Vec): Personne {
   const moi = joueurDe(m)!;
   const la = caseLibre(grille(m), { x: (ou ?? moi).x + 0.9, y: (ou ?? moi).y + 0.3 }) ?? moi;
   const p: Personne = { ...nouvellePersonne({ id, nom: q.nom, statut: 'solde', vocation: q.metier, metiers: { paysan: Math.min(0.7, q.habilete), [q.metier]: q.habilete }, x: la.x, y: la.y }), ...plus, vie: selonLAge({ ne: q.ne, sexe: q.sexe, visage: q.visage, ...plus.vie }, m.sim.pas) };
@@ -293,7 +297,7 @@ function marier(m: Monde, c: Promis): void {
       dot = ligneeDe(m).invite?.dot ?? 0;
       const v = m.sim.familles?.village;
       if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, livre: { ...v.livre, piecesVenues: v.livre.piecesVenues + dot } } };
-      oublier(m, 'invite');
+      oublierDeLaLignee(m, 'invite');
     }
     conjoint = entrer(m, { nom: x.nom, sexe: x.sexe, ne: x.ne, visage: graineTexte(`${x.id}/${x.nom}`), metier: c.metier, habilete: SAVOIR.maitre }, { parente: { conjoint: ID_JOUEUR }, vie: { aime: c.aime } }, nouvelId(m, 'proche'));
   }
@@ -301,7 +305,7 @@ function marier(m: Monde, c: Promis): void {
   remplacer(m.sim.personnes, { ...joueurDe(m)!, parente: { ...moi.parente, conjoint: conjoint.id } });
   inscrireLesAges(m);
   m.sim.personnes.forEach((p, i) => { if (p.statut !== 'libre') mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + NOCES.entrain), besoins: { ...p.besoins, faim: 0 } }); });
-  oublier(m, 'cours', 'noces', 'promenade');
+  oublierDeLaLignee(m, 'cours', 'noces', 'promenade');
   ecrireLignee(m, { conjoint: conjoint.id, mariage: m.sim.pas, fete: { avec: conjoint.id, pas: m.sim.pas }, ...(maMaison(m) && { maisonId: maMaison(m)!.id }) });
   inscrireAuLivre(m, { quoi: 'mariage', qui: [ID_JOUEUR, conjoint.id], nom: `${c.nom}${c.famille ? ` ${c.famille.nom}` : ''}`, ...(dot && { n: dot }) });
 }
@@ -321,10 +325,10 @@ function appelerLaNoce(m: Monde, avec: string): void {
 }
 function tenirLesNoces(m: Monde): void {
   const { noces: n, fete } = ligneeDe(m);
-  if (fete && m.sim.pas - fete.pas >= NOCES.duree * 60) oublier(m, 'fete');
+  if (fete && m.sim.pas - fete.pas >= NOCES.duree * 60) oublierDeLaLignee(m, 'fete');
   if (!n) return;
   const c = promis(m, n.avec);
-  if (!c) return void oublier(m, 'noces');
+  if (!c) return void oublierDeLaLignee(m, 'noces');
   if (n.pas - m.sim.pas <= 60 && n.pas > m.sim.pas) appelerLaNoce(m, n.avec);
   if (m.sim.pas < n.pas) return;
   const feu = aDuFeu(m.etat);
@@ -340,7 +344,7 @@ export interface Parti { annee: number; membre: Membre; aime: Gout; dot: number;
 /** La lettre de cette année, si elle est là et sans réponse. C'est une formule : rien n'est écrit tant qu'on n'a pas répondu. */
 export function partiDeLAnnee(m: Pick<Monde, 'sim' | 'etat' | 'jour'>): Parti | null {
   const [l, moi, graine] = [m.sim.lignee, joueurDe(m), graineDe(m)];
-  if (!moi || moi.parente?.conjoint || l?.noces || l?.invite || (m.sim.richesse?.rang ?? 0) < PARTI.rang || (m.sim.familles?.village?.reputation ?? 50) < PARTI.reputation) return null;
+  if (!moi || moi.parente?.conjoint || resteDeVeuvage(m) > 0 || l?.noces || l?.invite || (m.sim.richesse?.rang ?? 0) < PARTI.rang || (m.sim.familles?.village?.reputation ?? 50) < PARTI.reputation) return null;
   const annee = Math.floor(m.jour / 48);
   if (l?.partis?.[annee]) return null;
   const debut = entre(PARTI.jour, hacher(graine, annee, 6140));
@@ -385,7 +389,7 @@ function tenirLInvite(m: Monde): void {
     const points = [...i.trajet.points].reverse();
     return ecrireLignee(m, { invite: { ...i, etape: 'repart', depuis: pas, trajet: { points, depuis: pas, fin: pas + Math.ceil(longueurDe(points) / PAR_MINUTE) } } });
   }
-  if (i.etape === 'repart' && pas >= i.trajet.fin) oublier(m, 'invite');
+  if (i.etape === 'repart' && pas >= i.trajet.fin) oublierDeLaLignee(m, 'invite');
 }
 
 // ───────────── Les enfants ─────────────
@@ -394,7 +398,7 @@ const parentsDe = (m: Pick<Monde, 'sim'>): Personne[] => { const moi = joueurDe(
 /** La mère, si l'un des deux peut porter un enfant ; undefined : deux hommes, deux femmes, ou seul. */
 export const mereDe = (m: Pick<Monde, 'sim'>): Personne | undefined => { const l = parentsDe(m); return l.length === 2 && sexeDe(l[0]!) !== sexeDe(l[1]!) ? l.find((p) => sexeDe(p) === 'femme') : undefined; };
 /** Tous tes enfants, petits et grands. */
-export const nombreDEnfants = (m: Pick<Monde, 'sim'>): number => (m.sim.lignee?.enfants.length ?? 0) + m.sim.personnes.filter((p) => p.parente?.parents?.includes(ID_JOUEUR)).length;
+export const nombreDEnfants = (m: Pick<Monde, 'sim'>): number => (m.sim.lignee?.enfants ?? []).filter((e) => e.parents?.includes(ID_JOUEUR)).length + m.sim.personnes.filter((p) => p.parente?.parents?.includes(ID_JOUEUR)).length;
 function refusBouche(m: Monde): string | null {
   const l = ligneeDe(m);
   if (l.naissance) return 'Un enfant est déjà souhaité.';
@@ -434,7 +438,7 @@ export const neplusSouhaiter = (recu: EtatJeu): ResultatTache =>
   commander(recu, (m) => {
     const n = ligneeDe(m).naissance;
     if (!n || n.pas - m.sim.pas <= NAISSANCE_ANNONCEE) return { raison: n ? 'L’enfant est déjà attendu.' : 'Aucun enfant n’est souhaité.' };
-    oublier(m, 'naissance');
+    oublierDeLaLignee(m, 'naissance');
     return { avis: 'C’est noté : pas d’enfant pour le moment.' };
   });
 export const adopter = (recu: EtatJeu): ResultatTache =>
@@ -488,7 +492,7 @@ export function maitreDe(m: Pick<Monde, 'sim'>, p: Personne, metier: IdMetier): 
 function apprendreChaqueNuit(m: Monde): void {
   m.sim.personnes.forEach((p, i) => {
     const v = p.vie;
-    if (!p.parente?.parents?.includes(ID_JOUEUR) || v?.ne === undefined) return;
+    if (!p.parente?.parents?.length || p.statut === 'joueur' || v?.ne === undefined) return;
     const age = annees(v.ne, m.sim.pas);
     let q = p;
     if (v.apprend && age < AGES_VIE.adulte) {
@@ -512,7 +516,7 @@ export const choisirMetierEnfant = (recu: EtatJeu, id: string, metier: IdMetier)
   commander(recu, (m) => {
     const p = m.sim.personnes.find((x) => x.id === id);
     const age = p?.vie?.ne === undefined ? 0 : annees(p.vie.ne, m.sim.pas);
-    if (!p || !p.parente?.parents?.includes(ID_JOUEUR)) return { raison: 'Ce n’est pas un de tes enfants.' };
+    if (!p?.parente?.parents?.length || p.statut === 'joueur') return { raison: 'Ce n’est pas un de tes enfants.' };
     if (age < AGES_VIE.apprend || age >= AGES_VIE.adulte) return { raison: age < AGES_VIE.apprend ? 'On apprend un métier à partir de douze ans.' : `${p.nom} a déjà son métier.` };
     if (!METIERS_ENFANT.includes(metier)) return { raison: 'Ce métier ne s’apprend pas ici.' };
     if (p.vie!.apprend === metier) return undefined;
@@ -527,12 +531,12 @@ function nourrirLesPetits(m: Monde): void {
   if (!n) return;
   const manque = servir(m, n, aDuFeu(m.etat));
   if (manque > 1e-6) ecrireLignee(m, { faim: (ligneeDe(m).faim ?? 0) + 1 });
-  else if (ligneeDe(m).faim) oublier(m, 'faim');
+  else if (ligneeDe(m).faim) oublierDeLaLignee(m, 'faim');
 }
 /** Les chemins des petits, cherchés une fois par nuit, comme ceux d'une famille. Les lits des grands ne sont pas pour eux. */
 function refaireLesChemins(m: Monde): void {
   const l = ligneeDe(m);
-  if (!l.enfants.length) { if (l.chemins) oublier(m, 'chemins'); return; }
+  if (!l.enfants.length) { if (l.chemins) oublierDeLaLignee(m, 'chemins'); return; }
   const h = maMaison(m);
   if (!h) return;
   const pris = new Set(m.sim.personnes.flatMap((p) => p.lit ?? []));
@@ -603,27 +607,29 @@ function regarderLeDomaine(m: Monde): void {
 /** Une fois par heure (`temps.ts`), et seulement si `simulation.lignee` existe. */
 export function tenirLignee(m: Monde): void {
   const heure = Math.floor(m.heure);
-  if (ligneeDe(m).rentre && m.sim.pas - ligneeDe(m).rentre!.pas > 6 * 60) oublier(m, 'rentre');
+  if (ligneeDe(m).rentre && m.sim.pas - ligneeDe(m).rentre!.pas > 6 * 60) oublierDeLaLignee(m, 'rentre');
   tenirLInvite(m);
   tenirLesNoces(m);
   const l = ligneeDe(m);
   if (l.adoption !== undefined && m.sim.pas >= l.adoption) {
-    oublier(m, 'adoption');
+    oublierDeLaLignee(m, 'adoption');
     nouvelEnfant(m, ADOPTER.enfant[0] + 0.3 + Math.floor(hacher(graineDe(m), l.nes, 6155) * (ADOPTER.enfant[1] - ADOPTER.enfant[0] + 1)), true);
   }
   if (!familleFondee(ligneeDe(m))) return;
+  tenirLesPierres(m);
   if (heure === 19) nourrirLesPetits(m);
   if (heure !== 3) return;
   const n = ligneeDe(m).naissance;
   const mere = n && mereDe(m);
   if (n && mere && mere.id !== ID_JOUEUR && n.pas - m.sim.pas <= NAISSANCE.repos[0] * JOUR && (mere.vie?.repos ?? 0) < m.sim.pas) remplacer(m.sim.personnes, { ...mere, vie: { ...mere.vie, repos: n.pas + NAISSANCE.repos[1] * JOUR } });
   if (n && m.sim.pas >= n.pas - 60) {
-    oublier(m, 'naissance');
+    oublierDeLaLignee(m, 'naissance');
     if (mere) nouvelEnfant(m, 0, false);
   }
   inscrireLesAges(m);
   grandir(m);
   apprendreChaqueNuit(m);
+  tenirLesFins(m);
   refaireLesChemins(m);
   regarderLeDomaine(m);
 }

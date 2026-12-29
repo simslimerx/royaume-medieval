@@ -106,3 +106,24 @@ export const NOMS_MAISON = 'Brive,Combe,Valmont,Rocheval,Clairval,Montfort,Beaup
 export const LONGUEUR_NOM = 20;
 /** Lignes de la chronique que l'on garde. */
 export const LIVRE_AU_PLUS = 3000;
+
+/** La fin d'une vie : tirée entre ces âges, et jusqu'à `mieux` ans de plus pour qui a bien vécu. `retraite` : l'âge où un ouvrier se repose. */
+export const FIN = {
+  ans: [66, 76], mieux: 4, retraite: 65,
+  /** Entrain perdu par la maisonnée, et jours où l'on en parle. */
+  peine: 0.15, deuil: 6,
+  /** Annoncée tant de jours avant. */
+  annonces: [48, 12, 3],
+} as const;
+export const SUCCESSION = {
+  /** L'héritier garde cette part de l'estime. */
+  estime: 2 / 3,
+  neveu: 22,
+  /** Un ouvrier plus âgé que cela ne s'adopte plus. */
+  apprenti: 45,
+  /** Ce que l'ancien savait à ce point s'apprend `vite` fois plus vite. */
+  maitre: 1, vite: 2,
+  dot: 200,
+  /** Jours avant de pouvoir se remarier. */
+  veuvage: 48,
+} as const;
