@@ -3,7 +3,7 @@ import { FINITIONS, type IdFinition } from '../../src/donnees/finitions';
 import { MEUBLES, type FicheMeuble } from '../../src/donnees/meubles';
 import { POIDS_MEUBLE_AMELIORE, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, TAUX_DEMOLITION, TAUX_REVENTE } from '../../src/donnees/recettes';
 import { additionner, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutRecette, finitionNeuve, recetteMeuble, valeurDemolition } from '../../src/economie';
-import { niveauRequis } from './outils';
+import { aCases, niveauRequis } from './outils';
 
 const fiches = Object.values(MEUBLES);
 const ordre = (Object.keys(FINITIONS) as IdFinition[]).sort((a, b) => FINITIONS[a].niveau - FINITIONS[b].niveau);
@@ -22,7 +22,7 @@ const niveauxAvecFinition: number[] = ordre.filter((f) => f !== 'brut').map((f) 
  * `depart` : son meuble est resté comme à l'achat, elle paie toutes les étapes.
  */
 const choix = fiches.filter(ameliorable).flatMap((ancien) =>
-  fiches.filter((n) => n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
+  fiches.filter((n) => !aCases(n) && n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
     const vers = finitionDuNiveau(nouveau.niveau);
     return {
       ancien, nouveau, nom: `${ancien.id} → ${nouveau.id}`,

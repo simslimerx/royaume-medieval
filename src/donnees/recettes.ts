@@ -272,6 +272,10 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   sacs_grain: { materiaux: { paille: 4, osier: 1 }, jours: 0.7, metier: 'paysan' },
   casier_bois: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier' },
   rangee_bois: { materiaux: { planches: 26, clous: 4 }, jours: 4, metier: 'menuisier' },
+  casier_pierre: { materiaux: { pierre_taillee: 5, chaux: 1 }, jours: 2, metier: 'macon' },
+  rangee_pierre: { materiaux: { pierre_taillee: 22, chaux: 4 }, jours: 8, metier: 'macon' },
+  casier_marbre: { materiaux: { marbre_poli: 5, pierre_taillee: 2, chaux: 1 }, jours: 4, metier: 'marbrier' },
+  rangee_marbre: { materiaux: { marbre_poli: 22, pierre_taillee: 8, chaux: 4 }, jours: 16, metier: 'marbrier' },
   jarre: { materiaux: { argile: 3, bois: 2 }, jours: 0.35, metier: 'potier' },
   caisse: { materiaux: { planches: 4, clous: 1 }, jours: 0.75, metier: 'menuisier', ouvrage: 0.8 },
   huche_pain: { materiaux: { planches: 6, clous: 1 }, jours: 1, metier: 'menuisier', ouvrage: 1 },
@@ -525,6 +529,9 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   // Dix cases d'un coup : des piquets et des lattes, à la portée de n'importe qui dès le premier jour.
   aire_depot: { par: 'objet', materiaux: { bois: 10 }, jours: 1, metier: 'paysan' },
   aire_couverte: { par: 'objet', materiaux: { bois: 18, planches: 14, paille: 8 }, jours: 3, metier: 'charpentier' },
+  depot_bois: { par: 'objet', materiaux: { bois: 24, planches: 44, clous: 8 }, jours: 7, metier: 'charpentier' },
+  depot_pierre: { par: 'objet', materiaux: { pierre_taillee: 34, chaux: 6, planches: 16, tuiles: 14 }, jours: 14, metier: 'macon' },
+  depot_marbre: { par: 'objet', materiaux: { marbre_poli: 30, pierre_taillee: 20, chaux: 8, planches: 16, ardoise: 14 }, jours: 28, metier: 'marbrier' },
   tas_pierres: { par: 'objet', materiaux: { bois: 2 }, jours: 0.5, metier: 'paysan' },
   tas_sable: { par: 'objet', materiaux: { bois: 3 }, jours: 0.5, metier: 'paysan' },
   // Meules et fours. La place, le mât et la terre de la meule : le bois à cuire s'y ajoute à chaque fournée (`src/simulation/donnees/fours.ts`).

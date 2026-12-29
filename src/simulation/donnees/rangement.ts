@@ -56,7 +56,7 @@ export const FOURNEE = { rayon: 40, min: 0.25 };
 /** Celles que l'on compte parmi les légumes ou le grain se gardent plus ou moins bien que l'ordinaire. */
 export const TENUE: Readonly<Partial<Record<IdCulture, number>>> = { raves: 1.25, oignons: 1.5, choux: 0.75, pois: 2, herbes: 1.5, avoine: 0.75 };
 /** Meubles où tout est au frais. */
-export const AU_FRAIS: readonly string[] = ['cellier', 'cave_voutee'];
+export const AU_FRAIS: readonly string[] = ['cellier', 'cave_voutee', 'depot_pierre', 'depot_marbre'];
 /** Rangements sans toit : mieux que par terre, moins bien qu'un vrai meuble. */
 export const A_DECOUVERT: readonly string[] = ['aire_depot'];
 /** On marche deux fois plus loin pour une case choisie pour cette chose ; une case libre passe après un rangement fait pour elle. Multiplie la distance. */

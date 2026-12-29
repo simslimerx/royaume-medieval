@@ -1,6 +1,6 @@
 import type { ObjetScene, Vec } from '../contrat';
 import { objet, perche } from '../chantiers/outils';
-import { CHARGES_MAX, chargeDUnVoyage, creerTasAuSol } from '../chantiers/recoltes';
+import { garnirCase } from '../chantiers/recoltes';
 import { contourEncre, remplir } from '../encre';
 import { rectangle } from '../formes';
 import { latte, moellon, objetMeuble, onduler, type Plan, poteau } from '../meubles/outils';
@@ -15,19 +15,19 @@ import type { DessinPose } from './registre';
  * Les rangements à cases : l'aire de dépôt et ses versions couvertes, dehors ; les casiers, dans une maison ou une halle. Une case montre le tas de ce qu'elle garde.
  * `stock` : « <case>/<ressource> » vers une quantité. Absent : quelques tas d'exemple, pour le catalogue ; `plein` à 0 : rien.
  */
-const EXEMPLE: Readonly<Record<string, number>> = { '0/bois': 16, '1/planches': 14, '2/pierre': 12, '4/paille': 20, '5/argile': 8, '6/legumes': 12, '8/fruits': 9 };
-/** Une case pleine montre un tas plein, quoi qu'elle garde. Un tas au sol tient dans 1,2 m de demi-côté : on le ramène à la case. */
-const PART_TAS = 0.46 / 1.2;
+/** Pour le catalogue : la part de chaque case. */
+const EXEMPLE: Readonly<Record<string, number>> = { '0/bois': 1, '1/planches': 0.75, '2/pierre': 1, '4/paille': 0.875, '5/argile': 0.5, '6/legumes': 0.75, '8/fruits': 0.375 };
 
 interface Case { x: number; y: number }
-function garnir(ctx: Ctx, env: Parameters<ObjetScene['dessiner']>[1], stock: Readonly<Record<string, number>>, cases: readonly Case[], par: number, graine: number, k = PART_TAS): void {
+/** Chaque case de `l` sur `h` mètres, garnie bord à bord quand elle est pleine. `par` : ce qu'elle garde alors. */
+function garnir(ctx: Ctx, stock: Readonly<Record<string, number>>, cases: readonly Case[], par: number, l: number, h: number, graine: number): void {
   for (const [cle, q] of Object.entries(stock)) {
     const [i, r] = cle.split('/') as [string, string];
     const c = cases[Number(i)];
-    if (c && r && q > 0) dans(ctx, c.x, c.y, 0, () => { for (const o of creerTasAuSol(r, (q / par) * CHARGES_MAX * chargeDUnVoyage(r), graine + Number(i) * 3)) o.dessiner(ctx, { ...env, climat: undefined }); }, k);
+    if (c && r && q > 0) dans(ctx, c.x, c.y, 0, () => garnirCase(ctx, r, q / par, l, h, graine + Number(i) * 3));
   }
 }
-const contenu = (d: { stock?: Readonly<Record<string, number>>; plein?: number }): Readonly<Record<string, number>> => d.stock ?? (d.plein === 0 ? {} : EXEMPLE);
+const contenu = (d: { stock?: Readonly<Record<string, number>>; plein?: number }, par: number): Readonly<Record<string, number>> => d.stock ?? (d.plein === 0 ? {} : Object.fromEntries(Object.entries(EXEMPLE).map(([k, q]) => [k, q * par])));
 const v = (...p: (readonly [number, number])[]): Vec[] => p.map(([x, y]) => ({ x, y }));
 
 type Matiere = 'piquets' | 'poteaux' | 'massif' | 'pierre' | 'marbre';
@@ -83,7 +83,8 @@ export const depot: (type: string) => DessinPose = (type) => (d) => {
   const debout = poteaux.slice(0, Math.ceil(poteaux.length * Math.min(1, fait * 2)));
   const pierre = m === 'pierre' || m === 'marbre';
   const teintePierre = pierre ? PIERRES[m][modele % 2]! : '';
-  const stock = chantier === null ? contenu(d) : (d.stock ?? {});
+  const par = fiche.capacite!.quantite / fiche.capacite!.cases!;
+  const stock = chantier === null ? contenu(d, par) : (d.stock ?? {});
   const bas = objet('exterieurBas', (ctx, env) => {
     if (!((env.climat?.neige ?? 0) > 0.3)) herbes(ctx, aire, graine, 0.35);
     tacheDeSol(ctx, aire, '#80664a', graine, pierre ? 0.5 : 0.85, env.climat);
@@ -93,7 +94,7 @@ export const depot: (type: string) => DessinPose = (type) => (d) => {
       ombreInterne(ctx, sol, 0.16, 0.3);
     } else for (const c of cases) remplir(ctx, onduler(rectangle(c.x, c.y, w * 0.8, prof * 0.8), 0.04, graine + c.x, 0.2), alpha('#5e4832', 0.24));
     for (const [i, [x, y, L, a, e]] of posees.entries()) cloison(ctx, m, modele, x, y, L, a, e, d.nuance(bois, 20 + i, 0.1), graine + i * 7);
-    garnir(ctx, env, stock, cases, fiche.capacite!.quantite / fiche.capacite!.cases!, graine);
+    garnir(ctx, stock, cases, par, (w - fin) * 0.89, (prof - fin) * 0.89, graine);
     for (const [i, p] of debout.entries()) {
       if (pierre) { const f = rectangle(p.x, p.y, 0.24, 0.24); ombreContact(ctx, f, 0.05, 0.5); remplir(ctx, f, eclaircir(teintePierre, 0.1)); biseau(ctx, f, 0.05, 0.55); contourEncre(ctx, f, { ep: 0.026, graine: graine + i }); }
       else poteau(ctx, p.x, p.y, m === 'massif' ? 0.2 : m === 'poteaux' ? 0.15 : 0.11, eclaircir(bois, 0.2), graine + i, m !== 'massif' && !!modele);
@@ -135,7 +136,8 @@ export const casiers = (m: 'bois' | 'pierre' | 'marbre') => (p: Plan): ObjetScen
   const bois = p.nuance(p.teinte ?? (p.modele ? '#7f5838' : '#a87b4d'), 1, 0.1);
   const matiere: Matiere = m === 'bois' ? 'massif' : m;
   const ep = m === 'bois' ? 0.08 : 0.11;
-  const stock = p.stock ?? (p.plein === 0 ? {} : Object.fromEntries(Object.entries(EXEMPLE).filter(([k]) => Number(k.split('/')[0]) < n)));
+  const par = p.fiche.capacite && 'quantite' in p.fiche.capacite ? p.fiche.capacite.quantite / n : 1;
+  const stock = Object.fromEntries(Object.entries(contenu(p, par)).filter(([k]) => Number(k.split('/')[0]) < n));
   const forme = rectangle(0, 0, p.l - 0.02, p.h - 0.02);
   return [objetMeuble(p, forme, (ctx, env) => {
     if (m === 'bois') {
@@ -143,7 +145,7 @@ export const casiers = (m: 'bois' | 'pierre' | 'marbre') => (p: Plan): ObjetScen
       for (let i = 0; i < n * 4; i++) latte(ctx, -p.l / 2 + (w / 4) * (i + 0.5), 0, p.h - 0.06, w / 4 - 0.012, p.nuance(assombrir(bois, 0.42), 10 + i, 0.08), { angle: Math.PI / 2, graine: p.graine + i, ep: 0.014, usure: p.usure });
     } else carreaux(ctx, forme, { taille: 0.25, teinte: assombrir(PIERRES[m][p.modele % 2]!, 0.14), graine: p.graine });
     ombreInterne(ctx, forme, 0.2, 0.5);
-    garnir(ctx, env, stock, cases, p.fiche.capacite && 'quantite' in p.fiche.capacite ? p.fiche.capacite.quantite / n : 1, p.graine, 0.41 / 1.2);
+    garnir(ctx, stock, cases, par, (w - ep) * 0.9, (p.h - ep * 1.7) * 0.9, p.graine);
     const k = p.modele % 2;
     for (let i = 0; i <= n; i++) cloison(ctx, matiere, k, Math.max(-p.l / 2 + ep / 2 + 0.01, Math.min(p.l / 2 - ep / 2 - 0.01, -p.l / 2 + w * i)), 0, p.h - 0.04, Math.PI / 2, ep, p.nuance(eclaircir(bois, 0.14), 30 + i, 0.06), p.graine + i * 5);
     cloison(ctx, matiere, k, 0, -p.h / 2 + ep / 2 + 0.01, p.l - 0.02, 0, ep, bois, p.graine + 60);

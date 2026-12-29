@@ -58,7 +58,7 @@ describe('l’aire de dépôt', () => {
     e = S.avancer({ ...e, horloge: { ...e.horloge, vitesse: 1 } }, 1 / 60);
     expect(S.devisChantier(e, id)!.materiaux.map((l) => [l.ressource, l.reste])).toEqual([['bois', 10]]);
     for (let h = 0; h < 60 && !S.lireCases(e, id); h++) e = S.avancer(e, 1);
-    expect(S.lireCases(e, id)).toMatchObject({ nom: 'Aire de dépôt', par: 20 });
+    expect(S.lireCases(e, id)).toMatchObject({ nom: 'Aire de dépôt', par: 40 });
     expect(S.lireCases(e, id)!.cases).toHaveLength(10);
   });
   it('se règle case par case, et le garde avec la partie', () => {
@@ -83,12 +83,12 @@ describe('l’aire de dépôt', () => {
   it('changer une case pleine pose à côté ce qui n’y tient plus, sans rien perdre', () => {
     const { e: e0, id } = avecAire();
     // Dix cases de pierre : la dernière devient pour le bois.
-    let e = mettre(e0, id, { pierre: 195 });
+    let e = mettre(e0, id, { pierre: 395 });
     const r = ok(S.reglerCase(e, id, 9, 'bois'));
     expect(r.avis).toMatch(/juste à côté/);
     e = r.etat;
-    expect(garde(e, id)).toEqual({ pierre: 180 });
-    expect(parTerre(e, 'pierre')).toBe(15);
+    expect(garde(e, id)).toEqual({ pierre: 360 });
+    expect(parTerre(e, 'pierre')).toBe(35);
     verifierComptes(e);
   });
   it('l’enlever rend tout ce qu’elle gardait, par terre', () => {
@@ -122,11 +122,11 @@ describe('on s’en sert', { timeout: 60_000 }, () => {
   it('le joueur oisif range chaque chose dans sa case, et une case prise attend la même', () => {
     const { e: e0, id } = avecAire();
     let e = regler(e0, id, ['bois', 'pierre']);
-    e = donner(donner(donner(epandre(e, 'bois', 24, p(26, 20)), 'pierre', 9, p(32, 20)), 'paille', 10, p(34, 20)), 'fruits', 3, p(24, 20));
+    e = donner(donner(donner(epandre(e, 'bois', 44, p(26, 20)), 'pierre', 9, p(32, 20)), 'paille', 10, p(34, 20)), 'fruits', 3, p(24, 20));
     for (let k = 0; k < 20; k++) { e = S.avancer(e, 1); verifierComptes(e); }
     expect(['bois', 'pierre', 'paille'].map((r) => parTerre(e, r as IdRessource))).toEqual([0, 0, 0]);
     const cases = S.lireCases(e, id)!.cases;
-    expect(cases[0]).toMatchObject({ ressource: 'bois', quantite: 20 });
+    expect(cases[0]).toMatchObject({ ressource: 'bois', quantite: 40 });
     expect(cases[1]).toMatchObject({ ressource: 'pierre', quantite: 9 });
     // Quatre bûches de plus, la paille et les fruits ont pris chacun une case libre.
     expect(cases.filter((c) => c.ressource && !c.choix).map((c) => c.ressource).sort()).toEqual(['bois', 'fruits', 'paille']);
@@ -136,9 +136,9 @@ describe('on s’en sert', { timeout: 60_000 }, () => {
     let e = regler(e0, id, Array(10).fill('pierre'));
     e = S.avancer(donner(e, 'bois', 6, p(28, 18)), 6);
     expect(parTerre(e, 'bois')).toBe(6);
-    e = mettre(e, id, { pierre: 200 });
+    e = mettre(e, id, { pierre: 400 });
     e = S.avancer(donner(e, 'pierre', 5, p(30, 18)), 6);
-    expect(garde(e, id)).toEqual({ pierre: 200 });
+    expect(garde(e, id)).toEqual({ pierre: 400 });
     expect(parTerre(e, 'pierre')).toBe(5);
   });
   it('un vrai rangement passe avant une case libre, une case choisie avant lui', () => {
@@ -152,20 +152,20 @@ describe('on s’en sert', { timeout: 60_000 }, () => {
     expect(loin(e, null)).toBe(0);
     expect(loin(e, 'bois')).toBe(4);
   });
-  it('« garde 30 pierres ici » : un transporteur regarnit, et les cases promises restent libres', () => {
+  it('« garde 40 pierres ici » : un transporteur regarnit, et les cases promises restent libres', () => {
     const { e: e0, id, cle } = avecAire();
     let e = engagerA(placer(e0, { autonome: false }), 'transporteur', p(28, 18));
     // Neuf cases de bois : une seule reste à la pierre.
     e = regler(e, id, Array(9).fill('bois'));
-    expect(refus(S.reglerEntrepot(e, cle, 'pierre', 30))).toMatch(/que pour 20 ici/);
-    e = ok(S.reglerEntrepot(e, cle, 'pierre', 20)).etat;
-    e = epandre(donner(e, 'paille', 12, p(36, 18)), 'pierre', 24, p(26, 20));
+    expect(refus(S.reglerEntrepot(e, cle, 'pierre', 60))).toMatch(/que pour 40 ici/);
+    e = ok(S.reglerEntrepot(e, cle, 'pierre', 40)).etat;
+    e = epandre(donner(e, 'paille', 12, p(36, 18)), 'pierre', 44, p(26, 20));
     for (let k = 0; k < 24; k++) { e = S.avancer(e, 1); verifierComptes(e); }
-    expect(garde(e, id)).toEqual({ pierre: 20 });
+    expect(garde(e, id)).toEqual({ pierre: 40 });
     expect(parTerre(e, 'pierre')).toBeCloseTo(4, 6);
     // La dernière case était promise à la pierre : la paille n'y est pas entrée.
     expect(parTerre(e, 'paille')).toBeGreaterThan(11);
-    expect(S.lireEntrepot(e, cle)).toMatchObject({ nom: 'Aire de dépôt', capacite: 200, tenues: 1 });
+    expect(S.lireEntrepot(e, cle)).toMatchObject({ nom: 'Aire de dépôt', capacite: 400, tenues: 1 });
   });
   it('« au plus » y vaut comme ailleurs', () => {
     const { e: e0, cle, id } = avecAire();
@@ -212,6 +212,9 @@ describe('améliorer sur place', { timeout: 60_000 }, () => {
     let e = ok(S.limiterEntrepot(regler(mettre(outille(e0), id, { sable: 18, osier: 12 }), id, ['sable', null, 'osier']), cle, 'argile', 0)).etat;
     // Un maître de chaque métier : on ne juge ici que l'amélioration.
     e = placer(e, { metiers: Object.fromEntries(Object.keys(METIERS).map((x) => [x, 2])) });
+    // Le marbre attend son rang : on ne le montre pas à un manouvrier.
+    if (vers === 'depot_marbre') expect(S.lireAmelioration(e, id)).toBeNull();
+    e = avecSim(e, { richesse: undefined });
     const avant = S.lireAmelioration(e, id)!;
     expect(avant).toMatchObject({ type: vers });
     expect(avant.par).toBeGreaterThan(S.lireCases(e, id)!.par);
@@ -248,7 +251,7 @@ describe('améliorer sur place', { timeout: 60_000 }, () => {
   });
   it('sous un toit, la pluie n’y prend plus rien', () => {
     const lieu = (type: string): string => { const { e, id } = auPalier(type); return S.reserveDe(mettre(e, id, { legumes: 10 }), id)!.lieu; };
-    expect(['aire_depot', 'aire_couverte'].map(lieu)).toEqual(['aire', 'meuble']);
+    expect(['aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'].map(lieu)).toEqual(['aire', 'meuble', 'meuble', 'frais', 'frais']);
   });
 });
 
@@ -264,30 +267,42 @@ describe('les casiers d’intérieur', { timeout: 60_000 }, () => {
   }
   it('se posent dans un bâtiment, qui devient un seul entrepôt, et s’y règlent case par case', () => {
     const { e: e0, ids } = garnie(['rangee_bois', 'casier_bois', 'casier_bois']);
-    expect(S.lireEntrepots(e0)).toMatchObject([{ cle: HALLE, nom: 'Halle', capacite: 210 }]);
-    expect(S.lireCasesDuLieu(e0, HALLE).map((v) => [v.nom, v.par, v.cases.length])).toEqual([['Rangée de casiers', 30, 5], ['Casier de rangement', 30, 1], ['Casier de rangement', 30, 1]]);
+    expect(S.lireEntrepots(e0)).toMatchObject([{ cle: HALLE, nom: 'Halle', capacite: 420 }]);
+    expect(S.lireCasesDuLieu(e0, HALLE).map((v) => [v.nom, v.par, v.cases.length])).toEqual([['Rangée de casiers', 60, 5], ['Casier de rangement', 60, 1], ['Casier de rangement', 60, 1]]);
     let e = regler(regler(e0, ids[0]!, ['bois', 'pierre']), ids[1]!, ['paille']);
     // Quoi va où : les cases. Combien en tout : la quantité à garder. L'une ne défait pas l'autre.
     expect(refus(S.reglerEntrepot(regler(regler(e, ids[0]!, Array(5).fill('bois')), ids[2]!, ['bois']), HALLE, 'pierre', 10))).toMatch(/Aucun meuble ici ne garde la pierre/);
-    e = ok(S.reglerEntrepot(e, HALLE, 'bois', 40)).etat;
+    e = ok(S.reglerEntrepot(e, HALLE, 'bois', 70)).etat;
     e = engagerA(placer(e, { autonome: false }), 'transporteur', p(12, 13));
-    e = donner(donner(epandre(e, 'bois', 48, p(20, 8)), 'pierre', 8, p(20, 14)), 'paille', 10, p(18, 12));
-    for (let k = 0; k < 40; k++) { e = S.avancer(e, 1); verifierComptes(e); }
+    e = donner(donner(epandre(e, 'bois', 72, p(20, 8)), 'pierre', 8, p(20, 14)), 'paille', 10, p(18, 12));
+    for (let k = 0; k < 72; k++) { e = S.avancer(e, 1); verifierComptes(e); }
     const [rangee, seul] = [S.lireCases(e, ids[0]!)!.cases, S.lireCases(e, ids[1]!)!.cases];
-    expect(rangee.slice(0, 2)).toMatchObject([{ ressource: 'bois', quantite: 30 }, { ressource: 'pierre', quantite: 8 }]);
+    expect(rangee.slice(0, 2)).toMatchObject([{ ressource: 'bois', quantite: 60 }, { ressource: 'pierre', quantite: 8 }]);
     expect(seul[0]!.ressource).toBe('paille');
     expect(S.lireEntrepot(e, HALLE)).toMatchObject({ tenues: 1 });
     expect(parTerre(e, 'pierre') + parTerre(e, 'paille') + parTerre(e, 'bois')).toBe(0);
   });
   it('à l’abri : on s’y garde comme dans un meuble', () => {
     const { e, ids } = garnie(['casier_bois']);
-    expect(S.reserveDe(mettre(e, ids[0]!, { legumes: 5 }), ids[0]!)).toMatchObject({ lieu: 'meuble', capacite: 30 });
+    expect(S.reserveDe(mettre(e, ids[0]!, { legumes: 5 }), ids[0]!)).toMatchObject({ lieu: 'meuble', capacite: 60 });
     expect(ficheDe(mettre(e, ids[0]!, { legumes: 5 }), { meubleId: ids[0]! })!.lignes.map((l) => l.nom)).toContain('Choisir ce qu’on y met');
   });
   it('vendu ou enlevé, son contenu reste sur place, par terre', () => {
     const { e: e0, ids } = garnie(['casier_bois']);
     const e = S.avancer({ ...placer(mettre(e0, ids[0]!, { pierre: 12 }), { autonome: false }), meubles: e0.meubles.filter((x) => x.id !== ids[0]) }, 12);
     expect(parTerre(e, 'pierre')).toBe(12);
+    verifierComptes(e);
+  });
+  it('s’améliorent eux aussi sur place, du bois à la pierre', () => {
+    const { e: e0, ids } = garnie(['casier_bois']);
+    const id = ids[0]!;
+    let e = ok(S.reglerCase(mettre(donner(e0, 'outils', 3, p(12, 14)), id, { sable: 22 }), id, 0, 'sable')).etat;
+    e = placer(e, { metiers: Object.fromEntries(Object.keys(METIERS).map((x) => [x, 2])) });
+    for (const [i, [r, q]] of (Object.entries(S.lireAmelioration(e, id)!.materiaux) as [IdRessource, number][]).entries()) e = donner(e, r, q, p(8 + i * 2, 9));
+    e = ok(S.ameliorerDepot(ok(S.reglerRangementAuto(e, false)).etat, id)).etat;
+    for (let h = 0; h < 24 * 15 && e.simulation!.chantiers.length; h += 4) e = S.avancer(e, 4);
+    expect(e.meubles.find((x) => x.id === id)!.type).toBe('casier_pierre');
+    expect(S.lireCases(e, id)).toMatchObject({ par: 100, cases: [{ choix: 'sable', ressource: 'sable', quantite: 22 }] });
     verifierComptes(e);
   });
 });

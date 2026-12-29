@@ -47,7 +47,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
   ] },
   { id: 'ranger', nom: 'Ranger', sortes: [
     { id: 'coffre', nom: 'Coffre', types: ['panier', 'caisse', 'coffre', 'tonneau'] },
-    { id: 'casiers', nom: 'Casiers', types: ['casier_bois', 'rangee_bois'], melange: true },
+    { id: 'casiers', nom: 'Casiers', types: ['casier_bois', 'casier_pierre', 'rangee_bois', 'casier_marbre', 'rangee_pierre', 'rangee_marbre'], melange: true },
     { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_etoffes', 'armoire_marquetee', 'armoire_joyaux'] },
     { id: 'provisions', nom: 'Provisions', types: ['jarre', 'sacs_grain', 'huche_pain', 'saloir', 'casier_vin', 'garde_manger', 'coffre_grain', 'cellier', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee'] },
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'] },
@@ -81,7 +81,7 @@ const mele = (id: string, nom: string, ...types: string[]): Sorte => ({ ...seul(
 export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   // Où dormir d'abord : c'est la première chose qu'il faut à un nouveau venu. Puis ce qui met le reste à l'abri.
   { id: 'abris', nom: 'Abris', sortes: [
-    seul('hutte_branches', 'Hutte'), mele('reserves', 'Réserves', 'aire_depot', 'aire_couverte', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
+    seul('hutte_branches', 'Hutte'), seul('depots', 'Dépôts', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [
     seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('cuve_tanneur', 'Tannerie'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),

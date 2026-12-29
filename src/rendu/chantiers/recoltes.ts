@@ -440,3 +440,28 @@ export function creerTasAuSol(ressource: string, quantite: number, graine: numbe
     },
   })];
 }
+
+/** Combien une charge rapetisse dans une case : on en aligne plusieurs, au lieu d'agrandir un seul tas. */
+const DANS_UNE_CASE = 0.52;
+/**
+ * Garnit une case de `l` sur `h` mètres, centrée sur (0, 0), de charges serrées en rangées, bord à bord quand elle est pleine. `part` : 0..1. Le fond se
+ * remplit d'abord, de gauche à droite : on lit d'un coup d'œil ce qu'il y reste. Chaque charge garde sa place quand une autre arrive.
+ */
+export function garnirCase(ctx: Ctx, ressource: string, part: number, l: number, h: number, graine: number): void {
+  if (part <= 0) return;
+  const c = chargeDe(ressource, graine);
+  // Ce qui s'étale plus large que son écart (l'argile, le sable) garde sa marge contre les traverses.
+  const [dx, dy] = 'rond' in c.range ? [Math.max(c.range.rond, c.pied[0] * 2.15), Math.max(c.range.rond * 0.92, c.pied[1] * 2.1)] : c.range.long;
+  const [cols, rangs] = [Math.max(2, Math.round(l / (dx * DANS_UNE_CASE))), Math.max(3, Math.round(h / (dy * DANS_UNE_CASE)))];
+  const k = Math.min(1.12 * Math.min(l / cols / dx, h / rangs / dy), Math.max(l / cols / dx, h / rangs / dy));
+  const n = Math.max(1, Math.round(Math.min(1, part) * cols * rangs));
+  for (let i = 0; i < n; i++) {
+    const g = graine + i * 13;
+    ctx.save();
+    ctx.translate(-l / 2 + ((i % cols) + 0.5) * (l / cols) + (hacher(g, 41) - 0.5) * 0.02, -h / 2 + (Math.floor(i / cols) + 0.5) * (h / rangs) + (hacher(g, 42) - 0.5) * 0.02);
+    ctx.rotate((hacher(g, 43) - 0.5) * 2 * c.tour);
+    ctx.scale(k, k);
+    c.dessiner(ctx, g, i % 7, c.nb ?? 1);
+    ctx.restore();
+  }
+}
