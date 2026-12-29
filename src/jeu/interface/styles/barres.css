@@ -181,13 +181,21 @@
 .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts { left: calc(180px + env(safe-area-inset-left)); }
 .messages-vie { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
 .messages-vie:not(:has(> :not([hidden]))) { display: none; }
-.messages-vie > button { pointer-events: auto; display: flex; align-items: center; gap: 9px; max-width: 420px; min-height: 44px; padding: 6px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); font-size: 14px; line-height: 1.25; text-align: left; }
+.boite-alerte { position: relative; display: flex; align-items: center; gap: 6px; max-width: 100%; pointer-events: auto; touch-action: none; }
+.boite-alerte[hidden] { display: none; }
+.boite-alerte * { touch-action: none; }
+.ecarter-alerte { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); }
+/* Au doigt, on glisse : la croix ne sert qu'à la voix. */
+.mode-doigt .ecarter-alerte:not(:focus-visible) { position: absolute; right: 0; opacity: 0; pointer-events: none; }
+.messages-vie:has(> .trace-alerte:not([hidden])) { align-self: stretch; }
+.messages-vie > .trace-alerte { align-self: flex-end; display: grid; place-items: center; width: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); }
+.messages-vie > button, .messages-vie .alerte-grave { pointer-events: auto; display: flex; align-items: center; gap: 9px; max-width: 420px; min-height: 44px; padding: 6px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); font-size: 14px; line-height: 1.25; text-align: left; }
 .messages-vie .icone { width: 22px; height: 22px; }
-.messages-vie > .alerte-grave { border: 2px solid var(--accent); font-weight: 600; }
-.messages-vie > .alerte-grave .icone { color: var(--accent); }
-.messages-vie > .alerte-grave > span { flex: 1; }
-.messages-vie > .alerte-grave > b { flex: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.messages-vie > .alerte-grave.douce { border-width: 1px; font-weight: 500; }
+.messages-vie .alerte-grave { border: 2px solid var(--accent); font-weight: 600; }
+.messages-vie .alerte-grave .icone { color: var(--accent); }
+.messages-vie .alerte-grave > span { flex: 1; }
+.messages-vie .alerte-grave > b { flex: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.messages-vie .alerte-grave.douce { border-width: 1px; font-weight: 500; }
 .messages-vie > :is(.annonce-lettre, .annonce-visiteur) { font: 600 16px var(--serif); }
 /* Debout, les annonces passent sous les jauges ; couché, il y a la place à côté. */
 @media (orientation: portrait) { .vie:not([hidden]) ~ .annonces { top: calc(110px + env(safe-area-inset-top)); } }

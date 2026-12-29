@@ -1,4 +1,4 @@
-/** Glisser le contenu d'un écran de côté pour passer à l'onglet voisin. Au doigt seulement : la souris garde ses clics. */
+/** Glisser de côté : le contenu d'un écran, pour passer à l'onglet voisin ; une alerte, pour l'écarter. Au doigt seulement : la souris garde ses clics. */
 
 /** Le bord de l'écran appartient au geste « retour » d'Android. */
 export const BORD = 24;
@@ -45,6 +45,8 @@ export interface Glissement {
 export function glisserDeCote(el: HTMLElement, o: Glissement): void {
   let depart: { id: number; x: number; y: number } | null = null;
   let emporte = false;
+  /** Un doigt qui vient de glisser n'a rien touché. */
+  let glisseA = -Infinity;
   let dx = 0;
   /** Les derniers instants du geste, pour sa vitesse. */
   let traces: { x: number; t: number }[] = [];
@@ -82,6 +84,7 @@ export function glisserDeCote(el: HTMLElement, o: Glissement): void {
     if (depart?.id !== e.pointerId) return;
     bouger(e);
     if (!emporte) return void (depart = null);
+    glisseA = performance.now();
     const t = e.timeStamp - traces[0]!.t;
     const sens = choisir(dx, t > 0 ? (e.clientX - traces[0]!.x) / t : 0, el.clientWidth);
     if (!sens || !o.voisin(sens)) return lacher();
@@ -89,4 +92,9 @@ export function glisserDeCote(el: HTMLElement, o: Glissement): void {
     emporte = false;
     o.tourner(sens, dx);
   });
+  el.addEventListener('click', (e) => {
+    if (performance.now() - glisseA > 350) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, { capture: true });
 }

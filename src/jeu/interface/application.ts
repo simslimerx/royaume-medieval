@@ -17,6 +17,7 @@ import { demander, fermerDialogue } from './dialogue';
 import { bouton, boutonIcone, h } from './dom';
 import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
+import { ecarteesDe } from './ecartees';
 import { ecrireToits, lireToits } from './toits';
 import { creerFluidite } from './fluidite';
 import { incidents, noterIncident } from './incidents';
@@ -318,7 +319,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     abandonnerGeste: () => gestes.abandonner(),
   });
   // Retrouver son personnage, c'est aussi passer à l'étage où il est.
-  const commandes: typeof ordinaires = { ...ordinaires, moi: () => { ordinaires['moi']!(); s.etages.suivre(); } };
+  const commandes: typeof ordinaires = { ...ordinaires, moi: () => { ordinaires['moi']!(); s.etages.suivre(); },
+    // Rien à fermer ni à quitter : Échap écarte l'alerte, avant d'ouvrir le Menu.
+    echapper: () => { if (s.peutRevenir || racine.querySelector('.voile:not([hidden]), .plein:not([hidden])') || !vie?.ecarter()) ordinaires['echapper']!(); } };
   const detecteur = suivreMode((m) => {
     etiqueterTout(racine, m);
     s.souris = m === 'clavier';
@@ -345,6 +348,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
   } }) : null;
   if (vie) barres.annonces.prepend(vie.messages);
+  s.recolte.ecartees = ecarteesDe(dehors.cle);
   const rouleau = creerRouleau(s, peintre);
   const carteFile = creerCarteFile(s, peintre, { voir(ou) {
     s.montrerFile(false);

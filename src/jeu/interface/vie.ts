@@ -1,5 +1,6 @@
 import { bouton, h } from './dom';
 import { jaugesDuJoueur } from './fiches';
+import { glisserDeCote, mouvementReduit } from './glissement';
 import { icone } from './icones';
 import { insecables } from './mode';
 import { type Alerte, alertesDeSoif, jaugeDeSoif } from './lectures';
@@ -19,6 +20,8 @@ export interface Vie {
   /** L'alerte et la lettre, à poser dans les annonces. */
   messages: HTMLElement;
   rafraichir(): void;
+  /** Écarte l'alerte affichée ; faux s'il n'y en a pas à l'écran. */
+  ecarter(): boolean;
   /** À chaque image : relit les jauges une fois par seconde. */
   suivre(maintenant: number): void;
 }
@@ -58,7 +61,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
   }, icone('moi'), barres, soif);
   jauges.hidden = true;
   const texteAlerte = h('span', '');
-  const alerte = bouton('alerte-grave', () => {
+  const annonceAlerte = bouton('alerte-grave', () => {
     const remede = remedeDe(s.partie.etat, s.recolte.grave);
     if (!remede) return o.alerte();
     s.changerOutil('agir');
@@ -66,8 +69,46 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     if (s.recolte.appliquer(remedier(s.partie.etat, remede)) && !s.message) s.avis(ditRemede(remede));
   }, iconeRoyaume('alerte'), texteAlerte);
   const voirAlerte = h('b', '', 'Voir');
-  alerte.append(voirAlerte);
-  alerte.setAttribute('role', 'status');
+  annonceAlerte.append(voirAlerte);
+  annonceAlerte.setAttribute('role', 'status');
+  // Au doigt, on l'écarte en la glissant de côté ; à la souris et pour la voix, une croix.
+  const croix = bouton('ecarter-alerte', () => s.recolte.ecarter(), icone('croix'));
+  croix.setAttribute('aria-label', 'Écarter cette alerte');
+  croix.title = 'Écarter cette alerte (elle reste dans Royaume)';
+  const alerte = h('div', 'boite-alerte', annonceAlerte, croix);
+  let sort: Animation | null = null;
+  const pousser = (dx: number): void => {
+    if (mouvementReduit()) return;
+    alerte.style.transform = dx ? `translateX(${dx}px)` : '';
+    alerte.style.opacity = dx ? String(Math.max(0.35, 1 - Math.abs(dx) / 400)) : '';
+  };
+  glisserDeCote(alerte, {
+    permis: () => !sort,
+    voisin: () => true,
+    suivre: pousser,
+    revenir(dx) {
+      pousser(0);
+      if (!mouvementReduit()) alerte.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    },
+    tourner(sens, dx) {
+      const partie = s.recolte.grave;
+      pousser(0);
+      // Une autre, plus grave, a pu prendre sa place entre-temps.
+      const fini = (): void => { if (s.recolte.grave?.id === partie?.id) s.recolte.ecarter(); };
+      if (mouvementReduit()) return fini();
+      const a = alerte.animate([{ transform: `translateX(${dx}px)`, opacity: 0.8 }, { transform: `translateX(${-sens * innerWidth}px)`, opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
+      sort = a;
+      a.oncancel = () => { sort = null; };
+      a.onfinish = () => {
+        fini();
+        // La suivante se montre une fois écrite.
+        requestAnimationFrame(() => requestAnimationFrame(() => a.cancel()));
+      };
+    },
+  });
+  /** Écartée mais grave : sa trace reste là, et la remontre. */
+  const trace = bouton('trace-alerte', () => s.recolte.remontrer(), iconeRoyaume('alerte'));
+  trace.hidden = true;
   const lettre = bouton('annonce-lettre', () => { if (s.recolte.lettre) o.lettre(s.recolte.lettre); }, iconeRoyaume('lettre'), h('span', '', 'Une lettre t’attend'));
   const texteVisiteur = h('span', '');
   const visiteur = bouton('annonce-visiteur', () => { const v = s.recolte.visiteur; if (v) o.visiteur(v.personneId, v.ou); }, icone('moi'), texteVisiteur);
@@ -98,7 +139,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     rang++;
     s.version++;
   }, 'Suivant');
-  const messages = h('div', 'messages-vie', alerte, offre, tard, visiteur, lettre, suite);
+  const messages = h('div', 'messages-vie', alerte, offre, tard, visiteur, lettre, suite, trace);
   let lettreLa = false;
   let vu = '';
   let prochain = 0;
@@ -112,12 +153,14 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       const { grave } = s.recolte;
       alerte.hidden = !libre || !grave;
       if (grave) texteAlerte.textContent = insecables(grave.phrase);
-      alerte.classList.toggle('douce', grave?.niveau !== 'grave');
+      trace.hidden = !libre || !s.recolte.cachees.length;
+      if (!trace.hidden) trace.setAttribute('aria-label', `Revoir : ${s.recolte.cachees.map((a) => a.phrase).join(' ')}`);
+      annonceAlerte.classList.toggle('douce', grave?.niveau !== 'grave');
       const { aPoser } = s.recolte;
       const remede = remedeDe(s.partie.etat, grave);
       voirAlerte.hidden = !grave?.ou && !aPoser && !remede;
       voirAlerte.textContent = aPoser?.nom ?? remede?.nom ?? 'Voir';
-      alerte.classList.toggle('a-faire', !!aPoser || !!remede);
+      annonceAlerte.classList.toggle('a-faire', !!aPoser || !!remede);
       tard.hidden = !libre || !s.recolte.tard;
       if (s.recolte.tard) texteTard.textContent = insecables(s.recolte.tard.phrase);
       const { pointage } = s.recolte;
@@ -145,6 +188,11 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       for (const x of noms) annonces[x].hidden = x !== la[rang] && !(x === 'lettre' && avec);
       suite.hidden = la.length < 2;
       suite.textContent = `Suivant (${rang + 1} sur ${la.length})`;
+    },
+    ecarter() {
+      if (alerte.hidden || !alerte.offsetParent) return false;
+      s.recolte.ecarter();
+      return true;
     },
     suivre(maintenant) {
       if (jauges.hidden || maintenant < prochain) return;

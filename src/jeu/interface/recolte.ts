@@ -3,6 +3,7 @@ import type { Vec } from '../../rendu/contrat';
 import {
   type Alerte, type IdCulture, creerPre, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
+import { Ecartees } from './ecartees';
 import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { EMPRISE_HALTE } from '../../rendu/chantiers';
@@ -93,6 +94,22 @@ export class Recolte {
   travaux: readonly { x: number; y: number; part: number; rang?: number }[] = [];
   /** L'alerte qui reste affichée tant qu'elle dure : la plus grave, ou celles qui décident du premier hiver. */
   grave: Alerte | null = null;
+  /** Celles que le joueur a écartées d'un geste ; la page y branche de quoi les retenir. */
+  ecartees = new Ecartees();
+  /** Écartées, et graves : elles laissent une trace à l'écran. */
+  cachees: readonly Alerte[] = [];
+  private dernieres: readonly Alerte[] = [];
+  /** Écarte l'alerte affichée : la suivante prend sa place. */
+  ecarter(): void {
+    if (!this.grave) return;
+    this.ecartees.ecarter(this.grave, this.etat.simulation?.pas ?? 0);
+    this.montrerLaPire(this.dernieres);
+  }
+  /** Remontre les alertes graves que l'on avait écartées. */
+  remontrer(): void {
+    for (const a of this.cachees) this.ecartees.rappeler(a.id);
+    this.montrerLaPire(this.dernieres);
+  }
   /** Une lettre attend d'être lue : son identifiant. */
   lettre: string | null = null;
   /** Un champ qu'il ne sèmera pas de lui-même, trop tard dans l'année : la phrase, et de quoi le lui demander quand même. */
@@ -124,7 +141,7 @@ export class Recolte {
       ...liste.filter((a) => AU_RANG.test(a.id)).map((a) => ({ cle: a.id, texte: a.phrase, bouton: 'Voir', page: 'Mon rang' as const }))];
     // Ses premiers jours : la maison d'abord. Une chose à la fois.
     const debute = debuts(this.etat)?.[0]?.fait === false;
-    const o = offres.find((x) => !(debute && x.patiente) && this.heure - (this.remises.get(x.cle) ?? -Infinity) > REDIRE) ?? null;
+    const o = offres.find((x) => !(debute && x.patiente) && !this.ecartees.a(x.cle) && this.heure - (this.remises.get(x.cle) ?? -Infinity) > REDIRE) ?? null;
     if (o?.cle === this.offre?.cle && o?.texte === this.offre?.texte) return;
     this.offre = o;
     this.s.version++;
@@ -620,15 +637,23 @@ export class Recolte {
     this.dites.set(phrase, this.heure);
     return false;
   }
+  /** Celle que l'on affiche, sans celles que l'on a écartées. */
+  private montrerLaPire(liste: readonly Alerte[]): void {
+    this.dernieres = liste;
+    const la = liste.filter((a) => !this.ecartees.a(a.id));
+    const grave = la.find((a) => a.niveau === 'grave') ?? la.find((a) => a.id === 'feu_de_toit') ?? la.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? la.find((a) => a.poser) ?? null;
+    const cachees = liste.filter((a) => a.niveau === 'grave' && this.ecartees.a(a.id));
+    if (grave?.phrase === this.grave?.phrase && grave?.id === this.grave?.id && cachees.map((a) => a.phrase).join() === this.cachees.map((a) => a.phrase).join()) return;
+    [this.grave, this.cachees] = [grave, cachees];
+    this.s.version++;
+  }
   /** Chaque alerte se dit une fois quand la bulle est libre ; la plus grave reste affichée tant qu'elle dure. */
   private ecouter(liste: readonly Alerte[]): void {
     const { s, etat } = this;
     this.proposer(liste);
-    const grave = liste.find((a) => a.niveau === 'grave') ?? liste.find((a) => a.id === 'feu_de_toit') ?? liste.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? liste.find((a) => a.poser) ?? null;
-    if (grave?.phrase !== this.grave?.phrase) {
-      this.grave = grave;
-      s.version++;
-    }
+    this.ecartees.suivre(liste, etat.simulation?.pas ?? 0);
+    this.montrerLaPire(liste);
+    const { grave } = this;
     const v = liste.find((a) => a.personneId && a.ou && (a.id === 'marchand' || a.id.startsWith('journalier:')) && !this.recus.has(a.personneId));
     if (v?.personneId !== this.visiteur?.personneId) {
       this.visiteur = v ? { personneId: v.personneId!, ou: v.ou!, texte: v.id === 'marchand' ? 'Le marchand est là' : `${gens(etat).find((g) => g.id === v.personneId)?.nom} cherche du travail` } : null;
@@ -639,7 +664,7 @@ export class Recolte {
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.
     const cle = (a: Alerte): string => (a.id.startsWith('travail:') ? a.phrase : a.id);
-    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x !== grave && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
+    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
     if (a) {
       this.dites.set(cle(a), this.heure);
       return s.avis(a.phrase, 'info', true);
