@@ -45,7 +45,7 @@ export const infosMateriaux = (l: readonly Materiau[]): { texte: string; ressour
   l.map((m) => ({ texte: quantiteEnClair(m.ressource, m.requis), ressource: m.ressource, etat: `${compte(m)}, ${direMateriau(m)}`, ton: tonDe(m) }));
 
 const enumerer = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
-/** La première piste seulement, et une seule phrase : le petit menu n'a que deux lignes. */
+/** La première piste seulement, et une seule phrase : le petit menu est étroit. */
 export const abregerPhrase = (t: string): string => {
   const [avant, apres] = t.split(' : ') as [string, string | undefined];
   return apres === undefined ? t : `${avant} : ${apres.split(/\. |, (?:ou|et|avec|des|trois) | ou /)[0]!.replace(/\.$/, '')}.`;
@@ -66,9 +66,18 @@ export function direAttente(etat: EtatJeu, c: Pick<VueChantier, 'gens' | 'raison
   // Un métier, un toit, du bois gardé pour le feu : la simulation le dit mieux.
   if (raison && !(manquent.length && raison.startsWith('Il manque'))) return { phrase: raison, court: abregerPhrase(raison) };
   if (!manquent.length) return null;
-  const ou = piste(etat, manquent[0]!.ressource);
-  const phrase = `Il manque ${enumerer(manquent.map((m) => quantiteEnClair(m.ressource, m.manque)))}${ou ? ` : ${ou}` : ''}.`;
-  return { phrase, court: abregerPhrase(phrase) };
+  const tout = `Il manque ${enumerer(manquent.map((m) => quantiteEnClair(m.ressource, m.manque)))}`;
+  const pistes = manquent.flatMap((m) => {
+    const ou = piste(etat, m.ressource);
+    return ou ? [{ nom: RESSOURCES[m.ressource].nom, ou }] : [];
+  });
+  if (manquent.length === 1) {
+    const phrase = `${tout}${pistes[0] ? ` : ${pistes[0].ou}` : ''}.`;
+    return { phrase, court: abregerPhrase(phrase) };
+  }
+  // Plusieurs choses manquent : chacune a sa piste, et dit de quoi elle parle.
+  const dire = (abrege: boolean): string => [`${tout}.`, ...pistes.map(({ nom, ou }) => (abrege ? abregerPhrase(`${nom} : ${ou}.`) : `${nom} : ${ou}.`))].join(' ');
+  return { phrase: dire(false), court: dire(true) };
 }
 /** Pour la voix : « Pierre : 6/10, en route ». */
 export const lireMateriau = (m: Materiau): string => `${RESSOURCES[m.ressource].nom} : ${compte(m)}, ${direMateriau(m)}`;

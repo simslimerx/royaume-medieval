@@ -139,7 +139,7 @@
 .materiaux-crans > span { display: flex; align-items: center; height: 19px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .materiaux-crans canvas { flex: none; width: 16px; height: 16px; margin-right: 3px; }
 .materiaux-crans > span > span { margin-left: 3px; font-size: 11px; }
-.suite-tete > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; margin: 0; font-size: 11px; font-weight: 600; line-height: 13px; color: var(--encre); }
+.suite-tete > p { margin: 0; font-size: 11px; font-weight: 600; line-height: 13px; color: var(--encre); }
 .materiaux-crans > .bon, .info-fiche.info-fiche > b.bon { color: #3f6a26; }
 .materiaux-crans > .attente, .info-fiche.info-fiche > b.attente { color: #96560a; }
 .materiaux-crans > .manque, .info-fiche.info-fiche > b.manque { color: #b3261e; }

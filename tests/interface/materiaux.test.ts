@@ -47,7 +47,9 @@ describe('les matériaux d’un chantier', () => {
     const dire = (e: EtatJeu, c: ReturnType<typeof chantier>, raison?: string) => direAttente(e, { ...c, ...(raison && { raison }) }, materiauxDe(e, c));
     expect(dire(avec({ pierre: 9 }), chantier(['pierre', 6, 10]))).toBeNull();
     expect(dire(avec({}), chantier(['pierre', 6, 10]))).toEqual({ phrase: 'Il manque 4 blocs de pierre : casse un rocher ou ramasse des pierres.', court: 'Il manque 4 blocs de pierre : casse un rocher.' });
-    expect(dire(avec({}), chantier(['pierre', 6, 10], ['bois', 0, 6]))!.court).toBe('Il manque 4 blocs de pierre et 6 bûches : casse un rocher.');
+    expect(dire(avec({}), chantier(['pierre', 6, 10], ['bois', 0, 6]))!.court).toBe('Il manque 4 blocs de pierre et 6 bûches. Pierre : casse un rocher. Bois : abats un arbre.');
+    // Trois choses à trouver : toutes nommées, et pas seulement le rocher.
+    expect(dire(avec({}), chantier(['pierre', 0, 5], ['planches', 0, 6], ['fer', 0, 1]))!.court).toBe('Il manque 5 blocs de pierre, 6 planches et 1 barre de fer. Pierre : casse un rocher. Planches : abats un arbre, il les scie lui-même.');
     expect(dire(avec({}), chantier(['planches', 0, 3]))!.court).toBe('Il manque 3 planches : abats un arbre, il les scie lui-même.');
     // Une autre raison de la simulation passe devant.
     expect(dire(avec({}), chantier(['pierre', 6, 10]), 'Il faut un maçon pour cet ouvrage : engage-en un, ou prends sa leçon.')!.court).toBe('Il faut un maçon pour cet ouvrage : engage-en un.');

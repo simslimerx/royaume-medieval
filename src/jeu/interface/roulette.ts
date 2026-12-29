@@ -111,7 +111,7 @@ const TETE = { titre: 36, sous: 13, rang: 16 };
 /** Un bouton du titre (px). */
 export const BOUTON_TITRE = 38;
 const LARGEUR = { min: 148, max: 226 };
-/** Sous le titre d'un chantier : une rangée de matériaux, une ligne de la phrase, l'air autour ; l'image et l'écart d'un matériau, les marges du bloc (px). */
+/** Sous le titre d'un chantier : une rangée de matériaux, une ligne de la phrase (entière, jamais coupée), l'air autour ; l'image et l'écart d'un matériau, les marges du bloc (px). */
 const SUITE = { rang: 19, ligne: 13, air: 6, image: 19, ecart: 9, marge: 21 };
 /** Autour du mot : l'icône et les marges ; entre lui et ce qui est à droite (px). */
 const AUTOUR = 44;
@@ -262,7 +262,7 @@ export class Roulette {
       if (x && x + w > large) [rangs, x] = [rangs + 1, 0];
       x += w + SUITE.ecart;
     }
-    return rangs * SUITE.rang + Math.min(this.materiaux.length ? 2 : 3, this.plier(this.retient, large)) * SUITE.ligne + SUITE.air;
+    return rangs * SUITE.rang + this.plier(this.retient, large) * SUITE.ligne + SUITE.air;
   }
   private largeMateriau(m: Materiau): number {
     return SUITE.image + this.mesurer(`${compte(m)}${m.sorte === 'route' ? ' en route' : ''}`, true) * 1.1;
