@@ -36,17 +36,19 @@
 
 /* ── Page ──────────────────────────────────────────────── */
 /* Les rubriques en bas, sous le pouce, comme la barre du jeu ; couché ou sur ordinateur, sur le côté. Le haut ne garde que Retour, le titre et la date. */
-.royaume:not([hidden]) { display: grid; grid-template: 'tete' auto 'reponse' auto 'contenu' minmax(0, 1fr) 'onglets' auto / minmax(0, 1fr); }
+.royaume:not([hidden]) { display: grid; grid-template: 'tete' auto 'reponse' auto 'contenu' minmax(0, 1fr) 'ecrans' auto 'onglets' auto / minmax(0, 1fr); }
 .royaume > header { grid-area: tete; }
 .royaume > .reponse-r { grid-area: reponse; }
-.royaume > .contenu { grid-area: contenu; touch-action: pan-y; }
+.royaume > .contenu { grid-area: contenu; position: relative; touch-action: pan-y; }
+/* Un bouton éteint avalerait le doigt qui glisse. */
+.royaume .contenu button:disabled { pointer-events: none; }
 .royaume > .onglets { grid-area: onglets; gap: 1px; padding: 4px 4px calc(5px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--trait); }
 .royaume > .onglets .bi { flex: 1 0 58px; min-width: 58px; height: 54px; padding-inline: 1px; border: 0; font: inherit; color: var(--encre); }
 .royaume > .onglets .bi .icone { width: 26px; height: 26px; }
 .royaume > .onglets .bi span { font-size: 12px; font-weight: 500; letter-spacing: -0.01em; }
 .royaume > .onglets .bi[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
 @media (orientation: landscape) {
-  .royaume:not([hidden]) { grid-template: 'tete tete' auto 'reponse onglets' auto 'contenu onglets' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .royaume:not([hidden]) { grid-template: 'tete tete' auto 'reponse onglets' auto 'contenu onglets' minmax(0, 1fr) 'ecrans onglets' auto / minmax(0, 1fr) auto; }
   .royaume > .onglets { flex-direction: column; justify-content: center; width: 82px; padding: 4px 3px; border-top: 0; border-left: 1px solid var(--trait); overflow: hidden auto; touch-action: pan-y; }
   .royaume > .onglets .bi { flex: 0 1 66px; min-height: 44px; width: 100%; touch-action: pan-y; }
 }
@@ -260,9 +262,23 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .stock-r small.manque-r { color: var(--accent); font-weight: 600; }
 
 /* ── Les cinq rubriques, « Mon rang », les métiers (chapitre 4) ── */
-.ecrans-r { margin-bottom: 8px; background: var(--carte); }
-.ecrans-r button { height: auto; min-height: 44px; min-width: 0; padding: 3px 2px; font-size: 14px; line-height: 1.12; }
+/* Sous le pouce, juste au-dessus des rubriques ; ce qui ne tient pas défile de côté, sans jamais couper un nom. */
+.royaume > .ecrans-r { grid-area: ecrans; position: relative; display: flex; padding: 0 4px; border-top: 1px solid var(--trait); background: var(--carte); overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.royaume > .ecrans-r[hidden] { display: none; }
+.ecrans-r::-webkit-scrollbar { display: none; }
+.ecrans-r button { flex: 1 0 auto; min-width: 60px; min-height: 48px; padding: 0 9px; border-top: 3px solid transparent; font-size: 14.5px; font-weight: 600; white-space: nowrap; touch-action: pan-x; }
+.ecrans-r button[aria-selected='true'] { border-color: var(--accent); color: var(--accent); }
+.ecrans-r button:focus-visible { outline-offset: -4px; }
 .royaume .ecrans-r button:disabled { opacity: 1; color: color-mix(in srgb, var(--encre-douce) 62%, var(--carte)); font-weight: 500; }
+/* Téléphone couché : la barre est au bord de l'écran. */
+@media (orientation: landscape) and (max-height: 500px) { .royaume > .ecrans-r { padding-bottom: env(safe-area-inset-bottom); } .ecrans-r button { min-height: 44px; } }
+/* Grand écran : au-dessus du contenu, là où va la souris. */
+@media (orientation: landscape) and (min-height: 501px) {
+  .royaume:not([hidden]) { grid-template: 'tete tete' auto 'ecrans onglets' auto 'reponse onglets' auto 'contenu onglets' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .royaume > .ecrans-r { border-top: 0; border-bottom: 1px solid var(--trait); }
+  .ecrans-r button { flex: 0 0 auto; min-width: 110px; padding: 0 20px; border-top: 0; border-bottom: 3px solid transparent; }
+}
+@media (hover: hover) { .mode-clavier .ecrans-r button:not(:disabled):hover { background: color-mix(in srgb, var(--trait) 30%, transparent); } }
 .gris-r { width: 100%; text-align: left; font: inherit; }
 .royaume .gris-r:disabled { opacity: 1; color: color-mix(in srgb, var(--encre-douce) 72%, var(--carte)); }
 .gris-r .doux { display: block; color: inherit; }
@@ -309,7 +325,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 @media (orientation: landscape) and (min-width: 640px) {
   .metiers-r { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
   .metiers-r > :nth-child(2) { border-top: 0; }
-  .royaume .contenu .ecrans-r { max-width: 620px; }
   .royaume .contenu :is(.niveau-r, .avis-r) { max-width: 760px; }
 }
 /* Une sorte par ligne ; le nom et le compte tiennent toujours. */

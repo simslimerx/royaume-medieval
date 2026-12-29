@@ -7,6 +7,7 @@ import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
 import { texteHeure, texteJour } from '../barre';
 import { indiquerSuite } from '../defilement';
+import { glisserDeCote, mouvementReduit } from '../glissement';
 import { METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
@@ -53,7 +54,13 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   const barre = h('nav', 'onglets', ...boutons);
   barre.setAttribute('aria-label', 'Rubriques du royaume');
   indiquerSuite(barre);
-  const element = h('div', 'plein royaume', h('header', '', bouton('retour', () => o.ferme(), icone('retour'), h('span', '', 'Retour')), h('h1', '', 'Royaume'), date), barre, reponse, contenu);
+  /** Les écrans de la rubrique ouverte : juste au-dessus des rubriques au téléphone, au-dessus du contenu sur un grand écran. */
+  const ecrans = h('div', 'ecrans-r');
+  ecrans.setAttribute('role', 'tablist');
+  ecrans.hidden = true;
+  indiquerSuite(ecrans);
+  contenu.id = 'royaume-ecran';
+  const element = h('div', 'plein royaume', h('header', '', bouton('retour', () => o.ferme(), icone('retour'), h('span', '', 'Retour')), h('h1', '', 'Royaume'), date), barre, ecrans, reponse, contenu);
   element.hidden = true;
 
   let onglet: EcranRoyaume = 'Aujourd’hui';
@@ -70,9 +77,49 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
 
-  glisserDeCote(contenu, (sens) => {
-    const vers = plan[rubriqueDe(onglet) + sens];
-    if (vers && !barre.hidden) aller(premier(vers));
+  // ── Passer d'un écran à son voisin : au doigt, au clavier
+  /** Là où l'on en était dans chaque écran de la rubrique ouverte. */
+  const hauteurs = new Map<EcranRoyaume, number>();
+  /** Jusque-là, la page glisse : on ne remplace pas ce qui bouge. */
+  let glisse = 0;
+  /** L'écran voisin qui existe ; ce qui est gris se saute, et l'on ne change pas de rubrique. Sans les niveaux, chaque rubrique n'a qu'un écran : on va de l'une à l'autre. */
+  const voisin = (sens: 1 | -1): EcranRoyaume | undefined => {
+    const la = (niveaux ? plan[rubriqueDe(onglet)]!.ecrans : plan.flatMap((r) => r.ecrans)).flatMap((e) => e.ecran ?? []);
+    return la[la.indexOf(onglet) + sens];
+  };
+  const page = (): HTMLElement | null => contenu.firstElementChild as HTMLElement | null;
+  const animer = (el: HTMLElement, de: number, vers: number, duree: number): Animation => {
+    glisse = performance.now() + duree + 40;
+    return el.animate([{ transform: `translateX(${de}px)` }, { transform: `translateX(${vers}px)` }], { duration: duree, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' });
+  };
+  const suivreDoigt = (dx: number): void => {
+    if (!mouvementReduit() && page()) page()!.style.transform = dx ? `translateX(${dx}px)` : '';
+  };
+  glisserDeCote(contenu, {
+    // Dans un écran intérieur (salaire, travaux, avis), un geste de travers ferait perdre ce qu'on y écrit.
+    permis: () => !!vue && (!niveaux || !ecrans.hidden) && !contenu.querySelector('.ecran-r'),
+    voisin: (sens) => !!voisin(sens),
+    suivre: suivreDoigt,
+    revenir(dx) {
+      suivreDoigt(0);
+      if (!mouvementReduit() && page()) animer(page()!, dx, 0, 160);
+    },
+    tourner(sens, dx) {
+      suivreDoigt(0);
+      aller(voisin(sens)!, undefined, dx);
+    },
+  });
+  addEventListener('keydown', (e) => {
+    const sens = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (!sens || element.hidden || ecrans.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // Un champ garde ses flèches ; une lettre ou une question par-dessus la page aussi.
+    if ((e.target as Element | null)?.closest?.('input, select, textarea') || document.querySelector('.voile:not([hidden])')) return;
+    e.preventDefault();
+    const vers = voisin(sens);
+    if (!vers) return;
+    const tenait = ecrans.contains(document.activeElement);
+    aller(vers);
+    if (tenait) ongletOuvert()?.focus({ preventScroll: true });
   });
 
   /** Où se trouve chaque chose en ce moment : les gens bougent, les boutons restent. */
@@ -169,21 +216,42 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     b.disabled = true;
     return b;
   })));
-  /** Les écrans d'une rubrique, en haut du contenu. Une rubrique d'un seul écran n'en montre pas. */
-  function segments(r: FicheRubrique): HTMLElement | null {
-    if (r.ecrans.length < 2) return null;
-    const s = h('div', 'segments ecrans-r', ...r.ecrans.map((e) => {
-      const b = bouton('', () => { if (e.ecran) aller(e.ecran); }, e.nom);
-      b.disabled = !e.ecran;
-      if (e.ecran) {
-        b.dataset.cle = `ecran/${e.ecran}`;
-        presser(b, e.ecran === onglet);
-      }
-      return b;
-    }));
-    s.setAttribute('role', 'group');
-    s.setAttribute('aria-label', r.nom);
-    return s;
+  let boutonsEcrans: { ecran: EcranRoyaume | undefined; b: HTMLButtonElement }[] = [];
+  let rangee: FicheRubrique | null = null;
+  const ongletOuvert = (): HTMLButtonElement | undefined => boutonsEcrans.find((x) => x.ecran === onglet)?.b;
+  /** Les écrans de la rubrique ouverte, celui du moment au milieu. Une rubrique d'un seul écran n'en montre pas. */
+  function montrerEcrans(): void {
+    const r = plan[rubriqueDe(onglet)]!;
+    const neuve = r !== rangee;
+    if (neuve) {
+      rangee = r;
+      boutonsEcrans = r.ecrans.length < 2 ? [] : r.ecrans.map((e, i) => {
+        const b = bouton('', () => { if (e.ecran) aller(e.ecran); }, e.nom);
+        b.id = `royaume-onglet-${i}`;
+        b.disabled = !e.ecran;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-controls', contenu.id);
+        if (e.ecran) b.dataset.cle = `ecran/${e.ecran}`;
+        return { ecran: e.ecran, b };
+      });
+      ecrans.replaceChildren(...boutonsEcrans.map((x) => x.b));
+      ecrans.setAttribute('aria-label', r.nom);
+    }
+    ecrans.hidden = !boutonsEcrans.length;
+    for (const { ecran: e, b } of boutonsEcrans) {
+      b.setAttribute('aria-selected', String(e === onglet));
+      b.tabIndex = e === onglet ? 0 : -1;
+    }
+    const actif = ongletOuvert();
+    if (!actif) {
+      contenu.removeAttribute('role');
+      return contenu.removeAttribute('aria-labelledby');
+    }
+    contenu.setAttribute('role', 'tabpanel');
+    contenu.setAttribute('aria-labelledby', actif.id);
+    const gauche = actif.offsetLeft - (ecrans.clientWidth - actif.offsetWidth) / 2;
+    if (neuve || mouvementReduit()) ecrans.scrollLeft = gauche;
+    else ecrans.scrollTo({ left: gauche, behavior: 'smooth' });
   }
   function aujourdhui(v: VueRoyaume): HTMLElement {
     // La lettre d'un rang a déjà sa ligne, avec « Lire ».
@@ -337,12 +405,12 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       default: return rubriques[onglet]!.corps();
     }
   }
-  /** Le corps, avec les écrans de sa rubrique au-dessus et ce qui viendra plus tard en dessous. */
+  /** Le corps, et ce qui viendra plus tard en dessous. */
   function ecran(v: VueRoyaume): HTMLElement {
     if (!niveaux) return corps(v);
     const r = plan[rubriqueDe(onglet)]!;
     const fiche = r.ecrans.find((e) => e.ecran === onglet);
-    return h('div', '', segments(r), corps(v), fiche?.bientot ? bientot(fiche.bientot) : null);
+    return h('div', '', corps(v), fiche?.bientot ? bientot(fiche.bientot) : null);
   }
 
   function peindre(): void {
@@ -353,18 +421,41 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     contenu.replaceChildren(ecran(vue));
     contenu.scrollTop = haut;
     // Sa ligne a disparu : le clavier reste dans la page, sur l'onglet ouvert.
-    if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[rubriqueDe(onglet)]!).focus({ preventScroll: true });
+    if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? ongletOuvert() ?? boutons[rubriqueDe(onglet)]!).focus({ preventScroll: true });
   }
-  function aller(vers: EcranRoyaume, sujet?: SujetGens): void {
+  /** `dx` : où le doigt a laissé la page. */
+  function aller(vers: EcranRoyaume, sujet?: SujetGens, dx = 0): void {
+    const rangs = plan[rubriqueDe(vers)]!.ecrans.map((e) => e.ecran);
+    const sens = !vue || vers === onglet || !rangs.includes(onglet) ? 0 : Math.sign(rangs.indexOf(vers) - rangs.indexOf(onglet));
+    // Chaque écran de la rubrique garde sa hauteur ; toucher celui où l'on est ramène en haut.
+    if (sens) hauteurs.set(onglet, contenu.scrollTop);
+    else hauteurs.clear();
+    const ancien = sens && !mouvementReduit() ? page() : null;
+    const place = ancien && { haut: ancien.offsetTop - contenu.scrollTop, gauche: ancien.offsetLeft, large: ancien.offsetWidth };
     onglet = vers;
     boutons.forEach((b, i) => presser(b, i === rubriqueDe(vers)));
     const actif = boutons[rubriqueDe(vers)]!;
     barre.scrollLeft = actif.offsetLeft - (barre.clientWidth - actif.offsetWidth) / 2;
+    montrerEcrans();
     contenu.scrollTop = 0;
     dire('', false);
     rubriques[vers]?.ouvrir(sujet);
     if (dernier) rubriques[vers]?.lire(dernier);
     peindre();
+    contenu.scrollTop = hauteurs.get(vers) ?? 0;
+    if (!ancien || !place) return;
+    // L'ancien écran sort d'un côté pendant que le nouveau entre de l'autre.
+    const large = contenu.clientWidth;
+    const duree = Math.max(120, 220 * (1 - Math.abs(dx) / Math.max(1, large)));
+    Object.assign(ancien.style, { position: 'absolute', margin: '0', top: `${place.haut + contenu.scrollTop}px`, left: `${place.gauche}px`, width: `${place.large}px` });
+    ancien.inert = true;
+    animer(page()!, sens * large + dx, 0, duree);
+    contenu.append(ancien);
+    const sortie = animer(ancien, dx, -sens * large, duree);
+    sortie.onfinish = sortie.oncancel = () => {
+      ancien.remove();
+      contenu.scrollLeft = 0;
+    };
   }
   let dernier: EtatJeu | null = null;
   function lire(etat: EtatJeu): void {
@@ -376,6 +467,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     vue = lireRoyaume(etat);
     lieux.clear();
     barre.hidden = !vue;
+    ecrans.hidden = !vue || !boutonsEcrans.length;
     if (!vue) return void contenu.replaceChildren(vide(etat.carte ? 'Rien à montrer pour le moment : les réserves et les travaux n’ont pas commencé.' : 'Le royaume commence sur la carte : dans l’Atelier, il n’y a ni gens ni réserves.'));
     for (const [sorte, liste] of [['manque', [...vue.manques, ...vue.aSavoir]], ['ouvrage', vue.ouvrages], ['logement', vue.logements], ['rangement', vue.rangements], ['gens', vue.habitants]] as const) {
       for (const x of liste) if (x.ou) lieux.set(`${sorte}/${x.id}`, x.ou);
@@ -410,26 +502,11 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       return true;
     },
     suivre(etat, maintenant = performance.now()) {
-      if (element.hidden || appui || maintenant < prochain) return;
+      if (element.hidden || appui || performance.now() < glisse || maintenant < prochain) return;
       prochain = maintenant + PAUSE;
       lire(etat);
     },
   };
-}
-
-/** Un doigt qui glisse franchement de côté : `sens` 1, vers l'onglet de droite. De haut en bas, la page défile comme toujours. */
-function glisserDeCote(el: HTMLElement, faire: (sens: 1 | -1) => void): void {
-  let depart: { id: number; x: number; y: number; t: number } | null = null;
-  el.addEventListener('pointerdown', (e) => {
-    depart = e.pointerType === 'mouse' || (e.target as Element).closest('input, .compteur-r') ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
-  });
-  el.addEventListener('pointercancel', () => { depart = null; });
-  el.addEventListener('pointerup', (e) => {
-    if (depart?.id !== e.pointerId) return;
-    const [dx, dy, dt] = [e.clientX - depart.x, e.clientY - depart.y, e.timeStamp - depart.t];
-    depart = null;
-    if (Math.abs(dx) > 64 && Math.abs(dx) > 2.2 * Math.abs(dy) && dt < 1200) faire(dx < 0 ? 1 : -1);
-  });
 }
 
 /** Une rubrique s'ouvre sur son premier écran. */

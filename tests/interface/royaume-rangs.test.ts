@@ -104,11 +104,41 @@ describe('où tout se range', () => {
     for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Logements', 'Commerce'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
-      const gris = p.contenu().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Estime et réputation|Chronique|Familles|Ma famille|Impôts|Prêts)$/.test(x.textContent)));
+      const gris = p.racine().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Estime et réputation|Chronique|Familles|Ma famille|Impôts|Prêts)$/.test(x.textContent)));
       expect(gris.length, ecran).toBeGreaterThan(0);
       for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
       expect(p.racine().textContent).toBe(avant);
     }
+  });
+});
+
+describe('les écrans d’une rubrique', () => {
+  const onglets = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.racine().tous().filter((x) => x.getAttribute('role') === 'tab');
+  it('sont hors du contenu, avec les rôles que lit la voix', () => {
+    const p = ouvrir(riche, 'Réserves');
+    expect(onglets(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Maisons']);
+    expect(p.contenu().tous().some((x) => x.getAttribute('role') === 'tab')).toBe(false);
+    p.toucher('Bêtes');
+    const [choisi, ...autres] = onglets(p).filter((x) => x.getAttribute('aria-selected') === 'true');
+    expect([choisi!.textContent, autres.length]).toEqual(['Bêtes', 0]);
+    expect(p.contenu().getAttribute('role')).toBe('tabpanel');
+    expect(p.contenu().getAttribute('aria-labelledby')).toBe((choisi as unknown as { id: string }).id);
+  });
+  it('une rubrique d’un seul écran n’en montre pas', () => {
+    const p = ouvrir(riche);
+    expect(onglets(p)).toEqual([]);
+    expect(p.contenu().getAttribute('role')).toBe(null);
+  });
+  it('chacun garde sa hauteur ; changer de rubrique repart du haut', () => {
+    const p = ouvrir(riche, 'Réserves');
+    p.contenu().scrollTop = 340;
+    p.toucher('Outils');
+    expect(p.contenu().scrollTop).toBe(0);
+    p.toucher('Réserves');
+    expect(p.contenu().scrollTop).toBe(340);
+    p.toucher('Argent');
+    p.toucher('Biens');
+    expect(p.contenu().scrollTop).toBe(0);
   });
 });
 

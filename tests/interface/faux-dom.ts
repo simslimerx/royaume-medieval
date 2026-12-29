@@ -24,6 +24,7 @@ export class FauxElement {
   append(...e: Enfant[]): void { this.enfants.push(...e); }
   replaceChildren(...e: Enfant[]): void { this.enfants = e; }
   setAttribute(n: string, v: string): void { this.attributs.set(n, v); }
+  removeAttribute(n: string): void { this.attributs.delete(n); }
   getAttribute(n: string): string | null { return this.attributs.get(n) ?? null; }
   addEventListener(n: string, f: (e: unknown) => void): void { this.ecoutes.set(n, [...(this.ecoutes.get(n) ?? []), f]); }
   /** Comme un doigt : un bouton inactif ne répond pas. */

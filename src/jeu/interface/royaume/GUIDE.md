@@ -45,6 +45,7 @@ page.ouvrir(etat, 'Gens', { ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis', 
 ## Les cinq rubriques (`NIVEAUX_BRANCHES`, éteintes avec `#eteins=niveaux`)
 
 - Où tout se range : la table de `rubriques.ts`. Éteint, les cinq onglets d'avant. Les anciennes adresses (`page.ouvrir(etat, 'Réserves')`) marchent dans les deux cas.
+- Les écrans d'une rubrique (`.ecrans-r`, un `tablist`) sont hors du contenu : juste au-dessus des rubriques au téléphone, au-dessus du contenu sur un grand écran. On passe au voisin en glissant de côté (`../glissement.ts`) ou avec ← et → ; on ne sort pas de la rubrique, et ce qui est gris se saute. Chaque écran garde sa hauteur tant qu'on ne change pas de rubrique. Un écran intérieur (`.ecran-r`) ne se glisse pas.
 - Une entrée sans `ecran`, ou dans `bientot`, se montre en gris et ne répond pas. Le jour où elle existe : lui donner un écran, et son corps dans `corps()` de `page.ts`.
 - `rang.ts` : « Mon rang » et l'échelle, d'après `lireRichesse`. `metiers.ts` : la liste des métiers, si `METIERS_BRANCHES` l'est aussi.
 - Dans une rubrique, écrire les nombres avec `outils.nombre` : « 120 k » comme dans la barre du haut.
