@@ -120,10 +120,10 @@ const BRUTES = {
   charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5, attend: true },
 } satisfies Record<string, Recoltee & { attend: true }>;
 
-/** Chapitre 5 : le fil, que donne le rouet, et la fourrure du renard, qui attend la chasse. */
+/** Chapitre 5 : le fil, que donne le rouet, et la fourrure du renard, du loup et de l'ours. */
 const A_VENIR = {
   fil: { nom: 'Fil de laine', unite: 'pelote', compte: ['pelote de fil', 'pelotes de fil'], niveau: 2, terrain: 'plaine', metier: 'fileuse', valeur: 5 },
-  fourrures: { nom: 'Fourrures', unite: 'fourrure', compte: ['fourrure', 'fourrures'], niveau: 3, terrain: 'foret', metier: 'chasseur', valeur: 12, attend: true },
+  fourrures: { nom: 'Fourrures', unite: 'fourrure', compte: ['fourrure', 'fourrures'], niveau: 3, terrain: 'foret', metier: 'chasseur', valeur: 12 },
 } satisfies Record<string, Recoltee & { attend?: true }>;
 
 const IMPORTEES = {

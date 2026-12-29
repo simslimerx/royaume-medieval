@@ -47,6 +47,10 @@ const PAIN = teinte('#c98a42');
 const GOURDE = teinte('#d39a4a');
 const ROTI = teinte('#b9682c');
 const PELAGE = teinte('#a58358');
+const ROBE_FAUVE = teinte('#b3622c');
+const BRUN_PLUME = teinte('#9c8263');
+const GRIS_PLUME = teinte('#a79a8a');
+const VERT_PLUME = teinte('#2f7a55');
 const SOUPE = teinte('#c98d3f');
 
 const ligne = (b: Pinceau, x0: number, y0: number, x1: number, y1: number, w: number, t: Teinte): void => tige(b, [[x0, y0], [x1, y1]], w, t);
@@ -588,6 +592,40 @@ export const OBJETS: Readonly<Record<Objet, FicheObjet>> = {
         for (const q of [-1, 1]) piece(b, [[0.3, q * 0.02], [0.37, q * 0.055], [0.41, q * 0.07], [0.37, q * 0.025], [0.31, q * 0.005]], PELAGE, 0.5, b.ep * 0.8);
         piece(b, rond(0.275, 0, 0.048, 0.04), PELAGE, 0.9);
         for (const q of [-1, 1]) tige(b, [[0.18, q * 0.05], [0.23, q * 0.085]], 0.02, PELAGE, { ep: b.ep * 0.7 });
+      });
+    },
+  },
+  // Perdrix, canards ou faisans, liés par les pattes et portés à bout de bras.
+  oiseaux: {
+    place: 'gauche',
+    ombre: [0.02, 0, 0.18, 0, 0.13, 0.6],
+    dessin(b) {
+      tige(b, [[-0.02, 0], [0.06, 0]], 0.014, M.jute, { ep: b.ep * 0.6 });
+      for (const [a, corps, cou] of [[-0.55, BRUN_PLUME, BRUN_PLUME], [0.12, GRIS_PLUME, VERT_PLUME]] as const) dans(b, 0.05, 0, a, () => {
+        piece(b, [[0.02, 0], [0.07, 0.045], [0.16, 0.06], [0.24, 0.035], [0.27, 0], [0.24, -0.035], [0.16, -0.06], [0.07, -0.045]], corps, 1, b.ep * 0.8);
+        piece(b, [[0.06, 0.03], [0.13, 0.095], [0.22, 0.075], [0.17, 0.02]], corps, 0.4, b.ep * 0.7);
+        tige(b, [[0.25, 0], [0.31, 0.01]], 0.03, cou, { ep: b.ep * 0.7 });
+        piece(b, rond(0.34, 0.012, 0.027), cou, 0.8, b.ep * 0.7);
+        tige(b, [[0.36, 0.014], [0.385, 0.016]], 0.01, M.or, { ep: b.ep * 0.4 });
+      });
+    },
+  },
+  // Sur les épaules, pattes liées devant : la tête pend d'un côté.
+  chevreuil: {
+    place: 'epaule',
+    ombre: [0, -0.3, 0, 0.3, 0.17, 1.2],
+    dessin(b) {
+      dans(b, -0.05, 0, 0, () => {
+        for (const y of [-1, 1]) for (const d of [0, 0.045]) tige(b, [[0.02, y * (0.19 + d)], [0.13, y * (0.17 + d)], [0.2, y * (0.12 + d * 0.5)]], 0.026, ROBE_FAUVE, { ep: b.ep * 0.8 });
+        piece(b, [[0.03, -0.27], [0.085, -0.12], [0.085, 0.12], [0.03, 0.28], [-0.06, 0.29], [-0.1, 0.12], [-0.1, -0.12], [-0.06, -0.27]], ROBE_FAUVE, 1);
+        traits(b, [[-0.02, -0.2, -0.035, 0, -0.02, 0.2]], ROBE_FAUVE.t, 0.02);
+        piece(b, rond(-0.015, 0.29, 0.05, 0.04), M.farine, 0.5, b.ep * 0.7);
+        tige(b, [[-0.01, -0.25], [0.02, -0.35]], 0.07, ROBE_FAUVE, { ep: b.ep * 0.8 });
+        dans(b, 0.035, -0.4, -1.1, () => {
+          for (const q of [-1, 1]) piece(b, [[-0.03, q * 0.03], [-0.08, q * 0.075], [-0.045, q * 0.05]], ROBE_FAUVE, 0.4, b.ep * 0.7);
+          piece(b, [[-0.045, 0], [-0.02, 0.04], [0.04, 0.03], [0.085, 0.01], [0.085, -0.01], [0.04, -0.03], [-0.02, -0.04]], ROBE_FAUVE, 0.9, b.ep * 0.8);
+          points(b, [[0.085, 0]], 0.014, ENCRE);
+        });
       });
     },
   },

@@ -50,13 +50,14 @@ import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages
 import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
+import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
 import { feuAEteindre } from './usure';
 import { placeReglee, travailEntrepot } from './entrepots';
 
 /**
  * Tout ce qu'il y a à faire, vu d'une seule façon : ce que le joueur a désigné (`t:`), les champs (`p:`), les arbres fruitiers (`f:`),
  * les chantiers (`c:` l'ouvrage, `a:` les matériaux), et ce que les gens font d'eux-mêmes : ranger un tas (`g:`), garnir le feu (`b:`),
- * apporter des graines (`s:`), tailler un outil de bois (`o:`). Ceux du premier lot du chapitre 4 : `d:etage/`, `d:four/`, `d:soif/` ; du chapitre 5 : `d:elevage/`.
+ * apporter des graines (`s:`), tailler un outil de bois (`o:`). Ceux du premier lot du chapitre 4 : `d:etage/`, `d:four/`, `d:soif/` ; du chapitre 5 : `d:elevage/`, `d:chasse/`.
  * À PART, hors de `tousLesTravaux` : regarnir un entrepôt (`m:<entrepôt>/<ressource>`, `entrepots.ts`), que seuls cherchent les porteurs, et les ouvriers qui n'ont rien d'autre à faire.
  */
 export interface Travail {
@@ -243,7 +244,7 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
   return mieux;
 }
 /** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser, fumer, ranger les vivres. Ses gens le font d'eux-mêmes. */
-const surOrdre = (m: Monde, t: Travail): boolean => (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || t.genre === 'conserver' || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
+const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || t.genre === 'conserver' || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**
  * Les feux que l'on entretient : un par personne, pas ceux des maisons vides. D'abord là où il y a un lit, puis celui qui a déjà du bois :
  * on ne change pas de feu tous les jours.
@@ -440,11 +441,11 @@ function arrosage(m: Monde, id: string): Travail | null {
 }
 
 /** Les travaux du premier lot du chapitre 4 : « d:<morceau>/<id> ». Un réglage éteint : aucun. */
-function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif' | 'elevage'; id: string } | null {
+function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif' | 'elevage' | 'chasse'; id: string } | null {
   const i = cle.indexOf('/');
   const morceau = cle.slice(2, i);
   const id = cle.slice(i + 1);
-  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) || (morceau === 'elevage' && m.sim.elevage) ? { morceau, id } : null;
+  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) || (morceau === 'elevage' && m.sim.elevage) || (morceau === 'chasse' && m.sim.chasse) ? { morceau, id } : null;
 }
 function travailDuLot(m: Monde, cle: string): Travail | null {
   const la = duLot(m, cle);
@@ -453,6 +454,7 @@ function travailDuLot(m: Monde, cle: string): Travail | null {
     case 'four': return travailFour(m, la.id);
     case 'soif': return travailSoif(m, la.id);
     case 'elevage': return travailElevage(m, la.id);
+    case 'chasse': return travailChasse(m, la.id);
     default: return null;
   }
 }
@@ -462,6 +464,7 @@ function ouvrerDuLot(m: Monde, t: Travail, heures: number, soin: number): boolea
     case 'four': return ouvrerFour(m, t, heures, soin);
     case 'soif': return ouvrerSoif(m, t, heures, soin);
     case 'elevage': return ouvrerElevage(m, t, heures);
+    case 'chasse': return ouvrerChasse(m, t, heures);
     default: return true;
   }
 }
@@ -471,6 +474,7 @@ function blocageDuLot(m: Monde, t: Travail, sauf?: string): string | null {
     case 'four': return blocageFour(m, t, sauf);
     case 'soif': return blocageSoif(m, t, sauf);
     case 'elevage': return blocageElevage(m, t);
+    case 'chasse': return blocageChasse(m, t, sauf);
     default: return null;
   }
 }
@@ -553,6 +557,7 @@ function listerTravaux(m: Monde): Travail[] {
   if (m.sim.fours) res.push(...travauxFours(m));
   if (m.sim.soif) res.push(...travauxSoif(m));
   if (m.sim.elevage) res.push(...travauxElevage(m));
+  if (m.sim.chasse) res.push(...travauxChasse(m));
   return res;
 }
 

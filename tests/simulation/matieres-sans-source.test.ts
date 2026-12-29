@@ -14,6 +14,7 @@ import { attendues } from '../../src/simulation/commerce';
 import type { Contenu } from '../../src/simulation/contrat';
 import { EQUIPEMENTS } from '../../src/simulation/donnees/attelage';
 import { ATTENDUES, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, MARCHAND } from '../../src/simulation/donnees/commerce';
+import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { TOUTES_CULTURES } from '../../src/simulation/donnees/cultures';
 import { PIERRES, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { BELLE_PIERRE, FILONS_MINE } from '../../src/simulation/donnees/montagne';
@@ -32,6 +33,8 @@ const ids = (c: object): IdRessource[] => Object.keys(c) as IdRessource[];
 /** Ce que le jeu donne vraiment, le marchand des matières attendues mis à part. */
 const SOURCES = new Set<IdRessource>([
   ...ids(GLANAGE), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...ids(COLLETS.donne), 'poisson', 'planches', 'pierre_taillee',
+  // Chapitre 5 : les fourrures ne viennent que de la chasse. Les plumes en viennent aussi, mais restent sur la charrette : chacun n'est pas forcé de chasser.
+  ...Object.values(FICHES_GIBIER).flatMap((f) => ids(f.donne)).filter((r) => r !== 'plumes'),
   ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE].map(([r]) => r),
   ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
 ]);

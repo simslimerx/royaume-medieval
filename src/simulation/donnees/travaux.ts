@@ -67,6 +67,10 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   // Les ateliers de l'élevage. Le vrai métier d'`ouvrager` est celui de l'ouvrage (`RECETTES_FOUR`).
   ouvrager: { nom: 'Tenir un atelier', fait: 'travaille à l’atelier', metier: 'tanneur', ensemble: 1, outil: false, utilite: 1.6 },
   recolter_ruche: { nom: 'Récolter les ruches', fait: 'récolte une ruche', metier: 'apiculteur', ensemble: 1, outil: false, utilite: 1.7 },
+  // La chasse. Le chasseur aide (`metiers.ts`) ; n'importe qui peut s'y essayer.
+  chasser: { nom: 'Chasser', fait: 'est à la chasse', metier: 'paysan', ensemble: 3, outil: false, utilite: 1.5 },
+  equiper: { nom: 'Faire de quoi chasser', fait: 'prépare de quoi chasser', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
+  dresser: { nom: 'Dresser le chien', fait: 'dresse le chien', metier: 'paysan', ensemble: 1, outil: false, utilite: 1.6 },
   botteler: { nom: 'Mettre le foin en bottes', fait: 'met le foin en bottes', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.8 },
   // Les transporteurs (`entrepots.ts`).
   approvisionner: { nom: 'Remplir un entrepôt', fait: 'remplit un entrepôt', metier: 'transporteur', ensemble: 99, outil: false, utilite: 1 },

@@ -18,6 +18,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   meuble: {
     // Le siège du sommet de la haute noblesse, mis de côté jusqu'au chapitre 7 (`docs/CONCEPTION-RICHESSE.md`).
     trone: { nom: 'Trône', niveau: 30, attend: true },
+    // Les trophées de la chasse ne se proposent jamais : on les rapporte. Leur niveau est celui de la bête.
+    bois_cerf: { nom: 'Ramure de cerf', niveau: 21, attend: true }, hure_sanglier: { nom: 'Hure de sanglier', niveau: 23, attend: true }, peau_loup: { nom: 'Peau de loup', niveau: 24, attend: true }, peau_ours: { nom: 'Peau d’ours', niveau: 25, attend: true },
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),

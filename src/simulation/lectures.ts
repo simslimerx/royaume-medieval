@@ -39,6 +39,7 @@ import * as elevage from './elevage';
 import * as ruche from './ruches';
 import * as entrepot from './entrepots';
 import * as ramassage from './ramassage';
+import * as chasse from './chasse';
 import * as clos from './clos';
 import type { Vec } from '../rendu/contrat';
 import type { EtatSentiers } from './sentiers-etat';
@@ -193,6 +194,15 @@ export const lireSentiers = sure('lireSentiers', () => (etat: EtatJeu): EtatSent
 // Chapitre 5 : l'élevage. Gardé avec les derniers états : la fiche, le moteur et la page Royaume posent la même question sur la même image.
 const vueElevage = parEtat((etat: EtatJeu): elevage.VueElevage | null => { const m = etat.simulation?.elevage ? lecture.lire(etat) : null; return m && elevage.vueElevage(m); });
 export const lireElevage = sure('lireElevage', () => vueElevage, nul);
+// La chasse. Rien n'est écrit tant que personne ne chasse ; la page et les fiches, elles, répondent toujours.
+const vueChasse = parEtat((etat: EtatJeu): chasse.VueChasse | null => { const m = lecture.lire(etat); return m && chasse.vueChasse(m); });
+export const lireChasse = sure('lireChasse', () => vueChasse, nul);
+/** Un groupe d'animaux touché (`AnimalSauvage.id`). Null : ce n'est pas du gibier. */
+export const lireGibier = sure('lireGibier', () => (etat: EtatJeu, groupeId: string): chasse.VueGibier | null => { const m = lecture.lire(etat); return m && chasse.vueGibier(m, groupeId); }, nul);
+/** Pour l'image : les parties en cours et les affûts. Null : personne n'a jamais chassé ici. */
+export const scenesDeChasse = sure('scenesDeChasse', () => chasse.scenesDeChasse, nul);
+/** Bêtes prises il y a peu, au collet comme à la chasse, par groupe : l'écran en montre autant de moins. */
+export const prisesDuGibier = sure('prisesDuGibier', () => chasse.prisesDuGibier, () => ({}));
 // Les entrepôts et les transporteurs.
 const vueEntrepots = parEtat((etat: EtatJeu): entrepot.VueEntrepot[] => { const m = lecture.lire(etat); return m ? entrepot.vueEntrepots(m) : []; });
 /** Tous les lieux où l'on range, chacun avec ses quantités tenues : une pastille par lieu. */

@@ -2,7 +2,7 @@ import { EAUX, SOLS, type Carte } from '../carte/contrat';
 import { type Gue, gueSous, guesDe } from '../carte/gues';
 import { ficheExterieur } from '../donnees/exterieur';
 import { SOLS as SOLS_PEINTS } from '../donnees/materiaux';
-import { MEUBLES } from '../donnees/meubles';
+import { MEUBLES, PEAUX_AU_SOL } from '../donnees/meubles';
 import { COTE_DALLE, type EtatJeu, type ExterieurPose, type MeublePose, type PontPose, type TracePose } from '../jeu/contrat';
 import { type OuverturePlacee, type PlanMaison, type SegmentMur, acceptePortail, boiteDallage, carteDe, climatDe, contoursMonde, empriseObjet, estHalle, estMeubleMural, morceauxCloture, placerOuvertures, portailsPlaces, poseMonde, segmentsMur, tailleMeuble, versMonde } from '../modele';
 import { batis as batisDe, boiteMaison } from '../modele/etat';
@@ -418,7 +418,7 @@ interface Voisinage {
 }
 const touche = (a: Boite, b: Boite, m: number): boolean => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
 /** Un tapis se marche dessus, un lustre pend, un trophée est au mur. */
-const encombre = (m: MeublePose): boolean => m.type !== 'tapis' && m.type !== 'peau_bete' && !MEUBLES[m.type]!.suspendu && !estMeubleMural(m);
+const encombre = (m: MeublePose): boolean => m.type !== 'tapis' && !PEAUX_AU_SOL.has(m.type) && !MEUBLES[m.type]!.suspendu && !estMeubleMural(m);
 function voisinage(g: Grille, b: Boite): Voisinage {
   const { etat } = g;
   const proches = batisAutour(etat, b, 3).filter((m) => touche(boiteMaison(m), b, 3));

@@ -16,7 +16,7 @@ export type Objet =
   | 'seau' | 'panier' | 'semence' | 'poule' | 'enfumoir' | 'joug' | 'pierre' | 'auge' | 'brouette' | 'pince' | 'pot' | 'ciseaux' | 'coupe' | 'chandelles'
   | 'pains' | 'couperet' | 'chopes' | 'marmite' | 'poissons' | 'bourse' | 'lettre' | 'luth' | 'bol' | 'epee' | 'ecu' | 'parchemin' | 'livre' | 'plume' | 'fioles' | 'linge' | 'cerceau' | 'arc' | 'eventail' | 'chapelet'
   | 'hotte_raisin' | 'hotte_charbon' | 'hotte_minerai' | 'ballot' | 'colportage' | 'crochets' | 'carquois'
-  | 'chevron' | 'plat' | 'pelle' | 'lapin' | 'bourriche' | 'seau_vide' | 'outre' | 'outre_vide'
+  | 'chevron' | 'plat' | 'pelle' | 'lapin' | 'bourriche' | 'seau_vide' | 'outre' | 'outre_vide' | 'oiseaux' | 'chevreuil'
   | 'poelon' | 'pelle_chaux' | 'corde_epaule' | 'fouet' | 'rateau_sel' | 'sac_sel' | 'echeveau' | 'quenouille' | 'fuseau' | 'herbes' | 'serpette' | 'registre' | 'cles'
   | 'moule_briques' | 'brouette_terre' | 'fer_cheval' | 'roue' | 'collier' | 'gantelet' | 'besace' | 'bandes'
   | 'lanterne' | 'torche';

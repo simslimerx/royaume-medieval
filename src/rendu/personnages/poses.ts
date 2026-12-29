@@ -47,6 +47,7 @@ export type Pose =
   | 'grimper_echelle' | 'monter_piece' | 'couvrir_toit' | 'clouer_charpente' | 'tailler_pierre' | 'gacher_torchis' | 'maconner'
   | 'mener_bete' | 'labourer_araire' | 'monter_en_selle' | 'cavalier' | 'petrir' | 'servir'
   | 'pecher_ligne' | 'pecher_assis' | 'ferrer' | 'poser_collet' | 'relever_collet' | 'creuser_pelle' | 'remblayer' | 'arroser' | 'puiser_riviere'
+  | 'guetter' | 'tirer_arc' | 'tourner_fronde' | 'tenir_epieu'
   | 'ouvrir_coffre' | 'puiser' | 'pousser' | 'tenir_etal' | 'ouvrir_porte' | 'lire';
 
 export interface FichePose {
@@ -137,6 +138,10 @@ export const POSES: Readonly<Record<Pose, FichePose>> = {
   tenir_etal: { nom: 'Tenir un étal', duree: 4, garde: 'rien' },
   ouvrir_porte: { nom: 'Ouvrir une porte', duree: 1.2, garde: 'dos', unique: true },
   lire: { nom: 'Lire le babillard', duree: 4, garde: 'dos' },
+  guetter: { nom: 'Guetter, accroupi', duree: 6, garde: 'dos' },
+  tirer_arc: { nom: 'Tirer à l’arc', duree: 5, garde: 'dos' },
+  tourner_fronde: { nom: 'Tourner la fronde', duree: 3.2, garde: 'rien' },
+  tenir_epieu: { nom: 'Tenir l’épieu', duree: 4, garde: 'dos' },
 };
 export const IDS_POSES = Object.keys(POSES) as Pose[];
 
@@ -593,6 +598,66 @@ const GESTES: Readonly<Record<Pose, (s: Squelette, t: number, o: number) => void
     s.dy = 0.12 - 0.05 * defait + 0.03 * defait * Math.cos(TOUR * 4 * t);
     s.gc = s.dc = 0.06;
     s.ta = 0.15;
+  },
+  guetter(s, t) {
+    // Accroupi dans l'herbe, il ne bouge que la tête, lentement.
+    accroupi(s);
+    s.x = 0.05;
+    s.gx = 0.2;
+    s.gy = -0.12;
+    s.dx = 0.24;
+    s.dy = 0.13;
+    s.gc = s.dc = 0.08;
+    s.ta = 0.5 * Math.sin(TOUR * t) * Math.abs(Math.sin(TOUR * t));
+  },
+  tirer_arc(s, t) {
+    // De côté : la gauche tient l'arc devant lui, la droite tire la corde à la joue, tient, et lâche d'un coup.
+    const tire = lisse(0.12, 0.45, t) * (1 - lisse(0.72, 0.76, t));
+    s.a = 0.75;
+    s.ta = -0.7;
+    s.pgx = 0.13;
+    s.pgy = -0.06;
+    s.pdx = -0.13;
+    s.pdy = 0.1;
+    s.gx = 0.4;
+    s.gy = -0.02;
+    s.dx = 0.31 - 0.24 * tire;
+    s.dy = -0.005 + 0.05 * tire;
+    s.gc = 0;
+    s.dc = 0.14;
+  },
+  tourner_fronde(s, t) {
+    // Trois tours au-dessus de la tête, puis le bras part devant.
+    const lance = cloche(0.7, 0.78, 0.86, 1, t);
+    const u = TOUR * 3 * Math.min(0.72, t) / 0.72;
+    s.dx = 0.07 + 0.06 * Math.cos(u) + 0.32 * lance;
+    s.dy = 0.27 + 0.05 * Math.sin(u) - 0.16 * lance;
+    s.dh = 1;
+    s.dc = 0.05;
+    s.a = 0.2 - 0.42 * lance;
+    s.ta = -0.15;
+    s.gx = 0.22;
+    s.gy = -0.2;
+    s.pgx = 0.1;
+    s.pdx = -0.09;
+  },
+  tenir_epieu(s, t, o) {
+    // Bien campé, le talon de l'épieu calé sous le bras, la pointe basse vers la bête.
+    s.pgx = 0.15;
+    s.pdx = -0.13;
+    s.pgy = -0.12;
+    s.pdy = 0.14;
+    s.x = 0.03 + 0.008 * o;
+    s.hx = -0.03;
+    s.ux = 0.17 + 0.012 * o;
+    s.uy = 0.1;
+    s.ua = -0.12 + 0.05 * Math.sin(TOUR * t);
+    s.uk = 1;
+    s.dx = s.ux;
+    s.dy = s.uy;
+    s.gx = s.ux + 0.2;
+    s.gy = s.uy - 0.035;
+    s.gc = s.dc = 0.07;
   },
   creuser_pelle(s, t) {
     // Planter du pied, faire levier, puis jeter la terre loin sur la gauche.

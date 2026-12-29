@@ -285,7 +285,7 @@ function matieresDe(m: Monde, q: IdQualite): Quantites {
   return { ...materiaux, ...(combustiblePour(m, chaleur) ?? { charbon_bois: chaleur }) };
 }
 /** Un feu, avec de quoi forger soi-même autour : une enclume et un soufflet. `manque` : ce qu'il faut encore y poser. */
-function maForge(m: Monde): { feu: Stock | null; manque: string[] } {
+export function maForge(m: Monde): { feu: Stock | null; manque: string[] } {
   const poses = piecesDeForge([m.etat.meubles, m.etat.exterieurs, m.etat.maisons, m.etat.simulation?.faits], () => [...m.etat.meubles, ...m.etat.exterieurs].filter((x) => FORGE.pieces.some((q) => q.type === x.type) && estFait(m.etat, x.id)).map((x) => ('maisonId' in x ? { type: x.type, ...poseMonde(m.etat, x) } : x)));
   return forgeVue([poses, m.sim.stocks, version(m.sim.stocks)], () => choisirForge(m, poses));
 }

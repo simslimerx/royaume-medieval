@@ -33,6 +33,7 @@ export const AIDES: Readonly<Partial<Record<IdMetier, Aide>>> = {
   berger: { dit: 'soigne et tond moutons et chèvres plus vite', chiffre: 'deux fois plus vite', vitesse: 2, connait: { eleveur: 0.9 } },
   // Les ateliers de l'élevage : comme pour les fours, `casse` dit ce qu'un autre qu'eux perd. Eux seuls les font marcher sans un ordre.
   fromager: { dit: 'fait le fromage tout seul, sans rien perdre du lait', chiffre: '2 fromages au lieu de 1,6', connait: { eleveur: 0.9 } },
+  chasseur: { dit: 'revient plus souvent avec une prise, et chasse le petit gibier de lui-même', chiffre: 'un tiers de prises en plus' },
   saunier: { dit: 'sale la viande et le poisson, qui se gardent plus longtemps', chiffre: 'un quart plus longtemps' },
   cordier: { dit: 'fait des collets et des lignes qui durent plus longtemps', chiffre: 'deux fois plus longtemps', vitesse: 4 / 3 },
   fileuse: { dit: 'tire plus de tissu du lin, et file la laine au rouet', chiffre: 'un quart de tissu en plus, 10 pelotes au lieu de 8' },
@@ -82,7 +83,7 @@ export const CHANTIERS_DE: Readonly<Partial<Record<IdMetier, readonly string[]>>
   tonnelier: ['tonneau', 'baquet', 'bassine', 'seau', 'tonneaux_caisses'],
 };
 /** Leur ouvrage se compte à leur nom, même fait par quelqu'un d'autre : qui creuse un fossé fait un travail de terrassier. Les autres ne comptent que pour qui sait le métier. */
-export const RECONNUS: readonly IdMetier[] = ['cuisinier', 'couvreur', 'terrassier', 'puisatier', 'charron', 'tonnelier', 'armurier', 'charretier'];
+export const RECONNUS: readonly IdMetier[] = ['cuisinier', 'couvreur', 'terrassier', 'puisatier', 'charron', 'tonnelier', 'armurier', 'charretier', 'chasseur'];
 
 export const CARRIERE = {
   /** Heures d'un même métier à partir desquelles on en est le spécialiste. */
