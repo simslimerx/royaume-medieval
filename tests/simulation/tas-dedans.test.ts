@@ -7,6 +7,8 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { DANS, deposer, foyerEntame, maisonAuLit } from './feu-dedans';
 import { ok } from './joueur';
+import { fermer, ouvrir } from '../../src/simulation/monde';
+import { poserASol } from '../../src/simulation/stocks';
 
 /** Signalé sur la v5.052 : un tas sur le lit où l'on dort, et les pierres du feu de camp sur le mur. */
 S.lecturesSeveres(true);
@@ -39,6 +41,16 @@ describe('ce que l’on pose dans une maison', { timeout: 120_000 }, () => {
     const f = deposer(e, 'bois', 300, lit);
     expect(total(f, 'bois')).toBe(total(e, 'bois') + 300);
     for (const s of auSol(f)) expect(dansRect(s, lit, LIT.l, LIT.h, 0.1), `${s.x},${s.y}`).toBe(false);
+  });
+  it('poignée après poignée là où un épouvantail est commandé, un seul tas, et non deux cents', () => {
+    const { e, coin } = maisonAuLit();
+    const ou = { x: coin.x - 6, y: coin.y + 8 };
+    const f = ok(M.poserExterieur(e, { type: 'epouvantail', point: ou })).etat;
+    const m = ouvrir(f);
+    for (let i = 0; i < 200; i++) poserASol(m, i % 2 ? 'legumes' : 'graines_plants', 0.03, ou.x, ou.y);
+    const neufs = fermer(m).simulation!.stocks.filter((s) => !f.simulation!.stocks.some((x) => x.id === s.id));
+    expect(neufs).toHaveLength(1);
+    expect(neufs[0]!.contenu.legumes).toBeCloseTo(3, 6);
   });
   it('une partie d’avant : le tas laissé sur le lit descend à côté, entier, sans une alerte', () => {
     const { e, coin, lit } = maisonAuLit();

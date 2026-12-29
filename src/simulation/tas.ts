@@ -88,7 +88,10 @@ export function placeDuTas(m: Monde, p: Vec, etage?: number): Vec {
   if (etage !== undefined) { const g = grilleDe(m.etat, m.labours, etage); return coutEn(g, p) > 0 ? p : (caseLibre(g, p) ?? p); }
   const g = grille(m);
   if (coutEn(g, p) > 0 && !surUnOuvrage(m.etat, p) && ecartAuMur(g, p) >= DESSUS.mur && !surUnMeubleOuUnMur(m.etat, g, p)) return p;
-  return ailleurs(m, p) ?? p;
+  // Le tas commencé à côté la dernière fois : poignée après poignée, une récolte n'en sème pas un nouveau à chaque minute.
+  const commence = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.baluchon && !s.charrette && s.etage === undefined && Math.hypot(s.x - p.x, s.y - p.y) <= TAS.loin && coutEn(g, s) > 0 && voieLibre(g, p, s) && !surUnOuvrage(m.etat, s) && !surUnMeubleOuUnMur(m.etat, g, s))
+    .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  return commence ? { x: commence.x, y: commence.y } : (ailleurs(m, p) ?? p);
 }
 /** Au plus près, et du même côté des murs : d'abord au large tout près, puis partout où un tas tient. */
 export function ailleurs(m: Monde, p: Vec): Vec | null {
