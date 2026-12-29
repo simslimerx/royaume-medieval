@@ -90,7 +90,7 @@ export function accorderStocks(m: Monde): void {
 }
 
 /** Unités de cette ressource qui tiennent encore sur un tas. */
-const placeSurTas = (s: Stock, r: IdRessource): number => Math.max(0, (CHARGES_PAR_TAS * CAPACITE_PORTAGE - chargeDe(s.contenu)) / poidsDe(r));
+export const placeSurTas = (s: Stock, r: IdRessource): number => Math.max(0, (CHARGES_PAR_TAS * CAPACITE_PORTAGE - chargeDe(s.contenu)) / poidsDe(r));
 /** Des choses entières restent entières : on ne coupe pas une bûche pour finir un tas. */
 const tenir = (q: number, place: number): number => Math.min(q, Number.isInteger(q) ? Math.floor(place + 1e-9) : place);
 const memeEtage = (s: Pick<Stock, 'etage'>, etage: number | undefined): boolean => s.etage === etage;

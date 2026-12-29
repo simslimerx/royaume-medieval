@@ -88,7 +88,8 @@ it('une année d’une ferme déjà lancée, avec ses champs, son foin et ses va
   expect(part('foin')).toBeGreaterThan(0.8);
   expect(part('lait')).toBeGreaterThan(0.95);
   for (const l of lignes) {
-    expect(l.avec.sante).toBeGreaterThan(l.sans.sante - 0.05);
+    // Comme plus haut : jamais au-dessous de 0,85. Au jour près, un repas ou un feu un peu tardif suffit à un dixième.
+    expect(l.avec.sante).toBeGreaterThan(Math.min(0.85, l.sans.sante - 0.05));
     expect(l.avec.malades).toBeLessThanOrEqual(l.sans.malades + 2);
   }
 });

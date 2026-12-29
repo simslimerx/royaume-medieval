@@ -546,3 +546,7 @@ Choix faits en construisant, à changer s'il le souhaite :
 - Décochée, il ne range plus rien de lui-même ; le bouton « Tout ranger » marche toujours.
 - Sans rangement pour une chose, il ne fait rien : l'alerte dit déjà lequel poser (« Pas de réserve pour le bois : pose un bûcher. »).
 - Il ne remplit toujours pas les quantités à garder de lui-même en puisant dans un autre rangement ; mais ce qu'il ramasse par terre va d'abord là où il en manque.
+
+### La récolte à côté du champ (réponse du créateur, 29 décembre)
+
+- « Pour la récolte, oui, les gens peuvent la déplacer à côté » : ce que l'on moissonne se pose contre le champ, et non plus au milieu, sur la bordure la plus proche du rangement qui en veut ; sans rangement, la plus proche de la maison. Jamais sur un autre champ, un pré, un chantier, un chemin peint, l'eau, un enclos ni la terre d'une famille. S'il n'y a aucune case libre autour, elle reste dans le champ, comme avant. Les tas déjà posés dans les champs n'ont pas bougé.
