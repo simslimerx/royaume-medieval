@@ -12,6 +12,7 @@ import { CHAMP } from './donnees/travaux';
 import { cultureVivriere } from './cultures';
 import { TOUTES_CULTURES } from './donnees/cultures';
 import { secheresseDe } from './eau';
+import { alerteEntrepots } from './entrepots';
 import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
 import { RAPPEL_REFUS } from './donnees/vocations';
 import { aUnePorte } from './grille';
@@ -56,6 +57,10 @@ export interface Alerte {
   id: string;
   niveau: NiveauAlerte;
   phrase: string;
+  /** Ce qui ne va pas, en un mot, quand la phrase change de détails d'une heure à l'autre : écartée, l'alerte ne revient que si la cause change. */
+  cause?: string;
+  /** Les lieux dont elle parle (`lireEntrepots`) : elle s'ouvre sur leurs quantités à garder. */
+  entrepots?: readonly string[];
   /** Endroit à montrer. */
   ou?: Vec;
   personneId?: string;
@@ -284,6 +289,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   // Seul, il ne range les vivres que sur ordre : on le lui rappelle doucement.
   const attend = vit ? alerteToutRanger(m) : null;
   if (attend) dit('tout_ranger', 'info', attend.phrase, { ou: attend.ou });
+  const manque = vit ? alerteEntrepots(m) : null;
+  if (manque) res.push({ id: 'entrepots', niveau: 'info', phrase: manque.phrase, cause: manque.cause, entrepots: manque.lieux.map((l) => l.cle), ou: { x: manque.lieux[0]!.x, y: manque.lieux[0]!.y } });
   for (const { travail: t, raison } of bloques(m)) {
     // L'outil qui manque a déjà sa phrase, avec son bouton.
     if (dites.has(raison) || (m.sim.outils && raisonOutil(m, t) === raison)) continue;

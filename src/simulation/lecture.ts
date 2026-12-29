@@ -23,6 +23,7 @@ import { nomOuvrage, totalAuMetre } from './ouvrages';
 import { capaciteDe, conteneursDe, rationsDe, tailleDuSac } from './stocks';
 import { porteUnSac, sacPorte } from './tas';
 import { quantiteEnClair } from '../economie';
+import { deLaCle } from './entrepots';
 import { estPorteur, partitif } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
@@ -152,11 +153,12 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
 function phraseTournee(m: Pick<Monde, 'sim'>, p: Personne): string | null {
   const a = p.activite;
   if (!a.cle?.startsWith('m:') && !estPorteur(m, p)) return null;
+  const trop = deLaCle(a.cle)?.trop;
   const [premier, ...autres] = entrees(p.porte).sort((x, y) => Number(y[0] === a.ressource) - Number(x[0] === a.ressource));
-  if (a.etape === 'aller') return premier && a.ressource && !Object.hasOwn(p.porte, a.ressource) ? `Ramasse ${partitif(a.ressource)} en passant` : a.ressource ? `Va chercher ${partitif(a.ressource)}` : null;
+  if (a.etape === 'aller') return premier && a.ressource && !Object.hasOwn(p.porte, a.ressource) ? `Ramasse ${partitif(a.ressource)} en passant` : a.ressource ? `Va chercher ${partitif(a.ressource)}${trop ? ' en trop' : ''}` : null;
   if (!premier) return null;
   const quoi = [premier[1] >= 1 ? quantiteEnClair(premier[0], Math.floor(premier[1] + 1e-6)) : partitif(premier[0]), ...autres.map(([r]) => partitif(r))];
-  return `Rapporte ${quoi.length > 1 ? `${quoi.slice(0, -1).join(', ')} et ${quoi.at(-1)}` : quoi[0]}`;
+  return `${trop ? 'Emporte ailleurs' : 'Rapporte'} ${quoi.length > 1 ? `${quoi.slice(0, -1).join(', ')} et ${quoi.at(-1)}` : quoi[0]}`;
 }
 /** La même, avec la bête qu'il mène : « Rapporte 12 bûches avec son âne ». */
 function phraseAuBat(m: Pick<Monde, 'sim'>, p: Personne): string | null {

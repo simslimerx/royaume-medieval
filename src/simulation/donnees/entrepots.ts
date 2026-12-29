@@ -11,6 +11,8 @@ export const ENTREPOTS = {
   detour: 100,
   /** On y retourne dès qu'il manque une charge d'homme, ou cette part de la quantité voulue si c'est moins. */
   part: 0.25,
+  /** Une quantité qui manque depuis tant de jours se signale, si le joueur y peut quelque chose. */
+  signaler: 1,
   /** En dessous, le compte est bon : on ne fait pas un voyage pour des miettes. */
   miettes: 1,
   /** Crans des boutons moins et plus. Entre deux, le nombre s'écrit. */
@@ -21,6 +23,11 @@ export const ENTREPOTS = {
 export const RAMASSAGE = {
   /** Tout ce qui est par terre à tant de mètres de ce qu'il charge se ramasse du même voyage, s'il lui reste de la place. */
   surPlace: 9,
+  /** En chemin vers la réserve, il s'arrête à un tas si le détour ne passe ni tant de mètres, ni cette part du trajet. */
+  detour: 20,
+  partDetour: 0.25,
+  /** Arrêts en chemin par voyage : il finit donc toujours par arriver. */
+  arrets: 3,
   /** Sortes différentes dans les bras. Au bât et en charrette : `ATTELAGE.sortes`. */
   sortes: 3,
   /** On ne s'arrête pas pour moins que cela (charge). */

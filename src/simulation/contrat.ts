@@ -68,6 +68,8 @@ export interface Activite {
   halte?: true;
   /** On a déjà dit, pour ce trajet, que la glace ne portait pas. */
   dit?: true;
+  /** Arrêts déjà faits en chemin, pendant ce voyage (`ramassage.ts`). */
+  arrets?: number;
   /** Ordre auquel cette occupation obéit. */
   ordre?: string;
   /** Pour `conduire` : ce que l'on fait de la charrette. */

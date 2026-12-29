@@ -7,7 +7,7 @@ import { estFemme } from './embauche';
 import { beteDe, portage } from './attelage';
 import { meubleDe } from './bati';
 import { PHRASES_MOTIF } from './chemin';
-import type { Personne, Stock } from './contrat';
+import type { Personne, Priorite, Stock } from './contrat';
 import { BETES } from './donnees/attelage';
 import { CAPACITE_PORTAGE } from './donnees/besoins';
 import { CARAVANE } from './donnees/caravane';
@@ -18,7 +18,7 @@ import { FOURNEES } from './donnees/rangement';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import type { Entrepot, LieuEntrepot, RegleEntrepot } from './entrepots-etat';
 import { ouTrouver } from './fours';
-import { type Monde, RIEN, entrees, memoire, nouvelId, quantite, total, version } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, entrees, memoire, nouvelId, quantite, total, version } from './monde';
 import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
@@ -154,11 +154,17 @@ export function placeReservee(m: Monde, s: Stock, r: IdRessource): number {
 }
 /** Ce que ce meuble contient, plein à ras bord. */
 const contenance = (k: Conteneur): number => capaciteDe(k.type)!.quantite;
-/** Place libre pour cette ressource, celle des autres quantités à garder mise à part. */
-export function placeOuverte(m: Monde, s: Stock, r: IdRessource): number {
-  const place = placePour(m.etat, s, r);
-  return place > 0 ? Math.max(0, place - placeReservee(m, s, r)) : 0;
+/** De cette place libre, ce que les réglages laissent à cette ressource : ni ce qui attend les autres quantités à garder, ni rien au-delà du « au plus » de son bâtiment. */
+export function placeReglee(m: Monde, s: Stock, r: IdRessource, place: number): number {
+  if (place <= 0 || !m.sim.entrepots) return Math.max(0, place);
+  const ici = s.genre === 'reserve' ? reglees(m).get(s.id) : undefined;
+  if (!ici) return place;
+  const max = ici.e.regles[r]?.max;
+  const reste = place - placeReservee(m, s, r);
+  return Math.max(0, max === undefined ? reste : Math.min(reste, max - enStock(m, ici.l, r)));
 }
+/** Place libre pour cette ressource, réglages compris. */
+export const placeOuverte = (m: Monde, s: Stock, r: IdRessource): number => placeReglee(m, s, r, placePour(m.etat, s, r));
 /** Combien on peut demander de garder au plus : ce que les meubles du lieu contiennent, une fois servies les autres quantités. */
 export function gardeAuPlus(m: Pick<Monde, 'etat' | 'sim'>, l: LieuDeRangement, r: IdRessource, autres: readonly (readonly [IdRessource, number])[]): number {
   const tous = [...autres.filter(([x]) => x !== r), [r, l.meubles.reduce((n, k) => n + contenance(k), 0)] as const];
@@ -240,12 +246,15 @@ export function libreDans(m: Monde, s: Stock, r: IdRessource, sauf?: string): { 
   // Une auge, un fumoir, la caravane : ce qu'il y a là y reste. Un ornement aussi.
   if (!l) return rien;
   const parti = enPartance(m, s.id, r, sauf);
-  const garder = entrepotDe(m, l)?.regles[r]?.garder;
-  if (garder) {
+  const regle = entrepotDe(m, l)?.regles[r];
+  const chezEux = estNourriture(r) && l.maisonId !== undefined && habitee(m, l.maisonId);
+  // Des vivres chez quelqu'un : ce qui passe le « au plus » s'en va, le reste est à lui.
+  const garder = regle?.garder ?? (chezEux ? regle?.max : undefined);
+  if (garder !== undefined) {
     const partis = l.meubles.reduce((n, k) => n + enPartance(m, k.id, r, sauf), 0);
     return { q: Math.max(0, Math.min(la - parti, enStock(m, l, r) - garder - partis)), rang: 3 };
   }
-  if (estNourriture(r) && l.maisonId !== undefined && habitee(m, l.maisonId)) return rien;
+  if (chezEux) return rien;
   return { q: Math.max(0, la - parti), rang: 2 };
 }
 /** Le meilleur endroit où prendre de quoi remplir ce lieu : d'abord par terre, puis les réserves sans réglage, puis l'excédent des autres ; à égalité, le plus proche. */
@@ -268,11 +277,14 @@ function sourcePour(m: Monde, l: LieuDeRangement, r: IdRessource, manque: number
 
 const CLE = 'm:';
 export const cleEntrepot = (id: string, r: IdRessource | '*'): string => `${CLE}${id}/${r}`;
-/** « m:<entrepôt>/<ressource> ». */
-export function deLaCle(cle: string | undefined): { id: string; ressource: IdRessource | '*' } | null {
+/** Le trop-plein de cet entrepôt, à porter ailleurs. */
+const cleTrop = (id: string, r: IdRessource): string => `${CLE}${id}/-${r}`;
+/** « m:<entrepôt>/<ressource> » ; `trop` : « m:<entrepôt>/-<ressource> », on en emporte. */
+export function deLaCle(cle: string | undefined): { id: string; ressource: IdRessource | '*'; trop?: true } | null {
   if (!cle?.startsWith(CLE)) return null;
   const i = cle.lastIndexOf('/');
-  return { id: cle.slice(CLE.length, i), ressource: cle.slice(i + 1) as IdRessource | '*' };
+  const trop = cle[i + 1] === '-';
+  return { id: cle.slice(CLE.length, i), ressource: cle.slice(i + (trop ? 2 : 1)) as IdRessource | '*', ...(trop && { trop }) };
 }
 interface Trou { e: Entrepot; l: LieuDeRangement; r: IdRessource; garder: number; la: number }
 const trousVus = memoire<readonly Trou[]>();
@@ -297,7 +309,7 @@ export function aRemplir(m: Monde, p: Personne, urgence: Urgence, de?: string): 
   const liste = trous(m).flatMap((t) => {
     if (de !== undefined && t.e.id !== de) return [];
     const manque = t.garder - t.la - enRouteVers(m, t.l, t.r, p.id).quantite;
-    const presse = t.garder - manque <= RIEN || t.e.priorite === 3;
+    const presse = t.e.priorite === 3 || (t.garder - manque <= RIEN && t.e.priorite !== 1);
     if (manque < (urgence === 'reste' ? Math.min(ENTREPOTS.miettes, t.garder) : Math.min(CAPACITE_PORTAGE / poidsDe(t.r), t.garder * ENTREPOTS.part)) - 1e-6 || (urgence === 'presse' && !presse) || estInaccessible(m, cleEntrepot(t.e.id, t.r))) return [];
     return [{ ...t, manque, part: 1 - manque / t.garder, d: Math.hypot(t.l.x - p.x, t.l.y - p.y) }];
   }).sort((a, b) => (b.e.priorite ?? 2) - (a.e.priorite ?? 2) || a.part - b.part || a.d - b.d);
@@ -314,17 +326,57 @@ export function travailEntrepot(m: Monde, cle: string): Travail | null {
   const c = deLaCle(cle);
   const e = c && m.sim.entrepots?.find((x) => x.id === c.id);
   const l = e && lieuxDeRangement(m.etat).get(cleDe(m.etat, e.lieu));
-  return l && (c!.ressource === '*' || e.regles[c!.ressource]?.garder) ? travailVers(cle, l) : null;
+  return l && (c!.ressource === '*' || (c!.trop ? e.regles[c!.ressource]?.max !== undefined : e.regles[c!.ressource]?.garder)) ? travailVers(cle, l) : null;
 }
-/** L'entrepôt le plus proche à qui il manque de cette ressource, et qui a la place. */
+
+// ───────────── Le trop-plein ─────────────
+
+const tropVus = memoire<readonly { e: Entrepot; l: LieuDeRangement; r: IdRessource; max: number }[]>();
+/** Les ressources qui passent leur « au plus », sans compter ce que l'on emporte déjà. */
+const debordent = (m: Monde): ReturnType<typeof tropVus> => tropVus([m.sim.stocks, version(m.sim.stocks), m.sim.entrepots, lieuxDeRangement(m.etat), m.etat.maisons], () => [...regles(m)].flatMap(([cle, e]) => {
+  const l = lieuxDeRangement(m.etat).get(cle);
+  return l ? (Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([r, { max }]) => (max !== undefined && enStock(m, l, r) - max >= ENTREPOTS.miettes - 1e-6 ? [{ e, l, r, max }] : [])) : [];
+}));
+/** Ce qu'il y a de trop ici, une fois parti ce que d'autres viennent prendre. */
+export function tropDe(m: Monde, id: string, r: IdRessource, sauf?: string): number {
+  const x = debordent(m).find((t) => t.e.id === id && t.r === r);
+  return x ? Math.max(0, enStock(m, x.l, r) - x.max - x.l.meubles.reduce((n, k) => n + enPartance(m, k.id, r, sauf), 0)) : 0;
+}
+/** Où porter ce trop-plein : l'entrepôt à qui il en manque, sinon le rangement le plus proche qui en veut bien. Null : nulle part, et il reste où il est, jamais par terre. */
+function ailleurs(m: Monde, l: LieuDeRangement, r: IdRessource, sauf?: string): Stock | null {
+  const manque = entrepotQuiManque(m, r, l, sauf);
+  if (manque) return manque;
+  let [mieux, d]: [Stock | null, number] = [null, ENTREPOTS.loin];
+  for (const x of lieuxDeRangement(m.etat).values()) {
+    const e = Math.hypot(x.x - l.x, x.y - l.y);
+    const s = x !== l && e < d ? meublePour(m, x, r, l) : null;
+    if (s) [mieux, d] = [s, e];
+  }
+  return mieux;
+}
+/** Le travail d'emporter un trop-plein ; null : rien ne déborde, ou il n'y a de place nulle part ailleurs. */
+export function aDegager(m: Monde, p: Personne): Travail | null {
+  if (!m.sim.entrepots || m.sim.importances.approvisionner === 0) return null;
+  const loin = (l: Vec): number => Math.hypot(l.x - p.x, l.y - p.y);
+  for (const { e, l, r } of [...debordent(m)].sort((a, b) => loin(a.l) - loin(b.l))) {
+    if (tropDe(m, e.id, r, p.id) < ENTREPOTS.miettes - 1e-6) continue;
+    const s = l.meubles.map((k) => stockDe(m, k.id)).filter((x) => !!x && !estInaccessible(m, x.id) && libreDans(m, x, r, p.id).q >= 0.5).sort((a, b) => quantite(b!.contenu, r) - quantite(a!.contenu, r))[0];
+    const vers = s && ailleurs(m, l, r, p.id);
+    if (vers) return travailVers(cleTrop(e.id, r), vers, { ressource: r, de: s.id, vers: vers.id });
+  }
+  return null;
+}
+/** L'entrepôt à qui il manque de cette ressource, et qui a la place : le plus prioritaire, puis le plus proche. */
 export function entrepotQuiManque(m: Monde, r: IdRessource, p: Vec, sauf?: string): Stock | null {
   if (!m.sim.entrepots) return null;
-  let [mieux, d]: [Stock | null, number] = [null, ENTREPOTS.loin];
+  let [mieux, d, rang]: [Stock | null, number, number] = [null, ENTREPOTS.loin, 0];
   for (const t of trous(m)) {
+    if (t.r !== r) continue;
     const e = Math.hypot(t.l.x - p.x, t.l.y - p.y);
-    if (t.r !== r || e >= d || manqueA(m, t.l, r, sauf) < Math.min(ENTREPOTS.miettes, t.garder) - 1e-6) continue;
+    const n = t.e.priorite ?? 2;
+    if (e >= ENTREPOTS.loin || n < rang || (n === rang && e >= d) || manqueA(m, t.l, r, sauf) < Math.min(ENTREPOTS.miettes, t.garder) - 1e-6) continue;
     const s = meublePour(m, t.l, r, p);
-    if (s) [mieux, d] = [s, e];
+    if (s) [mieux, d, rang] = [s, e, n];
   }
   return mieux;
 }
@@ -335,8 +387,10 @@ const additionner = (a: Entrepot['regles'], b: Entrepot['regles']): Entrepot['re
   const res: Partial<Record<IdRessource, RegleEntrepot>> = { ...a };
   for (const [r, x] of Object.entries(b) as [IdRessource, RegleEntrepot][]) {
     const y = res[r];
-    const somme = (k: 'garder' | 'max'): RegleEntrepot => (x[k] === undefined && y?.[k] === undefined ? {} : { [k]: (x[k] ?? 0) + (y?.[k] ?? 0) });
-    res[r] = { ...somme('garder'), ...somme('max') };
+    const garder = (x.garder ?? 0) + (y?.garder ?? 0);
+    // Sans « au plus » d'un côté, ce qu'on y garde compte tout de même.
+    const max = x.max === undefined && y?.max === undefined ? undefined : (x.max ?? x.garder ?? 0) + (y?.max ?? y?.garder ?? 0);
+    res[r] = { ...(garder && { garder }), ...(max !== undefined && { max }) };
   }
   return res;
 };
@@ -369,12 +423,31 @@ export function accorderEntrepots(m: Monde): void {
     const cle = cleDe(etat, lieu);
     const deja = res.get(cle);
     if (lieu !== e.lieu || deja) change = true;
-    res.set(cle, deja ? { ...deja, regles: additionner(deja.regles, e.regles) } : lieu === e.lieu ? e : { ...e, lieu });
+    res.set(cle, deja ? avecPriorite({ ...deja, regles: additionner(deja.regles, e.regles) }, Math.max(deja.priorite ?? 2, e.priorite ?? 2) as Priorite) : lieu === e.lieu ? e : { ...e, lieu });
   }
   if (change) m.sim.entrepots = res.size ? [...res.values()] : undefined;
   else accordes = de;
 }
 let accordes: readonly unknown[] | null = null;
+/** Chaque heure : depuis quand une quantité manque sans que personne ne s'en charge. Le même objet tant que rien n'a changé. */
+export function noterManques(m: Monde): void {
+  if (!m.sim.entrepots) return;
+  let change = false;
+  const l = m.sim.entrepots.map((e) => {
+    const lieu = lieuxDeRangement(m.etat).get(cleDe(m.etat, e.lieu));
+    let { regles: res } = e;
+    for (const [r, x] of Object.entries(e.regles) as [IdRessource, RegleEntrepot][]) {
+      const manque = !!lieu && !!x.garder && !tenue(enStock(m, lieu, r), x.garder) && !enRouteVers(m, lieu, r).qui;
+      if (manque === (x.depuis !== undefined)) continue;
+      const { depuis: _depuis, ...reste } = x;
+      res = { ...res, [r]: manque ? { ...reste, depuis: m.sim.pas } : reste };
+    }
+    if (res === e.regles) return e;
+    change = true;
+    return { ...e, regles: res };
+  });
+  if (change) m.sim.entrepots = l;
+}
 const piecesDe = (etat: EtatJeu, maisonId: string): string[] => parIdentifiant(etat.maisons).get(maisonId)?.pieces.map((p) => p.id) ?? [];
 
 // ───────────── Les commandes ─────────────
@@ -390,12 +463,16 @@ function ecrire(m: Monde, l: LieuDeRangement, r: Entrepot['regles']): void {
 }
 /** Une règle de plus, changée, ou ôtée (`garder` à 0). Le reste de la règle ne bouge pas. */
 function avecRegle(regles: Entrepot['regles'], r: IdRessource, garder: number): Entrepot['regles'] {
-  const { [r]: avant, ...autres } = regles;
-  const { garder: _garder, ...reste } = avant ?? {};
-  const regle: RegleEntrepot = { ...reste, ...(garder > 0 && { garder }) };
-  if (!Object.keys(regle).length) return autres;
-  return { ...regles, [r]: regle };
+  const avant = regles[r];
+  if (avant?.garder === (garder || undefined)) return regles;
+  // Garder plus que le « au plus » le pousse d'autant.
+  return poser(regles, r, garder, avant?.max === undefined ? undefined : Math.max(avant.max, garder));
 }
+function poser(regles: Entrepot['regles'], r: IdRessource, garder: number | undefined, max: number | undefined): Entrepot['regles'] {
+  const { [r]: _avant, ...autres } = regles;
+  return !garder && max === undefined ? autres : { ...regles, [r]: { ...(garder && { garder }), ...(max !== undefined && { max }) } };
+}
+const avecPriorite = ({ priorite: _priorite, ...e }: Entrepot, n: Priorite): Entrepot => (n === 2 ? e : { ...e, priorite: n });
 /** « Garde 60 bûches ici. » `cle` : celle du lieu (`lireEntrepots`). 0 : ce n'est plus réglé. */
 export const reglerEntrepot = (etat: EtatJeu, cle: string, r: IdRessource, garder: number): ResultatTache =>
   commander(etat, (m) => {
@@ -413,6 +490,34 @@ export const reglerEntrepot = (etat: EtatJeu, cle: string, r: IdRessource, garde
     ecrire(m, l, avecRegle(e?.regles ?? {}, r, n));
     return undefined;
   });
+/** « Au plus 40 bûches ici. » Null, ou toute la place qu'il y a : sans limite. Moins que la quantité à garder la ramène là. */
+export const limiterEntrepot = (etat: EtatJeu, cle: string, r: IdRessource, max: number | null): ResultatTache =>
+  commander(etat, (m) => {
+    const l = lieuDit(m, cle);
+    if (!l) return { raison: PAS_ICI };
+    if (!Object.hasOwn(RESSOURCES, r)) return { raison: 'Cette ressource n’existe pas.' };
+    if (max !== null && (!Number.isFinite(max) || max < 0)) return { raison: 'Choisis une quantité.' };
+    if (!l.meubles.some((k) => accepteLa(m, k, r))) return { raison: phraseAucunMeuble(m, r) };
+    const res = entrepotDe(m, l)?.regles ?? {};
+    const n = max === null || max >= gardeAuPlus(m, l, r, []) ? undefined : Math.floor(max);
+    const garder = res[r]?.garder;
+    if (n === res[r]?.max) return undefined;
+    if (n === undefined || !garder || garder <= n) {
+      const { max: _max, ...reste } = res[r] ?? {};
+      ecrire(m, l, n === undefined && !garder ? poser(res, r, undefined, undefined) : { ...res, [r]: { ...reste, ...(n !== undefined && { max: n }) } });
+    } else ecrire(m, l, poser(res, r, n, n));
+    return undefined;
+  });
+/** Servi d'abord (3), normalement (2), ou en dernier (1). */
+export const prioriteEntrepot = (etat: EtatJeu, cle: string, n: Priorite): ResultatTache =>
+  commander(etat, (m) => {
+    const l = lieuDit(m, cle);
+    const e = entrepotDe(m, l);
+    if (!e) return { raison: 'Règle d’abord une quantité à garder.' };
+    if (![1, 2, 3].includes(n)) return { raison: 'Choisis une priorité.' };
+    m.sim.entrepots = m.sim.entrepots!.map((x) => (x === e ? avecPriorite(e, n) : x));
+    return undefined;
+  });
 /** « Garder ce qu'il y a aujourd'hui » : chaque chose rangée ici devient une quantité à garder. Ce qui était réglé et n'est plus là le reste, tant que cela tient. */
 export const garderAujourdhui = (etat: EtatJeu, cle: string): ResultatTache =>
   commander(etat, (m) => {
@@ -422,7 +527,8 @@ export const garderAujourdhui = (etat: EtatJeu, cle: string): ResultatTache =>
     const vus = [...la].map((r) => [r, Math.floor(enStock(m, l, r) + 1e-6)] as const).filter(([, q]) => q > 0);
     if (!vus.length) return { raison: 'Il n’y a rien ici pour le moment.' };
     let res: Entrepot['regles'] = entrepotDe(m, l)?.regles ?? {};
-    for (const [r, q] of vus) res = avecRegle(res, r, q);
+    // Ce qui passe le « au plus » s'en ira : on ne promet pas de le garder.
+    for (const [r, q] of vus) res = avecRegle(res, r, Math.min(q, res[r]?.max ?? q));
     const tenus = [...vus];
     for (const [r, x] of Object.entries(res) as [IdRessource, RegleEntrepot][]) {
       if (!x.garder || vus.some(([y]) => y === r)) continue;
@@ -440,7 +546,7 @@ export function refusDeRemplir(m: Monde, p: Personne, id: string): string | null
   if (!e || !l) return 'Règle d’abord une quantité à garder.';
   if (aRemplir(m, p, 'reste', id)) return null;
   const lignes = gardes(e).filter(([r, n]) => manqueA(m, l, r) >= Math.min(ENTREPOTS.miettes, n) - 1e-6);
-  return lignes.length ? pourquoi(m, l, lignes[0]![0], true) ?? 'Il n’y a rien à y apporter pour le moment.' : 'Tout est là : il n’y a rien à y apporter.';
+  return lignes.length ? pourquoi(m, l, lignes[0]![0], true)?.phrase ?? 'Il n’y a rien à y apporter pour le moment.' : 'Tout est là : il n’y a rien à y apporter.';
 }
 
 // ───────────── Pour l'écran ─────────────
@@ -457,6 +563,10 @@ export interface LigneEntrepot {
   phrase?: string;
   /** Quelqu'un est en route. */
   enRoute?: true;
+  /** Au plus. Absent : sans limite. */
+  max?: number;
+  /** Toute la place qu'il y a ici pour cette ressource : au-delà, « au plus » ne veut rien dire. */
+  plafond: number;
   /** Il n'y a rien à y faire : cela viendra tout seul. */
   attente?: true;
 }
@@ -469,6 +579,7 @@ export interface VueEntrepot extends Vec {
   objetId?: string;
   occupe: number;
   capacite: number;
+  priorite: Priorite;
   /** Quantités réglées, et celles qui sont là. */
   reglees: number;
   tenues: number;
@@ -488,36 +599,60 @@ const entier = (q: number): number => Math.floor(q + 1e-6);
 const PLUS_TARD = 'Tes gens en apporteront quand ils n’auront rien d’autre à faire. Un transporteur ne fait que cela.';
 const OCCUPES = 'Tes transporteurs sont occupés : ils y viendront.';
 const viendra = (p: Personne): string => `${p.nom} est ${estFemme(p) ? 'occupée : elle' : 'occupé : il'} y viendra.`;
+type Cause = 'meuble' | 'personne' | 'plein' | 'rien' | 'promis' | 'loin' | 'chemin' | 'temps' | 'occupes';
 /** Pourquoi cette quantité n'est pas tenue : une seule raison, la première vraie. `ordre` : c'est le joueur qui s'en charge, la question des porteurs ne se pose pas. */
-function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): string | null {
-  if (!l.meubles.some((k) => accepteLa(m, k, r))) return phraseAucunMeuble(m, r);
+function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): { cause: Cause; phrase: string } | null {
+  const dire = (cause: Cause, phrase: string): { cause: Cause; phrase: string } => ({ cause, phrase });
+  if (!l.meubles.some((k) => accepteLa(m, k, r))) return dire('meuble', phraseAucunMeuble(m, r));
   const bras = m.sim.personnes.filter((p) => p.statut === 'solde' && p.autonome);
-  if (!ordre && !bras.length) return 'Personne pour porter : engage un transporteur, ou touche « Le remplir maintenant ».';
+  if (!ordre && !bras.length) return dire('personne', 'Personne pour porter : engage un transporteur, ou touche « Le remplir maintenant ».');
   if (!l.meubles.some((k) => { const s = stockDe(m, k.id); return s && placeOuverte(m, s, r) >= 0.5; })) {
     const gros = entrees(l.meubles.reduce((c, k) => { for (const [x, q] of entrees(accepteLa(m, k, r) ? stockDe(m, k.id)!.contenu : {})) c = { ...c, [x]: (c[x] ?? 0) + q }; return c; }, {} as Partial<Record<IdRessource, number>>)).sort((a, b) => b[1] - a[1])[0];
-    return gros ? `Plus de place : c’est plein ${partitif(gros[0])}.` : 'Plus de place ici.';
+    return dire('plein', gros ? `Plus de place : c’est plein ${partitif(gros[0])}.` : 'Plus de place ici.');
   }
   const ailleurs = stocksAvec(m, r).filter((s) => s.genre !== 'foyer' && !s.charrette && lieuDuStockId(m.etat, s.id) !== l);
-  if (!ailleurs.length) { const ou = ouTrouver(m.etat, r); return `Il n’y en a plus nulle part${ou ? ` : ${ou}` : ''}.`; }
+  if (!ailleurs.length) { const ou = ouTrouver(m.etat, r); return dire('rien', `Il n’y en a plus nulle part${ou ? ` : ${ou}` : ''}.`); }
   const vus = ailleurs.map((s) => ({ s, d: Math.hypot(s.x - l.x, s.y - l.y), libre: libreDans(m, s, r).q >= 0.5 }));
   const libres = vus.filter((x) => x.libre);
   if (!libres.length) {
     for (const { s } of vus) {
       const la = lieuDuStockId(m.etat, s.id);
-      if (la && entrepotDe(m, la)?.regles[r]?.garder) return `Le reste est gardé ailleurs : ${nomDuLieu(m.etat, la).toLowerCase()}.`;
-      if (la?.maisonId !== undefined && estNourriture(r) && habitee(m, la.maisonId)) return 'Le reste est le manger d’une maison habitée : on n’y touche pas.';
+      if (la && entrepotDe(m, la)?.regles[r]?.garder) return dire('promis', `Le reste est gardé ailleurs : ${nomDuLieu(m.etat, la).toLowerCase()}.`);
+      if (la?.maisonId !== undefined && estNourriture(r) && habitee(m, la.maisonId)) return dire('promis', 'Le reste est le manger d’une maison habitée : on n’y touche pas.');
       const promis = s.genre === 'sol' ? promesses(m).get(s.id) : undefined;
-      if (promis?.phrase) return `Le reste est déjà promis. ${promis.phrase}`;
+      if (promis?.phrase) return dire('promis', `Le reste est déjà promis. ${promis.phrase}`);
     }
-    return 'Le reste sert déjà ailleurs.';
+    return dire('promis', 'Le reste sert déjà ailleurs.');
   }
   const pres = libres.filter((x) => x.d <= ENTREPOTS.loin);
-  if (!pres.length) return `Il y en a, mais trop loin : ${Math.round(Math.min(...libres.map((x) => x.d)))} m.`;
+  if (!pres.length) return dire('loin', `Il y en a, mais trop loin : ${Math.round(Math.min(...libres.map((x) => x.d)))} m.`);
   const cle = pres.every(({ s }) => estInaccessible(m, s.id)) ? pres[0]!.s.id : l.meubles.filter((k) => accepteLa(m, k, r)).every((k) => estInaccessible(m, k.id)) ? l.meubles.find((k) => accepteLa(m, k, r))!.id : undefined;
-  if (cle !== undefined) return PHRASES_MOTIF[m.sim.motifs?.[cle] ?? 'murs'];
+  if (cle !== undefined) return dire('chemin', PHRASES_MOTIF[m.sim.motifs?.[cle] ?? 'murs']);
   if (ordre) return null;
   const metier = bras.filter((p) => p.vocation === 'transporteur' || p.vocation === 'charretier');
-  return !metier.length ? PLUS_TARD : metier.length > 1 ? OCCUPES : viendra(metier[0]!);
+  return !metier.length ? dire('temps', PLUS_TARD) : dire('occupes', metier.length > 1 ? OCCUPES : viendra(metier[0]!));
+}
+
+/** Une seule alerte pour tous les lieux : des quantités manquent depuis un jour, personne n'est en route, et le joueur y peut quelque chose. `cause` : ce qui ne va pas, sans détail ; c'est elle qui dit si l'alerte est la même. */
+export function alerteEntrepots(m: Monde): { cause: string; phrase: string; lieux: readonly LieuDeRangement[] } | null {
+  if (!m.sim.entrepots || m.sim.importances.approvisionner === 0) return null;
+  const rangs: Partial<Record<Cause, number>> = { personne: 0, temps: 1, loin: 2, chemin: 3, plein: 4, meuble: 5, rien: 6 };
+  const vus = [...regles(m)].flatMap(([cle, e]) => {
+    const l = lieuxDeRangement(m.etat).get(cle);
+    return l ? (Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([r, { garder, depuis }]) => {
+      if (!garder || depuis === undefined || m.sim.pas - depuis < ENTREPOTS.signaler * MINUTES_JOUR || tenue(enStock(m, l, r), garder) || enRouteVers(m, l, r).qui) return [];
+      const x = pourquoi(m, l, r);
+      return x && rangs[x.cause] !== undefined ? [{ l, r, ...x }] : [];
+    }) : [];
+  }).sort((a, b) => rangs[a.cause]! - rangs[b.cause]!);
+  const [pire] = vus;
+  if (!pire) return null;
+  const lieux = [...new Set(vus.map((x) => x.l))];
+  const nom = nomDuLieu(m.etat, pire.l);
+  const raison = pire.cause === 'personne' ? 'Personne pour porter : engage un transporteur.' : pire.cause === 'temps' ? 'Tes gens n’ont pas le temps d’en apporter : engage un transporteur.' : pire.phrase;
+  const deTous = pire.cause === 'personne' || pire.cause === 'temps';
+  const debut = vus.length === 1 ? `${nom} : il manque ${partitif(pire.r)}` : lieux.length === 1 ? `${nom} : il manque ${vus.length} choses à garder` : `Il manque ${vus.length} choses à garder dans ${lieux.length} lieux`;
+  return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${nom.toLowerCase()})` : ''} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}`}` };
 }
 /** « Halle », « Chez toi », « Maison 2 », « Bûcher »… */
 export function nomDuLieu(etat: EtatJeu, l: LieuDeRangement): string {
@@ -537,29 +672,37 @@ export function nomDuBatiment(etat: EtatJeu, id: string): string {
   return halle(h) ? `Halle${n}` : n ? `Maison${n}` : 'Chez toi';
 }
 const tenue = (la: number, garder: number): boolean => garder - la < Math.min(ENTREPOTS.miettes, garder) - 1e-6;
+/** Ni trop peu, ni trop. */
+const bonCompte = (la: number, { garder, max }: RegleEntrepot): boolean => (!garder || tenue(la, garder)) && (max === undefined || la - max < ENTREPOTS.miettes - 1e-6);
 function vueLieu(m: Monde, l: LieuDeRangement): VueEntrepot {
   const e = entrepotDe(m, l);
-  const g = e ? gardes(e) : [];
+  const g = Object.entries(e?.regles ?? {}) as [IdRessource, RegleEntrepot][];
   return {
     cle: l.cle, ...(e && { id: e.id }), nom: nomDuLieu(m.etat, l), x: l.x, y: l.y, ...(l.maisonId !== undefined && { maisonId: l.maisonId }), ...(l.objetId !== undefined && { objetId: l.objetId }),
-    occupe: l.meubles.reduce((n, k) => n + total(stockDe(m, k.id)?.contenu ?? {}), 0), capacite: l.meubles.reduce((n, k) => n + contenance(k), 0), reglees: g.length, tenues: g.filter(([r, n]) => tenue(enStock(m, l, r), n)).length,
+    occupe: l.meubles.reduce((n, k) => n + total(stockDe(m, k.id)?.contenu ?? {}), 0), capacite: l.meubles.reduce((n, k) => n + contenance(k), 0), priorite: e?.priorite ?? 2,
+    reglees: g.length, tenues: g.filter(([r, x]) => bonCompte(enStock(m, l, r), x)).length,
   };
 }
 /** Tous les lieux où l'on peut régler des quantités : les réglés d'abord. */
 export const vueEntrepots = (m: Monde): VueEntrepot[] => (m.sim.seulement ? [] : [...lieuxDeRangement(m.etat).values()].map((l) => vueLieu(m, l)).sort((a, b) => Number(b.reglees > 0) - Number(a.reglees > 0)));
+/** Il y en a plus que le « au plus » : cela s'en va, ou n'a pas d'autre place. */
+const direTrop = (m: Monde, l: LieuDeRangement, r: IdRessource, n: number): string => (ailleurs(m, l, r) ? `Il y en a ${n} de trop : tes gens les porteront ailleurs.` : `Il y en a ${n} de trop, mais il n’y a de place nulle part ailleurs.`);
 export function ficheEntrepot(m: Monde, cle: string): FicheEntrepot | null {
   const l = m.sim.seulement ? undefined : lieuxDeRangement(m.etat).get(cle);
   if (!l) return null;
   const e = entrepotDe(m, l);
   const g = e ? gardes(e) : [];
-  const lignes = g.map(([r, garder]): LigneEntrepot => {
+  const lignes = (Object.entries(e?.regles ?? {}) as [IdRessource, RegleEntrepot][]).map(([r, x]): LigneEntrepot => {
     const la = enStock(m, l, r);
-    const bon = tenue(la, garder);
-    const route = bon ? null : enRouteVers(m, l, r);
-    const phrase = route?.qui ? `${route.qui.id === ID_JOUEUR ? 'Ton personnage' : route.qui.nom} en apporte ${Math.max(1, entier(route.quantite))}.` : bon ? null : pourquoi(m, l, r);
-    const attente = !!phrase && !route?.qui && (phrase === PLUS_TARD || phrase === OCCUPES || m.sim.personnes.some((p) => phrase === viendra(p)));
-    return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, auPlus: gardeAuPlus(m, l, r, g), tenue: bon, ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }), ...(attente && { attente: true as const }) };
+    const { garder = 0, max } = x;
+    const manque = garder > 0 && !tenue(la, garder);
+    const route = manque ? enRouteVers(m, l, r) : null;
+    const raison = route && !route.qui ? pourquoi(m, l, r) : null;
+    const trop = !manque && !bonCompte(la, x) ? la - max! : 0;
+    const phrase = route?.qui ? `${route.qui.id === ID_JOUEUR ? 'Ton personnage' : route.qui.nom} en apporte ${Math.max(1, entier(route.quantite))}.` : raison?.phrase ?? (trop ? direTrop(m, l, r, entier(trop)) : undefined);
+    const attente = raison?.cause === 'temps' || raison?.cause === 'occupes' || (trop > 0 && phrase !== undefined && !phrase.includes('nulle part'));
+    return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, ...(max !== undefined && { max }), auPlus: gardeAuPlus(m, l, r, g), plafond: gardeAuPlus(m, l, r, []), tenue: bonCompte(la, x), ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }), ...(attente && { attente: true as const }) };
   });
-  const autres = (Object.keys(RESSOURCES) as IdRessource[]).flatMap((r) => (g.some(([x]) => x === r) || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
+  const autres = (Object.keys(RESSOURCES) as IdRessource[]).flatMap((r) => (e?.regles[r] || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
   return { ...vueLieu(m, l), lignes, autres };
 }

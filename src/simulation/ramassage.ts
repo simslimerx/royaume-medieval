@@ -1,6 +1,6 @@
 import type { IdRessource } from '../donnees/ressources';
 import type { Vec } from '../rendu/contrat';
-import { portage, prendSorte } from './attelage';
+import { longueurAPied, portage, prendSorte } from './attelage';
 import { grainesVoulues, semable } from './champs';
 import { resteAApporter } from './chantiers';
 import type { Contenu, Personne, Stock } from './contrat';
@@ -9,12 +9,12 @@ import { ENTREPOTS, MATIERES_FRAGILES, RAMASSAGE, RECOLTES } from './donnees/ent
 import { PERTE_A_DIRE } from './donnees/rangement';
 import { AVEC_ARTICLE, FRAGILES } from './donnees/ressources';
 import { DISTANCE_REFERENCE, PERTE_AU_SOL } from './donnees/travaux';
-import { aRemplir, allees, chargeProbable, deLaCle, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte } from './entrepots';
+import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, tropDe } from './entrepots';
 import { attentesDesFours } from './fours';
 import { nomDuChantier } from './libelles';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, estVide, froideur, memoire, quantite, version } from './monde';
 import { perteDe } from './rangement';
-import { chargeDe, conteneursDe, contenancePour, estNourriture, poidsDe, prendre, stockDe, tasEtFeux, tientDansLeSac } from './stocks';
+import { abordStock, chargeDe, conteneursDe, contenancePour, estNourriture, poidsDe, prendre, stockDe, tasEtFeux, tientDansLeSac } from './stocks';
 import { tasAtteignable } from './tas';
 import { type Travail, auTravail, estInaccessible, foyersUtiles, reservePour, travailDe } from './travaux';
 
@@ -144,7 +144,7 @@ export function tasAPrendre(m: Monde, p: Personne): { t: Travail; presse: boolea
 }
 /** Le transporteur, et le charretier dès qu'une quantité est réglée. */
 export const estPorteur = (m: Pick<Monde, 'sim'>, p: Personne): boolean => p.statut === 'solde' && (p.vocation === 'transporteur' || (p.vocation === 'charretier' && !!m.sim.entrepots));
-/** Ce que fait un porteur de lui-même : un entrepôt vide, des vivres qui se perdent, les entrepôts entamés, ce qui traîne, puis les derniers manques. Un feu qui baisse par grand froid passe avant. */
+/** Ce que fait un porteur de lui-même : un entrepôt vide, des vivres qui se perdent, les entrepôts entamés, ce qui traîne, ce qui est de trop, puis les derniers manques. Un feu qui baisse par grand froid passe avant. */
 export function travailDuPorteur(m: Monde, p: Personne): Travail | null {
   if (!p.autonome || !estPorteur(m, p)) return null;
   if (!m.sim.seulement && froideur(m) >= FROIDEUR_FEU) for (const s of foyersUtiles(m)) {
@@ -154,7 +154,7 @@ export function travailDuPorteur(m: Monde, p: Personne): Travail | null {
   const vide = aRemplir(m, p, 'presse');
   if (vide) return vide;
   const tas = tasAPrendre(m, p);
-  return (tas?.presse ? tas.t : null) ?? aRemplir(m, p, 'entame') ?? tas?.t ?? aRemplir(m, p, 'reste');
+  return (tas?.presse ? tas.t : null) ?? aRemplir(m, p, 'entame') ?? tas?.t ?? aDegager(m, p) ?? aRemplir(m, p, 'reste');
 }
 
 // ───────────── La tournée ─────────────
@@ -174,8 +174,13 @@ function voulu(m: Monde, p: Personne, porte: Contenu, r: IdRessource, ou: Vec, p
   if (!vers) return 0;
   // Ce qu'il porte déjà et qui ira au même endroit y prendra sa place.
   const pris = entrees(porte).reduce((n, [x, q]) => n + ((vers.baluchon ? tientDansLeSac(x) : contenancePour(m.etat, vers, x) !== null) ? q : 0), 0);
-  const place = placeOuverte(m, vers, r) - pris - (!premier && vers.id === a.vers ? promise : 0);
-  const l = premier && a.cle?.startsWith('m:') ? lieuDuStockId(m.etat, vers.id) : undefined;
+  const c = deLaCle(a.cle);
+  const la = lieuDuStockId(m.etat, vers.id);
+  // Un « au plus », ou un trop-plein qu'il ne faut pas laisser à terre : ce que d'autres y apportent a déjà pris sa place.
+  const attendu = la && (c?.trop || entrepotDe(m, la)?.regles[r]?.max !== undefined) ? enRouteVers(m, la, r, p.id).quantite : 0;
+  const place = placeOuverte(m, vers, r) - pris - attendu - (!premier && vers.id === a.vers ? promise : 0);
+  if (premier && c?.trop) return Math.max(0, Math.min(place, tropDe(m, c.id, r, p.id)));
+  const l = premier && c ? la : undefined;
   // Jamais plus que ce qui manque : une bûche ne se coupe pas pour autant.
   return Math.max(0, l ? Math.min(place, Math.ceil(manqueA(m, l, r, p.id) - quantite(porte, r) - 1e-6)) : place);
 }
@@ -185,8 +190,45 @@ const autour = (m: Monde, s: Stock): Stock[] => tasEtFeux(m).filter((t) => t.id 
 /** D'abord ce qui manque à un entrepôt, puis ce qui se perd le plus vite, puis le plus gros. */
 const rangDe = (m: Monde, s: Stock, r: IdRessource, q: number, sauf: string): number => (entrepotQuiManque(m, r, s, sauf) ? 1e6 : 0) + perte(m, s, r) * 1e3 + Math.min(q, 99) / 1e3;
 
+/** Va-t-il droit au but ? L'entrepôt qui l'attend est vide, ou passe avant les autres. */
+function pressant(m: Monde, p: Personne): boolean {
+  const c = deLaCle(p.activite.cle);
+  const l = c && !c.trop && p.activite.vers !== undefined ? lieuDuStockId(m.etat, p.activite.vers) : undefined;
+  const e = l && entrepotDe(m, l);
+  return !!e && c!.ressource !== '*' && (e.priorite === 3 || enStock(m, l, c!.ressource) <= RIEN);
+}
+/** Un tas sur son chemin, une fois chargé ici : d'abord ce qui manque ou se gâte, puis le plus petit détour. Le tri se fait à vol d'oiseau ; seul celui que l'on retient demande un vrai chemin, et l'on y renonce s'il est trop long (une rivière, un mur). */
+function enChemin(m: Monde, p: Personne, porte: Contenu, s: Stock, libre: number): { de: string; ressource: IdRessource } | null {
+  const a = p.activite;
+  const vers = stockDe(m, a.vers);
+  if (!vers || s.etage !== undefined || vers.etage !== undefined || (a.arrets ?? 0) >= RAMASSAGE.arrets || pressant(m, p)) return null;
+  const droit = Math.hypot(vers.x - s.x, vers.y - s.y);
+  const max = Math.min(RAMASSAGE.detour, droit * RAMASSAGE.partDetour);
+  let mieux: { t: Stock; r: IdRessource; n: number } | null = null;
+  for (const t of tasEtFeux(m)) {
+    if (t.genre !== 'sol' || t.charrette || t.etage !== undefined || t.id === s.id) continue;
+    const plus = Math.hypot(t.x - s.x, t.y - s.y) + Math.hypot(t.x - vers.x, t.y - vers.y) - droit;
+    if (plus > max || estInaccessible(m, t.id) || estInaccessible(m, `g:${t.id}`) || !tasAtteignable(m, t)) continue;
+    for (const [r, la] of entrees(t.contenu)) {
+      if ((t.baluchon && tientDansLeSac(r)) || !peutPrendre(p, porte, r)) continue;
+      const q = Math.min(partLibre(m, t, r, p.id), libre / poidsDe(r));
+      if (q * poidsDe(r) < RAMASSAGE.arret || Math.min(q, voulu(m, p, porte, r, t)) * poidsDe(r) < RAMASSAGE.arret) continue;
+      // Rangé à l'autre bout du pays, ce ne serait plus « en passant ».
+      const ou = r === principal(p) ? vers : arrivee(m, r, 1, t, p.id);
+      if (!ou || Math.hypot(ou.x - vers.x, ou.y - vers.y) > RAMASSAGE.detour) continue;
+      const n = rangDe(m, t, r, la, p.id) - plus / 1e3;
+      if (!mieux || n > mieux.n) mieux = { t, r, n };
+    }
+  }
+  if (!mieux) return null;
+  const [au, but] = [abordStock(m.etat, mieux.t), abordStock(m.etat, vers)];
+  const trajet = longueurAPied(m, p, s, but);
+  const [aller, suite] = trajet === null ? [null, null] : [longueurAPied(m, p, s, au), longueurAPied(m, p, mieux.t, but)];
+  return trajet !== null && aller !== null && suite !== null && aller + suite - trajet <= Math.min(RAMASSAGE.detour, trajet * RAMASSAGE.partDetour) ? { de: mieux.t.id, ressource: mieux.r } : null;
+}
+
 /** Prend dans ce stock ce que la tournée y veut, et dit où aller ensuite. Null : il n'y a plus rien à y prendre pour lui. */
-export function charger(m: Monde, p: Personne, s: Stock): { porte: Contenu; suite?: { de: string; ressource: IdRessource } } | null {
+export function charger(m: Monde, p: Personne, s: Stock): { porte: Contenu; suite?: { de: string; ressource: IdRessource; arrets?: number } } | null {
   const [a, premier] = [p.activite, principal(p)];
   let { porte } = p;
   let libre = portage(m, p) - chargeDe(porte);
@@ -223,7 +265,9 @@ export function charger(m: Monde, p: Personne, s: Stock): { porte: Contenu; suit
     const n = rangDe(m, t, r, la, p.id) - loin(t) / 1e3;
     if (!mieux || n > mieux.n) mieux = { t, r, n };
   }
-  return mieux ? { porte, suite: { de: mieux.t.id, ressource: mieux.r } } : { porte };
+  if (mieux) return { porte, suite: { de: mieux.t.id, ressource: mieux.r } };
+  const passe = enChemin(m, p, porte, s, libre);
+  return passe ? { porte, suite: { ...passe, arrets: (a.arrets ?? 0) + 1 } } : { porte };
 }
 /** Tout ce que cette tournée aurait à porter d'ici, en charges d'homme : faut-il une bête ? */
 export function chargesDeTournee(m: Monde, p: Personne, s: Stock): number {

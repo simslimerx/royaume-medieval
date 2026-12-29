@@ -3,20 +3,22 @@ import type { Priorite } from './contrat';
 
 /**
  * Les quantités à garder (`simulation.entrepots`). Absent : le joueur n'en a réglé aucune, et rien ne se calcule. À PART des stocks : régler ne
- * change rien à ce qui est rangé. `max` et `priorite` attendent le lot suivant ; ils se relisent déjà, pour qu'il n'y ait rien à convertir.
+ * change rien à ce qui est rangé.
  */
 export interface RegleEntrepot {
   /** On regarnit jusque-là. Ce n'est pas un interdit : un chantier, un atelier ou un repas y prend quand même. */
   readonly garder?: number;
-  /** Au-delà, on range ailleurs (lot 2, pas encore lu par les règles). */
+  /** Au plus : on n'y range plus rien au-delà, et ce qui dépasse s'en va ailleurs. 0 : rien de cela ici. Jamais sous `garder`. */
   readonly max?: number;
+  /** Pas depuis lequel la quantité manque sans que personne n'en apporte (`noterManques`). Absent : elle est tenue, ou quelqu'un s'en charge. */
+  readonly depuis?: number;
 }
 /** Un bâtiment, retrouvé par ses pièces quand on le réunit à un autre ou qu'on le coupe ; ou un meuble seul dehors. */
 export type LieuEntrepot = { readonly genre: 'maison'; readonly maisonId: string; readonly pieces: readonly string[] } | { readonly genre: 'objet'; readonly objetId: string };
 export interface Entrepot {
   readonly id: string;
   readonly lieu: LieuEntrepot;
-  /** Absent : normale. */
+  /** Absent : normale. 3 : servi d'abord. 1 : en dernier. */
   readonly priorite?: Priorite;
   readonly regles: Readonly<Partial<Record<IdRessource, RegleEntrepot>>>;
 }
@@ -25,6 +27,7 @@ type Brut = Readonly<Record<string, unknown>>;
 const estObjet = (v: unknown): v is Brut => typeof v === 'object' && v !== null && !Array.isArray(v);
 const texte = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const compte = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1;
+const plafond = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 function lieuLu(v: unknown): LieuEntrepot | null {
   if (!estObjet(v)) return null;
   if (v['genre'] === 'objet' && texte(v['objetId'])) return { genre: 'objet', objetId: v['objetId'] };
@@ -39,7 +42,7 @@ export function relireEntrepots(v: unknown, ressources: object): readonly Entrep
     if (!texte(id) || vus.has(id) || !lieu || !estObjet(b['regles'])) return [];
     const regles = Object.fromEntries(Object.entries(b['regles']).flatMap(([r, x]) => {
       if (!Object.hasOwn(ressources, r) || !estObjet(x)) return [];
-      const regle: RegleEntrepot = { ...(compte(x['garder']) && { garder: Math.floor(x['garder']) }), ...(compte(x['max']) && { max: Math.floor(x['max']) }) };
+      const regle: RegleEntrepot = { ...(compte(x['garder']) && { garder: Math.floor(x['garder']) }), ...(plafond(x['max']) && { max: Math.floor(x['max']) }), ...(compte(x['garder']) && plafond(x['depuis']) && { depuis: x['depuis'] }) };
       return regle.garder === undefined && regle.max === undefined ? [] : [[r, regle] as const];
     })) as Entrepot['regles'];
     if (!Object.keys(regles).length) return [];

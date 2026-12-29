@@ -39,7 +39,7 @@ import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte } from './entrepots';
-import { charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
+import { arrivee, charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
@@ -943,7 +943,8 @@ function tournee(m: Monde, p: Personne): Personne {
   const c = charger(m, p, s);
   if (!c) return partir(p);
   const q: Personne = { ...p, porte: c.porte, chemin: [] };
-  const suite = c.suite ? { ...q, activite: { ...a, ...c.suite, ...(a.cle?.startsWith('g:') && { cle: `g:${c.suite.de}` }) } } : partir(q);
+  // En rangeant, une autre sorte a son propre rangement : c'est là qu'il ira d'abord, et le reste suivra.
+  const suite = c.suite ? { ...q, activite: { ...a, ...c.suite, ...(a.cle?.startsWith('g:') && { cle: `g:${c.suite.de}`, ...(c.suite.ressource !== a.ressource && { vers: arrivee(m, c.suite.ressource, 1, stockDe(m, c.suite.de) ?? p, p.id)?.id ?? a.vers! }) }) } } : partir(q);
   if (!p.mene) return suite;
   return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) } };
 }

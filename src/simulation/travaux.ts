@@ -51,7 +51,7 @@ import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from '.
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
-import { placeReservee, travailEntrepot } from './entrepots';
+import { placeReglee, travailEntrepot } from './entrepots';
 
 /**
  * Tout ce qu'il y a à faire, vu d'une seule façon : ce que le joueur a désigné (`t:`), les champs (`p:`), les arbres fruitiers (`f:`),
@@ -140,7 +140,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait;
     if (!(e < d)) continue;
     const place = contenance === null ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
-    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && place - placeReservee(m, s, r) < Math.min(0.5, q))) continue;
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
     [mieux, d] = [s, e];
   }
   return mieux;

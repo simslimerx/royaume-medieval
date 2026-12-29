@@ -151,6 +151,12 @@ export function suiteDuVoyage(m: Monde, p: Personne, vers: But): Attele {
   return { bete: p.mene!.bete, avec: p.mene!.avec, ...(quai && { quai }) };
 }
 /** Vaut-il la peine de prendre l'âne au bât pour ce transport ? La charrette, elle, ne sort que sur ordre (décision du créateur : `conduire`). `charges` : charges d'homme en tout. */
+/** Mètres à marcher de là jusqu'à ce but, à pied ; null : on n'y va pas, ou l'on a assez cherché pour cette minute. */
+export function longueurAPied(m: Monde, p: Personne, de: Vec, but: But): number | null {
+  if (m.budget <= 0) return null;
+  const { points } = chemin(m, p, 'pied', de, but);
+  return points && longueurChemin(de, points);
+}
 export function pourPorter(m: Monde, p: Personne, de: But, vers: But, charges: number): NonNullable<Activite['attele']> {
   const a = m.sim.attelage;
   if (!a || a.seul === false || charges < ATTELAGE.min || m.budget <= 0) return 'non';
