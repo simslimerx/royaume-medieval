@@ -41,7 +41,6 @@ export interface EvenementsMeubler {
   /** La couleur d'un tapis. */
   couleur(x: { meubleId: string }): void;
   enlever(x: { meubleId: string }): void;
-  details(x: { meubleId: string }): void;
 }
 
 /** Entre deux lectures de ce que l'on a en réserve (ms). */

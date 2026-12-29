@@ -491,7 +491,6 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     deplacer: () => s.avis('Tire-le où tu veux.'),
     couleur: () => s.ouvrir('teinte'),
     enlever: ({ meubleId }) => void s.appliquer(supprimerMeuble(s.partie.etat, meubleId)),
-    details: () => s.ouvrir('meuble'),
   });
   racine.insertBefore(menuMeubler.element, rouleau.element);
   s.menuMeuble = { ouvrir: (id, ecran) => menuMeubler.pose(id, ecran), reculer: menuMeubler.reculer, fermer: menuMeubler.fermer, get ouvert() { return menuMeubler.ouvert; } };
@@ -505,7 +504,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.prendre(meubleEnMain(x));
         prise.reprendre(ev, depart);
       });
-      case 'meuble': return tiroirMeuble(s);
+      case 'meuble': return tiroirMeuble(s, peintre);
       case 'jardin': {
         // « Champ » demande d'abord ce que l'on y sème : ce n'est pas un objet que l'on pose.
         const champ = s.vit ? carte({ cle: 'champ', nom: 'Champ', sous: 'Choisir', dessin: h('div', 'vignette champ-vignette', imageCulture(peintre, derniereCulture(s.partie.etat))), choisir: () => s.choisirChamp() }) : null;

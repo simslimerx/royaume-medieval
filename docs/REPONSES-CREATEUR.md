@@ -474,3 +474,6 @@ Réponses du créateur et réponses recommandées de la conception. Choix pris, 
 - Les couleurs se choisissent au rang de paysan libre : dix couleurs, quatre dessins, et on peut en changer quand on veut.
 - Le rhume vient après douze heures à geler dans l'hiver ; il dure trois à cinq jours, un quart d'ouvrage en moins, une fois par hiver, un malade à la fois pour huit personnes. Une fois sur quatre, c'est une petite fièvre, soignée pareil.
 - Pour guérir plus vite : un feu garni sous son toit, un séchoir à herbes, un herboriste ou un soigneur. L'âne et le cheval avaient déjà leur maladie d'hiver ; elle ne change pas.
+### Petit « i » sur les meubles (29 décembre)
+
+- Demande du créateur : un petit « i » pour dire ce que font les meubles, ce qu'on peut y ranger et leur utilité. Il est au bout de chaque ligne de la liste des versions, dans Meubler et dans Jardin, et dans le titre du menu d'un meuble déjà posé. Le toucher ne prend rien en main. Un meuble qui ne sert encore à rien le dit.

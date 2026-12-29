@@ -94,6 +94,7 @@ export const MOBILIER = {
     h: 0.6,
     hauteur: 0.55,
     modeles: [{ nom: 'Auge de planches' }, { nom: 'Auge de pierre' }, { nom: 'Tronc évidé' }],
+    notice: 'Une auge pleine d’eau, pour le décor : tes bêtes n’en ont pas encore besoin.',
   },
   tonneaux_caisses: {
     nom: 'Tonneaux et caisses',
@@ -105,6 +106,7 @@ export const MOBILIER = {
     h: 1.2,
     hauteur: 0.8,
     modeles: [{ nom: 'Deux tonneaux et une caisse' }, { nom: 'Caisses empilées et sac' }, { nom: 'Tonneau, panier et jarre' }],
+    notice: 'Pour le décor : on n’y range rien.',
   },
   charrette: {
     nom: 'Charrette',
@@ -117,6 +119,7 @@ export const MOBILIER = {
     h: 3,
     hauteur: 0.9,
     modeles: [{ nom: 'Charrette à bras vide' }, { nom: 'Chargée de foin' }, { nom: 'Chargée de tonneaux' }],
+    notice: 'Une charrette de décor : elle reste où tu la poses, et rien ne s’y charge.',
   },
   etal: {
     nom: 'Étal de marché',
@@ -128,6 +131,7 @@ export const MOBILIER = {
     h: 1.4,
     hauteur: 2,
     modeles: [{ nom: 'Légumes, auvent jaune rayé' }, { nom: 'Pains, auvent rouge et blanc' }, { nom: 'Poteries, auvent vert' }],
+    notice: 'Pour le décor : on n’y vend encore rien.',
   },
   panneau: {
     nom: 'Panneau',
@@ -166,6 +170,7 @@ export const MOBILIER = {
     hauteur: 2.2,
     contreMur: true,
     modeles: [{ nom: 'Chope de la taverne' }, { nom: 'Ciseaux du tailleur' }, { nom: 'Bretzel du boulanger' }],
+    notice: 'Dit de loin quel métier se tient là. Pour le décor.',
   },
   fontaine: {
     nom: 'Fontaine',
@@ -188,6 +193,7 @@ export const MOBILIER = {
     h: 1.2,
     hauteur: 2.4,
     modeles: [{ nom: 'Chevalier' }, { nom: 'Dame au bouquet' }, { nom: 'Lion couché' }],
+    notice: 'Embellit la place du village.',
   },
   kiosque: {
     nom: 'Kiosque',
@@ -199,6 +205,7 @@ export const MOBILIER = {
     h: 3,
     hauteur: 2.7,
     modeles: [{ nom: 'Toit de bardeaux' }, { nom: 'Charpente ajourée et lierre' }],
+    notice: 'Embellit la place du village.',
   },
   horloge_publique: {
     nom: 'Horloge publique',
@@ -210,6 +217,7 @@ export const MOBILIER = {
     h: 1,
     hauteur: 3.2,
     modeles: [{ nom: 'Pilier carré à pinacles' }, { nom: 'Colonne à cadran bleu et or' }],
+    notice: 'Embellit la place du village.',
   },
   // ---------------------------------------------------------------- Pancartes à texte libre
   pancarte_piquet: {
@@ -391,6 +399,7 @@ export const MOBILIER = {
     h: 2.2,
     hauteur: 2.2,
     modeles: [{ nom: 'Serre à deux pans' }, { nom: 'Serre adossée à son mur' }, { nom: 'Pavillon à quatre pans' }],
+    notice: 'Une serre pour le décor : on n’y cultive encore rien.',
   },
   grande_serre: {
     nom: 'Grande serre',
@@ -402,6 +411,7 @@ export const MOBILIER = {
     h: 3.6,
     hauteur: 3.4,
     modeles: [{ nom: 'Nef de fer et de verre' }, { nom: 'Serre à lanternon' }, { nom: 'Voûte aux cercles de plomb' }],
+    notice: 'Une serre pour le décor : on n’y cultive encore rien.',
   },
   // ---------------------------------------------------------------- Réserves d'extérieur
   babillard: {

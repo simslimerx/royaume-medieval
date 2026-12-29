@@ -192,6 +192,9 @@ function lireAmelioration(etat: EtatJeu, m: MeublePose): VueMeuble['amelioration
   };
 }
 
+/** Ce qui distingue ce meuble-là des autres pareils : son modèle, sa finition. */
+export const direPose = (v: VueMeuble): string[] => [v.entree.modeles.length > 1 ? `Modèle : ${v.entree.modeles[v.meuble.modele] ?? ''}.` : '', v.finition ? `Finition : ${v.finition.toLowerCase()}.` : ''].filter(Boolean);
+
 /** Tout ce que propose le menu d'un meuble posé ; null s'il n'existe plus. */
 export function lireMeublePose(etat: EtatJeu, meubleId: string): VueMeuble | null {
   const meuble = etat.meubles.find((x) => x.id === meubleId);
