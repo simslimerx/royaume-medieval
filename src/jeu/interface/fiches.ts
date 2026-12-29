@@ -7,7 +7,7 @@ import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
-  estCouverte, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
+  estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
 } from './lectures';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
@@ -184,6 +184,11 @@ const nomMeuble = (etat: EtatJeu, id: string): string => MEUBLES[etat.meubles.fi
 // ───────────────────────────── Un chantier ─────────────────────────────
 
 /** La caravane : ce qu'elle porte encore, et de quoi s'en servir. */
+/** Triche allumée : tout ce qui manque à ce chantier, d'un toucher. */
+function lignesDon(etat: EtatJeu, c: VueChantier): LigneFiche[] {
+  if (!etat.simulation?.triche?.allumee || !devisChantier(etat, c.id)?.materiaux.some((l) => l.manque > MINI)) return [];
+  return [{ id: 'donner', nom: 'Donner ce qui manque', bouton: 'Donner', detail: 'Triche : les matériaux arrivent dans tes réserves, ou à tes pieds.', sorte: 'proposee', ordre: (e) => donnerCeQuiManque(e, c.id) }];
+}
 function ficheCaravane(etat: EtatJeu): Fiche | null {
   const c = caravane(etat);
   if (!c) return null;
@@ -215,6 +220,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   const presse = c.priorite === 3;
   const lignes: LigneFiche[] = [
     proposer(etat, { id: 'batir', nom: 'Y travailler', bouton: verbeOuvrage(c), detail: c.gens ? 'Il y est déjà.' : `Il apporte ce qu’il faut, puis il ${faitOuvrage(c)}.` }, { genre: 'chantier', chantierId: c.id }, `c:${c.id}`),
+    ...lignesDon(etat, c),
     {
       id: 'priorite', nom: presse ? 'En priorité' : 'Mettre en priorité', bouton: presse ? 'Retirer' : 'Priorité', sorte: presse ? 'demandee' : 'proposee',
       detail: presse ? 'Il s’en occupe avant tout le reste.' : 'Avant les autres chantiers.', ordre: (e) => prioriser(e, c.id, presse ? 2 : 3),

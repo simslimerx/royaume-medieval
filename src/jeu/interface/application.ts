@@ -498,7 +498,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'battants': return tiroirBattants(s);
       case 'portail': return tiroirPortail(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
-      case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue });
+      case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue }, peintre);
       case 'carte': return miniCarte!;
       case 'recolte': return tiroirRecolte(s, peintre);
     }

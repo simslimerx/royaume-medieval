@@ -1,3 +1,4 @@
+import type { Peintre } from '../../../catalogue/peintre';
 import { climatDe } from '../../../modele';
 import { VITESSES } from '../../../modele/horloge';
 import { texteHeure, texteJour, texteVitesse } from '../barre';
@@ -7,9 +8,11 @@ import { boutonIcone, bouton, h, habillerBouton, presser } from '../dom';
 import { marquer } from '../pastilles';
 import type { Session } from '../session';
 import type { Contenu } from './contenus';
+import { sectionTriche } from './triche';
 
 /** Menu : l'heure, les plans, le terrain, l'aide. */
-export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void }): Contenu {
+export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; emporter(): void; accueil(): void; catalogue(): void }, peintre: Peintre): Contenu {
+  const triche = s.surLaCarte ? sectionTriche(s, peintre) : null;
   const curseur = h('input', 'curseur');
   Object.assign(curseur, { type: 'range', min: '0', max: '24', step: '0.25' });
   curseur.setAttribute('aria-label', 'Heure du jour');
@@ -50,8 +53,9 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
       h('div', 'grille-menu',
         ...(s.surLaCarte ? [] : [marquer(boutonIcone('', 'catalogue', 'Catalogue', o.catalogue), 'catalogue'), boutonIcone('', 'nouveau', 'Nouveau terrain', o.nouveau)]),
         boutonIcone('', 'accueil', s.surLaCarte ? 'Changer de pays' : 'Mes pays', o.accueil),
-        boutonIcone('', 'dupliquer', 'Sauvegarder ailleurs', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits)),
+        boutonIcone('', 'dupliquer', 'Sauvegarder ailleurs', o.emporter), marquer(boutonIcone('', 'aide', 'Aide', o.aide), 'aide'), toits), triche?.element ?? null),
     rafraichir() {
+      triche?.rafraichir();
       dire();
       direApparence();
       if (date) {
