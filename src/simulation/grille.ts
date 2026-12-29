@@ -18,6 +18,7 @@ import { B, type Blocs, decouperEnBlocs, regionEn } from './blocs';
 import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
+import { avecObstacles, estDeFamille } from './familles-union';
 import { MARCHE_ROCHE } from './donnees/montagne';
 import { MARCHE_SENTIER } from './donnees/sentiers';
 import { creuseDe, creuseesA, cleRoche, estRoche, facadesDe, voisines } from './roche';
@@ -210,7 +211,9 @@ function grilleProfonde(etat: EtatJeu, carte: Carte, etage: number): Grille {
   return g;
 }
 /** La grille d'un état. Elle ne dépend que de l'état : la garder en mémoire ne change aucun résultat. `etage` : −2 à −5 ; sinon la surface et la mine de plain-pied, qui n'en font qu'une. */
-export function grilleDe(etat: EtatJeu, labours?: Labours, etage?: number): Grille {
+export function grilleDe(recu: EtatJeu, labours?: Labours, etage?: number): Grille {
+  // Ce que les familles ont bâti arrête aussi les pas. Sans elles, c'est l'état reçu lui-même.
+  const etat = avecObstacles(recu);
   const carte = carteDe(etat);
   if (!carte) throw new Error('La simulation ne marche que sur la carte.');
   if (etage !== undefined && etage < -1) return grilleProfonde(etat, carte, etage);
@@ -343,7 +346,7 @@ function clotureDe(t: TracePose): Bati {
 /** Ce qui est debout d'une clôture ; null : rien. Une haie qui pousse n'arrête personne. */
 function clotureDebout(etat: EtatJeu, t: TracePose): Bati | null {
   const bouts = etat.simulation?.ouvrages?.bouts;
-  if (!bouts) return estFait(etat, t.id) ? clotureDe(t) : null;
+  if (!bouts || estDeFamille(t.id)) return estFait(etat, t.id) ? clotureDe(t) : null;
   const tout = clotureDe(t);
   const b = partiel(t, bouts, true, () => {
     const siens = bouts.filter((x) => x.cle === `trace/${t.type}` && x.plante === undefined);

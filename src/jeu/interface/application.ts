@@ -37,6 +37,9 @@ import { creerSelecteur } from './etages';
 import { contexte } from './actions';
 import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
+import { creerCarteFamille } from './carteFamille';
+import { creerCarteRencontre } from './carteRencontre';
+import { estDeFamille } from '../../simulation';
 import { lireVersion } from './meubler/donnees';
 import { RUBRIQUES_JARDIN, entreeDehors, entreeMeuble } from './meubler/rubriques';
 import { imageCulture } from './royaume/images';
@@ -44,7 +47,7 @@ import { estEnSerie } from './outils/poser';
 import { carte } from './tiroirs/etagere';
 import { type Choix, type SourceMeubler, creerMenuMeubler, creerTiroirMeubler } from './meubler';
 import { QUART, tournerDe } from './edition';
-import { ameliorer, niveauDuMarchand, richesseDe } from './lectures';
+import { ameliorer, nommerFamille, niveauDuMarchand, richesseDe } from './lectures';
 import { estAccroche } from './outils/mural';
 import { tiroirMeuble } from './tiroirs/meuble';
 import { creerOrdres } from './ordres';
@@ -231,6 +234,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
           rendre(z);
         });
       },
+      poser(type) {
+        fermerRoyaume();
+        s.changerOnglet('jardin');
+        s.ouvrir(null);
+        s.prendre({ genre: 'exterieur', type, modele: 0 });
+      },
       commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres },
     });
     if (!pageRoyaume.element.isConnected) racine.append(pageRoyaume.element);
@@ -344,7 +353,14 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const ou = s.recolte.grave?.ou;
     if (!ou) return ouvrirRoyaume();
     voir(ou);
+    if (s.recolte.grave?.familleId) s.familles.ouvrir(s.recolte.grave.familleId);
   }, lettre: ouvrirLettre, visiteur(personneId, ou) {
+    if (personneId.startsWith('ma-famille/')) return ouvrirRoyaume('Ma famille');
+    if (estDeFamille(personneId)) {
+      s.familles.ouvrir(personneId);
+      s.camera.approcher({ x0: ou.x - 4, y0: ou.y - 4, x1: ou.x + 4, y1: ou.y + 4 }, ECHELLE_VOIR);
+      return;
+    }
     s.changerOutil('agir');
     s.recolte.recevoir(personneId);
     s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
@@ -356,6 +372,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.montrerFile(false);
     voir(ou);
   } });
+  const carteFamille = creerCarteFamille(s, peintre, { nommer(id, nom) {
+    void demander(racine, 'Le nom de cette famille', 'Il se lit sur leur pancarte.', [{ valeur: '', texte: 'Annuler' }, { valeur: 'oui', texte: 'Garder', principal: true }], { saisie: nom, longueur: 20 }).then((v) => { if (v) s.recolte.appliquer(nommerFamille(s.partie.etat, id, v)); });
+  } });
+  const carteRencontre = creerCarteRencontre(s, peintre);
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
   const chercherIci = (): void => {
@@ -424,7 +444,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -519,6 +539,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   s.recolte.apprendre = () => [1, 2, 3].some((n) => !dejaVu(`royaume-conseil-tenir-${n}`));
   s.porteTouchee = () => void dejaVu('royaume-conseil-porte');
   s.garderPlan = (id) => void enregistrerPlan(id);
+  s.annoncer = (titre, texte, oui, suite) => void demander(racine, titre, texte, [{ texte: oui, valeur: 'oui', principal: true }], { obligatoire: true }).then(suite);
   s.confirmer = (titre, texte, oui, suite) => void demander(racine, titre, texte, [{ texte: 'Garder', valeur: '' }, { texte: oui, valeur: 'oui', principal: true }]).then((v) => { if (v === 'oui') suite(); });
   const emporter = (): void => {
     s.ouvrir(null);
@@ -720,10 +741,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     vie?.rafraichir();
     ordres.rafraichir();
     if (pastille) pastille.element.hidden = s.tiroir === 'carte';
-    if (premiersPas) premiersPas.rafraichir(!s.tiroir && !s.main && !s.ecriture && !s.dictee.enCours);
+    if (premiersPas) premiersPas.rafraichir(!s.familles.trace && !s.tiroir && !s.main && !s.ecriture && !s.dictee.enCours);
     else invite.hidden = !partie.vide || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     // Le panneau de départ occupe ce coin de l'écran.
-    if (moi) moi.hidden = !(s.promeneur.horsDeVue || s.etages.luiAilleurs) || !s.visite || !!s.tiroir || !!s.ecriture || !invite.hidden;
+    if (moi) moi.hidden = !!s.familles.trace || !(s.promeneur.horsDeVue || s.etages.luiAilleurs) || !s.visite || !!s.tiroir || !!s.ecriture || !invite.hidden;
     mesurer();
   };
 
@@ -755,6 +776,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     selecteur?.suivre();
     fluidite.suivre(performance.now());
     carteFile.suivre(performance.now());
+    carteFamille.suivre(performance.now());
+    carteRencontre.suivre(performance.now());
     menuMeubler.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();

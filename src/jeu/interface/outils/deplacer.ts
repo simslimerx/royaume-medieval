@@ -1,10 +1,11 @@
 import {
   aimanterDeplacement, aimanterMeuble, batiDe, centreCible, contourCible, contourMaison, contourMur, deplacerExterieur, deplacerMaison, deplacerMeuble, deplacerOuverture, deplacerTrace, glisserOuverture, maisonDe,
-  poseMonde, tailleMeuble,
+  poseMonde, tailleMeuble, tournerExterieur,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { projeter } from '../../../modele/geometrie';
-import { meublerDemeure, peutDeplacerMaison } from '../lectures';
+import { refuserCreux } from '../creux';
+import { meublerDemeure, peutDeplacerMaison, versLEau } from '../lectures';
 import { demeureSous } from '../mine';
 import type { EtatJeu } from '../../contrat';
 import type { Choisie } from '../selection';
@@ -56,7 +57,11 @@ export function essaiDeplacer(s: Session, base: EtatJeu, cible: Choisie, d: Vec,
     }
     case 'exterieur': {
       const e = base.exterieurs.find((x) => x.id === cible.exterieurId);
-      return e ? { r: deplacerExterieur(base, e.id, plus(e, d)), fantomes: decales(base, cible, d) } : null;
+      if (!e) return null;
+      // Le moulin à eau garde sa roue dans l'eau : il se tourne en suivant la rive.
+      const vers = (p: Vec, a: number): Essai['r'] => { const t = tournerExterieur(base, e.id, a); const q = t.ok ? deplacerExterieur(t.etat, e.id, p) : deplacerExterieur(base, e.id, p); return refuserCreux(base, q); };
+      const eau = versLEau(base, e.type, plus(e, d), e.angle, (p, a) => { const r = vers(p, a); const la = r.ok && r.etat.exterieurs.find((x) => x.id === e.id); return !!la && Math.hypot(la.x - p.x, la.y - p.y) < 0.02 && Math.abs(Math.sin((la.angle - a) / 2)) < 0.01; });
+      return { r: eau ? vers(eau.point, eau.angle) : deplacerExterieur(base, e.id, plus(e, d)), fantomes: decales(base, cible, d) };
     }
     case 'trace':
       return { r: deplacerTrace(base, cible.traceId, d), fantomes: decales(base, cible, d) };

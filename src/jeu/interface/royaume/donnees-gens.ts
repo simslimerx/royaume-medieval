@@ -43,6 +43,8 @@ export interface Ouvrier {
   attend: boolean;
   autonome: boolean;
   consignes: readonly Consigne[];
+  /** Conjoint ou enfant : ni salaire, ni renvoi. */
+  proche?: string;
 }
 export interface Panneau {
   id: string;
@@ -90,7 +92,7 @@ export function lireGens(etat: EtatJeu): VueGens | null {
     const salaire = g.contrat?.salaire ?? 0;
     const lit = p.lit !== undefined ? parIdentifiant(etat.meubles).get(p.lit) : undefined;
     const abri = lit?.maisonId ? nomDe(etat, lit.maisonId) : p.lit !== undefined && etat.exterieurs.some((x) => x.id === p.lit) ? nomDe(etat, p.lit) : undefined;
-    return [{ id: g.id, nom: g.nom, salaire, paie: direPaie(salaire, g.contrat?.payes ?? 0, du), du, ...(g.contrat?.plainte && { plainte: g.contrat.plainte }), ...(abri && { lit: abri }), aPortee: g.aPortee, ou: { x: g.x, y: g.y }, attend: g.enAttente, autonome: p.autonome, consignes: p.consignesEnAttente?.liste ?? g.consignes }];
+    return [{ id: g.id, nom: g.nom, salaire, paie: direPaie(salaire, g.contrat?.payes ?? 0, du), du, ...(g.contrat?.plainte && { plainte: g.contrat.plainte }), ...(abri && { lit: abri }), aPortee: g.aPortee, ou: { x: g.x, y: g.y }, attend: g.enAttente, autonome: p.autonome, consignes: p.consignesEnAttente?.liste ?? g.consignes, ...(p.parente && { proche: p.parente.conjoint === ID_JOUEUR ? 'Ton conjoint' : 'Ton enfant' }) }];
   });
   const panneaux = etat.exterieurs.filter((e) => e.type === BABILLARD.type);
   const moi = tous.find((g) => g.id === ID_JOUEUR);

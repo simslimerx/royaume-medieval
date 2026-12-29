@@ -76,14 +76,14 @@ const FICHES = {
 
   // Ceux dont l'ouvrage n'existe pas encore : visibles en grisé, et personne ne se présente.
   cordonnier: { nom: 'cordonnier', salaire: 16, attend: 'les habits qui s’usent' },
-  barbier: { nom: 'barbier', salaire: 15, attend: 'les familles' },
+  barbier: { nom: 'barbier', salaire: 15 },
   sage_femme: { nom: 'sage-femme', salaire: 16, attend: 'les naissances' },
   maitre_ecole: { nom: 'maître d’école', salaire: 20, attend: 'les enfants' },
   cure: { nom: 'curé', salaire: 18, attend: 'l’église' },
   aubergiste: { nom: 'aubergiste', salaire: 18, attend: 'les visiteurs et l’auberge' },
-  boutiquier: { nom: 'boutiquier', salaire: 18, attend: 'les familles et le marché' },
+  boutiquier: { nom: 'boutiquier', salaire: 18 },
   colporteur: { nom: 'colporteur', salaire: 13, attend: 'les autres villages' },
-  banquier: { nom: 'banquier', salaire: 30, attend: 'les prêts' },
+  banquier: { nom: 'banquier', salaire: 30 },
   garde: { nom: 'garde', salaire: 16, attend: 'les vols, puis la noblesse' },
   prevot: { nom: 'prévôt', salaire: 28, attend: 'la justice' },
   chasseur: { nom: 'chasseur', salaire: 14, attend: 'la chasse' },

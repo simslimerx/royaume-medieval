@@ -36,7 +36,9 @@ import { MINUTES_JOUR, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
+import { alertesFamilles } from './familles';
 import { alertesLecon } from './lecons';
+import { alertesLignee } from './lignee-lire';
 import type { IdOutil } from './donnees/outils';
 import { alertesOutils, raisonOutil } from './outils';
 import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
@@ -45,6 +47,7 @@ import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
 import { alertesElevage } from './elevage';
+import { alertesPrets } from './prets';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
@@ -64,6 +67,10 @@ export interface Alerte {
   /** Endroit à montrer. */
   ou?: Vec;
   personneId?: string;
+  /** La famille dont on parle : sa petite carte s'ouvre (`lireFamilles`). */
+  familleId?: string;
+  /** Elle mène à Royaume, Gens, Ma famille. */
+  maFamille?: true;
   /** Un bouton qui y remédie : `taillerOutilDeBois(etat, outil)`. S'il est possible, et ce qu'il coûte : `tailleOutil(etat, outil)`. */
   action?: { genre: 'tailler_outil'; outil: IdOutil; nom: string };
   /** Un bouton contre la soif, ou pour rentrer manger, à part de `action` : la commande de chaque genre est dite avec `RemedeSoif` (`soif.ts`). */
@@ -135,7 +142,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     const cueillir = fruits || racines ? `ramasse ${paniers} paniers de ${fruits ? 'baies' : 'racines'}` : null;
     if (aSemer > 0) return `sème encore ${aSemer} m² ${facile.mots.de} d’ici ${jours(Math.max(1, vivres.delai))}${cueillir ? `, ou ${cueillir}` : ''}`;
     if (cueillir) return cueillir;
-    const { dans } = prochainPassage(m.jour);
+    const { dans } = prochainPassage(m.jour, m.sim.familles?.village?.reputation);
     return Number.isFinite(dans) && dans < 20 && m.sim.visiteurs ? `achète du pain au marchand, il passe dans ${jours(Math.max(1, dans))}` : 'dès le printemps, déterre des racines et sème des légumes';
   };
   // Ressemer : la première récolte ne suffit pas à passer l'hiver, et le jeu doit le dire à temps.
@@ -220,7 +227,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const roche = trouvaille(m);
   for (const x of alertesTerre(m)) dit(x.id, 'info', x.phrase, { ou: x.ou });
   if (roche) dit('roche', 'info', roche.phrase, { ou: roche.ou });
-  if (vit && m.sim.visiteurs && prochainPassage(m.jour).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
+  if (vit && m.sim.visiteurs && prochainPassage(m.jour, m.sim.familles?.village?.reputation).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
 
   // Les gens.
   const litPose = vit && m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit' && !estFait(m.etat, f.id));
@@ -305,7 +312,9 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
-  res.push(...alertesNature(m), ...alertesBetes(m));
+  if (m.sim.prets) res.push(...alertesPrets(m));
+  if (vit) res.push(...alertesLignee(m));
+  res.push(...alertesFamilles(m), ...alertesNature(m), ...alertesBetes(m));
   if (m.sim.richesse) res.push(...alertesRichesse(m));
   if (m.sim.soif) res.push(...alertesSoif(m));
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));

@@ -11,7 +11,7 @@ import { Chronometre, type Diagnostic } from './diagnostic';
 import { contourMasque } from './limites';
 import { MiniCarte } from './mini-carte';
 import type { MoteurJeu } from './moteur';
-import { dessinerFanion, peindreSigne, signeMontre } from './guides';
+import { couleursDuFanion, dessinerFanion, peindreSigne, signeMontre } from './guides';
 import { SIGNE, faiteDe, hauteurFanion, toitDe } from './moteur';
 import { gens, tempete } from '../../simulation';
 import { Orage, assombrir } from './orage';
@@ -144,7 +144,7 @@ export class MoteurSecours implements MoteurJeu {
       if (toit && !g.personne.joueur) continue;
       const p = this.mondeVersEcran(camera, toit ? faiteDe(toit, () => toitDe(toit)) : g);
       const h = hauteurFanion(camera.echelle);
-      if (toit) dessinerFanion(ctx, p, h);
+      if (toit) dessinerFanion(ctx, p, h, couleursDuFanion(vu));
       const signe = signeMontre(g);
       if (!signe) continue;
       const cle = `${signe.besoin}${signe.grave}`;

@@ -178,8 +178,18 @@ export function traverse(contour: readonly Vec[], t: Pick<TracePose, 'trace' | '
 
 // ───────────────────────────── Sur la carte ─────────────────────────────
 
+/** Ce dont une partie pend au-dessus de l'eau : seul le reste, dans son repère, doit être sur la terre ferme et chez soi. */
+const AU_SEC: Readonly<Record<string, { x: number; l: number; h: number }>> = { moulin_eau: { x: -0.6, l: 3.8, h: 3.8 } };
+/** La partie d'un tel objet qui touche terre ; null : c'est un objet comme les autres. */
+export function partieAuSec(e: Place): Vec[] | null {
+  const s = AU_SEC[e.type];
+  const a = e.angle ?? 0;
+  return s ? rectangle(e.x + s.x * Math.cos(a), e.y + s.x * Math.sin(a), s.l, s.h, a) : null;
+}
 /** Emprise d'un objet du dehors qui doit être chez soi : son rectangle au jeu près, ou son pied. */
 function solOccupe(e: ExterieurPose): Vec[] {
+  const sec = partieAuSec(e);
+  if (sec) return sec;
   const t = tailleObjet(e);
   const r = Math.max(0.05, rayonPied(e) - TOLERANCE);
   if (!t || Math.min(t.l, t.h) < 2 * JEU_OBJET + 0.1) return polygoneRegulier(e.x, e.y, r, 8, Math.PI / 8);

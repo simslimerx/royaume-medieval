@@ -1,4 +1,10 @@
-import { ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
+import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles';
+import { TEINTES } from '../../simulation/donnees/lignee';
+import { estCouverte } from '../../simulation/bati';
+import { estDeFamille } from '../../simulation/familles-union';
+import { placerOuvertures } from '../../modele/plan';
+import { TOIT } from '../../simulation/donnees/village';
+import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe, poseMonde } from '../../modele';
@@ -167,6 +173,8 @@ export class Vie {
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
     for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans) ouvrages.set(f.objetId, ouvrageDe(f));
+    // Chez les familles, un atelier où l'on travaille fume ou tourne ; sinon il attend, vide.
+    for (const a of ateliersDesFamilles(etat)) if (a.dehors && a.au && a.type in ATELIERS) ouvrages.set(a.id, { atelier: 'cuire', contenu: a.type === 'four_potier' ? 'poterie' : 'pain' });
     const appuis: Figure[] = [];
     const poser = (pose: Pose, r: number): void => {
       abords.push({ pose, place: carre(pose, r) });
@@ -223,6 +231,7 @@ export class Vie {
       if (etabli) poser(poseRecolte(`b:${c.id}`, ou.shift()!, etabli), 2);
       apportes.forEach((q, i) => poser(poseRecolte(`a:${c.id}/${q.ressource}`, ou[i]!, { ...base, quoi: 'tas', type: q.ressource, graine: graineTexte(c.id + q.ressource) % 7, part: quantiteDuPalier(q.ressource, paliersDeTas(q.ressource, q.apporte)) }), 2.5));
     }
+    this.lireFamilles(etat, maisons, places, poser);
     for (const [id, o] of ouvrages) {
       const e = parIdentifiant(etat.exterieurs).get(id);
       if (e) places.set(`w:${id}`, { cle: cleOuvrage(o), zone: carre(e, 5) });
@@ -234,6 +243,13 @@ export class Vie {
       const h = m && (m.maisonId === null ? undefined : parIdentifiant(etat.maisons).get(m.maisonId));
       // Un feu change la clarté de toute sa maison ; ses blocs hors de l'écran seront refaits en y revenant.
       if (m) places.set(`f:${f.objetId}`, { cle: f.etat, zone: carre(h ?? m, h ? 12 : 3) });
+    }
+    // Leur feu, aux heures où quelqu'un s'en sert.
+    for (const f of foyersDesFamilles(etat)) {
+      if (!f.allume) eteints.set(f.id, 'garni');
+      const m = parIdentifiant(etat.meubles).get(f.id);
+      const h = m && m.maisonId !== null ? parIdentifiant(etat.maisons).get(m.maisonId) : undefined;
+      if (h) places.set(`f:${f.id}`, { cle: String(f.allume), zone: carre(h, 12) });
     }
     for (const c of collets(etat)) poser(poseRecolte(`r:collet/${c.id}`, c, { ...base, quoi: 'collet', type: c.prise ?? '', modele: ETATS_COLLET.indexOf(c.etat), graine: graineTexte(c.id) % 97 }), 1.2);
     const caravane = chargeDe(etat);
@@ -279,6 +295,7 @@ export class Vie {
         places.set(`u:${t.id}`, { cle: `${palier}${JSON.stringify(couche)}`, zone: { x0: b.x0 - 2.5, y0: b.y0 - 2.5, x1: b.x1 + 2.5, y1: b.y1 + 2.5 } });
       }
     }
+    this.lireLesMaisonsMalTenues(etat, toits, clotures, places, poser);
     const f = usee ? feuDeToit(etat) : null;
     const feu = f && { maisonId: f.maisonId, force: f.eteint ? 0 : Math.max(1, Math.round(f.force * 4)) / 4 };
     if (feu) places.set(`i:${feu.maisonId}`, { cle: String(feu.force), zone: carre(etat.maisons.find((m) => m.id === feu.maisonId)!, 16) });
@@ -290,6 +307,82 @@ export class Vie {
       places.set(`v:${e.id}`, { cle: JSON.stringify(l), zone: carre(e, 3) });
     }
     Object.assign(this, { ouvrages, feuilles: panneaux, toits, clotures, couches, feu, appuis, caravane, maisons, objets, abords, eteints, cleEteints: [...eteints].map(([id, e]) => id + e).join() });
+  }
+
+  /** Les maisons que les familles bâtissent, et ce qu'elles plantent sur leur terre : bornes, cordeau, toile, fanion. */
+  private lireFamilles(etat: EtatJeu, maisons: Map<string, MaisonEnChantier>, places: Map<string, { cle: string; zone: Boite }>, poser: (pose: Pose, r: number) => void): void {
+    const base = { modele: 0, angle: 0, echelle: 1, vers: 0, part: 0, fin: 0 };
+    for (const t of tentesDesFamilles(etat)) poser(poseRecolte(`f:${t.id}/toile`, t, { ...base, quoi: 'toile', type: '', graine: t.graine, angle: t.angle }), 2.5);
+    for (const z of etat.simulation?.familles?.village?.zones ?? []) {
+      poser(poseRecolte(`f:${z.id}/limite`, { x: z.x + z.l / 2, y: z.y + z.h / 2 }, { ...base, quoi: 'commune', type: `${z.l}x${z.h}`, graine: 1 }), Math.max(z.l, z.h) / 2 + 1);
+      [[z.x, z.y], [z.x + z.l, z.y], [z.x + z.l, z.y + z.h], [z.x, z.y + z.h]].forEach(([x, y], i) => poser(poseRecolte(`f:${z.id}/borne-${i}`, { x: x!, y: y! }, { ...base, quoi: 'borne', type: '#4f9a62', graine: i + 5 }), 0.8));
+    }
+    // Tes couleurs : un grand fanion devant ta maison, un petit à la porte de chacune des autres.
+    const c = etat.simulation?.lignee?.couleurs;
+    if (c) {
+      const prises = new Set(occupants(etat).flatMap((f) => f.terre?.maisonId ?? []));
+      const miennes = etat.maisons.filter((h) => !estDeFamille(h.id) && !prises.has(h.id) && estCouverte(etat, h));
+      const premiere = miennes.find((h) => h.id === etat.simulation!.lignee!.maisonId) ?? miennes[0];
+      for (const h of miennes) {
+        const porte = placerOuvertures(h).find((q) => q.ouverture.type === 'porte' && q.segment.type === 'exterieur');
+        if (!porte) continue;
+        const [co, si] = [Math.cos(h.angle), Math.sin(h.angle)];
+        const tourner = (q: { x: number; y: number }): { x: number; y: number } => ({ x: q.x * co - q.y * si, y: q.x * si + q.y * co });
+        const [k, normale] = [tourner(porte.centre), tourner(porte.segment.normale)];
+        const o = { centre: { x: h.x + k.x, y: h.y + k.y }, normale };
+        const grand = h === premiere;
+        const [d, e] = grand ? [1.25, 1.35] : [0.95, 0.75];
+        poser(poseRecolte(`f:mien/${h.id}/fanion`, { x: o.centre.x + o.normale.x * e - o.normale.y * d, y: o.centre.y + o.normale.y * e + o.normale.x * d - (grand ? 0.9 : 0.5) }, { ...base, quoi: 'fanion', type: `${TEINTES[c.a].teinte}|${TEINTES[c.b].teinte}|${c.dessin}|${grand ? 0.85 : 0.5}`, graine: 3 }), 2);
+      }
+    }
+    for (const p of planchesDeVente(etat)) poser(poseRecolte(`f:${p.id}/planche`, p, { ...base, quoi: 'planche', type: p.quoi, graine: p.graine, angle: p.angle }), 1);
+    for (const f of occupants(etat)) {
+      const p = f.terre?.parcelle;
+      if (!p) continue;
+      // Une terre laissée n'est plus à personne : ses bornes sont blanchies.
+      const teinte = f.membres.length ? COULEURS_FAMILLES[f.gouts.couleur].teinte : '#f3ead6';
+      const coins = [[p.x, p.y], [p.x + p.l, p.y], [p.x + p.l, p.y + p.h], [p.x, p.y + p.h]] as const;
+      coins.forEach(([x, y], i) => poser(poseRecolte(`f:${f.id}/borne-${i}`, { x, y }, { ...base, quoi: 'borne', type: teinte, graine: f.numero * 4 + i }), 0.8));
+      const plan = f.chantier && f.chantier.fait < f.chantier.maison ? etat.maisons.find((m) => m.id === f.maison!.id) : undefined;
+      // Une fois la clôture plantée, le cordeau ne sert plus.
+      const cloture = etat.traces.some((t) => t.id === f.traces?.[0]?.id);
+      if (!cloture) poser(poseRecolte(`f:${f.id}/cordeau`, { x: p.x + p.l / 2, y: p.y + p.h / 2 }, { ...base, quoi: 'cordeau', type: `${p.l}x${p.h}`, graine: f.numero }), Math.max(p.l, p.h) / 2 + 1);
+      const [entree, pancarte] = [f.chemins?.['entree']?.[0], f.exterieurs?.[0]];
+      if (f.membres.length && f.maison && entree && pancarte && (f.etape === 'installee' || (f.chantier && f.chantier.fait >= f.chantier.maison))) {
+        // Le fanion, de l'autre côté de l'entrée que la pancarte, un pas en dedans.
+        const [c, s] = [Math.cos(f.maison.angle), Math.sin(f.maison.angle)];
+        const k = (pancarte.x - entree.x) * c + (pancarte.y - entree.y) * s;
+        poser(poseRecolte(`f:${f.id}/fanion`, { x: pancarte.x - 2 * k * c + 0.5 * s, y: pancarte.y - 2 * k * s - 0.5 * c }, { ...base, quoi: 'fanion', type: f.gouts.couleur, graine: f.numero }), 2);
+      }
+      if (!plan) continue;
+      const { rang, part } = etapeDeLeurMaison(f);
+      const faite = (id: string): number => { const i = ETAPES_CHANTIER.findIndex((e) => e.id === id); return i < rang ? 1 : i > rang ? 0 : part; };
+      const phase = (nom: string): number => ETAPES_CHANTIER.reduce((s, e) => s + (e.phase === nom ? (e.part ?? 0) * faite(e.id) : 0), 0);
+      const dessin = { fondations: phase('fondations'), murs: phase('murs'), charpente: phase('charpente'), toit: phase('toit'), sols: phase('sols'), portes: faite('portes'), fenetres: faite('fenetres'), ouvertures: (faite('portes') + 2 * faite('fenetres')) / 3 };
+      const crans = Object.fromEntries(Object.entries(dessin).map(([k, v]) => [k, cranDe(v)])) as unknown as DessinChantier;
+      maisons.set(plan.id, { dessin: crans, couverte: toitFini(dessin) });
+      const r = Math.max(3, ...plan.pieces.flatMap((q) => q.contour.map((c) => Math.hypot(c.x, c.y)))) + 5;
+      places.set(`h:${plan.id}`, { cle: Object.values(crans).join(), zone: carre(plan, r) });
+    }
+  }
+
+  /** Leur toit fuit : il est vieux, et percé. Une maison laissée s'abîme tout au long de l'année, et le lierre la gagne. */
+  private lireLesMaisonsMalTenues(etat: EtatJeu, toits: Map<string, ToitUse>, clotures: Map<string, TraceAbimee>, places: Map<string, { cle: string; zone: Boite }>, poser: (pose: Pose, r: number) => void): void {
+    const s = etat.simulation?.familles;
+    const vieillir = (h: { id: string; x: number; y: number }, toit: ToitUse): void => { toits.set(h.id, toit); places.set(`t:${h.id}`, { cle: cleDuToit(toit), zone: carre(h, 11) }); };
+    for (const f of s?.familles ?? []) if (f.maison && f.compte && f.compte.toit >= TOIT.fuit) vieillir(f.maison, { palier: 'troue', trous: 1 });
+    for (const l of s?.laissees ?? []) {
+      const e = etatLaissee(l, etat.simulation!.pas);
+      if (l.terre.facon === 'maison') continue;
+      const use = e > 0.85 ? 0 : e > 0.6 ? 1 : e > 0.35 ? 2 : 3;
+      if (use) vieillir(l.maison, { palier: (['neuf', 'patine', 'vieilli', 'troue'] as const)[use]!, trous: use === 3 ? 3 : use === 2 ? 1 : 0 });
+      for (const t of l.traces) if (use) { clotures.set(t.id, { usure: USURES[use]!, couche: [] }); places.set(`u:${t.id}`, { cle: `${use}`, zone: carre(l.maison, 20) }); }
+      if (use < 2) continue;
+      const pts = l.maison.pieces.flatMap((p) => p.contour);
+      const [x0, y0, x1, y1] = [Math.min(...pts.map((p) => p.x)), Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.y))];
+      const [c, sn] = [Math.cos(l.maison.angle), Math.sin(l.maison.angle)];
+      poser(poseRecolte(`f:${l.id}/lierre`, { x: l.maison.x + x0 * c - y0 * sn, y: l.maison.y + x0 * sn + y0 * c }, { modele: 0, echelle: 1, vers: 0, fin: 0, angle: l.maison.angle, quoi: 'lierre', type: `${(x1 - x0).toFixed(2)}x${(y1 - y0).toFixed(2)}`, graine: l.numero ?? 1, part: use === 2 ? 0.6 : 1 }), 9);
+    }
   }
 
   private lireChamps(etat: EtatJeu, places: Map<string, { cle: string; zone: Boite }>): void {

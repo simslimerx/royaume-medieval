@@ -6,6 +6,7 @@ import type { Boite } from '../../rendu/formes';
 import { RAMASSAGE } from '../../simulation/donnees/travaux';
 import { creerArbreCouche, creerArbreEntame, creerBaiesDeBuisson, creerBaluchon, creerBranchesAuSol, creerCollet, creerFacon, creerHalteMarchand, creerHutte, creerPierresAuSol, creerRocherExploite, creerSouche, creerTasAuSol, creerTerreNue, ETATS_COLLET, type Facon } from '../../rendu/chantiers';
 import { essenceDe } from '../../rendu/chantiers/abattage';
+import { creerBorne, creerCordeau, creerFanion, creerLierre, creerLimiteCommune, creerPlanche, creerToile } from '../../rendu/familles';
 import { placer } from '../../rendu/volume';
 import { boiteChariot, objetsCaravane, piecesATerre } from './caravane-dessin';
 import { dessinerEntreeEffondree } from '../../rendu/terrain';
@@ -44,6 +45,19 @@ export function boiteRecolte(s: SujetRecolte): Boite {
     case 'eboulis': return carre(3.4 + 0.5 * k);
     case 'branches': return carre(couronneDe(s.type) * 1.2 + 0.6);
     case 'pierres': return carre(rocherDe(s).rayon * 1.12 + 0.65);
+    case 'borne': return carre(0.75);
+    case 'toile': return carre(2.5);
+    // Au plus juste : qui passe à côté du fanion n'est pas dessous, et ne coûte donc pas un morceau de carte à repeindre.
+    case 'fanion': return { x0: -0.75, y0: -0.45, x1: 0.75, y1: 1.55 };
+    case 'planche': return carre(0.85);
+    case 'commune': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
+    case 'lierre': {
+      const [l, h] = mesure(s.type);
+      const [c, sn] = [Math.cos(s.angle), Math.sin(s.angle)];
+      const pts = [[-0.8, -0.75], [l + 0.8, -0.75], [l + 0.8, h + 1.25], [-0.8, h + 1.25]].map(([a, b]) => ({ x: a! * c - b! * sn, y: a! * sn + b! * c }));
+      return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
+    }
+    case 'cordeau': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
   }
 }
@@ -57,6 +71,8 @@ function tailleOuvree(cle: string): [number, number] {
   const d = f?.mode === 'pose' ? f.rayon * 2 : 1;
   return [d, d];
 }
+/** « 12x10 » : la mesure d'une parcelle. */
+const mesure = (type: string): [number, number] => { const [l, h] = type.split('x').map(Number); return [l || 1, h || 1]; };
 const couronneDe = (type: string): number => {
   const f = ficheExterieur(type);
   return f?.mode === 'pose' ? f.rayon : 2;
@@ -96,6 +112,14 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     // Les ânes, qui bougent, sont peints à part (`aneDeCaravane`, `aneDuMarchand`).
     // `part` 1 : pas la place pour sa charrette, rien que la toile et les marchandises.
     case 'halte': return creerHalteMarchand(s.graine).slice(0, s.part ? 1 : 2);
+    // Une famille : ses bornes, son cordeau, sa toile, son fanion.
+    case 'borne': return creerBorne(s.graine, s.type);
+    case 'cordeau': return creerCordeau(...mesure(s.type));
+    case 'toile': return poser(creerToile(s.graine), s.angle);
+    case 'fanion': return creerFanion(s.type, s.graine);
+    case 'planche': return poser(creerPlanche(s.type, s.graine), s.angle);
+    case 'commune': return creerLimiteCommune(...mesure(s.type));
+    case 'lierre': return poser(creerLierre(...mesure(s.type), s.graine, s.part), s.angle, 1);
     case 'collet': return creerCollet(s.graine, { etat: ETATS_COLLET[s.modele], ...(s.type && { espece: s.type as 'lapin' }) });
     // `fin` : rien que le nuage, qui bouge ; les pierres sont une autre image, qui ne bouge pas. Reprise par l'herbe, il n'en reste rien à voir.
     case 'eboulis': return [{

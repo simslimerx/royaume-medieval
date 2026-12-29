@@ -51,6 +51,18 @@ const fil: Dessin = (t) => {
   pelote(-0.12, 0.1, 0.31, '#efe0bf', 2);
 };
 
+const lin: Dessin = (t) => {
+  // Une botte de tiges blondes, liée en son milieu ; les graines rondes au bout.
+  const c = '#cdb673';
+  for (let i = 0; i < (t.detail ? 11 : 6); i++) {
+    const k = (i / (t.detail ? 10 : 5)) * 2 - 1;
+    const tour = [{ x: -0.4, y: 0.24 + k * 0.17 }, { x: -0.02, y: 0.02 + k * 0.08 }, { x: 0.36, y: -0.2 + k * 0.21 }];
+    tige(t, tour, 0.052, i % 2 ? c : assombrir(c, 0.12), t.ep * 0.5);
+    forme(t, rond(0.36, -0.2 + k * 0.21, 0.052, 0.05, i), '#9a7440', { graine: i });
+  }
+  tige(t, ligne(-0.1, -0.09, -0.02, 0.02, 0.05, 0.13), 0.075, '#8a5f3a', t.ep * 0.7);
+};
+
 const contourPeau = (k = 1): Vec[] =>
   souple(-0.06, -0.38, 0, -0.43, 0.06, -0.38, 0.13, -0.27, 0.33, -0.36, 0.42, -0.27, 0.26, -0.12, 0.25, 0.08, 0.4, 0.26, 0.35, 0.37, 0.16, 0.26, 0.05, 0.31, 0.02, 0.45, -0.02, 0.45, -0.05, 0.31, -0.16, 0.26, -0.35, 0.37, -0.4, 0.26, -0.25, 0.08, -0.26, -0.12, -0.42, -0.27, -0.33, -0.36, -0.13, -0.27)
     .map((p) => ({ x: p.x * k, y: p.y * k }));
@@ -320,6 +332,6 @@ const cire: Dessin = (t) => {
 };
 
 export const BIENS = {
-  laine, fil, peaux, graines_plants: graines, teinture, plumes,
+  laine, fil, lin, peaux, graines_plants: graines, teinture, plumes,
   outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
 };

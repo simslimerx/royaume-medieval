@@ -4,6 +4,7 @@ import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { Affichage, Cible, CibleNature, EtatJeu, Marque, ZonePeinte } from '../contrat';
 import { seuilsVueLointaine } from '../moteur/camera';
+import { Familles } from './familles';
 import { AttenteToits } from './attenteToits';
 import { CameraJeu } from './camera';
 import { LIT_CARAVANE, PIECES } from '../../simulation/donnees/caravane';
@@ -25,7 +26,9 @@ import { RecolteMinerale } from './minerai';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
-import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait } from './lectures';
+import { MA_FAMILLE_BRANCHEE } from './ajouts';
+import { MaFamille } from './maFamille';
+import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -145,6 +148,8 @@ export class Session implements EcouteurGestes {
   /** Sur la carte : ce qu'on récolte, et la petite carte d'un arbre ou d'un rocher. */
   readonly recolte = new RecolteMinerale(this);
   /** L'étage que l'on regarde, dans un lieu qui en a plusieurs. */
+  readonly familles = new Familles(this);
+  readonly maFamille = new MaFamille(this);
   readonly etages = new RegardEtages(this, lieuMine);
   /** Agir : le petit menu qui paraît quand on tient le doigt sur une chose. */
   readonly roulette = new Roulette(this);
@@ -231,7 +236,8 @@ export class Session implements EcouteurGestes {
     if (r && this.appliquer(r, false)) this.avis('Chantier abandonné.');
   }
   /** Une question avant ce qui ne s'annule pas ; posée par la page. */
-  confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
+  annoncer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_titre, _texte, _oui, suite) => suite();
+    confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
   /** La carte « Ce que je fais » du personnage est ouverte. */
   fileOuverte = false;
   /** La loupe d'un tiroir de Construire est ouverte : son champ remplace les onglets. */
@@ -306,6 +312,7 @@ export class Session implements EcouteurGestes {
     this.camera = new CameraJeu(partie.etat.terrain, () => boiteTerrain(partie.etat));
     this.connus = new Set(partie.neuve ? [] : lieuxDecouverts(partie.etat).map((l) => l.id));
     this.promeneur = new Promeneur(this);
+    partie.permis = (avant, apres) => this.permis(avant, apres);
     this.guetter();
     partie.ecouter(() => {
       this.guetter();
@@ -391,6 +398,10 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     this.finirEcriture(true);
     this.arreterGeste();
+    this.familles.annulerTrace();
+    this.familles.fermer();
+    this.maFamille.fermer();
+    this.familles.lacher();
     this.entrerDans(o);
     this.dictee.oublier();
     this.solChoisi = null;
@@ -663,6 +674,7 @@ export class Session implements EcouteurGestes {
       this.vibrer(22);
       return false;
     }
+    if (!this.permis(avant, r.etat)) return false;
     this.partie.noterAchat(r.etat);
     this.partie.valider(r.etat);
     // Des murs libres n'ont pas de cible dans le contrat : le modèle rend leur identifiant.
@@ -726,14 +738,28 @@ export class Session implements EcouteurGestes {
       return void this.version++;
     }
     if (enChaine(this.main) && this.trace.annuler()) return void this.version++;
+    const avant = this.partie.etat;
     this.partie.annuler();
+    // Ce qui reviendrait est maintenant chez une famille : on ne le remet pas.
+    if (!this.permis(avant, this.partie.etat)) this.partie.refaire();
+  }
+  /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
+  permis(avant: EtatJeu, apres: EtatJeu): boolean {
+    const refus = empieteChezEux(avant, apres) ?? toucheAuGage(avant, apres);
+    if (!refus) return true;
+    this.avis(refus, 'limite', true);
+    this.vibrer(22);
+    return false;
   }
   refaire(): void {
     this.finirEcriture(false);
     this.arreterGeste();
     this.nouvelleAction();
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
-    if (this.peutRefaire) this.partie.refaire();
+    if (!this.peutRefaire) return;
+    const avant = this.partie.etat;
+    this.partie.refaire();
+    if (!this.permis(avant, this.partie.etat)) this.partie.annuler();
   }
 
   private dejaDit = '';
@@ -764,6 +790,8 @@ export class Session implements EcouteurGestes {
     this.version++;
     // Pendant l'écriture, la carte ne sert qu'à valider.
     if (this.ecriture) return this.finirEcriture(true);
+    this.familles.lacher();
+    if (this.familles.trace) return this.familles.toucher(ecran);
     if (this.main) {
       if (toucherAvec(this, this.main, ecran)) return;
       this.main = null;
@@ -775,6 +803,17 @@ export class Session implements EcouteurGestes {
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
     if (this.visite && this.toucherEtage(p)) return;
+    if (this.visite && !this.dictee.qui) {
+      // Quelqu'un d'une famille, ou sa terre : sa petite carte. À côté, elle se referme, et rien d'autre.
+      const invite = this.tiroir || !MA_FAMILLE_BRANCHEE ? null : this.maFamille.sous(p);
+      if (invite) return this.maFamille.ouvrir(invite);
+      const f = this.tiroir ? null : this.familles.sous(p);
+      if (f) return this.familles.ouvrir(f);
+      if (this.familles.carte) return this.familles.fermer();
+      if (this.maFamille.carte !== null) return this.maFamille.fermer();
+      const chezEux = this.tiroir ? null : this.familles.maisonSous(p);
+      if (chezEux) return this.basculerToitDe(chezEux);
+    }
     if (double && this.outil !== 'terrain') {
       const [c] = quoiSous(this.partie.etat, p, { tolerance: this.camera.metres(22) });
       if (!c && !this.choseEn(p) && !this.natureEn(p) && !this.aRecolter(p, ecran)) {
@@ -965,7 +1004,9 @@ export class Session implements EcouteurGestes {
       this.doigt = depart;
       return;
     }
-    if (this.dictee.zone) this.geste = this.dictee.geste(depart);
+    this.familles.lacher();
+    if (this.familles.trace) this.geste = this.familles.saisir(depart, p);
+    else if (this.dictee.zone) this.geste = this.dictee.geste(depart);
     else if (this.roulette.ouverte) {
       // Le même doigt la fait défiler ; un autre, à côté, la referme et bouge la carte.
       if (long && this.roulette.tenue) this.geste = this.roulette.geste(depart);
@@ -1124,12 +1165,24 @@ export class Session implements EcouteurGestes {
 
   /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
   get peutRevenir(): boolean {
-    return this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
+    return !!this.familles.trace || !!this.familles.carte || this.maFamille.carte !== null || this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
   }
   /** Le bouton Retour, Échap et le retour du téléphone : un cran en arrière. Faux s'il n'y a rien à quitter. */
   revenir(): boolean {
     if (!this.peutRevenir) return false;
     this.nouvelleAction();
+    if (this.familles.trace) {
+      this.familles.annulerTrace();
+      return true;
+    }
+    if (this.familles.carte) {
+      this.familles.fermer();
+      return true;
+    }
+    if (this.maFamille.carte !== null) {
+      this.maFamille.fermer();
+      return true;
+    }
     if (this.roulette.ouverte) {
       this.roulette.fermer();
       return true;
@@ -1230,6 +1283,8 @@ export class Session implements EcouteurGestes {
     this.guetter();
     this.promeneur.suivre(dt);
     this.recolte.suivre(dt);
+    this.familles.avancer(dt);
+    if (MA_FAMILLE_BRANCHEE) this.maFamille.avancer(dt);
     this.dictee.suivre();
     this.roulette.suivre(dt);
     this.camera.avancer(dt);
@@ -1275,7 +1330,8 @@ export class Session implements EcouteurGestes {
     const halle = (id: string): boolean => this.outil === 'jardin' && nombreHalles(etat, id) > 0 && nombreHalles(etat, id) === nombrePieces(etat, id);
     return etat.maisons.map((x) => x.id).filter((id) => (dedans || halle(id) ? !this.toitsFermes.has(id) : this.toits.has(id)))
       // Un poulailler s'ouvre aussi, quand on le demande.
-      .concat(this.toits.size ? etat.exterieurs.filter((x) => x.type === 'poulailler' && this.toits.has(x.id)).map((x) => x.id) : []);
+      .concat(this.toits.size ? etat.exterieurs.filter((x) => x.type === 'poulailler' && this.toits.has(x.id)).map((x) => x.id) : [])
+      .concat(this.toits.size ? maisonsDesFamilles(etat).map((x) => x.id).filter((id) => this.toits.has(id)) : []);
   }
 
   /** Place prise par les barres et le tiroir : les bulles de pancarte restent à côté. */
@@ -1358,7 +1414,7 @@ export class Session implements EcouteurGestes {
     }
     const nature = !cible && this.nature && contourNature(etat, this.nature);
     if (nature) res.push({ style: 'selection', points: this.rebondi(nature.points), ferme: true });
-    res.push(...this.dictee.marques());
+    res.push(...this.dictee.marques(), ...this.familles.marques());
     for (const points of this.recolte.contours()) res.push({ style: 'selection', points, ferme: true });
     if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     res.push(...this.guides.marques);

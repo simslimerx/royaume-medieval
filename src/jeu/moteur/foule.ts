@@ -99,6 +99,8 @@ interface Vu {
   zone: Boite;
   /** Rien ne passe devant lui et aucune ombre ne le touche : on le pose tel quel sur l'écran, sans repeindre ce qui l'entoure. */
   direct: boolean;
+  /** Quand il a été placé (ms). */
+  le?: number;
   ombre: number;
   /** Hauteur de l'ombre en plus de la sienne (m). */
   chute: number;
@@ -121,6 +123,8 @@ const agrandiLit = (lit: Lit | undefined): number => (lit ? Math.max(1, Math.hyp
 const COTES = [1024, 2048] as const;
 /** Au-delà de ce nombre à l'écran, chacun a moins d'attitudes : l'image tourne davantage entre deux directions peintes. */
 const MONDE = 5;
+/** Une foule : à partir de tant de gens à l'écran, ceux qu'il faut repeindre entre deux couches (sous un toit, un arbre) avancent par petits pas de tant de millisecondes. */
+const FOULE = { gens: 30, pas: 90 } as const;
 /** Temps de peinture accordé par image quand il y a du monde (ms). */
 const BUDGET = 2;
 /** Poses de travail : le geste est ample, il lui faut deux fois plus d'images qu'à qui attend. */
@@ -168,6 +172,8 @@ export class Foule {
   private cote: number = COTES[0];
   private debut = 0;
   private nombreux = false;
+  /** Beaucoup de monde à l’écran : voir `FOULE`. */
+  dense = false;
   anime = false;
   /** Quelqu'un travaille à l'écran : son geste se suit de plus près. */
   travaille = false;
@@ -219,6 +225,8 @@ export class Foule {
     // Un peu d'élan dans les deux sens : on ne change pas d'allure à chaque passant.
     const n = gens.reduce((s, g) => s + Number(g.x > zone.x0 - 2 && g.x < zone.x1 + 2 && g.y > zone.y0 - 2 && g.y < zone.y1 + 2), 0);
     this.nombreux = n > (this.nombreux ? MONDE - 2 : MONDE);
+    this.dense = n > FOULE.gens - (this.dense ? 6 : 0);
+    const avants = new Map(this.vus.map((v) => [v.id, v]));
     this.debut = performance.now();
     this.preparer(echelle * ratio * (this.nombreux ? 0.8 : 1), this.nombreux || figures.length > 0);
     const vus: Vu[] = [];
@@ -242,7 +250,7 @@ export class Foule {
       }
       vus.push({ id: q.id, x: q.x, y: q.y, angle: q.angle - attitude.angle, attitude, k: 1, chute: 0, aura: null, interieur: false, couvert: 0, point: 0, zone: boite, direct: !!q.ombre, ombre: 0, couche: false, hauts: q.hauts, figure: { demi: q.demi, n: casesDe(q), ...(q.ombre && { ombre: [q.ombre[0] * ras, q.ombre[1] * ras] as const }) } });
       empreinte += `${q.id}:${attitude.case};`;
-      const avant = this.vus.find((v) => v.id === q.id);
+      const avant = avants.get(q.id);
       if (avant && Math.hypot(avant.x - q.x, avant.y - q.y) * echelle > 0.05) this.marche = true;
       if (!avant) this.anime = true;
     }
@@ -258,6 +266,15 @@ export class Foule {
       const boite = { x0: g.x - r + Math.min(0, sx), y0: g.y - r + Math.min(0, sy), x1: g.x + r + Math.max(0, sx), y1: g.y + r + Math.max(0, sy) };
       if (!seTouchent(boite, zone) || cache(g)) continue;
       const angle = g.dessin.angle ?? 0;
+      const vuAvant = avants.get(g.id);
+      if (this.dense && vuAvant?.le !== undefined && !vuAvant.direct && !g.personne.joueur && this.debut - vuAvant.le < FOULE.pas && seTouchent(vuAvant.zone, zone)) {
+        // Chacun son tour : il garde sa place un instant, et son morceau de carte avec lui.
+        this.montrer(vuAvant.attitude);
+        vus.push(vuAvant);
+        empreinte += `${g.id}:${vuAvant.attitude.case}:${Math.round(vuAvant.couvert * 8)};`;
+        if (vuAvant.x !== g.x || vuAvant.y !== g.y) this.marche = true;
+        continue;
+      }
       const attitude = this.attitude(g, angle, () => (this.nombreux ? performance.now() - this.debut < BUDGET : neuves++ < NEUVES));
       if (!attitude) {
         // Trop d'attitudes neuves à la fois : elle paraîtra à l'image suivante.
@@ -272,7 +289,8 @@ export class Foule {
       vus.push({ id: g.id, x: g.x, y: g.y, angle: angle - attitude.angle, attitude, k: kCorps * kLit * (g.grandeur ?? 1), couche: !!g.lit, ...(g.dessin.pose === 'dormir' && { hauts: AU_SOL }), chute: g.chute ?? 0, aura, interieur: g.lieu !== 'dehors', couvert: g.personne.joueur && g.lieu === 'dehors' ? (g.abri !== undefined || g.dessous ? 1 : couverture(g)) : 0, point, zone: boite, ...this.ombrager(g, g.perche && !point ? 0 : g.personne.joueur || g.lieu !== 'dehors' || g.abri !== undefined || g.lit || g.dessous ? -1 : seul(g)) });
       this.rayonPoint = POINT.rayon / echelle;
       empreinte += `${g.id}:${attitude.case}:${Math.round(vus[vus.length - 1]!.couvert * 8)};`;
-      const avant = this.vus.find((v) => v.id === g.id);
+      vus[vus.length - 1]!.le = this.debut;
+      const avant = avants.get(g.id);
       if (avant && Math.hypot(avant.x - g.x, avant.y - g.y) * echelle > 0.05) this.marche = true;
       if (!avant) this.anime = true;
       if (GESTES.has(g.dessin.pose ?? '')) this.travaille = true;

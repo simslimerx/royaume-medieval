@@ -19,6 +19,10 @@ export interface Personne {
   readonly joueur?: boolean;
   /** Ne tient compte que du niveau de richesse, pas du costume du rôle : c'est la même personne qui s'enrichit. */
   readonly civil?: boolean;
+  /** Un liseré aux couleurs de la maison, en « #rrvvbb ». */
+  readonly lisere?: string;
+  /** Le jour de ses noces : une couronne de fleurs. */
+  readonly noces?: boolean;
 }
 
 export type Coupe = 'court' | 'mi-long' | 'long' | 'tresse' | 'chignon' | 'degarni' | 'chauve' | 'tonsure';
@@ -32,6 +36,8 @@ export interface Apparence {
   tete: number;
   voute: boolean;
   enfant: boolean;
+  nourrisson: boolean;
+  noces: boolean;
   niveau: number;
   peau: Teinte;
   cheveux: Teinte;
@@ -112,23 +118,29 @@ export function creerApparence(p: Personne): Apparence {
   const sexe = p.sexe ?? (p.joueur && NOUVEAUX_ROLES.has(p.role) ? 'homme' : f.sexe) ?? (tireSexe < 0.5 ? 'femme' : 'homme');
   const age = p.age ?? f.age ?? (tireAge > 0.88 ? 'vieillard' : 'adulte');
   const femme = sexe === 'femme';
-  const enfant = age === 'enfant';
+  const petit = age === 'petit';
+  const enfant = age === 'enfant' || petit || age === 'nourrisson';
   const vieux = age === 'vieillard';
+  /** Un adulte plus fin, un peu plus petit, sans barbe (planche 5). */
+  const ado = age === 'adolescent';
   const tonsure = p.role === 'moine' || p.role === 'pretre';
 
   const grandeur = corps.suivant();
   const largeur = corps.suivant();
   const costaud = ['forgeron', 'marechal_ferrant', 'armurier', 'bucheron', 'carrier', 'boucher', 'tonnelier', 'chevalier'].includes(p.role) ? 0.07 : 0;
   const teintPeau = varier(corps.choix(PEAUX), corps, 0.05);
-  const teintCheveux = varier(corps.choix(vieux ? GRIS : CHEVEUX), corps, 0.08);
+  const teintDAvant = varier(corps.choix(vieux ? GRIS : CHEVEUX), corps, 0.08);
+  // La cinquantaine : la même couleur, passée.
+  const teintCheveux = age === 'grisonnant' ? melanger(teintDAvant, '#c9c3b8', 0.5) : teintDAvant;
   const [h1, h2, h3] = [corps.suivant(), corps.suivant(), corps.suivant()];
   const parmi = <T>(liste: readonly T[], h: number): T => liste[Math.floor(h * liste.length)]!;
   const coupe: Coupe = tonsure ? 'tonsure'
+    : ado ? (femme ? 'tresse' : 'mi-long')
     : femme ? parmi(enfant ? ['tresse', 'long', 'chignon'] : ['long', 'tresse', 'tresse', 'chignon', 'long'], h1)
     : enfant ? parmi(['court', 'mi-long'], h1)
     : vieux ? parmi(['degarni', 'chauve', 'degarni', 'mi-long'], h1)
     : parmi(['court', 'court', 'mi-long', 'mi-long', 'degarni', 'chauve'], h1);
-  const barbe = femme || enfant || tonsure || p.joueur ? 0 : vieux ? (h2 < 0.75 ? 2 : 1) : h2 < 0.5 ? (h3 < 0.3 ? 2 : 1) : 0;
+  const barbe = femme || enfant || ado || tonsure || p.joueur ? 0 : vieux ? (h2 < 0.75 ? 2 : 1) : h2 < 0.5 ? (h3 < 0.3 ? 2 : 1) : 0;
 
   // Couleurs du rôle, nuancées par la graine ; sinon l'étoffe que permet la richesse.
   const du = (c: string | undefined): Teinte | null => (c && costume ? teinte(varier(c, habit, 0.055)) : null);
@@ -136,7 +148,7 @@ export function creerApparence(p: Personne): Apparence {
   const second = n >= 5 ? varier(habit.choix(['#d8c491', '#a8432f', '#33557e', '#c58f35']), habit, 0.05) : etoffe(Math.max(1, n - 1), habit);
   const chausses = varier(habit.choix(n >= 4 ? ['#5b4a44', '#6d5138', '#3f4658', '#7b3a34'] : ['#7c674d', '#6a5540', '#87745a', '#5f5a55']), habit, 0.09);
   const tireCoiffe = habit.suivant();
-  const ordinaire: Coiffe = enfant ? 'aucune'
+  const ordinaire: Coiffe = enfant || ado ? 'aucune'
     : femme ? (n >= 9 ? 'couronne' : n >= 7 ? 'touret' : n >= 5 ? 'voile' : parmi(n >= 3 ? (['coiffe', 'fichu', 'coiffe', 'aucune'] as const) : (['fichu', 'fichu', 'coiffe', 'aucune'] as const), (tireCoiffe + n * 0.27) % 1))
     : n >= 9 ? 'couronne' : n >= 7 ? 'beret' : n >= 5 ? 'chaperon' : n >= 4 ? 'feutre' : n >= 2 ? 'bonnet' : 'aucune';
   const coiffe = (costume ? f.coiffe : undefined) ?? ordinaire;
@@ -149,11 +161,13 @@ export function creerApparence(p: Personne): Apparence {
   const a: Apparence = {
     role: p.role,
     graine: p.graine,
-    taille: (enfant ? 0.66 + 0.12 * grandeur : femme ? 0.91 + 0.07 * grandeur : 0.97 + 0.08 * grandeur) * (vieux ? 0.95 : 1),
-    carrure: (femme ? 0.86 + 0.1 * largeur : 0.95 + 0.14 * largeur) + costaud - (vieux ? 0.04 : 0),
-    tete: enfant ? 1.2 : 1,
+    taille: ado ? 0.82 + 0.06 * grandeur : (petit ? 0.5 + 0.06 * grandeur : enfant ? 0.66 + 0.12 * grandeur : femme ? 0.91 + 0.07 * grandeur : 0.97 + 0.08 * grandeur) * (vieux ? 0.95 : 1),
+    carrure: ado ? 0.86 : (femme ? 0.86 + 0.1 * largeur : 0.95 + 0.14 * largeur) + costaud - (vieux ? 0.04 : 0),
+    tete: petit ? 1.32 : enfant ? 1.2 : ado ? 1.08 : 1,
     voute: vieux,
     enfant,
+    nourrisson: age === 'nourrisson',
+    noces: !!p.noces,
     niveau: n,
     peau: teinte(teintPeau, 0.85),
     cheveux: teinte(teintCheveux, 1.15),
@@ -186,6 +200,12 @@ export function creerApparence(p: Personne): Apparence {
     manteau: teinte(melanger((costume && f.haut) || haut, varier(habit.choix(['#6f5a49', '#7d6a55', '#5f5f6a', '#77503a']), habit, 0.08), marques.has('livree') || n >= 6 ? 0.12 : 0.5)),
     coiffeHiver: 'capuchon',
   };
+  if (p.lisere) a.galon = teinte(p.lisere, 0.8);
+  if (p.noces) {
+    // Les habits du jour : la robe claire et le voile, ou le pourpoint bleu à galon d'or (planche 5).
+    Object.assign(a, { haut: femme ? M.farine : teinte('#2d5490'), second: M.or, tablier: null, gilet: null, cape: null, capuche: null, fourrure: null, pieces: [], galon: M.or, objets: [], marques: new Set<Marque>(), souliers: M.cuirNoir });
+    if (!p.joueur) { a.coiffe = femme ? 'voile' : 'aucune'; a.coiffeT = M.farine; }
+  }
   if (p.joueur) {
     // Une coiffe par niveau de richesse, et toujours du rouge : le ruban, l'étoffe ou la plume, plus le foulard.
     const [coiffe, coiffeT, plumet] = COIFFES_JOUEUR[n - 1]!;
@@ -209,4 +229,20 @@ export function habitant(graine: number): Personne {
   if (h < 0.15) return { graine, role: 'enfant', niveau: a.entier(1, 4) };
   if (h < 0.42) return { graine, role: a.choix(['paysan', 'paysanne', 'vieillard', 'servante'] as const), niveau: a.entier(1, 4), civil: true };
   return { graine, role: a.choix(IDS_ROLES.filter((r) => r !== 'seigneur' && r !== 'enfant' && !NOUVEAUX_ROLES.has(r))) };
+}
+
+/** Sa peau et ses cheveux, par rang dans les tables : les mêmes tirages que `creerApparence`. */
+function traits(graine: number): readonly [peau: string, cheveux: string] {
+  const corps = creerAlea(graine * 3 + 1);
+  for (let i = 0; i < 4; i++) corps.suivant();
+  const peau = corps.choix(PEAUX);
+  corps.suivant();
+  corps.suivant();
+  return [peau, corps.choix(CHEVEUX)];
+}
+/** Une graine de visage qui a la peau de l'un et les cheveux de l'autre : l'enfant leur ressemble. */
+export function graineRessemblante(peauDe: number, cheveuxDe: number, depart: number): number {
+  const [peau, cheveux] = [traits(peauDe)[0], traits(cheveuxDe)[1]];
+  for (let k = 0; k < 2000; k++) { const t = traits(depart + k); if (t[0] === peau && t[1] === cheveux) return depart + k; }
+  return depart;
 }

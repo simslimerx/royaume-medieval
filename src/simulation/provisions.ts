@@ -1,3 +1,4 @@
+import { bouchesDesPetits } from './ages';
 import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
 import type { EtatJeu } from '../jeu/contrat';
@@ -41,7 +42,7 @@ const feuBati = memoire<boolean>();
 const recoltesVues = memoireDe<Parcelle, number>();
 const delaiVu = memoire<number>();
 export function provisions(m: Pick<Monde, 'etat' | 'sim' | 'jour'>): Provisions {
-  const n = Math.max(1, m.sim.personnes.filter((p) => p.statut !== 'libre').length);
+  const n = Math.max(1, m.sim.personnes.filter((p) => p.statut !== 'libre').length + bouchesDesPetits(m.sim));
   const etat = { ...m.etat, simulation: m.sim } as EtatJeu;
   // Un foyer commandé cuira ce blé d'ici là.
   const conteneurs = conteneursDe(m.etat);

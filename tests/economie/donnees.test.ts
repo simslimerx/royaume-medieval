@@ -37,20 +37,20 @@ const recettes: [string, Recette][] = [
 
 describe('les ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(78);
+    expect(ressources).toHaveLength(79);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
       'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'gres', 'calcaire', 'teinture', 'plumes', 'oeufs', 'sel',
       // Chapitre 4 : ce que donne un coup de pioche, et ce que donne la meule.
       'minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon_bois',
       // Chapitre 5 : leur place est prête.
-      'fil', 'fourrures',
+      'fil', 'lin', 'fourrures',
     ]);
     expect(groupe('importee')).toEqual(['bois_precieux']);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux', 'bronze', 'acier']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
     expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 46, importee: 1, construction: 10, nourriture: 9, bien: 12 });
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 47, importee: 1, construction: 10, nourriture: 9, bien: 12 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -81,8 +81,8 @@ describe('les ressources', () => {
 
   it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
-    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil'];
-    // Le fil se vend en attendant le métier à tisser (chapitre 5, partie A).
+    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil', 'lin'];
+    // Le fil se vend ; le lin à filer se tisse au métier, dont la recette a sa table à part (chapitre 5, partie A).
     expect(ressources.filter((r) => !r.attend && !utiles.has(r.id) && !finales.includes(r.id)).map((r) => r.id)).toEqual([]);
     // Les fourrures attendent la chasse du chapitre 5. Les dix du chapitre 4 iront aux fours, dont les recettes ont leur table à part : aucune autre n'a le droit d'attendre.
     expect(ressources.filter((r) => r.attend).map((r) => r.id)).toEqual(['minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon_bois', 'fourrures']);
@@ -91,7 +91,7 @@ describe('les ressources', () => {
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(78);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(79);
   });
 });
 
@@ -105,7 +105,7 @@ describe('les métiers', () => {
     expect(Object.values(METIERS).filter((m) => !utiles.has(m.id as never) && !Object.hasOwn(AIDES, m.id) && !m.attend).map((m) => m.id)).toEqual([]);
     // Jamais les deux : un métier grisé n'a pas d'ouvrage du tout.
     for (const m of Object.values(METIERS)) if (m.attend !== undefined) expect([m.attend.length > 3, utiles.has(m.id as never), Object.hasOwn(AIDES, m.id)], m.id).toEqual([true, false, false]);
-    expect([Object.keys(METIERS).length, Object.keys(AIDES).length, Object.values(METIERS).filter((m) => m.attend).length]).toEqual([71, 24, 15]);
+    expect([Object.keys(METIERS).length, Object.keys(AIDES).length, Object.values(METIERS).filter((m) => m.attend).length]).toEqual([71, 27, 12]);
     // Un métier nouveau n'est jamais celui d'une recette d'avant : les prix ne bougent pas.
     for (const [id, r] of recettes) expect(Object.hasOwn(AIDES, r.metier), id).toBe(false);
     expect(new Set(Object.values(METIERS).map((m) => m.nom)).size).toBe(71);

@@ -222,7 +222,7 @@ export class Recolte {
   private autreSous(p: Vec): ReturnType<typeof gens>[number] | undefined {
     const ouverts = this.s.toitsOuverts();
     const pres = (g: Vec): number => Math.hypot(g.x - p.x, g.y - p.y);
-    return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
+    return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !g.famille && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
   }
   /** Ce qui a une petite carte à cet endroit, ou null. */
   sous(p: Vec, portee: number): CibleAgir | null {
@@ -393,6 +393,7 @@ export class Recolte {
       this.s.ouvrir(null);
     }
     else if (l.geste === 'battant' && c0 && 'battantId' in c0) this.s.basculerPorte(c0.battantId);
+    else if (l.geste === 'rencontre' && c0 && 'personneId' in c0) this.s.maFamille.ouvrir(c0.personneId);
     else if (l.geste === 'barrer' && c0 && 'battantId' in c0) this.s.barrer(c0.battantId);
     else if (l.geste === 'abandonner' && c0) this.s.abandonner(c0);
     else if (l.geste === 'question') this.s.confirmer('Enlever ce champ ?', 'Ce qui y pousse est perdu, et cela ne s’annule pas.', 'Enlever', () => { if (l.ordre) this.appliquer(l.ordre(this.etat)); });
@@ -655,7 +656,16 @@ export class Recolte {
     this.montrerLaPire(liste);
     const { grave } = this;
     const v = liste.find((a) => a.personneId && a.ou && (a.id === 'marchand' || a.id.startsWith('journalier:')) && !this.recus.has(a.personneId));
-    if (v?.personneId !== this.visiteur?.personneId) {
+    // Une famille attend une réponse : elle passe devant un journalier, et reste annoncée tant qu'on ne lui a pas répondu.
+    const f = liste.find((a) => a.familleId && a.ou && /^famille(_aide|_bras)?:/.test(a.id));
+    // Une question de ma famille : un prénom, un métier, la lettre d'un parti. Elle mène à sa page.
+    const q = f ? undefined : liste.find((a) => a.maFamille && /^(nommer|metier|parti|invite|fin|age|adieu):/.test(a.id));
+    if (q) {
+      const cle = `ma-famille/${q.id}`;
+      if (this.visiteur?.personneId !== cle) { this.visiteur = { personneId: cle, ou: { x: 0, y: 0 }, texte: q.phrase.replace(/ Réponds dans .*/, '').replace(/ : .*/, '') }; s.version++; }
+    } else if (f) {
+      if (this.visiteur?.personneId !== f.familleId) { this.visiteur = { personneId: f.familleId!, ou: f.ou!, texte: f.id.startsWith('famille_aide:') ? f.phrase.replace(/ n’ont .*/, ' te demandent de l’aide') : f.id.startsWith('famille_bras:') ? f.phrase.replace(/ ont trop .*/, ' voudraient un de tes ouvriers') : f.phrase.replace(/ : .*/, '') }; s.version++; }
+    } else if (v?.personneId !== this.visiteur?.personneId) {
       this.visiteur = v ? { personneId: v.personneId!, ou: v.ou!, texte: v.id === 'marchand' ? 'Le marchand est là' : `${gens(etat).find((g) => g.id === v.personneId)?.nom} cherche du travail` } : null;
       s.version++;
     }
@@ -664,7 +674,7 @@ export class Recolte {
     const parle = avisJoueur(etat)?.phrase === RAISONS_PROMENADE.enferme;
     // Le nombre de jours change : c'est la cause qui compte. Un travail arrêté, lui, se reconnaît à sa phrase.
     const cle = (a: Alerte): string => (a.id.startsWith('travail:') ? a.phrase : a.id);
-    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
+    const a = liste.find((x) => (x.niveau !== 'info' || x.id === 'repit' || x.id === 'familles' || x.id.startsWith('famille_') || x.id === 'ressemer' || x.id === 'caravane' || x.id === 'poser_lit' || ['secheresse', 'collet', 'premier_outil', 'tempete', 'lecon', 'roche'].includes(x.id) || /^(foin|bete|malade|betes_\w+|oeufs|laine|lait|foin_haut):/.test(x.id) || x.id.startsWith('depart:') || (x.id === 'marchand' && !x.personneId)) && x.id !== grave?.id && !this.ecartees.a(x.id) && x.id !== this.offre?.cle && !x.id.startsWith('ordre:') && !(parle && x.id.startsWith('enferme:')) && this.heure - (this.dites.get(cle(x)) ?? -Infinity) > (/saison/.test(x.phrase) ? Infinity : REDIRE));
     if (a) {
       this.dites.set(cle(a), this.heure);
       return s.avis(a.phrase, 'info', true);

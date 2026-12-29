@@ -54,6 +54,7 @@ export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: 
   });
 const aMoi = (m: Monde, id: string): Personne | { raison: string } => {
   const p = m.sim.personnes.find((x) => x.id === id);
+  if (p?.parente) return { raison: `${p.nom} est de ta famille : ni salaire, ni renvoi.` };
   return p?.statut === 'solde' && p.contrat ? p : { raison: 'Cette personne ne travaille pas pour toi.' };
 };
 /** Change son salaire à partir de demain. */

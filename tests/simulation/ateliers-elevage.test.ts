@@ -310,7 +310,7 @@ describe('la sauvegarde', () => {
     expect(el(relue(JSON.stringify(b))).ruches).toEqual([{ id: 'x', depuis: 0 }]);
   });
   it('les clés des recettes ne changent plus', () => {
-    expect(IDS_RECETTES_FOUR.slice(-5)).toEqual([...NEUVES]);
+    expect(IDS_RECETTES_FOUR.slice(16, 21)).toEqual([...NEUVES]);
     expect(RESSOURCES.fil.attend).toBeUndefined();
   });
 });

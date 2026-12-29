@@ -227,3 +227,47 @@ export const fumerChamp = sure('fumerChamp', S.fumerChamp, REFUS);
 export const creerPre = sure('creerPre', S.creerPre, REFUS);
 export const supprimerPre = sure('supprimerPre', S.supprimerPre, REFUS);
 export const prioriserPre = sure('prioriserPre', S.prioriserPre, REFUS);
+
+// Les familles.
+export const lireFamilles = sure('lireFamilles', S.lireFamilles, null);
+export const trierParcelle = sure('trierParcelle', S.trierParcelle, null);
+export const maisonsVides = sure('maisonsVides', S.maisonsVides, []);
+export const maisonsDesFamilles = sure('maisonsDesFamilles', S.maisonsDesFamilles, []);
+export const familleEn = sure('familleEn', S.familleEn, null);
+export const laisseeEn = sure('laisseeEn', S.laisseeEn, null);
+export const lireLaissees = sure('lireLaissees', S.lireLaissees, []);
+export const lireCommuns = sure('lireCommuns', S.lireCommuns, null);
+export const lireImpots = sure('lireImpots', S.lireImpots, null);
+export const lireEstime = sure('lireEstime', S.lireEstime, null);
+export const venteMaison = sure('venteMaison', S.venteMaison, null);
+export const essayerImpots = sure('essayerImpots', S.essayerImpots, { parAn: 0, lignes: {}, poids: 0, jugement: 'libre', partiraient: 0, premiere: null, estime: 0 });
+export const trierZone = sure('trierZone', S.trierZone, { zone: { x: 0, y: 0, l: 1, h: 1 }, surface: 1, lieux: [], raison: 'Cet endroit ne se lit pas.' });
+export const reglerImpots = sure('reglerImpots', S.reglerImpots, REFUS);
+export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
+export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
+export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
+export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
+/** La roue du moulin se tourne vers l'eau. */
+export const versLEau = sure('versLEau', S.versLEau, null);
+/** Emprunter, prêter (page Royaume, Argent, Prêts). */
+export const [emprunter, rendrePret, prolongerPret, repondreEmprunt, effacerDette] = [sure('emprunter', S.emprunter, REFUS), sure('rendrePret', S.rendrePret, REFUS), sure('prolongerPret', S.prolongerPret, REFUS), sure('repondreEmprunt', S.repondreEmprunt, REFUS), sure('effacerDette', S.effacerDette, REFUS)];
+export const lirePrets = sure('lirePrets', S.lirePrets, null);
+export const devisPret = sure('devisPret', S.devisPret, null);
+export const toucheAuGage = sure('toucheAuGage', S.toucheAuGage, null);
+export type { IdPreteur, VueGage, VuePret, VuePrets } from '../../simulation';
+export const [acheterAuVillage, commanderMeuble, reglerEtal, repondreBras, rappelerBras] = [sure('acheterAuVillage', S.acheterAuVillage, REFUS), sure('commanderMeuble', S.commanderMeuble, REFUS), sure('reglerEtal', S.reglerEtal, REFUS), sure('repondreBras', S.repondreBras, REFUS), sure('rappelerBras', S.rappelerBras, REFUS)];
+export const renvoyerFamille = sure('renvoyerFamille', S.renvoyerFamille, REFUS);
+export const reparerLeurToit = sure('reparerLeurToit', S.reparerLeurToit, REFUS);
+export const racheterMaison = sure('racheterMaison', S.racheterMaison, REFUS);
+export const creerZoneCommune = sure('creerZoneCommune', S.creerZoneCommune, REFUS);
+export const retirerZoneCommune = sure('retirerZoneCommune', S.retirerZoneCommune, REFUS);
+export const reparerCommun = sure('reparerCommun', S.reparerCommun, REFUS);
+export const refusLogement = sure('refusLogement', S.refusLogement, 'Touche une de tes maisons.');
+export const prixDeMaison = sure('prixDeMaison', S.prixDeMaison, 0);
+export const empieteChezEux = sure('empieteChezEux', S.empieteChezEux, null);
+export const activerFamilles = sure('activerFamilles', S.activerFamilles, REFUS);
+export const refuserFamille = sure('refuserFamille', S.refuserFamille, REFUS);
+export const installerFamille = sure('installerFamille', S.installerFamille, REFUS);
+export const logerFamille = sure('logerFamille', S.logerFamille, REFUS);
+export const nommerFamille = sure('nommerFamille', S.nommerFamille, REFUS);
+export const appelerFamille = sure('appelerFamille', S.appelerFamille, REFUS);

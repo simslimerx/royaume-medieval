@@ -2,6 +2,7 @@ import { MEUBLES } from '../donnees/meubles';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
 import { parIdentifiant } from '../modele/index-spatial';
+import { maisonsPrises } from './familles-union';
 import type { BatiMaison, Fait, IdEtape } from './contrat';
 
 /**
@@ -19,12 +20,13 @@ export function faitDe(etat: EtatJeu, id: string): Fait | undefined {
 /** Ce meuble, cet objet ou ce tracé existe-t-il pour de bon ? */
 export const estFait = (etat: EtatJeu, id: string): boolean => !etat.simulation?.faits || faitDe(etat, id) !== undefined;
 
-const lits = new WeakMap<readonly MeublePose[], { faits: unknown; lits: readonly MeublePose[] }>();
-/** Les lits bâtis, dans l'ordre où on les a posés. Gardés tant qu'aucun meuble n'est posé, retiré ni fini. */
+const lits = new WeakMap<readonly MeublePose[], { faits: unknown; prises: unknown; lits: readonly MeublePose[] }>();
+/** Les lits bâtis, dans l'ordre où on les a posés, sauf dans une maison que l'on loue à une famille. Gardés tant qu'aucun meuble n'est posé, retiré ni fini. */
 export function litsBatis({ etat }: { etat: EtatJeu }): readonly MeublePose[] {
   const faits = etat.simulation?.faits;
+  const prises = maisonsPrises(etat);
   let r = lits.get(etat.meubles);
-  if (!r || r.faits !== faits) lits.set(etat.meubles, (r = { faits, lits: etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id)) }));
+  if (!r || r.faits !== faits || r.prises !== prises) lits.set(etat.meubles, (r = { faits, prises, lits: etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) && !(f.maisonId !== null && prises.has(f.maisonId))) }));
   return r.lits;
 }
 /** Un meuble posé, d'après son identifiant. */

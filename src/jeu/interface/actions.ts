@@ -425,7 +425,7 @@ function barreTerrain(s: Session, a: Faire, travail: (t: Travail, libelle: strin
   if (!p.vide) return [...valider, travail(p.travail, { agrandir: 'Agrandir', rendre: 'Rendre', debroussailler: 'Défricher' }[p.travail], p.travail === 'debroussailler' ? 'serpe' : p.travail), ...reglages];
   return [
     travail('agrandir', 'Agrandir', 'agrandir'), travail('debroussailler', 'Défricher', 'serpe'), ...(s.recolte.active ? [champs ? a('champ', 'Champ', 'ble', () => s.choisirChamp()) : travail('champ', 'Champ', 'ble')] : []),
-    ...(o.terre ? [travail('creuser', 'Creuser', 'pelle')] : []), ...(o.montagne ? [rare(travail('galerie', 'Mine et carrière', 'galerie'))] : []), ...(s.partie.etat.simulation?.elevage ? [rare(travail('pre', 'Pré à foin', 'foin'))] : []), rare(travail('rendre', 'Rendre de la terre', 'rendre')), ...reglages.map(rare),
+    ...(o.terre ? [travail('creuser', 'Creuser', 'pelle')] : []), ...(o.montagne ? [rare(travail('galerie', 'Mine et carrière', 'galerie'))] : []), ...(s.partie.etat.simulation?.elevage ? [rare(travail('pre', 'Pré à foin', 'foin'))] : []), ...(s.partie.etat.simulation?.familles ? [rare(a('commun', 'Zone commune', 'lieux', () => s.familles.tracerCommun()))] : []), rare(travail('rendre', 'Rendre de la terre', 'rendre')), ...reglages.map(rare),
   ];
 }
 

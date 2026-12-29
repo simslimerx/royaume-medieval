@@ -85,6 +85,8 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   const retour: Action = { id: 'retour', libelle: 'Retour', icone: 'fleche', commande: 'echapper', faire: () => s.revenir() };
   /** Ce que la barre montre en ce moment. */
   const etage = (): { cle: string; titre: string; actions: Action[] } => {
+    // On trace la terre d'une famille : rien d'autre ne se fait en même temps.
+    if (s.familles.trace) return { cle: 'actions', titre: '', actions: [retour, ...s.familles.actions()] };
     const c = contexte(s);
     const propres = !!s.solChoisi || !!s.main || s.trace.questions.length > 0 || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
     if (propres && c.actions.length) {
@@ -142,6 +144,14 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   let traceVu = -1;
   const montrerMain = (): void => {
     const m = s.main;
+    if (s.familles.trace) {
+      const c = s.familles.consigne();
+      [bandeau.hidden, image.hidden] = [false, true];
+      devis.montrer(null);
+      bandeau.classList.toggle('refus', c.refus);
+      texteConsigne.textContent = insecables(c.texte);
+      return;
+    }
     apercuVu = s.guides.apercu;
     traceVu = s.trace.version;
     const d = devisDuMoment(s);

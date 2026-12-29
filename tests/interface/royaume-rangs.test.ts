@@ -101,14 +101,23 @@ describe('où tout se range', () => {
   });
   it('ce qui est gris ne répond pas', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Mon rang');
-    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Gens', 'Métiers', 'Logements', 'Commerce'] as const) {
+    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Commerce'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
-      const gris = p.racine().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r' || /^(Estime et réputation|Chronique|Familles|Ma famille|Impôts|Prêts)$/.test(x.textContent)));
+      const gris = p.racine().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r'));
       expect(gris.length, ecran).toBeGreaterThan(0);
       for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
       expect(p.racine().textContent).toBe(avant);
     }
+  });
+  it('« Ma famille » et « Chronique » répondent, même tout seul', () => {
+    const p = ouvrir(ok(S.activerMetiers(riche)), 'Gens');
+    p.contenu().tous().find((x) => x.balise === 'button' && x.textContent === 'Ma famille')!.click();
+    expect(p.contenu().textContent).toMatch(/Toi/);
+    expect(p.contenu().textContent).toMatch(/Qui te plaît/);
+    p.page.ouvrir(p.etat(), 'Mon rang');
+    p.contenu().tous().find((x) => x.balise === 'button' && x.textContent === 'Chronique')!.click();
+    expect(p.contenu().textContent).toMatch(/An 1.*Tu arrives/);
   });
 });
 
@@ -331,12 +340,12 @@ describe('les minéraux dans la page Réserves', () => {
 });
 
 describe('les métiers', () => {
-  it('tous y sont, une seule fois ; les quinze gris avec leur raison', () => {
+  it('tous y sont, une seule fois ; les douze gris avec leur raison', () => {
     const v = S.lireMetiers(ok(S.activerMetiers(village)))!;
     const groupes = rangerMetiers(v.metiers);
     expect(groupes.flatMap((g) => g.metiers.map((m) => m.id)).sort()).toEqual(v.metiers.map((m) => m.id).sort());
     const gris = groupes.find((g) => g.gris)!;
-    expect(gris.metiers).toHaveLength(15);
+    expect(gris.metiers).toHaveLength(12);
     expect(gris.metiers.every((m) => m.grise && m.raison)).toBe(true);
   });
 });

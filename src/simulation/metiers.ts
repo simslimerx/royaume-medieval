@@ -1,3 +1,4 @@
+import { METIERS_VILLAGE, PRETEURS } from './donnees/prets';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
@@ -141,7 +142,7 @@ function tirerPlus(m: Monde, a: Avant, t: Travail): void {
     if (culture) entrer(m, culture, r, q);
   };
   if (t.genre === 'relever_collet' || t.genre === 'boucherie') donner('boucher', 'viande', EFFETS.boucher);
-  if (t.genre === 'recolter' && a.culture === 'lin') donner('fileuse', 'tissu', EFFETS.fileuse);
+  if (t.genre === 'recolter' && a.culture === 'lin') { donner('fileuse', 'tissu', EFFETS.fileuse); donner('fileuse', 'lin', EFFETS.fileuse); }
   if (t.genre === 'recolter' && a.culture === 'herbes') donner('herboriste', 'legumes', EFFETS.herboriste, 'herbes');
   // Une ligne nouée par un cordier s'use moins : on lui rend sa part de cette minute.
   const peche = m.sim.peche;
@@ -207,7 +208,7 @@ function menagerLesCollets(m: Monde): void {
 }
 /** On guérit plus vite, quand rien n'épuise : ce que `subir` donne à chacun (`gens.ts`), une part de plus. */
 function guerir(m: Monde): void {
-  const plus = (EFFETS.guerison.herboriste - 1) * forceDe(m, 'herboriste') + (EFFETS.guerison.soigneur - 1) * forceDe(m, 'soigneur');
+  const plus = (EFFETS.guerison.herboriste - 1) * forceDe(m, 'herboriste') + (EFFETS.guerison.soigneur - 1) * forceDe(m, 'soigneur') + (EFFETS.guerison.barbier - 1) * (m.sim.familles?.familles.some((f) => f.compte && f.metier === 'barbier') ? 1 : forceDe(m, 'barbier'));
   if (!plus) return;
   m.sim.personnes.forEach((p, i) => {
     if (p.statut === 'libre' || p.sante >= 1 || (['faim', 'froid', 'sommeil'] as const).some((k) => p.besoins[k] >= SANTE.bout) || (m.sim.soif && santeDeLaSoif(m, p.besoins) > 0)) return;
@@ -277,6 +278,7 @@ function accorderCuisiniers(m: Monde): void {
 const possede = (m: Monde, ...types: readonly string[]): boolean => [...m.etat.exterieurs, ...m.etat.meubles].some((x) => types.includes(x.type) && estFait(m.etat, x.id));
 const four = (m: Monde, ...types: readonly IdAtelier[]): boolean => !!m.sim.fours && possede(m, ...types);
 const enChantier = (m: Monde, metier: IdMetier): boolean => m.sim.chantiers.some((c) => c.type !== undefined && CHANTIERS_DE[metier]!.includes(c.type));
+const voisins = (m: Monde): number => m.sim.familles?.familles.filter((f) => f.compte).length ?? 0;
 /** Ce qui appelle quelqu'un de ce métier. Dans l'ordre où ils se présentent. */
 const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   eleveur: (m) => !!m.sim.elevage?.enclos.some((e) => e.troupes.length > 0),
@@ -304,12 +306,21 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   tanneur: (m) => four(m, 'cuve_tanneur'),
   cirier: (m) => four(m, 'moule_chandelles'),
   fromager: (m) => four(m, 'egouttoir'),
+  meunier: (m) => four(m, 'meule_bras', 'moulin_eau', 'moulin_vent'),
+  boulanger: (m) => four(m, 'four_banal'),
+  brasseur: (m) => four(m, 'cuve_biere'),
+  tisserand: (m) => four(m, 'metier_tisser'),
+  potier: (m) => four(m, 'four_potier'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
   transporteur: (m) => !!m.sim.entrepots?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),
   orfevre: (m) => m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
+  // Avec un vrai village autour de soi.
+  barbier: (m) => voisins(m) >= METIERS_VILLAGE.barbier.familles,
+  boutiquier: (m) => voisins(m) >= METIERS_VILLAGE.boutiquier.familles,
+  banquier: (m) => voisins(m) >= METIERS_VILLAGE.banquier.familles && (m.sim.richesse?.rang ?? 1) >= PRETEURS.banquier.rang,
 };
 /** Les métiers qui serviraient aujourd'hui, et que personne à la solde du joueur ne sait déjà. Jamais un métier qui attend son ouvrage. */
 export const metiersUtiles = (m: Monde): IdMetier[] =>

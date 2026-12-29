@@ -1,4 +1,5 @@
 import type { IdRessource } from '../donnees/ressources';
+import { fetePartagee } from './lignee';
 import { entrainDeFete } from './metiers';
 import { nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
@@ -205,6 +206,23 @@ export const refuserRang = (etat: EtatJeu): ResultatTache =>
     return undefined;
   });
 const siens = (m: Pick<Monde, 'sim'>): Monde['sim']['personnes'] => m.sim.personnes.filter((p) => p.statut !== 'libre');
+export const rationsEnReserve = (m: Monde, feu: boolean): number => m.sim.stocks.filter((s) => s.genre !== 'foyer').reduce((s, x) => s + rationsDe(x.contenu, feu), 0);
+/** Prend tant de rations dans les réserves, ce qui se garde le moins d'abord. Rend ce qui a manqué. */
+export function servir(m: Monde, rations: number, feu: boolean): number {
+  let faim = rations;
+  const tables = m.sim.stocks.filter((s) => s.genre !== 'foyer');
+  for (const [res] of Object.entries(NOURRITURE) as [IdRessource, unknown][]) for (const { id } of tables) {
+    const s = m.sim.stocks.find((x) => x.id === id);
+    const unite = rationsUnite(res, feu);
+    if (!s || faim <= 1e-9 || unite <= 0) continue;
+    const q = Math.min(quantite(s.contenu, res), faim / unite);
+    if (q <= 0) continue;
+    prendre(m, s, res, q);
+    noter(m, 'mange', res, q);
+    faim -= q * unite;
+  }
+  return Math.max(0, faim);
+}
 /** Le joueur donne la fête d'un niveau gagné, la plus ancienne d'abord. Chacun mange à sa faim. Seul au pays : un bon repas, et c'est tout. */
 export const lancerFete = (etat: EtatJeu): ResultatTache =>
   commander(etat, (m) => {
@@ -214,20 +232,10 @@ export const lancerFete = (etat: EtatJeu): ResultatTache =>
     if (niveau === undefined) return { raison: 'Tu n’as pas de niveau à fêter.' };
     const gens = siens(m);
     const feu = aDuFeu(vue(m));
-    let faim = gens.length * FETE.rations;
-    const tables = m.sim.stocks.filter((s) => s.genre !== 'foyer');
-    if (tables.reduce((s, x) => s + rationsDe(x.contenu, feu), 0) < faim - 1e-6) return { raison: `Il faut de quoi manger pour une fête : garde ${Math.ceil(faim)} ${faim > 1 ? 'rations' : 'ration'}.` };
-    // Ce qui se garde le moins d'abord.
-    for (const [res] of Object.entries(NOURRITURE) as [IdRessource, unknown][]) for (const { id } of tables) {
-      const s = m.sim.stocks.find((x) => x.id === id);
-      const unite = rationsUnite(res, feu);
-      if (!s || faim <= 1e-9 || unite <= 0) continue;
-      const q = Math.min(quantite(s.contenu, res), faim / unite);
-      if (q <= 0) continue;
-      prendre(m, s, res, q);
-      noter(m, 'mange', res, q);
-      faim -= q * unite;
-    }
+    const faim = gens.length * FETE.rations;
+    if (rationsEnReserve(m, feu) < faim - 1e-6) return { raison: `Il faut de quoi manger pour une fête : garde ${Math.ceil(faim)} ${faim > 1 ? 'rations' : 'ration'}.` };
+    servir(m, faim, feu);
+    if (m.sim.lignee?.cours) fetePartagee(m);
     m.sim.personnes = m.sim.personnes.map((p) => (p.statut === 'libre' ? p : { ...p, besoins: { ...p.besoins, faim: 0 }, moral: Math.min(1, p.moral + FETE.entrain * entrainDeFete(m)) }));
     const { fetes: _fetes, ...garde } = r;
     m.sim.richesse = { ...garde, ...(reste.length > 0 && { fetes: reste }) };

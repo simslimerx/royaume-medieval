@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ETABLE, type IdAtelier, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, ETABLE, type IdAtelier, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -214,6 +214,7 @@ export class Recolte {
       const { atelier, avance = 1 } = ouvrageDe(f);
       gardes.set(f.objetId, { plein: 1, stock: { etape: atelier === 'charger' && !avance ? 0 : ({ vide: 0, charger: 1, cuire: 2, prete: 3 }[atelier as 'vide'] ?? 1), part: avance } });
     }
+    for (const a of ateliersDesFamilles(etat)) if (!a.dehors && a.au && a.type in ATELIERS) gardes.set(a.id, { plein: 1, stock: { etape: 2, part: 0.5 } });
     // Les outils que personne n'a en main pendent aux râteliers, de l'un à l'autre.
     const rateliers = etat.meubles.filter((m) => m.type === 'ratelier_outils');
     const libres = rateliers.length ? outils(etat)?.familles.flatMap((f) => f.outils.filter((o) => o.tenuPar === undefined)) : undefined;

@@ -20,11 +20,13 @@ import type { DessinPose, DessinTrace } from './registre';
 import type { FeuilletAffiche } from '../chantiers/babillard';
 import { babillard, hutteBranches } from './abris';
 import { epouvantail } from './epouvantail';
+import { pierreSouvenir } from './souvenir';
 import { fumoir } from './fumoir';
 import { bancJardin } from './bancs';
 import { mangeoire, poulailler } from './basse-cour';
 import { cuveTanneur } from './tannerie';
 import { type EtatAtelier, basFourneau, fourFondeur, meuleBriques, meuleCharbon, puitsFortune } from './ateliers';
+import { fourBanal, fourPotier, moulinEau, moulinVent } from './village';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
 
@@ -61,6 +63,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   grande_serre: grandeSerre,
   babillard,
   epouvantail,
+  pierre_souvenir: pierreSouvenir,
   meule_affuter: ({ graine, modele }) => creerMeuleAffuter({ graine, modele, neige: false }),
   fumoir,
   hutte_branches: hutteBranches,
@@ -68,6 +71,10 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   meule_foin: meuleFoin,
   poulailler,
   cuve_tanneur: cuveTanneur,
+  four_banal: fourBanal,
+  four_potier: fourPotier,
+  moulin_eau: moulinEau,
+  moulin_vent: moulinVent,
   mangeoire,
   tas_pierres: tasPierres,
   tas_sable: tasSable,

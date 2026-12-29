@@ -24,6 +24,7 @@ import { entend } from './ordres';
 import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { NIVEAUX_RICHESSE } from './donnees/richesse';
+import { attraitsDe, marchandVient } from './estime';
 import { estOffert, niveauDesChoses } from './richesse';
 import { cireParAn } from './ruches';
 import { rejoindreEnVisite, trouverEntree } from './visites';
@@ -34,10 +35,10 @@ export const estJourDeMarche = (jour: number): boolean => {
   const c = saisonLe(jour);
   return MARCHAND.saisons.includes(c.saison) && (MARCHAND.jours as readonly number[]).includes(c.jourDeSaison);
 };
-/** Jours avant son prochain passage (0 : aujourd'hui), et jour de la partie. */
-export function prochainPassage(jour: number): { jour: number; dans: number } {
+/** Jours avant son prochain passage (0 : aujourd'hui), et jour de la partie. Mal vu au loin (`reputation`), il en saute : on dit le jour où il viendra vraiment. */
+export function prochainPassage(jour: number, reputation?: number): { jour: number; dans: number } {
   const auj = Math.floor(jour);
-  for (let j = auj; j <= auj + JOURS_ANNEE; j++) if (estJourDeMarche(j) && (j > auj || (jour % 1) * 24 < MARCHAND.heures[1])) return { jour: j, dans: j - auj };
+  for (let j = auj; j <= auj + JOURS_ANNEE; j++) if (estJourDeMarche(j) && (j > auj || (jour % 1) * 24 < MARCHAND.heures[1]) && (reputation === undefined || marchandVient(reputation, rangDuPassage(j)))) return { jour: j, dans: j - auj };
   return { jour: Infinity, dans: Infinity };
 }
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
@@ -46,10 +47,14 @@ export const ilAchete = (r: IdRessource): boolean => RESSOURCES[r].niveau <= MAR
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
 export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));
+/** Aimé chez soi et bien vu au loin, on vend un peu mieux et l'on paie un peu moins : un dixième au plus (`attraitsDe`). */
+export interface Faveur { achat: number; vente: number }
+const SANS_FAVEUR: Faveur = { achat: 1, vente: 1 };
+const faveurDe = (m: Pick<Monde, 'sim'>): Faveur => { const v = m.sim.familles?.village; if (!v) return SANS_FAVEUR; const { achat, vente } = attraitsDe(v.estime, v.reputation); return { achat, vente }; };
 /** Le compte d'un échange, en pièces entières : ce qu'on reçoit s'arrondit en dessous, ce qu'on paie au-dessus. */
-export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}): { recu: number; paye: number } {
-  const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)), 0);
-  const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0);
+export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): { recu: number; paye: number } {
+  const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)), 0) * faveur.vente;
+  const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0) * faveur.achat;
   return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
 }
 /** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
@@ -129,7 +134,9 @@ export function envoyerMarchand(m: Monde): void {
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   const entree = joueur && trouverEntree(m, joueur);
   m.sim.marche = jour;
-  if (!entree) return;
+  // Mal vu au loin, il saute certains passages ; ordinaire, il vient toujours.
+  const v = m.sim.familles?.village;
+  if (!entree || (v && !marchandVient(v.reputation, rangDuPassage(jour)))) return;
   ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
@@ -228,8 +235,9 @@ export interface VueMarchand {
   bourse: number;
   vendre: readonly OffreMarchand[];
   acheter: readonly OffreMarchand[];
-  /** Ce qu'il a déjà acheté à ce passage : à passer à `compter`. */
+  /** Ce qu'il a déjà acheté à ce passage, et la faveur qu'il fait : à passer à `compter`. */
   achetes: Contenu;
+  faveur: Faveur;
   /** Meubles : ceux qu'il propose, avec leur prix (`acheterMeuble`). Absent tant que ce réglage est inactif. */
   meubles?: readonly MeubleEtal[];
 }
@@ -250,13 +258,14 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const p = marchandDe(m);
   const la = p?.etal?.etape === 'tenir' ? p : undefined;
   const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
-  const { jour, dans } = prochainPassage(m.jour);
+  const { jour, dans } = prochainPassage(m.jour, m.sim.familles?.village?.reputation);
   const c = saisonLe(la ? m.jour : jour);
   const achetes = la?.etal!.achetes ?? {};
-  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)), quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
+  const faveur = faveurDe(m);
+  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
     date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource), quantite: q })) : [], achetes, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */
@@ -280,7 +289,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     const la = aVendre(m);
     for (const [r, q] of entrees(vendre)) if (!ilAchete(r) || quantite(la, r) < q - 1e-6) return { raison: `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
     for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
-    const { recu, paye } = compter(vendre, acheter, e.achetes);
+    const { recu, paye } = compter(vendre, acheter, e.achetes, faveurDe(m));
     if (recu - paye > e.bourse) return { raison: `Il n’a que ${e.bourse} pièces dans sa bourse.` };
     if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
     let { coffre, achetes } = e;

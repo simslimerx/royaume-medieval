@@ -9,7 +9,7 @@ export { estHalle, facade } from './halles';
 export { versLocal, versMonde } from './geometrie';
 export { LARGEURS } from './places';
 export { PORTEE_MURALE, estMeubleMural } from './muraux';
-export { JEU_OBJET, empriseObjet } from './regles';
+export { JEU_OBJET, empriseObjet, partieAuSec } from './regles';
 export { ANGLE_MIN, ARETE_MIN, LARGEUR_MIN, SURFACE_MIN } from './regles';
 
 export type { Aimant, OptionsAimant, OptionsRotation, SensAimant } from './aimants';

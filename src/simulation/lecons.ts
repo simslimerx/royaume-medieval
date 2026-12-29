@@ -4,6 +4,7 @@ import type { Alerte } from './alertes';
 import type { Ordre, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { LECON, OUVRE } from './donnees/lecons';
+import { SUCCESSION } from './donnees/lignee';
 import { ORDRES_MAX } from './donnees/vocations';
 import { lire } from './lecture';
 import { minuteDesMetiers } from './metiers';
@@ -67,7 +68,7 @@ export function apprendre(m: Monde, t: Travail, heures: number): boolean {
 }
 /** Ce que l'on gagne à pratiquer, comparé à tout le monde. Un employé qui a changé de métier se fait la main aussi vite que le joueur après sa leçon. */
 export const ardeurDApprenti = (m: Monde, p: Personne, metier: IdMetier): number =>
-  (p.metiers[metier] ?? 1) < LECON.maitre && (p.id === ID_JOUEUR ? m.sim.lecons?.apprises.includes(metier) : m.sim.metiersNouveaux && p.vocation === metier) ? LECON.pratique : 1;
+  ((p.metiers[metier] ?? 1) < LECON.maitre && (p.id === ID_JOUEUR ? m.sim.lecons?.apprises.includes(metier) : m.sim.metiersNouveaux && p.vocation === metier) ? LECON.pratique : 1) * (p.id === ID_JOUEUR && m.sim.lignee?.savoir?.includes(metier) ? SUCCESSION.vite : 1);
 /** Au début de chaque minute, quand personne n'est en train d'agir : la leçon est finie, le métier est su ; ou le maître s'en est allé, et il rend ce qui n'a pas servi. */
 export function tenirLecons(m: Monde): void {
   if (m.sim.metiersNouveaux) minuteDesMetiers(m);

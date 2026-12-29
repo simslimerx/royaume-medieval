@@ -309,7 +309,6 @@ Au départ le joueur est seul, sans famille. Il pourra se marier quand d'autres 
 
 ## Prévu, pas encore fait
 
-- **Familles indépendantes** (étape 4) : `statut: 'libre'`, leur vocation, leurs réserves à elles, les offres payées lues au babillard.
 - **Autres lettres** : le messager peut porter d'autres `Lettre.genre` (nouvelles, commandes, impôts du seigneur).
 
 ## Chantiers
@@ -766,9 +765,9 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Marche : 0,97, 0,92, 0,85 fois l'herbe. La grille ne se refait que la nuit, et seulement les carrés où un état a changé.
 - Moteur : `sentiersHerbe(etat)` rend des lignes prêtes à peindre (`{ graine, chemin, passages }`, le même objet jusqu'à la nuit suivante) et `herbeANu(etat)` dit où l'herbe est à nu. Le moteur convertit les passages lui-même (`foulureDe`).
 
-## Impôts, estime, réputation, lieux communs (pas encore branchés)
+## Impôts, estime, réputation, lieux communs
 
-Des règles pures, sans état ni sauvegarde, en attendant les familles : `impots.ts` (`leverImpots`, `joursAvantDeMenager`, `avancerColere`, `preavis`, `bagages`), `estime.ts` (`avancerEstime`, `marquerDepart`, `avancerReputation`, `attraitsDe`), `communs.ts` (`tracerZone`, `lieuxCommuns`, `deService`, `avancerCommun`). Réglages dans `donnees/`.
+Les règles pures : `impots.ts` (`leverImpots`, `joursAvantDeMenager`, `avancerColere`, `preavis`), `estime.ts` (`avancerEstime`, `marquerDepart`, `avancerReputation`, `attraitsDe`), `communs.ts` (`tracerZone`, `lieuxCommuns`, `deService`, `avancerCommun`). Réglages dans `donnees/`. Les familles les appellent par `village.ts` : voir « Ce que vivent les familles installées ».
 
 ## Ranger les récoltes et les plats
 
@@ -830,7 +829,7 @@ Réglage `simulation.elevage`, posé par `peupler` / `activerElevage`. Tant qu'i
 - **Une partie sans troupeau ne change pas** : `ratelier_foin` est exclu des meubles du marchand (`MOBILIER.ailleurs`), sans quoi ses tirages bougeraient. Le fumier ne se compte que pour les troupeaux.
 - **Aucune bête ne meurt de négligence** : la faim et le froid font tomber `etat`, puis elle ne donne plus rien, puis elle est malade ; bien soignée, elle guérit. Seul le renard prend une volaille mal gardée, annoncé deux jours avant. La clôture ouverte, toutes les bêtes mangent encore à la mangeoire, au tas ou à la meule qui les servaient (`auDela`), et l'on garnit toujours mangeoire et râtelier (`enclosQuiA`).
 - **À l'écran** : `src/jeu/moteur/basse-cour.ts` promène les volailles et les troupeaux ; `troupeau.ts` dit qui est tondu, où chacune se couche à l'étable, et laquelle est en main. Dans `animaux.ts`, les troupeaux ont leurs deux bandes (`BANDES`), dont les cases rétrécissent quand on en voit beaucoup. Ce sont des images : elles ne décident de rien, et on ne les tient que dans les enclos que l'on voit. Le pré se peint par carreaux de 8 m (`src/rendu/elevage/pre.ts`), comme un champ.
-- **Format 6** : `familles`, `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
+- **Format 6** : `lignee`, `chasse`, `meteo` et `Personne.vie` ont déjà leur place dans la sauvegarde. Ce lot les garde tels quels sans les lire : les lots suivants n'auront pas à changer de format.
 - **Ce qui quitte l'étal** (`quittees`, `commerce.ts`) : laine, lait, suif et plumes, dès qu'on en a récolté une unité ET tant qu'on a assez de bêtes (`PRODUITES_ICI`) pour en donner en un an autant que le marchand en apporte à la fois à ce niveau : trois moutons jusqu'au niveau 14, six ensuite ; dix oies au niveau 11. Le suif se compte sur les naissances de l'année. Vendues ou perdues, la matière revient au passage suivant. Une poule ne compte pas pour les plumes. La cire suit la même règle (`cireParAn`, `ruches.ts`).
 
 ## Les ateliers de l'élevage (chapitre 5, lot 3)
@@ -850,6 +849,22 @@ Quatre ateliers, dans les mêmes tables que les fours (`ATELIERS` et `RECETTES_F
 - **`cuisson: 0`** : rien n'attend ; l'ouvrage fini donne aussitôt son produit, sans passer par `cuire` ni `prete`. `pas` : le fromage se compte au dixième.
 - **Les ruches** (`ruches.ts`) : du dixième jour de l'été à la fin de l'automne, une fois l'an, s'il y a des fleurs posées à moins de 30 m et si elles sont là depuis 12 jours. `elevage.ruches` : `{ id, depuis, annee?, fait? }`, absent sans ruche. Travail : `d:elevage/ruche/<objet>`. Lire : `lireRuche(etat, objetId)`. Petite ruche : 1 cire et 2 miels (0,7 et 1,5 sans apiculteur) ; rucher : 4 et 8 (3 et 6).
 - **Dessin** : `src/rendu/mobilier/tannerie.ts` (l'état arrive par `atelier`, comme un four) et `src/rendu/meubles/laine-lait.ts` (`stock.etape` 0 à 3, `stock.part`), posés par `src/jeu/moteur/recolte.ts`.
+
+### Les ateliers du village (lot A6)
+
+Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement celles des recettes qui fixent les prix (`TRANSFORMATIONS`).
+
+| Atelier | Où | Entre | Ouvrage, attente | Sort, avec le métier / sans | Métier |
+|---|---|---|---|---|---|
+| `meule_bras` (meuble) | pièce couverte | 4 gerbes | 3 h | 1 sac / 1 | meunier |
+| `moulin_eau` (dehors) | la roue (côté droit) dans l'eau, non gelée (`roue`) | 16 gerbes | 2 h, 20 h, 1 visite | 4 sacs / 3 | meunier |
+| `moulin_vent` (dehors) | aucun arbre à 15 m (`vent`) | 16 gerbes | 2 h, 20 h, 1 visite | 4 sacs / 3 | meunier |
+| `four_banal` (dehors) | à 2 m des toits | 2 sacs, 2 bois | 7 h, 8 h, 1 visite | 20 miches / 16 | boulanger |
+| `cuve_biere` (meuble) | pièce couverte | 12 gerbes, 4 bois | 20 h, 4 jours, 1 visite | 8 tonnelets / 6 | brasseur |
+| `metier_tisser` (meuble) | pièce couverte | 4 laines ou 4 lins | 10 h | 4 coupons / 3 | tisserand |
+| `four_potier` (dehors) | à 4 m des toits | 8 argiles, 4 bois | 20 h, 1 jour, 2 visites | 16 pots / 12 | potier |
+
+`recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
 
 ## Les entrepôts et les transporteurs
 
@@ -877,6 +892,97 @@ Quatre ateliers, dans les mêmes tables que les fours (`ATELIERS` et `RECETTES_F
 - **Confier** (`personne.confie`, `confier`, `reprendre`, `confieDe`, `detenteur`) : `facons` dit avec quoi quelqu'un a le droit de porter de lui-même. Un transporteur : une brouette, et la bête ou la charrette CONFIÉES, rien d'autre. Les autres métiers : une bête au bât, comme avant. Confiée, elle n'est plus à personne d'autre, pas même au joueur (`refusDe`). Il change de métier ou s'en va : `confie` ne compte plus, sans rien effacer. Une charrette vient toujours avec une bête. Restée chargée (la nuit), il la rentre d'abord (`chargeARentrer`).
 - À l'écran : `src/jeu/interface/confier.ts` (« Avec quoi porter ») ; le dessin : `src/rendu/attelage/brouette.ts`.
 - Un domaine tout bâti pour les essais : `src/jeu/banc/entrepots.ts` ; à l'écran : `--vue=entrepots`.
+
+## Les familles (chapitre 5, partie A, lots A0 à A5)
+
+Réglage `simulation.familles`, posé par `peupler` / `activerFamilles`. À l'adresse : `#eteins=familles`. Fichiers : `familles-etat.ts` (types, relecture), `familles.ts` (règles, commandes, lecture), `familles-plans.ts` (la maison et le jardin d'après la parcelle), `familles-vie.ts` (où est chacun à cet instant), `familles-union.ts` (les deux listes réunies), réglages `donnees/familles.ts`.
+
+- **Une famille est un compte, pas des marcheurs.** Ses membres ne sont PAS dans `sim.personnes`. `tenirFamilles` passe une fois par heure, en dernier, et n'écrit que dans `sim.familles` : jamais `nouvelId`, jamais une tâche, un stock ou un tirage partagé. Tout ce qu'elle est vient de `hacher(graine du pays, rang d'arrivée)`. Un pays où des familles passent sans qu'on leur réponde reste donc, à l'octet près, le même que sans elles. Deux exceptions, voulues : ce qu'elle a bâti arrête les pas, et une vente ou une annonce change `sim.pieces`.
+- **Sa place est une formule.** `journee()` écrit la journée d'un membre (des moments, un trajet entre deux) ; `gensDesFamilles` y lit sa place. Regarder ne change jamais rien. Elle marche à `ALLURE` : un endroit où l'on n'a pas le temps d'aller et de revenir est sauté (`sinon`). Un jour de chantier s'écrit d'après ce qui était fait à l'aube : rien ne change sous leurs pas en cours de journée.
+- **Leurs maisons sont à part.** `etat.maisons` ne contient que celles du joueur. `avecObstacles(etat)` (marche, `grilleDe`) y ajoute leurs murs, SANS porte : les gens du joueur contournent. `avecFamilles(etat, portesTenues(etat))` (dessin, au début de `Moteur.rendre`) y ajoute maisons, meubles, jardins, portes et volets. Rien de bâti : c'est l'état reçu lui-même. `lire` et `parEtat` reviennent toujours au vrai état (`sourceDe`) : une règle ne voit jamais l'état réuni. Leurs identifiants commencent par `famille-` (`estDeFamille`).
+- **Étapes** : `arrive`, `attend` (3 jours), `repart` ; `emmenage`, `bati`, `installee`. `chantier` compte des heures : `debout`, `couverte`, `maison`, puis dix heures par ouvrage du jardin (`jardinFait`). `chemins` : de l'entrée de la parcelle au puits, chez toi, en promenade, recherchés chaque nuit, chaque famille à son heure (de 1 h à 4 h) : trente-cinq d'un coup se sentiraient.
+- **Lire** : `lireFamilles(etat)` (`familles`, `demande`, `phrase`, `annonces`), `gens(etat)[i].famille`, `trierParcelle(etat, id, parcelle)` à chaque mouvement du doigt, `maisonsVides`, `refusLogement`. Alertes `famille:<id>` (elle attend une réponse), `famille_vient:`, `famille_batie:`, `familles` ; elles portent `familleId`.
+- **Commander** : `refuserFamille`, `installerFamille(etat, id, 'loue' | 'vendue', parcelle)`, `logerFamille(etat, id, maisonId, vendre?)`, `nommerFamille`, `appelerFamille(etat, metier)`.
+- **Une maison du joueur qu'on leur loue** reste dans sa liste et dans son avoir, mais n'offre plus de lit (`maisonsPrises`, lu par `litsBatis`, `couchages`, `lieuDeSommeil`). Vendue, elle sort de l'avoir ; une terre vendue aussi, à proportion. La terre vendue reste dans `carte.possede` : personne d'autre n'y bâtit.
+- **Chez elles, le joueur ne bâtit pas** : `empieteChezEux(avant, apres)` rend la phrase du refus ; `Partie.permis` l'appelle avant chaque pas d'annulation, et `session.annuler` après. Les cases d'un champ, d'un pré ou d'un canal passent par `chezUneFamille`.
+- **Dessin** : bornes, cordeau, toile et fanion dans `src/rendu/familles`, posés par `Vie.lireFamilles` ; la charrette par `figuresCharretteFamille`. L'âge `adolescent` est nouveau dans `src/rendu/personnages`.
+- **Pas encore** (partie B, lot B6) : naissances, mariages et fins de vie dans les familles du village. La famille du joueur : voir plus bas.
+
+### Ce que vivent les familles installées (lots A3 à A5)
+
+Fichiers : `familles-compte.ts` (le compte d'une famille : un jour, un versement, le bonheur), `village.ts` (le temps, les départs, les commandes et les lectures), `donnees/village.ts` (tous les nombres).
+
+- **Le compte** (`Famille.compte`) s'ouvre le jour où elle s'installe. Tout y est en pièces, au prix des choses, mais ce n'est PAS de l'argent : c'est du grain et de l'ouvrage. `grenier` (de quoi vivre), `cote` (pour la maison, lot A8), `gagne` (depuis le dernier versement), `bonheur`, `colere`, `faim`, `toit`. La vraie bourse est `Famille.bourse`.
+- **Quand** (`tenirVillage`, une fois par heure) : 3 h, on décide qui portera son loyer (`compte.verse`, lu par `journee`) ; 7 h, ceux qui doivent partir partent ; 12 h, versement tous les six jours, chaque famille le sien ; 20 h, les comptes du jour, l'usure des lieux communs, l'estime et la réputation. Rien tant que personne n'est installé : une partie sans famille reste, à l'octet près, celle d'avant.
+- **Le grand livre** (`village.livre`) : `grenier + cote` de tous = apporté + produit + reçu − mangé − besoins − versé − emporté − perdu. Ce qui est versé entre dans `bilan.achete` du joueur, au même prix ; ce qu'il donne sort par `bilan.vendu`. Les pièces ont leurs trois lignes (`piecesVenues`, `piecesParties`, `piecesRachat`). Toute règle nouvelle doit y écrire : `tests/simulation/village.test.ts` refait la somme sur un an.
+- **Années** : `anneeDe(graine, jour)`, d'un été à l'autre, écrite d'avance ; bonne × 1,25, disette × 0,35.
+- **Partir** : par colère contre l'impôt (délais de `impots.ts`), ou malheureux douze jours de suite, puis annoncé douze jours avant (`compte.part`). On ne se fâche que de ce que l'on a vraiment versé (`compte.poids`).
+- **Maison laissée** (`familles.laissees`) : `occupants(etat)` rend les familles ET ces maisons vides, pour le dessin, les pas et la garde des lieux ; n'utilise `familles` seul que pour des gens. `racheterMaison` la fait entrer chez le joueur sous de nouveaux numéros (`inscrireBati`, `vieillirToit`). Passé un an, `aReprendre` la donne à la première famille qui se met en route.
+- **Crédit** : `terre.du` et `terre.part`. L'avoir ne perd que la part déjà payée.
+- **Lire** : `lireFamilles(etat).familles[i].compte`, `.laissees`, `lireImpots`, `essayerImpots(etat, taux)` à chaque mouvement du curseur, `lireEstime`, `lireCommuns`, `trierZone`, `venteMaison`. Alertes : `famille_part:`, `famille_aide:`, `famille_toit:`, `famille_loyer:`, `famille_partie:`, `famille_annee`, `famille_panne:`.
+- **Commander** : `reglerImpots`, `faireGrace`, `donnerVivres`, `refuserAide`, `reparerLeurToit`, `racheterMaison`, `creerZoneCommune`, `retirerZoneCommune`, `reparerCommun`.
+- **Estime et réputation** : à 50, `attraitsDe` ne change rien. Hautes ou basses, elles jouent sur la venue des familles, des journaliers et leur habileté, les passages du marchand et ses prix (`VueMarchand.faveur`, à passer à `compter`).
+
+### L'argent du village, les ateliers des familles, leurs maisons (lots A6 à A8)
+
+Fichiers : `familles-marche.ts` (prix, courses, marchand, commandes, ouvriers prêtés, lectures), `familles-maisons.ts` (ce qui change dans une maison ; des fonctions pures), réglages `donnees/marche.ts` et `donnees/maisons-familles.ts`. `tenirMarche(m)` passe à la fin de `tenirVillage` : rien tant que personne n'est installé.
+
+- **Deux lois**, comptées chaque jour par `tests/simulation/village-argent.test.ts`. Pièces du joueur + bourses des familles : elles ne changent que par `livre.piecesVenues`, `piecesParties`, `piecesRachat`. Greniers : apporté + produit + reçu + acheté − mangé − besoins − versé − emporté − perdu − vendu − bâti. Toutes les pièces sont entières. Une chose change de grenier à sa valeur du catalogue, quel que soit le prix payé.
+- **Qui vend quoi** : `ARTISANS`. `compte.clients` (0 à 1) : les familles du village rapportées à ce qu'il peut servir, plus ce que donnent le marchand et une commande récente. `produitDe` en dépend : sans clients, il gagne comme un paysan. Sous `CLIENTS.peu`, le bonheur perd 5 au lieu d'en gagner 10.
+- **Les prix** (`village.prix`, en part de la valeur) glissent de 0,05 par jour au plus vers `prixVise`, entre 0,7 et 1,5 ; caractère ± 10 % au moment de vendre.
+- **Les heures** : 3 h, la maison (le jour anniversaire) et les commandes prêtes ; 8 h, demander un ouvrier ; 10 h, les courses (tous les six jours, `jourDesCourses`) ; 12 h, le marchand s'il tient son étal ; 20 h, les prix et les clients.
+- **Le loyer** se paie en pièces si la bourse le permet (`GARDE_PIECES` y reste), sinon en récolte : `livre.piecesVersees` ou `livre.verse`, et `compte.dernier.pieces`.
+- **Vendre aux familles** : `reglerEtal(etat, ressource, { prix, garde } | null)`. **Acheter** : `acheterAuVillage`. **Commander** : `commanderMeuble` ; le meuble arrive dans `sim.ranges`. **Prêter un ouvrier** : la famille demande (`village.bras`, alerte `famille_bras:`), `repondreBras`, `rappelerBras` ; il est `autonome: false` pendant ce temps, avec un ordre `aller` chaque matin. Lire : `lireAuVillage(etat)`, `lireFamilles(etat).familles[i].compte.argent`.
+- **La maison** : `ameliorations(etat, famille, budget)` rend une chose de mieux et son prix (la différence de `valeurChezEux`), dans l'ordre des envies. Payée d'abord avec `cote`, puis en pièces à un artisan du village, sinon au dehors. `agrandir` refait le plan avec `versMurs`. Les lits gardent leur identifiant : la journée en dépend. `poserAtelier` met l'atelier du métier dans la cour, s'il y a la place.
+- **Renvoyer, offrir** : `renvoyerFamille` (douze jours, −6 d'estime, −4 de réputation ; pas chez qui possède sa terre), `offrirCadeau` (`OFFRIR` : une chose par goût ; compte double).
+- **L'argent qui reste** : `depenserLeReste`, le jour anniversaire, après la maison (`PLAISIR_DU_RESTE`). Sans lui, un artisan seul entassait ses pièces sans fin.
+- **La planche de vente** : `planchesDeVente(etat)`, de jour, sauf le jour de repos ; dessin `creerPlanche`. **L'atelier au travail** : `ateliersDesFamilles(etat)` dit si le père s'y tient ; `Vie` et `Recolte` en font un four qui cuit, une meule qui tourne.
+
+### Prêts, dettes, boutiquier, barbier, banquier (lots A9 et A10)
+
+Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs, garanties, temps, lectures), réglages `donnees/prets.ts`. `sim.prets` n'existe qu'après un premier emprunt : sans lui, rien ne tourne.
+
+- **Lire** : `lirePrets(etat)`, `devisPret(etat, preteur, somme, cles)` à chaque changement. **Commander** : `emprunter`, `rendrePret`, `prolongerPret`.
+- **La dette** : somme + intérêts au jour + délais. À 18 h le dernier jour, on prend dans la bourse ; s'il n'y a pas assez, `saisir` prend la garantie la moins chère qui suffit et rend le trop en pièces.
+- **Une chose en gage** ne se vend pas, ne se démolit pas, et l'on ne bâtit pas sur une terre engagée : `toucheAuGage(avant, apres)`, appelé par `Session.permis`. `vendreMeuble` refuse aussi.
+- **Le niveau** : `avoirDe` et `richesseDe` enlèvent la dette. Emprunter ne fait jamais monter.
+- **Dettes des familles** : `compte.dette`, dans `familles-marche.ts` (`chercherUnPret`, `rendreSaDette`). Au joueur bourgeois elle demande (`village.emprunt`, `repondreEmprunt`), sinon elle va au marchand. `effacerDette` vaut un cadeau.
+- **Les trois métiers** : `metierAuVillage(m, metier)` rend la famille, ou `'toi'` si c'est un ouvrier du joueur. Le boutiquier vend sous l'identifiant `BOUTIQUE` dans les offres.
+- **Fonder une famille** : `fonderUneFamille`. Tant que l'ouvrier attend, la famille porte `fondateur` : on ne la dessine pas, c'est lui que l'on voit. Jamais dans une partie sans famille installée.
+- **Le moulin à eau** : `versLEau(etat, type, point, angle, peut)` rend la place et l'angle qui mettent la roue dans l'eau.
+- **La ville** (A11) : `uneVille(etat, 35)` (`src/jeu/banc/village.ts`) recopie un village en trente-cinq familles. `node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]` la mesure avec quarante ouvriers. À partir de trente personnes à l'écran (`FOULE`, `foule.ts`), qui passe sous un toit ou un arbre avance par pas de 90 ms ; et un morceau de carte n'est repeint que si quelqu'un y a bougé, ou si le bloc a été retouché juste là.
+- **Le marchand** : `prochainPassage(jour, reputation)` saute les passages qu'il ne fera pas quand on est mal vu. Avec 45 ou plus, comme avant.
+
+## Ma famille (chapitre 5, partie B, lots B0 à B8)
+
+Fichiers : `lignee-etat.ts` (types, relecture), `ages.ts` (l'âge de chacun, ce qu'il permet), `lignee.ts` (règles, commandes, temps), `lignee-lire.ts` (lectures, chronique, alertes), `maisonnee-vie.ts` (où sont les petits et l'invité), réglages `donnees/lignee.ts`, façade `facades/lignee.ts`.
+
+- **Seul, rien ne s'écrit.** `simulation.lignee` naît du premier geste du joueur (se promener, offrir, inviter, nommer sa maison) ; `Personne.vie.ne` s'écrit pour tous le jour où un conjoint ou un enfant arrive (`inscrireLesAges`). Avant, l'âge se lit par une formule et ne pèse sur rien ; toi, trente-cinq ans au plus. La lettre d'un parti est aussi une formule (`partiDeLAnnee`). `tests/simulation/ma-famille-identite.test.ts` compare jour par jour seize parties aux empreintes du code d'avant : ne les refais que pour une correction voulue ailleurs.
+- **Deux meubles de plus** (`grande_paillasse`, `berceau`) sont dans `MOBILIER.ailleurs` : le marchand tire ses meubles par rang dans la liste, un de plus changerait tout son étal.
+- **L'âge** : `interditParLAge` est appelé par `raisonBlocage` et par `ordonner` : aucun travail n'échappe à la règle. `vie.ouvrage`, `vie.marche`, `vie.faim` sont refaits chaque nuit à 3 h.
+- **La cour** : `promisPossibles`, `barreDe` (baisse d'un point par jour, calculée à la lecture), `sePromener`, `offrirA`, `demanderEnMariage`, `fixerNoces`. Un ouvrier marche avec de vrais ordres ; quelqu'un d'une famille ou l'invité suit une formule (`enPromenade`).
+- **Les noces** (`tenirLesNoces`, 15 h) : une ration par invité, sinon trois jours de plus. La dot sort de la bourse de la famille (`livre.piecesVersees`) ; par lettre, elle vient du dehors (`piecesVenues`). Le conjoint est une `Personne` `solde` sans contrat, avec `parente.conjoint`.
+- **Un lit pour deux** : `litPourDeux` (1,40 m et plus) ; `litsVoulus` compte les lits qu'il faut.
+- **Les enfants** : moins de huit ans dans `lignee.enfants` (une formule, celle des familles : `maisonnee()` les présente à `familles-vie.ts` comme une famille logée chez toi) ; ensuite dans `personnes`, sous le même identifiant. `bouchesDesPetits` : une demi-ration de trois à sept ans, prise à 19 h.
+- **Leur visage** : `Vie.visage` est une graine ; `graineRessemblante` en cherche une qui a la peau d'un parent et les cheveux de l'autre.
+- **Attention** : ces fichiers se chargent en rond avec `monde.ts` et `gens.ts`. Au premier niveau d'un module, n'y lis pas une constante d'un autre fichier de règles (`MINUTES_JOUR` y vaut encore `undefined`).
+- **Lire** : `lireLignee`, `lirePromis`, `lireChronique`, `ageAffiche`, `questionsLignee` (ce qui fait repasser de ×5 à ×1). Alertes : elles portent `maFamille`.
+- **Essais** : `unFoyer`, `uneFamille`, `uneVieilleFamille`, `laVeille`, `vieillir`, `donnerLAge` dans `src/jeu/banc/domaine.ts` ; `npm run essai -- --vue=mafamille`.
+
+### La succession (B5, `succession.ts`)
+
+- **Changer de personnage, c'est échanger des identifiants.** L'héritier devient `ID_JOUEUR`, l'ancien reçoit `aieul-N`. `renommerIds` parcourt TOUTE la simulation (clés, valeurs, fin d'une clé de travail), sauf `statut` et `donnePar`, qui sont des rôles. Un champ neuf qui range un identifiant de personne n'a donc rien à faire ; mais un champ où `'joueur'` serait un rôle doit s'ajouter à la liste des exceptions. `tests/simulation/succession.test.ts` cherche les restes.
+- **La fin d'une vie** : `finTiree`, de 66 à 76 ans, écrite dans `Vie.fin` un an d'avance, et jamais par faim, froid ou fatigue. S'il n'y a que des enfants trop jeunes, elle attend les dix-huit ans de l'aîné ; sans enfant, un neveu arrive.
+- **Qui n'est plus là** : une fiche courte dans `lignee.anciens` ; `lireAncien`, `lireArbre(etat, rang)`. La pierre (`pierre_souvenir`) est un objet ordinaire ; `lignee.pierres` dit de qui elle parle.
+- **L'écran** guette `lignee.passage` (`maFamille.ts`), met en pause et l'explique.
+
+### Le village vit (B6, `familles-lignees.ts`)
+
+`nuitDuVillage(graine, familles, pas, reserves, place)` : une fonction pure, une fois par nuit, seulement si `familleFondee`. Les enfants s'ajoutent toujours à la FIN de `membres` (le lit suit le rang). `Membre.conjoint` et `Membre.nes` sont optionnels ; `Famille.derniers` empêche qu'un identifiant serve deux fois. Cent ans simulés dans `village-lignees.test.ts`.
+
+### Couleurs (B7) et maladies (B8, `maladies.ts`)
+
+`lignee.couleurs` : deux teintes et un dessin ; `couleursDuFanion` (toit), `creerFanion('a|b|dessin|taille')` (portes), `Apparence.lisere` (habits). `Vie.mal` : `reste` en jours sans soin, compté chaque heure ; `selonLAge` y met le quart d'ouvrage en moins.
 
 ## Aller vite : ce que la simulation retient
 

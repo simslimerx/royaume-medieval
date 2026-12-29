@@ -8,7 +8,7 @@ import type { EtatJeu } from '../../contrat';
 import { texteHeure, texteJour } from '../barre';
 import { indiquerSuite } from '../defilement';
 import { glisserDeCote, mouvementReduit } from '../glissement';
-import { METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
+import { FAMILLES_BRANCHEES, MA_FAMILLE_BRANCHEE, METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
@@ -16,6 +16,13 @@ import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrag
 import { type SourceCommerce, creerCommerce } from './commerce';
 import { ARRIVEE } from './lettre';
 import { creerGens } from './gens';
+import { creerFamilles } from './familles';
+import { creerMaFamille } from './ma-famille';
+import { creerChronique } from './chronique';
+import { creerImpots } from './impots';
+import { creerPrets } from './prets';
+import { creerEstime } from './estime';
+import { creerCommuns } from './communs';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
@@ -39,9 +46,9 @@ export interface PageRoyaume {
 const PAUSE = 1000;
 const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['sommeil', 'sommeil', 'Sommeil'], ['chaleur', 'chaleur', 'Chaleur'], ['repos', 'repos', 'Repos']];
 
-export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
+export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** Prendre un objet en main et le poser : la page se ferme. */ poser?(type: string): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
   const niveaux = o.niveaux ?? NIVEAUX_BRANCHES;
-  const plan = rubriquesRoyaume(niveaux, o.metiers ?? METIERS_BRANCHES);
+  const plan = rubriquesRoyaume(niveaux, o.metiers ?? METIERS_BRANCHES, FAMILLES_BRANCHEES, MA_FAMILLE_BRANCHEE);
   /** Avec les niveaux, l'avoir grandit : les grands nombres s'écrivent comme dans la barre du haut. */
   const nombre = niveaux ? bref : (n: number): string => enEntier(n);
   const contenu = h('div', 'contenu');
@@ -170,6 +177,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   /** Les alertes de la richesse portent le bouton qui fait la chose. */
   const boutonRichesse = (m: Manque): HTMLElement | null => {
     if (!niveaux) return null;
+    if (m.maFamille && MA_FAMILLE_BRANCHEE) { const b = bouton('voir', () => aller('Ma famille'), 'Voir'); b.dataset.cle = `famille/${m.id}`; b.setAttribute('aria-label', 'Voir ma famille'); return b; }
     const [sorte] = m.id.split(':');
     if (sorte === 'fete' && !o.agir) return null;
     const rang = sorte === 'rang' ? lireRichesse(dernier!)?.rangPropose : null;
@@ -384,7 +392,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return h('div', 'compteur-r', pas(-1, '−', 'moins'), champ, pas(1, '+', 'plus'));
   };
   const outils: Outils = {
-    nombre, lire: (id) => o.lire(id), peindre: () => peindre(), section, cadre, vide, tuile, compteur, dessinRes, peutAgir: !!o.agir, ...(o.zoner && { zoner: o.zoner }),
+    nombre, lire: (id) => o.lire(id), peindre: () => peindre(), section, cadre, vide, tuile, compteur, dessinRes, peutAgir: !!o.agir, ...(o.zoner && { zoner: o.zoner }), ...(o.poser && { poser: o.poser }), quitter: () => o.ferme(),
     agir(commande, dit) {
       const r = o.agir?.(commande) ?? null;
       if (r) dire(r.ok ? (r.avis ?? dit ?? '') : r.raison, !r.ok);
@@ -399,7 +407,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Réserves: entrepots };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerCommuns(outils), Réserves: entrepots };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
@@ -408,7 +416,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Aujourd’hui': return aujourdhui(v);
       case 'Réserves': return entrepots.ouverte ? entrepots.corps() : reserves(v);
       case 'Gens': return gens(v);
-      case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v)));
+      case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v), FAMILLES_BRANCHEES && niveaux ? rubriques.Logements!.corps() : null));
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
       case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();

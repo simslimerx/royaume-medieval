@@ -40,6 +40,7 @@ import * as ruche from './ruches';
 import * as entrepot from './entrepots';
 import * as ramassage from './ramassage';
 import * as clos from './clos';
+import * as famille from './familles';
 import type { Vec } from '../rendu/contrat';
 import type { EtatSentiers } from './sentiers-etat';
 import { TOUTES_CULTURES } from './donnees/cultures';
@@ -214,3 +215,8 @@ export const candidatEnclos = sure('candidatEnclos', () => (etat: EtatJeu, p: Ve
 export const enclosA = sure('enclosA', () => (etat: EtatJeu, p: Vec): string | null => (etat.simulation?.elevage?.enclos.length ? (clos.enclosSous(etat, p)?.id ?? null) : null), nul);
 /** Les cases d'un demi-mètre d'un enclos : pour l'entourer, et pour y promener les bêtes. Le même objet tant que rien n'est bâti. */
 export const regionEnclos = sure('regionEnclos', () => (etat: EtatJeu, o: Vec): clos.Region | null => clos.regionDe(etat, o), nul);
+
+/** Les familles : qui demande, qui vit ici, quand viendra la prochaine. Null : réglage éteint. */
+export const lireFamilles = sure('lireFamilles', () => famille.lireFamilles, nul);
+/** À chaque mouvement du doigt pendant qu'on trace leur parcelle. */
+export const trierParcelle = sure('trierParcelle', () => famille.trierParcelle, nul);

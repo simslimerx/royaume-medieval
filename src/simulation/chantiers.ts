@@ -30,7 +30,7 @@ import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
 import { accorderRanges, faitDuRange } from './mobilier';
-import { besoinAuMetre, estAuMetre, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
+import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
  * Les chantiers. Le joueur trace, pose et retouche librement dans l'état du jeu ; quand le temps passe, on compare ce qu'il veut (son plan)
@@ -395,6 +395,13 @@ export function toutEstFait(m: Monde, offert = false): void {
   m.sim.faits = toutesLesChoses(m.etat).map((x) => ({ ...enregistrer(m.etat, x, 1), ...(offert && { offert: true as const }) }));
   m.sim.batis = m.etat.maisons.map((h) => batiEntier(h, offert));
   for (const c of [...m.sim.chantiers]) abandonner(m, c);
+  publier(m);
+}
+/** Une maison déjà debout devient au joueur, avec ses meubles, son jardin et sa clôture : tout y est fait, et tout y vaut son prix. À appeler une fois l'état complété. */
+export function inscrireBati(m: Monde, l: { maison: PlanMaison; meubles: EtatJeu['meubles']; exterieurs: EtatJeu['exterieurs']; traces: EtatJeu['traces'] }): void {
+  if (m.sim.batis) m.sim.batis = [...m.sim.batis, batiEntier(l.maison, false)];
+  if (m.sim.faits) m.sim.faits = [...m.sim.faits, ...toutesLesChoses({ ...m.etat, meubles: l.meubles, exterieurs: l.exterieurs, traces: l.traces }).map((x) => enregistrer(m.etat, x, 1))];
+  inscrireTraces(m, l.traces);
   publier(m);
 }
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */

@@ -18,7 +18,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   meuble: {
     // Le siège du sommet de la haute noblesse, mis de côté jusqu'au chapitre 7 (`docs/CONCEPTION-RICHESSE.md`).
     trone: { nom: 'Trône', niveau: 30, attend: true },
-    souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1),
+    souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1), grande_paillasse: libre('Grande paillasse', 1), berceau: libre('Berceau', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),
     chien: libre('Chien', 4), balai_seau: libre('Balai et seau', 4), jarre: libre('Jarre de terre', 4), bourse_cuir: libre('Bourse et coffret', 4), table_cuisine: libre('Table de cuisine', 4),
@@ -28,6 +28,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ratelier_foin: des('Râtelier à foin', 6), enclume: libre('Enclume', 6), soufflet_forge: libre('Soufflet de forge', 6),
     // Les ateliers de l'élevage : avec les bêtes qui leur donnent de l'ouvrage.
     egouttoir: des('Égouttoir à fromage', 6), moule_chandelles: des('Moule à chandelles', 6), rouet: des('Rouet', 7),
+    // Ceux du village : la farine d'abord, la bière ensuite, la toile avec les tisserands.
+    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), metier_tisser: des('Métier à tisser', 15),
     // Les rangements de la mine et des fours ; les deux autres sont dehors.
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
@@ -53,13 +55,14 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   dehors: {
     // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
     poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4), cuve_tanneur: des('Cuve de tanneur', 7),
+    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
     hutte_branches: libre('Hutte de branches', 1),
     tas_pierres: libre('Tas de pierres', 2), tas_sable: libre('Tas de sable et d’argile', 2),
     panneau: libre('Panneau', 3), meule_foin: libre('Meule de foin', 3), pancarte_piquet: libre('Pancarte sur piquet', 3),
-    epouvantail: libre('Épouvantail', 4), babillard: libre('Babillard', 4), meule_affuter: libre('Meule à affûter', 4),
+    pierre_souvenir: libre('Pierre du souvenir', 1), epouvantail: libre('Épouvantail', 4), babillard: libre('Babillard', 4), meule_affuter: libre('Meule à affûter', 4),
     torche_jardin: libre('Torche de jardin', 5), banc_jardin: libre('Banc de jardin', 5), puits: libre('Puits', 5),
     lanterne_jardin: libre('Lanterne de jardin', 6), bucher: libre('Bûcher', 6), tonneaux_caisses: libre('Tonneaux et caisses', 6),
     ruche_paille: libre('Ruche de paille', 7), ruche_tronc: libre('Ruche en tronc', 7), charrette: libre('Charrette', 7),

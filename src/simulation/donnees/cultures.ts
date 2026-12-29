@@ -95,6 +95,8 @@ export const ORDRE_CULTURES: readonly IdCulture[] = ['raves', 'pois', 'choux', '
 /** Notés pour plus tard : ils ne se sèment pas, ils se plantent pour des années. */
 export const CULTURES_PLUS_TARD = ['Verger', 'Vigne'] as const;
 /** Les métiers sans lesquels une culture ne sert à rien. */
+/** Bottes de lin à filer moissonnées à la place d'un coupon, quand on a un métier à tisser : un tiers de toile en plus, une fois tissées par un tisserand. */
+export const LIN_A_FILER = 4 / 3;
 export const METIER_CULTURE = { lin: 'tisserand' } as const;
 export const NOMS_SAISONS: Readonly<Record<Saison, string>> = { printemps: 'printemps', ete: 'été', automne: 'automne', hiver: 'hiver' };
 /** Ce que rend en plus une culture qui n'est pas la même que la fois d'avant ; et après des pois. Une aide, jamais une obligation. */

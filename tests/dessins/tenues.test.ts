@@ -6,9 +6,9 @@ import { relever } from './faux-contexte';
 const NEUFS = [...NOUVEAUX_ROLES];
 const image = (role: Role, plus: object = {}, o: object = {}): string => relever((c) => dessinerPersonne(c, { role, graine: 6, variante: 0, ...plus }, { pose: 'marcher', phase: 0.2, ...o })).gestes.join();
 
-describe('tenues des seize métiers du chapitre 4, et du transporteur', () => {
+describe('tenues des vingt métiers des chapitres 4 et 5, transporteur compris', () => {
   it('portent le nom de leur métier', () => {
-    expect(NEUFS).toHaveLength(17);
+    expect(NEUFS).toHaveLength(20);
     for (const r of NEUFS) expect(Object.hasOwn(METIERS, r), r).toBe(true);
   });
   it('ont chacune un accessoire à elles, et un tablier dans leurs trois versions', () => {
@@ -33,12 +33,12 @@ describe('tenues des seize métiers du chapitre 4, et du transporteur', () => {
       expect([a.taille, a.coupe]).toEqual([paysan.taille, paysan.coupe]);
       expect(image(role, { joueur: true }, { hiver: true }).length).toBeGreaterThan(100);
     }
-    expect(vus.size).toBe(17);
+    expect(vus.size).toBe(20);
   });
   it('n’entrent pas dans le tirage des habitants d’avant', () => {
     for (let g = 0; g < 400; g++) expect(NOUVEAUX_ROLES.has(habitant(g).role)).toBe(false);
   });
   it('restent différentes au travail, sans accessoire', () => {
-    expect(new Set(NEUFS.map((r) => image(r, {}, { pose: 'marteler', phase: 0.3 }))).size).toBe(17);
+    expect(new Set(NEUFS.map((r) => image(r, {}, { pose: 'marteler', phase: 0.3 }))).size).toBe(20);
   });
 });

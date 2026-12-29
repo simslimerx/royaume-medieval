@@ -1,7 +1,8 @@
 import type { Vec } from '../../rendu/contrat';
 import { lireCouleur } from '../../rendu/palette';
 import type { Boite } from '../../rendu/formes';
-import type { Marque, StyleMarque, ZonePeinte } from '../contrat';
+import { TEINTES } from '../../simulation/donnees/lignee';
+import type { EtatJeu, Marque, StyleMarque, ZonePeinte } from '../contrat';
 import { trianguler } from './enregistreur';
 import { traitsVus, zoneDe } from './limites';
 
@@ -180,8 +181,11 @@ export function peindreTexte(texte: string, k: number): HTMLCanvasElement {
   return c;
 }
 
+const ROUGE_ET_OR = ['#c8322a', '#f2bf49'] as const;
+/** Les couleurs du joueur, s'il les a choisies : l'étoffe, puis son bord. */
+export const couleursDuFanion = (etat: EtatJeu): readonly [string, string] => { const c = etat.simulation?.lignee?.couleurs; return c ? [TEINTES[c.a].teinte, TEINTES[c.b].teinte] : ROUGE_ET_OR; };
 /** Petit fanion rouge et or planté en `p` (pixels de canevas), de hauteur `h` : le joueur est sous ce toit. */
-export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [number, number, number]): void {
+export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [number, number, number], couleurs: readonly [string, string] = ROUGE_ET_OR): void {
   // La nuit l'assombrit, sans jamais l'éteindre.
   const c = (hex: string, a = 1): Rvba => {
     const [r, v, b, o] = teinte(hex, a);
@@ -194,7 +198,7 @@ export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [n
   ligne(f, en(0, 0.03), en(0, -1.02), 0.065 * h, c('#24160f'));
   ligne(f, en(0, 0), en(0, -1), 0.035 * h, c('#a8743c'));
   const [bord, or, rouge] = [forme(0.06), forme(0.025), forme(-0.045)];
-  for (const [q, teinteQ] of [[bord, c('#24160f')], [or, c('#f2bf49')], [rouge, c('#c8322a')]] as const) {
+  for (const [q, teinteQ] of [[bord, c('#24160f')], [or, c(couleurs[1])], [rouge, c(couleurs[0])]] as const) {
     // Deux moitiés convexes : la queue du fanion est fendue.
     remplirForme(f, [q[0]!, q[1]!, q[2]!, q[3]!], teinteQ);
     remplirForme(f, [q[0]!, q[3]!, q[4]!, q[5]!, q[6]!], teinteQ);
@@ -207,7 +211,7 @@ export function peindreFanion(f: Plume, p: Vec, h: number, ambiance: readonly [n
 const etoffeFanion = (en: (x: number, y: number) => Vec, d: number): Vec[] => [en(0.02 - d, -0.95 - d), en(0.42, -0.9 - d), en(0.8 + d * 2.4, -0.98 - d), en(0.62 + d, -0.72), en(0.8 + d * 2.4, -0.46 + d), en(0.42, -0.42 + d), en(0.02 - d, -0.44 + d)];
 
 /** Le même fanion sur un canevas ordinaire, pour le mode de secours. */
-export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number): void {
+export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number, couleurs: readonly [string, string] = ROUGE_ET_OR): void {
   const en = (x: number, y: number): Vec => ({ x: p.x + x * h, y: p.y + y * h });
   const trait = (a: Vec, b: Vec, ep: number, couleur: string): void => {
     ctx.beginPath();
@@ -233,7 +237,7 @@ export function dessinerFanion(ctx: CanvasRenderingContext2D, p: Vec, h: number)
   trait(en(0, 0), en(0.42, 0.2), 0.1 * h, 'rgba(20,13,20,0.35)');
   trait(en(0, 0.03), en(0, -1.02), 0.13 * h, '#24160f');
   trait(en(0, 0), en(0, -1), 0.07 * h, '#a8743c');
-  for (const [d, couleur] of [[0.06, '#24160f'], [0.025, '#f2bf49'], [-0.045, '#c8322a']] as const) plein(etoffeFanion(en, d), couleur);
+  for (const [d, couleur] of [[0.06, '#24160f'], [0.025, couleurs[1]], [-0.045, couleurs[0]]] as const) plein(etoffeFanion(en, d), couleur);
   pomme(0.085, '#24160f');
   pomme(0.055, '#ffd76a');
 }

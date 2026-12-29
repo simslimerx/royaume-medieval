@@ -9,7 +9,7 @@ export type Commande = (etat: EtatJeu) => ResultatTache;
 
 /** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire ; ou Réserves sur un lieu. `id` : la personne, le babillard, ou la clé du lieu (`lireEntrepots`). */
 export interface SujetGens {
-  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot';
+  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot' | 'personne' | 'heritier' | 'couleurs';
   id: string;
 }
 type Zone = NonNullable<Consigne['zone']>;
@@ -30,6 +30,10 @@ export interface Outils {
   readonly peutAgir: boolean;
   /** Absent : on ne peut pas choisir un coin sur la carte. */
   zoner?: Zoner;
+  /** Referme la page : la suite se passe sur la carte. */
+  quitter(): void;
+  /** Prend cet objet en main pour le poser sur la carte : la page se ferme. Absent : on ne pose rien d'ici. */
+  poser?(type: string): void;
   /** « Voir » : la carte va à cet endroit. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   section(titre: string, ...corps: (HTMLElement | null)[]): HTMLElement;

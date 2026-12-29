@@ -83,7 +83,8 @@ describe('les tables', () => {
       const entre = Object.entries(r.materiaux).reduce((s, [x, q]) => s + q! * coutRessource(x as IdRessource), r.chaleur * chaud);
       const sort = r.produit.quantite * coutRessource(r.produit.ressource);
       expect(sort / entre, id).toBeGreaterThanOrEqual(1);
-      expect(sort / entre, id).toBeLessThan(2);
+      // Le potier passe deux jours à tourner seize pots avec un peu de terre : presque tout le prix est son travail, comme dans la recette qui le fixe.
+      expect(sort / entre, id).toBeLessThan(id === 'poterie' ? 2.5 : 2);
       expect(r.materiaux, id).not.toHaveProperty('charbon');
     }
     for (const [p, x] of Object.entries(PIERRES)) expect(x.nombre * coutRessource(x.brute)).toBeLessThanOrEqual(coutRessource(p as IdRessource));

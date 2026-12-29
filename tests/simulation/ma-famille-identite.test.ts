@@ -1,0 +1,48 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import { peupler } from '../../src/jeu/interface/morceaux';
+import { decaler, unVillage } from '../../src/jeu/banc/village';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import * as M from '../../src/modele';
+import * as S from '../../src/simulation';
+
+/**
+ * Qui n'a ni conjoint ni enfant joue EXACTEMENT la partie d'avant « Ma famille ». Les empreintes de ce fichier ont été faites avec le code du commit
+ * d60cfb3, juste avant ce lot : une par jour. `EMPREINTES=écrire` les refait ; ne le faire que pour une correction voulue d'une autre partie du jeu.
+ */
+const ICI = new URL('./empreintes-seul.json', import.meta.url);
+const refaire = process.env['EMPREINTES'] === 'écrire';
+const connues: Record<string, string[]> = refaire ? {} : (JSON.parse(readFileSync(ICI, 'utf8')) as Record<string, string[]>);
+beforeAll(() => M.brancherCarte(generateur, climatPour));
+const empreinte = (e: EtatJeu): string => createHash('sha256').update(M.serialiser(e)).digest('hex').slice(0, 16);
+const anciennes = (fichier: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${fichier}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;
+const ouvrir = (texte: string): EtatJeu => { const r = M.deserialiser(texte); if (!r.ok) throw new Error(r.raison); return peupler(r.etat); };
+/** Un village où un ouvrier travaille pour le joueur, tant d'années plus tard. */
+function plusTard(ans: number): EtatJeu {
+  const e = unVillage(2);
+  const s = e.simulation!;
+  const moi = s.personnes.find((p) => p.id === S.ID_JOUEUR)!;
+  const ouvrier: S.Personne = { ...moi, id: 'journalier-900', nom: 'Aubin', statut: 'solde', vocation: 'menuisier', x: moi.x + 2, metiers: { menuisier: 1, paysan: 0.7 }, contrat: { salaire: 2, payeJusqua: s.pas, depuis: s.pas, abrite: s.pas } };
+  return decaler({ ...e, simulation: { ...s, numero: 900, personnes: [...s.personnes, ouvrier] } }, Math.round(ans * 48));
+}
+const cas: [string, number, () => EtatJeu][] = [
+  ['pays neuf, graine 1', 40, () => peupler(M.nouvellePartieCarte({ taille: 'petite', graine: 1 }))],
+  ['pays neuf, graine 7', 25, () => peupler(M.nouvellePartieCarte({ taille: 'moyenne', graine: 7 }))],
+  ['un village de deux familles, riche', 40, () => { const e = unVillage(2); return { ...e, simulation: { ...e.simulation!, pieces: 9000 } }; }],
+  // Le personnage passe trente-cinq ans, puis soixante, sans conjoint ni enfant : son âge s'affiche, et ne pèse sur rien.
+  ['seul avec deux familles et un ouvrier, de 34 à 36 ans', 20, () => plusTard(14.8)],
+  ['seul avec deux familles et un ouvrier, à soixante ans', 20, () => plusTard(40)],
+  ...['parties-v3-042.json', 'parties-v4-043.json', 'parties-v4-049.json'].flatMap((f) => Object.entries(anciennes(f)).map(([nom, texte]): [string, number, () => EtatJeu] => [`${f} : ${nom}`, 12, () => ouvrir(texte)])),
+];
+describe('seul, rien n’a changé', () => {
+  it.each(cas)('%s', { timeout: 300_000 }, (nom, jours, faire) => {
+    let e = faire();
+    const l = [empreinte(e)];
+    for (let j = 0; j < jours; j++) { e = S.avancer(e, 24); l.push(empreinte(e)); }
+    if (refaire) return void (connues[nom] = l);
+    expect(l).toEqual(connues[nom]);
+  });
+  it.runIf(refaire)('écrit les empreintes', () => writeFileSync(ICI, `${JSON.stringify(connues, null, 1)}\n`));
+});

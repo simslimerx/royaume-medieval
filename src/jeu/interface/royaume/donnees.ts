@@ -85,6 +85,8 @@ export interface Manque {
   ou?: Vec;
   /** Elle s'ouvre sur les quantités à garder de ces lieux. */
   entrepots?: readonly string[];
+  /** Elle mène à Ma famille. */
+  maFamille?: true;
   /** À montrer à côté de la phrase. */
   ressource?: IdRessource;
 }
@@ -424,7 +426,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const logements = logementsDe(etat, new Map(cs.map((c) => [c.id, c])));
   const couchages = logements.reduce((n, l) => n + l.couchages, 0);
 
-  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }) }));
+  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }), ...(a.maFamille && { maFamille: true as const }) }));
   const manques = dites.filter((a) => a.niveau !== 'info');
   const materiaux = aTrouver(etat);
   if (materiaux.length) {

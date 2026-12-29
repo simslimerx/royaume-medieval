@@ -66,7 +66,8 @@ describe('la loupe des tiroirs', () => {
   });
   it('« eau », « dormir », « champ », « chaise » : l’utilité passe avant le milieu d’un mot, et rien ne sort deux fois', () => {
     const eau = noms(chercher(dans('jardin'), 'eau'));
-    expect(new Set(eau.slice(0, 3))).toEqual(new Set(['Puits', 'Abreuvoir', 'Fontaine']));
+    // Le moulin à eau porte le mot dans son nom.
+    expect(new Set(eau.slice(0, 4))).toEqual(new Set(['Moulin à eau', 'Puits', 'Abreuvoir', 'Fontaine']));
     for (const n of ['Bouleau', 'Panneau', 'Pancarte']) if (eau.includes(n)) expect(eau.indexOf(n), n).toBeGreaterThan(eau.indexOf('Puits'));
     expect(noms(chercher(dans('meubler'), 'dormir'))[0]).toBe('Lit');
     expect(noms(chercher(dans('terrain'), 'champ'))[0]).toBe('Champ');

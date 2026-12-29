@@ -64,6 +64,7 @@ export class Partie {
     const avant = this.h;
     // Un plan tout fait se pose encore en pièces : tout ce qui est gardé est fait de murs.
     const etat = mettreEnMurs(nouveau);
+    if (!this.permis(base ?? avant.present, etat)) return false;
     // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
     if (etat !== avant.present) this.h = pousser(avant, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge });
     if (this.h.passe === avant.passe) {
@@ -74,6 +75,8 @@ export class Partie {
     this.changer();
     return true;
   }
+  /** Ce geste est-il permis ? La session y refuse ce qui toucherait à la terre d'une famille, et le dit. */
+  permis: (avant: EtatJeu, apres: EtatJeu) => boolean = () => true;
   /** Gestes de construction validés depuis l'ouverture. */
   gestes = 0;
   /** Applique et sauvegarde ce qui n'est pas de la construction (ouvrir une porte, la barrer) : « Annuler » n'y touche pas. */

@@ -160,6 +160,8 @@ export const CULTURE_SERRE: Readonly<Record<string, {
 /** Un meuble demande souvent plusieurs artisans : la recette retient celui qui fait l'essentiel du travail. */
 export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   paillasse: { materiaux: { paille: 12, bois: 3 }, jours: 1.5, metier: 'paysan' },
+  grande_paillasse: { materiaux: { paille: 20, bois: 5 }, jours: 2, metier: 'paysan' },
+  berceau: { materiaux: { bois: 6, paille: 2 }, jours: 1, metier: 'paysan' },
   lit_planches: { materiaux: { planches: 10, clous: 2, tissu: 1, paille: 8 }, jours: 2.5, metier: 'menuisier', ouvrage: 2.5 },
   lit_bois: { materiaux: { planches: 16, clous: 3, tissu: 4, laine: 6, teinture: 1 }, jours: 5.5, metier: 'menuisier', ouvrage: 3.2 },
   lit_sculpte: { materiaux: { planches: 22, clous: 4, tissu: 8, laine: 4, plumes: 6, teinture: 3 }, jours: 11, metier: 'menuisier', ouvrage: 3.5 },
@@ -343,6 +345,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   rouet: { materiaux: { planches: 6, clous: 1 }, jours: 2, metier: 'menuisier' },
   egouttoir: { materiaux: { planches: 5, osier: 1 }, jours: 1, metier: 'menuisier' },
   moule_chandelles: { materiaux: { planches: 2, fer: 1 }, jours: 0.5, metier: 'menuisier' },
+  meule_bras: { materiaux: { pierre: 6, planches: 3 }, jours: 1.5, metier: 'tailleur_pierre' },
+  cuve_biere: { materiaux: { briques: 8, cuivre: 4, planches: 4 }, jours: 3, metier: 'menuisier' },
+  metier_tisser: { materiaux: { planches: 14, clous: 2 }, jours: 4, metier: 'menuisier' },
   ratelier_foin: { materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   soufflet_forge: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' },
 };
@@ -514,6 +519,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   // Réserves du dehors : l'abri, le bac ou la perche, jamais ce qu'on y range. La paille de la meule est sa couverture.
   // Écrites une seule fois, avec leurs règles.
   epouvantail: { par: 'objet', ...RECETTES_OBJETS.epouvantail! },
+  pierre_souvenir: { par: 'objet', ...RECETTES_OBJETS.pierre_souvenir! },
   meule_affuter: { par: 'objet', ...RECETTES_OBJETS.meule_affuter! },
   babillard: { par: 'objet', ...RECETTES_OBJETS.babillard! },
   fumoir: { par: 'objet', materiaux: { planches: 14, pierre: 8, clous: 2, fer: 1 }, jours: 2.5, metier: 'charpentier' },
@@ -533,6 +539,10 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   poulailler: { par: 'objet', materiaux: { planches: 10, paille: 4, clous: 1 }, jours: 1, metier: 'menuisier' },
   mangeoire: { par: 'objet', materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   cuve_tanneur: { par: 'objet', materiaux: { planches: 12, fer: 2 }, jours: 2, metier: 'menuisier' },
+  four_banal: { par: 'objet', materiaux: { pierre: 18, briques: 14, chaux: 4 }, jours: 5, metier: 'macon' },
+  four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
+  moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },
+  moulin_vent: { par: 'objet', materiaux: { pierre: 40, planches: 60, clous: 12, fer: 6, tissu: 10 }, jours: 26, metier: 'charpentier' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },
   grenier_pilotis: { par: 'objet', materiaux: { bois: 20, planches: 30, pierre: 8, paille: 20, clous: 6 }, jours: 10, metier: 'charpentier' },
 };

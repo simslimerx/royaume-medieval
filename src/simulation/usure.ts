@@ -79,6 +79,12 @@ function recenser(m: Monde): void {
   const memes = <T>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
   if (!memes(toits, u.toits) || !memes(clotures, u.clotures) || !memes(degats, u.degats)) m.sim.usure = { ...u, toits, clotures, degats };
 }
+/** Une maison reprise après d'autres : son toit a l'âge qu'il a, pas celui d'un toit neuf. */
+export function vieillirToit(m: Monde, maisonId: string, etat: number): void {
+  if (!m.sim.usure) return;
+  recenser(m);
+  m.sim.usure = { ...m.sim.usure, toits: m.sim.usure.toits.map((t) => (t.id === maisonId ? { ...t, etat: Math.min(t.etat, etat) } : t)) };
+}
 const milieu = (d: Pick<Degat, 'a' | 'b'>): Vec => ({ x: (d.a.x + d.b.x) / 2, y: (d.a.y + d.b.y) / 2 });
 function distance(a: Vec, b: Vec, p: Vec): number {
   const [dx, dy] = [b.x - a.x, b.y - a.y];

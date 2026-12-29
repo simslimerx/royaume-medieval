@@ -41,6 +41,10 @@ export const SENTIERS_BRANCHES: boolean = reste('sentiers');
 // Chapitre 5.
 /** Enclos, basse-cour et prés à foin : `#eteins=elevage`. */
 export const ELEVAGE_BRANCHE: boolean = reste('elevage');
+/** Chapitre 5, partie A : des familles viennent vivre dans le pays. `#eteins=familles`. */
+export const FAMILLES_BRANCHEES: boolean = reste('familles');
+/** Chapitre 5, partie B : ma famille et la chronique. `#eteins=mafamille`. */
+export const MA_FAMILLE_BRANCHEE: boolean = FAMILLES_BRANCHEES && reste('mafamille');
 /** La cuve, le rouet, l'égouttoir et le moule à chandelles : `#eteins=ateliers`. Ils marchent avec les fours. */
 export const ATELIERS_BRANCHES: boolean = FOURS_BRANCHES && reste('ateliers');
 
@@ -51,6 +55,6 @@ export const CACHES: ReadonlySet<string> = new Set([
   ...(FOURS_BRANCHES ? [] : ['meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes']),
   ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
   ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire', 'ratelier_foin']),
-  ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles']),
+  ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'four_banal', 'four_potier', 'moulin_eau', 'moulin_vent']),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

@@ -1,6 +1,7 @@
 import type { Carte } from '../carte/contrat';
 import { SOL_EAU, SOL_MONTAGNE } from '../carte/lecture';
 import { COTE_DALLE, type EtatJeu, type SauvageChange } from '../jeu/contrat';
+import { chezUneFamille } from './familles-union';
 import { type Case, PONT_MAX, carteDe, casesPinceauSol, constructible, contientCase, contoursMonde, estAMoi, peindreSol, poseMonde, tailleMeuble } from '../modele';
 import { contient, distancePolygone, projeter } from '../modele/geometrie';
 import { batisAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
@@ -52,7 +53,7 @@ const HEURES = { get creuser(): number { return heuresCase('creuser'); }, get re
 // ───────────── Où l'on peut ─────────────
 
 const REFUS = {
-  a_toi: 'Ce terrain n’est pas à toi : achète-le pour creuser jusqu’à l’eau.', rive: 'Cette rive n’est pas à toi : achète-la d’abord.', hors: 'C’est le bord du monde.', deja: 'C’est déjà creusé.', prevu: 'C’est déjà prévu.', eau: 'Il y a déjà de l’eau ici.', roche: 'La roche ne se creuse pas à la pelle.', lieu: 'On ne creuse pas sur un lieu ancien.',
+  a_toi: 'Ce terrain n’est pas à toi : achète-le pour creuser jusqu’à l’eau.', famille: 'C’est la terre d’une famille.', rive: 'Cette rive n’est pas à toi : achète-la d’abord.', hors: 'C’est le bord du monde.', deja: 'C’est déjà creusé.', prevu: 'C’est déjà prévu.', eau: 'Il y a déjà de l’eau ici.', roche: 'La roche ne se creuse pas à la pelle.', lieu: 'On ne creuse pas sur un lieu ancien.',
   mur: 'C’est trop près d’un mur ou d’une maison.', cloture: 'Une clôture passe ici : enlève-la d’abord.', objet: 'Un objet est posé ici : déplace-le d’abord.', meuble: 'Un meuble est posé ici : déplace-le d’abord.', pont: 'Un pont passe ici : enlève-le d’abord.',
   arbre: 'Un arbre est debout ici : abats-le d’abord.', rocher: 'Un rocher gêne : enlève-le d’abord.', buisson: 'Un buisson gêne : débroussaille-le d’abord.',
   rien: 'Il n’y a rien à combler ici.', comble: 'C’est déjà comblé.', loin: 'On comble depuis sa propre rive, de proche en proche.',
@@ -172,7 +173,7 @@ export function devisTerrassement(etat: EtatJeu, cases: Iterable<Case>, genre: G
     const fait = index.canaux.has(k) || index.fosses.has(k);
     const naturelle = carte.sols[k] === SOL_EAU;
     if (genre === 'creuser') {
-      const raison = fait ? REFUS.deja : index.remblais.has(k) ? j.creuser(c) : naturelle ? REFUS.eau : carte.sols[k] === SOL_MONTAGNE ? REFUS.roche : !estAMoi(etat, c.x, c.y) ? REFUS.a_toi : j.creuser(c);
+      const raison = fait ? REFUS.deja : index.remblais.has(k) ? j.creuser(c) : naturelle ? REFUS.eau : carte.sols[k] === SOL_MONTAGNE ? REFUS.roche : chezUneFamille(etat, c.x, c.y) ? REFUS.famille : !estAMoi(etat, c.x, c.y) ? REFUS.a_toi : j.creuser(c);
       if (raison) refuser(c, raison);
       else prises.push(k);
     } else if (j.pont(c)) refuser(c, REFUS.pont);

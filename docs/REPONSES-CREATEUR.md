@@ -400,3 +400,77 @@ Choix faits en construisant le troisième lot :
 - Il ne sort l'âne ou la charrette que s'il y gagne du temps ; sinon, il va à pied ou à la brouette.
 - Un charretier peut aussi recevoir une charrette ; il garde son habitude de sortir seul une bête au bât.
 - Un trop-plein sans place nulle part entre dans l'alerte groupée, après un jour : « Plus de place nulle part : pose un rangement de plus. »
+
+### Familles, lots A3 à A5 (loyer, impôts, lieux communs) : choix faits en construisant
+
+Le créateur a demandé d'appliquer les réponses recommandées sans redemander. Choix pris, à changer s'il le souhaite :
+
+- Le loyer se compte par an et se porte en huit fois, tous les six jours, chaque famille son jour. Il est toujours en récolte ou en ouvrage, jamais en pièces, tant que l'argent ne circule pas au village (lot suivant).
+- Une terre ou une maison se vend un tiers comptant ; le reste vient sur la récolte, en deux ans environ, un peu plus après une mauvaise année.
+- Une année sur six est une disette pour les familles (jamais deux de suite, jamais la première) ; tes propres champs ne changent pas.
+- Une maison laissée se rachète à la moitié de ce qu'elle vaut dans l'état où elle est. Passé un an, une famille de passage s'y installe d'elle-même, sans te demander.
+- Lieux communs : le puits, le four à pain et le fumoir ; le moulin viendra avec les ateliers. La taxe de marché attend le marché.
+- « Faire grâce » : pas deux à la fois.
+
+### Familles, lots A6 à A8 (ateliers, argent, maisons) : choix faits en construisant
+
+Réponses recommandées de la conception, appliquées sans redemander. Choix pris, à changer s'il le souhaite :
+
+- Le loyer se paie en pièces quand la famille en a assez ; sinon en récolte, comme décidé. Il lui reste toujours 15 pièces.
+- La zone de marché et sa taxe attendent le chapitre 6 (question 5) : d'ici là, on vend devant sa porte et dans Royaume, Argent, Commerce, « Au village ».
+- Les maisons s'améliorent une fois par an, le jour anniversaire de l'arrivée. Une famille ordinaire s'offre une chose ; une dépensière, deux ; une qui a beaucoup gagné, jusqu'à trois.
+- Le chef de famille demande avant d'engager un ouvrier : quatre jours, payés d'avance un quart de plus que son salaire. Sans réponse en deux jours, il se débrouille.
+- Un artisan qui a de la place chez lui a son atelier dans sa cour dès qu'il est installé : il est venu avec ses outils.
+- Un meunier et un brasseur ne se présentent pas d'eux-mêmes : on les fait venir par une annonce. (Les ajouter au tirage aurait changé qui se présente dans les parties en cours.)
+- Le four à pain de la maison reste un four de cuisine. Les fournées de vingt miches se font au « four du village », celui de la planche 4.
+- Le lin : dès qu'on a un métier à tisser, il se moissonne « à filer ». Cela rapporte toujours plus, donc pas de réglage.
+- Offrir : fleurs, deux pots de teinture ; bois sculpté, trois planches ; bêtes, deux toisons ; lumière, quatre bougies ; jardin, quatre lots de graines et plants.
+- On ne renvoie pas une famille qui possède sa terre ou sa maison.
+
+### Familles, lots A9 à A11 (prêts, trois métiers, la ville) : choix faits en construisant
+
+Réponses du créateur et réponses recommandées de la conception. Choix pris, à changer s'il le souhaite :
+
+- Le marchand prête dès le début, 400 pièces au plus ; le seigneur dès le niveau 6, 1 500 au plus, par lettre ; le banquier dès le niveau 11, jusqu'à la valeur de la garantie.
+- Le jour dit, à 18 h, le prêteur prend d'abord dans la bourse. S'il faut saisir, il prend la garantie la moins chère qui suffit, et rend en pièces ce qu'elle valait de trop. Il ne prête plus pendant un an ; la réputation perd 6 points.
+- « Plus de temps » : deux fois au plus par prêt.
+- Ne se mettent jamais en garantie : le feu, le lit où l'on dort, un rangement qui n'est pas vide, une maison habitée, une terre où quelque chose est posé.
+- Une maison saisie reste là, à racheter à son prix ; passé un an, une famille peut la prendre.
+- Les familles rendent leur dette en un à deux ans, selon leurs récoltes. Après deux ans, elles vendent un meuble ; un an de plus, elles s'en vont.
+- Boutiquier, barbier et banquier viennent par une annonce, une fois deux ou trois familles installées.
+- Un ouvrier ne demande à fonder une famille que là où au moins une famille vit déjà. Refusé, il redemande un an plus tard.
+- Une fois par an, une famille dépense la moitié des pièces qui dépassent sa réserve en fête et en habits ; les plus riches en donnent une part au plus pauvre.
+- Pièce de plus impossible sur une petite terre : la famille s'offre autre chose, jusqu'aux murs de pierre de taille et aux tuiles vernissées.
+
+### Ma famille, lots B0 à B4 (âges, chronique, mariage, enfants) : choix faits en construisant
+
+Réponses du créateur et réponses recommandées de la conception. Choix pris, à changer s'il le souhaite :
+
+- Seul, tu vieillis jusqu'à trente-cinq ans, puis ton âge attend. Il repart le jour où tu te maries ou adoptes : c'est aussi ce jour-là que l'âge de tes gens commence à compter.
+- Un ouvrier a entre 19 et 42 ans quand il se présente ; ceux que le jeu dessine déjà les cheveux gris ont 45 ans.
+- La fin de vie est venue avec la succession (lot B5), plus bas.
+- Qui épouser : un ouvrier à toi, un grand enfant d'une famille du village, ou quelqu'un présenté par lettre ; quinze ans d'écart au plus. Un journalier de passage doit d'abord être engagé.
+- On peut oser demander dès 55 sur 100, sans être sûr de la réponse ; à 70, c'est toujours oui. Après un non, on redemande douze jours plus tard.
+- « Offrir » : ce qu'il ou elle aime si tu l'as en réserve (douze points) ; sinon un panier de vivres (quatre points).
+- Les noces : dans trois, six ou douze jours, à 15 h, une ration par invité. S'il en manque, elles attendent trois jours.
+- Une lettre par an au plus, au printemps ou au début de l'été, dès paysan libre ; elle attend dix jours. L'invité reste trois jours. Six fois sur sept, il ou elle est de l'autre sexe que toi.
+- Quatre enfants au plus. Adopter : dès trente ans, même seul ; un enfant de trois à onze ans, qui arrive le lendemain.
+- Des enfants qui n'ont pas assez mangé le font savoir ; il ne leur arrive rien de pire.
+- Le métier se choisit parmi onze. Changer plus tard est permis : il reprend du début.
+- « Homme ou femme » se choisit dans ta page, tant que tu n'es pas marié.
+- La grande paillasse et le berceau se fabriquent ; le marchand n'en vend pas (cela aurait changé son étal dans les parties en cours).
+- La chronique retrouve tes débuts dans tes lettres et tes contrats. Les niveaux, puits, mines, fours et grandes maisons ne s'y notent qu'à partir du mariage ou de l'adoption.
+
+### Ma famille, lots B5 à B8 (succession, village, couleurs, maladies) : choix faits en construisant
+
+- Le souvenir est une pierre, comme décidé : trois pierres de matériau, à poser où l'on veut. Personne ne meurt de faim, de froid ou de négligence.
+- La vie finit entre 66 et 76 ans, la nuit, chez soi ; le jeu le dit un an avant. Seulement si l'on a fondé une famille.
+- On peut passer la main quand on veut, à un enfant adulte, un ouvrier de 45 ans au plus, ou un neveu de 22 ans venu d'ailleurs. L'ancien reste et aide un peu.
+- L'héritier garde tout : pièces, terres, rang, gens, dettes. L'estime garde deux tiers. Il apprend deux fois plus vite ce que l'ancien savait en maître.
+- Sans enfant adulte, la dernière nuit attend les dix-huit ans de l'aîné.
+- Un enfant qui n'hérite pas reste aider. Lui donner une terre, ou le marier ailleurs, coûte 200 pièces.
+- Veuf ou veuve, on peut se remarier un an plus tard.
+- Au village : une mère a trois enfants au plus ; on s'y marie de vingt à vingt-cinq ans ; l'aîné reprend la maison, les cadets s'en vont. Huit personnes au plus par toit. Rien de cela n'arrive tant que tu n'as pas fondé ta famille.
+- Les couleurs se choisissent au rang de paysan libre : dix couleurs, quatre dessins, et on peut en changer quand on veut.
+- Le rhume vient après douze heures à geler dans l'hiver ; il dure trois à cinq jours, un quart d'ouvrage en moins, une fois par hiver, un malade à la fois pour huit personnes. Une fois sur quatre, c'est une petite fièvre, soignée pareil.
+- Pour guérir plus vite : un feu garni sous son toit, un séchoir à herbes, un herboriste ou un soigneur. L'âne et le cheval avaient déjà leur maladie d'hiver ; elle ne change pas.

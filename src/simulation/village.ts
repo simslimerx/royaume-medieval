@@ -1,0 +1,658 @@
+import { JOURS_ANNEE } from '../carte/contrat';
+import type { IdRessource } from '../donnees/ressources';
+import { coutRessource, nombre } from '../economie';
+import type { EtatJeu } from '../jeu/contrat';
+import { boiteMaison, numeros } from '../modele/etat';
+import { estAMoi, prixCase } from '../modele';
+import type { PlanMaison } from '../modele/plan';
+import type { Vec } from '../rendu/contrat';
+import type { Alerte } from './alertes';
+import { valeurChezEux } from './avoir';
+import { inscrireBati } from './chantiers';
+import { avancerCommun, enPanne, prixDuCommun, tracerZone } from './communs';
+import { IMPOTS, GRACE_JOURS, type IdImpot } from './donnees/impots';
+import { ESTIME_COMMUNS, ESTIME_IMPOTS, REPUTATION_EVENEMENTS } from './donnees/estime';
+import { LOYER } from './donnees/familles';
+import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, JOURNAL, LAISSEE, OFFRIR, PREVENIR_LOYER, RECOLTES, RENVOI, REMISE_COMMUN, TOIT } from './donnees/village';
+import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
+import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
+import {
+  metierAuVillage, type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
+} from './familles-compte';
+import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
+import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
+import { poserAtelier } from './familles-maisons';
+import { type VueArgent, alertesMarche, lireArgent, tenirMarche } from './familles-marche';
+import { lire } from './lecture';
+import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
+import { NOURRITURE } from './donnees/ressources';
+import { prendre } from './stocks';
+import { vieillirToit } from './usure';
+import { type ResultatTache, commander } from './taches';
+
+/** Ce que vivent ensemble les familles installées et le joueur : versements, estime, réputation, aide, départs, maisons laissées, lieux communs (lots A3 à A5). */
+
+const rangDe = (m: Pick<Monde, 'sim'>): number => m.sim.richesse?.rang ?? 1;
+const ecrireVillage = (m: Monde, v: Partial<EtatVillage>): void => ecrire(m, { village: { ...villageDe(m.sim.familles), ...v } });
+function inscrire(m: Monde, l: Ecriture): void {
+  const livre = { ...villageDe(m.sim.familles).livre } as { -readonly [K in keyof LivreVillage]: number };
+  for (const [k, v] of Object.entries(l) as [keyof LivreVillage, number][]) livre[k] += v;
+  ecrireVillage(m, { livre });
+}
+/** Un fait qui bouge une jauge d'un coup, noté au journal. */
+function marquer(m: Monde, f: Omit<FaitVillage, 'pas'>, v: Partial<EtatVillage>): void {
+  ecrireVillage(m, { ...v, journal: [...villageDe(m.sim.familles).journal, { pas: m.sim.pas, ...f }].slice(-JOURNAL) });
+}
+const poidsActuel = (m: Pick<Monde, 'sim'>, f: Famille, communs: readonly LieuCommun[], voulus = tauxVoulus(m.sim.familles)): number =>
+  poidsPour(f, tauxPour(f, voulus, rangDe(m), m.sim.pas, enGrace(m.sim.familles, m.sim.pas)), communsPres(communs, f).some((x) => x.quoi === 'four' && !enPanne(x.etat)));
+/** La porte du barbier : une famille chez elle, ou l'un des gens du joueur, qui rase devant sa maison. */
+function barbierDe(m: Pick<Monde, 'sim'>): Vec | undefined {
+  const b = metierAuVillage(m, 'barbier');
+  if (!b) return undefined;
+  return b === 'toi' ? m.sim.familles!.familles.find((f) => f.chemins?.['chezToi']?.length)?.chemins!['chezToi']!.at(-1) : b.chemins?.['entree']?.[0];
+}
+const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly LieuCommun[]): Alentours => ({ ...((b) => b && { barbier: b })(barbierDe(m)), communs, voisins: m.sim.familles!.familles, estime: villageDe(m.sim.familles).estime, poids: Math.min(poidsActuel(m, f, communs), f.compte?.poids ?? 0), pas: m.sim.pas, jour: Math.floor(m.jour) });
+
+// ───────────── Le temps ─────────────
+
+/** Une fois par heure, après `tenirFamilles`. Rien tant que personne n'est installé. */
+export function tenirVillage(m: Monde): void {
+  if (!m.sim.familles!.familles.some((f) => f.etape === 'installee')) return;
+  const heure = Math.floor(m.heure);
+  const jour = Math.floor(m.jour);
+  const { pas } = m.sim;
+  const siens = (): (Famille & { compte: CompteFamille })[] => m.sim.familles!.familles.filter(vitIci);
+  for (const f of m.sim.familles!.familles) if (f.etape === 'installee' && !f.compte) {
+    const { compte, livre } = ouvrirCompte(f, pas, rangDe(m) < LOYER.rang);
+    changer(m, { ...poserAtelier(f), compte });
+    inscrire(m, livre);
+  }
+  // Paysan libre depuis peu : ceux qui étaient déjà là sont prévenus avant leur premier loyer.
+  if (rangDe(m) >= LOYER.rang) for (const f of siens()) if (f.compte.libre !== undefined && f.compte.libre > pas + PREVENIR_LOYER * MINUTES_JOUR) changer(m, { ...f, compte: { ...f.compte, libre: pas + PREVENIR_LOYER * MINUTES_JOUR } });
+  // La nuit, on décide de ce que l'on portera le jour venu : la journée s'écrit d'après cela, et n'en bouge plus.
+  if (heure === 3) for (const f of siens()) if (jourDeVersement(f, jour) && doitPorter(m, f)) changer(m, { ...f, compte: { ...f.compte, verse: jour } });
+  if (heure === 7) for (const f of siens()) if (f.compte.part && pas >= f.compte.part.pas) partirDIci(m, f, f.compte.part.cause);
+  if (heure === COMPTE_FAMILLE.versement) for (const f of siens()) if (jourDeVersement(f, jour)) {
+    const taux = tauxPour(f, tauxVoulus(m.sim.familles), rangDe(m), pas, enGrace(m.sim.familles, pas));
+    const r = verser(m, f, taux);
+    changer(m, r.f);
+    inscrire(m, r.livre);
+  }
+  if (heure === COMPTE_FAMILLE.soir) finDuJour(m);
+  tenirMarche(m);
+}
+const doitPorter = (m: Monde, f: Famille & { compte: CompteFamille }): boolean => !!f.terre?.du || Object.keys(tauxPour(f, tauxVoulus(m.sim.familles), rangDe(m), m.sim.pas, enGrace(m.sim.familles, m.sim.pas))).length > 0;
+function finDuJour(m: Monde): void {
+  const jour = Math.floor(m.jour);
+  const communs = lieuxCommunsDe(m.etat.simulation === m.sim ? m.etat : { ...m.etat, simulation: m.sim as never });
+  // Chaque lieu commun s'use, ou se remet s'il est tenu.
+  if (communs.length) {
+    const l = m.sim.familles!.familles;
+    ecrireVillage(m, { communs: Object.fromEntries(communs.map((x) => [x.id, avancerCommun(x.etat, gardienDe(x, l, jour) !== null, 1)])) });
+  }
+  const la = communs.map((x) => ({ ...x, etat: villageDe(m.sim.familles).communs?.[x.id] ?? 1 }));
+  const avant = m.sim.familles!.familles.filter(vitIci).map((f) => ({ f, a: alentours(m, f, la) }));
+  for (const { f, a } of avant) {
+    const r = unJour(f, a, m.etat);
+    changer(m, r.f);
+    inscrire(m, r.livre);
+  }
+  if (!avant.length) return;
+  const v = villageDe(m.sim.familles);
+  const poids = avant.reduce((s, x) => s + x.a.poids, 0) / avant.length;
+  const servis = la.filter((x) => avant.some(({ f }) => communsPres([x], f).length));
+  const pannes = servis.filter((x) => enPanne(x.etat)).length;
+  const estime = avancerEstime(v.estime, { poids, pannes, gratuits: prixDuCommun(rangDe(m), tauxVoulus(m.sim.familles)) === 0 ? servis.length - pannes : 0 }, 1);
+  const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
+  const reputation = avancerReputation(v.reputation, bonsTraitements({ estime, poids, dons }), 1);
+  ecrireVillage(m, { estime, reputation, ...(reputation >= 50 && v.parties > 0 && { parties: 0 }) });
+}
+
+// ───────────── S'en aller ─────────────
+
+/** Elle charge sa charrette et reprend la route. Sa maison reste, vide. */
+function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: CauseDepart): void {
+  const v = villageDe(m.sim.familles);
+  const { emporte, laisse } = quEmporte(f.compte);
+  const reste = m.sim.familles!.familles.filter(vitIci).length;
+  // Renvoyée, le bruit en a couru le jour où tu l'as dit : il ne compte pas deux fois.
+  const reputation = cause === 'renvoi' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
+  const { du: _du, part: _part, ...terre } = f.terre!;
+  // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
+  const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)) } : terre;
+  const plan = f.maison ?? m.etat.maisons.find((h) => h.id === terre.maisonId);
+  const laissee: MaisonLaissee | null = plan && (f.maison || terre.vendue) ? {
+    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas,
+    exterieurs: (f.exterieurs ?? []).map((x) => (x.texte === undefined ? x : { ...x, texte: 'À vendre' })), ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }),
+  } : null;
+  inscrire(m, { emporte, perdu: laisse, piecesParties: f.bourse });
+  const { compte: _compte, ...nue } = repartir(m, f);
+  changer(m, nue);
+  if (laissee) ecrire(m, { laissees: [...(m.sim.familles!.laissees ?? []), laissee] });
+  marquer(m, { quoi: 'depart', nom: f.nom, reputation: reputation - v.reputation }, { reputation, parties: v.parties + 1, partis: [...(v.partis ?? []), { nom: f.nom, pas: m.sim.pas, cause }].slice(-4) });
+}
+/** L'état d'une maison laissée, de 1 le jour du départ à la ruine. */
+export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours); };
+/** Ce qu'on en demande : la moitié de ce qu'elle vaut dans l'état où elle est, et la moitié de la terre qu'ils avaient payée. */
+export function prixLaissee(etat: EtatJeu, l: MaisonLaissee): number {
+  // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
+  if (l.saisie && l.terre.prix) return Math.max(1, Math.round(l.terre.prix * etatLaissee(l, etat.simulation!.pas)));
+  const neuve = l.terre.facon === 'maison' ? valeurDeLOrigine(etat, l) : valeurChezEux(etat, l);
+  return Math.max(1, Math.round(LAISSEE.part * (neuve * etatLaissee(l, etat.simulation!.pas) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
+}
+const valeurDeLOrigine = (etat: EtatJeu, l: MaisonLaissee): number => {
+  const h = etat.maisons.find((x) => x.id === l.terre.maisonId);
+  if (!h) return 0;
+  const b = boiteMaison(h);
+  return valeurChezEux(etat, { maison: h, meubles: etat.meubles.filter((x) => x.maisonId === h.id), exterieurs: [] }) + (b.x1 - b.x0) * (b.y1 - b.y0) * prixCase(etat, Math.floor((b.x0 + b.x1) / 2), Math.floor((b.y0 + b.y1) / 2));
+};
+export const joursPourRacheter = (l: MaisonLaissee, pas: number): number => Math.max(0, Math.ceil(LAISSEE.jours - (pas - l.depuis) / MINUTES_JOUR));
+/** Passé un an, la première famille qui passe peut la prendre : la plus ancienne d'abord. */
+export const aReprendre = (m: Pick<Monde, 'sim' | 'etat'>): MaisonLaissee | null => (m.sim.familles?.laissees ?? []).find((l) => m.sim.pas - l.depuis >= LAISSEE.jours * MINUTES_JOUR && (l.terre.facon !== 'maison' || m.etat.maisons.some((h) => h.id === l.terre.maisonId))) ?? null;
+/** Une famille en route s'y installe : elle paie ce qu'elle peut à ceux qui sont partis, et ne refait pas la maison. Null : on n'y va pas à pied. */
+export function reprendre(m: Monde, f: Famille, l: MaisonLaissee, de: Vec): Famille | null {
+  const { prix: _prix, ...terre } = l.terre;
+  const logee = l.terre.facon === 'maison';
+  // Dans une maison que le joueur avait vendue, tout se cherche dès maintenant : la porte, les lits, le feu.
+  const trajets = logee ? cheminsDe(m, { ...f, terre: { ...terre, depuis: m.sim.pas } }) : null;
+  const entree = trajets?.['entree']?.[0] ?? l.entree;
+  if (logee && !(trajets!['sol'] ?? trajets!['feu'])) return null;
+  const but = entree ?? l.maison;
+  const chemin = marcher(m, de, { x: but.x, y: but.y, portee: entree ? 0.8 : 2.5 });
+  if (!chemin) return null;
+  const prix = Math.min(f.bourse, prixLaissee(m.etat, l));
+  ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
+  inscrire(m, { piecesRachat: prix, piecesVenues: prix });
+  return {
+    ...f, bourse: f.bourse - prix, terre: { ...terre, depuis: m.sim.pas },
+    ...(!logee && {
+      maison: l.maison, meubles: l.meubles, traces: l.traces, exterieurs: l.exterieurs.map((x) => (x.texte === undefined ? x : { ...x, texte: `Les ${f.nom}` })),
+      chantier: { fait: 60, debout: 0, couverte: 0, maison: 30 },
+    }),
+    chemins: trajets ?? { entree: [entree ?? but] }, trajet: { points: [...chemin, entree ?? chemin.at(-1)!], depuis: m.sim.pas, fin: m.sim.pas },
+  };
+}
+/** « Racheter » : la maison, ses meubles, son jardin et sa clôture deviennent au joueur ; les pièces vont à ceux qui sont partis. */
+export const racheterMaison = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const l = m.sim.familles?.laissees?.find((x) => x.id === id);
+    if (!l) return { raison: 'Cette maison n’est plus à vendre.' };
+    const prix = prixLaissee(m.etat, l);
+    if (m.sim.pieces < prix) return { raison: `Il te manque ${nombre(Math.ceil(prix - m.sim.pieces))} pièces.` };
+    m.sim.pieces -= prix;
+    const etat = etatLaissee(l, m.sim.pas);
+    ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
+    inscrire(m, { piecesRachat: prix });
+    let maisonId = l.terre.maisonId;
+    if (l.terre.facon !== 'maison') {
+      // Tout prend un numéro du joueur : plus rien n'y porte le nom de la famille.
+      const n = numeros(m.etat);
+      const noms = new Map<string, string>();
+      const { maison, ...reste } = l;
+      const { proprietaire: _proprietaire, habitude: _habitude, ...plan } = maison;
+      const siens = JSON.parse(JSON.stringify({ maison: plan, meubles: reste.meubles, exterieurs: reste.exterieurs.filter((x) => x.texte === undefined), traces: reste.traces }).replace(/"famille-\d+\/([a-z]+)[^"]*"/g, (id0, genre: string) => {
+        let neuf = noms.get(id0);
+        if (!neuf) noms.set(id0, (neuf = n.id(genre)));
+        return `"${neuf}"`;
+      })) as { maison: PlanMaison; meubles: EtatJeu['meubles'][number][]; exterieurs: EtatJeu['exterieurs'][number][]; traces: EtatJeu['traces'][number][] };
+      m.etat = { ...m.etat, maisons: [...m.etat.maisons, siens.maison], meubles: [...m.etat.meubles, ...siens.meubles], exterieurs: [...m.etat.exterieurs, ...siens.exterieurs], traces: [...m.etat.traces, ...siens.traces], compteur: n.compteur };
+      inscrireBati(m, siens);
+      maisonId = siens.maison.id;
+    }
+    // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.
+    if (maisonId) vieillirToit(m, maisonId, etat);
+    return { avis: `La maison des ${l.de} est à toi. ${nombre(prix)} pièces leur sont envoyées.` };
+  });
+
+// ───────────── Aider ─────────────
+
+const PARTIS = 'Ils ne sont plus là.';
+const chezLui = (m: Monde, id: string): (Famille & { compte: CompteFamille }) | null => { const f = trouver(m, id); return f && vitIci(f) ? f : null; };
+/** Des vivres du joueur, de quoi faire tant de pièces : ce qui se garde le moins d'abord. Rien n'est pris ici. */
+function puiserVivres(m: Pick<Monde, 'sim'>, valeur: number): { r: IdRessource; q: number }[] {
+  const l: { r: IdRessource; q: number }[] = [];
+  let reste = valeur;
+  for (const r of Object.keys(NOURRITURE) as IdRessource[]) {
+    const prix = coutRessource(r);
+    const la = Math.floor(m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) + 1e-6);
+    const q = Math.min(la, Math.ceil(reste / prix - 1e-6));
+    if (q <= 0) continue;
+    l.push({ r, q });
+    reste -= q * prix;
+    if (reste <= 0) break;
+  }
+  return l;
+}
+const vautEnTout = (l: readonly { r: IdRessource; q: number }[]): number => l.reduce((s, x) => s + coutRessource(x.r) * x.q, 0);
+function sortir(m: Monde, r: IdRessource, q: number): void {
+  noter(m, 'vendu', r, q);
+  let reste = q;
+  for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
+    const n = Math.min(reste, quantite(s.contenu, r));
+    if (n > 0) prendre(m, m.sim.stocks.find((x) => x.id === s.id)!, r, n);
+    reste -= n;
+    if (reste <= 1e-9) return;
+  }
+}
+/** Un cadeau ne compte dans l'estime qu'une fois tous les douze jours par famille. */
+export function remercier(m: Monde, f: Famille & { compte: CompteFamille }, quoi: 'don' | 'toit'): void {
+  const v = villageDe(m.sim.familles);
+  const recent = f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
+  const estime = recent ? v.estime : marquerEstime(v.estime, 'don');
+  marquer(m, { quoi, nom: f.nom, ...(estime !== v.estime && { estime: estime - v.estime }) }, { estime });
+}
+/** « Donner » : huit jours de vivres pris dans les réserves du joueur. */
+export const donnerVivres = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f) return { raison: PARTIS };
+    const voulu = nourritureDe(f, m.sim.pas) * AIDE.jours;
+    const l = puiserVivres(m, voulu);
+    if (vautEnTout(l) < nourritureDe(f, m.sim.pas)) return { raison: 'Tu n’as pas de vivres à leur donner.' };
+    for (const x of l) sortir(m, x.r, x.q);
+    const recus = vautEnTout(l);
+    remercier(m, f, 'don');
+    const c = f.compte;
+    const part = c.part && c.part.cause === 'faim' ? undefined : c.part;
+    const { part: _part, demande: _demande, aime: _aime, ...reste } = c;
+    changer(m, { ...f, compte: { ...reste, ...(part && { part }), grenier: c.grenier + recus, faim: 0, triste: 0, cadeau: m.sim.pas, demande: { pas: m.sim.pas, ouverte: false }, bonheur: Math.min(100, c.bonheur + BONHEUR.cadeau), an: { ...c.an, recu: c.an.recu + recus } } });
+    inscrire(m, { recu: recus });
+    const jours = Math.floor(recus / nourritureDe(f, m.sim.pas) + 1e-6);
+    return { avis: `Tu donnes aux ${f.nom} ${l.map((x) => enClair(x.r, x.q)).join(', ')} : ${jours} jour${jours > 1 ? 's' : ''} de vivres.` };
+  });
+/** « Offrir » ce qu'ils aiment : un cadeau à leur goût compte double, dans leur cœur et au village. */
+export const offrirCadeau = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f) return { raison: PARTIS };
+    const raison = refusCadeau(m, f);
+    if (raison) return { raison };
+    const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
+    sortir(m, r, q);
+    const v = villageDe(m.sim.familles);
+    const recent = f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
+    let { estime } = v;
+    if (!recent) for (let i = 0; i < DOUBLE; i++) estime = marquerEstime(estime, 'don');
+    marquer(m, { quoi: 'offre', nom: f.nom, ...(estime !== v.estime && { estime: estime - v.estime }) }, { estime });
+    changer(m, { ...f, compte: { ...f.compte, triste: 0, cadeau: m.sim.pas, aime: true, bonheur: Math.min(100, f.compte.bonheur + BONHEUR.cadeau * DOUBLE), an: { ...f.compte.an, recu: f.compte.an.recu + coutRessource(r) * q } } });
+    // Ils s'en servent aussitôt : cela n'entre pas dans leur grenier.
+    inscrire(m, { recu: coutRessource(r) * q, besoins: coutRessource(r) * q });
+    return { avis: `Tu offres aux ${f.nom} ${enClair(r, q)} : c’est tout à fait à leur goût.` };
+  });
+function refusCadeau(m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille }): string | null {
+  const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
+  if (f.compte.aime && f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR) return 'Ils ont encore ton dernier cadeau en tête : attends quelques jours.';
+  return m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) < q - 1e-6 ? `Il te faut ${enClair(r, q)}.` : null;
+}
+/** « Renvoyer » : ils ont douze jours pour partir. Le village n'aime pas cela, et on en parle au loin. On ne renvoie pas quelqu'un de sa propre terre. */
+export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f) return { raison: PARTIS };
+    if (chezElle(f)) return { raison: 'Ils sont chez eux : cette terre leur appartient.' };
+    if (f.compte.part?.cause === 'renvoi') return { raison: 'Tu le leur as déjà dit.' };
+    const v = villageDe(m.sim.familles);
+    const [estime, reputation] = [marquerEstime(v.estime, 'renvoi'), Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi)];
+    // Ils avaient déjà dit qu'ils partaient : ce jour-là tient, s'il vient avant.
+    const pas = Math.min(f.compte.part?.pas ?? Infinity, m.sim.pas + RENVOI.delai * MINUTES_JOUR);
+    changer(m, { ...f, compte: { ...f.compte, part: { pas, cause: 'renvoi' } } });
+    marquer(m, { quoi: 'renvoi', nom: f.nom, estime: estime - v.estime, reputation: reputation - v.reputation }, { estime, reputation });
+    return { avis: `Les ${f.nom} ont ${Math.ceil((pas - m.sim.pas) / MINUTES_JOUR)} jours pour partir.` };
+  });
+const chezElle = (f: Famille): boolean => f.terre?.facon === 'vendue' || !!f.terre?.vendue;
+/** « Refuser » l'aide demandée : ils se débrouilleront, ou non. */
+export const refuserAide = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f?.compte.demande?.ouverte) return { raison: 'Ils ne demandent rien.' };
+    changer(m, { ...f, compte: { ...f.compte, demande: { ...f.compte.demande, ouverte: false } } });
+    return { avis: `Les ${f.nom} se débrouilleront seuls.` };
+  });
+/** « Aider » : de la paille et du bois pour leur toit. */
+export const reparerLeurToit = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const f = chezLui(m, id);
+    if (!f) return { raison: PARTIS };
+    if (f.compte.toit < TOIT.fuit) return { raison: 'Leur toit est en bon état.' };
+    const l = Object.entries(TOIT.reparer) as [IdRessource, number][];
+    const manque = l.filter(([r, q]) => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) < q);
+    if (manque.length) return { raison: `Il te faut ${l.map(([r, q]) => enClair(r, q)).join(' et ')}.` };
+    for (const [r, q] of l) sortir(m, r, q);
+    remercier(m, f, 'toit');
+    const c = f.compte;
+    const { part, aime: _aime, ...reste } = c;
+    changer(m, { ...f, compte: { ...reste, ...(part && part.cause !== 'toit' && { part }), toit: 0, triste: 0, cadeau: m.sim.pas, bonheur: Math.min(100, c.bonheur + BONHEUR.cadeau) } });
+    // Employé aussitôt sur leur toit : reçu, puis dépensé.
+    const vaut = l.reduce((s, [r, q]) => s + coutRessource(r) * q, 0);
+    inscrire(m, { recu: vaut, besoins: vaut });
+    return { avis: `Tu donnes aux ${f.nom} de quoi refaire leur toit.` };
+  });
+
+// ───────────── Impôts ─────────────
+
+const PAS_DE_FAMILLES = 'Les familles ne viennent pas encore ici.';
+/** « Appliquer » : les nouveaux taux, dès maintenant. */
+export const reglerImpots = (recu: EtatJeu, taux: Taux): ResultatTache =>
+  commander(recu, (m) => {
+    if (!m.sim.familles) return { raison: PAS_DE_FAMILLES };
+    const permis = levables(m);
+    if (!permis.length) return { raison: `Il faut être paysan libre pour lever un loyer.` };
+    const avant = tauxVoulus(m.sim.familles);
+    ecrireVillage(m, { taux: { ...avant, ...Object.fromEntries(permis.filter((i) => taux[i] !== undefined).map((i) => [i, tauxLu(taux[i])])) } });
+    return { avis: 'C’est dit : tout le monde le sait au village.' };
+  });
+/** « Faire grâce » : plus d'impôts pendant douze jours, et l'estime monte. */
+export const faireGrace = (recu: EtatJeu): ResultatTache =>
+  commander(recu, (m) => {
+    if (!m.sim.familles?.familles.some(vitIci)) return { raison: 'Aucune famille ne vit encore chez toi.' };
+    if (!levables(m).length) return { raison: 'Tu ne lèves encore aucun impôt.' };
+    if (enGrace(m.sim.familles, m.sim.pas)) return { raison: 'Tu leur fais déjà grâce.' };
+    const v = villageDe(m.sim.familles);
+    const estime = marquerEstime(v.estime, 'grace');
+    marquer(m, { quoi: 'grace', estime: estime - v.estime }, { estime, grace: m.sim.pas + GRACE_JOURS * MINUTES_JOUR });
+    return { avis: `Pas d’impôts pendant ${GRACE_JOURS} jours. Le village s’en souviendra.` };
+  });
+/** Ceux qui ont un sens aujourd'hui : le rang qu'il faut, et de quoi les lever. La taxe de marché attend le marché. */
+function levables(m: Pick<Monde, 'sim' | 'etat'>): IdImpot[] {
+  const rang = rangDe(m);
+  return (['loyer', 'taille', 'banalites'] as const).filter((i) => rang >= IMPOTS[i].rang && (i !== 'banalites' || lieuxCommunsDe({ ...m.etat, simulation: m.sim as never }).some((x) => x.quoi === 'four' || x.quoi === 'moulin')));
+}
+
+export interface EffetImpots {
+  /** Pièces par an, au prix de ce qu'elles portent. */
+  parAn: number;
+  /** Par impôt. */
+  lignes: Readonly<Partial<Record<IdImpot, number>>>;
+  /** Part prise en tout à une famille ordinaire, et le mot qui va avec. */
+  poids: number;
+  jugement: Jugement;
+  /** Familles qui partiraient dans l'année ; la première, dans tant de jours. */
+  partiraient: number;
+  premiere: number | null;
+  /** Points d'estime par jour. */
+  estime: number;
+  /** « À 60 %, … » : ce qu'il faut savoir avant de valider ; absent : rien à craindre. */
+  alerte?: string;
+}
+/** Ce que feraient ces taux, si on les appliquait : à chaque mouvement du curseur, sans rien changer. */
+export function essayerImpots(recu: EtatJeu, taux: Taux): EffetImpots {
+  const m = lire(recu);
+  const familles = m?.sim.familles?.familles.filter(vitIci) ?? [];
+  const rien: EffetImpots = { parAn: 0, lignes: {}, poids: 0, jugement: 'libre', partiraient: 0, premiere: null, estime: 0 };
+  if (!m?.sim.familles) return rien;
+  const communs = lieuxCommunsDe(m.etat);
+  const lignes: Partial<Record<IdImpot, number>> = {};
+  let [parAn, somme, partiraient] = [0, 0, 0];
+  let premiere: number | null = null;
+  for (const f of familles) {
+    const cuit = communsPres(communs, f).some((x) => x.quoi === 'four' && !enPanne(x.etat));
+    const v = leverImpots({ revenu: produitDe(f), banalites: cuit ? (nourritureDe(f, m.sim.pas) * JOURS_ANNEE) / 3 : 0 }, tauxPour(f, taux, rangDe(m), Infinity, false));
+    for (const l of v.lignes) lignes[l.impot] = (lignes[l.impot] ?? 0) + l.pris;
+    parAn += v.pris;
+    somme += v.poids;
+    const n = joursAvantDeMenager(v.poids, patienceDe(f));
+    const reste = n === null ? null : Math.max(1, Math.ceil((1 - f.compte.colere) * n));
+    if (reste !== null && reste <= JOURS_ANNEE) { partiraient++; premiere = Math.min(premiere ?? Infinity, reste); }
+  }
+  const poids = familles.length ? somme / familles.length : leverImpots({ revenu: 100 }, tauxPour({}, taux, rangDe(m), 0, false)).poids;
+  const pannes = communs.filter((x) => enPanne(x.etat)).length;
+  const estime = estimeParJour({ poids, pannes, gratuits: prixDuCommun(rangDe(m), taux) === 0 ? communs.length - pannes : 0 });
+  const [n, t] = [familles.length, Math.round(poids)];
+  const alerte = !partiraient ? (poids > 25 ? `À ${t} %, l’impôt est lourd : ${n > 1 ? 'elles tiennent' : 'elle tient'}, mais ne met${n > 1 ? 'tent' : ''} plus rien de côté. À la première disette, ${n > 1 ? 'elles auront' : 'elle aura'} faim.` : undefined)
+    : `À ${t} %, l’impôt ruine tes gens. ${n === 1 ? `La famille partirait dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais sa part.` : `${partiraient === n ? `Les ${n} familles partiraient` : `${partiraient} famille${partiraient > 1 ? 's' : ''} sur ${n} partirai${partiraient > 1 ? 'en' : ''}t`}, la première dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais leur part.`}`;
+  return { parAn, lignes, poids, jugement: jugementDe(poids), partiraient, premiere, estime, ...(alerte && { alerte }) };
+}
+
+export interface VueImpots {
+  /** Ceux que l'on peut régler aujourd'hui, avec leur taux. Vide : pas encore le rang. */
+  impots: readonly { id: IdImpot; nom: string; porte: string; taux: number }[];
+  taux: Taux;
+  /** Jours de grâce qui restent. */
+  grace: number;
+  familles: number;
+  estime: number;
+  /** Pourquoi rien ne se règle encore. */
+  phrase?: string;
+  /** Ce qui a été porté chez toi depuis le début. */
+  verse: number;
+}
+export const lireImpots = parEtat((recu: EtatJeu): VueImpots | null => {
+  const m = recu.simulation?.familles ? lire(recu) : null;
+  if (!m) return null;
+  const s = m.sim.familles!;
+  const taux = tauxVoulus(s);
+  const impots = levables(m).map((id) => ({ id, nom: IMPOTS[id].nom, porte: IMPOTS[id].porte, taux: tauxLu(taux[id]) }));
+  return {
+    impots, taux, grace: enGrace(s, m.sim.pas) ? Math.ceil((s.village!.grace! - m.sim.pas) / MINUTES_JOUR) : 0, familles: s.familles.filter(vitIci).length, estime: villageDe(s).estime, verse: villageDe(s).livre.verse,
+    ...(!impots.length && { phrase: 'Tu pourras lever un loyer quand tu seras paysan libre, au niveau 6. D’ici là, tes voisins ne te doivent rien.' }),
+  };
+});
+
+export interface LigneEstime { quoi: string; points: number; parSaison?: true; jours?: number }
+export interface VueEstime {
+  estime: number;
+  reputation: number;
+  /** Ce qu'on dit au loin. */
+  phrase: string;
+  monteEstime: readonly LigneEstime[];
+  baisseEstime: readonly LigneEstime[];
+  monteReputation: readonly LigneEstime[];
+  baisseReputation: readonly LigneEstime[];
+  /** Ce que cela change : familles, ouvriers, prix du marchand. */
+  effets: readonly string[];
+  /** Quelqu'un vit-il ici ? Sinon les jauges attendent. */
+  vit: boolean;
+}
+const SAISON = 12;
+const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis`, offre: (n) => `Tu as fait un cadeau aux ${n}`, renvoi: (n) => `Tu as renvoyé les ${n}`, saisie: () => 'Une dette n’a pas été rendue' };
+export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
+  const m = recu.simulation?.familles ? lire(recu) : null;
+  if (!m) return null;
+  const s = m.sim.familles!;
+  const v = villageDe(s);
+  const siens = s.familles.filter(vitIci);
+  const communs = lieuxCommunsDe(m.etat).filter((x) => siens.some((f) => communsPres([x], f).length));
+  const poids = siens.length ? siens.reduce((n, f) => n + Math.min(poidsActuel(m, f, communs), f.compte.poids), 0) / siens.length : 0;
+  const pannes = Math.min(ESTIME_COMMUNS.lieux, communs.filter((x) => enPanne(x.etat)).length);
+  const gratuits = prixDuCommun(rangDe(m), tauxVoulus(s)) === 0 ? Math.min(ESTIME_COMMUNS.lieux, communs.length - pannes) : 0;
+  const [e, r]: [LigneEstime[], LigneEstime[]] = [[], []];
+  if (siens.length) {
+    const i = lireTable(ESTIME_IMPOTS, poids) * SAISON;
+    if (Math.abs(i) >= 0.5) e.push({ quoi: poids === 0 ? 'Aucun impôt' : i > 0 ? 'Impôts légers' : 'Impôts lourds', points: i, parSaison: true });
+    if (gratuits) e.push({ quoi: gratuits > 1 ? `${gratuits} lieux communs gratuits` : 'Un lieu commun gratuit', points: gratuits * ESTIME_COMMUNS.gratuit * SAISON, parSaison: true });
+    if (pannes) e.push({ quoi: pannes > 1 ? `${pannes} lieux communs en panne` : 'Un lieu commun en panne', points: pannes * ESTIME_COMMUNS.panne * SAISON, parSaison: true });
+    const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
+    const va = (avancerReputation(v.reputation, bonsTraitements({ estime: v.estime, poids, dons }), 1) - v.reputation) * SAISON;
+    if (Math.abs(va) >= 0.05) r.push({ quoi: va > 0 ? (v.reputation < 50 ? 'Le temps fait oublier' : 'Tes gens sont bien traités') : 'On parle moins de toi', points: va, parSaison: true });
+  }
+  for (const x of [...v.journal].reverse()) {
+    const jours = Math.floor((m.sim.pas - x.pas) / MINUTES_JOUR);
+    if (jours > JOURS_ANNEE) continue;
+    if (x.estime) e.push({ quoi: FAITS[x.quoi](x.nom), points: x.estime, jours });
+    if (x.reputation) r.push({ quoi: FAITS[x.quoi](x.nom), points: x.reputation, jours });
+  }
+  const a = attraitsDe(v.estime, v.reputation);
+  const pc = (n: number): number => Math.round(Math.abs(n - 1) * 100);
+  const effets = [
+    a.familles > 1.02 ? `Les familles viennent plus vite : ${pc(a.familles)} % de plus.` : a.familles < 0.98 ? `Les familles viennent moins : ${pc(a.familles)} % de moins.` : 'Les familles viennent comme partout ailleurs.',
+    ...(a.habilete > 1.005 ? [`Les ouvriers qui se présentent sont plus habiles : ${pc(a.habilete)} % de mieux.`] : []), ...(a.vente > 1.005 ? [`Le marchand te fait de meilleurs prix : ${pc(a.vente)} %.`] : []), ...(a.marchand < 0.98 ? ['Le marchand saute certains passages.'] : []),
+  ];
+  const [haut, bas] = [(l: LigneEstime[]) => l.filter((x) => x.points > 0), (l: LigneEstime[]) => l.filter((x) => x.points < 0)];
+  return { estime: v.estime, reputation: v.reputation, phrase: phraseDeReputation(v.reputation), monteEstime: haut(e), baisseEstime: bas(e), monteReputation: haut(r), baisseReputation: bas(r), effets, vit: siens.length > 0 };
+});
+
+// ───────────── La zone commune ─────────────
+
+export interface TriZone { zone: { x: number; y: number; l: number; h: number }; surface: number; lieux: readonly LieuCommun[]; raison?: string }
+/** Ce que vaudrait cette zone, sans rien changer : à chaque mouvement du doigt. */
+export function trierZone(recu: EtatJeu, p: { x: number; y: number; l: number; h: number }): TriZone {
+  const v = villageDe(recu.simulation?.familles);
+  const cases: Vec[] = [];
+  if (p.l * p.h <= 1600) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.l; x++) cases.push({ x, y });
+  const r = cases.length ? tracerZone('zone', cases) : { raison: 'Cette zone est trop grande : 400 cases au plus.' };
+  const avec: EtatJeu = { ...recu, simulation: { ...recu.simulation!, familles: { ...recu.simulation!.familles!, village: { ...v, zones: [{ id: 'zone', ...p }] } } } };
+  const lieux = lieuxCommunsDe(avec).filter((x) => x.x >= p.x && x.x < p.x + p.l && x.y >= p.y && x.y < p.y + p.h);
+  const raison = 'raison' in r ? r.raison : cases.some((c) => !estAMoi(recu, c.x, c.y)) ? 'Une partie de cette terre n’est pas à toi.' : (v.zones ?? []).some((z) => p.x < z.x + z.l && p.x + p.l > z.x && p.y < z.y + z.h && p.y + p.h > z.y) ? 'Une zone commune est déjà ici.'
+    : (recu.simulation?.familles?.familles ?? []).some((f) => { const q = f.terre?.parcelle; return q && p.x < q.x + q.l && p.x + p.l > q.x && p.y < q.y + q.h && p.y + p.h > q.y; }) ? 'C’est la terre d’une famille.' : undefined;
+  return { zone: p, surface: p.l * p.h, lieux, ...(raison && { raison }) };
+}
+export const creerZoneCommune = (recu: EtatJeu, p: { x: number; y: number; l: number; h: number }): ResultatTache =>
+  commander(recu, (m) => {
+    if (!m.sim.familles) return { raison: PAS_DE_FAMILLES };
+    const t = trierZone({ ...m.etat, simulation: m.sim as never }, p);
+    if (t.raison) return { raison: t.raison };
+    const zones = villageDe(m.sim.familles).zones ?? [];
+    const n = zones.reduce((k, z) => Math.max(k, Number(z.id.slice(5)) || 0), 0) + 1;
+    ecrireVillage(m, { zones: [...zones, { id: `zone-${n}`, x: p.x, y: p.y, l: p.l, h: p.h }] });
+    return { avis: t.lieux.length ? `${majuscule(nommer(t.lieux))} ${t.lieux.length > 1 ? 'servent' : 'sert'} maintenant à tout le village.` : 'La zone est tracée. Bâtis-y un puits, un four ou un fumoir : ils serviront à tous.' };
+  });
+export const retirerZoneCommune = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const v = villageDe(m.sim.familles);
+    if (!v.zones?.some((z) => z.id === id)) return { raison: 'Cette zone n’existe plus.' };
+    const { zones, ...reste } = v;
+    const l = zones.filter((z) => z.id !== id);
+    ecrire(m, { village: { ...reste, ...(l.length && { zones: l }) } });
+    return { avis: 'Ce qui s’y trouve n’est plus qu’à toi.' };
+  });
+/** Le joueur remet lui-même un lieu commun en état. */
+export const reparerCommun = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const x = lieuxCommunsDe({ ...m.etat, simulation: m.sim as never }).find((c) => c.id === id);
+    if (!x) return { raison: 'Ce lieu ne sert plus à tous.' };
+    if (x.etat > 0.95) return { raison: 'Il est en bon état.' };
+    const l = Object.entries(REMISE_COMMUN) as [IdRessource, number][];
+    if (l.some(([r, q]) => m.sim.stocks.reduce((s, k) => s + (k.genre === 'foyer' ? 0 : quantite(k.contenu, r)), 0) < q)) return { raison: `Il te faut ${l.map(([r, q]) => enClair(r, q)).join(' et ')}.` };
+    for (const [r, q] of l) { sortirPour(m, r, q); }
+    ecrireVillage(m, { communs: { ...villageDe(m.sim.familles).communs, [id]: 1 } });
+    return { avis: `${majuscule(NOMS_COMMUNS[x.quoi])} est remis en état.` };
+  });
+/** Employé sur place, et non donné. */
+function sortirPour(m: Monde, r: IdRessource, q: number): void {
+  let reste = q;
+  for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
+    const n = Math.min(reste, quantite(s.contenu, r));
+    if (n > 0) { prendre(m, s, r, n); reste -= n; }
+  }
+  noter(m, 'utilise', r, q - Math.max(0, reste));
+}
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+export const NOMS_COMMUNS: Readonly<Record<LieuCommun['quoi'], string>> = { four: 'le four', moulin: 'le moulin', puits: 'le puits', fumoir: 'le fumoir' };
+const nommer = (l: readonly LieuCommun[]): string => { const n = l.map((x) => NOMS_COMMUNS[x.quoi]); return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n.at(-1)}` : n[0]!; };
+export interface VueCommun { id: string; quoi: LieuCommun['quoi']; nom: string; ou: Vec; etat: number; panne: boolean; usagers: number; /** « Au tour des Caron de l'entretenir. » */ phrase: string }
+export interface VueCommuns { zones: readonly ZonePosee[]; lieux: readonly VueCommun[]; phrase: string }
+export const lireCommuns = parEtat((recu: EtatJeu): VueCommuns | null => {
+  const m = recu.simulation?.familles ? lire(recu) : null;
+  if (!m) return null;
+  const s = m.sim.familles!;
+  const siens = s.familles.filter(vitIci);
+  const jour = Math.floor(m.jour);
+  const lieux = lieuxCommunsDe(m.etat).map((x): VueCommun => {
+    const usagers = siens.filter((f) => communsPres([x], f).length);
+    const g = gardienDe(x, siens, jour);
+    const phrase = !usagers.length ? 'Aucune famille n’habite assez près pour s’en servir.' : g ? `Au tour des ${g.nom} de l’entretenir.` : 'Celle dont c’est le tour n’en a pas le cœur : il s’abîme.';
+    return { id: x.id, quoi: x.quoi, nom: majuscule(NOMS_COMMUNS[x.quoi]), ou: { x: x.x, y: x.y }, etat: x.etat, panne: enPanne(x.etat), usagers: usagers.length, phrase };
+  });
+  const zones = s.village?.zones ?? [];
+  return { zones, lieux, phrase: zones.length || lieux.length ? '' : 'Trace une zone commune : Construire, Terrain, Commun. Le puits, le four et le fumoir qui s’y trouvent serviront à toutes les familles.' };
+});
+
+// ───────────── Ce que la fiche en montre ─────────────
+
+export interface VueCompte {
+  bonheur: number;
+  /** « Contents », « Ça va », « Malheureux ». */
+  humeur: string;
+  /** La cause qui pèse le plus. */
+  cause: string;
+  causes: readonly CauseBonheur[];
+  /** Jours de vivres devant eux. */
+  vivres: number;
+  /** « 7 pains » : ce qu'ils ont porté la dernière fois. */
+  dernier?: string;
+  /** « 7 pains tous les six jours » n'est vrai que si l'on prend quelque chose : ce qu'ils portent par an, en pièces. */
+  parAn: number;
+  /** Ce qu'ils doivent encore de la terre achetée. */
+  du?: number;
+  toitFuit: boolean;
+  /** Ils demandent des vivres ; et ce que le joueur donnerait. */
+  demande: boolean;
+  don: { jours: number; quoi: string; possible: boolean };
+  /** Son argent, ses clients, sa maison. */
+  argent: VueArgent;
+  /** Ce qu'ils aimeraient recevoir ; `refus` : pourquoi on ne peut pas l'offrir maintenant. */
+  cadeau: { quoi: string; refus?: string };
+  /** On peut les renvoyer : la terre est au joueur, et ce n'est pas déjà dit. */
+  renvoyable: boolean;
+  /** Ils partiront dans tant de jours, et pourquoi. */
+  part?: { jours: number; phrase: string };
+  /** L'année en cours et celle d'avant. */
+  an: CompteFamille['an'];
+  avant?: CompteFamille['an'];
+  cote: number;
+}
+const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés', dette: 'ils ne peuvent plus rendre leur dette' };
+export function lireCompte(m: Monde, f: Famille): VueCompte | null {
+  if (!vitIci(f)) return null;
+  const communs = lieuxCommunsDe(m.etat);
+  const a = alentours(m, f, communs);
+  const causes = causesBonheur(f, a, m.etat);
+  const c = f.compte;
+  // Contents : ce qui leur plaît le plus. Sinon, ce qui pèse le plus ; s'il ne reste rien qui pèse, ils se remettent.
+  const triees = [...causes].sort((x, y) => x.points - y.points);
+  const dit = c.bonheur >= BONHEUR.content ? triees.at(-1) : triees[0] && triees[0].points < 0 ? triees[0] : { quoi: 'Ils se remettent peu à peu' };
+  const p = f.compte.part;
+  const [aime, refus] = [OFFRIR[f.gouts.aime], refusCadeau(m, f)];
+  const l = puiserVivres(m, nourritureDe(f, m.sim.pas) * AIDE.jours);
+  const jours = Math.floor(vautEnTout(l) / nourritureDe(f, m.sim.pas) + 1e-6);
+  const reste = p ? Math.max(1, Math.ceil((p.pas - m.sim.pas) / MINUTES_JOUR)) : 0;
+  return {
+    bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
+    ...(c.dernier && { dernier: direDernier(c.dernier) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
+    argent: lireArgent(m, f), cadeau: { quoi: enClair(aime.ressource, aime.quantite), ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
+    ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
+  };
+}
+export interface VueLaissee { id: string; de: string; prix: number; /** Jours pour la racheter ; 0 : une autre famille peut la prendre. */ jours: number; etat: number; phrase: string; ou: Vec; parcelle?: { x: number; y: number; l: number; h: number }; maisonId?: string; possible: boolean }
+export const lireLaissees = parEtat((recu: EtatJeu): readonly VueLaissee[] => {
+  const m = recu.simulation?.familles?.laissees?.length ? lire(recu) : null;
+  if (!m) return [];
+  return m.sim.familles!.laissees!.map((l) => {
+    const jours = joursPourRacheter(l, m.sim.pas);
+    const prix = prixLaissee(m.etat, l);
+    return {
+      id: l.id, de: l.de, prix, jours, etat: etatLaissee(l, m.sim.pas), ou: { x: l.maison.x, y: l.maison.y }, possible: m.sim.pieces >= prix, ...(l.terre.parcelle && { parcelle: l.terre.parcelle }), ...(l.terre.maisonId && { maisonId: l.terre.maisonId }),
+      phrase: jours > 0 ? `Elle t’est proposée encore ${jours} jour${jours > 1 ? 's' : ''}. Ensuite, une autre famille pourra la prendre.` : 'Une famille de passage peut la prendre. Tu peux encore la racheter avant elle.',
+    };
+  });
+});
+export const laisseeEn = (etat: EtatJeu, x: number, y: number): string | null => etat.simulation?.familles?.laissees?.find((l) => { const p = l.terre.parcelle; return p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; })?.id ?? null;
+
+/** Ce que les alertes en disent, à la suite de celles des familles. */
+export function alertesVillage(m: Monde): Alerte[] {
+  const s = m.sim.familles;
+  if (!s) return [];
+  const res: Alerte[] = [];
+  const { pas } = m.sim;
+  const siens = s.familles.filter(vitIci);
+  const ouDe = (f: Famille): Vec => f.chemins?.['entree']?.[0] ?? f.sortie;
+  for (const f of siens) {
+    const c = f.compte;
+    const plus = { ou: ouDe(f), familleId: f.id };
+    if (c.part) { const j = Math.max(1, Math.ceil((c.part.pas - pas) / MINUTES_JOUR)); res.push({ id: `famille_part:${f.id}`, niveau: j <= 3 ? 'grave' : 'attention', phrase: `Les ${f.nom} partiront dans ${j} jour${j > 1 ? 's' : ''} : ${CAUSES[c.part.cause]}.`, ...plus }); }
+    else if (c.demande?.ouverte) res.push({ id: `famille_aide:${f.id}`, niveau: 'attention', phrase: `Les ${f.nom} n’ont presque plus rien : « Il nous manque ${AIDE.jours} jours de pain. »`, ...plus });
+    else if (c.toit >= TOIT.fuit) res.push({ id: `famille_toit:${f.id}`, niveau: 'info', phrase: `Le toit des ${f.nom} fuit : ils n’ont plus de quoi l’entretenir.`, ...plus });
+    if (c.libre !== undefined && c.libre > pas && c.libre <= pas + PREVENIR_LOYER * MINUTES_JOUR && c.libre - pas > (PREVENIR_LOYER - 1) * MINUTES_JOUR) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Tu es paysan libre : les ${f.nom} te porteront un loyer dans ${PREVENIR_LOYER} jours.`, ...plus });
+    if (c.dernier && c.dernier.pas - c.depuis < 12 * MINUTES_JOUR && pas - c.dernier.pas < 180) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Les ${f.nom} t’ont apporté leur ${f.terre?.facon === 'vendue' || f.terre?.vendue ? 'dû' : 'loyer'} : ${direDernier(c.dernier)}.`, ...plus });
+  }
+  for (const p of s.village?.partis ?? []) if (pas - p.pas < 1.5 * MINUTES_JOUR) { const l = s.laissees?.find((x) => x.de === p.nom && x.depuis === p.pas); res.push({ id: `famille_partie:${p.nom}`, niveau: 'attention', phrase: `Les ${p.nom} sont partis : ${CAUSES[p.cause]}.${l ? ' Tu as un an pour racheter leur maison.' : ''}`, ...(l && { ou: l.entree ?? { x: l.maison.x, y: l.maison.y }, familleId: l.id }) }); }
+  if (siens.length) {
+    const jour = Math.floor(m.jour);
+    const debut = (((jour - RECOLTES.debut) % JOURS_ANNEE) + JOURS_ANNEE) % JOURS_ANNEE;
+    const a = anneeDe(m.etat.carte!.graine, jour);
+    if (debut < RECOLTES.annonce && a !== 'ordinaire') res.push({ id: 'famille_annee', niveau: a === 'disette' ? 'attention' : 'info', phrase: a === 'disette' ? 'Mauvaise année chez les familles : leurs récoltes seront maigres jusqu’à l’été prochain. Baisse l’impôt, ou garde de quoi les aider.' : 'Belle année chez les familles : leurs granges seront pleines.' });
+    for (const x of lieuxCommunsDe(m.etat)) if (enPanne(x.etat) && siens.some((f) => communsPres([x], f).length)) res.push({ id: `famille_panne:${x.id}`, niveau: 'info', phrase: `${majuscule(NOMS_COMMUNS[x.quoi])} commun est en panne : remets-le en état.`, ou: { x: x.x, y: x.y } });
+  }
+  if (siens.length) res.push(...alertesMarche(m));
+  return res;
+}

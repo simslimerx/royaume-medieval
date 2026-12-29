@@ -16,6 +16,9 @@ import type { EtatRichesse } from './richesse-etat';
 import type { EtatSoif } from './soif-etat';
 import type { EtatFours } from './fours-etat';
 import type { EtatElevage } from './elevage-etat';
+import type { EtatPrets } from './prets-etat';
+import type { EtatFamilles } from './familles-etat';
+import type { EtatLignee, Vie } from './lignee-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 import type { Entrepot } from './entrepots-etat';
@@ -366,8 +369,8 @@ export interface Personne {
   echelle?: AEchelle;
   /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */
   heures?: Readonly<Partial<Record<IdMetier, number>>>;
-  /** Chapitre 5, partie B : âge, enfance, vieillesse. Gardé tel quel d'ici là. */
-  vie?: object;
+  /** Chapitre 5, partie B : naissance, visage, ce qu'il apprend (`lignee-etat.ts`). Absent tant que le joueur n'a pas fondé de famille. */
+  vie?: Vie;
   /** Le métier dont il porte le tablier : celui de son dernier vrai ouvrage. Absent : sa vocation. */
   tenue?: IdMetier;
 }
@@ -856,12 +859,15 @@ export interface Simulation {
   fours?: EtatFours;
   /** RÉGLAGE (`activerElevage`). Présent : enclos, basse-cour et prés à foin (`elevage-etat.ts`). */
   elevage?: EtatElevage;
+  /** RÉGLAGE (`activerFamilles`). Présent : des familles viennent vivre dans le pays (`familles-etat.ts`). */
+  familles?: EtatFamilles;
+  /** Ce que le joueur a emprunté (`prets.ts`). Absent : il n'a jamais emprunté. */
+  prets?: EtatPrets;
   /**
-   * Chapitre 5, même version de sauvegarde (6) : les familles et l'argent (partie A), la lignée du joueur et sa chronique (B), la chasse et la météo (C).
-   * Leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`).
+   * La famille du joueur et sa chronique (chapitre 5, partie B, `lignee-etat.ts`). Absente tant qu'il n'a pas commencé de cour.
    */
-  familles?: object;
-  lignee?: object;
+  lignee?: EtatLignee;
+  /** La chasse et la météo (partie C) : leur place est gardée ; rien ne les écrit encore, et la relecture les rend tels quels (`sauvegarde.ts`). */
   chasse?: object;
   meteo?: object;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */

@@ -17,6 +17,8 @@ import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { MESSAGER } from './donnees/depart';
 import { EAU } from './donnees/eau';
 import { ECHELLE as ECHELLE_CHANTIER, type Geste } from './donnees/postes';
+import { AGES_VIE } from './donnees/lignee';
+import { annees, sexeDe } from './ages';
 import { GORGEES } from './donnees/soif';
 import { gesteDessine } from './postes';
 import { depasse } from './enjamber';
@@ -37,7 +39,7 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
   // Ses crochets de portefaix sur le dos.
   transporteur: 'transporteur',
   // Le fromager met la toque et le tablier blanc du cuisinier.
-  fromager: 'cuisinier', saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier',
+  fromager: 'cuisinier', saunier: 'saunier', cordier: 'cordier', fileuse: 'fileuse', herboriste: 'herboriste', berger: 'berger', soigneur: 'soigneur', intendant: 'intendant', armurier: 'armurier', barbier: 'barbier', boutiquier: 'boutiquier', banquier: 'banquier',
 };
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
@@ -57,13 +59,25 @@ export function objetPorte(c: Contenu): Objet | null {
 
 const connues = new Map<string, Apparence>();
 /** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. Un tablier de femme, fileuse ou tisserande, ne change pas l'allure du joueur, ni son chapeau. */
-export function apparence(p: Personne): Apparence {
-  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
-  const cle = `${p.id}/${role}`;
+export function apparence(p: Personne, pas = 0, noces = false, couleur?: string): Apparence {
+  const lisere = p.statut === 'libre' ? undefined : couleur;
+  const age = p.vie?.ne === undefined ? undefined : paliers(annees(p.vie.ne, pas));
+  const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : age === 'enfant' ? 'enfant' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
+  const cle = `${p.id}/${role}${p.vie ? `/${age}/${p.vie.sexe}/${p.vie.visage}/${noces}` : ''}${lisere ?? ''}`;
   let a = connues.get(cle);
-  if (!a) connues.set(cle, (a = { graine: graineTexte(p.id), role, ...(p.statut === 'joueur' && { joueur: true, sexe: 'homme', niveau: 1 }) }));
+  if (!a) {
+    if (connues.size > 2000) connues.clear();
+    // Un visage écrit : l'enfant devenu grand, ou quelqu'un venu d'une famille. Les autres gardent la tête qu'ils ont toujours eue.
+    const sien = p.vie?.visage !== undefined;
+    connues.set(cle, (a = {
+      graine: p.vie?.visage ?? graineTexte(p.id), role, ...(p.statut === 'joueur' ? { joueur: true, sexe: p.vie?.sexe ?? 'homme', niveau: 1 } : sien && { sexe: sexeDe(p) }),
+      ...(age && (age !== 'adulte' || sien) && { age }), ...(lisere !== undefined && { lisere }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true, sexe: sexeDe(p), ...(p.statut !== 'joueur' && { civil: true, niveau: 3 }) }),
+    }));
+  }
   return a;
 }
+/** Ce que l'on voit de l'âge. */
+export const paliers = (age: number): NonNullable<Apparence['age']> => (age < AGES_VIE.berceau ? 'nourrisson' : age < AGES_VIE.personne ? 'petit' : age < AGES_VIE.apprend ? 'enfant' : age < AGES_VIE.adulte ? 'adolescent' : age < AGES_VIE.gris ? 'adulte' : age < AGES_VIE.ancien ? 'grisonnant' : 'vieillard');
 
 /** Couché dans un lit ou sous une hutte : c'est là qu'il faut le dessiner, et non là où il s'est arrêté pour s'y mettre. */
 export function couche(etat: EtatJeu, p: Personne): { x: number; y: number; angle: number; abri?: string } | null {
@@ -126,6 +140,7 @@ export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche:
   if (enMarche && passage) return passage.pose;
   if (enMarche) return entrees(p.porte).length ? 'porter' : p.sante < 0.3 || p.besoins.repos > 0.85 ? 'fatigue' : 'marcher';
   const a = p.activite;
+  if (p.vie?.mal && (a.etape !== 'faire' || a.genre === 'oisif')) return 'malade';
   if (a.etape !== 'faire') return (p.file ?? 0) > 0 ? 'attendre' : 'debout';
   switch (a.genre) {
     case 'travailler': return travail === 'batir' && chantier ? gesteDuChantier(chantier) : travail ? (Object.hasOwn(POSES, travail) ? (travail as PoseDessin) : GESTES[travail]) : 'debout';
@@ -153,7 +168,7 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
   if (t?.genre === 'ouvrager') {
     const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));
-    return f?.recette === 'fil' ? 'tisser' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
+    return f?.recette === 'fil' || f?.recette.startsWith('tissu') ? 'tisser' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
   }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }

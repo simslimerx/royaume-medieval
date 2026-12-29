@@ -14,7 +14,7 @@ import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat } from './monde';
+import { MINUTES_JOUR, type Monde, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
 import { metierDit, phrasePlainte } from './embauche';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
 import { estCouverte } from './bati';
@@ -31,6 +31,10 @@ import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
 import { enAttente, entend } from './ordres';
 import { ID_JOUEUR } from './donnees/depart';
+import { gensDesFamilles } from './familles-vie';
+import { TEINTES } from './donnees/lignee';
+import { enNoces, enPromenade, gensDeLaMaisonnee } from './maisonnee-vie';
+import { bouchesDesPetits, petitAide } from './ages';
 import { remiseEnCours } from './visites';
 import { ROLES_CHANTIER, type Geste } from './donnees/postes';
 import { avancerPerche, posteAuChantier, posteEnEquipe } from './postes';
@@ -46,7 +50,8 @@ import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, t
 
 /** Un plan de travail pour lire : jamais refermé. Gardé pour les lectures d'un même état. */
 const lus = new WeakMap<EtatJeu, Monde>();
-export function lire(etat: EtatJeu): Monde | null {
+export function lire(recu: EtatJeu): Monde | null {
+  const etat = sourceDe(recu);
   if (!etat.simulation || !etat.carte) return null;
   let m = lus.get(etat);
   if (!m) {
@@ -121,13 +126,15 @@ export interface Gens {
   maisonId?: string;
   /** Hutte où elle dort, à `x`, `y` : dessine-la dessous, cachée par les branches. */
   abri?: string;
+  /** De cette famille (`Famille.id`) : elle ne reçoit aucun ordre, et n'est pas dans `simulation.personnes`. */
+  famille?: string;
   /** Porte ou portail qu'elle tient ouvert en passant : à dessiner ouvert, quoi que dise l'état d'un portail. */
   passage?: string;
 }
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** `seul` : on ne fait que se déplacer. */
-function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null, seul: boolean, attend: boolean): string {
+function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null, seul: boolean, attend: boolean, enfant = false): string {
   if (p.etal) return { aller: 'Vient tenir son étal', tenir: 'Tient son étal', repartir: 'Reprend la route' }[p.etal.etape];
   if (p.venue && p.venue.etape !== 'attendre') return p.venue.etape === 'aller' ? 'Vient chercher du travail' : 'S’en va';
   if (p.venue && (p.activite.genre === 'oisif' || p.activite.genre === 'vaquer')) return 'Cherche du travail';
@@ -144,9 +151,9 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
       return phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
-    case 'vaquer': return phraseVocation(p);
+    case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return seul ? 'Regarde autour de lui' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : 'Attend du travail';
   }
 }
 
@@ -184,8 +191,8 @@ function lieuDe(etat: EtatJeu, p: Vec): Pick<Gens, 'lieu' | 'maisonId'> {
   const ici = pieceSous(etat, p);
   return ici ? { lieu: estHalle(ici.maison, ici.piece.id) ? 'halle' : 'dedans', maisonId: ici.maison.id } : { lieu: 'dehors' };
 }
-/** Les gens, tels qu'il faut les dessiner à cet instant. À appeler à chaque image. */
-export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
+/** Les gens de la simulation, tels qu'il faut les dessiner à cet instant. */
+const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
   const m = lire(etat);
   if (!m) return [];
   const vues = m.sim.personnes.map((p) => {
@@ -227,13 +234,22 @@ export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
         ? 'debout'
         : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout' } as const)[a.genre];
     return {
-      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length),
+      id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length, p.vie !== undefined && petitAide(m, p)),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
-      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
+      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p, m.sim.pas, enNoces(m.sim, p.id), m.sim.lignee?.couleurs && TEINTES[m.sim.lignee.couleurs.a].teinte), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? metierDit({ ...p, vocation: 'cuisinier' }) : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && (p.etal.reduite ? { halteReduite: p.etal.halte } : { halte: p.etal.halte })) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
       ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
   });
+};
+/** Les gens du pays, puis ceux des familles. Tel qu'avant tant qu'il n'y a pas de famille. */
+export const gens = parEtat((etat: EtatJeu): readonly Gens[] => {
+  const l = gensDuPays(etat);
+  const f = gensDesFamilles(etat);
+  const tous = f.length ? [...l, ...f] : l;
+  if (!etat.simulation?.lignee) return tous;
+  const s = gensDeLaMaisonnee(etat, l);
+  return enPromenade(etat, s.length ? [...tous, ...s] : tous);
 });
 
 /** Les bêtes, la charrette et l'araire à cet instant. À appeler à chaque image, avec ce que `gens` vient de rendre. Null : réglage éteint. */
@@ -538,7 +554,7 @@ export const pieces = (etat: EtatJeu): number => etat.simulation?.pieces ?? 0;
 export const aDuFeu = (etat: EtatJeu): boolean => !!etat.simulation && [...conteneursDe(etat).values()].some((k) => k.genre === 'foyer');
 /** Jours de nourriture d'avance, pour soi et les gens à sa solde. */
 export function joursDeNourriture(etat: EtatJeu): number {
-  const n = etat.simulation?.personnes.filter((p) => p.statut !== 'libre').length ?? 0;
+  const n = (etat.simulation?.personnes.filter((p) => p.statut !== 'libre').length ?? 0) + bouchesDesPetits(etat.simulation);
   return n ? (rationsDe(inventaire(etat), aDuFeu(etat)) + rationsPretes(etat.simulation)) / n : 0;
 }
 /** Y a-t-il quelque chose à faire pour quelqu'un, tout de suite ? */

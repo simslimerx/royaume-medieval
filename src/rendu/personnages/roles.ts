@@ -3,7 +3,8 @@
  * la silhouette, ce qu'il porte. Peau, cheveux, carrure et nuances viennent de la graine (`apparence.ts`).
  */
 export type Sexe = 'homme' | 'femme';
-export type Age = 'enfant' | 'adulte' | 'vieillard';
+/** `nourrisson` : emmailloté, couché. `petit` : de trois à sept ans. `grisonnant` : la cinquantaine, des mèches grises. */
+export type Age = 'nourrisson' | 'petit' | 'enfant' | 'adolescent' | 'adulte' | 'grisonnant' | 'vieillard';
 
 export type Coiffe =
   | 'aucune' | 'bonnet' | 'capuchon' | 'paille' | 'coiffe' | 'fichu' | 'chaperon' | 'feutre' | 'casque' | 'heaume' | 'toque' | 'bandeau' | 'calotte'
@@ -150,10 +151,14 @@ export const ROLES = {
   armurier: { nom: 'Armurier', famille: "L'atelier", niveau: 5, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#c23f35', haut: '#8b909a', tablier: '#322c33', marques: ['nu'], objets: ['marteau', 'gantelet'], travail: 'marteler' },
   soigneur: { nom: 'Soigneur', famille: "L'ordre et le savoir", niveau: 3, sexe: 'homme', coiffe: 'calotte', coiffeC: LIN, haut: '#4f9088', tablier: LIN, objets: ['besace', 'bandes'] },
   transporteur: { nom: 'Transporteur', famille: 'Le commerce et la route', niveau: 1, sexe: 'homme', coiffe: 'bandeau', coiffeC: '#b4532e', haut: '#6f7f8a', bas: '#5b4a3a', tablier: '#8a8a4a', marques: ['bretelles'], objets: ['crochets'] },
+  // Chapitre 5 : ceux que le village fait vivre.
+  barbier: { nom: 'Barbier', famille: "L'ordre et le savoir", niveau: 3, sexe: 'homme', coiffe: 'calotte', coiffeC: '#a8443c', haut: '#5b7f9a', tablier: '#dfe8ea', objets: ['bandes'] },
+  boutiquier: { nom: 'Boutiquier', famille: 'Le commerce et la route', niveau: 4, sexe: 'homme', coiffe: 'chaperon', coiffeC: '#4a7a4a', haut: '#a5772f', tablier: '#7fa07a', objets: ['bourse', 'cles'] },
+  banquier: { nom: 'Banquier', famille: 'Le commerce et la route', niveau: 6, sexe: 'homme', coiffe: 'chaperon', coiffeC: '#5a2f45', haut: '#33424f', robe: true, tablier: '#8a5a33', objets: ['bourse', 'registre'] },
 } as const satisfies Record<string, FicheRole>;
 
 export type Role = keyof typeof ROLES;
 export const IDS_ROLES = Object.keys(ROLES) as Role[];
 /** Les métiers venus au chapitre 4 et après. À part : le hasard des habitants (`habitant`) ne tire que parmi les soixante premiers, pour ne changer personne. */
-export const NOUVEAUX_ROLES: ReadonlySet<Role> = new Set<Role>(['cuisinier', 'chaufournier', 'puisatier', 'charretier', 'saunier', 'cordier', 'fileuse', 'herboriste', 'intendant', 'tuilier', 'terrassier', 'marechal_ferrant', 'charron', 'bourrelier', 'armurier', 'soigneur', 'transporteur']);
+export const NOUVEAUX_ROLES: ReadonlySet<Role> = new Set<Role>(['cuisinier', 'chaufournier', 'puisatier', 'charretier', 'saunier', 'cordier', 'fileuse', 'herboriste', 'intendant', 'tuilier', 'terrassier', 'marechal_ferrant', 'charron', 'bourrelier', 'armurier', 'soigneur', 'transporteur', 'barbier', 'boutiquier', 'banquier']);
 export const fiche = (role: Role): FicheRole => ROLES[role];
