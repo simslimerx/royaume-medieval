@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ateliersDesFamilles, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, stocks, tachesMarquees } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -71,7 +71,7 @@ const parCase = (etat: EtatJeu, objetId: string): Stocke | undefined => {
 };
 const cran = (v: number, n: number): number => Math.max(0, Math.min(n, Math.round(v * n))) / n;
 
-/** Pièces encore à ramasser au pied de ce sauvage : branches, pierres ou baies. */
+/** Pièces encore à ramasser au pied de ce sauvage, ou de ce qui est posé (`commeSauvage`) : branches, pierres ou baies. */
 function piecesDe(etat: EtatJeu, s: Sauvage | undefined): number {
   const q = s && aRamasserAuPied(etat, s);
   return q ? piecesQuiRestent(q.ressource as keyof typeof RAMASSAGE, q.part) : 0;
@@ -231,7 +231,7 @@ export class Recolte {
     this.sortes = sortes;
     this.designes = designes;
     // Endroits déjà ramassés, en tout ou en partie, et pas encore regarnis.
-    const ramasses = (s.ramasses ?? []).map((e) => ({ x: e.x, y: e.y, id: e.id, n: piecesDe(etat, e.sauvageId === undefined ? undefined : sauvageDe(etat, e.sauvageId)) }));
+    const ramasses = (s.ramasses ?? []).map((e) => ({ x: e.x, y: e.y, id: e.id, n: piecesDe(etat, piedDe(etat, e)) }));
     return this.changer(liste, pleins, etat, designes, ramasses);
   }
 

@@ -56,6 +56,27 @@ describe('au plus cinq boutons, et rien qui réponde toujours non', () => {
   });
 });
 
+describe('démolir un mur entre deux pièces', () => {
+  it('les réunit, garde la maison, et ne laisse pas « Démolir la maison » sous le doigt', () => {
+    const t = pays();
+    t.s.changerOutil('batir');
+    t.piece(o.x, o.y, o.x + 7, o.y + 4);
+    t.s.prendreMur();
+    t.toucher(o.x + 3.5, o.y);
+    t.toucher(o.x + 3.5, o.y + 4);
+    t.s.terminer();
+    const pieces = (): number[] => t.s.partie.etat.maisons.map((m) => m.pieces.length);
+    expect(pieces()).toEqual([2]);
+    t.s.selection.choisir(null);
+    t.toucher(o.x + 3.5, o.y + 3);
+    expect(contexte(t.s).titre).toBe('Mur, 4 m');
+    contexte(t.s).actions.find((a) => a.libelle === 'Démolir')!.faire();
+    expect(pieces()).toEqual([1]);
+    expect(t.s.selection.cible).toBeNull();
+    expect(boutons(t)).not.toContain('Démolir');
+  });
+});
+
 describe('un sol peint se choisit', () => {
   it('touché en Bâtir, il dit son nom ; Enlever ôte toute la nappe, en un pas', () => {
     const t = pays();

@@ -28,7 +28,7 @@ export interface EtatRichesse {
   readonly repere?: Repere;
   readonly terres: TerresComptees;
 }
-/** En pièces entières. Les six familles de l'avoir, puis ce que l'usure ôtait ce jour-là. */
+/** En pièces entières ; `pieces` passe sous zéro quand les dettes dépassent la bourse. Les six familles de l'avoir, puis ce que l'usure ôtait ce jour-là. */
 export const PARTS_REPERE = ['maisons', 'meubles', 'terres', 'betes', 'reserves', 'pieces', 'toits', 'outils', 'clotures'] as const;
 export type Repere = { readonly niveau: number } & Readonly<Record<(typeof PARTS_REPERE)[number], number>>;
 
@@ -51,7 +51,7 @@ export function relireRichesse(v: unknown): EtatRichesse | undefined {
     ...(estNombre(v['sousDepuis']) && { sousDepuis: v['sousDepuis'] }),
     ...(Array.isArray(v['fetes']) && { fetes: v['fetes'].filter((n): n is number => Number.isSafeInteger(n) && n >= 1 && n <= 30) }),
     ...(estObjet(annonce) && { annonce: { niveau: entre(annonce['niveau'], 30), pas: positif(annonce['pas']), ...(annonce['baisse'] === true && { baisse: true as const }), ...(annonce['office'] === true && { office: true as const }) } }),
-    ...(estObjet(repere) && PARTS_REPERE.every((x) => estNombre(repere[x])) && { repere: { niveau: entre(repere['niveau'], 30), ...(Object.fromEntries(PARTS_REPERE.map((x) => [x, repere[x]])) as Record<(typeof PARTS_REPERE)[number], number>) } }),
+    ...(estObjet(repere) && PARTS_REPERE.every((x) => estNombre(repere[x]) || (x === 'pieces' && Number.isFinite(repere[x]))) && { repere: { niveau: entre(repere['niveau'], 30), ...(Object.fromEntries(PARTS_REPERE.map((x) => [x, repere[x]])) as Record<(typeof PARTS_REPERE)[number], number>) } }),
     terres: {
       depart: positif(terres['depart']), achetees: { surface: positif(achetees['surface']), payees: positif(achetees['payees']) },
       recues: (Array.isArray(terres['recues']) ? terres['recues'] : []).flatMap((t) => (estObjet(t) && positif(t['surface']) > 0 ? [{ surface: positif(t['surface']), pas: positif(t['pas']) }] : [])),

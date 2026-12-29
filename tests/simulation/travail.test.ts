@@ -96,6 +96,45 @@ describe('abattre, enlever, déplacer', () => {
     verifierComptes(h.present);
   });
 
+  it('un arbre planté donne des branches comme un arbre sauvage : il s’épuise, puis se regarnit', () => {
+    const { e: e0, d } = avec();
+    let e = pret(ok(M.poserExterieur(e0, { type: 'bouleau', point: { x: d.x + 24, y: d.y + 15 } })).etat);
+    const arbre = e.exterieurs[0]!;
+    const menu = (x: EtatJeu) => S.actionsSur(x, { exterieurId: arbre.id });
+    const sauvage = S.actionsSur(e, { sauvageId: proches(e, 'arbre', 1)[0]!.id });
+    expect(menu(e).map((x) => x.nom)).toEqual(['Couper', 'Ramasser des branches']);
+    expect(sauvage.map((x) => x.nom)).toEqual(['Couper', 'Ramasser des branches']);
+    const branches = menu(e)[1]!;
+    expect(branches).toMatchObject({ possible: true, donne: sauvage[1]!.donne, heures: sauvage[1]!.heures });
+    expect(S.aRamasserAuPied(e, S.commeSauvage(e, arbre)!)).toMatchObject({ ressource: 'bois', part: 1 });
+    e = ok(S.ordonner(e, S.ID_JOUEUR, branches.demande)).etat;
+    expect(menu(e)[1]!.tacheId).toBeDefined();
+    // Redemandé, c'est le même travail.
+    expect(ok(S.ordonner(e, S.ID_JOUEUR, branches.demande)).etat.simulation!.taches).toHaveLength(1);
+    for (let i = 0; i < 48 && e.simulation!.taches.length; i++) e = S.avancer(e, 1);
+    expect(e.simulation!.ramasses).toMatchObject([{ ressource: 'bois', exterieurId: arbre.id, pris: 4 }]);
+    expect(menu(e)[1]).toMatchObject({ possible: false, revient: expect.any(Number) });
+    expect(S.aRamasserAuPied(e, S.commeSauvage(e, arbre)!)!.part).toBe(0);
+    const relu = M.deserialiser(M.serialiser(e));
+    expect(relu.ok && relu.etat.simulation!.ramasses).toEqual(e.simulation!.ramasses);
+    e = jours(e, 5);
+    expect(menu(e)[1]!.possible).toBe(true);
+    verifierComptes(e);
+  });
+  it('pas de branches d’un arbre en chantier, ni d’un fruitier trop jeune ; un rocher posé donne ses pierres', () => {
+    const { e: e0, d } = avec();
+    const plante = ok(M.poserExterieur(e0, { type: 'sapin', point: { x: d.x + 24, y: d.y + 15 } })).etat;
+    expect(S.actionsSur(S.avancer(plante, 0.1), { exterieurId: plante.exterieurs[0]!.id }).map((x) => x.id)).not.toContain('ramasser');
+    let e = pret(ok(M.poserExterieur(e0, { type: 'pommier', point: { x: d.x + 24, y: d.y + 15 } })).etat);
+    e = pret(ok(M.poserExterieur(e, { type: 'rocher', point: { x: d.x + 30, y: d.y + 15 } })).etat);
+    const [pommier, rocher] = e.exterieurs.map((x) => x.id);
+    e = S.avancer(e, 1);
+    expect(S.actionsSur(e, { exterieurId: pommier! }).map((x) => x.id)).toEqual(['couper']);
+    expect(S.actionsSur(e, { exterieurId: rocher! }).map((x) => x.nom)).toEqual(['Ramasser des pierres']);
+    const vieux = { ...e, simulation: { ...e.simulation!, pas: e.simulation!.pas + 49 * 1440 } };
+    expect(S.actionsSur(vieux, { exterieurId: pommier! }).map((x) => x.id)).toContain('ramasser');
+  });
+
   it('un rocher donne de la pierre, ou change de place', () => {
     const r = designerProche(avec().e, 'rocher', 'enlever_rocher');
     const casse = jours(r.e, 12);

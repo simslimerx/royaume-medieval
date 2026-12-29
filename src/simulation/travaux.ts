@@ -1,5 +1,6 @@
 import type { IdRessource } from '../donnees/ressources';
 import { memeEndroit } from './designation';
+import { idDuPied } from './lieux';
 import type { SauvageChange } from '../jeu/contrat';
 import { constructible, contoursMonde, estAMoi } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
@@ -858,9 +859,9 @@ function ramasser(m: Monde, t: Tache, fait: number): void {
     if (n <= 0) continue;
     recolter(m, r, n, t.x, t.y);
     const autres = m.sim.ramasses ?? [];
-    const la = autres.find((e) => e.ressource === r && memeEndroit(e, t, t.sauvageId));
+    const la = autres.find((e) => e.ressource === r && memeEndroit(e, t, idDuPied(t)));
     const frais = la && m.sim.pas - la.depuis < REGARNIR.jours[r as IdGlanage] * MINUTES_JOUR ? la.pris : 0;
-    m.sim.ramasses = [...autres.filter((e) => e !== la), { id: la?.id ?? nouvelId(m, 'endroit'), ressource: r, ...(t.sauvageId !== undefined && { sauvageId: t.sauvageId }), x: t.x, y: t.y, pris: frais + n, depuis: m.sim.pas }];
+    m.sim.ramasses = [...autres.filter((e) => e !== la), { id: la?.id ?? nouvelId(m, 'endroit'), ressource: r, ...(t.sauvageId !== undefined && { sauvageId: t.sauvageId }), ...(t.exterieurId !== undefined && { exterieurId: t.exterieurId }), x: t.x, y: t.y, pris: frais + n, depuis: m.sim.pas }];
   }
 }
 function acheverTache(m: Monde, t: Tache): void {

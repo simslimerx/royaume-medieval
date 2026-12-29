@@ -52,7 +52,7 @@ export { MARCHAND } from './donnees/commerce';
 export { BOUQUETS, TRAVAUX_A_CONFIER } from './donnees/embauche';
 export { BABILLARD } from './donnees/vocations';
 export { type VueAvis } from './lecture';
-export { type Endroit, trouverOu } from './lieux';
+export { type Endroit, commeSauvage, piedDe, trouverOu } from './lieux';
 export type { Feu } from './gens';
 export type { Signe } from './dessin';
 export { CHARGES_PAR_TAS, CULTURES, EPOUVANTAIL, GLANAGE, TRAVAUX } from './donnees/travaux';

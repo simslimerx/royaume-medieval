@@ -178,10 +178,14 @@ function telephone(page, cdp) {
     },
     /** Agir : la barre roulante de ce qui est là. Au doigt, un appui long ; à la souris, un clic droit. */
     async derouler(p) {
+      // Une annonce ou une carte peut passer un instant sur ce point : on attend que le doigt touche la carte. Elle reste ? On appuie quand même, et l'essai dira ce qui couvre.
+      const dessus = (q) => { const e = document.elementFromPoint(q.x, q.y); return !e || e.tagName === 'CANVAS' ? null : `${e.tagName.toLowerCase()}.${e.className} « ${(e.textContent ?? '').slice(0, 40)} »`; };
+      await page.waitForFunction(`!(${dessus})(${JSON.stringify(p)})`, null, { timeout: 8000 }).catch(() => {});
+      const couvre = await lire(dessus, p);
       if (t.souris) { await page.mouse.move(p.x, p.y, { steps: 3 }); await page.mouse.click(p.x, p.y, { button: 'right' }); await attendre(300); } else { await envoyer('touchStart', [p]); await attendre(700); await t.ouvert(); await envoyer('touchEnd', []); await attendre(360); }
       // Sur une machine chargée, l'image suivante peut tarder.
       await page.locator('.roulette').waitFor({ timeout: 4000 }).catch(() => {});
-      verifier(await page.locator('.roulette').isVisible(), 'la barre roulante paraît');
+      verifier(await page.locator('.roulette').isVisible(), `la barre roulante paraît (${couvre ? `couvert par ${couvre}` : 'rien ne couvre'} ; ${JSON.stringify(await lire(() => { const { session: s } = window.jeu; return { outil: s.outil, tiroir: s.tiroir, etage: s.etages?.n, ouverte: s.roulette.ouverte, message: s.message?.texte }; }))})`);
       const b = await page.locator('.roulette').boundingBox();
       const { width, height } = page.viewportSize();
       verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `elle tient dans l’écran (${JSON.stringify(b)})`);
@@ -1523,6 +1527,8 @@ async function familles(vue) {
       if (await monter((f, a) => page.evaluate(f, a), clic, texte)) return;
     }
     let b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}(\\s*Niveau \\d)?\\s*$`) }).first();
+    // Juste après un choix, la barre change à l'image suivante : on lui laisse une seconde avant de chercher le bouton dans « Plus ».
+    if (dans === '.outils' && texte !== 'Plus') await b.waitFor({ timeout: 1000 }).catch(() => {});
     // Cinq boutons au plus : le reste est dans « Plus ».
     if (dans === '.outils' && texte !== 'Plus' && !(await b.count()) && (await page.locator('.outils button:visible', { hasText: 'Plus' }).count())) {
       await bouton('Plus', '.outils');
@@ -4122,18 +4128,32 @@ async function campement(o) {
   await lire(() => window.jeu.session.ouvrir(null));
 }
 /**
- * Touche, et attend que la page ait reçu le clic. Sur une machine chargée, le navigateur peut perdre le geste avant que le jeu n'en sache
- * rien : lui seul se refait, et c'est dit. Un clic reçu ne se refait jamais : si le jeu n'en fait rien, l'essai rate.
+ * Touche ce bouton de la page Royaume, une fois la page posée : juste après un changement d'écran elle glisse encore, et sur une machine
+ * chargée ce glissement dure ; viser à ce moment-là, c'est toucher à côté. Puis vérifie que le clic est bien arrivé sur ce bouton. Un geste
+ * que le navigateur a perdu avant la page se refait, et c'est dit ; un clic reçu ne se refait jamais.
  */
-async function toucherRecu(o, quoi, geste) {
+async function toucherRecu(o, cle, geste) {
+  await o.page.waitForFunction(() => { const c = document.querySelector('.royaume .contenu'); return c.children.length === 1 && !c.getAnimations({ subtree: true }).some((a) => a.playState !== 'finished'); }, null, { timeout: 15000 });
   for (let k = 0; ; k++) {
-    await o.lire(() => { window.clicRecu = false; addEventListener('click', () => { window.clicRecu = true; }, { capture: true, once: true }); });
+    await o.lire(() => { window.clicRecu = null; addEventListener('click', (e) => { window.clicRecu = e.target.closest?.('[data-cle]')?.dataset.cle ?? `${e.target.tagName} ${e.target.className}`; }, { capture: true, once: true }); });
     await geste();
-    if (await o.page.waitForFunction(() => window.clicRecu, null, { timeout: 3000 }).then(() => true, () => false)) return;
-    verifier(k < 2, `${quoi} : le toucher arrive jusqu’à la page`);
-    remarques.add(`Le navigateur a perdu un toucher (${quoi})`);
+    if (await o.page.waitForFunction(() => window.clicRecu !== null, null, { timeout: 3000 }).then(() => true, () => false)) {
+      const recu = await o.lire(() => window.clicRecu);
+      return verifier(recu === cle, `toucher « ${cle} » (le clic est arrivé sur « ${recu} »)`);
+    }
+    verifier(k < 2, `« ${cle} » : le toucher arrive jusqu’à la page`);
+    remarques.add(`Le navigateur a perdu un toucher (${cle})`);
   }
 }
+/**
+ * Touche un bouton de la page Royaume par sa clé. Cherché et amené à l'écran d'un seul coup : la page se redessine chaque seconde, et un
+ * bouton tenu d'un appel à l'autre pouvait être l'ancien, qui ne fait plus rien défiler.
+ */
+const toucherCle = (o, cle) => toucherRecu(o, cle, async () => {
+  const r = await o.lire((c) => { const b = document.querySelector(`.royaume [data-cle="${c}"]`); if (!b) return null; b.scrollIntoView({ block: 'center', behavior: 'instant' }); const q = b.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }, cle);
+  verifier(r, `un bouton « ${cle} » dans la page Royaume`);
+  await o.t.toucher(r);
+});
 const taper = (o, quoi) => (o.ordi ? o.page.locator(quoi).first().click() : o.page.locator(quoi).first().tap()).then(() => o.attendre(450));
 
 async function gens(vue) {
@@ -5519,7 +5539,7 @@ async function rangs(vue) {
   const texte = async () => (await royaume.innerText()).replace(/[\s\u00a0\u202f]+/g, ' ');
   const aller = async (ecran) => { await lire((x) => { const { session: s } = window.jeu; if (document.querySelector('.royaume:not([hidden])')) document.querySelector('.royaume .retour').click(); s.ouvrirRoyaume(x); }, ecran); await o.attendre(500); };
   const onglet = async (nom) => { const b = royaume.locator('.onglets button', { hasText: nom }); await (o.ordi ? b.click() : b.tap()); await o.attendre(300); };
-  const cle = async (x) => { const b = royaume.locator(`[data-cle="${x}"]`); await b.scrollIntoViewIfNeeded(); await toucherRecu(o, x, () => (o.ordi ? b.click() : b.tap())); await o.attendre(300); };
+  const cle = async (x) => { await toucherCle(o, x); await o.attendre(300); };
   const richesse = () => lire(() => window.jeu.session.partie.etat.simulation.richesse);
   /** Juste assez de pièces pour valoir tant, puis une heure de jeu : l'avoir se lit sur la page. */
   const valoir = async (avoir) => {
@@ -5723,8 +5743,12 @@ async function etages(vue) {
   await attendre(1200);
   const veine = await lire(() => { const { etages: r, recolte } = window.jeu.session; const p = window.jeu.session.partie.etat.simulation.montagne.filons.find((f) => f.etage === -2); const [x, y] = p.bloc.split(',').map(Number); for (let i = -0.75; i < 3.75; i += 0.25) for (let j = -0.75; j < 3.75; j += 0.25) { const q = { x: x * 3 + i, y: y * 3 + j }; const c = recolte.sous(q, 6); if (c?.roche) { recolte.choisir(c, q); if (/^Filon/.test(recolte.lire()?.titre ?? '')) return q; } } return r.n; });
   verifier(typeof veine === 'object', `le filon se touche (${JSON.stringify(veine)})`);
-  await autour(bout, 5);
-  await attendre(500);
+  // Une annonce (« Voir ») peut être posée juste sur le filon : comme un joueur, on pousse un peu la carte pour l'en sortir.
+  for (const dy of [0, 2, -2, 3.5, -3.5]) {
+    await autour({ x: bout.x, y: bout.y + dy }, 5);
+    await attendre(500);
+    if (await lire((q) => document.elementFromPoint(q.x, q.y)?.tagName === 'CANVAS', await m(veine.x, veine.y))) break;
+  }
   await t.derouler(await m(veine.x, veine.y));
   verifier(/^Filon de fer.*Exploiter ce filon : Il en reste 45/.test(await t.crans()), `le filon (${await t.crans()})`);
   await photo('filon');
@@ -6916,7 +6940,8 @@ async function impots(vue) {
   await t.bouton('Plus', '.outils');
   await t.bouton('Zone commune', '.tiroir');
   await o.attendre(400);
-  await o.autour({ x: d.puits.x + 8, y: d.puits.y - 0.5 }, 10);
+  // Loin du bord : un doigt qui s'y attarde fait défiler la carte, et une machine lente s'y attarde.
+  await o.autour({ x: d.puits.x + 8, y: d.puits.y - 0.5 }, 13);
   await o.peindre({ x: d.puits.x - 1.8, y: d.puits.y - 4.8 }, { x: d.puits.x + 17.8, y: d.puits.y + 3.8 });
   verifier(/Pour tous : .*puits/.test(await o.bandeau()) && /four/.test(await o.bandeau()), `la zone dit ce qu’elle partage (${await o.bandeau()})`);
   await photo('zone-tracee');
@@ -7071,13 +7096,7 @@ async function maFamille(vue) {
   await taper(o, '.annonce-visiteur');
   await o.page.waitForSelector('.royaume:visible', { timeout: 8000 });
   verifier(/t’écrit/.test(await royaume(o)), `la lettre attend (${await royaume(o)})`);
-  const doigt = async (cle) => {
-    const b = o.page.locator(`.royaume [data-cle="${cle}"]`).first();
-    await b.evaluate((x) => x.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await o.attendre(700);
-    await toucherRecu(o, cle, async () => { const r = await b.evaluate((x) => { const q = x.getBoundingClientRect(); return { x: q.x, y: q.y, width: q.width, height: q.height }; }); await o.t.toucher({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); });
-    await o.attendre(500);
-  };
+  const doigt = async (cle) => { await o.attendre(300); await toucherCle(o, cle); await o.attendre(500); };
   await doigt('lire-parti');
   verifier(/passer trois jours chez toi/.test(await royaume(o)) && /pièces/.test(await royaume(o)), 'la lettre se lit');
   await tient(o, 'la lettre');
