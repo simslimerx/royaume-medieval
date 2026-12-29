@@ -6,6 +6,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { classeDeJauge, lireFatigue } from '../../src/jeu/interface/fatigue';
 import { TRACES } from '../../src/jeu/interface/icones';
 import { type Fiche, type LigneFiche, ficheDe, jaugesDuJoueur } from '../../src/jeu/interface/fiches';
+import { debuts } from '../../src/jeu/interface/recolte';
 import { iconeDe } from '../../src/jeu/interface/roulette';
 import { ordreDesAnnonces, remedeDe, seRegarde } from '../../src/jeu/interface/vie';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
@@ -85,6 +86,18 @@ describe('pour tout le monde', () => {
 describe('la soif', () => {
   it('la jauge Eau suit celle du repas', () => {
     expect(jaugesDuJoueur(soif(base, 0.7)).find((j) => j.nom === 'Eau')).toEqual({ nom: 'Eau', icone: 'goutte', part: 0.3 });
+  });
+  it('les débuts comptent un puits, juste après le toit ; sans soif, rien de plus', () => {
+    const ids = (e: EtatJeu) => debuts(e)!.map((x) => x.id);
+    expect(ids(base).filter((x) => x !== 'puits')).toEqual(ids(eteint));
+    expect(ids(base)[1]).toBe('puits');
+    expect(ids(eteint)).not.toContain('puits');
+    expect(debuts(base)![1]).toEqual({ id: 'puits', fait: false, enCours: false });
+    const pose = ok(S.creuserPuitsDeFortune(base)).etat;
+    expect(debuts(pose)![1]).toEqual({ id: 'puits', fait: false, enCours: true });
+    const { id, type, x, y } = pose.exterieurs.find((e) => e.type === 'puits_fortune')!;
+    const bati = sim(pose, { chantiers: [], faits: [...(pose.simulation!.faits ?? []), { id, genre: 'exterieur', type, x, y }] });
+    expect(debuts(bati)![1]).toEqual({ id: 'puits', fait: true, enCours: false });
   });
   it('chaque jauge a son symbole, et pas deux le même', () => {
     const toutes = jaugesDuJoueur(base);

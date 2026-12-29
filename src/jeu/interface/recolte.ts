@@ -1,11 +1,12 @@
 import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSous, pieceSous, quoiSous, sauvageDe } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import {
-  type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, lireSoif, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
 import { EMPRISE } from '../../simulation/donnees/caravane';
+import { EAU } from '../../simulation/donnees/eau';
 import { EMPRISE_HALTE } from '../../rendu/chantiers';
 import type { EtatJeu } from '../contrat';
 import { MEUBLES } from '../../donnees/meubles';
@@ -57,14 +58,14 @@ const AU_RANG = /^(?:niveau:|rang:|fete$|sous_le_seuil$)/;
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 export interface EtapeDebut {
-  id: 'maison' | 'abri' | 'lit' | 'feu' | 'champ';
+  id: 'maison' | 'abri' | 'puits' | 'lit' | 'feu' | 'champ';
   fait: boolean;
   /** Posé, mais pas encore bâti. */
   enCours: boolean;
   /** Pas encore possible : ce qu'il faut d'abord. */
   attend?: string;
 }
-/** Les trois premiers pas d'un nouveau venu, et où il en est ; null hors de ses débuts (Atelier, pays d'avant, ou une fois passés ces jours). */
+/** Les premiers pas d'un nouveau venu, et où il en est ; null hors de ses débuts (Atelier, pays d'avant, ou une fois passés ces jours). */
 export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   if (!besoinsActifs(etat) || etat.simulation!.grace !== undefined) return null;
   const abris = etat.exterieurs.filter((e) => Object.hasOwn(ABRIS, e.type));
@@ -77,11 +78,15 @@ export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   const lits = etat.meubles.filter((m) => MEUBLES[m.type]?.categorie === 'lit');
   const couche = lits.some((m) => estFait(etat, m.id));
   const lit: EtapeDebut[] = enPieces ? [{ id: 'lit', fait: couche, enCours: !couche && lits.length > 0, ...(!abri && { attend: 'quand le toit sera posé' }) }] : [];
+  // Là où l'on a soif, un puits à soi : l'eau presse, juste après le toit. Une rive ne le coche pas.
+  const puits = etat.exterieurs.filter((e) => EAU.puits.includes(e.type));
+  const creuse = puits.some((e) => estFait(etat, e.id));
+  const boire: EtapeDebut[] = etat.simulation!.soif ? [{ id: 'puits', fait: creuse, enCours: !creuse && puits.length > 0 }] : [];
   // Passé les premiers jours, il s'efface ; mais pas tant qu'il manque de quoi passer l'hiver.
   const vivres = etat.simulation!.parcelles.length > 0 || joursDeNourriture(etat) >= VIVRES_SURS;
-  if (jourDe(etat) >= JOURS_DEBUT && abri && feu && (!enPieces || couche) && vivres) return null;
+  if (jourDe(etat) >= JOURS_DEBUT && abri && feu && (!enPieces || couche) && vivres && (!boire.length || creuse || lireSoif(etat)?.eau)) return null;
   return [
-    { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, ...lit, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
+    { id: enPieces ? 'maison' : 'abri', fait: abri, enCours: !abri && ((!enPieces && abris.length > 0) || etat.maisons.length > 0) }, ...boire, ...lit, { id: 'feu', fait: feu, enCours: !feu && feux.length > 0 },
     { id: 'champ', fait: etat.simulation!.parcelles.length > 0, enCours: false },
   ];
 }

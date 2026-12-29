@@ -407,3 +407,7 @@ Choix faits en construisant le troisième lot :
 - Les petites barres, en haut à gauche, portent chacune leur symbole : visage, bol, goutte, « zz », flamme, cœur. Les mêmes se lisent dans la fiche « Toi » et la page Royaume. Toutes restent toujours affichées.
 - L'humeur, que le jeu comptait déjà, a sa jauge (demande du créateur). La page Royaume l'appelait « Entrain » : elle dit maintenant « Humeur ».
 - L'ordre, de gauche à droite : Estime (barre JAUNE, elle arrivera avec les familles), Humeur, puis Repas, Eau, Fatigue, Chaleur, Santé.
+
+### Le puits dans les débuts (29 décembre)
+
+- « Ajoute dans le guide 0/4 quand on commence de construire un puits » : là où l'on a soif, la liste des débuts compte « Mon puits », juste après la maison (0/5). Son bouton met le puits de fortune en main. Une rive ne coche pas l'étape ; mais passé vingt jours, avec de l'eau tout près et le reste fait, la liste s'efface quand même.
