@@ -927,7 +927,7 @@ function tournee(m: Monde, p: Personne): Personne {
   };
   const s = stockDe(m, a.de);
   // En chemin, un coup d'œil suffit ; au départ et à l'arrivée, on recompte ce qui est libre.
-  if (!s || quantite(s.contenu, a.ressource!) <= RIEN || (!p.chemin.length && !resteAPrendre(m, p, s))) return partir(p);
+  if (!s || quantite(s.contenu, a.ressource!) <= RIEN || (!p.chemin.length && a.reste === undefined && !resteAPrendre(m, p, s))) return partir(p);
   if (m.sim.attelage) {
     const vers = stockDe(m, a.vers);
     if (a.attele === undefined) return { ...p, activite: { ...a, attele: vers && s.etage === undefined ? pourPorter(m, p, abordStock(m.etat, s), abordStock(m.etat, vers), chargesDeTournee(m, p, s)) : 'non' } };

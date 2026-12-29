@@ -116,20 +116,31 @@ export function repartir(demandes: readonly number[], places: readonly number[],
 }
 const reglesParStock = memoire<ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }>>();
 /** Les seules réserves qu'une quantité concerne. */
-const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }> => reglesParStock([m.sim.entrepots, m.etat.maisons, lieuxDeRangement(m.etat)], () => new Map([...lieuxDeRangement(m.etat).values()].flatMap((l) => { const e = entrepotDe(m, l); return e ? l.meubles.map((k) => [k.id, { l, e }] as const) : []; })));
+const regleesDe = (m: Pick<Monde, 'etat' | 'sim'>): ReadonlyMap<string, { l: LieuDeRangement; e: Entrepot }> => reglesParStock([m.sim.entrepots, m.etat.maisons, lieuxDeRangement(m.etat)], () => new Map([...lieuxDeRangement(m.etat).values()].flatMap((l) => { const e = entrepotDe(m, l); return e ? l.meubles.map((k) => [k.id, { l, e }] as const) : []; })));
+let dernieres: { etat: EtatJeu; entrepots: unknown; r: ReturnType<typeof regleesDe> } | null = null;
+/** La même, sans rien revérifier tant que l'état n'a pas bougé : on la demande des milliers de fois par pas. */
+const reglees = (m: Pick<Monde, 'etat' | 'sim'>): ReturnType<typeof regleesDe> => {
+  if (dernieres?.etat !== m.etat || dernieres.entrepots !== m.sim.entrepots) dernieres = { etat: m.etat, entrepots: m.sim.entrepots, r: regleesDe(m) };
+  return dernieres.r;
+};
 type Parts = ReadonlyMap<string, ReadonlyMap<IdRessource, number>>;
-const reservees = memoire<Map<string, Parts>>();
 /** Le dernier partage de chaque entrepôt, et ce dont il venait : tant qu'aucun de SES meubles n'a changé, il vaut toujours. */
-const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; parts: Parts }>();
+const partages = new WeakMap<Entrepot, { l: LieuDeRangement; fours: unknown; stocks: readonly (Stock | undefined)[]; parts: Parts; liste: unknown; version: number }>();
 function partager(m: Monde, l: LieuDeRangement, e: Entrepot): Parts {
-  const stocks = l.meubles.map((k) => stockDe(m, k.id));
   const fours = m.etat.simulation?.fours;
   const vu = partages.get(e);
-  if (vu && vu.l === l && vu.fours === fours && vu.stocks.every((s, i) => s === stocks[i])) return vu.parts;
+  const v = version(m.sim.stocks);
+  const pareil = !!vu && vu.l === l && vu.fours === fours;
+  if (pareil && vu.liste === m.sim.stocks && vu.version === v) return vu.parts;
+  const stocks = l.meubles.map((k) => stockDe(m, k.id));
+  if (pareil && vu.stocks.every((s, i) => s === stocks[i])) {
+    [vu.liste, vu.version] = [m.sim.stocks, v];
+    return vu.parts;
+  }
   const manques = gardes(e).map(([x, n]) => [x, n - enStock(m, l, x)] as const).filter(([, n]) => n > RIEN);
   const mis = repartir(manques.map(([, n]) => n), stocks.map((x, j) => (x ? Math.max(0, contenance(l.meubles[j]!) - total(x.contenu)) : 0)), (i, j) => !!stocks[j] && contenancePour(m.etat, stocks[j]!, manques[i]![0]) !== null);
   const parts = new Map(l.meubles.map((k, j) => [k.id, new Map(manques.flatMap(([x], i) => (mis[i]![j]! > RIEN ? [[x, mis[i]![j]!] as const] : [])))] as const));
-  partages.set(e, { l, fours, stocks, parts });
+  partages.set(e, { l, fours, stocks, parts, liste: m.sim.stocks, version: v });
   return parts;
 }
 /** Place de cette réserve que le rangement laisse à ce qui manque encore aux AUTRES quantités de son entrepôt : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus. */
@@ -137,12 +148,8 @@ export function placeReservee(m: Monde, s: Stock, r: IdRessource): number {
   if (!m.sim.entrepots || s.genre !== 'reserve') return 0;
   const ici = reglees(m).get(s.id);
   if (!ici) return 0;
-  const { l, e } = ici;
-  const par = reservees([m.sim.stocks, version(m.sim.stocks), m.sim.entrepots, lieuxDeRangement(m.etat), m.etat.maisons, m.etat.simulation?.fours], () => new Map());
-  let parts = par.get(e.id);
-  if (!parts) par.set(e.id, (parts = partager(m, l, e)));
   let n = 0;
-  for (const [x, q] of parts.get(s.id) ?? []) if (x !== r) n += q;
+  for (const [x, q] of partager(m, ici.l, ici.e).get(s.id) ?? []) if (x !== r) n += q;
   return n;
 }
 /** Ce que ce meuble contient, plein à ras bord. */

@@ -42,11 +42,14 @@ export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesV
   const res = new Map<string, { parts: Map<IdRessource, number>; phrase?: string }>();
   const tas = m.sim.stocks.filter((s) => s.genre === 'sol' && !s.charrette && !estVide(s.contenu));
   if (!tas.length) return res;
+  // Tas par ressource : ce qui n'est nulle part à terre ne se promet pas, et ne coûte rien.
+  const avec = new Map<IdRessource, Stock[]>();
+  for (const s of tas) for (const [r, q] of entrees(s.contenu)) if (q > RIEN) { const l = avec.get(r); if (l) l.push(s); else avec.set(r, [s]); }
   /** Retient `q` dans les tas les plus proches de cet endroit. */
   const retenir = (ou: Vec, r: IdRessource, q: number, phrase: string): void => {
     let reste = q;
     if (reste <= RIEN) return;
-    for (const { s } of tas.map((s) => ({ s, d: Math.hypot(s.x - ou.x, s.y - ou.y) })).filter((x) => x.d <= RAMASSAGE.retenue && quantite(x.s.contenu, r) > RIEN).sort((a, b) => a.d - b.d)) {
+    for (const { s } of (avec.get(r) ?? []).map((s) => ({ s, d: Math.hypot(s.x - ou.x, s.y - ou.y) })).filter((x) => x.d <= RAMASSAGE.retenue).sort((a, b) => a.d - b.d)) {
       let p = res.get(s.id);
       const n = Math.min(reste, quantite(s.contenu, r) - (p?.parts.get(r) ?? 0));
       if (n <= RIEN) continue;
@@ -61,11 +64,11 @@ export const promesses = (m: Monde): ReadonlyMap<string, Promesse> => promessesV
     // En pause, ou en dernier : passé un jour, son tas finit au sec, et le chantier viendra l'y prendre.
     const attend = c.priorite === 1 || importances.batir === 0 || importances.apporter_materiaux === 0;
     if (attend && m.sim.pas - (avancees?.[c.id]?.pas ?? m.sim.pas) >= RAMASSAGE.pause * MINUTES_JOUR) continue;
-    for (const [r, q] of entrees(resteAApporter(m.etat, c))) retenir(c, r, q - enRouteVersOuvrage(m, c.id, r), `Gardé pour le chantier : ${petit(nomDuChantier(m.etat, c))}.`);
+    for (const [r, q] of entrees(resteAApporter(m.etat, c))) if (avec.has(r)) retenir(c, r, q - enRouteVersOuvrage(m, c.id, r), `Gardé pour le chantier : ${petit(nomDuChantier(m.etat, c))}.`);
   }
-  for (const f of attentesDesFours(m)) for (const [r, q] of f.manque) retenir(f, r, q - enRouteVersOuvrage(m, f.id, r), 'Gardé pour l’atelier d’à côté.');
-  for (const p of m.sim.parcelles) if (p.phase === 'bechee' && semable(p, m.jour)) retenir(p, 'graines_plants', grainesVoulues(p) - p.graines - enRouteVersOuvrage(m, p.id, 'graines_plants'), 'Gardé pour semer.');
-  if (!m.sim.seulement && froideur(m) >= FROIDEUR_FEU) for (const s of foyersUtiles(m)) retenir(s, 'bois', CAPACITE_PORTAGE - enRouteVersOuvrage(m, s.id, 'bois'), 'Gardé pour le feu.');
+  for (const f of attentesDesFours(m)) for (const [r, q] of f.manque) if (avec.has(r)) retenir(f, r, q - enRouteVersOuvrage(m, f.id, r), 'Gardé pour l’atelier d’à côté.');
+  if (avec.has('graines_plants')) for (const p of m.sim.parcelles) if (p.phase === 'bechee' && semable(p, m.jour)) retenir(p, 'graines_plants', grainesVoulues(p) - p.graines - enRouteVersOuvrage(m, p.id, 'graines_plants'), 'Gardé pour semer.');
+  if (avec.has('bois') && !m.sim.seulement && froideur(m) >= FROIDEUR_FEU) for (const s of foyersUtiles(m)) retenir(s, 'bois', CAPACITE_PORTAGE - enRouteVersOuvrage(m, s.id, 'bois'), 'Gardé pour le feu.');
   return res;
 });
 /** Ce que quelqu'un d'autre vient déjà chercher là, ou que le joueur lui a dit d'y prendre. */
