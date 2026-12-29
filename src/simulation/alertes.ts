@@ -294,7 +294,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const dites = new Set<string>();
   const perdu = vit ? alerteRangement(m) : null;
   if (perdu) dit('ranger', 'info', perdu.phrase, { ou: perdu.ou });
-  // Seul, il ne range les vivres que sur ordre : on le lui rappelle doucement.
+  // Il range de lui-même quand il n'a rien d'autre à faire (`rangerAuRepos`) ; occupé, trop loin, ou la case décochée, l'ordre « Tout ranger » reste utile : on le rappelle doucement.
   const attend = vit ? alerteToutRanger(m) : null;
   if (attend) dit('tout_ranger', 'info', attend.phrase, { ou: attend.ou });
   const manque = vit ? alerteEntrepots(m) : null;

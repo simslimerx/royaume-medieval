@@ -10,7 +10,9 @@ import { PERTE_A_DIRE } from './donnees/rangement';
 import { AVEC_ARTICLE, FRAGILES } from './donnees/ressources';
 import { DISTANCE_REFERENCE, PERTE_AU_SOL } from './donnees/travaux';
 import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, tropDe, vaPrendre } from './entrepots';
+import { pieceSous } from '../modele';
 import { tasDesBetes } from './elevage';
+import { maisonsPrises } from './familles-union';
 import { attentesDesFours } from './fours';
 import { nomDuChantier } from './libelles';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, estVide, froideur, memoire, quantite, version } from './monde';
@@ -124,7 +126,10 @@ const onYRamasse = (m: Monde, s: Stock, sauf: string): boolean => allees(m).ouvr
 export function tasAPrendre(m: Monde, p: Personne, loin = Infinity): { t: Travail; presse: boolean } | null {
   if (m.sim.importances.ranger === 0) return null;
   const liste: { s: Stock; r: IdRessource; q: number; classe: number; note: number; presse: boolean }[] = [];
+  // Dans une maison à soi où vit une famille, le personnage n'entre pas de lui-même ramasser.
+  const prises = p.statut === 'joueur' ? maisonsPrises(m.etat) : null;
   for (const s of tasEtFeux(m)) {
+    if (prises?.size && s.genre === 'sol' && prises.has(pieceSous(m.etat, s)?.maison.id ?? '')) continue;
     if (s.genre !== 'sol' || s.charrette || Math.hypot(s.x - p.x, s.y - p.y) > loin || estInaccessible(m, s.id) || estInaccessible(m, `g:${s.id}`)) continue;
     const libres = entrees(s.contenu).flatMap(([r]) => { const q = s.baluchon && tientDansLeSac(r) ? 0 : partLibre(m, s, r, p.id); return q > 0.01 ? [[r, q] as const] : []; });
     if (!libres.length || (libres.reduce((n, [r, q]) => n + q * poidsDe(r), 0) < CAPACITE_PORTAGE && onYRamasse(m, s, p.id))) continue;

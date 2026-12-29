@@ -87,6 +87,8 @@ describe('un transporteur prêté à un chef de famille', () => {
     let e = sansSouci(seuls(regler(unVillage(1), {}, { bourse: 250 })));
     e = engagerA(e, 'transporteur', { x: o.x + 10, y: o.y + 9 });
     e = donner(donner(e, 'bois', 60, { x: o.x + 14, y: o.y + 9 }), 'pierre', 40, { x: o.x + 18, y: o.y + 9 });
+    // Ce domaine n'a ni bûcher ni tas de pierres : le pain, lui, a sa place dans la caravane.
+    e = donner(e, 'pain', 8, { x: o.x + 14, y: o.y + 12 });
     e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === LUI ? { ...p, consignes: [{ travaux: ['ranger'] }] } : p)) });
     const f = familles(e)[0]!;
     e = avecSim(e, { familles: { ...e.simulation!.familles!, village: { ...village(e), bras: { famille: f.id, personne: LUI, prix: 20, depuis: e.simulation!.pas, etape: 'demande' } } } });
