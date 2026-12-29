@@ -347,3 +347,29 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - Le sac du départ se déplace, d'un seul voyage et avec TOUT ce qu'il contient (bûches et pierres comprises), et sert de réserve dans la maison même vide. Il ne se replie que vide, et quand un vrai rangement garde les vivres. La bâche de la caravane ne bouge pas.
 - « Tu doubleras les vivres dans le baluchon » : 28 pains, 4 fromages, 6 légumes dans les NOUVELLES parties (environ 25 rations au lieu de 12) ; bois, pierre, paille, graines, outils et pièces inchangés. Le sac passe de 40 à 59 unités. Les parties commencées ne changent pas.
 - « Un code triche dans le menu » : section Triche, repliée, tout en bas du Menu : donner des ressources, un personnage ×5, ×10 ou ×20 (marche ×3 au plus), « plus de besoins » pour lui et, à part, pour ses gens et ses bêtes. À CONFIRMER : une partie où l'on a triché s'en souvient et le dit dans le Menu, mais rien n'y est pénalisé, aucun rang n'est bloqué.
+
+### Transporteurs (29 décembre)
+
+Réponses du créateur :
+
+- La quantité à garder se règle sur LE BÂTIMENT ENTIER ; un meuble seul dehors est un petit entrepôt.
+- Un chantier ou un atelier PEUT prendre sous la quantité à garder ; on regarnit ensuite.
+- La charrette ne sort que si on la CONFIE au transporteur (lot 3, pas encore fait).
+- Sans transporteur, les autres ouvriers remplissent AUSSI les entrepôts, QUAND ILS N'ONT RIEN À FAIRE.
+- « Si un transporteur peut apporter d'autres ressources à l'endroit, genre des baies récoltées et déposées à terre, alors il pourra les prendre et les entreposer aussi. »
+
+Choix faits en construisant le premier lot, à changer s'il le souhaite :
+
+- Le transporteur coûte 11 pièces par jour. Il se présente comme journalier dès qu'une quantité est réglée ; n'importe quel ouvrier peut le devenir. Il a sa tenue : un bandeau et des crochets de portefaix sur le dos.
+- Les autres ouvriers aident quand ils n'ont rien à faire, même s'il y a un transporteur. Le personnage du joueur, lui, ne le fait que sur l'ordre « Le remplir maintenant ».
+- Un charretier fait le même travail qu'un transporteur dès qu'une quantité est réglée.
+- Il prend d'abord par terre, puis dans les rangements sans réglage, puis ce qu'un autre entrepôt a en trop ; mais il va au plus court quand cela épargne cent mètres de marche.
+- Quelqu'un qui porte marche lentement (4 bûches et une vingtaine de mètres prennent environ une heure de jeu, aller et retour) : 40 bûches demandent plus d'une journée à un seul homme à pied. L'âne au bât sort de lui-même quand on y gagne.
+- Un entrepôt vide passe avant tout ; des vivres qui pourrissent par terre passent avant un entrepôt seulement entamé ; le feu, l'hiver, passe avant les deux.
+- Un chantier retient, dans les tas à quarante mètres, tout ce qu'il lui faut encore jusqu'au bout, et pas seulement pour l'étape en cours.
+- Les vivres de la caravane du départ, comme ceux du sac, ne sont jamais pris pour remplir un entrepôt.
+- Les vivres d'une maison où quelqu'un dort ne sont à prendre que si une quantité y est réglée pour cette denrée-là.
+- Dans la page Réserves, ce qui est sous une halle se lit maintenant sous « Halle », et non plus sous « Dehors ».
+- Rien n'est réglé d'avance. « Garder ce qu'il y a aujourd'hui » règle tout d'un toucher.
+- Pas encore d'alerte quand une quantité n'est pas tenue : la raison se lit sur l'écran du lieu, et une pastille par lieu dans Réserves. L'alerte viendra avec le lot 2.
+- Reste à faire : lot 2 (« au plus », priorités, ramasser en chemin avec un détour) et lot 3 (brouette, charrette confiée).
