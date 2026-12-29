@@ -343,7 +343,10 @@ function menuMur(s: Session, a: Faire, c: Extract<CibleMur, { genre: 'pan' }>, m
       ...(poteaux ? [] : [a('porte', muret ? 'Portillon' : 'Porte', 'porte', poser('porte'))]),
       ...(muret || poteaux ? [] : [a('fenetre', 'Fenêtre', 'fenetre', poser('fenetre'))]),
       materiau,
-      a('supprimer', s.vit ? 'Démolir' : 'Supprimer', 'supprimer', () => s.appliquer(supprimerMur(etat, m.id, c.murId)), { danger: true }),
+      a('supprimer', s.vit ? 'Démolir' : 'Supprimer', 'supprimer', () => {
+        // Rien ne reste choisi : « Démolir la maison » viendrait sinon sous le doigt, au même endroit.
+        if (s.appliquer(supprimerMur(etat, m.id, c.murId), !s.vit) && s.vit) s.selection.choisir(null);
+      }, { danger: true }),
       ...(poteaux ? [] : [a('passage', 'Passage', 'passage', poser('porte', true), { second: true })]),
       // Changer la hauteur d'un mur d'une maison bâtie l'ouvrirait : c'est pour les murs libres.
       ...(s.vit && m.pieces.length ? [] : [...enGenre('en-plein', 'En mur plein', null), ...enGenre('en-muret', 'En muret', 'muret'), ...enGenre('en-poteaux', 'En poteaux', 'poteaux')]),
