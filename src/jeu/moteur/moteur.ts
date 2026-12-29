@@ -48,6 +48,7 @@ import { Ciel, assombrir } from './ciel';
 import { Foule, OMBRE_MAX, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuFond, envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
+import { OmbreAuSol } from './ombre-au-sol';
 import { ATTRIBUTS_GENS, ATTRIBUTS_LUMIERE, Atelier3D, FLOTTANTS_GENS, FLOTTANTS_GUIDE, FLOTTANTS_IMAGE, FLOTTANTS_LUMIERE, Flux, type Image, type Passe, type Programme, type Surface } from './gl';
 import { type Etiquette, type ModeEtiquettes, DESSOUS, HAUTEUR_PIED, LARGEUR_PIED, MARGES_DEFAUT, type Marges, POLICE, mesurerEtiquette, peindreEtiquette, peindrePied, rangerEtiquettes } from './etiquettes';
 import { type BlocForet, PALIER_FORET, cleForet } from './foret';
@@ -378,7 +379,8 @@ interface Devant {
   gain: number;
   /** Force du soleil quand il a été peint. */
   force: number;
-  /** Ce qui n'est plus à jour. */
+  /** Ce qui n'est plus à jour ; et si cela se verrait. */
+  presse: boolean;
   sale: Boite | null;
   vu: number;
 }
@@ -3449,12 +3451,19 @@ export class MoteurGl implements MoteurJeu {
   /** Qui n'a pas bougé (dans une foule : à moins de vingt centimètres), sous le même soleil et dans la même scène, garde sa réponse : chercher chaque triangle d'ombre autour de lui coûte cher. */
   private ombrageVu(g: Passant): number {
     const vu = this.ombragesVus.get(g.id);
-    if (vu && vu.scene === this.scene && vu.soleil === this.soleil && vu.etage === this.etageMontre && vu.pret === !!this.scene?.solPret && (this.foule?.dense && !g.personne.joueur ? Math.abs(vu.x - g.x) + Math.abs(vu.y - g.y) < 0.2 : vu.x === g.x && vu.y === g.y)) return vu.ombre;
+    const foule = !!this.foule?.dense && !g.personne.joueur;
+    if (vu && vu.etage === this.etageMontre && vu.pret === !!this.scene?.solPret && (foule ? Math.abs(vu.x - g.x) + Math.abs(vu.y - g.y) < 0.2 : vu.x === g.x && vu.y === g.y)) {
+      if (vu.scene === this.scene && vu.soleil === this.soleil) return vu.ombre;
+      // La scène a été remontée ou le soleil a tourné d'un rien : dans une foule, quelques-uns par image se renseignent, les autres attendent leur tour.
+      if (this.renseignes.image !== this.image) this.renseignes = { image: this.image, n: 0 };
+      if (foule && this.renseignes.n++ >= RENSEIGNES) return vu.ombre;
+    }
     const ombre = this.ombrageDe(g);
     if (this.ombragesVus.size > 500) this.ombragesVus.clear();
     this.ombragesVus.set(g.id, { x: g.x, y: g.y, scene: this.scene, soleil: this.soleil, etage: this.etageMontre, pret: !!this.scene?.solPret, ombre });
     return ombre;
   }
+  private renseignes = { image: 0, n: 0 };
   private readonly ombragesVus = new Map<string, { x: number; y: number; scene: Scene | null; soleil: unknown; etage: number; pret: boolean; ombre: number }>();
   /**
    * Peut-on poser quelqu'un tel quel sur l'écran ? -1 : non, quelque chose passe devant lui (feuillage, toit) ; sinon sa part d'ombre,
@@ -3470,9 +3479,11 @@ export class MoteurGl implements MoteurJeu {
     // Dans une foule, ils sont petits : un bras au bord d'un toit ou d'un fanion ne vaut pas un morceau de carte repeint pour chacun.
     const r = this.foule?.dense ? 0.45 : 0.7;
     const z = { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
-    for (let i = s.rangs.gens; i < s.collages.length; i++) if (seTouchent(s.collages[i]!.zone, z) && (i < s.rangs.haut ? !this.aCoteDuFanion(s.collages[i]!.acteur, p, r) : this.toitAuDessus(s.collages[i]!.acteur, p, r))) return -1;
+    const la = this.voisinage(s, p);
+    for (const i of la.dessus) if (seTouchent(s.collages[i]!.zone, z) && (i < s.rangs.haut ? !this.aCoteDuFanion(s.collages[i]!.acteur, p, r) : this.toitAuDessus(s.collages[i]!.acteur, p, r))) return -1;
     if (force <= 0.01) return 0;
-    for (const { a, g, zone } of s.ombres) {
+    for (const n of la.ombres) {
+      const { a, g, zone } = s.ombres[n]!;
       if (ombre || p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) continue;
       // Dans le repère de l'objet, chaque triangle de son ombre glisse selon sa hauteur.
       const k = a.taille * a.taille;
@@ -3486,18 +3497,33 @@ export class MoteurGl implements MoteurJeu {
       }
       const v = g.o.maillage?.sommets;
       if (!v || ombre) continue;
-      for (let i = 0; i + 8 < v.length; i += 9) {
-        const [ax, ay] = [v[i]! + ux * v[i + 2]! - px, v[i + 1]! + uy * v[i + 2]! - py];
-        const [bx, by] = [v[i + 3]! + ux * v[i + 5]! - px, v[i + 4]! + uy * v[i + 5]! - py];
-        const [cx, cy] = [v[i + 6]! + ux * v[i + 8]! - px, v[i + 7]! + uy * v[i + 8]! - py];
-        const [d1, d2, d3] = [ax * by - ay * bx, bx * cy - by * cx, cx * ay - cy * ax];
-        if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) {
-          ombre = 1;
-          break;
-        }
-      }
+      let grille = this.ombresAuSol.get(v);
+      if (!grille) this.ombresAuSol.set(v, (grille = new OmbreAuSol(v)));
+      if (grille.couvre(px, py, ux, uy)) ombre = 1;
     }
     return ombre * force;
+  }
+
+  private readonly ombresAuSol = new WeakMap<object, OmbreAuSol>();
+  /** Ce qui peut couvrir ou ombrager quelqu'un, rangé par cases de terrain : dans une ville, chacun n'a affaire qu'à ses voisins. Refait avec la scène. */
+  private voisinages: { scene: Scene; cases: Map<number, { dessus: number[]; ombres: number[] }> } | null = null;
+  private voisinage(s: Scene, p: Vec): { dessus: readonly number[]; ombres: readonly number[] } {
+    if (this.voisinages?.scene !== s) {
+      const cases = new Map<number, { dessus: number[]; ombres: number[] }>();
+      const ranger = (z: Boite, quoi: 'dessus' | 'ombres', n: number): void => {
+        // Un mètre de marge : on cherche autour de quelqu'un, pas sous un point. Rien hors de la scène.
+        const [x0, y0, x1, y1] = [Math.max(z.x0, s.zone.x0) - 1, Math.max(z.y0, s.zone.y0) - 1, Math.min(z.x1, s.zone.x1) + 1, Math.min(z.y1, s.zone.y1) + 1];
+        for (let j = Math.floor(y0 / CASE_VOISINS); j * CASE_VOISINS <= y1; j++) for (let i = Math.floor(x0 / CASE_VOISINS); i * CASE_VOISINS <= x1; i++) {
+          let c = cases.get(j * 65536 + i);
+          if (!c) cases.set(j * 65536 + i, (c = { dessus: [], ombres: [] }));
+          c[quoi].push(n);
+        }
+      };
+      for (let i = s.rangs.gens; i < s.collages.length; i++) ranger(s.collages[i]!.zone, 'dessus', i);
+      s.ombres.forEach((o, n) => ranger(o.zone, 'ombres', n));
+      this.voisinages = { scene: s, cases };
+    }
+    return this.voisinages.cases.get(Math.floor(p.y / CASE_VOISINS) * 65536 + Math.floor(p.x / CASE_VOISINS)) ?? SANS_VOISIN;
   }
 
   /** Un fanion n'est que son étoffe, bien plus étroite que son image. */
@@ -3632,6 +3658,8 @@ export class MoteurGl implements MoteurJeu {
     this.devants.clear();
     this.atlas = { s: this.outils.surface(false), rangs, libres: Array.from({ length: rangs * COLONNES_DEVANT }, (_, i) => i).reverse() };
   }
+  /** Dernière image où l'on en a rafraîchi un sans hâte : un seul à la fois. */
+  private devantCalme = -1;
   /** L'image à jour, là où il y a quelqu'un ; null si on ne peut pas encore la peindre. */
   private devantDe(j: Jeu, b: Bloc, zones: readonly Boite[]): Devant | null {
     const s = this.scene!;
@@ -3648,16 +3676,19 @@ export class MoteurGl implements MoteurJeu {
         this.devants.delete(vieille[0]);
         libres.push(vieille[1].no);
       }
-      this.devants.set(cle, (q = { no: libres.pop()!, de: b.s, tour: b.tour, gain: s.gain, force: this.soleil.force, sale: tout, vu: 0 }));
+      this.devants.set(cle, (q = { no: libres.pop()!, de: b.s, tour: b.tour, gain: s.gain, force: this.soleil.force, sale: tout, presse: true, vu: 0 }));
     }
     q.vu = this.image;
     if (q.de !== b.s || q.tour !== b.tour) {
       const suivi = q.de === b.s && q.tour !== undefined && b.tour !== undefined && q.tour >= (b.plein ?? Infinity);
-      for (const x of suivi ? (b.retouches ?? []) : []) if (x.tour > q.tour!) q.sale = unir(q.sale, x.r);
-      if (!suivi) q.sale = tout;
+      for (const x of suivi ? (b.retouches ?? []) : []) if (x.tour > q.tour!) [q.sale, q.presse] = [unir(q.sale, x.r), true];
+      // Le même bloc repeint en entier : les ombres ont un peu tourné. Un toit, lui, n'a pas bougé ; rien ne presse.
+      if (!suivi) [q.sale, q.presse] = [tout, q.presse && !!q.sale || q.de !== b.s];
       [q.de, q.tour] = [b.s, b.tour];
     }
-    if (q.sale && s.solPret && zones.some((z) => seTouchent(z, q.sale!))) {
+    if (q.sale && s.solPret && (q.presse || this.devantCalme !== this.image) && zones.some((z) => seTouchent(z, q.sale!))) {
+      if (!q.presse) this.devantCalme = this.image;
+      q.presse = false;
       this.preparerTampons();
       if (q.gain !== s.gain) q.sale = tout;
       this.peindreBloc(j, { ...b, s: this.atlas!.s, sale: q.sale, gain: s.gain, soleil: this.soleil }, null, null, q);
@@ -5174,6 +5205,11 @@ const SOL = {
 const CARREAU_GENS = 16;
 /** L'atlas des `Devant` : tant de blocs par rangée. */
 const COLONNES_DEVANT = 4;
+/** Dans une foule, tant de gens par image redemandent s'ils sont à l'ombre quand seul le décor a changé. */
+const RENSEIGNES = 12;
+/** Côté (m) des cases où l'on range ce qui couvre ou ombrage les gens. */
+const CASE_VOISINS = 4;
+const SANS_VOISIN: { dessus: readonly number[]; ombres: readonly number[] } = { dessus: [], ombres: [] };
 /** Quelqu'un que rien ne couvre. */
 const SANS_DEVANT = [-1, 0, 0, 0, 0, 0] as const;
 /** Au-delà de tant de rectangles, tout l'écran revient moins cher. */

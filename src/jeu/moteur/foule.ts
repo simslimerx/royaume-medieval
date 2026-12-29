@@ -127,8 +127,9 @@ const agrandiLit = (lit: Lit | undefined): number => (lit ? Math.max(1, Math.hyp
 const COTES = [1024, 2048] as const;
 /** Au-delà de ce nombre à l'écran, chacun a moins d'attitudes : l'image tourne davantage entre deux directions peintes. */
 const MONDE = 5;
-/** Une foule : à partir de tant de gens à l'écran, ceux qu'il faut repeindre entre deux couches (sous un toit, un arbre) avancent par petits pas de tant de millisecondes. */
-const FOULE = { gens: 30, pas: 90 } as const;
+/** Une foule : à partir de tant de gens à l'écran, ceux qu'il faut repeindre entre deux couches (dedans, au lit) avancent par petits pas de tant
+ * de millisecondes ; qui n'a pas bougé d'un demi-point garde son image un instant ; de loin, tout le monde un peu, chacun à son tour. */
+const FOULE = { gens: 30, pas: 90, immobile: 60, loin: 40 } as const;
 /** Temps de peinture accordé par image quand il y a du monde (ms). */
 const BUDGET = 2;
 /** Poses de travail : le geste est ample, il lui faut deux fois plus d'images qu'à qui attend. */
@@ -290,7 +291,8 @@ export class Foule {
       if (!seTouchent(boite, zone) || cache(g)) continue;
       const angle = g.dessin.angle ?? 0;
       const vuAvant = avants.get(g.id);
-      if (this.dense && vuAvant?.le !== undefined && !vuAvant.direct && !vuAvant.derriere && !g.personne.joueur && this.debut - vuAvant.le < FOULE.pas && seTouchent(vuAvant.zone, zone)) {
+      if (this.dense && vuAvant?.le !== undefined && !g.personne.joueur && seTouchent(vuAvant.zone, zone) && this.debut - vuAvant.le < (!vuAvant.direct && !vuAvant.derriere ? FOULE.pas
+        : Math.hypot(vuAvant.x - g.x, vuAvant.y - g.y) * echelle * ratio < 0.5 ? FOULE.immobile : this.finesse === FINESSES[0] ? FOULE.loin : 0)) {
         // Chacun son tour : il garde sa place un instant, et son morceau de carte avec lui.
         this.montrer(vuAvant.attitude);
         vus.push(vuAvant);

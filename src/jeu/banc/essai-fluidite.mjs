@@ -6,7 +6,7 @@
  *   … --profil            les fonctions les plus lourdes du fil principal
  *   … --photos=dossier    une image par ville et par vue, jeu en pause et à la même heure : pour comparer deux versions du dessin
  *   … --contre=../avant   mesure aussi le code d'une autre copie du dépôt, avec les mêmes villes, tour à tour ; --dossier : elle seule
- *   … --ciels=pluie,neige la même ville sous la pluie et la neige ; --depot=1 : dix aires de dépôt pleines en plus
+ *   … --ciels=pluie,neige la même ville sous la pluie et la neige ; --heure=20 : le soir ; --depot=1 : dix aires de dépôt pleines en plus
  * `35-sans` : la ville de 35 familles, dont on ne montre pas les gens (les maisons et les jardins restent). `0` : le même pays, sans rien des familles.
  *   … --fidele            l'écran refait par morceaux doit être, au point près, celui que l'on aurait refait en entier (code de sortie 1 sinon)
  * Le navigateur d'essai imite la carte graphique avec le processeur : seuls les écarts entre deux cas comptent, jamais les images par seconde d'un vrai téléphone.
@@ -104,15 +104,16 @@ async function ouvrir(q) {
   await page.locator('.dialogue textarea').fill(textes[`${q.ville.split('-')[0]}/${q.ciel}/${depot}`]);
   await page.locator('.dialogue .principal').click();
   await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
-  await page.evaluate((sans) => {
+  await page.evaluate(([sans, heure]) => {
     const { moteur: m, session: s } = window.jeu;
     s.partie.reglerVitesse(0);
+    if (heure) s.partie.reglerHeure(heure);
     window.depart = s.partie.etat;
     if (m.ciel) m.ciel.regule = false;
     // Rien d'avance pour les vues voisines : ces préparatifs durent une demi-minute, et ne disent rien de la vue mesurée.
     m.prevoir = () => {};
     if (sans) { const vrai = m.lireGens; m.lireGens = function (...a) { return vrai.apply(this, a).filter((g) => !g.famille); }; }
-  }, q.ville.endsWith('sans'));
+  }, [q.ville.endsWith('sans'), Number(options.heure ?? 0)]);
   q.cdp = await q.ctx.newCDPSession(page);
 }
 function figer(q, g) { return q.page.evaluate((x) => window.geler(x), g); }
