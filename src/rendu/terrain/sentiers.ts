@@ -8,7 +8,7 @@ import { rampe } from '../nature/outils';
 import { alpha, melanger } from '../palette';
 
 /**
- * L'herbe foulée : à force de passer, elle se couche, s'éclaircit, puis laisse la terre battue.
+ * L'herbe foulée : à force de passer, elle se couche, s'use, puis laisse la terre battue. Un sentier discret, au bord fondu.
  *
  *   dessinerSentiersHerbe(ctx, sentiers, zone, { climat, herbe })   ctx en mètres du monde ; à peindre après le terrain et les sols
  *                                                                   peints, avant les traces dans la neige
@@ -23,6 +23,8 @@ export interface SentierHerbe {
   chemin: readonly Vec[];
   /** Foulure, 0..1, en tout ou par point : voir `foulure`. */
   passages: number | readonly number[];
+  /** Bout par bout : il en rejoint un autre, et garde sa largeur. Absent : il s'effile. */
+  joints?: readonly [boolean, boolean];
 }
 
 /** Pour les planches seulement ; le jeu compte autrement (`foulureDe`, `moteur/empreintes.ts`, d'après les seuils des règles). Foulure après `n` passages : herbe couchée vers 15, clairsemée vers 45, terre battue passé 110. */
@@ -43,9 +45,14 @@ export interface OptionsSentiers {
 
 const PAS = 0.1;
 /** Demi-largeurs entières de chaque couche (m). */
-const DEMI = { couchee: 0.38, clairsemee: 0.27, terre: 0.25 } as const;
-/** Herbe couchée, au fil des saisons : elle prend le jour, plus pâle que le pré. */
-const PALE = { printemps: '#c2d47a', ete: '#cfd384', automne: '#d0b878', hiver: '#c3b88e' } as const;
+const DEMI = { couchee: 0.24, clairsemee: 0.2, terre: 0.24 } as const;
+/**
+ * La terre foulée. Toujours plus sombre que le pré : la nuit teinte tout l'écran d'un seul tenant, et ce qui est plus clair que l'herbe le jour y
+ * ferait des traînées pâles.
+ */
+const TERRE = '#7a6240';
+/** Le bord se fond : la même forme, de plus en plus étroite, en voiles légers. Part de la demi-largeur, du plus large au plus étroit. */
+const VOILES = [1.7, 1.35, 1.02, 0.72, 0.42] as const;
 const VERT = { printemps: '#5c8f33', ete: '#588432', automne: '#7d7a36', hiver: '#77754a' } as const;
 
 interface Travers {
@@ -107,14 +114,14 @@ export function dessinerSentiersHerbe(toile: Ctx | OffscreenCanvasRenderingConte
         const f = t.valeur(q.passages, s);
         // Contre un sol peint, il garde sa largeur jusqu'au bord ; à ses propres bouts, il s'effile.
         const ici = lire(i);
-        const bout = 0.3 + 0.7 * rampe(0, 0.8, Math.min(s, t.long - s));
+        const bout = 0.35 + 0.65 * rampe(0, 1.4, Math.min(q.joints?.[0] ? 9 : s, q.joints?.[1] ? 9 : t.long - s));
         const [nx, ny] = [-Math.sin(cap), Math.cos(cap)];
         const [rc, rs, rt] = [rampe(...SEUILS_SENTIER.couchee, f), rampe(...SEUILS_SENTIER.clairsemee, f), rampe(...SEUILS_SENTIER.terre, f)];
         const bord = (k: number, l: number, mou: number): number => Math.max(0, l * (1 + mou * bruit1(s * 1.3, g + k) + mou * 0.7 * bruit1(s * 4.6, g + k + 1) + mou * 0.55 * bruit1(s * 9.7, g + k + 2)));
         const large = ici < 0.05 ? 0 : bout * Math.min(1, ici * 1.4);
         const c = DEMI.couchee * rc * large;
-        // Clairsemée : la terre perce par plaques, qui se rejoignent quand on passe davantage.
-        const perce = rs * Math.max(rt, rampe(-0.25 - 0.3 * rs, 0.35, 0.8 * bruit1(s * 0.95, g + 4) + 0.6 * bruit1(s * 2.7, g + 5)));
+        // Clairsemée : la terre perce, plus large par endroits, et davantage quand on passe plus.
+        const perce = rs * (0.6 + 0.4 * Math.max(rt, rampe(-0.4, 0.4, bruit1(s * 0.95, g + 4))));
         const m = DEMI.clairsemee * perce * large;
         const derive = 0.45 * m * bruit1(s * 0.8, g + 6) * (1 - rt);
         const n = DEMI.terre * rt * large;
@@ -127,12 +134,12 @@ export function dessinerSentiersHerbe(toile: Ctx | OffscreenCanvasRenderingConte
           for (let k = 0; k < 4; k++) {
             const v = (((i * 0.618034 + k * 0.29) % 1) - 0.5) * 2 * c * 1.05;
             if (c < 0.03 || Math.abs(v) < n * 0.95 || hacher(g, i, k, 1) > 0.35 + 0.65 * rc) continue;
-            couches.push({ x: p.x + nx * v, y: p.y + ny * v, a: cap + (hacher(g, i, k, 2) - 0.5) * 0.7, l: 0.09 + 0.07 * hacher(g, i, k, 3), k: hacher(g, i, k, 4) });
+            couches.push({ x: p.x + nx * v, y: p.y + ny * v, a: cap + (hacher(g, i, k, 2) - 0.5) * 0.7, l: 0.07 + 0.06 * hacher(g, i, k, 3), k: hacher(g, i, k, 4) });
           }
           // Touffes debout : au milieu tant qu'il en reste, puis seulement au bord de la terre.
           if (rs > 0.02 && (m > 0.07 || rt > 0.3)) for (const cote of [-3, -2, -1, 1, 2, 3]) {
             const v = (rt > 0.3 ? n * (0.88 + 0.3 * hacher(g, i, cote, 5)) : m * 1.15 * hacher(g, i, cote, 5)) * Math.sign(cote);
-            if (hacher(g, i, cote, 6) < (rt > 0.3 ? 0.3 : 0.36)) touffes.push({ x: p.x + nx * v, y: p.y + ny * v, a: cap + (Math.sign(cote) * Math.PI) / 2 + (hacher(g, i, cote, 7) - 0.5) * (rt > 0.3 ? 1.6 : 6.2), l: 0.06 + 0.05 * hacher(g, i, cote, 8), k: hacher(g, i, cote, 9) });
+            if (hacher(g, i, cote, 6) < (rt > 0.3 ? 0.2 : 0.22)) touffes.push({ x: p.x + nx * v, y: p.y + ny * v, a: cap + (Math.sign(cote) * Math.PI) / 2 + (hacher(g, i, cote, 7) - 0.5) * (rt > 0.3 ? 1.6 : 6.2), l: 0.06 + 0.05 * hacher(g, i, cote, 8), k: hacher(g, i, cote, 9) });
           }
           if (m > 0.05 && hacher(g, i, 11) < 0.16 + 0.12 * rt) cailloux.push({ x: p.x + nx * m * (hacher(g, i, 12) - 0.5) * 1.5, y: p.y + ny * m * (hacher(g, i, 12) - 0.5) * 1.5, r: 0.014 + 0.022 * hacher(g, i, 13) });
         }
@@ -143,24 +150,27 @@ export function dessinerSentiersHerbe(toile: Ctx | OffscreenCanvasRenderingConte
   }
   if (!bandes.length) return;
   /** Tous les sentiers dans un seul tracé : chaque morceau tourne dans le même sens, ils se réunissent sans trou ni doublon. */
-  const ruban = (couleur: string, a: number, cote: (q: Travers) => readonly [number, number], k = 1, plus = 0, d = 0): void => {
+  const ruban = (couleur: string, a: number, cote: (q: Travers) => readonly [number, number], k: number): void => {
     ctx.beginPath();
     let vide = true;
-    const l = (x: number): number => (x > 0.012 ? x * k + plus : 0);
+    const l = (x: number): number => (x > 0.012 ? x * k : 0);
     for (const b of bandes) for (let i = 1; i < b.length; i++) {
       const [u, w] = [b[i - 1]!, b[i]!];
       const [[g0, d0], [g1, d1]] = [cote(u), cote(w)];
       if (g0 + d0 <= 0.012 && g1 + d1 <= 0.012) continue;
       vide = false;
-      ctx.moveTo(u.o.x - u.nx * l(g0) + d, u.o.y - u.ny * l(g0) + d);
-      ctx.lineTo(w.o.x - w.nx * l(g1) + d, w.o.y - w.ny * l(g1) + d);
-      ctx.lineTo(w.o.x + w.nx * l(d1) + d, w.o.y + w.ny * l(d1) + d);
-      ctx.lineTo(u.o.x + u.nx * l(d0) + d, u.o.y + u.ny * l(d0) + d);
+      ctx.moveTo(u.o.x - u.nx * l(g0), u.o.y - u.ny * l(g0));
+      ctx.lineTo(w.o.x - w.nx * l(g1), w.o.y - w.ny * l(g1));
+      ctx.lineTo(w.o.x + w.nx * l(d1), w.o.y + w.ny * l(d1));
+      ctx.lineTo(u.o.x + u.nx * l(d0), u.o.y + u.ny * l(d0));
       ctx.closePath();
     }
     if (vide) return;
     ctx.fillStyle = alpha(couleur, a * force);
     ctx.fill();
+  };
+  const fondu = (couleur: string, a: number, cote: (q: Travers) => readonly [number, number]): void => {
+    for (const k of VOILES) ruban(couleur, 1 - (1 - a) ** (1 / VOILES.length), cote, k);
   };
   const brins = (liste: readonly Brin[], ton: (k: number) => boolean, couleur: string, a: number, ep: number): void => {
     ctx.beginPath();
@@ -176,23 +186,17 @@ export function dessinerSentiersHerbe(toile: Ctx | OffscreenCanvasRenderingConte
   };
   ctx.save();
   ctx.lineCap = 'round';
-  const [pale, vert] = [saison(o.climat?.poids, PALE), saison(o.climat?.poids, VERT)];
-  // 1. Herbe couchée.
-  ruban(pale, 0.13, (q) => q.c, 1.15);
-  ruban(pale, 0.2, (q) => q.c, 0.82);
-  brins(couches, (k) => k < 0.4, melanger(vert, '#22301e', 0.25), 0.42, 0.018);
-  brins(couches, (k) => k >= 0.4, pale, 0.62, 0.02);
-  // 2. La terre perce.
-  ruban('#7a6236', 0.2, (q) => q.s, 1, 0.05);
-  ruban('#94724a', 0.42, (q) => q.s);
-  ruban('#a5835a', 0.5, (q) => q.s, 0.66);
-  // 3. Terre battue : bord creusé à l'ombre en haut à gauche, éclairé en bas à droite, milieu poli par les pas.
-  ruban('#5b4a2c', 0.34, (q) => q.t, 1, 0.045);
-  ruban('#d9bd86', 0.4, (q) => q.t, 1, 0.012, 0.02);
-  ruban('#6f5434', 0.8, (q) => q.t);
-  ruban('#a5835a', 1, (q) => q.t, 0.94, 0, 0.016);
-  ruban('#c3a274', 0.5, (q) => q.t, 0.52, 0, 0.004);
-  if (cailloux.length) for (const [d, c, a] of [[0.006, '#4a3822', 0.6], [0, '#cdb894', 0.9]] as const) {
+  const vert = saison(o.climat?.poids, VERT);
+  const ras = melanger(vert, TERRE, 0.45);
+  // 1. Herbe couchée : plus rase, un peu terreuse.
+  fondu(ras, 0.36, (q) => q.c);
+  brins(couches, (k) => k < 0.55, melanger(vert, '#22301e', 0.3), 0.3, 0.018);
+  brins(couches, (k) => k >= 0.55, melanger(vert, '#6f6a38', 0.4), 0.45, 0.018);
+  // 2. La terre se devine entre les brins.
+  fondu(TERRE, 0.42, (q) => q.s);
+  // 3. Terre battue, plus tassée au milieu.
+  fondu(TERRE, 0.62, (q) => q.t);
+  if (cailloux.length) for (const [d, c, a] of [[0.006, '#4a3822', 0.45], [0, '#8d7a59', 0.7]] as const) {
     ctx.beginPath();
     for (const q of cailloux) {
       ctx.moveTo(q.x + d + q.r, q.y + d);
@@ -202,8 +206,8 @@ export function dessinerSentiersHerbe(toile: Ctx | OffscreenCanvasRenderingConte
     ctx.fill();
   }
   // Les touffes mordent sur la terre : le bord s'effrange.
-  brins(touffes, () => true, melanger(vert, '#22301e', 0.35), 0.75, 0.034);
-  brins(touffes, (k) => k > 0.3, melanger(vert, pale, 0.3), 0.95, 0.018);
+  brins(touffes, () => true, melanger(vert, '#22301e', 0.3), 0.4, 0.028);
+  brins(touffes, (k) => k > 0.4, vert, 0.7, 0.018);
   ctx.restore();
 }
 

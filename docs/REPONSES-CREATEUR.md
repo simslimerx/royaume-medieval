@@ -416,3 +416,7 @@ Choix faits en construisant le troisième lot :
 
 - « Pas capable de sélectionner mon panier de nourriture » : un tas à terre (panier, bûches, pierres) se touche maintenant, où qu'il soit posé, et se range de là. Jusqu'ici aucun tas n'avait son menu, sauf le sac du départ.
 - « Toutes les options s'affichent, le panier et la terre, mais le panier en premier » : quand le doigt tombe sur les deux, le même menu montre le tas, puis ce qui est dessous sous son titre. Toucher ce titre ouvre son menu à lui. À côté du tas, c'est le champ seul, comme avant.
+
+### Les sentiers dans l'herbe (29 décembre)
+
+- « Voir les traces sur le gazon, près de la maison. Possible de corriger ? » : un sentier se peint maintenant dans un ton de terre, toujours plus sombre que l'herbe, au bord fondu, large d'un pas ou deux. Avant, l'herbe couchée était plus claire que le pré : la nuit, cela faisait des traînées pâles. Un trajet se lit d'un seul tenant, de deux chemins voisins on ne garde que le plus foulé, et des pas isolés ne se voient plus. Le dessin seul change : on compte les pas comme avant.

@@ -8,7 +8,7 @@ import { contientCase } from '../modele/masque';
 import type { Vec } from '../rendu/contrat';
 import { estDebout } from './bati';
 import type { Personne } from './contrat';
-import { CASES_ECART, CASES_SENTIER, OUBLI_SENTIER, PASSAGES_MAX, PASSAGES_OUBLIES, ILOT_MAX, SENTIER_VISIBLE, SOLS_HERBE } from './donnees/sentiers';
+import { CASES_ECART, CASES_SENTIER, OUBLI_SENTIER, PASSAGES_MAX, PASSAGES_OUBLIES, ILOT_MAX, SENTIER_NET, SENTIER_VISIBLE, SOLS_HERBE, TRAJET_NET } from './donnees/sentiers';
 import { coutCase, laboursDe } from './grille';
 import { type Monde, grille, vue } from './monde';
 import { type CasesFoulees, type EtatSentiers, HERBE_VIERGE, SENTIERS_MAX } from './sentiers-etat';
@@ -145,6 +145,8 @@ export interface SentierTrace {
   readonly graine: number;
   readonly chemin: readonly Vec[];
   readonly passages: readonly number[];
+  /** Ses deux bouts se jettent-ils dans un autre sentier ? Sinon, il se perd dans l'herbe. */
+  readonly joints: readonly [boolean, boolean];
 }
 const AUCUN: readonly SentierTrace[] = [];
 const traces = new WeakMap<CasesFoulees, readonly SentierTrace[]>();
@@ -158,6 +160,18 @@ export function sentiersHerbe(etat: EtatJeu): readonly SentierTrace[] {
   if (!r) traces.set(cases, (r = enLignes(cases, carteDe(etat)!.cote)));
   return r;
 }
+/** On compte les pas case par case, et ils en sautent : un même trajet laisse des trous. On les referme, aussi foulés que le moins foulé des deux bords. */
+function relier(n: Map<number, number>, cote: number): void {
+  const forts = [...n].filter(([, q]) => q >= TRAJET_NET);
+  const ajouts: [number, number][] = [];
+  for (const [k, q] of forts) for (let dy = 0; dy <= 3; dy++) for (let dx = dy ? -3 : 2; dx <= 3; dx++) {
+    const d = Math.max(Math.abs(dx), dy);
+    const x = k % cote;
+    const autre = d < 2 || x + dx < 0 || x + dx >= cote ? 0 : (n.get(k + dy * cote + dx) ?? 0);
+    if (autre >= TRAJET_NET) for (let i = 1; i < d; i++) ajouts.push([k + Math.round((dy * i) / d) * cote + Math.round((dx * i) / d), Math.min(q, autre)]);
+  }
+  for (const [k, q] of ajouts) n.set(k, Math.max(n.get(k) ?? 0, q));
+}
 /** Deux trajets presque pareils laissent un petit îlot d'herbe entre eux : il est foulé lui aussi. */
 function comblerIlots(n: Map<number, number>, cote: number): void {
   const vus = new Set<number>();
@@ -170,27 +184,40 @@ function comblerIlots(n: Map<number, number>, cote: number): void {
     for (const q of ilot) vus.add(q);
     if (ferme) {
       const bord = Math.min(...[...ilot].flatMap((q) => [1, -1, cote, -cote].flatMap((e) => (ilot.has(q + e) ? [] : [n.get(q + e) ?? SENTIER_VISIBLE]))));
-      for (const q of ilot) n.set(q, bord);
+      for (const q of ilot) n.set(q, bord - 0.01);
     }
   }
 }
 /** Ne garde qu'une case de large : les moins foulées s'effacent d'abord, sans jamais couper un sentier ni raccourcir un bout. Rend ce que l'on voit de chacune : deux pistes côte à côte n'en font qu'une, aussi marquée que la plus marquée des deux. */
 function amincir(n: Map<number, number>, cote: number): Map<number, number> {
   const vu = new Map(n);
-  const autour = (k: number): boolean[] => TOUR.map(([dx, dy]) => n.has(k + dy * cote + dx));
-  for (let change = true; change; ) {
-    change = false;
-    for (const [k] of [...n].sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
-      const v = autour(k);
-      const nb = v.filter(Boolean).length;
+  const pas = TOUR.map(([dx, dy]) => dy * cote + dx);
+  const v: boolean[] = [];
+  // D'abord toutes les cases ; ensuite, celles dont une voisine vient de partir.
+  for (let reste = new Set(n.keys()); reste.size; ) {
+    // La moins foulée au bout de la file.
+    const file = [...reste].filter((k) => n.has(k)).sort((a, b) => n.get(b)! - n.get(a)! || b - a);
+    reste = new Set();
+    for (let k = file.pop(); k !== undefined; k = file.pop()) {
+      const poids = n.get(k);
+      if (poids === undefined) continue;
+      let nb = 0;
+      for (let i = 0; i < 8; i++) if ((v[i] = n.has(k + pas[i]!))) nb++;
       if (nb < 2) continue;
       // Combien de morceaux séparés laisserait-elle autour d'elle ? Une case droite à côté d'une case en biais les relie.
       let morceaux = 0;
       for (let i = 0; i < 8; i += 2) if (!v[i] && (v[i + 1] || v[(i + 2) % 8])) morceaux++;
       if (morceaux !== 1) continue;
       n.delete(k);
-      TOUR.forEach(([dx, dy], i) => { const q = k + dy * cote + dx; if (v[i]) vu.set(q, Math.max(vu.get(q)!, vu.get(k)!)); });
-      change = true;
+      const marque = vu.get(k)!;
+      for (let i = 0; i < 8; i++) {
+        if (!v[i]) continue;
+        const q = k + pas[i]!;
+        if (marque > vu.get(q)!) vu.set(q, marque);
+        // On regarde aussitôt les moins foulées autour d'elle : de deux chemins, c'est le plus faible qui s'efface en entier.
+        if (n.get(q)! <= poids) file.push(q);
+        else reste.add(q);
+      }
     }
   }
   return vu;
@@ -199,6 +226,7 @@ function enLignes(cases: CasesFoulees, cote: number): SentierTrace[] {
   // Un peu avant le premier seuil : le sentier s'y perd en douceur.
   const n = new Map<number, number>();
   for (let i = 0; i < cases.length; i += 2) if (cases[i + 1]! >= SENTIER_VISIBLE) n.set(cases[i]!, cases[i + 1]!);
+  relier(n, cote);
   comblerIlots(n, cote);
   const vu = amincir(n, cote);
   // En biais, seulement si aucun des deux côtés ne relie déjà les deux cases.
@@ -206,12 +234,12 @@ function enLignes(cases: CasesFoulees, cote: number): SentierTrace[] {
   const vus = new Set<string>();
   const cle = (a: number, b: number): string => (a < b ? `${a}/${b}` : `${b}/${a}`);
   const cap = (a: number, b: number): number => Math.atan2(Math.floor(b / cote) - Math.floor(a / cote), (b % cote) - (a % cote));
-  /** À un croisement, on continue tout droit : le sentier le plus foulé reste d'un seul tenant, les autres s'y jettent. */
+  /** À un croisement, on suit le plus foulé, tout droit si l'on peut : il reste d'un seul tenant, les autres s'y jettent. */
   const allonger = (l: number[]): void => {
     for (;;) {
       const k = l[l.length - 1]!;
       const vient = cap(l[Math.max(0, l.length - 4)]!, k);
-      const suite = liens.get(k)!.filter((v) => !vus.has(cle(k, v))).map((v) => ({ v, droit: Math.cos(cap(k, v) - vient) })).filter((x) => x.droit > (liens.get(k)!.length > 2 ? 0.35 : -1)).sort((a, b) => b.droit - a.droit || n.get(b.v)! - n.get(a.v)!)[0];
+      const suite = liens.get(k)!.filter((v) => !vus.has(cle(k, v))).map((v) => ({ v, droit: Math.cos(cap(k, v) - vient), suit: Math.min(1, n.get(v)! / n.get(k)!) })).filter((x) => x.droit > (liens.get(k)!.length > 2 ? 0 : -1)).sort((a, b) => b.droit + b.suit - a.droit - a.suit || a.v - b.v)[0];
       if (!suite) return;
       vus.add(cle(k, suite.v));
       l.push(suite.v);
@@ -228,19 +256,56 @@ function enLignes(cases: CasesFoulees, cote: number): SentierTrace[] {
     allonger(l);
     // Un petit bout qui sort d'un sentier et ne va nulle part : des pas de côté, pas un sentier.
     const [debut, fin] = [l[0]!, l[l.length - 1]!];
-    if (l.length < CASES_SENTIER || (l.length <= CASES_ECART && (pris.has(debut) !== pris.has(fin)))) continue;
+    const [seulD, seulF] = [debut, fin].map((q) => liens.get(q)!.length < 2) as [boolean, boolean];
+    if ((seulD && seulF && l.length < CASES_SENTIER) || (l.length <= CASES_ECART && seulD !== seulF)) continue;
     const passages = l.map((q) => vu.get(q)!);
+    if (Math.max(...passages) < SENTIER_NET) continue;
     // Là où il se jette dans un autre, il garde sa largeur à lui.
-    if (pris.has(debut)) passages.fill(Math.min(passages[0]!, passages[2]!), 0, 2);
-    if (pris.has(fin)) passages.fill(Math.min(passages.at(-1)!, passages.at(-3)!), -2);
+    if (pris.has(debut)) passages.fill(Math.min(passages[0]!, passages[2] ?? passages[1]!), 0, 2);
+    if (pris.has(fin)) passages.fill(Math.min(passages.at(-1)!, passages.at(-3) ?? passages.at(-2)!), -2);
     for (const q of l) pris.add(q);
-    res.push({ graine: 1 + (Math.min(l[0]!, l[l.length - 1]!) % 9973), chemin: adoucir(l.map((q) => ({ x: (q % cote) + 0.5, y: Math.floor(q / cote) + 0.5 }))), passages });
+    res.push({ graine: 1 + (Math.min(l[0]!, l[l.length - 1]!) % 9973), chemin: adoucir(l.map((q) => ({ x: (q % cote) + 0.5, y: Math.floor(q / cote) + 0.5 }))), passages, joints: [!seulD, !seulF] });
   }
-  return res;
+  return res.map((t, i) => rejoindre(t, res.filter((_, j) => j !== i)));
 }
+/** Un chemin adouci s'écarte de ses cases : celui qui s'y jetait s'arrêterait à côté. On mène son bout jusqu'à lui ; s'il n'est plus là, le bout se perd. */
+function rejoindre(t: SentierTrace, autres: readonly SentierTrace[]): SentierTrace {
+  const [chemin, passages, joints]: [Vec[], number[], [boolean, boolean]] = [[...t.chemin], [...t.passages], [...t.joints]];
+  for (const bout of [0, 1] as const) {
+    if (!joints[bout]) continue;
+    const p = bout ? chemin[chemin.length - 1]! : chemin[0]!;
+    let [mieux, d]: [Vec | null, number] = [null, JONCTION];
+    for (const { chemin: c } of autres) for (let i = 1; i < c.length; i++) {
+      const [a, b] = [c[i - 1]!, c[i]!];
+      if (Math.abs(a.x - p.x) > PROCHE || Math.abs(a.y - p.y) > PROCHE) continue;
+      const [ux, uy] = [b.x - a.x, b.y - a.y];
+      const k = Math.max(0, Math.min(1, ((p.x - a.x) * ux + (p.y - a.y) * uy) / (ux * ux + uy * uy || 1)));
+      const q = { x: a.x + k * ux, y: a.y + k * uy };
+      const l = Math.hypot(q.x - p.x, q.y - p.y);
+      if (l < d) [mieux, d] = [q, l];
+    }
+    if (!mieux) joints[bout] = false;
+    else if (d > 0.05) {
+      const ajout = d > 1 ? [{ x: (p.x + mieux.x) / 2, y: (p.y + mieux.y) / 2 }, mieux] : [mieux];
+      const q = bout ? passages[passages.length - 1]! : passages[0]!;
+      if (bout) {
+        chemin.push(...ajout);
+        passages.push(...ajout.map(() => q));
+      } else {
+        chemin.unshift(...ajout.reverse());
+        passages.unshift(...ajout.map(() => q));
+      }
+    }
+  }
+  return { ...t, chemin, passages, joints };
+}
+/** Jusqu'où un bout cherche le sentier où il se jette (m). */
+const JONCTION = 2.4;
+/** Un segment plus loin que cela n'est pas à portée. */
+const PROCHE = JONCTION + 2;
 /** Les cases vont en escalier ; les pieds, non. Les deux bouts ne bougent pas. */
 function adoucir(l: readonly Vec[]): Vec[] {
   let r = [...l];
-  for (let n = 0; n < 3; n++) r = r.map((p, i) => (i && i < r.length - 1 ? { x: (r[i - 1]!.x + 2 * p.x + r[i + 1]!.x) / 4, y: (r[i - 1]!.y + 2 * p.y + r[i + 1]!.y) / 4 } : p));
+  for (let n = 0; n < 5; n++) r = r.map((p, i) => (i && i < r.length - 1 ? { x: (r[i - 1]!.x + 2 * p.x + r[i + 1]!.x) / 4, y: (r[i - 1]!.y + 2 * p.y + r[i + 1]!.y) / 4 } : p));
   return r;
 }

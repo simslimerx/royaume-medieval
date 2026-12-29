@@ -48,6 +48,14 @@ export function foulureDe(passages: number): number {
   return passages >= PASSAGES_MAX ? PALIERS_FOULURE.at(-1)![1] : f0 + ((f1 - f0) * Math.max(0, passages - n0)) / (n1 - n0);
 }
 
+const PERTE = [0.15, 0.4, 0.65, 0.85];
+/** On passe d'une herbe à la suivante en quelques pas, pas d'un mètre à l'autre ; un bout qui ne mène à rien se perd. */
+function etaler(l: readonly number[], [debut, fin]: readonly [boolean, boolean]): readonly number[] {
+  l = l.map((q, i) => q * Math.min(debut ? 1 : PERTE[i] ?? 1, fin ? 1 : PERTE[l.length - 1 - i] ?? 1));
+  for (let n = 0; n < 3; n++) l = l.map((q, i) => ((l[i - 1] ?? q) + 2 * q + (l[i + 1] ?? q)) / 4);
+  return l;
+}
+
 /** Un sentier dans l'herbe, prêt à peindre : `cle` change dès que son image change, `places` suit ses bouts. */
 export interface HerbeFoulee { q: SentierHerbe; cle: string; b: Boite; places: readonly Boite[] }
 export interface SolFoule { sentiers: readonly HerbeFoulee[]; herbe: (x: number, y: number) => number }
@@ -62,8 +70,8 @@ export function solFoule(etat: EtatJeu): SolFoule | null {
   const herbe = herbeANu(etat);
   const sentiers = liste.map((t): HerbeFoulee => {
     const vu = t.chemin.map((p, i) => { const a = t.chemin[i - 1] ?? p; return `${herbe(p.x, p.y)}${herbe((a.x + p.x) / 2, (a.y + p.y) / 2)}`; }).join('');
-    const q = { graine: t.graine, chemin: t.chemin, passages: t.passages.map(foulureDe) };
-    return { q, cle: `h${t.graine}:${t.chemin.map((p, i) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${Math.round(q.passages[i]! * 50)}`).join()}:${vu}`, b: empriseTraces(q), places: t.chemin.slice(1).map((p, i) => empriseTraces({ chemin: [t.chemin[i]!, p] })) };
+    const q = { graine: t.graine, chemin: t.chemin, passages: etaler(t.passages, t.joints).map(foulureDe), joints: t.joints };
+    return { q, cle: `h${t.graine}:${t.chemin.map((p, i) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${Math.round(q.passages[i]! * 50)}`).join()}:${t.joints.join()}:${vu}`, b: empriseTraces(q), places: t.chemin.slice(1).map((p, i) => empriseTraces({ chemin: [t.chemin[i]!, p] })) };
   });
   foulee = { de, sol: { sentiers, herbe } };
   return foulee.sol;
