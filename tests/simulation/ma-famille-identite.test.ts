@@ -13,7 +13,8 @@ vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<obje
 
 /**
  * Qui n'a ni conjoint ni enfant joue EXACTEMENT la partie d'avant « Ma famille ». Les empreintes de ce fichier ont été faites avec le code du commit
- * d60cfb3, juste avant ce lot : une par jour. `EMPREINTES=écrire` les refait ; ne le faire que pour une correction voulue d'une autre partie du jeu.
+ * d60cfb3, juste avant ce lot : une par jour. Refaites depuis, chaque fois pour une demande du créateur et
+ * une fois prouvé que rien d'autre ne change : le personnage range de lui-même. `EMPREINTES=écrire` les refait ; ne le faire que pour une correction voulue d'une autre partie du jeu.
  */
 const ICI = new URL('./empreintes-seul.json', import.meta.url);
 const refaire = process.env['EMPREINTES'] === 'écrire';

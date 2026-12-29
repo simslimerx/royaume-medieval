@@ -14,29 +14,29 @@
  ],
  "v3-038 : campement": [
   "d870da1e3182d8d91dfa",
-  "32ad00e41745331176db",
-  "11fa80bfd79f021ebe94",
-  "b5ef5108356127650b9c",
-  "2545413326fa6268dc04",
-  "10645999416f6dbb6f38",
-  "0d167e281d5b1b7f370e",
-  "b05fef180d2b5cddae30",
-  "971116ead9563618148e",
-  "8cae251e3521068882a6",
-  "19697168ec33d4859884"
+  "8cc6bb35831b8f77fb49",
+  "baad3e8dc90bee001cbb",
+  "8ab6af9b61d477d67f71",
+  "48920fc5265daf4c08bd",
+  "32db97c1f496e009d86f",
+  "add944bcd07723669aec",
+  "c0e709198ac89c0845bc",
+  "9a9dba86f9c4f1d3d7f5",
+  "52db29fdbec389540bf4",
+  "84f8c0ec715557ed6b88"
  ],
  "v3-038 : hameau": [
   "f97040daea459f82a024",
-  "aee1c74b4b7e68488703",
-  "7d35a9c1d80bae4b4a1e",
-  "542d20473d7818081ae1",
-  "65c888987fa46e583423",
-  "2dca9673ebd1c5f799db",
-  "36c7c3341f00ad540a49",
-  "4e7fe1416a76b432375b",
-  "1cd0052fd33d6fe4d177",
-  "7fefeef1dfdff1d91cb8",
-  "a8413f7c8bf08b213f66"
+  "07e5ac139ac2437cfd0e",
+  "1ee1df444de9b2f5ade6",
+  "0293ce44b2ea5cc6fde3",
+  "f2221d2230ef048bf14e",
+  "45234dc82d9dfec3fd95",
+  "a862e76ded601f8e34cb",
+  "dd8210a388797f7b518b",
+  "30119753ae7b5746f939",
+  "3ff36bba4c93a6e3264c",
+  "ab4939b0821523307493"
  ],
  "v3-038 : village": [
   "55dc1fb0f519388a07a7",
@@ -48,8 +48,8 @@
   "f5fde6a40658e127f9c7",
   "ec6fe7792103e5fe9db0",
   "fcf8994adc658e001ae4",
-  "e236a45f1848dd0a22af",
-  "bd2e6f373fce12383702"
+  "9fc2b482172734cf8186",
+  "82c8016d8a08c82430ef"
  ],
  "v3-038 : caravane": [
   "83924336630bd06d944a",
@@ -66,16 +66,16 @@
  ],
  "v3-038 : caravane, douze jours": [
   "d75038b313d05989c739",
-  "5fb362cf46713febc096",
-  "d6174945e27e03674ebd",
-  "f37a7ce513918727ef6f",
-  "8b1f90ed7a1d622195bb",
-  "a548a5480f7acb71d2d6",
-  "4549e51693cfc4e28c9d",
-  "a4f3bc3e20cdb229b08c",
-  "0c92d52986cbe3c8e660",
-  "68e829020e64f5df44cf",
-  "cd96026619c52b034637"
+  "fd39708c00f6240c2e93",
+  "766b8e908eac679b12f5",
+  "0b0833166b89962fb5bb",
+  "7daebac67ed620912a8a",
+  "7072bfa2c0a729422bb1",
+  "fd87d23dddbc7c08652d",
+  "94bf7f87b70dc62f71dc",
+  "33cba9645c46b8c18988",
+  "7e1848b2cdba0b6478e5",
+  "298bdf356c22a793e543"
  ],
  "v3-042 : pays neuf, dix jours": [
   "cf6e33e6e74253550d65",
@@ -110,24 +110,24 @@
   "ab61c6920b385a067c3e",
   "6fbc9f677ee3cda2c09e",
   "1c7df2fab8b0afe13054",
-  "b55bbe9c72b08c0d95e7",
-  "3fdbdecbd4433c163a3d",
-  "e53b7bfc890ffbf92588",
-  "87dceacce529641605cd",
-  "bb8da6803fdaba887971"
+  "4bb60e05f5a8c8c89f0a",
+  "0acf574534257cd5934b",
+  "edfe558ae3845c27754e",
+  "e86b94ba3915ee5b0c3c",
+  "d9b3826056b7648b1bc0"
  ],
  "v3-042 : caravane, quinze jours": [
   "9f2d86c8b81f4737fc1d",
-  "ae626e53e3cbb6e5c5a0",
-  "f008b052b15d9909f1e1",
-  "afa2957f20d2b1719ae9",
-  "c1a5db9e48d8dcaf8ba7",
-  "917dd447ee7f15a93b86",
-  "2c310659f90bf163c971",
-  "38d98b27b45f79470146",
-  "a4ddf09afc15252279e8",
-  "a00d57f8d6d8bb33c763",
-  "69e5d2ec14c25a5d6532"
+  "67322808141e62c18536",
+  "075c7af922fe1d2d049f",
+  "802cedef9d6ac7cc950a",
+  "21103f9405ec6df58a1b",
+  "5f48f958fb6b85df0da2",
+  "fe48f94d7cb7c8978555",
+  "66f098968cc883656245",
+  "b4c4930241d98f27d8ae",
+  "1a08b44e5755850f833d",
+  "4011bb080cd2d5ed4dc3"
  ],
  "v4-043 : bonne année, soixante jours": [
   "29252905c6b8121a3847",
@@ -136,11 +136,11 @@
   "a4921ccfa09f54468f34",
   "26538d71ec1424b14d38",
   "bb40a58aae2d509256b3",
-  "da84dcb61aa8a295b82e",
-  "26a04a68c6efdabc8d17",
-  "4c0b383035decbfa3593",
-  "06acde768fe3d4a2f0d3",
-  "23919e5e2dd6c973f5f9"
+  "c931121864973ce1a54c",
+  "349252055b9b23543246",
+  "2f836a321c8c9cb09079",
+  "ba8db02f63875a67b2b8",
+  "585f4e50eb66ea6ef491"
  ],
  "v4-043 : mine et demeure, vingt jours de plus": [
   "b7983fd38571a5f91519",
@@ -158,28 +158,28 @@
  "v4-049 : grand pays, douze jours": [
   "f8309caa555aba4ce8fe",
   "c0e5d3301880505e7eab",
-  "da75206a5f2a3e2aed37",
-  "a3ada397a92dd2a437d3",
-  "62fbe93e8d0d65578b53",
-  "0288ac00338b5f119e6a",
-  "723f4ab7f227c2361c48",
-  "5af1636a464b76976c52",
-  "cb22992d3ac425dced41",
-  "6d1146647a7aade6a68b",
-  "08acfd20b9d841436e5b"
+  "7c1a939de02ff095520c",
+  "4d60f90eeb7221cfc511",
+  "4e5ffdb08b938ff2e982",
+  "ed7a91e4bc0709f7e789",
+  "3166c29b730e5d1c6d26",
+  "78755a443a6e9f213904",
+  "023d6df125fead6ee9d3",
+  "1748218a3bce52d15534",
+  "bae7770a388999a1a579"
  ],
  "v4-049 : immense pays, douze jours": [
   "628f08c2b3a5be8d9f7c",
   "7ccf1c5f8d71e8721fa7",
-  "a267b5b0ffea88a56677",
-  "fc1db9b207b767119817",
-  "fbd351bdecf8f8058297",
-  "25ca5c58fa8703501f79",
-  "b4797cecb7b3f150ea3e",
-  "0c8f2634a7a2ecd93e9c",
-  "9b87466c53370f957696",
-  "de1b2a3ab9b8f3cfc4e8",
-  "df12dae5a4a3228cc846"
+  "7ce07c0fe3e85bb51978",
+  "def9f694d88f2fae9bcb",
+  "d038eba80b95bc6acd2a",
+  "fe692adc6c6264ddf8fa",
+  "32fc2908db02e1225f15",
+  "e12f3b4c7453aabf9f47",
+  "0326c4f118d5edda6501",
+  "21a3bf07c47a033b4acd",
+  "7ae46dee5f2cb3965d53"
  ],
  "v4-049 : bonne année, soixante jours": [
   "82b9950e0011ef4bea7d",
@@ -188,11 +188,11 @@
   "8f55ce33a2c05309bc56",
   "3a86cd28472204c63278",
   "5770623195dc6391d693",
-  "315ef2e73d54b57fa6d4",
-  "9d06c81f859d49ae984b",
-  "c0ad5d9f750e95fb0890",
-  "2985de1c9106b1ade9c0",
-  "159aa1f9ec23fc5519dd"
+  "23e3ac7ab93f32bcc7bc",
+  "361ae15917381bb946e3",
+  "ac787b4a85584e7b1d1c",
+  "0ffad3ca5d1c79513804",
+  "6c4f141af85ee06b1297"
  ],
  "v4-049 : mine et demeure": [
   "9d9b047fe0cc2a796edb",
@@ -217,8 +217,8 @@
   "8f998d014b89e6a6f99f",
   "ef97af612bec53e2da71",
   "c2907c7fe8584eb04b76",
-  "fa8b00ad4ac19478678d",
-  "9e85790f46b8b723e1d0"
+  "f8009f57ca13e61771d8",
+  "e77472561711ac405b2d"
  ],
  "pays neuf 3, une année": [
   "32bda2152d4fbed54263",
