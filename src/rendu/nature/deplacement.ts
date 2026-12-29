@@ -103,8 +103,9 @@ function nageDePoisson(animal: AnimalSauvage, g: number, individu: number, temps
  * Où se trouve l'individu n° `individu` (0..nombre-1) à l'instant `tempsS`, et que fait-il ?
  * Position et angle sont continus ; l'animal ne sort jamais du disque `domaine`.
  */
-export function positionAnimal(animal: AnimalSauvage, individu: number, tempsS: number): PositionAnimal {
-  const f = ANIMAUX[animal.espece];
+/** `fiche` : la marche d'une autre bête que celle de la carte (une perdrix piète, là où la carte met des oiseaux). */
+export function positionAnimal(animal: AnimalSauvage, individu: number, tempsS: number, fiche?: FicheAnimal): PositionAnimal {
+  const f = fiche ?? ANIMAUX[animal.espece];
   const g = graineTexte(animal.id);
   if (f.allure === 'poisson') return nageDePoisson(animal, g, individu, tempsS, f);
   const D = Math.max(0.1, animal.domaine);
