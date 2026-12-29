@@ -178,12 +178,18 @@ export const maisonsDesFamilles = (etat: EtatJeu): readonly PlanMaison[] => occu
 
 const [AUCUNE, prisesVues]: [ReadonlySet<string>, WeakMap<object, ReadonlySet<string>>] = [new Set(), new WeakMap()];
 /** Les maisons du joueur où vit une famille : elles sont à lui, mais n'offrent plus ni lit ni toit à ses gens. */
+let prises = AUCUNE;
 export function maisonsPrises(etat: EtatJeu): ReadonlySet<string> {
   const l = occupants(etat);
   if (!l.length) return AUCUNE;
   let r = prisesVues.get(l);
-  if (!r) prisesVues.set(l, (r = new Set(l.flatMap((f) => f.terre?.maisonId ?? []))));
-  return r.size ? r : AUCUNE;
+  if (!r) {
+    const neuves = new Set(l.flatMap((f) => f.terre?.maisonId ?? []));
+    // Les mêmes maisons : le même objet, pour que rien de ce qui en dépend ne se recompte à chaque heure.
+    if (neuves.size !== prises.size || [...neuves].some((id) => !prises.has(id))) prises = neuves.size ? neuves : AUCUNE;
+    prisesVues.set(l, (r = prises));
+  }
+  return r;
 }
 /** Cette case est-elle dans la parcelle d'une famille ? */
 export const chezUneFamille = (etat: EtatJeu, x: number, y: number): boolean => occupants(etat).some(({ terre }) => { const p = terre?.parcelle; return !!p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; });

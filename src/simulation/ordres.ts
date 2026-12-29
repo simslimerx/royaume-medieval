@@ -3,6 +3,7 @@ import { estAMoi } from '../modele';
 import { estBuisson, sauvagesPres } from '../modele/monde';
 import type { Activite, Avis, Consigne, Ordre, Personne } from './contrat';
 import { placeDuClient } from './commerce';
+import { heureDAider, petitAide } from './ages';
 import { consigneDe, lacher, lecture } from './avis';
 import { babillardDe, embaucher } from './embauche';
 import { SOMMEIL } from './donnees/besoins';
@@ -175,7 +176,11 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => travailPermanent(m, p) ?? travailAffiche(m, p) ?? travailDuPorteur(m, p) ?? lOrdinaire(m, p) ?? remplirFauteDeMieux(m, p);
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : remplirFauteDeMieux(m, p)));
+/** Prêté à une famille (`familles-marche.ts`) : jusqu'à son retour, il est à elle. Ni consigne, ni avis, ni tas à porter ; un ordre direct du joueur passe encore. */
+const estPrete = (m: Monde, p: Personne): boolean => { const b = m.sim.familles?.village?.bras; return b?.etape === 'la' && b.personne === p.id; };
+/** Un enfant hors de ses heures d'aide : `lePlusUtile` le sait, les tournées des entrepôts doivent le savoir aussi. */
+const joue = (m: Monde, p: Personne): boolean => p.vie !== undefined && petitAide(m, p) && !heureDAider(m.heure);
 /** Le reste, comme tout le monde. Un porteur a déjà regardé les tas à sa façon : ceux qu'il laisse sont promis, ou l'on y ramasse encore. */
 const lOrdinaire = (m: Monde, p: Personne): Travail | null => (estPorteur(m, p) ? (p.autonome ? lePlusUtile(m, p, (t) => t.genre !== 'ranger') : null) : choisirTravail(m, p));
 /** Plus rien à faire : ses gens regarnissent les entrepôts, même sans transporteur (décision du créateur). Le personnage du joueur, lui, ne le fait que sur ordre. */

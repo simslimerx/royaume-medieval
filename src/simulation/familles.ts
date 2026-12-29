@@ -21,6 +21,7 @@ import { EAU } from './donnees/eau';
 import {
   AGES, ANNONCE, BOURSE, CARACTERES, CHANTIER_FAMILLE, COULEURS, type Caractere, type Couleur, FAMILLES_PAR_NIVEAU, FONDER, FORTUNES, GAIN, GOUTS, type Gout, LOYER, METIERS_FAMILLES, NOMS_FAMILLES, PARCELLE, PRENOMS, SURFACE_PREMIERE, VENUE,
 } from './donnees/familles';
+import { detacher } from './attelage';
 import { babillards, estFemme, sEnAller } from './embauche';
 import type { Personne } from './contrat';
 import { MEUBLES } from '../donnees/meubles';
@@ -347,8 +348,10 @@ const renoncer = (m: Monde, f: Famille): void => {
 /** Il quitte la solde du joueur et part de là où il est ; ce qu'il portait reste à terre. La famille prête à s'installer ; null : il n'est plus là. */
 function quitterLaSolde(m: Monde, f: Famille): Famille | null {
   if (!f.fondateur) return f;
-  const p = m.sim.personnes.find((x) => x.id === f.fondateur && x.statut === 'solde');
-  if (!p) return null;
+  const parti = m.sim.personnes.find((x) => x.id === f.fondateur && x.statut === 'solde');
+  if (!parti) return null;
+  // La bête, la charrette ou la brouette qu'il menait restent au joueur, là où il s'arrête.
+  const p = detacher(m, parti);
   const { venue } = sEnAller(m, p, '');
   // Un enfant du joueur s'établit : sa page reste dans le livre.
   if (p.parente && m.sim.lignee) { quitterLaMaison(m, p, 'etabli'); inscrireAuLivre(m, { quoi: 'terre', qui: [p.id], nom: p.nom }); }

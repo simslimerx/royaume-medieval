@@ -52,6 +52,7 @@ import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { feuAEteindre } from './usure';
 import { placeReglee, travailEntrepot } from './entrepots';
+import { maisonsPrises } from './familles-union';
 import { heureDAider, interditParLAge, petitAide } from './ages';
 
 /**
@@ -123,10 +124,14 @@ interface Gardien { i: number; contenance: number | null; attrait: number }
 const gardiensVus = memoire<Map<IdRessource, readonly Gardien[]>>();
 /** Les réserves qui gardent cette ressource, dans l'ordre de la liste, pleines ou non. Gardées tant que rien n'est posé ni retiré. `contenance` nulle : le sac du départ, dont la place se compte autrement. */
 function gardiens(m: Monde, r: IdRessource): readonly Gardien[] {
-  const par = gardiensVus([reservesDe(m), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours], () => new Map());
+  const prises = maisonsPrises(m.etat);
+  const par = gardiensVus([reservesDe(m), conteneursDe(m.etat), prises, !!m.sim.cuisine, m.etat.simulation?.fours], () => new Map());
   let l = par.get(r);
   if (!l) par.set(r, (l = reservesDe(m).flatMap(({ i }): Gardien[] => {
     const s = m.sim.stocks[i]!;
+    // Chez une famille : ses coffres ne sont plus les nôtres.
+    const chez = prises.size ? conteneursDe(m.etat).get(s.id)?.maisonId : undefined;
+    if (chez != null && prises.has(chez)) return [];
     const contenance = s.baluchon ? null : contenancePour(m.etat, s, r);
     return s.baluchon || contenance !== null ? [{ i, contenance, attrait: attraitDuRangement(m, s, r) }] : [];
   })));
