@@ -417,7 +417,12 @@ export function rendreNoms(avant: EtatJeu, apres: EtatJeu, cible: EtatJeu): Etat
     const { nom, pris } = x.nom === undefined ? { nom: '', pris: undefined } : essayerNom(etat, cle, x.nom);
     etat = pris === undefined ? rendu : avecLiens(etat, { ...etat.simulation?.lieux?.pancartes, [id]: { ...x, nom } });
   }
-  return etat;
+  // Nommer ne s'annule pas : une pancarte restée à son lieu garde ce qui y est écrit aujourd'hui.
+  const ecrits = parIdentifiant(avant.exterieurs);
+  const [hier, ici] = [liensDe(avant).de, liensDe(etat).de];
+  const autre = (e: Pancarte): boolean => { const cle = hier.get(e.id); return cle !== undefined && ici.get(e.id) === cle && ecrits.has(e.id) && ecrits.get(e.id)!.texte !== e.texte; };
+  if (!etat.exterieurs.some(autre)) return etat;
+  return { ...etat, exterieurs: etat.exterieurs.map((e) => { if (!autre(e)) return e; const { texte: _texte, ...nue } = e; const { texte } = ecrits.get(e.id)!; return texte === undefined ? nue : { ...nue, texte }; }) };
 }
 
 /** Deux lieux n'en font plus qu'un, `garde` : le nom du plus grand. L'autre pancarte reste debout, avec son texte. */

@@ -233,6 +233,21 @@ describe('effacer (décisions 9 et 17)', () => {
       }
     }
   });
+  it('« Annuler » un geste d’avant le nom : la pancarte garde ce qui y est écrit', () => {
+    const r = planter(L.e, 9, 11.7);
+    const q = new Partie(r.e);
+    const texte = (): string | undefined => q.etat.exterieurs.find((x) => x.id === r.id)!.texte;
+    q.valider(ok(M.poserExterieur(q.etat, { type: 'buisson', point: p(25, 21) })).etat);
+    q.vivre(ok(S.nommerLieu(q.etat, L.halle1, 'La Grande Halle')).etat);
+    q.annuler();
+    expect([nom(q.etat, L.halle1), texte()]).toEqual(['La Grande Halle', 'La Grande Halle']);
+    q.vivre(ok(S.nommerLieu(q.etat, L.halle1, 'Le Vieux Bois')).etat);
+    q.refaire();
+    expect([nom(q.etat, L.halle1), texte()]).toEqual(['Le Vieux Bois', 'Le Vieux Bois']);
+    q.vivre(ok(S.nommerLieu(q.etat, L.halle1, '')).etat);
+    q.annuler();
+    expect([S.nomDonne(q.etat, L.halle1), texte()]).toEqual([undefined, undefined]);
+  });
   it('« Annuler » ne rend ni un nom que le joueur a vidé, ni un nom pris entre-temps', () => {
     const q = new Partie(e);
     q.valider(planter(q.etat, 25, 21).e);
