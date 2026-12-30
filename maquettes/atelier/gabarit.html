@@ -50,7 +50,7 @@ iframe { display: block; border: 0; background: #2b2420; }
 {
   const $ = (i) => document.getElementById(i), D = JSON.parse($('donnees').textContent), cadre = $('ecran'), C = D.carnet;
   const TAILLES = { telephone: [360, 780], paysage: [780, 360], ordinateur: [1366, 768] };
-  let format = 'telephone', choix = {}, menu = '', pret = false;
+  let format = 'telephone', choix = { ...C.defaut }, menu = '', pret = false;
   const petit = () => innerWidth < 620;
   const dire = (m) => cadre.contentWindow.postMessage(m, '*');
   const loger = () => {
@@ -65,9 +65,9 @@ iframe { display: block; border: 0; background: #2b2420; }
   };
   const variantes = () => {
     const v = C.variantes[menu], z = $('variantes');
-    z.hidden = !v; if (!v) return;
-    z.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Présentation' }), ...Object.entries(v).map(([k, nom]) => {
-      const b = document.createElement('button'); b.textContent = k === 'A' ? 'A · aujourd’hui' : `${k} · ${nom}`; b.setAttribute('aria-pressed', String((choix[menu] || 'A') === k));
+    z.hidden = !v; if (!v) return loger();
+    z.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Comparer' }), ...Object.entries(v).map(([k, nom]) => {
+      const b = document.createElement('button'); b.textContent = `${k} · ${nom}`; b.setAttribute('aria-pressed', String((choix[menu] || 'A') === k));
       b.onclick = () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); }; return b;
     }));
     loger();
@@ -80,6 +80,7 @@ iframe { display: block; border: 0; background: #2b2420; }
   const bloc = (titre, l, vide) => { const f = document.createDocumentFragment(); const t = document.createElement('h3'); t.textContent = titre; f.append(t); if (!l.length) { const p = document.createElement('p'); p.textContent = vide; f.append(p); } else { const u = document.createElement('ul'); for (const x of l) { const i = document.createElement('li'); i.textContent = x; u.append(i); } f.append(u); } return f; };
   if (C.arretees.length) for (const x of C.arretees) $('liste').append(bloc(x.menu, x.lignes));
   else $('liste').append(bloc('Menus arrêtés', [], 'Aucun pour le moment. Tout ce que tu vois est le jeu tel qu’il est aujourd’hui.'));
+  if (C.aconfirmer?.length) $('liste').append(bloc('Ajouté par moi, à confirmer', C.aconfirmer));
   $('liste').append(bloc('Déjà demandé', C.deja));
   addEventListener('resize', loger);
   addEventListener('message', (e) => {

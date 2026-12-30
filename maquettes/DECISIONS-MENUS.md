@@ -6,7 +6,19 @@ La maquette : `maquettes/menus.html` (un seul fichier, à ouvrir dans un navigat
 
 ## Menus arrêtés
 
-Aucun pour le moment.
+### Royaume, onglet « Aujourd’hui » (30 décembre)
+
+Demandé par le créateur : la page était trop longue et se répétait.
+
+- **Ce qui manque, les ouvriers sans lit** : au lieu d'une phrase par personne (« Colin dort dehors et travaille mal : … »), une seule ligne dès qu'ils sont deux ou plus. En gras : « 3 ouvriers dorment dehors ». Dessous, en petit : « Un lit sous un toit, ou une hutte, sinon ils partent dans 3 jours. » (le délai le plus court du groupe). Un seul bouton « Voir », qui ouvre Gens, Ouvriers. Pour une seule personne, la phrase d'aujourd'hui reste, avec son nom.
+- **Disparaissent de cette page** : les sections « Réserves », « Habitants » et « Logements ». Elles gardent leurs onglets (Biens, Réserves ; Gens, Ouvriers ; Biens, Maisons), sans changement.
+- **Restent, dans cet ordre au téléphone** : les quatre cases du haut, « Toi », « Ce qui manque », « Le temps », « À savoir », « Lettres », « Travaux en cours », « Plus tard ».
+
+Ajouté dans la maquette, **à confirmer par le créateur** (ne pas appliquer avant) :
+
+- Même regroupement pour les rangements pleins : « Plus de place pour le bois et la pierre », et dessous « Pose encore un bûcher et un tas de pierres. » ; « Voir » ouvre Biens, Réserves.
+- Les quatre cases du haut se touchent, avec un petit « › » : habitants ouvre Gens, Ouvriers ; lits ouvre Biens, Maisons ; à manger ouvre Biens, Réserves ; pièces ouvre Argent, Commerce.
+- Sur ordinateur, deux colonnes au lieu de trois : « Toi », « Ce qui manque », « Le temps » à gauche ; « Travaux en cours », « À savoir », « Lettres » à droite.
 
 ## Demandé d'avance
 

@@ -70,7 +70,7 @@ function montrer(k, dit) {
   ordre = $$('button,summary,input');
   sansPlus();
   const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu]];
-  if (v) v(jeu, { montrer, aller, deplier, D });
+  if (v) v(jeu, { montrer, aller, deplier, D, k });
   const b = $('.bulle');
   if (b) { if (dit) { b.textContent = dit; b.classList.add('visible'); } else if (!N.bulle) b.classList.remove('visible'); minuteur = setTimeout(() => b.classList.remove('visible'), 5000); }
   mesurer(); placer();
@@ -91,8 +91,9 @@ function dire(t) {
 }
 const GLOBAL = { 'outil.regarder': 'accueil', 'outil.agir': 'agir', construire: 'construire', royaume: 'royaume', menu: 'menu', heure: 'heure', 'onglet.batir': 'batir', 'onglet.meubler': 'meubler', 'onglet.jardin': 'jardin', 'onglet.terrain': 'terrain' };
 
+jeu.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.ouvre-m')) e.target.click(); });
 jeu.addEventListener('click', (ev) => {
-  const b = ev.target.closest('button,summary,input,label');
+  const b = ev.target.closest('[data-va],button,summary,input,label');
   if (!b) return surLaCarte(ev);
   if (b.tagName === 'LABEL') return;
   if (b.dataset.va) return aller(b.dataset.va);
