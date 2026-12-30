@@ -77,8 +77,8 @@ hr{border:0;border-top:2px solid var(--nuit);margin:30px 0}
       <li><b>Famille</b> : elle a déjà la sienne depuis son arrivée. On peut donc nommer tout de suite.</li>
     </ul></div>
     <div><p><b>Quelle pancarte ?</b> Toutes celles qui portent un texte. La plus simple, la pancarte sur piquet, coûte 3 bûches et moins d’un jour, sans niveau à atteindre.</p>
-    <p><b>Un lieu, un nom.</b> Une seconde pancarte au même endroit reste un texte libre, comme aujourd’hui. On écrit 24 lettres au plus ; rien n’est jamais coupé.</p>
-    <p><b>Une famille</b> suit la même règle. Installée sur sa terre, elle a sa pancarte. Logée dans une maison à toi, il lui en faut une devant cette maison.</p>
+    <p><b>Un lieu, un nom.</b> Une seconde pancarte au même endroit reste un texte libre. Une pancarte d’avant, comme « Attention au chien », ne nomme rien d’office : son texte attend dans le champ. On écrit 24 lettres au plus ; rien n’est jamais coupé.</p>
+    <p><b>Une famille</b> suit la même règle. Installée sur sa terre, elle a sa pancarte. Logée dans une maison à toi, il lui en faut une devant cette maison. On y lit le nom de la maison, sinon « Les Huet ».</p>
     <p><b>Enlever une pancarte</b> efface le nom, après un « Oui ». Le lieu redevient « Halle 1 » ; ce numéro n’est pas un nom, il ne change plus.</p></div>
   </div>
   <hr>
@@ -91,10 +91,10 @@ hr{border:0;border-top:2px solid var(--nuit);margin:30px 0}
     <li><b>Halles, enclos, champs, zones</b> : aucun n’a de nom aujourd’hui. « Enclos des moutons » dit seulement ce que c’est.</li>
   </ul>
   <hr>
-  <h2>Les questions qui restent</h2>
-  <p>La réponse que je conseille est déjà choisie. Change ce que tu veux, puis copie.</p>
+  <h2>La dernière question</h2>
+  <p>La réponse que je conseille est déjà choisie.</p>
   <ol class="questions" id="questions"></ol>
-  <button class="copier" id="copier" type="button">Copier mes réponses</button><span id="copie" role="status"></span>
+  <button class="copier" id="copier" type="button">Copier ma réponse</button><span id="copie" role="status"></span>
   <hr>
   <h2>À corriger en construisant</h2>
   <ul class="regles">
@@ -725,9 +725,7 @@ const CHOISI = {
 };
 const AVANT = { 'd-pose': 'touche le sol, écris, puis Valider. Elle porte un texte, mais ne nomme rien.', 'd-nommer': 'touche Valider : le texte reste sur la pancarte.', 'd-panc': 'touche Modifier : Écrire et Supprimer.', 'd-sans': 'Rien ne propose de nommer.', 'd-enlever': 'touche Supprimer : elle part tout de suite, avec son texte.', 'd-famille': 'touche Nommer : on les renomme, même sans pancarte.' };
 const QUESTIONS = [
-  ['Une pancarte déjà écrite, comme « Attention au chien », nomme-t-elle la maison derrière elle ?', 'Sinon, d’anciennes parties auraient des maisons qui s’appellent « Attention au chien ».', ['Non : son texte est prêt dans le champ, tu touches Garder si tu veux', 'Oui, tout de suite']],
   ['Une famille logée dans une maison à toi : si tu enlèves sa pancarte, comment l’appelle-t-on ?', 'Le nom de la maison s’efface. Mais « les Huet », ce sont des gens, comme Colin.', ['Toujours « les Huet » ; on ne peut plus changer ce nom', 'Sans nom : « La famille du boulanger »']],
-  ['Que lit-on sur la pancarte d’une famille dont la maison a un nom ?', 'Aujourd’hui, on y lit « Les Huet ».', ['Le nom de la maison ; sans nom, « Les Huet »', 'Toujours « Les Huet »']],
 ];
 const R = { L: 360, nuit: false, zoom: 'base', etiq: false };
 let cas = 'd-sans', petit = false;
@@ -768,15 +766,15 @@ nav.onclick = (e) => { const v = e.target.dataset.va; if (v) { const a = $('v-' 
 const ouEstOn = () => { const z = $('rangee'), m = z.getBoundingClientRect().left + z.clientWidth / 2; let d = 1e9, la = '0'; for (const v of ['0', 'D']) { const r = $('v-' + v).getBoundingClientRect(), k = Math.abs((r.left + r.right) / 2 - m); if (k < d) { d = k; la = v; } } for (const b of nav.children) b.setAttribute('aria-pressed', String(b.dataset.va === la)); };
 $('rangee').addEventListener('scroll', ouEstOn, { passive: true }); addEventListener('resize', ouEstOn); ouEstOn();
 // Les questions
-const CLE = 'nommer-zones-reponses-3'; let rep = QUESTIONS.map(() => 0);
+const CLE = 'nommer-zones-reponses-4'; let rep = QUESTIONS.map(() => 0);
 try { const x = JSON.parse(localStorage.getItem(CLE)); if (Array.isArray(x) && x.length === rep.length) rep = x; } catch {}
 const peindreQ = () => { for (const b of document.querySelectorAll('[data-q]')) b.setAttribute('aria-pressed', String(rep[+b.dataset.q] === +b.dataset.c)); };
 $('questions').innerHTML = QUESTIONS.map(([q, p, l], i) => `<li><h3>${i + 1}. ${coller(q)}</h3><p>${coller(p)}</p><div class="choix" role="group" aria-label="${q}">${l.map((x, c) => `<button type="button" id="q${i}-${c}" data-q="${i}" data-c="${c}">${coller(x)}${c ? '' : ' (conseillé)'}</button>`).join('')}</div></li>`).join('');
 $('questions').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; rep[+b.dataset.q] = +b.dataset.c; peindreQ(); $('copie').textContent = ''; try { localStorage.setItem(CLE, JSON.stringify(rep)); } catch {} };
 peindreQ();
 $('copier').onclick = async () => {
-  const x = 'Nommer des zones, mes dernières réponses :\n' + QUESTIONS.map(([q, , l], i) => `${i + 1}. ${q} ${l[rep[i]]}`).join('\n');
-  try { await navigator.clipboard.writeText(x); $('copie').textContent = 'C’est copié. Colle-les dans la conversation.'; } catch { let z = $('a-la-main'); if (!z) { z = document.createElement('textarea'); z.id = 'a-la-main'; z.setAttribute('aria-label', 'Tes réponses, à copier'); $('copier').parentElement.insertBefore(z, $('copie').nextSibling); } z.value = x; z.select(); $('copie').textContent = 'Copie ce texte à la main.'; }
+  const x = 'Nommer des zones, ma dernière réponse :\n' + QUESTIONS.map(([q, , l], i) => `${i + 1}. ${q} ${l[rep[i]]}`).join('\n');
+  try { await navigator.clipboard.writeText(x); $('copie').textContent = 'C’est copié. Colle-la dans la conversation.'; } catch { let z = $('a-la-main'); if (!z) { z = document.createElement('textarea'); z.id = 'a-la-main'; z.setAttribute('aria-label', 'Tes réponses, à copier'); $('copier').parentElement.insertBefore(z, $('copie').nextSibling); } z.value = x; z.select(); $('copie').textContent = 'Copie ce texte à la main.'; }
 };
 }
 </script>

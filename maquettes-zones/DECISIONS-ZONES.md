@@ -1,4 +1,6 @@
-# Nommer des zones : les décisions
+# Nommer des zones : les décisions, version finale
+
+Consigne pour la session de construction.
 
 Chapitre 6. Maquette : `maquettes-zones/zones.html`, colonne « Choisi » (à côté du jeu en ligne). Les versions A, B et C y restent repliées, pour mémoire. Le village et ses noms sont inventés.
 
@@ -23,15 +25,15 @@ Transmises par la session principale le 30 décembre. Entre guillemets, ses mots
 9. **PANCARTE ENLEVÉE** : le nom s'efface, le lieu redevient « Halle 3 », son numéro stable. Geste sans retour, donc « Oui » d'abord : « Enlever la pancarte ? Le nom « la Grande Halle » sera effacé ».
 10. **LE « NOMMER » D'UNE FAMILLE** suit la même règle : il faut une pancarte sur leur maison pour pouvoir nommer ; pancarte enlevée, le nom s'efface, avec « Oui » avant.
 11. **ANCIENNE PARTIE** (« parfait ») : à l'ouverture, un lieu qui porte déjà un nom reçoit sa pancarte, sans rien coûter ; aucun nom ne s'efface.
+12. **PANCARTE DÉJÀ ÉCRITE** (« Attention au chien ») : elle ne nomme PAS d'office la maison ; son texte est prêt dans le champ, il ne devient le nom que si l'on touche « Garder ».
+13. **PANCARTE D'UNE FAMILLE** : le nom de la maison si elle en a un, sinon « Les Huet ».
+14. **RETENUS AUSSI** : 24 lettres au plus ; une seconde pancarte au même endroit reste un texte libre ; le nom se lit dès la pose, avant la fin du chantier ; les phrases nouvelles (« Range la pierre à la Grande Halle », « Travaille », « Plein : la Grande Halle »).
 
 Décidé avant : on nomme les maisons (la sienne, celles de ses gens et des familles), les zones communes et les bâtiments de travail (halles, ateliers, enclos, champs), pas « tout ce qu'on peut toucher ».
 
-## Encore à décider
+## Un seul point attend sa confirmation
 
-- **Q1, une pancarte déjà écrite près d'une maison** (« Attention au chien »). Recommandé : elle ne nomme rien toute seule. Son texte est déjà dans le champ ; il devient le nom si l'on touche **Garder**.
-- **Q2, une famille logée dans une maison à toi : on enlève sa pancarte.** Le nom de la maison s'efface, c'est décidé. Mais « les Huet » sont des gens, comme Colin : le jeu les appelle ainsi dans Voisins, les messages, la chronique, les prêts. Recommandé : ils restent « les Huet » ; on ne peut plus changer ce nom tant qu'il n'y a pas de pancarte. L'autre lecture, sans aucun nom (« La famille du boulanger »), obligerait à récrire toutes ces phrases.
-- **Q3, ce qu'on lit sur la pancarte d'une famille** dont la maison a un nom. Recommandé : le nom de la maison ; sans nom, « Les Huet ».
-- **Quatre choix de la maquette, à valider** : 24 lettres au plus ; une seconde pancarte au même endroit reste un texte libre ; le nom se lit avant que la pancarte soit finie de bâtir ; les phrases nouvelles (« Range la pierre à la Grande Halle », « Travaille », « Plein : la Grande Halle »).
+**Une famille logée dans une maison à toi, dont on enlève la pancarte.** Le nom de la maison s'efface (décision 10). Reste à confirmer comment on appelle la famille. **À construire ainsi, sauf avis contraire** : elle reste « les Huet », car ce sont des gens, comme Colin ; on ne peut plus changer ce nom tant qu'il n'y a pas de pancarte. Tout le reste est décidé.
 
 ## Les parties en cours : qui a déjà un nom ?
 
@@ -44,9 +46,9 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 | Famille logée après cette version | | pas de pancarte offerte : « Les Huet », et « Poser une pancarte » pour les renommer |
 | Maison laissée | sa pancarte est là et dit « À vendre » (`village.ts`) ; Voisins dit « Maison des Huet » | rien ne change |
 | « Nom de ta maison », Ma famille | le nom de la lignée (`nommerMaison`), pas d'un bâtiment | il reste, sans pancarte ; la ligne devient « Nom de ta famille » |
-| Tes maisons, halles, zones communes | un numéro, pas de nom | rien |
-| Enclos, champs | « Enclos des moutons », « Champ de blé » : ce que c'est, pas un nom | rien |
-| Pancartes à texte libre | un texte, qui ne nomme rien | rien (Q1) |
+| Tes maisons, halles, zones communes, champs | un numéro, ou « Champ de blé » : ce que c'est, pas un nom | rien |
+| Enclos | « Enclos des moutons » : ce que c'est. Mais la partie **peut** garder un nom (`Enclos.nom`, réglé par `reglerEnclos`), qu'aucun écran d'aujourd'hui ne donne | s'il y en a un, une pancarte gratuite contre la clôture, avec ce nom |
+| Pancartes à texte libre | un texte, qui ne nomme rien | rien (décision 12) |
 
 - La pancarte offerte ne se donne **qu'une fois** : à la première ouverture après la mise à jour, avec une marque facultative dans la partie. Sinon, l'enlever la ferait revenir à chaque ouverture.
 - Pas de place devant la maison : essayer tout autour, puis plus loin ; sans aucune place, garder le nom et le signaler. Ne jamais effacer un nom à l'ouverture.
@@ -60,19 +62,24 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 - Lieu supprimé : la pancarte reste debout, avec son texte.
 - Les familles installées ont la leur dès le premier jour, « Les Huet » ; « Nommer », sur leur carte, change leur nom et ce texte.
 
-## La règle
+## La règle : où planter la pancarte, et ce qu'il faut changer
 
-**Un lieu a une pancarte** quand une pancarte à texte est :
+**Un lieu a une pancarte** quand une pancarte à texte est à la bonne place. Aujourd'hui, seule la première ligne marche, et seulement pour des murs pleins.
 
-| Lieu | Où la planter |
-|---|---|
-| Maison | devant un mur extérieur, à 60 cm au plus (comme aujourd'hui) |
-| Halle | devant un côté, murs ou poteaux, à 60 cm au plus |
-| Enclos | contre la clôture, dedans ou dehors, à 60 cm au plus |
-| Champ | dedans, ou à 60 cm au plus du bord |
-| Zone commune | dedans |
-| Maison d'une famille | la leur, déjà là ; une famille logée dans une de tes maisons : une pancarte devant cette maison |
+| Lieu | Où la planter | Ce qu'il faut changer |
+|---|---|---|
+| **Maison** | devant un mur extérieur, à 60 cm au plus | Rien pour l'attache (`attache`, `src/modele/pancartes.ts`). Ranger le nom avec la maison. |
+| **Halle** | devant un côté, murs ou poteaux, à 60 cm au plus | `faces` écarte les côtés `poteaux` : les accepter pour une halle, **seulement pour une pancarte à texte**. Une enseigne ou une lanterne murale a toujours besoin d'un vrai mur. Attention : la pancarte suivra alors la halle qu'on déplace, tourne, copie ou étire ; c'est voulu, à essayer. |
+| **Enclos** | contre la clôture, dedans ou dehors, à 60 cm au plus ; ou n'importe où dedans | Rien n'existe. Dedans : `enclosSous` (`src/simulation/clos.ts`). Dehors : mesurer jusqu'aux tracés de sa clôture. `Enclos.nom` et `reglerEnclos` existent déjà, avec 40 lettres : passer à 24. |
+| **Champ** | dedans, ou à 60 cm au plus du bord | Rien n'existe. Regarder les `cases` de la parcelle. Un nom facultatif à ajouter à `Parcelle`. Planter dans une case semée ne doit rien abîmer. |
+| **Zone commune** | dedans | Rien n'existe. Un rectangle : `x, y, l, h` (`ZonePosee`). Un nom facultatif à y ajouter. Ses identifiants (`zone-1`, `zone-2`) ne doivent pas resservir : `creerZoneCommune` redonne aujourd'hui le numéro de la dernière zone retirée. |
+| **Atelier, four, moulin** | s'il est sous une halle ou dans une maison : celle du bâtiment | Rien : il dit où il est (« La Grande Halle »). Seul dehors, il ne se nomme pas. |
+| **Famille sur sa terre** | la sienne, déjà là, à l'entrée de sa parcelle (à plus de 60 cm de ses murs) | La reconnaître par la parcelle, pas par la distance : c'est la pancarte à texte de ses `exterieurs`. |
+| **Famille dans une maison à toi** | devant cette maison | Comme une maison. Le nom est celui de la maison. |
 
+- **Une seule fonction** dit à quel lieu est une pancarte, et une seule dit le nom d'un lieu. Toutes les pages, les alertes et la voix passent par la seconde. Elle remplace `nomDuBatiment`, `nomDuLieu`, `nomMaison`, et le nom lu dans `elevage.ts`.
+- **Ce qui se coupe ou se réunit.** Deux champs, ou deux enclos, qui n'en font plus qu'un : le nom du plus grand. Un champ coupé en deux : le nom reste au morceau qui a la pancarte ; sinon au plus grand.
+- **Une pancarte qui n'est plus au bon endroit** (clôture enlevée, champ réduit, mur tiré) : le geste qui la sépare d'un lieu nommé demande « Oui », comme si on l'enlevait. Agrandir, tirer un mur d'une maison ou d'une halle : elle suit, donc rien à demander.
 - Une pancarte n'est qu'à un seul lieu. Entre deux : la maison ou la halle, puis l'enclos, puis le champ, puis la zone.
 - **Un lieu, un nom.** Une seconde pancarte au même endroit reste un texte libre.
 - Le nom : 24 lettres au plus, sans blancs inutiles (`nettoyerTexte`). Jamais coupé à l'écran : il passe à la ligne. Vide, puis **Garder** : le nom est enlevé, la pancarte reste, « Sans rien d'écrit, on lira de nouveau « Halle 1 ». »
@@ -81,7 +88,7 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 - Il se lit dès qu'on l'a gardé, sans attendre que la pancarte soit finie (comme son texte aujourd'hui).
 - **Dans une phrase**, le petit mot s'accorde : « à la Grande Halle », « au Vieux Logis », « aux Tilleuls », « à l'Aire », « le Clos des Moutons demande ». Sans petit mot : « Range la pierre : Bellevue ».
 - **Une ancienne partie s'ouvre toujours** : le nom et le numéro d'un lieu sont des champs facultatifs ; `VERSION_ETAT` et `VERSION_GENERATEUR` ne changent pas. Un lieu sans numéro enregistré reçoit celui qu'on lit aujourd'hui dans Réserves.
-- **Agrandir** garde le nom. **Copier** une maison ne copie pas son nom (sa pancarte, copiée, garde son texte : voir Q1). **Démolir** : le nom part avec le lieu et redevient libre ; la pancarte reste debout. « Annuler » remet les deux.
+- **Agrandir** garde le nom. **Copier** une maison ne copie pas son nom (sa pancarte, copiée, garde son texte : décision 12). **Démolir** : le nom part avec le lieu et redevient libre ; la pancarte reste debout. « Annuler » remet les deux.
 
 ## Écran par écran
 
@@ -108,7 +115,7 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 
 ### Construire
 - Montré tel qu'en ligne. Rien n'est proposé quand on bâtit ou qu'on trace une zone.
-- Une pancarte posée depuis Construire garde son panneau d'écriture ; si elle touche un lieu qui n'a pas de nom, **Valider** donne ce texte comme nom.
+- Une pancarte posée depuis Construire garde son panneau d'écriture ; si elle touche un lieu qui n'a pas de nom, **Valider** donne ce texte comme nom : c'est le joueur qui vient de l'écrire là. (La décision 12 vaut pour les pancartes d'avant.)
 
 ### Royaume, Domaine, « Lieux » (nouvelle page)
 - Dernière de la bulle « Domaine ». Suit le standard des pages.
@@ -136,7 +143,7 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 - **Sans pancarte** (logés dans une maison à toi) : pas de plume, pas de bouton Nommer ; à la place, « Poser une pancarte » / « Pour les nommer ». Elle se plante devant cette maison. À voir dans « Aller à… », Une famille sans pancarte.
 - Leur pancarte, sur leur propre terre, ne s'enlève pas : elle est à eux. Devant une maison à toi, elle est à toi, et s'enlève avec la question.
 - Une ligne de plus : « Leur maison » / son nom, ou « Sans nom ».
-- Changer « Leur nom » récrit leur pancarte seulement si leur maison n'a pas de nom (Q3) : aujourd'hui `nommerFamille` récrit tous les textes de leur terre.
+- Changer « Leur nom » récrit leur pancarte seulement si leur maison n'a pas de nom (décision 13) : aujourd'hui `nommerFamille` récrit tous les textes de leur terre.
 - **Ils partent** : la maison garde son nom, donc sa pancarte. Trois endroits à reprendre dans `village.ts`, qui récrivent ou retirent le texte aujourd'hui : la maison laissée (« À vendre »), la famille suivante (« Les … »), et **le rachat, qui enlève les pancartes à texte** : si la maison a un nom, sa pancarte doit rester, sinon le nom s'effacerait.
 
 ## Quatre défauts du jeu actuel, à corriger à la construction
@@ -152,3 +159,13 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 - Elle est plantée d'un coup, un peu pâle ; dans le jeu, quelqu'un doit la bâtir.
 - « Une famille sans pancarte » : les Huet sont montrés dans Maison 2 pour l'exemple.
 - Dans le jeu en ligne, à gauche, le fond derrière le panneau d'écriture n'est pas au même zoom que le vrai.
+
+## Dans quel ordre construire
+
+1. Un seul numéro par lieu, qui ne change plus (défaut 1), et la fonction unique qui dit le nom d'un lieu.
+2. À quel lieu est une pancarte, pour chaque sorte de lieu.
+3. Nommer, effacer avec « Oui », les parties en cours. Essayer avec d'anciennes parties (`tests/modele/anciennes-parties.json`).
+4. Les petits menus, puis la page Lieux, puis les autres pages et les phrases.
+5. La carte en Regarder.
+
+Les étapes 1 à 3 touchent aux règles : GitHub vert **et** vérificateur indépendant avant la mise en ligne (`CLAUDE.md`).
