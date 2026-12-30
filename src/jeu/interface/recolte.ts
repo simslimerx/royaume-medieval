@@ -435,6 +435,10 @@ export class Recolte {
       return void this.s.roulette.ouvrir({ x: (z.x0 + z.x1) / 2, y: z.y1 - 4 }, false, false);
     }
     if (l.page) return this.s.ouvrirRoyaume(l.page.onglet, l.page.sujet);
+    if (l.question && l.ordre) {
+      const { question: q, ordre } = l;
+      return this.demander(q.titre, q.texte, l.bouton, () => { if (this.appliquer(ordre(this.etat)) && !this.s.message) this.s.avis(q.fait); });
+    }
     const { cible: c0 } = this;
     if (l.geste === 'maison') this.s.prendreMaison();
     else if (l.geste === 'lit') this.s.prendreLit();
