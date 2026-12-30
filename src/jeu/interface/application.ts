@@ -45,6 +45,7 @@ import { nommerFamille } from './lectures';
 import { barreOutil } from './actions';
 import { menerVers } from './construire/aFaire';
 import { creerPetitMenu } from './construire/petitMenu';
+import { garderDuRebond } from './construire/rebond';
 import { MAISON } from './construire/sections';
 import { creerTiroirConstruire } from './construire/tiroir';
 import { creerVueLigne } from './construire/vueLigne';
@@ -792,6 +793,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const observateur = new ResizeObserver(() => { s.version++; });
   observateur.observe(racine);
 
+  garderDuRebond(racine, { signal });
   // ── Le navigateur ne zoome pas et ne défile pas la page
   for (const nom of ['gesturestart', 'gesturechange', 'dblclick']) racine.addEventListener(nom, (e) => e.preventDefault(), { signal });
   racine.addEventListener('touchmove', (e) => {

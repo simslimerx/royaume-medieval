@@ -100,6 +100,11 @@ export class Pinceau {
     this.gomme = false;
     this.vider();
   }
+  /** On reprend le pinceau : ni tracé, ni gomme d'avant. */
+  neuf(): void {
+    this.gomme = false;
+    this.vider();
+  }
   choisirCulture(c: IdCulture): void {
     this.choisirTravail('champ');
     this.culture = c;

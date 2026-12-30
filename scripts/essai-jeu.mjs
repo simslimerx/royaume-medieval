@@ -4036,6 +4036,19 @@ async function batir(vue) {
     await o.attendre(300);
     await photo('marchand');
   }
+  // Trois touchers pressés sur « Bâtir » : un seul arbre, encore en main ; ni « Terminer », ni ce qui est dessous.
+  if (await page.locator('.royaume').isVisible()) { await taper(o, '.royaume .retour'); await o.attendre(500); }
+  await k.modele('Pommier');
+  await o.attendre(500);
+  const arbres = async () => (await t.etat()).exterieurs.filter((x) => x.type === 'pommier').length;
+  const avantArbres = await arbres();
+  const bati = await page.locator('.outils .terminer').boundingBox();
+  const surBatir = [bati.x + bati.width * 0.7, bati.y + bati.height / 2];
+  for (let i = 0; i < 3; i++) { await (o.ordi ? page.mouse.click(...surBatir) : page.touchscreen.tap(...surBatir)); await page.waitForTimeout(90); }
+  await o.attendre(500);
+  verifier((await arbres()) === avantArbres + 1 && (await lire(() => window.jeu.session.main?.type)) === 'pommier' && !(await page.locator('.royaume').isVisible()), `trois touchers pressés : un arbre, toujours en main (${await arbres() - avantArbres})`);
+  await k.finir();
+  await k.barre();
   // Un terrain à cent pièces ou plus : la question d'abord, au-dessus des boutons ; ailleurs l'efface, la zone peinte reste.
   if (await page.locator('.royaume').isVisible()) { await taper(o, '.royaume .retour'); await o.attendre(500); }
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 5000, terrainOffert: 0 } }); });

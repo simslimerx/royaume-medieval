@@ -672,7 +672,7 @@ export class Session implements EcouteurGestes {
   prendreChamp(culture: IdCulture): void {
     this.changerOnglet('terrain');
     this.pinceau.choisirCulture(culture);
-    this.pinceau.vider();
+    this.pinceau.neuf();
     this.construire.commencer(CHAMP);
     this.version++;
   }
@@ -680,7 +680,7 @@ export class Session implements EcouteurGestes {
   prendreTerre(t: Travail): void {
     this.changerOnglet('terrain');
     this.pinceau.choisirTravail(t);
-    this.pinceau.vider();
+    this.pinceau.neuf();
     this.construire.commencer(caseDuTravail(t));
     this.version++;
   }
