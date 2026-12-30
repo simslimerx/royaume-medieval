@@ -21,6 +21,7 @@ import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { avoirDe } from '../../src/simulation/avoir';
 import { ouvrer, tousLesTravaux, travailDe } from '../../src/simulation/travaux';
 import { rangAuRepos, rangDuVigneron } from '../../src/simulation/treilles';
+import { monterLaSoif } from '../../src/simulation/soif';
 import { ardeurAuVin, eauBue, joursEntreVerres, ouvrirVin, qualiteDe, seMetAuVin, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
 import { brancher, ok, pret } from './joueur';
 import { type Ferme, auJour, avecSim, donner, engager, ferme, nourrir, remplir } from './ferme';
@@ -455,6 +456,18 @@ describe('faute d’eau', () => {
     expect(p.sante).toBe(sante);
     eauBue(m, p.id);
     expect(ardeurAuVin(m.sim, p.id)).toBe(1);
+  });
+  it('boire en passant près d’un puits éclaircit aussi la tête', () => {
+    const { e } = lieu(['puits']);
+    const puits = e.exterieurs.find((x) => x.type === 'puits')!;
+    const m = ouvrir(ok(S.activerSoif(e)).etat);
+    ouvrirVin(m);
+    const lourd = (): void => { for (let i = 0; i < 3; i++) vinFauteDEau(m, moi(m)); expect(ardeurAuVin(m.sim, S.ID_JOUEUR)).toBeLessThan(1); };
+    const p: Personne = { ...moi(m), x: puits.x + 1, y: puits.y + 1, activite: { genre: 'travailler', etape: 'faire' }, besoins: { ...moi(m).besoins, soif: 0.6 } };
+    lourd();
+    m.sim.pas -= m.sim.pas % 3;
+    expect(monterLaSoif(m, p)).toBe(0);
+    expect(ardeurAuVin(m.sim, S.ID_JOUEUR)).toBe(1);
   });
   it('un verre à table ne compte jamais pour la tête lourde : elle ne vient qu’à qui n’a pas d’eau', () => {
     const { m } = cave(5);
