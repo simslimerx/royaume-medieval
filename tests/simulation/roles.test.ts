@@ -273,7 +273,7 @@ describe('le manteau de fourrure', () => {
 });
 
 describe('les habits', () => {
-  const vivres = { pain: 30, bois: 30, vetements: 1, habits_chauds: 1, beaux_habits: 1 } as Contenu;
+  const vivres = { pain: 30, bois: 30, ...Object.fromEntries(IDS_HABITS.map((h) => [h, 1])) } as Contenu;
   const froid = (x: EtatJeu): number => moi(S.avancer(besoins(x, { froid: 0.1 }), 5 / 60)).besoins.froid - 0.1;
   const dehors = (e: EtatJeu): EtatJeu => changer(e, { x: moi(e).x, y: moi(e).y + 14 });
   it('chacun arrête sa part du froid, dehors, et s’ajoute au manteau', () => {
@@ -289,9 +289,9 @@ describe('les habits', () => {
     const un = ok(S.donnerHabit(e0, id0, 'vetements')).etat;
     expect(un.simulation!.bilan.utilise.vetements).toBe(1);
     const r = ok(S.donnerHabit(un, id0, 'beaux_habits'));
-    expect(r.avis).toMatch(/^Tu portes maintenant un bel habit\. L’habit d’avant est à tes pieds/);
+    expect(r.avis).toMatch(/^Tu portes maintenant un habit de bourgeois\. L’habit d’avant est à tes pieds/);
     expect(S.quantiteDe(r.etat, 'vetements')).toBe(1);
-    expect(S.lireHabits(r.etat, id0)).toMatchObject({ porte: 'beaux_habits', offres: [{ habit: 'vetements', la: 1 }, { habit: 'habits_chauds', la: 1 }] });
+    expect(S.lireHabits(r.etat, id0)).toMatchObject({ porte: 'beaux_habits', offres: IDS_HABITS.filter((h) => h !== 'beaux_habits').map((habit) => ({ habit, la: 1 })) });
     verifierComptes(r.etat);
     expect(S.donnerHabit(r.etat, id0, 'beaux_habits')).toMatchObject({ ok: false, raison: expect.stringMatching(/déjà/) });
     expect(S.donnerHabit(maison([]), id0, 'habits_chauds')).toMatchObject({ ok: false, raison: expect.stringMatching(/pas d’habit chaud en réserve/) });
@@ -325,7 +325,7 @@ describe('les habits', () => {
     const [l] = lignesHabit(e, moi(e).id);
     expect(l).toMatchObject({ id: 'habit:vetements', nom: 'Vêtements', bouton: 'Mettre', sorte: 'proposee', court: '1 en réserve' });
     const r = ok(l!.ordre!(e) as ReturnType<typeof S.donnerHabit>).etat;
-    expect(lignesHabit(r, moi(e).id).map((x) => [x.nom, x.sorte])).toEqual([['Vêtements', 'etat'], ['Habit chaud', 'proposee'], ['Bel habit', 'proposee']]);
+    expect(lignesHabit(r, moi(e).id).map((x) => [x.nom, x.sorte])).toEqual([['Vêtements', 'etat'], ...['Habit de paysan libre', 'Habit chaud', 'Habit de gens de métier', 'Habit de bourgeois', 'Habit de petite noblesse', 'Habit de haute noblesse'].map((n) => [n, 'proposee'])]);
     expect(lignesHabit(maison([]), moi(e).id)).toEqual([]);
   });
 });

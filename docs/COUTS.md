@@ -31,7 +31,7 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 81 ressources
+## Les 85 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (47)
@@ -125,7 +125,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
-### Biens et outils (14)
+### Biens et outils (18)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -138,11 +138,15 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Tapis (mètre carré) | 2 | 27 |
 | Vêtements (habit) | 3 | 36 |
 | Meubles (meuble) | 3 | 43 |
+| Habits de paysan libre (habit de paysan libre) | 3 | 51 |
 | Habits chauds (habit chaud) | 3 | 67 |
-| Beaux habits (bel habit) | 3 | 98 |
+| Habits de bourgeois (habit de bourgeois) | 3 | 98 |
 | Cuir (pièce) | 4 | 11 |
+| Habits de gens de métier (habit de gens de métier) | 4 | 71 |
 | Livres (livre) | 5 | 123 |
+| Habits de petite noblesse (habit de petite noblesse) | 5 | 153 |
 | Bijoux (bijou) | 7 | 290 |
+| Habits de haute noblesse (habit de haute noblesse) | 7 | 342 |
 
 ## Minerais, métaux et richesse
 Plus une famille est riche, plus ses meubles demandent des matériaux rares. **Le bois, l’argile et la pierre suffisent pour vivre.** Un meuble ne demande jamais un matériau d’un rang plus haut que le sien : ce qu’on tire de la montagne décide donc de ce qu’on peut offrir. Le bronze se fond avec quatre parts de cuivre et une d’étain ; l’acier est du fer longtemps travaillé au charbon ; le grès et le calcaire viennent des carrières.
@@ -198,8 +202,12 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 1 outil | 1 bûche, 1 barre de fer, 1 panier de charbon, ½ jour de forgeron | Forge |
 | 2 coupons de tissu | 2 toisons de laine, ½ jour de tisserand | Tissage |
 | 1 habit | 2 coupons de tissu, 1 jour de tailleur | Atelier de couture |
+| 1 habit de paysan libre | 2 coupons de tissu, 2 toisons de laine, 1,25 jour de tailleur | Atelier de couture |
 | 1 habit chaud | 2 peaux, 3 toisons de laine, 1 coupon de tissu, 1,5 jour de tailleur | Atelier de couture |
-| 1 bel habit | 4 coupons de tissu, 1 toison de laine, 2 pots de teinture, 2,5 jours de tailleur | Atelier de couture |
+| 1 habit de gens de métier | 3 coupons de tissu, 1 pièce de cuir, 1 pot de teinture, 1,5 jour de tailleur | Atelier de couture |
+| 1 habit de bourgeois | 4 coupons de tissu, 1 toison de laine, 2 pots de teinture, 2,5 jours de tailleur | Atelier de couture |
+| 1 habit de petite noblesse | 5 coupons de tissu, 2 pots de teinture, 2 fourrures, 4 jours de tailleur | Atelier de couture |
+| 1 habit de haute noblesse | 6 coupons de tissu, 4 pots de teinture, 3 fourrures, 1 pépite d’or, 6 jours de tailleur | Atelier de couture |
 | 2 pièces de cuir | 2 peaux, ½ jour de tanneur | Tannerie |
 | 3 m² de tapis | 3 coupons de tissu, 3 toisons de laine, 1 pot de teinture, 2 jours de tisserand | Tissage |
 | 1 meuble | 6 planches, 1 poignée de clous, 1,5 jour de menuisier | Menuiserie |
@@ -622,21 +630,21 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 |---|---:|---:|---|
 | Séchoir à herbes (niv. 1) | 9 | 5 unités | légumes |
 | Sacs de grain (niv. 1) | 10 | 12 unités | blé, riz, farine, graines et plants |
-| Perche à peaux (niv. 1) | 13 | 16 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
+| Perche à peaux (niv. 1) | 13 | 16 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, tapis, plumes, teinture, cire |
 | Jarre de terre (niv. 1) | 16 | 6 unités | lait, miel, fruits, légumes, suif, œufs |
 | Caisse de bois (niv. 2) | 26 | 20 unités | légumes, légumes de serre, fruits, paille, poterie, clous, charbon, œufs |
 | Huche à pain (niv. 2) | 34 | 16 unités | pain, farine |
 | Crochets de cheminée (niv. 3) | 42 | 12 unités | viande, poisson fumé |
 | Saloir (niv. 3) | 62 | 18 unités | viande, poisson, poisson fumé, sel |
 | Râtelier à outils (niv. 3) | 67 | 12 unités | outils |
-| Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
+| Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, tapis, plumes, teinture, cire |
 | Casier à vin (niv. 4) | 129 | 24 unités | vin, bière |
 | Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons », poisson, œufs |
 | Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
 | Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
 | Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, poisson, sel, poterie, bougies, suif, cire, œufs |
-| Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
-| Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
+| Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, tapis, plumes, teinture, cire |
+| Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, tapis, plumes, teinture, cire |
 
 ## La recette de chaque meuble
 Le travail est compté au nom de l’artisan qui en fait la plus grande part. Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.

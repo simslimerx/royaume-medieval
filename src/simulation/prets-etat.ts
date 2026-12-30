@@ -19,7 +19,7 @@ export interface Pret {
   /** Combien de fois on a demandé plus de temps. */
   readonly delais: number;
 }
-export interface DemandePret { readonly id: string; readonly preteur: IdPreteur; readonly somme: number; readonly gages: readonly Gage[]; /** Pas de la réponse. */ readonly pas: number }
+export interface DemandePret { readonly id: string; readonly preteur: IdPreteur; readonly somme: number; readonly gages: readonly Gage[]; /** Pas de la réponse. */ readonly pas: number; /** Dû en plus dès le premier jour : l'habit n'était pas au niveau. */ readonly plus?: number }
 export interface EtatPrets {
   readonly liste: readonly Pret[];
   readonly demandes: readonly DemandePret[];
@@ -51,7 +51,7 @@ export function relirePrets(v: unknown): EtatPrets | undefined {
   const { rancunes, dit, livre } = v;
   return {
     liste: liste(v['liste']).flatMap((p): Pret[] => { const q = preteurLu(p['preteur']); return q && typeof p['id'] === 'string' && pos(p['capital']) && pos(p['maj']) && pos(p['fin']) ? [{ id: p['id'], preteur: q, capital: p['capital'], prete: pos(p['prete']) ? p['prete'] : p['capital'], courus: pos(p['courus']) ? p['courus'] : 0, maj: p['maj'], fin: p['fin'], gages: gagesLus(p['gages']), delais: pos(p['delais']) ? Math.floor(p['delais']) : 0 }] : []; }),
-    demandes: liste(v['demandes']).flatMap((d): DemandePret[] => { const q = preteurLu(d['preteur']); return q && typeof d['id'] === 'string' && pos(d['somme']) && pos(d['pas']) ? [{ id: d['id'], preteur: q, somme: Math.floor(d['somme']), gages: gagesLus(d['gages']), pas: d['pas'] }] : []; }),
+    demandes: liste(v['demandes']).flatMap((d): DemandePret[] => { const q = preteurLu(d['preteur']); return q && typeof d['id'] === 'string' && pos(d['somme']) && pos(d['pas']) ? [{ id: d['id'], preteur: q, somme: Math.floor(d['somme']), gages: gagesLus(d['gages']), pas: d['pas'], ...(pos(d['plus']) && { plus: d['plus'] }) }] : []; }),
     ...(estObjet(rancunes) && { rancunes: Object.fromEntries(Object.entries(rancunes).filter(([k, n]) => preteurLu(k) && pos(n))) }),
     ...(estObjet(dit) && pos(dit['pas']) && typeof dit['quoi'] === 'string' && { dit: { pas: dit['pas'], quoi: dit['quoi'], ...(dit['grave'] === true && { grave: true }) } }),
     livre: { recu: estObjet(livre) && pos(livre['recu']) ? livre['recu'] : 0, rendu: estObjet(livre) && pos(livre['rendu']) ? livre['rendu'] : 0 },

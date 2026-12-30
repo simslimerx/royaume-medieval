@@ -37,8 +37,14 @@ export function estimeDesHabits(m: Sim): number {
   const l = m.sim.roles?.habits;
   return l ? Math.min(ESTIME_HABITS_MAX, m.sim.personnes.reduce((n, p) => { const h = p.statut === 'libre' ? undefined : l[p.id]; return n + (h ? HABITS[h].estime : 0); }, 0)) : 0;
 }
-/** « de bel habit », « d’habit chaud ». */
+/** « d’habit chaud », « de vêtements ». */
 const sansArticle = (h: IdHabit): string => { const x = HABITS[h].un.replace(/^(?:des|un) /, ''); return /^h/.test(x) ? `d’${x}` : `de ${x}`; };
+/** Un habit porté sans que personne l'ait cousu ici : offert à l'entrée de la règle, ou celui d'un conjoint qui arrive (`tenue.ts`). Déclaré au départ, et porté aussitôt. */
+export function porterDepuisLeDebut(m: Monde, id: string, habit: IdHabit): void {
+  noter(m, 'depart', habit, 1);
+  noter(m, 'utilise', habit, 1);
+  ecrire(m, { ...m.sim.roles!.habits, [id]: habit });
+}
 export interface VueHabits {
   /** Celui qu'elle porte ; absent : aucun. */
   porte?: IdHabit;

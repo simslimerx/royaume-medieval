@@ -236,6 +236,86 @@ const beaux_habits: Dessin = (t) => {
   forme(t, rond(0, 0.035, 0.05), or, { ep: t.fin * 1.3 }, () => remplir(t.ctx, rond(0, 0.035, 0.022), '#2f6d8f'));
 };
 
+const habits_paysan: Dessin = (t) => {
+  // Une cotte de grosse laine verte, lacée au col, le capuchon rabattu ; une corde à la taille.
+  const [c, laine] = ['#6f8143', '#c79a55'];
+  const cotte = [...points(-0.13, -0.36, 0.13, -0.36, 0.28, -0.28, 0.45, 0, 0.31, 0.1, 0.21, -0.04, 0.22, 0.12, 0.3, 0.38), ...ligne(0.12, 0.42, -0.12, 0.42, -0.3, 0.38), ...points(-0.22, 0.12, -0.21, -0.04, -0.31, 0.1, -0.45, 0, -0.28, -0.28)];
+  forme(t, cotte, c, { graine: 5, arete: 0.7 }, () => {
+    for (const x of [-0.13, 0.02, 0.15]) trait(t, ligne(x * 0.8, 0.14, x, 0.26, x * 1.5, 0.4), alpha(assombrir(c, 0.6), 0.7), 0.028);
+    trait(t, points(-0.44, -0.02, -0.3, 0.08), laine, 0.045);
+    trait(t, points(0.44, -0.02, 0.3, 0.08), laine, 0.045);
+    trait(t, points(-0.29, 0.355, 0.29, 0.355), laine, 0.04);
+    // Une pièce au genou.
+    remplir(t.ctx, points(0.08, 0.2, 0.2, 0.19, 0.21, 0.3, 0.1, 0.31), '#8a6a3a');
+  });
+  forme(t, souple(-0.25, -0.33, -0.16, -0.45, 0, -0.47, 0.16, -0.45, 0.25, -0.33, 0.12, -0.19, 0, -0.15, -0.12, -0.19), laine, { graine: 6, rond: 0.5 }, () => remplir(t.ctx, rond(0, -0.35, 0.115, 0.06), assombrir(laine, 0.55)));
+  for (const y of [-0.12, -0.06]) { trait(t, points(-0.035, y, 0.035, y + 0.045), PALETTE.encre, t.fin * 1.5); trait(t, points(0.035, y, -0.035, y + 0.045), PALETTE.encre, t.fin * 1.5); }
+  tige(t, ligne(-0.21, 0.09, 0, 0.12, 0.21, 0.09), 0.04, '#e0c48a');
+  tige(t, points(0.05, 0.11, 0.09, 0.26), 0.03, '#e0c48a');
+};
+
+const habits_metier: Dessin = (t) => {
+  // Une tunique de drap teint, le devantier de cuir par-dessus, bretelles et boucle.
+  const [c, cuir] = ['#2f7d86', '#9a5f30'];
+  const tunique = [...points(-0.13, -0.42, 0.13, -0.42, 0.28, -0.34, 0.45, -0.02, 0.31, 0.07, 0.21, -0.08, 0.22, 0.12, 0.31, 0.41), ...ligne(0.12, 0.44, -0.12, 0.44, -0.31, 0.41), ...points(-0.22, 0.12, -0.21, -0.08, -0.31, 0.07, -0.45, -0.02, -0.28, -0.34)];
+  forme(t, tunique, c, { graine: 5, arete: 0.7 }, () => {
+    for (const s of [-1, 1]) {
+      trait(t, points(s * 0.46, -0.03, s * 0.29, 0.08), '#e8dcc0', 0.05);
+      trait(t, ligne(s * 0.24, 0.12, s * 0.27, 0.26, s * 0.29, 0.42), alpha(assombrir(c, 0.6), 0.7), 0.026);
+    }
+    remplir(t.ctx, rond(0, -0.41, 0.115, 0.075), '#e8dcc0');
+  });
+  trait(t, points(-0.15, -0.38, -0.12, -0.18), assombrir(cuir, 0.35), 0.045);
+  trait(t, points(0.15, -0.38, 0.12, -0.18), assombrir(cuir, 0.35), 0.045);
+  forme(t, points(-0.145, -0.21, 0.145, -0.21, 0.17, 0.03, 0.22, 0.34, 0.12, 0.38, -0.12, 0.38, -0.22, 0.34, -0.17, 0.03), cuir, { graine: 7, arete: 0.8 }, () => {
+    if (t.detail) trait(t, points(-0.115, -0.18, 0.115, -0.18), alpha('#f0cf94', 0.85), t.fin * 1.3);
+    remplir(t.ctx, points(-0.09, 0.13, 0.09, 0.13, 0.08, 0.26, -0.08, 0.26), assombrir(cuir, 0.22));
+    trait(t, points(-0.095, 0.13, 0.095, 0.13), alpha('#f0cf94', 0.85), t.fin * 1.5);
+  });
+  tige(t, ligne(-0.19, 0.03, 0, 0.055, 0.19, 0.03), 0.05, PALETTE.boisFonce);
+  forme(t, rond(0, 0.05, 0.045), t.metal(PALETTE.fer, 0.5), { ep: t.fin * 1.3 });
+};
+
+/** Une longue robe à traîne et manches ouvertes : la noblesse. */
+const ROBE_LONGUE = [...points(-0.12, -0.42, 0.12, -0.42, 0.27, -0.35, 0.42, -0.06, 0.47, 0.24, 0.28, 0.2, 0.19, -0.06, 0.19, 0.04, 0.4, 0.44), ...ligne(0.2, 0.47, 0, 0.45, -0.2, 0.47, -0.4, 0.44), ...points(-0.19, 0.04, -0.19, -0.06, -0.28, 0.2, -0.47, 0.24, -0.42, -0.06, -0.27, -0.35)];
+/** Un bord de fourrure : des touffes serrées, et des queues noires pour l'hermine. */
+const bordFourre = (t: Parameters<Dessin>[0], l: readonly (readonly [number, number])[], r: number, c: string, queue?: string): void => {
+  l.forEach(([x, y], i) => forme(t, rond(x, y, r, r * 0.86, i + 3), c, { ep: t.fin * 1.3 }));
+  if (queue) for (const [i, [x, y]] of l.entries()) if (i % 2 === 0) trait(t, points(x, y - r * 0.35, x + 0.004, y + r * 0.5), queue, 0.022);
+};
+
+const habits_noblesse: Dessin = (t) => {
+  // La robe bleue, fourrée de martre brune au col, aux manches et en bas ; ceinture d'argent.
+  const [c, martre, gris] = ['#2b4a94', '#6b4329', '#dfe3ea'];
+  forme(t, ROBE_LONGUE, c, { graine: 4, arete: 0.7 }, () => {
+    for (const x of [-0.13, 0.13]) trait(t, ligne(x * 0.6, 0.1, x, 0.26, x * 1.8, 0.44), alpha(assombrir(c, 0.6), 0.75), 0.03);
+    trait(t, points(0, -0.3, 0, 0.42), gris, 0.045);
+    if (t.detail) for (const [x, y] of [[-0.12, 0.25], [0.12, 0.25], [-0.2, 0.37], [0.2, 0.37], [-0.1, -0.14], [0.1, -0.14]] as const) remplir(t.ctx, points(x, y - 0.035, x + 0.025, y, x, y + 0.035, x - 0.025, y), gris);
+  });
+  bordFourre(t, [[-0.35, 0.43], [-0.24, 0.45], [-0.12, 0.455], [0, 0.45], [0.12, 0.455], [0.24, 0.45], [0.35, 0.43]], 0.06, martre);
+  bordFourre(t, [[-0.45, 0.22], [-0.37, 0.215], [-0.3, 0.19], [0.3, 0.19], [0.37, 0.215], [0.45, 0.22]], 0.05, martre);
+  bordFourre(t, [[-0.2, -0.36], [-0.13, -0.29], [-0.05, -0.25], [0.2, -0.36], [0.13, -0.29], [0.05, -0.25]], 0.065, martre);
+  tige(t, ligne(-0.18, 0.01, 0, 0.045, 0.18, 0.01), 0.05, '#aeb6c4');
+  forme(t, rond(0, 0.045, 0.05), t.metal('#c9ced8', 0.6), { ep: t.fin * 1.3 }, () => remplir(t.ctx, rond(0, 0.045, 0.022), '#7c2b52'));
+};
+
+const habits_cour: Dessin = (t) => {
+  // Le manteau rouge doublé d'hermine, ouvert sur une robe d'or, un fermail au cou.
+  const [c, hermine, noir, or] = ['#a81f2d', '#f7f3e8', '#2a2326', t.metal(PALETTE.or, 0.7)];
+  forme(t, ROBE_LONGUE, c, { graine: 4, arete: 0.7 }, () => {
+    remplir(t.ctx, points(-0.1, -0.3, 0.1, -0.3, 0.13, 0.05, 0.19, 0.5, -0.19, 0.5, -0.13, 0.05), '#d9a733');
+    for (const x of [-0.06, 0.06]) trait(t, ligne(x, 0.08, x * 1.2, 0.25, x * 1.7, 0.44), alpha('#8a5d12', 0.7), 0.024);
+    if (t.detail) for (const [x, y] of [[0, 0.16], [0, 0.3], [0, -0.1], [-0.09, 0.24], [0.09, 0.24], [-0.11, 0.38], [0.11, 0.38]] as const) remplir(t.ctx, rond(x, y, 0.016), '#fff1b8');
+    for (const s of [-1, 1]) trait(t, points(s * 0.31, -0.24, s * 0.4, 0.14), alpha('#f1c24b', 0.95), 0.04);
+  });
+  bordFourre(t, [[-0.13, -0.06], [-0.135, 0.05], [-0.155, 0.16], [-0.18, 0.27], [-0.21, 0.38]], 0.05, hermine, noir);
+  bordFourre(t, [[0.13, -0.06], [0.135, 0.05], [0.155, 0.16], [0.18, 0.27], [0.21, 0.38]], 0.05, hermine, noir);
+  bordFourre(t, [[-0.45, 0.22], [-0.37, 0.215], [-0.3, 0.19], [0.3, 0.19], [0.37, 0.215], [0.45, 0.22]], 0.05, hermine, noir);
+  bordFourre(t, [[-0.25, -0.34], [-0.19, -0.25], [-0.1, -0.19], [0, -0.17], [0.1, -0.19], [0.19, -0.25], [0.25, -0.34]], 0.08, hermine, noir);
+  tige(t, ligne(-0.12, -0.01, 0, 0.02, 0.12, -0.01), 0.045, '#8a5d12');
+  forme(t, rond(0, -0.3, 0.06), or, { ep: t.fin * 1.3 }, () => remplir(t.ctx, rond(0, -0.3, 0.028), '#2f6d8f'));
+};
+
 const tapis: Dessin = (t) => {
   // Tapis à médaillon, à plat en biais, franges aux deux bouts.
   const c = '#9d2f34';
@@ -383,5 +463,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, habits_chauds, beaux_habits, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
+  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
 };

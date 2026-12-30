@@ -6,7 +6,7 @@ import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
 import {
-  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, HABITS, type IdHabit, donnerHabit, lireHabits, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, HABITS, type IdHabit, donnerHabit, lireHabits, direTenue, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
   lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
 } from './lectures';
 import { CRUCHES } from '../../simulation/donnees/soif';
@@ -192,11 +192,18 @@ const pourCent = (x: number): string => `${Math.round(x * 100)} %`;
 /** Son habit : celui qu'il porte, et ceux que l'on a en réserve pour lui. Rien tant que l'on n'en a pas cousu. */
 export function lignesHabit(etat: EtatJeu, id: string): LigneFiche[] {
   const v = lireHabits(etat, id);
-  if (!v) return [];
+  // Sans habit, le joueur voit quand même où sa tenue le fait recevoir.
+  const nu = id === ID_JOUEUR && !v?.porte ? direTenue(etat) : null;
+  const tenue: LigneFiche[] = nu ? [{ id: 'habit', nom: 'Tenue de tous les jours', bouton: '', sorte: 'etat', court: 'Sur le dos', detail: `${nu} Plus haut, on attend un meilleur habit.` }] : [];
+  if (!v) return tenue;
   const f = auFeminin(etat, id);
-  const effet = (h: IdHabit): string => `Le froid mord ${pourCent(HABITS[h].froid)} de moins, et le feu de la maison brûle moins de bois.${HABITS[h].estime ? ' On t’en estime davantage.' : ''}`;
+  // Quand une famille demande une terre, on regarde aussi l'habit de ton conjoint.
+  const conjoint = etat.simulation?.personnes.some((p) => p.id === ID_JOUEUR && p.parente?.conjoint === id);
+  const ou = (h: IdHabit): string => { const x = id === ID_JOUEUR || conjoint ? direTenue(etat, h) : null; return x ? `${x} ` : ''; };
+  const effet = (h: IdHabit): string => `${ou(h)}Le froid mord ${pourCent(HABITS[h].froid)} de moins, et le feu de la maison brûle moins de bois.${HABITS[h].estime ? ' On t’en estime davantage.' : ''}`;
   const nom = (h: IdHabit): string => { const x = HABITS[h].un.replace(/^(?:des|un) /, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
   return [
+    ...tenue,
     ...(v.porte ? [{ id: 'habit', nom: nom(v.porte), bouton: '', sorte: 'etat' as const, court: 'Sur le dos', detail: `${effet(v.porte)} Cela ne s’use pas.` }] : []),
     ...v.offres.map(({ habit, la }): LigneFiche => ({
       id: `habit:${habit}`, nom: nom(habit), bouton: id === ID_JOUEUR ? 'Mettre' : 'Donner', sorte: 'proposee', court: `${la} en réserve`, detail: `${effet(habit)}${v.porte ? ' L’habit d’avant revient à terre.' : ''}`,

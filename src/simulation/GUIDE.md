@@ -892,11 +892,26 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 |---|---|---|---|
 | `vetements` | 2 tissus | 10 h | 1 vêtement ; un tailleur s'y met seul et laisse 8 tissus |
 | `habits_chauds` | 2 peaux, 3 laines, 1 tissu | 15 h | 1 habit chaud |
-| `beaux_habits` | 4 tissus, 1 laine, 2 teintures | 25 h | 1 bel habit |
+| `habits_paysan` | 2 tissus, 2 laines | 12 h 30 | 1 habit de paysan libre |
+| `habits_metier` | 3 tissus, 1 cuir, 1 teinture | 15 h | 1 habit de gens de métier |
+| `beaux_habits` | 4 tissus, 1 laine, 2 teintures | 25 h | 1 habit de bourgeois |
+| `habits_noblesse` | 5 tissus, 2 teintures, 2 fourrures | 40 h | 1 habit de petite noblesse |
+| `habits_cour` | 6 tissus, 4 teintures, 3 fourrures, 1 or | 60 h | 1 habit de haute noblesse |
 
 - **`jamaisSeule`** : personne ne commence cette recette de lui-même (`allerSeuls`), mais une quantité à garder la fait faire (`production.ts`), à la différence de `surOrdre`.
 - **Porter** (`habits.ts`, nombres dans `donnees/habits.ts`) : `lireHabits(etat, id)`, `donnerHabit(etat, id, habit)`. `simulation.roles.habits` (`id` → habit) n'existe qu'une fois le premier donné : sans lui, la partie est la même au bit près. Donné : `utilise` ; repris : `rendu`, posé aux pieds. Il ne s'use pas et ne s'abîme pas. Qui s'en va l'emporte.
-- **Ce qu'il change** : le froid, dehors et sous un toit sans feu (`subir`), en plus du manteau ; le bois du feu de la maison, à la moyenne de ceux qui y ont leur lit (`boisDesHabits`, dans `chauffer`, jamais pour la cuisine) ; l'attente avant un rhume (`maladies.ts`) ; l'estime, pour les beaux habits (`estimeDesHabits`, 0,1 par jour au plus).
+- **Ce qu'il change** : le froid, dehors et sous un toit sans feu (`subir`), en plus du manteau ; le bois du feu de la maison, à la moyenne de ceux qui y ont leur lit (`boisDesHabits`, dans `chauffer`, jamais pour la cuisine) ; l'attente avant un rhume (`maladies.ts`) ; l'estime, pour les habits de bourgeois et de nobles (`estimeDesHabits`, 0,1 par jour au plus).
+
+### L'habit au niveau des gens (chapitre 6)
+
+`tenue.ts`, nombres dans `TENUE` (`donnees/habits.ts`). Rien ne tourne tant que `simulation.roles.tenue` est absent (`activerTenue`, `TENUE_BRANCHEE`, `#eteins=tenue`).
+
+- **Le cran d'un habit**, de 1 à 6, est la catégorie de gens qui le porte : les six rangs. Sans habit : 1. L'habit chaud : 2.
+- **Qui attend quoi** (`Regard`) : une famille, la catégorie de sa maison (`degreDe`, cinq par cinq ; sans maison à elle, 1) ; le boutiquier, 3 ; le banquier, 4 ; le seigneur, l'habit du rang du joueur. Le marchand ambulant et ceux qui travaillent chez le joueur ne regardent rien.
+- **Un cran trop bas** : `malusDe`, 5 % ; deux ou plus : 10 %. Ajouté à ce que l'on achète ou commande, ôté de ce que les familles paient à l'étal ; pour un prêt, part de la somme due en plus dès le premier jour (`DevisPret.plus`, `DemandePret.plus`). `deplaire` : un point d'estime par personne et par jour, trois par saison en tout.
+- **Le refus** (`refusDeTenue`), à chaque fois, si la personne est d'un rang au-dessus de celui du joueur ET l'habit deux crans ou plus trop bas. Jamais le banquier (`ouvert`) ; jamais pour des vivres, du bois ou des outils (`seVendAToi`) ; jamais pour donner, aider, prêter, payer ou rendre : ces gestes n'appellent pas `tenue.ts`.
+- **À deux** (`couple`) : le moins bien vêtu du joueur et de son conjoint, quand une famille s'installe et quand on invite. Ailleurs, le joueur seul.
+- **Entrer** : à l'ouverture d'une partie déjà commencée, une seule fois, le joueur et son conjoint portent l'habit de son rang (`porterDepuisLeDebut` : `depart` et `utilise`). Pays neuf : rien. Qui se marie avec le joueur arrive dans l'habit des siens (`arriverVetu`).
 - **Pas encore** : les familles n'en achètent pas (`COURSES` changerait leurs comptes) ; le dessin de la personne ne change pas.
 
 ### Les tapis (chapitre 6)

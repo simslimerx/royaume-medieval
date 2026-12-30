@@ -4,6 +4,7 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { ilAchete } from '../../src/simulation/commerce';
 import { IDS_HABITS } from '../../src/simulation/donnees/habits';
 import { RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
@@ -67,7 +68,8 @@ describe('la table de couture', () => {
     expect(metiersUtiles(ouvrir(l.e))).toContain('tailleur');
     expect(metiersUtiles(ouvrir(l.sans))).not.toContain('tailleur');
   });
-  it('le marchand achète les trois', () => {
+  it('le marchand achète ceux qu’il a de quoi payer : pas l’habit de métier, ni ceux des nobles', () => {
+    expect(IDS_HABITS.filter(ilAchete)).toEqual(['vetements', 'habits_paysan', 'habits_chauds', 'beaux_habits']);
     for (const h of IDS_HABITS) expect(S.prixAchat(h), h).toBeGreaterThan(20);
     expect(IDS_HABITS.map((h) => S.ouTrouver({ simulation: { fours: {} } }, h)).every((x) => /table de couture/.test(x!))).toBe(true);
   });

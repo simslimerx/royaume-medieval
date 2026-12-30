@@ -5,11 +5,16 @@ import { sure } from '../lectures';
 import * as lieux from '../lieux';
 import * as habits from '../habits';
 import * as roles from '../roles';
+import * as tenue from '../tenue';
+import { HABITS, type IdHabit } from '../donnees/habits';
 
 export { type VueManteau, activerRoles, donnerManteau } from '../roles';
 export type { EtatRoles } from '../roles-etat';
 export { type VueHabits, donnerHabit } from '../habits';
 export { HABITS, type IdHabit } from '../donnees/habits';
+export { activerTenue } from '../tenue';
+/** Où l'on est bien reçu dans cet habit (sans habit : la tenue de tous les jours) ; null : personne n'y regarde encore. */
+export const direTenue = sure('direTenue', () => (etat: EtatJeu, habit?: IdHabit): string | null => (etat.simulation?.roles?.tenue ? tenue.direOu({ sim: etat.simulation }, habit ? HABITS[habit].cran : 1) : null), (): null => null);
 /** L'habit de quelqu'un, et ceux que l'on peut lui donner ; null : rien à en dire. */
 export const lireHabits = sure('lireHabits', () => (etat: EtatJeu, id: string): habits.VueHabits | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && habits.vueHabits(m, id); }, (): null => null);
 /** Le manteau de fourrure de quelqu'un ; null : rien à en dire. */

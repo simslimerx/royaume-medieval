@@ -9,6 +9,7 @@ import { unVillage } from '../../src/jeu/banc/village';
 import * as M from '../../src/modele';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
+import { IDS_HABITS } from '../../src/simulation/donnees/habits';
 import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { IDS_OUTILS, QUALITES } from '../../src/simulation/donnees/outils';
 import { fermer, ouvrir } from '../../src/simulation/monde';
@@ -224,15 +225,15 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     let e = base(a.entier(20, 200));
     e = batiTout(ok(M.poserMeuble(e, { type: 'table_couture', point: p(5.6, 7.6), angle: 0 })).etat);
     e = loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1));
-    for (const [i, [r, q]] of ([['tissu', 40], ['peaux', 12], ['laine', 24], ['teinture', 12]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
+    for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
     let donnes = 0;
     e = jouer(e, a, 'couture', graine, 9, (x, h) => {
       const qui = h.choix(x.simulation!.personnes.filter((q) => q.statut !== 'libre')).id;
-      if (h.chance(0.55)) { const r = S.donnerHabit(x, qui, h.choix(['vetements', 'habits_chauds', 'beaux_habits'] as const)); if (r.ok) donnes++; return tenter(x, r); }
-      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix(['vetements', 'habits_chauds', 'beaux_habits'] as const) })) : ordre(x, h);
+      if (h.chance(0.55)) { const r = S.donnerHabit(x, qui, h.choix(IDS_HABITS)); if (r.ok) donnes++; return tenter(x, r); }
+      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix(IDS_HABITS) })) : ordre(x, h);
     });
     expect(donnes).toBeGreaterThan(1);
-    expect(bilan(e, 'fabrique', 'vetements') + bilan(e, 'fabrique', 'habits_chauds') + bilan(e, 'fabrique', 'beaux_habits')).toBeGreaterThan(2);
+    expect(IDS_HABITS.reduce((n, r) => n + bilan(e, 'fabrique', r), 0)).toBeGreaterThan(2);
   });
 
   it.each([1, 2])('les tapis : tissés, rangés, posés, enlevés avant la fin (graine %i)', (graine) => {
