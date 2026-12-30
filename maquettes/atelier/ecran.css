@@ -119,3 +119,4 @@ img.image-res, img[data-m] { object-fit: contain; }
 @media (max-width: 420px) { .arme-groupe .gibier-m > img { width: 26px !important; height: 26px !important; } }
 
 .titre-lieu { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; padding-right: 11px; } .betes-m .titre-lieu h2 { margin: 0 !important; }
+.resume-m { padding: 9px 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--carte); color: var(--accent); font-size: 13.5px; line-height: 1.3; } .titre-lieu:has([aria-expanded='true']) + .resume-m { display: none; }

@@ -589,7 +589,14 @@ window.VARIANTES['Royaume · Bêtes'] = {
     // Un numéro seulement quand il y en a plusieurs de la même sorte.
     for (const x of lieux) { const pareils = lieux.filter((y) => y.sorte === x.sorte); x.nom = pareils.length > 1 ? `${x.sorte} ${pareils.indexOf(x) + 1}` : x.sorte; }
     const urgent = soucis.filter((s) => s.bouton !== 'Bâtir');
-    if (urgent.length) page.append(sectionM(`Urgent (${urgent.length})`, urgent.map((s) => { const l = ligneSouci(s); l.querySelector('.doux').textContent = lieux.find((x) => x.e === s.enclos).nom; return l; }), true));
+    if (urgent.length) {
+      const s = sectionM(`Urgent (${urgent.length})`, urgent.map((q) => { const l = ligneSouci(q); l.querySelector('.doux').textContent = lieux.find((x) => x.e === q.enclos).nom; return l; }), true);
+      // Se ferme et s'agrandit ; fermée, il en reste une ligne qui dit quoi.
+      const t = faire('<div class="titre-lieu urgent-m"></div>'), b = faire('<button type="button" class="regler-m discret" data-pli="urgent" data-mots="Agrandir|Fermer" aria-expanded="true">Fermer</button>'), r = faire('<p class="resume-m"></p>');
+      r.textContent = majuscule(enListe(urgent.map((q) => q.titre)));
+      s.firstChild.before(t); t.append(s.querySelector('h2'), b); t.after(r);
+      s.lastChild.id = 'pli-urgent'; s.lastChild.classList.add('dedans-m'); page.append(s);
+    }
     for (const { e, l, nom } of lieux) {
       const batir = soucis.filter((x) => x.enclos === e && x.bouton === 'Bâtir');
       const s = sectionM(e ? `${nom} : ${l.reduce((a, b) => a + b.n, 0)} bêtes` : nom, [...batir.map(ligneSouci), ...l.map((x) => { const q = soucis.find((y) => y.ids[0] === x.id && y.bouton === 'Soigner'); return ligneBete(x, q && boutonB(q)); })]);

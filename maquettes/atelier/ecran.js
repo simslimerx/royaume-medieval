@@ -101,6 +101,7 @@ function deplierPli(b, oui) {
   if (b.hasAttribute('data-volet')) { if (!oui) return; for (const x of $$('[data-volet]')) if (x !== b) { x.setAttribute('aria-expanded', 'false'); document.getElementById('pli-' + x.dataset.pli).hidden = true; } }
   if (oui && b.hasAttribute('data-seul')) for (const x of $$('[data-seul][aria-expanded="true"]')) if (x !== b) deplierPli(x, false);
   b.setAttribute('aria-expanded', String(oui));
+  if (b.dataset.mots) b.textContent = b.dataset.mots.split('|')[oui ? 1 : 0];
   const p = document.getElementById('pli-' + b.dataset.pli); if (p) p.hidden = !oui;
 }
 /** Éclaire ces choses ; faux si cette version ne les montre nulle part. */
