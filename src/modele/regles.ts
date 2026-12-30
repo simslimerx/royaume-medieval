@@ -443,13 +443,15 @@ function vigneSurVigne(etat: EtatJeu, t: Pick<TracePose, 'trace' | 'ferme'> & { 
   const long = (a: Vec, b: Vec, c: Vec, d: Vec): boolean => Math.abs(croix(moins(b, a), moins(d, c))) < 0.5 * distance(a, b) * distance(c, d);
   /** Ce point longe-t-il ce trait, entre ses deux bouts ? Le prolonger n'est pas le longer. */
   const longe = (p: Vec, a: Vec, b: Vec): boolean => { const ab = moins(b, a); const k = scalaire(moins(p, a), ab); return k > 1e-6 && k < scalaire(ab, ab) - 1e-6 && projeter(p, a, b).d < ENTRE_RANGS; };
+  const pres = (p: Vec, q: Vec): boolean => distance(p, q) < 0.01;
   const serres: Vec[] = [];
   siens.forEach(([a, b], i) => {
+    // Ce trait-là était déjà tracé ; un trait neuf qui revient dessus, lui, se juge.
+    if (avant.some(([c, d]) => (pres(a, c) && pres(b, d)) || (pres(a, d) && pres(b, c)))) return;
     const n = Math.max(1, Math.ceil(distance(a, b) / 0.2));
     for (let k = 0; k < n; k++) {
       const p = plus(a, { x: ((b.x - a.x) * (k + 0.5)) / n, y: ((b.y - a.y) * (k + 0.5)) / n });
-      if (avant.some(([c, d]) => projeter(p, c, d).d < 0.01)) continue;
-      if ([...autres, ...siens.filter((_, j) => j < i)].some(([c, d]) => long(a, b, c, d) && longe(p, c, d))) serres.push(p);
+      if ([...autres, ...siens.filter((_, j) => j !== i)].some(([c, d]) => long(a, b, c, d) && longe(p, c, d))) serres.push(p);
     }
   });
   // Un frôlement ne compte pas.

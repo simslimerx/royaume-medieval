@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changerExterieur, changerMeuble, changerTrace, creerTraceObjet, deplacerExterieur, deplacerMeuble, deplacerTrace, dupliquerExterieur, dupliquerMeuble, dupliquerTrace, lisserTrace,
+  type Chaine, avancerChaine, changerExterieur, changerMeuble, changerTrace, creerTraceObjet, deplacerExterieur, deplacerMeuble, deplacerTrace, dupliquerExterieur, dupliquerMeuble, dupliquerTrace, lisserTrace,
   pieceDuMeuble, poserExterieur, poserMeuble, poseMonde, supprimerExterieur, supprimerMeuble, supprimerTrace, tournerExterieur, tournerMaison, tournerMeuble } from '../../src/modele';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { distance } from '../../src/modele/geometrie';
@@ -184,6 +184,12 @@ describe('tracés', () => {
     ok(vigne(e, p(5, 10), p(5, 14)));
     ok(vigne(e, p(8, 12), p(11, 12)));
     ok(vigne(ok(supprimerTrace(e, e.traces[0]!.id)).etat, p(2, 12), p(8, 12)));
+    // Au doigt, trait par trait : retracer un morceau ou le milieu ne fait pas un second rang ; prolonger, si.
+    const trait = (de: Vec, a: Vec) => avancerChaine(e, { outil: { genre: 'trace', type: 'rang_vigne' }, points: [de] } as Chaine, a);
+    expect(refus(trait(p(2, 12), p(5, 12))).raison).toMatch(non);
+    expect(refus(trait(p(4, 12), p(6, 12))).raison).toMatch(non);
+    expect(refus(trait(p(8, 12), p(5, 12))).raison).toMatch(non);
+    ok(trait(p(8, 12), p(10, 12)));
     // Une clôture, elle, peut toujours longer une vigne.
     ok(cloture(e, p(2, 12.3), p(8, 12.3)));
   });
