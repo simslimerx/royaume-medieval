@@ -1327,7 +1327,9 @@ export class MoteurGl implements MoteurJeu {
         if ('close' in i.image) i.image.close();
         continue;
       }
-      this.images.ecrire(i.cle, this.outils.charger(i.image, i.l, i.h, i.bord, !!this.monde && i.cle.includes('@16:')), i.l * i.h * 4, this.image + 1);
+      const image = this.outils.charger(i.image, i.l, i.h, i.bord, !!this.monde && i.cle.includes('@16:'));
+      if (i.pleins) image.pleins = i.pleins;
+      this.images.ecrire(i.cle, image, i.l * i.h * 4, this.image + 1);
       octets += i.l * i.h * 4;
     }
     if (!l.fiche || perime) return octets;
@@ -4193,16 +4195,32 @@ export class MoteurGl implements MoteurJeu {
     gl.uniform2f(u.uSoleil!, soleil.dx, soleil.dy);
     const { monde } = this;
     let tampons = false;
+    // Des centaines d'ombres par image : un réglage déjà en place n'est pas renvoyé.
+    let [taille, groupe, part] = [1, '', -1];
     for (const { a, g, force, tampons: t } of ombres) {
       tampons ||= t.length > 0;
       const m = g.o.maillage;
       if (!m) continue;
       gl.uniform4f(u.uPose!, a.c, a.sn, a.pose.x, a.pose.y);
-      if (monde) gl.uniform2f(u.uSoleil!, soleil.dx * a.taille, soleil.dy * a.taille);
-      gl.uniform4f(u.uCouleur!, g.o.groupe === 'A' ? force : 0, g.o.groupe === 'B' ? force : 0, 0, 1);
+      if (monde && a.taille !== taille) {
+        taille = a.taille;
+        gl.uniform2f(u.uSoleil!, soleil.dx * taille, soleil.dy * taille);
+      }
+      if (g.o.groupe !== groupe || force !== part) {
+        [groupe, part] = [g.o.groupe, force];
+        gl.uniform4f(u.uCouleur!, groupe === 'A' ? force : 0, groupe === 'B' ? force : 0, 0, 1);
+      }
       if (!g.vaoPochoir) {
         gl.bindVertexArray(g.vao);
         this.dessiner(0, m.libres + m.hors + m.dedans);
+        continue;
+      }
+      // Sous un toit plein et fermé, personne ne voit où l'ombre s'arrête dans les pièces : un seul dessin, sans pochoir. À ×10, les ombres d'une ville
+      // entière se repeignent sans cesse, et c'étaient les trois quarts de leurs dessins.
+      const { sujet } = a.pose;
+      if (!a.interieur && a.toit === 1 && sujet.genre === 'maison' && !sujet.toitUse) {
+        gl.bindVertexArray(g.vao);
+        this.dessiner(0, m.libres + m.hors);
         continue;
       }
       // Pochoir des pièces : l'ombre des murs est longue dehors, courte dedans.
@@ -4707,6 +4725,8 @@ export class MoteurGl implements MoteurJeu {
     m.voilePret = net && !suivante;
     this.fluxBlocs.vider();
     const lots: WebGLTexture[] = [];
+    /** Pour chaque tuile de brume, où elle n'est pas transparente (px de canevas, depuis le haut) ; absent : partout. */
+    const places: (Boite[] | undefined)[] = [];
     // La brume neuve dessous, l'ancienne qui s'efface par-dessus : ce que les deux cachent ne bouge pas.
     let neufs = 0;
     const coin = { x: o.ox, y: o.oy };
@@ -4716,6 +4736,7 @@ export class MoteurGl implements MoteurJeu {
     for (const q of [...tuiles, ...poses]) {
       coller(this.fluxBlocs, coin, 1, 0, enPx(q.r), q.u);
       lots.push(q.image.tex);
+      places.push(q.image.pleins && this.placesDeTuile(q, q.image.pleins, enPx(q.r), coin));
     }
     // Le voile n'est pas encore peint : un parchemin uni cache ce qui ne doit pas se voir.
     const parchemin = this.uni('#e4d4b0').tex;
@@ -4744,9 +4765,28 @@ export class MoteurGl implements MoteurJeu {
       while (n < lots.length && lots[n] === lots[i] && n < neufs === i < neufs) n++;
       gl.uniform1f(u.uPart!, i < neufs || part === null ? 1 : 1 - adoucir(part));
       gl.bindTexture(gl.TEXTURE_2D, lots[i]!);
-      this.dessiner(i * 6, (n - i) * 6, this.fluxBlocs.place(i * 6, (n - i) * 6));
+      const pleins = n === i + 1 ? places[i] : undefined;
+      if (pleins && !this.coins) {
+        // Le même dessin, rogné aux seules places où il reste du voile : ailleurs il est transparent, et ne rien y faire ne change aucun point.
+        gl.enable(gl.SCISSOR_TEST);
+        for (const p of pleins) {
+          gl.scissor(p.x0, this.canvas.height - p.y1, p.x1 - p.x0, p.y1 - p.y0);
+          gl.drawArrays(gl.TRIANGLES, i * 6, 6);
+          this.appels++;
+        }
+        gl.disable(gl.SCISSOR_TEST);
+      } else if (!pleins || pleins.length) this.dessiner(i * 6, (n - i) * 6, this.fluxBlocs.place(i * 6, (n - i) * 6));
       i = n;
     }
+  }
+
+  /** Les places pleines d'une tuile de brume, à l'écran. Deux voisines partagent leur bord, arrondi de la même façon : aucun point n'est oublié, ni mélangé deux fois. */
+  private placesDeTuile(q: TuilePosee, pleins: readonly Boite[], a: Boite, o: Vec): Boite[] {
+    const { width: L, height: H } = this.canvas;
+    const { l, h } = q.image;
+    const x = (v: number): number => v <= 1 ? 0 : v >= l - 1 ? L : Math.max(0, Math.min(L, Math.round(o.x + a.x0 + ((v / l - q.u.x0) / (q.u.x1 - q.u.x0)) * (a.x1 - a.x0))));
+    const y = (v: number): number => v <= 1 ? 0 : v >= h - 1 ? H : Math.max(0, Math.min(H, Math.round(o.y + a.y0 + ((v / h - q.u.y0) / (q.u.y1 - q.u.y0)) * (a.y1 - a.y0))));
+    return pleins.map((p) => ({ x0: x(p.x0), y0: y(p.y0), x1: x(p.x1), y1: y(p.y1) })).filter((p) => p.x1 > p.x0 && p.y1 > p.y0);
   }
 
   /** Pas de pluie dans une maison dont on a ouvert le toit, ni sous la roche. */
@@ -4899,10 +4939,14 @@ export class MoteurGl implements MoteurJeu {
     gl.uniform2f(u.uGain!, 1, 1);
     gl.uniform4f(u.uReglage!, 0, 1, 0, 0);
     gl.activeTexture(gl.TEXTURE0);
-    lots.forEach((tex, i) => {
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      this.dessiner(i * 6, 6, this.fluxTextes.place(i * 6, 6));
-    });
+    for (let i = 0; i < lots.length; ) {
+      // Écran entier : ceux qui se suivent et ont la même image partent d'un seul trait. Par morceaux, chacun n'est refait que là où il le faut.
+      let n = i + 1;
+      while (!this.coins && lots[n] === lots[i]) n++;
+      gl.bindTexture(gl.TEXTURE_2D, lots[i]!);
+      this.dessiner(i * 6, (n - i) * 6, this.fluxTextes.place(i * 6, (n - i) * 6));
+      i = n;
+    }
   }
 
   private passeLumiere(passe: Passe, camera: readonly [number, number, number, number], px: number, nuit: number): void {

@@ -24,6 +24,8 @@ export interface Image {
   l: number;
   h: number;
   bord: number;
+  /** Tuile de brume : les seules places où elle n'est pas transparente (points de l'image). */
+  pleins?: readonly Boite[];
 }
 
 const ENTETE = `#version 300 es
