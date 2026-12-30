@@ -18,7 +18,7 @@ import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, memoire, noter, n
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { type Travail, estInaccessible, nombreOutils, pres, sourceDe, travailDe } from './travaux';
+import { type Travail, estInaccessible, nombreOutils, pres, raisonBlocage, sourceDe, travailDe } from './travaux';
 
 /**
  * De vrais outils : hache, pelle, faux, pioche, marteau. ÉTEINT par défaut : sans `simulation.outils`, rien ici ne tourne et l'on garde la
@@ -394,6 +394,21 @@ export const taillerOutilDeBois = (etat0: EtatJeu, outil: IdOutil): ResultatTach
     if (!deja) ecrire(m, { commandes: [...etat(m).commandes, c] });
     const cle = `j:${c.id}`;
     if (joueur) remplacer(m.sim.personnes, { ...joueur, ordres: [{ id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, presse: true, genre: 'travailler', cle }, ...joueur.ordres.filter((o) => o.cle !== cle)] });
+    return undefined;
+  });
+/** « Réparer » : le travail que les gens font d'eux-mêmes, demandé au personnage du joueur, avant ses autres ordres. */
+export const reparerOutil = (etat0: EtatJeu, id: string): ResultatTache =>
+  commander(etat0, (m) => {
+    if (!m.sim.outils) return { raison: 'Tes outils ne se comptent pas encore un à un.' };
+    const o = etat(m).liste.find((x) => x.id === id);
+    if (!o) return { raison: 'Cet outil n’est plus là.' };
+    if (!reparable(o)) return { raison: 'Cet outil ne se répare plus : il en faut un autre.' };
+    const t = travailEntretien(m, id);
+    if (!t) return { raison: 'Cet outil n’a pas besoin d’être réparé.' };
+    const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+    const raison = raisonBlocage(m, t, ID_JOUEUR);
+    if (raison) return { raison };
+    if (joueur) remplacer(m.sim.personnes, { ...joueur, ordres: [{ id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, presse: true, genre: 'travailler', cle: t.cle }, ...joueur.ordres.filter((x) => x.cle !== t.cle)] });
     return undefined;
   });
 /** Retire une commande pas encore entamée. */

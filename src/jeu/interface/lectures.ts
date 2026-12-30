@@ -163,6 +163,7 @@ export const activerPeche = sure('activerPeche', S.activerPeche, REFUS);
 export const activerOutils = sure('activerOutils', S.activerOutils, REFUS);
 export const activerUsure = sure('activerUsure', S.activerUsure, REFUS);
 export const taillerOutilDeBois = sure('taillerOutilDeBois', S.taillerOutilDeBois, REFUS);
+export const reparerOutil = sure('reparerOutil', S.reparerOutil, REFUS);
 export const commanderOutil = sure('commanderOutil', S.commanderOutil, REFUS);
 export const annulerCommandeOutil = sure('annulerCommandeOutil', S.annulerCommandeOutil, REFUS);
 export const prendreLecon = sure('prendreLecon', S.prendreLecon, REFUS);

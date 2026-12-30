@@ -55,7 +55,7 @@ export function closAupres(etat: EtatJeu, p: Vec): LigneFiche[] {
 
 const suivi = (etat: EtatJeu, cle: string): boolean => !!etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle === cle);
 /** Ce qu'il y a à y faire maintenant : ramasser, ou donner le grain. */
-function ligneSoins(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
+export function ligneSoins(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
   if (!e.tetes && !e.aRamasser.length) return [];
   const [r] = e.aRamasser;
   const lait = e.aRamasser.find((x) => x.ressource === 'lait');
@@ -85,7 +85,8 @@ function lignesBoucher(e: VueEnclos, id: string): LigneFiche[] {
     ];
   });
 }
-function lignesMangeoire(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
+/** De quoi leur donner à manger : garnir la mangeoire ou le râtelier. Vide : il n'y en a pas, ils sont pleins, ou les réserves sont vides. */
+export function lignesMangeoire(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
   for (const id of e.mangeoires) {
     const cle = `d:elevage/mangeoire/${id}`;
     if (suivi(etat, cle)) return [{ id: 'mangeoire', nom: 'Garnir la mangeoire', bouton: 'Arrêter', detail: 'Il s’en charge.', sorte: 'demandee', ordre: (x) => annulerOrdres(x, ID_JOUEUR) }];
