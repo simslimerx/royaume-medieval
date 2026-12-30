@@ -249,7 +249,7 @@ describe('un ouvrier fonde une famille', () => {
 
 describe('le trésor et le coffre', () => {
   /** Un prêt mal rendu : la garantie ne vaut que la somme, sans les intérêts ; soixante coupons, dont le coffre ne garde qu'une part ; une cachette. */
-  const endette = (roles: boolean): EtatJeu => {
+  const endette = (roles: boolean, coupons = 60): EtatJeu => {
     let e = chezMoi();
     const h = e.maisons[0]!;
     for (const type of ['cassette', 'coffre']) pose: for (let y = 0.4; y < 9; y += 0.2) for (let x = 0.4; x < 9; x += 0.2) {
@@ -264,7 +264,8 @@ describe('le trésor et le coffre', () => {
     e = ok(S.emprunter(e, 'suzerain', Math.floor(g.valeur), [g.cle])).etat;
     for (let i = 0; i < 10 && !e.simulation!.prets!.liste.length; i++) e = S.avancer(e, 24);
     expect(e.simulation!.prets!.liste.length).toBe(1);
-    return donner(avecPieces(e, 30), 'tissu', 60, { x: h.x - 3, y: h.y - 3 });
+    e = avecPieces(e, 30);
+    return coupons ? donner(e, 'tissu', coupons, { x: h.x - 3, y: h.y - 3 }) : e;
   };
   const fin = (e: EtatJeu): EtatJeu => { let q = e; for (let j = 0; j < 60 && prets(q).prets.length; j++) q = S.avancer(q, 24); expect(prets(q).prets).toEqual([]); return q; };
   const tissu = (e: EtatJeu): number => e.simulation!.bilan.vendu.tissu ?? 0;
@@ -280,6 +281,24 @@ describe('le trésor et le coffre', () => {
     expect(vivres(q)).toBe(vivres(e));
     expect(S.alertes(q).find((a) => /a pris/.test(a.phrase))!.phrase).toMatch(/tissu/);
     expect(relu(q)).toEqual(q);
+    verifierComptes(q);
+  });
+  it('il prend d’abord ce qui vaut le moins, s’arrête dès que c’est couvert, et rend ce qu’il a pris de trop', () => {
+    // Personne ne range : un diamant mis au coffre ne se saisirait plus.
+    const avecDiamant = (coupons: number): EtatJeu => { const e = ok(S.reglerImportance(endette(true, coupons), 'ranger', 0)).etat; const h = e.maisons[0]!; return donner(e, 'diamant', 1, { x: h.x - 3, y: h.y - 3 }); };
+    // Assez de tissu : le diamant reste. Sans tissu : le diamant part, et la différence revient.
+    const riche = fin(avecDiamant(60));
+    expect(riche.simulation!.bilan.vendu.diamant ?? 0).toBe(0);
+    expect(tissu(riche)).toBeGreaterThan(0);
+    let q = avecDiamant(0);
+    let avant = q;
+    for (let h = 0; h < 60 * 24 && prets(q).prets.length; h++) { avant = q; q = S.avancer(q, 1); }
+    expect(q.simulation!.bilan.vendu.diamant).toBe(1);
+    // Ce qui restait dû après la bourse et la garantie n'était qu'une part du diamant : les pièces rendues le disent.
+    const rendu = q.simulation!.prets!.livre.recu - avant.simulation!.prets!.livre.recu;
+    expect(rendu).toBeGreaterThan(200);
+    expect(rendu).toBeLessThan(350);
+    expect(S.alertes(q).find((a) => /a pris/.test(a.phrase))!.phrase).toMatch(new RegExp(`1 diamant, et te rend ${rendu} pièces`));
     verifierComptes(q);
   });
   it('sans les rôles, ou pour un prêt demandé avant eux : la bourse, la garantie, et rien d’autre', () => {

@@ -203,6 +203,42 @@ describe('emprunter, rendre, être saisi', () => {
     e = avecPieces(e, 4000);
     faire(e, S.racheterMaison(e, l.id), 'rachat au prêteur');
   });
+  it.each([
+    ['un seul diamant', { diamant: 1 }],
+    ['de tout, du moins cher au plus cher', { diamant: 2, tissu: 4, poterie: 3, laine: 5 }],
+    ['presque rien', { poterie: 2 }],
+  ] as const)('saisi jusque dans les marchandises (%s) : ce qui part vaut la dette, ni plus ni moins', (_quoi, biens) => {
+    let e = auRang(auDebutDe(unVillage(1), 'ordinaire'), 3, 12);
+    e = avecSim(e, { familles: { ...e.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER } });
+    e = ok(S.activerRoles(ok(S.activerMobilier(e)).etat)).etat;
+    const maison = S.lirePrets(e)!.gages.find((g) => g.genre === 'maison')!;
+    // Personne ne range : un diamant mis au coffre ne se saisirait plus.
+    e = avecPieces(ok(S.reglerImportance(e, 'ranger', 0)).etat, 100);
+    e = faire(e, S.emprunter(e, 'suzerain', Math.floor(maison.valeur), [maison.cle]), 'emprunt');
+    e = jusqua(e, (x) => !!x.simulation!.prets!.liste.length, 5, 'lettre');
+    for (const [r, q] of Object.entries(biens) as [IdRessource, number][]) e = donner(e, r, q, { x: D.o.x + 9, y: D.o.y + 9 });
+    while (S.lirePrets(e)!.prets[0]!.jours) e = avancer(avecPieces(e, 25), 6, 'endetté');
+    let a = e;
+    while (S.lirePrets(e)!.prets.length) {
+      a = e;
+      e = S.avancer(e, 1);
+      // Tout, sauf les livres des familles : elles ne sont pour rien dans ce qu'un prêteur emporte.
+      comparerArgent(a, e, 'saisie');
+      comparerGreniers(a, e, 'saisie');
+      comparer(ecarts(a), e, 'saisie');
+    }
+    const [s, t] = [a.simulation!, e.simulation!];
+    const pris = valeur(t.bilan.vendu) - valeur(s.bilan.vendu);
+    const rendu = t.prets!.livre.recu - s.prets!.livre.recu;
+    const poche = t.prets!.livre.rendu - s.prets!.livre.rendu;
+    const l = t.familles!.laissees!.find((x) => x.saisie)!;
+    const du = S.lirePrets(a)!.prets[0]!.du;
+    const saisissable = valeur(biens);
+    // La bourse, la maison et les marchandises, moins ce qu'il rend : toute la dette, ou tout ce qu'il y avait à prendre. À une pièce près : il compte en pièces entières.
+    const paye = poche + l.terre.prix! + pris - rendu;
+    if (saisissable < du - poche - l.terre.prix!) { expect(pris).toBeCloseTo(saisissable, 6); expect(rendu).toBe(0); expect(paye).toBeLessThan(du); } else expect(Math.abs(paye - du)).toBeLessThanOrEqual(2);
+    expect(pieces(e)).toBe(pieces(a) - poche + rendu);
+  });
 });
 
 describe('une ville', () => {

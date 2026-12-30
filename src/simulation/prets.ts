@@ -204,7 +204,7 @@ export function tenirPrets(m: Monde): void {
     else saisir(m, p);
   }
 }
-/** Il prend ce qui était en garantie, le moins possible ; ce qui vaut plus que la dette est rendu en pièces. */
+/** Il prend ce qui était en garantie, le moins possible, puis des marchandises ; ce qui vaut plus que la dette est rendu en pièces. */
 function saisir(m: Monde, p: Pret): void {
   const tous = p.gages.map((g) => ({ g, valeur: valeurDuGage(m, g) }));
   // D'abord ce que l'on a en poche.
@@ -230,11 +230,11 @@ function saisir(m: Monde, p: Pret): void {
 }
 /** Ce prêt fut-il demandé depuis que le prêteur se sert aussi dans les marchandises ? */
 const prendAussi = (m: Pick<Monde, 'sim'>, p: Pret): boolean => !!m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis;
-/** Les marchandises les plus chères d'abord, par unités entières. Rend ce qui reste dû ; jamais de quoi vivre ni de quoi travailler. */
+/** Les marchandises les moins chères d'abord, par unités entières, et rien de plus une fois la dette couverte. Rend ce qui reste dû, négatif s'il a pris de trop (`saisir` le rend en pièces) ; jamais de quoi vivre ni de quoi travailler. */
 function prendreDesMarchandises(m: Monde, du: number, pris: string[]): number {
   const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
   const compte = new Map<IdRessource, number>();
-  for (const x of l.sort((a, b) => b.prix - a.prix || (a.s.id < b.s.id ? -1 : 1))) {
+  for (const x of l.sort((a, b) => a.prix - b.prix || (a.s.id < b.s.id ? -1 : 1))) {
     if (du <= 0) break;
     const n = Math.min(x.q, Math.ceil(du / x.prix));
     prendre(m, m.sim.stocks.find((s) => s.id === x.s.id)!, x.r, n);
@@ -243,7 +243,7 @@ function prendreDesMarchandises(m: Monde, du: number, pris: string[]): number {
     du -= n * x.prix;
   }
   pris.push(...[...compte].map(([r, n]) => quantiteEnClair(r, n)));
-  return Math.max(0, du);
+  return du;
 }
 function valeurDuGage(m: Monde, g: Gage): number {
   if (g.genre === 'terre') return prixTerre(m.etat, g.rect);
