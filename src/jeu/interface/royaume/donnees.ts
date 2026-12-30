@@ -321,7 +321,7 @@ export function nomDe(etat: EtatJeu, id: string): string {
   return h < 0 ? 'Ouvrage' : nomMaison(etat, h);
 }
 /** Les maisons n'ont pas de nom : on les compte quand il y en a plusieurs. */
-function nomMaison(etat: EtatJeu, i: number): string {
+export function nomMaison(etat: EtatJeu, i: number): string {
   const h = etat.maisons[i]!;
   const nom = h.pieces.some((p) => !estHalle(h, p.id)) ? 'Maison' : h.pieces.length ? 'Halle' : 'Murs';
   return etat.maisons.length > 1 ? `${nom} ${i + 1}` : nom;

@@ -1,6 +1,8 @@
 /** L'écran des ressources et la page Royaume. Mode d'emploi : GUIDE.md. */
 import './royaume.css';
 import './standard.css';
+import './gens.css';
+import './argent.css';
 
 export type { SourceCommerce } from './commerce';
 export type { Commande, SujetGens } from './outils';

@@ -665,6 +665,11 @@ export class Session implements EcouteurGestes {
     if (t) this.fileOuverte = false;
     this.version++;
   }
+  /** Toucher la carte, ou retoucher Menu : on revient à la carte, en Agir. Au milieu d'autre chose (on construit, on dicte des ordres), le Menu se referme seulement. */
+  quitterMenu(): void {
+    if (this.surLaCarte && this.visite && !this.dictee.enCours && !this.familles.trace) this.changerOutil('agir');
+    else this.ouvrir(null);
+  }
   /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. */
   montrerSelection(): void {
     const maison = this.tiroir === 'toit' ? maisonDeCible(this.partie.etat, this.selection.cible) : null;
@@ -799,6 +804,8 @@ export class Session implements EcouteurGestes {
     this.version++;
     // Pendant l'écriture, la carte ne sert qu'à valider.
     if (this.ecriture) return this.finirEcriture(true);
+    // Le Menu ouvert : ce toucher ne fait que le refermer.
+    if (this.tiroir === 'menu' && this.surLaCarte) return this.quitterMenu();
     this.familles.lacher();
     if (this.familles.trace) return this.familles.toucher(ecran);
     if (this.main) {

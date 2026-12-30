@@ -24,7 +24,7 @@ import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
 import { repartirCases } from './cases';
-import { type Conteneur, capaciteDe, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, stockDe, stocksAvec, tientDansLeSac } from './stocks';
+import { type Conteneur, capaciteDe, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, sansCouper, stockDe, stocksAvec, tientDansLeSac } from './stocks';
 import { tasAtteignable } from './tas';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, estInaccessible } from './travaux';
@@ -184,7 +184,7 @@ export function placeReglee(m: Monde, s: Stock, r: IdRessource, place: number): 
   const { meubles, marge } = partager(m, ici.l, ici.e);
   // La place des AUTRES quantités : sans cela, le bûcher se remplit de bûches et les planches n'y entrent plus.
   const x = meubles.get(s.id);
-  return Math.max(0, Math.min(place - (x?.autres ? x.autres(r) : x?.tout ? x.tout - (x.promis.get(r) ?? 0) : 0), marge.get(r) ?? Infinity));
+  return sansCouper(r, Math.max(0, Math.min(place - (x?.autres ? x.autres(r) : x?.tout ? x.tout - (x.promis.get(r) ?? 0) : 0), marge.get(r) ?? Infinity)));
 }
 /** Place libre pour cette ressource, réglages compris. */
 export const placeOuverte = (m: Monde, s: Stock, r: IdRessource): number => placeReglee(m, s, r, placePour(m.etat, s, r));

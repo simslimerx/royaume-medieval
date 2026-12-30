@@ -345,7 +345,6 @@
 .ligne-r > .image-outil { flex: none; width: 34px; height: 34px; }
 .toit-r { display: grid; gap: 2px; margin-top: 4px; }
 .toit-r > .plat-r { justify-self: start; }
-@media (max-width: 430px) { .commerce-r .stock-r { gap: 5px; font-size: 12.5px; } .commerce-r .stock-r .image-res { width: 24px; height: 24px; } .commerce-r .stock-r > span { overflow-wrap: anywhere; } .commerce-r .stock-r b { flex: none; font-size: 13.5px; } }
 .tout-montrer.tout-montrer { display: block; min-height: 44px; margin: 0 auto; padding: 0 16px; }
 /* Grand écran : la bande a de plus larges marges (`clavier.css`). */
 @media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) {

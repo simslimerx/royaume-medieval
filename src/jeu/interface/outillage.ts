@@ -29,7 +29,7 @@ export function ficheTrousse(etat: EtatJeu, id: string): Fiche | null {
     })), ...charrette],
   };
 }
-const sansForgeron = (etat: EtatJeu): boolean => !etat.simulation?.personnes.some((p) => p.statut !== 'libre' && p.metiers.forgeron !== undefined);
+export const sansForgeron = (etat: EtatJeu): boolean => !etat.simulation?.personnes.some((p) => p.statut !== 'libre' && p.metiers.forgeron !== undefined);
 /** Quand le forgeron peut venir : la commande faite, c'est lui le prochain à se présenter. */
 export function direForgeron(etat: EtatJeu): string {
   if (etat.simulation?.personnes.some((p) => p.statut === 'libre' && p.metiers.forgeron !== undefined)) return 'C’est commandé. Un forgeron est là : engage-le.';
@@ -158,7 +158,7 @@ export function ficheMetiers(etat: EtatJeu, id: string | null, tous = false): Fi
   const [prets, attendent] = [v.metiers.filter((x) => !x.grise), v.metiers.filter((x) => x.grise)];
   const premiers = prets.filter((x) => x.utile || connu(x));
   // Utile, puis nouveau, puis ceux d'avant.
-  const rang = (x: Metier): number => (premiers.includes(x) ? 0 : x.dit ? 1 : 2);
+  const rang = (x: Metier): number => (premiers.includes(x) ? 0 : x.chiffre ? 1 : 2);
   return {
     titre: p ? 'Quel métier ?' : tous ? 'Tous les métiers' : 'Métiers utiles', details: null, sansPause: true, infos: [{ texte: p ? (f ? 'Elle repart débutante' : 'Il repart débutant') : tous ? 'En gris : plus tard' : premiers.length ? 'Pour ton domaine' : 'Rien ne manque' }],
     lignes: [

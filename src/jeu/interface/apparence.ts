@@ -1,3 +1,5 @@
+import { bouton, h, presser } from './dom';
+import { icone } from './icones';
 import { CLE_MOMENT, type Moment, retenirMoment } from '../../catalogue/moment';
 
 /**
@@ -31,3 +33,17 @@ export const momentHorsJeu = (): Moment => {
   const a = apparence();
   return a !== 'heure' ? a : matchMedia('(prefers-color-scheme: dark)').matches ? 'nuit' : 'jour';
 };
+
+/** Clair, Sombre, Selon l'heure : les trois boutons du Menu, dans un pays comme en Atelier. */
+export function choixApparence(): { element: HTMLElement; rafraichir(): void } {
+  const boutons = ([['jour', 'soleil', 'Clair'], ['nuit', 'lune', 'Sombre'], ['heure', 'heure', 'Selon l’heure']] as const).map(([a, ic, nom]) => {
+    const b = bouton('', () => { choisirApparence(a); rafraichir(); }, icone(ic), h('span', '', nom));
+    if (a === 'heure') b.setAttribute('aria-label', 'Selon l’heure du jeu');
+    return { a, b };
+  });
+  const rafraichir = (): void => boutons.forEach(({ a, b }) => presser(b, a === apparence()));
+  const element = h('div', 'segments apparence', ...boutons.map((x) => x.b));
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', 'Apparence des boutons et des pages');
+  return { element, rafraichir };
+}
