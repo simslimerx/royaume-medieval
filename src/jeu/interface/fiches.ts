@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, direLeVin, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
 } from './lectures';
@@ -581,7 +581,9 @@ function ficheBattant(etat: EtatJeu, id: string): Fiche | null {
 function ficheChose(etat: EtatJeu, c: Extract<CibleAgir, { chose: unknown }>['chose'], { ici }: Touche): Fiche | null {
   const titre = c.genre === 'exterieur' ? nomExterieur(etat, c.exterieurId) : c.genre === 'trace' ? ficheExterieur(etat.traces.find((t) => t.id === c.traceId)?.type ?? '')?.nom : 'Mur';
   const reparer = c.genre === 'maison' ? [] : lignesReparation(etat, c.genre === 'trace' ? { traceId: c.traceId } : { exterieurId: c.exterieurId });
-  return titre ? { titre, lignes: ici ? [...reparer, ...(c.genre === 'trace' ? closAupres(etat, ici) : []), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
+  const rang = c.genre === 'trace' ? lireRang(etat, c.traceId) : null;
+  const vigne = rang?.travail && c.genre === 'trace' ? [proposer(etat, { id: 'vigne', nom: `${TRAVAIL_CHAMP[rang.travail]![0]} ce rang`, bouton: TRAVAIL_CHAMP[rang.travail]![0], detail: TRAVAIL_CHAMP[rang.travail]![1] }, { genre: 'cueillir', exterieurId: c.traceId }, `f:${c.traceId}`)] : [];
+  return titre ? { titre, ...(rang && { infos: [{ texte: rang.dit }] }), lignes: ici ? [...vigne, ...reparer, ...(c.genre === 'trace' ? closAupres(etat, ici) : []), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
 }
 function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null {
   if ('gibierId' in cible) return ficheGibier(etat, cible.gibierId);

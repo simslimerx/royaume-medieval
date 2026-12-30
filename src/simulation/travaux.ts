@@ -27,6 +27,7 @@ import type { Contenu, Chantier, IdCulture, Parcelle, Consigne, GenreTravail, Pe
 import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
+import { avancerRang, travailDuRang } from './treilles';
 import { estVivace } from './vigne';
 import { EAU } from './donnees/eau';
 import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
@@ -611,7 +612,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
       return t ? dUneTache(m, t) : null;
     }
     case 'p': return dUneParcelle(m, id);
-    case 'f': return dUnFruitier(m, id);
+    case 'f': return dUnFruitier(m, id) ?? travailDuRang(m, id);
     case 's': return semailles(m, id);
     case 'c': return dUnChantier(m, id);
     case 'a': return apport(m, id);
@@ -964,6 +965,9 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
     if (t.genre === 'recolter' || t.genre === 'vendanger') moissonner(m, p, (Math.min(fait, t.heures) - p.fait) / t.heures);
     if (fini) acheverParcelle(m, p, t.genre as 'becher');
     else remplacer(m.sim.parcelles, { ...p, fait });
+  } else if (t.genre === 'vendanger' || t.genre === 'tailler_vigne') {
+    const q = avancerRang(m, t, Math.min(fait, t.heures), fini);
+    if (q > 0) recolter(m, 'raisin', q, t.x, t.y);
   } else {
     const f = m.sim.fruitiers.find((x) => x.id === id)!;
     remplacer(m.sim.fruitiers, fini ? { ...f, fait: 0, cueilli: m.climat.annee } : { ...f, fait });

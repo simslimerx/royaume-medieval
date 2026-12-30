@@ -7,7 +7,7 @@ export const VIN = {
   /** Millésimes dont on se souvient, au plus ; les deux plus vieux se mêlent ensuite. */
   millesimes: 24,
 
-  /** Un verre au repas, pour qui en a un tonneau à cette distance (m) : une fois tous les tant de jours, selon le rang de la maison (1 à 6). Un ouvrier en boit comme on boit un rang plus bas. */
+  /** Un verre au repas, pour qui en a un tonneau à cette distance (m) : une fois tous les tant de jours, selon l'aisance de la maison (1 à 6 : autant l'avoir que le rang). Un ouvrier en boit comme on boit un cran plus bas. */
   portee: 40,
   tousLes: [6, 4, 3, 2, 1, 1],
   ouvrier: 8,
@@ -17,8 +17,8 @@ export const VIN = {
   entrain: 0.03,
   meilleur: 0.5,
 
-  /** En manquer : à partir de ce rang, seulement qui en avait l'habitude, après tant de verres manqués et tant de jours au moins. Un peu d'entrain en moins chaque jour, jamais sous `plancher`. */
-  manque: { rang: 4, verres: 3, jours: 4, entrain: 0.02, plancher: 0.5 },
+  /** En manquer : à partir de cette aisance, seulement qui en avait l'habitude, après tant de verres manqués et tant de jours au moins. Un peu d'entrain en moins chaque jour, jamais sous `plancher`. */
+  manque: { aisance: 4, verres: 3, jours: 4, entrain: 0.02, plancher: 0.5 },
   /** Tant de jours sans vin, et l'on n'y pense plus. */
   oubli: 48,
 

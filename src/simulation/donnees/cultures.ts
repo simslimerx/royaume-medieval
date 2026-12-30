@@ -110,6 +110,8 @@ export const VIGNE = {
   tailleAuPrintemps: 4,
   /** Pas taillée, elle ne donne que cette part. Elle n'en meurt jamais. */
   sansTaille: 0.6,
+  /** Rangs du jardin : qui n'a rien d'autre à faire y va jusqu'à cette distance (m). */
+  auRepos: 60,
 };
 /** Les métiers sans lesquels une culture ne sert à rien. */
 /** Bottes de lin à filer moissonnées à la place d'un coupon, quand on a un métier à tisser : un tiers de toile en plus, une fois tissées par un tisserand. */

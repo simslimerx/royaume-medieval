@@ -20,6 +20,7 @@ import { CLOTURES_BASSES } from './donnees/travaux';
 import { caseLibre, caseVisible, coince, coutEn, grilleDe, peutEtreRelie } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer, ajouterA, mettre } from './monde';
 import { poserASol } from './stocks';
+import { planterRang } from './treilles';
 import { type Morceau, SUFFIXE_MURS, type Voulu, entier, familleDe, manquants, memePlace, morceau, mursVoulus, ouvrageDe, partDe, plagesCouvertes, plagesNues, pontVoulu, traceVoulue, voulusDe } from './troncons';
 
 /**
@@ -424,6 +425,7 @@ function situer(m: Monde, id: string, genre: 'mur' | 'trace' | 'pont' | 'sol'): 
   const l = resteAFaire(m.etat, c ?? { id, genre, x: 0, y: 0 });
   if (!l?.length) {
     if (c) fermerChantier(m, c);
+    if (c && l && genre === 'trace') planterRang(m, id);
     return;
   }
   if (!c) ajouterA(m.sim.chantiers, { ...nouveauChantier(id, genre, 'ouvrage', depot(m, genre, l, id)), type: l[0]!.cle });

@@ -1,16 +1,17 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { quantiteEnClair } from '../economie';
-import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { annees } from './ages';
 import type { Alerte } from './alertes';
+import { avoirDe } from './avoir';
 import { estFait } from './bati';
 import type { Personne, Simulation, Stock } from './contrat';
 import { maisonDe } from './cuisine';
 import { CUISINE } from './donnees/besoins';
 import { LIEUX_DU_VIN, VIN } from './donnees/vin';
 import { meublesActifs } from './effets';
-import { MINUTES_JOUR, type Monde, RIEN, mettre, noter, quantite } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, mettre, noter, quantite, vue } from './monde';
+import { niveauPour, rangDuNiveau } from './richesse';
 import { conteneursDe, enTout, prendre } from './stocks';
 import type { EtatVin, Millesime } from './vin-etat';
 
@@ -26,8 +27,8 @@ const JOUR = MINUTES_JOUR;
 const ecrire = (m: Monde, v: Partial<EtatVin>): void => void (m.sim.vin = { ...m.sim.vin!, ...v });
 /** Le premier vin du pays. Sans effet s'il y en a déjà eu. Celui que gardait une ancienne partie compte de ce jour. */
 export const ouvrirVin = (m: Monde): void => { m.sim.vin ??= { depuis: m.sim.pas, millesimes: [], verres: {} }; };
-/** Ce pays s'est-il mis au vin : une vigne, un pressoir, ou du vin déjà bu ? Le marchand le sait. */
-export const seMetAuVin = (m: Pick<Monde, 'sim' | 'etat'>): boolean => !!m.sim.vin || m.sim.parcelles.some((p) => p.culture === 'vigne') || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id));
+/** Ce pays s'est-il mis au vin : une vigne (un champ, ou des rangs du jardin que l'on a vendangés), un pressoir, ou du vin déjà bu ? Le marchand le sait. */
+export const seMetAuVin = (m: Pick<Monde, 'sim' | 'etat'>): boolean => !!m.sim.vin || m.sim.parcelles.some((p) => p.culture === 'vigne') || !!m.sim.treilles?.some((x) => x.vendangee !== undefined) || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id));
 
 // ───────────── Au tonneau ─────────────
 
@@ -79,8 +80,11 @@ export function vendreVin(m: Monde, q: number): void {
 // ───────────── À table ─────────────
 
 const maison = (p: Personne): boolean => p.statut === 'joueur' || !!p.parente;
+/** De 1 à 6 : autant ce que l'on possède que le rang que l'on tient. Un noble ruiné boit moins, un homme riche sans titre boit davantage. */
+export const aisanceDe = (m: Sim): number => m.sim.vin?.aisance ?? m.sim.richesse?.rang ?? 1;
+const revoirAisance = (m: Monde): void => { const a = Math.round(((m.sim.richesse?.rang ?? 1) + rangDuNiveau(niveauPour(avoirDe(vue(m)).total))) / 2); if (a !== m.sim.vin!.aisance) ecrire(m, { aisance: a }); };
 /** Un verre tous les combien de jours : plus la maison est riche, plus on en boit. */
-export const joursEntreVerres = (m: Sim, p: Personne): number => { const r = (m.sim.richesse?.rang ?? 1) - 1; return maison(p) ? VIN.tousLes[r]! : (VIN.tousLes[r - 1] ?? VIN.ouvrier); };
+export const joursEntreVerres = (m: Sim, p: Personne): number => { const r = aisanceDe(m) - 1; return maison(p) ? VIN.tousLes[r]! : (VIN.tousLes[r - 1] ?? VIN.ouvrier); };
 const enAge = (m: Sim, p: Personne): boolean => p.vie?.ne === undefined || annees(p.vie.ne, m.sim.pas) >= VIN.age;
 /** Le tonneau le plus proche où il en reste un verre. */
 function tonneauPres(m: Monde, p: Vec & { etage?: number | undefined }): Stock | undefined {
@@ -88,8 +92,8 @@ function tonneauPres(m: Monde, p: Vec & { etage?: number | undefined }): Stock |
   const d = (s: Stock): number => Math.hypot(s.x - p.x, s.y - p.y);
   return m.sim.stocks.filter((s) => s.genre !== 'foyer' && s.etage === undefined && quantite(s.contenu, 'vin') >= CUISINE.verre - 1e-6 && d(s) <= VIN.portee).sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1))[0];
 }
-/** Il a bu un verre : on le retient, et l'on compte ceux qu'il boit sans eau, là où la soif se compte. */
-const compterVerre = (m: Monde, id: string): void => ecrire(m, { verres: { ...m.sim.vin!.verres, [id]: { pas: m.sim.pas, ...(m.sim.soif && { sec: (m.sim.vin!.verres[id]?.sec ?? 0) + 1 }) } } });
+/** Un verre bu faute d'eau : on le retient, et l'on compte ceux qui se suivent sans une gorgée d'eau. */
+const compterVerre = (m: Monde, id: string): void => ecrire(m, { verres: { ...m.sim.vin!.verres, [id]: { pas: m.sim.pas, sec: (m.sim.vin!.verres[id]?.sec ?? 0) + 1 } } });
 /** Ce que vaut le verre que l'on tire maintenant : du plus jeune vin. */
 const entrainDuVerre = (m: Sim): number => VIN.entrain * (1 + VIN.meilleur * (qualiteDe(m.sim.vin!.millesimes.at(-1)?.age ?? 0) - 1));
 const moinsSoif = (p: Personne): Personne => (p.besoins.soif === undefined ? p : { ...p, besoins: { ...p.besoins, soif: Math.max(0, p.besoins.soif - VIN.soif) } });
@@ -106,7 +110,8 @@ export function vinATable(m: Monde, p: Personne): Personne {
   const plus = entrainDuVerre(m) + (meublesActifs(m.etat, 'entrain_boisson', p, maisonDe(m, p)).find((f) => `k:${f.id}` === s.id || f.id === s.objetId)?.valeur ?? 0);
   prendre(m, s, 'vin', CUISINE.verre);
   noter(m, 'mange', 'vin', CUISINE.verre);
-  compterVerre(m, p.id);
+  // De l'eau l'attend peut-être à côté : seul un verre tiré faute d'eau compte pour la tête lourde.
+  ecrire(m, { verres: { ...m.sim.vin!.verres, [p.id]: { ...m.sim.vin!.verres[p.id], pas: m.sim.pas } } });
   return { ...moinsSoif(p), moral: Math.min(1, p.moral + plus) };
 }
 /** Faute d'eau, il en a tiré un verre au tonneau (`soif.ts`) : sa soif n'est apaisée qu'en partie. */
@@ -121,7 +126,7 @@ export const ardeurAuVin = (sim: Pick<Simulation, 'vin'>, id: string): number =>
 /** Depuis combien de jours il lui manque ; 0 : il n'en réclame pas. */
 function manqueA(m: Monde, p: Personne): number {
   const x = m.sim.vin?.verres[p.id];
-  if (!x || !maison(p) || (m.sim.richesse?.rang ?? 1) < VIN.manque.rang) return 0;
+  if (!x || !maison(p) || aisanceDe(m) < VIN.manque.aisance) return 0;
   const jours = (m.sim.pas - x.pas) / JOUR;
   return jours > Math.max(VIN.manque.jours, VIN.manque.verres * joursEntreVerres(m, p)) && jours <= VIN.oubli ? jours : 0;
 }
@@ -152,6 +157,7 @@ export function tenirVin(m: Monde): void {
   const garde = m.sim.stocks.reduce((s, x) => s + quantite(x.contenu, 'vin') * gardeDuVin(m, x), 0);
   if (tout > RIEN && garde > RIEN) { const plus = garde / tout / (24 * JOURS_ANNEE); ecrire(m, { millesimes: millesimes.map((x) => ({ ...x, age: x.age + plus })) }); }
   if (Math.floor(m.heure) !== SOIR) return;
+  revoirAisance(m);
   m.sim.personnes.forEach((p, i) => {
     if (manqueA(m, p) && p.moral > VIN.manque.plancher) mettre(m.sim.personnes, i, { ...p, moral: Math.max(VIN.manque.plancher, p.moral - VIN.manque.entrain) });
   });
@@ -199,5 +205,3 @@ export function vueVin(m: Monde): VueVin | null {
     millesimes: v.millesimes.map((x) => ({ an: x.an, quantite: x.quantite, age: x.age, qualite: qualiteDe(x.age), dit: `${quantiteEnClair('vin', Math.max(1, Math.round(x.quantite)))}, ${enAns(x.age)} de garde` })),
   };
 }
-/** Lu par l'état seul : ce que vaut le vin du joueur (`avoir.ts`). */
-export const qualiteDuVinDe = (etat: EtatJeu): number => qualiteDuVin(etat.simulation?.vin);

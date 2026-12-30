@@ -27,6 +27,7 @@ import type { EtatSentiers } from './sentiers-etat';
 import type { Entrepot } from './entrepots-etat';
 import type { EtatMeteo } from './meteo-etat';
 import type { EtatRoles } from './roles-etat';
+import type { Treille } from './treilles-etat';
 import type { EtatVin } from './vin-etat';
 
 /**
@@ -911,6 +912,8 @@ export interface Simulation {
   entrepots?: readonly Entrepot[] | undefined;
   /** Le vin à table (`vin-etat.ts`). ABSENT tant qu'on n'en a ni pressé ni acheté : personne n'en réclame, et la partie est la même qu'avant. */
   vin?: EtatVin;
+  /** Les rangs de vigne du jardin où l'on a mis la main (`treilles-etat.ts`). Absent : aucun. */
+  treilles?: readonly Treille[];
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;
   /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */

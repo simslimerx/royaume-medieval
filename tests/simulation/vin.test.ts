@@ -18,7 +18,10 @@ import { VIN, VIN_FAMILLES } from '../../src/simulation/donnees/vin';
 import { type Alentours, causesBonheur, versOuVa } from '../../src/simulation/familles-compte';
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
 import { lireSimulation } from '../../src/simulation/sauvegarde';
-import { ardeurAuVin, eauBue, joursEntreVerres, ouvrirVin, qualiteDe, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
+import { avoirDe } from '../../src/simulation/avoir';
+import { tousLesTravaux } from '../../src/simulation/travaux';
+import { planterRang, rangAuRepos } from '../../src/simulation/treilles';
+import { ardeurAuVin, eauBue, joursEntreVerres, ouvrirVin, qualiteDe, seMetAuVin, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
 import { aTailler, campagne } from '../../src/simulation/vigne';
 import { brancher, ok, pret, rect } from './joueur';
 import { type Ferme, auJour, avecSim, donner, engager, ferme, nourrir, remplir } from './ferme';
@@ -197,6 +200,71 @@ describe('au tonneau', () => {
   });
 });
 
+describe('l’avoir', () => {
+  it('le vin y compte à son prix ordinaire : le laisser vieillir ne fait pas monter de niveau, le vendre si', () => {
+    const { e } = cave(40);
+    const vieux = avecSim(e, { vin: { ...e.simulation!.vin!, millesimes: [{ an: 0, quantite: 40, age: 10 }] } });
+    expect(avoirDe(vieux).total).toBe(avoirDe(e).total);
+  });
+});
+
+describe('les rangs de vigne du jardin', () => {
+  const rang = (): { e: EtatJeu; id: string; f: Ferme } => {
+    const { f, e: e0 } = lieu();
+    const e = pret(ok(M.creerTraceObjet(e0, { type: 'rang_vigne', points: [{ x: f.o.x + 4, y: f.o.y + 6 }, { x: f.o.x + 14, y: f.o.y + 6 }] })).etat);
+    return { e, id: e.traces.at(-1)!.id, f };
+  };
+  it('déjà là, ils donnent dès l’automne ; ni besoin de vin, ni vin chez le marchand, et rien ne s’écrit avant qu’on y mette la main', () => {
+    const { e, id } = rang();
+    expect(S.lireRang(e, id)).toMatchObject({ travail: 'tailler_vigne' });
+    expect(e.simulation!.treilles).toBeUndefined();
+    expect(e.simulation!.vin).toBeUndefined();
+    expect(seMetAuVin(ouvrir(e))).toBe(false);
+    expect(S.lireRang(auJour(e, 30), id)).toMatchObject({ travail: 'vendanger' });
+    // Dix mètres, 0,4 panier par mètre, pas taillés.
+    expect(S.lireRang(auJour(e, 30), id)!.paniers).toBeCloseTo(10 * 0.4 * VIGNE.sansTaille, 1);
+    expect(S.lireRang(e, 'inconnu')).toBeNull();
+  });
+  it('sur ordre : taillés puis vendangés, tout leur raisin, une fois l’an ; les comptes sont bons', () => {
+    const { e: e0, id } = rang();
+    let e = ok(S.ordonner(e0, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id })).etat;
+    e = S.avancer(e, 24);
+    verifierComptes(e);
+    expect(e.simulation!.treilles).toEqual([{ id, taillee: 0 }]);
+    e = auJour(e, 30);
+    e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id })).etat;
+    e = S.avancer(e, 24);
+    verifierComptes(e);
+    expect(recolte(e, 'raisin')).toBeCloseTo(4, 1);
+    expect(S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id }).ok).toBe(false);
+    expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0 });
+    expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.treilles).toEqual(e.simulation!.treilles);
+  });
+  it('ils ne sont dans aucune liste de travail ; seul qui n’a plus rien d’autre à faire y va', () => {
+    const { e, id } = rang();
+    const m = ouvrir(auJour(e, 30));
+    expect(tousLesTravaux(m).some((t) => t.cle === `f:${id}`)).toBe(false);
+    expect(rangAuRepos(m, { ...moi(m), autonome: false })).toBeNull();
+    const la = m.etat.traces.find((t) => t.id === id)!.trace[0]!;
+    expect(rangAuRepos(m, { ...moi(m), x: la.x, y: la.y, autonome: true })?.cle).toBe(`f:${id}`);
+  });
+  it('tout neuf, il attend un hiver', () => {
+    const { e, id } = rang();
+    const m = ouvrir(e);
+    planterRang(m, id);
+    expect(S.lireRang(fermer(m), id)).toMatchObject({ travail: null, paniers: 0 });
+    expect(S.lireRang(auJour(fermer(m), JOURS_ANNEE + 1), id)).toMatchObject({ travail: 'tailler_vigne' });
+    expect(S.lireRang(auJour(fermer(m), JOURS_ANNEE - 5), id)!.travail).toBe('tailler_vigne');
+  });
+  it('sa fiche le dit, et propose de tailler ou de vendanger', () => {
+    const { e, id } = rang();
+    const t = e.traces.find((x) => x.id === id)!;
+    const fiche = JSON.stringify(ficheDe(auJour(e, 30), { chose: { genre: 'trace', traceId: id } } as never, { ici: t.trace[0]! } as never));
+    expect(fiche).toMatch(/Raisin mûr : environ 2 paniers/);
+    expect(fiche).toMatch(/Vendanger ce rang/);
+  });
+});
+
 describe('à table', () => {
   const aCote = (m: Monde): Personne => { const s = m.sim.stocks.find((x) => x.contenu.vin)!; return { ...moi(m), x: s.x, y: s.y, moral: 0.6 }; };
   it('un verre à son jour, un vingtième de tonnelet, un peu d’entrain ; pas un second le même jour, ni avant quinze ans', () => {
@@ -228,10 +296,11 @@ describe('à table', () => {
       for (let j = 0; j < jours; j++) { tenirVin(m); m.sim.pas += 1440; }
       return { moral: moi(m).moral, alerte: S.alertes(fermer(m)).some((y) => y.id === 'vin_manque') };
     };
-    expect(cas(4, true, 1).moral).toBeCloseTo(0.58, 6);
-    expect(cas(4, true, 1).alerte).toBe(true);
-    expect(cas(3, true, 5).moral).toBe(0.6);
-    expect(cas(4, false, 5).moral).toBe(0.6);
+    // Autant l'avoir que le rang : au plus haut rang mais pauvre, on est au quatrième cran ; un rang plus bas, on n'y est plus.
+    expect(cas(6, true, 1).moral).toBeCloseTo(0.58, 6);
+    expect(cas(6, true, 1).alerte).toBe(true);
+    expect(cas(5, true, 5).moral).toBe(0.6);
+    expect(cas(6, false, 5).moral).toBe(0.6);
     expect(cas(6, true, 30).moral).toBeCloseTo(VIN.manque.plancher, 6);
     expect(cas(6, true, 60).alerte).toBe(false);
   });
@@ -258,11 +327,18 @@ describe('faute d’eau', () => {
     eauBue(m, p.id);
     expect(ardeurAuVin(m.sim, p.id)).toBe(1);
   });
-  it('là où la soif ne se compte pas, on n’a jamais la tête lourde', () => {
+  it('un verre à table ne compte jamais pour la tête lourde : elle ne vient qu’à qui n’a pas d’eau', () => {
     const { m } = cave(5);
-    delete (m.sim as { soif?: unknown }).soif;
-    for (let i = 0; i < 6; i++) vinFauteDEau(m, moi(m));
+    const s = m.sim.stocks.find((x) => x.contenu.vin)!;
+    const p = { ...moi(m), x: s.x, y: s.y };
+    for (let i = 0; i < 6; i++) { m.sim.pas += 8 * 1440; vinATable(m, p); }
+    expect(m.sim.bilan.mange.vin).toBeCloseTo(0.3, 6);
     expect(ardeurAuVin(m.sim, S.ID_JOUEUR)).toBe(1);
+  });
+  it('une partie entière, du vin plein la cave et de l’eau à côté : personne n’a jamais la tête lourde', () => {
+    let e = ok(S.activerSoif(cave(20).e)).etat;
+    e = avecSim(e, { soif: { ...e.simulation!.soif!, depuis: -1e6 } as never });
+    for (let i = 0; i < 24; i++) { e = S.avancer(e, 12); for (const p of e.simulation!.personnes) expect(ardeurAuVin(e.simulation!, p.id)).toBe(1); }
   });
 });
 
