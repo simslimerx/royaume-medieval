@@ -13,7 +13,7 @@ import { POULAILLER, RUCHES } from '../../../simulation/donnees/elevage';
 import { ATELIERS, type IdAtelier, RECETTES_FOUR, type RecetteFour } from '../../../simulation/donnees/fours';
 import { FORGE, MEULE_AFFUTER, REPARER_OUTIL } from '../../../simulation/donnees/outils';
 import { FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, lieuDuType } from '../../../simulation/donnees/rangement';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
 import { LIT_POUR_DEUX } from '../../../simulation/donnees/lignee';
 import { EPOUVANTAIL } from '../../../simulation/donnees/travaux';
 import { accepteIci, capaciteDe, minerauxRanges } from '../../../simulation/stocks';
@@ -150,7 +150,6 @@ function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
     ...(bain ? [`Tous les ${BAIN.tous} jours, le soir, on s’y lave de soi-même : ${signe(bain.entrain)} d’entrain, et l’on tient ${pourCent(bain.sain - 1)} plus longtemps au froid avant un rhume.`, `Il faut de l’eau à moins de ${BAIN.eau} m, et une demi-bûche au feu de la maison. Froid, il fait moitié moins de bien, et l’hiver on s’en passe.`] : []),
     ...(f.categorie === 'bureau' ? [`Qui dort dans cette maison apprend son métier ${pourCent(ETUDE.base + ETUDE.parNiveau * (f.niveau - 1))} plus vite. Les enfants y étudient aussi.`] : []),
     ...(musique ? [`Chaque soir à ${VEILLEE.heure} h : ${signe(musique)} d’entrain pour ceux qui dorment dans cette maison.`] : []),
-    ...((SAISIE.coffres as readonly string[]).includes(type) ? ['Si tu ne rends pas un prêt, le prêteur ne prend rien de ce qui est dedans.'] : []),
     ...(tresor ? [`Si tu ne rends pas un prêt à temps, le prêteur n’y touche pas. ${tresor.abri ? `En tout, ${nombre(tresor.abri)} pièces sont à l’abri chez toi.` : 'Ce que tu as en plus peut être saisi.'}`] : f.capacite && 'or' in f.capacite ? ['Si tu ne rends pas un prêt à temps, le prêteur n’y touche pas. Ce que tu as en plus peut être saisi.'] : []),
     ...(f.usage ? [`${f.usage.postes > 1 ? `${f.usage.postes} personnes de plus peuvent` : 'Une personne de plus peut'} aider à cuisiner, à ${CUISINIER.plan} m au plus du feu, quand elles n’ont rien d’autre à faire.`.replace('quand elles n’ont', f.usage.postes > 1 ? 'quand elles n’ont' : 'quand elle n’a')] : []),
     ...((SEL.types as readonly string[]).includes(type) ? [`Demande du sel : un sac par an garde ${nombre(Math.round(1 / (SEL.parJour * AN)))} quartiers de viande. Sans sel, elle s’y garde bien moins.`] : []),

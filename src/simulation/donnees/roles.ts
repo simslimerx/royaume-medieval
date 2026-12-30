@@ -62,9 +62,3 @@ export const SEL = { types: ['saloir', 'tonneau'], quoi: ['viande', 'poisson'], 
 
 /** Un manteau de fourrure : ce qu'il coûte, jours qu'il tient, et part du froid qu'il arrête. */
 export const MANTEAU = { fourrures: 2, jours: 96, froid: 0.2 } as const;
-
-/** Un prêteur qui n'a pas tout retrouvé se sert dans les marchandises, sauf dans un coffre. Jamais de quoi vivre ni de quoi travailler. */
-export const SAISIE = {
-  coffres: ['coffre'],
-  jamais: ['bois', 'outils', 'graines_plants', 'fourrage', 'paille', 'lin', 'sel', 'suif', 'pierre', 'argile', 'sable', 'planches'],
-} as const;

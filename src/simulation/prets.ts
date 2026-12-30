@@ -21,8 +21,7 @@ import { oterMeuble, valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, type Monde, entrees, memoire, mettre, noter, nouvelId, parEtat } from './monde';
 import { entend } from './ordres';
 import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, detteTotale } from './prets-etat';
-import { piecesALAbri, saisissable } from './roles';
-import { estNourriture, prendre } from './stocks';
+import { piecesALAbri } from './roles';
 import { type ResultatTache, commander } from './taches';
 
 /**
@@ -219,29 +218,12 @@ function saisir(m: Monde, p: Pret): void {
     pris.push(decrire(m, x.g));
     if (prendreLeGage(m, x.g)) du -= x.valeur;
   }
-  // La garantie n'y suffit pas : il se sert dans les marchandises, sauf au coffre. Seulement pour un prêt demandé depuis que cette règle existe.
-  if (du > 0 && m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis) du = prendreDesMarchandises(m, du, pris);
   const e = etat(m);
   const rendu = Math.max(0, Math.floor(-du));
   m.sim.pieces += rendu;
   ecrire(m, { liste: e.liste.filter((x) => x.id !== p.id), livre: { ...e.livre, recu: e.livre.recu + rendu }, rancunes: { ...e.rancunes, [p.preteur]: m.sim.pas + PRET.rancune * MINUTES_JOUR }, dit: { pas: m.sim.pas, quoi: `Ta dette n’est pas rendue : ${PRETEURS[p.preteur].nom.toLowerCase()} a pris ta garantie, ${liste(pris)}${rendu ? `, et te rend ${enPieces(rendu)}` : ''}.`, grave: true } });
   const v = m.sim.familles?.village;
   if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, reputation: Math.max(0, v.reputation + REPUTATION_EVENEMENTS.dette), journal: [...v.journal, { pas: m.sim.pas, quoi: 'saisie' as const, reputation: REPUTATION_EVENEMENTS.dette }].slice(-12) } };
-}
-/** Les marchandises les plus chères d'abord, par unités entières. Rend ce qui reste dû ; jamais de quoi vivre ni de quoi travailler. */
-function prendreDesMarchandises(m: Monde, du: number, pris: string[]): number {
-  const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
-  const compte = new Map<IdRessource, number>();
-  for (const x of l.sort((a, b) => b.prix - a.prix || (a.s.id < b.s.id ? -1 : 1))) {
-    if (du <= 0) break;
-    const n = Math.min(x.q, Math.ceil(du / x.prix));
-    prendre(m, m.sim.stocks.find((s) => s.id === x.s.id)!, x.r, n);
-    noter(m, 'vendu', x.r, n);
-    compte.set(x.r, (compte.get(x.r) ?? 0) + n);
-    du -= n * x.prix;
-  }
-  pris.push(...[...compte].map(([r, n]) => quantiteEnClair(r, n)));
-  return Math.max(0, du);
 }
 function valeurDuGage(m: Monde, g: Gage): number {
   if (g.genre === 'terre') return prixTerre(m.etat, g.rect);

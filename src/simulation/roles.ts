@@ -7,7 +7,7 @@ import { estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
 import { OU_TROUVER } from './donnees/chantiers';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, MANTEAU, REPIT_ROLES, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, MANTEAU, REPIT_ROLES, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
@@ -207,16 +207,10 @@ export function sortirDuBain(m: Monde, p: Personne): Personne {
 /** Ce que l'on apprend en plus chez soi, avec un bureau ou un pupitre. */
 export const etudeDe = (m: Pick<Monde, 'etat' | 'sim'>, p: Pick<Personne, 'lit' | 'x' | 'y'>): number => { if (!m.sim.roles) return 0; const { etude } = posesDe(m.etat); return etude.size ? etude.get(chezElle(m, p) ?? '') ?? 0 : 0; };
 
-// ───────────── L'argent et les marchandises ─────────────
+// ───────────── L'argent ─────────────
 
 /** Pièces que les cachettes et les coffres-forts gardent à l'abri. */
 export const piecesALAbri = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? posesDe(m.etat).abri : 0);
-/** Un prêteur peut-il prendre cela, là ? Ni ce qui est au coffre, ni de quoi vivre ou travailler. */
-export function saisissable(m: Pick<Monde, 'etat'>, s: Stock, r: IdRessource, nourrit: boolean): boolean {
-  if (nourrit || (SAISIE.jamais as readonly string[]).includes(r) || s.genre === 'foyer' || s.baluchon || s.charrette) return false;
-  const type = conteneursDe(m.etat).get(s.id)?.type;
-  return !(SAISIE.coffres as readonly string[]).includes(type ?? '');
-}
 
 // ───────────── La beauté ─────────────
 

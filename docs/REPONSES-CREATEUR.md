@@ -604,8 +604,8 @@ Choix faits en construisant, à confirmer. Tout est modeste, rien n'est obligato
 - **Table et sièges** : manger assis à table donne 1 à 2 % d’entrain par repas. Le siège doit toucher la table, et le tout être à moins de six mètres du feu. Une table de huit convives rend les noces plus gaies.
 - **Bain** : un le soir, tous les six jours, s'il y a de l'eau à moins de 40 mètres ; une demi-bûche s'il est chauffé. On résiste une fois et demie plus longtemps au froid avant d'attraper un rhume, pendant huit jours. Un seau ou une bassine font un peu moins.
 - **Bureau, pupitre** : on apprend un métier de 7 à 16 % plus vite ; un enfant qui a grandi près d'un bureau en sait un peu plus.
-- **Coffre** : ses étoffes et ses objets précieux ne peuvent pas être saisis.
-- **Dettes** : pour que le coffre et les cachettes servent, un prêteur qui n'est pas remboursé par la bourse et la garantie prend maintenant aussi des marchandises. Jamais de vivres, d'outils, de bois ni de graines ; et seulement pour un prêt demandé après cette mise à jour. Avant, ce reste était oublié.
+- **Coffre** : range les étoffes et les objets précieux.
+- **Dettes** (réponse du créateur, 30 décembre) : « Retirer cette saisie ». Un prêteur ne prend que la bourse et la garantie, jamais de marchandises ; ce qui manque encore est oublié, comme avant. Le coffre n'a donc rien à protéger : il range, c'est tout.
 - **Cachettes** (pot, bourse, cassette, coffre-fort…) : chacune garde ses pièces à l'abri d'un prêteur, et elles s'additionnent.
 - **Tonneau** : bière, vin, viande et poisson salés. **Panier** : légumes, fruits, œufs, dedans ou dehors.
 - **Armoires, commode, cabinet** : étoffes, fil, laine, cuir, fourrures, cire, plumes, teinture. **Buffet, étagère** : vaisselle, pain, miel, bougies.

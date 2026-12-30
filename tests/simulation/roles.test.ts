@@ -9,7 +9,7 @@ import { BAINS, BEAUTE, BOIS_SEC, FOIN_MOUILLE, LITS, MANTEAU, TABLE, VEILLEE } 
 import { effetsDuTemps } from '../../src/simulation/meteo';
 import { ouvrir } from '../../src/simulation/monde';
 import { perteDe } from '../../src/simulation/rangement';
-import { alerteSel, boisSec, etudeDe, estimeDesMeubles, matiereTriee, mouille, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sansSel, sommeilDuLit } from '../../src/simulation/roles';
+import { alerteSel, boisSec, etudeDe, estimeDesMeubles, matiereTriee, mouille, piecesALAbri, posesDe, protegeDuFroid, saler, sansSel, sommeilDuLit } from '../../src/simulation/roles';
 import { tracerPiece } from '../modele/outils';
 import { avec, brancher, ok, pret } from './joueur';
 import { verifierComptes } from './verifier';
@@ -185,14 +185,11 @@ describe('garder', () => {
     expect(apres.simulation!.bilan.utilise.sel).toBeGreaterThan(0.15);
     verifierComptes(apres);
   });
-  it('les cachettes additionnent leurs pièces, et le coffre met à l’abri d’un prêteur', () => {
+  it('les cachettes additionnent leurs pièces, et disent ce qu’elles mettent à l’abri d’un prêteur', () => {
     const e = maison([['pot_cache', 5, 3], ['cassette', 6, 3], ['coffre', 6, 0.5]], { dans: { coffre: { tissu: 4 } } });
     const m = ouvrir(e);
     expect(piecesALAbri(m)).toBe(550);
     expect(S.lireTresor(e)).toMatchObject({ abri: 550 });
-    expect(saisissable(m, stock(e, 'coffre'), 'tissu', false)).toBe(false);
-    const sac = { ...e.simulation!.stocks.find((s) => s.baluchon)!, baluchon: undefined } as unknown as S.Stock;
-    expect([saisissable(m, sac, 'tissu', false), saisissable(m, sac, 'pain', true), saisissable(m, sac, 'outils', false)]).toEqual([true, false, false]);
   });
 });
 
