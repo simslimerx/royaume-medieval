@@ -31,15 +31,13 @@ export function choisirEffetsCiel(x: EffetsCiel): void {
   choix = x;
   try { localStorage.setItem(CLE, x); } catch { /* Il vaut au moins jusqu'à la fermeture. */ }
 }
-/** « Pluie et neige : complètes, légères, coupées ». */
-export function sectionCiel(): { element: HTMLElement; rafraichir(): void } {
+/** Complètes, Légères, Coupées : les trois boutons du Menu. */
+export function choixCiel(): { element: HTMLElement; rafraichir(): void } {
   const boutons = CHOIX.map(([x, nom]) => ({ x, b: bouton('', () => { choisirEffetsCiel(x); rafraichir(); }, nom) }));
   const rafraichir = (): void => boutons.forEach(({ x, b }) => presser(b, x === effetsCiel()));
-  const groupe = h('div', 'segments', ...boutons.map((x) => x.b));
-  groupe.setAttribute('role', 'group');
-  groupe.setAttribute('aria-label', 'Pluie et neige à l’écran');
-  const element = h('div', 'reglage-ciel', h('p', 'sous', 'Pluie et neige à l’écran. Si le jeu ralentit, choisis Légères ou Coupées : le temps change quand même.'), groupe);
-  rafraichir();
+  const element = h('div', 'segments', ...boutons.map((x) => x.b));
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', 'Pluie et neige à l’écran');
   return { element, rafraichir };
 }
 

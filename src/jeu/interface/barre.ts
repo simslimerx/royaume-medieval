@@ -105,7 +105,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
     return {
       cle: 'principale', titre: c.titre,
       actions: [
-        passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir')] : []), passer('construire', 'Construire', 'construire', false),
+        passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir' && s.tiroir !== 'menu')] : []), passer('construire', 'Construire', 'construire', false),
         ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
       ],
     };

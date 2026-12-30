@@ -87,7 +87,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     construire,
     'onglet.batir': onglet('batir'), 'onglet.meubler': onglet('meubler'), 'onglet.jardin': onglet('jardin'), 'onglet.terrain': onglet('terrain'),
     catalogue: o.catalogue,
-    menu: () => s.ouvrir(s.tiroir === 'menu' ? null : 'menu'),
+    menu: () => (s.tiroir === 'menu' ? s.quitterMenu() : s.ouvrir('menu')),
     aide: o.aide, royaume: o.royaume,
     diagnostic: o.diagnostic,
     heure: o.heure,

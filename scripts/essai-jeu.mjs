@@ -1300,7 +1300,7 @@ async function pays(vue) {
   verifier((await memoire()) === quand, 'tout revient après rechargement');
 
   // Un deuxième pays, puis de l'un à l'autre.
-  const changer = async () => { await bouton('Menu', '.outils'); await bouton('Changer de pays', '.tiroir'); await page.waitForSelector('.accueil[data-lu="oui"]'); };
+  const changer = async () => { await bouton('Menu', '.outils'); await bouton('Changer', '.tiroir'); await page.waitForSelector('.accueil[data-lu="oui"]'); };
   const noms = () => page.locator('.pays-garde b').evaluateAll((l) => l.map((b) => b.firstChild.textContent));
   await changer();
   const [premierNom] = await noms();
@@ -5156,8 +5156,18 @@ async function apparence(vue) {
     verifier(Math.abs((await t.etat()).horloge.heure - h) < 1, 'l’heure du jeu ne change pas');
     verifier((await lire(() => document.querySelector('meta[name="theme-color"]').content)) === (quel === 'nuit' ? '#0e0d16' : '#2b2118'), 'la barre du navigateur suit');
     verifier(!(await entier()).length, `tout le menu s’atteint (${await entier()})`);
-    if (!o.ordi) verifier(await lire(() => { const p = document.querySelector('.menu'); return p.scrollHeight <= p.clientHeight + 1; }), 'le menu couché tient sans défiler');
-    if (vue === 'portrait') verifier(await lire(() => { const p = document.querySelector('.tiroir .place'); return p.scrollHeight <= p.clientHeight + 1; }), 'le menu tient sans défiler');
+    // La feuille glisse au doigt, sans barre ; en portrait, la date et la croix restent en haut.
+    const place = () => lire(() => { const m = document.querySelector('.menu-pays'); const p = m.scrollHeight > m.clientHeight + 1 ? m : m.closest('.place'); return { haut: p.scrollTop, trop: p.scrollHeight - p.clientHeight, barre: getComputedStyle(p).scrollbarWidth, large: m.scrollWidth - m.clientWidth }; });
+    if (!o.ordi) {
+      const { width: l, height: h2 } = page.viewportSize();
+      await lire(() => { for (const p of document.querySelectorAll('.menu-pays, .tiroir .place')) p.scrollTop = 0; });
+      const x = vue === 'portrait' ? l / 2 : l * 0.75;
+      await t.effleurer({ x, y: h2 * 0.75 }, { x: x + 4, y: h2 * 0.5 });
+      await o.attendre(500);
+      const p = await place();
+      verifier(p.trop > 0 && p.haut > 20 && p.barre === 'none' && p.large <= 1, `la feuille glisse au doigt, sans barre (${JSON.stringify(p)})`);
+      await lire(() => { for (const q of document.querySelectorAll('.menu-pays, .tiroir .place')) q.scrollTop = 0; });
+    }
     await photo(`menu-${quel}`);
     await lire(() => window.jeu.session.ouvrir(null));
     await o.attendre(200);
@@ -5180,6 +5190,46 @@ async function apparence(vue) {
   }
   await o.recharger();
   verifier((await moment()) === 'nuit', 'le choix est retenu');
+  // Fermer : retoucher Menu, ou toucher la carte, ramène en Agir ; la croix ne change pas de mode.
+  const ou = () => lire(() => { const { session: s } = window.jeu; return `${s.outil}/${s.tiroir}/${s.roulette.ouverte}`; });
+  const enRegarder = () => lire(() => window.jeu.session.changerOutil('regarder'));
+  const { width: large, height: haute } = page.viewportSize();
+  await enRegarder();
+  await t.bouton('Menu', '.outils');
+  if (vue === 'portrait') { await page.locator('.outils button', { hasText: 'Menu' }).tap(); await o.attendre(300); verifier((await ou()) === 'agir/null/false', `retoucher Menu ramène en Agir (${await ou()})`); await enRegarder(); await t.bouton('Menu', '.outils'); }
+  await t.toucher(vue === 'portrait' ? { x: large * 0.8, y: haute * 0.27 } : { x: large * 0.2, y: haute * 0.6 });
+  verifier((await ou()) === 'agir/null/false', `toucher la carte ferme le Menu, en Agir (${await ou()})`);
+  await enRegarder();
+  await t.bouton('Menu', '.outils');
+  await (o.ordi ? page.locator('.tiroir .fermer').click() : page.locator('.tiroir .fermer').tap());
+  await o.attendre(300);
+  verifier((await ou()) === 'regarder/null/false', `la croix ferme seulement (${await ou()})`);
+  // La triche : une question la première fois, sur place ; le compte ne monte que quand elle sert.
+  await t.bouton('Menu', '.outils');
+  const dansTriche = async (sel) => { const b = page.locator(`.triche ${sel}`).first(); await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(250); };
+  const triche = () => lire(() => window.jeu.session.partie.etat.simulation.triche ?? null);
+  await dansTriche('.rangee-r');
+  await dansTriche('[data-cle="triche/allumer"]');
+  verifier((await triche()) === null && (await page.locator('.triche').getByText('Allumer la triche ?').isVisible()) && !(await page.locator('.voile').count()), 'la question se pose sur place');
+  await dansTriche('[data-cle="triche/oui"]');
+  verifier((await triche()).allumee && !(await triche()).fois, 'allumée, elle n’a pas encore servi');
+  await photo('triche');
+  const pieces = () => lire(() => window.jeu.session.partie.etat.simulation.pieces);
+  const avant = await pieces();
+  await dansTriche('.puce-triche:nth-child(4)');
+  await dansTriche('[data-cle="triche/plus-100"]');
+  await dansTriche('[data-cle="triche/donner"]');
+  verifier((await pieces()) === avant + 110 && (await triche()).fois === 1, `110 pièces, une fois (${await pieces()}, ${JSON.stringify(await triche())})`);
+  await page.locator('.champ-triche').fill('fárine');
+  await o.attendre(300);
+  verifier(/^Donner : Farine, 110$/.test(await page.locator('[data-cle="triche/donner"]').getAttribute('aria-label')), 'la recherche choisit ce qu’elle montre');
+  await page.locator('.champ-triche').fill('zzz');
+  verifier(await page.locator('[data-cle="triche/donner"]').isDisabled(), 'rien de ce nom : rien à donner');
+  await page.locator('.champ-triche').fill('');
+  await dansTriche('[data-cle="triche/eteindre"]');
+  verifier(!(await triche()).allumee && (await triche()).fois === 1 && /Éteinte/.test(await page.locator('.triche .rangee-r').innerText()), 'éteinte, la marque reste');
+  await page.locator('.champ-triche').evaluate((x) => x.blur());
+  await lire(() => window.jeu.session.ouvrir(null));
   await t.bouton('Menu', '.outils');
   await page.locator('.apparence button').last().click();
   await o.attendre(500);
