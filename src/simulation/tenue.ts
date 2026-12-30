@@ -9,13 +9,14 @@ import type { Famille } from './familles-etat';
 import { degreDe, valeurMaison } from './familles-maisons';
 import { habitDe, porterDepuisLeDebut } from './habits';
 import { MINUTES_JOUR, type Monde } from './monde';
+import { achetableAuNiveau } from './richesse';
 import { estNourriture } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
 /**
  * L'HABIT AU NIVEAU DES GENS (chapitre 6, règle du créateur). Chacun attend de toi un habit de sa catégorie. Un cran trop bas : prix moins bons et un peu moins
  * d'estime. Deux crans ou plus, chez quelqu'un d'un rang au-dessus du tien : il ne te reçoit pas, à chaque fois, et dit quoi mettre. Jamais pour des vivres, du bois
- * ou des outils, ni pour donner, aider, payer ou rendre un prêt : manquer ralentit, ne tue pas. Le marchand ambulant ne regarde pas l'habit ; le banquier reçoit
+ * ou des outils, ni avant de pouvoir coudre (`peutCoudre`), ni pour donner, aider, payer ou rendre un prêt : manquer ralentit, ne tue pas. Le marchand ambulant ne regarde pas l'habit ; le banquier reçoit
  * tout le monde. Rien ne tourne tant que `simulation.roles.tenue` est absent (`activerTenue`). Tous les nombres : `donnees/habits.ts`.
  */
 type Lu = Pick<Monde, 'sim' | 'etat'>;
@@ -61,9 +62,14 @@ const ecartDe = (m: Sim, r: Regard | null, couple: boolean): number => (r && act
 /** Part ajoutée à ce que l'on paie, ou ôtée de ce que l'on reçoit. */
 export const malusDe = (m: Sim, r: Regard | null, couple = false): number => TENUE.prix[Math.min(TENUE.prix.length - 1, ecartDe(m, r, couple))]!;
 const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!].un;
+/**
+ * Un refus a toujours un remède : personne ne refuse tant que l'on ne peut pas poser de table de couture (niveau 7). Au même niveau, le marchand apporte la laine,
+ * et l'on tanne le cuir. Le niveau tenu, sans compter l'avoir : `niveauDesChoses` n'est jamais plus bas.
+ */
+const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || achetableAuNiveau('meuble/table_couture', m.sim.richesse.niveau));
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
 export function refusDeTenue(m: Sim, r: Regard | null, couple = false): string | null {
-  if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r, couple) < TENUE.refus) return null;
+  if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r, couple) < TENUE.refus || !peutCoudre(m)) return null;
   const ilFaut = r.attend - TENUE.refus + 1;
   const mal = vus(m, couple).filter((id) => cranDe(m, id) < ilFaut);
   const autre = mal.find((id) => id !== ID_JOUEUR);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../../src/donnees/ressources';
@@ -8,11 +9,17 @@ import { peupler } from '../../src/jeu/interface/morceaux';
 import { lignesHabit } from '../../src/jeu/interface/vivres';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { HABITS, HABIT_DU_CRAN, type IdHabit, TENUE } from '../../src/simulation/donnees/habits';
+import { attendues } from '../../src/simulation/commerce';
+import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
+import { COFFRE } from '../../src/simulation/donnees/commerce';
+import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
+import { FILONS_MINE } from '../../src/simulation/donnees/montagne';
+import { achetableAuNiveau } from '../../src/simulation/richesse';
+import { HABITS, HABIT_DU_CRAN, IDS_HABITS, type IdHabit, TENUE } from '../../src/simulation/donnees/habits';
 import { ARTISANS, COURSES } from '../../src/simulation/donnees/marche';
 import { ouvrir } from '../../src/simulation/monde';
 import { rationsUnite } from '../../src/simulation/stocks';
-import { alertesTenue, regardDeFamille, seVendAToi } from '../../src/simulation/tenue';
+import { alertesTenue, leSeigneur, refusDeTenue, regardDeFamille, seVendAToi } from '../../src/simulation/tenue';
 import { avecSim, donner } from './ferme';
 import { brancher, ok, refus } from './joueur';
 import { verifierComptes } from './verifier';
@@ -136,7 +143,7 @@ describe('un cran, deux crans', () => {
 
 describe('le refus est net', () => {
   it('d’un rang au-dessus du tien, et deux crans trop bas : à chaque fois, avec ce qu’il faut mettre', () => {
-    const e = auRang(chez('potier', 4), 2);
+    const e = auRang(chez('potier', 4), 2, 7);
     for (const cran of [0, 1, 2]) for (let k = 0; k < 3; k++) expect(refus(acheter(auCran(e, cran), 'poterie'))).toBe(`Les ${familles(e)[0]!.nom} ne te reçoivent pas dans cette tenue : mets au moins un habit de gens de métier.`);
     expect(refus(acheter(vetir(e, 'habits_chauds'), 'poterie'))).toMatch(TENUE_DITE);
     for (const cran of [3, 4, 6]) ok(acheter(auCran(e, cran), 'poterie'));
@@ -148,27 +155,72 @@ describe('le refus est net', () => {
     for (const cran of [1, 2]) ok(acheter(auCran(auRang(chez('potier', cran), 1), 0), 'poterie'));
   });
   it('un meuble commandé, et le boutiquier', () => {
-    const e = auRang(ok(S.activerMobilier(chez('menuisier', 4))).etat, 1);
+    const e = auRang(ok(S.activerMobilier(chez('menuisier', 4))).etat, 2, 7);
     const m = S.lireAuVillage(auCran(e, 1))!.meubles[0]!;
     expect(m.raison).toMatch(TENUE_DITE);
     expect(refus(S.commanderMeuble(auCran(e, 1), m.type))).toMatch(TENUE_DITE);
     ok(S.commanderMeuble(auCran(e, 3), m.type));
-    const b = auRang(chez('boutiquier'), 1);
+    const b = auRang(chez('boutiquier'), 2, 7);
     expect(refus(S.acheterAuVillage(auCran(b, 1), 'boutique', 'poterie', 1))).toBe('Le boutiquier ne te reçoit pas dans cette tenue : mets au moins un habit de paysan libre.');
     ok(S.acheterAuVillage(auCran(b, 2), 'boutique', 'poterie', 1));
+  });
+  it('JAMAIS sans remède : à tout niveau où quelqu’un refuse, l’habit demandé se coud, et ses matières se trouvent', () => {
+    const e = chez('potier', 4);
+    const b = chez('boutiquier');
+    const chasse = new Set(Object.values(FICHES_GIBIER).flatMap((g) => Object.keys(g.donne)));
+    const refuses: number[] = [];
+    for (let niveau = 1; niveau <= 30; niveau++) for (const cran of [0, 1, 2, 3, 4]) {
+      const rang = Math.ceil(niveau / 5);
+      const vu = (x: EtatJeu): EtatJeu => auCran(auRang(x, rang, niveau), cran);
+      const raisons = [acheter(vu(e), 'poterie'), S.acheterAuVillage(vu(b), 'boutique', 'poterie', 1)].flatMap((r) => (r.ok ? [] : [r.raison]));
+      const seigneur = refusDeTenue(ouvrir(vu(e)), leSeigneur(ouvrir(vu(e))));
+      for (const raison of [...raisons, ...(seigneur ? [seigneur] : [])]) {
+        expect(raison).toMatch(TENUE_DITE);
+        refuses.push(niveau);
+        const habit = IDS_HABITS.find((h) => raison.endsWith(`${HABITS[h].un}.`))!;
+        expect(achetableAuNiveau('meuble/table_couture', niveau), `niveau ${niveau}`).toBe(true);
+        // Une vraie source, à ce niveau : le marchand, la chasse, un atelier que l'on peut poser, ou la mine.
+        const passages = new Set(Array.from({ length: 40 }, (_, k) => Object.keys(attendues(k * 6 + 4, niveau))).flat());
+        for (const r of Object.keys(RECETTES_FOUR[habit].materiaux)) {
+          const source = passages.has(r) || COFFRE.some(([x]) => x === r) || chasse.has(r) || (r === 'cuir' && achetableAuNiveau('meuble/cuve_tanneur', niveau) && achetableAuNiveau('dehors/cuve_tanneur', niveau)) || (r === 'or' && FILONS_MINE.some((x) => x.ressource === 'or'));
+          expect(source, `${habit} : ${r} au niveau ${niveau}`).toBe(true);
+        }
+      }
+    }
+    // Il y a bien des refus, et aucun avant le niveau 7.
+    expect(refuses.length).toBeGreaterThan(20);
+    expect(Math.min(...refuses)).toBe(7);
+    // Avant : reçu, mais 10 % plus cher.
+    const jeune = auRang(e, 2, 6);
+    expect(paye(auCran(jeune, 0), 'poterie', 100) / paye(auCran(jeune, 4), 'poterie', 100)).toBeCloseTo(1.1, 1);
+    expect(S.lireFamilles(auCran(jeune, 0))!.familles[0]!.phrase).toMatch(/10 % moins bons/);
+  });
+  it('ni dans une partie neuve, ni dans une ancienne, quand on ne peut pas coudre', () => {
+    const dossier = (f: string): string[] => Object.values((JSON.parse(readFileSync(new URL(`../interface/${f}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties);
+    const anciennes = ['parties-v3-042.json', 'parties-v4-043.json', 'parties-v4-049.json'].flatMap(dossier).map((t) => { const r = M.deserialiser(t); if (!r.ok) throw new Error(r.raison); return peupler(r.etat); });
+    const neuves = [1, 5, 9].map((graine) => peupler(M.nouvellePartieCarte({ taille: 'petite', graine })));
+    const exigeant = { id: 'x', nom: 'Le voisin', attend: 6, rang: 7 };
+    let sans = 0;
+    for (const e of [...anciennes, ...neuves]) {
+      const m = ouvrir(vetir(e, null));
+      const coud = S.estOffert(e, 'meuble/table_couture').permis;
+      if (!coud) { sans++; expect(refusDeTenue(m, exigeant)).toBeNull(); }
+      if (refusDeTenue(m, exigeant)) expect(coud).toBe(true);
+    }
+    expect(sans).toBeGreaterThan(5);
   });
   it('AUCUN achat de vivres, de bois ou d’outils n’est jamais refusé', () => {
     // Tout ce qui se mange, d'abord : la liste ne peut pas oublier un vivre ajouté plus tard.
     for (const r of Object.keys(RESSOURCES) as IdRessource[]) if (RESSOURCES[r].groupe === 'nourriture' || rationsUnite(r, true) > 0) expect(seVendAToi(r), r).toBe(true);
     for (const r of ['bois', 'planches', 'outils', 'ble', 'farine', 'legumes'] as const) expect(seVendAToi(r), r).toBe(true);
     let n = 0;
-    for (const [metier, { vend }] of Object.entries(ARTISANS) as [IdMetier, { vend: readonly IdRessource[] }][]) for (const r of vend) if (seVendAToi(r)) { ok(acheter(auCran(auRang(chez(metier, 4), 1), 0), r)); n++; }
+    for (const [metier, { vend }] of Object.entries(ARTISANS) as [IdMetier, { vend: readonly IdRessource[] }][]) for (const r of vend) if (seVendAToi(r)) { ok(acheter(auCran(auRang(chez(metier, 4), 2, 7), 0), r)); n++; }
     expect(n).toBeGreaterThanOrEqual(9);
-    const b = auCran(auRang(chez('boutiquier'), 1), 0);
+    const b = auCran(auRang(chez('boutiquier'), 2, 7), 0);
     for (const r of Object.keys(COURSES) as IdRessource[]) if (seVendAToi(r)) ok(S.acheterAuVillage(b, 'boutique', r, 1));
   });
   it('ni donner, ni aider, ni offrir, ni prêter, ni rendre un prêt', () => {
-    const e = donner(donner(auCran(auRang(chez('potier', 4, { toit: 20 }), 1), 0), 'paille', 200, { x: 60, y: 60 }), 'bois', 200, { x: 62, y: 60 });
+    const e = donner(donner(auCran(auRang(chez('potier', 4, { toit: 20 }), 2, 7), 0), 'paille', 200, { x: 60, y: 60 }), 'bois', 200, { x: 62, y: 60 });
     ok(S.donnerVivres(e, id(e)));
     ok(S.reparerLeurToit(e, id(e)));
     const cadeau = S.offrirCadeau(e, id(e));
@@ -223,7 +275,7 @@ describe('à deux', () => {
     const q = quandIlsAttendent(domaine().e);
     const s = q.simulation!;
     const alix = { ...s.personnes[0]!, id: ALIX, nom: 'Alix', statut: 'solde' as const, parente: { conjoint: S.ID_JOUEUR } };
-    return (e = auRang(avecSim(q, { personnes: [{ ...s.personnes[0]!, parente: { conjoint: ALIX } }, ...s.personnes.slice(1), alix], familles: { ...s.familles!, familles: familles(q).map((f) => ({ ...f, metier: 'boutiquier' as const, surface: 90 })) } }), 1));
+    return (e = auRang(avecSim(q, { personnes: [{ ...s.personnes[0]!, parente: { conjoint: ALIX } }, ...s.personnes.slice(1), alix], familles: { ...s.familles!, familles: familles(q).map((f) => ({ ...f, metier: 'boutiquier' as const, surface: 90 })) } }), 2, 7));
   }; })();
   const installer = (e: EtatJeu): ReturnType<typeof S.installerFamille> => {
     const { pre } = domaine();
@@ -242,11 +294,11 @@ describe('à deux', () => {
   });
   it('ailleurs, toi seul : acheter, et faire la cour', () => {
     const e = chez('potier', 4);
-    const avec = avecSim(auRang(e, 2), { personnes: [...e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, parente: { conjoint: ALIX } } : p)), { ...e.simulation!.personnes[0]!, id: ALIX, nom: 'Alix', statut: 'solde' as const, parente: { conjoint: S.ID_JOUEUR } }] });
+    const avec = avecSim(auRang(e, 2, 7), { personnes: [...e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, parente: { conjoint: ALIX } } : p)), { ...e.simulation!.personnes[0]!, id: ALIX, nom: 'Alix', statut: 'solde' as const, parente: { conjoint: S.ID_JOUEUR } }] });
     ok(acheter(auCran(auCran(avec, 3), 0, ALIX), 'poterie'));
   });
   it('la cour à l’enfant d’une famille : refusée en haillons, permise une fois vêtu ; elle arrive dans l’habit des siens', () => {
-    let e = auRang(chez('potier', 4), 2);
+    let e = auRang(chez('potier', 4), 2, 7);
     const f = familles(e)[0]!;
     const { pas } = e.simulation!;
     const elle: S.Membre = { id: `${f.id}/9`, nom: 'Mahaut', sexe: 'femme', ne: pas - Math.round(24 * 48 * 1440), parents: [f.membres[0]!.id] };
@@ -272,7 +324,7 @@ describe('à deux', () => {
 
 describe('ce qui se lit', () => {
   it('sur ta fiche : où l’on te reçoit ; sur celle d’une famille : ce qu’elle attend', () => {
-    const e = auRang(chez('potier', 4), 2);
+    const e = auRang(chez('potier', 4), 2, 7);
     const lire = (c: number): string => S.lireFamilles(auCran(e, c))!.familles[0]!.phrase;
     expect(lire(1)).toBe('Ils vivent chez eux. Ils attendent un habit de bourgeois : ils ne te reçoivent pas dans cette tenue, sauf pour des vivres, du bois ou des outils.');
     expect(lire(3)).toBe('Ils vivent chez eux. Ils attendent un habit de bourgeois : leurs prix sont 5 % moins bons pour toi.');
