@@ -2,7 +2,7 @@ import { ESSAIS } from './ajouts';
 import { COTE_CARTE, type TailleCarte } from '../../carte/contrat';
 import { type CollectionPays, type FichePays, PAYS_MAX } from '../../modele';
 import type { EtatJeu } from '../contrat';
-import { texteJour } from './barre';
+import { texteDate } from './barre';
 import { demander } from './dialogue';
 import { bouton, h, presser } from './dom';
 import { type NomIcone, icone } from './icones';
@@ -45,7 +45,7 @@ const direAtelier = (e: EtatJeu): string => {
   return n ? `Reprendre ton terrain, avec ${n > 1 ? `ses ${n} maisons` : 'sa maison'}.` : 'Reprendre ton terrain.';
 };
 const direPays = (f: FichePays): string =>
-  `${texteJour(f)}, année ${f.annee} · ${texteSurface(f.surface)}${f.maisons ? ` · ${f.maisons} maison${f.maisons > 1 ? 's' : ''}` : ''}`;
+  `${texteDate(f)} · ${texteSurface(f.surface)}${f.maisons ? ` · ${f.maisons} maison${f.maisons > 1 ? 's' : ''}` : ''}`;
 
 export interface OptionsAccueil {
   pays: Pick<CollectionPays, 'lister' | 'renommer' | 'dupliquer' | 'supprimer'>;

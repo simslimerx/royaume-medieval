@@ -18,7 +18,7 @@ type Boite = { x0: number; y0: number; x1: number; y1: number };
 export function creerMiniCarte(s: Session, nom: string | null, image: (cote: number) => HTMLCanvasElement | null, o: { aller(b: Boite): void; maison(): void }): MiniCarte {
   const canevas = h('canvas', 'pays');
   canevas.setAttribute('role', 'img');
-  canevas.setAttribute('aria-label', 'Carte du pays : touche un endroit pour t’y rendre');
+  canevas.setAttribute('aria-label', 'Carte du pays : touche un endroit pour le voir');
   const liste = h('div', 'liste');
   const corps = h('div', 'carte-pays', canevas, h('div', 'cote', marquer(boutonIcone('', 'maison', 'Maison', o.maison), 'cadrer.terrain', 'Revenir à la maison'), liste));
   canevas.addEventListener('click', (e) => {

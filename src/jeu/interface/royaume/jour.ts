@@ -37,15 +37,34 @@ const RESTE = /^(Il (?:reste|n’y a plus).+?) : (.+)\.$/;
 interface Sorte {
   /** Reconnue à sa phrase, son premier groupe étant le nom de qui elle parle ; ou au début de son identifiant. */
   dit: RegExp | string;
-  titre(n: number): string;
-  /** Sous le titre ; à défaut, les noms. `jours` : le délai le plus court de leurs phrases. */
-  sous?: string | ((jours: string) => string);
+  /** `noms` : ce qu'a pris le premier groupe de `dit`, un par alerte. */
+  titre(n: number, noms: readonly string[]): string;
+  /** Sous le titre ; à défaut, les noms. `jours` : le délai le plus court de leurs phrases, ou ''. */
+  sous?: string | ((jours: string, l: readonly Manque[]) => string);
   vers?: EcranRoyaume;
 }
 const gens = (dit: RegExp, font: string): Sorte => ({ dit, titre: (n) => `${n} personnes ${font}`, vers: 'Gens' });
 const plainte = (dit: RegExp, font: string): Sorte => ({ dit, titre: (n) => `${n} ouvriers ${font}`, sous: (j) => `Le premier partira dans ${j}`, vers: 'Gens' });
 const betes = (dit: string, titre: (n: number) => string, sous?: string): Sorte => ({ dit, titre, ...(sous && { sous }), vers: 'Bêtes' });
+/** Ce qui s'use et se répare (`alertesNature`) : ce qui manque pour le faire, sinon le geste. */
+const reparer = (dit: RegExp, titre: Sorte['titre'], geste: string): Sorte => ({ dit, titre, sous: (_, l) => { const manque = l.flatMap((m) => /: (il manque .+?) pour cette réparation/.exec(plat(m.phrase))?.[1] ?? [])[0]; return manque ? `${majuscule(manque)} pour ${l.length > 1 ? 'les réparer' : 'le réparer'}` : geste; } });
+/** « 2 toits de chaume vieillissent » ; de plusieurs sortes, « 3 toits vieillissent ». */
+const toits = (dit: RegExp, font: string): Sorte => reparer(dit, (n, noms) => `${n} toits${uniques(noms).length > 1 ? '' : ` ${noms[0]}`} ${font}`, 'Quelques heures suffisent pour chacun');
 const SORTES: readonly Sorte[] = [
+  toits(/^Le toit (.+?) vieillit :/, 'vieillissent'), toits(/^Le toit (.+?) est troué /, 'sont troués'), toits(/^Le toit (.+?) a brûlé par endroits/, 'ont brûlé par endroits'), toits(/^Le toit (.+?) a perdu quelques /, 'ont souffert de la tempête'),
+  reparer(/^(Cette clôture) penche/, (n) => `${n} clôtures penchent`, 'Redresse-les'), reparer(/^(Un bout) de clôture est couché/, (n) => `${n} bouts de clôture sont couchés`, 'Redresse-les'), reparer(/^(Un épouvantail) est couché/, (n) => `${n} épouvantails sont couchés`, 'Redresse-les'),
+  { dit: /^Le toit des (.+) fuit :/, titre: (n) => `Le toit de ${n} familles fuit`, vers: 'Familles' },
+  { dit: 'famille_panne', titre: (n) => `${n} lieux communs sont en panne`, sous: 'Remets-les en état', vers: 'Logements' },
+  { dit: 'arret', titre: (n) => `${n} chantiers n’avancent plus`, sous: 'Tu as pourtant de quoi' },
+  { dit: 'four_seul', titre: (n) => `Personne ne surveille ${n} fournées`, sous: 'Envoie quelqu’un, ou une part sera perdue' },
+  { dit: 'four_pret', titre: (n) => `${n} fournées sont prêtes`, sous: 'Il reste à les sortir' },
+  gens(/^(.+?) n’a pas entendu ton ordre/, 'n’ont pas entendu ton ordre'), gens(/^(.+?) (?:te lasses|se lasse) de manger/, 'se lassent de manger la même chose'),
+  gens(/^(.+?) dors?t? encore par terre\./, 'dorment par terre, leur lit est posé'), gens(/^(.+?) dors?t? par terre :/, 'dorment par terre'), gens(/^(.+?) dors?t? dehors et (?:te|se) reposes?/, 'dorment dehors et se reposent mal'),
+  gens(/^(.+?), .+, cherche du travail/, 'cherchent du travail'), { dit: /^Tu es paysan libre : les (.+) te porteront un loyer/, titre: (n) => `${n} familles te porteront un loyer`, sous: (j) => `Dans ${j}`, vers: 'Familles' }, { dit: /^Les (.+) t’ont apporté leur /, titre: (n) => `${n} familles t’ont payé`, vers: 'Familles' },
+  { dit: /^(?:Les|La maison des) (.+?)(?: ont .+)? : leur maison s’améliore\.$/, titre: (_, noms) => (uniques(noms).length > 1 ? `${uniques(noms).length} familles améliorent leur maison` : `Les ${noms[0]} améliorent leur maison`), vers: 'Familles' },
+  { dit: /^Les (.+?) ont donné une fête/, titre: (n) => `${n} familles ont donné une fête`, vers: 'Familles' },
+  { dit: 'famille_batie', titre: (n) => `${n} familles ont fini leur maison`, sous: 'Vois tes nouveaux voisins', vers: 'Familles' },
+  { dit: 'foin_haut', titre: (n) => `${n} prés sont hauts`, sous: 'Fauche-les avant l’hiver' },
   plainte(/^(.+) n’est pas payée? et travaille mal/, 'ne sont pas payés'), plainte(/^(.+) a faim et travaille mal/, 'ont faim'), plainte(/^(.+) a trop froid et travaille mal/, 'ont trop froid'), plainte(/^(.+) est à bout de forces et travaille mal/, 'sont à bout de forces'),
   gens(/^(.+?) as? faim, trop loin/, 'ont faim, loin de tes vivres'), gens(/^(.+?) as? faim et travailles? moins vite/, 'ont faim'), gens(/^(.+?) as? froid :/, 'ont froid'), gens(/^(.+?) as? soif\b/, 'ont soif'), gens(/^(.+?) manques? de sommeil/, 'manquent de sommeil'),
   gens(/^(.+?) est? enfermée? :/, 'sont enfermées'), gens(/^(.+?) est? à bout de forces et travailles? très/, 'sont à bout de forces'), gens(/^(.+?) (?:t|s)’affaibli(?:s|t)\b/, 's’affaiblissent'), gens(/^(.+?) est? affaiblie? et/, 'sont affaiblies'),
@@ -62,14 +81,25 @@ const SORTES: readonly Sorte[] = [
   { dit: 'outil', titre: (n) => `${n} outils manquent ou vont casser`, sous: 'Taille-les en bois en attendant', vers: 'Outils' },
   betes('betes_malades', (n) => `Des bêtes malades dans ${n} enclos`), betes('betes_faim', (n) => `Des bêtes ont faim dans ${n} enclos`), betes('betes_faibles', (n) => `Des bêtes affaiblies dans ${n} enclos`),
   betes('renard', (n) => `Un renard rôde autour de ${n} enclos`, 'Il faut un poulailler, ou un chien'), betes('enclos_ouvert', (n) => `La clôture de ${n} enclos est ouverte`), betes('enclos_sans_portail', (n) => `${n} enclos n’ont plus de portail`),
+  betes('laine', (n) => `De la laine à tondre dans ${n} enclos`), betes('lait', (n) => `Du lait à traire dans ${n} enclos`), betes('oeufs', (n) => `Des œufs à ramasser dans ${n} enclos`), betes('betes_froid', (n) => `Des bêtes dorment au froid dans ${n} enclos`), betes('betes_etable', (n) => `Des bêtes sans étable dans ${n} enclos`, 'Avant l’hiver'), betes('betes_hiver', (n) => `${n} enclos n’ont pas de quoi passer l’hiver`),
 ];
 const parle = (s: Sorte, m: Manque): boolean => (typeof s.dit === 'string' ? m.id.split(':')[0] === s.dit : s.dit.test(plat(m.phrase)));
 function reunir(s: Sorte, l: readonly Manque[]): LigneDuJour {
   const delais = l.flatMap((m) => /dans (\d+) jours?/.exec(plat(m.phrase))?.[1] ?? []).map(Number);
   const noms = typeof s.dit === 'string' ? [] : l.map((m) => (s.dit as RegExp).exec(plat(m.phrase))![1]!).map((x) => (x === 'Tu' ? 'toi' : x));
-  const court = typeof s.sous === 'string' ? s.sous : s.sous ? (delais.length ? s.sous(jours(Math.min(...delais))) : '') : majuscule(enListe(noms.length > 3 ? [...noms.slice(0, 2), `${noms.length - 2} autres`] : noms));
+  const vus = uniques(noms);
+  const court = typeof s.sous === 'string' ? s.sous : s.sous ? (delais.length || s.sous.length > 1 ? s.sous(delais.length ? jours(Math.min(...delais)) : '', l) : '') : majuscule(enListe(vus.length > 3 ? [...vus.slice(0, 2), `${vus.length - 2} autres`] : vus));
   const entier = l.map((m) => m.phrase).join(' ');
-  return { alerte: l[0]!, titre: s.titre(l.length), ...(court && { sous: { court, entier } }), geste: 'alerte', ...(s.vers && { vers: s.vers }), bouton: 'Voir' };
+  const titre = s.titre(l.length, noms);
+  // Un seul nom, déjà dans le titre : on ne le répète pas dessous.
+  return { alerte: l[0]!, titre, ...(court && !titre.includes(court) && { sous: { court, entier } }), geste: 'alerte', ...(s.vers && { vers: s.vers }), bouton: 'Voir' };
+}
+
+/** Les alertes de la même sorte que celle-ci, elle comprise : une ligne à la place de la première, rien pour les suivantes ; null : elle est seule. */
+function avecSesPareilles(m: Manque, toutes: readonly Manque[]): LigneDuJour[] | null {
+  const sorte = SORTES.find((s) => parle(s, m));
+  const memes = sorte ? toutes.filter((x) => SORTES.find((s) => parle(s, x)) === sorte) : [];
+  return !sorte || memes.length < 2 ? null : memes[0] === m ? [reunir(sorte, memes)] : [];
 }
 
 /** « À faire » : ce qui presse. */
@@ -103,9 +133,8 @@ export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
       const poser = uniques(pareils.map((x) => x[3]!));
       return [{ alerte: m, titre: `${sorte} : ${enListe(uniques(pareils.map((x) => x[2]!)))}`, sous: `Pose ${enListe(poser)}`, geste: ou, bouton: 'Poser' }];
     }
-    const sorte = SORTES.find((s) => parle(s, m));
-    const memes = sorte ? manques.filter((x) => SORTES.find((s) => parle(s, x)) === sorte) : [];
-    if (sorte && memes.length > 1) return memes[0] === m ? [reunir(sorte, memes)] : [];
+    const pareilles = avecSesPareilles(m, manques);
+    if (pareilles) return pareilles;
     const baies = /baies/.test(phrase);
     const hiver = m.id === 'provisions' ? HIVER.exec(phrase) : null;
     if (hiver) {
@@ -136,8 +165,10 @@ const COURTES: Readonly<Record<string, (t: string) => string | undefined>> = {
 };
 const MOTS: Readonly<Record<string, string>> = { lettre: 'Lire', rang: 'Lire', marchand: 'Y aller', couleurs: 'Choisir', nommer: 'Choisir', metier: 'Choisir', famille_bras: 'Répondre', fete: 'Fêter' };
 /** « On t'attend » : le reste, sans « Il n'y a rien à faire », que « Toi » dit déjà. */
-export const onTAttend = (aSavoir: readonly Manque[]): LigneDuJour[] => aSavoir.filter((m) => m.id !== 'oisif').map((m) => {
+export const onTAttend = (aSavoir: readonly Manque[]): LigneDuJour[] => aSavoir.filter((m) => m.id !== 'oisif').flatMap((m): LigneDuJour[] => {
+  const pareilles = avecSesPareilles(m, aSavoir);
+  if (pareilles) return pareilles;
   const [sorte] = m.id.split(':');
   const court = COURTES[sorte!]?.(plat(m.phrase));
-  return { alerte: m, phrase: court ? { court, entier: m.phrase } : m.phrase, geste: 'alerte', bouton: MOTS[sorte!] ?? 'Voir' };
+  return [{ alerte: m, phrase: court ? { court, entier: m.phrase } : m.phrase, geste: 'alerte', bouton: MOTS[sorte!] ?? 'Voir' }];
 });

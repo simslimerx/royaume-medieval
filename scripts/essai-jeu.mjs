@@ -2865,7 +2865,13 @@ async function recolte(vue) {
   // « Plus tôt », deux fois au même endroit : la ligne reste ouverte et ses boutons sous le doigt.
   const tot = file.locator('.monter-bulle');
   await appuyer(tot);
-  await attendre(700);
+  // Ce que l'on vient de faire se dit à côté des petites barres, sans rien couvrir de la bulle.
+  await page.locator('.annonces > .bulle.visible').waitFor({ timeout: 4000 });
+  await attendre(300);
+  const [message, barres, carteFile] = [await page.locator('.annonces > .bulle').boundingBox(), await page.locator('.vie').boundingBox(), await file.boundingBox()];
+  verifier(message.x >= barres.x + barres.width && message.x + message.width <= taille.width && Math.abs(message.y + message.height - barres.y - barres.height) <= 2 && message.y + message.height <= carteFile.y + 1, `le message est à côté des petites barres (${JSON.stringify([message, barres, carteFile])})`);
+  await photo('file-message');
+  await attendre(400);
   verifier((await rangs())[1] === avantFile[2], `le dernier monte d’un rang (${await rangs()})`);
   await appuyer(tot);
   await attendre(700);
@@ -2967,6 +2973,18 @@ async function recolte(vue) {
   await attendre(1500);
   verifier((await t.etat()).horloge.heure !== h0, 'le temps continue quand la page est ouverte');
   await photo('royaume');
+  // « Toi » a le même dessin que la bulle de la carte.
+  await page.locator('.file-r [data-cle="file/pli-suite"]').click();
+  await page.locator('.file-r [data-cle="file/pli-seul"]').click();
+  await attendre(300);
+  const seul = page.locator('.file-r [data-cle="file/fabriquer-seul"]');
+  verifier((await seul.getAttribute('role')) === 'switch' && (await seul.getAttribute('aria-checked')) === 'false', 'un interrupteur, éteint');
+  await seul.click();
+  await page.locator('.file-r [data-cle="file/fabriquer-seul"][aria-checked="true"]').waitFor({ timeout: 4000 });
+  await seul.scrollIntoViewIfNeeded();
+  await photo('royaume-toi');
+  await seul.click();
+  await page.locator('.file-r [data-cle="file/fabriquer-seul"][aria-checked="false"]').waitFor({ timeout: 4000 });
   await versPage({ page, ordi, attendre }, 'Gens', 'Mes gens');
   await page.locator('[data-cle="gens-fiche/joueur"]').click();
   verifier((await page.locator('.royaume .jauges-r').count()) === 1, 'ses jauges et sa santé, dans sa fiche');
@@ -2980,8 +2998,11 @@ async function recolte(vue) {
   // La bande ouvre un tiroir juste dessous, sans quitter la carte ; la retoucher, ou toucher ailleurs, le referme.
   await toucherBande();
   const tiroirRes = page.locator('.tiroir-res');
-  const vues = await tiroirRes.locator('.case-tiroir').evaluateAll((l) => l.map((x) => ({ nom: x.lastElementChild.textContent, q: x.querySelector('b').textContent, l: Math.round(x.getBoundingClientRect().width), coupe: x.scrollWidth > x.clientWidth + 1 })));
-  verifier(vues.length === 12 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `douze cases, les quatre de la bande d’abord (${JSON.stringify(vues)})`);
+  const vues = await tiroirRes.locator('.case-tiroir').evaluateAll((l) => l.map((x) => ({ nom: x.lastElementChild.textContent, manque: x.classList.contains('manque'), q: x.querySelector('b').textContent, l: Math.round(x.getBoundingClientRect().width), coupe: x.scrollWidth > x.clientWidth + 1 })));
+  const nombreDe = (x) => Number(x.q.replace(/[^\d]/g, ''));
+  verifier(vues.length > 4 && vues.length <= 20 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && vues.slice(4).every((x) => nombreDe(x) > 0 || x.manque) && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `les quatre de la bande, puis seulement ce que l’on a, ou qui manque à un chantier (${JSON.stringify(vues)})`);
+  const hautTiroir = await tiroirRes.evaluate((e) => [e.offsetHeight, innerHeight, e.scrollHeight <= e.clientHeight, [...e.querySelectorAll('.case-tiroir')].map((x) => x.offsetHeight)]);
+  verifier(hautTiroir[2] && (vue !== 'portrait' || hautTiroir[0] < hautTiroir[1] / 2) && Math.min(...hautTiroir[3]) <= 42, `le tiroir est bas (${JSON.stringify(hautTiroir)})`);
   await photo('tiroir-reserves');
   await toucherBande();
   verifier(!(await tiroirRes.isVisible()), 'retoucher la bande le referme');
@@ -6415,8 +6436,9 @@ async function meteo(vue) {
   verifier(/Aujourd’hui/.test(await fiche.innerText()) && /Demain/.test(await fiche.innerText()), `aujourd’hui et demain (${await fiche.innerText()})`);
   const b = await fiche.boundingBox();
   verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= ecran.width && b.y + b.height <= ecran.height, `la fiche tient dans l’écran (${JSON.stringify(b)})`);
-  const { titre, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); return { titre: x.querySelector('.titre-ciel').innerText, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
-  verifier(/^(Printemps|Été|Automne|Hiver), jour \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  const { titre, voix, court, haut, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); const voix = x.querySelector('.titre-ciel .voix-r'); const t = x.querySelector('.titre-ciel').cloneNode(true); t.querySelector('.voix-r').remove(); return { titre: t.textContent, voix: voix.textContent, court: x.querySelector('.titre-ciel [aria-hidden]').textContent, haut: document.querySelector('.haut .date').textContent, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
+  verifier(/^(Printemps|Été|Automne|Hiver) \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  verifier(court === haut && /^(Printemps|Été|Automne|Hiver), jour \d+, année \d+$/.test(voix), `la même date qu’en haut de l’écran, en entier pour la voix (${court} ; ${haut} ; ${voix})`);
   verifier(b.width <= 316 && lignes.length >= 2 && lignes.every((x) => x >= 34), `des lignes serrées (${b.width}, ${lignes})`);
   const croix = await page.locator('.fermer-ciel').boundingBox();
   verifier(croix.width >= 44 && croix.height >= 44, 'la croix se touche facilement');
@@ -7140,7 +7162,8 @@ async function marche(vue) {
   await page.locator('.pied-famille button', { hasText: 'Renvoyer' }).click();
   await o.attendre(600);
   await photo('renvoyer-question');
-  await page.locator('button', { hasText: /^Renvoyer$/ }).last().click();
+  verifier(/^Renvoyer les .* \? Ils auront douze jours/.test((await page.locator('.carte-famille .question-cran').innerText()).replace(/\s+/g, ' ')) && !(await page.locator('.dialogue').count()), 'la question se pose dans la carte');
+  await page.locator('.carte-famille .oui-cran').click();
   await o.attendre(800);
   verifier((await lire((id) => window.jeu.session.partie.etat.simulation.familles.familles.find((f) => f.id === id).compte.part?.cause, loue)) === 'renvoi', 'ils ont douze jours');
   await photo('renvoyes');
@@ -7454,6 +7477,11 @@ async function impots(vue) {
   await photo('racheter');
   const avant = await lire(() => [window.jeu.session.partie.etat.maisons.length, window.jeu.session.partie.etat.simulation.pieces]);
   await taper(o, '.pied-famille .principal');
+  await o.attendre(700);
+  const prix = Number(/Pour ([\d\s]+) pièces/.exec(await page.locator('.carte-famille .question-cran').innerText())?.[1].replace(/\s/g, ''));
+  verifier(prix >= 100 && (await lire(() => window.jeu.session.partie.etat.simulation.pieces)) === avant[1], `une question d’abord, avec le prix (${prix})`);
+  await photo('racheter-question');
+  await taper(o, '.carte-famille .oui-cran');
   await o.attendre(3000);
   const apres = await lire(() => [window.jeu.session.partie.etat.maisons.length, window.jeu.session.partie.etat.simulation.pieces]);
   verifier(apres[0] === avant[0] + 1 && apres[1] < avant[1], `elle est à toi (${avant} puis ${apres})`);

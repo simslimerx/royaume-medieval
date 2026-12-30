@@ -4,7 +4,8 @@ import type { ResultatTache, Temps, VueJour, VueMeteo } from '../../simulation';
 import { envPourHeure } from '../../rendu/env';
 import { type Climat, JOURS_SAISON } from '../../carte/contrat';
 import { climatDe } from '../../modele';
-import { texteJour } from './barre';
+import { direDate, texteDate } from './barre';
+import { dire } from './royaume/standard';
 import { bouton, h, presser } from './dom';
 import type { LigneFiche } from './fiches';
 import { type NomIcone, icone } from './icones';
@@ -138,14 +139,14 @@ export function creerFicheCiel(lireEtat: () => EtatJeu, change: (ouverte: boolea
     const v = lireMeteo(etat);
     if (!v) return;
     const c = climatDe(etat);
-    const [titre, suite] = [`${texteJour(c)}, an ${c.annee}`, saisonSuivante(c)];
+    const [titre, suite] = [texteDate(c), saisonSuivante(c)];
     const lignes = [jour('Aujourd’hui', v.aujourdhui, etat.horloge.heure), jour('Demain', v.demain), ...lignesDuCiel(etat, v)];
     const cle = JSON.stringify([titre, lignes]);
     if (cle === vue) return;
     vue = cle;
     const croix = bouton('fermer-ciel', () => poser(false), icone('croix'));
     croix.setAttribute('aria-label', 'Fermer');
-    element.replaceChildren(croix, h('p', 'titre-ciel', h('b', '', titre), ' ', h('span', 'doux', suite)), ...lignes.map(ligne));
+    element.replaceChildren(croix, h('p', 'titre-ciel', h('b', '', ...dire({ court: titre, entier: direDate(c) })), ' ', h('span', 'doux', suite)), ...lignes.map(ligne));
   };
   const poser = (oui: boolean): void => {
     if (oui === !(element.hidden as boolean) || (oui && !lireMeteo(lireEtat()))) return;
