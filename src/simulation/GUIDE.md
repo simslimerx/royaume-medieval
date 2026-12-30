@@ -1073,3 +1073,17 @@ Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** :
 - **Sans besoins** : faim, soif, sommeil, froid et fatigue restent à zéro, la santé pleine ; il ne s'arrête plus, n'entame pas les vivres et n'en emporte pas. Les bêtes : ni foin, ni grain, ni maladie. Les alertes de faim, de froid et de soif se taisent quand plus personne n'a de besoins. L'humeur (`moral`) suit son cours.
 - `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.
 - **La marque** (`fois`, `avant`) : `direTriche(simulation)` donne « Triche utilisée 3 fois », montré dans Royaume, Mon rang, sans aucun effet. Compte chaque don, chaque « Tout remplir » et chaque effet que l'on allume ; ni l'ouverture du menu, ni l'extinction, ni un simple changement d'allure. Une partie d'avant ce compte, où un effet est réglé : « Triche utilisée », sans nombre (`avant`).
+
+## Les lieux que l'on nomme : pas de pancarte, pas de nom
+
+Une maison, une halle, un atelier seul dehors (`ATELIERS_DEHORS`), un enclos, un champ, une zone commune (`noms-lieux.ts`). La règle porte sur les lieux, jamais sur les gens : une famille garde toujours son nom. Tout tient dans `simulation.lieux`, facultatif ; **absent**, la partie est la même qu'avant.
+
+- **Une seule fonction dit un nom**, à prendre pour toute phrase nouvelle ; la clé : `cleMaison(id)` (halles comprises), `objet/<id>`, `enclos/<id>`, `champ/<id>`, `zone/<id>`.
+  - `nomDuLieu(etat, cle)` : dans une liste, « La Grande Halle » ou « Halle 2 ». `nomSurPlace` : sur le lieu lui-même, sans numéro, « Halle ». `sorteDuLieu` : ce que c'est, avec son numéro. `nomDonne` : le nom écrit par le joueur, ou undefined.
+  - Au milieu d'une phrase : `leLieu` (« la Grande Halle », « la halle 2 »), `aCeLieu` (« Range la pierre » + « à la Grande Halle », l'espace compris), `leBatiment(etat, maisonId)`. Jamais `.toLowerCase()` sur un nom.
+- **Le nom est rangé avec le lien de la pancarte** (`lieux.pancartes[id]`), et ne vaut que tant qu'elle est debout et à portée (`ecartAuLieu`) : l'enlever efface le nom, « Annuler » les rend tous les deux, une pancarte neuve ne ramène rien. `pancarteDuLieu`, `lieuDeLaPancarte`, `lieuxPossibles` (elle est à portée de plusieurs, et l'on n'a pas répondu), `rattacherPancarte`, `nommerLieu`, `essayerNom` (« 2 » si le nom est pris).
+- **Un geste qui effacerait un nom** : `nomsPerdus(avant, apres)`. L'interface pose alors sa question (`../jeu/interface/nommer.ts`).
+- **Les numéros** ne s'écrivent que le jour où un lieu s'en va (`suivreNumeros`) : les autres gardent le leur, et le sien ne resservira pas.
+- **Les anciennes parties** : `offrirPancartes`, à l'ouverture, une seule fois (`lieux.offertes`). Une famille logée chez le joueur, un enclos qui avait un nom reçoivent une pancarte, qui ne rend rien si on l'enlève.
+- **Un atelier nouveau, posé dehors** : l'ajouter à `ATELIERS_DEHORS` (`donnees/noms-lieux.ts`), avec « ce four ». Une sorte de lieu nouvelle : `lieuxDe`, `ecartAuLieu`, puis `contoursDuLieu` et `cibleDuLieu` (`../jeu/interface/lieux.ts`).
+- Une ferme de chaque sorte, pour les essais : `src/jeu/banc/lieux.ts` ; à l'écran : `--vue=lieux`.

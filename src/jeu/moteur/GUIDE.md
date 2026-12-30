@@ -67,6 +67,7 @@ Points en mètres, **dans le monde** (convertir ceux d'une maison : position, pu
 - Deux étiquettes qui se gênent s'étagent ; s'il n'y a plus de place, la plus éloignée du centre se cache. Une étiquette en place y reste pendant que la carte glisse.
 - L'objet dont le point de texte est **dans une marque `selection` fermée** garde toujours son étiquette : rien d'autre à faire que dessiner la sélection.
 - `affichage.etiquettes` (facultatif) : `'auto'` par défaut, `'toujours'`, `'jamais'` (cache tout, même l'objet choisi).
+- `affichage.noms` (facultatif, en Regarder) : les noms des lieux, au-dessus de leur pancarte. Ils se lisent de plus loin qu'un texte libre, et cherchent une place dessous, d'un côté, de l'autre, puis plus haut. `affichage.pancartesDeLieu` : ces pancartes n'ont pas de bulle à elles. Donner le même objet tant que rien ne change.
 - Rien sous un toit fermé, ni hors écran.
 - Une bulle est toujours entière : elle glisse de côté, ou passe sous la pancarte, pour rester dans la zone libre. Donner la place prise par les barres dans `affichage.margesUtiles` (facultatif, px CSS : `{ haut, droite, bas, gauche }`). Sans lui, le moteur suppose 60 en haut, 72 en bas, 6 sur les côtés.
 
