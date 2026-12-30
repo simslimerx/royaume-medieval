@@ -14,6 +14,7 @@ import type { Contenu, Etal, Fait, MeubleEtal, MeubleRange, Personne } from './c
 import { MARCHAND, MOBILIER, SE_VENDENT } from './donnees/commerce';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { ID_JOUEUR } from './donnees/depart';
+import { meubleDeFamille } from './familles-union';
 import { type Monde, nouvelId, publier, remplacer, retirer, vue, ajouterA } from './monde';
 import { lire } from './lecture';
 import { entend } from './ordres';
@@ -80,6 +81,7 @@ function decrire(m: Monde, id: string, faire: string): { pose: MeublePose; range
   const f = faitDe(m.etat, id);
   if (!f) return m.sim.ranges?.some((r) => r.id === id) ? 'Ce meuble n’est pas encore à sa place.' : 'Ce meuble n’est pas encore fait.';
   if (MOBILIER.fixes.includes(MEUBLES[pose.type]!.categorie)) return `Un feu est bâti sur place : il ne se ${faire} pas.`;
+  if (meubleDeFamille(m.etat, pose)) return 'Ce meuble est chez une famille : il ne t’appartient plus d’en disposer.';
   if (MOBILIER.vivants.includes(pose.type)) return 'C’est un ami, pas un meuble.';
   if (m.sim.chantiers.some((c) => c.id === id)) return 'On travaille sur ce meuble : attends qu’il soit fini.';
   const { x, y, angle } = poseMonde(m.etat, pose);

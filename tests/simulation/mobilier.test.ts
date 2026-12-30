@@ -5,6 +5,7 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { MeubleEtal } from '../../src/simulation';
 import { MARCHAND, MOBILIER } from '../../src/simulation/donnees/commerce';
+import { avecSim } from './ferme';
 import { avecAccueil as avec, brancher, ok, pret, refus } from './joueur';
 import { comparerArgent } from './comptes';
 import { verifierComptes } from './verifier';
@@ -230,6 +231,19 @@ describe('acheter et vendre', () => {
     const y = ok(S.conclureMarche(e, {}, { [offre.ressource]: 1 }, [horloge.id])).etat;
     comparerArgent(e, y, 'vendre et acheter');
     expect(y.simulation!.pieces).toBeGreaterThan(0);
+  });
+  it('ce qui est dans une maison louée ou vendue à une famille ne se vend plus, ne se range plus', () => {
+    const { e: e0, ids } = chezMoi(['horloge', 'tapis']);
+    const e = auMarche(e0);
+    expect(S.lireCommerce(e)!.aVendre.map((x) => x.nom)).toEqual(['Horloge astronomique', 'Tapis']);
+    const maisonId = e.meubles.find((m) => m.id === ids[0])!.maisonId!;
+    for (const facon of ['maison', 'vendue'] as const) {
+      const famille = { id: 'famille-900', nom: 'Noël', numero: 900, etape: 'installee', membres: [], terre: { facon, maisonId } };
+      const x = avecSim(e, { familles: { ...e.simulation!.familles, familles: [famille] } as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['familles']> });
+      expect(S.lireCommerce(x)!.aVendre, facon).toEqual([]);
+      for (const f of [S.vendreMeuble, S.rangerMeuble]) expect(refus(f(x, ids[0]!))).toMatch(/chez une famille/);
+      expect(refus(S.conclureMarche(x, {}, {}, [ids[0]!]))).toMatch(/chez une famille/);
+    }
   });
   it('un meuble ordinaire ne se vend pas à crédit', () => {
     const { e, ids } = chezMoi(['paillasse']);
