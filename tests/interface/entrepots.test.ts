@@ -35,7 +35,9 @@ function ouvrir(depart: EtatJeu, sujet?: string) {
   const racine = (): FauxElement => o.page.element as unknown as FauxElement;
   const contenu = (): FauxElement => racine().tous().find((e) => e.className === 'contenu')!;
   const bouton = (cle: string): FauxElement => { const b = contenu().tous().find((e) => e.dataset['cle'] === `entrepot/${cle}`); if (!b) throw new Error(`Pas de bouton « ${cle} »`); return b; };
-  return { contenu, bouton, etat: () => o.etat, page: o.page, texte: () => contenu().textContent, toucher(cle: string) { bouton(cle).click(); o.page.suivre(o.etat, Infinity); }, dit: () => racine().tous().find((e) => e.className.startsWith('reponse-r'))!.textContent };
+  return { contenu, bouton, etat: () => o.etat, page: o.page, texte: () => contenu().textContent, toucher(cle: string) { bouton(cle).click(); o.page.suivre(o.etat, Infinity); },
+    /** « Rangements », « Quantités à garder » : repliés quand on arrive sur la page. */
+    deplier(cle: string) { contenu().tous().find((e) => e.dataset['cle'] === `rangee/${cle}`)!.click(); }, dit: () => racine().tous().find((e) => e.className.startsWith('reponse-r'))!.textContent };
 }
 const regle = (e: EtatJeu, r: 'bois' | 'planches' | 'fruits' = 'bois'): number | undefined => e.simulation!.entrepots?.[0]?.regles[r]?.garder;
 
@@ -135,9 +137,12 @@ describe('confier', () => {
 });
 
 describe('la page', () => {
-  it('une pastille par lieu, et l’écran s’ouvre d’un toucher', () => {
+  it('une ligne par lieu, repliée, et l’écran s’ouvre d’un toucher', () => {
     const p = ouvrir(ok(S.reglerEntrepot(depart(), HALLE(), 'bois', 40)));
-    expect(p.texte()).toContain('Halle0 quantité sur 1 tenue0/1');
+    expect(p.texte()).toContain('Quantités à garder1 réglée');
+    expect(p.texte()).not.toContain('0 quantité sur 1 tenue');
+    p.deplier('garder');
+    expect(p.texte()).toContain('Halle0 quantité sur 1 tenueRégler');
     p.toucher(HALLE());
     expect(p.texte()).toContain('Halle : quantités à garder');
     expect(p.texte()).toContain('0 sur 40 à garder');
@@ -181,7 +186,9 @@ describe('la page', () => {
     expect(ouvrir(e, HALLE()).texte()).toMatch(/Colin est occupé\s: il y viendra\./);
     e = S.avancer(e, 3 / 60);
     expect(ouvrir(e, HALLE()).texte()).toContain('Colin en apporte 4.');
-    expect(ouvrir(e).texte()).toContain('Colin vient le chercher.');
+    const p = ouvrir(e);
+    p.deplier('rangements');
+    expect(p.texte()).toContain('Colin vient le chercher.');
   });
   it('« Au plus » se déplie, se baisse au cran, et s’enlève', () => {
     const p = ouvrir(ok(S.reglerEntrepot(garnir(depart(), D.buchers[0]!, 'bois', 30), HALLE(), 'bois', 20)), HALLE());
@@ -201,13 +208,14 @@ describe('la page', () => {
     p.toucher('sans/bois');
     expect([max(), regle(p.etat())]).toEqual([undefined, 10]);
   });
-  it('« En premier », et la pastille du lieu le dit', () => {
+  it('« En premier », et la ligne du lieu le dit', () => {
     const p = ouvrir(depart(), HALLE());
     expect(() => p.bouton('priorite/3')).toThrow();
     p.toucher('plus/bois');
     p.toucher('priorite/3');
     expect(p.etat().simulation!.entrepots![0]!.priorite).toBe(3);
     p.page.reculer();
+    p.deplier('garder');
     expect(p.texte()).toContain('En premier. 0 quantité sur 1 tenue');
     p.toucher(HALLE());
     p.toucher('priorite/2');
