@@ -55,7 +55,7 @@ import { ajouterPlages, contientPlage } from '../modele/masque';
 import { SOIF } from './donnees/soif';
 import { type Porte, passantDe, portes } from './portes';
 import { intention } from './vocation';
-import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue, mettre } from './monde';
+import { DT, MINUTES_JOUR, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue, mettre } from './monde';
 import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, sansCouper, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
@@ -246,15 +246,32 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   if (salle && (!toit || Math.hypot(salle.centre.x - p.x, salle.centre.y - p.y) < Math.hypot(centre(toit).x - p.x, centre(toit).y - p.y))) return { genre: 'dormir', etape: 'aller', vers: salle.id, lieu: { ...salle.centre, portee: 1 } };
   return toit ? { genre: 'dormir', etape: 'aller', vers: toit.id, lieu: { ...centre(toit), portee: 1 } } : enHutte ?? { genre: 'dormir', etape: 'faire' };
 }
-/** Il gèle en route, et il lui reste tout juste la santé de rejoindre un feu : il renonce à sa route, il en repartirait plus faible chaque fois. Rien à faire si aucun feu ne peut brûler. */
+/**
+ * L'hiver, en route, il lui reste tout juste la santé de rejoindre un feu : il renonce et rentre, il en repartirait plus faible chaque fois. Pas s'il va lui-même vers un feu, ni si aucun
+ * ne peut brûler. On compte ce que le froid et la faim lui prendront d'ici là : en attendant qu'il gèle, il serait déjà trop loin.
+ */
 function renoncerAuFroid(m: Monde, p: Personne): Personne {
-  if (p.besoins.froid < SANTE.bout || froideur(m) < FROIDEUR_FEU || p.statut === 'libre' || p.activite.genre === 'dormir' || p.activite.genre === 'se_chauffer' || !enRoute(m, p)) return p;
+  if (m.sim.pas % 5 || p.statut === 'libre' || p.etage !== undefined || froideur(m) < FROIDEUR_FEU || p.activite.genre === 'dormir' || sansBesoins(m.sim, p)) return p;
+  const but = enRoute(m, p);
+  if (!but) return p;
   let d = Infinity;
-  for (const s of m.sim.stocks) if (s.genre === 'foyer' && !condamne(m, s.id) && (quantite(s.contenu, 'bois') > RIEN || travailDe(m, `b:${s.id}`)?.transport)) d = Math.min(d, Math.hypot(s.x - p.x, s.y - p.y));
-  if (d === Infinity || p.sante > ROUTE.tenir + (d * ROUTE.detours) / ROUTE.neige / SANTE.jours.froid) return p;
+  for (const s of m.sim.stocks) {
+    const e = Math.hypot(s.x - p.x, s.y - p.y);
+    if (s.genre !== 'foyer' || condamne(m, s.id) || (quantite(s.contenu, 'bois') <= RIEN && !travailDe(m, `b:${s.id}`)?.transport)) continue;
+    if (aCote(but, s) && Math.hypot(but.x - p.x, but.y - p.y) <= e + ROUTE.pres) return p;
+    d = Math.min(d, e);
+  }
+  if (d === Infinity || p.sante - coutDuRetour(p, d) > ROUTE.tenir) return p;
   const o = ordreActif(p);
   const q = sansVoyage(promene(p) ? { ...couper(m, p), activite: OISIF } : p);
   return { ...(o ? sansOrdre(q, o.id) : q), refus: { phrase: TROP_FROID, pas: m.sim.pas } };
+}
+/** Ce que `d` mètres dans la neige prendront à sa santé, à partir de ce qu'il a déjà de froid et de faim. En selle, c'est l'affaire de quelques heures. */
+function coutDuRetour(p: Personne, d: number): number {
+  const jours = (d * ROUTE.detours) / (ROUTE.neige * (p.mene?.avec === 'selle' ? ROUTE.selle : 1));
+  const froid = (SANTE.bout - p.besoins.froid) / (12 * (FROID.jour + FROID.nuit));
+  const faim = (SANTE.bout - p.besoins.faim) / FAIM_PAR_RATION + rationsDe(p.porte, false);
+  return Math.max(0, jours - froid) / SANTE.jours.froid + Math.max(0, jours - faim) / SANTE.jours.faim;
 }
 const TROP_FROID = 'Trop froid pour aller si loin : retour près du feu.';
 /** Où dormir : un lit ou un toit à portée, sinon sur place, plutôt que de rentrer à l'autre bout du pays. */
@@ -407,7 +424,9 @@ function decider(m: Monde, p: Personne): Activite | null {
   const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
   // L'hiver, loin de son feu et sa route finie, il n'attend pas d'être transi : il y rentre, de nuit s'il le faut.
   const feuLointain = froideur(m) >= FROIDEUR_FEU && !p.activite.halte && p.activite.cle === undefined && !enRoute(m, p) ? lieuChaud(m, p) : null;
-  const versSonFeu = feuLointain && horsDePortee(m, p, feuLointain.lieu!) && !porteAuFeu(m, p) ? feuLointain : null;
+  // Il vient de renoncer à sa route : ce n'est pas le moment de s'attarder.
+  const renonce = p.refus?.phrase === TROP_FROID && m.sim.pas - p.refus.pas < 3 * MINUTES_JOUR;
+  const versSonFeu = feuLointain && (renonce ? !aCote(p, feuLointain.lieu!) : horsDePortee(m, p, feuLointain.lieu!)) && !porteAuFeu(m, p) ? feuLointain : null;
   const dormirIci = tard && (!versSonFeu || sommeil >= SEUILS.sommeil);
   // Il rentre manger de très loin : il dort et boit en chemin.
   if (genre === 'manger' && rentreManger(m, p)) return dormirIci ? coucher(m, p) : faim >= SEUILS.faim && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : m.sim.soif ? allerBoire(m, p, true, SOIF.retour) : null;

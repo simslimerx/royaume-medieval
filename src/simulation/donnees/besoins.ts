@@ -92,11 +92,11 @@ export const SEUILS = {
  * sur lui, à partir d'où il songe à rentrer manger ; `jour` : mètres faits en un jour, à vol d'oiseau, pour compter les vivres ; `avance` : jours de vivres en plus, sur place ;
  * Pour savoir quand rentrer : `marge`, les jours de vivres qui lui restent en plus du retour ; `creux`, la faim qu'il accepte d'avoir en arrivant ; `parJour`, ce qu'elle monte en un jour ; `detours`, le chemin par rapport au vol d'oiseau.
  * `long` : à partir d'où il prend des vivres avant de partir, si une réserve est à moins de `pres` mètres ou de `detour` fois le trajet.
- * L'hiver, en route : `soir`, à cette distance au plus (m) il rentre dormir sous son toit et repart le matin (en un jour de neige il fait bien davantage, il finit donc par arriver) ; à bout de froid, il
- * renonce quand il ne lui reste que `tenir` de santé en plus de ce que coûte le retour, à `neige` mètres par jour.
+ * L'hiver, en route : `soir`, à cette distance au plus (m) il rentre dormir sous son toit et repart le matin (en un jour de neige il fait bien davantage, il finit donc par arriver) ; et il
+ * renonce quand il ne lui reste que `tenir` de santé en plus de ce que coûte le retour, à `neige` mètres par jour, `selle` fois plus à cheval.
  * `chez` : au-delà, hors de tout voyage, il est loin de chez lui. Il dort alors là où il est, et rentre pour manger ou se chauffer. `epuise` : la même chose, quand il ne tient plus debout.
  */
-export const ROUTE = { pres: 60, chez: 350, epuise: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, creux: 0.85, parJour: 0.3, detours: 1.2, long: 350, detour: 0.1, soir: 100, tenir: 0.3, neige: 150 };
+export const ROUTE = { pres: 60, chez: 350, epuise: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, creux: 0.85, parJour: 0.3, detours: 1.2, long: 350, detour: 0.1, soir: 100, tenir: 0.3, neige: 150, selle: 2.5 };
 
 /** Un besoin gêne à partir de `seuil` ; à 1, il ne reste que `reste` du rendement. */
 export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = {
