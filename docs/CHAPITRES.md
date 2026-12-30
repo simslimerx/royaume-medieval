@@ -139,6 +139,7 @@ Versions : aucune pour l’instant.
 - **Étages et caves** dans les maisons.
 - **Quartiers** résidentiels, commerçants et industriels.
 - **Construire refait :** un seul catalogue à la place des quatre onglets (Bâtir, Meubler, Jardin, Terrain).
+- **Nommer des zones :** donner un nom à une maison ou à une zone commune, et retrouver ce nom dans les nouveaux menus et dans Royaume.
 - **Reportés du chapitre 5 :** le marché et sa taxe, le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz.
 - (Mariages, naissances et héritages : avancés au chapitre 5, avec les familles.)
 - **Petites animations** qui expliquent : semer, récolter, engager, produire, vendre.

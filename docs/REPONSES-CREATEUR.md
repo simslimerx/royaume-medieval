@@ -706,4 +706,5 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 - **Le tiroir des réserves**, qui s'ouvre en touchant la barre du haut : seulement ce que l'on a, jusqu'à 20 réserves. Seule exception : ce qui manque à un chantier y paraît aussi, même à 0. (Remplace « trois rangées, et en pâle ce que l'on n'a pas ».)
 - **Pêcheur et Vigneron** : pas de phrase dans Métiers ; leur détail montre seulement les noms et le salaire.
 - **Construire** : refait plus tard, au chapitre 6, avec un seul catalogue à la place des quatre onglets. Rien n'y change au chapitre 5.
+- **Nommer des zones** : au chapitre 6. Donner un nom à une maison ou à une zone commune, et retrouver ce nom dans les nouveaux menus et dans Royaume.
 - **Mettre en ligne** : tout ce qui touche au transport ou au stockage passe d'abord par le vérificateur, avant d'être en ligne.
