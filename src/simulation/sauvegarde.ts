@@ -380,7 +380,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   return {
     ...((v['seulement'] === 'deplacements' || v['seulement'] === 'recolte') && { seulement: v['seulement'] as 'deplacements' | 'recolte' }), pas: entier(v['pas']), personnes, stocks, pieces: positif(v['pieces']), taches, parcelles, fruitiers, marques,
     ...(Array.isArray(v['avis']) && { avis }),
-    ...(fini(v['marche']) && { marche: entier(v['marche']) }), ...(positif(v['marchandDoit']) > 0 && { marchandDoit: positif(v['marchandDoit']) }),
+    ...(fini(v['marche']) && { marche: entier(v['marche']) }), ...((d) => (estObjet(d) && positif(d['reste']) > 0 ? { marchandDoit: { reste: positif(d['reste']), part: positif(d['part']) || positif(d['reste']) } } : {}))(v['marchandDoit']),
     ...(v['visiteurs'] === true && { visiteurs: true as const }),
     ...(estObjet(v['venus']) && { venus: { nombre: entier(v['venus']['nombre']), pas: entier(v['venus']['pas']), ...(fini(v['venus']['refus']) && { refus: entier(v['venus']['refus']) }) } }),
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),

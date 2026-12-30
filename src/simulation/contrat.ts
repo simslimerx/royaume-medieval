@@ -797,8 +797,8 @@ export interface Simulation {
   avis?: readonly Avis[];
   /** Jour du dernier passage du marchand. */
   marche?: number;
-  /** Pièces que le marchand doit au joueur, pour un chef-d'œuvre payé en plusieurs fois. Absent : rien. Une seule dette à la fois. */
-  marchandDoit?: number;
+  /** Ce que le marchand doit au joueur, pour un chef-d'œuvre payé en plusieurs fois, et ce qu'il en rend à chaque passage. Absent : rien. Une seule dette à la fois. */
+  marchandDoit?: { readonly reste: number; readonly part: number };
   /** RÉGLAGE (`activerVisiteurs`). Présent : des journaliers cherchent du travail, le marchand passe, on affiche des avis au babillard. Absent : seul le messager du seigneur entre dans le pays. */
   visiteurs?: true;
   /** Journaliers déjà venus, et pas de la dernière arrivée. */

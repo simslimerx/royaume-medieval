@@ -200,18 +200,18 @@ const sansHalte = ({ halte: _halte, reduite: _reduite, ...e }: Etal): Etal => e;
 export const fermeture = (m: Pick<Monde, 'sim' | 'heure'>, e: Etal): number =>
   e.etape === 'aller' ? MARCHAND.tard - MARCHAND.reste : Math.min(MARCHAND.tard, Math.max(MARCHAND.heures[1], Math.round(m.heure - (m.sim.pas - e.depuis) / 60) + MARCHAND.reste));
 export const enPieces = (n: number): string => `${nombre(n)} pièce${n >= 2 ? 's' : ''}`;
-/** « il t’a rendu 80 pièces, et t’en doit encore 560 ». */
-export const direDette = (doit = 0, rendu = 0): string =>
-  !rendu ? `il te doit encore ${enPieces(doit)}, et t’en rend jusqu’à ${MARCHAND.versement} à chaque passage` : doit ? `il t’a rendu ${enPieces(rendu)}, et t’en doit encore ${nombre(doit)}` : `il t’a rendu ${enPieces(rendu)} : il ne te doit plus rien`;
-/** Il s'installe, et rend d'abord une part de ce qu'il doit, sur sa bourse du jour. */
+/** « il t’a rendu 107 pièces, et t’en doit encore 533 ». */
+export const direDette = (doit?: { readonly reste: number; readonly part: number }, rendu = 0): string =>
+  !doit ? `il t’a rendu ${enPieces(rendu)} : il ne te doit plus rien` : rendu ? `il t’a rendu ${enPieces(rendu)}, et t’en doit encore ${nombre(doit.reste)}` : `il te doit encore ${enPieces(doit.reste)}, et t’en rend ${nombre(Math.min(doit.part, doit.reste))} à chaque passage`;
+/** Il s'installe, et rend d'abord une part de ce qu'il doit, à part de sa bourse du jour. */
 function installe(m: Monde, p: Personne, e: Etal): Personne {
-  const du = m.sim.marchandDoit ?? 0;
-  const rendu = e.rendu === undefined ? Math.min(du, MARCHAND.versement, Math.floor(e.bourse)) : 0;
-  if (rendu > 0) {
+  const doit = m.sim.marchandDoit;
+  const rendu = doit && e.rendu === undefined ? Math.min(doit.reste, doit.part) : 0;
+  if (doit && rendu > 0) {
     m.sim.pieces += rendu;
-    if (du - rendu > 0) m.sim.marchandDoit = du - rendu; else delete m.sim.marchandDoit;
+    if (doit.reste > rendu) m.sim.marchandDoit = { ...doit, reste: doit.reste - rendu }; else delete m.sim.marchandDoit;
   }
-  return { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas, ...(rendu > 0 && { bourse: e.bourse - rendu, rendu }) } };
+  return { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas, ...(rendu > 0 && { rendu }) } };
 }
 /** Une minute du marchand ; null quand il a quitté le pays. */
 export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
@@ -266,7 +266,7 @@ export interface VueMarchand {
   pieces: number;
   bourse: number;
   /** Ce qu'il te doit encore, pour un chef-d'œuvre ; et ce qu'il vient d'en rendre, à ce passage. */
-  doit?: number;
+  doit?: { readonly reste: number; readonly part: number };
   rendu?: number;
   vendre: readonly OffreMarchand[];
   acheter: readonly OffreMarchand[];

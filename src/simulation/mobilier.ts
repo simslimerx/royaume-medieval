@@ -201,6 +201,8 @@ function aLetal(m: Monde): { p: Personne; e: Etal } | string {
   if (p?.etal?.etape !== 'tenir') return 'Le marchand n’est pas là.';
   return entend(m, p, ID_JOUEUR) ? { p, e: p.etal } : 'Approche-toi du marchand.';
 }
+/** Ce qu'il doit, en un an au plus. */
+const dette = (reste: number): { reste: number; part: number } => ({ reste, part: Math.min(reste, Math.max(MARCHAND.versement, Math.ceil(reste / MARCHAND.passages))) });
 /** Vend un meuble, posé ou rangé. Il l'emporte aussitôt, et le remet en vente jusqu'au soir. */
 export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
   commander(etat, (m) => {
@@ -218,15 +220,15 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     // Trop cher pour sa bourse : un chef-d'œuvre se paie en plusieurs fois, s'il ne doit rien déjà.
     const comptant = Math.min(prix, Math.floor(a.e.bourse));
     if (comptant < prix && !(CHEFS_D_OEUVRE as readonly string[]).includes(r.type)) return { raison: `Il n’a que ${comptant} pièces dans sa bourse.` };
-    if (comptant < prix && m.sim.marchandDoit) return { raison: `Il te doit encore ${enPieces(m.sim.marchandDoit)} : il n’achètera pas d’autre chef-d’œuvre avant de te les avoir rendues.` };
+    if (comptant < prix && m.sim.marchandDoit) return { raison: `Il te doit encore ${enPieces(m.sim.marchandDoit.reste)} : il n’achètera pas d’autre chef-d’œuvre avant de te les avoir rendues.` };
     const plein = pose && contenuDe(m, id);
     if (pose) oterDuPlan(m, id);
     else m.sim.ranges = m.sim.ranges.filter((x) => x !== r);
     m.sim.pieces += comptant;
-    if (comptant < prix) m.sim.marchandDoit = prix - comptant;
+    if (comptant < prix) m.sim.marchandDoit = dette(prix - comptant);
     const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
     remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
-    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)} : il t’en rendra jusqu’à ${MARCHAND.versement} à chaque passage.` : '';
+    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)} : il t’en rendra ${dette(prix - comptant).part} à chaque passage, en un an au plus.` : '';
     return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;
   });
 /** Achète un meuble au marchand : il va sous ton toit, d'où tu le ressortiras. */

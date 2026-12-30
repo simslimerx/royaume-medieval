@@ -54,11 +54,11 @@ afterAll(() => void vi.unstubAllGlobals());
 
 describe('la page « Commerce », le marchand', () => {
   it('ce que le marchand doit encore se lit sur la page Commerce, et dans l’avoir', () => {
-    const e = avecSim(avecMarchand(village), { marchandDoit: 640 });
+    const e = avecSim(avecMarchand(village), { marchandDoit: { reste: 640, part: 107 } });
     const p = ouvrir(e, 'Commerce');
-    expect(p.texte()).toContain('Il te doit encore 640 pièces, et t’en rend jusqu’à 80 à chaque passage');
-    const rendu = avecSim(e, { marchandDoit: 560, personnes: e.simulation!.personnes.map((q) => (q.etal ? { ...q, etal: { ...q.etal, rendu: 80 } } : q)) });
-    expect(ouvrir(rendu, 'Commerce').texte()).toContain('Il t’a rendu 80 pièces, et t’en doit encore 560');
+    expect(p.texte()).toContain('Il te doit encore 640 pièces, et t’en rend 107 à chaque passage');
+    const rendu = avecSim(e, { marchandDoit: { reste: 533, part: 107 }, personnes: e.simulation!.personnes.map((q) => (q.etal ? { ...q, etal: { ...q.etal, rendu: 107 } } : q)) });
+    expect(ouvrir(rendu, 'Commerce').texte()).toContain('Il t’a rendu 107 pièces, et t’en doit encore 533');
     expect(ouvrir(avecMarchand(village), 'Commerce').texte()).not.toContain('doit encore');
     expect(detailDe(e, 'pieces').lignes.map((x) => x.titre)).toEqual(['Ta bourse', 'Le marchand te doit']);
   });

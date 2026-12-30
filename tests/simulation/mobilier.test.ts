@@ -156,40 +156,40 @@ describe('acheter et vendre', () => {
     let e = r.etat;
     comparerArgent(devant, e, 'vendre à crédit');
     const reste = prix - MARCHAND.bourse;
-    expect([e.simulation!.pieces - devant.simulation!.pieces, e.simulation!.marchandDoit]).toEqual([MARCHAND.bourse, reste]);
-    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces : il t’en rendra jusqu’à 80 à chaque passage.`);
+    const part = Math.max(80, Math.ceil(reste / 6));
+    expect([e.simulation!.pieces - devant.simulation!.pieces, e.simulation!.marchandDoit]).toEqual([MARCHAND.bourse, { reste, part }]);
+    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces : il t’en rendra ${part} à chaque passage, en un an au plus.`);
     // Une seule dette à la fois ; et ce qu'il doit compte dans l'avoir, sous sa ligne.
     expect(refus(S.vendreMeuble(e, ids[1]!))).toBe(`Il te doit encore ${reste} pièces : il n’achètera pas d’autre chef-d’œuvre avant de te les avoir rendues.`);
     expect(S.avoirDe(e).familles.pieces).toBe(e.simulation!.pieces + reste);
-    expect(S.lireCommerce(e)!.doit).toBe(reste);
+    expect(S.lireCommerce(e)!.doit).toEqual({ reste, part });
     // Il part, revient : la dette reste, baisse d'un versement à chaque passage, et finit.
-    let [verses, passages, jours, unAn] = [0, 0, 0, 0];
+    let [verses, passages, jours] = [0, 0, 0];
     const dites: string[] = [];
     while (e.simulation!.marchandDoit && jours < 48 * 4) {
       const avant = e;
       e = S.avancer(e, 6);
       comparerArgent(avant, e, `jour ${jours}`);
-      const n = (avant.simulation!.marchandDoit ?? 0) - (e.simulation!.marchandDoit ?? 0);
+      const n = (avant.simulation!.marchandDoit?.reste ?? 0) - (e.simulation!.marchandDoit?.reste ?? 0);
       if (n) {
         passages++; verses += n;
-        expect(n).toBe(Math.min(MARCHAND.versement, avant.simulation!.marchandDoit!));
-        // Il lui reste de quoi acheter autre chose.
-        expect(e.simulation!.personnes.find((p) => p.etal)!.etal!.bourse).toBe(MARCHAND.bourse - n);
+        expect(n).toBe(Math.min(part, avant.simulation!.marchandDoit!.reste));
+        // Sa bourse du jour est entière.
+        expect(e.simulation!.personnes.find((p) => p.etal)!.etal!.bourse).toBe(MARCHAND.bourse);
         dites.push(S.alertes(e).find((a) => a.id === 'marchand')!.phrase);
         expect(relue(e).simulation).toEqual(e.simulation);
       }
       jours += 0.25;
-      if (jours === 48) unAn = verses;
     }
     expect(verses).toBe(reste);
-    expect(passages).toBe(Math.ceil(reste / MARCHAND.versement));
-    // Six passages par an.
-    expect(unAn).toBe(Math.min(reste, 6 * MARCHAND.versement));
-    expect(dites[0]).toMatch(/^Le marchand est là jusqu’à \d+ h : il t’a rendu 80 pièces, et t’en doit encore \d+\.$/);
+    expect(passages).toBe(Math.ceil(reste / part));
+    // Au bout d'un an, tout est payé.
+    expect(jours).toBeLessThanOrEqual(48);
+    expect(dites[0]).toMatch(/^Le marchand est là jusqu’à \d+ h : il t’a rendu \d+ pièces, et t’en doit encore \d+\.$/);
     expect(dites.at(-1)).toMatch(/ : il ne te doit plus rien\.$/);
     expect('marchandDoit' in e.simulation!).toBe(false);
     // Quitte, il en prend un autre.
-    expect(ok(S.vendreMeuble(auMarche(e), ids[1]!)).etat.simulation!.marchandDoit).toBeGreaterThan(0);
+    expect(ok(S.vendreMeuble(auMarche(e), ids[1]!)).etat.simulation!.marchandDoit!.reste).toBeGreaterThan(0);
   });
   it('un meuble ordinaire ne se vend pas à crédit', () => {
     const { e, ids } = chezMoi(['paillasse']);
