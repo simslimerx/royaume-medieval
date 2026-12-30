@@ -164,6 +164,13 @@ describe('tracés', () => {
     expect(ok(supprimerTrace(e, id)).etat.traces).toHaveLength(1);
     refus(changerTrace(e, id, { modele: 5 }));
   });
+  it('une vigne ne se déplace pas ; elle se copie et s’arrache', () => {
+    const e = ok(creerTraceObjet(base(), { type: 'rang_vigne', points: [p(2, 12), p(8, 12)] })).etat;
+    const { id } = e.traces[0]!;
+    expect(refus(deplacerTrace(e, id, p(1, 1))).raison).toBe('Une vigne ne se déplace pas : arrache-la et replante-la.');
+    ok(dupliquerTrace(e, id));
+    expect(ok(supprimerTrace(e, id)).etat.traces).toEqual([]);
+  });
   it('ne traverse pas une maison, mais peut s’appuyer sur son mur', () => {
     const r = refus(cloture(base(), p(4, 0.5), p(4, 9)));
     expect(r.raison).toBe('Le tracé traverse une maison.');
