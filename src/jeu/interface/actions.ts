@@ -284,6 +284,8 @@ interface Communs {
   copie(de?: Choisie): Action;
   volets: Action;
 }
+/** Ce que rend un ouvrage bâti que l'on démolit : la règle de la simulation (`DELAI_DEMOLITION`). */
+const MOITIE = (le: 'le' | 'la'): string => `Dans six heures de jeu, la moitié de ses matériaux te revient. D’ici là, Annuler ${le} rend.`;
 /** Une maison, une de ses pièces, ou des murs libres : toujours le même menu. */
 function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: Communs): PetitMenu {
   const { etat } = s.partie;
@@ -309,7 +311,12 @@ function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: C
       ...(copiable(etat, m) ? [o.copie({ genre: 'maison', maisonId: id })] : []),
       a('garder', 'Plan', 'enregistrer', () => s.garderPlan(id)),
       // Une pièce parmi d'autres s'enlève en démolissant ses murs : ici, c'est toute la maison.
-      a('supprimer', 'Démolir', 'supprimer', () => { if (s.appliquer(supprimerMaison(etat, id))) s.ouvrirConstruire(); }, { danger: true }),
+      a('supprimer', 'Démolir', 'supprimer', () => {
+        const faire = (): void => { if (s.appliquer(supprimerMaison(s.partie.etat, id))) s.ouvrirConstruire(); };
+        // Bâtie, elle ne rend que la moitié de ce qu'elle a coûté : on demande. Pas pour un tracé ni un chantier.
+        if (s.vit && !libres && estCouverte(etat, m)) s.construire.demander({ titre: 'Démolir cette maison ?', texte: MOITIE('la'), faire });
+        else faire();
+      }, { danger: true }),
     ],
   };
 }
@@ -367,13 +374,18 @@ function menuMur(s: Session, c: Extract<CibleMur, { genre: 'pan' }>, changer: Co
         s.trace.partirDe(Math.hypot(l.x - p.x, l.y - p.y) < Math.hypot(l.x - q.x, l.y - q.y) ? p : q);
       }), a('tous-murs', 'Tous', 'maison', () => s.selection.choisir({ genre: 'maison', maisonId: m.id }))]),
       a('supprimer', 'Démolir', 'supprimer', () => {
-        const r = supprimerMur(etat, m.id, c.murId);
         // Ce qui tient debout, et non un mur seulement tracé, qui ne coûte rien à enlever.
         const debout = s.vit && estCouverte(etat, m) && !!pourDessin(etat).maisons.find((h) => h.id === m.id)?.murs?.some((x) => x.id === c.murId);
-        if (!s.appliquer(r, false)) return;
-        s.ouvrirConstruire();
-        if (r.ok && r.avis) s.avis(r.avis);
-        if (debout && r.ok) s.avis(`${r.avis ? `${r.avis} ` : ''}Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient.`);
+        const faire = (): void => {
+          const r = supprimerMur(s.partie.etat, m.id, c.murId);
+          if (!s.appliquer(r, false)) return;
+          s.ouvrirConstruire();
+          if (r.ok && r.avis) s.avis(r.avis);
+          if (debout && r.ok) s.avis(`${r.avis ? `${r.avis} ` : ''}Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient.`);
+        };
+        // Une pièce y perd un mur : elle s'ouvre, ou n'en fait plus qu'une avec sa voisine.
+        if (debout) s.construire.demander({ titre: 'Démolir ce mur ?', texte: MOITIE('le'), faire });
+        else faire();
       }, { danger: true }),
     ],
   };

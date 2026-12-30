@@ -3319,6 +3319,28 @@ async function chantier(vue) {
   verifier(await o.passer(24 * 40, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'la maison, le lit et le foyer sont finis');
   await autour(centre, 6);
   await photo('maison-finie');
+  // Bâtie, elle ne se démolit pas d’un seul toucher : « Oui » d’abord ; retoucher « Démolir » y renonce ; Annuler la rend.
+  await t.main.section('maison');
+  await t.toucher(await m(centre.x, centre.y));
+  await t.main.agir('Démolir');
+  await o.attendre(300);
+  const demande = page.locator('.modif-k .question-cran');
+  const combien = async () => (await t.etat()).maisons.length;
+  verifier(/Démolir cette maison \?.*six heures.*moitié/s.test((await demande.innerText()).replace(/\u00a0/g, ' ')) && (await combien()) === 1, `« Oui » avant de démolir (${await demande.innerText()})`);
+  const place = await demande.locator('.oui-cran').evaluate((e) => { const r = e.getBoundingClientRect(); return r.height >= 36 && r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+  verifier(place, '« Oui » se voit et se touche');
+  await photo('demolir-oui');
+  await t.main.agir('Démolir');
+  verifier(!(await demande.count()) && (await combien()) === 1, 'retoucher « Démolir » y renonce');
+  await o.attendre(500);
+  await t.main.agir('Démolir');
+  await o.attendre(500);
+  await t.main.clic('.modif-k .oui-cran');
+  verifier((await combien()) === 0, '« Oui » : la maison est démolie');
+  await lire(() => window.jeu.session.annuler());
+  verifier((await combien()) === 1, 'Annuler la rend');
+  await t.bouton('Agir', '.outils');
+  await autour(centre, 6);
 
   // Y dormir, la nuit venue.
   const vise = await m(centre.x, centre.y);
