@@ -450,7 +450,7 @@ Toutes les lectures de l'écran passent par `lectures.ts` : une faute se dit une
 - Pièces : murs `bois`, plancher `bois`, toit `chaume` ou `bardeaux`, porte `porte_planches`, fenêtre `volet_bois`, lit `lit_planches`. Un autre matériau se paie comme d'habitude.
 - Tracer réserve, effacer rend. Monter prend 30 % du temps de bâtir, et passe avant la file d'ordres.
 - **Tant qu'il en reste**, `faisable(etat, { genre, type })` répond `possible`, avec `caravane` (combien) et `note` (« Dans ta caravane, déjà fait. ») : montre la note à la place du prix. Vaut pour le lit, la porte, les volets, les murs, le plancher et le toit. `devisOuvrage(etat, { genre, type }, quantite)` donne le prix de ce qui dépasse : 0 bûche pour une fenêtre qui vient d'elle.
-- Alerte `poser_lit`, avec `ou`, une fois la maison couverte et tant qu'aucun lit n'est posé.
+- Alerte `poser_lit`, avec `ou`, une fois la maison couverte (une porte, un toit : une halle n'en est pas une) et tant qu'aucun lit n'est posé.
 - Un pays ancien la reçoit à l'ouverture (`placerJoueur`), une seule fois, s'il n'a aucune maison couverte.
 
 ## Sur le toit, et chacun son poste

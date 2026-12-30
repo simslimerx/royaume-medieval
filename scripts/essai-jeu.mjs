@@ -5966,7 +5966,7 @@ async function rangs(vue) {
   await valoir(9150);
   verifier((await richesse()).niveau === 4 && /Journalier Gens de peu, niveau 4 sur 30/.test(await texte()), `niveau 4 (${await texte()})`);
   await cle('rangee/a-faire');
-  verifier(/Tu es devenu Journalier Offre-toi un bon repas Fêter/.test(await texte()), `la fête attend dans « À faire » (${await texte()})`);
+  verifier(/Tu es devenu Journalier Offre-toi un bon repas Fêter \d+ \S+/.test(await texte()), `la fête attend dans « À faire » (${await texte()})`);
   await photo('niveau-4');
   await cle('rang/fete');
   verifier(!(await richesse()).fetes?.length && /Tu t’offres un bon repas/.test(await texte()), `seul : un bon repas (${await texte()})`);
@@ -7678,6 +7678,8 @@ async function maFamille(vue) {
   await vitesse(0);
   await ecran(o, 'Gens', 'Ma famille');
   await doigt('adopter');
+  verifier((await lignee()).adoption === undefined && /Adopter un enfant \?/.test(await royaume(o)), 'adopter demande « Oui »');
+  await doigt('oui/adopter');
   verifier((await lignee()).adoption !== undefined, `un enfant est en route (${await royaume(o)})`);
   await o.page.locator('.royaume .retour').first().click();
   verifier(await passer5(40, () => window.jeu.session.partie.etat.simulation.lignee.nes > 0), 'l’enfant est arrivé');

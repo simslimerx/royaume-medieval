@@ -2,7 +2,7 @@ import { telephone } from './outils';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
-import { ALIX, domaine, donnerLAge, familles, jusqua, laVeille, plait, quandIlsAttendent, unFoyer, uneFamille, uneVieilleFamille } from '../../src/jeu/banc/domaine';
+import { ALIX, deQuoiAdopter, domaine, donnerLAge, familles, jusqua, laVeille, plait, quandIlsAttendent, unFoyer, uneFamille, uneLettre, uneVieilleFamille } from '../../src/jeu/banc/domaine';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -121,7 +121,14 @@ describe('la page Voisins', () => {
     expect(p.texte()).toContain('Pas encore possible Une famille est déjà là');
     p.toucher(`placer/${id}`);
     expect(p.places).toEqual([id]);
+    // Refuser est sans retour : on demande, et toucher encore retire la question.
     p.toucher(`refuser/${id}`);
+    expect([p.titres()[0], familles(p.etat()).map((f) => f.id)]).toEqual(['Veut venir', [id]]);
+    expect(p.texte()).toMatch(/Refuser les \S+ \? Ils reprennent la route aussitôt Oui/);
+    p.toucher(`refuser/${id}`);
+    expect(p.cle(`oui/refuser/${id}`)).toBeUndefined();
+    p.toucher(`refuser/${id}`);
+    p.toucher(`oui/refuser/${id}`);
     expect(p.titres()[0]).toBe('Sur tes terres : 0 sur 1');
   });
 });
@@ -208,6 +215,27 @@ describe('demander Oui, dans Gens', () => {
     expect(pieces(q)).toBe(avant);
     q.toucher('oui/dot/enfant-2');
     expect(pieces(q)).toBe(avant - 200);
+  });
+});
+
+describe('Ma famille : ce qui est sans retour demande « Oui »', () => {
+  it('adopter', () => {
+    const p = ouvrir(deQuoiAdopter(), 'Ma famille');
+    p.toucher('adopter');
+    expect(p.etat().simulation!.lignee!.adoption).toBeUndefined();
+    expect(p.texte()).toMatch(/Adopter un enfant \? Il arrive demain matin, et reste chez toi Oui/);
+    p.toucher('oui/adopter');
+    expect(p.etat().simulation!.lignee!.adoption).toBeDefined();
+  });
+  it('refuser le parti d’une lettre', () => {
+    const p = ouvrir(uneLettre(), 'Ma famille');
+    p.toucher('rangee/a-faire');
+    p.toucher('lire-parti');
+    p.toucher('parti/non');
+    expect(S.lireLignee(p.etat())!.lettre).toBeTruthy();
+    expect(p.texte()).toMatch(/Refuser l’offre du père \S+ \? Elle est perdue pour cette année Oui/);
+    p.toucher('oui/parti/non');
+    expect(S.lireLignee(p.etat())!.lettre).toBeFalsy();
   });
 });
 
@@ -333,6 +361,20 @@ describe('la page Mes gens', () => {
     p.toucher('rangee/a-faire');
     p.toucher('a-faire/payer/aubin');
     expect([avant - S.pieces(p.etat()), S.ceQuOnDoit(p.etat(), 'aubin')]).toEqual([8, 0]);
+  });
+  it('un retard de cent pièces ou plus : « Oui » d’abord, dans « À faire » comme dans la fiche', () => {
+    const e = equipe();
+    const cher = avecSim(e, { pieces: 500, personnes: e.simulation!.personnes.map((x) => (x.id === 'aubin' ? { ...x, contrat: { ...x.contrat!, salaire: 60 } } : x)) });
+    expect(S.ceQuOnDoit(cher, 'aubin')).toBe(120);
+    for (const [ouvre, payer] of [['rangee/a-faire', 'a-faire/payer/aubin'], ['gens-fiche/aubin', 'payer/aubin']] as const) {
+      const p = ouvrir(cher, 'Gens');
+      p.toucher(ouvre);
+      p.toucher(payer);
+      expect(S.pieces(p.etat())).toBe(500);
+      expect(p.texte()).toMatch(/Payer Aubin \? Pour 120 pièces Oui/);
+      p.toucher(`oui/${payer}`);
+      expect([S.pieces(p.etat()), S.ceQuOnDoit(p.etat(), 'aubin')]).toEqual([380, 0]);
+    }
   });
   it('le salaire et le renvoi s’ouvrent dans la fiche, l’un refermant l’autre ; on ne renvoie qu’après « Oui »', () => {
     const p = ouvrir(equipe(), 'Gens');

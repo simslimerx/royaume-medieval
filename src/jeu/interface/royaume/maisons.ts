@@ -1,4 +1,5 @@
 import type { Vec } from '../../../rendu/contrat';
+import { estHalle } from '../../../modele/halles';
 import type { EtatJeu } from '../../contrat';
 import { h } from '../dom';
 import { icone } from '../icones';
@@ -100,9 +101,14 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
       ...(vue ? zones(vue).flatMap((z) => z.lieux.filter((c) => c.panne)).map((c) => std.ligne({ dessin: dessin(c), titre: `${c.nom} est en panne`, sous: c.zone, mal: true, boutons: [remettre(c, 'a-faire')] })) : []),
     ];
   }
-  const relire = (etat: EtatJeu): VueCommuns | null => (vue = avecCommuns ? lireCommuns(etat) : null);
+  /** Un toit sur poteaux et rien d'autre : le jeu n'y compte ni place ni lit, on le dit au lieu de nier ce qui est bâti. */
+  let halleSeule = false;
+  const relire = (etat: EtatJeu): VueCommuns | null => {
+    halleSeule = etat.maisons.some((h) => h.pieces.length) && etat.maisons.every((h) => h.pieces.every((p) => estHalle(h, p.id)));
+    return (vue = avecCommuns ? lireCommuns(etat) : null);
+  };
   return {
-    lire: relire,
+    lire: (etat) => [relire(etat), halleSeule],
     presse(etat) {
       relire(etat);
       const v = page();
@@ -112,7 +118,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
       const v = page()!;
       const lignes = v.logements.map(maison).sort((a, b) => Number(b.mal) - Number(a.mal)).map((x) => x.ligne);
       const titre = v.vit ? `Maisons : ${pluriel(v.couchages, 'lit')} pour ${v.litsVoulus}` : 'Maisons';
-      const maisons = std.section(titre, lignes) ?? h('section', '', h('h2', '', titre), o.vide(v.vit ? 'Aucune maison pour le moment. On dort dehors.' : 'Aucune maison pour le moment.'));
+      const maisons = std.section(titre, lignes) ?? h('section', '', h('h2', '', titre), o.vide(halleSeule ? 'Une halle n’est pas une maison : elle n’a pas de porte, et l’on y dort comme dehors.' : v.vit ? 'Aucune maison pour le moment. On dort dehors.' : 'Aucune maison pour le moment.'));
       return std.page('maisons-r', std.aFaire(aFaire(v)), vue ? std.colonnes([maisons], sectionsCommunes(vue)) : maisons);
     },
     reculer: () => false,

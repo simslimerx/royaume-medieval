@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -178,6 +179,18 @@ describe('ce qui vient de la caravane, et ce qui la dépasse', () => {
     expect(S.alertes(e).find((a) => a.id === 'poser_lit')).toMatchObject({ phrase: 'Ta maison a un toit : pose ton lit, il t’attend tout monté dans ta caravane.', ou: { x: S.caravane(e)!.x } });
     const pose = ok(M.poserMeuble(e, { type: 'lit_planches', point: { x: d.x + 9, y: d.y + 9.6 } })).etat;
     expect(S.alertes(pose).some((a) => a.id === 'poser_lit')).toBe(false);
+  });
+  it('sous une halle seule, couverte, on dort comme dehors : le jeu ne dit pas que la maison a un toit', () => {
+    const { e: e0, d } = avec();
+    const [x, y] = [d.x + 8, d.y + 8];
+    const coins = [[0, 0], [4, 0], [4, 3], [0, 3], [0, 0]].map(([a, b]) => ({ x: x + a!, y: y + b! }));
+    let e = e0;
+    for (let i = 1; i < coins.length; i++) e = ok(M.poserMur(e, coins[i - 1]!, coins[i]!, { genre: 'poteaux' })).etat;
+    const h = e.maisons[0]!;
+    expect([e.maisons.length, h.pieces.every((p) => M.estHalle(h, p.id))]).toEqual([1, true]);
+    e = batiTout(e);
+    expect(S.estCouverte(e, e.maisons[0]!)).toBe(true);
+    expect(S.alertes(e).some((a) => a.id === 'poser_lit')).toBe(false);
   });
   it('un plancher plus grand que le lot : on scie, ou l’on change de sol d’un geste, et la maison se finit', { timeout: 60_000 }, () => {
     const { e: e0, d } = avec();

@@ -2,9 +2,10 @@ import type { EtatJeu } from '../../contrat';
 import { CACHES } from '../ajouts';
 import { bouton, h } from '../dom';
 import { type NomIcone, icone } from '../icones';
-import { type FamilleAvoir, type FamilleObjet, type Ouverture, type QuoiBaisse, type VueRichesse, NIVEAUX_RICHESSE, accepterRang, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, refuserRang } from '../lectures';
+import { type FamilleAvoir, type FamilleObjet, type Ouverture, type QuoiBaisse, type VueRichesse, NIVEAUX_RICHESSE, accepterRang, detaillerAvoir, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, refuserRang } from '../lectures';
 import { insecables } from '../mode';
 import { type VueDetail, detailDe } from './avoir';
+import { type RepasDeFete, repasDeFete, sousLeBouton } from './fete';
 import type { Habitant } from './donnees';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique } from './outils';
@@ -71,6 +72,8 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
   let vue: VueRichesse | null = null;
   let etat: EtatJeu | null = null;
   let triche: string | null = null;
+  /** Ce que mangerait la fête ; null : rien à fêter. */
+  let repas: RepasDeFete | null = null;
   const { nombre, std } = o;
   const ecrire = (n: number): string => (n < 0 ? `−${nombre(-n)}` : nombre(n));
   const enPieces = (n: number): string => `${ecrire(n)} pièce${s(Math.abs(n))}`;
@@ -101,8 +104,8 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
     }
     const f = v.feteDue;
     if (f) l.push(std.ligne({
-      dessin: iconeRoyaume('fete'), titre: `Tu es devenu ${f.nom}`, sous: `${f.seul ? 'Offre-toi un bon repas' : 'Donne une fête à tes gens'}${f.nombre > 1 ? `, ${nombre(f.nombre)} niveaux à fêter` : ''}`,
-      boutons: [o.peutAgir ? std.bouton({ texte: 'Fêter', cle: 'rang/fete', dit: f.seul ? 'M’offrir un bon repas' : 'Donner la fête', faire: () => void o.agir(lancerFete, 'C’est la fête !') }) : null],
+      dessin: iconeRoyaume('fete'), titre: `Tu es devenu ${f.nom}`, sous: `${f.seul ? 'Offre-toi un bon repas' : 'Donne une fête à tes gens'}${f.nombre > 1 ? `, ${nombre(f.nombre)} niveaux à fêter` : ''}`, ...(o.peutAgir && repas?.raison && { note: repas.raison }),
+      boutons: [o.peutAgir ? sousLeBouton(std.bouton({ texte: 'Fêter', cle: 'rang/fete', dit: `${f.seul ? 'M’offrir un bon repas' : 'Donner la fête'}${repas?.entier ? ` : ${repas.entier}` : ''}`, inactif: !!repas?.raison, faire: () => void o.agir(lancerFete, 'C’est la fête !') }), repas?.court) : null],
     }));
     return l;
   }
@@ -137,8 +140,11 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
     barre.setAttribute('aria-hidden', 'true');
     return h('section', '', h('h2', '', `Ton avoir : ${enPieces(v.avoir)}`), barre, std.cases('avoir', v.familles.map((f) => {
       const [nom, ic] = CASES[f.id];
+      // Plus de dettes que de pièces : « 60 / Pièces, 113 dues », et non un nombre sous zéro que rien n'explique.
+      const du = f.id === 'pieces' && f.valeur < 0 && etat ? detaillerAvoir(etat)?.pieces : undefined;
+      const dues = du && Math.round(du.bourse) - f.valeur;
       return {
-        cle: f.id, dit: `${f.nom} : ${enPieces(f.valeur)}. Ce que vaut chaque chose`, dessin: icone(ic), gros: ecrire(f.valeur), petit: nom, mal: f.valeur < 0, classe: `part-r part-${f.id}`,
+        cle: f.id, dit: `${f.nom} : ${du ? `${enPieces(Math.round(du.bourse))} dans ta bourse, ${nombre(dues!)} dues` : enPieces(f.valeur)}. Ce que vaut chaque chose`, dessin: icone(ic), gros: du ? nombre(Math.round(du.bourse)) : ecrire(f.valeur), petit: du ? insecables(`${nom}, ${nombre(dues!)} dues`) : nom, mal: f.valeur < 0, classe: `part-r part-${f.id}`,
         detail() {
           const d = detail();
           return d ? [...d.lignes.map((x) => std.ligne({ titre: x.titre, ...(x.sous && { sous: x.sous }), mal: x.valeur < 0, boutons: [montant(x.valeur)] })), h('p', 'doux note-vaut', insecables(d.phrase))] : [];
@@ -160,12 +166,12 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
     ];
     return rangees.length ? h('section', '', h('h2', '', 'À poser'), std.rangees(rangees)) : null;
   }
-  const relire = (e: EtatJeu): VueRichesse | null => { etat = e; return (vue = lireRichesse(e)); };
+  const relire = (e: EtatJeu): VueRichesse | null => { etat = e; vue = lireRichesse(e); repas = vue?.feteDue ? repasDeFete(e) : null; return vue; };
   return {
     lire(e) {
       relire(e);
       triche = direTriche(e.simulation);
-      return [vue, triche, detail()];
+      return [vue, triche, repas, detail()];
     },
     presse(e) { const v = relire(e); return v ? aFaire(v).length : 0; },
     corps() {
