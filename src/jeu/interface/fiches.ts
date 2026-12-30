@@ -235,8 +235,9 @@ const TOIT = (ouvert = false): LigneFiche => (ouvert ? { id: 'toit', nom: 'Refer
 /** Les matériaux d'un chantier et ce qui le retient, pour le petit menu et pour « Détails ». `arret` : une raison qui passe avant. */
 export function suiviMateriaux(etat: EtatJeu, c: VueChantier, arret?: string): Pick<Fiche, 'infos' | 'materiaux' | 'note'> {
   const liste = materiauxDe(etat, c);
-  const attente = arret ? { phrase: arret, court: abregerPhrase(arret) } : direAttente(etat, c, liste);
-  return { infos: infosMateriaux(liste), materiaux: { liste, attente: attente?.court ?? '' }, ...(attente && { note: attente.phrase }) };
+  const attente = arret ? { phrase: arret, court: abregerPhrase(arret), autre: true } : direAttente(etat, c, liste);
+  // Ce qui manque se lit dans les cases ; le petit menu ne garde qu'une autre raison.
+  return { infos: infosMateriaux(liste), materiaux: { liste, attente: (attente?.autre && attente.court) || '' }, ...(attente && { note: attente.phrase }) };
 }
 /** `ici` : l'endroit touché, où l'on peut toujours l'envoyer. */
 function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert }: Touche): Fiche {

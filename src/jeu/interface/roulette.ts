@@ -5,7 +5,7 @@ import { lesPremieres, sousLigne } from './deuxLignes';
 import { type Fiche, type LigneFiche, PAUSE } from './fiches';
 import type { IdEquipement } from './lectures';
 import type { NomIcone } from './icones';
-import { type Materiau, compte } from './materiaux';
+import type { Materiau } from './materiaux';
 import { insecables } from './mode';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
@@ -46,6 +46,8 @@ export interface Cran {
   section?: true;
   /** La question avant un geste sans retour, sous l'action touchée : `bref` et `sous`, puis « Oui ». */
   question?: true;
+  /** Sur un chantier : l'image et le nom, sans deuxième ligne, dans une ligne plus basse. */
+  fine?: true;
   /** « Le reste » : replié ou non. */
   reste?: 'ferme' | 'ouvert';
   /** Grisé pour de bon : il ne répond pas au doigt. */
@@ -108,7 +110,7 @@ function avancer({ texte, part }: { texte: string; part: number }): string {
 /** Le doigt parti plus loin que cela du menu et de son départ (px) : il renonce, lever ne fait rien. */
 const DEHORS = 90;
 /** Autour d'une action (px) : au moins `mini` de haut, l'air au-dessus et au-dessous, une ligne du nom, une ligne de dessous, la jauge. */
-const ACTION = { mini: 44, air: 8, nom: 17, sous: 16, jauge: 7 };
+const ACTION = { mini: 44, fine: 38, air: 8, nom: 17, sous: 16, jauge: 7 };
 const SECTION = { mini: 36, air: 14 };
 const HAUT_RESTE = 42;
 const QUESTION = { air: 16, bouton: 42 };
@@ -122,8 +124,11 @@ const HAUT_BOUTON = 44;
 export const LARGEUR = 236;
 /** Ce que le nom d'une action laisse à l'image, aux marges et au bord ; ce que prennent le chevron, les saisons, une grande image. */
 const AUTOUR = { ligne: 57, chevron: 17, saisons: 61, image: 4, note: 34, titre: 18 };
-/** Sous le titre d'un chantier : une rangée de matériaux, une ligne de la phrase (entière, jamais coupée), l'air autour ; l'image et l'écart d'un matériau, les marges du bloc (px). */
-const SUITE = { rang: 20, ligne: 16, air: 8, image: 20, ecart: 9, marge: 24 };
+/** Sous le titre d'un chantier (px) : des cases de matériaux, trois par rangée ; une ligne de ce qui le retient (entière, jamais coupée), l'air autour, les marges. `serre` : un écran bas et plus d'une rangée. */
+export const CASES = { par: 3, haut: 58, serre: 34, ecart: 5, bas: 8 };
+const SUITE = { ligne: 16, air: 7, marge: 24 };
+/** Ses actions n'ont pas de deuxième ligne, sauf un refus. */
+const SANS_SOUS = new Set(['batir', 'priorite', 'abandonner', 'effacer']);
 /** Entre le doigt, ou la souris, et le menu : la main ne le couvre pas ; `serre` : faute de mieux. */
 const ECART = { doigt: 34, souris: 10, serre: 10 };
 /** Doigt au bord d'un menu plus haut que l'écran : il défile (px/s). */
@@ -154,7 +159,9 @@ function direTete(f: Fiche): string[] {
     // Pour quelqu'un, ce qu'il fait ; pour un tas, ce qu'il contient.
     : f.details !== undefined && f.infos?.[0] ? f.infos.map((i) => [i.texte, i.etat].filter(Boolean).join(' : '))
     : f.note && f.note !== PAUSE && !f.materiaux ? [f.note] : []);
-  const ou = f.avance && f.resume === undefined ? [/\d/.test(f.avance.texte) || !f.avance.part ? f.avance.texte : `${f.avance.texte}, ${avancer({ texte: '', part: f.avance.part })}`] : [];
+  // Un chantier de maison : « Étape 3 sur 10 », sans le nom de l'étape, qui est dans « Détails ».
+  const etape = f.materiaux && /^Étape \d+ sur \d+/.exec(f.avance?.texte ?? '')?.[0];
+  const ou = etape ? [etape] : f.materiaux && f.avance ? [`${f.avance.texte}, ${avancer({ texte: '', part: f.avance.part })}`] : f.avance && f.resume === undefined ? [/\d/.test(f.avance.texte) || !f.avance.part ? f.avance.texte : `${f.avance.texte}, ${avancer({ texte: '', part: f.avance.part })}`] : [];
   const tout = [...ou, ...(f.dit ? [f.dit] : []), ...l].map((x) => x.replace(/(?<!\.)\.$/, '')).filter(Boolean);
   return tout.length > DITS + 1 ? [...tout.slice(0, DITS), `et ${tout.length - DITS} autres`] : tout;
 }
@@ -171,7 +178,9 @@ export class Roulette {
   dits: readonly string[] = [];
   /** Le temps est arrêté, et cela compte ici. */
   pause = false;
-  /** Un chantier : ses matériaux, et ce qui le retient. */
+  /** Les cases des matériaux sont plus basses : l'écran l'est aussi. */
+  serre = false;
+  /** Un chantier : ses matériaux, et ce qui le retient en dehors d'eux. */
   materiaux: readonly Materiau[] = [];
   retient = '';
   /** Les actions que l'on voit d'abord : décidé à l'ouverture, pour que rien ne passe d'un côté à l'autre sous le doigt. */
@@ -258,22 +267,25 @@ export class Roulette {
     this.titre = f.avance ? f.titre.replace(/ en chantier$/, '') : f.titre;
     this.dits = direTete(f);
     [this.materiaux, this.retient] = [f.materiaux?.liste ?? [], f.materiaux?.attente ?? ''];
-    // Un chantier garde la phrase de ce qui lui manque : la pause se dit quand même.
-    this.pause = f.note === PAUSE;
+    this.pause = f.note === PAUSE && !f.materiaux;
     const lignes = f.lignes.map((l): Cran => {
       const { id, nom, detail, sorte, bouton, donne, avancement, culture, saisons, choisie, pale, vers, dessin, muet, feminin, section } = l;
       const cle = sansMarque(id);
       const arret = sorte === 'demandee' && bouton === 'Arrêter';
       const geste = GESTES[cle];
       const quoi = arret ? nom.replace(/ (pour|quand|ce|cette) .*/, '') : nom;
+      const fine = !!f.materiaux && SANS_SOUS.has(cle) && sorte !== 'refusee';
       return {
-        id, detail, sorte, ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), ...(section && { section: true as const }), icone: iconeDe(cle), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
+        id, detail, sorte, ...(fine && { fine }), ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), ...(section && { section: true as const }), icone: iconeDe(cle), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
         nom: arret ? `Arrêter : ${quoi.charAt(0).toLowerCase()}${quoi.slice(1)}` : nom,
-        bref: section ? nom : arret ? 'Arrêter' : cle === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || (feminin ? BREFS_ELLE[cle] : undefined) || abreger(cle, nom),
-        sous: arret ? `${quoi} : ${sousLigne(l, cle).replace(/^\p{Lu}(?=[\p{Ll}’ ])/u, (x) => x.toLowerCase())}` : sousLigne(l, cle),
+        bref: section ? nom : fine && arret ? 'Arrêter d’y travailler' : fine && sorte === 'demandee' ? nom : arret ? 'Arrêter' : cle === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || (feminin ? BREFS_ELLE[cle] : undefined) || abreger(cle, nom),
+        sous: fine ? '' : arret ? `${quoi} : ${sousLigne(l, cle).replace(/^\p{Lu}(?=[\p{Ll}’ ])/u, (x) => x.toLowerCase())}` : sousLigne(l, cle),
         note: section && section !== true ? avancer(section) : '',
       };
     });
+    // La même raison sous l'action impossible : elle ne se dit qu'une fois.
+    const nu = (x: string): string => x.replace(/\.$/, '');
+    if (this.retient && lignes.some((c) => c.sorte === 'refusee' && nu(c.sous) === nu(this.retient))) this.retient = '';
     const actions = f.lignes.filter((_, i) => lignes[i]!.ou === 'ligne');
     if (!this.premieres) this.premieres = new Set(lesPremieres(actions, sansMarque));
     const { premieres } = this;
@@ -326,19 +338,13 @@ export class Roulette {
     if (c.section) return Math.max(SECTION.mini, SECTION.air + this.plier(c.bref, this.large - 24 - (c.note ? this.mesurer(c.note, 'sous') + 10 : 0), 'titre') * TETE.titre);
     if (c.question) return QUESTION.air + this.plier(c.bref, this.large - 24, 'nom') * ACTION.nom + this.plier(c.sous, this.large - 24, 'sous') * ACTION.sous + QUESTION.bouton;
     const large = this.large - AUTOUR.ligne - (c.vers ? AUTOUR.chevron : 0) - (c.saisons ? AUTOUR.saisons : 0) - (c.culture || c.dessin ? AUTOUR.image : 0);
-    return Math.max(ACTION.mini, ACTION.air + this.plier(c.bref, large, 'nom') * ACTION.nom + this.plier(c.sous, large, 'sous') * ACTION.sous + (c.avancement === undefined ? 0 : ACTION.jauge));
+    return Math.max(c.fine ? ACTION.fine : ACTION.mini, ACTION.air + this.plier(c.bref, large, 'nom') * ACTION.nom + this.plier(c.sous, large, 'sous') * ACTION.sous + (c.avancement === undefined || c.fine ? 0 : ACTION.jauge));
   }
   /** Ce que prennent les matériaux et leur phrase (px). */
   private get hautSuite(): number {
-    if (!this.materiaux.length && !this.retient) return 0;
-    const large = this.large - SUITE.marge;
-    let [rangs, x] = [this.materiaux.length ? 1 : 0, 0];
-    for (const m of this.materiaux) {
-      const w = SUITE.image + this.mesurer(`${compte(m)}${m.sorte === 'route' ? ' en route' : ''}`, 'sous') * 1.1;
-      if (x && x + w > large) [rangs, x] = [rangs + 1, 0];
-      x += w + SUITE.ecart;
-    }
-    return rangs * SUITE.rang + this.plier(this.retient, large, 'sous') * SUITE.ligne + SUITE.air;
+    const rangs = Math.ceil(this.materiaux.length / CASES.par);
+    const cases = rangs && rangs * (this.serre ? CASES.serre : CASES.haut) + (rangs - 1) * CASES.ecart + CASES.bas;
+    return cases + (this.retient ? this.plier(this.retient, this.large - SUITE.marge, 'sous') * SUITE.ligne + SUITE.air : 0);
   }
   private get hautTete(): number {
     const large = this.large - AUTOUR.titre - this.crans_.filter((c) => c.ou === 'titre').length * BOUTON_TITRE;
@@ -352,9 +358,12 @@ export class Roulette {
     const a = this.ancre!;
     const z = this.s.camera.zone;
     const borner = (v: number, bas: number, haut: number): number => Math.max(bas, Math.min(Math.max(bas, haut), v));
-    const [l, suite, tete] = [this.large, this.hautSuite, this.hautTete];
     const gestes = this.crans_.some((c) => c.ou === 'geste') ? HAUT_GESTES : 0;
     const total = this.debut(this.hauts.length);
+    this.serre = false;
+    // Couché, deux rangées de cases ne laisseraient pas de place aux actions.
+    this.serre = this.materiaux.length > CASES.par && this.hautTete + gestes + 2 + total > z.y1 - z.y0 - 12;
+    const [l, suite, tete] = [this.large, this.hautSuite, this.hautTete];
     const bati = tete + gestes + 2;
     // Couché, il manque quelques pixels : il monte sur la barre du haut plutôt que de se couper.
     const y0 = bati + total > z.y1 - z.y0 - 12 ? Math.min(z.y0, -2) : z.y0;

@@ -3111,6 +3111,10 @@ async function chantier(vue) {
   await autour(hutte);
   await t.derouler(await m(hutte.x, hutte.y));
   verifier(/Hutte de branches.*Y travailler.*Détails/.test(await t.crans()), `le chantier (${await t.crans()})`);
+  // Ses matériaux en cases, le même compte que dans « Détails » ; ses actions n'ont que leur nom.
+  const cases = await page.locator('.cases-crans > span').evaluateAll((l) => l.map((e) => [e.getAttribute('aria-label'), e.offsetHeight, e.scrollWidth <= e.clientWidth]));
+  verifier(cases.length === 1 && /^Bois : (\d sur )?8, /.test(cases[0][0]) && cases[0][1] === 58 && cases[0][2], `une case par matériau (${JSON.stringify(cases)})`);
+  verifier(await page.locator('.action-cran[data-cran="batir"], .action-cran[data-cran="priorite"], .action-cran[data-cran="abandonner"]').evaluateAll((l) => l.length === 3 && l.every((e) => e.offsetHeight === 38 && e.querySelector('.sous-cran').hidden)), 'trois lignes, le nom seulement');
   await photo('hutte-en-chantier');
   await t.cran('Détails');
   verifier(/8 bûches/.test(await carte()), `le devis se lit dans Détails (${await carte()})`);
@@ -3171,7 +3175,7 @@ async function chantier(vue) {
   await t.bouton('Agir', '.outils');
   await autour(centre, 6);
   await t.derouler(await m(centre.x, centre.y));
-  verifier(/Étape 1\/10.*Aller ici/.test(await t.crans()), `étape un sur dix (${await t.crans()})`);
+  verifier(/Étape 1 sur 10.*Aller ici/.test(await t.crans()), `étape un sur dix (${await t.crans()})`);
   await photo('maison-etape-1');
   await t.cran('Mettre en priorité');
   for (const [k, nom] of [[4, 'murs'], [6, 'toit']]) {

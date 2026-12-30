@@ -2,7 +2,7 @@ import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables } from './mode';
-import { compte, lireMateriau, tonDe } from './materiaux';
+import { enCase, lireMateriau } from './materiaux';
 import { type Cran, type Ecrit, RESTE } from './roulette';
 import { SAISONS } from './vivres';
 import { imageCulture, imageDe, imageRessource } from './royaume/images';
@@ -17,8 +17,8 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   const dits = h('div', 'dits-crans');
   const [avant, boutons] = [h('div', 'boutons-crans'), h('div', 'boutons-crans')];
   const tete = h('div', 'tete-roulette', avant, h('div', 'mots-tete', titre, dits), boutons);
-  // Un chantier : ce qui est sur place, ce qui manque, et la première chose à faire.
-  const materiaux = h('div', 'materiaux-crans');
+  // Un chantier : ce qui est sur place, ce qui manque, et une autre raison qui le retient.
+  const materiaux = h('div', 'cases-crans');
   const attente = h('p', '');
   const suite = h('div', 'sous-tete', materiaux, attente);
   const liste = h('div', 'crans');
@@ -114,13 +114,19 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       tete.style.height = `${place.tete - place.suite}px`;
       suite.hidden = !place.suite;
       suite.style.height = `${place.suite}px`;
+      materiaux.classList.toggle('serre', r.serre);
+      materiaux.hidden = !r.materiaux.length;
+      attente.hidden = !r.retient;
       attente.textContent = insecables(r.retient);
       const vus = JSON.stringify(r.materiaux);
       if (vus !== vusMateriaux) {
         vusMateriaux = vus;
         peintre.oublier(materiaux);
         materiaux.replaceChildren(...r.materiaux.map((m) => {
-          const x = h('span', tonDe(m), imageRessource(peintre, m.ressource), h('b', '', compte(m)), m.sorte === 'route' ? h('span', '', 'en route') : null);
+          const { la, sur } = enCase(m);
+          const plein = h('i', '');
+          plein.style.width = `${Math.round((100 * m.apporte) / m.requis)}%`;
+          const x = h('span', m.manque ? 'manque' : '', imageRessource(peintre, m.ressource), h('b', (la + (sur ?? '')).length > 7 ? 'long' : '', la, sur ? h('small', '', ` / ${sur}`) : null), sur ? h('span', 'jauge-recolte', plein) : h('em', '', 'Sur place'));
           x.setAttribute('role', 'img');
           x.setAttribute('aria-label', lireMateriau(m));
           return x;
@@ -154,7 +160,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         x.b.dataset.sorte = c.sorte;
         x.b.classList.toggle('vise', i === index);
         x.b.classList.toggle('pale', !!c.pale);
-        x.jauge.hidden = c.avancement === undefined;
+        x.jauge.hidden = c.avancement === undefined || !!c.fine;
         x.part.style.width = `${Math.round((c.avancement ?? 0) * 100)}%`;
       });
       Object.assign(element.style, { left: `${place.x}px`, top: `${place.y}px`, width: `${place.l}px`, height: `${place.h}px` });

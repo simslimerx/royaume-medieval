@@ -131,9 +131,26 @@
 .mots-tete > b { display: block; font: 700 15.5px/18px var(--serif); color: var(--titre); overflow-wrap: anywhere; }
 .dits-crans > * { display: block; font-size: 12.5px; font-style: normal; line-height: 16px; overflow-wrap: anywhere; }
 .dits-crans > em { color: var(--encre-douce); }
-.sous-tete { box-sizing: border-box; padding: 1px 11px 0; border-bottom: 1px solid var(--trait); overflow: hidden; }
-.sous-tete > p { margin: 0; font-size: 12.5px; line-height: 16px; }
-.roulette .materiaux-crans > span { height: 20px; }
+.sous-tete { box-sizing: border-box; border-bottom: 1px solid var(--trait); overflow: hidden; }
+.sous-tete > p { margin: 0 11px; font-size: 12.5px; line-height: 16px; color: var(--accent); }
+/* Les matériaux d'un chantier : des cases de même largeur, trois par rangée. */
+.cases-crans { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 58px; gap: 5px; padding: 0 8px 7px; }
+.cases-crans[hidden] { display: none; }
+.cases-crans > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; box-sizing: border-box; padding: 3px; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+.cases-crans canvas { flex: none; width: 24px; height: 24px; }
+.cases-crans b { font-size: 14px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cases-crans small { font-size: 12px; font-weight: 600; color: var(--encre-douce); }
+.cases-crans .long, .cases-crans .long small { font-size: 10.5px; letter-spacing: -0.02em; }
+.cases-crans em { font-size: 11px; font-style: normal; line-height: 1; color: var(--encre-douce); }
+.cases-crans .jauge-recolte { width: 82%; height: 4px; margin: 1px 0 0; }
+.cases-crans > .manque { border-color: var(--accent); }
+.cases-crans > .manque :is(b, small) { color: var(--accent); }
+.cases-crans > .manque .jauge-recolte i { background: var(--accent); }
+.cases-crans.serre { grid-auto-rows: 34px; }
+.cases-crans.serre > span { flex-direction: row; }
+.cases-crans.serre canvas { width: 18px; height: 18px; }
+.cases-crans.serre :is(em, .jauge-recolte) { display: none; }
+.cases-crans.serre > span:has(em) { border-color: var(--actif); }
 .boutons-crans { flex: none; display: flex; }
 .fenetre-crans { overflow: hidden; }
 .cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
@@ -189,16 +206,12 @@
 .tete-crans > p > span.plie { white-space: normal; }
 .tete-crans > p > span:empty { display: none; }
 /* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge introuvable. */
-.materiaux-crans { display: flex; flex-wrap: wrap; gap: 0 9px; }
-.materiaux-crans > span { display: flex; align-items: center; height: 19px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.materiaux-crans canvas { flex: none; width: 16px; height: 16px; margin-right: 3px; }
-.materiaux-crans > span > span { margin-left: 3px; font-size: 11px; }
-.materiaux-crans > .bon, .info-fiche.info-fiche > b.bon { color: #3f6a26; }
-.materiaux-crans > .attente, .info-fiche.info-fiche > b.attente { color: #96560a; }
-.materiaux-crans > .manque, .info-fiche.info-fiche > b.manque { color: #b3261e; }
-:root[data-moment='nuit'] :is(.materiaux-crans > .bon, .info-fiche.info-fiche > b.bon) { color: #a9c67c; }
-:root[data-moment='nuit'] :is(.materiaux-crans > .attente, .info-fiche.info-fiche > b.attente) { color: #e5aa55; }
-:root[data-moment='nuit'] :is(.materiaux-crans > .manque, .info-fiche.info-fiche > b.manque) { color: #f0897a; }
+.info-fiche.info-fiche > b.bon { color: #3f6a26; }
+.info-fiche.info-fiche > b.attente { color: #96560a; }
+.info-fiche.info-fiche > b.manque { color: #b3261e; }
+:root[data-moment='nuit'] .info-fiche.info-fiche > b.bon { color: #a9c67c; }
+:root[data-moment='nuit'] .info-fiche.info-fiche > b.attente { color: #e5aa55; }
+:root[data-moment='nuit'] .info-fiche.info-fiche > b.manque { color: #f0897a; }
 .cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
 .petit-menu .cran + .cran:not(.action-meuble) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
 .petit-menu .cran { width: 100%; }
