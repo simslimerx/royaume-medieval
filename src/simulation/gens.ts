@@ -60,7 +60,7 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord, choisirTravail, cleDeSciage, lireSciage } from './travaux';
+import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
@@ -786,6 +786,8 @@ function travailler(m: Monde, p: Personne): Personne {
     const mieux = prochainTravail(m, p);
     if (mieux && avantLeFilon(m, p, mieux, t)) return { ...couper(m, p), activite: OISIF };
   }
+  // Ce champ est confié à d'autres : il le leur rend, sans attendre d'avoir fini.
+  if (a.ordre === undefined && m.sim.pas % 30 === 0 && laisseLeChamp(m, p, t)) return { ...couper(m, p), activite: OISIF };
   if (t.cle[0] === 'v' || t.cle[0] === 'l') return devantLePanneau(m, p, t);
   // Au feu : il jette ses seaux jusqu'à ce qu'il soit éteint (`usure.ts` compte les minutes).
   if (t.cle[0] === 'r') {
@@ -1119,7 +1121,7 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
   const o = ordreActif(p);
   if (!o) return p;
   // Une récolte mûre, une semaille à temps : la file attend un peu. Pas ce qu'on lui a dit de faire tout de suite.
-  if (o.genre === 'travailler' && !o.presse && !['p', 's', 'x'].includes(o.cle![0]!) && p.autonome) {
+  if (cedeAuChamp(p)) {
     const t = champDAbord(m, p);
     if (t) return p.activite.cle === t.cle && p.activite.ordre === undefined ? p : { ...couper(m, p), activite: debuter(t) };
   }

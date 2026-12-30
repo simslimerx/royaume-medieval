@@ -483,6 +483,7 @@ Actif tout de suite ; rien à régler. Fichiers `postes.ts`, `donnees/postes.ts`
 - `vivres(etat)` : jours en réserve, `enTerre`, `voulu`, `manque`, `aSemer` (m²), `delai` (jours pour semer). Conseil : `CHAMP.parPersonne`, 100 m² de légumes par personne, semés au printemps et ressemés en été.
 - `avantHiver(etat, maison)` pendant le tracé : `phrase` si elle ne sera pas prête avant l'hiver.
 - Un champ mûr, et des légumes à semer quand les vivres ne suffisent pas, passent avant une mise en priorité et avant la file d'ordres. Priorité basse sur le champ : il attend.
+- **Un champ confié** (`laisseA`, `travaux.ts`) : dès qu'un des gens du joueur en est chargé (ordre permanent, avis pris ou ordre direct), le personnage du joueur le lui laisse, même mûr, et le lui rend dans la demi-heure s'il y était déjà. Il n'y aide de lui-même que sans rien d'autre à faire, s'il reste une place une fois gardées celles des gens chargés. Exception : un champ qui n'attend pas et que tous délaissent parce qu'ils sont pris ailleurs. Un ordre direct du joueur l'y envoie toujours.
 - `ordonner(etat, qui, demande, { devant: true })` : avant ses autres ordres, qui suivront. `{ file: false }` : tout de suite, à la place des autres.
 
 ## Brancher la montagne

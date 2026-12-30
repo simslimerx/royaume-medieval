@@ -35,7 +35,7 @@ import { attraitDuRangement, avancerFournee, detourne, estGardee, fournees, refu
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, sansCouper, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
-import { affichage, affichages, lecture } from './avis';
+import { affichage, affichages, consigneDe, lecture } from './avis';
 import { estFait, litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
@@ -870,7 +870,8 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
   }
   for (const x of m.sim.parcelles) for (const cle of [`p:${x.id}`, `s:${x.id}`]) {
     const t = travailDe(m, cle);
-    if (t?.presse && m.sim.importances[t.genre] !== 0 && auTravail(m, cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id)) return t;
+    // Confié à quelqu'un : le personnage du joueur, qui a ses ordres, ne s'en détourne pas.
+    if (t?.presse && !laisseA(m, p, t).length && m.sim.importances[t.genre] !== 0 && auTravail(m, cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id)) return t;
   }
   return null;
 }
@@ -882,9 +883,48 @@ const rangeEnPassant = (m: Monde, p: Personne, { cle, transport: r }: Travail): 
   const s = m.sim.rangeSeul !== false && r && estNourriture(r.ressource) ? stockDe(m, cle.slice(2)) : undefined;
   return !!s && partLibre(m, s, r!.ressource, p.id) > 0.01;
 };
+/**
+ * Ceux à qui le joueur a confié ce champ, par un ordre permanent, un avis qu'ils ont pris ou un ordre direct, et qui peuvent s'en charger. On ne
+ * regarde pas si les outils sont pris : ils le sont parfois par le personnage du joueur, qui doit justement les rendre.
+ */
+const confies = (m: Monde, t: Travail): Personne[] => (t.cle[0] !== 'p' && t.cle[0] !== 's' ? [] : m.sim.personnes.filter((q) => q.statut === 'solde'
+  && (q.consignes.some((c) => repondA(t, c)) || q.ordres.some((o) => o.transmis && o.cle === t.cle) || !!m.sim.avis?.some((a) => a.etat === 'affiche' && a.pris.includes(q.id) && repondA(t, consigneDe(m, a))))
+  && !(m.sim.familles?.village?.bras?.etape === 'la' && m.sim.familles.village.bras.personne === q.id) && !(q.vie && interditParLAge(m, q, t))));
+/** Il a un ordre à suivre, mais quitterait son ouvrage pour un champ qui n'attend pas (`suivreOrdre`) : pas ce qu'on lui a dit de faire tout de suite. */
+export function cedeAuChamp(q: Personne): boolean {
+  const o = q.ordres.find((x) => x.transmis);
+  return !!o && q.autonome && o.genre === 'travailler' && !o.presse && !['p', 's', 'x'].includes(o.cle![0]!);
+}
+/** Le voilà pris par autre chose : on ne lui garde pas sa place au champ. Manger, dormir ou souffler ne compte pas, il revient. */
+const prisAilleurs = (q: Personne, t: Travail): boolean => {
+  if (t.presse && cedeAuChamp(q)) return q.activite.cle?.[0] === 'p' && q.activite.cle !== t.cle;
+  return (q.activite.cle !== undefined && q.activite.cle !== t.cle) || q.ordres.some((o) => o.transmis && o.cle !== t.cle);
+};
+/** Ceux à qui le personnage du joueur laisse ce champ. Personne s'il n'attend pas (mûr, ou vivres trop courts) et que tous sont pris ailleurs : une récolte ne se perd pas pour autant. */
+const laisseA = (m: Monde, p: Personne, t: Travail): Personne[] => {
+  const eux = p.statut === 'joueur' ? confies(m, t) : [];
+  return t.presse && !auTravail(m, t.cle, p.id) && eux.every((q) => prisAilleurs(q, t)) ? [] : eux;
+};
+/** Reste-t-il une place à ce champ, une fois gardées celles de qui le joueur en a chargé ? */
+const resteUnePlace = (m: Monde, p: Personne, t: Travail, eux: readonly Personne[]): boolean =>
+  auTravail(m, t.cle, p.id) + eux.filter((q) => q.activite.cle !== t.cle && !prisAilleurs(q, t)).length < t.ensemble;
 /** La tâche désignée la plus utile pour cette personne : importance, métier, urgence, distance. Null s'il n'y a rien de faisable. */
-export const choisirTravail = (m: Monde, p: Personne, permis?: (t: Travail) => boolean): Travail | null =>
-  (p.statut === 'libre' || !p.autonome ? null : lePlusUtile(m, p, (t) => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))))));
+export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => boolean): Travail | null {
+  if (p.statut === 'libre' || !p.autonome) return null;
+  const voulu = (t: Travail): boolean => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))));
+  const champs = p.statut === 'joueur' ? new Map(tousLesTravaux(m).map((t) => [t.cle, laisseA(m, p, t)] as const).filter(([, eux]) => eux.length)) : null;
+  if (!champs?.size) return lePlusUtile(m, p, voulu);
+  // Le joueur a mis quelqu'un à ces champs : son personnage les leur laisse. Sans rien d'autre à faire, il y donne la main s'il reste une place.
+  return lePlusUtile(m, p, (t) => voulu(t) && !champs.has(t.cle)) ?? lePlusUtile(m, p, (t) => champs.has(t.cle) && voulu(t) && resteUnePlace(m, p, t, champs.get(t.cle)!));
+}
+/** Il travaillait de lui-même à un champ que le joueur vient de confier : le laisse-t-il ? Oui s'il a mieux à faire, ou si l'on attend sa place. */
+export function laisseLeChamp(m: Monde, p: Personne, t: Travail): boolean {
+  if (p.statut !== 'joueur' || p.consignes.some((c) => repondA(t, c))) return false;
+  const eux = laisseA(m, p, t);
+  if (!eux.length) return false;
+  const mieux = resteUnePlace(m, p, t, eux) ? choisirTravail(m, p) : null;
+  return !mieux || !laisseA(m, p, mieux).length;
+}
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
   const feu = foyersDe(m).length > 0;
