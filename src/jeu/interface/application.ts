@@ -321,7 +321,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Le temps qu'il fait, sous l'heure
   const coucheCiel = { reculer: () => { ficheCiel?.fermer(); return true; } };
-  const ficheCiel = s.surLaCarte ? creerFicheCiel(() => partie.etat, (oui) => (oui ? empiler(coucheCiel) : depiler(coucheCiel))) : null;
+  const ficheCiel = s.surLaCarte ? creerFicheCiel(() => partie.etat, (oui) => (oui ? empiler(coucheCiel) : depiler(coucheCiel)), (ordre, dit) => {
+    s.nouvelleAction();
+    if (s.recolte.appliquer(ordre(partie.etat)) && !s.message) s.avis(dit, 'info', true);
+  }) : null;
   if (ficheCiel) racine.addEventListener('pointerdown', (e) => { if (ficheCiel.ouverte() && !(e.target as Element).closest('.fiche-ciel, .heure')) ficheCiel.fermer(); }, { capture: true, signal });
 
   // ── Commandes : les boutons, le clavier et la souris passent tous par elles

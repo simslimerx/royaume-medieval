@@ -6222,6 +6222,9 @@ async function meteo(vue) {
   verifier(/Aujourd’hui/.test(await fiche.innerText()) && /Demain/.test(await fiche.innerText()), `aujourd’hui et demain (${await fiche.innerText()})`);
   const b = await fiche.boundingBox();
   verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= ecran.width && b.y + b.height <= ecran.height, `la fiche tient dans l’écran (${JSON.stringify(b)})`);
+  const { titre, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); return { titre: x.querySelector('.titre-ciel').innerText, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
+  verifier(/^(Printemps|Été|Automne|Hiver), jour \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  verifier(b.width <= 316 && lignes.length >= 2 && lignes.every((x) => x >= 34), `des lignes serrées (${b.width}, ${lignes})`);
   const croix = await page.locator('.fermer-ciel').boundingBox();
   verifier(croix.width >= 44 && croix.height >= 44, 'la croix se touche facilement');
   await page.mouse.click(ecran.width / 2, ecran.height * 0.7);
@@ -6257,6 +6260,18 @@ async function meteo(vue) {
   const [interieur, exterieur] = [await change({ x: dedans.x - 1.2, y: dedans.y + 0.4 }), await change({ x: dedans.x, y: dedans.y + 5.5 })];
   verifier(exterieur > 60 && interieur < exterieur / 4, `il ne pleut pas dans la maison ouverte (dedans ${interieur}, dehors ${exterieur} ; ${JSON.stringify(maison)})`);
   await photo('maison-ouverte');
+  // Il va geler : un seul bouton, dans la fiche, couvre tous les champs ; puis il n'y est plus.
+  await sous('gelee');
+  await page.locator('.heure').click();
+  const couvrir = fiche.locator('button', { hasText: 'Couvrir' });
+  const place = await couvrir.boundingBox();
+  verifier(place.width >= 44 && place.height >= 44, `« Couvrir » se touche facilement (${JSON.stringify(place)})`);
+  await photo('gelee');
+  await couvrir.click();
+  await o.attendre(300);
+  verifier(await lire((c) => window.jeu.session.partie.etat.simulation.personnes[0].ordres[0]?.cle === `d:meteo/paille/${c}`, champ), 'il couvre le champ d’abord');
+  verifier(/Il couvre ton champ/.test(await fiche.innerText()) && !(await couvrir.count()), `c’est demandé (${await fiche.innerText()})`);
+  await page.locator('.fermer-ciel').click();
   // Le Menu : alléger, couper.
   await sous('orage');
   await t.bouton('Menu', '.outils');
