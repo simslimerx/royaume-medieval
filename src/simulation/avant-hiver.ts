@@ -38,5 +38,5 @@ export function avantHiver(etat: EtatJeu, maison: PlanMaison): AvantHiver | null
   const reste = Math.max(0, Math.floor(DEBUT_HIVER - (m.jour % JOURS_ANNEE)));
   const pret = jours <= reste;
   const { l, h } = maisonConseillee(m.etat);
-  return { jours, reste, pret, ...(!pret && { phrase: reste ? `Trop grande pour être prête avant l’hiver : environ ${jours} jours seul, il en reste ${reste}. Une maison de ${l} mètres sur ${h} irait plus vite.` : `C’est déjà l’hiver : cette maison demande environ ${jours} jours seul. Plus petite, elle t’abriterait plus tôt.` }) };
+  return { jours, reste, pret, ...(!pret && { phrase: reste ? `Trop grande pour être prête avant l’hiver : environ ${jours} jours de travail, il en reste ${reste}. Une maison de ${l} mètres sur ${h} irait plus vite.` : `C’est déjà l’hiver : cette maison demande environ ${jours} jours seul. Plus petite, elle t’abriterait plus tôt.` }) };
 }

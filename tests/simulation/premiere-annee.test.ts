@@ -121,7 +121,7 @@ describe('le jeu dit quoi faire, et combien', () => {
     const plan = (l: number, h: number, jour: number) => { const r = ok(tracerPiece(auJour(e, jour), { x: d.x + 12, y: d.y + 8 }, { x: d.x + 12 + l, y: d.y + 8 + h }, { mur: 'bois', toit: 'chaume', sol: 'terre_battue' })).etat; return S.avantHiver(auJour(e, jour), r.maisons[0]!)!; };
     expect(plan(3, 3, 1)).toMatchObject({ pret: true });
     expect(plan(3, 3, 1).phrase).toBeUndefined();
-    expect(plan(6, 5, 20).phrase).toMatch(/^Trop grande pour être prête avant l’hiver : environ \d+ jours seul, il en reste 1\d\./);
+    expect(plan(6, 5, 20).phrase).toMatch(/^Trop grande pour être prête avant l’hiver : environ \d+ jours de travail, il en reste 1\d\./);
     expect(plan(10, 8, 1).pret).toBe(false);
   });
   it('un seul compte de bûches, et le bois du feu ne s’y mêle pas', () => {
