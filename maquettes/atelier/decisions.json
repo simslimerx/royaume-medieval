@@ -495,6 +495,7 @@
     "Les grandes cases du jeu, sur deux rangées qui glissent de droite à gauche.",
     "Toucher une case : quatre modèles à la fois, on déroule pour les autres. Le prix, la flèche de retour et « Placer » sont en bas.",
     "Glisser vers la droite revient ; toucher en dehors revient en Agir.",
+    "Toucher une chose bâtie ouvre son petit menu ; toucher l’herbe revient en Agir.",
     "La loupe est à droite de « À faire ».",
     "Sous une case, seulement son nom : ce qui manque se lit dans la liste, quand on la touche.",
     "Murs, clôtures, haies, bordures, vigne et ponts se tracent : on glisse, ou l’on touche chaque coin.",
