@@ -127,7 +127,9 @@ Version « lignes » (D), avec la section « À faire » de la version B. Compac
    - **Réparer** si le toit presse ; sinon **Meubler** s'il n'y a aucun lit ; sinon **Voir**.
    - Réparation déjà demandée : « 2 lits, toit : réparation demandée », bouton **Voir**. En chantier : l'étape, « Murs à mi-hauteur ». Hutte : « 1 place, on y dort mal ».
    - Un toit usé sans que cela presse n'a plus de bouton « Réparer » ici : on le répare depuis le petit menu de la maison, sur la carte.
-3. **« Lieux communs »** : une ligne par lieu, « Le puits » / « 3 familles, au tour des Caron », sa jauge, **Voir** ; en panne, « En panne » en rouge et **Réparer**. Puis « La zone » / « 96 m² », avec **Retirer** et **Voir**. Rien encore : « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
+3. **« Lieux communs »** : une ligne par lieu, « Le puits » / « 3 familles, au tour des Caron », sa jauge, **Voir** ; en panne, « En panne » en rouge et **Réparer**. 
+   - **Plusieurs lieux** (demandé par le créateur) : chacun sa ligne, jamais regroupés, ceux en panne en premier. Deux de la même sorte prennent un numéro, « Puits 1 », « Puits 2 » (aujourd'hui les deux s'appellent « Le puits »), le même dans « À faire » : « Puits 2 est en panne ». Un seul : « Le puits ».
+   - Après les lieux, une ligne par zone tracée : « La zone », ou « Zone 1 », « Zone 2 » s'il y en a plusieurs / « 96 m² », avec **Retirer** et **Voir**. Rien encore : « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
 
 La maquette montre un village d'exemple, avec les phrases du jeu.
 

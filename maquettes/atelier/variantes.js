@@ -699,6 +699,9 @@ function lireMaisonsM(jeu, o) {
     return { id: l.dataset.l, nom, court: nom.replace(/^Hutte de branches$/, 'Hutte'), etat, lits, chantier, abri, demande, mal, toit, repare: !!l.querySelector('.toit-r button'), dit: chantier ? majuscule(detail.replace(/^En chantier : /, '')) : abri ? `${lits} place${lits > 1 ? 's' : ''}, on y dort mal` : lits ? `${lits} lit${lits > 1 ? 's' : ''}` : 'Aucun lit', va: o.D.depart.accueil };
   });
   const lieux = commun.filter((l) => !/zone/i.test(propre(l.querySelector('b')))).map((l) => { const d = propre(l.querySelector('p span')), f = /^(\d+) familles?/.exec(d), g = /Au tour des (.+?) de/.exec(d); return { id: l.dataset.l, nom: propre(l.querySelector('b')), i: l.querySelector('.icone'), panne: /^En panne/.test(d), etat: part(l), dit: /^En panne/.test(d) ? 'En panne' : [f && f[0], g && `au tour des ${g[1]}`].filter(Boolean).join(', ') || 'Aucune famille assez près', va: o.D.depart.accueil }; });
+  // Un numéro seulement quand il y en a plusieurs de la même sorte, comme les enclos ; ceux en panne d'abord.
+  const memes = lieux.map((l) => l.nom); lieux.forEach((l, i) => { if (memes.filter((x) => x === memes[i]).length > 1) l.nom = `${majuscule(sansArticle(memes[i].toLowerCase()))} ${memes.slice(0, i + 1).filter((x) => x === memes[i]).length}`; });
+  lieux.sort((a, b) => b.panne - a.panne);
   const zones = commun.filter((l) => /zone/i.test(propre(l.querySelector('b')))).map((l) => ({ id: l.dataset.l, nom: propre(l.querySelector('b')), dit: propre(l.querySelector('p span')), i: l.querySelector('.icone'), va: o.D.depart.accueil }));
   return { c, habitants: n[0], lits: n[1], sans: Math.max(0, n[0] - n[1]), maisons, lieux, zones, meubler: o.D.depart.meubler };
 }
