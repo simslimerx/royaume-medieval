@@ -185,14 +185,15 @@ describe('raccourcis', () => {
     o.touche('ArrowRight', { altKey: true, shiftKey: true });
     expect(poseMonde(o.s.partie.etat, chaise()).x).toBeCloseTo(x + 0.55, 5);
     o.touche('d', { ctrlKey: true });
-    expect(o.s.partie.etat.meubles).toHaveLength(2);
+    expect([o.s.main?.genre, o.s.partie.etat.meubles.length]).toEqual(['copie', 1]);
     // Suppr renonce à la copie que l'on tient ; gardée, puis choisie, elle s'enlève.
     o.touche('Delete');
     expect(o.s.partie.etat.meubles).toHaveLength(1);
+    expect(o.s.main).toBeNull();
     o.touche('d', { ctrlKey: true });
-    const copie = o.s.selection.cible!;
     o.touche('Enter');
-    expect(o.s.construire.retouche).toBeNull();
+    expect([o.s.main, o.s.partie.etat.meubles.length]).toEqual([null, 2]);
+    const copie = o.s.selection.cible!;
     o.s.selection.choisir(copie);
     o.touche('Delete');
     expect(o.s.partie.etat.meubles).toHaveLength(1);

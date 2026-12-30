@@ -170,11 +170,11 @@ describe('meubler', () => {
     changerModele(t.s, 1);
     expect(t.s.partie.etat.meubles[0]!.modele).toBe(1);
     faire(t.s, 'dupliquer');
-    expect(t.s.partie.etat.meubles).toHaveLength(2);
-    // La copie se tire, ou l'on y renonce.
-    expect(t.s.construire.retouche).toBe('copier');
+    // La copie n'est qu'un aperçu : on la bâtit, ou l'on y renonce.
+    expect([t.s.main?.genre, t.s.partie.etat.meubles.length]).toEqual(['copie', 1]);
+    expect(t.s.guides.apercu!.meubles).toHaveLength(2);
     t.s.construire.renoncer();
-    expect(t.s.partie.etat.meubles.map((m) => m.id)).toEqual([id]);
+    expect([t.s.partie.etat.meubles.map((m) => m.id), t.s.selection.cible, t.s.guides.apercu]).toEqual([[id], { genre: 'meuble', meubleId: id }, undefined]);
     expect(t.pas()).toBe(8);
   });
 

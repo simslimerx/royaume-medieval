@@ -600,11 +600,11 @@ export class Session implements EcouteurGestes {
   }
   /** Une chose à bâtir : elle se montre sur la carte, se glisse, et « Bâtir » la pose. `pres` : autour de quel endroit la proposer. */
   placer(m: Main, pres?: Vec): void {
-    const o: Onglet = m.genre === 'meuble' ? 'meubler' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir';
+    const o: NomOutil = m.genre === 'copie' ? this.outil : m.genre === 'meuble' ? 'meubler' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir';
     if (this.outil !== o) this.changerOutil(o);
     this.prendre(m);
     this.tiroir = null;
-    if (m.genre === 'meuble' || m.genre === 'exterieur' || m.genre === 'ouverture' || m.genre === 'plan') {
+    if (m.genre === 'meuble' || m.genre === 'exterieur' || m.genre === 'ouverture' || m.genre === 'plan' || m.genre === 'copie') {
       this.placement = new Placement(this, m);
       this.placement.attendre(pres);
     }

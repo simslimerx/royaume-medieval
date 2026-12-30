@@ -122,7 +122,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       s.toucher(o.pointeur() ?? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }, { double: false });
     },
     // En train de tracer, elle recule d'un coin.
-    supprimer: () => { if (enChaine(s.main)) s.annuler(); else if (s.construire.retouche === 'copier') s.construire.renoncer(); else action('supprimer')(); },
+    supprimer: () => { if (enChaine(s.main)) s.annuler(); else if (s.main?.genre === 'copie') s.construire.renoncer(); else action('supprimer')(); },
     dupliquer: action('dupliquer'),
     tourner: tourner(Math.PI / 2), 'tourner.cran': tourner(CRAN), 'tourner.cranInverse': tourner(-CRAN),
     modele: () => { changerModele(s, 1); }, modelePrecedent: () => { changerModele(s, -1); },

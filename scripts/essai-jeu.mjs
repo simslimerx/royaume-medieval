@@ -3188,6 +3188,20 @@ async function chantier(vue) {
   await t.derouler(await m(hutte.x, hutte.y));
   verifier(/Hutte de branches.*Dormir/.test(await t.crans()), `la hutte bâtie (${await t.crans()})`);
   await t.cran('Fermer');
+  // « Copier » la montre seulement : le temps passe, rien n'est livré ni payé ; « Retour » la retire.
+  await t.main.section('abris');
+  await t.toucher(await m(hutte.x, hutte.y));
+  await t.main.agir('Copier');
+  const quoi = () => lire(() => { const { exterieurs, simulation: s } = window.jeu.session.partie.etat; return JSON.stringify([exterieurs.length, s.chantiers.length, s.stocks.reduce((n, x) => n + (x.contenu.bois ?? 0), 0) >= window.boisAvant]); });
+  await lire(() => { window.boisAvant = window.jeu.session.partie.etat.simulation.stocks.reduce((n, x) => n + (x.contenu.bois ?? 0), 0); });
+  const avantCopie = await quoi();
+  verifier(/\| Copie .*8/.test(await o.bandeau()), `la copie dit son prix (${await o.bandeau()})`);
+  await photo('copie-en-main');
+  await o.passer(30);
+  verifier((await quoi()) === avantCopie && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isVisible(), `trente heures plus tard, rien n’est commandé (${avantCopie} puis ${await quoi()})`);
+  await t.main.clic('.outils .revenir');
+  verifier((await o.huttes()) === 1 && (await quoi()) === avantCopie, '« Retour » : rien n’a bougé');
+  await t.main.barre();
   // Un plan tout fait dit son prix avant d’être posé.
   await t.main.laCase('maison', 'Maison');
   await o.attendre(700);

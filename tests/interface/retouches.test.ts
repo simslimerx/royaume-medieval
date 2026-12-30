@@ -89,6 +89,8 @@ describe('un mur libre', () => {
     faire(t, 'batir');
     t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).enceintes![0]!.id });
     faire(t, 'dupliquer');
+    expect(etat(t).enceintes).toHaveLength(1);
+    faire(t, 'batir');
     expect(etat(t).enceintes).toHaveLength(2);
     expect(t.s.selection.cible).toEqual({ genre: 'maison', maisonId: etat(t).enceintes![1]!.id });
     expect(t.s.partie.enregistrerPlan(etat(t).enceintes![0]!.id, 'Cour')).toBeNull();

@@ -9,7 +9,7 @@ import { RECENTS_MAX, SECTIONS, ajouterRecent, sectionsDe } from '../../src/jeu/
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
-import { commencer } from '../../src/simulation';
+import { avancer, commencer } from '../../src/simulation';
 import { telephone } from './outils';
 
 let base: EtatJeu;
@@ -79,6 +79,68 @@ describe('un ouvrage', () => {
     t.s.placement!.viser({ x: o.x, y: o.y });
     contexte(t.s).actions[0]!.faire();
     expect([t.s.main, t.s.construire.liste?.vise, t.s.construire.liste?.look, t.s.guides.marques, t.s.guides.apercu]).toEqual([null, 'exterieur/chene', 1, [], undefined]);
+  });
+  describe('« Copier » ne commande rien avant « Bâtir »', () => {
+    const faire = (t: ReturnType<typeof pays>, id: string): void => { contexte(t.s).actions.find((a) => a.id === id)!.faire(); };
+    const jours = (t: ReturnType<typeof pays>, h: number): void => { t.s.partie.vivre(avancer(t.s.partie.etat, h)); t.s.placement!.suivre(0.7); };
+    /** Une hutte bâtie, une clôture et une maison tracées ; et la réserve qu'il faut. */
+    const chez = (): ReturnType<typeof pays> => {
+      const t = pays();
+      const s = base.simulation!;
+      t.s.partie.vivre({ ...base, simulation: { ...s, stocks: s.stocks.map((x, i) => (i ? x : { ...x, contenu: { ...x.contenu, bois: 40 } })) } });
+      return t;
+    };
+    const choses: [string, (t: ReturnType<typeof pays>) => void][] = [
+      ['une hutte', (t) => { t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 }); t.batir(o.x, o.y); }],
+      ['un meuble', (t) => { t.s.placer({ genre: 'meuble', type: 'chaise', modele: 0 }); t.batir(o.x, o.y); }],
+      ['une clôture', (t) => { t.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 }); for (const [x, y] of [[0, 0], [4, 0]] as const) t.toucher(o.x + x, o.y + y); t.s.construire.terminer(); }],
+      ['une maison', (t) => { t.s.ouvrirConstruire('maison'); t.piece(o.x, o.y, o.x + 4, o.y + 4); }],
+    ];
+    const compte = (e: EtatJeu): number => e.exterieurs.length + e.meubles.length + e.traces.length + e.maisons.length;
+    it.each(choses)('%s : un jour passe, la copie en main ; rien n’est livré, ni payé ; « Retour » rend tout', (_nom, poser) => {
+      const t = chez();
+      poser(t);
+      const e = t.s.partie.etat;
+      const de = e.maisons[0] ? { genre: 'maison' as const, maisonId: e.maisons[0].id } : e.traces.at(-1) ? { genre: 'trace' as const, traceId: e.traces.at(-1)!.id } : e.meubles.at(-1) ? { genre: 'meuble' as const, meubleId: e.meubles.at(-1)!.id } : { genre: 'exterieur' as const, exterieurId: e.exterieurs.at(-1)!.id };
+      t.s.prendre(null);
+      t.s.tiroir = null;
+      const avant = t.s.partie.etat;
+      const [n, pas] = [compte(avant), t.s.partie.pas];
+      t.s.selection.choisir(de);
+      faire(t, 'dupliquer');
+      expect(contexte(t.s).actions.map((a) => a.id)).toEqual(expect.arrayContaining(['annuler-ouvrage', 'batir']));
+      jours(t, 24);
+      // Exactement la journée que l'on aurait eue sans rien copier : ni chantier, ni matériau, ni heure de travail de plus.
+      const seul = avancer(avant, 24);
+      for (const quoi of ['simulation', 'maisons', 'meubles', 'exterieurs', 'traces'] as const) expect(t.s.partie.etat[quoi], quoi).toEqual(seul[quoi]);
+      expect(t.s.partie.pas).toBe(pas);
+      expect(ligne(t)).toMatch(/^Copie ./);
+      faire(t, 'annuler-ouvrage');
+      expect([compte(t.s.partie.etat), t.s.main, t.s.selection.cible]).toEqual([n, null, de]);
+      // Et « Bâtir » la commande, une fois.
+      faire(t, 'dupliquer');
+      faire(t, 'batir');
+      expect([compte(t.s.partie.etat), t.s.partie.pas, t.s.main]).toEqual([n + 1, pas + 1, null]);
+      expect(t.s.selection.cible).not.toEqual(de);
+      t.s.annuler();
+      expect(compte(t.s.partie.etat)).toBe(n);
+    });
+    it('la copie se mène où l’on veut, et se tourne avant d’être bâtie', () => {
+      const t = chez();
+      choses[0]![1](t);
+      t.s.prendre(null);
+      t.s.tiroir = null;
+      const id = t.s.partie.etat.exterieurs.at(-1)!.id;
+      t.s.selection.choisir({ genre: 'exterieur', exterieurId: id });
+      faire(t, 'dupliquer');
+      faire(t, 'tourner');
+      t.toucher(o.x + 7, o.y + 3);
+      expect(t.s.partie.etat.exterieurs.at(-1)!.id).toBe(id);
+      faire(t, 'batir');
+      const c = t.s.partie.etat.exterieurs.at(-1)!;
+      expect([Math.round(c.x - o.x), Math.round(c.y - o.y)]).toEqual([7, 3]);
+      expect(Math.abs(Math.sin(c.angle))).toBeCloseTo(1, 3);
+    });
   });
   it('un chantier touché dit encore ce qu’il lui faut', () => {
     const t = pays();

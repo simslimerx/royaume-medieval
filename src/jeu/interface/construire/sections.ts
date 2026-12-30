@@ -100,6 +100,7 @@ export function caseDeMain(etat: EtatJeu, m: Main, mur: string, sol: string): Ca
     case 'sol': return caseDuModele(etat, { source: 'sol', id: sol }) ?? matiere('sol');
     case 'materiau': return matiere(m.source);
     case 'ouverture': return matiere(m.style && MATIERES.portillon.types.includes(m.style) ? 'portillon' : m.type);
+    case 'copie': return null;
     case 'plan': return MAISON;
     case 'pont': return PONT;
   }

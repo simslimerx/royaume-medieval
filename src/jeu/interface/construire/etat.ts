@@ -17,7 +17,7 @@ import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, o
  */
 
 /** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Retour » et le bouton rouge. */
-export type Retouche = 'deplacer' | 'copier' | 'agrandir' | 'plier';
+export type Retouche = 'deplacer' | 'agrandir' | 'plier';
 export interface Liste {
   /** Bâtir du neuf. */
   case?: Case;
@@ -204,15 +204,29 @@ export class Construire {
     s.message ??= message;
     s.version++;
   }
+  /** On renonce à la copie : ce que l'on copiait est de nouveau choisi. */
+  private rendreCopie(de: Choisie): void {
+    const { s } = this;
+    s.arreterGeste();
+    s.placement?.oublier();
+    s.prendre(null);
+    this.finir();
+    s.selection.choisir(de);
+    s.selection.revalider(s.partie.etat);
+    s.version++;
+  }
   /** « Bâtir » : la première est commandée. Ce qui se pose en série reste en main, et chaque toucher en pose une autre ; « Terminer » clôt le tout. */
   poser(batir: () => boolean): void {
     const { s, depuis, pris } = this;
+    const copie = s.main?.genre === 'copie';
     if (!batir()) return;
     this.noter(depuis);
     if (s.main) {
       s.placement = null;
       return void s.version++;
     }
+    // La copie est là, choisie : son petit menu suit.
+    if (copie) return this.finir();
     // Une pancarte s'écrit tout de suite.
     if (s.ecriture) return this.finir();
     this.rendre(depuis, pris);
@@ -220,7 +234,7 @@ export class Construire {
   /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
   renoncer(): void {
     const { s, debut, depuis, retouche } = this;
-    if (s.placement) return this.rendre();
+    if (s.placement) return s.placement.main.genre === 'copie' ? this.rendreCopie(s.placement.main.de) : this.rendre();
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
     s.trace.recommencer(null);
@@ -261,20 +275,14 @@ export class Construire {
     this.retouchee = s.selection.cible;
     this.retouche = quoi;
     s.tiroir = null;
-    if (quoi === 'deplacer' || quoi === 'copier') s.maisonEntiere = !!s.selection.cible && 'maisonId' in s.selection.cible && s.selection.cible.genre !== 'ouverture';
+    if (quoi === 'deplacer') s.maisonEntiere = !!s.selection.cible && 'maisonId' in s.selection.cible && s.selection.cible.genre !== 'ouverture';
     s.version++;
   }
-  /** La copie naît à côté, déjà choisie ; il ne reste qu'à la tirer. */
-  copier(faire: () => boolean): void {
+  /** La copie se montre à côté, comme tout ce que l'on tient : rien n'est commandé avant « Bâtir ». `ou` : la place libre la plus proche. */
+  copier(de: Choisie, ou: Vec): void {
     const { s } = this;
-    const origine = s.selection.cible;
-    this.commencer();
-    if (!faire()) return this.finir();
-    this.retouche = 'copier';
-    this.retouchee = origine;
-    const c = s.selection.cible;
-    s.maisonEntiere = !!c && 'maisonId' in c && c.genre !== 'ouverture';
-    s.tiroir = null;
+    s.placer({ genre: 'copie', de });
+    s.placement!.viser(ou);
     s.version++;
   }
   /** Un coin de plus dans le mur choisi, prêt à être tiré. */

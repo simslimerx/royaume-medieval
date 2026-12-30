@@ -7,10 +7,11 @@ import { aire } from '../../../modele/geometrie';
 import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
-import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment } from '../devis';
+import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
 import { culturesActives, estCouverte } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
+import type { Choisie } from '../selection';
 import type { Session } from '../session';
 import { nomCulture } from '../vivres';
 import { prixAuMetre } from './modeles';
@@ -43,6 +44,22 @@ function peint(etat: EtatJeu, avant: EtatJeu): number {
   const cases = (e: EtatJeu): number => (e.dallages ?? []).reduce((n, d) => n + nombreCases(d.cases), 0);
   return Math.max(0, cases(etat) - cases(avant)) * COTE_DALLE * COTE_DALLE;
 }
+/** Ce que coûtera la copie que l'on tient. */
+function prixCopie(s: Session, de: Choisie): Morceau[] {
+  const { etat } = s.partie;
+  const { apercu, cible } = s.guides;
+  if (de.genre === 'trace') {
+    const t = etat.traces.find((x) => x.id === de.traceId);
+    const d = t && prixAuMetre(etat, { genre: 'trace', type: t.type }, longueurTrace(t.trace, t.ferme));
+    return d?.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }];
+  }
+  if (de.genre === 'meuble' || de.genre === 'exterieur') {
+    const type = de.genre === 'meuble' ? etat.meubles.find((x) => x.id === de.meubleId)?.type : etat.exterieurs.find((x) => x.id === de.exterieurId)?.type;
+    return prixDe(type ? devisObjet(etat, de.genre, type) : null, true);
+  }
+  const m = apercu && cible && 'maisonId' in cible && apercu.maisons.find((x) => x.id === cible.maisonId);
+  return m ? prixDe(devisDeMaison(apercu, m), true) : [{ texte: 'Glisse où tu veux' }];
+}
 const surface = (etat: EtatJeu, id: string): number => batiDe(etat, id)?.pieces.reduce((n, p) => n + Math.abs(aire(p.contour)), 0) ?? 0;
 
 export function lireLigne(s: Session): Ligne | null {
@@ -57,6 +74,7 @@ export function lireLigne(s: Session): Ligne | null {
     if (p.vide) return { nom, morceaux: [{ texte: p.gomme ? 'La gomme efface' : 'Glisse le doigt pour peindre' }] };
     return { nom, dit: a.resume, morceaux: a.possible || (a.morceaux?.some((m) => m.ton === 'manque')) ? (a.morceaux ?? []) : [{ texte: enBref(a.raison ?? a.resume), ton: 'manque' }] };
   }
+  if (main?.genre === 'copie') return { nom: 'Copie', morceaux: s.vit ? prixCopie(s, main.de) : [{ texte: 'Gratuit ici' }] };
   if (s.placement || enSerie(main)) {
     const d = devisDuMoment(s);
     const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';
@@ -96,7 +114,7 @@ export function lireLigne(s: Session): Ligne | null {
     return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true) };
   }
   const c = s.selection.cible;
-  if (k.retouche === 'deplacer' || k.retouche === 'copier') return { nom: k.retouche === 'copier' ? 'Copie' : 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
+  if (k.retouche === 'deplacer') return { nom: 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
   const id = c && 'maisonId' in c ? c.maisonId : null;
   const maintenant = s.guides.apercu ?? etat;
   const m = id === null ? undefined : maintenant.maisons.find((x) => x.id === id);

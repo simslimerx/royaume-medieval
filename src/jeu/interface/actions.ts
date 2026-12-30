@@ -23,11 +23,11 @@ import { direNature } from './nature';
 import type { ModeSol } from './outils/brosse';
 import { estMural } from './outils/mural';
 import type { Travail } from './outils/pinceau';
-import { estEnSerie } from './outils/poser';
+import { dupliquer, estEnSerie, milieuDe, nouvelle } from './outils/poser';
 import { enMetres } from './outils/suivi';
 import { enChaine } from './outils/tracer';
 import { type Main, enSerie } from './outils/types';
-import { nombreHalles, nombrePieces, portailDe, seTourne } from './selection';
+import { type Choisie, nombreHalles, nombrePieces, portailDe, seTourne } from './selection';
 import type { Session } from './session';
 import { offre } from './tiroirs/offre';
 import { nomCulture } from './vivres';
@@ -61,11 +61,15 @@ const direPieces = (n: number, halles: number): string => {
   return `Maison, ${fermees} pièce${fermees > 1 ? 's' : ''}${halles ? ` et ${halles > 1 ? `${halles} abris` : 'un abri'}` : ''}`;
 };
 
-/** Applique une copie, et la montre en entier : elle naît à côté, parfois hors de l'écran. */
-function copier(s: Session, r: ResultatDetaille): boolean {
-  if (!s.appliquer(r)) return false;
-  const b = s.boiteDe(s.selection.cible);
-  if (!b) return true;
+/** « Copier » : la copie se montre là où il y a de la place, et la vue la cherche. */
+function copier(s: Session, de: Choisie): void {
+  const r = dupliquer(s.partie.etat, de);
+  const c = nouvelle(r);
+  const ou = r.ok && c && milieuDe(s, r.etat, c);
+  if (!ou) return s.avis(r.ok ? '' : r.raison, 'limite');
+  s.construire.copier(de, ou);
+  const b = s.boiteDe(c, r.etat);
+  if (!b) return;
   const { camera } = s;
   const marge = camera.metres(24);
   const large = { x0: b.x0 - marge, y0: b.y0 - marge, x1: b.x1 + marge, y1: b.y1 + marge };
@@ -73,7 +77,6 @@ function copier(s: Session, r: ResultatDetaille): boolean {
   const tient = (large.x1 - large.x0) * camera.vue.echelle <= z.x1 - z.x0 - 24 && (large.y1 - large.y0) * camera.vue.echelle <= z.y1 - z.y0 - 24;
   if (tient) camera.montrer(large);
   else camera.recadrer(b, { marge: 1 });
-  return true;
 }
 
 type Faire = (id: string, libelle: string, icone: NomIcone, faire: () => void, plus?: Partial<Action>) => Action;
@@ -115,7 +118,7 @@ export function barreOutil(s: Session): Action[] | null {
   const batir = (possible: boolean, faire: () => void, mot = 'Bâtir', id = 'batir'): Action => a(id, mot, 'valider', faire, { principal: true, inactif: !possible, ...(id === 'valider-zone' && { commande: 'valider-zone' }) });
   if (s.placement) {
     const { placement: p } = s;
-    const tourne = (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
+    const tourne = p.main.genre === 'copie' ? seTourne(s.partie.etat, p.main.de) : (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
     return [annuler, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
   }
   if (s.pont) {
@@ -135,7 +138,7 @@ export function barreOutil(s: Session): Action[] | null {
   if (s.outil === 'terrain') return barreTerrain(s, annuler);
   if (k.retouche) {
     const { cible } = s.selection;
-    const bouge = k.retouche === 'deplacer' || k.retouche === 'copier';
+    const bouge = k.retouche === 'deplacer';
     return [annuler, ...(bouge && k.tournable && cible && seTourne(s.partie.etat, cible) ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(k.entame, () => k.terminer(), k.retouche === 'deplacer' ? 'Poser' : 'Bâtir')];
   }
   return null;
@@ -174,7 +177,7 @@ function composer(s: Session): PetitMenu | null {
   const tiroir = (nom: 'teinte' | 'battants' | 'portail', libelle: string, icone: NomIcone): Action => a(nom, libelle, icone, () => s.ouvrir(nom));
   const enlever = (r: () => ResultatDetaille, mot = 'Enlever'): Action => a('supprimer', mot, 'supprimer', () => { if (s.appliquer(r())) s.ouvrirConstruire(); }, { danger: true });
   const deplacer = a('entiere', 'Déplacer', 'main', () => k.retoucher('deplacer'));
-  const copie = (r: () => ResultatDetaille): Action => a('dupliquer', 'Copier', 'dupliquer', () => k.copier(() => copier(s, r())));
+  const copie = (de: Choisie = c): Action => a('dupliquer', 'Copier', 'dupliquer', () => copier(s, de));
   const plume = (x: Cible): Action[] => (porteUnTexte(etat, x) ? [a('ecrire', 'Écrire', 'plume', () => s.ecrire(c))] : []);
   const changer = (quoi: Ouvre, libelle: string, icone: NomIcone): Action => a(quoi, libelle, icone, () => k.changer(quoi));
   const details = (): void => s.ouvrir('meuble');
@@ -193,7 +196,7 @@ function composer(s: Session): PetitMenu | null {
           deplacer, ...(autres(sorteDuMeuble(m.type), f.modeles.length) ? [changer('modele', 'Modèle', 'modele')] : []),
           ...(mieux && typeof mieux !== 'string' ? [changer('ameliorer', 'Améliorer', 'monter')] : []),
           ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
-          ...(offre(etat, { source: 'meuble', id: m.type }).permis ? [copie(() => dupliquerMeuble(etat, m.id))] : []),
+          ...(offre(etat, { source: 'meuble', id: m.type }).permis ? [copie()] : []),
           enlever(() => supprimerMeuble(etat, m.id)),
         ],
       };
@@ -214,7 +217,7 @@ function composer(s: Session): PetitMenu | null {
         titre: nomComplet(f.nom, f.modeles[e.modele]?.nom), details,
         actions: [
           deplacer, ...(autres(sorteDehors(e.type), f.modeles.length) ? [changer('modele', 'Modèle', 'modele')] : []), ...plume(c),
-          ...(offre(etat, { source: 'exterieur', id: e.type }).permis ? [copie(() => dupliquerExterieur(etat, e.id))] : []),
+          ...(offre(etat, { source: 'exterieur', id: e.type }).permis ? [copie()] : []),
           enlever(() => supprimerExterieur(etat, e.id)),
         ],
       };
@@ -236,7 +239,7 @@ function composer(s: Session): PetitMenu | null {
             s.selection.choisirPortail({ traceId: t.id, portailId: r.portailId });
             s.avis('Tire le portail pour le faire glisser.');
           })] : []),
-          deplacer, ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [copie(() => dupliquerTrace(etat, t.id))] : []),
+          deplacer, ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [copie()] : []),
           enlever(() => supprimerTrace(etat, t.id)),
         ],
       };
@@ -277,7 +280,7 @@ const copiable = (etat: EtatJeu, m: PlanMaison): boolean => [
 interface Communs {
   changer(quoi: Ouvre, libelle: string, icone: NomIcone): Action;
   deplacer: Action;
-  copie(r: () => ResultatDetaille): Action;
+  copie(de?: Choisie): Action;
   volets: Action;
 }
 /** Une maison, une de ses pièces, ou des murs libres : toujours le même menu. */
@@ -302,7 +305,7 @@ function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: C
       ...(libres ? [] : [o.changer('toit', 'Toit', 'toit'), o.volets]),
       a('agrandir', libres ? 'Retoucher' : 'Agrandir', 'agrandir', () => s.construire.retoucher('agrandir')),
       ...(mobile ? [o.deplacer] : []),
-      ...(copiable(etat, m) ? [o.copie(() => dupliquerMaison(etat, id))] : []),
+      ...(copiable(etat, m) ? [o.copie({ genre: 'maison', maisonId: id })] : []),
       a('garder', 'Plan', 'enregistrer', () => s.garderPlan(id)),
       // Une pièce parmi d'autres s'enlève en démolissant ses murs : ici, c'est toute la maison.
       a('supprimer', 'Démolir', 'supprimer', () => { if (s.appliquer(supprimerMaison(etat, id))) s.ouvrirConstruire(); }, { danger: true }),
@@ -458,6 +461,7 @@ export function consigne(m: Main, coins = 0): string {
     case 'pont': return 'Glisse d’une rive à l’autre, au-dessus de l’eau.';
     case 'ouverture': return `${m.libre ? 'Passage' : estPortillon(m.style) ? 'Portillon' : m.type === 'porte' ? 'Porte' : 'Fenêtre'} : glisse sur un ${estPortillon(m.style) ? 'muret' : 'mur'}, puis Bâtir.`;
     case 'materiau': return m.source === 'toit' ? `${TOITS[m.id]?.nom ?? 'Toit'} : touche une maison.` : `${MURS[m.id]?.nom ?? 'Matériau'} : touche une pièce.`;
+    case 'copie': return 'La copie : glisse, ou touche sa place, puis Bâtir.';
     case 'plan': return `${m.plan.nom} : glisse, ou touche sa place, puis Bâtir.`;
   }
 }
