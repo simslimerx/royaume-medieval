@@ -47,9 +47,9 @@
     }
   },
   "ouverture": {
-    "ou": "av_betes",
-    "menu": "Royaume · Bêtes",
-    "droite": "D"
+    "ou": "av_chasse",
+    "menu": "Royaume · Chasse",
+    "droite": "B"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B"
