@@ -6352,8 +6352,10 @@ async function entrepots(vue) {
   await page.locator('.royaume .retour').click();
   await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
   await page.waitForSelector('.royaume .entrepot-r');
-  await bouton('nom/bois');
-  verifier(/en apporte \d+/.test(await texte()), 'on lit qui en apporte');
+  // Il rapporte des bûches ou des pierres : c'est sous la bonne que cela se lit.
+  const apporte = await lire((x) => { const { porte } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.id === x); return porte.pierre ? 'pierre' : 'bois'; }, qui.id);
+  await bouton(`nom/${apporte}`);
+  verifier(/en apporte \d+/.test(await texte()), `on lit qui en apporte (${apporte} : ${await texte()})`);
   await photo('quelqu-un-en-apporte');
   await page.locator('.royaume .retour').click();
   await lire(() => window.jeu.session.partie.reglerVitesse(1));
@@ -6478,11 +6480,12 @@ async function entrepots(vue) {
     await toucherCle(o, 'rangee/lieu-case/0');
     await photo('cases-donner');
     await bouton('donner/0/osier');
-    await bouton('plus/cases/0/osier');
-    verifier((await cases()) === 2, `deux cases pour l’osier (${await cases()})`);
-    await bouton('moins/cases/0/osier');
-    verifier((await cases()) === 1 && (await contenu()) === avant && !(await large()).length, `une de moins, et rien n’a bougé (${await cases()}, ${await contenu()})`);
+    verifier((await cases()) === 1 && (await contenu()) === avant, `une case pour l’osier, et rien n’a bougé (${await cases()}, ${await contenu()})`);
+    // Une seule était libre : « + » ne répond plus, et la rangée « Donner une case » s'en va.
+    verifier(/10 cases, aucune libre/.test(await texte()) && (await page.locator('[data-cle="entrepot/plus/cases/0/osier"]').isDisabled()) && !(await page.locator('[data-cle="rangee/lieu-case/0"]').count()), `plus de case à donner (${await texte()})`);
     await photo('cases-osier');
+    await bouton('moins/cases/0/osier');
+    verifier((await cases()) === 0 && (await contenu()) === avant && /10 cases, 1 libre/.test(await texte()) && !(await large()).length, `rendue, et rien n’a bougé (${await cases()}, ${await contenu()})`);
   }
   await page.locator('.royaume .retour').click();
   await o.attendre(500);
