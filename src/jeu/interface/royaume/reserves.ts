@@ -1,5 +1,6 @@
 import type { EtatJeu } from '../../contrat';
 import { GROUPES, type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import { MEUBLES } from '../../../donnees/meubles';
 import type { Vec } from '../../../rendu/contrat';
 import { h } from '../dom';
 import { icone } from '../icones';
@@ -21,11 +22,17 @@ interface Endroit {
   capacite?: number;
   /** À terre, dans aucun rangement. */
   tas: boolean;
-  contenu: { id: IdRessource; nom: string; quantite: number; garde?: string }[];
+  /** `garde` : « 3 jours », « 2 ans » ; absente : cela ne se perd pas. */
+  contenu: { id: IdRessource; nom: string; quantite: number; garde?: string; jours?: number }[];
 }
 const TITRES: Readonly<Record<string, string>> = { [GROUPES.primaire]: 'Matières', [GROUPES.construction]: 'Matériaux' };
 /** Le râtelier et l'écrin se posent dans une maison ; le reste, dehors. */
 const POSER = { un: 'Pose un autre rangement', plusieurs: 'Pose d’autres rangements' } as const;
+/** Au-delà, ce qui s'abîme par terre ne presse pas : la page n'en parle pas dans « À faire ». */
+const PRESSE = 12;
+/** Un an de jeu : au-delà, cela « se garde », en deçà il en reste « encore » tant. */
+const LONGTEMPS = 48;
+const duree = (c: Endroit['contenu'][number]): string | undefined => c.garde && `${c.jours! >= LONGTEMPS ? 'se garde' : 'encore'} ${c.garde}`;
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const enListe = (l: readonly string[]): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
 const entier = (q: number): number => Math.floor(q + 1e-6);
@@ -39,7 +46,7 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
   let table = false;
 
   function endroits(v: VueRoyaume): Endroit[] {
-    if (v.garde) return v.garde.lieux.flatMap((l) => l.reserves.map((r): Endroit => ({ id: r.stockId, nom: r.nom, batiment: l.id === 'dehors' ? 'dehors' : l.nom, ou: { x: r.x, y: r.y }, occupe: r.occupe, tas: r.nom === 'Tas', ...(r.capacite !== undefined && { capacite: r.capacite }), contenu: r.contenu.map((d) => ({ id: d.ressource, nom: d.nom, quantite: d.quantite, ...(d.jours !== undefined && { garde: d.garde }) })) })));
+    if (v.garde) return v.garde.lieux.flatMap((l) => l.reserves.map((r): Endroit => ({ id: r.stockId, nom: r.nom, batiment: l.id === 'dehors' ? 'dehors' : l.nom, ou: { x: r.x, y: r.y }, occupe: r.occupe, tas: r.nom === 'Tas', ...(r.capacite !== undefined && { capacite: r.capacite }), contenu: r.contenu.map((d) => ({ id: d.ressource, nom: d.nom, quantite: d.quantite, ...(d.jours !== undefined && { garde: d.garde, jours: d.jours }) })) })));
     return v.rangements.map((r): Endroit => ({ id: r.id, nom: r.nom, ou: r.ou, occupe: r.occupe, tas: r.nom === 'Tas à terre', ...(r.capacite !== undefined && { capacite: r.capacite }), contenu: r.contenu }));
   }
   /** « Coffre, Maison 1 ». */
@@ -56,9 +63,16 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
     for (const e of tas) for (const c of e.contenu) parTerre.set(c.nom, (parTerre.get(c.nom) ?? 0) + c.quantite);
     const sortes = [...parTerre].sort((a, b) => b[1] - a[1]).map(([nom]) => nom.toLowerCase());
     return [
-      ...(v.garde?.perd ?? []).map((p) => {
-        const [titre, conseil] = p.phrase.replace(/\.$/, '').split(/[\u00a0 ]: /);
-        return std.ligne({ dessin: o.dessinRes('perd', p.ressource), titre: titre!, ...(conseil && { sous: { court: majuscule(conseil), entier: p.phrase } }), mal: true, boutons: [ranger(v, `a-faire/perd/${p.ressource}`) ?? std.voir(`a-faire/perd/${p.ressource}`, p.nom, p.ou)] });
+      ...(v.garde?.perd ?? []).flatMap((p) => {
+        // Là où elle tient le moins longtemps ; puis ce que conseille le jeu, sans répéter le bouton.
+        const pire = l.flatMap((e) => e.contenu.filter((c) => c.id === p.ressource && c.garde)).sort((a, b) => a.jours! - b.jours!)[0];
+        if (!pire || Math.round(pire.jours!) > PRESSE) return [];
+        const cle = `a-faire/perd/${p.ressource}`;
+        const conseil = p.conseil?.deja ? `Il y a de la place : ${p.conseil.nom.toLowerCase()}` : majuscule(p.phrase.replace(/\.$/, '').split(/[\u00a0 ]: /)[1] ?? '');
+        // Rien où la mettre encore : on pose d'abord le bon rangement, un meuble ou un abri.
+        const neuf = p.conseil && !p.conseil.deja ? p.conseil : null;
+        const aPoser = neuf && o.mener ? std.bouton({ texte: 'Poser', cle, dit: `Poser : ${neuf.nom.toLowerCase()}`, faire: () => o.mener!(Object.hasOwn(MEUBLES, neuf.type) ? 'ranger' : 'abris') }) : null;
+        return std.ligne({ dessin: o.dessinRes('perd', p.ressource), titre: `${p.nom} : encore ${pire.garde}`, ...(conseil && { sous: { court: conseil, entier: p.phrase } }), mal: true, boutons: [aPoser ?? ranger(v, cle) ?? std.voir(cle, p.nom, p.ou)] });
       }),
       ...(pleins.length ? [std.ligne({ dessin: icone('reserve'), titre: `Plein : ${enListe(noms)}`, sous: pleins.length > 1 ? POSER.plusieurs : POSER.un, mal: true, boutons: [o.mener ? std.bouton({ texte: 'Poser', cle: 'a-faire/plein', dit: 'Poser un rangement de plus', faire: () => o.mener!('abris') }) : null] })] : []),
       ...(tas.length && ranger(v, '') ? [std.ligne({ dessin: icone('reserve'), titre: `${tas.length} tas par terre`, sous: majuscule(enListe(sortes.length > 3 ? [...sortes.slice(0, 2), 'autres'] : sortes)), mal: true, boutons: [ranger(v, 'tout-ranger')] })] : []),
@@ -73,7 +87,7 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
       cle: `reserve/${l.id}`, dessin: o.dessinRes('reserve', l.id), quantite: q, petit: l.nom, pale: aucune, dit: `${direQuantite(l.nom, q)}. ${aucune ? 'D’où cela vient' : 'Où elle se trouve'}`,
       detail: () => [
         ...[std.manque(q, 'Pour tes chantiers', [l.pour ? std.voir(`manque/${l.id}`, 'le chantier qui attend', l.pour) : null])].flatMap((x) => x ?? []),
-        ...la.map(({ e, c }) => std.ligne({ titre: e.nom, sous: [e.batiment, c.garde].filter(Boolean).join(', '), boutons: [h('b', 'total-std', c.quantite < 1 ? '< 1' : nombre(entier(c.quantite))), std.voir(`reserve/${l.id}/${e.id}`, nomEntier(e), e.ou)] })),
+        ...la.map(({ e, c }) => std.ligne({ titre: e.tas ? 'Tas par terre' : e.nom, sous: [e.batiment, duree(c)].filter(Boolean).join(', '), boutons: [h('b', 'total-std', c.quantite < 1 ? '< 1' : nombre(entier(c.quantite))), std.voir(`reserve/${l.id}/${e.id}`, nomEntier(e), e.ou)] })),
         ...(la.length ? [] : [std.ligne({ titre: 'D’où cela vient', sous: provenance(l) })]),
       ],
     };
@@ -88,13 +102,15 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
     const dire = (c: Endroit['contenu']): string => c.map((d) => `${d.nom} ${d.quantite < 1 ? 'moins de 1' : nombre(entier(d.quantite))}${d.garde ? `, ${d.garde}` : ''}`).join(' · ') || 'Vide';
     const enTas = new Map<IdRessource, Endroit['contenu'][number]>();
     for (const c of tas.flatMap((e) => e.contenu)) enTas.set(c.id, { id: c.id, nom: c.nom, quantite: (enTas.get(c.id)?.quantite ?? 0) + c.quantite });
+    const parTerre = [...enTas.values()].sort((a, b) => b.quantite - a.quantite);
     const promis = tas.flatMap((e) => (dernier && promisA(dernier, e.id)) || []);
     return {
       droite: `${poses.length}${pleins ? `, dont ${pleins} plein${pleins > 1 ? 's' : ''}` : ''}`,
       dedans: () => [
         ...poses.map((e) => std.ligne({ dessin: e.contenu[0] ? o.dessinRes(`garde/${e.id}`, e.contenu[0].id) : icone('reserve'), titre: nomEntier(e), sous: dire(e.contenu), ...(e.capacite && { jauge: [e.occupe / e.capacite, plein(e) ? 'mal' : ''] as const }),
           boutons: [h('b', 'total-std', e.capacite ? `${nombre(entier(e.occupe))}/${nombre(e.capacite)}` : nombre(entier(e.occupe))), std.voir(`garde/${e.id}`, nomEntier(e), e.ou)] })),
-        ...(tas.length ? [std.ligne({ dessin: icone('reserve'), titre: `${tas.length} tas à terre`, sous: [dire([...enTas.values()].sort((a, b) => b.quantite - a.quantite)), ...new Set(promis)].join('. '), boutons: [std.voir('garde/tas', 'un tas à terre', tas[0]!.ou)] })] : []),
+        ...(tas.length ? [std.ligne({ dessin: parTerre[0] ? o.dessinRes('garde/tas', parTerre[0].id) : icone('reserve'), titre: `${tas.length} tas par terre`, sous: [dire(parTerre), ...new Set(promis)].join('. '),
+          boutons: [h('b', 'total-std', nombre(entier(parTerre.reduce((n, c) => n + c.quantite, 0)))), std.voir('garde/tas', 'un tas par terre', tas[0]!.ou)] })] : []),
         ...(l.length ? [] : [o.vide('Aucune réserve.')]),
       ],
     };

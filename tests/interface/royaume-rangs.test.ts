@@ -35,7 +35,9 @@ function ouvrir(depart: EtatJeu, ecran: EcranRoyaume = 'Aujourd’hui', niveaux 
   const racine = (): FauxElement => o.page.element as unknown as FauxElement;
   const contenu = (): FauxElement => racine().tous().find((e) => e.className === 'contenu')!;
   const boutons = (texte: string): FauxElement[] => racine().tous().filter((e) => e.balise === 'button' && e.textContent === texte);
-  return { ...o, racine, contenu, boutons, etat: () => o.etat, lues: o.lues,
+  /** Une rangée repliée, par son nom ; faux si elle n'y est pas. */
+  const deplier = (cle: string): boolean => { const b = contenu().tous().find((e) => e.dataset['cle'] === `rangee/${cle}`); b?.click(); return !!b; };
+  return { ...o, racine, contenu, boutons, deplier, etat: () => o.etat, lues: o.lues,
     toucher(texte: string) { const [b] = boutons(texte); if (!b) throw new Error(`Pas de bouton « ${texte} »`); b.click(); o.page.suivre(o.etat, Infinity); },
     dit: () => racine().tous().find((e) => e.className.startsWith('reponse-r'))!.textContent };
 }
@@ -93,6 +95,7 @@ describe('où tout se range', () => {
         const l = mots(p.contenu());
         // Les replis de la page Réserves aussi, une fois, puis refermés.
         for (const t of x === 'Réserves' ? ['Tout montrer', 'Voir ce qui se garde, et où'] : []) if (p.boutons(t).length) { p.toucher(t); l.push(...mots(p.contenu())); }
+        for (const t of x === 'Réserves' ? ['a-faire', 'rangements', 'garder', 'mine'] : []) if (p.deplier(t)) l.push(...mots(p.contenu()));
         return l;
       }));
       const a = lire(avant, ONGLETS_ROYAUME);
@@ -107,8 +110,11 @@ describe('où tout se range', () => {
     }
     // L'essai voit bien les morceaux du chapitre 3.
     const p = ouvrir(mine, 'Réserves', false);
-    for (const t of ['Outils', 'Pêche et collets', 'Bêtes et charrettes', 'Filons connus', 'Où va quoi ?']) expect(p.contenu().tous().some((x) => x.balise === 'h2' && x.textContent === t), t).toBe(true);
-    expect(p.contenu().textContent).toContain('Terre de côté');
+    for (const t of ['Outils', 'Pêche et collets', 'Bêtes et charrettes', 'Où et combien', 'Où va quoi ?']) expect(p.contenu().tous().some((x) => x.balise === 'h2' && x.textContent === t), t).toBe(true);
+    expect(p.deplier('mine')).toBe(true);
+    expect(p.contenu().textContent).toMatch(/Mine et pierres\d+ filons/);
+    expect(p.contenu().textContent).toContain('PierreUn filon pauvreVoirFerUn filon pauvreVoir');
+    expect(p.contenu().textContent).toContain('Terre de côtéDe quoi combler 40 m²');
   });
   it('les adresses d’avant ouvrent la bonne rubrique', () => {
     for (const [ecran, rubrique] of [['Réserves', 'Domaine'], ['Logements', 'Domaine'], ['Commerce', 'Argent'], ['Gens', 'Gens'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
@@ -363,10 +369,15 @@ describe('le rang proposé et la fête', () => {
     expect(faire(false).textContent).toMatch(/Pour répondre : Royaume, puis Mon rang/);
     const l = faire(true);
     const boutons = l.tous().filter((x) => x.balise === 'button');
-    expect(boutons.map((x) => x.textContent)).toEqual(['Plus tard', 'J’accepte']);
-    boutons[1]!.click();
+    expect(boutons.map((x) => x.textContent)).toEqual(['Lire la lettre', 'Plus tard', 'J’accepte']);
+    // Le texte est replié ; « Lire la lettre » le montre sans rien répondre.
+    const texte = l.tous().find((x) => x.className === 'texte-lettre')!;
+    expect(texte.hidden).toBe(true);
+    boutons[0]!.click();
+    expect([texte.hidden, boutons[0]!.getAttribute('aria-expanded'), e.simulation!.richesse!.rang]).toEqual([false, 'true', 1]);
+    boutons[2]!.click();
     expect(e.simulation!.richesse!.rang).toBe(2);
-    expect(faire(true).tous().filter((x) => x.balise === 'button').map((x) => x.textContent)).toEqual(['Refermer la lettre']);
+    expect(faire(true).tous().filter((x) => x.balise === 'button').map((x) => x.textContent)).toEqual(['Lire la lettre', 'Refermer']);
   });
   it('c’est le joueur qui lance la fête ; sans vivres, on dit pourquoi', () => {
     const e = valant(riche, 9200);
@@ -412,27 +423,26 @@ describe('les alertes de la richesse', () => {
 });
 
 describe('les minéraux dans la page Réserves', () => {
-  const titres = (c: FauxElement): string[] => c.tous().filter((x) => x.balise === 'h2').map((x) => x.textContent);
-  const lignesDe = (c: FauxElement, titre: string): string[] => c.tous().find((x) => x.balise === 'section' && titres(x)[0] === titre)!.tous().filter((x) => x.className.startsWith('stock-r')).map((x) => x.textContent);
-  it('les quatre rangements, chaque sorte sur sa ligne, une seule fois', () => {
+  /** La ligne d'un rangement, d'un filon ou d'une pierre, par son nom. */
+  const ligne = (p: ReturnType<typeof ouvrir>, titre: string): string[] => p.contenu().tous().filter((x) => x.className.startsWith('ligne-r') && x.tous().some((y) => y.balise === 'b' && y.textContent === titre)).map((x) => x.textContent);
+  it('les quatre rangements, une ligne chacun avec chaque sorte ; la mine et les pierres dans leur rangée', () => {
     const e = avecMineraux(village);
     for (const niveaux of [false, true]) {
       const p = ouvrir(e, 'Réserves', niveaux);
-      expect(lignesDe(p.contenu(), 'Parc à minerai')).toEqual(['Minerai de fer96', 'Minerai de cuivre48', 'Minerai d’étain21', 'Charbon14']);
-      expect(lignesDe(p.contenu(), 'Appentis à charbon')).toEqual(['Charbon de bois72', 'Charbon31']);
-      expect(lignesDe(p.contenu(), 'Râtelier à barres')).toHaveLength(4);
-      expect(lignesDe(p.contenu(), 'Écrin à gemmes')).toHaveLength(4);
+      p.deplier('rangements');
+      expect(ligne(p, 'Parc à minerai')).toEqual(['Parc à mineraiMinerai de fer 96 · Minerai de cuivre 48 · Minerai d’étain 21 · Charbon 14179/300Voir']);
+      expect(ligne(p, 'Appentis à charbon')).toHaveLength(1);
+      expect(ligne(p, 'Appentis à charbon')[0]).toContain('Charbon de bois 72 · Charbon 31');
+      for (const t of ['Râtelier à barres', 'Écrin à gemmes']) { const [l, ...autres] = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r') && x.textContent.startsWith(t)).map((x) => x.textContent); expect(autres, t).toEqual([]); expect(l!.split(' · '), t).toHaveLength(4); }
+      p.deplier('rangements');
+      p.deplier('mine');
       const texte = p.contenu().textContent;
-      expect(texte).toContain('179 sur 300');
-      expect(titres(p.contenu())).toEqual(expect.arrayContaining(['Pierres à tailler', 'Filons, étage −1', 'Filons, étage −2']));
+      expect(texte).toMatch(/étage −1[\s\S]*étage −2[\s\S]*à tailler/);
       expect(texte).toMatch(/17 morceaux bruts, il en faut 23 pour une pierre/);
       expect(texte).toMatch(/Il reste 119 sur 120/);
-      // Avec sa section, un rangement n'est plus répété dans son lieu.
-      // Les pastilles « Quantités à garder » nomment les lieux, pas ce qu'ils contiennent.
-      const lieux = (c: ReturnType<typeof p.contenu>) => new Set(c.tous().filter((x) => x.className.includes('lieu-r')).flatMap((x) => x.tous()));
-      expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === 'Parc à minerai' && !lieux(p.contenu()).has(x))).toEqual([]);
+      p.deplier('mine');
       p.toucher('Voir ce qui se garde, et où');
-      for (const t of ['Parc à minerai', 'Appentis à charbon', 'Râtelier à barres', 'Écrin à gemmes']) expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === t && !lieux(p.contenu()).has(x)), t).toHaveLength(1);
+      for (const t of ['Parc à minerai', 'Appentis à charbon', 'Râtelier à barres', 'Écrin à gemmes']) expect(ligne(p, t), t).toHaveLength(1);
     }
   });
   it('éteints, rien n’en parle ; allumés, « Tout montrer » nomme les dix ressources neuves', () => {

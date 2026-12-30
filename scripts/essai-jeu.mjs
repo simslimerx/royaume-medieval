@@ -2924,8 +2924,10 @@ async function recolte(vue) {
   const bande = page.locator('.bande-res');
   await (ordi ? bande.click() : bande.tap());
   await attendre(500);
+  await page.locator('.royaume [data-cle="rangee/rangements"]').click();
+  await attendre(300);
   verifier(/Bûcher|Tas de bois/.test(await page.locator('.royaume .contenu').innerText()), 'la bande ouvre les réserves, avec le bûcher');
-  verifier((await page.locator('.royaume .stock-r.aucun:not(:has(.manque-r))').count()) === 0, 'rien à zéro, sauf ce qui manque');
+  verifier((await page.locator('.royaume .case-std').count()) > 0 && (await page.locator('.royaume .case-std.pale-r').count()) === 0, 'rien à zéro, sauf ce qui manque');
   await photo('royaume-reserves');
   await page.locator('.royaume .retour').click();
   await attendre(300);
@@ -3389,12 +3391,16 @@ async function cultures(vue) {
   // La page Réserves, lieu par lieu.
   await lire(() => window.jeu.session.ouvrirRoyaume('Réserves'));
   await o.attendre(700);
-  verifier(/Où va quoi/.test(await page.locator('.royaume').innerText()), 'les réserves par lieu');
+  verifier(/Où et combien[\s\S]*Où va quoi/.test(await page.locator('.royaume').innerText()), 'les réserves, où et combien');
   await photo('reserves');
-  await taper(o, '.tout-montrer');
-  verifier(/Montrer seulement ce que j’ai[\s\S]*Sable[\s\S]*Rive/.test(await page.locator('.royaume').innerText()), 'tout se montre, avec d’où cela vient');
+  await toucherCle(o, 'rangee/rangements');
+  verifier((await page.locator('.royaume .dedans-std .total-std').count()) > 0, 'un rangement par ligne, avec ce qu’il garde');
+  await photo('rangements');
+  await toucherCle(o, 'toutes');
+  await toucherCle(o, 'reserve/sable');
+  verifier(/Sable[\s\S]*D’où cela vient[\s\S]*Rive[\s\S]*Montrer seulement ce que j’ai/.test(await page.locator('.royaume').innerText()), 'tout se montre, avec d’où cela vient');
   await photo('tout-montrer');
-  await taper(o, '.tout-montrer');
+  await toucherCle(o, 'toutes');
   verifier(!/Sable/.test(await page.locator('.royaume').innerText()), 'et se replie');
   await o.contexte.close();
   console.log(`On choisit, on arrose, on cuisine et on range (${vue}).`);
@@ -3531,9 +3537,12 @@ async function entretien(vue) {
   await lire(() => window.jeu.session.ouvrirRoyaume('Réserves'));
   await o.attendre(800);
   const ecrit = () => page.locator('.royaume').innerText();
-  verifier(/Se gâte bientôt/.test(await ecrit()) && /Tout ranger/.test(await ecrit()), 'ce qui se gâte, et tout ranger');
+  verifier(!/par terre/.test(await ecrit()), '« À faire » est fermée quand on arrive');
+  await toucherCle(o, 'rangee/a-faire');
+  verifier(/Poisson\s: encore \d+ jours/.test(await ecrit()) && !/Légumes\s: encore/.test(await ecrit()) && /tas par terre/.test(await ecrit()), `ce qui se gâte, et ce qui traîne (${await ecrit()})`);
+  await photo('se-gate');
   // Les outils et la pêche ont leur écran, dans la même rubrique « Domaine ».
-  for (const [ecran, nom, titre] of [['Réserves', 'se-gate', 'Se gâte bientôt'], ['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche']]) {
+  for (const [ecran, nom, titre] of [['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche']]) {
     await versPage(o, 'Domaine', ecran);
     await o.attendre(400);
     verifier((await ecrit()).includes(titre), `${titre} (${ecran})`);
@@ -3543,7 +3552,8 @@ async function entretien(vue) {
   verifier(/En bon état|Tous en bon état/.test(await ecrit()) && /Ligne à pêche/.test(await ecrit()) && !/Collets/.test(await ecrit()), `la page Outils (${await ecrit()})`);
   await versPage(o, 'Domaine', 'Réserves');
   await o.attendre(400);
-  await page.locator('.royaume').getByText('Tout ranger', { exact: true }).click();
+  await toucherCle(o, 'rangee/a-faire');
+  await toucherCle(o, 'tout-ranger');
   await o.attendre(300);
   verifier((await t.etat()).simulation.personnes[0].ordres.some((x) => x.cle === 'g:*'), 'il va tout ranger');
   await lire(() => document.querySelector('.royaume .retour').click());
@@ -4142,8 +4152,13 @@ async function lettre(vue) {
   await o.attendre(600);
   await (o.ordi ? page.locator('.annonce-lettre').click() : page.locator('.annonce-lettre').tap());
   await page.waitForSelector('.parchemin');
-  verifier(/400 mètres carrés/.test(await page.locator('.parchemin').innerText()), 'la lettre et son bon');
+  verifier(/400 mètres carrés gratuits/.test(await page.locator('.parchemin').innerText()) && !/On m’a dit ton courage/.test(await page.locator('.parchemin').innerText()), 'ce que la lettre donne d’abord, son texte replié');
   await photo('lettre');
+  await (o.ordi ? page.locator('.lire-lettre').click() : page.locator('.lire-lettre').tap());
+  await o.attendre(300);
+  const [papier, dedans] = [await page.locator('.parchemin').boundingBox(), await page.locator('.corps-lettre').boundingBox()];
+  verifier(/On m’a dit ton courage/.test(await page.locator('.parchemin').innerText()) && papier.y >= 0 && papier.y + papier.height <= page.viewportSize().height && papier.width <= 421 && dedans.height > 90, `« Lire la lettre » la déplie, et tout tient (${JSON.stringify([papier, dedans])})`);
+  await photo('lettre-ouverte');
   const [h0] = await lire(() => [window.jeu.session.partie.etat.horloge.heure]);
   await o.attendre(900);
   verifier((await t.etat()).horloge.heure !== h0, 'le temps continue');
@@ -6310,7 +6325,7 @@ async function entrepots(vue) {
   await photo('le-petit-menu');
   await t.cran('Quantités à garder');
   await page.waitForSelector('.royaume .entrepot-r', { timeout: 20000 });
-  verifier(/Halle : quantités à garder/.test(await texte()), 'l’écran de la halle s’ouvre');
+  verifier(/Halle Voir Place prise : \d+ sur \d+ À garder Rien de réglé/.test(await texte()), `l’écran de la halle s’ouvre (${await texte()})`);
   await photo('rien-de-regle');
   // Garder ce qu'il y a, puis davantage de bûches.
   await bouton('aujourdhui');
@@ -6318,14 +6333,26 @@ async function entrepots(vue) {
   await bouton('plus/bois');
   await bouton('plus/bois');
   verifier((await regle('bois')) === 40, `deux crans de plus (${await regle('bois')})`);
-  await bouton('ajouter');
+  await toucherCle(o, 'rangee/lieu-ajouter');
   await photo('ajouter-une-ressource');
-  await bouton('plus/pierre');
+  await bouton('ajout/pierre');
   verifier((await regle('pierre')) === 5, 'la pierre aussi');
   await page.locator('[data-cle="entrepot/champ/pierre"]').fill('12');
   await page.locator('[data-cle="entrepot/champ/pierre"]').blur();
   await o.attendre(500);
   verifier((await regle('pierre')) === 12, `écrit au clavier (${await regle('pierre')})`);
+  // Tenir « + » : d'un cran à l'autre, et l'on ne règle qu'en levant le doigt.
+  const plus = page.locator('[data-cle="entrepot/plus/pierre"]');
+  await plus.dispatchEvent('pointerdown', { button: 0, pointerType: 'touch' });
+  await o.attendre(1000);
+  verifier((await regle('pierre')) === 12, 'rien n’est réglé tant que le doigt est posé');
+  await plus.dispatchEvent('pointerup', { button: 0, pointerType: 'touch' });
+  await o.attendre(400);
+  verifier((await regle('pierre')) >= 40, `plusieurs crans d’un coup (${await regle('pierre')})`);
+  await page.locator('[data-cle="entrepot/champ/pierre"]').fill('12');
+  await page.locator('[data-cle="entrepot/champ/pierre"]').blur();
+  await o.attendre(500);
+  await bouton('nom/pierre');
   verifier(/Tes transporteurs sont occupés/.test(await texte()), 'la raison se lit');
   await photo('un-manque');
   if (vue === 'portrait') {
@@ -6337,8 +6364,10 @@ async function entrepots(vue) {
   }
   await page.locator('[data-cle="retour-reserves"]').click();
   await o.attendre(500);
-  verifier(/2 quantités? sur 3|1 quantité sur 3/.test(await texte()), 'une pastille par lieu');
-  await photo('une-pastille-par-lieu');
+  verifier(/Quantités à garder 1 réglée/.test(await texte()), 'la rangée dit combien de lieux sont réglés');
+  await toucherCle(o, 'rangee/garder');
+  verifier(/2 quantités? sur 3|1 quantité sur 3/.test(await texte()), 'une ligne par lieu');
+  await photo('une-ligne-par-lieu');
   await page.locator('.royaume .retour').click();
   // Ils s'y mettent.
   await lire(() => window.jeu.session.partie.reglerVitesse(1));
@@ -6354,6 +6383,7 @@ async function entrepots(vue) {
   await page.locator('.royaume .retour').click();
   await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
   await page.waitForSelector('.royaume .entrepot-r');
+  await bouton('nom/bois');
   verifier(/en apporte \d+/.test(await texte()), 'on lit qui en apporte');
   await photo('quelqu-un-en-apporte');
   await page.locator('.royaume .retour').click();
@@ -6366,8 +6396,12 @@ async function entrepots(vue) {
   await page.waitForSelector('.royaume .entrepot-r');
   await photo('tout-est-tenu');
   // « Au plus » : le trop-plein s'en ira, s'il a une autre place. Et ce lieu passe en premier.
-  await bouton('plafond/bois');
-  for (let k = 0; k < 4; k++) await bouton('moins/max/bois');
+  await bouton('nom/bois');
+  await bouton('limiter/bois');
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].regles.bois.max)) >= 40, 'la limite part de ce qu’il y a');
+  await page.locator('[data-cle="entrepot/champ/max/bois"]').fill('10');
+  await page.locator('[data-cle="entrepot/champ/max/bois"]').blur();
+  await o.attendre(500);
   const max = () => lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].regles.bois.max);
   verifier((await max()) === 10 && (await regle('bois')) === 10, `au plus dix, et l’on n’en garde pas davantage (${await max()}, ${await regle('bois')})`);
   verifier(/de trop, mais il n’y a de place nulle part ailleurs/.test(await texte()), 'ce qui est de trop se dit');
@@ -6378,13 +6412,15 @@ async function entrepots(vue) {
     await photo('au-plus-360');
     verifier(await lire(() => [...document.querySelectorAll('.entrepot-r, .entrepot-r *')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5)), 'tout tient à 360 pixels');
   }
+  await toucherCle(o, 'rangee/lieu-ordre');
   await bouton('priorite/3');
   verifier((await lire(() => window.jeu.session.partie.etat.simulation.entrepots[0].priorite)) === 3, 'servi en premier');
   await photo('en-premier');
   if (vue === 'portrait') await page.setViewportSize(VUES.portrait);
   await page.locator('[data-cle="retour-reserves"]').click();
   await o.attendre(500);
-  verifier(/En premier\./.test(await texte()), 'la pastille le dit');
+  if (!(await page.locator('.royaume .dedans-std').count())) await toucherCle(o, 'rangee/garder');
+  verifier(/En premier\./.test(await texte()), 'sa ligne le dit');
   await o.contexte.close();
   // Un jour sans que personne n'en apporte : une seule alerte, que l'on ouvre ou que l'on glisse.
   o = await paysNeuf(vue, 'entrepots-alerte', undefined, attente);
@@ -6426,8 +6462,10 @@ async function entrepots(vue) {
   ({ page, t, lire, photo } = o);
   await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
   await page.waitForSelector('.royaume .entrepot-r');
+  await toucherCle(o, 'rangee/lieu-ajouter');
+  await bouton('ajout/bois');
   await bouton('plus/bois');
-  await bouton('plus/bois');
+  await bouton('nom/bois');
   verifier(/Personne pour porter/.test(await texte()), 'on dit qu’il n’y a personne');
   await photo('personne-pour-porter');
   await bouton('remplir');
@@ -6448,11 +6486,35 @@ async function entrepots(vue) {
   if (vue === 'portrait') await page.setViewportSize({ width: 360, height: 740 });
   await lire((c) => window.jeu.session.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: c }), cle);
   await page.waitForSelector('.royaume .entrepot-r');
-  verifier(/D’abord : farine ← blé \(meule à bras, Colin\)/.test(await texte()) && /Se fabrique ici : pain ← farine et bois \(four du village, Aubin\)/.test(await texte()), 'la chaîne se lit, avec qui s’en charge');
-  verifier(/Pour les briques, il faut une meule à briques/.test(await texte()), 'et ce qui manque se dit');
-  const large = () => lire(() => { const r = document.querySelector('.royaume'); return [...r.querySelectorAll('.quantite-r, .raison-r, .case-file')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent.slice(0, 40)); });
-  verifier(!(await large()).length, `rien ne déborde (${(await large()).join(' | ')})`);
-  for (const [i, r] of ['pain', 'briques'].entries()) { await page.locator(`[data-cle="entrepot/champ/${r}"]`).evaluate((x) => x.scrollIntoView({ block: 'center' })); await o.attendre(300); await photo(`fabrique-${i + 1}`); }
+  const large = () => lire(() => { const r = document.querySelector('.royaume'); return [...r.querySelectorAll('.entrepot-r .ligne-r, .nom-lieu, .raison-lieu, .puce-lieu, .case-file')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent.slice(0, 40)); });
+  const dits = {};
+  for (const [i, r] of ['pain', 'briques'].entries()) {
+    await bouton(`nom/${r}`);
+    dits[r] = await texte();
+    verifier(!(await large()).length, `rien ne déborde (${(await large()).join(' | ')})`);
+    await photo(`fabrique-${i + 1}`);
+  }
+  verifier(/D’abord : farine ← blé \(meule à bras, Colin\)/.test(dits.pain) && /Se fabrique ici : pain ← farine et bois \(four du village, Aubin\)/.test(dits.pain), `la chaîne se lit, avec qui s’en charge (${dits.pain})`);
+  verifier(/Pour les briques, il faut une meule à briques/.test(dits.briques) && !/farine ← blé/.test(dits.briques), 'ce qui manque se dit, et une seule ressource est dépliée');
+  // Les cases de l'aire, par ressource : une de plus, puis une de moins.
+  const aire = await lire(() => { const { exterieurs } = window.jeu.session.partie.etat; return exterieurs.find((x) => /^(aire_|depot_)/.test(x.type))?.id; });
+  if (aire) {
+    const cases = () => lire((x) => (window.jeu.session.partie.etat.simulation.cases?.[x] ?? []).filter((c) => c === 'osier').length, aire);
+    const contenu = () => lire((x) => JSON.stringify(window.jeu.session.partie.etat.simulation.stocks.find((s) => s.objetId === x)?.contenu), aire);
+    await lire((x) => { const { session: s } = window.jeu; document.querySelector('.royaume .retour').click(); s.ouvrirRoyaume('Réserves', { ecran: 'entrepot', id: `objet/${x}` }); }, aire);
+    await page.waitForSelector('.royaume .petites-cases');
+    const avant = await contenu();
+    verifier(/10 cases, \d+ libres?/.test(await texte()), `les cases se comptent (${await texte()})`);
+    await photo('cases');
+    await toucherCle(o, 'rangee/lieu-case/0');
+    await photo('cases-donner');
+    await bouton('donner/0/osier');
+    await bouton('plus/cases/0/osier');
+    verifier((await cases()) === 2, `deux cases pour l’osier (${await cases()})`);
+    await bouton('moins/cases/0/osier');
+    verifier((await cases()) === 1 && (await contenu()) === avant && !(await large()).length, `une de moins, et rien n’a bougé (${await cases()}, ${await contenu()})`);
+    await photo('cases-osier');
+  }
   await page.locator('.royaume .retour').click();
   await o.attendre(500);
   await lire(() => window.jeu.session.ouvrirRoyaume('Gens', { ecran: 'travaux', id: 'ouvrier-0' }));
