@@ -93,6 +93,7 @@ function reperer() {
   const c = $('.contenu');
   if (D.ecrans[ici].menu === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
   if ($('.fiche-ciel')) { $$('.jour-ciel').forEach((e, i) => { e.dataset.l = 'jour-' + i; }); $$('.plus-ciel').forEach((e, i) => { e.dataset.l = 'plus-' + i; }); return; }
+  if ($('.entrepot-r')) { $$('.quantite-r').forEach((e, i) => { e.dataset.l = 'q-' + i; }); for (const [q, n] of [['.entrepot-r > .doux:not(.note-r)', 'place'], ['.entrepot-r > section', 'ajout'], ['.champ-r', 'prio'], ['.actions-r', 'tout'], ['.note-r', 'note']]) { const e = $(q); if (e) e.dataset.l = n; } return; }
   if (D.ecrans[ici].menu === 'Aide') return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
   if (c && $('.resume-r.trois', c) && $('.stock-r', c)) {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
@@ -113,7 +114,7 @@ function reperer() {
   if (c && D.ecrans[ici].menu.endsWith('Familles')) { const s = $('[data-cle="annonce-famille"]', c)?.closest('.actions-r'); if (s) s.dataset.l = 'annonce'; return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'famille-' + i; }); }
   if (c && D.ecrans[ici].menu.endsWith('Métiers')) return $$('.metiers-r .ligne-r', c).forEach((e, i) => { e.dataset.l = 'metier-' + i; });
   if (c && /(Outils|Bêtes|Chasse|Maisons)$/.test(D.ecrans[ici].menu)) return $$('.resume-r > div', c).forEach((e, i) => { e.dataset.l = 'habite-' + i; }), $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-', M: 'maison-' }[D.ecrans[ici].menu.slice(10, 11)] + i; });
-  if (!c || !D.ecrans[ici].menu.endsWith('Aujourd’hui') || !$('.colonnes-r', c)) return;
+  if (!c || !/(Aujourd’hui|Lettre)$/.test(D.ecrans[ici].menu) || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });
   for (const s of $$('section', c)) { const n = NOMS[s.querySelector('h2')?.textContent]; if (!n) continue; s.dataset.l = n; $$('.ligne-r, .stock-r, .case-file, .maintenant-file', s).forEach((l, i) => { l.dataset.l = n + '-' + i; }); }
 }

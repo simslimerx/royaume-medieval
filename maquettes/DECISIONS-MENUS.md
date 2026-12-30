@@ -424,7 +424,8 @@ La maquette montre un jour de pluie, et un matin de printemps où il va geler (e
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Lire une lettre** : « Parchemin serré » ou « Cadeau d'abord ».
+- **Régler les quantités à garder** (un lieu) : « Cases » ou « Lignes ».
 
 ## Réponses à la session principale
 

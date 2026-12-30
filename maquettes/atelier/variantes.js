@@ -1508,3 +1508,92 @@ window.VARIANTES['Le temps qu’il fait'] = {
     const e = A.jours[0].effet ? faire('<p class="doux effet-f"></p>') : null; if (e) { e.textContent = A.jours[0].effet; lier(e, A.jours[0].l); } pageCielM(A, c, e, cadrePlusM(A));
   },
 };
+
+// ───── Lire une lettre ─────
+/** Derrière la lettre, la page « Aujourd'hui » telle que le créateur l'a retenue. */
+const derriereLettre = (jeu, o) => { const v = window.VARIANTES['Royaume · Aujourd’hui'].R; if (v && jeu.querySelector('.resume-r')) try { v(jeu, o); } catch { /* La page du jeu reste derrière. */ } };
+const lireLettreM = (jeu) => { const p = jeu.querySelector('.parchemin'); return p && { p, titre: p.querySelector('h2'), recue: p.querySelector('header p'), texte: p.querySelector('.texte-lettre'), bon: p.querySelector('.bon-r'), oui: p.querySelector('footer .principal'), tard: p.querySelector('footer .plus-tard') }; };
+window.VARIANTES['Lettre'] = {
+  /** Le même parchemin, plus serré : le cadeau et les deux boutons sur une ligne chacun. */
+  B(jeu, o) {
+    derriereLettre(jeu, o); const A = lireLettreM(jeu); if (!A) return; A.p.classList.add('lettre-b');
+    if (A.bon) { const s = A.bon.querySelector('p > span'); s.textContent = 'Un carré de 10 mètres sur 10'; }
+    if (A.tard) A.tard.textContent = 'Plus tard';
+  },
+  /** Ce que la lettre donne d'abord ; le texte se déplie. */
+  C(jeu, o) {
+    derriereLettre(jeu, o); const A = lireLettreM(jeu); if (!A) return; A.p.classList.add('lettre-b', 'lettre-c');
+    const l = [...A.texte.querySelectorAll('p')], signe = A.texte.querySelector('.signature-r');
+    if (A.recue) A.recue.textContent = [signe ? propre(signe) : '', propre(A.recue).replace(/^Reçue : /, '').toLowerCase()].filter(Boolean).join(', ');
+    if (A.bon) { A.bon.querySelector('p > span').textContent = 'Un carré de 10 mètres sur 10'; A.texte.before(A.bon); }
+    const b = faire('<button type="button" class="pli-m" data-pli="lettre" aria-expanded="false"><b>Lire la lettre</b><span></span></button>'), z = faire('<div class="dedans-m" id="pli-lettre" hidden></div>');
+    if (!A.bon) { const q = faire('<p class="resume-l"></p>'); q.textContent = propre(l[0]).split('. ')[0] + '.'; A.texte.before(q); }
+    A.texte.before(b, z); z.append(A.texte); if (A.tard) A.tard.textContent = 'Plus tard';
+  },
+};
+
+// ───── Régler les quantités à garder, lieu par lieu ─────
+const lieuxG = new Map(), nbG = (n) => Math.floor(n).toLocaleString('fr-FR').replace(/\s/g, '\u00a0');
+/** Lit la page d'un lieu ; ce que l'on y change reste, le temps de la visite. */
+function lireGarderM(jeu, o) {
+  const e = jeu.querySelector('.entrepot-r'); if (!e) return null;
+  const nom = propre(e.querySelector('h2')).split(' : ')[0], [, pris, place] = (/Place prise : ([\d ]+) sur ([\d ]+)/.exec(propre(e.querySelector('.doux'))) || [0, '0', '1']).map((x) => parseInt(String(x).replace(/\D/g, ''), 10) || 0);
+  if (!lieuxG.has(nom)) {
+    const choix = new Map(), puces = (r) => { for (const p of r.querySelectorAll('.ajout-r')) { const i = p.querySelector('img'), t = p.querySelector('span'), n = propre(t.firstChild); if (!choix.has(n)) choix.set(n, { nom: n, src: o.D.images[i.dataset.m] || i.src, a: parseInt(propre(t.querySelector('small')).replace(/\D/g, ''), 10) || 0 }); } };
+    puces(e); for (const x of Object.values(o.D.ecrans)) if (x.menu === 'Royaume · Quantités à garder' && x.html.includes(`${nom} : quantités`)) { const d = document.createElement('div'); d.innerHTML = x.html; puces(d); for (const q of d.querySelectorAll('.quantite-r')) { const n = propre(q.querySelector('b')); if (!choix.has(n)) choix.set(n, { nom: n, src: o.D.images[q.querySelector('img').dataset.m], a: 0 }); } }
+    const lignes = [...e.querySelectorAll('.quantite-r')].map((q) => { const [a, g] = /([\d ]+) sur ([\d ]+) à garder/.exec(propre(q.querySelector('.doux')))?.slice(1).map((x) => parseInt(x.replace(/\D/g, ''), 10)) || [0, 0], n = propre(q.querySelector('b')), c = choix.get(n); if (c) c.a = a; return { nom: n, src: q.querySelector('img').src, a, garder: g, max: null }; });
+    lieuxG.set(nom, { nom, pris, place, lignes, choix: [...choix.values()], ordre: 1 });
+  }
+  return { e, c: jeu.querySelector('.contenu'), retour: e.querySelector('.retour-r'), voir: e.querySelector('.titre-r .voir'), L: lieuxG.get(nom) };
+}
+const imgG = (src) => faire(`<img class="image-res" alt="" src="${src}">`);
+const nombreG = (b, x) => { b.replaceChildren(nbG(x.a)); if (x.a < x.garder) b.append(faire(`<small> / ${nbG(x.garder)}</small>`)); };
+const barreG = (x) => (x.a < x.garder ? faire(`<span class="jauge-r mal"><i style="width:${Math.max(4, x.a / x.garder * 100)}%"></i></span>`) : null);
+/** Le réglage d'une ressource : combien, au plus, ne plus garder. */
+function reglerG(x, L, refaire, court) {
+  const z = document.createDocumentFragment(), sur = (texte, f, cl = 'discret') => { const b = faire(`<button type="button" class="regler-m ${cl}"></button>`); b.textContent = texte; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); return b; };
+  const rang = (titre, suite, ...b) => { const l = ligneG(null, titre, suite, null, []); l.classList.add('regle-g'); l.append(...b); if (!suite) l.querySelector('.doux').remove(); return l; };
+  if (!court) z.append(rang('À garder', x.a < x.garder ? `Il en manque ${nbG(x.garder - x.a)}` : 'Il y a ce qu’il faut', compteurA(x.garder, 1, L.place, 1, (n) => { x.garder = n; if (x.max != null && x.max < n) x.max = n; refaire(); }, `${x.nom} à garder`), sur('+10', () => { x.garder = Math.min(L.place, x.garder + 10); refaire(); }, 'discret court-m')));
+  z.append(x.max == null ? rang('Au plus', 'Sans limite', sur('Limiter', () => { x.max = Math.max(x.garder, x.a); refaire(); })) : rang('Au plus', 'Le reste va ailleurs', compteurA(x.max, x.garder, L.place, 1, (n) => { x.max = n; refaire(); }, `${x.nom}, au plus`), sur('Libre', () => { x.max = null; refaire(); }, 'discret court-m')));
+  z.append(rang('Ne plus garder', 'Ce qui est là reste là', sur('Retirer', () => { L.lignes = L.lignes.filter((y) => y !== x); refaire(); })));
+  return z;
+}
+function pageGarderM(jeu, o, corps) {
+  const A = lireGarderM(jeu, o); if (!A) return; const { L } = A;
+  const refaire = () => {
+    const ouverts = new Set([...A.c.querySelectorAll('[data-pli][aria-expanded="true"]')].map((b) => b.dataset.pli)), p = faire('<div class="essentiel-m reserves-m garder-m ecran-r"></div>'), tete = faire('<div class="tete-g"><h2></h2></div>');
+    tete.prepend(A.retour); tete.querySelector('h2').textContent = L.nom; A.voir.className = 'regler-m discret'; tete.append(A.voir);
+    const place = faire('<div class="place-g"><p></p><span class="jauge-r"><i></i></span></div>'), trop = L.pris >= L.place; place.firstChild.textContent = trop ? `Plein : ${nbG(L.pris)} pour ${nbG(L.place)}` : `Place prise : ${nbG(L.pris)} sur ${nbG(L.place)}`; place.querySelector('i').style.width = Math.min(100, L.pris / L.place * 100) + '%'; if (trop) place.querySelector('.jauge-r').classList.add('mal'); lier(place, 'place');
+    const libres = L.choix.filter((x) => !L.lignes.some((y) => y.nom === x.nom)).sort((a, b) => b.a - a.a);
+    const puces = () => { const g = faire('<div class="puces-m"></div>'); for (const x of libres) { const b = faire('<button type="button"><span></span></button>'); b.prepend(imgG(x.src)); b.lastChild.textContent = x.a ? `${x.nom}, ${nbG(x.a)}` : x.nom; b.addEventListener('click', (e) => { e.stopPropagation(); L.lignes.push({ ...x, garder: Math.min(L.place, x.a || 5), max: null }); const a = A.c.querySelector('[data-pli="ajouter"]'); if (a) a.setAttribute('aria-expanded', 'false'); refaire(); }); g.append(b); } return g; };
+    const manque = L.lignes.some((x) => x.a < x.garder), gestes = faire('<div class="gestes-m gestes-g"></div>'), geste = (t, f, cl) => { const b = faire(`<button type="button" class="regler-m ${cl}"></button>`); b.textContent = t; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); gestes.append(b); };
+    if (manque) geste('Remplir maintenant', () => dire('Ton personnage s’en charge.'), ''); geste('Garder ce qu’il y a', () => { for (const x of L.lignes) if (x.a) x.garder = x.a; for (const x of libres) if (x.a) L.lignes.push({ ...x, garder: Math.min(L.place, x.a), max: null }); refaire(); dire('C’est noté : ces quantités seront regarnies.'); }, 'discret'); lier(gestes, 'tout');
+    const bas = faire('<section><div class="cadre-r plis-m"></div></section>'), ordre = ['En dernier', 'Normal', 'En premier'], s = segmentsA(ordre, L.ordre, (i) => { L.ordre = i; refaire(); });
+    bas.firstChild.append(pli('ordre-g', 'Remplir ce lieu', ordre[L.ordre], [s], ['prio']), pli('note-g', 'Comment ça marche', '', [faire('<div class="note-g"><p>Un transporteur regarnit jusqu’au nombre voulu. Sans lui, tes gens le font à leurs moments libres.</p><p>S’il n’y en a nulle part, tes gens du métier en fabriquent.</p><p>Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre.</p></div>')], ['note']));
+    p.append(tete, place, ...corps({ L, refaire, puces, libres }), gestes, bas); A.c.replaceChildren(p);
+    for (const b of p.querySelectorAll('[data-pli]')) if (ouverts.has(b.dataset.pli)) { b.setAttribute('aria-expanded', 'true'); const z = p.querySelector('#pli-' + CSS.escape(b.dataset.pli)); if (z) z.hidden = false; }
+  };
+  refaire();
+}
+const cleG = (x) => 'q-' + x.nom.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
+window.VARIANTES['Royaume · Quantités à garder'] = {
+  /** Une ligne par ressource, le compteur tout de suite ; la toucher montre le reste. */
+  B(jeu, o) {
+    pageGarderM(jeu, o, ({ L, refaire, puces, libres }) => {
+      const s = faire('<section><h2>À garder</h2><div class="cadre-r plis-m"></div></section>'), c = s.lastChild;
+      if (!L.lignes.length) c.append(faire('<p class="doux petit-mot">Rien de réglé. Choisis ce que tu veux toujours avoir ici.</p>'));
+      L.lignes.forEach((x, i) => { const l = faire(`<div class="ligne-r ligne-g"><button type="button" class="nom-g" data-pli="${cleG(x)}" data-seul aria-expanded="false"><span><b></b><em></em></span></button></div>`), b = l.firstChild, z = faire(`<div class="dedans-m" id="pli-${cleG(x)}" hidden></div>`); b.prepend(imgG(x.src)); b.querySelector('b').textContent = x.nom; nombreG(b.querySelector('em'), x); const j = barreG(x); if (j) b.querySelector('span').append(j); l.append(compteurA(x.garder, 1, L.place, 1, (n) => { x.garder = n; if (x.max != null && x.max < n) x.max = n; refaire(); }, `${x.nom} à garder`)); lier(l, 'q-' + i); z.append(reglerG(x, L, refaire, true)); c.append(l, z); });
+      if (libres.length) c.append(pli('ajouter', 'Ajouter', String(libres.length), [puces()], ['ajout']));
+      return [s];
+    });
+  },
+  /** Des cases, comme dans Réserves ; en toucher une ouvre son réglage dessous. */
+  C(jeu, o) {
+    pageGarderM(jeu, o, ({ L, refaire, puces, libres }) => {
+      const s = faire('<section><h2>À garder</h2><div class="grille-m"></div></section>'), g = s.lastChild;
+      L.lignes.forEach((x, i) => { const b = faire(`<button type="button" class="res-m${x.a < x.garder ? ' manque-s' : ''}${Math.max(x.a, x.garder) > 999 ? ' large-s' : ''}" data-pli="${cleG(x)}" data-seul aria-expanded="false"><span><b></b><em></em></span></button>`), z = faire(`<div class="dedans-m cadre-r" id="pli-${cleG(x)}" hidden></div>`); b.prepend(imgG(x.src)); nombreG(b.querySelector('b'), x); b.querySelector('em').textContent = x.nom; const j = barreG(x); if (j) b.lastChild.append(j); lier(b, 'q-' + i); z.append(reglerG(x, L, refaire)); g.append(b, z); });
+      if (libres.length) { const b = faire('<button type="button" class="res-m ajout-g" data-pli="ajouter" data-seul aria-expanded="false"><span><b>Ajouter</b></span></button>'), z = faire('<div class="dedans-m cadre-r" id="pli-ajouter" hidden></div>'); b.prepend(faire(trace('M12 5v14M5 12h14'))); lier(b, 'ajout'); z.append(puces()); g.append(b, z); }
+      return [s];
+    });
+  },
+};

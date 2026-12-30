@@ -311,12 +311,22 @@
   "Le temps qu’il fait": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Lettre": {
+   "A": "Avant",
+   "B": "Parchemin serré",
+   "C": "Cadeau d’abord"
+  },
+  "Royaume · Quantités à garder": {
+   "A": "Avant",
+   "C": "Cases",
+   "B": "Lignes"
   }
  },
  "ouverture": {
-  "ou": "heure",
-  "menu": "Le temps qu’il fait",
-  "droite": "B"
+  "ou": "garder_ex",
+  "menu": "Royaume · Quantités à garder",
+  "droite": "C"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -342,6 +352,9 @@
   "Menu · Sauvegarder": "B",
   "Le temps qu’il fait": "B"
  },
- "prefere": {},
+ "prefere": {
+  "Lettre": "B",
+  "Royaume · Quantités à garder": "C"
+ },
  "attente": []
 }
