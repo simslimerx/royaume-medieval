@@ -108,7 +108,8 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 | Cas | Aujourd'hui | À l'ouverture |
 |---|---|---|
 | Famille installée sur sa terre | a sa pancarte dès le premier jour, « Les Huet » (`familles-plans.ts`) | rien ne change, elle garde les deux. Cette pancarte est à elle, pas dans les objets du joueur |
-| Famille logée dans une maison à toi | la famille a un nom ; la maison n'en a pas (« Maison 2 ») | rien à offrir : aucun nom de lieu à sauver. Pour renommer la famille, il faudra une pancarte |
+| **Famille logée dans une maison à toi** | la famille a un nom, que l'on peut changer ; la maison n'en a pas, et il n'y a pas de pancarte (`logerFamille`) | **une pancarte sur piquet, gratuite, une seule fois**, « Les Huet », devant un mur extérieur, près de la porte : on peut toujours renommer la famille, comme aujourd'hui. La maison reste sans nom propre |
+| Famille logée après cette version | | pas de pancarte offerte |
 | Maison laissée | sa pancarte est là et dit « À vendre » (`village.ts`) ; Voisins dit « Maison des Huet » | rien ne change. « Maison des Huet » dit là d'où elle vient, et sa pancarte est là |
 | « Nom de ta maison », Ma famille | le nom de la lignée (`nommerMaison`), pas d'un bâtiment | il reste, sans pancarte ; la ligne devient « Nom de ta famille » |
 | Tes maisons, halles, zones communes, champs | un numéro, ou « Champ de blé » : ce que c'est, pas un nom | rien |

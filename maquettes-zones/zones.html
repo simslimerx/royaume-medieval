@@ -80,7 +80,7 @@ hr{border:0;border-top:2px solid var(--nuit);margin:30px 0}
   <h2>Ta partie en cours : aucun nom ne se perd</h2>
   <ul class="regles">
     <li><b>Familles sur leur terre</b> : elles ont déjà leur pancarte et leur nom. Rien ne change.</li>
-    <li><b>Familles logées dans une maison à toi</b> : elles gardent leur nom. La maison n’en avait pas : « Maison 2 ».</li>
+    <li><b>Familles logées dans une maison à toi</b> : elles gardent leur nom. À l’ouverture, leur maison reçoit une pancarte gratuite, une seule fois, pour que tu puisses toujours les renommer.</li>
     <li><b>Maisons laissées</b> : leur pancarte est là, elle dit « À vendre ». Rien ne change.</li>
     <li><b>Ta famille</b> (Ma famille) : c’est le nom de ta lignée, pas celui d’un lieu. Il reste, sans pancarte.</li>
     <li><b>Halles, enclos, champs, zones</b> : aucun n’a de nom aujourd’hui. « Enclos des moutons » dit seulement ce que c’est.</li>
@@ -379,7 +379,7 @@ function petitMenu(id) {
 function epurer(r, sansTete, dit) {
   $('[data-cran="+annuler"]', r)?.remove();
   for (const x of $$('.dits-crans em', r)) x.remove();
-  r.setAttribute('role', 'group'); r.setAttribute('aria-label', sansTete ? dit : $('.mots-tete', r).textContent.trim());
+  r.setAttribute('role', 'group'); r.setAttribute('aria-label', sansTete ? dit : [$('.mots-tete > b, .mots-tete > .titre-z', r), ...$$('.dits-crans > *', r)].map((x) => x.textContent.trim()).join('. '));
   if (!sansTete) return;
   // Ce que disait l'en-tête d'un champ ou d'un enclos reste derrière « Détails ».
   if ($('[data-cran="+details"]', r)) {
