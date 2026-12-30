@@ -100,7 +100,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .personne-r { padding-bottom: 10px; }
 .personne-r .portrait { width: 54px; height: 54px; }
 .personne-r b { font: 700 17px/1.2 var(--serif); color: var(--titre); }
-.fait-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .jauges-r { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding-bottom: 4px; }
 .mesure-r { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 5px; font-size: 13px; }
 .mesure-r .icone { width: 17px; height: 17px; }
@@ -185,36 +184,14 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .actions-r > button { flex: 1 1 auto; }
 .plat-r { min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); font-weight: 600; font-size: 14.5px; }
 .plat-r.fort { border-color: var(--accent); color: var(--accent); }
-.contrat-r { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); font-size: 14px; line-height: 1.3; }
-.contrat-r dt { color: var(--encre-douce); }
-.contrat-r dd { min-width: 0; margin: 0; }
-.contrat-r ol { margin: 0; padding-left: 18px; }
-.personne-r > .manque-r { padding: 8px 0 0; }
-.candidat-r { border-color: var(--accent); }
 .fiches-r > .cadre-r { align-self: start; }
 .champ-r .segments { max-width: 460px; }
 .choix-r button { height: auto; min-height: 44px; padding: 3px 6px; font-size: 14px; line-height: 1.15; }
 .compteur-r { flex: none; display: flex; width: max-content; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); overflow: hidden; }
 .compteur-r button { width: 44px; height: 44px; font-size: 21px; font-weight: 700; }
 .compteur-r input { width: 44px; height: 44px; padding: 0; border: 0; border-inline: 1px solid var(--trait); border-radius: 0; background: var(--carte); text-align: center; font: 700 16px system-ui, sans-serif; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
-.salaire-r { display: flex; align-items: center; gap: 12px; line-height: 1.25; }
-.salaire-r p > :is(b, span) { display: block; }
-.accueil-r { padding: 12px 0 0; }
 .titre-r { display: flex; align-items: end; justify-content: space-between; }
 .note-r { padding: 8px 0 0; }
-/* Le babillard : des feuilles sur des planches. */
-.panneau-r { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; margin: 0; padding: 12px; list-style: none; border: 3px solid #3a2116; border-radius: 10px; background: repeating-linear-gradient(0deg, #8a5a35 0 34px, #7c4f2d 34px 36px, #92613a 36px 70px, #7c4f2d 70px 72px); }
-.panneau-r.rien { display: block; color: #f8eed3; text-align: center; }
-.papier-r { position: relative; display: grid; align-content: start; gap: 2px; min-height: 84px; padding: 14px 10px 8px; border: 1.5px solid #3a2116; background: #f4e7c5; color: #2a1a16; box-shadow: 1px 3px 4px rgb(20 10 5 / 0.35); font-size: 13px; line-height: 1.25; }
-.papier-r::before { content: ''; position: absolute; left: 50%; top: 4px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: #45424c; }
-.papier-r b { padding-right: 26px; font: 700 15px/1.15 var(--serif); }
-.papier-r .qui-r { font-weight: 600; }
-.papier-r:not(.affiche) { border-style: dashed; opacity: 0.88; }
-.papier-r:not(.affiche)::before { display: none; }
-.papier-r:not(.affiche) .qui-r { color: #963a26; }
-:root[data-moment='nuit'] .papier-r { background: #cdbb8f; }
-.oter-r { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: #963a26; }
-.oter-r .icone { width: 18px; height: 18px; }
 .retour-r { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-right: 12px; color: var(--accent); font-weight: 600; }
 .ecran-r { padding-top: 0; }
 .ecran-r > h2 { padding-top: 4px !important; }
@@ -244,7 +221,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .compte-r .plat-r { padding: 0 10px; }
 @media (min-width: 1000px) { .commerce-r { max-width: 760px !important; } .compte-r { margin-inline: 0; border: 1px solid var(--trait); border-radius: 12px 12px 0 0; } .cadre-r.offres-r { padding-inline: 16px; } }
 @media (orientation: landscape) and (min-width: 640px) { .offres-r { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .offres-r .ligne-r { border-top: 0; border-bottom: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); } }
-@media (max-width: 345px) { .offre-r > .image-res { width: 28px; height: 28px; } .compteur-r button { width: 40px; } .compteur-r input { width: 36px; } .compte-r .principal { padding: 0 12px; } .liste-r .rang-r { width: 18px; } .panneau-r { grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; } }
+@media (max-width: 345px) { .offre-r > .image-res { width: 28px; height: 28px; } .compteur-r button { width: 40px; } .compteur-r input { width: 36px; } .compte-r .principal { padding: 0 12px; } .liste-r .rang-r { width: 18px; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .marchand-r { margin-bottom: 6px; }
   .marchand-r .ligne-r { min-height: 0; padding: 3px 0; }

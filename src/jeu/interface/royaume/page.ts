@@ -361,16 +361,12 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
         h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')])),
         h('div', '', entrepots.section(), ...(v.garde ? gardees(v.garde, v.mineraux) : []), ...(niveaux ? [] : [...outillage(v), v.betes.length ? lesBetes(v.betes) : null]), v.filons.length ? laMontagne(v.filons) : null, v.terreDeCote ? h('p', 'doux', `Terre de côté : de quoi combler ${nombre(v.terreDeCote)} m².`) : null, ...(v.garde ? [] : [...(v.mineraux ? lesMineraux(v.mineraux) : []), section('Où c’est rangé', ailleurs.length ? cadre('', ailleurs.map(rangement)) : vide('Aucune réserve.'))]))));
   }
-  const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
-    h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
-      h('p', 'fait-r', h('span', '', p.phrase), voir(`gens/${p.id}`, p.nom)),
-      vue?.vit ? h('div', 'jauges-r', mesure(iconeRoyaume('humeur'), 'Humeur', p.humeur), ...JAUGES.flatMap(([id, ic, nom]) => { const part = p.jauges[id]; return part === undefined ? [] : [mesure(iconeRoyaume(ic), nom, part)]; }), mesure(iconeRoyaume('sante'), 'Santé', p.sante)) : null,
-      vue?.vit && p.fatigue ? h('p', 'doux', p.fatigue) : null,
-      p.ordres ? h('p', 'doux', `${nombre(p.ordres)} ordre${p.ordres > 1 ? 's' : ''} à suivre${p.attend ? ', pas encore entendu' : ''}.`) : null, ...plus);
-  const mesure = (ic: SVGElement | null, nom: string, part: number): HTMLElement => {
+  const jaugesDe = (p: Habitant): HTMLElement | null =>
+    (vue?.vit ? h('div', 'jauges-r', mesure(iconeRoyaume('humeur'), 'Humeur', p.humeur), ...JAUGES.flatMap(([id, ic, nom]) => { const part = p.jauges[id]; return part === undefined ? [] : [mesure(iconeRoyaume(ic), nom, part, id === 'fatigue' ? p.fatigue : undefined)]; }), mesure(iconeRoyaume('sante'), 'Santé', p.sante)) : null);
+  const mesure = (ic: SVGElement | null, nom: string, part: number, dit?: string): HTMLElement => {
     const b = h('span', 'mesure-r', ic, h('span', '', nom), jauge(part, part < 0.25 ? 'mal' : part <= 0.5 ? 'gene' : ''));
     b.setAttribute('role', 'img');
-    b.setAttribute('aria-label', `${nom} : ${Math.round(part * 100)} sur 100`);
+    b.setAttribute('aria-label', `${nom} : ${Math.round(part * 100)} sur 100${dit ? `. ${dit}` : ''}`);
     return b;
   };
   /** Moins, le nombre, plus ; le nombre s'écrit aussi au clavier. */
@@ -408,15 +404,11 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
-  function gens(v: VueRoyaume): HTMLElement {
-    return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
-  }
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, { jauges: jaugesDe, habitants: () => vue?.habitants ?? [], passants: () => vue?.passants ?? [] }), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
       case 'Aujourd’hui': return aujourdhui(v);
       case 'Réserves': return entrepots.ouverte ? entrepots.corps() : reserves(v);
-      case 'Gens': return gens(v);
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
       case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();

@@ -27,7 +27,7 @@ const VUES = [
   ['aujourdhui', 'exemple=campement&page='], ['aujourdhui-debut', 'exemple=debut&page='], ['aujourdhui-hameau', 'exemple=hameau&page='], ['aujourdhui-nuit', 'exemple=hameau&page=&nuit=1'],
   ['reserves', 'exemple=hameau&page=Réserves'], ['gens', 'exemple=hameau&page=Gens'], ['logements', 'exemple=hameau&page=Logements'], ['commerce', 'exemple=hameau&page=Commerce'], ['atelier', 'exemple=atelier&page='],
   ['gens-village', 'exemple=village&page=Gens'], ['gens-village-nuit', 'exemple=village&page=Gens&nuit=1'], ['gens-seul', 'exemple=debut&page=Gens'],
-  ['gens-travaux', 'exemple=village&page=Gens', ['travaux/margot']], ['gens-renvoyer', 'exemple=village&page=Gens', ['renvoyer/aubin']], ['gens-avis', 'exemple=village&page=Gens', ['avis/exemple-babillard', 'avis-plus/bois', 'permanent/1']],
+  ['gens-travaux', 'exemple=village&page=Gens', ['gens-fiche/margot', 'travaux/margot']], ['gens-renvoyer', 'exemple=village&page=Gens', ['gens-fiche/aubin', 'renvoyer/aubin']], ['gens-avis', 'exemple=village&page=Gens', ['rangee/babillard/exemple-babillard', 'avis/exemple-babillard', 'avis-plus/bois', 'permanent/1']],
   ['commerce-vendre', 'exemple=village&page=Commerce&marchand=la', [...Array(8).fill('vendre/bois/plus'), ...Array(3).fill('vendre/pierre/plus')]], ['commerce-vendre-nuit', 'exemple=village&page=Commerce&marchand=la&nuit=1', Array(4).fill('vendre/bois/plus')],
   ['commerce-acheter', 'exemple=village&page=Commerce&marchand=la', ['sens/acheter']], ['commerce-attente', 'exemple=village&page=Commerce&marchand=absent'],
   ['lettre', 'exemple=campement&lettre=1'], ['recit', 'exemple=debut&recit=1'], ['recit-nuit', 'exemple=debut&recit=1&nuit=1'], ['lettre-nuit', 'exemple=campement&lettre=1&nuit=1'], ['lettre-entamee', 'exemple=campement&lettre=1&bon=150'], ['lettre-finie', 'exemple=campement&lettre=1&bon=0'],
@@ -49,7 +49,7 @@ try {
         const vus = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent);
         const c = document.querySelector('.contenu');
         if (c && c.scrollWidth > c.clientWidth) trop.push(`la page déborde de ${c.scrollWidth - c.clientWidth} px`);
-        for (const e of vus('.haut > *, .case-res, .resume-r > div, .stock-r, .ligne-r, .mesure-r, .papier-r, .compte-r, .contrat-r, .actions-r, .puces-r, .salaire-r, .parchemin, .parchemin footer > *')) {
+        for (const e of vus('.haut > *, .case-res, .resume-r > div, .stock-r, .ligne-r, .mesure-r, .compte-r, .faits-std, .gestes-std, .offre-std, .paie-std, .actions-r, .puces-r, .parchemin, .parchemin footer > *')) {
           const r = e.getBoundingClientRect();
           if (r.right > innerWidth + 0.5 || r.left < -0.5) trop.push(`${e.className} sort de l'écran`);
           if (e.scrollWidth > e.clientWidth + 1) trop.push(`${e.className} trop étroit : ${e.textContent.slice(0, 40)}`);
@@ -121,6 +121,7 @@ try {
     await toucher('offre/perrin/plus');
     await toucher('engager/perrin');
     verifier((await qui('perrin')).statut === 'solde' && (await qui('perrin')).salaire === 2, 'Perrin n’est pas engagé à 2 pièces');
+    await toucher('gens-fiche/perrin');
     await toucher('travaux/perrin');
     await toucher('plus/bois');
     await toucher('plus/chantiers');
@@ -128,12 +129,14 @@ try {
     await toucher('donner');
     verifier((await qui('perrin')).consignes === 2, 'les ordres permanents ne sont pas donnés');
     verifier(await page.evaluate(() => window.essai.etat.simulation.personnes.find((q) => q.id === 'perrin').consignes[0].travaux.includes('batir')), 'l’ordre des travaux est faux');
+    await toucher('rangee/babillard/exemple-babillard');
     await toucher('avis/exemple-babillard');
-    verifier(await page.evaluate(() => window.essai.page.reculer() && !!document.querySelector('.panneau-r')), 'Retour ne quitte pas l’écran de l’avis');
+    verifier(await page.evaluate(() => window.essai.page.reculer() && !!document.querySelector('[data-cle="avis/exemple-babillard"]')), 'Retour ne quitte pas l’écran de l’avis');
     await toucher('avis/exemple-babillard');
     await toucher('avis-plus/feux');
     await toucher('preparer');
     verifier(await page.evaluate(() => window.essai.etat.simulation.avis.length === 4), 'l’avis n’est pas préparé');
+    await toucher('gens-fiche/margot');
     await toucher('renvoyer/margot');
     await toucher('partir');
     verifier((await qui('margot')).statut === 'libre', 'Margot n’est pas renvoyée');
