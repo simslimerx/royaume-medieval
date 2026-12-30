@@ -32,8 +32,6 @@ export interface EtatFours {
   readonly fournees: readonly Fournee[];
   /** Ateliers que le joueur ne veut pas voir marcher tout seuls. Absent : aucun. */
   readonly arretes?: readonly string[];
-  /** Serres que l'on cultive : bâties depuis qu'on le peut, ou déjà semées une fois. Vides, elles montrent la terre nue. Absente d'ici, une serre d'avant garde son jardin de décor. */
-  readonly cultivees?: readonly string[];
   /** Pierres et minerais bruts à dégrossir à terre : combien garder de chaque pierre finie, et heures faites sur la prochaine. */
   readonly tri?: { readonly voulus: Contenu; readonly fait: number };
 }
@@ -49,8 +47,7 @@ const contenu = (v: unknown): Contenu => (estObjet(v) ? (Object.fromEntries(Obje
 export function relireFours(v: unknown): EtatFours | undefined {
   if (!estObjet(v)) return undefined;
   const vues = new Set<string>();
-  const { tri, arretes, cultivees } = v;
-  const semees = Array.isArray(cultivees) ? [...new Set(cultivees.filter(texte))] : [];
+  const { tri, arretes } = v;
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
     fournees: (Array.isArray(v['fournees']) ? v['fournees'] : []).flatMap((b): Fournee[] => {
@@ -63,7 +60,6 @@ export function relireFours(v: unknown): EtatFours | undefined {
       }];
     }),
     ...(arretees.length && { arretes: arretees }),
-    ...(semees.length && { cultivees: semees }),
     ...(estObjet(tri) && { tri: { voulus: contenu(tri['voulus']), fait: positif(tri['fait']) } }),
   };
 }

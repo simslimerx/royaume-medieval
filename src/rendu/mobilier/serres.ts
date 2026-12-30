@@ -47,7 +47,7 @@ const CULTURES = [
   (ctx: Ctx, x: number, y: number, r: number, g: number): void => pied(ctx, x, y, r, '#7aa84a', '#7a3b78', g),
 ];
 
-/** Ce qui pousse sous cette serre. `taille` 0..1 : 0, la terre nue ; `herbes` : rien que des aromates. Sans `atelier`, le jardin de décor de toujours. */
+/** Ce qui pousse sous cette serre. `taille` 0..1 : 0, la terre nue ; `herbes` : rien que des aromates. Sans `atelier` (catalogue, mode Atelier), le jardin fourni de toujours. */
 interface Pousse { taille: number; herbes: boolean }
 const pousseDe = (d: DemandePose): Pousse => ({ taille: d.atelier === 'vide' || d.atelier === 'charger' ? 0 : d.atelier === 'cuire' ? 0.5 + 0.4 * (d.avance ?? 1) : 1, herbes: d.contenu === 'legumes' });
 const AROMATES = ['#7aa860', '#4f9a34', '#9fb59a', '#5fa650', '#8a7fc0'];

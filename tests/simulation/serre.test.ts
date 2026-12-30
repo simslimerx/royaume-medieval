@@ -87,33 +87,17 @@ describe('sous la serre', () => {
     for (let i = 0; i < 60 && serre(e).etat !== 'cuire'; i++) e = S.avancer(e, 1);
     expect(serre(e).fournee!.phrase).toBe('Ça pousse : encore 12 jours.');
   });
-  it('une ancienne serre de décor garde son jardin jusqu’au premier semis ; ensuite, vide, elle montre sa terre, et la partie relue s’en souvient', () => {
-    // Bâtie avant que l'on cultive : rien n'est inscrit.
-    const e0 = lieu('petite_serre', ['jardinier'], { graines_plants: 4 });
-    const ancien = avecSim(e0, { fours: { fournees: [] } });
-    const id = serre(ancien).objetId;
-    const dessin = (e: EtatJeu): string | undefined => { const v = new Vie(); v.suivre(e, 0, 0); return v.ouvrages.get(id)?.atelier; };
-    expect([serre(ancien).cultivee, dessin(ancien)]).toEqual([undefined, undefined]);
-    // On y porte des graines, puis on renonce : toujours le même jardin.
-    const lance = ok(S.lancerFournee(ancien, { objetId: id, recette: 'serre_legumes' })).etat;
-    expect(dessin(lance)).toBeUndefined();
-    let e = lance;
-    for (let i = 0; i < 60 && serre(e).etat !== 'cuire'; i++) e = S.avancer(e, 1);
-    expect([serre(e).cultivee, dessin(e)]).toEqual([true, 'cuire']);
-    for (let i = 0; i < 24 * 16 && serre(e).fournee; i++) e = S.avancer(e, 1);
-    expect([serre(e).etat, dessin(e)]).toEqual(['vide', 'vide']);
-    const relu = M.deserialiser(M.serialiser(e));
-    expect(relu.ok && relu.etat.simulation!.fours).toEqual(e.simulation!.fours);
-  });
-  it('une serre neuve montre sa terre dès qu’elle est bâtie ; un autre ouvrage n’inscrit rien', () => {
-    let e = sansSouci(vider(auJour(D.e, 60, 7)));
-    e = ok(M.poserExterieur(e, { type: 'petite_serre', point: p(32, 20) })).etat;
-    e = engagerA(donner(e, 'outils', 6, p(10, 13)), 'charpentier', p(30, 24), 0);
-    e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
-    for (const [i, [r, q]] of ([['verre', 9], ['planches', 16], ['pierre', 10], ['clous', 3], ['graines_plants', 4]] as const).entries()) e = epandre(e, r, q, p(28 + i * 2, 25), 24);
-    expect(e.simulation!.fours!.cultivees).toBeUndefined();
-    for (let i = 0; i < 24 * 20 && !S.estFait(e, e.exterieurs.at(-1)!.id); i++) e = S.avancer(e, 1);
-    expect(e.simulation!.fours!.cultivees).toEqual([e.exterieurs.at(-1)!.id]);
+  it('toute serre où rien ne pousse montre sa terre, même posée pour le décor ; pousses après le semis, et terre nue de nouveau après la récolte', () => {
+    let e = lieu('petite_serre', ['jardinier'], { graines_plants: 4 });
+    const id = serre(e).objetId;
+    const dessin = (): string | undefined => { const v = new Vie(); v.suivre(e, 0, 0); return v.ouvrages.get(id)?.atelier; };
+    expect(dessin()).toBe('vide');
+    e = ok(S.lancerFournee(e, { objetId: id, recette: 'serre_legumes' })).etat;
+    expect(dessin()).toBe('charger');
+    const vus = new Set<string | undefined>();
+    for (let i = 0; i < 24 * 18 && serre(e).fournee; i++) { e = S.avancer(e, 1); if (i % 4 === 0) vus.add(dessin()); }
+    expect([...vus].filter((x) => x !== 'vide')).toEqual(['charger', 'cuire', 'prete']);
+    expect([serre(e).etat, dessin()]).toEqual(['vide', 'vide']);
   });
   it('à l’écran : la terre nue, puis cela pousse, et la serre chauffée luit', () => {
     const vue = (etape: string, avancement: number, recette = 'serre_legumes'): unknown => ouvrageDe({ type: 'petite_serre', etat: etape, fournee: { recette, etape, avancement, matieres: [], sort: { ressource: 'legumes_serre' } } });

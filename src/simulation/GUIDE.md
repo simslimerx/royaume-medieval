@@ -910,7 +910,7 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 - **Les herbes** (`RecetteFour.culture`) sortent en `legumes`, et le garde-manger les reconnaît (`entrer`, au moment où elles touchent terre). `surOrdre` : « garder des légumes » n'en fait pas pousser.
 - **À table**, `legumes_serre` compte comme un légume pour le cuisinier, avant les autres : il se gâte plus vite (`rassembler`, `cuisine.ts`).
 - **Équilibre** : pour le verre et les serres, l'essai compte aussi les journées de travail (`fours.test.ts`). Matière et travail payés, aucune de ces recettes ne rend plus de 1,45 fois sa mise, le plafond de la meule à tuiles.
-- **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide ou pas encore semée, la terre nue ; puis de jeunes pousses, et des plantes fournies. Une serre d'une ancienne partie, où rien n'a jamais été semé, garde son jardin de décor : seules celles de `fours.cultivees` (facultatif ; inscrites une fois bâties, ou au premier semis, `mettreEnCulture`) suivent ces états (`lireChantiers`, `vie.ts`) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
+- **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide ou pas encore semée, la terre nue ; puis de jeunes pousses, et des plantes fournies. Toute serre d'un pays suit ces états, même posée pour le décor dans une ancienne partie (décision du créateur) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
 
 ### Le riz (chapitre 6)
 

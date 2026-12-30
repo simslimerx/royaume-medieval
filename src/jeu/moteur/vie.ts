@@ -191,7 +191,7 @@ export class Vie {
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
     const travaux = new Map<string, Travaux>();
-    for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans && (f.cultivee || !f.type.endsWith('_serre'))) ouvrages.set(f.objetId, ouvrageDe(f));
+    for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans) ouvrages.set(f.objetId, ouvrageDe(f));
     // Chez les familles, un atelier où l'on travaille fume ou tourne ; sinon il attend, vide.
     for (const a of ateliersDesFamilles(etat)) if (a.dehors && a.au && a.type in ATELIERS) ouvrages.set(a.id, { atelier: 'cuire', contenu: a.type === 'four_potier' ? 'poterie' : 'pain' });
     const appuis: Figure[] = [];

@@ -24,7 +24,7 @@ import { HEURES_JOURNEE } from './donnees/travaux';
 import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, cachetDe, changer, entrees, memoire, memoireDe, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
 import { PHRASES_MOTIF, arrive } from './chemin';
-import { mettreEnCulture, ouTrouver } from './fours';
+import { ouTrouver } from './fours';
 import { prixLecon } from './lecons';
 import { enSaisonDeRamasser, estGlanable, trouverOu } from './lieux';
 import { poserASol } from './stocks';
@@ -810,7 +810,6 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
     const f: Fait = { ...enregistrer(m.etat, x, qualite), ...(c.tarif && { tarif: c.tarif }) };
     m.sim.faits = [...m.sim.faits!, range ? faitDuRange(range, f) : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
     if (range) m.sim.ranges = m.sim.ranges!.filter((r) => r !== range);
-    if (x.genre === 'exterieur') mettreEnCulture(m, c.id, x.o.type);
   }
   retirer(m.sim.chantiers, c.id);
   publier(m);
