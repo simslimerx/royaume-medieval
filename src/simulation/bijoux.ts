@@ -4,7 +4,7 @@ import { coutRessource } from '../economie';
 import { de } from '../economie/elision';
 import { COUR } from './donnees/lignee';
 import { BONHEUR, DOUBLE, FOIS_BIJOU } from './donnees/village';
-import { type Monde, parEtat, quantite } from './monde';
+import { type Monde, changer, parEtat, quantite, remplacer } from './monde';
 import { sorteDuGage } from './prets-etat';
 import { prendre } from './stocks';
 
@@ -37,6 +37,14 @@ export function prendreUnBijou(m: Monde, r: IdBijou): boolean {
 const SIMPLES: readonly IdBijou[] = IDS_BIJOUX.filter((r) => coutRessource(r) < 100);
 /** Celui qui partirait d'office, faute de tout autre cadeau. Pour une famille, un cadeau qui compte double, comme le dit sa carte. */
 export const bijouSimple = (m: Sim, famille = false): IdBijou | undefined => SIMPLES.find((r) => (!famille || FOIS_BIJOU[r] === DOUBLE) && bijouxLibres(m, r) > 0);
+/** Le prêteur le trouve où qu'il soit : rangé d'abord, sinon dans les mains de qui le porte, qui finit sa tournée sans lui. */
+export function saisirUnBijou(m: Monde, r: IdBijou): boolean {
+  if (prendreUnBijou(m, r)) return true;
+  const p = m.sim.personnes.find((x) => quantite(x.porte, r) >= 1 - 1e-6);
+  if (!p) return false;
+  remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, r, -1) });
+  return true;
+}
 export const unBijou = (r: IdBijou): string => `un ${RESSOURCES[r].compte[0]}`;
 /** « avec 200 pièces et un anneau d’argent ». */
 export const direDot = (n: number, bijou?: IdBijou): string => `avec ${[...(n > 0 || bijou === undefined ? [`${n} pièces`] : []), ...(bijou === undefined ? [] : [unBijou(bijou)])].join(' et ')}`;

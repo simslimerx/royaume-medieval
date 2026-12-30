@@ -228,6 +228,33 @@ describe('en garantie d’un prêt', () => {
     expect(x.simulation!.prets!.demandes.length + x.simulation!.prets!.liste.length).toBe(1);
     expect(S.lireBijoux(x).find((b) => b.ressource === 'bijoux')).toMatchObject({ libres: 0, engages: 1 });
   });
+  describe('où qu’elle soit', () => {
+    const accorde = S.avancer(engage, 24 * 3 + 1);
+    const echu = (e: EtatJeu): EtatJeu => avecSim(e, { pieces: 0, prets: { ...e.simulation!.prets!, liste: e.simulation!.prets!.liste.map((p) => ({ ...p, fin: e.simulation!.pas })) } });
+    const sansBijou = (e: EtatJeu): EtatJeu => avecSim(e, { stocks: e.simulation!.stocks.map((s) => { const { bijoux: _b, ...contenu } = s.contenu; return { ...s, contenu }; }), personnes: e.simulation!.personnes.map((p) => { const { bijoux: _b, ...porte } = p.porte; return { ...p, porte }; }) });
+    /** La minute de la saisie : `avant` change le pays juste avant elle. */
+    const saisie = (depart: EtatJeu, avant: (e: EtatJeu) => EtatJeu): { a: EtatJeu; b: EtatJeu } => {
+      let e = echu(depart);
+      for (const pas of [1, 1 / 60]) for (let n = 0; n < 60; n++) { const x = S.avancer(e, pas); if (!x.simulation!.prets!.liste.length) break; e = x; }
+      const a = avant(e);
+      const b = S.avancer(a, 1 / 60);
+      expect([a.simulation!.prets!.liste.length, b.simulation!.prets!.liste.length]).toEqual([1, 0]);
+      return { a, b };
+    };
+    it('portée par quelqu’un, elle est prise d’abord, à sa valeur, et rien d’autre avec', () => {
+      const { a, b } = saisie(accorde, (e) => { const x = sansBijou(e); return avecSim(x, { personnes: x.simulation!.personnes.map((p, i) => (i === 1 ? { ...p, porte: { ...p.porte, bijoux: 1 } } : p)) }); });
+      expect([enTout(a, 'bijoux'), enTout(b, 'bijoux')]).toEqual([1, 0]);
+      expect(b.simulation!.prets!.dit!.quoi).toMatch(/a pris ta garantie, un anneau au lapis-lazuli, et te rend \d+ pièces?\.$/);
+      const vendu = (e: EtatJeu): object => ({ ...e.simulation!.bilan.vendu });
+      expect(vendu(b)).toEqual({ ...vendu(a), bijoux: 1 });
+    });
+    it('disparue pour de bon, le message ne dit que ce qui a été pris', () => {
+      const { b } = saisie(accorde, sansBijou);
+      expect(b.simulation!.bilan.vendu.bijoux).toBeUndefined();
+      expect(b.simulation!.prets!.dit!.quoi).toMatch(/n’a pas trouvé ta garantie et (a pris à la place |n’a rien pris)/);
+      expect(b.simulation!.prets!.dit!.quoi).not.toMatch(/a pris ta garantie|anneau au lapis/);
+    });
+  });
   it('une garantie illisible est laissée, sans erreur', () => {
     expect(['bijoux/1', 'bijoux_diamant/12'].map(sorteDuGage)).toEqual(['bijoux', 'bijoux_diamant']);
     expect(['bijoux', 'bijoux/0', 'or/1', 'bijoux/1/2', '', 'toString/1'].map(sorteDuGage)).toEqual([null, null, null, null, null, null]);
