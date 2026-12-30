@@ -35,6 +35,9 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
       const [vers, dit] = l.geste === 'ramasser' ? ['agir', BAIES] as const : l.geste === 'loger' ? ['dormir', undefined] as const : [l.geste, undefined] as const;
       return bouton(`jour/${l.geste}/${m.id}`, `${l.bouton} : ${l.titre ?? m.phrase}`, () => mener(vers, dit));
     }
+    // Avant les niveaux, ces pages n'existent pas : le bouton montre alors la première.
+    if (l.vers && (niveaux || l.vers === 'Gens')) return bouton(`jour/${l.vers}/${m.id}`, `Voir : ${l.titre ?? m.phrase}`, () => o.aller(l.vers!));
+    if (m.id === 'materiaux') return bouton('manque/materiaux', 'Voir ce qui manque, dans les réserves', () => o.aller('Réserves'));
     if (m.entrepots) {
       const [un, ...autres] = m.entrepots;
       return bouton('manque/entrepots', 'Voir les quantités à garder', () => o.aller('Réserves', un !== undefined && !autres.length ? { ecran: 'entrepot', id: un } : undefined));
