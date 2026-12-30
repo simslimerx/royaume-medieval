@@ -64,12 +64,12 @@ export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, f
   return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
 }
 /**
- * Ce qu'il peut payer pour ce panier. Sa bourse est la même pour tous, quoi que l'on possède ; mais une fois par passage, pour UN bijou que l'on met vraiment
- * en vente, il ajoute ce que ce bijou vaut de plus que la bourse d'un passage : il le revendra à la ville. Ce surplus ne reste pas dans sa bourse.
+ * Ce qu'il peut payer pour ce panier. Sa bourse est la même pour tous, quoi que l'on possède ; mais une fois par passage, UN bijou plus cher qu'elle, que l'on met vraiment
+ * en vente, il le paie à part : il le revendra à la ville. Ce qu'on lui a vendu d'autre avant ou avec n'y change rien.
  */
 export function peutPayer(bourse: number, vendre: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): number {
-  const enPlusPour = (c: Contenu): number => Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(c, r) > 0).map((r) => Math.ceil(recette(r, 1) * faveur.vente) - MARCHAND.bourse));
-  return enPlusPour(deja) > 0 ? bourse : bourse + enPlusPour(vendre);
+  const aPart = (c: Contenu): number => Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(c, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)).filter((n) => n > MARCHAND.bourse));
+  return aPart(deja) > 0 ? bourse : bourse + aPart(vendre);
 }
 /** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
 function raretes(graine: number, jour: number): Contenu {
@@ -353,7 +353,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
       poserASol(m, r, q, p.x, p.y);
     }
     m.sim.pieces += recu - paye;
-    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: Math.max(0, e.bourse + paye - recu), coffre, achetes } });
+    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: max + paye - recu, coffre, achetes } });
     if (!entrees(vendre).some(([r]) => estNourriture(r))) return undefined;
     const jours = nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {});
     return jours < MARCHAND.vivres ? { avis: `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` } : undefined;

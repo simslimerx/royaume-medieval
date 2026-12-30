@@ -88,6 +88,16 @@ describe('l’estime', () => {
     const riche = (['bijoux_couronne', 'bijoux_collier_lapis', 'bijoux_bracelet_emeraude', 'bijoux'] as const).reduce((x, r) => met(x, r), auCoffre(base, { bijoux_couronne: 1, bijoux_collier_lapis: 1, bijoux_bracelet_emeraude: 1, bijoux: 1 }));
     expect(de(riche)).toBe(BIJOUX_CHEZ_SOI.max);
   });
+  it('porté ou rangé, un bijou compte autant dans l’avoir : aucune partie ne perd un niveau pour l’avoir mis', () => {
+    const e = auCoffre(base, { bijoux_diamant: 1, bijoux_couronne: 1, bijoux_emeraude: 1, bijoux: 1, habits_cour: 1 });
+    const x = (['bijoux_diamant', 'bijoux_emeraude', 'bijoux'] as const).reduce((y, r) => met(y, r), e);
+    expect(S.avoirDe(x).total).toBeCloseTo(S.avoirDe(e).total, 6);
+    expect(S.avoirDe(x).familles.reserves).toBeCloseTo(S.avoirDe(e).familles.reserves, 6);
+    // À l'ouverture, où les meilleurs se mettent d'eux-mêmes, non plus.
+    const { tenue: _t, habits: _h, ...roles } = uneVieilleFamille().simulation!.roles!;
+    const vieux = (['bijoux_diamant', 'bijoux_couronne', 'bijoux_emeraude', 'bijoux_bracelet_emeraude', 'bijoux'] as const).reduce((y, r) => jai(y, r, 1), avecSim(uneVieilleFamille(), { roles }));
+    expect(S.avoirDe(peupler(relu(vieux))).total).toBeGreaterThanOrEqual(S.avoirDe(vieux).total - 1e-6);
+  });
   it('tes gens peuvent en porter : cela se voit, mais ne compte pas', () => {
     const e = auCoffre(base, { bijoux_diamant: 1 });
     const deux = avecSim(e, { personnes: [...e.simulation!.personnes, { ...e.simulation!.personnes[0]!, id: 'autre', nom: 'Aude', statut: 'solde' }] });
@@ -334,16 +344,22 @@ describe('la vente', () => {
     expect(p.etal!.bourse).toBe(MARCHAND.bourse);
     expect(S.lireCommerce(parTerre(visites, 'bijoux_diamant', 2))!.bourse).toBe(MARCHAND.bourse);
     const la = avecSim(e, { personnes: e.simulation!.personnes.map((x, i) => (i ? x : { ...x, x: p.x + 1, y: p.y + 1 })) });
-    expect(refus(S.echanger(la, { bijoux_diamant: 2 }, {}))).toBe(`Il n’a que ${Math.ceil(coutRessource('bijoux_diamant') * MARCHAND.achat)} pièces pour cela.`);
+    expect(refus(S.echanger(la, { bijoux_diamant: 2 }, {}))).toBe(`Il n’a que ${MARCHAND.bourse + prix} pièces pour cela.`);
     // Autre chose ne profite pas de ce qu'il garde pour un bijou.
     expect(refus(S.echanger(avecSim(la, { stocks: la.simulation!.stocks.map((s) => (s.contenu.bijoux_diamant ? { ...s, contenu: { ...s.contenu, planches: 400 } } : s)) }), { planches: 400 }, {}))).toMatch(/^Il n’a que 120 pièces dans sa bourse/);
     // Un petit anneau vendu avant ne l'empêche pas : sa bourse y suffisait.
-    expect([S.peutPayer(96, { bijoux_diamant: 1 }, { bijoux_anneau_cuivre: 1 }), S.peutPayer(96, { bijoux_diamant: 1 }, { bijoux_couronne: 1 }), S.peutPayer(120, { planches: 9 })]).toEqual([96 + 503 - 120, 96, 120]);
+    expect([S.peutPayer(96, { bijoux_diamant: 1 }, { bijoux_anneau_cuivre: 1 }), S.peutPayer(96, { bijoux_diamant: 1 }, { bijoux_couronne: 1 }), S.peutPayer(120, { planches: 9 })]).toEqual([96 + prix, 96, 120]);
+    // Ni cinq bûches vendues avant (7 pièces) : le bijou se paie à part.
+    const buches = avecSim(la, { stocks: la.simulation!.stocks.map((s) => (s.contenu.bijoux_diamant ? { ...s, contenu: { ...s.contenu, bois: 5 } } : s)) });
+    const apres = ok(S.echanger(buches, { bois: 5 }, {})).etat;
+    expect(apres.simulation!.personnes.find((q) => q.etal)!.etal!.bourse).toBeLessThan(MARCHAND.bourse);
+    expect(ok(S.echanger(apres, { bijoux_diamant: 1 }, {})).etat.simulation!.pieces - apres.simulation!.pieces).toBe(prix);
+    ok(S.echanger(buches, { bois: 5, bijoux_diamant: 1 }, {}));
     const x = ok(S.echanger(la, { bijoux_diamant: 1 }, {})).etat;
     expect(x.simulation!.pieces - la.simulation!.pieces).toBe(prix);
     // Le second attendra le passage suivant.
-    expect(x.simulation!.personnes.find((q) => q.etal)!.etal!.bourse).toBe(0);
-    expect(refus(S.echanger(x, { bijoux_diamant: 1 }, {}))).toBe('Il n’a que 0 pièces dans sa bourse.');
+    expect(x.simulation!.personnes.find((q) => q.etal)!.etal!.bourse).toBe(MARCHAND.bourse);
+    expect(refus(S.echanger(x, { bijoux_diamant: 1 }, {}))).toBe('Il n’a que 120 pièces dans sa bourse.');
     expect(quandIlVient(visites).simulation!.personnes.find((q) => q.etal)!.etal!.bourse).toBe(MARCHAND.bourse);
   });
 });

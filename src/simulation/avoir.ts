@@ -223,6 +223,12 @@ function betes(sim: Simulation): number {
   const { araire, brouette } = EQUIPEMENTS;
   return basseCour + a.betes.reduce((s, b) => s + ACHATS.prix[b.espece] * selonEtat(b.etat, COMPTE.beteUsee), 0) + a.charrettes.length * ACHATS.prix.charrette + (a.araire ? prixDe(araire.materiaux) + araire.heures * salaireHeure('paysan') : 0) + (a.brouettes?.length ? a.brouettes.length * (prixDe(brouette.materiaux) + brouette.heures * salaireHeure('paysan')) : 0);
 }
+/** Ce que portent les siens : habits, manteaux, coiffes et bijoux (`roles`). */
+function portes(sim: Simulation): { contenu: Contenu }[] {
+  const r = sim.roles;
+  if (!r) return [];
+  return sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [r.habits?.[p.id], r.fourres?.[p.id], ...Object.values(r.parures?.[p.id] ?? {})].flatMap((o) => (o ? [{ contenu: { [o]: 1 } }] : []))));
+}
 /** Tous les tas du joueur : à terre, dans les meubles, dans les bras des siens, sur les chantiers et dans les fours. `ou` : le meuble qui le garde. */
 function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[] {
   const types = typesVus([etat.meubles, etat.exterieurs], () => new Map([...etat.meubles, ...etat.exterieurs].map((x) => [x.id, x.type])));
@@ -230,6 +236,8 @@ function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[
     // Le bois près du feu est bientôt brûlé.
     ...sim.stocks.flatMap((s) => { const ou = s.objetId !== undefined ? types.get(s.objetId) : undefined; return s.genre === 'foyer' ? [] : [{ contenu: s.contenu, ...(ou !== undefined && { ou }) }]; }),
     ...sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [{ contenu: p.porte }])),
+    // Un bijou, un habit que l'on porte reste à soi : le mettre ne fait pas baisser la fortune.
+    ...portes(sim),
     ...sim.chantiers.map((c) => ({ contenu: c.apporte })),
     ...(sim.fours?.fournees ?? []).map((f) => ({ contenu: f.apporte })),
   ];
