@@ -237,6 +237,14 @@ function telephone(page, cdp) {
       if (await page.locator('.roulette').isVisible() && !encore) return t.cran(nom, true);
       verifier(!(await page.locator('.roulette').isVisible()), 'la barre se referme');
     },
+    /** « Ce que je fais » : déplie cette partie, « suite » ou « seul ». */
+    async deplierFile(quoi) {
+      const b = page.locator(`.carte-file [data-cle="file/pli-${quoi}"]`);
+      await b.waitFor({ timeout: 10000 });
+      if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+      await attendre(500);
+      verifier((await b.getAttribute('aria-expanded')) === 'true', `« ${quoi} » se déplie`);
+    },
     /** Une ligne qui ouvre un autre petit menu : il reste ouvert. */
     async entrer(nom) {
       const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.tous.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
@@ -423,7 +431,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
     const mini = e.closest('.roulette, .petit-menu, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
     // En haut de l'écran, plus petits à l'œil que sous le doigt : ce qui répond compte (`::before`).
-    const autour = e.closest('.haut, .rangee-vie, .question-cran') ? getComputedStyle(e, '::before') : null;
+    const autour = e.closest('.haut, .rangee-vie, .question-cran, .outils-bulle') ? getComputedStyle(e, '::before') : null;
     const sous = (cote) => Math.max(b[cote], parseFloat(autour?.[cote]) || 0);
     if (sous('width') < mini || sous('height') < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
     // Le nom d'une version, sous sa carte ou dans son menu, finit par des points s'il est long : c'est voulu, et il est dit en entier à la voix.
@@ -2834,17 +2842,23 @@ async function recolte(vue) {
   verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= taille.width && b.y + b.height <= taille.height, `la file tient dans l’écran (${JSON.stringify(b)})`);
   const rangs = () => lire(() => { const { personnes: [p], taches: l } = window.jeu.session.partie.etat.simulation; return p.ordres.map((x) => x.cle).filter((k) => l.some((x) => `t:${x.id}` === k)); });
   const avantFile = await rangs();
-  verifier(avantFile.length === 3 && /Couper.*Ensuite.*3 Couper|Ensuite.*1.*2.*3/.test((await file.innerText()).replace(/\s+/g, ' ')), `trois ordres dans la file (${await file.innerText()})`);
+  verifier(avantFile.length === 3 && /Ensuite [23]/.test((await file.innerText()).replace(/\s+/g, ' ')) && !(await file.locator('[data-cle^="file/t:"]').count()), `trois ordres dans la file, repliée (${await file.innerText()})`);
   await photo('file');
-  // La dernière ligne est la case « Ranger ce qui traîne » : on veut le dernier ordre.
-  await appuyer(file.locator('.ligne-file:not(.case-file)').last());
+  await t.deplierFile('suite');
+  await appuyer(file.locator(`[data-cle="file/${avantFile[2]}"]`));
   await attendre(700);
   await photo('file-ouverte');
-  verifier((await file.locator('.outil-file').evaluateAll((l) => Math.min(...l.map((x) => Math.min(x.offsetWidth, x.offsetHeight))))) >= 40, 'ses boutons sont assez grands');
-  await appuyer(file.locator('.outil-file', { hasText: 'D’abord' }));
+  verifier((await file.locator('.outil-bulle').evaluateAll((l) => l.length === 4 && Math.min(...l.map((x) => Math.min(x.offsetWidth, x.offsetHeight))))) >= 38, 'quatre boutons, assez grands');
+  // « Plus tôt », deux fois au même endroit : la ligne reste ouverte et ses boutons sous le doigt.
+  const tot = file.locator('.monter-bulle');
+  await appuyer(tot);
+  await attendre(700);
+  verifier((await rangs())[1] === avantFile[2], `le dernier monte d’un rang (${await rangs()})`);
+  await appuyer(tot);
   await attendre(700);
   verifier((await rangs())[0] === avantFile[2], `le dernier passe devant (${await rangs()})`);
-  await appuyer(file.locator('.pied-file button', { hasText: 'Tout arrêter' }));
+  verifier((await file.locator('.outils-bulle').count()) === 1, 'un seul ouvrage montre ses boutons');
+  await appuyer(file.locator('.tout-bulle', { hasText: 'Tout arrêter' }));
   await attendre(700);
   verifier(!(await rangs()).length, 'tout est arrêté');
   await lire(() => { const { session: s } = window.jeu; s.montrerFile(false); for (const x of [...s.partie.etat.simulation.taches]) { s.recolte.derouler({ sauvageId: x.sauvageId }, { x: 0, y: 0 }, { x: 100, y: 300 }, false); s.roulette.lancer('couper'); } s.roulette.fermer(); });
@@ -3226,9 +3240,9 @@ async function chantier(vue) {
   await o.attendre(300);
   await (o.ordi ? page.locator('.vie').click() : page.locator('.vie').tap());
   await o.attendre(400);
-  verifier(/Ce que je fais/.test(await page.locator('.carte-file').innerText()), 'la carte « Ce que je fais »');
+  verifier(await page.locator('.carte-file[aria-label="Ce que je fais"]').isVisible(), 'la carte « Ce que je fais »');
   await photo('ce-que-je-fais');
-  await page.locator('.pied-file button', { hasText: 'Ses besoins' }).click();
+  await page.locator('.carte-file [data-cle="file/besoins"]').click();
   await o.attendre(400);
   verifier(/Humeur Repas Eau Fatigue Chaleur Santé/.test(await carte()), `ses jauges (${await carte()})`);
   await photo('ses-jauges');
@@ -3414,6 +3428,7 @@ async function cultures(vue) {
   await o.attendre(300);
   await lire(() => window.jeu.session.montrerFile(true));
   await o.attendre(400);
+  await t.deplierFile('suite');
   verifier(/Arroser : champ de pois|arrose/i.test(await page.locator('.carte-file').innerText()), `dans ce qu’il fait (${await page.locator('.carte-file').innerText()})`);
   await photo('ce-que-je-fais');
   await lire(() => window.jeu.session.montrerFile(false));
@@ -3513,6 +3528,7 @@ async function entretien(vue) {
   await t.cran('Pêcher à la ligne');
   await lire(() => window.jeu.session.montrerFile(true));
   await o.attendre(700);
+  await t.deplierFile('suite');
   verifier(/Pêcher/.test(await page.locator('.carte-file').innerText()) && (await page.locator('.carte-file').getByText('Outils').isVisible()), `dans ce qu’il fait (${await page.locator('.carte-file').innerText()})`);
   await photo('ce-que-je-fais');
 
@@ -4068,6 +4084,7 @@ async function terre(vue) {
     await t.toucher(await m(charrette.x + 4, charrette.y + 4));
     await lire(() => window.jeu.session.montrerFile(true));
     await o.attendre(600);
+    await t.deplierFile('suite');
     verifier(/Conduire la charrette/.test(await page.locator('.carte-file').innerText()), `dans ce qu’il fait (${await page.locator('.carte-file').innerText()})`);
     await photo('conduire');
     await lire(() => window.jeu.session.montrerFile(false));
@@ -5389,7 +5406,7 @@ async function soif(vue) {
     await o.attendre(500);
   }
   await taper(o, '.vie');
-  await page.locator('.carte-file').getByText('Ses besoins').click();
+  await page.locator('.carte-file').getByText('Besoins').click();
   await o.attendre(500);
   await photo('besoins');
   await fermer();
@@ -6571,6 +6588,7 @@ async function entrepots(vue) {
   await o.attendre(500);
   await page.locator('.vie').click();
   const moi = page.locator('.carte-file [data-cle="file/fabriquer-seul"]');
+  await t.deplierFile('seul');
   await moi.waitFor({ timeout: 10000 });
   await photo('ce-que-je-fais');
   verifier((await moi.getAttribute('aria-checked')) === 'false', 'le personnage du joueur, lui, attend qu’on le coche');
