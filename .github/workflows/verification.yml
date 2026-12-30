@@ -1,4 +1,5 @@
-# Les grandes vérifications, sur les machines de GitHub : une machine par vue d'écran et par banc de mesure.
+# Les grandes vérifications, sur les machines de GitHub. GitHub n'en prête qu'une vingtaine à la fois pour tout le dépôt :
+# les vues d'écran sont réunies en douze groupes, joués l'une après l'autre (scripts/essai-groupe.mjs).
 # Ne met rien en ligne. Se lance à chaque envoi sur une branche d'essai, ou à la main.
 name: Vérification complète
 
@@ -16,9 +17,13 @@ concurrency:
 
 jobs:
   socle:
-    name: Construction et tests
+    name: Construction et tests (${{ matrix.part }} sur 2)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,16 +34,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.part }}/2
 
+  # Les bancs mesurent des durées : seuls sur leur machine, l'un après l'autre, le plus sensible à la charge en premier.
   bancs:
-    name: Banc ${{ matrix.banc }}
+    name: Bancs
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        banc: [chapitre3, chapitre4, interieur]
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,16 +52,29 @@ jobs:
       - run: npm ci
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - run: node src/jeu/banc/essai-${{ matrix.banc }}.mjs
+      - run: node scripts/essai-groupe.mjs bancs interieur,chapitre3,chapitre4
 
+  # Une vue nouvelle s'ajoute au groupe le plus court ; chaque groupe dure un quart d'heure environ (voir le bilan en fin de journal).
   vues:
-    name: Vue ${{ matrix.vue }}
+    name: Vues ${{ matrix.vues }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        vue: [portrait, paysage, ordinateur, village, murs, personnage, chantier, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, meteo, ateliers, entrepots, mafamille, installer, impots, marche, prets]
+        vues:
+          - 'troupeaux,cultures,secours'
+          - 'marche,elevage,lettre,emporter'
+          - 'chasse,chercher,tailles,dispositions'
+          - 'sols,soif,apparence,foyer'
+          - 'mafamille,portrait,familles,alertes'
+          - 'entrepots,chantier,commerce,village'
+          - 'personnage,entretien,champ'
+          - 'ateliers,impots,gens'
+          - 'murs,carte,rangs'
+          - 'installer,etages,prets'
+          - 'recolte,batir,caravane'
+          - 'paysage,meteo,terre,ordinateur'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,10 +93,10 @@ jobs:
           fc-cache -f
           fc-match system-ui | grep Inter
           fc-match sans-serif | grep Inter
-      - run: npm run essai -- --vue=${{ matrix.vue }} --sortie=captures-essai
+      - run: node scripts/essai-groupe.mjs vues ${{ matrix.vues }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: echec-${{ matrix.vue }}
+          name: echec-${{ matrix.vues }}
           path: captures-essai
           if-no-files-found: ignore

@@ -3,6 +3,7 @@
  *   npm run essai                       captures dans $ESSAI_SORTIE ou captures/jeu
  *   npm run essai -- --sortie=dossier --vue=portrait --mesure
  *   npm run essai -- --vue=troupeaux --ecran=paysage      une vue, sur un seul écran
+ *   npm run essai -- --vue=champ --page=dossier            sur une page déjà construite (scripts/essai-groupe.mjs)
  * Échoue si l'état obtenu n'est pas le bon, si un bouton est caché, ou à la moindre erreur console.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -16,8 +17,8 @@ const sortie = resolve(options.sortie ?? process.env.ESSAI_SORTIE ?? 'captures/j
 mkdirSync(sortie, { recursive: true });
 const VUES = { portrait: { width: 390, height: 844 }, paysage: { width: 844, height: 390 } };
 
-const dossier = mkdtempSync(join(tmpdir(), 'essai-jeu-'));
-await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
+const dossier = options.page ? resolve(options.page) : mkdtempSync(join(tmpdir(), 'essai-jeu-'));
+if (!options.page) await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
 const serveur = await preview({ logLevel: 'error', build: { outDir: dossier }, preview: { port: 7300 + (process.pid % 300) } });
 const adresse = `${serveur.resolvedUrls.local[0]}jeu.html`;
 const navigateur = await chargerPlaywright().chromium.launch();
@@ -7851,7 +7852,7 @@ try {
 } finally {
   await navigateur.close();
   await serveur.close();
-  rmSync(dossier, { recursive: true, force: true });
+  if (!options.page) rmSync(dossier, { recursive: true, force: true });
 }
 for (const r of remarques) console.warn(`Remarque : ${r}`);
 if (echec) console.error(echec.stack);
