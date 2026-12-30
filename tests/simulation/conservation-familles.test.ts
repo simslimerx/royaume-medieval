@@ -159,6 +159,16 @@ describe('l’argent de ta famille', () => {
     y = jusqua(faire(y, S.passerLaMain(y), 'main passée'), (z) => !enAttente(z), 6, 'après la main passée');
     expect(pieces(y)).toBe(pieces(e));
   });
+  it('passer la main au milieu d’une leçon : seul ce qui n’a pas servi est rendu', () => {
+    let e = vieille();
+    // L'aînée des filles sait un métier que l'on ne connaît pas.
+    e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === 'enfant-2' ? { ...p, metiers: { ...p.metiers, forgeron: 1 } } : p)) });
+    let x = faire(e, S.prendreLecon(e, 'enfant-2', 'forgeron'), 'leçon');
+    x = jusqua(x, (y) => (y.simulation!.lecons?.enCours?.fait ?? 0) > 3, 3, 'leçon commencée', 0.5);
+    const { pieces: prix, fait } = x.simulation!.lecons!.enCours!;
+    const y = faire(x, S.passerLaMain(x), 'main passée pendant une leçon');
+    expect(pieces(y) - pieces(x)).toBe(Math.round(prix * (1 - fait / 8)));
+  });
   it('noces avec une fille du village : sa dot passe d’une bourse à l’autre', () => {
     let e = auDebutDe(unVillage(1), 'ordinaire');
     const f = installees(e)[0]!;
