@@ -231,9 +231,9 @@ describe('la vigne, en rangs', () => {
     verifierComptes(e);
     expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0 });
     expect(S.lireRang(e, id)!.dit).toMatch(/Tout jeune/);
-    // Pas de vin chez le marchand tant qu'elle ne donne pas ; après l'hiver, oui.
-    expect(seMetAuVin(ouvrir(e))).toBe(false);
-    expect(seMetAuVin(ouvrir(unAn(e)))).toBe(true);
+    // Pas de vin chez le marchand tant que rien n'est planté ; ensuite, oui.
+    expect(seMetAuVin(ouvrir(e0))).toBe(false);
+    expect(seMetAuVin(ouvrir(e))).toBe(true);
     // Au prix de la recette : deux plants et une bûche par mètre.
     expect(e.simulation!.bilan.utilise.graines_plants).toBeCloseTo(8, 6);
     expect(e.simulation!.bilan.utilise.bois! - (e0.simulation!.bilan.utilise.bois ?? 0)).toBeGreaterThanOrEqual(4 - 1e-6);
@@ -367,7 +367,7 @@ describe('la vigne, en rangs', () => {
       expect(a(e, 'bois')).toBeLessThanOrEqual(avant[1]!);
     });
   });
-  it('le marchand n’apporte jamais de vin sans vigne en âge de donner, pressoir ou pas, vin déjà bu ou pas', () => {
+  it('le marchand n’apporte jamais de vin sans un rang de vigne debout, pressoir ou pas, vin déjà bu ou pas', () => {
     const { e: sans } = lieu(['pressoir']);
     const m = ouvrir(sans);
     expect(seMetAuVin(m)).toBe(false);
@@ -378,9 +378,8 @@ describe('la vigne, en rangs', () => {
     expect(seMetAuVin(avec)).toBe(false);
     ouvrirVin(avec);
     expect(seMetAuVin(avec)).toBe(true);
-    // On ne propose pas le pressoir avant la vigne.
-    const niveau = (id: string): number | undefined => Object.values(NIVEAUX_OBJETS).flatMap((l) => (l[id] ? [l[id]!.niveau] : []))[0];
-    expect([niveau('pressoir'), niveau('rang_vigne')]).toEqual([17, 17]);
+    // La vigne est permise à tous les niveaux : le pressoir ne l'attend jamais.
+    expect(Object.values(NIVEAUX_OBJETS).find((l) => l['rang_vigne'])!['rang_vigne']!.libre).toBe(true);
   });
   it('un très long rang se trace d’un trait', () => {
     const { f, e } = lieu();

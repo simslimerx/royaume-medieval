@@ -13,7 +13,7 @@ import { meublesActifs } from './effets';
 import { MINUTES_JOUR, type Monde, RIEN, mettre, noter, quantite, vue } from './monde';
 import { niveauPour, rangDuNiveau } from './richesse';
 import { conteneursDe, enTout, prendre } from './stocks';
-import { seSoigneDesRangs, vigneQuiDonne } from './treilles';
+import { aDesRangs, seSoigneDesRangs } from './treilles';
 import type { EtatVin, Millesime } from './vin-etat';
 
 /**
@@ -29,10 +29,10 @@ const ecrire = (m: Monde, v: Partial<EtatVin>): void => void (m.sim.vin = { ...m
 /** Le premier vin du pays. Sans effet s'il y en a déjà eu. Celui que gardait une ancienne partie compte de ce jour. */
 export const ouvrirVin = (m: Monde): void => { m.sim.vin ??= { depuis: m.sim.pas, millesimes: [], verres: {} }; };
 /**
- * Le marchand apporte-t-il du vin ? Jamais sans vigne en âge de donner (décision du créateur) ; et là où l'on s'y est mis : des rangs plantés ou soignés, un
+ * Le marchand apporte-t-il du vin ? Jamais sans vigne plantée, au moins un rang debout (décision du créateur) ; et là où l'on s'y est mis : des rangs plantés ou soignés, un
  * pressoir, ou du vin déjà bu. De vieux rangs auxquels personne n'a touché ne l'attirent pas.
  */
-export const seMetAuVin = (m: Monde): boolean => vigneQuiDonne(m) && (!!m.sim.vin || seSoigneDesRangs(m) || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id)));
+export const seMetAuVin = (m: Monde): boolean => aDesRangs(m) && (!!m.sim.vin || seSoigneDesRangs(m) || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id)));
 
 // ───────────── Au tonneau ─────────────
 

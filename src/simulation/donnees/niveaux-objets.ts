@@ -59,7 +59,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   dehors: {
     // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
     poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4), cuve_tanneur: des('Cuve de tanneur', 7),
-    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), pressoir: des('Pressoir', 17), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
+    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), pressoir: des('Pressoir', 10), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
