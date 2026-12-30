@@ -23,11 +23,11 @@ const maison = () => {
 };
 
 describe('tracer des murs de coin en coin', () => {
-  it('le bouton Mur ouvre le tiroir ; le premier toucher le referme et ne bâtit rien', () => {
+  it('Mur, puis Tracer : le premier toucher ne bâtit rien', () => {
     const t = telephone();
-    t.s.changerOnglet('batir');
-    faire(t, 'tracer');
-    expect([t.s.main, t.s.tiroir]).toEqual([{ genre: 'mur' }, 'outilMur']);
+    t.s.ouvrirCase(t.s.construire.sections().find((x) => x.id === 'maison')!.cases.find((c) => c.nom === 'Mur')!);
+    t.choisir('mur/torchis');
+    expect([t.s.main, t.s.tiroir, t.s.materiaux.mur]).toEqual([{ genre: 'mur' }, null, 'torchis']);
     expect(consigne(t.s.main!, t.s.trace.coins)).toMatch(/premier coin/);
     t.toucher(6, 7);
     expect([t.s.tiroir, t.s.trace.coins]).toEqual([null, 1]);
@@ -103,7 +103,7 @@ describe('tracer des murs de coin en coin', () => {
     t.s.prendre(null);
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });
-    expect(contexte(t.s).titre).toBe('Maison, 1 pièce');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Maison', sous: expect.stringMatching(/, une pièce$/) });
   });
 
   it('un muret ferme un enclos, sans toit ni question', () => {
@@ -157,9 +157,9 @@ describe('annuler, refaire, terminer', () => {
   it('Terminer arrête la chaîne et garde les murs, puis range l’outil', () => {
     const t = telephone();
     t.murs([[6, 7], [11, 7]]);
-    faire(t, 'terminer');
+    t.s.terminer();
     expect([t.s.main?.genre, t.s.trace.coins, etat(t).enceintes!.length]).toEqual(['mur', 0, 1]);
-    faire(t, 'terminer');
+    t.s.terminer();
     expect(t.s.main).toBeNull();
     expect(etat(t).enceintes).toHaveLength(1);
   });
@@ -278,7 +278,7 @@ describe('le même geste pour ce qui est en longueur', () => {
     expect(etat(t).traces[0]!.trace).toHaveLength(3);
     t.s.annuler();
     expect(etat(t).traces[0]!.trace).toHaveLength(2);
-    faire(t, 'terminer');
+    t.s.terminer();
     expect([t.s.main?.genre, t.s.selection.cible?.genre]).toEqual(['trace', 'trace']);
     t.toucher(13, 13);
     t.toucher(13, 16);

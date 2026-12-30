@@ -1,0 +1,111 @@
+import { enSerie } from '../outils/types';
+import { SOLS } from '../../../donnees/materiaux';
+import { ficheExterieur } from '../../../donnees/exterieur';
+import { nombre } from '../../../economie';
+import { nombreCases } from '../../../modele/masque';
+import { aire } from '../../../modele/geometrie';
+import { batiDe } from '../../../modele';
+import { longueurTrace } from '../../../modele/trace';
+import { COTE_DALLE, type EtatJeu } from '../../contrat';
+import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment } from '../devis';
+import { culturesActives, estCouverte } from '../lectures';
+import { mesuresSol } from '../outils/brosse';
+import type { Morceau } from '../outils/pinceau';
+import type { Session } from '../session';
+import { nomCulture } from '../vivres';
+import { prixAuMetre } from './modeles';
+
+/** La ligne au-dessus de la barre, pendant qu'on place, peint, trace ou retouche : le nom, la mesure, le prix. Sans DOM. */
+export interface Ligne {
+  nom: string;
+  morceaux: readonly Morceau[];
+  /** La phrase entière, pour la voix. */
+  dit?: string;
+}
+const metres = (n: number): string => `${String(Math.round(n * 10) / 10).replace('.', ',')}\u00a0m`;
+const carres = (n: number): string => `${metres(n)}²`;
+export const enMorceaux = (l: readonly LigneDevis[]): Morceau[] => l.map((x) => (x.manque ? { texte: `${nombre(x.la)}\u00a0/\u00a0${nombre(x.voulu)}`, ressource: x.ressource, ton: 'manque' } : { texte: nombre(x.voulu), ressource: x.ressource }));
+/** En quelques mots : la raison, sans ce qui l'explique. */
+export const enBref = (t: string): string => t.split(/ ?[:.;] ?/)[0]!;
+
+function prixDe(d: Devis | null, vit: boolean): Morceau[] {
+  if (!d) return vit ? [{ texte: 'Gratuit' }] : [];
+  const pieces = (d.pieces ?? []).map((p): Morceau => ({ texte: p.dit.replace(' : ', ' '), ...(p.depasse && { ton: 'manque' as const }) }));
+  return [...pieces, ...(d.lignes.length ? enMorceaux(d.lignes) : pieces.length ? [] : [{ texte: /caravane|monté/.test(d.duree) ? 'Dans ta caravane' : 'Rien à payer' }])];
+}
+/** Mètres de clôture ou de haie tracés depuis le début de l'ouvrage, celui que l'on vise compris. */
+function tour(s: Session, avant: EtatJeu, type: string): number {
+  const long = (e: EtatJeu): number => e.traces.filter((t) => t.type === type).reduce((n, t) => n + longueurTrace(t.trace, t.ferme), 0);
+  return Math.max(0, long(s.guides.apercu ?? s.partie.etat) - long(avant)) + (s.guides.apercu ? 0 : s.trace.visee?.r.ok ? s.trace.visee.trait.longueur : 0);
+}
+/** Mètres carrés de sol peint depuis le début de l'ouvrage. */
+function peint(etat: EtatJeu, avant: EtatJeu): number {
+  const cases = (e: EtatJeu): number => (e.dallages ?? []).reduce((n, d) => n + nombreCases(d.cases), 0);
+  return Math.max(0, cases(etat) - cases(avant)) * COTE_DALLE * COTE_DALLE;
+}
+const surface = (etat: EtatJeu, id: string): number => batiDe(etat, id)?.pieces.reduce((n, p) => n + Math.abs(aire(p.contour)), 0) ?? 0;
+
+export function lireLigne(s: Session): Ligne | null {
+  const { main, construire: k } = s;
+  const { etat } = s.partie;
+  if (s.trace.questions.length) return null;
+  if (s.familles.trace?.zone) { const z = s.familles.trace.zone.tri; return { nom: 'Zone commune', morceaux: z ? [{ texte: `${z.surface}\u00a0m²` }, ...(z.raison ? [{ texte: enBref(z.raison), ton: 'manque' as const }] : [])] : [{ texte: 'Glisse d’un coin à l’autre' }] }; }
+  if (s.outil === 'terrain') {
+    const { pinceau: p } = s;
+    const { apercu: a } = p;
+    const nom = { agrandir: 'Agrandir', rendre: 'Rendre', debroussailler: 'Défricher', champ: culturesActives(etat) ? nomCulture(etat, p.culture) : 'Champ', creuser: 'Creuser', remblayer: 'Combler', galerie: s.etages.n < -1 ? `Galerie, étage −${-s.etages.n}` : 'Mine', carriere: 'Carrière', salle: 'Demeure', pre: 'Pré à foin' }[p.travail];
+    if (p.vide) return { nom, morceaux: [{ texte: p.gomme ? 'La gomme efface' : 'Glisse le doigt pour peindre' }] };
+    return { nom, dit: a.resume, morceaux: a.possible || (a.morceaux?.some((m) => m.ton === 'manque')) ? (a.morceaux ?? []) : [{ texte: enBref(a.raison ?? a.resume), ton: 'manque' }] };
+  }
+  if (s.placement || enSerie(main)) {
+    const d = devisDuMoment(s);
+    const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';
+    return { nom, morceaux: s.vit ? prixDe(d, true) : [{ texte: 'Gratuit ici' }] };
+  }
+  if (s.pont) {
+    const nom = SOLS[s.pont.sol]?.nom ?? 'Pont';
+    const l = s.pont.longueur;
+    if (!s.pont.bon) return { nom: 'Pont', morceaux: [{ texte: s.pont.r && !s.pont.r.ok ? enBref(s.pont.r.raison) : s.pont.a ? 'Touche l’autre rive' : 'Glisse d’une rive à l’autre', ...(s.pont.r && !s.pont.r.ok && { ton: 'manque' as const }) }] };
+    const d = prixAuMetre(etat, { genre: 'pont', type: s.pont.sol, largeur: s.pont.largeur }, l);
+    return { nom: `Pont, ${nom.toLowerCase()}`, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
+  }
+  if (main?.genre === 'sol') {
+    const { brosse: b } = s;
+    const nom = b.mode === 'gommer' ? 'Gomme' : (SOLS[b.sol]?.nom ?? 'Sol');
+    const fait = k.avant ? peint(etat, k.avant) : 0;
+    const texte = b.devis ? mesuresSol(b.devis).join(', ') : fait ? carres(fait) : b.mode === 'remplir' ? 'Touche une pièce ou une cour' : b.mode === 'gommer' ? 'Glisse pour effacer' : 'Glisse, ou touche chaque point';
+    const d = fait || b.devis ? prixAuMetre(etat, { genre: 'chemin', type: b.sol }, fait + (b.devis?.surface ?? 0)) : null;
+    return { nom, morceaux: [{ texte }, ...(b.champ ? [{ texte: `${carres(b.champ)} de champ`, ton: 'manque' as const }] : []), ...(d && b.mode !== 'gommer' ? (d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }]) : [])] };
+  }
+  if (main?.genre === 'mur') {
+    const d = devisDuMoment(s);
+    if (d) return { nom: d.nom, morceaux: prixDe(d, true) };
+    return { nom: s.hauteur === 'muret' ? 'Muret' : s.hauteur === 'poteaux' ? 'Poteaux' : 'Mur', morceaux: [{ texte: s.trace.coins ? 'Touche le coin suivant' : 'Glisse, ou touche chaque coin' }] };
+  }
+  if (main?.genre === 'trace') {
+    const nom = ficheExterieur(main.type)?.nom ?? 'Tracé';
+    const l = k.avant ? tour(s, k.avant, main.type) : 0;
+    if (l < 0.05) return { nom, morceaux: [{ texte: 'Glisse, ou touche chaque coin' }] };
+    const d = prixAuMetre(etat, { genre: 'trace', type: main.type }, l);
+    return { nom, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
+  }
+  if (main?.genre === 'materiau') return { nom: 'Toit', morceaux: [{ texte: 'Touche une maison' }] };
+  if (!k.retouche) {
+    // Un chantier que l'on touche : ce qu'il lui faut encore.
+    const d = main || s.visite || s.tiroir ? null : devisDuMoment(s);
+    return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true) };
+  }
+  const c = s.selection.cible;
+  if (k.retouche === 'deplacer' || k.retouche === 'copier') return { nom: k.retouche === 'copier' ? 'Copie' : 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
+  const id = c && 'maisonId' in c ? c.maisonId : null;
+  const maintenant = s.guides.apercu ?? etat;
+  const m = id === null ? undefined : maintenant.maisons.find((x) => x.id === id);
+  const nom = k.retouche === 'plier' ? 'Plier' : 'Agrandir';
+  const change = !!k.avant && !!id && batiDe(maintenant, id) !== batiDe(k.avant, id);
+  if (!m || !id || !change) return { nom, morceaux: [{ texte: k.retouche === 'plier' ? 'Tire le coin neuf' : 'Tire un coin ou un mur' }] };
+  const [s1, s0] = [surface(maintenant, id), k.avant ? surface(k.avant, id) : 0];
+  // Les murs, le sol et le toit : la simulation compte tout ce qui change, sur une maison bâtie.
+  const d = s.vit ? devisDeMaison(maintenant, m) : null;
+  const neuve = d && !estCouverte(etat, m) ? 'En tout' : '';
+  return { nom, morceaux: [{ texte: carres(s1) }, ...(s1 < s0 - 0.05 ? [{ texte: 'Plus petite' }] : []), ...(neuve && d?.lignes.length ? [{ texte: neuve }] : []), ...(d ? prixDe(d, true) : [])] };
+}

@@ -230,12 +230,6 @@
 :root[data-moment='nuit'] .info-fiche.info-fiche > b.attente { color: #e5aa55; }
 :root[data-moment='nuit'] .info-fiche.info-fiche > b.manque { color: #f0897a; }
 .cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
-.petit-menu .cran + .cran:not(.action-meuble) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
-.petit-menu .cran { width: 100%; }
-@media (orientation: landscape) { .meubler .carte > .prix-carte.prix-carte { white-space: normal; } }
-@media (max-width: 345px) { .meubler .carte > .dispo.dispo.dispo { margin-inline: -4px; font-size: 10.5px; letter-spacing: -0.03em; } }
-@media (orientation: portrait) and (max-height: 700px) { .meubler .carte > .prix-carte.prix-carte { font-size: 10.5px; letter-spacing: -0.03em; } }
-.petit-menu .cran.vise:not(.action-meuble) { box-shadow: inset 3px 0 0 var(--accent); }
 /* Ce que l'on apporte dans sa caravane. */
 .charge { grid-column: 1 / -1; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); pointer-events: auto; }
 .charge[hidden] { display: none; }

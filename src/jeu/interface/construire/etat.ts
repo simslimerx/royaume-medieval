@@ -1,0 +1,299 @@
+import type { Vec } from '../../../rendu/contrat';
+import { couperMur } from '../../../modele';
+import type { EtatJeu } from '../../contrat';
+import { peutDeplacerMaison } from '../lectures';
+import type { Travail } from '../outils/pinceau';
+import { type Main, enSerie } from '../outils/types';
+import type { Choisie } from '../selection';
+import type { Session } from '../session';
+import { enMain } from '../outils/main';
+import { type Changement, type Ouvre, changement } from './changer';
+import type { Modele } from './modeles';
+import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
+
+/**
+ * Où l'on en est dans Construire : la section ouverte, la liste d'une case, ce que l'on est en train de poser, de tracer ou de retoucher.
+ * Tout ce qui se fait depuis « Placer », « Peindre » ou « Tracer » est un seul ouvrage : à gauche, en bas, « Effacer le tracé » (ou « Retour ») le défait en entier. Sans DOM.
+ */
+
+/** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Retour » et le bouton rouge. */
+export type Retouche = 'deplacer' | 'copier' | 'agrandir' | 'plier';
+export interface Liste {
+  /** Bâtir du neuf. */
+  case?: Case;
+  /** Changer ce qui est choisi. */
+  change?: Changement;
+  /** Le modèle à montrer d'abord. */
+  vise?: string;
+  /** Le dessin que l'on avait choisi ; null : il varie. */
+  look?: number | null;
+}
+
+export class Construire {
+  section: IdSection = 'maison';
+  /** La liste ouverte à la place des cases. */
+  liste: Liste | null = null;
+  /** Le modèle dont on lit le « i », dans la liste. */
+  infos: string | null = null;
+  retouche: Retouche | null = null;
+  /** « Demander Oui » dans le petit menu : un geste sans retour attend sa réponse. */
+  question: { titre: string; texte: string; faire(): void } | null = null;
+  /** La même encore : on y renonce. */
+  demander(q: NonNullable<Construire['question']>): void {
+    this.question = this.question?.titre === q.titre ? null : q;
+    this.s.version++;
+  }
+  repondre(): void {
+    const q = this.question;
+    this.question = null;
+    q?.faire();
+    this.s.version++;
+  }
+  /** Entrée, au clavier : le bouton rouge de la liste ouverte. Fourni par le tiroir ; faux s'il n'y a rien à presser. */
+  presser: () => boolean = () => false;
+  /** Les dernières cases dont on s'est servi. */
+  recents: readonly string[] = [];
+  /** `recents` a changé : la page le retient. */
+  retenir: (l: readonly string[]) => void = () => {};
+  /** Le doigt vient de « Mon terrain », de « Champs »… : on y revient en annulant. */
+  private depuis: Case | null = null;
+  /** Ce que l'on a pris dans une liste : une fois bâti, la même liste revient, sur la même ligne. */
+  private pris: { cle: string; look: number | null } | null = null;
+  /** Où en était l'historique quand cet ouvrage a commencé ; null : rien en cours. */
+  private debut: { pas: number; etat: EtatJeu } | null = null;
+
+  constructor(private readonly s: Session) {}
+
+  sections(): Section[] {
+    return sectionsDe(this.s.partie.etat, this.recents);
+  }
+  /** L'état de la partie avant cet ouvrage : ce que l'on a tracé depuis se compte par rapport à lui. */
+  get avant(): EtatJeu | null {
+    return this.debut?.etat ?? null;
+  }
+  /** A-t-on déjà posé, tracé ou peint quelque chose ? */
+  get entame(): boolean {
+    return !!this.debut && this.s.partie.pas > this.debut.pas;
+  }
+
+  // ───────────── Le tiroir ─────────────
+
+  /** Montre une section. L'outil du jeu suit : le temps s'arrête dans « Maison », et là seulement. */
+  ouvrir(id: IdSection = this.section): void {
+    const { s } = this;
+    this.section = this.sections().some((x) => x.id === id) ? id : 'maison';
+    this.fermerListe();
+    this.finir();
+    const o = outilDe(this.section);
+    if (s.outil !== o) s.changerOutil(o);
+    if (s.main) s.prendre(null);
+    s.selection.choisir(null);
+    s.nature = null;
+    s.solChoisi = null;
+    s.champChoisi = null;
+    s.maisonEntiere = false;
+    s.tiroir = 'construire';
+    s.version++;
+  }
+  /** La liste des modèles d'une case. */
+  ouvrirCase(c: Case, vise?: string): void {
+    if (this.section !== 'recents' || outilDe(this.section) !== outilDe(c.section)) this.ouvrir(this.section === 'recents' ? 'recents' : c.section);
+    this.liste = { case: c, ...(vise !== undefined && { vise }) };
+    this.infos = null;
+    this.s.version++;
+  }
+  /** La liste où est rangée cette fiche, sur sa ligne ; faux si elle n'est pas offerte. */
+  montrer(e: { source: Case['quoi']['genre'] | 'meuble' | 'exterieur' | 'mobilier'; id: string }): boolean {
+    const c = caseDuModele(this.s.partie.etat, e as Parameters<typeof caseDuModele>[1]);
+    if (!c) return false;
+    this.ouvrir(c.section);
+    this.ouvrirCase(c, `${e.source}/${e.id}`);
+    return true;
+  }
+  /** Changer une chose bâtie : son petit menu laisse la place à la liste. */
+  changer(quoi: Ouvre): void {
+    const c = changement(this.s, quoi);
+    if (!c) return;
+    this.liste = { change: c };
+    this.infos = null;
+    this.s.tiroir = 'construire';
+    this.s.version++;
+  }
+  private fermerListe(): void {
+    this.liste = null;
+    this.infos = null;
+  }
+  /** Du « i » à la liste, de la liste aux cases ou au petit menu. Faux s'il n'y avait plus rien à refermer. */
+  reculer(): boolean {
+    const { s } = this;
+    if (this.infos !== null) this.infos = null;
+    else if (this.liste) {
+      const { change } = this.liste;
+      this.fermerListe();
+      if (change) s.tiroir = null;
+    } else return false;
+    s.version++;
+    return true;
+  }
+  noter(c: Case | null | undefined): void {
+    if (!c) return;
+    this.recents = ajouterRecent(this.recents, c.id);
+    this.retenir(this.recents);
+  }
+
+  // ───────────── Placer, peindre, tracer ─────────────
+
+  /** Un ouvrage commence : on retient où l'on en était. */
+  commencer(c: Case | null = null): void {
+    this.debut = { pas: this.s.partie.pas, etat: this.s.partie.etat };
+    this.depuis = c;
+    this.pris = null;
+  }
+  finir(): void {
+    this.debut = null;
+    this.depuis = null;
+    this.pris = null;
+    this.retouche = null;
+  }
+  /** Le bouton rouge d'une liste. `look` : le dessin voulu ; null, il change à chaque pose. */
+  prendre(m: Modele, look: number | null): void {
+    const { s, liste } = this;
+    if (!liste) return;
+    if (liste.change) {
+      if (!liste.change.faire(m, look)) return;
+      if (m.dispo.raison && !s.message) s.avis(m.dispo.raison, 'info', true);
+      this.fermerListe();
+      // Son petit menu revient : on change souvent plus d'une chose.
+      s.tiroir = null;
+      return void s.version++;
+    }
+    const c = liste.case!;
+    const q = c.quoi;
+    this.fermerListe();
+    if (m.dispo.raison) s.avis(m.dispo.raison, 'info', true);
+    switch (q.genre) {
+      case 'champ': return m.culture ? s.prendreChamp(m.culture) : s.prendreTerre('pre');
+      case 'mon-terrain': case 'travail': return s.prendreTerre(m.cle.split('/')[1] as Travail);
+      case 'commun': return s.familles.tracerCommun(true);
+      case 'pont': return s.prendrePont(m.entree!.id);
+      case 'mur':
+        s.materiaux = { ...s.materiaux, mur: m.entree!.id };
+        s.prendreMur();
+        return s.ouvrir(null);
+      case 'sol': return s.prendreSol(m.entree!.id);
+      case 'maison':
+        s.placer({ genre: 'plan', plan: m.plan! });
+        break;
+      default: {
+        const e = m.entree!;
+        const objet = enMain(e, look ?? undefined);
+        if (objet.genre === 'ouverture') s.retenirStyle(e.id);
+        s.placer(objet as Main);
+      }
+    }
+    this.pris = { cle: m.cle, look };
+  }
+  /** La liste d'où vient ce que l'on tenait, sur la même ligne : reprendre le même ne demande qu'un toucher. */
+  private rendre(c = this.depuis, pris = this.pris): void {
+    const { s } = this;
+    const { message } = s;
+    s.arreterGeste();
+    s.placement?.oublier();
+    this.ouvrir(this.section === 'recents' ? 'recents' : (c?.section ?? this.section));
+    if (c) this.liste = { case: c, ...(pris && { vise: pris.cle, look: pris.look }) };
+    s.message ??= message;
+    s.version++;
+  }
+  /** « Bâtir » : la première est commandée. Ce qui se pose en série reste en main, et chaque toucher en pose une autre ; « Terminer » clôt le tout. */
+  poser(batir: () => boolean): void {
+    const { s, depuis, pris } = this;
+    if (!batir()) return;
+    this.noter(depuis);
+    if (s.main) {
+      s.placement = null;
+      return void s.version++;
+    }
+    // Une pancarte s'écrit tout de suite.
+    if (s.ecriture) return this.finir();
+    this.rendre(depuis, pris);
+  }
+  /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
+  renoncer(): void {
+    const { s, debut, depuis, retouche } = this;
+    if (s.placement) return this.rendre();
+    const cible = retouche ? this.retouchee : null;
+    s.arreterGeste();
+    s.trace.recommencer(null);
+    if (debut) s.partie.revenirA(debut.pas);
+    this.finir();
+    if (cible) {
+      s.main = null;
+      s.maisonEntiere = false;
+      s.selection.choisir(cible);
+      s.selection.revalider(s.partie.etat);
+      if (s.selection.cible) return void s.version++;
+    }
+    s.ouvrirConstruire(depuis?.section ?? this.section);
+  }
+  /** Le bouton rouge d'un tracé ou d'une retouche : ce qui est fait reste, et le tiroir revient. */
+  terminer(): void {
+    const { s, depuis } = this;
+    s.arreterGeste();
+    if (enSerie(s.main)) return this.rendre();
+    if (this.entame) this.noter(depuis);
+    // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.
+    const { message } = s;
+    this.finir();
+    s.ouvrirConstruire(depuis?.section ?? this.section);
+    s.message ??= message;
+  }
+  get caseEnCours(): Case | null {
+    return this.depuis;
+  }
+
+  // ───────────── Retoucher ce qui est bâti ─────────────
+
+  private retouchee: Choisie | null = null;
+  /** La chose se tire, s'agrandit ou se plie avec les gestes du jeu ; « Retour » la remet comme avant. */
+  retoucher(quoi: Retouche): void {
+    const { s } = this;
+    this.commencer();
+    this.retouchee = s.selection.cible;
+    this.retouche = quoi;
+    s.tiroir = null;
+    if (quoi === 'deplacer' || quoi === 'copier') s.maisonEntiere = !!s.selection.cible && 'maisonId' in s.selection.cible && s.selection.cible.genre !== 'ouverture';
+    s.version++;
+  }
+  /** La copie naît à côté, déjà choisie ; il ne reste qu'à la tirer. */
+  copier(faire: () => boolean): void {
+    const { s } = this;
+    const origine = s.selection.cible;
+    this.commencer();
+    if (!faire()) return this.finir();
+    this.retouche = 'copier';
+    this.retouchee = origine;
+    const c = s.selection.cible;
+    s.maisonEntiere = !!c && 'maisonId' in c && c.genre !== 'ouverture';
+    s.tiroir = null;
+    s.version++;
+  }
+  /** Un coin de plus dans le mur choisi, prêt à être tiré. */
+  plier(ou: Vec): void {
+    const { s } = this;
+    const p = s.selection.partie;
+    if (p?.genre !== 'pan') return;
+    const origine = s.selection.cible;
+    this.commencer();
+    const r = couperMur(s.partie.etat, p.maisonId, p.murId, ou);
+    if (!s.appliquer(r, false) || !r.ok || !r.arrivee) return this.finir();
+    s.selection.choisir({ genre: 'coin', maisonId: r.maisonId ?? p.maisonId, coinId: r.arrivee.coinId });
+    this.retouche = 'plier';
+    this.retouchee = origine;
+    s.version++;
+  }
+  /** Ce qui se tire en ce moment peut-il aussi tourner ? */
+  get tournable(): boolean {
+    const c = this.s.selection.cible;
+    return !!c && (!('maisonId' in c) || peutDeplacerMaison(this.s.partie.etat, c.maisonId).possible);
+  }
+}

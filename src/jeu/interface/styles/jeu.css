@@ -41,8 +41,7 @@ input { font: inherit; color: inherit; }
   ::-webkit-scrollbar-button { display: none; }
   ::-webkit-scrollbar-corner { background: transparent; }
   /* Un tiroir et un petit menu, qui défilent sous le doigt sans barre, en ont une ici. */
-  .mode-clavier :is(.tiroir .place, .petit-menu .fenetre-crans) { scrollbar-width: auto; }
-  .mode-clavier .petit-menu .fenetre-crans::-webkit-scrollbar { display: block; }
+  .mode-clavier .tiroir .place { scrollbar-width: auto; }
   /* Firefox. Ailleurs, ces deux réglages feraient ignorer ceux du dessus. */
   @supports not selector(::-webkit-scrollbar) { * { scrollbar-color: color-mix(in srgb, var(--trait) 70%, var(--encre-douce)) color-mix(in srgb, var(--trait) 18%, var(--fond)); } :root { scrollbar-width: thin; } }
 }

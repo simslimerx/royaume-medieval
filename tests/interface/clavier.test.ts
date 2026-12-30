@@ -186,6 +186,14 @@ describe('raccourcis', () => {
     expect(poseMonde(o.s.partie.etat, chaise()).x).toBeCloseTo(x + 0.55, 5);
     o.touche('d', { ctrlKey: true });
     expect(o.s.partie.etat.meubles).toHaveLength(2);
+    // Suppr renonce à la copie que l'on tient ; gardée, puis choisie, elle s'enlève.
+    o.touche('Delete');
+    expect(o.s.partie.etat.meubles).toHaveLength(1);
+    o.touche('d', { ctrlKey: true });
+    const copie = o.s.selection.cible!;
+    o.touche('Enter');
+    expect(o.s.construire.retouche).toBeNull();
+    o.s.selection.choisir(copie);
     o.touche('Delete');
     expect(o.s.partie.etat.meubles).toHaveLength(1);
     o.touche('z', { ctrlKey: true, code: 'KeyW' });
@@ -209,7 +217,7 @@ describe('raccourcis', () => {
     o.touche('k');
     expect([o.s.selection.partie?.genre, o.s.partie.etat.maisons[0]!.murs!.length]).toEqual(['coin', 5]);
     o.touche('b');
-    expect([o.s.main, o.s.tiroir]).toEqual([{ genre: 'mur' }, 'outilMur']);
+    expect([o.s.main, o.s.tiroir]).toEqual([{ genre: 'mur' }, null]);
     o.s.changerOutil('regarder');
     expect(o.touche('p')).toBe(false);
   });
@@ -253,7 +261,7 @@ describe('raccourcis', () => {
   it('Échap recule d’un niveau par appui', () => {
     const o = avecPiece();
     o.s.changerOutil('jardin');
-    o.s.prendreDuTiroir({ genre: 'exterieur', type: 'chene', modele: 0 });
+    o.s.prendre({ genre: 'exterieur', type: 'chene', modele: 0 });
     o.toucher(4, 14);
     const [a, b] = [o.px(9, 14), o.px(13, 14)];
     o.gestes.poser(90, a.x, a.y);
@@ -271,10 +279,11 @@ describe('raccourcis', () => {
     o.touche('Escape'); // l'objet en main
     expect(o.s.main).toBeNull();
     expect(o.s.selection.cible).toBeNull();
-    expect(o.s.tiroir).toBe('jardin');
+    expect([o.s.tiroir, o.s.construire.liste?.case?.id]).toEqual(['construire', 'd-chene']);
+    o.touche('Escape'); // la liste d'où il vient
+    expect([o.s.tiroir, o.s.construire.liste]).toEqual(['construire', null]);
     o.touche('Escape'); // le tiroir
     expect(o.s.tiroir).toBeNull();
-    o.touche('Escape'); // l'outil
     expect(o.s.outil).toBe('regarder');
     o.touche('Escape'); // plus rien : le menu
     expect(o.s.tiroir).toBe('menu');

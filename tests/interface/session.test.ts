@@ -1,5 +1,5 @@
 import { DUREE_JOUR_S } from '../../src/jeu/contrat';
-import { changerModele } from '../../src/jeu/interface/edition';
+import { QUART, changerModele, tournerDe } from '../../src/jeu/interface/edition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contexte } from '../../src/jeu/interface/actions';
 import { Partie, lireInstantane } from '../../src/jeu/interface/magasin';
@@ -74,10 +74,10 @@ describe('bâtir', () => {
     t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
     t.toucher(8, 11.1);
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
-    faire(t.s, 'terminer');
+    t.s.terminer();
     t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
     expect(t.s.main).toMatchObject({ genre: 'ouverture', type: 'porte' });
-    faire(t.s, 'terminer');
+    t.s.terminer();
     t.toucher(8, 9);
     t.s.prendre({ genre: 'ouverture', type: 'fenetre', style: t.s.styles.fenetre });
     t.toucher(6.1, 9);
@@ -88,7 +88,7 @@ describe('bâtir', () => {
     expect(t.s.partie.etat.maisons[0]!.ouvertures[1]!.position).not.toBeCloseTo(avant, 2);
     t.toucher(8, 11);
     expect(t.s.selection.cible?.genre).toBe('ouverture');
-    expect(t.s.tiroir).toBe('ouverture');
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toContain('Modèle');
   });
 
   it('bute au bord du terrain : fantôme rouge, phrase et vibration, état valable gardé', () => {
@@ -154,7 +154,7 @@ describe('meubler', () => {
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'lit_bois', modele: 0 });
     t.toucher(8, 9);
-    faire(t.s, 'terminer');
+    t.s.terminer();
     return t;
   };
 
@@ -165,15 +165,17 @@ describe('meubler', () => {
     expect(t.s.selection.cible).toEqual({ genre: 'meuble', meubleId: id });
     t.glisser([[8, 9], [8.6, 9.2]]);
     expect(poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!).x).toBeCloseTo(8.6, 2);
-    faire(t.s, 'tourner');
+    tournerDe(t.s, QUART);
     expect(t.s.partie.etat.meubles[0]!.angle).toBeCloseTo(Math.PI / 2, 5);
     changerModele(t.s, 1);
     expect(t.s.partie.etat.meubles[0]!.modele).toBe(1);
     faire(t.s, 'dupliquer');
     expect(t.s.partie.etat.meubles).toHaveLength(2);
-    faire(t.s, 'supprimer');
+    // La copie se tire, ou l'on y renonce.
+    expect(t.s.construire.retouche).toBe('copier');
+    t.s.construire.renoncer();
     expect(t.s.partie.etat.meubles.map((m) => m.id)).toEqual([id]);
-    expect(t.pas()).toBe(10);
+    expect(t.pas()).toBe(8);
   });
 
   it('tourne à deux doigts, et avec la poignée ronde', () => {
@@ -194,7 +196,7 @@ describe('meubler', () => {
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'tapis', modele: 0 });
     t.toucher(8, 9);
-    faire(t.s, 'terminer');
+    t.s.terminer();
     t.glisser([[9, 9.7], [9.8, 10.2]]);
     expect(tailleMeuble(t.s.partie.etat.meubles[0]!)).toMatchObject({ l: expect.closeTo(2.8, 1), h: expect.closeTo(1.9, 1) });
     const p = poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!);

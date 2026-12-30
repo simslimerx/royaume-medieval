@@ -5,6 +5,7 @@ import { contient, versMonde } from '../../modele/geometrie';
 import { pieceSous } from '../../modele';
 import type { Marque } from '../contrat';
 import type { Action } from './actions';
+import { COMMUN } from './construire/sections';
 import {
   type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, racheterMaison, refusLogement,
   refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison,
@@ -170,14 +171,17 @@ export class Familles {
     s.camera.recadrerTerrain();
     s.version++;
   }
-  /** « Commun » : on trace une zone dont le puits et le four serviront à tous. */
-  tracerCommun(): void {
+  /** La zone commune se trace depuis Construire : on y revient ensuite. */
+  private versConstruire = false;
+  /** On trace une zone dont le puits et le four serviront à tous. `retour` : revenir ensuite au tiroir de Construire. */
+  tracerCommun(retour = false): void {
     const { s } = this;
     this.carte = null;
     s.nouvelleAction();
     s.changerOutil('regarder');
     s.partie.suspendre();
     this.trace = { id: '', facon: 'loue', tri: null, maisonId: null, zone: { tri: null } };
+    this.versConstruire = retour;
     s.version++;
   }
   changerVente(vendre: boolean): void {
@@ -191,10 +195,18 @@ export class Familles {
     if (facon === 'maison' && !maisonsVides(this.etat).length) this.s.avis('Tu n’as pas de maison vide : il en faut une couverte, avec une porte, où personne ne dort.', 'limite', true);
     this.s.version++;
   }
+  /** On passe à autre chose : le tracé s'arrête, sans ramener nulle part. */
+  oublierTrace(): void {
+    this.versConstruire = false;
+    this.annulerTrace();
+  }
   annulerTrace(): void {
     if (!this.trace) return;
+    const { versConstruire } = this;
     this.trace = null;
+    this.versConstruire = false;
     this.s.partie.reprendre();
+    if (versConstruire) this.s.ouvrirConstruire('zones');
     this.s.version++;
   }
   /** « Donner ». */
@@ -206,6 +218,7 @@ export class Familles {
       if (!t.zone.tri) return s.avis('Trace d’abord la zone avec le doigt.', 'limite');
       if (!s.recolte.appliquer(creerZoneCommune(this.etat, t.zone.tri.zone))) return;
       s.vibrer(12);
+      s.construire.noter(COMMUN);
       return this.annulerTrace();
     }
     if (t.facon === 'maison' ? !t.maisonId : !t.tri) return s.avis(t.facon === 'maison' ? 'Touche une de tes maisons vides.' : 'Trace d’abord leur terre avec le doigt.', 'limite');
@@ -256,7 +269,7 @@ export class Familles {
   actions(): Action[] {
     const t = this.trace!;
     const facon = (id: Facon, libelle: string, icone: Action['icone']): Action => ({ id: `facon-${id}`, libelle, icone, actif: t.facon === id, faire: () => this.changerFacon(id) });
-    const donner: Action = { id: 'donner', libelle: t.zone ? 'Valider' : 'Donner', icone: 'valider', principal: true, commande: 'valider', faire: () => this.donner() };
+    const donner: Action = { id: 'donner', libelle: t.zone ? 'Tracer' : 'Donner', icone: 'valider', principal: true, commande: 'valider', faire: () => this.donner() };
     if (t.zone) return [donner];
     if (t.facon === 'maison') return [
       { id: 'facon-terre', libelle: 'Une terre', icone: 'agrandir', faire: () => this.changerFacon('loue') }, { id: 'maison-louer', libelle: 'Louer', icone: 'maison', actif: !t.vendre, faire: () => this.changerVente(false) },

@@ -1,3 +1,4 @@
+import type { EtatJeu } from '../contrat';
 import { type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, entreesDe, filtrerCatalogue, texteNiveau, texteTaille } from '../../catalogue/index';
 import { encadreCout, mentionPrix } from '../../catalogue/encadres';
 import type { Peintre } from '../../catalogue/peintre';
@@ -6,7 +7,6 @@ import { indiquerSuite } from './defilement';
 import { bouton, h, presser } from './dom';
 import { icone } from './icones';
 import { prixDe } from './prix';
-import { menuDe } from './meubler/menu';
 import { catalogue as entier } from './tiroirs/contenus';
 import { auxNiveaux, offre, tamiser } from './tiroirs/offre';
 import { niveauDe, vignette } from './tiroirs/etagere';
@@ -20,11 +20,11 @@ export interface VueCatalogue {
   reculer(): boolean;
 }
 
-export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, modele: number): void; ferme(): void }): VueCatalogue {
+export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, modele: number): void; ferme(): void; etat(): EtatJeu }): VueCatalogue {
   const contenu = h('div', 'contenu');
-  const etat = () => menuDe(peintre)?.etat();
+  const { etat } = o;
   /** Le niveau d'une fiche ; tu quand les trente niveaux comptent : ils ne se lisent que dans Royaume. */
-  const direNiveau = (e: EntreeCatalogue): string => ((x) => (x && auxNiveaux(x) ? '' : niveauDe(e)))(etat());
+  const direNiveau = (e: EntreeCatalogue): string => ((x) => (auxNiveaux(x) ? '' : niveauDe(e)))(etat());
   /** Ce que le joueur peut voir aujourd'hui : tout, tant que les niveaux sont éteints. */
   let catalogue = entier;
   const titre = h('h1', '', 'Catalogue');
