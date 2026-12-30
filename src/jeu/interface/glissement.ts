@@ -25,7 +25,7 @@ export const mouvementReduit = (): boolean => typeof matchMedia !== 'function' |
 
 /** Ces choses-là gardent le doigt pour elles : un champ, un curseur, une rangée qui défile de côté. */
 function garde(cible: Element, limite: HTMLElement): boolean {
-  if (cible.closest('input, select, textarea, .compteur-r, [role="slider"]')) return true;
+  if (cible.closest('input, select, textarea, .compteur-r, .compteur-std, [role="slider"]')) return true;
   for (let e: Element | null = cible; e && e !== limite; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
   return false;
 }
