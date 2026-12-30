@@ -14,6 +14,7 @@ import { maisonsPrises } from './familles-union';
 import { ID_JOUEUR } from './donnees/depart';
 import { porterDepuisLeDebut, toutRendre } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
+import { dispenserDesLivres } from './richesse';
 import { logementDe } from './roche';
 import type { EtatRoles } from './roles-etat';
 import { conteneursDe, prendre } from './stocks';
@@ -30,6 +31,7 @@ export const activerRoles = (etat: EtatJeu): ResultatTache =>
     if (m.sim.roles) return manteauxDAvant(m);
     if (m.sim.seulement) return { raison: 'Les meubles ne servent pas encore ici.' };
     m.sim.roles = { depuis: m.sim.pas };
+    dispenserDesLivres(m);
     return undefined;
   });
 /** Avant le chapitre 6, un manteau se faisait en le mettant, pour deux ans. Ceux qui servent encore deviennent l'objet que l'on porte ; il ne s'use plus. */

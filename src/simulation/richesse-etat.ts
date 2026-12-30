@@ -16,8 +16,8 @@ export interface EtatRichesse {
   readonly rang: number;
   /** Rang refusé, et le pas du refus : le suzerain le repropose plus tard. */
   readonly refus?: { readonly rang: number; readonly pas: number };
-  /** Le rang suivant demande des livres (`LIVRES_DU_RANG`). Écrit tant que sa lettre n'est pas due : une partie où elle l'était déjà ne l'a pas, et rien n'y est retardé. `pas` : depuis quand elle attend. */
-  readonly savoir?: { readonly rang: number; readonly pas?: number };
+  /** Le rang suivant demande des livres (`LIVRES_DU_RANG`). Écrit tant que sa lettre n'est pas due : une partie où elle l'était déjà ne l'a pas, et rien n'y est retardé. `pas` : depuis quand elle attend. `dispense` : partie commencée avant les livres (`activerRoles`) ; le rang qu'elle visait alors n'en demande pas, les suivants si. */
+  readonly savoir?: { readonly rang: number; readonly pas?: number; readonly dispense?: true };
   /** Rang accepté après un refus : on rattrape ses niveaux un par saison. Pas du dernier gagné. */
   readonly rattrape?: number;
   /** Pas depuis lequel l'avoir est sous le seuil du niveau tenu. */
@@ -49,7 +49,7 @@ export function relireRichesse(v: unknown): EtatRichesse | undefined {
   return {
     niveau: entre(v['niveau'], 30), rang: entre(v['rang'], 6),
     ...(estObjet(refus) && { refus: { rang: entre(refus['rang'], 6), pas: positif(refus['pas']) } }),
-    ...(estObjet(savoir) && { savoir: { rang: entre(savoir['rang'], 6), ...(savoir['pas'] !== undefined && { pas: positif(savoir['pas']) }) } }),
+    ...(estObjet(savoir) && { savoir: { rang: entre(savoir['rang'], 6), ...(savoir['pas'] !== undefined && { pas: positif(savoir['pas']) }), ...(savoir['dispense'] === true && { dispense: true as const }) } }),
     ...(estNombre(v['rattrape']) && { rattrape: v['rattrape'] }),
     ...(estNombre(v['sousDepuis']) && { sousDepuis: v['sousDepuis'] }),
     ...(Array.isArray(v['fetes']) && { fetes: v['fetes'].filter((n): n is number => Number.isSafeInteger(n) && n >= 1 && n <= 30) }),

@@ -106,11 +106,16 @@ const rangAPortee = (r: EtatRichesse, avoir: number): number | null => (r.rang <
 const attente = (sim: Pick<Simulation, 'pas'>, r: EtatRichesse, rang: number): number => (r.refus?.rang === rang ? Math.max(0, RYTHME_RICHESSE.refus - passes(sim, r.refus.pas)) : 0);
 
 const demandeDesLivres = (rang: number): boolean => LIVRES_DU_RANG.rangs[rang] !== undefined;
+/** Une partie d'avant les livres s'ouvre : le rang qu'elle vise à ce moment garde ses conditions d'avant. Rien si ce rang n'en demande pas. */
+export function dispenserDesLivres(m: Monde): void {
+  const r = m.sim.richesse;
+  if (r && !r.savoir && demandeDesLivres(r.rang + 1)) m.sim.richesse = { ...r, savoir: { rang: r.rang + 1, dispense: true } };
+}
 /** Le rang dont la lettre tarde faute de livres, combien il en faut et combien on en a ; null : rien ne la retient. */
 function livresAttendus(m: Pick<Monde, 'etat' | 'sim'>, r: EtatRichesse, avoir: number): { rang: number; faut: number; la: number; jours: number } | null {
   const rang = rangAPortee(r, avoir);
   const faut = rang === null ? undefined : LIVRES_DU_RANG.rangs[rang];
-  if (rang === null || faut === undefined || !m.sim.roles || r.savoir?.rang !== rang || r.refus?.rang === rang || lettreDuRang(m.sim, r, true)) return null;
+  if (rang === null || faut === undefined || !m.sim.roles || r.savoir?.rang !== rang || r.savoir.dispense || r.refus?.rang === rang || lettreDuRang(m.sim, r, true)) return null;
   const [la, jours] = [livresChezSoi(m), LIVRES_DU_RANG.attente - (r.savoir.pas === undefined ? 0 : passes(m.sim, r.savoir.pas))];
   return la >= faut || jours <= 0 ? null : { rang, faut, la, jours };
 }
