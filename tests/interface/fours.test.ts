@@ -61,7 +61,7 @@ describe('la fenêtre d’un four', () => {
     const v = () => lireAtelier(t.s.partie.etat, id)!;
     expect(v().sections).toMatchObject([{ titre: 'À cuire', choses: [{ recette: 'charbon_bois', nom: 'Charbon de bois', temps: expect.stringMatching(/, puis 2 jours au feu$/), matieres: [{ ressource: 'bois', faut: 12 }] }] }]);
     expect(t.s.recolte.appliquer(commander(t.s.partie.etat, id, 'charbon_bois', 2))).toBe(true);
-    expect(v()).toMatchObject({ ouvrage: { nom: 'Charbon de bois', etat: 'On y porte ce qu’il faut', annulable: true }, suite: [{ fois: 1 }] });
+    expect(v()).toMatchObject({ ouvrage: { nom: 'Charbon de bois', etat: 'On y porte ce qu’il faut', annulable: true, fois: 2 }, suite: [] });
     t.s.recolte.appliquer(presser(t.s.partie.etat, v().ouvrage!));
     expect(v().ouvrage!.presse).toBe(true);
     t.s.recolte.appliquer(renoncer(t.s.partie.etat, v().ouvrage!.id));

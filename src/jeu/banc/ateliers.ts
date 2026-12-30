@@ -11,7 +11,7 @@ import { type P, avecSim, batiTout, batirPiece, donner, engager, ferme } from '.
  */
 export interface PaysAteliers { e: EtatJeu; /** Où est chaque atelier, dans le monde. */ ou: Readonly<Record<string, P & { id: string }>>; /** La maison où sont les ateliers du dedans. */ maison: string; o: P }
 const DEHORS: readonly (readonly [string, number, number])[] = [['four_banal', 3, 14], ['four_fondeur', 9, 14], ['bas_fourneau', 15, 14], ['cuve_tanneur', 5, 22], ['puits', 11, 22], ['meule_charbon', 17, 22]];
-const DEDANS: readonly (readonly [string, number, number])[] = [['foyer', 1.6, 1], ['enclume', 4.2, 1.2], ['metier_tisser', 7.4, 1.4], ['egouttoir', 1.2, 4.7], ['metier_tapisserie', 7.4, 4.6], ['coffre', 3.4, 5.2]];
+const DEDANS: readonly (readonly [string, number, number])[] = [['foyer', 1.6, 1], ['enclume', 4.2, 1.2], ['metier_tisser', 7.4, 1.4], ['egouttoir', 1.2, 4.7], ['metier_tapisserie', 7.4, 4.6], ['coffre', 3.4, 5.2], ['perche_peaux', 4.4, 3.2]];
 const MATIERES: Partial<Record<IdRessource, number>> = { farine: 6, bois: 120, laine: 24, teinture: 1, fer: 5, charbon_bois: 20, minerai_fer: 30, minerai_cuivre: 40, cuivre: 3, etain: 6, peaux: 9, fil: 3, lait: 3, planches: 60 };
 export function paysDAteliers({ metiers = [] as readonly IdMetier[], matieres = MATIERES, heure = 8 } = {}): PaysAteliers {
   const f = ferme({ l: 24, h: 30, etable: 0, meule: false });

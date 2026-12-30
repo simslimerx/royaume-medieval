@@ -27,11 +27,26 @@ export interface Fournee {
   readonly auto?: true;
   /** L'atelier s'est mis en route de lui-même, et le joueur garde de sa matière dans un entrepôt : il n'y touche pas. */
   readonly seule?: true;
+  /** Le joueur a dit qui la fera : l'identifiant de cette personne. Absente, ou partie : quelqu'un du métier, comme toujours. */
+  readonly pour?: string;
+  /** Un tour d'un ouvrage de la file, dont il reste d'autres tours : son identifiant. Y renoncer oublie aussi ceux-là. */
+  readonly commande?: string;
+}
+/** Un ouvrage commandé, qui attend son tour. Rien n'y est encore apporté : l'oublier ne rend rien, et il ne retient aucune matière. */
+export interface OuvrageEnFile {
+  readonly id: string;
+  readonly objetId: string;
+  readonly recette: string;
+  /** Combien de tours encore. */
+  readonly combien: number;
+  readonly pour?: string;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
   /** Ateliers que le joueur ne veut pas voir marcher tout seuls. Absent : aucun. */
   readonly arretes?: readonly string[];
+  /** Ce qui attend, atelier par atelier, dans l'ordre. Absente : rien. À part des fournées : chaque atelier n'en a jamais qu'une. */
+  readonly file?: readonly OuvrageEnFile[];
   /** Pierres et minerais bruts à dégrossir à terre : combien garder de chaque pierre finie, et heures faites sur la prochaine. */
   readonly tri?: { readonly voulus: Contenu; readonly fait: number };
 }
@@ -48,6 +63,11 @@ export function relireFours(v: unknown): EtatFours | undefined {
   if (!estObjet(v)) return undefined;
   const vues = new Set<string>();
   const { tri, arretes } = v;
+  const file = (Array.isArray(v['file']) ? v['file'] : []).flatMap((b): OuvrageEnFile[] => {
+    if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette']) || positif(b['combien']) < 1) return [];
+    vues.add(b['id']);
+    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }) }];
+  });
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
     fournees: (Array.isArray(v['fournees']) ? v['fournees'] : []).flatMap((b): Fournee[] => {
@@ -56,10 +76,10 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }),
       }];
     }),
-    ...(arretees.length && { arretes: arretees }),
+    ...(arretees.length && { arretes: arretees }), ...(file.length && { file }),
     ...(estObjet(tri) && { tri: { voulus: contenu(tri['voulus']), fait: positif(tri['fait']) } }),
   };
 }

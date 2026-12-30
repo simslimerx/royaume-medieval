@@ -60,11 +60,16 @@ describe.each(TYPES)('%s', (type) => {
         expect(v!.probleme, type).toBeNull();
         expect(JSON.stringify(v)).not.toMatch(/undefined|NaN/);
       }
-      // Et une fois lancé. Le four de fondeur est le seul qui se refuse à qui n'est pas du métier.
+      // Et une fois commandé : il commence, ou il attend sa matière ou son artisan ; jamais refusé.
       for (const recette of recettes(type)) {
         const r = commander(e, id, recette, 1);
-        expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(qui === 'forgeron' && type === 'four_fondeur' ? recette === 'acier' : !!qui || type !== 'four_fondeur');
-        if (r.ok) expect(lireAtelier(r.etat, id)!.ouvrage).toMatchObject({ recette });
+        expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(true);
+        if (!r.ok) continue;
+        const v = lireAtelier(r.etat, id)!;
+        const sait = qui === 'forgeron' && type === 'four_fondeur' ? recette === 'acier' : !!qui || type !== 'four_fondeur';
+        if (sait && depart !== vide) expect(v.ouvrage, `${type}, ${recette}`).not.toBeNull();
+        if (v.ouvrage) expect(v.ouvrage.recette).toBe(recette);
+        else expect(v.suite).toMatchObject([{ recette, attend: true }]);
       }
     }
   });

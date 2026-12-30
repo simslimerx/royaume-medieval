@@ -171,11 +171,33 @@ const resteGarde = (x: IdRessource): string => {
   const [e, n] = [a.startsWith('la ') || FEMININES.has(x) ? 'e' : '', a.startsWith('les ')];
   return `${majuscule(a)} qui ${n ? `restent sont gardé${e}s` : `reste est gardé${e}`}.`;
 };
+/** Ce qu'on a de cette matière et que personne n'attend : ni chantier, ni fournée, ni feu, ni bêtes, ni quantité gardée. Moins que rien : il en manque déjà. */
+export function dispoDe(m: Monde): (x: IdRessource) => number {
+  const fournees = m.sim.fours?.fournees ?? [];
+  let voulus: Contenu | undefined;
+  let betes: ReturnType<typeof tasDesBetes> | undefined;
+  const promisAuxFournees = (x: IdRessource): number => fournees.reduce((n, f) => {
+    const r = f.etape === 'charger' ? recetteDe(f.recette) : undefined;
+    const reste = r ? resteAMettre(r, f).find(([y]) => y === x)?.[1] ?? 0 : 0;
+    return n + Math.max(0, reste - (reste ? allerVers(m, f.id, x) : 0));
+  }, 0);
+  return (x) => {
+    voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((l) => [l.ressource, l.voulu]));
+    let n = horsDesFeux(m, x) - quantite(voulus!, x) - promisAuxFournees(x);
+    // Une matière première gardée l'est tout de suite, même si elle n'est pas encore rangée : elle ne se refabrique pas.
+    for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= seFabrique(x) ? Math.min(g, enStock(m, l, x)) : g; }
+    if (x === 'bois' && froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer')) n -= OUVRAGES.boisDuFeu;
+    if (m.sim.elevage && (x === 'ble' || x === 'fourrage' || x === 'paille')) {
+      betes ??= tasDesBetes(m);
+      for (const s of stocksAvec(m, x)) if (betes.get(s.id)?.has(x) || (s.genre === 'reserve' && !lieuDuStockId(m.etat, s.id) && conteneursDe(m.etat).has(s.id))) n -= quantite(s.contenu, x);
+    }
+    return n;
+  };
+}
 function calculer(m: Monde): Plan {
   const fournees = m.sim.fours?.fournees ?? [];
   const poses = m.sim.fours ? ateliersPoses(m) : [];
-  let voulus: Contenu | undefined;
-  let betes: ReturnType<typeof tasDesBetes> | undefined;
+  const brut = dispoDe(m);
   const b0: Brouillon = { dispo: new Map(), libre: new Map(), cours: new Map(), retenu: new Map(), lancer: [], scier: false, tailler: false, fumer: false, trier: new Set() };
   // Ce qui sortira de ce qui est déjà commencé.
   for (const f of fournees) {
@@ -184,25 +206,10 @@ function calculer(m: Monde): Plan {
     const x = r.produit.ressource;
     b0.cours.set(x, (b0.cours.get(x) ?? 0) + (f.etape === 'prete' ? quantite(f.apporte, x) : attendue(m, r, f)));
   }
-  const promisAuxFournees = (x: IdRessource): number => fournees.reduce((n, f) => {
-    const r = f.etape === 'charger' ? recetteDe(f.recette) : undefined;
-    const reste = r ? resteAMettre(r, f).find(([y]) => y === x)?.[1] ?? 0 : 0;
-    return n + Math.max(0, reste - (reste ? allerVers(m, f.id, x) : 0));
-  }, 0);
-  /** Ce qu'on a de cette matière et que personne n'attend ; moins que rien : il en manque déjà. */
+  /** Le même compte, moins ce que ce plan a déjà retenu. */
   const dispo = (b: Brouillon, x: IdRessource): number => {
     let n = b.dispo.get(x);
-    if (n !== undefined) return n;
-    voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((l) => [l.ressource, l.voulu]));
-    n = horsDesFeux(m, x) - quantite(voulus!, x) - promisAuxFournees(x);
-    // Une matière première gardée l'est tout de suite, même si elle n'est pas encore rangée : elle ne se refabrique pas.
-    for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= seFabrique(x) ? Math.min(g, enStock(m, l, x)) : g; }
-    if (x === 'bois' && froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer')) n -= OUVRAGES.boisDuFeu;
-    if (m.sim.elevage && (x === 'ble' || x === 'fourrage' || x === 'paille')) {
-      betes ??= tasDesBetes(m);
-      for (const s of stocksAvec(m, x)) if (betes.get(s.id)?.has(x) || (s.genre === 'reserve' && !lieuDuStockId(m.etat, s.id) && conteneursDe(m.etat).has(s.id))) n -= quantite(s.contenu, x);
-    }
-    b.dispo.set(x, n);
+    if (n === undefined) b.dispo.set(x, (n = brut(x)));
     return n;
   };
   const oter = (ou: Map<IdRessource, number>, x: IdRessource, q: number): void => { const n = ou.get(x); if (n !== undefined) ou.set(x, n - q); };
@@ -426,12 +433,13 @@ export function assezPartout(m: Monde, r: IdRessource): boolean {
   for (const l of lieuxDeRangement(m.etat).values()) for (const k of l.meubles) { const s = stockDe(m, k.id); if (s && (n += placeOuverte(m, s, r)) >= ENTREPOTS.miettes) return false; }
   return true;
 }
+/** Lancée d'elle-même, et personne n'y a encore rien porté : elle peut s'oublier sans rien perdre. */
+export const intacte = (m: Monde, f: Fournee): boolean => !!f.auto && f.etape === 'charger' && !entrees(f.apporte).length && f.fait <= 0 && !m.sim.personnes.some((p) => p.activite.cle === `d:four/${f.id}` || p.activite.vers === f.id || p.ordres.some((o) => o.cle === `d:four/${f.id}`));
 /** Une fois par heure de jeu, avant que les ateliers ne se servent d'eux-mêmes (`tenirFours`) : les fournées qu'il faut. Rend ce que le plan retient de matière. */
 export function lancerCeQuiManque(m: Monde): Contenu {
   const { fournees } = m.sim.fours!;
   // Celles où l'on n'a encore rien porté se redécident : ce qui n'est plus voulu s'oublie, le reste garde sa place.
-  const intacte = (f: Fournee): boolean => !!f.auto && f.etape === 'charger' && !entrees(f.apporte).length && f.fait <= 0 && !m.sim.personnes.some((p) => p.activite.cle === `d:four/${f.id}` || p.activite.vers === f.id || p.ordres.some((o) => o.cle === `d:four/${f.id}`));
-  const neuves = fournees.filter(intacte);
+  const neuves = fournees.filter((f) => intacte(m, f));
   if (!m.sim.entrepots && !neuves.length) return {};
   const [des, a] = SEULS.heures;
   if (m.heure < des || m.heure > a) return planDe(m).retenu;

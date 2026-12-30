@@ -5253,10 +5253,15 @@ async function atelier(vue) {
     await toucherAtelier(o, 'combien/+');
     await photo(`${cas}-depliee`);
     await toucherAtelier(o, 'commander-n/tissu_laine');
-    const f = await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.find((x) => x.objetId === id), pays.ou.metier_tisser.id);
-    verifier(f?.recette === 'tissu_laine' && f.encore === 1, `deux tissus commandés (${JSON.stringify(f)})`);
+    const la = (type) => lire((id) => { const { fournees, file = [] } = window.jeu.session.partie.etat.simulation.fours; return { cours: fournees.find((x) => x.objetId === id), file: file.filter((x) => x.objetId === id) }; }, pays.ou[type].id);
+    const f = await la('metier_tisser');
+    verifier(f.cours?.recette === 'tissu_laine' && f.file[0]?.combien === 1, `deux tissus commandés (${JSON.stringify(f)})`);
+    // Autre chose à la suite : il manque du fil, il attend sans rien bloquer.
+    await commanderAtelier(o, 'Tissu de fil');
     await toucherAtelier(o, 'ouvrage/cours');
     await toucherAtelier(o, 'rangee/suite');
+    verifier(/Tissu de laine, 2 fois.*Ensuite 1.*Tissu de fil Attend : fil de laine/.test(await o.carte()), `la file se lit (${await o.carte()})`);
+    await toucherAtelier(o, `suite/${(await la('metier_tisser')).file.at(-1).id}`);
     await debordent(o, 'un ouvrage en cours');
     await photo(`${cas}-en-cours`);
     await toucherAtelier(o, 'cours/priorite');
@@ -5267,7 +5272,22 @@ async function atelier(vue) {
     await photo(`${cas}-garder`);
     await toucherAtelier(o, 'cours/annuler');
     verifier(!(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.metier_tisser.id)), 'on y a renoncé');
+    if (cas === 'sans') {
+      // Personne ne sait fondre : on commande d'avance.
+      await devant('four_fondeur');
+      await ouvrirAtelier(o, pays.ou.four_fondeur);
+      await commanderAtelier(o, 'Fer');
+      verifier(/En attente 1 Fer En attente d’un fondeur/.test(await o.carte()), `commandé d’avance (${await o.carte()})`);
+      await photo('sans-d-avance');
+    }
     if (cas === 'avec') {
+      // Le pain : par le boulanger, ou par toi.
+      await devant('four_banal');
+      await ouvrirAtelier(o, pays.ou.four_banal);
+      await toucherAtelier(o, 'qui/joueur');
+      await photo('avec-qui');
+      await commanderAtelier(o, 'Pain');
+      verifier((await la('four_banal')).cours?.pour === 'joueur', `c’est toi qui t’y mets (${JSON.stringify(await la('four_banal'))})`);
       // Du bronze : plus de cent pièces de matières.
       await devant('four_fondeur');
       await ouvrirAtelier(o, pays.ou.four_fondeur);
@@ -5275,7 +5295,7 @@ async function atelier(vue) {
       verifier(/Commander \?/.test(await o.carte()) && !(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.four_fondeur.id)), 'on demande « Oui »');
       await photo('avec-oui');
       await toucherAtelier(o, 'oui/commander/bronze');
-      verifier(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.four_fondeur.id), 'le bronze est commandé');
+      verifier((await la('four_fondeur')).file[0]?.recette === 'bronze', 'le bronze est commandé : il attend son cuivre');
     }
     // La nuit, et le plus petit écran.
     await lire(() => window.jeu.session.partie.reglerHeure(23));
@@ -5292,7 +5312,7 @@ async function atelier(vue) {
     verifier(!(await page.locator('.atelier').isVisible()) && (await lire(() => window.jeu.session.outil)) === 'agir', 'Échap ferme la fenêtre, et rien d’autre');
     await o.contexte.close();
   }
-  console.log(`La fenêtre d’un atelier : au toucher et au doigt tenu, avec et sans artisan, commander, garder, jour et nuit (${vue}).`);
+  console.log(`La fenêtre d’un atelier : au toucher et au doigt tenu, avec et sans artisan, commander à la suite, d’avance, choisir qui, garder, jour et nuit (${vue}).`);
 }
 /** Les ateliers de l'élevage : chacun se pose au doigt depuis Construire, se bâtit, se lance depuis sa fiche et donne ce qu'il doit ; puis les ruches, l'étal, et cinq métiers qui s'y mettent seuls. */
 async function ateliers(vue) {
