@@ -1,7 +1,7 @@
 import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { icone } from './icones';
-import { insecables } from './mode';
+import { nouer } from './mode';
 import { enCase, lireMateriau } from './materiaux';
 import { type Cran, type Ecrit, RESTE } from './roulette';
 import { SAISONS } from './vivres';
@@ -102,11 +102,11 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         return;
       }
       const { place, crans, index } = r;
-      titre.textContent = insecables(r.titre);
+      titre.textContent = nouer(r.titre);
       const lu = JSON.stringify([r.dits, r.pause]);
       if (lu !== tetes) {
         tetes = lu;
-        dits.replaceChildren(...r.dits.map((d) => h('span', '', insecables(d))), ...(r.pause ? [h('em', '', 'Le jeu est en pause')] : []));
+        dits.replaceChildren(...r.dits.map((d) => h('span', '', nouer(d))), ...(r.pause ? [h('em', '', 'Le jeu est en pause')] : []));
       }
       fenetre.style.height = `${place.vue}px`;
       gestes.hidden = !place.gestes;
@@ -117,7 +117,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       materiaux.classList.toggle('serre', r.serre);
       materiaux.hidden = !r.materiaux.length;
       attente.hidden = !r.retient;
-      attente.textContent = insecables(r.retient);
+      attente.textContent = nouer(r.retient);
       const vus = JSON.stringify(r.materiaux);
       if (vus !== vusMateriaux) {
         vusMateriaux = vus;
@@ -147,15 +147,15 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       }
       crans.forEach((c, i) => {
         const x = lignes[i]!;
-        x.nom.textContent = insecables(c.bref);
-        x.sous.textContent = insecables(c.sous);
+        x.nom.textContent = nouer(c.bref);
+        x.sous.textContent = nouer(c.sous);
         x.sous.hidden = !c.sous;
         x.note.textContent = c.note;
         if (c.ou === 'ligne') x.b.style.height = `${r.haut(i)}px`;
         if (c.id === RESTE) x.b.setAttribute('aria-expanded', String(c.reste === 'ouvert'));
         // La voix, et la souris qui s'arrête, ont le nom entier et l'effet.
-        const dit = `${c.nom}${c.detail ? ` : ${insecables(c.detail)}` : ''}`;
-        x.dit.setAttribute('aria-label', c.question ? `Oui : ${c.bref} ${insecables(c.sous)}` : dit);
+        const dit = `${c.nom}${c.detail ? ` : ${nouer(c.detail)}` : ''}`;
+        x.dit.setAttribute('aria-label', c.question ? `Oui : ${c.bref} ${nouer(c.sous)}` : dit);
         if (!c.question) x.b.title = dit;
         x.b.dataset.sorte = c.sorte;
         x.b.classList.toggle('vise', i === index);

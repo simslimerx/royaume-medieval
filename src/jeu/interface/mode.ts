@@ -91,6 +91,9 @@ export const auClicDroit = (t: string): string => t
 /** Aucun signe double ni guillemet ne se retrouve seul au début d'une ligne ; et, à la souris, on ne parle pas de tenir le doigt. */
 export const insecables = (t: string): string => (courant === 'clavier' ? auClicDroit(espaces(t)) : espaces(t));
 
+/** Dans un petit menu, étroit : un nombre reste aussi avec son signe et ce qu'il compte, « −6 % », « 12 h », « 7 bûches ». */
+export const nouer = (t: string): string => insecables(t).replace(/([−+]) (?=\d)/g, '$1\u00a0').replace(/(\d) (?=[%\d\p{L}])(?!(?:à|et|ou|sur|pour|dans|de|par|en)(?!\p{L}))/gu, '$1\u00a0');
+
 /** Les phrases du jeu parlent de doigt ; à la souris, on clique. */
 export function selonMode(texte: string, m: ModeDeJeu): string {
   if (m === 'doigt') return espaces(texte);

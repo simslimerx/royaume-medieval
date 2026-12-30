@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LigneFiche } from '../../src/jeu/interface/fiches';
 import { lesPremieres, raccourcir, sousLigne } from '../../src/jeu/interface/deuxLignes';
+import { nouer } from '../../src/jeu/interface/mode';
 import { sansMarque } from '../../src/jeu/interface/tas';
 
 const ligne = (l: Partial<LigneFiche>): LigneFiche => ({ id: 'x', nom: 'X', bouton: 'X', detail: '', sorte: 'proposee', ...l });
@@ -13,6 +14,10 @@ describe('la deuxième ligne d’une action', () => {
     expect(sous({ id: 'conduire', detail: 'Touche ensuite l’endroit où la mener.' })).toBe('Puis touche l’endroit');
     // Ni gain ni durée connus : rien n'est écrit.
     expect(sous({ id: 'battant' })).toBe('');
+  });
+  it('un nombre ne se sépare ni de son signe, ni de ce qu’il compte', () => {
+    const vu = (t: string): string => nouer(t).replace(/\u00a0/g, '_');
+    expect(['Récolte −6 % ce mois', '7 bûches, 12 h', '45 j de vivres, mûr en 9 j', 'Étape 3 sur 10', '3 à 5 jours', 'Une récolte'].map(vu)).toEqual(['Récolte −6_% ce mois', '7_bûches, 12_h', '45_j de vivres, mûr en 9_j', 'Étape 3 sur 10', '3 à 5_jours', 'Une récolte']);
   });
   it('un refus garde sa raison, en court', () => {
     const non = (detail: string, court?: string): string => sous({ sorte: 'refusee', detail, ...(court && { court }), sous: '7 bûches, 12 h' });
