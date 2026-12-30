@@ -106,6 +106,8 @@
   .cases-k { grid-auto-columns: 70px; }
 }
 /* À côté de la carte : tout se voit, et les cases descendent. */
+/* Petit écran : l'image se fait moins haute, le nom garde sa place. */
+@media (orientation: portrait) and (max-height: 600px) { .case-k .cadre-vignette { width: 50px; height: 50px; } }
 @media (orientation: landscape) {
   .construit .tiroir { width: calc(min(340px, 44vw) + env(safe-area-inset-right)); }
   .construit .tiroir > .tete::before { inset: 0 0 0 -4px; }

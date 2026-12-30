@@ -1426,9 +1426,11 @@ async function dispositions() {
       const fautes = await page.evaluate(() => {
         const v = window.visualViewport;
         const [g, h, d, b] = [v.offsetLeft - 1, v.offsetTop - 1, v.offsetLeft + v.width + 1, v.offsetTop + v.height + 1];
-        const visibles = [...document.querySelectorAll('.haut > button, .outils button, .tete button, .sections-k button, .case-k, .pied-k button, .case-m, .rond-k')].filter((x) => x.offsetParent);
-        const sorties = visibles.flatMap((x) => [x, ...x.children]).filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < g || r.top < h || r.right > d || r.bottom > b); });
-        const larges = visibles.filter((x) => x.scrollWidth > x.clientWidth + 1);
+        const visibles = [...document.querySelectorAll('.haut > button, .outils button, .tete button, .loupe-k, .sections-k, .sections-k button, .place-k, .case-k, .pied-k button, .case-m, .rond-k')].filter((x) => x.offsetParent)
+          // Sections et cases se font défiler : leur rangée est dans la fenêtre, et ce qui en dépasse attend qu'on la glisse.
+          .filter((x) => { const c = x.closest('.sections-k, .cases-k'); if (!c || c === x) return true; const [r, q] = [x.getBoundingClientRect(), c.getBoundingClientRect()]; return r.left >= q.left - 1 && r.right <= q.right + 1 && r.bottom <= q.bottom + 1; });
+        const sorties = visibles.flatMap((x) => (x.matches('.sections-k, .place-k') ? [x] : [x, ...x.children])).filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < g || r.top < h || r.right > d || r.bottom > b); });
+        const larges = visibles.filter((x) => !x.matches('.sections-k, .place-k') && x.scrollWidth > x.clientWidth + 1);
         return visibles.length ? [...sorties, ...larges].map((x) => x.textContent.trim() || x.tagName) : ['aucun bouton'];
       });
       if (fautes.length) erreurs.push(`${ou}, barre ${nom} : hors de la fenêtre, ${[...new Set(fautes)].join(', ')}`);

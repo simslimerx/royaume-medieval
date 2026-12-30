@@ -90,7 +90,7 @@ const PART_MENU = 0.66;
 /** Le tiroir de Construire, au téléphone : deux rangées de cases, ou quatre lignes et le prix (px) ; jamais plus de tant de la carte. */
 const HAUT_LISTE = 430;
 const HAUT_CONSTRUIRE = 334;
-const PART_CONSTRUIRE = 0.72;
+const PART_CONSTRUIRE = 0.66;
 /** Vrai si ce conseil a déjà été montré, et retient qu'il l'est. Sans stockage, il revient à chaque visite. */
 function dejaVu(cle: string): boolean {
   try {
