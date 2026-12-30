@@ -1,6 +1,6 @@
 import { bouton, h } from '../dom';
 
-/** La bulle des boutons du bas : les pages d'une rubrique, posées au-dessus du bouton touché (à sa gauche quand la barre est sur le côté). Rien ne change tant qu'on n'a pas choisi. */
+/** La bulle des boutons du bas : les pages d'une rubrique, posées au-dessus de son bouton (à sa gauche quand la barre est sur le côté). Rien ne change tant qu'on n'a pas choisi. */
 
 export interface EntreeBulle {
   cle: string;
@@ -17,9 +17,9 @@ export interface Bulle {
   /** À mettre dans la page, l'un après l'autre. */
   readonly elements: readonly HTMLElement[];
   readonly ouverte: boolean;
-  /** Sur ce bouton ; le même encore : elle se referme. */
-  basculer(b: HTMLButtonElement, nom: string, entrees: readonly EntreeBulle[]): void;
-  /** Faux si elle l'était déjà. `rendre` : le clavier revient au bouton. */
+  /** Sur ce bouton ; le même encore : elle se referme. `rendre` : à qui revient le clavier, si ce n'est pas lui qui l'a ouverte. */
+  basculer(b: HTMLButtonElement, nom: string, entrees: readonly EntreeBulle[], rendre?: () => HTMLElement | undefined): void;
+  /** Faux si elle l'était déjà. `rendre` : le clavier revient à ce qui l'avait ouverte. */
   fermer(rendre?: boolean): boolean;
 }
 /** Entre la bulle et le bouton : la place de la pointe. */
@@ -28,6 +28,7 @@ const BORD = 8;
 
 export function creerBulle(hote: () => HTMLElement): Bulle {
   let sur: HTMLButtonElement | null = null;
+  let origine: (() => HTMLElement | undefined) | undefined;
   /** Par-dessus la page, sans se voir : toucher à côté referme la bulle, et rien d'autre. */
   const voile = h('div', 'voile-bulle');
   voile.hidden = true;
@@ -40,10 +41,10 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
     if (!sur) return false;
     const b = sur;
     sur = null;
-    b.setAttribute('aria-expanded', 'false');
+    if (b.getAttribute('aria-haspopup')) b.setAttribute('aria-expanded', 'false');
     voile.hidden = boite.hidden = true;
     boite.replaceChildren();
-    if (rendre) b.focus({ preventScroll: true });
+    if (rendre) (origine?.() ?? b).focus({ preventScroll: true });
     return true;
   };
   function placer(): void {
@@ -77,11 +78,12 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
     elements: [voile, boite],
     get ouverte() { return !!sur; },
     fermer,
-    basculer(b, nom, entrees) {
+    basculer(b, nom, entrees, rendre) {
       if (sur === b) return void fermer(true);
       fermer();
       sur = b;
-      b.setAttribute('aria-expanded', 'true');
+      origine = rendre;
+      if (b.getAttribute('aria-haspopup')) b.setAttribute('aria-expanded', 'true');
       const lignes = entrees.map((x) => {
         const e = bouton('', () => { fermer(true); x.aller?.(); }, x.dessin, h('span', '', x.nom), x.raison ? h('i', 'point-r') : null);
         e.dataset.cle = x.cle;

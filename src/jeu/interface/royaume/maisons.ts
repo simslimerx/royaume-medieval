@@ -15,8 +15,10 @@ const enPhrase = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 const REMETTRE = 0.5;
 const LITS_ICI = 'Les lits sont dans Dormir.';
 
+/** Un logement, ou une halle : ce que l'on répare. */
+type Toit = Pick<Logement, 'id' | 'nom' | 'toit' | 'reparer'>;
 /** Ce qui presse sur un toit, en deux ou trois mots ; null : rien, ou la réparation est déjà demandée. */
-function souciDuToit(l: Logement): string | null {
+function souciDuToit(l: Toit): string | null {
   const r = l.reparer;
   if (!r?.presse || r.tacheId !== undefined || !l.toit) return null;
   return l.toit.brule ? 'Toit brûlé' : /tempête/.test(r.phrase) ? 'Toit abîmé par la tempête' : l.toit.etat < 0.25 ? 'Toit troué' : 'Toit qui vieillit';
@@ -35,12 +37,12 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
   const { std } = o;
   let vue: VueCommuns | null = null;
 
-  const reparer = (l: Logement, ou: string): HTMLElement | null => {
+  const reparer = (l: Toit, ou: string): HTMLElement | null => {
     const r = l.reparer!;
     return o.peutAgir ? std.bouton({ texte: 'Réparer', cle: `${ou}/toit/${l.id}`, dit: `Réparer le toit : ${l.nom}. ${r.phrase}`, inactif: !r.possible, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, r.demande), 'Ton personnage va s’en occuper.') }) : null;
   };
   /** « Il manque la paille ». */
-  const manque = (l: Logement): Pick<LigneStandard, 'note'> => { const r = l.reparer; return r && !r.possible && r.raison ? { note: r.raison.replace(/ pour cette réparation\.$/, '') } : {}; };
+  const manque = (l: Toit): Pick<LigneStandard, 'note'> => { const r = l.reparer; return r && !r.possible && r.raison ? { note: r.raison.replace(/ pour cette réparation\.$/, '') } : {}; };
   const meubler = (cle: string, texte: string, dit: string): HTMLElement | null => (o.mener ? std.bouton({ texte, cle, dit, faire: () => o.mener!('dormir', LITS_ICI) }) : null);
 
   function maison(l: Logement): { mal: boolean; ligne: HTMLElement } {
@@ -90,11 +92,11 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
 
   function aFaire(v: VueRoyaume): HTMLElement[] {
     // Un lit posé, que ton personnage n'a pas encore installé, ne manque plus : il attend son tour.
-    const sans = v.vit ? v.habitants.length - v.logements.reduce((n, l) => n + Math.max(l.couchages, l.poses), 0) : 0;
+    const sans = v.vit ? v.litsVoulus - v.couchages - v.logements.reduce((n, l) => n + Math.max(0, l.poses - l.couchages), 0) : 0;
     const libre = v.logements.find(aMeubler);
     return [
       ...(sans > 0 ? [std.ligne({ dessin: icone('dodo'), titre: `${pluriel(sans, 'habitant')} sans lit`, sous: libre ? `Place libre dans ${libre.nom}` : 'Pose un lit de plus', mal: true, boutons: [meubler('a-faire/lits', 'Poser', 'Poser un lit')] })] : []),
-      ...v.logements.flatMap((l) => { const souci = souciDuToit(l); return souci ? [std.ligne({ dessin: icone('maison'), titre: souci, sous: l.nom, mal: true, ...manque(l), boutons: [reparer(l, 'a-faire')] })] : []; }),
+      ...[...v.logements, ...v.halles].flatMap((l: Toit) => { const souci = souciDuToit(l); return souci ? [std.ligne({ dessin: icone('maison'), titre: souci, sous: l.nom, mal: true, ...manque(l), boutons: [reparer(l, 'a-faire')] })] : []; }),
       ...(vue ? zones(vue).flatMap((z) => z.lieux.filter((c) => c.panne)).map((c) => std.ligne({ dessin: dessin(c), titre: `${c.nom} est en panne`, sous: c.zone, mal: true, boutons: [remettre(c, 'a-faire')] })) : []),
     ];
   }
@@ -109,7 +111,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     corps() {
       const v = page()!;
       const lignes = v.logements.map(maison).sort((a, b) => Number(b.mal) - Number(a.mal)).map((x) => x.ligne);
-      const titre = v.vit ? `Maisons : ${pluriel(v.couchages, 'lit')} pour ${v.habitants.length}` : 'Maisons';
+      const titre = v.vit ? `Maisons : ${pluriel(v.couchages, 'lit')} pour ${v.litsVoulus}` : 'Maisons';
       const maisons = std.section(titre, lignes) ?? h('section', '', h('h2', '', titre), o.vide(v.vit ? 'Aucune maison pour le moment. On dort dehors.' : 'Aucune maison pour le moment.'));
       return std.page('maisons-r', std.aFaire(aFaire(v)), vue ? std.colonnes([maisons], sectionsCommunes(vue)) : maisons);
     },

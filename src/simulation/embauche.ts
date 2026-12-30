@@ -65,6 +65,13 @@ export function litsVoulus(m: Pick<Monde, 'sim' | 'etat'>, siens: number): numbe
   const petits = l.enfants.filter((e) => m.sim.pas - e.ne >= 3 * JOURS_ANNEE * MINUTES_JOUR).length;
   return siens - (large ? 1 : 0) + Math.ceil(petits / 2);
 }
+/** Pour l'écran : les lits qu'il faut aux gens du joueur (un couple partage un grand lit), et ceux qui sont prêts dans une demeure sous la montagne, qui n'est pas une maison. */
+export function comptesDeLits(etat: EtatJeu): { voulus: number; roche: number } {
+  const sim = etat.simulation;
+  if (!sim) return { voulus: 0, roche: 0 };
+  const roche = etat.meubles.filter((f) => !f.maisonId && MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) && logementDe(etat, f) !== null).length;
+  return { voulus: litsVoulus({ etat, sim: sim as unknown as Monde['sim'] }, sim.personnes.filter((p) => p.statut !== 'libre').length), roche };
+}
 export interface Attrait {
   /** Quelqu'un peut-il venir se présenter ? */
   pret: boolean;
