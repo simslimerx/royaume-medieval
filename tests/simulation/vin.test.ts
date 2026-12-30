@@ -6,6 +6,7 @@ import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { coutRessource } from '../../src/economie';
 import { auRang, regler, unVillage } from '../../src/jeu/banc/village';
 import { ficheDe } from '../../src/jeu/interface/fiches';
+import { ficheMinerale } from '../../src/jeu/interface/fours';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -83,9 +84,44 @@ describe('les tables', () => {
 });
 
 describe('le pressoir', () => {
+  const avecTonneau = (e: EtatJeu): EtatJeu => { const lit = e.meubles.find((x) => x.type === 'foyer')!; const p = M.poseMonde(e, lit); return pret(ok(M.poserMeuble(e, { type: 'tonneau', point: { x: p.x - 1.7, y: p.y + 3 }, angle: 0 })).etat); };
+  it('pas de pressage sans tonneau : il attend, le dit, et rien ne se perd ; un tonneau posé, il presse', () => {
+    const { e: e0, c } = lieu(['pressoir']);
+    let e = engager(donner(e0, 'raisin', 16, { x: c.x, y: c.y + 4 }), 'vigneron', c);
+    const id = e.exterieurs.find((x) => x.type === 'pressoir')!.id;
+    e = ok(S.lancerFournee(e, { objetId: id, recette: 'vin' })).etat;
+    for (let j = 0; j < 20; j++) { e = S.avancer(e, 24); verifierComptes(e); }
+    // Vingt jours : dehors, le raisin serait perdu depuis longtemps.
+    const vu = S.lireFours(e)!.fours.find((x) => x.objetId === id)!.fournee!;
+    expect(vu).toMatchObject({ etape: 'charger', raison: expect.stringMatching(/^Pose un tonneau pour presser/) });
+    expect(vu.matieres).toMatchObject([{ ressource: 'raisin', dedans: 16 }]);
+    expect(S.alertes(e).map((x) => x.phrase).join(' ')).toMatch(/Pose un tonneau pour presser/);
+    expect(JSON.stringify(ficheMinerale(e, id))).toMatch(/Pose un tonneau pour presser/);
+    expect(fait(e, 'vin')).toBe(0);
+    // Un tonneau plein ne compte pas.
+    expect(S.lireFours(remplir(avecTonneau(e), 'tonneau', 'sel', 12))!.fours.find((x) => x.objetId === id)!.fournee!.raison).toMatch(/^Pose un tonneau/);
+    e = avecTonneau(e);
+    for (let h = 0; h < 24 * 14 && !(fait(e, 'vin') && !e.simulation!.stocks.some((s) => s.genre === 'sol' && s.contenu.vin) && !e.simulation!.fours!.fournees.length); h++) e = S.avancer(e, 1);
+    // Les huit tonnelets : au tonneau, dans les bras ou bus ; pas une goutte perdue.
+    expect(fait(e, 'vin')).toBe(8);
+    expect(e.simulation!.bilan.perdu.vin ?? 0).toBe(0);
+    verifierComptes(e);
+  });
+  it('le tonneau parti pendant la cuvaison, le vin attend dans la cuve', () => {
+    const { e: e0, c } = lieu(['pressoir']);
+    let e = engager(donner(avecTonneau(e0), 'raisin', 16, { x: c.x, y: c.y + 4 }), 'vigneron', c);
+    const id = e.exterieurs.find((x) => x.type === 'pressoir')!.id;
+    e = ok(S.lancerFournee(e, { objetId: id, recette: 'vin' })).etat;
+    for (let h = 0; h < 24 * 6 && e.simulation!.fours!.fournees[0]!.etape !== 'cuire'; h++) e = S.avancer(e, 1);
+    e = ok(M.supprimerMeuble(e, e.meubles.find((x) => x.type === 'tonneau')!.id)).etat;
+    e = S.avancer(e, 24 * 12);
+    expect(S.lireFours(e)!.fours.find((x) => x.objetId === id)!.fournee).toMatchObject({ etape: 'prete', raison: expect.stringMatching(/^Pose un tonneau pour ranger ce vin/) });
+    expect(e.simulation!.bilan.perdu.vin ?? 0).toBe(0);
+    verifierComptes(e);
+  });
   it.each([[true, 8], [false, 6]] as const)('un vigneron : %s ; seize paniers donnent %i tonnelets, et le pays se met au vin', (sait, attendu) => {
     const { e: e0, c } = lieu(['pressoir']);
-    let e = donner(e0, 'raisin', 16, { x: c.x, y: c.y + 4 });
+    let e = donner(avecTonneau(e0), 'raisin', 16, { x: c.x, y: c.y + 4 });
     if (sait) e = metier(e, 'vigneron');
     expect(e.simulation!.vin).toBeUndefined();
     const id = e.exterieurs.find((x) => x.type === 'pressoir')!.id;
