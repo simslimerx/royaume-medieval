@@ -6925,6 +6925,14 @@ async function installer(vue) {
   await o.attendre(1500);
   verifier(/Veut une terre/.test(await carte()) && /Paiera par an/.test(await carte()) && /Caractère/.test(await carte()) && /bourse/.test(await carte()), `la demande dit tout (${await carte()})`);
   await photo('demande');
+  // « Refuser » : ils partiraient pour de bon, la question d'abord ; toucher encore la retire.
+  const refuser = () => t.bouton('Refuser', '.pied-famille');
+  await refuser();
+  await page.waitForSelector('.carte-famille .oui-cran', { timeout: 5000 });
+  verifier(/Refuser les \S+ \? Ils reprennent la route aussitôt/.test(await carte()) && (await f()).etape === 'attend', `« Refuser » demande « Oui » (${await carte()})`);
+  await photo('refuser');
+  await refuser();
+  await page.waitForSelector('.carte-famille .oui-cran', { state: 'detached', timeout: 5000 });
   await taper(o, '.infos-famille');
   await o.attendre(700);
   verifier(/ans/.test(await carte()), 'le « i » montre les membres');
