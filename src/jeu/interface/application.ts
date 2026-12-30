@@ -252,6 +252,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.ouvrir(null);
         s.prendre({ genre: 'exterieur', type, modele: 0 });
       },
+      famille(id, ou) {
+        fermerRoyaume();
+        voir(ou);
+        s.familles.ouvrir(id);
+      },
       mener(ou, dit) {
         fermerRoyaume();
         if (ou === 'agir') s.changerOutil('agir');
