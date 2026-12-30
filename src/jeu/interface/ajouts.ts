@@ -55,6 +55,8 @@ export const METEO_BRANCHEE: boolean = reste('meteo');
 
 /** Un rôle pour chaque meuble : `#eteins=roles`. */
 export const ROLES_BRANCHES: boolean = reste('roles');
+/** L'habit au niveau des gens (chapitre 6), qui a besoin des rôles : `#eteins=tenue`. */
+export const TENUE_BRANCHEE: boolean = ROLES_BRANCHES && reste('tenue');
 
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([
@@ -63,6 +65,6 @@ export const CACHES: ReadonlySet<string> = new Set([
   ...(FOURS_BRANCHES ? [] : ['meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes']),
   ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
   ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire', 'ratelier_foin']),
-  ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'four_banal', 'four_potier', 'moulin_eau', 'moulin_vent', 'banc_polisseur']),
+  ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'table_couture', 'four_banal', 'four_potier', 'moulin_eau', 'moulin_vent', 'banc_polisseur', 'four_verrier', 'pupitre_copiste', 'etabli_orfevre']),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

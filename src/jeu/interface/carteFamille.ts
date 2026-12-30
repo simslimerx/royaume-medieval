@@ -8,6 +8,7 @@ import { icone } from './icones';
 import { type VueFamille, type VueLaissee, gens, joursDeNourriture, lireAuVillage, peutPlaire, pieces } from './lectures';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
+import { creerRangeeBijoux } from './rangeeBijoux';
 import type { Session } from './session';
 
 /**
@@ -38,7 +39,8 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
   const f = session.familles;
   /** La rangée ouverte, derrière le « i ». */
   let pli: string | null = null;
-  const carte = creerCarteGens('carte-famille', peintre, { fermer: () => f.fermer(), details: () => { if (f.carte) { f.carte = { ...f.carte, details: !f.carte.details }; f.renoncer(); pli = null; carte.refaire(true); } } });
+  const carte = creerCarteGens('carte-famille', peintre, { fermer: () => f.fermer(), details: () => { if (f.carte) { f.carte = { ...f.carte, details: !f.carte.details }; f.renoncer(); pli = null; bijoux.oublier(); carte.refaire(true); } } });
+  const bijoux = creerRangeeBijoux(peintre, () => carte.refaire());
   /** Un geste, puis on relit aussitôt. */
   const puis = (faire: () => void) => (): void => { faire(); carte.refaire(); };
   const question = (): HTMLElement | null => { const q = f.lireQuestion(); return q && carte.question(q, () => f.renoncer(), () => f.repondre()); };
@@ -151,12 +153,14 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
     const q = question();
     if (q) return [rangees, q];
     const grand = MA_FAMILLE_BRANCHEE ? v.membres.find((x) => peutPlaire(session.partie.etat, x.id)) : undefined;
+    const aOffrir = f.bijoux();
+    const b = bijoux.choisi(aOffrir);
     const boutons: BoutonCarte[] = [
       ...(grand ? [{ nom: grand.nom, cle: 'rencontrer', image: icone('moi'), dit: `Faire connaissance avec ${grand.nom}`, faire: () => session.maFamille.ouvrir(grand.id) }] : []),
-      { nom: 'Offrir', cle: 'offrir', image: iconeRoyaume('coeur'), dit: c.cadeau.refus ? `Offrir : ${c.cadeau.refus}` : `Offrir : ${c.cadeau.quoi}`, inactif: !!c.cadeau.refus, faire: puis(() => f.offrir()) },
+      { nom: 'Offrir', cle: 'offrir', image: iconeRoyaume('coeur'), dit: b ? `Offrir : ${b.nom}` : c.cadeau.refus ? `Offrir : ${c.cadeau.refus}` : `Offrir : ${c.cadeau.quoi}`, inactif: !b && !!c.cadeau.refus, faire: puis(() => { if (b) f.offrirBijou(b); else f.offrir(); }) },
       ...(c.renvoyable ? [{ nom: 'Renvoyer', cle: 'renvoyer', image: icone('renvoyer'), dit: `Renvoyer les ${v.nom}`, ton: 'mal' as const, faire: puis(() => f.renvoyer()) }] : []),
     ];
-    return [rangees, gestes(boutons), phrase(c.cadeau.refus ?? `Offrir : ${c.cadeau.quoi}, à leur goût.`, c.cadeau.refus ? 'mal' : '')];
+    return [rangees, gestes(boutons), b ? phrase(`Offrir : ${b.nom}.`) : phrase(c.cadeau.refus ?? `Offrir : ${c.cadeau.quoi}, à leur goût.`, c.cadeau.refus ? 'mal' : ''), ...bijoux.dessiner(aOffrir, (x) => `Leur bonheur : +${x.bonheur}.`)];
   }
 
   // ───────────── Une maison laissée ─────────────
@@ -190,7 +194,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
     const d: Demandes = { bras: marche?.bras?.etape === 'demande' && marche.bras.famille === v.id ? marche.bras : null, emprunt: marche?.emprunt?.famille === v.id ? marche.emprunt.somme : 0 };
     const chef = gens(etat).find((g) => g.famille === v.id) ?? gens(etat).find((g) => v.fondateur && g.nom === v.fondateur);
     return {
-      cle: JSON.stringify([v.id, v.nom, v.etape, v.phrase, v.ames, v.reste, Math.round(v.bourse), v.chantier, v.terre, v.loyer, v.loyerDit, f.lireQuestion(), d, d.emprunt && Math.floor(pieces(etat)), c?.demande && Math.floor(joursDeNourriture(etat)), c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable, c.part, c.argent.dette], ouvert, ouvert && [pli, v.membres, c?.causes, c?.argent, c?.dernier], session.toits.has(v.maisonId ?? '')]),
+      cle: JSON.stringify([v.id, v.nom, v.etape, v.phrase, v.ames, v.reste, Math.round(v.bourse), v.chantier, v.terre, v.loyer, v.loyerDit, f.lireQuestion(), d, d.emprunt && Math.floor(pieces(etat)), c?.demande && Math.floor(joursDeNourriture(etat)), c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable, c.part, c.argent.dette], ouvert, ouvert && c && f.bijoux().map((x) => [x.ressource, x.libres]), ouvert && [pli, v.membres, c?.causes, c?.argent, c?.dernier], session.toits.has(v.maisonId ?? '')]),
       nom: `Les ${v.nom}`, sous: `${majuscule(v.metier)}, ${pluriel(v.ames, 'âme')}`, dit: `${v.phrase} ${v.loyerDit}`, details: ouvert,
       portrait: { cle: `${v.id}/${chef?.id ?? ''}`, dessiner: () => (chef ? portrait(peintre, `famille/${v.id}`, v.nom, chef.personne) : icone('moi')) },
       corps: () => (ouvert ? details(v) : venir ? visiteurs(v) : chezEux(v, d)),
@@ -201,7 +205,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
     element: carte.element,
     suivre(maintenant) {
       const id = f.carte?.id ?? '';
-      if (id !== montree) { montree = id; pli = null; carte.refaire(true); }
+      if (id !== montree) { montree = id; pli = null; bijoux.oublier(); carte.refaire(true); }
       carte.suivre(maintenant, !!f.carte && session.visite && !session.tiroir && !f.trace, lire);
     },
   };

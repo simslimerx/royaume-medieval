@@ -5,12 +5,15 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { postesPres } from '../../src/simulation/cuisine';
-import { BAINS, BEAUTE, BOIS_SEC, LITS, MANTEAU, SEL, TABLE, VEILLEE } from '../../src/simulation/donnees/roles';
+import { BAINS, BEAUTE, BOIS_SEC, LITS, SEL, TABLE, TAPIS, VEILLEE } from '../../src/simulation/donnees/roles';
+import { ESTIME_HABITS_MAX, HABITS, COIFFES, IDS_HABITS, IDS_PORTABLES, MANTEAU } from '../../src/simulation/donnees/habits';
+import { abriDeLHabit, boisDesHabits, abriDehors, estimeDesHabits, santeDeLHabit } from '../../src/simulation/habits';
 import { ouvrir } from '../../src/simulation/monde';
 import { perteDe } from '../../src/simulation/rangement';
-import { boisSec, etudeDe, estimeDesMeubles, matiereTriee, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sommeilDuLit } from '../../src/simulation/roles';
+import { boisSec, etudeDe, estimeDesMeubles, matiereTriee, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sommeilDuLit, tapisDe } from '../../src/simulation/roles';
 import { tracerPiece } from '../modele/outils';
 import { ficheDe } from '../../src/jeu/interface/fiches';
+import { lignesHabit } from '../../src/jeu/interface/vivres';
 import { reservePour } from '../../src/simulation/travaux';
 import { avec, brancher, ok, pret } from './joueur';
 import { verifierComptes } from './verifier';
@@ -55,7 +58,7 @@ describe('l’allumage', () => {
   it('une fois ; deux fois ne change rien ; relu, il est le même', () => {
     const e = maison([]);
     expect(ok(S.activerRoles(e)).etat).toBe(e);
-    const m = { ...e, simulation: { ...e.simulation!, roles: { depuis: 3, bains: { a: { pas: 5, sain: 1.5 } }, manteaux: { a: 99 }, veillee: { pas: 4, maisons: ['x'] } } } };
+    const m = { ...e, simulation: { ...e.simulation!, roles: { depuis: 3, bains: { a: { pas: 5, sain: 1.5 } }, manteaux: { a: 99 }, habits: { a: 'beaux_habits' as const }, veillee: { pas: 4, maisons: ['x'] } } } };
     const r = M.deserialiser(M.serialiser(m));
     expect(r.ok && r.etat.simulation!.roles).toEqual(m.simulation.roles);
   });
@@ -255,16 +258,185 @@ describe('dehors', () => {
 });
 
 describe('le manteau de fourrure', () => {
-  it('sur demande seulement : deux fourrures, un cinquième de froid en moins dehors', () => {
-    const e0 = maison([], { jour: 40, vivres: { pain: 30, bois: 30, fourrures: 3 } as Contenu });
+  it('cousu ailleurs, puis mis : un cinquième de froid en moins dehors ; il ne se fait plus en le mettant', () => {
+    const e0 = maison([], { jour: 40, vivres: { pain: 30, bois: 30, fourrures: 3, manteaux: 1 } as Contenu });
     const loin = changer(e0, { x: moi(e0).x, y: moi(e0).y + 14 });
-    expect(S.lireManteau(e0, moi(e0).id)).toMatchObject({ faisable: true, cout: 2 });
-    expect(S.lireManteau(maison([]), moi(e0).id)).toBeNull();
-    const e = ok(S.donnerManteau(loin, moi(loin).id)).etat;
-    expect(e.simulation!.bilan.utilise.fourrures).toBe(2);
+    const place = (e: EtatJeu, p: S.Place = 'manteau'): S.VuePlace => S.lirePlaces(e, moi(e).id)!.places.find((x) => x.place === p)!;
+    expect(place(e0)).toMatchObject({ nom: 'Manteau', offres: [{ objet: 'manteaux', nom: 'Un manteau de fourrure', la: 1, froid: MANTEAU.froid }] });
+    const fourrures = maison([], { vivres: { fourrures: 3 } as Contenu });
+    expect(place(fourrures).offres).toEqual([]);
+    expect(S.mettreSurLui(fourrures, moi(fourrures).id, 'manteaux')).toMatchObject({ ok: false, raison: expect.stringMatching(/pas de manteau de fourrure en réserve/) });
+    const e = ok(S.mettreSurLui(loin, moi(loin).id, 'manteaux')).etat;
+    expect([e.simulation!.bilan.utilise.fourrures, e.simulation!.bilan.utilise.manteaux]).toEqual([undefined, 1]);
     const gele = (x: EtatJeu): number => moi(S.avancer(besoins(x, { froid: 0.1 }), 5 / 60)).besoins.froid - 0.1;
     expect(gele(e) / gele(loin)).toBeCloseTo(1 - MANTEAU.froid, 5);
-    expect(S.donnerManteau(e, moi(e).id)).toMatchObject({ ok: false, raison: expect.stringMatching(/encore bon/) });
+    expect(S.mettreSurLui(e, moi(e).id, 'manteaux')).toMatchObject({ ok: false, raison: expect.stringMatching(/déjà/) });
+    const sans = ok(S.enlever(e, moi(e).id, 'manteau')).etat;
+    expect([place(e).porte?.objet, place(sans).porte, place(sans).offres[0]!.la, S.quantiteDe(sans, 'manteaux')]).toEqual(['manteaux', undefined, 1, 1]);
+    expect(S.enlever(sans, moi(e).id, 'manteau')).toMatchObject({ ok: false, raison: 'Il n’y a rien à enlever.' });
     verifierComptes(e);
+    verifierComptes(sans);
+  });
+  it('une ancienne partie : un manteau qui sert encore devient celui que l’on porte, un manteau usé disparaît ; une seule fois', () => {
+    const e = maison([]);
+    const qui = moi(e).id;
+    const { pas } = e.simulation!;
+    const avec = (fin: number): EtatJeu => ok(S.activerRoles({ ...e, simulation: { ...e.simulation!, roles: { depuis: 0, manteaux: { [qui]: fin, parti: fin } } } })).etat;
+    const bon = avec(pas + 1440);
+    expect(bon.simulation!.roles).toEqual({ depuis: 0, fourres: { [qui]: 'manteaux' } });
+    expect(abriDehors(ouvrir(bon), qui)).toBeCloseTo(MANTEAU.froid);
+    expect([bon.simulation!.bilan.depart.manteaux, bon.simulation!.bilan.utilise.manteaux]).toEqual([1, 1]);
+    expect(ok(S.activerRoles(bon)).etat).toBe(bon);
+    expect(avec(pas - 1).simulation!.roles).toEqual({ depuis: 0 });
+    verifierComptes(ok(S.enlever(bon, qui, 'manteau')).etat);
+  });
+});
+
+describe('les six places', () => {
+  it('une chose par place ; tout s’additionne, se relit et s’enlève ; et ce qui est porté n’est plus à vendre', () => {
+    const tout = Object.fromEntries(IDS_PORTABLES.map((o) => [o, 1])) as Contenu;
+    let e = maison([['coffre', 3, 0.6]], { jour: 40, vivres: { pain: 30, bois: 30, ...tout } as Contenu });
+    const qui = moi(e).id;
+    const nu = S.lirePlaces(e, qui)!;
+    expect(nu.places.map((p) => [p.nom, p.offres.length])).toEqual([['Tête', 6], ['Cou', 3], ['Habit', 7], ['Manteau', 1], ['Poignet', 4], ['Doigt', 4]]);
+    expect([nu.froid, nu.estime]).toEqual([0, 0]);
+    for (const o of ['capuchons', 'chaperons', 'beaux_habits', 'manteaux'] as const) e = ok(S.mettreSurLui(e, qui, o)).etat;
+    const v = S.lirePlaces(e, qui)!;
+    expect(v.places.flatMap((p) => p.porte?.objet ?? [])).toEqual(['chaperons', 'beaux_habits', 'manteaux']);
+    expect(v.froid).toBeCloseTo(1 - 0.96 * 0.9 * 0.8, 9);
+    expect(v.estime).toBe(HABITS.beaux_habits.estime);
+    // Le capuchon remplacé est de retour ; le reste n'est dans aucune réserve : rien à vendre, à offrir, ni à donner en dot.
+    expect(S.quantiteDe(e, 'capuchons')).toBe(1);
+    for (const o of ['chaperons', 'beaux_habits', 'manteaux'] as const) expect(S.quantiteDe(e, o), o).toBe(0);
+    const relu = M.deserialiser(M.serialiser(e));
+    expect(relu.ok && relu.etat.simulation!.roles).toEqual(e.simulation!.roles);
+    for (const p of ['tete', 'habit', 'manteau'] as const) e = ok(S.enlever(e, qui, p)).etat;
+    expect(S.lirePlaces(e, qui)).toEqual(nu);
+    expect(S.enlever(e, qui, 'cou')).toMatchObject({ ok: false });
+    verifierComptes(e);
+  });
+  it('la coiffe et le manteau comptent dehors, pas sous un toit', () => {
+    const e = maison([], { jour: 40, vivres: { pain: 30, bois: 30, capuchons: 1 } as Contenu });
+    const mis = ok(S.mettreSurLui(e, moi(e).id, 'capuchons')).etat;
+    expect(abriDehors(ouvrir(mis), moi(e).id)).toBeCloseTo(COIFFES.capuchons.froid, 9);
+    expect(abriDeLHabit(ouvrir(mis), moi(e).id)).toBe(0);
+  });
+});
+
+describe('les habits', () => {
+  const vivres = { pain: 30, bois: 30, ...Object.fromEntries(IDS_HABITS.map((h) => [h, 1])) } as Contenu;
+  const froid = (x: EtatJeu): number => moi(S.avancer(besoins(x, { froid: 0.1 }), 5 / 60)).besoins.froid - 0.1;
+  const dehors = (e: EtatJeu): EtatJeu => changer(e, { x: moi(e).x, y: moi(e).y + 14 });
+  it('ce qu’on enlève va là où il se range ; sans place, dans les bras ; et il reste entier', () => {
+    const ici = { pain: 30, bois: 30, beaux_habits: 1 } as Contenu;
+    const [avec, sans] = [maison([['coffre', 3, 0.6]], { vivres: ici }), maison([], { vivres: ici })];
+    const ote = (e: EtatJeu): ReturnType<typeof S.enlever> => S.enlever(ok(S.mettreSurLui(e, moi(e).id, 'beaux_habits')).etat, moi(e).id, 'habit');
+    const range = ok(ote(avec));
+    const coffre = range.etat.simulation!.stocks.find((x) => x.objetId === id(avec, 'coffre'))!;
+    expect([coffre.contenu.beaux_habits, moi(range.etat).porte]).toEqual([1, {}]);
+    expect(range.avis).toBe('Tu enlèves un habit de bourgeois. C’est retourné en réserve.');
+    const bras = ok(ote(sans));
+    expect(moi(bras.etat).porte).toEqual({ beaux_habits: 1 });
+    expect(bras.avis).toMatch(/dans tes bras/);
+    for (const e of [range.etat, bras.etat]) { verifierComptes(e); expect(e.simulation!.roles!.habits).toEqual({}); }
+    // Un jour plus tard, rien ne s'est perdu.
+    const demain = S.avancer(bras.etat, 24);
+    verifierComptes(demain);
+    expect(S.quantiteDe(demain, 'beaux_habits')).toBe(1);
+  });
+  it('chacun arrête sa part du froid, dehors, et s’ajoute au manteau', () => {
+    const nu = dehors(maison([], { jour: 40, vivres: { ...vivres, manteaux: 1 } }));
+    for (const h of IDS_HABITS) expect(froid(ok(S.mettreSurLui(nu, moi(nu).id, h)).etat) / froid(nu), h).toBeCloseTo(1 - HABITS[h].froid, 5);
+    const deux = ok(S.mettreSurLui(ok(S.mettreSurLui(nu, moi(nu).id, 'habits_chauds')).etat, moi(nu).id, 'manteaux')).etat;
+    expect(froid(deux) / froid(nu)).toBeCloseTo((1 - HABITS.habits_chauds.froid) * (1 - MANTEAU.froid), 5);
+  });
+  it('en changer range celui d’avant, entier ; sans place, il reste dans les bras ; l’on ne donne pas ce que l’on n’a pas', () => {
+    const e0 = maison([], { vivres });
+    const id0 = moi(e0).id;
+    expect(S.lireHabits(e0, id0)).toEqual({ offres: IDS_HABITS.map((habit) => ({ habit, la: 1 })) });
+    const un = ok(S.mettreSurLui(e0, id0, 'vetements')).etat;
+    expect(un.simulation!.bilan.utilise.vetements).toBe(1);
+    const r = ok(S.mettreSurLui(un, id0, 'beaux_habits'));
+    expect(r.avis).toMatch(/^Tu portes maintenant un habit de bourgeois\. Ce qu’il y avait avant est /);
+    expect(S.quantiteDe(r.etat, 'vetements')).toBe(1);
+    expect(S.lireHabits(r.etat, id0)).toMatchObject({ porte: 'beaux_habits', offres: IDS_HABITS.filter((h) => h !== 'beaux_habits').map((habit) => ({ habit, la: 1 })) });
+    verifierComptes(r.etat);
+    expect(S.mettreSurLui(r.etat, id0, 'beaux_habits')).toMatchObject({ ok: false, raison: expect.stringMatching(/déjà/) });
+    expect(S.mettreSurLui(maison([]), id0, 'habits_chauds')).toMatchObject({ ok: false, raison: expect.stringMatching(/pas d’habit chaud en réserve/) });
+    // Il ne s'use pas : un an plus tard, il est toujours là, et se relit.
+    const plusTard = M.deserialiser(M.serialiser(S.avancer(r.etat, 48)));
+    expect(plusTard.ok && plusTard.etat.simulation!.roles!.habits).toEqual({ [id0]: 'beaux_habits' });
+  });
+  it('le feu brûle moins de bois, à proportion de ceux qui dorment là ; le rhume attend ; l’estime a un plafond', () => {
+    const e0 = maison([['lit_planches', 6, 2.5]], { jour: 40, vivres });
+    const au = changer(e0, { lit: id(e0, 'lit_planches') });
+    const chaud = ok(S.mettreSurLui(au, moi(au).id, 'habits_chauds')).etat;
+    const chez = au.maisons[0]!.id;
+    expect(boisDesHabits(ouvrir(au), chez)).toBe(0);
+    expect(boisDesHabits(ouvrir(chaud), chez)).toBeCloseTo(HABITS.habits_chauds.bois, 9);
+    const brule = (e: EtatJeu): number => S.avancer(e, 1).simulation!.bilan.brule.bois ?? 0;
+    expect(brule(au)).toBeGreaterThan(0);
+    expect(brule(chaud) / brule(au)).toBeCloseTo(1 - HABITS.habits_chauds.bois, 5);
+    expect([santeDeLHabit(ouvrir(au), moi(au).id), santeDeLHabit(ouvrir(chaud), moi(au).id)]).toEqual([1, HABITS.habits_chauds.sain]);
+    // Un second, sans habit, qui dort là : la moitié.
+    const s = chaud.simulation!;
+    const deux = { ...chaud, simulation: { ...s, personnes: [...s.personnes, { ...moi(chaud), id: 'autre', statut: 'solde' as const }] } };
+    expect(boisDesHabits(ouvrir(deux), chez)).toBeCloseTo(HABITS.habits_chauds.bois / 2, 9);
+    const foule = Array.from({ length: 9 }, (_, i) => ({ ...moi(chaud), id: `p${i}`, statut: 'solde' as const }));
+    const beaux = { ...chaud, simulation: { ...s, personnes: foule, roles: { ...s.roles!, habits: Object.fromEntries(foule.map((p) => [p.id, 'beaux_habits' as const])) } } };
+    expect(estimeDesHabits(ouvrir(beaux))).toBe(ESTIME_HABITS_MAX);
+    expect(estimeDesHabits(ouvrir(chaud))).toBe(0);
+  });
+  it('la fiche le propose quand il y en a, et n’en dit rien sinon', () => {
+    expect(S.lireHabits(maison([]), moi(maison([])).id)).toBeNull();
+    const e = maison([], { vivres });
+    const [l] = lignesHabit(e, moi(e).id);
+    expect(l).toMatchObject({ id: 'habit:vetements', nom: 'Vêtements', bouton: 'Mettre', sorte: 'proposee', court: '1 en réserve' });
+    const r = ok(l!.ordre!(e) as ReturnType<typeof S.mettreSurLui>).etat;
+    expect(lignesHabit(r, moi(e).id).map((x) => [x.nom, x.sorte])).toEqual([['Vêtements', 'etat'], ...['Habit de paysan libre', 'Habit chaud', 'Habit de gens de métier', 'Habit de bourgeois', 'Habit de petite noblesse', 'Habit de haute noblesse'].map((n) => [n, 'proposee'])]);
+    expect(lignesHabit(maison([]), moi(e).id)).toEqual([]);
+  });
+});
+
+describe('les tapis', () => {
+  const lit: Pose = ['lit_planches', 6.8, 1.6];
+  const chez = (tapis: readonly Pose[], o: Options = {}): EtatJeu => { const e = maison([lit, ...tapis], { jour: 40, ...o }); return changer(e, { lit: id(e, 'lit_planches') }); };
+  const sorte = (e: EtatJeu) => tapisDe(ouvrir(e), e.maisons[0]!.id);
+  const [noue, grand]: Pose[] = [['tapis_noue', 4, 3.4], ['tapis_haute_laine', 4, 3.4]];
+  it('le plus beau de la maison compte seul ; une carpette ne chauffe rien ; sans les rôles, rien', () => {
+    expect(sorte(chez([]))).toBeUndefined();
+    expect(sorte(chez([['tapis', 4, 3.4]]))).toBe(TAPIS.tapis);
+    expect(sorte(chez([noue!, grand!, ['tapis', 4, 3]]))).toBe(TAPIS.tapis_haute_laine);
+    const petit = chez([['tapis', 4, 3.4]]);
+    expect(sorte({ ...petit, meubles: petit.meubles.map((f) => (f.type === 'tapis' ? { ...f, l: 1, h: 1 } : f)) })).toBeUndefined();
+    expect(sorte(chez([noue!], { roles: false }))).toBeUndefined();
+  });
+  it('du plus simple au plus riche, chacun fait mieux ; sa notice dit les nombres des règles', () => {
+    const l = Object.entries(TAPIS);
+    for (const k of ['bois', 'froid', 'entrain'] as const) expect(l.map(([, t]) => t[k])).toEqual([...l.map(([, t]) => t[k])].sort((a, b) => a - b));
+    for (const [type, t] of l) for (const x of [t.bois, t.froid, t.entrain]) expect(MEUBLES[type]!.utilite, type).toContain(`${String(Math.round(x * 1000) / 10).replace('.', ',')} %`.replace(' ', ' '));
+  });
+  it('le feu brûle moins de bois, et sans feu le froid mord moins', () => {
+    const [nu, avecTapis] = [chez([]), chez([grand!])];
+    const brule = (e: EtatJeu): number => S.avancer(e, 1).simulation!.bilan.brule.bois ?? 0;
+    expect(brule(nu)).toBeGreaterThan(0);
+    expect(brule(avecTapis) / brule(nu)).toBeCloseTo(1 - TAPIS.tapis_haute_laine.bois, 5);
+    const eteint = (e: EtatJeu): EtatJeu => besoins({ ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: { pain: s.genre === 'foyer' ? 0 : 5 } })) } }, { froid: 0.1 });
+    const pris = (e: EtatJeu): number => moi(S.avancer(eteint(e), 5 / 60)).besoins.froid - 0.1;
+    expect(pris(nu)).toBeGreaterThan(0);
+    expect(pris(avecTapis) / pris(nu)).toBeCloseTo(1 - TAPIS.tapis_haute_laine.froid, 5);
+  });
+  it('à la veillée, un peu d’entrain, sans que l’on parle de musique', () => {
+    const soir = (t: readonly Pose[]): EtatJeu => S.avancer(changer(besoins(chez(t, { heure: 18.5 }), { faim: 0 }), { moral: 0.5 }), 1);
+    const [nu, noueE] = [soir([]), soir([noue!])];
+    expect(moi(noueE).moral - moi(nu).moral).toBeCloseTo(TAPIS.tapis_noue.entrain, 5);
+    expect(noueE.simulation!.roles!.veillee).toBeUndefined();
+  });
+  it('on marche dessus, et l’on y pose une table', () => {
+    const e = chez([noue!, ['table_bois', 4, 3.4]]);
+    expect(e.meubles.filter((f) => f.type === 'tapis_noue' || f.type === 'table_bois')).toHaveLength(2);
+    const sur = chez([noue!]);
+    const g = S.allerA(changer(sur, { x: moi(sur).x, y: moi(sur).y + 1.4 }), { x: moi(sur).x, y: moi(sur).y - 0.6 });
+    expect(ok(g).atteint).toBe(true);
   });
 });

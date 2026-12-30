@@ -1,6 +1,7 @@
 import { MEUBLES } from '../donnees/meubles';
 import type { CapaciteReserve } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
+import { IDS_BIJOUX } from '../donnees/recettes';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { coutMarche, poseMonde, tailleMeuble } from '../modele';
@@ -186,7 +187,7 @@ const auSec = (c: Contenu): number => entrees(c).reduce((n, [r, q]) => n + (tien
 /** Place de ce sac : écrite sur lui depuis que les vivres du départ ont doublé ; une partie commencée avant garde le sien. */
 export const tailleDuSac = (s: Pick<Stock, 'place'>): number => s.place ?? SAC;
 /** Ce qui ne se coupe pas : un outil est entier ou n'est pas. */
-export const ENTIERES: ReadonlySet<IdRessource> = new Set<IdRessource>(['outils', 'meubles']);
+export const ENTIERES: ReadonlySet<IdRessource> = new Set<IdRessource>(['outils', 'meubles', 'livres', ...IDS_BIJOUX]);
 /** Cette quantité-là, sans rien couper de ce qui ne se coupe pas : on n'en range ni n'en porte jamais un morceau. */
 export const sansCouper = (r: IdRessource, q: number): number => (ENTIERES.has(r) ? Math.floor(q + 1e-6) : q);
 /** Place libre d'un stock pour une ressource (0 s'il ne la garde pas). */

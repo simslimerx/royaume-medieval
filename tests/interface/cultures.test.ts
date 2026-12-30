@@ -48,11 +48,11 @@ describe('Que semer ?', () => {
     const { roulette: r } = t.s;
     expect(r.titre).toBe('Que semer ?');
     const lignes = r.tous.filter((c) => c.ou === 'ligne' && !c.reste);
-    // Douze choix : quatre, puis « Le reste ».
+    // Treize choix : quatre, puis « Le reste ».
     expect(r.crans.filter((c) => c.ou === 'ligne').map((c) => c.id).at(-1)).toBe('+reste');
     expect(r.crans.filter((c) => c.ou === 'ligne')).toHaveLength(5);
-    // Les onze cultures, puis le pré à foin.
-    expect(lignes).toHaveLength(12);
+    // Les douze cultures, puis le pré à foin.
+    expect(lignes).toHaveLength(13);
     expect(lignes.at(-1)).toMatchObject({ id: 'semer-pre' });
     expect(lignes[0]).toMatchObject({ id: 'semer-raves', saisons: ['printemps', 'ete', 'automne'] });
     expect(lignes.find((c) => c.id === 'semer-ble')).toMatchObject({ pale: true, sorte: 'proposee', sous: expect.stringMatching(/à plusieurs$/i) });

@@ -570,8 +570,8 @@ describe('la liste des métiers', () => {
     expect(gris.find((x) => x.id === 'fauconnier')!.raison).toBe('attend le faucon, avec le château');
     for (const x of gris) expect([x.utile, x.gens], x.id).toEqual([false, []]);
     for (const x of NOUVEAUX) expect(v.metiers.find((y) => y.id === x)!.dit, x).toMatch(/^(Il|Elle) .*\.$/);
-    // Chaque métier que l'on peut avoir dit ce qu'il fait, sauf deux, qui n'ont pas encore d'ouvrage à eux ; un chiffre, seulement pour ceux qui changent un ouvrage.
-    for (const x of v.metiers) expect([!!x.dit, !!x.chiffre], x.id).toEqual([!x.grise && x.id !== 'pecheur' && x.id !== 'vigneron', NOUVEAUX.includes(x.id)]);
+    // Chaque métier que l'on peut avoir dit ce qu'il fait, sauf le pêcheur, qui n'a pas encore d'ouvrage à lui ; un chiffre, seulement pour ceux qui changent un ouvrage.
+    for (const x of v.metiers) expect([!!x.dit, !!x.chiffre], x.id).toEqual([!x.grise && x.id !== 'pecheur', NOUVEAUX.includes(x.id)]);
   });
   it('une partie allumée vit plusieurs jours sans rien perdre', () => {
     let e = avecAubin(donner(pret(ok(S.activerPeche(ok(S.activerOutils(ok(S.activerCultures(accueillantRiche())).etat)).etat)).etat), { bois: 30 }), 'cuisinier', { cuisinier: 1.05, paysan: 0.85 });

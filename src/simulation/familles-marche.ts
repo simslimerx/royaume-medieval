@@ -1,5 +1,7 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { D_ATELIER, MEUBLES, TROPHEES } from '../donnees/meubles';
+import { TAPIS } from './donnees/roles';
+import { VIN_FAMILLES } from './donnees/vin';
 import { METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { RECETTES_MEUBLES } from '../donnees/recettes';
@@ -32,6 +34,7 @@ import { finitionNeuve } from '../economie';
 import { maisonPourRanger, valeur as valeurMeuble } from './mobilier';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { type Regard, deplaire, malusDe, refusDeTenue, regardDeFamille, seVendAToi } from './tenue';
 import { estOffert } from './richesse';
 
 /**
@@ -101,12 +104,14 @@ const enPieces = (x: number): number => Math.max(1, Math.round(x));
 
 /** Le jour où cette famille fait ses courses. */
 export const jourDesCourses = (f: Pick<Famille, 'numero'>, jour: number): boolean => (jour + f.numero) % JOURS_VERSEMENT === JOUR_DES_COURSES;
+/** Ce qu'elle te paie à ton étal : un peu moins que ton prix, si ton habit n'est pas à son niveau. Elle ne refuse jamais d'y acheter. */
+const chezToi = (m: Monde, f: Famille, prix: number): number => prix * (1 - malusDe(m, regardDeFamille(m, f)));
 /** Chez qui elle prendrait cette chose : le moins cher, le joueur compris s'il en vend. Null : personne n'en a. */
 function moinsCher(m: Monde, f: Installee, r: IdRessource): { id: string; part: number } | null {
   const v = villageDe(m.sim.familles);
   const l = siens(m).filter((x) => x.id !== f.id && ARTISANS[x.metier]?.vend.includes(r) && disponible(m, x) >= coutRessource(r)).map((x) => ({ id: x.id, part: partDuPrix(m, x, r) }));
   const e = v.etal?.[r];
-  if (e && aVendre(m, r) >= 1) l.push({ id: ID_JOUEUR, part: e.prix });
+  if (e && aVendre(m, r) >= 1) l.push({ id: ID_JOUEUR, part: chezToi(m, f, e.prix) });
   return l.sort((a, b) => a.part - b.part || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 /** Ce que le joueur a de cette chose au-delà de ce qu'il garde. */
@@ -114,9 +119,14 @@ const aVendre = (m: Pick<Monde, 'sim'>, r: IdRessource): number => Math.floor(en
 const enReserve = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** Ce qu'elle peut vendre sans avoir faim, au prix des choses. */
 const disponible = (m: Pick<Monde, 'sim'>, f: Installee): number => Math.max(0, f.compte.grenier + f.compte.cote - GARDE_VENTE * (nourritureDe(f, m.sim.pas) + besoinsDe(f)));
+/** Ce qu'une personne de cette famille voudrait de vin en un an, en pièces : plus la maison est riche, plus on en boit. 0 tant que le pays ne s'est pas mis au vin. */
+const vinVoulu = (m: Pick<Monde, 'sim' | 'etat'>, f: Installee): number => (m.sim.vin && f.maison ? (VIN_FAMILLES.courses.filter(([des]) => degreDe(valeurMaison(m.etat, f)) >= des).at(-1)?.[1] ?? 0) : 0);
+/** Ce qui s'achète et se vend au village : les courses de toujours, et le vin là où l'on en boit. */
+const seVendIci = (m: Pick<Monde, 'sim'>, r: IdRessource): boolean => COURSES[r] !== undefined || (r === 'vin' && !!m.sim.vin);
+const choses = (m: Pick<Monde, 'sim'>): IdRessource[] => [...(Object.keys(COURSES) as IdRessource[]), ...(m.sim.vin ? ['vin' as const] : [])];
 /** Ce qu'elle voudrait acheter aujourd'hui : six jours de courses, et ce qui n'avait pas fait une unité la fois d'avant. */
-function voulu(m: Pick<Monde, 'sim'>, f: Installee): [IdRessource, number][] {
-  return (Object.entries(COURSES) as [IdRessource, number][]).filter(([r]) => !ARTISANS[f.metier]?.vend.includes(r))
+function voulu(m: Pick<Monde, 'sim' | 'etat'>, f: Installee): [IdRessource, number][] {
+  return [...(Object.entries(COURSES) as [IdRessource, number][]), ...((n) => (n > 0 ? [['vin', n] as [IdRessource, number]] : []))(vinVoulu(m, f))].filter(([r]) => !ARTISANS[f.metier]?.vend.includes(r))
     .map(([r, parAn]) => [r, (f.compte.envies?.[r] ?? 0) + ((parAn * tousDe(f, m.sim.pas) * JOURS_VERSEMENT) / JOURS_ANNEE) * (f.caractere === 'bon_vivant' && (r === 'biere' || r === 'pain') ? GOURMAND : 1) * entre(f.bourse / LARGESSE.des, 1, LARGESSE.max)]);
 }
 /** Où elle ira faire ses courses aujourd'hui : la porte de celui qui a ce qu'elle veut le plus, ou la maison du joueur. Null : elle reste chez elle. */
@@ -149,7 +159,7 @@ function faireLesCourses(m: Monde, id: string): void {
     if (!chez) {
       // Le boutiquier fait venir ce que personne ne fait ici.
       const pris = chezLeBoutiquier(m, id, r, Math.floor(valeur / prix + 1e-6));
-      if (pris) envies[r] = valeur - pris * prix;
+      if (pris) { envies[r] = valeur - pris * prix; if (r === 'vin') bouger(m, id, { compte: { vin: m.sim.pas } }); }
       continue;
     }
     const bourse = relire(m, id).bourse - GARDE_PIECES;
@@ -159,6 +169,7 @@ function faireLesCourses(m: Monde, id: string): void {
     if (n <= 0) continue;
     const pieces = enPieces(n * prix * chez.part);
     envies[r] = valeur - n * prix;
+    if (r === 'vin') bouger(m, id, { compte: { vin: m.sim.pas } });
     if (chez.id === ID_JOUEUR) {
       sortirDuJoueur(m, r, n);
       m.sim.pieces += pieces;
@@ -202,7 +213,7 @@ function acheterAManger(m: Monde, id: string): void {
   const [r, prix] = ['ble' as const, coutRessource('ble')];
   let reste = Math.ceil((jour * ACHETER_A_MANGER.jusqua - f.compte.grenier - f.compte.cote) / prix);
   const e = villageDe(m.sim.familles).etal?.[r];
-  const chez = [...siens(m).filter((x) => x.id !== id && x.metier === 'paysan').map((x) => ({ id: x.id, part: partDuPrix(m, x, r) })), ...(e ? [{ id: ID_JOUEUR, part: e.prix }] : [])].filter((x) => x.part <= ACHETER_A_MANGER.dehors).sort((a, b) => a.part - b.part);
+  const chez = [...siens(m).filter((x) => x.id !== id && x.metier === 'paysan').map((x) => ({ id: x.id, part: partDuPrix(m, x, r) })), ...(e ? [{ id: ID_JOUEUR, part: chezToi(m, relire(m, id), e.prix) }] : [])].filter((x) => x.part <= ACHETER_A_MANGER.dehors).sort((a, b) => a.part - b.part);
   for (const x of [...chez, { id: '', part: ACHETER_A_MANGER.dehors }]) {
     const la = x.id === ID_JOUEUR ? aVendre(m, r) : x.id ? Math.floor(disponible(m, relire(m, x.id)) / prix + 1e-6) : Infinity;
     let n = Math.min(reste, la);
@@ -454,8 +465,8 @@ function maitreDe(m: Monde, type: string): { f: Installee; prix: number; vaut: n
   // Un trophée se rapporte de la chasse : personne ne le fabrique.
   if (!r || !MEUBLES[type] || TROPHEES.has(type) || D_ATELIER.has(type)) return null;
   const vaut = Math.round(valeurMeuble({ type, finition: finitionNeuve(type) }));
-  const l = siens(m).filter((f) => f.metier === r.metier || (f.metier === 'charpentier' && r.metier === 'menuisier')).map((f) => ({ f, vaut, prix: enPieces(vaut * partDuPrix(m, f, ARTISANS[f.metier]!.vend[0]!)) }));
-  return l.sort((a, b) => a.prix - b.prix)[0] ?? null;
+  const l = siens(m).filter((f) => f.metier === r.metier || (f.metier === 'charpentier' && r.metier === 'menuisier')).map((f) => ({ f, vaut, prix: enPieces(vaut * partDuPrix(m, f, ARTISANS[f.metier]!.vend[0]!) * (1 + malusDe(m, regardDeFamille(m, f)))), refus: Number(refusDeTenue(m, regardDeFamille(m, f)) !== null) }));
+  return l.sort((a, b) => a.refus - b.refus || a.prix - b.prix)[0] ?? null;
 }
 const joursPourLui = (m: Pick<Monde, 'sim'>, f: Installee, vaut: number): number => {
   const devant = (villageDe(m.sim.familles).commandes ?? []).filter((c) => c.famille === f.id).length;
@@ -464,6 +475,8 @@ const joursPourLui = (m: Pick<Monde, 'sim'>, f: Installee, vaut: number): number
 function refusCommande(m: Monde, type: string): string | null {
   const x = maitreDe(m, type);
   if (!x) return 'Personne au village ne sait le faire.';
+  const tenue = refusDeTenue(m, regardDeFamille(m, x.f));
+  if (tenue) return tenue;
   if (!m.sim.ranges) return 'Tu ne peux pas encore ranger de meuble.';
   if ((villageDe(m.sim.familles).commandes ?? []).filter((c) => c.famille === x.f.id).length >= COMMANDE.max) return `Les ${x.f.nom} ont déjà trop d’ouvrage : attends qu’ils aient fini.`;
   if (disponible(m, x.f) < x.vaut) return `C’est un trop gros ouvrage pour les ${x.f.nom} en ce moment.`;
@@ -479,6 +492,7 @@ export const commanderMeuble = (recu: EtatJeu, type: string): ResultatTache =>
     const { f, prix, vaut } = maitreDe(m, type)!;
     const jours = joursPourLui(m, f, vaut);
     m.sim.pieces -= prix;
+    deplaire(m, regardDeFamille(m, f));
     const id = nouvelId(m, 'commande');
     bouger(m, f.id, { bourse: prix, grenier: -vaut, an: { gagne: prix }, compte: { commande: m.sim.pas } });
     inscrire(m, { vendu: vaut, piecesRecues: prix });
@@ -488,19 +502,25 @@ export const commanderMeuble = (recu: EtatJeu, type: string): ResultatTache =>
 
 // ───────────── Acheter chez elles, vendre chez soi ─────────────
 
-const chezLe = (m: Monde, f: Installee, r: IdRessource): { quantite: number; part: number } => ({ quantite: Math.floor(disponible(m, f) / coutRessource(r) + 1e-6), part: partDuPrix(m, f, r) });
+const chezLe = (m: Monde, f: Installee, r: IdRessource): { quantite: number; part: number } => ({ quantite: Math.floor(disponible(m, f) / coutRessource(r) + 1e-6), part: partDuPrix(m, f, r) * (1 + malusDe(m, regardDeFamille(m, f))) });
 /** « Chez le boutiquier » : ce que personne ne fait au village, dans les offres et les commandes. */
 export const BOUTIQUE = 'boutique';
 /** Le sien fait venir les choses au prix coûtant. */
 const partBoutique = (b: Famille | 'toi'): number => METIERS_VILLAGE.boutiquier.prix - (b === 'toi' ? (METIERS_VILLAGE.boutiquier.prix - 1) * METIERS_VILLAGE.boutiquier.marge : 0);
+/** Le sien ne regarde pas ton habit. */
+const regardBoutique = (m: Monde, b: Famille | 'toi'): Regard | null => { if (b === 'toi') return null; const { plusieurs: _plusieurs, ...r } = regardDeFamille(m, b); return { ...r, nom: 'Le boutiquier' }; };
 const faitIci = (m: Pick<Monde, 'sim'>, r: IdRessource): boolean => siens(m).some((f) => ARTISANS[f.metier]?.vend.includes(r) && disponible(m, f) >= coutRessource(r));
 function acheterALaBoutique(m: Monde, r: IdRessource, n: number): { raison: string } | { avis: string } {
   const b = metierAuVillage(m, 'boutiquier');
-  if (!b || COURSES[r] === undefined || faitIci(m, r)) return { raison: 'Le boutiquier n’en a pas.' };
+  if (!b || !seVendIci(m, r) || faitIci(m, r)) return { raison: 'Le boutiquier n’en a pas.' };
   if (!Number.isInteger(n) || n < 1 || n > METIERS_VILLAGE.boutiquier.stock) return { raison: `Il n’en a que ${METIERS_VILLAGE.boutiquier.stock} à la fois.` };
-  const pieces = enPieces(n * coutRessource(r) * partBoutique(b));
+  const regard = regardBoutique(m, b);
+  const tenue = seVendAToi(r) ? null : refusDeTenue(m, regard);
+  if (tenue) return { raison: tenue };
+  const pieces = enPieces(n * coutRessource(r) * partBoutique(b) * (1 + malusDe(m, regard)));
   if (m.sim.pieces < pieces) return { raison: `Il te manque ${nombre(Math.ceil(pieces - m.sim.pieces))} pièces.` };
   m.sim.pieces -= pieces;
+  deplaire(m, regard);
   const marge = b === 'toi' ? 0 : Math.min(pieces, Math.round(n * coutRessource(r) * (METIERS_VILLAGE.boutiquier.prix - 1) * METIERS_VILLAGE.boutiquier.marge));
   if (marge && b !== 'toi') { bouger(m, b.id, { bourse: marge, an: { gagne: marge }, compte: { commande: m.sim.pas } }); inscrire(m, { piecesRecues: marge }); }
   inscrire(m, { piecesParties: pieces - marge });
@@ -517,11 +537,15 @@ export const acheterAuVillage = (recu: EtatJeu, id: string, r: IdRessource, n: n
     const f = trouver(m, id);
     if (!f || !vitIci(f) || !ARTISANS[f.metier]?.vend.includes(r)) return { raison: 'Ils ne vendent pas cela.' };
     if (!Number.isInteger(n) || n < 1) return { raison: 'Choisis combien tu en veux.' };
+    const regard = regardDeFamille(m, f);
+    const tenue = seVendAToi(r) ? null : refusDeTenue(m, regard);
+    if (tenue) return { raison: tenue };
     const x = chezLe(m, f, r);
     if (n > x.quantite) return { raison: x.quantite ? `Ils n’en ont que ${x.quantite} à vendre.` : 'Ils n’en ont plus à vendre.' };
     const pieces = enPieces(n * coutRessource(r) * x.part);
     if (m.sim.pieces < pieces) return { raison: `Il te manque ${nombre(Math.ceil(pieces - m.sim.pieces))} pièces.` };
     m.sim.pieces -= pieces;
+    deplaire(m, regard);
     bouger(m, id, { bourse: pieces, grenier: -n * coutRessource(r), an: { gagne: pieces }, compte: { commande: m.sim.pas } });
     inscrire(m, { vendu: n * coutRessource(r), piecesRecues: pieces });
     const ou = f.chemins?.['chezToi']?.at(-1) ?? m.sim.personnes.find((p) => p.id === ID_JOUEUR) ?? f.sortie;
@@ -533,7 +557,7 @@ export const acheterAuVillage = (recu: EtatJeu, id: string, r: IdRessource, n: n
 export const reglerEtal = (recu: EtatJeu, r: IdRessource, choix: { prix: number; garde: number } | null): ResultatTache =>
   commander(recu, (m) => {
     if (!m.sim.familles) return { raison: 'Les familles ne viennent pas encore ici.' };
-    if (COURSES[r] === undefined) return { raison: 'Les familles n’achètent pas cela.' };
+    if (!seVendIci(m, r)) return { raison: 'Les familles n’achètent pas cela.' };
     const { [r]: avant, ...autres } = villageDe(m.sim.familles).etal ?? {};
     if (!choix) { ecrireVillage(m, { etal: autres }); return { avis: 'Tu n’en vends plus aux familles.' }; }
     if (!Number.isFinite(choix.prix) || !Number.isFinite(choix.garde)) return { raison: 'Ce prix ne se lit pas.' };
@@ -668,15 +692,15 @@ export const lireAuVillage = parEtat((recu: EtatJeu): VueVillageMarche | null =>
     return { famille: f.id, nom: f.nom, metier: fiche.nom, ressource: r, prix: coutRessource(r) * x.part, part: x.part, dit: direPrix(x.part), quantite: x.quantite, ou: f.chemins?.['entree']?.[0] ?? f.sortie };
   })).sort((a, b) => RESSOURCES[a.ressource].nom.localeCompare(RESSOURCES[b.ressource].nom, 'fr') || a.prix - b.prix);
   const b0 = metierAuVillage(m, 'boutiquier');
-  if (b0) for (const r of Object.keys(COURSES) as IdRessource[]) if (!faitIci(m, r)) { const part = partBoutique(b0); offres.push({ famille: BOUTIQUE, nom: b0 === 'toi' ? 'ton boutiquier' : `les ${b0.nom}`, metier: 'boutiquier', ressource: r, prix: coutRessource(r) * part, part, dit: 'venu du dehors', quantite: METIERS_VILLAGE.boutiquier.stock, ou: (b0 !== 'toi' && b0.chemins?.['entree']?.[0]) || l[0]?.sortie || { x: 0, y: 0 } }); }
-  const etal = (Object.keys(COURSES) as IdRessource[]).map((r): LigneEtal => {
+  if (b0) for (const r of choses(m)) if (!faitIci(m, r)) { const part = partBoutique(b0) * (1 + malusDe(m, regardBoutique(m, b0))); offres.push({ famille: BOUTIQUE, nom: b0 === 'toi' ? 'ton boutiquier' : `les ${b0.nom}`, metier: 'boutiquier', ressource: r, prix: coutRessource(r) * part, part, dit: 'venu du dehors', quantite: METIERS_VILLAGE.boutiquier.stock, ou: (b0 !== 'toi' && b0.chemins?.['entree']?.[0]) || l[0]?.sortie || { x: 0, y: 0 } }); }
+  const etal = choses(m).map((r): LigneEtal => {
     const e = v.etal?.[r];
     const voisins = offres.filter((o) => o.ressource === r && o.quantite > 0);
     const part = e?.prix ?? 1;
-    return { ressource: r, enReserve: Math.floor(enReserve(m, r) + 1e-6), part, prix: coutRessource(r) * part, garde: e?.garde ?? 0, actif: !!e, ...(voisins.length && { voisin: Math.min(...voisins.map((o) => o.prix)) }), vendu: e?.vendu ?? 0, recu: e?.recu ?? 0, parAn: Math.round(l.filter((f) => !ARTISANS[f.metier]?.vend.includes(r)).reduce((s, f) => s + COURSES[r]! * tousDe(f, m.sim.pas), 0) / coutRessource(r)) };
+    return { ressource: r, enReserve: Math.floor(enReserve(m, r) + 1e-6), part, prix: coutRessource(r) * part, garde: e?.garde ?? 0, actif: !!e, ...(voisins.length && { voisin: Math.min(...voisins.map((o) => o.prix)) }), vendu: e?.vendu ?? 0, recu: e?.recu ?? 0, parAn: Math.round(l.filter((f) => !ARTISANS[f.metier]?.vend.includes(r)).reduce((s, f) => s + (COURSES[r] ?? vinVoulu(m, f)) * tousDe(f, m.sim.pas), 0) / coutRessource(r)) };
   }).filter((x) => x.enReserve > 0 || x.actif);
   const mains = l.some((f) => COMMANDE.mains.includes(f.metier));
-  const meubles = !mains ? [] : Object.values(MEUBLES).filter((x) => x.categorie !== 'cuisson' && x.id !== 'tapis' && x.id !== 'chat' && x.id !== 'chien' && estOffert(recu, `meuble/${x.id}`).permis).flatMap((x): OffreMeuble[] => {
+  const meubles = !mains ? [] : Object.values(MEUBLES).filter((x) => x.categorie !== 'cuisson' && !Object.hasOwn(TAPIS, x.id) && x.id !== 'chat' && x.id !== 'chien' && estOffert(recu, `meuble/${x.id}`).permis).flatMap((x): OffreMeuble[] => {
     const o = maitreDe(m, x.id);
     if (!o || o.vaut < COMMANDE.min) return [];
     const raison = refusCommande(m, x.id);

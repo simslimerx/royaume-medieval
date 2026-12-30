@@ -8036,7 +8036,8 @@ async function cartesGens() {
         if (Math.abs(r.width - 264) > 1) l.push(`large de ${r.width}`);
         for (const e of c.querySelectorAll('*')) {
           const b = e.getBoundingClientRect();
-          if (b.width && (b.right > r.right + 0.5 || b.left < r.left - 0.5)) l.push(`${e.className || e.tagName} « ${e.textContent.slice(0, 30)} » sort de la carte`);
+          // La rangée des bijoux glisse : ce qui en dépasse est caché, et c'est voulu.
+          if (b.width && !e.closest('.bijoux-gens > *') && (b.right > r.right + 0.5 || b.left < r.left - 0.5)) l.push(`${e.className || e.tagName} « ${e.textContent.slice(0, 30)} » sort de la carte`);
           const p = e.parentElement.closest('button, .cases-gens > div, .encadre-gens');
           if (p && c.contains(p) && !(e instanceof SVGElement) && b.width) { const z = p.getBoundingClientRect(); if (b.right > z.right + 0.5 || b.left < z.left - 0.5 || b.bottom > z.bottom + 0.5) l.push(`« ${e.textContent} » sort de sa case`); }
           if (e.tagName === 'BUTTON' && !e.matches('.fermer-voix') && b.width && (b.width < 43.5 || b.height < 43.5)) l.push(`bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${Math.round(b.width)} × ${Math.round(b.height)}`);
@@ -8107,6 +8108,22 @@ async function cartesGens() {
   await regler({ bonheur: 86, toit: 0 });
   await toucher('infos');
   for (const pli of ['famille', 'bonheur', 'argent', 'gouts']) { await toucher(`pli/${pli}`); await tenir(`i-${pli}`); }
+  // « Ou un bijou » : tous les bijoux du jeu, la rangée glisse dans la carte ; un marqué, son effet, puis « Oui ».
+  const parer = (liste) => o.lire((l) => { const { partie } = window.jeu.session; const e = partie.etat; const [s] = e.simulation.stocks.filter((x) => x.genre !== 'foyer'); partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x) => (x === s ? { ...x, contenu: { ...x.contenu, ...Object.fromEntries(l.map((r) => [r, 1])) } } : x)) } }); }, liste);
+  const BIJOUX = ['bijoux_anneau_cuivre', 'bijoux_bracelet_cuivre', 'bijoux_argent', 'bijoux_bracelet_argent', 'bijoux_anneau_or', 'bijoux', 'bijoux_emeraude', 'bijoux_diamant', 'bijoux_couronne'];
+  await parer(BIJOUX);
+  await toucher('pli/gouts');
+  await o.attendre(700);
+  verifier(/Ou un bijou/.test(await texte()), `la rangée des bijoux (${await texte()})`);
+  verifier(await o.lire(() => { const r = document.querySelector('.carte-famille .bijoux-gens'); r.scrollLeft = 40; return r.scrollWidth > r.clientWidth && r.scrollLeft === 40; }), 'la rangée glisse');
+  await toucher('bijou/bijoux_argent');
+  verifier(await o.lire(() => document.querySelector('.carte-famille .bijoux-gens').scrollLeft === 40), 'elle garde sa place quand on touche');
+  await tenir('bijou');
+  await toucher('bijou/bijoux_couronne');
+  await toucher('offrir');
+  verifier(/Offrir une couronne à l’émeraude \? Elle vaut 960 pièces/.test(await texte()), `« Oui » d’abord (${await texte()})`);
+  await tenir('bijou-oui');
+  await toucher('question/non');
   // Téléphone couché, la question se pose sous la longue liste : elle se voit sans chercher.
   await o.page.setViewportSize(TAILLES[2][1]);
   await o.attendre(300);
@@ -8176,6 +8193,13 @@ async function cartesGens() {
   // Une case pâle ouverte, avec le cadeau : les deux lignes tiennent.
   await toucher('demander');
   await tenir('rencontre-pourquoi', '.carte-rencontre');
+  await toucher('demander');
+  await o.lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const [s] = e.simulation.stocks.filter((x) => x.genre !== 'foyer'); partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x) => (x === s ? { ...x, contenu: { ...x.contenu, bijoux_argent: 1, bijoux: 1, bijoux_emeraude: 1, bijoux_diamant: 1, bijoux_couronne: 1 } } : x)) } }); });
+  await o.attendre(700);
+  await toucher('bijou/bijoux_argent');
+  await tenir('rencontre-bijou', '.carte-rencontre');
+  // Sans bijou, la suite se lit comme avant.
+  await o.lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x) => ({ ...x, contenu: Object.fromEntries(Object.entries(x.contenu).filter(([r]) => !r.startsWith('bijoux'))) })) } }); });
   await rencontre(74);
   await o.attendre(700);
   await tenir('rencontre-sure', '.carte-rencontre');

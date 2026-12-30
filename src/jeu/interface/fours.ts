@@ -119,7 +119,7 @@ export function ficheFour(etat: EtatJeu, id: string): Fiche | null {
   if (!q) {
     // Impossibles toutes pour la même raison : elle se dit une fois.
     const raison = f.offres.every((o) => !o.possible && o.raison === f.offres[0]!.raison) ? f.offres[0]?.raison : undefined;
-    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }, ...(f.attend ? [{ texte: f.attend, ton: 'manque' as const }] : [])], lignes: [...f.offres.map((o) => ligneOffre(etat, f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : f.attend ? { note: f.attend } : pause) };
+    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }, ...(f.attend ? [{ texte: f.attend, ton: 'manque' as const }] : []), ...(f.conseil && !raison ? [{ texte: f.conseil }] : [])], lignes: [...f.offres.map((o) => ligneOffre(etat, f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : f.attend ? { note: f.attend } : pause) };
   }
   const { mots } = f;
   const ou = mots ? (q.etape === 'cuire' && q.heures ? `${mots.attente}, encore ${heures(Math.max(1, q.heures))}` : q.etape === 'cuire' ? mots.attente! : q.etape === 'prete' ? 'C’est prêt' : q.matieres.every((m) => m.dedans >= m.voulu - 1e-6) ? 'On y travaille' : 'On y porte ce qu’il faut') : q.etape === 'cuire' && q.heures ? `au feu, encore ${heures(Math.max(1, q.heures))}` : ETAPES[q.etape];

@@ -1,5 +1,7 @@
 import { direCout, fautDemander } from './demander';
 import type { QuestionCarte } from './questionCarte';
+import { bijouADemander, questionBijou } from './rangeeBijoux';
+import { type IdBijou, type VueBijou, lireBijoux } from './lectures';
 import type { Vec } from '../../rendu/contrat';
 import { contient, versMonde } from '../../modele/geometrie';
 import { pieceSous } from '../../modele';
@@ -26,7 +28,9 @@ export class Familles {
   /** La petite carte ouverte ; `details` : ses membres, son caractère, ses goûts. */
   carte: { id: string; details: boolean } | null = null;
   /** La question posée dans la petite carte, avant « Oui ». */
-  private question: 'racheter' | 'renvoyer' | 'refuser' | null = null;
+  private question: 'racheter' | 'renvoyer' | 'refuser' | 'bijou' | null = null;
+  /** Celui que l'on veut offrir, tant que la question est posée. */
+  private bijou: IdBijou | null = null;
   trace: TraceParcelle | null = null;
   /** Le membre que la caméra suit. */
   suivi: string | null = null;
@@ -103,6 +107,17 @@ export class Familles {
   donnerVivres(): void { this.faire(donnerVivres); }
   /** Ce qu'ils aiment ; et les renvoyer, une fois la question posée. */
   offrir(): void { this.faire(offrirCadeau); }
+  /** Les bijoux que l'on peut leur offrir maintenant : en réserve, ni portés ni en gage ; aucun tant que le dernier cadeau est frais. */
+  bijoux(): readonly VueBijou[] {
+    const { carte } = this;
+    const l = carte ? lireBijoux(this.etat).filter((b) => b.libres > 0) : [];
+    return l.length && offrirCadeau(this.etat, carte!.id, l[0]!.ressource).ok ? l : [];
+  }
+  /** Offrir celui-là ; dès cent pièces, une question d'abord. */
+  offrirBijou(b: VueBijou): void {
+    if (bijouADemander(b)) [this.question, this.bijou] = ['bijou', b.ressource];
+    else this.faire((e, id) => offrirCadeau(e, id, b.ressource));
+  }
   renvoyer(): void { this.question = this.question === 'renvoyer' ? null : 'renvoyer'; }
   /** Ce que demande la carte en ce moment : les mots de la page Voisins. */
   lireQuestion(): QuestionCarte | null {
@@ -113,6 +128,10 @@ export class Familles {
     if (this.question === 'refuser') {
       const f = this.lire();
       return f && (f.etape === 'arrive' || f.etape === 'attend') ? { titre: `Refuser les ${f.nom} ?`, texte: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt' } : null;
+    }
+    if (this.question === 'bijou') {
+      const b = this.bijoux().find((x) => x.ressource === this.bijou);
+      return b ? questionBijou(b) : null;
     }
     const f = this.question && this.carte?.details ? this.lire() : null;
     return f?.compte?.renvoyable ? { titre: 'Renvoyer cette famille ?', texte: 'Ton estime baissera beaucoup', dit: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
@@ -125,6 +144,7 @@ export class Familles {
     if (!this.lireQuestion()) return;
     this.question = null;
     if (question === 'renvoyer') this.faire(renvoyerFamille);
+    else if (question === 'bijou') this.faire((e, id) => offrirCadeau(e, id, this.bijou!));
     else if (this.faire(question === 'refuser' ? refuserFamille : racheterMaison)) this.fermer();
   }
   /** Ils demandent un ouvrier : le leur prêter quelques jours, ou non. */

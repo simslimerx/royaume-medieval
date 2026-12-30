@@ -90,6 +90,8 @@ export const repasDe = sure('repasDe', S.repasDe, null);
 export const secheresse = sure('secheresse', S.secheresse, null);
 export const reserves = sure('reserves', S.reserves, []);
 export const lireSel = sure('lireSel', S.lireSel, null);
+export const lireRang = sure('lireRang', S.lireRang, null);
+export const direLeVin = sure('direLeVin', S.direLeVin, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);
 export const seGate = sure('seGate', S.seGate, []);
 export const fournee = sure('fournee', S.fournee, null);
@@ -159,6 +161,7 @@ export const reglerRangementAuto = sure('reglerRangementAuto', S.reglerRangement
 export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
 export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);
 export const nommerIntendant = sure('nommerIntendant', S.nommerIntendant, REFUS);
+export const conclureMarche = sure('conclureMarche', S.conclureMarche, REFUS);
 export const echanger = sure('echanger', S.echanger, REFUS);
 export const acheterTerrain = sure('acheterTerrain', S.acheterTerrain, REFUS);
 export const activerPeche = sure('activerPeche', S.activerPeche, REFUS);
@@ -198,6 +201,7 @@ export const nommerCuisinier = sure('nommerCuisinier', S.nommerCuisinier, REFUS)
 // Les niveaux et les rangs, pour la page Royaume.
 export const detaillerAvoir = sure('detaillerAvoir', S.detaillerAvoir, null);
 export const avoirDe = sure('avoirDe', S.avoirDe, { total: 0, familles: { maisons: 0, meubles: 0, terres: 0, betes: 0, reserves: 0, pieces: 0 }, use: { toits: 0, outils: 0, clotures: 0 } });
+export const dispenserDesLivres = sure('dispenserDesLivres', S.dispenserDesLivres, REFUS);
 export const accepterRang = sure('accepterRang', S.accepterRang, REFUS);
 export const refuserRang = sure('refuserRang', S.refuserRang, REFUS);
 export const lancerFete = sure('lancerFete', S.lancerFete, REFUS);
@@ -278,6 +282,7 @@ export const reglerImpots = sure('reglerImpots', S.reglerImpots, REFUS);
 export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
 export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
 export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
+export { type IdBijou, type VueBijou, lireBijoux } from '../../simulation';
 export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
 /** La roue du moulin se tourne vers l'eau. */
 export const versLEau = sure('versLEau', S.versLEau, null);

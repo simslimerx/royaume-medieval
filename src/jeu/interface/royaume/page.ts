@@ -29,7 +29,7 @@ import { creerBetes } from './betes';
 import { type EntreeBulle, creerBulle } from './bulle';
 import { creerNomDePage, creerStandard, dire as direCourt } from './standard';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
-import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
+import { MARCHAND_DESSINE, imageDe, imageMeuble, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
 import { creerEntrepots } from './entrepots';
 import type { Commande, Destination, Outils, Rubrique, SujetGens, Zoner } from './outils';
@@ -276,6 +276,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       return r;
     },
     voir(cle, quoi, ou) { lieux.set(cle, ou); return voir(cle, quoi); },
+    dessinMeuble(ou, x) { const cle = `${ou}/${x.type}/${x.modele}/${x.finition}`; const c = images.get(cle) ?? imageMeuble(peintre, x.type, x.modele, x.finition); if (c) images.set(cle, c); return c; },
     dessinGens: (ou, p) => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne)),
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };

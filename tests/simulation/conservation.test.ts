@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { IDS_BIJOUX } from '../../src/donnees/recettes';
+import { estBijou } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -9,6 +11,7 @@ import { unVillage } from '../../src/jeu/banc/village';
 import * as M from '../../src/modele';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
+import { IDS_HABITS, IDS_PORTABLES } from '../../src/simulation/donnees/habits';
 import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { IDS_OUTILS, QUALITES } from '../../src/simulation/donnees/outils';
 import { fermer, ouvrir } from '../../src/simulation/monde';
@@ -161,6 +164,44 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(bilan(e, 'recolte', 'ble') + bilan(e, 'recolte', 'legumes')).toBeGreaterThan(0);
   });
 
+  it.each([1, 2, 3, 4])('le vin : la vendange, le pressoir, le tonneau, la table et la fête (graine %i)', (graine) => {
+    const a = creerAlea(800 + graine);
+    // Aux premiers jours de l'automne, la vigne mûre ; du raisin et un vieux fond de vin sont déjà là, tombés des bras.
+    let e = donner(base(48 + 25), 'outils', 6, p(30, 36));
+    e = ok(M.poserExterieur(e, { type: 'pressoir', point: p(40, 14) })).etat;
+    const pressoir = e.exterieurs.at(-1)!.id;
+    e = ok(M.poserMeuble(e, { type: 'tonneau', point: p(5.2, 7.7), angle: 0 })).etat;
+    const tonneau = e.meubles.at(-1)!.id;
+    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [p(20, 24), p(36, 24)] })).etat;
+    e = batiTout(e);
+    (graine % 2 ? (['vigneron', 'transporteur'] as const) : (['paysan', 'transporteur'] as const)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    const rang = e.traces.at(-1)!.id;
+    e = loger(e);
+    e = epandre(epandre(e, 'raisin', 20, p(36, 18), 8), 'pain', 40, p(16, 16), 24);
+    e = garnir(e, tonneau, 'vin', 2);
+    e = avecSim(e, { vin: { depuis: 0, millesimes: [{ an: 0, quantite: 2, age: 3 }], verres: {} } });
+    let fetes = 0;
+    e = jouer(e, a, 'vin', graine, 14, (x, h) => {
+      const enCours = x.simulation!.fours?.fournees[0];
+      switch (h.entier(0, 6)) {
+        case 0: case 1: return enCours ? x : tenter(x, S.lancerFournee(x, { objetId: pressoir, recette: 'vin' }));
+        case 2: return enCours && h.chance(0.3) ? tenter(x, S.annulerFournee(x, enCours.id)) : x;
+        case 3: { const r = S.lancerFete(avecSim(x, { richesse: { ...x.simulation!.richesse!, fetes: [x.simulation!.richesse!.niveau] } })); if (r.ok) fetes++; return tenter(x, r); }
+        case 4: return tenter(x, S.ordonner(x, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: rang }, { file: h.chance(0.5) }));
+        default: return ordre(x, h);
+      }
+    });
+    expect(bilan(e, 'recolte', 'raisin')).toBeGreaterThan(20);
+    expect(bilan(e, 'utilise', 'raisin')).toBeGreaterThan(0);
+    expect(bilan(e, 'fabrique', 'vin')).toBeGreaterThan(0);
+    expect(bilan(e, 'mange', 'vin')).toBeGreaterThan(0);
+    expect(fetes).toBeGreaterThan(0);
+    // Les millésimes disent exactement ce qu'il y a dans les réserves et dans les bras.
+    e = S.avancer(e, 1);
+    const la = S.lireVin(e)!;
+    expect(la.millesimes.reduce((n, x) => n + x.quantite, 0)).toBeCloseTo(la.quantite, 5);
+  });
+
   it.each([1, 2])('la chasse, à plusieurs (graine %i)', (graine) => {
     const a = creerAlea(300 + graine);
     let { e } = paysDeChasse({ gens: 2 });
@@ -217,6 +258,77 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     });
     expect(reparations).toBeGreaterThan(0);
     expect(e.simulation!.bilan.use.outils ?? 0).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3])('la couture : on coud, on met, on échange, on enlève, et tout se range (graine %i)', (graine) => {
+    const a = creerAlea(700 + graine);
+    let e = base(a.entier(20, 200));
+    e = batiTout(ok(M.poserMeuble(e, { type: 'table_couture', point: p(5.6, 7.6), angle: 0 })).etat);
+    e = loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1));
+    for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3], ['bijoux', 2], ['bijoux_couronne', 1], ['bijoux_emeraude', 2], ['bijoux_bracelet_or', 1]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
+    let [donnes, otes] = [0, 0];
+    e = jouer(e, a, 'couture', graine, 14, (x, h) => {
+      const qui = h.choix(x.simulation!.personnes.filter((q) => q.statut !== 'libre')).id;
+      if (h.chance(0.3)) { const r = S.enlever(x, qui, h.choix(Object.keys(S.PLACES) as S.Place[])); if (r.ok) otes++; return tenter(x, r); }
+      if (h.chance(0.55)) { const r = S.mettreSurLui(x, qui, h.choix(IDS_PORTABLES)); if (r.ok) donnes++; return tenter(x, r); }
+      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix(IDS_PORTABLES.filter((o) => !estBijou(o))) })) : ordre(x, h);
+    });
+    expect(donnes).toBeGreaterThan(1);
+    expect(otes).toBeGreaterThan(0);
+    expect(IDS_HABITS.reduce((n, r) => n + bilan(e, 'fabrique', r), 0)).toBeGreaterThan(2);
+  });
+
+  it.each([1, 2])('les tapis : tissés, rangés, posés, enlevés avant la fin (graine %i)', (graine) => {
+    const a = creerAlea(800 + graine);
+    let e = batiTout(ok(M.poserMeuble(base(a.entier(20, 200)), { type: 'metier_tisser', point: p(5.8, 7.6), angle: 0 })).etat);
+    const metier = e.meubles.at(-1)!.id;
+    // Poser un tapis demande un outil, comme tout meuble.
+    e = ok(S.activerOutils(donner(e, 'outils', 4, p(30, 36)))).etat;
+    e = avecSim(e, { outils: { ...e.simulation!.outils!, liste: (['hache', 'marteau', 'hache', 'marteau'] as const).map((outil, i) => ({ id: `essai-${i}`, outil, qualite: 'fer' as const, usure: 0, reparations: 0 })) } });
+    e = loger(engagerA(engagerA(e, 'tisserand', p(8, 13), 0), 'tisserand', p(11, 13), 1));
+    for (const [i, [r, q]] of ([['tissu', 24], ['laine', 60], ['teinture', 24], ['tapis', 6]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
+    e = jouer(e, a, 'tapis', graine, 10, (x, h) => {
+      if (h.chance(0.5)) return tenter(x, S.lancerFournee(x, { objetId: metier, recette: h.choix(['tapis', 'tapis_laine'] as const) }));
+      const poses = x.meubles.filter((q) => q.type.startsWith('tapis'));
+      if (poses.length > 2) return h.chance(0.3) ? tenter(x, M.supprimerMeuble(x, h.choix(poses).id)) : ordre(x, h);
+      return h.chance(0.6) ? tenter(x, M.poserMeuble(x, { type: h.choix(['tapis_noue', 'tapis']), point: p(h.entier(8, 12), h.entier(6, 9)), angle: 0 })) : ordre(x, h);
+    });
+    expect(bilan(e, 'fabrique', 'tapis')).toBeGreaterThan(2);
+    expect(bilan(e, 'utilise', 'tapis')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3])('les livres : peaux et cuir au pupitre, un livre fini, commencé ou abandonné (graine %i)', (graine) => {
+    const a = creerAlea(800 + graine);
+    let e = donner(base(a.entier(20, 180)), 'outils', 6, p(10, 13));
+    for (const [i, type] of (['pupitre_copiste', 'bibliotheque'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 })).etat;
+    e = batiTout(e);
+    const pupitre = e.meubles.find((x) => x.type === 'pupitre_copiste')!.id;
+    (['copiste', 'transporteur'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = epandre(epandre(loger(e), 'peaux', a.entier(10, 20), p(14, 15), 5), 'cuir', a.entier(6, 10), p(18, 15), 3);
+    e = jouer(e, a, 'livres', graine, 14, (x, h) => {
+      const f = S.lireFours(x)!.fours.find((y) => y.objetId === pupitre)?.fournee;
+      // Il y renonce de temps en temps, ou en demande deux à la suite.
+      if (f?.annulable && f.avancement < 0.2 && h.chance(0.1)) return tenter(x, S.annulerFournee(x, f.id));
+      return h.chance(0.3) ? tenter(x, S.lancerFournee(x, { objetId: pupitre, recette: 'livre', encore: 1 })) : ordre(x, h);
+    });
+    expect(bilan(e, 'fabrique', 'livres')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3])('les bijoux : métal et pierres à l’établi, de l’anneau de cuivre au diadème (graine %i)', (graine) => {
+    const a = creerAlea(900 + graine);
+    let e = donner(base(a.entier(20, 180)), 'outils', 6, p(10, 13));
+    for (const [i, type] of (['etabli_orfevre', 'coffre', 'foyer'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 })).etat;
+    e = batiTout(e);
+    const etabli = e.meubles.find((x) => x.type === 'etabli_orfevre')!.id;
+    (['orfevre', 'transporteur'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = loger(e);
+    for (const [i, r] of (['cuivre', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant'] as const).entries()) e = epandre(e, r, a.entier(4, 8), p(13 + i * 2, 15), 2);
+    e = jouer(e, a, 'bijoux', graine, 14, (x, h) => {
+      const f = S.lireFours(x)!.fours.find((y) => y.objetId === etabli)?.fournee;
+      if (f?.annulable && f.avancement < 0.2 && h.chance(0.1)) return tenter(x, S.annulerFournee(x, f.id));
+      return h.chance(0.35) ? tenter(x, S.lancerFournee(x, { objetId: etabli, recette: h.choix(['bijou_anneau_cuivre', 'bijou_bracelet_cuivre', 'anneau_argent', 'bijou_collier_argent', 'bijou_lapis', 'bijou_bracelet_or', 'bijou_emeraude', 'bijou_diamant'] as const), encore: 1 })) : ordre(x, h);
+    });
+    expect(IDS_BIJOUX.reduce((n, r) => n + bilan(e, 'fabrique', r), 0)).toBeGreaterThan(0);
   });
 
   it.each([1, 2])('un village autour : on y achète, on y vend, on y travaille (graine %i)', (graine) => {

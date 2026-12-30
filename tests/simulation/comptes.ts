@@ -63,6 +63,8 @@ export function piecesConnues(a: EtatJeu, b: EtatJeu): number {
     if (p.contrat && avant?.contrat) n -= avant.contrat.salaire * Math.max(0, (p.contrat.payeJusqua - avant.contrat.payeJusqua) / 1440);
     if (p.etal && avant?.etal) n -= p.etal.bourse - avant.etal.bourse;
   }
+  // Ce que le marchand rend de sa dette ne sort pas de sa bourse du jour.
+  n += Math.max(0, (s.marchandDoit?.reste ?? 0) - (t.marchandDoit?.reste ?? 0));
   const [l, m] = [s.lecons?.enCours, t.lecons?.enCours];
   if (m && m.id !== l?.id) n -= m.pieces;
   // Finie, rien ne revient ; interrompue, ce qui n'a pas servi.

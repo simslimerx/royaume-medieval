@@ -7,13 +7,16 @@ import { aire } from '../modele/geometrie';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { maisonDebout } from './agrandir';
+import { echanger, enPieces } from './commerce';
 import { estCouverte, faitDe } from './bati';
 import { finitionDe, nouveauChantier } from './chantiers';
-import type { Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
-import { MARCHAND, MOBILIER } from './donnees/commerce';
+import type { Contenu, Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
+import { MARCHAND, MOBILIER, SE_VENDENT } from './donnees/commerce';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { ID_JOUEUR } from './donnees/depart';
+import { meubleDeFamille } from './familles-union';
 import { type Monde, nouvelId, publier, remplacer, retirer, vue, ajouterA } from './monde';
+import { lire } from './lecture';
 import { entend } from './ordres';
 import { detteTotale } from './prets-etat';
 import { estOffert } from './richesse';
@@ -76,8 +79,9 @@ function decrire(m: Monde, id: string, faire: string): { pose: MeublePose; range
   const pose = m.etat.meubles.find((x) => x.id === id);
   if (!pose) return 'Ce meuble n’existe plus.';
   const f = faitDe(m.etat, id);
-  if (!f) return m.sim.ranges!.some((r) => r.id === id) ? 'Ce meuble n’est pas encore à sa place.' : 'Ce meuble n’est pas encore fait.';
+  if (!f) return m.sim.ranges?.some((r) => r.id === id) ? 'Ce meuble n’est pas encore à sa place.' : 'Ce meuble n’est pas encore fait.';
   if (MOBILIER.fixes.includes(MEUBLES[pose.type]!.categorie)) return `Un feu est bâti sur place : il ne se ${faire} pas.`;
+  if (meubleDeFamille(m.etat, pose)) return 'Ce meuble est chez une famille : il ne t’appartient plus d’en disposer.';
   if (MOBILIER.vivants.includes(pose.type)) return 'C’est un ami, pas un meuble.';
   if (m.sim.chantiers.some((c) => c.id === id)) return 'On travaille sur ce meuble : attends qu’il soit fini.';
   const { x, y, angle } = poseMonde(m.etat, pose);
@@ -199,29 +203,89 @@ function aLetal(m: Monde): { p: Personne; e: Etal } | string {
   if (p?.etal?.etape !== 'tenir') return 'Le marchand n’est pas là.';
   return entend(m, p, ID_JOUEUR) ? { p, e: p.etal } : 'Approche-toi du marchand.';
 }
+/** Ce qu'il doit, en six passages au plus. */
+const dette = (reste: number): { reste: number; part: number } => ({ reste, part: Math.min(reste, Math.max(MARCHAND.versement, Math.ceil(reste / MARCHAND.passages))) });
 /** Vend un meuble, posé ou rangé. Il l'emporte aussitôt, et le remet en vente jusqu'au soir. */
 export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
   commander(etat, (m) => {
-    if (!m.sim.ranges) return { raison: PAS_ACTIF };
     const a = aLetal(m);
     if (typeof a === 'string') return { raison: a };
     if (enGage(m, id)) return { raison: 'Ce meuble est en garantie d’un prêt : rends d’abord ce que tu dois.' };
     const pose = m.etat.meubles.some((x) => x.id === id);
     const d = pose ? decrire(m, id, 'vend') : null;
     if (typeof d === 'string') return { raison: d };
-    const r = d ? d.range : m.sim.ranges.find((x) => x.id === id);
+    const r = d ? d.range : m.sim.ranges?.find((x) => x.id === id);
     if (!r) return { raison: 'Ce meuble n’est plus là.' };
     const prix = prixOccasion(r);
     if (prix < 1) return { raison: r.offert ? 'Ce meuble ne t’a rien coûté : il n’en donne rien.' : 'Il n’en donne rien.' };
-    if (prix > a.e.bourse) return { raison: `Il n’a que ${Math.floor(a.e.bourse)} pièces dans sa bourse.` };
+    // Trop cher pour sa bourse : ce qui se vend sur la page Commerce se paie en plusieurs fois, s'il ne doit rien déjà.
+    const comptant = Math.min(prix, Math.floor(a.e.bourse));
+    if (comptant < prix && !SE_VENDENT.includes(r.type)) return { raison: `Il n’a que ${comptant} pièces dans sa bourse.` };
+    if (comptant < prix && m.sim.marchandDoit) return { raison: `Il te doit encore ${enPieces(m.sim.marchandDoit.reste)} : il ne prendra rien d’aussi cher avant de te les avoir rendues.` };
     const plein = pose && contenuDe(m, id);
     if (pose) oterDuPlan(m, id);
-    else m.sim.ranges = m.sim.ranges.filter((x) => x !== r);
-    m.sim.pieces += prix;
+    else m.sim.ranges = m.sim.ranges!.filter((x) => x !== r);
+    m.sim.pieces += comptant;
+    if (comptant < prix) m.sim.marchandDoit = dette(prix - comptant);
     const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
-    remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - prix, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
-    return plein ? { avis: VIDE } : undefined;
+    remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
+    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)}. Il t’en rendra ${dette(prix - comptant).part} à chaque passage, en six passages au plus.` : '';
+    return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;
   });
+export interface MeubleAVendre {
+  id: string;
+  /** De quoi le dessiner. */
+  type: string;
+  modele: number;
+  finition: IdFinition;
+  nom: string;
+  /** En réserve sous un toit ; sinon, il est posé. */
+  range: boolean;
+  /** Ce qu'il en donne en tout. */
+  prix: number;
+  /** Trop cher pour sa bourse, et payé en plusieurs fois : ce qu'il donne aujourd'hui, et ce qu'il devra. */
+  credit?: { comptant: number; reste: number };
+  /** Pourquoi il ne peut pas le prendre maintenant. */
+  raison?: string;
+}
+/** Ce que l'on peut lui vendre de sa maison (`SE_VENDENT`), fini, vide et sans gage, du plus cher au moins cher. `bourse` : ce qu'il a sur lui. */
+export function meublesAVendre(m: Monde, bourse: number): MeubleAVendre[] {
+  const vu = (r: MeubleRange, range: boolean): MeubleAVendre[] => {
+    const prix = prixOccasion(r);
+    if (!SE_VENDENT.includes(r.type) || prix < 1 || enGage(m, r.id) || contenuDe(m, r.id)) return [];
+    const comptant = Math.min(prix, Math.floor(bourse));
+    const raison = comptant < prix && m.sim.marchandDoit ? `Le marchand te doit encore ${enPieces(m.sim.marchandDoit.reste)}` : undefined;
+    return [{ id: r.id, type: r.type, modele: r.modele, finition: r.finition, nom: MEUBLES[r.type]!.nom, range, prix, ...(comptant < prix && !raison && { credit: { comptant, reste: prix - comptant } }), ...(raison && { raison }) }];
+  };
+  const poses = m.etat.meubles.flatMap((x) => { const d = SE_VENDENT.includes(x.type) ? decrire(m, x.id, 'vend') : ''; return typeof d === 'string' ? [] : vu(d.range, false); });
+  const la = new Set(m.etat.meubles.map((x) => x.id));
+  return [...poses, ...(m.sim.ranges ?? []).filter((r) => !la.has(r.id)).flatMap((r) => vu(r, true))].sort((a, b) => b.prix - a.prix || (a.id < b.id ? -1 : 1));
+}
+/**
+ * Conclut en bloc un panier où il y a aussi des meubles : tout se fait, ou rien. Les ressources d'abord, puis les meubles du moins cher au plus cher : le dernier prend ce qui
+ * reste de sa bourse, et il doit le reste. Si l'on achète avec l'argent des meubles, eux d'abord.
+ */
+export function conclureMarche(etat: EtatJeu, vendre: Contenu, acheter: Contenu, meubles: readonly string[]): ResultatTache {
+  type Geste = (e: EtatJeu) => ResultatTache;
+  const m = lire(etat);
+  const prix = new Map((m ? meublesAVendre(m, 0) : []).map((x) => [x.id, x.prix]));
+  const ventes = [...new Set(meubles)].sort((a, b) => (prix.get(a) ?? 0) - (prix.get(b) ?? 0)).map((id): Geste => (e) => vendreMeuble(e, id));
+  const panier: Geste[] = Object.keys(vendre).length || Object.keys(acheter).length || !meubles.length ? [(e) => echanger(e, vendre, acheter)] : [];
+  const suivre = (gestes: readonly Geste[]): ResultatTache => {
+    const avis: string[] = [];
+    let e = etat;
+    for (const geste of gestes) {
+      const r = geste(e);
+      if (!r.ok) return r;
+      e = r.etat;
+      if (r.avis) avis.push(r.avis);
+    }
+    return { ok: true, etat: e, ...(avis.length && { avis: avis.join(' ') }) };
+  };
+  const r = suivre([...panier, ...ventes]);
+  const autre = !r.ok && panier.length && ventes.length ? suivre([...ventes, ...panier]) : r;
+  return autre.ok ? autre : r;
+}
 /** Achète un meuble au marchand : il va sous ton toit, d'où tu le ressortiras. */
 export const acheterMeuble = (etat: EtatJeu, id: string): ResultatTache =>
   commander(etat, (m) => {

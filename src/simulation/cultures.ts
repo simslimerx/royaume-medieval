@@ -18,7 +18,7 @@ import { commander } from './taches';
 /** Choisir ce que l'on sème. Seul, on est toujours mené vers le plus facile et le plus sûr. */
 
 /**
- * RÉGLAGE. À partir de là, on sème onze cultures, les repas ont des paliers et des atouts, quelqu'un peut être cuisinier, et il y a des
+ * RÉGLAGE. À partir de là, on sème douze cultures, les repas ont des paliers et des atouts, quelqu'un peut être cuisinier, et il y a des
  * périodes sèches. L'état lui-même si c'est déjà fait. À appeler une fois, après `commencer`.
  */
 export const activerCultures = (etat: EtatJeu): ResultatTache =>

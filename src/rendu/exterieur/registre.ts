@@ -24,6 +24,8 @@ export interface DemandeTrace {
   portion?: PortionTrace;
   /** Clôture de piquets : palier d'usure, 0 à 3. */
   palier?: number;
+  /** Rang de vigne : plus une grappe. */
+  vendange?: boolean;
 }
 
 /** Autre tracé qui passe près d'une route, dans le MÊME repère que le tracé dessiné. */

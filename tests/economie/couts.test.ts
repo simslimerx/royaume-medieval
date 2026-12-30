@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import { METIERS, type IdMetier } from '../../src/donnees/metiers';
-import { COPRODUCTIONS, CULTURE_SERRE, RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS } from '../../src/donnees/recettes';
+import { CHEFS_D_OEUVRE, IDS_BIJOUX, COPRODUCTIONS, CULTURE_SERRE, RECETTES_EXTERIEUR, RECETTES_MEUBLES, TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { RESSOURCES, type IdDeBase, type IdRessource } from '../../src/donnees/ressources';
 import {
   additionner, bilanSerre, coutBijou, coutExterieur, coutMeuble, coutRecette, coutRessource, deplier, evaluateur, sourcesDe, joursEnClair, nombre, pieces, quantiteEnClair, recetteEnClair, valeurDemolition,
@@ -140,11 +140,12 @@ describe('les serres et les bijoux', () => {
     for (const id of SERRES) expect(MOBILIER[id].niveau, id).toBeGreaterThanOrEqual(RESSOURCES.verre.niveau);
   });
 
-  it('les trois bijoux montent du lapis-lazuli à l’émeraude, puis au diamant', () => {
-    expect(coutBijou('lapis_lazuli').total).toBeCloseTo(V('or') + V('lapis_lazuli') + 2 * S('orfevre'));
-    expect(coutBijou('emeraude').total).toBeGreaterThan(coutBijou('lapis_lazuli').total);
-    expect(coutBijou('diamant').total).toBeGreaterThan(coutBijou('emeraude').total);
-    expect(coutRessource('bijoux')).toBeCloseTo(coutBijou('lapis_lazuli').total);
+  it('les bijoux, du moins cher au plus cher, et trois sous cent pièces', () => {
+    const prix = IDS_BIJOUX.map((r) => coutBijou(r).total);
+    expect(prix).toEqual([32, 64, 85, 150, 160, 215, 280, 290, 320, 420, 540, 540, 670, 960]);
+    expect(coutBijou('bijoux').total).toBeCloseTo(V('or') + V('lapis_lazuli') + 2 * S('orfevre'));
+    for (const r of IDS_BIJOUX) expect(coutRessource(r)).toBeCloseTo(coutBijou(r).total);
+    expect(CHEFS_D_OEUVRE.map((x) => coutMeuble(x).total)).toEqual([850, 1520, 2400, 3370]);
   });
 });
 
@@ -206,7 +207,7 @@ describe('deplier', () => {
   });
 
   it('explique tout le coût de chaque objet du jeu : récoltes + travail', () => {
-    for (const c of [...meubles.map((m) => coutMeuble(m.id)), ...exterieurs.map((e) => coutExterieur(e.id, 3)), coutBijou('diamant')]) {
+    for (const c of [...meubles.map((m) => coutMeuble(m.id)), ...exterieurs.map((e) => coutExterieur(e.id, 3)), coutBijou('bijoux_diamant')]) {
       const { primaires, travail } = deplier(c.materiaux);
       const recoltes = ids(primaires).reduce((s, id) => s + primaires[id as IdDeBase]! * coutRessource(id), 0);
       const ateliers = (Object.keys(travail) as IdMetier[]).reduce((s, m) => s + travail[m]! * S(m), 0);

@@ -1,3 +1,4 @@
+import type { IdFinition } from '../../../donnees/finitions';
 import type { IdRessource } from '../../../donnees/ressources';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne } from '../../../rendu/personnages';
@@ -64,6 +65,8 @@ export interface Outils {
   /** Moins, le nombre, plus. */
   compteur(o: { cle: string; nom: string; valeur: number; min: number; max: number; regler(v: number): void }): HTMLElement;
   dessinRes(ou: string, id: IdRessource): HTMLCanvasElement;
+  /** Null : ce meuble n'est pas au catalogue. */
+  dessinMeuble(ou: string, x: { type: string; modele: number; finition: IdFinition }): HTMLCanvasElement | null;
   dessinGens(ou: string, p: { id: string; nom: string; personne: Personne }): HTMLCanvasElement;
   marchand(): HTMLCanvasElement;
 }

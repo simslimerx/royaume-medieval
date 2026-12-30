@@ -1,6 +1,7 @@
 import { type Alea, creerAlea } from '../alea';
 import { melanger, varier } from '../palette';
 import { M, type Teinte, teinte } from './pinceaux';
+import { type Porte, habiller } from './porte';
 import { type Age, type Coiffe, type FicheRole, IDS_ROLES, type Marque, NOUVEAUX_ROLES, type Objet, type Role, type Sexe, fiche } from './roles';
 import { VARIANTES } from './variantes';
 
@@ -21,6 +22,8 @@ export interface Personne {
   readonly civil?: boolean;
   /** Un liseré aux couleurs de la maison, en « #rrvvbb ». */
   readonly lisere?: string;
+  /** Ce qu'il porte, cousu ou fourré (`porte.ts`). Absent : l'allure de son métier et de sa richesse. */
+  readonly porte?: Porte;
   /** Le jour de ses noces : une couronne de fleurs. */
   readonly noces?: boolean;
 }
@@ -219,6 +222,7 @@ export function creerApparence(p: Personne): Apparence {
   // L'hiver, on garde la coiffe qui dit qui l'on est ; les autres rabattent leur capuchon.
   if (!['aucune', 'paille', 'coiffe', 'fichu', 'calotte', 'bandeau', 'feutre'].includes(a.coiffe)) a.coiffeHiver = a.coiffe;
   if (p.joueur) a.coiffeHiver = a.coiffe === 'paille' ? 'bonnet' : a.coiffe;
+  if (p.porte && !p.noces) habiller(a, p.porte, { femme, garde: !p.joueur && costume && !!f.coiffe && f.coiffe !== 'aucune' });
   return a;
 }
 

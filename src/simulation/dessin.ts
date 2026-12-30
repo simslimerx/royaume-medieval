@@ -9,13 +9,15 @@ import type { Vec } from '../rendu/contrat';
 import { meubleDe } from './bati';
 // Types et durées seulement : la simulation ne dessine rien.
 import { type Personne as Apparence, creerApparence } from '../rendu/personnages/apparence';
+import type { Porte } from '../rendu/personnages/porte';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { FRANCHISSEMENT, POSES, phaseEnjamber, type Pose as PoseDessin } from '../rendu/personnages/poses';
 import type { Objet, Role } from '../rendu/personnages/roles';
-import type { Besoin, Chantier, Contenu, GenreTravail, Personne } from './contrat';
+import type { Besoin, Chantier, Contenu, GenreTravail, Personne, Simulation } from './contrat';
 import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { MESSAGER } from './donnees/depart';
 import { EAU } from './donnees/eau';
+import { type IdRecetteFour, RECETTES_FOUR } from './donnees/fours';
 import { ECHELLE as ECHELLE_CHANTIER, type Geste } from './donnees/postes';
 import { AGES_VIE } from './donnees/lignee';
 import { annees, sexeDe } from './ages';
@@ -45,11 +47,11 @@ const ROLES: Readonly<Partial<Record<IdMetier, Role>>> = {
 const GESTES: Readonly<Record<GenreTravail, PoseDessin>> = {
   chasser: 'guetter', equiper: 'marteler', dresser: 'donner',
   soigner: 'debout', abattre: 'bucheronner', arracher_souche: 'becher', enlever_rocher: 'piocher', deplacer_rocher: 'pousser', debroussailler: 'faucher', glaner: 'cueillir', pecher: 'pecher_ligne', poser_collet: 'cueillir', relever_collet: 'cueillir', reparer: 'marteler', prospecter: 'piocher', forger: 'marteler', creuser: 'piocher', creuser_terre: 'creuser_pelle', remblayer: 'becher', tailler: 'marteler', scier: 'scier', becher: 'becher', semer: 'semer', desherber: 'cueillir', recolter: 'faucher', cueillir: 'cueillir',
-  ranger: 'debout', approvisionner: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', ouvrager: 'cueillir', recolter_ruche: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir', tondre: 'traire', boucherie: 'debout', fumer_champ: 'remblayer', pailler: 'semer',
+  ranger: 'debout', approvisionner: 'debout', garnir_feu: 'debout', apporter_graines: 'debout', apporter_materiaux: 'debout', batir: 'marteler', poser: 'pousser', fabriquer_outil: 'scier', forger_outil: 'marteler', entretenir_outil: 'marteler', apprendre: 'attendre', afficher: 'marteler', lire_avis: 'lire', cuisiner: 'cuisiner', arroser: 'arroser', conserver: 'cueillir', puiser: 'cueillir', extraire: 'piocher', effondrer: 'piocher', fondre: 'cueillir', ouvrager: 'cueillir', recolter_ruche: 'cueillir', trier: 'marteler', faucher_foin: 'faucher', botteler: 'cueillir', tondre: 'traire', boucherie: 'debout', fumer_champ: 'remblayer', pailler: 'semer', tailler_vigne: 'cueillir', vendanger: 'cueillir',
 };
 const OBJETS: Readonly<Partial<Record<IdRessource, Objet>>> = {
   bois: 'fagot', planches: 'planche', pierre: 'pierre', pierre_taillee: 'pierre', paille: 'gerbe', ble: 'gerbe', fourrage: 'gerbe', osier: 'fagot', legumes: 'panier', fruits: 'panier', graines_plants: 'semence', pain: 'pains', farine: 'sac', riz: 'sac',
-  argile: 'seau', sable: 'seau', lait: 'seau', poisson: 'poissons', peaux: 'peau', tuiles: 'tuiles', tissu: 'rouleaux', biere: 'tonneau', vin: 'tonneau',
+  argile: 'seau', sable: 'seau', lait: 'seau', poisson: 'poissons', peaux: 'peau', tuiles: 'tuiles', tissu: 'rouleaux', biere: 'tonneau', vin: 'tonneau', raisin: 'hotte_raisin',
 };
 /** Ce que l'on voit dans les bras : la plus grosse part de la charge. */
 export function objetPorte(c: Contenu): Objet | null {
@@ -63,12 +65,18 @@ export function objetPorte(c: Contenu): Objet | null {
 }
 
 const connues = new Map<string, Apparence>();
+/** Ce qu'il a sur lui, pour le dessin ; undefined : rien de cousu, son allure d'avant. */
+export function porteSurLui(sim: Pick<Simulation, 'roles'>, id: string): Porte | undefined {
+  const { habits, fourres, parures } = sim.roles ?? {};
+  const [habit, manteau, tete] = [habits?.[id], fourres?.[id], parures?.[id]?.tete];
+  return habit || manteau || tete ? { ...(habit && { habit }), ...(manteau && { manteau: true }), ...(tete && { tete }) } : undefined;
+}
 /** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. Un tablier de femme, fileuse ou tisserande, ne change pas l'allure du joueur, ni son chapeau. */
-export function apparence(p: Personne, pas = 0, noces = false, couleur?: string): Apparence {
+export function apparence(p: Personne, pas = 0, noces = false, couleur?: string, porte?: Porte): Apparence {
   const lisere = p.statut === 'libre' ? undefined : couleur;
   const age = p.vie?.ne === undefined ? undefined : paliers(annees(p.vie.ne, pas));
   const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : age === 'enfant' ? 'enfant' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
-  const cle = `${p.id}/${role}${p.vie ? `/${age}/${p.vie.sexe}/${p.vie.visage}/${noces}` : ''}${lisere ?? ''}`;
+  const cle = `${p.id}/${role}${p.vie ? `/${age}/${p.vie.sexe}/${p.vie.visage}/${noces}` : ''}${lisere ?? ''}${porte ? `/${porte.habit ?? ''}/${porte.manteau ?? ''}/${porte.tete ?? ''}` : ''}`;
   let a = connues.get(cle);
   if (!a) {
     if (connues.size > 2000) connues.clear();
@@ -76,7 +84,7 @@ export function apparence(p: Personne, pas = 0, noces = false, couleur?: string)
     const sien = p.vie?.visage !== undefined;
     connues.set(cle, (a = {
       graine: p.vie?.visage ?? graineTexte(p.id), role, ...(p.statut === 'joueur' ? { joueur: true, sexe: p.vie?.sexe ?? 'homme', niveau: 1 } : sien && { sexe: sexeDe(p) }),
-      ...(age && (age !== 'adulte' || sien) && { age }), ...(lisere !== undefined && { lisere }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true, sexe: sexeDe(p), ...(p.statut !== 'joueur' && { civil: true, niveau: 3 }) }),
+      ...(age && (age !== 'adulte' || sien) && { age }), ...(lisere !== undefined && { lisere }), ...(porte && { porte }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true, sexe: sexeDe(p), ...(p.statut !== 'joueur' && { civil: true, niveau: 3 }) }),
     }));
   }
   return a;
@@ -184,7 +192,11 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
   if (t?.genre === 'ouvrager') {
     const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));
-    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette === 'tapisserie' ? 'tisser' : f?.recette === 'clous' ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
+    // Sous la serre : on sème, on arrose, on cueille. Devant le four de verrier, la canne tourne au bout des bras.
+    const atelier = f && RECETTES_FOUR[f.recette as IdRecetteFour]?.atelier;
+    if (atelier === 'petite_serre' || atelier === 'grande_serre') return f!.etape === 'charger' ? 'semer' : f!.etape === 'cuire' ? 'arroser' : 'cueillir';
+    if (atelier === 'four_verrier') return 'gacher_torchis';
+    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette.startsWith('tapis') ? 'tisser' : f?.recette === 'clous' || f?.recette === 'anneau_argent' || f?.recette.startsWith('bijou_') ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
   }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }

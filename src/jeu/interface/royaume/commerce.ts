@@ -1,18 +1,19 @@
 import { heureRonde } from '../fiches';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { pieces as enPiecesFines } from '../../../economie';
-import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter } from '../lectures';
+import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter, direDette, peutPayer } from '../lectures';
 import type { EtatJeu } from '../../contrat';
+import { SEUIL_OUI } from '../demander';
 import { h } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
-import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
+import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, conclureMarche, lireElevage, type MeubleAVendre } from '../lectures';
 import { joursEnMots } from './donnees';
 import { creerAuVillage, onglets } from './au-village';
 import type { Commande, Outils, Rubrique } from './outils';
 import { type CaseStandard, type LigneStandard, dire } from './standard';
 
-/** La page « Commerce » : le marchand ambulant (vendre, acheter, ses bêtes), et « Au village » (`au-village.ts`). Le panier se prépare ici ; rien ne change avant « Conclure ». Une bête se paie tout de suite. */
+/** La page « Commerce » : le marchand ambulant (vendre, acheter, ses bêtes), et « Au village » (`au-village.ts`). Le panier se prépare ici ; rien ne change avant « Conclure ». Tes meubles qui se vendent sont tout en bas de « Vendre », dans le même panier. Une bête se paie tout de suite. */
 
 type Panier = Readonly<Partial<Record<IdRessource, number>>>;
 /** Les lectures et la commande de la simulation ; sans elles, l'onglet dit que le commerce viendra plus tard. */
@@ -44,11 +45,11 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   let vue: VueMarchand | null = null;
   let etat: EtatJeu | null = null;
   let sens: Sens = 'vendre';
-  const panier = { vendre: {} as Partial<Record<IdRessource, number>>, acheter: {} as Partial<Record<IdRessource, number>> };
+  const panier = { vendre: {} as Partial<Record<IdRessource, number>>, acheter: {} as Partial<Record<IdRessource, number>>, meubles: new Set<string>() };
   const village = creerAuVillage(o);
   let ou: 'marchand' | 'village' = 'marchand';
-  const vider = (): void => { panier.vendre = {}; panier.acheter = {}; };
-  const vide = (): boolean => !Object.keys(panier.vendre).length && !Object.keys(panier.acheter).length;
+  const vider = (): void => { panier.vendre = {}; panier.acheter = {}; panier.meubles.clear(); };
+  const vide = (): boolean => !Object.keys(panier.vendre).length && !Object.keys(panier.acheter).length && !panier.meubles.size;
 
   /** Rien de plus que ce qu'il y a : les réserves bougent pendant qu'on prépare. */
   const borner = (): void => {
@@ -57,6 +58,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       if (n > 0) panier[s][r] = n;
       else delete panier[s][r];
     }
+    for (const id of panier.meubles) if (!vue?.aVendre.some((x) => x.id === id && !x.raison)) panier.meubles.delete(id);
   };
   const prix = (x: number): string => `${enPieces(x)}\u00a0${x >= 2 ? 'pièces' : 'pièce'}`;
   const note = (texte: string): HTMLElement => h('p', 'doux note-r', insecables(texte));
@@ -74,11 +76,26 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       detail: () => [std.ligne({ titre: `${prix(x.prix)} par ${un.split(' ')[0]}`, sous: combien, boutons: [o.compteur({ cle: `${s}/${x.ressource}`, nom, valeur: n, min: 0, max, regler }), std.bouton({ texte: '+ 10', cle: `${s}/${x.ressource}/dix`, dit: `${nom} : 10 de plus`, clair: true, inactif: n >= max, faire: () => regler(n + 10) })] })],
     };
   };
+  /** Un mot trop long pour la case serait coupé en deux : « Horloge astronomique » s'y lit « Horloge ». La voix garde le nom entier. */
+  const nomCourt = (nom: string): string => { const l = nom.split(' ').filter((x) => x.length <= 11); return l.length ? l.join(' ') : nom; };
+  /** Un meuble se vend comme une ressource : même case, même compteur, même panier. */
+  const meuble = (x: MeubleAVendre): CaseStandard => {
+    const n = panier.meubles.has(x.id) ? 1 : 0;
+    const paie = x.credit ? `${nombre(x.credit.comptant)} aujourd’hui, le reste en six passages` : prix(x.prix);
+    const ou = x.range ? 'Rangé sous ton toit' : 'Posé chez toi';
+    const regler = (v: number): void => { if (v > 0) panier.meubles.add(x.id); else panier.meubles.delete(x.id); borner(); o.peindre(); };
+    return {
+      cle: `offre/meuble/${x.id}`, dessin: o.dessinMeuble(`meuble/${x.id}`, x) ?? icone('meubler'), gros: nomCourt(x.nom), petit: prix(x.prix), classe: 'vente-std', pale: !!x.raison, ...(n && { pastille: '1' }),
+      dit: `${x.nom}, ${prix(x.prix)}. ${x.credit ? `${paie}. ` : ''}${ou}.${x.raison ? ` ${x.raison}.` : n ? ' Dans ton panier.' : ''}`,
+      detail: () => [std.ligne({ titre: paie, sous: ou, ...(x.raison && { note: x.raison }), boutons: x.raison ? [] : [o.compteur({ cle: `meuble/${x.id}`, nom: x.nom, valeur: n, min: 0, max: 1, regler })] })],
+    };
+  };
   function etal(v: VueMarchand, s: 'vendre' | 'acheter'): (HTMLElement | null)[] {
     const offres = v[s];
     return [
       offres.length ? std.cases(s, offres.map(offre(s))) : o.vide(s === 'vendre' ? 'Tu n’as rien qu’il achète pour le moment.' : 'Il n’a plus rien à vendre.'),
       note(s === 'vendre' ? `Plus de ${MARCHAND.abondance} de la même chose : moitié prix.` : 'Ce que tu achètes est posé à ses pieds : tes gens le rangent.'),
+      s === 'vendre' && v.aVendre.length ? h('section', '', h('h2', '', 'Tes meubles'), std.cases('meubles', v.aVendre.map(meuble))) : null,
     ];
   }
 
@@ -119,19 +136,23 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   /** Le compte, toujours collé en bas. */
   function compte(v: VueMarchand): HTMLElement {
     const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes, v.faveur);
-    const solde = recu - paye;
+    // Avec un meuble, on essaie l'échange entier : ce qu'il donne aujourd'hui dépend de ce qui reste dans sa bourse.
+    const meubles = v.aVendre.filter((x) => panier.meubles.has(x.id));
+    const essai = meubles.length && etat && !v.raison ? conclureMarche(etat, { ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)) : null;
+    const solde = essai?.ok ? essai.etat.simulation!.pieces - etat!.simulation!.pieces : recu - paye;
+    const max = peutPayer(v.bourse, panier.vendre, v.achetes, v.faveur);
     const rien = vide();
     const reste = v.pieces + solde;
-    const refus = rien ? undefined : v.raison ?? (solde > v.bourse ? `Il n’a que ${nombre(v.bourse)} pièces` : undefined);
+    const refus = rien ? undefined : v.raison ?? (essai ? (essai.ok ? undefined : essai.raison) : solde > max ? `Il n’a que ${nombre(max)} pièces` : undefined);
     /** Mes pièces n'y suffisent pas : « 9 / 21 ». */
     const court = !refus && reste < 0;
     const jours = !rien && source?.nourriture && etat ? source.nourriture(etat, panier.vendre, panier.acheter) : undefined;
     const maigre = jours !== undefined && jours < MARCHAND.vivres && Object.keys(panier.vendre).some((r) => RESSOURCES[r as IdRessource].groupe === 'nourriture' || ['legumes', 'fruits', 'ble', 'poisson', 'lait'].includes(r));
-    const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${RESSOURCES[r as IdRessource].nom.toLowerCase()}`).join(', ');
+    const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${RESSOURCES[r as IdRessource].nom.toLowerCase()}`).concat(meubles.map((x) => x.nom.toLowerCase())).join(', ');
     const alerte = refus ?? (maigre ? `Attention : il te resterait ${joursEnMots(jours!)} à manger` : undefined);
-    const { bouton: conclure, question } = std.demanderOui({ question: 'Conclure l’échange ?', cout: Math.max(0, -solde), bouton: { texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
-      const [vendre, acheter] = [{ ...panier.vendre }, { ...panier.acheter }];
-      const r = o.agir((e) => source!.echanger(e, vendre, acheter), solde >= 0 ? `Affaire conclue : tu reçois ${nombre(solde)} pièces.` : `Affaire conclue : tu paies ${nombre(-solde)} pièces.`);
+    const { bouton: conclure, question } = std.demanderOui({ question: 'Conclure l’échange ?', cout: Math.max(0, -solde), ...(meubles.some((x) => x.prix >= SEUIL_OUI) && { sansRetour: true, sous: `Il emporte ${meubles.length > 1 ? 'tes meubles' : 'ton meuble'} : ${meubles.map((x) => x.nom.toLowerCase()).join(', ')}` }), bouton: { texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
+      const [vendre, acheter, ids] = [{ ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)];
+      const r = o.agir((e) => (ids.length ? conclureMarche(e, vendre, acheter, ids) : source!.echanger(e, vendre, acheter)), solde >= 0 ? `Affaire conclue : tu reçois ${nombre(solde)} pièces.` : `Affaire conclue : tu paies ${nombre(-solde)} pièces.`);
       if (r?.ok) vider();
       o.peindre();
     } } });
@@ -141,12 +162,14 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     std.bouton({ texte: 'Vider', cle: 'vider', dit: 'Vider le panier', clair: true, inactif: rien, faire: () => { vider(); o.peindre(); } }), conclure, ...question);
   }
 
+  const dette = (v: VueMarchand): HTMLElement | null => (v.doit || v.rendu ? note(`${majuscule(direDette(v.doit, v.rendu))}.`) : null);
   function present(v: VueMarchand): (HTMLElement | null)[] {
     const l = betes(true);
     const ici = sens === 'betes' && !l.length ? 'vendre' : sens;
     return [
       h('div', 'cadre-r', std.ligne({ dessin: o.marchand(), titre: 'Le marchand est là', sous: `Il reste jusqu’à ${heureRonde(v.jusqua ?? MARCHAND.heures[1])} h, avec ${nombre(v.bourse)} pièces`, ...(v.raison && { note: LOIN }),
         boutons: [v.raison && o.versMarchand ? std.bouton({ texte: 'Y aller', cle: 'marchand/aller', dit: 'Aller voir le marchand : son étal s’ouvre quand ton personnage arrive', faire: () => o.versMarchand!() }) : null] })),
+      dette(v),
       onglets(SENS.filter(([x]) => x !== 'betes' || l.length).map(([x, nom]) => [`sens/${x}`, nom] as const), `sens/${ici}`, (c) => { sens = c.slice(5) as Sens; o.peindre(); }),
       ...(ici === 'betes' ? [h('div', 'cadre-r deux-lignes', ...l)] : etal(v, ici)),
       ici !== 'betes' || !vide() ? compte(v) : null,
@@ -159,7 +182,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     return [
       h('div', 'cadre-r', std.ligne({ dessin: o.marchand(), titre: 'Le marchand est en route', sous: quand })),
       h('section', '', h('h2', '', 'Il t’achèterait'), liste.length ? std.cases('prix', liste.map((x) => ({ cle: `prix/${x.ressource}`, dessin: o.dessinRes('commerce-prix', x.ressource), gros: RESSOURCES[x.ressource].nom, petit: prix(x.prix), dit: `${RESSOURCES[x.ressource].nom}, ${prix(x.prix)}`, classe: 'vente-std' }))) : o.vide('Rien de ce que tu as pour le moment.'),
-        note(`Il a ${nombre(v.bourse)} pièces à dépenser à chaque passage.`)),
+        note(`Il a ${nombre(v.bourse)} pièces à dépenser à chaque passage.`), dette(v)),
       l.length ? h('section', '', h('h2', '', 'Il vendra'), std.rangees([{ cle: 'il-vendra', titre: 'Des bêtes et une charrette', dedans: () => l }])) : null,
     ];
   }

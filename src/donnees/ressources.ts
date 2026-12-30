@@ -120,11 +120,13 @@ const BRUTES = {
   charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5 },
 } satisfies Record<string, Recoltee>;
 
-/** Chapitre 5 : le fil, que donne le rouet, le lin à filer, que l'on moissonne quand on a un métier à tisser, et la fourrure du renard, du loup et de l'ours. */
+/** Chapitres 5 et 6 : le fil, que donne le rouet, le lin à filer, que l'on moissonne quand on a un métier à tisser, la fourrure du renard, du loup et de l'ours, et le raisin de la vigne. */
 const A_VENIR = {
   fil: { nom: 'Fil de laine', unite: 'pelote', compte: ['pelote de fil', 'pelotes de fil'], niveau: 2, terrain: 'plaine', metier: 'fileuse', valeur: 5 },
   lin: { nom: 'Lin à filer', unite: 'botte', compte: ['botte de lin', 'bottes de lin'], niveau: 2, terrain: 'plaine', metier: 'paysan', valeur: 5 },
   fourrures: { nom: 'Fourrures', unite: 'fourrure', compte: ['fourrure', 'fourrures'], niveau: 3, terrain: 'foret', metier: 'chasseur', valeur: 12 },
+  // Chapitre 6 : ce que donne la vigne. Il se presse, on n'en fait pas son repas. Il vaut autant qu'un panier de fruits : le prix du vin n'a pas bougé.
+  raisin: { nom: 'Raisin', unite: 'panier', compte: ['panier de raisin', 'paniers de raisin'], niveau: 3, terrain: 'coteau', metier: 'vigneron', valeur: 4 },
 } satisfies Record<string, Recoltee>;
 
 const IMPORTEES = {
@@ -161,13 +163,39 @@ const BIENS = {
   outils: { nom: 'Outils', unite: 'outil', compte: ['outil', 'outils'], niveau: 2 },
   tissu: { nom: 'Tissu', unite: 'coupon', compte: ['coupon de tissu', 'coupons de tissu'], niveau: 2 },
   vetements: { nom: 'Vêtements', unite: 'habit', compte: ['habit', 'habits'], niveau: 3 },
+  // Chapitre 6 : de la table de couture, comme les vêtements : un par catégorie de gens, et le chaud. Ils ne s'usent pas (`src/simulation/habits.ts`).
+  habits_paysan: { nom: 'Habits de paysan libre', unite: 'habit de paysan libre', compte: ['habit de paysan libre', 'habits de paysan libre'], niveau: 3 },
+  habits_chauds: { nom: 'Habits chauds', unite: 'habit chaud', compte: ['habit chaud', 'habits chauds'], niveau: 3 },
+  habits_metier: { nom: 'Habits de gens de métier', unite: 'habit de gens de métier', compte: ['habit de gens de métier', 'habits de gens de métier'], niveau: 4 },
+  beaux_habits: { nom: 'Habits de bourgeois', unite: 'habit de bourgeois', compte: ['habit de bourgeois', 'habits de bourgeois'], niveau: 3 },
+  habits_noblesse: { nom: 'Habits de petite noblesse', unite: 'habit de petite noblesse', compte: ['habit de petite noblesse', 'habits de petite noblesse'], niveau: 5 },
+  habits_cour: { nom: 'Habits de haute noblesse', unite: 'habit de haute noblesse', compte: ['habit de haute noblesse', 'habits de haute noblesse'], niveau: 7 },
+  manteaux: { nom: 'Manteaux de fourrure', unite: 'manteau de fourrure', compte: ['manteau de fourrure', 'manteaux de fourrure'], niveau: 3 },
+  // Ce qui se met sur la tête, cousu à la même table.
+  capuchons: { nom: 'Capuchons', unite: 'capuchon', compte: ['capuchon', 'capuchons'], niveau: 3 },
+  chapeaux: { nom: 'Chapeaux de feutre', unite: 'chapeau de feutre', compte: ['chapeau de feutre', 'chapeaux de feutre'], niveau: 3 },
+  chaperons: { nom: 'Chaperons', unite: 'chaperon', compte: ['chaperon', 'chaperons'], niveau: 3 },
   cuir: { nom: 'Cuir', unite: 'pièce', compte: ['pièce de cuir', 'pièces de cuir'], niveau: 4 },
   tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
   meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },
   poterie: { nom: 'Poterie', unite: 'pot', compte: ['pot en terre cuite', 'pots en terre cuite'], niveau: 2 },
+  bouteilles: { nom: 'Bouteilles et flacons', unite: 'bouteille', compte: ['bouteille', 'bouteilles'], niveau: 3 },
   bougies: { nom: 'Bougies', unite: 'bougie', compte: ['bougie', 'bougies'], niveau: 2 },
   livres: { nom: 'Livres', unite: 'livre', compte: ['livre', 'livres'], niveau: 5 },
-  bijoux: { nom: 'Bijoux', unite: 'bijou', compte: ['bijou', 'bijoux'], niveau: 7 },
+  bijoux_anneau_cuivre: { nom: 'Anneaux de cuivre', unite: 'anneau', compte: ['anneau de cuivre', 'anneaux de cuivre'], niveau: 4 },
+  bijoux_bracelet_cuivre: { nom: 'Bracelets de cuivre', unite: 'bracelet', compte: ['bracelet de cuivre', 'bracelets de cuivre'], niveau: 4 },
+  bijoux_argent: { nom: 'Anneaux d’argent', unite: 'anneau', compte: ['anneau d’argent', 'anneaux d’argent'], niveau: 6 },
+  bijoux_bracelet_argent: { nom: 'Bracelets d’argent', unite: 'bracelet', compte: ['bracelet d’argent', 'bracelets d’argent'], niveau: 6 },
+  bijoux_anneau_or: { nom: 'Anneaux d’or', unite: 'anneau', compte: ['anneau d’or', 'anneaux d’or'], niveau: 7 },
+  bijoux_collier_argent: { nom: 'Colliers d’argent', unite: 'collier', compte: ['collier d’argent', 'colliers d’argent'], niveau: 6 },
+  bijoux_diademe_lapis: { nom: 'Diadèmes au lapis-lazuli', unite: 'diadème', compte: ['diadème au lapis-lazuli', 'diadèmes au lapis-lazuli'], niveau: 7 },
+  bijoux: { nom: 'Anneaux au lapis-lazuli', unite: 'anneau', compte: ['anneau au lapis-lazuli', 'anneaux au lapis-lazuli'], niveau: 7 },
+  bijoux_bracelet_or: { nom: 'Bracelets d’or', unite: 'bracelet', compte: ['bracelet d’or', 'bracelets d’or'], niveau: 7 },
+  bijoux_emeraude: { nom: 'Colliers à l’émeraude', unite: 'collier', compte: ['collier à l’émeraude', 'colliers à l’émeraude'], niveau: 7 },
+  bijoux_collier_lapis: { nom: 'Colliers de lapis-lazuli', unite: 'collier', compte: ['collier de lapis-lazuli', 'colliers de lapis-lazuli'], niveau: 7 },
+  bijoux_bracelet_emeraude: { nom: 'Bracelets à l’émeraude', unite: 'bracelet', compte: ['bracelet à l’émeraude', 'bracelets à l’émeraude'], niveau: 7 },
+  bijoux_diamant: { nom: 'Diadèmes au diamant', unite: 'diadème', compte: ['diadème au diamant', 'diadèmes au diamant'], niveau: 8 },
+  bijoux_couronne: { nom: 'Couronnes à l’émeraude', unite: 'couronne', compte: ['couronne à l’émeraude', 'couronnes à l’émeraude'], niveau: 8 },
   suif: { nom: 'Suif', unite: 'pain', compte: ['pain de suif', 'pains de suif'], niveau: 2 },
   cire: { nom: 'Cire', unite: 'pain', compte: ['pain de cire', 'pains de cire'], niveau: 2 },
 } satisfies Record<string, Fabriquee>;
