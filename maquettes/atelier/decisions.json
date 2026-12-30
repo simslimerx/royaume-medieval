@@ -273,6 +273,19 @@
    "lignes": [
     "La vraie carte : des morceaux du jeu, avec une main qui montre le geste."
    ]
+  },
+  {
+   "menu": "La carte, les petits menus",
+   "lignes": [
+    "Chaque action sur deux lignes : son nom, puis ce qu’elle donne et combien de temps.",
+    "Plus de cinq actions : les quatre plus utiles, puis « Le reste » à déplier."
+   ]
+  },
+  {
+   "menu": "La carte, le haut de l’écran",
+   "lignes": [
+    "Deux rangées : l’heure, l’année et tes réserves ; puis les petites barres et le message à côté."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -391,20 +404,16 @@
   },
   "Petit menu d’une chose": {
    "A": "Avant",
-   "B": "Deux lignes",
-   "C": "Bulle",
-   "D": "Cases"
+   "B": "Choisi"
   },
   "Haut de l’écran": {
    "A": "Avant",
-   "B": "Deux rangées",
-   "C": "Carte d’abord",
-   "D": "Une seule carte"
+   "B": "Choisi"
   }
  },
  "ouverture": {
-  "ou": "ouvrier",
-  "menu": "Petit menu d’une chose",
+  "ou": "haut",
+  "menu": "Haut de l’écran",
   "droite": "B"
  },
  "choisi": {
@@ -434,11 +443,10 @@
   "Lettre": "C",
   "Royaume · Rangement à cases": "B",
   "Menu · Atelier": "B",
-  "Aide · Dessins": "D"
- },
- "prefere": {
+  "Aide · Dessins": "D",
   "Petit menu d’une chose": "B",
   "Haut de l’écran": "B"
  },
+ "prefere": {},
  "attente": []
 }

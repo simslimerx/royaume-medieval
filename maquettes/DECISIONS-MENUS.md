@@ -477,10 +477,33 @@ Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus court
 5. En paysage et sur ordinateur, le même parchemin étroit (420 pixels), au milieu. De même pour les lettres que l'on relit.
 6. **« Mon arrivée »**, le récit du tout début, n'est pas repliée : tout le texte est ouvert, avec un seul bouton (P5).
 
+### La carte, les petits menus (30 décembre)
+
+Ce qui s'ouvre en Agir quand on tient le doigt sur une chose (`roulette.ts`, `rouleau.ts`). Version « deux lignes ». Le geste ne change pas : tenir, glisser jusqu'à une ligne et lever le doigt, ou lever d'abord puis toucher. Vaut aussi pour les menus qu'une ligne ouvre (l'eau, la trousse, « Que semer ? »).
+
+- **La carte** : 236 pixels de large, coins de 14 pixels, ombre comme la bulle de Royaume. Elle reste entière à l'écran.
+- **En haut** : le nom en entier, jamais coupé (« Le marchand ambulant »), et dessous ce qu'il faut savoir, une chose par ligne : « Charpentier, 39 ans » / « S’occupe de son ouvrage » ; « Donnera environ 9 paniers de légumes… ». « Le jeu est en pause », en pâle, au lieu d'« En pause ». La loupe et la croix restent à droite.
+- **Une action, deux lignes** (44 pixels au moins) : l'image de 26 pixels, le nom en gras, et dessous ce qu'elle donne et combien de temps : « Couper » / « 7 bûches, 12 h » (au lieu de « 7 · 12 h ») ; « Réparer » / « 5 bottes de paille, 2 h ». Sans chiffre, quelques mots sur une seule ligne : « Un travail » / « Puis touche la chose » ; « Conduire » / « Puis touche l’endroit » ; « Quantités à garder » / « Ce que tes gens regarnissent ». La phrase entière du jeu reste à la voix.
+  - Un état a sa jauge dessous : « Le toit » / « Patiné ». Une action impossible : nom et image pâles, la raison en rouge, « Pleine ». Une ligne qui ouvre un autre menu garde son chevron.
+- **Plus de cinq actions** : les quatre plus utiles, puis une rangée repliée **« Le reste »**, avec le nombre. Pour un ouvrier : Un travail, Son eau, Chaque jour, Salaire ; le reste : métier, leçon, trousse, renvoyer. Plus de liste à faire défiler dans la carte, ni de petite barre à droite. En glissant le doigt sans le lever, s'arrêter sur « Le reste » l'ouvre.
+- **En bas**, les gestes simples en petits boutons clairs, image et mot : Dedans, Aller, Modifier, Viens.
+- Dans la maquette, « Une famille » ouvre maintenant la bonne carte ; les cartes d'une famille et d'une rencontre n'ont pas été montrées au créateur : les laisser.
+
+### La carte, le haut de l'écran (30 décembre)
+
+Version « deux rangées », partout où l'on voit la carte. Le haut couvre 88 pixels avec un message, au lieu de 204.
+
+1. **Première rangée**, 42 pixels (c'était 48) : l'heure, Pause, les quatre réserves. Sous l'heure, la date avec l'**année**, demandée par le créateur : « Automne 10, an 1 » (« jour » s'enlève pour que cela tienne).
+2. **Seconde rangée**, 38 pixels :
+   - À gauche, les sept petites barres, plus courtes, toutes visibles ; la première, jaune, reste l'Estime. Toucher ouvre « Ce que je fais », comme aujourd'hui.
+   - À droite, sur la place qui reste, **le message** : son image, deux lignes de texte au plus, et au bout « 1/3 » en rouge, qui passe au suivant. Remplace la grande carte et le bouton « Suivant (1 sur 3) ». On l'écarte toujours en le glissant de côté.
+   - Une alerte grave garde son bord rouge et son bouton, dans la même place. Pas montré au créateur.
+3. La bulle de conseil (« Touche le sol pour l’y envoyer… ») se met dessous, comme aujourd'hui.
+4. Avec un clavier et une souris, les mêmes deux rangées, en haut à gauche ; le message a 290 pixels de large.
+
 ## En discussion (ne rien appliquer)
 
-- **Les petits menus de la carte** : trois présentations dans la maquette, « Deux lignes », « Bulle » et « Cases ».
-- **Le haut de l'écran** : trois présentations, « Deux rangées », « Carte d'abord » et « Une seule carte ».
+Rien pour le moment.
 
 ## Réponses à la session principale
 
