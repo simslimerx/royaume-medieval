@@ -408,6 +408,26 @@ describe('la vigne, en rangs', () => {
         verifierComptes(y);
       }
     });
+    it('une ancienne partie avait serré cinq rangs de décor : ils ne donnent que pour un, restent là, et ne coûtent rien', () => {
+      const { e, id, tout } = automne();
+      const t = e.traces.find((x) => x.id === id)!;
+      const s = e.simulation!;
+      const { treilles: _t, ...sans } = s;
+      const avec = (ecart: number): EtatJeu => {
+        const copies = [1, 2, 3, 4].map((i) => ({ ...t, id: `trace-copie-${i}`, trace: t.trace.map((q) => ({ x: q.x, y: q.y + i * ecart })) }));
+        return ok(S.recenserVignes({ ...e, traces: [...e.traces, ...copies], simulation: { ...sans, faits: [...s.faits!, ...copies.map((c) => ({ ...s.faits!.find((f) => f.id === id)!, id: c.id }))] } })).etat;
+      };
+      const serres = S.avancer(relu(avec(0.1)), 0.1);
+      expect(serres.simulation!.chantiers).toEqual([]);
+      expect(S.lireRang(serres, 'trace-copie-2')).toMatchObject({ travail: null, paniers: 0, dit: expect.stringMatching(/Trop serré/) });
+      expect(recolte(toutFaire(serres), 'raisin')).toBeCloseTo(tout, 6);
+      // Cueilli, le premier s'efface : ses voisins ne se mettent pas à donner.
+      const apres = S.avancer(ok(M.supprimerTrace(toutFaire(serres), id)).etat, 8);
+      expect(recolte(toutFaire(apres), 'raisin')).toBeCloseTo(tout, 6);
+      // À trente centimètres, le premier et le quatrième ; à un mètre, tous.
+      expect(recolte(toutFaire(avec(0.3)), 'raisin')).toBeCloseTo(tout * 2, 1);
+      expect(recolte(toutFaire(avec(1)), 'raisin')).toBeCloseTo(tout * 5, 1);
+    });
     it('vendangé, effacé, retracé : plus une grappe, quatre fois de suite, sauvegarde comprise', () => {
       const { e: e0, id: id0, a, b, tout } = automne();
       let e = toutFaire(e0);

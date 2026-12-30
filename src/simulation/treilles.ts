@@ -1,6 +1,7 @@
 import { solEn } from '../carte/lecture';
 import type { EtatJeu, TracePose } from '../jeu/contrat';
 import { carteDe } from '../modele';
+import { longeUnRang } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { estFait } from './bati';
 import type { Personne } from './contrat';
@@ -43,7 +44,7 @@ const uneFois = (l: readonly Bout[], deja: readonly Bout[] = []): Bout[] => l.re
 /** Ajoute un bout, soudé au dernier s'il le prolonge tout droit. */
 function ajouter<T extends Bout>(l: readonly T[], x: T): T[] {
   const d = l.at(-1);
-  if (d && (d as Ceps).an === (x as Ceps).an && Math.hypot(d.b.x - x.a.x, d.b.y - x.a.y) < 1e-6) {
+  if (d && (d as Ceps).an === (x as Ceps).an && !(d as Ceps).serre && Math.hypot(d.b.x - x.a.x, d.b.y - x.a.y) < 1e-6) {
     const croix = (d.b.x - d.a.x) * (x.b.y - x.a.y) - (d.b.y - d.a.y) * (x.b.x - x.a.x);
     if (Math.abs(croix) < 1e-6 * Math.max(1, long(d) * long(x)) && (d.b.x - d.a.x) * (x.b.x - x.a.x) + (d.b.y - d.a.y) * (x.b.y - x.a.y) > 0) return [...l.slice(0, -1), { ...d, b: x.b }];
   }
@@ -51,9 +52,34 @@ function ajouter<T extends Bout>(l: readonly T[], x: T): T[] {
 }
 const estRang = (t: TracePose): boolean => t.type === RANG;
 
+/** Le pas auquel on regarde si un vieux rang en serre un autre (m). */
+const PAS_SERRE = 0.25;
+/**
+ * Des rangs que l'on n'a pas plantés soi-même, chaque mètre de terrain une seule fois. On pouvait autrefois les serrer pour décorer : à moins de l'écart que
+ * la pose exige aujourd'hui (`longeUnRang`), seul le premier donne ; les autres restent là, `serre`.
+ */
+function vieuxRangs(traces: readonly TracePose[], deja: readonly Ceps[] = []): Ceps[] {
+  const res: Ceps[] = [];
+  const paires: (readonly [Vec, Vec])[] = deja.filter((c) => !c.serre).map(({ a, b }) => [a, b] as const);
+  for (const v of uneFois(traces.flatMap(traceVoulue), deja)) {
+    const n = Math.max(1, Math.ceil(long(v) / PAS_SERRE));
+    const neufs: Ceps[] = [];
+    for (let i = 0; i < n; i++) {
+      const x = partDe({ a: v.a, b: v.b }, [(long(v) * i) / n, (long(v) * (i + 1)) / n]);
+      const serre = longeUnRang({ x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 }, v.a, v.b, paires);
+      const d = neufs.at(-1);
+      if (d && !!d.serre === serre) neufs[neufs.length - 1] = { ...d, b: x.b };
+      else neufs.push({ ...x, ...(serre && { serre: true as const }) });
+    }
+    res.push(...neufs);
+    paires.push(...neufs.filter((c) => !c.serre).map(({ a, b }) => [a, b] as const));
+  }
+  return res;
+}
+
 // ───────────── Ce qui est en terre ─────────────
 
-interface Terre { vieux: readonly Bout[]; jeunes: readonly Bout[] }
+interface Terre { vieux: readonly Bout[]; jeunes: readonly Bout[]; serres: readonly Bout[] }
 let enTerre: { cles: readonly unknown[]; k: number; t: Terre } | null = null;
 /** Tous les ceps du pays, là où ils sont vraiment : ceux qui donnent cette année, et les trop jeunes. */
 function terre(etat: EtatJeu, k: number): Terre {
@@ -62,15 +88,16 @@ function terre(etat: EtatJeu, k: number): Terre {
   const ceps = s?.treilles?.ceps;
   const cles = [bouts, bouts ? null : ceps, bouts || ceps ? null : etat.traces, bouts || ceps ? null : s?.faits];
   if (enTerre?.k === k && enTerre.cles.every((x, i) => x === cles[i])) return enTerre.t;
-  const tous: (Bout & { jeune: boolean })[] = bouts ? bouts.filter((b) => b.cle === CLE && b.enTrop === undefined).map((b) => ({ ...b, jeune: b.plante !== undefined }))
+  const tous: (Bout & { jeune: boolean; serre?: true })[] = bouts ? bouts.filter((b) => b.cle === CLE && b.enTrop === undefined).map((b) => ({ ...b, jeune: b.plante !== undefined }))
     : ceps ? ceps.map((c) => ({ ...c, jeune: c.an !== undefined && c.an >= k }))
-      : uneFois(etat.traces.filter((t) => estRang(t) && estFait(etat, t.id)).flatMap(traceVoulue)).map((b) => ({ ...b, jeune: false }));
-  const t = { vieux: tous.filter((b) => !b.jeune), jeunes: tous.filter((b) => b.jeune) };
+      : vieuxRangs(etat.traces.filter((t) => estRang(t) && estFait(etat, t.id))).map((b) => ({ ...b, jeune: false }));
+  const donnent = tous.filter((b) => !b.serre);
+  const t = { vieux: donnent.filter((b) => !b.jeune), jeunes: donnent.filter((b) => b.jeune), serres: tous.filter((b) => b.serre) };
   enTerre = { cles, k, t };
   return t;
 }
 /** Ce qui est debout de ce rang. */
-interface Debout { vieux: readonly Bout[]; metres: number; jeunes: number }
+interface Debout { vieux: readonly Bout[]; metres: number; jeunes: number; serres: number }
 const debouts = new WeakMap<TracePose, { t: Terre; d: Debout }>();
 function debout(etat: EtatJeu, t: TracePose, k: number): Debout {
   const la = terre(etat, k);
@@ -80,7 +107,7 @@ function debout(etat: EtatJeu, t: TracePose, k: number): Debout {
   // Le long du rang, pour que l'on avance d'un bout à l'autre.
   const rang = (b: Bout): number => { const m = { x: (b.a.x + b.b.x) / 2, y: (b.a.y + b.b.y) / 2 }; return voulus.reduce((mieux, v) => { const l = long(v) || 1; const s = Math.max(0, Math.min(l, ((m.x - v.a.x) * (v.b.x - v.a.x) + (m.y - v.a.y) * (v.b.y - v.a.y)) / l)); const d = Math.hypot(v.a.x + ((v.b.x - v.a.x) * s) / l - m.x, v.a.y + ((v.b.y - v.a.y) * s) / l - m.y); return d < mieux.d - 1e-9 ? { d, s: v.de + s } : mieux; }, { d: Infinity, s: 0 }).s; };
   const vieux = la.vieux.flatMap((b) => couverts(b, voulus)).map((b) => ({ b, s: rang(b) })).sort((x, y) => x.s - y.s).map((x) => x.b);
-  const d = { vieux, metres: metresDe(vieux), jeunes: metresDe(la.jeunes.flatMap((b) => couverts(b, voulus))) };
+  const d = { vieux, metres: metresDe(vieux), jeunes: metresDe(la.jeunes.flatMap((b) => couverts(b, voulus))), serres: metresDe(la.serres.flatMap((b) => couverts(b, voulus))) };
   debouts.set(t, { t: la, d });
   return d;
 }
@@ -88,7 +115,7 @@ const traceDe = (m: Pick<Monde, 'etat'>, id: string): TracePose | undefined => m
 function rang(m: Monde, id: string): Debout | null {
   const t = traceDe(m, id);
   const d = t && debout(m.etat, t, campagne(m.jour));
-  return d && d.metres + d.jeunes > 0 ? d : null;
+  return d && d.metres + d.jeunes + d.serres > 0 ? d : null;
 }
 
 // ───────────── Planter, arracher ─────────────
@@ -100,11 +127,11 @@ const ecrire = (m: Monde, e: Partial<EtatTreilles>): void => {
 /** Les rangs déjà debout sont de vieux rangs : à l'ouverture d'une ancienne partie, une fois pour toutes. Sans effet s'il n'y a pas de vigne, ou si c'est fait. */
 export function recenserLesRangs(m: Monde): void {
   if (m.sim.ouvrages || m.sim.treilles?.ceps || !m.etat.traces.some(estRang)) return;
-  ecrire(m, { ceps: uneFois(m.etat.traces.filter((t) => estRang(t) && m.sim.faits?.some((f) => f.id === t.id)).flatMap(traceVoulue)) });
+  ecrire(m, { ceps: vieuxRangs(m.etat.traces.filter((t) => estRang(t) && m.sim.faits?.some((f) => f.id === t.id))) });
 }
 /** Ceux d'une maison que l'on reprend, jardin compris : déjà en terre. */
 export function reprendreDesRangs(m: Monde, traces: readonly TracePose[]): void {
-  if (m.sim.treilles?.ceps) ecrire(m, { ceps: [...m.sim.treilles.ceps, ...uneFois(traces.filter(estRang).flatMap(traceVoulue), m.sim.treilles.ceps)] });
+  if (m.sim.treilles?.ceps) ecrire(m, { ceps: [...m.sim.treilles.ceps, ...vieuxRangs(traces.filter(estRang), m.sim.treilles.ceps)] });
 }
 /** Tout est tenu pour planté depuis longtemps (`toutEstFait`). */
 export function rangsTousFaits(m: Monde): void {
@@ -232,7 +259,7 @@ export const rangDuVigneron = (m: Monde, p: Personne): Travail | null => (p.stat
 /** Qui n'a vraiment plus rien à faire s'occupe du rang le plus proche. */
 export const rangAuRepos = (m: Monde, p: Personne): Travail | null => leRang(m, p, VIGNE.auRepos, () => 1);
 /** Y a-t-il ici un rang de vigne debout ? */
-export const aDesRangs = (m: Monde): boolean => m.etat.traces.some((t) => estRang(t) && rang(m, t.id) !== null);
+export const aDesRangs = (m: Monde): boolean => m.etat.traces.some((t) => { const d = estRang(t) ? rang(m, t.id) : null; return !!d && d.metres + d.jeunes > 0; });
 /** En a-t-on planté ou soigné soi-même ? */
 export const seSoigneDesRangs = (m: Pick<Monde, 'sim'>): boolean => m.sim.treilles?.an !== undefined || !!m.sim.treilles?.ceps?.some((c) => c.an !== undefined) || !!m.sim.ouvrages?.bouts.some((b) => b.cle === CLE && b.plante !== undefined);
 
@@ -263,7 +290,7 @@ export function vueRang(m: Monde, id: string): VueRang | null {
   const taille = d.metres > 0 && metresDe(resteDe(d, f.taille)) <= MIETTE;
   return {
     travail, avancement: t && t.heures > 0 ? t.fait / t.heures : 0, paniers: n, vendange,
-    dit: d.metres <= 0 ? `Tout jeune : premier raisin ${dans}.` : (vendange ? 'Vendangé : il se repose jusqu’à l’hiver.' : travail === 'vendanger' ? `Raisin mûr : ${raisin}, à prendre avant l’hiver.`
+    dit: d.metres + d.jeunes <= 0 ? 'Trop serré contre un autre rang : il décore, et ne donne pas de raisin.' : d.metres <= 0 ? `Tout jeune : premier raisin ${dans}.` : (vendange ? 'Vendangé : il se repose jusqu’à l’hiver.' : travail === 'vendanger' ? `Raisin mûr : ${raisin}, à prendre avant l’hiver.`
       : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ` Les mètres ajoutés donneront ${dans}.` : ''),
   };
 }

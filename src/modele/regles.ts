@@ -432,6 +432,15 @@ export function calerPied(etat: EtatJeu, e: ExterieurPose): Vec | null {
 /** `relu` : un tracé d'une sauvegarde, déjà accepté. Il frôlait peut-être l'angle d'une pièce ouverte depuis : ses murs ne le font pas perdre. */
 /** Entre deux rangs de vigne côte à côte (m), au moins. */
 const ENTRE_RANGS = 0.7;
+/** Ce point d'un trait de `a` vers `b` longe-t-il l'un de ces rangs de vigne, trop près et entre ses deux bouts ? Le croiser ou le prolonger n'est pas le longer. */
+export function longeUnRang(p: Vec, a: Vec, b: Vec, rangs: readonly (readonly [Vec, Vec])[]): boolean {
+  return rangs.some(([c, d]) => {
+    const cd = moins(d, c);
+    if (Math.abs(croix(moins(b, a), cd)) >= 0.5 * distance(a, b) * distance(c, d)) return false;
+    const k = scalaire(moins(p, c), cd);
+    return k > 1e-6 && k < scalaire(cd, cd) - 1e-6 && projeter(p, c, d).d < ENTRE_RANGS;
+  });
+}
 /**
  * Deux rangs de vigne ne partagent pas la même terre : ni l'un sur l'autre, ni collés, ni un rang revenu sur lui-même. Ils peuvent se croiser, ou se suivre
  * bout à bout. Ce qui était déjà tracé n'est pas rejugé : on peut toujours allonger un vieux rang trop serré.
@@ -440,9 +449,6 @@ function vigneSurVigne(etat: EtatJeu, t: Pick<TracePose, 'trace' | 'ferme'> & { 
   const siens = segmentsTrace(t);
   const autres = tracesAutour(etat, elargir(boite(t.trace), 1)).filter((x) => x.type === 'rang_vigne' && x.id !== t.id).flatMap(segmentsTrace);
   const avant = etat.traces.filter((x) => x.id === t.id).flatMap(segmentsTrace);
-  const long = (a: Vec, b: Vec, c: Vec, d: Vec): boolean => Math.abs(croix(moins(b, a), moins(d, c))) < 0.5 * distance(a, b) * distance(c, d);
-  /** Ce point longe-t-il ce trait, entre ses deux bouts ? Le prolonger n'est pas le longer. */
-  const longe = (p: Vec, a: Vec, b: Vec): boolean => { const ab = moins(b, a); const k = scalaire(moins(p, a), ab); return k > 1e-6 && k < scalaire(ab, ab) - 1e-6 && projeter(p, a, b).d < ENTRE_RANGS; };
   const pres = (p: Vec, q: Vec): boolean => distance(p, q) < 0.01;
   const serres: Vec[] = [];
   siens.forEach(([a, b], i) => {
@@ -451,7 +457,7 @@ function vigneSurVigne(etat: EtatJeu, t: Pick<TracePose, 'trace' | 'ferme'> & { 
     const n = Math.max(1, Math.ceil(distance(a, b) / 0.2));
     for (let k = 0; k < n; k++) {
       const p = plus(a, { x: ((b.x - a.x) * (k + 0.5)) / n, y: ((b.y - a.y) * (k + 0.5)) / n });
-      if ([...autres, ...siens.filter((_, j) => j !== i)].some(([c, d]) => long(a, b, c, d) && longe(p, c, d))) serres.push(p);
+      if (longeUnRang(p, a, b, [...autres, ...siens.filter((_, j) => j !== i)])) serres.push(p);
     }
   });
   // Un frôlement ne compte pas.
