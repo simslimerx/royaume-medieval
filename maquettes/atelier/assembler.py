@@ -153,13 +153,17 @@ D['zones'] = [
   ['jardin', 11, 3, 1.6, 1.4, 'j_bucher'], ['jardin', 20, 15, 1.2, 4, 'j_cloture'], ['meubler', 6, 6, 1.3, 1.3, 'm_coffre'],
 ]
 K = D['cles']
+D['depart']['reserves'] = K['ecran/Réserves']
+# « Biens » lui-même : dans le jeu, il ouvre Réserves ; ici, c'est un écran à part, pour essayer d'autres présentations
+for nom, T in (('biens', K), ('av_biens', D['avance']['cles'])):
+    D['ecrans'][nom] = {**D['ecrans'][T['ecran/Réserves']], 'menu': 'Royaume · Biens', 'nom': nom}; D['depart'][nom] = nom
 SOMMAIRE = [
   ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
-  ['Royaume', [['royaume', 'Aujourd’hui']] + [[k, c.split('/')[1]] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
-  ['Royaume, partie plus avancée', [['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons'], ['av_prets', 'Prêts (une dette en cours)']]],
+  ['Royaume', [['royaume', 'Aujourd’hui'], ['biens', 'Biens (en entrant)']] + [[k, c.split('/')[1]] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
+  ['Royaume, partie plus avancée', [['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons'], ['av_prets', 'Prêts (une dette en cours)']]],
   ['Menu', [['menu', 'Menu et réglages']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]

@@ -10,3 +10,5 @@ Rien ici n'est dans le jeu. `python3 assembler.py` refait `../menus.html` à par
 - `gabarit.html` : la page autour du téléphone.
 
 `releve/` : les scripts Playwright qui refont le relevé (serveur de développement du jeu sur le port 7412).
+
+Règle du créateur : dans la vue côte à côte, la gauche (« Actuel ») ne prend une nouvelle présentation (`choisi` dans `decisions.json`) qu'après son autorisation finale, pas dès qu'il en préfère une.

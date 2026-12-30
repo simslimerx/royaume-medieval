@@ -70,8 +70,10 @@ function montrer(k, dit) {
   ordre = $$('button,summary,input');
   sansPlus();
   reperer();
+  const outils = { montrer, aller, deplier, D, k, lien: (b) => cible(k, rang(b)) };
   const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu]];
-  if (v) v(jeu, { montrer, aller, deplier, D, k });
+  if (v) v(jeu, outils);
+  window.HABILLER?.(jeu, outils, choixVariantes);
   const b = $('.bulle');
   if (b) { if (dit) { b.textContent = dit; b.classList.add('visible'); } else if (!N.bulle) b.classList.remove('visible'); minuteur = setTimeout(() => b.classList.remove('visible'), 5000); }
   if (dit && $('.plein')) dire(dit);
@@ -79,18 +81,23 @@ function montrer(k, dit) {
   for (const e of $$('.ecrans-r [aria-selected="true"]')) e.scrollIntoView({ inline: 'center', block: 'nearest' });
   document.documentElement.dataset.moment = moment;
   if ($('.apparence')) $$('.apparence button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === (reglage ?? 2))));
-  parent.postMessage({ quoi: 'ici', k, menu: N.menu, nom: N.nom }, '*');
+  parent.postMessage({ quoi: 'ici', k, menu: N.menu, nom: N.nom, groupe: $('.ecrans-r[aria-label="Biens"]') ? 'Royaume · Biens' : '' }, '*');
 }
 let reglage = null, duo = false;
 /** Un repère sur chaque morceau d'« Aujourd'hui », le même dans toutes les versions : c'est ce qui les relie. */
 const NOMS = { Toi: 'toi', 'Ce qui manque': 'manque', 'Le temps': 'temps', 'À savoir': 'savoir', Lettres: 'lettres', 'Travaux en cours': 'travaux', Réserves: 'reserves', Habitants: 'habitants', Logements: 'logements', 'Plus tard': 'plus' };
 function reperer() {
   const c = $('.contenu');
+  if (c && $('.resume-r.trois', c) && $('.stock-r', c)) {
+    for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
+    return;
+  }
   if (!c || !D.ecrans[ici].menu.endsWith('Aujourd’hui') || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });
   for (const s of $$('section', c)) { const n = NOMS[s.querySelector('h2')?.textContent]; if (!n) continue; s.dataset.l = n; $$('.ligne-r, .stock-r, .case-file, .maintenant-file', s).forEach((l, i) => { l.dataset.l = n + '-' + i; }); }
 }
 function deplierPli(b, oui) {
+  if (b.hasAttribute('data-volet')) { if (!oui) return; for (const x of $$('[data-volet]')) if (x !== b) { x.setAttribute('aria-expanded', 'false'); document.getElementById('pli-' + x.dataset.pli).hidden = true; } }
   if (oui && b.hasAttribute('data-seul')) for (const x of $$('[data-seul][aria-expanded="true"]')) if (x !== b) deplierPli(x, false);
   b.setAttribute('aria-expanded', String(oui));
   const p = document.getElementById('pli-' + b.dataset.pli); if (p) p.hidden = !oui;
@@ -99,14 +106,13 @@ function deplierPli(b, oui) {
 function eclairer(ids) {
   for (const e of $$('.choisi-m')) e.classList.remove('choisi-m');
   const tous = $$('.contenu [data-l]').map((e) => [e, e.dataset.l.split(' ')]);
-  const chercher = (i) => { const l = tous.filter(([, x]) => x.includes(i)).map(([e]) => e); return l.length ? l : /-\d+$/.test(i) && !i.startsWith('case') ? chercher(i.replace(/-\d+$/, '')) : []; };
+  const chercher = (i) => { const l = tous.filter(([, x]) => x.includes(i)).map(([e]) => e); return l.length ? l : /-\d+$/.test(i) ? chercher(i.replace(/-\d+$/, '')) : []; };
   const vus = new Set();
   for (const i of ids) {
     const l = chercher(i);
     for (const e of l) {
-      const dans = e.closest('.dedans-m[hidden]');
-      const p = e.dataset.pli ? e : dans && $(`[data-pli="${dans.id.slice(4)}"]`);
-      if (p) deplierPli(p, true);
+      if (e.dataset.pli) deplierPli(e, true);
+      for (let d = e.closest('.dedans-m[hidden]'); d; d = d.parentElement.closest('.dedans-m[hidden]')) deplierPli($(`[data-pli="${d.id.slice(4)}"]`), true);
     }
     // Le plus précis : une ligne plutôt que la rangée qui la contient.
     const visibles = l.filter((e) => e.getClientRects().length);
@@ -146,6 +152,7 @@ jeu.addEventListener('click', (ev) => {
   if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.matches('.lien-m, .case-file'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
   if (b.tagName === 'LABEL') return;
+  if (b.closest('.onglets') && net(b) === 'Biens') return aller(D.ecrans[ici].av ? 'av_biens' : 'biens');
   if (b.dataset.va) return aller(b.dataset.va, b.dataset.dit);
   if (b.tagName === 'INPUT' && b.type !== 'checkbox') return;
   let l;

@@ -21,13 +21,26 @@
     "Royaume · Aujourd’hui": {
       "A": "Avant",
       "B": "Choisi"
+    },
+    "Royaume · Réserves": {
+      "A": "Avant",
+      "B": "B · une page",
+      "C": "C · volets"
+    },
+    "Royaume · Biens": {
+      "A": "Avant",
+      "B": "B · accueil",
+      "C": "C · images",
+      "D": "D · liste",
+      "E": "E · petit menu"
     }
   },
-  "defaut": {
-    "Royaume · Aujourd’hui": "B"
-  },
   "ouverture": {
-    "ou": "royaume",
+    "ou": "biens",
+    "menu": "Royaume · Biens",
     "droite": "B"
+  },
+  "choisi": {
+    "Royaume · Aujourd’hui": "B"
   }
 }

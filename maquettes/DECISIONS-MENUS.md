@@ -34,6 +34,11 @@ Disparaissent de cette page : les quatre cases du haut (habitants, lits, à mang
 
 Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 
+## En discussion (ne rien appliquer)
+
+- **Royaume, « Biens »** : comment y entrer et passer d'une page à l'autre (quatre présentations montrées : une page d'accueil en cases, des onglets avec images et point rouge, une liste qui s'ouvre sur place, un petit menu au-dessus du bouton).
+- **Royaume, Biens, « Réserves »** : une seule page avec des rangées repliées, ou trois volets.
+
 ## Demandé d'avance
 
 - **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)

@@ -15,6 +15,7 @@ const picto = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="icone">
 const faire = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 const propre = (e) => (e ? e.textContent.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim() : '');
 const sansArticle = (t) => t.replace(/^(le |la |les |l’)/, '');
+const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const enListe = (l) => (l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' et ' + l.at(-1));
 
 /** Les phrases du jeu, en plus court : l'essentiel sur une ligne ou deux, le reste se lit en touchant le bouton. */
@@ -87,7 +88,110 @@ function bandeauCiel(temps) {
   return [ciel, cielP];
 }
 
+/** Lit la page « Réserves » : ce que l'on a, où c'est, ce que l'on veut garder, et ce qui est plein. */
+function lireReserves(jeu, { D, k, lien }) {
+  const c = jeu.querySelector('.contenu');
+  if (!c?.querySelector('.resume-r.trois') || !c.querySelector('.stock-r')) return null;
+  const nombre = (t) => +t.replace(/\D/g, '') || 0;
+  const rangements = [...c.querySelectorAll('.garde-r')].map((l) => {
+    const contenu = propre(l.querySelector('.doux')).split(' · ').map((x) => /^(.+?) ([\d\s\u202f]+|moins de 1)(?:, (.*))?$/.exec(x)).filter(Boolean).map((m) => ({ nom: m[1], n: m[2].trim(), garde: m[3] }));
+    return { l, nom: propre(l.querySelector('b')), chez: l.closest('section').querySelector('h2').textContent, contenu, total: propre(l.querySelector('.total-garde')), plein: !!l.querySelector('.plein-r'), va: lien(l.querySelector('.voir')) || D.depart.accueil };
+  });
+  const familles = [...c.querySelectorAll('.cadre-r.deux')].map((x) => ({ nom: x.parentElement.querySelector('h2').textContent, res: [...x.querySelectorAll('.stock-r')] }));
+  const [jours] = [...c.querySelectorAll('.resume-r b')].map((b) => propre(b));
+  const lieux = [...c.querySelectorAll('.lieux-r .ligne-r')], autre = c.querySelector('[data-cle="entrepot/tous"]');
+  const regles = lieux.filter((l) => !/Rien de réglé/.test(l.textContent)).length;
+  const table = [...c.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Où va quoi ?');
+  const tas = rangements.filter((r) => r.nom === 'Tas'), pleins = rangements.filter((r) => r.plein);
+
+  /** Ce qui ne va pas, avec son bouton. */
+  const soucis = () => {
+    const l = [];
+    const un = (titre, suite, bouton, va, dit, rs) => { const x = faire(`<div class="ligne-r attention">${ALERTE}<p><b></b><span class="doux"></span></p><button type="button" class="regler-m"></button></div>`); x.querySelector('b').textContent = titre; x.querySelector('.doux').textContent = suite; const b = x.querySelector('button'); b.textContent = bouton; b.dataset.va = va; b.dataset.dit = dit; return l.push(x); };
+    if (pleins.length) un(`Plein : ${enListe(pleins.map((r) => r.nom.toLowerCase()))}`, pleins.length > 1 ? 'Pose d’autres rangements' : 'Pose un autre rangement', 'Poser', D.depart.jardin, 'Les rangements sont ici : Abris, Réserves.');
+    if (tas.length) un(`${tas.length} tas par terre`, majuscule(enListe([...new Set(tas.flatMap((r) => r.contenu.map((x) => x.nom.toLowerCase())))])), 'Ranger', k, 'Ton personnage va tout rentrer.');
+    if (!l.length) return null;
+    const s = faire('<section><h2>À ranger</h2><div class="cadre-r alerte-r"></div></section>'); s.lastChild.append(...l); return s;
+  };
+  /** Les ressources en petites cases ; en toucher une dit où elle est. */
+  const grille = () => familles.map((f) => {
+    const s = faire('<section><h2></h2><div class="grille-m"></div></section>'), g = s.lastChild;
+    const court = { 'Ressources primaires': 'Matières', 'Matériaux de construction': 'Matériaux', 'Nourriture et boissons': 'À manger', 'Biens et outils': 'Biens et outils' }[f.nom] || f.nom;
+    s.firstChild.textContent = court === 'À manger' ? `À manger : ${jours}` : court;
+    if (court === 'À manger') lier(s.firstChild, 'case-0');
+    for (const r of f.res) {
+      const nom = propre(r.querySelector('span').firstChild), cle = 'res-' + r.dataset.l;
+      const b = faire(`<button type="button" class="res-m" data-pli="${cle}" data-seul aria-expanded="false"><span><b></b><em></em></span></button>`);
+      b.prepend(r.querySelector('img')); b.querySelector('b').textContent = propre(r.querySelector(':scope > b')); b.querySelector('em').textContent = nom; lier(b, r.dataset.l);
+      if (r.classList.contains('aucun')) b.classList.add('vide');
+      const p = faire(`<div class="dedans-m cadre-r" id="pli-${cle}" hidden></div>`);
+      const la = rangements.flatMap((x) => x.contenu.filter((y) => y.nom === nom).map((y) => ({ ...y, x })));
+      for (const { n, garde, x } of la) {
+        const li = faire('<div class="ligne-r"><p><b></b><span class="doux"></span></p><b class="total-garde"></b><button type="button" class="regler-m discret">Voir</button></div>');
+        li.querySelector('b').textContent = x.nom === 'Tas' ? 'Tas par terre' : x.nom;
+        li.querySelector('.doux').textContent = [x.chez === 'Dehors' ? 'dehors' : x.chez, garde && (/années|ans/.test(garde) ? `se garde ${garde}` : `encore ${garde}`)].filter(Boolean).join(', ');
+        li.querySelector('.total-garde').textContent = n; li.querySelector('button').dataset.va = x.va; p.append(li);
+      }
+      if (!la.length) p.append(faire('<p class="vide-r">Nulle part pour le moment.</p>'));
+      g.append(b, p);
+    }
+    return s;
+  });
+  /** Un rangement par ligne ; les tas à terre n'en font qu'une. */
+  const lignesRangements = () => {
+    const l = rangements.filter((r) => r.nom !== 'Tas').map((r) => {
+      const chez = r.chez === 'Dehors' ? '' : r.chez;
+      if (chez) r.l.querySelector('b').textContent = `${r.nom}, ${chez}`;
+      r.l.querySelector('.voir').classList.add('regler-m', 'discret');
+      return r.l;
+    });
+    if (tas.length) {
+      const somme = {}; for (const x of tas.flatMap((r) => r.contenu)) somme[x.nom] = (somme[x.nom] || 0) + nombre(x.n);
+      const t = tas[0].l; t.querySelector('b').textContent = `${tas.length} tas par terre`; t.querySelector('.doux').textContent = Object.entries(somme).map(([a, n]) => `${a} ${n}`).join(' · ');
+      t.querySelector('.total-garde').textContent = Object.values(somme).reduce((a, n) => a + n, 0); t.querySelector('.voir').classList.add('regler-m', 'discret');
+      lier(t, ...tas.map((r) => r.l.dataset.l)); l.push(t);
+    }
+    return l;
+  };
+  const nR = rangements.filter((r) => r.nom !== 'Tas').length;
+  return { c, D, soucis, grille, lignesRangements, lieux, autre, regles, table, pleins, nR, toutes: c.querySelector('[data-cle="toutes"]') };
+}
+const ALERTE = '<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M12 4L2.500 20h19zM12 10v5M12 17.500v0"/></svg>';
+
 window.VARIANTES = {
+  'Royaume · Réserves': {
+    /** Une seule page : ce qui ne va pas, les ressources en petites cases, puis les rangements et les quantités, repliés. */
+    B(jeu, o) {
+      const A = lireReserves(jeu, o); if (!A) return;
+      const { c, soucis, grille, lignesRangements, lieux, autre, regles, table, pleins, nR, toutes } = A;
+      const page = faire('<div class="essentiel-m reserves-m"></div>');
+      const s = soucis(); if (s) page.append(s);
+      page.append(...grille(), toutes);
+      const r = faire('<section><h2>Où et combien</h2><div class="cadre-r plis-m"></div></section>');
+      r.lastChild.append(pli('rangements', 'Rangements', `${nR}${pleins.length ? `, dont ${pleins.length} plein${pleins.length > 1 ? 's' : ''}` : ''}`, lignesRangements(), ['rangements']),
+        pli('garder', 'Quantités à garder', regles ? `${regles} réglée${regles > 1 ? 's' : ''}` : 'Rien de réglé', [...lieux, autre], ['garder']));
+      page.append(r); if (table) page.append(table);
+      c.replaceChildren(page);
+    },
+    /** Trois volets : un seul sujet à la fois à l'écran. */
+    C(jeu, o) {
+      const A = lireReserves(jeu, o); if (!A) return;
+      const { c, soucis, grille, lignesRangements, lieux, autre, regles, table, toutes } = A;
+      const page = faire('<div class="essentiel-m reserves-m"></div>');
+      const n = faire('<div class="segments volets-m" role="group" aria-label="Que montrer"></div>');
+      const s = soucis(); if (s) page.append(s);
+      page.append(n);
+      const volet = (cle, nom, ouvert, ...dedans) => {
+        const b = faire(`<button type="button" data-pli="${cle}" data-volet aria-expanded="${ouvert}"></button>`); b.textContent = nom; n.append(b);
+        const p = faire(`<div class="dedans-m" id="pli-${cle}"></div>`); p.hidden = !ouvert; p.append(...dedans.filter(Boolean)); page.append(p);
+      };
+      const cadre = (l) => { const x = faire('<div class="cadre-r"></div>'); x.append(...l); return x; };
+      volet('v-res', 'Ressources', true, ...grille(), toutes);
+      volet('v-rang', 'Rangements', false, cadre(lignesRangements()), table);
+      volet('v-garder', 'À garder', false, faire('<p class="mot-m">Ce que tu veux toujours avoir, lieu par lieu. Tes gens regarnissent jusque-là.</p>'), cadre(lieux), autre);
+      c.replaceChildren(page);
+    },
+  },
   'Royaume · Aujourd’hui': {
     /** Retenu par le créateur : une phrase par sorte de problème, et plus rien de ce qui a déjà son onglet. */
     R(jeu, { D, k }) {
@@ -186,4 +290,113 @@ window.VARIANTES = {
       c.replaceChildren(page);
     },
   },
+};
+
+// ───────── Biens : comment on y entre, et comment on passe de l'un à l'autre
+const BIENS = [['Réserves', 'Réserves', TRACES.ranger], ['Outils', 'Outils', 'M13 8L5 19.500M9.500 5.500l8 5.500M9.500 5.500c2-2 4.500-2.500 7-1M17.500 11l3-4'], ['Bêtes', 'Bêtes', 'M3 9c0 6 3.500 9.500 8.500 9.500 4.500 0 6.500-3.500 6.500-8.500V7.500a2.500 2.500 0 0 0-5 0c0 2.500-2.500 3.500-4.500 3.500C6.500 11 4.500 10.500 3 9zM18 7l3 1.500-3 1M15.500 5l-.8-2M10 18.500V21M13.500 18V21M15.500 7.500v0'],
+  ['Chasse', 'Chasse', 'M6 3c9 2 13 6 15 15M6 3l15 15M3.500 20.500L15 9M15 9l-4 .5M15 9l-.5 4M3.500 20.500l3-.5M3.500 20.500l.5-3'], ['Logements', 'Maisons', 'M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5h4v5']];
+/** L'essentiel de chaque page de Biens, lu dans la page elle-même : [gros, petit, ça va mal]. */
+function etatDesBiens({ D, k }) {
+  const T = D.ecrans[k].av ? D.avance : D;
+  const page = (n) => { const x = document.createElement('div'); x.innerHTML = D.ecrans[T.cles['ecran/' + n]].html; return x.querySelector('.contenu'); };
+  const [r, o, b, c, m] = BIENS.map(([n]) => page(n));
+  const noms = (l) => l.map((x) => propre(x.querySelector('b')));
+  const pleins = [...r.querySelectorAll('.garde-r')].filter((x) => x.querySelector('.plein-r')).map((x) => propre(x.querySelector('b')).toLowerCase());
+  const outils = [...o.querySelector('.cadre-r').querySelectorAll('.ligne-r')], uses = outils.filter((x) => !/Neu/.test(x.querySelector('.doux')?.textContent || ''));
+  const betes = [...b.querySelectorAll('.cadre-r .ligne-r')], malB = betes.map((x) => propre(x.querySelector('.manque-r'))).filter(Boolean);
+  const equip = [...c.querySelector('.cadre-r').querySelectorAll('.ligne-r')].filter((x) => x.querySelector('.jauge-r'));
+  const [gens, lits] = [...m.querySelectorAll('.resume-r b')].map((x) => +propre(x)), maisons = m.querySelectorAll('.ouvrage').length;
+  return {
+    Réserves: [propre(r.querySelector('.resume-r b')) + ' à manger', pleins.length ? `Plein : ${enListe(pleins)}` : 'De la place partout', pleins.length > 0],
+    Outils: [`${outils.length} outils`, uses.length ? `${uses.length} à réparer` : 'Tous neufs', uses.length > 0],
+    Bêtes: [enListe(noms(betes)) || 'Aucune', malB.length ? malB[0].replace(/\.$/, '') : 'Tout va bien', malB.length > 0],
+    Chasse: [equip.length ? `${equip.length} armes prêtes` : 'Pas d’arme', equip.length ? enListe(noms(equip).map((x) => x.toLowerCase().split(' ')[0])) : 'Rien pour chasser', false],
+    Logements: [`${maisons} maisons`, `${lits} lits pour ${gens}`, lits < gens],
+  };
+}
+const trace = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="${d}"/></svg>`;
+window.VARIANTES['Royaume · Biens'] = {
+  /** Une page d'accueil : une case par sorte de biens. */
+  B(jeu, o) {
+    const c = jeu.querySelector('.contenu'); if (!/biens$/.test(o.k)) return;
+    const T = o.D.ecrans[o.k].av ? o.D.avance : o.D, etat = etatDesBiens(o);
+    const g = faire('<div class="accueil-m"></div>');
+    for (const [n, nom, d] of BIENS) {
+      const [gros, petit, mal] = etat[n];
+      const b = faire(`<button type="button" class="tuile-m${mal ? ' mal' : ''}"><i>${trace(d)}<em></em></i><b></b><span></span></button>`);
+      b.querySelector('em').textContent = nom; b.querySelector('b').textContent = gros; b.querySelector('span').textContent = petit; b.dataset.va = T.cles['ecran/' + n];
+      if (n === 'Réserves') lier(b, 'res', 'garde', 'lieu', 'case');
+      g.append(b);
+    }
+    c.replaceChildren(g);
+  },
+  C() {}, D() {}, E() {},
+};
+/** Les cinq pages de Biens portent la présentation choisie ou essayée pour « Biens ». */
+window.HABILLER = (jeu, o, choix) => {
+  const v = choix['Royaume · Biens'], e = jeu.querySelector('.ecrans-r[aria-label="Biens"]');
+  if (!e || !v || v === 'A') return;
+  const c = jeu.querySelector('.contenu');
+  if (v === 'B') {
+    e.hidden = true;
+    if (/biens$/.test(o.k) || c.querySelector('.ecran-r')) return;
+    const actif = propre(e.querySelector('[aria-selected="true"]'));
+    const b = faire('<button type="button" class="vers-biens"><svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M15 5l-7 7 7 7"/></svg><span></span><b></b></button>');
+    b.querySelector('span').textContent = 'Biens'; b.querySelector('b').textContent = actif; b.dataset.va = o.D.ecrans[o.k].av ? 'av_biens' : 'biens';
+    c.prepend(b);
+    return;
+  }
+  const accueil = /biens$/.test(o.k), T = o.D.ecrans[o.k].av ? o.D.avance : o.D, monAccueil = o.D.ecrans[o.k].av ? 'av_biens' : 'biens';
+  const actif = accueil ? '' : propre(e.querySelector('[aria-selected="true"]'));
+  if (v === 'D') {
+    e.hidden = true;
+    if (c.querySelector('.ecran-r')) return;
+    // Une seule liste : la rangée touchée s'ouvre sur place, les autres se referment.
+    const dedans = [...c.childNodes], etats = etatDesBiens(o), l = faire('<div class="liste-m"></div>');
+    let ouverte = null;
+    for (const [n, nom, d] of BIENS) {
+      const [gros, petit, mal] = etats[n], ici = nom === actif;
+      const b = faire(`<button type="button" class="rang-m${mal ? ' mal' : ''}" aria-expanded="${ici}">${trace(d)}<span><b></b><em></em></span></button>`);
+      b.querySelector('b').textContent = nom; b.querySelector('em').textContent = mal ? petit : `${gros} · ${petit.charAt(0).toLowerCase()}${petit.slice(1)}`;
+      b.dataset.va = ici ? monAccueil : T.cles['ecran/' + n];
+      if (n === 'Réserves' && accueil) lier(b, 'res', 'garde', 'lieu', 'case');
+      l.append(b);
+      if (ici) { ouverte = b; const p = faire('<div class="ouvert-m"></div>'); p.append(...dedans); l.append(p); }
+    }
+    c.replaceChildren(l);
+    if (ouverte) requestAnimationFrame(() => { c.scrollTop = ouverte.offsetTop - c.offsetTop - 4; });
+    return;
+  }
+  if (v === 'E') {
+    e.hidden = true;
+    if (!accueil && !c.querySelector('.ecran-r')) {
+      const b = faire('<button type="button" class="vers-biens ou-m"><b></b><svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M5 9l7 7 7-7"/></svg></button>');
+      b.querySelector('b').textContent = actif; b.setAttribute('aria-label', `${actif}. Changer`); b.dataset.va = monAccueil; c.prepend(b);
+    }
+    if (accueil) {
+      const etats = etatDesBiens(o), fond = faire('<div class="voile-m"></div>'), m = faire('<div class="menu-biens" role="menu" aria-label="Biens"></div>');
+      for (const [n, nom, d] of BIENS) {
+        const [gros, petit, mal] = etats[n];
+        const b = faire(`<button type="button" role="menuitem" class="rang-m${mal ? ' mal' : ''}">${trace(d)}<span><b></b><em></em></span></button>`);
+        b.querySelector('b').textContent = nom; b.querySelector('em').textContent = mal ? petit : gros; b.dataset.va = T.cles['ecran/' + n];
+        if (n === 'Réserves') lier(b, 'res', 'garde', 'lieu', 'case');
+        m.append(b);
+      }
+      fond.dataset.va = T.cles['ecran/Réserves'];
+      c.append(fond, m);
+      // Juste au-dessus du bouton Biens ; à côté, quand la barre est sur le côté.
+      const z = [...jeu.querySelectorAll('.onglets button')].find((b) => propre(b) === 'Biens').getBoundingClientRect(), cote = innerWidth > innerHeight;
+      const L = m.offsetWidth, H = m.offsetHeight;
+      m.style.left = (cote ? z.left - L - 14 : Math.max(8, Math.min(innerWidth - L - 8, z.left + z.width / 2 - L / 2))) + 'px';
+      m.style.top = (cote ? Math.max(8, Math.min(innerHeight - H - 8, z.top + z.height / 2 - H / 2)) : z.top - H - 12) + 'px';
+    }
+    return;
+  }
+  const etat = etatDesBiens(o);
+  e.classList.add('images-m');
+  [...e.querySelectorAll('button')].forEach((b, i) => {
+    const [n, , d] = BIENS[i];
+    b.innerHTML = trace(d) + `<span>${b.textContent}</span>` + (etat[n][2] ? '<i class="point-m"></i>' : '');
+    if (etat[n][2]) b.setAttribute('aria-label', `${b.textContent}. ${etat[n][1]}`);
+  });
 };

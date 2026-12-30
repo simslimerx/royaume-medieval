@@ -47,7 +47,7 @@ iframe { display: block; border: 0; background: #2b2420; }
   <button id="ouvrir-carnet" aria-expanded="false">Carnet</button>
   <div id="variantes" hidden></div>
 </div>
-<div class="table"><p id="attente">La maquette se prépare…</p><div class="scene"><div class="volet" id="volet-g"><p class="nom">Avant</p><div class="place"><div class="appareil"><iframe id="gauche" title="Avant : le jeu tel qu’il est"></iframe></div></div></div><div class="volet"><p class="nom" id="nom-d"></p><div class="place"><div class="appareil"><iframe id="ecran" title="Le jeu, en maquette"></iframe></div></div></div></div>
+<div class="table"><p id="attente">La maquette se prépare…</p><div class="scene"><div class="volet" id="volet-g"><p class="nom">Actuel</p><div class="place"><div class="appareil"><iframe id="gauche" title="La version actuelle"></iframe></div></div></div><div class="volet"><p class="nom" id="nom-d"></p><div class="place"><div class="appareil"><iframe id="ecran" title="Le jeu, en maquette"></iframe></div></div></div></div>
   <aside id="carnet" hidden><button id="fermer" aria-label="Fermer le carnet">✕</button><h2>Carnet des décisions</h2><div id="liste"></div></aside></div>
 <script type="application/json" id="donnees">/*DONNEES*/</script>
 <script type="text/plain" id="css-ecran">/*CSS*/</script>
@@ -57,7 +57,7 @@ iframe { display: block; border: 0; background: #2b2420; }
   const $ = (i) => document.getElementById(i), D = JSON.parse($('donnees').textContent), C = D.carnet;
   const TAILLES = { telephone: [360, 780], paysage: [780, 360], ordinateur: [1366, 768] };
   const cadres = { g: $('gauche'), d: $('ecran') }, O = C.ouverture || {};
-  let format = 'telephone', choix = { ...C.defaut }, menu = '', ici = '', duo = false;
+  let format = 'telephone', choix = { ...C.choisi }, menu = '', ici = '', duo = false;
   const prets = {};
   const petit = () => Math.min(innerWidth, innerHeight) < 500 || innerWidth < 620;
   const dire = (m, c = 'd') => prets[c] && cadres[c].contentWindow.postMessage(m, '*');
@@ -75,23 +75,32 @@ iframe { display: block; border: 0; background: #2b2420; }
       a.style.transform = e < 1 ? `scale(${e})` : ''; a.style.margin = e < 1 ? '-2000px' : '';
     }
   };
-  const donnees = (c) => dire({ quoi: 'donnees', D, format, choix: c === 'g' ? {} : choix, duo, ou: ici || O.ou || 'accueil' }, c);
+  const donnees = (c) => dire({ quoi: 'donnees', D, format, choix: c === 'g' ? C.choisi : choix, duo, ou: ici || O.ou || 'accueil' }, c);
   const mettreDuo = (oui) => {
     duo = oui;
-    if (duo && (!choix[menu] || choix[menu] === 'A') && C.variantes[menu]) choix[menu] = Object.keys(C.variantes[menu])[1];
+    accorder();
     if (duo && !cadres.g.srcdoc) charger('g');
     else if (duo) donnees('g');
     dire({ quoi: 'duo', oui }); dire({ quoi: 'variantes', choix });
     variantes();
   };
+  /** À deux, la gauche montre la version actuelle : celle que le créateur a choisie, ou le jeu d'aujourd'hui. La droite montre ce qui reste à essayer. */
+  const aEssayer = () => (C.choisi[menu] ? [] : Object.keys(C.variantes[menu] || {}).filter((k) => k !== 'A'));
   const variantes = () => {
-    const v = C.variantes[menu], z = $('variantes');
-    $('nom-d').textContent = v ? v[choix[menu]] : 'Même écran';
+    const v = C.variantes[menu], z = $('variantes'), e = aEssayer();
+    $('nom-d').textContent = e.length ? v[choix[menu]] : C.choisi[menu] ? 'Déjà choisi' : 'Même écran';
     z.hidden = !v && !duo;
     const bouton = (t, actif, f) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
-    z.replaceChildren(bouton('Côte à côte', duo, () => mettreDuo(!duo)), ...Object.entries(v || {}).filter(([k]) => !duo || k !== 'A').map(([k, nom]) => bouton(nom, (choix[menu] || 'A') === k, () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); })));
-    if (duo && !v) z.append(bouton('Revenir à Aujourd’hui', false, () => partout({ quoi: 'aller', ou: O.ou || 'accueil' })));
+    z.replaceChildren(bouton('Côte à côte', duo, () => mettreDuo(!duo)), ...Object.entries(v || {}).filter(([k]) => !duo || e.includes(k)).map(([k, nom]) => bouton(nom, (choix[menu] || 'A') === k, () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); })));
+    if (duo && ici !== (D.depart[O.ou] || O.ou)) z.append(bouton(e.length ? 'Revenir' : 'Revenir à ce qu’on compare', false, () => partout({ ou: O.ou })));
     loger();
+  };
+  /** À deux, la droite n'est jamais la même que la gauche s'il y a quelque chose à essayer. */
+  const accorder = () => {
+    if (!duo) return;
+    const e = aEssayer(), voulu = e.length ? (e.includes(choix[menu]) ? choix[menu] : e[0]) : C.choisi[menu];
+    if (!voulu || voulu === choix[menu]) return;
+    choix[menu] = voulu; dire({ quoi: 'variantes', choix });
   };
   const partout = (m) => { if (duo) dire({ quoi: 'suivre', k: D.depart[m.ou] || m.ou }, 'g'); dire({ quoi: 'suivre', k: D.depart[m.ou] || m.ou }, 'd'); };
   for (const [g, l] of D.sommaire) { const o = document.createElement('optgroup'); o.label = g; for (const [k, n] of l) o.append(new Option(n, k)); $('aller').append(o); }
@@ -110,12 +119,12 @@ iframe { display: block; border: 0; background: #2b2420; }
     if (!c) return;
     const autre = c === 'g' ? 'd' : 'g';
     if (m.quoi === 'pret') { prets[c] = true; $('attente')?.remove(); donnees(c); }
-    if (m.quoi === 'ici' && c === 'd') { menu = m.menu; ici = m.k; variantes(); }
+    if (m.quoi === 'ici' && c === 'd') { menu = C.variantes[m.menu] || !C.variantes[m.groupe] ? m.menu : m.groupe; ici = m.k; accorder(); variantes(); }
     if (m.quoi === 'geste' && duo) dire({ quoi: 'suivre', k: m.k, dit: m.dit }, autre);
     if (m.quoi === 'choisi' && duo) dire({ quoi: 'eclairer', ids: m.ids }, autre);
   });
   const charger = (c) => { cadres[c].srcdoc = '<!doctype html><html lang="fr" class="mode-doigt" data-moment="jour"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + $('css-ecran').textContent + '</style></head><body><div id="jeu"></div><script>' + $('js-ecran').textContent + '</' + 'script></body></html>'; };
-  if (O.droite) { duo = true; choix[Object.keys(C.variantes)[0]] = O.droite; }
+  if (O.droite) { duo = true; choix[O.menu] = O.droite; }
   loger(); charger('d'); if (duo) charger('g');
 }
 </script>
