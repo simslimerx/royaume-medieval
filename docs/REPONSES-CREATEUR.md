@@ -670,13 +670,13 @@ Quatre paliers, dans Meubler, Ranger, « Peaux ». Tous prennent peaux, cuir, fo
 - **Clous** : à l'enclume, près d'un foyer : deux barres de fer et du charbon donnent douze sacs, neuf sans forgeron.
 - **Fourrures** : deux font un manteau, que l'on donne à quelqu'un depuis sa fiche. Un cinquième de froid en moins dehors, pendant deux ans.
 - **Minerais, pierres brutes, charbon de bois** : ils paraissent maintenant au catalogue.
-- **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Au saloir et au tonneau, il est un plus : voir « Le sel est un plus », ci-dessous.
+- **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Au saloir et au tonneau, il est un plus : voir « Le sel est un bonus », ci-dessous.
 
 Dans une partie déjà commencée : rien n'est perdu ni déplacé. Rien n'y est moins bon qu'avant ; tout ce qui est meilleur compte tout de suite.
 
-### Le sel est un plus, pas une obligation (30 décembre, à confirmer)
+### Le sel est un bonus, pas une obligation (réponse du créateur, 30 décembre)
 
-Décision prise par défaut, d'après la règle du créateur (« on fait le maximum pour éviter d'avoir des impacts ») : dans une partie déjà commencée, la viande d'un saloir sans sel fondait au bout de dix jours. À confirmer.
+Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie déjà commencée, la viande d'un saloir sans sel fondait au bout de dix jours.
 
 - **Sans sel**, le saloir garde comme avant, pour toujours : deux ans la viande, un an le poisson. Plus de délai de dix jours, plus d'alerte.
 - **Avec du sel**, moitié plus longtemps : trois ans la viande, un an et demi le poisson. Un sac par an suffit pour huit quartiers (quatre fois moins de sel que prévu d'abord). Il se prend dans le saloir, sinon dans une réserve à moins de 40 mètres. Quand il n'y en a plus, on revient à la durée d'avant. La fiche du saloir et son « i » le disent.
