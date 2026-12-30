@@ -158,7 +158,7 @@ describe('acheter et vendre', () => {
     const reste = prix - MARCHAND.bourse;
     const part = Math.max(80, Math.ceil(reste / 6));
     expect([e.simulation!.pieces - devant.simulation!.pieces, e.simulation!.marchandDoit]).toEqual([MARCHAND.bourse, { reste, part }]);
-    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces : il t’en rendra ${part} à chaque passage, en un an au plus.`);
+    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces. Il t’en rendra ${part} à chaque passage, en un an au plus.`);
     // Une seule dette à la fois ; et ce qu'il doit compte dans l'avoir, sous sa ligne.
     expect(refus(S.vendreMeuble(e, ids[1]!))).toBe(`Il te doit encore ${reste} pièces : il n’achètera pas d’autre chef-d’œuvre avant de te les avoir rendues.`);
     expect(S.avoirDe(e).familles.pieces).toBe(e.simulation!.pieces + reste);
@@ -190,6 +190,31 @@ describe('acheter et vendre', () => {
     expect('marchandDoit' in e.simulation!).toBe(false);
     // Quitte, il en prend un autre.
     expect(ok(S.vendreMeuble(auMarche(e), ids[1]!)).etat.simulation!.marchandDoit!.reste).toBeGreaterThan(0);
+  });
+  it('la page Commerce propose les chefs-d’œuvre et le décor, jamais ce qui sert ; un panier se conclut en entier, ou pas du tout', () => {
+    // Sans le réglage des meubles rangés, comme dans la plupart des parties.
+    const { e: e0, ids } = chezMoi(['arbre_oiseaux', 'tapis', 'paillasse', 'coffre', 'pupitre_copiste', 'coffret_etoiles'], false);
+    expect(S.lireCommerce(e0)!.aVendre).toEqual([]);
+    const e = auMarche(e0);
+    const v = S.lireCommerce(e)!.aVendre;
+    expect(v.map((x) => x.nom)).toEqual(['Arbre aux oiseaux', 'Coffret aux étoiles', 'Tapis']);
+    const [arbre, coffret, tapis] = v as [S.MeubleAVendre, S.MeubleAVendre, S.MeubleAVendre];
+    expect(arbre.credit).toEqual({ comptant: MARCHAND.bourse, reste: arbre.prix - MARCHAND.bourse });
+    expect([tapis.credit, tapis.raison]).toEqual([undefined, undefined]);
+    // Le tapis d'abord, au comptant ; l'arbre prend ce qui reste de la bourse.
+    const x = ok(S.conclureMarche(e, {}, {}, [arbre.id, tapis.id])).etat;
+    comparerArgent(e, x, 'un panier de meubles');
+    expect(x.simulation!.pieces - e.simulation!.pieces).toBe(MARCHAND.bourse);
+    expect(x.simulation!.marchandDoit!.reste).toBe(arbre.prix + tapis.prix - MARCHAND.bourse);
+    expect(x.meubles.map((m) => m.id)).toEqual(ids.filter((id) => id !== arbre.id && id !== tapis.id));
+    expect(S.lireCommerce(x)!.aVendre).toEqual([expect.objectContaining({ id: coffret.id, raison: 'Il doit d’abord finir de te payer' })]);
+    expect(relue(x).simulation).toEqual(x.simulation);
+    verifierComptes(x);
+    // Deux chefs-d'œuvre d'un coup : une seule dette à la fois, et rien n'est parti.
+    const avant = JSON.stringify(e);
+    expect(refus(S.conclureMarche(e, {}, {}, [arbre.id, tapis.id, coffret.id]))).toMatch(/^Il te doit encore/);
+    expect(refus(S.conclureMarche(e, { bois: 100_000 }, {}, [tapis.id]))).toMatch(/bois/);
+    expect(JSON.stringify(e)).toBe(avant);
   });
   it('un meuble ordinaire ne se vend pas à crédit', () => {
     const { e, ids } = chezMoi(['paillasse']);

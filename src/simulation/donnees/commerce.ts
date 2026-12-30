@@ -88,6 +88,14 @@ export const ATTENDUES: ReadonlySet<IdRessource> = new Set(COFFRE_ATTENDU.map(([
  */
 export const PRODUITES_ICI: Readonly<Partial<Record<IdRessource, readonly EspeceElevage[]>>> = { plumes: ['oie'], laine: ['mouton'], lait: ['vache', 'chevre'], suif: ['mouton', 'chevre', 'cochon', 'vache'] };
 
+/**
+ * Ce que la page Commerce propose de vendre au marchand, sous les ressources : les chefs-d'œuvre, et le décor qui ne fait que se regarder ou s'écouter. Jamais un lit, un
+ * siège, une table, un feu, un rangement, un atelier ni un trophée de chasse : on ne vide pas une maison par mégarde.
+ */
+export const SE_VENDENT: readonly string[] = [
+  ...CHEFS_D_OEUVRE, 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat', 'tapisserie', 'portrait', 'buste', 'armure', 'horloge', 'miroir', 'miroir_argent', 'aiguiere_argent', 'nef_or', 'instrument', 'harpe', 'cage_oiseau', 'vase_fleurs',
+];
+
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {
   /** Un meuble rangé prend sa place au sol ; un toit en garde tant de mètres carrés, par mètre carré couvert. */

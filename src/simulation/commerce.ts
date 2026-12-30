@@ -6,7 +6,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
 import { gardeEnGage } from './bijoux';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
-import { meublesDuMarchand } from './mobilier';
+import { type MeubleAVendre, meublesAVendre, meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
 import { aFiler, champDans } from './champs';
 import { manqueEnTout } from './chantiers';
@@ -275,6 +275,8 @@ export interface VueMarchand {
   faveur: Faveur;
   /** Meubles : ceux qu'il propose, avec leur prix (`acheterMeuble`). Absent tant que ce réglage est inactif. */
   meubles?: readonly MeubleEtal[];
+  /** Ce qu'il prendrait de ta maison, quand il est là (`conclureMarche`). */
+  aVendre: readonly MeubleAVendre[];
 }
 const TROP_LOIN = 'Approche-toi du marchand.';
 const SAISONS = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' } as const;
@@ -302,7 +304,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * enPlus(ressource, faveur) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
     date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, aVendre: la ? meublesAVendre(m, la.etal!.bourse) : [], ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */

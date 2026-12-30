@@ -3,16 +3,17 @@ import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { pieces as enPiecesFines } from '../../../economie';
 import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter, direDette, peutPayer } from '../lectures';
 import type { EtatJeu } from '../../contrat';
+import { SEUIL_OUI } from '../demander';
 import { h } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
-import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
+import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, conclureMarche, lireElevage, type MeubleAVendre } from '../lectures';
 import { joursEnMots } from './donnees';
 import { creerAuVillage, onglets } from './au-village';
 import type { Commande, Outils, Rubrique } from './outils';
 import { type CaseStandard, type LigneStandard, dire } from './standard';
 
-/** La page « Commerce » : le marchand ambulant (vendre, acheter, ses bêtes), et « Au village » (`au-village.ts`). Le panier se prépare ici ; rien ne change avant « Conclure ». Une bête se paie tout de suite. */
+/** La page « Commerce » : le marchand ambulant (vendre, acheter, ses bêtes), et « Au village » (`au-village.ts`). Le panier se prépare ici ; rien ne change avant « Conclure ». Tes meubles qui se vendent sont tout en bas de « Vendre », dans le même panier. Une bête se paie tout de suite. */
 
 type Panier = Readonly<Partial<Record<IdRessource, number>>>;
 /** Les lectures et la commande de la simulation ; sans elles, l'onglet dit que le commerce viendra plus tard. */
@@ -44,11 +45,11 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   let vue: VueMarchand | null = null;
   let etat: EtatJeu | null = null;
   let sens: Sens = 'vendre';
-  const panier = { vendre: {} as Partial<Record<IdRessource, number>>, acheter: {} as Partial<Record<IdRessource, number>> };
+  const panier = { vendre: {} as Partial<Record<IdRessource, number>>, acheter: {} as Partial<Record<IdRessource, number>>, meubles: new Set<string>() };
   const village = creerAuVillage(o);
   let ou: 'marchand' | 'village' = 'marchand';
-  const vider = (): void => { panier.vendre = {}; panier.acheter = {}; };
-  const vide = (): boolean => !Object.keys(panier.vendre).length && !Object.keys(panier.acheter).length;
+  const vider = (): void => { panier.vendre = {}; panier.acheter = {}; panier.meubles.clear(); };
+  const vide = (): boolean => !Object.keys(panier.vendre).length && !Object.keys(panier.acheter).length && !panier.meubles.size;
 
   /** Rien de plus que ce qu'il y a : les réserves bougent pendant qu'on prépare. */
   const borner = (): void => {
@@ -57,6 +58,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       if (n > 0) panier[s][r] = n;
       else delete panier[s][r];
     }
+    for (const id of panier.meubles) if (!vue?.aVendre.some((x) => x.id === id && !x.raison)) panier.meubles.delete(id);
   };
   const prix = (x: number): string => `${enPieces(x)}\u00a0${x >= 2 ? 'pièces' : 'pièce'}`;
   const note = (texte: string): HTMLElement => h('p', 'doux note-r', insecables(texte));
@@ -74,11 +76,26 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
       detail: () => [std.ligne({ titre: `${prix(x.prix)} par ${un.split(' ')[0]}`, sous: combien, boutons: [o.compteur({ cle: `${s}/${x.ressource}`, nom, valeur: n, min: 0, max, regler }), std.bouton({ texte: '+ 10', cle: `${s}/${x.ressource}/dix`, dit: `${nom} : 10 de plus`, clair: true, inactif: n >= max, faire: () => regler(n + 10) })] })],
     };
   };
+  /** Un mot trop long pour la case serait coupé en deux : « Horloge astronomique » s'y lit « Horloge ». La voix garde le nom entier. */
+  const nomCourt = (nom: string): string => { const l = nom.split(' ').filter((x) => x.length <= 11); return l.length ? l.join(' ') : nom; };
+  /** Un meuble se vend comme une ressource : même case, même compteur, même panier. */
+  const meuble = (x: MeubleAVendre): CaseStandard => {
+    const n = panier.meubles.has(x.id) ? 1 : 0;
+    const paie = x.credit ? `${nombre(x.credit.comptant)} aujourd’hui, le reste en un an` : prix(x.prix);
+    const ou = x.range ? 'Rangé sous ton toit' : 'Posé chez toi';
+    const regler = (v: number): void => { if (v > 0) panier.meubles.add(x.id); else panier.meubles.delete(x.id); borner(); o.peindre(); };
+    return {
+      cle: `offre/meuble/${x.id}`, dessin: icone('meubler'), gros: nomCourt(x.nom), petit: prix(x.prix), classe: 'vente-std', pale: !!x.raison, ...(n && { pastille: '1' }),
+      dit: `${x.nom}, ${prix(x.prix)}. ${x.credit ? `${paie}. ` : ''}${ou}.${x.raison ? ` ${x.raison}.` : n ? ' Dans ton panier.' : ''}`,
+      detail: () => [std.ligne({ titre: paie, sous: ou, ...(x.raison && { note: x.raison }), boutons: x.raison ? [] : [o.compteur({ cle: `meuble/${x.id}`, nom: x.nom, valeur: n, min: 0, max: 1, regler })] })],
+    };
+  };
   function etal(v: VueMarchand, s: 'vendre' | 'acheter'): (HTMLElement | null)[] {
     const offres = v[s];
     return [
       offres.length ? std.cases(s, offres.map(offre(s))) : o.vide(s === 'vendre' ? 'Tu n’as rien qu’il achète pour le moment.' : 'Il n’a plus rien à vendre.'),
       note(s === 'vendre' ? `Plus de ${MARCHAND.abondance} de la même chose : moitié prix.` : 'Ce que tu achètes est posé à ses pieds : tes gens le rangent.'),
+      s === 'vendre' && v.aVendre.length ? h('section', '', h('h2', '', 'Tes meubles'), std.cases('meubles', v.aVendre.map(meuble))) : null,
     ];
   }
 
@@ -119,20 +136,23 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   /** Le compte, toujours collé en bas. */
   function compte(v: VueMarchand): HTMLElement {
     const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes, v.faveur);
-    const solde = recu - paye;
+    // Avec un meuble, on essaie l'échange entier : ce qu'il donne aujourd'hui dépend de ce qui reste dans sa bourse.
+    const meubles = v.aVendre.filter((x) => panier.meubles.has(x.id));
+    const essai = meubles.length && etat && !v.raison ? conclureMarche(etat, { ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)) : null;
+    const solde = essai?.ok ? essai.etat.simulation!.pieces - etat!.simulation!.pieces : recu - paye;
     const max = peutPayer(v.bourse, panier.vendre, v.achetes, v.faveur);
     const rien = vide();
     const reste = v.pieces + solde;
-    const refus = rien ? undefined : v.raison ?? (solde > max ? `Il n’a que ${nombre(max)} pièces` : undefined);
+    const refus = rien ? undefined : v.raison ?? (essai ? (essai.ok ? undefined : essai.raison) : solde > max ? `Il n’a que ${nombre(max)} pièces` : undefined);
     /** Mes pièces n'y suffisent pas : « 9 / 21 ». */
     const court = !refus && reste < 0;
     const jours = !rien && source?.nourriture && etat ? source.nourriture(etat, panier.vendre, panier.acheter) : undefined;
     const maigre = jours !== undefined && jours < MARCHAND.vivres && Object.keys(panier.vendre).some((r) => RESSOURCES[r as IdRessource].groupe === 'nourriture' || ['legumes', 'fruits', 'ble', 'poisson', 'lait'].includes(r));
-    const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${RESSOURCES[r as IdRessource].nom.toLowerCase()}`).join(', ');
+    const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${RESSOURCES[r as IdRessource].nom.toLowerCase()}`).concat(meubles.map((x) => x.nom.toLowerCase())).join(', ');
     const alerte = refus ?? (maigre ? `Attention : il te resterait ${joursEnMots(jours!)} à manger` : undefined);
-    const { bouton: conclure, question } = std.demanderOui({ question: 'Conclure l’échange ?', cout: Math.max(0, -solde), bouton: { texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
-      const [vendre, acheter] = [{ ...panier.vendre }, { ...panier.acheter }];
-      const r = o.agir((e) => source!.echanger(e, vendre, acheter), solde >= 0 ? `Affaire conclue : tu reçois ${nombre(solde)} pièces.` : `Affaire conclue : tu paies ${nombre(-solde)} pièces.`);
+    const { bouton: conclure, question } = std.demanderOui({ question: 'Conclure l’échange ?', cout: Math.max(0, -solde), ...(meubles.some((x) => x.prix >= SEUIL_OUI) && { sansRetour: true, sous: `Il emporte ${meubles.length > 1 ? 'tes meubles' : 'ton meuble'} : ${meubles.map((x) => x.nom.toLowerCase()).join(', ')}` }), bouton: { texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
+      const [vendre, acheter, ids] = [{ ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)];
+      const r = o.agir((e) => (ids.length ? conclureMarche(e, vendre, acheter, ids) : source!.echanger(e, vendre, acheter)), solde >= 0 ? `Affaire conclue : tu reçois ${nombre(solde)} pièces.` : `Affaire conclue : tu paies ${nombre(-solde)} pièces.`);
       if (r?.ok) vider();
       o.peindre();
     } } });

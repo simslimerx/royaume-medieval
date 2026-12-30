@@ -160,6 +160,7 @@ export const reglerRangementAuto = sure('reglerRangementAuto', S.reglerRangement
 export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
 export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);
 export const nommerIntendant = sure('nommerIntendant', S.nommerIntendant, REFUS);
+export const conclureMarche = sure('conclureMarche', S.conclureMarche, REFUS);
 export const echanger = sure('echanger', S.echanger, REFUS);
 export const acheterTerrain = sure('acheterTerrain', S.acheterTerrain, REFUS);
 export const activerPeche = sure('activerPeche', S.activerPeche, REFUS);

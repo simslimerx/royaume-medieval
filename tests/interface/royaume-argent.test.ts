@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
+import { MEUBLES } from '../../src/donnees/meubles';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine, familles, jusqua } from '../../src/jeu/banc/domaine';
 import { avecSim, donner, engager } from '../../src/jeu/banc/ferme';
@@ -53,6 +54,28 @@ beforeAll(() => {
 afterAll(() => void vi.unstubAllGlobals());
 
 describe('la page « Commerce », le marchand', () => {
+  it('un chef-d’œuvre se vend tout en bas des ressources, dans le même panier, après un « Oui »', () => {
+    const base = avecMarchand(village);
+    const range = { id: 'occasion-900', type: 'arbre_oiseaux', modele: 0, graine: 1, finition: 'dore', qualite: 1, maisonId: base.maisons[0]!.id, depuis: 0 };
+    const tapis = { ...range, id: 'occasion-901', type: 'tapisserie', finition: MEUBLES['tapisserie']!.finition };
+    const p = ouvrir(avecSim(base, { ranges: [range, tapis] as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['ranges']> }), 'Commerce');
+    const t = p.texte();
+    expect(t.indexOf('Tes meubles')).toBeGreaterThan(t.indexOf('moitié prix'));
+    p.toucher('offre/meuble/occasion-900');
+    expect(p.texte()).toContain('120 aujourd’hui, le reste en un an');
+    p.toucher('offre/vendre/bois', 'vendre/bois/dix', 'offre/meuble/occasion-900', 'offre/meuble/occasion-900');
+    p.toucher('meuble/occasion-900/plus');
+    expect(p.texte()).toContain('Tu reçois 120 pièces');
+    const avant = p.etat();
+    p.toucher('conclure');
+    expect(pieces(p.etat())).toBe(pieces(avant));
+    expect(p.texte()).toContain('Il emporte ton meuble : arbre aux oiseaux');
+    p.toucher('oui/conclure');
+    expect(pieces(p.etat()) - pieces(avant)).toBe(120);
+    expect(p.etat().simulation!.ranges!.map((x) => x.id)).toEqual(['occasion-901']);
+    expect(p.etat().simulation!.marchandDoit!.reste).toBeGreaterThan(600);
+    expect(p.texte()).toContain('Ton panier est vide');
+  });
   it('ce que le marchand doit encore se lit sur la page Commerce, et dans l’avoir', () => {
     const e = avecSim(avecMarchand(village), { marchandDoit: { reste: 640, part: 107 } });
     const p = ouvrir(e, 'Commerce');
