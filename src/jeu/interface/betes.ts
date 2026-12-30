@@ -35,9 +35,9 @@ export function ficheBete(etat: EtatJeu, id: string): Fiche | null {
       return !d.possible ? { ...l, sorte: 'refusee' } : d.id === 'attacher' ? { ...l, sorte: 'proposee', geste: 'pointer' } : { ...l, sorte: 'proposee', ordre: (e) => placerPiquet(e, id, d.ou!) };
     }),
     ...lignesDetenteur(etat, { bete: id }),
-    { id: 'attelage-seul', nom: a.seul ? 'Laisser les bêtes au piquet' : 'Laisser les bêtes aider', bouton: 'Changer', detail: a.seul ? 'Elles n’aideront plus d’elles-mêmes à porter.' : 'Elles aideront à porter quand on y gagne du temps.', sorte: 'proposee', ordre: (e) => reglerAttelage(e, !a.seul) },
+    { id: 'attelage-seul', nom: a.seul ? 'Laisser les bêtes au piquet' : 'Laisser les bêtes aider', bouton: 'Changer', sous: a.seul ? 'Elles n’aideront plus à porter' : 'Elles aideront à porter', detail: a.seul ? 'Elles n’aideront plus d’elles-mêmes à porter.' : 'Elles aideront à porter quand on y gagne du temps.', sorte: 'proposee', ordre: (e) => reglerAttelage(e, !a.seul) },
     ...(a.araire ? [] : a.araireEnCours !== undefined ? [{ id: 'araire', nom: 'L’araire', bouton: '', detail: 'Il le fabrique.', sorte: 'etat' as const, avancement: a.araireEnCours, court: `${Math.round(a.araireEnCours * 100)} %` }]
-      : [{ id: 'araire', nom: 'Fabriquer un araire', bouton: 'Fabriquer', detail: 'Six bûches, une journée : le champ labouré avec lui est prêt trois fois plus vite.', sorte: 'proposee' as const, court: '6 bûches', ordre: (e: EtatJeu) => fabriquerEquipement(e, 'araire') }]),
+      : [{ id: 'araire', nom: 'Fabriquer un araire', bouton: 'Fabriquer', detail: 'Six bûches, une journée : le champ labouré avec lui est prêt trois fois plus vite.', sorte: 'proposee' as const, sous: 'Six bûches, une journée', ordre: (e: EtatJeu) => fabriquerEquipement(e, 'araire') }]),
   ];
   return {
     titre: b.nom, lignes, infos: [{ texte: `${b.phrase}.` }, ...(b.refus ? [{ texte: b.refus, ton: 'manque' as const }] : []), ...b.charge.map((c) => ({ ressource: c.ressource as IdRessource, texte: quantiteEnClair(c.ressource as IdRessource, Math.round(c.quantite)) })),
@@ -59,7 +59,7 @@ export function ficheCharrette(etat: EtatJeu, id: string): Fiche | null {
     infos: c.charge.length ? c.charge.map((x) => ({ ressource: x.ressource as IdRessource, texte: quantiteEnClair(x.ressource as IdRessource, Math.round(x.quantite)) })) : [{ texte: 'Elle est vide. Quatre sortes de choses au plus.' }],
     ...(a.refusCharrette && { note: a.refusCharrette }),
     lignes: [
-      ...c.charge.map((x): LigneFiche => ({ id: `charge-${x.ressource}`, nom: RESSOURCES[x.ressource as IdRessource].nom, bouton: '', detail: 'Bâché : cela y reste jusqu’à ce que tu fasses décharger.', sorte: 'etat', donne: x.ressource as IdRessource, court: nombre(Math.round(x.quantite)) })),
+      ...c.charge.map((x): LigneFiche => ({ id: `charge-${x.ressource}`, nom: RESSOURCES[x.ressource as IdRessource].nom, bouton: '', detail: 'Bâché : cela y reste jusqu’à ce que tu fasses décharger.', sorte: 'etat', donne: x.ressource as IdRessource, sous: quantiteEnClair(x.ressource as IdRessource, Math.round(x.quantite)) })),
       { id: 'conduire', nom: 'Conduire', bouton: 'Conduire', detail: 'Touche ensuite l’endroit où la mener.', sorte: 'proposee', geste: 'pointer' },
       proposer(etat, { id: 'charger', nom: 'Charger ce qui est ici', bouton: 'Charger', detail: 'Les tas à neuf mètres à la ronde.' }, { genre: 'charger', point: ici, ...de }),
       { id: 'charger-la', nom: 'Aller charger', bouton: 'Charger', detail: 'Touche ensuite le tas, le sac ou la réserve.', sorte: 'proposee', geste: 'pointer' },

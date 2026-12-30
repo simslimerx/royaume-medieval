@@ -38,7 +38,7 @@ export function ficheRoche(etat: EtatJeu, p: PointRoche, qui: string = ID_JOUEUR
     titre: 'Montagne',
     ...(f.length && { infos: f.map((x) => ({ ressource: x.ressource, texte: `Filon de ${RESSOURCES[x.ressource].nom.toLowerCase()}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) })) }),
     lignes: actions.map((a): LigneFiche => {
-      const l = { id: `roche-${a.id}`, nom: a.nom, bouton: 'Choisir', detail: a.raison ?? (a.id === 'prospecter' ? 'Il cogne, il écoute, et dit ce qu’il y a dessous.' : 'Peins ensuite les cases, en partant du pied de la montagne.'), court: a.possible ? `${Math.round(a.heures)} h` : 'Pas possible' };
+      const l = { id: `roche-${a.id}`, nom: a.nom, bouton: 'Choisir', ...(a.id === 'prospecter' && { sous: `Ce qu’il y a dessous, ${Math.round(a.heures)} h` }), detail: a.raison ?? (a.id === 'prospecter' ? 'Il cogne, il écoute, et dit ce qu’il y a dessous.' : 'Peins ensuite les cases, en partant du pied de la montagne.'), court: a.possible ? `${Math.round(a.heures)} h` : 'Pas possible' };
       if (a.id === 'prospecter') return { ...proposer(etat, l, { genre: 'prospecter', point: p } as Parameters<typeof ordonner>[2]), court: l.court };
       return a.possible ? { ...l, court: '', sorte: 'proposee', geste: 'roche' } : { ...l, sorte: 'refusee' };
     }),
@@ -134,7 +134,7 @@ function ligneFilon(etat: EtatJeu, f: VueFilon, qui: string, i: number): LigneFi
   const l = { id: i ? `exploiter-${i}` : 'exploiter', nom: 'Exploiter ce filon', bouton: 'Exploiter', donne: f.ressource, court: `reste ${f.reste}` };
   if (gens(etat).find((g) => g.id === qui)?.ordres.some((o) => o.cle === `d:etage/${f.id}`)) return { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'C’est dans ses ordres.', ordre: (e) => annulerOrdres(e, qui) };
   const r = exploiterFilon(etat, qui, f.id);
-  return r.ok ? { ...l, sorte: 'proposee', detail: `Il en reste ${f.reste} sur ${f.taille}. Chaque coup de pic en donne un.`, ordre: (e) => exploiterFilon(e, qui, f.id) } : { ...l, sorte: 'refusee', detail: r.raison };
+  return r.ok ? { ...l, sorte: 'proposee', sous: `Il en reste ${f.reste} sur ${f.taille}`, detail: `Il en reste ${f.reste} sur ${f.taille}. Chaque coup de pic en donne un.`, ordre: (e) => exploiterFilon(e, qui, f.id) } : { ...l, sorte: 'refusee', detail: r.raison };
 }
 function lignePuits(etat: EtatJeu, p: Vec, n: number): LigneFiche {
   const t = trierPuits(etat, p, n);
@@ -143,7 +143,7 @@ function lignePuits(etat: EtatJeu, p: Vec, n: number): LigneFiche {
   if (!t.possible) return { ...l, sorte: 'refusee', detail: t.raison ?? '' };
   const h = Math.max(1, Math.round(t.devis.heures));
   const prix = t.devis.materiaux.map((m) => quantiteEnClair(m.ressource, Math.ceil(m.voulu)));
-  return { ...l, sorte: 'proposee', court: `${h} h`, detail: `Un puits et son échelle, jusqu’à l’étage ${signe(t.vers)} : ${[...prix, `${h} h de travail`].join(', ')}.`, dit: () => `Le puits est prévu : ${prix.join(', ')}, ${h} h.`, ordre: (e) => creuserPuits(e, p, n) };
+  return { ...l, sorte: 'proposee', court: `${h} h`, sous: [...prix, `${h} h`].join(', '), detail: `Un puits et son échelle, jusqu’à l’étage ${signe(t.vers)} : ${[...prix, `${h} h de travail`].join(', ')}.`, dit: () => `Le puits est prévu : ${prix.join(', ')}, ${h} h.`, ordre: (e) => creuserPuits(e, p, n) };
 }
 /** Ce que dit la question avant de faire tomber la mine ; null : c'est refusé. */
 export function questionEffondrement(etat: EtatJeu, p: Vec): string | null {
