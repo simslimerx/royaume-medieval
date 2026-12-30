@@ -13,11 +13,11 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, nomDuBatiment, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, nomDuBatiment, nomDuLieu, lieuDe, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
-import { auFeminin, deLa } from '../vivres';
+import { auFeminin } from '../vivres';
 import { climatPour } from '../../../carte';
 import { texteJour } from '../barre';
 
@@ -314,7 +314,8 @@ export function nomDe(etat: EtatJeu, id: string): string {
   const meuble = parIdentifiant(etat.meubles).get(id);
   if (meuble) return MEUBLES[meuble.type]?.nom ?? 'Meuble';
   const type = parIdentifiant(etat.exterieurs).get(id)?.type ?? etat.traces.find((x) => x.id === id)?.type;
-  if (type) return ficheExterieur(type)?.nom ?? 'Ouvrage';
+  // Un atelier seul dehors a son nom, ou son numéro.
+  if (type) return lieuDe(etat, `objet/${id}`) ? nomDuLieu(etat, `objet/${id}`) : (ficheExterieur(type)?.nom ?? 'Ouvrage');
   const h = parIdentifiant(etat.maisons).get(id);
   return !h ? 'Ouvrage' : h.pieces.length ? nomDuBatiment(etat, id) : 'Murs';
 }
@@ -412,7 +413,7 @@ function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
     };
   });
   const cultiver = champs(etat).map((c): Ouvrage => {
-    const nom = c.exterieurId === undefined ? `Champ ${culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes'}` : nomDe(etat, c.exterieurId);
+    const nom = c.exterieurId === undefined ? nomDuLieu(etat, `champ/${c.id}`) : nomDe(etat, c.exterieurId);
     const phase = phaseDuChamp(c).texte;
     const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
     return { id: c.id, nom, detail: [phase, moissonDe(etat, c)?.court].filter(Boolean).join('. '), ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
