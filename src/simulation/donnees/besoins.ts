@@ -96,7 +96,7 @@ export const SEUILS = {
  * renonce quand il ne lui reste que `tenir` de santé en plus de ce que coûte le retour, à `neige` mètres par jour, `selle` fois plus à cheval.
  * `chez` : au-delà, hors de tout voyage, il est loin de chez lui. Il dort alors là où il est, et rentre pour manger ou se chauffer. `epuise` : la même chose, quand il ne tient plus debout.
  */
-export const ROUTE = { pres: 60, chez: 350, epuise: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, creux: 0.85, parJour: 0.3, detours: 1.2, long: 350, detour: 0.1, soir: 100, tenir: 0.3, neige: 150, selle: 2.5 };
+export const ROUTE = { pres: 60, chez: 350, epuise: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, creux: 0.85, parJour: 0.3, detours: 1.2, doute: 3, verifier: 30, long: 350, detour: 0.1, soir: 100, tenir: 0.3, neige: 150, selle: 2.5 };
 
 /** Un besoin gêne à partir de `seuil` ; à 1, il ne reste que `reste` du rendement. */
 export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = {

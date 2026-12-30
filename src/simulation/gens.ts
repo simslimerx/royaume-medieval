@@ -8,7 +8,7 @@ import { rayonGenant } from '../modele/regles';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { etatDebout } from './agrandir';
-import { type But, COUT_RECHERCHE, type Motif, PART, PHRASES_MOTIF, type ParTranches, type Trajet, arrive, avecPart, chercherParTranches, longueurChemin, praticable, toutDroit } from './chemin';
+import { type But, COUT_RECHERCHE, type Motif, PART, PHRASES_MOTIF, type ParTranches, type Trajet, arrive, avecPart, chercherChemin, chercherParTranches, longueurChemin, praticable, toutDroit } from './chemin';
 import { marquerPas, tracerSillage } from './pistes';
 import { grainesVoulues } from './champs';
 import type { Activite, Besoin, Contenu, Personne, Stock } from './contrat';
@@ -254,23 +254,33 @@ function renoncerAuFroid(m: Monde, p: Personne): Personne {
   if (m.sim.pas % 5 || p.statut === 'libre' || p.etage !== undefined || froideur(m) < FROIDEUR_FEU || p.activite.genre === 'dormir' || sansBesoins(m.sim, p)) return p;
   const but = enRoute(m, p);
   if (!but) return p;
-  let d = Infinity;
+  const feux: { s: Stock; e: number }[] = [];
   for (const s of m.sim.stocks) {
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (s.genre !== 'foyer' || condamne(m, s.id) || (quantite(s.contenu, 'bois') <= RIEN && !travailDe(m, `b:${s.id}`)?.transport)) continue;
     if (aCote(but, s) && Math.hypot(but.x - p.x, but.y - p.y) <= e + ROUTE.pres) return p;
-    d = Math.min(d, e);
+    feux.push({ s, e });
   }
-  if (d === Infinity || p.sante - coutDuRetour(p, d) > ROUTE.tenir) return p;
+  const proche = feux.sort((a, b) => a.e - b.e)[0];
+  if (!proche) return p;
+  const tient = (metres: number): boolean => p.sante - coutDuRetour(p, metres) > ROUTE.tenir;
+  // À vol d'oiseau, il peut n'en être qu'à cent mètres quand la rivière lui en fait faire trois cents. Chercher le vrai chemin est long : seulement s'il y a de quoi douter.
+  if (tient(proche.e * ROUTE.detours) && (m.sim.pas % ROUTE.verifier || tient(proche.e * ROUTE.doute) || tient(retourReel(m, p, proche.s)))) return p;
   const o = ordreActif(p);
   // Parti boire loin de là, il y renonce aussi : il boira chez lui.
   const ailleurs = p.activite.genre === 'boire' && p.activite.etape !== 'faire' && p.besoins.soif! < SOIF_PRESSANTE;
   const q = sansVoyage(promene(p) || ailleurs ? { ...couper(m, p), activite: OISIF } : p);
   return { ...(o ? sansOrdre(q, o.id) : q), refus: { phrase: TROP_FROID, pas: m.sim.pas } };
 }
-/** Ce que `d` mètres dans la neige prendront à sa santé, à partir de ce qu'il a déjà de froid, de faim et de sommeil. En selle, c'est l'affaire de quelques heures. */
+/** Mètres de vrai chemin jusqu'à ce feu, par le gué s'il n'y a que lui ; à vol d'oiseau s'il n'y en a aucun. */
+function retourReel(m: Monde, p: Personne, s: Stock): number {
+  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true });
+  m.budget -= r.cases + COUT_RECHERCHE;
+  return r.points ? longueurChemin(p, r.points) : Math.hypot(s.x - p.x, s.y - p.y) * ROUTE.detours;
+}
+/** Ce que `d` mètres de marche dans la neige prendront à sa santé, à partir de ce qu'il a déjà de froid, de faim et de sommeil. En selle, c'est l'affaire de quelques heures. */
 function coutDuRetour(p: Personne, d: number): number {
-  const jours = (d * ROUTE.detours) / (ROUTE.neige * (p.mene?.avec === 'selle' ? ROUTE.selle : 1));
+  const jours = d / (ROUTE.neige * (p.mene?.avec === 'selle' ? ROUTE.selle : 1));
   const froid = (SANTE.bout - p.besoins.froid) / (12 * (FROID.jour + FROID.nuit));
   const faim = (SANTE.bout - p.besoins.faim) / FAIM_PAR_RATION + rationsDe(p.porte, false);
   const sommeil = (SANTE.bout - p.besoins.sommeil) / (24 * SOMMEIL.eveil);
