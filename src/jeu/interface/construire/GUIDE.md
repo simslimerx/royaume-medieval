@@ -28,3 +28,12 @@ Le retour du téléphone et Échap quittent l'ouvrage en un geste, comme le bout
 - Un bouton de Royaume qui mène ici : `o.mener(section, phrase, type)` ; `type` ouvre la liste sur ce modèle.
 
 Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop haut. Les prix viennent toujours de `../devis.ts`.
+
+## Le brouillon : ce qui est tracé n'est pas encore dans la partie
+
+`Partie` garde deux états tant qu'un tracé attend « Bâtir » : `etat`, ce que l'on voit, et le monde, qui vit sans le tracé et qui est seul enregistré.
+
+- La simulation ouvre un chantier pour tout ce que porte l'état qu'on lui donne. Un ordre ne se calcule donc jamais sur `etat` pendant un tracé : soit `partie.ordonner(commande)`, qui le donne au monde, soit `s.traceDabord()`, qui le refuse et le dit.
+- Ce qui paie ou acquiert (`partie.engage`) n'est jamais un pas de tracé. Le pinceau du terrain n'ouvre pas de brouillon.
+- Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
+- Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.

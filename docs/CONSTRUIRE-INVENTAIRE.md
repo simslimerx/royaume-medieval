@@ -37,8 +37,8 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Portes et volets (quand les ouvrir) | « Volets » | écran `partie` |
 | Déplacer et Tourner une maison pas encore bâtie | « Déplacer », avec « Tourner » dans la barre | `session`, `retouches` |
 | Rebâtir la même ailleurs | « Copier » | `retouches` |
-| Démolir, et ce qui revient | « Démolir », la même phrase | `boutons` |
-| Un mur : Plier, Matériau, muret, poteaux, tous ces murs, démolir | Le petit menu du mur : « Plier », « Matière », « Muret », « Poteaux », « Tous », « Démolir » | `retouches` |
+| Démolir, et ce qui revient | « Démolir » : bâtie, une question « Oui » d'abord ; tracée ou en chantier, tout de suite | `boutons`, écran `chantier` |
+| Un mur : Plier, Matériau, muret, poteaux, tous ces murs, démolir | Le petit menu du mur : « Plier », « Matière », « Muret », « Poteaux », « Tous », « Démolir » (bâti : « Oui » d'abord) | `retouches`, `boutons` |
 | Un coin : Mur d'ici | Le petit menu du coin | `retouches` |
 | Un sol ou un pont touché : Matière, Enlever | « Continuer », « Enlever » | `boutons` |
 | Pont : peindre un sol d'une rive à l'autre | Pareil ; et Terrain, Pont, d'une rive à l'autre avec sa largeur | `pont`, `construire` |
@@ -111,3 +111,15 @@ Ces points manquaient ou se comportaient mal dans une étape du travail ; ils so
 - Toucher un chantier dit encore ce qui lui manque et le temps qu'il reste (`construire`, écran `chantier`).
 - L'alerte du feu mène à la maison où poser le foyer (écran `foyer`).
 - Le petit menu qui paraît sous le doigt ne prend pas le toucher qui l'a ouvert (écran `elevage`, en téléphone couché).
+
+## Un tracé, avant « Bâtir »
+
+Rien de ce qui est tracé n'est dans la partie : ni chantier, ni livraison, ni paiement, ni sauvegarde.
+
+| Pendant qu'un tracé attend | Ce qui se passe | Essai |
+|---|---|---|
+| « Effacer le tracé », « Retour », Échap, changer d'outil | Le tracé s'en va, la partie est exactement celle d'avant ; Refaire le rend, toujours à bâtir | `brouillon`, `conservation`, écran `chantier` |
+| Acheter ou creuser un terrain, semer, poser, copier, déplacer, enlever, démolir, la caravane, un pont | Le tracé s'en va, puis cela se fait pour de bon, une seule fois | `conservation`, `pont`, écran `terre` |
+| Un ordre ou un achat dans Royaume, une réponse sur un parchemin | Fait pour de bon ; le tracé reste à bâtir | `conservation` |
+| Un ordre d'une fiche ou d'une carte, un réglage ou un achat venu d'une autre page | Refusé : « Ton tracé attend d'abord : touche Bâtir, ou Effacer le tracé, puis recommence. » | `conservation` |
+| L'heure, la vitesse, une porte ouverte | Valent pour la partie ; le tracé reste | `brouillon`, `conservation` |

@@ -87,3 +87,18 @@ it('un pont qui ne passe sur rien est refusé avant « Bâtir »', () => {
   t.s.batirIci();
   expect(t.s.partie.etat.ponts).toBeUndefined();
 });
+
+it('un pont bâti après un tracé laissé en plan : le tracé s’en va, le pont se défait et se refait dix fois', () => {
+  const { t, b, y } = riverain(true);
+  t.murs([[b.x1 - 12, y - 8], [b.x1 - 8, y - 8]]);
+  expect(t.s.partie.enTrace).toBe(true);
+  t.s.prendrePont('bois');
+  t.glisser([[b.x1 - 3, y], [b.x1 + 15, y]]);
+  t.s.batirIci();
+  for (let i = 0; i < 10; i++) {
+    expect([t.s.partie.enTrace, t.s.partie.etat.ponts?.length, t.s.partie.etat.enceintes?.length ?? 0]).toEqual([false, 1, 0]);
+    t.s.annuler();
+    expect([t.s.partie.etat.ponts?.length ?? 0, t.s.partie.etat.enceintes?.length ?? 0]).toEqual([0, 0]);
+    t.s.refaire();
+  }
+});

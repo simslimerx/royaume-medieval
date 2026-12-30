@@ -16,6 +16,7 @@ import { telephone } from './outils';
 type Tel = ReturnType<typeof telephone>;
 let o: { x: number; y: number };
 let base: EtatJeu;
+let avecCaravane: EtatJeu;
 /** Le bord de ma terre, à l'est. */
 let bord: { x: number; y: number };
 beforeAll(() => {
@@ -23,7 +24,13 @@ beforeAll(() => {
   brancherCarte(generateur, climatPour);
   const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
   if (!r.ok) throw new Error(r.raison);
-  const e = allumer(sansCaravane(r.etat), true);
+  base = preparer(allumer(sansCaravane(r.etat), true));
+  avecCaravane = preparer(allumer(r.etat, true));
+  const b = boiteTerrain(base);
+  bord = { x: b.x1, y: b.y0 + 20 };
+}, 120000);
+/** De quoi bâtir, une maison et un chêne finis, 5000 pièces et pas de bon. */
+function preparer(e: EtatJeu): EtatJeu {
   o = { x: Math.floor(carteDe(e)!.depart.x) + 24, y: Math.floor(carteDe(e)!.depart.y) + 24 };
   const s = e.simulation!;
   const t = telephone({ ...e, simulation: { ...s, ouvrages: { bouts: [], sols: [] }, terrainOffert: 0, pieces: 5000, stocks: s.stocks.map((x, i) => (i ? x : { ...x, contenu: { ...x.contenu, bois: 400, pierre: 300, paille: 400, clous: 200, planches: 200, argile: 200, graines_plants: 200, pain: 300 } })) } });
@@ -34,13 +41,11 @@ beforeAll(() => {
   t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
   t.batir(o.x - 4, o.y);
   t.bati();
-  base = avancer(t.s.partie.etat, 24 * 12);
-  expect(base.simulation!.chantiers).toHaveLength(0);
+  const fini = avancer(t.s.partie.etat, 24 * 12);
+  expect(fini.simulation!.chantiers).toHaveLength(0);
   // Le bon de la lettre est arrivé entre-temps : ici, la terre se paie.
-  base = { ...base, horloge: { ...base.horloge, vitesse: 1 }, simulation: { ...base.simulation!, terrainOffert: 0, pieces: 5000 } };
-  const b = boiteTerrain(base);
-  bord = { x: b.x1, y: b.y0 + 20 };
-}, 120000);
+  return { ...fini, horloge: { ...fini.horloge, vitesse: 1 }, simulation: { ...fini.simulation!, terrainOffert: 0, pieces: 5000 } };
+}
 afterAll(() => void vi.restoreAllMocks());
 
 const voir = (t: Tel, p: { x: number; y: number }, echelle = 24): void => void Object.assign(t.s.camera.vue, { cx: p.x + 3, cy: p.y + 3, echelle });
@@ -105,13 +110,20 @@ const COMMANDES: [string, 'fait' | 'refuse', (t: Tel) => void, 'payees'?][] = [
   ['mettre en pause, relancer', 'fait', (t) => { t.s.partie.basculerPause(); t.s.partie.basculerPause(); }],
   ['coller une partie', 'fait', (t) => t.s.partie.reprendreCopie({ etat: { ...base, exterieurs: base.exterieurs.slice(1) }, plans: null })],
 ];
+const laCaravane = (t: Tel): void => { const id = t.s.partie.etat.simulation!.caravane!.objetId!; const e = t.s.partie.etat.exterieurs.find((x) => x.id === id)!; t.s.ouvrirConstruire('abris'); voir(t, e); t.s.selection.choisir({ genre: 'exterieur', exterieurId: id }); };
+const DE_LA_CARAVANE: typeof COMMANDES = [
+  ['son lit', 'fait', (t) => { t.s.prendreLit(); t.batir(o.x + 2, o.y + 2); expect(t.s.partie.etat.meubles).toHaveLength(1); }],
+  ['le plan de sa maison', 'fait', (t) => { t.s.prendreMaison(); voir(t, o); t.batir(o.x + 14, o.y + 4); expect(t.s.partie.etat.maisons).toHaveLength(2); }],
+  ['la déplacer', 'fait', (t) => { laCaravane(t); bouton(t, 'entiere'); const e = t.s.partie.etat.exterieurs.find((x) => x.id === t.s.partie.etat.simulation!.caravane!.objetId)!; t.glisser([[e.x, e.y], [e.x + 3, e.y + 4]]); bouton(t, 'batir'); }],
+  ['l’enlever', 'fait', (t) => { laCaravane(t); bouton(t, 'supprimer'); }],
+];
 
 describe('pendant qu’un tracé attend « Bâtir »', () => {
-  it.each(COMMANDES)('%s (%s) : rien de créé, rien de perdu', (_nom, sort, faire, payees) => {
-    const t = telephone(base);
+  const essai = (depart: () => EtatJeu) => (_nom: string, sort: string, faire: (t: Tel) => void, payees?: 'payees'): void => {
+    const t = telephone(depart());
     tracer(t);
     // La jumelle ne trace rien ; les choses y reçoivent les mêmes noms.
-    const jumelle = telephone({ ...base, compteur: t.s.partie.etat.compteur! });
+    const jumelle = telephone({ ...depart(), compteur: t.s.partie.etat.compteur! });
     const pareil = (quand: string): void => expect(monde(t), quand).toEqual(monde(jumelle));
     voir(jumelle, o);
     const avant = monde(t).simulation!.pieces;
@@ -138,7 +150,9 @@ describe('pendant qu’un tracé attend « Bâtir »', () => {
     expect(t.s.partie.enTrace).toBe(false);
     for (const x of [t, jumelle]) deuxJours(x);
     pareil('deux jours plus tard');
-  }, 60000);
+  };
+  it.each(COMMANDES)('%s (%s) : rien de créé, rien de perdu', essai(() => base), 60000);
+  it.each(DE_LA_CARAVANE)('la caravane, %s (%s) : rien de créé, rien de perdu', essai(() => avecCaravane), 60000);
 });
 
 describe('« Refaire » un tracé retiré', () => {
