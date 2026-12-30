@@ -2998,9 +2998,9 @@ async function recolte(vue) {
   // La bande ouvre un tiroir juste dessous, sans quitter la carte ; la retoucher, ou toucher ailleurs, le referme.
   await toucherBande();
   const tiroirRes = page.locator('.tiroir-res');
-  const vues = await tiroirRes.locator('.case-tiroir').evaluateAll((l) => l.map((x) => ({ nom: x.lastElementChild.textContent, q: x.querySelector('b').textContent, l: Math.round(x.getBoundingClientRect().width), coupe: x.scrollWidth > x.clientWidth + 1 })));
+  const vues = await tiroirRes.locator('.case-tiroir').evaluateAll((l) => l.map((x) => ({ nom: x.lastElementChild.textContent, manque: x.classList.contains('manque'), q: x.querySelector('b').textContent, l: Math.round(x.getBoundingClientRect().width), coupe: x.scrollWidth > x.clientWidth + 1 })));
   const nombreDe = (x) => Number(x.q.replace(/[^\d]/g, ''));
-  verifier(vues.length > 4 && vues.length <= 20 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && vues.slice(4).every((x) => nombreDe(x) > 0) && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `les quatre de la bande, puis seulement ce que l’on a (${JSON.stringify(vues)})`);
+  verifier(vues.length > 4 && vues.length <= 20 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && vues.slice(4).every((x) => nombreDe(x) > 0 || x.manque) && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `les quatre de la bande, puis seulement ce que l’on a, ou qui manque à un chantier (${JSON.stringify(vues)})`);
   const hautTiroir = await tiroirRes.evaluate((e) => [e.offsetHeight, innerHeight, e.scrollHeight <= e.clientHeight, [...e.querySelectorAll('.case-tiroir')].map((x) => x.offsetHeight)]);
   verifier(hautTiroir[2] && (vue !== 'portrait' || hautTiroir[0] < hautTiroir[1] / 2) && Math.min(...hautTiroir[3]) <= 42, `le tiroir est bas (${JSON.stringify(hautTiroir)})`);
   await photo('tiroir-reserves');
