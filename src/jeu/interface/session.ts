@@ -452,6 +452,8 @@ export class Session implements EcouteurGestes {
   }
   changerOutil(o: NomOutil): void {
     this.nouvelleAction();
+    // On va ailleurs : la liste n'a plus à revenir.
+    this.construire.apresTexte = null;
     this.finirEcriture(true);
     this.arreterGeste();
     this.familles.oublierTrace();
@@ -819,6 +821,7 @@ export class Session implements EcouteurGestes {
       this.partie.valider(e.retenu, e.base);
       this.partie.finir();
     }
+    this.construire.texteFini();
     this.version++;
   }
 

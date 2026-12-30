@@ -53,6 +53,45 @@ describe('les sections', () => {
   });
 });
 
+describe('d’où l’on vient', () => {
+  const liste = (t: ReturnType<typeof pays>): unknown[] => [t.s.main, t.s.tiroir, t.s.construire.liste?.case?.id, t.s.construire.liste?.vise];
+  const fin = (t: ReturnType<typeof pays>, garder: boolean): void => { const { actions } = contexte(t.s); (garder ? actions.at(-1)! : actions[0]!).faire(); };
+  /** La case, la ligne, et de quoi tracer avec. */
+  const traces: [string, string, string, (t: ReturnType<typeof pays>) => void][] = [
+    ['un mur', 'k-mur', 'mur/bois', (t) => { t.toucher(o.x, o.y); t.toucher(o.x + 4, o.y); }],
+    ['un sol', 'k-sol', 'sol/gravier', (t) => t.glisser([[o.x, o.y], [o.x + 4, o.y]])],
+    ['une clôture', 'd-cloture', 'exterieur/cloture_piquets', (t) => { t.toucher(o.x, o.y); t.toucher(o.x + 4, o.y); }],
+    ['un canal', 't-creuser', 'travail/creuser', (t) => t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]])],
+    ['un champ', 'champ', 'culture/raves', (t) => t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]])],
+  ];
+  for (const garder of [true, false]) it.each(traces)(`%s ${garder ? 'gardé' : 'effacé'} : la même liste, la même ligne`, (_nom, id, cle, tracer) => {
+    const t = pays();
+    t.s.ouvrirCase(t.s.construire.sections().flatMap((x) => x.cases).find((c) => c.id === id)!);
+    t.choisir(cle);
+    tracer(t);
+    if (t.s.trace.questions.length) t.s.trace.repondre(false);
+    fin(t, garder);
+    expect(liste(t)).toEqual([null, 'construire', id, cle]);
+  });
+  it('une pancarte écrite, ou laissée sans texte, rend sa liste', () => {
+    for (const garder of [true, false]) {
+      const t = pays();
+      t.s.construire.montrer({ source: 'mobilier', id: 'pancarte_piquet' });
+      const id = t.s.construire.liste!.case!.id;
+      t.choisir('mobilier/pancarte_piquet');
+      t.batir(o.x, o.y);
+      expect([!!t.s.ecriture, t.s.tiroir]).toEqual([true, null]);
+      t.s.finirEcriture(garder);
+      expect(liste(t)).toEqual([null, 'construire', id, 'mobilier/pancarte_piquet']);
+      // Mais si l'on part ailleurs, rien ne revient.
+      t.choisir('mobilier/pancarte_piquet');
+      t.batir(o.x + 5, o.y);
+      t.s.changerOutil('agir');
+      expect([t.s.outil, t.s.tiroir]).toEqual(['agir', null]);
+    }
+  });
+});
+
 describe('un ouvrage', () => {
   it('la chose se montre avec son prix, « Bâtir » la commande, un toucher pose la suivante, « Terminer » rend la liste', () => {
     const t = pays();

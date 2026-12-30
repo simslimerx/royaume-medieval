@@ -172,15 +172,25 @@ export class Construire {
     this.fermerListe();
     if (m.dispo.raison) s.avis(m.dispo.raison, 'info', true);
     switch (q.genre) {
-      case 'champ': return m.culture ? s.prendreChamp(m.culture) : s.prendreTerre('pre');
-      case 'mon-terrain': case 'travail': return s.prendreTerre(m.cle.split('/')[1] as Travail);
+      case 'champ':
+        if (m.culture) s.prendreChamp(m.culture);
+        else s.prendreTerre('pre');
+        break;
+      case 'mon-terrain': case 'travail':
+        s.prendreTerre(m.cle.split('/')[1] as Travail);
+        break;
       case 'commun': return s.familles.tracerCommun(true);
-      case 'pont': return s.prendrePont(m.entree!.id);
+      case 'pont':
+        s.prendrePont(m.entree!.id);
+        break;
       case 'mur':
         s.materiaux = { ...s.materiaux, mur: m.entree!.id };
         s.prendreMur();
-        return s.ouvrir(null);
-      case 'sol': return s.prendreSol(m.entree!.id);
+        s.ouvrir(null);
+        break;
+      case 'sol':
+        s.prendreSol(m.entree!.id);
+        break;
       case 'maison':
         s.placer({ genre: 'plan', plan: m.plan! });
         break;
@@ -215,6 +225,14 @@ export class Construire {
     s.selection.revalider(s.partie.etat);
     s.version++;
   }
+  /** Ce qui attend la fin du texte d'une pancarte que l'on vient de poser. */
+  apresTexte: (() => void) | null = null;
+  /** Le texte est fini, gardé ou non. */
+  texteFini(): void {
+    const suite = this.apresTexte;
+    this.apresTexte = null;
+    suite?.();
+  }
   /** « Bâtir » : la première est commandée. Ce qui se pose en série reste en main, et chaque toucher en pose une autre ; « Terminer » clôt le tout. */
   poser(batir: () => boolean): void {
     const { s, depuis, pris } = this;
@@ -227,13 +245,17 @@ export class Construire {
     }
     // La copie est là, choisie : son petit menu suit.
     if (copie) return this.finir();
-    // Une pancarte s'écrit tout de suite.
-    if (s.ecriture) return this.finir();
+    // Une pancarte s'écrit tout de suite ; sa liste revient quand le texte est fini.
+    if (s.ecriture) {
+      this.finir();
+      this.apresTexte = () => this.rendre(depuis, pris);
+      return;
+    }
     this.rendre(depuis, pris);
   }
   /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
   renoncer(): void {
-    const { s, debut, depuis, retouche } = this;
+    const { s, debut, depuis, pris, retouche } = this;
     if (s.placement) return s.placement.main.genre === 'copie' ? this.rendreCopie(s.placement.main.de) : this.rendre();
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
@@ -247,14 +269,15 @@ export class Construire {
       s.selection.revalider(s.partie.etat);
       if (s.selection.cible) return void s.version++;
     }
+    if (pris) return this.rendre(depuis, pris);
     s.ouvrirConstruire(depuis?.section ?? this.section);
   }
   /** Le bouton rouge d'un tracé ou d'une retouche : ce qui est fait reste, et le tiroir revient. */
   terminer(): void {
     const { s, depuis } = this;
     s.arreterGeste();
-    if (enSerie(s.main)) return this.rendre();
     if (this.entame) this.noter(depuis);
+    if (enSerie(s.main) || this.pris) return this.rendre();
     // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.
     const { message } = s;
     this.finir();

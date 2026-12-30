@@ -204,7 +204,7 @@ export class Familles {
     this.trace = null;
     this.versConstruire = false;
     this.s.partie.reprendre();
-    if (versConstruire) this.s.ouvrirConstruire('zones');
+    if (versConstruire) this.s.ouvrirCase(COMMUN);
     this.s.version++;
   }
   /** « Donner ». */
