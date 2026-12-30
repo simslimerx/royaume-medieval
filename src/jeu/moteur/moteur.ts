@@ -251,8 +251,10 @@ const CRANS_NUIT = 32;
 /** Au-delà du terrain, les couronnes d'arbres et la marge d'herbe dépassent encore un peu, en mètres. */
 const DEBORD = 4;
 const FONDU_TOIT = 250;
-/** Au plus, un toit attend ce temps (ms) que ses meubles soient prêts : mieux vaut un instant fermé qu'une maison qui se remplit. */
+/** Un toit attend ce temps (ms) après la dernière chose de son intérieur qui soit arrivée : mieux vaut un instant fermé qu'une maison qui se remplit. */
 const ATTENTE_TOIT = 4000;
+/** Et jamais plus que ce temps en tout (ms), même si l'intérieur avance encore : un appareil à la peine montre alors ce qu'il a. */
+const ATTENTE_TOIT_MAX = 20000;
 /** Une porte ou un volet va d'un bout à l'autre en ce temps (ms). */
 const DUREE_BATTANT = 420;
 const FOND_JOUR = '#2b2420';
@@ -434,7 +436,8 @@ export class MoteurGl implements MoteurJeu {
   private readonly suivis = new Map<string, Suivi>();
   /** Fiches demandées : pour quel objet, et dans quel ordre. */
   private readonly demandees = new Map<string, { id: string; serie: number; sansAngle: string; brouillon: boolean; debut: number; sujet: Sujet }>();
-  private readonly toits = new Map<string, { t: number; attente: number; attend: boolean }>();
+  /** `attente` : depuis quand rien de neuf n'est arrivé dessous ; `demande` : depuis quand on attend ; `manquent` : choses de l'intérieur pas encore peintes. */
+  private readonly toits = new Map<string, { t: number; attente: number; attend: boolean; demande: number; manquent: number }>();
   private readonly pieces = new WeakMap<PlanMaison, Vec[][]>();
   /** Partie sur la carte ; null en Atelier. */
   private monde: Monde | null = null;
@@ -1441,7 +1444,16 @@ export class MoteurGl implements MoteurJeu {
     let vues = true;
     for (const p of a.f.fiche.parties) {
       const g = grilleDe(p.boite, p.palierBase);
-      if (g.colonnes * g.lignes === 1 || p.reflet) continue;
+      if (p.reflet) continue;
+      if (g.colonnes * g.lignes === 1) {
+        // On revient sur une maison ouverte dont les images ont été jetées entre-temps : ses meubles s'attendent, comme à l'ouverture.
+        const v = this.variantes[0]!;
+        if (this.logis.has(a.pose.id) && !p.avecToit && !this.images.a(cleImage(p, 'jour', 0, p.palierBase, 0, 0)) && !this.images.a(cleImage(p, 'nuit', 0, p.palierBase, 0, 0)) && !this.chantier.aRate(`${a.f.cle}§${cleImage(p, v, 0, p.palierBase, 0, 0)}`)) {
+          this.lireImage(p, v, 0, p.palierBase, 0, 0, a.pose, a.f.cle, PRIORITE.visible);
+          vues = false;
+        }
+        continue;
+      }
       const z = this.versImage(a, this.zone);
       const borne = (v: number, max: number): number => Math.max(0, Math.min(max, Math.floor((v * p.palierBase) / TUILE)));
       for (let l = borne(z.y0 - p.boite.y0, g.lignes - 1); l <= borne(z.y1 - p.boite.y0, g.lignes - 1); l++) {
@@ -1451,6 +1463,32 @@ export class MoteurGl implements MoteurJeu {
       }
     }
     return vues;
+  }
+
+  /**
+   * Tout ce que cette chose montrera toit ouvert est-il là, image par image ? Sa fiche ne suffit pas : quand la mémoire déborde, les images peintes d'avance
+   * sous un toit fermé, que rien ne montre, sont les premières jetées, et la fiche reste. Les lire ici les garde jusqu'à l'ouverture ; ce qui manque est
+   * redemandé. Un dessin raté ne retient rien : il ne viendra jamais.
+   */
+  private interieurPeint(pose: Pose, s: Suivi, f: FicheGl | undefined, priorite: number): boolean {
+    if (this.chantier.aRate(pose.cle)) return true;
+    if (!f || f.cle !== pose.cle) return false;
+    // La silhouette d'un feuillage (son ombre) ne se redemande pas seule : `composer` jetterait la fiche, et la plante avec, toit déjà effacé.
+    if (f.ombres.some((g) => g.o.tampons.filter((q) => !this.images.lire(q.cle, this.image)).length)) {
+      this.fiches.oublier(f.cle);
+      s.courante = '';
+      this.manque = true;
+      return false;
+    }
+    let pret = true;
+    for (const p of f.fiche.parties) {
+      if (p.avecToit || p.couche === 'toit' || (p.reflet && this.nuit <= 0)) continue;
+      const g = grilleDe(p.boite, p.palierBase);
+      for (const v of p.nuit ? this.variantes : (['jour'] as const)) for (let l = 0; l < g.lignes; l++) for (let c = 0; c < g.colonnes; c++) {
+        if (!this.lireImage(p, v, 0, p.palierBase, c, l, pose, f.cle, priorite) && !this.chantier.aRate(`${f.cle}§${cleImage(p, v, 0, p.palierBase, c, l)}`)) pret = false;
+      }
+    }
+    return pret;
   }
 
   private basesPretes(f: FicheGl): boolean {
@@ -1545,18 +1583,23 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Fait avancer le fondu d'un toit ; renvoie son opacité. L'ouverture attend que l'intérieur soit prêt à montrer. */
-  private fondre(id: string, ouvert: boolean, murs: boolean, pret: boolean, dt: number, t: number): number {
+  private fondre(id: string, ouvert: boolean, murs: boolean, manquent: number, dt: number, t: number): number {
     let o = this.toits.get(id);
-    if (!o) this.toits.set(id, (o = { t: ouvert ? 0 : 1, attente: 0, attend: false }));
+    if (!o) this.toits.set(id, (o = { t: ouvert ? 0 : 1, attente: 0, attend: false, demande: 0, manquent: 0 }));
     const but = ouvert ? 0 : 1;
     o.attend = false;
     // Refermé avant de s'être ouvert : la prochaine attente repart de zéro.
-    if (!ouvert) o.attente = 0;
+    if (!ouvert) o.attente = o.demande = 0;
     if (o.t !== but) {
-      if (ouvert && o.t === 1 && !pret) {
+      if (ouvert && o.t === 1 && manquent) {
+        o.demande ||= t;
         if (!this.solTroue) o.attente ||= t;
+        // Un appareil chargé peint lentement, mais il avance : tant qu'il arrive quelque chose, on lui laisse le temps de finir.
+        if (o.attente && manquent < o.manquent) o.attente = t;
+        o.manquent = manquent;
         // Des meubles peuvent arriver en retard ; des murs, non.
-        if (this.solTroue || t - o.attente < ATTENTE_TOIT * (murs ? 1 : 4) * (this.monde ? 2 : 1)) {
+        const patience = ATTENTE_TOIT * (murs ? 1 : 4) * (this.monde ? 2 : 1);
+        if ((this.solTroue || t - o.attente < patience) && (!murs || t - o.demande < ATTENTE_TOIT_MAX)) {
           this.toitAttend = o.attend = true;
           return 1;
         }
@@ -1564,7 +1607,7 @@ export class MoteurGl implements MoteurJeu {
         this.forcees.add(id);
       }
       this.remuant = this.fondu = true;
-      o.attente = 0;
+      o.attente = o.demande = 0;
       o.t = ouvert ? Math.max(0, o.t - dt / FONDU_TOIT) : Math.min(1, o.t + dt / FONDU_TOIT);
     }
     return adoucir(o.t);
@@ -2061,9 +2104,10 @@ export class MoteurGl implements MoteurJeu {
         for (const decoupe of decoupes) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe }, part });
       }
     };
-    const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; salles?: readonly Vec[][] | null; part?: number; /** Pas encore bâti : on le devine. */ voile?: number; /** Un détail : il vient quand il peut, sans rien retenir. */ detail?: boolean; /** Sous un toit fermé : rien que sa lumière, hors de ces toits. */ toits?: readonly Vec[][] } = {}): boolean => {
+    const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; salles?: readonly Vec[][] | null; part?: number; /** Pas encore bâti : on le devine. */ voile?: number; /** Un détail : il vient quand il peut, sans rien retenir. */ detail?: boolean; /** Sous un toit que l'on ouvre : vrai seulement quand toutes ses images sont là. */ peint?: boolean; /** Sous un toit fermé : rien que sa lumière, hors de ces toits. */ toits?: readonly Vec[][] } = {}): boolean => {
       const pont = !!monde && avecLeSol(pose.sujet);
       const { s, f } = this.suivre(pose, options.dessous ?? (options.detail ? PRIORITE.nettete + (seTouchent(attendu, this.zone) ? 0.2 : 0.9) : pose.id === 'sol' ? PRIORITE.sol : priorite(attendu) - (pont ? 0.05 : 0)), t, options.roles);
+      if (options.peint) return this.interieurPeint(pose, s, f, options.dessous!);
       if (!f) {
         if (monde && options.dessous === undefined && !options.detail && !this.chantier.aRate(pose.cle) && seTouchent(attendu, this.zone)) {
           this.absents.add(this.familleDe(pose.id));
@@ -2125,17 +2169,18 @@ export class MoteurGl implements MoteurJeu {
     /** Une maison qu'on voit peut être touchée d'un instant à l'autre : ses meubles se préparent avant les lointains. */
     const enVue = new Set(monde ? maisonsPres(maisons, this.zone, 0).map((m) => m.id) : []);
     const dessous = (id: string): number => (!ouverts.has(id) ? (!monde ? PRIORITE.dessous : enVue.has(id) ? PRIORITE.dessous - 0.17 : PRIORITE.phases + 0.3) : this.solTroue ? PRIORITE.sol + 0.5 : PRIORITE.ouverture);
-    const prets = new Map<string, boolean>();
+    /** Combien de choses de chaque intérieur ne sont pas encore peintes. */
+    const manquent = new Map<string, number>();
+    const manquer = (id: string): void => void manquent.set(id, (manquent.get(id) ?? 0) + 1);
     for (const p of places) {
       if (!p.maison || (proches && !proches.has(p.maison.id)) || (haut && !affichage.toitsOuverts.includes(p.maison.id))) continue;
       const o = this.toits.get(p.maison.id);
       if (!o || o.t < 1 || this.vie.objets.has(p.meuble.id) || (monde && !ouverts.has(p.maison.id) && this.memoirePleine)) continue;
-      if (!ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.gardeVue(p.meuble.id)), duMeuble(p, 2), { dessous: dessous(p.maison.id) })) prets.set(p.maison.id, false);
+      if (!ajouter(poseMeuble(p, this.vie.eteints.get(p.meuble.id), this.gardeVue(p.meuble.id)), duMeuble(p, 2), { dessous: dessous(p.maison.id), peint: ouverts.has(p.maison.id) })) manquer(p.maison.id);
     }
     /** Portes et volets d'un bâti, à leur place du moment. `prevoir` : seulement les commander, sous un toit fermé. */
-    const battants = (plan: PlanMaison, prevoir?: number): boolean => {
+    const battants = (plan: PlanMaison, prevoir?: number): void => {
       const etats = etatsOuvertures(etat, plan);
-      let la = true;
       const ferme = (opacites.get(plan.id) ?? 1) >= 0.997;
       for (const { id, ou, largeur, libre } of ouverturesDe(plan)) {
         const but = etats[id];
@@ -2148,16 +2193,15 @@ export class MoteurGl implements MoteurJeu {
         const place = autour(ou, largeur + 0.7);
         const pose = poseBattant(plan, id, { ouverture, barree: but.barree && ouverture === 0 });
         if (!libre) this.logis.set(pose.id, plan.id);
-        if (!ajouter(pose, place, prevoir === undefined ? {} : { dessous: prevoir })) la = false;
+        if (!ajouter(pose, place, prevoir === undefined ? {} : { dessous: prevoir, peint: ouverts.has(plan.id) }) && prevoir !== undefined) manquer(plan.id);
         if (prevoir === undefined) this.mobiles.push({ place, a: (v) => poseBattant(plan, id, v) });
       }
-      return la;
     };
     for (const plan of maisons) {
       if ((haut && !ouverts.has(plan.id)) || this.vie.maisons.has(plan.id)) continue;
       const o = this.toits.get(plan.id);
       if (!o || o.t < 1 || (monde && !ouverts.has(plan.id) && this.memoirePleine)) continue;
-      if (!battants(plan, dessous(plan.id))) prets.set(plan.id, false);
+      battants(plan, dessous(plan.id));
     }
     for (const plan of maisons) {
       const enTravaux = this.vie.maisons.get(plan.id);
@@ -2165,9 +2209,9 @@ export class MoteurGl implements MoteurJeu {
         vusToits.add(plan.id);
         let toit = 0;
         // Tant qu'il n'y a pas de couverture, rien n'est caché ; ensuite son toit s'ouvre comme un autre.
-        if (enTravaux.couverte) toit = this.fondre(plan.id, ouverts.has(plan.id), true, prets.get(plan.id) !== false, dt, t);
+        if (enTravaux.couverte) toit = this.fondre(plan.id, ouverts.has(plan.id), true, manquent.get(plan.id) ?? 0, dt, t);
         // Le toit qu'on monte laisse voir dessous ; une fois couvert, il part de là pour se fermer.
-        else this.toits.set(plan.id, { t: enTravaux.dessin.charpente > 0 ? TOIT_EN_COURS : 0, attente: 0, attend: false });
+        else this.toits.set(plan.id, { t: enTravaux.dessin.charpente > 0 ? TOIT_EN_COURS : 0, attente: 0, attend: false, demande: 0, manquent: 0 });
         opacites.set(plan.id, toit);
         const portee = Math.max(0, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)))) + 4;
         ajouter(sous(poseChantier(plan, enTravaux.dessin)), autour(plan, portee), { toit: enTravaux.couverte ? toit : TOIT_EN_COURS, interieur: true });
@@ -2178,12 +2222,13 @@ export class MoteurGl implements MoteurJeu {
       const f = s?.courante ? this.fiches.lire(s.courante, this.image) : undefined;
       const mur = f?.fiche.parties.find((p) => p.couche === 'mur' && !p.avecToit);
       let murs = !!mur;
-      let pret = murs && prets.get(plan.id) !== false;
       if (f && mur && this.toits.get(plan.id)?.t === 1) {
         // Prépare les murs et le plancher sous le toit fermé, au calme.
-        for (const v of mur.nuit ? this.variantes : (['jour'] as const)) if (!this.lireImage(mur, v, 0, mur.palierBase, 0, 0, pose, f.cle, dessous(plan.id) - 0.1)) pret = murs = false;
+        if (ouverts.has(plan.id)) murs = this.interieurPeint(pose, s!, f, dessous(plan.id) - 0.1);
+        else for (const v of mur.nuit ? this.variantes : (['jour'] as const)) if (!this.lireImage(mur, v, 0, mur.palierBase, 0, 0, pose, f.cle, dessous(plan.id) - 0.1)) murs = false;
       }
-      const toit = this.fondre(plan.id, ouverts.has(plan.id), murs, pret, dt, t);
+      if (!murs) manquer(plan.id);
+      const toit = this.fondre(plan.id, ouverts.has(plan.id), murs, manquent.get(plan.id) ?? 0, dt, t);
       vusToits.add(plan.id);
       opacites.set(plan.id, toit);
       const portee = Math.max(0, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y))));

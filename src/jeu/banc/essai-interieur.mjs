@@ -1,7 +1,9 @@
 /**
  * Quand on touche une maison, son toit s'efface-t-il sur un intérieur complet ? Pays d'essai, densité 3, deux ouvriers.
- *   node src/jeu/banc/essai-interieur.mjs [dossier d'une page déjà construite] [captures] [ralentissement, 4 par défaut]
- * Trois maisons touchées dès que la vue est prête, rien en mémoire ; puis une quatrième, après huit secondes de calme.
+ *   node src/jeu/banc/essai-interieur.mjs [dossier d'une page déjà construite] [captures] [ralentissement, 4 par défaut] [cas voulus, par exemple 3,5]
+ * Trois maisons touchées dès que la vue est prête, rien en mémoire ; une quatrième, après huit secondes de calme ; une cinquième dont la mémoire trop pleine
+ * vient de jeter les images des meubles, peintes d'avance sous le toit fermé (le cas rare qui faisait échouer ce banc une fois sur quarante).
+ * En cas de faute, les images du moment sont gardées dans `captures`, et ce qui n'est pas dessiné est écrit.
  * On compte les meubles qui paraissent après le premier instant où l'on voit l'intérieur.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -12,6 +14,7 @@ import { chargerPlaywright } from '../../../scripts/capture-pages.mjs';
 
 const captures = process.argv[3] || null;
 const frein = Number(process.argv[4] ?? 4);
+const cas = (process.argv[5] ?? '1,2,3,4,5').split(',').map((n) => n - 1);
 let dossier = process.argv[2] && resolve(process.argv[2]);
 if (!dossier) {
   dossier = mkdtempSync(join(tmpdir(), 'essai-interieur-'));
@@ -34,14 +37,14 @@ await (await contexte.newCDPSession(page)).send('Emulation.setCPUThrottlingRate'
 
 let fautes = 0;
 await page.exposeFunction('toucher', (x, y) => page.touchscreen.tap(x, y));
-for (let n = 0; n < 4; n++) {
+for (const n of cas) {
   const r = await page.evaluate(async (n) => {
     const { session: s, moteur: m } = window.jeu;
     const attendre = (ms) => new Promise((f) => setTimeout(f, ms));
     const { maisons, meubles } = s.partie.etat;
     // Les mieux meublées : le cas le plus long.
     const combien = (h) => meubles.filter((q) => q.maisonId === h.id).length;
-    const maison = [...maisons].sort((a, b) => combien(b) - combien(a) || (a.id < b.id ? -1 : 1))[n];
+    const maison = [...maisons].sort((a, b) => combien(b) - combien(a) || (a.id < b.id ? -1 : 1))[n % 4];
     const c = maison.pieces.flatMap((p) => p.contour);
     const [cx, cy] = ['x', 'y'].map((k) => maison[k] + c.reduce((q, p) => q + p[k], 0) / c.length);
     s.partie.reglerVitesse(0);
@@ -60,11 +63,25 @@ for (let n = 0; n < 4; n++) {
     await attendre(300);
     for (const t = performance.now(); performance.now() - t < 40000 && !m.pret(); await attendre(30));
     if (n === 3) await attendre(8000);
+    if (n === 4) {
+      // Les meubles sont peints sous le toit fermé…
+      const siens = meubles.filter((q) => q.maisonId === maison.id).map((q) => `m:${q.id}`);
+      const images = () => siens.map((id) => m.fiches.voir(m.suivis.get(id)?.courante ?? '')).map((f) => !!f && f.fiche.parties.filter((p) => !p.reflet).every((p) => m.images.a(`${p.cles.jour}#j0@${p.palierBase}:0,0`) || m.images.a(`${p.cles.nuit}#n0@${p.palierBase}:0,0`)));
+      for (const t = performance.now(); performance.now() - t < 40000 && !images().every(Boolean); await attendre(50));
+      if (!images().every(Boolean)) throw new Error(`les meubles de ${maison.id} ne sont pas peints d'avance : ${images().filter(Boolean).length} sur ${siens.length}`);
+      // … puis la mémoire déborde : tout ce que l'écran ne montre pas est jeté.
+      const { plafond } = m.images;
+      m.images.plafond = 1;
+      for (const t = performance.now(); performance.now() - t < 5000 && images().some(Boolean); await attendre(20)) m.aRefaire = true;
+      m.images.plafond = plafond;
+      if (images().some(Boolean)) throw new Error('la mémoire pleine n’a pas jeté les images des meubles');
+    }
     if (!m.toits.has(maison.id)) throw new Error(`la maison ${maison.id} n'est pas à l'écran : ${JSON.stringify(s.camera.vue)}`);
     // À cette taille, un sol qui se précise ne change rien ; un meuble qui paraît, si.
     const cote = 66;
     const k = Object.assign(document.createElement('canvas'), { width: cote, height: cote }).getContext('2d', { willReadFrequently: true });
     k.imageSmoothingQuality = 'high';
+    const grand = Object.assign(document.createElement('canvas'), { width: 420, height: 420 }).getContext('2d');
     const vues = [];
     let derniere = 0;
     const vrai = m.rendre;
@@ -78,8 +95,11 @@ for (let n = 0; n < 4; n++) {
       const e = m.canvas.width / 390;
       const w = 15 * 11;
       k.drawImage(m.canvas, (p.x - w / 2) * e, (p.y - w / 2) * e, w * e, w * e, 0, 0, cote, cote);
+      // Ce que la scène compte comme présent, mais dont aucune image n'est dessinée.
+      const sansImage = m.toits.get(maison.id)?.t === 0 ? m.scene.acteurs.flatMap((q) => (q.pose.id === `h:${maison.id}` || m.logis.get(q.pose.id) === maison.id ? q.f.fiche.parties.filter((x) => !x.avecToit && !x.reflet && x.couche !== 'toit' && !m.scene.collages.some((v) => v.acteur === q && v.id.startsWith(`${q.pose.id}/${x.rang}/`))).map((x) => `${q.pose.sujet.type ?? q.pose.sujet.genre} (${x.couche})`) : [])) : [];
+      grand.drawImage(m.canvas, (p.x - w / 2) * e, (p.y - w / 2) * e, w * e, w * e, 0, 0, 420, 420);
       const presents = new Set(m.scene.acteurs.filter((q) => q.pose.sujet.genre === 'meuble').map((q) => q.pose.id));
-      vues.push({ enCours: !!m.lot || !!m.ancien, t: derniere - debut, toit: m.toits.get(maison.id)?.t ?? 1, meubles: meubles.filter((q) => q.maisonId === maison.id && presents.has(`m:${q.id}`)).length, d: k.getImageData(0, 0, cote, cote).data, image: k.canvas.toDataURL('image/jpeg', 0.9) });
+      vues.push({ enCours: !!m.lot || !!m.ancien, t: derniere - debut, toit: m.toits.get(maison.id)?.t ?? 1, meubles: meubles.filter((q) => q.maisonId === maison.id && presents.has(`m:${q.id}`)).length, d: k.getImageData(0, 0, cote, cote).data, image: grand.canvas.toDataURL('image/jpeg', 0.85), sansImage, memoire: m.images.poids });
     };
     // Une maison finie : son toit est plein (seul celui qu'on bâtit laisse voir au travers).
     const toit = m.scene.acteurs.find((q) => q.pose.id === `h:${maison.id}`);
@@ -116,12 +136,13 @@ for (let n = 0; n < 4; n++) {
       else vagues.push({ debut: vues[i].t, fin: vues[i].t, part: gain });
     }
     const suite = [vues[0], vues[Math.max(0, apres)], ...vagues.map((w) => vues.find((v) => v.t === w.fin)), vues.at(-1)].map((v) => v.image);
-    return { touche, total, debutOuverture: vues.find((v) => v.toit < 1)?.t, aLOuverture: vues[ouvert]?.meubles, vagues, manque: faux[Math.max(0, apres)], suite };
+    return { touche, total, debutOuverture: vues.find((v) => v.toit < 1)?.t, aLOuverture: vues[ouvert]?.meubles, vagues, manque: faux[Math.max(0, apres)], sansImage: vues[ouvert].sansImage, memoire: `${Math.round(vues[ouvert].memoire / 1e6)} Mo sur ${Math.round(m.images.plafond / 1e6)}`, suite };
   }, n);
-  const faute = !r.touche || r.vagues.length > 0 || r.manque > 0.01 || r.aLOuverture < r.total;
+  const faute = !r.touche || r.vagues.length > 0 || r.manque > 0.01 || r.aLOuverture < r.total || r.sansImage.length > 0;
   if (faute) fautes++;
   if (!r.touche) console.log('  toucher la maison ne l\'ouvre pas  ← FAUTE');
-  console.log(`maison ${n + 1} (${r.total} meubles)${n === 3 ? ', après 8 s de calme' : ''} : le toit s'efface à ${(r.debutOuverture / 1000).toFixed(1)} s avec ${r.aLOuverture} meubles, ${(100 * r.manque).toFixed(1)} % de l'intérieur manque ; ensuite ${r.vagues.length} vague(s) ${r.vagues.map((v) => `${(v.fin / 1000).toFixed(1)} s`).join(', ')}${faute ? '  ← FAUTE' : ''}`);
+  console.log(`maison ${n + 1} (${r.total} meubles)${n === 3 ? ', après 8 s de calme' : n === 4 ? ', mémoire pleine' : ''} : le toit s'efface à ${(r.debutOuverture / 1000).toFixed(1)} s avec ${r.aLOuverture} meubles, ${(100 * r.manque).toFixed(1)} % de l'intérieur manque ; ensuite ${r.vagues.length} vague(s) ${r.vagues.map((v) => `${(v.fin / 1000).toFixed(1)} s`).join(', ')}${faute ? '  ← FAUTE' : ''}`);
+  if (faute) console.log(`  toit effacé, mémoire ${r.memoire}, sans image : ${r.sansImage.join(', ') || 'rien'}`);
   if (captures) r.suite.forEach((u, k) => writeFileSync(join(captures, `interieur-${n + 1}-${k}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
 }
 await navigateur.close();

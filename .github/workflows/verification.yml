@@ -1,4 +1,5 @@
-# TEMPORAIRE : cherche une faute rare du banc « interieur » sur les machines de GitHub. Le fichier d'origine revient au commit suivant.
+# Les grandes vérifications, sur les machines de GitHub : une machine par vue d'écran et par banc de mesure.
+# Ne met rien en ligne. Se lance à chaque envoi sur une branche d'essai, ou à la main.
 name: Vérification complète
 
 on:
@@ -14,19 +15,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  recherche:
-    name: Recherche ${{ matrix.n }}
+  socle:
+    name: Construction et tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 200
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  bancs:
+    name: Banc ${{ matrix.banc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        banc: [chapitre3, chapitre4, interieur]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -34,15 +50,38 @@ jobs:
       - run: npm ci
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - run: |
-          lscpu | grep 'Model name'
-          git worktree add --detach ../vieux 6f9237c
-          ln -s "$PWD/node_modules" ../vieux/node_modules
-          (cd ../vieux && npx vite build --outDir "$RUNNER_TEMP/vieux" --logLevel error)
-          mkdir -p captures
-          for i in 1 2; do node scripts/tmp-interieur.mjs "$RUNNER_TEMP/vieux" captures 4 0,1,2,3 || true; done
-      - uses: actions/upload-artifact@v4
+      - run: node src/jeu/banc/essai-${{ matrix.banc }}.mjs
+
+  vues:
+    name: Vue ${{ matrix.vue }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        vue: [portrait, paysage, ordinateur, village, murs, personnage, chantier, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, meteo, ateliers, entrepots, mafamille, installer, impots, marche, prets]
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: recherche-${{ matrix.n }}
-          path: captures
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      # La police de référence des essais : sans elle, cette machine écrit en DejaVu, bien plus large que celle d'un téléphone.
+      - run: |
+          sudo apt-get install -y fonts-inter
+          sudo cp scripts/polices-essai.conf /etc/fonts/conf.d/56-prefer-inter.conf
+          fc-cache -f
+          fc-match system-ui | grep Inter
+          fc-match sans-serif | grep Inter
+      - run: npm run essai -- --vue=${{ matrix.vue }} --sortie=captures-essai
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: echec-${{ matrix.vue }}
+          path: captures-essai
           if-no-files-found: ignore
