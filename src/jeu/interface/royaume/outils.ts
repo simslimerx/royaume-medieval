@@ -51,6 +51,8 @@ export interface Outils {
   quitter(): void;
   /** Prend cet objet en main pour le poser sur la carte : la page se ferme. Absent : on ne pose rien d'ici. */
   poser?(type: string): void;
+  /** « Placer » : ferme la page, et l'on choisit sur la carte où vivra cette famille. Absent hors du jeu. */
+  placer?(familleId: string): void;
   /** « Voir » souligné des pages d'avant le standard ; les autres prennent `std.voir`. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   section(titre: string, ...corps: (HTMLElement | null)[]): HTMLElement;

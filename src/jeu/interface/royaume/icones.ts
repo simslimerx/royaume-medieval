@@ -8,6 +8,7 @@ const TRACES = {
   chaleur: COMMUNES.chaleur,
   sante: COMMUNES.sante,
   humeur: COMMUNES.humeur,
+  engager: 'M12 5v14M5 12h14',
   alerte: 'M12 4L2.500 20h19zM12 10v5M12 17.500v0',
   savoir: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 11v5.500M12 7.700v0',
   lettre: 'M3.500 6h17v12.500h-17zM3.500 7l8.500 6.500L20.500 7',

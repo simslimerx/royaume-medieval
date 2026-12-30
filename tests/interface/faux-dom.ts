@@ -24,6 +24,7 @@ export class FauxElement {
     contains: (c: string): boolean => this.className.split(' ').includes(c),
   };
   append(...e: Enfant[]): void { this.enfants.push(...e); }
+  prepend(...e: Enfant[]): void { this.enfants.unshift(...e); }
   replaceChildren(...e: Enfant[]): void { this.enfants = e; }
   setAttribute(n: string, v: string): void { this.attributs.set(n, v); }
   removeAttribute(n: string): void { this.attributs.delete(n); }
