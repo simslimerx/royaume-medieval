@@ -487,11 +487,16 @@
   "Carte d’une rencontre": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Alerte grave": {
+   "A": "Avant",
+   "B": "Courte",
+   "C": "Phrase entière"
   }
  },
  "ouverture": {
-  "ou": "renc",
-  "menu": "Carte d’une rencontre",
+  "ou": "grave",
+  "menu": "Alerte grave",
   "droite": "B"
  },
  "choisi": {
@@ -531,6 +536,13 @@
   "Carte d’une rencontre": "B"
  },
  "prefere": {},
- "attente": [],
+ "attente": [
+  {
+   "menu": "L’alerte grave",
+   "lignes": [
+    "Deux versions à comparer : « Courte » et « Phrase entière »."
+   ]
+  }
+ ],
  "questions": []
 }

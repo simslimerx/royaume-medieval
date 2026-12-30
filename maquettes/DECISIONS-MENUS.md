@@ -626,7 +626,7 @@ Approuvée par le créateur (« J'approuve la rencontre »), version « Trois ca
 
 ## En discussion (ne rien appliquer)
 
-Rien pour l'instant. Pas encore montrée au créateur : l'alerte grave.
+**L'alerte grave** : deux versions montrées, « Courte » et « Phrase entière ». Rien de choisi ; Y3 (la phrase entière) tient jusque-là.
 
 ## Réponses à la session principale
 
