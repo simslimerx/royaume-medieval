@@ -194,3 +194,9 @@
 .estime-std .bande-std + .ligne-r { border-top: 0; }
 .std-r .bien-std :is(.doux, .icone) { color: #3f6d2c; }
 :root[data-moment='nuit'] .std-r .bien-std :is(.doux, .icone) { color: #a9c97e; }
+
+/* ── Chronique ─────────────────────────────────────────── */
+.chronique-std > .choix-r { margin-top: 8px; }
+.chronique-std .ligne-r { min-height: 36px; }
+.chronique-std .ligne-r > .icone { color: var(--encre-douce); }
+.chronique-std .geste-r.large { display: block; width: 100%; margin-top: 4px; }
