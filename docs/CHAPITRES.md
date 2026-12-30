@@ -1,6 +1,6 @@
 # Où en est le jeu
 
-Le projet, chapitre par chapitre. État au 29 décembre 2026.
+Le projet, chapitre par chapitre. État au 30 décembre 2026.
 
 Version en ligne : **{{version}}**.
 
@@ -103,19 +103,20 @@ En jeu :
 - **Ma famille :** les âges, le mariage, les enfants, la succession et la chronique.
 - **L'élevage et ses ateliers :** bêtes, foin, cuir, fil, fromage, chandelles, ruches.
 - **Les transporteurs**, qui regarnissent les bâtiments selon les quantités à garder.
+- **La production automatique :** ce qui manque aux quantités à garder se fabrique tout seul. Les ouvriers le font d'eux-mêmes ; pour ton personnage, tu l'allumes si tu veux.
+- **Les familles, jusqu'au bout :** en faire venir une, la loger, lui prêter un ouvrier, aider un ouvrier à fonder la sienne.
+- **Les champs séparés :** chaque morceau de champ a sa propre culture.
 - **La petite et la grande chasse.**
-- **La météo**, qui se voit et qui compte.
-- **Le rangement :** ton personnage peut ranger de lui-même ce qui traîne ; aires de dépôt et casiers.
-- **Les maisons :** agrandir une maison est un vrai chantier ; on scie des planches quand on veut.
-
-À venir dans le chapitre 5 :
-
-- **La production automatique** selon les quantités à garder.
-- **Un rôle pour chaque meuble.**
-- **Une gamme d'armoires à peaux.**
-- **Des corrections de ressources :** marbre à polir, fil au métier à tisser, clous, fourrures, sel.
-- **Une barre d'estime.**
+- **La météo**, qui se voit et qui compte ; on couvre les jeunes pousses avant la gelée.
+- **Le rangement :** ton personnage peut ranger de lui-même ce qui traîne ; aires de dépôt, rangements à cases dehors et casiers dedans, du bois jusqu'au marbre.
+- **Les maisons :** agrandir une maison est un vrai chantier.
+- **Le chevalet de sciage :** on y porte les bûches et on scie des planches quand on veut.
+- **Un rôle pour chaque meuble**, que son « i » explique, et **une gamme d'armoires à peaux**.
+- **Des ressources complétées :** marbre à polir, fil au métier à tisser, clous, fourrures, sel (un bonus, pas une obligation).
+- **La barre d'estime**, la jaune, la première des petites barres en haut de la carte.
 - **Des grandes villes plus fluides.**
+- **Les menus refaits :** la page Royaume (Aujourd'hui, Mon rang, Gens, Domaine, Argent), le haut de l'écran, les petits menus de la carte, « Ce que je fais » et le Menu, tous avec les mêmes boutons.
+- **L'Aide dessinée :** chaque geste a son dessin de la vraie carte, avec une recherche.
 
 Reporté :
 
@@ -137,6 +138,8 @@ Versions : aucune pour l’instant.
 - **Festivals :** foire de printemps, moissons, marché d'hiver, avec étals et fanions.
 - **Étages et caves** dans les maisons.
 - **Quartiers** résidentiels, commerçants et industriels.
+- **Construire refait :** un seul catalogue à la place des quatre onglets (Bâtir, Meubler, Jardin, Terrain).
+- **Nommer des zones :** donner un nom à une maison ou à une zone commune, et retrouver ce nom dans les nouveaux menus et dans Royaume.
 - **Reportés du chapitre 5 :** le marché et sa taxe, le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz.
 - (Mariages, naissances et héritages : avancés au chapitre 5, avec les familles.)
 - **Petites animations** qui expliquent : semer, récolter, engager, produire, vendre.

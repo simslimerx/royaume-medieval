@@ -4,6 +4,7 @@ import { type NomIcone, icone } from './icones';
 import { type VueFamille, type VueLaissee, gens, lireAuVillage, peutPlaire } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { insecables } from './mode';
+import { dessinerQuestion } from './questionCarte';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
 import type { Session } from './session';
@@ -23,8 +24,9 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
   const fermer = bouton('fermer', () => f.fermer(), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
   const corps = h('div', 'corps-famille');
+  const question = h('div', 'question-carte');
   const pied = h('div', 'pied-famille');
-  const element = h('div', 'carte-famille', h('div', 'tete-crans', h('p', '', titre), infos, fermer), corps, pied);
+  const element = h('div', 'carte-famille', h('div', 'tete-crans', h('p', '', titre), infos, fermer), corps, question, pied);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let vu = '';
@@ -33,6 +35,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
 
+  const poserQuestion = (): void => { question.replaceChildren(...dessinerQuestion(f.lireQuestion(), () => { f.repondre(); prochain = 0; })); };
   const ligne = (ic: NomIcone | Element, nom: string, valeur = '', classe = ''): HTMLElement => h('div', 'ligne-famille', typeof ic === 'string' ? icone(ic) : ic, h('span', '', insecables(nom)), h('b', classe, insecables(valeur)));
   const demande = (v: VueFamille): HTMLElement[] => [
     ligne('marteau', `${majuscule(v.metier)}, ${v.fortune}`, `${v.ames} âme${s(v.ames)}${v.enfants ? `, ${v.enfants} enfant${s(v.enfants)}` : ''}`), ligne('moi', 'Caractère', v.caractere), ligne(iconeRoyaume('coffre'), 'Leur bourse', `${v.bourse} pièces`),
@@ -91,15 +94,17 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       const l = f.lireLaissee();
       infos.hidden = !!l;
       if (l) {
-        const dit = JSON.stringify([l.prix, l.jours, l.phrase, l.possible]);
+        const dit = JSON.stringify([l.prix, l.jours, l.phrase, l.possible, f.lireQuestion()]);
         if (dit === vu) return;
         vu = dit;
         titre.textContent = `Maison des ${l.de}`;
         element.setAttribute('aria-label', titre.textContent);
         peintre.oublier(corps);
         corps.replaceChildren(...vide(l), h('p', 'mot-famille', insecables(`Les ${l.de} sont partis. ${l.phrase}${l.possible ? '' : ' Tu n’as pas assez de pièces.'}`)));
-        const b = bouton('principal', () => f.racheter(), 'Racheter');
+        poserQuestion();
+        const b = bouton('principal', () => { f.racheter(); prochain = 0; }, 'Racheter');
         b.disabled = !l.possible;
+        if (f.lireQuestion()) b.setAttribute('aria-expanded', 'true');
         pied.classList.add('demande');
         return void pied.replaceChildren(bouton('', () => f.fermer(), 'Plus tard'), b);
       }
@@ -111,9 +116,10 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       const veut = auMarche?.bras;
       const pret = auMarche?.emprunt?.famille === v.id ? auMarche.emprunt : null;
       const bras = veut?.etape === 'demande' && veut.famille === v.id ? veut : null;
-      const cle = JSON.stringify([bras, pret, c?.argent.dette, Math.round(v.bourse), v.nom, v.etape, v.phrase, v.chantier, v.loyer, v.loyerDit, c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable], f.carte!.details && c?.an, f.carte!.details, f.carte!.details && v.membres, session.toits.has(v.maisonId ?? '')]);
+      const cle = JSON.stringify([f.lireQuestion(), bras, pret, c?.argent.dette, Math.round(v.bourse), v.nom, v.etape, v.phrase, v.chantier, v.loyer, v.loyerDit, c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable], f.carte!.details && c?.an, f.carte!.details, f.carte!.details && v.membres, session.toits.has(v.maisonId ?? '')]);
       if (cle === vu) return;
       vu = cle;
+      poserQuestion();
       titre.textContent = enDemande ? `Famille ${v.nom}` : `Les ${v.nom}`;
       element.setAttribute('aria-label', titre.textContent);
       infos.setAttribute('aria-pressed', String(f.carte!.details));
@@ -127,7 +133,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
         offrir.toggleAttribute('disabled', !!c.cadeau.refus);
         pied.classList.remove('demande');
         const grand = MA_FAMILLE_BRANCHEE ? v.membres.find((x) => peutPlaire(session.partie.etat, x.id)) : undefined;
-        return void pied.replaceChildren(...(grand ? [action('moi', grand.nom, () => session.maFamille.ouvrir(grand.id))] : []), offrir, ...(c.renvoyable ? [action('charrette', 'Renvoyer', () => f.renvoyer())] : []));
+        return void pied.replaceChildren(...(grand ? [action('moi', grand.nom, () => session.maFamille.ouvrir(grand.id))] : []), offrir, ...(c.renvoyable ? [action('charrette', 'Renvoyer', () => { f.renvoyer(); prochain = 0; })] : []));
       }
       if (pret) {
         pied.classList.add('demande');

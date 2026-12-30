@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../../contrat';
 import { MA_FAMILLE_BRANCHEE } from '../ajouts';
-import { dessinerFile } from '../carteFile';
+import { dessinerFile, fileRepliee } from '../fileBulle';
 import { direJour, iconeDuTemps } from '../ciel';
 import { h } from '../dom';
 import { icone } from '../icones';
@@ -21,8 +21,8 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
   const { std } = o;
   let meteo: VueMeteo | null = null;
   let richesse: ReturnType<typeof lireRichesse> = null;
-  /** La ligne dépliée dans « Toi ». */
-  let fileChoisie: string | null = null;
+  /** Ce qui est déplié dans « Toi ». */
+  let vueFile = fileRepliee();
 
   const lire = (id: string, titre: string, lue: boolean, clair = true): HTMLElement => std.bouton({ texte: lue ? 'Relire' : 'Lire', cle: `lettre/${id}`, dit: `${lue ? 'Relire' : 'Lire'} : ${titre}`, clair, faire: () => o.lire(id) });
   /** Là où mène une alerte : la page, la petite carte ou l'endroit où elle se règle. Null : il n'y a rien à toucher. */
@@ -72,6 +72,14 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     return h('section', '', h('h2', '', 'On t’attend'), std.rangees([{ cle: 'autres', titre: `Et ${autres.length} autres`, dedans: () => autres }], 'suivies-r', lignes.slice(0, PREMIERES)));
   }
   const ouvrage = (x: Ouvrage): HTMLElement => std.ligne({ titre: x.nom, sous: [x.detail, x.raison].filter(Boolean).join('. ').replace(/\.\. /g, '. '), ...(x.manque && { note: x.manque }), ...(x.avancement !== undefined && { jauge: [x.avancement, 'fait'] as const }), boutons: [std.voir(`ouvrage/${x.id}`, x.nom, x.ou)] });
+  /** Le même dessin que « Ce que je fais », sur la carte. */
+  function toi(f: NonNullable<VueRoyaume['file']>): HTMLElement {
+    const { tete, corps } = dessinerFile(f, vueFile, {
+      dessin: (id, cle) => o.dessinRes(`file/${cle}`, id), voir: (ou) => o.montrer('file/voir', ou), refaire: o.peindre,
+      ...(o.peutAgir && { agir: (ordre, dit) => { const r = o.agir(ordre, dit); return r?.ok ? r.etat : null; } }),
+    });
+    return h('div', 'cadre-r file-r', h('div', 'tete-bulle', ...tete), h('div', 'corps-bulle', ...corps));
+  }
   function reste(v: VueRoyaume): HTMLElement {
     const lettres = [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...v.courrier.filter((l) => l.lue)];
     return h('section', '', h('h2', '', 'Le reste'), std.rangees([
@@ -90,10 +98,10 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
       return std.page('aujourdhui-r', ciel(), std.colonnes([
         std.aFaire(presse, true) ?? h('div', 'cadre-r', std.ligne({ dessin: iconeRoyaume('valide'), titre: 'Rien ne presse aujourd’hui.' })), attendent(v),
       ], [
-        v.file ? h('section', '', h('h2', '', 'Toi'), h('div', 'cadre-r file-r', dessinerFile((id, cle) => o.dessinRes(`file/${cle}`, id), v.file, { ...(o.peutAgir && { agir: (f, dit) => void o.agir(f, dit) }), voir: (ou) => o.montrer('file/voir', ou), choisie: fileChoisie, choisir(c) { fileChoisie = c; o.peindre(); } }))) : null, reste(v),
+        v.file ? h('section', '', h('h2', '', 'Toi'), toi(v.file)) : null, reste(v),
       ]));
     },
     reculer: () => false,
-    ouvrir() { fileChoisie = null; },
+    ouvrir() { vueFile = fileRepliee(); },
   };
 }

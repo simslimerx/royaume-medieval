@@ -16,6 +16,9 @@ beforeAll(() => {
   hameau = creerExemple('hameau');
 }, 120000);
 
+/** Le même pays, réserves et bras vidés : ses chantiers attendent tout. */
+const sansRien = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((x) => ({ ...x, contenu: {} })), personnes: e.simulation!.personnes.map((p) => ({ ...p, porte: {} })) } });
+
 describe('la bande des ressources', () => {
   it('dit exactement ce que dit la simulation, en nombres entiers', () => {
     for (const e of [debut, campement, hameau]) {
@@ -28,17 +31,25 @@ describe('la bande des ressources', () => {
     }
   });
 
-  it('son tiroir : douze cases au plus, les quatre de la bande d’abord, puis ce que l’on a, puis ce que l’on n’a pas, à zéro', () => {
+  it('son tiroir : les quatre de la bande, puis seulement ce que l’on a, ce qui manque à un chantier d’abord ; vingt cases au plus', () => {
     for (const e of [debut, campement, hameau]) {
       const t = lireTiroir(e)!;
-      expect(t.length).toBeLessThanOrEqual(12);
       expect(t.slice(0, 4).map((c) => c.nom)).toEqual(['Bois', 'Pierre', 'Nourriture', 'Pièces']);
       expect(t.slice(0, 4).map((c) => c.texte)).toEqual(lireBande(e)!.map((c) => c.texte));
       expect(new Set(t.map((c) => c.id)).size).toBe(t.length);
-      const zeros = t.slice(4).map((c) => c.zero);
-      expect(zeros).toEqual([...zeros].sort((a, b) => Number(a) - Number(b)));
-      for (const c of t.slice(4)) expect(c.zero ? c.texte : Number(c.texte.replace(/\s/g, '')) > 0).toBe(c.zero ? '0' : true);
+      const alertes = t.slice(4).map((c) => c.alerte);
+      expect(alertes).toEqual([...alertes].sort((a, b) => Number(b) - Number(a)));
+      // À zéro, seulement ce qu'un chantier attend.
+      for (const c of t.slice(4)) expect(c.alerte || Number(c.texte.replace(/\s/g, '')) > 0, c.nom).toBe(true);
     }
+    const avec = (contenu: Record<string, number>): EtatJeu => ({ ...debut, simulation: { ...debut.simulation!, stocks: [{ ...debut.simulation!.stocks[0]!, contenu }], personnes: debut.simulation!.personnes.map((p) => ({ ...p, porte: {} })) } });
+    // Un chantier attend une chose dont on n'a rien : juste après les quatre, en rouge, à zéro.
+    const chantier = lireTiroir(sansRien(campement))!;
+    expect(chantier[4]).toMatchObject({ alerte: true, texte: '0' });
+    expect(chantier[4]!.dit).toMatch(/ : rien$/);
+    // Un tout début : quatre cases, même à zéro, et une seule de plus. Un grand domaine : vingt.
+    expect(lireTiroir(avec({ paille: 3 }))!.map((c) => `${c.texte} ${c.nom}`).filter((x) => !/Pièces|Nourriture/.test(x))).toEqual(['0 Bois', '0 Pierre', '3 Paille']);
+    expect(lireTiroir(avec(Object.fromEntries(Object.keys(RESSOURCES).map((r) => [r, 1200]))))).toHaveLength(20);
     expect(lireTiroir(etatInitial())).toBeNull();
   });
 

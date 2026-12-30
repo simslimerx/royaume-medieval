@@ -10,7 +10,7 @@ export interface Bande {
   element: HTMLButtonElement;
   /** À chaque image : ne relit l'état que qu'une fois par seconde, et ne touche la page que si un chiffre change. */
   suivre(etat: EtatJeu, maintenant?: number): void;
-  /** Ce que la bande ouvre, juste dessous : douze réserves au plus, et de quoi aller les voir toutes. */
+  /** Ce que la bande ouvre, juste dessous : vingt réserves au plus, celles que l'on a, et de quoi aller les voir toutes. */
   tiroir: HTMLElement;
   /** Montre ou referme le tiroir. */
   basculer(oui?: boolean): void;
@@ -34,7 +34,7 @@ export function creerBande(peintre: Peintre, o: { /** La page Réserves. */ ouvr
     dedans = cle;
     peintre.oublier(cases);
     cases.replaceChildren(...l.map((c) => {
-      const x = h('div', `case-tiroir${c.alerte ? ' manque' : ''}${c.zero ? ' zero' : ''}`, c.id === 'pieces' ? h('span', 'piece-or') : imageRessource(peintre, c.id === 'nourriture' ? 'pain' : c.id), h('b', '', c.texte), h('span', '', c.nom));
+      const x = h('div', `case-tiroir${c.alerte ? ' manque' : ''}`, c.id === 'pieces' ? h('span', 'piece-or') : imageRessource(peintre, c.id === 'nourriture' ? 'pain' : c.id), h('b', '', c.texte), h('span', '', c.nom));
       x.setAttribute('role', 'img');
       x.setAttribute('aria-label', `${c.dit}${c.alerte ? ', il en manque' : ''}`);
       return x;

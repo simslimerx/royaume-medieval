@@ -2,6 +2,7 @@ import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { type NomIcone, icone } from './icones';
 import { insecables } from './mode';
+import { dessinerQuestion } from './questionCarte';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
 import type { Session } from './session';
@@ -13,8 +14,9 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): { eleme
   const fermer = bouton('fermer', () => f.fermer(), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
   const corps = h('div', 'corps-rencontre');
+  const question = h('div', 'question-carte');
   const pied = h('div', 'pied-rencontre');
-  const element = h('div', 'carte-rencontre', h('div', 'tete-crans', h('p', '', titre), fermer), corps, pied);
+  const element = h('div', 'carte-rencontre', h('div', 'tete-crans', h('p', '', titre), fermer), corps, question, pied);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let vu = '';
@@ -37,7 +39,7 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): { eleme
       prochain = maintenant + 500;
       const v = f.lire();
       if (!v) return f.fermer();
-      const cle = JSON.stringify([v.nom, v.barre, v.humeur, v.age, v.metier, v.qui, v.promener, v.offrir, v.demander]);
+      const cle = JSON.stringify([v.nom, v.barre, v.humeur, v.age, v.metier, v.qui, v.promener, v.offrir, v.demander, f.lireQuestion()]);
       if (cle === vu) return;
       vu = cle;
       titre.textContent = v.nom;
@@ -52,6 +54,7 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): { eleme
         ligne(portrait(peintre, `rencontre/${v.id}`, v.nom, v.personne), `${v.age} ans`, v.metier), ligne(iconeRoyaume('gens'), v.qui), ligne(iconeRoyaume('valide'), `Aime ${v.aime}`),
         h('p', 'mot-famille', insecables(v.offrir.possible ? `Offrir : ${v.offrir.dit}.` : v.offrir.dit)),
       );
+      question.replaceChildren(...dessinerQuestion(f.lireQuestion(), () => { f.repondre(); prochain = 0; }));
       pied.replaceChildren(geste('regarder', 'Se promener', v.promener.possible, () => f.promener()), geste('reserve', 'Offrir', v.offrir.possible, () => f.offrir()), geste(iconeRoyaume('coeur'), 'Demander', v.demander.possible, () => f.demander()));
     },
   };
