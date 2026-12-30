@@ -102,3 +102,11 @@ rive à l'autre, le prix qui grandit pendant qu'on trace.
 - En bas, « Effacer le tracé » (ou « Retour » quand rien n'est tracé) ; « Annuler », en haut, ne reprend que le dernier geste.
 - Toucher l'herbe, sans rien tenir, ramène en Agir.
 - Pendant qu'on tient une chose, on n'en change plus la matière sur place : Terminer ou Retour rend la liste.
+
+## Retrouvé en vérifiant
+
+Ces points manquaient ou se comportaient mal dans une étape du travail ; ils sont rétablis.
+
+- Toucher un chantier dit encore ce qui lui manque et le temps qu'il reste (`construire`, écran `chantier`).
+- L'alerte du feu mène à la maison où poser le foyer (écran `foyer`).
+- Le petit menu qui paraît sous le doigt ne prend pas le toucher qui l'a ouvert (écran `elevage`, en téléphone couché).
