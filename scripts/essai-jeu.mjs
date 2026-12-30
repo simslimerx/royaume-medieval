@@ -3,6 +3,7 @@
  *   npm run essai                       captures dans $ESSAI_SORTIE ou captures/jeu
  *   npm run essai -- --sortie=dossier --vue=portrait --mesure
  *   npm run essai -- --vue=troupeaux --ecran=paysage      une vue, sur un seul écran
+ *   ESSAI_MESURES=1 npm run essai -- --vue=ouvertures     dit aussi combien chaque porte et fenêtre à venir se détache
  * Échoue si l'état obtenu n'est pas le bon, si un bouton est caché, ou à la moindre erreur console.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
