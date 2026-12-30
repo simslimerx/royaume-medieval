@@ -101,12 +101,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
     s.montrerFile(false);
     s.recolte.ouvrirMenu({ trousse: ID_JOUEUR });
   }, icone('marteau'), h('span', '', 'Outils'));
-  const planches = bouton('action-meuble', () => {
-    s.montrerFile(false);
-    s.recolte.ouvrirMenu({ scier: null });
-  }, icone('couper'), h('span', '', 'Planches'));
-  planches.setAttribute('aria-label', 'Scier des planches');
-  const element = h('div', 'carte-file', h('div', 'tete-crans', h('p', '', h('b', '', 'Ce que je fais'))), fermer, corps, h('div', 'pied-file actions-meuble', besoins, outils, planches, arreter));
+  const element = h('div', 'carte-file', h('div', 'tete-crans', h('p', '', h('b', '', 'Ce que je fais'))), fermer, corps, h('div', 'pied-file actions-meuble', besoins, outils, arreter));
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   element.setAttribute('aria-label', 'Ce que je fais');
@@ -138,7 +133,6 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       const cle = JSON.stringify([f.maintenant.nom, f.maintenant.avant, arrondi(f.maintenant.part), [...f.ensuite, ...f.apres].map((l) => [l.cle, l.nom, l.detail, l.rang, arrondi(l.part)]), f.mobile, f.range, f.fabrique, choisie]);
       arreter.hidden = !f.ordres && !f.voyage;
       motArreter.textContent = f.ordres ? 'Tout arrêter' : 'Arrêter le voyage';
-      planches.hidden = !!s.partie.etat.simulation?.seulement;
       outils.hidden = !trousse(s.partie.etat, ID_JOUEUR).length;
       if (cle === vu) return;
       vu = cle;
