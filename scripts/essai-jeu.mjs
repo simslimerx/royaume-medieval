@@ -5563,8 +5563,9 @@ async function tournerLesPages(o) {
   const { width: l, height: h } = page.viewportSize();
   const bas = royaume.locator('.onglets button', { hasText: 'Domaine' });
   const toucher = async (b) => { await (o.ordi ? b.click() : b.tap()); await o.attendre(300); };
+  // Ouverte par le nom de la page, aucun bouton du bas n'est marqué : c'est celui de la rubrique où l'on est.
   const bulle = () => lire(() => {
-    const [b, z, p] = ['.bulle-r', '.royaume .onglets [aria-expanded="true"]', '.pointe-bulle'].map((x) => document.querySelector(x).getBoundingClientRect());
+    const [b, z, p] = ['.bulle-r', '.royaume .onglets [aria-expanded="true"]', '.pointe-bulle'].map((x) => (document.querySelector(x) ?? document.querySelector('.royaume .onglets [aria-pressed="true"]')).getBoundingClientRect());
     return { gauche: b.left, droite: b.right, haut: b.top, bas: b.bottom, large: b.width, z: { gauche: z.left, haut: z.top, x: z.left + z.width / 2, y: z.top + z.height / 2 }, p: { x: p.left + p.width / 2, y: p.top + p.height / 2 }, lignes: [...document.querySelectorAll('.bulle-r button')].map((x) => [x.innerText.trim(), Math.round(x.getBoundingClientRect().height)]) };
   });
   await toucher(bas);
