@@ -181,9 +181,24 @@ Version « lignes », avec Salaire et Renvoyer dans la fiche. Suit le standard. 
 
 La maquette montre un exemple, avec les phrases du jeu.
 
+### Royaume, Gens, page « Métiers » (30 décembre)
+
+Version « par besoin » (C). Suit le standard.
+
+1. **« Ton intendant »**, en haut, comme aujourd'hui, s'il y en a un.
+2. **« Pour quoi faire ? »**, un cadre, une rangée par besoin, avec un chevron. À droite : « 3 chez toi, 1 utile » (« utile » seulement s'il y en a). Nourrir est ouverte d'avance ; on peut en ouvrir plusieurs. Un métier qui viendrait s'ajouter va dans Fabriquer, sauf avis du créateur.
+   - **Nourrir** : paysan, éleveur, pêcheur, jardinier, apiculteur, meunier, boulanger, brasseur, vigneron, cuisinier, boucher, berger, fromager, chasseur, saunier.
+   - **Bâtir** : bûcheron, carrier, charpentier, couvreur, maçon, tailleur de pierre, terrassier, puisatier, chaufournier, tuilier-briquetier, verrier, marbrier, mineur.
+   - **Transporter** : charretier, transporteur, maréchal-ferrant, charron, bourrelier-sellier.
+   - **Soigner et servir** : soigneur, herboriste, barbier, ménestrel, intendant, boutiquier, banquier.
+   - **Fabriquer** : vannier, tanneur, cirier, potier, tisserand, tailleur, menuisier, forgeron, tapissier, fondeur, copiste, ébéniste, brodeur, doreur, orfèvre, charbonnier, tonnelier, cordier, fileuse, armurier.
+3. **Dedans**, de petites cases, trois par rangée au téléphone, six sur grand écran : d'abord ceux que l'on a (bord vert, les noms dessous : « Toi, Colin »), puis ceux qui seraient utiles en ce moment (bord rouge, « Utile »), puis les autres, le nom seul.
+   - **Toucher une case** ouvre son détail dessous, un seul à la fois : ce qu'il fait, de combien, « Chez toi : » avec les noms et leur maîtrise (la maquette ne montre que les noms), « Salaire habituel : 13 pièces par jour ».
+4. **« Plus tard »** (leur nombre), dernière rangée, repliée : en gris, avec ce qu'ils attendent (« Curé » / « Attend l’église »).
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Gens, « Métiers »** : quatre présentations montrées.
+- **Royaume, Gens, « Familles »** : trois présentations montrées, sur un exemple.
 
 ## Demandé d'avance
 

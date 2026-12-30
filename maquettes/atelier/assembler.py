@@ -213,13 +213,27 @@ def equipe(e, vers):
     e['html'] = h
 D['ecrans']['gens_varies'] = {**D['ecrans'][D['cles']['ecran/Gens']], 'nom': 'gens_varies'}; D['depart']['gens_varies'] = 'gens_varies'
 equipe(D['ecrans']['gens_varies'], D['depart']['accueil'])
+# Familles : au relevé, deux familles contentes. Un autre exemple, avec les phrases du jeu (`familles.ts`, `village.ts`) : une malheureuse, une qui veut venir, une maison laissée.
+def voisins(e, vers):
+    h = e['html']; n0 = len([b for b in re.findall(r'<(?:button|summary|input)\b[^>]*>', h[:h.index('<div class="cadre-r ">')]) if 'class="fluidite' not in b])
+    vus = re.findall(r'class="portrait" data-m="([^"]+)"', h); autres = [m for x in D['ecrans'].values() if x['menu'].startswith('Royaume') for m in re.findall(r'class="portrait" data-m="([^"]+)" width="42"', x['html']) if m not in vus] or [m for x in D['ecrans'].values() for m in re.findall(r'class="portrait" data-m="([^"]+)"', x['html']) if m not in vus]
+    autres = list(dict.fromkeys(autres))
+    ligne = lambda m, nom, dit, cle: f'<div class="ligne-r"><img class="portrait" data-m="{m}" width="42" height="42" alt=""><p><b>Les {nom}</b><span class="doux">{dit}</span></p><button class="voir" type="button" data-cle="famille/{cle}" aria-label="Voir sur la carte : les {nom}">Voir</button></div>'
+    h = h.replace('2 familles sur 8', '3 familles sur 8', 1)
+    i = h.index('</div></section><section><h2>Qui voudrait venir'); maison = '<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5h4v5"/></svg>'
+    h = h[:i] + ligne(autres[0], 'Caron', 'potier, pauvre, 3 âmes. Malheureux. Leur toit fuit.', 'c') + '</div></section><section><h2>Maisons laissées</h2><div class="cadre-r "><div class="ligne-r">' + maison + '<p><b>Celle des Petit, 140 pièces</b><span class="doux">Elle t’est proposée encore 6 jours. Ensuite, une autre famille pourra la prendre.</span></p><button class="voir" type="button" data-cle="laissee/p" aria-label="Voir sur la carte : la maison des Petit">Voir</button></div>' + h[i:]
+    h = h.replace('<p class="vide-r">Une famille pourrait se présenter dans 8 jours environ.</p>', '<div class="cadre-r ">' + ligne(autres[1 % len(autres)], 'Morel', 'menuisier, modeste, 5 âmes. Ils attendent ta réponse : encore 3 jours.', 'm') + '</div>', 1)
+    e['liens'] = {**{i: l for i, l in e['liens'].items() if int(i) < n0}, **{str(n0 + i): vers for i in range(5)}, str(n0 + 5): [0, 'Choisis un métier : une famille répondra dans quelques jours.']}
+    e['html'] = h
+D['ecrans']['familles_variees'] = {**D['ecrans'][D['cles']['ecran/Familles']], 'nom': 'familles_variees'}; D['depart']['familles_variees'] = 'familles_variees'
+voisins(D['ecrans']['familles_variees'], D['depart']['accueil'])
 SOMMAIRE = [
   ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
   ['Royaume', [['royaume', 'Aujourd’hui'], ['biens', 'Biens (en entrant)']] + [[k, c.split('/')[1]] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
-  ['Royaume, partie plus avancée', [['gens_varies', 'Ouvriers (salaires, avis, un nouveau)'], ['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
+  ['Royaume, partie plus avancée', [['gens_varies', 'Ouvriers (salaires, avis, un nouveau)'], ['familles_variees', 'Familles (une malheureuse, une qui vient)'], ['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
   ['Menu', [['menu', 'Menu et réglages']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]

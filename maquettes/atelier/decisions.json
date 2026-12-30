@@ -72,15 +72,18 @@
     },
     "Royaume · Métiers": {
       "A": "Avant",
-      "B": "B · chez toi",
-      "C": "C · par besoin",
-      "D": "D · par personne",
-      "E": "E · liste"
+      "C": "Choisi"
+    },
+    "Royaume · Familles": {
+      "A": "Avant",
+      "B": "B · lignes",
+      "C": "C · cases",
+      "D": "D · tout visible"
     }
   },
   "ouverture": {
-    "ou": "ffe929ed20",
-    "menu": "Royaume · Métiers",
+    "ou": "familles_variees",
+    "menu": "Royaume · Familles",
     "droite": "B"
   },
   "choisi": {
@@ -93,7 +96,8 @@
     "Royaume · Bêtes": "D"
   },
   "prefere": {
-    "Royaume · Ouvriers": "C"
+    "Royaume · Ouvriers": "C",
+    "Royaume · Métiers": "C"
   },
   "attente": [
     {
@@ -144,6 +148,16 @@
         "Salaire et Renvoyer s’ouvrent dans la fiche, juste sous les boutons.",
         "Travaux et Nouvel avis gardent leur page, serrée, sans « De passage ».",
         "Trop loin pour t’entendre : c’est écrit, avec le bouton Y aller."
+      ]
+    },
+    {
+      "menu": "Royaume, Gens, Métiers",
+      "lignes": [
+        "La version C, par besoin : Nourrir, Bâtir, Transporter, Soigner et servir, Fabriquer, chacun sa rangée qui s’ouvre.",
+        "À droite de chaque rangée, ce que tu as et ce qui te serait utile : « 3 chez toi, 1 utile ».",
+        "Dedans, une case par métier : en vert ceux que tu as, avec les noms ; en rouge ceux qui te seraient utiles.",
+        "Toucher un métier dit ce qu’il fait, qui le sait et son salaire habituel.",
+        "« Plus tard », en bas : ceux qui n’existent pas encore, en gris."
       ]
     }
   ]

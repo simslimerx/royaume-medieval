@@ -949,3 +949,52 @@ window.VARIANTES['Royaume · Métiers'] = {
     p.append(secMetiers('Les autres', [...(A.utiles.length ? [pli('m-utiles', 'Utiles en ce moment', String(A.utiles.length), A.utiles.flatMap((m) => rangMetier(m, court1(m))), [])] : []), pli('m-autres', 'Tous les autres', String(A.autres.length), A.autres.flatMap((m) => rangMetier(m, court1(m))), []), ...tardMetiers(A)], true)); A.c.replaceChildren(p);
   },
 };
+
+/** Exemple de ce que le jeu sait déjà d'une famille (sa petite carte) : bonheur sur 100, ce qui pèse le plus, bourse, jours de vivres, terre, loyer par an, les membres. */
+const FICHES_F = { Noël: [72, 'Ils sont bien logés', 85, 21, 'Terre louée, 400 m²', 48, 'Étienne, Yolande, Mahaut, Isabeau'], Huet: [66, 'Ils se servent des lieux communs', 240, 34, 'Terre louée, 120 m²', 60, 'Gautier, Agnès, Odile'], Caron: [24, 'Leur toit fuit', 12, 5, 'Terre louée, 120 m²', 40, 'Robin, Aude, Perrine'] };
+const ANNONCES_F = 'paysan bucheron boulanger tisserand potier menuisier charpentier macon forgeron meunier brasseur boutiquier barbier banquier'.split(' ');
+const NOMS_F = { bucheron: 'Bûcheron', macon: 'Maçon' };
+function lireFamillesM(jeu, o) {
+  const c = jeu.querySelector('.contenu'); if (!c?.querySelector('[data-cle="annonce-famille"]')) return null;
+  const sec = (t) => [...c.querySelectorAll('section')].find((s) => propre(s.querySelector('h2')) === t), lignes = (t) => [...(sec(t)?.querySelectorAll('.ligne-r') || [])];
+  const famille = (l) => { const d = propre(l.querySelector('.doux')).split('. '), [metier, fortune, ames] = d[0].split(', '), nom = propre(l.querySelector('b')).replace(/^Les /, ''), humeur = d.length > 2 ? d[1] : '', dit = d.at(-1).replace(/\.$/, ''); return { l: l.dataset.l, img: l.querySelector('.portrait'), nom, metier, fortune, ames, humeur, dit, mal: humeur === 'Malheureux' || /fuit|manque/.test(dit), fuit: /fuit/.test(dit), pain: /manque/.test(dit), f: FICHES_F[nom], voir: l.querySelector('.voir') }; };
+  const [titre, ...notes] = [...c.querySelectorAll('.note-r')].map(propre), b = c.querySelector('[data-cle="annonce-famille"]'), attente = propre(sec('Qui voudrait venir')?.querySelector('.vide-r'));
+  return { c, combien: /^(\d+) familles? sur (\d+)/.exec(titre)?.slice(1) || ['0', '0'], vide: notes.some((t) => /maisons? vides?/.test(t)), familles: lignes('Sur tes terres').map(famille), demandes: lignes('Qui voudrait venir').map(famille), laissees: lignes('Maisons laissées'), attente, bloque: b.disabled ? notes.at(-1) : '', carte: o.D.depart.accueil };
+}
+const voirF = (f) => { f.voir.className = 'regler-m discret'; return f.voir; };
+const jaugeF = (n) => { const x = faire('<span class="jauge-r"><i></i></span>'); if (n < 30) x.classList.add('mal'); else if (n < 60) x.classList.add('gene'); x.firstChild.style.width = n + '%'; return x; };
+const ficheF = (f, sansJoie) => {
+  const x = faire('<div class="fiche-m"></div>'), [joie, cause, bourse, vivres, terre, loyer, membres] = f.f || [60, '', 0, 0, '', 0, ''];
+  if (!sansJoie) { const j = faire('<div class="joie-m"><p><b></b><span class="doux"></span></p></div>'); j.querySelector('b').textContent = `Bonheur : ${f.humeur.toLowerCase()}`; j.querySelector('.doux').textContent = cause; j.append(jaugeF(joie)); x.append(j); }
+  const d = faire('<dl class="contrat-m"></dl>'); for (const [k, t] of [['Bourse', `${bourse} pièces`], ['Vivres', `${vivres} jours`], ['Terre', terre.replace(/^Terre /, '').replace(/^./, (a) => a.toUpperCase())], ['Loyer', `${loyer} pièces par an`], ['Famille', membres]]) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = t; if (k === 'Vivres' && vivres < 8) b.className = 'mal-m'; d.append(a, b); } x.append(d);
+  const r = faire('<div class="gestes-m"></div>'); if (f.fuit) r.append(boutonM('Aider', { reste: 'Leur toit sera réparé.' })); r.append(boutonM('Offrir', { reste: `Un cadeau pour les ${f.nom}.` }, true), boutonM('Renvoyer', { reste: `Renvoyer les ${f.nom} ? Ils auront douze jours pour partir.` }, true), voirF(f)); x.append(r); return x;
+};
+const afaireF = (A) => { const l = A.familles.filter((f) => f.mal).map((f) => ligneG(f.img, `Les ${f.nom} sont malheureux`, f.dit, f.fuit ? boutonM('Aider', { reste: 'Leur toit sera réparé.' }) : f.pain ? boutonM('Donner', { reste: 'Tu leur donnes du pain.' }) : boutonM('Voir', { va: A.carte, dit: `Les ${f.nom}` }), [f.l], true)); return l.length ? [aFaire(l)] : []; };
+/** Qui veut venir : répondre sans quitter la page. */
+const demandesF = (A) => (A.demandes.length ? [sectionM(A.demandes.length > 1 ? 'Veulent venir' : 'Veut venir', A.demandes.map((f) => { const x = faire('<div class="candidat-m"></div>'), r = faire('<div class="offre-m"></div>'), reste = /encore (\d+ jours?)/.exec(f.dit)?.[1]; x.append(ligneG(f.img, `Les ${f.nom}, ${f.metier}`, `${majuscule(f.fortune)}, ${f.ames}${reste ? `, encore ${reste}` : ''}`, boutonM('Placer', { va: A.carte, dit: 'Choisis où ils vivront.' }), [])); r.append(boutonM('Refuser', { reste: `Tu refuses les ${f.nom}.` }, true), voirF(f)); x.append(r); lier(x, f.l); return x; }))] : []);
+const maisonsF = (A) => A.laissees.map((l) => { const [, de, prix] = /des (.+), (.+)$/.exec(propre(l.querySelector('b'))) || [], j = /encore (\d+ jours?)/.exec(propre(l))?.[1], x = ligneG(l.querySelector('.icone'), `Maison des ${de}`, `${prix}${j ? `, encore ${j}` : ''}`, boutonM('Racheter', { reste: `La maison des ${de} est à toi.` }, true), [l.dataset.l]); const v = l.querySelector('.voir'); v.className = 'regler-m discret'; x.append(v); return x; });
+const venirF = (A) => { const dedans = A.bloque ? [ligneG(null, 'Pas encore possible', A.bloque, null, [])] : [faire('<p class="doux petit-mot">Une annonce au babillard. Tu paies les frais de route.</p>'), (() => { const g = faire('<div class="grille-m"></div>'); g.append(...ANNONCES_F.map((id) => { const b = faire('<button type="button" class="res-m metier-case"><span><b></b><em></em></span></button>'), nom = NOMS_F[id] || majuscule(id); b.querySelector('b').textContent = nom; b.querySelector('em').textContent = `${METIERS_M[id][0] * 10} pièces`; b.dataset.rester = `Une annonce est clouée : on cherche un ${nom.toLowerCase()}.`; return b; })); return g; })()]; return pli('annonce', 'Faire venir une famille', A.demandes.length ? '' : (/(\d+) jours/.exec(A.attente)?.[1] < 100 ? `une dans ${/(\d+) jours/.exec(A.attente)[1]} jours` : ''), dedans, ['annonce']); };
+const resteF = (A) => { const s = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), z = s.lastChild, m = maisonsF(A); if (A.vide) m.push(ligneG(faire(trace(TOIT_M)), 'Une maison à toi, vide', 'Une famille pourrait y vivre', null, [])); if (m.length) z.append(pli('maisons-f', 'Maisons vides', String(m.length), m, ['laissees'])); z.append(venirF(A)); return s; };
+const titreF = (A) => `Sur tes terres : ${A.combien[0]} sur ${A.combien[1]}`;
+const videF = () => ligneG(faire(trace(TRACES.gens)), 'Personne encore', 'Une famille bâtit sa maison elle-même', null, []);
+const pageF = () => faire('<div class="essentiel-m gens-m metiers-m"></div>');
+window.VARIANTES['Royaume · Familles'] = {
+  /** Comme Ouvriers : une ligne par famille ; la toucher ouvre sa fiche. */
+  B(jeu, o) {
+    const A = lireFamillesM(jeu, o); if (!A) return; const p = pageF(), s = sectionM(titreF(A), A.familles.length ? [] : [videF()]); s.lastChild.classList.add('plis-m');
+    A.familles.forEach((f, i) => { const b = faire(`<button type="button" class="pli-m qui-m${f.mal ? ' mal' : ''}" data-pli="f-${i}" data-seul aria-expanded="false"><span class="texte-m"><b></b><em></em></span></button>`), z = faire(`<div class="dedans-m" id="pli-f-${i}" hidden></div>`); b.prepend(f.img); b.querySelector('b').textContent = `Les ${f.nom}, ${f.metier}`; b.querySelector('em').textContent = f.mal ? f.dit : `${f.humeur}, ${f.fortune}, ${f.ames}`; lier(b, f.l); z.append(ficheF(f)); s.lastChild.append(b, z); });
+    p.append(...afaireF(A), ...demandesF(A), s, resteF(A)); A.c.replaceChildren(p);
+  },
+  /** Une case par famille, avec son bonheur ; la toucher ouvre sa fiche. */
+  C(jeu, o) {
+    const A = lireFamillesM(jeu, o); if (!A) return; const p = pageF(), s = faire('<section><h2></h2><div class="grille-m"></div></section>'); s.firstChild.textContent = titreF(A);
+    A.familles.forEach((f, i) => { const b = faire(`<button type="button" class="res-m visage-m${f.mal ? ' mal' : ''}" data-pli="f-${i}" data-seul aria-expanded="false"><b></b><em></em></button>`), z = faire(`<div class="dedans-m cadre-r" id="pli-f-${i}" hidden></div>`); b.prepend(f.img); b.querySelector('b').textContent = f.nom; b.querySelector('em').textContent = f.mal ? f.humeur : majuscule(f.metier); b.append(jaugeF(f.f?.[0] ?? 60)); if (f.mal) b.append(faire('<i class="point-m"></i>')); lier(b, f.l); z.append(ficheF(f)); s.lastChild.append(b, z); });
+    if (!A.familles.length) { const x = sectionM('', [videF()]); s.lastChild.replaceWith(x.lastChild); }
+    p.append(...afaireF(A), ...demandesF(A), s, resteF(A)); A.c.replaceChildren(p);
+  },
+  /** Tout est visible : bonheur, vivres et bourse de chaque famille, sans rien toucher. */
+  D(jeu, o) {
+    const A = lireFamillesM(jeu, o); if (!A) return; const p = pageF(), s = sectionM(titreF(A), A.familles.length ? A.familles.map((f) => { const x = faire('<div class="bilan-m"></div>'), [joie, , bourse, vivres] = f.f || [60, '', 0, 0]; x.append(ligneG(f.img, `Les ${f.nom}, ${f.metier}`, f.mal ? f.dit : `${f.humeur}, ${f.ames}`, f.fuit ? boutonM('Aider', { reste: 'Leur toit sera réparé.' }) : voirF(f), [], f.mal)); const j = faire('<div class="trois-m"><span>Bonheur</span><span>Vivres <b></b></span><span>Bourse <b></b></span></div>'); j.children[0].append(jaugeF(joie)); j.children[1].lastChild.textContent = `${vivres} jours`; if (vivres < 8) j.children[1].lastChild.className = 'mal-m'; j.children[2].lastChild.textContent = `${bourse} p.`; x.append(j); lier(x, f.l); return x; }) : [videF()]);
+    p.append(...afaireF(A), ...demandesF(A), s, resteF(A)); A.c.replaceChildren(p);
+  },
+};
