@@ -3114,10 +3114,13 @@ async function chantier(vue) {
   verifier(/Possible|Manque/.test(await carte()), 'possible ou non se lit sur les cartes');
   await photo('meubles');
 
-  // Une petite maison de quatre mètres sur trois et demi.
+  // Une petite maison de quatre mètres sur trois et demi, à l'écart de la caravane. C'est elle qui sert de repère : `depart` est lu quand le personnage
+  // marche déjà, et selon la machine un coin tombait sur la caravane. Refusé, il laissait un triangle, dont la porte était au « milieu ».
   await o.garnir();
   await t.bouton('Bâtir', '.outils');
-  const [x0, y0, x1, y1] = [d.x + 20, d.y + 12, d.x + 24, d.y + 15.5];
+  const caravane = await lire(() => { const e = window.jeu.session.partie.etat; const { x, y } = e.exterieurs.find((q) => q.id === e.simulation.caravane.objetId); return { x, y }; });
+  const [x0, y0] = [caravane.x + 1.5, caravane.y - 5.5];
+  const [x1, y1] = [x0 + 4, y0 + 3.5];
   const centre = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
   await autour(centre, 6);
   await t.bouton('Mur', '.outils');
@@ -3128,6 +3131,8 @@ async function chantier(vue) {
     // Le prix se lit dès le premier mur, et grandit avec le tracé.
     if (i === 1) verifier(/Ces murs/.test(await o.bandeau()), `le prix d’un mur (${await o.bandeau()})`);
     if (i > 1) verifier(/Fermée ici, \d+ m² : environ \d+ jours seul/.test(await o.bandeau()), `le prix si l’on ferme (${await o.bandeau()})`);
+    // Les quatre coins sont pris : une maison entière, pas un triangle.
+    if (i === 3) verifier(/Fermée ici, 14 m²/.test(await o.bandeau()), `quatre murs, quatorze mètres carrés (${await o.bandeau()} ; ${await lire(() => window.jeu.session.message?.texte ?? '')})`);
   }
   await photo('devis-en-tracant');
   await t.toucher(await m(x0, y0));
