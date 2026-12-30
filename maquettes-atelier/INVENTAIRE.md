@@ -156,3 +156,79 @@ Travail : heures d'ouvrage d'un homme du métier. « De charbon » : paniers de 
 |Établi d’orfèvre|Diadème au diamant, 1|1 pépite d’or, 1 diamant|50 h||orfèvre|personne d’autre|
 |Établi d’orfèvre|Diadème au lapis-lazuli, 1|2 barres d’argent, 1 pierre de lapis-lazuli|25 h||orfèvre|personne d’autre|
 |Établi d’orfèvre|Couronne à l’émeraude, 1|3 pépites d’or, 2 émeraudes|60 h||orfèvre|personne d’autre|
+
+# Les chaînes
+
+Note pour décider plus tard, demandée par le créateur le 30 décembre : « des composantes ou des matériaux qui peuvent être construits par eux et par la suite réutilisés dans le même atelier pour construire d'autres choses ». Rien n'est construit. Liste tirée des tables de recettes (`recettes.ts`, `donnees/fours.ts`).
+
+## 1. Ce qui existe déjà
+
+**L'idée existe déjà, et même deux fois dans un seul atelier :**
+
+- **Four de fondeur** : le cuivre et l'étain qu'il fond deviennent du **bronze** ; le fer devient de l'**acier**.
+- **Métier à tisser** : le **tissu** qu'il fait, avec de la laine et de la teinture, devient un **tapis**.
+
+Les autres chaînes passent d'un atelier à l'autre. Entre parenthèses, le nombre de recettes de meubles, d'objets du dehors ou de parties de maison ; les murs ne sont pas comptés.
+
+| Fait ici | Pièce | Sert là |
+|---|---|---|
+| Scie | Planches | Meubles (105), dehors (28), portes et fenêtres (8), sols, toits, ponts, portails |
+| Enclume | Clous | Meubles (76), dehors (16), toits (6), portes et fenêtres (5) |
+| Meule à charbon | Charbon de bois | Fourneaux, enclume, four de verrier, chaux, serre chauffée |
+| Fourneaux | Fer | Acier, clous, outils, meubles (41), dehors (20), portes et fenêtres (7) |
+| Fourneaux | Cuivre | Bronze, bijoux de cuivre, meubles (44) |
+| Fourneaux | Étain, plomb | Bronze (étain), meubles, toits et fenêtres (plomb) |
+| Four de fondeur | Argent, or | Bijoux, habit de haute noblesse (or), meubles (14 et 31) |
+| Four de fondeur | Bronze, acier | Outils, meubles (8 et 8) |
+| À terre, par l'orfèvre ou le tailleur de pierre | Lapis, émeraude, diamant dégrossis | Bijoux, meubles précieux |
+| Taille de pierre | Pierre taillée | Meubles (13), dehors (12), portes et fenêtres (6), sols |
+| Banc de polisseur | Marbre poli | Meubles (14), sols (3) |
+| Meule à briques | Briques, tuiles, chaux | Meubles de pierre, dehors, sols, toits |
+| Four de verrier | Verre | Fenêtres (4), dehors (6), meubles (5) |
+| Rouet | Fil | Tissu, tapisserie |
+| Métier à tisser | Tissu | Presque tous les habits, tapis, meubles (27) |
+| Métier à tisser | Tapis | Meubles (4) |
+| Cuve de tanneur | Cuir | Habit de gens de métier, livre, meubles (5) |
+| Meules et moulins | Farine | Pain |
+| Four de potier, moule à chandelles | Pots, bougies | Meubles (4 et 1), dehors (4, bougies) |
+
+La chaîne la plus longue : laine, **fil**, **tissu**, **tapis**.
+
+**Le jeu sait déjà enchaîner tout seul.** Avec « garder 10 pains », il fait d'abord la farine (`production.ts`). Mais seulement pour une quantité à garder, pas pour ce que l'on commande.
+
+**Ne sont pas des pièces du jeu** : la teinture (le marchand en apporte, aucun atelier n'en fait), le parchemin (le copiste prend des peaux et du cuir). Ferrures et montures ne sont que des mots ou des dessins.
+
+## 2. Là où une pièce de plus aurait du sens
+
+Au bout de leur chaîne, ces ateliers ne font que des choses finies : établi d'orfèvre, table de couture, pupitre, four à pain, égouttoir, cuve à bière, pressoir. La cuisine n'y gagnerait rien : le pain a déjà sa farine.
+
+| Proposition | Ce qu'elle apporte | Ce qu'elle coûte |
+|---|---|---|
+| **La monture**, à l'établi. Une d'argent, une d'or ; puis on y sertit la pierre, pour les seuls bijoux à pierre. | L'orfèvre prépare d'avance, même sans pierre. La pierre trouvée, le bijou va plus vite. C'est l'idée du créateur mot pour mot. | Deux ressources à dessiner et à ranger au coffre. Sept recettes à refaire. |
+| **Les ferrures**, à l'enclume. Du fer et du charbon ; elles servent aux portes solides et aux coffres. | L'enclume, qui ne fait que des clous, devient utile. Le forgeron a de l'ouvrage sans commande d'outil. | Une ressource. Il faut toucher aux recettes de portes et de coffres, donc aux prix et aux chantiers. La plus lourde. |
+| **La doublure**, à la table de couture. De la laine et du tissu ; elle sert à l'habit chaud et aux beaux habits. | Le tailleur prépare l'hiver à l'avance. | Une ressource, trois ou quatre recettes. Peu de différence visible : l'habit a déjà sa laine. |
+| **Le parchemin**, au pupitre. Des peaux, puis le livre. | Le livre, 40 heures d'un trait, se coupe en deux étapes. | Une ressource pour une seule recette. |
+
+**Mon avis** : si l'on n'en essaie qu'une, **la monture**. Elle reste dans un seul atelier, ne touche ni aux maisons ni aux chantiers, et se comprend tout de suite. Les ferrures ensuite, si elle plaît. Je laisserais la doublure et le parchemin.
+
+**Sans rien inventer** : les **bouteilles** du four de verrier ne servent aujourd'hui à aucune recette. Du **vin en bouteilles** au pressoir (du vin et des bouteilles) donnerait une chaîne de plus, avec une pièce qui existe déjà. Il faudrait seulement le produit fini.
+
+**Règles à tenir**
+
+- Le bijou garde les mêmes matières et les mêmes heures **en tout** : la monture en prend une part. Les prix ne bougent pas.
+- Un ouvrage déjà commencé dans une ancienne partie se finit avec l'ancienne recette.
+- Jamais plus d'une pièce nouvelle par atelier, et jamais une pièce qui en demande une autre.
+- Une chose simple reste en un temps : l'anneau d'or n'a pas besoin de monture.
+
+## 3. Dans la fenêtre d'atelier (version A)
+
+Pas encore dans la maquette.
+
+- **La ligne** : la monture est une matière comme une autre. Elle est en vert si l'on en a, en pâle avec « 0 / 1 » sinon.
+- **Dessous**, quand elle manque et que l'atelier sait la faire : « Il faut 1 monture d'or : la faire d'abord ». Le bouton devient **Commander les deux**.
+- **La file** reçoit deux lignes, la monture puis le bijou, avec « Pour le collier » sous la monture. Oublier la monture demande si l'on oublie aussi le collier.
+- **La durée** compte les deux : « 3 jours, monture comprise ».
+- **Les pièces** ont leur section, en dernier : « Pièces ». On peut aussi « Toujours en garder ».
+- **Une pièce d'un autre atelier** (du tissu pour un habit) : « Il faut 2 tissus, faits au métier à tisser », avec **Voir**. Le bouton ne commande pas ailleurs. À décider plus tard : le moteur saurait le faire.
+
+Cela demande la file de choses différentes (R1 de `DECISIONS-ATELIER.md`). À faire après elle, pas avant. Le four de fondeur et le métier à tisser en profiteraient aussitôt, avec le bronze, l'acier et le tapis, **sans aucune pièce nouvelle**. C'est le meilleur premier essai.
