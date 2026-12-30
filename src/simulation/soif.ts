@@ -16,6 +16,7 @@ import type { Activite, Besoins, Chantier, Contenu, Ordre, Personne, Priorite } 
 import { ajouterTache, preparer } from './designation';
 import { ALLURE, CUISINE, GENE, SANTE, SIGNES } from './donnees/besoins';
 import { ABRIS } from './donnees/chantiers';
+import { boisAVenir } from './entames';
 import { BALUCHON, ID_JOUEUR } from './donnees/depart';
 import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
@@ -543,8 +544,9 @@ function poserLePuits(recu: EtatJeu, chez: Vec): EtatJeu | null {
 }
 /** De quoi le bâtir : les rochers et les arbres les plus proches, à ramasser ou à abattre avant le reste. */
 function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, chez: Vec, priorite: Priorite): void {
+  const aVenir = (t: Parameters<typeof boisAVenir>[1]): number => (ressource === 'bois' ? boisAVenir(m.sim, t) : quantite(t.produit, ressource));
   for (const t of m.sim.taches) if (quantite(t.produit, ressource) > 0 && t.priorite < priorite) remplacer(m.sim.taches, { ...t, priorite });
-  let reste = manque - m.sim.taches.reduce((s, t) => s + quantite(t.produit, ressource), 0);
+  let reste = manque - m.sim.taches.reduce((s, t) => s + aVenir(t), 0);
   const R = POINTS_DEAU.portee;
   const la = sauvagesPres(m.etat, { x0: chez.x - R, y0: chez.y - R, x1: chez.x + R, y1: chez.y + R }, 0)
     .filter((s) => s.sorte === (ressource === 'pierre' ? 'rocher' : 'arbre') && !m.sim.taches.some((t) => t.sauvageId === s.id)).sort((a, b) => loinDe(a, chez) - loinDe(b, chez));
@@ -553,7 +555,7 @@ function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, ch
     const n = estAMoi(m.etat, s.x, s.y) ? preparer(m.etat, ressource === 'pierre' ? { genre: 'enlever_rocher', sauvageId: s.id } : { genre: 'abattre', sauvageId: s.id }) : { raison: '' };
     if ('raison' in n) continue;
     ajouterTache(m, n, priorite);
-    reste -= quantite(n.produit, ressource);
+    reste -= aVenir(n);
   }
   // Pas assez chez soi : ce qui se ramasse alentour, au pied des rochers et des arbres.
   for (const s of la) {

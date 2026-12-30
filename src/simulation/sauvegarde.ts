@@ -31,7 +31,7 @@ import { relireTriche } from './triche-etat';
 import { relireEntrepots, relireFabrication } from './entrepots-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
-import type { Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
+import type { ArbreEntame, Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { relireNature } from './sauvegarde-nature';
 import { LOT_VIDE } from './donnees/caravane';
@@ -354,6 +354,11 @@ export function lireSimulation(v: unknown): Simulation | null {
     const [ressource, sauvageId, exterieurId] = [texte(b['ressource']), texte(b['sauvageId']), texte(b['exterieurId'])];
     return point(b) && ressource && Object.hasOwn(GLANAGE, ressource) ? { id, ressource: ressource as keyof typeof RESSOURCES, ...(sauvageId && { sauvageId }), ...(exterieurId && { exterieurId }), x: b.x, y: b.y, pris: positif(b['pris']), depuis: positif(b['depuis']) } : null;
   });
+  // Leur identifiant est celui de l'arbre.
+  const entames = uniques(liste(v['entames']).flatMap((b): ArbreEntame[] => {
+    const [id, heures, bois] = [texte(b['id']), positif(b['heures']), positif(b['bois'])];
+    return id && heures > 0 && bois > 0 ? [{ id, heures, fait: Math.min(positif(b['fait']), heures), bois, donne: Math.min(positif(b['donne']), bois) }] : [];
+  }));
   const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: parmi(b['genre'], ['bon_terrain', 'moisson', 'maison', 'rang'] as const, 'bon_terrain'), surface: positif(b['surface']), ...(b['genre'] === 'rang' && { rang: Math.max(2, Math.min(6, Math.floor(positif(b['rang'])))) }), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};
   const objets = new Set<string>();
@@ -395,7 +400,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(point(v['tasDegage']) && { tasDegage: { pas: positif((v['tasDegage'] as unknown as Brut)['pas']), x: v['tasDegage'].x, y: v['tasDegage'].y } }),
     ...(estObjet(v['avancees']) && { avancees: Object.fromEntries(Object.entries(v['avancees']).flatMap(([k, x]) => (estObjet(x) && typeof x['ou'] === 'string' ? [[k, { ou: x['ou'], pas: positif(x['pas']) }]] : []))) }),
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),
-    ...(Array.isArray(v['ramasses']) && { ramasses }), ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
+    ...(entames.length > 0 && { entames }), ...(Array.isArray(v['ramasses']) && { ramasses }), ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
     enleves: Array.isArray(v['enleves']) ? v['enleves'].filter((x): x is string => typeof x === 'string') : [],
     bilan: Object.fromEntries(CAUSES.map((c) => [c, contenu(bilan[c])])) as Record<Cause, Contenu>,
     numero: Math.max(entier(v['numero']), ...numeros, ...(relireEntrepots(v['entrepots'], RESSOURCES) ?? []).map((e) => entier(Number(/^entrepot-(\d+)$/.exec(e.id)?.[1] ?? 0)))),

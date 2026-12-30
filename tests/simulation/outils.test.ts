@@ -162,7 +162,8 @@ describe('à l’ouvrage', () => {
     expect(phrases(suite).find((x) => /hache/.test(x))).toMatch(/il est en train de la tailler en bois/);
     // Toucher deux fois n'en demande qu'une.
     expect(reg(ok(S.taillerOutilDeBois(suite, 'hache')).etat).commandes).toHaveLength(1);
-    suite = jours(suite, 2);
+    // La hache, puis l'arbre : trois heures, puis deux journées d'abattage.
+    suite = jours(suite, 3);
     expect(reg(suite).liste.filter((o) => o.outil === 'hache').map((o) => o.qualite)).toEqual(['bois']);
     expect(suite.simulation!.taches.some((t) => t.id === tacheId)).toBe(false);
     daccord(suite);
