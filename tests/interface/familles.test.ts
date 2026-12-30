@@ -35,6 +35,10 @@ describe('au doigt', () => {
     expect(s.familles.carte?.id).toBe('famille-1');
     t.toucher(ou.x + 5, ou.y + 5);
     expect(s.familles.carte).toBeNull();
+    // Sur eux aussi : une carte ouverte se ferme, où que l'on touche.
+    t.toucher(ou.x, ou.y);
+    t.toucher(ou.x, ou.y);
+    expect(s.familles.carte).toBeNull();
     t.toucher(ou.x, ou.y);
     s.familles.choisirOu();
     expect(s.familles.trace).toMatchObject({ facon: 'loue', tri: null });

@@ -99,9 +99,13 @@ export interface CarteGens {
 export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: () => void; details?: () => void }): CarteGens {
   const [image, nom, sous] = [h('span', 'image-gens'), h('b', ''), h('span', '')];
   const infos = nommer(bouton('infos-gens', () => o.details?.(), iconeRoyaume('savoir')), 'infos', 'En savoir plus');
-  const fermer = nommer(bouton('fermer', () => o.fermer(), icone('croix')), 'fermer', 'Fermer');
+  // Pas de croix : on touche à côté, Échap, ou le retour du téléphone. La voix, elle, garde un bouton.
+  const fermer = nommer(bouton('voix-r fermer-voix', () => o.fermer()), 'fermer', 'Fermer');
   const corps = h('div', 'corps-gens');
-  const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', image, h('p', '', nom, sous), infos, fermer), corps);
+  // Sur un très petit écran, il reste peu de place à côté : toucher le portrait ou le nom la ferme aussi.
+  const qui = h('div', 'qui-tete', image, h('p', '', nom, sous));
+  qui.addEventListener('click', () => o.fermer());
+  const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', qui, infos), corps, fermer);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let [vu, vuImage, prochain, heure, appui] = ['', '', 0, 0, false];

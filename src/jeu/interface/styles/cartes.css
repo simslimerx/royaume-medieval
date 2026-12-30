@@ -3,16 +3,16 @@
 :root[data-moment='nuit'] .carte-gens { --bon: #a9c97e; --sur-accent: #1c1410; }
 .carte-gens :is(.bon, .bon > b) { color: var(--bon); }
 .carte-gens :is(.mal, .mal > b) { color: var(--accent); }
-.tete-gens { flex: none; display: flex; align-items: center; min-height: 54px; padding-left: 9px; }
+.tete-gens { flex: none; display: flex; align-items: center; min-height: 54px; padding: 0 4px 0 9px; }
+.qui-tete { flex: 1; align-self: stretch; display: flex; align-items: center; min-width: 0; }
 .image-gens { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-right: 8px; border-radius: 50%; background: var(--fond); }
 .image-gens > .portrait { width: 38px; height: 38px; }
 .image-gens > .icone { width: 22px; height: 22px; }
-.tete-gens > p { flex: 1; min-width: 0; padding: 7px 0; }
-.tete-gens > p > b { display: block; font: 700 16px/1.15 var(--serif); color: var(--titre); overflow-wrap: anywhere; }
-.tete-gens > p > span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.2; }
+.tete-gens p { flex: 1; min-width: 0; padding: 7px 0; }
+.tete-gens p > b { display: block; font: 700 16px/1.15 var(--serif); color: var(--titre); overflow-wrap: anywhere; }
+.tete-gens p > span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.2; }
 /* 44 pixels pour le doigt ; la case sombre du « i » ouvert, plus petite à l'œil. */
 .carte-gens .tete-gens > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
-.tete-gens > button + button { margin-left: -2px; }
 .tete-gens .icone { width: 20px; height: 20px; }
 .infos-gens[aria-pressed='true'] { border-radius: 14px; background: var(--actif) content-box; padding: 4px; color: var(--actif-texte); }
 .corps-gens { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; }
@@ -98,7 +98,7 @@
 @media (orientation: landscape) and (max-height: 430px) {
   .cases-gens .icone { display: none; }
   .tete-gens { min-height: 46px; }
-  .tete-gens > p { padding: 4px 0; }
+  .tete-gens p { padding: 4px 0; }
   .rangee-gens { padding: 5px 12px 7px; }
   .gestes-gens { padding: 6px 8px; }
 }

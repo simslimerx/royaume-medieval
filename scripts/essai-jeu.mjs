@@ -427,7 +427,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     // Le menu se lit en entier : lui seul peut couvrir davantage.
     if (part > (tiroir.querySelector('.menu') ? 0.62 : 0.4)) fautes.push(`${nom} : le tiroir couvre ${Math.round(part * 100)} % de l’écran`);
   }
-  for (const e of document.querySelectorAll('#jeu button')) {
+  for (const e of document.querySelectorAll('#jeu button:not(.fermer-voix)')) {
     if (!e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue;
     const b = e.getBoundingClientRect();
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
@@ -4401,6 +4401,28 @@ const versPage = async ({ page, ordi, attendre }, rubrique, nom) => {
     await attendre(300);
   }
 };
+/** Le milieu d'un carré de 44 pixels où l'on touche la carte du pays, à côté d'une petite carte ; null : il n'y en a pas. `sur` : 'eux', sur la terre de la famille ouverte. */
+const placeACote = (o, sur = null) => o.lire((x) => {
+  const { session: s } = window.jeu;
+  const carte = document.querySelector('.carte-gens:not([hidden])').getBoundingClientRect();
+  const libre = (a, b) => document.elementFromPoint(a, b)?.classList.contains('scene');
+  let mieux = null;
+  for (let b = 22; b <= innerHeight - 22; b += 6) for (let a = 22; a <= innerWidth - 22; a += 6) {
+    if (![[0, 0], [-22, -22], [22, -22], [-22, 22], [22, 22], [0, -22], [0, 22], [-22, 0], [22, 0]].every(([i, j]) => libre(Math.min(innerWidth - 1, a + i), Math.min(innerHeight - 1, b + j)))) continue;
+    if (x === 'eux' && s.familles.sous(s.camera.versMonde({ x: a, y: b })) !== s.familles.carte?.id) continue;
+    const loin = Math.hypot(a - (carte.left + carte.right) / 2, b - (carte.top + carte.bottom) / 2);
+    if (!mieux || loin < mieux.loin) mieux = { x: a, y: b, loin };
+  }
+  return mieux;
+}, sur);
+/** Fermer une petite carte comme le joueur : elle n'a pas de croix, on touche à côté. */
+const fermerCarte = async (o, sur = null) => {
+  const p = await placeACote(o, sur);
+  verifier(p, 'il y a où toucher à côté de la carte');
+  await o.t.toucher(p);
+  await o.attendre(450);
+  verifier(!(await o.page.locator('.carte-gens:visible').count()), 'toucher à côté la ferme');
+};
 const taper = (o, quoi) => (o.ordi ? o.page.locator(quoi).first().click() : o.page.locator(quoi).first().tap()).then(() => o.attendre(450));
 
 async function gens(vue) {
@@ -6943,7 +6965,7 @@ async function installer(vue) {
   verifier(/, \d+ ans/.test(await carte()) && /Leurs goûts/.test(await carte()), `le « i » montre les membres (${await carte()})`);
   await photo('qui-sont-ils');
   // On ferme, et l'on retouche l'homme : la carte revient.
-  await taper(o, '.carte-famille .fermer');
+  await fermerCarte(o);
   verifier(!(await page.locator('.carte-famille').isVisible()), 'elle se ferme');
   const p = await pere();
   await o.autour(p, 6);
@@ -7162,7 +7184,7 @@ async function marche(vue) {
   verifier(/Gagné en un an [\d ]+ Dépensé en un an [\d ]+ Dernier loyer/.test(await carte()) && /Leur maison, niveau \d+/.test(await carte()) && /à leur goût|Il te faut/.test(await carte()), `le « i » dit leur argent et leur maison (${await carte()})`);
   await page.locator('.carte-famille .corps-gens').evaluate((x) => { x.scrollTop = 9999; });
   await photo('leur-argent');
-  await taper(o, '.carte-famille .fermer');
+  await fermerCarte(o);
   // Commerce, Au village.
   await t.bouton('Royaume', '.outils');
   await versPage(o, 'Argent', 'Commerce');
@@ -7321,7 +7343,7 @@ async function prets(vue) {
   await o.attendre(700);
   verifier((await sim()).pieces === avant - emprunt.somme && /\d+ Dette/.test(await carte()), `tu leur as prêté (${await carte()})`);
   await photo('ils-te-doivent');
-  await taper(o, '.carte-famille .fermer');
+  await fermerCarte(o);
   await lesPrets();
   verifier(/Emprunter/.test(await royaume()) && /Te doivent encore/.test(await royaume()), `la page Prêts (${(await royaume()).slice(0, 500)})`);
   await droit('la page Prêts');
@@ -7436,7 +7458,7 @@ async function impots(vue) {
   verifier(/Gagné en un an [\d ]+ Dépensé en un an [\d ]+ Dernier loyer \d+/.test(await carte()), `le « i » montre leur année et leur dernier loyer (${await carte()})`);
   await page.locator('.carte-famille .corps-gens').evaluate((x) => { x.scrollTop = 9999; });
   await photo('leur-annee');
-  await taper(o, '.carte-famille .fermer');
+  await fermerCarte(o);
 
   // Les impôts : on glisse, la page prévient, rien ne change ; puis on applique, puis on fait grâce.
   await ouvrirRoyaume('Argent', 'Impôts');
@@ -7493,7 +7515,7 @@ async function impots(vue) {
   await o.attendre(700);
   verifier((await f()).compte.toit === 0, 'leur toit est refait');
   await photo('sauves');
-  await taper(o, '.carte-famille .fermer');
+  await fermerCarte(o);
 
   // Ils s'en vont : annoncé, puis la charrette ; leur maison se rachète.
   await regler("{ part: { pas: pas + 200, cause: 'malheur' }, bonheur: 12, triste: 20 }");
@@ -7826,6 +7848,8 @@ async function cartesGens() {
   const [ville, foyers, dette, arrivee] = [await preparerVillage(), await preparerFoyers(), await preparerPrets(), await preparerDomaine()];
   const TAILLES = [['320', { width: 320, height: 568 }], ['360', { width: 360, height: 780 }], ['couche', { width: 780, height: 360 }], ['ordi', { width: 1366, height: 768 }]];
   let o;
+  /** Là où il ne reste que l'en-tête à toucher. */
+  const serrees = [];
   const tenir = async (nom, quoi = '.carte-famille') => {
     await o.page.waitForSelector(`${quoi}:visible`, { timeout: 8000 });
     // C'est l'essai qui choisit le jour ou la nuit, pas l'heure du jeu ; et les couleurs changent d'un coup.
@@ -7844,7 +7868,7 @@ async function cartesGens() {
           if (b.width && (b.right > r.right + 0.5 || b.left < r.left - 0.5)) l.push(`${e.className || e.tagName} « ${e.textContent.slice(0, 30)} » sort de la carte`);
           const p = e.parentElement.closest('button, .cases-gens > div, .encadre-gens');
           if (p && c.contains(p) && !(e instanceof SVGElement) && b.width) { const z = p.getBoundingClientRect(); if (b.right > z.right + 0.5 || b.left < z.left - 0.5 || b.bottom > z.bottom + 0.5) l.push(`« ${e.textContent} » sort de sa case`); }
-          if (e.tagName === 'BUTTON' && b.width && (b.width < 43.5 || b.height < 43.5)) l.push(`bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${Math.round(b.width)} × ${Math.round(b.height)}`);
+          if (e.tagName === 'BUTTON' && !e.matches('.fermer-voix') && b.width && (b.width < 43.5 || b.height < 43.5)) l.push(`bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${Math.round(b.width)} × ${Math.round(b.height)}`);
           if (e.tagName === 'BUTTON' && !e.getAttribute('aria-label')) l.push(`bouton « ${e.textContent} » sans nom pour la voix`);
         }
         const corps = c.querySelector('.corps-gens');
@@ -7852,6 +7876,13 @@ async function cartesGens() {
         if (corps.scrollHeight > corps.clientHeight + 1 && innerHeight > 700 && !c.querySelector('.plis-gens')) l.push('il faut faire glisser pour tout lire');
         return l;
       }, quoi);
+      if (!(await placeACote(o))) {
+        // Un très petit écran plein de messages : il reste l'en-tête, qui ferme aussi.
+        const tete = await o.page.locator(`${quoi} .qui-tete`).boundingBox();
+        if (taille !== '320' || tete.width < 150 || tete.height < 43.5) fautes.push('nulle part où toucher pour la fermer');
+        serrees.push(`${nom} (${taille})`);
+      }
+      if (await o.page.locator(`${quoi} .icone path[d="M6 6l12 12M18 6L6 18"]`).count()) fautes.push('une croix');
       for (const moment of ['jour', 'nuit']) {
         await o.lire((m) => document.documentElement.setAttribute('data-moment', m), moment);
         await o.page.waitForTimeout(80);
@@ -7874,6 +7905,25 @@ async function cartesGens() {
   await ouvrir();
   await o.attendre(900);
   await tenir('famille');
+  // Pas de croix. On ferme en touchant à côté, même chez eux ; au clic ; avec Échap ; avec le retour du téléphone ; et la voix a son bouton.
+  await o.page.setViewportSize(TAILLES[1][1]);
+  const maison = (await o.lire(() => window.jeu.session.partie.etat.simulation.familles.familles[0].terre.parcelle));
+  const fermee = async (comment) => { await o.attendre(600); verifier(!(await o.page.locator('.carte-gens:visible').count()), `la carte se ferme : ${comment}`); await ouvrir(); await o.page.waitForSelector('.carte-famille:visible', { timeout: 8000 }); await o.attendre(300); };
+  await o.autour({ x: maison.x + maison.l / 2, y: maison.y + maison.h / 2 + 4 }, 7);
+  await fermerCarte(o, 'eux');
+  await fermee('toucher chez eux');
+  const clic = await placeACote(o);
+  await o.page.mouse.click(clic.x, clic.y);
+  await fermee('un clic à côté');
+  await o.page.keyboard.press('Escape');
+  await fermee('Échap');
+  await o.page.goBack();
+  await fermee('le retour du téléphone');
+  verifier((await o.page.locator('.carte-famille .fermer-voix').getAttribute('aria-label')) === 'Fermer', 'la voix a un bouton Fermer');
+  await o.lire(() => document.querySelector('.carte-famille .fermer-voix').click());
+  await fermee('le bouton de la voix');
+  await o.page.locator('.carte-famille .qui-tete b').tap();
+  await fermee('l’en-tête');
   await regler({ bonheur: 45, toit: 0, faim: 3, dette: undefined }, { nom: 'Charpentier' });
   await tenir('nom-long');
   await regler({ bonheur: 22, toit: 40, faim: 2, grenier: 3, cote: 0, demande: { pas: 0, ouverte: true } });
@@ -7979,6 +8029,7 @@ async function cartesGens() {
     await tenir(`raisons-${i + 1}`, '.carte-rencontre');
   }
   await o.contexte.close();
+  if (serrees.length) console.log(`Seul l’en-tête reste à toucher : ${serrees.join(', ')}.`);
   console.log('Les petites cartes d’une famille et d’une rencontre, tous leurs cas, quatre tailles, jour et nuit.');
 }
 

@@ -66,6 +66,11 @@ describe('une famille', () => {
     expect(c.nommes).toEqual([premiere(e).id]);
     c.toucher('toit');
     expect(c.cle('toit')!.getAttribute('aria-label')).toBe('Fermer leur toit');
+    expect(c.cle('fermer')!.getAttribute('aria-label')).toBe('Fermer');
+    c.toucher('fermer');
+    expect([c.s.familles.carte, c.racine.hidden]).toEqual([null, true]);
+    c.s.familles.ouvrir(premiere(e).id);
+    c.suivre();
     c.toucher('suivre', false);
     expect(c.s.familles.suivi).toBe(premiere(e).membres[0]!.id);
   });
