@@ -125,11 +125,12 @@ describe('à quel lieu est une pancarte (décisions 8, 16, 20)', () => {
     expect(S.lieuDeLaPancarte(e, `${f.id}/pancarte`)).toBe(S.cleMaison(f.maison!.id));
     expect(nom(e, S.cleMaison(f.maison!.id))).toBe(`Maison des ${f.nom}`);
   });
-  it('plantée dans une case semée, elle n’abîme rien', () => {
+  it('plantée dans un champ, elle prend sa case, comme tout objet ; le champ garde sa pancarte et son nom', () => {
     const r = planter(L.e, 7.5, 21.5);
     const champ = (e: EtatJeu): S.Parcelle => e.simulation!.parcelles.find((x) => x.id === id(L.champ))!;
-    const e = S.avancer({ ...r.e, simulation: { ...r.e.simulation!, faits: [...r.e.simulation!.faits!, { id: r.id, genre: 'exterieur', type: 'pancarte_piquet', ...p(7.5, 21.5), qualite: 1 }] } }, 2);
-    expect(champ(e).cases).toHaveLength(48);
+    const e = S.avancer({ ...ok(S.nommerLieu(r.e, L.champ, 'Le Grand Potager')).etat, simulation: { ...ok(S.nommerLieu(r.e, L.champ, 'Le Grand Potager')).etat.simulation!, faits: [...r.e.simulation!.faits!, { id: r.id, genre: 'exterieur', type: 'pancarte_piquet', ...p(7.5, 21.5), qualite: 1 }] } }, 2);
+    expect(champ(e).cases).toHaveLength(47);
+    expect(nom(e, L.champ)).toBe('Le Grand Potager');
   });
   it('elle suit la halle que l’on déplace, tourne ou étire ; une enseigne veut toujours un vrai mur', () => {
     const r = planter(L.e, 9, 11.7);

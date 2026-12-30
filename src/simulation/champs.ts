@@ -4,7 +4,7 @@ import { solEn } from '../carte/lecture';
 import type { EtatJeu } from '../jeu/contrat';
 import { etatDebout } from './agrandir';
 import { chezUneFamille } from './familles-union';
-import { type Case, carteDe, climatDe, contoursMonde, coutMarche, estAMoi, jourDe, lieuSous, pieceSous, porteUnNom } from '../modele';
+import { type Case, carteDe, climatDe, contoursMonde, coutMarche, estAMoi, jourDe, lieuSous, pieceSous } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
 import { climatBranche, gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { maisonsAutour, objetsAutour } from '../modele/index-spatial';
@@ -211,7 +211,7 @@ export function pousser(m: Monde): void {
   });
 }
 
-/** Quelque chose a-t-il pris la place de cette case : maison dont les murs sont levés (une halle, non), chemin peint, objet posé ? Une clôture, un arbre, une pancarte ou une maison encore en projet n'ôtent rien. */
+/** Quelque chose a-t-il pris la place de cette case : maison dont les murs sont levés (une halle, non), chemin peint, objet posé ? Une clôture, un arbre ou une maison encore en projet n'ôtent rien. */
 function couverte(etat: EtatJeu, c: Vec): boolean {
   if (estCreusee(etat, c)) return true;
   const p = { x: c.x + 0.5, y: c.y + 0.5 };
@@ -219,7 +219,7 @@ function couverte(etat: EtatJeu, c: Vec): boolean {
   const debout = etatDebout(etat);
   const ici = pieceSous(debout, p);
   if (ici && lieuSous(debout, p) === 'dedans' && estDebout(etat, ici.maison)) return true;
-  return objetsAutour(etat, { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 }).some((e) => e.type !== EPOUVANTAIL.type && !porteUnNom(e.type) && Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) && estFait(etat, e.id));
+  return objetsAutour(etat, { x0: c.x, y0: c.y, x1: c.x + 1, y1: c.y + 1 }).some((e) => e.type !== EPOUVANTAIL.type && Math.hypot(e.x - p.x, e.y - p.y) < rayonGenant(e) && estFait(etat, e.id));
 }
 /** Ce champ touche-t-il ce rectangle ? Un potager n'a pas de cases : il compte par le carré de sa surface, autour de son milieu. */
 export function champDans(p: Pick<Parcelle, 'cases' | 'x' | 'y' | 'surface'>, b: Boite): boolean {
@@ -279,7 +279,7 @@ export function trierChamp(etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
   // Cherchés une fois pour tout le tracé : on relit cette fonction à chaque mouvement du doigt.
   const murs = maisonsAutour(etat, zone, 1).flatMap((h) => contoursMonde(h));
   const sauvages = sauvagesPres(etat, zone).filter(gene);
-  const objets = objetsAutour(etat, zone).filter((e) => e.type !== EPOUVANTAIL.type && !porteUnNom(e.type));
+  const objets = objetsAutour(etat, zone).filter((e) => e.type !== EPOUVANTAIL.type);
   const lieux = carte.lieux.filter((l) => l.x + l.rayon > zone.x0 && l.x - l.rayon < zone.x1 && l.y + l.rayon > zone.y0 && l.y - l.rayon < zone.y1);
   const faute = (c: Case): string | null => {
     const p = { x: c.x + 0.5, y: c.y + 0.5 };
