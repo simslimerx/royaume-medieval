@@ -65,7 +65,7 @@ describe('faire un bijou', () => {
   });
   it('il faut un orfèvre ; et rien ne commence sans un ordre', () => {
     const e = parTerre(parTerre(ouvert, 'argent', 3), 'or', 3);
-    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: 'anneau_argent' }))).toBe('Il faut un orfèvre pour cet ouvrage : engage-en un, ou prends une leçon.');
+    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: 'anneau_argent' }))).toBe('Il faut un orfèvre pour cet ouvrage : pose un babillard et cloues-y un avis pour en faire venir un, ou prends une leçon.');
     const x = S.avancer(sait(e, 'orfevre'), 24 * 3);
     expect([enTout(x, 'argent'), enTout(x, 'or'), S.lireBijoux(x)]).toEqual([3, 3, []]);
   });

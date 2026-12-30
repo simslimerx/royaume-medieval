@@ -47,7 +47,7 @@ describe('écrire un livre', () => {
   });
   it('il faut un copiste, et la fiche le dit sans parler de four', () => {
     const e = matiere(base, 4, 4);
-    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'pupitre_copiste'), recette: 'livre' }))).toBe('Il faut un copiste pour cet ouvrage : engage-en un, ou prends une leçon.');
+    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'pupitre_copiste'), recette: 'livre' }))).toBe('Il faut un copiste pour cet ouvrage : pose un babillard et cloues-y un avis pour en faire venir un, ou prends une leçon.');
     expect(metiersUtiles(ouvrir(e))).toContain('copiste');
   });
   it('sur ordre : deux peaux et un cuir deviennent un livre, qui se range à la bibliothèque', () => {

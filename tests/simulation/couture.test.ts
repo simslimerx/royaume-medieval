@@ -13,6 +13,7 @@ import { achetableAuNiveau } from '../../src/simulation/richesse';
 import { metiersUtiles } from '../../src/simulation/metiers';
 import { ouvrir } from '../../src/simulation/monde';
 import { engagerA } from '../../src/jeu/banc/entrepots';
+import { ficheFour } from '../../src/jeu/interface/fours';
 import { brancher, ok, pret } from './joueur';
 import { avecSim, donner, ferme, nourrir } from './ferme';
 import { verifierComptes } from './verifier';
@@ -54,6 +55,16 @@ describe('la table de couture', () => {
       expect(S.quantiteDe(fini, h)).toBe(1);
       for (const [r, q] of Object.entries(RECETTES_FOUR[h].materiaux)) expect(fini.simulation!.bilan.utilise[r as IdRessource]).toBe(q);
     }
+  });
+  it('sans tailleur, sa fiche conseille un avis au babillard ; plus rien quand l’avis est là, ou le tailleur', () => {
+    const dit = (e: EtatJeu): string => ficheFour(e, table(e))!.infos!.map((x) => x.texte).join(' ');
+    expect(dit(l.e)).toContain('Pose un babillard et cloues-y un avis pour faire venir un tailleur.');
+    const pose = pret(ok(M.poserExterieur(l.e, { type: 'babillard', point: { x: l.c.x + 2.5, y: l.c.y + 7.5 } })).etat);
+    expect(dit(pose)).toContain('Cloue un avis au babillard pour faire venir un tailleur.');
+    const babillardId = pose.exterieurs.at(-1)!.id;
+    const avis = [{ id: 'avis-900', babillardId, etat: 'affiche', travail: ['ranger'], permanent: true, priorite: 2, bras: 1, pris: [] }] as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['avis']>;
+    expect(dit(avecSim(pose, { avis }))).not.toMatch(/faire venir/);
+    expect(dit(engagerA(pose, 'tailleur', { x: l.c.x + 2.5, y: l.c.y + 7 }))).not.toMatch(/faire venir/);
   });
   it('sans un ordre, un tailleur à la solde coud des vêtements, laisse huit coupons, et ne touche ni aux peaux ni à la teinture', () => {
     const matieres = { tissu: 11, laine: 30, peaux: 12, teinture: 10 };

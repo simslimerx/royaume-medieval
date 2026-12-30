@@ -26,6 +26,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { pointDEau } from './eau';
 import { estEau } from './terre';
 import { AVANCE } from './donnees/richesse';
+import { BABILLARD } from './donnees/vocations';
 import { estOffert, niveauObjet } from './richesse';
 import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
@@ -406,9 +407,18 @@ const DES_BETES: Readonly<Partial<Record<IdRessource, string>>> = {
 const desBetes = (sim: unknown, r: IdRessource): boolean => { const l = (sim as { elevage?: { enclos: readonly unknown[]; ruches?: readonly unknown[] } } | undefined)?.elevage; return !!(r === 'cire' ? l?.ruches : l?.enclos)?.length; };
 /** Où trouver ce qui manque, après deux points. Ce qui se cuit ou se fond ne se dit que si les fours sont allumés. */
 export const ouTrouver = (etat: { readonly simulation?: { readonly fours?: unknown } }, r: IdRessource): string | undefined => (desBetes(etat.simulation, r) ? DES_BETES[r] : undefined) ?? OU_TROUVER[r] ?? (etat.simulation?.fours ? D_OU_VIENT[r] : undefined);
+/** Ces métiers ne sont pas de ceux des journaliers à tour de rôle : sans avis au babillard, ils peuvent mettre des années à se présenter. On le dit, sans rien changer à qui vient. */
+const RARES: Partial<Record<IdAtelier, IdMetier>> = { pupitre_copiste: 'copiste', etabli_orfevre: 'orfevre', table_couture: 'tailleur' };
+const sansAvis = (m: Monde): boolean => !!m.sim.visiteurs && !m.sim.avis?.some((a) => a.etat === 'affiche');
+const clouer = (m: Monde): string => (m.etat.exterieurs.some((x) => x.type === BABILLARD.type && estFait(m.etat, x.id)) ? 'cloue un avis au babillard' : 'pose un babillard et cloues-y un avis');
+/** « Cloue un avis au babillard pour faire venir un copiste. » ; null : on en a un, ou un avis est déjà là. */
+const conseilArtisan = (m: Monde, type: IdAtelier): string | null => {
+  const metier = RARES[type];
+  return metier && sansAvis(m) && !siens(m).some((p) => sait(p, [metier])) ? `${majuscule(clouer(m))} pour faire venir un ${METIERS[metier].nom}.` : null;
+};
 /** Personne ici ne sait l'allumer ; null : si. */
 const fauteDeMetier = (m: Monde, r: RecetteFour, sauf?: string): string | null =>
-  r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour ${ATELIERS[r.atelier].mots ? 'cet ouvrage' : 'allumer ce four'} : engage-en un, ou prends une leçon.` : null;
+  r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour ${ATELIERS[r.atelier].mots ? 'cet ouvrage' : 'allumer ce four'} : ${RARES[r.atelier] && sansAvis(m) ? `${clouer(m)} pour en faire venir un` : 'engage-en un'}, ou prends une leçon.` : null;
 /** La première chose qu'on ne trouve nulle part. */
 function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   const [matiere] = resteAMettre(r, f);
@@ -691,6 +701,8 @@ export interface VueFour {
   metier?: IdMetier;
   /** Libre, et tenu par quelqu'un qui n'a pas de quoi commencer : ce qui manque. */
   attend?: string;
+  /** Personne du métier ici, et il se fait rare : comment le faire venir. */
+  conseil?: string;
   /** Les mots de cet atelier, s'ils ne sont pas ceux d'un four. */
   mots?: MotsAtelier;
   offres: readonly OffreFour[];
@@ -773,7 +785,7 @@ export function vueFours(m: Monde): VueFours | null {
         const sort = attendue(m, o);
         return { recette: id, nom: o.nom, matieres: lignes(m, o, {}), ...combustibleVu(m, o, {}), sort: produitVu(o, sort), ...(sort < o.produit.quantite && { avecLeMetier: { quantite: o.produit.quantite, metier: METIERS[o.metiers[0]!].nom } }), cuisson: o.cuisson, ouvrage: o.ouvrage + o.visites * o.visite + o.sortir, possible: !raison, ...(raison && { raison }) };
       });
-      return [{ objetId: e.id, type: e.type, nom: a.nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(f && r && { fournee: vueFournee(m, f, r) }), ...(a.mots && { mots: a.mots }), ...(a.seul && tenu(m, e)), ...(!f && e.type === 'egouttoir' && fromagerLa(m) && !etat(m).arretes?.includes(e.id) && offres[0]!.possible && enReserve(m, 'lait') < quantite(RECETTES_FOUR.fromage.materiaux, 'lait') && { attend: phraseLait(m, quantite(RECETTES_FOUR.fromage.materiaux, 'lait') - enReserve(m, 'lait')) }), offres }];
+      return [{ objetId: e.id, type: e.type, nom: a.nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(f && r && { fournee: vueFournee(m, f, r) }), ...(a.mots && { mots: a.mots }), ...(a.seul && tenu(m, e)), ...((c) => (c === null ? {} : { conseil: c }))(conseilArtisan(m, e.type)), ...(!f && e.type === 'egouttoir' && fromagerLa(m) && !etat(m).arretes?.includes(e.id) && offres[0]!.possible && enReserve(m, 'lait') < quantite(RECETTES_FOUR.fromage.materiaux, 'lait') && { attend: phraseLait(m, quantite(RECETTES_FOUR.fromage.materiaux, 'lait') - enReserve(m, 'lait')) }), offres }];
     }),
     pierres: IDS_PIERRES.flatMap((pierre): VuePierre[] => {
       const { brute, nombre } = PIERRES[pierre];
