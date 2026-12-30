@@ -487,13 +487,14 @@
  "prefere": {},
  "attente": [
   {
-   "menu": "Construire, le catalogue",
+   "menu": "Construire, ta version",
    "lignes": [
-    "Un seul tiroir, six familles, et « À faire » en haut.",
-    "Deux rangées de cases, que l’on glisse de droite à gauche.",
-    "Les grandes cases du jeu, avec le nombre de modèles dans le coin. Maison a les siennes : les plans, les murs, les sols, les toits, les portes, les fenêtres.",
-    "Toucher une case ouvre la petite liste des modèles dans le tiroir, avec « i », les couvertures, le prix et « Placer ».",
-    "Puis placer et bâtir. Les murs, les sols et le terrain restent à te montrer."
+    "« À faire » en haut, puis les sections sur une rangée qui glisse, avec le tri d’aujourd’hui.",
+    "Deux sections de plus : Récents, au début, et Ateliers.",
+    "Les grandes cases du jeu, sur deux rangées qui glissent de droite à gauche.",
+    "Toucher une case : quatre modèles à la fois, on déroule pour les autres. Le prix, la flèche de retour et « Placer » sont en bas.",
+    "Glisser vers la droite revient ; toucher en dehors revient en Agir.",
+    "Puis placer : Annuler, Tourner, Bâtir. Tracer un mur, peindre un sol et le terrain restent à te montrer."
    ]
   }
  ],
