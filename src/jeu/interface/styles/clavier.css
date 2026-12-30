@@ -20,6 +20,9 @@ kbd {
 .mode-clavier :is(.haut, .rangee) .bi[data-touche]::after { position: static; grid-area: 1 / 3; justify-self: start; }
 /* En haut, un seul bandeau : pas de joint entre l'heure, la vitesse et les ressources. */
 .mode-clavier .haut { gap: 0; }
+/* À 125 % de zoom, deux fonds transparents bord à bord laissent un filet : ici ils sont pleins, et se chevauchent d'un pixel. */
+.mode-clavier :is(.haut, .vie, .pastille-debuts) { --verre: var(--carte); }
+.mode-clavier .haut > :is(.heure + .bi, .bi + .bi, .bi + .bande-res) { margin-left: -1px; }
 .mode-clavier .haut > .espace { padding-right: 6px; }
 .mode-clavier .haut .heure { padding-right: 28px; }
 .mode-clavier .haut .heure[data-touche]::after { top: calc(50% - 7px); right: 8px; }
