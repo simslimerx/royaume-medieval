@@ -259,10 +259,10 @@ describe('la page Maisons', () => {
     // « Retirer » demande d'abord ; le toucher encore referme.
     p.toucher('zone/zone-1');
     p.toucher('zone/zone-1');
-    expect(p.cle('zone/oui/zone-1')).toBeUndefined();
+    expect(p.cle('oui/zone/zone-1')).toBeUndefined();
     p.toucher('zone/zone-1');
     expect(p.contenu().textContent).toContain('Retirer la zone ?');
-    p.toucher('zone/oui/zone-1');
+    p.toucher('oui/zone/zone-1');
     expect(p.titres()).toEqual([TITRE, 'Zone commune']);
     const declare = avecSim(village, { cuisine: { ...village.simulation!.cuisine!, communs: [four] } });
     expect(ouvrir(declare, 'Logements').titres()).toEqual([TITRE, 'Hors zone']);

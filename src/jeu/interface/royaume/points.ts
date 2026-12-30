@@ -6,10 +6,6 @@ import type { EcranRoyaume } from './rubriques';
 /** Pourquoi une page demande l'attention, pour le point rouge de la bulle ; '' : rien. Seulement les pages sans rangée « À faire » : celles qui en ont une la comptent elles-mêmes (`Rubrique.presse`), et leur ligne disparaît d'ici. */
 const RAISONS: Partial<Record<EcranRoyaume, (etat: EtatJeu, v: VueRoyaume) => string>> = {
   'Mon rang': (etat) => (lireRichesse(etat)?.sousLeSeuil ? 'Ta fortune baisse' : ''),
-  Réserves(_, v) {
-    const n = v.rangements.filter((r) => r.capacite && r.occupe >= r.capacite).length;
-    return n > 1 ? `${n} rangements sont pleins` : n ? 'Un rangement est plein' : '';
-  },
   Outils: (_, v) => (v.outils?.familles.some((f) => f.outils[0] && f.outils[0].etat < 0.2) ? 'Un outil est à réparer' : ''),
   Bêtes: (_, v) => (v.betes.some((b) => b.refus) ? 'Des bêtes ont besoin de toi' : ''),
 };

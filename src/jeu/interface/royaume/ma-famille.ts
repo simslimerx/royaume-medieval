@@ -136,10 +136,13 @@ export function creerMaFamille(o: Outils): Rubrique {
   /** Quelqu'un qui te plaît : la barre et les trois gestes, avec la raison quand l'un d'eux attend. */
   function promis(p: VuePromis): HTMLElement {
     const refus = !p.promener.possible ? p.promener.raison! : !p.demander.possible ? p.demander.raison! : p.demander.risque ? 'Tu peux demander, mais la réponse peut être non.' : '';
+    const demande = std.demanderOui({ question: `Demander ${p.nom} en mariage ?`, sous: p.demander.risque ? 'Vous vous connaissez encore peu : la réponse peut être non, et il faudra attendre douze jours.' : 'Vous vous plaisez beaucoup.', sansRetour: true,
+      bouton: { texte: 'Demander', cle: `demander/${p.id}`, dit: `Demander : ${p.nom}`, inactif: !p.demander.possible, faire: () => void agir((x) => demanderEnMariage(x, p.id)) } });
     const geste = (cle: string, texte: string, clair: boolean, possible: boolean, faire: () => void): HTMLElement => large(std.bouton({ texte, cle: `${cle}/${p.id}`, dit: `${texte} : ${p.nom}`, clair, inactif: !possible, faire }));
     return h('div', 'candidat-std', std.ligne({ dessin: image('promis', p), titre: `${p.nom}, ${ans(p.age)}`, sous: `${majuscule(p.metier)}. ${p.qui}. Aime ${p.aime}`, boutons: [std.voir(`promis/${p.id}`, p.nom, p.ou)] }),
       h('div', 'bonheur-std', h('p', '', h('span', 'doux', p.humeur)), std.jauge(p.barre / 100)),
-      o.peutAgir ? qui.gestes(geste('promener', 'Se promener', true, p.promener.possible, () => void agir((x) => sePromener(x, p.id))), geste('offrir', 'Offrir', true, p.offrir.possible, () => void agir((x) => offrirA(x, p.id))), geste('demander', 'Demander', false, p.demander.possible, () => void agir((x) => demanderEnMariage(x, p.id)))) : null,
+      o.peutAgir ? qui.gestes(geste('promener', 'Se promener', true, p.promener.possible, () => void agir((x) => sePromener(x, p.id))), geste('offrir', 'Offrir', true, p.offrir.possible, () => void agir((x) => offrirA(x, p.id))), large(demande.bouton)) : null,
+      ...demande.question,
       refus ? h('p', 'doux', insecables(refus)) : null, h('p', 'doux', insecables(p.offrir.possible ? `Offrir : ${p.offrir.dit}.` : p.offrir.dit)));
   }
   function taMaison(v: VueLignee): HTMLElement | null {
@@ -189,8 +192,12 @@ export function creerMaFamille(o: Outils): Rubrique {
           boutons: [choisi ? h('span', 'choisi-std', 'Choisi') : p.dans || !o.peutAgir ? null : std.bouton({ texte: 'Choisir', cle: `heritier/${p.id}`, dit: `Choisir ${p.nom}`, clair: true, faire: () => void agir((x) => choisirHeritier(x, p.id)) })] });
       })),
     ], [
-      std.section('Pour les autres', autres.map((e) => h('div', 'candidat-std', std.ligne({ dessin: image('autres', e), titre: e.nom, sous: `Reste aider, si tu ne changes rien. Une terre ici, ou un mariage ailleurs, te coûte ${o.nombre(t.dot)} pièces` }),
-        o.peutAgir ? h('div', 'offre-std', std.bouton({ texte: 'Une terre', cle: `terre/${e.id}`, dit: `Une terre pour ${e.nom}, ${o.nombre(t.dot)} pièces`, clair: true, faire: () => void agir((x) => donnerUneTerre(x, e.id)) }), std.bouton({ texte: 'Une dot', cle: `dot/${e.id}`, dit: `Une dot pour ${e.nom}, ${o.nombre(t.dot)} pièces`, clair: true, faire: () => void agir((x) => doter(x, e.id)) })) : null))),
+      std.section('Pour les autres', autres.map((e) => {
+        const [terre, dot] = ([['Une terre', 'terre', `Donner une terre à ${e.nom} ?`, `${majuscule(il(e))} quitte ta maison et s’établit ici.`, donnerUneTerre], ['Une dot', 'dot', `Donner une dot à ${e.nom} ?`, `${majuscule(il(e))} quitte ta maison et se marie ailleurs.`, doter]] as const).map(([texte, cle, question, sous, commande]) =>
+          std.demanderOui({ question, sous, cout: t.dot, sansRetour: true, bouton: { texte, cle: `${cle}/${e.id}`, dit: `${texte} pour ${e.nom}, ${o.nombre(t.dot)} pièces`, clair: true, faire: () => void agir((x) => commande(x, e.id)) } }));
+        return h('div', 'candidat-std', std.ligne({ dessin: image('autres', e), titre: e.nom, sous: `Reste aider, si tu ne changes rien. Une terre ici, ou un mariage ailleurs, te coûte ${o.nombre(t.dot)} pièces` }),
+        o.peutAgir ? h('div', 'offre-std', terre!.bouton, dot!.bouton) : null, ...terre!.question, ...dot!.question);
+      })),
       /^Rien ne presse/.test(t.phrase) ? null : note(t.phrase), note('Ton héritier garde tes terres, ton rang, ton nom, et les deux tiers de ton estime.'), t.raison ? note(t.raison) : null,
       o.peutAgir ? grand('heritier/passer', 'Passer la main', () => aller({ genre: 'heritier', sur: true }), !!t.raison) : null,
     ]));

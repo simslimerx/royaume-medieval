@@ -1,5 +1,6 @@
 import { nombre } from '../../../economie';
 import type { Vec } from '../../../rendu/contrat';
+import { type Enjeu, direCout, fautDemander } from '../demander';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
@@ -28,10 +29,23 @@ export interface BoutonStandard {
   /** Il ouvre quelque chose dessous : cerclé quand c'est ouvert (« Retirer », « Renvoyer », « Salaire »). */
   ouvert?: boolean;
 }
+/** Un geste qui demande « Oui » dessous, s'il le faut (`demander.ts`). */
+export interface QuestionStandard extends Enjeu {
+  /** Le bouton tel qu'il serait sans question ; `faire` est le geste lui-même. */
+  bouton: BoutonStandard;
+  /** « Acheter le cheval ? » */
+  question: string;
+  /** Ce qui arrivera, après le prix : « Il pose ce qu'il porte et s'en va ». */
+  sous?: string;
+  /** On peut demander, mais pas encore dire « Oui » : il est gris, et la page dit pourquoi dessous. */
+  empeche?: boolean;
+}
 export interface LigneStandard {
   /** 28 pixels : une icône, une image ou un portrait. */
   dessin?: Element | null;
-  titre: string;
+  titre?: string;
+  /** À la place du titre : une phrase entière, sans gras. */
+  phrase?: Dit;
   sous?: Dit;
   /** Quelque chose ne va pas : dessin et explication en rouge. */
   mal?: boolean;
@@ -43,6 +57,8 @@ export interface LigneStandard {
 export interface RangeeStandard {
   /** Le nom de ce pli (`Plis`). */
   cle: string;
+  /** 28 pixels, avant le titre. */
+  dessin?: Element;
   titre: string;
   /** À droite : « 3 », « Rien de réglé ». */
   droite?: string;
@@ -69,6 +85,8 @@ export interface CaseStandard {
   faire?(): void;
   /** Le toucher ouvre ceci dessous, une seule case à la fois. */
   detail?(): readonly HTMLElement[];
+  /** Déjà ouvert dessous : la question d'un `demanderOui` que le toucher a posée. Vide : rien. */
+  dessous?: readonly HTMLElement[];
 }
 
 /** Ce qui est ouvert sur la page. Tout se referme quand on change de page. */
@@ -103,6 +121,13 @@ export interface Standard {
   section(titre: string, lignes: readonly HTMLElement[]): HTMLElement | null;
   ligne(l: LigneStandard): HTMLElement;
   bouton(b: BoutonStandard): HTMLButtonElement;
+  /**
+   * Le bouton, et la question à mettre juste dessous (vide tant qu'on ne l'a pas touché). Dès cent pièces ou sans retour, le toucher ouvre la question, et « Oui » le fait ; sinon, le premier toucher suffit.
+   * Une seule question à la fois ; retoucher le bouton, toucher ailleurs ou revenir en arrière l'annule.
+   */
+  demanderOui(q: QuestionStandard): { bouton: HTMLButtonElement; question: HTMLElement[] };
+  /** On a touché ce bouton (sa clé), ou à côté : une question ouverte par un autre se referme. Vrai : il y en avait une. */
+  oublierQuestion(cle?: string): boolean;
   /** Le petit bouton « Voir » : la page se ferme et la carte va là. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   jauge(part: number, ton?: TonJauge): HTMLElement;
@@ -110,8 +135,8 @@ export interface Standard {
   quantite(nom: string, q: Quantite): HTMLElement;
   /** Ce qu'ouvre d'abord une case où il en manque : « Il en manque 12 » / « Pour tes chantiers, il en faut 21 ». Null : il n'en manque pas. */
   manque(q: Quantite, pour: string, boutons?: readonly (HTMLElement | null)[]): HTMLElement | null;
-  /** Une ou plusieurs rangées qui se replient, dans un même cadre. */
-  rangees(l: readonly RangeeStandard[], classe?: string): HTMLElement;
+  /** Une ou plusieurs rangées qui se replient, dans un même cadre. `avant` : des lignes toujours visibles, au-dessus. */
+  rangees(l: readonly RangeeStandard[], classe?: string, avant?: readonly HTMLElement[]): HTMLElement;
   /** « À faire », dans son cadre rouge ; null s'il n'y a rien. */
   aFaire(lignes: readonly HTMLElement[], dAvance?: boolean): HTMLElement | null;
   /** De petites cases, trois par rangée au téléphone, six sur grand écran. `groupe` : le nom de cette grille, unique sur la page. */
@@ -140,6 +165,8 @@ const abrege = (n: number): string => (n < 10_000 ? nombre(n) : `${nombre(Math.f
 /** « 9 / 21 » : ce qu'il faut est en rouge, un peu plus petit. Jamais coupé en deux lignes. */
 const compte = (q: Quantite): HTMLElement => (manqueDe(q) ? h('b', 'compte-std', abrege(q.a), h('small', '', `\u00a0/\u00a0${abrege(q.faut!)}`)) : h('b', '', nombre(q.a)));
 
+/** Le groupe de la seule question ouverte sur la page (`Plis`). */
+export const QUESTION = 'demander-oui';
 export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): () => void }): Standard {
   const plis = creerPlis();
   const jauge = (part: number, ton: TonJauge = ''): HTMLElement => {
@@ -156,9 +183,9 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     return e;
   };
   const page: Standard['page'] = (classe, ...corps) => h('div', `std-r ${classe}`.trim(), ...corps);
-  const rangees: Standard['rangees'] = (l, classe = '') => h('div', `cadre-r rangees-r ${classe}`.trim(), ...l.flatMap((r) => {
+  const rangees: Standard['rangees'] = (l, classe = '', avant = []) => h('div', `cadre-r rangees-r ${classe}`.trim(), ...avant, ...l.flatMap((r) => {
     const la = plis.ouvert(r.cle, r.dAvance);
-    const b = bouton('rangee-r', () => { plis.basculer(r.cle, r.dAvance); o.peindre(); }, h('b', '', r.titre), h('span', '', r.droite ?? ''));
+    const b = bouton('rangee-r', () => { plis.basculer(r.cle, r.dAvance); o.peindre(); }, r.dessin ?? null, h('b', '', r.titre), h('span', '', r.droite ?? ''));
     b.dataset.cle = `rangee/${r.cle}`;
     b.setAttribute('aria-expanded', String(la));
     return [b, ...(la ? [h('div', 'dedans-std', ...r.dedans())] : [])];
@@ -166,7 +193,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
   /** La part que l'on a : on la voit toujours un peu. */
   const barreRouge = (q: Quantite): HTMLElement => jauge(Math.max(0.04, q.a / q.faut!), 'mal');
   const ligne: Standard['ligne'] = (l) => h('div', `ligne-r${l.mal ? ' mal-r' : ''}`, l.dessin ?? null,
-    h('div', 'texte-r', h('p', '', h('b', '', l.titre), l.sous === undefined ? null : h('span', 'doux', ...dire(l.sous)), l.note ? h('span', 'manque-r', insecables(l.note)) : null), l.jauge ? jauge(...l.jauge) : null), ...(l.boutons ?? []));
+    h('div', 'texte-r', h('p', '', l.titre === undefined ? null : h('b', '', l.titre), ...(l.phrase === undefined ? [] : dire(l.phrase)), l.sous === undefined ? null : h('span', 'doux', ...dire(l.sous)), l.note ? h('span', 'manque-r', insecables(l.note)) : null), l.jauge ? jauge(...l.jauge) : null), ...(l.boutons ?? []));
   return {
     quantite(nom, q) {
       const e = h('span', 'quantite-std', compte(q), manqueDe(q) ? barreRouge(q) : null);
@@ -178,9 +205,27 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     plis, jauge, ligne, bouton: petit, page, rangees,
     colonnes: (gauche, droite) => h('div', 'deux-std', h('div', '', ...gauche), h('div', '', ...droite)),
     section: (titre, lignes) => (lignes.length ? h('section', '', h('h2', '', titre), h('div', 'cadre-r', ...lignes)) : null),
+    demanderOui({ bouton: b, question, sous, empeche, ...enjeu }) {
+      if (!fautDemander(enjeu)) return { bouton: petit(b), question: [] };
+      const la = !b.inactif && plis.choisi(QUESTION) === b.cle;
+      const suite = [direCout(enjeu.cout), sous].filter(Boolean).join('. ');
+      const oui = (): HTMLElement => {
+        const l = ligne({ titre: question, ...(suite && { sous: suite }), boutons: [petit({ texte: 'Oui', cle: `oui/${b.cle}`, inactif: !!empeche, dit: `Oui. ${[question, suite].filter(Boolean).join(' ')}`, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); b.faire(); } })] });
+        l.classList.add('question-std');
+        return l;
+      };
+      return { bouton: petit({ ...b, ouvert: la, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); } }), question: la ? [oui()] : [] };
+    },
+    oublierQuestion(cle) {
+      const la = plis.choisi(QUESTION);
+      if (la === null || la === cle) return false;
+      plis.choisir(QUESTION, la);
+      o.peindre();
+      return true;
+    },
     voir: (cle, quoi, ou) => petit({ texte: 'Voir', cle, dit: `Voir sur la carte : ${quoi}`, clair: true, faire: o.voir(cle, ou) }),
     aFaire: (lignes, dAvance = false) => (lignes.length ? rangees([{ cle: 'a-faire', titre: 'À faire', droite: String(lignes.length), dAvance, dedans: () => lignes }], 'a-faire-r') : null),
-    cases: (groupe, l, classe = '') => h('div', `cases-r ${classe}`.trim(), ...l.flatMap((c) => {
+    cases: (groupe, l, classe = '') => h('div', `cases-std ${classe}`.trim(), ...l.flatMap((c) => {
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
       const q = c.quantite;
       const manque = !!q && manqueDe(q) > 0;
@@ -196,8 +241,9 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const b = bouton(etats, c.detail ? () => { plis.choisir(groupe, c.cle); o.peindre(); } : () => c.faire!(), ...dedans);
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
-      if (c.detail) b.setAttribute('aria-expanded', String(la));
-      return [b, ...(la ? [h('div', 'cadre-r detail-std', ...c.detail!())] : [])];
+      if (c.detail || c.dessous) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length));
+      const dessous = la ? c.detail!() : (c.dessous ?? []);
+      return [b, ...(dessous.length ? [h('div', 'cadre-r detail-std', ...dessous)] : [])];
     })),
   };
 }
