@@ -63,6 +63,12 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     r.tourner(Math.sign(e.deltaY));
   }, { passive: false });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Le menu s'ouvre parfois sous le doigt qui l'appelle : le lever fait un clic sur la ligne apparue là. Ce toucher-là visait la carte, il ne lance rien.
+  let ailleurs = false;
+  let leveA = -Infinity;
+  document.addEventListener('pointerdown', (e) => { ailleurs = !element.contains(e.target as Node); }, true);
+  document.addEventListener('pointerup', () => { leveA = performance.now(); }, true);
+  element.addEventListener('click', (e) => { if (ailleurs && e.detail > 0 && performance.now() - leveA < 400) e.stopPropagation(); }, true);
 
   const faire = (c: Cran): HTMLElement => {
     const nom = h('b', '');

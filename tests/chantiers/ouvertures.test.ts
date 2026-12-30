@@ -6,6 +6,7 @@ import { creerMaisonEnChantier } from '../../src/rendu/chantiers';
 import { REPERE_FENETRE, REPERE_PORTE } from '../../src/rendu/chantiers/maison';
 import type { ObjetScene } from '../../src/rendu/contrat';
 import { envPourHeure } from '../../src/rendu/env';
+import { direAPoser } from '../../src/jeu/interface/fiches';
 
 /** Contexte canvas factice : accepte tout, et note les couleurs dont on remplit. */
 function fauxContexte(px = 24): { ctx: CanvasRenderingContext2D; couleurs: string[] } {
@@ -64,5 +65,26 @@ describe('où seront les portes et les fenêtres d’un chantier', () => {
     const p = plan('chaumiere_double');
     const debout = { ...p, pieces: p.pieces.slice(0, 1), ouvertures: p.ouvertures.filter((o) => o.pieceId === 'salle') };
     expect(compter(creerMaisonEnChantier(p, rien, { debout }), ['sol'])[1]).toBe(p.ouvertures.filter((o) => o.type === 'fenetre' && o.pieceId === 'chambre').length);
+  });
+});
+
+describe('ce qu’il reste à poser, dans le petit menu', () => {
+  const o = (id: string, type: 'porte' | 'fenetre', plus = {}): PlanMaison['ouvertures'][number] => ({ id, type, pieceId: 's', cote: 0, position: 0.5, largeur: 1, ...plus });
+  const dire = (ouvertures: PlanMaison['ouvertures'], portes = 0, fenetres = 0, debout?: PlanMaison['ouvertures']): string =>
+    direAPoser({ ouvertures }, { dessin: { ...rien, portes, fenetres }, ...(debout && { rallonge: { plan: { ouvertures } as PlanMaison, debout: { ouvertures: debout } as PlanMaison } }) }).replace('\u00a0', ' ');
+  const [p, q, f, g] = [o('p', 'porte'), o('q', 'porte'), o('f', 'fenetre'), o('g', 'fenetre')];
+  it('compte, accorde, et se tait quand tout est posé', () => {
+    expect(dire([p, f, g])).toBe('1 porte et 2 fenêtres à poser');
+    expect(dire([p, q, f])).toBe('2 portes et 1 fenêtre à poser');
+    expect(dire([p])).toBe('1 porte à poser');
+    expect(dire([p, f, g], 1, 0)).toBe('2 fenêtres à poser');
+    expect(dire([p, f, g], 1, 0.6)).toBe('1 fenêtre à poser');
+    expect(dire([p, f, g], 1, 1)).toBe('');
+    expect(dire([])).toBe('');
+  });
+  it('ne compte ni un passage sans battant, ni ce qui était là avant d’agrandir', () => {
+    expect(dire([p, o('x', 'porte', { libre: true })])).toBe('1 porte à poser');
+    expect(dire([p, q, f, g], 0, 0, [p, f])).toBe('1 porte et 1 fenêtre à poser');
+    expect(dire([p, { ...f, style: 'vitrail' }], 1, 0, [p, f])).toBe('1 fenêtre à poser');
   });
 });

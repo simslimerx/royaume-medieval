@@ -51,7 +51,7 @@ const deuxPieces: Brut = {
 };
 /** Moments à regarder : l'étape en cours, et la part qui en est faite. */
 const MOMENTS: Readonly<Record<string, readonly [string, number]>> = {
-  trace: ['piquets', 0], fondations: ['fondations', 0.6], murs_debut: ['murs_bas', 0.3], murs_bas: ['murs_bas', 0.9], murs: ['murs', 0.6], murs_finis: ['charpente', 0], charpente: ['charpente', 0.6], toit: ['toit', 0.6], portes: ['portes', 0.2], fenetres: ['fenetres', 0.5],
+  trace: ['piquets', 0], fondations: ['fondations', 0.6], murs_debut: ['murs_bas', 0.3], murs_bas: ['murs_bas', 0.9], murs: ['murs', 0.6], murs_finis: ['charpente', 0], charpente: ['charpente', 0.6], toit: ['toit', 0.6], portes: ['portes', 0.2], fenetres: ['fenetres', 0.5], sols: ['sols', 0.3],
 };
 
 export function maisonsEnChantier(): MaisonsEnChantier {

@@ -3317,10 +3317,13 @@ async function ouvertures(vue) {
   const ECART = 26;
   let moindre = [Infinity, ''];
   await page.addStyleTag({ content: 'body.sans-barres * { visibility: hidden !important; transition: none !important; } body.sans-barres canvas.scene { visibility: visible !important; }' });
-  const regarder = async (nom, etat, heure, jour, ou, demi) => {
+  const montrer = async (etat, heure, jour, ou, demi) => {
     const e = d.etats[etat];
     await lire(([maisons, simulation, h, j]) => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons, simulation: { ...simulation, pas: j * 1440 + Math.round(h * 60) }, horloge: { ...x.horloge, jour: j, heure: h, vitesse: 0 } }); s.version++; }, [e.maisons, e.simulation, heure, jour]);
     await o.autour(d[ou], demi);
+  };
+  const regarder = async (nom, etat, heure, jour, ou, demi) => {
+    await montrer(etat, heure, jour, ou, demi);
     await photo(nom);
     // On lit les couleurs de l'écran : le repère, et le mur ou le sol juste à côté.
     // Sans les barres ni les bulles : un message qui passe cacherait une fenêtre.
@@ -3358,6 +3361,17 @@ async function ouvertures(vue) {
   for (const etat of ['trace', 'murs_finis']) { await regarder(`${etat}-nuit`, etat, 23, 20, 'deux', pres); await regarder(`${etat}-neige`, etat, 13, 46, 'pierre', pres); }
   await regarder('murs_finis-neige-soir', 'murs_finis', 19.8, 46, 'bois', pres);
   await regarder('annexe-soir', 'annexe_murs', 19.8, 20, 'annexe', pres);
+  // Le petit menu dit ce qu'il reste à poser, sous l'étape ; plus rien une fois tout posé.
+  for (const [etat, ou, attendu] of [['murs_finis', 'bois', '1 porte et 3 fenêtres à poser'], ['fenetres', 'bois', '2 fenêtres à poser'], ['sols', 'bois', ''], ['annexe_murs', 'annexe', '1 porte et 1 fenêtre à poser']]) {
+    await montrer(etat, 13, 20, ou, pres);
+    if ((await lire(() => window.jeu.session.outil)) !== 'agir') await o.t.bouton('Agir', '.outils');
+    await o.autour(d[ou], pres);
+    await o.t.derouler(await o.m(d[ou].x, d[ou].y));
+    const menu = (await o.t.crans()).replace(/\s+/g, ' ');
+    verifier(/Étape \d+ sur 10/.test(menu) && (attendu ? menu.includes(attendu) : !/à poser/.test(menu)), `petit menu, ${etat} : « ${attendu} » (${menu})`);
+    await photo(`menu-${etat}`);
+    await o.t.cran('Fermer');
+  }
   await o.contexte.close();
   console.log(`Du tracé au toit, on voit où seront les portes et les fenêtres (${vue} ; plus petit écart de couleur : ${moindre[0].toFixed(0)}, ${moindre[1]}).`);
 }
