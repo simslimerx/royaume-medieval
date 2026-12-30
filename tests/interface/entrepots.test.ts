@@ -3,6 +3,7 @@ import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type Domaine, domaine, engagerA, epandre, garnir, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { batiTout } from '../../src/jeu/banc/ferme';
 import { cranMoins, cranPlus, direTenues, premierCran } from '../../src/jeu/interface/entrepots';
 import { Ecartees } from '../../src/jeu/interface/ecartees';
 import { ficheDe } from '../../src/jeu/interface/fiches';
@@ -10,7 +11,7 @@ import { lireFile, oublierOrdre } from '../../src/jeu/interface/file';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import { peupler } from '../../src/jeu/interface/morceaux';
-import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
+import { brancherCarte, nouvellePartieCarte, poserExterieur } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { CHARIOT } from '../../src/simulation/donnees/attelage';
 import { type FauxElement, faussePage } from './faux-dom';
@@ -235,6 +236,36 @@ describe('la page', () => {
     p.deplier('lieu-ordre');
     p.toucher('priorite/2');
     expect(p.etat().simulation!.entrepots![0]!.priorite).toBeUndefined();
+  });
+  it('ce que le joueur doit régler se lit tout de suite ; ce qui viendra tout seul reste replié', () => {
+    const vide = ouvrir(ok(S.reglerEntrepot(depart(), HALLE(), 'bois', 40)), HALLE());
+    const phrase = S.lireEntrepot(vide.etat(), HALLE())!.lignes[0]!;
+    expect([phrase.enRoute, phrase.attente]).toEqual([undefined, undefined]);
+    expect(vide.texte()).toContain(phrase.phrase!.split(' : ')[0]!);
+    const occupe = ok(S.reglerEntrepot(engagerA(epandre(depart(), 'bois', 12, { x: D.o.x + 24, y: D.o.y + 20 }), 'transporteur', { x: D.o.x + 22, y: D.o.y + 18 }), HALLE(), 'bois', 40));
+    expect(ouvrir(occupe, HALLE()).texte()).not.toContain('Colin');
+  });
+  it('un rangement à cases, par ressource : donner, rendre, et la ligne dit ce qui n’est pas encore vide', () => {
+    const aire = batiTout(ok(poserExterieur(depart(), { type: 'aire_depot', point: { x: D.o.x + 30, y: D.o.y + 12 } }) as S.ResultatTache));
+    const id = aire.exterieurs.at(-1)!.id;
+    const p = ouvrir(garnir(vider(aire), id, 'bois', 72), `objet/${id}`);
+    expect(p.texte()).toContain('10 cases, 8 libresBois72 sur 80−2+Donner une case8 libres');
+    // Remplies toutes seules : il n'y a rien à reprendre.
+    expect(p.bouton('moins/cases/0/bois').disabled).toBe(true);
+    p.toucher('plus/cases/0/bois');
+    expect(p.texte()).toContain('Bois72 sur 120−3+');
+    p.toucher('moins/cases/0/bois');
+    expect(p.texte()).toContain('Bois72 sur 80−2+');
+    p.toucher('moins/cases/0/bois');
+    expect(p.dit()).toBe('Une case sera libre quand elle sera vide.');
+    expect(p.texte()).toContain('Bois72 sur 80Une case sera libre quand elle sera vide−2+');
+    p.deplier('lieu-case/0');
+    p.toucher('donner/0/pierre');
+    expect(p.texte()).toContain('10 cases, 7 libres');
+    // Reprise, elle n'attend plus.
+    p.toucher('plus/cases/0/bois');
+    expect(p.texte()).not.toContain('Une case sera libre');
+    expect(S.stocks(p.etat()).find((x) => x.objetId === id)!.contenu).toEqual({ bois: 72 });
   });
   it('un lieu disparu ramène à la page', () => {
     const p = ouvrir(depart(), 'maison/inconnue');
