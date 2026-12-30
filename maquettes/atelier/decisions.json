@@ -460,12 +460,17 @@
   "Le mode Construire": {
    "A": "Avant",
    "F": "Choisi"
+  },
+  "Carte d’une famille": {
+   "A": "Avant",
+   "B": "En cases",
+   "C": "Repliée"
   }
  },
  "ouverture": {
-  "ou": "construire_neuf",
-  "menu": "Le mode Construire",
-  "droite": "F"
+  "ou": "famille",
+  "menu": "Carte d’une famille",
+  "droite": "B"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -502,6 +507,13 @@
   "Le mode Construire": "F"
  },
  "prefere": {},
- "attente": [],
+ "attente": [
+  {
+   "menu": "La carte d’une famille",
+   "lignes": [
+    "Deux versions à comparer : « En cases » et « Repliée »."
+   ]
+  }
+ ],
  "questions": []
 }

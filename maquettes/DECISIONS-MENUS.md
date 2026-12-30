@@ -593,7 +593,7 @@ Approuvé par le créateur (« J'approuve Construire »). **Remplace les onglets
 
 ## En discussion (ne rien appliquer)
 
-Rien pour l'instant.
+**La carte d'une famille** (quand on la touche sur la carte) : deux versions montrées au créateur, « En cases » et « Repliée ». Rien de choisi.
 
 ## Réponses à la session principale
 

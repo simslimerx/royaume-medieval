@@ -2187,6 +2187,32 @@ window.VARIANTES['Le mode Construire'] = {
   F(jeu, o) { modeK(jeu, o, (E) => catalogueK(E)); },
 };
 
+// ───── La carte d'une famille, quand on la touche sur la carte ─────
+/** Lit la carte du jeu : ce qu'elle dit, et ce qu'elle demande. */
+const lireFam = (jeu) => {
+  const c = jeu.querySelector('.carte-famille'); if (!c) return null;
+  const l = [...c.querySelectorAll('.ligne-famille')].map((x) => ({ i: x.firstElementChild, t: propre(x.querySelector('span')), v: propre(x.querySelector('b')) })), de = (r) => l.find((x) => r.test(x.t)) || {}, mot = propre(c.querySelector('.mot-famille')), m = /voudraient (\S+) pendant (\d+) jours, et te donneraient (\d+) pièces/.exec(mot);
+  return { c, nom: propre(c.querySelector('.tete-crans b')), portrait: l[0].i, dit: `${l[0].t.split(', ')[0]}, ${l[0].v}`, fortune: majuscule(l[0].t.split(', ')[1] || 'bourse'), coeur: de(/^Bonheur/), part: c.querySelector('.jauge-recolte i').style.width, cause: l[2].t, bourse: de(/bourse/), vivres: de(/vivres/), terre: de(/^Terre/), loyer: de(/^Loyer/), haut: [...c.querySelectorAll('.tete-crans button')], veut: m && { qui: m[1], jours: m[2], prix: m[3] } };
+};
+const F_K = { Donner: 'M5 12h14v8H5zM3.500 8h17v4h-17zM12 8v12M12 8c-4 0-5-4-2.500-4S12 8 12 8c0-4 5-4 2.500-4S16 8 12 8', Suivre: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', Toit: 'M2.500 14L12 5l9.500 9M6 11v8h12v-8', Nommer: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3' };
+const carteFam = (jeu, replie) => {
+  const A = lireFam(jeu); if (!A) return; const { c } = A, h = faire('<div class="tete-fam"><p><b></b><span></span></p></div>'); A.portrait.classList.add('portrait'); h.prepend(A.portrait); h.querySelector('b').textContent = A.nom; h.querySelector('span').textContent = A.dit; h.append(...A.haut);
+  const joie = faire('<div class="joie-f"><p><b></b><span></span></p><span class="jauge-recolte"><i></i></span></div>'); joie.prepend(A.coeur.i); joie.querySelector('b').textContent = A.coeur.v; joie.querySelector('p span').textContent = A.cause; joie.querySelector('i').style.width = A.part;
+  const cases = faire('<div class="cases-f"></div>'); for (const [x, v, n] of [[A.bourse, A.bourse.v.replace(/ pièces?/, ''), A.fortune], [A.vivres, A.vivres.v.replace(/ jours?/, ' j'), 'Vivres'], [A.terre, (/\d+ m²/.exec(A.terre.t) || [''])[0], /louée/.test(A.terre.t) ? 'Louée' : 'À eux'], [A.loyer, A.loyer.v.replace(/ pièces?/, ''), 'Loyer/an']]) { const b = faire('<div class="case-f"><b></b><em></em></div>'); b.prepend(x.i); b.querySelector('b').textContent = v; b.querySelector('em').textContent = n; cases.append(b); }
+  const pied = faire('<div class="gestes-p"></div>'), geste = (n, dit) => { const b = gesteF('<button type="button" class="geste-p"><span></span></button>', () => {}, dit); b.prepend(faire(trace(F_K[n]))); b.lastChild.textContent = n; return b; };
+  const calme = () => { veut?.remove(); pied.hidden = false; };
+  let veut = null; if (A.veut) { veut = faire('<div class="veut-f"><p><b></b><span></span></p><div></div></div>'); veut.querySelector('b').textContent = `Ils veulent ${A.veut.qui} ${A.veut.jours} jours`; veut.querySelector('span').textContent = `Contre ${A.veut.prix} pièces`; veut.lastChild.append(gesteF('<button type="button">Refuser</button>', calme, 'C’est refusé.'), gesteF('<button type="button" class="oui-f">Accepter</button>', calme, `${A.veut.qui} ira les aider ${A.veut.jours} jours.`)); pied.hidden = true; }
+  pied.append(geste('Donner', 'Dans le jeu : des vivres, pour quelques jours.'), geste('Suivre', 'Dans le jeu : la carte les suit.'), geste('Toit', 'Dans le jeu : on voit dedans.'), geste('Nommer', 'Dans le jeu : tu changes leur nom.'));
+  let suite = cases; if (replie) { suite = faire('<div class="repli-f"></div>'); cases.hidden = true; const b = gesteF(`<button type="button" aria-expanded="false"><span>Leur vie</span>${trace('M6 9l6 6 6-6')}</button>`, () => { cases.hidden = !cases.hidden; b.setAttribute('aria-expanded', String(!cases.hidden)); }); suite.append(b, cases); }
+  c.className = 'carte-famille famille-m'; c.replaceChildren(h, ...[veut, joie, suite, pied].filter(Boolean));
+};
+window.VARIANTES['Carte d’une famille'] = {
+  /** Tout se voit : la demande en haut, le bonheur, puis quatre cases. */
+  B(jeu) { carteFam(jeu); },
+  /** Le plus court : la demande et le bonheur ; le reste se déplie. */
+  C(jeu) { carteFam(jeu, true); },
+};
+
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────
 /** Montre la page telle qu'elle est choisie, puis ce que la question y change ; l'endroit est entouré. */
 const questionM = (id, a, b) => { const faireQ = (f) => (jeu, o) => { const N = o.D.ecrans[o.k], c = choixVariantes[N.base]; window.VARIANTES[N.base]?.[c]?.(jeu, o); const q = f(jeu, o); for (const x of [].concat(q || []).filter(Boolean)) x.classList.add('ici-q'); }; window.VARIANTES['Question · ' + id] = { A: faireQ(a), B: faireQ(b) }; };
