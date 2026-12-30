@@ -26,7 +26,8 @@
     "« Toi » : sa propre section, toujours ouverte.",
     "« Le reste » : Travaux en cours (ouvert) et Lettres (repliées).",
     "Enlevés de cette page : les quatre cases du haut, Réserves, Habitants, Logements et « Justice ».",
-    "« On t’attend » : six lignes, puis « Et 9 autres ». « Ramasser » suit la saison."
+    "« On t’attend » : six lignes, puis « Et 9 autres ». « Ramasser » suit la saison.",
+    "« À faire » : une ligne par sorte quand il y en a plusieurs, « 14 personnes ont faim »."
    ]
   },
   {
@@ -70,7 +71,8 @@
     "Les ressources en petites cases : en toucher une dit où elle est.",
     "« Où et combien », replié : Rangements, et Quantités à garder.",
     "Ce qui se gâte bientôt est dans « À faire ». « Il en manque 12 » reste, en rouge, dans la case.",
-    "« Mine et pierres », repliée, seulement si tu as une mine. Toucher une case pâle dit d’où cela vient."
+    "« Mine et pierres », repliée, seulement si tu as une mine. Toucher une case pâle dit d’où cela vient.",
+    "Ce qui se gâte est dans « À faire » s’il reste 12 jours ou moins."
    ]
   },
   {
@@ -207,7 +209,7 @@
    "lignes": [
     "Une recherche en haut, puis dix sujets à déplier ; dedans, une rangée par geste.",
     "Sur ordinateur, un sujet de plus : « Clavier et souris ».",
-    "De nouvelles images pour les gestes, dans le style du jeu : c’est la conversation principale qui les dessine."
+    "De nouvelles images pour les gestes, dans le style du jeu : le genre « La vraie carte »."
    ]
   },
   {
@@ -230,6 +232,25 @@
    "lignes": [
     "Le cadeau d’abord, puis « Lire la lettre » à déplier.",
     "« Plus tard » et le bouton rouge côte à côte."
+   ]
+  },
+  {
+   "menu": "Royaume, Domaine, un rangement à cases",
+   "lignes": [
+    "Une ligne par ressource, avec combien de cases elle a, − et +.",
+    "« Donner une case » se déplie pour choisir une autre ressource."
+   ]
+  },
+  {
+   "menu": "Le Menu de l’Atelier",
+   "lignes": [
+    "Les mêmes lignes que le Menu, avec l’heure et la vitesse en haut."
+   ]
+  },
+  {
+   "menu": "Les dessins de l’Aide",
+   "lignes": [
+    "La vraie carte : des morceaux du jeu, avec une main qui montre le geste."
    ]
   }
  ],
@@ -337,24 +358,21 @@
   },
   "Royaume · Rangement à cases": {
    "A": "Avant",
-   "B": "Par ressource",
-   "C": "Grille"
+   "B": "Choisi"
   },
   "Menu · Atelier": {
    "A": "Avant",
-   "B": "Lignes"
+   "B": "Choisi"
   },
   "Aide · Dessins": {
    "A": "Avant",
-   "B": "En couleurs",
-   "D": "La vraie carte",
-   "C": "À l’encre"
+   "D": "Choisi"
   }
  },
  "ouverture": {
   "ou": "aide_dessins",
   "menu": "Aide · Dessins",
-  "droite": "B"
+  "droite": "D"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -380,12 +398,11 @@
   "Menu · Sauvegarder": "B",
   "Le temps qu’il fait": "B",
   "Royaume · Quantités à garder": "B",
-  "Lettre": "C"
- },
- "prefere": {
+  "Lettre": "C",
   "Royaume · Rangement à cases": "B",
   "Menu · Atelier": "B",
-  "Aide · Dessins": "B"
+  "Aide · Dessins": "D"
  },
+ "prefere": {},
  "attente": []
 }

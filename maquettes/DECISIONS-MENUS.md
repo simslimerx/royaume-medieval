@@ -371,7 +371,15 @@ Version « lignes ». La feuille du bas (à droite en paysage et sur ordinateur)
    - « Je travaille plus vite » : Normal, ×5, ×10, ×20 ; « Mes ouvriers aussi » paraît seulement si c'est plus vite que Normal.
    - « Sans faim, ni froid, ni sommeil » : « Mon personnage », « Mes gens et mes bêtes ». En dernier, **Tout remplir** et **Éteindre**.
 5. **Fermer** : la croix, toucher la carte, ou retoucher **Menu** ramène à la carte. Toucher la carte ou retoucher Menu met en mode **Agir**, comme pour les boutons de Royaume.
-6. Le Menu ouvert hors d'un pays (« Mes pays », « Catalogue », « Nouveau terrain ») n'a pas été montré au créateur : le laisser comme il est, et lui demander s'il faut le changer.
+6. Le Menu ouvert hors d'un pays est celui de l'Atelier : voir juste après.
+
+### Le Menu de l'Atelier (30 décembre)
+
+Là où l'on dessine sans pays (`surLaCarte` faux). Les mêmes lignes que le Menu, sans date, sans pluie et neige, sans triche.
+
+1. **« Le temps »** : « Heure du jour », l'heure en gras et la barre à glisser ; « Vitesse » / « En pause pendant que tu construis », avec Pause, ×1, ×2, ×3, ×5, ×10. La petite phrase ne paraît que pendant la construction.
+2. **« Ta partie »** : « Catalogue » / « Tout ce que tu peux poser » / **Ouvrir** ; « Nouveau terrain » / « Vide celui-ci, tes plans restent » / **Vider** (la question du jeu, « Nouveau terrain ? », reste) ; « Mes pays » / « Ton terrain t’attendra » / **Ouvrir** ; « Sauvegarder » / **Copier** ; « Aide » / **Ouvrir**.
+3. **« À l’écran »** : « Apparence », puis « Les toits » / **Ouvrir** ou **Fermer**.
 
 ### Le Menu, fenêtre « Sauvegarder » (30 décembre)
 
@@ -401,7 +409,11 @@ Version « par sujet ». Le titre est « Aide » (au lieu de « Les gestes » et
    - **Argent et rang** (8) : Ta caravane ; L’argent au village ; Les impôts ; Emprunter ; Prêter aux familles ; Tes couleurs ; Estime et réputation ; Vendre et acheter.
    Un geste ajouté plus tard va dans le sujet le plus proche.
 4. **Sur ordinateur**, un onzième sujet, « Clavier et souris », avec les sections d'aujourd'hui, une rangée chacune.
-5. **De nouvelles images** (demandé par le créateur) : refaire les dessins des gestes. Il n'a pas dit lesquels ni comment ; en montrer quelques-uns avant de faire les 78. Dessinés par code, dans le style du jeu (encre, parchemin, bruns), sans image venue d'ailleurs, lisibles à 92 pixels de large, de jour comme de nuit. La maquette montre encore les anciens.
+5. **De nouvelles images** (demandé par le créateur), genre **« la vraie carte »** : chaque geste montre un morceau du vrai jeu, vu de haut, tel que le jeu le dessine (maisons, clôtures, arbres, champs), avec par-dessus ce qu'il faut faire.
+   - Le morceau est dessiné par le moteur du jeu, sur une petite scène préparée pour ce geste ; aucune image venue d'ailleurs. Choisir une scène claire et simple : une seule chose au milieu, pas de bulle « ! », pas de monde autour. L'éclaircir un peu (environ 30 % dans la maquette), sinon elle est trop sombre en petit.
+   - Par-dessus, toujours les mêmes signes : une main blanche au trait d'encre, un rond clair au bout du doigt, un trait blanc pour ce que l'on trace, pointillé pour ce qui reste à tracer, un point rouge pour chaque coin touché, un petit panneau de parchemin pour un menu qui s'ouvre.
+   - 100 sur 70, lisible à 92 pixels de large, coins ronds et bord d'encre ; un peu assombri en apparence sombre.
+   - La maquette en montre quatre (« Les dessins de l'Aide ») : Tracer des murs, Élever des poules (dans le jeu, y mettre de vraies poules), Agir : tenir le doigt, Cultiver un champ. En montrer une dizaine au créateur avant de faire les 78.
 6. Écrire les nouveaux noms dans les textes (Domaine, Mes gens, Voisins, Niveaux, Réputation).
 
 ### La carte, « Le temps qu'il fait » (30 décembre)
@@ -436,9 +448,22 @@ L'écran d'un lieu (`entrepots.ts`, `ecran`), ouvert par **Régler** dans Réser
    - Rien de réglé : « Rien de réglé. Choisis ce que tu veux toujours avoir ici. », puis « Ajouter ».
 4. **Deux boutons côte à côte** : **Remplir maintenant**, en rouge, seulement s'il manque quelque chose ; **Garder ce qu’il y a**, clair (le « Garder ce qu’il y a aujourd’hui » du jeu).
 5. **Un cadre de rangées repliées** : « Remplir ce lieu », avec le choix à droite (« Normal »), et dedans En dernier, Normal, En premier ; « Comment ça marche », l'explication du jeu en trois phrases courtes.
-6. Les rangements à cases (« Quoi dans chaque case ? ») n'ont pas été montrés au créateur : garder leur section comme elle est, entre la place et « À garder ».
+6. Les rangements à cases ont une section de plus, entre la place et « À garder » : voir « un rangement à cases », juste après.
 
 La maquette montre un grenier où il manque du blé (exemple).
+
+### Royaume, Domaine, un rangement à cases (30 décembre)
+
+Version « par ressource ». Pour les lieux qui ont des cases (aire de dépôt, dépôts, casiers). Remplace « Quoi dans chaque case ? » et sa longue explication ; le reste de la page est celui de « régler les quantités à garder ».
+
+1. **Le titre** : « 10 cases, 3 libres ».
+2. **Une rangée de petites cases** (dix par ligne), à regarder seulement : l'image de ce qu'il y a, un fond vert qui monte selon ce qu'elle contient ; une case libre est en pointillés.
+3. **Une ligne par ressource** : image, nom, « 72 sur 80 » (tout ce que ses cases contiennent, sur ce qu'elles peuvent garder), et le compteur − 2 + qui dit **combien de cases** elle a.
+   - **+** lui donne une case libre (`reglerCase`) ; gris s'il n'y en a plus.
+   - **−** lui en retire une, la moins pleine d'abord. Si elle n'est pas vide, la bulle le dit : « Tes gens vont vider cette case. » (selon ce que le jeu fait déjà).
+   - Une case libre qui s'est remplie toute seule compte comme une case de cette ressource.
+4. **« Donner une case »**, une rangée repliée, « 3 libres » : un bouton par ressource, image et nom ; en toucher une lui donne une case libre.
+5. Un lieu avec plusieurs rangements à cases : une section chacun, avec son nom (« Aire de dépôt 1 : 10 cases, 3 libres »). Pas montré au créateur.
 
 ### Royaume, Aujourd'hui, lire une lettre (30 décembre)
 
@@ -452,9 +477,7 @@ Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus court
 
 ## En discussion (ne rien appliquer)
 
-- **Les dessins de l'Aide** : trois genres à comparer, « En couleurs », « La vraie carte », « À l'encre ».
-- **Un rangement à cases** (aire de dépôt, dépôts, casiers) : « Par ressource » ou « Grille ».
-- **Le Menu de l'Atelier** (hors d'un pays) : en lignes, comme le Menu.
+Rien pour le moment.
 
 ## Réponses à la session principale
 
@@ -495,6 +518,18 @@ Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus court
 
 - **C2bis, l'épieu d'acier** : écrire « Dès le niveau 14 », ce que le jeu fait déjà. La règle ne change pas.
 - **M6, un couple qui partage un grand lit** : il est logé. Reprendre le compte du jeu qui sait qui dort où (un couple = un grand lit), pour « sans lit », le point rouge et le titre « Maisons : 8 lits pour 9 ».
+
+### 30 décembre, troisième série
+
+**Aujourd'hui**
+- **A4, « À faire » trop long** : **une ligne par sorte**, « 14 personnes ont faim », et non six lignes puis le reste. S'il n'y en a qu'une, son nom, comme maintenant (« Colin a faim »). Le bouton d'une ligne qui en regroupe plusieurs n'a pas été demandé : garder celui de la sorte s'il vaut pour tous, sinon **Voir** vers la page où elles sont.
+- **A5, « Pour tes chantiers, il manque… »** : **Voir**, qui ouvre Réserves.
+
+**Réserves**
+- **R5, ce qui se gâte** : dans « À faire » seulement s'il reste 12 jours ou moins.
+- **R6, pas encore le bon rangement** : le bouton dit **Poser** et ouvre Construire au bon endroit ; sinon **Ranger**.
+- **R7, « Plein : coffre »** : **Poser** ouvre toujours les abris, comme c'est écrit. Rien à changer.
+- **R8, l'ordre de « Rangements »** : par bâtiment, comme maintenant.
 
 ## Demandé d'avance
 
