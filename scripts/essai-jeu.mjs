@@ -5861,7 +5861,7 @@ async function tournerLesPages(o) {
   });
   await toucher(bas);
   const b = await bulle();
-  verifier(b.lignes.map((x) => x[0]).join() === 'Réserves,Outils,Bêtes,Chasse,Maisons' && b.lignes.every((x) => x[1] >= 44) && b.large >= 136, `la bulle de Domaine (${JSON.stringify(b)})`);
+  verifier(b.lignes.map((x) => x[0]).join() === 'Réserves,Outils,Bêtes,Chasse,Maisons,Lieux' && b.lignes.every((x) => x[1] >= 44) && b.large >= 136, `la bulle de Domaine (${JSON.stringify(b)})`);
   verifier(b.gauche >= 0 && b.droite <= l && b.haut >= 0 && b.bas <= h, 'la bulle tient dans l’écran');
   verifier(l < h ? b.bas <= b.z.haut && Math.abs(b.p.x - b.z.x) < 2 : b.droite <= b.z.gauche && Math.abs(b.p.y - b.z.y) < 2, `elle est contre son bouton, sa pointe vers lui (${JSON.stringify(b)})`);
   await o.photo('bulle');
