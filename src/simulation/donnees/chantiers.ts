@@ -92,6 +92,8 @@ export const OUTILS = {
 
 /** Un paysan scie ses planches lui-même, lentement et avec de la perte (décision du créateur) : trois planches là où la scierie en tire quatre, et sa main est moins sûre (`SANS_METIER`). */
 export const SCIAGE = { bois: 2, planches: 4, sansMetier: 3, heures: 2, /** Planches en un seul ordre. */ plusGrand: 999 };
+/** Le chevalet que l'on pose : on y scie s'il est à cette distance des bûches (m) ; où l'on se tient devant, et où tombent les planches, à son bout. */
+export const CHEVALET = { type: 'chevalet_sciage', portee: 40, devant: 0.45, bout: 1.7 };
 /** Un ouvrage simple se cheville : une demi-bûche à la place d'un clou, que personne ne sait encore forger. */
 export const CHEVILLES = 0.5;
 /** Pour chaque poste d'une maison, le modèle que l'on peut toujours faire seul, et comment le dire. */

@@ -543,6 +543,20 @@ export const MOBILIER = {
     capacite: { quantite: 12, ressources: ['ble', 'fourrage', 'paille'] },
     notice: 'On y verse le grain et le foin, même de loin : les bêtes de l’enclos s’y servent d’abord.',
   },
+  // ---------------------------------------------------------------- Scier des planches (`src/simulation/travaux.ts`)
+  chevalet_sciage: {
+    nom: 'Chevalet de sciage',
+    categorie: 'mobilier',
+    niveau: 1,
+    mode: 'pose',
+    rayon: 1,
+    l: 2,
+    h: 0.8,
+    hauteur: 0.65,
+    seul: true,
+    modeles: [{ nom: 'Vide' }, { nom: 'Avec une pièce de bois' }],
+    notice: 'On y scie ses planches, au lieu de s’installer n’importe où. Pose-le près de tes bûches, à moins de 40 m.',
+  },
   // ---------------------------------------------------------------- Le tanneur (`src/simulation/fours.ts`)
   cuve_tanneur: {
     nom: 'Cuve de tanneur',

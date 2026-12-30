@@ -237,13 +237,18 @@ export function creerEchafaudage(l: number, graine: number, haut = 1.6): ObjetSc
 }
 
 /** Tréteau de sciage avec sa pièce de bois et ses copeaux : on taille la charpente au pied du mur. */
-export function creerEtabli(graine: number): ObjetScene[] {
+export function creerEtabli(graine: number, vide = false): ObjetScene[] {
   const pied = rectangle(0, 0, 1.9, 0.3);
   return [objet('exterieurBas', (ctx) => {
-    copeaux(ctx, 0, 0.1, 0.85, 46, graine);
+    copeaux(ctx, 0, 0.1, 0.85, vide ? 14 : 46, graine);
     for (const x of [-0.55, 0.55]) {
       for (const s of [-1, 1]) perche(ctx, v([x - 0.13 * s, -0.36], [x + 0.13 * s, 0.36]), 0.055, '#8f6a40');
       ligature(ctx, x, 0, 0.05);
+    }
+    if (vide) {
+      // Une perche tient les deux croix.
+      perche(ctx, v([-0.55, 0], [0.55, 0]), 0.05, '#8f6a40');
+      return;
     }
     ombreContact(ctx, pied, 0.06, 0.45);
     latte(ctx, 0.05, 0, 2, 0.2, BOIS_NEUF, { graine, ep: 0.034, relief: 1, angle: 0.02 });
@@ -251,7 +256,7 @@ export function creerEtabli(graine: number): ObjetScene[] {
     ctx.save();
     voilePeint(ctx, pied, { graine, force: 0.12, taille: 1 });
     ctx.restore();
-  }, { emprise: 1.2, graine, ombre: (ctx, env) => ombreVolume(ctx, pied, 0.65, env) })];
+  }, { emprise: 1.2, graine, ombre: (ctx, env) => { for (const p of vide ? [-0.55, 0.55].map((x) => rectangle(x, 0, 0.3, 0.72)) : [pied]) ombreVolume(ctx, p, 0.65, env); } })];
 }
 
 export interface OptionsMenuiseries {

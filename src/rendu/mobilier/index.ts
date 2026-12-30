@@ -4,6 +4,7 @@ import type { ObjetScene, Vec } from '../contrat';
 import { boite } from '../formes';
 import { type EtatFeu, huitieme } from '../meubles/outils';
 import { varierDe } from '../palette';
+import { creerEtabli } from '../chantiers/materiaux';
 import { creerMeuleAffuter } from '../outils';
 import { placer } from '../volume';
 import { abreuvoir, fontaine, puits } from './eau';
@@ -72,6 +73,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   bucher,
   meule_foin: meuleFoin,
   poulailler,
+  chevalet_sciage: ({ graine, modele }) => creerEtabli(graine, modele === 0),
   cuve_tanneur: cuveTanneur,
   four_banal: fourBanal,
   four_potier: fourPotier,

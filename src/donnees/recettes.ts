@@ -539,6 +539,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   meule_affuter: { par: 'objet', ...RECETTES_OBJETS.meule_affuter! },
   babillard: { par: 'objet', ...RECETTES_OBJETS.babillard! },
   fumoir: { par: 'objet', materiaux: { planches: 14, pierre: 8, clous: 2, fer: 1 }, jours: 2.5, metier: 'charpentier' },
+  chevalet_sciage: { par: 'objet', materiaux: { bois: 4 }, jours: 0.5, metier: 'paysan' },
   hutte_branches: { par: 'objet', ...ABRIS.hutte_branches!.recette },
   bucher: { par: 'objet', materiaux: { bois: 10, paille: 3 }, jours: 1.5, metier: 'charpentier' },
   meule_foin: { par: 'objet', materiaux: { bois: 3, paille: 4 }, jours: 0.75, metier: 'paysan' },

@@ -28,6 +28,7 @@ import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
 import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
+import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -607,6 +608,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     const champ = champs(etat).find((p) => p.exterieurId === x.id);
     if (champ) return ficheChamp(etat, champ);
     if (x.type === BABILLARD.type) return ficheBabillard(etat, x.id);
+    if (x.type === CHEVALET.type && etat.simulation && !etat.simulation.seulement) return ficheScier(etat, x.id);
     if (x.type === PIERRE && MA_FAMILLE_BRANCHEE) return fichePierre(etat, x.id);
     const basse = ficheBasseCour(etat, x, touche);
     if (basse) return basse;

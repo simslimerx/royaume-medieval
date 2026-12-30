@@ -806,6 +806,8 @@ function travailler(m: Monde, p: Personne): Personne {
   }
   if (r.ou === 'impossible' && !surPlace) return renoncer(m, p, t.cle, r.motif);
   if (r.ou === 'route' && !surPlace) return { ...r.p, activite: { ...a, etape: 'aller' } };
+  // Arrivé à la case d'à côté, un dernier pas : la bûche est sur le chevalet, pas dans l'herbe.
+  if (t.chevalet && loin > 0.1) return { ...r.p, chemin: [{ x: t.x, y: t.y }], activite: { ...a, etape: 'aller' } };
   // Le temps de se placer là-haut, l'ouvrage n'avance pas ; à l'échelle, si : il monte ses pièces.
   if (la?.place?.haut && la.role !== 'passeur' && echellePrise(m, r.p, la)) return { ...r.p, activite: { ...a, etape: 'aller' } };
   if (la?.place?.haut && la.role !== 'passeur' && !enPlace(r.p.perche) && !(r.p.perche?.vers && r.p.perche.t < 1)) return { ...enHauteur(m, r.p, la, true), activite: { ...a, etape: 'faire' } };

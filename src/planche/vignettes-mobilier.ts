@@ -158,6 +158,7 @@ export const vignettes: Vignette[] = [
   { titre: 'Petite serre : 3 modèles', largeurM: 11, hauteurM: 3.5, echelle: 1.4, construire: () => rangee('petite_serre', 3, 3.7, 1.5, 1.8, 3, [0, 0.05, -0.05]) },
   { titre: 'Grande serre : 3 modèles', largeurM: 14, hauteurM: 9.6, echelle: 1.1, construire: () => [...creerMobilier('grande_serre', 3.4, 2.1, 0, { graine: 3, modele: 0 }), ...creerMobilier('grande_serre', 10.4, 2.1, 0, { graine: 9, modele: 1 }), ...creerMobilier('grande_serre', 7, 6.9, 0, { graine: 14, modele: 2 })] },
   { titre: 'Bûcher : 3 modèles', largeurM: 8.4, hauteurM: 2.1, echelle: 1.6, construire: () => rangee('bucher', 3, 2.75, 0.85, 1.4, 3, [0, 0.05, -0.05]) },
+  { titre: 'Chevalet de sciage : 2 modèles', largeurM: 5.6, hauteurM: 1.8, echelle: 1.5, construire: () => rangee('chevalet_sciage', 2, 2.7, 0.9, 1.4) },
   { titre: 'Meule de foin : 3 modèles', largeurM: 7.8, hauteurM: 3.2, echelle: 1.5, construire: () => rangee('meule_foin', 3, 2.55, 1.2, 1.3) },
   { titre: 'Pierres, sable et argile', largeurM: 12.4, hauteurM: 2, echelle: 1.45, construire: () => [...rangee('tas_pierres', 3, 2.05, 0.85, 1), ...rangee('tas_sable', 3, 2.05, 0.85, 7.25)] },
   { titre: 'Grenier sur pilotis : 3 modèles', largeurM: 9.6, hauteurM: 4.2, echelle: 1.5, construire: () => rangee('grenier_pilotis', 3, 3.2, 1.6, 1.6, 3, [0, 0.05, -0.05]) },

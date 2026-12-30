@@ -27,6 +27,8 @@ export interface OptionsPersonne {
   objetPorte?: Objet | null;
   /** Outre pendue au côté droit : ce qu'elle contient, 0 (plate) à 1. Absente : il n'en a pas. S'ajoute au reste ; cachée quand la pose ne garde rien, et dans `boire_outre`, où elle est en main. */
   outre?: number;
+  /** Il scie à un chevalet posé : la bûche seule se peint, sans les tréteaux de fortune. */
+  auChevalet?: boolean;
   lumiere?: 'lanterne' | 'torche';
   /** 0 à 1 : la nuit allume la lanterne. L'assombrissement lui-même vient de l'ambiance du moteur (`Env.ambiance`). */
   nuit?: number;
@@ -76,6 +78,7 @@ interface Scene {
   /** Même dosage pour les accessoires du geste (écuelle, louche…). */
   fondu: number;
   seul: boolean;
+  auChevalet: boolean;
   qualite: QualiteOutil | null;
   outil: Objet | null;
   pose: Pose;
@@ -146,7 +149,7 @@ function preparer(ctx: Ctx, p: Personne, o0: OptionsPersonne): Scene {
   const hiver = !!o.hiver && tenue !== 'laver' && tenue !== 'dormir_lit';
   const nu = SANS_COIFFE.has(tenue) || !!o.teteNue;
   return {
-    b: pinceau(ctx), a, s, objets, presence, fondu, seul: !o.sansAccessoire, qualite: o.qualiteOutil ?? null, outil, pose: tenue, t: POSES[tenue].unique ? phaseT : phaseT - Math.floor(phaseT), nuit: o.nuit ?? 0, hiver,
+    b: pinceau(ctx), a, s, objets, presence, fondu, seul: !o.sansAccessoire, auChevalet: !!o.auChevalet, qualite: o.qualiteOutil ?? null, outil, pose: tenue, t: POSES[tenue].unique ? phaseT : phaseT - Math.floor(phaseT), nuit: o.nuit ?? 0, hiver,
     coiffe: nu ? (tenue === 'dormir' && a.coiffe === 'capuchon' ? 'capuchon' : 'aucune') : hiver ? a.coiffeHiver : a.coiffe,
     main: hiver ? M.cuir : a.peau,
     haut: tenue === 'laver' || tenue === 'dormir_lit' ? M.lin : hiver ? a.manteau : a.haut,
@@ -718,7 +721,7 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
       dans(b, 0.36, 0, 0, () => OBJETS.marmite.dessin(b, 0, 0, 0), 0.95);
     } else if (pose === 'scier') {
       // Une bûche sur deux tréteaux.
-      for (const y of [-0.24, 0.24]) tige(b, [[0.33, y], [0.56, y]], 0.036, M.manche);
+      if (!c.auChevalet) for (const y of [-0.24, 0.24]) tige(b, [[0.33, y], [0.56, y]], 0.036, M.manche);
       tige(b, [[0.45, -0.36], [0.45, 0.36]], 0.13, M.ecorce);
       for (const y of [-0.4, 0.4]) piece(b, rond(0.45, y, 0.066, 0.03), M.aubier, 0.3, b.ep * 0.8);
     } else if (pose === 'traire') {
