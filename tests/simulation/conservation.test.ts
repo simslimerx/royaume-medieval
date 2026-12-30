@@ -237,7 +237,7 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(bilan(e, 'fabrique', 'livres')).toBeGreaterThan(0);
   });
 
-  it.each([1, 2, 3])('les bijoux : métal et pierres à l’établi, de l’anneau d’argent au diamant (graine %i)', (graine) => {
+  it.each([1, 2, 3])('les bijoux : métal et pierres à l’établi, de l’anneau de cuivre au diadème (graine %i)', (graine) => {
     const a = creerAlea(900 + graine);
     let e = donner(base(a.entier(20, 180)), 'outils', 6, p(10, 13));
     for (const [i, type] of (['etabli_orfevre', 'coffre', 'foyer'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 })).etat;
@@ -245,11 +245,11 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     const etabli = e.meubles.find((x) => x.type === 'etabli_orfevre')!.id;
     (['orfevre', 'transporteur'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
     e = loger(e);
-    for (const [i, r] of (['argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant'] as const).entries()) e = epandre(e, r, a.entier(4, 8), p(13 + i * 2, 15), 2);
+    for (const [i, r] of (['cuivre', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant'] as const).entries()) e = epandre(e, r, a.entier(4, 8), p(13 + i * 2, 15), 2);
     e = jouer(e, a, 'bijoux', graine, 14, (x, h) => {
       const f = S.lireFours(x)!.fours.find((y) => y.objetId === etabli)?.fournee;
       if (f?.annulable && f.avancement < 0.2 && h.chance(0.1)) return tenter(x, S.annulerFournee(x, f.id));
-      return h.chance(0.35) ? tenter(x, S.lancerFournee(x, { objetId: etabli, recette: h.choix(['anneau_argent', 'anneau_argent', 'bijou_lapis', 'bijou_emeraude', 'bijou_diamant'] as const), encore: 1 })) : ordre(x, h);
+      return h.chance(0.35) ? tenter(x, S.lancerFournee(x, { objetId: etabli, recette: h.choix(['bijou_anneau_cuivre', 'bijou_bracelet_cuivre', 'anneau_argent', 'bijou_collier_argent', 'bijou_lapis', 'bijou_bracelet_or', 'bijou_emeraude', 'bijou_diamant'] as const), encore: 1 })) : ordre(x, h);
     });
     expect(IDS_BIJOUX.reduce((n, r) => n + bilan(e, 'fabrique', r), 0)).toBeGreaterThan(0);
   });

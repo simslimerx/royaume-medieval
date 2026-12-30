@@ -1,4 +1,5 @@
 import type { Saison } from '../../carte/contrat';
+import { CHEFS_D_OEUVRE, IDS_BIJOUX } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 import type { EspeceElevage } from './elevage';
 
@@ -28,7 +29,7 @@ export const MARCHAND = {
   /** Il n'achète que ce qui est débloqué jusqu'à ce niveau de richesse. */
   niveau: 3,
   /** Et ces choses de prix, qu'il revend à la ville : il les prend toujours. */
-  prix: ['livres', 'bijoux_argent', 'bijoux', 'bijoux_emeraude', 'bijoux_diamant'] as readonly IdRessource[],
+  prix: ['livres', ...IDS_BIJOUX] as readonly IdRessource[],
   /** Combien de sortes de choses il apporte. */
   sortes: 6,
   /** Jours de nourriture sous lesquels on prévient qu'une vente en prend trop. */
@@ -90,7 +91,7 @@ export const MOBILIER = {
   /** Ce qui ne se met pas sous un toit : bâti sur place, ou vivant. */
   fixes: ['cuisson'] as readonly string[],
   /** Il n'en vend pas : c'est de l'étable et de ses ateliers, ou un trophée de chasse. L'y mettre changerait ce qu'il apporte dans les pays déjà commencés. */
-  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'grande_paillasse', 'berceau', 'bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours', 'tapisserie', 'perche_peaux', 'armoire_peaux', 'armoire_apparat', 'pupitre_copiste', 'bibliotheque', 'etabli_orfevre'] as readonly string[],
+  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'grande_paillasse', 'berceau', 'bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours', 'tapisserie', 'perche_peaux', 'armoire_peaux', 'armoire_apparat', 'pupitre_copiste', 'bibliotheque', 'etabli_orfevre', ...CHEFS_D_OEUVRE] as readonly string[],
   vivants: ['chat', 'chien'] as readonly string[],
   /** Part du prix que donne le marchand pour un meuble d'occasion, quand il est parfait. Mal fait, il perd jusqu'à la moitié de cela. */
   occasion: 0.5,

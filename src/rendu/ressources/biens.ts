@@ -302,6 +302,53 @@ const bague = (t: Toile, y: number, r: number, ep: number, metal: string): void 
   trait(t, ligne(-r * 0.93, y + r * 0.32, -r * 1.02, y - r * 0.24, -r * 0.7, y - r * 0.74), eclaircir(metal, 0.75), ep * 0.37);
 };
 
+/** Un anneau tout simple, vu de face : gravé ou lisse, sans pierre. */
+const anneauSimple = (c: string, r: number, ep: number): Dessin => (t) => {
+  bague(t, 0.04, r, ep, t.metal(c));
+  // L'ombre du dedans, et un point de lumière.
+  trait(t, ligne(-r * 0.6, 0.04 - r * 0.62, 0, 0.04 - r * 0.86, r * 0.6, 0.04 - r * 0.62), assombrir(c, 0.3), ep * 0.25);
+  remplir(t.ctx, rond(r * 0.72, 0.04 + r * 0.7, ep * 0.2), eclaircir(c, 0.6));
+  etincelle(t, r * 0.8, -r * 0.95, 0.12);
+};
+/** Un bracelet ouvert, vu d'un peu haut : le fond d'abord, puis le devant, large et martelé. */
+const bracelet = (c: string, decor: (t: Toile, au: (a: number) => Vec) => void): Dessin => (t) => {
+  const o = t.metal(c);
+  const au = (a: number): Vec => ({ x: Math.cos(a) * 0.37, y: 0.03 + Math.sin(a) * 0.25 });
+  const arc = (a0: number, a1: number): Vec[] => Array.from({ length: 15 }, (_, i) => au(a0 + ((a1 - a0) * i) / 14));
+  t.ctx.lineCap = 'round';
+  for (const [a0, a1, ep, k] of [[Math.PI * 1.04, Math.PI * 1.96, 0.1, 0.3], [0, Math.PI, 0.17, 0]] as const) {
+    trait(t, arc(a0, a1), PALETTE.encre, ep + t.ep);
+    trait(t, arc(a0, a1), assombrir(o, k), ep);
+  }
+  trait(t, arc(0.35, 2.75).map((p) => ({ x: p.x, y: p.y - 0.045 })), eclaircir(o, 0.7), 0.026);
+  decor(t, au);
+  etincelle(t, -0.3, -0.16, 0.11);
+};
+const incisions = (c: string): ((t: Toile, au: (a: number) => Vec) => void) => (t, au) => { for (let i = 1; i < (t.detail ? 10 : 6); i++) { const p = au((i / (t.detail ? 10 : 6)) * Math.PI); trait(t, points(p.x - 0.025, p.y - 0.05, p.x + 0.025, p.y + 0.055), assombrir(c, 0.5), t.fin * 1.5); } };
+/** Un collier posé : des maillons en collerette, et ce qui pend au milieu. */
+const collier = (c: string, pendant: (t: Toile, o: string) => void): Dessin => (t) => {
+  const o = t.metal(c);
+  const n = t.detail ? 15 : 11;
+  for (let i = 0; i < n; i++) { const a = -0.62 + (i / (n - 1)) * (Math.PI + 1.24); forme(t, rond(Math.cos(a) * 0.35, -0.1 + Math.sin(a) * 0.31, 0.045), o, { rond: 0.4, ep: t.fin * 1.3 }); }
+  pendant(t, o);
+  etincelle(t, 0.3, -0.33, 0.11);
+};
+const bijoux_anneau_cuivre = anneauSimple('#c9713a', 0.31, 0.11);
+const bijoux_anneau_or = anneauSimple(PALETTE.or, 0.31, 0.17);
+const bijoux_bracelet_cuivre = bracelet('#c9713a', incisions('#c9713a'));
+const bijoux_bracelet_argent = bracelet('#c9d2da', incisions('#c9d2da'));
+const bijoux_bracelet_or = bracelet(PALETTE.or, (t, au) => { for (const a of [0.5, 1.04, 1.57, 2.1, 2.64]) { const p = au(a); forme(t, rond(p.x, p.y, 0.045), '#f7efdf', { rond: 0.4, ep: t.fin * 1.3 }); } });
+const bijoux_bracelet_emeraude = bracelet(PALETTE.or, (t, au) => { for (const [a, r] of [[0.75, 0.055], [2.39, 0.055], [1.57, 0.1]] as const) { const p = au(a); forme(t, rond(p.x, p.y, r + 0.03), t.metal(PALETTE.or), { arete: 0.8 }); forme(t, rond(p.x, p.y, r), '#1f9a55', { rond: 0.5 }); remplir(t.ctx, rond(p.x - r * 0.3, p.y - r * 0.35, r * 0.3, r * 0.2), alpha('#e4ffee', 0.85)); } });
+const bijoux_collier_argent = collier('#c9d2da', (t, o) => { forme(t, points(0, 0.14, 0.13, 0.27, 0, 0.44, -0.13, 0.27), o, { arete: 0.8 }); trait(t, points(0, 0.19, 0, 0.39), assombrir(o, 0.4), t.fin * 1.5); });
+const bijoux_collier_lapis = collier(PALETTE.or, (t, o) => {
+  for (const [x, y, r] of [[-0.21, 0.2, 0.065], [0.21, 0.2, 0.065], [0, 0.29, 0.12]] as const) {
+    forme(t, rond(x, y, r + 0.035), o, { arete: 0.8 });
+    forme(t, rond(x, y, r), '#2450b0', { rond: 0.5 });
+    remplir(t.ctx, rond(x - r * 0.35, y - r * 0.4, r * 0.3, r * 0.18), alpha('#dfeaff', 0.85));
+    remplir(t.ctx, rond(x + r * 0.3, y + r * 0.25, r * 0.12), '#f2cf63');
+  }
+});
+
 const bijoux_argent: Dessin = (t) => {
   // Un gros anneau tout simple, gravé d'une torsade.
   const c = '#c9d2da';
@@ -400,5 +447,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux_argent, bijoux, bijoux_emeraude, bijoux_diamant, suif, cire,
+  outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux_anneau_cuivre, bijoux_bracelet_cuivre, bijoux_argent, bijoux_bracelet_argent, bijoux_anneau_or, bijoux_collier_argent, bijoux, bijoux_bracelet_or, bijoux_emeraude, bijoux_collier_lapis, bijoux_bracelet_emeraude, bijoux_diamant, suif, cire,
 };

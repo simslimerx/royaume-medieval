@@ -1,4 +1,4 @@
-import type { IdBijou } from '../../donnees/recettes';
+import type { CHEFS_D_OEUVRE, IdBijou } from '../../donnees/recettes';
 /**
  * LE RÔLE DE CHAQUE MEUBLE (`activerRoles`) : tous ses nombres. Aucune logique ici. Décision du créateur : chaque meuble sert à quelque chose, par un
  * avantage modeste, lisible et jamais obligatoire : qui n'a rien changé chez lui n'y perd rien. Les petits avantages des beaux objets de métal et de pierre restent dans leur fiche (`effets`, `meubles.ts`).
@@ -49,8 +49,15 @@ export const BEAUTE = { niveau: 5, parSorte: 0.01, max: 0.1, visiteurs: 0.1 } as
 
 /** Les livres rangés dans un meuble de la maison : points d'estime par jour et par livre, jusqu'à `max`. */
 export const LIVRES = { parLivre: 0.01, max: 0.1 } as const;
-/** Les bijoux rangés chez soi : points d'estime par jour pour chacun, selon sa sorte, jusqu'à `max` en tout. */
-export const BIJOUX_CHEZ_SOI = { par: { bijoux_argent: 0.01, bijoux: 0.02, bijoux_emeraude: 0.03, bijoux_diamant: 0.05 }, max: 0.1 } as const satisfies { par: Record<IdBijou, number>; max: number };
+/**
+ * Les bijoux rangés chez soi, et les chefs-d'œuvre que l'on y expose (le premier de chaque sorte) : points d'estime par jour, jusqu'à `max` en tout, les uns et les autres ensemble.
+ * Pour son prix, le collier plus que les autres bijoux.
+ */
+export const BIJOUX_CHEZ_SOI = {
+  par: { bijoux_anneau_cuivre: 0.002, bijoux_bracelet_cuivre: 0.003, bijoux_argent: 0.005, bijoux_bracelet_argent: 0.008, bijoux_anneau_or: 0.01, bijoux_collier_argent: 0.015, bijoux: 0.015, bijoux_bracelet_or: 0.015, bijoux_emeraude: 0.035, bijoux_collier_lapis: 0.04, bijoux_bracelet_emeraude: 0.025, bijoux_diamant: 0.05 } as Readonly<Record<IdBijou, number>>,
+  chefs: { coffret_etoiles: 0.02, arbre_oiseaux: 0.03, oeuf_nid: 0.04, couronne_fete: 0.05 } as Readonly<Record<(typeof CHEFS_D_OEUVRE)[number], number>>,
+  max: 0.1,
+} as const;
 
 /** Le bois du bûcher est sec : part en moins au feu, si l'un d'eux en garde au moins `min` à moins de `rayon` m de lui. */
 export const BOIS_SEC = { type: 'bucher', part: 0.12, min: 1, rayon: 40 } as const;

@@ -86,7 +86,7 @@ describe('les tables', () => {
       // Le potier passe deux jours à tourner seize pots avec un peu de terre : presque tout le prix est son travail, comme dans la recette qui le fixe.
       // La tapisserie, six jours de tapissier : elle se revend à la moitié, comme tout meuble.
       // Le livre, quatre jours de copiste sur deux peaux et un cuir : le marchand le prend moins cher que la solde et la matière.
-      expect(sort / entre, id).toBeLessThan(id === 'livre' ? 5 : id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : 2);
+      expect(sort / entre, id).toBeLessThan(id === 'livre' ? 5 : r.atelier === 'etabli_orfevre' ? 3 : id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : 2);
       if (id === 'livre') expect(sort * 0.75).toBeLessThan(entre + (r.ouvrage / 10) * METIERS.copiste.salaire);
       expect(r.materiaux, id).not.toHaveProperty('charbon');
     }

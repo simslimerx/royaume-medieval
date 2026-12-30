@@ -25,6 +25,8 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import { pointDEau } from './eau';
 import { estEau } from './terre';
+import { AVANCE } from './donnees/richesse';
+import { estOffert, niveauObjet } from './richesse';
 import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { assezPartout, lancerCeQuiManque, mainDeLaFournee, triVoulu } from './production';
@@ -497,8 +499,10 @@ function refusDeLancer(m: Monde, e: Pose, r: RecetteFour): string | null {
   const a = ATELIERS[r.atelier];
   if (!estFait(m.etat, e.id)) return `${majuscule(a.ton)} n’est pas encore ${a.feminin ? 'bâtie' : 'bâti'}.`;
   if (etat(m).fournees.some((f) => f.objetId === e.id)) return `${majuscule(a.ton)} ${a.mots ? 'sert déjà : attends que ce soit fini' : 'a déjà une fournée : attends qu’elle soit finie'}.`;
-  return malPlace(m, e) ?? fauteDeMetier(m, r);
+  return pasEncore(m, r) ?? malPlace(m, e) ?? fauteDeMetier(m, r);
 }
+/** Cet ouvrage attend un niveau plus haut ; null : on sait le faire, ou les niveaux sont éteints. */
+export const pasEncore = (m: Monde, r: RecetteFour): string | null => (r.ouvre === undefined || estOffert(vue(m), r.ouvre).permis ? null : `Cet ouvrage attend le niveau ${(niveauObjet(r.ouvre) ?? 1) - AVANCE.permis}.`);
 const fourneesEnPlus = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(ENCORE_MAX, Math.floor(n))) : 0);
 /** Demande une fournée. On y porte ce qu'il faut à mesure qu'on le trouve. `encore` : combien d'autres à la suite. */
 export const lancerFournee = (recu: EtatJeu, demande: { objetId: string; recette: string; encore?: number; priorite?: Priorite }): ResultatTache =>
@@ -748,7 +752,7 @@ export function vueFours(m: Monde): VueFours | null {
       const a = ATELIERS[e.type];
       const f = etat(m).fournees.find((x) => x.objetId === e.id);
       const r = f && recetteDe(f.recette);
-      const offres = IDS_RECETTES_FOUR.filter((id) => RECETTES_FOUR[id].atelier === e.type).map((id): OffreFour => {
+      const offres = IDS_RECETTES_FOUR.filter((id) => { const o: RecetteFour = RECETTES_FOUR[id]; return o.atelier === e.type && (o.ouvre === undefined || estOffert(vue(m), o.ouvre).visible); }).map((id): OffreFour => {
         const o: RecetteFour = RECETTES_FOUR[id];
         const raison = refusDeLancer(m, e, o);
         const sort = attendue(m, o);

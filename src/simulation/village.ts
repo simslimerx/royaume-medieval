@@ -10,7 +10,7 @@ import type { PlanMaison } from '../modele/plan';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
 import { valeurChezEux } from './avoir';
-import { BIJOU_SIMPLE, aucunBijou, bijouxLibres, unBijou } from './bijoux';
+import { aucunBijou, bijouSimple, bijouxLibres, unBijou } from './bijoux';
 import { inscrireBati } from './chantiers';
 import { avancerCommun, enPanne, prixDuCommun, tracerZone } from './communs';
 import { IMPOTS, GRACE_JOURS, type IdImpot } from './donnees/impots';
@@ -299,14 +299,15 @@ function refusCadeau(m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille
 }
 const CADEAU_FRAIS = 'Ils ont encore ton dernier cadeau en tête : attends quelques jours.';
 const cadeauFrais = (m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille }): boolean => !!f.compte.aime && f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
-/** Ce que l'on offrirait sans rien choisir : ce qu'ils aiment ; sinon une tapisserie ; sinon un anneau d'argent. Un bijou plus cher ne part que si l'on le demande. `la` : on l'a. */
+/** Ce que l'on offrirait sans rien choisir : ce qu'ils aiment ; sinon une tapisserie ; sinon un bijou tout simple. Un bijou plus cher ne part que si l'on le demande. `la` : on l'a. */
 function cadeauDe(m: Pick<Monde, 'sim'>, f: Famille): { la: boolean; dit: string; r: IdRessource; q: number; meuble?: NonNullable<ReturnType<typeof aOffrir>> } {
   const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
   const gout = { r, q, dit: enClair(r, q) };
   if (enAvons(m, r) >= q - 1e-6) return { la: true, ...gout };
   const meuble = aOffrir(m);
   if (meuble) return { la: true, ...gout, dit: TAPISSERIE_DITE, meuble };
-  return bijouxLibres(m, BIJOU_SIMPLE) > 0 ? { la: true, r: BIJOU_SIMPLE, q: 1, dit: unBijou(BIJOU_SIMPLE) } : { la: false, ...gout };
+  const b = bijouSimple(m, true);
+  return b ? { la: true, r: b, q: 1, dit: unBijou(b) } : { la: false, ...gout };
 }
 const enAvons = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** « Renvoyer » : ils ont douze jours pour partir. Le village n'aime pas cela, et on en parle au loin. On ne renvoie pas quelqu'un de sa propre terre. */

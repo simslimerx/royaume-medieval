@@ -57,8 +57,10 @@ export const OFFRIR: Readonly<Record<Gout, { ressource: IdRessource; quantite: n
   fleurs: { ressource: 'teinture', quantite: 2 }, bois_sculpte: { ressource: 'planches', quantite: 3 }, betes: { ressource: 'laine', quantite: 2 }, lumiere: { ressource: 'bougies', quantite: 4 }, jardin: { ressource: 'graines_plants', quantite: 4 },
 };
 export const DOUBLE = 2;
-/** Un bijou offert à une famille compte tant de fois un cadeau ordinaire. */
-export const FOIS_BIJOU: Readonly<Record<IdBijou, number>> = { bijoux_argent: DOUBLE, bijoux: 3, bijoux_emeraude: 4, bijoux_diamant: 5 };
+/** Un bijou offert à une famille compte tant de fois un cadeau ordinaire ; pour son prix, le bracelet plus que les autres. */
+export const FOIS_BIJOU: Readonly<Record<IdBijou, number>> = {
+  bijoux_anneau_cuivre: 1, bijoux_bracelet_cuivre: DOUBLE, bijoux_argent: DOUBLE, bijoux_bracelet_argent: 3, bijoux_anneau_or: DOUBLE, bijoux_collier_argent: DOUBLE, bijoux: DOUBLE, bijoux_bracelet_or: 4, bijoux_emeraude: 3, bijoux_collier_lapis: 3, bijoux_bracelet_emeraude: 5, bijoux_diamant: 4,
+};
 /** Une famille renvoyée a tant de jours pour partir. */
 export const RENVOI = { delai: 12 } as const;
 

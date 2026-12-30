@@ -7,7 +7,7 @@ import { MOBILIER } from '../donnees/mobilier';
 import { OUVERTURES } from '../donnees/ouvertures';
 import {
   COPRODUCTIONS, CULTURE_SERRE, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS,
-  FACONS_PORTAIL, PART_MURET, PART_POTEAUX, RECETTES_OUVERTURES, RECETTES_PONTS, RECETTES_PORTAILS, RECETTE_PASSAGE, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Coproduction, type Quantites,
+  FACONS_PORTAIL, PART_MURET, PART_POTEAUX, RECETTES_OUVERTURES, RECETTES_PONTS, RECETTES_PORTAILS, RECETTE_PASSAGE, RECETTES_SOLS, RECETTES_TOITS, TAUX_DEMOLITION, TRANSFORMATIONS, BIJOUX, type IdBijou, type Coproduction, type Quantites,
   type Recette, type RecetteExterieur, type RecetteMeuble, type Transformation,
 } from '../donnees/recettes';
 import { RESSOURCES, type FicheRessource, type IdDeBase, type IdRessource } from '../donnees/ressources';
@@ -213,9 +213,7 @@ export function bilanSerre(id: IdSerre = 'petite_serre', prix?: PrixPrimaires): 
   return { surface, construction, paniers, gainParAn, annees: gainParAn > 0 ? construction / gainParAn : Infinity };
 }
 
-export type SorteBijou = keyof typeof SORTES_BIJOUX;
-/** Coût d'un bijou selon sa pierre. */
-export const coutBijou = (sorte: SorteBijou, prix?: PrixPrimaires): Cout => coutRecette(chercher<Recette>(sorte, 'bijou', SORTES_BIJOUX), 1, prix);
+export const coutBijou = (id: IdBijou, prix?: PrixPrimaires): Cout => coutRecette(chercher<Recette>(id, 'bijou', BIJOUX), 1, prix);
 
 /** Le « modèle » d'un passage sans porte, dans un devis. */
 export const PASSAGE = 'passage';

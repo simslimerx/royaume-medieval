@@ -27,12 +27,20 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Petite tour octogonale | 1 741 | environ 6 mois |
 | Petite serre | 271 | 27 jours |
 | Grande serre | 1 034 | environ 3 mois |
+| Anneau de cuivre | 32 | 3 jours |
+| Bracelet de cuivre | 64 | 6 jours |
 | Anneau d’argent | 85 | 9 jours |
-| Bijou au lapis-lazuli | 290 | 29 jours |
-| Bijou à l’émeraude | 420 | 42 jours |
-| Bijou au diamant | 670 | environ 2 mois |
+| Bracelet d’argent | 150 | 15 jours |
+| Anneau d’or | 160 | 16 jours |
+| Collier d’argent | 215 | 22 jours |
+| Anneau au lapis-lazuli | 290 | 29 jours |
+| Bracelet d’or | 320 | 32 jours |
+| Collier à l’émeraude | 420 | 42 jours |
+| Collier de lapis-lazuli | 540 | 54 jours |
+| Bracelet à l’émeraude | 540 | 54 jours |
+| Diadème au diamant | 670 | environ 2 mois |
 
-## Les 82 ressources
+## Les 90 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (47)
@@ -126,7 +134,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
-### Biens et outils (15)
+### Biens et outils (23)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -140,11 +148,19 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vêtements (habit) | 3 | 36 |
 | Meubles (meuble) | 3 | 43 |
 | Cuir (pièce) | 4 | 11 |
+| Anneaux de cuivre (anneau) | 4 | 32 |
+| Bracelets de cuivre (bracelet) | 4 | 64 |
 | Livres (livre) | 5 | 127 |
 | Anneaux d’argent (anneau) | 6 | 85 |
-| Bijoux au lapis-lazuli (bijou) | 7 | 290 |
-| Bijoux à l’émeraude (bijou) | 7 | 420 |
-| Bijoux au diamant (bijou) | 8 | 670 |
+| Bracelets d’argent (bracelet) | 6 | 150 |
+| Colliers d’argent (collier) | 6 | 215 |
+| Anneaux d’or (anneau) | 7 | 160 |
+| Anneaux au lapis-lazuli (anneau) | 7 | 290 |
+| Bracelets d’or (bracelet) | 7 | 320 |
+| Colliers à l’émeraude (collier) | 7 | 420 |
+| Colliers de lapis-lazuli (collier) | 7 | 540 |
+| Bracelets à l’émeraude (bracelet) | 7 | 540 |
+| Diadèmes au diamant (diadème) | 8 | 670 |
 
 ## Minerais, métaux et richesse
 Plus une famille est riche, plus ses meubles demandent des matériaux rares. **Le bois, l’argile et la pierre suffisent pour vivre.** Un meuble ne demande jamais un matériau d’un rang plus haut que le sien : ce qu’on tire de la montagne décide donc de ce qu’on peut offrir. Le bronze se fond avec quatre parts de cuivre et une d’étain ; l’acier est du fer longtemps travaillé au charbon ; le grès et le calcaire viennent des carrières.
@@ -168,9 +184,9 @@ Les meubles de chaque niveau, avec le matériau qui fait leur rang :
 | 4 | lit sculpté (clous), armoire (bronze), four double (briques), table cirée (clous), banc à coussins (clous), comptoir (étain), baignoire en bois (fer), chandelier (bronze), coffre à serrure (fer), casier de pierre (pierre taillée), rangée de casiers de pierre (pierre taillée), garde-manger (fer), casier à vin (clous), cuve à bière (cuivre), comptoir à tiroirs (fer), trophée de chasse (clous), ramure de cerf (clous), hure de sanglier (clous), cage à oiseau (cuivre), chaudron de cuivre (cuivre), mortier de bronze (bronze), pichets d’étain (étain) |
 | 5 | lit à colonnes (cuivre), buffet (étain), fourneau de brique (grès), table ronde (cuivre), chaise à haut dossier (cuivre), bureau à casiers (cuivre), cuve doublée de drap (fer), lampe à huile (bronze), coffre clouté (acier), maie à grain (cuivre), cave voûtée (cuivre), pupitre de copiste (cuivre), bibliothèque (cuivre), établi d’orfèvre (cuivre), plan de travail carrelé (grès), instrument de musique (bois), miroir sur pied (étain), vaisselier d’étain (étain), évier de grès (grès), coutellerie d’acier (acier) |
 | 6 | lit à rideaux (cuivre), commode (argent), cuisinière en pierre (grès), table sculptée (argent), fauteuil (cuivre), secrétaire (argent), baignoire en cuivre (cuivre), candélabre (bronze), coffre-fort (acier), rayonnage de cellier (cuivre), comptoir de pierre à évier (grès), métier à tapisser (bois), miroir d’argent (argent), guéridon de marbre (marbre poli), cheminée de calcaire sculpté (calcaire) |
-| 7 | lit à courtines de velours (bois précieux), cabinet à tiroirs (bois précieux), cheminée à tournebroche (acier), table marquetée (bois précieux), canapé (bois précieux), table d’écriture marquetée (bois précieux), baignoire d’étain (argent), torchère (argent), coffre-fort scellé (acier), casier de marbre (marbre poli), rangée de casiers de marbre (marbre poli), armoire à étoffes (bois précieux), écrin à gemmes (or), comptoir de pâtissier (bois précieux), horloge astronomique (or), portrait sur chevalet (bois précieux), aiguière d’argent (bois précieux) |
-| 8 | baldaquin (or), armoire marquetée (or), grande cheminée (or), table en marbre (or), fauteuil brodé (or), bureau en marbre (or), bain en pierre (or), lustre (or), armoire forte (or), armoire d’apparat (or), comptoir de marbre (or), armure d’apparat (or), buste lauré (or), nef de table en or (lapis-lazuli) |
-| 9 | baldaquin doré (diamant), armoire à joyaux (diamant), cuisine en marbre (émeraude), table de banquet (émeraude), trône (diamant), cabinet royal (émeraude), bassin en marbre (émeraude), lustre à diamants (diamant), trésor royal (diamant), office royal (émeraude), harpe de cour (émeraude) |
+| 7 | lit à courtines de velours (bois précieux), cabinet à tiroirs (bois précieux), cheminée à tournebroche (acier), table marquetée (bois précieux), canapé (bois précieux), table d’écriture marquetée (bois précieux), baignoire d’étain (argent), torchère (argent), coffre-fort scellé (acier), casier de marbre (marbre poli), rangée de casiers de marbre (marbre poli), armoire à étoffes (bois précieux), coffret aux étoiles (lapis-lazuli), écrin à gemmes (or), comptoir de pâtissier (bois précieux), horloge astronomique (or), portrait sur chevalet (bois précieux), aiguière d’argent (bois précieux) |
+| 8 | baldaquin (or), armoire marquetée (or), grande cheminée (or), table en marbre (or), fauteuil brodé (or), bureau en marbre (or), bain en pierre (or), lustre (or), armoire forte (or), armoire d’apparat (or), arbre aux oiseaux (émeraude), œuf au nid (diamant), comptoir de marbre (or), armure d’apparat (or), buste lauré (or), nef de table en or (lapis-lazuli) |
+| 9 | baldaquin doré (diamant), armoire à joyaux (diamant), cuisine en marbre (émeraude), table de banquet (émeraude), trône (diamant), cabinet royal (émeraude), bassin en marbre (émeraude), lustre à diamants (diamant), trésor royal (diamant), couronne de fête (diamant), office royal (émeraude), harpe de cour (émeraude) |
 
 ## Qui fabrique quoi
 Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
@@ -232,15 +248,23 @@ Certains travaux donnent plusieurs produits à la fois : chacun porte une part f
 | 2 pains de cire | 50 % | 5 |
 | 4 pots de miel | 50 % | 2,5 |
 
-### Les quatre sortes de bijoux
+### Les bijoux
 Chacune est une chose à part, que l’on range, que l’on offre et que l’on vend.
 
 | Bijou | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Anneau de cuivre | 4 | 1 barre de cuivre, ½ jour d’orfèvre | 32 |
+| Bracelet de cuivre | 4 | 2 barres de cuivre, 1 jour d’orfèvre | 64 |
 | Anneau d’argent | 6 | 1 barre d’argent, 1 jour d’orfèvre | 85 |
-| Bijou au lapis-lazuli | 7 | 1 pépite d’or, 1 pierre de lapis-lazuli, 2 jours d’orfèvre | 290 |
-| Bijou à l’émeraude | 7 | 1 pépite d’or, 1 émeraude, 3 jours d’orfèvre | 420 |
-| Bijou au diamant | 8 | 1 pépite d’or, 1 diamant, 5 jours d’orfèvre | 670 |
+| Bracelet d’argent | 6 | 2 barres d’argent, 1,5 jour d’orfèvre | 150 |
+| Anneau d’or | 7 | 1 pépite d’or, 1 jour d’orfèvre | 160 |
+| Collier d’argent | 6 | 3 barres d’argent, 2 jours d’orfèvre | 215 |
+| Anneau au lapis-lazuli | 7 | 1 pépite d’or, 1 pierre de lapis-lazuli, 2 jours d’orfèvre | 290 |
+| Bracelet d’or | 7 | 2 pépites d’or, 2 jours d’orfèvre | 320 |
+| Collier à l’émeraude | 7 | 1 pépite d’or, 1 émeraude, 3 jours d’orfèvre | 420 |
+| Collier de lapis-lazuli | 7 | 2 pépites d’or, 2 pierres de lapis-lazuli, 3 jours d’orfèvre | 540 |
+| Bracelet à l’émeraude | 7 | 2 pépites d’or, 1 émeraude, 3 jours d’orfèvre | 540 |
+| Diadème au diamant | 8 | 1 pépite d’or, 1 diamant, 5 jours d’orfèvre | 670 |
 
 ### Les serres
 Deux serres à poser d’un bloc, une petite et une grande. Il en faut au moins une pour cultiver des légumes de serre, toute l’année.
@@ -508,7 +532,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, pupitre de copiste, établi d’orfèvre, instrument de musique, tapisserie, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, pupitre de copiste, établi d’orfèvre, instrument de musique, tapisserie, casier de marbre, rangée de casiers de marbre, coffret aux étoiles, écrin à gemmes, arbre aux oiseaux, œuf au nid, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -823,13 +847,17 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Miroir d’argent | 6 | 4 barres d’argent, 1 plaque de verre, 8 planches, 1 pain de cire, 6 jours d’orfèvre | 452 |
 | Casier de marbre | 7 | 5 dalles de marbre poli, 2 blocs de pierre taillée, 1 sac de chaux, 4 jours de marbrier | 233 |
 | Écrin à gemmes | 7 | 2 planches, 2 planches de bois précieux, 1 coupon de tissu, 1 barre d’argent, 2 pépites d’or, 7,5 jours d’ébéniste | 553 |
+| Coffret aux étoiles | 7 | 6 barres d’argent, 2 pierres de lapis-lazuli, 10 jours d’orfèvre | 850 |
 | Portrait sur chevalet | 7 | 4 coupons de tissu, 10 pots de teinture, 6 planches, 4 planches de bois précieux, 27 jours de copiste | 904 |
 | Aiguière d’argent | 7 | 9 barres d’argent, 8 planches, 2 planches de bois précieux, 1 coupon de tissu, 11 jours d’orfèvre | 931 |
 | Horloge astronomique | 7 | 10 barres de cuivre, 1 pépite d’or, 8 planches, 3 planches de bois précieux, 25 jours de fondeur | 947 |
 | Rangée de casiers de marbre | 7 | 22 dalles de marbre poli, 8 blocs de pierre taillée, 4 sacs de chaux, 16 jours de marbrier | 977 |
+| Arbre aux oiseaux | 8 | 5 pépites d’or, 2 émeraudes, 14 jours d’orfèvre | 1 520 |
 | Buste lauré | 8 | 16 dalles de marbre poli, 3 pépites d’or, 6 barres de bronze, 42 jours de marbrier | 1 904 |
 | Armure d’apparat | 8 | 6 barres de fer, 10 barres d’acier, 4 pièces de cuir, 4 sacs de plumes, 4 dalles de marbre poli, 3 pépites d’or, 62 jours de forgeron | 1 993 |
 | Nef de table en or | 8 | 8 pépites d’or, 2 barres d’argent, 1 pierre de lapis-lazuli, 8 planches, 2 planches de bois précieux, 3 coupons de tissu, 2 pots de teinture, 22 jours d’orfèvre | 2 136 |
+| Œuf au nid | 8 | 6 pépites d’or, 2 pierres de lapis-lazuli, 2 diamants, 20 jours d’orfèvre | 2 400 |
+| Couronne de fête | 9 | 8 pépites d’or, 2 émeraudes, 3 diamants, 25 jours d’orfèvre | 3 370 |
 | Harpe de cour | 9 | 16 planches de bois précieux, 10 pépites d’or, 4 pierres de lapis-lazuli, 2 émeraudes, 3 coupons de tissu, 50 jours d’ébéniste | 3 727 |
 
 ### Trésor

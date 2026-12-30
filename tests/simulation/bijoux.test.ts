@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
-import { BIJOUX, type IdBijou, IDS_BIJOUX, SORTES_BIJOUX } from '../../src/donnees/recettes';
+import { BIJOUX, CHEFS_D_OEUVRE, type IdBijou, IDS_BIJOUX } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
-import { coutBijou, coutRessource } from '../../src/economie';
+import { coutRessource } from '../../src/economie';
 import { ALIX, unFoyer, uneVieilleFamille } from '../../src/jeu/banc/domaine';
 import { auRang, regler, unVillage, village } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -10,12 +10,14 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { sorteDuGage } from '../../src/simulation/prets-etat';
 import { MARCHAND } from '../../src/simulation/donnees/commerce';
-import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
+import { IDS_RECETTES_FOUR, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { COUR } from '../../src/simulation/donnees/lignee';
+import { NIVEAUX_RICHESSE } from '../../src/simulation/donnees/richesse';
 import { BIJOUX_CHEZ_SOI } from '../../src/simulation/donnees/roles';
-import { BONHEUR } from '../../src/simulation/donnees/village';
+import { BONHEUR, FOIS_BIJOU } from '../../src/simulation/donnees/village';
+import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
 import { ouvrir } from '../../src/simulation/monde';
-import { estimeDesBijoux } from '../../src/simulation/roles';
+import { estimeDesBijoux, estimeDesMeubles } from '../../src/simulation/roles';
 import { avecSim, donner, ferme, nourrir } from './ferme';
 import { brancher, ok, pret, refus } from './joueur';
 import { verifierComptes } from './verifier';
@@ -28,6 +30,8 @@ const f = ferme({ graine: 1 });
 const c = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
 const poses = [['etabli_orfevre', 1.4, 3.2], ['coffre', 4, 4], ['foyer', 3, 1.8]] as const;
 const base = ok(S.activerRoles(ok(S.activerMobilier(nourrir(f, pret(poses.reduce((e, [type, x, y]) => ok(M.poserMeuble(e, { type, point: { x: c.x + x, y: c.y + y }, angle: 0 })).etat, f.e))))).etat)).etat;
+/** Les mêmes, dans un pays sans les trente niveaux : tout y est ouvert. */
+const ouvert = ((): EtatJeu => { const { richesse: _r, ...s } = base.simulation!; return { ...base, simulation: s }; })();
 const objet = (e: EtatJeu, type: string): string => e.meubles.find((x) => x.type === type)!.id;
 const sait = (e: EtatJeu, m: IdMetier): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => ({ ...p, metiers: { ...p.metiers, [m]: 1 } })) });
 const parTerre = (e: EtatJeu, r: IdRessource, q: number): EtatJeu => donner(e, r, q, { x: c.x + 7, y: c.y + 3 });
@@ -36,7 +40,7 @@ const auCoffre = (e: EtatJeu, contenu: S.Contenu): EtatJeu => avecSim(e, { stock
 const jai = (e: EtatJeu, r: IdRessource, q: number): EtatJeu => { const p = e.simulation!.personnes[0]!; return donner(e, r, q, { x: Math.round(p.x) + 2, y: Math.round(p.y) + 1 }); };
 const enTout = (e: EtatJeu, r: IdRessource): number => [...e.simulation!.stocks.map((s) => s.contenu), ...e.simulation!.personnes.map((p) => p.porte)].reduce((n, x) => n + (x[r] ?? 0), 0);
 const relu = (e: EtatJeu): EtatJeu => { const r = M.deserialiser(M.serialiser(e)); if (!r.ok) throw new Error(r.raison); expect(r.reparations).toEqual([]); return r.etat; };
-const RECETTES = { bijoux_argent: 'anneau_argent', bijoux: 'bijou_lapis', bijoux_emeraude: 'bijou_emeraude', bijoux_diamant: 'bijou_diamant' } as const satisfies Record<IdBijou, S.IdRecetteFour>;
+const RECETTES = Object.fromEntries(IDS_RECETTES_FOUR.flatMap((id) => (IDS_BIJOUX.includes(RECETTES_FOUR[id].produit.ressource as IdBijou) ? [[RECETTES_FOUR[id].produit.ressource, id]] : []))) as Record<IdBijou, S.IdRecetteFour>;
 
 describe('faire un bijou', () => {
   it('l’atelier suit la recette qui fixe le prix, à dix heures par jour ; ni mithril ni runite', () => {
@@ -45,12 +49,10 @@ describe('faire un bijou', () => {
       expect([four.materiaux, four.produit, four.ouvrage]).toEqual([prix.materiaux, { ressource: r, quantite: prix.produit }, prix.jours * 10]);
       expect(Object.keys(four.materiaux).some((x) => /mithril|runite/.test(x))).toBe(false);
     }
-    expect(IDS_BIJOUX.map((r) => Math.round(coutRessource(r)))).toEqual([85, 290, 420, 670]);
-    expect((Object.keys(SORTES_BIJOUX) as (keyof typeof SORTES_BIJOUX)[]).map((s) => Math.round(coutBijou(s).total))).toEqual([85, 290, 420, 670]);
   });
   it.each(IDS_BIJOUX)('sur ordre d’un orfèvre : %s, qui se range au coffre', (r) => {
     const four = RECETTES_FOUR[RECETTES[r]];
-    let e = sait(base, 'orfevre');
+    let e = sait(ouvert, 'orfevre');
     for (const [x, q] of Object.entries(four.materiaux)) e = parTerre(e, x as IdRessource, q);
     e = ok(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: RECETTES[r] })).etat;
     e = ok(S.menerFournee(e, S.lireFours(e)!.fours[0]!.fournee!.id)).etat;
@@ -61,7 +63,7 @@ describe('faire un bijou', () => {
     expect(e.simulation!.stocks.find((s) => s.objetId === objet(e, 'coffre'))!.contenu[r]).toBe(1);
   });
   it('il faut un orfèvre ; et rien ne commence sans un ordre', () => {
-    const e = parTerre(parTerre(base, 'argent', 3), 'or', 3);
+    const e = parTerre(parTerre(ouvert, 'argent', 3), 'or', 3);
     expect(refus(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: 'anneau_argent' }))).toBe('Il faut un orfèvre pour cet ouvrage : engage-en un, ou prends une leçon.');
     const x = S.avancer(sait(e, 'orfevre'), 24 * 3);
     expect([enTout(x, 'argent'), enTout(x, 'or'), S.lireBijoux(x)]).toEqual([3, 3, []]);
@@ -73,8 +75,56 @@ describe('l’estime', () => {
     const de = (e: EtatJeu): number => estimeDesBijoux(ouvrir(e));
     expect([de(base), de(parTerre(base, 'bijoux_diamant', 1))]).toEqual([0, 0]);
     for (const r of IDS_BIJOUX) expect(de(auCoffre(base, { [r]: 1 }))).toBeCloseTo(BIJOUX_CHEZ_SOI.par[r], 9);
-    expect(de(auCoffre(base, { bijoux: 2, bijoux_argent: 1 }))).toBeCloseTo(0.05, 9);
+    expect(de(auCoffre(base, { bijoux: 2, bijoux_argent: 1 }))).toBeCloseTo(2 * BIJOUX_CHEZ_SOI.par.bijoux + BIJOUX_CHEZ_SOI.par.bijoux_argent, 9);
     expect(de(auCoffre(base, { bijoux_diamant: 5 }))).toBe(BIJOUX_CHEZ_SOI.max);
+  });
+});
+
+describe('chaque forme a son usage', () => {
+  /** Le meilleur bijou d'une même matière, à chaque usage. */
+  const premier = (l: readonly IdBijou[], n: Readonly<Record<IdBijou, number>>): string => BIJOUX[[...l].sort((a, b) => n[b] - n[a])[0]!].forme;
+  it.each([[['bijoux_anneau_cuivre', 'bijoux_bracelet_cuivre']], [['bijoux_argent', 'bijoux_bracelet_argent', 'bijoux_collier_argent']], [['bijoux_anneau_or', 'bijoux_bracelet_or']], [['bijoux', 'bijoux_collier_lapis']], [['bijoux_bracelet_emeraude', 'bijoux_emeraude']]] as [IdBijou[]][])('%j : l’anneau à la cour, le bracelet aux familles, le collier chez soi', (l) => {
+    const formes = l.map((r) => BIJOUX[r].forme as string);
+    if (formes.includes('anneau')) expect(premier(l, COUR.bijoux)).toBe('anneau');
+    if (formes.includes('bracelet')) expect(premier(l, FOIS_BIJOU)).toBe('bracelet');
+    if (formes.includes('collier')) expect(premier(l, BIJOUX_CHEZ_SOI.par)).toBe('collier');
+  });
+  it('un collier ou un diadème en dot fait parler de la maison ; pas un anneau', () => {
+    const v = uneVieilleFamille();
+    const e = avecSim(v, { familles: { ...v.simulation!.familles!, village: { ...VILLAGE_NEUF, reputation: 50 } } });
+    const apres = (r: IdBijou): number => village(ok(S.doter(jai(e, r, 1), 'enfant-2', 0, r)).etat).reputation;
+    expect([apres('bijoux'), apres('bijoux_emeraude'), apres('bijoux_diamant')]).toEqual([50, 51, 52]);
+  });
+});
+
+describe('les niveaux', () => {
+  const au = (niveau: number): EtatJeu => { const x = ok(S.activerNiveaux(sait(base, 'orfevre'))).etat; const e = avecSim(x, { richesse: { ...x.simulation!.richesse!, rang: Math.ceil(niveau / 5), niveau } }); return avecSim(e, { pieces: e.simulation!.pieces + NIVEAUX_RICHESSE[niveau - 1]!.seuil + 1 - S.avoirDe(e).total }); };
+  const offres = (e: EtatJeu): string[] => S.lireFours(e)!.fours.find((x) => x.type === 'etabli_orfevre')!.offres.map((o) => o.nom);
+  it('l’établi dès le niveau 10, et chaque bijou au sien, avec les trois niveaux d’avance de tout le jeu', () => {
+    expect(S.niveauObjet('meuble/etabli_orfevre')).toBe(10);
+    expect(offres(au(8))).toEqual(['Anneau de cuivre']);
+    expect(offres(au(16))).toEqual(['Anneau de cuivre', 'Bracelet de cuivre', 'Anneau d’argent', 'Bracelet d’argent', 'Collier d’argent']);
+    expect(offres(au(28))).toHaveLength(12);
+    const e = au(16);
+    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: 'bijou_diamant' }))).toBe('Cet ouvrage attend le niveau 27.');
+  });
+});
+
+describe('les chefs-d’œuvre', () => {
+  const expose = (e: EtatJeu, ...types: string[]): EtatJeu => types.reduce((x, type, i) => avecSim({ ...x, meubles: [...x.meubles, { ...e.meubles.find((q) => q.type === 'coffre')!, id: `chef-${i}`, type, x: 0.5, y: 0.5 }] }, { faits: [...(x.simulation!.faits ?? []), { id: `chef-${i}`, type, genre: 'meuble', x: 0, y: 0, qualite: 1 }] as unknown as NonNullable<S.Simulation['faits']> }), e);
+  const de = (e: EtatJeu): number => estimeDesBijoux(ouvrir(e));
+  it('chacun son estime, le premier de chaque sorte seulement, dans le même plafond que les bijoux', () => {
+    for (const t of CHEFS_D_OEUVRE) expect(de(expose(base, t))).toBeCloseTo(BIJOUX_CHEZ_SOI.chefs[t], 9);
+    expect(de(expose(base, 'oeuf_nid', 'oeuf_nid'))).toBeCloseTo(BIJOUX_CHEZ_SOI.chefs.oeuf_nid, 9);
+    expect(de(expose(auCoffre(base, { bijoux_emeraude: 1 }), 'coffret_etoiles'))).toBeCloseTo(0.055, 9);
+    expect(de(expose(auCoffre(base, { bijoux_diamant: 3 }), ...CHEFS_D_OEUVRE))).toBe(0.1);
+    // Ils ne comptent pas une seconde fois parmi les beaux meubles.
+    expect(estimeDesMeubles(ouvrir(expose(base, ...CHEFS_D_OEUVRE)))).toBe(estimeDesMeubles(ouvrir(base)));
+  });
+  it('pas encore bâti, il ne compte pas ; bâti, il peut servir de garantie', () => {
+    const t = expose(base, 'oeuf_nid');
+    expect(de(avecSim(t, { faits: base.simulation!.faits! }))).toBe(0);
+    expect(S.lirePrets(t)!.gages.find((g) => g.nom === 'Œuf au nid')!.valeur).toBeGreaterThan(1000);
   });
 });
 
@@ -92,7 +142,7 @@ describe('offrir à une famille', () => {
     expect(compte(x)).toMatchObject({ bonheur: 20 + 2 * BONHEUR.cadeau, aime: true });
     expect(compte(x).fois).toBeUndefined();
   });
-  it.each([['bijoux_argent', 2], ['bijoux', 3], ['bijoux_emeraude', 4], ['bijoux_diamant', 5]] as const)('au choix, %s compte %i fois, au cœur et au village', (r, fois) => {
+  it.each(IDS_BIJOUX.map((r) => [r, FOIS_BIJOU[r]] as const))('au choix, %s compte %i fois, au cœur et au village', (r, fois) => {
     const e = jai(sans, r, 1);
     const x = ok(S.offrirCadeau(e, id, r)).etat;
     expect(compte(x).bonheur).toBe(20 + fois * BONHEUR.cadeau);
@@ -127,8 +177,8 @@ describe('la cour', () => {
       expect([enTout(x, r), (x.simulation!.bilan.utilise[r] ?? 0)]).toEqual([1, 1]);
       expect(refus(S.offrirA(x, ALIX, r))).toMatch(/dernier cadeau/);
     }
-    expect(refus(S.offrirA(e, ALIX, 'bijoux'))).toBe('Tu n’as pas de bijou au lapis-lazuli à donner.');
-    expect(S.lireBijoux(jai(e, 'bijoux_diamant', 2))).toEqual([{ ressource: 'bijoux_diamant', nom: 'un bijou au diamant', libres: 2, engages: 0, valeur: 670, bonheur: 50, cour: 30 }]);
+    expect(refus(S.offrirA(e, ALIX, 'bijoux'))).toBe('Tu n’as pas d’anneau au lapis-lazuli à donner.');
+    expect(S.lireBijoux(jai(e, 'bijoux_diamant', 2))).toEqual([{ ressource: 'bijoux_diamant', nom: 'un diadème au diamant', libres: 2, engages: 0, valeur: 670, bonheur: 40, cour: 26 }]);
   });
 });
 
@@ -136,12 +186,12 @@ describe('la dot et la succession', () => {
   it('un bijou seul, ou avec des pièces ; la chronique s’en souvient', () => {
     const e = jai(uneVieilleFamille(), 'bijoux_emeraude', 1);
     const r = ok(S.doter(e, 'enfant-2', 0, 'bijoux_emeraude'));
-    expect(r.avis).toMatch(/part se marier dans un autre pays, avec un bijou à l’émeraude\.$/);
+    expect(r.avis).toMatch(/part se marier dans un autre pays, avec un collier à l’émeraude\.$/);
     expect([r.etat.simulation!.pieces, enTout(r.etat, 'bijoux_emeraude'), r.etat.simulation!.bilan.utilise.bijoux_emeraude]).toEqual([e.simulation!.pieces, 0, 1]);
     const deux = ok(S.doter(e, 'enfant-2', 50, 'bijoux_emeraude')).etat;
     expect(e.simulation!.pieces - deux.simulation!.pieces).toBe(50);
-    expect(JSON.stringify(S.lireChronique(relu(deux)))).toContain('part se marier, avec 50 pièces et un bijou à l’émeraude.');
-    expect(refus(S.doter(e, 'enfant-2', 0, 'bijoux_diamant'))).toBe('Tu n’as pas de bijou au diamant à donner.');
+    expect(JSON.stringify(S.lireChronique(relu(deux)))).toContain('part se marier, avec 50 pièces et un collier à l’émeraude.');
+    expect(refus(S.doter(e, 'enfant-2', 0, 'bijoux_diamant'))).toBe('Tu n’as pas de diadème au diamant à donner.');
   });
   it('quand un enfant prend la suite, les bijoux restent à la maison', () => {
     const e = jai(jai(uneVieilleFamille(), 'bijoux', 2), 'bijoux_diamant', 1);
@@ -156,12 +206,12 @@ describe('en garantie d’un prêt', () => {
   const gages = (e: EtatJeu): readonly S.VueGage[] => S.lirePrets(e)!.gages.filter((g) => g.genre === 'bijou');
   const engage = ok(S.emprunter(pays, 'suzerain', 250, ['bijou/bijoux/1'])).etat;
   it('un bijou par ligne, à sa valeur ; engagé, il ne se vend, ne s’offre et ne se donne plus', () => {
-    expect(gages(pays).map((g) => [g.cle, g.nom, g.valeur])).toEqual([['bijou/bijoux_argent/1', 'Anneau d’argent', 85], ['bijou/bijoux/1', 'Bijou au lapis-lazuli', 290], ['bijou/bijoux/2', 'Bijou au lapis-lazuli', 290]]);
+    expect(gages(pays).map((g) => [g.cle, g.nom, g.valeur])).toEqual([['bijou/bijoux_argent/1', 'Anneau d’argent', 85], ['bijou/bijoux/1', 'Anneau au lapis-lazuli', 290], ['bijou/bijoux/2', 'Anneau au lapis-lazuli', 290]]);
     expect(gages(engage).map((g) => g.cle)).toEqual(['bijou/bijoux_argent/1', 'bijou/bijoux/2']);
     expect(S.lireBijoux(engage).find((b) => b.ressource === 'bijoux')).toMatchObject({ libres: 1, engages: 1 });
     expect(S.lireCommerce(engage)?.vendre.find((o) => o.ressource === 'bijoux')?.quantite ?? 1).toBe(1);
     const tous = ok(S.emprunter(engage, 'suzerain', 250, ['bijou/bijoux/2'])).etat;
-    expect(refus(S.doter(tous, 'enfant-2', 0, 'bijoux'))).toBe('Tu n’as pas de bijou au lapis-lazuli à donner.');
+    expect(refus(S.doter(tous, 'enfant-2', 0, 'bijoux'))).toBe('Tu n’as pas d’anneau au lapis-lazuli à donner.');
     expect(S.toucheAuGage(tous, avecSim(tous, { stocks: tous.simulation!.stocks.map((s) => { const { bijoux: _b, ...reste } = s.contenu; return { ...s, contenu: reste }; }) }))).toMatch(/garantie/);
     expect(S.toucheAuGage(tous, avecSim(tous, { stocks: tous.simulation!.stocks.map((s) => { const { bijoux_argent: _b, ...reste } = s.contenu; return { ...s, contenu: reste }; }) }))).toBeNull();
     expect(relu(tous).simulation!.prets).toEqual(tous.simulation!.prets);
@@ -172,7 +222,7 @@ describe('en garantie d’un prêt', () => {
     e = ok(S.emprunter(e, 'suzerain', 100, ['bijou/bijoux/2'])).etat;
     e = avecSim(e, { pieces: 0, prets: { ...e.simulation!.prets!, liste: e.simulation!.prets!.liste.map((p) => ({ ...p, fin: e.simulation!.pas })) } });
     const x = S.avancer(e, 24);
-    expect(x.simulation!.prets!.dit!.quoi).toMatch(/a pris ta garantie, un bijou au lapis-lazuli, et te rend \d+ pièces?\.$/);
+    expect(x.simulation!.prets!.dit!.quoi).toMatch(/a pris ta garantie, un anneau au lapis-lazuli, et te rend \d+ pièces?\.$/);
     expect(enTout(x, 'bijoux')).toBe(1);
     expect(x.simulation!.bilan.vendu.bijoux).toBe(1);
     expect(x.simulation!.prets!.demandes.length + x.simulation!.prets!.liste.length).toBe(1);

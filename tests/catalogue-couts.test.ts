@@ -9,7 +9,7 @@ import { METIERS } from '../src/donnees/metiers';
 import { MEUBLES } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
 import { NIVEAUX } from '../src/donnees/niveaux';
-import { COPRODUCTIONS, IDS_BIJOUX, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TRANSFORMATIONS } from '../src/donnees/recettes';
+import { COPRODUCTIONS, IDS_BIJOUX, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES, RECETTES_SOLS, RECETTES_TOITS, TRANSFORMATIONS } from '../src/donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../src/donnees/ressources';
 import { AIDES } from '../src/simulation/donnees/metiers';
 import { coutBijou, coutExterieur, coutGarnitureRoyale, coutMeuble, coutRecette, coutRessource, devisMaison, recetteMeuble } from '../src/economie';
@@ -181,7 +181,7 @@ describe('ressources du catalogue', () => {
     expect(moisson.note).toContain('La moisson donne 4 gerbes de blé et 4 bottes de paille.');
     expect(moisson.note!.replace(/\s/g, ' ')).toContain('blé 80 % et paille 20 %');
     expect(moisson.aussi!.map((r) => r.id)).toEqual(['ble']);
-    expect(IDS_BIJOUX.map((r) => fabricationsDe(r).map((f) => f.cout.total))).toEqual((Object.keys(SORTES_BIJOUX) as (keyof typeof SORTES_BIJOUX)[]).map((s) => [coutBijou(s).total]));
+    expect(IDS_BIJOUX.map((r) => fabricationsDe(r).map((f) => f.cout.total))).toEqual(IDS_BIJOUX.map((r) => [coutBijou(r).total]));
     // Les serres à poser d'abord ont chacune leur fiche.
     for (const id of fabricationsDe('legumes_serre')[0]!.objets!) expect(e(`mobilier-${id}`), id).toBeDefined();
     // Chaque recette est montrée par ce qu'elle produit.
@@ -205,7 +205,7 @@ describe('ressources du catalogue', () => {
     expect(usagesDe('bois').ressources.map((x) => x.r.id)).toContain('planches');
     expect(usagesDe('verre').ressources.map((x) => x.r.nom)).toContain('Légumes de serre');
     expect(usagesDe('verre').dehors.map((x) => x.id)).toEqual(expect.arrayContaining(['petite_serre', 'grande_serre']));
-    expect(usagesDe('diamant').ressources.map((x) => x.r.nom)).toEqual(['Bijoux au diamant']);
+    expect(usagesDe('diamant').ressources.map((x) => x.r.nom)).toEqual(['Diadèmes au diamant']);
     expect(usagesDe('bois_precieux').finitions.map((f) => f.id)).toEqual(['marquete']);
   });
 
@@ -263,8 +263,8 @@ describe('recherche et pancartes', () => {
     expect(res('PAILLE')).toEqual(['Paille']);
     expect(res('bois')).toEqual(['Bois', 'Charbon de bois', 'Bois précieux']);
     expect(res('serre')).toEqual(['Légumes de serre']);
-    expect(res('bijou au diamant')).toEqual(['Bijoux au diamant']);
-    expect(res('bijou')).toEqual(['Anneaux d’argent', 'Bijoux au lapis-lazuli', 'Bijoux à l’émeraude', 'Bijoux au diamant']);
+    expect(res('diadème')).toEqual(['Diadèmes au diamant']);
+    expect(res('bijou')).toHaveLength(12);
     expect(res('')).toHaveLength(visibles.length);
     expect(chercherFinitions('marqueté').map((f) => f.id)).toEqual(['marquete']);
     expect(chercherFinitions('pierres').map((f) => f.id)).toEqual(['serti']);

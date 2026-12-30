@@ -1,5 +1,5 @@
 import type { IdMetier } from '../../donnees/metiers';
-import type { IdBijou } from '../../donnees/recettes';
+import type { FormeBijou, IdBijou } from '../../donnees/recettes';
 import type { GenreTravail } from '../contrat';
 
 /** Réglages de « Ma famille » (chapitre 5, partie B). Aucune logique ici. Un an de jeu est un an de vie (décision du créateur). */
@@ -37,8 +37,8 @@ export const COUR = {
   /** Barre au départ ; pour qui vient par lettre, tu lui plais déjà un peu. */
   depart: [30, 50], lettre: [45, 60],
   promenade: 8, offrir: 4, aSonGout: 12, fete: 10,
-  /** Un bijou plaît à tous, plus que ce qu'ils aiment. */
-  bijoux: { bijoux_argent: 15, bijoux: 22, bijoux_emeraude: 26, bijoux_diamant: 30 } as Readonly<Record<IdBijou, number>>,
+  /** Un bijou plaît à tous ; pour son prix, l'anneau plus que les autres. */
+  bijoux: { bijoux_anneau_cuivre: 10, bijoux_bracelet_cuivre: 8, bijoux_argent: 15, bijoux_bracelet_argent: 12, bijoux_anneau_or: 20, bijoux_collier_argent: 13, bijoux: 24, bijoux_bracelet_or: 15, bijoux_emeraude: 20, bijoux_collier_lapis: 20, bijoux_bracelet_emeraude: 20, bijoux_diamant: 26 } as Readonly<Record<IdBijou, number>>,
   /** Heures de promenade, et mètres de la boucle ; jours entre deux cadeaux. */
   duree: 1, tour: 26, entreCadeaux: 3,
   /** Jours sans se voir avant que la barre baisse d'un point par jour. */
@@ -52,6 +52,8 @@ export const COUR = {
   /** Pour se promener : pas plus loin que cela (m). */
   portee: 150,
 } as const;
+/** Un beau bijou donné en dot fait parler de ta maison au loin : points de réputation, selon la forme. */
+export const DOT_BIJOU: Readonly<Partial<Record<FormeBijou, number>>> = { collier: 1, diademe: 2 };
 /** Ce que l'on offre quand on n'a pas ce qu'il ou elle aime : un panier de vivres, en rations. */
 export const PANIER = 2;
 

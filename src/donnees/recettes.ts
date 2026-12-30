@@ -124,18 +124,29 @@ const transformations = {
   livres: { materiaux: { peaux: 2, cuir: 1 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
 } satisfies Partial<Record<IdRessource, Transformation>>;
 
-/** Les quatre sortes de bijoux, de la moins chère à la plus chère. Chacune est une ressource (`BIJOUX`). */
-export const SORTES_BIJOUX = {
-  argent: { nom: 'Anneau d’argent', niveau: 6, materiaux: { argent: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-  lapis_lazuli: { nom: 'Bijou au lapis-lazuli', niveau: 7, materiaux: { or: 1, lapis_lazuli: 1 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-  emeraude: { nom: 'Bijou à l’émeraude', niveau: 7, materiaux: { or: 1, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-  diamant: { nom: 'Bijou au diamant', niveau: 8, materiaux: { or: 1, diamant: 1 }, jours: 5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-} as const satisfies Record<string, Transformation & { nom: string; niveau: number }>;
-
-/** La ressource de chaque sorte. La première écrite, « bijoux », est celle au lapis-lazuli : ce nom reste dans les sauvegardes. */
-export const BIJOUX = { bijoux_argent: SORTES_BIJOUX.argent, bijoux: SORTES_BIJOUX.lapis_lazuli, bijoux_emeraude: SORTES_BIJOUX.emeraude, bijoux_diamant: SORTES_BIJOUX.diamant } as const satisfies Partial<Record<IdRessource, Transformation>>;
+/**
+ * Les bijoux de l'orfèvre, du moins cher au plus cher : une ressource chacun, dont la clé s'écrit dans les sauvegardes. La forme dit à quoi il excelle : l'anneau à la cour, le bracelet
+ * auprès des familles, le collier et le diadème à la maison et en dot (`COUR.bijoux`, `FOIS_BIJOU`, `BIJOUX_CHEZ_SOI`, `DOT_BIJOU`).
+ */
+export type FormeBijou = 'anneau' | 'bracelet' | 'collier' | 'diademe';
+export const BIJOUX = {
+  bijoux_anneau_cuivre: { nom: 'Anneau de cuivre', forme: 'anneau', niveau: 4, materiaux: { cuivre: 1 }, jours: 0.5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_cuivre: { nom: 'Bracelet de cuivre', forme: 'bracelet', niveau: 4, materiaux: { cuivre: 2 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_argent: { nom: 'Anneau d’argent', forme: 'anneau', niveau: 6, materiaux: { argent: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_argent: { nom: 'Bracelet d’argent', forme: 'bracelet', niveau: 6, materiaux: { argent: 2 }, jours: 1.5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_anneau_or: { nom: 'Anneau d’or', forme: 'anneau', niveau: 7, materiaux: { or: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_collier_argent: { nom: 'Collier d’argent', forme: 'collier', niveau: 6, materiaux: { argent: 3 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux: { nom: 'Anneau au lapis-lazuli', forme: 'anneau', niveau: 7, materiaux: { or: 1, lapis_lazuli: 1 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_or: { nom: 'Bracelet d’or', forme: 'bracelet', niveau: 7, materiaux: { or: 2 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_emeraude: { nom: 'Collier à l’émeraude', forme: 'collier', niveau: 7, materiaux: { or: 1, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_collier_lapis: { nom: 'Collier de lapis-lazuli', forme: 'collier', niveau: 7, materiaux: { or: 2, lapis_lazuli: 2 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_emeraude: { nom: 'Bracelet à l’émeraude', forme: 'bracelet', niveau: 7, materiaux: { or: 2, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_diamant: { nom: 'Diadème au diamant', forme: 'diademe', niveau: 8, materiaux: { or: 1, diamant: 1 }, jours: 5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+} as const satisfies Partial<Record<IdRessource, Transformation & { nom: string; forme: FormeBijou; niveau: number }>>;
 export type IdBijou = keyof typeof BIJOUX;
 export const IDS_BIJOUX = Object.keys(BIJOUX) as readonly IdBijou[];
+/** Les chefs-d'œuvre d'orfèvre : des meubles, bâtis comme les autres, que l'on expose chez soi. */
+export const CHEFS_D_OEUVRE = ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete'] as const;
 export const estBijou = (r: unknown): r is IdBijou => typeof r === 'string' && Object.hasOwn(BIJOUX, r);
 
 /** Une recette par ressource fabriquée seule. */
@@ -369,6 +380,10 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   pupitre_copiste: { materiaux: { planches: 16, clous: 3, cuivre: 1, cire: 2 }, jours: 7, metier: 'menuisier' },
   bibliotheque: { materiaux: { planches: 30, clous: 6, cuivre: 1, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
   etabli_orfevre: { materiaux: { planches: 18, clous: 4, cuir: 1, cuivre: 2, fer: 2 }, jours: 8, metier: 'menuisier' },
+  coffret_etoiles: { materiaux: { argent: 6, lapis_lazuli: 2 }, jours: 10, metier: 'orfevre' },
+  arbre_oiseaux: { materiaux: { or: 5, emeraude: 2 }, jours: 14, metier: 'orfevre' },
+  oeuf_nid: { materiaux: { or: 6, lapis_lazuli: 2, diamant: 2 }, jours: 20, metier: 'orfevre' },
+  couronne_fete: { materiaux: { or: 8, emeraude: 2, diamant: 3 }, jours: 25, metier: 'orfevre' },
   rouet: { materiaux: { planches: 6, clous: 1 }, jours: 2, metier: 'menuisier' },
   egouttoir: { materiaux: { planches: 5, osier: 1 }, jours: 1, metier: 'menuisier' },
   moule_chandelles: { materiaux: { planches: 2, fer: 1 }, jours: 0.5, metier: 'menuisier' },

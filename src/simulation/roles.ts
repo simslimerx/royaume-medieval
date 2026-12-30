@@ -1,5 +1,5 @@
 import { MEUBLES } from '../donnees/meubles';
-import { IDS_BIJOUX } from '../donnees/recettes';
+import { CHEFS_D_OEUVRE, IDS_BIJOUX } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
@@ -50,6 +50,8 @@ interface Poses {
   readonly abri: number;
   /** Sortes de beaux meubles. */
   readonly beaux: number;
+  /** Estime par jour des chefs-d'œuvre d'orfèvre exposés dans la maison. */
+  readonly chefs: number;
 }
 /** Du milieu d'un siège au bord d'une table tournée. */
 function auBord(p: Vec, t: Vec & { l: number; h: number; angle: number }): number {
@@ -74,7 +76,7 @@ export function posesDe(etat: EtatJeu): Poses {
     const fiche = MEUBLES[f.type];
     if (!fiche || !estFait(etat, f.id) || (f.maisonId !== null && prises.has(f.maisonId))) return [];
     const { l, h } = tailleMeuble(f);
-    return [{ ...poseMonde(etat, f), id: f.id, type: f.type, niveau: fiche.niveau, logement: logementDe(etat, f), categorie: fiche.categorie, l, h }];
+    return [{ ...poseMonde(etat, f), id: f.id, type: f.type, maisonId: f.maisonId, niveau: fiche.niveau, logement: logementDe(etat, f), categorie: fiche.categorie, l, h }];
   });
   const de = (c: string): typeof la => la.filter((x) => x.categorie === c);
   const tables = de('table').map((t) => ({ ...t, reste: Math.max(1, Math.floor((2 * (t.l + t.h)) / TABLE.couvert)) }));
@@ -95,7 +97,8 @@ export function posesDe(etat: EtatJeu): Poses {
     bains: la.filter((x) => Object.hasOwn(BAINS, x.type)),
     etude: mieux(de('bureau'), (x) => ETUDE.base + ETUDE.parNiveau * (x.niveau - 1)), musique: mieux(la.filter((x) => Object.hasOwn(VEILLEE.instruments, x.type)), (x) => VEILLEE.instruments[x.type]!),
     abri: la.reduce((n, x) => n + ((c) => (c && 'or' in c ? c.or : 0))(MEUBLES[x.type]!.capacite), 0),
-    beaux: new Set(la.filter((x) => x.niveau >= BEAUTE.niveau).map((x) => x.type)).size,
+    chefs: CHEFS_D_OEUVRE.reduce((n, t) => n + (la.some((x) => x.type === t && x.maisonId !== null) ? BIJOUX_CHEZ_SOI.chefs[t] : 0), 0),
+    beaux: new Set(la.filter((x) => x.niveau >= BEAUTE.niveau && !Object.hasOwn(BIJOUX_CHEZ_SOI.chefs, x.type)).map((x) => x.type)).size,
   };
   connus = { meubles: etat.meubles, faits, maisons: etat.maisons, creusees, prises, r };
   return r;
@@ -233,8 +236,8 @@ export function rangeChezSoi(m: Pick<Monde, 'etat' | 'sim'>, r: IdRessource): nu
 export const livresChezSoi = (m: Pick<Monde, 'etat' | 'sim'>): number => Math.floor(rangeChezSoi(m, 'livres') + 1e-6);
 /** Estime gagnée par jour grâce aux livres. */
 export const estimeDesLivres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(LIVRES.max, livresChezSoi(m) * LIVRES.parLivre) : 0);
-/** Estime gagnée par jour grâce aux bijoux, engagés ou non. */
-export const estimeDesBijoux = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BIJOUX_CHEZ_SOI.max, IDS_BIJOUX.reduce((n, r) => n + Math.floor(rangeChezSoi(m, r) + 1e-6) * BIJOUX_CHEZ_SOI.par[r], 0)) : 0);
+/** Estime gagnée par jour grâce aux bijoux, engagés ou non, et aux chefs-d'œuvre exposés. */
+export const estimeDesBijoux = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BIJOUX_CHEZ_SOI.max, posesDe(m.etat).chefs + IDS_BIJOUX.reduce((n, r) => n + Math.floor(rangeChezSoi(m, r) + 1e-6) * BIJOUX_CHEZ_SOI.par[r], 0)) : 0);
 /** Tout ce qu'une belle maison donne d'estime par jour : ses meubles, ses livres, ses bijoux. */
 export const estimeDeLaMaison = (m: Pick<Monde, 'etat' | 'sim'>): number => estimeDesMeubles(m) + estimeDesLivres(m) + estimeDesBijoux(m);
 

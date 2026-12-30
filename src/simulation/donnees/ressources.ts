@@ -38,7 +38,7 @@ export const SAC_DOUBLE = 59;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {
-  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3, livres: 0.3, bijoux_argent: 0.05, bijoux: 0.05, bijoux_emeraude: 0.05, bijoux_diamant: 0.05,
+  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3, livres: 0.3, bijoux_anneau_cuivre: 0.05, bijoux_bracelet_cuivre: 0.05, bijoux_argent: 0.05, bijoux_bracelet_argent: 0.05, bijoux_anneau_or: 0.05, bijoux_collier_argent: 0.05, bijoux: 0.05, bijoux_bracelet_or: 0.05, bijoux_emeraude: 0.05, bijoux_collier_lapis: 0.05, bijoux_bracelet_emeraude: 0.05, bijoux_diamant: 0.05,
 };
 
 /** Ressources qui se gâtent à terre, en plus de la nourriture. */
@@ -56,7 +56,7 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
   minerai_fer: 'le minerai de fer', minerai_cuivre: 'le minerai de cuivre', minerai_etain: 'le minerai d’étain', minerai_plomb: 'le minerai de plomb', minerai_argent: 'le minerai d’argent', minerai_or: 'le minerai d’or',
   lapis_brut: 'le lapis-lazuli brut', emeraude_brute: 'les émeraudes brutes', diamant_brut: 'les diamants bruts', charbon_bois: 'le charbon de bois',
   viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', cuir: 'le cuir',
-  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux_argent: 'les anneaux d’argent', bijoux: 'les bijoux au lapis-lazuli', bijoux_emeraude: 'les bijoux à l’émeraude', bijoux_diamant: 'les bijoux au diamant', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures',
+  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux_anneau_cuivre: 'les anneaux de cuivre', bijoux_bracelet_cuivre: 'les bracelets de cuivre', bijoux_argent: 'les anneaux d’argent', bijoux_bracelet_argent: 'les bracelets d’argent', bijoux_anneau_or: 'les anneaux d’or', bijoux_collier_argent: 'les colliers d’argent', bijoux: 'les anneaux au lapis-lazuli', bijoux_bracelet_or: 'les bracelets d’or', bijoux_emeraude: 'les colliers à l’émeraude', bijoux_collier_lapis: 'les colliers de lapis-lazuli', bijoux_bracelet_emeraude: 'les bracelets à l’émeraude', bijoux_diamant: 'les diadèmes au diamant', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures',
 };
 
 /** Les réserves du catalogue, avec leur article. */

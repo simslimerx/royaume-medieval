@@ -16,7 +16,7 @@ import { cheminee, fourneau } from './cuissons-nobles';
 import { cuveBiere, metierTisser, meuleBras } from './pain-toile';
 import { egouttoir, mouleChandelles, rouet } from './laine-lait';
 import { bibliotheque, pupitreCopiste } from './livres';
-import { etabliOrfevre } from './orfevrerie';
+import { arbreOiseaux, coffretEtoiles, couronneFete, etabliOrfevre, oeufNid } from './orfevrerie';
 import { ratelierFoin } from './etable';
 import { atrePierre, foyer } from './feux';
 import { enclume, souffletForge } from './forge';
@@ -222,6 +222,10 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   pupitre_copiste: pupitreCopiste,
   bibliotheque,
   etabli_orfevre: etabliOrfevre,
+  coffret_etoiles: coffretEtoiles,
+  arbre_oiseaux: arbreOiseaux,
+  oeuf_nid: oeufNid,
+  couronne_fete: couronneFete,
 };
 
 export interface OptionsMeuble {

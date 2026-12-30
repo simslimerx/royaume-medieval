@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IDS_BIJOUX } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -139,12 +138,13 @@ const enAttente = (e: EtatJeu): S.Famille | undefined => familles(e).find((f) =>
 
 describe('les bijoux passent de main en main', () => {
   it('offerts aux familles, donnés en dot, engagés, saisis : chacun est compté une fois', () => {
-    // Au village : un bijou de chaque sorte, à qui veut bien le prendre.
+    const QUATRE = ['bijoux_bracelet_cuivre', 'bijoux', 'bijoux_emeraude', 'bijoux_diamant'] as const;
+    // Au village : quatre bijoux de sortes différentes, à qui veut bien le prendre.
     let e = auRang(auDebutDe(unVillage(4), 'ordinaire'), 3, 12);
-    for (const [i, r] of IDS_BIJOUX.entries()) e = donner(e, r, 3, { x: D.o.x + 8 + 2 * i, y: D.o.y + 11 });
+    for (const [i, r] of QUATRE.entries()) e = donner(e, r, 3, { x: D.o.x + 8 + 2 * i, y: D.o.y + 11 });
     const chezEux = installees(e);
-    for (const [i, r] of IDS_BIJOUX.entries()) e = faire(e, ok(S.offrirCadeau(e, chezEux[i]!.id, r)), `offrir ${r}`, 'offrir');
-    expect(IDS_BIJOUX.map((r) => e.simulation!.bilan.vendu[r])).toEqual([1, 1, 1, 1]);
+    for (const [i, r] of QUATRE.entries()) e = faire(e, ok(S.offrirCadeau(e, chezEux[i]!.id, r)), `offrir ${r}`, 'offrir');
+    expect(QUATRE.map((r) => e.simulation!.bilan.vendu[r])).toEqual([1, 1, 1, 1]);
     // Deux en gage chez le seigneur ; il en saisit un, puis se sert dans les marchandises sans toucher au second prêt.
     e = avecSim(e, { pieces: 0 });
     e = faire(e, ok(S.emprunter(e, 'suzerain', 500, ['bijou/bijoux_diamant/1'])), 'engager');

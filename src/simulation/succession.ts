@@ -1,6 +1,6 @@
 import { de } from '../economie/elision';
 import type { IdMetier } from '../donnees/metiers';
-import { type IdBijou, estBijou } from '../donnees/recettes';
+import { BIJOUX, type IdBijou, estBijou } from '../donnees/recettes';
 import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte, hacher } from '../rendu/alea';
 import { graineRessemblante } from '../rendu/personnages/apparence';
@@ -10,7 +10,7 @@ import { estCouverte } from './bati';
 import type { Personne } from './contrat';
 import { reserver } from './designation';
 import { ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
-import { AGES_VIE, FIN, METIERS_ENFANT, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
+import { AGES_VIE, DOT_BIJOU, FIN, METIERS_ENFANT, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
 import { fonderUneFamille, renoncer } from './familles';
 import { resteDeLaLecon } from './lecons';
 import type { Sexe } from './familles-etat';
@@ -255,7 +255,11 @@ export const doter = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot, b
     if (n > m.sim.pieces) return { raison: `Il te manque ${Math.ceil(n - m.sim.pieces)} pièces pour cette dot.` };
     m.sim.pieces -= n;
     compterDot(m, n);
-    if (bijou !== undefined && prendreUnBijou(m, bijou)) noter(m, 'utilise', bijou, 1);
+    if (bijou !== undefined && prendreUnBijou(m, bijou)) {
+      noter(m, 'utilise', bijou, 1);
+      const [v, dit] = [m.sim.familles?.village, DOT_BIJOU[BIJOUX[bijou].forme] ?? 0];
+      if (v && dit) m.sim.familles = { ...m.sim.familles!, village: { ...v, reputation: Math.min(100, v.reputation + dit) } };
+    }
     const q = libererDeTout(m, p);
     for (const [r, x] of entrees(q.porte)) poserASol(m, r, x, q.x, q.y, q.etage);
     quitterLaMaison(m, q, 'parti');

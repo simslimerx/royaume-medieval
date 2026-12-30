@@ -1,6 +1,6 @@
 import { COFFRE_ATTENDU } from './commerce';
 import type { IdMetier } from '../../donnees/metiers';
-import type { Quantites } from '../../donnees/recettes';
+import { BIJOUX, IDS_BIJOUX, type IdBijou, type Quantites } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 
 /**
@@ -121,6 +121,8 @@ export interface RecetteFour {
   garde?: Quantites;
   /** Jamais commencée sans un ordre du joueur. */
   surOrdre?: true;
+  /** « famille/identifiant » de `NIVEAUX_OBJETS` : elle attend ce niveau, si les niveaux sont allumés. */
+  ouvre?: string;
   /** Elle donne un meuble tout fait, mis en réserve sous le toit, et non une matière. */
   meuble?: string;
 }
@@ -131,9 +133,9 @@ const bas = (nom: string, materiaux: Quantites, chaleur: number, ressource: IdRe
 const grand = (nom: string, materiaux: Quantites, chaleur: number, ressource: IdRessource, quantite: number, plus: Partial<RecetteFour> = {}): RecetteFour =>
   ({ atelier: 'four_fondeur', nom, materiaux, chaleur, ouvrage: 1.5, cuisson: 12, visites: 1, visite: 1, sortir: 0.5, produit: { ressource, quantite }, metiers: ['fondeur'], metierObligatoire: true, casse: 0, ...plus });
 
-/** Un bijou à la fois : les quantités de la recette qui fixe son prix, et dix heures par jour d'ouvrage. */
-const joyau = (nom: string, materiaux: Quantites, ouvrage: number, ressource: IdRessource): RecetteFour =>
-  ({ atelier: 'etabli_orfevre', nom, materiaux, chaleur: 0, ouvrage, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource, quantite: 1 }, metiers: ['orfevre'], metierObligatoire: true, casse: 0 });
+/** Un bijou à la fois : les quantités de la recette qui fixe son prix, et dix heures par jour d'ouvrage. Il s'ouvre à son niveau (`NIVEAUX_OBJETS.bijou`). */
+const joyau = (id: IdBijou): RecetteFour =>
+  ({ atelier: 'etabli_orfevre', nom: BIJOUX[id].nom, materiaux: BIJOUX[id].materiaux, chaleur: 0, ouvrage: BIJOUX[id].jours * 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: id, quantite: 1 }, metiers: ['orfevre'], metierObligatoire: true, casse: 0, ouvre: `bijou/${id}` });
 /** La meule tourne toute seule un jour durant : on ne fait que remplir la trémie et ensacher. */
 const moulin = (atelier: IdAtelier): RecetteFour => ({ atelier, nom: 'Farine', materiaux: { ble: 16 }, chaleur: 0, ouvrage: 1, cuisson: 20, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'farine', quantite: 4 }, metiers: ['meunier'], casse: 0.2, garde: { ble: 24 } });
 
@@ -185,10 +187,18 @@ export const RECETTES_FOUR = {
   tapisserie: { atelier: 'metier_tapisserie', nom: 'Tapisserie', materiaux: { fil: 10, teinture: 2 }, chaleur: 0, ouvrage: 60, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'meubles', quantite: 1 }, metiers: ['tapissier'], casse: 0, meuble: 'tapisserie' },
   // Chapitre 6. Il faut savoir écrire : personne d'autre que le copiste ne s'y met. Il laisse de quoi coudre une outre et monter un four.
   livre: { atelier: 'pupitre_copiste', nom: 'Livre', materiaux: { peaux: 2, cuir: 1 }, chaleur: 0, ouvrage: 40, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'livres', quantite: 1 }, metiers: ['copiste'], metierObligatoire: true, casse: 0, garde: { cuir: 2 } },
-  anneau_argent: joyau('Anneau d’argent', { argent: 1 }, 10, 'bijoux_argent'),
-  bijou_lapis: joyau('Bijou au lapis-lazuli', { or: 1, lapis_lazuli: 1 }, 20, 'bijoux'),
-  bijou_emeraude: joyau('Bijou à l’émeraude', { or: 1, emeraude: 1 }, 30, 'bijoux_emeraude'),
-  bijou_diamant: joyau('Bijou au diamant', { or: 1, diamant: 1 }, 50, 'bijoux_diamant'),
+  bijou_anneau_cuivre: joyau('bijoux_anneau_cuivre'),
+  bijou_bracelet_cuivre: joyau('bijoux_bracelet_cuivre'),
+  anneau_argent: joyau('bijoux_argent'),
+  bijou_bracelet_argent: joyau('bijoux_bracelet_argent'),
+  bijou_anneau_or: joyau('bijoux_anneau_or'),
+  bijou_collier_argent: joyau('bijoux_collier_argent'),
+  bijou_lapis: joyau('bijoux'),
+  bijou_bracelet_or: joyau('bijoux_bracelet_or'),
+  bijou_emeraude: joyau('bijoux_emeraude'),
+  bijou_collier_lapis: joyau('bijoux_collier_lapis'),
+  bijou_bracelet_emeraude: joyau('bijoux_bracelet_emeraude'),
+  bijou_diamant: joyau('bijoux_diamant'),
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
 export const IDS_RECETTES_FOUR = Object.keys(RECETTES_FOUR) as readonly IdRecetteFour[];
@@ -234,6 +244,6 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'tanne des peaux dans une cuve, ou attends le marchand : il en apporte une fois par saison',
   ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
   fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', livres: 'un copiste en écrit à son pupitre, avec des peaux et du cuir', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
-  ...(Object.fromEntries((['bijoux_argent', 'bijoux', 'bijoux_emeraude', 'bijoux_diamant'] as const).map((r) => [r, 'un orfèvre en fait à son établi'])) as Partial<Record<IdRessource, string>>),
+  ...(Object.fromEntries(IDS_BIJOUX.map((r) => [r, 'un orfèvre en fait à son établi'])) as Partial<Record<IdRessource, string>>),
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };

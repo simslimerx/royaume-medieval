@@ -11,7 +11,7 @@ import type { Vec } from '../rendu/contrat';
 import { graineRessemblante } from '../rendu/personnages/apparence';
 import { PAS_PAR_AN, ageDePersonne, annees, bouchesDesPetits, naissance, selonLAge, sexeDe } from './ages';
 import { estCouverte, estFait } from './bati';
-import { BIJOU_SIMPLE, aucunBijou, bijouxLibres, unBijou } from './bijoux';
+import { aucunBijou, bijouSimple, bijouxLibres, unBijou } from './bijoux';
 import type { Activite, Ordre, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS, type Gout, NOMS_FAMILLES } from './donnees/familles';
@@ -201,7 +201,8 @@ export function cadeauPour(m: Monde, c: Promis, bijou?: IdBijou): { cadeau: Cade
   if (aOffrir(m)) return { cadeau: { r: 'tapisserie', q: 1 }, aSonGout: true, dit: TAPISSERIE_DITE };
   if (rationsEnReserve(m, aDuFeu(m.etat)) >= PANIER + 1) return { cadeau: { r: 'panier', q: PANIER }, aSonGout: false, dit: 'un panier de vivres' };
   // Le bijou en dernier : jamais d'office quand un cadeau moins cher est là.
-  if (bijouxLibres(m, BIJOU_SIMPLE) > 0) return { cadeau: { r: BIJOU_SIMPLE, q: 1 }, aSonGout: true, dit: unBijou(BIJOU_SIMPLE) };
+  const b = bijouSimple(m);
+  if (b) return { cadeau: { r: b, q: 1 }, aSonGout: true, dit: unBijou(b) };
   return { raison: `Il te faut ${enClair(ressource, q)}, ou de quoi remplir un panier.` };
 }
 /** `bijou` : celui que l'on choisit d'offrir. Absent : ce que dit `cadeauPour`. */

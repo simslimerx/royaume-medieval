@@ -1,8 +1,9 @@
 import { contourEncre, remplir } from '../encre';
-import { courbe, ovale, rectangle, rectangleArrondi } from '../formes';
+import { courbe, ovale, polygoneRegulier, rectangleArrondi } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir } from '../palette';
 import { ombreContact, ombreInterne } from '../volume';
-import { gemme } from './ornements';
+import type { Vec } from '../contrat';
+import { gemme, metal, perles, velours } from './ornements';
 import { type Ctx, type Plan, boule, filet, objetMeuble, patine, plateau, poteau, rivet } from './outils';
 import { bougie } from './vaisselle';
 
@@ -96,4 +97,131 @@ export function etabliOrfevre(p: Plan) {
       patine(ctx, contour, p, 0.1);
     }),
   ];
+}
+
+const OR = PALETTE.or;
+const ARGENT = '#d5dce2';
+/** Le présentoir des chefs-d'œuvre : une colonne de bois sombre cerclée de métal, et son velours. L'ombre longue dit qu'il est haut. */
+function presentoir(p: Plan, contour: readonly Vec[], bord: string, drap: string, dessus: (ctx: Ctx) => void) {
+  return [{ ...objetMeuble(p, contour, (ctx) => {
+    remplir(ctx, contour, p.nuance('#4a2d20', 1, 0.05));
+    ombreInterne(ctx, contour, 0.05, 0.4);
+    contourEncre(ctx, contour, { ep: 0.034, graine: p.graine });
+    const reduit = (k: number): Vec[] => contour.map((q) => ({ x: q.x * k, y: q.y * k }));
+    metal(ctx, reduit(0.87), bord, p.graine, { ep: 0.018, relief: 0.012 });
+    velours(ctx, reduit(0.77), p.nuance(drap, 5, 0.04), p.graine, 0.15);
+    filet(ctx, reduit(0.77), PALETTE.encre, 0.012, true);
+    dessus(ctx);
+  }), brille: true }];
+}
+const octogone = (l: number): Vec[] => polygoneRegulier(0, 0, l / 2 / Math.cos(Math.PI / 8), 8, Math.PI / 8);
+/** Un coffret d'argent dont le couvercle est un ciel de lapis, avec ses étoiles d'or et sa lune. */
+export function coffretEtoiles(p: Plan) {
+  const { l, h, graine, modele } = p;
+  return presentoir(p, rectangleArrondi(0, 0, l, h, 0.05), ARGENT, '#6b2338', (ctx) => {
+    const boite = rectangleArrondi(0, 0, l * 0.66, h * 0.62, 0.03);
+    ombreContact(ctx, boite, 0.07, 0.65);
+    metal(ctx, boite, ARGENT, graine + 1, { ep: 0.022, relief: 0.016 });
+    const ciel = rectangleArrondi(0, 0, l * 0.54, h * 0.46, 0.02);
+    remplir(ctx, ciel, ['#1f3f9c', '#3f78c8'][modele]!);
+    ombreInterne(ctx, ciel, 0.05, 0.4);
+    filet(ctx, ciel, PALETTE.encre, 0.012, true);
+    remplir(ctx, ovale(0.1, -0.02, 0.062, 0.062, 1, 0), eclaircir(OR, 0.4));
+    remplir(ctx, ovale(0.128, -0.034, 0.052, 0.052, 1, 0), ['#1f3f9c', '#3f78c8'][modele]!);
+    for (const [x, y, r] of [[-0.15, -0.07, 0.026], [-0.05, 0.05, 0.02], [-0.16, 0.06, 0.016], [-0.02, -0.08, 0.016], [0.17, 0.07, 0.018], [0.03, 0.09, 0.012]] as const) {
+      const etoile = Array.from({ length: 10 }, (_, i) => { const [a, q] = [(i / 10) * Math.PI * 2 - Math.PI / 2, i % 2 ? r * 0.45 : r]; return { x: x + Math.cos(a) * q, y: y + Math.sin(a) * q }; });
+      remplir(ctx, etoile, eclaircir(OR, 0.45));
+    }
+    for (const x of [-1, 1]) for (const y of [-1, 1]) boule(ctx, x * l * 0.31, y * h * 0.28, 0.024, OR, graine);
+    boule(ctx, 0, h * 0.31, 0.028, OR, graine);
+  });
+}
+/** Un petit arbre d'or vu d'en haut : ses branches, ses feuilles d'émeraude, et quatre oiseaux qui s'y posent. */
+export function arbreOiseaux(p: Plan) {
+  const { l, graine, modele } = p;
+  return presentoir(p, octogone(l), OR, '#27468a', (ctx) => {
+    const pied = ovale(0, 0, 0.13, 0.13, 1, 0);
+    ombreContact(ctx, ovale(0, 0, 0.29, 0.29, graine, 0.06), 0.06, 0.5);
+    metal(ctx, pied, OR, graine, { ep: 0.018, relief: 0.012 });
+    const bouts = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2 + 0.2; const r = 0.23 + 0.07 * p.tirage(60 + i); return { a, x: Math.cos(a) * r, y: Math.sin(a) * r }; });
+    for (const b of bouts) {
+      const branche = courbe([{ x: 0, y: 0 }, { x: Math.cos(b.a + 0.3) * 0.13, y: Math.sin(b.a + 0.3) * 0.13 }, b], 6);
+      filet(ctx, branche, PALETTE.encre, 0.046);
+      filet(ctx, branche, eclaircir(OR, 0.12), 0.026);
+    }
+    const feuille = (x: number, y: number, a: number): void => {
+      const f = [[0.045, 0], [0, 0.022], [-0.045, 0], [0, -0.022]].map(([u, w]) => ({ x: x + Math.cos(a) * u! - Math.sin(a) * w!, y: y + Math.sin(a) * u! + Math.cos(a) * w! }));
+      remplir(ctx, f, p.nuance('#1f9a55', Math.round(a * 10), 0.12));
+      contourEncre(ctx, f, { ep: 0.011, graine });
+      remplir(ctx, ovale(x - 0.008, y - 0.008, 0.012, 0.006, 1, 0, a, 6), '#a8f0c4');
+    };
+    for (const [i, b] of bouts.entries()) for (const d of [-0.5, 0, 0.5]) { const k = d ? 0.78 : 1.06; feuille(b.x * k + Math.cos(b.a + 1.57) * d * 0.12, b.y * k + Math.sin(b.a + 1.57) * d * 0.12, b.a + d * 1.4 + i * 0.1); }
+    // Les oiseaux : un corps rond, la queue, le bec d'or.
+    const plume = ['#f7f3e6', '#5f9bdc'][modele]!;
+    for (const [x, y, a] of [[-0.13, -0.12, 2.4], [0.15, -0.08, -0.5], [0.05, 0.17, 1.2], [-0.16, 0.12, -2.6]] as const) {
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      filet(ctx, [{ x: x - c * 0.03, y: y - s * 0.03 }, { x: x - c * 0.085, y: y - s * 0.085 }], PALETTE.encre, 0.042);
+      filet(ctx, [{ x: x - c * 0.03, y: y - s * 0.03 }, { x: x - c * 0.08, y: y - s * 0.08 }], assombrir(plume, 0.12), 0.024);
+      const corps = ovale(x, y, 0.047, 0.036, 1, 0, a);
+      remplir(ctx, corps, plume);
+      contourEncre(ctx, corps, { ep: 0.014, graine });
+      boule(ctx, x + c * 0.04, y + s * 0.04, 0.022, plume, graine);
+      filet(ctx, [{ x: x + c * 0.058, y: y + s * 0.058 }, { x: x + c * 0.08, y: y + s * 0.08 }], '#e08a2e', 0.016);
+    }
+    boule(ctx, 0, 0, 0.034, eclaircir(OR, 0.25), graine);
+  });
+}
+/** Un œuf de pierre bleue, couché dans un nid de brins d'or, semé de diamants. */
+export function oeufNid(p: Plan) {
+  const { l, graine, modele } = p;
+  return presentoir(p, octogone(l), OR, '#1f5a45', (ctx) => {
+    ombreContact(ctx, ovale(0, 0, 0.25, 0.23, graine, 0.05), 0.06, 0.6);
+    remplir(ctx, ovale(0, 0, 0.24, 0.22, graine, 0.05), assombrir(OR, 0.5));
+    for (let i = 0; i < 46; i++) {
+      const [a, r, d] = [p.tirage(100 + i) * Math.PI * 2, 0.17 + 0.075 * p.tirage(150 + i), 0.35 + 0.3 * p.tirage(200 + i)];
+      const brin = [-1, 0, 1].map((k) => ({ x: Math.cos(a + k * d) * (r + (k ? 0.015 : 0)), y: Math.sin(a + k * d) * (r + (k ? 0.015 : 0)) * 0.93 }));
+      filet(ctx, courbe(brin, 5), alpha(PALETTE.encre, 0.8), 0.022);
+      filet(ctx, courbe(brin, 5), p.tirage(250 + i) > 0.5 ? eclaircir(OR, 0.25) : OR, 0.013);
+    }
+    const oeuf = Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * Math.PI * 2; return { x: Math.cos(a) * 0.105 * (1 + 0.13 * Math.sin(a)), y: -0.01 + Math.sin(a) * 0.14 }; });
+    ombreContact(ctx, oeuf, 0.04, 0.6);
+    const g = ctx.createRadialGradient(-0.035, -0.07, 0.01, 0, 0, 0.17);
+    g.addColorStop(0, '#a9c8ff');
+    g.addColorStop(0.4, '#3a68cf');
+    g.addColorStop(1, '#17307f');
+    remplir(ctx, oeuf, g);
+    contourEncre(ctx, oeuf, { ep: 0.02, graine });
+    for (const y of [-0.055, 0.045]) filet(ctx, courbe([{ x: -0.095, y: y - 0.012 }, { x: 0, y: y + 0.018 }, { x: 0.095, y: y - 0.012 }], 6), eclaircir(OR, 0.2), 0.013);
+    for (const [x, y] of [[0, -0.1], [-0.05, -0.005], [0, 0.005], [0.05, -0.005], [-0.03, 0.09], [0.03, 0.09]] as const) gemme(ctx, x, y, 0.017, '#eafaff', '#f4f7fa');
+    if (modele) for (const a of [0.4, 1.3, 2.2, 3.5, 4.6, 5.6]) { const [x, y] = [Math.cos(a) * 0.215, Math.sin(a) * 0.2]; for (let i = 0; i < 5; i++) boule(ctx, x + Math.cos(i * 1.257) * 0.017, y + Math.sin(i * 1.257) * 0.017, 0.011, '#f6b8c8', graine); boule(ctx, x, y, 0.009, OR, graine); }
+  });
+}
+/** Une couronne légère, de feuilles d'or et de pierres, posée sur son coussin à glands. */
+export function couronneFete(p: Plan) {
+  const { l, graine, modele } = p;
+  return presentoir(p, octogone(l), OR, '#3b2a22', (ctx) => {
+    const teinte = ['#7d2436', '#27468a'][modele]!;
+    const carre = rectangleArrondi(0, 0, 0.46, 0.46, 0.06, Math.PI / 4);
+    for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; boule(ctx, Math.cos(a) * 0.305, Math.sin(a) * 0.305, 0.026, OR, graine); }
+    ombreContact(ctx, carre, 0.05, 0.55);
+    velours(ctx, carre, teinte, graine, 0.3);
+    contourEncre(ctx, carre, { ep: 0.02, graine });
+    const n = 12;
+    const cercle = ovale(0, 0, 0.165, 0.165, 1, 0, 0, 36);
+    ombreContact(ctx, cercle, 0.05, 0.6);
+    // Les feuilles se dressent autour du cercle : on les voit d'en haut, ouvertes comme une fleur.
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const R = i % 3 ? 0.225 : 0.255;
+      const f = [[0.15, 0.028], [(0.15 + R) / 2, 0.034], [R, 0], [(0.15 + R) / 2, -0.034], [0.15, -0.028]].map(([u, w]) => ({ x: c * u! - s * w!, y: s * u! + c * w! }));
+      remplir(ctx, f, eclaircir(OR, i % 2 ? 0.08 : 0.24));
+      contourEncre(ctx, f, { ep: 0.013, graine });
+    }
+    filet(ctx, cercle, PALETTE.encre, 0.064, true);
+    filet(ctx, cercle, OR, 0.042, true);
+    filet(ctx, ovale(-0.004, -0.006, 0.17, 0.17, 1, 0, 0, 36), eclaircir(OR, 0.5), 0.01, true);
+    perles(ctx, ovale(0, 0, 0.132, 0.132, 1, 0, 0, 36), 0.036, 0.011, '#f7efdf');
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.26; gemme(ctx, Math.cos(a) * 0.165, Math.sin(a) * 0.165, i % 2 ? 0.02 : 0.026, i % 2 ? '#1f9a55' : '#e6f8ff', OR); }
+  });
 }
