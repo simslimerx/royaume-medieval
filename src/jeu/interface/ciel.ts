@@ -123,7 +123,7 @@ export function lignesGelee(etat: EtatJeu, parcelleId: string): LigneFiche[] {
   if (g.etat === 'demande') return [{ ...l, sorte: 'demandee', bouton: 'Arrêter', detail: 'C’est demandé.', ordre: (e) => couvrirChamp(e, parcelleId, false) }];
   const perte = Math.max(1, Math.round(g.perte * 100));
   const detail = `Il va geler ${g.quand}. Sans paille, il perdra ${perte} % de sa récolte. Il en faut ${g.bottes} botte${g.bottes > 1 ? 's' : ''}.`;
-  return [{ ...l, court: `${g.bottes} botte${g.bottes > 1 ? 's' : ''}`, detail: g.possible ? detail : `${detail} Fauche des herbes hautes pour en avoir.`, sorte: g.possible ? 'proposee' : 'refusee', dit: () => 'Il va couvrir ce champ.', ordre: (e) => couvrir(e, parcelleId) }];
+  return [{ ...l, court: `${g.bottes} botte${g.bottes > 1 ? 's' : ''}`, sous: `${g.bottes} botte${g.bottes > 1 ? 's' : ''} de paille`, detail: g.possible ? detail : `${detail} Fauche des herbes hautes pour en avoir.`, sorte: g.possible ? 'proposee' : 'refusee', dit: () => 'Il va couvrir ce champ.', ordre: (e) => couvrir(e, parcelleId) }];
 }
 /** Le bouton qui va avec l'alerte : couvrir le champ, rentrer le foin. */
 export function offresCiel(etat: EtatJeu, alertes: readonly Alerte[]): Offre[] {

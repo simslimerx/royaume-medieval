@@ -80,11 +80,11 @@ describe('le petit menu d’un chantier', () => {
   it('a sa rangée de matériaux ; une phrase de plus, et courte, seulement s’il manque quelque chose', () => {
     const { roulette: riche } = ouvrir({ bois: 40 });
     expect([riche.materiaux.map(compte), riche.retient]).toEqual([['0/8'], '']);
-    expect(riche.place.suite).toBe(25);
+    expect(riche.place.suite).toBe(20 + 8);
     const { roulette: pauvre } = ouvrir({});
     expect(pauvre.retient).toBe('Il manque 8 bûches : abats un arbre.');
-    expect(pauvre.place.suite).toBeLessThanOrEqual(19 + 26 + 6);
-    expect(pauvre.place.l).toBeLessThanOrEqual(226);
+    expect(pauvre.place.suite).toBeLessThanOrEqual(20 + 32 + 8);
+    expect(pauvre.place.l).toBe(236);
   });
   it('les matériaux ne se touchent pas ; les boutons gardent leur place', () => {
     const s = ouvrir({});

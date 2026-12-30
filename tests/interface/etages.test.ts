@@ -160,7 +160,7 @@ describe('agir sous terre', () => {
     t.r.choisir(-2);
     expect(t.tenir(f.mur ?? f)).toBe(true);
     const c = t.s.roulette.crans.find((x) => x.id === 'exploiter')!;
-    expect(c).toMatchObject({ note: 'reste 45', donne: 'minerai_cuivre', sorte: 'proposee' });
+    expect(c).toMatchObject({ sous: expect.stringMatching(/^Il en reste 45 sur/), donne: 'minerai_cuivre', sorte: 'proposee' });
     t.s.roulette.lancer('exploiter');
     expect(joueur(t.s.partie.etat).ordres.at(-1)).toMatchObject({ genre: 'travailler', cle: `d:etage/${f.id}` });
     t.tenir(f.mur ?? f);

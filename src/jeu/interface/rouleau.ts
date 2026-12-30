@@ -3,41 +3,45 @@ import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables } from './mode';
 import { compte, lireMateriau, tonDe } from './materiaux';
-import { type Cran, LIGNE } from './roulette';
+import { type Cran, type Ecrit, RESTE } from './roulette';
 import { SAISONS } from './vivres';
 import { imageCulture, imageDe, imageRessource } from './royaume/images';
 import type { Session } from './session';
 
-/** Dessine le petit menu d'Agir (`roulette.ts`) : un titre mince avec Détails et Fermer, une ligne par travail, une rangée de gestes. Même gabarit que le menu des meubles (`meubler/`). */
+/** Ce qu'il faut mesurer comme l'écran l'écrira : les mêmes tailles que dans `carte.css`. */
+const ECRITS: Readonly<Record<Ecrit, string>> = { titre: '700 15.5px', nom: '600 14px', sous: '400 12.5px' };
+/** Dessine le petit menu d'Agir (`roulette.ts`) : le titre avec Détails et Fermer, deux lignes par action, « Le reste » à déplier, une rangée de gestes. */
 export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLElement; suivre(): void } {
   const r = s.roulette;
   const titre = h('b', '');
-  const sous = h('span', '');
-  const marque = h('span', 'marque-crans');
-  const boutons = h('div', 'boutons-crans');
-  const tete = h('div', 'tete-crans', h('p', '', titre, sous), marque, boutons);
+  const dits = h('div', 'dits-crans');
+  const [avant, boutons] = [h('div', 'boutons-crans'), h('div', 'boutons-crans')];
+  const tete = h('div', 'tete-roulette', avant, h('div', 'mots-tete', titre, dits), boutons);
   // Un chantier : ce qui est sur place, ce qui manque, et la première chose à faire.
   const materiaux = h('div', 'materiaux-crans');
   const attente = h('p', '');
-  const suite = h('div', 'suite-tete', materiaux, attente);
+  const suite = h('div', 'sous-tete', materiaux, attente);
   const liste = h('div', 'crans');
   liste.setAttribute('role', 'menu');
   const fenetre = h('div', 'fenetre-crans', liste);
-  const curseur = h('i', 'curseur-crans');
-  const gestes = h('div', 'actions-meuble');
-  const element = h('div', 'roulette', tete, suite, fenetre, gestes, curseur);
+  // Plus haut que l'écran, sa liste s'efface du côté où il reste des choses à voir.
+  fenetre.dataset.sens = 'y';
+  const gestes = h('div', 'gestes-crans');
+  const element = h('div', 'roulette', tete, suite, fenetre, gestes);
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
-  if (crayon) r.mesurer = (texte, petit) => {
-    crayon.font = `${petit ? '600 11px' : '600 13.5px'} ${getComputedStyle(element).fontFamily || 'sans-serif'}`;
+  if (crayon) r.mesurer = (texte, ecrit) => {
+    const { fontFamily } = getComputedStyle(ecrit === 'titre' ? titre : element);
+    crayon.font = `${ECRITS[ecrit]} ${fontFamily || 'sans-serif'}`;
     return crayon.measureText(texte).width;
   };
   let vu = -1;
   let signature = '';
-  let dits = '';
+  let vusMateriaux = '';
+  let tetes = '';
   /** Les lignes viennent de changer sous le doigt : ce toucher-là visait l'ancienne. */
   let changee = -Infinity;
-  let lignes: { b: HTMLButtonElement; nom: HTMLElement; note: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
+  let lignes: { b: HTMLButtonElement; nom: HTMLElement; sous: HTMLElement; note: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
   // Trop long et resté ouvert, il se tire directement.
   let tire: { id: number; y: number; depuis: number; bouge: boolean } | null = null;
   fenetre.addEventListener('pointerdown', (e) => { tire = { id: e.pointerId, y: e.clientY, depuis: r.defil, bouge: false }; });
@@ -51,7 +55,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   });
   let vientDeTirer = false;
   for (const nom of ['pointerup', 'pointercancel'] as const) fenetre.addEventListener(nom, () => {
-    vientDeTirer = !!tire?.bouge && r.crans.filter((c) => c.ou === 'ligne').length > r.place.lignes;
+    vientDeTirer = !!tire?.bouge && (r.suites.avant || r.suites.apres);
     tire = null;
   });
   element.addEventListener('wheel', (e) => {
@@ -62,19 +66,23 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
 
   const faire = (c: Cran): HTMLElement => {
     const nom = h('b', '');
+    const sous = h('span', 'sous-cran');
     const note = h('span', 'etat-cran');
     const part = h('i', '');
     const jauge = h('span', 'jauge-recolte', part);
-    const b = bouton(c.ou === 'ligne' ? `cran${c.section ? ' section-cran' : ''}` : c.ou === 'geste' ? 'cran action-meuble' : 'cran titre-cran', () => {
+    const image = c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : icone(c.icone);
+    const dedans = c.ou === 'titre' ? [image] : c.ou === 'geste' ? [image, nom] : c.section ? [nom, note] : c.reste ? [nom, note, h('span', 'suite-cran')]
+      : [image, h('span', 'mots-cran', nom, sous, jauge), ...(c.saisons ? [h('span', 'saisons-cran', ...SAISONS.map(([s, lettre]) => h('i', c.saisons!.includes(s) ? s : 'non', c.saisons!.includes(s) ? lettre : '')))] : []), ...(c.vers ? [h('span', 'suite-cran')] : [])];
+    const genre = c.ou === 'titre' ? 'titre-cran' : c.ou === 'geste' ? 'geste-cran' : c.section ? 'section-cran' : c.reste ? 'reste-cran' : 'action-cran';
+    const b = bouton(`cran ${genre}`, () => {
       if (vientDeTirer) return void (vientDeTirer = false);
       if (performance.now() - changee > 350) r.lancer(c.id);
-    }, c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : c.section ? '' : icone(c.icone), ...(c.ou === 'titre' ? [] : [c.petit ? h('span', 'nom-cran', nom, h('small', '', c.petit)) : nom]),
-      ...(c.saisons ? [h('span', 'saisons-cran', ...SAISONS.map(([s, lettre]) => h('i', c.saisons!.includes(s) ? s : 'non', c.saisons!.includes(s) ? lettre : '')))] : []), ...(c.ou === 'ligne' ? [note, jauge] : []), ...(c.vers ? [h('span', 'suite-cran', '›')] : []));
+    }, ...dedans);
     b.setAttribute('role', 'menuitem');
     b.dataset.cran = c.id;
     // La souris vise en passant.
     b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && r.visee?.id !== c.id) r.viserId(c.id); });
-    lignes.push({ b, nom, note, part, jauge });
+    lignes.push({ b, nom, sous, note, part, jauge });
     return b;
   };
   return {
@@ -88,19 +96,22 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         return;
       }
       const { place, crans, index } = r;
-      titre.textContent = r.titre;
-      sous.textContent = insecables(r.sous);
-      sous.className = r.plis > 1 ? 'plie' : '';
-      marque.textContent = r.marque;
-      fenetre.style.height = `${place.lignes * LIGNE}px`;
+      titre.textContent = insecables(r.titre);
+      const lu = JSON.stringify([r.dits, r.pause]);
+      if (lu !== tetes) {
+        tetes = lu;
+        dits.replaceChildren(...r.dits.map((d) => h('span', '', insecables(d))), ...(r.pause ? [h('em', '', 'Le jeu est en pause')] : []));
+      }
+      fenetre.style.height = `${place.vue}px`;
       gestes.hidden = !place.gestes;
+      gestes.style.height = `${place.gestes}px`;
       tete.style.height = `${place.tete - place.suite}px`;
       suite.hidden = !place.suite;
       suite.style.height = `${place.suite}px`;
       attente.textContent = insecables(r.retient);
       const vus = JSON.stringify(r.materiaux);
-      if (vus !== dits) {
-        dits = vus;
+      if (vus !== vusMateriaux) {
+        vusMateriaux = vus;
         peintre.oublier(materiaux);
         materiaux.replaceChildren(...r.materiaux.map((m) => {
           const x = h('span', tonDe(m), imageRessource(peintre, m.ressource), h('b', '', compte(m)), m.sorte === 'route' ? h('span', '', 'en route') : null);
@@ -109,20 +120,27 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
           return x;
         }));
       }
-      const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}|${c.petit ?? ''}|${JSON.stringify(c.dessin) ?? ''}|${c.saisons?.join() ?? ''}`).join();
+      const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}|${JSON.stringify(c.dessin) ?? ''}|${c.saisons?.join() ?? ''}`).join();
       if (sig !== signature) {
         if (signature) changee = performance.now();
         signature = sig;
         peintre.oublier(liste);
         lignes = [];
         const faits = crans.map((c) => [c.ou, faire(c)] as const);
-        for (const [ou, dans] of [['ligne', liste], ['geste', gestes], ['titre', boutons]] as const) dans.replaceChildren(...faits.filter(([x]) => x === ou).map(([, b]) => b));
+        for (const [ou, dans] of [['ligne', liste], ['geste', gestes]] as const) dans.replaceChildren(...faits.filter(([x]) => x === ou).map(([, b]) => b));
+        // « Revenir » est à gauche du titre ; la loupe et la croix, à droite.
+        const titres = faits.filter(([x]) => x === 'titre').map(([, b]) => b);
+        avant.replaceChildren(...titres.filter((b) => b.dataset.cran === '+retour'));
+        boutons.replaceChildren(...titres.filter((b) => b.dataset.cran !== '+retour'));
       }
       crans.forEach((c, i) => {
         const x = lignes[i]!;
-        x.nom.textContent = c.bref;
+        x.nom.textContent = insecables(c.bref);
+        x.sous.textContent = insecables(c.sous);
+        x.sous.hidden = !c.sous;
         x.note.textContent = c.note;
-        x.note.className = `etat-cran${c.sorte === 'refusee' ? ' manque' : ''}`;
+        if (c.ou === 'ligne') x.b.style.height = `${r.haut(i)}px`;
+        if (c.id === RESTE) x.b.setAttribute('aria-expanded', String(c.reste === 'ouvert'));
         // La voix, et la souris qui s'arrête, ont le nom entier et l'effet.
         const dit = `${c.nom}${c.detail ? ` : ${insecables(c.detail)}` : ''}`;
         x.b.setAttribute('aria-label', dit);
@@ -136,10 +154,9 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       Object.assign(element.style, { left: `${place.x}px`, top: `${place.y}px`, width: `${place.l}px`, height: `${place.h}px` });
       element.classList.toggle('dehors', r.dehors);
       liste.style.transform = `translateY(${-r.defil}px)`;
-      const total = crans.filter((c) => c.ou === 'ligne').length * LIGNE;
-      const vue = place.lignes * LIGNE;
-      curseur.hidden = total <= vue;
-      Object.assign(curseur.style, { height: `${(vue * vue) / total - 6}px`, top: `${place.tete + 3 + (r.defil * vue) / total}px` });
+      const { avant: au, apres: ap } = r.suites;
+      fenetre.classList.toggle('suite-avant', au);
+      fenetre.classList.toggle('suite-apres', ap);
     },
   };
 }

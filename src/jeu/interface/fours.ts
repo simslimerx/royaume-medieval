@@ -49,14 +49,14 @@ function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
   if (!o.possible) return { ...l, sorte: 'refusee', detail: o.raison ?? '' };
   const manque = manques(o);
   if (f.mots) return {
-    ...l, sorte: 'proposee', court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
+    ...l, sorte: 'proposee', sous: manque.length ? `Il manque ${manque.join(' et ')}` : `${majuscule(sortie(o.sort))}, ${heures(o.ouvrage)}${o.cuisson ? `, puis ${heures(o.cuisson)} d’attente` : ''}`, court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
     detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${heures(o.ouvrage)} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier && !o.sort.meuble ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
     ordre: (e) => lancerFournee(e, { objetId: f.objetId, recette: o.recette }),
     dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : ${f.mots!.lance}.`),
   };
   const met = [...o.matieres.map((m) => combien(m.ressource, m.voulu)), ...(o.combustible ? [o.combustible.phrase] : [])].join(' ; ');
   return {
-    ...l, sorte: 'proposee', court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
+    ...l, sorte: 'proposee', sous: manque.length ? `Il manque ${manque.join(' et ')}` : `${majuscule(sortie(o.sort))}, ${heures(o.cuisson)} au feu`, court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
     detail: manque.length ? `Il manque ${manque.join(' et ')}. Donnera ${sortie(o.sort)}, en ${heures(o.cuisson)} au feu.` : `Avec ${met} : ${sortie(o.sort)}, en ${heures(o.cuisson)} au feu.`,
     ordre: (e) => lancerFournee(e, { objetId: f.objetId, recette: o.recette }),
     dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : il y porte ce qu’il faut, puis il allume.`),
@@ -72,7 +72,7 @@ function lignesSeul(f: VueFour): LigneFiche[] {
   const qui = majuscule(leMetier(f));
   const non = f.seul === 'non';
   return [{
-    id: 'seul', nom: non ? 'Laisser faire sans ordre' : 'Attendre mes ordres', bouton: non ? 'Laisser' : 'Attendre', sorte: 'proposee',
+    id: 'seul', nom: non ? 'Laisser faire sans ordre' : 'Attendre mes ordres', bouton: non ? 'Laisser' : 'Attendre', sorte: 'proposee', sous: non ? 'Dès qu’il y a de quoi' : 'Rien ne se fera sans toi',
     detail: non ? `${qui} s’y mettra dès qu’il y a de quoi.` : `${qui} s’y met sans un ordre dès qu’il y a de quoi, et te laisse une réserve.`,
     dit: () => (non ? 'Il marchera sans un ordre.' : 'Il attendra tes ordres.'), ordre: (e) => reglerAtelier(e, f.objetId, non),
   }];
@@ -89,7 +89,7 @@ function lignesFournee(etat: EtatJeu, f: Fournee, mots?: VueFour['mots']): Ligne
     ...(f.personneId === ID_JOUEUR || (f.etape === 'cuire' && !r.ok) ? [] : [r.ok ? { ...mener, sorte: 'proposee' as const, detail: f.etape === 'prete' ? (mots ? 'Il va sortir ce qui est prêt.' : 'Il va sortir la fournée.') : f.etape === 'cuire' ? (mots?.passer ? `Il va ${mots.passer}.` : 'Il va surveiller le feu.') : 'Avant ses autres ordres.', dit: () => 'Il s’en occupe.', ordre: (e: EtatJeu) => menerFournee(e, f.id) }
       : { ...mener, sorte: 'refusee' as const, detail: r.raison }]),
     { id: 'priorite', nom: presse ? 'En priorité' : 'Mettre en priorité', bouton: presse ? 'Retirer' : 'Priorité', detail: presse ? 'Avant le reste.' : 'Avant les autres travaux.', sorte: presse ? 'demandee' : 'proposee', dit: () => (presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait en premier.'), ordre: (e) => reglerFournee(e, f.id, { priorite: presse ? 2 : 3 }) },
-    { id: 'encore', nom: mots ? `${majuscule(mots.tour)} de plus` : 'Une fournée de plus', bouton: 'Ajouter', detail: encore ? `${encore} à la suite.` : 'La même chose, à la suite.', court: encore ? `+${encore}` : '', sorte: 'proposee', dit: (e) => `${lireFours(e)?.fours.find((x) => x.fournee?.id === f.id)?.fournee?.encore ?? 1} à la suite de celle-ci.`, ordre: (e) => reglerFournee(e, f.id, { encore: encore + 1 }) },
+    { id: 'encore', nom: mots ? `${majuscule(mots.tour)} de plus` : 'Une fournée de plus', bouton: 'Ajouter', detail: encore ? `${encore} à la suite.` : 'La même chose, à la suite.', sous: encore ? `${encore} à la suite` : 'La même chose, à la suite', sorte: 'proposee', dit: (e) => `${lireFours(e)?.fours.find((x) => x.fournee?.id === f.id)?.fournee?.encore ?? 1} à la suite de celle-ci.`, ordre: (e) => reglerFournee(e, f.id, { encore: encore + 1 }) },
     ...(encore ? [{ id: 'derniere', nom: mots ? 'Ce sera la dernière' : 'Celle-ci sera la dernière', bouton: 'Arrêter', detail: 'Rien à la suite.', sorte: 'proposee' as const, dit: () => 'Celle-ci sera la dernière.', ordre: (e: EtatJeu) => reglerFournee(e, f.id, { encore: 0 }) }] : []),
     ...(f.annulable ? [{ id: 'annuler', nom: mots ? 'Y renoncer' : 'Annuler la fournée', bouton: 'Annuler', detail: 'Ce qui est dedans revient à terre, à côté.', sorte: 'proposee' as const, dit: () => 'C’est annulé : ce qui était dedans est à terre.', ordre: (e: EtatJeu) => annulerFournee(e, f.id) }] : []),
   ];
@@ -126,7 +126,7 @@ function lignesPierre(p: VuePierre): LigneFiche[] {
   const nom = petit(p.nom);
   const encore = Math.max(p.garder, p.finies) + 1;
   return [
-    { id: `tri-${p.pierre}`, nom: `Tailler\u00a0: ${nom}`, bouton: 'Tailler', donne: p.pierre, court: p.garder > p.finies ? `${nombre(p.garder - p.finies)} en vue` : `${p.nombre} brutes`, detail: p.raison ?? `Il faut ${combien(p.brute, p.nombre)} pour une pierre. Tu en as ${nombre(Math.floor(p.brutes))}.`, sorte: 'proposee', dit: (e) => lireFours(e)?.pierres.find((x) => x.pierre === p.pierre)?.raison ?? 'Ce sera taillé.', ordre: (e) => reglerTri(e, p.pierre, encore) },
+    { id: `tri-${p.pierre}`, nom: `Tailler\u00a0: ${nom}`, bouton: 'Tailler', donne: p.pierre, court: p.garder > p.finies ? `${nombre(p.garder - p.finies)} en vue` : `${p.nombre} brutes`, sous: p.garder > p.finies ? `${nombre(p.garder - p.finies)} en vue` : `Il faut ${combien(p.brute, p.nombre)}`, detail: p.raison ?? `Il faut ${combien(p.brute, p.nombre)} pour une pierre. Tu en as ${nombre(Math.floor(p.brutes))}.`, sorte: 'proposee', dit: (e) => lireFours(e)?.pierres.find((x) => x.pierre === p.pierre)?.raison ?? 'Ce sera taillé.', ordre: (e) => reglerTri(e, p.pierre, encore) },
     ...(p.garder > p.finies ? [{ id: `tri-stop-${p.pierre}`, nom: `Ne plus tailler\u00a0: ${nom}`, bouton: 'Arrêter', detail: 'Les brutes restent rangées.', sorte: 'proposee' as const, dit: () => 'On n’en taille plus.', ordre: (e: EtatJeu) => reglerTri(e, p.pierre, 0) }] : []),
   ];
 }

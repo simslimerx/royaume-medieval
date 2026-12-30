@@ -47,12 +47,15 @@ describe('Que semer ?', () => {
     t.s.choisirChamp();
     const { roulette: r } = t.s;
     expect(r.titre).toBe('Que semer ?');
-    const lignes = r.crans.filter((c) => c.ou === 'ligne');
+    const lignes = r.tous.filter((c) => c.ou === 'ligne' && !c.reste);
+    // Douze choix : quatre, puis « Le reste ».
+    expect(r.crans.filter((c) => c.ou === 'ligne').map((c) => c.id).at(-1)).toBe('+reste');
+    expect(r.crans.filter((c) => c.ou === 'ligne')).toHaveLength(5);
     // Les onze cultures, puis le pré à foin.
     expect(lignes).toHaveLength(12);
     expect(lignes.at(-1)).toMatchObject({ id: 'semer-pre' });
     expect(lignes[0]).toMatchObject({ id: 'semer-raves', saisons: ['printemps', 'ete', 'automne'] });
-    expect(lignes.find((c) => c.id === 'semer-ble')).toMatchObject({ pale: true, sorte: 'proposee', note: 'À plusieurs' });
+    expect(lignes.find((c) => c.id === 'semer-ble')).toMatchObject({ pale: true, sorte: 'proposee', sous: expect.stringMatching(/à plusieurs$/i) });
     expect(lignes.find((c) => c.id === 'semer-lin')).toMatchObject({ sorte: 'refusee' });
     r.lancer('semer-choux');
     expect([t.s.outil, t.s.pinceau.travail, t.s.pinceau.culture]).toEqual(['terrain', 'champ', 'choux']);
@@ -183,12 +186,12 @@ describe('ce que donnera un champ', () => {
     const t = pays(e);
     t.s.changerOutil('agir');
     t.s.recolte.derouler({ parcelleId: e.simulation!.parcelles[0]!.id }, o, { x: 200, y: 400 }, false);
-    expect(t.s.roulette.retient).toBe(la(e).court);
+    expect(t.s.roulette.dits).toContain(la(e).court.replace(/\.$/, ''));
     expect(ficheDe(e, { parcelleId: e.simulation!.parcelles[0]!.id })!.infos![0]!.texte).toBe(la(e).phrase);
     t.s.roulette.lancer('changer');
     const id = e.simulation!.parcelles[0]!.id;
-    expect(t.s.roulette.crans.find((c) => c.id === 'semer-choux')!.petit).toBe(`${Math.floor(moissonAvec(e, id, 'choux')!.jours + 0.05)} j de vivres`);
-    expect(t.s.roulette.crans.find((c) => c.id === 'semer-lin')!.petit).toBe('pas de vivres');
+    expect(t.s.roulette.tous.find((c) => c.id === 'semer-choux')!.sous).toMatch(`${Math.floor(moissonAvec(e, id, 'choux')!.jours + 0.05)} j de vivres`);
+    expect(t.s.roulette.tous.find((c) => c.id === 'semer-lin')!.sous).toMatch(/pas de vivres|tisserand/i);
     expect(ficheDe(base, { semer: null })!.lignes.find((l) => l.id === 'semer-raves')!.petit).toContain(`${Math.floor(moissonType(base, 'raves')!.jours + 0.05)} j de vivres`);
   });
   it('au pinceau, la même récolte que celle du champ une fois tracé', () => {

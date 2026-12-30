@@ -123,59 +123,83 @@
   .charge :is(li, .piece-charge) .icone { grid-row: auto; }
   .annonces:has(~ .invite.debuts:not([hidden])) { display: none; }
 }
-/* Le petit menu d'Agir : une liste dense, une icône et un mot par ligne ; même gabarit que celui des meubles. */
-.roulette { position: absolute; z-index: 4; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+/* Le petit menu d'Agir : le titre, deux lignes par action, une rangée de gestes. Les hauteurs viennent de `roulette.ts`, qui les calcule avec ces tailles de texte. */
+.roulette { position: absolute; z-index: 4; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 6px 22px rgb(0 0 0 / 0.5); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
 .roulette[hidden], .roulette [hidden] { display: none; }
+.tete-roulette { display: flex; align-items: flex-start; box-sizing: border-box; padding: 0 1px 0 11px; border-bottom: 1px solid var(--trait); }
+.tete-roulette:has(+ .sous-tete:not([hidden])) { border-bottom-color: transparent; }
+.tete-roulette:has([data-cran='+retour']) { padding-left: 1px; }
+.mots-tete { flex: 1; align-self: center; min-width: 0; padding: 2px 0; }
+.mots-tete > b { display: block; font: 700 15.5px/18px var(--serif); color: var(--titre); overflow-wrap: anywhere; }
+.dits-crans > * { display: block; font-size: 12.5px; font-style: normal; line-height: 16px; overflow-wrap: anywhere; }
+.dits-crans > em { color: var(--encre-douce); }
+.sous-tete { box-sizing: border-box; padding: 1px 11px 0; border-bottom: 1px solid var(--trait); overflow: hidden; }
+.sous-tete > p { margin: 0; font-size: 12.5px; line-height: 16px; }
+.roulette .materiaux-crans > span { height: 20px; }
+.boutons-crans { flex: none; display: flex; }
+.fenetre-crans { overflow: hidden; }
+.cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
+.roulette .cran { text-align: left; }
+.roulette .titre-cran { justify-content: center; width: 38px; height: 42px; }
+.titre-cran .icone { width: 18px; height: 18px; color: var(--encre-douce); }
+.roulette .crans > .cran { width: 100%; padding: 0 10px; border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.roulette .crans > .cran:first-child { border-top-color: transparent; }
+.action-cran { gap: 9px; }
+.action-cran > :is(canvas, .icone, .sans-image) { flex: none; width: 26px; height: 26px; }
+.action-cran > .icone { box-sizing: border-box; padding: 2px; color: var(--encre-douce); }
+.action-cran > .image-culture { width: 30px; height: 30px; border-radius: 5px; }
+.action-cran > .image-outil { width: 30px; height: 30px; }
+.mots-cran { flex: 1; min-width: 0; }
+.mots-cran > b { display: block; font-size: 14px; font-weight: 600; line-height: 17px; overflow-wrap: anywhere; }
+.sous-cran { display: block; font-size: 12.5px; line-height: 16px; color: var(--encre-douce); overflow-wrap: anywhere; }
+.mots-cran > .jauge-recolte { display: block; height: 4px; margin: 3px 0 0; }
+.cran[data-sorte='refusee'] > :is(canvas, .icone), .cran[data-sorte='refusee'] > .mots-cran > b { opacity: 0.5; filter: grayscale(1); }
+.cran[data-sorte='refusee'] .sous-cran { color: var(--accent); }
+.suite-cran { flex: none; box-sizing: border-box; width: 8px; height: 8px; margin-right: 3px; border: solid var(--accent); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.section-cran { gap: 10px; background: color-mix(in srgb, var(--trait) 18%, transparent); }
+.roulette .crans > .section-cran { border-top: 2px solid var(--trait); }
+.section-cran > b { flex: 1; font: 700 15.5px/18px var(--serif); color: var(--titre); }
+.reste-cran > b { flex: 1; font-size: 14px; font-weight: 600; }
+.reste-cran > .suite-cran { margin: -4px 3px 0 10px; transform: rotate(135deg); }
+.reste-cran[aria-expanded='true'] > .suite-cran { margin-top: 4px; transform: rotate(-45deg); }
+.gestes-crans { display: flex; gap: 6px; box-sizing: border-box; padding: 7px 8px 8px; border-top: 1px solid var(--trait); }
+.geste-cran { flex: 1; justify-content: center; gap: 5px; min-width: 0; height: 36px; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+/* Petit à l'œil, large sous le doigt : toute la hauteur de la rangée répond. */
+.geste-cran::before { content: ''; position: absolute; inset: -8px -3px -9px; }
+.geste-cran > b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.geste-cran > .icone { flex: none; width: 16px; height: 16px; }
+.gestes-crans:has(> :nth-child(3)) { gap: 4px; padding-inline: 6px; }
+.gestes-crans:has(> :nth-child(3)) > .geste-cran { gap: 3px; }
+.gestes-crans:has(> :nth-child(3)) > .geste-cran > b { font-size: 12px; }
+.gestes-crans:has(> :nth-child(3)) .icone { width: 14px; height: 14px; }
+.roulette.dehors :is(.fenetre-crans, .gestes-crans) { opacity: 0.35; }
+.cran.vise { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.roulette .crans > .cran.vise { box-shadow: inset 3px 0 0 var(--accent); }
+/* L'en-tête des autres petites cartes : « Ce que je fais », une famille, une rencontre. */
 .tete-crans { display: flex; align-items: center; margin: 0; padding: 0 0 0 10px; border-bottom: 1px solid var(--trait); box-sizing: border-box; }
 .tete-crans > p { flex: 1; min-width: 0; margin: 0; }
 .tete-crans > p > :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tete-crans b { font: 700 14.5px/18px var(--serif); color: var(--titre); }
 .tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
 .tete-crans > p > span.plie { white-space: normal; }
-.tete-crans > p > span:empty, .marque-crans:empty { display: none; }
-/* Un titre long passe à la ligne ; son avancement reste au bout. */
-.roulette .tete-crans > p > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; white-space: normal; line-height: 16px; }
+.tete-crans > p > span:empty { display: none; }
 /* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge introuvable. */
-.suite-tete { box-sizing: border-box; padding: 2px 9px 0 10px; border-bottom: 1px solid var(--trait); overflow: hidden; }
-.tete-crans:has(+ .suite-tete:not([hidden])) { border-bottom-color: transparent; }
 .materiaux-crans { display: flex; flex-wrap: wrap; gap: 0 9px; }
 .materiaux-crans > span { display: flex; align-items: center; height: 19px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .materiaux-crans canvas { flex: none; width: 16px; height: 16px; margin-right: 3px; }
 .materiaux-crans > span > span { margin-left: 3px; font-size: 11px; }
-.suite-tete > p { margin: 0; font-size: 11px; font-weight: 600; line-height: 13px; color: var(--encre); }
 .materiaux-crans > .bon, .info-fiche.info-fiche > b.bon { color: #3f6a26; }
 .materiaux-crans > .attente, .info-fiche.info-fiche > b.attente { color: #96560a; }
 .materiaux-crans > .manque, .info-fiche.info-fiche > b.manque { color: #b3261e; }
 :root[data-moment='nuit'] :is(.materiaux-crans > .bon, .info-fiche.info-fiche > b.bon) { color: #a9c67c; }
 :root[data-moment='nuit'] :is(.materiaux-crans > .attente, .info-fiche.info-fiche > b.attente) { color: #e5aa55; }
 :root[data-moment='nuit'] :is(.materiaux-crans > .manque, .info-fiche.info-fiche > b.manque) { color: #f0897a; }
-.marque-crans { flex: none; padding-left: 8px; font-size: 11px; font-weight: 600; color: var(--encre-douce); }
-.boutons-crans { flex: none; display: flex; }
-.fenetre-crans { overflow: hidden; }
 .cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
-.roulette .cran:not(.action-meuble, .titre-cran) { gap: 7px; width: 100%; height: 40px; padding: 0 8px 0 7px; text-align: left; }
-.roulette .titre-cran { justify-content: center; width: 38px; height: 36px; }
-.titre-cran .icone { width: 16px; height: 16px; color: var(--encre-douce); }
-.cran + .cran:not(.action-meuble, .titre-cran) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
-.roulette .cran:not(.action-meuble, .titre-cran) > :is(canvas, .icone, .sans-image) { flex: none; width: 22px; height: 22px; }
-.roulette .cran:not(.action-meuble, .titre-cran) > .icone { width: 18px; height: 18px; margin: 0 2px; color: var(--encre-douce); }
-.roulette .cran:not(.action-meuble) > b { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; line-height: 1.2; }
-.roulette .action-meuble { flex-direction: column; justify-content: center; height: 42px; }
-.roulette .action-meuble > b { font: inherit; }
-.roulette .etat-cran.manque { color: var(--accent); }
-/* Rien à dire à droite : l'écart non plus ne prend pas de place. */
-.roulette .etat-cran:empty { display: none; }
+.petit-menu .cran + .cran:not(.action-meuble) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
 .petit-menu .cran { width: 100%; }
 @media (orientation: landscape) { .meubler .carte > .prix-carte.prix-carte { white-space: normal; } }
 @media (orientation: portrait) and (max-height: 700px) { .meubler .carte > .prix-carte.prix-carte { font-size: 10.5px; letter-spacing: -0.03em; } }
-.cran.vise { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.cran.vise:not(.action-meuble, .titre-cran) { box-shadow: inset 3px 0 0 var(--accent); }
-.roulette .fenetre-crans + .actions-meuble { border-top: 1px solid var(--trait); }
-.cran > .jauge-recolte { position: absolute; left: 34px; right: 8px; bottom: 2px; margin: 0; height: 2px; }
-.cran[data-sorte='refusee'] > :is(canvas, .icone, b) { opacity: 0.5; filter: grayscale(1); }
-.roulette.dehors :is(.fenetre-crans, .actions-meuble) { opacity: 0.35; }
-.curseur-crans { position: absolute; right: 3px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.75; }
-.curseur-crans[hidden] { display: none; }
+.petit-menu .cran.vise:not(.action-meuble) { box-shadow: inset 3px 0 0 var(--accent); }
 /* Ce que l'on apporte dans sa caravane. */
 .charge { grid-column: 1 / -1; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); pointer-events: auto; }
 .charge[hidden] { display: none; }
@@ -254,38 +278,23 @@
 :has(> :is(.carte-famille, .carte-rencontre):not([hidden])) > .fluidite { visibility: hidden; }
 @media (orientation: landscape) { :is(.carte-famille, .carte-rencontre) { left: auto; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 0px) + 8px); transform: none; max-height: calc(100% - var(--bas, 0px) - 66px); } }
 @media (orientation: landscape) and (min-height: 600px) { :is(.carte-famille, .carte-rencontre) { right: calc(var(--cote, 0px) + 16px); bottom: calc(var(--bas, 0px) + 16px); width: 300px; } }
-/* Ce qui est sous un tas : son titre, puis ses travaux. */
-.roulette .cran.section-cran:not(.action-meuble, .titre-cran) { padding-left: 10px; border-top: 2px solid var(--trait); background: color-mix(in srgb, var(--trait) 18%, transparent); }
-.roulette .cran.section-cran:not(.action-meuble, .titre-cran) > b { font: 700 14px/1.1 var(--serif); color: var(--titre); }
 
 /* Une ligne du petit menu : une culture et ses saisons, un choix en place, un autre menu derrière. */
 .image-culture { border-radius: 5px; }
-/* Un « À » en tête de ligne garde son accent : la coupe se fait deux points plus haut. */
-.roulette .cran:not(.action-meuble, .titre-cran) > b, .roulette .cran > .nom-cran b { padding-top: 3px; margin-top: -3px; }
 /* Les bêtes sauvages, sur un coin d'herbe. */
 .image-gibier { flex: none; width: 58px; height: 42px; border-radius: 9px; background: #a9bd78; }
 .etat-gibier { display: block; font-size: 0.88em; }
 .gris-r .image-gibier { opacity: 0.62; }
-.roulette .cran:not(.action-meuble, .titre-cran) > .image-culture { width: 30px; height: 30px; margin-left: -1px; }
-.roulette .cran > .nom-cran { flex: 1 1 auto; min-width: 0; line-height: 1.05; }
-.nom-cran > :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nom-cran > b { font-size: 13.5px; font-weight: 600; }
-.nom-cran > small { font-size: 10.5px; color: var(--accent); }
-/* Un nom trop long passe à la ligne plutôt que d'être coupé. */
-.roulette .cran:not(.action-meuble, .titre-cran) > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 1.12; }
-.nom-cran > small { white-space: normal; }
 .saisons-cran { flex: none; display: flex; gap: 2px; }
 .saisons-cran i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font: 700 10px/1 system-ui, sans-serif; color: #fff; background: color-mix(in srgb, var(--trait) 45%, transparent); }
 .saisons-cran .printemps { background: #4f7d2c; }
 .saisons-cran .ete { background: #a86a12; }
 .saisons-cran .automne { background: #9c3a22; }
-.suite-cran { flex: none; font-size: 16px; line-height: 1; color: var(--encre-douce); }
-.cran.pale > :is(canvas, .icone, b, .nom-cran) { opacity: 0.62; }
+.cran.pale > :is(canvas, .icone), .cran.pale > .mots-cran > b { opacity: 0.62; }
 .cran[data-sorte='etat'] { cursor: default; }
 .garde-r > .icone { width: 26px; height: 26px; }
 .total-garde { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .champ-vignette > .image-culture { display: block; width: 100%; height: 100%; border-radius: 0; }
-.roulette .cran:not(.action-meuble, .titre-cran) > .image-outil { width: 28px; height: 28px; }
 .offre-tard > .principal:disabled { opacity: 0.5; }
 .ligne-r > .image-outil { flex: none; width: 34px; height: 34px; }
 .toit-r { display: grid; gap: 2px; margin-top: 4px; }

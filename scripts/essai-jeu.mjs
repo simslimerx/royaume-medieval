@@ -214,15 +214,18 @@ function telephone(page, cdp) {
       const b = await page.locator('.roulette').boundingBox();
       const { width, height } = page.viewportSize();
       verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `elle tient dans l’écran (${JSON.stringify(b)})`);
-      verifier(!(p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height), `elle n’est pas sous le doigt (${JSON.stringify([p, b])})`);
+      // Trop haute pour tenir au-dessus ou au-dessous, trop large pour tenir à côté : elle couvre le point touché, et lever le doigt n'a rien lancé.
+      const z = await lire(() => window.jeu.session.camera.zone);
+      const place = Math.max(p.x - z.x0, z.x1 - p.x) >= b.width + 20 || Math.max(p.y - z.y0, z.y1 - p.y) >= b.height + 44;
+      verifier(!place || !(p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height), `elle n’est pas sous le doigt (${JSON.stringify([p, b])})`);
     },
     /** Sur une machine chargée, le menu peut tarder : le doigt reste posé tant qu'il n'est pas là. */
     ouvert: () => page.waitForFunction(() => window.jeu.session.roulette.ouverte, null, { timeout: 5000 }).catch(() => {}),
     /** Tout ce que dit la barre roulante. */
-    async crans() { return lire(() => { const { roulette: r } = window.jeu.session; return r.ouverte ? [r.titre, r.marque, r.sous, ...r.crans.map((c) => `${c.nom} : ${c.detail}`)].join(' | ').replace(/\s+/g, ' ') : ''; }); },
+    async crans() { return lire(() => { const { roulette: r } = window.jeu.session; return r.ouverte ? [r.titre, ...r.dits, r.pause ? 'En pause' : '', ...r.tous.map((c) => `${c.nom} : ${c.detail}`)].join(' | ').replace(/\s+/g, ' ') : ''; }); },
     /** Amène cette action au milieu, puis la touche. */
     async cran(nom, encore) {
-      const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.crans.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
+      const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.tous.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
       verifier(la, `une action « ${nom} » (${await t.crans()})`);
       await attendre(260);
       // Le menu peut changer de place quand une ligne s'ajoute : on ne le touche qu'une fois posé.
@@ -236,7 +239,7 @@ function telephone(page, cdp) {
     },
     /** Une ligne qui ouvre un autre petit menu : il reste ouvert. */
     async entrer(nom) {
-      const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.crans.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
+      const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.tous.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
       verifier(la, `un choix « ${nom} » (${await t.crans()})`);
       await attendre(450);
       const b = await page.locator('.cran.vise').boundingBox();
@@ -3230,7 +3233,7 @@ async function champ(vue) {
   verifier(await o.passer(24 * 12, () => window.jeu.session.partie.etat.simulation.parcelles[0].phase === 'pousse'), 'le champ est bêché et semé');
   await o.attendre(900);
   await t.derouler(await m(centre.x, centre.y));
-  verifier(/Mûr : \d+ j/.test(await t.crans()), `quand il sera mûr (${await t.crans()})`);
+  verifier(/Mûr dans \d+ jours?/.test(await t.crans()), `quand il sera mûr (${await t.crans()})`);
   await photo('seme');
   await t.cran('Fermer');
 
@@ -4284,7 +4287,7 @@ async function gens(vue) {
   const qui = await lire(() => { const p = window.jeu.session.partie.etat.simulation.personnes.find((x) => x.statut === 'solde'); return { id: p.id, nom: p.nom }; });
   const lui = () => lire((id) => window.jeu.session.partie.etat.simulation.personnes.find((p) => p.id === id), qui.id);
   await tenir(qui.id);
-  verifier(/Nourri et logé.*Lui montrer un travail.*Ses travaux de chaque jour.*Le renvoyer.*Viens ici/.test(await t.crans()), `l’ouvrier (${await t.crans()})`);
+  verifier(/, \d+ ans.*Lui montrer un travail.*Ses travaux de chaque jour.*Le renvoyer.*Viens ici/.test(await t.crans()), `l’ouvrier (${await t.crans()})`);
   await photo('ouvrier');
 
   // Lui montrer un travail sur la carte.
@@ -4722,7 +4725,7 @@ async function chasse(vue) {
   await cadrer(o, c.sanglier.id, 9);
   await o.attendre(2500);
   await toucher(o, c.sanglier.id);
-  verifier(/À l’épieu, seul.*À l’épieu, à deux.*À l’épieu, à trois/.test((await t.crans()).replace(/\s+/g, ' ')) && /Blessure/.test(await page.locator('.roulette').innerText()), `le menu dit le risque (${await t.crans()})`);
+  verifier(/À l’épieu, seul.*À l’épieu, à deux.*À l’épieu, à trois/.test((await t.crans()).replace(/\s+/g, ' ')) && /blessure/i.test(await page.locator('.roulette').innerText()), `le menu dit le risque (${await t.crans()})`);
   await photo('menu-sanglier');
   await t.cran('À l’épieu, à trois');
   await vitesse(lire, 1);
