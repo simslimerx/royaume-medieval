@@ -24,11 +24,14 @@ export class FauxElement {
     contains: (c: string): boolean => this.className.split(' ').includes(c),
   };
   append(...e: Enfant[]): void { this.enfants.push(...e); }
+  prepend(...e: Enfant[]): void { this.enfants.unshift(...e); }
   replaceChildren(...e: Enfant[]): void { this.enfants = e; }
   setAttribute(n: string, v: string): void { this.attributs.set(n, v); }
   removeAttribute(n: string): void { this.attributs.delete(n); }
   getAttribute(n: string): string | null { return this.attributs.get(n) ?? null; }
   addEventListener(n: string, f: (e: unknown) => void): void { this.ecoutes.set(n, [...(this.ecoutes.get(n) ?? []), f]); }
+  /** Un évènement qui n'est pas un toucher : un curseur que l'on glisse (« input »). */
+  lancer(n: string): void { for (const f of this.ecoutes.get(n) ?? []) f({ target: this }); }
   /** Comme un doigt : un bouton inactif ne répond pas. */
   click(): void { if (!this.disabled) for (const f of this.ecoutes.get('click') ?? []) f({ target: this }); }
   focus(): void {}

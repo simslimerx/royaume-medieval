@@ -18,7 +18,7 @@ import { DT, type Monde, changer, entrees, nouvelId, remplacer, retirer, mettre 
 import { ecrire, galerieDe, mineQuiTombe, posteRoche, roche, trierPuits } from './montagne';
 import { entend } from './ordres';
 import { blocDe, cleRoche, creuseDe, creuseEn, creuseesA, estRoche, facadesDe, resteDeRoche, voisines } from './roche';
-import { poserASol } from './stocks';
+import { poserASol, stockDe } from './stocks';
 import { attendsLaFin, pasEntendu, type ResultatTache, commander } from './taches';
 import type { Travail } from './travaux';
 
@@ -465,7 +465,9 @@ function effondrer(m: Monde, z: Zone, dehors: Vec): void {
     filons: mt.filons!.filter((f) => !blocs.has(`${f.etage}/${f.bloc}`)), tirages, revision: (mt.revision ?? 0) + 1,
     eboulis: [...tombees, { ...seuilDeMine(m.etat, mt.effondrement!), jour: m.jour }],
   });
-  for (const s of tas) {
+  for (const { id } of tas) {
+    // Ce que l'on vient de sortir a pu rejoindre ce tas-ci, au seuil : on le relit, sinon on le perdrait avec lui.
+    const s = stockDe(m, id)!;
     const { etage: _etage, ...libre } = s;
     // Un sac bien emballé ou un chargement sortent tels quels.
     if (s.baluchon || s.charrette) remplacer(m.sim.stocks, { ...libre, x: dehors.x, y: dehors.y });

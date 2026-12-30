@@ -29,7 +29,7 @@ export function ficheTrousse(etat: EtatJeu, id: string): Fiche | null {
     })), ...charrette],
   };
 }
-const sansForgeron = (etat: EtatJeu): boolean => !etat.simulation?.personnes.some((p) => p.statut !== 'libre' && p.metiers.forgeron !== undefined);
+export const sansForgeron = (etat: EtatJeu): boolean => !etat.simulation?.personnes.some((p) => p.statut !== 'libre' && p.metiers.forgeron !== undefined);
 /** Quand le forgeron peut venir : la commande faite, c'est lui le prochain à se présenter. */
 export function direForgeron(etat: EtatJeu): string {
   if (etat.simulation?.personnes.some((p) => p.statut === 'libre' && p.metiers.forgeron !== undefined)) return 'C’est commandé. Un forgeron est là : engage-le.';
@@ -48,7 +48,7 @@ function commandable(etat: EtatJeu, outil: IdOutil, qualite: IdQualite, commun: 
   const r = ordre(etat);
   if (!r.ok) return { ...commun, bouton: 'Commander', sorte: 'refusee', detail: r.raison, court: 'Pas possible' };
   const seul = sansForgeron(etat);
-  return { ...commun, bouton: 'Commander', sorte: 'proposee', detail, ...(possible ? { court: 'Commander' } : { pale: true as const, court: seul ? 'Forgeron à venir' : 'Il manque' }), ordre, dit: (e) => (seul ? direForgeron(e) : possible ? 'C’est commandé à la forge.' : `C’est commandé. ${detail}`) };
+  return { ...commun, bouton: 'Commander', sorte: 'proposee', detail, ...(possible ? { sous: detail } : { pale: true as const, court: seul ? 'Forgeron à venir' : 'Il manque', ...(!seul && { sous: detail.replace(/\.$/, '') }) }), ordre, dit: (e) => (seul ? direForgeron(e) : possible ? 'C’est commandé à la forge.' : `C’est commandé. ${detail}`) };
 }
 /** Un outil : ceux que l'on a, en tailler un de bois, en commander un meilleur. */
 export function ficheOutil(etat: EtatJeu, outil: IdOutil): Fiche | null {
@@ -74,7 +74,7 @@ export function ficheOutil(etat: EtatJeu, outil: IdOutil): Fiche | null {
 export const lignesLecon = (etat: EtatJeu, id: string): LigneFiche[] => {
   const l = toutesLecons(etat, id);
   // Avec les métiers nouveaux, un couvreur enseigne aussi la charpente : ses leçons tiennent derrière une seule ligne.
-  return l.length > 1 && lireMetiers(etat) ? [{ id: 'lecons', nom: 'Ses leçons', bouton: 'Voir', detail: 'Ce que tu peux apprendre à ses côtés.', sorte: 'proposee', vers: { lecons: id }, court: `${l.length} métiers` }] : l;
+  return l.length > 1 && lireMetiers(etat) ? [{ id: 'lecons', nom: 'Ses leçons', bouton: 'Voir', detail: 'Ce que tu peux apprendre à ses côtés.', sorte: 'proposee', vers: { lecons: id }, sous: `${l.length} métiers à apprendre` }] : l;
 };
 export function ficheLecons(etat: EtatJeu, id: string): Fiche | null {
   const lignes = toutesLecons(etat, id);
@@ -82,7 +82,7 @@ export function ficheLecons(etat: EtatJeu, id: string): Fiche | null {
 }
 const toutesLecons = (etat: EtatJeu, id: string): LigneFiche[] => lecons(etat).filter((l) => l.personneId === id).map((l) => ({
   id: `lecon-${l.metier}`, nom: l.titre, bouton: 'Apprendre', detail: l.raison ?? `${l.ouvre} ${l.heures} h côte à côte.`, sorte: l.faisable ? 'proposee' : 'refusee', court: l.avancement !== undefined ? 'Reprendre' : `${l.pieces} pièces`,
-  ...(l.avancement !== undefined && { avancement: l.avancement }), ordre: (e) => prendreLecon(e, id, l.metier),
+  sous: `${l.avancement !== undefined ? 'À reprendre' : `${l.pieces} pièces`}, ${l.heures} h`, ...(l.avancement !== undefined && { avancement: l.avancement }), ordre: (e) => prendreLecon(e, id, l.metier),
 }));
 
 // ───────────────────────────── Les métiers ─────────────────────────────
@@ -148,16 +148,17 @@ export function ficheMetiers(etat: EtatJeu, id: string | null, tous = false): Fi
     const l = { id: `metier-${x.id}`, nom: majuscule(nom), bouton: 'Choisir' };
     if (x.grise) return { ...l, sorte: 'refusee', muet: true, pale: true, petit: x.raison ?? '', court: '', detail: majuscule(x.raison ?? '') + '.' };
     const dit = apport(etat, x.id, f)?.dit ?? `${majuscule(nom)}, ${x.salaire} pièces par jour.`;
-    if (!p) return { ...l, bouton: '', sorte: 'etat', detail: dit, ...(x.chiffre && { petit: x.chiffre }), court: x.gens[0]?.nom ?? '' };
+    if (!p) return { ...l, bouton: '', sorte: 'etat', detail: dit, petit: x.chiffre || `${x.salaire} pièces par jour`, court: x.gens[0]?.nom ?? '' };
     const su = p.metiers[x.id];
+    const paie = `${x.salaire} pièces par jour`;
     const petit = p.vocation === x.id ? 'son métier' : su === undefined ? (x.chiffre ?? '') : 'déjà su';
-    return { ...l, sorte: p.vocation === x.id ? 'etat' : 'proposee', ...(p.vocation === x.id && { choisie: true as const }), ...(petit && { petit }), detail: dit, dit: () => `${p.nom} : ${nom}${su === undefined ? `, ${accorder('débutant', f)}` : ''}.`, ordre: (e) => changerMetier(e, p.id, x.id) };
+    return { ...l, sorte: p.vocation === x.id ? 'etat' : 'proposee', ...(p.vocation === x.id && { choisie: true as const }), ...(petit ? { petit } : { sous: paie }), detail: dit, dit: () => `${p.nom} : ${nom}${su === undefined ? `, ${accorder('débutant', f)}` : ''}.`, ordre: (e) => changerMetier(e, p.id, x.id) };
   };
   const connu = (x: Metier): boolean => !!p && p.metiers[x.id] !== undefined;
   const [prets, attendent] = [v.metiers.filter((x) => !x.grise), v.metiers.filter((x) => x.grise)];
   const premiers = prets.filter((x) => x.utile || connu(x));
   // Utile, puis nouveau, puis ceux d'avant.
-  const rang = (x: Metier): number => (premiers.includes(x) ? 0 : x.dit ? 1 : 2);
+  const rang = (x: Metier): number => (premiers.includes(x) ? 0 : x.chiffre ? 1 : 2);
   return {
     titre: p ? 'Quel métier ?' : tous ? 'Tous les métiers' : 'Métiers utiles', details: null, sansPause: true, infos: [{ texte: p ? (f ? 'Elle repart débutante' : 'Il repart débutant') : tous ? 'En gris : plus tard' : premiers.length ? 'Pour ton domaine' : 'Rien ne manque' }],
     lignes: [
@@ -173,7 +174,7 @@ export function lignesMetiersPanneau(etat: EtatJeu): LigneFiche[] {
   const n = v.metiers.filter((x) => x.utile).length;
   return [
     ...(v.intendant ? [{ id: 'intendant', nom: 'Ce qui manque', bouton: '', sorte: 'etat' as const, petit: `selon ${v.intendant.nom}`, detail: v.intendant.phrase }] : []),
-    { id: 'metiers', nom: 'Métiers utiles', bouton: 'Voir', detail: 'Qui pourrait t’aider, et ce que chacun change.', sorte: 'proposee', vers: { metier: null }, ...(n && { court: String(n) }) },
+    { id: 'metiers', nom: 'Métiers utiles', bouton: 'Voir', detail: 'Qui pourrait t’aider, et ce que chacun change.', sorte: 'proposee', vers: { metier: null }, ...(n && { sous: `${n} te servirai${n > 1 ? 'en' : ''}t` }) },
   ];
 }
 /** Un outil manque ou vient de casser : le bouton est sur l'annonce. */

@@ -33,7 +33,7 @@ describe('combien en garder', () => {
   it('un départ annoncé : dit en tête de la fiche, avec « Garder »', () => {
     const e = avec([troupe('mouton', 7, { males: 3 })], { gardes: { mouton: 5 }, depart: { jour: 15, quoi: 'vente', betes: { mouton: 2 } } });
     const fiche = ficheEnclos(e, enclos(e).id)!;
-    expect(fiche.lignes[0]).toMatchObject({ id: 'garder-depart', court: 'demain', detail: 'Demain, 2 jeunes béliers en trop partent avec le marchand, pour 40 pièces.' });
+    expect(fiche.lignes[0]).toMatchObject({ id: 'garder-depart', sous: 'Départ demain', detail: 'Demain, 2 jeunes béliers en trop partent avec le marchand, pour 40 pièces.' });
     expect(fiche.resume).toMatch(/^Départ demain\./);
     expect(enclos(ok(fiche.lignes[0]!.ordre!(e)).etat)).toMatchObject({ gardes: { mouton: 7 } });
   });

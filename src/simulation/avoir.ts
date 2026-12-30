@@ -9,7 +9,7 @@ import { casesDes, nombreCases } from '../modele/masque';
 import { batiMaisonDe, estFait } from './bati';
 import { pieceDe } from './caravane';
 import { type GenrePoste, finitionDe, planDe } from './chantiers';
-import type { Bout, Contenu, Pieces, Simulation } from './contrat';
+import type { Bout, Contenu, EspeceBete, Pieces, Simulation } from './contrat';
 import { ACHATS, EQUIPEMENTS } from './donnees/attelage';
 import { LIT_CARAVANE, PIECES } from './donnees/caravane';
 import { MODELES_SIMPLES, OUVRAGES } from './donnees/chantiers';
@@ -20,6 +20,7 @@ import { COMPTE, DURABLES, SANS_VALEUR, SE_GARDENT } from './donnees/richesse';
 import { TERRASSEMENT } from './donnees/terrassement';
 import { HEURES_JOURNEE } from './donnees/travaux';
 import { valeurElevage } from './elevage';
+import type { EspeceElevage } from './donnees/elevage';
 import { valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, entrees, memoire } from './monde';
 import type { EtatRichesse, TerresComptees } from './richesse-etat';
@@ -119,15 +120,16 @@ function maisons(etat: EtatJeu, sim: Simulation): { valeur: number; use: number 
   return { valeur, use };
 }
 /** Les demeures creusées, même commencées : chaque case au travail du mineur, et une porte. Mines et carrières ne sont que des trous : rien (décision du créateur). */
-function demeures(etat: EtatJeu, sim: Simulation): number {
-  if (!sim.montagne) return 0;
+function demeuresUneParUne(etat: EtatJeu, sim: Simulation): [cases: number, porte: number][] {
+  if (!sim.montagne) return [];
   const { heures, bois, tous } = ROCHE.salle;
   const travail = salaireHeure('mineur');
   const parCase = heures * travail + (bois / tous) * coutRessource('bois');
   const porte = PORTE_ROCHE.heures * travail + PORTE_ROCHE.bois * coutRessource('bois');
   const l = creuseDe(etat);
-  return [...l.demeures, ...l.ebauches].reduce((s, d) => s + d.cases.length * parCase + porte, 0);
+  return [...l.demeures, ...l.ebauches].map((d) => [d.cases.length * parCase, porte]);
 }
+const demeures = (etat: EtatJeu, sim: Simulation): number => demeuresUneParUne(etat, sim).reduce((s, [cases, porte]) => s + cases + porte, 0);
 /** Ce qui n'est pas encore monté de la maison en pièces, et son lit. */
 function caravane(etat: EtatJeu, sim: Simulation): { maison: number; lit: number } {
   const c = sim.caravane;
@@ -206,11 +208,13 @@ function dehors(etat: EtatJeu, sim: Simulation): { valeur: number; use: number }
 const [meublesVus, dehorsVus, typesVus] = [memoire<number>(), memoire<number>(), memoire<ReadonlyMap<string, string>>()];
 /** Rien ne change de prix tant qu'aucun meuble n'est posé, rangé, fini ni amélioré. */
 const meubles = (etat: EtatJeu, sim: Simulation): number => meublesVus([etat.meubles, etat.simulation?.faits, sim.ranges, sim.familles], () => compterMeubles(etat, sim));
-function compterMeubles(etat: EtatJeu, sim: Simulation): number {
-  let s = (sim.ranges ?? []).reduce((n, r) => n + valeurMeuble(r), 0);
+const compterMeubles = (etat: EtatJeu, sim: Simulation): number => meublesComptes(etat, sim).reduce((s, m) => s + m.valeur, 0);
+/** Un par un : ceux que l'on a rangés, puis ceux qui sont posés et finis. */
+function meublesComptes(etat: EtatJeu, sim: Simulation): { type: string; valeur: number }[] {
+  const l = (sim.ranges ?? []).map((r) => ({ type: r.type, valeur: valeurMeuble(r) }));
   const vendu = vendues(sim).maisons;
-  for (const m of etat.meubles) if (!(m.maisonId !== null && (vendu.get(m.maisonId) ?? 0) >= 1) && estFait(etat, m.id) && !sim.ranges?.some((r) => r.id === m.id)) s += (1 - (m.maisonId === null ? 0 : (vendu.get(m.maisonId) ?? 0))) * valeurMeuble({ type: m.type, finition: finitionDe(etat, m), ...(m.l !== undefined && { l: m.l }), ...(m.h !== undefined && { h: m.h }) });
-  return s;
+  for (const m of etat.meubles) if (!(m.maisonId !== null && (vendu.get(m.maisonId) ?? 0) >= 1) && estFait(etat, m.id) && !sim.ranges?.some((r) => r.id === m.id)) l.push({ type: m.type, valeur: (1 - (m.maisonId === null ? 0 : (vendu.get(m.maisonId) ?? 0))) * valeurMeuble({ type: m.type, finition: finitionDe(etat, m), ...(m.l !== undefined && { l: m.l }), ...(m.h !== undefined && { h: m.h }) }) });
+  return l;
 }
 function betes(sim: Simulation): number {
   const a = sim.attelage;
@@ -230,14 +234,20 @@ function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[
     ...(sim.fours?.fournees ?? []).map((f) => ({ contenu: f.apporte })),
   ];
 }
-function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves: number; use: number } {
-  let [durables, garde, use, outils] = [0, 0, 0, 0];
+/** `metaux` : dans `durables`, ce qui n'est pas un outil ; `vivres` : dans `reserves`, ce qui se mange. Ces deux-là ne servent qu'au détail. */
+function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves: number; use: number; metaux: number; vivres: number; outils: number } {
+  let [durables, garde, use, outils, metaux, vivres] = [0, 0, 0, 0, 0, 0];
   const au = (r: IdRessource, ou: string | undefined): number => (SANS_VALEUR.has(r) ? (ou !== undefined && SALE[ou]?.[r] !== undefined ? COMPTE.vivres : 0) : SE_GARDENT.has(r) ? COMPTE.vivres : COMPTE.materiaux);
   for (const { contenu, ou } of tas(etat, sim)) for (const [r, q] of entrees(contenu)) {
     if (r === 'outils') outils += q;
     else if (DURABLES.has(r)) durables += q * coutRessource(r);
-    else garde += q * coutRessource(r) * au(r, ou);
+    else {
+      const v = q * coutRessource(r) * au(r, ou);
+      garde += v;
+      if (SANS_VALEUR.has(r) || SE_GARDENT.has(r)) vivres += v;
+    }
   }
+  metaux = durables;
   if (sim.outils) {
     for (const o of sim.outils.liste) {
       const v = prixFacon(FACONS[o.qualite]);
@@ -249,7 +259,7 @@ function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves:
     const bois = Math.min(outils, sim.outillage.fortune);
     durables += bois * prixFacon(FACONS.bois) + (outils - bois) * coutRessource('outils');
   }
-  return { durables, reserves: garde, use };
+  return { durables, reserves: garde, use, metaux, vivres, outils: sim.outils ? sim.outils.liste.length : outils };
 }
 
 // ───────────── Les terres ─────────────
@@ -315,13 +325,13 @@ export function noterAchat(r: EtatRichesse, a: { offerts: number; surface: numbe
   const recues = !a.offerts ? t.recues : meme ? [...t.recues.slice(0, -1), { surface: derniere.surface + a.offerts, pas: derniere.pas }] : [...t.recues, { surface: a.offerts, pas: a.pas }];
   return { ...r, terres: { ...t, recues, achetees: { surface: t.achetees.surface + a.surface, payees: t.achetees.payees + a.payees } } };
 }
-function terres(etat: EtatJeu, sim: Simulation): { tenues: number; payees: number } {
+function terres(etat: EtatJeu, sim: Simulation): { tenues: number; payees: number; compte: TerresComptees; mures: number; garde: number } {
   const t = sim.richesse ? terresAJour(etat, sim.richesse.terres) : terresReconstituees(etat);
   const mures = t.recues.reduce((s, x) => s + x.surface * borne((sim.pas - x.pas) / (COMPTE.recue * JOURS_ANNEE * MINUTES_JOUR)), 0);
   const { surface } = vendues(sim);
   // On vend au prix de la terre : la part vendue s'en va, les pièces arrivent.
   const garde = surface ? Math.max(0, 1 - surface / Math.max(1, etat.carte ? surfacePossedee(etat.carte.possede) : 1)) : 1;
-  return { tenues: (t.depart + mures) * COMPTE.forfait * garde, payees: t.achetees.payees * garde };
+  return { tenues: (t.depart + mures) * COMPTE.forfait * garde, payees: t.achetees.payees * garde, compte: t, mures, garde };
 }
 
 // ───────────── Le total ─────────────
@@ -339,4 +349,64 @@ export const avoirDe = garder((etat: EtatJeu): Avoir => {
   const plafond = Math.max(0, (bati + mobilier + animaux + r.durables + pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
   const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces };
   return { total: Object.values(familles).reduce((s, v) => s + v, 0), familles, use: { toits: m.use, outils: r.use, clotures: d.use } };
+});
+
+// ───────────── Le détail, pour l'écran ─────────────
+
+/** Ce que vaut chaque chose de l'avoir. Dans chaque famille, les parts font son total (`avoirDe`) ; ce que l'usure ôte est à part, en `use`. */
+export interface DetailAvoir {
+  /** Neuves : l'usure de leur toit est dans `use.toits`. `vendue` : à crédit, il ne compte que ce qui reste à payer. Vendues pour de bon : absentes. */
+  maisons: { id: string; valeur: number; vendue?: true }[];
+  demeures: number[];
+  /** Ce qui attend encore dans la caravane. */
+  caravane: { maison: number; lit: number };
+  /** Objets du dehors, par type ; puis ce qui se bâtit au mètre, les sols et les canaux. */
+  dehors: { objets: { type: string; valeur: number }[]; clotures: number; sols: number; canaux: number };
+  meubles: { type: string; valeur: number }[];
+  betes: { espece: EspeceElevage | EspeceBete; adultes: number; petits: number; valeur: number }[];
+  materiel: { quoi: 'charrette' | 'araire' | 'brouette'; nombre: number; valeur: number }[];
+  terres: { depart: { surface: number; valeur: number }; recues: { surface: number; valeur: number }; achetees: { surface: number; valeur: number }; /** Une part est vendue à des familles. */ vendue: boolean };
+  /** `plafond` : matériaux et vivres dépassent le cinquième de l'avoir ; leurs parts sont déjà réduites. */
+  reserves: { nombreOutils: number; outils: number; metaux: number; materiaux: number; vivres: number; plafond: boolean };
+  pieces: { bourse: number; dette: number };
+  use: Avoir['use'];
+}
+/** Lecture seule, gardée pour un même état. Null sans simulation. */
+export const detaillerAvoir = garder((etat: EtatJeu): DetailAvoir | null => {
+  const sim = etat.simulation;
+  if (!sim) return null;
+  const { familles, use } = avoirDe(etat);
+  const vendu = vendues(sim).maisons;
+  const chaque = etat.maisons.filter((h) => (vendu.get(h.id) ?? 0) < 1).map((h) => { const v = maisons({ ...etat, maisons: [h] }, sim); return { id: h.id, valeur: v.valeur + v.use, ...(vendu.has(h.id) && { vendue: true as const }) }; });
+  const salle = demeuresUneParUne(etat, sim).map(([cases, porte]) => cases + porte);
+  const objets = new Map<string, number>();
+  for (const e of etat.exterieurs) if (e.id !== sim.caravane?.objetId && estFait(etat, e.id)) objets.set(e.type, (objets.get(e.type) ?? 0) + prixObjet(e.type));
+  const bouts = sim.ouvrages ? prixBouts(sim.ouvrages.bouts) : { solide: 0, leger: 0 };
+  const sols = (sim.ouvrages?.sols ?? []).reduce((s, x) => s + surfaceSol(x.cases) * COTE_DALLE * COTE_DALLE * prixOuvrage(`sol/${x.id}`), 0);
+  const c = sim.terrassement;
+  const canaux = c ? ((c.canaux.length + c.fosses.length) * TERRASSEMENT.heures.creuser + c.remblais.length * TERRASSEMENT.heures.remblayer) * salaireHeure('paysan') : 0;
+  const troupeaux = new Map<EspeceElevage | EspeceBete, { adultes: number; petits: number; valeur: number }>();
+  const compter = (espece: EspeceElevage | EspeceBete, adultes: number, petits: number, valeur: number): void => { const t = troupeaux.get(espece) ?? { adultes: 0, petits: 0, valeur: 0 }; troupeaux.set(espece, { adultes: t.adultes + adultes, petits: t.petits + petits, valeur: t.valeur + valeur }); };
+  for (const e of sim.elevage?.enclos ?? []) for (const t of e.troupes) compter(t.espece, t.adultes, (t.petits ?? []).reduce((n, p) => n + p.nombre, 0), valeurElevage({ ...sim.elevage!, enclos: [{ ...e, troupes: [t] }] }, (x) => selonEtat(x, COMPTE.beteUsee)));
+  const a = sim.attelage;
+  for (const b of a?.betes ?? []) compter(b.espece, 1, 0, ACHATS.prix[b.espece] * selonEtat(b.etat, COMPTE.beteUsee));
+  const { araire, brouette } = EQUIPEMENTS;
+  const materiel: DetailAvoir['materiel'] = [
+    { quoi: 'charrette', nombre: a?.charrettes.length ?? 0, valeur: (a?.charrettes.length ?? 0) * ACHATS.prix.charrette },
+    { quoi: 'araire', nombre: a?.araire ? 1 : 0, valeur: a?.araire ? prixDe(araire.materiaux) + araire.heures * salaireHeure('paysan') : 0 },
+    { quoi: 'brouette', nombre: a?.brouettes?.length ?? 0, valeur: (a?.brouettes?.length ?? 0) * (prixDe(brouette.materiaux) + brouette.heures * salaireHeure('paysan')) },
+  ];
+  const [r, t] = [reserves(etat, sim), terres(etat, sim)];
+  const gardees = familles.reserves - r.durables;
+  const part = r.reserves > 0 ? gardees / r.reserves : 0;
+  return {
+    maisons: chaque, demeures: salle, caravane: caravane(etat, sim), dehors: { objets: [...objets].map(([type, valeur]) => ({ type, valeur })), clotures: bouts.solide + bouts.leger, sols, canaux },
+    meubles: meublesComptes(etat, sim), betes: [...troupeaux].map(([espece, x]) => ({ espece, ...x })), materiel: materiel.filter((x) => x.nombre > 0),
+    terres: {
+      depart: { surface: t.compte.depart, valeur: t.compte.depart * COMPTE.forfait * t.garde }, recues: { surface: t.compte.recues.reduce((s, x) => s + x.surface, 0), valeur: t.mures * COMPTE.forfait * t.garde },
+      achetees: { surface: t.compte.achetees.surface, valeur: t.payees }, vendue: t.garde < 1,
+    },
+    reserves: { nombreOutils: r.outils, outils: r.durables - r.metaux + r.use, metaux: r.metaux, materiaux: (r.reserves - r.vivres) * part, vivres: r.vivres * part, plafond: part < 1 - 1e-6 && r.reserves > 0 },
+    pieces: { bourse: sim.pieces, dette: sim.prets?.liste.length ? detteTotale(sim) : 0 }, use,
+  };
 });

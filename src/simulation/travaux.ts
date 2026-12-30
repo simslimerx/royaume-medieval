@@ -23,7 +23,7 @@ import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
 import { NOMS_SIMPLES } from './donnees/chantiers';
 import { HEURES_AVANCE, OUVRAGES, OUTILS, SCIAGE, CHEVALET } from './donnees/chantiers';
-import type { Chantier, IdCulture, Parcelle, Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
+import type { Contenu, Chantier, IdCulture, Parcelle, Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
 import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
@@ -34,7 +34,7 @@ import { DETOUR_NEUF } from './donnees/rangement';
 import { attraitDuRangement, avancerFournee, detourne, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
-import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
+import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, sansCouper, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
 import { affichage, affichages, lecture } from './avis';
 import { estFait, litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
@@ -162,7 +162,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const s = m.sim.stocks[i]!;
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + detour + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0);
     if (!(e < d)) continue;
-    const place = contenance === 'compter' ? placePour(m.etat, s, r) : Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0));
+    const place = contenance === 'compter' ? placePour(m.etat, s, r) : sansCouper(r, Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0)));
     if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
     [mieux, d] = [s, e];
   }
@@ -729,11 +729,21 @@ export function userOutil(m: Monde, sorte: 'fer' | 'fortune', heures: number): v
     return;
   }
   m.sim.outillage = { ...m.sim.outillage, [k]: 0, ...(sorte === 'fortune' && { fortune: Math.max(0, m.sim.outillage.fortune - 1) }) };
+  oterUnOutil(m);
+}
+/** Un outil a cassé : il quitte le pays, qu'il soit rangé, dans les bras de quelqu'un, ou (une partie d'avant) en morceaux dans plusieurs tas. */
+export function oterUnOutil(m: Monde): void {
   const s = m.sim.stocks.find((x) => quantite(x.contenu, 'outils') >= 1 - 1e-6);
   const p = m.sim.personnes.find((x) => quantite(x.porte, 'outils') >= 1 - 1e-6);
   if (s) prendre(m, s, 'outils', 1);
   else if (p) remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, 'outils', -1) });
-  else return;
+  else {
+    if (nombreOutils(m) < 1) return;
+    let reste = 1;
+    const part = (c: Contenu): number => { const n = Math.min(reste, quantite(c, 'outils')); reste -= n; return n; };
+    for (const x of stocksAvec(m, 'outils')) { const n = part(x.contenu); if (n > 0) prendre(m, x, 'outils', n); }
+    for (const x of [...m.sim.personnes]) { const n = part(x.porte); if (n > 0) remplacer(m.sim.personnes, { ...x, porte: changer(x.porte, 'outils', -n) }); }
+  }
   noter(m, 'use', 'outils', 1);
 }
 

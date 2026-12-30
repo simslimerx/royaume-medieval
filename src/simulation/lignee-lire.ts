@@ -254,7 +254,9 @@ export const ageAffiche = (recu: EtatJeu, id: string): number | null => {
 
 // ───────────── La chronique ─────────────
 
-export interface LigneChronique { an: number; jour: number; texte: string; /** Gens dont on parle, à toucher. */ qui: readonly string[] }
+/** De quoi parle une ligne : son dessin dans la page. */
+export type SujetChronique = 'naissance' | 'mariage' | 'rang' | 'maison' | 'personne' | 'deces' | 'autre';
+export interface LigneChronique { an: number; jour: number; texte: string; sujet: SujetChronique; /** Gens dont on parle, à toucher. */ qui: readonly string[] }
 export interface VueChronique { maison: readonly LigneChronique[]; village: readonly LigneChronique[] }
 const nomNiveau = (n: number): string => NIVEAUX_RICHESSE[Math.max(1, Math.min(NIVEAUX_RICHESSE.length, n)) - 1]!.nom;
 /** `mene` : celui qui menait la maison ce jour-là, s'il n'est plus toi. */
@@ -282,6 +284,11 @@ function dire(l: Ligne, mene: string | null): string {
     case 'terre': return `${nom} s’établit sur sa terre.`;
   }
 }
+const SUJETS: Readonly<Record<Ligne['quoi'], SujetChronique>> = {
+  mariage: 'mariage', dot: 'mariage', naissance: 'naissance', adoption: 'naissance', aide: 'personne', apprend: 'personne', metier: 'personne', passage: 'personne', terre: 'personne', niveau: 'rang',
+  maison: 'maison', fin: 'deces', puits: 'autre', mine: 'autre', four: 'autre', nom: 'autre', fete: 'autre', couleurs: 'autre',
+};
+const SUJETS_VILLAGE: Readonly<Record<LigneVillage['quoi'], SujetChronique>> = { naissance: 'naissance', mariage: 'mariage', fin: 'deces', part: 'mariage', reprise: 'maison' };
 const SAISONS_DITES = ['ce printemps', 'cet été', 'cet automne', 'cet hiver'] as const;
 const NOMBRES = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix'] as const;
 function direVillage(x: LigneVillage): string {
@@ -294,16 +301,16 @@ function direVillage(x: LigneVillage): string {
   }
 }
 /** Trois lignes par saison au plus ; au-delà, « Trois naissances ce printemps. » */
-function regrouper(l: readonly LigneVillage[], jourDe: (pas: number) => number): { pas: number; texte: string }[] {
+function regrouper(l: readonly LigneVillage[], jourDe: (pas: number) => number): { pas: number; texte: string; sujet: SujetChronique }[] {
   const par = new Map<number, LigneVillage[]>();
   for (const x of l) { const k = Math.floor(jourDe(x.pas) / (JOURS_ANNEE / 4)); par.set(k, [...(par.get(k) ?? []), x]); }
   return [...par.entries()].flatMap(([k, siens]) => {
-    if (siens.length <= VILLAGEOIS.parSaison) return siens.map((x) => ({ pas: x.pas, texte: direVillage(x) }));
+    if (siens.length <= VILLAGEOIS.parSaison) return siens.map((x) => ({ pas: x.pas, texte: direVillage(x), sujet: SUJETS_VILLAGE[x.quoi] }));
     return (['naissance', 'mariage', 'fin', 'part', 'reprise'] as const).flatMap((quoi) => {
       const q = siens.filter((x) => x.quoi === quoi);
-      if (q.length < 2) return q.map((x) => ({ pas: x.pas, texte: direVillage(x) }));
+      if (q.length < 2) return q.map((x) => ({ pas: x.pas, texte: direVillage(x), sujet: SUJETS_VILLAGE[quoi] }));
       const mots = { naissance: 'naissances', mariage: 'noces', fin: 'fins de vie paisibles', part: 'départs pour se marier', reprise: 'maisons reprises' }[quoi];
-      return [{ pas: q[0]!.pas, texte: `${NOMBRES[q.length] ?? q.length} ${mots} ${SAISONS_DITES[k % 4]} : ${q.map((x) => x.nom).join(', ')}.` }];
+      return [{ pas: q[0]!.pas, texte: `${NOMBRES[q.length] ?? q.length} ${mots} ${SAISONS_DITES[k % 4]} : ${q.map((x) => x.nom).join(', ')}.`, sujet: SUJETS_VILLAGE[quoi] }];
     });
   });
 }
@@ -315,26 +322,26 @@ export const lireChronique = parEtat((recu: EtatJeu): VueChronique | null => {
   const s = recu.simulation;
   if (!s || !recu.carte || s.seulement) return null;
   const jourDe = (pas: number): number => Math.max(0, Math.floor((recu.horloge.jour ?? 0) + (recu.horloge.heure * 60 - (s.pas - pas)) / MINUTES_JOUR + 1e-6));
-  const l: { pas: number; texte: string; qui?: readonly string[] }[] = [];
+  const l: { pas: number; texte: string; sujet: SujetChronique; qui?: readonly string[] }[] = [];
   const v: typeof l = [];
   const pas0 = s.pas - ((recu.horloge.jour ?? 0) * MINUTES_JOUR + recu.horloge.heure * 60);
   // Qui menait la maison, d'après les passages de main : avant le premier, c'est l'ancien dont on parle.
   const mains = (s.lignee?.livre ?? []).filter((x) => x.quoi === 'passage');
   const mene = (pas: number): string | null => mains.find((x) => x.pas > pas)?.mot ?? null;
   const tu = (pas: number, toi: string, lui: string): string => { const n = mene(pas); return n === null ? toi : lui.replace('*', n); };
-  l.push({ pas: pas0, texte: s.caravane ? tu(pas0, 'Tu arrives avec ton âne et ta caravane.', '* arrive avec son âne et sa caravane.') : tu(pas0, 'Tu arrives dans ce pays.', '* arrive dans ce pays.') });
-  if (s.installe) l.push({ pas: pas0 + s.installe.jour * MINUTES_JOUR + 720, texte: tu(pas0 + s.installe.jour * MINUTES_JOUR + 720, 'Ton premier toit est posé.', '* pose son premier toit.') });
+  l.push({ pas: pas0, sujet: 'personne', texte: s.caravane ? tu(pas0, 'Tu arrives avec ton âne et ta caravane.', '* arrive avec son âne et sa caravane.') : tu(pas0, 'Tu arrives dans ce pays.', '* arrive dans ce pays.') });
+  if (s.installe) l.push({ sujet: 'maison', pas: pas0 + s.installe.jour * MINUTES_JOUR + 720, texte: tu(pas0 + s.installe.jour * MINUTES_JOUR + 720, 'Ton premier toit est posé.', '* pose son premier toit.') });
   for (const x of s.lettres) if (x.recue !== undefined) {
-    if (x.genre === 'moisson') l.push({ pas: x.recue, texte: tu(x.recue, 'Ta première moisson est rentrée.', '* rentre sa première moisson.') });
-    if (x.genre === 'maison') l.push({ pas: x.recue, texte: tu(x.recue, 'Ta première maison bâtie de tes mains est finie.', '* finit une maison bâtie de ses mains.') });
-    if (x.genre === 'rang' && x.rang !== undefined && (s.richesse?.rang ?? 0) >= x.rang && !s.lettres.some((y) => y.genre === 'rang' && y.rang === x.rang && (y.recue ?? 0) > x.recue!)) l.push({ pas: x.recue, texte: tu(x.recue, 'Le seigneur te propose un rang, et tu l’acceptes', 'Le seigneur propose un rang à *') + ` : ${RANGS[x.rang - 1]!.nom.toLowerCase()}.` });
+    if (x.genre === 'moisson') l.push({ sujet: 'autre', pas: x.recue, texte: tu(x.recue, 'Ta première moisson est rentrée.', '* rentre sa première moisson.') });
+    if (x.genre === 'maison') l.push({ sujet: 'maison', pas: x.recue, texte: tu(x.recue, 'Ta première maison bâtie de tes mains est finie.', '* finit une maison bâtie de ses mains.') });
+    if (x.genre === 'rang' && x.rang !== undefined && (s.richesse?.rang ?? 0) >= x.rang && !s.lettres.some((y) => y.genre === 'rang' && y.rang === x.rang && (y.recue ?? 0) > x.recue!)) l.push({ sujet: 'rang', pas: x.recue, texte: tu(x.recue, 'Le seigneur te propose un rang, et tu l’acceptes', 'Le seigneur propose un rang à *') + ` : ${RANGS[x.rang - 1]!.nom.toLowerCase()}.` });
   }
-  for (const p of s.personnes) if (p.contrat) l.push({ pas: p.contrat.depuis, texte: `${p.nom} entre à ${mene(p.contrat.depuis) === null ? 'ton service' : 'son service'}.`, qui: [p.id] });
-  for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, texte: dire(x, mene(x.pas)), qui: x.qui ?? [] });
-  for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ pas: f.terre.depuis, texte: `Les ${f.nom} s’installent : ${METIERS[f.metier].nom}.` });
-  for (const x of s.familles?.laissees ?? []) v.push({ pas: x.depuis, texte: `Les ${x.de} s’en vont. Leur maison reste vide.` });
+  for (const p of s.personnes) if (p.contrat) l.push({ sujet: 'personne', pas: p.contrat.depuis, texte: `${p.nom} entre à ${mene(p.contrat.depuis) === null ? 'ton service' : 'son service'}.`, qui: [p.id] });
+  for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, sujet: SUJETS[x.quoi], texte: dire(x, mene(x.pas)), qui: x.qui ?? [] });
+  for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ sujet: 'personne', pas: f.terre.depuis, texte: `Les ${f.nom} s’installent : ${METIERS[f.metier].nom}.` });
+  for (const x of s.familles?.laissees ?? []) v.push({ sujet: 'maison', pas: x.depuis, texte: `Les ${x.de} s’en vont. Leur maison reste vide.` });
   v.push(...regrouper(s.lignee?.village ?? [], jourDe));
-  const ranger = (t: typeof l): LigneChronique[] => t.sort((a, b) => a.pas - b.pas).map((x) => { const j = jourDe(x.pas); return { an: Math.floor(j / JOURS_ANNEE) + 1, jour: (j % JOURS_ANNEE) + 1, texte: x.texte, qui: x.qui ?? [] }; });
+  const ranger = (t: typeof l): LigneChronique[] => t.sort((a, b) => a.pas - b.pas).map((x) => { const j = jourDe(x.pas); return { an: Math.floor(j / JOURS_ANNEE) + 1, jour: (j % JOURS_ANNEE) + 1, texte: x.texte, sujet: x.sujet, qui: x.qui ?? [] }; });
   return { maison: ranger(l), village: ranger(v) };
 });
 

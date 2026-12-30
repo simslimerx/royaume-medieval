@@ -27,8 +27,8 @@ const VUES = [
   ['aujourdhui', 'exemple=campement&page='], ['aujourdhui-debut', 'exemple=debut&page='], ['aujourdhui-hameau', 'exemple=hameau&page='], ['aujourdhui-nuit', 'exemple=hameau&page=&nuit=1'],
   ['reserves', 'exemple=hameau&page=Réserves'], ['gens', 'exemple=hameau&page=Gens'], ['logements', 'exemple=hameau&page=Logements'], ['commerce', 'exemple=hameau&page=Commerce'], ['atelier', 'exemple=atelier&page='],
   ['gens-village', 'exemple=village&page=Gens'], ['gens-village-nuit', 'exemple=village&page=Gens&nuit=1'], ['gens-seul', 'exemple=debut&page=Gens'],
-  ['gens-travaux', 'exemple=village&page=Gens', ['travaux/margot']], ['gens-renvoyer', 'exemple=village&page=Gens', ['renvoyer/aubin']], ['gens-avis', 'exemple=village&page=Gens', ['avis/exemple-babillard', 'avis-plus/bois', 'permanent/1']],
-  ['commerce-vendre', 'exemple=village&page=Commerce&marchand=la', [...Array(8).fill('vendre/bois/plus'), ...Array(3).fill('vendre/pierre/plus')]], ['commerce-vendre-nuit', 'exemple=village&page=Commerce&marchand=la&nuit=1', Array(4).fill('vendre/bois/plus')],
+  ['gens-travaux', 'exemple=village&page=Gens', ['gens-fiche/margot', 'travaux/margot']], ['gens-renvoyer', 'exemple=village&page=Gens', ['gens-fiche/aubin', 'renvoyer/aubin']], ['gens-avis', 'exemple=village&page=Gens', ['rangee/babillard/exemple-babillard', 'avis/exemple-babillard', 'avis-plus/bois', 'permanent/1']],
+  ['commerce-vendre', 'exemple=village&page=Commerce&marchand=la', ['offre/vendre/bois', ...Array(8).fill('vendre/bois/plus'), 'offre/vendre/pierre', ...Array(3).fill('vendre/pierre/plus')]], ['commerce-vendre-nuit', 'exemple=village&page=Commerce&marchand=la&nuit=1', ['offre/vendre/bois', ...Array(4).fill('vendre/bois/plus')]],
   ['commerce-acheter', 'exemple=village&page=Commerce&marchand=la', ['sens/acheter']], ['commerce-attente', 'exemple=village&page=Commerce&marchand=absent'],
   ['lettre', 'exemple=campement&lettre=1'], ['recit', 'exemple=debut&recit=1'], ['recit-nuit', 'exemple=debut&recit=1&nuit=1'], ['lettre-nuit', 'exemple=campement&lettre=1&nuit=1'], ['lettre-entamee', 'exemple=campement&lettre=1&bon=150'], ['lettre-finie', 'exemple=campement&lettre=1&bon=0'],
 ];
@@ -49,7 +49,7 @@ try {
         const vus = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent);
         const c = document.querySelector('.contenu');
         if (c && c.scrollWidth > c.clientWidth) trop.push(`la page déborde de ${c.scrollWidth - c.clientWidth} px`);
-        for (const e of vus('.haut > *, .case-res, .resume-r > div, .stock-r, .ligne-r, .mesure-r, .papier-r, .compte-r, .contrat-r, .actions-r, .puces-r, .salaire-r, .parchemin, .parchemin footer > *')) {
+        for (const e of vus('.haut > *, .case-res, .resume-r > div, .stock-r, .ligne-r, .mesure-r, .compte-r, .faits-std, .gestes-std, .offre-std, .paie-std, .actions-r, .puces-r, .parchemin, .parchemin footer > *')) {
           const r = e.getBoundingClientRect();
           if (r.right > innerWidth + 0.5 || r.left < -0.5) trop.push(`${e.className} sort de l'écran`);
           if (e.scrollWidth > e.clientWidth + 1) trop.push(`${e.className} trop étroit : ${e.textContent.slice(0, 40)}`);
@@ -95,21 +95,22 @@ try {
     haut[1] = Math.min(haut[1], pose);
     // Sur un grand écran, la page défile à peine : une ligne de moins la ramène en haut.
     if (pose === 150) verifier(Math.abs(haut[0] - haut[1]) <= 1, `la page a sauté : ${haut}`);
-    const voir = page.locator('.royaume .voir[data-cle^="ouvrage/"]').first();
+    const voir = page.locator('.royaume .geste-r[data-cle^="ouvrage/"]').first();
     await voir.focus();
     await page.waitForTimeout(2200);
-    verifier(await page.evaluate(() => document.activeElement?.className === 'voir'), 'le bouton perd le clavier quand la page se met à jour');
+    verifier(await page.evaluate(() => document.activeElement?.className.startsWith('geste-r')), 'le bouton perd le clavier quand la page se met à jour');
     await voir.click();
     verifier(await page.evaluate(() => !!window.essai.montre && document.querySelector('.royaume').hidden), '« Voir » ne ferme pas la page ou ne donne pas d’endroit');
     // La lettre : l'annonce y mène, l'ouvrir la marque lue, le bouton mène au terrain, et on peut la relire.
     await page.goto(`${base}?exemple=campement&page=`);
     await page.waitForSelector('body[data-pret]', { timeout: 120000 });
-    await page.click('.voir:text-is("Lire")');
+    await page.click('.royaume .geste-r:text-is("Lire")');
     verifier(await page.evaluate(() => document.activeElement?.textContent === 'Choisir ma terre' && window.essai.etat.simulation.lettres[0].lue === true), 'la lettre ne s’ouvre pas ou n’est pas marquée lue');
     await page.mouse.click(3, height - 3);
     verifier(await page.locator('.parchemin').count() === 0, 'toucher à côté ne referme pas la lettre');
-    await page.waitForSelector('.voir:text-is("Relire")', { timeout: 5000 }).catch(() => verifier(false, 'on ne peut pas relire la lettre'));
-    await page.click('.voir:text-is("Relire")');
+    await page.click('[data-cle="rangee/lettres"]');
+    await page.waitForSelector('.royaume .geste-r:text-is("Relire")', { timeout: 5000 }).catch(() => verifier(false, 'on ne peut pas relire la lettre'));
+    await page.click('.royaume .geste-r:text-is("Relire")');
     await page.click('.parchemin .principal');
     verifier(await page.evaluate(() => window.essai.terrain && document.querySelector('.voile-lettre').hidden), '« Choisir ma terre » ne mène pas au terrain');
     // Gens : engager, donner des travaux, afficher un avis. Commerce : vendre.
@@ -121,6 +122,7 @@ try {
     await toucher('offre/perrin/plus');
     await toucher('engager/perrin');
     verifier((await qui('perrin')).statut === 'solde' && (await qui('perrin')).salaire === 2, 'Perrin n’est pas engagé à 2 pièces');
+    await toucher('gens-fiche/perrin');
     await toucher('travaux/perrin');
     await toucher('plus/bois');
     await toucher('plus/chantiers');
@@ -128,17 +130,20 @@ try {
     await toucher('donner');
     verifier((await qui('perrin')).consignes === 2, 'les ordres permanents ne sont pas donnés');
     verifier(await page.evaluate(() => window.essai.etat.simulation.personnes.find((q) => q.id === 'perrin').consignes[0].travaux.includes('batir')), 'l’ordre des travaux est faux');
+    await toucher('rangee/babillard/exemple-babillard');
     await toucher('avis/exemple-babillard');
-    verifier(await page.evaluate(() => window.essai.page.reculer() && !!document.querySelector('.panneau-r')), 'Retour ne quitte pas l’écran de l’avis');
+    verifier(await page.evaluate(() => window.essai.page.reculer() && !!document.querySelector('[data-cle="avis/exemple-babillard"]')), 'Retour ne quitte pas l’écran de l’avis');
     await toucher('avis/exemple-babillard');
     await toucher('avis-plus/feux');
     await toucher('preparer');
     verifier(await page.evaluate(() => window.essai.etat.simulation.avis.length === 4), 'l’avis n’est pas préparé');
+    await toucher('gens-fiche/margot');
     await toucher('renvoyer/margot');
-    await toucher('partir');
+    await toucher('oui/renvoyer/margot');
     verifier((await qui('margot')).statut === 'libre', 'Margot n’est pas renvoyée');
     await page.click('.royaume .onglets button:last-child');
     const avant = await page.evaluate(() => window.essai.etat.simulation.pieces);
+    await toucher('offre/vendre/bois');
     await page.fill('[data-cle="vendre/bois/champ"]', '10');
     await page.press('[data-cle="vendre/bois/champ"]', 'Enter');
     await toucher('conclure');

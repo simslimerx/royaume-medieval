@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { climatPour, generateur } from '../../src/carte';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { abregerPhrase, compte, direAttente, direMateriau, infosMateriaux, materiauxDe, tonDe } from '../../src/jeu/interface/materiaux';
+import { abregerPhrase, compte, direAttente, direMateriau, infosMateriaux, lireMateriau, materiauxDe, tonDe } from '../../src/jeu/interface/materiaux';
 import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
 import { commencer, commencerRecolte } from '../../src/simulation';
 import type { Contenu, Personne } from '../../src/simulation/contrat';
@@ -33,6 +33,9 @@ describe('les matériaux d’un chantier', () => {
     expect(lire(avec({ bois: 9, planches: 2 }), c)).toEqual([
       ['20/20', 'sur place', 'bon', 0], ['2/6', 'en réserve', 'attente', 0], ['0/5', 'il en manque 3', 'attente', 3], ['1/4', 'il en manque 3', 'manque', 3],
     ]);
+  });
+  it('la voix dit le compte entier, et ce qui manque', () => {
+    expect(materiauxDe(avec({ bois: 9 }), chantier(['pierre', 20, 20], ['bois', 2, 6], ['fer', 0, 1])).map(lireMateriau)).toEqual(['Pierre : 20, sur place', 'Bois : 2 sur 6, en réserve', 'Fer : 0 sur 1, il en manque 1']);
   });
   it('en route dès que quelqu’un s’en charge pour ce chantier, pas pour un autre', () => {
     const porter = (cle: string): Partial<Personne> => ({ porte: { pierre: 4 }, activite: { genre: 'porter', etape: 'livrer', cle, ressource: 'pierre' } });
@@ -77,14 +80,16 @@ describe('le petit menu d’un chantier', () => {
     t.s.toucherLong(t.px(p.x, p.y));
     return t.s;
   };
-  it('a sa rangée de matériaux ; une phrase de plus, et courte, seulement s’il manque quelque chose', () => {
+  it('a ses matériaux en cases, sans phrase pour ce qui manque ; ses actions n’ont que leur nom', () => {
     const { roulette: riche } = ouvrir({ bois: 40 });
     expect([riche.materiaux.map(compte), riche.retient]).toEqual([['0/8'], '']);
-    expect(riche.place.suite).toBe(25);
+    expect(riche.place.suite).toBe(58 + 8);
     const { roulette: pauvre } = ouvrir({});
-    expect(pauvre.retient).toBe('Il manque 8 bûches : abats un arbre.');
-    expect(pauvre.place.suite).toBeLessThanOrEqual(19 + 26 + 6);
-    expect(pauvre.place.l).toBeLessThanOrEqual(226);
+    // Ce qui manque se lit dans la case ; la phrase reste dans « Détails ».
+    expect([pauvre.materiaux[0]!.manque, pauvre.retient]).toEqual([8, '']);
+    expect(pauvre.dits).toHaveLength(1);
+    expect(pauvre.place.suite).toBe(58 + 8);
+    expect(pauvre.place.l).toBe(236);
   });
   it('les matériaux ne se touchent pas ; les boutons gardent leur place', () => {
     const s = ouvrir({});

@@ -50,6 +50,43 @@ export const AIDES: Readonly<Partial<Record<IdMetier, Aide>>> = {
 };
 
 /**
+ * Ce que fait un métier d'avant, après « Il » ou « Elle » : une phrase à lire, et rien d'autre (H5, 30 décembre). À PART d'`AIDES` : y être changerait
+ * des règles. Le pêcheur et le vigneron n'en ont pas : le jeu ne leur donne pas encore d'ouvrage à eux (choix du créateur). Chacune dit ce que le jeu lui donne vraiment à faire (`TRAVAUX`, `RECETTES`, `RECETTES_FOURS`).
+ */
+export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
+  paysan: 'bêche, sème, désherbe et moissonne tes champs',
+  eleveur: 'soigne tes bêtes et tond les moutons',
+  bucheron: 'abat les arbres et arrache les souches',
+  vannier: 'tresse paniers, ruches de paille et clôtures d’osier',
+  jardinier: 'plante arbres, haies et massifs de fleurs',
+  apiculteur: 'récolte tes ruches : la cire et le miel',
+  carrier: 'casse les rochers pour en tirer la pierre',
+  meunier: 'moud ton blé en farine',
+  boulanger: 'cuit le pain avec ta farine',
+  tanneur: 'fait le cuir avec les peaux, et monte tes trophées de chasse',
+  cirier: 'coule les chandelles et les bougies',
+  mineur: 'creuse la montagne et en tire le minerai',
+  brasseur: 'brasse la bière avec ton blé',
+  potier: 'cuit les pots et les jarres d’argile',
+  tisserand: 'tisse le lin et la laine',
+  tailleur: 'coud les banderoles et les fanions',
+  menuisier: 'scie les planches et fait lits, coffres et tables',
+  charpentier: 'bâtit les maisons, les abris et les palissades',
+  macon: 'monte fours, puits, âtres et murets de pierre',
+  tailleur_pierre: 'taille la pierre pour les cheminées, les fontaines et les statues',
+  forgeron: 'forge les clous, les outils et les armes de chasse',
+  tapissier: 'fait fauteuils, canapés et tapisseries',
+  verrier: 'fait les vitraux et les fenêtres à losanges',
+  fondeur: 'fond le métal, et fait lustres et candélabres',
+  copiste: 'peint les portraits',
+  ebeniste: 'fait les beaux meubles : commodes, secrétaires, tables sculptées',
+  marbrier: 'fait cheminées, tables et bassins de marbre',
+  brodeur: 'brode les fauteuils, les voiles et le beau linge',
+  doreur: 'couvre d’or les plus beaux meubles',
+  orfevre: 'dégrossit les pierres brutes, et travaille l’argent et l’or',
+};
+
+/**
  * Ce que l'on gagne à avoir l'un d'eux parmi ses gens, ou à connaître soi-même son métier. Ce sont des chiffres d'homme du métier (habileté 1) :
  * un débutant à 0,5 en donne la moitié. Les vitesses d'ouvrage sont dans `AIDES`.
  */

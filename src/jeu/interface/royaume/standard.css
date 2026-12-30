@@ -18,6 +18,7 @@
 .std-r .ligne-r > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
 .std-r .ligne-r > .portrait { border-radius: 7px; }
 .std-r .ligne-r .jauge-r { margin: 3px 0 2px; }
+.question-std { scroll-margin-block: 12px; }
 .std-r .mal-r > .icone, .std-r .mal-r .doux { color: var(--accent); }
 .std-r .jauge-r.fait i { background: var(--encre-douce); }
 
@@ -128,6 +129,52 @@
 /* ── Réserves ──────────────────────────────────────────── */
 .total-std { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
 
+/* ── Régler un lieu : quantités et cases ───────────────── */
+.tete-lieu { display: flex; align-items: center; gap: 4px; margin: -10px 0 0; }
+.royaume .std-r .tete-lieu h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; }
+.retour-lieu { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -14px; color: var(--accent); }
+.retour-lieu > .icone { width: 20px; height: 20px; }
+.place-lieu { font-size: 13px; }
+.place-lieu + .jauge-r { margin: 4px 0 2px; }
+.nom-lieu { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; justify-items: start; text-align: left; font-size: 14px; line-height: 1.25; }
+.nom-lieu > b { max-width: 100%; }
+.nom-lieu > b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 3px 0 7px; border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+.nom-lieu[aria-expanded='true'] > b::after { transform: translateY(0) rotate(225deg); }
+.nom-lieu .quantite-std { width: 100%; max-width: 110px; text-align: left; font-size: 13px; }
+.nom-lieu .quantite-std > b { font-weight: 500; }
+.nom-lieu .compte-std { font-weight: 600; }
+/* 32 à l'œil, 44 pour le doigt, comme le petit bouton. Tout est ici : il ne prend rien à `.compteur-r`, que d'autres pages habillent à leur façon. */
+.compteur-std { position: relative; z-index: 0; flex: none; display: flex; align-items: center; width: max-content; margin-block: -6px; }
+.compteur-std::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+.compteur-std button { flex: none; width: 44px; height: 44px; font-size: 17px; font-weight: 700; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.compteur-std :is(input, b) { flex: none; display: block; width: 42px; height: 32px; padding: 0; border: 0; border-inline: 1px solid var(--trait); border-radius: 0; background: none; font: 700 14px/32px system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; user-select: text; -webkit-user-select: text; }
+.garder-lieu > .details-lieu { padding: 0 0 6px 36px; border-top: 0; }
+.raison-lieu { padding: 2px 0 4px; font-size: 12.5px; line-height: 1.3; }
+/* Sous la ligne, à la hauteur du nom : rien ne les sépare. */
+.garder-lieu > .sous-lieu { padding: 0 0 6px 36px; border-top: 0; }
+.garder-lieu > :is(.sous-lieu, .details-lieu) + .ligne-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+/* Le plus petit écran : « Au plus », son compteur et « Libre » prennent toute la largeur. */
+@media (max-width: 345px) { .compteur-std :is(input, b) { width: 38px; } .garder-lieu > .details-lieu { padding-left: 0; } }
+.rien-lieu { padding: 8px 0; font-size: 13px; }
+.puces-lieu { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.puce-lieu { position: relative; z-index: 0; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px 0 6px; font-size: 13px; }
+.puce-lieu::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+.puce-lieu > .image-res { width: 24px; height: 24px; }
+.puce-lieu:disabled { opacity: 0.45; }
+.deux-lieu { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 4px 0; }
+.large-lieu { position: relative; z-index: 0; min-height: 44px; padding: 0 6px; color: #fff6e0; font-size: 13.5px; font-weight: 600; }
+.large-lieu::before { content: ''; position: absolute; z-index: -1; inset: 3px 0; border: 1px solid transparent; border-radius: 9px; background: var(--accent); }
+:root[data-moment='nuit'] .large-lieu { color: #1c1410; }
+.large-lieu.clair, :root[data-moment='nuit'] .large-lieu.clair { color: var(--encre); }
+.large-lieu.clair::before { border-color: var(--trait); background: var(--fond); }
+.entrepot-r .suite-r { margin-top: 0; }
+.comment-lieu { padding: 0 0 5px; font-size: 13px; line-height: 1.35; }
+/* Les cases, à regarder : dix par ligne, le fond monte avec ce qu'elles gardent. */
+.petites-cases { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); gap: 4px; padding: 8px 0 4px; }
+.petites-cases > span { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--trait); border-radius: 6px; background: linear-gradient(to top, color-mix(in srgb, #6f9a3b 45%, var(--carte)) var(--plein, 0%), var(--fond) var(--plein, 0%)); }
+.petites-cases > .libre-lieu { border-style: dashed; background: none; }
+.petites-cases > span > .image-res { width: 82%; height: 82%; }
+
 /* ── Chasse ────────────────────────────────────────────── */
 .armes-r, .deux-std .armes-r { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
 .armes-r > .case-std { flex-direction: column; justify-content: center; gap: 1px; min-height: 62px; padding: 6px 1px; border-radius: 0; border-left-width: 0; text-align: center; }
@@ -144,3 +191,86 @@
 .bete-std > canvas { border-radius: 6px; background: #a9bd77; }
 .bete-std b { font-size: 12px; line-height: 1.15; letter-spacing: -0.01em; }
 .bete-std.rare-r em { color: var(--accent); }
+
+/* ── Outils ────────────────────────────────────────────── */
+.outil-std b { font-size: 13.5px; }
+.outil-std .jauge-r { margin: 3px 0 2px; }
+/* « Commander » tient dans le petit bouton de 76 pixels. */
+.outils-r .geste-r[data-cle^='commander/'] { padding: 0; font-size: 12px; letter-spacing: -0.02em; }
+/* ── Rang ──────────────────────────────────────────────── */
+.reponses-std { display: flex; justify-content: flex-end; gap: 5px; padding: 0 0 6px; }
+.rang-offert-std + .ligne-r, .ligne-r + .rang-offert-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.std-r .note-vaut { padding: 6px 0 8px; font-size: 12.5px; line-height: 1.3; }
+.std-r .vaut-r { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.std-r .marches-r { display: block; width: 100%; padding: 9px 10px; text-align: left; }
+.std-r > .marches-r, .rangees-r + .deux-std .marches-r { margin-top: 8px; }
+.niveau-std { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.niveau-std > .portrait { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; }
+.niveau-std > b { align-self: end; font-size: 16px; }
+.niveau-std > em { align-self: start; font-style: normal; }
+.niveau-std > em, .bas-r { font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.bas-r { display: block; margin-top: 5px; }
+.escalier-r { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; align-items: end; margin-top: 8px; }
+.escalier-r > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.escalier-r i { width: 100%; border-radius: 4px 4px 0 0; background: #a9823f; }
+.escalier-r small { font-size: 11.5px; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; color: var(--encre-douce); }
+@media (max-width: 345px) { .escalier-r small { font-size: 10px; } }
+.escalier-r .toi-m i { background: var(--accent); }
+.escalier-r .toi-m small { color: var(--accent); font-weight: 700; }
+.escalier-r .apres-m i { border: 1px dashed var(--trait); border-bottom: 0; background: none; }
+.part-maisons { --part: #8f3423; }
+.part-meubles { --part: #c08a3c; }
+.part-terres { --part: #6f8f3a; }
+.part-betes { --part: #6b4a2c; }
+.part-reserves { --part: #4a6f8f; }
+.part-pieces { --part: #d9ae3e; }
+.fortune-r { display: flex; gap: 2px; height: 14px; margin: 4px 0 7px; overflow: hidden; border-radius: 7px; }
+.fortune-r > i { flex: 1 1 0; background: var(--part); }
+.avoir-r .case-std b { font-size: 14.5px; }
+.avoir-r > .part-r { box-shadow: inset 0 -3px var(--part); overflow: hidden; }
+.avoir-r > .part-r > .icone { width: 24px; height: 24px; }
+.avoir-r > .part-r[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre), inset 0 -5px var(--part); }
+.avoir-r .detail-std .ligne-r { min-height: 36px; padding: 3px 0; }
+
+/* ── Niveaux ───────────────────────────────────────────── */
+.niveaux-std > .cadre-r { margin-top: 8px; }
+.escalier-std { --rang: #7d5a33; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.escalier-std.rang-2 { --rang: #4b7a2f; }
+.escalier-std.rang-3 { --rang: #a05520; }
+.escalier-std.rang-4 { --rang: #35608f; }
+.escalier-std.rang-5 { --rang: #6b3f78; }
+.escalier-std.rang-6 { --rang: #8f3423; }
+.escalier-std > div { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: 7px 0 0 7px; background: color-mix(in srgb, var(--rang) 26%, var(--carte)); font-size: 13.5px; }
+.escalier-std > div > span { min-width: 17px; color: var(--encre-douce); font-weight: 700; }
+.escalier-std > div > b { flex: 1; min-width: 0; line-height: 1.15; }
+.escalier-std em { font-style: normal; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.escalier-std > .apres-marche { border: 1.5px dashed var(--trait); border-right: 0; background: none; }
+.apres-marche > b { font-weight: 500; }
+.escalier-std > .toi-marche { flex-wrap: wrap; padding-block: 8px 5px; background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .escalier-std > .toi-marche { color: #1c1410; }
+.escalier-std > .toi-marche > span { color: inherit; }
+.toi-marche > p { display: flex; flex-basis: 100%; align-items: center; gap: 8px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 33%, transparent); font-size: 13px; font-weight: 600; }
+.toi-marche .portrait { width: 28px; height: 28px; border-radius: 7px; }
+
+/* ── Réputation ────────────────────────────────────────── */
+.note-std > strong { flex: none; font: 700 24px/1 var(--serif); color: var(--titre); }
+.bande-std { position: relative; display: block; height: 9px; margin: 2px 0 7px; border-radius: 5px; background: linear-gradient(90deg, #a8322a, #c08a3c 45%, #6f8f3a 65%, #3f8a45); }
+.bande-std > i { position: absolute; top: -4px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px; background: var(--encre); }
+.estime-std .bande-std + .ligne-r { border-top: 0; }
+.std-r .bien-std :is(.doux, .icone) { color: #3f6d2c; }
+:root[data-moment='nuit'] .std-r .bien-std :is(.doux, .icone) { color: #a9c97e; }
+
+/* Mauvaise : ce que l'on dit de toi, sous la barre. */
+.std-r .mauvaise-std { padding: 0 0 6px; font-size: 12.5px; line-height: 1.3; color: var(--accent); }
+.mauvaise-std + .ligne-r { border-top: 0; }
+
+/* ── Chronique ─────────────────────────────────────────── */
+.chronique-std > .choix-r { margin-top: 8px; }
+.chronique-std .ligne-r { min-height: 36px; }
+.chronique-std .ligne-r > .icone { color: var(--encre-douce); }
+.chronique-std .geste-r.large { display: block; width: 100%; margin-top: 4px; }
+@media not ((orientation: landscape) and (min-width: 640px)) {
+  .chronique-std .deux-std:has(> div + div > .rangees-r) > div:first-child > .rangees-r { border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .chronique-std .deux-std > div + div > .rangees-r { border-top: 0; border-radius: 0 0 12px 12px; }
+  .chronique-std .deux-std > div + div > .rangees-r > .rangee-r:first-child { border-radius: 0; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
+}

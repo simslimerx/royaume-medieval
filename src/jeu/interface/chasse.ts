@@ -45,14 +45,14 @@ function ligneFaire(etat: EtatJeu, type: IdEquipement, groupe: string): LigneFic
   const raison = refus(faire(etat));
   const l = { id: `gibier-faire-${type}`, nom: type === 'affut' ? 'Bâtir un affût' : `Faire ${f.un}`, bouton: 'Faire', demande };
   return raison ? { ...l, sorte: 'refusee', court: /niveau (\d+)/.test(raison) ? `Niv.\u00a0${/niveau (\d+)/.exec(raison)![1]}` : /déjà demandé/.test(raison) ? 'Demandé' : /manque/.test(raison) ? 'Il manque' : /faut un (\w+) pour/.test(raison) ? `Un\u00a0${/faut un (\w+) pour/.exec(raison)![1]}` : 'Pas possible', detail: raison }
-    : { ...l, sorte: 'proposee', court: `${f.heures}\u00a0h`, detail: `${f.sert} ${f.heures} h d’ouvrage.`, ordre: faire };
+    : { ...l, sorte: 'proposee', court: `${f.heures}\u00a0h`, sous: `${f.heures}\u00a0h d’ouvrage`, detail: `${f.sert} ${f.heures} h d’ouvrage.`, ordre: faire };
 }
 function ligneOffre(o: OffreDeChasse, v: VueGibier): LigneFiche {
   const plusieurs = !!FICHES_GIBIER[v.gibier].danger;
   const demande: Demande = { genre: 'chasser', groupe: v.id, moyen: o.moyen, ...(o.gens > 1 && { gens: o.gens }) };
   const l = { id: `gibier-${o.moyen}-${o.gens}`, nom: `${o.nom}${plusieurs ? `, ${A[o.gens]}` : ''}`, bouton: 'Chasser', demande, ...(plusieurs && { petit: `Blessure : ${surCombien(o.risque)}` }) };
   if (!o.possible) return { ...l, sorte: 'refusee', court: /portée|compagnon/.test(o.raison!) ? 'Seul ici' : /noir/.test(o.raison!) ? 'À l’aube' : /blessé/.test(o.raison!) ? 'Blessé' : 'Pas possible', detail: o.raison! };
-  return { ...l, sorte: 'proposee', court: surCombien(o.chance), detail: `${majuscule(chances(o.chance))} d’en avoir une, en ${duree(o.heures)}.${plusieurs ? ` Risque d’être blessé : ${surCombien(o.risque)}.` : ''}`, ordre: (e) => ordonner(e, ID_JOUEUR, demande) };
+  return { ...l, sorte: 'proposee', court: surCombien(o.chance), sous: `${majuscule(chances(o.chance))}, ${duree(o.heures)}${plusieurs ? `, blessure\u00a0:\u00a0${surCombien(o.risque)}` : ''}`, detail: `${majuscule(chances(o.chance))} d’en avoir une, en ${duree(o.heures)}.${plusieurs ? ` Risque d’être blessé : ${surCombien(o.risque)}.` : ''}`, ordre: (e) => ordonner(e, ID_JOUEUR, demande) };
 }
 /** La fiche d'un groupe de bêtes sauvages ; null si elles ne sont plus là. */
 export function ficheGibier(etat: EtatJeu, id: string): Fiche | null {
@@ -85,7 +85,7 @@ export function lignesChien(etat: EtatJeu, meuble: { id: string; type: string })
   const fait = 'seances' in c ? c.seances : 0;
   const r = ordonner(etat, ID_JOUEUR, demande);
   const court = `${fait}/${CHIEN.seances}`;
-  return [r.ok ? { ...l, demande, sorte: 'proposee', court, detail: `Une demi-heure par jour, ${CHIEN.seances} jours. Il a fait ${fait} leçon${fait > 1 ? 's' : ''}.`, ordre: (e) => ordonner(e, ID_JOUEUR, demande) } : { ...l, demande, sorte: 'refusee', court: fait ? court : /niveau/.test(r.raison) ? 'Plus tard' : 'Pas possible', detail: r.raison }];
+  return [r.ok ? { ...l, demande, sorte: 'proposee', court, sous: `${fait} leçon${fait > 1 ? 's' : ''} sur ${CHIEN.seances}, une demi-heure`, detail: `Une demi-heure par jour, ${CHIEN.seances} jours. Il a fait ${fait} leçon${fait > 1 ? 's' : ''}.`, ordre: (e) => ordonner(e, ID_JOUEUR, demande) } : { ...l, demande, sorte: 'refusee', court: fait ? court : /niveau/.test(r.raison) ? 'Plus tard' : 'Pas possible', detail: r.raison }];
 }
 
 /** Une ligne de sa file : « Chasser les perdrix ». */

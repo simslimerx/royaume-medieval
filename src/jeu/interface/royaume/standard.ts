@@ -1,5 +1,6 @@
 import { nombre } from '../../../economie';
 import type { Vec } from '../../../rendu/contrat';
+import { type Enjeu, direCout, fautDemander } from '../demander';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
@@ -27,6 +28,17 @@ export interface BoutonStandard {
   inactif?: boolean;
   /** Il ouvre quelque chose dessous : cerclé quand c'est ouvert (« Retirer », « Renvoyer », « Salaire »). */
   ouvert?: boolean;
+}
+/** Un geste qui demande « Oui » dessous, s'il le faut (`demander.ts`). */
+export interface QuestionStandard extends Enjeu {
+  /** Le bouton tel qu'il serait sans question ; `faire` est le geste lui-même. */
+  bouton: BoutonStandard;
+  /** « Acheter le cheval ? » */
+  question: string;
+  /** Ce qui arrivera, après le prix : « Il pose ce qu'il porte et s'en va ». */
+  sous?: string;
+  /** On peut demander, mais pas encore dire « Oui » : il est gris, et la page dit pourquoi dessous. */
+  empeche?: boolean;
 }
 export interface LigneStandard {
   /** 28 pixels : une icône, une image ou un portrait. */
@@ -63,16 +75,22 @@ export interface CaseStandard {
   /** Une quantité, à la place de `gros` : « 9 », ou « 9 / 21 » et sa barre rouge quand il en manque (`Quantite`). */
   quantite?: Quantite;
   petit?: string;
+  /** Un petit nombre sur le coin, en rouge : combien on en a pris. */
+  pastille?: string;
   jauge?: readonly [part: number, ton?: TonJauge];
   /** Bord rouge, texte rouge. */
   mal?: boolean;
   /** On ne l'a pas, ou il manque quelque chose. */
   pale?: boolean;
   classe?: string;
+  /** Une case que l'on coche : prise, ou non. Avec `faire`. */
+  prise?: boolean;
   /** Ce que fait le toucher. Ni `faire` ni `detail` : la case ne se touche pas. */
   faire?(): void;
   /** Le toucher ouvre ceci dessous, une seule case à la fois. */
   detail?(): readonly HTMLElement[];
+  /** Déjà ouvert dessous : la question d'un `demanderOui` que le toucher a posée. Vide : rien. */
+  dessous?: readonly HTMLElement[];
 }
 
 /** Ce qui est ouvert sur la page. Tout se referme quand on change de page. */
@@ -107,6 +125,13 @@ export interface Standard {
   section(titre: string, lignes: readonly HTMLElement[]): HTMLElement | null;
   ligne(l: LigneStandard): HTMLElement;
   bouton(b: BoutonStandard): HTMLButtonElement;
+  /**
+   * Le bouton, et la question à mettre juste dessous (vide tant qu'on ne l'a pas touché). Dès cent pièces ou sans retour, le toucher ouvre la question, et « Oui » le fait ; sinon, le premier toucher suffit.
+   * Une seule question à la fois ; retoucher le bouton, toucher ailleurs ou revenir en arrière l'annule.
+   */
+  demanderOui(q: QuestionStandard): { bouton: HTMLButtonElement; question: HTMLElement[] };
+  /** On a touché ce bouton (sa clé), ou à côté : une question ouverte par un autre se referme. Vrai : il y en avait une. */
+  oublierQuestion(cle?: string): boolean;
   /** Le petit bouton « Voir » : la page se ferme et la carte va là. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   jauge(part: number, ton?: TonJauge): HTMLElement;
@@ -144,6 +169,8 @@ const abrege = (n: number): string => (n < 10_000 ? nombre(n) : `${nombre(Math.f
 /** « 9 / 21 » : ce qu'il faut est en rouge, un peu plus petit. Jamais coupé en deux lignes. */
 const compte = (q: Quantite): HTMLElement => (manqueDe(q) ? h('b', 'compte-std', abrege(q.a), h('small', '', `\u00a0/\u00a0${abrege(q.faut!)}`)) : h('b', '', nombre(q.a)));
 
+/** Le groupe de la seule question ouverte sur la page (`Plis`). */
+export const QUESTION = 'demander-oui';
 export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): () => void }): Standard {
   const plis = creerPlis();
   const jauge = (part: number, ton: TonJauge = ''): HTMLElement => {
@@ -182,13 +209,31 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     plis, jauge, ligne, bouton: petit, page, rangees,
     colonnes: (gauche, droite) => h('div', 'deux-std', h('div', '', ...gauche), h('div', '', ...droite)),
     section: (titre, lignes) => (lignes.length ? h('section', '', h('h2', '', titre), h('div', 'cadre-r', ...lignes)) : null),
+    demanderOui({ bouton: b, question, sous, empeche, ...enjeu }) {
+      if (!fautDemander(enjeu)) return { bouton: petit(b), question: [] };
+      const la = !b.inactif && plis.choisi(QUESTION) === b.cle;
+      const suite = [direCout(enjeu.cout), sous].filter(Boolean).join('. ');
+      const oui = (): HTMLElement => {
+        const l = ligne({ titre: question, ...(suite && { sous: suite }), boutons: [petit({ texte: 'Oui', cle: `oui/${b.cle}`, inactif: !!empeche, dit: `Oui. ${[question, suite].filter(Boolean).join(' ')}`, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); b.faire(); } })] });
+        l.classList.add('question-std');
+        return l;
+      };
+      return { bouton: petit({ ...b, ouvert: la, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); } }), question: la ? [oui()] : [] };
+    },
+    oublierQuestion(cle) {
+      const la = plis.choisi(QUESTION);
+      if (la === null || la === cle) return false;
+      plis.choisir(QUESTION, la);
+      o.peindre();
+      return true;
+    },
     voir: (cle, quoi, ou) => petit({ texte: 'Voir', cle, dit: `Voir sur la carte : ${quoi}`, clair: true, faire: o.voir(cle, ou) }),
     aFaire: (lignes, dAvance = false) => (lignes.length ? rangees([{ cle: 'a-faire', titre: 'À faire', droite: String(lignes.length), dAvance, dedans: () => lignes }], 'a-faire-r') : null),
     cases: (groupe, l, classe = '') => h('div', `cases-std ${classe}`.trim(), ...l.flatMap((c) => {
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
       const q = c.quantite;
       const manque = !!q && manqueDe(q) > 0;
-      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null)];
+      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null), c.pastille ? h('i', 'pastille-r', c.pastille) : null];
       // « 200 / 540 » tient dans une case ; à quatre chiffres, elle garde sa taille et le texte rapetisse.
       const etats = `case-std${manque ? ` manque-std${Math.max(q.a, q.faut!) > 999 ? ' serre-std' : ''}` : ''}${c.mal ? ' mal-r' : ''}${c.pale ? ' pale-r' : ''}${c.classe ? ` ${c.classe}` : ''}`;
       if (!c.faire && !c.detail) {
@@ -200,8 +245,10 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const b = bouton(etats, c.detail ? () => { plis.choisir(groupe, c.cle); o.peindre(); } : () => c.faire!(), ...dedans);
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
-      if (c.detail) b.setAttribute('aria-expanded', String(la));
-      return [b, ...(la ? [h('div', 'cadre-r detail-std', ...c.detail!())] : [])];
+      if (c.detail || c.dessous) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length));
+      if (c.prise !== undefined) b.setAttribute('aria-pressed', String(c.prise));
+      const dessous = la ? c.detail!() : (c.dessous ?? []);
+      return [b, ...(dessous.length ? [h('div', 'cadre-r detail-std', ...dessous)] : [])];
     })),
   };
 }

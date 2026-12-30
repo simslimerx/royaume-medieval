@@ -9,11 +9,16 @@ import { creerVueLettre } from '../../src/jeu/interface/royaume/lettre';
 import { rangerMetiers } from '../../src/jeu/interface/royaume/metiers';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
-import { direOuvert, direProchain, echelleVisible, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
+import { detailDe } from '../../src/jeu/interface/royaume/avoir';
+import { couperAnnees, parAnnee } from '../../src/jeu/interface/royaume/chronique';
+import { couperEffet, direPoints, motDeNote } from '../../src/jeu/interface/royaume/estime';
+import { echelleVisible, largeurDeMarche } from '../../src/jeu/interface/royaume/niveaux';
+import { direProchain, marchesDe, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
 import { type EcranRoyaume, ONGLETS_ROYAUME, cheminDe, rubriquesRoyaume } from '../../src/jeu/interface/royaume/rubriques';
 import { MINERAUX_NEUFS, bref, lireRoyaume, parRubrique } from '../../src/jeu/interface/royaume/donnees';
 import { brancherCarte, deserialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
+import { motDeReputation } from '../../src/simulation/estime';
 import type { Simulation } from '../../src/simulation/contrat';
 import { type FauxElement, faussePage } from './faux-dom';
 
@@ -31,12 +36,15 @@ function ouvrir(depart: EtatJeu, ecran: EcranRoyaume = 'Aujourd’hui', niveaux 
   const racine = (): FauxElement => o.page.element as unknown as FauxElement;
   const contenu = (): FauxElement => racine().tous().find((e) => e.className === 'contenu')!;
   const boutons = (texte: string): FauxElement[] => racine().tous().filter((e) => e.balise === 'button' && e.textContent === texte);
-  return { ...o, racine, contenu, boutons, etat: () => o.etat, lues: o.lues,
+  /** Une rangée repliée, par son nom ; faux si elle n'y est pas. */
+  const deplier = (cle: string): boolean => { const b = contenu().tous().find((e) => e.dataset['cle'] === `rangee/${cle}`); b?.click(); return !!b; };
+  return { ...o, racine, contenu, boutons, deplier, etat: () => o.etat, lues: o.lues,
     toucher(texte: string) { const [b] = boutons(texte); if (!b) throw new Error(`Pas de bouton « ${texte} »`); b.click(); o.page.suivre(o.etat, Infinity); },
     dit: () => racine().tous().find((e) => e.className.startsWith('reponse-r'))!.textContent };
 }
 /** Le nom en haut de la page : il ouvre la bulle de la rubrique où l'on est. */
 const nomDePage = (p: ReturnType<typeof ouvrir>): FauxElement | undefined => p.contenu().tous().find((x) => x.dataset['cle'] === 'nom-de-page');
+const aFaire = (p: ReturnType<typeof ouvrir>): void => p.racine().tous().find((x) => x.dataset['cle'] === 'rangee/a-faire')!.click();
 /** Tout ce qui se lit et se touche dans un écran. */
 const mots = (c: FauxElement): string[] => c.tous().flatMap((e) => [...(['h2', 'h3', 'p', 'b', 'button', 'dd'].includes(e.balise) ? [`${e.balise} : ${e.textContent}`] : []), ...(e.dataset['cle'] ? [`touche ${e.dataset['cle']}`] : [])]);
 
@@ -71,7 +79,7 @@ describe('où tout se range', () => {
     expect(new Set(ecrans).size).toBe(ecrans.length);
     expect(ecrans).toEqual(expect.arrayContaining([...ONGLETS_ROYAUME]));
     for (const x of r) expect(x.ecrans.length).toBeLessThanOrEqual(5);
-    expect(r.flatMap((x) => x.ecrans.flatMap((e) => [...(e.ecran ? [] : [e.nom]), ...(e.bientot ?? [])]))).toEqual(['Vassaux', 'Réputation', 'Chronique', 'Voisins', 'Ma famille', 'Lieux communs', 'Marché', 'Impôts', 'Prêts']);
+    expect(r.flatMap((x) => x.ecrans.flatMap((e) => [...(e.ecran ? [] : [e.nom]), ...(e.bientot ?? [])]))).toEqual(['Réputation', 'Chronique', 'Vassaux', 'Voisins', 'Ma famille', 'Lieux communs', 'Impôts', 'Prêts', 'Marché']);
     expect(rubriquesRoyaume(true, false).flatMap((x) => x.ecrans.map((e) => e.nom))).not.toContain('Métiers');
   });
   it('les phrases qui renvoient à une page disent son nom d’aujourd’hui', () => {
@@ -88,17 +96,26 @@ describe('où tout se range', () => {
         const l = mots(p.contenu());
         // Les replis de la page Réserves aussi, une fois, puis refermés.
         for (const t of x === 'Réserves' ? ['Tout montrer', 'Voir ce qui se garde, et où'] : []) if (p.boutons(t).length) { p.toucher(t); l.push(...mots(p.contenu())); }
+        for (const t of x === 'Réserves' ? ['a-faire', 'rangements', 'garder', 'mine'] : []) if (p.deplier(t)) l.push(...mots(p.contenu()));
         return l;
       }));
       const a = lire(avant, ONGLETS_ROYAUME);
       const b = lire(apres, rubriquesRoyaume(true, true).flatMap((r) => r.ecrans.flatMap((x) => x.ecran ?? [])));
       expect(a.size, nom).toBeGreaterThan(80);
-      expect([...a].filter((x) => !b.has(x)), nom).toEqual([]);
+      // « Outils » et « Bêtes » disent les mêmes choses autrement : on les cherche plus bas, une par une.
+      const refaites = new Set(['Outils', 'Pêche et collets', 'Bêtes et charrettes'].flatMap((t) => { avant.page.ouvrir(e, 'Réserves'); const s = avant.contenu().tous().find((x) => x.balise === 'section' && x.tous().some((y) => y.balise === 'h2' && y.textContent === t)); return s ? mots(s) : []; }));
+      expect([...a].filter((x) => !b.has(x) && !refaites.has(x)), nom).toEqual([]);
+      const partout = (['Outils', 'Bêtes', 'Chasse'] as const).map((x) => { apres.page.ouvrir(e, x); if (apres.contenu().tous().some((y) => y.dataset['cle'] === 'rangee/a-faire')) apres.contenu().tous().find((y) => y.dataset['cle'] === 'rangee/a-faire')!.click(); return apres.contenu().tous().map((y) => `${y.balise === 'p' ? y.textContent : ''} ${y.getAttribute('aria-label') ?? ''}`).join(' '); }).join(' ');
+      const v = lireRoyaume(e)!;
+      for (const x of [...(v.outils?.familles.flatMap((f) => (f.outils.length ? f.outils.map((y) => y.nom) : [f.manque!])) ?? []), ...v.betes.flatMap((y) => [y.nom, y.phrase.replace(/\.$/, '')]), ...(v.peche ? ['Ligne à pêche', 'Collets', ...(v.peche.raison ? [v.peche.raison] : [])] : [])]) expect(partout, `${nom} : ${x}`).toContain(x);
     }
     // L'essai voit bien les morceaux du chapitre 3.
     const p = ouvrir(mine, 'Réserves', false);
-    for (const t of ['Outils', 'Pêche et collets', 'Bêtes et charrettes', 'Filons connus', 'Où va quoi ?']) expect(p.contenu().tous().some((x) => x.balise === 'h2' && x.textContent === t), t).toBe(true);
-    expect(p.contenu().textContent).toContain('Terre de côté');
+    for (const t of ['Outils', 'Pêche et collets', 'Bêtes et charrettes', 'Où et combien', 'Où va quoi ?']) expect(p.contenu().tous().some((x) => x.balise === 'h2' && x.textContent === t), t).toBe(true);
+    expect(p.deplier('mine')).toBe(true);
+    expect(p.contenu().textContent).toMatch(/Mine et pierres\d+ filons/);
+    expect(p.contenu().textContent).toContain('PierreUn filon pauvreVoirFerUn filon pauvreVoir');
+    expect(p.contenu().textContent).toContain('Terre de côtéDe quoi combler 40 m²');
   });
   it('les adresses d’avant ouvrent la bonne rubrique', () => {
     for (const [ecran, rubrique] of [['Réserves', 'Domaine'], ['Logements', 'Domaine'], ['Commerce', 'Argent'], ['Gens', 'Gens'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
@@ -108,14 +125,13 @@ describe('où tout se range', () => {
   });
   it('ce qui est gris ne répond pas', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Mon rang');
-    for (const ecran of ['Mon rang', 'Commerce'] as const) {
-      p.page.ouvrir(p.etat(), ecran);
-      const avant = p.racine().textContent;
-      const gris = p.racine().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r'));
-      expect(gris.length, ecran).toBeGreaterThan(0);
-      for (const b of gris) { expect(b.disabled).toBe(true); b.click(); }
-      expect(p.racine().textContent).toBe(avant);
-    }
+    // Plus aucune page n'a de rangée en gris ; « Vassaux » l'est dans la bulle.
+    p.page.ouvrir(p.etat(), 'Mon rang');
+    nomDePage(p)!.click();
+    const vassaux = p.boutons('Vassaux')[0]!;
+    expect(vassaux.disabled).toBe(true);
+    vassaux.click();
+    expect(p.contenu().getAttribute('aria-label')).toBe('Rang');
   });
   it('« Ma famille » et « Chronique » répondent, même tout seul', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Gens');
@@ -182,7 +198,7 @@ describe('la bulle des boutons du bas', () => {
     const p = ouvrir(riche, 'Estime et réputation');
     expect(nomDePage(p)!.textContent).toBe('Réputation');
     nomDePage(p)!.click();
-    expect(lignes(p).map((x) => x.textContent)).toEqual(['Rang', 'Niveaux', 'Réputation', 'Chronique']);
+    expect(lignes(p).map((x) => x.textContent)).toEqual(['Rang', 'Niveaux', 'Réputation', 'Chronique', 'Vassaux']);
     p.toucher('Aujourd’hui');
     expect([lignes(p).length, nomDePage(p)]).toEqual([0, undefined]);
     expect(bas(p, 'Aujourd’hui').getAttribute('aria-haspopup')).toBe(null);
@@ -190,7 +206,7 @@ describe('la bulle des boutons du bas', () => {
   it('un point rouge, et sa raison pour la voix ; jamais sur les boutons du bas', () => {
     const p = ouvrir(valant(valant(riche, 9200), 8000));
     p.toucher('Mon rang');
-    expect(lignes(p).map((x) => [x.textContent, x.getAttribute('aria-label'), !!x.querySelector('.point-r')])).toEqual([['Rang', 'Rang. Ta fortune baisse', true], ...['Niveaux', 'Réputation', 'Chronique'].map((x) => [x, null, false])]);
+    expect(lignes(p).map((x) => [x.textContent, x.getAttribute('aria-label'), !!x.querySelector('.point-r')])).toEqual([['Rang', 'Rang. 2 choses à faire', true], ...['Niveaux', 'Réputation', 'Chronique', 'Vassaux'].map((x) => [x, null, false])]);
     expect(p.racine().tous().filter((x) => x.className === 'bi').some((x) => x.querySelector('.point-r'))).toBe(false);
   });
   it('chacun garde sa hauteur ; changer de rubrique repart du haut', () => {
@@ -212,17 +228,17 @@ describe('mon rang', () => {
     const e = valant(riche, 9200);
     const v = S.lireRichesse(e)!;
     const texte = ouvrir(e, 'Mon rang').contenu().textContent;
-    expect(direProchain(v, bref)).toBe(`Encore ${v.prochain!.manque} pièces pour être Manouvrier.`);
+    expect(direProchain(v, bref)).toBe(`Encore ${v.prochain!.manque} pièces pour être Manouvrier`);
     expect(texte).toContain(direProchain(v, bref));
     expect(texte).toContain('Journalier');
     expect(texte).toContain('Gens de peu');
     expect(texte).not.toContain('%');
-    for (const f of v.familles) expect(texte).toContain(f.nom);
+    for (const f of ['Maisons', 'Meubles', 'Terres', 'Bêtes', 'Réserves', 'Pièces']) expect(texte).toContain(f);
   });
   it('chaque famille de l’avoir s’ouvre au toucher, puis se referme', () => {
     const p = ouvrir(valant(riche, 9200), 'Mon rang');
     for (const f of S.lireRichesse(p.etat())!.familles) {
-      const ligne = (): FauxElement => p.contenu().tous().find((x) => x.dataset['cle'] === `rang/avoir/${f.id}`)!;
+      const ligne = (): FauxElement => p.contenu().tous().find((x) => x.dataset['cle'] === f.id)!;
       const n = p.contenu().textContent.length;
       ligne().click();
       expect(ligne().getAttribute('aria-expanded')).toBe('true');
@@ -234,12 +250,44 @@ describe('mon rang', () => {
   it('« Ensuite » : le compte annoncé est celui de la liste', () => {
     for (const avoir of [9200, 14_000, 30_000]) {
       const p = ouvrir(valant(riche, avoir), 'Mon rang');
-      const lignes = p.contenu().tous().filter((x) => x.dataset['cle']?.startsWith('rang/ensuite/'));
-      const liste = lignes.reduce((n, x) => n + Number(x.tous().find((y) => y.balise === 'b')!.textContent), 0);
-      expect(liste).toBeGreaterThan(0);
-      expect(p.contenu().textContent).toMatch(new RegExp(`(^|\\D)${liste} choses? de ce niveau`));
-      expect(p.contenu().textContent).not.toMatch(/à découvrir/);
+      const rangee = (): FauxElement => p.contenu().tous().find((x) => x.dataset['cle'] === 'rangee/ensuite')!;
+      expect(rangee().textContent).toContain(`Ensuite : ${S.lireRichesse(p.etat())!.prochain!.nom}`);
+      const annonce = Number(rangee().tous().find((x) => x.balise === 'span')!.textContent);
+      rangee().click();
+      const lignes = p.contenu().tous().filter((x) => x.className === 'ligne-r').flatMap((x) => / : (\d+)$/.exec(x.tous().find((y) => y.balise === 'b')!.textContent)?.[1] ?? []);
+      expect(lignes.reduce((n, x) => n + Number(x), 0)).toBe(annonce);
+      expect(annonce).toBeGreaterThan(0);
     }
+  });
+  it('l’escalier : deux marches avant, deux après, et jamais plus que ce que montrent les niveaux', () => {
+    expect([1, 2, 3, 12, 28, 29, 30].map((n) => marchesDe(n).map((x) => x.niveau))).toEqual([[1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [10, 11, 12, 13, 14], [26, 27, 28, 29, 30], [26, 27, 28, 29, 30], [26, 27, 28, 29, 30]]);
+    const p = ouvrir(valant(riche, 9200), 'Mon rang');
+    p.contenu().tous().find((x) => x.dataset['cle'] === 'rang/niveaux')!.click();
+    expect(p.contenu().getAttribute('aria-label')).toBe('Niveaux');
+  });
+  it('ce que vaut chaque chose fait le total de sa case', () => {
+    const endette = sim(riche, { prets: { liste: [{ id: 'pret-1', preteur: 'marchand', capital: 5000, prete: 5000, courus: 0, maj: riche.simulation!.pas, fin: riche.simulation!.pas + 14400, gages: [], delais: 0 }], demandes: [], livre: { recu: 5000, rendu: 0 } } });
+    for (const [nom, e] of [['village', riche], ['mine', ok(S.activerNiveaux(mine))], ['dette', endette], ['neuf', ok(S.activerNiveaux(creerExemple('debut')))]] as const) {
+      for (const f of S.lireRichesse(e)!.familles) {
+        const { lignes, phrase } = detailDe(e, f.id);
+        expect(phrase, `${nom} ${f.id}`).not.toBe('');
+        if (lignes.length || f.id !== 'pieces') expect(lignes.reduce((n, x) => n + x.valeur, 0), `${nom} ${f.id} ${JSON.stringify(lignes)}`).toBe(f.valeur);
+        expect(new Set(lignes.map((x) => x.titre)).size).toBe(lignes.length);
+      }
+    }
+    // Des dettes plus grandes que la bourse : la case passe sous zéro, et dit pourquoi.
+    const p = ouvrir(endette, 'Mon rang');
+    p.contenu().tous().find((x) => x.dataset['cle'] === 'pieces')!.click();
+    expect(p.contenu().textContent).toMatch(/Ta bourse.*Ta dette.*−5.000/);
+  });
+  it('vingt-quatre maisons : les dix plus chères, puis le reste', () => {
+    const h = riche.maisons[0]!;
+    const ville: EtatJeu = { ...riche, maisons: Array.from({ length: 24 }, (_, i) => ({ ...h, id: `ville-${i}`, x: h.x + 20 * i })) };
+    const sansBatis = sim(ville, { batis: undefined as never });
+    const { lignes } = detailDe(sansBatis, 'maisons');
+    expect(lignes.filter((x) => /^Maison/.test(x.titre))).toHaveLength(10);
+    expect(lignes.some((x) => x.titre === 'Les 14 autres')).toBe(true);
+    expect(lignes.reduce((n, x) => n + x.valeur, 0)).toBe(Math.round(S.avoirDe(sansBatis).familles.maisons));
   });
   it('l’échelle s’arrête trois niveaux au-dessus de soi', () => {
     for (const n of [1, 4, 5, 12, 28, 30]) {
@@ -254,7 +302,6 @@ describe('mon rang', () => {
       const noms = [...ouvertPar(n).lots, ...parFamille(S.ouvertesAuNiveau(n))].flatMap((l) => l.noms);
       expect(noms.join()).not.toMatch(/mithril|runite|trône/i);
       for (const x of noms) tous.add(x.toLowerCase());
-      expect(direOuvert(n), String(n)).toMatch(/^(|(Cela vient de s’ouvrir|C’est le bon moment pour) : .+\.)$/);
     }
     for (const x of ['bas fourneau', 'four de fondeur', 'puits de fortune', 'meule à charbon', 'écrin à gemmes']) expect([...tous], x).toContain(x);
   });
@@ -263,8 +310,19 @@ describe('mon rang', () => {
     const v = S.lireRichesse(e)!;
     const texte = ouvrir(e, 'Mon rang').contenu().textContent;
     expect(v.sousLeSeuil).not.toBeNull();
-    expect(texte).toContain('Ta fortune baisse');
-    expect(texte).toContain(`Il te manque ${bref(v.sousLeSeuil!.manque)} pièces pour rester Journalier. Sinon, dans ${v.sousLeSeuil!.joursAvantDeDescendre} jours`);
+    expect(texte).toContain(`Il te manque ${bref(v.sousLeSeuil!.manque)} pièces pour le rester`);
+    const p = ouvrir(e, 'Mon rang');
+    expect(p.contenu().textContent).not.toContain('Ta fortune baisse');
+    aFaire(p);
+    const dit = p.contenu().textContent;
+    expect(dit).toContain('Ta fortune baisse');
+    expect(dit).toContain(`Tu descends d’un niveau dans ${v.sousLeSeuil!.joursAvantDeDescendre} jours`);
+    expect(dit).toContain(`Il te manque ${bref(v.sousLeSeuil!.manque)} pièces pour rester Journalier`);
+    // Ses pièces sont parties : « Voir » mène au marchand.
+    expect(v.sousLeSeuil!.quoi).toBe('pieces');
+    expect(dit).toContain('Tes pièces sont parties');
+    p.toucher('Voir');
+    expect(p.contenu().getAttribute('aria-label')).toBe('Commerce');
   });
   it('les grands nombres s’écrivent comme dans la barre du haut', () => {
     const p = ouvrir(valant(riche, 1_250_000), 'Mon rang');
@@ -278,7 +336,8 @@ describe('mon rang', () => {
 describe('le rang proposé et la fête', () => {
   it('accepté depuis la page', () => {
     const p = ouvrir(ecrit(valant(riche, 14_000)), 'Mon rang');
-    p.toucher('Lire sa lettre');
+    aFaire(p);
+    p.toucher('Lire');
     expect(p.lues).toEqual(['lettre-rang']);
     p.toucher('J’accepte');
     expect(S.lireRichesse(p.etat())).toMatchObject({ rang: 2, niveau: 6, rangPropose: null });
@@ -287,10 +346,11 @@ describe('le rang proposé et la fête', () => {
   });
   it('refusé, et on dit quand il reviendra', () => {
     const p = ouvrir(ecrit(valant(riche, 14_000)), 'Mon rang');
+    aFaire(p);
     p.toucher('Plus tard');
     expect(S.lireRichesse(p.etat())).toMatchObject({ rang: 1, rangPropose: null, rangRefuse: { rang: 2, jours: 48 } });
     expect(p.dit()).toMatch(/dans un an/);
-    expect(p.contenu().textContent).toMatch(/de nouveau dans 48 jours/);
+    expect(p.contenu().textContent).toMatch(/Il te le proposera dans 48.jours/);
   });
   it('la lettre porte les deux réponses ; sans branchement, elle dit où répondre ; une fois répondu, elle se relit seulement', () => {
     let e = ecrit(valant(riche, 14_000));
@@ -302,28 +362,36 @@ describe('le rang proposé et la fête', () => {
     expect(faire(false).textContent).toMatch(/Pour répondre : Royaume, puis Mon rang/);
     const l = faire(true);
     const boutons = l.tous().filter((x) => x.balise === 'button');
-    expect(boutons.map((x) => x.textContent)).toEqual(['Plus tard', 'J’accepte']);
-    boutons[1]!.click();
+    expect(boutons.map((x) => x.textContent)).toEqual(['Lire la lettre', 'Plus tard', 'J’accepte']);
+    // Le texte est replié ; « Lire la lettre » le montre sans rien répondre.
+    const texte = l.tous().find((x) => x.className === 'texte-lettre')!;
+    expect(texte.hidden).toBe(true);
+    boutons[0]!.click();
+    expect([texte.hidden, boutons[0]!.getAttribute('aria-expanded'), e.simulation!.richesse!.rang]).toEqual([false, 'true', 1]);
+    boutons[2]!.click();
     expect(e.simulation!.richesse!.rang).toBe(2);
-    expect(faire(true).tous().filter((x) => x.balise === 'button').map((x) => x.textContent)).toEqual(['Refermer la lettre']);
+    expect(faire(true).tous().filter((x) => x.balise === 'button').map((x) => x.textContent)).toEqual(['Lire la lettre', 'Refermer']);
   });
   it('c’est le joueur qui lance la fête ; sans vivres, on dit pourquoi', () => {
     const e = valant(riche, 9200);
     const p = ouvrir(e, 'Mon rang');
     expect(S.lireRichesse(e)!.feteDue).toMatchObject({ niveau: 4 });
-    p.toucher('Donner la fête');
+    aFaire(p);
+    p.toucher('Fêter');
     expect(S.lireRichesse(p.etat())!.feteDue).toBeNull();
     expect(p.dit()).toMatch(/On fête ton niveau/);
-    expect(p.boutons('Donner la fête')).toEqual([]);
+    expect(p.boutons('Fêter')).toEqual([]);
     const vide = ouvrir(sim(e, { stocks: e.simulation!.stocks.map((x) => ({ ...x, contenu: {} })) }), 'Mon rang');
-    vide.toucher('Donner la fête');
+    aFaire(vide);
+    vide.toucher('Fêter');
     expect(vide.dit()).toMatch(/Il faut de quoi manger/);
     expect(S.lireRichesse(vide.etat())!.feteDue).not.toBeNull();
   });
   it('seul au pays : un bon repas', () => {
     const seul = valant(ok(S.activerNiveaux(creerExemple('debut'))), 8000);
     const p = ouvrir(seul, 'Mon rang');
-    p.toucher('M’offrir un bon repas');
+    aFaire(p);
+    p.toucher('Fêter');
     expect(p.dit()).toMatch(/un bon repas/);
   });
 });
@@ -341,34 +409,33 @@ describe('les alertes de la richesse', () => {
     alerte(p, 'fete')!.click();
     expect(S.lireRichesse(p.etat())!.feteDue).toBeNull();
     alerte(p, 'niveau:5')!.click();
-    expect(p.contenu().textContent).toContain('Ton avoir : ce qui compte');
+    expect(p.contenu().textContent).toContain('Ton avoir : ');
     const bas = ouvrir(valant(valant(riche, 9200), 8000));
     expect(alerte(bas, 'sous_le_seuil')!.textContent).toBe('Voir');
   });
 });
 
 describe('les minéraux dans la page Réserves', () => {
-  const titres = (c: FauxElement): string[] => c.tous().filter((x) => x.balise === 'h2').map((x) => x.textContent);
-  const lignesDe = (c: FauxElement, titre: string): string[] => c.tous().find((x) => x.balise === 'section' && titres(x)[0] === titre)!.tous().filter((x) => x.className.startsWith('stock-r')).map((x) => x.textContent);
-  it('les quatre rangements, chaque sorte sur sa ligne, une seule fois', () => {
+  /** La ligne d'un rangement, d'un filon ou d'une pierre, par son nom. */
+  const ligne = (p: ReturnType<typeof ouvrir>, titre: string): string[] => p.contenu().tous().filter((x) => x.className.startsWith('ligne-r') && x.tous().some((y) => y.balise === 'b' && y.textContent === titre)).map((x) => x.textContent);
+  it('les quatre rangements, une ligne chacun avec chaque sorte ; la mine et les pierres dans leur rangée', () => {
     const e = avecMineraux(village);
     for (const niveaux of [false, true]) {
       const p = ouvrir(e, 'Réserves', niveaux);
-      expect(lignesDe(p.contenu(), 'Parc à minerai')).toEqual(['Minerai de fer96', 'Minerai de cuivre48', 'Minerai d’étain21', 'Charbon14']);
-      expect(lignesDe(p.contenu(), 'Appentis à charbon')).toEqual(['Charbon de bois72', 'Charbon31']);
-      expect(lignesDe(p.contenu(), 'Râtelier à barres')).toHaveLength(4);
-      expect(lignesDe(p.contenu(), 'Écrin à gemmes')).toHaveLength(4);
+      p.deplier('rangements');
+      expect(ligne(p, 'Parc à minerai')).toEqual(['Parc à mineraiMinerai de fer 96 · Minerai de cuivre 48 · Minerai d’étain 21 · Charbon 14179/300Voir']);
+      expect(ligne(p, 'Appentis à charbon')).toHaveLength(1);
+      expect(ligne(p, 'Appentis à charbon')[0]).toContain('Charbon de bois 72 · Charbon 31');
+      for (const t of ['Râtelier à barres', 'Écrin à gemmes']) { const [l, ...autres] = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r') && x.textContent.startsWith(t)).map((x) => x.textContent); expect(autres, t).toEqual([]); expect(l!.split(' · '), t).toHaveLength(4); }
+      p.deplier('rangements');
+      p.deplier('mine');
       const texte = p.contenu().textContent;
-      expect(texte).toContain('179 sur 300');
-      expect(titres(p.contenu())).toEqual(expect.arrayContaining(['Pierres à tailler', 'Filons, étage −1', 'Filons, étage −2']));
+      expect(texte).toMatch(/étage −1[\s\S]*étage −2[\s\S]*à tailler/);
       expect(texte).toMatch(/17 morceaux bruts, il en faut 23 pour une pierre/);
       expect(texte).toMatch(/Il reste 119 sur 120/);
-      // Avec sa section, un rangement n'est plus répété dans son lieu.
-      // Les pastilles « Quantités à garder » nomment les lieux, pas ce qu'ils contiennent.
-      const lieux = (c: ReturnType<typeof p.contenu>) => new Set(c.tous().filter((x) => x.className.includes('lieu-r')).flatMap((x) => x.tous()));
-      expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === 'Parc à minerai' && !lieux(p.contenu()).has(x))).toEqual([]);
+      p.deplier('mine');
       p.toucher('Voir ce qui se garde, et où');
-      for (const t of ['Parc à minerai', 'Appentis à charbon', 'Râtelier à barres', 'Écrin à gemmes']) expect(p.contenu().tous().filter((x) => x.balise === 'b' && x.textContent === t && !lieux(p.contenu()).has(x)), t).toHaveLength(1);
+      for (const t of ['Parc à minerai', 'Appentis à charbon', 'Râtelier à barres', 'Écrin à gemmes']) expect(ligne(p, t), t).toHaveLength(1);
     }
   });
   it('éteints, rien n’en parle ; allumés, « Tout montrer » nomme les dix ressources neuves', () => {
@@ -410,5 +477,97 @@ describe('la marque de la triche', () => {
     expect(texte(riche)).not.toMatch(/Triche/);
     const e = ok(S.donnerRessource(ok(S.reglerTriche(riche, { allumee: true })), 'pieces', 1));
     expect(texte(e)).toMatch(/p : Triche utilisée 1 fois/);
+  });
+});
+
+describe('la page Niveaux', () => {
+  it('assez riche, mais le rang attend : la phrase de Rang, avec la raison', () => {
+    const e = valant(ecrit(valant(riche, 9950)), 14000);
+    const refuse = ok(S.refuserRang(e));
+    for (const [x, attendu] of [[e, /Assez riche pour être Métayer.*réponds au seigneur/], [refuse, /Assez riche pour être Métayer, mais tu as dit/]] as const) expect(ouvrir(x, 'Échelle').contenu().textContent.replace(/\s/g, ' ')).toMatch(attendu);
+    expect(ouvrir(refuse, 'Mon rang').contenu().textContent.replace(/\s/g, ' ')).toMatch(/Il te le proposera dans \d+ jours/);
+  });
+  const marches = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.contenu().tous().filter((x) => x.getAttribute('role') === 'listitem');
+  it('toi sur ta marche, avec ton avoir ; les suivantes en pointillé, de plus en plus longues en montant', () => {
+    const p = ouvrir(valant(riche, 9200), 'Échelle');
+    const l = marches(p);
+    expect(l.map((x) => x.tous().find((y) => y.balise === 'b')!.textContent)).toEqual(['Paysan', 'Métayer', 'Manouvrier', 'Journalier', 'Glaneur', 'Vagabond', 'Quêteux']);
+    expect(l.map((x) => x.className)).toEqual(['apres-marche', 'apres-marche', 'apres-marche', 'toi-marche', '', '', '']);
+    expect(l.filter((x) => /Toi, /.test(x.textContent))).toHaveLength(1);
+    expect(l[3]!.textContent).toContain(`Toi, ${bref(S.lireRichesse(p.etat())!.avoir)} pièces`);
+    expect(p.contenu().textContent.replace(/\s/g, ' ')).toMatch(/Journalier, niveau 4.*Ensuite, Manouvrier : 9 900 pièces.*La suite se découvre en montant\./);
+    for (const [n, haut] of [[1, 4], [30, 30]] as const) {
+      const w = Array.from({ length: haut }, (_, i) => largeurDeMarche(i + 1, haut));
+      expect(w.every((x, i) => x > (w[i - 1] ?? 58) && x <= 100), String(n)).toBe(true);
+      expect(w.at(-1)).toBe(100);
+    }
+  });
+  it('tout en haut : trente marches, et plus rien à découvrir', () => {
+    const p = ouvrir(sim(riche, { richesse: { ...riche.simulation!.richesse!, rang: 6, niveau: 30 } }), 'Échelle');
+    expect(marches(p)).toHaveLength(30);
+    expect(p.contenu().textContent).toContain('Tu es tout en haut');
+    expect(p.contenu().textContent).not.toContain('La suite se découvre');
+  });
+});
+
+describe('la page Réputation', () => {
+  it('les mots, les points et les effets', () => {
+    expect([100, 75, 74, 55, 54, 45, 44, 25, 24, 0].map(motDeNote)).toEqual(['Très bonne', 'Très bonne', 'Bonne', 'Bonne', 'Ordinaire', 'Ordinaire', 'Mauvaise', 'Mauvaise', 'Très mauvaise', 'Très mauvaise']);
+    expect([{ points: 7, parSaison: true as const }, { points: -2, parSaison: true as const }, { points: 4, jours: 6 }, { points: 0.5, jours: 0 }, { points: -12, jours: 1 }].map((x) => direPoints({ quoi: '', ...x }))).toEqual(['+7 par saison', '−2 par saison', '+4, il y a 6 jours', '+0,5, aujourd’hui', '−12, hier']);
+    const memes = { tres_mauvaise: 'Très mauvaise', mauvaise: 'Mauvaise', ordinaire: 'Ordinaire', bonne: 'Bonne', tres_bonne: 'Très bonne' };
+    for (let n = 0; n <= 100; n++) expect(memes[motDeReputation(n)], String(n)).toBe(motDeNote(n));
+    expect(couperEffet('Les familles viennent plus vite : 9 % de plus.')).toEqual({ titre: 'Les familles viennent plus vite', sous: '9 % de plus' });
+    expect(couperEffet('Le marchand saute certains passages.')).toEqual({ titre: 'Le marchand saute certains passages' });
+  });
+  const avecVillage = (estime: number, reputation: number, journal: S.EtatVillage['journal']): EtatJeu => sim(riche, { familles: { ...(riche.simulation!.familles ?? { familles: [], refus: {} } as never), village: { estime, reputation, parties: 0, journal, livre: {} as never } } });
+  it('deux notes nommées à part, chacune ses causes ; sans famille, l’estime dit quand elle bougera', () => {
+    const { pas } = riche.simulation!;
+    const p = ouvrir(avecVillage(59, 30, [{ pas: pas - 3 * 1440, quoi: 'depart', reputation: -12, nom: 'Petit' }, { pas, quoi: 'don', reputation: 2, nom: 'Caron' }]), 'Estime et réputation');
+    const [estime, reputation, effets] = p.contenu().tous().filter((x) => x.balise === 'section').map((x) => x.textContent.replace(/\s/g, ' '));
+    expect(estime).toMatch(/^EstimeBonneCeux qui vivent chez toi.*59.*Rien ne la fait bouger.*Elle bougera quand une famille vivra chez toi/);
+    expect(estime).not.toMatch(/Petit|au loin/);
+    expect(reputation).toMatch(/^RéputationMauvaise.*Ce qu’on dit au loin30On dit du mal de toi dans le pays : peu de gens viendront avant 2 ans\.Tu as nourri les Caron\+2, aujourd’hui.*Les Petit sont partis−12, il y a 3 jours/);
+    expect(effets).toMatch(/^Ce que cela changeLes familles viennent moins\d+ % de moins/);
+    const voix = p.contenu().tous().flatMap((x) => (x.balise === 'strong' ? [x.getAttribute('aria-label')] : []));
+    expect(voix).toEqual(['Estime : 59 sur 100. 50 est ordinaire', 'Réputation : 30 sur 100. 50 est ordinaire']);
+  });
+});
+
+describe('la page Chronique', () => {
+  const an = 48 * 1440;
+  const vieille = (): EtatJeu => {
+    const e: EtatJeu = { ...riche, horloge: { ...riche.horloge, jour: 3 * 48 + 5 } };
+    const pas = 3 * an + 5 * 1440;
+    return sim(e, { pas, lignee: { enfants: [], nes: 0, livre: [{ pas: 1.5 * an, quoi: 'mariage', nom: 'Alix' }, { pas: 1.7 * an, quoi: 'fin', nom: 'Rose', n: 71 }, ...Array.from({ length: 70 }, (_, i) => ({ pas: 3 * an + i, quoi: 'naissance' as const, nom: `Enfant ${i}` }))] } });
+  };
+  const rangee = (p: ReturnType<typeof ouvrir>, n: number): FauxElement => p.contenu().tous().find((x) => x.dataset['cle'] === `rangee/maison/${n}`)!;
+  it('une rangée par année, la dernière ouverte, plusieurs à la fois ; soixante moments, puis plus loin', () => {
+    const p = ouvrir(vieille(), 'Chronique');
+    expect(p.contenu().tous().filter((x) => x.className === 'rangee-r').map((x) => x.getAttribute('aria-expanded'))[0]).toBe('true');
+    expect(p.contenu().textContent).toContain('Naissance de Enfant 69');
+    expect(p.contenu().textContent).not.toContain('Naissance de Enfant 9');
+    p.toucher('Plus loin dans le passé (10)');
+    expect(p.contenu().textContent).toContain('Naissance de Enfant 9');
+    expect(p.contenu().textContent).not.toContain('Tu épouses Alix');
+    rangee(p, 2).click();
+    expect(p.contenu().textContent).toMatch(/Enfant 69.*Rose s’éteint paisiblement.*Tu épouses Alix/);
+  });
+  it('deux colonnes sur ordinateur : la plus récente d’abord, aucune année coupée, et rien ne saute quand on replie', () => {
+    expect([[], [5], [3, 5, 6], [90, ...Array<number>(61).fill(9)], Array<number>(40).fill(1)].map(couperAnnees)).toEqual([0, 1, 1, 7, 20]);
+    const p = ouvrir(vieille(), 'Chronique');
+    const colonnes = (): string[][] => p.contenu().tous().filter((x) => x.className === 'cadre-r rangees-r').map((x) => x.tous().filter((y) => y.className === 'rangee-r').map((y) => y.dataset['cle']!));
+    const avant = colonnes();
+    expect(avant).toHaveLength(2);
+    expect(avant.flat()).toEqual(['rangee/maison/4', 'rangee/maison/2', 'rangee/maison/1']);
+    rangee(p, 4).click();
+    rangee(p, 1).click();
+    expect(colonnes()).toEqual(avant);
+  });
+  it('les années vides ne se montrent pas, et rien encore se dit', () => {
+    expect(parAnnee([]).length).toBe(0);
+    const p = ouvrir(vieille(), 'Chronique');
+    expect(p.contenu().textContent).not.toContain('An 3');
+    p.toucher('Le village');
+    expect(p.contenu().textContent).toContain('Rien encoreCela s’écrira tout seul');
   });
 });

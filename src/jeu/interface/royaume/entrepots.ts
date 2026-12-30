@@ -1,13 +1,13 @@
 import type { EtatJeu } from '../../contrat';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { bouton, h, presser } from '../dom';
-import { cranMoins, cranPlus, direLieu, direLigne, direTenues, premierCran } from '../entrepots';
+import { casesLibres, cranMoins, cranPlus, direLieu, direLigne, donnerCase, partsDeCases, premierCran, retirerCase } from '../entrepots';
 import { icone } from '../icones';
 import { insecables } from '../mode';
-import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerCase, reglerEntrepot } from '../lectures';
+import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
-/** Royaume, Domaine, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
+/** Royaume, Domaine, Réserves : les lieux où l'on range, une ligne chacun ; et l'écran d'un lieu, ses cases et ce qu'on veut toujours y avoir. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
 
 export interface RubriqueEntrepots extends Rubrique {
   /** Un lieu est ouvert : son écran prend la place de la page. */
@@ -15,21 +15,30 @@ export interface RubriqueEntrepots extends Rubrique {
   /** Sa rangée repliée dans la page Réserves ; null : on n'a encore rien où ranger. */
   lieux(): { droite: string; dedans(): HTMLElement[] } | null;
 }
+/** « − » et « + » tenus : après ce temps, un cran, puis un autre (ms). */
+const [TENIR, CRAN] = [420, 170];
+const COMMENT = ['Un transporteur regarnit jusqu’au nombre voulu. Sans lui, tes gens le font à leurs moments libres.', 'S’il n’y en a nulle part, tes gens du métier en fabriquent.', 'Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre.'];
+const PRIORITES = [[1, 'En dernier'], [2, 'Normal'], [3, 'En premier']] as const;
+
 export function creerEntrepots(o: Outils): RubriqueEntrepots {
-  const { nombre } = o;
+  const { nombre, std } = o;
   let lieux: readonly VueEntrepot[] = [];
   let fiche: FicheEntrepot | null = null;
   let cle: string | null = null;
-  let ajouter = false;
-  /** Les « au plus » dépliés. */
-  let plafonds = new Set<IdRessource>();
-  const ouvrirLieu = (c: string | null): void => { [cle, ajouter, plafonds, caseVue] = [c, false, new Set(), null]; relire(); o.peindre(); };
-  const relire = (): void => { fiche = cle !== null && dernier ? lireEntrepot(dernier, cle) : null; depots = fiche && dernier ? lireCasesDuLieu(dernier, fiche.cle) : []; choix = depots.length ? lireChoixDeCase(dernier!) : []; };
   let dernier: EtatJeu | null = null;
-  /** Les rangements à cases de ce lieu, ce que l'on peut y mettre, et la case que l'on règle. */
+  /** Les rangements à cases de ce lieu, et ce que l'on peut y mettre. */
   let depots: readonly VueCases[] = [];
   let choix: readonly IdRessource[] = [];
-  let caseVue: string | null = null;
+  const relire = (): void => { fiche = cle !== null && dernier ? lireEntrepot(dernier, cle) : null; depots = fiche && dernier ? lireCasesDuLieu(dernier, fiche.cle) : []; choix = depots.length ? lireChoixDeCase(dernier!) : []; };
+  /** Ce qui était déplié dans un autre lieu se referme ; la page Réserves, elle, se retrouve comme on l'a laissée. */
+  const replier = (): void => {
+    for (const k of ['lieu-ajouter', 'lieu-ordre', 'lieu-comment', ...Array.from({ length: 12 }, (_, i) => `lieu-case/${i}`)]) if (std.plis.ouvert(k)) std.plis.basculer(k);
+    const la = std.plis.choisi('lieu');
+    if (la) std.plis.choisir('lieu', la);
+  };
+  /** Une case rendue, mais pas vide : sa ligne le dit, tant qu'elle ne l'est pas. */
+  let rendue: string | null = null;
+  const ouvrirLieu = (c: string | null): void => { [cle, rendue] = [c, null]; replier(); relire(); o.peindre(); };
   const bout = (id: string, classe: string, texte: string, faire: () => void, inactif = false): HTMLButtonElement => {
     const b = bouton(classe, faire, texte);
     b.dataset.cle = `entrepot/${id}`;
@@ -52,136 +61,133 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   }
 
   // ── Un lieu
-  /** La barre va jusqu'à la place qu'il y a ; le repère est la quantité voulue. */
-  function barre(l: LigneEntrepot): HTMLElement {
-    const max = Math.max(1, l.auPlus, l.quantite, l.garder, l.max ?? 0);
-    const plein = h('i', '');
-    const repere = (n: number, classe: string): HTMLElement => { const e = h('em', classe); e.style.left = `${Math.min(100, (n / max) * 100)}%`; return e; };
-    plein.style.width = `${Math.min(100, (l.quantite / max) * 100)}%`;
-    return h('span', `jauge-r garder-r${l.tenue ? '' : ' gene'}`, plein, l.garder ? repere(l.garder, '') : null, l.max !== undefined && l.max !== l.garder ? repere(l.max, 'max-r') : null);
-  }
-  const regler = (l: FicheEntrepot, r: IdRessource, n: number): void => void o.agir((e) => reglerEntrepot(e, l.cle, r, n));
+  const regler = (f: FicheEntrepot, r: IdRessource, n: number): void => void o.agir((e) => reglerEntrepot(e, f.cle, r, n));
   const limiter = (f: FicheEntrepot, r: IdRessource, n: number | null): void => void o.agir((e) => limiterEntrepot(e, f.cle, r, n));
-  /** « Au plus », replié : la plupart du temps, on n'en a pas besoin. */
-  function plafond(f: FicheEntrepot, l: LigneEntrepot): HTMLElement | null {
-    const ouvert = plafonds.has(l.ressource);
-    if (!o.peutAgir && l.max === undefined) return null;
-    const titre = l.max === undefined ? 'Au plus : sans limite' : l.max ? `Au plus : ${nombre(l.max)}` : 'Au plus : rien de cela ici';
-    if (!o.peutAgir) return h('p', 'doux raison-r', titre);
-    const b = bout(`plafond/${l.ressource}`, 'lien-r plafond-r', titre, () => { if (!plafonds.delete(l.ressource)) plafonds.add(l.ressource); o.peindre(); });
-    b.setAttribute('aria-expanded', String(ouvert));
-    if (!ouvert) return b;
-    const n = l.max ?? l.plafond;
-    const pas = (v: number, signe: string, dit: string, inactif: boolean): HTMLButtonElement => { const x = bout(`${dit}/max/${l.ressource}`, '', signe, () => limiter(f, l.ressource, v), inactif); x.setAttribute('aria-label', `${l.nom}, au plus : ${dit}`); return x; };
-    const champ = h('input');
-    Object.assign(champ, { type: 'text', inputMode: 'numeric', value: l.max === undefined ? '' : String(l.max), placeholder: '∞', autocomplete: 'off' });
-    champ.dataset.cle = `entrepot/champ/max/${l.ressource}`;
-    champ.setAttribute('aria-label', `${l.nom}, au plus`);
-    champ.addEventListener('focus', () => champ.select());
-    champ.addEventListener('change', () => { const v = parseInt(champ.value, 10); if (Number.isFinite(v) || !champ.value.trim()) limiter(f, l.ressource, Number.isFinite(v) ? Math.max(0, v) : null); else champ.value = l.max === undefined ? '' : String(l.max); });
-    champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
-    return h('div', '', b, h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(n), '−', 'moins', n <= 0), champ, pas(cranPlus(n, l.plafond), '+', 'plus', l.max === undefined)),
-      l.max === undefined ? h('span', 'doux', 'Au-delà, on range ailleurs.') : bout(`sans/${l.ressource}`, 'plat-r', 'Sans limite', () => limiter(f, l.ressource, null))));
-  }
-  /** Quel lieu passe d'abord, quand tout manque. */
-  function priorite(f: FicheEntrepot): HTMLElement | null {
-    if (f.id === undefined || !o.peutAgir) return null;
-    const s = h('div', 'segments choix-r', ...([[1, 'En dernier'], [2, 'Normal'], [3, 'En premier']] as const).map(([v, texte]) => {
-      const b = bout(`priorite/${v}`, '', texte, () => void o.agir((e) => prioriteEntrepot(e, f.cle, v)));
-      presser(b, v === f.priorite);
+  /** Plus rien de réglé pour cette ressource : ni quantité, ni « au plus ». */
+  const retirer = (f: FicheEntrepot, r: IdRessource): void => void o.agir((e) => { const x = limiterEntrepot(e, f.cle, r, null); return x.ok ? reglerEntrepot(x.etat, f.cle, r, 0) : x; });
+  /** Moins, le nombre, plus. Toucher : un cran ; tenir : d'un cran à l'autre, et l'on ne règle qu'en levant le doigt. Sans `ecrire`, le nombre ne s'écrit pas. */
+  function compteur(id: string, nom: string, valeur: number, moins: (n: number) => number, plus: (n: number) => number, faire: (n: number) => void, ecrire = true): HTMLElement {
+    const champ = h(ecrire ? 'input' : 'b') as HTMLInputElement;
+    const montrer = (n: number): void => { if (ecrire) champ.value = String(n); else champ.textContent = String(n); };
+    if (ecrire) {
+      Object.assign(champ, { type: 'text', inputMode: 'numeric', autocomplete: 'off' });
+      champ.dataset.cle = `entrepot/champ/${id}`;
+      champ.setAttribute('aria-label', nom);
+      champ.addEventListener('focus', () => champ.select());
+      champ.addEventListener('change', () => { const n = parseInt(champ.value, 10); if (Number.isFinite(n)) faire(Math.max(0, n)); else montrer(valeur); });
+      champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
+    }
+    montrer(valeur);
+    const pas = (cran: (n: number) => number, signe: string, dit: string): HTMLButtonElement => {
+      let n = valeur;
+      let attente: ReturnType<typeof setTimeout> | undefined;
+      let tenu = false;
+      const b = bout(`${dit}/${id}`, '', signe, () => { if (tenu) tenu = false; else faire(cran(valeur)); }, cran(valeur) === valeur);
+      const suite = (): void => { tenu = true; n = cran(n); montrer(n); attente = setTimeout(suite, CRAN); };
+      b.addEventListener('pointerdown', (e) => { if (e.button) return; clearTimeout(attente); [n, tenu] = [valeur, false]; attente = setTimeout(suite, TENIR); });
+      b.addEventListener('pointerup', () => { clearTimeout(attente); if (tenu && n !== valeur) faire(n); });
+      // Le doigt a glissé ailleurs : rien n'est réglé.
+      for (const fin of ['pointercancel', 'pointerleave'] as const) b.addEventListener(fin, () => { clearTimeout(attente); if (tenu) montrer(valeur); });
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      b.setAttribute('aria-label', `${nom} : ${dit}`);
       return b;
-    }));
-    s.setAttribute('role', 'group');
-    s.setAttribute('aria-label', 'Remplir ce lieu');
-    return h('div', 'champ-r', h('h3', '', 'Remplir ce lieu'), s);
+    };
+    return h('div', 'compteur-std', pas(moins, '−', 'moins'), champ, pas(plus, '+', 'plus'));
   }
-  function ligne(f: FicheEntrepot, l: LigneEntrepot): HTMLElement {
+  const manqueDeLigne = (l: LigneEntrepot): boolean => l.garder > 0 && l.garder - l.quantite >= Math.min(1, l.garder) - 1e-6;
+  /** C'est au joueur de faire quelque chose : la phrase se montre tout de suite. */
+  const aToi = (l: LigneEntrepot): boolean => !!l.phrase && !l.enRoute && !l.attente;
+  /** « Au plus », « Ne plus garder », et ce que le jeu en dit. */
+  function details(f: FicheEntrepot, l: LigneEntrepot): HTMLElement {
+    const r = l.ressource;
+    const max = l.max;
+    return h('div', 'dedans-std details-lieu',
+      l.phrase && !aToi(l) ? h('p', 'raison-lieu doux', insecables(l.phrase)) : null,
+      l.fabrique ? h('p', 'raison-lieu doux', insecables(`Se fabrique ici : ${l.fabrique}.`)) : null,
+      o.peutAgir || max !== undefined ? std.ligne({ titre: 'Au plus', sous: max === undefined ? 'Sans limite' : max ? 'Le reste va ailleurs' : 'Rien de cela ici', boutons: !o.peutAgir ? [h('b', 'total-std', nombre(max!))] : max === undefined
+        ? [std.bouton({ texte: 'Limiter', cle: `entrepot/limiter/${r}`, dit: `${l.nom} : limiter ce que l’on range ici`, clair: true, faire: () => limiter(f, r, Math.max(l.garder, Math.min(l.plafond - 1, Math.ceil(l.quantite)))) })]
+        : [compteur(`max/${r}`, `${l.nom}, au plus`, max, cranMoins, (n) => cranPlus(n, l.plafond), (n) => limiter(f, r, n)), std.bouton({ texte: 'Libre', cle: `entrepot/sans/${r}`, dit: `${l.nom} : sans limite`, clair: true, faire: () => limiter(f, r, null) })] }) : null,
+      o.peutAgir ? std.ligne({ titre: 'Ne plus garder', sous: 'Ce qui est là reste là', boutons: [std.bouton({ texte: 'Retirer', cle: `entrepot/retirer/${r}`, dit: `Ne plus garder : ${l.nom}`, clair: true, faire: () => retirer(f, r) })] }) : null);
+  }
+  function ligne(f: FicheEntrepot, l: LigneEntrepot): HTMLElement[] {
+    const la = std.plis.choisi('lieu') === l.ressource;
+    const n = Math.floor(l.quantite + 1e-6);
+    const q = { a: n, ...(manqueDeLigne(l) && { faut: l.garder }) };
+    const compte = std.quantite(l.nom, q);
+    compte.setAttribute('aria-hidden', 'true');
+    const nom = bouton('nom-lieu', () => { std.plis.choisir('lieu', l.ressource); o.peindre(); }, h('b', '', l.nom), compte);
+    nom.dataset.cle = `entrepot/nom/${l.ressource}`;
+    nom.setAttribute('aria-expanded', String(la));
+    nom.setAttribute('aria-label', `${l.nom} : ${direLigne(l, nombre)}${l.phrase ? `. ${l.phrase}` : ''}`);
     const max = Math.max(l.auPlus, l.garder);
-    const pas = (n: number, signe: string, dit: string): HTMLButtonElement => { const b = bout(`${dit}/${l.ressource}`, '', signe, () => regler(f, l.ressource, n), n === l.garder); b.setAttribute('aria-label', `${l.nom} : ${dit}`); return b; };
-    const champ = h('input');
-    Object.assign(champ, { type: 'text', inputMode: 'numeric', value: String(l.garder), autocomplete: 'off' });
-    champ.dataset.cle = `entrepot/champ/${l.ressource}`;
-    champ.setAttribute('aria-label', `${l.nom} à garder`);
-    champ.addEventListener('focus', () => champ.select());
-    champ.addEventListener('change', () => { const n = parseInt(champ.value, 10); if (Number.isFinite(n)) regler(f, l.ressource, Math.max(0, n)); else champ.value = String(l.garder); });
-    champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
-    const curseur = h('input', 'curseur-r');
-    Object.assign(curseur, { type: 'range', min: '0', max: String(max), step: '1', value: String(l.garder) });
-    curseur.dataset.cle = `entrepot/curseur/${l.ressource}`;
-    curseur.setAttribute('aria-label', `${l.nom} à garder, de 0 à ${max}`);
-    curseur.addEventListener('input', () => { champ.value = curseur.value; });
-    curseur.addEventListener('change', () => regler(f, l.ressource, Number(curseur.value)));
-    return h('article', 'quantite-r', h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', direLigne(l, nombre))), barre(l))),
-      o.peutAgir ? h('div', 'reglage-r', h('div', 'compteur-r large-r', pas(cranMoins(l.garder), '−', 'moins'), champ, pas(cranPlus(l.garder, max), '+', 'plus')), curseur) : null,
-      l.phrase ? h('p', `raison-r ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, insecables(l.phrase)) : null,
-      l.fabrique ? h('p', 'raison-r doux', insecables(`Se fabrique ici : ${l.fabrique}.`)) : null,
-      plafond(f, l));
+    return [h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), nom, o.peutAgir ? compteur(l.ressource, `${l.nom} à garder`, l.garder, cranMoins, (x) => cranPlus(x, max), (x) => regler(f, l.ressource, x)) : h('b', 'total-std', nombre(l.garder))), ...(aToi(l) ? [h('p', 'raison-lieu manque-r sous-lieu', insecables(l.phrase!))] : []), ...(la ? [details(f, l)] : [])];
   }
-  function ajout(f: FicheEntrepot): HTMLElement | null {
-    if (!o.peutAgir || !f.autres.length) return null;
-    // Rien de réglé : ce qui est déjà là d'abord, et le reste à déplier.
-    const la = f.lignes.length ? [] : f.autres.filter((a) => a.quantite >= 1);
-    const ouvert = ajouter || (!f.lignes.length && !la.length);
-    const montres = ouvert ? f.autres : la;
-    const b = bout('ajouter', 'lien-r', ajouter ? 'Replier' : f.lignes.length ? 'Ajouter une ressource' : 'Toutes les ressources', () => { ajouter = !ajouter; o.peindre(); });
-    b.setAttribute('aria-expanded', String(ouvert));
-    const puce = (a: FicheEntrepot['autres'][number]): HTMLElement => {
-      const p = bouton('puce-r ajout-r', () => { ajouter = false; regler(f, a.ressource, premierCran(a.quantite, a.auPlus)); }, o.dessinRes('ajout', a.ressource), h('span', '', a.nom, a.quantite >= 1 ? h('small', '', nombre(Math.floor(a.quantite))) : null));
-      p.dataset.cle = `entrepot/plus/${a.ressource}`;
-      p.disabled = a.auPlus < 1;
-      p.setAttribute('aria-label', a.auPlus < 1 ? `${a.nom} : plus de place à promettre` : `Garder : ${a.nom}`);
-      return p;
-    };
-    return h('section', '', f.lignes.length ? b : h('h3', '', 'Que veux-tu garder ici ?'), montres.length ? h('div', 'puces-r', ...montres.map(puce)) : null, f.lignes.length || !la.length ? null : b);
+  /** Un petit bouton, image et nom : « Bois, 64 ». */
+  const puce = (id: string, r: IdRessource, dit: string, texte: string, faire: () => void, inactif: boolean): HTMLElement => {
+    const p = bouton('puce-lieu', faire, o.dessinRes(id.split('/')[0]!, r), h('span', '', texte));
+    p.dataset.cle = `entrepot/${id}`;
+    p.disabled = inactif;
+    p.setAttribute('aria-label', dit);
+    return p;
+  };
+  function aGarder(f: FicheEntrepot): HTMLElement {
+    const ajouter = (): HTMLElement[] => [h('div', 'puces-lieu', ...f.autres.map((a) => {
+      const n = Math.floor(a.quantite + 1e-6);
+      return puce(`ajout/${a.ressource}`, a.ressource, a.auPlus < 1 ? `${a.nom} : plus de place à promettre` : `Garder : ${a.nom}${n ? `, ${nombre(n)} ici` : ''}`, n ? `${a.nom}, ${nombre(n)}` : a.nom, () => { if (std.plis.ouvert('lieu-ajouter')) std.plis.basculer('lieu-ajouter'); regler(f, a.ressource, premierCran(a.quantite, a.auPlus)); }, a.auPlus < 1);
+    }))];
+    return h('section', '', h('h2', '', 'À garder'), std.rangees(o.peutAgir && f.autres.length ? [{ cle: 'lieu-ajouter', titre: 'Ajouter', droite: String(f.autres.length), dedans: ajouter }] : [], 'garder-lieu',
+      f.lignes.length ? f.lignes.flatMap((l) => ligne(f, l)) : [h('p', 'doux rien-lieu', 'Rien de réglé. Choisis ce que tu veux toujours avoir ici.')]));
   }
-  /** Quoi va où : une grille par rangement à cases, comme il est dessiné ; toucher une case ouvre le choix. */
-  function lesCases(): HTMLElement | null {
-    if (!depots.length) return null;
-    // Les casiers d'une seule case se montrent ensemble, comme une rangée.
-    const groupes = depots.reduce<VueCases[][]>((l, d) => { const avec = d.cases.length === 1 ? l.find((x) => x[0]!.nom === d.nom) : undefined; if (avec) avec.push(d); else l.push([d]); return l; }, []);
-    const memes = (d: VueCases): VueCases[] => depots.filter((x) => x.nom === d.nom);
-    return h('section', 'cases-r', h('h3', '', depots.some((d) => d.cases.length > 1) || depots.length > 1 ? 'Quoi dans chaque case ?' : 'Quoi dans cette case ?'),
-      ...groupes.map((l) => h('div', '', depots.length > 1 ? h('p', 'doux', l.length > 1 ? `${l[0]!.nom} : ${l.length}` : memes(l[0]!).length > 1 ? `${l[0]!.nom} ${memes(l[0]!).indexOf(l[0]!) + 1}` : l[0]!.nom) : null, h('div', 'grille-cases', ...l.flatMap((d) => d.cases.map((c, i) => tuileCase(d, c, i)))), ...l.map(choisir))),
-      h('p', 'doux note-r', 'Une case garde une seule sorte. Libre, elle prend la première chose qu’on y apporte, et la garde tant qu’il en reste. Les quantités, plus bas, disent combien en garder en tout : elles ne choisissent pas la case.'));
+
+  // ── Les cases d'un lieu
+  /** Une section par rangement ; ceux qui n'ont qu'une case se comptent ensemble, comme une rangée. */
+  function groupes(): { titre: string; l: VueCases[] }[] {
+    const g = depots.reduce<VueCases[][]>((l, d) => { const avec = d.cases.length === 1 ? l.find((x) => x[0]!.nom === d.nom && x[0]!.cases.length === 1) : undefined; if (avec) avec.push(d); else l.push([d]); return l; }, []);
+    return g.map((l) => {
+      const memes = g.filter((x) => x[0]!.nom === l[0]!.nom);
+      return { l, titre: g.length < 2 ? '' : `${l[0]!.nom}${memes.length > 1 ? ` ${memes.indexOf(l) + 1}` : ''} : ` };
+    });
   }
-  function tuileCase(d: VueCases, c: VueCases['cases'][number], i: number): HTMLElement {
-    const id = `case/${d.objetId}/${i}`;
-    const montre = c.ressource ?? c.choix;
-    const n = Math.floor(c.quantite + 1e-6);
-    const dit = c.choix ? RESSOURCES[c.choix].nom : 'Libre';
-    const b = bout(id, `case-r${c.choix ? ' choisie-r' : ''}${c.ressource ? '' : ' vide-r'}`, '', () => { caseVue = caseVue === id ? null : id; o.peindre(); }, !o.peutAgir);
-    b.append(...(montre ? [o.dessinRes(id, montre)] : []), h('span', '', c.ressource || c.choix ? `${nombre(c.ressource && !n ? 1 : n)}/${nombre(d.par)}` : 'Libre'));
-    b.setAttribute('aria-label', `Case ${i + 1} : ${dit}, ${n} sur ${d.par}`);
-    b.setAttribute('aria-expanded', String(caseVue === id));
-    return b;
-  }
-  function choisir(d: VueCases): HTMLElement | null {
-    const i = d.cases.findIndex((_, k) => caseVue === `case/${d.objetId}/${k}`);
-    const c = d.cases[i];
-    if (!c || !o.peutAgir) return null;
-    const prendre = (r: IdRessource | null): void => { caseVue = null; void o.agir((e) => reglerCase(e, d.objetId, i, r)); };
-    const puce = (r: IdRessource | null, nom: string): HTMLElement => {
-      const p = bouton('puce-r ajout-r', () => prendre(r), ...(r ? [o.dessinRes('case-choix', r)] : [icone('reserve')]), h('span', '', nom));
-      p.dataset.cle = `entrepot/case-choix/${r ?? 'libre'}`;
-      presser(p, c.choix === r);
-      return p;
-    };
-    return h('div', 'choix-case', h('h4', '', d.cases.length > 1 ? `Case ${i + 1} : que veux-tu y mettre ?` : 'Que veux-tu y mettre ?'), h('div', 'puces-r', puce(null, 'Libre'), ...choix.map((r) => puce(r, RESSOURCES[r].nom))));
+  function lesCases({ titre, l }: { titre: string; l: VueCases[] }, i: number): HTMLElement {
+    const cases = l.flatMap((d) => d.cases.map((c) => ({ ...c, par: d.par })));
+    const libres = casesLibres(l);
+    const ids = l.map((d) => d.objetId);
+    const compte = `${titre}${cases.length} case${cases.length > 1 ? 's' : ''}, ${cases.length > 1 ? (libres ? `${libres} libre${libres > 1 ? 's' : ''}` : 'aucune libre') : libres ? 'libre' : 'prise'}`;
+    const vues = h('div', 'petites-cases', ...cases.map((c, k) => {
+      const r = c.ressource ?? c.choix;
+      const e = h('span', r ? '' : 'libre-lieu', r ? o.dessinRes(`case/${i}/${k}`, r) : null);
+      e.style.setProperty?.('--plein', `${Math.round((c.quantite / c.par) * 100)}%`);
+      return e;
+    }));
+    vues.setAttribute('aria-hidden', 'true');
+    const parts = partsDeCases(l).map((p) => {
+      const nom = RESSOURCES[p.ressource].nom;
+      return std.ligne({ dessin: o.dessinRes(`cases/${i}`, p.ressource), titre: nom, sous: `${nombre(Math.floor(p.quantite + 1e-6))} sur ${nombre(p.place)}`, ...(rendue === `${i}/${p.ressource}/${p.cases}` && { note: 'Une case sera libre quand elle sera vide' }), boutons: [o.peutAgir
+        ? compteur(`cases/${i}/${p.ressource}`, `${nom}, cases`, p.cases, (n) => (p.retirable ? p.cases - 1 : n), (n) => (libres ? p.cases + 1 : n), (n) => { const x = o.agir((e) => (n > p.cases ? donnerCase : retirerCase)(e, ids, p.ressource)); rendue = n < p.cases && x?.ok && x.avis ? `${i}/${p.ressource}/${p.cases}` : null; }, false)
+        : h('b', 'total-std', nombre(p.cases))] });
+    });
+    return h('section', '', h('h2', '', compte), std.rangees(o.peutAgir && libres ? [{ cle: `lieu-case/${i}`, titre: 'Donner une case', droite: `${libres} libre${libres > 1 ? 's' : ''}`, dedans: () => [h('div', 'puces-lieu', ...choix.map((r) => puce(`donner/${i}/${r}`, r, `Donner une case : ${RESSOURCES[r].nom}`, RESSOURCES[r].nom, () => void o.agir((e) => donnerCase(e, ids, r)), false)))] }] : [], '', [vues, ...parts]));
   }
   function ecran(f: FicheEntrepot): HTMLElement {
-    const retour = bouton('retour-r', () => ouvrirLieu(null), icone('retour'), h('span', '', 'Réserves'));
+    const retour = bouton('retour-lieu', () => ouvrirLieu(null), icone('retour'));
     retour.dataset.cle = 'retour-reserves';
-    const pris = h('i', '');
-    pris.style.width = `${Math.min(100, (f.occupe / Math.max(1, f.capacite)) * 100)}%`;
-    const manque = f.lignes.some((l) => l.garder - l.quantite >= Math.min(1, l.garder) - 1e-6 && l.garder > 0);
-    return h('div', 'une-r ecran-r entrepot-r', retour, h('div', 'titre-r', h('h2', '', depots.length ? `${f.nom} : cases et quantités` : `${f.nom} : quantités à garder`), o.voir(`entrepot/${f.cle}`, f.nom, f)),
-      h('p', 'doux', `Place prise : ${nombre(Math.floor(f.occupe))} sur ${nombre(f.capacite)}${f.reglees ? `. ${direTenues(f)}` : ''}.`), h('span', `jauge-r${f.occupe >= f.capacite ? ' plein-r' : ''}`, pris),
-      lesCases(),
-      depots.length && f.lignes.length ? h('h3', '', 'Combien en garder ?') : null, f.lignes.length ? h('div', 'cadre-r', ...f.lignes.map((l) => ligne(f, l))) : null,
-      ajout(f), priorite(f),
-      o.peutAgir ? h('div', 'actions-r', f.id !== undefined && manque ? bout('remplir', 'principal', 'Le remplir maintenant', () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'remplir', entrepotId: f.id! }), 'Ton personnage s’en charge.')) : null,
-        f.occupe >= 1 ? bout('aujourdhui', 'plat-r', 'Garder ce qu’il y a aujourd’hui', () => void o.agir((e) => garderAujourdhui(e, f.cle), 'C’est noté : ces quantités seront regarnies.')) : null) : null,
-      h('p', 'doux note-r', 'Un transporteur regarnit jusque-là ; sans lui, tes gens le font quand ils n’ont rien d’autre à faire. S’il n’y en a nulle part, tes gens du métier en fabriquent, étape par étape, avec ce que tu as. Tes chantiers, tes ateliers et tes repas peuvent quand même y prendre. « Au plus » : ce qui dépasse s’en va dans un autre rangement.'));
+    retour.setAttribute('aria-label', 'Revenir à Réserves');
+    const plein = f.occupe >= f.capacite - 1e-6;
+    const manque = f.id !== undefined && f.lignes.some(manqueDeLigne);
+    const ordre = PRIORITES.find(([v]) => v === f.priorite)![1];
+    const segments = (): HTMLElement[] => {
+      const s = h('div', 'segments choix-r', ...PRIORITES.map(([v, texte]) => { const b = bout(`priorite/${v}`, '', texte, () => void o.agir((e) => prioriteEntrepot(e, f.cle, v))); presser(b, v === f.priorite); return b; }));
+      s.setAttribute('role', 'group');
+      s.setAttribute('aria-label', 'Remplir ce lieu');
+      return [s];
+    };
+    const boutons = [manque ? bout('remplir', 'large-lieu', 'Remplir maintenant', () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'remplir', entrepotId: f.id! }), 'Ton personnage s’en charge.')) : null,
+      f.occupe >= 1 ? bout('aujourdhui', 'large-lieu clair', 'Garder ce qu’il y a', () => void o.agir((e) => garderAujourdhui(e, f.cle), 'C’est noté : ces quantités seront regarnies.')) : null].flatMap((b) => b ?? []);
+    boutons.find((b) => b.dataset.cle === 'entrepot/aujourdhui')?.setAttribute('aria-label', 'Garder ce qu’il y a aujourd’hui');
+    return h('div', 'std-r ecran-r entrepot-r', h('div', 'tete-lieu', retour, h('h2', '', f.nom), std.voir(`entrepot/${f.cle}`, f.nom, f)),
+      h('p', `place-lieu ${plein ? 'manque-r' : 'doux'}`, `${plein ? 'Plein' : 'Place prise'} : ${nombre(Math.floor(f.occupe + 1e-6))} ${plein ? 'pour' : 'sur'} ${nombre(f.capacite)}`), std.jauge(f.occupe / Math.max(1, f.capacite), plein ? 'mal' : ''),
+      ...groupes().map(lesCases), aGarder(f), o.peutAgir && boutons.length ? h('div', 'deux-lieu', ...boutons) : null,
+      std.rangees([...(f.id !== undefined && o.peutAgir ? [{ cle: 'lieu-ordre', titre: 'Remplir ce lieu', droite: ordre, dedans: segments }] : []), { cle: 'lieu-comment', titre: 'Comment ça marche', dedans: () => COMMENT.map((t) => h('p', 'comment-lieu', t)) }], 'suite-r'));
   }
   return {
     get ouverte() { return cle !== null && fiche !== null; },
@@ -201,6 +207,6 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       ouvrirLieu(null);
       return true;
     },
-    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [ajouter, plafonds, caseVue] = [false, new Set(), null]; },
+    ouvrir(sujet) { [cle, rendue] = [sujet?.ecran === 'entrepot' ? sujet.id : null, null]; },
   };
 }

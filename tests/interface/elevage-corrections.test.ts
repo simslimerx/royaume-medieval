@@ -26,11 +26,9 @@ function menu(e: EtatJeu, cible: Parameters<typeof ficheDe>[1] = { enclosId: enc
   return r;
 }
 const tient = (r: Roulette): void => {
-  const large = r.place.l - 10 - r.crans.filter((c) => c.ou === 'titre').length * 38;
-  expect(r.plis).toBeGreaterThan(0);
-  expect(r.plis).toBeLessThanOrEqual(5);
-  expect(r.mesurer(r.sous, true)).toBeLessThanOrEqual(r.plis * large);
-  expect(r.place.tete).toBe(36 + 13 * r.plis);
+  // Chaque chose à savoir a sa place, en entier.
+  expect(r.dits.length).toBeGreaterThan(0);
+  expect(r.place.tete).toBeGreaterThanOrEqual(15 + 18 + 16 * r.dits.length);
   expect(r.place.x).toBeGreaterThanOrEqual(0);
   expect(r.place.x + r.place.l).toBeLessThanOrEqual(390);
 };
@@ -39,7 +37,7 @@ describe('la fiche de l’enclos', () => {
   it('le petit menu dit l’essentiel en entier, et « Détails » ouvre le reste', () => {
     const e = avec([troupe('poule', 6)]);
     const r = menu(e);
-    expect(r.sous).toBe('6 poules en forme.');
+    expect(r.dits).toEqual(['6 poules en forme']);
     expect(r.crans.map((c) => c.id)).toContain('+details');
     tient(r);
     const infos = JSON.stringify(fiche(e).infos);
@@ -48,16 +46,16 @@ describe('la fiche de l’enclos', () => {
   it('la clôture ouverte, le portail retiré, le renard : dits dans le petit menu et dans la fiche', () => {
     const e = ouverte(avec([troupe('vache', 4, { malade: 3, etat: 0.2 }), troupe('mouton', 9, { faim: 0.9 }), troupe('poule', 2)]));
     const r = menu(e);
-    expect(r.sous).toBe('Clôture ouverte. Malades : 4 vaches. Ont faim : 9 moutons.');
+    expect(r.dits).toEqual(['Clôture ouverte', 'Malades : 4 vaches', 'Ont faim : 9 moutons']);
     tient(r);
     expect(fiche(e).infos![0]).toMatchObject({ texte: expect.stringMatching(/clôture est ouverte : répare-la/) as string, ton: 'manque' });
     const sans = { ...avec([troupe('poule', 2)]), traces: e.traces.map(({ portails: _p, ...t }) => t) } as EtatJeu;
-    expect(menu(sans).sous).toMatch(/^Plus de portail\./);
+    expect(menu(sans).dits[0]).toMatch(/^Plus de portail/);
     expect(fiche(sans).infos![0]!.texte).toMatch(/personne ne peut entrer/);
     // Le renard : on cherche un jour où ses traces se voient.
     const jour = Array.from({ length: 96 }, (_, j) => j).find((j) => S.lireElevage(avec([troupe('poule', 4)], {}, j))!.enclos[0]!.renard !== undefined)!;
     const rode = avec([troupe('poule', 4)], {}, jour);
-    expect(menu(rode).sous).toMatch(/^Traces de renard\./);
+    expect(menu(rode).dits[0]).toMatch(/^Traces de renard/);
     expect(JSON.stringify(fiche(rode).infos)).toMatch(/Des traces de renard : il faut un poulailler, ou un chien/);
   });
   it('un poulailler loin du milieu, la clôture ouverte : c’est toujours la fiche de l’enclos', () => {
@@ -79,7 +77,7 @@ describe('la fiche de l’enclos', () => {
     const faire = (id: string): void => { e = ok(fiche(e).lignes.find((l) => l.id === id)!.ordre!(e)).etat; };
     faire('enclos-soin');
     expect(menu(e).crans.filter((c) => /^Arrêter/.test(c.bref)).map((c) => c.bref)).toEqual(['Arrêter']);
-    expect(menu(e).crans.find((c) => c.id === 'tous-les-jours')).toMatchObject({ bref: 'Il s’en occupe chaque jour', note: 'Oui' });
+    expect(menu(e).crans.find((c) => c.id === 'tous-les-jours')).toMatchObject({ bref: 'Il s’en occupe chaque jour', sous: 'Il y va de lui-même' });
     faire('enclos-tonte');
     const l = menu(e).crans.map((c) => c.bref).filter((x) => /^Arrêter/.test(x));
     expect(new Set(l).size).toBe(l.length);

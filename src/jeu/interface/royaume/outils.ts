@@ -18,8 +18,8 @@ type Zone = NonNullable<Consigne['zone']>;
 /** Choisir un coin sur la carte : la page se ferme, puis revient. */
 export type Zoner = (travaux: Consigne['travaux'], depuis: Zone | undefined, rendre: (z: Zone | null) => void) => void;
 
-/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger` : Construire, Meubler ; `abris`, `champs`, `village` : Construire, Jardin ; `batir` : Construire, Bâtir ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
-export type Destination = 'dormir' | 'ranger' | 'abris' | 'champs' | 'village' | 'batir' | 'commun' | 'agir';
+/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger` : Construire, Meubler ; `abris`, `champs`, `clotures`, `village` : Construire, Jardin ; `batir` : Construire, Bâtir ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
+export type Destination = 'dormir' | 'ranger' | 'abris' | 'champs' | 'clotures' | 'village' | 'batir' | 'commun' | 'agir';
 
 /** Ce que la page prête à ses rubriques. */
 export interface Outils {
@@ -29,6 +29,8 @@ export interface Outils {
   mener?(ou: Destination, dit?: string): void;
   /** Passe à une autre page de Royaume. */
   aller(vers: EcranRoyaume, sujet?: SujetGens): void;
+  /** Ferme la page : ton personnage va voir le marchand, et Commerce se rouvre quand il arrive. Absent : on n'y va pas d'ici. */
+  versMarchand?(): void;
   /** Ferme la page, va chez cette famille et ouvre sa petite carte. Absent : « Voir » ne fait que montrer l'endroit. */
   famille?(id: string, ou: Vec): void;
   /** Une phrase en haut de la page, comme la réponse à une commande. */
@@ -51,6 +53,8 @@ export interface Outils {
   quitter(): void;
   /** Prend cet objet en main pour le poser sur la carte : la page se ferme. Absent : on ne pose rien d'ici. */
   poser?(type: string): void;
+  /** « Placer » : ferme la page, et l'on choisit sur la carte où vivra cette famille. Absent hors du jeu. */
+  placer?(familleId: string): void;
   /** « Voir » souligné des pages d'avant le standard ; les autres prennent `std.voir`. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   section(titre: string, ...corps: (HTMLElement | null)[]): HTMLElement;
@@ -67,7 +71,7 @@ export interface Rubrique {
   /** Relit l'état ; ce qu'elle rend dit s'il faut redessiner. */
   lire(etat: EtatJeu): unknown;
   corps(): HTMLElement;
-  /** Combien de lignes sa rangée « À faire » aurait : le point rouge de la bulle, même quand la page n'est pas ouverte. Absent : elle n'en a pas, ou elle n'est pas encore au standard (`points.ts`). */
+  /** Combien de lignes sa rangée « À faire » aurait : le point rouge de la bulle, même quand la page n'est pas ouverte. Absent : elle n’en a pas. */
   presse?(etat: EtatJeu): number;
   /** Quitte un écran intérieur ; faux s'il n'y en a pas. */
   reculer(): boolean;

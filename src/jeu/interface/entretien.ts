@@ -11,7 +11,7 @@ function ligneReparer(etat: EtatJeu, r: AReparer): LigneFiche {
   const l = { id: 'reparer', nom: quoi(r), bouton: 'Réparer', detail: `${r.phrase} ${[cout(r), `${Math.max(1, Math.round(r.heures))} h`].filter(Boolean).join(', ')}.` };
   const { tacheId } = r;
   if (tacheId !== undefined) return { ...l, bouton: 'Arrêter', sorte: 'demandee', avancement: r.avancement ?? 0, ordre: (e) => annulerTache(e, tacheId) };
-  return { ...proposer(etat, l, r.demande), ...(r.materiaux[0] && { donne: r.materiaux[0][0] }), court: r.possible ? cout(r) || `${Math.max(1, Math.round(r.heures))} h` : 'Il manque' };
+  return { ...proposer(etat, l, r.demande), ...(r.materiaux[0] && { donne: r.materiaux[0][0] }), sous: [cout(r), `${Math.max(1, Math.round(r.heures))} h`].filter(Boolean).join(', '), court: r.possible ? cout(r) || `${Math.max(1, Math.round(r.heures))} h` : 'Il manque' };
 }
 const PALIERS = { neuf: 'Neuf', patine: 'Patiné', vieilli: 'Vieilli', troue: 'Troué' } as const;
 export function lignesToit(etat: EtatJeu, maisonId: string): LigneFiche[] {
