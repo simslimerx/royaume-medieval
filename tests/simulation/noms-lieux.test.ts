@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { carre, lieux } from '../../src/jeu/banc/lieux';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { unVillage } from '../../src/jeu/banc/village';
 import { Partie } from '../../src/jeu/interface/magasin';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import * as M from '../../src/modele';
@@ -70,5 +71,66 @@ describe('le numéro d’un lieu (défaut 1, décisions 5 et 19)', () => {
     const q = new Partie(L.e);
     q.valider(ok(M.supprimerExterieur(q.etat, id(L.four))).etat);
     expect(q.etat.simulation!.lieux).toBeUndefined();
+  });
+});
+
+const planter = (e: EtatJeu, x: number, y: number, type = 'pancarte_piquet', texte?: string): { e: EtatJeu; id: string } => { const r = ok(M.poserExterieur(e, { type, point: p(x, y), ...(texte && { texte }) })).etat; return { e: r, id: r.exterieurs.at(-1)!.id }; };
+const lieuEn = (x: number, y: number, type?: string): string | undefined => { const r = planter(L.e, x, y, type); return S.lieuDeLaPancarte(r.e, r.id); };
+
+describe('à quel lieu est une pancarte (décisions 8, 16, 20)', () => {
+  it.each([
+    ['devant une halle, sur ses poteaux', 'halle1', 9, 11.7], ['sous la halle, contre un côté', 'halle1', 9, 10.4], ['devant un mur de la maison', 'maison1', 18, 19.7],
+    ['dans l’enclos', 'enclos', 40, 30], ['contre la clôture, dehors', 'enclos', 40, 23.3], ['dans le champ', 'champ', 7.5, 21.5], ['au bord du champ', 'champ', 12.7, 21], ['dans la zone', 'zone', 20, 28], ['à côté du four', 'four', 48.4, 7],
+  ] as const)('%s', (_, lieu, x, y) => expect(lieuEn(x, y)).toBe(L[lieu]));
+  it.each([['une halle', 9, 13], ['une maison', 20, 21], ['un enclos', 40, 21.8], ['un champ', 14.4, 21], ['un four', 50.5, 7], ['une zone', 20, 33]] as const)('trop loin d’%s, elle n’est à rien', (_, x, y) => expect(lieuEn(x, y)).toBeUndefined());
+  it('toutes celles qui portent un texte', () => {
+    for (const type of ['pancarte_poteaux', 'ardoise_chevalet', 'pierre_gravee', 'plaque_bronze'].filter((t) => M.porteUnNom(t))) expect(lieuEn(9, 12.1, type), type).toBe(L.halle1);
+    expect([M.porteUnNom('pancarte_piquet'), M.porteUnNom('enseigne'), M.porteUnNom('puits')]).toEqual([true, false, false]);
+  });
+  it('un atelier sous une halle ou dans une maison n’est pas un lieu : c’est le bâtiment', () => {
+    const e = ok(M.poserExterieur(L.e, { type: 'meule_affuter', point: p(34, 7) })).etat;
+    expect(S.lieuxDe(e).has(`objet/${e.exterieurs.at(-1)!.id}`)).toBe(false);
+  });
+  it('un lieu, une pancarte : la seconde reste un texte libre', () => {
+    const un = planter(L.e, 9, 11.7);
+    const deux = planter(un.e, 6, 11.7);
+    expect([S.pancarteDuLieu(deux.e, L.halle1), S.lieuDeLaPancarte(deux.e, deux.id)]).toEqual([un.id, undefined]);
+    // La première enlevée, la seconde prend sa place.
+    expect(S.pancarteDuLieu(ok(M.supprimerExterieur(deux.e, un.id)).etat, L.halle1)).toBe(deux.id);
+  });
+  it('à portée de plusieurs lieux, le jeu demande, et la réponse se garde', () => {
+    // Une zone commune qui passe devant la halle 2.
+    const e = ok(S.creerZoneCommune(L.e, { ...p(30, 10), l: 6, h: 4 })).etat;
+    const r = planter(e, 33, 10.8);
+    expect([S.lieuDeLaPancarte(r.e, r.id), S.lieuxPossibles(r.e, r.id)]).toEqual([undefined, [L.halle2, 'zone/zone-2']]);
+    const dit = ok(S.rattacherPancarte(r.e, r.id, 'zone/zone-2')).etat;
+    expect([S.lieuDeLaPancarte(dit, r.id), S.lieuxPossibles(dit, r.id)]).toEqual(['zone/zone-2', []]);
+    expect(S.lieuDeLaPancarte(relu(S.avancer(dit, 30)), r.id)).toBe('zone/zone-2');
+    // Un lieu qui a déjà la sienne n'est plus proposé.
+    expect(S.lieuDeLaPancarte(planter(dit, 35, 10.8).e, planter(dit, 35, 10.8).id)).toBe(L.halle2);
+    expect(S.rattacherPancarte(r.e, r.id, L.champ)).toMatchObject({ ok: false });
+  });
+  it('dite d’un lieu, elle le reste quand un autre vient l’entourer', () => {
+    const r = planter(L.e, 33, 10.8);
+    const e = ok(S.creerZoneCommune(ok(S.rattacherPancarte(r.e, r.id, L.halle2)).etat, { ...p(30, 10), l: 6, h: 4 })).etat;
+    expect(S.lieuDeLaPancarte(e, r.id)).toBe(L.halle2);
+  });
+  it('une famille sur sa terre a la sienne dès le premier jour, loin de ses murs', () => {
+    const e = unVillage();
+    const f = e.simulation!.familles!.familles[0]!;
+    expect(S.lieuDeLaPancarte(e, `${f.id}/pancarte`)).toBe(S.cleMaison(f.maison!.id));
+    expect(nom(e, S.cleMaison(f.maison!.id))).toBe(`Maison des ${f.nom}`);
+  });
+  it('plantée dans une case semée, elle n’abîme rien', () => {
+    const r = planter(L.e, 7.5, 21.5);
+    const champ = (e: EtatJeu): S.Parcelle => e.simulation!.parcelles.find((x) => x.id === id(L.champ))!;
+    const e = S.avancer({ ...r.e, simulation: { ...r.e.simulation!, faits: [...r.e.simulation!.faits!, { id: r.id, genre: 'exterieur', type: 'pancarte_piquet', ...p(7.5, 21.5), qualite: 1 }] } }, 2);
+    expect(champ(e).cases).toHaveLength(48);
+  });
+  it('elle suit la halle que l’on déplace, tourne ou étire ; une enseigne veut toujours un vrai mur', () => {
+    const r = planter(L.e, 9, 11.7);
+    const h = id(L.halle1);
+    for (const g of [M.deplacerMaison(r.e, h, { x: 2, y: 1 }), M.tournerMaison(r.e, h, Math.PI / 2)]) expect(S.lieuDeLaPancarte(ok(g).etat, r.id)).toBe(L.halle1);
+    expect(M.poserExterieur(L.e, { type: 'enseigne', point: p(9, 11.2) }).ok).toBe(false);
   });
 });
