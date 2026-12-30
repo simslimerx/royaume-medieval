@@ -7,9 +7,11 @@
 .bi.danger { color: var(--accent); }
 
 .haut { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 2px; padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left)); pointer-events: none; }
-.haut > button { pointer-events: auto; background: var(--verre); border-radius: 0; height: 48px; }
+.haut > button { position: relative; pointer-events: auto; background: var(--verre); border-radius: 0; height: 42px; }
+/* 42 px à l'œil ; le doigt, lui, a jusqu'au bord de l'écran. */
+.haut > button::before { content: ''; position: absolute; inset: -4px 0 -2px; }
 .haut > button.bi[aria-pressed='true'] { background: var(--actif); }
-.haut .bi { flex: 0 1 52px; min-width: 44px; }
+.haut .bi { flex: 0 1 52px; min-width: 44px; min-height: 0; padding-block: 2px; }
 .haut .bi .icone { width: 20px; height: 20px; }
 .haut .bi span { font-size: 10.5px; white-space: nowrap; }
 .haut > .heure { border-radius: 12px 0 0 12px; }
@@ -40,7 +42,7 @@
 .outils .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .tiroir:not([hidden]) + .outils .titre { display: none; }
 
-.annonces { position: absolute; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
+.annonces { position: absolute; left: 0; right: 0; top: calc(52px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
 .bulle { max-width: 420px; padding: 9px 16px; border-radius: 18px; background: var(--carte); border: 1px solid var(--trait); opacity: 0; transform: translateY(-6px); transition: opacity 0.18s, transform 0.18s; text-align: center; text-wrap: balance; }
 .bulle.visible { opacity: 1; transform: none; }
 .bulle.limite { border: 2px solid var(--accent); }
@@ -50,7 +52,7 @@
 .invite .principal { pointer-events: auto; }
 .invite p { text-wrap: balance; }
 .invite .principal { font: 600 15px system-ui, sans-serif; }
-.diagnostic { position: absolute; left: 6px; top: calc(58px + env(safe-area-inset-top)); margin: 0; padding: 6px 9px; border-radius: 8px; background: rgb(31 22 20 / 0.82); color: #efe0bb; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
+.diagnostic { position: absolute; left: 6px; top: calc(52px + env(safe-area-inset-top)); margin: 0; padding: 6px 9px; border-radius: 8px; background: rgb(31 22 20 / 0.82); color: #efe0bb; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
 
 @media (orientation: landscape) {
   .bas { left: auto; top: 0; flex-direction: row; align-items: stretch; }
@@ -86,7 +88,7 @@
 .ecriture :is(input, textarea) { display: block; width: 100%; min-height: 48px; padding: 11px 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: var(--encre); font: 18px/1.35 var(--serif); resize: none; user-select: text; -webkit-user-select: text; }
 .ecriture ::placeholder { color: var(--encre-douce); opacity: 0.75; font-style: italic; }
 .ecrit :is(.haut, .bas, .consigne) { visibility: hidden; }
-.ecrit .annonces { top: auto; bottom: 24px; }
+.ecrit .annonces.annonces.annonces { top: auto; bottom: 24px; }
 @media (orientation: landscape) {
   .ecriture { grid-template-columns: 1fr auto; max-width: none; right: 0; border-radius: 0; padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
   .ecriture .ligne { grid-column: 1 / -1; }
@@ -106,14 +108,14 @@
 :root[data-moment='nuit'] .bi.terminer { color: #1c1410; }
 @media (orientation: portrait) { .rangee .bi.terminer { flex-grow: 1.5; } }
 
-.espace { min-width: 0; height: 48px; display: flex; justify-content: center; }
-.consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 4px 16px 4px 6px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
+.espace { min-width: 0; height: 42px; display: flex; justify-content: center; }
+.consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 42px; padding: 4px 16px 4px 6px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
 .consigne .image { flex: none; width: 38px; }
 .consigne .vignette { margin: 0; border-radius: 50%; }
 .consigne:has(.image[hidden]) { padding-left: 16px; }
 @media (orientation: portrait) {
-  .consigne { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
-  .haut:has(.consigne:not([hidden])) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); }
+  .consigne { position: absolute; top: calc(50px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
+  .haut:has(.consigne:not([hidden])) ~ .annonces.annonces { top: calc(104px + env(safe-area-inset-top)); }
 }
 /* En paysage, la consigne tient dans la barre du haut : elle ne cache rien de la carte. */
 @media (orientation: landscape) and (max-width: 760px) {
@@ -124,7 +126,7 @@
 }
 
 .invite .conseil { font: 13px/1.3 system-ui, sans-serif; color: var(--encre-douce); }
-.indication { pointer-events: none; position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(370px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); }
+.indication { pointer-events: none; position: absolute; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(370px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); }
 .indication .schema { flex: none; width: 84px; }
 .indication p { flex: 1; font-size: 15px; line-height: 1.35; }
 .indication b { display: block; font-weight: 600; }
@@ -168,59 +170,104 @@
 .choix-sol { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0; pointer-events: auto; }
 .choix-sol button { min-height: 44px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 10px; font-weight: 600; font-size: 13.5px; color: inherit; }
 
-/* Où finissent les jauges : 17 px par barre, et leur nombre vient de `vie.ts`. Le jaune d'une jauge à part (`teinte: 'or'`). */
+/* Le jaune d'une jauge à part (`teinte: 'or'`). */
 :root { --or-jauge: #dcb52f; }
-:is(.vie, .pastille-debuts, .annonces) { --apres-vie: calc(23px + 17px * var(--barres, 6) + env(safe-area-inset-left)); }
-/* Les jauges du personnage : des petits traits sous la bande, à gauche, chacun sur son symbole. */
-.vie { position: absolute; left: calc(6px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 9px; border-radius: 12px; background: var(--verre); }
-.barres-vie { display: flex; gap: 3px; }
-.barres-vie > span { display: grid; justify-items: center; gap: 3px; color: var(--encre-douce); }
+/* La seconde rangée, sous l'heure : les jauges, les débuts, un message. 38 px à l'œil, 44 sous le doigt. */
+/* Son message ouvert passe devant ses voisins, jamais devant une page. */
+.rangee-vie { position: absolute; isolation: isolate; left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); top: calc(50px + env(safe-area-inset-top)); display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.rangee-vie > * { pointer-events: auto; }
+.rangee-vie > [hidden] { display: none; }
+.rangee-vie > :is(.vie, .pastille-debuts)::before { content: ''; position: absolute; inset: -2px 0 -4px; }
+/* Les jauges du personnage : des petits traits, chacun sur son symbole. */
+.vie { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px; border-radius: 11px; background: var(--verre); }
+.barres-vie { display: flex; gap: 5px; }
+.barres-vie > span { display: grid; justify-items: center; gap: 1px; color: var(--encre-douce); }
 .barres-vie > .gene { color: #c07f22; }
 .barres-vie > .mal { color: var(--accent); }
-.barres-vie .icone { width: 14px; height: 14px; stroke-width: 2.4; }
-.barres-vie > span > span { display: flex; align-items: flex-end; width: 6px; height: 22px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 55%, transparent); overflow: hidden; }
+.barres-vie .icone { width: 13px; height: 13px; stroke-width: 2.4; }
+.barres-vie > span > span { display: flex; align-items: flex-end; width: 6px; height: 15px; border-radius: 3px; background: color-mix(in srgb, var(--trait) 55%, transparent); overflow: hidden; }
 .barres-vie i { display: block; width: 100%; border-radius: 3px; background: #6d8f3c; }
 .barres-vie > .or i { background: var(--or-jauge); }
 .barres-vie > :is(.gene, .mal) i { background: currentColor; }
 /* La soif, en toutes lettres, à côté des jauges. */
-.mot-vie { display: flex; align-items: center; gap: 4px; padding-left: 3px; color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.mot-vie .icone { width: 18px; height: 18px; }
-/* La pastille des débuts se pousse. */
-.vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts { left: calc(var(--apres-vie) + 70px); }
+.mot-vie { display: flex; align-items: center; gap: 3px; padding-left: 1px; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+/* Un message est là : le mot lui laisse la place ; la jauge, elle, garde sa couleur. */
+.rangee-vie:has(> .ligne-message:not([hidden])) .mot-vie { display: none; }
+.mot-vie .icone { width: 15px; height: 15px; }
 .messages-vie { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
 .messages-vie:not(:has(> :not([hidden]))) { display: none; }
-.boite-alerte { position: relative; display: flex; align-items: center; gap: 6px; max-width: 100%; pointer-events: auto; touch-action: none; }
-.boite-alerte[hidden] { display: none; }
-.boite-alerte * { touch-action: none; }
-.ecarter-alerte { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); }
+/* Le message : son image, deux lignes au plus, « 1/3 » au bout. On l'écarte en le glissant de côté. */
+.ligne-message { position: relative; flex: 1 1 0; display: flex; min-width: 0; min-height: 38px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); touch-action: none; }
+.ligne-message * { touch-action: none; }
+.ligne-message [hidden] { display: none; }
+.ligne-message > :not([hidden], .autres-annonces) { position: relative; flex: 1; min-width: 0; }
+:is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 3px 8px; font: 600 12px/1.2 system-ui, sans-serif; text-align: left; }
+.ligne-message :is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) { position: relative; }
+.ligne-message :is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave)::before { content: ''; position: absolute; inset: -2px 0 -4px; }
+:is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) > .icone { flex: none; width: 18px; height: 18px; }
+:is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) > span { flex: 1; min-width: 0; }
+.court :is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.court :is(.offre-tard > :not(.titre-annonce), .alerte-grave > b) { display: none; }
+.boite-alerte { display: flex; align-items: stretch; }
+.alerte-grave { flex: 1; min-width: 0; }
+.alerte-grave > .icone { color: var(--accent); }
+.alerte-grave.douce > .icone { color: var(--encre-douce); }
+.alerte-grave > b { flex: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.ligne-message.grave { box-shadow: inset 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 0.27); }
+/* Une alerte qui se règle d'un toucher : son bouton se voit comme un bouton. */
+.alerte-grave.a-faire, .grave .alerte-grave { flex-wrap: wrap; align-content: center; padding-block: 5px; }
+/* La phrase a toute la largeur ; « Voir » passe dessous. */
+.grave .alerte-grave > span { flex: 1 1 calc(100% - 25px); }
+.grave .alerte-grave:not(.a-faire) > b { flex: 1 0 100%; padding: 1px 0 2px 25px; }
+.ligne-message:not(.court) .alerte-grave.a-faire > b { flex: 1 0 100%; display: grid; place-items: center; min-height: 36px; margin-bottom: 4px; border-radius: 9px; background: var(--accent); color: #fff6e6; text-decoration: none; }
+.ligne-message > .autres-annonces { position: relative; flex: none; width: 40px; padding: 0; border-left: 1px solid var(--trait); font-weight: 700; font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.autres-annonces::before { content: ''; position: absolute; inset: -2px 0 -4px -5px; }
+.ecarter-alerte { flex: none; display: grid; place-items: center; width: 36px; }
+.ecarter-alerte .icone { width: 16px; height: 16px; }
 /* Au doigt, on glisse : la croix ne sert qu'à la voix. */
-.mode-doigt .ecarter-alerte:not(:focus-visible) { position: absolute; right: 0; opacity: 0; pointer-events: none; }
+.mode-doigt .ecarter-alerte:not(:focus-visible) { position: absolute; right: 0; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
+/* Ouvert : la phrase entière, et ses boutons. */
+.offre-tard { display: flex; flex-wrap: wrap; align-content: start; gap: 0 8px; }
+.offre-tard > .titre-annonce { flex: 1 0 100%; }
+.offre-tard > button:not(.titre-annonce) { flex: 1 1 auto; min-height: 44px; margin: 2px 0 8px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.offre-tard > button:not(.titre-annonce):first-of-type, .offre-tard > button:nth-child(2) { margin-left: 8px; }
+.offre-tard > button:last-child { margin-right: 8px; }
+.offre-tard > button:not(.titre-annonce, .principal) { border: 1px solid var(--trait); }
+.offre-tard > .principal:disabled { opacity: 0.5; }
+.ligne-message.ouvert { z-index: 2; align-items: stretch; box-shadow: 0 4px 18px rgb(20 10 5 / 0.3); }
+.ligne-message.ouvert :is(.titre-annonce, .alerte-grave) { padding: 8px 10px; font-size: 14px; font-weight: 500; line-height: 1.3; }
+.ligne-message.ouvert .icone { width: 22px; height: 22px; }
+@media (orientation: portrait) {
+  /* Debout, il s'ouvre sur toute la largeur, sous la rangée ; les débuts laissent leur place au message. */
+  .ligne-message.ouvert { position: absolute; left: 0; right: 0; top: 0; max-width: 460px; }
+  .rangee-vie:has(> .ligne-message:not([hidden])) > .pastille-debuts { position: absolute; left: 0; top: 44px; }
+}
+@media (orientation: landscape), (min-width: 700px) {
+  .grave .alerte-grave:not(.a-faire) { flex-wrap: nowrap; }
+  .grave .alerte-grave:not(.a-faire) > b { flex: none; padding: 0 4px; }
+  .rangee-vie { right: calc(var(--cote, 74px) + 6px); }
+  .ligne-message { flex: 0 1 290px; }
+  .ligne-message.ouvert { flex-basis: 420px; }
+}
+@media (max-width: 345px) {
+  .barres-vie { gap: 3px; }
+  .rangee-vie { gap: 5px; }
+  .ligne-message > .autres-annonces { width: 34px; }
+}
+/* La lettre arrivée pendant une alerte grave : dessous, tout de suite. */
+.messages-vie > .annonce-lettre { pointer-events: auto; min-height: 44px; padding: 4px 14px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); font-size: 13px; }
 .messages-vie:has(> .trace-alerte:not([hidden])) { align-self: stretch; }
-.messages-vie > .trace-alerte { align-self: flex-end; display: grid; place-items: center; width: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); }
+.messages-vie > .trace-alerte { pointer-events: auto; background: var(--carte); height: 44px; align-self: flex-end; display: grid; place-items: center; width: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); }
 .messages-vie > .trace-alerte.douce { border: 1px solid var(--trait); color: var(--encre-douce); }
 /* Un panneau est ouvert : les annonces se replient. Ce que l'on vient de faire se dit au-dessus de « Ce que je fais », jamais dessous ; le petit menu, lui, n'est pas couvert. */
 .annonces:has(> .messages-vie.replie) > .bulle { visibility: hidden; }
 .annonces:has(> .messages-vie.replie.file) > .bulle.visible { visibility: visible; position: fixed; z-index: 5; left: 12px; right: 12px; bottom: calc(var(--bas, 68px) + 10px); margin: 0 auto; width: fit-content; }
 @media (min-width: 620px) { .annonces:has(> .messages-vie.replie.file) > .bulle.visible { left: 254px; right: calc(var(--cote, 74px) + 12px); } }
-.messages-vie > button, .messages-vie .alerte-grave { pointer-events: auto; display: flex; align-items: center; gap: 9px; max-width: 420px; min-height: 44px; padding: 6px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--trait); font-size: 14px; line-height: 1.25; text-align: left; }
-.messages-vie .icone { width: 22px; height: 22px; }
-.messages-vie .alerte-grave { border: 2px solid var(--accent); font-weight: 600; }
-.messages-vie .alerte-grave .icone { color: var(--accent); }
-.messages-vie .alerte-grave > span { flex: 1; }
-.messages-vie .alerte-grave > b { flex: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.messages-vie .alerte-grave.douce { border-width: 1px; font-weight: 500; }
-.messages-vie > :is(.annonce-lettre, .annonce-visiteur) { font: 600 16px var(--serif); }
-/* Debout, les annonces passent sous les jauges ; couché, il y a la place à côté. */
-@media (orientation: portrait) { .vie:not([hidden]) ~ .annonces { top: calc(110px + env(safe-area-inset-top)); } }
-@media (orientation: landscape) and (max-width: 1000px) { .vie:not([hidden]) ~ .annonces { left: calc(var(--apres-vie) + 14px); } .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .annonces { left: calc(var(--apres-vie) + 80px); } .vie:not([hidden]):has(.mot-vie:not([hidden])) ~ .pastille-debuts:not([hidden]) ~ .annonces { left: calc(var(--apres-vie) + 202px); } }
+/* Les annonces suivent la rangée du dessus, aussi haute soit-elle. */
+.annonces.annonces { top: max(calc(52px + env(safe-area-inset-top)), var(--sous-rangee, 0px)); }
 /* Couché, le bandeau et son devis ne tiennent pas dans la barre du haut : ils passent dessous. */
-@media (orientation: landscape) and (max-width: 1100px) { .haut.avec-bande .consigne { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); max-width: 340px; padding: 5px 14px; } .haut.avec-bande:has(.consigne:not([hidden])) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); } }
-@media (orientation: portrait) { .haut:has(.devis:not([hidden])) ~ .annonces { top: calc(134px + env(safe-area-inset-top)); } }
-/* « Trop tard pour semer… » : la phrase, et les deux réponses. */
-.offre-tard { pointer-events: auto; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; max-width: 420px; padding: 8px 8px 8px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); font-size: 14px; line-height: 1.25; }
-.offre-tard > span { grid-column: 1 / -1; }
-.offre-tard > button { min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
-.offre-tard > button:not(.principal) { border: 1px solid var(--trait); }
+@media (orientation: landscape) and (max-width: 1100px) { .haut.avec-bande .consigne { position: absolute; top: calc(50px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); max-width: 340px; padding: 5px 14px; } .haut.avec-bande:has(.consigne:not([hidden])) ~ .annonces.annonces { top: calc(104px + env(safe-area-inset-top)); } }
+@media (orientation: portrait) { .haut:has(.devis:not([hidden])) ~ .annonces.annonces { top: calc(126px + env(safe-area-inset-top)); } }
 /* Choisir un coin sur la carte, ou montrer un travail à quelqu'un. */
 .dictee { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); font-size: 14px; line-height: 1.25; width: min(380px, calc(100vw - 24px)); }
 .dictee[hidden] { display: none; }
@@ -229,10 +276,7 @@
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }
 .dictee > button:disabled { opacity: 0.45; }
-.offre-tard > button[hidden] { display: none; }
-.messages-vie > .autres-annonces { min-height: 44px; padding: 0 16px; font-weight: 600; font-size: 13.5px; }
-.messages-vie > button[hidden] { display: none; }
-.haut:has(.consigne:not([hidden])) ~ .annonces.annonces { top: max(calc(66px + env(safe-area-inset-top)), var(--sous-consigne, 0px)); }
+.haut:has(.consigne:not([hidden])) ~ .annonces.annonces.annonces { top: max(calc(58px + env(safe-area-inset-top)), var(--sous-consigne, 0px)); }
 .raison-devis.hiver { color: #ffc9a0; font-weight: 600; }
 
 /* Le temps qu'il fait : l'icône à la place du cadran, et sa petite fiche sous l'heure. */
@@ -253,3 +297,5 @@
 .reglage-ciel .sous { margin: 0 0 6px; }
 @media (orientation: landscape) and (max-height: 520px) { .fiche-ciel { max-height: calc(100% - 64px); width: min(400px, 60%); } }
 .cadran { flex: none; }
+/* La fiche du temps s'ouvre juste sous l'heure. */
+.fiche-ciel { top: calc(50px + env(safe-area-inset-top)); }

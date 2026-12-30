@@ -220,6 +220,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const ouvrirRoyaume = (onglet?: EcranRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
+    bande?.basculer(false);
     s.arreterGeste();
     s.ouvrir(null);
     pageRoyaume ??= creerPageRoyaume(peintre, {
@@ -352,6 +353,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       }
       if (fermerDialogue()) return true;
       if (ficheCiel?.ouverte()) return ficheCiel.fermer(), true;
+      if (bande && !bande.tiroir.hidden) return bande.basculer(false), true;
       if (aide && !aide.element.hidden) {
         fermerAide();
         return true;
@@ -381,10 +383,24 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   const barres = creerBarres(s, peintre, commandes, () => detecteur.mode);
   // Heure et ressources sur une seule ligne.
-  const bande = s.surLaCarte ? creerBande(peintre, { ouvrir: () => ouvrirRoyaume('Réserves') }) : null;
+  const bande = s.surLaCarte ? creerBande(peintre, { ouvrir: () => ouvrirRoyaume('Réserves'), change: (oui) => {
+    if (!oui) return depiler(coucheRes);
+    ficheCiel?.fermer();
+    empiler(coucheRes);
+  } }) : null;
+  const coucheRes = { reculer: () => { bande?.basculer(false); return true; } };
+  // Toucher ailleurs referme le tiroir des réserves.
+  if (bande) racine.addEventListener('pointerdown', (e) => { if (!bande.tiroir.hidden && !(e.target as Element).closest('.tiroir-res, .bande-res')) bande.basculer(false); }, { capture: true, signal });
   if (bande) barres.vitesse.after(bande.element);
-  // Ses jauges, l'alerte grave, la lettre qui attend.
-  const vie = s.surLaCarte ? creerVie(s, { alerte() {
+  const poser = (type: string, onglet: 'jardin' | 'meubler') => (): void => {
+    s.changerOnglet(onglet);
+    s.ouvrir(null);
+    s.prendre({ genre: onglet === 'jardin' ? 'exterieur' : 'meuble', type, modele: 0 });
+  };
+  // Sur la carte, on arrive avec son baluchon : un abri, de l'eau, un feu, de quoi manger, dans cet ordre.
+  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), puits: poser('puits_fortune', 'jardin'), lit: () => s.prendreLit(), feu: () => s.prendreFoyer(), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
+  // Ses jauges, ses débuts, l'alerte grave, la lettre qui attend : une seule rangée.
+  const vie = s.surLaCarte ? creerVie(s, { entre: premiersPas?.pastille ?? null, alerte() {
     const { aPoser } = s.recolte;
     if (aPoser) return s.prendreFoyer(aPoser.type, aPoser.maisonId);
     const lieux = s.recolte.grave?.entrepots;
@@ -448,13 +464,6 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (maisonEnPieces(partie.etat)) s.materiaux = { mur: 'bois', toit: 'chaume' };
 
   // ── Invitation sur un terrain vide
-  const poser = (type: string, onglet: 'jardin' | 'meubler') => (): void => {
-    s.changerOnglet(onglet);
-    s.ouvrir(null);
-    s.prendre({ genre: onglet === 'jardin' ? 'exterieur' : 'meuble', type, modele: 0 });
-  };
-  // Sur la carte, on arrive avec son baluchon : un abri, de l'eau, un feu, de quoi manger, dans cet ordre.
-  const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), puits: poser('puits_fortune', 'jardin'), lit: () => s.prendreLit(), feu: () => s.prendreFoyer(), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
   const invite = premiersPas?.panneau
     ?? h('div', 'invite', h('p', '', 'Trace tes murs de coin en coin : quand ils se referment, c’est une maison.'), bouton('principal', () => s.prendreMur(), 'Tracer des murs'), bouton('principal', () => s.ouvrir('plans'), 'Poser une maison toute faite'));
   if (!s.surLaCarte && partie.vide && !dejaVu('royaume-conseil-terrain')) invite.append(h('p', 'conseil si-doigt', 'Écarte deux doigts pour zoomer.'), h('p', 'conseil si-clavier', 'Tourne la molette pour zoomer.'));
@@ -483,7 +492,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.jauges] : []), ...(premiersPas ? [premiersPas.pastille] : []), barres.annonces, invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, carteRencontre.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -659,6 +668,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     // Les annonces passent sous le bandeau de ce qu'on a en main, aussi haut soit-il.
     const dit = barres.haut.querySelector<HTMLElement>('.consigne');
     racine.style.setProperty('--sous-consigne', `${dit?.offsetParent ? Math.ceil(zone(dit).bottom) + 8 : 0}px`);
+    // Et sous les jauges et leur message, qui peut être ouvert en entier.
+    const sous = vie ? Math.max(0, ...[...vie.rangee.children].filter((e) => (e as HTMLElement).offsetParent).map((e) => zone(e).bottom)) : 0;
+    racine.style.setProperty('--sous-rangee', `${sous ? Math.ceil(sous) + 6 : 0}px`);
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
     const carte = paysage ? l : haut - m.haut - fixe;
     racine.style.setProperty('--tiroir-max', `${Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);

@@ -2,7 +2,7 @@ import { bouton, h } from './dom';
 import { classeDeJauge } from './fatigue';
 import { jaugesDuJoueur } from './fiches';
 import { glisserDeCote, mouvementReduit } from './glissement';
-import { icone } from './icones';
+import { type NomIcone, icone } from './icones';
 import { insecables } from './mode';
 import { type Alerte, alertesDeSoif, jaugeDeSoif } from './lectures';
 import { iconeRoyaume } from './royaume';
@@ -12,13 +12,14 @@ import type { EtatJeu } from '../contrat';
 import type { Session } from './session';
 
 /**
- * Ce que l'on garde sous les yeux en se promenant : les jauges du personnage, toutes petites ; l'alerte la plus grave, tant qu'elle dure ;
- * et la lettre qui attend. Rien n'arrête le jeu.
+ * Ce que l'on garde sous les yeux en se promenant, en une rangée sous l'heure : les jauges du personnage, toutes petites, et à côté un
+ * message à la fois (l'alerte la plus grave, la lettre qui attend…), deux lignes au plus, avec « 1/3 » pour passer au suivant. Rien n'arrête
+ * le jeu.
  */
 export interface Vie {
-  /** Les jauges, à poser sous la bande. */
-  jauges: HTMLElement;
-  /** L'alerte et la lettre, à poser dans les annonces. */
+  /** Les jauges et le message, à poser sous la bande. */
+  rangee: HTMLElement;
+  /** Ce qui se range dessous, dans les annonces : une lettre arrivée pendant une alerte, la trace d'une alerte écartée. */
   messages: HTMLElement;
   rafraichir(): void;
   /** Écarte l'alerte affichée ; faux s'il n'y en a pas à l'écran. */
@@ -50,7 +51,7 @@ export function ordreDesAnnonces(la: ReadonlySet<Annonce>, o: { presse: boolean;
   return { file: ordre.filter((x) => la.has(x)), avec: presse && la.has('lettre') };
 }
 
-export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): void; visiteur(personneId: string, ou: Vec): void }): Vie {
+export function creerVie(s: Session, o: { /** Entre les jauges et le message : « Débuts 1/3 ». */ entre?: HTMLElement | null; alerte(): void; lettre(id: string): void; visiteur(personneId: string, ou: Vec): void }): Vie {
   const barres = h('span', 'barres-vie');
   // La soif se dit en toutes lettres dès qu'elle compte : on la touche, et l'on boit.
   const soif = h('span', 'mot-vie', icone('goutte'), h('span', '', 'Soif'));
@@ -61,8 +62,16 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     s.montrerFile(!la);
   }, barres, soif);
   jauges.hidden = true;
+  // Un message se montre en deux lignes ; s'il en dit plus ou attend une réponse, le toucher l'ouvre en entier, avec ses boutons.
+  let ouvert = '';
+  let montre = '';
+  const deplier = (): void => {
+    ouvert = ouvert === montre ? '' : montre;
+    s.version++;
+  };
   const texteAlerte = h('span', '');
   const annonceAlerte = bouton('alerte-grave', () => {
+    if (ligne.classList.contains('court')) return deplier();
     const remede = remedeDe(s.partie.etat, s.recolte.grave);
     if (!remede) return o.alerte();
     s.changerOutil('agir');
@@ -77,27 +86,39 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
   croix.setAttribute('aria-label', 'Écarter cette alerte');
   croix.title = 'Écarter cette alerte (elle reste dans Royaume)';
   const alerte = h('div', 'boite-alerte', annonceAlerte, croix);
+  /** Le seul message à l'écran, et « 1/3 ». */
+  const ligne = h('div', 'ligne-message');
+  /** Ce que l'on voit, et combien il y en a. */
+  let [la, rang]: [Annonce[], number] = [[], 0];
+  /** De côté, on l'écarte. Un visiteur, une lettre attendent toujours : on passe au message suivant, s'il y en a un. */
+  const ecarterMessage = (quoi: Annonce | undefined): void => {
+    if (quoi === 'alerte') s.recolte.ecarter();
+    else if (quoi === 'offre') s.recolte.repondreOffre(false);
+    else if (quoi === 'tard') s.recolte.repondreTard(false);
+    else rang++;
+    s.version++;
+  };
   let sort: Animation | null = null;
   const pousser = (dx: number): void => {
     if (mouvementReduit()) return;
-    alerte.style.transform = dx ? `translateX(${dx}px)` : '';
-    alerte.style.opacity = dx ? String(Math.max(0.35, 1 - Math.abs(dx) / 400)) : '';
+    ligne.style.transform = dx ? `translateX(${dx}px)` : '';
+    ligne.style.opacity = dx ? String(Math.max(0.35, 1 - Math.abs(dx) / 400)) : '';
   };
-  glisserDeCote(alerte, {
-    permis: () => !sort,
-    voisin: () => true,
+  glisserDeCote(ligne, {
+    permis: () => !sort && !s.recolte.pointage,
+    voisin: () => la.length > 1 || (la[0] !== 'visiteur' && la[0] !== 'lettre'),
     suivre: pousser,
     revenir(dx) {
       pousser(0);
-      if (!mouvementReduit()) alerte.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+      if (!mouvementReduit()) ligne.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
     },
     tourner(sens, dx) {
-      const partie = s.recolte.grave;
+      const [quoi, partie] = [la[rang], montre];
       pousser(0);
-      // Une autre, plus grave, a pu prendre sa place entre-temps.
-      const fini = (): void => { if (s.recolte.grave?.id === partie?.id) s.recolte.ecarter(); };
+      // Un autre, plus grave, a pu prendre sa place entre-temps.
+      const fini = (): void => { if (montre === partie) ecarterMessage(quoi); };
       if (mouvementReduit()) return fini();
-      const a = alerte.animate([{ transform: `translateX(${dx}px)`, opacity: 0.8 }, { transform: `translateX(${-sens * innerWidth}px)`, opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
+      const a = ligne.animate([{ transform: `translateX(${dx}px)`, opacity: 0.8 }, { transform: `translateX(${-sens * innerWidth}px)`, opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
       sort = a;
       a.oncancel = () => { sort = null; };
       a.onfinish = () => {
@@ -114,17 +135,24 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
     s.recolte.remontrer();
   }, iconeRoyaume('alerte'));
   trace.hidden = true;
+  /** Le texte d'une proposition : le toucher l'ouvre, le toucher encore la replie. */
+  const titreDe = (texte: HTMLElement, image: NomIcone): HTMLButtonElement => {
+    return bouton('titre-annonce', () => { if (!s.recolte.pointage) deplier(); }, icone(image), texte);
+  };
   const lettre = bouton('annonce-lettre', () => { if (s.recolte.lettre) o.lettre(s.recolte.lettre); }, iconeRoyaume('lettre'), h('span', '', 'Une lettre t’attend'));
   const texteVisiteur = h('span', '');
   const visiteur = bouton('annonce-visiteur', () => { const v = s.recolte.visiteur; if (v) o.visiteur(v.personneId, v.ou); }, icone('moi'), texteVisiteur);
   visiteur.hidden = true;
   visiteur.setAttribute('aria-label', 'Quelqu’un t’attend');
   const texteTard = h('span', '');
+  const titreTard = titreDe(texteTard, 'jardin');
   const semer = bouton('principal', () => s.recolte.repondreTard(true), 'Semer quand même');
   // En Regarder, on ne donne aucun ordre.
   const agir = bouton('principal', () => s.changerOutil('agir'), 'Passer en Agir');
-  const tard = h('div', 'offre-tard', texteTard, semer, agir, bouton('', () => s.recolte.repondreTard(false), 'Laisser'));
+  const tard = h('div', 'offre-tard', titreTard, semer, agir, bouton('', () => s.recolte.repondreTard(false), 'Laisser'));
   const texteOffre = h('span', '');
+  const titreOffre = titreDe(texteOffre, 'agir');
+  let imageOffre: NomIcone = 'agir';
   const accepter = bouton('principal', () => {
     const { offre: q } = s.recolte;
     if (q?.soif && !q.ordre && q.ou) s.camera.approcher({ x0: q.ou.x - 3, y0: q.ou.y - 3, x1: q.ou.x + 3, y1: q.ou.y + 3 }, VOIR_LEAU);
@@ -137,14 +165,16 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       s.version++;
     } else s.recolte.repondreOffre(false);
   }, 'Plus tard');
-  const offre = h('div', 'offre-tard offre-vie', texteOffre, accepter, versAgir, plusTard);
-  // Un seul bandeau à la fois : les autres attendent leur tour, à une touche de là.
-  let rang = 0;
+  const offre = h('div', 'offre-tard offre-vie', titreOffre, accepter, versAgir, plusTard);
+  // Un seul message à la fois : les autres attendent leur tour, à une touche de là.
   const suite = bouton('autres-annonces', () => {
     rang++;
+    ouvert = '';
     s.version++;
-  }, 'Suivant');
-  const messages = h('div', 'messages-vie', alerte, offre, tard, visiteur, lettre, suite, trace);
+  }, '');
+  ligne.append(alerte, offre, tard, visiteur, lettre, suite);
+  const rangee = h('div', 'rangee-vie', jauges, o.entre ?? null, ligne);
+  const messages = h('div', 'messages-vie', trace);
   /** Un panneau est ouvert : la trace se met d'un côté ou de l'autre, jamais dessous. */
   const placerTrace = (): void => {
     if (trace.hidden || !messages.classList.contains('replie')) {
@@ -161,7 +191,7 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
   let vu = '';
   let prochain = 0;
   return {
-    jauges, messages,
+    rangee, messages,
     rafraichir() {
       const libre = s.visite && !s.familles.trace && !s.ecriture && !s.main && !s.dictee.enCours;
       // La carte d'une famille est ouverte : seule une alerte grave parle encore.
@@ -183,6 +213,9 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       const { pointage } = s.recolte;
       // La même soif, déjà dite avec les alertes graves, ne se dit pas deux fois.
       offre.hidden = !parle || !(pointage ?? s.recolte.offre) || (!pointage && (s.recolte.offre?.cle === grave?.id || (!!remede && s.recolte.offre?.cle === `soif:${grave?.personneId}`)));
+      const { offre: q } = s.recolte;
+      const image: NomIcone = pointage ? 'lieux' : q?.soif ? 'goutte' : q?.page ? 'royaume' : 'agir';
+      if (image !== imageOffre) titreOffre.firstElementChild!.replaceWith(icone(imageOffre = image));
       plusTard.textContent = pointage ? 'Annuler' : (s.recolte.offre?.refus ?? 'Plus tard');
       if (pointage) texteOffre.textContent = pointage.texte;
       else if (s.recolte.offre) [texteOffre.textContent, accepter.textContent] = [insecables(s.recolte.offre.texte), s.recolte.offre.bouton];
@@ -196,27 +229,43 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
       const presse = grave?.niveau === 'grave' || grave?.id === 'feu_de_toit';
       const annonces = { alerte, tard, offre, visiteur, lettre };
       const noms = Object.keys(annonces) as Annonce[];
-      const { file: la, avec } = ordreDesAnnonces(new Set(noms.filter((x) => !annonces[x].hidden)), { presse, pointage: !!pointage });
+      const { file, avec } = ordreDesAnnonces(new Set(noms.filter((x) => !annonces[x].hidden)), { presse, pointage: !!pointage });
       // Une lettre qui arrive se voit tout de suite, même si l'on avait fait défiler les annonces.
+      la = file;
       const recue = avec || la.includes('lettre');
       if (recue && !lettreLa) rang = 0;
       lettreLa = recue;
       rang = la.length ? rang % la.length : 0;
       for (const x of noms) annonces[x].hidden = x !== la[rang] && !(x === 'lettre' && avec);
+      // La lettre qui arrive pendant une alerte grave se voit en même temps, dessous.
+      const sous = avec ? messages : ligne;
+      if (lettre.parentElement !== sous) sous.prepend(lettre);
       suite.hidden = la.length < 2;
-      suite.textContent = `Suivant (${rang + 1} sur ${la.length})`;
+      suite.textContent = `${rang + 1}/${la.length}`;
+      suite.setAttribute('aria-label', `Message suivant, ${rang + 1} sur ${la.length}`);
+      const quoi = la[rang];
+      const cle = quoi ? `${quoi}/${quoi === 'alerte' ? grave!.id : quoi === 'offre' ? s.recolte.offre?.cle : quoi === 'tard' ? s.recolte.tard!.parcelleId : ''}` : '';
+      if (cle !== montre) [montre, ouvert] = [cle, ''];
+      // Une alerte grave, un endroit à toucher : en entier, tout de suite.
+      const entier = !!quoi && (!!pointage || (quoi === 'alerte' && grave!.niveau === 'grave'));
+      const court = !entier && ouvert !== montre;
+      ligne.classList.toggle('court', court);
+      ligne.classList.toggle('ouvert', !!quoi && !court && !(quoi === 'alerte' && entier));
+      ligne.classList.toggle('grave', quoi === 'alerte' && grave!.niveau === 'grave');
+      for (const b of [titreOffre, titreTard, annonceAlerte]) if (entier) b.removeAttribute('aria-expanded'); else b.setAttribute('aria-expanded', String(!court));
       // Une réponse attendue sur la carte se dit toujours : rien d'autre n'est ouvert.
       const replie = libre && s.panneau && !pointage;
       messages.classList.toggle('replie', replie);
       messages.classList.toggle('file', replie && s.fileOuverte);
-      if (replie) for (const x of [...noms.map((n) => annonces[n]), suite]) x.hidden = true;
+      if (replie) for (const n of noms) annonces[n].hidden = true;
+      ligne.hidden = !la.length || replie;
       const { cachees } = s.recolte;
       trace.hidden = !libre || !(cachees.length || (replie && la.length));
       trace.classList.toggle('douce', !cachees.length && !(la.includes('alerte') && presse));
       if (!trace.hidden) trace.setAttribute('aria-label', cachees.length ? `Revoir : ${cachees.map((a) => a.phrase).join(' ')}` : 'Fermer ce panneau et revoir les annonces');
     },
     ecarter() {
-      if (alerte.hidden || !alerte.offsetParent) return false;
+      if (ligne.hidden || alerte.hidden || !alerte.offsetParent) return false;
       s.recolte.ecarter();
       return true;
     },
@@ -236,8 +285,6 @@ export function creerVie(s: Session, o: { alerte(): void; lettre(id: string): vo
         plein.style.height = `${Math.round(j.part * 100)}%`;
         return h('span', classeDeJauge(j), h('span', '', plein), icone(j.icone));
       }));
-      // Ce qui suit les barres se range après elles, quel que soit leur nombre.
-      jauges.parentElement?.style.setProperty('--barres', `${liste.length}`);
       jauges.setAttribute('aria-label', `Toi : ${liste.map((j) => `${j.nom.toLowerCase()} ${Math.round(j.part * 100)} sur 100`).join(', ')}. Voir ce qu’il fait et ce qui l’attend.`);
     },
   };
