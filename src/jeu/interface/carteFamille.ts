@@ -5,6 +5,7 @@ import { type VueFamille, type VueLaissee, gens, lireAuVillage, peutPlaire } fro
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { insecables } from './mode';
 import { dessinerQuestion } from './questionCarte';
+import { creerNomsFamille } from './nomsFamille';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
 import type { Session } from './session';
@@ -16,9 +17,13 @@ import type { Session } from './session';
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const s = (n: number): string => (n > 1 ? 's' : '');
 
-export function creerCarteFamille(session: Session, peintre: Peintre, o: { nommer(id: string, nom: string): void }): { element: HTMLElement; suivre(maintenant: number): void } {
+export function creerCarteFamille(session: Session, peintre: Peintre): { element: HTMLElement; suivre(maintenant: number): void } {
   const f = session.familles;
   const titre = h('b', '');
+  // Pas de pancarte sur leur maison, pas de « Nommer » : ni la plume, ni les deux champs (`nomsFamille.ts`).
+  const noms = creerNomsFamille(session, () => { prochain = 0; vu = ''; });
+  const nommer = (): void => { f.basculerNoms(); prochain = 0; vu = ''; };
+  const plume = bouton('titre-lieu', nommer, h('span', ''), icone('plume'));
   const infos = bouton('infos-famille', () => { if (f.carte) { f.carte = { ...f.carte, details: !f.carte.details }; prochain = 0; corps.scrollTop = 0; } }, iconeRoyaume('savoir'));
   infos.setAttribute('aria-label', 'En savoir plus');
   const fermer = bouton('fermer', () => f.fermer(), icone('croix'));
@@ -26,7 +31,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
   const corps = h('div', 'corps-famille');
   const question = h('div', 'question-carte');
   const pied = h('div', 'pied-famille');
-  const element = h('div', 'carte-famille', h('div', 'tete-crans', h('p', '', titre), infos, fermer), corps, question, pied);
+  const element = h('div', 'carte-famille', h('div', 'tete-crans', h('p', '', titre, plume), infos, fermer), noms.element, corps, question, pied);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let vu = '';
@@ -93,6 +98,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       prochain = maintenant + 500;
       const l = f.lireLaissee();
       infos.hidden = !!l;
+      if (l) { [titre.hidden, plume.hidden] = [false, true]; noms.suivre('', ''); }
       if (l) {
         const dit = JSON.stringify([l.prix, l.jours, l.phrase, l.possible, f.lireQuestion()]);
         if (dit === vu) return;
@@ -116,15 +122,21 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       const veut = auMarche?.bras;
       const pret = auMarche?.emprunt?.famille === v.id ? auMarche.emprunt : null;
       const bras = veut?.etape === 'demande' && veut.famille === v.id ? veut : null;
-      const cle = JSON.stringify([f.lireQuestion(), bras, pret, c?.argent.dette, Math.round(v.bourse), v.nom, v.etape, v.phrase, v.chantier, v.loyer, v.loyerDit, c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable], f.carte!.details && c?.an, f.carte!.details, f.carte!.details && v.membres, session.toits.has(v.maisonId ?? '')]);
+      const nommable = f.nommable(v.id);
+      const leurs = noms.ligne(v.id);
+      const cle = JSON.stringify([nommable, f.noms, leurs?.textContent, f.lireQuestion(), bras, pret, c?.argent.dette, Math.round(v.bourse), v.nom, v.etape, v.phrase, v.chantier, v.loyer, v.loyerDit, c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable], f.carte!.details && c?.an, f.carte!.details, f.carte!.details && v.membres, session.toits.has(v.maisonId ?? '')]);
       if (cle === vu) return;
       vu = cle;
       poserQuestion();
-      titre.textContent = enDemande ? `Famille ${v.nom}` : `Les ${v.nom}`;
+      titre.textContent = plume.firstElementChild!.textContent = enDemande ? `Famille ${v.nom}` : `Les ${v.nom}`;
+      [titre.hidden, plume.hidden] = [nommable, !nommable];
+      plume.setAttribute('aria-label', `Les ${v.nom}. Changer leur nom, ou celui de leur maison`);
+      plume.setAttribute('aria-expanded', String(f.noms));
+      noms.suivre(v.id, v.nom);
       element.setAttribute('aria-label', titre.textContent);
       infos.setAttribute('aria-pressed', String(f.carte!.details));
       peintre.oublier(corps);
-      corps.replaceChildren(...(f.carte!.details ? details(v) : enDemande ? demande(v) : chezEux(v)), h('p', 'mot-famille', insecables(`${pret ? `Ils n’ont presque plus rien. « Nous prêterais-tu ${pret.somme} pièces ? »` : bras ? `Ils ont trop d’ouvrage : ils voudraient ${bras.personne} pendant ${bras.jours} jours, et te donneraient ${bras.prix} pièces.` : v.phrase}${enDemande || v.terre?.startsWith('Terre louée') || v.terre === 'Dans une maison à toi' ? ` ${v.loyerDit}` : ''}`)));
+      corps.replaceChildren(...(f.carte!.details ? details(v) : enDemande ? demande(v) : [...chezEux(v), ...(leurs ? [leurs] : [])]), h('p', 'mot-famille', insecables(`${pret ? `Ils n’ont presque plus rien. « Nous prêterais-tu ${pret.somme} pièces ? »` : bras ? `Ils ont trop d’ouvrage : ils voudraient ${bras.personne} pendant ${bras.jours} jours, et te donneraient ${bras.prix} pièces.` : v.phrase}${enDemande || v.terre?.startsWith('Terre louée') || v.terre === 'Dans une maison à toi' ? ` ${v.loyerDit}` : ''}`)));
       const toit = v.maisonId && !v.chantier && v.etape !== 'emmenage';
       pied.classList.toggle('demande', enDemande || !!c?.demande);
       const donner = (texte: string): HTMLButtonElement => { const b = bouton('principal', () => { f.donnerVivres(); prochain = 0; vu = ''; }, texte); b.disabled = !c!.don.possible; return b; };
@@ -149,7 +161,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
       pied.replaceChildren(...(enDemande
         ? [refus, bouton('principal', () => f.choisirOu(), 'Choisir où')]
         : v.etape === 'repart' ? [] : [
-          ...(c ? [((a) => { a.toggleAttribute('disabled', !c.don.possible); return a; })(action('legumes', 'Donner', () => { f.donnerVivres(); prochain = 0; vu = ''; }))] : []), action('regarder', 'Suivre', () => f.suivre()), ...(toit ? [action('toit', c ? 'Toit' : session.toits.has(v.maisonId!) ? 'Fermer le toit' : 'Ouvrir le toit', () => { session.basculerToitDe(v.maisonId!); prochain = 0; vu = ''; })] : []), action('plume', 'Nommer', () => o.nommer(v.id, v.nom)),
+          ...(c ? [((a) => { a.toggleAttribute('disabled', !c.don.possible); return a; })(action('legumes', 'Donner', () => { f.donnerVivres(); prochain = 0; vu = ''; }))] : []), action('regarder', 'Suivre', () => f.suivre()), ...(toit ? [action('toit', c ? 'Toit' : session.toits.has(v.maisonId!) ? 'Fermer le toit' : 'Ouvrir le toit', () => { session.basculerToitDe(v.maisonId!); prochain = 0; vu = ''; })] : []), ...(nommable ? [action('plume', 'Nommer', nommer)] : []),
         ]));
     },
   };

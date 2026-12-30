@@ -4,6 +4,24 @@ import { avisDuNom, texteDuChamp } from './lieux';
 import { insecables } from './mode';
 import type { Session } from './session';
 
+/** Le clavier du téléphone couvre le bas : la carte où l'on écrit monte, juste ce qu'il faut. Rend de quoi refaire ce calcul. */
+export function auDessusDuClavier(carte: () => HTMLElement | null, ecrit: () => boolean, champs: readonly HTMLElement[]): () => void {
+  const suivre = (): void => {
+    const [v, c] = [window.visualViewport, carte()];
+    if (!v || !c) return;
+    c.style.translate = '';
+    if (!ecrit()) return;
+    const b = c.getBoundingClientRect();
+    const trop = b.bottom + 8 - (v.offsetTop + v.height);
+    if (trop > 0) c.style.translate = `0 ${-Math.min(trop, Math.max(0, b.top - v.offsetTop - 4))}px`;
+  };
+  window.visualViewport?.addEventListener('resize', suivre);
+  for (const x of champs) {
+    x.addEventListener('focus', suivre);
+    x.addEventListener('blur', () => setTimeout(suivre, 60));
+  }
+  return suivre;
+}
 /** « Son nom » et « Garder », et rien d'autre : aucun nom proposé. Le même champ dans le petit menu d'un lieu et dans la carte d'une famille. */
 export interface ChampNom {
   element: HTMLElement;
@@ -30,19 +48,7 @@ export function creerChampNom(s: Session, o: { change(avis: string): void; garde
     if (t.key === 'Enter') { t.preventDefault(); garder(); }
     if (t.key === 'Escape') { t.preventDefault(); o.fermer(); }
   });
-  /** Le clavier du téléphone couvre le bas : le champ monte avec sa carte, juste ce qu'il faut. */
-  const suivreClavier = (): void => {
-    const v = window.visualViewport;
-    const carte = element.parentElement;
-    if (!v || !carte) return;
-    carte.style.translate = '';
-    if (lieu === null || document.activeElement !== champ) return;
-    const trop = carte.getBoundingClientRect().bottom + 8 - (v.offsetTop + v.height);
-    if (trop > 0) carte.style.translate = `0 ${-Math.min(trop, Math.max(0, carte.getBoundingClientRect().top - v.offsetTop - 4))}px`;
-  };
-  window.visualViewport?.addEventListener('resize', suivreClavier);
-  champ.addEventListener('focus', suivreClavier);
-  champ.addEventListener('blur', () => setTimeout(suivreClavier, 60));
+  const suivreClavier = auDessusDuClavier(() => element.parentElement, () => lieu !== null && document.activeElement === champ, [champ]);
   return {
     element,
     montrer(cle, dit) {

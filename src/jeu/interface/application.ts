@@ -51,7 +51,7 @@ import { carte } from './tiroirs/etagere';
 import { type Choix, type SourceMeubler, creerMenuMeubler, creerTiroirMeubler } from './meubler';
 import type { TiroirMeubler } from './meubler/tiroir';
 import { QUART, tournerDe } from './edition';
-import { ameliorer, nommerFamille, niveauDuMarchand, richesseDe } from './lectures';
+import { ameliorer, niveauDuMarchand, richesseDe } from './lectures';
 import { estAccroche } from './outils/mural';
 import { tiroirMeuble } from './tiroirs/meuble';
 import { creerOrdres } from './ordres';
@@ -441,9 +441,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.montrerFile(false);
     voir(ou);
   } });
-  const carteFamille = creerCarteFamille(s, peintre, { nommer(id, nom) {
-    void demander(racine, 'Le nom de cette famille', 'Il se lit sur leur pancarte.', [{ valeur: '', texte: 'Annuler' }, { valeur: 'oui', texte: 'Garder', principal: true }], { saisie: nom, longueur: 20 }).then((v) => { if (v) s.recolte.appliquer(nommerFamille(s.partie.etat, id, v)); });
-  } });
+  const carteFamille = creerCarteFamille(s, peintre);
   const carteRencontre = creerCarteRencontre(s, peintre);
   const questionTerrain = creerQuestionTerrain(s);
   const questionLieu = creerQuestionLieu(s);

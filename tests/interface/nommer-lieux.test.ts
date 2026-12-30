@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
+import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
 import { type Lieux, lieux } from '../../src/jeu/banc/lieux';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -187,4 +188,34 @@ describe('la pancarte elle-même', () => {
     const non = essai((j) => j.s.nommer.repondre(null));
     expect([non.nom('halle2'), non.etat().exterieurs.at(-1)!.texte]).toEqual([undefined, 'Au Bon Foin']);
   });
+});
+
+describe('la carte d’une famille', () => {
+  it('logée sans pancarte : pas de Nommer, « Poser une pancarte » mène à leur maison ; avec : les deux noms', () => {
+    const d = domaine();
+    const attend = quandIlsAttendent(d.e);
+    const { id } = familles(attend).find((f) => f.etape === 'attend')!;
+    const r = S.logerFamille(attend, id, d.vide);
+    if (!r.ok) throw new Error(r.raison);
+    const t = telephone(jusqua(r.etat, (e) => familles(e).some((f) => f.id === id && f.etape === 'installee')));
+    const { s } = t;
+    s.changerOutil('agir');
+    const cle = S.cleMaison(d.vide);
+    s.familles.nommer(id);
+    expect([s.familles.carte?.id, s.familles.nommable(id), s.familles.noms, s.familles.cleMaison(id)]).toEqual([id, false, false, cle]);
+    s.familles.poserPancarte(id);
+    expect([s.familles.carte, s.nommer.enCours, s.nommer.consigne()]).toEqual([null, cle, 'Pancarte en main : touche le sol près de la maison.']);
+    const bords = s.nommer.contours()[0]!;
+    const [x0, x1, y1] = [Math.min(...bords.map((q) => q.x)), Math.max(...bords.map((q) => q.x)), Math.max(...bords.map((q) => q.y))];
+    s.camera.recadrer({ x0: x0 - 2, y0: y1 - 6, x1: x1 + 2, y1: y1 + 4 }, { anime: false });
+    t.toucher((x0 + x1) / 2 + 1.3, y1 + 0.35);
+    expect(s.roulette.edition).toEqual({ cle, depose: true });
+    expect(s.nommer.garder(cle, 'La Boulange')).toBe(true);
+    expect(s.roulette.lieu?.cle).toBe(cle);
+    s.familles.nommer(id);
+    expect([s.familles.nommable(id), s.familles.noms]).toEqual([true, true]);
+    // Changer leur nom ne touche pas à celui de leur maison.
+    expect(s.recolte.appliquer(S.nommerFamille(s.partie.etat, id, 'Durand'))).toBe(true);
+    expect(S.nomDonne(s.partie.etat, cle)).toBe('La Boulange');
+  }, 60000);
 });

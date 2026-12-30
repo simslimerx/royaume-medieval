@@ -1,6 +1,7 @@
+import { auDessusDuClavier } from './champNom';
 import { bouton, h } from './dom';
 import { icone } from './icones';
-import { LETTRES_NOM, lieuDe, nomDonne, nommerFamille, nommerLieu, sorteDuLieu } from './lectures';
+import { LETTRES_NOM, lieuDe, nomDonne, nommerFamille, nommerLieu } from './lectures';
 import { avisDuNom, texteDuChamp } from './lieux';
 import { insecables } from './mode';
 import type { Session } from './session';
@@ -33,12 +34,14 @@ export function creerNomsFamille(s: Session, fait: () => void): NomsFamille {
     return c;
   };
   const [leur, maison] = [saisie('Leur nom', LETTRES_NOM.famille), saisie('Leur maison', LETTRES_NOM.lieu)];
+  maison.placeholder = 'Sans nom';
   const avis = h('p', 'avis-nom');
   avis.setAttribute('role', 'status');
   const garde = bouton('oui-cran garder-nom', () => garder(), 'Garder');
   const element = h('div', 'champ-nom noms-famille', h('label', '', h('span', '', 'Leur nom'), leur), h('label', '', h('span', '', 'Leur maison'), maison), avis, garde);
   element.hidden = true;
   let [ouvert, cle, avant] = ['', '', ''];
+  const clavier = auDessusDuClavier(() => element.parentElement, () => !!ouvert && element.contains(document.activeElement), [leur, maison]);
   const dire = (): void => { avis.textContent = cle && maison.value !== avant ? insecables(avisDuNom(s.partie.etat, cle, maison.value)) : ''; avis.hidden = !avis.textContent; };
   maison.addEventListener('input', dire);
   function garder(): void {
@@ -66,11 +69,11 @@ export function creerNomsFamille(s: Session, fait: () => void): NomsFamille {
       if (la === ouvert) return;
       ouvert = la;
       element.hidden = !la;
+      clavier();
       if (!la) return;
       cle = f.cleMaison(id) ?? '';
       leur.value = nom;
       maison.value = avant = cle ? texteDuChamp(s.partie.etat, cle) : '';
-      maison.placeholder = cle ? `Sans nom : « ${sorteDuLieu(s.partie.etat, cle)} »` : '';
       dire();
       if (window.matchMedia?.('(hover: hover)').matches) requestAnimationFrame(() => leur.focus({ preventScroll: true }));
     },
