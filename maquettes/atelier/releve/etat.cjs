@@ -41,7 +41,7 @@ exports.installer=(p)=>p.evaluate(async([avecChantier,avance,betes])=>{window.be
   e=F.avecSim(e,{outils:{...e.simulation.outils,liste:[O(1,'hache','fer',64),O(2,'marteau','bois',86,1),O(3,'pelle','bois',38),O(5,'pioche','fer',20),O(6,'pioche','bois',55)]}});
   // TROUPEAUX : un enclos de bétail et un de poules, avec quelques soucis
   if(window.betes){try{const enc=(x0,y0,x1,y1)=>{let q=ok(M.creerTraceObjet(e,{type:'cloture_piquets',points:[p(x0,y0),p(x1,y0),p(x1,y1),p(x0,y1),p(x0,y0)]}),'cl');q=ok(M.poserPortail(q,{traceId:q.traces.at(-1).id,ou:p((x0+x1)/2,y0)}),'po');q=F.batiTout(q);e=ok(S.creerEnclos(q,p((x0+x1)/2,(y0+y1)/2)),'en')||q;return F.el(e).enclos.length-1};
-   const a=enc(12,14,34,30),b=enc(1,14,9,21);
+   const a=enc(12,14,22,30),c2=enc(24,14,34,30),b=enc(1,14,9,21);e=F.regler(e,{troupes:[F.troupe('mouton',3,{males:1})]},c2);
    e=F.regler(e,{troupes:[F.troupe('vache',2,{malade:1,petits:[]}),F.troupe('mouton',5,{males:1}),F.troupe('cochon',2,{faim:.8,etat:.5})],attente:{lait:3.4}},a);
    e=F.regler(e,{troupes:[F.troupe('poule',8),F.troupe('oie',2)],attente:{oeufs:5.2}},b);
    const at=e.simulation.attelage;if(at&&at.betes[0])e=F.avecSim(e,{attelage:{...at,betes:[...at.betes,{...at.betes[0],id:'bete-99',espece:'cheval',nom:'Bayard',faim:.75,x:at.betes[0].x+2}]}});

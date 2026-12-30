@@ -92,7 +92,7 @@ function reperer() {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     return;
   }
-  if (c && /(Outils|Bêtes)$/.test(D.ecrans[ici].menu)) return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = (D.ecrans[ici].menu.endsWith('Outils') ? 'outil-' : 'bete-') + i; });
+  if (c && /(Outils|Bêtes|Chasse)$/.test(D.ecrans[ici].menu)) return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-' }[D.ecrans[ici].menu.slice(10, 11)] + i; });
   if (!c || !D.ecrans[ici].menu.endsWith('Aujourd’hui') || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });
   for (const s of $$('section', c)) { const n = NOMS[s.querySelector('h2')?.textContent]; if (!n) continue; s.dataset.l = n; $$('.ligne-r, .stock-r, .case-file, .maintenant-file', s).forEach((l, i) => { l.dataset.l = n + '-' + i; }); }

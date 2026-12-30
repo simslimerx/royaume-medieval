@@ -36,16 +36,20 @@
     },
     "Royaume · Bêtes": {
       "A": "Avant",
-      "B": "B · à faire",
+      "D": "Choisi"
+    },
+    "Royaume · Chasse": {
+      "A": "Avant",
+      "B": "B · tu peux",
       "C": "C · cases",
-      "D": "D · par enclos",
+      "D": "D · par arme",
       "E": "E · liste"
     }
   },
   "ouverture": {
     "ou": "av_betes",
     "menu": "Royaume · Bêtes",
-    "droite": "B"
+    "droite": "D"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B"
@@ -53,7 +57,8 @@
   "prefere": {
     "Royaume · Réserves": "B",
     "Royaume · Biens": "F",
-    "Royaume · Outils": "B"
+    "Royaume · Outils": "B",
+    "Royaume · Bêtes": "D"
   },
   "attente": [
     {
@@ -81,6 +86,15 @@
         "La version B : « À faire » d’abord, les outils usés ou qui manquent, avec Réparer ou Tailler.",
         "« En bon état » : les autres en petites cases, avec leur jauge.",
         "« Pêche et collets », en bas, comme aujourd’hui."
+      ]
+    },
+    {
+      "menu": "Royaume, Biens, Bêtes",
+      "lignes": [
+        "La version D, par enclos, avec la section « À faire » de la version B tout en haut.",
+        "« À faire » : une ligne par souci, avec le nom de l’enclos et le bouton Soigner, Nourrir ou Bâtir.",
+        "Dessous, chaque enclos a sa propre section, avec seulement ses bêtes : « Enclos 1 : 9 bêtes », « Enclos 2 : 3 bêtes », « Basse-cour », « Au piquet ».",
+        "Les mêmes bêtes dans deux enclos restent séparées."
       ]
     }
   ]

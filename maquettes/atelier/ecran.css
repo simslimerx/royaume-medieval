@@ -109,3 +109,11 @@ img.image-res, img[data-m] { object-fit: contain; }
 .betes-m .res-m > .icone, .betes-m .ligne-r > .icone { flex: none; width: 28px; height: 28px; color: var(--encre-douce); } .betes-m .ligne-r.attention > .icone { width: 28px; height: 28px; color: var(--accent); }
 .betes-m .res-m b { font-size: 15px; } .betes-m .res-m.mal { border-color: var(--accent); } .betes-m .res-m.mal > .icone { color: var(--accent); }
 .betes-m .case-outil > .icone { width: 40px; height: 40px; color: var(--encre-douce); } .betes-m .case-outil.mal > .icone { color: var(--accent); }
+
+/* Chasse : les propositions */
+.chasse-m .gibier-m > img { flex: none; width: 32px; height: 32px; border-radius: 6px; } .chasse-m .gibier-m { gap: 5px; } .chasse-m .gibier-m b { font-size: 12.5px; line-height: 1.15; letter-spacing: -.01em; } .chasse-m .gibier-m { min-height: 50px; padding: 4px; } .gibier-m.pas-pret > img, .chasse-m .ligne-r.pas-pret > img { opacity: .5; filter: grayscale(.8); } .gibier-m.pas-pret b { color: var(--encre-douce); }
+.chasse-m .ligne-r > img { flex: none; width: 36px; height: 36px; } .chasse-m .ligne-r > .icone { width: 26px; height: 26px; color: var(--encre-douce); }
+.essentiel-m .regler-m.pas-encore.pas-encore { border: 1px solid var(--trait); background: none; color: var(--encre-douce); opacity: .7; }
+.armes-m { grid-template-columns: repeat(7, 1fr); } .armes-m button.button, .ceinture-m.armes-m button { min-height: 62px; padding: 6px 1px; justify-content: center; } .armes-m .icone { width: 26px; height: 26px; } .armes-m em { font-size: 11px; } .armes-m .absente { opacity: .45; }
+.arme-groupe { padding-bottom: 8px !important; } .arme-groupe .grille-m { margin-top: 2px; } .chasse-m > section + section > .arme-groupe { margin-top: 8px; } .arme-groupe.noble-m { background: color-mix(in srgb, var(--fond) 55%, var(--carte)); }
+@media (max-width: 420px) { .arme-groupe .gibier-m > img { width: 26px !important; height: 26px !important; } }

@@ -581,14 +581,15 @@ window.VARIANTES['Royaume · Bêtes'] = {
     });
     page.append(g); c.replaceChildren(page);
   },
-  /** Par lieu : chaque enclos avec ses bêtes, et ses soucis dits une seule fois. */
+  /** Choisie : « À faire » tout en haut, avec le nom du lieu ; puis chaque enclos à part, avec ses bêtes à lui. */
   D(jeu, o) {
     const A = lireBetes(jeu, o); if (!A) return;
     const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>');
-    for (const e of [...new Set(betes.map((b) => b.enclos))]) {
-      const l = betes.filter((b) => b.enclos === e), s = soucis.filter((x) => x.enclos === e && x.bouton === 'Bâtir'), n = l.reduce((a, b) => a + b.n, 0);
-      page.append(sectionM(!e ? 'Au piquet' : `${VOLAILLE.test(l[0].sorte) ? 'Basse-cour' : 'Enclos'} : ${n} bêtes`, [...s.map(ligneSouci), ...l.map((x) => { const q = soucis.find((y) => y.ids[0] === x.id && y.bouton !== 'Bâtir'); return ligneBete(x, q && boutonB(q)); })], s.length || l.some((x) => x.mal)));
-    }
+    const lieux = [...new Set(betes.map((b) => b.enclos))].map((e) => { const l = betes.filter((b) => b.enclos === e); return { e, l, sorte: !e ? 'Au piquet' : l.every((b) => VOLAILLE.test(b.sorte)) ? 'Basse-cour' : 'Enclos' }; });
+    // Un numéro seulement quand il y en a plusieurs de la même sorte.
+    for (const x of lieux) { const pareils = lieux.filter((y) => y.sorte === x.sorte); x.nom = pareils.length > 1 ? `${x.sorte} ${pareils.indexOf(x) + 1}` : x.sorte; }
+    if (soucis.length) page.append(sectionM(`À faire (${soucis.length})`, soucis.map((s) => { const l = ligneSouci(s), ou = lieux.find((x) => x.e === s.enclos).nom; l.querySelector('.doux').textContent = `${ou} : ${s.suite.charAt(0).toLowerCase()}${s.suite.slice(1)}`; return l; }), true));
+    for (const { e, l, nom } of lieux) page.append(sectionM(e ? `${nom} : ${l.reduce((a, b) => a + b.n, 0)} bêtes` : nom, l.map((x) => ligneBete(x))));
     c.replaceChildren(page);
   },
   /** La liste d'aujourd'hui, serrée, ce qui va mal en premier. */
@@ -597,5 +598,72 @@ window.VARIANTES['Royaume · Bêtes'] = {
     const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>');
     const s = sectionM('', [...betes].sort((a, b) => b.mal - a.mal || !!b.place - !!a.place).map((x) => { const q = soucis.find((y) => y.ids.includes(x.id)), l = ligneBete(x, q && boutonB(q)); if (q && !x.mal) { l.classList.add('attention'); l.querySelector('.doux').textContent = q.bouton === 'Bâtir' && VOLAILLE.test(x.sorte) ? 'Dorment dehors' : 'Sans étable'; } return l; }));
     s.firstChild.remove(); page.append(s); c.replaceChildren(page);
+  },
+};
+
+// ───────── Chasse
+/** Lit la page « Chasse » : l'équipement, ce qui aide, et chaque gibier avec l'arme qu'il demande et où il est. */
+function lireChasseM(jeu, o) {
+  const c = jeu.querySelector('.contenu'), sec = (n) => [...c.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === n), ls = (n) => [...(sec(n)?.querySelectorAll('.ligne-r') || [])];
+  if (!sec('Ton équipement')) return null;
+  const court = (t) => t.replace(/^Pour faire .*?, il manque /, 'Il manque ').replace(/^(Il faut un \S+) pour faire.*$/, '$1').replace(/\.$/, '');
+  const equip = ls('Ton équipement').map((l) => { const b = l.querySelector('.plat-r'), pret = !!l.querySelector('.jauge-r'); return { l, id: l.dataset.l, nom: propre(l.querySelector('b')), pret, dit: court(propre(l.querySelector('p span'))), part: pret ? parseFloat(l.querySelector('.jauge-r i').style.width) : 0, b, i: l.querySelector('.icone') }; });
+  const gibier = (l, noble) => { const dit = propre(l.querySelector('p span')), et = propre(l.querySelector('.etat-gibier')), m = /à (\d+) m/.exec(et), faut = /^Il te faut : (.+)$/.exec(dit); return { l, id: l.dataset.l, nom: propre(l.querySelector('b')), img: l.querySelector('img'), pret: !faut && !noble, arme: (faut ? faut[1] : dit), loin: m ? +m[1] : null, ou: m ? `à ${m[1]} m` : /automne/.test(et) ? 'plus tard' : 'aucun en vue', noble, va: o.D.depart.accueil }; };
+  const tous = ls('Permis à tous').map((l) => gibier(l, false)), nobles = ls('Avec un titre').map((l) => gibier(l, true));
+  const aide = ls('Ce qui aide'); for (const l of aide) { const s = l.querySelector('p span'); s.textContent = court(propre(s)).replace(/^Aucun\. En Agir, tiens le doigt sur l’herbe.*/, 'Aucun. En Agir, tiens le doigt sur l’herbe'); }
+  return { c, equip, tous, nobles, aide };
+}
+const caseGibier = (g, sous) => { const b = faire(`<button type="button" class="res-m gibier-m${g.pret ? '' : ' pas-pret'}"><span><b></b><em></em></span></button>`); if (g.img) b.prepend(g.img); b.querySelector('b').textContent = g.nom; b.querySelector('em').textContent = sous || g.ou; b.dataset.va = g.va; b.setAttribute('aria-label', `${g.nom}, ${g.ou}. ${g.pret ? 'Avec' : 'Il te faut'} : ${g.arme}. Voir sur la carte`); lier(b, g.id); return b; };
+const grilleG = (titre, l, sous) => { const s = faire('<section><h2></h2><div class="grille-m"></div></section>'); s.firstChild.textContent = titre; s.lastChild.append(...l.map((g) => caseGibier(g, sous?.(g)))); return s; };
+const ligneArme = (e) => { const l = faire(`<div class="ligne-r"><div class="texte-r"><p><b></b><span class="doux"></span></p>${e.pret ? `<span class="jauge-r"><i style="width:${e.part}%"></i></span>` : ''}</div></div>`); l.prepend(e.i.cloneNode(true)); l.querySelector('b').textContent = e.nom; l.querySelector('.doux').textContent = e.pret ? 'Prêt' : e.dit; lier(l, e.id); if (!e.pret) { const b = faire('<button type="button" class="regler-m">Faire</button>'); b.dataset.rester = `${e.dit} : tu ne peux pas encore le faire.`; b.classList.add('pas-encore'); l.append(b); } return l; };
+const armeDe = (equip, nom) => equip.find((e) => e.nom === nom || e.nom.split(' ').slice(0, nom.split(' ').length).join(' ') === nom);
+const parDistance = (a, b) => (a.loin ?? 9e9) - (b.loin ?? 9e9);
+/** Ce qui sert moins souvent, replié en bas. */
+const resteChasse = (A, avecArmes) => { const s = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), n = A.equip.filter((e) => e.pret).length, z = s.lastChild; if (avecArmes) z.append(pli('armes', 'Ton équipement', `${n} sur ${A.equip.length}`, A.equip.map(ligneArme), ['armes'])); const g = faire('<div class="grille-m"></div>'); g.append(...A.nobles.map((x) => caseGibier(x, x.arme.split(',')[0]))); z.append(pli('aide', 'Chien et collets', '', A.aide, ['aide']), pli('nobles', 'Gros gibier', 'dès Écuyer, niveau 21', [g], ['nobles'])); return s; };
+const pageChasse = () => faire('<div class="essentiel-m outils-m chasse-m"></div>');
+window.VARIANTES['Royaume · Chasse'] = {
+  /** Ce que tu peux chasser maintenant, le plus près d'abord ; puis ce qu'il te manque, arme par arme. */
+  B(jeu, o) {
+    const A = lireChasseM(jeu, o); if (!A) return;
+    const { c, equip, tous } = A, page = pageChasse(), oui = tous.filter((g) => g.pret).sort(parDistance), non = tous.filter((g) => !g.pret);
+    page.append(oui.length ? grilleG(`Tu peux chasser (${oui.length})`, oui) : faire('<p class="rien-m">Tu n’as pas encore d’arme : fais-en une.</p>'));
+    const armes = [...new Set(non.map((g) => g.arme))].map((nom) => {
+      const e = armeDe(equip, nom), l = non.filter((g) => g.arme === nom), x = faire('<div class="ligne-r attention-douce"><p><b></b><span class="doux"></span></p></div>');
+      if (e) x.prepend(e.i.cloneNode(true)); else x.prepend(faire(trace(TETES.sabot)));
+      x.querySelector('b').textContent = `${e ? e.nom : nom} : ${enListe(l.map((g) => g.nom.toLowerCase()))}`; x.querySelector('.doux').textContent = e ? e.dit : 'Quatre bûches et trois heures'; lier(x, ...l.map((g) => g.id), e?.id || '');
+      if (e) { const b = faire('<button type="button" class="regler-m pas-encore">Faire</button>'); b.dataset.rester = `${e.dit} : tu ne peux pas encore le faire.`; x.append(b); } return x;
+    });
+    if (armes.length) page.append(sectionM('Il te manque', armes));
+    page.append(resteChasse(A, true)); c.replaceChildren(page);
+  },
+  /** Tout le gibier en cases ; la rangée du haut montre tes armes. */
+  C(jeu, o) {
+    const A = lireChasseM(jeu, o); if (!A) return;
+    const { c, equip, tous } = A, page = pageChasse(), r = faire('<div class="ceinture-m armes-m"></div>');
+    const dessous = equip.map((e, i) => { const b = faire(`<button type="button" class="${e.pret ? '' : 'absente'}" data-pli="a-${i}" data-seul aria-expanded="false"><em></em></button>`); b.prepend(e.i.cloneNode(true)); b.querySelector('em').textContent = e.nom.replace(/ (à oiseaux|de chasse|de fer|ferré)$/, ''); lier(b, e.id); r.append(b); const p = faire(`<div class="dedans-m cadre-r" id="pli-a-${i}" hidden></div>`); p.append(ligneArme(e)); return p; });
+    page.append(r, ...dessous, grilleG('Gibier', [...tous].sort((a, b) => b.pret - a.pret || parDistance(a, b)), (g) => (g.pret ? g.ou : `il faut : ${g.arme.toLowerCase()}`)), resteChasse(A, false)); c.replaceChildren(page);
+  },
+  /** Par arme : chaque arme avec le gibier qu'elle permet. */
+  D(jeu, o) {
+    const A = lireChasseM(jeu, o); if (!A) return;
+    const { c, equip, tous, nobles, aide } = A, page = pageChasse(), groupes = new Map();
+    for (const g of [...tous, ...nobles]) { const k = g.arme.split(',')[0]; groupes.set(k, [...(groupes.get(k) || []), g]); }
+    const noms = [...groupes.keys()].sort((a, b) => groupes.get(a)[0].noble - groupes.get(b)[0].noble || groupes.get(b)[0].pret - groupes.get(a)[0].pret);
+    for (const k of noms) {
+      const e = armeDe(equip, k), l = groupes.get(k), noble = l[0].noble, s = faire('<section><div class="cadre-r arme-groupe"></div></section>'), z = s.lastChild;
+      const tete = e ? ligneArme(e) : faire(`<div class="ligne-r">${trace(TETES.sabot)}<p><b></b><span class="doux"></span></p></div>`);
+      if (!e) { tete.querySelector('b').textContent = k; tete.querySelector('.doux').textContent = k === 'Affût' ? 'Quatre bûches et trois heures' : 'Un forgeron, et le niveau 17'; }
+      if (noble) { tete.querySelector('.doux').textContent += '. Pour les nobles, dès Écuyer'; z.classList.add('noble-m'); }
+      const g = faire('<div class="grille-m"></div>'); g.append(...l.sort(parDistance).map((x) => caseGibier(x))); z.append(tete, g); page.append(s);
+    }
+    const reste = equip.filter((e) => !noms.some((k) => armeDe(equip, k) === e)).map(ligneArme);
+    page.append(sectionM('Ce qui aide', [...reste, ...aide])); c.replaceChildren(page);
+  },
+  /** La même page qu'aujourd'hui, serrée : le gibier d'abord, l'équipement ensuite. */
+  E(jeu, o) {
+    const A = lireChasseM(jeu, o); if (!A) return;
+    const { c, equip, tous, nobles, aide } = A, page = pageChasse();
+    const ligne = (g) => { const l = faire('<div class="ligne-r"><p><b></b><span class="doux"></span></p></div>'); l.prepend(g.img); l.querySelector('b').textContent = `${g.nom}, ${g.ou}`; l.querySelector('.doux').textContent = g.pret ? g.arme : `Il te faut : ${g.arme}`; if (!g.pret) l.classList.add('pas-pret'); const b = g.l.querySelector('.plat-r'); if (b) { b.classList.add('regler-m', 'discret'); l.append(b); } lier(l, g.id); return l; };
+    page.append(sectionM('Permis à tous', [...tous].sort((a, b) => b.pret - a.pret || parDistance(a, b)).map(ligne)), sectionM('Ton équipement', equip.map(ligneArme)), sectionM('Ce qui aide', aide), sectionM('Dès Écuyer, niveau 21', nobles.map(ligne))); c.replaceChildren(page);
   },
 };
