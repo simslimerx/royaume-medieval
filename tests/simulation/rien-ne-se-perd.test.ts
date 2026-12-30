@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
-import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { avecSim } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
-import { type Alea, creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
 import { OUTILS } from '../../src/simulation/donnees/chantiers';
 import { QUALITES } from '../../src/simulation/donnees/outils';
@@ -14,7 +12,7 @@ import { avec, brancher, designerProche, ok, pret } from './joueur';
 import { galerie, jusqua as jusquaMine, mine, miner, profonde } from './mine-outils';
 import { verifierComptes } from './verifier';
 
-/** Rien ne disparaît quand on pose, prend ou range : un tas, une réserve ou une personne lus trop tôt ne sont jamais réécrits par-dessus. */
+/** Rien ne disparaît quand on pose, prend ou range : un tas, une réserve ou une personne lus trop tôt ne sont jamais réécrits par-dessus. Les parties au hasard sont dans `conservation.test.ts`. */
 brancher();
 type Contenu = Partial<Record<IdRessource, number>>;
 const moi = (e: EtatJeu): S.Personne => e.simulation!.personnes[0]!;
@@ -93,44 +91,4 @@ describe('le même défaut, ailleurs', () => {
     expect(e.simulation!.bilan.use.outils).toBe(1);
     expect(toutCompter(e).outils ?? 0).toBe(0);
   }, 60_000);
-});
-
-describe('au hasard : chevalets, entrepôts, rangement et production automatiques', () => {
-  const D = domaine();
-  const p = (x: number, y: number): P => ({ x: D.o.x + x, y: D.o.y + y });
-  const VRAC: readonly IdRessource[] = ['pain', 'planches', 'ble', 'laine', 'paille', 'pierre', 'legumes', 'farine'];
-  function domaineAuHasard(a: Alea): EtatJeu {
-    let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: a.entier(20, 200), heure: 7, vitesse: 1 } }));
-    for (let i = 0, n = a.entier(1, 2); i < n; i++) e = ok(M.poserExterieur(e, { type: 'chevalet_sciage', point: p(22 + i * 8, 20 + a.entier(0, 3)), angle: 0 })).etat;
-    e = donner(batiTout(e), 'outils', 6, p(10, 13));
-    (['menuisier', 'transporteur', 'boulanger'] as const).slice(0, a.entier(1, 3)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
-    e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
-    e = epandre(e, 'bois', a.entier(20, 60), p(16 + a.entier(0, 6), 16), 24);
-    for (const r of VRAC) if (a.chance(0.7)) e = epandre(e, r, a.entier(3, 25), p(14 + a.entier(0, 14), 15 + a.entier(0, 8)), 24);
-    for (const [r, max] of [['planches', 30], ['bois', 20], ['paille', 15]] as const) if (r === 'planches' || a.chance(0.5)) e = ok(S.reglerEntrepot(e, `maison/${D.halle}`, r, a.entier(4, max))).etat;
-    return e;
-  }
-  /** Ce que ferait un joueur qui change d'avis : scier, porter ceci là, tout oublier. */
-  function ordre(e: EtatJeu, a: Alea): EtatJeu {
-    const qui = a.choix(e.simulation!.personnes.filter((q) => q.statut !== 'libre')).id;
-    const tas = e.simulation!.stocks.filter((s) => s.genre === 'sol' && Object.keys(s.contenu).length);
-    const quoi = a.entier(0, 5);
-    if (quoi === 0) { const r = S.annulerOrdres(e, qui); return r.ok ? r.etat : e; }
-    const porter = quoi <= 2 && tas.length ? a.choix(tas) : null;
-    const r = porter
-      ? S.ordonner(e, qui, { genre: 'porter', ressource: a.choix(Object.keys(porter.contenu)) as IdRessource, de: porter.id }, { file: a.chance(0.5) })
-      : S.ordonner(e, qui, { genre: 'scier', quantite: a.choix([3, 6, 12]) }, { file: a.chance(0.5) });
-    return r.ok ? r.etat : e;
-  }
-  it.each(Array.from({ length: 24 }, (_, i) => i + 1))('trente jours, tout est compté chaque jour (graine %i)', (graine) => {
-    const a = creerAlea(graine);
-    let e = domaineAuHasard(a);
-    verifierComptes(e, `graine ${graine}, au départ`);
-    for (let jour = 1; jour <= 30; jour++) {
-      for (let k = 0; k < 4; k++) e = S.avancer(ordre(e, a), a.entre(0.3, 5));
-      e = S.avancer(e, 6);
-      verifierComptes(e, `graine ${graine}, jour ${jour}`);
-    }
-    expect(e.simulation!.bilan.fabrique.planches ?? 0).toBeGreaterThan(0);
-  }, 240_000);
 });

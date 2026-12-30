@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import type { IdRessource } from '../../src/donnees/ressources';
+import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { equiper, legroupe, paysDeChasse, poserLeJoueur } from '../../src/jeu/banc/chasse';
+import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { type P, auJour, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
+import { unVillage } from '../../src/jeu/banc/village';
+import * as M from '../../src/modele';
+import { type Alea, creerAlea } from '../../src/rendu/alea';
+import * as S from '../../src/simulation';
+import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
+import { fermer, ouvrir } from '../../src/simulation/monde';
+import { poserASol } from '../../src/simulation/stocks';
+import { tirerCote, tracerPiece } from '../modele/outils';
+import { brancher, ok } from './joueur';
+import { mine, miner, profonde } from './mine-outils';
+
+/**
+ * ESSAI PERMANENT (décision du créateur) : dans des parties au hasard, à graine fixe, le compte de CHAQUE ressource du monde est chaque jour celui de la veille,
+ * à ce que les règles produisent, consomment, vendent, achètent ou laissent s'abîmer près. Un nouveau morceau du jeu qui porte, range ou transforme quelque
+ * chose a sa place dans un de ces scénarios. GitHub laisse trente secondes à chaque essai : ajouter une graine plutôt que des jours.
+ */
+brancher();
+type Compte = Record<string, number>;
+const ajouter = (n: Compte, c: object, signe = 1): void => { for (const [r, q] of Object.entries(c) as [string, number][]) n[r] = (n[r] ?? 0) + signe * q; };
+/** Ce que le monde a de trop (ou de moins) par rapport à ce que le livre des comptes dit. Cela ne doit jamais bouger. */
+function ecarts(e: EtatJeu): Compte {
+  const s = e.simulation!;
+  const n: Compte = {};
+  for (const x of s.stocks) ajouter(n, x.contenu);
+  for (const p of s.personnes) ajouter(n, p.porte);
+  for (const c of s.chantiers) ajouter(n, c.apporte);
+  for (const f of s.fours?.fournees ?? []) ajouter(n, f.apporte);
+  for (const p of s.parcelles) ajouter(n, { graines_plants: p.graines });
+  for (const sorti of [s.bilan.mange, s.bilan.brule, s.bilan.utilise, s.bilan.use, s.bilan.perdu, s.bilan.vendu]) ajouter(n, sorti);
+  for (const entre of [s.bilan.depart, s.bilan.recolte, s.bilan.fabrique, s.bilan.rendu, s.bilan.achete]) ajouter(n, entre, -1);
+  return n;
+}
+function comparer(avant: Compte, e: EtatJeu, ou: string): Compte {
+  const la = ecarts(e);
+  const fautes = [...new Set([...Object.keys(avant), ...Object.keys(la)])].map((r) => [r, (la[r] ?? 0) - (avant[r] ?? 0)] as const).filter(([, d]) => Math.abs(d) > 1e-5);
+  if (fautes.length) throw new Error(`${ou} : ${fautes.map(([r, d]) => `${r} ${d > 0 ? `+${d.toFixed(3)} apparu de rien` : `${d.toFixed(3)} disparu`}`).join(' ; ')}`);
+  const s = e.simulation!;
+  for (const c of [...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), ...s.chantiers.map((x) => x.apporte)]) for (const [r, q] of Object.entries(c)) if (q < 0) throw new Error(`${ou} : ${r} négatif (${q})`);
+  return la;
+}
+/** Quatre gestes du joueur par jour, et les comptes chaque soir. */
+function jouer(e: EtatJeu, a: Alea, nom: string, graine: number, jours: number, geste: (e: EtatJeu, a: Alea, jour: number) => EtatJeu): EtatJeu {
+  let compte = ecarts(e);
+  for (let jour = 1; jour <= jours; jour++) {
+    for (let k = 0; k < 4; k++) e = S.avancer(geste(e, a, jour), a.entre(2, 9));
+    compte = comparer(compte, e, `${nom}, graine ${graine}, jour ${jour}`);
+  }
+  return e;
+}
+const tenter = (e: EtatJeu, r: { ok: boolean }): EtatJeu => (r.ok ? (r as unknown as { etat: EtatJeu }).etat : e);
+const bilan = (e: EtatJeu, quoi: 'recolte' | 'fabrique' | 'utilise' | 'mange' | 'rendu', r: IdRessource): number => e.simulation!.bilan[quoi][r] ?? 0;
+
+const D = domaine();
+const HALLE = `maison/${D.halle}`;
+const p = (x: number, y: number): P => ({ x: D.o.x + x, y: D.o.y + y });
+const rect = (x: number, y: number, l: number, h: number): P[] => Array.from({ length: l * h }, (_, i) => p(x + (i % l), y + Math.floor(i / l)));
+/** Le domaine vidé, un jour au hasard, avec ces gens logés pour de bon. */
+const base = (jour: number): EtatJeu => sansSouci(vider(auJour(D.e, jour, 7)));
+const loger = (e: EtatJeu): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
+/** Un joueur qui change d'avis : porter ceci, scier, tout oublier. */
+function ordre(e: EtatJeu, a: Alea): EtatJeu {
+  const qui = a.choix(e.simulation!.personnes.filter((q) => q.statut === 'joueur' || q.statut === 'solde')).id;
+  const tas = e.simulation!.stocks.filter((s) => s.genre !== 'foyer' && Object.keys(s.contenu).length);
+  const quoi = a.entier(0, 5);
+  if (quoi === 0) return tenter(e, S.annulerOrdres(e, qui));
+  if (quoi <= 2 && tas.length) { const s = a.choix(tas); return tenter(e, S.ordonner(e, qui, { genre: 'porter', ressource: a.choix(Object.keys(s.contenu)) as IdRessource, de: s.id }, { file: a.chance(0.5) })); }
+  return tenter(e, S.ordonner(e, qui, { genre: 'scier', quantite: a.choix([3, 6, 12]) }, { file: a.chance(0.5) }));
+}
+/** Il se charge de quelque chose, et on l'envoie scier avant qu'il l'ait rangé : c'est ainsi que le chevalet effaçait des charges. */
+function changerDAvis(e: EtatJeu, a: Alea): EtatJeu {
+  const qui = a.choix(e.simulation!.personnes.filter((q) => q.statut === 'joueur' || q.statut === 'solde')).id;
+  const tas = e.simulation!.stocks.filter((s) => s.genre !== 'foyer' && Object.keys(s.contenu).some((r) => r !== 'bois'));
+  if (!tas.length) return e;
+  const s = a.choix(tas);
+  e = tenter(e, S.ordonner(e, qui, { genre: 'porter', ressource: a.choix(Object.keys(s.contenu).filter((r) => r !== 'bois')) as IdRessource, de: s.id }, { file: false }));
+  const charge = (): boolean => Object.keys(e.simulation!.personnes.find((q) => q.id === qui)?.porte ?? {}).some((r) => r !== 'bois');
+  for (let i = 0; i < 40 && !charge(); i++) e = S.avancer(e, 1 / 30);
+  return tenter(e, S.ordonner(e, qui, { genre: 'scier', quantite: 3 }, { file: false }));
+}
+
+describe('rien ne se crée ni ne disparaît, jour après jour', () => {
+  const VRAC: readonly IdRessource[] = ['pain', 'planches', 'ble', 'laine', 'paille', 'pierre', 'legumes', 'farine'];
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('chevalets, entrepôts, aire à cases, ateliers : tout se range et se fabrique seul (graine %i)', (graine) => {
+    const a = creerAlea(graine);
+    let e = base(a.entier(20, 200));
+    for (let i = 0, n = a.entier(1, 2); i < n; i++) e = ok(M.poserExterieur(e, { type: 'chevalet_sciage', point: p(22 + i * 8, 20 + a.entier(0, 3)), angle: 0 })).etat;
+    e = ok(M.poserExterieur(e, { type: 'aire_depot', point: p(36, 12) })).etat;
+    const aire = e.exterieurs.at(-1)!.id;
+    e = ok(M.poserExterieur(e, { type: 'four_banal', point: p(44, 22) })).etat;
+    for (const [i, type] of (['meule_bras', 'huche_pain'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 })).etat;
+    e = donner(batiTout(e), 'outils', 6, p(10, 13));
+    (['menuisier', 'transporteur', 'boulanger', 'meunier'] as const).slice(0, a.entier(1, 4)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = epandre(loger(e), 'bois', a.entier(30, 70), p(16 + a.entier(0, 6), 16), 24);
+    for (const r of VRAC) if (a.chance(0.7)) e = epandre(e, r, a.entier(3, 25), p(14 + a.entier(0, 14), 15 + a.entier(0, 8)), 24);
+    for (const [r, max] of [['planches', 30], ['bois', 20], ['pain', 20], ['farine', 6], ['paille', 15]] as const) if (r === 'planches' || a.chance(0.5)) e = tenter(e, S.reglerEntrepot(e, HALLE, r, a.entier(4, max)));
+    e = jouer(e, a, 'entrepôts', graine, 14, (x, h) => (h.chance(0.25) ? tenter(x, S.reglerCase(x, aire, h.entier(0, 9), h.chance(0.3) ? null : h.choix(RESSOURCES_DE_CASE))) : h.chance(0.4) ? changerDAvis(x, h) : ordre(x, h)));
+    expect(bilan(e, 'fabrique', 'planches')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3, 4])('champs coupés et réunis, maison bâtie puis agrandie, chantier annulé (graine %i)', (graine) => {
+    const a = creerAlea(100 + graine);
+    let e = donner(base(a.entier(1, 5)), 'outils', 6, p(30, 40));
+    (['paysan', 'charpentier', 'transporteur'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = loger(e);
+    for (const [i, [r, q]] of ([['bois', 200], ['planches', 60], ['pierre', 60], ['paille', 120], ['graines_plants', 60]] as const).entries()) e = epandre(e, r, q, p(40, 2 + i * 3), 40);
+    e = ok(S.creerChamp(e, [...rect(18, 24, 6, 5), ...rect(26, 24, 6, 5)], a.choix(['pois', 'ble', 'legumes'] as const))).etat;
+    // Là où il y a la place de l'agrandir de deux mètres de chaque côté.
+    const place = [18, 22, 26, 30, 34, 38].flatMap((x) => [32, 14, 36].map((y) => p(x, y))).find((o) => tracerPiece(e, { x: o.x - 2, y: o.y - 2 }, { x: o.x + 6, y: o.y + 6 }).ok)!;
+    e = ok(tracerPiece(e, place, { x: place.x + 4, y: place.y + 4 })).etat;
+    const maison = e.maisons.at(-1)!.id;
+    let agrandie = false;
+    const sol = (cases: P[]): P[] => cases.flatMap((c) => [0, 1, 2, 3].map((i) => ({ x: 2 * c.x + (i % 2), y: 2 * c.y + (i >> 1) })));
+    e = jouer(e, a, 'champs et maison', graine, 16, (x, h, jour) => {
+      const champs = x.simulation!.parcelles;
+      const debout = !x.simulation!.chantiers.some((c) => c.id === maison);
+      if (!agrandie && (debout || jour > 9)) { const h0 = x.maisons.find((m) => m.id === maison)!; const r = tirerCote(x, maison, h0.pieces[0]!.id, h.entier(0, 3), 2); agrandie = r.ok; return tenter(x, r); }
+      switch (h.entier(0, 6)) {
+        case 0: return tenter(x, S.creerChamp(x, rect(24, 24, 2, 5), champs[0]?.culture ?? 'pois'));
+        case 1: return tenter(x, M.peindreSol(x, sol(rect(h.entier(19, 29), 24, 1, 5)), 'gravier'));
+        case 2: return tenter(x, M.gommerSol(x, sol(rect(18, 24, 14, 5))));
+        case 3: return champs.length > 1 && h.chance(0.3) ? tenter(x, S.supprimerChamp(x, h.choix(champs).id)) : x;
+        case 4: { const r = M.poserExterieur(x, { type: h.choix(['bucher', 'hutte_branches', 'chevalet_sciage']), point: p(h.entier(34, 48), h.entier(26, 38)) }); return tenter(x, r); }
+        case 5: { const neufs = x.exterieurs.filter((o) => x.simulation!.chantiers.some((c) => c.id === o.id)); return neufs.length ? tenter(x, M.supprimerExterieur(x, h.choix(neufs).id)) : x; }
+        default: return ordre(x, h);
+      }
+    });
+    expect(agrandie).toBe(true);
+    expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2])('la moisson, sur des champs mûrs de plusieurs semences (graine %i)', (graine) => {
+    const a = creerAlea(200 + graine);
+    let e = donner(base(16), 'outils', 6, p(30, 36));
+    (['paysan', 'transporteur'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    for (const [i, c] of (['ble', 'legumes', 'pois'] as const).entries()) e = ok(S.creerChamp(loger(e), rect(18 + i * 9, 24, 7, 6), c)).etat;
+    e = avecSim(e, { parcelles: e.simulation!.parcelles.map((x) => ({ ...x, phase: 'mure' as const, croissance: 1, soin: 1 })) });
+    e = jouer(e, a, 'moisson', graine, 10, ordre);
+    expect(bilan(e, 'recolte', 'ble') + bilan(e, 'recolte', 'legumes')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2])('la chasse, à plusieurs (graine %i)', (graine) => {
+    const a = creerAlea(300 + graine);
+    let { e } = paysDeChasse({ gens: 2 });
+    e = equiper(e, 'arc_long', 'arc', 'pointes', 'filet', 'epieu', 'fronde');
+    e = jouer(e, a, 'chasse', graine, 8, (x, h) => {
+      const gibier = h.choix(['lapin', 'lievre', 'perdrix', 'chevreuil', 'biche'] as const);
+      const g = legroupe(x, gibier);
+      return g ? tenter(x, S.ordonner(poserLeJoueur(x, g), S.ID_JOUEUR, { genre: 'chasser', groupe: g.id, moyen: h.choix(Object.keys(FICHES_GIBIER[gibier].moyens)) as S.Moyen, gens: h.entier(1, 3) })) : x;
+    });
+    expect(bilan(e, 'recolte', 'viande')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3, 4])('la mine creusée, puis effondrée sur ses tas, puis rouverte (graine %i)', (graine) => {
+    const a = creerAlea(400 + graine);
+    const l = profonde(-2);
+    const m = ouvrir(miner(l.e, { filons: mine(l.e).filons!.map((f) => ({ ...f, reste: 0 })) }));
+    // Au fond, puis au seuil : ce qui sort rejoint ce qui y était déjà.
+    for (const [k, etage] of [[a.entier(7, 8), -2], [a.entier(4, 5), undefined], [1, undefined]] as const) for (const r of ['minerai_fer', 'charbon', 'pierre'] as const) if (etage || r !== 'pierre') {
+      const c = l.case_(k);
+      const q = a.entier(1, 6);
+      m.sim.bilan = { ...m.sim.bilan, recolte: { ...m.sim.bilan.recolte, [r]: (m.sim.bilan.recolte[r] ?? 0) + q } };
+      poserASol(m, r, q, c.x + 0.5, c.y + 0.5, etage);
+    }
+    let e = ok(S.reglerImportance(fermer(m), 'ranger', 0)).etat;
+    let [demandee, tombee] = [false, false];
+    e = jouer(e, a, 'mine', graine, 7, (x, _h, jour) => {
+      if (!demandee) { demandee = true; return ok(S.faireEffondrer(x, l.case_(1))).etat; }
+      if (!tombee && !mine(x).effondrement) { tombee = true; return tenter(x, S.creuser(ok(S.reglerImportance(x, 'ranger', 2)).etat, 'galerie', [1, 2, 3].map((k) => l.case_(k)))); }
+      return jour > 3 ? ordre(x, a) : x;
+    });
+    expect(tombee).toBe(true);
+    expect(bilan(e, 'rendu', 'bois')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2])('un village autour : on y achète, on y vend, on y travaille (graine %i)', (graine) => {
+    const a = creerAlea(500 + graine);
+    let e = avecSim(donner(unVillage(3), 'bois', 40, p(30, 30)), { pieces: 400 });
+    e = jouer(e, a, 'village', graine, 8, (x, h) => {
+      const f = h.choix(x.simulation!.familles!.familles.filter((q) => q.compte));
+      return h.chance(0.4) ? tenter(x, S.acheterAuVillage(x, f.id, h.choix(['ble', 'legumes', 'pain'] as const), h.entier(1, 5))) : ordre(x, h);
+    });
+    expect(Object.values(e.simulation!.bilan.achete).reduce((n, q) => n + q!, 0)).toBeGreaterThan(0);
+  });
+});
