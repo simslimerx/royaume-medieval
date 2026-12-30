@@ -49,12 +49,24 @@ export function suivreMode(change: (m: ModeDeJeu) => void, signal?: AbortSignal)
     document.documentElement.classList.toggle('mode-doigt', m === 'doigt');
     document.documentElement.classList.toggle('mode-clavier', m === 'clavier');
   };
-  const d = new DetecteurMode(modeProbable((r) => matchMedia(r).matches), (m) => {
-    habiller(m);
-    change(m);
-  });
+  // Le premier toucher d'un ordinateur tactile : la page ne change d'habit qu'une fois le doigt levé et son clic parti. Sinon la barre
+  // rétrécirait sous le doigt, et il toucherait à côté.
+  let attente: ReturnType<typeof setTimeout> | undefined;
+  const appliquer = (): void => {
+    clearTimeout(attente);
+    attente = undefined;
+    if (courant === d.mode) return;
+    habiller(d.mode);
+    change(d.mode);
+  };
+  const bientot = (delai: number) => (): void => { if (courant !== d.mode) { clearTimeout(attente); attente = setTimeout(appliquer, delai); } };
+  const d = new DetecteurMode(modeProbable((r) => matchMedia(r).matches), (m) => { if (m === 'clavier') appliquer(); });
   habiller(d.mode);
   addEventListener('pointerdown', (e) => d.pose(e.pointerType), { capture: true, passive: true, ...(signal && { signal }) });
+  const o = { capture: true, passive: true, ...(signal && { signal }) };
+  addEventListener('click', bientot(0), o);
+  // Un doigt qui glisse ou qui s'attarde ne fait pas de clic.
+  for (const fin of ['pointerup', 'pointercancel'] as const) addEventListener(fin, bientot(400), o);
   addEventListener('pointermove', (e) => d.bouge(e.pointerType, e.clientX, e.clientY), { capture: true, passive: true, ...(signal && { signal }) });
   addEventListener('keydown', (e) => d.touche(e.code, estChampTexte(e.target)), { capture: true, ...(signal && { signal }) });
   return d;
