@@ -65,6 +65,7 @@ hr{border:0;border-top:2px solid var(--nuit);margin:30px 0}
       <li><b>Maison, halle</b> : devant un mur ou un poteau, à 60 cm au plus.</li>
       <li><b>Enclos</b> : contre la clôture, dedans ou dehors.</li>
       <li><b>Champ</b> : au bord, ou dedans.</li>
+      <li><b>Atelier dehors</b> (four, moulin, meule…) : à côté, à 1 m au plus.</li>
       <li><b>Zone commune</b> : n’importe où dedans.</li>
       <li><b>Famille</b> : elle a déjà la sienne depuis son arrivée. On peut donc nommer tout de suite.</li>
     </ul></div>
@@ -178,18 +179,19 @@ const LIEUX = {
   zone3: { d: 'Zone commune 3', g: 'zone', la: 'la', r: [24, 19, 7, 6], menu: 'zone', sous: 'Rien encore', idees: ['La Place Neuve', 'Le Quartier Neuf', 'Le Pré Commun'] },
   halle1: { d: 'Halle 1', g: 'travail', la: 'la', r: [9, 1, 5.5, 4], menu: 'halle1', sous: 'Bois 36, pierre 40', travaille: 'Colin', idees: ['La Grande Halle', 'La Halle au Bois', 'La Halle du Puits'] },
   halle2: { d: 'Halle 2', g: 'travail', la: 'la', r: [18, 1, 5.5, 4], menu: 'halle2', sous: 'Bois 38, blé 15', idees: ['La Petite Halle', 'La Halle au Blé', 'Le Grenier'] },
+  four: { d: 'Four du village', g: 'travail', la: 'le', r: [17.2, 6.8, 2.5, 2.6], menu: 'four', sous: 'Atelier, dehors', idees: [] },
   enclos: { d: 'Enclos des moutons', g: 'travail', la: 'l’', r: [2, 19.5, 9, 6.5], menu: 'enclos', sous: '4 moutons', idees: ['Le Clos des Moutons', 'Le Clos du Bas', 'La Bergerie'] },
   champ: { d: 'Champ de légumes', g: 'travail', la: 'le', r: [12, 12, 7, 5], menu: 'champ', sous: 'À bêcher', idees: ['Le Grand Potager', 'Le Champ du Milieu', 'Le Carré des Raves'] },
 };
 /** Où est la pancarte de chaque lieu, en mètres : relevées dans le vrai jeu ; celles des familles y sont déjà. */
-const PLACES = { maison1: [6.2, 7.7], maison2: [30.8, 7.7], halle1: [10.2, 5.75], halle2: [22.6, 5.75], enclos: [8, 18.9], champ: [12.6, 17.6], zone1: [15, 8.6], zone2: [15.7, 23.4], zone3: [24.7, 24.3], noel: [7.85, 9.3], huet: [21.3, 11.7] };
+const PLACES = { maison1: [6.2, 7.7], maison2: [30.8, 7.7], halle1: [10.2, 5.75], halle2: [22.6, 5.75], enclos: [8, 18.9], champ: [12.6, 17.6], zone1: [15, 8.6], zone2: [15.7, 23.4], zone3: [24.7, 24.3], noel: [7.85, 9.3], huet: [21.3, 11.7], four: [20.5, 7.7] };
 const PANC = ['maison1', 'maison2', 'halle1', 'halle2', 'enclos', 'zone1', 'noel', 'huet'];
 const pancarte = (id) => S.panc.includes(id);
 const deFamille = (id) => LIEUX[id].g === 'famille';
 const HASARD = { maison: ['Le Logis des Tilleuls', 'La Maison Basse', 'Le Vieux Toit'], famille: ['La Maison du Coin', 'Le Logis Clair', 'La Chaumine'], zone: ['La Place des Tilleuls', 'La Cour Commune', 'Le Carrefour'], travail: ['La Belle Ouvrage', 'Le Bon Grain', 'Le Petit Labeur'] };
 /** L'exemple d'une famille logée dans une maison à toi : les Huet, dans Maison 2. */
 const place = (id) => (id === 'huet' && S.logee ? PLACES.maison2 : PLACES[id]);
-const la = (id) => (id !== 'maison2' || !S.logee) && (id !== 'zone3' || S.trace) && (id !== 'halle1' || S.monde !== 'demolie');
+const la = (id) => (id !== 'four' || V === 'D') && (id !== 'maison2' || !S.logee) && (id !== 'zone3' || S.trace) && (id !== 'halle1' || S.monde !== 'demolie');
 const tous = () => Object.keys(LIEUX).filter(la);
 /** Une famille sans nom se lit comme une halle sans nom : ce qu'elle est, et son numéro. */
 const NUMEROS = { noel: 1, huet: 2 };
@@ -224,7 +226,7 @@ function sous([x, y]) {
   if (V === '0' && S.libre && Math.hypot(x - S.libre.x, y - S.libre.y) < 0.9) return ['p_agir', 'halle1'];
   const dans = (id) => { const [a0, b0, l, k] = rect(id); return x >= a0 && x < a0 + l && y >= b0 && y < b0 + k; };
   if (Math.hypot(x - 16, y - 6) < 1.1) return ['puits', 'zone1'];
-  if (Math.hypot(x - 18.4, y - 8.1) < 1.3) return ['four', 'zone1'];
+  if (Math.hypot(x - 18.4, y - 8.1) < 1.3) return ['four', V === 'D' ? 'four' : 'zone1'];
   if (S.logee && x >= 26 && x < 32 && y >= 2 && y < 7) return ['famille2', 'huet'];
   for (const id of ['maison1', 'maison2', 'halle1', 'halle2', 'noel', 'huet', 'champ', 'enclos', 'zone1', 'zone2', 'zone3']) if (la(id) && dans(id)) return [LIEUX[id].menu, id];
   return null;
@@ -292,7 +294,7 @@ function remplacer(l) {
 }
 function retrouver() {
   const jeton = (id) => `\u0001${id}\u0002`;
-  const l = [['Halle 1', 'halle1'], ['Halle 2', 'halle2'], ['Maison 1', 'maison1'], ['Maison 2', 'maison2'], ['Zone commune 1', 'zone1'], ['Zone commune 2', 'zone2'], ['Zone commune 3', 'zone3'], ['Enclos des moutons', 'enclos'], ['Champ de légumes', 'champ']]; // Un numéro ne se sépare pas de son mot.
+  const l = [['Halle 1', 'halle1'], ['Halle 2', 'halle2'], ['Maison 1', 'maison1'], ['Maison 2', 'maison2'], ['Zone commune 1', 'zone1'], ['Zone commune 2', 'zone2'], ['Zone commune 3', 'zone3'], ['Enclos des moutons', 'enclos'], ['Champ de légumes', 'champ']]; if (nomme('four')) l.push(['Le four', 'four']); // Un numéro ne se sépare pas de son mot.
   const nus = l.filter(([t, id]) => !nomme(id) && /\d$/.test(t)).map(([t]) => [t, t.replace(/ (\d)$/, '\u00a0$1')]); l.splice(0, l.length, ...l.filter(([, id]) => nomme(id)));
   if (nomme('enclos')) l.push(['l’enclos des moutons', '+enclos'], ['Enclos : 4 bêtes', '*enclos']);
   remplacer(l.map(([t, id]) => [t, jeton(id)]));
@@ -337,6 +339,7 @@ function petitMenu(id) {
   const t = $('.mots-tete > b', r), dits = $('.dits-crans', r), propre = ['maison', 'zone', 'travail'].includes(LIEUX[id].g) && S.ecran === LIEUX[id].menu && S.ecran !== 'zone';
   if (propre) {
     if (nomme(id)) dits.prepend(h(`<span>${sur(defaut(id))}</span>`));
+    if (id === 'four') dits.prepend(h(`<span>${sur(nom('zone1'))}</span>`));
     t.textContent = nom(id);
     if (V === 'D' && !pancarte(id)) $('.tete-roulette', r).after(aPlanter(id, 'Poser une pancarte'));
     if (V === 'A' || (V === 'D' && pancarte(id))) {
@@ -398,7 +401,7 @@ function carteFamille(id) {
 /* ---------- B : la page « Lieux » ---------- */
 function pageLieux() {
   const c = $('.contenu'); c.setAttribute('aria-label', 'Lieux'); $('.nom-page-r b').textContent = 'Lieux';
-  const icone = (id) => ({ maison: ICO.maison, famille: ICO.gens, zone: ICO.lieux })[LIEUX[id].g] ?? (id === 'enclos' ? ICO.betes : id === 'champ' ? ICO.champ : ICO.halle);
+  const icone = (id) => ({ maison: ICO.maison, famille: ICO.gens, zone: ICO.lieux })[LIEUX[id].g] ?? (id === 'enclos' ? ICO.betes : id === 'champ' ? ICO.champ : id === 'four' ? ICO.four : ICO.halle);
   const ligne = (id) => {
     const ouvert = S.ouvert === id, x = LIEUX[id];
     return `<button class="rangee-r qui-std" type="button" data-z="lieu" data-id="${id}" aria-expanded="${ouvert}"${V === 'D' && !pancarte(id) ? ' data-sans' : ''}>${icone(id)}<span><b>${sur(nom(id))}</b><em>${V === 'D' ? (pancarte(id) ? (nomme(id) ? '' : 'Pancarte sans nom, ') : 'Sans pancarte, ') : ''}${nomme(id) ? sur(defaut(id)) + ', ' : ''}${nomme(id) || V === 'D' ? sur(x.sous.charAt(0).toLowerCase() + x.sous.slice(1)) : sur(x.sous)}</em></span></button>${ouvert ? `<div class="fiche-std" data-fiche="${id}"></div>` : ''}`;
@@ -424,7 +427,7 @@ function planterDessins(fond, m) {
     fond.append(h(`<div class="panc-m${neuve ? ' neuve' : ''}" style="left:${px - rx * e}px;top:${py - ry * e}px;width:${2 * rx * e}px;height:${2 * ry * e}px;background-image:url(${D.cartes[`${monde}P-${m}${z}`]});background-position:${rx * e - sx}px ${ry * e - sy}px"></div>`));
   };
   if (V === 'D') {
-    for (const id of S.panc) if ((!deFamille(id) || (id === 'huet' && S.logee)) && la(id)) poser(place(id), id === 'zone3' ? PLACES.zone2 : place(id), S.neuves.includes(id));
+    for (const id of S.panc) if ((!deFamille(id) || (id === 'huet' && S.logee)) && la(id)) poser(place(id), ['zone3', 'four'].includes(id) ? PLACES.zone2 : place(id), S.neuves.includes(id));
     if (S.monde === 'demolie' && S.panc.includes('halle1')) poser(PLACES.halle1, PLACES.halle1, false, 'demolie');
   } else if (S.libre) poser([S.libre.x, S.libre.y], PLACES.zone2, true);
 }
@@ -577,7 +580,7 @@ function ailleurs(e) {
 function planterIci([x, y]) {
   if (V === '0') { S.libre = { x, y }; S.texte = ''; return aller('p_ecrire'); }
   const pres = (id) => { const [a0, b0, l, k] = rect(id); return x > a0 - 1.2 && x < a0 + l + 1.2 && y > b0 - 1.2 && y < b0 + k + 1.2; };
-  const id = [S.pour, S.logee && 'huet', 'maison1', 'maison2', 'halle1', 'halle2', 'enclos', 'champ', 'zone1', 'zone2', 'zone3'].find((q) => q && la(q) && pres(q));
+  const id = [S.pour, S.logee && 'huet', 'maison1', 'maison2', 'halle1', 'halle2', 'four', 'enclos', 'champ', 'zone1', 'zone2', 'zone3'].find((q) => q && la(q) && pres(q));
   if (!id) return note('Trop loin : ici, la pancarte ne nommerait aucun lieu. Touche contre un mur ou une clôture, au bord du champ, ou dans la zone.');
   if (pancarte(id)) return note(`${nom(id)} a déjà sa pancarte.`);
   S.panc = [...S.panc, id]; S.neuves = [...S.neuves, id];
@@ -616,7 +619,7 @@ const CAS = {
   'n-zone': () => { delete S.noms.zone2; V === 'C' ? aller('regarder', { appel: 'zone2' }) : toucherLieu(['zone', 'zone2']); },
   'n-enclos': () => { delete S.noms.enclos; V === 'C' ? aller('regarder', { appel: 'enclos' }) : toucherLieu(['enclos', 'enclos']); },
   'n-champ': () => { delete S.noms.champ; V === 'C' ? aller('regarder', { appel: 'champ' }) : toucherLieu(['champ', 'champ']); },
-  'v-regarder': () => aller('regarder'), 'v-agir': () => aller('agir'), 'v-four': () => toucherLieu(['four', 'zone1']), 'v-alerte': () => aller('agir', { alerte: true }), 'v-colin': () => aller('colin'),
+  'v-regarder': () => aller('regarder'), 'v-agir': () => aller('agir'), 'n-four': () => { delete S.noms.four; toucherLieu(['four', V === 'D' ? 'four' : 'zone1']); }, 'v-four': () => toucherLieu(['four', V === 'D' ? 'four' : 'zone1']), 'v-alerte': () => aller('agir', { alerte: true }), 'v-colin': () => aller('colin'),
   'v-maisons': () => aller('maisons'), 'v-rangements': () => { aller('rangements'); descendre(); }, 'v-regler': () => aller('regler'), 'v-betes': () => aller('betes'), 'v-gens': () => aller('colin_f'), 'v-voisins': () => aller('noel_f'), 'v-aujourdhui': () => aller('aujourdhui'), 'v-lieux': () => (V === 'B' || V === 'D' ? aller('lieux', { ouvert: null }) : aller('maisons')),
   'd-sans': () => { S.panc = S.panc.filter((x) => x !== 'halle1'); delete S.noms.halle1; toucherLieu(['halle1', 'halle1']); },
   'd-pose': () => { if (V !== 'D' && V !== '0') return CAS['d-sans'](); S.panc = S.panc.filter((x) => x !== 'halle1'); delete S.noms.halle1; aller('p_main', { pour: V === 'D' ? 'halle1' : null }); },
@@ -651,7 +654,7 @@ addEventListener('message', (e) => {
     D = m.D; V = m.version; Object.assign(S, m.reglages);
     for (const [k, u] of Object.entries(D.images)) { const i = new Image(); i.src = u; IMG[k] = i; }
     const x = document.createElement('div'), prendre = (ec, s, t) => { x.innerHTML = D.ecrans[360][ec].html; const p = [...x.querySelectorAll(s)].find((q) => !t || q.textContent.includes(t)); return p.querySelector('svg').outerHTML; };
-    ICO = { plume: prendre('famille2', '.pied-famille button', 'Nommer'), lieux: prendre('maisons', '.ligne-r', 'Le terrain'), maison: prendre('maisons', '.ligne-r', 'Maison 1'), halle: prendre('bulle', '.bulle-r button', 'Réserves'), gens: prendre('maisons', '.onglets button', 'Gens'), betes: prendre('bulle', '.bulle-r button', 'Bêtes'), champ: prendre('zones', '.bas button', 'Champ'), croix: prendre('famille2', '.fermer'), pancarte: '<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M12 14v7M4 5h16v9H4zM7 8h10M7 11h6"/></svg>' };
+    ICO = { plume: prendre('famille2', '.pied-famille button', 'Nommer'), lieux: prendre('maisons', '.ligne-r', 'Le terrain'), maison: prendre('maisons', '.ligne-r', 'Maison 1'), halle: prendre('bulle', '.bulle-r button', 'Réserves'), gens: prendre('maisons', '.onglets button', 'Gens'), betes: prendre('bulle', '.bulle-r button', 'Bêtes'), champ: prendre('zones', '.bas button', 'Champ'), croix: prendre('famille2', '.fermer'), four: prendre('maisons', '.ligne-r', 'Le four'), pancarte: '<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M12 14v7M4 5h16v9H4zM7 8h10M7 11h6"/></svg>' };
     exemples = m.noms; if (V !== '0') S.noms = { ...m.noms }; if (V === 'D') { S.panc = [...PANC]; delete S.noms.halle2; }
     cas(m.cas);
   }
@@ -676,7 +679,7 @@ const VERSIONS = [
 ];
 const SOMMAIRE = [
   ['La pancarte', [['d-sans', 'Un lieu sans pancarte'], ['d-pose', 'Poser la pancarte'], ['d-nommer', 'Nommer'], ['d-panc', 'Toucher la pancarte'], ['d-enlever', 'Enlever la pancarte'], ['d-famille', 'Une famille : enlever sa pancarte'], ['d-famille2', 'Une famille sans pancarte']]],
-  ['Donner un nom', [['n-halle', 'Une halle'], ['n-maison', 'Ta maison'], ['n-enclos', 'Un enclos'], ['n-champ', 'Un champ'], ['n-famille', 'La maison d’une famille'], ['n-trace', 'Une zone que l’on trace'], ['n-zone', 'Une zone déjà là']]],
+  ['Donner un nom', [['n-halle', 'Une halle'], ['n-maison', 'Ta maison'], ['n-enclos', 'Un enclos'], ['n-champ', 'Un champ'], ['n-four', 'Un atelier, dehors'], ['n-famille', 'La maison d’une famille'], ['n-trace', 'Une zone que l’on trace'], ['n-zone', 'Une zone déjà là']]],
   ['Sur la carte', [['v-regarder', 'La carte, en Regarder'], ['v-agir', 'La carte, en Agir'], ['v-colin', 'Ce que fait Colin'], ['v-four', 'Un four, dans une zone'], ['v-alerte', 'Une alerte']]],
   ['Dans Royaume', [['v-aujourdhui', 'Aujourd’hui'], ['v-maisons', 'Domaine, Maisons'], ['v-rangements', 'Domaine, Réserves, Rangements'], ['v-regler', 'Domaine, régler un lieu'], ['v-betes', 'Domaine, Bêtes'], ['v-lieux', 'Domaine, Lieux'], ['v-gens', 'Gens, Mes gens'], ['v-voisins', 'Gens, Voisins']]],
   ['Les cas difficiles', [['c-long', 'Un nom très long, petit téléphone'], ['c-long2', 'Un nom très long, dans Réserves'], ['c-double', 'Deux lieux du même nom'], ['c-sans', 'Aucun lieu n’a de nom'], ['c-renommer', 'Changer ou enlever un nom'], ['c-demolie', 'Une halle démolie'], ['c-agrandie', 'Une halle agrandie']]],
@@ -715,11 +718,11 @@ const AIDE = {
 const CHOISI = {
   'd-sans': 'on lit « Halle 1 ». Touche « Poser une pancarte ».', 'd-pose': 'touche le sol près de la halle : la pancarte est à elle, et le champ s’ouvre.', 'd-nommer': 'écris un nom, puis Garder. Aucun nom proposé.', 'd-panc': 'touche Modifier : on retrouve Écrire et Supprimer, comme aujourd’hui.',
   'd-enlever': 'touche Supprimer : elle porte un nom, le jeu demande « Oui ». Puis la halle redevient « Halle 1 ».', 'd-famille': 'les Huet logent dans une maison à toi. Touche Supprimer, puis Oui : on lit « Famille 2 ». Va voir dans Voisins.', 'd-famille2': 'on lit « Famille 2 ». Touche « Poser une pancarte », puis le sol près de leur maison, pour leur donner un nom.',
-  'n-halle': 'touche le titre « Halle 1 » : elle a déjà sa pancarte.', 'n-maison': 'touche le titre « Maison 1 » : elle a déjà sa pancarte.', 'n-enclos': 'touche le titre « Enclos des moutons ».', 'n-champ': 'ce champ n’a pas de pancarte : touche « Poser une pancarte ».', 'n-famille': 'touche le titre : ils ont déjà leur pancarte, on change leur nom et celui de leur maison.', 'n-trace': 'touche l’herbe, puis Valider : le jeu ne demande rien.', 'n-zone': 'touche « Zone commune 2 », sous « Herbe », pour lui poser une pancarte.',
+  'n-halle': 'touche le titre « Halle 1 » : elle a déjà sa pancarte.', 'n-maison': 'touche le titre « Maison 1 » : elle a déjà sa pancarte.', 'n-enclos': 'touche le titre « Enclos des moutons ».', 'n-four': 'le four n’est pas sous une halle : touche « Poser une pancarte », puis le sol à côté de lui.', 'n-champ': 'ce champ n’a pas de pancarte : touche « Poser une pancarte ».', 'n-famille': 'touche le titre : ils ont déjà leur pancarte, on change leur nom et celui de leur maison.', 'n-trace': 'touche l’herbe, puis Valider : le jeu ne demande rien.', 'n-zone': 'touche « Zone commune 2 », sous « Herbe », pour lui poser une pancarte.',
   'v-regarder': 'le nom est au-dessus de chaque pancarte écrite. Essaie De près.', 'v-agir': 'aucune étiquette. Touche un lieu, ou sa pancarte.', 'v-lieux': 'touche La Grande Halle (nommée), Halle 2 (pancarte sans nom), Champ de légumes (sans pancarte).',
   'c-demolie': 'la pancarte reste debout, comme aujourd’hui. Halle 2 garde son numéro.', 'c-sans': 'sans nom, on lit comme aujourd’hui, avec un seul numéro partout.', 'c-renommer': 'écris un autre nom, ou vide le champ : on relit « Halle 1 ».', 'c-long': 'le titre passe sur deux lignes, jamais coupé.',
 };
-const AVANT = { 'd-pose': 'touche le sol, écris, puis Valider. Elle porte un texte, mais ne nomme rien.', 'd-nommer': 'touche Valider : le texte reste sur la pancarte.', 'd-panc': 'touche Modifier : Écrire et Supprimer.', 'd-sans': 'Rien ne propose de nommer.', 'd-enlever': 'touche Supprimer : elle part tout de suite, avec son texte.', 'd-famille': 'touche Nommer : on les renomme, même sans pancarte.', 'd-famille2': 'Une famille a toujours un nom, avec ou sans pancarte.' };
+const AVANT = { 'n-four': 'Rien ne propose de nommer.', 'd-pose': 'touche le sol, écris, puis Valider. Elle porte un texte, mais ne nomme rien.', 'd-nommer': 'touche Valider : le texte reste sur la pancarte.', 'd-panc': 'touche Modifier : Écrire et Supprimer.', 'd-sans': 'Rien ne propose de nommer.', 'd-enlever': 'touche Supprimer : elle part tout de suite, avec son texte.', 'd-famille': 'touche Nommer : on les renomme, même sans pancarte.', 'd-famille2': 'Une famille a toujours un nom, avec ou sans pancarte.' };
 const R = { L: 360, nuit: false, zoom: 'base', etiq: false };
 let cas = 'd-sans', petit = false;
 const cadres = {}, prets = {};

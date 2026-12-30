@@ -29,6 +29,8 @@ Transmises par la session principale le 30 décembre. Entre guillemets, ses mots
 13. **PANCARTE D'UNE FAMILLE** : le nom de la maison si elle en a un, sinon « Les Huet ».
 14. **RETENUS AUSSI** : 24 lettres au plus ; une seconde pancarte au même endroit reste un texte libre ; le nom se lit dès la pose, avant la fin du chantier ; les phrases nouvelles (« Range la pierre à la Grande Halle », « Travaille », « Plein : la Grande Halle »).
 15. **FAMILLE SANS PANCARTE** : « PAS DE PANCARTE, PAS DE NOM. » Une famille logée dans une maison du joueur, si l'on enlève sa pancarte, n'a plus de nom : ni celui de la maison, ni le sien. On la désigne par ce qu'elle est, avec un numéro stable. Le nom d'avant est effacé, après « Oui », qui le dit : « Enlever la pancarte ? Le nom « les Huet » sera effacé ». Reposer une pancarte permet d'en donner un nouveau. La chronique garde les noms tels qu'ils étaient au moment des faits.
+16. **UN ATELIER SEUL DEHORS SE NOMME AUSSI**, avec sa pancarte à côté : les bâtiments de travail, ateliers compris.
+17. **RETENUES AUSSI** : deux champs ou deux enclos réunis gardent le nom du plus grand ; un champ coupé laisse le nom au morceau qui a la pancarte ; un geste qui sépare une pancarte de son lieu nommé demande « Oui ».
 
 Décidé avant : on nomme les maisons (la sienne, celles de ses gens et des familles), les zones communes et les bâtiments de travail (halles, ateliers, enclos, champs), pas « tout ce qu'on peut toucher ».
 
@@ -98,14 +100,16 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 | **Enclos** | contre la clôture, dedans ou dehors, à 60 cm au plus ; ou n'importe où dedans | Rien n'existe. Dedans : `enclosSous` (`src/simulation/clos.ts`). Dehors : mesurer jusqu'aux tracés de sa clôture. `Enclos.nom` et `reglerEnclos` existent déjà, avec 40 lettres : passer à 24. |
 | **Champ** | dedans, ou à 60 cm au plus du bord | Rien n'existe. Regarder les `cases` de la parcelle. Un nom facultatif à ajouter à `Parcelle`. Planter dans une case semée ne doit rien abîmer. |
 | **Zone commune** | dedans | Rien n'existe. Un rectangle : `x, y, l, h` (`ZonePosee`). Un nom facultatif à y ajouter. Ses identifiants (`zone-1`, `zone-2`) ne doivent pas resservir : `creerZoneCommune` redonne aujourd'hui le numéro de la dernière zone retirée. |
-| **Atelier, four, moulin** | s'il est sous une halle ou dans une maison : celle du bâtiment | Rien : il dit où il est (« La Grande Halle »). Seul dehors, il ne se nomme pas. |
+| **Atelier seul dehors** | à côté, à 1 m au plus de son bord (pas de son milieu : un moulin fait 5 m) | Rien n'existe. Mesurer jusqu'au contour de l'objet (`tailleObjet`, `src/modele/regles.ts`). Un nom facultatif à ajouter à l'objet posé. Sorte et numéro : « Four du village », « Four du village 2 ». |
+| **Atelier sous une halle ou dans une maison** | la pancarte est au bâtiment | Rien : l'atelier dit où il est (« La Grande Halle »). |
 | **Famille sur sa terre** | la sienne, déjà là, à l'entrée de sa parcelle (à plus de 60 cm de ses murs) | La reconnaître par la parcelle, pas par la distance : c'est la pancarte à texte de ses `exterieurs`. |
 | **Famille dans une maison à toi** | devant cette maison | Comme une maison. Elle porte les deux noms : celui de la maison, celui de la famille. |
 
+- **Les ateliers du dehors** : `four_banal`, `four_potier`, `four_fondeur`, `bas_fourneau`, `meule_charbon`, `meule_briques`, `moulin_eau`, `moulin_vent`, `cuve_tanneur`, `banc_polisseur`, `meule_affuter`, `chevalet_sciage`, `fumoir`. Une seule liste dans les données, à étendre avec les ateliers à venir. Pas dedans : les réserves (bûcher, meule de foin), le puits, qui se nomme par sa zone.
 - **Une seule fonction** dit à quel lieu est une pancarte, et une seule dit le nom d'un lieu. Toutes les pages, les alertes et la voix passent par la seconde. Elle remplace `nomDuBatiment`, `nomDuLieu`, `nomMaison`, et le nom lu dans `elevage.ts`.
 - **Ce qui se coupe ou se réunit.** Deux champs, ou deux enclos, qui n'en font plus qu'un : le nom du plus grand. Un champ coupé en deux : le nom reste au morceau qui a la pancarte ; sinon au plus grand.
 - **Une pancarte qui n'est plus au bon endroit** (clôture enlevée, champ réduit, mur tiré) : le geste qui la sépare d'un lieu nommé demande « Oui », comme si on l'enlevait. Agrandir, tirer un mur d'une maison ou d'une halle : elle suit, donc rien à demander.
-- Une pancarte n'est qu'à un seul lieu. Entre deux : la maison ou la halle, puis l'enclos, puis le champ, puis la zone.
+- Une pancarte n'est qu'à un seul lieu. Entre deux : la maison ou la halle, puis l'atelier, puis l'enclos, puis le champ, puis la zone. Posée depuis le petit menu d'un lieu, elle est à ce lieu-là s'il est à portée.
 - **Un lieu, un nom.** Une seconde pancarte au même endroit reste un texte libre.
 - Le nom : 24 lettres au plus, sans blancs inutiles (`nettoyerTexte`). Jamais coupé à l'écran : il passe à la ligne. Vide, puis **Garder** : le nom est enlevé, la pancarte reste, « Sans rien d'écrit, on lira de nouveau « Halle 1 ». »
 - Un seul « Oui » : enlever une pancarte qui porte un nom. Changer un nom, ou enlever une pancarte sans nom, se fait tout de suite.
@@ -127,7 +131,7 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 
 ### La carte, Agir : une zone commune
 - Toucher son herbe ouvre toujours « Herbe », avec une ligne de plus sous le titre : « Zone commune 2 » / « Poser une pancarte pour la nommer », ou son nom et la plume.
-- Un puits, un four, un bûcher disent où ils sont : « La Place du Puits », « La Grande Halle », en petit sous leur titre.
+- Un puits, un bûcher disent où ils sont : « La Place du Puits », « La Grande Halle », en petit sous leur titre. Un four ou un moulin dehors aussi, et il se nomme comme les autres lieux.
 
 ### La carte, Agir : la pancarte elle-même
 - Son petit menu : « Pancarte », et le nom du lieu dessous (« Halle 2, rien d'écrit »). **Aller**, **Modifier**.
@@ -144,7 +148,7 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 
 ### Royaume, Domaine, « Lieux » (nouvelle page)
 - Dernière de la bulle « Domaine ». Suit le standard des pages.
-- Trois sections : **Maisons** (les tiennes, puis celles des familles), **Zones communes**, **Travail** (halles, ateliers, enclos, champs). Une ligne chacun, une seule ouverte à la fois.
+- Trois sections : **Maisons** (les tiennes, puis celles des familles), **Zones communes**, **Travail** (halles, ateliers du dehors, enclos, champs). Une ligne chacun, une seule ouverte à la fois.
 - Dessous le nom : « Halle 1, bois 36, pierre 40 » ; « Pancarte sans nom, bois 38 » ; « Sans pancarte, à bêcher », ligne un peu pâle.
 - **Ouverte, avec pancarte** : le champ et **Garder** ; qui dort là, qui y travaille ; **Voir**.
 - **Ouverte, sans pancarte** : « Pas de pancarte » / « Il en faut une pour le nommer » / **Poser** (ferme Royaume, pancarte en main) ; **Voir**.
