@@ -6436,8 +6436,9 @@ async function meteo(vue) {
   verifier(/Aujourd’hui/.test(await fiche.innerText()) && /Demain/.test(await fiche.innerText()), `aujourd’hui et demain (${await fiche.innerText()})`);
   const b = await fiche.boundingBox();
   verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= ecran.width && b.y + b.height <= ecran.height, `la fiche tient dans l’écran (${JSON.stringify(b)})`);
-  const { titre, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); return { titre: x.querySelector('.titre-ciel').innerText, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
-  verifier(/^(Printemps|Été|Automne|Hiver), jour \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  const { titre, voix, court, haut, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); const voix = x.querySelector('.titre-ciel .voix-r'); const t = x.querySelector('.titre-ciel').cloneNode(true); t.querySelector('.voix-r').remove(); return { titre: t.textContent, voix: voix.textContent, court: x.querySelector('.titre-ciel [aria-hidden]').textContent, haut: document.querySelector('.haut .date').textContent, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
+  verifier(/^(Printemps|Été|Automne|Hiver) \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  verifier(court === haut && /^(Printemps|Été|Automne|Hiver), jour \d+, année \d+$/.test(voix), `la même date qu’en haut de l’écran, en entier pour la voix (${court} ; ${haut} ; ${voix})`);
   verifier(b.width <= 316 && lignes.length >= 2 && lignes.every((x) => x >= 34), `des lignes serrées (${b.width}, ${lignes})`);
   const croix = await page.locator('.fermer-ciel').boundingBox();
   verifier(croix.width >= 44 && croix.height >= 44, 'la croix se touche facilement');

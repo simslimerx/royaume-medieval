@@ -4,7 +4,7 @@ import { creerPeintre } from '../../../catalogue/peintre';
 import { climatDe, etatInitial } from '../../../modele';
 import { METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
 import { activerMetiers, activerNiveaux, avancer, avoirDe, echanger, lireCommerce, lettres, lireLettre, nourritureApres } from '../lectures';
-import { texteHeure, texteJour } from '../barre';
+import { texteDate, texteHeure } from '../barre';
 import { bouton, boutonIcone, h } from '../dom';
 import { incidents } from '../incidents';
 import { suivreMode } from '../mode';
@@ -52,7 +52,7 @@ const lettre = creerVueLettre({ lue: (id) => { etat = lireLettre(etat, id); }, c
 const bande = creerBande(peintre, { ouvrir: () => page.ouvrir(etat, 'Réserves') });
 
 // Une barre du haut et du bas comme celles du jeu, pour juger de la place.
-const heure = h('button', 'heure', h('span', 'cadran', h('span', 'aiguille')), h('span', 'moment', h('span', '', texteHeure(etat.horloge.heure)), etat.carte ? h('span', 'date', texteJour(climatDe(etat))) : null));
+const heure = h('button', 'heure', h('span', 'cadran', h('span', 'aiguille')), h('span', 'moment', h('span', '', texteHeure(etat.horloge.heure)), etat.carte ? h('span', 'date', texteDate(climatDe(etat))) : null));
 const haut = h('header', `haut avec-bande${adresse.has('construire') ? '' : ' sans-annuler'}`, heure, boutonIcone('vitesse', 'lecture', '×1', () => {}), bande.element,
   h('div', 'espace', adresse.has('construire') ? h('div', 'consigne', h('span', '', 'Touche le premier coin du mur.')) : null), boutonIcone('', 'annuler', 'Annuler', () => {}), boutonIcone('', 'refaire', 'Refaire', () => {}));
 const royaume = boutonIcone('', 'royaume', 'Royaume', () => page.ouvrir(etat));
