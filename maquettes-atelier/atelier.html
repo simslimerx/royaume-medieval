@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La fenêtre d’un atelier</title>
-<meta name="claude:search" content="Maquette interactive pour un jeu de gestion médiéval, en français : la fenêtre qui s’ouvre quand on touche un atelier, pour commander des bijoux, des habits ou du pain à l’artisan. Le jeu actuel et trois versions côte à côte, au format téléphone ou ordinateur, avec ou sans artisan, puis des questions à cocher et à copier.">
+<meta name="claude:search" content="Maquette interactive pour un jeu de gestion médiéval, en français : la fenêtre qui s’ouvre quand on touche un atelier, pour commander des bijoux, des habits ou du pain à l’artisan. Le jeu actuel et la version choisie, des lignes, côte à côte, au format téléphone ou ordinateur, avec ou sans artisan, puis des questions à cocher et à copier.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:light;--nuit:#1b2a3a;--or:#ffd866;--sol:#cfd6d3;--encre:#1c2422}
@@ -77,15 +77,12 @@ fieldset{border:0;border-top:1px solid #b9c3bf;margin:0;padding:14px 0 10px}lege
   <span class="groupe" role="group" aria-label="Moment"><button type="button" data-r="nuit" data-v="0">Jour</button><button type="button" data-r="nuit" data-v="1">Nuit</button></span>
   <button type="button" class="aller-t" id="temps">Passer 5 heures</button>
 </header>
-<p class="mode">Touche les écrans&nbsp;: ils marchent. À gauche, <b>le jeu actuel</b>, relevé sur la version du chapitre&nbsp;6 (pas encore en ligne). À côté, <b>trois façons</b> de commander à l’artisan. Toucher la carte ferme la fenêtre, toucher l’atelier la rouvre. Les gens et les nombres sont un exemple, au niveau&nbsp;23.</p>
+<p class="mode">Touche les écrans&nbsp;: ils marchent. À gauche, <b>le jeu actuel</b>, relevé sur la version du chapitre&nbsp;6 (pas encore en ligne). À côté, <b>la version que tu as choisie</b>, des lignes. Toucher la carte ferme la fenêtre, toucher l’atelier la rouvre. Les gens et les nombres sont un exemple, au niveau&nbsp;23.</p>
 <nav class="aller-v" aria-label="Versions"></nav>
 <main class="rangee" id="rangee"></main>
 <section class="bas"><div>
-  <h2>Ma recommandation&nbsp;: C, l’artisan en tête</h2>
-  <div class="deux">
-    <div><p>C’est la plus proche de ton idée&nbsp;: tu touches l’atelier, tu vois Aubin et ce qu’il fait, et tu lui commandes un bijou. Sa file reste toujours visible, et le bouton Commander ne bouge jamais. Les bijoux sont rangés par place, comme dans la page Équipement.</p></div>
-    <div><p>B montre les quatorze bijoux d’un coup d’œil, mais il faut dérouler pour les derniers. A dit tout sans rien ouvrir, mais elle est longue&nbsp;: dix-huit lignes à l’établi. Pour un four qui ne fait que du pain, les trois se valent.</p></div>
-  </div>
+  <h2>Tu as choisi A, des lignes</h2>
+  <p>Chaque chose a sa ligne&nbsp;: ses matières, sa durée, et Commander. Toucher son nom ouvre dessous qui le fera, combien, et «&nbsp;Toujours en garder&nbsp;». L’ouvrage en cours et la suite restent en haut.</p>
   <hr>
   <h2>Ton idée existe déjà à moitié</h2>
   <div class="deux">
@@ -102,7 +99,7 @@ fieldset{border:0;border-top:1px solid #b9c3bf;margin:0;padding:14px 0 10px}lege
     </ul></div>
   </div>
   <hr>
-  <h2>Mes questions</h2>
+  <h2>Ce qu’il reste à choisir</h2>
   <p>Ma réponse est déjà cochée. Change ce que tu veux, puis copie.</p>
   <form id="questions"></form>
   <p style="margin-top:14px"><button class="copier" type="button" id="copier">Copier mes réponses</button> <span id="copie-dit" role="status"></span></p>
@@ -114,7 +111,7 @@ fieldset{border:0;border-top:1px solid #b9c3bf;margin:0;padding:14px 0 10px}lege
     <li><b>Demander un orfèvre change aussi une règle.</b> Aujourd’hui, un avis porte sur un travail, et les métiers utiles viennent à tour de rôle.</li>
     <li><b>«&nbsp;Oui&nbsp;» est demandé dès 100 pièces de matières</b>, comme tes autres dépenses. Pas pour «&nbsp;Toujours en garder&nbsp;», que l’on peut défaire.</li>
     <li>«&nbsp;Toujours en garder&nbsp;» règle la même quantité que dans Réserves, pour un seul rangement&nbsp;: le coffre le plus proche.</li>
-    <li>En vert, ce que tu as. En pâle, ce qui manque&nbsp;: «&nbsp;1&nbsp;/&nbsp;2&nbsp;», comme partout. Toucher une matière dit d’où elle vient (A et B).</li>
+    <li>En vert, ce que tu as. En pâle, ce qui manque&nbsp;: «&nbsp;1&nbsp;/&nbsp;2&nbsp;», comme partout. Toucher une matière dit d’où elle vient.</li>
     <li>Une journée de travail compte dix heures&nbsp;: au-delà de vingt heures, la durée se dit en jours.</li>
     <li>Pas de croix sur la fenêtre&nbsp;: on touche à côté. Sur ordinateur, elle s’ouvre à côté de l’atelier, qui reste entouré.</li>
     <li>Le relevé du jeu actuel est montré sans sa croix ni «&nbsp;Le jeu est en pause&nbsp;» dans le petit menu, déjà enlevés en ligne.</li>
@@ -377,16 +374,13 @@ parent.postMessage({quoi:'pret',v:V},'*');
 {
 const $=(i)=>document.getElementById(i),FIN='</'+'script>';
 const VERSIONS=[['0','Le jeu actuel','Touche l’établi : sa fiche s’ouvre. Tiens le doigt dessus (clic droit) : le petit menu. Lancer marche sur les bijoux possibles.','Un bouton par chose, et cela marche déjà pour tous les ateliers.','Les matières sont noyées dans une phrase. On ne sait pas qui le fera. Une seule sorte à la fois.'],
-['A','Une ligne par chose','Touche Commander, ou le nom d’un bijou pour choisir combien et en garder. Choisis « Un ouvrage en cours » pour voir la file.','Tout se lit sans rien ouvrir : matières, durée. Un seul toucher commande.','La plus longue : dix-huit lignes à l’établi.'],
-['B','De petites cases','Touche une case : les matières, qui le fera, combien. Le petit nombre noir dit combien sont commandés.','Les quatorze bijoux par place, comme dans Équipement, presque tous d’un coup d’œil.','Il faut toucher une case pour savoir ce qu’elle demande.'],
-['C','L’artisan en tête','Touche Doigt, Or, puis Commander. Touche un bijou dans la file pour le faire passer plus tôt ou l’oublier.','On parle à quelqu’un : son portrait, ce qu’il fait, sa file. Commander reste au même endroit.','Une seule sorte de bijou visible à la fois.']];
-const QUESTIONS=[['v','1. Quelle fenêtre ?',[['C','C : l’artisan en tête',1],['A','A : une ligne par chose'],['B','B : de petites cases']]],
-['geste','2. Quand tu tiens le doigt sur un atelier ?',[['meme','La même fenêtre s’ouvre, le petit menu disparaît',1],['deux','Garder le petit menu, en plus de la fenêtre']]],
-['avance','3. Sans artisan, peux-tu commander d’avance ?',[['oui','Oui : il s’y mettra en arrivant, comme pour les outils du forgeron',1],['non','Non : Commander reste gris tant qu’il n’est pas là']]],
-['chef','4. Un chef-d’œuvre commandé à l’établi ?',[['reserve','Il se fait à l’établi, puis tu le places quand tu veux',1],['place','Tu choisis d’abord sa place, il se fait là, comme aujourd’hui']]],
-['ou','5. « Toujours en garder », où le régler ?',[['deux','Dans la fenêtre et dans Réserves',1],['res','Seulement dans Réserves, comme aujourd’hui']]]];
+['A','Ta version : une ligne par chose','Touche Commander, ou le nom d’un bijou pour choisir combien et en garder. Choisis « Un ouvrage en cours » pour voir la file.','Tout se lit sans rien ouvrir : matières, durée. Un seul toucher commande.','La plus longue : dix-huit lignes à l’établi.'],];
+const QUESTIONS=[['geste','1. Quand tu tiens le doigt sur un atelier ?',[['meme','La même fenêtre s’ouvre, le petit menu disparaît',1],['deux','Garder le petit menu, en plus de la fenêtre']]],
+['avance','2. Sans artisan, peux-tu commander d’avance ?',[['oui','Oui : il s’y mettra en arrivant, comme pour les outils du forgeron',1],['non','Non : Commander reste gris tant qu’il n’est pas là']]],
+['chef','3. Un chef-d’œuvre commandé à l’établi ?',[['reserve','Il se fait à l’établi, puis tu le places quand tu veux',1],['place','Tu choisis d’abord sa place, il se fait là, comme aujourd’hui']]],
+['ou','4. « Toujours en garder », où le régler ?',[['deux','Dans la fenêtre et dans Réserves',1],['res','Seulement dans Réserves, comme aujourd’hui']]]];
 const D=JSON.parse($('donnees').textContent),S={E:'360',opt:{at:'etabli_orfevre',cas:'libre',avance:'oui',nuit:0}},cadres={},prets=new Set;
-$('rangee').innerHTML=VERSIONS.map(([v,t,ess,plus,moins])=>`<article class="version${v==='C'?' conseil':''}" id="v-${v}"><h2><i>${v==='0'?'Actuel':v}</i>${t}<button type="button" data-grand="${v}" aria-pressed="false">Agrandir</button></h2><div class="tel"></div><p class="essaie">${ess}</p><dl class="bilan"><dt>Ce qu’elle a de mieux</dt><dd>${plus}</dd><dt>Ce qui gêne</dt><dd>${moins}</dd></dl></article>`).join('').replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
+$('rangee').innerHTML=VERSIONS.map(([v,t,ess,plus,moins])=>`<article class="version${v==='A'?' conseil':''}" id="v-${v}"><h2><i>${v==='0'?'Actuel':v}</i>${t}<button type="button" data-grand="${v}" aria-pressed="false">Agrandir</button></h2><div class="tel"></div><p class="essaie">${ess}</p><dl class="bilan"><dt>Ce qu’elle a de mieux</dt><dd>${plus}</dd><dt>Ce qui gêne</dt><dd>${moins}</dd></dl></article>`).join('').replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 const envoyer=(v,m)=>cadres[v]?.contentWindow?.postMessage(m,'*'),tous=(m)=>{for(const v of prets)envoyer(v,m)};
 function monter(){prets.clear();document.body.classList.toggle('ordi',S.E==='ordi');document.body.classList.toggle('petit',S.E==='320');
  for(const[v]of VERSIONS){const f=document.createElement('iframe');f.title=VERSIONS.find((x)=>x[0]===v)[1];f.srcdoc=`<!doctype html><html lang="fr" data-v="${v}" data-moment="jour"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${D.css}\n${$('css-ecran').textContent}</style><body><div id="jeu"></div><script>${$('js-ecran').textContent}${FIN}</body></html>`;cadres[v]=f;$('v-'+v).querySelector('.tel').replaceChildren(f)}caler()}
