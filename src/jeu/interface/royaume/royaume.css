@@ -31,8 +31,7 @@
   .haut > .bande-res { padding: 0 2px; }
   .case-res { font-size: 12px; }
 }
-.mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 84px; }
-.mode-clavier .haut.avec-bande .vitesse.longue::after { content: attr(data-touche); }
+.mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 98px; }
 
 /* ── Page ──────────────────────────────────────────────── */
 /* Les rubriques en bas, sous le pouce, comme la barre du jeu ; couché ou sur ordinateur, sur le côté. Le haut ne garde que Retour, le titre et la date. */
@@ -134,7 +133,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
   .cadre-r { padding-inline: 9px; }
   .cadre-r.deux { gap: 0 12px; }
 }
-@media (hover: hover) { .mode-clavier :is(.voir, .lien-r):hover { background: color-mix(in srgb, var(--trait) 30%, transparent); border-radius: 8px; } .mode-clavier .bande-res:hover { background: color-mix(in srgb, var(--trait) 30%, var(--carte)); } }
+@media (hover: hover) { .mode-clavier :is(.voir, .lien-r):hover { background: color-mix(in srgb, var(--trait) 30%, transparent); border-radius: 8px; } }
 
 /* ── Lettre ────────────────────────────────────────────── */
 .voile-lettre { padding: calc(28px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); background: rgb(24 14 8 / 0.55); }
@@ -176,7 +175,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 :root[data-moment='nuit'] .image-res { filter: brightness(0.82) saturate(0.9); }
 :root[data-moment='nuit'] :is(.stock-r.aucun, .ligne-recolte[data-sorte='refusee']) .image-res { filter: grayscale(1) brightness(0.8); }
 /* Fenêtre étroite au clavier : Annuler et Refaire portent leur touche, il leur faut plus de place sous la bande. */
-@media (max-width: 640px) { .mode-clavier .haut.avec-bande > .espace { flex-basis: calc(100% - 170px); } .mode-clavier .haut.avec-bande > .espace ~ .bi.longue { flex: 0 0 82px; min-width: 0; } .mode-clavier .haut.avec-bande .consigne { max-width: calc(100% - 184px); } }
+@media (max-width: 640px) { .mode-clavier .haut.avec-bande > .espace { flex-basis: calc(100% - 192px); } .mode-clavier .haut.avec-bande > .espace ~ .bi.longue { flex: 0 0 94px; min-width: 0; } .mode-clavier .haut.avec-bande .consigne { max-width: calc(100% - 206px); } }
 
 /* ── Gens et Commerce ──────────────────────────────────── */
 .reponse-r { flex: none; padding: 9px 16px; background: var(--actif); color: var(--actif-texte); font-weight: 600; font-size: 14.5px; line-height: 1.3; }
