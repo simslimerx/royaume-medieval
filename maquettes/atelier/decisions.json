@@ -3,11 +3,11 @@
     {
       "menu": "Royaume, Aujourd’hui",
       "lignes": [
-        "Les ouvriers sans lit tiennent en une seule ligne : « 3 ouvriers dorment dehors ». « Voir » ouvre la liste des ouvriers.",
-        "Les sections Réserves, Habitants et Logements ne sont plus sur cette page : elles ont déjà leurs onglets.",
-        "Les rangements pleins tiennent en une ligne aussi : « Plus de place pour le bois et la pierre ».",
-        "Les quatre cases du haut ouvrent leur onglet : Ouvriers, Maisons, Réserves, Commerce.",
-        "Sur ordinateur, deux colonnes au lieu de trois."
+        "La version B, « l’essentiel d’abord », avec le temps qu’il fait en une ligne tout en haut.",
+        "« Ce qui presse » : une ligne par sorte de problème (« 3 ouvriers dorment dehors »), avec le bouton qui le règle : Ramasser, Loger, Poser.",
+        "« On t’attend » : la lettre, le marchand, les voisins, avec Lire, Y aller, Répondre.",
+        "« Le reste », replié : Toi, Travaux en cours, Le domaine, Lettres.",
+        "Réserves, Habitants et Logements ne sont plus sur cette page. « Le domaine » mène à leurs onglets."
       ]
     }
   ],
@@ -18,13 +18,11 @@
   "variantes": {
     "Royaume · Aujourd’hui": {
       "A": "Avant",
-      "R": "Retenu",
-      "B": "B · essentiel",
-      "C": "C · cases"
+      "B": "Choisi"
     }
   },
   "defaut": {
-    "Royaume · Aujourd’hui": "R"
+    "Royaume · Aujourd’hui": "B"
   },
   "ouverture": {
     "ou": "royaume",

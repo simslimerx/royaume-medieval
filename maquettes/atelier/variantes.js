@@ -68,6 +68,14 @@ const pli = (cle, titre, resume, dedans, ids) => {
   return f;
 };
 
+/** Le temps, en une ligne tout en haut ; la toucher montre les heures. */
+function bandeauCiel(temps) {
+  const ciel = faire('<button type="button" class="pli-m ciel-m" data-pli="temps" data-seul aria-expanded="false"><b></b><span></span></button>');
+    ciel.prepend(temps[0].i.cloneNode(true)); ciel.querySelector('b').textContent = temps[0].t.split(',')[0]; ciel.querySelector('span').textContent = `demain : ${temps[1].t.split(',')[0].toLowerCase()}`; lier(ciel, 'temps');
+  const cielP = faire('<div class="dedans-m cadre-r" id="pli-temps" hidden></div>'); cielP.append(...temps.map((x) => x.l));
+  return [ciel, cielP];
+}
+
 window.VARIANTES = {
   'Royaume · Aujourd’hui': {
     /** Retenu par le créateur : une phrase par sorte de problème, et plus rien de ce qui a déjà son onglet. */
@@ -116,6 +124,7 @@ window.VARIANTES = {
       const { c, sec, cases, presse, savoir, temps, vers } = A;
       const page = faire('<div class="essentiel-m"></div>');
       const bloc = (titre, ls, id, alerte) => { const s = faire(`<section data-l="${id}"><h2></h2><div class="cadre-r"></div></section>`); s.querySelector('h2').textContent = titre; if (alerte) s.lastChild.classList.add('alerte-r'); s.lastChild.append(...ls); page.append(s); };
+      page.append(...bandeauCiel(temps));
       if (presse.length) bloc(`Ce qui presse (${presse.length})`, presse.map((x) => x.l), 'manque', true);
       else page.append(faire('<p class="rien-m" data-l="manque">Rien ne presse aujourd’hui.</p>'));
       if (savoir.length) bloc('On t’attend', savoir, 'savoir');
@@ -123,7 +132,6 @@ window.VARIANTES = {
       const r = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), z = r.lastChild;
       const lien = (texte, n, ids) => { const b = faire('<button type="button" class="ligne-r lien-m"></button>'); b.textContent = texte; b.dataset.va = vers(n); lier(b, ...ids); return b; };
       z.append(pli('toi', 'Toi', propre(sec.toi.querySelector('.maintenant-file')), [sec.toi.querySelector('.cadre-r')], ['toi', sec.toi.dataset.l]),
-        pli('temps', 'Le temps', `${temps[0]?.t.split(',')[0]} · demain : ${temps[1]?.t.split(',')[0].toLowerCase()}`, temps.map((x) => x.l), ['temps']),
         pli('travaux', 'Travaux en cours', travaux.length ? (travaux.length > 1 ? String(travaux.length) : propre(travaux[0].querySelector('b'))) : 'Aucun', travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')], ['travaux']),
         pli('chiffres', 'Le domaine', `${cases[0].n} habitants · ${cases[2].n} · ${cases[3].n} pièces`, [lien(`${cases[0].n} habitants`, 'Gens', ['case-0', 'habitants']), lien(`${cases[1].n} lits pour ${cases[0].n}`, 'Logements', ['case-1', 'logements']), lien(`${cases[2].n} à manger`, 'Réserves', ['case-2', 'reserves']), lien(`${cases[3].n} pièces`, 'Commerce', ['case-3'])], []));
       if (lettres.length) z.append(pli('lettres', 'Lettres', String(lettres.length), lettres, ['lettres']));
@@ -150,9 +158,7 @@ window.VARIANTES = {
         ['messages', 'Messages', String(messages.length), messages.some((l) => /lettre/.test(propre(l))) ? 'dont une lettre' : 'à lire', 0, [...messages, ...lettres], null, ['savoir', 'lettres']],
       ];
       const page = faire('<div class="tableau-m"></div>');
-      const ciel = faire('<button type="button" class="pli-m ciel-m" data-pli="temps" data-seul aria-expanded="false"><b></b><span></span></button>');
-      ciel.prepend(temps[0].i.cloneNode(true)); ciel.querySelector('b').textContent = temps[0].t.split(',')[0]; ciel.querySelector('span').textContent = `demain : ${temps[1].t.split(',')[0].toLowerCase()}`; lier(ciel, 'temps');
-      const cielP = faire('<div class="dedans-m cadre-r" id="pli-temps" hidden></div>'); cielP.append(...temps.map((x) => x.l));
+      const [ciel, cielP] = bandeauCiel(temps);
       const g = faire('<div class="tuiles-m"></div>');
       for (const [cle, nom, gros, petit, mal, ls, onglet, ids] of tuiles) {
         const b = faire(`<button type="button" class="tuile-m${mal ? ' mal' : ''}" data-pli="${cle}" data-seul aria-expanded="false"><i>${picto(cle)}<em></em></i><b></b><span></span></button>`);

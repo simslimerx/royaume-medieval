@@ -14,7 +14,7 @@ img.image-res, img[data-m] { object-fit: contain; }
 :root[data-moment='nuit'] .regler-m { color: #1c1410; }
 .regler-m.discret, :root[data-moment='nuit'] .regler-m.discret { min-width: 76px; border: 1px solid var(--trait); background: var(--fond); color: var(--encre); }
 .essentiel-m .ligne-r p, .tableau-m .ligne-r p { font-size: 14.5px; }
-.essentiel-m > section:first-child h2 { margin-top: 0; }
+.essentiel-m > .dedans-m[hidden] + section h2 { margin-top: 12px; }
 .rien-m { padding: 14px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); font-weight: 600; }
 .pli-m { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; text-align: left; }
 .pli-m > b { flex: none; } .pli-m > span { flex: 1; min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; text-overflow: ellipsis; color: var(--encre-douce); font-size: 13.5px; }
@@ -32,5 +32,7 @@ img.image-res, img[data-m] { object-fit: contain; }
 .tuile-m[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre); }
 .tuiles-m > .dedans-m { grid-column: 1 / -1; }
 @media (min-width: 700px) { .tuiles-m { grid-template-columns: repeat(4, 1fr); } }
-@media (min-width: 1000px) { .essentiel-m { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; } .essentiel-m > section:nth-child(-n+2) h2 { margin-top: 0; } }
+@media (min-width: 1000px) { .essentiel-m { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; } .essentiel-m > :is(.ciel-m, .dedans-m) { grid-column: 1 / -1; } }
 .choisi-m { outline: 3px solid #1668c7; outline-offset: 2px; border-radius: 8px; background-color: #1668c722; }
+.essentiel-m > .dedans-m + section h2 { margin-top: 4px !important; }
+@media (min-width: 1000px) { .essentiel-m > section h2 { margin-top: 8px !important; } }

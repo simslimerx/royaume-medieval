@@ -8,21 +8,29 @@ La maquette : `maquettes/menus.html` (un seul fichier, à ouvrir dans un navigat
 
 ### Royaume, onglet « Aujourd’hui » (30 décembre)
 
-Demandé par le créateur : la page était trop longue et se répétait.
+Le créateur a comparé plusieurs présentations et choisi « l'essentiel d'abord ». À voir dans la maquette : Aller à…, Royaume, Aujourd'hui, « Choisi » (« Avant » est le jeu actuel).
 
-- **Ce qui manque, les ouvriers sans lit** : au lieu d'une phrase par personne (« Colin dort dehors et travaille mal : … »), une seule ligne dès qu'ils sont deux ou plus. En gras : « 3 ouvriers dorment dehors ». Dessous, en petit : « Un lit sous un toit, ou une hutte, sinon ils partent dans 3 jours. » (le délai le plus court du groupe). Un seul bouton « Voir », qui ouvre Gens, Ouvriers. Pour une seule personne, la phrase d'aujourd'hui reste, avec son nom.
-- **Disparaissent de cette page** : les sections « Réserves », « Habitants » et « Logements ». Elles gardent leurs onglets (Biens, Réserves ; Gens, Ouvriers ; Biens, Maisons), sans changement.
-- **Restent, dans cet ordre au téléphone** : les quatre cases du haut, « Toi », « Ce qui manque », « Le temps », « À savoir », « Lettres », « Travaux en cours », « Plus tard ».
+La page, de haut en bas :
 
-Proposé dans la maquette, puis confirmé par le créateur :
+1. **Le temps**, en une ligne (nouveau) : pictogramme du jour, « Pluie le matin » en gras, à droite « demain : nuageux », et un chevron. La toucher déplie les deux lignes d'aujourd'hui (« Aujourd’hui : Pluie le matin, de 5 h à 14 h », « Demain : Nuageux »). La section « Le temps » disparaît.
+2. **« Ce qui presse (3) »** remplace « Ce qui manque », cadre rouge, le nombre de lignes entre parenthèses. Une ligne par sorte de problème : titre court en gras, explication en petit, et un bouton rouge qui mène là où ça se règle.
+   - Hiver : « L’hiver arrive dans 3 jours » / « Il manque 5 jours de nourriture. Ramasse 21 paniers de baies. » / bouton **Ramasser** : passe en Agir, avec « Tiens le doigt sur un buisson pour cueillir ses baies. »
+   - Lits : « 3 ouvriers dorment dehors » (un seul : « Colin dort dehors ») / « Un lit sous un toit, ou une hutte, sinon ils partent dans 3 jours. » (le délai le plus court) / bouton **Loger** : ouvre Construire, Meubler, Dormir. La ligne « Il manque 1 lit » se fond dans celle-ci ; si personne ne dort dehors, elle reste seule.
+   - Rangements pleins : « Plus de place pour le bois et la pierre » / « Pose encore un bûcher et un tas de pierres. » / bouton **Poser** : ouvre Construire, Jardin, Abris.
+   - Pas de réserve : « Pas de réserve pour le fer » / « Pose un râtelier à barres. » / bouton **Poser** : ouvre Construire, Meubler.
+   - Les autres alertes gardent leur phrase et leur bouton d'aujourd'hui.
+   - Rien à signaler : une seule ligne, « Rien ne presse aujourd’hui. »
+3. **« On t’attend »** remplace « À savoir ». Mêmes phrases qu'aujourd'hui ; les liens « Voir » deviennent des boutons clairs qui disent ce qu'ils font : **Lire** (lettre), **Y aller** (marchand), **Choisir** (couleurs, prénom, métier d'un enfant), **Répondre** (une famille demande un ouvrier), **Voir** pour le reste. « Il n’y a rien à faire… » n'y est plus : « Toi » le dit déjà. La section disparaît si elle est vide.
+4. **« Le reste »** : des rangées repliées, un résumé à droite, à déplier d'un toucher.
+   - **Toi** (« Attend du travail ») : la file et les deux cases à cocher d'aujourd'hui.
+   - **Travaux en cours** (le nom s'il n'y en a qu'un, sinon leur nombre, ou « Aucun »).
+   - **Le domaine** (« 4 habitants · 22 jours · 1 240 pièces ») : quatre liens, vers Gens Ouvriers, Biens Maisons, Biens Réserves et Argent Commerce. Cela remplace les quatre cases du haut.
+   - **Lettres** (leur nombre).
+5. « Plus tard » (Justice), en gris, comme aujourd'hui.
 
-- Même regroupement pour les rangements pleins : « Plus de place pour le bois et la pierre », et dessous « Pose encore un bûcher et un tas de pierres. » ; « Voir » ouvre Biens, Réserves.
-- Les quatre cases du haut se touchent, avec un petit « › » : habitants ouvre Gens, Ouvriers ; lits ouvre Biens, Maisons ; à manger ouvre Biens, Réserves ; pièces ouvre Argent, Commerce.
-- Sur ordinateur, deux colonnes au lieu de trois : « Toi », « Ce qui manque », « Le temps » à gauche ; « Travaux en cours », « À savoir », « Lettres » à droite.
+Disparaissent de cette page : les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas).
 
-## En discussion (ne rien appliquer)
-
-- **Royaume, « Aujourd’hui »** : deux présentations plus poussées sont montrées au créateur à côté de l'ancienne, « B · essentiel » (ce qui presse d'abord, un bouton pour régler chaque chose, le reste replié) et « C · cases » (huit grandes cases, rouges quand ça va mal). Tant qu'il n'a pas choisi, la version arrêtée est celle décrite plus haut.
+Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 
 ## Demandé d'avance
 
