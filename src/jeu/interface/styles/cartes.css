@@ -3,9 +3,10 @@
 :root[data-moment='nuit'] .carte-gens { --bon: #a9c97e; --sur-accent: #1c1410; }
 .carte-gens :is(.bon, .bon > b) { color: var(--bon); }
 .carte-gens :is(.mal, .mal > b) { color: var(--accent); }
-.tete-gens { flex: none; display: flex; align-items: center; min-height: 54px; padding: 0 4px 0 9px; }
-.qui-tete { flex: 1; align-self: stretch; display: flex; align-items: center; min-width: 0; }
-.image-gens { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-right: 8px; border-radius: 50%; background: var(--fond); }
+.tete-gens { flex: none; display: flex; align-items: center; min-height: 54px; padding: 0 4px 0 0; }
+/* Le portrait ferme la carte : 55 pixels de large, et toute la hauteur, pour le doigt. */
+.portrait-tete { flex: none; align-self: stretch; display: flex; align-items: center; min-height: 44px; padding: 0 8px 0 9px; }
+.image-gens { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--fond); }
 .image-gens > .portrait { width: 38px; height: 38px; }
 .image-gens > .icone { width: 22px; height: 22px; }
 .tete-gens p { flex: 1; min-width: 0; padding: 7px 0; }

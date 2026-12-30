@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
+import { unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { allumer, peupler } from '../../src/jeu/interface/morceaux';
 import { rubriquesRoyaume } from '../../src/jeu/interface/royaume/rubriques';
@@ -47,6 +48,24 @@ describe('au doigt', () => {
     expect(s.revenir()).toBe(true);
     expect(s.familles.trace).toBeNull();
     expect(s.partie.etat.horloge.vitesse).toBe(1);
+  });
+  it('d’une famille à l’autre, un seul toucher ; sur la terre de la même famille, la carte se ferme', () => {
+    const e = unVillage(2);
+    const { s, toucher } = telephone(e);
+    const [a, b] = familles(e).map((f) => ({ id: f.id, ...f.terre!.parcelle! }));
+    // Dans un coin de leur terre, loin de tout passant.
+    const chez = (f: NonNullable<typeof a>) => {
+      s.camera.recadrer({ x0: f.x - 2, y0: f.y - 2, x1: f.x + f.l + 2, y1: f.y + f.h + 2 }, { anime: false });
+      const [x, y] = [f.x + 0.4, f.y + f.h - 0.4];
+      expect(s.familles.sous({ x, y })).toBe(f.id);
+      toucher(x, y);
+    };
+    chez(a!);
+    expect(s.familles.carte?.id).toBe(a!.id);
+    chez(b!);
+    expect(s.familles.carte?.id).toBe(b!.id);
+    chez(b!);
+    expect(s.familles.carte).toBeNull();
   });
   it('un toucher pose une parcelle de la bonne taille ; « Donner » les y envoie, et le temps repart', () => {
     const { t, s, pre } = devant(attend);

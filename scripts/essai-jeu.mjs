@@ -4401,7 +4401,7 @@ const versPage = async ({ page, ordi, attendre }, rubrique, nom) => {
     await attendre(300);
   }
 };
-/** Le milieu d'un carré de 44 pixels où l'on touche la carte du pays, à côté d'une petite carte ; null : il n'y en a pas. `sur` : 'eux', sur la terre de la famille ouverte. */
+/** Le milieu d'un carré de 44 pixels où l'on touche la carte du pays, à côté d'une petite carte ; null : il n'y en a pas. `sur` : 'eux', sur la terre de la famille ouverte ; 'personne', chez aucune autre famille. */
 const placeACote = (o, sur = null) => o.lire((x) => {
   const { session: s } = window.jeu;
   const carte = document.querySelector('.carte-gens:not([hidden])').getBoundingClientRect();
@@ -4409,14 +4409,15 @@ const placeACote = (o, sur = null) => o.lire((x) => {
   let mieux = null;
   for (let b = 22; b <= innerHeight - 22; b += 6) for (let a = 22; a <= innerWidth - 22; a += 6) {
     if (![[0, 0], [-22, -22], [22, -22], [-22, 22], [22, 22], [0, -22], [0, 22], [-22, 0], [22, 0]].every(([i, j]) => libre(Math.min(innerWidth - 1, a + i), Math.min(innerHeight - 1, b + j)))) continue;
-    if (x === 'eux' && s.familles.sous(s.camera.versMonde({ x: a, y: b })) !== s.familles.carte?.id) continue;
+    const chez = x && s.familles.sous(s.camera.versMonde({ x: a, y: b }));
+    if (x === 'eux' ? chez !== s.familles.carte?.id : chez && chez !== s.familles.carte?.id) continue;
     const loin = Math.hypot(a - (carte.left + carte.right) / 2, b - (carte.top + carte.bottom) / 2);
     if (!mieux || loin < mieux.loin) mieux = { x: a, y: b, loin };
   }
   return mieux;
 }, sur);
 /** Fermer une petite carte comme le joueur : elle n'a pas de croix, on touche à côté. */
-const fermerCarte = async (o, sur = null) => {
+const fermerCarte = async (o, sur = 'personne') => {
   const p = await placeACote(o, sur);
   verifier(p, 'il y a où toucher à côté de la carte');
   await o.t.toucher(p);
@@ -7848,7 +7849,7 @@ async function cartesGens() {
   const [ville, foyers, dette, arrivee] = [await preparerVillage(), await preparerFoyers(), await preparerPrets(), await preparerDomaine()];
   const TAILLES = [['320', { width: 320, height: 568 }], ['360', { width: 360, height: 780 }], ['couche', { width: 780, height: 360 }], ['ordi', { width: 1366, height: 768 }]];
   let o;
-  /** Là où il ne reste que l'en-tête à toucher. */
+  /** Là où il ne reste que le portrait à toucher. */
   const serrees = [];
   const tenir = async (nom, quoi = '.carte-famille') => {
     await o.page.waitForSelector(`${quoi}:visible`, { timeout: 8000 });
@@ -7877,9 +7878,9 @@ async function cartesGens() {
         return l;
       }, quoi);
       if (!(await placeACote(o))) {
-        // Un très petit écran plein de messages : il reste l'en-tête, qui ferme aussi.
-        const tete = await o.page.locator(`${quoi} .qui-tete`).boundingBox();
-        if (taille !== '320' || tete.width < 150 || tete.height < 43.5) fautes.push('nulle part où toucher pour la fermer');
+        // Un très petit écran plein de messages : il reste le portrait, qui ferme aussi.
+        const tete = await o.page.locator(`${quoi} .portrait-tete`).boundingBox();
+        if (taille !== '320' || tete.width < 43.5 || tete.height < 43.5) fautes.push('nulle part où toucher pour la fermer');
         serrees.push(`${nom} (${taille})`);
       }
       if (await o.page.locator(`${quoi} .icone path[d="M6 6l12 12M18 6L6 18"]`).count()) fautes.push('une croix');
@@ -7912,7 +7913,7 @@ async function cartesGens() {
   await o.autour({ x: maison.x + maison.l / 2, y: maison.y + maison.h / 2 + 4 }, 7);
   await fermerCarte(o, 'eux');
   await fermee('toucher chez eux');
-  const clic = await placeACote(o);
+  const clic = await placeACote(o, 'personne');
   await o.page.mouse.click(clic.x, clic.y);
   await fermee('un clic à côté');
   await o.page.keyboard.press('Escape');
@@ -7922,8 +7923,11 @@ async function cartesGens() {
   verifier((await o.page.locator('.carte-famille .fermer-voix').getAttribute('aria-label')) === 'Fermer', 'la voix a un bouton Fermer');
   await o.lire(() => document.querySelector('.carte-famille .fermer-voix').click());
   await fermee('le bouton de la voix');
-  await o.page.locator('.carte-famille .qui-tete b').tap();
-  await fermee('l’en-tête');
+  await o.page.locator('.carte-famille .tete-gens b').tap();
+  await o.attendre(500);
+  verifier(await o.page.locator('.carte-famille').isVisible(), 'toucher le nom ne ferme pas');
+  await o.page.locator('.carte-famille .portrait-tete').tap();
+  await fermee('le portrait');
   await regler({ bonheur: 45, toit: 0, faim: 3, dette: undefined }, { nom: 'Charpentier' });
   await tenir('nom-long');
   await regler({ bonheur: 22, toit: 40, faim: 2, grenier: 3, cote: 0, demande: { pas: 0, ouverte: true } });
@@ -8029,7 +8033,7 @@ async function cartesGens() {
     await tenir(`raisons-${i + 1}`, '.carte-rencontre');
   }
   await o.contexte.close();
-  if (serrees.length) console.log(`Seul l’en-tête reste à toucher : ${serrees.join(', ')}.`);
+  if (serrees.length) console.log(`Seul le portrait reste à toucher : ${serrees.join(', ')}.`);
   console.log('Les petites cartes d’une famille et d’une rencontre, tous leurs cas, quatre tailles, jour et nuit.');
 }
 

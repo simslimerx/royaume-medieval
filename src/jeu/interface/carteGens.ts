@@ -102,10 +102,10 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
   // Pas de croix : on touche à côté, Échap, ou le retour du téléphone. La voix, elle, garde un bouton.
   const fermer = nommer(bouton('voix-r fermer-voix', () => o.fermer()), 'fermer', 'Fermer');
   const corps = h('div', 'corps-gens');
-  // Sur un très petit écran, il reste peu de place à côté : toucher le portrait ou le nom la ferme aussi.
-  const qui = h('div', 'qui-tete', image, h('p', '', nom, sous));
-  qui.addEventListener('click', () => o.fermer());
-  const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', qui, infos), corps, fermer);
+  // Sur un très petit écran, il reste peu de place à côté : toucher le portrait la ferme aussi. Pas le nom : on l'écrira là.
+  const ferme = h('div', 'portrait-tete', image);
+  ferme.addEventListener('click', () => o.fermer());
+  const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', ferme, h('p', '', nom, sous), infos), corps, fermer);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let [vu, vuImage, prochain, heure, appui] = ['', '', 0, 0, false];

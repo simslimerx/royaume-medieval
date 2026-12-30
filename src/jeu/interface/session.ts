@@ -847,7 +847,7 @@ export class Session implements EcouteurGestes {
     if (this.recolte.pointage) return this.recolte.pointer(this.camera.versMonde(ecran));
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
-    if (this.toucherACote()) return;
+    if (this.toucherACote(p)) return;
     if (this.visite && this.toucherEtage(p)) return;
     if (this.visite && !this.dictee.qui) {
       // Quelqu'un d'une famille, ou sa terre : sa petite carte.
@@ -1215,9 +1215,17 @@ export class Session implements EcouteurGestes {
     this.espaceTenue = false;
   }
 
-  /** Une petite carte de quelqu'un est ouverte : toucher à côté la referme, et rien d'autre, même chez eux ou chez un voisin, comme pour les petits menus. Elle n'a pas de croix. */
-  private toucherACote(): boolean {
+  /** Une petite carte de quelqu'un est ouverte : toucher à côté la referme, et rien d'autre, même sur leur propre terre. Une autre famille, ou l'invité, prend sa place d'un seul toucher. Elle n'a pas de croix. */
+  private toucherACote(p: Vec): boolean {
     if (!this.familles.carte && this.maFamille.carte === null) return false;
+    if (!this.tiroir) {
+      const invite = MA_FAMILLE_BRANCHEE ? this.maFamille.sous(p) : null;
+      const autre = invite ?? this.familles.sous(p);
+      if (autre && autre !== (this.familles.carte?.id ?? this.maFamille.carte)) {
+        (invite ? this.maFamille : this.familles).ouvrir(autre);
+        return true;
+      }
+    }
     this.familles.fermer();
     this.maFamille.fermer();
     // Sous un tiroir, on ne la voyait pas : ce toucher est pour lui.
