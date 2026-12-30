@@ -1,8 +1,10 @@
+import { texteLibreDe } from '../../donnees/mobilier';
+import { versMonde } from '../../modele/geometrie';
 import { contourCible, contourMaison, pieceSous, porteUnNom } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
-import type { EtatJeu, ExterieurPose } from '../contrat';
+import type { Affichage, EtatJeu, ExterieurPose } from '../contrat';
 import type { CibleAgir, Fiche, LigneFiche } from './fiches';
-import { LETTRES_NOM, type Lieu, allerA, chantierDe, cleMaison, essayerNom, habitants, lieuDe, lieuDeLaPancarte, nomDonne, nomSurPlace, pancarteDuLieu, regionEnclos, sorteDuLieu } from './lectures';
+import { LETTRES_NOM, type Lieu, allerA, chantierDe, cleMaison, essayerNom, habitants, lieuDe, lieuDeLaPancarte, lieuxDe, nomDonne, nomSurPlace, pancarteDuLieu, regionEnclos, sorteDuLieu } from './lectures';
 import { tourDesCases } from '../moteur/limites';
 
 /**
@@ -120,4 +122,26 @@ const enPhrase = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 export function boutonDuLieu(etat: EtatJeu, l: Lieu, tous: readonly Lieu[]): string {
   const nom = nomDonne(etat, l.cle);
   return nom ?? (tous.some((x) => x !== l && x.sorte === l.sorte) ? sorteDuLieu(etat, l.cle) : `${l.article === 'l’' ? 'L’' : `${l.article.charAt(0).toUpperCase()}${l.article.slice(1)} `}${enPhrase(l.nu)}`);
+}
+
+let surCarte: { cle: readonly unknown[]; noms: NonNullable<Affichage['noms']>; pancartes: ReadonlySet<string> } | null = null;
+/** Les noms des lieux nommés, au-dessus de leur pancarte (`Affichage.noms`), et ces pancartes. Le même objet tant que ni un nom, ni une pancarte ne change. */
+export function nomsSurLaCarte(etat: EtatJeu): { noms: NonNullable<Affichage['noms']>; pancartes: ReadonlySet<string> } {
+  const s = etat.simulation;
+  const cle = [s?.lieux, etat.exterieurs, etat.maisons, s?.parcelles, s?.elevage?.enclos, s?.familles?.familles, s?.familles?.laissees, s?.familles?.village?.zones];
+  if (surCarte && cle.every((x, i) => x === surCarte!.cle[i])) return surCarte;
+  const noms = Object.keys(s?.lieux?.pancartes ?? {}).length === 0 ? [] : [...lieuxDe(etat).values()].flatMap((l) => {
+    const [id, texte] = [pancarteDuLieu(etat, l.cle), nomDonne(etat, l.cle)];
+    if (id === undefined || texte === undefined) return [];
+    const e = etat.exterieurs.find((x) => x.id === id) ?? [...(s?.familles?.familles ?? []), ...(s?.familles?.laissees ?? [])].flatMap((f) => f.exterieurs ?? []).find((x) => x.id === id);
+    const t = e && texteLibreDe(e.type, e.modele);
+    if (!t) return [];
+    const k = e.echelle ?? 1;
+    const a = e.angle + (t.angle ?? 0);
+    return [{ id, texte, ...versMonde(e, { x: t.ancre.x * k, y: t.ancre.y * k }), haut: ((Math.abs(Math.sin(a)) * t.largeur + Math.abs(Math.cos(a)) * t.hauteur) / 2) * k }];
+  });
+  // Les gens bougent, pas les pancartes : même liste, même objet.
+  const memes = surCarte && JSON.stringify(surCarte.noms) === JSON.stringify(noms);
+  surCarte = memes ? { ...surCarte!, cle } : { cle, noms, pancartes: new Set(noms.map((n) => n.id)) };
+  return surCarte;
 }

@@ -219,3 +219,25 @@ describe('la carte d’une famille', () => {
     expect(S.nomDonne(s.partie.etat, cle)).toBe('La Boulange');
   }, 60000);
 });
+
+describe('les noms sur la carte', () => {
+  it('en Regarder seulement, et jamais la bulle d’une pancarte qui nomme ; un texte libre garde la sienne', () => {
+    const { e, id } = planter(L.e, 'halle1', 'La Grande Halle');
+    const libre = planter(e, 'maison1', undefined, 'Attention au chien');
+    const j = jeu(libre.e);
+    expect([j.s.affichage().noms, [...j.s.affichage().pancartesDeLieu!]]).toEqual([undefined, [id]]);
+    j.s.changerOutil('batir');
+    expect(j.s.affichage().noms).toBeUndefined();
+    j.s.changerOutil('regarder');
+    expect(j.s.affichage().noms!.map((n) => [n.id, n.texte])).toEqual([[id, 'La Grande Halle']]);
+    // Le même objet d'une image à l'autre : rien ne se refait.
+    const { noms } = j.s.affichage();
+    j.s.partie.vivre(S.avancer(j.etat(), 1 / 30));
+    expect(j.s.affichage().noms).toBe(noms);
+  });
+  it('sans aucun nom, rien n’est donné au moteur', () => {
+    const j = jeu(planter(L.e, 'halle1').e);
+    j.s.changerOutil('regarder');
+    expect([j.s.affichage().noms, j.s.affichage().pancartesDeLieu]).toEqual([undefined, undefined]);
+  });
+});

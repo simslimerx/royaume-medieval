@@ -12,6 +12,7 @@ import { CameraJeu } from './camera';
 import { LIT_CARAVANE, PIECES } from '../../simulation/donnees/caravane';
 import { premiereMaison } from './devis';
 import { type ChoixSol, avecPlancher } from './plancher';
+import { nomsSurLaCarte } from './lieux';
 import { Nommer } from './nommer';
 import { Roulette } from './roulette';
 import { Dictee } from './dictee';
@@ -1422,7 +1423,9 @@ export class Session implements EcouteurGestes {
     const m = { haut: z.y0, gauche: z.x0, bas: this.camera.hauteur - z.y1, droite: this.camera.largeur - z.x1 };
     if (JSON.stringify(m) !== JSON.stringify(this.margesUtiles)) this.margesUtiles = m;
     const etage = this.etages.affichage;
-    return { margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
+    // Le nom d'un lieu ne se lit qu'en Regarder ; sa pancarte n'a pas de bulle ailleurs.
+    const { noms, pancartes } = nomsSurLaCarte(apercu ?? this.partie.etat);
+    return { ...(noms.length && { pancartesDeLieu: pancartes, ...(this.outil === 'regarder' && !this.main && !this.familles.trace && { noms }) }), margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...(this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' && { zonePeinte: this.zonePeinte() }), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
   }
 
   private memoVu: { apercu: unknown; present: unknown; carte: EtatJeu['carte'] } | null = null;

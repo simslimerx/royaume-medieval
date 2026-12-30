@@ -464,7 +464,7 @@ export class MoteurGl implements MoteurJeu {
   /** Étiquettes des pancartes, gardées d'une image à l'autre : c'est ce qui les rend stables. */
   private etiquettes: Etiquette[] = [];
   private etiquettesBougent = false;
-  private sourcesEtiquettes: { exterieurs: unknown; traces: unknown; toits: string } | null = null;
+  private sourcesEtiquettes: { exterieurs: unknown; traces: unknown; toits: string; noms: unknown; pancartesDeLieu: unknown } | null = null;
   private regle: CanvasRenderingContext2D | null = null;
   private reserve: Reserve;
   /** Blocs à l'échelle de l'écran, ceux de l'échelle précédente en attendant, et la carte d'ensemble en secours. */
@@ -960,7 +960,7 @@ export class MoteurGl implements MoteurJeu {
     const [dx, dy] = [this.largeur / 2 / pres, this.hauteur / 2 / pres];
     this.blocsConnus(m, etat, { x0: camera.cx - dx, y0: camera.cy - dy, x1: camera.cx + dx, y1: camera.cy + dy }, 1.5);
     this.aRefaire = this.manque = false;
-    this.releverEtiquettes(etat);
+    this.releverEtiquettes(etat, affichage);
     this.peindreGuides(etat, affichage, env, dt);
     if (this.image % 120 === 0) this.balayer();
     this.chantier.distribuer();
@@ -1640,7 +1640,7 @@ export class MoteurGl implements MoteurJeu {
       if (avant && avant < this.palier) this.affiner();
     }
     this.solTroue = this.trouSol || !s.solPret || s.trous.some((q) => seTouchent(q, this.zone));
-    this.releverEtiquettes(etat);
+    this.releverEtiquettes(etat, affichage);
     for (const q of s.lumieres) {
       if (q.l.scintille) s.flammes.push(q.l);
       s.portees.push(porteeDe(q.l));
@@ -4946,13 +4946,13 @@ export class MoteurGl implements MoteurJeu {
   // ---------------------------------------------------------------- Guides
 
   /** Refait la liste des étiquettes quand une pancarte, son texte ou un toit a changé. Celles qui restent gardent leur place. */
-  private releverEtiquettes(etat: EtatJeu): void {
+  private releverEtiquettes(etat: EtatJeu, { noms, pancartesDeLieu }: Pick<Affichage, 'noms' | 'pancartesDeLieu'>): void {
     const fermees = etat.maisons.filter((m) => (this.toits.get(m.id)?.t ?? 1) > 0.5);
     const auFond = this.etageVise < -1;
     const toits = fermees.map((m) => `${m.id}:${m.x},${m.y},${m.angle}`).join() + (auFond ? '|fond' : '');
     const v = this.sourcesEtiquettes;
-    if (v && v.exterieurs === etat.exterieurs && v.traces === etat.traces && v.toits === toits) return;
-    this.sourcesEtiquettes = { exterieurs: etat.exterieurs, traces: etat.traces, toits };
+    if (v && v.exterieurs === etat.exterieurs && v.traces === etat.traces && v.toits === toits && v.noms === noms && v.pancartesDeLieu === pancartesDeLieu) return;
+    this.sourcesEtiquettes = { exterieurs: etat.exterieurs, traces: etat.traces, toits, noms, pancartesDeLieu };
     const anciennes = new Map(this.etiquettes.map((e) => [e.id, e]));
     this.regle ??= document.createElement('canvas').getContext('2d')!;
     const regle = this.regle;
@@ -4969,7 +4969,7 @@ export class MoteurGl implements MoteurJeu {
       res.push(Object.assign(a ?? { id, choisie: false, active: false, placee: false, etage: 0, presence: 0, opacite: 0, pied: 0, gauche: 0, sommet: 0, px: 0, py: 0, distance: 0 }, { texte, mesure, x, y, haut }) as Etiquette);
     };
     for (const e of etat.exterieurs) {
-      if (!e.texte) continue;
+      if (!e.texte || pancartesDeLieu?.has(e.id)) continue;
       const s = texteLibreDe(e.type, e.modele);
       if (!s) continue;
       const k = e.echelle ?? 1;
@@ -4981,6 +4981,11 @@ export class MoteurGl implements MoteurJeu {
       if (!t.texte) continue;
       const p = ancreTexteTrace(t.type, t.trace, t.ferme);
       if (p) ajouter(`t:${t.id}`, t.texte, p.x, p.y, 0.25);
+    }
+    for (const n of noms ?? []) {
+      const avant = res.length;
+      ajouter(`n:${n.id}`, n.texte, n.x, n.y, n.haut);
+      if (res.length > avant) res.at(-1)!.nom = true;
     }
     this.etiquettes = res;
   }
