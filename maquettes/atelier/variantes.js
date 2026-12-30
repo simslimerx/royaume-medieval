@@ -1863,6 +1863,16 @@ const etatK = (x) => { const l = MANQUE_K(x).map(([r]) => r); if (x.etat) return
 const choseK = (x, o, choisir1) => { const M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]], l = modelesK(x, o), y = l.find((m) => m[0] === M?.de) || l[0] || x, [dit, mal] = etatK(y), b = gesteF('<button type="button" class="carte-k"><span class="cadre-k"></span><b></b><em></em></button>', () => choisir1(x, b)); b.dataset.l = 'h-ch-' + x[0]; b.firstChild.append(imageK(x, o, familleK(x))); if (l.length > 1) { const n = faire('<i></i>'); n.textContent = l.length; b.firstChild.append(n); } b.querySelector('b').textContent = x[0]; const e = b.querySelector('em'); e.textContent = mal && dit.length > 13 ? majuscule(dit.replace('Manque ', '')) : dit.length > 12 ? dit.split(' : ')[0] : dit; if (x[0].length > 11) b.classList.add('long-k'); e.className = mal ? 'mal-k' : 'don-k'; return b; };
 /** Ce qu'il faut : les mêmes cases que sur un chantier. */
 const prixK = (x, o) => { const l = Object.entries(x[2]), g = faire('<div class="mats-c"></div>'); if (!l.length) { const p = faire('<p class="doux rien-k"></p>'); p.textContent = x[5] ? 'Rien à payer, c’est dans ta caravane' : 'Rien à payer'; return p; } g.append(...l.map(([r, n]) => { const a = aK(r), m = { a: Math.min(a, n), q: n, manque: a < n }, c = faire('<div class="mat-c"></div>'); c.title = r; c.append(resK(r, o), nombreC(m)); if (l.length > 4) g.classList.add('serre-k'); if (m.manque) { c.classList.add('faute-c'); const j = barreM(10); j.firstChild.style.width = (100 * a) / n + '%'; c.append(j); } else { const e = faire('<em></em>'); e.textContent = r; c.append(e); } return c; })); return g; };
+/** Glisser de gauche à droite sur une page du tiroir : la page d'avant. Elle suit le doigt, et reprend sa place si l'on n'est pas allé assez loin. */
+const reculerK = (t, retour) => {
+  let d = null, dx = 0, fini = 0; const ou = (e) => (e.touches ? e.touches[0] : e);
+  const debut = (e) => { if (e.target.closest('input')) return; const q = ou(e); d = { x: q.clientX, y: q.clientY, sens: 0 }; dx = 0; };
+  const bouge = (e) => { if (!d || (!e.touches && !e.buttons)) return void (d = null); const q = ou(e), y = Math.abs(q.clientY - d.y); dx = q.clientX - d.x; if (!d.sens && Math.max(Math.abs(dx), y) > 8) d.sens = dx > 0 && dx > 1.5 * y ? 1 : -1; if (d.sens === 1) { if (e.cancelable) e.preventDefault(); t.lastChild.style.transform = `translateX(${Math.max(0, dx)}px)`; t.lastChild.style.opacity = Math.max(0.4, 1 - dx / 400); } };
+  const fin = () => { if (d?.sens === 1) { fini = Date.now(); t.lastChild.style.transform = ''; t.lastChild.style.opacity = ''; if (dx > 60) retour(); } d = null; };
+  t.addEventListener('touchstart', debut, { passive: true }); t.addEventListener('touchmove', bouge, { passive: false }); t.addEventListener('touchend', fin); t.addEventListener('touchcancel', () => { dx = 0; fin(); });
+  t.addEventListener('mousedown', debut); t.addEventListener('mousemove', bouge); t.addEventListener('mouseup', fin); t.addEventListener('dragstart', (e) => e.preventDefault());
+  t.addEventListener('click', (e) => { if (Date.now() - fini < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
+};
 /** Le mode en entier. `ouvrir(E)` dessine l'accueil de chaque idée ; le prix et le placement sont les mêmes partout. */
 function modeK(jeu, o, accueil) {
   const bas = jeu.querySelector('.bas'), tire = jeu.querySelector('.outils'); if (!bas || !tire) return;
@@ -1873,7 +1883,7 @@ function modeK(jeu, o, accueil) {
   const cinq = [...barre.children], calque = faire('<div class="calque-k"></div>'); jeu.querySelector('.fond-m').after(calque); E.calque = calque;
   E.poserNav = (l) => { const r = tire.querySelector('.rangee'); r.replaceChildren(...(l || cinq)); };
   E.fermer = () => { for (const x of jeu.querySelectorAll('.k-m')) x.remove(); calque.replaceChildren(...[...calque.children].filter((c) => c.classList.contains('bati-k'))); calque.onclick = null; };
-  E.tiroir = (titre, retour, ...l) => { const t = faire('<section class="tiroir k-m"><div class="tete-k"><h2></h2></div><div class="corps-k"></div></section>'), h = t.querySelector('.tete-k'); h.querySelector('h2').textContent = titre; if (retour) h.prepend(gesteF(`<button type="button" class="rond-k" aria-label="Retour">${trace('M14.5 5L8 12l6.500 7')}</button>`, retour)); h.append(gesteF(`<button type="button" class="rond-k" aria-label="Fermer">${trace('M6 6l12 12M18 6L6 18')}</button>`, () => { E.fermer(); E.attendre(); })); t.lastChild.append(...l.filter(Boolean)); bas.prepend(t); return t; };
+  E.tiroir = (titre, retour, ...l) => { const t = faire('<section class="tiroir k-m"><div class="tete-k"><h2></h2></div><div class="corps-k"></div></section>'), h = t.querySelector('.tete-k'); h.querySelector('h2').textContent = titre; if (retour) h.prepend(gesteF(`<button type="button" class="rond-k" aria-label="Retour">${trace('M14.5 5L8 12l6.500 7')}</button>`, retour)); h.append(gesteF(`<button type="button" class="rond-k" aria-label="Fermer">${trace('M6 6l12 12M18 6L6 18')}</button>`, () => { E.fermer(); E.attendre(); })); t.lastChild.append(...l.filter(Boolean)); if (retour) reculerK(t, retour); bas.prepend(t); return t; };
   /** Tiroir fermé : la carte entière. Toucher ce qui existe ouvre son petit menu. */
   E.attendre = () => { E.poserNav(E.onglets?.()); const r = gesteF('<button type="button" class="rouvrir-k k-m">Choisir</button>', () => E.accueil()); bas.prepend(r); calque.onclick = (e) => E.toucher(e); };
   E.toucher = (e) => { E.petitMenu(e.offsetX, e.offsetY); };
@@ -1898,27 +1908,27 @@ function modeK(jeu, o, accueil) {
     };
     dessiner(); const z = faire('<div class="rayon-k"></div>'); z.append(g); E.tiroir(x[0], () => E.accueil(), z, d).classList.add('haut-k');
   };
-  /** La petite liste du jeu, par-dessus : une ligne par modèle. La ligne touchée montre son prix au bas de la même fenêtre, avec « Placer ». */
+  /** La petite liste du jeu, dans le tiroir, à la place des cases : une ligne par modèle. La ligne touchée montre son prix au bas, avec « Placer ». */
   E.prix = (x, carte) => {
-    const deja = jeu.querySelector('.liste-k'); if (deja) { const meme = deja.dataset.de === x[0]; deja.remove(); for (const c of jeu.querySelectorAll('.carte-k[aria-expanded]')) c.removeAttribute('aria-expanded'); if (meme) return; }
+    E.glisse = jeu.querySelector('.cartes-k')?.scrollLeft || 0;
     const M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]], l = modelesK(x, o), une = [...x]; une.f = familleK(x); const lignes = l.length ? l : [une], vise = lignes.find((m) => m[0] === M?.de) || lignes[0]; let vu = vise, teinte = 0, haut = null;
-    const p = faire('<div class="petit-menu large k-m liste-k" role="dialog"></div>'); p.dataset.de = x[0]; p.setAttribute('aria-label', x[0]); carte?.setAttribute('aria-expanded', 'true');
+    const p = faire('<div class="petit-menu large liste-k"></div>'); let retour = null;
     const prendre = (m, im) => { if (m.metier) return dire(`Il faut un ${m.metier}.`); const y = [...m]; y.f = m.f; if (im) y[1] = im; y[1] ||= x[1]; E.placer(y); };
     const vignette = (m) => { const i = imageK(m[1] ? m : [0, x[1] && lignes.length === 1 ? x[1] : null], o, familleK(x)); i.classList.add('vignette'); return i; };
     const liste = () => {
-      const z = faire('<div class="fenetre-crans"></div>');
+      const z = faire('<div class="fenetre-crans"></div>'); retour = null; T.querySelector('h2').textContent = x[0];
       for (const m of lignes) { const [dit, mal] = etatK(m), r = faire('<div class="rang-cran"></div>'), b = gesteF('<button class="cran" type="button"><b></b><span class="etat-cran"></span></button>', () => { vu = m; teinte = 0; haut = p.querySelector('.fenetre-crans').scrollTop; liste(); }), i = gesteF('<button class="info-menu info-cran" type="button"><i>i</i></button>', () => infos(m)); if (m === vu) { b.classList.add('vise'); b.setAttribute('aria-current', 'true'); } b.prepend(vignette(m)); b.querySelector('b').textContent = m[0]; const e = b.querySelector('.etat-cran'); e.textContent = dit; e.classList.add(mal ? 'manque' : 'bon'); i.setAttribute('aria-label', `À quoi sert : ${m[0]}`); r.append(b, i); z.append(r); }
       const f = faire('<div class="prix-l"><div class="titre-k"><p><b></b><span></span></p></div></div>'), t = f.firstChild, dit = t.querySelector('span'); t.querySelector('b').textContent = vu[0]; dit.textContent = vu.metier ? `Il faut un ${vu.metier}` : vu[5] || (/^\d+ \S+$/.test(vu[3]) ? `${vu[3]} environ` : vu[3] || 'Possible'); if (vu.metier) dit.className = 'mal-k';
       if (M?.de === vu[0] && M.teintes.length > 1) { const q = faire('<div class="teintes-k"></div>'); q.append(...M.teintes.map(([n, im], i) => { const b = gesteF('<button type="button"></button>', () => { teinte = i; haut = z.scrollTop; liste(); }); b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(i === teinte)); b.append(faire(`<img alt="" src="${o.D.images[im]}">`)); return b; })); t.append(q); }
       const g = gesteF('<button type="button" class="geste-p fort-k">Placer</button>', () => prendre(vu, M?.de === vu[0] ? M.teintes[teinte]?.[1] : null)), w = faire('<div class="gestes-p"></div>'); g.disabled = !!vu.metier; w.append(g); if (Object.keys(vu[2]).length) f.append(prixK(vu, o)); f.append(w); p.replaceChildren(z, f); loger();
     };
     const infos = (m) => {
-      const t = faire('<div class="tete-crans"><b></b></div>'), z = faire('<div class="fenetre-crans infos-k"></div>'), dit = o.D.catalogue.dits[m[0]], titre = (n) => { const h = faire('<h3></h3>'); h.textContent = n; return h; }, texte = (n, c) => { const q = faire('<p></p>'); q.textContent = n; if (c) q.className = c; return q; };
-      t.prepend(gesteF(`<button class="retour-menu" type="button" aria-label="Revenir">${trace('M14.5 5L8 12l6.500 7')}</button>`, liste)); t.querySelector('b').textContent = m[0]; t.append(gesteF(`<button class="info-menu" type="button" aria-label="Fermer">${trace('M6 6l12 12M18 6L6 18')}</button>`, () => E.prix(x, carte)));
-      if (dit) z.append(titre('Ce qu’il change'), texte(dit)); z.append(titre('Pour le faire'), prixK(m, o)); if (m[3] && !m[5]) z.append(texte(/^\d+ \S+$/.test(m[3]) ? `${m[3]} environ` : m[3])); if (m.metier) z.append(texte(`Il faut un ${m.metier}`, 'manque')); p.replaceChildren(t, z); loger();
+      const z = faire('<div class="fenetre-crans infos-k"></div>'), dit = o.D.catalogue.dits[m[0]], titre = (n) => { const h = faire('<h3></h3>'); h.textContent = n; return h; }, texte = (n, c) => { const q = faire('<p></p>'); q.textContent = n; if (c) q.className = c; return q; };
+      haut = p.querySelector('.fenetre-crans')?.scrollTop ?? null; retour = liste; T.querySelector('h2').textContent = m[0];
+      if (dit) z.append(titre('Ce qu’il change'), texte(dit)); z.append(titre('Pour le faire'), prixK(m, o)); if (m[3] && !m[5]) z.append(texte(/^\d+ \S+$/.test(m[3]) ? `${m[3]} environ` : m[3])); if (m.metier) z.append(texte(`Il faut un ${m.metier}`, 'manque')); p.replaceChildren(z);
     };
-    const loger = () => { const garde = haut; requestAnimationFrame(() => { const z = p.querySelector('.fenetre-crans:not(.infos-k)'), c = p.querySelector('.vise'); if (z && c) { if (garde !== null) z.scrollTop = garde; const y = c.parentNode.offsetTop; if (y < z.scrollTop) z.scrollTop = y; else if (y + 40 > z.scrollTop + z.clientHeight) z.scrollTop = y + 40 - z.clientHeight; } }); const t = jeu.querySelector('.tiroir.k-m'), r = t.getBoundingClientRect(), q = t.querySelector('.rayon-k').getBoundingClientRect(), c = carte?.getBoundingClientRect(), W = jeu.clientWidth, cote = r.left > 40; p.querySelector('.fenetre-crans').style.maxHeight = ''; p.style.left = (cote ? r.left - p.offsetWidth - 8 : Math.max(8, Math.min(W - p.offsetWidth - 8, (c ? c.left : 8) - 4))) + 'px'; const bas = cote ? jeu.clientHeight - 12 : Math.max(q.top - 4, c ? c.top - 5 : 0); p.querySelector('.fenetre-crans').style.maxHeight = Math.max(80, Math.min(p.querySelector('.infos-k') ? 380 : 200, bas - 104 - (p.querySelector('.prix-l')?.offsetHeight || 0))) + 'px'; p.style.top = Math.max(96, bas - p.offsetHeight) + 'px'; };
-    jeu.append(p); liste();
+    const loger = () => { const garde = haut; requestAnimationFrame(() => { const z = p.querySelector('.fenetre-crans:not(.infos-k)'), c = p.querySelector('.vise'); if (z && c) { if (garde !== null) z.scrollTop = garde; const y = c.parentNode.offsetTop; if (y < z.scrollTop) z.scrollTop = y; else if (y + 40 > z.scrollTop + z.clientHeight) z.scrollTop = y + 40 - z.clientHeight; } }); };
+    E.fermer(); E.poserNav(); const T = E.tiroir(x[0], () => (retour ? retour() : E.accueil()), p); T.classList.add('haut-k'); liste();
   };
   /** La carte entière ; trois boutons, toujours les mêmes. */
   E.placer = (x, ou) => {
@@ -1933,8 +1943,7 @@ function modeK(jeu, o, accueil) {
 }
 /** Deux rangées qui glissent de droite à gauche ; à la souris, on les tire ou l'on tourne la molette. */
 const glisserK = (E, g) => {
-  let x0 = null, s0 = 0, tire = false; const fermer = () => { E.jeu.querySelector('.liste-k')?.remove(); g.querySelector('[aria-expanded]')?.removeAttribute('aria-expanded'); };
-  g.addEventListener('scroll', () => { if (Math.abs(g.scrollLeft - (g.vu || 0)) > 8) { g.vu = g.scrollLeft; fermer(); } });
+  let x0 = null, s0 = 0, tire = false;
   g.addEventListener('wheel', (e) => { if (g.scrollWidth > g.clientWidth && !e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); g.scrollLeft += e.deltaY; } }, { passive: false });
   g.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { x0 = e.clientX; s0 = g.scrollLeft; tire = false; } });
   g.addEventListener('pointermove', (e) => { if (x0 === null || !e.buttons) return void (x0 = null); if (Math.abs(e.clientX - x0) > 5) tire = true; if (tire) g.scrollLeft = s0 - (e.clientX - x0); });
@@ -1944,7 +1953,7 @@ const grilleK = (E, l) => { const g = faire(`<div class="${E.premier ? 'choses-k
 /** Le catalogue : six familles, une recherche, et ce qui presse en haut. */
 const catalogueK = (E, sans) => {
   const f = faire('<div class="familles-k" role="tablist"></div>'), z = faire('<div class="rayon-k"></div>'); E.famille ||= 'Maison';
-  const montrerF = () => { E.jeu.querySelector('.liste-k')?.remove(); [...f.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === E.famille))); z.replaceChildren(grilleK(E, CHOSES_K[E.famille])); z.scrollTop = 0; };
+  const montrerF = () => { [...f.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === E.famille))); z.replaceChildren(grilleK(E, CHOSES_K[E.famille])); z.scrollTop = 0; const g = z.querySelector('.cartes-k'), s = E.glisse; E.glisse = 0; if (g && s) requestAnimationFrame(() => { g.scrollLeft = s; }); };
   for (const n of Object.keys(CHOSES_K)) { const b = gesteF(`<button type="button">${trace(ICONES_K[n])}<span>${n}</span></button>`, () => { E.famille = n; montrerF(); }); b.dataset.f = n; f.append(b); }
   const lit = CHOSES_K.Meubles[0], buch = CHOSES_K.Abris[0], ligne = (x, t, s) => { const l = rangM(imageK(x, E.o, familleK(x)), t, s, null, [], true); l.append(gesteF('<button type="button" class="regler-m">Poser</button>', () => { if (E.premier) return E.prix1(x); E.famille = familleK(x); montrerF(); [...z.querySelectorAll('.carte-k')].find((b) => b.querySelector('b').textContent === x[0]).click(); })); return l; };
   const a = sans ? null : aFaire([ligne(lit, 'Un lit de plus', 'Colin dort dehors'), ligne(buch, 'Un bûcher de plus', 'Le tien est plein')]); if (a) a.className = 'essentiel-m presse-k';
