@@ -1,6 +1,5 @@
 import { MEUBLES } from '../donnees/meubles';
-import type { IdRessource } from '../donnees/ressources';
-import { coutRessource, nombre, quantiteEnClair } from '../economie';
+import { nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { type Case, prixCase, rendreTerrain } from '../modele';
 import { boiteMaison } from '../modele/etat';
@@ -18,7 +17,7 @@ import { metierAuVillage } from './familles-compte';
 import { lire } from './lecture';
 import { MOBILIER } from './donnees/commerce';
 import { oterMeuble, valeur as valeurMeuble } from './mobilier';
-import { MINUTES_JOUR, type Monde, entrees, memoire, mettre, noter, nouvelId, parEtat } from './monde';
+import { MINUTES_JOUR, type Monde, memoire, mettre, nouvelId, parEtat } from './monde';
 import { entend } from './ordres';
 import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, detteTotale } from './prets-etat';
 import { piecesALAbri } from './roles';
