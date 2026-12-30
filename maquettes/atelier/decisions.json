@@ -51,12 +51,19 @@
       "A": "Avant",
       "C": "Choisi",
       "G": "Une fois Écuyer"
+    },
+    "Royaume · Maisons": {
+      "A": "Avant",
+      "B": "B · à faire",
+      "C": "C · dessins",
+      "D": "D · lignes",
+      "E": "E · lits, toits"
     }
   },
   "ouverture": {
-    "ou": "av_chasse",
-    "menu": "Royaume · Chasse",
-    "droite": "C"
+    "ou": "av_maisons",
+    "menu": "Royaume · Maisons",
+    "droite": "B"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",

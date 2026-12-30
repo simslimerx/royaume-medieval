@@ -157,13 +157,40 @@ D['depart']['reserves'] = K['ecran/Réserves']
 # « Biens » lui-même : dans le jeu, il ouvre Réserves ; ici, c'est un écran à part, pour essayer d'autres présentations
 for nom, T in (('biens', K), ('av_biens', D['avance']['cles'])):
     D['ecrans'][nom] = {**D['ecrans'][T['ecran/Réserves']], 'menu': 'Royaume · Biens', 'nom': nom}; D['depart'][nom] = nom
+# Maisons : le relevé n'a que deux maisons en bon état. On montre un village plus fourni, avec le même dessin et les phrases mêmes du jeu (`page.ts`, `communs.ts`, `usure.ts`).
+def village(e, vers):
+    svg = lambda d: f'<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="{d}"/></svg>'
+    MAISON, GOUTTE, MARMITE, LIEUX = (svg(x) for x in ('M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5h4v5', 'M12 3.500s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11zM9.500 14.500a2.500 2.500 0 0 0 2 2.500', 'M4 10h16M5.500 10v5a5 5 0 0 0 5 5h3a5 5 0 0 0 5-5v-5M3 12h2.500M18.500 12H21M9 7c0-1.500 1.500-1.500 1.500-3M13.500 7c0-1.500 1.500-1.500 1.500-3', 'M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z'))
+    debut = e['html'][:e['html'].index('<div class="resume-r deux">')]
+    n, liens, REPARE = len(re.findall(r'<(?:button|summary|input)\b', debut)), {}, 'Ton personnage va s’en occuper.'
+    n -= len(re.findall(r'<button class="fluidite', debut))
+    def bouton(classe, texte, cle, nom='', lien=None):
+        nonlocal n
+        liens[str(n)] = lien; n += 1
+        return f'<button class="{classe}" type="button" data-cle="{cle}"' + (f' aria-label="Voir sur la carte : {nom}"' if nom else '') + f'>{texte}</button>'
+    jauge = lambda p, c='', t='span': f'<{t} class="jauge-r {c}"><i style="width: {p}%;"></i></{t}>'
+    voir = lambda cle, nom: bouton('voir', 'Voir', cle, nom, vers)
+    def maison(i, nom, detail, toit=None, etat=0, repare=False, avance=None):
+        c = 'mal' if etat < 25 else 'gene' if etat < 45 else ''
+        t = '' if toit is None else f'<div class="toit-r"><p class="doux">{toit}</p>{jauge(etat, c)}{bouton("plat-r", "Réparer", f"toit/{i}", lien=[0, REPARE]) if repare else ""}</div>'
+        return f'<div class="ligne-r ouvrage">{MAISON}<div class="texte-r"><p><b>{nom}</b><span class="doux">{detail}</span></p>{jauge(avance) if avance else ""}{t}</div>{voir(f"logement/{i}", nom)}</div>'
+    corps = ('<div class="resume-r deux"><div><b>9</b><span>habitants</span></div><div><b class="manque-r">8</b><span>lits prêts</span></div></div><div class="une-r"><div class="cadre-r ">'
+        + maison('m1', 'Maison 1', '3 lits', 'Le toit de chaume tient encore bien.', 84, True) + maison('m2', 'Maison 2', '2 lits', 'Le toit de chaume est troué et garde moins bien la chaleur.', 18, True)
+        + maison('m3', 'Maison 3', '2 lits', 'Le toit de bardeaux vieillit. La réparation est demandée.', 41) + maison('m4', 'Maison 4', 'Aucun lit', 'Son toit est en bon état.', 97)
+        + maison('m5', 'Maison 5', 'En chantier : murs à mi-hauteur', avance=45) + maison('m6', 'Hutte de branches', '1 place, on y dort mal') + '</div><section><h2>Lieux communs</h2><div class="cadre-r ">')
+    for quoi, dessin, dit, etat in (('Le puits', GOUTTE, '<span class="doux">3 familles s’en servent. Au tour des Caron de l’entretenir.</span>', 72), ('Le four', MARMITE, '<span class="manque-r">En panne : les familles ne s’en servent plus. Celle dont c’est le tour n’en a pas le cœur : il s’abîme.</span>', 0)):
+        corps += f'<div class="ligne-r ouvrage">{dessin}<div class="texte-r"><p><b>{quoi}</b>{dit}</p>{jauge(etat, "" if etat else "mal")}' + (bouton('plat-r', 'Remettre en état', 'commun/' + quoi, lien=[0, 'Le four est remis en état.']) if not etat else '') + '</div>' + voir('commun/voir/' + quoi, quoi) + '</div>'
+    corps += f'</div><div class="cadre-r"><div class="ligne-r">{LIEUX}<p><b>La zone</b><span class="doux">96 m²</span></p>' + bouton('plat-r', 'Retirer', 'zone/z', lien=[0, 'La zone est retirée.']) + voir('zone/voir/z', 'la zone') + '</div></div></section></div></div></div></div></div>'
+    e['liens'] = {**{i: l for i, l in e['liens'].items() if int(i) < min(map(int, liens))}, **liens}
+    e['html'] = debut + corps
+village(D['ecrans'][D['depart']['av_maisons']], D['depart']['accueil'])
 SOMMAIRE = [
   ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
   ['Royaume', [['royaume', 'Aujourd’hui'], ['biens', 'Biens (en entrant)']] + [[k, c.split('/')[1]] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
-  ['Royaume, partie plus avancée', [['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons'], ['av_prets', 'Prêts (une dette en cours)']]],
+  ['Royaume, partie plus avancée', [['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
   ['Menu', [['menu', 'Menu et réglages']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]

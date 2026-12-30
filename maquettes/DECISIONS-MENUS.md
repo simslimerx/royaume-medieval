@@ -117,7 +117,7 @@ Les prés à foin gardent leur ligne, dans une section à eux, après « Au piqu
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Royaume, Biens, « Maisons »** : quatre présentations montrées, sur un village d'exemple.
 
 ## Demandé d'avance
 

@@ -686,3 +686,79 @@ window.VARIANTES['Royaume · Chasse'] = {
     page.append(sectionM('Permis à tous', [...tous].sort((a, b) => b.pret - a.pret || parDistance(a, b)).map(ligne)), sectionM('Ton équipement', equip.map(ligneArme)), sectionM('Ce qui aide', aide), sectionM('Dès Écuyer, niveau 21', nobles.map(ligne))); c.replaceChildren(page);
   },
 };
+
+/** Lit la page « Maisons » : chaque logement, son toit, ses lits ; puis les lieux communs et la zone. */
+function lireMaisonsM(jeu, o) {
+  const c = jeu.querySelector('.contenu'), n = [...(c?.querySelectorAll('.resume-r.deux > div > b') || [])].map((b) => +propre(b)); if (n.length < 2) return null;
+  const [cadre] = c.querySelectorAll('.une-r > .cadre-r'), commun = [...c.querySelectorAll('.une-r > section .ligne-r')];
+  const part = (l) => { const i = l.querySelector('.jauge-r i'); return i ? parseFloat(i.style.width) || 0 : null; };
+  const maisons = [...(cadre?.querySelectorAll('.ligne-r') || [])].map((l) => {
+    const nom = propre(l.querySelector('b')), detail = propre(l.querySelector('p .doux')), t = propre(l.querySelector('.toit-r p')), chantier = /^En chantier/.test(detail), etat = part(l), lits = +(/^(\d+) (lit|place)/.exec(detail)?.[1] || 0);
+    const abri = /dort mal/.test(detail), demande = /réparation est demandée/.test(t), mal = !chantier && !!t && etat <= 45;
+    const toit = !t ? '' : demande ? 'Toit : réparation demandée' : /brûlé/.test(t) ? 'Toit brûlé' : /tempête/.test(t) ? 'Toit abîmé par la tempête' : etat < 25 ? 'Toit troué' : etat <= 45 ? 'Toit qui vieillit' : 'Bon toit';
+    return { id: l.dataset.l, nom, court: nom.replace(/^Hutte de branches$/, 'Hutte'), etat, lits, chantier, abri, demande, mal, toit, repare: !!l.querySelector('.toit-r button'), dit: chantier ? majuscule(detail.replace(/^En chantier : /, '')) : abri ? `${lits} place${lits > 1 ? 's' : ''}, on y dort mal` : lits ? `${lits} lit${lits > 1 ? 's' : ''}` : 'Aucun lit', va: o.D.depart.accueil };
+  });
+  const lieux = commun.filter((l) => !/zone/i.test(propre(l.querySelector('b')))).map((l) => { const d = propre(l.querySelector('p span')), f = /^(\d+) familles?/.exec(d), g = /Au tour des (.+?) de/.exec(d); return { id: l.dataset.l, nom: propre(l.querySelector('b')), i: l.querySelector('.icone'), panne: /^En panne/.test(d), etat: part(l), dit: /^En panne/.test(d) ? 'En panne' : [f && f[0], g && `au tour des ${g[1]}`].filter(Boolean).join(', ') || 'Aucune famille assez près', va: o.D.depart.accueil }; });
+  const zones = commun.filter((l) => /zone/i.test(propre(l.querySelector('b')))).map((l) => ({ id: l.dataset.l, nom: propre(l.querySelector('b')), dit: propre(l.querySelector('p span')), i: l.querySelector('.icone'), va: o.D.depart.accueil }));
+  return { c, habitants: n[0], lits: n[1], sans: Math.max(0, n[0] - n[1]), maisons, lieux, zones, meubler: o.D.depart.meubler };
+}
+const pageMaisons = () => faire('<div class="essentiel-m outils-m maisons-m"></div>');
+const TOIT_M = 'M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5h4v5', LIT_M = TRACES.dormir;
+const boutonM = (texte, x, discret) => { const b = faire('<button type="button" class="regler-m"></button>'); b.textContent = texte; if (discret) b.classList.add('discret'); if (x.va) { b.dataset.va = x.va; if (x.dit) b.dataset.dit = x.dit; } else b.dataset.rester = x.reste; return b; };
+const rangM = (i, titre, suite, bouton, ids, mal, etat, chantier) => { const l = faire(`<div class="ligne-r${mal ? ' attention' : ''}"><div class="texte-r"><p><b></b><span class="doux"></span></p></div></div>`); l.prepend(typeof i === 'string' ? faire(trace(i)) : i.cloneNode(true)); l.querySelector('b').textContent = titre; const d = l.querySelector('.doux'); if (suite) d.textContent = suite; else d.remove(); if (etat != null) l.lastChild.append(barreM(etat, chantier)); if (bouton) l.append(bouton); lier(l, ...ids); return l; };
+const barreM = (e, chantier) => { const j = faire('<span class="jauge-r"><i></i></span>'); if (chantier) j.classList.add('fait'); else if (e < 25) j.classList.add('mal'); else if (e <= 45) j.classList.add('gene'); j.firstChild.style.width = e + '%'; return j; };
+const reparerM = (x) => boutonM('Réparer', { reste: `${x.nom} : ton personnage va s’en occuper.` });
+/** Ce qu'il y a à faire : un lit qui manque, un toit abîmé, un lieu commun en panne. */
+const aFaireM = (A) => [
+  ...(A.sans ? [(() => { const v = A.maisons.find((m) => !m.lits && !m.chantier); return rangM(LIT_M, `${A.sans} habitant${A.sans > 1 ? 's' : ''} sans lit`, v ? `Place libre dans ${v.nom}` : 'Pose un lit de plus', boutonM('Poser', { va: A.meubler, dit: 'Les lits sont dans Dormir.' }), ['habite-0', 'habite-1', ...(v ? [v.id] : [])], true); })()] : []),
+  ...A.maisons.filter((m) => m.mal && m.repare).map((m) => rangM(TOIT_M, m.toit, m.nom, reparerM(m), [m.id], true)),
+  ...A.lieux.filter((l) => l.panne).map((l) => rangM(l.i, `${l.nom} est en panne`, 'Quatre bûches et quatre pierres', boutonM('Réparer', { reste: `${l.nom} est remis en état.` }), [l.id], true)),
+];
+const urgentM = (A, ouvert) => { const l = aFaireM(A); if (!l.length) return []; const s = faire('<section><div class="cadre-r plis-m alerte-r urgent-m"></div></section>'); s.firstChild.append(pli('afaire', 'À faire', String(l.length), l, [])); if (ouvert) deplier0(s); return [s]; };
+const communsM = (A, dejaDit) => (A.lieux.length || A.zones.length ? [sectionM('Lieux communs', [...A.lieux.map((l) => rangM(l.i, l.nom, l.dit, l.panne && !dejaDit ? boutonM('Réparer', { reste: `${l.nom} est remis en état.` }) : boutonM('Voir', { va: l.va, dit: l.nom }, true), [l.id], l.panne, l.panne ? null : l.etat)), ...A.zones.map((z) => { const l = rangM(z.i, z.nom, z.dit, boutonM('Retirer', { reste: 'La zone est retirée.' }, true), [z.id]); l.append(boutonM('Voir', { va: z.va, dit: z.nom }, true)); return l; })])] : [sectionM('Lieux communs', [rangM('M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', 'Aucun pour le moment', 'Un puits ou un four pour toutes les familles', boutonM('Tracer', { va: null, reste: 'Construire, Terrain, Commun.' }), [])])]);
+const litsM = (A) => { if (!A.sans) return []; const s = sectionM('', aFaireM(A).slice(0, 1), true); s.firstChild.remove(); return [s]; };
+const titreM = (A) => `Maisons : ${A.lits} lit${A.lits > 1 ? 's' : ''} pour ${A.habitants}`;
+/** Une petite maison dessinée : le toit dit son état, les fenêtres allumées sont les lits prêts. */
+const dessinMaison = (m) => {
+  const paille = m.etat != null && !m.chantier && m.etat < 25 ? '#8f3423' : m.mal ? '#c08a3c' : '#a9823f', trou = !m.chantier && m.etat != null && m.etat < 25, lits = Array.from({ length: Math.min(4, m.lits) }, (_, i) => `<rect x="${32 - Math.min(4, m.lits) * 6 + i * 12 + 2}" y="31" width="8" height="8" rx="1" fill="#f0b93f" stroke="#2a1a16" stroke-width="1.2"/>`).join('');
+  if (m.abri) return '<svg viewBox="0 0 64 52" class="dessin-m" aria-hidden="true"><path d="M8 47L32 9l24 38z" fill="#7f8a4a" stroke="#2a1a16" stroke-width="1.8" stroke-linejoin="round"/><path d="M26 47l6-15 6 15z" fill="#2a1a16"/><path d="M29 7l6 9M35 7l-6 9M20 38l6-9M44 38l-6-9" stroke="#2a1a16" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  if (m.chantier) return '<svg viewBox="0 0 64 52" class="dessin-m" aria-hidden="true"><path d="M12 47V34h40v13z" fill="#d9c08c" stroke="#2a1a16" stroke-width="1.8"/><path d="M12 34V22M52 34V22M8 24L32 8l24 16" fill="none" stroke="#2a1a16" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M12 40h40M22 34v6M36 34v6M29 40v7M44 40v7" stroke="#2a1a16" stroke-width="1"/></svg>';
+  return `<svg viewBox="0 0 64 52" class="dessin-m" aria-hidden="true"><path d="M12 24h40v23H12z" fill="#ead5a2" stroke="#2a1a16" stroke-width="1.8"/><path d="M5 27L18 7h28l13 20z" fill="${paille}" stroke="#2a1a16" stroke-width="1.8" stroke-linejoin="round"/>${trou ? '<path d="M24 13l7-2 5 6-4 6-8-2z" fill="#2a1a16"/><path d="M44 17l4 1 1 5-5-1z" fill="#2a1a16"/>' : '<path d="M19 12l-4 10M27 11l-2 12M36 11l2 12M44 12l5 10" stroke="#2a1a16" stroke-width=".9" opacity=".55"/>'}${lits || '<path d="M27 47V34h10v13z" fill="#6b4a2c" stroke="#2a1a16" stroke-width="1.4"/>'}</svg>`;
+};
+const deplier0 = (s) => { const b = s.querySelector('[data-pli]'); b.setAttribute('aria-expanded', 'true'); s.querySelector('#pli-' + b.dataset.pli).hidden = false; };
+const gesteMaison = (m) => (m.mal && m.repare ? reparerM(m) : !m.lits && !m.chantier ? boutonM('Meubler', { va: m.meubler, dit: 'Les lits sont dans Dormir.' }) : boutonM('Voir', { va: m.va, dit: m.nom }, true));
+const ligneMaison = (m, simple) => rangM(TOIT_M, m.nom, m.chantier ? m.dit : [m.dit, m.toit && m.toit !== 'Bon toit' ? m.toit.replace(/^T/, 't') : ''].filter(Boolean).join(', '), simple ? boutonM('Voir', { va: m.va, dit: m.nom }, true) : gesteMaison(m), [m.id], !simple && (m.mal && m.repare || !m.lits && !m.chantier), m.etat, m.chantier);
+window.VARIANTES['Royaume · Maisons'] = {
+  /** Ce qui est à faire, replié comme « Urgent » ; puis les maisons en petites cases, et les lieux communs. */
+  B(jeu, o) {
+    const A = lireMaisonsM(jeu, o); if (!A) return;
+    const page = pageMaisons(), s = faire('<section><h2></h2><div class="grille-m deux-m"></div></section>'); s.firstChild.textContent = titreM(A); lier(s.firstChild, 'habite-0', 'habite-1');
+    for (const m of A.maisons) { const b = faire(`<button type="button" class="res-m case-maison"><span><b></b><em></em></span></button>`); b.prepend(faire(trace(TOIT_M))); b.querySelector('b').textContent = m.court; b.querySelector('em').textContent = m.chantier ? m.dit : m.abri ? 'On y dort mal' : m.dit; if (m.etat != null) b.lastChild.append(barreM(m.etat, m.chantier)); b.dataset.va = m.va; b.dataset.dit = m.nom; b.setAttribute('aria-label', `${m.nom}, ${m.dit}${m.toit ? ', ' + m.toit : ''}. Voir sur la carte`); lier(b, m.id); s.lastChild.append(b); }
+    page.append(...urgentM(A), s, ...communsM(A, true)); A.c.replaceChildren(page);
+  },
+  /** Le village dessiné : le toit montre son état, une fenêtre allumée par lit. Toucher une maison ouvre sa ligne dessous. */
+  C(jeu, o) {
+    const A = lireMaisonsM(jeu, o); if (!A) return;
+    const page = pageMaisons(), s = faire('<section><h2></h2><div class="grille-m rue-m"></div></section>'), g = s.lastChild; s.firstChild.textContent = titreM(A); lier(s.firstChild, 'habite-0', 'habite-1');
+    A.maisons.forEach((m, i) => { m.meubler = A.meubler; const b = faire(`<button type="button" class="res-m maison-dessin" data-pli="h-${i}" data-seul aria-expanded="false">${dessinMaison(m)}<b></b><em></em></button>`); if (m.mal && m.repare || !m.lits && !m.chantier) b.append(faire('<i class="point-m"></i>')); b.querySelector('b').textContent = m.court; b.querySelector('em').textContent = m.chantier ? 'En chantier' : m.abri ? '1 place' : m.dit; lier(b, m.id); const p = faire(`<div class="dedans-m cadre-r" id="pli-h-${i}" hidden></div>`); p.append(ligneMaison(m)); g.append(b, p); });
+    page.append(...litsM(A), s, ...communsM(A)); A.c.replaceChildren(page);
+  },
+  /** Une ligne par maison, avec le seul bouton utile. */
+  D(jeu, o) {
+    const A = lireMaisonsM(jeu, o); if (!A) return;
+    const page = pageMaisons(); for (const m of A.maisons) m.meubler = A.meubler;
+    const poids = (m) => (m.mal && m.repare || !m.lits && !m.chantier ? 0 : 1), s = sectionM(titreM(A), [...A.maisons].sort((a, b) => poids(a) - poids(b)).map((m) => ligneMaison(m))); lier(s.firstChild, 'habite-0', 'habite-1');
+    page.append(...litsM(A), s, ...communsM(A)); A.c.replaceChildren(page);
+  },
+  /** Par besoin : les lits, les toits, les chantiers, chacun sa section. */
+  E(jeu, o) {
+    const A = lireMaisonsM(jeu, o); if (!A) return;
+    const page = pageMaisons(), v = A.maisons.find((m) => !m.lits && !m.chantier), manque = A.sans ? [rangM(LIT_M, `Il manque ${A.sans} lit${A.sans > 1 ? 's' : ''}`, v ? `Place libre dans ${v.nom}` : '', boutonM('Poser', { va: A.meubler, dit: 'Les lits sont dans Dormir.' }), ['habite-0', 'habite-1'], true)] : [];
+    const puces = faire('<div class="puces-m"></div>'); for (const m of A.maisons.filter((x) => !x.chantier)) { const b = faire('<button type="button" class="puce-m"><b></b> <span></span></button>'); b.querySelector('b').textContent = m.lits; b.querySelector('span').textContent = m.court; b.dataset.va = m.va; b.dataset.dit = m.nom; lier(b, m.id); puces.append(b); }
+    const lits = sectionM(`Lits : ${A.lits} pour ${A.habitants}`, [...manque, puces]); lier(lits.firstChild, 'habite-0', 'habite-1');
+    const toits = A.maisons.filter((m) => m.toit).sort((a, b) => a.etat - b.etat);
+    page.append(lits, sectionM('Toits', toits.map((m) => rangM(TOIT_M, m.nom, m.toit, m.mal && m.repare ? reparerM(m) : boutonM('Voir', { va: m.va, dit: m.nom }, true), [m.id], m.mal && m.repare, m.etat))));
+    const ch = A.maisons.filter((m) => m.chantier); if (ch.length) page.append(sectionM('En chantier', ch.map((m) => ligneMaison(m, true))));
+    page.append(...communsM(A)); A.c.replaceChildren(page);
+  },
+};

@@ -122,3 +122,10 @@ img.image-res, img[data-m] { object-fit: contain; }
 
 .titre-lieu { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; padding-right: 11px; } .betes-m .titre-lieu h2 { margin: 0 !important; }
 .urgent-m > .pli-m > b, .urgent-m > .pli-m > span { color: var(--accent); } .urgent-m > .pli-m > span { font-weight: 700; }
+
+.maisons-m .ligne-r > .icone, .maisons-m .res-m > .icone { flex: none; width: 26px; height: 26px; color: var(--encre-douce); } .maisons-m .ligne-r.attention > .icone { color: var(--accent); }
+.maisons-m .deux-m { grid-template-columns: repeat(2, 1fr); } .maisons-m .case-maison { padding: 5px 9px; } .maisons-m .res-m b { font-size: 14px; }
+.maisons-m .maison-dessin { position: relative; flex-direction: column; justify-content: center; gap: 1px; padding: 6px 4px; text-align: center; } .dessin-m { width: 64px; height: 52px; } .maisons-m .maison-dessin b { font-size: 13px; }
+.puces-m { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; } .puce-m { min-height: 36px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 18px; background: var(--fond); font-size: 13px; }
+@media (min-width: 700px) { .maisons-m .deux-m { grid-template-columns: repeat(3, 1fr); } }
+.maisons-m .jauge-r.fait i { background: var(--encre-douce); }
