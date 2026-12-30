@@ -291,7 +291,7 @@ export const offrirCadeau = (recu: EtatJeu, id: string, bijou?: IdBijou): Result
     changer(m, { ...f, compte: { ...compte, triste: 0, cadeau: m.sim.pas, aime: true, ...(fois !== DOUBLE && { fois }), bonheur: Math.min(100, f.compte.bonheur + BONHEUR.cadeau * fois), an: { ...f.compte.an, recu: f.compte.an.recu + vaut } } });
     // Ils s'en servent aussitôt : cela n'entre pas dans leur grenier.
     inscrire(m, { recu: vaut, besoins: vaut });
-    return { avis: `Tu offres aux ${f.nom} ${d.dit} : ${bijou === undefined ? 'c’est tout à fait à leur goût' : 'ils n’ont jamais rien reçu d’aussi beau'}.` };
+    return { avis: `Tu offres aux ${f.nom} ${d.dit} : ${fois > DOUBLE ? 'ils n’ont jamais rien reçu d’aussi beau' : fois === DOUBLE ? 'c’est tout à fait à leur goût' : 'c’est un petit cadeau, qui leur fait plaisir'}.` };
   });
 function refusCadeau(m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille }): string | null {
   const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];

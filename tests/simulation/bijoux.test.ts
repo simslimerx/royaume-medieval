@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
+import { MEUBLES } from '../../src/donnees/meubles';
 import { BIJOUX, CHEFS_D_OEUVRE, type IdBijou, IDS_BIJOUX } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { coutRessource } from '../../src/economie';
@@ -17,6 +18,7 @@ import { NIVEAUX_RICHESSE } from '../../src/simulation/donnees/richesse';
 import { BIJOUX_CHEZ_SOI } from '../../src/simulation/donnees/roles';
 import { BONHEUR, FOIS_BIJOU } from '../../src/simulation/donnees/village';
 import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
+import { prixOccasion } from '../../src/simulation/mobilier';
 import { ouvrir } from '../../src/simulation/monde';
 import { estimeDesBijoux, estimeDesMeubles } from '../../src/simulation/roles';
 import { avecSim, donner, ferme, nourrir } from './ferme';
@@ -201,7 +203,10 @@ describe('offrir à une famille', () => {
   });
   it.each(IDS_BIJOUX.map((r) => [r, FOIS_BIJOU[r]] as const))('au choix, %s compte %i fois, au cœur et au village', (r, fois) => {
     const e = jai(sans, r, 1);
-    const x = ok(S.offrirCadeau(e, id, r)).etat;
+    const offert = ok(S.offrirCadeau(e, id, r));
+    const x = offert.etat;
+    // La phrase suit la valeur du cadeau : un anneau de cuivre fait moins que deux toisons.
+    expect(offert.avis).toContain(fois === 1 ? 'un petit cadeau' : fois === 2 ? 'tout à fait à leur goût' : 'jamais rien reçu d’aussi beau');
     expect(compte(x).bonheur).toBe(20 + fois * BONHEUR.cadeau);
     expect(village(x).estime).toBeGreaterThan(village(e).estime);
     expect(village(x).livre.recu - village(e).livre.recu).toBeCloseTo(coutRessource(r), 6);
@@ -318,6 +323,16 @@ describe('en garantie d’un prêt', () => {
   });
 });
 
+describe('ce que disent les fiches', () => {
+  it('un chef-d’œuvre est trop précieux pour le marchand, et sa fiche le dit', () => {
+    for (const t of CHEFS_D_OEUVRE) {
+      // Même le plus mal fait dépasse sa bourse.
+      expect(prixOccasion({ type: t, finition: MEUBLES[t]!.finition!, qualite: 0 })).toBeGreaterThan(MARCHAND.bourse);
+      expect(MEUBLES[t]!.utilite).toContain('Trop précieux pour le marchand ambulant');
+    }
+  });
+});
+
 describe('la vente', () => {
   const quandIlVient = (e: EtatJeu): EtatJeu => { for (let h = 0; h < 24 * 14 && e.simulation!.personnes.find((p) => p.etal)?.etal?.etape !== 'tenir'; h++) e = S.avancer(e, 1); return e; };
   it('la marchandise la plus chère pour son poids ; il ajoute de quoi en payer un, une fois, et seulement quand on le vend', () => {
@@ -334,6 +349,8 @@ describe('la vente', () => {
     expect(refus(S.echanger(la, { bijoux_diamant: 2 }, {}))).toBe(`Il n’a que ${Math.ceil(coutRessource('bijoux_diamant') * MARCHAND.achat)} pièces pour cela.`);
     // Autre chose ne profite pas de ce qu'il garde pour un bijou.
     expect(refus(S.echanger(avecSim(la, { stocks: la.simulation!.stocks.map((s) => (s.contenu.bijoux_diamant ? { ...s, contenu: { ...s.contenu, planches: 400 } } : s)) }), { planches: 400 }, {}))).toMatch(/^Il n’a que 120 pièces dans sa bourse/);
+    // Un petit anneau vendu avant ne l'empêche pas : sa bourse y suffisait.
+    expect([S.peutPayer(96, { bijoux_diamant: 1 }, { bijoux_anneau_cuivre: 1 }), S.peutPayer(96, { bijoux_diamant: 1 }, { bijoux_couronne: 1 }), S.peutPayer(120, { planches: 9 })]).toEqual([96 + 503 - 120, 96, 120]);
     const x = ok(S.echanger(la, { bijoux_diamant: 1 }, {})).etat;
     expect(x.simulation!.pieces - la.simulation!.pieces).toBe(prix);
     // Le second attendra le passage suivant.
