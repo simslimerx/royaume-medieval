@@ -384,10 +384,22 @@ def tout():
     for (i, n, im, etat, mal), niveau in zip(m['modeles']['Maison']['l'], (1, 5, 9, 12)): plans.append({'id': i, 'nom': n, 'niveau': niveau, 'vu': True, 'etat': etat, 'mal': mal, 'prix': m['recettes'][i][0], 'jours': m['recettes'][i][1], 'par': '', 'sert': 'Une maison toute tracée : tu la poses, et tu changes ce que tu veux ensuite.', 'im': im})
     img = {x['nom']: x['im'] for x in C['plans']}; D['images']['k-artisan'] = img['Maison d’artisan en L']; D['images']['k-tour'] = img['Petite tour octogonale']; plans[3]['im'] = 'k-artisan'
     plans.append({**plans[3], 'id': 'tour', 'nom': 'Petite tour octogonale', 'niveau': 20, 'vu': False, 'im': 'k-tour', 'prix': {}, 'jours': ''})
-    ateliers = ('Fours', 'Meule à affûter', 'Marbrerie', 'Charrois')
+    m_ble = '1jd5aah1hxiagl'; ateliers = ('Fours', 'Meule à affûter', 'Marbrerie', 'Charrois')
     D['tout'] = [['Maison', [{'nom': 'Maison', 'l': plans}, fond('Mur', 'murs'), fond('Sol', 'sols'), fond('Toit', 'toits'), fond('Porte', 'portes', 'Porte'), fond('Fenêtre', 'fenetres'), fond('Portillon', 'portes', 'Portillon')]],
       ['Dormir', une('dormir')], ['Manger', une('manger')], ['Ranger', une('ranger')], ['Cuisiner', une('cuisiner')], ['Travailler', une('travailler')], ['Décorer', une('decorer')],
       ['Abris', une('abris')], ['Ateliers', une('village', *ateliers) + une('champs', 'Tannerie', 'Moulin')], ['Champs', sauf('champs', 'Tannerie', 'Moulin')], ['Arbres', une('arbres')], ['Fleurs', une('vegetation')], ['Clôtures', une('clotures')], ['Village', sauf('village', *ateliers)]]
+    # Terrain : les outils du jeu, avec leurs images (releve/terrain.cjs) ; et Champ, avec ses cultures
+    for k, v in json.loads(lire('terrain.json')).items(): D['images']['t-' + k] = v
+    outil = lambda nom, *l: {'nom': nom, 'l': [{'id': im, 'nom': n, 'niveau': 1, 'vu': True, 'etat': etat, 'mal': etat == 'Maçon', 'prix': prix, 'jours': jours, 'par': '', 'sert': sert, 'im': 't-' + im} for im, n, etat, prix, jours, sert in l]}
+    un = lambda nom, im, jours, sert, etat='Possible': outil(nom, (im, nom, etat, {}, jours, sert))
+    D['tout'].append(['Terrain', [un('Agrandir', 'agrandir', 'Des pièces, selon la taille', 'Achète la terre à côté de la tienne.'), un('Défricher', 'defricher', 'Selon les arbres', 'Coupe les arbres et les buissons d’un endroit, pour y bâtir ou y semer.'), un('Creuser', 'creuser', '3 heures la case', 'Un fossé, un bassin, une rivière : reliée à l’eau, la terre creusée se remplit.'), un('Combler', 'combler', '2 heures la case', 'Remet de la terre dans un creux, ou sur l’eau.'),
+      outil('Pont', ('pont_bois', 'Pont de bois', 'Possible', {'Bois': 3, 'Planches': 3, 'Clous': 0.5}, '4 heures le mètre', 'Passe au-dessus de l’eau.'), ('pont_pierre', 'Pont de pierre', 'Maçon', {'Pierre': 12, 'Pierre taillée': 3, 'Chaux': 2}, '14 heures le mètre', 'Passe au-dessus de l’eau, et dure plus longtemps.')), un('Zone commune', 'commune', 'Tout de suite', 'Un endroit pour toutes les familles : un puits, un four.'),
+      un('Mine', 'mine', 'Selon la profondeur', 'Une entrée dans la roche, pour chercher le minerai.'), un('Carrière', 'carriere', 'Selon la taille', 'De la pierre, prise à ciel ouvert.'), un('Demeure creusée', 'demeure', 'Selon la taille', 'Une maison dans la roche.'), un('Rendre', 'rendre', 'Tout de suite', 'Rend de la terre dont tu ne veux plus.')]])
+    s = D['ecrans']['e11b170f31']['html']; cult = []
+    for i, v, m in re.findall(r'data-cran="semer-(\w+)" aria-label="([^"]+)"[^>]*>(?:<img[^>]*data-m="(\w+)")?', s):
+        n, dit = v.replace('&nbsp;', ' ').split(' : ', 1); im = 't-foin' if i == 'pre' else m if m and m != '1sn6wkchh0saw' else m_ble
+        cult.append({'id': i, 'nom': 'Pré à foin' if i == 'pre' else n, 'niveau': 1, 'vu': True, 'etat': 'Tisserand' if i == 'lin' else 'Possible', 'mal': i == 'lin', 'prix': {}, 'jours': 'Selon la taille', 'par': '', 'sert': dit, 'im': im})
+    champs = next(l for n, l in D['tout'] if n == 'Champs'); champs.insert(0, {'nom': 'Champ', 'l': cult})
     print('Construire :', sum(len(l) for _, l in D['tout']), 'choses,', sum(len(s['l']) for _, l in D['tout'] for s in l), 'modèles ;', ', '.join(f'{n} {len(l)}' for n, l in D['tout']))
 tout()
 # Les questions en attente : la page de départ, une fois par question

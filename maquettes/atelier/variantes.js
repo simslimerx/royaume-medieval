@@ -1865,7 +1865,7 @@ const toutK = (o) => (toutK0 ||= (() => {
     const l = s.l.map((v) => { const don = /^Caravane/.test(v.etat), j = v.jours * 1.27, h = Math.max(1, Math.round(j * 9)), m = [v.nom, v.im, don || v.etat === 'Gratuit' ? {} : v.prix, typeof v.jours === 'string' ? v.jours : !v.jours ? '' : v.par ? `${h} heure${h > 1 ? 's' : ''} ${v.par}` : j < 0.9 ? `${h} heure${h > 1 ? 's' : ''}` : `${Math.round(j)} jour${Math.round(j) > 1 ? 's' : ''}`, 1, don ? 'Dans ta caravane' : '']; Object.assign(m, { f, id: v.id, sert: v.sert, etat: v.vu ? v.etat : `Niveau ${v.niveau}`, mal: v.vu && v.mal, metier: v.vu && v.mal && metier(v.etat) ? v.etat.toLowerCase() : '', loin: !v.vu, niveau: v.niveau }); return m; });
     const de = l.find((m) => m[5]) || l.filter((m) => !m.loin && !m.mal && !MANQUE_K(m).length).at(-1) || l[0], x = [s.nom, de[1], {}, '', l.length]; return Object.assign(x, { l, f, de: de[0] });
   });
-  T.Terrain = CHOSES_K.Terrain; const un = (f, n) => T[f].find((x) => x[0] === n); recentsK.push(...[['Dormir', 'Lit'], ['Clôtures', 'Clôture'], ['Abris', 'Réserves'], ['Ranger', 'Coffre']].map(([f, n]) => un(f, n)).filter(Boolean)); return T;
+  T.Champs[0][1] = '1jd5aah1hxiagl'; const un = (f, n) => T[f].find((x) => x[0] === n); recentsK.push(...[['Dormir', 'Lit'], ['Clôtures', 'Clôture'], ['Abris', 'Réserves'], ['Ranger', 'Coffre']].map(([f, n]) => un(f, n)).filter(Boolean)); return T;
 })());
 /** Le nom du modèle qui s'ouvre d'abord, et ses couvertures. */
 const premierK = (x, o) => { const M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]]; return x.l ? { de: x.de, teintes: M && M.de === x.de && x[0] === 'Lit' ? M.teintes : [] } : M; };
@@ -1891,7 +1891,7 @@ function modeK(jeu, o, accueil) {
   jeu.dataset.k = '1'; const E = { jeu, o, bas, nav: tire, vu: null };
   const principale = faire('<div></div>'); principale.innerHTML = o.deplier(o.D.ecrans[o.D.depart.accueil].html); const barre = principale.querySelector('.outils .rangee');
   for (const b of barre.querySelectorAll('.bi')) b.setAttribute('aria-pressed', String(b.dataset.commande === 'construire'));
-  barre.querySelector('[data-commande="construire"]').dataset.commande = 'fermer-k'; barre.querySelector('[data-commande="fermer-k"]').dataset.rester = 'Retoucher Construire ramène à la carte.';
+  barre.querySelector('[data-commande="construire"]').dataset.commande = 'fermer-k'; barre.querySelector('[data-commande="fermer-k"]').dataset.va = o.D.depart.agir;
   const cinq = [...barre.children], calque = faire('<div class="calque-k"></div>'); jeu.querySelector('.fond-m').after(calque); E.calque = calque;
   E.poserNav = (l) => { const r = tire.querySelector('.rangee'); r.replaceChildren(...(l || cinq)); };
   E.fermer = () => { for (const x of jeu.querySelectorAll('.k-m')) x.remove(); calque.replaceChildren(...[...calque.children].filter((c) => c.classList.contains('bati-k'))); calque.onclick = null; };
@@ -1971,6 +1971,11 @@ const catalogueK = (E, sans) => {
   const a = sans ? null : aFaire([ligne(lit, 'Un lit de plus', 'Colin dort dehors'), ligne(buch, 'Un bûcher de plus', 'Le tien est plein')]); if (a) a.className = 'essentiel-m presse-k';
   const t = E.tiroir('Construire', null, a, f, z), c = faire('<input type="search" class="cherche-k" placeholder="Chercher" aria-label="Chercher" hidden>'), h = t.querySelector('h2');
   c.addEventListener('input', () => { const q = c.value.trim().toLowerCase(); if (!q) return montrerF(); z.replaceChildren(grilleK(E, [...new Set(Object.values(C).flat())].filter((x) => x[0].toLowerCase().includes(q) || (x.l || []).some((m) => m[0].toLowerCase().includes(q))))); });
+  if (!E.premier) {
+    // Ni titre ni croix : la loupe est fixe au début des sections ; ouverte, elle prend leur place.
+    const croix = trace('M6 6l12 12M18 6L6 18'), loupe = `${trace('M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20')}`, r = faire('<div class="barre-k"></div>'), b = gesteF(`<button type="button" class="loupe-k">${loupe}<span>Chercher</span></button>`, () => { const oui = c.hidden; c.hidden = !oui; f.hidden = oui; b.innerHTML = oui ? `${croix}<span>Fermer</span>` : `${loupe}<span>Chercher</span>`; if (oui) c.focus(); else { c.value = ''; montrerF(); } });
+    f.replaceWith(r); r.append(b, f, c); t.classList.add('sans-tete-k'); t.setAttribute('role', 'dialog'); t.setAttribute('aria-label', 'Construire'); t.prepend(faire('<i class="prise-k"></i>')); return montrerF();
+  }
   h.after(c, gesteF(`<button type="button" class="rond-k" aria-label="Chercher">${trace('M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20')}</button>`, () => { c.hidden = !c.hidden; h.hidden = !c.hidden; if (!c.hidden) c.focus(); else { c.value = ''; montrerF(); } })); montrerF();
 };
 window.VARIANTES['Le mode Construire'] = {
