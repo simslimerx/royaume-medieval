@@ -34,6 +34,22 @@ Disparaissent de cette page : les quatre cases du haut (habitants, lits, à mang
 
 Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 
+### Royaume, Biens, page « Chasse » (30 décembre)
+
+Version « cases ». Compacte comme « Aujourd'hui ». Autorisation finale donnée par le créateur : à appliquer.
+
+La maquette la montre avec le nom « Chasse » en haut et la bulle des boutons du bas : ces deux-là ne sont pas encore autorisés. En attendant, garder les onglets de Biens tels qu'ils sont ; seul le contenu de la page change.
+
+1. **La rangée d'armes**, tout en haut, sans titre : une case par équipement (Fronde, Filet, Arc, Pointes, Arc long, Épieu, Cor), son dessin et son nom court. Celles que l'on n'a pas sont en gris. En toucher une ouvre sa ligne juste dessous, une seule à la fois : « Prêt » et la jauge, ou ce qu'il manque (« Il faut un forgeron ») et **Faire**.
+2. **« Gibier »** : une petite case par animal, son image, son nom, et dessous sa distance (« à 40 m »), « aucun en vue », ou « dès l’automne » hors saison (la saison où on le chasse). Toucher la case fait ce que fait « Voir » aujourd'hui.
+   - D'abord ceux que l'on peut chasser, le plus proche en premier ; puis, en gris, ceux pour qui il manque une arme : « il faut : pointes de fer ».
+3. **Le gros gibier** (biches, cerfs, sangliers, loups, ours), demandé par le créateur :
+   - **Avant le titre d'Écuyer** : pas dans les cases ; juste sous elles, une rangée repliée « Gros gibier », « dès Écuyer, niveau 21 ».
+   - **Dès le titre d'Écuyer** (`titre` vrai dans `lireChasse`) : ses cases passent dans « Gibier », mêlées aux autres et sous les mêmes règles (en gris s'il manque l'arme), et la rangée « Gros gibier » disparaît.
+   - La maquette le montre sous « Une fois Écuyer » : c'est un exemple, avec un arc long déjà fait.
+4. **« Ce qui aide »**, tout en bas, toujours ouverte (demandé par le créateur) : une ligne pour le chien de chasse, une pour les collets, comme aujourd'hui mais en phrases courtes ; un affût posé y a aussi sa ligne.
+5. Les blessés, s'il y en a, gardent leur section, tout en haut (pas montrés dans la maquette).
+
 ## Choisis, en attente de l'autorisation finale (ne pas appliquer avant)
 
 ### Royaume, Biens, page « Réserves » (30 décembre)
@@ -98,20 +114,6 @@ Version « par enclos », avec une section « Urgent » en plus, tout en haut. C
 3. **Un dessin par sorte** (nouveau ; aujourd'hui un sabot pour tous sauf les volailles) : vache, mouton, cochon, chèvre, poule, oie, cheval, âne. Les tracés sont dans `maquettes/atelier/variantes.js`, `TETES`.
 
 Les prés à foin gardent leur ligne, dans une section à eux, après « Au piquet ».
-
-### Royaume, Biens, « Chasse »
-
-Version « cases ». Compacte comme « Aujourd'hui ».
-
-1. **La rangée d'armes**, tout en haut, sans titre : une case par équipement (Fronde, Filet, Arc, Pointes, Arc long, Épieu, Cor), son dessin et son nom court. Celles que l'on n'a pas sont en gris. En toucher une ouvre sa ligne juste dessous, une seule à la fois : « Prêt » et la jauge, ou ce qu'il manque (« Il faut un forgeron ») et **Faire**.
-2. **« Gibier »** : une petite case par animal, son image, son nom, et dessous sa distance (« à 40 m »), « aucun en vue », ou « dès l’automne » hors saison (la saison où on le chasse). Toucher la case fait ce que fait « Voir » aujourd'hui.
-   - D'abord ceux que l'on peut chasser, le plus proche en premier ; puis, en gris, ceux pour qui il manque une arme : « il faut : pointes de fer ».
-3. **Le gros gibier** (biches, cerfs, sangliers, loups, ours), demandé par le créateur :
-   - **Avant le titre d'Écuyer** : pas dans les cases ; juste sous elles, une rangée repliée « Gros gibier », « dès Écuyer, niveau 21 ».
-   - **Dès le titre d'Écuyer** (`titre` vrai dans `lireChasse`) : ses cases passent dans « Gibier », mêlées aux autres et sous les mêmes règles (en gris s'il manque l'arme), et la rangée « Gros gibier » disparaît.
-   - La maquette le montre sous « Une fois Écuyer » : c'est un exemple, avec un arc long déjà fait.
-4. **« Ce qui aide »**, tout en bas, toujours ouverte (demandé par le créateur) : une ligne pour le chien de chasse, une pour les collets, comme aujourd'hui mais en phrases courtes ; un affût posé y a aussi sa ligne.
-5. Les blessés, s'il y en a, gardent leur section, tout en haut (pas montrés dans la maquette).
 
 ## En discussion (ne rien appliquer)
 
