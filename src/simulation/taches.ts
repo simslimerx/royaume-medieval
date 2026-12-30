@@ -45,6 +45,7 @@ import { refusArroser } from './eau';
 import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
 import { SCIAGE } from './donnees/chantiers';
+import { rangerLeTrace } from './lots';
 import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
@@ -398,7 +399,7 @@ export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache
 export const reglerRangementAuto = (etat: EtatJeu, actif: boolean): ResultatTache =>
   commander(etat, (m) => void (m.sim.rangeSeul = actif ? undefined : false));
 
-/** Trace un champ sur des cases peintes. Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
+/** Trace un champ sur des cases peintes, ou plusieurs si elles ne se touchent pas (`nombre`), ou agrandit celui de même semence qu'elles touchent (`lots.ts`). Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
   commander(etat, (m) => {
     const faute = fauteCulture(m, culture);
@@ -409,7 +410,8 @@ export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
     const p = nouvelleParcelle(m, culture, milieuDe(bonnes), bonnes, bonnes.length, solMoyen(m.etat, culture, bonnes));
     ajouterA(m.sim.parcelles, p);
     if (m.sim.cuisine) m.sim.cuisine = { ...m.sim.cuisine, derniere: culture };
-    return { parcelleId: p.id, ...((tard ?? refusees.length > 0) && { avis: tard ?? `Une partie a été laissée : ${raison!.charAt(0).toLowerCase()}${raison!.slice(1)}` }) };
+    const lots = rangerLeTrace(m, p.id);
+    return { parcelleId: lots[0]!, nombre: lots.length, ...((tard ?? refusees.length > 0) && { avis: tard ?? `Une partie a été laissée : ${raison!.charAt(0).toLowerCase()}${raison!.slice(1)}` }) };
   });
 /** Change ce qu'on sème. Cultures allumées : à tout moment ; ce qui est mûr se récolte d'abord, ce qui pousse encore est perdu (`perteSiChange` le dit avant). Éteint : ce qui pousse déjà se récolte d'abord. */
 export const changerCulture = (etat: EtatJeu, parcelleId: string, culture: IdCulture): ResultatTache =>

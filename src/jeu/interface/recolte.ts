@@ -26,6 +26,7 @@ import { offreOutil } from './outillage';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
 import type { EcranRoyaume } from './royaume/rubriques';
 import type { Session } from './session';
+import { tourDesCases } from '../moteur/limites';
 
 /**
  * Agir sur le monde : on touche un arbre, un chantier, un champ, un feu, un lit ou le personnage, une petite carte (`fiches.ts`) dit ce
@@ -179,8 +180,8 @@ export class Recolte {
   private versMarchand: string | null = null;
   private readonly laisses = new Set<string>();
   private prochainTard = 0;
-  /** Cases de chaque champ au dernier coup d'œil. */
-  private cases = new Map<string, number>();
+  /** Cases de champ couvertes au dernier coup d'œil. */
+  private couvertes: number | null = null;
   private tour = false;
   private attente = 0;
   private montre = '';
@@ -546,7 +547,8 @@ export class Recolte {
     if (!this.appliquer(r) || !r.ok) return false;
     this.prochainTard = 0;
     // Trop tard cette année, ou des cases laissées : la simulation l'a déjà dit.
-    if (!r.avis) this.s.avis('Ton champ est tracé : ton personnage ira le bêcher et le semer.');
+    const n = r.nombre ?? 1;
+    if (!r.avis) this.s.avis(n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence : ton personnage ira les bêcher et les semer.` : 'Ton champ est tracé : ton personnage ira le bêcher et le semer.');
     return true;
   }
   /** Applique un ordre : la vie des gens, donc aucun pas d'annulation. */
@@ -613,9 +615,8 @@ export class Recolte {
       const cases = champ?.cases ?? [];
       // Un potager n'a pas de cases : c'est l'objet posé qu'on entoure.
       if (!cases.length) return champ?.exterieurId === undefined ? [] : [contourCible(etat, { genre: 'exterieur', exterieurId: champ.exterieurId })?.points ?? []].filter((k) => k.length);
-      const [x0, y0] = [Math.min(...cases.map((k) => k.x)), Math.min(...cases.map((k) => k.y))];
-      const [x1, y1] = [Math.max(...cases.map((k) => k.x)) + 1, Math.max(...cases.map((k) => k.y)) + 1];
-      return [[{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]];
+      // Au ras de sa terre : le cadre d'un champ en L n'entoure pas son voisin.
+      return tourDesCases(cases);
     }
     if (!('marqueId' in c)) return 'point' in c ? [rond(c.point.x, c.point.y, 0.8)] : [];
     const m = etat.simulation?.marques.find((x) => x.id === c.marqueId);
@@ -663,9 +664,11 @@ export class Recolte {
   private surveillerChamps(): void {
     const { s, etat } = this;
     const parcelles = etat.simulation!.parcelles.filter((p) => p.exterieurId === undefined);
-    const perdues = parcelles.reduce((n, p) => n + Math.max(0, (this.cases.get(p.id) ?? 0) - p.cases.length), 0);
-    this.cases = new Map(parcelles.map((p) => [p.id, p.cases.length]));
-    if (perdues) s.avis(`${perdues} m² de ton champ sont sous ce que tu as peint ou bâti : ils reviendront si tu l’enlèves.`, 'limite', true);
+    // Tous champs ensemble : un champ que l'on coupe en deux n'a perdu que les cases couvertes.
+    const cachees = parcelles.reduce((n, p) => n + (p.cachees?.length ?? 0), 0);
+    const perdues = this.couvertes === null ? 0 : cachees - this.couvertes;
+    this.couvertes = cachees;
+    if (perdues > 0) s.avis(`${perdues} m² de ton champ sont sous ce que tu as peint ou bâti : ils reviendront si tu l’enlèves.`, 'limite', true);
     if (this.heure < this.prochainTard) return;
     this.prochainTard = this.heure + TARD;
     let tard: Recolte['tard'] = null;

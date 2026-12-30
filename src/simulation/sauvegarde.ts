@@ -222,7 +222,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     if (!point(b) || !(surface > 0) || typeof b['culture'] !== 'string' || !Object.hasOwn(CULTURES, b['culture'])) return null;
     return {
       id, culture: b['culture'] as IdCulture, priorite: priorite(b['priorite']), ...(exterieurId && { exterieurId }), cases, x: b.x, y: b.y, surface, sol: positif(b['sol'], 1), phase: parmi(b['phase'], PHASES, 'friche'), ...(ORIGINES.includes(b['origine'] as OrigineFriche) && { origine: b['origine'] as OrigineFriche }),
-      ...(points(b['cachees']).length > 0 && { cachees: points(b['cachees']) }), ...(fini(b['pille']) && { pille: part(b['pille']) }), ...(b['risque'] === true && { risque: true as const }),
+      ...(points(b['cachees']).length > 0 && { cachees: points(b['cachees']) }), ...(fini(b['pille']) && { pille: part(b['pille']) }), ...(b['risque'] === true && { risque: true as const }), ...(b['aReunir'] === true && { aReunir: true as const }),
       depuis: positif(b['depuis']), fait: positif(b['fait']), graines: positif(b['graines']), croissance: part(b['croissance']), herbes: part(b['herbes']), soin: part(b['soin'], 1), ...(part(b['araire']) > 0 && { araire: part(b['araire']) }), ...(b['fumer'] === true && { fumer: true as const }), ...(positif(b['epandu']) > 0 && { epandu: positif(b['epandu']) }), ...(b['fume'] === true && { fume: true as const }), ...(part(b['soif']) > 0 && { soif: part(b['soif']) }), ...(positif(b['arrose']) > 0 && { arrose: positif(b['arrose']) }), ...(['avant', 'ensuite'] as const).reduce((o, k) => (typeof b[k] === 'string' && Object.hasOwn(CULTURES, b[k]) ? { ...o, [k]: b[k] as IdCulture } : o), {} as Pick<Parcelle, 'avant' | 'ensuite'>),
     };
   });
