@@ -425,9 +425,9 @@ window.HABILLER = (jeu, o, choix) => {
 /** Ce que chaque bouton de la barre du bas ouvre : [page, nom dans la bulle, dessin, pourquoi un point rouge]. « Aujourd'hui » n'a qu'une page : il l'ouvre tout de suite. */
 const RUBRIQUES = {
   'Mon rang': [['Mon rang', 'Rang', 'M4.500 19h15M4.500 16L3 6.500l5 4 4-6.500 4 6.500 5-4L19.500 16z', (c) => (/Ta fortune baisse/.test(c.textContent) ? 'Ta fortune baisse' : '')],
-    ['Échelle', 'Échelle', 'M12 20V5M6 11l6-6 6 6'], ['Estime et réputation', 'Estime', 'M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 6L12 17l-5.300 2.900 1.100-6-4.400-4.100 6-.8z'],
+    ['Échelle', 'Niveaux', 'M12 20V5M6 11l6-6 6 6'], ['Estime et réputation', 'Réputation', 'M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 6L12 17l-5.300 2.900 1.100-6-4.400-4.100 6-.8z'],
     ['Chronique', 'Chronique', 'M20 4c-7 0-12 4-14 11l-2 5M6 15c5 1 11-1 14-11M9 12l5-2.500M4 20h7']],
-  Gens: [['Gens', 'Ouvriers', TRACES.toi, (c) => { const n = c.querySelectorAll('.etat-r:is(.gene, .mal)').length; return n ? `${n} se plaignent` : ''; }], ['Métiers', 'Métiers', BIENS[1][2]], ['Familles', 'Familles', TRACES.gens],
+  Gens: [['Gens', 'Mes gens', TRACES.toi, (c) => { const n = c.querySelectorAll('.etat-r:is(.gene, .mal)').length; return n ? `${n} se plaignent` : ''; }], ['Métiers', 'Métiers', BIENS[1][2]], ['Familles', 'Voisins', TRACES.gens],
     ['Ma famille', 'Ma famille', 'M12 20.500C7 17 3.500 13.300 3.500 9.200A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2.200c0 4.100-3.500 7.800-8.500 11.300z', (c) => (c.querySelector('.question-r') ? 'Ta famille attend une réponse' : '')]],
   Biens: BIENS.map(([n, nom, d]) => [n, nom, d]),
   Argent: [['Commerce', 'Commerce', TRACES.argent], ['Impôts', 'Impôts', 'M3.500 11V8.500a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3V11zM3.500 11h17v8h-17zM10 9.500h4v4.500h-4z'], ['Prêts', 'Prêts', 'M4 7h16v11H4zM4 7l3-3h10l3 3M8 12.500h8']],
@@ -449,7 +449,7 @@ window.BULLE = (jeu, o, rubrique) => {
   }
   if (avecReponses() && rubrique === 'Mon rang') { const b = faire(`<button type="button" role="menuitem" class="venir-m" disabled>${trace('M12 3l7.500 3v5.500c0 4.500-3 7.700-7.500 9.500-4.500-1.800-7.500-5-7.500-9.500V6z')}<span>Vassaux</span></button>`); m.append(b); }
   jeu.querySelector('.royaume').append(m);
-  const z = [...jeu.querySelectorAll('.onglets button')].find((b) => propre(b) === rubrique).getBoundingClientRect(), cote = innerWidth > innerHeight, L = m.offsetWidth, H = m.offsetHeight, p = m.firstChild;
+  const z = [...jeu.querySelectorAll('.onglets button')].find((b) => (b.dataset.rub || propre(b)) === rubrique).getBoundingClientRect(), cote = innerWidth > innerHeight, L = m.offsetWidth, H = m.offsetHeight, p = m.firstChild;
   const x = cote ? z.left - L - 12 : Math.max(8, Math.min(innerWidth - L - 8, z.left + z.width / 2 - L / 2)), y = cote ? Math.max(8, Math.min(innerHeight - H - 8, z.top + z.height / 2 - H / 2)) : z.top - H - 10;
   m.style.left = x + 'px'; m.style.top = y + 'px';
   if (cote) { p.style.left = L - 8 + 'px'; p.style.top = z.top + z.height / 2 - y - 7 + 'px'; } else { p.style.left = z.left + z.width / 2 - x - 7 + 'px'; p.style.top = H - 8 + 'px'; }
@@ -831,7 +831,7 @@ const ficheG = (g, sansFait) => {
   const e = Object.entries(g.dl); if (e.length) { const d = faire('<dl class="contrat-m"></dl>'); for (const [k, t] of e) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = t; d.append(a, b); } x.append(d); }
   const r = faire('<div class="gestes-m"></div>'); r.append(...g.boutons); x.append(r); return x;
 };
-const titreGens = (A) => `Mes gens${+A.jour.replace(/\s/g, '') ? ` : ${A.jour} pièces par jour` : ''}`;
+const titreGens = (A) => `Au travail${+A.jour.replace(/\s/g, '') ? ` : ${A.jour} pièces par jour` : ''}`;
 const pageGens = () => faire('<div class="essentiel-m gens-m"></div>');
 /** Trop loin pour s'entendre : on le dit, avec le bouton qui y mène. */
 const loinM = (bouton, nom) => { const l = ligneG(null, 'Trop loin pour t’entendre', `Va d’abord voir ${nom}`, bouton, [], true); return l; };
@@ -1244,4 +1244,12 @@ window.VARIANTES['Royaume · Chronique'] = {
   B(jeu) { const A = lireChroniqueM(jeu); if (!A) return; const p = pageC(A); if (A.ans.length) { const s = sectionM(A.titre, []); s.lastChild.classList.add('plis-m'); A.ans.forEach((a, i) => { const [b, z] = pli('an-' + i, a.an, String(a.faits.length), a.faits.map(faitC), []).children; if (!i) { b.setAttribute('aria-expanded', 'true'); z.hidden = false; } s.lastChild.append(b, z); }); p.append(s); } p.append(...finC(A)); A.c.replaceChildren(p); },
   /** Un fil : les années en titres, un dessin par moment. */
   C(jeu) { const A = lireChroniqueM(jeu); if (!A) return; const p = pageC(A); for (const a of A.ans) { const s = faire('<section><h2></h2><div class="fil-m"></div></section>'); s.firstChild.textContent = a.an; s.lastChild.append(...a.faits.map(faitC)); p.append(s); } p.append(...finC(A)); A.c.replaceChildren(p); },
+};
+
+// ───── Les nouveaux noms, choisis par le créateur le 30 décembre ─────
+const NOMS_CHOISIS = { Ouvriers: 'Mes gens', Familles: 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation' };
+window.RENOMMER = (jeu) => {
+  for (const b of jeu.querySelectorAll('.onglets button')) if (propre(b) === 'Biens') { b.dataset.rub = 'Biens'; b.querySelector('span').textContent = 'Domaine'; }
+  if (choixVariantes['Royaume · Biens'] !== 'F') return;
+  for (const b of jeu.querySelectorAll('[data-bulle], .ecrans-r button')) { const t = b.querySelector('b, span') || b, n = NOMS_CHOISIS[propre(t)]; if (n) t.textContent = n; }
 };

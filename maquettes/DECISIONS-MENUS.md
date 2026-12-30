@@ -17,6 +17,22 @@ Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celle
 - **Sur téléphone, jamais de barre de défilement visible**, dans tout le jeu : les pages et les listes glissent au doigt (`scrollbar-width: none`). Sur ordinateur, elle reste.
 - **Une chose n'est qu'à un endroit** : les collets sont dans Chasse, plus dans Outils.
 
+## Les nouveaux noms (30 décembre)
+
+Choisis par le créateur. À écrire partout où le joueur les lit : boutons du bas, bulle, haut des pages, Aide, phrases qui y renvoient (« dans Gens, Familles » devient « dans Gens, Voisins »). Dans ce carnet, les sections gardent l'ancien nom.
+
+| Avant | Maintenant |
+|---|---|
+| Biens (bouton du bas) | **Domaine** |
+| Ouvriers | **Mes gens** |
+| Familles | **Voisins** |
+| Échelle | **Niveaux** |
+| Estime et réputation (« Estime » dans la bulle) | **Réputation** |
+
+- Dans la page « Mes gens », la section « Mes gens : 7 pièces par jour » devient « Au travail : 7 pièces par jour », pour ne pas répéter le titre. Le retour des pages intérieures dit « Mes gens ».
+- La page « Réputation » garde ses deux notes, « Estime » et « Réputation ».
+- Le reste ne change pas : Aujourd'hui, Mon rang, Gens, Argent, et toutes les autres pages.
+
 ## Menus arrêtés
 
 ### Royaume, Biens, page « Chasse » (30 décembre)

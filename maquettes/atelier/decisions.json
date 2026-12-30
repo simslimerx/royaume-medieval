@@ -1,6 +1,14 @@
 {
   "arretees": [
     {
+      "menu": "Les nouveaux noms",
+      "lignes": [
+        "Biens devient Domaine.",
+        "Ouvriers devient Mes gens, Familles devient Voisins.",
+        "Échelle devient Niveaux, Estime et réputation devient Réputation."
+      ]
+    },
+    {
       "menu": "Royaume, Aujourd’hui",
       "lignes": [
         "La version B, « l’essentiel d’abord », en compact : phrases courtes, petits boutons alignés, peu d’espace.",
@@ -14,7 +22,7 @@
       ]
     },
     {
-      "menu": "Royaume, Biens, Chasse",
+      "menu": "Royaume, Domaine, Chasse",
       "lignes": [
         "La version C, en cases : tes armes en rangée tout en haut, celles qui manquent en gris ; en toucher une dit où elle en est.",
         "« Gibier » : une case par animal, avec sa distance. Ceux qu’il te manque une arme pour chasser sont en gris, à la fin.",
@@ -24,7 +32,7 @@
       ]
     },
     {
-      "menu": "Royaume, Biens, Maisons",
+      "menu": "Royaume, Domaine, Maisons",
       "lignes": [
         "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
         "« À faire » : une rangée dans son cadre, comme sur les autres pages, fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
@@ -45,7 +53,7 @@
       ]
     },
     {
-      "menu": "Royaume, Biens, Réserves",
+      "menu": "Royaume, Domaine, Réserves",
       "lignes": [
         "La version B : tout sur une seule page.",
         "« À faire » d’abord, une rangée fermée : les rangements pleins et les tas par terre, avec Poser et Ranger.",
@@ -56,7 +64,7 @@
       ]
     },
     {
-      "menu": "Royaume, Biens, Outils",
+      "menu": "Royaume, Domaine, Outils",
       "lignes": [
         "La version B : « À faire » d’abord, une rangée fermée, les outils usés ou qui manquent, avec Réparer ou Tailler.",
         "« En bon état » : les autres en petites cases, avec leur jauge.",
@@ -64,7 +72,7 @@
       ]
     },
     {
-      "menu": "Royaume, Biens, Bêtes",
+      "menu": "Royaume, Domaine, Bêtes",
       "lignes": [
         "La version D, par enclos, avec une section « À faire » tout en haut.",
         "« À faire » : seulement ce qui ne peut pas attendre, les bêtes malades ou qui ont faim, avec le nom de l’enclos.",
@@ -74,7 +82,7 @@
       ]
     },
     {
-      "menu": "Royaume, Gens, Ouvriers",
+      "menu": "Royaume, Gens, Mes gens",
       "lignes": [
         "Une ligne par personne ; la toucher ouvre sa fiche dessous, une seule à la fois.",
         "« À faire » tout en haut, fermée : ceux qui dorment dehors (Loger), pas payés (Payer), qui ont faim ou froid.",
@@ -97,7 +105,7 @@
       ]
     },
     {
-      "menu": "Royaume, Gens, Familles",
+      "menu": "Royaume, Gens, Voisins",
       "lignes": [
         "La version B, comme Ouvriers : une ligne par famille ; la toucher ouvre sa fiche dessous, une seule à la fois.",
         "« À faire » en haut, fermée : une famille malheureuse, avec le bouton qui aide.",
@@ -126,14 +134,14 @@
       ]
     },
     {
-      "menu": "Royaume, Mon rang, Échelle",
+      "menu": "Royaume, Mon rang, Niveaux",
       "lignes": [
         "L’escalier : chaque marche est plus longue que celle du dessous ; la tienne en rouge, les prochaines en pointillé.",
         "En haut, ton niveau et le prochain, avec ce qu’il demande."
       ]
     },
     {
-      "menu": "Royaume, Mon rang, Estime et réputation",
+      "menu": "Royaume, Mon rang, Réputation",
       "lignes": [
         "Deux cadres : la note, un mot (« Bonne »), la bande de couleur, puis ce qui la fait bouger.",
         "Ce qui peut se régler a un bouton Voir. « Ce que cela change », en bas."

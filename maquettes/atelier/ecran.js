@@ -3,7 +3,7 @@ const jeu = document.getElementById('jeu');
 let D = null, format = 'telephone', ici = null, pile = [], moment = 'jour', choixVariantes = {}, minuteur = 0;
 const $ = (s, r = jeu) => r.querySelector(s), $$ = (s, r = jeu) => [...r.querySelectorAll(s)];
 const deplier = (t) => t.replace(/‹(\d+)›/g, (_, n) => D.icones[n]);
-const net = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+const net = (e) => e.dataset?.rub || e.textContent.replace(/\s+/g, ' ').trim();
 const paysage = () => innerWidth > innerHeight;
 
 function mesurer() {
@@ -74,6 +74,7 @@ function montrer(k, dit) {
   const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu]];
   if (v) v(jeu, outils);
   window.HABILLER?.(jeu, outils, choixVariantes);
+  window.RENOMMER(jeu);
   const b = $('.bulle');
   if (b) { if (dit) { b.textContent = dit; b.classList.add('visible'); } else if (!N.bulle) b.classList.remove('visible'); minuteur = setTimeout(() => b.classList.remove('visible'), 5000); }
   if (dit && $('.plein')) dire(dit);
