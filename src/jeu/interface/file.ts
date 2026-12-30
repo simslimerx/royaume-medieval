@@ -251,4 +251,16 @@ export function oublierOrdre(etat: EtatJeu, ordreId: string): Rendu {
   const r = redonner(etat, l.filter((x) => x !== o));
   return r.ok && o.cle?.[0] === 't' ? annulerTache(r.etat, o.cle.slice(2)) : r;
 }
-export const toutArreter = (etat: EtatJeu): Rendu => annulerOrdres(etat, ID_JOUEUR);
+/** Il oublie tous ses ordres ; les arbres, les rochers… désignés pour lui ne sont plus demandés non plus, sinon il les reprendrait de lui-même. Ce qu'un autre fait déjà reste demandé. */
+export function toutArreter(etat: EtatJeu): Rendu {
+  const gens_ = etat.simulation?.personnes ?? [];
+  const lui = gens_.find((p) => p.id === ID_JOUEUR);
+  const ailleurs = new Set(gens_.filter((p) => p !== lui).flatMap((p) => [p.activite.cle, ...p.ordres.map((o) => o.cle)]));
+  const cles = new Set([lui?.activite.cle, ...(lui?.ordres ?? []).map((o) => o.cle)].filter((c): c is string => c?.[0] === 't' && !ailleurs.has(c)));
+  let r: Rendu = annulerOrdres(etat, ID_JOUEUR);
+  for (const cle of cles) {
+    const s: Rendu = r.ok ? annulerTache(r.etat, cle.slice(2)) : r;
+    if (s.ok) r = s;
+  }
+  return r;
+}
