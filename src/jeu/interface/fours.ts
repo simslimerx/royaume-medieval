@@ -1,3 +1,5 @@
+import { RECETTES_FOUR } from './lectures';
+import { heuresPour, quiSait } from './temps';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { MEUBLES } from '../../donnees/meubles';
 import { ficheExterieur } from '../../donnees/exterieur';
@@ -44,13 +46,19 @@ const manques = (o: Pick<OffreFour, 'matieres' | 'combustible'>): string[] => [
 ];
 const sortie = (s: { ressource: IdRessource; quantite: number; meuble?: string }): string => (s.meuble ? `${s.quantite} ${MEUBLES[s.meuble]!.nom.toLowerCase()}, rangée sous ce toit` : quantiteEnClair(s.ressource, s.quantite));
 
-function ligneOffre(f: VueFour, o: OffreFour): LigneFiche {
+/** Le temps qu'y mettra celui qui ira : un homme du métier s'il y en a un, sinon ton personnage. */
+function tempsDe(etat: EtatJeu, f: VueFour, o: OffreFour): string {
+  const { id, metier } = quiSait(etat, RECETTES_FOUR[o.recette as keyof typeof RECETTES_FOUR].metiers);
+  return heures(heuresPour(etat, { genre: f.mots ? 'ouvrager' : 'fondre', metier }, o.ouvrage, id));
+}
+function ligneOffre(etat: EtatJeu, f: VueFour, o: OffreFour): LigneFiche {
   const l = { id: `cuire-${o.recette}`, nom: o.nom, bouton: 'Lancer', donne: o.sort.ressource };
   if (!o.possible) return { ...l, sorte: 'refusee', detail: o.raison ?? '' };
   const manque = manques(o);
+  const temps = tempsDe(etat, f, o);
   if (f.mots) return {
-    ...l, sorte: 'proposee', sous: manque.length ? `Il manque ${manque.join(' et ')}` : `${majuscule(sortie(o.sort))}, ${heures(o.ouvrage)}${o.cuisson ? `, puis ${heures(o.cuisson)} d’attente` : ''}`, court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
-    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${heures(o.ouvrage)} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier && !o.sort.meuble ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
+    ...l, sorte: 'proposee', sous: manque.length ? `Il manque ${manque.join(' et ')}` : `${majuscule(sortie(o.sort))}, ${temps}${o.cuisson ? `, puis ${heures(o.cuisson)} d’attente` : ''}`, court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
+    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${temps} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier && !o.sort.meuble ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
     ordre: (e) => lancerFournee(e, { objetId: f.objetId, recette: o.recette }),
     dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : ${f.mots!.lance}.`),
   };
@@ -108,7 +116,7 @@ export function ficheFour(etat: EtatJeu, id: string): Fiche | null {
   if (!q) {
     // Impossibles toutes pour la même raison : elle se dit une fois.
     const raison = f.offres.every((o) => !o.possible && o.raison === f.offres[0]!.raison) ? f.offres[0]?.raison : undefined;
-    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }, ...(f.attend ? [{ texte: f.attend, ton: 'manque' as const }] : [])], lignes: [...f.offres.map((o) => ligneOffre(f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : f.attend ? { note: f.attend } : pause) };
+    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }, ...(f.attend ? [{ texte: f.attend, ton: 'manque' as const }] : [])], lignes: [...f.offres.map((o) => ligneOffre(etat, f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : f.attend ? { note: f.attend } : pause) };
   }
   const { mots } = f;
   const ou = mots ? (q.etape === 'cuire' && q.heures ? `${mots.attente}, encore ${heures(Math.max(1, q.heures))}` : q.etape === 'cuire' ? mots.attente! : q.etape === 'prete' ? 'C’est prêt' : q.matieres.every((m) => m.dedans >= m.voulu - 1e-6) ? 'On y travaille' : 'On y porte ce qu’il faut') : q.etape === 'cuire' && q.heures ? `au feu, encore ${heures(Math.max(1, q.heures))}` : ETAPES[q.etape];

@@ -30,7 +30,7 @@ export interface Devis {
   /** « Hutte de branches ». */
   nom: string;
   lignes: LigneDevis[];
-  /** « environ 12 jours seul », marche et repas compris ; vide pour un morceau de maison. */
+  /** « environ 12 jours de travail », une personne, marche et repas compris ; vide pour un morceau de maison. */
   duree: string;
   /** D'où vient ce qui manque : « 88 paille : sème et moissonne du blé ». */
   sources: string[];
@@ -55,7 +55,7 @@ export function comparer(etat: EtatJeu, materiaux: Quantites): LigneDevis[] {
 }
 const dureeSeul = (jours: number): string => {
   const n = Math.ceil(jours - MINI);
-  return n > 1 ? `environ ${nombre(n)} jours seul` : 'moins d’un jour';
+  return n > 1 ? `environ ${nombre(n)} jours de travail` : 'moins d’un jour';
 };
 /** Les deux plus gros manques, et comment y remédier. */
 const sourcesDe = (etat: EtatJeu, lignes: readonly LigneDevis[]): string[] =>

@@ -1,4 +1,5 @@
 import { de } from '../../donnees/elision';
+import { heuresPour } from './temps';
 import { RESSOURCES } from '../../donnees/ressources';
 import { quantiteEnClair } from '../../economie';
 import type { IdRessource } from '../../donnees/ressources';
@@ -38,7 +39,9 @@ export function ficheRoche(etat: EtatJeu, p: PointRoche, qui: string = ID_JOUEUR
   return {
     titre: 'Montagne',
     ...(f.length && { infos: f.map((x) => ({ ressource: x.ressource, texte: `Filon ${de(RESSOURCES[x.ressource].nom.toLowerCase())}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) })) }),
-    lignes: actions.map((a): LigneFiche => {
+    lignes: actions.map((a0): LigneFiche => {
+      // En heures de ton personnage, mineur ou non.
+      const a = { ...a0, heures: heuresPour(etat, a0.id === 'prospecter' ? { genre: 'prospecter' } : { genre: 'creuser', metier: 'mineur' }, a0.heures) };
       const l = { id: `roche-${a.id}`, nom: a.nom, bouton: 'Choisir', ...(a.id === 'prospecter' && { sous: `Ce qu’il y a dessous, ${Math.round(a.heures)} h` }), detail: a.raison ?? (a.id === 'prospecter' ? 'Il cogne, il écoute, et dit ce qu’il y a dessous.' : 'Peins ensuite les cases, en partant du pied de la montagne.'), court: a.possible ? `${Math.round(a.heures)} h` : 'Pas possible' };
       if (a.id === 'prospecter') return { ...proposer(etat, l, { genre: 'prospecter', point: p } as Parameters<typeof ordonner>[2]), court: l.court };
       return a.possible ? { ...l, court: '', sorte: 'proposee', geste: 'roche' } : { ...l, sorte: 'refusee' };
@@ -142,7 +145,7 @@ function lignePuits(etat: EtatJeu, p: Vec, n: number): LigneFiche {
   // Les espaces insécables gardent le nom entier dans le petit menu.
   const l = { id: 'creuser', nom: 'Creuser vers\u00a0le\u00a0bas', bouton: 'Creuser' };
   if (!t.possible) return { ...l, sorte: 'refusee', detail: t.raison ?? '' };
-  const h = Math.max(1, Math.round(t.devis.heures));
+  const h = Math.max(1, Math.round(heuresPour(etat, { genre: 'creuser', metier: 'mineur' }, t.devis.heures)));
   const prix = t.devis.materiaux.map((m) => quantiteEnClair(m.ressource, Math.ceil(m.voulu)));
   return { ...l, sorte: 'proposee', court: `${h} h`, sous: [...prix, `${h} h`].join(', '), detail: `Un puits et son échelle, jusqu’à l’étage ${signe(t.vers)} : ${[...prix, `${h} h de travail`].join(', ')}.`, dit: () => `Le puits est prévu : ${prix.join(', ')}, ${h} h.`, ordre: (e) => creuserPuits(e, p, n) };
 }
@@ -165,7 +168,7 @@ function lignesEffondrer(etat: EtatJeu, v: VueEtages, la: Vec): LigneFiche[] {
   const a = apercuEffondrement(etat, la);
   const l = { id: 'effondrer', nom: 'Faire effondrer', bouton: 'Effondrer' };
   // La question d'abord : `minerai.ts` la pose.
-  return [a.possible ? { ...l, sorte: 'proposee', detail: 'Quatre heures de travail à l’entrée. La roche redevient neuve.' } : { ...l, sorte: 'refusee', detail: a.raison ?? '' }];
+  return [a.possible ? { ...l, sorte: 'proposee', detail: `${Math.max(1, Math.round(heuresPour(etat, { genre: 'effondrer' }, 4)))} h de travail à l’entrée. La roche redevient neuve.` } : { ...l, sorte: 'refusee', detail: a.raison ?? '' }];
 }
 
 /** Dans la mine, à cet étage : le filon, l'ouvrage ou le sol sous le doigt. */

@@ -46,7 +46,7 @@ export interface LectureMeuble {
   rangement: { phrase: string; lignes: LigneRangee[] };
   /** Ce qu'il change, une phrase chacun ; vide : rien de plus. */
   effets: string[];
-  prix: { lignes: LignePrixInfo[]; /** « Tu peux le faire toi-même », « environ 2 jours seul » ; une phrase chacun. */ phrases: string[]; /** Pourquoi on ne saurait pas le faire aujourd'hui. */ raison?: string };
+  prix: { lignes: LignePrixInfo[]; /** « Tu peux le faire toi-même », « environ 2 jours de travail » ; une phrase chacun. */ phrases: string[]; /** Pourquoi on ne saurait pas le faire aujourd'hui. */ raison?: string };
 }
 
 const enumerer = (l: readonly string[], et = 'et'): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${et} ${l.at(-1)}`);

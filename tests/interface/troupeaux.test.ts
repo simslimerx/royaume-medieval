@@ -21,7 +21,7 @@ describe('les petits menus', () => {
   it('traire, tondre, mener chez le boucher : chaque ligne porte sa commande, accordée à la bête', () => {
     const e = avec([troupe('vache', 2), troupe('mouton', 6)], { attente: { lait: 2 } }, 10);
     expect(ligne(e, 'enclos-soin')).toMatchObject({ nom: 'Traire 2 seaux de lait', donne: 'lait' });
-    expect(ligne(e, 'enclos-tonte')).toMatchObject({ nom: 'Tondre 6 moutons', donne: 'laine', detail: 'Une demi-heure par mouton : 12 toisons de laine.' });
+    expect(ligne(e, 'enclos-tonte')).toMatchObject({ nom: 'Tondre 6 moutons', donne: 'laine', detail: expect.stringMatching(/^12 toisons de laine, en 4 h( \d\d)?\.$/) });
     const trait = ok(ligne(e, 'enclos-soin')!.ordre!(e)).etat;
     expect(ficheEnclos(trait, enclos(e).id)!.lignes[0]).toMatchObject({ bouton: 'Arrêter', sorte: 'demandee' });
     expect(ligne(e, 'boucher-mouton')).toMatchObject({ nom: 'Un mouton chez le boucher', detail: 'Porte fermée. On en tire 2 quartiers de viande, 1 peau, 1 pain de suif.' });
