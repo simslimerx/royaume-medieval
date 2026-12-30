@@ -40,16 +40,14 @@
     },
     "Royaume · Chasse": {
       "A": "Avant",
-      "B": "B · tu peux",
-      "C": "C · cases",
-      "D": "D · par arme",
-      "E": "E · liste"
+      "C": "Choisi",
+      "G": "Une fois Écuyer"
     }
   },
   "ouverture": {
     "ou": "av_chasse",
     "menu": "Royaume · Chasse",
-    "droite": "B"
+    "droite": "G"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B"
@@ -58,7 +56,8 @@
     "Royaume · Réserves": "B",
     "Royaume · Biens": "F",
     "Royaume · Outils": "B",
-    "Royaume · Bêtes": "D"
+    "Royaume · Bêtes": "D",
+    "Royaume · Chasse": "C"
   },
   "attente": [
     {
@@ -96,6 +95,15 @@
         "« Urgent » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
         "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
         "Les mêmes bêtes dans deux enclos restent séparées."
+      ]
+    },
+    {
+      "menu": "Royaume, Biens, Chasse",
+      "lignes": [
+        "La version C, en cases : tes armes en rangée tout en haut, celles qui manquent en gris ; en toucher une dit où elle en est.",
+        "« Gibier » : une case par animal, avec sa distance. Ceux qu’il te manque une arme pour chasser sont en gris, à la fin.",
+        "Le gros gibier reste replié, juste sous « Gibier », jusqu’au titre d’Écuyer. Ensuite il passe dans « Gibier », avec les autres, et sa rangée disparaît.",
+        "« Ce qui aide », en bas, toujours ouverte : le chien et les collets."
       ]
     }
   ]
