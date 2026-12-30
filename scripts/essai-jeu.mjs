@@ -2865,7 +2865,13 @@ async function recolte(vue) {
   // « Plus tôt », deux fois au même endroit : la ligne reste ouverte et ses boutons sous le doigt.
   const tot = file.locator('.monter-bulle');
   await appuyer(tot);
-  await attendre(700);
+  // Ce que l'on vient de faire se dit à côté des petites barres, sans rien couvrir de la bulle.
+  await page.locator('.annonces > .bulle.visible').waitFor({ timeout: 4000 });
+  await attendre(300);
+  const [message, barres, carteFile] = [await page.locator('.annonces > .bulle').boundingBox(), await page.locator('.vie').boundingBox(), await file.boundingBox()];
+  verifier(message.x >= barres.x + barres.width && message.x + message.width <= taille.width && Math.abs(message.y - barres.y) <= 2 && message.y + message.height <= carteFile.y + 1, `le message est à côté des petites barres (${JSON.stringify([message, barres, carteFile])})`);
+  await photo('file-message');
+  await attendre(400);
   verifier((await rangs())[1] === avantFile[2], `le dernier monte d’un rang (${await rangs()})`);
   await appuyer(tot);
   await attendre(700);
@@ -2967,6 +2973,18 @@ async function recolte(vue) {
   await attendre(1500);
   verifier((await t.etat()).horloge.heure !== h0, 'le temps continue quand la page est ouverte');
   await photo('royaume');
+  // « Toi » a le même dessin que la bulle de la carte.
+  await page.locator('.file-r [data-cle="file/pli-suite"]').click();
+  await page.locator('.file-r [data-cle="file/pli-seul"]').click();
+  await attendre(300);
+  const seul = page.locator('.file-r [data-cle="file/fabriquer-seul"]');
+  verifier((await seul.getAttribute('role')) === 'switch' && (await seul.getAttribute('aria-checked')) === 'false', 'un interrupteur, éteint');
+  await seul.click();
+  await page.locator('.file-r [data-cle="file/fabriquer-seul"][aria-checked="true"]').waitFor({ timeout: 4000 });
+  await seul.scrollIntoViewIfNeeded();
+  await photo('royaume-toi');
+  await seul.click();
+  await page.locator('.file-r [data-cle="file/fabriquer-seul"][aria-checked="false"]').waitFor({ timeout: 4000 });
   await versPage({ page, ordi, attendre }, 'Gens', 'Mes gens');
   await page.locator('[data-cle="gens-fiche/joueur"]').click();
   verifier((await page.locator('.royaume .jauges-r').count()) === 1, 'ses jauges et sa santé, dans sa fiche');

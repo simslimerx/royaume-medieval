@@ -1,11 +1,13 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from '../../src/jeu/interface/file';
+import { dessinerFile, fileRepliee } from '../../src/jeu/interface/fileBulle';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, nouvellePartieCarte } from '../../src/modele';
 import { ID_JOUEUR, actionsSur, avancer, commencer, creerChamp, gens, ordonner, voyageDuJoueur } from '../../src/simulation';
+import { FauxElement, faussePage } from './faux-dom';
 import { telephone } from './outils';
 
 /** Le personnage, et trois arbres demandés l'un après l'autre. */
@@ -103,5 +105,52 @@ describe('un voyage du doigt', () => {
   it('sans voyage, rien de plus', () => {
     expect(lireFile(base)!.voyage).toBe(false);
     expect(ficheDe(base, { personneId: ID_JOUEUR })!.lignes.some((x) => x.id === 'voyage')).toBe(false);
+  });
+});
+
+describe('son dessin, le même sur la carte et dans « Aujourd’hui »', () => {
+  beforeAll(() => { for (const [k, v] of Object.entries(faussePage())) vi.stubGlobal(k, v); });
+  afterAll(() => vi.unstubAllGlobals());
+  const montrer = (depart: EtatJeu, agit = true) => {
+    const o = { etat: depart, vue: fileRepliee() };
+    const tout = (): FauxElement[] => {
+      const { tete, corps } = dessinerFile(lireFile(o.etat)!, o.vue, { dessin: () => new FauxElement('canvas') as unknown as Element, voir: () => {}, refaire: () => {}, ...(agit && { agir: (f) => { const r = f(o.etat); if (r.ok) o.etat = r.etat; return r.ok ? r.etat : null; } }) });
+      return ([...tete, ...corps] as unknown as FauxElement[]).flatMap((e) => e.tous());
+    };
+    const cle = (c: string): FauxElement | undefined => tout().find((e) => e.dataset['cle'] === `file/${c}`);
+    return { cle, etat: () => o.etat, toucher: (c: string) => { const b = cle(c); if (!b) throw new Error(`rien à toucher : ${c}`); b.click(); }, boutons: () => tout().filter((e) => e.className.startsWith('outil-bulle')).map((e) => `${e.textContent}${e.disabled ? ' (éteint)' : ''}`) };
+  };
+  it('tout est replié ; le travail du moment a sa flèche et ouvre ses boutons', () => {
+    const p = montrer(avancer(trois, 0.2));
+    expect([p.cle('pli-suite')!.textContent, p.boutons()]).toEqual(['Ensuite2', []]);
+    expect(p.cle('maintenant')!.querySelector('.suite-cran')).not.toBeNull();
+    p.toucher('maintenant');
+    expect(p.boutons()).toEqual(['Voir', 'Plus tôt (éteint)', 'Plus tard', 'Oublier']);
+  });
+  it('« Plus tôt » garde l’ouvrage ouvert à sa nouvelle place ; un seul est ouvert', () => {
+    const p = montrer(trois);
+    const [a, b, c] = cles(trois);
+    p.toucher('pli-suite');
+    p.toucher(c!);
+    p.toucher('monter');
+    expect(cles(p.etat())).toEqual([a, c, b]);
+    p.toucher('monter');
+    expect(cles(p.etat())).toEqual([c, a, b]);
+    expect(p.boutons()).toEqual(['Voir', 'Plus tôt (éteint)', 'Plus tard', 'Oublier']);
+    p.toucher('oter');
+    expect(cles(p.etat())).toEqual([a, b]);
+  });
+  it('deux interrupteurs ; en lecture seule, ils ne répondent pas et l’on ne peut que voir', () => {
+    const p = montrer(trois);
+    p.toucher('pli-seul');
+    expect(p.cle('fabriquer-seul')!.getAttribute('aria-checked')).toBe('false');
+    p.toucher('fabriquer-seul');
+    expect(p.cle('fabriquer-seul')!.getAttribute('aria-checked')).toBe('true');
+    const q = montrer(trois, false);
+    q.toucher('pli-seul');
+    expect(q.cle('fabriquer-seul')!.disabled).toBe(true);
+    q.toucher('pli-suite');
+    q.toucher(cles(trois)[2]!);
+    expect(q.boutons()).toEqual(['Voir']);
   });
 });
