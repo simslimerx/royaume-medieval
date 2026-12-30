@@ -2834,7 +2834,7 @@ async function recolte(vue) {
   await fermetures(t, page, () => ouvrir(arbre));
   verifier((await taches()) === 0, 'fermer ne demande rien');
   await ouvrir(arbre);
-  verifier(/Couper : Donne \d+ bûches en trois fois · environ .*journée.*Ramasser des branches/.test(await carte()), `ce que l’arbre donne se lit (${await carte()})`);
+  verifier(/Couper : Donne \d+ bûches · environ .*journée.*Ramasser des branches/.test(await carte()), `ce que l’arbre donne se lit (${await carte()})`);
   await photo('arbre');
   await t.cran('Couper');
   verifier((await taches()) === 1, 'l’ordre est donné');
@@ -2854,6 +2854,7 @@ async function recolte(vue) {
   await attendre(700);
   const donne = () => lire(() => window.jeu.session.partie.etat.simulation.entames[0].donne);
   const tiers = await donne();
+  const total = await lire(() => window.jeu.session.partie.etat.simulation.entames[0].bois);
   await photo('arbre-tombe');
   if (!/Arrêter : couper/.test(await carte())) await ouvrir(arbre);
   await t.cran('Arrêter');
@@ -2862,7 +2863,7 @@ async function recolte(vue) {
   await photo('arbre-laisse');
   verifier((await taches()) === 0 && (await donne()) === tiers, 'arrêté, l’arbre tombé reste là');
   await ouvrir(arbre);
-  verifier(/Couper : Donne \d+ bûches en deux fois/.test(await carte()), `il reste deux temps (${await carte()})`);
+  verifier((await carte()).includes(`Couper : Donne ${total - tiers} bûches ·`), `il ne reste que ce qu’il n’a pas donné (${await carte()})`);
   await photo('arbre-a-reprendre');
   await t.cran('Couper');
   verifier((await taches()) === 1 && (await donne()) === tiers, 'redemandé, il reprend sans rien redonner');
