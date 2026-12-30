@@ -34,7 +34,7 @@ const fiche = (la: boolean, ecran: EcranRoyaume, icone: FicheEcran['icone'], plu
 /** Toujours cinq rubriques. `metiers`, `familles`, `mienne` (Ma famille et la chronique), `chasse` : ces listes sont branchées. */
 export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = false, mienne = false, chasse = false): readonly FicheRubrique[] => (!niveaux ? AVANT : [
   { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [fiche(true, 'Aujourd’hui', 'soleil', { bientot: ['Justice'] })] },
-  { nom: 'Mon rang', icone: 'royaume', ecrans: [fiche(true, 'Mon rang', 'royaume', { bientot: ['Vassaux'] }), fiche(true, 'Échelle', 'monter'), fiche(familles, 'Estime et réputation', 'estime'), fiche(mienne, 'Chronique', 'plume')] },
+  { nom: 'Mon rang', icone: 'royaume', ecrans: [fiche(true, 'Mon rang', 'royaume'), fiche(true, 'Échelle', 'monter'), fiche(familles, 'Estime et réputation', 'estime'), fiche(mienne, 'Chronique', 'plume'), { nom: 'Vassaux', icone: 'ecu' }] },
   { nom: 'Gens', icone: 'gens', ecrans: [fiche(true, 'Gens', 'moi'), ...(metiers ? [fiche(true, 'Métiers', 'marteau')] : []), fiche(familles, 'Familles', 'gens'), fiche(mienne, 'Ma famille', 'sante')] },
   { nom: 'Domaine', icone: 'coffre', ecrans: [fiche(true, 'Réserves', 'reserve'), fiche(true, 'Outils', 'marteau'), fiche(true, 'Bêtes', 'poule'), ...(chasse ? [fiche(true, 'Chasse', 'arc')] : []), fiche(true, 'Logements', 'maison', !familles ? { bientot: ['Lieux communs'] } : {})] },
   { nom: 'Argent', icone: 'commerce', ecrans: [fiche(true, 'Commerce', 'commerce', { bientot: ['Marché'] }), fiche(familles, 'Impôts', 'coffre'), fiche(familles, 'Prêts', 'bourse')] },

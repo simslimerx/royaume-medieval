@@ -2,17 +2,21 @@ import type { EtatJeu } from '../../contrat';
 import { CACHES } from '../ajouts';
 import { bouton, h } from '../dom';
 import { type NomIcone, icone } from '../icones';
-import { type FamilleAvoir, type FamilleObjet, type Ouverture, type VueRichesse, NIVEAUX_RICHESSE, RANGS, accepterRang, attelage, avoirDe, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, rangDuNiveau, refuserRang } from '../lectures';
+import { type FamilleAvoir, type FamilleObjet, type Ouverture, type QuoiBaisse, type VueRichesse, NIVEAUX_RICHESSE, accepterRang, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, refuserRang } from '../lectures';
 import { insecables } from '../mode';
+import { type VueDetail, detailDe } from './avoir';
 import type { Habitant } from './donnees';
-import { type NomIconeRoyaume, iconeRoyaume } from './icones';
+import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique } from './outils';
+import type { EcranRoyaume } from './rubriques';
 
-/** « Mon rang » : son niveau, ce qu'il manque pour le suivant, son avoir, et l'échelle. Les règles sont dans `simulation/richesse.ts`. */
+/** « Rang » : ce qui attend une réponse, l'escalier, l'avoir et ce que vaut chaque chose, puis ce qu'il ouvre. Les règles sont dans `simulation/richesse.ts` ; les trente niveaux, dans `niveaux.ts`. */
 
 /** Au-dessus de soi, on ne montre que trois niveaux. */
-const AVANCE = 3;
-/** Jours pendant lesquels un niveau gagné ou perdu reste en haut de l'écran. */
+export const AVANCE = 3;
+/** Marches de l'escalier : la sienne, deux avant, deux après. */
+const MARCHES = 5;
+/** Jours pendant lesquels un niveau perdu, ou donné d'office, reste dit ici. */
 const JOURS_ANNONCE = 4;
 const s = (n: number): string => (n > 1 ? 's' : '');
 /** Ce que l'on ne pose pas soi-même ne se liste pas : l'annonce du jeu fait de même. */
@@ -33,140 +37,147 @@ export function ouvertPar(niveau: number): { neuf: boolean; lots: Lot[] } {
   const lots = parFamille(ouvertesAuNiveau(niveau + AVANCE).filter((o) => !o.conseil));
   return lots.length ? { neuf: true, lots } : { neuf: false, lots: parFamille(ouvertesAuNiveau(niveau)) };
 }
-/** Le même en une phrase : trois noms, et combien d'autres. Le détail est plus bas dans la page. */
-export function direOuvert(niveau: number): string {
-  const { neuf, lots } = ouvertPar(niveau);
-  const noms = lots.flatMap((l) => l.noms);
-  if (!noms.length) return '';
-  const reste = noms.length - 3;
-  return `${neuf ? 'Cela vient de s’ouvrir' : 'C’est le bon moment pour'} : ${noms.slice(0, 3).map((n) => n.charAt(0).toLowerCase() + n.slice(1)).join(', ')}${reste > 0 ? ` et ${reste} autre${s(reste)}` : ''}.`;
-}
-/** L'échelle, du plus haut que l'on peut voir jusqu'au premier niveau, rang par rang. */
-export function echelleVisible(niveau: number): { rang: number; nom: string; niveaux: (typeof NIVEAUX_RICHESSE)[number][] }[] {
-  return [...RANGS].reverse().flatMap((r) => {
-    const niveaux = NIVEAUX_RICHESSE.filter((n) => rangDuNiveau(n.niveau) === r.rang && n.niveau <= niveau + AVANCE).reverse();
-    return niveaux.length ? [{ rang: r.rang, nom: r.nom, niveaux }] : [];
-  });
-}
-/** Ce qu'il manque pour le niveau d'après, en pièces ; assez riche, ce que l'on attend. */
+const combien = (l: readonly Lot[]): number => l.reduce((n, x) => n + x.noms.length, 0);
+/** Ce qu'il manque pour garder son niveau, ou pour celui d'après ; assez riche, ce que l'on attend. */
 export function direProchain(v: VueRichesse, nombre: (n: number) => string): string {
   const p = v.prochain;
-  if (!p) return 'Tu es tout en haut de l’échelle.';
-  if (p.manque > 0) return `Encore ${nombre(p.manque)} pièce${s(p.manque)} pour être ${p.nom}.`;
-  if (v.rangPropose) return `Tu es assez riche pour être ${p.nom} : réponds au seigneur.`;
-  if (v.rangRefuse) return `Tu es assez riche pour être ${p.nom}, mais tu as dit « plus tard » au seigneur.`;
-  if (p.joursDeRattrapage) return `Tu es assez riche : tu seras ${p.nom} dans ${p.joursDeRattrapage} jour${s(p.joursDeRattrapage)}.`;
-  return p.nouveauRang ? `Tu es assez riche pour être ${p.nom} : le messager du seigneur va venir.` : `Tu es assez riche : tu seras bientôt ${p.nom}.`;
+  if (v.sousLeSeuil) return `Il te manque ${nombre(v.sousLeSeuil.manque)} pièce${s(v.sousLeSeuil.manque)} pour le rester`;
+  if (!p) return 'Tu es tout en haut';
+  if (p.manque > 0) return `Encore ${nombre(p.manque)} pièce${s(p.manque)} pour être ${p.nom}`;
+  if (v.rangPropose) return `Assez riche pour être ${p.nom} : réponds au seigneur`;
+  if (v.rangRefuse) return `Assez riche pour être ${p.nom}, mais tu as dit « plus tard »`;
+  if (p.joursDeRattrapage) return `Assez riche : tu seras ${p.nom} dans ${p.joursDeRattrapage} jour${s(p.joursDeRattrapage)}`;
+  return p.nouveauRang ? `Assez riche pour être ${p.nom} : le messager du seigneur va venir` : `Assez riche : tu seras bientôt ${p.nom}`;
 }
-
-const ICONES_AVOIR: Readonly<Record<FamilleAvoir, NomIcone>> = { maisons: 'maison', meubles: 'meubler', terres: 'terrain', betes: 'charrette', reserves: 'reserve', pieces: 'commerce' };
-/** Ce qui compte dans chaque famille, d'après `simulation/avoir.ts`, et ce que l'usure ôte. */
-export function detailAvoir(etat: EtatJeu, nombre: (n: number) => string): Record<FamilleAvoir, string[]> {
-  const { use } = avoirDe(etat);
-  const usure = (x: number, quoi: string): string[] => (x >= 1 ? [`L’usure ${quoi} t’ôte ${nombre(Math.round(x))} pièce${s(Math.round(x))} : répare, et tu les retrouves.`] : []);
-  const terres = etat.simulation?.richesse?.terres;
-  const recues = Math.round(terres?.recues.reduce((n, t) => n + t.surface, 0) ?? 0);
-  const a = attelage(etat);
-  const volailles = (etat.simulation?.elevage?.enclos ?? []).reduce((n, e) => n + e.troupes.reduce((k, t) => k + t.adultes, 0), 0);
-  const [betes, charrettes, poses] = [(a?.betes.length ?? 0) + volailles, a?.charrettes.length ?? 0, etat.meubles.length];
-  return {
-    maisons: ['Tes maisons, tes demeures creusées, tes clôtures, tes ponts, tes sols, et tout ce que tu as posé dehors.', 'Une maison en chantier compte pour ce qui est déjà bâti. Une mine ou une carrière ne compte pas.', ...usure(use.toits, 'des toits'), ...usure(use.clotures, 'des clôtures')],
-    meubles: [poses ? `${nombre(poses)} meuble${s(poses)} dans ton pays. Ceux que tu as rangés comptent aussi.` : 'Aucun meuble posé pour le moment.', 'Un meuble plus beau vaut plus.'],
-    terres: [
-      ...(terres ? [`Ta terre du départ : ${nombre(Math.round(terres.depart))} m².`] : []), ...(terres?.achetees.surface ? [`Achetée : ${nombre(Math.round(terres.achetees.surface))} m², au prix payé.`] : []),
-      ...(recues ? [`Reçue par lettre : ${nombre(recues)} m². Elle compte peu à peu, en quatre ans.`] : []), 'Acheter une terre ne change pas ton avoir : ses pièces deviennent de la terre.',
-    ],
-    betes: [betes || charrettes ? `${nombre(betes)} bête${s(betes)} et ${nombre(charrettes)} charrette${s(charrettes)}.` : 'Ni bête ni charrette pour le moment.', 'Une bête fatiguée vaut moins : nourris-la et laisse-la se reposer.'],
-    reserves: ['Outils, métaux, or et pierres : tout compte.', 'Matériaux : les trois quarts. Vivres qui se gardent : la moitié.', 'Le frais ne compte pas : il sera bientôt mangé.', 'Matériaux et vivres ne font jamais plus d’un cinquième de ton avoir.', ...usure(use.outils, 'des outils')],
-    pieces: ['Les pièces de ta bourse, une par une.'],
-  };
+/** Les marches montrées : deux avant la sienne, deux après. Jamais plus haut que ce que montre la page « Niveaux ». */
+export function marchesDe(niveau: number): (typeof NIVEAUX_RICHESSE)[number][] {
+  const haut = Math.min(NIVEAUX_RICHESSE.length, niveau + AVANCE, Math.max(MARCHES, niveau + 2));
+  return NIVEAUX_RICHESSE.filter((n) => n.niveau <= haut && n.niveau > haut - MARCHES);
 }
+/** Sous une marche étroite, le nom tient en un mot. */
+const COURTS: Readonly<Record<string, string>> = { 'Maître artisan': 'Maître', 'Franc-tenancier': 'Tenancier', 'Doyen de guilde': 'Doyen' };
 
-export function creerRang(o: Outils, joueur: () => Habitant | undefined): { rang: Rubrique; echelle: Rubrique } {
+const CASES: Readonly<Record<FamilleAvoir, readonly [nom: string, icone: NomIcone]>> = { maisons: ['Maisons', 'maison'], meubles: ['Meubles', 'meubler'], terres: ['Terres', 'terrain'], betes: ['Bêtes', 'charrette'], reserves: ['Réserves', 'reserve'], pieces: ['Pièces', 'commerce'] };
+/** Une part, si petite soit-elle, se voit. */
+const PART_MINI = 0.02;
+/** Pourquoi la fortune baisse, en peu de mots, et où l'on y peut quelque chose : une page, ou la case de l'avoir. */
+const BAISSES: Readonly<Record<QuoiBaisse, readonly [court: string, page: EcranRoyaume | null, famille?: FamilleAvoir]>> = {
+  toits: ['Tes toits vieillissent', 'Logements'], outils: ['Tes outils s’usent', 'Outils'], clotures: ['Tes clôtures vieillissent', null, 'maisons'], pieces: ['Tes pièces sont parties', 'Commerce'], reserves: ['Tes réserves baissent', 'Réserves'],
+  maisons: ['Tu as moins de bâtiments', 'Logements'], meubles: ['Tu as moins de meubles', null, 'meubles'], terres: ['Tu as moins de terre', null, 'terres'], betes: ['Tes bêtes valent moins', 'Bêtes'], inconnu: ['Tu dépenses plus que tu ne gagnes', 'Commerce'],
+};
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubrique {
   let vue: VueRichesse | null = null;
-  let detail: Record<FamilleAvoir, string[]> | null = null;
+  let etat: EtatJeu | null = null;
   let triche: string | null = null;
-  const ouvertes = new Set<string>();
-  const { nombre } = o;
-  const enPieces = (n: number): string => `${nombre(n)} pièce${s(n)}`;
+  const { nombre, std } = o;
+  const ecrire = (n: number): string => (n < 0 ? `−${nombre(-n)}` : nombre(n));
+  const enPieces = (n: number): string => `${ecrire(n)} pièce${s(Math.abs(n))}`;
+  const ouverte = (): FamilleAvoir | null => std.plis.choisi('avoir') as FamilleAvoir | null;
+  const detail = (): VueDetail | null => { const f = ouverte(); return f && etat ? detailDe(etat, f) : null; };
 
-  /** Une ligne de résumé ; on la touche, et elle s'ouvre. */
-  const ligne = (cle: string, ic: SVGElement, titre: string, valeur: string, dedans: () => HTMLElement): HTMLElement => {
-    const la = ouvertes.has(cle);
-    const b = bouton('ligne-r depliant-r', () => {
-      if (!ouvertes.delete(cle)) ouvertes.add(cle);
-      o.peindre();
-    }, ic, h('span', 'texte-r', titre), h('b', '', valeur), icone('retour'));
-    b.dataset.cle = `rang/${cle}`;
-    b.setAttribute('aria-expanded', String(la));
-    return h('div', 'pli-r', b, la ? dedans() : null);
-  };
-  const lots = (cle: string, l: readonly Lot[]): HTMLElement[] => l.map((x) => ligne(`${cle}/${x.famille}`, icone(x.icone), x.titre, nombre(x.noms.length), () => h('ul', 'noms-r', ...x.noms.map((n) => h('li', '', n)))));
-  const avis = (ic: NomIconeRoyaume, titre: string, texte: string, ...plus: (HTMLElement | null)[]): HTMLElement =>
-    h('div', 'cadre-r avis-r', h('div', 'ligne-r', iconeRoyaume(ic), h('p', '', h('b', '', insecables(titre)), h('span', '', insecables(texte)))), ...plus);
-  const ordre = (cle: string, classe: string, texte: string, faire: () => void): HTMLButtonElement => {
-    const b = bouton(classe, faire, texte);
-    b.dataset.cle = cle;
-    return b;
-  };
-
-  function carte(v: VueRichesse): HTMLElement {
-    const [p, moi] = [v.prochain, joueur()];
-    const plein = h('i', '');
-    plein.style.width = `${Math.round((p ? p.part : 1) * 100)}%`;
-    return h('div', 'cadre-r niveau-r', h('div', 'ligne-r', moi ? o.dessinGens('rang', moi) : null, h('p', '', h('b', '', v.nom), h('span', '', v.nomRang), h('span', 'doux', `Niveau ${v.niveau} sur ${NIVEAUX_RICHESSE.length}`))),
-      h('span', 'jauge-r or-r', plein), h('div', 'bornes-r', h('span', '', enPieces(v.avoir)), p ? h('span', '', `${p.nom} : ${nombre(p.seuil)}`) : null), h('p', 'encore-r', insecables(direProchain(v, nombre))));
-  }
-  function aRepondre(v: VueRichesse): (HTMLElement | null)[] {
+  function aFaire(v: VueRichesse): HTMLElement[] {
+    const l: HTMLElement[] = [];
+    if (v.sousLeSeuil) {
+      const { quoi, cause, joursAvantDeDescendre: j, manque } = v.sousLeSeuil;
+      const [court, page, famille] = BAISSES[quoi];
+      const toits = quoi === 'toits';
+      l.push(std.ligne({
+        dessin: iconeRoyaume('baisse'), titre: 'Ta fortune baisse', mal: true, ...(!toits && { note: court }),
+        sous: { court: `Tu descends d’un niveau dans ${j} jour${s(j)}`, entier: `${majuscule(cause)}. Il te manque ${enPieces(manque)} pour rester ${v.nom}. Sinon, dans ${j} jour${s(j)}, tu descends d’un niveau.` },
+        boutons: [std.bouton({ texte: toits ? 'Réparer' : 'Voir', cle: 'rang/baisse', dit: toits ? 'Réparer tes toits' : `Voir ce qui baisse : ${court}`, faire() {
+          if (page) return o.aller(page);
+          if (famille && ouverte() !== famille) std.plis.choisir('avoir', famille);
+          o.peindre();
+          document.querySelector(`.royaume [data-cle="avoir/${famille}"]`)?.scrollIntoView({ block: 'start' });
+        } })],
+      }));
+    }
     const r = v.rangPropose;
+    if (r) {
+      const ligne = std.ligne({ dessin: iconeRoyaume('lettre'), titre: `Un rang pour toi : ${r.nom}`, sous: { court: 'Le seigneur attend ta réponse', entier: `Le seigneur te propose un rang : ${r.nom}. Rien ne presse. Si tu dis « plus tard », il te le proposera de nouveau dans un an.` }, boutons: [std.bouton({ texte: 'Lire', cle: 'rang/lettre', dit: 'Lire la lettre du seigneur', clair: true, faire: () => o.lire(r.lettreId) })] });
+      l.push(h('div', 'question-std', ligne, o.peutAgir ? h('div', 'reponses-std', ...reponsesAuRang(o.agir, r.nom).map(([texte, classe, faire]) => std.bouton({ texte, cle: `rang/${classe}`, dit: `${texte} : ${r.nom}`, clair: classe !== 'principal', faire }))) : null));
+    }
     const f = v.feteDue;
-    const a = v.annonce && v.annonce.jours < JOURS_ANNONCE && !v.sousLeSeuil ? v.annonce : null;
-    const gagne = !!a && !a.baisse && !a.office;
-    // Un niveau gagné et sa fête tiennent sur une seule carte.
-    const ensemble = gagne && f?.niveau === a.niveau;
-    const dites = gagne ? direOuvert(a.niveau) : '';
-    const invite = f ? (f.seul ? 'Offre-toi un bon repas quand tu veux.' : 'Donne une fête quand tu veux : tout le monde mangera à sa faim.') : '';
-    return [
-      r && avis('lettre', `Le seigneur te propose un rang : ${r.nom}`, 'Rien ne presse. Si tu dis « plus tard », il te le proposera de nouveau dans un an.', ordre('rang/lettre', 'lien-r', 'Lire sa lettre', () => o.lire(r.lettreId)),
-        o.peutAgir ? h('div', 'actions-r', ...reponsesAuRang(o.agir, r.nom).map(([texte, classe, faire]) => ordre(`rang/${classe}`, classe, texte, faire))) : null),
-      v.sousLeSeuil && avis('baisse', 'Ta fortune baisse', `${v.sousLeSeuil.cause.charAt(0).toUpperCase()}${v.sousLeSeuil.cause.slice(1)}. Il te manque ${enPieces(v.sousLeSeuil.manque)} pour rester ${v.nom}. Sinon, dans ${v.sousLeSeuil.joursAvantDeDescendre} jour${s(v.sousLeSeuil.joursAvantDeDescendre)}, tu descends d’un niveau.`),
-      gagne && !ensemble ? avis('valide', `Te voilà ${v.nom} !`, dites) : null,
-      f && avis('fete', ensemble ? `Te voilà ${f.nom} !` : `Tu es devenu ${f.nom}`, ensemble ? `${dites} ${invite}` : invite,
-        o.peutAgir ? h('div', 'actions-r', ordre('rang/fete', 'principal', f.seul ? 'M’offrir un bon repas' : 'Donner la fête', () => void o.agir(lancerFete, 'C’est la fête !'))) : null, f.nombre > 1 ? h('p', 'doux', `${nombre(f.nombre)} niveaux à fêter, l’un après l’autre.`) : null),
-      a && !gagne ? avis(a.baisse ? 'baisse' : 'savoir', a.baisse ? 'Un niveau de moins' : 'Ton niveau', a.phrase) : null,
-      v.rangRefuse && h('p', 'doux note-r', `Tu as dit « plus tard » au rang : ${v.rangRefuse.nom}. Le seigneur te le proposera de nouveau dans ${nombre(v.rangRefuse.jours)} jour${s(v.rangRefuse.jours)}. En attendant, ce que ton avoir permet s’ouvre quand même.`),
-    ];
+    if (f) l.push(std.ligne({
+      dessin: iconeRoyaume('fete'), titre: `Tu es devenu ${f.nom}`, sous: `${f.seul ? 'Offre-toi un bon repas' : 'Donne une fête à tes gens'}${f.nombre > 1 ? `, ${nombre(f.nombre)} niveaux à fêter` : ''}`,
+      boutons: [o.peutAgir ? std.bouton({ texte: 'Fêter', cle: 'rang/fete', dit: f.seul ? 'M’offrir un bon repas' : 'Donner la fête', faire: () => void o.agir(lancerFete, 'C’est la fête !') }) : null],
+    }));
+    return l;
   }
-  function monRang(v: VueRichesse): HTMLElement {
+  function escalier(v: VueRichesse): HTMLElement {
+    const moi = joueur();
+    const bas = direProchain(v, nombre);
+    const b = bouton('cadre-r marches-r', () => o.aller('Échelle'),
+      h('span', 'tete-r', moi ? o.dessinGens('rang', moi) : null, h('b', '', v.nom), h('em', '', `${v.nomRang}, niveau ${v.niveau} sur ${NIVEAUX_RICHESSE.length}`)),
+      h('span', 'escalier-r', ...marchesDe(v.niveau).map((n, i) => {
+        const marche = h('i', '');
+        marche.style.height = `${18 + 11 * i}px`;
+        return h('span', n.niveau === v.niveau ? 'toi-m' : n.niveau > v.niveau ? 'apres-m' : '', h('small', '', String(n.niveau)), marche, h('small', '', COURTS[n.nom] ?? n.nom));
+      })), h('span', 'bas-r', insecables(bas)));
+    b.dataset.cle = 'rang/niveaux';
+    b.setAttribute('aria-label', `${v.nom}, ${v.nomRang}, niveau ${v.niveau} sur ${NIVEAUX_RICHESSE.length}. ${bas}. Voir tous les niveaux`);
+    return b;
+  }
+  /** Ce qui n'attend rien de toi, mais explique où tu en es. */
+  function notes(v: VueRichesse): (HTMLElement | null)[] {
+    const a = v.annonce && v.annonce.jours < JOURS_ANNONCE && !v.sousLeSeuil && (v.annonce.baisse || v.annonce.office) ? v.annonce : null;
+    const r = v.rangRefuse;
+    return [a && h('p', 'doux note-r', insecables(a.phrase)), r && h('p', 'doux note-r', insecables(`Tu as dit « plus tard » au rang : ${r.nom}. Le seigneur te le proposera de nouveau dans ${nombre(r.jours)} jour${s(r.jours)}. En attendant, ce que ton avoir permet s’ouvre quand même.`))];
+  }
+  const montant = (n: number): HTMLElement => h('b', `vaut-r${n < 0 ? ' manque-r' : ''}`, ecrire(n));
+  function avoir(v: VueRichesse): HTMLElement {
+    const positifs = v.familles.reduce((n, f) => n + Math.max(0, f.valeur), 0);
+    const barre = h('div', 'fortune-r', ...v.familles.filter((f) => f.valeur > 0).map((f) => {
+      const part = h('i', `part-${f.id}`);
+      part.style.flexGrow = String(Math.max(PART_MINI, f.valeur / positifs));
+      return part;
+    }));
+    barre.setAttribute('aria-hidden', 'true');
+    return h('section', '', h('h2', '', `Ton avoir : ${enPieces(v.avoir)}`), barre, std.cases('avoir', v.familles.map((f) => {
+      const [nom, ic] = CASES[f.id];
+      return {
+        cle: f.id, dit: `${f.nom} : ${enPieces(f.valeur)}. Ce que vaut chaque chose`, dessin: icone(ic), gros: ecrire(f.valeur), petit: nom, mal: f.valeur < 0, classe: `part-r part-${f.id}`,
+        detail() {
+          const d = detail();
+          return d ? [...d.lignes.map((x) => std.ligne({ titre: x.titre, ...(x.sous && { sous: x.sous }), mal: x.valeur < 0, boutons: [montant(x.valeur)] })), h('p', 'doux note-vaut', insecables(d.phrase))] : [];
+        },
+      };
+    }), 'avoir-r'));
+  }
+  function aPoser(v: VueRichesse): HTMLElement | null {
     const ici = ouvertPar(v.niveauDesChoses);
     const p = v.prochain;
     const bon = p ? parFamille(p.ouvre) : [];
-    // Le compte est celui de la liste qui suit, rien d'autre.
-    const neuf = bon.reduce((n, l) => n + l.noms.length, 0);
-    return h('div', '', carte(v), triche === null ? null : h('p', 'doux note-r', triche), ...aRepondre(v), h('div', 'colonnes-r rang-colonnes',
-      h('div', '', o.section('Ton avoir : ce qui compte', o.cadre('', v.familles.map((f) => ligne(`avoir/${f.id}`, icone(ICONES_AVOIR[f.id]), f.nom, nombre(f.valeur), () => h('div', 'dedans-r', ...(detail?.[f.id] ?? []).map((t) => h('p', 'doux', insecables(t))))))))),
-      h('div', '', p ? o.section(`Ensuite, ${p.nom}`, o.cadre('', [
-        ...(p.nouveauRang ? [h('div', 'ligne-r', icone('royaume'), h('p', '', h('b', '', `Un nouveau rang : ${p.nouveauRang}`), h('span', 'doux', 'Le seigneur te l’écrira. Tu pourras dire oui, ou plus tard.')))] : []),
-        ...(neuf ? [h('div', 'ligne-r', iconeRoyaume('savoir'), h('p', '', `${nombre(neuf)} chose${s(neuf)} de ce niveau`))] : []), ...lots('ensuite', bon),
-      ]), bon.length ? h('p', 'doux note-r', 'Tu peux déjà poser ces choses, si tu as de quoi les payer.') : null) : null),
-      h('div', '', !ici.lots.length ? null : o.section(ici.neuf ? 'Ce que ton niveau a ouvert' : 'Le bon moment pour…', o.cadre('', lots('ici', ici.lots))))));
+    const lots = (l: readonly Lot[]): HTMLElement[] => l.map((x) => std.ligne({ dessin: icone(x.icone), titre: `${x.titre} : ${nombre(x.noms.length)}`, sous: x.noms.join(', ') }));
+    const deja = (): HTMLElement => h('p', 'doux note-vaut', insecables('Tu peux déjà les poser, si tu as de quoi payer.'));
+    const rangees = [
+      ...(ici.lots.length ? [{ cle: 'ici', titre: ici.neuf ? 'Ouvert par ton niveau' : 'Le bon moment pour…', droite: nombre(combien(ici.lots)), dedans: () => [...lots(ici.lots), deja()] }] : []),
+      ...(p && (bon.length || p.nouveauRang) ? [{ cle: 'ensuite', titre: `Ensuite : ${p.nom}`, droite: nombre(combien(bon)), dedans: () => [
+        ...(p.nouveauRang ? [std.ligne({ dessin: icone('royaume'), titre: `Un nouveau rang : ${p.nouveauRang}`, sous: 'Le seigneur te l’écrira ; tu pourras dire « plus tard »' })] : []), ...lots(bon), ...(bon.length ? [deja()] : []),
+      ] }] : []),
+    ];
+    return rangees.length ? h('section', '', h('h2', '', 'À poser'), std.rangees(rangees)) : null;
   }
-  const echelle = (v: VueRichesse): HTMLElement => h('div', 'une-r', h('div', 'cadre-r echelle-r', ...echelleVisible(v.niveau).flatMap((r) => [
-    h('h2', `titre-rang-r rang-${r.rang}`, h('span', '', r.nom), h('span', '', `${(r.rang - 1) * 5 + 1} à ${r.rang * 5}`)),
-    ...r.niveaux.map((n) => h('div', `ligne-r${n.niveau === v.niveau ? ' toi-r' : n.niveau > v.niveau ? ' apres-r' : ''}`, h('span', 'rond-r', String(n.niveau)), h('p', '', n.nom), h('b', '', `${nombre(n.seuil)}${n.niveau === v.niveau ? ' · toi' : ''}`))),
-  ])), v.niveau + AVANCE < NIVEAUX_RICHESSE.length ? h('p', 'doux note-r', 'La suite se découvre en montant.') : null);
-
-  const lire = (etat: EtatJeu): unknown => {
-    vue = lireRichesse(etat);
-    detail = vue && detailAvoir(etat, nombre);
-    triche = direTriche(etat.simulation);
-    return [vue, detail, triche];
+  const relire = (e: EtatJeu): VueRichesse | null => { etat = e; return (vue = lireRichesse(e)); };
+  return {
+    lire(e) {
+      relire(e);
+      triche = direTriche(e.simulation);
+      return [vue, triche, detail()];
+    },
+    presse(e) { const v = relire(e); return v ? aFaire(v).length : 0; },
+    corps() {
+      if (!vue) return o.vide('Rien à montrer pour le moment.');
+      return std.page('rang-std', std.aFaire(aFaire(vue)), std.colonnes([escalier(vue), ...notes(vue)], [avoir(vue), aPoser(vue)]), triche === null ? null : h('p', 'doux note-r', triche));
+    },
+    reculer: () => false,
+    ouvrir() { /* Rien à refermer. */ },
   };
-  const faire = (corps: (v: VueRichesse) => HTMLElement): Rubrique => ({ lire, corps: () => (vue ? corps(vue) : o.vide('Rien à montrer pour le moment.')), reculer: () => false, ouvrir: () => ouvertes.clear() });
-  return { rang: faire(monRang), echelle: faire(echelle) };
 }
 
-/** Les deux réponses au seigneur, les mêmes dans « Mon rang » et sur sa lettre. `agir` montre la phrase. */
+/** Les deux réponses au seigneur, les mêmes dans « Rang » et sur sa lettre. `agir` montre la phrase. */
 export const reponsesAuRang = (agir: Outils['agir'], nom: string): readonly (readonly [texte: string, classe: string, faire: () => void])[] => [
   ['Plus tard', 'plat-r', () => void agir(refuserRang, 'C’est entendu. Le seigneur te le proposera de nouveau dans un an.')],
   ['J’accepte', 'principal', () => void agir(accepterRang, `C’est fait. Ton rang : ${nom}.`)],
