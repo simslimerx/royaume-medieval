@@ -591,10 +591,10 @@ window.VARIANTES['Royaume · Bêtes'] = {
     const urgent = soucis.filter((s) => s.bouton !== 'Bâtir');
     if (urgent.length) {
       const s = sectionM(`Urgent (${urgent.length})`, urgent.map((q) => { const l = ligneSouci(q); l.querySelector('.doux').textContent = lieux.find((x) => x.e === q.enclos).nom; return l; }), true);
-      // Se ferme et s'agrandit ; fermée, il en reste une ligne qui dit quoi.
-      const t = faire('<div class="titre-lieu urgent-m"></div>'), b = faire('<button type="button" class="regler-m discret" data-pli="urgent" data-mots="Agrandir|Fermer" aria-expanded="true">Fermer</button>'), r = faire('<p class="resume-m"></p>');
+      // Toucher le titre ferme ou rouvre ; fermée, il en reste une ligne qui dit quoi.
+      const t = faire('<button type="button" class="titre-urgent" data-pli="urgent" aria-expanded="true"></button>'), r = faire('<p class="resume-m"></p>');
       r.textContent = majuscule(enListe(urgent.map((q) => q.titre)));
-      s.firstChild.before(t); t.append(s.querySelector('h2'), b); t.after(r);
+      s.firstChild.before(t); t.append(s.querySelector('h2')); t.after(r);
       s.lastChild.id = 'pli-urgent'; s.lastChild.classList.add('dedans-m'); page.append(s);
     }
     for (const { e, l, nom } of lieux) {
