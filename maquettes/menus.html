@@ -694,7 +694,7 @@ jeu.addEventListener('click', (ev) => {
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
   const morceau = duo && ev.target.closest('.contenu [data-l]');
-  if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.matches('.lien-m, .case-file'))) return choisir(morceau);
+  if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
   if (b.tagName === 'LABEL') return;
   if (b.closest('.onglets') && net(b) === 'Biens') return aller(D.ecrans[ici].av ? 'av_biens' : 'biens');
