@@ -3,7 +3,7 @@ import { h } from '../dom';
 import { type VueRichesse, NIVEAUX_RICHESSE, RANGS, lireRichesse, rangDuNiveau } from '../lectures';
 import type { Habitant } from './donnees';
 import type { Outils, Rubrique } from './outils';
-import { AVANCE } from './rang';
+import { AVANCE, direProchain } from './rang';
 
 /** « Niveaux » : un escalier, du plus haut niveau que l'on peut voir jusqu'au premier, et toi sur ta marche. */
 
@@ -47,7 +47,7 @@ export function creerNiveaux(o: Outils, joueur: () => Habitant | undefined): Rub
       });
       const moitie = Math.ceil(rangs.length / 2);
       return std.page('niveaux-std',
-        h('div', 'cadre-r', std.ligne({ titre: `${v.nom}, niveau ${v.niveau}`, sous: apres ? { court: `Ensuite, ${apres.nom} : ${pieces(apres.seuil)}`, entier: `Ensuite, ${apres.nom} : ${pieces(apres.seuil, enEntier(apres.seuil))}` } : 'Tu es tout en haut' })),
+        h('div', 'cadre-r', std.ligne({ titre: `${v.nom}, niveau ${v.niveau}`, sous: v.prochain && v.prochain.manque <= 0 ? direProchain(v, nombre) : apres ? { court: `Ensuite, ${apres.nom} : ${pieces(apres.seuil)}`, entier: `Ensuite, ${apres.nom} : ${pieces(apres.seuil, enEntier(apres.seuil))}` } : 'Tu es tout en haut' })),
         std.colonnes(rangs.slice(0, moitie), rangs.slice(moitie)), plusHaut < NIVEAUX_RICHESSE.length ? h('p', 'doux note-r', 'La suite se découvre en montant.') : null);
     },
     reculer: () => false,
