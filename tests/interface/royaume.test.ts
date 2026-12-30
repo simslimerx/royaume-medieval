@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { MINERAUX_NEUFS, joursCourts, joursEnMots, lireBande, lireCourrier, lireRoyaume, parRubrique, royaumeVivant } from '../../src/jeu/interface/royaume/donnees';
+import { MINERAUX_NEUFS, joursCourts, joursEnMots, lireBande, lireCourrier, lireRoyaume, lireTiroir, parRubrique, royaumeVivant } from '../../src/jeu/interface/royaume/donnees';
 import { creerExemple } from '../../src/jeu/interface/royaume/exemple';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { RESSOURCES } from '../../src/donnees/ressources';
@@ -26,6 +26,20 @@ describe('la bande des ressources', () => {
       expect(c['nourriture']!.texte).toBe(joursCourts(S.joursDeNourriture(e)));
       expect(c['nourriture']!.alerte).toBe(S.alertes(e).some((a) => a.id === 'nourriture'));
     }
+  });
+
+  it('son tiroir : douze cases au plus, les quatre de la bande d’abord, puis ce que l’on a, puis ce que l’on n’a pas, à zéro', () => {
+    for (const e of [debut, campement, hameau]) {
+      const t = lireTiroir(e)!;
+      expect(t.length).toBeLessThanOrEqual(12);
+      expect(t.slice(0, 4).map((c) => c.nom)).toEqual(['Bois', 'Pierre', 'Nourriture', 'Pièces']);
+      expect(t.slice(0, 4).map((c) => c.texte)).toEqual(lireBande(e)!.map((c) => c.texte));
+      expect(new Set(t.map((c) => c.id)).size).toBe(t.length);
+      const zeros = t.slice(4).map((c) => c.zero);
+      expect(zeros).toEqual([...zeros].sort((a, b) => Number(a) - Number(b)));
+      for (const c of t.slice(4)) expect(c.zero ? c.texte : Number(c.texte.replace(/\s/g, '')) > 0).toBe(c.zero ? '0' : true);
+    }
+    expect(lireTiroir(etatInitial())).toBeNull();
   });
 
   it('se tait quand rien ne vit : Atelier, ou personnage qui ne fait que marcher', () => {

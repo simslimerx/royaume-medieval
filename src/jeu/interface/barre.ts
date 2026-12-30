@@ -34,6 +34,9 @@ const SAISONS_DITES: Record<Climat['saison'], string> = { printemps: 'Printemps'
 /** « Printemps, jour 3 ». */
 export const texteJour = (c: Pick<Climat, 'saison' | 'jourDeSaison'>): string => `${SAISONS_DITES[c.saison]}, jour ${c.jourDeSaison}`;
 
+/** Sous l'heure, au plus court : « Automne 10, an 1 ». */
+export const texteDate = (c: Pick<Climat, 'saison' | 'jourDeSaison' | 'annee'>): string => `${SAISONS_DITES[c.saison]} ${c.jourDeSaison}, an ${c.annee}`;
+
 export interface Barres {
   haut: HTMLElement;
   vitesse: HTMLElement;
@@ -224,7 +227,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
           const dit = `${texteJour(c)}, année ${c.annee}`;
           if (dit !== jour) {
             jour = dit;
-            date.replaceChildren(texteJour(c), h('span', 'annee', `, an ${c.annee}`));
+            date.textContent = texteDate(c);
             annonce = dit;
             cielVu = '';
           }

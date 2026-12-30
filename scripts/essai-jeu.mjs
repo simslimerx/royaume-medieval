@@ -336,7 +336,9 @@ function telephone(page, cdp) {
         const r = b.getBoundingClientRect();
         const p = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
         const dessus = document.elementFromPoint(p.x, p.y);
-        return { ...p, l: r.width, h: r.height, couvert: !b.contains(dessus) && dessus?.className };
+        // En haut de l'écran, le doigt a plus de place que l'œil n'en voit (`::before`).
+        const sous = b.closest('.haut, .rangee-vie') ? getComputedStyle(b, '::before') : null;
+        return { ...p, l: Math.max(r.width, parseFloat(sous?.width) || 0), h: Math.max(r.height, parseFloat(sous?.height) || 0), couvert: !b.contains(dessus) && dessus?.className };
       }, [dans, texte]);
       let b = await trouver();
       // La barre peut encore être celle d'avant : on lui laisse le temps de se redessiner.
@@ -369,6 +371,19 @@ function telephone(page, cdp) {
     },
   };
   return t;
+}
+
+/** Le message du haut tient en deux lignes : on le touche pour l'ouvrir en entier, avec ses boutons. */
+async function ouvrirMessage(o) {
+  if (await o.page.locator('.ligne-message.court').isVisible()) await taper(o, '.ligne-message.court > :not([hidden]).offre-tard > .titre-annonce, .ligne-message.court > :not([hidden]) > .alerte-grave');
+  await o.attendre(300);
+}
+/** « Plus tard » sur la proposition affichée ; faux s'il n'y en a pas. */
+async function remettre(o) {
+  if (!(await o.page.locator('.offre-vie').isVisible())) return false;
+  await ouvrirMessage(o);
+  await o.page.locator('.offre-vie button:visible', { hasText: 'Plus tard' }).first().click({ timeout: 3000 }).catch(() => {});
+  return true;
 }
 
 /** Laisse passer des heures de jeu d'un coup, puis jusqu'à ce que `fini` (une fonction de la page) soit vrai. */
@@ -406,8 +421,11 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     if (!e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue;
     const b = e.getBoundingClientRect();
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
-    const mini = e.closest('.roulette, .petit-menu, .carte-file') ? 36 : 43.5;
-    if (b.width < mini || b.height < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
+    const mini = e.closest('.roulette, .petit-menu, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
+    // En haut de l'écran, plus petits à l'œil que sous le doigt : ce qui répond compte (`::before`).
+    const autour = e.closest('.haut, .rangee-vie') ? getComputedStyle(e, '::before') : null;
+    const sous = (cote) => Math.max(b[cote], parseFloat(autour?.[cote]) || 0);
+    if (sous('width') < mini || sous('height') < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
     // Le nom d'une version, sous sa carte ou dans son menu, finit par des points s'il est long : c'est voulu, et il est dit en entier à la voix.
     for (const s of e.querySelectorAll('span, b')) if (!s.matches('.meubler .prix-carte, .petit-menu .cran > b') && s.clientWidth > 1 && (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > b.right + 1)) fautes.push(`${nom} : « ${s.textContent} » est coupé`);
   }
@@ -2924,8 +2942,24 @@ async function recolte(vue) {
   await attendre(300);
   verifier(!(await page.locator('.royaume').isVisible()), 'Échap referme la page');
   const bande = page.locator('.bande-res');
-  await (ordi ? bande.click() : bande.tap());
+  const toucherBande = async () => { await (ordi ? bande.click() : bande.tap()); await attendre(500); };
+  // La bande ouvre un tiroir juste dessous, sans quitter la carte ; la retoucher, ou toucher ailleurs, le referme.
+  await toucherBande();
+  const tiroirRes = page.locator('.tiroir-res');
+  const vues = await tiroirRes.locator('.case-tiroir').evaluateAll((l) => l.map((x) => ({ nom: x.lastElementChild.textContent, q: x.querySelector('b').textContent, l: Math.round(x.getBoundingClientRect().width), coupe: x.scrollWidth > x.clientWidth + 1 })));
+  verifier(vues.length === 12 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `douze cases, les quatre de la bande d’abord (${JSON.stringify(vues)})`);
+  await photo('tiroir-reserves');
+  await toucherBande();
+  verifier(!(await tiroirRes.isVisible()), 'retoucher la bande le referme');
+  await toucherBande();
+  await t.toucher({ x: page.viewportSize().width / 2, y: page.viewportSize().height * 0.8 });
+  verifier(!(await tiroirRes.isVisible()), 'toucher ailleurs aussi');
+  await toucherBande();
+  await t.bouton('Voir les réserves', '.tiroir-res');
   await attendre(500);
+  // Une page couvre tout : ni les jauges ni un message ne passent devant.
+  verifier(await lire(() => { const b = document.querySelector('.vie').getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.royaume'); }), 'la page couvre les jauges');
+  verifier(!(await tiroirRes.isVisible()), 'et la page prend sa place');
   await page.locator('.royaume [data-cle="rangee/rangements"]').click();
   await attendre(300);
   verifier(/Bûcher|Tas de bois/.test(await page.locator('.royaume .contenu').innerText()), 'la bande ouvre les réserves, avec le bûcher');
@@ -3273,11 +3307,14 @@ async function champ(vue) {
   await t.bouton('Valider', '.outils');
   await t.bouton('Regarder', '.outils');
   await page.waitForSelector('.offre-tard:not(.offre-vie):visible');
+  await photo('trop-tard-court');
+  await ouvrirMessage(o);
   await photo('trop-tard');
   // En Regarder, aucun ordre : seulement le chemin vers Agir.
   verifier(!/Semer quand même/.test(await page.locator('.offre-tard:not(.offre-vie)').innerText()), 'Regarder ne donne pas d’ordre');
   await t.bouton('Passer en Agir', '.offre-tard:not(.offre-vie)');
   await page.waitForSelector('.offre-tard:not(.offre-vie):visible');
+  await ouvrirMessage(o);
   await t.bouton('Semer quand même', '.offre-tard:not(.offre-vie)');
   await o.attendre(700);
   verifier(!(await page.locator('.offre-tard:not(.offre-vie)').isVisible()) && (await t.etat()).simulation.personnes[0].ordres.length === 1, 'il va semer quand même');
@@ -3495,6 +3532,8 @@ async function entretien(vue) {
   await o.attendre(400);
   // Une lettre passe devant : l'outil est à une touche de là.
   for (let i = 0; i < 4 && !(await page.locator('.offre-vie').isVisible()); i++) await taper(o, '.autres-annonces');
+  await photo('outil-casse-court');
+  await ouvrirMessage(o);
   verifier(/s’est cassée[\s\S]*Tailler un outil de bois/.test(await page.locator('.offre-vie').innerText()), `l’outil cassé (${await page.locator('.offre-vie').innerText()})`);
   await photo('outil-casse');
   await t.bouton('Tailler un outil de bois', '.offre-vie');
@@ -4137,11 +4176,13 @@ async function lettre(vue) {
     const { session: s } = window.jeu;
     const avant = [s.recolte.offre, s.recolte.grave, s.partie.etat.horloge.vitesse];
     s.partie.reglerVitesse(0);
+    // Les alertes ne se relisent pas pendant ces deux images, même sur une machine lente.
+    s.recolte.suivre = () => {};
     [s.recolte.offre, s.recolte.grave] = [q, g];
     s.version++;
-    // Avant que les alertes ne soient relues : une image suffit.
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
     const vus = ['.annonce-lettre', '.offre-vie', '.alerte-grave', '.autres-annonces'].map((x) => !!document.querySelector(x)?.offsetParent);
+    delete s.recolte.suivre;
     [s.recolte.offre, s.recolte.grave] = avant;
     s.partie.reglerVitesse(avant[2]);
     s.version++;
@@ -4149,7 +4190,8 @@ async function lettre(vue) {
   }, [offre, grave]);
   const pioche = { cle: 'outil:pioche', texte: 'Ta pioche a cassé.', bouton: 'Tailler un outil de bois' };
   verifier((await devant(pioche, null)) === 'true,false,false,true', 'la lettre passe devant une proposition');
-  verifier((await devant(pioche, { id: 'nourriture', niveau: 'grave', phrase: 'Tu n’as plus rien à manger.' })) === 'true,false,true,true', 'la lettre se voit avec une alerte grave');
+  const avecGrave = await devant(pioche, { id: 'nourriture', niveau: 'grave', phrase: 'Tu n’as plus rien à manger.' });
+  verifier(avecGrave === 'true,false,true,true', `la lettre se voit avec une alerte grave (${avecGrave})`);
   await o.attendre(600);
   await (o.ordi ? page.locator('.annonce-lettre').click() : page.locator('.annonce-lettre').tap());
   await page.waitForSelector('.parchemin');
@@ -4872,6 +4914,7 @@ async function troupeaux(vue) {
   verifier(await o.passer(2, () => !!window.jeu.session.partie.etat.simulation.elevage.enclos[0].depart), 'un départ est annoncé');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   for (let i = 0; i < 6 && !/Demain/.test(await page.locator('.offre-vie').innerText()); i++) { const s = page.locator('.autres-annonces:visible'); if (await s.count()) await s.click(); await o.attendre(900); }
+  await ouvrirMessage(o);
   verifier(/Demain, 3 jeunes béliers et 1 jeune cochon mâle en trop partent avec le marchand, pour 82 pièces/.test((await page.locator('.offre-vie').innerText()).replace(/\s/g, ' ')), `l’annonce de la veille (${await page.locator('.offre-vie').innerText()})`);
   await photo('depart-annonce');
   await o.autour(milieu, 7);
@@ -4887,7 +4930,8 @@ async function troupeaux(vue) {
   await lire(() => window.jeu.session.ouvrir(null));
   verifier(await o.passer(2, () => window.jeu.session.partie.etat.simulation.elevage.enclos[0].depart?.betes.mouton === 2), 'elle se redit avec le nouveau nombre');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
-  for (let i = 0; i < 6 && !(await page.locator('.offre-vie button', { hasText: 'Garder' }).isVisible()); i++) { const s = page.locator('.autres-annonces:visible'); if (await s.count()) await s.click(); await o.attendre(900); }
+  for (let i = 0; i < 6 && !/Garder/.test(await page.locator('.offre-vie:visible').textContent({ timeout: 500 }).catch(() => '')); i++) { const s = page.locator('.autres-annonces:visible'); if (await s.count()) await s.click(); await o.attendre(900); }
+  await ouvrirMessage(o);
   await page.locator('.offre-vie button', { hasText: 'Garder' }).click();
   await o.attendre(300);
   const ici = await clos(lire);
@@ -5321,13 +5365,14 @@ async function soif(vue) {
   await pause(0);
   await o.attendre(1200);
   verifier(await lire(() => { const l = [...document.querySelectorAll('.barres-vie > span')]; return l.length >= 6 && l.every((x) => x.querySelector('svg')); }), 'toutes les jauges, chacune avec son symbole');
-  verifier(/Soif/.test(await page.locator('.vie').innerText()), 'la soif se dit');
+  // Le mot s'efface devant un message ; la goutte, elle, garde sa couleur.
+  verifier(await lire(() => (document.querySelector('.ligne-message').hidden ? /Soif/.test(document.querySelector('.vie').innerText) : !document.querySelector('.mot-vie').offsetParent && document.querySelectorAll('.barres-vie > :is(.gene, .mal)').length > 0)), 'la soif se dit');
   await photo('soif');
   if (vue === 'portrait') {
     await page.setViewportSize({ width: 360, height: 740 });
     await o.attendre(700);
     await photo('soif-360');
-    await entier('.vie span, .messages-vie span, .messages-vie button', 'à 360 px');
+    await entier('.vie span, .ligne-message.ouvert span, .autres-annonces', 'à 360 px');
     await page.setViewportSize(VUES.portrait);
     await o.attendre(500);
   }
@@ -5467,6 +5512,7 @@ async function soif(vue) {
   await pause(0);
   await o.attendre(600);
   if (!(await page.locator('.offre-vie').isVisible())) await taper(o, '.autres-annonces');
+  await ouvrirMessage(o);
   await photo('sans-eau');
   await lire(() => window.jeu.session.recolte.repondreOffre(false));
   await poser((e) => ({ ...e, simulation: { ...e.simulation, soif: { ...e.simulation.soif, cruches: { caravane: 6 } } } }));
@@ -5476,6 +5522,7 @@ async function soif(vue) {
   await pause(0);
   await o.attendre(600);
   for (let i = 0; i < 3 && !(await page.locator('.offre-vie').isVisible()); i++) await taper(o, '.autres-annonces');
+  await ouvrirMessage(o);
   await photo('puits-seul');
   await page.locator('.offre-vie .principal', { hasText: 'Annuler' }).click();
   await o.attendre(400);
@@ -5550,7 +5597,7 @@ async function alertes(vue) {
   const panneaux = () => lire(() => {
     const vus = (l) => l.flatMap((x) => [...document.querySelectorAll(x)]).filter((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && +getComputedStyle(e).opacity > 0.05);
     const ouverts = vus(['.roulette', '.carte-file']);
-    const annonces = vus(['.messages-vie > *', '.annonces > .bulle.visible']);
+    const annonces = vus(['.ligne-message', '.messages-vie > *', '.annonces > .bulle.visible']);
     return { ouverts: ouverts.map((e) => e.className.split(' ')[0]), trace: annonces.some((e) => e.matches('.trace-alerte')), dessous: ouverts.flatMap((e) => { const a = e.getBoundingClientRect(); return annonces.filter((x) => { const b = x.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((x) => x.className); }) };
   });
   await taper(o, '.vie');
@@ -5745,7 +5792,7 @@ async function etages(vue) {
     const gene = await lire(() => {
       const a = document.querySelector('.etages').getBoundingClientRect();
       const res = a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight ? ['écran'] : [];
-      for (const s of ['.petite-carte', '.outils', '.haut > *', '.vie', '.moi', '.bulle.visible', '.messages-vie > *', '.fluidite']) for (const e of document.querySelectorAll(s)) { const b = e.getBoundingClientRect(); if (b.width && getComputedStyle(e).visibility !== 'hidden' && !e.classList.contains('espace') && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) res.push(s); }
+      for (const s of ['.petite-carte', '.outils', '.haut > *', '.vie', '.ligne-message', '.moi', '.bulle.visible', '.messages-vie > *', '.fluidite']) for (const e of document.querySelectorAll(s)) { const b = e.getBoundingClientRect(); if (b.width && getComputedStyle(e).visibility !== 'hidden' && !e.classList.contains('espace') && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) res.push(s); }
       return res;
     });
     verifier(!gene.length, `la colonne ne masque rien, ${ou} (${gene})`);
@@ -6150,7 +6197,9 @@ async function meteo(vue) {
   const ecran = page.viewportSize();
   const pause = (n) => lire((x) => window.jeu.session.partie.reglerVitesse(x), n);
   /** Cette ferme toute bâtie a fait monter de niveau d'un coup : on écarte l'annonce. */
-  const plusTard = async () => { await o.attendre(2500); for (let k = 0; k < 4 && !(await page.locator('.offre-vie').isVisible()); k++) { const b = page.locator('.messages-vie button:visible', { hasText: 'Plus tard' }); if (await b.count()) await b.first().click(); await o.attendre(1200); } };
+  const plusTard = async () => { await o.attendre(2500); for (let k = 0; k < 4 && !(await page.locator('.offre-vie').isVisible()); k++) { await remettre(o); await o.attendre(1200); } };
+  /** La proposition attendue est là : on l'ouvre. */
+  const proposition = async (mot) => { await page.waitForFunction((x) => { const q = document.querySelector('.offre-vie'); return q?.offsetParent && q.textContent.includes(x); }, mot, { timeout: 20000 }); await ouvrirMessage(o); };
   /** La même ferme, un autre jour : seuls la date et ce que les gens ont fait changent. */
   const sous = async (nom, echelle = 14) => {
     await lire((x) => { const { session: s, moteur: m } = window.jeu; m.ciel.regule = false; s.partie.remplacer({ ...s.partie.etat, simulation: x.simulation, horloge: { ...x.horloge, vitesse: 0 } }); s.version++; }, etats[nom]);
@@ -6251,7 +6300,7 @@ async function meteo(vue) {
   ({ page, t, lire, photo } = o);
   await t.bouton('Agir', '.outils');
   await plusTard();
-  await page.locator('.offre-vie .principal', { hasText: 'Rentrer le foin' }).waitFor({ timeout: 20000 });
+  await proposition('Rentrer le foin');
   verifier(/Pluie demain/.test(await page.locator('.offre-vie').innerText()), 'la veille, on parle du foin');
   await photo('foin-la-veille');
   await page.locator('.offre-vie .principal', { hasText: 'Rentrer le foin' }).click();
@@ -6263,7 +6312,7 @@ async function meteo(vue) {
   ({ page, t, lire, photo } = o);
   await t.bouton('Agir', '.outils');
   await plusTard();
-  await page.locator('.offre-vie .principal', { hasText: 'Couvrir' }).waitFor({ timeout: 20000 });
+  await proposition('Couvrir');
   await photo('gelee-annoncee');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   const p = await lire((id) => window.jeu.session.partie.etat.simulation.parcelles.find((x) => x.id === id), champ);
@@ -6405,14 +6454,15 @@ async function entrepots(vue) {
   // Les fêtes du niveau parlent d'abord, l'une après l'autre : on les remet à plus tard, jusqu'à ce que l'alerte reste seule un moment.
   const seule = async () => {
     for (let calme = 0, k = 0; calme < 4 && k < 40; k++) {
-      const tard = page.locator('.messages-vie button:visible').filter({ hasText: 'Plus tard' }).first();
-      if (await tard.isVisible()) { calme = 0; await tard.click({ timeout: 3000 }).catch(() => {}); } else calme = (await dite()) ? calme + 1 : 0;
+      if (await remettre(o)) calme = 0; else calme = (await dite()) ? calme + 1 : 0;
       await o.attendre(700);
     }
   };
   await seule();
   verifier(/engage un transporteur/.test(await dite()), `la raison est claire (${await dite()})`);
   await photo('une-seule-alerte');
+  await ouvrirMessage(o);
+  await photo('alerte-ouverte');
   await page.locator('.alerte-grave').click();
   await page.waitForSelector('.royaume:visible');
   verifier(/Quantités à garder/.test(await texte()), 'elle mène aux quantités à garder');
@@ -6521,7 +6571,7 @@ async function entrepots(vue) {
   ({ page, t, lire, photo } = o);
   await t.bouton('Agir', '.outils');
   const ou = (id) => lire((x) => { const { x: a, y: b, mene, porte } = window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === x); return { x: a, y: b, avec: mene?.avec, porte }; }, id);
-  for (let k = 0; k < 4; k++) { const tard = page.locator('.messages-vie button:visible').filter({ hasText: 'Plus tard' }).first(); if (await tard.isVisible()) await tard.click({ timeout: 3000 }).catch(() => {}); await o.attendre(600); }
+  for (let k = 0; k < 4; k++) { await remettre(o); await o.attendre(600); }
   for (const [id, avec, d2] of [['ouvrier-0', 'brouette', 2.6], ['ouvrier-1', 'charrette', 4.5]]) {
     const q = await ou(id);
     verifier(q.avec === avec, `${id} mène ${avec} (${q.avec})`);
