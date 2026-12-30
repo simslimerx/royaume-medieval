@@ -909,6 +909,7 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 - **Jamais sans un ordre**, comme à l'enclume : les serres étaient là pour le décor, et une ancienne partie ne doit pas y perdre ses graines ni son charbon. « Garder des légumes de serre » dans un entrepôt vaut un ordre ; la production automatique ne prend que la recette sans feu.
 - **Les herbes** (`RecetteFour.culture`) sortent en `legumes`, et le garde-manger les reconnaît (`entrer`, au moment où elles touchent terre). `surOrdre` : « garder des légumes » n'en fait pas pousser.
 - **À table**, `legumes_serre` compte comme un légume pour le cuisinier, avant les autres : il se gâte plus vite (`rassembler`, `cuisine.ts`).
+- **Équilibre** : pour le verre et les serres, l'essai compte aussi les journées de travail (`fours.test.ts`). Matière et travail payés, aucune de ces recettes ne rend plus de 1,45 fois sa mise, le plafond de la meule à tuiles.
 - **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide, le moteur la peint comme avant, par le chemin ordinaire (`lireChantiers`, `vie.ts`) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
 
 ### Le riz (chapitre 6)
