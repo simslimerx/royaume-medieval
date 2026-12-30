@@ -15,7 +15,10 @@
 .argent-r .compteur-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
 .argent-r .compteur-r button { width: 44px; font-size: 18px; }
 .argent-r .compteur-r button:disabled { opacity: 0.45; }
-.argent-r .compteur-r input { width: 42px; height: 30px; margin: 7px 0; font-size: 14px; }
+/* Le nombre se touche aussi sur 44 de haut : seul son fond fait 30. */
+.argent-r .compteur-r input { width: 42px; height: 44px; border: 0; font-size: 14px; background: linear-gradient(var(--trait), var(--trait)) left / 1px 30px no-repeat, linear-gradient(var(--trait), var(--trait)) right / 1px 30px no-repeat, linear-gradient(var(--carte), var(--carte)) center / 100% 30px no-repeat; }
+
+.argent-r .compteur-r.long-r input { width: 60px; }
 
 /* ── Commerce : une chose, son prix, combien on en prend ─ */
 .offre-std { position: relative; }
