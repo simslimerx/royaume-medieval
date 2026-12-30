@@ -20,6 +20,15 @@
         "Le gros gibier reste replié, juste sous « Gibier », jusqu’au titre d’Écuyer. Ensuite il passe dans « Gibier », avec les autres, et sa rangée disparaît.",
         "« Ce qui aide », en bas, toujours ouverte : le chien et les collets."
       ]
+    },
+    {
+      "menu": "Royaume, Biens, Maisons",
+      "lignes": [
+        "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
+        "« À faire » : une rangée dans son cadre, comme « Urgent », fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
+        "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
+        "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir."
+      ]
     }
   ],
   "aconfirmer": [],
@@ -64,14 +73,14 @@
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
-    "Royaume · Chasse": "C"
+    "Royaume · Chasse": "C",
+    "Royaume · Maisons": "D"
   },
   "prefere": {
     "Royaume · Réserves": "B",
     "Royaume · Biens": "F",
     "Royaume · Outils": "B",
-    "Royaume · Bêtes": "D",
-    "Royaume · Maisons": "D"
+    "Royaume · Bêtes": "D"
   },
   "attente": [
     {
@@ -109,15 +118,6 @@
         "« Urgent » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
         "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
         "Les mêmes bêtes dans deux enclos restent séparées."
-      ]
-    },
-    {
-      "menu": "Royaume, Biens, Maisons",
-      "lignes": [
-        "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
-        "« À faire » : une rangée dans son cadre, comme « Urgent », fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
-        "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
-        "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir."
       ]
     }
   ]
