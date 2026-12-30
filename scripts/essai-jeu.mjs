@@ -1037,9 +1037,13 @@ async function emporter() {
   await a.cadre.evaluate(() => { const { session: s } = window.jeu; s.changerOutil('batir'); });
   await a.cadre.getByText('D’accord').tap();
   await a.page.touchscreen.tap(20, 300);
-  await a.cadre.evaluate(() => window.jeu.session.ouvrir('plans'));
-  await a.cadre.locator('.plan .carte').first().tap();
+  await a.cadre.evaluate(() => window.jeu.session.ouvrirConstruire('maison'));
+  await a.cadre.locator('.case-k[data-cle="maison"]').tap();
+  await a.cadre.locator('.fort-k').tap();
+  await a.page.waitForTimeout(400);
   await a.page.touchscreen.tap(195, 380);
+  await a.page.waitForTimeout(200);
+  await a.cadre.locator('.outils .terminer').tap();
   await a.page.waitForTimeout(400);
   const maisons = await a.cadre.evaluate(() => JSON.stringify(window.jeu.session.partie.etat.maisons));
   verifier(maisons.length > 10, 'une maison dans le cadre');
