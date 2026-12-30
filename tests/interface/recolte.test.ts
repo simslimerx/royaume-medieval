@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIGNE } from '../../src/jeu/interface/roulette';
+import { LARGEUR } from '../../src/jeu/interface/roulette';
 import { climatPour, generateur } from '../../src/carte';
 import type { Sauvage } from '../../src/carte/contrat';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -64,13 +64,12 @@ describe('la barre roulante', () => {
     t.toucher(g!.x + 3, g!.y + 3);
     expect(t.s.promeneur.but()).toBeTruthy();
   });
-  it('tient en quelques lignes : un mot, son icône, deux nombres ; les gestes côte à côte, Fermer dans le titre', () => {
+  it('deux lignes par action : un mot, puis ce que cela donne et combien de temps ; les gestes côte à côte, Fermer dans le titre', () => {
     const t = sur(arbres[0]!);
     const { place, crans } = t.s.roulette;
     expect(crans.map((c) => [c.bref, c.ou])).toEqual([['Couper', 'ligne'], ['Branches', 'ligne'], ['Fermer', 'titre']]);
-    expect(crans[0]!.note).toMatch(/^\d+ · \d+ h$/);
-    expect([place.lignes, place.h]).toEqual([2, place.tete + 2 * LIGNE + 2]);
-    expect(place.l).toBeLessThanOrEqual(226);
+    expect(crans[0]!.sous).toMatch(/^\d+ bûches?, \d+ h$/);
+    expect([place.vue, place.h, place.l]).toEqual([88, place.tete + 88 + 2, LARGEUR]);
     const p = sur(arbres[0]!);
     const g = gens(etat(p))[0]!;
     // Le sol : on y va d'un geste, sans ligne à part.
@@ -99,7 +98,7 @@ describe('la barre roulante', () => {
       vi.advanceTimersByTime(600);
       expect(t.s.roulette.ouverte).toBe(true);
       const { place, crans } = t.s.roulette;
-      const q = vers === '+annuler' ? { x: place.x + place.l - 10, y: place.y + 10 } : typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + LIGNE * (crans.findIndex((c) => c.id === vers) + 0.5) } : { x: p.x + vers.x, y: p.y + vers.y };
+      const q = vers === '+annuler' ? { x: place.x + place.l - 10, y: place.y + 10 } : typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + t.s.roulette.debut(crans.findIndex((c) => c.id === vers)) + 22 } : { x: p.x + vers.x, y: p.y + vers.y };
       for (let k = 1; k <= 8; k++) t.gestes.bouger(1, p.x + ((q.x - p.x) * k) / 8, p.y + ((q.y - p.y) * k) / 8);
       const vise = t.s.roulette.visee?.id;
       t.gestes.lever(1);

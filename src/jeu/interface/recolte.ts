@@ -450,7 +450,7 @@ export class Recolte {
     else if (l.geste === 'rencontre' && c0 && 'personneId' in c0) this.s.maFamille.ouvrir(c0.personneId);
     else if (l.geste === 'barrer' && c0 && 'battantId' in c0) this.s.barrer(c0.battantId);
     else if (l.geste === 'abandonner' && c0) this.s.abandonner(c0);
-    else if (l.geste === 'question') this.s.confirmer('Enlever ce champ ?', 'Ce qui y pousse est perdu, et cela ne s’annule pas.', 'Enlever', () => { if (l.ordre) this.appliquer(l.ordre(this.etat)); });
+    else if (l.geste === 'question') this.demander('Enlever ce champ ?', 'Ce qui y pousse est perdu, et cela ne s’annule pas.', 'Enlever', () => { if (l.ordre) this.appliquer(l.ordre(this.etat)); });
     else if (l.geste === 'sol' && c0 && 'maisonId' in c0) this.s.changerPlancher('reste', c0.maisonId);
     else if (l.geste === 'autre' && c0 && 'maisonId' in c0) {
       const a = alternatives(this.etat, c0.maisonId).find((x) => `autre-${x.poste}-${x.de}` === l.id);
@@ -477,7 +477,7 @@ export class Recolte {
     if (parcelleId === null) return this.s.prendreChamp(culture);
     const perte = perteSiChange(this.etat, parcelleId);
     const changer = (): void => { if (this.appliquer(changerCulture(this.etat, parcelleId, culture)) && !this.s.message) this.s.avis(`${nomCulture(this.etat, culture)} : ${champs(this.etat).find((c) => c.id === parcelleId)?.ensuite ? 'ce sera pour après la récolte.' : 'c’est changé.'}`); };
-    if (perte?.question && champs(this.etat).find((c) => c.id === parcelleId)?.espece !== culture) this.s.confirmer('Tu perdras ce qui pousse', perte.phrase, 'Changer', changer);
+    if (perte?.question && champs(this.etat).find((c) => c.id === parcelleId)?.espece !== culture) this.demander('Tu perdras ce qui pousse', perte.phrase, 'Changer', changer);
     else changer();
   }
   /** Quelqu'un à qui l'on parle va à cet endroit. */
@@ -558,6 +558,10 @@ export class Recolte {
     const n = r.nombre ?? 1;
     if (!r.avis) this.s.avis(n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence : ton personnage ira les bêcher et les semer.` : 'Ton champ est tracé : ton personnage ira le bêcher et le semer.');
     return true;
+  }
+  /** Avant un geste sans retour : dans le petit menu s'il est là, sinon dans une fenêtre. */
+  protected demander(...q: Parameters<Session['confirmer']>): void {
+    (this.s.surPlace ?? this.s.confirmer)(...q);
   }
   /** Applique un ordre : la vie des gens, donc aucun pas d'annulation. */
   appliquer(r: Rendu): boolean {

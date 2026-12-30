@@ -3,10 +3,29 @@
 /* ── Bande ─────────────────────────────────────────────── */
 .image-res { flex: none; display: block; width: 26px; height: 26px; }
 .piece-or { flex: none; width: 21px; height: 21px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe28a, #e0a92e 60%, #b07a18); border: 1.6px solid #4a2f12; box-shadow: inset 0 0 0 2px #f1c75a; }
-.haut.avec-bande > .heure + .bi { flex: 0 0 48px; min-width: 44px; border-radius: 0; }
+.haut.avec-bande > .heure + .bi { flex: 0 0 44px; min-width: 44px; border-radius: 0; }
 .haut > .bande-res { flex: 0 1 270px; min-width: 0; display: flex; padding: 0 4px; border-radius: 0 12px 12px 0; }
-.case-res { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 13px; font-weight: 650; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.case-res .piece-or { margin: 2.5px 0; }
+.case-res { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; font-size: 12.5px; font-weight: 650; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.case-res .image-res { width: 21px; height: 21px; }
+.case-res .piece-or { width: 18px; height: 18px; margin: 1.5px 0; }
+/* Au bout, une petite flèche : la bande ouvre un tiroir juste dessous. */
+.haut > .bande-res { padding-right: 15px; }
+.fleche-res { position: absolute; right: 6px; top: 15px; width: 6px; height: 6px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+[aria-expanded='true'] > .fleche-res { top: 19px; transform: rotate(225deg); }
+.tiroir-res { position: absolute; left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); top: calc(50px + env(safe-area-inset-top)); max-height: calc(100% - 58px - env(safe-area-inset-top)); overflow: hidden auto; scrollbar-width: none; padding: 6px; border-radius: 12px; background: var(--carte); box-shadow: 0 6px 22px rgb(0 0 0 / 0.5); }
+.tiroir-res[hidden] { display: none; }
+.cases-tiroir { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.case-tiroir { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 58px; padding: 3px 2px; border: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); border-radius: 9px; text-align: center; }
+.case-tiroir > :is(.image-res, .sans-image) { width: 24px; height: 24px; }
+.case-tiroir > .piece-or { width: 20px; height: 20px; margin: 2px 0; }
+.case-tiroir > b { font-size: 14px; font-weight: 650; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.case-tiroir > span:last-child { max-width: 100%; font-size: 11.5px; line-height: 1.1; color: var(--encre-douce); overflow-wrap: anywhere; }
+.case-tiroir.zero > :is(.image-res, .sans-image, b) { opacity: 0.45; }
+.case-tiroir.manque { border-color: var(--accent); }
+.case-tiroir.manque > b { opacity: 1; color: var(--accent); }
+.voir-reserves { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); font-size: 14px; font-weight: 600; }
+@media (orientation: landscape), (min-width: 700px) { .tiroir-res { right: auto; width: 348px; } }
+@media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) { .tiroir-res { left: calc(10px + env(safe-area-inset-left)); top: calc(54px + env(safe-area-inset-top)); } }
 .case-res.manque { color: var(--accent); }
 .case-res.manque .nombre { text-decoration: underline; text-underline-offset: 2px; }
 .bande-res:active { background: color-mix(in srgb, var(--trait) 45%, var(--carte)); }
@@ -19,7 +38,9 @@
   .haut.avec-bande.sans-annuler > :is(.espace, .espace ~ .bi) { margin-top: 0; }
   .haut.avec-bande.sans-annuler > .espace { flex: 0 0 0; height: 0; }
   .haut.avec-bande .consigne { left: 6px; transform: none; max-width: calc(100% - 112px); }
-  .haut.avec-bande:not(.sans-annuler) ~ .annonces { top: calc(112px + env(safe-area-inset-top)); }
+  .haut.avec-bande:not(.sans-annuler) ~ .annonces.annonces { top: max(calc(98px + env(safe-area-inset-top)), var(--sous-rangee, 0px)); }
+  /* Annuler, le temps de se raviser, garde le bout de la seconde rangée. */
+  .haut.annuler-seul ~ .rangee-vie { right: 58px; }
 }
 /* Sans rien à annuler, les deux boutons s'effacent. */
 .haut.avec-bande.sans-annuler > .espace ~ .bi { display: none; }
@@ -28,7 +49,8 @@
 .haut.annuler-seul > .espace ~ .bi { border-radius: 12px; opacity: 0.88; }
 @media (max-width: 345px) {
   .haut.avec-bande > .heure + .bi { flex-basis: 40px; min-width: 40px; }
-  .haut > .bande-res { padding: 0 2px; }
+  .haut > .bande-res { padding: 0 13px 0 2px; }
+  .fleche-res { right: 4px; }
   .case-res { font-size: 12px; }
 }
 @media (min-width: 641px) { .mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 108px; } }

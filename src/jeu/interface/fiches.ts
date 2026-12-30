@@ -65,8 +65,10 @@ export interface LigneFiche {
   bouton: string;
   /** Ce que cela donne, ce qui l'empêche, ou où il en est. */
   detail: string;
-  /** L'essentiel en deux nombres, pour le menu : « 5 · 9 h ». */
+  /** L'essentiel en deux mots : « Pleine », « Dans 3 j », « 40 % ». */
   court?: string;
+  /** La deuxième ligne du petit menu, quand elle a mieux à dire que `detail` : ce que cela donne, combien de temps (`deuxLignes.ts`). */
+  sous?: string;
   donne?: IdRessource;
   /** `etat` : cela se lit, et ne se commande pas. */
   sorte: 'proposee' | 'refusee' | 'demandee' | 'etat';
@@ -121,6 +123,8 @@ export interface Fiche {
   resume?: string;
   /** Un chantier : ses matériaux, et ce qui le retient, en court. Sous le titre du petit menu ; « Détails » a les mêmes en toutes lettres. */
   materiaux?: { liste: Materiau[]; attente: string };
+  /** Sous le titre du petit menu, une chose par ligne : son métier et son âge, ce qu'il fait. */
+  dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */
   dit?: string;
   /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
@@ -132,6 +136,8 @@ export interface Fiche {
 export const PAUSE = 'Le temps est en pause : relance-le pour que le travail avance.';
 const MINI = 1e-6;
 const duree = (h: number): string => (h < 0.75 ? 'moins d’une heure' : `${Math.max(1, Math.round(h))} h de travail`);
+/** « 12 h », « moins d’une heure ». */
+const dureeCourte = (h: number): string => duree(h).replace(' de travail', '');
 const pourcent = (x: number): string => `${Math.floor(x * 100 + MINI)} %`;
 const lui = (etat: EtatJeu) => gens(etat).find((g) => g.id === ID_JOUEUR);
 const demander = (d: Demande) => (etat: EtatJeu): Rendu => ordonner(etat, ID_JOUEUR, d);
@@ -158,7 +164,7 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   if (a.tacheId === undefined) {
     const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
     return a.possible
-      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), ...(a.donne[0] && { court: `${nombre(a.donne[0][1])} · ${duree(a.heures).replace(' de travail', '')}` }), ordre: demander(a.demande) }
+      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
       : { ...commun, bouton: mot, sorte: 'refusee', detail: a.raison ?? '' };
   }
   const { tacheId } = a;
@@ -178,9 +184,9 @@ function lignesRecolte(etat: EtatJeu, actions: readonly ActionRecolte[], prise?:
     const l = ligneRecolte(etat, a);
     // Pas un ordre : le pinceau du terrain se rouvre sur ce geste.
     if (a.pinceau) return { id: `pinceau-${a.pinceau}`, nom: a.nom, bouton: 'Peindre', detail: 'Peins la suite sur ta terre.', sorte: 'proposee', geste: 'terre' };
-    if (a.id === 'pecher') return { ...l, dessin: { genre: 'peche', quoi: 'ligne' }, petit: 'mieux à l’aube', ...(l.sorte === 'proposee' && { court: `${Math.round(a.heures)} h` }) };
+    if (a.id === 'pecher') return { ...l, dessin: { genre: 'peche', quoi: 'ligne' }, petit: 'mieux à l’aube', ...(l.sorte === 'proposee' && { sous: `Mieux à l’aube, ${Math.round(a.heures)} h` }) };
     if (a.id !== 'collet') return l;
-    return { ...l, id: n++ ? `collet-${n}` : 'collet', dessin: { genre: 'peche', quoi: prise ?? 'collet' }, ...(l.sorte === 'proposee' && { court: prise && /^Relever/.test(a.nom) ? (prise === 'lapin' ? 'Un lapin' : 'Un lièvre') : '' }) };
+    return { ...l, id: n++ ? `collet-${n}` : 'collet', dessin: { genre: 'peche', quoi: prise ?? 'collet' }, ...(l.sorte === 'proposee' && prise && /^Relever/.test(a.nom) && { sous: `${prise === 'lapin' ? 'Un lapin' : 'Un lièvre'}, ${dureeCourte(a.heures)}` }) };
   });
 }
 /** Comment nommer un coin de terre, d'après ce qu'on y trouve. */
@@ -229,8 +235,9 @@ const TOIT = (ouvert = false): LigneFiche => (ouvert ? { id: 'toit', nom: 'Refer
 /** Les matériaux d'un chantier et ce qui le retient, pour le petit menu et pour « Détails ». `arret` : une raison qui passe avant. */
 export function suiviMateriaux(etat: EtatJeu, c: VueChantier, arret?: string): Pick<Fiche, 'infos' | 'materiaux' | 'note'> {
   const liste = materiauxDe(etat, c);
-  const attente = arret ? { phrase: arret, court: abregerPhrase(arret) } : direAttente(etat, c, liste);
-  return { infos: infosMateriaux(liste), materiaux: { liste, attente: attente?.court ?? '' }, ...(attente && { note: attente.phrase }) };
+  const attente = arret ? { phrase: arret, court: abregerPhrase(arret), autre: true } : direAttente(etat, c, liste);
+  // Ce qui manque se lit dans les cases ; le petit menu ne garde qu'une autre raison.
+  return { infos: infosMateriaux(liste), materiaux: { liste, attente: (attente?.autre && attente.court) || '' }, ...(attente && { note: attente.phrase }) };
 }
 /** `ici` : l'endroit touché, où l'on peut toujours l'envoyer. */
 function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert }: Touche): Fiche {
@@ -324,7 +331,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   lignes.push(...lignesGelee(etat, c.id));
   const fumier = lignesFumier(etat, c.id);
   lignes.push(...fumier.lignes);
-  if (nouveau && c.exterieurId === undefined) lignes.push({ id: 'changer', nom: 'Changer de culture', bouton: 'Changer', detail: 'Choisir ce qui poussera ici.', sorte: 'proposee', vers: { semer: c.id }, ...(c.ensuite && { court: 'Ensuite' }) });
+  if (nouveau && c.exterieurId === undefined) lignes.push({ id: 'changer', nom: 'Changer de culture', bouton: 'Changer', detail: 'Choisir ce qui poussera ici.', sorte: 'proposee', vers: { semer: c.id }, ...(c.ensuite && { sous: `Ensuite : ${nomCulture(etat, c.ensuite).toLowerCase()}` }) });
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
     if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
@@ -443,13 +450,16 @@ function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   // Un messager porte déjà son métier dans son nom.
   const age = MA_FAMILLE_BRANCHEE && !/messager/.test(id) ? ageAffiche(etat, id) : null;
   const infos: InfoFiche[] = [{ texte: g.venue || g.statut !== 'libre' ? `${g.metier}. ${g.phrase}.` : `${g.phrase}.` }, ...(age === null ? [] : [{ texte: age < 1 ? 'Moins d’un an' : `${age} an${age > 1 ? 's' : ''}` }]), ...((x) => (x ? [{ texte: `${x.phrase}. ${x.conseil}` }] : []))(lireMal(etat, id))];
-  if (g.statut === 'solde') return { titre: g.nom, ...ficheOuvrier(etat, g, infos) };
-  if (!g.venue || g.venue === 'repartir') return { titre: g.nom, infos, details: null, lignes: [{ ...rejoindre(g, f), nom: g.venue ? rejoindre(g, f).nom : 'Aller à sa rencontre' }] };
+  const mal = lireMal(etat, id);
+  const [annees, metier] = [infos[1] && age !== null ? infos[1].texte : '', g.venue || g.statut !== 'libre' ? g.metier : ''];
+  const dits = [[metier, annees].filter(Boolean).join(', '), g.phrase, mal?.phrase ?? ''].filter(Boolean);
+  if (g.statut === 'solde') return { titre: g.nom, dits, ...ficheOuvrier(etat, g, infos) };
+  if (!g.venue || g.venue === 'repartir') return { titre: g.nom, dits, infos, details: null, lignes: [{ ...rejoindre(g, f), nom: g.venue ? rejoindre(g, f).nom : 'Aller à sa rencontre' }] };
   const essai = engager(etat, id, { aller: true });
   const l = { id: 'engager', nom: 'L’engager', bouton: 'Engager' };
   const premiere: LigneFiche = vaEngager(etat, id) ? { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Ton personnage va lui parler.', ordre: arreter }
     : essai.ok ? { ...l, sorte: 'proposee', detail: `${f ? 'Nourrie et logée' : 'Nourri et logé'}${g.aPortee ? ', sans pièces.' : '. Ton personnage va d’abord lui parler.'}`, ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
-  return { titre: g.nom, infos, details: { onglet: 'Gens' }, lignes: [premiere, ...ligneMetier(etat, id), ...lignesLecon(etat, id), pages('conditions', 'Lui offrir un salaire', 'Choisir', f ? 'Payée, elle travaille de bon cœur.' : 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g, f)] };
+  return { titre: g.nom, dits, infos, details: { onglet: 'Gens' }, lignes: [premiere, ...ligneMetier(etat, id), ...lignesLecon(etat, id), pages('conditions', 'Lui offrir un salaire', 'Choisir', f ? 'Payée, elle travaille de bon cœur.' : 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g, f)] };
 }
 /** À sa solde : ce qu'il gagne, ce qui ne va pas, et les ordres de vive voix. */
 function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, 'titre'> {
@@ -474,7 +484,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   lignes.push(
     pages('travaux', 'Ses travaux de chaque jour', 'Choisir', g.consignes.length ? `${g.consignes.length} dans sa liste.` : `${il} prend ce qu’il y a à faire.`, { onglet: 'Gens', sujet: { ecran: 'travaux', id } }),
-    ...(parent ? [] : [pages('salaire', 'Son salaire', 'Changer', f ? 'Ou nourrie et logée.' : 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }),
+    ...(parent ? [] : [{ ...pages('salaire', 'Son salaire', 'Changer', f ? 'Ou nourrie et logée.' : 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }), sous: salaire ? `${enPieces(salaire)} par jour` : f ? 'Nourrie et logée' : 'Nourri et logé' },
     pages('renvoyer', f ? 'La renvoyer' : 'Le renvoyer', 'Renvoyer', `${il} quitte le pays.`, { onglet: 'Gens', sujet: { ecran: 'renvoyer', id } })]), rejoindre(g, f));
   return { infos, lignes, details: { onglet: 'Gens' }, ...(plainte && { note: plainte }) };
 }

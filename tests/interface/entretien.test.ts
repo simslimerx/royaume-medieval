@@ -38,17 +38,17 @@ it('un collet touché passe avant ce qui l’entoure, et dit sa prise', () => {
   const e = sim(base, { peche: { ...base.simulation!.peche!, collets: [{ id: 'collet-1', x: o.x, y: o.y, depuis: 0, usure: 0, prise: { espece: 'lievre', pas: base.simulation!.pas } }] } });
   expect(pays(e).s.recolte.sous({ x: o.x + 0.5, y: o.y }, 12)).toEqual({ point: { x: o.x, y: o.y } });
   const f = ficheDe(e, { point: o })!;
-  expect([f.titre, f.lignes[0]!.nom, f.lignes[0]!.court]).toEqual(['Collet', 'Relever le collet', 'Un lièvre']);
+  expect([f.titre, f.lignes[0]!.nom, f.lignes[0]!.sous]).toEqual(['Collet', 'Relever le collet', expect.stringMatching(/^Un lièvre, /)]);
 });
 describe('les outils', () => {
   it('la trousse montre les cinq ; toucher un outil ouvre le sien, Revenir y ramène', () => {
     const t = pays(base);
     t.s.recolte.ouvrirMenu({ trousse: ID_JOUEUR });
     const { roulette: r } = t.s;
-    expect(r.crans.filter((c) => c.ou === 'ligne').map((c) => c.id)).toEqual(expect.arrayContaining(['outil-hache', 'outil-pelle', 'outil-faux', 'outil-pioche', 'outil-marteau']));
+    expect(r.tous.filter((c) => c.ou === 'ligne').map((c) => c.id)).toEqual(expect.arrayContaining(['outil-hache', 'outil-pelle', 'outil-faux', 'outil-pioche', 'outil-marteau']));
     r.lancer('outil-hache');
     expect(r.titre).toBe('Hache');
-    expect(r.crans.find((c) => c.id === 'forger-fer')).toMatchObject({ sorte: 'proposee', note: 'Forgeron à venir' });
+    expect(r.crans.find((c) => c.id === 'forger-fer')).toMatchObject({ sorte: 'proposee', sous: 'Forgeron à venir' });
     r.lancer('+retour');
     expect(r.titre).toBe('Ma trousse');
   });

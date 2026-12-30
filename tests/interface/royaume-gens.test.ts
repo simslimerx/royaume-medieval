@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { sousLigne } from '../../src/jeu/interface/deuxLignes';
+import { ficheDe } from '../../src/jeu/interface/fiches';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { lireGens } from '../../src/jeu/interface/royaume/donnees-gens';
 import { avecMarchand, creerExemple } from '../../src/jeu/interface/royaume/exemple';
@@ -27,6 +29,11 @@ describe('l’onglet Gens', () => {
     expect(v.candidats).toEqual([]);
     expect(v.ouvriers.find((x) => x.id === c!.id)).toMatchObject({ salaire: 3, paie: 'Payé jusqu’à demain', du: 0 });
     expect(v.parJour).toBe(lireGens(village)!.parJour + 3);
+  });
+
+  it('dans le petit menu, « Salaire » dit ce qu’il est payé', () => {
+    const sous = (salaire?: number) => { const l = ficheDe(avec(S.engager(village, 'perrin', salaire ? { salaire } : {})), { personneId: 'perrin' })!.lignes.find((x) => x.id === 'salaire')!; return sousLigne(l, l.id); };
+    expect([sous(3), sous(1), sous()]).toEqual(['3 pièces par jour', '1 pièce par jour', 'Nourri et logé']);
   });
 
   it('de loin, le personnage va d’abord lui parler, puis l’engage', () => {
