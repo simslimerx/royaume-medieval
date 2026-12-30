@@ -237,6 +237,36 @@ Partie qui commence : l'arbre ne montre que Toi, et « À faire » est absente. 
 
 - **Royaume, Mon rang, « Rang »** : quatre présentations montrées.
 
+## Réponses à la session principale
+
+### 30 décembre, première série
+
+**Réserves**
+- **R1, ce qui se gâte** : une ligne par denrée dans « À faire », bouton **Ranger**.
+- **R2, la mine** : une troisième rangée repliée dans « Où et combien », « Mine et pierres », seulement si l'on en a une.
+- **R3, « il en manque 12 »** : gardé dans la case, en rouge.
+- **R4, d'où cela vient** : toucher une case pâle ouvre dessous « D'où cela vient ».
+
+**La bulle et les boutons du bas**
+- **S1, le point rouge** : là chaque fois que « À faire » de la page a quelque chose. Remplace la liste écrite dans la section de la bulle.
+- **S2** : pas de point rouge sur les boutons du bas, seulement dans la bulle.
+- **S3, glisser de côté** : gardé, et il passe aussi d'une rubrique à l'autre : après la dernière page de Mon rang vient la première de Gens, et ainsi de suite.
+- **S4, une page qui n'existe pas encore** : en gris dans la bulle.
+
+**Maisons**
+- **M1, une maison prêtée ou vendue à une famille** : ses lits ne comptent plus dans le titre, et on écrit « Les Noël y vivent » sous le nom. Le créateur est d'accord pour changer ce compte du jeu.
+- **M2, un lieu commun** : **Réparer** en clair dès la moitié de la jauge, en rouge en panne.
+- **M3, aucune maison** : la phrase d'aujourd'hui, sans bouton.
+- **M4, le toit d'une halle** : pas encore posée ; rien ici en attendant.
+- **M5, « Retirer » une zone** : demander « Retirer la zone ? » / **Oui**, comme pour Renvoyer.
+
+**Aujourd'hui**
+- **A1, « Ramasser »** : quand il y a des baies ; sinon le conseil du jeu, avec **Voir**.
+- **A2, « On t'attend »** : les six premières lignes, puis une rangée « Et 9 autres » à déplier.
+- **A3, le nombre d'habitants** : on ne le remet pas.
+
+**Chasse (C1 à C5)** : pas encore répondu. Le créateur veut d'abord les voir dans la maquette.
+
 ## Demandé d'avance
 
 - **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)
