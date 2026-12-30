@@ -86,7 +86,7 @@ Versions : v4.043 à v4.051.
 
 ## Chapitre 5 · Les familles
 
-Versions : à partir de v5.052.
+Versions : v5.052 à v5.075.
 
 **État : terminé et validé (30 décembre).**
 
@@ -128,9 +128,9 @@ Après le chapitre 5 : une pause pour rendre le jeu plus solide, avant le chapit
 
 ## Chapitre 6 · La vie du village
 
-Versions : aucune pour l’instant.
+Versions : à partir de v6.000.
 
-**État : à venir.**
+**État : en cours.**
 
 *Le but : un village vivant et relié au monde.*
 

@@ -847,15 +847,14 @@ export class Session implements EcouteurGestes {
     if (this.recolte.pointage) return this.recolte.pointer(this.camera.versMonde(ecran));
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
+    if (this.toucherACote(p)) return;
     if (this.visite && this.toucherEtage(p)) return;
     if (this.visite && !this.dictee.qui) {
-      // Quelqu'un d'une famille, ou sa terre : sa petite carte. À côté, elle se referme, et rien d'autre.
+      // Quelqu'un d'une famille, ou sa terre : sa petite carte.
       const invite = this.tiroir || !MA_FAMILLE_BRANCHEE ? null : this.maFamille.sous(p);
       if (invite) return this.maFamille.ouvrir(invite);
       const f = this.tiroir ? null : this.familles.sous(p);
       if (f) return this.familles.ouvrir(f);
-      if (this.familles.carte) return this.familles.fermer();
-      if (this.maFamille.carte !== null) return this.maFamille.fermer();
       const chezEux = this.tiroir ? null : this.familles.maisonSous(p);
       if (chezEux) return this.basculerToitDe(chezEux);
     }
@@ -1216,6 +1215,22 @@ export class Session implements EcouteurGestes {
     this.espaceTenue = false;
   }
 
+  /** Une petite carte de quelqu'un est ouverte : toucher à côté la referme, et rien d'autre, même sur leur propre terre. Une autre famille, ou l'invité, prend sa place d'un seul toucher. Elle n'a pas de croix. */
+  private toucherACote(p: Vec): boolean {
+    if (!this.familles.carte && this.maFamille.carte === null) return false;
+    if (!this.tiroir) {
+      const invite = MA_FAMILLE_BRANCHEE ? this.maFamille.sous(p) : null;
+      const autre = invite ?? this.familles.sous(p);
+      if (autre && autre !== (this.familles.carte?.id ?? this.maFamille.carte)) {
+        (invite ? this.maFamille : this.familles).ouvrir(autre);
+        return true;
+      }
+    }
+    this.familles.fermer();
+    this.maFamille.fermer();
+    // Sous un tiroir, on ne la voyait pas : ce toucher est pour lui.
+    return !this.tiroir;
+  }
   /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
   get peutRevenir(): boolean {
     return !!this.familles.trace || !!this.familles.carte || this.maFamille.carte !== null || this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';

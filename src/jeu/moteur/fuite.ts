@@ -63,13 +63,24 @@ export class Fuites {
     return null;
   }
 
+  /** Ceux qui sont assez près du groupe pour que l'on regarde de plus près. */
+  private pres(a: AnimalSauvage, c: ContexteFuite): readonly Passager[] {
+    const portee = a.domaine + FUITE.laisse + FUITE.alerte;
+    return c.gens(a.id).filter((p) => Math.abs(p.x - a.x) < portee && Math.abs(p.y - a.y) < portee);
+  }
+  private tirPres(a: AnimalSauvage, c: ContexteFuite): Vec | null {
+    return c.tir && Math.hypot(c.tir.x - a.x, c.tir.y - a.y) < 45 ? c.tir : null;
+  }
+  /** Personne près de lui et rien en cours : `suivre` n'y changerait rien. */
+  tranquille(a: AnimalSauvage, c: ContexteFuite): boolean {
+    return !this.groupes.has(a.id) && !this.tirPres(a, c) && !this.pres(a, c).length;
+  }
+
   /** Un pas pour ce groupe, puis la place de chacun : la promenade, l'écart en plus. `null` : personne n'a peur, rien à changer. */
   suivre(a: AnimalSauvage, f: FicheAnimal, promenade: readonly PositionAnimal[], t: number, c: ContexteFuite): readonly PositionAnimal[] | null {
     let g = this.groupes.get(a.id);
-    // Quelqu'un est-il assez près du groupe pour que l'on regarde de plus près ?
-    const portee = a.domaine + FUITE.laisse + FUITE.alerte;
-    const gens = c.gens(a.id).filter((p) => Math.abs(p.x - a.x) < portee && Math.abs(p.y - a.y) < portee);
-    const tir = c.tir && Math.hypot(c.tir.x - a.x, c.tir.y - a.y) < 45 ? c.tir : null;
+    const gens = this.pres(a, c);
+    const tir = this.tirPres(a, c);
     if (!g && !gens.length && !tir) return null;
     if (!g) this.groupes.set(a.id, (g = { peur: null, tete: 0, vu: t }));
     const oiseau = f.longueur < 0.9 && f.hauteur <= 0.3 && f.allure !== 'bondissant' && f.allure !== 'poisson';

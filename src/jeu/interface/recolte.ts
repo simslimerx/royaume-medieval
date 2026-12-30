@@ -721,7 +721,7 @@ export class Recolte {
     const la = liste.filter((a) => !this.ecartees.a(a.id));
     const grave = la.find((a) => a.niveau === 'grave') ?? la.find((a) => a.id === 'feu_de_toit') ?? la.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? la.find((a) => a.poser) ?? la.find((a) => a.id === 'entrepots') ?? null;
     const cachees = liste.filter((a) => a.niveau === 'grave' && this.ecartees.a(a.id));
-    if (grave?.phrase === this.grave?.phrase && grave?.id === this.grave?.id && cachees.map((a) => a.phrase).join() === this.cachees.map((a) => a.phrase).join()) return;
+    if (grave?.phrase === this.grave?.phrase && grave?.id === this.grave?.id && grave?.court?.titre === this.grave?.court?.titre && grave?.court?.etat === this.grave?.court?.etat && cachees.map((a) => a.phrase).join() === this.cachees.map((a) => a.phrase).join()) return;
     [this.grave, this.cachees] = [grave, cachees];
     this.s.version++;
   }

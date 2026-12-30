@@ -29,8 +29,8 @@ export class Chantier {
   private readonly enCours = new Map<string, number>();
   private readonly rates = new Map<string, string>();
   private readonly arrivees: Livraison[] = [];
-  /** Clés livrées que le moteur n'a pas encore rangées : elles ne sont plus en cours, mais les redemander ferait double emploi. */
-  private readonly aRanger = new Set<string>();
+  /** Clés livrées que le moteur n'a pas encore rangées, avec leur priorité : elles ne sont plus en cours, mais les redemander ferait double emploi. */
+  private readonly aRanger = new Map<string, number>();
   /** Temps moyen d'une fabrication, ms (pour le diagnostic). */
   msMoyen = 0;
   /** Sans ouvrier (navigateur ancien) : l'atelier travaille dans la page, une demande par image. */
@@ -115,7 +115,7 @@ export class Chantier {
       console.error(`Moteur, fabrication ratée : ${l.erreur}`);
     } else {
       this.arrivees.push(l);
-      this.aRanger.add(l.cle);
+      this.aRanger.set(l.cle, priorite);
       this.classer(l.cle, priorite);
     }
   }
@@ -141,9 +141,18 @@ export class Chantier {
     if (priorite < PRIORITE.phases) this.utiles.add(cle);
   }
 
-  /** Prend la plus ancienne livraison ; le moteur la range aussitôt. */
+  /**
+   * Prend la livraison la plus pressée, la plus ancienne d'abord à égalité ; le moteur la range aussitôt. Un appareil chargé n'en range qu'une ou deux par
+   * image : dans l'ordre d'arrivée, les meubles d'un toit que l'on ouvre attendaient derrière cent préparatifs lointains, parfois trente secondes.
+   */
   prendre(): Livraison | undefined {
-    const l = this.arrivees.shift();
+    let n = 0;
+    let mieux = Infinity;
+    for (const [i, q] of this.arrivees.entries()) {
+      const p = this.aRanger.get(q.cle) ?? 0;
+      if (p < mieux) [n, mieux] = [i, p];
+    }
+    const [l] = this.arrivees.splice(n, 1);
     if (l) {
       this.aRanger.delete(l.cle);
       this.pressees.delete(l.cle);
@@ -172,8 +181,12 @@ export class Chantier {
     const parti = this.enCours.get(cle);
     // Commencé d'avance, et maintenant attendu à l'écran : son arrivée comptera.
     if (parti !== undefined && parti > priorite) this.enCours.set(cle, priorite);
-    if (this.aRanger.has(cle)) this.classer(cle, priorite);
-    if (parti !== undefined || this.aRanger.has(cle) || this.rates.has(cle)) return;
+    const livree = this.aRanger.get(cle);
+    if (livree !== undefined) {
+      this.classer(cle, priorite);
+      if (priorite < livree) this.aRanger.set(cle, priorite);
+    }
+    if (parti !== undefined || livree !== undefined || this.rates.has(cle)) return;
     const deja = this.attente.get(cle);
     if (!deja || deja.priorite > priorite) this.attente.set(cle, { priorite, creer });
   }
