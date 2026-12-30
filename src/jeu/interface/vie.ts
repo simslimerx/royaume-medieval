@@ -263,6 +263,8 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
       const court = !entier && ouvert !== montre;
       ligne.classList.toggle('court', court);
       ligne.classList.toggle('ouvert', !!quoi && !court && !(quoi === 'alerte' && entier));
+      // À côté des petites barres, une vingtaine de lettres par ligne : au-delà de quatre lignes, elle passe dessous.
+      ligne.classList.toggle('longue', entier && quoi === 'alerte' && grave!.phrase.length > 80);
       ligne.classList.toggle('grave', quoi === 'alerte' && grave!.niveau === 'grave');
       for (const b of [titreOffre, titreTard, annonceAlerte]) if (entier) b.removeAttribute('aria-expanded'); else b.setAttribute('aria-expanded', String(!court));
       // Une réponse attendue sur la carte se dit toujours : rien d'autre n'est ouvert.
