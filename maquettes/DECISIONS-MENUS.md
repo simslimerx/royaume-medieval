@@ -498,8 +498,14 @@ Version « deux rangées », partout où l'on voit la carte. Le haut couvre 88 p
    - À gauche, les sept petites barres, plus courtes, toutes visibles ; la première, jaune, reste l'Estime. Toucher ouvre « Ce que je fais », comme aujourd'hui.
    - À droite, sur la place qui reste, **le message** : son image, deux lignes de texte au plus, et au bout « 1/3 » en rouge, qui passe au suivant. Remplace la grande carte et le bouton « Suivant (1 sur 3) ». On l'écarte toujours en le glissant de côté.
    - Une alerte grave garde son bord rouge et son bouton, dans la même place. Pas montré au créateur.
-3. La bulle de conseil (« Touche le sol pour l’y envoyer… ») se met dessous, comme aujourd'hui.
-4. Avec un clavier et une souris, les mêmes deux rangées, en haut à gauche ; le message a 290 pixels de large.
+3. **Les réserves, « À déplier »** (choisi après, remplace le toucher qui menait aux Réserves). La barre garde ses quatre nombres et reçoit une petite flèche rouge au bout, à droite.
+   - Toucher la barre ouvre un **tiroir juste dessous**, sur la carte, sans la quitter : des cases toutes de la même largeur, quatre par rangée. Dans chaque case : l'image, le nombre, le nom.
+   - Les quatre de la barre d'abord (Bois, Pierre, Nourriture en jours, Pièces), puis ce que l'on a, puis ce que l'on n'a pas, en pâle, avec 0. Trois rangées au plus : 12 cases.
+   - En bas, un bouton sur toute la largeur, **« Voir les réserves »**, mène à Royaume, Domaine, Réserves.
+   - Retoucher la barre, ou toucher ailleurs, ferme le tiroir. La flèche se retourne quand il est ouvert. Il passe par-dessus les petites barres et le message.
+   - Une réserve qui manque reste rouge, dans la barre comme dans le tiroir. Avec un clavier et une souris : le même tiroir, 348 pixels de large, en haut à gauche.
+4. La bulle de conseil (« Touche le sol pour l’y envoyer… ») se met dessous, comme aujourd'hui.
+5. Avec un clavier et une souris, les mêmes deux rangées, en haut à gauche ; le message a 290 pixels de large.
 
 ## En discussion (ne rien appliquer)
 

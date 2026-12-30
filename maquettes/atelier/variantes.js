@@ -1751,25 +1751,19 @@ window.VARIANTES[HAUT_M] = {
   D(jeu) { const A = lireHautM(jeu, 'D'); if (!A) return; messageM(A); for (const b of A.barres) { const i = b.querySelector('i'); i.style.setProperty('--v', i.style.height); } },
 };
 
-// ───── La barre des réserves, en haut : quatre idées, sur les deux rangées déjà choisies ─────
-/** Ce que l'on a dans l'exemple d'automne ; « suite » : le changement depuis hier. */
-const STOCKS_H = [['Bois', '124', '+12'], ['Pierre', '73', '+4'], ['Pain', '22 j', '−1', true], ['Pièces', nbG(1240), '−50'], ['Planches', '9', '−6'], ['Paille', '32', '0'], ['Blé', '41', '0'], ['Légumes', '23', '−2'], ['Fromage', '3', '0'], ['Outils', '5', '0'], ['Laine', '0', '0'], ['Fer', '0', '0']];
+// ───── La barre des réserves, en haut : un tiroir sous la barre, sur les deux rangées déjà choisies ─────
+/** Ce que l'on a dans l'exemple d'automne. */
+const STOCKS_H = [['Bois', '124'], ['Pierre', '73'], ['Pain', '22 j'], ['Pièces', nbG(1240)], ['Planches', '9'], ['Paille', '32'], ['Blé', '41'], ['Légumes', '23'], ['Fromage', '3'], ['Outils', '5'], ['Laine', '0'], ['Fer', '0']];
 const imageH = (n, o) => { const s = n !== 'Pièces' && lireRessources(o).get(n); return s ? imgG(s) : faire('<span class="piece-or"></span>'); };
 function lireBandeM(jeu, v) { window.VARIANTES[HAUT_M].B(jeu); const b = jeu.querySelector('.haut > .bande-res'); if (b) jeu.dataset.res = v; return b; }
-const caseH = (x, o, plus) => { const c = faire('<span class="case-res"><span class="nombre"></span></span>'); c.prepend(imageH(x[0], o)); c.querySelector('.nombre').textContent = x[1]; if (plus) plus(c, x); return c; };
+const caseH = (x, o) => { const c = faire('<span class="case-res"><span class="nombre"></span></span>'); c.prepend(imageH(x[0], o)); c.querySelector('.nombre').textContent = x[1]; return c; };
 Object.assign(window.VARIANTES[HAUT_M], {
-  /** Six ressources dans la même place : l'image à côté du nombre, sur deux lignes. */
-  E(jeu, o) { const b = lireBandeM(jeu, 'E'); if (b) b.replaceChildren(...[0, 1, 2, 4, 5, 3].map((i) => caseH(STOCKS_H[i], o))); },
-  /** Les ressources ont leur ruban, d'un bord à l'autre de l'écran ; l'heure descend à côté des petites barres. */
-  F(jeu, o) { const b = lireBandeM(jeu, 'F'); if (b) b.replaceChildren(...[0, 1, 2, 4, 5, 3].map((i) => caseH(STOCKS_H[i], o))); },
-  /** Les quatre mêmes, avec ce qui a changé depuis hier. */
-  G(jeu, o) { const b = lireBandeM(jeu, 'G'); if (b) b.replaceChildren(...STOCKS_H.slice(0, 4).map((x) => caseH(x, o, (c, [, , d, mal]) => { const i = faire('<i class="suite-h"></i>'), h = faire('<span class="tete-h"></span>'); i.textContent = d; i.classList.add(d[0] === '+' ? 'monte-h' : 'baisse-h'); h.append(c.firstChild, i); c.prepend(h); if (mal) c.classList.add('mal-h'); }))); },
   /** Les quatre mêmes ; toucher ouvre tout le reste juste dessous, sans quitter la carte. */
   H(jeu, o) {
-    const b = lireBandeM(jeu, 'H'); if (!b) return; const va = o.lien(b);
+    const b = lireBandeM(jeu, 'H'); if (!b) return; const va = o.lien(b), vus = [...b.querySelectorAll('.nombre')].map((n) => n.textContent);
     b.dataset.pli = 'res-h'; b.setAttribute('aria-expanded', 'false'); b.append(faire('<i class="fleche-h"></i>'));
     const z = faire('<div class="tiroir-h dedans-m" id="pli-res-h" hidden><div class="cases-h"></div></div>');
-    z.firstChild.append(...STOCKS_H.map((x) => { const c = caseH(x, o), n = faire('<em></em>'); n.textContent = x[0] === 'Pain' ? 'Nourriture' : x[0]; c.append(n); if (x[1] === '0') c.classList.add('zero-h'); return c; }));
+    z.firstChild.append(...STOCKS_H.map(([n, q], i) => [n, vus[i] || q]).map((x) => { const c = caseH(x, o), n = faire('<em></em>'); n.textContent = x[0] === 'Pain' ? 'Nourriture' : x[0]; c.append(n); if (x[1] === '0') c.classList.add('zero-h'); return c; }));
     const t = faire('<button type="button" class="tout-h">Voir les réserves</button>'); t.dataset.va = va; z.append(t); jeu.append(z);
   },
 });

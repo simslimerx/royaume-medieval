@@ -210,6 +210,8 @@ jeu.addEventListener('click', (ev) => {
     if (bulle && !bulle.contains(ev.target)) { const meme = bulle.dataset.rubrique === rub; bulle.remove(); if (meme || !b?.closest('.onglets')) return; }
     if (rub) return window.BULLE(jeu, { D, k: ici }, rub);
   }
+  // Le tiroir des réserves : toucher à côté le ferme.
+  const tiroir = $('[data-pli="res-h"][aria-expanded="true"]'); if (tiroir && b !== tiroir && !ev.target.closest('.tiroir-h')) { deplierPli(tiroir, false); if (!b) return; }
   if (b?.dataset.cle === 'retour-gens') return aller(listeGens());
   if (b?.dataset.cle === 'retour-famille') return aller(listeDe('Royaume · Ma famille', D.ecrans[ici].av ? D.avance.cles['ecran/Ma famille'] : D.cles['ecran/Ma famille']));
   if (b?.dataset.hasard) { const i = b.parentNode.querySelector('input'), l = b.dataset.hasard === 'maison' ? ['Beaupré', 'Hautbois', 'Clairval', 'Longpont'] : ['Gautier', 'Aubry', 'Mahaut', 'Robin', 'Aude']; i.value = l[(l.indexOf(i.value) + 1) % l.length]; return; }
