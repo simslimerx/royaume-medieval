@@ -11,6 +11,8 @@ const RAC={
  jardin:[[C,J],4],j_bucher:[[C,J,[11,3]],3],j_cloture:[[C,J,[20,15]],3],
  royaume:[[R],4],
  poules:[[A,h(13.4,16.8)],3],pommier:[[A,h(22,2.4)],2],
+ av_auj:[[R],2],av_rang:[[R,'.onglets button|Mon rang'],2],av_gens:[[R,'.onglets button|Gens'],2],av_mienne:[[R,'.onglets button|Gens','.ecrans-r button|Ma famille'],3],av_chronique:[[R,'.onglets button|Mon rang','.ecrans-r button|Chronique'],2],
+ av_reserves:[[R,'.onglets button|Biens'],2],av_chasse:[[R,'.onglets button|Biens','.ecrans-r button|Chasse'],2],av_maisons:[[R,'.onglets button|Biens','.ecrans-r button|Maisons'],2],av_prets:[[R,'.onglets button|Argent','.ecrans-r button|Prêts'],3],
  ch_maison:[[A,h(5.5,23)],3],ch_puits:[[A,h(14,23)],3],ch_construire:[[C,[5.5,23]],2],ch_file:[['.vie'],1],
 };
 const lot=process.argv[2],racs=process.argv.slice(3),FIN=Date.now()+(+process.env.DUREE||540)*1000;
@@ -30,7 +32,7 @@ const cand=(p)=>p.evaluate(()=>{const vis=e=>e.getClientRects().length>0;const t
  return tous.map((e,i)=>({i,e})).filter(({e})=>vis(e)&&!e.disabled&&top.contains(e)).map(({i,e})=>({i,t:e.textContent.replace(/\s+/g,' ').trim().slice(0,60),c:e.className,cmd:e.dataset.commande||'',cle:e.dataset.cle||'',tag:e.tagName,type:e.type||'',gr:e.parentElement.className,pm:!!e.closest('.petit-menu'),res:e.closest('.tiroir,.petit-menu,.plein,.voile,.voile-lettre')?1:0}))});
 const norme=t=>t.replace(/<button class="fluidite[\s\S]*?<\/button>/,'').replace(/<p class="bulle[\s\S]*?<\/p>/,'').replace(/style="[^"]*"/g,'').replace(/data-m="[^"]*"/g,'').replace(/ (visible|vise)\b/g,'');
 const GLOB=/^(outil\.regarder|outil\.agir|construire|royaume|menu|heure|pause|annuler|refaire|carte|moi|onglet\..*)$/;
-(async()=>{const{b,p}=await P.pret(360,780,true,2);
+(async()=>{const{b,p,info}=await P.pret(360,780,true,2);if(process.env.AVANCE)console.log(info.journal.slice(3).join('\n'));
  await p.evaluate(()=>localStorage.setItem('royaume.ciel','coupees'));
  await P.clic(p,M);await P.clic(p,'.reglage-ciel button|Coupées');await P.raz(p);
  const noeuds=new Map(),images={};let seq=0;const t0=Date.now();

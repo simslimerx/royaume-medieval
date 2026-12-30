@@ -9,7 +9,7 @@ BASE = '92.00,91.50,16.00'
 
 def ranger(d):
     from PIL import Image, ImageChops, ImageStat
-    lots = [json.load(open(f)) for f in sorted(glob.glob(d + '/*.json'))]
+    lots = [{'av': os.path.basename(f)[0] == 'v', **json.load(open(f))} for f in sorted(glob.glob(d + '/*.json'))]
     ecrans, depart, images, icones, connus = {}, {}, {}, [], {}
     large = {n: Image.open(f'{d}/{n}.png').convert('RGB') for n in ('large', 'grille')}
     coupe = {n: im.resize((1400, 900), Image.LANCZOS).crop((520, 60, 880, 840)) for n, im in large.items()}
@@ -47,6 +47,7 @@ def ranger(d):
             h = re.sub(r' (data-touche|title|aria-keyshortcuts)="[^"]*"', '', h)
             h = re.sub(r'<button class="fluidite.*?</button>', '', h, flags=re.S)
             e = {'nom': n['nom'], 'menu': menu(h), 'html': h, 'liens': n['liens']}
+            if lot['av']: e['av'] = 1  # la partie plus avancée : ses onglets mènent entre eux
             if 'bulle visible' in h: e['bulle'] = 1
             if n['fond']:
                 im = Image.open(f"{d}/{n['fond']}").convert('RGB').resize((360, 780), Image.LANCZOS)
@@ -69,14 +70,15 @@ def ranger(d):
         e['liens'] = {i: l for i, l in e['liens'].items() if (l[0] if isinstance(l, list) else l) in ecrans or isinstance(l, list) and not l[0]}
     aligner(ecrans, {n['k']: n for lot in reversed(lots) for n in lot['noeuds']})
     preter(ecrans)
-    cles, rubriques = {}, {}
+    tables = ({}, {}), ({}, {})
     for k, e in ecrans.items():
         if not e['menu'].startswith('Royaume'): continue
+        cles, rubriques = tables[e.get('av', 0)]
         for m in re.finditer(r'data-cle="(ecran/[^"]*)"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-cle="(ecran/[^"]*)"', e['html']): cles.setdefault(m[1] or m[2], k)
         m = re.search(r'class="onglets".*?aria-pressed="true"[^>]*>(?:‹\d+›)?<span>([^<]*)', e['html'], re.S)
         if m: rubriques.setdefault(m[1], k)
     utiles = set(re.findall(r'data-m="([^"]+)"', ''.join(e['html'] for e in ecrans.values())))
-    json.dump({'depart': depart, 'ecrans': ecrans, 'icones': icones, 'images': {k: v for k, v in images.items() if k in utiles}, 'fonds': fonds, 'cles': cles, 'rubriques': rubriques}, open(ICI + '/donnees.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'depart': depart, 'ecrans': ecrans, 'icones': icones, 'images': {k: v for k, v in images.items() if k in utiles}, 'fonds': fonds, 'cles': tables[0][0], 'rubriques': tables[0][1], 'avance': {'cles': tables[1][0], 'rubriques': tables[1][1]}}, open(ICI + '/donnees.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(len(ecrans), 'écrans', len(utiles), 'images', len(fonds), 'fonds', len(icones), 'pictogrammes')
 
 GLOB = re.compile(r'data-commande="(outil\.regarder|outil\.agir|construire|royaume|menu|heure|pause|annuler|refaire|carte|moi|onglet\.[^"]*)"')
@@ -126,7 +128,7 @@ def preter(ecrans):
         s = BeautifulSoup(e['html'], 'lxml')
         for x in s.select('.annonces, .haut'): 
             for b in x.select('button'): b['data-hors'] = '1'
-        ou = '|'.join([e['menu']] + [x.get_text(' ', strip=True) for x in s.select('.onglets [aria-pressed=true], .six [aria-pressed=true], .six [aria-selected=true], .tete b, .outils .titre, .rangee [aria-pressed=true]')])
+        ou = '|'.join([str(e.get('av', 0)), e['menu']] + [x.get_text(' ', strip=True) for x in s.select('.onglets [aria-pressed=true], .six [aria-pressed=true], .six [aria-selected=true], .tete b, .outils .titre, .rangee [aria-pressed=true]')])
         l = [(b.name, (b.get('class') or [''])[0], re.sub(r'\s+', ' ', b.get_text(' ', strip=True))) for b in s.find_all(['button', 'summary', 'input'])]
         vus[k] = (ou, l)
         for i, c in e['liens'].items():
@@ -157,6 +159,7 @@ SOMMAIRE = [
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
   ['Royaume', [['royaume', 'Aujourd’hui']] + [[k, c.split('/')[1]] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
+  ['Royaume, partie plus avancée', [['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons'], ['av_prets', 'Prêts (une dette en cours)']]],
   ['Menu', [['menu', 'Menu et réglages']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]

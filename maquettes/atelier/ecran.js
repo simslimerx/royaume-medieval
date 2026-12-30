@@ -108,9 +108,10 @@ jeu.addEventListener('click', (ev) => {
   if (Array.isArray(l)) return l[0] ? aller(l[0], l[1]) : l[1] ? montrer(ici, l[1]) : dire('Dans le jeu, ce bouton ne change rien ici.');
   if (l) return aller(l);
   if (b.matches('.vie')) return aller(D.depart.vie);
-  if (b.matches('.bande-res')) return aller(D.cles['ecran/Réserves']);
-  if (b.dataset.cle && D.cles[b.dataset.cle]) return aller(D.cles[b.dataset.cle]);
-  if (b.closest('.onglets') && D.rubriques[net(b)]) return aller(D.rubriques[net(b)]);
+  const T = D.ecrans[ici].av ? D.avance : D;
+  if (b.matches('.bande-res')) return aller(T.cles['ecran/Réserves']);
+  if (b.dataset.cle && (T.cles[b.dataset.cle] || D.cles[b.dataset.cle])) return aller(T.cles[b.dataset.cle] || D.cles[b.dataset.cle]);
+  if (b.closest('.onglets') && T.rubriques[net(b)]) return aller(T.rubriques[net(b)]);
   if (b.matches('.fermer,.retour,.revenir') || /^(Fermer|Retour|Annuler|Revenir|Plus tard|Non)$/.test(net(b) || b.getAttribute('aria-label') || '')) return reculer();
   if (b.getAttribute('role') === 'switch') return b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'));
   if (b.hasAttribute('aria-pressed')) { for (const x of b.parentElement.children) if (x.hasAttribute('aria-pressed')) x.setAttribute('aria-pressed', String(x === b)); return; }
