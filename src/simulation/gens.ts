@@ -28,7 +28,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { RAISONS_PROMENADE, avancerPromenade, repartir, sansEntame } from './promenade';
 import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, passeSonTour, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, sansVoyage, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
 import { finirDevant } from './avis';
-import { ajouterTache, preparer } from './designation';
+import { ajouterTache, memeObjet, preparer } from './designation';
 import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
 import { avecLui, issue, murOuvert, prison } from './evasion';
@@ -570,11 +570,16 @@ function ramasserPourVivre(m: Monde, quoi: 'faim' | 'froid', p: Personne): Activ
   const aller = (id: string): Activite | null => { const t = travailDe(m, `t:${id}`); return t && !estInaccessible(m, t.cle) ? debuter(t) : null; };
   if (commencee) return aller(commencee.id);
   if (m.sim.pas % 30) return null;
-  const la = bons.flatMap((r) => { const ou = trouverOu(etat, r); return ou ? [{ r, ou, d: Math.hypot(ou.x - p.x, ou.y - p.y) }] : []; }).sort((a, b) => a.d - b.d)[0];
-  if (!la) return null;
-  const n = preparer(etat, { genre: 'glaner', ressource: la.r, point: { x: la.ou.x, y: la.ou.y }, quantite: A_BOUT.poignees, ...('sauvageId' in la.ou.cible && { sauvageId: la.ou.cible.sauvageId }) });
-  // Le premier venu, à portée de main : il ne trie ni ne remplit de panier.
-  return 'raison' in n ? null : aller(ajouterTache(m, { ...n, heures: n.heures * A_BOUT.hate }, 3, p.id));
+  // Un autre à bout y est déjà : chacun le sien, on ne se prend pas la place.
+  const pris = new Set(m.sim.taches.flatMap((t) => (t.genre === 'glaner' && t.pour !== undefined && t.pour !== p.id ? [t.sauvageId ?? `${t.x},${t.y}`] : [])));
+  const endroits = bons.flatMap((r) => { const ou = trouverOu(etat, r, pris); return ou ? [{ r, ou, d: Math.hypot(ou.x - p.x, ou.y - p.y) }] : []; }).sort((a, b) => a.d - b.d);
+  for (const { r, ou } of endroits) {
+    const n = preparer(etat, { genre: 'glaner', ressource: r, point: { x: ou.x, y: ou.y }, quantite: A_BOUT.poignees, ...('sauvageId' in ou.cible && { sauvageId: ou.cible.sauvageId }) });
+    if ('raison' in n || m.sim.taches.some((t) => memeObjet(t, n) && t.pour !== undefined && t.pour !== p.id)) continue;
+    // Le premier venu, à portée de main : il ne trie ni ne remplit de panier.
+    return aller(ajouterTache(m, { ...n, heures: n.heures * A_BOUT.hate }, 3, p.id));
+  }
+  return null;
 }
 const ramassePourVivre = (m: Monde, p: Personne): boolean => p.activite.genre === 'travailler' && m.sim.taches.some((t) => t.genre === 'glaner' && t.pour === p.id && p.activite.cle === `t:${t.id}`);
 /**

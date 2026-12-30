@@ -107,6 +107,25 @@ it('seul et sans rien en réserve, l’été : il va cueillir lui-même au plus 
   expect(releve).toBeGreaterThan(0);
 });
 
+it('deux personnes à bout et sans réserve : chacune ramasse de son côté, sans se prendre la place', () => {
+  const e0 = engager(auJour(D.e, 16, 9), 'paysan', { x: D.o.x + 10, y: D.o.y + 9 }, 'ouvrier-0');
+  const s = e0.simulation!;
+  let e = avecSim(e0, { visiteurs: undefined as never, stocks: s.stocks.map((x) => ({ ...x, contenu: {} })), personnes: s.personnes.map((p) => ({ ...p, autonome: false, sante: 0.05, alite: s.pas, besoins: { faim: 1, froid: 0, sommeil: 0.3, repos: 0.3 } })) });
+  let changements = 0;
+  let avant: Record<string, string | undefined> = {};
+  const ontMange = new Set<string>();
+  for (let m = 0; m < 5 * 1440; m++) {
+    e = S.avancer(e, 1 / 60);
+    // Une tâche qui passe de l'un à l'autre avant d'être finie : l'autre se recouchait, à jeun.
+    const pour = Object.fromEntries(e.simulation!.taches.filter((t) => t.genre === 'glaner').map((t) => [t.id, t.pour]));
+    for (const [id, q] of Object.entries(pour)) if (avant[id] !== undefined && avant[id] !== q) changements++;
+    avant = pour;
+    for (const p of e.simulation!.personnes) if (p.statut !== 'libre' && p.besoins.faim < 0.9) ontMange.add(p.id);
+  }
+  expect(changements).toBe(0);
+  expect([...ontMange].sort()).toEqual([MOI, 'ouvrier-0']);
+});
+
 describe('avec quelqu’un pour l’aider', () => {
   /** Le joueur est à bout, au lit ; un ouvrier bien portant est au village. */
   const veille = (aide: Partial<S.Personne> = {}): EtatJeu => {
