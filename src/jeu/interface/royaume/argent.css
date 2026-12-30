@@ -16,13 +16,14 @@
 .argent-r .compteur-r button { width: 44px; font-size: 18px; }
 .argent-r .compteur-r button:disabled { opacity: 0.45; }
 /* Le nombre se touche aussi sur 44 de haut : seul son fond fait 30. */
-.argent-r .compteur-r input { width: 42px; height: 44px; border: 0; font-size: 14px; background: linear-gradient(var(--trait), var(--trait)) left / 1px 30px no-repeat, linear-gradient(var(--trait), var(--trait)) right / 1px 30px no-repeat, linear-gradient(var(--carte), var(--carte)) center / 100% 30px no-repeat; }
+.argent-r .compteur-r input { width: 44px; height: 44px; border: 0; font-size: 14px; background: linear-gradient(var(--trait), var(--trait)) left / 1px 30px no-repeat, linear-gradient(var(--trait), var(--trait)) right / 1px 30px no-repeat, linear-gradient(var(--carte), var(--carte)) center / 100% 30px no-repeat; }
 
 .argent-r .compteur-r.long-r input { width: 60px; }
 
 /* ── Commerce : une chose, son prix, combien on en prend ─ */
 .vente-std { position: relative; }
 .vente-std b { font-size: 13px; line-height: 1.15; overflow-wrap: break-word; }
+@media (max-width: 345px) { .argent-r .vente-std { gap: 4px; padding-inline: 4px 3px; } .argent-r .vente-std > :is(canvas, img, .icone) { width: 24px; height: 24px; } .argent-r .vente-std b { font-size: 12px; letter-spacing: -0.02em; } .argent-r .vente-std em { font-size: 11px; letter-spacing: -0.02em; } }
 .pastille-r { position: absolute; top: -6px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--accent); color: #fff6e0; font-style: normal; font-size: 12.5px; font-weight: 700; line-height: 22px; text-align: center; }
 :root[data-moment='nuit'] .pastille-r { color: #1c1410; }
 .argent-r .detail-std .geste-r { width: 58px; }
