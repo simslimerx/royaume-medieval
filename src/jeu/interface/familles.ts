@@ -115,8 +115,10 @@ export class Familles {
       return f && (f.etape === 'arrive' || f.etape === 'attend') ? { titre: `Refuser les ${f.nom} ?`, texte: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt' } : null;
     }
     const f = this.question && this.carte?.details ? this.lire() : null;
-    return f?.compte?.renvoyable ? { titre: `Renvoyer les ${f.nom} ?`, texte: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
+    return f?.compte?.renvoyable ? { titre: 'Renvoyer cette famille ?', texte: 'Ton estime baissera beaucoup', dit: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
   }
+  /** « Non ». */
+  renoncer(): void { this.question = null; }
   /** « Oui ». */
   repondre(): void {
     const { question } = this;
