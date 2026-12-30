@@ -1,0 +1,96 @@
+import type { EtatJeu } from '../../contrat';
+import { MA_FAMILLE_BRANCHEE } from '../ajouts';
+import { dessinerFile } from '../carteFile';
+import { direJour, iconeDuTemps } from '../ciel';
+import { h } from '../dom';
+import { icone } from '../icones';
+import { type VueMeteo, lancerFete, lireMeteo, lireRichesse } from '../lectures';
+import type { Manque, Ouvrage, VueRoyaume } from './donnees';
+import { iconeRoyaume } from './icones';
+import { type LigneDuJour, aFaireDuJour, onTAttend } from './jour';
+import { ARRIVEE } from './lettre';
+import type { Outils, Rubrique } from './outils';
+
+/** Au-delà, « On t'attend » replie le reste : « Toi » ne doit pas descendre trop bas. */
+const PREMIERES = 6;
+const BAIES = 'Tiens le doigt sur un buisson pour cueillir ses baies.';
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** La page « Aujourd'hui » : le temps, ce qui presse, qui t'attend, ce que fait ton personnage, puis les travaux et les lettres. */
+export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveaux: boolean): Rubrique {
+  const { std } = o;
+  let meteo: VueMeteo | null = null;
+  let richesse: ReturnType<typeof lireRichesse> = null;
+  /** La ligne dépliée dans « Toi ». */
+  let fileChoisie: string | null = null;
+
+  const lire = (id: string, titre: string, lue: boolean, clair = true): HTMLElement => std.bouton({ texte: lue ? 'Relire' : 'Lire', cle: `lettre/${id}`, dit: `${lue ? 'Relire' : 'Lire'} : ${titre}`, clair, faire: () => o.lire(id) });
+  /** Là où mène une alerte : la page, la petite carte ou l'endroit où elle se règle. Null : il n'y a rien à toucher. */
+  function geste(l: LigneDuJour, clair: boolean): HTMLElement | null {
+    const m = l.alerte;
+    const [sorte] = m.id.split(':');
+    const { mener } = o;
+    const bouton = (cle: string, dit: string, faire: () => void): HTMLElement => std.bouton({ texte: l.bouton, cle, dit, clair, faire });
+    if (l.geste !== 'alerte' && mener) {
+      const [vers, dit] = l.geste === 'ramasser' ? ['agir', BAIES] as const : l.geste === 'loger' ? ['dormir', undefined] as const : [l.geste, undefined] as const;
+      return bouton(`jour/${l.geste}/${m.id}`, `${l.bouton} : ${l.titre ?? m.phrase}`, () => mener(vers, dit));
+    }
+    if (m.entrepots) {
+      const [un, ...autres] = m.entrepots;
+      return bouton('manque/entrepots', 'Voir les quantités à garder', () => o.aller('Réserves', un !== undefined && !autres.length ? { ecran: 'entrepot', id: un } : undefined));
+    }
+    if (niveaux && m.maFamille && MA_FAMILLE_BRANCHEE) return bouton(`famille/${m.id}`, `${l.bouton} : ${m.phrase}`, () => o.aller('Ma famille'));
+    if (m.familleId !== undefined && m.ou && o.famille) return bouton(`manque/${m.id}`, `${l.bouton} : ${m.phrase}`, () => o.famille!(m.familleId!, m.ou!));
+    if (m.ou) return bouton(`manque/${m.id}`, `${l.bouton} sur la carte : ${m.phrase}`, () => o.montrer(`manque/${m.id}`, m.ou!));
+    if (niveaux && sorte === 'rang' && richesse?.rangPropose) return lire(richesse.rangPropose.lettreId, richesse.rangPropose.titre, false, clair);
+    if (niveaux && sorte === 'fete') return o.peutAgir ? bouton(`richesse/${m.id}`, 'Fêter', () => void o.agir(lancerFete, 'C’est la fête !')) : null;
+    if (niveaux && ['niveau', 'sous_le_seuil', 'rang'].includes(sorte!)) return bouton(`richesse/${m.id}`, 'Voir mon rang', () => o.aller('Mon rang'));
+    // Un conseil pour passer l'hiver, sans endroit à montrer : ce que l'on a de côté.
+    return m.id === 'provisions' ? bouton('manque/provisions', 'Voir les réserves', () => o.aller('Réserves')) : null;
+  }
+  const dessin = (m: Manque, nom: 'alerte' | 'savoir' | 'lettre'): Element => (m.ressource ? o.dessinRes('manque', m.ressource) : iconeRoyaume(nom));
+  const texte = (l: LigneDuJour) => (l.titre === undefined ? { phrase: l.phrase! } : { titre: l.titre, ...(l.sous !== undefined && { sous: l.sous }) });
+
+  function ciel(): HTMLElement | null {
+    if (!meteo) return null;
+    const { aujourdhui, demain } = meteo;
+    const jour = (nom: string, j: VueMeteo['demain']): HTMLElement => std.ligne({ dessin: icone(iconeDuTemps(j.temps)), titre: nom, sous: direJour(j) });
+    return std.rangees([{ cle: 'temps', dessin: icone(iconeDuTemps(aujourdhui.temps)), titre: majuscule(aujourdhui.dit), droite: `demain : ${demain.dit}`, dedans: () => [jour('Aujourd’hui', aujourdhui), jour('Demain', demain)] }], 'ciel-r');
+  }
+  function attendent(v: VueRoyaume): HTMLElement | null {
+    // La lettre d'un rang a déjà sa ligne, avec « Lire ».
+    const propose = niveaux ? richesse?.rangPropose : null;
+    const aLire = v.courrier.find((l) => !l.lue && l.id !== propose?.lettreId);
+    const lignes = onTAttend(v.aSavoir).filter((l) => l.alerte.id !== 'lettre' || !!aLire)
+      .map((l) => std.ligne({ dessin: dessin(l.alerte, l.alerte.id === 'lettre' ? 'lettre' : 'savoir'), ...texte(l), boutons: [l.alerte.id === 'lettre' ? lire(aLire!.id, aLire!.titre, false) : geste(l, true)] }));
+    const autres = lignes.slice(PREMIERES);
+    // Une seule ligne de trop : la montrer prend autant de place que l'annoncer.
+    if (autres.length < 2) return std.section('On t’attend', lignes);
+    return h('section', '', h('h2', '', 'On t’attend'), std.rangees([{ cle: 'autres', titre: `Et ${autres.length} autres`, dedans: () => autres }], 'suivies-r', lignes.slice(0, PREMIERES)));
+  }
+  const ouvrage = (x: Ouvrage): HTMLElement => std.ligne({ titre: x.nom, sous: [x.detail, x.raison].filter(Boolean).join('. ').replace(/\.\. /g, '. '), ...(x.manque && { note: x.manque }), ...(x.avancement !== undefined && { jauge: [x.avancement, 'fait'] as const }), boutons: [std.voir(`ouvrage/${x.id}`, x.nom, x.ou)] });
+  function reste(v: VueRoyaume): HTMLElement {
+    const lettres = [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...v.courrier.filter((l) => l.lue)];
+    return h('section', '', h('h2', '', 'Le reste'), std.rangees([
+      { cle: 'travaux', titre: 'Travaux en cours', droite: v.ouvrages.length ? o.nombre(v.ouvrages.length) : '', dAvance: true, dedans: () => (v.ouvrages.length ? v.ouvrages.map(ouvrage) : [o.vide(v.vit ? 'Aucun chantier, aucun champ, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')]) },
+      ...(lettres.length ? [{ cle: 'lettres', titre: 'Lettres', droite: String(lettres.length), dedans: () => lettres.map((l) => std.ligne({ dessin: iconeRoyaume('lettre'), titre: l.titre, sous: l.reste ? `${l.date}. Il reste ${o.nombre(l.reste)} m² à choisir` : l.date, boutons: [lire(l.id, l.titre, true)] })) }] : []),
+    ]));
+  }
+  return {
+    lire(etat: EtatJeu) {
+      [meteo, richesse] = [lireMeteo(etat), niveaux ? lireRichesse(etat) : null];
+      return [meteo, richesse?.rangPropose];
+    },
+    corps() {
+      const v = page()!;
+      const presse = aFaireDuJour(v.manques).map((l) => std.ligne({ dessin: dessin(l.alerte, 'alerte'), ...texte(l), mal: true, boutons: [geste(l, false)] }));
+      return std.page('aujourdhui-r', ciel(), std.colonnes([
+        std.aFaire(presse, true) ?? h('div', 'cadre-r', std.ligne({ dessin: iconeRoyaume('valide'), titre: 'Rien ne presse aujourd’hui.' })), attendent(v),
+      ], [
+        v.file ? h('section', '', h('h2', '', 'Toi'), h('div', 'cadre-r file-r', dessinerFile((id, cle) => o.dessinRes(`file/${cle}`, id), v.file, { ...(o.peutAgir && { agir: (f, dit) => void o.agir(f, dit) }), voir: (ou) => o.montrer('file/voir', ou), choisie: fileChoisie, choisir(c) { fileChoisie = c; o.peindre(); } }))) : null, reste(v),
+      ]));
+    },
+    reculer: () => false,
+    ouvrir() { fileChoisie = null; },
+  };
+}

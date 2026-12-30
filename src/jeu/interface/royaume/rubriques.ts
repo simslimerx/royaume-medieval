@@ -33,7 +33,7 @@ export const nomDePage = (ecran: EcranRoyaume): string => NOMS[ecran] ?? ecran;
 const fiche = (la: boolean, ecran: EcranRoyaume, icone: FicheEcran['icone'], plus: Partial<FicheEcran> = {}): FicheEcran => ({ ...(la && { ecran }), nom: nomDePage(ecran), icone, ...plus });
 /** Toujours cinq rubriques. `metiers`, `familles`, `mienne` (Ma famille et la chronique), `chasse` : ces listes sont branchées. */
 export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = false, mienne = false, chasse = false): readonly FicheRubrique[] => (!niveaux ? AVANT : [
-  { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [fiche(true, 'Aujourd’hui', 'soleil', { bientot: ['Justice'] })] },
+  { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [fiche(true, 'Aujourd’hui', 'soleil')] },
   { nom: 'Mon rang', icone: 'royaume', ecrans: [fiche(true, 'Mon rang', 'royaume'), fiche(true, 'Échelle', 'monter'), fiche(familles, 'Estime et réputation', 'estime'), fiche(mienne, 'Chronique', 'plume'), { nom: 'Vassaux', icone: 'ecu' }] },
   { nom: 'Gens', icone: 'gens', ecrans: [fiche(true, 'Gens', 'moi'), ...(metiers ? [fiche(true, 'Métiers', 'marteau')] : []), fiche(familles, 'Familles', 'gens'), fiche(mienne, 'Ma famille', 'sante')] },
   { nom: 'Domaine', icone: 'coffre', ecrans: [fiche(true, 'Réserves', 'reserve'), fiche(true, 'Outils', 'marteau'), fiche(true, 'Bêtes', 'poule'), ...(chasse ? [fiche(true, 'Chasse', 'arc')] : []), fiche(true, 'Logements', 'maison', !familles ? { bientot: ['Lieux communs'] } : {})] },
