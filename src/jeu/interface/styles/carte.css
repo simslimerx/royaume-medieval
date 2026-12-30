@@ -111,6 +111,15 @@
 .pastille-debuts { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 11px; border-radius: 11px; background: var(--verre); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .pastille-debuts .icone { width: 18px; height: 18px; }
 .invite.debuts .maison-conseillee { grid-column: 1 / -1; min-height: 44px; }
+/* Petit téléphone debout : toute la largeur, sous les petites barres, et le reste glisse. */
+@media (orientation: portrait) and (max-height: 700px), (orientation: portrait) and (max-width: 345px) {
+  .petite-carte ~ .invite.debuts { left: 8px; width: auto; box-sizing: border-box; max-height: calc(100% - var(--bas, 68px) - 14px - max(94px, var(--sous-rangee, 0px))); overflow: hidden auto; scrollbar-width: none; gap: 6px; padding: 8px 10px; font-size: 15px; line-height: 1.25; pointer-events: auto; }
+  .petite-carte:has(~ .invite.debuts:not([hidden])), .annonces:has(~ .invite.debuts:not([hidden])) { visibility: hidden; }
+  .invite.debuts > .fermer { width: 44px; height: 44px; }
+  .debuts .charge { padding: 5px 8px; }
+  .debuts .charge ul { gap: 4px; margin-top: 4px; }
+  .debuts .piece-charge { min-height: 44px; }
+}
 /* Téléphone couché : plus large que haut, et jamais coupé. */
 @media (orientation: landscape) and (max-height: 520px) {
   .petite-carte ~ .invite.debuts { width: min(440px, 58vw); top: 8px; transform: none; max-height: calc(100% - 16px); overflow: hidden auto; grid-template-columns: repeat(4, 1fr); gap: 7px; padding: 10px 12px; font-size: 15px; pointer-events: auto; }
@@ -216,13 +225,14 @@
 .petit-menu .cran + .cran:not(.action-meuble) { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
 .petit-menu .cran { width: 100%; }
 @media (orientation: landscape) { .meubler .carte > .prix-carte.prix-carte { white-space: normal; } }
+@media (max-width: 345px) { .meubler .carte > .dispo.dispo.dispo { margin-inline: -4px; font-size: 10.5px; letter-spacing: -0.03em; } }
 @media (orientation: portrait) and (max-height: 700px) { .meubler .carte > .prix-carte.prix-carte { font-size: 10.5px; letter-spacing: -0.03em; } }
 .petit-menu .cran.vise:not(.action-meuble) { box-shadow: inset 3px 0 0 var(--accent); }
 /* Ce que l'on apporte dans sa caravane. */
 .charge { grid-column: 1 / -1; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); pointer-events: auto; }
 .charge[hidden] { display: none; }
 .charge > b { display: block; font: 700 16px/1.3 var(--serif); color: var(--titre); }
-.charge ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.charge ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 4px; margin: 6px 0 0; padding: 0; list-style: none; }
 .charge li { display: grid; grid-template-columns: 22px 1fr; column-gap: 5px; align-items: center; font-size: 12px; line-height: 1.15; }
 .charge li .icone { grid-row: span 2; width: 21px; height: 21px; }
 .charge li b { font-size: 14.5px; }
@@ -230,6 +240,7 @@
 .eau-charge { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 5px 0 0; font-size: 13px; line-height: 1.2; }
 .eau-charge .icone { flex: none; width: 17px; height: 17px; }
 .piece-charge { display: grid; grid-template-columns: 22px 1fr; column-gap: 5px; align-items: center; width: 100%; min-height: 48px; padding: 3px 6px; border: 1px solid var(--accent); border-radius: 10px; font-size: 12px; line-height: 1.15; }
+@media (orientation: portrait) and (max-width: 400px) { .piece-charge.piece-charge { column-gap: 3px; padding-inline: 4px; font-size: 11.5px; letter-spacing: -0.02em; } }
 .piece-charge:disabled { border-color: var(--trait); color: var(--encre-douce); }
 .piece-charge .icone { grid-row: span 2; width: 21px; height: 21px; }
 .invite.debuts > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 48px; height: 48px; pointer-events: auto; }
