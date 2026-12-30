@@ -61,7 +61,9 @@ for (const n of cas) {
     m.aRefaire = true;
     viser(cx, cy);
     await attendre(300);
-    for (const t = performance.now(); performance.now() - t < 40000 && !m.pret(); await attendre(30));
+    // Toucher avant que la vue soit prête mesurerait le pays qui se peint, pas l'intérieur : sur une machine chargée, cela prend parfois plus de quarante secondes.
+    for (const t = performance.now(); performance.now() - t < 180000 && !m.pret(); await attendre(30));
+    if (!m.pret()) throw new Error(`la vue autour de ${maison.id} n'est pas prête en trois minutes`);
     if (n === 3) await attendre(8000);
     if (n === 4) {
       // Les meubles sont peints sous le toit fermé…
@@ -123,7 +125,11 @@ for (const n of cas) {
     // Une fois le toit effacé (et le fondu fini), plus rien ne doit apparaître.
     const ouvert = vues.findIndex((v) => v.toit === 0);
     // La dernière image du fondu se peint en coulisse : on attend qu'elle soit montrée.
-    if (ouvert < 0) throw new Error(`le toit de ${maison.id} ne s'ouvre pas en trente secondes`);
+    if (ouvert < 0) {
+      const o = m.toits.get(maison.id);
+      const pieces = [`h:${maison.id}`, ...meubles.filter((q) => q.maisonId === maison.id).map((q) => `m:${q.id}`)].filter((id) => { const u = m.suivis.get(id); return !u || u.courante !== u.voulue; });
+      throw new Error(`le toit de ${maison.id} ne s'ouvre pas en trente secondes ; ouverture ${o?.t}, ${o?.manquent} choses manquent, ${pieces.length} sans fiche (${pieces.join(', ')}), sol troué ${m.solTroue}, ${m.chantier.enAttente} dessins en attente dont en cours ${[...m.chantier.enCours].map(([c, p]) => `${p.toFixed(1)} ${c.slice(0, 40)}`).join(' ; ')}, ${m.chantier.livrees} à ranger, un dessin prend ${Math.round(m.chantier.msMoyen)} ms`);
+    }
     const montre = vues.findIndex((v, i) => i >= ouvert && !v.enCours && v.t > vues[ouvert].t);
     const apres = vues.findIndex((v, i) => i >= montre && v.t > vues[montre].t + 100);
     const vagues = [];
@@ -143,7 +149,7 @@ for (const n of cas) {
   if (!r.touche) console.log('  toucher la maison ne l\'ouvre pas  ← FAUTE');
   console.log(`maison ${n + 1} (${r.total} meubles)${n === 3 ? ', après 8 s de calme' : n === 4 ? ', mémoire pleine' : ''} : le toit s'efface à ${(r.debutOuverture / 1000).toFixed(1)} s avec ${r.aLOuverture} meubles, ${(100 * r.manque).toFixed(1)} % de l'intérieur manque ; ensuite ${r.vagues.length} vague(s) ${r.vagues.map((v) => `${(v.fin / 1000).toFixed(1)} s`).join(', ')}${faute ? '  ← FAUTE' : ''}`);
   if (faute) console.log(`  toit effacé, mémoire ${r.memoire}, sans image : ${r.sansImage.join(', ') || 'rien'}`);
-  if (captures) r.suite.forEach((u, k) => writeFileSync(join(captures, `interieur-${n + 1}-${k}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
+  if (captures) r.suite.forEach((u, k) => writeFileSync(join(captures, `${faute ? `faute-${process.pid}` : 'interieur'}-${n + 1}-${k}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
 }
 await navigateur.close();
 await serveur.close();
