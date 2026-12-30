@@ -32,10 +32,7 @@
     },
     "Royaume · Outils": {
       "A": "Avant",
-      "B": "B · à faire",
-      "C": "C · cases",
-      "D": "D · ceinture",
-      "E": "E · liste"
+      "B": "Choisi"
     }
   },
   "ouverture": {
@@ -48,7 +45,8 @@
   },
   "prefere": {
     "Royaume · Réserves": "B",
-    "Royaume · Biens": "F"
+    "Royaume · Biens": "F",
+    "Royaume · Outils": "B"
   },
   "attente": [
     {
@@ -68,6 +66,14 @@
         "« À ranger » d’abord : les rangements pleins et les tas par terre, avec Poser et Ranger.",
         "Les ressources en petites cases : en toucher une dit où elle est.",
         "« Où et combien », replié : Rangements, et Quantités à garder."
+      ]
+    },
+    {
+      "menu": "Royaume, Biens, Outils",
+      "lignes": [
+        "La version B : « À faire » d’abord, les outils usés ou qui manquent, avec Réparer ou Tailler.",
+        "« En bon état » : les autres en petites cases, avec leur jauge.",
+        "« Pêche et collets », en bas, comme aujourd’hui."
       ]
     }
   ]

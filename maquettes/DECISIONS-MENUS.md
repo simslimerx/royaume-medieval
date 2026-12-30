@@ -69,9 +69,17 @@ Version « bulle », partout pareille : toucher **Mon rang**, **Gens**, **Biens*
 - **Disparaissent** : toutes les rangées d'onglets au-dessus de la barre.
 - **Nouveau en haut de chaque page** : son nom avec un chevron (« Réserves ⌄ ») ; le toucher ouvre la même bulle.
 
-## En discussion (ne rien appliquer)
+### Royaume, Biens, page « Outils » (30 décembre)
 
-- **Royaume, Biens, « Outils »** : quatre présentations montrées.
+Version « à faire ». Compacte comme « Aujourd'hui ». De haut en bas :
+
+1. **« À faire (2) »**, cadre rouge, le nombre d'outils entre parenthèses ; absente si tout va bien. Une ligne par outil qui manque ou dont il reste moins d'un cinquième : son dessin, son nom en gras, l'état en rouge, la jauge, un bouton rouge.
+   - Usé : « Marteau de bois » / « Presque fini » (au lieu de « Très usé : à réparer ») / bouton **Réparer** (nouveau sur cette page : le personnage va réparer cet outil ; aujourd'hui les gens le font d'eux-mêmes, et cela continue).
+   - Qui manque : « Faux » / « Il en manque : deux bûches et trois heures » / bouton **Tailler** (le « Tailler en bois » d'aujourd'hui ; grisé dans les mêmes cas, et « Il le taille » pendant l'ouvrage).
+2. **« En bon état »** (ou « Tous en bon état » quand il n'y a rien à faire) : les autres outils en petites cases, trois par rangée au téléphone, six sur grand écran : le dessin, le nom en gras, la matière dessous (« fer »), la jauge. Ces cases ne se touchent pas. Quand on a plusieurs outils de la même sorte, la case montre le meilleur.
+3. **« Pêche et collets »** : les deux lignes d'aujourd'hui. « Il la noue avant de partir, avec du bois et de l’osier. » devient « Se fait seule, avec bois et osier » ; **Voir** devient un bouton comme les autres.
+
+Les commandes en cours chez le forgeron (« … % fait »), que la maquette n'a pas pu montrer, gardent leur ligne, sous les outils.
 
 ## Demandé d'avance
 
