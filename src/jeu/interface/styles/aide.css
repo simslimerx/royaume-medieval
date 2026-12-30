@@ -1,0 +1,25 @@
+/* Les dessins des gestes : un morceau de vraie carte peint par le jeu, et des signes toujours pareils (`dessinsAide.ts`). */
+.dessin-aide { position: relative; width: 92px; aspect-ratio: 100 / 70; border-radius: 8px; overflow: hidden; background: #6ea83a; box-shadow: 0 0 0 1px #2a1a16; }
+.dessin-aide > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.dessin-aide canvas { filter: brightness(1.12) saturate(0.92); }
+:root[data-moment='nuit'] .dessin-aide { filter: brightness(0.78); }
+.main-d { fill: #fdf6e3; stroke: #2a1a16; stroke-width: 1.9; stroke-linejoin: round; }
+.onde-d { fill: rgb(255 246 222 / 0.25); stroke: #fff6de; stroke-width: 1.9; }
+.trait-d { fill: none; stroke: #fff6de; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.8px #2a1a16) drop-shadow(0 0 0.8px #2a1a16); }
+.pointille-d { stroke-dasharray: 0.1 6; stroke-width: 3.4; }
+.surface-d { fill: rgb(255 246 222 / 0.28); stroke: #fff6de; stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
+.coin-d { fill: #a5301f; stroke: #fff6de; stroke-width: 1.4; }
+.papier-d { fill: #f8eed3; stroke: #2a1a16; stroke-width: 1.4; }
+.fantome-d { opacity: 0.4; }
+.choix-d { fill: #963a26; }
+.bord-d { fill: none; stroke: #2a1a16; stroke-width: 1; }
+.ligne-d { fill: none; stroke: #8b6d50; stroke-width: 2.4; stroke-linecap: round; }
+.encre-d { stroke: #5b3d2f; }
+.claire-d { stroke: #fff6de; }
+.icone-d { fill: none; stroke: #2a1a16; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.claire-i { stroke: #fff6de; }
+.jauge-d { fill: none; stroke-width: 4; stroke-linecap: round; }
+.barre-d { fill: none; stroke: #a5301f; stroke-width: 3; stroke-linecap: round; }
+.pluie-d { fill: none; stroke: #dcebf2; stroke-width: 1.6; stroke-linecap: round; }
+.alerte-d { fill: #a5301f; stroke: #a5301f; stroke-width: 1.5; stroke-linejoin: round; }
+.nombre-d { font: 700 12px system-ui, sans-serif; text-anchor: middle; fill: #2a1a16; }

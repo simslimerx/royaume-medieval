@@ -5245,7 +5245,8 @@ async function apparence(vue) {
   await toucherAide(rangee('Voisins'));
   await toucherAide(rangee('Leur donner une terre'));
   await toucherAide(rangee('Une maison laissée'));
-  verifier((await aide.locator('.geste:visible .schema svg').count()) === 2 && (await aide.locator('.geste .schema').first().boundingBox()).width === 92, 'deux gestes ouverts, dessin de 92 pixels');
+  verifier((await aide.locator('.geste:visible .dessin-aide svg').count()) === 2 && (await aide.locator('.geste .dessin-aide').first().boundingBox()).width === 92, 'deux gestes ouverts, dessin de 92 pixels');
+  await page.waitForFunction(() => document.querySelectorAll('.geste .dessin-aide canvas').length === 2, null, { timeout: 15000 });
   await photo('aide');
   await aide.locator('input').fill('CLOTURE');
   await o.attendre(200);
