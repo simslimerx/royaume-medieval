@@ -4,11 +4,13 @@ Tenu à jour à chaque décision, menu par menu : ce qui change par rapport au j
 
 La maquette : `maquettes/menus.html` (un seul fichier, à ouvrir dans un navigateur). Sa version « A » est toujours le jeu tel qu'il était le 30 décembre, relevé écran par écran.
 
+**Ne rien appliquer au jeu pour l'instant.** Le créateur l'a demandé le 30 décembre : certaines sections sont finies, mais pas toutes. Tout sera remis ensemble, quand il le dira.
+
 ## Menus arrêtés
 
 ### Royaume, Biens, page « Chasse » (30 décembre)
 
-Version « cases ». Compacte comme « Aujourd'hui ». Autorisation finale donnée par le créateur : à appliquer.
+Version « cases ». Compacte comme « Aujourd'hui ». Présentation finale pour le créateur ; à appliquer seulement quand il dira que tout est fini.
 
 La maquette la montre avec le nom « Chasse » en haut et la bulle des boutons du bas : ces deux-là ne sont pas encore autorisés. En attendant, garder les onglets de Biens tels qu'ils sont ; seul le contenu de la page change.
 
@@ -24,7 +26,7 @@ La maquette la montre avec le nom « Chasse » en haut et la bulle des boutons d
 
 ### Royaume, Biens, page « Maisons » (30 décembre)
 
-Version « lignes » (D), avec la section « À faire » de la version B. Compacte comme « Aujourd'hui ». Autorisation finale donnée par le créateur : à appliquer.
+Version « lignes » (D), avec la section « À faire » de la version B. Compacte comme « Aujourd'hui ». Présentation finale pour le créateur ; à appliquer seulement quand il dira que tout est fini.
 
 Comme pour « Chasse », la maquette la montre avec son nom en haut et la bulle des boutons du bas, pas encore autorisés : garder les onglets de Biens tels qu'ils sont, seul le contenu de la page change.
 
