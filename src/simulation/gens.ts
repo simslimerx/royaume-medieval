@@ -237,8 +237,12 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   if (enHutte && froideur(m) < FROIDEUR_FEU && m.sim.personnes.some((q) => q.id !== p.id && q.statut !== 'libre')) return enHutte;
   const toits = m.etat.maisons.filter((h) => !prises.has(h.id) && estCouverte(m.etat, h) && aUnePorte(h) && !estInaccessible(m, `m:${h.id}`));
   const centre = (h: PlanMaison): { x: number; y: number } => centreDeGravite([contoursMonde(h)[Math.max(0, h.pieces.findIndex((q) => !estHalle(h, q.id)))]!]);
-  const toit = proche(toits, centre);
-  const salle = proche(creuseDe(m.etat).demeures.filter((d) => !estInaccessible(m, `m:${d.id}`)), (d) => d.centre);
+  // Par terre aussi, on dort près d'un feu garni plutôt que sous le toit le plus proche : l'étable est à deux pas, mais on y gèle.
+  const duFeu = <T extends { id: string }>(l: readonly T[]): readonly T[] => l.filter((x) => chaudes.has(x.id));
+  const salles = creuseDe(m.etat).demeures.filter((d) => !estInaccessible(m, `m:${d.id}`));
+  const auFeu = duFeu(toits).length + duFeu(salles).length > 0;
+  const toit = proche(auFeu ? duFeu(toits) : toits, centre);
+  const salle = proche(auFeu ? duFeu(salles) : salles, (d) => d.centre);
   if (salle && (!toit || Math.hypot(salle.centre.x - p.x, salle.centre.y - p.y) < Math.hypot(centre(toit).x - p.x, centre(toit).y - p.y))) return { genre: 'dormir', etape: 'aller', vers: salle.id, lieu: { ...salle.centre, portee: 1 } };
   return toit ? { genre: 'dormir', etape: 'aller', vers: toit.id, lieu: { ...centre(toit), portee: 1 } } : enHutte ?? { genre: 'dormir', etape: 'faire' };
 }
