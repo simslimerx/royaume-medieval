@@ -1076,3 +1076,56 @@ window.VARIANTES['Royaume · Ma famille'] = {
     p.append(...questionsP(A), s, maisonP(A)); A.c.replaceChildren(p);
   }); },
 };
+
+/** Ce que dit chaque rangée de la page « Rang » quand on l'ouvre, relevé dans le jeu. */
+const RANG_D = {"rang/avoir/maisons":["Tes maisons, tes demeures creusées, tes clôtures, tes ponts, tes sols, et tout ce que tu as posé dehors.","Une maison en chantier compte pour ce qui est déjà bâti. Une mine ou une carrière ne compte pas.","L’usure des toits t’ôte 61 pièces : répare, et tu les retrouves."],"rang/avoir/meubles":["6 meubles dans ton pays. Ceux que tu as rangés comptent aussi.","Un meuble plus beau vaut plus."],"rang/avoir/terres":["Ta terre du départ : 1 600 m².","Acheter une terre ne change pas ton avoir : ses pièces deviennent de la terre."],"rang/avoir/betes":["7 bêtes et 0 charrette.","Une bête fatiguée vaut moins : nourris-la et laisse-la se reposer."],"rang/avoir/reserves":["Outils, métaux, or et pierres : tout compte.","Matériaux : les trois quarts. Vivres qui se gardent : la moitié.","Le frais ne compte pas : il sera bientôt mangé.","Matériaux et vivres ne font jamais plus d’un cinquième de ton avoir."],"rang/avoir/pieces":["Les pièces de ta bourse, une par une."],"rang/ensuite/meuble":["Banc à coussins","Coffre à serrure","Maie à grain","Évier de grès","Buffet","Fourneau de brique"],"rang/ensuite/dehors":["Guirlande de lanternes","Dépôt de pierre"],"rang/ensuite/cloture":["Haie"],"rang/ensuite/nature":["Tulipes","Pommier"],"rang/ensuite/outil":["Outils de bronze"],"rang/ensuite/finition":["Finition « bois ciré, ferrures de laiton »"],"rang/ici/meuble":["Métier à tisser","Instrument de musique","Coutellerie d’acier","Plan de travail carrelé","Fauteuil","Rayonnage de cellier","Lit à colonnes"],"rang/ici/dehors":["Rucher de planches"],"rang/ici/sol":["Pavés de pierre"],"rang/ici/toit":["Toit de tuiles plates brunes"]};
+const COULEURS_R = { maisons: '#8f3423', meubles: '#c08a3c', terres: '#6f8f3a', betes: '#6b4a2c', reserves: '#4a6f8f', pieces: '#d9ae3e' };
+const enNombre = (t) => +t.replace(/\D/g, '') || 0;
+function lireRangM(jeu, o) {
+  const c = jeu.querySelector('.contenu'), n = c?.querySelector('.niveau-r'); if (!n) return null;
+  const T = o.D.ecrans[o.k].av ? o.D.avance : o.D, vers = (x) => T.cles['ecran/' + x] || o.D.cles['ecran/' + x];
+  const lot = (q) => [...c.querySelectorAll(`[data-cle^="rang/${q}/"]`)].map((b) => ({ cle: b.dataset.cle, id: b.dataset.cle.split('/')[2], l: b.dataset.l, i: b.querySelector('.icone'), nom: propre(b.querySelector('.texte-r')), n: propre(b.querySelector('b')) }));
+  const x = document.createElement('div'); x.innerHTML = o.D.ecrans[vers('Échelle')].html; const echelle = [...x.querySelectorAll('.echelle-r .ligne-r')].map((l) => ({ n: +propre(l.querySelector('.rond-r')), nom: propre(l.querySelector('p')), seuil: propre(l.querySelector('b')).replace(/ · toi/, ''), toi: l.classList.contains('toi-r') })).reverse();
+  const [avoir, suivant] = [...n.querySelectorAll('.bornes-r span')].map(propre), h2 = [...c.querySelectorAll('h2')].map(propre);
+  return { c, l: n.dataset.l, img: n.querySelector('img'), nom: propre(n.querySelector('p b')), groupe: propre(n.querySelector('p span')), niveau: propre(n.querySelector('.doux')), part: parseFloat(n.querySelector('.jauge-r i').style.width) || 0, avoir, suivant, encore: propre(n.querySelector('.encore-r')).replace(/\.$/, ''), avis: [...c.querySelectorAll('.avis-r')], triche: [...c.querySelectorAll('.note-r')].map(propre).find((t) => /^Triche/.test(t)), avoirs: lot('avoir'), ensuite: lot('ensuite'), ici: lot('ici'), titreE: h2.find((t) => /^Ensuite/.test(t)) || '', titreI: h2.find((t) => /^(Ce que ton niveau|Le bon moment)/.test(t)) || '', tard: [...c.querySelectorAll('.gris-r')], echelle, versE: vers('Échelle'), versM: vers('Logements') };
+}
+const avisR = (A) => { const l = A.avis.map((a) => { const t = propre(a.querySelector('b')), d = propre(a.querySelector('p span')), i = a.querySelector('.icone'), b = a.querySelector('button'), j = /dans (\d+ jours?), tu descends/.exec(d); if (b) { b.className = 'regler-m'; b.setAttribute('aria-label', propre(b)); b.textContent = /fête|repas/.test(propre(b)) ? 'Fêter' : propre(b).split(' ')[0]; } return ligneG(i, t, j ? `Tu descends d’un niveau dans ${j[1]}` : /fête/.test(d) ? 'Donne une fête à tes gens' : d.split('. ')[0].replace(/\.$/, ''), b || (/toits/.test(d) ? boutonM('Réparer', { va: A.versM }) : null), [a.dataset.l], true); }); return l.length ? [aFaire(l)] : []; };
+const manqueR = (A) => { const m = A.avis.map((a) => /Il te manque ([\d\s]+ pièces) pour rester (.+?)\./.exec(propre(a))).find(Boolean); return m ? `Il te manque ${m[1]} pour le rester` : ''; };
+/** La carte du niveau, en court. */
+const niveauR = (A) => { const x = faire('<section><div class="cadre-r niveau-m"><div class="ligne-r"><p><b></b><span class="doux"></span></p></div><span class="jauge-r"><i></i></span><p class="doux bas-m"></p></div></section>'), z = x.firstChild; z.querySelector('.ligne-r').prepend(A.img); z.querySelector('b').textContent = A.nom; z.querySelector('.doux').textContent = `${A.groupe}, ${A.niveau.toLowerCase()}`; z.querySelector('i').style.width = A.part + '%'; z.lastChild.textContent = manqueR(A) || A.encore; lier(z, A.l); return x; };
+const detailR = (e, cl) => { const t = RANG_D[e.cle] || [], x = faire('<div class="metier-m"></div>'); if (/avoir/.test(e.cle)) for (const s of t) { const p = document.createElement('p'); p.className = 'doux'; p.textContent = s; x.append(p); } else { const p = document.createElement('p'); p.textContent = t.join(', '); x.append(p); } return x; };
+const total = (l) => l.reduce((a, e) => a + enNombre(e.n), 0);
+/** Ce qui s'ouvre au prochain niveau, et ce que celui-ci a ouvert : une rangée chacun, les noms dedans. */
+const lotsR = (A) => { const s = faire('<section><h2>À poser</h2><div class="cadre-r plis-m"></div></section>'), z = s.lastChild; const un = (cle, titre, l, note) => { if (!l.length) return; const d = l.map((e) => { const x = ligneG(e.i, `${e.nom} : ${e.n}`, (RANG_D[e.cle] || []).join(', '), null, [e.l]); return x; }); if (note) d.push(faire(`<p class="doux petit-mot">${note}</p>`)); z.append(pli(cle, titre, String(total(l)), d, [])); }; un('r-ici', /^Le bon moment/.test(A.titreI) ? 'Le bon moment pour…' : `Ouvert par ton niveau`, A.ici); un('r-ensuite', A.titreE.replace(/^Ensuite, /, 'Ensuite : '), A.ensuite, 'Tu peux déjà les poser, si tu as de quoi payer.'); if (A.tard.length) z.append(pli('r-tard', 'Plus tard', String(A.tard.length), A.tard.map((t) => { const x = ligneG(null, propre(t), 'Pas encore dans le jeu', null, [t.dataset.l]); x.classList.add('pas-pret'); return x; }), [])); return s; };
+const finR = (A) => (A.triche ? [faire(`<p class="doux note-r">${A.triche}</p>`)] : []);
+const pageR = () => faire('<div class="essentiel-m gens-m metiers-m rang-page"></div>');
+/** L'avoir, en cases. */
+const avoirR = (A) => { const s = faire('<section><h2></h2><div class="grille-m"></div></section>'); s.firstChild.textContent = `Ton avoir : ${A.avoir}`;
+    A.avoirs.forEach((e, i) => { const b = faire(`<button type="button" class="res-m avoir-m" data-pli="av-${i}" data-seul aria-expanded="false"><span><b></b><em></em></span></button>`), z = faire(`<div class="dedans-m cadre-r" id="pli-av-${i}" hidden></div>`); b.prepend(e.i); b.querySelector('b').textContent = e.n; b.querySelector('em').textContent = e.nom.replace('Maisons et ouvrages', 'Maisons').replace('Bêtes et charrettes', 'Bêtes').replace('Réserves et outils', 'Réserves'); lier(b, e.l); z.append(detailR(e)); s.lastChild.append(b, z); }); return s; };
+/** L'escalier des niveaux ; le toucher ouvre l'échelle. */
+const escalierR = (A) => { const la = A.echelle.findIndex((x) => x.toi), vus = A.echelle.slice(Math.max(0, la - 2), la + 3);
+    const s = faire('<section><button type="button" class="cadre-r marches-m"><span class="tete-m"><b></b><em></em></span><span class="esc-m"></span><span class="doux bas-m"></span></button></section>'), m = s.firstChild; m.dataset.va = A.versE; m.setAttribute('aria-label', `${A.nom}, ${A.niveau}. Voir l’échelle`); m.querySelector('.tete-m').prepend(A.img); m.querySelector('b').textContent = A.nom; m.querySelector('em').textContent = `${A.groupe}, ${A.niveau.toLowerCase()}`; lier(m, A.l);
+    vus.forEach((x, i) => { const e = faire(`<span class="${x.toi ? 'toi-m' : x.n > A.echelle[la].n ? 'apres-m' : ''}"><small></small><i style="height:${18 + i * 11}px"></i><small class="nom-e"></small></span>`); e.firstChild.textContent = x.n; e.lastChild.textContent = x.nom.replace('Franc-tenancier', 'Tenancier').replace('Maître artisan', 'Maître'); m.querySelector('.esc-m').append(e); }); m.querySelector('.bas-m').textContent = manqueR(A) || A.encore; return s; };
+window.VARIANTES['Royaume · Rang'] = {
+  /** Ta fortune en cases ; en toucher une dit ce qui compte. */
+  B(jeu, o) {
+    const A = lireRangM(jeu, o); if (!A) return; const p = pageR(), s = avoirR(A);
+    p.append(...avisR(A), niveauR(A), s, lotsR(A), ...finR(A)); A.c.replaceChildren(p);
+  },
+  /** L'escalier : d'où tu viens, où tu es, où tu vas ; et ta fortune en une seule barre. */
+  C(jeu, o) {
+    const A = lireRangM(jeu, o); if (!A) return; const p = pageR(), s = escalierR(A);
+    const f = faire('<section><h2></h2><div class="cadre-r plis-m"><div class="fortune-m"></div></div></section>'), t = total(A.avoirs) || 1; f.firstChild.textContent = `Ton avoir : ${A.avoir}`;
+    for (const e of A.avoirs) { const i = document.createElement('i'); i.style.cssText = `flex:${Math.max(.02, enNombre(e.n) / t)};background:${COULEURS_R[e.id]}`; f.querySelector('.fortune-m').append(i); }
+    A.avoirs.forEach((e, i) => { const [b, z] = pli('av-' + i, e.nom, e.n, [detailR(e)], [e.l]).children; b.dataset.seul = ''; const pt = faire('<i class="pastille-c"></i>'); pt.style.background = COULEURS_R[e.id]; b.prepend(pt); f.lastChild.append(b, z); });
+    p.append(...avisR(A), s, f, lotsR(A), ...finR(A)); A.c.replaceChildren(p);
+  },
+  /** L'escalier de C, et les cases de B. */
+  E(jeu, o) { const A = lireRangM(jeu, o); if (!A) return; const p = pageR(); p.append(...avisR(A), escalierR(A), avoirR(A), lotsR(A), ...finR(A)); A.c.replaceChildren(p); },
+  /** La même page qu'aujourd'hui, serrée. */
+  D(jeu, o) {
+    const A = lireRangM(jeu, o); if (!A) return; const p = pageR(), f = sectionM(`Ton avoir : ${A.avoir}`, []); f.lastChild.classList.add('plis-m');
+    A.avoirs.forEach((e, i) => { const [b, z] = pli('av-' + i, e.nom, e.n, [detailR(e)], [e.l]).children; b.dataset.seul = ''; b.prepend(e.i); f.lastChild.append(b, z); });
+    p.append(...avisR(A), niveauR(A), f, lotsR(A), ...finR(A)); A.c.replaceChildren(p);
+  },
+};

@@ -97,6 +97,7 @@ function reperer() {
     for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
     const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
   }
+  if (c && D.ecrans[ici].menu.endsWith('· Rang')) { for (const [q, n] of [['.niveau-r', 'niveau'], ['.avis-r', 'avis'], ['.depliant-r', 'rang'], ['.gris-r', 'tard']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
   if (c && D.ecrans[ici].menu.endsWith('Ma famille')) {
     for (const [q, n] of [['.question-r', 'question'], ['.tete-r', 'tete'], ['section .ligne-r', 'maison-f']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     const m = $('[data-cle="nom/maison"]', c)?.closest('.nommer-r'); if (m) m.dataset.l = 'nom-maison'; const q = $$('section', c).find((s) => net(s).startsWith('Qui te plaît')); if (q) q.dataset.l = 'plait'; return;

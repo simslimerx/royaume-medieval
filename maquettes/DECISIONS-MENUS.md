@@ -235,7 +235,7 @@ Partie qui commence : l'arbre ne montre que Toi, et « À faire » est absente. 
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Royaume, Mon rang, « Rang »** : quatre présentations montrées.
 
 ## Demandé d'avance
 

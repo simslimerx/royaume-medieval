@@ -161,12 +161,19 @@
     "Royaume · Ma famille": {
       "A": "Avant",
       "C": "Choisi"
+    },
+    "Royaume · Rang": {
+      "A": "Avant",
+      "B": "B · cases",
+      "C": "C · escalier",
+      "D": "D · lignes",
+      "E": "E · les deux"
     }
   },
   "ouverture": {
-    "ou": "av_mienne",
-    "menu": "Royaume · Ma famille",
-    "droite": "C"
+    "ou": "av_rang",
+    "menu": "Royaume · Rang",
+    "droite": "E"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
