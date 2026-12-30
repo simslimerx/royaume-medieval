@@ -2914,7 +2914,8 @@ async function recolte(vue) {
   verifier((await t.etat()).horloge.heure !== h0, 'le temps continue quand la page est ouverte');
   await photo('royaume');
   await versPage({ page, ordi, attendre }, 'Gens', 'Mes gens');
-  verifier((await page.locator('.royaume .jauges-r').count()) === 1, 'ses jauges et sa santé');
+  await page.locator('[data-cle="gens-fiche/joueur"]').click();
+  verifier((await page.locator('.royaume .jauges-r').count()) === 1, 'ses jauges et sa santé, dans sa fiche');
   await photo('royaume-gens');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
@@ -4301,6 +4302,8 @@ async function gens(vue) {
   await t.bouton('Royaume', '.outils');
   await versPage(o, 'Gens', 'Mes gens');
   await photo('onglet');
+  await page.locator(`[data-cle="gens-fiche/${qui.id}"]`).click();
+  await photo('sa-fiche');
   await page.locator(`[data-cle="travaux/${qui.id}"]`).click();
   await page.locator('[data-cle="plus/bois"]').click();
   await page.locator('[data-cle="zone/0"]').click();
@@ -4366,7 +4369,9 @@ async function gens(vue) {
   await tenir(qui.id);
   await t.cran('Le renvoyer');
   verifier(/Renvoyer .* \?/.test(await page.locator('.royaume').innerText()), 'on demande avant de renvoyer');
-  await page.locator('[data-cle="garder"]').click();
+  verifier((await lire((x) => window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === x).statut, qui.id)) === 'solde', 'tant qu’on n’a pas dit oui, il reste');
+  await page.locator(`[data-cle="renvoyer/${qui.id}"]`).click();
+  verifier(!(await page.locator('[data-cle="partir"]').count()), 'toucher encore « Renvoyer » referme la question');
   await page.locator('.royaume .retour').click();
   const garde = await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.avis.length, window.jeu.session.partie.etat.simulation.personnes.length]));
   await o.recharger();
