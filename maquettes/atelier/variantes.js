@@ -521,3 +521,81 @@ window.VARIANTES['Royaume · Outils'] = {
     const s = sectionM('', [...outils.map((x) => ligneOutil(x, x.mal)), ...lignesPeche(autres)]); s.firstChild.remove(); page.append(s); c.replaceChildren(page);
   },
 };
+
+// ───────── Bêtes
+const TETES = {
+  vache: 'M7 8C5 8 3 7 3 5M17 8c2 0 4-1 4-3M7 8c0-2 2-3 5-3s5 1 5 3v5c0 4-2 7-5 7s-5-3-5-7zM9.500 10.500v.5M14.500 10.500v.5M8.500 15h7M10.500 17.500v0M13.500 17.500v0',
+  mouton: 'M12 4.500c-1.800 0-3 .8-3.500 2C6 6.500 4.800 8.500 6 10.500c-1.200 2 0 4 2 4 .2 3 1.800 5.500 4 5.500s3.800-2.500 4-5.500c2 0 3.200-2 2-4 1.200-2 0-4-2.500-4-.5-1.200-1.700-2-3.500-2zM10 12v.5M14 12v.5M11 16h2',
+  cochon: 'M6 4.500l3.500 2h5l3.500-2V10c1 5-2 10-6 10S5 15 6 10zM9 10.500v.5M15 10.500v.5M9 15a3 2.200 0 0 1 6 0 3 2.200 0 0 1-6 0zM11 15v0M13 15v0',
+  chevre: 'M9 8C6 7 5 5 6 2.500M15 8c3-1 4-3 3-5.500M9 8l-4 2M15 8l4 2M9 8h6l-1 8-2 5-2-5zM10.500 11v.5M13.500 11v.5',
+  poule: BIENS[2][2],
+  oie: 'M6 8a2.500 2.500 0 1 1 5 0c0 3-2 4-2 7 0 3 2 4 5 4 4 0 6-2 7-6-3 1-6 0-8-1M6 8l-3 1 3 .8M8.500 7.500v0M12.500 19v2M15.500 19v2',
+  cheval: 'M8 21c0-5 1-7 1-10L7 7l5-4 1 2c4 1 6 5 6 10v6M9 11l-4 4 2 3 4-2M11.500 8v0',
+  ane: 'M8 21c0-5 1-6 1-9L7 8.500 7.500 2 10 6l2.500-4 .5 4.500c4 1 6 4 6 8.500v6M9 12l-4 4 2 3 4-2M11.500 9v0',
+  sabot: 'M7 20c-3-4-4-15 1-16.500 2-.5 3 .5 4 .5s2-1 4-.5c5 1.500 4 12.500 1 16.500h-3c2-5 2-10-2-10s-4 5-2 10z',
+};
+const VOLAILLE = /poule|oie/;
+/** Lit la page « Bêtes » : chaque sorte, sa santé, et ce qui manque à tout un enclos. */
+function lireBetes(jeu, o) {
+  const c = jeu.querySelector('.contenu'), ls = [...c.querySelectorAll('.cadre-r .ligne-r')];
+  if (!ls.length) return null;
+  const betes = ls.map((l) => {
+    const nom = propre(l.querySelector('b')), m = /^(\d+) (.+)$/.exec(nom), sorte = m ? m[2].replace(/s$/, '').replace('è', 'e') : { Basile: 'ane', Bayard: 'cheval' }[nom] || 'sabot';
+    const dit = propre(l.querySelector('p span')), refus = !!l.querySelector('.manque-r'), i = l.querySelector('.jauge-r i'), part = i ? parseFloat(i.style.width) : 100, cle = l.querySelector('.voir')?.dataset.cle || '';
+    const malade = /^Malade/.test(dit), faim = /faim/.test(dit) || (!refus && part < 30), place = /^(\d+) sans place (au poulailler|à l’étable)/.exec(dit);
+    return { l, id: l.dataset.l, nom, n: m ? +m[1] : 1, quoi: m ? m[2] : nom, seul: !m, sorte, part, malade, faim, mal: malade || faim, place, enclos: /enclos-\d+/.exec(cle)?.[0] || '', phrase: malade ? 'Malades' : faim ? (m ? 'Ont faim' : 'A faim') : place ? 'En forme' : m ? 'En forme' : dit.replace(/\.$/, ''), va: o.D.depart.accueil };
+  });
+  const elle = (x) => /vache|poule|oie|chevre/.test(x.sorte);
+  // Un poulailler trop petit se dit une fois, pas une fois par sorte d'oiseau.
+  const places = []; for (const b of betes) if (b.place && !places.some((p) => p.enclos === b.enclos)) places.push({ enclos: b.enclos, n: +b.place[1], poulailler: /poulailler/.test(b.place[2]), ids: betes.filter((x) => x.place && x.enclos === b.enclos).map((x) => x.id) });
+  // Une étable trop petite aussi vaut pour tout l'enclos, même si une bête malade cache la phrase.
+  const soucis = [];
+  for (const b of betes) if (b.mal) soucis.push({ sorte: b.sorte, titre: b.malade ? `${b.nom} malade${b.n > 1 ? 's' : ''}` : `${b.nom} ${b.n > 1 ? 'ont' : 'a'} faim`, suite: b.malade ? (elle(b) ? 'Elles ne donnent plus rien' : 'Ils ne donnent plus rien') : b.seul ? 'Donne-lui à manger' : 'Donne-leur à manger', bouton: b.malade ? 'Soigner' : 'Nourrir', dit: 'Il y va.', ids: [b.id], enclos: b.enclos });
+  for (const p of places) soucis.push({ sorte: p.poulailler ? 'poule' : 'sabot', titre: p.poulailler ? `${p.n} volailles dorment dehors` : `${p.n} bêtes sans étable`, suite: p.poulailler ? 'Il faut un poulailler' : 'Il en faut une avant l’hiver', bouton: 'Bâtir', va: p.poulailler ? o.D.depart.jardin : o.D.depart.batir, dit: p.poulailler ? 'Le poulailler est dans Champs.' : 'Une étable : une pièce couverte dont la porte donne dans l’enclos.', ids: p.ids, enclos: p.enclos });
+  return { c, betes, soucis };
+}
+const jaugeB = (x) => `<span class="jauge-r ${x.part < 30 ? 'mal' : x.part < 50 ? 'gene' : ''}"><i style="width:${Math.max(3, x.part)}%"></i></span>`;
+const boutonB = (s) => { const b = faire('<button type="button" class="regler-m"></button>'); b.textContent = s.bouton; if (s.va) { b.dataset.va = s.va; b.dataset.dit = s.dit; } else b.dataset.rester = s.dit; return b; };
+const ligneSouci = (s) => { const l = faire(`<div class="ligne-r attention">${trace(TETES[s.sorte] || TETES.sabot)}<p><b></b><span class="doux"></span></p></div>`); l.querySelector('b').textContent = s.titre; l.querySelector('.doux').textContent = s.suite; l.append(boutonB(s)); lier(l, ...s.ids); return l; };
+const voirB = (x) => { const v = x.l.querySelector('.voir'); v?.classList.add('regler-m', 'discret'); return v || ''; };
+const ligneBete = (x, bouton) => { const l = faire(`<div class="ligne-r${x.mal ? ' attention' : ''}">${trace(TETES[x.sorte] || TETES.sabot)}<div class="texte-r"><p><b></b><span class="doux"></span></p>${jaugeB(x)}</div></div>`); l.querySelector('b').textContent = x.nom; l.querySelector('.doux').textContent = x.phrase; lier(l, x.id); l.append(bouton || voirB(x)); return l; };
+window.VARIANTES['Royaume · Bêtes'] = {
+  /** Ce qu'il faut faire d'abord, une ligne par souci ; puis toutes les bêtes en petites cases. */
+  B(jeu, o) {
+    const A = lireBetes(jeu, o); if (!A) return;
+    const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>');
+    if (soucis.length) page.append(sectionM(`À faire (${soucis.length})`, soucis.map(ligneSouci), true));
+    const s = faire('<section><h2></h2><div class="grille-m"></div></section>'); s.firstChild.textContent = soucis.length ? 'Tes bêtes' : 'Tes bêtes vont bien';
+    for (const x of betes) { const b = faire(`<button type="button" class="res-m${x.mal ? ' mal' : ''}">${trace(TETES[x.sorte] || TETES.sabot)}<span><b></b><em></em>${jaugeB(x)}</span></button>`); b.querySelector('b').textContent = x.seul ? x.nom : x.n; b.querySelector('em').textContent = x.seul ? { ane: 'âne', cheval: 'cheval' }[x.sorte] || '' : x.quoi; b.dataset.va = x.va; b.setAttribute('aria-label', `${x.nom}. ${x.phrase}. Voir sur la carte`); lier(b, x.id); s.lastChild.append(b); }
+    page.append(s); c.replaceChildren(page);
+  },
+  /** De grandes cases, une par sorte ; en toucher une ouvre son détail. */
+  C(jeu, o) {
+    const A = lireBetes(jeu, o); if (!A) return;
+    const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>'), g = faire('<div class="etabli-m"></div>');
+    betes.forEach((x, i) => {
+      const siens = soucis.filter((s) => s.ids.includes(x.id));
+      const b = faire(`<button type="button" class="case-outil${siens.length ? ' mal' : ''}" data-pli="b-${i}" data-seul aria-expanded="false">${trace(TETES[x.sorte] || TETES.sabot)}<b></b><em></em>${jaugeB(x)}</button>`);
+      b.querySelector('b').textContent = x.nom; b.querySelector('em').textContent = x.mal ? x.phrase : x.place ? 'Sans abri' : x.seul ? 'Va bien' : x.phrase; lier(b, x.id);
+      const p = faire(`<div class="dedans-m cadre-r" id="pli-b-${i}" hidden></div>`); p.append(...siens.map(ligneSouci), ligneBete(x)); g.append(b, p);
+    });
+    page.append(g); c.replaceChildren(page);
+  },
+  /** Par lieu : chaque enclos avec ses bêtes, et ses soucis dits une seule fois. */
+  D(jeu, o) {
+    const A = lireBetes(jeu, o); if (!A) return;
+    const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>');
+    for (const e of [...new Set(betes.map((b) => b.enclos))]) {
+      const l = betes.filter((b) => b.enclos === e), s = soucis.filter((x) => x.enclos === e && x.bouton === 'Bâtir'), n = l.reduce((a, b) => a + b.n, 0);
+      page.append(sectionM(!e ? 'Au piquet' : `${VOLAILLE.test(l[0].sorte) ? 'Basse-cour' : 'Enclos'} : ${n} bêtes`, [...s.map(ligneSouci), ...l.map((x) => { const q = soucis.find((y) => y.ids[0] === x.id && y.bouton !== 'Bâtir'); return ligneBete(x, q && boutonB(q)); })], s.length || l.some((x) => x.mal)));
+    }
+    c.replaceChildren(page);
+  },
+  /** La liste d'aujourd'hui, serrée, ce qui va mal en premier. */
+  E(jeu, o) {
+    const A = lireBetes(jeu, o); if (!A) return;
+    const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>');
+    const s = sectionM('', [...betes].sort((a, b) => b.mal - a.mal || !!b.place - !!a.place).map((x) => { const q = soucis.find((y) => y.ids.includes(x.id)), l = ligneBete(x, q && boutonB(q)); if (q && !x.mal) { l.classList.add('attention'); l.querySelector('.doux').textContent = q.bouton === 'Bâtir' && VOLAILLE.test(x.sorte) ? 'Dorment dehors' : 'Sans étable'; } return l; }));
+    s.firstChild.remove(); page.append(s); c.replaceChildren(page);
+  },
+};

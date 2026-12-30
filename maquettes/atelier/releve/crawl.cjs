@@ -11,7 +11,7 @@ const RAC={
  jardin:[[C,J],4],j_bucher:[[C,J,[11,3]],3],j_cloture:[[C,J,[20,15]],3],
  royaume:[[R],4],
  poules:[[A,h(13.4,16.8)],3],pommier:[[A,h(22,2.4)],2],
- av_auj:[[R],2],av_outils:[[R,'.onglets button|Biens','.ecrans-r button|Outils'],0],av_rang:[[R,'.onglets button|Mon rang'],2],av_gens:[[R,'.onglets button|Gens'],2],av_mienne:[[R,'.onglets button|Gens','.ecrans-r button|Ma famille'],3],av_chronique:[[R,'.onglets button|Mon rang','.ecrans-r button|Chronique'],2],
+ av_auj:[[R],2],av_betes:[[R,'.onglets button|Biens','.ecrans-r button|Bêtes'],0],av_outils:[[R,'.onglets button|Biens','.ecrans-r button|Outils'],0],av_rang:[[R,'.onglets button|Mon rang'],2],av_gens:[[R,'.onglets button|Gens'],2],av_mienne:[[R,'.onglets button|Gens','.ecrans-r button|Ma famille'],3],av_chronique:[[R,'.onglets button|Mon rang','.ecrans-r button|Chronique'],2],
  av_reserves:[[R,'.onglets button|Biens'],2],av_chasse:[[R,'.onglets button|Biens','.ecrans-r button|Chasse'],2],av_maisons:[[R,'.onglets button|Biens','.ecrans-r button|Maisons'],2],av_prets:[[R,'.onglets button|Argent','.ecrans-r button|Prêts'],3],
  ch_maison:[[A,h(5.5,23)],3],ch_puits:[[A,h(14,23)],3],ch_construire:[[C,[5.5,23]],2],ch_file:[['.vie'],1],
 };

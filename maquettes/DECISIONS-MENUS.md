@@ -81,6 +81,10 @@ Version « à faire ». Compacte comme « Aujourd'hui ». De haut en bas :
 
 Les commandes en cours chez le forgeron (« … % fait »), que la maquette n'a pas pu montrer, gardent leur ligne, sous les outils.
 
+## En discussion (ne rien appliquer)
+
+- **Royaume, Biens, « Bêtes »** : quatre présentations montrées.
+
 ## Demandé d'avance
 
 - **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)

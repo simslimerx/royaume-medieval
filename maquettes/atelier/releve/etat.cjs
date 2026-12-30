@@ -1,5 +1,5 @@
 // Construit une partie d'exemple riche dans la page (serveur de dév)
-exports.installer=(p)=>p.evaluate(async([avecChantier,avance])=>{window.avecChantier=avecChantier;window.avance=avance;
+exports.installer=(p)=>p.evaluate(async([avecChantier,avance,betes])=>{window.betes=betes;window.avecChantier=avecChantier;window.avance=avance;
  const V=await import('/src/jeu/banc/village.ts'),F=await import('/src/jeu/banc/ferme.ts'),D=await import('/src/jeu/banc/domaine.ts'),E=await import('/src/jeu/banc/entrepots.ts'),M=await import('/src/modele/index.ts'),S=await import('/src/simulation/index.ts');
  const journal=[];const ok=(r,n)=>{if(!r.ok){journal.push(n+': '+r.raison);return null}return r.etat};
  const t0=performance.now();
@@ -39,6 +39,13 @@ exports.installer=(p)=>p.evaluate(async([avecChantier,avance])=>{window.avecChan
   // Des outils qui ont servi : un usé, un presque fini, un qui manque, une pioche de fer en plus de celle de bois
   const O=(id,outil,qualite,usure,reparations=0)=>({id:'outil-9'+id,outil,qualite,usure,reparations});
   e=F.avecSim(e,{outils:{...e.simulation.outils,liste:[O(1,'hache','fer',64),O(2,'marteau','bois',86,1),O(3,'pelle','bois',38),O(5,'pioche','fer',20),O(6,'pioche','bois',55)]}});
+  // TROUPEAUX : un enclos de bétail et un de poules, avec quelques soucis
+  if(window.betes){try{const enc=(x0,y0,x1,y1)=>{let q=ok(M.creerTraceObjet(e,{type:'cloture_piquets',points:[p(x0,y0),p(x1,y0),p(x1,y1),p(x0,y1),p(x0,y0)]}),'cl');q=ok(M.poserPortail(q,{traceId:q.traces.at(-1).id,ou:p((x0+x1)/2,y0)}),'po');q=F.batiTout(q);e=ok(S.creerEnclos(q,p((x0+x1)/2,(y0+y1)/2)),'en')||q;return F.el(e).enclos.length-1};
+   const a=enc(12,14,34,30),b=enc(1,14,9,21);
+   e=F.regler(e,{troupes:[F.troupe('vache',2,{malade:1,petits:[]}),F.troupe('mouton',5,{males:1}),F.troupe('cochon',2,{faim:.8,etat:.5})],attente:{lait:3.4}},a);
+   e=F.regler(e,{troupes:[F.troupe('poule',8),F.troupe('oie',2)],attente:{oeufs:5.2}},b);
+   const at=e.simulation.attelage;if(at&&at.betes[0])e=F.avecSim(e,{attelage:{...at,betes:[...at.betes,{...at.betes[0],id:'bete-99',espece:'cheval',nom:'Bayard',faim:.75,x:at.betes[0].x+2}]}});
+  }catch(x){journal.push('betes '+x)}}
   e={...e,horloge:{...e.horloge,vitesse:0}};journal.push('AVANCE '+JSON.stringify(e.simulation.prets).slice(0,300));
  }
  window.depart=e;window.o=d.o;window.S=S;window.M=M;
@@ -46,4 +53,4 @@ exports.installer=(p)=>p.evaluate(async([avecChantier,avance])=>{window.avecChan
  s.camera.arreter?.();Object.assign(s.camera.vue,{cx:d.o.x+10,cy:d.o.y+8.5,echelle:16});s.version++;
  await new Promise(r=>setTimeout(r,2500));journal.push(JSON.stringify(e.simulation.elevage).slice(0,900));journal.push(JSON.stringify(D.familles(e).map(f=>f.terre)).slice(0,500));
  return {journal,ms:Math.round(performance.now()-t0),j:e.simulation.personnes.map(x=>[x.id,x.nom,x.statut]),ext:e.exterieurs.map(x=>x.type),champs:Object.keys(e.simulation)}
-},[!!process.env.CHANTIER,!!process.env.AVANCE]);
+},[!!process.env.CHANTIER,!!process.env.AVANCE,!!process.env.BETES]);
