@@ -38,6 +38,8 @@ const SOURCES = new Set<IdRessource>([
   ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE].map(([r]) => r),
   // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti (`aFiler`, `champs.ts`).
   'lin',
+  // Chapitre 6 : les rangs de vigne (`treilles.ts`).
+  'raisin',
   // Le marbre poli se fait aussi au banc de polisseur, mais reste sur la charrette : tous les pays n'ont pas de calcaire (décision du créateur).
   // Un filon de marbre, dans un massif de calcaire, sort en blocs (`gisementEn`).
   'marbre',
