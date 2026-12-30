@@ -14,7 +14,7 @@ import { CUISINIER } from './donnees/cuisine';
 import { ID_JOUEUR } from './donnees/depart';
 import type { IdAtelier } from './donnees/fours';
 import { MAITRE } from './donnees/legendes';
-import { AIDES, CARRIERE, CHANTIERS_DE, EFFETS, PRESENCE, RECONNUS } from './donnees/metiers';
+import { AIDES, CARRIERE, CHANTIERS_DE, EFFETS, OUVRAGES, PRESENCE, RECONNUS } from './donnees/metiers';
 import { QUALITES, USURE_PIOCHE } from './donnees/outils';
 import { TOITS_USES } from './donnees/usure';
 import { BABILLARD } from './donnees/vocations';
@@ -398,8 +398,9 @@ export interface VueMetier {
   nom: string;
   /** Pièces par jour, à titre de repère. */
   salaire: number;
-  /** « Il couvre et répare les toits plus vite… » Absent : un métier d'avant. */
+  /** « Il couvre et répare les toits plus vite… » Absent : un métier grisé. */
   dit?: string;
+  /** Le même en chiffres. Absent : un métier d'avant. */
   chiffre?: string;
   /** Son ouvrage n'existe pas encore : à montrer en gris, sans réponse au doigt. `raison` : « attend la chasse ». */
   grise: boolean;
@@ -421,12 +422,13 @@ export function vueMetiers(etat: EtatJeu): VueMetiers | null {
   const utiles = new Set(metiersUtiles(m));
   const metiers = (Object.keys(METIERS) as IdMetier[]).map((id): VueMetier => {
     const [aide, raison] = [AIDES[id], attente(id)];
+    const fait = aide?.dit ?? OUVRAGES[id];
     const la = siens(m).filter((p) => p.metiers[id] !== undefined);
     // Le nom va avec ceux qui le savent, s'ils sont tous hommes, ou toutes femmes ; sinon, le nom courant.
     const femme = (p: Personne): boolean => p.id !== ID_JOUEUR && estFemme(p);
     const accorde = la.length && la.every((p) => femme(p) === femme(la[0]!)) ? la[0] : undefined;
     return {
-      id, nom: accorde ? metierPour(id, accorde) : nomDe(id), salaire: METIERS[id].salaire, ...(aide && { dit: `${(accorde ? femme(accorde) : id === 'fileuse') ? 'Elle' : 'Il'} ${aide.dit}.`, chiffre: aide.chiffre }), grise: raison !== undefined, ...(raison !== undefined && { raison }), utile: utiles.has(id),
+      id, nom: accorde ? metierPour(id, accorde) : nomDe(id), salaire: METIERS[id].salaire, ...(fait !== undefined && { dit: `${(accorde ? femme(accorde) : id === 'fileuse') ? 'Elle' : 'Il'} ${fait}.` }), ...(aide && { chiffre: aide.chiffre }), grise: raison !== undefined, ...(raison !== undefined && { raison }), utile: utiles.has(id),
       gens: la.map((p) => ({ id: p.id, nom: p.nom, maitrise: maitrise(p.metiers[id]!), femme: femme(p) })),
     };
   });

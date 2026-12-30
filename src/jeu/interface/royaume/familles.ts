@@ -1,6 +1,6 @@
 import { h } from '../dom';
 import { icone } from '../icones';
-import { type VueFamille, type VueFamilles, type VueLaissee, appelerFamille, donnerVivres, gens, lireFamilles, maisonsVides, offrirCadeau, racheterMaison, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
+import { type VueFamille, type VueFamilles, type VueLaissee, appelerFamille, donnerVivres, gens, lireFamilles, maisonsVides, offrirCadeau, racheterMaison, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
 import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
@@ -48,12 +48,13 @@ export function creerFamilles(o: Outils): Rubrique {
     const { don } = f.compte!;
     return std.bouton({ texte: 'Donner', cle: `${ou}/donner/${f.id}`, clair, dit: don.possible ? `Donner ${pluriel(don.jours, 'jour')} de vivres aux ${f.nom} : ${don.quoi}` : `Rien à donner aux ${f.nom}`, inactif: !don.possible, faire: () => void o.agir((e) => donnerVivres(e, f.id)) });
   };
+  const refuser = (f: VueFamille, ou: string): HTMLElement => std.bouton({ texte: 'Refuser', cle: `${ou}/refuser-aide/${f.id}`, dit: `Refuser d’aider les ${f.nom}`, clair: true, faire: () => void o.agir((e) => refuserAide(e, f.id)) });
   function aFaire(v: VueFamilles): HTMLElement[] {
     return chezToi(v).flatMap((f) => {
       const s = souciDe(f);
       if (!s || s.renvoi) return [];
-      const geste = !o.peutAgir || s.quoi === 'autre' ? std.voir(`a-faire/voir/${f.id}`, `les ${f.nom}`, f.ou) : s.quoi === 'toit' ? aider(f, 'a-faire') : donner(f, 'a-faire');
-      return [std.ligne({ dessin: portrait('a-faire', f), titre: s.titre, sous: s.cause, mal: true, ...(s.quoi === 'faim' && !f.compte!.don.possible && { note: 'Tu n’as rien à leur donner' }), boutons: [geste] })];
+      const gestes = !o.peutAgir || s.quoi === 'autre' ? [std.voir(`a-faire/voir/${f.id}`, `les ${f.nom}`, f.ou)] : s.quoi === 'toit' ? [aider(f, 'a-faire')] : [refuser(f, 'a-faire'), donner(f, 'a-faire')];
+      return [std.ligne({ dessin: portrait('a-faire', f), titre: s.titre, sous: s.cause, mal: true, ...(s.quoi === 'faim' && !f.compte!.don.possible && { note: 'Tu n’as rien à leur donner' }), boutons: gestes })];
     });
   }
 
@@ -91,7 +92,7 @@ export function creerFamilles(o: Outils): Rubrique {
         ['Famille', f.membres.map((m) => m.nom).join(', ')],
       ]),
       qui.gestes(
-        c?.toitFuit && o.peutAgir ? aider(f, 'fiche') : null, c && (c.demande || c.vivres < 8) && o.peutAgir ? donner(f, 'fiche', !c.demande) : null,
+        c?.toitFuit && o.peutAgir ? aider(f, 'fiche') : null, c && (c.demande || c.vivres < 8) && o.peutAgir ? donner(f, 'fiche', !c.demande) : null, c?.demande && o.peutAgir ? refuser(f, 'fiche') : null,
         c && o.peutAgir ? std.bouton({ texte: 'Offrir', cle: `offrir/${f.id}`, dit: c.cadeau.refus ? `Offrir : ${c.cadeau.refus}` : `Offrir aux ${f.nom} : ${c.cadeau.quoi}`, clair: true, inactif: !!c.cadeau.refus, faire: () => void o.agir((e) => offrirCadeau(e, f.id)) }) : null,
         c?.renvoyable && o.peutAgir ? std.bouton({ texte: 'Renvoyer', cle, dit: `Renvoyer les ${f.nom}`, clair: true, ouvert, faire: bascule }) : null,
         std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou)),
