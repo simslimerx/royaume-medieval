@@ -44,16 +44,17 @@ export class Placement {
     if (this.ou) this.viser(this.ou);
   }
   /** Le tiroir se referme : la place se choisit quand la carte est à nouveau grande. */
-  private attente: { images: number; pres: Vec | undefined } | null = null;
-  attendre(pres?: Vec): void {
-    this.attente = { images: 2, pres };
+  private attente: { images: number; pres: Vec | undefined; acote: boolean } | null = null;
+  /** `acote` : la même chose vient d'être bâtie en `pres` ; celle-ci va à côté, pas dessus. */
+  attendre(pres?: Vec, acote = false): void {
+    this.attente = { images: 2, pres, acote };
   }
   /** La vie continue : quelqu'un a pu bâtir là, ou un arbre tomber. */
   suivre(dt: number): void {
     if (this.attente && !this.ou && !this.s.geste && --this.attente.images <= 0) {
-      const { pres } = this.attente;
+      const { pres, acote } = this.attente;
       this.attente = null;
-      return this.proposer(pres);
+      return this.proposer(pres, acote);
     }
     if (!this.ou || this.s.geste || (this.relire -= dt) > 0) return;
     this.relire = RELIRE;
@@ -108,7 +109,7 @@ export class Placement {
     return { x0: Math.min(a.x, p.x), y0: Math.min(a.y, p.y), x1: Math.max(z.x, p.x), y1: Math.max(z.y, p.y) };
   }
   /** La première place où elle va, au plus près du milieu de ce que l'on voit ; à défaut, le milieu, en rouge. */
-  proposer(voulu?: Vec): void {
+  proposer(voulu?: Vec, acote = false): void {
     const { s } = this;
     const z = s.camera.zone;
     const v = voulu && s.camera.versEcran(voulu);
@@ -119,7 +120,7 @@ export class Placement {
     // Chez soi n'est pas à l'écran : on y va.
     const loin = !pres && (c.x < z.x0 || c.x > z.x1 || c.y < z.y0 || c.y > z.y1);
     if (loin) s.camera.montrer({ x0: milieu.x - 4, y0: milieu.y - 4, x1: milieu.x + 4, y1: milieu.y + 4 });
-    const vues = this.places(milieu).filter((p) => { if (pres || loin) return true; const q = s.camera.versEcran(p); return q.x > z.x0 + 20 && q.x < z.x1 - 20 && q.y > z.y0 + 20 && q.y < z.y1 - 20; });
+    const vues = (pres && acote ? this.voisines(milieu) : this.places(milieu)).filter((p) => { if (pres || loin) return true; const q = s.camera.versEcran(p); return q.x > z.x0 + 20 && q.x < z.x1 - 20 && q.y > z.y0 + 20 && q.y < z.y1 - 20; });
     // On essaie sans rien dire : seule la place retenue a sa phrase.
     s.sansDire(() => {
       for (const p of vues) {
@@ -128,6 +129,14 @@ export class Placement {
       }
     });
     if (!this.bon) this.viser(vues[0] ?? milieu);
+  }
+  /** Tout autour de la dernière, à la distance de sa propre taille. */
+  private voisines(c: Vec): Vec[] {
+    const { s } = this;
+    s.sansDire(() => this.viser(c));
+    const b = s.guides.cible ? s.boiteDe(s.guides.cible, s.guides.apercu ?? s.partie.etat) : null;
+    const [l, h] = b ? [Math.max(0.5, b.x1 - b.x0), Math.max(0.5, b.y1 - b.y0)] : [1.5, 1.5];
+    return [1.05, 1.5, 2.2, 3.2].flatMap((k) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => ({ x: c.x + x! * l * k, y: c.y + y! * h * k })));
   }
   private places(c: Vec): Vec[] {
     const { etat } = this.s.partie;

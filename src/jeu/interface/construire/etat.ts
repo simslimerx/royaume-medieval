@@ -59,8 +59,8 @@ export class Construire {
   private depuis: Case | null = null;
   /** Ce que l'on a pris dans une liste : une fois bâti, la même liste revient, sur la même ligne. */
   private pris: { cle: string; look: number | null } | null = null;
-  /** Où l'on vient de bâtir la même chose : la suivante se propose à côté. */
-  private bati: { cle: string; ou: Vec } | null = null;
+  /** Ce que l'on vient de bâtir, et où : le suivant se propose à côté, avec un autre dessin s'il varie. */
+  private bati: { cle: string; ou: Vec; modele: number } | null = null;
   /** Où en était l'historique quand cet ouvrage a commencé ; null : rien en cours. */
   private debut: { pas: number; etat: EtatJeu } | null = null;
 
@@ -190,7 +190,9 @@ export class Construire {
         const e = m.entree!;
         const objet = enMain(e, look ?? undefined);
         if (objet.genre === 'ouverture') s.retenirStyle(e.id);
-        s.placer(objet as Main, this.bati?.cle === m.cle ? this.bati.ou : undefined);
+        const suite = this.bati?.cle === m.cle ? this.bati : null;
+        s.placer((suite && look === null && 'modele' in objet ? { ...objet, modele: suite.modele } : objet) as Main);
+        if (suite) s.placement?.attendre(suite.ou, true);
       }
     }
     this.pris = { cle: m.cle, look };
@@ -199,6 +201,8 @@ export class Construire {
   private rendre(c = this.depuis, pris = this.pris): void {
     const { s } = this;
     const { message } = s;
+    s.arreterGeste();
+    s.placement?.oublier();
     this.ouvrir(this.section === 'recents' ? 'recents' : (c?.section ?? this.section));
     if (c) this.liste = { case: c, ...(pris && { vise: pris.cle, look: pris.look }) };
     s.message ??= message;
@@ -206,12 +210,12 @@ export class Construire {
   }
   /** « Bâtir » : la chose se pose à cet endroit, et rien ne reste en main. Poser peut déjà clore l'ouvrage : on retient d'abord d'où il vient. */
   poser(ou: Vec, batir: () => boolean): void {
-    const { depuis, pris } = this;
+    const { s, depuis, pris } = this;
     if (!batir()) return;
     this.noter(depuis);
-    this.bati = pris && { cle: pris.cle, ou };
+    this.bati = pris && { cle: pris.cle, ou, modele: s.main && 'modele' in s.main ? s.main.modele : 0 };
     // Une pancarte s'écrit tout de suite.
-    if (this.s.ecriture) return this.finir();
+    if (s.ecriture) return this.finir();
     this.rendre(depuis, pris);
   }
   /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */

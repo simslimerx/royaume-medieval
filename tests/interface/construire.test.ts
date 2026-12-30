@@ -70,7 +70,19 @@ describe('un ouvrage', () => {
     expect([(t.s.main as { type?: string }).type, t.s.tiroir]).toEqual(['hutte_branches', null]);
     for (let i = 0; i < 4; i++) t.s.placement!.suivre(0.1);
     expect(t.s.placement!.bon).toBe(true);
-    expect(Math.hypot(t.s.placement!.ou!.x - o.x, t.s.placement!.ou!.y - o.y)).toBeLessThan(8);
+    const ecart = Math.hypot(t.s.placement!.ou!.x - o.x, t.s.placement!.ou!.y - o.y);
+    expect(ecart).toBeGreaterThan(1);
+    expect(ecart).toBeLessThan(8);
+    contexte(t.s).actions[0]!.faire();
+    expect([t.s.construire.liste?.case?.id, t.s.guides.marques, t.s.guides.cible ?? null, t.s.guides.apercu]).toEqual(['d-hutte_branches', [], null, undefined]);
+  });
+  it('des arbres de suite, sans choisir de dessin : chacun a le sien ; un dessin choisi reste', () => {
+    const t = pays();
+    const planter = (look: number | null): number => { t.choisir('exterieur/chene', look); t.batir(o.x + t.s.partie.etat.exterieurs.length * 4 - 8, o.y); return t.s.partie.etat.exterieurs.at(-1)!.modele; };
+    t.s.construire.montrer({ source: 'exterieur', id: 'chene' });
+    const [a, b, c] = [planter(null), planter(null), planter(null)];
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect([planter(1), planter(1), t.s.construire.liste?.look]).toEqual([1, 1, 1]);
   });
   it('« Renoncer » avant de bâtir : rien n’a changé', () => {
     const t = pays();
