@@ -352,9 +352,61 @@ Version « lignes » (B). Suit le standard.
    - Rappel court sous le bouton : ce qui est en garantie reste chez toi, mais ne peut être ni vendu ni démoli.
 4. **« Tes voisins »**, s'ils te doivent quelque chose : « Les Caron » / « Te doivent encore 40 pièces » / **Effacer**.
 
+### Le Menu (30 décembre)
+
+Version « lignes ». La feuille du bas (à droite en paysage et sur ordinateur) reste, avec sa hauteur et sa croix ; dedans, les mêmes cadres et les mêmes lignes que dans Royaume (dessin de 28 pixels, titre, petite phrase, bouton clair de 76 pixels). La feuille glisse au doigt, sans barre visible.
+
+1. La date, en petit et en pâle : « Automne, jour 10, année 1 ».
+2. **« Ta partie »**, un cadre, trois lignes :
+   - « Sauvegarder » / « Une copie, pour un autre appareil » / **Copier** : ouvre la fenêtre « Sauvegarder » (plus bas).
+   - « Changer de pays » / « Celui-ci t’attendra » / **Changer** : comme aujourd'hui.
+   - « Aide » / « Tous les gestes, par sujet » / **Ouvrir**.
+3. **« À l’écran »**, un cadre :
+   - « Apparence », et dessous les trois boutons Clair, Sombre, Selon l’heure (38 pixels de haut, le dessin à gauche du mot).
+   - « Pluie et neige » / « Si le jeu ralentit, choisis Légères ou Coupées », et dessous Complètes, Légères, Coupées.
+   - « Les toits » / « Pour voir dans les maisons » / **Ouvrir** ou **Fermer**, selon l'état.
+4. **« Triche »**, une rangée repliée, seule dans son cadre, avec « Éteinte » ou « Allumée » à droite. La feuille garde ce qui est déplié quand un réglage change.
+   - Éteinte : « Pour essayer » / « Des ressources, aller plus vite, plus de besoins » / **Allumer**. Puis, sur place et sans fenêtre : « Allumer la triche ? » / « Ton pays en gardera la marque. Tu peux l’éteindre quand tu veux. » / **Oui**.
+   - Allumée, « Donner » : sept ressources en petits boutons (Bois, Pierre, Pain, Pièces, Planches, Paille, Clous) ; dessous, la recherche, qui montre à la place huit réponses au plus ; puis une seule ligne : le compteur, **+10**, **+100**, **Donner 110**.
+   - « Je travaille plus vite » : Normal, ×5, ×10, ×20 ; « Mes ouvriers aussi » paraît seulement si c'est plus vite que Normal.
+   - « Sans faim, ni froid, ni sommeil » : « Mon personnage », « Mes gens et mes bêtes ». En dernier, **Tout remplir** et **Éteindre**.
+5. **Fermer** : la croix, toucher la carte, ou retoucher **Menu** ramène à la carte. Toucher la carte ou retoucher Menu met en mode **Agir**, comme pour les boutons de Royaume.
+6. Le Menu ouvert hors d'un pays (« Mes pays », « Catalogue », « Nouveau terrain ») n'a pas été montré au créateur : le laisser comme il est, et lui demander s'il faut le changer.
+
+### Le Menu, fenêtre « Sauvegarder » (30 décembre)
+
+Remplace « Copier ma partie » et son grand carré de texte.
+
+- « Sauvegarder », puis « Ta partie s’enregistre toute seule sur cet appareil. Fais une copie pour la reprendre ailleurs. », **Fermer** et **Copier** (rouge).
+- Après la copie : « C’est copié. Colle-la dans une note ou un message à toi-même. », et le bouton devient **Copier encore**.
+- Le long texte ne paraît que si la copie échoue, pour que le joueur puisse le copier à la main.
+- Quand la partie ne s'enregistre pas (`perdue`, `stockagePerdu`) ou que des réserves sont illisibles, garder la phrase d'avertissement du jeu à la place de « Ta partie s’enregistre toute seule ».
+
+### Le Menu, page « Aide » (30 décembre)
+
+Version « par sujet ». Le titre est « Aide » (au lieu de « Les gestes » et « Clavier et souris »).
+
+1. **La recherche**, tout en haut : « Chercher : clôture, pain, impôts ». Elle cherche dans les titres puis dans les textes, sans tenir compte des accents. Dessous, « 5 réponses » et les gestes trouvés, ceux du titre en premier ; « Rien de ce nom » sinon. Vide, on revoit les sujets.
+2. **Un cadre, une rangée repliée par sujet** : son dessin, son nom, le nombre de gestes, le chevron. Dedans, une rangée par geste ; la toucher ouvre son dessin (92 pixels, voir le point 5) et son texte d'aujourd'hui. Plusieurs peuvent rester ouvertes.
+3. Les dix sujets, dans cet ordre :
+   - **Commander** (8) : Agir : l’envoyer quelque part ; Agir : tenir le doigt ; Récolter et ranger ; Paille, osier, argile, racines ; Pendant qu’il travaille ; Le royaume ; Revenir en arrière ; Le temps.
+   - **La carte** (5) : Se repérer ; Visiter une maison ; Portes et volets ; Bouger la carte ; Zoomer.
+   - **Bâtir et meubler** (16) : Bâtir ta maison ; Tracer des murs ; Fermer une maison ; Tirer un mur ou un coin ; Retoucher un mur ; Halle, galerie, porche ; Peindre un sol ; Agrandir, couper en deux ; Aimant ; Porte ou fenêtre ; Poser un meuble ; À quoi sert un meuble ; Bouger toute la maison ; Tourner ; Écrire une pancarte ; Modifier une chose.
+   - **Terrain et clôtures** (6) : Agrandir ton terrain ; Débroussailler ; Bâtir un pont ; Une zone commune ; Tracer une clôture ; Portails.
+   - **Manger et cultiver** (9) : Garder au sec, trier ; Manger, dormir, avoir chaud ; Cultiver un champ ; Farine, pain, bière, toile et pots ; Les ruches ; Le temps qu’il fait ; La gelée et le foin mouillé ; Faire du foin ; Un rhume.
+   - **Bêtes et chasse** (6) : Élever des poules ; Élever des troupeaux ; Ce que donnent les troupeaux ; Le cuir, le fil, le fromage ; Chasser ; Le gros gibier.
+   - **Ouvriers et réserves** (5) : Engager quelqu’un ; Le babillard ; Un entrepôt ; Fabriquer ce qui manque ; Les transporteurs.
+   - **Voisins** (10) : Une famille se présente ; Leur donner une terre ; Tes voisins vivent leur vie ; Ce que vivent les familles ; Artisans et clients ; Leur maison s’embellit ; Une maison laissée ; Boutiquier, barbier, banquier ; Un ouvrier fonde une famille ; Le village vit aussi.
+   - **Ma famille** (5) : Faire sa cour ; Les noces ; Les enfants ; L’âge et la chronique ; Passer la main.
+   - **Argent et rang** (8) : Ta caravane ; L’argent au village ; Les impôts ; Emprunter ; Prêter aux familles ; Tes couleurs ; Estime et réputation ; Vendre et acheter.
+   Un geste ajouté plus tard va dans le sujet le plus proche.
+4. **Sur ordinateur**, un onzième sujet, « Clavier et souris », avec les sections d'aujourd'hui, une rangée chacune.
+5. **De nouvelles images** (demandé par le créateur) : refaire les dessins des gestes. Il n'a pas dit lesquels ni comment ; en montrer quelques-uns avant de faire les 78. Dessinés par code, dans le style du jeu (encre, parchemin, bruns), sans image venue d'ailleurs, lisibles à 92 pixels de large, de jour comme de nuit. La maquette montre encore les anciens.
+6. Écrire les nouveaux noms dans les textes (Domaine, Mes gens, Voisins, Niveaux, Réputation).
+
 ## En discussion (ne rien appliquer)
 
-- **Le Menu** : trois présentations dans la maquette, « Bulle », « Cases » et « Lignes » ; l'Aide en deux (« Par sujet », « En cases »), et la fenêtre « Sauvegarder » plus courte.
+Rien pour le moment.
 
 ## Réponses à la session principale
 

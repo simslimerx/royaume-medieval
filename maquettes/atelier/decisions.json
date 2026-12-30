@@ -188,6 +188,27 @@
     "Ta dette : combien rendre, 12 jours de plus, et ce qui est en garantie.",
     "Emprunter : une ligne par prêteur ; la toucher ouvre la somme, la garantie et ce que tu rendras."
    ]
+  },
+  {
+   "menu": "Le Menu",
+   "lignes": [
+    "Tout en lignes, dans les mêmes cadres que Royaume : « Ta partie », « À l’écran », puis « Triche » repliée.",
+    "Toucher la carte ou retoucher Menu le ferme, en mode Agir."
+   ]
+  },
+  {
+   "menu": "Le Menu, Sauvegarder",
+   "lignes": [
+    "Deux phrases et un bouton Copier. Le long texte ne paraît que si la copie échoue."
+   ]
+  },
+  {
+   "menu": "Le Menu, Aide",
+   "lignes": [
+    "Une recherche en haut, puis dix sujets à déplier ; dedans, une rangée par geste.",
+    "Sur ordinateur, un sujet de plus : « Clavier et souris ».",
+    "De nouvelles images pour les gestes, dans le style du jeu : c’est la conversation principale qui les dessine."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -270,24 +291,21 @@
   },
   "Menu": {
    "A": "Avant",
-   "D": "Bulle",
-   "C": "Cases",
-   "B": "Lignes"
+   "B": "Choisi"
   },
   "Aide": {
    "A": "Avant",
-   "B": "Par sujet",
-   "C": "En cases"
+   "B": "Choisi"
   },
   "Menu · Sauvegarder": {
    "A": "Avant",
-   "B": "Plus court"
+   "B": "Choisi"
   }
  },
  "ouverture": {
   "ou": "menu",
   "menu": "Menu",
-  "droite": "D"
+  "droite": "B"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -307,12 +325,11 @@
   "Royaume · Chronique": "B",
   "Royaume · Commerce": "B",
   "Royaume · Impôts": "B",
-  "Royaume · Prêts": "B"
- },
- "prefere": {
-  "Menu": "D",
+  "Royaume · Prêts": "B",
+  "Menu": "B",
   "Aide": "B",
   "Menu · Sauvegarder": "B"
  },
+ "prefere": {},
  "attente": []
 }
