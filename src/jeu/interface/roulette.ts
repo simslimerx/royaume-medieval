@@ -6,7 +6,7 @@ import { type Fiche, type LigneFiche, PAUSE } from './fiches';
 import type { IdEquipement } from './lectures';
 import type { NomIcone } from './icones';
 import type { Materiau } from './materiaux';
-import { insecables } from './mode';
+import { nouer } from './mode';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
 import { sansMarque } from './tas';
@@ -326,7 +326,7 @@ export class Roulette {
   /** Combien de lignes prend ce texte dans cette largeur, sans couper un mot (sauf s'il est à lui seul plus long). */
   private plier(texte: string, large: number, ecrit: Ecrit): number {
     let [n, ligne] = [0, ''];
-    for (const mot of insecables(texte).split(' ').filter(Boolean)) {
+    for (const mot of nouer(texte).split(' ').filter(Boolean)) {
       const plus = ligne ? `${ligne} ${mot}` : mot;
       if (n && this.mesurer(plus, ecrit) <= large) ligne = plus;
       else [n, ligne] = [n + Math.max(1, Math.ceil(this.mesurer(mot, ecrit) / large)), mot];

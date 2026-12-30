@@ -7,7 +7,7 @@ import { bouton, h } from './dom';
 import { type FileJoueur, type LigneFile, deplacerOrdre, lireFile, ordreDAbord, oublierOrdre, toutArreter } from './file';
 import { type NomIcone, icone } from './icones';
 import { ID_JOUEUR, reglerFabrication, reglerRangementAuto, trousse } from './lectures';
-import { insecables } from './mode';
+import { insecables, nouer } from './mode';
 import { imageRessource } from './royaume/images';
 import type { Session } from './session';
 
@@ -156,7 +156,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
     const seul = l.ordreId === undefined;
     const pour = l.part ? `${Math.round(l.part * 100)} %` : '';
     const dit = l.detail ? raccourcir(l.detail) : seul ? (pour ? `${pour}, de lui-même` : 'De lui-même') : pour;
-    const b = bouton('ligne-bulle', choisir(l.cle), h('span', 'rang-bulle', l.rang ? String(l.rang) : ''), image(l), h('span', 'mots-bulle', h('b', '', insecables(l.nom)), dit ? h('em', l.detail ? 'manque' : '', insecables(dit)) : null), h('i', 'suite-cran'));
+    const b = bouton('ligne-bulle', choisir(l.cle), h('span', 'rang-bulle', l.rang ? String(l.rang) : ''), image(l), h('span', 'mots-bulle', h('b', '', nouer(l.nom)), dit ? h('em', l.detail ? 'manque' : '', nouer(dit)) : null), h('i', 'suite-cran'));
     b.setAttribute('aria-label', [l.rang ? `${l.rang}. ${l.nom}` : l.nom, l.detail ?? pour, seul ? 'de lui-même' : ''].filter(Boolean).join(', '));
     b.setAttribute('aria-expanded', String(ouverte));
     b.dataset.cle = `file/${l.cle}`;
@@ -188,7 +188,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
     const { maintenant: m } = f;
     const { suivi } = m;
     const dit = m.avant ?? (!m.part && /^Attend/.test(m.nom) ? RIEN_A_FAIRE_COURT : suivi?.detail && raccourcir(suivi.detail));
-    const mots = h('span', 'mots-bulle', h('b', '', insecables(m.nom)), m.part ? h('span', 'part-bulle', jauge(m.part), h('span', '', `${Math.round(m.part * 100)} %`)) : null, dit ? h('em', '', insecables(dit)) : null);
+    const mots = h('span', 'mots-bulle', h('b', '', nouer(m.nom)), m.part ? h('span', 'part-bulle', jauge(m.part), h('span', '', `${Math.round(m.part * 100)} %`)) : null, dit ? h('em', '', nouer(dit)) : null);
     if (!suivi) return [h('div', 'moment-bulle', image(m), mots)];
     const b = bouton('moment-bulle', choisir(suivi.cle), image(m), mots);
     b.setAttribute('aria-expanded', String(choisie === suivi.cle));
