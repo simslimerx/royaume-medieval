@@ -1,3 +1,4 @@
+import { de } from '../donnees/elision';
 import type { EtatJeu } from '../jeu/contrat';
 import { pieceSous, poseMonde } from '../modele';
 import { METIERS } from '../donnees/metiers';
@@ -63,7 +64,7 @@ function auBerceau(etat: EtatJeu, e: Enfant, rang: number, vus: readonly Gens[],
   const ou = q ? { x: q.x + 0.13 * Math.sin(q.angle), y: q.y - 0.13 * Math.cos(q.angle), angle: q.angle - Math.PI / 2 }
     : { x: (parent?.x ?? 0) + Math.cos(u) * 0.24, y: (parent?.y ?? 0) + Math.sin(u) * 0.24, angle: u - Math.PI / 2 };
   const dedans = pieceSous(etat, ou)?.maison.id;
-  const phrase = q ? (dort ? 'Dort dans son berceau' : 'Gazouille dans son berceau') : parent ? `Dans les bras de ${parent.id === ID_JOUEUR ? 'son parent' : parent.nom}` : 'Dort';
+  const phrase = q ? (dort ? 'Dort dans son berceau' : 'Gazouille dans son berceau') : parent ? `Dans les bras ${de(parent.id === ID_JOUEUR ? 'son parent' : parent.nom)}` : 'Dort';
   return {
     id: e.id, nom: e.nom, statut: 'libre', vocation: 'paysan', ordres: [], consignes: [], enAttente: false, aPortee: false, ...ou, porte: {}, personne: apparenceEnfant(e, etat.simulation!.pas),
     dessin: { ...ou, pose: 'dormir', phase: phaseLente('dormir', etat), nuit }, pose: 'dort', metier: 'Nourrisson', phrase, lieu: dedans ? 'dedans' : (parent?.lieu ?? 'dehors'), ...(dedans && { maisonId: dedans }), ...(!q && parent?.etage !== undefined ? { etage: parent.etage } : {}),

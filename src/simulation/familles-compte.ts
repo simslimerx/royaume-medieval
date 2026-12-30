@@ -18,7 +18,7 @@ import { produitDe } from './familles';
 import { type AnneeFamille, ANNEE_VIDE, type CauseDepart, type CompteFamille, type EtatFamilles, type EtatVillage, type Famille, type LivreVillage, VILLAGE_NEUF } from './familles-etat';
 import { ageDe } from './familles-vie';
 import { estFait } from './bati';
-import { type Taux, avancerColere, leverImpots, lireTable, preavis, tauxLeves } from './impots';
+import { type Taux, avancerColere, jugementDe, leverImpots, lireTable, preavis, tauxLeves } from './impots';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, noter } from './monde';
 import { conteneursDe, deposer, placePour, poserASol } from './stocks';
@@ -110,7 +110,7 @@ export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentou
   const lits = f.maison ? (f.meubles ?? []).filter((m) => MEUBLES[m.type]?.categorie === 'lit').length : etat.meubles.filter((m) => m.maisonId === f.terre?.maisonId && MEUBLES[m.type]?.categorie === 'lit').length;
   if (c.toit >= TOIT.fuit) dire('Leur toit fuit', BONHEUR.fuite);
   else if (lits >= Math.min(f.membres.length, 3)) dire('Ils sont bien logés', BONHEUR.toit);
-  dire(a.poids > 25 ? 'L’impôt est trop lourd' : a.poids > 0 ? 'L’impôt est supportable' : 'Ils ne paient pas d’impôt', Math.round(lireTable(BONHEUR.impots, a.poids)));
+  dire(a.poids > 0 ? `L’impôt est ${jugementDe(a.poids)}` : 'Ils ne paient pas d’impôt', Math.round(lireTable(BONHEUR.impots, a.poids)));
   const peu = !!ARTISANS[f.metier]?.sert && c.clients !== undefined && c.clients < CLIENTS.peu;
   dire(peu ? 'Ils n’ont pas de clients' : 'Ils ont du travail', peu ? BONHEUR.sansClients : BONHEUR.travail);
   const pres = communsPres(a.communs, f);

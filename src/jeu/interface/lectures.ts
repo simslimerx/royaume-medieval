@@ -214,6 +214,7 @@ export const creuserPuitsDeFortune = sure('creuserPuitsDeFortune', S.creuserPuit
 export const annulerPuits = sure('annulerPuits', S.annulerPuits, REFUS);
 export const changerMetier = sure('changerMetier', S.changerMetier, REFUS);
 export { estFemme, metierPour } from '../../simulation/embauche';
+export { jugementDe } from '../../simulation/impots';
 
 // Les entrepôts et les transporteurs.
 export const lireEntrepots = sure('lireEntrepots', S.lireEntrepots, []);

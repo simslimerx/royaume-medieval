@@ -470,7 +470,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     const eau = jaugeDeSoif(etat, g.id);
     const fatigue = lireFatigue(p.besoins, auFeminin(etat, g.id));
     return {
-      id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(metierPour(g.vocation, g)), phrase: g.phrase, etat: dit, va,
+      id: g.id, nom: g.id === ID_JOUEUR && g.nom !== 'Toi' ? `${g.nom} (toi)` : g.nom, metier: majuscule(metierPour(g.vocation, p)), phrase: g.phrase, etat: dit, va,
       jauges: { repas: cran(1 - p.besoins.faim), ...(eau && { eau: cran(eau.part) }), fatigue: fatigue.part, chaleur: cran(1 - p.besoins.froid) }, ...(fatigue.dit && { fatigue: fatigue.dit }),
       sante: cran(p.sante), humeur: cran(p.moral), ordres: g.ordres.length, consignes: g.consignes.map((c) => enumerer(c.travaux.map((t, i) => (i ? TRAVAUX[t].nom.toLowerCase() : TRAVAUX[t].nom)))), attend: g.enAttente, personne: g.personne, ou: { x: g.x, y: g.y },
     };

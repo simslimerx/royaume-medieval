@@ -11,10 +11,10 @@ export type ImpotFamille = (typeof IMPOTS_FAMILLE)[number];
 export type IdImpot = ImpotFamille | (typeof IMPOTS_AUTRES)[number];
 
 /** `rang` : celui qui en donne le droit. `depart` : le taux proposé la première fois (%). */
-export const IMPOTS: Readonly<Record<IdImpot, { nom: string; rang: number; depart: number; porte: string }>> = {
+export const IMPOTS: Readonly<Record<IdImpot, { nom: string; rang: number; depart: number; porte: string; /** Quand plusieurs familles vivent là. */ portes?: string }>> = {
   banalites: { nom: 'Banalités', rang: 5, depart: 10, porte: 'ce qu’on moud, cuit ou presse chez toi' },
   marche: { nom: 'Taxe de marché', rang: 4, depart: 5, porte: 'les ventes faites au marché' },
-  loyer: { nom: 'Loyer et cens', rang: 2, depart: 10, porte: 'le revenu de la famille logée chez toi' },
+  loyer: { nom: 'Loyer et cens', rang: 2, depart: 10, porte: 'le revenu de la famille logée chez toi', portes: 'le revenu des familles logées chez toi' },
   taille: { nom: 'Taille', rang: 5, depart: 5, porte: 'le revenu de chaque foyer' },
   foire: { nom: 'Droits de foire', rang: 6, depart: 5, porte: 'les ventes faites à la foire' },
   peage: { nom: 'Péage', rang: 6, depart: 5, porte: 'la valeur de ce qui passe' },

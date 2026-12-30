@@ -1,3 +1,4 @@
+import { de } from '../donnees/elision';
 import type { IdMetier } from '../donnees/metiers';
 import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte, hacher } from '../rendu/alea';
@@ -151,7 +152,7 @@ export const passerLaMain = (recu: EtatJeu): ResultatTache =>
     if (raison) return { raison };
     const avant = joueurDe(m).nom;
     succeder(m, false);
-    return { avis: `${joueurDe(m).nom} prend la suite${avant === NOM_JOUEUR ? '' : ` d${/^[AEIOUYÉÈÊH]/.test(avant) ? '’' : 'e '}${avant}`}. À toi de jouer.` };
+    return { avis: `${joueurDe(m).nom} prend la suite${avant === NOM_JOUEUR ? '' : ` ${de(avant)}`}. À toi de jouer.` };
   });
 
 // ───────────── La fin d'une vie ─────────────

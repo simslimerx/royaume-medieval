@@ -408,7 +408,7 @@ export function essayerImpots(recu: EtatJeu, taux: Taux): EffetImpots {
   const pannes = communs.filter((x) => enPanne(x.etat)).length;
   const estime = estimeParJour({ poids, pannes, gratuits: prixDuCommun(rangDe(m), taux) === 0 ? communs.length - pannes : 0, meubles: estimeDesMeubles(m) });
   const [n, t] = [familles.length, Math.round(poids)];
-  const alerte = !partiraient ? (poids > 25 ? `À ${t} %, l’impôt est lourd : ${n > 1 ? 'elles tiennent' : 'elle tient'}, mais ne met${n > 1 ? 'tent' : ''} plus rien de côté. À la première disette, ${n > 1 ? 'elles auront' : 'elle aura'} faim.` : undefined)
+  const alerte = !partiraient ? (poids > 25 ? `À ${t} %, l’impôt est ${jugementDe(poids)} : ${n > 1 ? 'elles tiennent' : 'elle tient'}, mais ne met${n > 1 ? 'tent' : ''} plus rien de côté. À la première disette, ${n > 1 ? 'elles auront' : 'elle aura'} faim.` : undefined)
     : `À ${t} %, l’impôt ruine tes gens. ${n === 1 ? `La famille partirait dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais sa part.` : `${partiraient === n ? `Les ${n} familles partiraient` : `${partiraient} famille${partiraient > 1 ? 's' : ''} sur ${n} partirai${partiraient > 1 ? 'en' : ''}t`}, la première dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais leur part.`}`;
   return { parAn, lignes, poids, jugement: jugementDe(poids), partiraient, premiere, estime, ...(alerte && { alerte }) };
 }
@@ -431,7 +431,8 @@ export const lireImpots = parEtat((recu: EtatJeu): VueImpots | null => {
   if (!m) return null;
   const s = m.sim.familles!;
   const taux = tauxVoulus(s);
-  const impots = levables(m).map((id) => ({ id, nom: IMPOTS[id].nom, porte: IMPOTS[id].porte, taux: tauxLu(taux[id]) }));
+  const plusieurs = s.familles.filter(vitIci).length > 1;
+  const impots = levables(m).map((id) => ({ id, nom: IMPOTS[id].nom, porte: (plusieurs && IMPOTS[id].portes) || IMPOTS[id].porte, taux: tauxLu(taux[id]) }));
   return {
     impots, taux, grace: enGrace(s, m.sim.pas) ? Math.ceil((s.village!.grace! - m.sim.pas) / MINUTES_JOUR) : 0, familles: s.familles.filter(vitIci).length, estime: villageDe(s).estime, verse: villageDe(s).livre.verse,
     ...(!impots.length && { phrase: 'Tu pourras lever un loyer quand tu seras paysan libre, au niveau 6. D’ici là, tes voisins ne te doivent rien.' }),
@@ -468,7 +469,7 @@ export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
   const [e, r]: [LigneEstime[], LigneEstime[]] = [[], []];
   if (siens.length) {
     const i = lireTable(ESTIME_IMPOTS, poids) * SAISON;
-    if (Math.abs(i) >= 0.5) e.push({ quoi: poids === 0 ? 'Aucun impôt' : i > 0 ? 'Impôts légers' : 'Impôts lourds', points: i, parSaison: true, ...(i < 0 && { sur: 'impots' as const }) });
+    if (Math.abs(i) >= 0.5) e.push({ quoi: poids === 0 ? 'Aucun impôt' : `Impôts ${jugementDe(poids)}s`, points: i, parSaison: true, ...(i < 0 && { sur: 'impots' as const }) });
     if (gratuits) e.push({ quoi: gratuits > 1 ? `${gratuits} lieux communs gratuits` : 'Un lieu commun gratuit', points: gratuits * ESTIME_COMMUNS.gratuit * SAISON, parSaison: true });
     if (pannes) e.push({ quoi: pannes > 1 ? `${pannes} lieux communs en panne` : 'Un lieu commun en panne', points: pannes * ESTIME_COMMUNS.panne * SAISON, parSaison: true, sur: 'communs' });
     const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
