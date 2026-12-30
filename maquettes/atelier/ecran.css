@@ -36,3 +36,6 @@ img.image-res, img[data-m] { object-fit: contain; }
 .choisi-m { outline: 3px solid #1668c7; outline-offset: 2px; border-radius: 8px; background-color: #1668c722; }
 .essentiel-m > .dedans-m + section h2 { margin-top: 4px !important; }
 @media (min-width: 1000px) { .essentiel-m > section h2 { margin-top: 8px !important; } }
+/* Tous les boutons d'une page ont la même largeur : ils forment une colonne droite. */
+.essentiel-m .regler-m.regler-m, :root[data-moment='nuit'] .essentiel-m .regler-m.regler-m { width: 96px; min-width: 96px; height: 44px; padding: 0 4px; }
+.essentiel-m .ligne-r > .icone { width: 24px; }

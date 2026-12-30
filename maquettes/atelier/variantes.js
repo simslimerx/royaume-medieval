@@ -51,6 +51,8 @@ function lireAujourdhui(jeu, { D, k }) {
   for (const l of savoir) {
     const b = l.querySelector('.voir'); if (!b) continue;
     const t = propre(l.querySelector('p'));
+    // « lis-la » ne se coupe pas en deux lignes.
+    l.querySelector('p').textContent = t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\p{L})-(\p{L})/gu, '$1\u2011$2');
     b.classList.add('regler-m', 'discret');
     b.textContent = /lettre/.test(t) ? 'Lire' : /marchand/.test(t) ? 'Y aller' : /couleurs/.test(t) ? 'Choisir' : /prénom|apprendre/.test(t) ? 'Choisir' : /prêterais-tu/.test(t) ? 'Répondre' : 'Voir';
   }
@@ -130,6 +132,7 @@ window.VARIANTES = {
       if (savoir.length) bloc('On t’attend', savoir, 'savoir');
       const travaux = [...sec.travaux.querySelectorAll('.ligne-r')], lettres = [...sec.lettres?.querySelectorAll('.ligne-r') || []];
       const r = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), z = r.lastChild;
+      for (const l of [...travaux, ...lettres]) l.querySelector('.voir')?.classList.add('regler-m', 'discret');
       const toi = pli('toi', 'Toi', propre(sec.toi.querySelector('.maintenant-file')), [sec.toi.querySelector('.cadre-r')], ['toi', sec.toi.dataset.l]);
       const enCours = pli('travaux', 'Travaux en cours', travaux.length ? String(travaux.length) : '', travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')], ['travaux']);
       // Les travaux restent ouverts : on les voit sans rien toucher.
