@@ -47,12 +47,12 @@ describe('le petit menu de ce qui est bâti, et rien qui réponde toujours non',
       expect(boutons(t)).toEqual(['Déplacer', 'Modèle', 'Copier', 'Enlever']);
     }
   });
-  it('ce que l’on tient : Renoncer à gauche, l’action à droite, cinq boutons au plus', () => {
+  it('ce que l’on tient : Retour à gauche, l’action à droite, cinq boutons au plus', () => {
     const t = pays();
     t.s.prendreMur();
-    expect(boutons(t)).toEqual(['Renoncer', 'Bâtir']);
+    expect(boutons(t)).toEqual(['Retour', 'Bâtir']);
     t.s.prendreSol('gravier');
-    expect(boutons(t)).toEqual(['Renoncer', expect.stringMatching(/m$/), 'Gomme', 'Remplir', 'Bâtir']);
+    expect(boutons(t)).toEqual(['Retour', expect.stringMatching(/m$/), 'Gomme', 'Remplir', 'Bâtir']);
   });
 });
 

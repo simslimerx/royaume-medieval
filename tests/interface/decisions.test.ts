@@ -87,16 +87,18 @@ describe('l’objet reste en main', () => {
     expect(t.s.partie.etat.exterieurs).toHaveLength(5);
   });
 
-  it('le tiroir se referme quand on y prend un objet, et « Bâtir » le rend, sur la même ligne', () => {
+  it('le tiroir se referme quand on y prend un objet, et revient avec « Terminer », sur la même ligne', () => {
     const t = telephone();
     t.s.ouvrirConstruire('arbres');
     t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
     expect(t.s.tiroir).toBeNull();
     t.batir(6, 9);
-    expect([t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.liste?.case?.id, t.s.partie.etat.exterieurs.length]).toEqual([null, 'construire', 'arbres', 'd-chene', 1]);
-    t.choisir('exterieur/chene');
-    t.batir(12, 9);
-    expect([t.s.construire.liste?.vise, t.s.partie.etat.exterieurs.length]).toEqual(['exterieur/chene', 2]);
+    // Ensuite, un toucher par arbre.
+    t.toucher(12, 9);
+    t.toucher(9, 14);
+    expect([t.s.main?.genre, t.s.partie.etat.exterieurs.length, new Set(t.s.partie.etat.exterieurs.map((e) => e.modele)).size]).toEqual(['exterieur', 3, 3]);
+    appuyer(t.s, 'terminer');
+    expect([t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.liste?.case?.id, t.s.partie.etat.exterieurs.length]).toEqual([null, 'construire', 'arbres', 'd-chene', 3]);
     expect(t.s.construire.recents).toEqual(['d-chene']);
   });
 

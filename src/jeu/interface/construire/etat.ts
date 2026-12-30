@@ -3,7 +3,7 @@ import { couperMur } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
 import { peutDeplacerMaison } from '../lectures';
 import type { Travail } from '../outils/pinceau';
-import type { Main } from '../outils/types';
+import { type Main, enSerie } from '../outils/types';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
 import { enMain } from '../outils/main';
@@ -13,10 +13,10 @@ import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, o
 
 /**
  * Où l'on en est dans Construire : la section ouverte, la liste d'une case, ce que l'on est en train de poser, de tracer ou de retoucher.
- * Tout ce qui se fait depuis « Placer », « Peindre » ou « Tracer » est un seul ouvrage : à gauche, en bas, « Effacer le tracé » (ou « Renoncer ») le défait en entier. Sans DOM.
+ * Tout ce qui se fait depuis « Placer », « Peindre » ou « Tracer » est un seul ouvrage : à gauche, en bas, « Effacer le tracé » (ou « Retour ») le défait en entier. Sans DOM.
  */
 
-/** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Renoncer » et le bouton rouge. */
+/** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Retour » et le bouton rouge. */
 export type Retouche = 'deplacer' | 'copier' | 'agrandir' | 'plier';
 export interface Liste {
   /** Bâtir du neuf. */
@@ -59,8 +59,6 @@ export class Construire {
   private depuis: Case | null = null;
   /** Ce que l'on a pris dans une liste : une fois bâti, la même liste revient, sur la même ligne. */
   private pris: { cle: string; look: number | null } | null = null;
-  /** Ce que l'on vient de bâtir, et où : le suivant se propose à côté, avec un autre dessin s'il varie. */
-  private bati: { cle: string; ou: Vec; modele: number } | null = null;
   /** Où en était l'historique quand cet ouvrage a commencé ; null : rien en cours. */
   private debut: { pas: number; etat: EtatJeu } | null = null;
 
@@ -190,9 +188,7 @@ export class Construire {
         const e = m.entree!;
         const objet = enMain(e, look ?? undefined);
         if (objet.genre === 'ouverture') s.retenirStyle(e.id);
-        const suite = this.bati?.cle === m.cle ? this.bati : null;
-        s.placer((suite && look === null && 'modele' in objet ? { ...objet, modele: suite.modele } : objet) as Main);
-        if (suite) s.placement?.attendre(suite.ou, true);
+        s.placer(objet as Main);
       }
     }
     this.pris = { cle: m.cle, look };
@@ -208,12 +204,15 @@ export class Construire {
     s.message ??= message;
     s.version++;
   }
-  /** « Bâtir » : la chose se pose à cet endroit, et rien ne reste en main. Poser peut déjà clore l'ouvrage : on retient d'abord d'où il vient. */
-  poser(ou: Vec, batir: () => boolean): void {
+  /** « Bâtir » : la première est commandée. Ce qui se pose en série reste en main, et chaque toucher en pose une autre ; « Terminer » clôt le tout. */
+  poser(batir: () => boolean): void {
     const { s, depuis, pris } = this;
     if (!batir()) return;
     this.noter(depuis);
-    this.bati = pris && { cle: pris.cle, ou, modele: s.main && 'modele' in s.main ? s.main.modele : 0 };
+    if (s.main) {
+      s.placement = null;
+      return void s.version++;
+    }
     // Une pancarte s'écrit tout de suite.
     if (s.ecriture) return this.finir();
     this.rendre(depuis, pris);
@@ -240,6 +239,7 @@ export class Construire {
   terminer(): void {
     const { s, depuis } = this;
     s.arreterGeste();
+    if (enSerie(s.main)) return this.rendre();
     if (this.entame) this.noter(depuis);
     // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.
     const { message } = s;
@@ -254,7 +254,7 @@ export class Construire {
   // ───────────── Retoucher ce qui est bâti ─────────────
 
   private retouchee: Choisie | null = null;
-  /** La chose se tire, s'agrandit ou se plie avec les gestes du jeu ; « Renoncer » la remet comme avant. */
+  /** La chose se tire, s'agrandit ou se plie avec les gestes du jeu ; « Retour » la remet comme avant. */
   retoucher(quoi: Retouche): void {
     const { s } = this;
     this.commencer();

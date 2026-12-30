@@ -54,7 +54,7 @@ describe('les sections', () => {
 });
 
 describe('un ouvrage', () => {
-  it('la chose se montre avec son prix, « Bâtir » la commande et rend la liste, sur la même ligne', () => {
+  it('la chose se montre avec son prix, « Bâtir » la commande, un toucher pose la suivante, « Terminer » rend la liste', () => {
     const t = pays();
     t.s.ouvrirConstruire('abris');
     t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
@@ -62,39 +62,33 @@ describe('un ouvrage', () => {
     const n = base.exterieurs.length;
     expect(t.s.partie.etat.exterieurs).toHaveLength(n);
     expect(ligne(t)).toMatch(/^Hutte de branches (\d+ \/ )?8$/);
-    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Renoncer', 'Tourner', 'Bâtir']);
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Retour', 'Tourner', 'Bâtir']);
     t.batir(o.x, o.y);
-    expect([t.s.partie.etat.exterieurs.length, t.s.main, t.s.placement, t.s.tiroir, t.s.construire.section, t.s.construire.recents[0]]).toEqual([n + 1, null, null, 'construire', 'abris', 'd-hutte_branches']);
-    // Le même, d'un toucher : il se propose à côté du premier.
-    t.choisir();
-    expect([(t.s.main as { type?: string }).type, t.s.tiroir]).toEqual(['hutte_branches', null]);
-    for (let i = 0; i < 4; i++) t.s.placement!.suivre(0.1);
-    expect(t.s.placement!.bon).toBe(true);
-    const ecart = Math.hypot(t.s.placement!.ou!.x - o.x, t.s.placement!.ou!.y - o.y);
-    expect(ecart).toBeGreaterThan(1);
-    expect(ecart).toBeLessThan(8);
-    contexte(t.s).actions[0]!.faire();
-    expect([t.s.construire.liste?.case?.id, t.s.guides.marques, t.s.guides.cible ?? null, t.s.guides.apercu]).toEqual(['d-hutte_branches', [], null, undefined]);
+    expect([t.s.partie.etat.exterieurs.length, t.s.main?.genre, t.s.placement, t.s.tiroir]).toEqual([n + 1, 'exterieur', null, null]);
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Tourner', 'Terminer']);
+    // Un toucher pose la suivante.
+    t.toucher(o.x + 6, o.y);
+    expect([t.s.partie.etat.exterieurs.length, ligne(t)]).toEqual([n + 2, expect.stringMatching(/^Hutte de branches/)]);
+    contexte(t.s).actions.at(-1)!.faire();
+    expect([t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.recents[0], t.s.construire.liste?.case?.id]).toEqual([null, 'construire', 'abris', 'd-hutte_branches', 'd-hutte_branches']);
   });
-  it('des arbres de suite, sans choisir de dessin : chacun a le sien ; un dessin choisi reste', () => {
+  it('« Retour » avant « Bâtir » : la liste revient sur sa ligne, avec son dessin, et rien ne traîne sur la carte', () => {
     const t = pays();
-    const planter = (look: number | null): number => { t.choisir('exterieur/chene', look); t.batir(o.x + t.s.partie.etat.exterieurs.length * 4 - 8, o.y); return t.s.partie.etat.exterieurs.at(-1)!.modele; };
     t.s.construire.montrer({ source: 'exterieur', id: 'chene' });
-    const [a, b, c] = [planter(null), planter(null), planter(null)];
-    expect(new Set([a, b, c]).size).toBe(3);
-    expect([planter(1), planter(1), t.s.construire.liste?.look]).toEqual([1, 1, 1]);
+    t.choisir('exterieur/chene', 1);
+    t.s.placement!.viser({ x: o.x, y: o.y });
+    contexte(t.s).actions[0]!.faire();
+    expect([t.s.main, t.s.construire.liste?.vise, t.s.construire.liste?.look, t.s.guides.marques, t.s.guides.apercu]).toEqual([null, 'exterieur/chene', 1, [], undefined]);
   });
   it('un chantier touché dit encore ce qu’il lui faut', () => {
     const t = pays();
     t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
     t.batir(o.x, o.y);
-    t.s.tiroir = null;
-    t.s.construire.reculer();
-    t.s.tiroir = null;
+    t.s.prendre(null);
     t.s.selection.choisir({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.at(-1)!.id });
     expect(ligne(t)).toMatch(/^Hutte de branches (\d+ \/ )?8$/);
   });
-  it('« Renoncer » avant de bâtir : rien n’a changé', () => {
+  it('« Retour » avant de bâtir : rien n’a changé', () => {
     const t = pays();
     t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
     contexte(t.s).actions[0]!.faire();

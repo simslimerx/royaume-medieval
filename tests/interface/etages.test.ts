@@ -142,7 +142,7 @@ describe('agir sous terre', () => {
     t.s.roulette.lancer('roche-suite');
     expect([t.s.outil, t.r.n, t.s.pinceau.etage]).toEqual(['terrain', -2, -2]);
     expect(consignePinceau(t.s)).toMatch(/étage −2/);
-    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Renoncer', 'Gomme', 'Creuser']);
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Retour', 'Gomme', 'Creuser']);
     const [a, b] = [milieu(l.case_(7, 1)), milieu(l.case_(7, 3))];
     t.glisser([[a.x, a.y], [b.x, b.y]]);
     t.s.pinceau.suivre(t.s.partie.etat);

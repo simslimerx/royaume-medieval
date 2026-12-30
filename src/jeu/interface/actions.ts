@@ -26,7 +26,7 @@ import type { Travail } from './outils/pinceau';
 import { estEnSerie } from './outils/poser';
 import { enMetres } from './outils/suivi';
 import { enChaine } from './outils/tracer';
-import type { Main } from './outils/types';
+import { type Main, enSerie } from './outils/types';
 import { nombreHalles, nombrePieces, portailDe, seTourne } from './selection';
 import type { Session } from './session';
 import { offre } from './tiroirs/offre';
@@ -111,7 +111,7 @@ export function barreOutil(s: Session): Action[] | null {
   const { main, construire: k } = s;
   // « Annuler », en haut, ne reprend que le dernier geste : celui-ci a un autre nom, parce qu'il efface tout.
   const trace = s.pont ? !!s.pont.a : s.outil === 'terrain' && !main ? !s.pinceau.vide : (main?.genre === 'sol' || enChaine(main)) && (k.entame || s.trace.coins > 0);
-  const annuler = a('annuler-ouvrage', trace ? 'Effacer le tracé' : 'Renoncer', 'croix', () => k.renoncer(), { commande: 'echapper' });
+  const annuler = a('annuler-ouvrage', trace ? 'Effacer le tracé' : 'Retour', 'croix', () => k.renoncer(), { commande: 'echapper' });
   const batir = (possible: boolean, faire: () => void, mot = 'Bâtir', id = 'batir'): Action => a(id, mot, 'valider', faire, { principal: true, inactif: !possible, ...(id === 'valider-zone' && { commande: 'valider-zone' }) });
   if (s.placement) {
     const { placement: p } = s;
@@ -126,6 +126,10 @@ export function barreOutil(s: Session): Action[] | null {
     const { brosse: b } = s;
     const mode = (m: ModeSol, libelle: string, icone: NomIcone): Action => a(m, libelle, icone, () => s.choisirTravailSol(b.mode === m ? 'peindre' : m), { actif: b.mode === m });
     return [annuler, a('largeur-sol', `${String(b.largeur).replace('.', ',')}\u00a0m`, 'pinceau', () => b.largeurSuivante(), { dit: 'Largeur du pinceau' }), mode('gommer', 'Gomme', 'gomme'), mode('remplir', 'Remplir', 'remplir'), batir(k.entame, () => k.terminer())];
+  }
+  if (enSerie(main)) {
+    const tourne = main.genre !== 'ouverture' && !estMural(main);
+    return [...(k.entame ? [] : [annuler]), ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(k.entame, () => k.terminer(), 'Terminer', 'terminer')];
   }
   if (main) return [annuler, batir(k.entame, () => { if (enChaine(main)) s.trace.terminer(); k.terminer(); }, main.genre === 'materiau' ? 'Garder' : 'Bâtir')];
   if (s.outil === 'terrain') return barreTerrain(s, annuler);

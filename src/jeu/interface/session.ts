@@ -609,7 +609,7 @@ export class Session implements EcouteurGestes {
       this.placement.attendre(pres);
     }
   }
-  /** « Bâtir » : ce qui se montre est commandé, et rien ne reste en main ; la liste d'où l'on vient est là pour recommencer. */
+  /** « Bâtir » : ce qui se montre est commandé. */
   batirIci(): void {
     if (this.pont) {
       if (!this.pont.batir()) return;
@@ -617,8 +617,7 @@ export class Session implements EcouteurGestes {
       return this.construire.terminer();
     }
     const { placement } = this;
-    const ou = placement?.ou;
-    if (ou) this.construire.poser(ou, () => placement.batir());
+    if (placement?.ou) this.construire.poser(() => placement.batir());
     this.version++;
   }
   /** Faire quelque chose sans rien dire ni vibrer : on essaie. */

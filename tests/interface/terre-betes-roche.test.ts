@@ -37,12 +37,12 @@ describe('creuser et combler', () => {
   it('la barre du pinceau : annuler, la largeur, la gomme, et ce que l’on fait', () => {
     const t = pays();
     t.s.prendreTerre('creuser');
-    expect(boutons(t)).toEqual(['Renoncer', '2\u00a0m', 'Gomme', 'Creuser']);
+    expect(boutons(t)).toEqual(['Retour', '2\u00a0m', 'Gomme', 'Creuser']);
     expect(contexte(t.s).actions.at(-1)!.inactif).toBe(true);
     t.s.revenir();
     expect([t.s.outil, t.s.tiroir, t.s.construire.section]).toEqual(['jardin', 'construire', 'terrain']);
     t.s.prendreTerre('agrandir');
-    expect(boutons(t)).toEqual(['Renoncer', expect.stringMatching(/m$/), 'Gomme', 'Acheter']);
+    expect(boutons(t)).toEqual(['Retour', expect.stringMatching(/m$/), 'Gomme', 'Acheter']);
     t.s.prendreTerre('remblayer');
     expect(boutons(t).at(-1)).toBe('Combler');
   });

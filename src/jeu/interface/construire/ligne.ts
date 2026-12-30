@@ -1,3 +1,4 @@
+import { enSerie } from '../outils/types';
 import { SOLS } from '../../../donnees/materiaux';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { nombre } from '../../../economie';
@@ -56,7 +57,7 @@ export function lireLigne(s: Session): Ligne | null {
     if (p.vide) return { nom, morceaux: [{ texte: p.gomme ? 'La gomme efface' : 'Glisse le doigt pour peindre' }] };
     return { nom, dit: a.resume, morceaux: a.possible || (a.morceaux?.some((m) => m.ton === 'manque')) ? (a.morceaux ?? []) : [{ texte: enBref(a.raison ?? a.resume), ton: 'manque' }] };
   }
-  if (s.placement) {
+  if (s.placement || enSerie(main)) {
     const d = devisDuMoment(s);
     const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';
     return { nom, morceaux: s.vit ? prixDe(d, true) : [{ texte: 'Gratuit ici' }] };

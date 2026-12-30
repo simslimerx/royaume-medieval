@@ -83,13 +83,14 @@ function mainDe(o) {
     await o.toucher(p);
     await attendre(140);
   };
-  /** Ce qui est en cours est gardé par le bouton rouge ; rien de fait, on y renonce. La chose est déjà bâtie ? Sa liste, revenue, se referme sur les cases. */
+  /** Ce qui est en cours est gardé par le bouton rouge ; rien de fait, on y renonce. « Terminer » rend la liste : on la referme sur les cases. */
   const finir = async () => {
     const e = await ou();
     if (e.liste === 'case') return clic('.retour-k');
     if (e.etage !== 'actions') return;
     const b = await lire(() => { const x = document.querySelector('.outils .terminer'); return !!x && !x.disabled; });
     await clic(b ? '.outils .terminer' : '.outils .revenir');
+    if ((await ou()).liste === 'case') await clic('.retour-k');
   };
   /** Rien n'est bâti : ce qui se montre s'en va, et sa liste se referme. */
   const renoncer = async () => { await clic('.outils .revenir'); if ((await ou()).liste === 'case') await clic('.retour-k'); };
@@ -2194,7 +2195,7 @@ async function decisions(vue) {
   verifier(arbres.slice(1).every((a, i) => a.modele !== arbres[i].modele), 'deux voisins n’ont pas le même modèle');
   await t.main.finir();
   await photo('termine');
-  verifier((await t.lire(() => window.jeu.session.main)) === null, 'rien ne reste en main');
+  verifier((await t.lire(() => window.jeu.session.main)) === null, 'Terminer lâche l’objet');
 
   const avant = await heure();
   await t.attendre(700);
@@ -3127,7 +3128,7 @@ async function paysNeuf(vue, prefixe, recit, texte) {
     prendreHutte: () => lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 }); }),
     /** Une réserve bien garnie : l'essai porte sur les chantiers, pas sur la coupe du bois. */
     garnir: () => lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const [s, ...reste] = e.simulation.stocks; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: [{ ...s, contenu: { ...s.contenu, bois: 400, pierre: 200, paille: 400, pain: 200, graines_plants: 40 } }, ...reste] } }); }),
-    /** Bâtit là ce que l'on a en main, puis referme sa liste. */
+    /** Bâtit là ce que l'on a en main, puis Terminer. */
     async poser(p) { await t.toucher(await m(p.x, p.y)); await t.main.finir(); },
     /** Une bande de champ, par le milieu des cases : sur leur limite, un arrondi décale le pinceau d'un mètre, et l'herbe laissée entre deux bandes en ferait deux champs. */
     bande: (de, a, y) => o.peindre({ x: de + 0.5, y: y + 0.5 }, { x: a + 0.5, y: y + 0.5 }),
@@ -3251,7 +3252,7 @@ async function chantier(vue) {
   await o.attendre(300);
   await autour(centre, 5);
   await o.poser({ x: x0 + 0.9, y: centre.y });
-  // « Bâtir » a rendu le tiroir.
+  // « Terminer » a rendu le tiroir.
   if (!(await page.locator('.tiroir').isVisible())) await t.main.section('dormir');
   await t.main.modele('Foyer');
   await o.attendre(300);

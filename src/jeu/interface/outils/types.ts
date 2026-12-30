@@ -66,3 +66,5 @@ export interface Outil {
   /** Geste à lancer quand le doigt glisse depuis `depart` et se trouve déjà en `ici` (px), ou null : la carte bouge. */
   saisir(s: Session, depart: Vec, ici: Vec): GesteOutil | null;
 }
+/** Ce qui se pose plusieurs fois de suite, un toucher chacun, et reste en main jusqu'à « Terminer ». */
+export const enSerie = (m: Main | null): m is Extract<Main, { genre: 'meuble' | 'exterieur' | 'ouverture' }> => m?.genre === 'meuble' || m?.genre === 'exterieur' || m?.genre === 'ouverture';
