@@ -295,6 +295,25 @@ function coucher(m: Monde, p: Personne): Activite {
   const rentre = froideur(m) >= FROIDEUR_FEU && p.besoins.sommeil < SEUILS.sommeil && !!la.lieu && (!enRoute(m, p) || Math.hypot(la.lieu.x - p.x, la.lieu.y - p.y) <= ROUTE.soir);
   return la.lieu && !rentre && horsDePortee(m, p, la.lieu) ? { genre: 'dormir', etape: 'faire' } : la;
 }
+/** Il a déjà froid et va dormir près d'un foyer vide, avec du bois à portée : il le garnit d'abord. Il repartait sinon au matin plus transi que la veille. */
+function garnirAvantDeDormir(m: Monde, p: Personne): Activite | null {
+  if (froideur(m) < FROIDEUR_FEU || p.statut === 'libre' || p.besoins.froid < SEUILS.froidPasse || p.besoins.sommeil >= SANTE.bout || !mainsLibres(p) || (p.vie && petitAide(m, p))) return null;
+  const { lieu } = coucher(m, p);
+  if (!lieu || !aCote(p, lieu)) return null;
+  const la = { ...p, x: lieu.x, y: lieu.y };
+  const siens = foyers(m, maisonOu(m, la)?.id ?? demeureEn(m.etat, la)?.id ?? '');
+  if (siens.some((s) => quantite(s.contenu, 'bois') > RIEN)) return null;
+  for (const s of siens) {
+    const t = estInaccessible(m, s.id) ? null : travailDe(m, `b:${s.id}`);
+    if (t?.transport) return debuter(t);
+  }
+  return null;
+}
+/** Il est en train de le faire : ni son lit, ni sa route, ni un ordre ne l'en détourne. */
+const garnitPourLaNuit = (m: Monde, p: Personne): boolean => {
+  const foyer = p.activite.genre === 'porter' && p.activite.cle?.startsWith('b:') ? stockDe(m, p.activite.cle.slice(2)) : undefined;
+  return !!foyer && aCote(p, foyer) && p.besoins.froid >= SEUILS.froidPasse && p.besoins.sommeil < SANTE.bout && p.besoins.sommeil >= SEUILS_ORDRE.nuit;
+};
 function lieuChaud(m: Monde, p: Personne): Activite | null {
   let mieux: Stock | null = null;
   let d = Infinity;
@@ -454,7 +473,8 @@ function decider(m: Monde, p: Personne): Activite | null {
     const reveil = sommeil <= 0.02 || appele || (!nuit && !force && sommeil < SEUILS.reveil) || (faim >= 0.9 && sommeil < 0.6 && mangeraitIci(m, p));
     return reveil ? OISIF : null;
   }
-  if (sommeil >= s.sommeil) return coucher(m, p);
+  const garnit = garnitPourLaNuit(m, p);
+  if (sommeil >= s.sommeil && !garnit) return garnirAvantDeDormir(m, p) ?? coucher(m, p);
   if (faim >= s.faim || (!ordre && heureDeRepas && faim >= SEUILS.repas)) {
     const route = enRoute(m, p);
     const r: Activite | null = route && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : repas(m, p, !!route);
@@ -468,7 +488,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   // Et il finit de se chauffer avant de ressortir : sans quoi il irait du feu à l'eau sans fin, toujours aussi transi et assoiffé.
   const seChauffe = genre === 'se_chauffer' && p.activite.etape === 'faire' && froid >= SEUILS.froidPasse && p.besoins.soif! < SOIF_PRESSANTE && quantite(stockDe(m, p.activite.de)?.contenu ?? {}, 'bois') > RIEN;
   if (eau && !seChauffe && !(gele && eau.lieu && !aCote(p, eau.lieu))) return eau;
-  if (dormirIci) return (nuit && !ordre && !envoye && m.sim.roles ? allerAuBain(m, p) : null) ?? coucher(m, p);
+  if (dormirIci && !garnit) return (nuit && !ordre && !envoye && m.sim.roles ? allerAuBain(m, p) : null) ?? garnirAvantDeDormir(m, p) ?? coucher(m, p);
   const chez = sansBesoins(m.sim, p) ? null : rentrerATemps(m, p);
   if (chez) return chez;
   if (versSonFeu && genre !== 'se_chauffer' && (tard || froid >= SEUILS.froidPasse)) return versSonFeu;
@@ -1259,6 +1279,7 @@ export function vivre(m: Monde, i: number): boolean {
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (promene(p) || p.activite.halte) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
+  else if (garnitPourLaNuit(m, p)) { /* il continue */ }
   else if (p.voyage && !VITALES.has(p.activite.genre) && p.activite.cle?.[0] !== 'r') p = repartir(m, p);
   else if ((!VITALES.has(p.activite.genre) && !(porteAuFeu(m, p) && p.besoins.froid >= SEUILS_ORDRE.froid) && !vaPuiser(m, p) && !(m.sim.soif && vaAuPuits(m, p))) || p.activite.ordre !== undefined) p = suivreOrdre(m, p);
   if (p.cheval !== undefined && !chevalAttendu(m, p)) p = sansCheval(p);

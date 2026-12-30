@@ -95,4 +95,13 @@ describe('l’hiver, avec un feu à portée', () => {
     }
     expect(vus).toBeGreaterThan(0);
   });
+
+  it.each([[3, false], [2, true]] as const)('rentré dormir près d’un foyer vide, il le garnit d’abord : au matin il est réchauffé (pays %i, en route : %s)', (graine, enRoute) => {
+    const e0 = hiver(domaine({ graine, taille: 'grande' }), 21, 0);
+    const las = avecSim(e0, { personnes: e0.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, besoins: { ...p.besoins, froid: 0.55, sommeil: 0.8, faim: 0.1 } } : p)) });
+    const r = vivre(enRoute ? envoyer(las, 300).e : las, 9);
+    expect(r.gelees).toBe(0);
+    expect(lui(r.e).besoins.froid).toBeLessThan(0.3);
+    expect(lui(r.e).besoins.sommeil).toBeLessThan(0.5);
+  });
 });
