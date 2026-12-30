@@ -82,7 +82,7 @@ export function creerBarres(s: Session, commandes: Commandes, mode: () => ModeDe
   outils.setAttribute('aria-label', 'Outils');
 
   const passer = (id: string, libelle: string, ic: NomIcone, actif?: boolean): Action => ({ id, libelle, icone: ic, commande: id, faire: () => commandes[id]!(), ...(actif !== undefined && { actif }) });
-  const retour: Action = { id: 'retour', libelle: 'Annuler', icone: 'croix', commande: 'echapper', faire: () => s.revenir() };
+  const retour: Action = { id: 'retour', libelle: 'Renoncer', icone: 'croix', commande: 'echapper', faire: () => s.revenir() };
   /** Ce que la barre montre en ce moment : la barre de tous les jours, ou ce qui se fait de l'ouvrage en cours. */
   const etage = (): { cle: string; titre: string; actions: Action[] } => {
     // On trace la terre d'une famille, ou la zone commune : rien d'autre ne se fait en même temps.

@@ -13,10 +13,10 @@ import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, o
 
 /**
  * Où l'on en est dans Construire : la section ouverte, la liste d'une case, ce que l'on est en train de poser, de tracer ou de retoucher.
- * Tout ce qui se fait depuis « Placer », « Peindre » ou « Tracer » est un seul ouvrage : « Annuler », en bas, le défait en entier. Sans DOM.
+ * Tout ce qui se fait depuis « Placer », « Peindre » ou « Tracer » est un seul ouvrage : à gauche, en bas, « Effacer le tracé » (ou « Renoncer ») le défait en entier. Sans DOM.
  */
 
-/** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Annuler » et le bouton rouge. */
+/** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Renoncer » et le bouton rouge. */
 export type Retouche = 'deplacer' | 'copier' | 'agrandir' | 'plier';
 export interface Liste {
   /** Bâtir du neuf. */
@@ -25,6 +25,8 @@ export interface Liste {
   change?: Changement;
   /** Le modèle à montrer d'abord. */
   vise?: string;
+  /** Le dessin que l'on avait choisi ; null : il varie. */
+  look?: number | null;
 }
 
 export class Construire {
@@ -55,6 +57,10 @@ export class Construire {
   retenir: (l: readonly string[]) => void = () => {};
   /** Le doigt vient de « Mon terrain », de « Champs »… : on y revient en annulant. */
   private depuis: Case | null = null;
+  /** Ce que l'on a pris dans une liste : une fois bâti, la même liste revient, sur la même ligne. */
+  private pris: { cle: string; look: number | null } | null = null;
+  /** Où l'on vient de bâtir la même chose : la suivante se propose à côté. */
+  private bati: { cle: string; ou: Vec } | null = null;
   /** Où en était l'historique quand cet ouvrage a commencé ; null : rien en cours. */
   private debut: { pas: number; etat: EtatJeu } | null = null;
 
@@ -143,10 +149,12 @@ export class Construire {
   commencer(c: Case | null = null): void {
     this.debut = { pas: this.s.partie.pas, etat: this.s.partie.etat };
     this.depuis = c;
+    this.pris = null;
   }
   finir(): void {
     this.debut = null;
     this.depuis = null;
+    this.pris = null;
     this.retouche = null;
   }
   /** Le bouton rouge d'une liste. `look` : le dessin voulu ; null, il change à chaque pose. */
@@ -175,18 +183,41 @@ export class Construire {
         s.prendreMur();
         return s.ouvrir(null);
       case 'sol': return s.prendreSol(m.entree!.id);
-      case 'maison': return s.placer({ genre: 'plan', plan: m.plan! });
+      case 'maison':
+        s.placer({ genre: 'plan', plan: m.plan! });
+        break;
       default: {
         const e = m.entree!;
         const objet = enMain(e, look ?? undefined);
         if (objet.genre === 'ouverture') s.retenirStyle(e.id);
-        s.placer(objet as Main);
+        s.placer(objet as Main, this.bati?.cle === m.cle ? this.bati.ou : undefined);
       }
     }
+    this.pris = { cle: m.cle, look };
   }
-  /** « Annuler », en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
+  /** La liste d'où vient ce que l'on tenait, sur la même ligne : reprendre le même ne demande qu'un toucher. */
+  private rendre(c = this.depuis, pris = this.pris): void {
+    const { s } = this;
+    const { message } = s;
+    this.ouvrir(this.section === 'recents' ? 'recents' : (c?.section ?? this.section));
+    if (c) this.liste = { case: c, ...(pris && { vise: pris.cle, look: pris.look }) };
+    s.message ??= message;
+    s.version++;
+  }
+  /** « Bâtir » : la chose se pose à cet endroit, et rien ne reste en main. Poser peut déjà clore l'ouvrage : on retient d'abord d'où il vient. */
+  poser(ou: Vec, batir: () => boolean): void {
+    const { depuis, pris } = this;
+    if (!batir()) return;
+    this.noter(depuis);
+    this.bati = pris && { cle: pris.cle, ou };
+    // Une pancarte s'écrit tout de suite.
+    if (this.s.ecriture) return this.finir();
+    this.rendre(depuis, pris);
+  }
+  /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
   renoncer(): void {
     const { s, debut, depuis, retouche } = this;
+    if (s.placement) return this.rendre();
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
     s.trace.recommencer(null);
@@ -219,7 +250,7 @@ export class Construire {
   // ───────────── Retoucher ce qui est bâti ─────────────
 
   private retouchee: Choisie | null = null;
-  /** La chose se tire, s'agrandit ou se plie avec les gestes du jeu ; « Annuler » la remet comme avant. */
+  /** La chose se tire, s'agrandit ou se plie avec les gestes du jeu ; « Renoncer » la remet comme avant. */
   retoucher(quoi: Retouche): void {
     const { s } = this;
     this.commencer();

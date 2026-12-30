@@ -83,11 +83,13 @@ function mainDe(o) {
     await o.toucher(p);
     await attendre(140);
   };
-  /** Ce qui est en cours est gardé : le bouton rouge, ou « Terminer » ; rien de fait, on y renonce. */
+  /** Ce qui est en cours est gardé par le bouton rouge ; rien de fait, on y renonce. La chose est déjà bâtie ? Sa liste, revenue, se referme sur les cases. */
   const finir = async () => {
-    if ((await ou()).etage !== 'actions') return;
-    const b = await lire(() => { const x = document.querySelector('.outils .terminer'); return { terminer: [...document.querySelectorAll('.outils button')].some((y) => y.textContent.trim() === 'Terminer' && !y.matches('.terminer')), rouge: !!x && !x.disabled }; });
-    await (b.terminer ? clic('.outils button', 'Terminer') : clic(b.rouge ? '.outils .terminer' : '.outils .revenir'));
+    const e = await ou();
+    if (e.liste === 'case') return clic('.retour-k');
+    if (e.etage !== 'actions') return;
+    const b = await lire(() => { const x = document.querySelector('.outils .terminer'); return !!x && !x.disabled; });
+    await clic(b ? '.outils .terminer' : '.outils .revenir');
   };
   /** Le retour du téléphone : un cran. */
   const reculer = async () => { await lire(() => window.jeu.session.revenir()); await attendre(260); };

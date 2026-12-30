@@ -35,8 +35,9 @@
 .rangee .bi { flex: 1 0 44px; min-width: 44px; height: 54px; padding-inline: 1px; touch-action: pan-x; }
 .rangee .bi span { font-size: 12px; letter-spacing: -0.01em; }
 .rangee .icone { width: 26px; height: 26px; }
-.rangee .bi.revenir { flex: 0 0 58px; color: var(--encre-douce); }
-@media (max-width: 400px) { .rangee .bi.revenir { flex-basis: 48px; } }
+.rangee .bi.revenir { flex: 0 0 62px; color: var(--encre-douce); }
+/* « Effacer le tracé » : deux lignes, sous la même icône. */
+.rangee .bi.revenir span { line-height: 1.05; white-space: normal; text-wrap: balance; }
 /* Sept actions sur un téléphone debout : le texte se serre un peu. */
 @media (orientation: portrait) and (max-width: 440px) { .rangee:has(> :nth-child(7)) .bi span { font-size: 11px; letter-spacing: -0.03em; } }
 .outils .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }

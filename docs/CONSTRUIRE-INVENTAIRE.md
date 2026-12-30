@@ -10,11 +10,11 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Quatre onglets en bas | Un tiroir, une rangée de 17 sections ; une section vide ne se montre pas | `contenus`, `chercher` (« toutes les sections, et rien d'autre »), écran `chercher` |
 | La loupe de chaque onglet | Une seule loupe, à droite de « À faire », pour tout Construire | `chercher`, écran `chercher` |
 | La loupe trouve entrepôt, transporteur, chasse, brouette | Pareil | `chercher` |
-| « Terminer » rend le tiroir où l'on était | Pareil ; la dernière section se rouvre aussi | `decisions`, `barre-unique` |
+| « Terminer » rend le tiroir où l'on était | « Bâtir » le rend, sans bouton « Terminer » ; la dernière section se rouvre aussi | `decisions`, `barre-unique` |
 | Tirer une carte du tiroir vers la terre | Tirer une case vers la terre | `session` (« glisser depuis le tiroir »), écran `partie` |
 | Le temps s'arrête dans Bâtir, le bouton le relance | Le temps s'arrête dans « Maison », le bouton le relance | `decisions`, `barre-unique` |
 | Les toits s'ouvrent dans Bâtir et Meubler | Dans « Maison » et les six sections de meubles | `regarder` |
-| Annuler et Refaire, en haut | Pareil, un pas à la fois. En plus, Annuler en bas défait tout l'ouvrage | `murs`, `barre-unique`, `construire` |
+| Annuler et Refaire, en haut | Pareil, un pas à la fois. En plus, « Effacer le tracé » en bas défait tout l'ouvrage | `murs`, `barre-unique`, `construire` |
 
 ## Bâtir
 
@@ -54,7 +54,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Le prix et le temps | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
 | Le petit « i » | Au bout de chaque ligne, et dans le petit menu de la chose posée | `menu-meuble`, écran `batir`, `chercher` |
 | Un dessin qui varie, ou un dessin choisi | Les dessins à côté du nom ; « Varié » pour le dehors | `decisions` |
-| Poser plusieurs fois de suite, puis Terminer | Pareil : « Bâtir » pose, on touche une autre place, puis « Terminer » | `decisions`, `construire` |
+| Poser plusieurs fois de suite, puis Terminer | « Bâtir » pose et rend la liste, sur la même ligne et le même dessin ; « Placer » reprend le même, proposé à côté du dernier | `decisions`, `construire` |
 | Tirer une chose posée | Pareil, ou « Déplacer » | `menu-meuble`, `session` |
 | Tourner : bouton, poignée, deux doigts, molette | « Tourner » dans la barre de « Déplacer » ; poignée, doigts et molette pareils | `session`, `retours`, `clavier` |
 | Remplacer un meuble, garder l'ancien | « Modèle » | `menu-meuble` |
@@ -93,11 +93,12 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 
 ## Ce qui est nouveau
 
-« À faire » en tête du tiroir, « Récents » (huit), la pose qui se montre avant « Bâtir », Annuler qui défait tout l'ouvrage, le pont tiré d'une
+« À faire » en tête du tiroir, « Récents » (huit), la pose qui se montre avant « Bâtir », « Effacer le tracé », qui défait tout l'ouvrage, le pont tiré d'une
 rive à l'autre, le prix qui grandit pendant qu'on trace.
 
 ## Ce qui a changé de façon voulue
 
-- On ne pose plus au premier toucher : la chose se montre, « Bâtir » la commande.
+- On ne pose plus au premier toucher : la chose se montre, « Bâtir » la commande, et rien ne reste en main (choix du créateur).
+- En bas, « Effacer le tracé » (ou « Renoncer » quand rien n'est tracé) ; « Annuler », en haut, ne reprend que le dernier geste.
 - Toucher l'herbe, sans rien tenir, ramène en Agir.
-- Pendant qu'on tient une chose, on n'en change plus la matière sur place : Annuler rend la liste.
+- Pendant qu'on tient une chose, on n'en change plus la matière sur place : Renoncer rend la liste.

@@ -102,20 +102,21 @@ export function contexte(s: Session): { titre: string; actions: Action[] } {
 
 // ───────────────────────────── La barre, pendant qu'on place, peint, trace ou déplace ─────────────────────────────
 
-/** Annuler à gauche, les réglages au milieu, l'action en rouge à droite. Null : la barre de tous les jours. */
+/** Effacer ou renoncer à gauche, les réglages au milieu, l'action en rouge à droite. Null : la barre de tous les jours. */
 export function barreOutil(s: Session): Action[] | null {
   if (s.trace.questions.length) return [
     a('sans-porte', 'Plus tard', 'croix', () => s.trace.repondre(false), { commande: 'echapper' }),
     a('oui-porte', 'Ajouter', 'porte', () => s.trace.repondre(true), { principal: true, commande: 'valider' }),
   ];
   const { main, construire: k } = s;
-  const annuler = a('annuler-ouvrage', 'Annuler', 'croix', () => k.renoncer(), { commande: 'echapper' });
+  // « Annuler », en haut, ne reprend que le dernier geste : celui-ci a un autre nom, parce qu'il efface tout.
+  const trace = s.pont ? !!s.pont.a : s.outil === 'terrain' && !main ? !s.pinceau.vide : (main?.genre === 'sol' || enChaine(main)) && (k.entame || s.trace.coins > 0);
+  const annuler = a('annuler-ouvrage', trace ? 'Effacer le tracé' : 'Renoncer', 'croix', () => k.renoncer(), { commande: 'echapper' });
   const batir = (possible: boolean, faire: () => void, mot = 'Bâtir', id = 'batir'): Action => a(id, mot, 'valider', faire, { principal: true, inactif: !possible, ...(id === 'valider-zone' && { commande: 'valider-zone' }) });
   if (s.placement) {
     const { placement: p } = s;
     const tourne = (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
-    // Déjà posé une fois : ce qui est fait reste, on ne fait que s'arrêter là.
-    return [p.faits ? a('terminer', 'Terminer', 'croix', () => k.terminer()) : annuler, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
+    return [annuler, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
   }
   if (s.pont) {
     const { pont } = s;
@@ -126,7 +127,7 @@ export function barreOutil(s: Session): Action[] | null {
     const mode = (m: ModeSol, libelle: string, icone: NomIcone): Action => a(m, libelle, icone, () => s.choisirTravailSol(b.mode === m ? 'peindre' : m), { actif: b.mode === m });
     return [annuler, a('largeur-sol', `${String(b.largeur).replace('.', ',')}\u00a0m`, 'pinceau', () => b.largeurSuivante(), { dit: 'Largeur du pinceau' }), mode('gommer', 'Gomme', 'gomme'), mode('remplir', 'Remplir', 'remplir'), batir(k.entame, () => k.terminer())];
   }
-  if (main) return [annuler, batir(k.entame, () => { if (enChaine(main)) s.trace.terminer(); k.terminer(); }, main.genre === 'materiau' ? 'Terminer' : 'Bâtir')];
+  if (main) return [annuler, batir(k.entame, () => { if (enChaine(main)) s.trace.terminer(); k.terminer(); }, main.genre === 'materiau' ? 'Garder' : 'Bâtir')];
   if (s.outil === 'terrain') return barreTerrain(s, annuler);
   if (k.retouche) {
     const { cible } = s.selection;

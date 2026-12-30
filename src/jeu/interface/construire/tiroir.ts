@@ -306,6 +306,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
       const courant = k.liste!.change?.courant();
       const m = l.find((x) => x.cle === (k.liste!.vise ?? courant?.cle)) ?? viseDe(s.partie.etat, l);
       if (m) regarder(m);
+      if (m && k.liste!.look !== undefined && m.cle === k.liste!.vise) look = k.liste!.look;
       liste.replaceChildren();
     }
     const m = l.find((x) => x.cle === vu) ?? l[0];

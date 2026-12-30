@@ -54,7 +54,7 @@ describe('les sections', () => {
 });
 
 describe('un ouvrage', () => {
-  it('la chose se montre avec son prix, « Bâtir » la commande, une autre suit, « Terminer » rend sa section', () => {
+  it('la chose se montre avec son prix, « Bâtir » la commande et rend la liste, sur la même ligne', () => {
     const t = pays();
     t.s.ouvrirConstruire('abris');
     t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
@@ -62,26 +62,30 @@ describe('un ouvrage', () => {
     const n = base.exterieurs.length;
     expect(t.s.partie.etat.exterieurs).toHaveLength(n);
     expect(ligne(t)).toMatch(/^Hutte de branches (\d+ \/ )?8$/);
-    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Annuler', 'Tourner', 'Bâtir']);
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Renoncer', 'Tourner', 'Bâtir']);
     t.batir(o.x, o.y);
-    expect([t.s.partie.etat.exterieurs.length, contexte(t.s).actions[0]!.libelle]).toEqual([n + 1, 'Terminer']);
-    t.batir(o.x + 5, o.y);
-    contexte(t.s).actions[0]!.faire();
-    expect([t.s.partie.etat.exterieurs.length, t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.recents[0]]).toEqual([n + 2, null, 'construire', 'abris', 'd-hutte_branches']);
+    expect([t.s.partie.etat.exterieurs.length, t.s.main, t.s.placement, t.s.tiroir, t.s.construire.section, t.s.construire.recents[0]]).toEqual([n + 1, null, null, 'construire', 'abris', 'd-hutte_branches']);
+    // Le même, d'un toucher : il se propose à côté du premier.
+    t.choisir();
+    expect([(t.s.main as { type?: string }).type, t.s.tiroir]).toEqual(['hutte_branches', null]);
+    for (let i = 0; i < 4; i++) t.s.placement!.suivre(0.1);
+    expect(t.s.placement!.bon).toBe(true);
+    expect(Math.hypot(t.s.placement!.ou!.x - o.x, t.s.placement!.ou!.y - o.y)).toBeLessThan(8);
   });
-  it('Annuler, en bas, avant de bâtir : rien n’a changé', () => {
+  it('« Renoncer » avant de bâtir : rien n’a changé', () => {
     const t = pays();
     t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
     contexte(t.s).actions[0]!.faire();
     expect([t.s.partie.etat.exterieurs.length, t.s.main, t.pas()]).toEqual([base.exterieurs.length, null, 0]);
   });
-  it('une clôture : la longueur et le prix grandissent ; Annuler, en bas, défait tous ses coins', () => {
+  it('une clôture : la longueur et le prix grandissent ; « Effacer le tracé » défait tous ses coins', () => {
     const t = pays();
     t.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 });
     for (const [x, y] of [[0, 0], [4, 0]] as const) t.toucher(o.x + x, o.y + y);
     expect(ligne(t)).toMatch(/ 4 m /);
     t.toucher(o.x + 4, o.y + 3);
     expect(ligne(t)).toMatch(/ 7 m /);
+    expect(contexte(t.s).actions[0]!.libelle).toBe('Effacer le tracé');
     contexte(t.s).actions[0]!.faire();
     expect([t.s.partie.etat.traces.length, t.pas()]).toEqual([base.traces.length, 0]);
   });

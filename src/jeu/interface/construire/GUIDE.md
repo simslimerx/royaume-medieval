@@ -15,7 +15,7 @@ Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rang�
 
 ## Un ouvrage
 
-`commencer()` retient où en est l'historique. Ensuite, chaque pose, coin ou coup de pinceau est un pas ordinaire : Annuler, en haut, les reprend un à un. En bas, « Annuler » (`renoncer()`) revient au début de l'ouvrage, et le bouton rouge (`terminer()`) garde tout. Pour mettre quelque chose en main depuis l'interface : `s.placer(main)`, jamais `s.prendre(main)`, qui ne montre pas la chose avant de la bâtir.
+`commencer()` retient où en est l'historique. Ensuite, chaque pose, coin ou coup de pinceau est un pas ordinaire : Annuler, en haut, les reprend un à un. En bas, « Effacer le tracé » ou « Renoncer » (`renoncer()`) revient au début de l'ouvrage, et le bouton rouge (`terminer()`) garde tout. Une chose placée ne reste pas en main : `poser()` rend la liste d'où elle vient. Pour mettre quelque chose en main depuis l'interface : `s.placer(main)`, jamais `s.prendre(main)`, qui ne montre pas la chose avant de la bâtir.
 
 ## Ajouter
 

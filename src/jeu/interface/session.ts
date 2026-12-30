@@ -609,7 +609,7 @@ export class Session implements EcouteurGestes {
       this.placement.attendre(pres);
     }
   }
-  /** « Bâtir » : ce qui se montre est commandé. Ce qui se pose en série reste en main ; le reste laisse la chose choisie. */
+  /** « Bâtir » : ce qui se montre est commandé, et rien ne reste en main ; la liste d'où l'on vient est là pour recommencer. */
   batirIci(): void {
     if (this.pont) {
       if (!this.pont.batir()) return;
@@ -617,14 +617,8 @@ export class Session implements EcouteurGestes {
       return this.construire.terminer();
     }
     const { placement } = this;
-    const c = this.construire.caseEnCours;
-    if (!placement?.batir()) return;
-    this.construire.noter(c);
-    if (this.main) {
-      // La suivante attend qu'on lui montre sa place.
-      this.selection.choisir(null);
-      if (!this.message) this.avis('C’est noté. Touche une autre place, ou Terminer.', 'info', true);
-    } else this.construire.finir();
+    const ou = placement?.ou;
+    if (ou) this.construire.poser(ou, () => placement.batir());
     this.version++;
   }
   /** Faire quelque chose sans rien dire ni vibrer : on essaie. */
