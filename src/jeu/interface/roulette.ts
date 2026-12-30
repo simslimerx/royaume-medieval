@@ -17,7 +17,8 @@ import { sansMarque } from './tas';
  * Le petit menu d'Agir : on tient le doigt sur une chose, ses actions paraissent à côté. Glisser jusqu'à l'une et lever la lance ; lever
  * sans avoir glissé laisse le menu ouvert, et l'on touche ce que l'on veut. Chaque action dit dessous ce qu'elle donne et combien de temps
  * (`deuxLignes.ts`) ; au-delà de cinq, les quatre plus utiles, puis « Le reste » à déplier. Les gestes simples (aller, modifier) partagent
- * une rangée ; lire et fermer sont dans le titre. Sans élément de page : `rouleau.ts` le dessine, aux hauteurs calculées ici.
+ * une rangée ; lire et revenir sont dans le titre. Ni croix ni mot de pause : on touche à côté, et le temps arrêté se lit en haut de l'écran.
+ * Sans élément de page : `rouleau.ts` le dessine, aux hauteurs calculées ici.
  */
 
 export interface Cran {
@@ -59,11 +60,10 @@ export interface Cran {
 }
 type Fixe = Omit<Cran, 'bref' | 'note' | 'sous' | 'sorte' | 'detail'>;
 const fixe = (c: Fixe): Cran => ({ ...c, bref: c.nom, note: '', sous: '', detail: '', sorte: 'proposee' });
-/** Ce que l'on peut faire sans donner d'ordre : lire, modifier, renoncer. */
+/** Ce que l'on peut faire sans donner d'ordre : lire, modifier, revenir. */
 const DETAILS = fixe({ id: '+details', nom: 'Détails', icone: 'loupe', ou: 'titre' });
 const MODIFIER = fixe({ id: '+modifier', nom: 'Modifier', icone: 'construire', ou: 'geste' });
 const RETOUR = fixe({ id: '+retour', nom: 'Revenir', icone: 'retour', ou: 'titre' });
-const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre' });
 export const RESTE = '+reste';
 export const OUI = '+oui';
 const ICONES: Readonly<Record<string, NomIcone>> = {
@@ -126,8 +126,8 @@ export const ZONE_TITRE = 44;
 const HAUT_BOUTON = 44;
 /** Le menu a toujours la même largeur, sauf sur un écran plus étroit que lui. */
 export const LARGEUR = 236;
-/** Ce que le nom d'une action laisse à l'image, aux marges et au bord ; ce que prennent le chevron, les saisons, une grande image. */
-const AUTOUR = { ligne: 57, chevron: 17, saisons: 61, image: 4, note: 34, titre: 18 };
+/** Ce que le nom d'une action laisse à l'image, aux marges et au bord ; ce que prennent le chevron, les saisons, une grande image ; ce que laisse le titre, avec un bouton à sa droite ou sans. */
+const AUTOUR = { ligne: 57, chevron: 17, saisons: 61, image: 4, note: 34, titre: 18, titreNu: 28 };
 /** Sous le titre d'un chantier (px) : des cases de matériaux, trois par rangée ; une ligne de ce qui le retient (entière, jamais coupée), l'air autour, les marges. `serre` : un écran bas et plus d'une rangée. */
 export const CASES = { par: 3, haut: 58, serre: 34, ecart: 5, bas: 8 };
 const SUITE = { ligne: 16, air: 7, marge: 24 };
@@ -180,8 +180,6 @@ export class Roulette {
   titre = '';
   /** Sous le titre, une chose par ligne : son métier et son âge, ce qu'il fait, où elle en est, ce qui presse. */
   dits: readonly string[] = [];
-  /** Le temps est arrêté, et cela compte ici. */
-  pause = false;
   /** Les cases des matériaux sont plus basses : l'écran l'est aussi. */
   serre = false;
   /** Un chantier : ses matériaux, et ce qui le retient en dehors d'eux. */
@@ -271,7 +269,6 @@ export class Roulette {
     this.titre = f.avance ? f.titre.replace(/ en chantier$/, '') : f.titre;
     this.dits = direTete(f);
     [this.materiaux, this.retient] = [f.materiaux?.liste ?? [], f.materiaux?.attente ?? ''];
-    this.pause = f.note === PAUSE && !f.materiaux;
     const lignes = f.lignes.map((l): Cran => {
       const { id, nom, detail, sorte, bouton, donne, avancement, culture, saisons, choisie, pale, vers, dessin, muet, feminin, section } = l;
       const cle = sansMarque(id);
@@ -309,7 +306,7 @@ export class Roulette {
     else this.question = null;
     if (chez === apres) this.deplie = true;
     const reste: Cran[] = combien ? [{ ...fixe({ id: RESTE, nom: 'Le reste', icone: 'plus', ou: 'ligne' }), note: String(combien), detail: `${combien} autre${combien > 1 ? 's' : ''} action${combien > 1 ? 's' : ''}`, reste: this.deplie ? 'ouvert' : 'ferme' }] : [];
-    const fin = [...lignes.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : []), ANNULER];
+    const fin = [...lignes.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : [])];
     this.tous_ = [...avant, ...reste, ...apres, ...fin];
     // Plusieurs choses en cours : chacune dit ce que l'on arrête.
     const arrets = this.tous_.filter((c) => c.bref === 'Arrêter');
@@ -351,8 +348,9 @@ export class Roulette {
     return cases + (this.retient ? this.plier(this.retient, this.large - SUITE.marge, 'sous') * SUITE.ligne + SUITE.air : 0);
   }
   private get hautTete(): number {
-    const large = this.large - AUTOUR.titre - this.crans_.filter((c) => c.ou === 'titre').length * BOUTON_TITRE;
-    return Math.max(TETE.mini, TETE.air + this.plier(this.titre, large, 'titre') * TETE.titre + (this.dits.reduce((n, d) => n + this.plier(d, large, 'sous'), 0) + Number(this.pause)) * TETE.sous) + this.hautSuite;
+    const titres = this.crans_.filter((c) => c.ou === 'titre');
+    const large = this.large - (titres.some((c) => c.id !== RETOUR.id) ? AUTOUR.titre : AUTOUR.titreNu) - titres.length * BOUTON_TITRE;
+    return Math.max(TETE.mini, TETE.air + this.plier(this.titre, large, 'titre') * TETE.titre + this.dits.reduce((n, d) => n + this.plier(d, large, 'sous'), 0) * TETE.sous) + this.hautSuite;
   }
   /**
    * À côté du doigt s'il y a la place, sinon au-dessus ou au-dessous ; toujours entier à l'écran. Trop haut pour cela, il couvre le point
@@ -370,7 +368,10 @@ export class Roulette {
     const [l, suite, tete] = [this.large, this.hautSuite, this.hautTete];
     const bati = tete + gestes + 2;
     // Couché, il manque quelques pixels : il monte sur la barre du haut plutôt que de se couper.
-    const y0 = bati + total > z.y1 - z.y0 - 12 ? Math.min(z.y0, -2) : z.y0;
+    // Le temps arrêté ne se lit que là-haut : il laisse alors la barre et fait défiler sa liste, tant que deux actions s'y voient.
+    const libre = z.y1 - z.y0 - 12 - bati;
+    const sousLaBarre = !this.s.partie.etat.horloge.vitesse && libre >= 2 * ACTION.mini;
+    const y0 = total > libre && !sousLaBarre ? Math.min(z.y0, -2) : z.y0;
     const vue = Math.max(Math.min(total, ACTION.mini), Math.min(total, z.y1 - y0 - 12 - bati));
     const h = bati + vue;
     const [bas, haut] = [y0 + 6, z.y1 - 6 - h];
@@ -454,7 +455,7 @@ export class Roulette {
     if (p.y < y + tete && (p.y >= y + tete - suite || p.y > y + HAUT_BOUTON)) return -1;
     if (p.y < y + tete) {
       const premier = this.crans_.length - titres.length;
-      const retour = Number(titres[0]!.id === RETOUR.id);
+      const retour = Number(titres[0]?.id === RETOUR.id);
       if (retour && p.x < x + ZONE_TITRE) return premier;
       const k = Math.floor((x + l - p.x) / ZONE_TITRE);
       return k < titres.length - retour ? this.crans_.length - 1 - k : -1;
@@ -520,7 +521,7 @@ export class Roulette {
     if (question && c?.id === question.id) return this.demander(null);
     this.fermer();
     if (question && c?.question) return question.oui();
-    if (!c || !ancre || c.id === ANNULER.id) return;
+    if (!c || !ancre) return;
     if (c.id === RETOUR.id || c.vers) {
       if (c.vers) s.recolte.entrer(c.vers);
       else s.recolte.reculer();
@@ -586,6 +587,6 @@ export class Roulette {
     else if (!this.tenue && taille !== JSON.stringify([this.hauts, this.hautTete])) this.placer(true);
   }
   private empreinte(): string {
-    return JSON.stringify([this.crans_, this.titre, this.dits, this.pause, this.materiaux, this.retient]);
+    return JSON.stringify([this.crans_, this.titre, this.dits, this.materiaux, this.retient]);
   }
 }

@@ -264,6 +264,12 @@ function montrerProfil(nom, profile, n) {
   const par = new Map(profile.nodes.map((x) => [x.id, x]));
   profile.samples.forEach((id, i) => { const { callFrame: f } = par.get(id); const k = `${f.functionName || '(anonyme)'}:${f.lineNumber}`; propre.set(k, (propre.get(k) ?? 0) + profile.timeDeltas[i] / 1000); });
   console.log(`${nom} : ${[...propre].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, t]) => `${k} ${(t / n).toFixed(2)}`).join(' | ')} (ms par image)`);
+  // De même avec tout ce qu'elles appellent : c'est là que l'on voit quelle étape coûte. Une fonction qui s'appelle elle-même n'est comptée qu'une fois.
+  const [parent, avec] = [new Map(), new Map()];
+  for (const x of profile.nodes) for (const e of x.children ?? []) parent.set(e, x.id);
+  const nomDe = (id) => { const { callFrame: f } = par.get(id); return `${f.functionName || '(anonyme)'}:${f.lineNumber}`; };
+  profile.samples.forEach((id, i) => { const vus = new Set(); for (let q = id; q !== undefined; q = parent.get(q)) vus.add(nomDe(q)); for (const k of vus) avec.set(k, (avec.get(k) ?? 0) + profile.timeDeltas[i] / 1000); });
+  console.log(`    avec leurs appels : ${[...avec].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([k, t]) => `${k} ${(t / n).toFixed(2)}`).join(' | ')}`);
 }
 
 /** Les villes demandées, prêtes à coller dans le jeu : relues si rien des règles n'a changé depuis. */

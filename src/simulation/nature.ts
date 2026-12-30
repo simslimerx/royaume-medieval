@@ -70,7 +70,7 @@ export function actionsNature(m: Monde, cible: { point: Vec } | { sauvageId: str
   if ('sauvageId' in cible && (!s || s.type === 'roseaux' || !Object.hasOwn(SOURCES, s.type))) return [];
   const point = 'point' in cible ? cible.point : (caseLibre(grilleDe(m.etat), s!, 2) ?? s!);
   const c = colletPres(m.etat, point, 1.2);
-  if (c) return [action(m, 'collet', c.prise ? 'Relever le collet' : c.detendu ? 'Retendre le collet' : 'Reprendre le collet', { genre: 'relever_collet', colletId: c.id })];
+  if (c) return [action(m, 'collet', c.prise ? 'Relever le collet' : c.detendu ? 'Remettre le collet' : 'Enlever le collet', { genre: 'relever_collet', colletId: c.id })];
   const res: ActionRecolte[] = [];
   if ('point' in cible && bergeSous(m.etat, point)) res.push(action(m, 'pecher', 'Pêcher à la ligne', { genre: 'pecher', point }));
   if (bonnePlace(m.etat, point)) res.push(action(m, 'collet', 'Poser un collet', { genre: 'poser_collet', point }));
