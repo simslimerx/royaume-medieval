@@ -398,7 +398,7 @@ export interface VueMetier {
   nom: string;
   /** Pièces par jour, à titre de repère. */
   salaire: number;
-  /** « Il couvre et répare les toits plus vite… » Absent : un métier grisé. */
+  /** « Il couvre et répare les toits plus vite… » Absent : un métier grisé, le pêcheur ou le vigneron. */
   dit?: string;
   /** Le même en chiffres. Absent : un métier d'avant. */
   chiffre?: string;
