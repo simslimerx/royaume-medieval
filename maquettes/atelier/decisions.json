@@ -3,12 +3,13 @@
     {
       "menu": "Royaume, Aujourd’hui",
       "lignes": [
-        "La version B, « l’essentiel d’abord », avec le temps qu’il fait en une ligne tout en haut.",
+        "La version B, « l’essentiel d’abord », en compact : phrases courtes, petits boutons alignés, peu d’espace.",
+        "En haut, le temps qu’il fait, en une ligne.",
         "« Ce qui presse » : une ligne par sorte de problème (« 3 ouvriers dorment dehors »), avec le bouton qui le règle : Ramasser, Loger, Poser.",
-        "« On t’attend » : la lettre, le marchand, les voisins, avec Lire, Y aller, Répondre.",
-        "« Le reste » : Travaux en cours (ouvert), puis Lettres et Toi (repliés).",
-        "Les quatre cases du haut (habitants, lits, à manger, pièces) et les sections Réserves, Habitants et Logements ne sont plus sur cette page.",
-        "« Plus tard : Justice », en gris, est enlevé de cette page."
+        "« On t’attend » : la lettre, le marchand, les voisins, avec Lire, Y aller, Choisir, Répondre.",
+        "« Toi » : sa propre section, toujours ouverte.",
+        "« Le reste » : Travaux en cours (ouvert) et Lettres (repliées).",
+        "Enlevés de cette page : les quatre cases du haut, Réserves, Habitants, Logements et « Justice »."
       ]
     }
   ],

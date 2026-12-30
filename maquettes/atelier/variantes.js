@@ -14,7 +14,16 @@ const TRACES = {
 const picto = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="${TRACES[n]}"/></svg>`;
 const faire = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 const propre = (e) => (e ? e.textContent.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim() : '');
+const sansArticle = (t) => t.replace(/^(le |la |les |l’)/, '');
 const enListe = (l) => (l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' et ' + l.at(-1));
+
+/** Les phrases du jeu, en plus court : l'essentiel sur une ligne ou deux, le reste se lit en touchant le bouton. */
+const BREF = [
+  [/^Une lettre t’attend.*/, 'Une lettre t’attend'], [/^Le marchand est là jusqu’à (\d+ h).*/, 'Le marchand est là jusqu’à $1'], [/^Te voilà paysan libre.*couleurs.*/, 'Choisis tes couleurs'],
+  [/^(Les .+?) ont trop d’ouvrage\..*prêterais-tu (.+?) (\d+ jours?).*donnerions (\d+) pièces.*/, '$1 veulent $2 $3, pour $4 pièces'], [/^Ta fortune baisse : tes toits vieillissent.*/, 'Ta fortune baisse : répare tes toits'],
+  [/^Tu as (un fils|une fille).*prénom.*/, 'Tu as $1 : son prénom ?'], [/^(.+) a (\d+) ans\. Que va-t-il apprendre.*/, '$1, $2 ans : son métier ?'], [/^(.+) a (\d+) ans\. Que va-t-elle apprendre.*/, '$1, $2 ans : son métier ?'],
+];
+const enBref = (t) => { const x = BREF.find(([m]) => m.test(t)); return x ? t.replace(x[0], x[1]) : t; };
 
 /** Lit la page « Aujourd'hui » du jeu : ses sections, et ses problèmes regroupés, chacun avec le bouton qui le règle. */
 function lireAujourdhui(jeu, { D, k }) {
@@ -36,15 +45,15 @@ function lireAujourdhui(jeu, { D, k }) {
   };
   const reste = lignes('manque'), presse = [];
   const prendre = (motif) => { const g = []; for (const l of [...reste]) { const m = motif.exec(propre(l.querySelector('p'))); if (m) { g.push([l, m]); reste.splice(reste.indexOf(l), 1); } } return g; };
-  for (const [l, m] of prendre(/^L’hiver arrive dans (\d+) jours? : il faut (\d+) jours .*Tu en as (\d+)\. (.*)$/)) presse.push(Object.assign(probleme('manger', `L’hiver arrive dans ${m[1]} jours`, `Il manque ${m[2] - m[3]} jours de nourriture. ${m[4]}`, 'Ramasser', D.depart.agir, 'Tiens le doigt sur un buisson pour cueillir ses baies.', [l]), { faut: +m[2] }));
+  for (const [l, m] of prendre(/^L’hiver arrive dans (\d+) jours? : il faut (\d+) jours .*Tu en as (\d+)\. (.*)$/)) presse.push(Object.assign(probleme('manger', `L’hiver arrive dans ${m[1]} jours`, `Il manque ${m[2] - m[3]} jours de nourriture`, 'Ramasser', D.depart.agir, 'Tiens le doigt sur un buisson pour cueillir ses baies.', [l]), { faut: +m[2] }));
   const dehors = prendre(/^(.+) dort dehors .* dans (\d+) jours?/), lit = prendre(/^Il manque (\d+) lits?/);
   if (dehors.length || lit.length) {
     const j = Math.min(...dehors.map(([, m]) => +m[2]));
-    presse.push(probleme('dormir', dehors.length ? `${dehors.length > 1 ? dehors.length + ' ouvriers dorment' : dehors[0][1][1] + ' dort'} dehors` : `Il manque ${lit[0][1][1]} lit`, dehors.length ? `Un lit sous un toit, ou une hutte, sinon ils partent dans ${j} jours.` : 'Bâtis une maison et pose un lit dedans.', 'Loger', D.depart.meubler, 'Choisis un lit, puis pose-le sous un toit. Une hutte va aussi : Jardin, Abris.', [...dehors, ...lit].map(([l]) => l)));
+    presse.push(probleme('dormir', dehors.length ? `${dehors.length > 1 ? dehors.length + ' ouvriers dorment' : dehors[0][1][1] + ' dort'} dehors` : `Il manque ${lit[0][1][1]} lit`, dehors.length ? `Un lit ou une hutte avant ${j} jour${j > 1 ? 's' : ''}` : 'Pose un lit sous un toit', 'Loger', D.depart.meubler, 'Choisis un lit, puis pose-le sous un toit. Une hutte va aussi : Jardin, Abris.', [...dehors, ...lit].map(([l]) => l)));
   }
   const plein = prendre(/^Plus de place pour (.+?) : pose encore (.+)\.$/), sans = prendre(/^Pas de réserve pour (.+?) : pose (.+)\.$/);
-  if (plein.length) presse.push(probleme('ranger', `Plus de place pour ${enListe(plein.map(([, m]) => m[1]))}`, `Pose encore ${enListe([...new Set(plein.map(([, m]) => m[2]))])}.`, 'Poser', D.depart.jardin, 'Les rangements sont ici : Abris, Réserves.', plein.map(([l]) => l)));
-  if (sans.length) presse.push(probleme('ranger', `Pas de réserve pour ${enListe(sans.map(([, m]) => m[1]))}`, `Pose ${enListe(sans.map(([, m]) => m[2]))}.`, 'Poser', D.depart.meubler, '', sans.map(([l]) => l)));
+  if (plein.length) presse.push(probleme('ranger', `Plus de place : ${enListe(plein.map(([, m]) => sansArticle(m[1])))}`, `Pose ${enListe([...new Set(plein.map(([, m]) => m[2]))])}`, 'Poser', D.depart.jardin, 'Les rangements sont ici : Abris, Réserves.', plein.map(([l]) => l)));
+  if (sans.length) presse.push(probleme('ranger', `Pas de réserve : ${enListe(sans.map(([, m]) => sansArticle(m[1])))}`, `Pose ${enListe(sans.map(([, m]) => m[2]))}`, 'Poser', D.depart.meubler, '', sans.map(([l]) => l)));
   for (const l of reste) presse.push({ theme: 'autre', titre: propre(l.querySelector('p')), l });
   // « Il n'y a rien à faire » répète ce que « Toi » dit déjà.
   const savoir = lignes('savoir').filter((l) => { if (!/^Il n’y a rien à faire/.test(propre(l))) return true; lier(sec.toi, l.dataset.l); return false; });
@@ -52,7 +61,7 @@ function lireAujourdhui(jeu, { D, k }) {
     const b = l.querySelector('.voir'); if (!b) continue;
     const t = propre(l.querySelector('p'));
     // « lis-la » ne se coupe pas en deux lignes.
-    l.querySelector('p').textContent = t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\p{L})-(\p{L})/gu, '$1\u2011$2');
+    l.querySelector('p').textContent = enBref(t).replace(/ ([:;!?»])/g, '\u00a0$1').replace(/(\d) (h|jours?|pièces)\b/g, '$1\u00a0$2').replace(/« /g, '«\u00a0').replace(/(\p{L})-(\p{L})/gu, '$1\u2011$2');
     b.classList.add('regler-m', 'discret');
     b.textContent = /lettre/.test(t) ? 'Lire' : /marchand/.test(t) ? 'Y aller' : /couleurs/.test(t) ? 'Choisir' : /prénom|apprendre/.test(t) ? 'Choisir' : /prêterais-tu/.test(t) ? 'Répondre' : 'Voir';
   }
@@ -130,14 +139,15 @@ window.VARIANTES = {
       if (presse.length) bloc(`Ce qui presse (${presse.length})`, presse.map((x) => x.l), 'manque', true);
       else page.append(faire('<p class="rien-m" data-l="manque">Rien ne presse aujourd’hui.</p>'));
       if (savoir.length) bloc('On t’attend', savoir, 'savoir');
+      // « Toi » garde sa section et son contenu d'aujourd'hui.
+      page.append(sec.toi);
       const travaux = [...sec.travaux.querySelectorAll('.ligne-r')], lettres = [...sec.lettres?.querySelectorAll('.ligne-r') || []];
       const r = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), z = r.lastChild;
       for (const l of [...travaux, ...lettres]) l.querySelector('.voir')?.classList.add('regler-m', 'discret');
-      const toi = pli('toi', 'Toi', propre(sec.toi.querySelector('.maintenant-file')), [sec.toi.querySelector('.cadre-r')], ['toi', sec.toi.dataset.l]);
       const enCours = pli('travaux', 'Travaux en cours', travaux.length ? String(travaux.length) : '', travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')], ['travaux']);
       // Les travaux restent ouverts : on les voit sans rien toucher.
       enCours.firstChild.setAttribute('aria-expanded', 'true'); enCours.lastChild.hidden = false;
-      z.append(enCours, ...(lettres.length ? [pli('lettres', 'Lettres', String(lettres.length), lettres, ['lettres'])] : []), toi);
+      z.append(enCours, ...(lettres.length ? [pli('lettres', 'Lettres', String(lettres.length), lettres, ['lettres'])] : []));
       page.append(r);
       c.replaceChildren(page);
     },
@@ -153,7 +163,7 @@ window.VARIANTES = {
       const tuiles = [
         ['manger', 'Manger', cases[2].n, manger.length ? (manger[0].faut ? `il en faut ${manger[0].faut} pour l’hiver` : 'il en manque') : 'de réserves', manger.length, manger.map((x) => x.l), ['Réserves', 'Ouvrir Réserves'], ['case-2', 'reserves']],
         ['dormir', 'Dormir', dormir.length ? (court.dormir ? `${court.dormir[1]} dehors` : '1 dehors') : 'Tous logés', `${cases[1].n} lits pour ${cases[0].n}`, dormir.length, dormir.map((x) => x.l), ['Logements', 'Ouvrir Maisons'], ['case-1', 'logements']],
-        ['ranger', 'Ranger', ranger.length ? 'Plein' : 'De la place', ranger.length ? ranger.map((x) => x.titre.replace(/^.* pour (le |la |les )?/, '').replace(/ et (le|la|les) /, ' et ')).join(', ') : 'partout', ranger.length, ranger.map((x) => x.l), ['Réserves', 'Ouvrir Réserves'], []],
+        ['ranger', 'Ranger', ranger.length ? 'Plein' : 'De la place', ranger.length ? ranger.map((x) => x.titre.replace(/^.* : /, '')).join(', ') : 'partout', ranger.length, ranger.map((x) => x.l), ['Réserves', 'Ouvrir Réserves'], []],
         ['argent', 'Argent', cases[3].n, marchand.some((l) => /marchand/.test(propre(l))) ? 'le marchand est là' : 'pièces', 0, marchand, ['Commerce', 'Ouvrir Commerce'], ['case-3']],
         ['gens', 'Gens', cases[0].n, plaintes ? `${plaintes} se plaignent` : 'tous vont bien', plaintes, [...sec.habitants.querySelectorAll('.ligne-r')], ['Gens', 'Ouvrir Gens'], ['case-0', 'habitants']],
         ['travaux', 'Travaux', travaux.length ? `${travaux.length} en cours` : 'Aucun', travaux.length ? propre(travaux[0].querySelector('b')) : 'rien de désigné', autre.length, [...autre.map((x) => x.l), ...(travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')])], null, ['travaux']],

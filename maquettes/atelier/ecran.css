@@ -41,3 +41,15 @@ img.image-res, img[data-m] { object-fit: contain; }
 /* Plus petit à l'œil, mais le doigt garde ses 44 pixels. */
 .essentiel-m .regler-m::after { content: ''; position: absolute; inset: -7px -6px; }
 .essentiel-m .ligne-r > .icone { width: 24px; }
+/* Compact : demandé par le créateur. */
+.essentiel-m .ligne-r { min-height: 44px; padding: 4px 0; gap: 8px; }
+.essentiel-m .ligne-r p { font-size: 14px; line-height: 1.25; } .essentiel-m .ligne-r .doux { font-size: 12.5px; }
+.essentiel-m .ligne-r > .icone { width: 20px; height: 20px; }
+.essentiel-m .cadre-r { padding-inline: 10px; } .essentiel-m .plis-m .cadre-r { padding: 0; }
+.essentiel-m > section h2, .essentiel-m > .dedans-m + section h2 { margin: 10px 0 4px !important; padding: 0 !important; font-size: 16px !important; }
+.essentiel-m .ciel-m { min-height: 40px; margin-bottom: 0; padding: 0 10px; } .essentiel-m .ciel-m .icone { width: 20px; height: 20px; } .essentiel-m .ciel-m + .dedans-m { margin: 6px 0 0; }
+.essentiel-m .pli-m { min-height: 42px; font-size: 14px; } .essentiel-m .pli-m > span { font-size: 13px; }
+.essentiel-m .plis-m > .dedans-m { padding-bottom: 4px; } .essentiel-m .plis-m > .dedans-m > .ligne-r:first-child { padding-top: 0; } .essentiel-m .vide-r { margin: 0; padding: 0 0 6px; font-size: 13.5px; }
+.essentiel-m > section { margin: 0 !important; } .essentiel-m .file-r { padding: 4px 10px; }
+.essentiel-m .file-joueur h4 { margin: 4px 0 0; } .essentiel-m .file-joueur .maintenant-file { min-height: 34px; } .essentiel-m .case-file { min-height: 40px; padding-block: 3px; } .essentiel-m .file-joueur .sous { margin: 4px 0; }
+.contenu > .essentiel-m { gap: 0 !important; } @media (min-width: 1000px) { .contenu > .essentiel-m { gap: 0 22px !important; } }
