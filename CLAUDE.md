@@ -27,3 +27,7 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 - La maquette respecte les standards du carnet `maquettes/DECISIONS-MENUS.md`.
 - Cela vaut pour tout changement de présentation, pas pour une simple correction (mot coupé, accord, zone de toucher trop petite).
 - Ajouter une vue ordinateur seulement quand le changement s'y voit différemment.
+
+## Signer son travail
+
+Chacun signe de son vrai nom : chaque session, chaque agent termine ses commits par sa propre ligne `Co-Authored-By` et le lien de sa propre session. On ne récrit jamais la signature d'un autre.
