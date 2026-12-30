@@ -144,8 +144,10 @@ export function creerCarteFamille(session: Session, peintre: Peintre, o: { nomme
         return void pied.replaceChildren(bouton('', () => { f.repondreBras(false); prochain = 0; vu = ''; }, 'Refuser'), bouton('principal', () => { f.repondreBras(true); prochain = 0; vu = ''; }, `Accepter, ${bras.prix} pièces`));
       }
       if (c?.demande) return void pied.replaceChildren(bouton('', () => f.refuserAide(), 'Refuser'), donner(c.don.possible ? `Donner ${c.don.jours} jour${s(c.don.jours)}` : 'Rien à donner'));
+      const refus = bouton('', () => { f.refuser(); prochain = 0; }, 'Refuser');
+      if (f.lireQuestion()) refus.setAttribute('aria-expanded', 'true');
       pied.replaceChildren(...(enDemande
-        ? [bouton('', () => f.refuser(), 'Refuser'), bouton('principal', () => f.choisirOu(), 'Choisir où')]
+        ? [refus, bouton('principal', () => f.choisirOu(), 'Choisir où')]
         : v.etape === 'repart' ? [] : [
           ...(c ? [((a) => { a.toggleAttribute('disabled', !c.don.possible); return a; })(action('legumes', 'Donner', () => { f.donnerVivres(); prochain = 0; vu = ''; }))] : []), action('regarder', 'Suivre', () => f.suivre()), ...(toit ? [action('toit', c ? 'Toit' : session.toits.has(v.maisonId!) ? 'Fermer le toit' : 'Ouvrir le toit', () => { session.basculerToitDe(v.maisonId!); prochain = 0; vu = ''; })] : []), action('plume', 'Nommer', () => o.nommer(v.id, v.nom)),
         ]));
