@@ -57,7 +57,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
   { commande: 'catalogue', libelle: 'Catalogue', groupe: 'Outils', touches: [c('Digit8'), c('Numpad8')] },
   { commande: 'carte', libelle: 'Carte du pays', groupe: 'Outils', touches: [l('c')], carte: true },
   { commande: 'menu', libelle: 'Menu', groupe: 'Outils', touches: [l('m')] },
-  { commande: 'echapper', libelle: 'Retour : terminer un tracé, un cran en arrière ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
+  { commande: 'echapper', libelle: 'Retour : effacer le tracé, un cran en arrière ; puis Menu', groupe: 'Outils', touches: [l('escape')] },
 
   { commande: 'carte.haut', libelle: 'Monter', groupe: 'Carte', touches: [c('KeyW'), c('ArrowUp')], tenu: true },
   { commande: 'carte.gauche', libelle: 'Aller à gauche', groupe: 'Carte', touches: [c('KeyA'), c('ArrowLeft')], tenu: true },

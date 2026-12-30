@@ -52,7 +52,7 @@ import { battantEn, portailEn, regarder } from './outils/regarder';
 import { terrain } from './outils/terrain';
 import { RotationDeux } from './outils/tourner';
 import { Traceur, enChaine } from './outils/tracer';
-import type { GesteOutil, Main, NomOutil, Onglet, Outil } from './outils/types';
+import { type GesteOutil, type Main, type NomOutil, type Onglet, type Outil, enSerie } from './outils/types';
 import { type Choisie, Selection, type Touchee, enChoisie, enMaison, estPartieDeMur, maisonDeCible, nombreHalles, nombrePieces, ongletDe, portailDe, seTourne } from './selection';
 
 export type NomTiroir = 'construire' | 'teinte' | 'menu' | 'meuble' | 'carte' | 'battants' | 'portail' | 'recolte';
@@ -1388,10 +1388,9 @@ export class Session implements EcouteurGestes {
     if (!this.tiroir && this.dictee.quitter()) return true;
     const { construire } = this;
     if (this.trace.questions.length) this.trace.repondre(false);
-    else if (enChaine(this.main) && this.trace.terminer()) this.selection.choisir(null);
-    // Ce que l'on a déjà tracé ou posé reste ; rien de fait, l'outil se range seulement.
+    // Le même effet que le bouton de gauche, en bas : « Effacer le tracé » ou « Retour ». Ce qui est déjà posé en série, lui, est bâti : c'est « Terminer ».
     else if (this.main || this.outil === 'terrain' || construire.retouche) {
-      if (construire.entame) construire.terminer();
+      if (enSerie(this.main) && construire.entame) construire.terminer();
       else construire.renoncer();
     } else if (this.visite) {
       if (this.tiroir) this.tiroir = null;

@@ -47,8 +47,8 @@ describe('Retour : un cran à la fois', () => {
     s.ouvrirConstruire();
     expect([s.construire.section, s.tiroir]).toEqual(['arbres', 'construire']);
   });
-  it('le Retour garde ce qui est tracé ; « Annuler », en bas, défait tout l’ouvrage', () => {
-    for (const garder of [true, false]) {
+  it('le Retour du téléphone fait comme « Effacer le tracé », d’un seul geste ; Refaire rend tout', () => {
+    for (const telephoneRetour of [true, false]) {
       const t = telephone();
       t.s.ouvrirConstruire('maison');
       t.s.prendreMur();
@@ -56,9 +56,11 @@ describe('Retour : un cran à la fois', () => {
       t.toucher(11, 7);
       t.toucher(11, 11);
       expect(t.s.partie.etat.enceintes?.[0]?.murs).toHaveLength(2);
-      if (garder) for (let i = 0; i < 2; i++) t.s.revenir();
+      if (telephoneRetour) t.s.revenir();
       else contexte(t.s).actions.find((a) => a.id === 'annuler-ouvrage')!.faire();
-      expect([t.s.partie.etat.enceintes?.length ?? 0, t.s.main, t.s.tiroir]).toEqual([garder ? 1 : 0, null, 'construire']);
+      expect([t.s.partie.etat.enceintes?.length ?? 0, t.s.main, t.s.tiroir]).toEqual([0, null, 'construire']);
+      while (t.s.peutRefaire) t.s.refaire();
+      expect(t.s.partie.etat.enceintes?.[0]?.murs).toHaveLength(2);
     }
   });
 });

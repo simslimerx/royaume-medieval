@@ -178,9 +178,10 @@ describe('annuler, refaire, terminer', () => {
     c['supprimer']!();
     expect([t.s.trace.coins, etat(t).enceintes![0]!.murs!.length]).toEqual([2, 1]);
     c['echapper']!();
-    expect([t.s.trace.coins, t.s.main?.genre]).toEqual([0, 'mur']);
-    c['echapper']!();
-    expect(t.s.main).toBeNull();
+    // Comme « Effacer le tracé » : un seul geste, et Refaire rend les murs.
+    expect([t.s.main, etat(t).enceintes?.length ?? 0]).toEqual([null, 0]);
+    while (t.s.peutRefaire) t.s.refaire();
+    expect(etat(t).enceintes![0]!.murs).toHaveLength(2);
   });
 });
 
