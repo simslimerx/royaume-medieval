@@ -197,7 +197,7 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
    */
   let range = '';
   /** Ce dont dépend la place : tant que rien n'en change, on ne déplace rien sous le doigt. */
-  const clePlace = (): string => [ligne.className, ligne.hidden, alerte.hidden, titreCourt.textContent, etatCourt.textContent, annonceAlerte.getAttribute('aria-label'), geste.textContent, suite.hidden, suite.textContent, lettre.hidden, lettre.parentElement === sous, rangee.clientWidth, jauges.offsetWidth, pile.clientWidth, croix.offsetWidth].join('|');
+  const clePlace = (): string => [aDeuxLignes, ligne.className, ligne.hidden, alerte.hidden, titreCourt.textContent, etatCourt.textContent, annonceAlerte.getAttribute('aria-label'), geste.textContent, suite.hidden, suite.textContent, lettre.hidden, lettre.parentElement === sous, rangee.clientWidth, jauges.offsetWidth, pile.clientWidth, croix.offsetWidth].join('|');
   const ranger = (): void => {
     if (clePlace() === range) return;
     const compter = (dessous: boolean): void => { const ou = dessous ? sous : ligne; if (suite.parentElement !== ou) ou.append(suite); };
