@@ -93,34 +93,35 @@ let reglage = null, duo = false;
 /** Un repère sur chaque morceau d'« Aujourd'hui », le même dans toutes les versions : c'est ce qui les relie. */
 const NOMS = { Toi: 'toi', 'Ce qui manque': 'manque', 'Le temps': 'temps', 'À savoir': 'savoir', Lettres: 'lettres', 'Travaux en cours': 'travaux', Réserves: 'reserves', Habitants: 'habitants', Logements: 'logements', 'Plus tard': 'plus' };
 function reperer() {
+  const menuIci = D.ecrans[ici].base || D.ecrans[ici].menu;
   if ($('.haut')) for (const [q, n] of [['.haut > .heure', 'heure'], ['.haut > .vitesse', 'pause'], ['.bande-res', 'res'], ['.vie', 'vie'], ['.annonce-visiteur', 'msg'], ['.autres-annonces', 'suivant']]) { const e = $(q); if (e) e.dataset.l = 'h-' + n; }
   const c = $('.contenu');
-  if (D.ecrans[ici].menu === 'Menu · Atelier') { for (const b of $$('.grille-menu button')) b.dataset.l = 'm-' + b.getAttribute('aria-label').split(' ')[0]; for (const [q, n] of [['.apparence', 'apparence'], ['.temps label', 'heure'], ['[aria-label="Vitesse du temps"]', 'vitesse']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
-  if (D.ecrans[ici].menu === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
+  if (menuIci === 'Menu · Atelier') { for (const b of $$('.grille-menu button')) b.dataset.l = 'm-' + b.getAttribute('aria-label').split(' ')[0]; for (const [q, n] of [['.apparence', 'apparence'], ['.temps label', 'heure'], ['[aria-label="Vitesse du temps"]', 'vitesse']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
+  if (menuIci === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
   if ($('.roulette')) { for (const b of $$('.roulette .cran')) b.dataset.l = 'cran-' + b.dataset.cran; return; }
   if ($('.fiche-ciel')) { $$('.jour-ciel').forEach((e, i) => { e.dataset.l = 'jour-' + i; }); $$('.plus-ciel').forEach((e, i) => { e.dataset.l = 'plus-' + i; }); return; }
   if ($('.entrepot-r')) { $$('.quantite-r').forEach((e, i) => { e.dataset.l = 'q-' + i; }); for (const [q, n] of [['.entrepot-r > .doux:not(.note-r)', 'place'], ['.entrepot-r > section', 'ajout'], ['.champ-r', 'prio'], ['.actions-r', 'tout'], ['.entrepot-r > .note-r', 'note'], ['.cases-r', 'cases']]) { const e = $(q); if (e) e.dataset.l = n; } return; }
-  if (/^Aide/.test(D.ecrans[ici].menu)) return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
+  if (/^Aide/.test(menuIci)) return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
   if (c && $('.resume-r.trois', c) && $('.stock-r', c)) {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     return;
   }
-  if (c && D.ecrans[ici].menu.endsWith('Ouvriers')) {
+  if (c && menuIci.endsWith('Ouvriers')) {
     for (const [q, n] of [['.resume-r > div', 'equipe'], ['.personne-r:not(.candidat-r)', 'gens'], ['.candidat-r', 'candidat']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
     const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
   }
-  if (c && /(Commerce|Impôts|Prêts)$/.test(D.ecrans[ici].menu)) { for (const [q, n] of [['.marchand-r', 'marchand'], ['.impot-r', 'impot'], ['.stock-r', 'prix'], ['.ligne-r:not(.marchand-r .ligne-r, .gris-r)', 'argent']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
-  if (c && /(Échelle|réputation|Chronique)$/.test(D.ecrans[ici].menu)) { $$('.titre-rang-r', c).forEach((e, i) => { e.dataset.l = 'groupe-' + i; }); $$('.cadran-r', c).forEach((e, i) => { e.dataset.l = 'cadran-' + i; }); $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'moment-' + i; }); return; }
-  if (c && D.ecrans[ici].menu.endsWith('· Rang')) { for (const [q, n] of [['.niveau-r', 'niveau'], ['.avis-r', 'avis'], ['.depliant-r', 'rang'], ['.gris-r', 'tard']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
-  if (c && D.ecrans[ici].menu.endsWith('Ma famille')) {
+  if (c && /(Commerce|Impôts|Prêts)$/.test(menuIci)) { for (const [q, n] of [['.marchand-r', 'marchand'], ['.impot-r', 'impot'], ['.stock-r', 'prix'], ['.ligne-r:not(.marchand-r .ligne-r, .gris-r)', 'argent']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
+  if (c && /(Échelle|réputation|Chronique)$/.test(menuIci)) { $$('.titre-rang-r', c).forEach((e, i) => { e.dataset.l = 'groupe-' + i; }); $$('.cadran-r', c).forEach((e, i) => { e.dataset.l = 'cadran-' + i; }); $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'moment-' + i; }); return; }
+  if (c && menuIci.endsWith('· Rang')) { for (const [q, n] of [['.niveau-r', 'niveau'], ['.avis-r', 'avis'], ['.depliant-r', 'rang'], ['.gris-r', 'tard']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
+  if (c && menuIci.endsWith('Ma famille')) {
     for (const [q, n] of [['.question-r', 'question'], ['.tete-r', 'tete'], ['section .ligne-r', 'maison-f']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     const m = $('[data-cle="nom/maison"]', c)?.closest('.nommer-r'); if (m) m.dataset.l = 'nom-maison'; const q = $$('section', c).find((s) => net(s).startsWith('Qui te plaît')); if (q) q.dataset.l = 'plait'; return;
   }
-  if (c && D.ecrans[ici].menu.endsWith('Familles')) { const s = $('[data-cle="annonce-famille"]', c)?.closest('.actions-r'); if (s) s.dataset.l = 'annonce'; return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'famille-' + i; }); }
-  if (c && D.ecrans[ici].menu.endsWith('Métiers')) return $$('.metiers-r .ligne-r', c).forEach((e, i) => { e.dataset.l = 'metier-' + i; });
-  if (c && /(Outils|Bêtes|Chasse|Maisons)$/.test(D.ecrans[ici].menu)) return $$('.resume-r > div', c).forEach((e, i) => { e.dataset.l = 'habite-' + i; }), $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-', M: 'maison-' }[D.ecrans[ici].menu.slice(10, 11)] + i; });
-  if (!c || !/(Aujourd’hui|Lettre)$/.test(D.ecrans[ici].menu) || !$('.colonnes-r', c)) return;
+  if (c && menuIci.endsWith('Familles')) { const s = $('[data-cle="annonce-famille"]', c)?.closest('.actions-r'); if (s) s.dataset.l = 'annonce'; return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'famille-' + i; }); }
+  if (c && menuIci.endsWith('Métiers')) return $$('.metiers-r .ligne-r', c).forEach((e, i) => { e.dataset.l = 'metier-' + i; });
+  if (c && /(Outils|Bêtes|Chasse|Maisons)$/.test(menuIci)) return $$('.resume-r > div', c).forEach((e, i) => { e.dataset.l = 'habite-' + i; }), $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-', M: 'maison-' }[menuIci.slice(10, 11)] + i; });
+  if (!c || !/(Aujourd’hui|Lettre)$/.test(menuIci) || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });
   for (const s of $$('section', c)) { const n = NOMS[s.querySelector('h2')?.textContent]; if (!n) continue; s.dataset.l = n; $$('.ligne-r, .stock-r, .case-file, .maintenant-file', s).forEach((l, i) => { l.dataset.l = n + '-' + i; }); }
 }

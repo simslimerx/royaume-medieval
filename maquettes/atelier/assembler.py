@@ -304,8 +304,13 @@ def dessins():
 dessins()
 # Le haut de l'écran : l'accueil, avec un message, sur une page à comparer
 D['ecrans']['haut'] = {**D['ecrans'][D['depart']['accueil']], 'nom': 'haut', 'menu': 'Haut de l’écran'}; D['depart']['haut'] = 'haut'
+# Les questions en attente : la page de départ, une fois par question
+QUESTIONS = json.loads(lire('decisions.json')).get('questions', [])
+for q in QUESTIONS:
+    b = D['ecrans'][D['depart'].get(q['page'], q['page'])]; D['ecrans']['q-' + q['id']] = {**b, 'nom': 'q-' + q['id'], 'menu': 'Question · ' + q['id'], 'base': b['menu']}; D['depart']['q-' + q['id']] = 'q-' + q['id']
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
+  *([['Questions en attente', [['q-' + q['id'], f"{i + 1}. {q['nom']}"] for i, q in enumerate(QUESTIONS)]]] if QUESTIONS else []),
   ['La carte', [['haut', 'Le haut de l’écran'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
