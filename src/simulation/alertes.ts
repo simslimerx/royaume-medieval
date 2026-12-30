@@ -15,7 +15,8 @@ import { secheresseDe } from './eau';
 import { alerteEntrepots } from './entrepots';
 import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
 import { RAPPEL_REFUS } from './donnees/vocations';
-import { aUnePorte } from './grille';
+import { aUnePorte, caseVisible } from './grille';
+import { lieuClos } from './chemin';
 import { maisonOu } from './gens';
 import { estCouverte, estFait } from './bati';
 import { reste as reste_ } from './caravane';
@@ -32,7 +33,7 @@ import { MARCHAND } from './donnees/commerce';
 import { estFemme, joursAvantDepart, metierDit, phrasePlainte } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
-import { MINUTES_JOUR, parEtat } from './monde';
+import { MINUTES_JOUR, grille, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
@@ -93,6 +94,12 @@ const NOURRITURE = { attention: 6, grave: 2 };
 /** Bûches à avoir pour passer l'hiver au chaud. */
 const BOIS_HIVER = 20;
 
+/** Aucune sortie, même par une porte tenue fermée ou par-dessus une clôture basse. */
+function enferme(m: Parameters<typeof grille>[0], p: Personne): boolean {
+  const g = grille(m);
+  const c = caseVisible(g, p, 1);
+  return !!c && lieuClos(g, c.y * g.cote + c.x, () => true, { gues: true, enjambe: true }) !== null;
+}
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 /** « Tu as faim » pour le joueur, « Aubin a faim » pour un autre. */
@@ -248,6 +255,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     if (enAttente(p)) dit(`voix:${p.id}`, 'info', `${p.nom} n’a pas entendu ton ordre : approche-toi, ou ${e ? 'elle' : 'il'} le recevra à son retour.`, plus);
     const maison = maisonOu(m, p);
     if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', `est enfermé${e} : perce une porte dans cette maison.`), plus);
+    // Une chose posée devant la porte, un mur refermé : ce dont il a besoin est là, dehors, et il n'y va pas.
+    else if (p.etage === undefined && Math.max(b.faim, b.froid, b.soif ?? 0) >= 0.5 && enferme(m, p)) dit(`enferme:${p.id}`, 'grave', maison ? dire(p, 'es enfermé : quelque chose bouche la sortie. Déplace ce qui est devant la porte.', `est enfermé${e} : quelque chose bouche la sortie. Déplace ce qui est devant la porte.`) : dire(p, 'es enfermé : ouvre un passage dans ce qui t’entoure.', `est enfermé${e} : ouvre un passage dans ce qui l’entoure.`), plus);
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
     const avecFoyer = sansFeu ? { ...plus, poser: { type: FOYER, nom: 'Poser un foyer', maisonId: logis[0]!.id } } : plus;
