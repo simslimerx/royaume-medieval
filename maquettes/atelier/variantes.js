@@ -1821,7 +1821,8 @@ function lireChantierM(jeu, o) {
   A.mat = [...(A.materiaux?.children || [])].map((s, i) => { const [, r, a, q, e] = /^(.*?) : ([\d\s]+)\/([\d\s]+), (.*)$/.exec(s.getAttribute('aria-label')) || [], v = (x) => parseInt(x.replace(/\s/g, ''), 10), manque = s.className === 'manque'; return { id: 'cran-mat-' + i, i: s.querySelector('img'), nom: r, a: v(a), q: v(q), manque, dit: manque ? majuscule(piste || e) : { 'sur place': 'Sur place', 'en route': 'Quelqu’un l’apporte', 'en réserve': 'Dans tes réserves' }[e] || majuscule(e) }; });
   A.l = Object.fromEntries([...A.lignes, ...A.gestes].map((x) => [x.id, x])); return A;
 }
-const nombreC = (m) => { const b = faire('<b class="nombre-c"></b>'); b.textContent = nbG(m.a >= m.q ? m.q : m.a); if (m.a < m.q) b.append(faire(`<small> / ${nbG(m.q)}</small>`)); return b; };
+const demiC = (n) => (n % 1 ? n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : nbG(n));
+const nombreC = (m) => { const b = faire('<b class="nombre-c"></b>'); b.textContent = demiC(m.a >= m.q ? m.q : m.a); if (m.a < m.q) b.append(faire(`<small> / ${demiC(m.q)}</small>`)); return b; };
 const caseC = (m) => { const c = faire('<div class="mat-c"></div>'); c.dataset.l = m.id; if (m.manque) c.classList.add('faute-c'); c.append(m.i.cloneNode(true), nombreC(m)); if (m.a < m.q) { const j = barreM(m.manque ? 10 : 100, !m.manque); j.firstChild.style.width = (100 * m.a) / m.q + '%'; c.append(j); } else c.append(faire('<em>Sur place</em>')); return c; };
 window.VARIANTES['Un chantier'] = {
   /** La version du jeu, dans le même ordre, avec les standards : le dessin et le nom de l'action, sans texte dessous, « 29 / 40 », le chiffre en rouge s'il en manque. */
@@ -1863,7 +1864,7 @@ const toutK = (o) => (toutK0 ||= (() => {
   const T = { Récents: recentsK }, metier = (e) => /(ier|on|eur|iste|cier|teur)$/i.test(e) && !o.D.catalogue.images[e];
   for (const [f, sortes] of o.D.tout) T[f] = sortes.map((s) => {
     const l = s.l.map((v) => { const don = /^Caravane/.test(v.etat), j = v.jours * 1.27, h = Math.max(1, Math.round(j * 9)), m = [v.nom, v.im, don || v.etat === 'Gratuit' ? {} : v.prix, typeof v.jours === 'string' ? v.jours : !v.jours ? '' : v.par ? `${h} heure${h > 1 ? 's' : ''} ${v.par}` : j < 0.9 ? `${h} heure${h > 1 ? 's' : ''}` : `${Math.round(j)} jour${Math.round(j) > 1 ? 's' : ''}`, 1, don ? 'Dans ta caravane' : '']; Object.assign(m, { f, id: v.id, sert: v.sert, etat: v.vu ? v.etat : `Niveau ${v.niveau}`, mal: v.vu && v.mal, metier: v.vu && v.mal && metier(v.etat) ? v.etat.toLowerCase() : '', loin: !v.vu, niveau: v.niveau }); return m; });
-    const de = l.find((m) => m[5]) || l.filter((m) => !m.loin && !m.mal && !MANQUE_K(m).length).at(-1) || l[0], x = [s.nom, de[1], {}, '', l.length]; return Object.assign(x, { l, f, de: de[0] });
+    const de = (s.nom === 'Champ' && l[0]) || l.find((m) => m[5]) || l.filter((m) => !m.loin && !m.mal && !MANQUE_K(m).length).at(-1) || l[0], x = [s.nom, de[1], {}, '', l.length]; return Object.assign(x, { l, f, de: de[0] });
   });
   T.Champs[0][1] = '1jd5aah1hxiagl'; const un = (f, n) => T[f].find((x) => x[0] === n); recentsK.push(...[['Dormir', 'Lit'], ['Clôtures', 'Clôture'], ['Abris', 'Réserves'], ['Ranger', 'Coffre']].map(([f, n]) => un(f, n)).filter(Boolean)); return T;
 })());
