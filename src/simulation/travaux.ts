@@ -862,6 +862,8 @@ export const metierDe = (t: Pick<Travail, 'genre' | 'metier'>): IdMetier => ((t.
 export function champDAbord(m: Monde, p: Personne): Travail | null {
   const use = entretienPresse(m);
   if (use && auTravail(m, use.cle, p.id) < 1 && !raisonBlocage(m, use, p.id)) return use;
+  // Il ne prend plus rien de lui-même : ses ordres, et rien d'autre.
+  if (p.statut === 'joueur' && m.sim.travailSeul === false) return null;
   for (const c of m.sim.chantiers) {
     const t = c.genre === 'maison' && c.priorite > 1 ? travailDe(m, `c:${c.id}`) : null;
     if (t?.montage && m.sim.importances.batir !== 0 && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id)) return t;
@@ -910,10 +912,13 @@ const laisseA = (m: Monde, p: Personne, t: Travail): Personne[] => {
 /** Reste-t-il une place à ce champ, une fois gardées celles de qui le joueur en a chargé ? */
 const resteUnePlace = (m: Monde, p: Personne, t: Travail, eux: readonly Personne[]): boolean =>
   auTravail(m, t.cle, p.id) + eux.filter((q) => q.activite.cle !== t.cle && !prisAilleurs(q, t)).length < t.ensemble;
+/** Ce qui n'est pas « le travail qui attend » : son feu, son eau, son plat, et ce que règlent d'autres cases (ranger, fabriquer, soigner ses bêtes chaque jour). */
+export const sansAttendre = (p: Personne, t: Travail): boolean =>
+  t.fabrique === true || ['garnir_feu', 'puiser', 'ranger', 'soigner'].includes(t.genre) || (t.cle[0] === 'u' && t.pour === p.id);
 /** La tâche désignée la plus utile pour cette personne : importance, métier, urgence, distance. Null s'il n'y a rien de faisable. */
 export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => boolean): Travail | null {
   if (p.statut === 'libre' || !p.autonome) return null;
-  const voulu = (t: Travail): boolean => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))));
+  const voulu = (t: Travail): boolean => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (m.sim.travailSeul !== false || sansAttendre(p, t)) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))));
   const champs = p.statut === 'joueur' ? new Map(tousLesTravaux(m).map((t) => [t.cle, laisseA(m, p, t)] as const).filter(([, eux]) => eux.length)) : null;
   if (!champs?.size) return lePlusUtile(m, p, voulu);
   // Le joueur a mis quelqu'un à ces champs : son personnage les leur laisse. Sans rien d'autre à faire, il y donne la main s'il reste une place.

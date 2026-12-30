@@ -559,7 +559,8 @@ export class Recolte {
     this.prochainTard = 0;
     // Trop tard cette année, ou des cases laissées : la simulation l'a déjà dit.
     const n = r.nombre ?? 1;
-    if (!r.avis) this.s.avis(n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence : ton personnage ira les bêcher et les semer.` : 'Ton champ est tracé : ton personnage ira le bêcher et le semer.');
+    // Il ne prend plus le travail qui attend : on ne promet pas qu'il ira.
+    if (!r.avis) this.s.avis(this.etat.simulation?.travailSeul === false ? (n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence.` : 'Ton champ est tracé.') : n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence : ton personnage ira les bêcher et les semer.` : 'Ton champ est tracé : ton personnage ira le bêcher et le semer.');
     return true;
   }
   /** Avant un geste sans retour : dans le petit menu s'il est là, sinon dans une fenêtre. */

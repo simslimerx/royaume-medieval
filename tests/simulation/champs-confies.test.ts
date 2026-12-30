@@ -3,6 +3,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as S from '../../src/simulation';
 import type { Consigne, IdCulture, Personne } from '../../src/simulation/contrat';
 import { nouvellePersonne } from '../../src/simulation/gens';
+import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { avec, brancher, ok, pret, proches, rallier, rect } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -138,5 +139,61 @@ describe('autant de monde que le champ en demande', { timeout: 120_000 }, () => 
     let deux = 0;
     suivre(e, 12, (x) => { if (auChamp(x, 0).length && auChamp(x, 1).length) deux++; });
     expect(deux).toBeGreaterThan(30);
+  });
+});
+
+describe('« Prendre le travail qui attend »', { timeout: 120_000 }, () => {
+  const relue = (e: EtatJeu): EtatJeu => ({ ...e, simulation: lireSimulation(JSON.parse(JSON.stringify(e.simulation)))! });
+  const phrase = (e: EtatJeu): string => S.gens(e).find((g) => g.id === J)!.phrase;
+  /** Ni champ, ni arbre, ni chantier : ce que son personnage a en main. */
+  const auVillage = (e: EtatJeu): boolean => ['p', 's', 't', 'c', 'a'].includes(lui(e, J).activite.cle?.[0] ?? '');
+  it('décoché, il ne part plus de lui-même ni au champ ni au bois ; la case se garde ; recoché, il reprend', () => {
+    let e = ok(S.reglerTravailAuto(village(10, 10, 0, { arbres: 6 }), false)).etat;
+    e = relue(e);
+    expect(e.simulation!.travailSeul).toBe(false);
+    e = suivre(e, 30, (x) => void expect(auVillage(x)).toBe(false));
+    expect(S.champs(e)[0]!.phase).toBe('friche');
+    expect(lui(e, J).besoins.faim).toBeLessThan(0.7);
+    expect(S.alertes(e).some((a) => a.id === 'oisif')).toBe(false);
+    e = ok(S.reglerTravailAuto(e, true)).etat;
+    expect(e.simulation!.travailSeul).toBeUndefined();
+    let n = 0;
+    suivre(e, 12, (x) => { if (auVillage(x)) n++; });
+    expect(n).toBeGreaterThan(60);
+  });
+  it('décoché en plein travail, il s’arrête aussitôt, et attend tes ordres', () => {
+    let e = village(10, 10, 0);
+    e = ok(S.reglerRangementAuto(suivre(e, 24, (x) => lui(x, J).activite.cle === champDe(x) && lui(x, J).activite.etape === 'faire'), false)).etat;
+    e = ok(S.reglerTravailAuto(e, false)).etat;
+    expect(lui(e, J).activite.genre).toBe('oisif');
+    expect(phrase(e)).toBe('Attend tes ordres');
+    e = S.avancer(e, 0.2);
+    expect(auVillage(e)).toBe(false);
+  });
+  it('un ordre direct est suivi jusqu’au bout, sans détour par un champ mûr', () => {
+    let e = ok(S.reglerTravailAuto(village(10, 10, 0, { arbres: 3 }), false)).etat;
+    e = { ...e, simulation: { ...e.simulation!, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, phase: 'mure' as const, croissance: 1 })) } };
+    const t = e.simulation!.taches[0]!.id;
+    e = ok(S.ordonner(e, J, { genre: 'tache', tacheId: t })).etat;
+    e = suivre(e, 48, (x) => { expect(auChamp(x)).not.toContain(J); return !x.simulation!.taches.some((y) => y.id === t); });
+    expect(e.simulation!.taches.some((y) => y.id === t)).toBe(false);
+    const c = ok(S.ordonner(e, J, { genre: 'champ', parcelleId: e.simulation!.parcelles[0]!.id })).etat;
+    let n = 0;
+    suivre(c, 24, (x) => { if (auChamp(x).includes(J)) n++; });
+    expect(n).toBeGreaterThan(60);
+  });
+  it('ses gens, eux, travaillent comme avant', () => {
+    let e = ok(S.reglerTravailAuto(village(5, 6, 1), false)).etat;
+    e = S.avancer(e, 48);
+    expect(S.champs(e)[0]!.phase).toBe('pousse');
+  });
+  it('un ouvrier à qui l’on a dit de se reposer ne part pas non plus, et suit ses ordres', () => {
+    let e = village(5, 6, 1, { consignes: [] });
+    e = ok(S.reglerTravailAuto(ok(S.reglerAutonomie(e, 'ouvrier-1', false)).etat, false)).etat;
+    e = suivre(e, 24, (x) => void expect(auChamp(x)).toEqual([]));
+    e = ok(S.ordonner(changer(e, J, { x: lui(e, 'ouvrier-1').x, y: lui(e, 'ouvrier-1').y }), 'ouvrier-1', { genre: 'champ', parcelleId: e.simulation!.parcelles[0]!.id })).etat;
+    let n = 0;
+    suivre(e, 24, (x) => { if (auChamp(x).includes('ouvrier-1')) n++; });
+    expect(n).toBeGreaterThan(30);
   });
 });

@@ -37,6 +37,8 @@ export interface FileJoueur {
   range?: boolean;
   /** Fabrique-t-il de lui-même ce qui manque aux entrepôts ? La seconde case. Absent comme la première. */
   fabrique?: boolean;
+  /** Prend-il de lui-même le travail qui attend : champs, chantiers, coupes ? La troisième case. Absent comme la première. */
+  travaille?: boolean;
   /** Il va là où on l'a envoyé du doigt : cela s'arrête aussi. */
   voyage: boolean;
   /** Le nombre d'ordres donnés, celui du moment compris. */
@@ -190,7 +192,7 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
   return {
-    maintenant, ensuite: file.filter((l) => l !== suivi && l !== prochain), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR) }), ordres: file.length, voyage: !!voyage,
+    maintenant, ensuite: file.filter((l) => l !== suivi && l !== prochain), apres: p.autonome && etat.simulation!.travailSeul !== false ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR), travaille: etat.simulation!.travailSeul !== false }), ordres: file.length, voyage: !!voyage,
     mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),
   };
 }

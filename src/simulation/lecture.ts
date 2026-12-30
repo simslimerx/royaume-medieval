@@ -161,7 +161,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
   }
 }
 

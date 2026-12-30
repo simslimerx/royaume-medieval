@@ -165,7 +165,22 @@ describe('son dessin, le même sur la carte et dans « Aujourd’hui »', () => 
     p.toucher('oter');
     expect(cles(p.etat())).toEqual([a, b]);
   });
-  it('deux interrupteurs ; en lecture seule, ils ne répondent pas et l’on ne peut que voir', () => {
+  it('« Prendre le travail qui attend » : éteint, plus rien n’est annoncé « de lui-même », et il attend tes ordres', () => {
+    const p = montrer(base);
+    expect(p.cle('pli-seul')!.textContent).toBe('De lui-mêmeRange, Travaille');
+    p.toucher('pli-seul');
+    expect(p.cle('travailler-seul')!.getAttribute('aria-checked')).toBe('true');
+    p.toucher('travailler-seul');
+    expect(p.cle('travailler-seul')!.getAttribute('aria-checked')).toBe('false');
+    expect(p.cle('pli-seul')!.textContent).toBe('De lui-mêmeRange');
+    const g = gens(p.etat()).find((x) => x.id === ID_JOUEUR)!;
+    const cases = Array.from({ length: 36 }, (_, i) => ({ x: Math.floor(g.x) + 3 + (i % 6), y: Math.floor(g.y) + 3 + Math.floor(i / 6) }));
+    const f = lireFile(faire(creerChamp(p.etat(), cases, 'legumes')))!;
+    expect([f.apres, f.maintenant.nom]).toEqual([[], 'Attend tes ordres']);
+    p.toucher('travailler-seul');
+    expect(p.etat().simulation!.travailSeul).toBeUndefined();
+  });
+  it('trois interrupteurs ; en lecture seule, ils ne répondent pas et l’on ne peut que voir', () => {
     const p = montrer(trois);
     p.toucher('pli-seul');
     expect(p.cle('fabriquer-seul')!.getAttribute('aria-checked')).toBe('false');

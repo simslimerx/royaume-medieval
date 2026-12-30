@@ -46,7 +46,7 @@ import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
 import { SCIAGE } from './donnees/chantiers';
 import { rangerLeTrace } from './lots';
-import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
+import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, repondA, sansAttendre, tasARanger, travailDe, tropTard } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
 
@@ -398,6 +398,14 @@ export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache
 /** « Ranger ce qui traîne quand il n'a rien à faire » : le personnage du joueur seulement. Ce qu'il est en train de ranger, il le finit. */
 export const reglerRangementAuto = (etat: EtatJeu, actif: boolean): ResultatTache =>
   commander(etat, (m) => void (m.sim.rangeSeul = actif ? undefined : false));
+/** « Prendre le travail qui attend » : le personnage du joueur seulement ; pour ses gens, c'est `reglerAutonomie`. Décoché, il lâche aussitôt ce qu'il faisait de lui-même, là où on le voit. */
+export const reglerTravailAuto = (etat: EtatJeu, actif: boolean): ResultatTache =>
+  commander(etat, (m) => {
+    m.sim.travailSeul = actif ? undefined : false;
+    const p = m.sim.personnes.find((x) => x.id === ID_JOUEUR);
+    const t = p && !actif && p.activite.ordre === undefined && (p.activite.genre === 'travailler' || p.activite.genre === 'porter') ? travailDe(m, p.activite.cle) : null;
+    if (p && t && !sansAttendre(p, t) && !p.consignes.some((c) => repondA(t, c))) remplacer(m.sim.personnes, { ...sansEntame(sousLesYeux(etat, m, p)), activite: OISIF, chemin: [] });
+  });
 
 /** Trace un champ sur des cases peintes, ou plusieurs si elles ne se touchent pas (`nombre`), ou agrandit celui de même semence qu'elles touchent (`lots.ts`). Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>
