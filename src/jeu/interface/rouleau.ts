@@ -19,6 +19,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   // Un lieu qui a sa pancarte : son titre se touche, et l'on écrit son nom.
   const [nomTitre, plume] = [h('span', ''), icone('plume')];
   const boutonTitre = bouton('titre-lieu', () => r.nommer(), nomTitre, plume);
+  boutonTitre.setAttribute('aria-label', 'Lui donner un nom');
   const champ = creerChampNom(s, { change: (avis) => r.dire(avis), garder: (cle, v) => { if (s.nommer.garder(cle, v)) { r.relire(); boutonTitre.focus({ preventScroll: true }); } }, fermer: () => r.fermer() });
   const dits = h('div', 'dits-crans');
   const [avant, boutons] = [h('div', 'boutons-crans'), h('div', 'boutons-crans')];

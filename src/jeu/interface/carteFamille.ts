@@ -24,6 +24,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): { element
   const noms = creerNomsFamille(session, () => { prochain = 0; vu = ''; });
   const nommer = (): void => { f.basculerNoms(); prochain = 0; vu = ''; };
   const plume = bouton('titre-lieu', nommer, h('span', ''), icone('plume'));
+  plume.setAttribute('aria-label', 'Changer leur nom');
   const infos = bouton('infos-famille', () => { if (f.carte) { f.carte = { ...f.carte, details: !f.carte.details }; prochain = 0; corps.scrollTop = 0; } }, iconeRoyaume('savoir'));
   infos.setAttribute('aria-label', 'En savoir plus');
   const fermer = bouton('fermer', () => f.fermer(), icone('croix'));
