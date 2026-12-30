@@ -2924,7 +2924,7 @@ async function recolte(vue) {
   await (ordi ? bande.click() : bande.tap());
   await attendre(500);
   verifier(/Bûcher|Tas de bois/.test(await page.locator('.royaume .contenu').innerText()), 'la bande ouvre les réserves, avec le bûcher');
-  verifier((await page.locator('.royaume .stock-r.aucun:not(:has(.manque-r))').count()) === 0, 'rien à zéro, sauf ce qui manque');
+  verifier((await page.locator('.royaume .case-std').count()) > 0 && (await page.locator('.royaume .case-std.pale-r').count()) === 0, 'rien à zéro, sauf ce qui manque');
   await photo('royaume-reserves');
   await page.locator('.royaume .retour').click();
   await attendre(300);
@@ -3388,12 +3388,16 @@ async function cultures(vue) {
   // La page Réserves, lieu par lieu.
   await lire(() => window.jeu.session.ouvrirRoyaume('Réserves'));
   await o.attendre(700);
-  verifier(/Où va quoi/.test(await page.locator('.royaume').innerText()), 'les réserves par lieu');
+  verifier(/Où et combien[\s\S]*Où va quoi/.test(await page.locator('.royaume').innerText()), 'les réserves, où et combien');
   await photo('reserves');
-  await taper(o, '.tout-montrer');
-  verifier(/Montrer seulement ce que j’ai[\s\S]*Sable[\s\S]*Rive/.test(await page.locator('.royaume').innerText()), 'tout se montre, avec d’où cela vient');
+  await toucherCle(o, 'rangee/rangements');
+  verifier((await page.locator('.royaume .dedans-std .total-std').count()) > 0, 'un rangement par ligne, avec ce qu’il garde');
+  await photo('rangements');
+  await toucherCle(o, 'toutes');
+  await toucherCle(o, 'reserve/sable');
+  verifier(/Sable[\s\S]*D’où cela vient[\s\S]*Rive[\s\S]*Montrer seulement ce que j’ai/.test(await page.locator('.royaume').innerText()), 'tout se montre, avec d’où cela vient');
   await photo('tout-montrer');
-  await taper(o, '.tout-montrer');
+  await toucherCle(o, 'toutes');
   verifier(!/Sable/.test(await page.locator('.royaume').innerText()), 'et se replie');
   await o.contexte.close();
   console.log(`On choisit, on arrose, on cuisine et on range (${vue}).`);
@@ -3530,9 +3534,12 @@ async function entretien(vue) {
   await lire(() => window.jeu.session.ouvrirRoyaume('Réserves'));
   await o.attendre(800);
   const ecrit = () => page.locator('.royaume').innerText();
-  verifier(/Se gâte bientôt/.test(await ecrit()) && /Tout ranger/.test(await ecrit()), 'ce qui se gâte, et tout ranger');
+  verifier(!/par terre/.test(await ecrit()), '« À faire » est fermée quand on arrive');
+  await toucherCle(o, 'rangee/a-faire');
+  verifier(/Poisson\s: encore \d+ jours/.test(await ecrit()) && !/Légumes\s: encore/.test(await ecrit()) && /tas par terre/.test(await ecrit()), `ce qui se gâte, et ce qui traîne (${await ecrit()})`);
+  await photo('se-gate');
   // Les outils et la pêche ont leur écran, dans la même rubrique « Domaine ».
-  for (const [ecran, nom, titre] of [['Réserves', 'se-gate', 'Se gâte bientôt'], ['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche et collets']]) {
+  for (const [ecran, nom, titre] of [['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche et collets']]) {
     await versPage(o, 'Domaine', ecran);
     await o.attendre(400);
     verifier((await ecrit()).includes(titre), `${titre} (${ecran})`);
@@ -3541,7 +3548,8 @@ async function entretien(vue) {
   }
   await versPage(o, 'Domaine', 'Réserves');
   await o.attendre(400);
-  await page.locator('.royaume').getByText('Tout ranger', { exact: true }).click();
+  await toucherCle(o, 'rangee/a-faire');
+  await toucherCle(o, 'tout-ranger');
   await o.attendre(300);
   verifier((await t.etat()).simulation.personnes[0].ordres.some((x) => x.cle === 'g:*'), 'il va tout ranger');
   await lire(() => document.querySelector('.royaume .retour').click());
@@ -6306,8 +6314,10 @@ async function entrepots(vue) {
   }
   await page.locator('[data-cle="retour-reserves"]').click();
   await o.attendre(500);
-  verifier(/2 quantités? sur 3|1 quantité sur 3/.test(await texte()), 'une pastille par lieu');
-  await photo('une-pastille-par-lieu');
+  verifier(/Quantités à garder 1 réglée/.test(await texte()), 'la rangée dit combien de lieux sont réglés');
+  await toucherCle(o, 'rangee/garder');
+  verifier(/2 quantités? sur 3|1 quantité sur 3/.test(await texte()), 'une ligne par lieu');
+  await photo('une-ligne-par-lieu');
   await page.locator('.royaume .retour').click();
   // Ils s'y mettent.
   await lire(() => window.jeu.session.partie.reglerVitesse(1));
@@ -6353,7 +6363,8 @@ async function entrepots(vue) {
   if (vue === 'portrait') await page.setViewportSize(VUES.portrait);
   await page.locator('[data-cle="retour-reserves"]').click();
   await o.attendre(500);
-  verifier(/En premier\./.test(await texte()), 'la pastille le dit');
+  if (!(await page.locator('.royaume .dedans-std').count())) await toucherCle(o, 'rangee/garder');
+  verifier(/En premier\./.test(await texte()), 'sa ligne le dit');
   await o.contexte.close();
   // Un jour sans que personne n'en apporte : une seule alerte, que l'on ouvre ou que l'on glisse.
   o = await paysNeuf(vue, 'entrepots-alerte', undefined, attente);

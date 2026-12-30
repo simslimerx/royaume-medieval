@@ -308,8 +308,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
   .royaume .contenu :is(.niveau-r, .avis-r) { max-width: 760px; }
 }
 /* Une sorte par ligne ; le nom et le compte tiennent toujours. */
-.mineral-r .stock-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
-.places-r { margin-bottom: 10px; }
 
 /* Les quantités à garder : une pastille par lieu, puis l'écran d'un lieu. */
 .lieu-r { width: 100%; text-align: left; cursor: pointer; }
