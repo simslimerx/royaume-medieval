@@ -51,6 +51,19 @@ describe('ce que je fais', () => {
     expect(cles(faire(toutArreter(trois)))).toEqual([]);
     expect(deplacerOrdre(trois, 'rien', 1)).toMatchObject({ ok: false });
   });
+  it('« Tout arrêter » arrête pour de bon : il ne reprend pas l’arbre de lui-même ; ce qu’un autre fait reste demandé', () => {
+    const e = avancer(trois, 3);
+    expect(e.simulation!.taches.length).toBeGreaterThan(0);
+    const fini = faire(toutArreter(e));
+    expect(fini.simulation!.taches).toEqual([]);
+    expect(fini.simulation!.rangeSeul).toBe(e.simulation!.rangeSeul);
+    let plus = fini;
+    for (let h = 0; h < 12; h++) { plus = avancer(plus, 1); expect(plus.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!.activite.cle?.[0]).not.toBe('t'); }
+    const [a] = cles(trois);
+    const moi = trois.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!;
+    const deux: EtatJeu = { ...trois, simulation: { ...trois.simulation!, personnes: [...trois.simulation!.personnes, { ...moi, id: 'aide', statut: 'solde', ordres: [moi.ordres[0]!] }] } };
+    expect(faire(toutArreter(deux)).simulation!.taches.map((x) => `t:${x.id}`)).toEqual([a]);
+  });
   it('un besoin l’interrompt : cela se dit, et la file reste', () => {
     const e: EtatJeu = { ...trois, simulation: { ...trois.simulation!, personnes: trois.simulation!.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, besoins: { ...p.besoins, faim: 0.95 } } : p)) } };
     const f = lireFile(avancer(e, 0.1))!;

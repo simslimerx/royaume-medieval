@@ -2879,7 +2879,7 @@ async function recolte(vue) {
   verifier((await file.locator('.outils-bulle').count()) === 1, 'un seul ouvrage montre ses boutons');
   await appuyer(file.locator('.tout-bulle', { hasText: 'Tout arrêter' }));
   await attendre(700);
-  verifier(!(await rangs()).length, 'tout est arrêté');
+  verifier(!(await rangs()).length && (await taches()) === 0, 'tout est arrêté, et rien n’est plus demandé');
   await lire(() => { const { session: s } = window.jeu; s.montrerFile(false); for (const x of [...s.partie.etat.simulation.taches]) { s.recolte.derouler({ sauvageId: x.sauvageId }, { x: 0, y: 0 }, { x: 100, y: 300 }, false); s.roulette.lancer('couper'); } s.roulette.fermer(); });
   verifier((await taches()) === 0, 'plus rien n’est demandé');
   // Le même menu, la nuit.
@@ -3181,7 +3181,7 @@ async function chantier(vue) {
   // Un plan tout fait dit son prix avant d’être posé.
   await lire(() => window.jeu.session.ouvrir('plans'));
   await o.attendre(900);
-  verifier(/paille.*jours seul/.test(await carte()), `le prix des plans (${(await carte()).slice(0, 200)})`);
+  verifier(/paille.*jours de travail/.test(await carte()), `le prix des plans (${(await carte()).slice(0, 200)})`);
   await photo('plans');
   await (o.ordi ? page.locator('.tiroir .carte').first().click() : page.locator('.tiroir .carte').first().tap());
   await o.attendre(300);
@@ -3212,7 +3212,7 @@ async function chantier(vue) {
     await t.toucher(await m(x, y));
     // Le prix se lit dès le premier mur, et grandit avec le tracé.
     if (i === 1) verifier(/Ces murs/.test(await o.bandeau()), `le prix d’un mur (${await o.bandeau()})`);
-    if (i > 1) verifier(/Fermée ici, \d+ m² : environ \d+ jours seul/.test(await o.bandeau()), `le prix si l’on ferme (${await o.bandeau()})`);
+    if (i > 1) verifier(/Fermée ici, \d+ m² : environ \d+ jours de travail/.test(await o.bandeau()), `le prix si l’on ferme (${await o.bandeau()})`);
     // Les quatre coins sont pris : une maison entière, pas un triangle.
     if (i === 3) verifier(/Fermée ici, 14 m²/.test(await o.bandeau()), `quatre murs, quatorze mètres carrés (${await o.bandeau()} ; ${await lire(() => window.jeu.session.message?.texte ?? '')})`);
   }
