@@ -5726,7 +5726,7 @@ async function rangs(vue) {
   await page.keyboard.press('Escape');
   await o.attendre(300);
   await cle('rang/plat-r');
-  verifier((await richesse()).refus?.rang === 2 && /de nouveau dans 48 jours/.test(await texte()), `plus tard : dans un an (${await texte()})`);
+  verifier((await richesse()).refus?.rang === 2 && /Il te le proposera dans 48 jours/.test(await texte()), `plus tard : dans un an (${await texte()})`);
   await photo('rang-refuse');
   await proposer();
   await cle('rangee/a-faire');

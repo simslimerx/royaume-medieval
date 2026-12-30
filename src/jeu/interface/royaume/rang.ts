@@ -124,7 +124,7 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
   function notes(v: VueRichesse): (HTMLElement | null)[] {
     const a = v.annonce && v.annonce.jours < JOURS_ANNONCE && !v.sousLeSeuil && (v.annonce.baisse || v.annonce.office) ? v.annonce : null;
     const r = v.rangRefuse;
-    return [a && h('p', 'doux note-r', insecables(a.phrase)), r && h('p', 'doux note-r', insecables(`Tu as dit « plus tard » au rang : ${r.nom}. Le seigneur te le proposera de nouveau dans ${nombre(r.jours)} jour${s(r.jours)}. En attendant, ce que ton avoir permet s’ouvre quand même.`))];
+    return [a && h('p', 'doux note-r', insecables(a.phrase)), r && h('p', 'doux note-r', insecables(`Il te le proposera dans ${nombre(r.jours)} jour${s(r.jours)}`))];
   }
   const montant = (n: number): HTMLElement => h('b', `vaut-r${n < 0 ? ' manque-r' : ''}`, ecrire(n));
   function avoir(v: VueRichesse): HTMLElement {

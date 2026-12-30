@@ -47,8 +47,12 @@ export function avancerReputation(reputation: number, soins: number, jours: numb
 }
 /** Années avant qu'on n'en parle plus. */
 export const anneesDOubli = (reputation: number, soins = 0): number => Math.max(0, JAUGE.depart - reputation) / (parAnnee * (1 + (OUBLI_REPUTATION.soins - 1) * Math.min(1, Math.max(0, soins))));
-export type MotReputation = 'tres_mauvaise' | 'mauvaise' | 'ordinaire' | 'tres_bonne';
-export const motDeReputation = (r: number): MotReputation => (r < 15 ? 'tres_mauvaise' : r < 42 ? 'mauvaise' : r < 80 ? 'ordinaire' : 'tres_bonne');
+export type MotReputation = 'tres_mauvaise' | 'mauvaise' | 'ordinaire' | 'bonne' | 'tres_bonne';
+/** Le même partage que les mots de la page « Réputation » : on lit la note arrondie. Des mots seulement, aucune règle n'en dépend. */
+export function motDeReputation(r: number): MotReputation {
+  const n = Math.round(r);
+  return n < 25 ? 'tres_mauvaise' : n < 45 ? 'mauvaise' : n < 55 ? 'ordinaire' : n < 75 ? 'bonne' : 'tres_bonne';
+}
 /** La phrase de la page. */
 export function phraseDeReputation(r: number): string {
   const ans = Math.max(1, Math.round(anneesDOubli(r)));
@@ -56,6 +60,7 @@ export function phraseDeReputation(r: number): string {
     tres_mauvaise: 'On fait un détour pour t’éviter. Il faudra des années pour l’oublier.',
     mauvaise: `On dit du mal de toi dans le pays : peu de gens viendront avant ${ans > 1 ? `${ans} ans` : 'un an'}.`,
     ordinaire: 'On te connaît peu, et l’on n’en dit pas de mal.',
+    bonne: 'On dit du bien de toi dans le pays.',
     tres_bonne: 'On parle de toi en bien jusqu’au bout du pays.',
   };
   return phrases[motDeReputation(r)];
