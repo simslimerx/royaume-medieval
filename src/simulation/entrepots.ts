@@ -283,6 +283,15 @@ export function libreDans(m: Monde, s: Stock, r: IdRessource, sauf?: string): { 
   if (chezEux) return rien;
   return { q: Math.max(0, la - parti), rang: 2 };
 }
+/** Ce qui peut sortir de ce stock sans que son entrepôt descende sous la quantité que le joueur y garde. */
+export function horsDeLaGarde(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: IdRessource): number {
+  const la = quantite(s.contenu, r);
+  const l = m.sim.entrepots ? lieuDuStockId(m.etat, s.id) : null;
+  const garder = l && entrepotDe(m, l)?.regles[r]?.garder;
+  return garder ? Math.max(0, Math.min(la, enStock(m, l, r) - garder)) : la;
+}
+/** Ce que le joueur garde de cette ressource, tous entrepôts confondus. */
+export const gardeEnTout = (m: Pick<Monde, 'etat' | 'sim'>, r: IdRessource): number => (m.sim.entrepots ?? []).reduce((n, e) => n + (e.regles[r]?.garder ?? 0), 0);
 /** Le meilleur endroit où prendre de quoi remplir ce lieu : d'abord par terre, puis les réserves sans réglage, puis l'excédent des autres ; à égalité, le plus proche. */
 function sourcePour(m: Monde, l: LieuDeRangement, r: IdRessource, manque: number, p: Personne): Stock | null {
   let [mieux, d]: [Stock | null, number] = [null, Infinity];

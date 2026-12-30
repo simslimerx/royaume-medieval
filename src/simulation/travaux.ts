@@ -54,7 +54,7 @@ import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailEl
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
-import { entrepotQuiManque, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
+import { entrepotQuiManque, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
 import { fabriquePourGarder, fumageVoulu, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
 import { maisonsPrises } from './familles-union';
 import { heureDAider, interditParLAge, petitAide } from './ages';
@@ -168,15 +168,17 @@ const rationsEnTout = [memoire<number>(), memoire<number>()] as const;
 /** Toutes les rations en réserve, mangées crues ou cuites. */
 const rationsDesStocks = (m: Monde, feu: boolean): number => rationsEnTout[feu ? 1 : 0]([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0));
 /**
+ * `garde` : pour ce qui se fabrique tout seul, on n'entame pas ce que le joueur garde dans un entrepôt.
  * Stock le plus proche qui a de cette ressource (jamais le bois déjà près d'un feu). `assez` : on va y travailler sur place (scier, tailler un
  * outil), et non y prendre une charge ; un tas resté au fond de la mine ne compte alors pas, car cet ouvrage se fait dehors.
  */
-export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number): Stock | null {
+export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number, garde = false): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
   for (const s of assez === undefined || assez > 0 ? stocksAvec(m, r) : m.sim.stocks) {
     if (s.genre === 'foyer' || quantite(s.contenu, r) < (assez ?? 0.01) || (assez !== undefined && s.etage !== undefined) || estInaccessible(m, s.id)) continue;
     if (Math.hypot(s.x - p.x, s.y - p.y) >= d || (s.genre === 'sol' && !tasAtteignable(m, s))) continue;
+    if (garde && horsDeLaGarde(m, s, r) < (assez ?? 0.01) - 1e-6) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (e < d) [mieux, d] = [s, e];
   }
@@ -409,7 +411,7 @@ function sciagePourGarder(m: Monde): Travail | null {
   // Les bûches qu'il porte ne sont plus dans les réserves : il finit ce qu'il a commencé.
   if (la) return { ...unSciage(m, SCIAGE_VOULU, 2, { chevalet: la }), fabrique: true };
   if (!sciageVoulu(m) || sciage(m)) return null;
-  const ou = lieuDeCoupe(m, m.sim.personnes[0]!);
+  const ou = lieuDeCoupe(m, m.sim.personnes[0]!, undefined, true);
   return ou && { ...unSciage(m, SCIAGE_VOULU, 2, ou), fabrique: true };
 }
 /** Deux bûches au chevalet : la même façon, qu'un chantier les demande ou que le joueur l'ordonne. Une planche commencée se finit pour l'un ou pour l'autre. */
@@ -434,13 +436,13 @@ const dansLesBras = (m: Monde, p: Personne | undefined): ExterieurPose | undefin
  * Un tas montré par le joueur : celui-là, et le chevalet le plus proche. Sinon, le chevalet qui a des bûches le plus près de lui : le choix ne
  * dépend pas de qui marche, il ne change donc pas en route. Sans chevalet, on scie au bord des bûches.
  */
-function lieuDeCoupe(m: Monde, p: Vec, touche?: Stock): LieuDeCoupe | null {
-  const de = sourceDe(m, 'bois', touche ?? p, SCIAGE.bois);
+function lieuDeCoupe(m: Monde, p: Vec, touche?: Stock, garde = false): LieuDeCoupe | null {
+  const de = sourceDe(m, 'bois', touche ?? p, SCIAGE.bois, garde);
   if (!de) return null;
   let mieux: LieuDeCoupe = { de };
   let d = Infinity;
   for (const c of chevalets(m)) {
-    const la = touche ? de : sourceDe(m, 'bois', c, SCIAGE.bois)!;
+    const la = touche ? de : sourceDe(m, 'bois', c, SCIAGE.bois, garde)!;
     if (ecart(c, la) < d) [mieux, d] = [{ de: la, chevalet: c }, ecart(c, la)];
   }
   return mieux;
@@ -531,7 +533,7 @@ function scier(m: Monde, t: Travail, heures: number): boolean {
   const planches = planchesParSciage(m.sim);
   const c = t.chevalet && chevaletDe(m, t.chevalet.id);
   if (!t.chevalet) {
-    const s = sourceDe(m, 'bois', t, SCIAGE.bois);
+    const s = sourceDe(m, 'bois', t, SCIAGE.bois, t.fabrique);
     if (!s) return true;
     prendre(m, s, 'bois', SCIAGE.bois);
   }

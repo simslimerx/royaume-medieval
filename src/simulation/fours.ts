@@ -32,6 +32,7 @@ import { conteneursDe, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { matiereTriee } from './roles';
 import { type Travail, sourceDe } from './travaux';
+import { gardeEnTout } from './entrepots';
 
 /**
  * Meules et fours à minerai : charbon de bois, briques, tuiles, chaux, barres de métal ; et les pierres brutes que l'on dégrossit à terre.
@@ -148,7 +149,8 @@ function aPorter(m: Monde, r: RecetteFour, f: Fournee, ou: Vec): Travail['transp
   const voulus: IdRessource[] = [...resteAMettre(r, f).map(([x]) => x), ...(resteAChauffer(r, f) > PETIT ? COMBUSTIBLES : [])];
   for (const ressource of voulus) {
     if (ressource === 'bois' && boisGarde(m, f)) continue;
-    const de = sourceDe(m, ressource, ou);
+    // D'abord ce que personne ne garde. Le reste, seulement si c'est le joueur qui a lancé la fournée.
+    const de = sourceDe(m, ressource, ou, undefined, true) ?? (f.auto || f.seule ? null : sourceDe(m, ressource, ou));
     if (de) return { ressource, de: de.id, vers: f.id };
   }
   return undefined;
@@ -255,9 +257,9 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
     const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
     // Le fromager commence avec le premier seau : dans l'égouttoir, le lait attend les autres sans se perdre.
-    const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') >= SEULS.lait;
-    if (!peu && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x)) - PETIT)) continue;
-    ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0 }] });
+    const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') - gardeEnTout(m, 'lait') >= SEULS.lait;
+    if (!peu && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x) + gardeEnTout(m, x)) - PETIT)) continue;
+    ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(entrees(r.materiaux).some(([x]) => gardeEnTout(m, x)) && { seule: true as const }) }] });
     break;
   }
 }
@@ -433,6 +435,8 @@ export function abordDuFour(m: Monde, fourneeId: string): But | null {
   const e = f && objetDe(m, f.objetId);
   return e ? poste(e) : null;
 }
+/** Cette fournée s'est lancée toute seule : elle laisse ce que le joueur garde dans un entrepôt. */
+export const seLanceSeule = (m: Monde, fourneeId: string | undefined): boolean => fourneeId !== undefined && !!m.sim.fours && ((f) => !!f?.auto || !!f?.seule)(fourneeDe(m, fourneeId));
 /** Dépose cette quantité : jamais plus que `placeAuFour`. Elle est déjà retirée des bras. */
 export function livrerAuFour(m: Monde, fourneeId: string, r: IdRessource, q: number): void {
   const f = fourneeDe(m, fourneeId);
