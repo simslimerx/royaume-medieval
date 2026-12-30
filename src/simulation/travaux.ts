@@ -944,8 +944,13 @@ function outilAttendu(m: Monde, p: Personne, t: Travail, attendus: ReadonlyMap<s
 function saisonPresse(m: Monde, t: Travail): boolean {
   if (t.cle[0] !== 'p' && t.cle[0] !== 's') return false;
   if (t.presse || t.genre === 'recolter') return true;
-  const c = m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!;
-  return t.genre === 'desherber' ? c.herbes >= CHAMP.gene : semable(c, m.jour) && !peutSemer(c.culture, m.jour + CHAMP.finDeSaison, heuresAvantSemis(c));
+  return t.genre === 'desherber' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!.herbes >= CHAMP.gene : semisFerme(m, t);
+}
+/** À bêcher ou à semer dans les jours qui viennent, ou plus du tout cette année. */
+function semisFerme(m: Monde, t: Travail): boolean {
+  if (t.genre !== 'becher' && t.genre !== 'semer' && t.genre !== 'apporter_graines') return false;
+  const c = m.sim.parcelles.find((x) => x.id === t.cle.slice(2));
+  return !!c && semable(c, m.jour) && !peutSemer(c.culture, m.jour + CHAMP.finDeSaison, heuresAvantSemis(c));
 }
 /** Parmi ses travaux de chaque jour, où qu'il soit dans la liste, ou l'avis qu'il a pris au babillard : un champ qui n'attend plus. On ne laisse pas pourrir une moisson pour couper du bois. */
 export function champConfieQuiPresse(m: Monde, p: Personne): Travail | null {
@@ -997,6 +1002,8 @@ export const champACeder = (m: Monde, p: Personne): Travail | null => {
 };
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
+  // Seul, il suit son idée ; à plusieurs, le premier libre court au champ dont la saison des semis se ferme.
+  const aSesGens = m.sim.personnes.some((q) => q.statut === 'solde');
   const feu = foyersDe(m).length > 0;
   const vivres = rationsDesStocks(m, feu) / Math.max(1, siens);
   const faim = vivres < URGENCE_FAIM.jours;
@@ -1009,7 +1016,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
     const importance = poidsDe(m, t);
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     // Finir ce qui est commencé plutôt que d'ouvrir dix chantiers.
-    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
+    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse || (aSesGens && semisFerme(m, t)) ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
   });
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   // Un enfant n'aide que trois heures par jour, et chacun selon son âge.
