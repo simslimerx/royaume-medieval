@@ -162,17 +162,26 @@ describe('à l’écran', () => {
     const corps = c.corps as unknown as FauxElement;
     const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;
     expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur, attend tes ordres.*À fondre.*Fer.*Alliages.*Bronze/s);
-    // Bronze : huit cuivres et deux étains valent plus de cent pièces.
-    bouton('commander/bronze').click();
-    expect(corps.textContent).toMatch(/Commander \?.*pièces de matières/s);
-    expect(S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.fournee).toBeUndefined();
-    bouton('oui/commander/bronze').click();
-    expect(S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.file).toMatchObject([{ recette: 'bronze', attend: 'matiere' }]);
+    // Bronze : il manque du cuivre, que ce four sait faire ; les deux valent plus de cent pièces.
+    const four = () => S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!;
+    expect(corps.textContent).toMatch(/Il faut 5\u00a0barres de cuivre\u00a0: les faire d’abord/);
+    bouton('deux/bronze').click();
+    expect(corps.textContent).toMatch(/Commander les deux.\?.*pièces de matières/s);
+    expect([four().fournee, four().file]).toEqual([undefined, []]);
+    bouton('oui/deux/bronze').click();
+    expect(four()).toMatchObject({ fournee: { recette: 'cuivre', fois: 2, afin: 'Bronze' }, file: [{ recette: 'bronze', phrase: 'Après le cuivre' }] });
+    expect(corps.textContent).toMatch(/Cuivre, 2.fois.*pour.: bronze.*Bronze.*Après le cuivre/s);
+    // Oublier l'un et l'autre, puis du fer, deux fois d'un coup.
+    const attend = four().file[0]!;
+    bouton(`suite/${attend.id}`).click();
+    bouton(`suite/${attend.id}/oublier`).click();
+    bouton('ouvrage/cours').click();
+    bouton('cours/annuler').click();
+    // Du plomb : il n'y en a pas le minerai. Commandé, il attend.
+    bouton('commander/plomb').click();
     expect(t.s.message?.texte).toBe('C’est noté : il attendra ce qui manque.');
-    // L'oublier, puis du fer, deux fois d'un coup.
-    const [attend] = S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.file;
-    bouton(`suite/${attend!.id}`).click();
-    bouton(`suite/${attend!.id}/oublier`).click();
+    bouton(`suite/${four().file[0]!.id}`).click();
+    bouton(`suite/${four().file[0]!.id}/oublier`).click();
     bouton('chose/fer').click();
     bouton('combien/+').click();
     expect(corps.textContent).toMatch(/Commander 2/);

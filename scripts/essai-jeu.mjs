@@ -5294,11 +5294,16 @@ async function atelier(vue) {
       // Du bronze : plus de cent pièces de matières.
       await devant('four_fondeur');
       await ouvrirAtelier(o, pays.ou.four_fondeur);
-      await toucherAtelier(o, 'commander/bronze');
-      verifier(/Commander \?/.test(await o.carte()) && !(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.four_fondeur.id)), 'on demande « Oui »');
+      // Il manque du cuivre, que ce four sait faire : « Les deux ».
+      await o.page.locator('.atelier [data-cle="deux/bronze"]').scrollIntoViewIfNeeded();
+      await debordent(o, 'les faire d’abord');
+      await toucherAtelier(o, 'deux/bronze');
+      verifier(/les faire d’abord/.test(await o.carte()) && /Commander les deux \?/.test(await o.carte()) && !(await la('four_fondeur')).cours, 'on demande « Oui »');
       await photo('avec-oui');
-      await toucherAtelier(o, 'oui/commander/bronze');
-      verifier((await la('four_fondeur')).file[0]?.recette === 'bronze', 'le bronze est commandé : il attend son cuivre');
+      await toucherAtelier(o, 'oui/deux/bronze');
+      const x = await la('four_fondeur');
+      verifier((x.cours ?? x.file[0])?.recette === 'cuivre' && x.file.at(-1)?.recette === 'bronze' && /Après le cuivre/.test(await o.carte()), `le cuivre, puis le bronze (${JSON.stringify(x)})`);
+      await photo('avec-les-deux');
     }
     // La nuit, et le plus petit écran.
     await lire(() => window.jeu.session.partie.reglerHeure(23));

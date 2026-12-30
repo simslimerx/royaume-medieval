@@ -31,6 +31,8 @@ export interface Fournee {
   readonly pour?: string;
   /** Un tour d'un ouvrage de la file, dont il reste d'autres tours : son identifiant. Y renoncer oublie aussi ceux-là. */
   readonly commande?: string;
+  /** Le composant d'un autre ouvrage de la file, qui attend ce qui en sortira : l'identifiant de cet autre. */
+  readonly afin?: string;
 }
 /** Un ouvrage commandé, qui attend son tour. Rien n'y est encore apporté : l'oublier ne rend rien, et il ne retient aucune matière. */
 export interface OuvrageEnFile {
@@ -40,6 +42,10 @@ export interface OuvrageEnFile {
   /** Combien de tours encore. */
   readonly combien: number;
   readonly pour?: string;
+  /** Un composant : l'ouvrage qui l'attend. Celui-ci ne commence qu'après, et ce qui en sort est mis de côté pour lui. */
+  readonly afin?: string;
+  /** Mis de côté pour lui : ce que son composant a donné. */
+  readonly acquis?: Contenu;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
@@ -66,7 +72,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
   const file = (Array.isArray(v['file']) ? v['file'] : []).flatMap((b): OuvrageEnFile[] => {
     if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette']) || positif(b['combien']) < 1) return [];
     vues.add(b['id']);
-    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }) }];
+    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c })(contenu(b['acquis'])) }];
   });
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
@@ -76,7 +82,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...(texte(b['afin']) && { afin: b['afin'] }),
       }];
     }),
     ...(arretees.length && { arretes: arretees }), ...(file.length && { file }),

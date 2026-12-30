@@ -187,6 +187,8 @@ export function dispoDe(m: Monde): (x: IdRessource) => number {
     // Une matière première gardée l'est tout de suite, même si elle n'est pas encore rangée : elle ne se refabrique pas.
     for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= seFabrique(x) ? Math.min(g, enStock(m, l, x)) : g; }
     if (x === 'bois' && froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer')) n -= OUVRAGES.boisDuFeu;
+    // Ce qu'un composant a donné attend l'ouvrage pour lequel on l'a fait (`fours.ts`).
+    for (const o of m.sim.fours?.file ?? []) if (o.acquis) n -= quantite(o.acquis, x);
     if (m.sim.elevage && (x === 'ble' || x === 'fourrage' || x === 'paille')) {
       betes ??= tasDesBetes(m);
       for (const s of stocksAvec(m, x)) if (betes.get(s.id)?.has(x) || (s.genre === 'reserve' && !lieuDuStockId(m.etat, s.id) && conteneursDe(m.etat).has(s.id))) n -= quantite(s.contenu, x);
