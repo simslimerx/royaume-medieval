@@ -173,6 +173,26 @@ describe('les troupeaux : pas une bête, pas une botte, pas une toison de trop',
     for (const [k, n] of Object.entries(vu.gestes)) somme.gestes[k] = (somme.gestes[k] ?? 0) + n;
     joues.add(graine);
   });
+  it('deux enclos dont on ôte la clôture commune : le fumier des deux, une toison par an, des petits une fois', () => {
+    const f = ferme();
+    let e = batiTout(ok(M.creerTraceObjet(f.e, { type: 'cloture_piquets', points: [{ x: f.o.x, y: f.o.y + 10 }, { x: f.o.x + f.l, y: f.o.y + 10 }] })).etat);
+    const cloture = e.traces.at(-1)!.id;
+    e = ok(S.creerEnclos(e, { x: f.milieu.x, y: el(e).enclos[0]!.y < f.o.y + 10 ? f.o.y + 15 : f.o.y + 5 })).etat;
+    // Le neuvième jour du printemps : les petits sont nés des deux côtés, et un seul des deux troupeaux est tondu ; de l'autre, une bête sur quatre.
+    e = nourrir(f, engager(auJour(e, 9, 6), 'eleveur', f.milieu));
+    const { pas } = e.simulation!;
+    e = regler(e, { troupes: [troupe('mouton', 4, { petits: [{ nombre: 1, depuis: pas - 1440 }] })], fumier: 10, tonte: 0.5 });
+    e = regler(e, { troupes: [troupe('mouton', 3, { mue: 1, tondu: pas - 60, nees: 1, petits: [{ nombre: 1, depuis: pas - 1440 }] })], fumier: 12 }, 1);
+    const avant = tetes(e).mouton;
+    e = ok(M.supprimerTrace(e, cloture)).etat;
+    const b = S.avancer(e, 1);
+    expect(el(b).enclos.length).toBe(1);
+    expect(el(b).enclos[0]!.fumier).toBeCloseTo(22, 1);
+    let x = b;
+    for (let h = 0; h < 72; h++) x = uneHeure(x, `enclos réunis, heure ${h}`, RIEN());
+    expect(recolte(x, 'laine')).toBeCloseTo(3 * 2, 6);
+    expect(tetes(x).mouton).toBe(avant);
+  });
   it('tout cela est vraiment arrivé', () => {
     // Une graine jouée seule (`-t`) ne dit rien des autres.
     if (joues.size < CAS.length) return;
