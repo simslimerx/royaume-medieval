@@ -1,5 +1,6 @@
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { MEUBLES } from '../donnees/meubles';
+import { CHEFS_D_OEUVRE } from '../donnees/recettes';
 import { coutAmelioration, coutMeuble, devisMaison, finitionNeuve } from '../economie';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { type PlanMaison, estHalle, poseMonde, poserMeuble, tailleMeuble } from '../modele';
@@ -7,6 +8,7 @@ import { aire } from '../modele/geometrie';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { maisonDebout } from './agrandir';
+import { enPieces } from './commerce';
 import { estCouverte, faitDe } from './bati';
 import { finitionDe, nouveauChantier } from './chantiers';
 import type { Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
@@ -213,14 +215,19 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     if (!r) return { raison: 'Ce meuble n’est plus là.' };
     const prix = prixOccasion(r);
     if (prix < 1) return { raison: r.offert ? 'Ce meuble ne t’a rien coûté : il n’en donne rien.' : 'Il n’en donne rien.' };
-    if (prix > a.e.bourse) return { raison: `Il n’a que ${Math.floor(a.e.bourse)} pièces dans sa bourse.` };
+    // Trop cher pour sa bourse : un chef-d'œuvre se paie en plusieurs fois, s'il ne doit rien déjà.
+    const comptant = Math.min(prix, Math.floor(a.e.bourse));
+    if (comptant < prix && !(CHEFS_D_OEUVRE as readonly string[]).includes(r.type)) return { raison: `Il n’a que ${comptant} pièces dans sa bourse.` };
+    if (comptant < prix && m.sim.marchandDoit) return { raison: `Il te doit encore ${enPieces(m.sim.marchandDoit)} : il n’achètera pas d’autre chef-d’œuvre avant de te les avoir rendues.` };
     const plein = pose && contenuDe(m, id);
     if (pose) oterDuPlan(m, id);
     else m.sim.ranges = m.sim.ranges.filter((x) => x !== r);
-    m.sim.pieces += prix;
+    m.sim.pieces += comptant;
+    if (comptant < prix) m.sim.marchandDoit = prix - comptant;
     const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
-    remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - prix, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
-    return plein ? { avis: VIDE } : undefined;
+    remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
+    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)} : il t’en rendra jusqu’à ${MARCHAND.versement} à chaque passage.` : '';
+    return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;
   });
 /** Achète un meuble au marchand : il va sous ton toit, d'où tu le ressortiras. */
 export const acheterMeuble = (etat: EtatJeu, id: string): ResultatTache =>

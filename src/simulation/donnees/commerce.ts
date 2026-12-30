@@ -17,6 +17,11 @@ export const MARCHAND = {
   depart: 4,
   /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. La même quoi que l'on possède ; pour un bijou mis en vente, voir `peutPayer`. */
   bourse: 120,
+  /**
+   * Un chef-d'œuvre qui vaut plus que sa bourse, il le paie en plusieurs fois (`simulation.marchandDoit`) : ce jour-là tout ce qu'il a, puis au plus tant de pièces à
+   * chaque passage, dès qu'il s'installe. Les deux tiers de sa bourse : il lui en reste quarante pour acheter autre chose.
+   */
+  versement: 80,
   /** Il achète aux trois quarts de la valeur, et vend un quart plus cher : c'est ainsi qu'il vit. */
   achat: 0.75,
   vente: 1.25,

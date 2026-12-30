@@ -435,7 +435,7 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 - Rangé, un meuble ne compte ni comme lit, ni comme réserve, ni pour le confort. Ce qu'il contenait est posé à terre.
 - Un toit garde 35 % de sa surface. Pas de maison couverte, pas de rangement, donc pas d'achat.
 - Un feu est bâti sur place : ni rangé, ni vendu. Le chat et le chien non plus.
-- Le marchand reprend à la moitié de la valeur au plus, selon le soin de l'ouvrage, dans la limite de sa bourse. Il vend le neuf 30 % plus cher que fait chez soi.
+- Le marchand reprend à la moitié de la valeur au plus, selon le soin de l'ouvrage, dans la limite de sa bourse. Un CHEF-D'ŒUVRE plus cher qu'elle, il le paie en plusieurs fois : toute sa bourse du jour, puis `MARCHAND.versement` pièces (80) à chaque passage, dès qu'il s'installe (`installe`, `commerce.ts`) ; `simulation.marchandDoit`, une seule dette à la fois, comptée dans l'avoir. Il vend le neuf 30 % plus cher que fait chez soi.
 - Il apporte trois meubles, selon la saison (tables et sièges au printemps, réserves et lits en automne) et la valeur du domaine (`richesseDe`, `niveauDuMarchand`).
 - Une vente ne s'annule pas : « annuler » ramène le meuble dans le plan, mais il est à refaire.
 

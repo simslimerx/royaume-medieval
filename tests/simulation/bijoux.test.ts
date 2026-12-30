@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
-import { MEUBLES } from '../../src/donnees/meubles';
 import { BIJOUX, CHEFS_D_OEUVRE, type IdBijou, IDS_BIJOUX } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { coutRessource } from '../../src/economie';
@@ -18,7 +17,6 @@ import { NIVEAUX_RICHESSE } from '../../src/simulation/donnees/richesse';
 import { BIJOUX_CHEZ_SOI } from '../../src/simulation/donnees/roles';
 import { BONHEUR, FOIS_BIJOU } from '../../src/simulation/donnees/village';
 import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
-import { prixOccasion } from '../../src/simulation/mobilier';
 import { ouvrir } from '../../src/simulation/monde';
 import { estimeDesBijoux, estimeDesMeubles } from '../../src/simulation/roles';
 import { avecSim, donner, ferme, nourrir } from './ferme';
@@ -320,16 +318,6 @@ describe('en garantie d’un prêt', () => {
   it('une garantie illisible est laissée, sans erreur', () => {
     expect(['bijoux/1', 'bijoux_diamant/12'].map(sorteDuGage)).toEqual(['bijoux', 'bijoux_diamant']);
     expect(['bijoux', 'bijoux/0', 'or/1', 'bijoux/1/2', '', 'toString/1'].map(sorteDuGage)).toEqual([null, null, null, null, null, null]);
-  });
-});
-
-describe('ce que disent les fiches', () => {
-  it('un chef-d’œuvre est trop précieux pour le marchand, et sa fiche le dit', () => {
-    for (const t of CHEFS_D_OEUVRE) {
-      // Même le plus mal fait dépasse sa bourse.
-      expect(prixOccasion({ type: t, finition: MEUBLES[t]!.finition!, qualite: 0 })).toBeGreaterThan(MARCHAND.bourse);
-      expect(MEUBLES[t]!.utilite).toContain('Trop précieux pour le marchand ambulant');
-    }
   });
 });
 

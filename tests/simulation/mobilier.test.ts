@@ -4,8 +4,9 @@ import { coutMeuble } from '../../src/economie';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { MeubleEtal } from '../../src/simulation';
-import { MOBILIER } from '../../src/simulation/donnees/commerce';
+import { MARCHAND, MOBILIER } from '../../src/simulation/donnees/commerce';
 import { avecAccueil as avec, brancher, ok, pret, refus } from './joueur';
+import { comparerArgent } from './comptes';
 import { verifierComptes } from './verifier';
 import { tracerPiece } from '../modele/outils';
 
@@ -145,6 +146,56 @@ describe('acheter et vendre', () => {
     const e = auMarche(e0);
     const offert = { ...e, simulation: { ...e.simulation!, faits: e.simulation!.faits!.map((f) => ({ ...f, offert: true as const })) } };
     expect(refus(S.vendreMeuble(offert, ids[0]!))).toMatch(/rien coûté/);
+  });
+  it('un chef-d’œuvre plus cher que sa bourse se paie en plusieurs fois, jusqu’au bout, sans une pièce de trop', { timeout: 120_000 }, () => {
+    const { e: e0, ids } = chezMoi(['arbre_oiseaux', 'coffret_etoiles', 'paillasse']);
+    const devant = auMarche(e0);
+    const prix = S.prixDuMeuble(devant, ids[0]!)!;
+    expect(prix).toBeGreaterThan(MARCHAND.bourse);
+    const r = ok(S.vendreMeuble(devant, ids[0]!));
+    let e = r.etat;
+    comparerArgent(devant, e, 'vendre à crédit');
+    const reste = prix - MARCHAND.bourse;
+    expect([e.simulation!.pieces - devant.simulation!.pieces, e.simulation!.marchandDoit]).toEqual([MARCHAND.bourse, reste]);
+    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces : il t’en rendra jusqu’à 80 à chaque passage.`);
+    // Une seule dette à la fois ; et ce qu'il doit compte dans l'avoir, sous sa ligne.
+    expect(refus(S.vendreMeuble(e, ids[1]!))).toBe(`Il te doit encore ${reste} pièces : il n’achètera pas d’autre chef-d’œuvre avant de te les avoir rendues.`);
+    expect(S.avoirDe(e).familles.pieces).toBe(e.simulation!.pieces + reste);
+    expect(S.lireCommerce(e)!.doit).toBe(reste);
+    // Il part, revient : la dette reste, baisse d'un versement à chaque passage, et finit.
+    let [verses, passages, jours, unAn] = [0, 0, 0, 0];
+    const dites: string[] = [];
+    while (e.simulation!.marchandDoit && jours < 48 * 4) {
+      const avant = e;
+      e = S.avancer(e, 6);
+      comparerArgent(avant, e, `jour ${jours}`);
+      const n = (avant.simulation!.marchandDoit ?? 0) - (e.simulation!.marchandDoit ?? 0);
+      if (n) {
+        passages++; verses += n;
+        expect(n).toBe(Math.min(MARCHAND.versement, avant.simulation!.marchandDoit!));
+        // Il lui reste de quoi acheter autre chose.
+        expect(e.simulation!.personnes.find((p) => p.etal)!.etal!.bourse).toBe(MARCHAND.bourse - n);
+        dites.push(S.alertes(e).find((a) => a.id === 'marchand')!.phrase);
+        expect(relue(e).simulation).toEqual(e.simulation);
+      }
+      jours += 0.25;
+      if (jours === 48) unAn = verses;
+    }
+    expect(verses).toBe(reste);
+    expect(passages).toBe(Math.ceil(reste / MARCHAND.versement));
+    // Six passages par an.
+    expect(unAn).toBe(Math.min(reste, 6 * MARCHAND.versement));
+    expect(dites[0]).toMatch(/^Le marchand est là jusqu’à \d+ h : il t’a rendu 80 pièces, et t’en doit encore \d+\.$/);
+    expect(dites.at(-1)).toMatch(/ : il ne te doit plus rien\.$/);
+    expect('marchandDoit' in e.simulation!).toBe(false);
+    // Quitte, il en prend un autre.
+    expect(ok(S.vendreMeuble(auMarche(e), ids[1]!)).etat.simulation!.marchandDoit).toBeGreaterThan(0);
+  });
+  it('un meuble ordinaire ne se vend pas à crédit', () => {
+    const { e, ids } = chezMoi(['paillasse']);
+    const la = auMarche(e);
+    const pauvre = { ...la, simulation: { ...la.simulation!, personnes: la.simulation!.personnes.map((p) => (p.etal ? { ...p, etal: { ...p.etal, bourse: 0 } } : p)) } };
+    expect(refus(S.vendreMeuble(pauvre, ids[0]!))).toBe('Il n’a que 0 pièces dans sa bourse.');
   });
   it('un domaine plus riche attire de plus beaux meubles', () => {
     const niveaux = [0, 400, 3000, 200_000].map(S.niveauDuMarchand);

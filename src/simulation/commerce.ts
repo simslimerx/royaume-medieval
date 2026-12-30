@@ -1,7 +1,7 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { IDS_BIJOUX } from '../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
-import { coutRessource } from '../economie';
+import { coutRessource, nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
 import { gardeEnGage } from './bijoux';
@@ -199,6 +199,20 @@ const sansHalte = ({ halte: _halte, reduite: _reduite, ...e }: Etal): Etal => e;
 /** L'heure où il remballe : le soir ; arrivé tard, d'un pays où la route est longue, il reste au moins trois heures. */
 export const fermeture = (m: Pick<Monde, 'sim' | 'heure'>, e: Etal): number =>
   e.etape === 'aller' ? MARCHAND.tard - MARCHAND.reste : Math.min(MARCHAND.tard, Math.max(MARCHAND.heures[1], Math.round(m.heure - (m.sim.pas - e.depuis) / 60) + MARCHAND.reste));
+export const enPieces = (n: number): string => `${nombre(n)} pièce${n >= 2 ? 's' : ''}`;
+/** « il t’a rendu 80 pièces, et t’en doit encore 560 ». */
+export const direDette = (doit = 0, rendu = 0): string =>
+  !rendu ? `il te doit encore ${enPieces(doit)}, et t’en rend jusqu’à ${MARCHAND.versement} à chaque passage` : doit ? `il t’a rendu ${enPieces(rendu)}, et t’en doit encore ${nombre(doit)}` : `il t’a rendu ${enPieces(rendu)} : il ne te doit plus rien`;
+/** Il s'installe, et rend d'abord une part de ce qu'il doit, sur sa bourse du jour. */
+function installe(m: Monde, p: Personne, e: Etal): Personne {
+  const du = m.sim.marchandDoit ?? 0;
+  const rendu = e.rendu === undefined ? Math.min(du, MARCHAND.versement, Math.floor(e.bourse)) : 0;
+  if (rendu > 0) {
+    m.sim.pieces += rendu;
+    if (du - rendu > 0) m.sim.marchandDoit = du - rendu; else delete m.sim.marchandDoit;
+  }
+  return { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas, ...(rendu > 0 && { bourse: e.bourse - rendu, rendu }) } };
+}
 /** Une minute du marchand ; null quand il a quitté le pays. */
 export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
   const e = p.etal!;
@@ -216,7 +230,7 @@ export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Perso
   if (e.halte) {
     if (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte, e.reduite)) return { ...p, chemin: [], etal: sansHalte(e) };
     const r = rejoindreEnVisite(m, p, { x: e.halte.x + HALTE.marchand.x, y: e.halte.y + HALTE.marchand.y, portee: 0.45 }, avancer);
-    return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
+    return r === 'arrive' ? installe(m, p, e) : r;
   }
   const but: Vec = babillardDe(m.etat, joueur) ?? joueur;
   // À vue du but, il cherche où s'installer ; sans place, il se tient debout, jamais au milieu d'un gué.
@@ -226,7 +240,7 @@ export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Perso
     if (halte) return { ...p, chemin: [], etal: { ...e, ...halte } };
   }
   const r = rejoindreEnVisite(m, p, { x: but.x, y: but.y, portee: pres }, avancer);
-  return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
+  return r === 'arrive' ? installe(m, p, e) : r;
 }
 
 // ───────────── L'écran ─────────────
@@ -251,6 +265,9 @@ export interface VueMarchand {
   raison?: string;
   pieces: number;
   bourse: number;
+  /** Ce qu'il te doit encore, pour un chef-d'œuvre ; et ce qu'il vient d'en rendre, à ce passage. */
+  doit?: number;
+  rendu?: number;
   vendre: readonly OffreMarchand[];
   acheter: readonly OffreMarchand[];
   /** Ce qu'il a déjà acheté à ce passage, et la faveur qu'il fait : à passer à `compter`. */
@@ -285,7 +302,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * enPlus(ressource, faveur) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
     date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */

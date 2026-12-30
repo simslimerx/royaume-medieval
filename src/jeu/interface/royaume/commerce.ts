@@ -1,7 +1,7 @@
 import { heureRonde } from '../fiches';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { pieces as enPiecesFines } from '../../../economie';
-import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter, peutPayer } from '../lectures';
+import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter, direDette, peutPayer } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { h } from '../dom';
 import { icone } from '../icones';
@@ -142,12 +142,14 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     std.bouton({ texte: 'Vider', cle: 'vider', dit: 'Vider le panier', clair: true, inactif: rien, faire: () => { vider(); o.peindre(); } }), conclure, ...question);
   }
 
+  const dette = (v: VueMarchand): HTMLElement | null => (v.doit || v.rendu ? note(`${majuscule(direDette(v.doit, v.rendu))}.`) : null);
   function present(v: VueMarchand): (HTMLElement | null)[] {
     const l = betes(true);
     const ici = sens === 'betes' && !l.length ? 'vendre' : sens;
     return [
       h('div', 'cadre-r', std.ligne({ dessin: o.marchand(), titre: 'Le marchand est là', sous: `Il reste jusqu’à ${heureRonde(v.jusqua ?? MARCHAND.heures[1])} h, avec ${nombre(v.bourse)} pièces`, ...(v.raison && { note: LOIN }),
         boutons: [v.raison && o.versMarchand ? std.bouton({ texte: 'Y aller', cle: 'marchand/aller', dit: 'Aller voir le marchand : son étal s’ouvre quand ton personnage arrive', faire: () => o.versMarchand!() }) : null] })),
+      dette(v),
       onglets(SENS.filter(([x]) => x !== 'betes' || l.length).map(([x, nom]) => [`sens/${x}`, nom] as const), `sens/${ici}`, (c) => { sens = c.slice(5) as Sens; o.peindre(); }),
       ...(ici === 'betes' ? [h('div', 'cadre-r deux-lignes', ...l)] : etal(v, ici)),
       ici !== 'betes' || !vide() ? compte(v) : null,
@@ -160,7 +162,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     return [
       h('div', 'cadre-r', std.ligne({ dessin: o.marchand(), titre: 'Le marchand est en route', sous: quand })),
       h('section', '', h('h2', '', 'Il t’achèterait'), liste.length ? std.cases('prix', liste.map((x) => ({ cle: `prix/${x.ressource}`, dessin: o.dessinRes('commerce-prix', x.ressource), gros: RESSOURCES[x.ressource].nom, petit: prix(x.prix), dit: `${RESSOURCES[x.ressource].nom}, ${prix(x.prix)}`, classe: 'vente-std' }))) : o.vide('Rien de ce que tu as pour le moment.'),
-        note(`Il a ${nombre(v.bourse)} pièces à dépenser à chaque passage.`)),
+        note(`Il a ${nombre(v.bourse)} pièces à dépenser à chaque passage.`), dette(v)),
       l.length ? h('section', '', h('h2', '', 'Il vendra'), std.rangees([{ cle: 'il-vendra', titre: 'Des bêtes et une charrette', dedans: () => l }])) : null,
     ];
   }

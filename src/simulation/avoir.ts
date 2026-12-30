@@ -345,7 +345,8 @@ export const avoirDe = garder((etat: EtatJeu): Avoir => {
   const [bati, mobilier, animaux] = [m.valeur + demeures(etat, sim) + c.maison + d.valeur, meubles(etat, sim) + c.lit, betes(sim)];
   // Au plus un cinquième du tout : un quart de ce qui n'est pas en réserve. La terre payée y compte comme les pièces qu'elle a coûtées, pour qu'un achat ne change rien.
   // Ce que l'on doit n'est pas à soi : emprunter ne fait pas monter de niveau.
-  const pieces = sim.prets?.liste.length ? sim.pieces - detteTotale(sim) : sim.pieces;
+  // Ce que le marchand te doit est à toi : vendre un chef-d'œuvre à crédit ne fait pas tomber de niveau.
+  const pieces = (sim.prets?.liste.length ? sim.pieces - detteTotale(sim) : sim.pieces) + (sim.marchandDoit ?? 0);
   const plafond = Math.max(0, (bati + mobilier + animaux + r.durables + pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
   const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces };
   return { total: Object.values(familles).reduce((s, v) => s + v, 0), familles, use: { toits: m.use, outils: r.use, clotures: d.use } };
@@ -368,7 +369,7 @@ export interface DetailAvoir {
   terres: { depart: { surface: number; valeur: number }; recues: { surface: number; valeur: number }; achetees: { surface: number; valeur: number }; /** Une part est vendue à des familles. */ vendue: boolean };
   /** `plafond` : matériaux et vivres dépassent le cinquième de l'avoir ; leurs parts sont déjà réduites. */
   reserves: { nombreOutils: number; outils: number; metaux: number; materiaux: number; vivres: number; plafond: boolean };
-  pieces: { bourse: number; dette: number };
+  pieces: { bourse: number; dette: number; /** Ce que doit le marchand. */ du?: number };
   use: Avoir['use'];
 }
 /** Lecture seule, gardée pour un même état. Null sans simulation. */
@@ -407,6 +408,6 @@ export const detaillerAvoir = garder((etat: EtatJeu): DetailAvoir | null => {
       achetees: { surface: t.compte.achetees.surface, valeur: t.payees }, vendue: t.garde < 1,
     },
     reserves: { nombreOutils: r.outils, outils: r.durables - r.metaux + r.use, metaux: r.metaux, materiaux: (r.reserves - r.vivres) * part, vivres: r.vivres * part, plafond: part < 1 - 1e-6 && r.reserves > 0 },
-    pieces: { bourse: sim.pieces, dette: sim.prets?.liste.length ? detteTotale(sim) : 0 }, use,
+    pieces: { bourse: sim.pieces, dette: sim.prets?.liste.length ? detteTotale(sim) : 0, ...(sim.marchandDoit && { du: sim.marchandDoit }) }, use,
   };
 });

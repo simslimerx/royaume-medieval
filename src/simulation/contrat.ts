@@ -198,6 +198,8 @@ export interface Etal {
   reduite?: true;
   /** Pièces qui lui restent. */
   bourse: number;
+  /** Ce qu'il a rendu de sa dette en arrivant, à ce passage. */
+  rendu?: number;
   /** Ce qu'il a encore à vendre, et ce qu'il a acheté à ce passage. */
   coffre: Contenu;
   achetes: Contenu;
@@ -795,6 +797,8 @@ export interface Simulation {
   avis?: readonly Avis[];
   /** Jour du dernier passage du marchand. */
   marche?: number;
+  /** Pièces que le marchand doit au joueur, pour un chef-d'œuvre payé en plusieurs fois. Absent : rien. Une seule dette à la fois. */
+  marchandDoit?: number;
   /** RÉGLAGE (`activerVisiteurs`). Présent : des journaliers cherchent du travail, le marchand passe, on affiche des avis au babillard. Absent : seul le messager du seigneur entre dans le pays. */
   visiteurs?: true;
   /** Journaliers déjà venus, et pas de la dernière arrivée. */

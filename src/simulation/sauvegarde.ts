@@ -166,7 +166,7 @@ function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'e
     ...(estObjet(visite) && texte(visite['lettreId']) && point(visite['sortie']) && { visite: { lettreId: texte(visite['lettreId'])!, etape: parmi(visite['etape'], ['aller', 'remettre', 'repartir'] as const, 'repartir'), sortie: { x: visite['sortie'].x, y: visite['sortie'].y }, depuis: positif(visite['depuis']) } }),
     ...(estObjet(contrat) && { contrat: contratLu(contrat) }),
     ...etageDePersonne(b), ...(estObjet(b['heures']) && { heures: table(b['heures'], METIERS, (h) => fini(h) && h > 0) }), ...(typeof b['tenue'] === 'string' && Object.hasOwn(METIERS, b['tenue']) && { tenue: b['tenue'] as IdMetier }),
-    ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
+    ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), ...(positif(etal['rendu']) > 0 && { rendu: positif(etal['rendu']) }), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
     ...(texte(b['lit']) && { lit: texte(b['lit'])! }),
     ...(estObjet(venue) && point(venue['sortie']) && { venue: { etape: parmi(venue['etape'], ['aller', 'attendre', 'repartir'] as const, 'repartir'), sortie: { x: venue['sortie'].x, y: venue['sortie'].y }, depuis: positif(venue['depuis']), ...(point(venue['attente']) && { attente: { x: venue['attente'].x, y: venue['attente'].y } }), ...(texte(venue['motif']) && { motif: texte(venue['motif'])! }) } }),
     ...(estObjet(parente) && { parente: { ...(texte(parente['conjoint']) && { conjoint: texte(parente['conjoint'])! }), ...(parents && { parents }) } }),
@@ -380,7 +380,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   return {
     ...((v['seulement'] === 'deplacements' || v['seulement'] === 'recolte') && { seulement: v['seulement'] as 'deplacements' | 'recolte' }), pas: entier(v['pas']), personnes, stocks, pieces: positif(v['pieces']), taches, parcelles, fruitiers, marques,
     ...(Array.isArray(v['avis']) && { avis }),
-    ...(fini(v['marche']) && { marche: entier(v['marche']) }),
+    ...(fini(v['marche']) && { marche: entier(v['marche']) }), ...(positif(v['marchandDoit']) > 0 && { marchandDoit: positif(v['marchandDoit']) }),
     ...(v['visiteurs'] === true && { visiteurs: true as const }),
     ...(estObjet(v['venus']) && { venus: { nombre: entier(v['venus']['nombre']), pas: entier(v['venus']['pas']), ...(fini(v['venus']['refus']) && { refus: entier(v['venus']['refus']) }) } }),
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),
