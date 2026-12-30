@@ -33,6 +33,7 @@ import { type ResultatTache, commander } from './taches';
 import { matiereTriee } from './roles';
 import { type Travail, sourceDe } from './travaux';
 import { gardeEnTout } from './entrepots';
+import { entrer } from './garde-manger';
 
 /**
  * Meules et fours à minerai : charbon de bois, briques, tuiles, chaux, barres de métal ; et les pierres brutes que l'on dégrossit à terre.
@@ -171,7 +172,12 @@ export function attentesDesFours(m: Monde): { id: string; x: number; y: number; 
 
 /** Ce qu'elle contient revient à terre, entier. Au feu, il n'y a plus rien à rendre. */
 function vider(m: Monde, f: Fournee, ou: Vec): void {
-  for (const [r, q] of entrees(f.apporte)) poserASol(m, r, q, ou.x, ou.y);
+  const culture = f.etape === 'prete' ? recetteDe(f.recette)?.culture : undefined;
+  for (const [r, q] of entrees(f.apporte)) {
+    poserASol(m, r, q, ou.x, ou.y);
+    // Les herbes d'une serre : à terre, le garde-manger sait que c'en est.
+    if (culture) entrer(m, culture, r, q);
+  }
   ecrire(m, { fournees: etat(m).fournees.filter((x) => x.id !== f.id) });
 }
 const encoreUne = (m: Monde, f: Fournee): void => {

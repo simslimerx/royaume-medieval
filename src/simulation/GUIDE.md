@@ -896,6 +896,21 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 - **Les vitres** (`VITRES`, `donnees/roles.ts` ; `vitresDe`, `roles.ts`) : est vitrée toute fenêtre dont la recette demande du verre (croisillons, losanges, saillie, vitrail), une fois posée. Selon la part des fenêtres vitrées de la maison : le froid entre un quart moins vite sans feu, le feu réchauffe un dixième de mieux, et l'on gagne un peu d'entrain au réveil. Une maison TOUTE vitrée donne 0,02 point d'estime par jour, 0,1 au plus en tout. Volets et toile cirée ne changent pas. Seulement avec `simulation.roles`.
 - **Dessin** : `src/rendu/mobilier/verrerie.ts`.
 
+### Les serres (chapitre 6)
+
+| Atelier | Entre | Ouvrage, attente | Sort, avec un jardinier / sans |
+|---|---|---|---|
+| `petite_serre` : légumes | 4 graines | 20 h, 12 jours, 4 visites | 8 paniers / 6 |
+| `petite_serre` : légumes, chauffée | 4 graines, chaleur 4 (2 charbons de la mine) | 20 h, 8 jours, 4 visites | 8 paniers / 6 |
+| `petite_serre` : herbes | 3 graines | 10 h, 12 jours, 4 visites | 4 paniers / 3 |
+| `grande_serre` | trois fois plus | deux fois plus d'ouvrage, même attente | trois fois plus |
+
+- **En toute saison** : une culture sous serre est une fournée (`sousSerre`, `donnees/fours.ts`), pas une parcelle. Ni gel, ni gelée, ni oiseaux, ni sécheresse, ni paille à étendre. Chauffer n'est jamais obligatoire : cela va plus vite.
+- **Jamais sans un ordre**, comme à l'enclume : les serres étaient là pour le décor, et une ancienne partie ne doit pas y perdre ses graines ni son charbon. « Garder des légumes de serre » dans un entrepôt vaut un ordre ; la production automatique ne prend que la recette sans feu.
+- **Les herbes** (`RecetteFour.culture`) sortent en `legumes`, et le garde-manger les reconnaît (`entrer`, au moment où elles touchent terre). `surOrdre` : « garder des légumes » n'en fait pas pousser.
+- **À table**, `legumes_serre` compte comme un légume pour le cuisinier, avant les autres : il se gâte plus vite (`rassembler`, `cuisine.ts`).
+- **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide, le moteur la peint comme avant, par le chemin ordinaire (`lireChantiers`, `vie.ts`) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

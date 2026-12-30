@@ -16,6 +16,7 @@ import type { Besoin, Chantier, Contenu, GenreTravail, Personne } from './contra
 import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { MESSAGER } from './donnees/depart';
 import { EAU } from './donnees/eau';
+import { type IdRecetteFour, RECETTES_FOUR } from './donnees/fours';
 import { ECHELLE as ECHELLE_CHANTIER, type Geste } from './donnees/postes';
 import { AGES_VIE } from './donnees/lignee';
 import { annees, sexeDe } from './ages';
@@ -184,6 +185,10 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
   if (t?.genre === 'ouvrager') {
     const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));
+    // Sous la serre : on sème, on arrose, on cueille. Devant le four de verrier, la canne tourne au bout des bras.
+    const atelier = f && RECETTES_FOUR[f.recette as IdRecetteFour]?.atelier;
+    if (atelier === 'petite_serre' || atelier === 'grande_serre') return f!.etape === 'charger' ? 'semer' : f!.etape === 'cuire' ? 'arroser' : 'cueillir';
+    if (atelier === 'four_verrier') return 'gacher_torchis';
     return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette === 'tapisserie' ? 'tisser' : f?.recette === 'clous' ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
   }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;

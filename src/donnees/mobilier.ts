@@ -400,7 +400,7 @@ export const MOBILIER = {
     h: 2.2,
     hauteur: 2.2,
     modeles: [{ nom: 'Serre à deux pans' }, { nom: 'Serre adossée à son mur' }, { nom: 'Pavillon à quatre pans' }],
-    notice: 'Une serre pour le décor : on n’y cultive encore rien.',
+    notice: 'Légumes et herbes y poussent en toute saison, même l’hiver : huit paniers de légumes en douze jours, ou en huit si tu la chauffes au charbon. Un jardinier n’en perd rien.',
   },
   grande_serre: {
     nom: 'Grande serre',
@@ -412,7 +412,7 @@ export const MOBILIER = {
     h: 3.6,
     hauteur: 3.4,
     modeles: [{ nom: 'Nef de fer et de verre' }, { nom: 'Serre à lanternon' }, { nom: 'Voûte aux cercles de plomb' }],
-    notice: 'Une serre pour le décor : on n’y cultive encore rien.',
+    notice: 'Légumes et herbes y poussent en toute saison, même l’hiver : vingt-quatre paniers de légumes en douze jours, ou en huit si tu la chauffes au charbon. Un jardinier n’en perd rien.',
   },
   // ---------------------------------------------------------------- Réserves d'extérieur
   babillard: {

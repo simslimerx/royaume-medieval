@@ -58,7 +58,7 @@ export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   eleveur: 'soigne tes bêtes et tond les moutons',
   bucheron: 'abat les arbres et arrache les souches',
   vannier: 'tresse paniers, ruches de paille et clôtures d’osier',
-  jardinier: 'plante arbres, haies et massifs de fleurs',
+  jardinier: 'plante arbres, haies et fleurs, et cultive sous serre',
   apiculteur: 'récolte tes ruches : la cire et le miel',
   carrier: 'casse les rochers pour en tirer la pierre',
   meunier: 'moud ton blé en farine',

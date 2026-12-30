@@ -65,4 +65,15 @@ describe('rien ne se crée ni ne disparaît : les productions du chapitre 6', ()
     expect(bilan(e, 'utilise', 'sable')).toBeGreaterThan(0);
     expect(bilan(e, 'brule', 'charbon') + bilan(e, 'brule', 'charbon_bois')).toBeGreaterThan(0);
   });
+
+  it.each([1, 2, 3, 4])('les serres : semer, chauffer ou non, récolter, renoncer, en toute saison (graine %i)', (graine) => {
+    const a = creerAlea(1200 + graine);
+    // Du plein été au plein hiver.
+    let e = lieu(a.choix([20, 40, 44, 70, 90]), ['petite_serre', 'grande_serre', 'aire_depot'], ['jardinier', 'transporteur']);
+    e = epandre(epandre(e, 'graines_plants', 60, p(16, 16), 15), 'charbon', a.entier(10, 30), p(16, 25), 10);
+    if (a.chance(0.6)) e = tenter(e, S.reglerEntrepot(e, `objet/${e.exterieurs.at(-1)!.id}`, 'legumes_serre', a.entier(6, 24)));
+    e = jouer(e, a, 'serres', graine, 24, (x, h) => gestes(x, h, ['serre_legumes', 'serre_legumes_feu', 'serre_herbes', 'grande_legumes', 'grande_legumes_feu', 'grande_herbes']));
+    expect(bilan(e, 'fabrique', 'legumes_serre') + bilan(e, 'fabrique', 'legumes')).toBeGreaterThan(0);
+    expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
+  });
 });
