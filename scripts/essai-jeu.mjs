@@ -4165,12 +4165,13 @@ async function lettre(vue) {
   verifier(String(await compte()) === String(apres), 'refaire le reprend');
   // Elle se relit depuis la page Royaume, et le récit aussi.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .ligne-r', { hasText: 'Mon arrivée' }).locator('.voir').click();
+  await toucherCle(o, 'rangee/lettres');
+  await page.locator('.royaume .ligne-r', { hasText: 'Mon arrivée' }).locator('.geste-r').click();
   await page.waitForSelector('.parchemin');
   verifier(/quitté ton village/.test(await page.locator('.parchemin').innerText()), 'le récit se relit');
   await page.keyboard.press('Escape');
   await o.attendre(300);
-  await page.locator('.royaume .ligne-r', { hasNotText: 'Mon arrivée' }).locator('.voir', { hasText: 'Relire' }).click();
+  await page.locator('.royaume .ligne-r', { hasNotText: 'Mon arrivée' }).locator('.geste-r', { hasText: 'Relire' }).click();
   await page.waitForSelector('.parchemin');
   await photo('relue');
   await page.keyboard.press('Escape');
@@ -4683,7 +4684,7 @@ async function chasse(vue) {
   const petits = await lire(() => [...document.querySelectorAll('.royaume .contenu button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => `${b.textContent} ${b.getBoundingClientRect().height}`));
   verifier(!petits.length, `des boutons assez hauts (${petits.join(', ')})`);
   await photo('page');
-  await page.locator('.royaume .cases-r').last().evaluate((x) => x.scrollIntoView({ block: 'center' }));
+  await page.locator('.royaume .cases-std').last().evaluate((x) => x.scrollIntoView({ block: 'center' }));
   await photo('page-suite');
   if (vue === 'portrait') { await page.setViewportSize({ width: 360, height: 740 }); await o.attendre(600); verifier(await lire(() => document.querySelector('.royaume .contenu').scrollWidth <= document.querySelector('.royaume .contenu').clientWidth + 1), 'rien ne dépasse à 360'); await photo('page-360'); await page.setViewportSize(VUES.portrait); await o.attendre(300); }
   // « Voir » mène à la bête, menu ouvert.
@@ -5279,7 +5280,7 @@ async function soif(vue) {
   // « Voir » replie cette liste : elle couvrirait ce que l'on montre.
   await t.bouton('Royaume', '.outils');
   await o.attendre(600);
-  verifier(await lire(() => { const b = [...document.querySelectorAll('.royaume button.voir')].find((x) => x.offsetParent); b?.click(); return !!b; }), 'la page Royaume a un bouton « Voir »');
+  verifier(await lire(() => { const b = [...document.querySelectorAll('.royaume .contenu button')].find((x) => x.offsetParent && x.textContent === 'Voir'); b?.click(); return !!b; }), 'la page Royaume a un bouton « Voir »');
   await o.attendre(900);
   verifier(await lire(() => !document.querySelector('.royaume')?.offsetParent && document.querySelector('.debuts').hidden && !document.querySelector('.pastille-debuts').hidden), '« Voir » : la carte se voit, la liste du départ est repliée');
   await photo('voir-du-royaume');

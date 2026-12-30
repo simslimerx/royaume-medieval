@@ -88,6 +88,8 @@ export interface Manque {
   entrepots?: readonly string[];
   /** Elle mène à Ma famille. */
   maFamille?: true;
+  /** La famille dont elle parle : sa petite carte s'ouvre. */
+  familleId?: string;
   /** À montrer à côté de la phrase. */
   ressource?: IdRessource;
 }
@@ -98,7 +100,9 @@ export interface LigneStock {
   quantite: number;
   /** Ce qu'un chantier en réclame encore. */
   manque?: number;
-  /** « Caravane, tas à terre ». */
+  /** Le premier chantier qui l'attend. */
+  pour?: Vec;
+  /** « Caravane, tas à terre » ; à zéro, d'où elle vient. */
   ou?: string;
 }
 export interface Rangement {
@@ -452,7 +456,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const lits = comptesDeLits(etat);
   const couchages = logements.reduce((n, l) => n + l.couchages, lits.roche);
 
-  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }), ...(a.maFamille && { maFamille: true as const }) }));
+  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }), ...(a.maFamille && { maFamille: true as const }), ...(a.familleId !== undefined && { familleId: a.familleId }) }));
   const manques = dites.filter((a) => a.niveau !== 'info');
   const materiaux = aTrouver(etat);
   if (materiaux.length) {
@@ -473,9 +477,11 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const la = lignes(inventaire(etat));
   const rangees = stocks(etat).map((s): Rangement => ({ id: s.id, nom: nomRangement(etat, s), ou: { x: s.x, y: s.y }, occupe: entier(s.occupe), contenu: lignes(s.contenu), ...(s.capacite !== undefined && !s.baluchon && { capacite: s.capacite }) }));
   const voulues = new Map(manqueEnTout(etat).filter((l) => l.manque > MINI).map((l) => [l.ressource, plafond(l.manque)]));
+  /** Le premier chantier à qui elle manque, à montrer. */
+  const attendue = (id: IdRessource): Vec | undefined => { const c = cs.find((x) => aTrouver(etat, x).some((q) => q.id === id)); return c && { x: c.x, y: c.y }; };
   const lieux = (id: IdRessource): string => [...new Set(rangees.filter((r) => r.contenu.some((l) => l.id === id)).map((r) => r.nom))].slice(0, 2).join(', ');
   const reserves = [...la, ...[...voulues.keys()].filter((id) => !la.some((l) => l.id === id)).map((id): LigneStock => ({ id, nom: RESSOURCES[id].nom, quantite: 0 }))]
-    .map((l): LigneStock => ({ ...l, ...(voulues.has(l.id) && { manque: voulues.get(l.id)! }), ...(lieux(l.id) && { ou: lieux(l.id) }) }));
+    .map((l): LigneStock => ({ ...l, ...(voulues.has(l.id) && { manque: voulues.get(l.id)!, ...((ou) => ou && { pour: ou })(attendue(l.id)) }), ...(lieux(l.id) && { ou: lieux(l.id) }) }));
 
   return {
     vit, habitants, file: lireFile(etat), passants: tous.filter((g) => g.statut === 'libre').map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
