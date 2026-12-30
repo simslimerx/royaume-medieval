@@ -127,6 +127,11 @@ function chezElle(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>):
   const lit = meubleDe(m.etat, p.lit);
   return lit ? logementDe(m.etat, lit) : logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
 }
+/** Où est son lit. `lit` n'est pas toujours un meuble (une hutte est un objet du dehors, un lit rangé ou retiré n'est plus là) : c'est alors là où elle se tient, comme pour `chezElle`. */
+function pointDuLit(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>): Vec {
+  const lit = meubleDe(m.etat, p.lit);
+  return lit ? poseMonde(m.etat, lit) : p;
+}
 
 // ───────────── Dormir ─────────────
 
@@ -356,9 +361,10 @@ export function tenirRoles(m: Monde): void {
       const chez = p.statut === 'libre' || p.lit === undefined || p.etage !== undefined ? null : chezElle(m, p);
       const air = chez === null ? 0 : musique.get(chez) ?? 0;
       const plus = air + (chez === null ? 0 : tapis.get(chez)?.entrain ?? 0);
-      const lit = plus ? poseMonde(m.etat, meubleDe(m.etat, p.lit)!) : null;
-      // Il faut être rentré, ou tout près.
-      if (!lit || Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
+      if (!plus) return;
+      // Il faut être rentré, ou tout près. Sans lit qui soit un meuble (une hutte, un lit enlevé), `chezElle` a rendu la maison où il se tient : il y est déjà.
+      const lit = pointDuLit(m, p);
+      if (Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
       if (air) maisons.add(chez!);
       mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + plus) });
     });
