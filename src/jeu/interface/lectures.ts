@@ -97,6 +97,7 @@ export const fournee = sure('fournee', S.fournee, null);
 export const comptesDeLits = sure('comptesDeLits', S.comptesDeLits, { voulus: 0, roche: 0 });
 export const peche = sure('peche', S.peche, null);
 export const collets = sure('collets', S.collets, []);
+export type VueCollet = ReturnType<typeof S.collets>[number];
 export const outils = sure('outils', S.outils, null);
 export const trousse = sure('trousse', S.trousse, []);
 export const tailleOutil = sure('tailleOutil', S.tailleOutil, null);

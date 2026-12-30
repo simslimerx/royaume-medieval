@@ -15,9 +15,11 @@ import type { Activite, Besoins, Chantier, Contenu, Ordre, Personne, Priorite } 
 import { ajouterTache, preparer } from './designation';
 import { ALLURE, CUISINE, GENE, SANTE, SIGNES } from './donnees/besoins';
 import { ABRIS } from './donnees/chantiers';
+import { boisAVenir } from './entames';
 import { BALUCHON, ID_JOUEUR } from './donnees/depart';
 import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
+import { estFemme } from './embauche';
 import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau, puitsBatis } from './eau';
 import { trouverOu } from './lieux';
@@ -466,7 +468,7 @@ export function alertesSoif(m: Monde): Alerte[] {
     const etatDit = soif >= SANTE.bout ? (moi ? 'Tu t’affaiblis faute d’eau' : `${p.nom} s’affaiblit faute d’eau`)
       : `${moi ? 'Tu as' : `${p.nom} a`} soif${soif >= GENE.soif.seuil ? (moi ? ' et travailles moins bien' : ' et travaille moins bien') : ''}`;
     const suite = s ? `${moi ? 'envoie-toi' : 'envoie-le'} boire ${moi && s.genre === 'outre' ? 'à ton outre' : NOMS_EAU[s.genre]}` : puits ? 'finis ton puits, il passe avant le reste' : 'il n’y a pas d’eau à portée, creuse un puits de fortune';
-    res.push({ id: `soif:${p.id}`, niveau: soif >= SANTE.bout ? 'grave' : 'attention', phrase: `${etatDit} : ${suite}.`, ou: { x: p.x, y: p.y }, personneId: p.id, ...(s ? { remede: { genre: 'boire', nom: 'Boire', personneId: p.id } } : !puits && { remede: CREUSER }) });
+    res.push({ id: `soif:${p.id}`, niveau: soif >= SANTE.bout ? 'grave' : 'attention', phrase: `${etatDit} : ${suite}.`, court: { titre: moi ? 'Toi' : p.nom, etat: !s ? 'Soif, pas d’eau' : moi ? 'Tu as très soif' : `${estFemme(p) ? 'Elle' : 'Il'} a très soif` }, ou: { x: p.x, y: p.y }, personneId: p.id, ...(s ? { remede: { genre: 'boire', nom: 'Boire', personneId: p.id } } : !puits && { remede: CREUSER }) });
   }
   return res;
 }
@@ -554,8 +556,9 @@ function poserLePuits(recu: EtatJeu, chez: Vec): EtatJeu | null {
 }
 /** De quoi le bâtir : les rochers et les arbres les plus proches, à ramasser ou à abattre avant le reste. */
 function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, chez: Vec, priorite: Priorite): void {
+  const aVenir = (t: Parameters<typeof boisAVenir>[1]): number => (ressource === 'bois' ? boisAVenir(m.sim, t) : quantite(t.produit, ressource));
   for (const t of m.sim.taches) if (quantite(t.produit, ressource) > 0 && t.priorite < priorite) remplacer(m.sim.taches, { ...t, priorite });
-  let reste = manque - m.sim.taches.reduce((s, t) => s + quantite(t.produit, ressource), 0);
+  let reste = manque - m.sim.taches.reduce((s, t) => s + aVenir(t), 0);
   const R = POINTS_DEAU.portee;
   const la = sauvagesPres(m.etat, { x0: chez.x - R, y0: chez.y - R, x1: chez.x + R, y1: chez.y + R }, 0)
     .filter((s) => s.sorte === (ressource === 'pierre' ? 'rocher' : 'arbre') && !m.sim.taches.some((t) => t.sauvageId === s.id)).sort((a, b) => loinDe(a, chez) - loinDe(b, chez));
@@ -564,7 +567,7 @@ function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, ch
     const n = estAMoi(m.etat, s.x, s.y) ? preparer(m.etat, ressource === 'pierre' ? { genre: 'enlever_rocher', sauvageId: s.id } : { genre: 'abattre', sauvageId: s.id }) : { raison: '' };
     if ('raison' in n) continue;
     ajouterTache(m, n, priorite);
-    reste -= quantite(n.produit, ressource);
+    reste -= aVenir(n);
   }
   // Pas assez chez soi : ce qui se ramasse alentour, au pied des rochers et des arbres.
   for (const s of la) {

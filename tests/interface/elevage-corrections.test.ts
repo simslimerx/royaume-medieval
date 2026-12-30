@@ -20,7 +20,7 @@ const fiche = (e: EtatJeu) => ficheEnclos(e, enclos(e).id)!;
 const ouverte = (e: EtatJeu): EtatJeu => avecSim(e, { usure: { ...e.simulation!.usure!, degats: [{ id: 'degat-9', genre: 'cloture', type: 'cloture_piquets', a: { x: f.o.x + 2, y: f.o.y + f.h }, b: { x: f.o.x + 5, y: f.o.y + f.h }, depuis: 0 }] } });
 /** Le petit menu, sur un téléphone en portrait. */
 function menu(e: EtatJeu, cible: Parameters<typeof ficheDe>[1] = { enclosId: enclos(e).id }): Roulette {
-  const s = { recolte: { lire: () => ficheDe(e, cible, {}), peutReculer: true }, camera: { zone: { x0: 0, y0: 100, x1: 390, y1: 780 } }, vibrer: () => {}, version: 0, souris: false, familles: { fermer() {} }, maFamille: { fermer() {} } } as unknown as Session;
+  const s = { partie: { etat: e }, recolte: { lire: () => ficheDe(e, cible, {}), peutReculer: true }, camera: { zone: { x0: 0, y0: 100, x1: 390, y1: 780 } }, vibrer: () => {}, version: 0, souris: false, familles: { fermer() {} }, maFamille: { fermer() {} } } as unknown as Session;
   const r = new Roulette(s);
   expect(r.ouvrir({ x: 195, y: 420 }, false)).toBe(true);
   return r;

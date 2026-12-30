@@ -3,11 +3,11 @@ import { JOURS_ANNEE } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
 import { contoursMonde } from '../modele';
 import { centreDeGravite } from '../modele/geometrie';
-import type { IdRessource } from '../donnees/ressources';
+import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Chantier, IdEtape, Personne } from './contrat';
-import { SANTE } from './donnees/besoins';
+import { A_BOUT, SANTE } from './donnees/besoins';
 import { CHAMP } from './donnees/travaux';
 import { cultureVivriere } from './cultures';
 import { TOUTES_CULTURES } from './donnees/cultures';
@@ -32,7 +32,7 @@ import { DEBUT_HIVER, provisions } from './provisions';
 import { trouverOu } from './lieux';
 import { fermeture, prochainPassage } from './commerce';
 import { MARCHAND } from './donnees/commerce';
-import { estFemme, joursAvantDepart, metierDit, phrasePlainte } from './embauche';
+import { estFemme, joursAvantDepart, metierDit, phrasePlainte, plainteEnCourt } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
 import { MINUTES_JOUR, type grille, parEtat } from './monde';
@@ -44,7 +44,8 @@ import { alertesLecon } from './lecons';
 import { alertesLignee } from './lignee-lire';
 import type { IdOutil } from './donnees/outils';
 import { alertesOutils, raisonOutil } from './outils';
-import { nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
+import { horsDesFeux } from './stocks';
+import { type Travail, estInaccessible, nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
@@ -59,11 +60,15 @@ import { loinDeSesVivres } from './voyage';
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
 
 export type NiveauAlerte = 'info' | 'attention' | 'grave';
+/** La même alerte en deux lignes courtes, pour le haut de la carte : le sujet, puis ce qui presse. La phrase entière reste à lire et à la voix. */
+export interface Court { titre: string; etat: string }
 export interface Alerte {
   /** Stable d'une image à l'autre tant que la cause dure. */
   id: string;
   niveau: NiveauAlerte;
   phrase: string;
+  /** Celles qui peuvent être graves, en court. Sans elle, la phrase entière se montre. */
+  court?: Court;
   /** Ce qui ne va pas, en un mot, quand la phrase change de détails d'une heure à l'autre : écartée, l'alerte ne revient que si la cause change. */
   cause?: string;
   /** Les lieux dont elle parle (`lireEntrepots`) : elle s'ouvre sur leurs quantités à garder. */
@@ -103,6 +108,13 @@ const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 /** « Tu as faim » pour le joueur, « Aubin a faim » pour un autre. */
 const dire = (p: Personne, tu: string, il: string): string => (p.id === ID_JOUEUR ? `Tu ${tu}` : `${p.nom} ${il}`);
 
+/** Le même, en court : « Toi » ou son nom, puis son état. */
+const courtDe = (p: Personne, tu: string, il: string): Court => (p.id === ID_JOUEUR ? { titre: 'Toi', etat: tu } : { titre: p.nom, etat: il });
+/** Un besoin, en court : « il a froid », « tu as froid ». */
+const BESOINS_COURTS = { 'la faim': 'faim', 'le froid': 'froid', 'la soif': 'soif', 'le manque de sommeil': 'sommeil' } as const;
+/** Une matière, en court : « 12 / 24 paille ». */
+const matiereCourte = (r: IdRessource): string => (r === 'bois' ? 'bûches' : RESSOURCES[r].nom.toLowerCase());
+
 /** Tout ce que le joueur doit savoir, du plus grave au plus léger. À demander une fois par seconde, pas à chaque image. */
 export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const m = lire(recu);
@@ -110,7 +122,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   // Ce qu'on vient de poser compte déjà.
   const { etat } = m;
   const res: Alerte[] = [];
-  const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId' | 'poser' | 'remede'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
+  const dit = (id: string, niveau: NiveauAlerte, phrase: string, plus: Pick<Alerte, 'ou' | 'personneId' | 'poser' | 'remede' | 'court'> = {}): void => void res.push({ id, niveau, phrase, ...plus });
 
   // Sans besoins (premiers morceaux du chapitre 3), on compte la nourriture mais personne n'a faim ni froid : rien à craindre de l'hiver.
   const vit = !m.sim.seulement;
@@ -136,9 +148,9 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     if (vivres.semable) return { dire: `trace un champ ${facile.mots.de} de ${Math.max(20, vivres.aSemer)} m², ${facile.mots.pasMur.split(' ')[0]} poussent en ${facile.jours === 10 ? 'dix' : facile.jours} jours${cueillir ? ` ; d’ici là, ${cueillir}` : ''}`, ...(ou && { ou }) };
     return cueillir && ou ? { dire: cueillir, ou } : { dire: 'plus rien ne pousse avant le printemps, repose-toi près du feu' };
   };
-  const nourriture = (niveau: NiveauAlerte, debut: string): void => {
+  const nourriture = (niveau: NiveauAlerte, debut: string, court?: Court): void => {
     const { dire: quoi, ou } = conseil();
-    dit('nourriture', niveau, `${debut} : ${quoi}.`, ou && { ou: { x: ou.x, y: ou.y } });
+    dit('nourriture', niveau, `${debut} : ${quoi}.`, { ...(ou && { ou: { x: ou.x, y: ou.y } }), ...(court && { court }) });
   };
   /** Ce qui comblerait ce manque, en quantités : semer s'il est encore temps, sinon cueillir, sinon acheter ou se restreindre. */
   const quoiFaire = (manque: number, aSemer: number): string => {
@@ -161,8 +173,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const reste = joursDeNourriture(etat);
   const n = Math.floor(reste);
   if (!vit) void 0;
-  else if (reste < 0.05) nourriture('grave', 'Il n’y a plus rien à manger');
-  else if (n < NOURRITURE.grave) nourriture('grave', `Il reste ${n < 1 ? 'moins d’un jour' : jours(n)} de nourriture`);
+  else if (reste < 0.05) nourriture('grave', 'Il n’y a plus rien à manger', { titre: 'Rien à manger', etat: 'Cherche des vivres' });
+  else if (n < NOURRITURE.grave) nourriture('grave', `Il reste ${n < 1 ? 'moins d’un jour' : jours(n)} de nourriture`, n < 1 ? { titre: 'Fin des vivres', etat: 'Moins d’un jour' } : { titre: `${jours(n)} de vivres`, etat: 'Il en faut vite' });
   else if (n < NOURRITURE.attention) nourriture('attention', `Il reste ${jours(n)} de nourriture`);
 
   // Sa maison couverte, et le feu qui lui manque : on le dit dès le toit posé, bien avant l'hiver.
@@ -197,12 +209,14 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (vit && !enHiver && avant > AVANT_HIVER && !feuEnProjet && !cru && logis.length && !aDuFeu(etat)) dit('feu', 'info', 'Ta maison n’a pas encore de feu : pose un foyer. Il sert à cuisiner, et sans lui l’hiver est très dur.', aPoser);
   if (vit && (enHiver || avant <= AVANT_HIVER)) {
     const quand = enHiver ? 'C’est l’hiver' : `L’hiver arrive dans ${jours(avant)}`;
+    const quandCourt = enHiver ? 'C’est l’hiver' : `Hiver dans ${jours(avant)}`;
     const niveau: NiveauAlerte = enHiver || avant <= 6 ? 'grave' : 'attention';
     const maisons = logis;
     const { demeures } = creuseDe(m.etat);
     const dans = (test: (type: string) => boolean): boolean => m.etat.meubles.some((f) => test(f.type) && estFait(m.etat, f.id) && ((ou) => maisons.some((h) => h.id === ou) || demeures.some((d) => d.id === ou))(logementDe(m.etat, f)));
     /** Où en est ce chantier dont on a besoin avant l'hiver : ce qui manque vraiment, et non toujours « mets-le en priorité ». */
-    const presser = (id: string, debut: string, c: Chantier, jusqua?: IdEtape): void => {
+    const presser = (id: 'toit' | 'feu', debut: string, c: Chantier, jusqua?: IdEtape): void => {
+      const titre = id === 'toit' ? 'Toit pas fini' : 'Feu pas fini';
       const manque = manquePour(m.etat, c, jusqua);
       const ici = { ou: { x: c.x, y: c.y } };
       if (manque.length) {
@@ -212,21 +226,22 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
         const reste = devisChantier(m.etat, c.id)?.jours ?? 0;
         const { l, h } = maisonConseillee(m.etat);
         const trop = c.genre === 'maison' && !enHiver && reste > avant && m.etat.maisons.some((x) => x.id === c.id);
-        return dit(id, niveau, `${debut} : il manque ${manque.slice(0, 2).map((x) => quantiteEnClair(x.ressource, x.manque)).join(' et ')}${trop ? `. Elle ne sera pas prête à temps, une maison de ${l} mètres sur ${h} le serait.` : comment ? `. ${comment.charAt(0).toUpperCase()}${comment.slice(1)}.` : '.'}`, ou ? { ou: { x: ou.x, y: ou.y } } : ici);
+        return dit(id, niveau, `${debut} : il manque ${manque.slice(0, 2).map((x) => quantiteEnClair(x.ressource, x.manque)).join(' et ')}${trop ? `. Elle ne sera pas prête à temps, une maison de ${l} mètres sur ${h} le serait.` : comment ? `. ${comment.charAt(0).toUpperCase()}${comment.slice(1)}.` : '.'}`, { ...(ou ? { ou: { x: ou.x, y: ou.y } } : ici), court: { titre, etat: `${premier.faut - premier.manque} / ${premier.faut} ${matiereCourte(premier.ressource)}` } });
       }
-      dit(id, niveau, c.priorite < 3 ? `${debut} : mets ce chantier en priorité, pour qu’on le finisse d’abord.` : `${debut} : tout est là, encore ${jours(Math.max(1, Math.ceil(devisChantier(m.etat, c.id)?.jours ?? 1)))} d’ouvrage.`, ici);
+      const encore = jours(Math.max(1, Math.ceil(devisChantier(m.etat, c.id)?.jours ?? 1)));
+      dit(id, niveau, c.priorite < 3 ? `${debut} : mets ce chantier en priorité, pour qu’on le finisse d’abord.` : `${debut} : tout est là, encore ${encore} d’ouvrage.`, { ...ici, court: { titre, etat: c.priorite < 3 ? 'Mets-le en priorité' : `Encore ${encore}` } });
     };
     const enCours = m.sim.chantiers.find((c) => c.genre === 'maison' && m.etat.maisons.some((h) => h.id === c.id && aUnePorte(h) && !estCouverte(m.etat, h)));
     const foyer = feuEnProjet;
     const chezSoi = maisons.length > 0 || demeures.length > 0;
     if (!chezSoi && enCours) presser('toit', `${quand} et ta maison n’a pas encore de toit`, enCours, 'toit');
-    else if (!chezSoi) dit('toit', niveau, m.etat.maisons.some((h) => !aUnePorte(h)) ? `${quand} et ta maison n’a pas de porte : ajoute-en une.` : `${quand} et tu n’as pas de toit : trace une petite maison de ${maisonConseillee(m.etat).l} mètres sur ${maisonConseillee(m.etat).h}, avec une porte.`);
-    else if (!dans((t) => MEUBLES[t]?.categorie === 'cuisson')) foyer ? presser('feu', `${quand} et ton feu n’est pas encore fait`, foyer) : dit('feu', avant <= FEU_PRESSE ? 'grave' : niveau, `${quand} et ta maison n’a pas de feu : pose un foyer.`, aPoser);
-    else if (boisDeChauffage(etat) < BOIS_HIVER / (enHiver ? 4 : 1)) dit('bois', enHiver ? 'grave' : 'attention', `${quand} : garde au moins ${BOIS_HIVER} bûches pour le feu, tu en as ${Math.floor(boisDeChauffage(etat))}.`);
+    else if (!chezSoi) dit('toit', niveau, m.etat.maisons.some((h) => !aUnePorte(h)) ? `${quand} et ta maison n’a pas de porte : ajoute-en une.` : `${quand} et tu n’as pas de toit : trace une petite maison de ${maisonConseillee(m.etat).l} mètres sur ${maisonConseillee(m.etat).h}, avec une porte.`, { court: { titre: m.etat.maisons.some((h) => !aUnePorte(h)) ? 'Pas de porte' : 'Pas de toit', etat: quandCourt } });
+    else if (!dans((t) => MEUBLES[t]?.categorie === 'cuisson')) foyer ? presser('feu', `${quand} et ton feu n’est pas encore fait`, foyer) : dit('feu', avant <= FEU_PRESSE ? 'grave' : niveau, `${quand} et ta maison n’a pas de feu : pose un foyer.`, { ...aPoser, court: { titre: 'Pas de feu', etat: quandCourt } });
+    else if (boisDeChauffage(etat) < BOIS_HIVER / (enHiver ? 4 : 1)) dit('bois', enHiver ? 'grave' : 'attention', `${quand} : garde au moins ${BOIS_HIVER} bûches pour le feu, tu en as ${Math.floor(boisDeChauffage(etat))}.`, { court: { titre: 'Peu de bois', etat: `${Math.floor(boisDeChauffage(etat))} / ${BOIS_HIVER} bûches` } });
     const { voulu, manque, enTerre, aSemer } = vivres;
     if (manque > 1 && n >= NOURRITURE.attention) {
       const champs = enTerre >= 1 ? ` et tes champs en donneront ${Math.floor(enTerre)}` : '';
-      dit('provisions', !enHiver && avant > 6 ? 'attention' : n < voulu / 2 ? 'grave' : 'attention', `${quand} : il faut ${jours(Math.ceil(voulu))} de nourriture pour tenir jusqu’aux récoltes. Tu en as ${n}${champs}. ${majuscule(quoiFaire(manque, aSemer))}.`);
+      dit('provisions', !enHiver && avant > 6 ? 'attention' : n < voulu / 2 ? 'grave' : 'attention', `${quand} : il faut ${jours(Math.ceil(voulu))} de nourriture pour tenir jusqu’aux récoltes. Tu en as ${n}${champs}. ${majuscule(quoiFaire(manque, aSemer))}.`, { court: { titre: 'Peu de vivres', etat: `${n} / ${jours(Math.ceil(voulu))}` } });
     }
   }
 
@@ -245,7 +260,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     if (m.sim.visiteurs && p.venue?.etape === 'attendre') dit(`journalier:${p.id}`, 'info', `${p.nom}, ${metierDit(p).toLowerCase()}, cherche du travail : va lui parler.`, la);
     if (m.sim.visiteurs && p.venue?.etape === 'repartir' && p.venue.motif) dit(`depart:${p.id}`, 'info', p.venue.motif, la);
     const plainte = phrasePlainte(m, p);
-    if (plainte) dit(`plainte:${p.id}`, joursAvantDepart(m, p) <= 1 ? 'grave' : 'attention', plainte, la);
+    if (plainte) dit(`plainte:${p.id}`, joursAvantDepart(m, p) <= 1 ? 'grave' : 'attention', plainte, { ...la, court: { titre: p.nom, etat: plainteEnCourt(m, p) } });
     if (p.statut === 'libre') continue;
     const plus = { personneId: p.id, ou: { x: p.x, y: p.y } };
     const b = p.besoins;
@@ -266,7 +281,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
       const passage = geole ? ['ouvre un passage dans ce qui ferme cet endroit.', 'ouvre un passage dans ce qui ferme cet endroit.'] as const : ['ouvre un passage dans ce qui t’entoure.', 'ouvre un passage dans ce qui l’entoure.'] as const;
       const [toi, lui] = geole ? [`étais enfermé : tu es sorti ${SORTI[geole.par]}. `, `était enfermé${e} : ${e ? 'elle est sortie' : 'il est sorti'} ${SORTI[geole.par]}. `] : ['es enfermé : ', `est enfermé${e} : `];
       const suite = (x: string): string => (geole ? majuscule(x) : x);
-      dit(`enferme:${p.id}`, geole ? 'attention' : 'grave', dire(p, toi + suite(remede ?? passage[0]), lui + suite(remede ?? passage[1])), ou ? { ...plus, ou: { x: ou.x, y: ou.y } } : plus);
+      const court = courtDe(p, ...((fin: string) => [`Enfermé, ${fin}`, `Enfermé${e}, ${fin}`] as const)(close && !aUnePorte(close) ? 'sans porte' : objet ? 'porte bouchée' : 'sans passage'));
+      dit(`enferme:${p.id}`, geole ? 'attention' : 'grave', dire(p, toi + suite(remede ?? passage[0]), lui + suite(remede ?? passage[1])), { ...plus, ...(!geole && { court }), ...(ou && { ou: { x: ou.x, y: ou.y } }) });
     }
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
@@ -274,11 +290,13 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     // Perdu loin de tout : « la faim » ne dirait pas qu'il y a de quoi manger chez lui.
     const chez = loinDeSesVivres(m, p);
     if (chez) {
-      dit(`loin:${p.id}`, 'grave', dire(p, 'as faim, trop loin de tes vivres : rentre manger.', `a faim, trop loin de ses vivres : rappelle-${e ? 'la' : 'le'} près de toi.`), { ...plus, ...(p.id === ID_JOUEUR && { remede: { genre: 'rentrer' as const, nom: 'Rentrer' } }) });
+      dit(`loin:${p.id}`, 'grave', dire(p, 'as faim, trop loin de tes vivres : rentre manger.', `a faim, trop loin de ses vivres : rappelle-${e ? 'la' : 'le'} près de toi.`), { ...plus, court: courtDe(p, 'Faim, loin de tout', 'Faim, loin de tout'), ...(p.id === ID_JOUEUR && { remede: { genre: 'rentrer' as const, nom: 'Rentrer' } }) });
       if (!cause || cause === 'la faim') continue;
     }
-    if (p.alite !== undefined) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout : tu gardes le lit.', `est à bout : ${e ? 'elle' : 'il'} garde le lit.`) + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), avecFoyer);
-    else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), avecFoyer);
+    const sent = cause && BESOINS_COURTS[cause];
+    const etatCourt = (debut: string): Court => courtDe(p, `${debut}, tu as ${sent}`, `${debut}, ${e ? 'elle' : 'il'} a ${sent}`);
+    if (p.alite !== undefined || p.sante <= A_BOUT.plancher) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout : tu gardes le lit.', `est à bout : ${e ? 'elle' : 'il'} garde le lit.`) + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), { ...avecFoyer, court: sent ? etatCourt('À bout') : courtDe(p, 'À bout de forces', 'À bout de forces') });
+    else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), { ...avecFoyer, court: etatCourt('Faible') });
     else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', `est affaibli${e} et travaille lentement : ${e ? 'qu’elle' : 'qu’il'} mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.`), plus);
     if (b.faim >= 0.5 && b.faim < SANTE.bout) dit(`faim:${p.id}`, 'attention', dire(p, 'as faim et travailles moins vite.', 'a faim et travaille moins vite.'), plus);
     if (b.froid >= 0.5 && b.froid < SANTE.bout) dit(`froid:${p.id}`, 'attention', dire(p, 'as froid : il faut un toit et un feu.', 'a froid : il faut un toit et un feu.'), plus);
@@ -305,7 +323,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     if (!pousse && p.phase !== 'mure') continue;
     const attente = CHAMP.attente - (m.sim.pas - p.depuis) / MINUTES_JOUR;
     if (pousse && perduAuGel(p, m.jour)) dit(`gel:${p.id}`, 'attention', `${majuscule(mots.ton)} ${mots.pasMur.split(' ').slice(1).join(' ')} avant le gel : ${mots.perdu}.`, ou);
-    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `Moissonne ${mots.ton} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, ou);
+    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `Moissonne ${mots.ton} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, { ...ou, court: { titre: 'Moissonne vite', etat: `Gel dans ${jours(Math.max(1, Math.floor(gel)))}` } });
     else if (!pousse && attente < 5) dit(`champ:${p.id}`, 'attention', `${nomCulture(p.culture)} : la récolte est mûre et sera perdue dans ${jours(Math.max(1, Math.ceil(attente)))}.`, ou);
     if ((pilles.get(p.id)?.part ?? 0) > 0.3) dit(`oiseaux:${p.id}`, 'attention', pousse ? 'Les oiseaux mangent ton semis : pose un épouvantail.' : `Les oiseaux mangent ${mots.ton} ${mots.pasMur.split(' ').at(-1)} : moissonne vite, ou pose un épouvantail.`, ou);
   }
@@ -325,7 +343,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd.
     if (m.sim.cuisine && t.genre === 'ranger' && Object.keys(m.sim.stocks.find((s) => t.cle === `g:${s.id}`)?.contenu ?? {}).every((r) => estGardee(r as IdRessource))) continue;
     dites.add(raison);
-    dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y } });
+    dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y }, ...(t.cle[0] === 'b' && { court: feuEnCourt(m, t) }) });
   }
   for (const c of vit ? chantiersArretes(m, (cle) => { const t = travailDe(m, cle); return t && raisonBlocage(m, t); }) : []) dit(`arret:${c.id}`, 'attention', c.phrase, { ou: { x: c.x, y: c.y } });
   const { tasDegage } = m.sim;
@@ -344,6 +362,11 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.meteo) res.push(...alertesMeteo(m));
   return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });
+/** Un feu que l'on ne peut pas garnir : ce qu'il en reste, et la vraie cause. Plus une bûche ailleurs ; du bois, mais nul ne peut le prendre ; ou nul chemin jusqu'au feu. */
+function feuEnCourt(m: NonNullable<ReturnType<typeof lire>>, t: Travail): Court {
+  const reste = m.sim.stocks.find((s) => `b:${s.id}` === t.cle)?.contenu.bois ?? 0;
+  return { titre: reste > 0.01 ? 'Le feu s’éteint' : 'Le feu est éteint', etat: estInaccessible(m, t.cle) ? 'Aucun chemin' : horsDesFeux(m, 'bois') > 0.01 ? 'Bois hors d’atteinte' : 'Plus de bois' };
+}
 /** Triche : plus personne ici n'a faim, soif, sommeil ni froid. Rien de ce qui les annonce n'a donc à se dire. */
 const nulBesoin = (m: NonNullable<ReturnType<typeof lire>>): boolean => !!m.sim.triche?.allumee && m.sim.personnes.every((p) => p.statut === 'libre' || sansBesoins(m.sim, p));
 const DES_BESOINS = /^(nourriture|ressemer|cuire|repit|feu|toit|bois|provisions|soif|eau|lit|faim|froid|sommeil|sante|loin)(_|:|$)/;

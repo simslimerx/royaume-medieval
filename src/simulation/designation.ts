@@ -6,6 +6,7 @@ import { rayonCouronne, rayonSauvage } from '../modele/monde';
 import { rayonPied, rayonTotal } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import type { EndroitRamasse, Priorite, Tache } from './contrat';
+import { entameDe } from './entames';
 import { PROSPECTION } from './donnees/montagne';
 import { lieuDeSonde } from './montagne';
 import { AVEC_ARTICLE } from './donnees/ressources';
@@ -35,11 +36,12 @@ export type Designation =
   | ({ genre: 'glaner'; point: Vec; ressource: IdGlanage; quantite?: number } & /** Au pied de cet arbre, de ce rocher ou de ce buisson. */ AuPied);
 
 const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
-export type Neuve = Omit<Tache, 'id' | 'priorite' | 'fait'>;
+export type Neuve = Omit<Tache, 'id' | 'priorite' | 'fait'> & { /** Un arbre déjà tombé : l'ouvrage déjà fait. */ fait?: number };
 const bois = (rayon: number): number => Math.max(ABATTAGE.min, Math.round(ABATTAGE.parRayon * rayon));
-const abattage = (cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, couronne: number, pied: number): Neuve => {
-  const n = bois(couronne);
-  return { genre: 'abattre', ...cible, x: p.x, y: p.y, rayon: pied, heures: n * ABATTAGE.heuresParBuche, produit: { bois: n } };
+const abattage = (etat: EtatJeu, cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, couronne: number, pied: number): Neuve => {
+  const [n, e] = [bois(couronne), entameDe(etat.simulation ?? {}, cible)];
+  const base = { genre: 'abattre' as const, ...cible, x: p.x, y: p.y, rayon: pied };
+  return e ? { ...base, heures: e.heures, produit: { bois: e.bois }, fait: e.fait } : { ...base, heures: n * ABATTAGE.heuresParBuche, produit: { bois: n } };
 };
 
 /** Des branches au pied d'un arbre, des pierres contre un rocher, des baies à un buisson : on en trouve là, quel que soit le sol. */
@@ -91,7 +93,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const e = etat.exterieurs.find((x) => x.id === d.exterieurId);
     if (!e) return { raison: 'Cet arbre n’existe plus.' };
     if (ficheExterieur(e.type)?.categorie !== 'arbre') return { raison: 'Seul un arbre peut être abattu.' };
-    return abattage({ exterieurId: e.id }, e, rayonTotal(e), rayonPied(e));
+    return abattage(etat, { exterieurId: e.id }, e, rayonTotal(e), rayonPied(e));
   }
   const s = sauvageDe(etat, d.sauvageId);
   if (!s) return { raison: 'Il n’y a plus rien ici.' };
@@ -99,7 +101,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
   if (!estAMoi(etat, s.x, s.y)) return { raison: 'Ce n’est pas sur ton terrain : agrandis-le d’abord jusqu’ici.', zone };
   const pied = rayonSauvage(s);
   switch (d.genre) {
-    case 'abattre': return s.sorte === 'arbre' ? abattage({ sauvageId: s.id }, s, rayonCouronne(s), pied) : { raison: 'Seul un arbre peut être abattu.', zone };
+    case 'abattre': return s.sorte === 'arbre' ? abattage(etat, { sauvageId: s.id }, s, rayonCouronne(s), pied) : { raison: 'Seul un arbre peut être abattu.', zone };
     case 'debroussailler':
       return estBuisson(s) ? { genre: 'debroussailler', sauvageId: s.id, x: s.x, y: s.y, rayon: pied, heures: HEURES_BUISSON, produit: {} } : { raison: 'Il n’y a pas de buisson à débroussailler ici.', zone };
     default: {
@@ -131,7 +133,7 @@ export function ajouterTache(m: Monde, n: Neuve, priorite: Priorite, pour?: stri
   }
   if (avant) retirer(m.sim.taches, avant.id);
   const id = nouvelId(m, 'tache');
-  ajouterA(m.sim.taches, { ...n, id, priorite, fait: 0, ...(pour !== undefined && { pour }) });
+  ajouterA(m.sim.taches, { ...n, id, priorite, fait: n.fait ?? 0, ...(pour !== undefined && { pour }) });
   return id;
 }
 

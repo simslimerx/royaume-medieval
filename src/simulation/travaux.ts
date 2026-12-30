@@ -19,6 +19,7 @@ import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe
 import { alternatives } from './alternatives';
 import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
+import { boisAVenir, donnerSonBois, entameDe, oublierLArbre } from './entames';
 import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
 import { NOMS_SIMPLES } from './donnees/chantiers';
@@ -229,7 +230,7 @@ function dUnFruitier(m: Monde, id: string): Travail | null {
   const f = m.sim.fruitiers.find((x) => x.id === id);
   const e = f && parIdentifiant(m.etat.exterieurs).get(id);
   const fiche = e && FRUITIERS[e.type];
-  if (!f || !e || !fiche || m.climat.saison !== fiche.saison || f.cueilli >= m.climat.annee || m.sim.pas - f.depuis < VERGER.jours * MINUTES_JOUR) return null;
+  if (!f || !e || !fiche || m.climat.saison !== fiche.saison || f.cueilli >= m.climat.annee || m.sim.pas - f.depuis < VERGER.jours * MINUTES_JOUR || entameDe(m.sim, { exterieurId: id })) return null;
   return { cle: `f:${id}`, genre: 'cueillir', priorite: 2, x: e.x, y: e.y, portee: 1.6, heures: fiche.paniers * VERGER.heuresParPanier, fait: f.fait, ensemble: TRAVAUX.cueillir.ensemble };
 }
 const transport = (cle: string, genre: GenreTravail, p: { x: number; y: number }, ensemble: number, t: Travail['transport'], priorite: Priorite = 2): Travail =>
@@ -810,7 +811,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
       }
       return `Il manque ${n ? quantiteEnClair(r, n) : AVEC_ARTICLE[r]} pour ce chantier : ${ouTrouver(m.etat, r) ?? 'personne ne sait encore en faire ici'}.`;
     }
-    if (t.genre === 'garnir_feu') return 'Plus de bois pour le feu : fais abattre un arbre.';
+    if (t.genre === 'garnir_feu') return horsDesFeux(m, 'bois') > 0.01 ? 'Le bois qui reste pour le feu est hors d’atteinte : ouvre un passage jusqu’à lui, ou fais abattre un arbre.' : 'Plus de bois pour le feu : fais abattre un arbre.';
     if (t.genre === 'apporter_graines') return grainesGardees(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!) > 0 && sourceDe(m, 'graines_plants', t) ? `Tes graines sont gardées pour les légumes : fais-en ramasser d’autres pour ${m.sim.cuisine ? 'le reste' : 'le blé'}.` : 'Pas assez de graines pour semer : fais-en ramasser.';
     const s = stockDe(m, t.cle.slice(2));
     const r = s && entrees(s.contenu)[0]?.[0];
@@ -955,6 +956,10 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
     if (deNature(tache)) return ouvrerNature(m, tache, heures);
     remplacer(m.sim.taches, { ...tache, fait: Math.min(fait, t.heures) });
     if (t.genre === 'glaner') ramasser(m, tache, Math.min(fait, t.heures));
+    if (t.genre === 'abattre' && !fini) {
+      const n = donnerSonBois(m.sim, tache, fait);
+      if (n) recolter(m, 'bois', n, t.x, t.y);
+    }
     if (fini) acheverTache(m, tache);
   } else if (t.cle[0] === 'p') {
     const p = m.sim.parcelles.find((x) => x.id === id)!;
@@ -991,7 +996,9 @@ function acheverTache(m: Monde, t: Tache): void {
   retirer(m.sim.taches, t.id);
   if (t.genre === 'glaner') return;
   if (t.genre === 'prospecter') return acheverSonde(m, t.id, t.vers ?? t);
-  for (const [r, q] of entrees(t.produit)) recolter(m, r, q, t.x, t.y);
+  const deja = t.genre === 'abattre' ? quantite(t.produit, 'bois') - boisAVenir(m.sim, t) : 0;
+  for (const [r, q] of entrees(t.produit)) if (r !== 'bois' || q > deja) recolter(m, r, r === 'bois' ? q - deja : q, t.x, t.y);
+  if (t.genre === 'abattre') oublierLArbre(m.sim, t);
   if (t.genre === 'arracher_souche') m.sim.marques = m.sim.marques.filter((x) => x.id !== t.marqueId);
   ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: t.genre === 'abattre' ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
   if (t.genre === 'arracher_souche') return;

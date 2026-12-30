@@ -32,7 +32,7 @@ export { ABRIS, ETAPES_CHANTIER } from './donnees/chantiers';
 export type { DevisAchat, LettreLue } from './visites';
 export { acheterTerrain, devisAchat, lireLettre } from './visites';
 export type { PisteDessin, SentierDessin } from './pistes';
-export type { Alerte, NiveauAlerte } from './alertes';
+export type { Alerte, Court, NiveauAlerte } from './alertes';
 export type { ResultatAller } from './promenade';
 export { RAISONS_PROMENADE, allerA, arreterJoueur, avisJoueur, destination, placerJoueur, preparerMarche } from './promenade';
 export { type VueVoyage, voyageDuJoueur } from './voyage';
@@ -59,7 +59,7 @@ export type { Feu } from './gens';
 export type { Signe } from './dessin';
 export { CHARGES_PAR_TAS, CULTURES, EPOUVANTAIL, GLANAGE, TRAVAUX } from './donnees/travaux';
 // Les lectures de l'écran : gardées, elles ne lèvent jamais d'exception (`lectures.ts`).
-export { alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
+export { alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, arbresLaisses, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
 export type { AvantHiver } from './avant-hiver';
 export { type DemandeBete, type OffreBete, type VueAttelage, type VueBete, type VueBrouette, type VueCharrette, confieDe, confier, detenteur, reprendre, acheterBete, acheterCharrette, acheterCheval, activerAttelage, fabriquerEquipement, placerPiquet, reglerAttelage } from './attelage';
 export { attelage, demandesBete } from './lectures';

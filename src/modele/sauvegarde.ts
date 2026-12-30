@@ -6,6 +6,7 @@ import { type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type P
 import type { Vec } from '../rendu/contrat';
 import { estAchevee, retenirDebout } from '../simulation/agrandir';
 import { lireSimulation } from '../simulation/sauvegarde';
+import { oublierLesDisparus } from '../simulation/entames';
 import { avecDallages, grilleSol, rognerDallages } from './dallage';
 import { ecrireMurs, lireMurs } from './lecture-murs';
 import { mursMonde } from './murs-monde';
@@ -365,7 +366,7 @@ function lire(b: Brut, version: number): Lecture {
   }
   etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets'], traces.flatMap((t) => t.portails ?? [])) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
-  return { ok: true, etat: retenirDebout(convertirRoutes(fini)), reparations };
+  return { ok: true, etat: oublierLesDisparus(retenirDebout(convertirRoutes(fini))), reparations };
 }
 
 /** Un mur redressé peut mordre d'autant sur un meuble collé contre lui (m) : cela ne se voit pas, et ne se répare pas. */

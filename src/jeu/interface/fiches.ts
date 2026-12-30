@@ -29,6 +29,7 @@ import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes
 import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
+import { ABATTAGE } from '../../simulation/donnees/travaux';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -130,7 +131,7 @@ export interface Fiche {
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */
   dit?: string;
-  /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
+  /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
   details?: NonNullable<LigneFiche['page']> | null;
@@ -141,6 +142,12 @@ const MINI = 1e-6;
 const duree = (h: number): string => (h < 0.75 ? 'moins d’une heure' : `${Math.max(1, Math.round(h))} h de travail`);
 /** « 12 h », « moins d’une heure ». */
 const dureeCourte = (h: number): string => duree(h).replace(' de travail', '');
+/** Abattre se compte en journées : « environ une journée et demie ». */
+export function enJournees(h: number): string {
+  const n = Math.max(1, Math.round((h / ABATTAGE.heuresParJour) * 2));
+  const j = Math.floor(n / 2);
+  return n === 1 ? 'environ une demi-journée' : `environ ${j === 1 ? 'une journée' : `${['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six'][j] ?? j} journées`}${n % 2 ? ' et demie' : ''}`;
+}
 const pourcent = (x: number): string => `${Math.floor(x * 100 + MINI)} %`;
 const lui = (etat: EtatJeu) => gens(etat).find((g) => g.id === ID_JOUEUR);
 const demander = (d: Demande) => (etat: EtatJeu): Rendu => ordonner(etat, ID_JOUEUR, d);
@@ -166,8 +173,9 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const commun = { id: a.id, nom: a.nom, demande: (a.tacheId === undefined ? a.demande : { genre: 'tache', tacheId: a.tacheId }) as Demande, ...(donne && { donne }) };
   if (a.tacheId === undefined) {
     const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+    const long = a.id === 'couper' ? enJournees(a.heures) : duree(a.heures);
     return a.possible
-      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
+      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${long}` : long.replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
       : { ...commun, bouton: mot, sorte: 'refusee', detail: a.raison ?? '' };
   }
   const { tacheId } = a;
