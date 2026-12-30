@@ -28,11 +28,7 @@
     },
     "Royaume · Biens": {
       "A": "Avant",
-      "B": "B · accueil",
-      "C": "C · images",
-      "D": "D · liste",
-      "E": "E · petit menu",
-      "F": "F · bulle"
+      "F": "Choisi"
     }
   },
   "ouverture": {
@@ -44,9 +40,19 @@
     "Royaume · Aujourd’hui": "B"
   },
   "prefere": {
-    "Royaume · Réserves": "B"
+    "Royaume · Réserves": "B",
+    "Royaume · Biens": "F"
   },
   "attente": [
+    {
+      "menu": "Royaume, le bouton Biens",
+      "lignes": [
+        "La version F : toucher « Biens » ouvre une petite bulle juste au-dessus du bouton, par-dessus la page où l’on est.",
+        "Dans la bulle : Réserves, Outils, Bêtes, Chasse, Maisons, avec leur dessin ; la page ouverte en foncé, un point rouge sur ce qui va mal.",
+        "Toucher à côté, ou « Biens » encore, la referme.",
+        "La rangée d’onglets de Biens disparaît ; le nom de la page est écrit en haut, et le toucher ouvre aussi la bulle."
+      ]
+    },
     {
       "menu": "Royaume, Biens, Réserves",
       "lignes": [

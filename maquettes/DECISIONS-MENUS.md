@@ -53,9 +53,17 @@ Version « une page ». Compacte comme « Aujourd'hui » (mêmes tailles de lign
 
 Disparaissent : les trois cases du haut (à manger, ressources, pièces) et les sections par bâtiment (« Maison 1 », « Dehors »), remplacées par « Rangements ».
 
-## En discussion (ne rien appliquer)
+### Royaume, le bouton « Biens » de la barre du bas (30 décembre)
 
-- **Royaume, « Biens »** : comment y entrer et passer d'une page à l'autre (cinq présentations montrées : une page d'accueil en cases, des onglets avec images et point rouge, une liste qui s'ouvre sur place, un petit menu au-dessus du bouton, une bulle étroite posée sur le bouton).
+Version « bulle » : toucher « Biens » ne change plus de page tout de suite.
+
+- **La bulle** : étroite (136 pixels), posée juste au-dessus du bouton, avec une pointe vers lui. Sur ordinateur et en paysage, où la barre est sur le côté, elle s'ouvre à gauche du bouton. Fond de carte, coins ronds, ombre ; l'écran derrière ne s'assombrit pas et ne bouge pas.
+- **Dedans, dans cet ordre** : Réserves, Outils, Bêtes, Chasse, Maisons. Une ligne de 44 pixels chacun : le pictogramme (réserve, marteau, poule, arc, maison), puis le nom. La page où l'on est déjà est en foncé.
+- **Un point rouge** sur le pictogramme quand ça va mal : Réserves si un rangement est plein ; Outils si un outil n'est plus neuf (dans la maquette ; dans le jeu, plutôt s'il est à réparer) ; Bêtes si une bête manque de place ou de soins ; Maisons s'il y a moins de lits que d'habitants. Chasse : jamais. La voix lit la raison.
+- **Elle s'ouvre depuis n'importe quelle page de Royaume**, par-dessus. Toucher un nom y mène et la referme. Toucher à côté, ou « Biens » encore, la referme sans rien faire d'autre.
+- **Disparaît** : la rangée d'onglets de Biens (Réserves, Outils, Bêtes, Chasse, Maisons) au-dessus de la barre.
+- **Nouveau en haut de ces cinq pages** : le nom de la page avec un chevron (« Réserves ⌄ ») ; le toucher ouvre la même bulle.
+- Mon rang, Gens et Argent gardent leurs onglets pour le moment.
 
 ## Demandé d'avance
 
