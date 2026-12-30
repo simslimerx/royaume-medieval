@@ -757,7 +757,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 
 ### Règles
 
-- **Onze cultures.** Faciles : raves (8 jours, printemps à automne), pois (9), choux (11), légumes (10). À plusieurs : oignons (13), herbes (9), seigle (16), blé (18), avoine (14, avec du fourrage), orge (15). Avec un tisserand : lin (14, du tissu). Choux, raves et seigle tiennent un ou deux jours de gel de plus. Oiseaux : ni oignons ni herbes. Alterner rend un vingtième de plus que resemer la même chose, un dixième après des pois (`ALTERNANCE`, `champs(etat)[i].alterne`) ; rien n'y oblige.
+- **Douze cultures** (la vigne a sa section, « La vigne et le vin »). Faciles : raves (8 jours, printemps à automne), pois (9), choux (11), légumes (10). À plusieurs : oignons (13), herbes (9), seigle (16), blé (18), avoine (14, avec du fourrage), orge (15). Avec un tisserand : lin (14, du tissu). Choux, raves et seigle tiennent un ou deux jours de gel de plus. Oiseaux : ni oignons ni herbes. Alterner rend un vingtième de plus que resemer la même chose, un dixième après des pois (`ALTERNANCE`, `champs(etat)[i].alterne`) ; rien n'y oblige.
 - **Réserves.** Raves, choux, pois, oignons et herbes comptent en `legumes` ; seigle, orge et avoine en `ble`. Il n'y a donc pas de ressource nouvelle : marchand et comptes ne changent pas. `garde-manger.ts` retient la part de chacune.
 - **Cinq paliers**, `PALIERS` : (1) cru ; (2) soupe, bouillie, pain noir : froid −25 %, 4 h ; (3) pain blanc, potée, poisson, fromage : ouvrage +4 %, 6 h ; (4) tourte, rôti, ragoût : ouvrage +6 %, fatigue −20 %, guérison +50 %, 10 h ; (5) festin, gâteau : ouvrage +8 %, entrain +12 %, 12 h. Le meilleur repas encore dans le ventre garde ses atouts.
 - **Sans cuisinier**, chacun mange comme avant et le jeu nomme son repas : palier 1 ou 2, 3 avec un four. Le joueur peut cuisiner : presque deux fois plus lentement, mêmes rations.
@@ -773,7 +773,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Trois étés sur quatre, 3 à 5 jours ; rarement au printemps et en automne ; jamais au premier printemps, 2 ou 3 jours la première année. Toujours la même pour un pays donné (`periodesSeches`).
 - Une plante ordinaire a tout à fait soif en deux jours et demi et pousse alors 60 % moins vite. Négligée plus longtemps, elle perd 5 % de récolte par jour, jamais plus de 40 % en tout. Pois et seigle résistent, choux et lin souffrent plus. À moins de 15 m d'une rivière, d'un lac ou d'un canal creusé (`eauLaPlusProche`), on ne souffre que d'un tiers.
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
-- Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
+- Plus tard : verger, rigoles, citernes.
 
 ## Les sentiers dans l'herbe
 
@@ -881,6 +881,7 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 | `cuve_biere` (meuble) | pièce couverte | 12 gerbes, 4 bois | 20 h, 4 jours, 1 visite | 8 tonnelets / 6 | brasseur |
 | `metier_tisser` (meuble) | pièce couverte | 4 laines ou 4 lins | 10 h | 4 coupons / 3 | tisserand |
 | `four_potier` (dehors) | à 4 m des toits | 8 argiles, 4 bois | 20 h, 1 jour, 2 visites | 16 pots / 12 | potier |
+| `pressoir` (dehors) | partout | 16 paniers de raisin | 20 h, 4 jours, 2 visites | 8 tonnelets / 6 | vigneron |
 
 `recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
 
@@ -1062,6 +1063,21 @@ Dans une ville de 300 personnes, relire tous les meubles à chaque décision fig
 - **Trophées** : ils arrivent dans `simulation.ranges`, offerts, et se posent comme un meuble en réserve. Jamais au marchand (`MOBILIER.ailleurs`), jamais proposés à bâtir (`attend`).
 - **À l'écran** : `src/jeu/moteur/fuite.ts` fait fuir les bêtes devant les gens (image seulement : les règles n'en savent rien) ; `src/rendu/nature/gibier.ts` les dessine ; `src/jeu/interface/chasse.ts` fait leurs menus ; `royaume/chasse.ts` la page.
 - **Nombres** : tous dans `donnees/chasse.ts`. **Essayer** : `src/jeu/banc/chasse.ts` prépare un pays, noble ou non.
+
+## La vigne et le vin (chapitre 6)
+
+Aucun réglage à allumer. **`simulation.vin` est absent tant qu'aucun vin n'a été pressé ni acheté** (`ouvrirVin`) : d'ici là personne n'en boit, n'en réclame ni n'en perd, et la partie est la même au bit près. Fichiers : `vigne.ts` (la plante), `vin.ts` (ce que fait le vin), `vin-etat.ts` (la sauvegarde), `facades/vin.ts` (ce que l'écran lit) ; nombres dans `donnees/vin.ts` et `VIGNE` (`donnees/cultures.ts`).
+
+- **La vigne** est une `Parcelle` de culture `vigne`, marquée `vivace` : après la vendange, ou quand le gel prend le raisin oublié, elle s'endort (`endormir`) au lieu de redevenir friche. Trois champs facultatifs : `jeune` (rien avant son premier hiver), `taillee` et `finie` (numéros de campagne ; une campagne va du premier jour de l'hiver à la fin de l'automne). Pas de limite d'âge. On ne la plante pas clair : il faut tous les plants.
+- **L'année** : `tailler_vigne` tout l'hiver et les quatre premiers jours du printemps (sinon trois cinquièmes de la récolte, `apresLaTaille`), désherber peu, `vendanger` aux premiers jours de l'automne. Ce sont des travaux de vigneron, sans outil ; tout le monde sait les faire, moins vite. Un ordre permanent d'avant vaut aussi pour elle : qui récolte vendange, qui désherbe taille (`VIGNE_AUSSI`).
+- `champs(etat)[i].vigne` : `jeune`, `a_tailler`, `repos` ou `pousse`. Mûre, `phase` vaut `mure`.
+- **Au tonneau** : on ne suit pas chaque tonnelet. `tenirVin` compare chaque heure ce qu'il y a à ce qu'il avait vu : ce qui s'ajoute est de l'année, ce qui manque est pris au plus jeune (vendu : un peu de chaque année, `vendreVin`). Il gagne un dixième de valeur par an, le double au plus, là où `LIEUX_DU_VIN` le dit, et n'y perd rien. **Une cave ou une bouteille s'ajoute dans cette table**, avec un nombre plus grand.
+- **À table** (`vinATable`) : un verre (un vingtième de tonnelet) tous les six jours au premier rang, chaque jour aux deux derniers ; un ouvrier, comme un rang plus bas ; pas avant quinze ans. En manquer ne pèse que sur la maison du joueur, dès le rang 4, et seulement sur qui y a goûté : un peu d'entrain chaque soir, jamais sous la moitié ; oublié au bout d'un an.
+- **Faute d'eau** (`vinFauteDEau`) : un verre n'ôte que la moitié de la soif. Trois verres sans eau : un dixième d'ouvrage en moins jusqu'à la prochaine gorgée. La santé n'y perd rien.
+- **À la fête** (`vinDeFete`) : un dixième de tonnelet par convive, tous servis ou personne : moitié plus d'entrain, aux noces comme aux fêtes de niveau.
+- **Les familles** en achètent selon le degré de leur maison (`VIN_FAMILLES`), à l'étal du joueur ou chez le boutiquier : +3 de bonheur, −3 si une maison aisée n'en trouve plus, jamais sous 40.
+- **Le marchand** en apporte quatre tonnelets à son premier passage de chaque saison, à qui a une vigne, un pressoir ou déjà du vin (`seMetAuVin`), et le rachète au prix de son âge.
+- **À l'écran** : `lireVin(etat)` (millésimes, qualité, verres par jour, s'il manque) attend sa place dans Royaume ; `direLeVin(etat, objetId)` est déjà dans la fiche du tonneau. Dessins : planche `vin` de `scripts/apercu-chantiers.mjs`.
 
 ## Triche (pour essayer)
 

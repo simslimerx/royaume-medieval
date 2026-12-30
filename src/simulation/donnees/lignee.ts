@@ -24,7 +24,7 @@ export const FORCES: readonly { des: number; ouvrage: number; marche: number; fa
   { des: 70, ouvrage: 0.6, marche: 0.8, faim: 1 },
 ];
 /** Les travaux doux : tout ce que fait un enfant de 8 à 11 ans, un ancien de 70 ans, et une mère qui se repose. */
-export const DOUX: ReadonlySet<GenreTravail> = new Set<GenreTravail>(['cueillir', 'desherber', 'garnir_feu', 'ranger', 'approvisionner', 'glaner', 'soigner', 'apporter_graines', 'cuisiner', 'recolter_ruche']);
+export const DOUX: ReadonlySet<GenreTravail> = new Set<GenreTravail>(['cueillir', 'desherber', 'garnir_feu', 'ranger', 'approvisionner', 'glaner', 'soigner', 'apporter_graines', 'cuisiner', 'recolter_ruche', 'vendanger']);
 /** Jamais avant dix-huit ans : ni mine, ni toit, ni forge, ni abattage, ni chasse. */
 export const DANGEREUX: ReadonlySet<GenreTravail> = new Set<GenreTravail>(['abattre', 'arracher_souche', 'enlever_rocher', 'deplacer_rocher', 'prospecter', 'creuser', 'creuser_terre', 'extraire', 'effondrer', 'fondre', 'forger', 'forger_outil', 'tailler', 'reparer', 'boucherie', 'trier', 'chasser']);
 /** Heures où un enfant de 8 à 11 ans aide de lui-même : trois par jour. Le reste, il joue. */

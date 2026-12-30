@@ -56,7 +56,7 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
   minerai_fer: 'le minerai de fer', minerai_cuivre: 'le minerai de cuivre', minerai_etain: 'le minerai d’étain', minerai_plomb: 'le minerai de plomb', minerai_argent: 'le minerai d’argent', minerai_or: 'le minerai d’or',
   lapis_brut: 'le lapis-lazuli brut', emeraude_brute: 'les émeraudes brutes', diamant_brut: 'les diamants bruts', charbon_bois: 'le charbon de bois',
   viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', cuir: 'le cuir',
-  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures',
+  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures', raisin: 'le raisin',
 };
 
 /** Les réserves du catalogue, avec leur article. */

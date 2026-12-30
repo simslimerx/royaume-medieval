@@ -10,7 +10,7 @@ import type { IdRessource } from '../../donnees/ressources';
  */
 
 export type IdAtelier = 'meule_charbon' | 'meule_briques' | 'bas_fourneau' | 'four_fondeur' | 'cuve_tanneur' | 'rouet' | 'egouttoir' | 'moule_chandelles'
-  | 'meule_bras' | 'moulin_eau' | 'moulin_vent' | 'four_banal' | 'cuve_biere' | 'metier_tisser' | 'four_potier' | 'enclume' | 'metier_tapisserie' | 'banc_polisseur';
+  | 'meule_bras' | 'moulin_eau' | 'moulin_vent' | 'four_banal' | 'cuve_biere' | 'metier_tisser' | 'four_potier' | 'enclume' | 'metier_tapisserie' | 'banc_polisseur' | 'pressoir';
 /** Les mots d'un atelier sans feu : ce que l'on y fait, et ce que l'on en sort. Absents : ceux d'un four. */
 export interface MotsAtelier {
   /** Un tour d'ouvrage : « une cuvée ». */
@@ -74,6 +74,8 @@ export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   cuve_biere: { nom: 'Cuve à bière', ton: 'ta cuve à bière', feminin: true, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'un brassin', attente: 'La bière repose', commencer: 'il reste à brasser', sortir: 'il reste à remplir les tonnelets', passer: 'goûter la bière', lance: 'il y porte le blé et le bois, puis il brasse' } },
   metier_tisser: { nom: 'Métier à tisser', ton: 'ton métier à tisser', feminin: false, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'une toile', commencer: 'il reste à tisser', sortir: 'il reste à plier la toile', lance: 'il y porte la laine, le fil ou le lin, puis il tisse' } },
   four_potier: { nom: 'Four de potier', ton: 'ton four de potier', feminin: false, loinDesToits: 4, seul: true, mots: { tour: 'une fournée', attente: 'Au feu', commencer: 'il reste à tourner les pots et à les enfourner', sortir: 'il reste à sortir les pots', passer: 'nourrir le feu', lance: 'il y porte l’argile et le bois, puis il tourne les pots' } },
+  // Le vin (chapitre 6). La cuve du pressoir : le jus y travaille tout seul, on y passe deux fois enfoncer le marc.
+  pressoir: { nom: 'Pressoir', ton: 'ton pressoir', feminin: false, loinDesToits: 0, seul: true, mots: { tour: 'une cuvée', attente: 'Le vin se fait dans la cuve', commencer: 'il reste à fouler et à presser', sortir: 'il reste à remplir les tonnelets', passer: 'enfoncer le marc', lance: 'il y porte le raisin, puis il foule et il presse' } },
   // Des choses que l'on avait déjà, et qui servent maintenant : rien n'y commence sans un ordre, pour ne pas prendre le fer ni le fil de qui les gardait.
   enclume: { nom: 'Enclume', ton: 'ton enclume', feminin: false, loinDesToits: 0, feu: 4, raisonDuFeu: 'pour chauffer le fer', mots: { tour: 'une tournée', commencer: 'il reste à forger les clous', sortir: 'il reste à ramasser les clous', lance: 'il y porte le fer et le charbon, puis il forge' } },
   metier_tapisserie: { nom: 'Métier à tapisser', ton: 'ton métier à tapisser', feminin: false, loinDesToits: 0, dedans: true, mots: { tour: 'une tapisserie', commencer: 'il reste à tisser le dessin', sortir: 'il reste à la décrocher', lance: 'il y porte le fil et la teinture, puis il tisse le dessin' } },
@@ -167,6 +169,7 @@ export const RECETTES_FOUR = {
   farine_vent: moulin('moulin_vent'),
   pain: { atelier: 'four_banal', nom: 'Pain', materiaux: { farine: 2, bois: 2 }, chaleur: 0, ouvrage: 6, cuisson: 8, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'pain', quantite: 20 }, metiers: ['boulanger'], casse: 0.2 },
   biere: { atelier: 'cuve_biere', nom: 'Bière', materiaux: { ble: 12, bois: 4 }, chaleur: 0, ouvrage: 18, cuisson: 96, visites: 1, visite: 0.5, sortir: 1.5, produit: { ressource: 'biere', quantite: 8 }, metiers: ['brasseur'], casse: 0.2, garde: { ble: 60 } },
+  vin: { atelier: 'pressoir', nom: 'Vin', materiaux: { raisin: 16 }, chaleur: 0, ouvrage: 17.5, cuisson: 96, visites: 2, visite: 0.5, sortir: 1.5, produit: { ressource: 'vin', quantite: 8 }, metiers: ['vigneron'], casse: 0.25 },
   // Le fil d'abord, s'il y en a : le plus long est fait, et il ne sert encore qu'à cela.
   tissu_fil: { atelier: 'metier_tisser', nom: 'Tissu de fil', materiaux: { fil: 4 }, chaleur: 0, ouvrage: 7, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
   tissu_laine: { atelier: 'metier_tisser', nom: 'Tissu de laine', materiaux: { laine: 4 }, chaleur: 0, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
@@ -220,6 +223,6 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   minerai_plomb: 'un mineur en trouve plus bas sous la montagne', minerai_argent: 'il faut creuser profond sous la montagne', minerai_or: 'il faut creuser très profond sous la montagne',
   bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'tanne des peaux dans une cuve, ou attends le marchand : il en apporte une fois par saison',
   ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
-  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
+  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', vin: 'presse du raisin au pressoir', raisin: 'plante une vigne : elle en donne à l’automne, dès la deuxième année', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };

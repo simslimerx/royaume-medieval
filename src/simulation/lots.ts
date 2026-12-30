@@ -134,6 +134,7 @@ function memePoint(m: Monde, a: Parcelle, b: Parcelle): boolean {
   const [x, y] = [m.sim.meteo?.paille?.[a.id], m.sim.meteo?.paille?.[b.id]];
   if ((x || y) && !(x?.couvert && y?.couvert)) return false;
   if (a.phase === 'friche' || a.phase === 'bechee') return true;
+  if (a.jeune !== b.jeune || a.taillee !== b.taillee || a.finie !== b.finie) return false;
   return Math.abs(a.croissance - b.croissance) < 0.01 && Math.abs(a.depuis - b.depuis) < MINUTES_JOUR && a.avant === b.avant && (a.araire ?? 0) >= 0.5 === (b.araire ?? 0) >= 0.5;
 }
 function seTouchent(a: Parcelle, b: Parcelle): boolean {

@@ -1,3 +1,4 @@
+import { qualiteDuVin } from './vin';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { METIERS } from '../donnees/metiers';
 import type { Recette } from '../donnees/recettes';
@@ -242,7 +243,7 @@ function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves:
     if (r === 'outils') outils += q;
     else if (DURABLES.has(r)) durables += q * coutRessource(r);
     else {
-      const v = q * coutRessource(r) * au(r, ou);
+      const v = q * coutRessource(r) * au(r, ou) * (r === 'vin' ? qualiteDuVin(sim.vin) : 1);
       garde += v;
       if (SANS_VALEUR.has(r) || SE_GARDENT.has(r)) vivres += v;
     }

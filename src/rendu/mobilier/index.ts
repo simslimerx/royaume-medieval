@@ -29,7 +29,7 @@ import { mangeoire, poulailler } from './basse-cour';
 import { cuveTanneur } from './tannerie';
 import { bancPolisseur } from './polisseur';
 import { type EtatAtelier, basFourneau, fourFondeur, meuleBriques, meuleCharbon, puitsFortune } from './ateliers';
-import { fourBanal, fourPotier, moulinEau, moulinVent } from './village';
+import { fourBanal, fourPotier, moulinEau, moulinVent, pressoir } from './village';
 import { enseigne, horlogePublique, panneau } from './signes';
 import { clotureTressee, fanions, grilleFer, guirlandeLanternes, palissade } from './traces';
 
@@ -77,6 +77,7 @@ const POSES: Record<Ids<'pose'>, DessinPose> = {
   cuve_tanneur: cuveTanneur,
   four_banal: fourBanal,
   four_potier: fourPotier,
+  pressoir,
   banc_polisseur: bancPolisseur,
   moulin_eau: moulinEau,
   moulin_vent: moulinVent,

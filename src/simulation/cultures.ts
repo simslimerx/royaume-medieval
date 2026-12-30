@@ -2,7 +2,7 @@ import type { Saison } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { quantiteEnClair } from '../economie';
-import { attenteSemis, peutSemer, recolteDe } from './champs';
+import { resteAMurir, attenteSemis, peutSemer, recolteDe } from './champs';
 import type { IdCulture, Parcelle, Personne } from './contrat';
 import { CUISINE_VIDE } from './cuisine-etat';
 import { ASSEZ_DE_LA_MEME, type Difficulte, METIER_CULTURE, NOMS_SAISONS, ORDRE_CULTURES, TOUTES_CULTURES, VIVRES_ASSURES } from './donnees/cultures';
@@ -14,6 +14,7 @@ import { provisions } from './provisions';
 import { rationsDe } from './stocks';
 import type { ResultatTache } from './taches';
 import { commander } from './taches';
+import { estVivace } from './vigne';
 
 /** Choisir ce que l'on sème. Seul, on est toujours mené vers le plus facile et le plus sûr. */
 
@@ -115,6 +116,7 @@ export function perteDe(m: Monde, parcelleId: string): PerteChange | null {
   const nom = majuscule(mots.ton);
   if (p.phase === 'mure') return { question: false, recolte: donne, perdu: [], phrase: `${nom} se ${mots.pasMur.startsWith('ils') || mots.pasMur.startsWith('elles') ? 'récoltent' : 'récolte'} d’abord : rien n’est perdu.` };
   if (p.phase !== 'pousse') return { question: false, recolte: [], perdu: [], phrase: 'Rien ne pousse encore ici : rien n’est perdu.' };
+  if (estVivace(p.culture)) return { question: true, recolte: [], perdu: donne, phrase: `Arracher ${mots.ton} : les ceps seraient perdus, et une autre ne donnerait qu’à son deuxième automne.` };
   const principal = donne.find(([r]) => r !== 'graines_plants' && r !== 'paille') ?? donne[0]!;
   return { question: true, recolte: [], perdu: donne, phrase: `${nom} ${mots.pasMur.split(' ').slice(1).join(' ').replace('seront', 'sont').replace('sera', 'est').replace('ne est', 'n’est')} : tu perdrais environ ${quantiteEnClair(principal[0], Math.max(1, Math.round(principal[1])))}, et le travail déjà fait.` };
 }
@@ -155,7 +157,7 @@ export function listerCultures(m: Monde): VueCulture[] {
     const f = TOUTES_CULTURES[id];
     const refus = fauteCulture(m, id);
     return {
-      id, nom: f.nom, difficulte: f.difficulte, phrase: f.phrase, conseillee: id === culture, ...(id === m.sim.cuisine?.derniere && { derniere: true as const }), quand: `Semis ${enSaisons(f.semis)}, mûr en ${f.jours} jours`, semis: f.semis, jours: f.jours,
+      id, nom: f.nom, difficulte: f.difficulte, phrase: f.phrase, conseillee: id === culture, ...(id === m.sim.cuisine?.derniere && { derniere: true as const }), quand: f.vivace ? `Se plante ${enSaisons(f.semis)}, donne chaque automne dès la deuxième année` : `Semis ${enSaisons(f.semis)}, mûr en ${f.jours} jours`, semis: f.semis, jours: f.vivace ? Math.ceil(resteAMurir({ culture: id, croissance: 0, jeune: true }, m.jour)) : f.jours,
       donne: Object.entries(f.recolte) as [IdRessource, number][], nourrit: Math.round(rationsDe(f.recolte, true) * 100) / 10, surface: m.sim.parcelles.filter((p) => p.culture === id).reduce((s, p) => s + p.surface, 0),
       maintenant: !refus && peutSemer(id, m.jour), attente: attenteSemis(id, m.jour),
       ...(m.sim.cuisine && ((seul && f.difficulte !== 'facile') || refus) && { plusTard: refus ?? f.phrase }), ...(refus && { refus }),

@@ -28,6 +28,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { avancerPromenade, repartir, sansEntame } from './promenade';
 import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, passeSonTour, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
 import { finirDevant } from './avis';
+import { ardeurAuVin, vinATable } from './vin';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
 import { herbesPendues } from './rangement';
@@ -708,7 +709,8 @@ function avaler(m: Monde, p: Personne, plat: Contenu, cuit: boolean): Personne {
     ...p, porte, chemin: [], regime, moral: borner(p.moral + (gout - p.moral) * MORAL.pas + verre), besoins: { ...p.besoins, faim: borner(p.besoins.faim - rations * FAIM_PAR_RATION) },
     activite: { ...a, etape: 'faire', ...(cuit && { cuit: true as const }), reste: DUREE_REPAS + (cuit ? CUISINE.duree : 0) },
   };
-  const nourri = m.sim.soif ? boireATable(m, mangeur, verre > 0) : mangeur;
+  const servi = verre > 0 ? mangeur : vinATable(m, mangeur);
+  const nourri = m.sim.soif ? boireATable(m, servi, verre > 0) : servi;
   return passerATable(m, m.sim.cuisine ? apresRepas(m, nourri, mange, cuit, a.vers) : nourri);
 }
 
@@ -865,7 +867,7 @@ function travailler(m: Monde, p: Personne): Personne {
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const [planches, sciees] = [lireSciage(t.cle), quantite(m.sim.bilan.fabrique, 'planches')];
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
-  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (m.sim.meteo ? ouvrageDehors(m, r.p) : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (m.sim.meteo ? ouvrageDehors(m, r.p) : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1) * ardeurAuVin(m.sim, p.id), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
   // Ce que l'araire a ouvert compte pour la récolte.
   const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
   if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });

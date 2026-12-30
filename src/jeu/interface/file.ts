@@ -47,13 +47,13 @@ export interface FileJoueur {
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
-  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
+  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', vendanger: 'legumes', tailler_vigne: 'couper', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', ouvrager: 'marteau', recolter_ruche: 'agir', trier: 'marteau',
   chasser: 'arc', equiper: 'marteau', dresser: 'sabot', garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', pailler: 'foin', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
 const ICONE_OUVRAGE: Readonly<Record<ActionOuvrage, NomIcone>> = { batir: 'construire', fabriquer: 'construire', tailler: 'construire', peindre: 'construire', monter: 'construire', amenager: 'construire', planter: 'jardin', creuser: 'pioche', poser: 'meubler', ameliorer: 'marteau', accueillir: 'agir' };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
-const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
+const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', tailler_vigne: 'Tailler', vendanger: 'Vendanger', apporter_graines: 'Semer' };
 const nomDuChamp = (etat: EtatJeu, c: ReturnType<typeof champs>[number]): string => (culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes');
 /** Les travaux du premier lot du chapitre 4 : la soif, les étages de la mine, les meules et les fours. */
 function travailDuLot(etat: EtatJeu, cle: string): { icone: NomIcone; nom: string; donne?: IdRessource; ou?: Vec } {

@@ -124,11 +124,11 @@ export function creerCrouteDeSel(graine: number, rayon: number): ObjetScene[] {
 // ───────────── Petits tas à terre ─────────────
 
 /** Allures d'un tas que `creerTas` ne connaît pas. `divers` : tout le reste. */
-export const SORTES_TAS = ['fruits', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'mineraux', 'divers'] as const;
+export const SORTES_TAS = ['fruits', 'raisins', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'mineraux', 'divers'] as const;
 export type SorteTas = (typeof SORTES_TAS)[number];
 
 const SORTE_DE: Partial<Record<IdRessource | CultureDessinee, SorteTas>> = {
-  fruits: 'fruits', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', seigle: 'gerbes', orge: 'gerbes', avoine: 'gerbes', raves: 'raves', choux: 'choux', pois: 'pois', oignons: 'oignons', herbes: 'herbes', lin: 'lin', paille: 'paille', fourrage: 'foin',
+  fruits: 'fruits', raisin: 'raisins', vigne: 'raisins', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', seigle: 'gerbes', orge: 'gerbes', avoine: 'gerbes', raves: 'raves', choux: 'choux', pois: 'pois', oignons: 'oignons', herbes: 'herbes', lin: 'lin', paille: 'paille', fourrage: 'foin',
   riz: 'sacs', farine: 'sacs', sel: 'sacs', graines_plants: 'sacs', pain: 'sacs', fromage: 'sacs', viande: 'viandes', poisson: 'poissons', poisson_fume: 'poissons', plumes: 'sacs', oeufs: 'sacs', chaux: 'sacs', laine: 'sacs', fil: 'sacs',
 };
 /** Ressources qui s'empilent comme un matériau déjà dessiné. */
@@ -219,6 +219,29 @@ const baies = (r: number) => (ctx: Ctx, g: number): void => panier(ctx, r, g, ()
   });
   ctx.fillStyle = alpha('#ffffff', 0.75);
   ctx.fill();
+});
+/** Grappes serrées dans un panier, une feuille ou deux restées dessus. */
+const grappes = (r: number) => (ctx: Ctx, g: number): void => panier(ctx, r, g, () => {
+  for (const [k, c] of [[0, '#2b1836'], [1, '#6a3f8c'], [2, '#8a5aa8']] as const) {
+    ctx.beginPath();
+    spirale(52, r * 0.82, g, (x, y, i) => {
+      if (k === 2 && i % 4) return;
+      const q = r * (k ? 0.1 : 0.13);
+      ctx.moveTo(x + q, y);
+      ctx.arc(x, y, q, 0, 7);
+    });
+    ctx.fillStyle = c;
+    ctx.fill();
+  }
+  ctx.beginPath();
+  spirale(52, r * 0.82, g, (x, y) => { ctx.moveTo(x - r * 0.01, y - r * 0.04); ctx.arc(x - r * 0.035, y - r * 0.04, r * 0.024, 0, 7); });
+  ctx.fillStyle = alpha('#f3e2ff', 0.8);
+  ctx.fill();
+  const a = hacher(g, 9) * 6.283;
+  const [u, w] = [Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34];
+  const f = v([-0.3, 0], [-0.12, -0.24], [0.04, -0.16], [0.24, -0.22], [0.2, -0.02], [0.34, 0.12], [0.08, 0.14], [-0.04, 0.28], [-0.14, 0.12]).map((q) => ({ x: u + q.x * r, y: w + q.y * r }));
+  remplir(ctx, f, '#7ba03a');
+  contourEncre(ctx, f, { ep: 0.014, graine: g });
 });
 /** Ballot de toile ficelé en croix. */
 function ballot(ctx: Ctx, r: number, g: number): void {
@@ -357,6 +380,7 @@ const enGerbes = (ressource: string): Charge => ({ range: { long: [0.8, 0.33] },
 /** Caisse, ballot, jarre, caisse, sac. */
 const DIVERS = [[0.235, 0.19], [0.235, 0.17], [0.185, 0.185], [0.235, 0.19], [0.22, 0.21]] as const;
 const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> = {
+  raisins: () => ({ demi: PANIER, range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner(ctx, g) { grappes(0.245)(ctx, g); } }),
   fruits: (_, graine) => ({ demi: PANIER, range: { rond: 0.53 }, pied: [0.24, 0.22], haut: 0.24, tour: 0, dessiner(ctx, g, i) {
     ((i + Math.floor(hacher(graine, 31) * 2)) % 2 ? baies(0.245) : pommes(0.245))(ctx, g);
     // Une ou deux tombées à côté.

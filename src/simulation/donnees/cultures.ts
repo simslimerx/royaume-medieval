@@ -22,6 +22,10 @@ export interface FicheCultureComplete extends FicheCulture {
   oiseaux: number;
   /** Combien une période sèche la fait souffrir, 1 : l'ordinaire. */
   soif: number;
+  /** Plantée une fois, elle reste en place des années (`VIGNE`) : le gel ne la tue pas, elle s'endort l'hiver et repart au printemps. */
+  vivace?: true;
+  /** Mauvaises herbes, 1 : comme partout. */
+  herbes?: number;
   /** Laisse une bonne terre à la culture suivante. */
   engraisse?: true;
 }
@@ -89,11 +93,24 @@ export const TOUTES_CULTURES: Readonly<Record<IdCulture, FicheCultureComplete>> 
     heures: { becher: 0.2, semer: 0.08, desherber: 0.1, recolter: 0.4 }, recolte: { tissu: 0.06, graines_plants: 0.08 }, sols: { plaine: 1, coteau: 0.6, humide: 1, foret: 0.4, rive: 0.6, ...JAMAIS },
     difficulte: 'demande_un_metier', oiseaux: 0.4, soif: 1.5, mots: mots('lin', 'm'), phrase: 'Il ne se mange pas : il donne du tissu, et il faut un tisserand pour le travailler.',
   },
+  vigne: {
+    // Vingt-cinq jours de printemps et d'été : mûre aux premiers jours de l'automne.
+    nom: 'Vigne', semis: ['printemps', 'ete'], jours: 25, vitesse: { printemps: 1, ete: 1, automne: 0.8, hiver: 0 }, graines: 0.15, vivace: true, herbes: 0.35,
+    heures: { becher: 0.25, semer: 0.25, desherber: 0.08, recolter: 0.2, tailler: 0.12 }, recolte: { raisin: 0.4 }, sols: { plaine: 0.8, coteau: 1.2, humide: 0.4, foret: 0.6, rive: 0.6, ...JAMAIS },
+    difficulte: 'demande_du_monde', gel: 0.5, oiseaux: 1, soif: 0.4, mots: mots('vigne', 'f'), phrase: 'On la plante pour des années : rien la première, puis du raisin chaque automne. On la taille l’hiver. Elle aime les coteaux.',
+  },
 };
 /** Dans l'ordre où les montrer : du plus simple au plus savant. */
-export const ORDRE_CULTURES: readonly IdCulture[] = ['raves', 'pois', 'choux', 'legumes', 'oignons', 'herbes', 'seigle', 'ble', 'avoine', 'orge', 'lin'];
-/** Notés pour plus tard : ils ne se sèment pas, ils se plantent pour des années. */
-export const CULTURES_PLUS_TARD = ['Verger', 'Vigne'] as const;
+export const ORDRE_CULTURES: readonly IdCulture[] = ['raves', 'pois', 'choux', 'legumes', 'oignons', 'herbes', 'seigle', 'ble', 'avoine', 'orge', 'lin', 'vigne'];
+/** Noté pour plus tard : il ne se sème pas, il se plante pour des années. */
+export const CULTURES_PLUS_TARD = ['Verger'] as const;
+/** La vie d'une vigne (`vigne.ts`). Une campagne va du premier jour de l'hiver au dernier de l'automne. */
+export const VIGNE = {
+  /** On peut encore tailler les premiers jours du printemps. */
+  tailleAuPrintemps: 4,
+  /** Pas taillée, elle ne donne que cette part. Elle n'en meurt jamais. */
+  sansTaille: 0.6,
+};
 /** Les métiers sans lesquels une culture ne sert à rien. */
 /** Bottes de lin à filer moissonnées à la place d'un coupon, quand on a un métier à tisser : un tiers de toile en plus, une fois tissées par un tisserand. */
 export const LIN_A_FILER = 4 / 3;

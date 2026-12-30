@@ -161,6 +161,42 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(bilan(e, 'recolte', 'ble') + bilan(e, 'recolte', 'legumes')).toBeGreaterThan(0);
   });
 
+  it.each([1, 2, 3, 4])('le vin : la vendange, le pressoir, le tonneau, la table et la fête (graine %i)', (graine) => {
+    const a = creerAlea(800 + graine);
+    // Aux premiers jours de l'automne, la vigne mûre ; du raisin et un vieux fond de vin sont déjà là, tombés des bras.
+    let e = donner(base(48 + 25), 'outils', 6, p(30, 36));
+    e = ok(M.poserExterieur(e, { type: 'pressoir', point: p(40, 14) })).etat;
+    const pressoir = e.exterieurs.at(-1)!.id;
+    e = ok(M.poserMeuble(e, { type: 'tonneau', point: p(5.2, 7.7), angle: 0 })).etat;
+    const tonneau = e.meubles.at(-1)!.id;
+    e = batiTout(e);
+    (graine % 2 ? (['vigneron', 'transporteur'] as const) : (['paysan', 'transporteur'] as const)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = ok(S.creerChamp(loger(e), rect(20, 22, 10, 8), 'vigne')).etat;
+    e = avecSim(e, { parcelles: e.simulation!.parcelles.map((x) => (x.culture === 'vigne' ? { ...x, phase: 'mure' as const, croissance: 1, soin: 1, sol: 1, taillee: 1 } : x)) });
+    e = epandre(epandre(e, 'raisin', 20, p(36, 18), 8), 'pain', 40, p(16, 16), 24);
+    e = garnir(e, tonneau, 'vin', 2);
+    e = avecSim(e, { vin: { depuis: 0, millesimes: [{ an: 0, quantite: 2, age: 3 }], verres: {} } });
+    let fetes = 0;
+    e = jouer(e, a, 'vin', graine, 14, (x, h) => {
+      const enCours = x.simulation!.fours?.fournees[0];
+      switch (h.entier(0, 5)) {
+        case 0: case 1: return enCours ? x : tenter(x, S.lancerFournee(x, { objetId: pressoir, recette: 'vin' }));
+        case 2: return enCours && h.chance(0.3) ? tenter(x, S.annulerFournee(x, enCours.id)) : x;
+        case 3: { const r = S.lancerFete(avecSim(x, { richesse: { ...x.simulation!.richesse!, fetes: [x.simulation!.richesse!.niveau] } })); if (r.ok) fetes++; return tenter(x, r); }
+        default: return ordre(x, h);
+      }
+    });
+    expect(bilan(e, 'recolte', 'raisin')).toBeGreaterThan(20);
+    expect(bilan(e, 'utilise', 'raisin')).toBeGreaterThan(0);
+    expect(bilan(e, 'fabrique', 'vin')).toBeGreaterThan(0);
+    expect(bilan(e, 'mange', 'vin')).toBeGreaterThan(0);
+    expect(fetes).toBeGreaterThan(0);
+    // Les millésimes disent exactement ce qu'il y a dans les réserves et dans les bras.
+    e = S.avancer(e, 1);
+    const la = S.lireVin(e)!;
+    expect(la.millesimes.reduce((n, x) => n + x.quantite, 0)).toBeCloseTo(la.quantite, 5);
+  });
+
   it.each([1, 2])('la chasse, à plusieurs (graine %i)', (graine) => {
     const a = creerAlea(300 + graine);
     let { e } = paysDeChasse({ gens: 2 });

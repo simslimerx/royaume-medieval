@@ -181,6 +181,8 @@ export const FAMILLES: Readonly<Record<string, Famille>> = {
   'e|four_banal|1': {places: [[-1.87, -2.22, 1.97, 1.97]], habitudes: [[0, 1, 1]]},
   'e|four_potier|0': {places: [[-2.39, -1.64, 2.44, 1.54]], habitudes: [[0, 1, 1]]},
   'e|four_potier|1': {places: [[-2.44, -1.64, 2.39, 1.54]], habitudes: [[0, 1, 1]]},
+  'e|pressoir|0': {places: [[-2, -1.4, 2.09, 1.39]], habitudes: [[0, 1, 1]]},
+  'e|pressoir|1': {places: [[-2.1, -1.4, 2.29, 1.39]], habitudes: [[0, 1, 1]]},
   'e|banc_polisseur|0': {places: [[-1.39, -0.78, 1.45, 0.8]], habitudes: [[0, 1, 1]]},
   'e|banc_polisseur|1': {places: [[-1.44, -0.78, 1.39, 0.8]], habitudes: [[0, 1, 1]]},
   'e|moulin_eau|0': {places: [[-3.18, -2.58, 1.98, 2.83], [0.85, -1.79, 3.1, 1.8]], habitudes: [[0, 1, 1], [0, 1, 1]]},

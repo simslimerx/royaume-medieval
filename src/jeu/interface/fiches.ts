@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, direLeVin, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
 } from './lectures';
@@ -285,10 +285,15 @@ const NOMS_CULTURE = { ble: ['blé', 'du blé'], legumes: ['légumes', 'des lég
 const TRAVAIL_CHAMP: Readonly<Record<string, [string, string]>> = {
   becher: ['Bêcher', 'Retourner la terre avant de semer.'], semer: ['Semer', 'Mettre les graines en terre.'], desherber: ['Désherber', 'Les mauvaises herbes prennent la place.'],
   recolter: ['Moissonner', 'Rapporter la récolte à la réserve.'], apporter_graines: ['Semer', 'Apporter les graines, puis les semer.'],
+  tailler_vigne: ['Tailler', 'Une vigne taillée l’hiver donne tout son raisin.'], vendanger: ['Vendanger', 'Rapporter le raisin avant le gel.'],
 };
 const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 /** « Mûr dans 6 jours environ ». */
 export function phaseDuChamp(c: Champ): { texte: string; part: number } {
+  if (c.vigne && c.phase === 'mure') return { texte: 'Raisin mûr : à vendanger', part: 1 };
+  if (c.vigne === 'jeune') return { texte: 'Jeune vigne : du raisin après l’hiver', part: 0 };
+  if (c.vigne === 'a_tailler') return { texte: 'À tailler avant le printemps', part: c.travail?.avancement ?? 0 };
+  if (c.vigne === 'repos') return { texte: 'Les ceps se reposent', part: 0 };
   switch (c.phase) {
     case 'friche': return { texte: c.friche?.de === 'gel' ? 'Le gel a tout pris : à bêcher' : c.friche?.de === 'perdue' ? 'La récolte s’est perdue : à bêcher' : 'À bêcher', part: c.travail?.avancement ?? 0 };
     case 'bechee': return { texte: 'À semer', part: c.travail?.avancement ?? 0 };
@@ -340,7 +345,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
     if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
-    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
+    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${c.vigne ? 'Les ceps, plantés pour des années, sont perdus' : PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];
@@ -389,9 +394,10 @@ function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
   const vue = s.objetId === undefined ? null : reserveDe(etat, s.objetId);
   const contenu = (Object.entries(s.contenu) as [IdRessource, number][]).filter(([, q]) => q >= 1).sort((a, b) => b[1] - a[1]);
   const sel = s.objetId === undefined ? null : lireSel(etat, s.objetId);
+  const vin = s.objetId === undefined ? null : direLeVin(etat, s.objetId);
   return {
     titre: nom, ...(s.capacite && { avance: { texte: `${Math.floor(s.occupe)} sur ${s.capacite}`, part: s.occupe / s.capacite } }),
-    infos: [...(vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }]), ...(sel ? [{ texte: sel }] : [])],
+    infos: [...(vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }]), ...(sel ? [{ texte: sel }] : []), ...(vin ? [{ texte: vin }] : [])],
     lignes: [...(s.objetId === undefined ? [] : [...lignesFournee(etat, s.objetId), ...lignesCases(etat, s.objetId, lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...lignesAmelioration(etat, s.objetId)]), ...lignesQuantites(lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...((s.contenu.bois ?? 0) >= 1 ? [ligneScier(s.id)] : []), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
   };
 }

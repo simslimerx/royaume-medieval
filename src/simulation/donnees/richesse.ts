@@ -79,4 +79,4 @@ export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', '
 /** Les vivres qui se gardent. */
 export const SE_GARDENT: ReadonlySet<IdRessource> = new Set<IdRessource>(['ble', 'riz', 'farine', 'fromage', 'miel', 'biere', 'vin', 'poisson_fume']);
 /** Le frais, et ce qui sera bientôt mangé, semé ou brûlé : rien. La viande ou le poisson au sel comptent comme des vivres qui se gardent (`SALE`). */
-export const SANS_VALEUR: ReadonlySet<IdRessource> = new Set<IdRessource>(['pain', 'lait', 'legumes', 'legumes_serre', 'fruits', 'viande', 'poisson', 'paille', 'fourrage', 'graines_plants', 'oeufs']);
+export const SANS_VALEUR: ReadonlySet<IdRessource> = new Set<IdRessource>(['pain', 'lait', 'legumes', 'legumes_serre', 'fruits', 'viande', 'poisson', 'paille', 'fourrage', 'graines_plants', 'oeufs', 'raisin']);
