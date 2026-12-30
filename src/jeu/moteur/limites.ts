@@ -68,6 +68,38 @@ export function zoneDe(cases: readonly Case[]): ZonePrete {
   return z;
 }
 
+const tours = new WeakMap<readonly Case[], { x: number; y: number }[][]>();
+/** Les lignes fermées qui font le tour de ces cases, au coin près : un rectangle en a une, de quatre points. Gardées tant que la liste est la même. */
+export function tourDesCases(cases: readonly Case[]): { x: number; y: number }[][] {
+  let res = tours.get(cases);
+  if (res) return res;
+  const la = new Set(cases.map((c) => `${c.x},${c.y}`));
+  // Chaque côté du vide, dans le sens des aiguilles d'une montre ; rangé par son départ.
+  const cotes = new Map<string, [number, number, number, number][]>();
+  const cote = (x: number, y: number, dx: number, dy: number): void => { const k = `${x},${y}`; cotes.set(k, [...(cotes.get(k) ?? []), [x, y, dx, dy]]); };
+  for (const { x, y } of [...cases].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    if (!la.has(`${x},${y - 1}`)) cote(x, y, 1, 0);
+    if (!la.has(`${x + 1},${y}`)) cote(x + 1, y, 0, 1);
+    if (!la.has(`${x},${y + 1}`)) cote(x + 1, y + 1, -1, 0);
+    if (!la.has(`${x - 1},${y}`)) cote(x, y + 1, 0, -1);
+  }
+  res = [];
+  for (const depart of cotes.values()) while (depart.length) {
+    const l: [number, number, number, number][] = [];
+    for (let c = depart.shift(); c; ) {
+      l.push(c);
+      const suite: [number, number, number, number][] = cotes.get(`${c[0] + c[2]},${c[1] + c[3]}`) ?? [];
+      // Deux cases qui ne se touchent que par un coin : on reste autour de la même.
+      const [, , dx, dy]: readonly number[] = c;
+      const k = suite.findIndex((q) => q[2] === -dy! && q[3] === dx);
+      c = suite.splice(Math.max(0, k), 1)[0];
+    }
+    res.push(l.filter((q, i) => { const avant = l[(i || l.length) - 1]!; return avant[2] !== q[2] || avant[3] !== q[3]; }).map(([x, y]) => ({ x, y })));
+  }
+  tours.set(cases, res);
+  return res;
+}
+
 /** Traits visibles seulement. */
 export function* traitsVus(t: Traits, z: Boite): Iterable<[number, number, number, number]> {
   for (let i = 0; i < t.length; i += 4) {

@@ -651,7 +651,7 @@ export interface Parcelle {
   culture: IdCulture;
   priorite: Priorite;
   exterieurId?: string;
-  /** Cases de 1 m, dans l'ordre où on les travaille. */
+  /** Cases de 1 m, dans l'ordre où on les travaille. D'un seul tenant (`lots.ts`), sauf des miettes. */
   cases: readonly Vec[];
   x: number;
   y: number;
@@ -668,6 +668,8 @@ export interface Parcelle {
   risque?: true;
   /** Cases couvertes par un chemin, un objet ou une maison : elles reviennent si on les dégage. */
   cachees?: readonly Vec[];
+  /** De la terre l'a relié à un voisin de même semence, qui n'en est pas au même point : ils se réuniront dès que ce sera le cas (`lots.ts`). */
+  aReunir?: true;
   /** D'où vient cette friche. Absent : champ neuf. */
   origine?: OrigineFriche;
   /** Heures déjà faites du travail en cours (bêcher, semer, désherber, récolter). */

@@ -25,6 +25,7 @@ import { attendLeBeau, foinAuSoleil, herbeMouillee, partDuFoin, pluieEnVue, rent
 import { faitSec } from './eau';
 import type { Depart, EtatElevage, Enclos, Gardes, Pre, QuoiDeNeuf, Surplus, Troupe } from './elevage-etat';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
+import { chargesDeFumier } from './lots';
 import { entend } from './ordres';
 import { alertesRuches, ouvrerRuche, tenirRuches, travailRuche, travauxRuches } from './ruches';
 import { placePour, poserASol, prendre, stockDe } from './stocks';
@@ -596,7 +597,7 @@ function travailBoucherie(m: Monde, e: Enclos): Travail | null {
   const heures = ELEVAGE[espece].decoupe ?? 0.5;
   return { cle: `${CLE}boucherie/${e.id}`, genre: 'boucherie', priorite: 2, ...pres(m, e), heures, fait: Math.min(heures, e.decoupe ?? 0), ensemble: 1 };
 }
-const charges = (p: Pick<Parcelle, 'surface'>): number => Math.max(1, Math.ceil(p.surface / FUMIER.couvre - PETIT));
+const charges = (p: Pick<Parcelle, 'surface'>): number => chargesDeFumier(p.surface);
 /** Le tas le plus proche où il y a de quoi fumer ce champ. */
 const tasPour = (m: Monde, p: Parcelle): Enclos | undefined => etat(m).enclos.filter((e) => (e.fumier ?? 0) >= charges(p) && Math.hypot(e.x - p.x, e.y - p.y) <= FUMIER.loin).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
 function travailFumier(m: Monde, id: string): Travail | null {

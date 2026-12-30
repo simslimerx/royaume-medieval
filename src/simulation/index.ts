@@ -17,6 +17,7 @@ export { avancer, avancerPartie } from './temps';
 export type { Designation } from './designation';
 export type { Demande, ResultatTache } from './taches';
 export { ID_JOUEUR } from './donnees/depart';
+export { separerChamps } from './lots';
 export { ameliorer, annulerOrdres, annulerTache, changerCulture, commencer, commencerRecolte, creerChamp, depenser, designer, designerZone, donnerConsignes, ordonner, prioriser, reglerAutonomie, reglerImportance, reglerRangementAuto, supprimerChamp } from './taches';
 export type { ARamasser, ActionRecolte, CibleRecolte, CibleSol } from './actions';
 export { soucheSous } from './actions';

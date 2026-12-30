@@ -19,6 +19,7 @@ import { ALTERNANCE, LIN_A_FILER, TOUTES_CULTURES as CULTURES } from './donnees/
 import { depotDeLaMoisson } from './depot';
 import { assoiffer, faitSec, vitesseAssoiffee } from './eau';
 import { entrer } from './garde-manger';
+import { accorderLots } from './lots';
 import { CHAMP, EPOUVANTAIL, OISEAUX, aUnAge } from './donnees/travaux';
 import { FUMIER } from './donnees/elevage';
 import { ARAIRE } from './donnees/attelage';
@@ -111,7 +112,7 @@ function enFriche(m: Monde, { ensuite, araire: _araire, fume, ...p }: Parcelle, 
   return ensuite ? autreCulture(m, vide, ensuite) : vide;
 }
 /** La même terre, pour une autre culture. */
-export const autreCulture = (m: Monde, p: Parcelle, culture: IdCulture): Parcelle => ({ ...p, culture, sol: p.cases.length ? solMoyen(m.etat, culture, p.cases) : p.sol, fait: 0 });
+export const autreCulture = (m: Monde, { aReunir: _aReunir, ...p }: Parcelle, culture: IdCulture): Parcelle => ({ ...p, culture, sol: p.cases.length ? solMoyen(m.etat, culture, p.cases) : p.sol, fait: 0 });
 /** On retourne ce qui poussait, pas encore mûr : tout est perdu. */
 export const retourner = (m: Monde, p: Parcelle, culture: IdCulture): Parcelle => enFriche(m, { ...p, ensuite: culture }, 'perdue');
 
@@ -316,9 +317,9 @@ export function trierChamp(etat: EtatJeu, cases: Iterable<Case>, culture: IdCult
 }
 
 /** Le champ a perdu ou retrouvé des cases : ce qui y était fait compte à proportion, les graines en trop restent à terre. */
-function ajuster(m: Monde, p: Parcelle, cases: readonly Vec[], cachees: readonly Vec[]): void {
+function ajuster(m: Monde, p: Parcelle, cases: readonly Vec[], cachees: readonly Vec[], relie: boolean): void {
   const { cachees: _avant, ...reste } = p;
-  const q: Parcelle = { ...reste, ...milieuDe(cases), cases, surface: cases.length, sol: solMoyen(m.etat, p.culture, cases), fait: (p.fait * cases.length) / p.surface, ...(cachees.length && { cachees }) };
+  const q: Parcelle = { ...reste, ...milieuDe(cases), cases, surface: cases.length, sol: solMoyen(m.etat, p.culture, cases), fait: (p.fait * cases.length) / p.surface, ...(cachees.length && { cachees }), ...(relie && { aReunir: true as const }) };
   const graines = Math.min(p.graines, grainesVoulues(q));
   remplacer(m.sim.parcelles, { ...q, graines });
   poserASol(m, 'graines_plants', p.graines - graines, q.x, q.y);
@@ -348,7 +349,7 @@ export function accorderPlantations(m: Monde): void {
       const cases = p.cases.filter((c) => !perdues.has(c));
       const toutes = [...(p.cachees ?? []).filter((c) => !rendues.includes(c)), ...cachees];
       const visibles = rendues.length ? enRangs([...cases, ...rendues]) : cases;
-      if (visibles.length >= CHAMP.min) [change] = [true, ajuster(m, p, visibles, toutes)];
+      if (visibles.length >= CHAMP.min) [change] = [true, ajuster(m, p, visibles, toutes, rendues.length > 0)];
       else [change] = [true, supprimerParcelle(m, p)];
       continue;
     }
@@ -356,6 +357,8 @@ export function accorderPlantations(m: Monde): void {
     if (e && (e.x !== p.x || e.y !== p.y)) [change] = [true, remplacer(m.sim.parcelles, { ...p, x: e.x, y: e.y })];
     if (!e) [change] = [true, supprimerParcelle(m, p)];
   }
+  // Coupé en deux, c'est deux champs ; relié, un seul.
+  if (accorderLots(m)) change = true;
   const potagers = new Set(m.sim.parcelles.map((p) => p.exterieurId));
   const arbres = new Set(m.sim.fruitiers.map((f) => f.id));
   for (const e of objets.values()) {

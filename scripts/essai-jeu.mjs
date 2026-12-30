@@ -2991,6 +2991,8 @@ async function paysNeuf(vue, prefixe, recit, texte) {
     garnir: () => lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const [s, ...reste] = e.simulation.stocks; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: [{ ...s, contenu: { ...s.contenu, bois: 400, pierre: 200, paille: 400, pain: 200, graines_plants: 40 } }, ...reste] } }); }),
     /** Pose ce qu'on a en main, puis Terminer. */
     async poser(p) { await t.toucher(await m(p.x, p.y)); await t.bouton('Terminer', '.outils'); },
+    /** Une bande de champ, par le milieu des cases : sur leur limite, un arrondi décale le pinceau d'un mètre, et l'herbe laissée entre deux bandes en ferait deux champs. */
+    bande: (de, a, y) => o.peindre({ x: de + 0.5, y: y + 0.5 }, { x: a + 0.5, y: y + 0.5 }),
     /** Peint d'un trait, au doigt ou à la souris. */
     async peindre(a, b) {
       const [p, q] = [await m(a.x, a.y), await m(b.x, b.y)];
@@ -3114,8 +3116,11 @@ async function chantier(vue) {
   await photo('maison-finie');
 
   // Y dormir, la nuit venue.
-  await t.toucher(await m(centre.x, centre.y));
-  verifier(await lire(() => window.jeu.session.toits.size === 1), 'finie, la maison ouvre son toit');
+  const vise = await m(centre.x, centre.y);
+  await t.toucher(vise);
+  // Raté de temps en temps, sans que l'on sache encore pourquoi : dire ce qui a répondu à la place du toit.
+  const reponse = await lire(([c, p]) => { const s = window.jeu.session; const e = s.partie.etat; return JSON.stringify({ toits: s.toits.size, vise: p, milieu: s.camera.versEcran(c), vue: s.camera.vue, outil: s.outil, tiroir: s.tiroir, menu: s.roulette.ouverte, message: s.message?.texte, cible: s.recolte.cible, portes: e.portes, gens: e.simulation.personnes.map((q) => [q.id, q.x, q.y]), centre: c }); }, [centre, vise]);
+  verifier(await lire(() => window.jeu.session.toits.size === 1), `finie, la maison ouvre son toit (${reponse})`);
   await o.passer(24, () => window.jeu.session.partie.etat.horloge.heure > 17 && window.jeu.session.partie.etat.horloge.heure < 19 && window.jeu.session.partie.etat.simulation.personnes[0].besoins.sommeil > 0.3);
   await t.derouler(await m(x1 - 0.9, centre.y - 0.6));
   verifier(/Foyer.*Y mettre du bois/.test(await t.crans()), `le foyer (${await t.crans()})`);
@@ -3161,7 +3166,7 @@ async function champ(vue) {
   const [x0, y0] = [d.x + 6, d.y + 20];
   const centre = { x: x0 + 5, y: y0 + 4 };
   await autour(centre, 9);
-  for (const y of [1, 4, 7]) await o.peindre({ x: x0 + 1, y: y0 + y }, { x: x0 + 9, y: y0 + y });
+  for (const y of [1, 4, 7]) await o.bande(x0 + 1, x0 + 9, y0 + y);
   verifier(/environ \d+ paniers? .* · nourrit \d+\sjours?(\set\sdemi)? · \d+ graines?, tu en as/.test(await o.bandeau()), `ce que le champ donnera (${await o.bandeau()})`);
   await photo('trace');
   await t.bouton('Valider', '.outils');
@@ -3218,7 +3223,7 @@ async function champ(vue) {
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, parcelles: [] } }); window.jeu.session.prendreChamp('ble'); });
   await o.attendre(300);
   await autour(centre, 9);
-  for (const y of [1, 4]) await o.peindre({ x: x0 + 1, y: y0 + y }, { x: x0 + 9, y: y0 + y });
+  for (const y of [1, 4]) await o.bande(x0 + 1, x0 + 9, y0 + y);
   verifier(/Trop tard/.test(await o.bandeau()), `dit dès le tracé (${await o.bandeau()})`);
   await t.bouton('Valider', '.outils');
   await t.bouton('Regarder', '.outils');
@@ -3256,7 +3261,7 @@ async function cultures(vue) {
   const [x0, y0] = [d.x + 6, d.y + 20];
   const centre = { x: x0 + 5, y: y0 + 4 };
   await autour(centre, 9);
-  for (const y of [1, 4, 7]) await o.peindre({ x: x0 + 1, y: y0 + y }, { x: x0 + 9, y: y0 + y });
+  for (const y of [1, 4, 7]) await o.bande(x0 + 1, x0 + 9, y0 + y);
   await photo('trace');
   await t.bouton('Valider', '.outils');
   verifier((await t.etat()).simulation.parcelles[0]?.culture === 'raves', 'un champ de raves');
