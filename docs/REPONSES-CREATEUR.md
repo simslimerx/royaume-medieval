@@ -101,7 +101,7 @@
 100. Le chapitre 4 commence par les trente niveaux et les rangs.
 
 ## Réglages de la fin du chapitre 3
-- La grosse version (tous les morceaux ensemble) part dès que les tests de Fable sont verts ; le vérificateur indépendant passe après.
+- La grosse version (tous les morceaux ensemble) part dès que les tests de l'assistant sont verts ; le vérificateur indépendant passe après.
 - La soif : au chapitre 4.
 - Le petit feu rare qui abîme un toit de chaume : avec l'usure, dans la grosse version.
 - La météo utile (pluie, orage, neige) : tout au chapitre 4.
@@ -183,11 +183,11 @@
 - Un employé peut changer de métier : il repart débutant dans le nouveau.
 - Les ouvriers restent tant qu'ils sont payés, logés et bien traités.
 - Population : ce que le téléphone supporte, à mesurer.
-- Liste des métiers larges : les douze proposés conviennent (cultivateur, éleveur, bûcheron, carrier-mineur, bâtisseur, menuisier, forgeron, tisserand, cuisinier, marchand, chasseur-pêcheur, soigneur), EN GARDANT les 33 métiers existants comme spécialités (paysan, jardinier, vigneron ; éleveur, apiculteur ; bûcheron, vannier ; carrier, mineur ; charpentier, maçon, tailleur de pierre, marbrier ; menuisier, ébéniste, tapissier, doreur ; forgeron, fondeur, orfèvre, verrier, potier ; tisserand, tailleur, brodeur, tanneur ; boulanger, meunier, brasseur, cirier ; copiste ; pêcheur). Métiers proposés par Fable en plus, à valider : cuisinier, chasseur, soigneur (herboriste, sage-femme, barbier), charretier, aubergiste ; boutiquier, colporteur, banquier, ménestrel, maître d'école, curé ; garde, veneur, fauconnier, prévôt, intendant, armurier, héraut.
+- Liste des métiers larges : les douze proposés conviennent (cultivateur, éleveur, bûcheron, carrier-mineur, bâtisseur, menuisier, forgeron, tisserand, cuisinier, marchand, chasseur-pêcheur, soigneur), EN GARDANT les 33 métiers existants comme spécialités (paysan, jardinier, vigneron ; éleveur, apiculteur ; bûcheron, vannier ; carrier, mineur ; charpentier, maçon, tailleur de pierre, marbrier ; menuisier, ébéniste, tapissier, doreur ; forgeron, fondeur, orfèvre, verrier, potier ; tisserand, tailleur, brodeur, tanneur ; boulanger, meunier, brasseur, cirier ; copiste ; pêcheur). Métiers proposés par l'assistant en plus, à valider : cuisinier, chasseur, soigneur (herboriste, sage-femme, barbier), charretier, aubergiste ; boutiquier, colporteur, banquier, ménestrel, maître d'école, curé ; garde, veneur, fauconnier, prévôt, intendant, armurier, héraut.
 - Les 60 tenues déjà dessinées servent de spécialités visibles.
 - Santé : repos, herbes, puis un soigneur.
 - Naissances : annoncées, sans risque.
-- CORRECTION : « laisse tomber les métiers larges ». On garde les 33 métiers précis existants et l'on ajoute ceux qui manquent. Acceptés, chacun à son chapitre : chasseur, soigneur, charretier, aubergiste, banquier, ménestrel, maître d'école, curé, garde, veneur, fauconnier, prévôt, intendant, armurier, héraut. Proposés en plus par Fable et ACCEPTÉS (« chacun à son chapitre ») : cuisinier, couvreur, charbonnier, chaufournier, tuilier-briquetier, terrassier ; maréchal-ferrant, charron, bourrelier-sellier ; boucher, fromager, saunier, tonnelier ; cordonnier, cordier, fileuse ; herboriste, sage-femme, barbier ; boutiquier, colporteur, puisatier, berger.
+- CORRECTION : « laisse tomber les métiers larges ». On garde les 33 métiers précis existants et l'on ajoute ceux qui manquent. Acceptés, chacun à son chapitre : chasseur, soigneur, charretier, aubergiste, banquier, ménestrel, maître d'école, curé, garde, veneur, fauconnier, prévôt, intendant, armurier, héraut. Proposés en plus par l'assistant et ACCEPTÉS (« chacun à son chapitre ») : cuisinier, couvreur, charbonnier, chaufournier, tuilier-briquetier, terrassier ; maréchal-ferrant, charron, bourrelier-sellier ; boucher, fromager, saunier, tonnelier ; cordonnier, cordier, fileuse ; herboriste, sage-femme, barbier ; boutiquier, colporteur, puisatier, berger.
 - Spécialité : on devient spécialiste par ce qu'on fait le plus.
 - Le personnage du joueur prend le TABLIER du métier qu'il exerce.
 
@@ -240,10 +240,10 @@
 ## Plusieurs niveaux sous la montagne (26 décembre)
 - Trois façons montrées en maquette (docs/maquettes/niveaux/) : A un sélecteur d'étage, B des galeries en pente, C une coupe de côté.
 - Choix du créateur : la A, le SÉLECTEUR D'ÉTAGE (flèches haut et bas, étages 0, −1, −2, −3 ; l'étage du dessus en très pâle ; des échelles relient les niveaux ; le non-creusé reste noir). « Tu pourras immédiatement le déplacer dans le chapitre 4, en priorité. »
-- Proposé par Fable, non tranché : ouvrir la coupe de côté (C) en touchant le numéro de l'étage.
+- Proposé par l'assistant, non tranché : ouvrir la coupe de côté (C) en touchant le numéro de l'étage.
 - Début du chapitre 4 : faire d'un coup 1 (niveaux et rangs), 2 (étages sous la montagne) et 3 (soif et nouveaux métiers), vérifier les bugs, pousser, puis attendre ses ordres.
 - Prix chez le marchand validés : âne 180 pièces, charrette 160 pièces (cheval 600).
-- Premier lot du chapitre 4, complété : « mets le 5 et le 11 aussi avec le 1, 2 et 3 » — niveaux et rangs, étages sous la montagne, soif et nouveaux métiers, impôts avec estime et réputation, lieux communs. Les autres parties (4 familles, 6 mariage et succession, 7 chasse, 8 élevage, 9 argent et prêts, 10 météo) attendent ses ordres. Note de Fable : les impôts et les lieux communs reposent sur les familles ; un morceau minimal des familles devra venir avec, à lui dire au moment de le faire.
+- Premier lot du chapitre 4, complété : « mets le 5 et le 11 aussi avec le 1, 2 et 3 » — niveaux et rangs, étages sous la montagne, soif et nouveaux métiers, impôts avec estime et réputation, lieux communs. Les autres parties (4 familles, 6 mariage et succession, 7 chasse, 8 élevage, 9 argent et prêts, 10 météo) attendent ses ordres. Note de l'assistant : les impôts et les lieux communs reposent sur les familles ; un morceau minimal des familles devra venir avec, à lui dire au moment de le faire.
 - Le chapitre 4 commence DÈS QUE la grosse version du chapitre 3 est en ligne (sans attendre son essai ni son approbation du chapitre 3).
 
 ## Premier lot du chapitre 4 : précisions (26 décembre)
@@ -263,7 +263,7 @@
 - Sentiers tracés par le passage : PREMIER LOT DU CHAPITRE 4. À force de passer, l'herbe se foule (couchée, clairsemée, puis terre battue) ; un sentier délaissé se referme en une saison ou deux ; on y marche un peu plus vite que dans l'herbe, moins bien que sur gravier ou pavés ; on peut toujours peindre un vrai chemin par-dessus. Réutiliser les sentiers dans la neige du chapitre 2. La boue par temps de pluie viendra avec la météo.
 - Retour sur téléphone (v3.040, 60 i/s) : quand quelqu'un travaille sur le toit, on ne voit pas qu'il est en hauteur. Décision : LES DEUX — le toit en cours dessiné en transparence, et le personnage un peu pâle. L'échelle doit avoir son ombre au sol.
 - Transparence du toit en cours (62 %) et du personnage sur le toit (75 %) : validée.
-- Étages de la mine : « le mode qui est aussi compatible avec les étages » des maisons — donc le sélecteur d'étage A, le même pour la mine et pour les maisons. Compris par Fable : pas de coupe de côté pour l'instant (elle ne viendrait que si elle sert aussi aux maisons).
+- Étages de la mine : « le mode qui est aussi compatible avec les étages » des maisons — donc le sélecteur d'étage A, le même pour la mine et pour les maisons. Compris par l'assistant : pas de coupe de côté pour l'instant (elle ne viendrait que si elle sert aussi aux maisons).
 - Sentiers dans l'herbe : seulement les gens (ni bêtes ni charrettes).
 - Charbon pour les fours (question reposée à sa demande) : DU BOIS ET DE LA MINE. Le charbon de bois se fait en meule dehors (bois empilé, couvert de terre, deux jours à l'étouffée) ; le charbon de la mine sert aussi et chauffe mieux. Le charbonnier fait le charbon de bois.
 - Filons de la mine : ÉPUISABLES mais plus généreux, et BEAUCOUP plus généreux en bas. Un coup de pioche donne toujours 1 ; c'est le filon qui dure plus longtemps.
@@ -324,7 +324,7 @@
 - Héritier : IL APPREND VITE (son métier à lui, et deux fois plus vite ce que le parent maîtrisait).
 - Mariage : AU CHOIX, tout adulte libre ; deux hommes ou deux femmes adoptent.
 - Souvenir des anciens : UNE PIERRE à poser, qui ouvre leur page du livre.
-- Non demandé, choix par défaut de Fable (à changer s'il le veut) : la zone de marché attend le chapitre 6 ; la meute, le faucon et la chasse à courre attendent le chapitre 7.
+- Non demandé, choix par défaut de l'assistant (à changer s'il le veut) : la zone de marché attend le chapitre 6 ; la meute, le faucon et la chasse à courre attendent le chapitre 7.
 - FEU VERT (28 décembre) : « Oui vas-y » pour l'élevage, puis « maintenant utiliser tes réponses recommandées et continuer de tout construire pour le chapitre 5 » : tout le chapitre 5 se construit à la suite ; pour chaque point encore ouvert, la réponse recommandée dans la conception s'applique, et elle est notée ici.
 
 ### Élevage, premier lot (poules, oies, foin) : choix faits en construisant
