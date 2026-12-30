@@ -134,7 +134,7 @@ const memesIds = (a: readonly { id: string }[] | undefined, b: readonly { id: st
  */
 export function suivreNumeros(avant: EtatJeu, apres: EtatJeu): EtatJeu {
   const [s, t] = [avant.simulation, apres.simulation];
-  if (!t || avant === apres || (avant.maisons === apres.maisons && avant.exterieurs === apres.exterieurs && memesIds(s?.parcelles, t.parcelles) && memesIds(s?.elevage?.enclos, t.elevage?.enclos) && s?.familles?.village?.zones === t.familles?.village?.zones)) return apres;
+  if (!t || avant === apres || (avant.maisons === apres.maisons && avant.exterieurs === apres.exterieurs && memesIds(s?.parcelles, t.parcelles) && memesIds(s?.elevage?.enclos, t.elevage?.enclos) && s?.familles?.village?.zones === t.familles?.village?.zones && s?.lieux?.pancartes === t.lieux?.pancartes)) return apres;
   const [vus, lieux] = [numerosDe(avant), lieuxDe(apres)];
   const neufs = compter([...lieux.values()], t.lieux, nomsEcrits(apres));
   // Un numéro sauté s'écrit : le nom qui l'a fait sauter peut s'en aller, lui reste.
@@ -150,7 +150,7 @@ export function suivreNumeros(avant: EtatJeu, apres: EtatJeu): EtatJeu {
   const derniers = { ...t.lieux?.derniers };
   for (const l of lieuxDe(avant).values()) if (change.has(l.sorte) && vus.montres.has(l.sorte)) numeros[cleNumero(l)] = vus.de.get(l.cle)!;
   for (const l of lieux.values()) if (neufs.sautes.has(l.sorte) && change.has(l.sorte)) numeros[cleNumero(l)] ??= neufs.de.get(l.cle)!;
-  for (const x of change) derniers[x] = Math.max(derniers[x] ?? 0, vus.montres.has(x) ? vus.derniers.get(x)! : 0, neufs.sautes.has(x) ? neufs.derniers.get(x)! : 0);
+  for (const x of change) derniers[x] = Math.max(derniers[x] ?? 0, vus.montres.has(x) ? vus.derniers.get(x)! : 0, ...[...lieux.values()].map((l) => (l.sorte === x ? numeros[cleNumero(l)] ?? 0 : 0)));
   return { ...apres, simulation: { ...t, lieux: { ...t.lieux, numeros, derniers } } };
 }
 
@@ -325,7 +325,7 @@ const pareils = (a: string, b: string): boolean => a.toLocaleLowerCase('fr') ===
 export function essayerNom(etat: EtatJeu, cle: string, texte: string): { nom: string; pris?: string } {
   const net = nettoyerTexte(texte, LETTRES.lieu);
   if (!net) return { nom: '' };
-  const autres = [...lieuxDe(etat).keys()].filter((c) => c !== cle).map((c) => [c, nomDuLieu(etat, c)] as const);
+  const autres = [...lieuxDe(etat).keys()].filter((c) => c !== cle).flatMap((c) => [[c, nomDuLieu(etat, c)], [c, sorteDuLieu(etat, c)]] as const);
   const chez = autres.find(([, n]) => pareils(n, net))?.[0];
   if (chez === undefined) return { nom: net };
   let k = 2;

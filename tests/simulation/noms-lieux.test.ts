@@ -177,12 +177,21 @@ describe('nommer (décisions 3, 8, 9, 14)', () => {
   it('un numéro déjà pris comme nom se saute, et ne revient pas quand ce nom s’en va', () => {
     const e = nommer(L.e, 'halle1', 'Halle 3');
     const q = new Partie(e);
-    q.valider(ok(M.dupliquerMaison(e, id(L.halle2), { x: 0, y: -12 })).etat);
+    q.valider(ok(M.dupliquerMaison(e, id(L.halle2), { x: -14, y: 0 })).etat);
     const trois = S.cleMaison(q.etat.maisons.at(-1)!.id);
     expect([L.halle1, L.halle2, trois].map((c) => nom(q.etat, c))).toEqual(['Halle 3', 'Halle 2', 'Halle 4']);
     q.vivre(ok(S.nommerLieu(q.etat, L.halle1, '')).etat);
     expect([L.halle1, L.halle2, trois].map((c) => nom(q.etat, c))).toEqual(['Halle 1', 'Halle 2', 'Halle 4']);
     expect(nom(relu(q.etat), trois)).toBe('Halle 4');
+  });
+  it('un nom ne change jamais le numéro d’un autre lieu', () => {
+    const e = nommer(L.e, 'halle1', 'Le Vieux Bois');
+    expect(S.essayerNom(e, L.halle2, 'Halle 1')).toEqual({ nom: 'Halle 1 2', pris: 'Halle 1' });
+    const deux = ok(S.creerChamp(L.e, carre(p(4, 27), 6, 4), 'legumes'));
+    const [a, b] = [L.champ, `champ/${deux.parcelleId}`];
+    const avant = [S.sorteDuLieu(deux.etat, a), S.sorteDuLieu(deux.etat, b)];
+    const f = nommer(deux.etat, 'halle1', 'Champ 2');
+    expect([S.sorteDuLieu(f, a), S.sorteDuLieu(f, b)]).toEqual(avant);
   });
   it('vide : le nom s’en va, la pancarte reste', () => {
     const e = nommer(L.e, 'halle1', 'La Grande Halle');
