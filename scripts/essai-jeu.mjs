@@ -3261,6 +3261,16 @@ async function chantier(vue) {
     verifier((await reserve()) === avantTemps && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isVisible(), 'un jour plus tard, rien n’est commandé');
     await t.main.clic('.outils .revenir');
     verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length && (await reserve()) === avantTemps, 'effacé, il n’en reste rien');
+    // Refaire le rend tel qu'il était : à bâtir, et toujours rien de commandé.
+    await t.bouton('Refaire', '.haut');
+    await o.attendre(300);
+    verifier((await t.etat()).maisons.length === 1 && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isEnabled(), 'Refaire rend un tracé à bâtir');
+    await photo('trace-refait');
+    await lire(() => window.jeu.session.partie.reglerVitesse(1));
+    await o.passer(48);
+    verifier((await reserve()) === avantTemps, 'deux jours après Refaire, rien n’est commandé');
+    await t.main.clic('.outils .revenir');
+    verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length, 'effacé de nouveau');
     await lire(() => window.jeu.session.partie.reglerVitesse(0));
     await t.main.section('maison');
     await autour(centre, 6);
@@ -4168,7 +4178,26 @@ async function terre(vue) {
   await o.peindre({ x: d.x + 20, y: d.y + 37 }, { x: d.x + 20, y: d.y + 44 });
   await photo('pas-a-toi');
   verifier(await page.locator('.outils button', { hasText: 'Acheter' }).isVisible(), `proposer l’achat (${await o.bandeau()})`);
+  // Acheté : payé une fois, même une journée plus tard ; « Retour » garde la terre ; Annuler et Refaire, dix fois, ne créent ni ne perdent rien.
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 5000, terrainOffert: 0 } }); });
+  const avoir = () => lire(() => { const e = window.jeu.session.partie.etat; const l = e.carte.possede.lignes; let n = 0; for (const x of l) for (let i = 0; i < x.length; i += 2) n += x[i + 1] - x[i]; return [e.simulation.pieces, n]; });
+  const [bourse, sol] = await avoir();
+  await t.bouton('Acheter', '.outils');
+  await o.attendre(300);
+  if (await page.locator('.question-terrain').isVisible()) await t.main.clic('.question-terrain .oui-cran');
+  await o.attendre(300);
+  const paye = await avoir();
+  verifier(paye[0] < bourse && paye[1] > sol, `la terre est payée (${bourse} pièces et ${sol} m², puis ${paye})`);
+  await photo('achete-pour-creuser');
   await t.main.clic('.outils .revenir');
+  await o.passer(0.5);
+  verifier((await avoir()).join() === paye.join(), `« Retour » et une demi-heure de plus n’y changent rien (${await avoir()})`);
+  for (let i = 0; i < 10; i++) {
+    await t.bouton('Annuler', '.haut');
+    verifier((await avoir()).join() === [bourse, sol].join(), `Annuler rend tout, sans plus (${await avoir()})`);
+    await t.bouton('Refaire', '.haut');
+    verifier((await avoir()).join() === paye.join(), `Refaire reprend tout (${await avoir()})`);
+  }
   await t.bouton('Agir', '.outils');
   await autour({ x: x0 + 4, y: y0 }, 7);
   const c = (await t.etat()).simulation.terrassement.projets[0].cases[3];

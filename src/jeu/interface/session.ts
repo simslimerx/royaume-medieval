@@ -283,9 +283,8 @@ export class Session implements EcouteurGestes {
   ouvrirRoyaume: (ecran: EcranRoyaume, sujet?: SujetGens) => void = () => {};
   /** Une réponse donnée hors de la carte, sur un parchemin : la vie des gens, sans pas d'annulation. `dit` : la phrase quand c'est fait. */
   repondre<R extends { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string }>(commande: (etat: EtatJeu) => R, dit = ''): R {
-    const r = commande(this.partie.etat);
+    const r = this.partie.ordonner(commande);
     this.nouvelleAction();
-    if (r.ok) this.partie.vivre(r.etat);
     this.avis(r.ok ? (r.avis ?? dit) : r.raison, r.ok ? 'info' : 'limite', true);
     this.version++;
     return r;
@@ -692,7 +691,10 @@ export class Session implements EcouteurGestes {
   acheterPourCreuser(paye = false): void {
     const cases = this.pinceau.apercu.aAcheter ?? [];
     if (!paye && cases.length && this.demanderAchat(cases, () => this.acheterPourCreuser(true))) return;
-    if (cases.length && this.appliquer(acheterTerrain(this.partie.etat, cases), false)) this.pinceau.suivre(this.partie.etat);
+    if (cases.length && this.appliquer(acheterTerrain(this.partie.etat, cases), false)) {
+      this.construire.garder();
+      this.pinceau.suivre(this.partie.etat);
+    }
   }
   /** Prend la première maison : celle que porte la caravane, ou celle que le jeu conseille. */
   prendreMaison(): void {
@@ -770,6 +772,13 @@ export class Session implements EcouteurGestes {
     if (b) this.camera.montrer(b);
   }
 
+  /** Un ordre, un achat, un réglage pendant qu'un tracé attend « Bâtir » : la simulation le prendrait pour bâti. Vrai si c'est refusé, et c'est dit. */
+  traceDabord(): boolean {
+    if (!this.partie.enTrace) return false;
+    this.avis('Ton tracé attend d’abord : touche Bâtir, ou Effacer le tracé, puis recommence.', 'limite', true);
+    this.vibrer(22);
+    return true;
+  }
   /** Applique le résultat d'une commande de bouton : un pas d'annulation, une phrase si besoin. */
   appliquer(r0: ResultatDetaille & { maisonId?: string }, choisir = true): boolean {
     this.nouvelleAction();
@@ -781,6 +790,8 @@ export class Session implements EcouteurGestes {
       return false;
     }
     if (!this.permis(avant, r.etat)) return false;
+    // Une page ouverte par-dessus un tracé, ou ce qui se paie : ce serait pour de bon, et le tracé ne l'est pas encore.
+    if (((this.tiroir && this.tiroir !== 'construire') || this.partie.engage(avant, r.etat)) && this.traceDabord()) return false;
     this.partie.noterAchat(r.etat);
     this.partie.valider(r.etat);
     // Des murs libres n'ont pas de cible dans le contrat : le modèle rend leur identifiant.
@@ -865,6 +876,7 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
     if (!this.peutRefaire) return;
+    if (this.partie.refaitUnTrace) this.construire.reprendre();
     const avant = this.partie.etat;
     this.partie.refaire();
     if (!this.permis(avant, this.partie.etat)) this.partie.annuler();

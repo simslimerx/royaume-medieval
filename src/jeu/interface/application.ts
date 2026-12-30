@@ -233,9 +233,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       },
       lire: ouvrirLettre,
       agir(commande) {
-        const r = commande(partie.etat);
-        if (r.ok) partie.vivre(r.etat);
-        return r;
+        return partie.ordonner(commande);
       },
       zoner(travaux, depuis, rendre) {
         fermerRoyaume();
@@ -541,6 +539,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   }
   async function nouveauTerrain(): Promise<void> {
     if ((await demander(racine, 'Nouveau terrain ?', 'Le terrain sera vidé. Tes plans gardés restent, et Annuler fera revenir ce terrain tant que la page est ouverte.', [{ texte: 'Garder mon terrain', valeur: '' }, { texte: 'Tout vider', valeur: 'oui', principal: true }])) !== 'oui') return;
+    s.changerOutil('regarder');
     const { terrain, compteur } = s.partie.etat;
     const neuf: EtatJeu = etatInitial(terrain.graine + 1);
     s.partie.valider(compteur === undefined ? neuf : { ...neuf, compteur });

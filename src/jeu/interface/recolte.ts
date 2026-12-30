@@ -576,6 +576,7 @@ export class Recolte {
   }
   /** Applique un ordre : la vie des gens, donc aucun pas d'annulation. */
   appliquer(r: Rendu): boolean {
+    if (this.s.traceDabord()) return false;
     if (!r.ok) {
       this.s.avis(r.raison, 'limite', true);
       return false;

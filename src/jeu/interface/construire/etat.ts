@@ -30,6 +30,8 @@ export interface Liste {
   look?: number | null;
 }
 
+type Reprise = { main: Main } | { quoi: Retouche; cible: Choisie | null };
+
 export class Construire {
   section: IdSection = 'maison';
   /** La liste ouverte à la place des cases. */
@@ -62,6 +64,9 @@ export class Construire {
   private pris: { cle: string; look: number | null } | null = null;
   /** Où en était l'historique quand cet ouvrage a commencé ; null : rien en cours. */
   private debut: { pas: number; etat: EtatJeu } | null = null;
+  /** Avec quoi l'on trace en ce moment ; et avec quoi avait été fait le tracé retiré, pour que Refaire le rende entre les mêmes mains. */
+  private outil: Reprise | null = null;
+  private retire: Reprise | null = null;
 
   constructor(private readonly s: Session) {}
 
@@ -74,7 +79,8 @@ export class Construire {
   }
   /** A-t-on déjà posé, tracé ou peint quelque chose ? */
   get entame(): boolean {
-    return this.s.partie.enTrace || (!!this.debut && this.s.partie.pas > this.debut.pas);
+    const { partie } = this.s;
+    return partie.enBrouillon ? partie.enTrace : !!this.debut && partie.pas > this.debut.pas;
   }
 
   // ───────────── Le tiroir ─────────────
@@ -148,13 +154,41 @@ export class Construire {
 
   /** Un ouvrage commence : on retient où l'on en était. */
   commencer(c: Case | null = null): void {
+    if (this.effacer()) this.direRetire();
     this.debut = { pas: this.s.partie.pas, etat: this.s.partie.etat };
     this.depuis = c;
     this.pris = null;
     // Ce qui se trace, se peint ou se tire n'entre dans la partie qu'avec « Bâtir ». Ce qui se pose, lui, a son propre aperçu.
-    const { main } = this.s;
-    if (!main || enChaine(main) || main.genre === 'materiau') this.s.partie.ouvrirBrouillon();
-    else if (this.s.partie.effacer()) this.direRetire();
+    // Le pinceau du terrain aussi : sa zone n'est rien avant son bouton rouge, et ce qu'il achète est payé tout de suite.
+    const { main, outil } = this.s;
+    if (main ? !enChaine(main) && main.genre !== 'materiau' : outil === 'terrain') return;
+    this.s.partie.ouvrirBrouillon();
+    this.outil = main ? { main } : { quoi: 'agrandir', cible: this.s.selection.cible };
+  }
+  /** Le tracé s'en va ; Refaire saura le rendre. */
+  private effacer(): boolean {
+    const { outil } = this;
+    const retire = this.s.partie.effacer();
+    if (outil && (retire || !this.retire)) this.retire = outil;
+    this.outil = null;
+    return retire;
+  }
+  /** Refaire va rendre un tracé jamais bâti : on reprend ce qui l'avait tracé, et « Bâtir » attend de nouveau. */
+  reprendre(): void {
+    const { s, retire: r } = this;
+    if (s.partie.enBrouillon) return;
+    if (r && 'quoi' in r && r.cible) {
+      if (s.visite || s.outil === 'terrain') s.changerOutil('batir');
+      s.main = null;
+      s.selection.choisir(r.cible);
+      s.selection.revalider(s.partie.etat);
+      if (s.selection.cible) return this.retoucher(r.quoi);
+    }
+    s.placer(r && 'main' in r ? r.main : { genre: 'mur' });
+  }
+  /** Ce qui vient d'être payé reste : « Retour » ne défait que la suite. */
+  garder(): void {
+    if (this.debut) this.debut = { pas: this.s.partie.pas, etat: this.s.partie.etat };
   }
   /** Le tracé s'en va sans que l'on ait touché « Effacer le tracé » : on le dit, et comment le ravoir. */
   direRetire(): void {
@@ -168,7 +202,7 @@ export class Construire {
   }
   /** L'ouvrage est fini, ou l'on part ailleurs : ce qui n'a pas été bâti s'en va. */
   finir(): void {
-    if (this.s.partie.effacer()) this.direRetire();
+    if (this.effacer()) this.direRetire();
     this.debut = null;
     this.depuis = null;
     this.pris = null;
@@ -279,7 +313,9 @@ export class Construire {
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
     s.trace.recommencer(null);
-    if (!s.partie.effacer() && debut) s.partie.revenirA(debut.pas);
+    const { enBrouillon } = s.partie;
+    this.effacer();
+    if (!enBrouillon && debut) s.partie.revenirA(debut.pas);
     this.finir();
     if (cible) {
       s.main = null;
@@ -317,6 +353,7 @@ export class Construire {
     this.commencer();
     this.retouchee = s.selection.cible;
     this.retouche = quoi;
+    this.outil = { quoi, cible: this.retouchee };
     s.tiroir = null;
     if (quoi === 'deplacer') s.maisonEntiere = !!s.selection.cible && 'maisonId' in s.selection.cible && s.selection.cible.genre !== 'ouverture';
     s.version++;
@@ -339,6 +376,7 @@ export class Construire {
     if (!s.appliquer(r, false) || !r.ok || !r.arrivee) return this.finir();
     s.selection.choisir({ genre: 'coin', maisonId: r.maisonId ?? p.maisonId, coinId: r.arrivee.coinId });
     this.retouche = 'plier';
+    this.outil = { quoi: 'plier', cible: origine };
     this.retouchee = origine;
     s.version++;
   }

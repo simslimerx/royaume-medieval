@@ -151,7 +151,7 @@
 .case-m b { max-width: 100%; font-size: 12px; line-height: 1.05; letter-spacing: -0.02em; text-align: center; white-space: nowrap; }
 .modif-k > .question-cran { max-width: 290px; padding: 8px 6px 4px; }
 .modif-k > .question-cran > .sous-cran { display: block; font-size: 12.5px; line-height: 1.25; }
-@media (orientation: landscape) and (max-width: 640px) { .case-k > b { font-size: 10.5px; letter-spacing: -0.05em; } }
+@media (orientation: landscape) and (max-width: 640px) { .case-k > b { margin: 0 -3px; font-size: 10.5px; letter-spacing: -0.05em; } }
 /* Téléphone couché, très bas : cinq cases par rangée, à peine moins hautes. */
 @media (orientation: landscape) and (max-height: 380px) { .case-m { height: 44px; gap: 1px; } .case-m .icone { width: 19px; height: 19px; } .modif-k { padding: 4px; } [data-rang='4'] > .cases-m { grid-template-columns: repeat(5, 62px); } }
 @media (max-width: 345px) { [data-rang='4'] > .cases-m { grid-template-columns: repeat(4, 62px); } }
