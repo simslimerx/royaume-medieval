@@ -55,7 +55,7 @@ function surPosee(s: Session, ecran: Vec): boolean {
   return quoiSous(etat, p, { tolerance: s.camera.metres(cible.genre === 'ouverture' ? 30 : 18), genres: [cible.genre], preferer: cible }).some((c) => memeCible(c, cible));
 }
 
-type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'sol' | 'trace' }>;
+export type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'sol' | 'trace' | 'pont' }>;
 
 /** Ce que l'on dit du moulin à eau pendant qu'on le pose ou qu'on le pousse. */
 export const ROUE = { oui: 'La roue est dans l’eau.', non: 'La roue ne touche pas l’eau : approche le moulin d’une rivière ou d’un canal, il se tournera tout seul.' } as const;
@@ -94,7 +94,7 @@ function meubler(base: EtatJeu, x: Parameters<typeof poserMeuble>[1]): ReturnTyp
   return demeureSous(base, x.point) ? meublerDemeure(base, x) : poserMeuble(base, x);
 }
 
-function poseur(s: Session, m: Posable): Suivi {
+export function poseur(s: Session, m: Posable): Suivi {
   const base = s.partie.etat;
   return new Suivi(s, base, (doigt) => essai(s, base, m, s.camera.versMonde(doigt)), {
     creation: true,
@@ -116,6 +116,8 @@ const surUnMur = (s: Session, p: Vec): boolean => mursSous(s.partie.etat, p, { t
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {
   if (m.genre === 'sol') return gesteSol(s, depart);
   if (enChaine(m)) return s.trace.geste(depart);
+  if (m.genre === 'pont') return s.pont?.geste(depart) ?? null;
+  if (s.placement) return s.placement.geste(depart, s.duTiroirAuDoigt);
   // Ce qu'on vient de poser s'ajuste tout de suite, sans lâcher l'objet.
   if (surPosee(s, depart)) return deplacer(s, s.selection.cible!, depart);
   if (m.genre === 'ouverture') return surUnMur(s, s.camera.versMonde(depart)) ? poseur(s, m) : null;
@@ -133,6 +135,14 @@ export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
   }
   if (enChaine(m)) {
     s.trace.toucher(ecran);
+    return true;
+  }
+  if (m.genre === 'pont') {
+    s.pont?.toucher(p);
+    return true;
+  }
+  if (s.placement) {
+    s.placement.viser(p);
     return true;
   }
   if (estEnSerie(m) && surPosee(s, ecran)) {

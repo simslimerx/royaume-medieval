@@ -1,25 +1,25 @@
-import { CHASSE_BRANCHEE } from './ajouts';
-import { type EntreeCatalogue } from '../../catalogue/index';
+import type { EntreeCatalogue } from '../../catalogue/index';
+import { PLANS } from '../../modele';
 import type { EtatJeu } from '../contrat';
-import { PLANS, type PlanTout } from '../../modele';
-import { type IdCulture, cultures, culturesActives, terrassementActif } from './lectures';
-import { sortesOffertes, versionsOffertes } from './meubler/donnees';
-import { RUBRIQUES, RUBRIQUES_BATIR, RUBRIQUES_JARDIN, type Rubrique, type Sorte, prixNeuf, utiliteBatir } from './meubler/rubriques';
+import { CHASSE_BRANCHEE } from './ajouts';
+import { type Case, sectionsDe } from './construire/sections';
 import type { NomIcone } from './icones';
+import { cultures, culturesActives } from './lectures';
+import { versionsOffertes } from './meubler/donnees';
+import { type Sorte, prixNeuf, utiliteBatir } from './meubler/rubriques';
 import type { Travail } from './outils/pinceau';
 import type { Session } from './session';
-import { offre, planOffert } from './tiroirs/offre';
+import { planOffert } from './tiroirs/offre';
 import { utiliteDe, utiliteDehors } from './utilite';
 
-/** Chercher dans tout ce que propose un mode de Construire, par le nom ou par l'utilité. Sans DOM. */
+/** Chercher dans tout ce que propose Construire, par le nom ou par l'utilité. Sans DOM. */
 
 export type Trouvaille =
-  | { quoi: 'entree'; e: EntreeCatalogue }
-  | { quoi: 'sorte'; sorte: Sorte; /** La version à montrer : on l'a déjà, sans pouvoir en prendre une neuve. */ e?: EntreeCatalogue }
-  | { quoi: 'culture'; id: IdCulture }
-  | { quoi: 'plan'; plan: PlanTout }
-  | { quoi: 'travail'; travail: Travail }
-  /** Un bouton de la barre : « Mur », « Champ ». */
+  /** Un modèle : sa liste s'ouvre sur lui. */
+  | { quoi: 'entree'; e: EntreeCatalogue; case: Case }
+  /** Une case, comme dans le tiroir ; `vise` : la ligne à montrer, si l'on a cherché un plan ou une culture. */
+  | { quoi: 'case'; case: Case; vise?: string; /** Le modèle à dessiner sur la case. */ e?: EntreeCatalogue }
+  /** Ce qui ne se pose pas : une page de Royaume, un petit menu. */
   | { quoi: 'outil'; icone: NomIcone; faire(s: Session): void };
 export interface Trouvable {
   cle: string;
@@ -60,17 +60,17 @@ interface Classe { x: Trouvable; r: number; exact: boolean }
 const ordre = (a: Classe, b: Classe): number => a.r - b.r || a.x.prix - b.x.prix || a.x.niveau - b.x.niveau || a.x.nom.localeCompare(b.x.nom, 'fr');
 /**
  * Une carte et ses versions ne font qu'un résultat : la carte si elle répond aussi bien ; sinon la version écrite en entier, ou la seule qui
- * réponde ; sinon la meilleure, qui ouvre le petit menu où sont les autres.
+ * réponde ; sinon la meilleure, qui ouvre la liste où sont les autres.
  */
 function resumer(l: Classe[]): Classe {
   const [premier] = l;
-  const carte = l.find((c) => c.x.quoi.quoi === 'sorte' && !c.x.quoi.e);
+  const carte = l.find((c) => c.x.quoi.quoi === 'case' && !c.x.quoi.e);
   const exact = l.find((c) => c.exact);
   if (carte && (carte.exact || (!exact && Math.floor(carte.r) <= Math.floor(premier!.r)))) return carte;
   if (exact) return exact;
-  const meilleurs = l.filter((c) => c.x.quoi.quoi !== 'sorte' && Math.floor(c.r) === Math.floor(premier!.r));
+  const meilleurs = l.filter((c) => c.x.quoi.quoi !== 'case' && Math.floor(c.r) === Math.floor(premier!.r));
   const { x } = premier!;
-  return meilleurs.length > 1 && x.sorte && x.quoi.quoi === 'entree' ? { ...premier!, x: { ...x, quoi: { quoi: 'sorte', sorte: x.sorte, e: x.quoi.e } } } : premier!;
+  return meilleurs.length > 1 && x.sorte && x.quoi.quoi === 'entree' ? { ...premier!, x: { ...x, quoi: { quoi: 'case', case: x.quoi.case, e: x.quoi.e } } } : premier!;
 }
 /** Les plus proches d'abord, puis les moins chers ; chaque mot écrit doit se retrouver. */
 export function chercher(liste: readonly Trouvable[], texte: string): Trouvable[] {
@@ -91,24 +91,26 @@ export function chercher(liste: readonly Trouvable[], texte: string): Trouvable[
   return [...parCarte.values()].map(resumer).sort(ordre).map((c) => c.x);
 }
 
-const deEntree = (e: EntreeCatalogue, rubrique: string, utilite: string): Trouvable => ({ cle: `${e.source}/${e.id}`, nom: e.nom, rubrique, utilite, niveau: e.niveau ?? 0, prix: 0, quoi: { quoi: 'entree', e } });
 const deOutil = (cle: string, nom: string, rubrique: string, utilite: string, icone: NomIcone, faire: (s: Session) => void): Trouvable => ({ cle: `outil/${cle}`, nom, rubrique, utilite, niveau: 0, prix: 0, quoi: { quoi: 'outil', icone, faire } });
-/** La sorte ouvre ses versions, comme sa carte ; une version cherchée par son nom se prend tout de suite. */
-const parSortes = (etat: EtatJeu, rubriques: readonly Rubrique[], utilite: (id: string) => string): Trouvable[] => rubriques.flatMap((r) => sortesOffertes(etat, r).flatMap((x): Trouvable[] => {
+const deCase = (c: Case, rubrique: string, utilite: string, plus: Partial<Trouvable> = {}): Trouvable => ({ cle: `case/${c.id}`, nom: c.nom, rubrique, utilite, niveau: -1, prix: 0, quoi: { quoi: 'case', case: c }, ...plus });
+const utiliteDeSorte = (s: Sorte, id: string): string => (s.batir ? utiliteBatir(s.batir, id) : s.dehors ? utiliteDehors(id) : utiliteDe(id));
+/** Une case ouvre ses modèles ; un modèle cherché par son nom ouvre la même liste, sur sa ligne. */
+function parSorte(etat: EtatJeu, c: Case, x: Sorte, rubrique: string): Trouvable[] {
   const versions = versionsOffertes(etat, x);
   const prix = (e: EntreeCatalogue | undefined): number => (e ? prixNeuf(e.id, x.dehors, x.batir) : 0);
+  const seule = versions.length === 1;
   return [
-    ...(versions.length === 1 ? [] : [{ cle: `sorte/${x.id}`, nom: x.nom, rubrique: r.nom, utilite: versions[0] && !x.melange ? utilite(versions[0].id) : '', niveau: -1, prix: prix(versions[0]), sorte: x, quoi: { quoi: 'sorte' as const, sorte: x } }]),
-    ...versions.map((e) => ({ ...deEntree(e, r.nom, utilite(e.id)), prix: prix(e), sorte: x, ...(!offre(etat, e).permis && { quoi: { quoi: 'sorte' as const, sorte: x, e } }) })),
+    ...(seule && versions[0]!.nom === c.nom ? [] : [deCase(c, rubrique, versions[0] && !x.melange ? utiliteDeSorte(x, versions[0].id) : '', { prix: prix(versions[0]), sorte: x })]),
+    ...versions.map((e): Trouvable => ({ cle: `${e.source}/${e.id}`, nom: e.nom, rubrique, utilite: utiliteDeSorte(x, e.id), niveau: e.niveau ?? 0, prix: prix(e), sorte: x, quoi: { quoi: 'entree', e, case: c } })),
   ];
-}));
-const TRAVAUX: readonly [Travail, string, string][] = [
+}
+export const TRAVAUX: readonly [Travail, string, string][] = [
   ['agrandir', 'Agrandir', 'Acheter de la terre à côté de la tienne.'], ['rendre', 'Rendre de la terre', 'Enlever des cases de ton terrain.'], ['debroussailler', 'Défricher', 'Couper les buissons de toute une zone.'],
   ['creuser', 'Creuser', 'Faire un canal, un fossé, une douve, un étang.'], ['remblayer', 'Combler', 'Remettre de la terre dans un canal, un fossé ou au bord de l’eau.'],
   ['pre', 'Pré à foin', 'Garder de l’herbe pour le foin des bêtes : deux coupes par an.'],
   ['galerie', 'Mine', 'Creuser une galerie dans la montagne, pour le fer, le charbon et la pierre.'], ['carriere', 'Carrière', 'Tailler la montagne à ciel ouvert, pour la pierre.'], ['salle', 'Demeure', 'Creuser une maison dans la roche.'],
 ];
-const CHAMP = (rubrique: string): Trouvable => deOutil('champ', 'Champ', rubrique, 'Tracer un champ, et choisir ce que l’on y sème.', 'ble', (x) => x.choisirChamp());
+const DIT = (t: Travail): string => TRAVAUX.find(([id]) => id === t)![2];
 /** Ni l'un ni l'autre ne se pose : un entrepôt est un bâtiment où l'on range, un transporteur est quelqu'un. Mais on les cherche ici. */
 const ENTREPOTS_ICI: readonly Trouvable[] = [
   deOutil('entrepot', 'Entrepôt', 'Royaume', 'Garder une quantité de chaque chose dans une maison, une halle ou un rangement.', 'reserve', (x) => x.ouvrirRoyaume('Réserves')),
@@ -123,28 +125,27 @@ const ENTREPOTS_ICI: readonly Trouvable[] = [
   }),
 ];
 /**
- * Tout ce que ce mode propose aujourd'hui. Cela passe par les mêmes listes que les tiroirs (`sortesOffertes`, `versionsOffertes`) : ce qu'ils
- * cachent ne se trouve pas non plus.
+ * Tout ce que Construire propose aujourd'hui. Cela passe par les mêmes sections que le tiroir : ce qu'elles cachent ne se trouve pas non plus.
  */
 export function aChercher(s: Session): Trouvable[] {
   const { etat } = s.partie;
-  switch (s.outil) {
-    case 'meubler': return [...parSortes(etat, RUBRIQUES, utiliteDe), ...(s.vit ? ENTREPOTS_ICI : [])];
-    case 'jardin': return [
-      ...parSortes(etat, RUBRIQUES_JARDIN, utiliteDehors),
-      ...(s.vit ? [CHAMP('Champs'), ...ENTREPOTS_ICI] : []),
-      ...(s.vit && culturesActives(etat) ? cultures(etat).filter((c) => !c.refus).map((c): Trouvable => ({ cle: `culture/${c.id}`, nom: c.nom, rubrique: 'Champs', utilite: `Champ à semer. ${c.phrase}`, niveau: c.plusTard ? 2 : 1, prix: 0, quoi: { quoi: 'culture', id: c.id } })) : []),
-    ];
-    case 'batir': return [
-      ...(s.vit ? ENTREPOTS_ICI : []),
-      deOutil('mur', 'Mur', 'Bâtir', 'Tracer les murs d’une maison, de coin en coin.', 'mur', (x) => x.prendreMur()),
-      deOutil('sol', 'Sol', 'Bâtir', 'Peindre un sol, un chemin, une cour.', 'sol', (x) => x.prendreSol()),
-      deOutil('plans', 'Plans', 'Bâtir', 'Maisons toutes faites, à poser d’un coup.', 'plans', (x) => x.ouvrir('plans')),
-      ...Object.values(RUBRIQUES_BATIR).flatMap((r) => parSortes(etat, [r], (id) => utiliteBatir(r.sortes[0]!.batir!, id))),
-      ...[...s.partie.plans.map((p) => [p, 'Mes plans'] as const), ...PLANS.filter((p) => planOffert(etat, p.id)).map((p) => [p, 'Plans tout faits'] as const)].map(([plan, rubrique]): Trouvable => ({ cle: `plan/${plan.id}`, nom: plan.nom, rubrique, utilite: 'Maison toute faite, à poser d’un coup.', niveau: 9, prix: 0, quoi: { quoi: 'plan', plan } })),
-    ];
-    case 'terrain': return [...(s.vit ? [CHAMP('Terrain')] : []), ...TRAVAUX.filter(([t]) => (t === 'creuser' || t === 'remblayer' ? terrassementActif(etat) : t === 'galerie' || t === 'carriere' || t === 'salle' ? !!etat.simulation?.montagne : t === 'pre' ? !!etat.simulation?.elevage : true))
-      .map(([travail, nom, utilite], i): Trouvable => ({ cle: `travail/${travail}`, nom, rubrique: 'Terrain', utilite, niveau: i, prix: 0, quoi: { quoi: 'travail', travail } }))];
-    default: return [];
-  }
+  return [...sectionsDe(etat).flatMap((r) => r.cases.flatMap((c): Trouvable[] => {
+    const q = c.quoi;
+    switch (q.genre) {
+      case 'maison': return [
+        deCase(c, r.nom, 'Maisons toutes faites, et les plans que tu as gardés, à poser d’un coup.'),
+        ...[...s.partie.plans.map((p) => [p, 'Mes plans'] as const), ...PLANS.filter((p) => planOffert(etat, p.id)).map((p) => [p, r.nom] as const)].map(([plan, rubrique]): Trouvable => ({ cle: `plan/${plan.id}`, nom: plan.nom, rubrique, utilite: 'Maison toute faite, à poser d’un coup.', niveau: 9, prix: 0, quoi: { quoi: 'case', case: c, vise: `plan/${plan.id}` } })),
+      ];
+      case 'champ': return [
+        deCase(c, r.nom, 'Tracer un champ, et choisir ce que l’on y sème.'),
+        ...(culturesActives(etat) ? cultures(etat).filter((x) => !x.refus).map((x): Trouvable => ({ cle: `culture/${x.id}`, nom: x.nom, rubrique: r.nom, utilite: `Champ à semer. ${x.phrase}`, niveau: x.plusTard ? 2 : 1, prix: 0, quoi: { quoi: 'case', case: c, vise: `culture/${x.id}` } })) : []),
+        ...(etat.simulation?.elevage ? [{ cle: 'travail/pre', nom: 'Pré à foin', rubrique: r.nom, utilite: DIT('pre'), niveau: 1, prix: 0, quoi: { quoi: 'case' as const, case: c, vise: 'travail/pre' } }] : []),
+      ];
+      case 'mon-terrain': return [deCase(c, r.nom, 'La terre qui est à toi : en acheter, en rendre.'), ...(['agrandir', 'rendre'] as const).map((t, i): Trouvable => ({ cle: `travail/${t}`, nom: t === 'agrandir' ? 'Agrandir' : 'Rendre de la terre', rubrique: r.nom, utilite: DIT(t), niveau: i, prix: 0, quoi: { quoi: 'case', case: c, vise: `travail/${t}` } }))];
+      case 'commun': return [deCase(c, r.nom, 'Un puits, un four ou un moulin pour toutes les familles.')];
+      case 'pont': return [deCase(c, r.nom, 'Passer au-dessus de l’eau, d’une rive à l’autre.')];
+      case 'travail': return [deCase(c, r.nom, DIT(q.travail))];
+      default: return parSorte(etat, c, q.sorte, r.nom);
+    }
+  })), ...(s.vit ? ENTREPOTS_ICI : [])];
 }

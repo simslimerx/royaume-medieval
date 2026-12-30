@@ -72,6 +72,7 @@ export class Partie {
       return false;
     }
     this.gestes++;
+    this.pas++;
     this.changer();
     return true;
   }
@@ -94,7 +95,6 @@ export class Partie {
     const [offerts, pieces] = [a.simulation.terrainOffert - b.simulation.terrainOffert, a.simulation.pieces - b.simulation.pieces];
     if (offerts || pieces) this.achats.set(b.carte?.possede, { avant: a.carte?.possede, offerts, pieces });
   }
-  /** L'historique ne touche pas à la vie des gens, donc ni au bon ni aux pièces : on remet les comptes d'accord avec le terrain. */
   private solder(de: EtatJeu): void {
     const { etat } = this;
     const [p, q] = [de.carte?.possede, etat.carte?.possede];
@@ -105,9 +105,16 @@ export class Partie {
     const { simulation } = etat;
     this.h = passerLeTemps(this.h, { ...etat, simulation: { ...simulation, terrainOffert: simulation.terrainOffert + signe * achat.offerts, pieces: simulation.pieces + signe * achat.pieces } });
   }
+  /** Où l'on en est dans l'historique : un geste avance d'un pas, Annuler recule d'un. */
+  pas = 0;
+  /** Défait tout ce qui a été fait depuis ce pas ; Refaire peut le ramener. */
+  revenirA(pas: number): void {
+    while (this.pas > pas && this.peutAnnuler) this.annuler();
+  }
   annuler(): void {
     if (!this.peutAnnuler) return;
     const { etat } = this;
+    this.pas--;
     this.h = annuler(this.h);
     this.solder(etat);
     this.changer();
@@ -115,6 +122,7 @@ export class Partie {
   refaire(): void {
     if (!this.peutRefaire) return;
     const { etat } = this;
+    this.pas++;
     this.h = refaire(this.h);
     this.solder(etat);
     this.changer();

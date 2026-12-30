@@ -3,6 +3,7 @@ import { h } from '../dom';
 import { insecables } from '../mode';
 import { imageRessource } from '../royaume/images';
 import type { LectureMeuble } from './lecture';
+import './meubler.css';
 
 /** Le corps du petit « i » : à quoi il sert, ce qu'on y range, ce qu'il change, ce qu'il coûte. Le même dans le petit menu et dans le tiroir « Détails ». */
 export function corpsInfos(peintre: Peintre, l: LectureMeuble, plus: readonly string[] = []): HTMLElement {

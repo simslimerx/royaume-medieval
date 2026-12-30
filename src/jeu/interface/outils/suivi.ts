@@ -40,6 +40,10 @@ export class Suivi implements GesteOutil {
     this.defile = o.defile ?? true;
   }
 
+  /** Vrai si lever le doigt maintenant changerait quelque chose. */
+  get reussi(): boolean {
+    return !!this.retenu && this.retenu.etat !== this.base;
+  }
   bouger(doigt: Vec): void {
     const e = this.calcul(doigt);
     if (e) this.montrer({ ...e, r: refuserCreux(this.base, e.r) });

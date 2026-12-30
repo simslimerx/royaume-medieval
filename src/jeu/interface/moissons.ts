@@ -15,6 +15,8 @@ type Recolte = readonly (readonly [IdRessource, number])[];
 export interface Prevision {
   /** « 24 paniers de raves » ; la nourriture d'abord. */
   quoi: string;
+  /** La même chose, en nombre : 24 paniers de légumes. */
+  gros: readonly [IdRessource, number];
   /** Jours de nourriture, cuite, pour toute la maisonnée ; 0 : cela ne se mange pas. */
   jours: number;
   /** « 6 jours de vivres pour toi », « 1 jour et demi de vivres pour 4 bouches ». */
@@ -48,7 +50,7 @@ export function prevoir(etat: EtatJeu, recolte: Recolte, nom?: string): Previsio
   const n = bouches(etat);
   const jours = rationsDe(contenu, true) / n;
   const cuire = jours > 0 && !aDuFeu(etat) && rationsDe(contenu, false) / n < jours * 0.5;
-  return { quoi: dire(premier[0], premier[1], nom), jours, vivres: jours ? `${enJours(jours)} de vivres pour ${n > 1 ? `${n} bouches` : 'toi'}${cuire ? ', une fois cuit' : ''}` : '' };
+  return { quoi: dire(premier[0], premier[1], nom), gros: [premier[0], Math.max(1, Math.round(premier[1]))], jours, vivres: jours ? `${enJours(jours)} de vivres pour ${n > 1 ? `${n} bouches` : 'toi'}${cuire ? ', une fois cuit' : ''}` : '' };
 }
 
 const parcelle = (etat: EtatJeu, id: string): Parcelle | undefined => etat.simulation?.parcelles.find((p) => p.id === id);

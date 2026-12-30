@@ -28,6 +28,8 @@ export type Main =
   | { genre: 'ouverture'; type: 'porte' | 'fenetre'; style?: string; /** Passage sans porte. */ libre?: boolean }
   /** Outil Sol : matière, travail et largeur sont dans `session.brosse`. */
   | { genre: 'sol' }
+  /** Un pont : il se tire d'une rive à l'autre ; le trait est dans `session.pont`. */
+  | { genre: 'pont'; sol: string }
   | { genre: 'materiau'; source: 'mur' | 'toit'; id: string }
   | { genre: 'plan'; plan: PlanTout };
 

@@ -1,48 +1,20 @@
 import { CACHES } from '../ajouts';
-import { lireVersion } from '../meubler/donnees';
-import { type Emploi, menuDe } from '../meubler/menu';
-import { ALLEE, PORTILLON, RUBRIQUES_BATIR, RUBRIQUES_JARDIN, type Rubrique, sortesDe, versionsDe } from '../meubler/rubriques';
-import { type Rayonnage, creerTiroirMeubler } from '../meubler/tiroir';
+import { RUBRIQUES_JARDIN, sortesDe, versionsDe } from '../meubler/rubriques';
 import { tamiser } from './offre';
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
-import type { Peintre } from '../../../catalogue/peintre';
-import { ficheExterieur } from '../../../donnees/exterieur';
-import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
-import { ABRIS } from '../../../simulation/donnees/chantiers';
 import type { EtatJeu } from '../../contrat';
-import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, batiDe, changerMateriauMur, changerMeuble, changerMur, changerSol, changerStyleOuverture, changerToit, SANS_SOL, estHalle, estPortillon, longueurTexte, maisonDe, pieceDe, typeDuStyle } from '../../../modele';
-import { contexte } from '../actions';
-import { culturesActives, derniereCulture } from '../lectures';
-import { imageCulture, imageRessource } from '../royaume/images';
-import { indiquerSuite } from '../defilement';
-import { bouton, boutonIcone, h, presser } from '../dom';
-import { estEnSerie } from '../outils/poser';
-import { marquer as attacher } from '../pastilles';
-import type { Main } from '../outils/types';
+import { HABITUDES, HABITUDES_PORTAIL, HABITUDES_VOLETS, type ResultatDetaille, habitudePortail, reglerHabitudePortail, habitudeDe, habitudeVoletsDe, reglerHabitude, reglerHabitudeVolets, changerMeuble, maisonDe } from '../../../modele';
+import { bouton, h, presser } from '../dom';
 import { portailDe } from '../selection';
 import type { Session } from '../session';
-import { type Carte, carte, etagere, niveauDe, onglets, vignette } from './etagere';
 
-/** Ce que contiennent les tiroirs d'objets et de matériaux, tiré des données du jeu. */
+/** Les réglages d'une chose choisie, et les fiches que le jeu propose, tirées de ses données. */
 
 const tout = listerCatalogue();
 const montre = (e: EntreeCatalogue): boolean => !CACHES.has(e.id);
 export const catalogue: typeof tout = tamiser(tout, montre);
 export const entrees: readonly EntreeCatalogue[] = catalogue.sections.flatMap(entreesDe);
-
-/** Transforme une fiche du catalogue en objet à prendre en main. */
-/** Sans `modele`, il changera à chaque pose. */
-export function enMain(e: EntreeCatalogue, modele?: number): Main {
-  const choix = modele === undefined ? { modele: 0 } : { modele, fixe: true };
-  switch (e.source) {
-    case 'meuble': return { genre: 'meuble', type: e.id, ...choix };
-    case 'sol': return { genre: 'sol' };
-    case 'mur': case 'toit': return { genre: 'materiau', source: e.source, id: e.id };
-    case 'ouverture': return { genre: 'ouverture', type: typeDuStyle(e.id) ?? 'porte', style: e.id };
-    default: return { genre: e.taille?.forme === 'trace' ? 'trace' : 'exterieur', type: e.id, ...choix };
-  }
-}
 
 /** Noms courts des onglets, dans l'ordre. Une famille nouvelle dans les données s'ajoute d'elle-même à la suite. */
 const NOMS_RAYONS: Readonly<Record<string, string>> = {
@@ -66,216 +38,6 @@ export interface Contenu {
   titre: string;
   corps: HTMLElement;
   rafraichir(): void;
-}
-
-/** Un tiroir de Bâtir : une carte par sorte, et le petit menu des versions, comme pour les meubles. */
-const tiroirBatir = (s: Session, peintre: Peintre, r: Rayonnage & { emploi: Emploi }): Contenu => creerTiroirMeubler(peintre, { etat: () => s.partie.etat }, menuDe(peintre)!, undefined, r);
-/** On prend quand même ce que l'on veut : une phrase prévient seulement. */
-function prevenir(s: Session, e: EntreeCatalogue): void {
-  const { raison } = s.vit ? lireVersion(s.partie.etat, e).dispo : {};
-  if (raison) s.avis(raison, 'info', true);
-}
-
-/** Marque la carte choisie. */
-const marquer = (cartes: readonly Carte[], cle: string | null | undefined): void => cartes.forEach((c) => presser(c.element, c.cle === cle));
-
-/** Sols, murs et toits : un toucher change ce qui est choisi, l'aperçu est la maison elle-même. Pour les murs, on dit lesquels. */
-export function tiroirMateriaux(s: Session, peintre: Peintre, source: 'sol' | 'mur' | 'toit'): Contenu {
-  const cible = (): { maisonId: string; pieceId?: string } | null => {
-    const c = s.selection.cible;
-    return c && 'maisonId' in c ? c : null;
-  };
-  /** Tous les murs de la maison, plutôt que le seul mur ou la seule pièce choisis. */
-  let partout = false;
-  const pan = () => (s.selection.partie?.genre === 'pan' ? s.selection.partie : null);
-  const peindreMurs = (id: string): ResultatDetaille => {
-    const { etat } = s.partie;
-    const c = cible()!;
-    const p = pan();
-    if (!partout && p) return changerMateriauMur(etat, p.maisonId, id, p.murId);
-    return !partout && c.pieceId ? changerMur(etat, c.maisonId, c.pieceId, id) : changerMateriauMur(etat, c.maisonId, id);
-  };
-  /** Ce que porte ce qui est choisi : le sol de la pièce, le toit de la maison, le mur ou tous ses murs s'ils sont pareils. */
-  const courant = (): string | null | undefined => {
-    const c = cible();
-    const m = c && batiDe(s.partie.etat, c.maisonId);
-    const p = c?.pieceId ? pieceDe(s.partie.etat, c.maisonId, c.pieceId) : null;
-    if (source !== 'mur') return source === 'toit' ? m?.toit : p?.sol;
-    const un = pan();
-    const murs = new Set((m?.murs ?? []).map((x) => x.materiau));
-    return !partout && un ? m?.murs?.find((x) => x.id === un.murId)?.materiau : !partout && p ? p.mur : murs.size === 1 ? [...murs][0] : null;
-  };
-  const prendre = (e: EntreeCatalogue): void => {
-    const c = cible();
-    if (!c) return source === 'sol' ? s.prendreSol(e.id) : s.prendre(enMain(e));
-    const { etat } = s.partie;
-    const r = source === 'toit' ? changerToit(etat, c.maisonId, e.id) : source === 'sol' ? changerSol(etat, c.maisonId, c.pieceId ?? '', e.id) : peindreMurs(e.id);
-    if (!s.appliquer(r, false)) return;
-    s.materiaux = { ...s.materiaux, [source]: e.id };
-    prevenir(s, e);
-  };
-  // Une halle n'a pas besoin de sol : on y marche sur l'herbe, ou sur ce qu'on y peint.
-  const sansSol = source === 'sol' ? carte({
-    cle: SANS_SOL, nom: 'Sans sol', sous: 'Comme dehors', dessin: h('div', 'vignette herbe'),
-    choisir() {
-      const c = cible();
-      if (c?.pieceId) s.appliquer(changerSol(s.partie.etat, c.maisonId, c.pieceId, SANS_SOL), false);
-    },
-  }) : null;
-  const portees = [false, true].map((tout) => bouton('', () => {
-    partout = tout;
-    s.version++;
-  }, ''));
-  const barre = h('div', 'onglets', ...portees);
-  barre.setAttribute('role', 'group');
-  barre.setAttribute('aria-label', 'Quels murs');
-  const tiroir = tiroirBatir(s, peintre, {
-    titre: { sol: 'Sol de la pièce', mur: 'Matériau des murs', toit: 'Toit de la maison' }[source],
-    rubriques: [RUBRIQUES_BATIR[`${source}s`]], emploi: { courant, prendre }, ...(source === 'mur' && { barre }), ...(sansSol && { aPart: [{ rubrique: 'sols', carte: sansSol }] }),
-  });
-  return {
-    titre: tiroir.titre, corps: tiroir.corps,
-    rafraichir() {
-      tiroir.rafraichir();
-      const c = cible();
-      const m = c && batiDe(s.partie.etat, c.maisonId);
-      const p = c?.pieceId ? pieceDe(s.partie.etat, c.maisonId, c.pieceId) : null;
-      if (sansSol) {
-        sansSol.element.hidden = !(m && c?.pieceId && estHalle(m, c.pieceId));
-        presser(sansSol.element, p?.sol === SANS_SOL);
-      }
-      if (source !== 'mur') return;
-      const un = pan();
-      const seul = un ? 'Ce mur' : c?.pieceId ? 'Cette pièce' : '';
-      portees[0]!.textContent = seul;
-      portees[0]!.hidden = !seul;
-      portees[1]!.textContent = m?.pieces.length === 0 ? 'Tous ces murs' : 'Toute la maison';
-      const tous = partout || !seul;
-      portees.forEach((b, i) => presser(b, tous === (i === 1)));
-    },
-  };
-}
-
-/** Une matière, une porte ou une fenêtre trouvée par la loupe : elle change ce qui est choisi, sinon elle vient en main. */
-export function choisirMateriau(s: Session, e: EntreeCatalogue): void {
-  const { etat } = s.partie;
-  const c = s.selection.cible;
-  if (e.source === 'ouverture') {
-    const type = typeDuStyle(e.id) ?? 'porte';
-    const o = c?.genre === 'ouverture' ? batiDe(etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId) : undefined;
-    if (o?.type === type && c?.genre === 'ouverture') return void s.appliquer(changerStyleOuverture(etat, c, e.id));
-    if (estPortillon(e.id)) s.portillon = e.id;
-    else s.styles[type] = e.id;
-    return s.prendre({ genre: 'ouverture', type, style: e.id });
-  }
-  const maison = c && 'maisonId' in c && c.genre !== 'ouverture' ? c : null;
-  const piece = maison?.genre === 'piece' ? maison.pieceId : undefined;
-  const p = s.selection.partie?.genre === 'pan' ? s.selection.partie : null;
-  if (maison && !s.main && (e.source !== 'sol' || piece)) {
-    const r = e.source === 'toit' ? changerToit(etat, maison.maisonId, e.id) : e.source === 'sol' ? changerSol(etat, maison.maisonId, piece!, e.id)
-      : p ? changerMateriauMur(etat, p.maisonId, e.id, p.murId) : piece ? changerMur(etat, maison.maisonId, piece, e.id) : changerMateriauMur(etat, maison.maisonId, e.id);
-    if (s.appliquer(r, false)) s.materiaux = { ...s.materiaux, [e.source]: e.id };
-    return;
-  }
-  if (e.source === 'sol') return s.prendreSol(e.id);
-  if (e.source === 'toit') return s.prendre(enMain(e));
-  s.materiaux = { ...s.materiaux, mur: e.id };
-  s.prendreMur();
-}
-
-const allee = (id: string): number => Number(id === ALLEE);
-/** Pour peindre le terrain, ce qui est fait pour dehors vient en tête. */
-const SOLS_DEHORS: Rubrique = { ...RUBRIQUES_BATIR.sols, sortes: [...RUBRIQUES_BATIR.sols.sortes].sort((x, y) => allee(y.id) - allee(x.id)) };
-/** L'outil Sol : la matière à peindre. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
-export const tiroirOutilSol = (s: Session, peintre: Peintre): Contenu => tiroirBatir(s, peintre, {
-  titre: 'Sol à peindre', rubriques: [SOLS_DEHORS], emploi: {
-    direct: true,
-    // Tant que les sols ne sont pas un ouvrage, on peint sans rien dépenser : ni la caravane ni un maçon n'y sont pour rien.
-    gratuit: () => !s.partie.etat.simulation?.ouvrages,
-    courant: () => (s.brosse.mode === 'gommer' ? null : s.brosse.sol),
-    prendre(e) {
-      s.brosse.sol = e.id;
-      if (s.brosse.mode === 'gommer') s.choisirTravailSol('peindre');
-      s.version++;
-    },
-  },
-});
-
-/** L'outil Mur : mur plein, muret ou poteaux, et son matériau. Le tiroir reste ouvert jusqu'au premier toucher sur la carte. */
-export function tiroirOutilMur(s: Session, peintre: Peintre): Contenu {
-  const hauteurs = ([['Mur plein', null], ['Muret', 'muret'], ['Poteaux', 'poteaux']] as const).map(([nom, genre]) => ({ genre, b: bouton('', () => {
-    s.hauteur = genre;
-    s.version++;
-  }, nom) }));
-  // Le seul réglage de l'aimant : là où l'on trace.
-  const aimant = boutonIcone('aimant', 'aimant', 'Aimant', () => {
-    s.aimant = !s.aimant;
-    s.version++;
-  });
-  const barre = h('div', 'onglets', ...hauteurs.map((x) => x.b), aimant);
-  barre.setAttribute('role', 'group');
-  barre.setAttribute('aria-label', 'Hauteur, et aimant');
-  const tiroir = tiroirBatir(s, peintre, {
-    titre: 'Mur à tracer', barre, rubriques: [RUBRIQUES_BATIR.murs], emploi: {
-      direct: true, courant: () => s.materiaux.mur ?? 'bois',
-      prendre(e) {
-        s.materiaux = { ...s.materiaux, mur: e.id };
-        s.nouvelleAction();
-        prevenir(s, e);
-        s.version++;
-      },
-    },
-  });
-  return {
-    titre: tiroir.titre, corps: tiroir.corps,
-    rafraichir() {
-      hauteurs.forEach(({ b, genre }) => presser(b, genre === s.hauteur));
-      presser(aimant, s.aimant);
-      tiroir.rafraichir();
-    },
-  };
-}
-
-/** Modèles de portes, ou de fenêtres, selon l'ouverture choisie. */
-export function tiroirOuvertures(s: Session, peintre: Peintre): Contenu {
-  const choisie = () => {
-    const c = s.selection.cible;
-    if (c?.genre !== 'ouverture') return null;
-    const o = batiDe(s.partie.etat, c.maisonId)?.ouvertures.find((x) => x.id === c.ouvertureId);
-    if (!o) return null;
-    const muret = batiDe(s.partie.etat, c.maisonId)?.murs?.find((x) => x.id === o.murId)?.genre === 'muret';
-    return { c, o, muret };
-  };
-  const faire = (type: 'porte' | 'fenetre'): Contenu => tiroirBatir(s, peintre, {
-    titre: type === 'porte' ? 'Modèle de porte' : 'Modèle de fenêtre', rubriques: [RUBRIQUES_BATIR[`${type}s`]],
-    // Un portillon n'existe que dans un muret ; là, il vient en premier.
-    montrable: (x) => x.id !== PORTILLON || !!choisie()?.muret,
-    emploi: {
-      courant: () => choisie()?.o.style,
-      prendre(e) {
-        const x = choisie();
-        if (!x || !s.appliquer(changerStyleOuverture(s.partie.etat, x.c, e.id))) return;
-        if (estPortillon(e.id)) s.portillon = e.id;
-        else s.styles[type] = e.id;
-        prevenir(s, e);
-      },
-    },
-  });
-  const rayons: Partial<Record<'porte' | 'fenetre', Contenu>> = {};
-  const corps = h('div', 'rayon');
-  const contenu: Contenu = {
-    titre: 'Modèle',
-    corps,
-    rafraichir() {
-      const x = choisie();
-      if (!x) return;
-      const r = (rayons[x.o.type] ??= faire(x.o.type));
-      contenu.titre = r.titre;
-      if (corps.firstElementChild !== r.corps) corps.replaceChildren(r.corps);
-      r.rafraichir();
-    },
-  };
-  return contenu;
 }
 
 /** Une habitude à choisir parmi trois, avec sa phrase. */
@@ -358,62 +120,5 @@ export function tiroirTeintes(s: Session): Contenu {
     titre: 'Couleur du tapis',
     corps: h('div', 'etagere teintes', ...boutons),
     rafraichir: () => boutons.forEach((b, i) => presser(b, TEINTES[i]![1] === tapis()?.teinte)),
-  };
-}
-
-/** Modèle de l'objet en main : toujours le même, ou un autre à chaque pose. */
-export function tiroirModeles(s: Session, peintre: Peintre): Contenu {
-  const corps = h('div', 'rayon');
-  let type = '';
-  let boutons: HTMLButtonElement[] = [];
-  const contenu: Contenu = {
-    titre: 'Modèle',
-    corps,
-    rafraichir() {
-      const m = s.main;
-      if (!estEnSerie(m)) return;
-      const e = entrees.find((x) => x.id === m.type && (m.genre === 'meuble') === (x.source === 'meuble'));
-      if (!e) return;
-      if (type !== m.type) {
-        type = m.type;
-        const choisir = (modele: number, fixe: boolean) => (): void => {
-          if (!estEnSerie(s.main)) return;
-          s.main = { ...s.main, modele, fixe };
-          s.version++;
-        };
-        const varie = carte({ cle: 'varie', nom: 'Varié', sous: 'À tour de rôle', dessin: h('div', 'vignette varie', ...e.modeles.slice(0, 3).map((_, i) => vignette(peintre, e, i))), choisir: choisir(0, false) });
-        boutons = [varie, ...e.modeles.map((nom, i) => carte({ cle: String(i), nom, dessin: vignette(peintre, e, i), choisir: choisir(i, true) }))].map((c) => c.element);
-        peintre.oublier(corps);
-        corps.replaceChildren(h('div', 'etagere', ...boutons));
-        indiquerSuite(corps.firstElementChild as HTMLElement);
-      }
-      contenu.titre = e.nom;
-      boutons.forEach((b, i) => presser(b, m.fixe ? i === m.modele + 1 : i === 0));
-    },
-  };
-  return contenu;
-}
-
-/** Actions rangées derrière « Plus ». */
-export function tiroirPlus(s: Session): Contenu {
-  const corps = h('div', 'grille-menu plus');
-  let signature = '';
-  return {
-    titre: 'Autres actions',
-    corps,
-    rafraichir() {
-      const actions = contexte(s).actions.filter((a) => a.second);
-      const sig = actions.map((a) => a.id).join();
-      if (sig === signature) return;
-      signature = sig;
-      corps.replaceChildren(...actions.map((a) => attacher(boutonIcone(a.danger ? 'danger' : '', a.icone, a.libelle, () => {
-        s.arreterGeste();
-        const { id } = a;
-        s.ouvrir(null);
-        // L'état a pu changer depuis que le bouton est là : on prend l'action du moment.
-        contexte(s).actions.find((x) => x.id === id)?.faire();
-        s.version++;
-      }), a.id, a.libelle)));
-    },
   };
 }

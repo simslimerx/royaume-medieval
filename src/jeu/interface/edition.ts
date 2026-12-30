@@ -32,7 +32,7 @@ export function tournerDe(s: Session, delta: number): boolean {
     if (main.genre !== 'meuble' && main.genre !== 'exterieur') return false;
     const angle = (pose ? angleDe(etat, c) : (main.angle ?? 0)) + delta;
     if (pose) s.appliquer(appliquerRotation(etat, c, angleDe(etat, c), delta));
-    else s.avis('Les prochains seront tournés.');
+    else if (!s.placement) s.avis('Les prochains seront tournés.');
     s.main = { ...main, angle };
     s.version++;
     return true;

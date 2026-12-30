@@ -5,10 +5,10 @@ import { contexte } from './actions';
 import { changerModele, decalerDe, tournerDe } from './edition';
 import { MODES_SOL } from './outils/brosse';
 import { TRAVAUX } from './outils/pinceau';
+import type { IdSection } from './construire/sections';
 import { enChaine } from './outils/tracer';
-import type { Onglet } from './outils/types';
 import { seTourne } from './selection';
-import { type Session, TIROIRS } from './session';
+import type { Session } from './session';
 
 /** Tout ce qu'un bouton ou une touche peut demander. Un bouton et son raccourci appellent la même fonction. */
 export type Commandes = Readonly<Record<string, (appui?: boolean) => void>>;
@@ -34,26 +34,19 @@ const CRAN = Math.PI / 12;
 const PAS = 0.5;
 
 export function creerCommandes(s: Session, o: Exterieur): Commandes {
-  const onglet = (nom: Onglet) => (): void => {
-    if (nom === 'terrain' && !s.surLaCarte) return;
-    const t = TIROIRS[nom];
-    // Redemander le même onglet ouvre ou ferme son tiroir.
-    if (!s.visite && s.onglet === nom && t) {
-      s.prendre(null);
-      s.ouvrir(s.tiroir === t ? null : t);
-      return;
-    }
-    s.changerOnglet(nom);
-    // Bâtir et Terrain ont leurs propres actions : elles prennent la place des onglets.
-    s.actionsOutil = !t;
+  /** Une touche par famille de sections ; la même encore passe à la suivante de la famille. */
+  const famille = (...ids: IdSection[]) => (): void => {
+    const la = s.construire.sections().map((x) => x.id).filter((id) => ids.includes(id));
+    if (!la.length) return;
+    const i = !s.visite && s.tiroir === 'construire' && !s.construire.liste ? la.indexOf(s.construire.section) : -1;
+    s.ouvrirConstruire(la[(i + 1) % la.length]);
   };
   const construire = (): void => {
-    if (s.visite) return s.changerOnglet();
-    // Déjà en train de construire : on retrouve les onglets.
+    if (s.visite) return s.ouvrirConstruire();
+    // Déjà en train de construire : le tiroir revient ; s'il est là, on retourne agir.
+    if (s.tiroir === 'construire') return s.quitterConstruire();
     s.prendre(null);
-    s.selection.choisir(null);
-    s.actionsOutil = false;
-    s.ouvrir(null);
+    s.ouvrirConstruire();
   };
   /** Bouton de la barre contextuelle, s'il est là en ce moment. */
   const action = (id: string) => (): boolean => {
@@ -65,7 +58,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   };
   const ouverture = (type: 'porte' | 'fenetre') => (): void => {
     if (action(type)()) return;
-    if (batis(s.partie.etat).length) s.prendre({ genre: 'ouverture', type, style: s.styles[type] });
+    if (batis(s.partie.etat).length) s.placer({ genre: 'ouverture', type, style: s.styles[type] });
     else s.avis('Trace d’abord des murs.');
   };
   const vers = (x: number, y: number) => (appui = true): void => s.pousser(`${x},${y}`, appui ? { x, y } : null);
@@ -85,7 +78,8 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     'outil.regarder': () => s.changerOutil('regarder'),
     'outil.agir': () => { if (s.surLaCarte) s.changerOutil('agir'); },
     construire,
-    'onglet.batir': onglet('batir'), 'onglet.meubler': onglet('meubler'), 'onglet.jardin': onglet('jardin'), 'onglet.terrain': onglet('terrain'),
+    'onglet.batir': famille('maison'), 'onglet.meubler': famille('dormir', 'manger', 'ranger', 'cuisiner', 'travailler', 'decorer'),
+    'onglet.jardin': famille('abris', 'ateliers', 'champs', 'arbres', 'vegetation', 'clotures', 'village'), 'onglet.terrain': famille('terrain', 'zones'),
     catalogue: o.catalogue,
     menu: () => (s.tiroir === 'menu' ? s.quitterMenu() : s.ouvrir('menu')),
     aide: o.aide, royaume: o.royaume,
@@ -120,13 +114,15 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
         if (!p || !s.modifier(p)) s.avis('Mets la souris sur ce que tu veux modifier, puis Entrée.');
         return;
       }
-      if (!s.main) return void action('ecrire')();
+      if (!s.main) return void (s.construire.retouche ? s.construire.terminer() : action('ecrire')());
+      // Ce qui se montre se bâtit ; ce qui se trace prend un coin sous la souris.
+      if (s.placement?.bon || s.pont?.bon) return s.batirIci();
       const z = s.camera.zone;
       s.toucher(o.pointeur() ?? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }, { double: false });
     },
     // En train de tracer, elle recule d'un coin.
     supprimer: () => { if (enChaine(s.main)) s.annuler(); else action('supprimer')(); },
-     dupliquer: action('dupliquer'),
+    dupliquer: action('dupliquer'),
     tourner: tourner(Math.PI / 2), 'tourner.cran': tourner(CRAN), 'tourner.cranInverse': tourner(-CRAN),
     modele: () => { changerModele(s, 1); }, modelePrecedent: () => { changerModele(s, -1); },
     ...decaler(1), ...decaler(0.1),

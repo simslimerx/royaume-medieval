@@ -26,7 +26,7 @@ export interface Sorte {
 export type SourceBatir = 'sol' | 'mur' | 'toit' | 'ouverture';
 export type IdRubriqueBatir = 'sols' | 'murs' | 'toits' | 'portes' | 'fenetres';
 export type IdRubrique = IdRubriqueJardin | IdRubriqueBatir | 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'decorer';
-export type IdRubriqueJardin = 'abris' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village';
+export type IdRubriqueJardin = 'abris' | 'ateliers' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village';
 export interface Rubrique {
   id: IdRubrique;
   nom: string;
@@ -41,7 +41,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
     // Le bain se prend dans la chambre : c'est là que l'on se prépare pour la nuit.
     { id: 'baignoire', nom: 'Baignoire', types: ['seau', 'bassine', 'baquet', 'baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre'] },
   ] },
-  { id: 'manger', nom: 'Manger et s’asseoir', sortes: [
+  { id: 'manger', nom: 'Manger', sortes: [
     { id: 'table', nom: 'Table', types: ['souche', 'treteaux', 'table_bois', 'table_ciree', 'table_ronde', 'table_sculptee', 'gueridon_marbre', 'table_marquetee', 'table_marbre', 'table_banquet'] },
     { id: 'chaise', nom: 'Chaise', types: ['buche', 'tabouret', 'chaise', 'chaise_haut_dossier', 'fauteuil', 'fauteuil_brode', 'trone'] },
     { id: 'banc', nom: 'Banc', types: ['banc', 'banc_coussins', 'canape'] },
@@ -56,7 +56,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'] },
     { id: 'mineraux', nom: 'Minéraux', types: ['ratelier_barres', 'ecrin_gemmes'], melange: true },
   ] },
-  { id: 'cuisiner', nom: 'Chauffer et cuisiner', sortes: [
+  { id: 'cuisiner', nom: 'Cuisiner', sortes: [
     { id: 'foyer', nom: 'Foyer', types: ['foyer', 'atre_pierre', 'cheminee_calcaire', 'cheminee_tournebroche', 'grande_cheminee'] },
     { id: 'four', nom: 'Four', types: ['four_pain', 'four_double', 'fourneau_brique', 'cuisiniere_pierre', 'cuisine_marbre'] },
     { id: 'plan', nom: 'Plan de travail', types: ['billot', 'table_cuisine', 'etabli_cuisine', 'comptoir_cuisine', 'plan_carrele', 'evier_gres', 'pierre_eau', 'comptoir_patissier', 'comptoir_marbre', 'office_royal'] },
@@ -86,13 +86,18 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   { id: 'abris', nom: 'Abris', sortes: [
     seul('hutte_branches', 'Hutte'), seul('depots', 'Dépôts', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('chevalet_sciage', 'Sciage'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
   ] },
+  // Où l'on transforme : ce qui se posait avant dans Village et dans Champs.
+  { id: 'ateliers', nom: 'Ateliers', sortes: [
+    mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('cuve_tanneur', 'Tannerie'),
+    seul('banc_polisseur', 'Marbrerie'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'), seul('meule_affuter', 'Meule à affûter'),
+  ] },
   { id: 'champs', nom: 'Champs', sortes: [
-    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('cuve_tanneur', 'Tannerie'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
+    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
   ] },
   { id: 'arbres', nom: 'Arbres', sortes: [
     seul('chene', 'Chêne'), seul('bouleau', 'Bouleau'), seul('sapin', 'Sapin'), seul('hetre', 'Hêtre'), seul('pin', 'Pin'), seul('saule', 'Saule'), seul('pommier', 'Pommier'), seul('cerisier', 'Cerisier'), seul('olivier', 'Olivier'), seul('arbre_bleu', 'Arbre bleu'),
   ] },
-  { id: 'vegetation', nom: 'Végétation', sortes: [
+  { id: 'vegetation', nom: 'Fleurs', sortes: [
     seul('buisson', 'Buisson'), mele('fleurs', 'Fleurs', 'marguerites', 'coquelicots', 'massif_fleurs', 'roses', 'lavande', 'tulipes', 'tournesols'), seul('bac_fleurs', 'Bac de fleurs'), mele('herbes', 'Herbes', 'fougere', 'herbes_hautes', 'roseaux'), seul('rocher', 'Rocher'),
   ] },
   { id: 'clotures', nom: 'Clôtures', sortes: [
@@ -101,7 +106,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   { id: 'village', nom: 'Village', sortes: [
     seul('banc_jardin', 'Banc'), seul('eclairage', 'Lumière', 'torche_jardin', 'brasero', 'lanterne_jardin', 'lampadaire', 'lanterne_murale', 'guirlande_lanternes'),
     mele('pancartes', 'Pancarte', 'panneau', 'pancarte_piquet', 'pancarte_poteaux', 'ecriteau_suspendu', 'ardoise_chevalet', 'pierre_gravee', 'plaque_bronze', 'enseigne'), seul('babillard', 'Babillard'), seul('pierre_souvenir', 'Pierre du souvenir'),
-    seul('etal', 'Étal'), seul('fontaine', 'Fontaine'), seul('statue', 'Statue'), seul('kiosque', 'Kiosque'), seul('horloge_publique', 'Horloge'), mele('fete', 'Fête', 'fanions', 'banderole'), seul('meule_affuter', 'Meule à affûter'), mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier'), seul('banc_polisseur', 'Marbrerie'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'),
+    seul('etal', 'Étal'), seul('fontaine', 'Fontaine'), seul('statue', 'Statue'), seul('kiosque', 'Kiosque'), seul('horloge_publique', 'Horloge'), mele('fete', 'Fête', 'fanions', 'banderole'),
   ] },
 ];
 

@@ -53,7 +53,7 @@ export function comparer(etat: EtatJeu, materiaux: Quantites): LigneDevis[] {
     return { ressource, voulu, la: ai, manque: Math.max(0, voulu - ai) };
   }).sort((a, b) => b.voulu - a.voulu);
 }
-const dureeSeul = (jours: number): string => {
+export const dureeSeul = (jours: number): string => {
   const n = Math.ceil(jours - MINI);
   return n > 1 ? `environ ${nombre(n)} jours de travail` : 'moins d’un jour';
 };
@@ -62,7 +62,7 @@ const sourcesDe = (etat: EtatJeu, lignes: readonly LigneDevis[]): string[] =>
   lignes.filter((l) => l.manque && ouTrouver(etat, l.ressource)).sort((a, b) => b.manque - a.manque).slice(0, 2).map((l) => `${nombre(l.manque)} ${RESSOURCES[l.ressource].nom.toLowerCase()} : ${ouTrouver(etat, l.ressource)}`);
 const dresser = (etat: EtatJeu, nom: string, lignes: LigneDevis[], jours: number | null, raison?: string): Devis => ({ nom, lignes, duree: jours === null ? '' : dureeSeul(jours), sources: sourcesDe(etat, lignes), ...(raison && { raison }) });
 /** Une recette absente n'empêche pas de poser : l'objet n'a alors pas de devis. */
-const essayer = <T>(f: () => T): T | null => {
+export const essayer = <T>(f: () => T): T | null => {
   try {
     return f();
   } catch {
@@ -103,7 +103,7 @@ export function devisObjet(etat: EtatJeu, genre: 'meuble' | 'exterieur', type: s
 /** Pourquoi on ne saurait pas bâtir ce plan aujourd'hui. */
 const obstacle = (etat: EtatJeu, plan: PlanAChiffrer, pieces: readonly Compteur[] = []): string | undefined => essayer(() => devisMaison(plan).postes.filter((p) => !fourni(pieces, p.poste)).map((p) => faisable(etat, { genre: p.poste, type: p.materiau })).find((f) => !f.possible)?.raison) ?? undefined;
 /** Une maison de cet état, ou d'un aperçu. */
-function devisDeMaison(etat: EtatJeu, m: EtatJeu['maisons'][number], nom = 'Cette maison'): Devis | null {
+export function devisDeMaison(etat: EtatJeu, m: EtatJeu['maisons'][number], nom = 'Cette maison'): Devis | null {
   const c = chiffrer(etat, 'maison', m.id);
   const pieces = compterPieces(etat, m, m.id);
   if (!c) return null;
@@ -119,7 +119,7 @@ function surPlace(etat: EtatJeu, m: EtatJeu['maisons'][number]): Devis | null {
   return d?.sol ? { ...d, sol: { ...d.sol, maisonId: m.id } } : d;
 }
 /** Un plan qui n'est posé nulle part. */
-function devisDePlan(etat: EtatJeu, plan: PlanTout['maison'], nom: string): Devis | null {
+export function devisDePlan(etat: EtatJeu, plan: PlanTout['maison'], nom: string): Devis | null {
   const m = { id: 'devis', graine: 0, x: 0, y: 0, angle: 0, ...plan };
   return devisDeMaison({ ...etat, maisons: [...etat.maisons, m] }, m, nom);
 }
@@ -141,7 +141,7 @@ export function planComplet(s: Session, plan: PlanTout): PlanTout {
  * Pendant le tracé, avant que rien ne soit fermé : les murs déjà posés, puis, dès que trois coins font une forme, la maison que l'on
  * aurait en revenant au départ. Le devis grandit ainsi avec les murs.
  */
-function devisDuTrace(s: Session): Devis | null {
+export function devisDuTrace(s: Session): Devis | null {
   const { etat } = s.partie;
   if (s.hauteur) return null;
   const { chaine, visee } = s.trace;

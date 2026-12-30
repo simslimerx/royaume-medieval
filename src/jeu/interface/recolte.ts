@@ -325,6 +325,14 @@ export class Recolte {
     // La berge se touche ; un pré ou un sous-bois demande un appui long, car toucher le sol y envoie le personnage.
     return actionsSur(etat, { point: p }).some((a) => a.id === 'argile' || a.id === 'pecher') ? { point: p } : null;
   }
+  /** Construire : le champ ou le pré sous ce point. */
+  champSous(p: Vec): { parcelleId: string } | { preId: string } | null {
+    if (!this.active) return null;
+    const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+    const champ = this.etat.simulation!.parcelles.find((q) => q.exterieurId === undefined && q.cases.some((k) => k.x === x && k.y === y));
+    const pre = champ ? null : preSous(this.etat, p);
+    return champ ? { parcelleId: champ.id } : pre ? { preId: pre } : null;
+  }
   /** Appui long sur un sol nu : ce qu'on peut y ramasser. */
   sol(p: Vec): CibleAgir | null {
     return this.active && !pieceSous(this.etat, p) && (actionsSur(this.etat, { point: p }).length || candidatEnclos(this.etat, p)) ? { point: p } : null;
@@ -521,7 +529,7 @@ export class Recolte {
     const occupe = !this.s.visite || !!this.s.ecriture || !!this.s.dictee.enCours || !!this.s.tiroir;
     if (c?.la && !c.raison) occupe ? this.s.avis('Ton personnage est arrivé chez le marchand.') : this.s.ouvrirRoyaume('Commerce');
   }
-  /** Un seul buisson, depuis l'onglet Terrain. */
+  /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {
     if (this.appliquer(designer(this.etat, { genre: 'debroussailler', sauvageId }))) this.s.avis('Ton personnage ira le couper.');
   }
