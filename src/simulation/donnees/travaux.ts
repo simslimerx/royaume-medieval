@@ -99,9 +99,11 @@ export const ABATTAGE = {
   min: 6,
   // Un arbre donne le triple d'avant, en une fois et demie plus de temps (décision du créateur) : abattre rapporte plus que ramasser des branches.
   heuresParBuche: HEURES_JOURNEE / 12,
-  /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Pour le dessin. */
-  debout: 0.5,
-  ebranche: 0.75,
+  /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Chacun des trois temps donne un tiers du bois (décision du créateur) : trois temps égaux, pour que le premier bois vienne tôt et qu'aucun ne rapporte plus qu'un autre. */
+  debout: 1 / 3,
+  ebranche: 2 / 3,
+  /** Heures d'abattage dans une journée : mesuré sur huit pays, marche, repas et sommeil déduits. */
+  heuresParJour: 12.5,
 };
 /** Arracher une souche : heures pour un pied d'un mètre de rayon, au moins `min`, et bûches qu'on en tire. */
 export const SOUCHE = { heuresParRayon: 5, min: 1.5, bois: 1 };

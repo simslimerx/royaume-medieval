@@ -29,6 +29,7 @@ import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes
 import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
+import { ABATTAGE } from '../../simulation/donnees/travaux';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -141,6 +142,14 @@ const MINI = 1e-6;
 const duree = (h: number): string => (h < 0.75 ? 'moins d’une heure' : `${Math.max(1, Math.round(h))} h de travail`);
 /** « 12 h », « moins d’une heure ». */
 const dureeCourte = (h: number): string => duree(h).replace(' de travail', '');
+/** « en trois fois » : le bois d'un arbre arrive à mesure. */
+const enFois = (n = 1): string => (n === 3 ? ' en trois fois' : n === 2 ? ' en deux fois' : '');
+/** Abattre se compte en journées : « environ une journée et demie ». */
+export function enJournees(h: number): string {
+  const n = Math.max(1, Math.round((h / ABATTAGE.heuresParJour) * 2));
+  const j = Math.floor(n / 2);
+  return n === 1 ? 'environ une demi-journée' : `environ ${j === 1 ? 'une journée' : `${['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six'][j] ?? j} journées`}${n % 2 ? ' et demie' : ''}`;
+}
 const pourcent = (x: number): string => `${Math.floor(x * 100 + MINI)} %`;
 const lui = (etat: EtatJeu) => gens(etat).find((g) => g.id === ID_JOUEUR);
 const demander = (d: Demande) => (etat: EtatJeu): Rendu => ordonner(etat, ID_JOUEUR, d);
@@ -166,8 +175,9 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const commun = { id: a.id, nom: a.nom, demande: (a.tacheId === undefined ? a.demande : { genre: 'tache', tacheId: a.tacheId }) as Demande, ...(donne && { donne }) };
   if (a.tacheId === undefined) {
     const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+    const long = a.id === 'couper' ? enJournees(a.heures) : duree(a.heures);
     return a.possible
-      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
+      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain}${enFois(a.fois)} · ${long}` : long.replace(/^m/, 'M'), sous: [gain && `${gain}${a.fois! > 1 ? ` en ${a.fois} fois` : ''}`, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
       : { ...commun, bouton: mot, sorte: 'refusee', detail: a.raison ?? '' };
   }
   const { tacheId } = a;

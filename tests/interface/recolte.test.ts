@@ -41,7 +41,7 @@ describe('la barre roulante', () => {
     expect(t.s.roulette.crans.map((c) => c.nom)).toEqual(['Couper', 'Ramasser des branches', 'Fermer']);
     const c = t.s.recolte.lire()!;
     expect(c.lignes.map((l) => [l.bouton, l.sorte])).toEqual([['Couper', 'proposee'], ['Ramasser', 'proposee']]);
-    expect(c.lignes[0]!.detail).toMatch(/^Donne \d+ bûches · \d+ h de travail$/);
+    expect(c.lignes[0]!.detail).toMatch(/^Donne \d+ bûches en trois fois · environ (une demi-journée|une journée|une journée et demie|deux journées)$/);
     expect(t.s.promeneur.but()).toBeNull();
     expect(t.s.affichage().marques.some((m) => m.style === 'selection')).toBe(true);
     // Retour referme la carte et enlève le contour.
@@ -68,7 +68,7 @@ describe('la barre roulante', () => {
     const t = sur(arbres[0]!);
     const { place, crans } = t.s.roulette;
     expect(crans.map((c) => [c.bref, c.ou])).toEqual([['Couper', 'ligne'], ['Branches', 'ligne'], ['Fermer', 'titre']]);
-    expect(crans[0]!.sous).toMatch(/^\d+ bûches?, \d+ h$/);
+    expect(crans[0]!.sous).toMatch(/^\d+ bûches en 3 fois, \d+ h$/);
     expect([place.vue, place.h, place.l]).toEqual([88, place.tete + 88 + 2, LARGEUR]);
     const p = sur(arbres[0]!);
     const g = gens(etat(p))[0]!;

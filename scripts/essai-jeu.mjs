@@ -2778,6 +2778,7 @@ async function recolte(vue) {
     for (let r = 0; r <= 2; r += 0.25) for (let k = 0; k < (r ? 12 : 1); k++) { const p = { x: a.x + r * Math.cos((k * Math.PI) / 6), y: a.y + r * Math.sin((k * Math.PI) / 6) }; if (recolte.sous(p, 12)?.sauvageId === a.id) return p; }
     return { x: a.x, y: a.y };
   }, x);
+  const dessusDe = async (x) => { const q = await dessus(x); return m(q.x, q.y); };
   const ouvrir = async (x) => { await autour(x); const q = await dessus(x); await t.derouler(await m(q.x, q.y)); const la = await lire(() => window.jeu.session.recolte.ouverte); verifier(la?.sauvageId === x.id, `c’est bien elle (${JSON.stringify([la, x])})`); };
   // Un toucher simple nomme l'arbre et apprend le geste, sans fenêtre.
   await autour(arbre);
@@ -2788,7 +2789,7 @@ async function recolte(vue) {
   await t.tenirEtGlisser(await m(arbre.x, arbre.y), 9, async () => verifier((await page.locator('.cran.vise').getAttribute('data-cran')) === '+annuler', 'la croix annule'));
   verifier((await taches()) === 0, 'rien n’est demandé');
   await ouvrir(arbre);
-  verifier(/Couper : Donne \d+ bûches · \d+ h de travail.*Ramasser des branches/.test(await carte()), `ce que l’arbre donne se lit (${await carte()})`);
+  verifier(/Couper : Donne \d+ bûches en trois fois · environ .*journée.*Ramasser des branches/.test(await carte()), `ce que l’arbre donne se lit (${await carte()})`);
   await photo('arbre');
   await t.cran('Couper');
   verifier((await taches()) === 1, 'l’ordre est donné');
@@ -2800,6 +2801,27 @@ async function recolte(vue) {
   await attendre(700);
   verifier(/\d+ % fait/.test(await carte()), `l’avancement se lit (${await carte()})`);
   await photo('en-travail');
+
+  // L'arbre tombe : un tiers du bois est là. Arrêté, il reste couché et ne redonne rien ; redemandé, il reprend.
+  await vitesse(5);
+  await page.waitForFunction(() => window.jeu.session.partie.etat.simulation.entames?.length === 1, null, { timeout: 120000 });
+  await vitesse(1);
+  await attendre(700);
+  const donne = () => lire(() => window.jeu.session.partie.etat.simulation.entames[0].donne);
+  const tiers = await donne();
+  await photo('arbre-tombe');
+  if (!/Arrêter : couper/.test(await carte())) await ouvrir(arbre);
+  await t.cran('Arrêter');
+  await attendre(700);
+  await autour(arbre);
+  await photo('arbre-laisse');
+  verifier((await taches()) === 0 && (await donne()) === tiers, 'arrêté, l’arbre tombé reste là');
+  await ouvrir(arbre);
+  verifier(/Couper : Donne \d+ bûches en deux fois/.test(await carte()), `il reste deux temps (${await carte()})`);
+  await photo('arbre-a-reprendre');
+  await t.cran('Couper');
+  verifier((await taches()) === 1 && (await donne()) === tiers, 'redemandé, il reprend sans rien redonner');
+  await t.derouler(await dessusDe(arbre));
 
   // Ailleurs en plein travail : il y va, puis reprend.
   if (ordi) await page.keyboard.press('Escape'); else await t.toucher(await m(arbre.x, arbre.y));

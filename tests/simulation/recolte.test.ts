@@ -247,9 +247,12 @@ describe('abattre, rapporter, ranger', () => {
     // Le redemander ne le recommence pas.
     e = ok(S.ordonner(e, J, a.demande)).etat;
     expect(e.simulation!.taches).toMatchObject([{ heures: 12, fait: 11, produit: { bois: 9 } }]);
+    // Dès la reprise, les deux tiers qu'il aurait déjà donnés ; à la fin, neuf en tout.
     const avant = S.quantiteDe(e, 'bois');
+    e = jusqua(e, (x) => S.quantiteDe(x, 'bois') > avant);
+    expect(S.quantiteDe(e, 'bois')).toBe(avant + 6);
     e = jusqua(e, (x) => !M.sauvageDe(x, s.id));
-    expect(S.quantiteDe(e, 'bois')).toBeCloseTo(avant + 9);
+    expect(S.quantiteDe(e, 'bois')).toBe(avant + 9);
     verifierComptes(e);
   });
 
