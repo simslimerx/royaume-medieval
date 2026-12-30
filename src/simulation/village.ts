@@ -565,7 +565,7 @@ export const lireCommuns = parEtat((recu: EtatJeu): VueCommuns | null => {
     return { id: x.id, quoi: x.quoi, nom: majuscule(NOMS_COMMUNS[x.quoi]), ou: { x: x.x, y: x.y }, etat: x.etat, panne: enPanne(x.etat), usagers: usagers.length, phrase };
   });
   const zones = s.village?.zones ?? [];
-  return { zones, lieux, phrase: zones.length || lieux.length ? '' : 'Trace une zone commune : Construire, Terrain, Commun. Le puits, le four et le fumoir qui s’y trouvent serviront à toutes les familles.' };
+  return { zones, lieux, phrase: zones.length || lieux.length ? '' : 'Trace une zone commune : Construire, Zones, Zone commune. Le puits, le four et le fumoir qui s’y trouvent serviront à toutes les familles.' };
 });
 
 // ───────────── Ce que la fiche en montre ─────────────
