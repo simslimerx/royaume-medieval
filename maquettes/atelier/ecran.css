@@ -87,3 +87,9 @@ img.image-res, img[data-m] { object-fit: contain; }
 .menu-biens { position: fixed; z-index: 2; display: grid; width: 262px; padding: 4px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 8px 30px #0007; }
 .menu-biens .rang-m { min-height: 50px; border: 0; border-radius: 10px; } .menu-biens .rang-m + .rang-m { margin-top: 2px; }
 .ou-m { gap: 6px; } .ou-m > b { margin-left: 0; } .ou-m > .icone { width: 18px; height: 18px; }
+
+.bulle-biens { position: fixed; z-index: 3; display: grid; width: 136px; padding: 4px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 6px 22px #0008; }
+.bulle-biens button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; font-size: 14.5px; font-weight: 600; text-align: left; } .bulle-biens .icone { width: 22px; height: 22px; color: var(--encre-douce); }
+.bulle-biens button + button { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); } .bulle-biens [aria-current] { background: var(--actif); color: var(--actif-texte); } .bulle-biens [aria-current] .icone { color: inherit; }
+.bulle-biens .point-m { top: 8px; left: 27px; } .pointe-m { position: absolute; width: 14px; height: 14px; border: solid var(--trait); border-width: 0 1px 1px 0; background: var(--carte); transform: rotate(45deg); }
+@media (orientation: landscape) { .pointe-m { transform: rotate(-45deg); } }

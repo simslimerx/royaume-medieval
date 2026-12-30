@@ -146,6 +146,10 @@ const GLOBAL = { 'outil.regarder': 'accueil', 'outil.agir': 'agir', construire: 
 jeu.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.ouvre-m')) e.target.click(); });
 jeu.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-va],button,summary,input,label');
+  // Version F de « Biens » : la bulle s'ouvre et se ferme sur place, sans changer de page.
+  const surBiens = b && (b.closest('.onglets') && net(b) === 'Biens' || b.hasAttribute('data-bulle')), bulle = $('.bulle-biens');
+  if (bulle && !bulle.contains(ev.target)) return bulle.remove();
+  if (surBiens && choixVariantes['Royaume · Biens'] === 'F') return window.BULLE(jeu, { D, k: ici });
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
   const morceau = duo && ev.target.closest('.contenu [data-l]');
@@ -201,5 +205,5 @@ addEventListener('message', (e) => {
   if (m.quoi === 'variantes') { choixVariantes = m.choix; montrer(ici); }
 });
 let l0 = innerWidth;
-addEventListener('resize', () => { if (D && innerWidth !== l0) { l0 = innerWidth; montrer(ici); } });
+addEventListener('resize', () => { if (D && (innerWidth !== l0 || $('.bulle-biens, .menu-biens'))) { l0 = innerWidth; montrer(ici); } });
 parent.postMessage({ quoi: 'pret' }, '*');

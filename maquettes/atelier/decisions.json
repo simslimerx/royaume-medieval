@@ -24,23 +24,37 @@
     },
     "Royaume · Réserves": {
       "A": "Avant",
-      "B": "B · une page",
-      "C": "C · volets"
+      "B": "Choisi"
     },
     "Royaume · Biens": {
       "A": "Avant",
       "B": "B · accueil",
       "C": "C · images",
       "D": "D · liste",
-      "E": "E · petit menu"
+      "E": "E · petit menu",
+      "F": "F · bulle"
     }
   },
   "ouverture": {
     "ou": "biens",
     "menu": "Royaume · Biens",
-    "droite": "B"
+    "droite": "F"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B"
-  }
+  },
+  "prefere": {
+    "Royaume · Réserves": "B"
+  },
+  "attente": [
+    {
+      "menu": "Royaume, Biens, Réserves",
+      "lignes": [
+        "La version B : tout sur une seule page.",
+        "« À ranger » d’abord : les rangements pleins et les tas par terre, avec Poser et Ranger.",
+        "Les ressources en petites cases : en toucher une dit où elle est.",
+        "« Où et combien », replié : Rangements, et Quantités à garder."
+      ]
+    }
+  ]
 }

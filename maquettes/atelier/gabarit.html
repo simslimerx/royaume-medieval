@@ -57,7 +57,7 @@ iframe { display: block; border: 0; background: #2b2420; }
   const $ = (i) => document.getElementById(i), D = JSON.parse($('donnees').textContent), C = D.carnet;
   const TAILLES = { telephone: [360, 780], paysage: [780, 360], ordinateur: [1366, 768] };
   const cadres = { g: $('gauche'), d: $('ecran') }, O = C.ouverture || {};
-  let format = 'telephone', choix = { ...C.choisi }, menu = '', ici = '', duo = false;
+  let format = 'telephone', choix = { ...C.choisi, ...C.prefere }, menu = '', ici = '', duo = false;
   const prets = {};
   const petit = () => Math.min(innerWidth, innerHeight) < 500 || innerWidth < 620;
   const dire = (m, c = 'd') => prets[c] && cadres[c].contentWindow.postMessage(m, '*');
@@ -93,6 +93,7 @@ iframe { display: block; border: 0; background: #2b2420; }
     const bouton = (t, actif, f) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
     z.replaceChildren(bouton('Côte à côte', duo, () => mettreDuo(!duo)), ...Object.entries(v || {}).filter(([k]) => !duo || e.includes(k)).map(([k, nom]) => bouton(nom, (choix[menu] || 'A') === k, () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); })));
     if (duo && ici !== (D.depart[O.ou] || O.ou)) z.append(bouton(e.length ? 'Revenir' : 'Revenir à ce qu’on compare', false, () => partout({ ou: O.ou })));
+    z.querySelector('[aria-pressed=true]:last-of-type, [aria-pressed=true] ~ [aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     loger();
   };
   /** À deux, la droite n'est jamais la même que la gauche s'il y a quelque chose à essayer. */
@@ -111,6 +112,7 @@ iframe { display: block; border: 0; background: #2b2420; }
   const bloc = (titre, l, vide) => { const f = document.createDocumentFragment(); const t = document.createElement('h3'); t.textContent = titre; f.append(t); if (!l.length) { const p = document.createElement('p'); p.textContent = vide; f.append(p); } else { const u = document.createElement('ul'); for (const x of l) { const i = document.createElement('li'); i.textContent = x; u.append(i); } f.append(u); } return f; };
   if (C.arretees.length) for (const x of C.arretees) $('liste').append(bloc(x.menu, x.lignes));
   else $('liste').append(bloc('Menus arrêtés', [], 'Aucun pour le moment. Tout ce que tu vois est le jeu tel qu’il est aujourd’hui.'));
+  for (const x of C.attente || []) $('liste').append(bloc(x.menu + ' (choisi, attend ton autorisation finale)', x.lignes));
   if (C.aconfirmer?.length) $('liste').append(bloc('À confirmer', C.aconfirmer));
   $('liste').append(bloc('Déjà demandé', C.deja));
   addEventListener('resize', loger);

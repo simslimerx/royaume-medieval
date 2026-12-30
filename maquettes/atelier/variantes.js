@@ -330,12 +330,14 @@ window.VARIANTES['Royaume · Biens'] = {
     }
     c.replaceChildren(g);
   },
-  C() {}, D() {}, E() {},
+  C() {}, D() {}, E() {}, F() {},
 };
 /** Les cinq pages de Biens portent la présentation choisie ou essayée pour « Biens ». */
 window.HABILLER = (jeu, o, choix) => {
   const v = choix['Royaume · Biens'], e = jeu.querySelector('.ecrans-r[aria-label="Biens"]');
   if (!e || !v || v === 'A') return;
+  // En entrant dans Biens, on voit derrière la page Réserves telle que le créateur l'a retenue.
+  if (/biens$/.test(o.k) && 'CEF'.includes(v) && choix['Royaume · Réserves'] === 'B') window.VARIANTES['Royaume · Réserves'].B(jeu, o);
   const c = jeu.querySelector('.contenu');
   if (v === 'B') {
     e.hidden = true;
@@ -365,6 +367,15 @@ window.HABILLER = (jeu, o, choix) => {
     }
     c.replaceChildren(l);
     if (ouverte) requestAnimationFrame(() => { c.scrollTop = ouverte.offsetTop - c.offsetTop - 4; });
+    return;
+  }
+  if (v === 'F') {
+    e.hidden = true;
+    if (!c.querySelector('.ecran-r')) {
+      const b = faire('<button type="button" class="vers-biens ou-m" data-bulle><b></b><svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M5 9l7 7 7-7"/></svg></button>');
+      b.querySelector('b').textContent = actif || 'Réserves'; b.setAttribute('aria-label', `${actif || 'Réserves'}. Changer`); c.prepend(b);
+    }
+    if (accueil) window.BULLE(jeu, o);
     return;
   }
   if (v === 'E') {
@@ -399,4 +410,21 @@ window.HABILLER = (jeu, o, choix) => {
     b.innerHTML = trace(d) + `<span>${b.textContent}</span>` + (etat[n][2] ? '<i class="point-m"></i>' : '');
     if (etat[n][2]) b.setAttribute('aria-label', `${b.textContent}. ${etat[n][1]}`);
   });
+};
+
+/** Version F : une bulle étroite, posée sur le bouton Biens, par-dessus la page où l'on est. Rien ne change tant qu'on n'a pas choisi. */
+window.BULLE = (jeu, o) => {
+  const T = o.D.ecrans[o.k].av ? o.D.avance : o.D, etats = etatDesBiens(o);
+  const la = propre(jeu.querySelector('.ecrans-r[aria-label="Biens"] [aria-selected="true"]'));
+  const m = faire('<div class="bulle-biens" role="menu" aria-label="Biens"><i class="pointe-m"></i></div>');
+  for (const [n, nom, d] of BIENS) {
+    const b = faire(`<button type="button" role="menuitem"${nom === la ? ' aria-current="page"' : ''}>${trace(d)}<span></span>${etats[n][2] ? '<i class="point-m"></i>' : ''}</button>`);
+    b.querySelector('span').textContent = nom; if (etats[n][2]) b.setAttribute('aria-label', `${nom}. ${etats[n][1]}`);
+    b.dataset.va = T.cles['ecran/' + n]; m.append(b);
+  }
+  jeu.querySelector('.royaume').append(m);
+  const z = [...jeu.querySelectorAll('.onglets button')].find((b) => propre(b) === 'Biens').getBoundingClientRect(), cote = innerWidth > innerHeight, L = m.offsetWidth, H = m.offsetHeight, p = m.firstChild;
+  const x = cote ? z.left - L - 12 : Math.max(8, Math.min(innerWidth - L - 8, z.left + z.width / 2 - L / 2)), y = cote ? Math.max(8, Math.min(innerHeight - H - 8, z.top + z.height / 2 - H / 2)) : z.top - H - 10;
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  if (cote) { p.style.left = L - 8 + 'px'; p.style.top = z.top + z.height / 2 - y - 7 + 'px'; } else { p.style.left = z.left + z.width / 2 - x - 7 + 'px'; p.style.top = H - 8 + 'px'; }
 };

@@ -34,10 +34,28 @@ Disparaissent de cette page : les quatre cases du haut (habitants, lits, à mang
 
 Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 
+## Choisis, en attente de l'autorisation finale (ne pas appliquer avant)
+
+### Royaume, Biens, page « Réserves » (30 décembre)
+
+Version « une page ». Compacte comme « Aujourd'hui » (mêmes tailles de lignes, de titres et de boutons). De haut en bas :
+
+1. **« À ranger »**, cadre rouge, seulement s'il y a un souci.
+   - « Plein : bûcher et tas de pierres » / « Pose d’autres rangements » (un seul : « Pose un autre rangement ») / bouton **Poser** : ouvre Construire, Jardin, Abris.
+   - « 3 tas par terre » / « Bois et pierre » / bouton **Ranger** : le « Tout ranger » d'aujourd'hui.
+2. **Les ressources**, en petites cases, trois par rangée au téléphone, six sur grand écran : l'image, le nombre en gras, le nom dessous. Titres de famille raccourcis : « Matières », « Matériaux », « À manger : 22 jours », « Biens et outils ». Le lieu n'est plus écrit sous chaque nom.
+   - Toucher une case ouvre dessous la liste des endroits où cette ressource se trouve : le rangement, son bâtiment ou « dehors », combien de temps elle se garde, la quantité, et **Voir**. Une seule case ouverte à la fois.
+3. **« Tout montrer »**, comme aujourd'hui : les ressources que l'on n'a pas paraissent en pâle.
+4. **« Où et combien »** : deux rangées repliées.
+   - **Rangements** (« 6, dont 2 pleins ») : un rangement par ligne, avec son contenu, sa jauge, « 64/40 » et **Voir**. Le nom porte le bâtiment (« Coffre, Maison 1 »). Tous les tas à terre tiennent en une ligne.
+   - **Quantités à garder** (« Rien de réglé », ou « 1 réglée ») : les mêmes lignes qu'aujourd'hui, avec Régler.
+5. **« Où va quoi ? »**, comme aujourd'hui.
+
+Disparaissent : les trois cases du haut (à manger, ressources, pièces) et les sections par bâtiment (« Maison 1 », « Dehors »), remplacées par « Rangements ».
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, « Biens »** : comment y entrer et passer d'une page à l'autre (quatre présentations montrées : une page d'accueil en cases, des onglets avec images et point rouge, une liste qui s'ouvre sur place, un petit menu au-dessus du bouton).
-- **Royaume, Biens, « Réserves »** : une seule page avec des rangées repliées, ou trois volets.
+- **Royaume, « Biens »** : comment y entrer et passer d'une page à l'autre (cinq présentations montrées : une page d'accueil en cases, des onglets avec images et point rouge, une liste qui s'ouvre sur place, un petit menu au-dessus du bouton, une bulle étroite posée sur le bouton).
 
 ## Demandé d'avance
 
