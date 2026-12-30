@@ -10,6 +10,7 @@ import { reserver } from './designation';
 import { ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { AGES_VIE, FIN, METIERS_ENFANT, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
 import { fonderUneFamille, renoncer } from './familles';
+import { resteDeLaLecon } from './lecons';
 import type { Sexe } from './familles-etat';
 import { batiDe } from './grille';
 import { ecrireLignee, entrer, inscrireAuLivre, ligneeDe, maMaison, oublierDeLaLignee, prenomAuHasard } from './lignee';
@@ -119,7 +120,7 @@ export function succeder(m: Monde, deces: boolean): string {
   const [moi, lui] = [libererDeTout(m, joueurDe(m)), libererDeTout(m, m.sim.personnes.find((p) => p.id === idHeritier)!)];
   // La leçon en cours s'arrête : ce qui n'a pas servi est rendu.
   const lecon = m.sim.lecons?.enCours;
-  if (lecon) m.sim.pieces += lecon.pieces;
+  if (lecon) m.sim.pieces += resteDeLaLecon(lecon);
   if (m.sim.lecons) m.sim.lecons = { apprises: [] };
   // Un prénom à celui qui n'en avait pas : on ne dit plus « Toi » en parlant de lui.
   const sexe = sexeDe(moi);
