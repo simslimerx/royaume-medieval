@@ -222,7 +222,7 @@ Au bout de leur chaîne, ces ateliers ne font que des choses finies : établi d'
 
 ## 3. Dans la fenêtre d'atelier (version A)
 
-Pas encore dans la maquette.
+**Décidé ensuite par le créateur** : un bouton « le faire d'abord », sans pièce nouvelle (pas de monture pour l'instant). Voir R7 dans `DECISIONS-ATELIER.md`, qui remplace ce qui suit. La maquette le montre dans Tissage.
 
 - **La ligne** : la monture est une matière comme une autre. Elle est en vert si l'on en a, en pâle avec « 0 / 1 » sinon.
 - **Dessous**, quand elle manque et que l'atelier sait la faire : « Il faut 1 monture d'or : la faire d'abord ». Le bouton devient **Commander les deux**.
