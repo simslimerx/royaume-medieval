@@ -1,3 +1,4 @@
+import type { QuestionCarte } from './questionCarte';
 import type { Vec } from '../../rendu/contrat';
 import { type ResultatTache, type VuePromis, ID_JOUEUR, demanderEnMariage, gens, lireAncien as lirePasse, lirePromis, offrirA, questionsLignee, sePromener } from './lectures';
 import type { Session } from './session';
@@ -9,6 +10,8 @@ import type { Session } from './session';
 export class MaFamille {
   /** La personne dont la petite carte est ouverte. */
   carte: string | null = null;
+  /** « Demander en mariage ? » se pose dans la carte. */
+  private question = false;
   /** Questions pour lesquelles on a déjà ralenti le temps, dans cette partie. */
   private vues: Set<string> | null = null;
   private attente = 0;
@@ -25,6 +28,7 @@ export class MaFamille {
     this.s.fileOuverte = false;
     this.s.roulette.fermer();
     this.carte = id;
+    this.question = false;
     this.s.version++;
   }
   fermer(): void {
@@ -47,11 +51,17 @@ export class MaFamille {
   }
   promener(): void { if (this.faire(sePromener)) this.fermer(); }
   offrir(): void { this.faire(offrirA); }
-  demander(): void {
-    const v = this.lire();
-    if (!v) return;
+  demander(): void { this.question = !this.question; }
+  /** « Oui ». */
+  repondre(): void {
+    if (this.lireQuestion() && this.faire(demanderEnMariage)) this.fermer();
+    this.question = false;
+  }
+  lireQuestion(): QuestionCarte | null {
+    const v = this.question ? this.lire() : null;
+    if (!v?.demander.possible) return null;
     const dire = v.demander.risque ? 'Vous vous connaissez encore peu : la réponse peut être non, et il faudra attendre douze jours.' : 'Vous vous plaisez beaucoup.';
-    this.s.confirmer(`Demander ${v.nom} en mariage ?`, dire, 'Demander', () => { if (this.faire(demanderEnMariage)) this.fermer(); });
+    return { titre: `Demander ${v.nom} en mariage ?`, texte: dire };
   }
   /** La main est passée : le temps s'arrête, on l'explique, et la carte va au nouveau personnage. */
   private prendreLaSuite(p: { de: string; nom: string; vers: string; deces?: true }): void {

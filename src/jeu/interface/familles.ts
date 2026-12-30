@@ -1,3 +1,5 @@
+import { direCout, fautDemander } from './demander';
+import type { QuestionCarte } from './questionCarte';
 import type { Vec } from '../../rendu/contrat';
 import { contient, versMonde } from '../../modele/geometrie';
 import { pieceSous } from '../../modele';
@@ -23,6 +25,8 @@ export interface TraceParcelle { id: string; facon: Facon; tri: TriParcelle | nu
 export class Familles {
   /** La petite carte ouverte ; `details` : ses membres, son caractère, ses goûts. */
   carte: { id: string; details: boolean } | null = null;
+  /** La question posée dans la petite carte, avant « Oui ». */
+  private question: 'racheter' | 'renvoyer' | null = null;
   trace: TraceParcelle | null = null;
   /** Le membre que la caméra suit. */
   suivi: string | null = null;
@@ -70,6 +74,7 @@ export class Familles {
   ouvrir(id: string, details = false): void {
     if (!this.lire(id) && !this.lireLaissee(id)) return;
     this.suivi = null;
+    this.question = null;
     this.s.maFamille.fermer();
     this.carte = { id, details };
     this.s.tiroir = null;
@@ -81,6 +86,7 @@ export class Familles {
   fermer(): void {
     if (!this.carte) return;
     this.carte = null;
+    this.question = null;
     this.s.version++;
   }
   refuser(): void {
@@ -101,17 +107,36 @@ export class Familles {
   donnerVivres(): void { this.faire(donnerVivres); }
   /** Ce qu'ils aiment ; et les renvoyer, une fois la question posée. */
   offrir(): void { this.faire(offrirCadeau); }
-  renvoyer(): void {
-    const f = this.lire();
-    if (f) this.s.confirmer(`Renvoyer les ${f.nom} ?`, 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.', 'Renvoyer', () => this.faire(renvoyerFamille));
+  renvoyer(): void { this.question = this.question === 'renvoyer' ? null : 'renvoyer'; }
+  /** Ce que demande la carte en ce moment : les mots de la page Voisins. */
+  lireQuestion(): QuestionCarte | null {
+    if (this.question === 'racheter') {
+      const l = this.lireLaissee();
+      return l?.possible ? { titre: `Racheter la maison des ${l.de} ?`, texte: direCout(l.prix) } : null;
+    }
+    const f = this.question && this.carte?.details ? this.lire() : null;
+    return f?.compte?.renvoyable ? { titre: `Renvoyer les ${f.nom} ?`, texte: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
+  }
+  /** « Oui ». */
+  repondre(): void {
+    const { question } = this;
+    if (!this.lireQuestion()) return;
+    this.question = null;
+    if (question === 'renvoyer') this.faire(renvoyerFamille);
+    else if (this.faire(racheterMaison)) this.fermer();
   }
   /** Ils demandent un ouvrier : le leur prêter quelques jours, ou non. */
   repondreBras(oui: boolean): void { this.faire((e) => repondreBras(e, oui)); }
   repondreEmprunt(oui: boolean): void { this.faire((e) => repondreEmprunt(e, oui)); }
   refuserAide(): void { if (this.faire(refuserAide)) this.fermer(); }
   reparerToit(): void { this.faire(reparerLeurToit); }
-  /** Racheter une maison laissée. */
-  racheter(): void { if (this.faire(racheterMaison)) this.fermer(); }
+  /** Racheter une maison laissée ; à partir de cent pièces, une question d'abord. */
+  racheter(): void {
+    const l = this.lireLaissee();
+    if (!l || !fautDemander({ cout: l.prix })) {
+      if (this.faire(racheterMaison)) this.fermer();
+    } else this.question = this.question === 'racheter' ? null : 'racheter';
+  }
   /** La caméra suit le père, puis chacun à son tour ; toucher la carte l'arrête. */
   suivre(): void {
     const f = this.lire();
