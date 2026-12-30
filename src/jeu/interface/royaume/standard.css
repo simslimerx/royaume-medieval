@@ -122,9 +122,8 @@
 /* ── Aujourd'hui ───────────────────────────────────────── */
 .ciel-r + .deux-std > div > .rangees-r:first-child, .ciel-r + .deux-std > div > .cadre-r:first-child { margin-top: 8px; }
 .ciel-r > .rangee-r > b { flex: 0 1 auto; }
-.std-r .file-r { padding: 4px 0; }
-.std-r .file-r .ligne-file, .std-r .file-r .maintenant-file { min-height: 44px; }
-.std-r .file-r .ligne-file:last-of-type { border-bottom: 0; }
+.std-r .file-r { padding: 0; overflow: hidden; }
+.std-r .file-r :is(.moment-bulle, .ligne-bulle) { min-height: 48px; padding-left: 12px; padding-right: 12px; }
 
 /* ── Réserves ──────────────────────────────────────────── */
 .total-std { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -187,6 +187,15 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : Â
     const x = [a.right - 56, a.left + 12].find(libre);
     Object.assign(trace.style, { position: 'fixed', left: `${x ?? a.right - 56}px`, top: `${a.top}px`, visibility: x === undefined ? 'hidden' : 'visible' });
   };
+  /** Â« Ce que je fais Â» est ouvert : un message court se met Ã  droite des petites barres. */
+  let apresJauges = 0;
+  const placerMessage = (): void => {
+    if (!messages.classList.contains('file')) return;
+    const x = Math.round(jauges.getBoundingClientRect().right);
+    if (x === apresJauges || !x) return;
+    apresJauges = x;
+    messages.parentElement!.style.setProperty('--apres-jauges', `${x}px`);
+  };
   let lettreLa = false;
   let vu = '';
   let prochain = 0;
@@ -271,6 +280,7 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : Â
     },
     suivre(maintenant) {
       placerTrace();
+      placerMessage();
       if (jauges.hidden || maintenant < prochain) return;
       prochain = maintenant + PAUSE;
       const liste = jaugesDuJoueur(s.partie.etat);
