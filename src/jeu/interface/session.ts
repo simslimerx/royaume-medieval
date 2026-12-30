@@ -890,8 +890,8 @@ export class Session implements EcouteurGestes {
       if (chose && (!this.tiroir || this.tiroir === 'recolte')) {
         this.lue = null;
         this.tiroir = null;
-        // Sur ordinateur, un clic simple ouvre sa fenêtre.
-        if (this.bureau && this.derouler(ecran)) return;
+        // Sur ordinateur, un clic simple ouvre sa fenêtre ; un four garde sa fiche entière, dans le panneau.
+        if (this.bureau && !this.recolte.aSaFiche(chose) && this.derouler(ecran)) return;
         return this.recolte.nommer(chose, p);
       }
       // Un tiroir ouvert : ce toucher ne fait que le refermer.

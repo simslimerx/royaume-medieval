@@ -114,7 +114,7 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
       const actions = !s.tiroir && barres.outils.dataset.etage === 'actions';
       const ouvert = !page && (!!s.tiroir || actions);
       const enTete = s.bureau && ouvert && (construit || actions);
-      bas.classList.toggle('vide', !ouvert);
+      bas.classList.toggle('vide', s.bureau && !ouvert);
       bas.classList.toggle('avec-tete', enTete);
       tete.hidden = !enTete;
       if (!s.bureau) return;

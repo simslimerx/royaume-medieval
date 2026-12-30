@@ -79,9 +79,13 @@ export class RecolteMinerale extends Recolte {
   aNommer(c: CibleAgir): boolean {
     return 'personneId' in c || ('roche' in c && aNommerDessous(this.pays, c.roche));
   }
-  override nommer(c: CibleAgir, ici: Vec): void {
+  /** Un four, une meule, un parc à minerai : le toucher simple ouvre sa fiche entière. */
+  aSaFiche(c: CibleAgir): boolean {
     const id = 'exterieurId' in c ? c.exterieurId : 'meubleId' in c ? c.meubleId : null;
-    if (id !== null && estMinerale(this.pays, id)) return this.ouvrir(c, ici);
+    return id !== null && estMinerale(this.pays, id);
+  }
+  override nommer(c: CibleAgir, ici: Vec): void {
+    if (this.aSaFiche(c)) return this.ouvrir(c, ici);
     super.nommer(c, ici);
   }
 

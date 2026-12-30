@@ -50,7 +50,9 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
   };
   function placer(): void {
     if (!sur) return;
-    const [r, z] = [hote().getBoundingClientRect(), sur.getBoundingClientRect()];
+    const [q, z] = [hote().getBoundingClientRect(), sur.getBoundingClientRect()];
+    // Le panneau de l'ordinateur a un bord : on se place en dedans.
+    const r = { left: q.left + hote().clientLeft, top: q.top + hote().clientTop, width: q.width, height: q.height };
     const [l, haut] = [boite.offsetWidth, boite.offsetHeight];
     const borner = (v: number, max: number): number => Math.max(BORD, Math.min(max - BORD, v));
     const [cx, cy] = [z.left - r.left + z.width / 2, z.top - r.top + z.height / 2];
