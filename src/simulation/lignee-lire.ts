@@ -1,4 +1,4 @@
-import { de } from '../donnees/elision';
+import { de } from '../economie/elision';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { EtatJeu } from '../jeu/contrat';

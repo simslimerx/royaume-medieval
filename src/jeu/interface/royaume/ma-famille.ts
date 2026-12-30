@@ -1,4 +1,4 @@
-import { de } from '../../../donnees/elision';
+import { de } from '../../../economie/elision';
 import { type IdMetier, METIERS } from '../../../donnees/metiers';
 import { SAVOIR } from '../../../simulation/donnees/lignee';
 import { bouton, h, presser } from '../dom';

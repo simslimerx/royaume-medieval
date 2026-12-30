@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { de } from '../../src/donnees/elision';
+import { de } from '../../src/economie/elision';
 import { jugementDe, metierPour } from '../../src/jeu/interface/lectures';
 
 describe('les mots justes', () => {

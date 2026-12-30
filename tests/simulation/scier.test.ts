@@ -160,10 +160,14 @@ describe('les menus', () => {
     expect(ficheDe(r, { tasId: 'tas-9' })!.lignes.find((l) => l.id === 'scier')!.vers).toEqual({ scier: 'tas-9' });
     const f = ficheDe(r, { scier: 'tas-9' })!;
     expect(f.lignes.map((l) => [l.id, l.sorte, l.detail])).toEqual([
-      ['scier-3', 'proposee', '2 bûches, 2 h de travail.'], ['scier-6', 'proposee', '4 bûches, 4 h de travail.'], ['scier-12', 'proposee', '8 bûches, 8 h de travail.'],
+      ['scier-3', 'proposee', '2 bûches, 3 h de travail.'], ['scier-6', 'proposee', '4 bûches, 6 h de travail.'], ['scier-12', 'proposee', '8 bûches, 11 h de travail.'],
       ['scier-tout', 'proposee', 'Il garde le bois de ton feu et celui de tes chantiers.'],
     ]);
     const donne = ok(f.lignes[0]!.ordre!(r) as { ok: true; etat: EtatJeu }).etat;
+    // Le temps annoncé est celui qu'il y met vraiment : deux heures d'un menuisier, près de trois pour lui.
+    let [x, minutes] = [donne, 0];
+    for (let i = 0; i < 60 * 24 && moi(x).ordres.length; i++) { x = S.avancer(x, 1 / 60); const a = moi(x).activite; if (a.genre === 'travailler' && a.etape === 'faire') minutes++; }
+    expect(Math.round(minutes / 60)).toBe(3);
     const fini = jusqua(donne, sansOrdre);
     // Il a pris le tas que l'on a touché.
     expect(fini.simulation!.stocks.find((x) => x.id === 'tas-9')?.contenu.bois ?? 0).toBeCloseTo(3, 6);

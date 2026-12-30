@@ -1,4 +1,4 @@
-import { de } from '../../donnees/elision';
+import { de } from '../../economie/elision';
 import { nombre } from '../../economie';
 import { PARCELLE_TYPE, bouches, moissonAvec, moissonType } from './moissons';
 import { lignePre } from './elevage';

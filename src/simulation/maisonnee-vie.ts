@@ -1,4 +1,4 @@
-import { de } from '../donnees/elision';
+import { de } from '../economie/elision';
 import type { EtatJeu } from '../jeu/contrat';
 import { pieceSous, poseMonde } from '../modele';
 import { METIERS } from '../donnees/metiers';

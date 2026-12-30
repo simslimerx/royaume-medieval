@@ -1,4 +1,4 @@
-import { de } from '../donnees/elision';
+import { de } from '../economie/elision';
 import { MEUBLES } from '../donnees/meubles';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { EtatJeu } from '../jeu/contrat';

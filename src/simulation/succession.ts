@@ -1,4 +1,4 @@
-import { de } from '../donnees/elision';
+import { de } from '../economie/elision';
 import type { IdMetier } from '../donnees/metiers';
 import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte, hacher } from '../rendu/alea';

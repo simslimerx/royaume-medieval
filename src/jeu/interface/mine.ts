@@ -1,4 +1,4 @@
-import { de } from '../../donnees/elision';
+import { de } from '../../economie/elision';
 import { heuresPour } from './temps';
 import { RESSOURCES } from '../../donnees/ressources';
 import { quantiteEnClair } from '../../economie';

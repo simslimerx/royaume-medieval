@@ -1,4 +1,4 @@
-import { de } from '../../../donnees/elision';
+import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
 import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';

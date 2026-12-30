@@ -4850,14 +4850,17 @@ async function chasse(vue) {
   const finie = await etat(lire);
   verifier(finie.nouvelle.quoi === 'prise' || finie.nouvelle.quoi === 'bredouille', 'une prise, ou bredouille');
   await photo('apres-la-partie');
-  // Quelqu'un marche vers elles : elles s'en vont, puis reviennent.
-  const elles = await cadrer(o, c.perdrix.id, 14);
-  await lire(([x, y]) => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x, y, chemin: [], ordres: [] } : p)) } }); }, [elles.x + 6, elles.y]);
+  // Le coup de filet les a déjà fait fuir : on attend qu'elles soient revenues et calmes. Sans cela, c'est cette peur-là que l'on verrait, ou rien si elle vient de passer.
   await vitesse(lire, 1);
-  await o.attendre(500);
+  const peur = () => lire((id) => !!window.jeu.moteur.monde.animaux.fuites.groupes.get(id)?.peur, c.perdrix.id);
+  for (let k = 0; k < 120 && await peur(); k++) await o.attendre(500);
+  verifier(!(await peur()), 'après le filet, elles reviennent');
+  // Puis quelqu'un vient tout près, et y reste : elles s'en vont. D'assez près pour qu'on les voie : de trop loin, une perdrix n'est pas dessinée et ne bouge pas.
+  await cadrer(o, c.perdrix.id, 6);
+  await lire((id) => { const { moteur: m, session: { partie } } = window.jeu; const e = partie.etat; const [q] = m.gibierVu(e, id); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x + 6, y: q.y, chemin: [], ordres: [], autonome: false, activite: { genre: 'oisif', etape: 'faire', reste: 1 } } : p)) } }); }, c.perdrix.id);
+  for (let k = 0; k < 40 && !(await peur()); k++) await o.attendre(250);
+  verifier(await peur(), 'elles fuient quand on arrive');
   await photo('elles-s-envolent');
-  const partis = () => lire(() => [...window.jeu.moteur.monde.animaux.fuites.groupes.values()].some((g) => g.peur));
-  verifier(await partis(), 'elles fuient quand on arrive');
   // La page Chasse.
   await vitesse(lire, 0);
   await t.bouton('Royaume', '.outils');
