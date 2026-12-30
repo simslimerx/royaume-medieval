@@ -1,0 +1,18 @@
+import type { Sol } from '../../carte/contrat';
+
+/** La vie d'un rang de vigne (`treilles.ts`), au mètre. Une campagne va du premier jour de l'hiver au dernier de l'automne. Aucune logique ici. */
+export const VIGNE = {
+  /** Paniers de raisin par mètre et par an, sur une terre ordinaire. Seize mètres font tourner un pressoir une fois. */
+  paniers: 1,
+  /** Le coteau est son meilleur sol. Ailleurs qu'ici : `sinon`. */
+  sols: { coteau: 1.2, plaine: 1, foret: 0.8, rive: 0.8, humide: 0.6 } as Readonly<Partial<Record<Sol, number>>>,
+  sinon: 0.6,
+  /** Heures d'ouvrage par mètre. */
+  heures: { tailler_vigne: 0.25, vendanger: 0.3 },
+  /** On peut encore tailler les premiers jours du printemps. */
+  tailleAuPrintemps: 4,
+  /** Pas taillé du tout, il ne donne que cette part ; taillé à moitié, entre les deux. Il n'en meurt jamais. */
+  sansTaille: 0.6,
+  /** Qui n'a rien d'autre à faire y va jusqu'à cette distance (m). Le vigneron, lui, va partout. */
+  auRepos: 60,
+} as const;

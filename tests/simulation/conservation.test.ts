@@ -169,20 +169,22 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     const pressoir = e.exterieurs.at(-1)!.id;
     e = ok(M.poserMeuble(e, { type: 'tonneau', point: p(5.2, 7.7), angle: 0 })).etat;
     const tonneau = e.meubles.at(-1)!.id;
+    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [p(20, 24), p(36, 24)] })).etat;
     e = batiTout(e);
     (graine % 2 ? (['vigneron', 'transporteur'] as const) : (['paysan', 'transporteur'] as const)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
-    e = ok(S.creerChamp(loger(e), rect(20, 22, 10, 8), 'vigne')).etat;
-    e = avecSim(e, { parcelles: e.simulation!.parcelles.map((x) => (x.culture === 'vigne' ? { ...x, phase: 'mure' as const, croissance: 1, soin: 1, sol: 1, taillee: 1 } : x)) });
+    const rang = e.traces.at(-1)!.id;
+    e = loger(e);
     e = epandre(epandre(e, 'raisin', 20, p(36, 18), 8), 'pain', 40, p(16, 16), 24);
     e = garnir(e, tonneau, 'vin', 2);
     e = avecSim(e, { vin: { depuis: 0, millesimes: [{ an: 0, quantite: 2, age: 3 }], verres: {} } });
     let fetes = 0;
     e = jouer(e, a, 'vin', graine, 14, (x, h) => {
       const enCours = x.simulation!.fours?.fournees[0];
-      switch (h.entier(0, 5)) {
+      switch (h.entier(0, 6)) {
         case 0: case 1: return enCours ? x : tenter(x, S.lancerFournee(x, { objetId: pressoir, recette: 'vin' }));
         case 2: return enCours && h.chance(0.3) ? tenter(x, S.annulerFournee(x, enCours.id)) : x;
         case 3: { const r = S.lancerFete(avecSim(x, { richesse: { ...x.simulation!.richesse!, fetes: [x.simulation!.richesse!.niveau] } })); if (r.ok) fetes++; return tenter(x, r); }
+        case 4: return tenter(x, S.ordonner(x, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: rang }, { file: h.chance(0.5) }));
         default: return ordre(x, h);
       }
     });

@@ -17,7 +17,6 @@ import { feuDeCuisine, rationsPretes } from './cuisine';
 import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
 import { rangAuRepos } from './treilles';
-import { aTailler, auRepos, estVivace } from './vigne';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
@@ -471,8 +470,6 @@ export interface Champ {
   arrose?: true;
   /** On sèmera cela après la récolte. */
   ensuite?: IdCulture;
-  /** Une vigne plantée : trop jeune pour donner, à tailler, endormie, ou en feuilles. */
-  vigne?: 'jeune' | 'a_tailler' | 'repos' | 'pousse';
   /** Part de récolte en plus pour avoir alterné : 0,05, ou 0,1 après des pois. */
   alterne?: number;
   exterieurId?: string;
@@ -505,7 +502,7 @@ export const champs = parEtat((etat: EtatJeu): readonly Champ[] => {
     const perdu = p.phase === 'pousse' && perduAuGel(p, m.jour);
     const mur = p.phase === 'pousse' && !perdu ? resteAMurir(p, m.jour) : null;
     return {
-      id: p.id, culture: p.culture === 'ble' || p.culture === 'lin' || GRAINS.includes(p.culture) ? 'ble' : 'legumes', espece: p.culture, nom: nomDuChamp(p), ...(p.ensuite && { ensuite: p.ensuite }), ...(estVivace(p.culture) && (p.phase === 'pousse' || p.phase === 'mure') && { vigne: p.jeune ? 'jeune' as const : aTailler(p, m.jour) ? 'a_tailler' as const : auRepos(p, m.jour) || p.croissance <= 0 ? 'repos' as const : 'pousse' as const }), ...(bonusAlternance(p) > 1 && { alterne: bonusAlternance(p) - 1 }), ...(p.soif && { soif: p.soif }), ...(estArrose(m.sim.pas, p) && { arrose: true as const }), cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' || t?.genre === 'vendanger' ? q * (1 - p.fait / t.heures) : q] as const),
+      id: p.id, culture: p.culture === 'ble' || p.culture === 'lin' || GRAINS.includes(p.culture) ? 'ble' : 'legumes', espece: p.culture, nom: nomDuChamp(p), ...(p.ensuite && { ensuite: p.ensuite }), ...(bonusAlternance(p) > 1 && { alterne: bonusAlternance(p) - 1 }), ...(p.soif && { soif: p.soif }), ...(estArrose(m.sim.pas, p) && { arrose: true as const }), cases: p.cases, x: p.x, y: p.y, phase: p.phase, croissance: p.croissance, herbes: p.herbes, recolte: perdu ? [] : recolteDe(p).map(([r, q]) => [r, t?.genre === 'recolter' ? q * (1 - p.fait / t.heures) : q] as const),
       ...(p.phase === 'friche' && { friche: p.origine ? { de: p.origine, age: Math.min(1, (m.sim.pas - p.depuis) / (REPOUSSE.terre_nue * MINUTES_JOUR)) } : { de: 'neuf' as const, age: 0 } }),
       ...(p.exterieurId !== undefined && { exterieurId: p.exterieurId }), ...(mur !== null && { mur }), ...(p.pille !== undefined && { pille: p.pille }), ...(perdu && { perdu: true as const }),
       ...(t && { travail: { genre: t.genre, avancement: t.heures ? p.fait / t.heures : 0 } }), ...(raison && { raison }),

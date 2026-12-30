@@ -28,7 +28,6 @@ import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donne
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { avancerRang, travailDuRang } from './treilles';
-import { estVivace } from './vigne';
 import { EAU } from './donnees/eau';
 import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
@@ -202,7 +201,7 @@ function dUneTache(m: Monde, t: Tache): Travail {
 }
 /** Tout ce qu'il faut ; ou, quand il n'en reste nulle part, au moins la moitié : on sème clair plutôt que de laisser la terre nue. */
 const assezDeGraines = (m: Monde, p: Parcelle): boolean =>
-  p.graines >= grainesVoulues(p) - 1e-6 || (!estVivace(p.culture) && p.graines >= grainesVoulues(p) * CHAMP.clair && !sourceDe(m, 'graines_plants', p) && !m.sim.personnes.some((q) => quantite(q.porte, 'graines_plants') > RIEN));
+  p.graines >= grainesVoulues(p) - 1e-6 || (p.graines >= grainesVoulues(p) * CHAMP.clair && !sourceDe(m, 'graines_plants', p) && !m.sim.personnes.some((q) => quantite(q.porte, 'graines_plants') > RIEN));
 /** Graines à garder pour les légumes, qui nourrissent les premiers : le blé attend, sauf si le joueur l'a mis devant. */
 const grainesGardees = (m: Monde, p: Parcelle): number =>
   vivriere(p.culture) ? 0 : m.sim.parcelles.filter((q) => vivriere(q.culture) && q.priorite >= p.priorite && (q.phase === 'friche' || q.phase === 'bechee') && peutSemer(q.culture, m.jour)).reduce((s, q) => s + Math.max(0, grainesVoulues(q) - q.graines), 0);
@@ -218,7 +217,7 @@ export function vivresAssures(m: Monde): boolean {
 }
 /** Une récolte mûre se perd, et des légumes semés trop tard affament l'hiver. Le blé, lui, attend son tour. Le joueur peut toujours remettre à plus tard : priorité basse. */
 const champPresse = (m: Monde, p: Parcelle, genre: GenreTravail): boolean =>
-  p.priorite > 1 && !m.sim.seulement && (genre === 'recolter' || genre === 'vendanger' || (vivriere(p.culture) && (genre === 'becher' || genre === 'semer') && semable(p, m.jour) && !vivresAssures(m)));
+  p.priorite > 1 && !m.sim.seulement && (genre === 'recolter' || (vivriere(p.culture) && (genre === 'becher' || genre === 'semer') && semable(p, m.jour) && !vivresAssures(m)));
 function dUneParcelle(m: Monde, id: string): Travail | null {
   const p = m.sim.parcelles.find((x) => x.id === id);
   const w = p && travailParcelle(p, m.jour);
@@ -876,11 +875,9 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
   }
   return null;
 }
-/** « Tenir les champs », donné avant la vigne, vaut aussi pour elle : qui récolte vendange, qui désherbe taille. */
-const VIGNE_AUSSI: Readonly<Partial<Record<GenreTravail, GenreTravail>>> = { vendanger: 'recolter', tailler_vigne: 'desherber' };
 /** Un travail répond-il à un ordre permanent ? */
 export const repondA = (t: Travail, c: Consigne): boolean =>
-  (c.travaux.includes(t.genre) || (VIGNE_AUSSI[t.genre] !== undefined && c.travaux.includes(VIGNE_AUSSI[t.genre]!))) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
+  c.travaux.includes(t.genre) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
 /** Ranger attend que le personnage du joueur n'ait plus rien à faire (`rangerAuRepos`), sauf les vivres qu'il rentrait déjà entre deux travaux : les œufs, et tous sans le réglage des cultures. Jamais ce qui est promis. */
 const rangeEnPassant = (m: Monde, p: Personne, { cle, transport: r }: Travail): boolean => {
   const s = m.sim.rangeSeul !== false && r && estNourriture(r.ressource) ? stockDe(m, cle.slice(2)) : undefined;
@@ -962,7 +959,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
     if (fini) acheverTache(m, tache);
   } else if (t.cle[0] === 'p') {
     const p = m.sim.parcelles.find((x) => x.id === id)!;
-    if (t.genre === 'recolter' || t.genre === 'vendanger') moissonner(m, p, (Math.min(fait, t.heures) - p.fait) / t.heures);
+    if (t.genre === 'recolter') moissonner(m, p, (Math.min(fait, t.heures) - p.fait) / t.heures);
     if (fini) acheverParcelle(m, p, t.genre as 'becher');
     else remplacer(m.sim.parcelles, { ...p, fait });
   } else if (t.genre === 'vendanger' || t.genre === 'tailler_vigne') {

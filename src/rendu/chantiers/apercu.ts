@@ -9,7 +9,7 @@ import { boite, rectangle } from '../formes';
 import { rendreScene } from '../pipeline';
 import { herbe } from '../textures';
 import { placer } from '../volume';
-import { creerExterieur } from '../exterieur';
+import { creerExterieur, creerTrace } from '../exterieur';
 import { POSE_REPOS, type PoseAnimal, creerAnimaux, creerRocherSauvage, dessinerAnimal, dessinerLievre, estLievre, ombreAnimal, ombreLievre } from '../nature';
 import { VIGNETTES_PECHE, creerCollet, creerFilDePeche, creerGibier, creerLigne, creerPoissons, creerTrouDansLaGlace, vignettePeche, vignetteCulture, type OptionsCaravane, creerCaravane, PLACE_CLIENT, PLACE_MARCHAND, creerHalteMarchand, creerPilleurs, positionPilleur, type EspecePilleur, type Friche, type VueChamp, carreauxDuChamp, creerApercuChamp, creerBornage, creerCarreau, etatDuChamp, creerBaiesDeBuisson, creerBranchesAuSol, creerPierresAuSol, CULTURES_DESSINEES, type CultureDessinee, type EtatChamp, ESSENCES_ABATTUES, MARQUES_BABILLARD, OUTILS_DESSINES, creerArbreCouche, creerArbreEntame, creerBabillard, creerBaluchon, creerBranchages, creerChamp, creerFagots, creerFacon, creerFeuDeCamp, creerGerbes, creerHutte, creerLettre, creerMaisonEnChantier, creerMenuiseries, creerOutil, creerRocherExploite, creerSacGraines, creerSiege, creerSouche, creerStere, creerTas, CHARGES_MAX, chargeDUnVoyage, creerTasAuSol, creerTerreNue, etapesChantier } from '.';
 import { nappeEau } from '../nature/outils';
@@ -74,7 +74,7 @@ const STADES: readonly [string, Omit<EtatChamp, 'culture'>][] = [
   ['jachère', { phase: 'friche' }], ['labour en cours', { phase: 'friche', fait: 0.55 }], ['semé', { phase: 'bechee', fait: 1 }], ['levée', { phase: 'pousse', croissance: 0.16 }],
   ['croissance', { phase: 'pousse', croissance: 0.5 }], ['mûr', { phase: 'mure' }], ['moisson', { phase: 'moisson', fait: 0.62 }], ['chaumes', { phase: 'moisson', fait: 1 }],
 ];
-const NOMS: Record<CultureDessinee, string> = { vigne: 'Vigne', ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes', raves: 'Raves', choux: 'Choux', pois: 'Pois', oignons: 'Oignons', seigle: 'Seigle', herbes: 'Herbes' };
+const NOMS: Record<CultureDessinee, string> = { ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes', raves: 'Raves', choux: 'Choux', pois: 'Pois', oignons: 'Oignons', seigle: 'Seigle', herbes: 'Herbes' };
 const ONZE = CULTURES_DESSINEES.filter((c) => c !== 'chanvre');
 /** Trois mètres sur deux, pour voir de près. */
 const PRES = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: i >= 3 ? 1 : 0 }));
@@ -314,18 +314,15 @@ const PLANCHES: Record<string, Planche> = {
     l: 2.6, h: 2.6, colonnes: 11, echelle: 80,
     cases: () => [...ONZE.map((c) => ({ titre: `Vignette ${NOMS[c]}`, objets: en(vignetteCulture(c), 1.3, 1.3, 0, 1.8) })), ...[1, 7, 12].flatMap((n) => ONZE.map((c) => ({ titre: `${NOMS[c]} : ${n} charge${n > 1 ? 's' : ''}`, objets: en(creerTasAuSol(c, n * chargeDUnVoyage(c), 5), 1.3, 1.3) })))],
   },
-  // La vigne au fil de l'année, son pressoir et son raisin (chapitre 6).
+  // Le vin (chapitre 6) : les rangs de vigne au fil de l'année, le pressoir et le raisin.
   vin: {
-    l: 7.2, h: 5.2, colonnes: 5, echelle: 56,
+    l: 7.2, h: 4.4, colonnes: 4, echelle: 60,
     cases: () => {
-      const lopin = Array.from({ length: 4 }, (_, y) => Array.from({ length: 6 }, (_, x) => ({ x: (y % 2 ? 5 - x : x) + 3, y: y + 5 }))).flat();
-      const v = (titre: string, vue: Partial<VueChamp>, climat = 'ete', heure?: number): Case => ({ titre, objets: enCarreaux({ culture: 'vigne', phase: 'pousse', croissance: 1, herbes: 0, ...vue }, undefined, lopin), climat, ...(heure !== undefined && { heure }) });
-      const p = (titre: string, climat: string, heure?: number): Case => ({ titre, objets: [...creerExterieur('pressoir', 2, 2.6, 0, { graine: 3 }), ...creerExterieur('pressoir', 5.4, 2.6, 0, { graine: 3, modele: 1 })], climat, ...(heure !== undefined && { heure }) });
+      const rangs = (titre: string, climat: string, vendange = false, heure?: number): Case => ({ titre, objets: [1, 2.2, 3.4].flatMap((y, i) => creerTrace('rang_vigne', [{ x: 0.5, y }, { x: 6.7, y }], { graine: 5 + i, modele: i % 2, vendange })), climat, ...(heure !== undefined && { heure }) });
+      const p = (titre: string, climat: string, heure?: number): Case => ({ titre, objets: [0, 1].flatMap((modele) => creerExterieur('pressoir', 1.9 + 3.6 * modele, 2.2, 0, { graine: 3, modele })), climat, ...(heure !== undefined && { heure }) });
       return [
-        v('plantée à moitié', { phase: 'bechee', travail: { genre: 'semer', avancement: 0.5 } }, 'printemps'), v('nue, au printemps', { croissance: 0 }, 'printemps'), v('40 %', { croissance: 0.4 }), v('75 %', { croissance: 0.75 }), v('mûre', { phase: 'mure' }, 'automne'),
-        v('vendangée à moitié', { phase: 'mure', travail: { genre: 'recolter', avancement: 0.5 } }, 'automne'), v('endormie, automne', { croissance: 0 }, 'automne'), v('hiver', { croissance: 0 }, 'hiver'), v('mûre, nuit', { phase: 'mure' }, 'automne', 23), v('herbes et soif', { croissance: 0.8, herbes: 0.8, soif: 1 }),
-        p('pressoir', 'ete'), p('pressoir, automne', 'automne'), p('pressoir, hiver', 'hiver'), p('pressoir, nuit', 'ete', 23),
-        { titre: 'raisin : 1, 7 et 12 charges', objets: [1, 7, 12].flatMap((n, i) => en(creerTasAuSol('raisin', n * chargeDUnVoyage('raisin'), 5), 1.3 + 2.2 * i, 2.6)) },
+        rangs('printemps', 'printemps'), rangs('été', 'ete'), rangs('automne, à vendanger', 'automne'), rangs('automne, vendangés', 'automne', true), rangs('hiver', 'hiver'), rangs('nuit', 'automne', false, 23),
+        p('pressoir', 'ete'), p('pressoir, hiver', 'hiver'), p('pressoir, nuit', 'ete', 23), { titre: 'raisin : 1, 7 et 12 charges', objets: [1, 7, 12].flatMap((n, i) => en(creerTasAuSol('raisin', n * chargeDUnVoyage('raisin'), 5), 1.3 + 2.2 * i, 2.2)) },
       ];
     },
   },

@@ -39,13 +39,12 @@ describe('éteint, rien ne change', () => {
 });
 
 describe('les cultures', () => {
-  it('douze fiches, chacune rend sa semence, sauf la vigne, que l’on ne replante pas, et se dit en bon français', () => {
-    expect(S.ORDRE_CULTURES).toHaveLength(12);
+  it('onze fiches, chacune rend sa semence, et se dit en bon français', () => {
+    expect(S.ORDRE_CULTURES).toHaveLength(11);
     expect([...S.ORDRE_CULTURES].sort()).toEqual(Object.keys(S.TOUTES_CULTURES).sort());
     for (const id of S.ORDRE_CULTURES) {
       const f = S.TOUTES_CULTURES[id];
-      if (f.vivace) expect(f.recolte.graines_plants, id).toBeUndefined();
-      else expect(f.recolte.graines_plants! * Math.max(...Object.values(f.sols)), id).toBeGreaterThan(f.graines);
+      expect(f.recolte.graines_plants! * Math.max(...Object.values(f.sols)), id).toBeGreaterThan(f.graines);
       expect(f.phrase).toMatch(/^[A-ZÀ-Ü].*\.$/);
     }
     for (const [id, m] of Object.entries(FICHES_VERIFIEES)) expect(S.TOUTES_CULTURES[id as S.IdCulture].mots, id).toMatchObject(m!);
@@ -132,7 +131,7 @@ describe('seul, toujours le plus facile', () => {
   it('le reste est visible, marqué « plus tard » avec sa raison ; les alertes parlent de raves', () => {
     const e = allumer(nouvelle(1));
     const vues = S.cultures(e);
-    expect(vues).toHaveLength(12);
+    expect(vues).toHaveLength(11);
     expect(vues.filter((c) => c.conseillee)).toHaveLength(1);
     for (const c of vues) expect(!!c.plusTard, c.id).toBe(c.difficulte !== 'facile');
     const s = e.simulation!;

@@ -149,7 +149,6 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     avoine: libre('Avoine', 11),
     orge: libre('Orge', 12),
     lin: libre('Lin', 15),
-    vigne: libre('Vigne', 10),
   },
   plat: {
     cru: libre('Repas froid', 1),

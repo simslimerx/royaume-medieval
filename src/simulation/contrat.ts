@@ -643,7 +643,7 @@ export interface Tache {
 }
 
 /** Le blé et les légumes de toujours ; les autres avec `activerCultures`. Fiches : `donnees/cultures.ts`. */
-export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin' | 'vigne';
+export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin';
 export type PhaseParcelle = 'friche' | 'bechee' | 'pousse' | 'mure';
 /** Un champ redevenu friche : moissonné, tué par le gel, ou laissé mûr trop longtemps. */
 export type OrigineFriche = 'moisson' | 'gel' | 'perdue';
@@ -698,10 +698,6 @@ export interface Parcelle {
   fume?: true;
   /** Mûr : on récolte d'abord, puis c'est cela qu'on y sèmera. */
   ensuite?: IdCulture;
-  /** Une vigne (`vigne.ts`) : plantée depuis moins d'un hiver, elle ne donne rien ; campagne où on l'a taillée, et où on l'a vendangée ou laissée geler. */
-  jeune?: true;
-  taillee?: number;
-  finie?: number;
 }
 
 /** Arbre fruitier planté par le joueur. */
@@ -912,7 +908,7 @@ export interface Simulation {
   entrepots?: readonly Entrepot[] | undefined;
   /** Le vin à table (`vin-etat.ts`). ABSENT tant qu'on n'en a ni pressé ni acheté : personne n'en réclame, et la partie est la même qu'avant. */
   vin?: EtatVin;
-  /** Les rangs de vigne du jardin où l'on a mis la main (`treilles-etat.ts`). Absent : aucun. */
+  /** Les rangs de vigne où l'on a mis la main (`treilles-etat.ts`). Absent : aucun. */
   treilles?: readonly Treille[];
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;

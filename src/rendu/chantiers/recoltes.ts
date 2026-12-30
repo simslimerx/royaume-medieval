@@ -128,7 +128,7 @@ export const SORTES_TAS = ['fruits', 'raisins', 'legumes', 'gerbes', 'paille', '
 export type SorteTas = (typeof SORTES_TAS)[number];
 
 const SORTE_DE: Partial<Record<IdRessource | CultureDessinee, SorteTas>> = {
-  fruits: 'fruits', raisin: 'raisins', vigne: 'raisins', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', seigle: 'gerbes', orge: 'gerbes', avoine: 'gerbes', raves: 'raves', choux: 'choux', pois: 'pois', oignons: 'oignons', herbes: 'herbes', lin: 'lin', paille: 'paille', fourrage: 'foin',
+  fruits: 'fruits', raisin: 'raisins', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', seigle: 'gerbes', orge: 'gerbes', avoine: 'gerbes', raves: 'raves', choux: 'choux', pois: 'pois', oignons: 'oignons', herbes: 'herbes', lin: 'lin', paille: 'paille', fourrage: 'foin',
   riz: 'sacs', farine: 'sacs', sel: 'sacs', graines_plants: 'sacs', pain: 'sacs', fromage: 'sacs', viande: 'viandes', poisson: 'poissons', poisson_fume: 'poissons', plumes: 'sacs', oeufs: 'sacs', chaux: 'sacs', laine: 'sacs', fil: 'sacs',
 };
 /** Ressources qui s'empilent comme un matériau déjà dessiné. */

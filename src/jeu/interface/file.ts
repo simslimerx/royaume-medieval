@@ -54,7 +54,7 @@ const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
 };
 const ICONE_OUVRAGE: Readonly<Record<ActionOuvrage, NomIcone>> = { batir: 'construire', fabriquer: 'construire', tailler: 'construire', peindre: 'construire', monter: 'construire', amenager: 'construire', planter: 'jardin', creuser: 'pioche', poser: 'meubler', ameliorer: 'marteau', accueillir: 'agir' };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
-const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', tailler_vigne: 'Tailler', vendanger: 'Vendanger', apporter_graines: 'Semer' };
+const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
 const nomDuChamp = (etat: EtatJeu, c: ReturnType<typeof champs>[number]): string => (culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes');
 /** Les travaux du premier lot du chapitre 4 : la soif, les étages de la mine, les meules et les fours. */
 function travailDuLot(etat: EtatJeu, cle: string): { icone: NomIcone; nom: string; donne?: IdRessource; ou?: Vec } {

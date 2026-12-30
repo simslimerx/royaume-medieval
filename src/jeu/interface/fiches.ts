@@ -285,15 +285,10 @@ const NOMS_CULTURE = { ble: ['blé', 'du blé'], legumes: ['légumes', 'des lég
 const TRAVAIL_CHAMP: Readonly<Record<string, [string, string]>> = {
   becher: ['Bêcher', 'Retourner la terre avant de semer.'], semer: ['Semer', 'Mettre les graines en terre.'], desherber: ['Désherber', 'Les mauvaises herbes prennent la place.'],
   recolter: ['Moissonner', 'Rapporter la récolte à la réserve.'], apporter_graines: ['Semer', 'Apporter les graines, puis les semer.'],
-  tailler_vigne: ['Tailler', 'Une vigne taillée l’hiver donne tout son raisin.'], vendanger: ['Vendanger', 'Rapporter le raisin avant le gel.'],
 };
 const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 /** « Mûr dans 6 jours environ ». */
 export function phaseDuChamp(c: Champ): { texte: string; part: number } {
-  if (c.vigne && c.phase === 'mure') return { texte: 'Raisin mûr : à vendanger', part: 1 };
-  if (c.vigne === 'jeune') return { texte: 'Jeune vigne : du raisin après l’hiver', part: 0 };
-  if (c.vigne === 'a_tailler') return { texte: 'À tailler avant le printemps', part: c.travail?.avancement ?? 0 };
-  if (c.vigne === 'repos') return { texte: 'Les ceps se reposent', part: 0 };
   switch (c.phase) {
     case 'friche': return { texte: c.friche?.de === 'gel' ? 'Le gel a tout pris : à bêcher' : c.friche?.de === 'perdue' ? 'La récolte s’est perdue : à bêcher' : 'À bêcher', part: c.travail?.avancement ?? 0 };
     case 'bechee': return { texte: 'À semer', part: c.travail?.avancement ?? 0 };
@@ -345,7 +340,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
     if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
-    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${c.vigne ? 'Les ceps, plantés pour des années, sont perdus' : PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
+    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];
@@ -582,7 +577,8 @@ function ficheChose(etat: EtatJeu, c: Extract<CibleAgir, { chose: unknown }>['ch
   const titre = c.genre === 'exterieur' ? nomExterieur(etat, c.exterieurId) : c.genre === 'trace' ? ficheExterieur(etat.traces.find((t) => t.id === c.traceId)?.type ?? '')?.nom : 'Mur';
   const reparer = c.genre === 'maison' ? [] : lignesReparation(etat, c.genre === 'trace' ? { traceId: c.traceId } : { exterieurId: c.exterieurId });
   const rang = c.genre === 'trace' ? lireRang(etat, c.traceId) : null;
-  const vigne = rang?.travail && c.genre === 'trace' ? [proposer(etat, { id: 'vigne', nom: `${TRAVAIL_CHAMP[rang.travail]![0]} ce rang`, bouton: TRAVAIL_CHAMP[rang.travail]![0], detail: TRAVAIL_CHAMP[rang.travail]![1] }, { genre: 'cueillir', exterieurId: c.traceId }, `f:${c.traceId}`)] : [];
+  const [mot, detail] = rang?.travail === 'vendanger' ? ['Vendanger', 'Prendre le raisin avant l’hiver.'] : ['Tailler', 'Taillé l’hiver, il donne tout son raisin.'];
+  const vigne = rang?.travail && c.genre === 'trace' ? [proposer(etat, { id: 'vigne', nom: `${mot} ce rang`, bouton: mot, detail }, { genre: 'cueillir', exterieurId: c.traceId }, `f:${c.traceId}`)] : [];
   return titre ? { titre, ...(rang && { infos: [{ texte: rang.dit }] }), lignes: ici ? [...vigne, ...reparer, ...(c.genre === 'trace' ? closAupres(etat, ici) : []), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
 }
 function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null {

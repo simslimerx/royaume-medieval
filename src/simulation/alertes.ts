@@ -52,7 +52,6 @@ import { alertesMeteo } from './meteo';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
-import { estVivace } from './vigne';
 import { alertesVin } from './vin';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
@@ -287,9 +286,9 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     if (!pousse && p.phase !== 'mure') continue;
     const attente = CHAMP.attente - (m.sim.pas - p.depuis) / MINUTES_JOUR;
     if (pousse && perduAuGel(p, m.jour)) dit(`gel:${p.id}`, 'attention', `${majuscule(mots.ton)} ${mots.pasMur.split(' ').slice(1).join(' ')} avant le gel : ${mots.perdu}.`, ou);
-    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `${estVivace(p.culture) ? 'Vendange' : 'Moissonne'} ${mots.ton} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, ou);
-    else if (!pousse && !estVivace(p.culture) && attente < 5) dit(`champ:${p.id}`, 'attention', `${nomCulture(p.culture)} : la récolte est mûre et sera perdue dans ${jours(Math.max(1, Math.ceil(attente)))}.`, ou);
-    if ((pilles.get(p.id)?.part ?? 0) > 0.3) dit(`oiseaux:${p.id}`, 'attention', pousse ? 'Les oiseaux mangent ton semis : pose un épouvantail.' : `Les oiseaux mangent ${mots.ton} ${mots.pasMur.split(' ').at(-1)} : ${estVivace(p.culture) ? 'vendange' : 'moissonne'} vite, ou pose un épouvantail.`, ou);
+    else if (gel <= CHAMP.avertirGel && !pousse) dit(`gel:${p.id}`, gel <= 3 ? 'grave' : 'attention', `Moissonne ${mots.ton} avant le gel : il arrive dans ${jours(Math.max(1, Math.floor(gel)))}.`, ou);
+    else if (!pousse && attente < 5) dit(`champ:${p.id}`, 'attention', `${nomCulture(p.culture)} : la récolte est mûre et sera perdue dans ${jours(Math.max(1, Math.ceil(attente)))}.`, ou);
+    if ((pilles.get(p.id)?.part ?? 0) > 0.3) dit(`oiseaux:${p.id}`, 'attention', pousse ? 'Les oiseaux mangent ton semis : pose un épouvantail.' : `Les oiseaux mangent ${mots.ton} ${mots.pasMur.split(' ').at(-1)} : moissonne vite, ou pose un épouvantail.`, ou);
   }
 
   // Le travail arrêté : une phrase par raison.

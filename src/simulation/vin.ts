@@ -27,8 +27,8 @@ const JOUR = MINUTES_JOUR;
 const ecrire = (m: Monde, v: Partial<EtatVin>): void => void (m.sim.vin = { ...m.sim.vin!, ...v });
 /** Le premier vin du pays. Sans effet s'il y en a déjà eu. Celui que gardait une ancienne partie compte de ce jour. */
 export const ouvrirVin = (m: Monde): void => { m.sim.vin ??= { depuis: m.sim.pas, millesimes: [], verres: {} }; };
-/** Ce pays s'est-il mis au vin : une vigne (un champ, ou des rangs du jardin que l'on a vendangés), un pressoir, ou du vin déjà bu ? Le marchand le sait. */
-export const seMetAuVin = (m: Pick<Monde, 'sim' | 'etat'>): boolean => !!m.sim.vin || m.sim.parcelles.some((p) => p.culture === 'vigne') || !!m.sim.treilles?.some((x) => x.vendangee !== undefined) || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id));
+/** Ce pays s'est-il mis au vin : des rangs de vigne que l'on a plantés ou soignés (ceux qui dormaient déjà là ne comptent pas), un pressoir, ou du vin déjà bu ? Le marchand le sait. */
+export const seMetAuVin = (m: Pick<Monde, 'sim' | 'etat'>): boolean => !!m.sim.vin || !!m.sim.treilles?.length || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id));
 
 // ───────────── Au tonneau ─────────────
 

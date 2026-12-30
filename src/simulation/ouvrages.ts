@@ -309,6 +309,7 @@ export function ouvrerAuMetre(m: Monde, id: string, heures: number, habilete: nu
     const suite = resteAFaire(m.etat, c);
     if (!suite?.length) {
       fermerChantier(m, c);
+      if (c.genre === 'trace') planterRang(m, c.id);
       if (enRoche(c)) clore(m, c.id);
       return true;
     }
@@ -425,7 +426,6 @@ function situer(m: Monde, id: string, genre: 'mur' | 'trace' | 'pont' | 'sol'): 
   const l = resteAFaire(m.etat, c ?? { id, genre, x: 0, y: 0 });
   if (!l?.length) {
     if (c) fermerChantier(m, c);
-    if (c && l && genre === 'trace') planterRang(m, id);
     return;
   }
   if (!c) ajouterA(m.sim.chantiers, { ...nouveauChantier(id, genre, 'ouvrage', depot(m, genre, l, id)), type: l[0]!.cle });

@@ -9,10 +9,9 @@ import { ficheDe } from '../../src/jeu/interface/fiches';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { peutSemer, resteAMurir } from '../../src/simulation/champs';
 import { compter } from '../../src/simulation/commerce';
-import type { Parcelle, Personne } from '../../src/simulation/contrat';
-import { VIGNE } from '../../src/simulation/donnees/cultures';
+import type { Personne } from '../../src/simulation/contrat';
+import { VIGNE } from '../../src/simulation/donnees/vigne';
 import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { VIN, VIN_FAMILLES } from '../../src/simulation/donnees/vin';
 import { type Alentours, causesBonheur, versOuVa } from '../../src/simulation/familles-compte';
@@ -20,14 +19,13 @@ import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
 import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { avoirDe } from '../../src/simulation/avoir';
 import { tousLesTravaux } from '../../src/simulation/travaux';
-import { planterRang, rangAuRepos } from '../../src/simulation/treilles';
+import { planterRang, rangAuRepos, rangDuVigneron } from '../../src/simulation/treilles';
 import { ardeurAuVin, eauBue, joursEntreVerres, ouvrirVin, qualiteDe, seMetAuVin, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
-import { aTailler, campagne } from '../../src/simulation/vigne';
-import { brancher, ok, pret, rect } from './joueur';
+import { brancher, ok, pret } from './joueur';
 import { type Ferme, auJour, avecSim, donner, engager, ferme, nourrir, remplir } from './ferme';
 import { verifierComptes } from './verifier';
 
-/** Le vin (chapitre 6) : la vigne sur plusieurs années, le pressoir, le tonneau, la table, la soif, la fête, le marchand et les familles. */
+/** Le vin (chapitre 6) : les rangs de vigne sur plusieurs années, le pressoir, le tonneau, la table, la soif, la fête, le marchand et les familles. */
 brancher();
 S.lecturesSeveres(true);
 vi.setConfig({ testTimeout: 240_000 });
@@ -37,7 +35,6 @@ const fait = (e: EtatJeu, r: IdRessource): number => e.simulation!.bilan.fabriqu
 const recolte = (e: EtatJeu, r: IdRessource): number => e.simulation!.bilan.recolte[r] ?? 0;
 const metier = (e: EtatJeu, m: IdMetier): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => ({ ...p, metiers: { ...p.metiers, [m]: 1 } })) });
 const moi = (m: Pick<Monde, 'sim'>): Personne => m.sim.personnes.find((p) => p.id === S.ID_JOUEUR)!;
-const parcelle = (e: EtatJeu): Parcelle => e.simulation!.parcelles.at(-1)!;
 /** La ferme, avec ce qu'on y pose de plus, tout bâti ; du pain et du bois. */
 function lieu(types: readonly string[] = []): { f: Ferme; e: EtatJeu; c: { x: number; y: number } } {
   const f = ferme({ graine: 1 });
@@ -56,13 +53,6 @@ function cave(q: number, sansVin = false): { e: EtatJeu; m: Monde } {
   e = fermer(m);
   return { e, m: ouvrir(e) };
 }
-/** Une vigne de tant de mètres sur tant, plantée d'un coup au printemps : seule sa vie est essayée. */
-function vigne(e: EtatJeu, f: Ferme, jour: number, plus: Partial<Parcelle> = {}): EtatJeu {
-  e = ok(S.activerCultures(e)).etat;
-  e = ok(S.creerChamp(auJour(e, jour), rect(f.o.x + 5, f.o.y + 5, 8, 5), 'vigne')).etat;
-  return avecSim(e, { parcelles: e.simulation!.parcelles.map((p) => (p.culture === 'vigne' ? { ...p, sol: 1, ...plus } : p)) });
-}
-
 describe('les tables', () => {
   it('seize paniers font huit tonnelets ; la recette qui fixe le prix dit la même chose, et le vin vaut ce qu’il valait', () => {
     const r = RECETTES_FOUR.vin;
@@ -76,70 +66,6 @@ describe('les tables', () => {
   it('plus la maison est riche, plus on boit souvent', () => {
     for (let i = 1; i < VIN.tousLes.length; i++) expect(VIN.tousLes[i]!).toBeLessThanOrEqual(VIN.tousLes[i - 1]!);
     expect(VIN.ouvrier).toBeGreaterThan(VIN.tousLes[0]!);
-  });
-});
-
-describe('la vigne', () => {
-  it('ne se sème pas clair ; la première année ne donne rien, puis du raisin chaque automne, sans replanter', () => {
-    const { f, e: e0, c } = lieu();
-    let e = vigne(donner(engager(e0, 'vigneron', c), 'graines_plants', 20, c), f, 1);
-    const an: number[] = [];
-    const p0 = parcelle(e);
-    const plein = p0.surface * 0.4;
-    const phases = new Set<string>();
-    for (let j = 1; j < 3 * JOURS_ANNEE; j++) {
-      e = donner(S.avancer(e, 24), 'pain', 2, c);
-      if (j % 6 === 0) verifierComptes(e);
-      const p = parcelle(e);
-      phases.add(`${p.phase}${p.jeune ? ' jeune' : ''}`);
-      if (j % JOURS_ANNEE === JOURS_ANNEE - 12) an.push(recolte(e, 'raisin'));
-    }
-    expect(e.simulation!.bilan.utilise.graines_plants).toBeCloseTo(p0.surface * 0.15, 6);
-    // 0,4 panier par m² de bonne terre, moins un peu d'herbe et d'oiseaux.
-    expect(an[0]).toBe(0);
-    expect(an[1]).toBeGreaterThan(plein * 0.75);
-    expect(an[1]).toBeLessThanOrEqual(plein + 1e-6);
-    expect(an[2]! - an[1]!).toBeGreaterThan(plein * 0.75);
-    expect(phases).toContain('pousse jeune');
-    expect(parcelle(e).phase).not.toBe('friche');
-    expect(parcelle(e).culture).toBe('vigne');
-  });
-  it('plantée, elle dit quand viendra son premier raisin : l’automne d’après', () => {
-    const n = resteAMurir({ culture: 'vigne', croissance: 0, jeune: true }, 5);
-    expect(n).toBeGreaterThan(JOURS_ANNEE);
-    expect(n).toBeLessThan(2 * JOURS_ANNEE - 10);
-    // Du premier jour du printemps au dernier de l'été ; ni l'automne, ni l'hiver.
-    expect([0, 11, 25, 26].map((j) => peutSemer('vigne', j))).toEqual([true, true, true, false]);
-    expect(peutSemer('vigne', 40)).toBe(false);
-  });
-  /** Deux jours entre quatre semaines, sans personne qui travaille : la vie seule de la parcelle. */
-  const seule = (plus: Partial<Parcelle>, du: number, au: number): Parcelle => {
-    const { f, e } = lieu();
-    let x = vigne(e, f, 1);
-    x = auJour(avecSim(x, { personnes: [], parcelles: [{ ...parcelle(x), sol: 1, phase: 'pousse', graines: 0, soin: 1, depuis: 0, ...plus }] }), du);
-    return parcelle(S.avancer(x, 24 * (au - du)));
-  };
-  it('pas taillée, elle donne les trois cinquièmes, une seule fois comptés ; elle n’en meurt pas', () => {
-    const [oui, non] = [campagne(JOURS_ANNEE), campagne(JOURS_ANNEE) - 1].map((taillee) => seule({ taillee, croissance: 0 }, JOURS_ANNEE - 1, JOURS_ANNEE + VIGNE.tailleAuPrintemps + 6)) as [Parcelle, Parcelle];
-    expect(non.soin / oui.soin).toBeCloseTo(VIGNE.sansTaille, 6);
-    expect(non.phase).toBe('pousse');
-    expect(aTailler({ culture: 'vigne', phase: 'pousse', taillee: 0 }, JOURS_ANNEE - 3)).toBe(true);
-    expect(aTailler({ culture: 'vigne', phase: 'pousse', taillee: 0 }, JOURS_ANNEE + 20)).toBe(false);
-  });
-  it('le gel prend le raisin oublié, jamais les ceps', () => {
-    const p = seule({ phase: 'mure', croissance: 1, taillee: 1 }, 2 * JOURS_ANNEE - 20, 2 * JOURS_ANNEE - 2);
-    expect(p).toMatchObject({ phase: 'pousse', croissance: 0 });
-    expect(p.jeune).toBeUndefined();
-  });
-  it('sa fiche dit où elle en est ; l’enlever prévient que les ceps sont perdus', () => {
-    const { f, e: e0 } = lieu();
-    const e = vigne(e0, f, 1, { phase: 'pousse', graines: 0, jeune: true, taillee: 0 });
-    const fiche = ficheDe(e, { parcelleId: parcelle(e).id })!;
-    expect(fiche.titre).toBe('Champ de vigne');
-    expect(fiche.avance!.texte).toMatch(/Jeune vigne/);
-    expect(JSON.stringify(fiche)).toMatch(/Les ceps, plantés pour des années, sont perdus/);
-    const hiver = auJour(avecSim(e, { parcelles: e.simulation!.parcelles.map(({ jeune: _j, ...p }) => p) }), JOURS_ANNEE - 5);
-    expect(ficheDe(hiver, { parcelleId: parcelle(e).id })!.avance!.texte).toMatch(/À tailler/);
   });
 });
 
@@ -208,59 +134,104 @@ describe('l’avoir', () => {
   });
 });
 
-describe('les rangs de vigne du jardin', () => {
-  const rang = (): { e: EtatJeu; id: string; f: Ferme } => {
-    const { f, e: e0 } = lieu();
-    const e = pret(ok(M.creerTraceObjet(e0, { type: 'rang_vigne', points: [{ x: f.o.x + 4, y: f.o.y + 6 }, { x: f.o.x + 14, y: f.o.y + 6 }] })).etat);
-    return { e, id: e.traces.at(-1)!.id, f };
-  };
-  it('déjà là, ils donnent dès l’automne ; ni besoin de vin, ni vin chez le marchand, et rien ne s’écrit avant qu’on y mette la main', () => {
+/** Un rang de vigne de tant de mètres, déjà debout. */
+function rang(long = 10): { e: EtatJeu; id: string; f: Ferme } {
+  const { f, e: e0 } = lieu();
+  const e = pret(ok(M.creerTraceObjet(e0, { type: 'rang_vigne', points: [{ x: f.o.x + 3, y: f.o.y + 6 }, { x: f.o.x + 3 + long, y: f.o.y + 6 }] })).etat);
+  return { e, id: e.traces.at(-1)!.id, f };
+}
+/** Ce que donne ce rang, bien taillé, sur sa terre. */
+const plein = (e: EtatJeu, id: string): number => S.lireRang(auJour(e, 1), id)!.paniers;
+const soigner = (e: EtatJeu, id: string): S.ResultatTache => S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id });
+
+describe('la vigne, en rangs', () => {
+  it('un mètre donne un panier sur une terre ordinaire, davantage sur un coteau', () => {
+    const { e, id } = rang(16);
+    expect(plein(e, id) / 16).toBeGreaterThanOrEqual(VIGNE.sinon - 1e-6);
+    expect(plein(e, id) / 16).toBeLessThanOrEqual(1.2 + 1e-6);
+    expect(VIGNE.sols.coteau!).toBeGreaterThan(VIGNE.sols.plaine!);
+    expect(S.TOUTES_CULTURES).not.toHaveProperty('vigne');
+  });
+  it('déjà là dans une ancienne partie, ils donnent dès l’automne ; ni besoin de vin, ni vin chez le marchand, et rien ne s’écrit avant qu’on y mette la main', () => {
     const { e, id } = rang();
-    expect(S.lireRang(e, id)).toMatchObject({ travail: 'tailler_vigne' });
+    expect(S.lireRang(e, id)).toMatchObject({ travail: 'tailler_vigne', vendange: false });
     expect(e.simulation!.treilles).toBeUndefined();
     expect(e.simulation!.vin).toBeUndefined();
     expect(seMetAuVin(ouvrir(e))).toBe(false);
     expect(S.lireRang(auJour(e, 30), id)).toMatchObject({ travail: 'vendanger' });
-    // Dix mètres, 0,4 panier par mètre, pas taillés.
-    expect(S.lireRang(auJour(e, 30), id)!.paniers).toBeCloseTo(10 * 0.4 * VIGNE.sansTaille, 1);
+    expect(S.lireRang(auJour(e, 30), id)!.paniers).toBeCloseTo(plein(e, id) * VIGNE.sansTaille, 6);
+    expect(S.lireRang(auJour(e, 20), id)).toMatchObject({ travail: null });
     expect(S.lireRang(e, 'inconnu')).toBeNull();
   });
-  it('sur ordre : taillés puis vendangés, tout leur raisin, une fois l’an ; les comptes sont bons', () => {
+  it('sur ordre : taillés puis vendangés, tout leur raisin, une fois l’an, plusieurs années de suite ; les comptes sont bons', () => {
     const { e: e0, id } = rang();
-    let e = ok(S.ordonner(e0, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id })).etat;
-    e = S.avancer(e, 24);
-    verifierComptes(e);
-    expect(e.simulation!.treilles).toEqual([{ id, taillee: 0 }]);
-    e = auJour(e, 30);
-    e = ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id })).etat;
-    e = S.avancer(e, 24);
-    verifierComptes(e);
-    expect(recolte(e, 'raisin')).toBeCloseTo(4, 1);
-    expect(S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id }).ok).toBe(false);
-    expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0 });
-    expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.treilles).toEqual(e.simulation!.treilles);
+    let e = e0;
+    const tout = plein(e, id);
+    for (const an of [0, 1]) {
+      const avant = recolte(e, 'raisin');
+      for (const jour of [1, 27]) {
+        e = nourrir(rang().f, auJour(e, an * JOURS_ANNEE + jour));
+        e = S.avancer(ok(soigner(e, id)).etat, 30);
+        verifierComptes(e);
+      }
+      expect(recolte(e, 'raisin') - avant).toBeCloseTo(tout, 6);
+      expect(e.simulation!.treilles).toEqual([{ id, an, taille: 1, vendange: 1 }]);
+      expect(soigner(e, id).ok).toBe(false);
+      expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0, vendange: true });
+      expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.treilles).toEqual(e.simulation!.treilles);
+    }
   });
-  it('ils ne sont dans aucune liste de travail ; seul qui n’a plus rien d’autre à faire y va', () => {
+  it('à moitié taillé, entre les deux ; à moitié vendangé, l’hiver ne prend que le reste, et l’année d’après repart de rien', () => {
     const { e, id } = rang();
+    const a = (treille: object, jour: number): S.VueRang => S.lireRang(auJour(avecSim(e, { treilles: [{ id, ...treille }] }), jour), id)!;
+    expect(a({ an: 0, taille: 0.5 }, 30).paniers).toBeCloseTo(plein(e, id) * 0.8, 6);
+    expect(a({ an: 0, taille: 1, vendange: 0.25 }, 30)).toMatchObject({ travail: 'vendanger', avancement: 0.25 });
+    expect(a({ an: 0, taille: 1, vendange: 0.25 }, 30).paniers).toBeCloseTo(plein(e, id) * 0.75, 6);
+    expect(a({ an: 0, taille: 1, vendange: 1 }, 40)).toMatchObject({ travail: 'tailler_vigne', avancement: 0, vendange: false });
+  });
+  it('le vigneron les soigne de lui-même ; les autres, seulement faute de mieux ; ils ne sont dans aucune liste de travail', () => {
+    const { e, id, f } = rang();
     const m = ouvrir(auJour(e, 30));
     expect(tousLesTravaux(m).some((t) => t.cle === `f:${id}`)).toBe(false);
-    expect(rangAuRepos(m, { ...moi(m), autonome: false })).toBeNull();
-    const la = m.etat.traces.find((t) => t.id === id)!.trace[0]!;
-    expect(rangAuRepos(m, { ...moi(m), x: la.x, y: la.y, autonome: true })?.cle).toBe(`f:${id}`);
+    const la = { x: f.o.x + 5, y: f.o.y + 8 };
+    expect(rangAuRepos(m, { ...moi(m), ...la, autonome: false })).toBeNull();
+    expect(rangDuVigneron(m, { ...moi(m), ...la, autonome: true })).toBeNull();
+    expect(rangAuRepos(m, { ...moi(m), ...la, autonome: true })?.cle).toBe(`f:${id}`);
+    let x = engager(auJour(e, 27), 'vigneron', la);
+    x = S.avancer(avecSim(x, { personnes: x.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, autonome: false } : p)) }), 30);
+    verifierComptes(x);
+    expect(recolte(x, 'raisin')).toBeGreaterThan(5);
+    expect(x.simulation!.personnes.reduce((n, p) => n + p.ordres.length, 0)).toBe(0);
   });
-  it('tout neuf, il attend un hiver', () => {
+  it('tout neuf, il attend un hiver ; et le marchand sait qu’on se met au vin', () => {
     const { e, id } = rang();
     const m = ouvrir(e);
     planterRang(m, id);
-    expect(S.lireRang(fermer(m), id)).toMatchObject({ travail: null, paniers: 0 });
-    expect(S.lireRang(auJour(fermer(m), JOURS_ANNEE + 1), id)).toMatchObject({ travail: 'tailler_vigne' });
-    expect(S.lireRang(auJour(fermer(m), JOURS_ANNEE - 5), id)!.travail).toBe('tailler_vigne');
+    const x = fermer(m);
+    expect(seMetAuVin(ouvrir(x))).toBe(true);
+    expect(S.lireRang(auJour(x, 30), id)).toMatchObject({ travail: null, paniers: 0 });
+    expect(S.lireRang(auJour(x, JOURS_ANNEE - 5), id)!.travail).toBe('tailler_vigne');
+    expect(S.lireRang(auJour(x, JOURS_ANNEE + 30), id)!.travail).toBe('vendanger');
+  });
+  it('tracé puis planté pour de bon par les gens, il est tout neuf', () => {
+    const { f, e: e0, c } = lieu();
+    let e = donner(donner(donner(engager(ok(S.activerOuvrages(e0)).etat, 'jardinier', c), 'graines_plants', 20, c), 'bois', 20, c), 'outils', 3, c);
+    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [{ x: f.o.x + 3, y: f.o.y + 6 }, { x: f.o.x + 7, y: f.o.y + 6 }] })).etat;
+    const id = e.traces.at(-1)!.id;
+    expect(S.lireRang(e, id)).toBeNull();
+    for (let j = 0; j < 12 && !S.lireRang(e, id); j++) e = S.avancer(e, 24);
+    expect(S.lireRang(e, id)!.dit).toMatch(/Tout jeune/);
+    verifierComptes(e);
+  });
+  it('un très long rang se trace d’un trait', () => {
+    const { f, e } = lieu();
+    expect(M.creerTraceObjet(e, { type: 'rang_vigne', points: [{ x: f.o.x - 4, y: f.o.y + 14 }, { x: f.o.x + 34, y: f.o.y + 14 }] }).ok).toBe(true);
   });
   it('sa fiche le dit, et propose de tailler ou de vendanger', () => {
     const { e, id } = rang();
     const t = e.traces.find((x) => x.id === id)!;
     const fiche = JSON.stringify(ficheDe(auJour(e, 30), { chose: { genre: 'trace', traceId: id } } as never, { ici: t.trace[0]! } as never));
-    expect(fiche).toMatch(/Raisin mûr : environ 2 paniers/);
+    expect(fiche).toMatch(/Raisin mûr : environ \d+ paniers/);
     expect(fiche).toMatch(/Vendanger ce rang/);
   });
 });

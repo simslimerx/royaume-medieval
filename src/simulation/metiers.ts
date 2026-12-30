@@ -1,3 +1,4 @@
+import { aDesRangs } from './treilles';
 import { METIERS_VILLAGE, PRETEURS } from './donnees/prets';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
@@ -313,7 +314,7 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   meunier: (m) => four(m, 'meule_bras', 'moulin_eau', 'moulin_vent'),
   boulanger: (m) => four(m, 'four_banal'),
   brasseur: (m) => four(m, 'cuve_biere'),
-  vigneron: (m) => m.sim.parcelles.some((p) => p.culture === 'vigne') || four(m, 'pressoir'),
+  vigneron: (m) => aDesRangs(m) || four(m, 'pressoir'),
   tisserand: (m) => four(m, 'metier_tisser'),
   potier: (m) => four(m, 'four_potier'),
   tapissier: (m) => four(m, 'metier_tapisserie'),

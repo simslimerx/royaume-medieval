@@ -49,7 +49,6 @@ export const ROLES_CHAMP = {
   becher: [{ decalage: 0, geste: 'becher' }, { decalage: -0.06, geste: 'rateler' }, { decalage: 0.5, geste: 'becher' }, { decalage: 0.44, geste: 'rateler' }],
   semer: [{ decalage: 0, geste: 'semer' }, { decalage: -0.06, geste: 'rateler' }, { decalage: 0.5, geste: 'semer' }, { decalage: 0.44, geste: 'rateler' }],
   recolter: [{ decalage: 0, geste: 'faucher' }, { decalage: -0.06, geste: 'botteler' }, { decalage: 0.5, geste: 'faucher' }, { decalage: 0.44, geste: 'botteler' }],
-  vendanger: [{ decalage: 0, geste: 'cueillir' }, { decalage: 0.5, geste: 'cueillir' }, { decalage: 0.25, geste: 'cueillir' }, { decalage: 0.75, geste: 'cueillir' }],
   desherber: [{ decalage: 0, geste: 'cueillir' }, { decalage: 0.5, geste: 'cueillir' }],
 } as const;
 /** La planche d'un potager posé, en parts de son rayon (celle du dessin, `rendu/exterieur/potager.ts`), et le pas de côté de qui la travaille du bord (m). */
