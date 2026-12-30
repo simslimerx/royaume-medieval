@@ -45,6 +45,10 @@ export interface Barres {
   /** La seule barre d'actions : principale, onglets de Construire, ou actions du moment, toujours à la même place. */
   outils: HTMLElement;
   annonces: HTMLElement;
+  /** Pour la colonne et le panneau de l'ordinateur (`bureau.ts`) : les cinq modes, les onglets de Construire, le nom de la chose choisie. */
+  modes(): Action[];
+  onglets(): Action[];
+  titre(): string;
   /** À appeler quand quelque chose a changé. */
   rafraichir(): void;
   /** À chaque image : l'heure et la bulle, seulement si leur texte change. */
@@ -91,29 +95,29 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
 
   const passer = (id: string, libelle: string, ic: NomIcone, actif?: boolean): Action => ({ id, libelle, icone: ic, commande: id, faire: () => commandes[id]!(), ...(actif !== undefined && { actif }) });
   const retour: Action = { id: 'retour', libelle: 'Retour', icone: 'fleche', commande: 'echapper', faire: () => s.revenir() };
+  const lesOnglets = (): Action[] => ONGLETS.filter(([nom]) => s.surLaCarte || nom !== 'terrain').map(([nom, ic, libelle]) => passer(`onglet.${nom}`, libelle, ic, s.onglet === nom));
+  const lesModes = (): Action[] => [
+    passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir' && s.tiroir !== 'menu')] : []), passer('construire', 'Construire', 'construire', false),
+    ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
+  ];
+  /** Sur ordinateur, le panneau a sa croix : pas de bouton Retour. */
+  const reculer = (): Action[] => (s.bureau ? [] : [retour]);
   /** Ce que la barre montre en ce moment. */
   const etage = (): { cle: string; titre: string; actions: Action[] } => {
     // On trace la terre d'une famille : rien d'autre ne se fait en même temps.
-    if (s.familles.trace) return { cle: 'actions', titre: '', actions: [retour, ...s.familles.actions()] };
+    if (s.familles.trace) return { cle: 'actions', titre: '', actions: [...reculer(), ...s.familles.actions()] };
     const c = contexte(s);
     const propres = !!s.solChoisi || !!s.main || s.trace.questions.length > 0 || !!s.selection.cible || (s.outil === 'terrain' || s.outil === 'batir' ? s.actionsOutil || !!s.nature : !!s.nature);
     if (propres && c.actions.length) {
       const actions = c.actions.filter((a) => !a.second);
       if (actions.length < c.actions.length) actions.push({ id: 'plus', libelle: 'Plus', icone: 'plus', actif: s.tiroir === 'plus', faire: () => s.ouvrir(s.tiroir === 'plus' ? null : 'plus') });
       // Terminer lâche ce que l'on tient : c'est aussi Retour.
-      return { cle: 'actions', titre: c.titre, actions: [...(actions.some((x) => x.id === 'terminer') ? [] : [retour]), ...actions] };
+      return { cle: 'actions', titre: c.titre, actions: [...(actions.some((x) => x.id === 'terminer') ? [] : reculer()), ...actions] };
     }
     if (!s.visite) {
-      const onglets = ONGLETS.filter(([nom]) => s.surLaCarte || nom !== 'terrain');
-      return { cle: 'onglets', titre: c.titre, actions: [retour, ...onglets.map(([nom, ic, libelle]) => passer(`onglet.${nom}`, libelle, ic, s.onglet === nom))] };
+      return { cle: 'onglets', titre: c.titre, actions: [retour, ...lesOnglets()] };
     }
-    return {
-      cle: 'principale', titre: c.titre,
-      actions: [
-        passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir' && s.tiroir !== 'menu')] : []), passer('construire', 'Construire', 'construire', false),
-        ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
-      ],
-    };
+    return { cle: 'principale', titre: c.titre, actions: lesModes() };
   };
   let signature = '';
   let etageVu = '';
@@ -204,7 +208,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
   let solVu = -1;
   let dit: string | null = '';
   return {
-    haut, vitesse, outils, annonces,
+    haut, vitesse, outils, annonces, modes: lesModes, onglets: lesOnglets, titre: () => titre.textContent ?? '',
     rafraichir() {
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.

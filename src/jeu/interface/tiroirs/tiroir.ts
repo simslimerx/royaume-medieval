@@ -1,3 +1,4 @@
+import { enBureau } from '../bureau';
 import { indiquerSuite } from '../defilement';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
@@ -24,7 +25,8 @@ export function creerTiroir(fermer: () => void, chercher: () => void): Tiroir {
 
   let depart: { x: number; y: number } | null = null;
   tete.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('button')) return;
+    // Sur ordinateur, le panneau est posé à côté de la colonne : il se ferme par sa croix, il ne se tire pas.
+    if (enBureau() || (e.target as Element).closest('button')) return;
     depart = { x: e.clientX, y: e.clientY };
     try { tete.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ }
   });

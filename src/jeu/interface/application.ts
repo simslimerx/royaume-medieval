@@ -7,6 +7,7 @@ import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
 import { type Aide, creerAide, schemaDeuxDoigts } from './aide';
 import { creerBarres } from './barre';
+import { creerBureau, reglerBureau, tenirACote } from './bureau';
 import { creerCalque } from './calque';
 import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
@@ -141,6 +142,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const voir = (ou: { x: number; y: number }): void => {
     // Le panneau des débuts couvrirait ce que l'on montre.
     premiersPas?.replier();
+    s.ancre = ou;
     s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
     s.recolte.montrerEtage(ou);
     s.version++;
@@ -177,6 +179,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
   const fermerCatalogue = (): void => {
     vueCatalogue?.fermer();
+    s.version++;
     depiler(coucheCatalogue);
     canvas.focus({ preventScroll: true });
   };
@@ -188,6 +191,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
   const fermerAide = (): void => {
     aide!.element.hidden = true;
+    s.version++;
     depiler(coucheAide);
     canvas.focus({ preventScroll: true });
   };
@@ -211,6 +215,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
   const fermerRoyaume = (): void => {
     pageRoyaume?.fermer();
+    s.version++;
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
   };
@@ -221,6 +226,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
     bande?.basculer(false);
     s.arreterGeste();
+    // Sur ordinateur, la carte reste là, à côté : on n'y bâtit pas pendant que l'on lit Royaume.
+    if (s.bureau && !s.visite) s.changerOutil(s.avantConstruire);
     s.ouvrir(null);
     pageRoyaume ??= creerPageRoyaume(peintre, {
       ferme: fermerRoyaume,
@@ -367,6 +374,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       if (fermerDialogue()) return true;
       if (ficheCiel?.ouverte()) return ficheCiel.fermer(), true;
       if (bande && !bande.tiroir.hidden) return bande.basculer(false), true;
+      // La fenêtre d'une chose, ouverte sur la carte à côté de Royaume.
+      if (s.bureau && s.panneau) return s.revenir();
       if (aide && !aide.element.hidden) {
         fermerAide();
         return true;
@@ -388,10 +397,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const detecteur = suivreMode((m) => {
     etiqueterTout(racine, m);
     s.souris = m === 'clavier';
+    s.bureau = reglerBureau(m);
     s.version++;
   }, signal);
   etiqueterTout(racine, detecteur.mode);
   s.souris = detecteur.mode === 'clavier';
+  s.bureau = reglerBureau(detecteur.mode);
   void lireDisposition().then(() => etiqueterTout(racine, detecteur.mode));
 
   const barres = creerBarres(s, peintre, commandes, () => detecteur.mode);
@@ -426,11 +437,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (personneId.startsWith('ma-famille/')) return ouvrirRoyaume('Ma famille');
     if (estDeFamille(personneId)) {
       s.familles.ouvrir(personneId);
+      s.ancre = ou;
       s.camera.approcher({ x0: ou.x - 4, y0: ou.y - 4, x1: ou.x + 4, y1: ou.y + 4 }, ECHELLE_VOIR);
       return;
     }
     s.changerOutil('agir');
     s.recolte.recevoir(personneId);
+    s.ancre = ou;
     s.camera.approcher({ x0: ou.x - 3, y0: ou.y - 3, x1: ou.x + 3, y1: ou.y + 3 }, ECHELLE_VOIR);
   } }) : null;
   if (vie) barres.annonces.prepend(vie.messages);
@@ -487,6 +500,16 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   diagnostic.hidden = location.hash !== '#diagnostic';
 
   const bas = h('div', 'bas', tiroir.element, barres.outils);
+  // ── Sur ordinateur : la colonne des cinq boutons, et les panneaux à sa gauche
+  const pages = (): HTMLElement[] => [aide?.element, vueCatalogue?.element, pageRoyaume?.element].filter((e): e is HTMLElement => !!e && !e.hidden);
+  const fermerPages = (): void => {
+    if (aide && !aide.element.hidden) fermerAide();
+    if (vueCatalogue && !vueCatalogue.element.hidden) fermerCatalogue();
+    if (pageRoyaume && !pageRoyaume.element.hidden) fermerRoyaume();
+  };
+  const bureau = creerBureau(s, commandes, barres, bas, tiroir.element, { page: () => pages()[0] ?? null, fermerPages });
+  bas.prepend(bureau.tete);
+  const aCote = tenirACote(s, [carteFamille.element, carteRencontre.element]);
   const ecriture = creerEcriture(s);
   // ── Se repérer dans un pays : chez soi, et la mini-carte
   const allerVers = (b: { x0: number; y0: number; x1: number; y1: number }): void => {
@@ -506,7 +529,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, carteRencontre.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, bureau.modes, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -651,7 +674,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const cle = `${l}x${haut}@${dpr}`;
     const place = (e: HTMLElement): number => (e.hidden ? 0 : paysage ? zone(e).width : zone(e).height);
     // En paysage, un tiroir ouvert prend la place de la barre : on retient la place qu'elle occupe, pour que la carte ne saute pas.
-    if (barres.outils.offsetParent) placeBarre = paysage ? l - zone(barres.outils).left : haut - zone(barres.outils).top;
+    const b = s.bureau ? bureau.place(l) : null;
+    if (b) placeBarre = b.colonne;
+    else if (barres.outils.offsetParent) placeBarre = paysage ? l - zone(barres.outils).left : haut - zone(barres.outils).top;
     const fixe = placeBarre;
     // Le clavier du téléphone couvre le bas de la page : pendant une recherche, le tiroir se pose au-dessus de lui.
     const v = window.visualViewport;
@@ -659,6 +684,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.style.setProperty('--clavier', `${touches}px`);
     racine.classList.toggle('au-clavier', touches > 80);
     const m = { haut: zone(barres.haut).bottom, bas: paysage ? 0 : fixe, gauche: 0, droite: paysage ? fixe : 0 };
+    s.camera.flottant = s.bureau;
     if (cle !== taille) {
       const premiere = !taille;
       taille = cle;
@@ -677,11 +703,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const carte = paysage ? l : haut - m.haut - fixe;
     racine.style.setProperty('--tiroir-max', `${Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
     racine.style.setProperty('--vignette-cote', `${Math.max(40, Math.min(88, Math.floor(carte * PART_TIROIR) - (s.vit ? PLACE_PRIX : PLACE_TEXTES)))}px`);
-    const variable = Math.max(0, place(tiroir.element) - (paysage ? fixe : 0));
+    const variable = Math.max(0, (b ? b.panneau : place(tiroir.element)) - (paysage ? fixe : 0));
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
     // Les annonces restent au-dessus de la partie visible de la carte.
     racine.style.setProperty('--bas', `${fixe + (paysage ? 0 : variable)}px`);
-    racine.style.setProperty('--cote', `${paysage ? fixe + variable : 0}px`);
+    racine.style.setProperty('--cote', `${b ? b.panneau : paysage ? fixe + variable : 0}px`);
     if (s.ecriture) {
       const e = ecriture.masque(haut);
       s.camera.masque = { ...s.camera.masque, haut: Math.max(0, e.haut - m.haut), bas: Math.max(0, e.bas - m.bas) };
@@ -754,6 +780,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (!s.visite && annulerJusqua !== Infinity) annulerJusqua = 0;
   };
   const rafraichir = (): void => {
+    s.bureau = reglerBureau(detecteur.mode);
+    // Un seul panneau à la fois : ce qui s'ouvre sur la carte remplace la page.
+    if (s.bureau && (s.tiroir || s.familles.trace || (!s.visite && pageRoyaume && !pageRoyaume.element.hidden))) fermerPages();
     racine.dataset.outil = s.outil;
     if (s.main?.genre === 'mur') indiquerMur();
     else racine.querySelector('.indication')?.remove();
@@ -800,7 +829,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (premiersPas) premiersPas.rafraichir(!s.familles.trace && !s.tiroir && !s.main && !s.ecriture && !s.dictee.enCours);
     else invite.hidden = !partie.vide || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     // Le panneau de départ occupe ce coin de l'écran.
-    if (moi) moi.hidden = !!s.familles.trace || !(s.promeneur.horsDeVue || s.etages.luiAilleurs) || !s.visite || !!s.tiroir || !!s.ecriture || !invite.hidden;
+    if (moi) moi.hidden = !!s.familles.trace || !(s.promeneur.horsDeVue || s.etages.luiAilleurs) || !s.visite || (!!s.tiroir && !s.bureau) || !!s.ecriture || (!invite.hidden && !s.bureau);
+    bureau.rafraichir();
     mesurer();
   };
 
@@ -835,6 +865,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     carteFile.suivre(performance.now());
     carteFamille.suivre(performance.now());
     carteRencontre.suivre(performance.now());
+    aCote();
     questionTerrain.suivre();
     menuMeubler.suivre(performance.now());
     souris.suivre();
@@ -954,6 +985,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       moteur.detruire();
       racine.replaceChildren();
       racine.removeAttribute('style');
+      reglerBureau(null);
       delete racine.dataset.outil;
       delete racine.dataset.tiroir;
       racine.classList.remove('ecrit');

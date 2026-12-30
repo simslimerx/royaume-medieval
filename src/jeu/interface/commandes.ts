@@ -47,7 +47,22 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     // Bâtir et Terrain ont leurs propres actions : elles prennent la place des onglets.
     s.actionsOutil = !t;
   };
+  /** Sur ordinateur, Construire ouvre et referme son panneau, sur le dernier onglet. */
+  const construireAuBureau = (): void => {
+    const libre = !s.main && !s.selection.cible && !s.nature && !s.solChoisi;
+    const ouvert = !s.visite && libre && (s.tiroir ? s.tiroir !== 'menu' : s.actionsOutil);
+    if (s.visite) s.changerOnglet();
+    else {
+      s.prendre(null);
+      s.selection.choisir(null);
+      s.nature = s.solChoisi = null;
+    }
+    const t = TIROIRS[s.onglet] ?? null;
+    s.actionsOutil = !ouvert && !t;
+    s.ouvrir(ouvert ? null : t);
+  };
   const construire = (): void => {
+    if (s.bureau) return construireAuBureau();
     if (s.visite) return s.changerOnglet();
     // Déjà en train de construire : on retrouve les onglets.
     s.prendre(null);

@@ -108,7 +108,7 @@ const GLISSER_DEUX = 26;
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
   /** D'où l'on est entré dans Construire : on y revient en le quittant. */
-  private avantConstruire: 'regarder' | 'agir' = 'regarder';
+  avantConstruire: 'regarder' | 'agir' = 'regarder';
   /** Dernier onglet de Construire : c'est lui que le bouton rouvre. */
   onglet: Onglet = 'batir';
   /** Bâtir et Terrain : leurs propres actions ont pris la place des onglets dans la barre. */
@@ -296,6 +296,10 @@ export class Session implements EcouteurGestes {
   lue: Cible | null = null;
   /** Le joueur se sert d'une souris : elle a le double-clic, là où le doigt a l'appui long. */
   souris = false;
+  /** Présentation de l'ordinateur (`bureau.ts`) : colonne à droite, panneaux à côté, fenêtres au clic. */
+  bureau = false;
+  /** Où l'on a cliqué quelqu'un ou quelque chose (m) : sa petite carte se pose à côté. */
+  ancre: Vec | null = null;
   /** Garde une maison dans les plans du joueur : demande son nom, donc fourni par la page. */
   garderPlan: (maisonId: string) => void = () => {};
   /** Augmente quand un bouton ou un tiroir doit être revu. */
@@ -842,11 +846,17 @@ export class Session implements EcouteurGestes {
       this.main = null;
     }
     // Toucher à côté du petit menu le referme, et rien d'autre.
-    if (this.roulette.ouverte) return this.roulette.fermer();
+    if (this.roulette.ouverte) {
+      this.roulette.fermer();
+      // Sur ordinateur, le premier clic d'un double clic a ouvert la fenêtre : le second modifie la chose, comme avant.
+      if (double && this.bureau && this.visite) this.modifier(ecran);
+      return;
+    }
     if (this.fileOuverte) return this.montrerFile(false);
     if (this.recolte.pointage) return this.recolte.pointer(this.camera.versMonde(ecran));
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
+    this.ancre = p;
     if (this.visite && this.toucherEtage(p)) return;
     if (this.visite && !this.dictee.qui) {
       // Quelqu'un d'une famille, ou sa terre : sa petite carte. À côté, elle se referme, et rien d'autre.
@@ -880,6 +890,8 @@ export class Session implements EcouteurGestes {
       if (chose && (!this.tiroir || this.tiroir === 'recolte')) {
         this.lue = null;
         this.tiroir = null;
+        // Sur ordinateur, un clic simple ouvre sa fenêtre.
+        if (this.bureau && this.derouler(ecran)) return;
         return this.recolte.nommer(chose, p);
       }
       // Un tiroir ouvert : ce toucher ne fait que le refermer.
@@ -932,7 +944,7 @@ export class Session implements EcouteurGestes {
     if (vers !== null) {
       r.choisir(vers);
       this.vibrer(8);
-    } else if (chose && recolte.aNommer(chose)) recolte.nommer(chose, p);
+    } else if (chose && recolte.aNommer(chose)) { if (!this.bureau || !recolte.derouler(chose, p, this.camera.versEcran(p), false)) recolte.nommer(chose, p); }
     else if (this.outil === 'agir') this.allerDessous(p);
     return true;
   }
@@ -990,6 +1002,13 @@ export class Session implements EcouteurGestes {
   derouler(ecran: Vec): boolean {
     this.nouvelleAction();
     const p = this.camera.versMonde(ecran);
+    this.ancre = p;
+    // Sur ordinateur, quelqu'un d'une famille : la même petite carte qu'au clic simple.
+    const voisin = this.bureau && !this.tiroir && !this.dictee.qui ? this.familles.passantSous(p) : null;
+    if (voisin) {
+      this.familles.ouvrir(voisin);
+      return true;
+    }
     if (this.etages.sous(p)) {
       const c = this.recolte.active ? this.recolte.sous(p, PORTEE_VISITE) : null;
       if (c && this.recolte.derouler(c, p, ecran, false)) return true;
@@ -1219,6 +1238,12 @@ export class Session implements EcouteurGestes {
   /** Y a-t-il quelque chose à quitter ? Sinon la barre principale est là, et la carte seule. */
   get peutRevenir(): boolean {
     return !!this.familles.trace || !!this.familles.carte || this.maFamille.carte !== null || this.roulette.ouverte || this.fileOuverte || !!this.menuMeuble?.ouvert || !!this.dictee.enCours || !!this.main || !!this.tiroir || !!this.nature || !!this.selection.cible || this.outil !== 'regarder';
+  }
+  /** Sur ordinateur, la croix des outils de Bâtir ou de Terrain : le panneau se referme, on reste dans Construire. */
+  quitterActions(): void {
+    if (this.outil === 'terrain' && CREUSER.has(this.pinceau.travail)) this.pinceau.choisirTravail('agrandir');
+    this.actionsOutil = this.maisonEntiere = false;
+    this.version++;
   }
   /** Le bouton Retour, Échap et le retour du téléphone : un cran en arrière. Faux s'il n'y a rien à quitter. */
   revenir(): boolean {

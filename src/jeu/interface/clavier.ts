@@ -109,7 +109,7 @@ export const RACCOURCIS: readonly Raccourci[] = [
 /** Ce que fait la souris, pour le panneau des touches. */
 export const SOURIS: readonly [string, string][] = [
   ['Clic', 'Choisir, poser, tracer de coin en coin ; en Regarder ou en Agir, ouvrir un toit, une porte, un portail ou des volets'],
-  ['Clic, en Agir', 'Sur le sol, y envoyer son personnage ; sur un arbre, un champ, un chantier, dire ce que c’est ; sur un mur, refermer le toit'],
+  ['Clic, en Agir', 'Sur le sol, y envoyer son personnage ; sur une personne, un arbre, un champ, un chantier, ouvrir sa fenêtre ; sur un mur, refermer le toit'],
   ['Clic droit ou long, en Agir', 'Ce que l’on peut y faire : molette ou flèches pour choisir, clic ou Entrée pour valider, Échap pour renoncer'],
   ['Glisser', 'Bouger la carte ; tirer un coin, un mur, un bord ; déplacer la chose choisie ; avec une clôture, dessiner à main levée ; avec un sol, peindre'],
   ['Glisser, bouton droit ou du milieu', 'Bouger la carte'],

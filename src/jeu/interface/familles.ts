@@ -58,13 +58,19 @@ export class Familles {
   /** La famille sous ce doigt : quelqu'un, ou sa terre. Un toit fermé cache qui est dessous. */
   sous(p: Vec): string | null {
     if (!this.la) return null;
-    const ouverts = this.s.toitsOuverts();
-    const portee = Math.max(PRES, this.s.camera.metres(PORTEE));
-    const qui = gens(this.etat).filter((g) => g.famille && !g.abri && !(g.lieu === 'dedans' && !ouverts.includes(g.maisonId!)) && Math.hypot(g.x - p.x, g.y - p.y) < portee).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-    if (qui) return qui.famille!;
+    const qui = this.passantSous(p);
+    if (qui) return qui;
     const vide = laisseeEn(this.etat, p.x, p.y);
     if (vide) return vide;
     return this.maisonSous(p) ? null : (familleEn(this.etat, p.x, p.y)?.id ?? null);
+  }
+  /** La famille de celui qui est là, en personne ; pas sa terre. */
+  passantSous(p: Vec): string | null {
+    if (!this.la) return null;
+    const ouverts = this.s.toitsOuverts();
+    const portee = Math.max(PRES, this.s.camera.metres(PORTEE));
+    const qui = gens(this.etat).filter((g) => g.famille && !g.abri && !(g.lieu === 'dedans' && !ouverts.includes(g.maisonId!)) && Math.hypot(g.x - p.x, g.y - p.y) < portee).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    return qui?.famille ?? null;
   }
   /** La maison d'une famille à cet endroit, une fois couverte : son toit s'ouvre comme un autre. */
   maisonSous(p: Vec): string | null {
