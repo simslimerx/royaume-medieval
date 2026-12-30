@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Climat } from '../../src/carte/contrat';
 import { PLANS } from '../../src/donnees/plans';
 import type { PlanMaison } from '../../src/modele/plan';
 import { creerMaisonEnChantier } from '../../src/rendu/chantiers';
-import { REPERE_FENETRE, REPERE_PORTE } from '../../src/rendu/chantiers/maison';
+import { REPERES, type Reperes } from '../../src/rendu/chantiers/reperes';
+import { enregistrerOmbre } from '../../src/jeu/moteur/enregistreur';
 import type { ObjetScene } from '../../src/rendu/contrat';
 import { envPourHeure } from '../../src/rendu/env';
 import { direAPoser } from '../../src/jeu/interface/fiches';
@@ -34,37 +34,38 @@ const plan = (id: string, mur?: string): PlanMaison => {
   return { id, x: 0, y: 0, angle: 0.3, graine: 8, ...m, ...(mur && { pieces: m.pieces.map((q) => ({ ...q, mur })) }) } as PlanMaison;
 };
 const rien = { fondations: 0, murs: 0, charpente: 0, toit: 0, ouvertures: 0, sols: 0, portes: 0, fenetres: 0 };
-/** Repères de portes et de fenêtres peints par ces objets, couche par couche. */
-function compter(objets: ObjetScene[], couches: readonly string[], climat?: Climat): [number, number] {
+/** Nombre de formes peintes au sol et dans les murs. */
+function peindre(p: PlanMaison, a: object, reperes: Reperes): number {
   const { ctx, couleurs } = fauxContexte();
-  for (const o of objets) if (couches.includes(o.couche)) o.dessiner(ctx, envPourHeure(20, { pxParM: 24, climat }));
-  return [REPERE_PORTE, REPERE_FENETRE].map((c) => couleurs.filter((x) => x === c).length) as [number, number];
+  for (const o of creerMaisonEnChantier(p, { ...rien, ...a }, { reperes, abords: false })) if (o.couche !== 'toit') o.dessiner(ctx, envPourHeure(20, { pxParM: 24 }));
+  return couleurs.length;
 }
 
-describe('où seront les portes et les fenêtres d’un chantier', () => {
-  for (const mur of ['bois', 'pierre', 'torchis']) {
-    const p = plan('maison_artisan', mur);
-    const n = (type: string): number => p.ouvertures.filter((o) => o.type === type).length;
-    const tout: [number, number] = [n('porte'), n('fenetre')];
-    it(`${mur} : elles se voient toutes, du tracé au dernier mur`, () => {
-      expect(tout[0] * tout[1]).toBeGreaterThan(0);
-      for (const a of [{}, { fondations: 0.5 }, { fondations: 1 }]) expect(compter(creerMaisonEnChantier(p, { ...rien, ...a }), ['sol', 'mur'])).toEqual(tout);
-      for (const murs of [0.05, 0.3, 0.5, 0.75, 0.95, 1]) expect(compter(creerMaisonEnChantier(p, { ...rien, fondations: 1, murs }), ['sol', 'mur'])).toEqual(tout);
-    });
-    it(`${mur} : la charpente et le toit ne les cachent pas`, () => {
-      const base = { ...rien, fondations: 1, murs: 1 };
-      for (const a of [{ charpente: 0.5 }, { charpente: 1, toit: 0.5 }, { charpente: 1, toit: 1 }]) expect(compter(creerMaisonEnChantier(p, { ...base, ...a }), ['toit'])).toEqual(tout);
-    });
-    it(`${mur} : chaque repère s’en va quand l’ouverture est posée`, () => {
-      const base = { ...rien, fondations: 1, murs: 1, charpente: 1, toit: 1 };
-      expect(compter(creerMaisonEnChantier(p, { ...base, portes: 1, ouvertures: 0.5 }), ['toit'])).toEqual([0, tout[1]]);
-      expect(compter(creerMaisonEnChantier(p, { ...base, portes: 1, fenetres: 1, ouvertures: 1 }), ['toit'])).toEqual([0, 0]);
-    });
-  }
-  it('dans une rallonge, on ne marque pas ce qui tient déjà debout', () => {
-    const p = plan('chaumiere_double');
-    const debout = { ...p, pieces: p.pieces.slice(0, 1), ouvertures: p.ouvertures.filter((o) => o.pieceId === 'salle') };
-    expect(compter(creerMaisonEnChantier(p, rien, { debout }), ['sol'])[1]).toBe(p.ouvertures.filter((o) => o.type === 'fenetre' && o.pieceId === 'chambre').length);
+describe('ce qui annonce les ouvertures d’un chantier (maquette)', () => {
+  const p = plan('maison_artisan', 'bois');
+  const plus = (a: object, r: Reperes): number => peindre(p, a, r) - peindre(p, a, 'aucun');
+  const moments = [{}, { fondations: 0.5 }, { fondations: 1, murs: 0.3 }, { fondations: 1, murs: 1 }, { fondations: 1, murs: 1, charpente: 1, toit: 0.5 }];
+  it('est éteint par défaut : le dessin en ligne ne change pas', () => {
+    expect(REPERES).toBe('aucun');
+    for (const a of moments) expect(plus(a, REPERES)).toBe(0);
+  });
+  it('chaque version se voit du tracé au toit, puis s’en va', () => {
+    for (const r of ['piquets', 'composantes', 'ensemble'] as const) {
+      for (const a of moments) expect(plus(a, r)).toBeGreaterThan(0);
+      expect(plus({ fondations: 1, murs: 1, charpente: 1, toit: 1, ouvertures: 1, portes: 1, fenetres: 1 }, r)).toBe(0);
+    }
+  });
+  it('l’ensemble : la menuiserie arrive avec les murs', () => {
+    expect(plus({}, 'ensemble')).toBe(plus({}, 'piquets'));
+    expect(plus({ fondations: 1, murs: 0.3 }, 'ensemble')).toBeGreaterThan(plus({ fondations: 1, murs: 0.3 }, 'piquets'));
+  });
+  it('tous les modèles se dessinent, et leur ombre se laisse relever', () => {
+    for (const m of PLANS) for (const r of ['piquets', 'composantes', 'ensemble'] as const) {
+      const q = plan(m.id);
+      expect(peindre(q, { fondations: 1, murs: 0.5 }, r)).toBeGreaterThan(0);
+      const { maillage } = enregistrerOmbre(creerMaisonEnChantier(q, { ...rien, fondations: 1, murs: 0.5 }, { reperes: r }), envPourHeure(15));
+      expect(maillage?.sommets.every(Number.isFinite)).toBe(true);
+    }
   });
 });
 

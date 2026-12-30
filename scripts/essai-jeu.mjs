@@ -3352,6 +3352,8 @@ async function ouvertures(vue) {
     const ecart = (a, b) => { const e = Math.hypot(...a.map((x, i) => x - b[i])); if (e < moindre[0]) moindre = [e, nom]; return e; };
     const [portes, fenetres] = ['porte', 'fenetre'].map((t) => vues.filter((q) => q.type === t));
     verifier(portes.length && fenetres.length, `${nom} : une porte et une fenêtre au moins sont à l’écran (${JSON.stringify(vues)})`);
+    // Les repères sont en maquette (`src/rendu/chantiers/reperes.ts`) : leurs couleurs se mesureront une fois la version choisie.
+    if (!process.env.VITE_REPERES) return;
     for (const q of vues) for (const a of q.autres) verifier(ecart(q.ici, a) > ECART, `${nom} : une ${q.type} à venir se distingue de ce qui l’entoure (${JSON.stringify(q)})`);
     for (const p of portes) for (const f of fenetres) verifier(ecart(p.ici, f.ici) > ECART, `${nom} : une porte n’a pas l’air d’une fenêtre (${JSON.stringify([p, f])})`);
   };
