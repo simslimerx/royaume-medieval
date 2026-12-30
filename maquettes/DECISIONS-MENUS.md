@@ -511,8 +511,8 @@ Version « deux rangées », partout où l'on voit la carte. Le haut couvre 88 p
 
 Version « Petite bulle » : la carte qui s'ouvre en touchant les petites barres. 236 pixels de large, juste sous elles, sur téléphone comme sur ordinateur ; la carte du pays reste visible à droite.
 
-1. **En haut, le travail du moment**, à la place du titre « Ce que je fais » : son image, son nom, sa barre et « 40 % », la croix au bout. Rien à faire : « Attend du travail », et dessous « Tiens le doigt sur un arbre ou un champ ».
-2. **Ensuite**, une ligne repliée avec le nombre d'ouvrages (« 3 »), ou « Rien ». Dépliée, une ligne par ouvrage : le numéro, l'image, le nom. Dessous, en rouge, ce qui manque (« Il manque 2 lingots de fer »), au lieu de « Attend ». Les chantiers qu'il fait de lui-même suivent, sans numéro : « 2 %, de lui-même ».
+1. **En haut, le travail du moment**, à la place du titre « Ce que je fais » : son image, son nom, sa barre et « 40 % », une petite flèche (toucher ouvre Voir, Plus tard, Oublier), la croix au bout. Rien à faire : « Attend du travail », et dessous « Tiens le doigt sur un arbre ou un champ ».
+2. **Ensuite**, une ligne repliée avec le nombre d'ouvrages (« 3 »), ou « Rien ». Dépliée, une ligne par ouvrage : le numéro (celui de la carte), l'image, le nom. Dessous, en rouge, ce qui manque (« Il manque 2 lingots de fer »), au lieu de « Attend ». Les chantiers qu'il fait de lui-même suivent, sans numéro : « 2 %, de lui-même ».
    - Toucher un ouvrage ouvre ses boutons sur place, deux par rangée : **Voir**, **Plus tôt**, **Plus tard**, **Oublier** (en rouge). Un seul ouvert à la fois. Un chantier fait de lui-même n'a que **Voir**.
    - « Avant » et « Après » deviennent « Plus tôt » et « Plus tard ». « D'abord » s'enlève.
 3. **De lui-même**, repliée, dit ce qui est allumé (« Range », « Range, Fabrique », ou « Rien »). Dépliée, deux interrupteurs au lieu des cases à cocher : « Ranger ce qui traîne », « Fabriquer ce qui manque ». Les mêmes réglages qu'aujourd'hui.
@@ -686,6 +686,26 @@ Le créateur a lu les sept questions en résumé et a laissé choisir les répon
 - **X5, le salaire** : il se lit sous l'action « Salaire », « 5 pièces par jour », au lieu de « Ou nourri et logé ». Sans salaire : « Nourri et logé ».
 - **X6, « Que semer ? »** : quatre, puis « Le reste » ; la culture déjà choisie est toujours visible.
 - **X7, les petits menus de Construire** : avec la page Construire, plus tard.
+
+### 30 décembre, douzième et treizième séries (le haut de l'écran, un chantier, « Ce que je fais »)
+
+Répondu par le créateur, question par question.
+
+- **Y1, message trop long ou qui demande une réponse** : le toucher l'ouvre en entier, avec ses boutons.
+- **Y2, « Débuts 1/5 » avec un message** : juste sous les petites barres.
+- **Y3, alerte grave longue** : la phrase entière, la case descend (3 ou 4 lignes).
+- **Y4, une lettre pendant une alerte grave** : les deux, la lettre dessous.
+- **Y5, glisser un visiteur ou une lettre** : passe au message suivant, il reste.
+- **Y6, glisser « Trop tard pour semer… »** : vaut « Laisser », le jeu n'en reparle plus.
+- **Y7, plus de douze réserves** : d'abord ce qui manque à un chantier, puis l'ordre de la page Réserves ; chaque aliment a sa case.
+- **Y8** : remplacée par Z6.
+- **Z1, case rouge d'un chantier** : quand ce qui est sur place et tout ce que l'on a ailleurs ne suffit pas à ce chantier-là.
+- **Z2, ouvrage déjà demandé** : « Arrêter d'y travailler », et « En priorité ».
+- **Z3, téléphone couché, plus de trois matériaux** : cases plus basses, sans la petite barre.
+- **Z4, les numéros d'« Ensuite »** : ceux de la carte ; la liste commence à 2 quand le travail du moment est le n° 1.
+- **Z5, toucher le travail du moment** : ouvre ses boutons (Voir, Plus tard, Oublier), avec une petite flèche pour le montrer.
+- **Z6, Aujourd'hui, bloc « Toi »** : la même présentation que la bulle (Plus tôt, Plus tard, interrupteurs).
+- **Z7, un message court** : à côté des petites barres, pas par-dessus « Tout arrêter ».
 
 ## Demandé d'avance
 

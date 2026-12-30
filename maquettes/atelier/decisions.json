@@ -297,7 +297,8 @@
     "La petite bulle : le travail du moment en haut, le reste replié, la carte visible à côté.",
     "Ensuite : ses ouvrages numérotés, ce qui manque en rouge. Toucher un ouvrage ouvre Voir, Plus tôt, Plus tard, Oublier.",
     "De lui-même : deux interrupteurs, ranger et fabriquer.",
-    "« Scier des planches » et « D’abord » s’enlèvent."
+    "« Scier des planches » et « D’abord » s’enlèvent.",
+    "Toucher le travail du moment ouvre aussi ses boutons ; une petite flèche le montre."
    ]
   },
   {
@@ -442,11 +443,15 @@
   "Le mode Construire": {
    "A": "Avant",
    "B": "Le catalogue"
+  },
+  "Question · M1": {
+   "A": "Mon conseil",
+   "B": "L’autre choix"
   }
  },
  "ouverture": {
-  "ou": "construire_neuf",
-  "menu": "Le mode Construire",
+  "ou": "q-M1",
+  "menu": "Question · M1",
   "droite": "B"
  },
  "choisi": {
@@ -492,5 +497,12 @@
    ]
   }
  ],
- "questions": []
+ "questions": [
+  {
+   "id": "M1",
+   "page": "construire_neuf",
+   "nom": "Les modèles de lit",
+   "texte": "Les 6 lits. À gauche, en cases. À droite, un lit par ligne. Touche un lit : l’autre côté suit."
+  }
+ ]
 }
