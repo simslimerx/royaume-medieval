@@ -379,7 +379,8 @@ describe('la vigne, en rangs', () => {
     ouvrirVin(avec);
     expect(seMetAuVin(avec)).toBe(true);
     // On ne propose pas le pressoir avant la vigne.
-    expect(NIVEAUX_OBJETS.dehors['pressoir']!.niveau).toBe(NIVEAUX_OBJETS.dehors['rang_vigne']!.niveau);
+    const niveau = (id: string): number | undefined => Object.values(NIVEAUX_OBJETS).flatMap((l) => (l[id] ? [l[id]!.niveau] : []))[0];
+    expect([niveau('pressoir'), niveau('rang_vigne')]).toEqual([17, 17]);
   });
   it('un très long rang se trace d’un trait', () => {
     const { f, e } = lieu();
