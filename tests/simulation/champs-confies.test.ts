@@ -173,12 +173,48 @@ describe('être chargé d’un champ n’est pas y être', { timeout: 240_000 },
     for (const s of proches(e, 'buisson', 12)) { const r = S.designer(rallier(e, s), { genre: 'debroussailler', sauvageId: s.id }); if (r.ok) e = r.etat; }
     expect(moisson(e, 300)).toBeLessThan(60);
   });
+  it('l’avis pris au babillard donne le même droit au champ que « Chaque jour »', () => {
+    let e = mur(village(5, 6, 1));
+    const avis = { id: 'avis-1', babillardId: 'panneau', travail: CHAMPS, permanent: true, priorite: 2, bras: 1, pris: ['ouvrier-1'], etat: 'affiche' } as unknown as NonNullable<EtatJeu['simulation']>['avis'] extends readonly (infer A)[] | undefined ? A : never;
+    e = { ...e, exterieurs: [...e.exterieurs, { id: 'panneau', type: 'babillard', x: lui(e, J).x + 4, y: lui(e, J).y, angle: 0, graine: 1 } as EtatJeu['exterieurs'][number]], simulation: { ...e.simulation!, avis: [avis], faits: [...e.simulation!.faits!, { id: 'panneau', genre: 'exterieur', type: 'babillard', x: lui(e, J).x + 4, y: lui(e, J).y, qualite: 1 }] } };
+    const p = lui(e, J);
+    for (const s of proches(e, 'arbre', 40, 60)) e = rallier(e, s);
+    e = changer(e, 'ouvrier-1', { consignes: [{ travaux: ['abattre'], zone: { x: p.x, y: p.y, rayon: 60 } }] });
+    e = S.avancer(e, 0.1);
+    expect(lui(e, 'ouvrier-1').activite.cle).toBe(champDe(e));
+  });
+  it('le personnage aide celui qui est seul à un grand champ, et le jeu dit pourquoi', () => {
+    const vus = new Set<string>();
+    suivre(mur(village(20, 20, 1)), 6, (x) => { const a = S.aideAuChamp(x); if (a) vus.add(a.nom); });
+    expect([...vus]).toEqual(['Aubin']);
+    suivre(mur(village(20, 20, 3)), 6, (x) => void expect(auChamp(x).filter((id) => id !== J).length ? S.aideAuChamp(x) : null).toBeNull());
+  });
   it('au repas de l’ouvrier, le personnage n’est pas chassé d’un champ mûr', () => {
     let vide = 0;
     let vus = 0;
     suivre(deuxTravaux(mur(village(20, 20, 1))), 36, (x) => { const h = x.horloge.heure; if (h < 8 || h > 18) return; vus++; if (!auChamp(x).length) vide++; });
     expect(vus).toBeGreaterThan(600);
     expect(vide / vus).toBeLessThan(0.2);
+  });
+});
+
+describe('au début du printemps', { timeout: 120_000 }, () => {
+  /** La veille du printemps suivant : l'hiver finit, et il gèle encore. */
+  const finDHiver = (ouvriers: number, culture: IdCulture): EtatJeu => {
+    const e = village(6, 5, ouvriers, { culture });
+    const pas = 47 * 1440 + 9 * 60;
+    return { ...e, horloge: { ...e.horloge, jour: 47, heure: 9 }, simulation: { ...e.simulation!, pas, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, phase: 'bechee' as const, depuis: pas, graines: 10, fait: 0 })), personnes: e.simulation!.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, payeJusqua: 1e9 } } : p)) } };
+  };
+  it.each([['legumes', 0], ['legumes', 1], ['ble', 3]] as const)('%s : on attend que le gel passe, et le semis tient', (culture, ouvriers) => {
+    let seme = 0;
+    const e = suivre(finDHiver(ouvriers, culture), 24 * 6, (x) => { const c = S.champs(x)[0]!; if (c.phase === 'pousse') seme++; expect(x.simulation!.parcelles[0]!.origine).not.toBe('gel'); });
+    expect(seme).toBeGreaterThan(24 * 60);
+    expect(S.champs(e)[0]!.phase).toBe('pousse');
+  });
+  it('à qui le demande, le jeu dit qu’il gèle, et non qu’il est trop tard', () => {
+    const e = S.avancer(finDHiver(0, 'legumes'), 24);
+    const r = S.ordonner(e, J, { genre: 'champ', parcelleId: e.simulation!.parcelles[0]!.id });
+    expect(r.ok ? '' : r.raison).toMatch(/^Il gèle encore : on sèmera ces légumes dans \d jours?\.$/);
   });
 });
 

@@ -64,6 +64,7 @@ export const devisChantier = sure('devisChantier', S.devisChantier, null);
 export const etapeMaison = sure('etapeMaison', S.etapeMaison, null);
 export const chantierDe = sure('chantierDe', S.chantierDe, null);
 export const stockDeLObjet = sure('stockDeLObjet', S.stockDeLObjet, null);
+export const aideAuChamp = sure('aideAuChamp', S.aideAuChamp, null);
 export const ouvrageDuJoueur = sure('ouvrageDuJoueur', S.ouvrageDuJoueur, null);
 export const soucheSous = sure('soucheSous', S.soucheSous, null);
 export const avisJoueur = sure('avisJoueur', S.avisJoueur, null);

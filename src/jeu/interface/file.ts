@@ -4,7 +4,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
+import { aideAuChamp, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -176,13 +176,14 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
   // Une moisson mûre, des semailles pressées, la maison de la caravane : cela passe devant ses ordres, sans les oublier.
   const devant = !besoin && a.ordre === undefined && file.length > 0 && (a.genre === 'travailler' || a.genre === 'porter');
   const voyage = voyageDuJoueur(etat);
+  const aide = aideAuChamp(etat);
   const enCours = a.cle ? [`${a.cle}`, `c:${a.cle.slice(2)}`, `p:${a.cle.slice(2)}`] : [];
   // Il a des ordres et rien en main (le temps est en pause, on vient de les changer) : le premier est ce qu'il fera.
   const prochain = a.genre === 'oisif' && !suivi && !voyage ? file[0] : undefined;
   const maintenant: FileJoueur['maintenant'] = prochain ? { nom: prochain.nom, icone: prochain.icone, ...(prochain.donne && { donne: prochain.donne }), ...(prochain.part !== undefined && { part: prochain.part }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, suivi: prochain } : {
     nom: g.phrase, icone: besoin?.[1] ?? suivi?.icone ?? (g.travail ? ICONE_TRAVAIL[g.travail] : undefined) ?? 'moi', ...(suivi?.donne && { donne: suivi.donne }),
     ...(!besoin && ouvrage?.avancement !== undefined && { part: Math.round(ouvrage.avancement * 100) / 100 }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, ...(suivi && { suivi }),
-    ...(voyage ? { avant: direVoyage(g, voyage) } : besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : {}),
+    ...(voyage ? { avant: direVoyage(g, voyage) } : besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : aide ? { avant: `${aide.nom} est ${aide.femme ? 'seule' : 'seul'} pour ce champ : il l’aide.` } : {}),
   };
   const pris = new Set([...file.map((l) => l.cle), ...enCours]);
   const marques = tachesMarquees(etat);

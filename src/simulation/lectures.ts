@@ -82,6 +82,7 @@ export const feux = sure('feux', () => lecture.feux, vide);
 export const stocks = sure('stocks', () => lecture.stocks, vide);
 export const tachesMarquees = sure('tachesMarquees', () => lecture.tachesMarquees, vide);
 export const marquesAuSol = sure('marquesAuSol', () => lecture.marquesAuSol, vide);
+export const aideAuChamp = sure('aideAuChamp', () => lecture.aideAuChamp, nul);
 export const ouvrageDuJoueur = sure('ouvrageDuJoueur', () => lecture.ouvrageDuJoueur, nul);
 export const babillard = sure('babillard', () => lecture.babillard, () => ({ avis: [], aClouer: 0 }));
 export const feuilles = sure('feuilles', () => lecture.feuilles, vide);

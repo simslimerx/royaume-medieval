@@ -9,7 +9,7 @@ import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { acheverParcelle, attenteSemis, enSaison, grainesVoulues, heuresAvantSemis, moissonner, peutSemer, semable, travailParcelle } from './champs';
+import { acheverParcelle, attenteSemis, enSaison, attenteDuDegel, grainesVoulues, heuresAvantSemis, moissonner, peutSemer, semable, travailParcelle } from './champs';
 import type { IdMetier } from '../donnees/metiers';
 import { PHRASES_MOTIF } from './chemin';
 import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
@@ -35,7 +35,7 @@ import { attraitDuRangement, avancerFournee, detourne, estGardee, fournees, refu
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, sansCouper, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
-import { affichage, affichages, lecture } from './avis';
+import { affichage, affichages, consigneDe, lecture } from './avis';
 import { estFait, litsBatis, meubleDe } from './bati';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
@@ -826,6 +826,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
     const p = m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!;
     if (!semable(p, m.jour)) {
       const d = attenteSemis(p.culture, m.jour);
+      const degel = attenteDuDegel(p.culture, m.jour);
+      if (degel && degel <= CHAMP.avance && enSaison(p.culture, m.jour)) return `Il gèle encore : on sèmera ${CULTURES[p.culture].mots.ce} dans ${degel} jour${degel > 1 ? 's' : ''}.`;
       if (enSaison(p.culture, m.jour)) return `${tropTard(p.culture)} Ses graines sont gardées pour le printemps.`;
       return `Ce n’est pas le moment de semer ${CULTURES[p.culture].mots.du} : encore ${d} jour${d > 1 ? 's' : ''} à attendre.`;
     }
@@ -935,8 +937,19 @@ function saisonPresse(m: Monde, t: Travail): boolean {
   const c = m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!;
   return t.genre === 'desherber' ? c.herbes >= CHAMP.gene : semable(c, m.jour) && !peutSemer(c.culture, m.jour + CHAMP.finDeSaison, heuresAvantSemis(c));
 }
-/** Parmi ses travaux de chaque jour, où qu'il soit dans la liste, un champ qui n'attend plus : on ne laisse pas pourrir une moisson pour couper du bois. */
-export const champConfieQuiPresse = (m: Monde, p: Personne): Travail | null => (p.consignes.length ? lePlusUtile(m, p, (t) => saisonPresse(m, t) && p.consignes.some((c) => repondA(t, c))) : null);
+/** Parmi ses travaux de chaque jour, où qu'il soit dans la liste, ou l'avis qu'il a pris au babillard : un champ qui n'attend plus. On ne laisse pas pourrir une moisson pour couper du bois. */
+export function champConfieQuiPresse(m: Monde, p: Personne): Travail | null {
+  const avis = p.statut === 'solde' ? (m.sim.avis ?? []).filter((a) => a.etat === 'affiche' && a.pris.includes(p.id)).map((a) => consigneDe(m, a)) : [];
+  const liste = [...p.consignes, ...avis];
+  return liste.length ? lePlusUtile(m, p, (t) => saisonPresse(m, t) && liste.some((c) => repondA(t, c))) : null;
+}
+/** Le personnage du joueur travaille de lui-même à un champ où un seul des siens peine : lequel. Pour le dire à l'écran. */
+export function seulAuChamp(m: Monde, p: Personne): Personne | null {
+  const { cle, ordre } = p.activite;
+  const t = p.statut === 'joueur' && p.activite.genre === 'travailler' && ordre === undefined && cle?.[0] === 'p' ? travailDe(m, cle) : null;
+  const eux = t ? m.sim.personnes.filter((q) => yEst(q, t)) : [];
+  return eux.length === 1 ? eux[0]! : null;
+}
 /** Ce qui n'est pas « le travail qui attend » : son feu, son eau, son plat, et ce que règlent d'autres cases (ranger, fabriquer, soigner ses bêtes chaque jour). */
 export const sansAttendre = (p: Personne, t: Travail): boolean =>
   t.fabrique === true || ['garnir_feu', 'puiser', 'ranger', 'soigner'].includes(t.genre) || (t.cle[0] === 'u' && t.pour === p.id);
