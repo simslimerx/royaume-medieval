@@ -308,6 +308,10 @@
 /* « Demander Oui », au-dessus des boutons de la carte. */
 .question-carte { flex: none; }
 .question-carte > .question-cran { padding: 8px 12px 10px; border-top: 1px solid var(--trait); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.question-terrain { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--bas, 68px) + 10px); transform: translateX(-50%); width: 264px; max-width: calc(100% - 12px); border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; }
+.question-terrain[hidden] { display: none; }
+.question-terrain > .question-cran { border-top: 0; }
+@media (orientation: landscape) { .question-terrain { left: auto; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 0px) + 8px); transform: none; } }
 :is(.pied-famille, .pied-rencontre):empty { display: none; }
 :is(.pied-famille, .pied-rencontre).demande { gap: 8px; padding: 8px; }
 :is(.pied-famille, .pied-rencontre).demande > button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; white-space: nowrap; border: 1px solid var(--trait); border-radius: 8px; font-weight: 700; }
