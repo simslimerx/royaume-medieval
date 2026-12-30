@@ -3468,7 +3468,9 @@ async function entretien(vue) {
     for (let r = 4; r < 90; r += 2) for (let k = 0; k < 40; k++) {
       const p = { x: q.x + 20 + Math.cos((k * Math.PI) / 20) * r, y: q.y + 20 + Math.sin((k * Math.PI) / 20) * r };
       const c = s.recolte.sous(p, 12);
-      if (c && 'point' in c) { s.recolte.choisir(c, p); if (s.recolte.lire()?.lignes.some((l) => l.id === 'pecher')) return p; }
+      // Aucune bête à moins de cinq mètres : un lapin venu boire répondrait à la place de l'eau, et c'est bien ce que veut le jeu.
+      const bete = () => [0, 1.5, 3, 4.5].some((e) => [0, 1, 2, 3, 4, 5, 6, 7].some((j) => { const v = s.recolte.sous({ x: p.x + Math.cos((j * Math.PI) / 4) * e, y: p.y + Math.sin((j * Math.PI) / 4) * e }, 12); return !!v && 'gibierId' in v; }));
+      if (c && 'point' in c && !bete()) { s.recolte.choisir(c, p); if (s.recolte.lire()?.lignes.some((l) => l.id === 'pecher')) return p; }
     }
     return null;
   }, d);
