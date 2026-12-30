@@ -49,6 +49,7 @@ function maisons(etat: EtatJeu, d: DetailAvoir): VueDetail {
   const sortes = new Map<string, number>([['clôtures', d.dehors.clotures], ['sols', d.dehors.sols], ['canaux et fossés', d.dehors.canaux], ['murs', murs]]);
   for (const o of d.dehors.objets) { const nom = enPhrase(sorteDehors(o.type)?.nom ?? 'autres'); sortes.set(nom, (sortes.get(nom) ?? 0) + o.valeur); }
   const noms = [...sortes].filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  const rien = !bati.length && !noms.length && !Math.round(d.caravane.maison);
   return {
     lignes: arrondir([
       ...triees.slice(0, MAISONS_MONTREES), ...(autres.length ? [{ titre: autres.length > 1 ? `Les ${autres.length} autres` : 'Une autre', sous: 'Les moins chères', valeur: autres.reduce((s, x) => s + x.valeur, 0) }] : []),
@@ -56,7 +57,7 @@ function maisons(etat: EtatJeu, d: DetailAvoir): VueDetail {
       ...siVaut({ titre: 'Dehors', sous: `${enTete(noms.slice(0, SORTES_DITES).join(', '))}${noms.length > SORTES_DITES ? '…' : ''}`, valeur: [...sortes.values()].reduce((s, v) => s + v, 0) }),
       ...usure(d.use.toits, 'Usure des toits', 'À réparer'), ...usure(d.use.clotures, 'Usure des clôtures', 'À redresser'),
     ], avoirDe(etat).familles.maisons),
-    phrase: Math.round(d.use.toits) ? 'Répare tes toits, et tu retrouves ces pièces.' : Math.round(d.use.clotures) ? 'Redresse tes clôtures, et tu retrouves ces pièces.' : 'Une maison en chantier compte pour ce qui est déjà bâti.',
+    phrase: rien ? 'Aucune maison pour le moment.' : Math.round(d.use.toits) ? 'Répare tes toits, et tu retrouves ces pièces.' : Math.round(d.use.clotures) ? 'Redresse tes clôtures, et tu retrouves ces pièces.' : 'Une maison en chantier compte pour ce qui est déjà bâti.',
   };
 }
 

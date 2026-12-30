@@ -90,7 +90,7 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
           if (page) return o.aller(page);
           if (famille && ouverte() !== famille) std.plis.choisir('avoir', famille);
           o.peindre();
-          document.querySelector(`.royaume [data-cle="avoir/${famille}"]`)?.scrollIntoView({ block: 'start' });
+          document.querySelector(`.royaume [data-cle="${famille}"]`)?.scrollIntoView({ block: 'start' });
         } })],
       }));
     }
@@ -110,7 +110,7 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
     const moi = joueur();
     const bas = direProchain(v, nombre);
     const b = bouton('cadre-r marches-r', () => o.aller('Échelle'),
-      h('span', 'tete-r', moi ? o.dessinGens('rang', moi) : null, h('b', '', v.nom), h('em', '', `${v.nomRang}, niveau ${v.niveau} sur ${NIVEAUX_RICHESSE.length}`)),
+      h('span', 'niveau-std', moi ? o.dessinGens('rang', moi) : null, h('b', '', v.nom), h('em', '', `${v.nomRang}, niveau ${v.niveau} sur ${NIVEAUX_RICHESSE.length}`)),
       h('span', 'escalier-r', ...marchesDe(v.niveau).map((n, i) => {
         const marche = h('i', '');
         marche.style.height = `${18 + 11 * i}px`;
