@@ -2667,7 +2667,8 @@ async function personnage(vue) {
   // Le signe au-dessus de lui, et la phrase qui l'explique, sans rien demander.
   await t.bouton('Regarder', '.outils');
   await autour(ouLibre, 9);
-  await page.waitForFunction(() => /^Tu es enfermé/.test(document.querySelector('.alerte-grave')?.textContent ?? ''), null, { timeout: 15000 });
+  await page.waitForFunction(() => /^Tu es enfermé/.test(document.querySelector('.alerte-grave')?.getAttribute('aria-label') ?? ''), null, { timeout: 15000 });
+  verifier(/^Toi\s*Enfermé, sans porte$/.test(await page.locator('.alerte-grave').innerText()), 'en court : « Toi », « Enfermé, sans porte »');
   await photo('signe');
   await t.bouton('Agir', '.outils');
   await autour(ouLibre, 9);
@@ -3537,8 +3538,9 @@ async function entretien(vue) {
   verifier(await page.locator('.pastille-debuts').isVisible(), `les débuts restent (jour ${present})`);
   // Une lettre non lue se voit en même temps : l'alerte grave ne la cache pas.
   verifier(await lire(() => !window.jeu.session.recolte.lettre || !!document.querySelector('.annonce-lettre')?.offsetParent), 'la lettre se voit avec l’alerte du feu');
+  verifier(/^Pas de feu\s*(Hiver dans \d+ jours?|C’est l’hiver)$/.test(await page.locator('.alerte-grave').innerText()) && (await page.locator('.geste-alerte').innerText()) === 'Poser', `l’alerte du feu, en court (${await page.locator('.boite-alerte').innerText()})`);
   await photo('sans-feu');
-  await taper(o, '.alerte-grave');
+  await taper(o, '.geste-alerte');
   verifier((await lire(() => window.jeu.session.main?.type)) === 'foyer', 'le foyer est en main');
   await photo('foyer-en-main');
   await t.toucher(await m(chez.x, chez.y));
@@ -5615,12 +5617,12 @@ async function soif(vue) {
   await pause(0);
   await o.attendre(600);
   verifier(await lire(() => !window.jeu.session.recolte.lettre || !!document.querySelector('.annonce-lettre')?.offsetParent), 'la lettre se voit avec la soif grave');
-  verifier(/Boire/.test(await page.locator('.alerte-grave').innerText()), 'l’alerte grave porte son bouton');
+  verifier((await page.locator('.geste-alerte').innerText()) === 'Boire' && /^Toi\s*(Tu as très soif|Faible, tu as soif)$/.test(await page.locator('.alerte-grave').innerText()), `l’alerte grave porte son bouton (${await page.locator('.boite-alerte').innerText()})`);
   await photo('soif-grave');
   const p0 = await lui();
   await autour(p0, 5);
   await photo('signe');
-  await taper(o, '.alerte-grave');
+  await taper(o, '.geste-alerte');
   verifier(await lire(() => window.jeu.session.partie.etat.simulation.personnes[0].ordres[0]?.cle === 'd:soif/boire/joueur'), 'il va boire');
 
   // Il boit : à la rive, puis à son outre.
@@ -5761,8 +5763,8 @@ async function alertes(vue) {
   const { page, lire, photo, t } = o;
   /** Des vivres pour tant de jours, et rien d'autre à manger : un panier de légumes fait 0,8 jour. */
   const vivres = (jours) => lire((q) => { const { partie } = window.jeu.session; const e = partie.etat; partie.h = { ...partie.h, present: { ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => ({ ...p, porte: {} })), stocks: e.simulation.stocks.map((s, i) => ({ ...s, contenu: i ? {} : { bois: 30, ...(q && { legumes: q }) } })) } } }; }, jours && (jours + 0.5) / 0.8);
-  const dite = () => lire(() => { const b = document.querySelector('.alerte-grave'); return b?.offsetParent ? b.textContent : ''; });
-  const attendre = (debut) => page.waitForFunction((x) => { const b = document.querySelector('.alerte-grave'); const dit = b?.offsetParent ? b.textContent.replace(/\s/g, ' ') : ''; return x === null ? !/nourriture|manger/.test(dit) : dit.startsWith(x); }, debut, { timeout: 20000 });
+  const dite = () => lire(() => { const b = document.querySelector('.alerte-grave'); return b?.offsetParent ? b.getAttribute('aria-label') ?? b.textContent : ''; });
+  const attendre = (debut) => page.waitForFunction((x) => { const b = document.querySelector('.alerte-grave'); const dit = b?.offsetParent ? (b.getAttribute('aria-label') ?? b.textContent).replace(/\s/g, ' ') : ''; return x === null ? !/nourriture|manger/.test(dit) : dit.startsWith(x); }, debut, { timeout: 20000 });
   const boite = () => page.locator('.boite-alerte').boundingBox();
   /** Où est la carte, et ce qui est ouvert : rien de cela ne doit bouger. */
   const autour = () => lire(() => { const { session: s } = window.jeu; return JSON.stringify([s.camera.vue.cx.toFixed(2), s.camera.vue.cy.toFixed(2), s.camera.vue.echelle.toFixed(2), s.outil, s.tiroir, !!document.querySelector('.plein:not([hidden])')]); });
@@ -5804,6 +5806,7 @@ async function alertes(vue) {
   // Grave : elle s'écarte aussi, mais laisse sa trace.
   await vivres(1);
   await attendre('Il reste 1 jour');
+  verifier(/^1 jour de vivres\s*Il en faut vite$/.test(await page.locator('.alerte-grave').innerText()), 'grave : deux lignes courtes');
   if (o.ordi) { await page.keyboard.press('Escape'); await o.attendre(500); } else await ecarter(-1);
   await attendre(null);
   verifier(await page.locator('.trace-alerte').isVisible(), 'grave : sa trace reste');
@@ -5821,7 +5824,7 @@ async function alertes(vue) {
   const panneaux = () => lire(() => {
     const vus = (l) => l.flatMap((x) => [...document.querySelectorAll(x)]).filter((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && +getComputedStyle(e).opacity > 0.05);
     const ouverts = vus(['.roulette', '.carte-file']);
-    const annonces = vus(['.ligne-message', '.messages-vie > *', '.annonces > .bulle.visible']);
+    const annonces = vus(['.ligne-message', '.sous-message > *', '.messages-vie > *', '.annonces > .bulle.visible']);
     return { ouverts: ouverts.map((e) => e.className.split(' ')[0]), trace: annonces.some((e) => e.matches('.trace-alerte')), dessous: ouverts.flatMap((e) => { const a = e.getBoundingClientRect(); return annonces.filter((x) => { const b = x.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((x) => x.className); }) };
   });
   await taper(o, '.vie');
@@ -5841,6 +5844,114 @@ async function alertes(vue) {
   verifier(!(await panneaux()).ouverts.length, 'la pastille referme le panneau et remontre l’alerte');
   await o.contexte.close();
   console.log(`Une alerte s’écarte, et revient au cran suivant (${vue}).`);
+}
+
+/** Toutes les alertes graves, une à une : deux lignes jamais coupées, un bouton qui fait ce qu'il dit, la phrase entière d'un toucher ; seules, avec une lettre, avec d'autres messages. */
+async function alertesGraves(vue) {
+  const o = await paysNeuf(vue, 'graves');
+  const { page, lire, photo, t } = o;
+  const phrase = 'L’hiver arrive dans 2 jours et ta maison n’a pas encore de toit : il manque 12 bottes de paille et 30 bûches. Fauche des herbes hautes.';
+  const TOUTES = [
+    ['nourriture', 'Rien à manger', 'Cherche des vivres'], ['nourriture', 'Fin des vivres', 'Moins d’un jour'], ['nourriture', '1 jour de vivres', 'Il en faut vite'], ['provisions', 'Peu de vivres', '9 / 27 jours'], ['bois', 'Peu de bois', '3 / 20 bûches'],
+    ['toit', 'Pas de toit', 'Hiver dans 2 jours'], ['toit', 'Pas de porte', 'C’est l’hiver'], ['toit', 'Toit pas fini', '12 / 24 paille'], ['feu', 'Feu pas fini', 'Mets-le en priorité'], ['feu', 'Feu pas fini', 'Encore 12 jours'],
+    ['feu', 'Pas de feu', 'Hiver dans 12 jours', 'Poser un foyer'], ['travail:b:1', 'Le feu s’éteint', 'Plus de bois'], ['travail:b:1', 'Le feu est éteint', 'Bois hors d’atteinte'], ['gel:1', 'Moissonne vite', 'Gel dans 2 jours'],
+    ['sante:1', 'Guillaume', 'À bout, il a froid', 'Poser un foyer'], ['sante:1', 'Marguerite', 'Faible, elle a sommeil'], ['soif:1', 'Colin', 'Il a très soif', 'Boire'], ['soif:joueur', 'Toi', 'Soif, pas d’eau', 'Creuser un puits de fortune'],
+    ['loin:joueur', 'Toi', 'Faim, loin de tout', 'Rentrer'], ['enferme:1', 'Colin', 'Enfermé, sans porte'], ['plainte:1', 'Guillaume', 'Part demain : paie-le'], ['plainte:1', 'Marguerite', 'Part demain : elle a froid'],
+    ['famille_part:1', 'Les Charpentier', 'Partent dans 2 jours'], ['pret:1', 'Dette : 120 pièces', 'À rendre demain'], ['pret:1', 'Dette : 1 200 pièces', 'À rendre avant 18 h'], ['travail:u:1'],
+  ];
+  if (await page.locator('.invite.debuts > .fermer').isVisible()) await taper(o, '.invite.debuts > .fermer');
+  await lire(() => { const { session: s } = window.jeu; s.partie.reglerVitesse(0); s.changerOutil('agir'); });
+  /** Montre cette alerte-là, sans que le jeu la relise, et dit ce qui ne va pas à l'écran. */
+  const montrer = (alerte, plus = {}) => lire(async ([[id, titre, etat, bouton], x, longue]) => {
+    const { session: s } = window.jeu;
+    const r = s.recolte;
+    r.attente = 1e9;
+    [r.offre, r.tard, r.lettre] = [null, null, x.lettre ? 'essai' : null];
+    r.visiteur = x.visiteur ? { personneId: 'essai', texte: 'Le marchand est là', ou: { x: 1, y: 1 } } : null;
+    r.grave = { id, niveau: 'grave', phrase: longue, ou: { x: 100, y: 100 }, ...(titre && { court: { titre, etat } }), ...(bouton === 'Poser un foyer' && { poser: { type: 'foyer', nom: bouton } }), ...(bouton && bouton !== 'Poser un foyer' && { remede: { genre: { Boire: 'boire', Rentrer: 'rentrer' }[bouton] ?? 'puits', nom: bouton } }) };
+    s.version++;
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+    const fautes = [];
+    const vu = (q) => { const e = document.querySelector(q); return e?.offsetParent ? e : null; };
+    const boite = (e) => e.getBoundingClientRect();
+    const [texte, geste, pile, jauges] = ['.alerte-grave', '.geste-alerte', '.pile-message', '.vie'].map(vu);
+    if (!texte || !geste) return ['pas d’alerte'];
+    if (texte.getAttribute('aria-label')?.replace(/\s/g, ' ') !== longue) fautes.push('la voix ne dit pas la phrase entière');
+    if (geste.textContent !== (bouton ? bouton.split(' ')[0] : 'Voir') || !geste.getAttribute('aria-label')) fautes.push(`bouton « ${geste.textContent} »`);
+    if (titre) {
+      const lignes = [...texte.querySelectorAll('span > *')];
+      if (lignes.map((e) => e.textContent).join('/') !== `${titre}/${etat}`) fautes.push(`dit « ${texte.innerText} »`);
+      if (Math.round(boite(vu('.ligne-message')).height) !== 38) fautes.push(`haute de ${boite(vu('.ligne-message')).height}`);
+    }
+    for (const e of texte.querySelectorAll('span, b, em')) if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth || e.scrollHeight > e.clientHeight + 2 && e.clientHeight) fautes.push(`« ${e.textContent} » est coupé`);
+    for (const e of [texte, geste, vu('.reduire-alerte'), vu('.annonce-lettre'), vu('.autres-annonces')].filter(Boolean)) {
+      const sous = getComputedStyle(e, '::before');
+      const [l, h] = [Math.max(boite(e).width, parseFloat(sous.width) || 0), Math.max(boite(e).height, parseFloat(sous.height) || 0)];
+      if (l < 43.5 || h < 43.5) fautes.push(`« ${e.textContent} » : ${l.toFixed(0)} × ${h.toFixed(0)} px`);
+      if (boite(e).right > innerWidth || boite(e).left < 0) fautes.push(`« ${e.textContent} » dépasse`);
+    }
+    if (x.lettre && !vu('.annonce-lettre')) fautes.push('la lettre se cache');
+    if (x.visiteur && vu('.autres-annonces')?.textContent !== '1/2') fautes.push('« 1/2 » manque');
+    // Rien ne se couvre. Le tiroir des réserves, debout, passe exprès par-dessus.
+    const morceaux = [jauges, vu('.pastille-debuts'), vu('.ligne-message'), vu('.annonce-lettre'), vu('.invite.debuts'), innerWidth > innerHeight ? vu('.tiroir-res') : null].filter((e) => e && !(vu('.tiroir-res') && e.matches('.vie, .pastille-debuts')) && !(vu('.invite.debuts') && e.matches('.pastille-debuts')));
+    if (!pile.classList.contains('ouvert')) morceaux.forEach((e, i) => morceaux.slice(i + 1).forEach((f) => { const [a, b] = [boite(e), boite(f)]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) fautes.push(`${e.className} sur ${f.className}`); }));
+    return fautes;
+  }, [alerte, plus, phrase]);
+  const tailles = o.ordi ? [[1366, 768]] : vue === 'paysage' ? [[780, 360]] : [[360, 780], [320, 640]];
+  for (const [width, height] of tailles) {
+    await page.setViewportSize({ width, height });
+    await o.attendre(600);
+    for (const plus of [{}, { lettre: 1 }, { visiteur: 1 }, { lettre: 1, visiteur: 1 }]) for (const a of TOUTES) {
+      const fautes = await montrer(a, plus);
+      verifier(!fautes.length, `à ${width} px, ${a.join(' / ')} ${JSON.stringify(plus)} : ${fautes.join(' ; ')}`);
+      // À 360 px, le tableau du créateur tient à côté des petites barres.
+      if (width === 360 && a[1]) verifier(await lire(() => !document.querySelector('.pile-message').classList.contains('dessous')), `${a[1]} tient à côté des petites barres`);
+    }
+    const cas = TOUTES.find((a) => a[1] === 'Les Charpentier');
+    await montrer(cas, { lettre: 1 });
+    await photo(`alerte-et-lettre-${width}`);
+    // La phrase entière, puis Réduire.
+    await taper(o, '.alerte-grave');
+    verifier((await page.locator('.alerte-grave').innerText()).replace(/\s/g, ' ') === phrase && await page.locator('.reduire-alerte').isVisible(), 'le texte ouvre la phrase entière');
+    await photo(`ouverte-${width}`);
+    await taper(o, '.reduire-alerte');
+    verifier(/^Les Charpentier/.test(await page.locator('.alerte-grave').innerText()) && !(await page.locator('.reduire-alerte').isVisible()), '« Réduire » la referme');
+    // « 1/2 » passe au suivant, et y revient.
+    await montrer(cas, { visiteur: 1 });
+    await taper(o, '.autres-annonces');
+    verifier(await page.locator('.annonce-visiteur').isVisible() && !(await page.locator('.alerte-grave').isVisible()), '« 1/2 » passe au suivant');
+    await taper(o, '.autres-annonces');
+    verifier(await page.locator('.geste-alerte').isVisible(), 'et revient à l’alerte');
+    // Les réserves ouvertes : couché, l'alerte est à côté, entière.
+    if (width > height) {
+      await taper(o, '.bande-res');
+      const fautes = await montrer(cas, { lettre: 1 });
+      verifier(!fautes.length && await page.locator('.tiroir-res').isVisible(), `les réserves ouvertes : ${fautes.join(' ; ')}`);
+      await photo(`reserves-${width}`);
+      await taper(o, '.bande-res');
+    }
+    // Le panneau « Débuts » ne la cache pas.
+    await taper(o, '.pastille-debuts');
+    verifier(await page.locator('.invite.debuts').isVisible(), 'le panneau « Débuts » est ouvert');
+    const fautes = await montrer(cas, { lettre: 1 });
+    verifier(!fautes.length, `« Débuts » ouvert, à ${width} px : ${fautes.join(' ; ')}`);
+    await photo(`debuts-${width}`);
+    await taper(o, '.invite.debuts > .fermer');
+  }
+  // Chaque geste, d'un seul toucher, dans la vraie partie.
+  const geste = async (nom) => { await montrer(TOUTES.find((a) => a[3] === nom)); await taper(o, '.geste-alerte'); };
+  await geste('Rentrer');
+  verifier(await lire(() => window.jeu.session.partie.etat.simulation.personnes[0].ordres.some((x) => x.genre === 'manger')), 'Rentrer : il va manger');
+  await geste('Creuser un puits de fortune');
+  verifier(await lire(() => window.jeu.session.partie.etat.exterieurs.some((x) => x.type === 'puits_fortune')), 'Creuser : le puits est commandé');
+  await montrer(['nourriture', 'Rien à manger', 'Cherche des vivres']);
+  await taper(o, '.geste-alerte');
+  await o.attendre(1200);
+  verifier(await lire(() => { const { cx, cy } = window.jeu.session.camera.vue; return Math.hypot(cx - 100, cy - 100) < 40; }), 'Voir : la carte y va');
+  await geste('Poser un foyer');
+  verifier((await lire(() => window.jeu.session.main?.type)) === 'foyer' && !(await page.locator('.alerte-grave').isVisible()), 'Poser : le foyer est en main, et l’alerte laisse la place');
+  await o.contexte.close();
+  console.log(`Chaque alerte grave tient en deux lignes, et son bouton agit (${vue}).`);
 }
 
 /** La bulle des boutons du bas, puis l'on passe d'une page à l'autre en glissant, ou avec les flèches. On part de « Mon rang » et l'on y revient. */
@@ -6039,7 +6150,7 @@ async function etages(vue) {
     const gene = await lire(() => {
       const a = document.querySelector('.etages').getBoundingClientRect();
       const res = a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight ? ['écran'] : [];
-      for (const s of ['.petite-carte', '.outils', '.haut > *', '.vie', '.ligne-message', '.moi', '.bulle.visible', '.messages-vie > *', '.fluidite']) for (const e of document.querySelectorAll(s)) { const b = e.getBoundingClientRect(); if (b.width && getComputedStyle(e).visibility !== 'hidden' && !e.classList.contains('espace') && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) res.push(s); }
+      for (const s of ['.petite-carte', '.outils', '.haut > *', '.vie', '.ligne-message', '.sous-message > *', '.moi', '.bulle.visible', '.messages-vie > *', '.fluidite']) for (const e of document.querySelectorAll(s)) { const b = e.getBoundingClientRect(); if (b.width && getComputedStyle(e).visibility !== 'hidden' && !e.classList.contains('espace') && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) res.push(s); }
       return res;
     });
     verifier(!gene.length, `la colonne ne masque rien, ${ou} (${gene})`);
@@ -6349,7 +6460,7 @@ async function foyer(vue) {
     }, depart);
     await attendre(1500);
     await photo(`${depart}-avant`);
-    await page.locator('.alerte-grave').click();
+    await page.locator('.geste-alerte').click();
     await attendre(2600);
     const gene = await lire(() => {
       const { session: s } = window.jeu;
@@ -7837,7 +7948,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

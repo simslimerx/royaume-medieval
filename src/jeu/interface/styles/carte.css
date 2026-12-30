@@ -128,7 +128,9 @@
   .debuts .charge ul { grid-template-columns: repeat(6, 1fr); }
   .charge :is(li, .piece-charge) { grid-template-columns: 1fr; justify-items: center; padding-inline: 2px; }
   .charge :is(li, .piece-charge) .icone { grid-row: auto; }
-  .annonces:has(~ .invite.debuts:not([hidden])), .rangee-vie:has(~ .invite.debuts:not([hidden])) > .ligne-message { display: none; }
+  .annonces:has(~ .invite.debuts:not([hidden])), .rangee-vie:has(~ .invite.debuts:not([hidden])) > .pile-message:not(:has(> .grave)) { display: none; }
+  /* Une alerte grave, elle, se voit toujours : sous les petites barres, à gauche du panneau. */
+  .rangee-vie:has(~ .invite.debuts:not([hidden])) > .pile-message.pile-message { position: absolute; left: 0; right: auto; top: 44px; width: calc(100% - min(440px, 58vw) - 14px); }
 }
 /* Le petit menu d'Agir : le titre, deux lignes par action, une rangée de gestes. Les hauteurs viennent de `roulette.ts`, qui les calcule avec ces tailles de texte. */
 .roulette { position: absolute; z-index: 4; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 6px 22px rgb(0 0 0 / 0.5); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; box-sizing: border-box; }

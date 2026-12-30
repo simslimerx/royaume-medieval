@@ -8,13 +8,13 @@ import { type Plugin } from 'vite';
  */
 
 /** Chapitre en cours du jeu : premier chiffre du numéro de version. À changer à chaque nouveau chapitre. */
-const CHAPITRE = 5;
+const CHAPITRE = 6;
 /**
  * Numéro du dernier envoi en ligne du chapitre précédent : la suite repart de zéro à chaque chapitre (« v6.000 », « v6.001 »…).
  * À un nouveau chapitre : changer CHAPITRE, et mettre ici le numéro du dernier envoi fait (celui de la dernière version en ligne), plus un.
- * Le chapitre 5 a gardé la suite d'avant : 0.
+ * Le chapitre 5 avait gardé la suite d'avant (0) ; le chapitre 6 repart à zéro après l'envoi 75.
  */
-const PREMIER_ENVOI = 0;
+const PREMIER_ENVOI = 76;
 
 /** Numéro lisible de la version : « v2.020 » au vingtième envoi en ligne ; à défaut, le commit. */
 export function numeroVersion(): string {
