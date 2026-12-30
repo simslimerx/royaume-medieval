@@ -68,6 +68,27 @@ describe('livraisons des ouvriers', () => {
   beforeEach(() => vi.stubGlobal('OffscreenCanvas', class { getContext(): object { return {}; } }));
   afterEach(() => vi.unstubAllGlobals());
 
+  it('range d’abord le plus pressé, puis dans l’ordre d’arrivée ; un souhait plus pressant fait passer devant', () => {
+    const c = new Chantier(1);
+    const ouvrier = ouvriers.at(-1)!;
+    ouvrier.onmessage!({ data: 'pret' });
+    const demander = (cle: string, priorite: number): void => c.vouloir(cle, priorite, () => ({ type: 'fiche', cle }) as unknown as Demande);
+    const rendre = (cle: string, priorite: number): void => {
+      demander(cle, priorite);
+      c.distribuer();
+      ouvrier.recues.length = 0;
+      ouvrier.onmessage!({ data: { cle, images: [], ms: 1 } });
+    };
+    rendre('lointain 1', PRIORITE.avance);
+    rendre('lointain 2', PRIORITE.avance);
+    rendre('meuble', PRIORITE.dessous);
+    rendre('écran', PRIORITE.visible);
+    // On touche le toit : le meuble déjà livré passe devant tout.
+    demander('meuble', PRIORITE.ouverture);
+    expect([1, 2, 3, 4, 5].map(() => c.prendre()?.cle)).toEqual(['meuble', 'écran', 'lointain 1', 'lointain 2', undefined]);
+    expect(c.attendues).toBe(0);
+  });
+
   it.each(POSES)('ne redemande pas %s livré mais pas encore rangé, et garde son angle', (_, pose) => {
     const j = moteur();
     j.image([pose]);
