@@ -9,10 +9,11 @@ import type { Vec } from '../rendu/contrat';
 import { meubleDe } from './bati';
 // Types et durées seulement : la simulation ne dessine rien.
 import { type Personne as Apparence, creerApparence } from '../rendu/personnages/apparence';
+import type { Porte } from '../rendu/personnages/porte';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { FRANCHISSEMENT, POSES, phaseEnjamber, type Pose as PoseDessin } from '../rendu/personnages/poses';
 import type { Objet, Role } from '../rendu/personnages/roles';
-import type { Besoin, Chantier, Contenu, GenreTravail, Personne } from './contrat';
+import type { Besoin, Chantier, Contenu, GenreTravail, Personne, Simulation } from './contrat';
 import { FOULE, SANTE, SIGNES } from './donnees/besoins';
 import { MESSAGER } from './donnees/depart';
 import { EAU } from './donnees/eau';
@@ -64,12 +65,18 @@ export function objetPorte(c: Contenu): Objet | null {
 }
 
 const connues = new Map<string, Apparence>();
+/** Ce qu'il a sur lui, pour le dessin ; undefined : rien de cousu, son allure d'avant. */
+export function porteSurLui(sim: Pick<Simulation, 'roles'>, id: string): Porte | undefined {
+  const { habits, fourres, parures } = sim.roles ?? {};
+  const [habit, manteau, tete] = [habits?.[id], fourres?.[id], parures?.[id]?.tete];
+  return habit || manteau || tete ? { ...(habit && { habit }), ...(manteau && { manteau: true }), ...(tete && { tete }) } : undefined;
+}
 /** La même personne, dans la même tenue, garde le même objet : le dessin s'en sert pour retrouver son apparence. Elle porte le tablier de son dernier vrai ouvrage (`tenue`), sinon celui de sa vocation. Un tablier de femme, fileuse ou tisserande, ne change pas l'allure du joueur, ni son chapeau. */
-export function apparence(p: Personne, pas = 0, noces = false, couleur?: string): Apparence {
+export function apparence(p: Personne, pas = 0, noces = false, couleur?: string, porte?: Porte): Apparence {
   const lisere = p.statut === 'libre' ? undefined : couleur;
   const age = p.vie?.ne === undefined ? undefined : paliers(annees(p.vie.ne, pas));
   const role: Role = p.visite ? 'messager' : p.etal ? 'marchand' : age === 'enfant' ? 'enfant' : (ROLES[p.tenue ?? p.vocation] ?? 'manoeuvre');
-  const cle = `${p.id}/${role}${p.vie ? `/${age}/${p.vie.sexe}/${p.vie.visage}/${noces}` : ''}${lisere ?? ''}`;
+  const cle = `${p.id}/${role}${p.vie ? `/${age}/${p.vie.sexe}/${p.vie.visage}/${noces}` : ''}${lisere ?? ''}${porte ? `/${porte.habit ?? ''}/${porte.manteau ?? ''}/${porte.tete ?? ''}` : ''}`;
   let a = connues.get(cle);
   if (!a) {
     if (connues.size > 2000) connues.clear();
@@ -77,7 +84,7 @@ export function apparence(p: Personne, pas = 0, noces = false, couleur?: string)
     const sien = p.vie?.visage !== undefined;
     connues.set(cle, (a = {
       graine: p.vie?.visage ?? graineTexte(p.id), role, ...(p.statut === 'joueur' ? { joueur: true, sexe: p.vie?.sexe ?? 'homme', niveau: 1 } : sien && { sexe: sexeDe(p) }),
-      ...(age && (age !== 'adulte' || sien) && { age }), ...(lisere !== undefined && { lisere }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true, sexe: sexeDe(p), ...(p.statut !== 'joueur' && { civil: true, niveau: 3 }) }),
+      ...(age && (age !== 'adulte' || sien) && { age }), ...(lisere !== undefined && { lisere }), ...(porte && { porte }), ...((age === 'enfant' || age === 'adolescent') && { civil: true, niveau: 2 }), ...(noces && { noces: true, sexe: sexeDe(p), ...(p.statut !== 'joueur' && { civil: true, niveau: 3 }) }),
     }));
   }
   return a;

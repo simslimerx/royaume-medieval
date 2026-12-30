@@ -33,6 +33,7 @@ import { type Monde, ajouterA, entrees, grille, mettre, noter, nouvelId, quantit
 import { rationsEnReserve, servir } from './richesse';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { type Regard, deplaire, egal, refusDeTenue, regardDeFamille } from './tenue';
 import { trouverEntree } from './visites';
 import { tenirLesMalades } from './maladies';
 import { ETUDE } from './donnees/roles';
@@ -128,12 +129,16 @@ export function fetePartagee(m: Monde): void {
 
 const ouEst = (etat: EtatJeu, id: string): { x: number; y: number; etage?: number; pose: string } | undefined => gens(etat).find((g) => g.id === id);
 const PLUS_LA = 'Cette personne n’est plus libre, ou plus là.';
+/** Qui juge ton habit quand tu lui fais la cour : les siens, s'ils vivent ici. Quelqu'un qui travaille chez toi te connaît ; un invité te croit de son monde. */
+const regardDe = (m: Pick<Monde, 'sim' | 'etat'>, c: Promis): Regard | null => (c.famille ? regardDeFamille(m, c.famille) : c.genre === 'invite' ? egal(m, c.id, c.nom) : null);
 /** Pourquoi l'on ne peut pas se promener maintenant ; null : c'est le moment. */
 export function refusPromenade(m: Monde, etat: EtatJeu, c: Promis): string | null {
   const cour = m.sim.lignee?.cours?.[c.id];
   const lui = c.sexe === 'femme' ? 'elle' : 'lui';
   if (m.sim.lignee?.promenade) return 'Vous êtes déjà en promenade.';
   if (cour?.promene !== undefined && Math.floor(m.jour) === Math.floor(m.jour - (m.sim.pas - cour.promene) / JOUR)) return 'Vous vous êtes déjà promenés aujourd’hui.';
+  const tenue = refusDeTenue(m, regardDe(m, c));
+  if (tenue) return tenue;
   if (m.heure < 6.5 || m.heure > 18.5) return 'On se promène de jour.';
   const [moi, la] = [ouEst(etat, ID_JOUEUR), ouEst(etat, c.id)];
   if (!moi || !la || moi.etage !== undefined || la.etage !== undefined) return 'Il faut être tous les deux dehors.';
@@ -177,6 +182,7 @@ export const sePromener = (recu: EtatJeu, id: string): ResultatTache =>
     remplacer(m.sim.personnes, { ...moi, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, ordres: [...[vers.at(-1)!, ...arret({ x: 0, y: 0 })].map((p) => allerLa(m, p)), ...moi.ordres.filter((o) => o.genre !== 'aller')] });
     if (c.personne) for (const [r, q] of entrees(c.personne.porte)) poserASol(m, r, q, c.personne.x, c.personne.y);
     if (c.personne) remplacer(m.sim.personnes, { ...c.personne, porte: {}, chemin: [], activite: halte, ordres: [...arret({ x: 0.45, y: 0.45 }).map((p) => allerLa(m, p)), ...c.personne.ordres.filter((o) => o.genre !== 'aller')] });
+    deplaire(m, regardDe(m, c));
     return { avis: `Tu pars te promener avec ${c.nom}.` };
   });
 /** À la fin du tour : ils se sont parlé, s'ils sont restés ensemble. */
@@ -243,6 +249,8 @@ export function refusDemande(m: Monde, c: Promis): string | null {
   const refus = l?.cours?.[c.id]?.refus;
   const attend = refus === undefined ? 0 : Math.ceil(COUR.refus - (m.sim.pas - refus) / JOUR);
   if (attend > 0) return `Laisse-${c.sexe === 'femme' ? 'la' : 'le'} réfléchir : encore ${jours(attend)}.`;
+  const tenue = refusDeTenue(m, regardDe(m, c));
+  if (tenue) return tenue;
   if (barreDe(m, c) < COUR.oser) return 'Vous ne vous connaissez pas encore assez.';
   if (!maMaison(m)) return 'Il te faut une maison couverte, avec une porte.';
   const siens = m.sim.personnes.filter((p) => p.statut !== 'libre').length + (c.genre === 'gens' ? 0 : 1);
@@ -256,6 +264,7 @@ export const demanderEnMariage = (recu: EtatJeu, id: string): ResultatTache =>
     if (!c) return { raison: PLUS_LA };
     const raison = refusDemande(m, c);
     if (raison) return { raison };
+    deplaire(m, regardDe(m, c));
     const barre = barreDe(m, c);
     if (barre < COUR.sur && hacher(graineDe(m), graineTexte(id), Math.floor(m.jour), 6130) > (barre - COUR.oser) / (COUR.sur - COUR.oser)) {
       plaire(m, c, Math.min(0, COUR.apresRefus - barre), { refus: m.sim.pas });
@@ -271,6 +280,10 @@ export const fixerNoces = (recu: EtatJeu, dans: number): ResultatTache =>
     const n = ligneeDe(m).noces;
     if (!n) return { raison: 'Aucune noce n’est prévue.' };
     if (!(NOCES.choix as readonly number[]).includes(dans)) return { raison: 'Choisis un des jours proposés.' };
+    const c = promis(m, n.avec);
+    const tenue = c ? refusDeTenue(m, regardDe(m, c)) : null;
+    if (tenue) return { raison: tenue };
+    if (c) deplaire(m, regardDe(m, c));
     ecrireLignee(m, { noces: { avec: n.avec, pas: pasA(m, dans, NOCES.heure) } });
     return { avis: `Les noces auront lieu dans ${jours(dans)}, à ${NOCES.heure} h.` };
   });
@@ -392,6 +405,7 @@ export const repondreAuParti = (recu: EtatJeu, oui: boolean): ResultatTache =>
     const entree = trouverEntree(m, devant);
     const points = entree && marcher(m, entree, { ...devant, portee: 1 });
     if (!points || points.length < 2) return { raison: 'Aucun chemin ne mène chez toi depuis le bord du pays.' };
+    deplaire(m, egal(m, p.membre.id, p.membre.nom));
     const depuis = pasA(m, m.heure < 7 ? 0 : 1, 7);
     const cote = { x: o.centre.x - o.normale.x * 0.9, y: o.centre.y - o.normale.y * 0.9 };
     ecrireLignee(m, { partis: { ...ligneeDe(m).partis, [p.annee]: 'invite' }, invite: { membre: p.membre, aime: p.aime, dot: p.dot, etape: 'vient', depuis, trajet: { points, depuis, fin: depuis + Math.ceil(longueurDe(points) / PAR_MINUTE) }, coin: [points.at(-1)!, o.centre, cote, centreDeGravite([contoursMonde(h)[0]!])] } });

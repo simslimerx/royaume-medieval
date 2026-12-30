@@ -55,6 +55,8 @@ export const METEO_BRANCHEE: boolean = reste('meteo');
 
 /** Un rôle pour chaque meuble : `#eteins=roles`. */
 export const ROLES_BRANCHES: boolean = reste('roles');
+/** L'habit au niveau des gens (chapitre 6), qui a besoin des rôles : `#eteins=tenue`. */
+export const TENUE_BRANCHEE: boolean = ROLES_BRANCHES && reste('tenue');
 
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([

@@ -493,6 +493,8 @@ export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
     const va = (avancerReputation(v.reputation, bonsTraitements({ estime: v.estime, poids, dons }), 1) - v.reputation) * SAISON;
     if (Math.abs(va) >= 0.05) r.push({ quoi: va > 0 ? (v.reputation < 50 ? 'Le temps fait oublier' : 'Tes gens sont bien traités') : 'On parle moins de toi', points: va, parSaison: true });
   }
+  const t = m.sim.roles?.tenue;
+  if (t?.perdu && t.dernier !== undefined && t.saison === Math.floor(m.sim.pas / (SAISON * MINUTES_JOUR))) e.push({ quoi: 'Ton habit n’était pas au niveau', points: -t.perdu, jours: Math.floor((m.sim.pas - t.dernier) / MINUTES_JOUR) });
   for (const x of [...v.journal].reverse()) {
     const jours = Math.floor((m.sim.pas - x.pas) / MINUTES_JOUR);
     if (jours > JOURS_ANNEE) continue;

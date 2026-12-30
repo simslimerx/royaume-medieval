@@ -48,6 +48,7 @@ import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
 import { alertesElevage } from './elevage';
 import { alertesPrets } from './prets';
+import { alertesTenue } from './tenue';
 import { alertesMeteo } from './meteo';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
@@ -315,6 +316,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
 
   const rang = { grave: 0, attention: 1, info: 2 };
   if (m.sim.prets) res.push(...alertesPrets(m));
+  if (m.sim.roles?.tenue) res.push(...alertesTenue(m));
   if (vit) res.push(...alertesLignee(m));
   res.push(...alertesFamilles(m), ...alertesNature(m), ...alertesBetes(m));
   if (m.sim.richesse) res.push(...alertesRichesse(m));

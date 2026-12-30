@@ -8,9 +8,10 @@ import type { Vec } from '../rendu/contrat';
 import { aSesOuvertures, estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, MANTEAU, SAISIE, type FicheTapis, SEL, TABLE, TAPIS, TAPIS_MIN, TRIES, VEILLEE, VITRES } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, SAISIE, type FicheTapis, SEL, TABLE, TAPIS, TAPIS_MIN, TRIES, VEILLEE, VITRES } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
+import { porterDepuisLeDebut } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
 import type { EtatRoles } from './roles-etat';
@@ -24,11 +25,19 @@ import { type ResultatTache, commander } from './taches';
 
 /** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés : rien n'y est moins bon qu'avant. */
 export const activerRoles = (etat: EtatJeu): ResultatTache =>
-  etat.simulation?.roles ? { ok: true, etat } : commander(etat, (m) => {
+  etat.simulation?.roles && !etat.simulation.roles.manteaux ? { ok: true, etat } : commander(etat, (m) => {
+    if (m.sim.roles) return manteauxDAvant(m);
     if (m.sim.seulement) return { raison: 'Les meubles ne servent pas encore ici.' };
     m.sim.roles = { depuis: m.sim.pas };
     return undefined;
   });
+/** Avant le chapitre 6, un manteau se faisait en le mettant, pour deux ans. Ceux qui servent encore deviennent l'objet que l'on porte ; il ne s'use plus. */
+function manteauxDAvant(m: Monde): undefined {
+  const { manteaux, ...roles } = m.sim.roles!;
+  m.sim.roles = roles;
+  for (const [id, fin] of Object.entries(manteaux ?? {})) if (fin > m.sim.pas && m.sim.personnes.some((p) => p.id === id)) porterDepuisLeDebut(m, id, 'manteaux');
+  return undefined;
+}
 type Sim = Pick<Monde, 'sim'>;
 /** Ce qui s'offre à n'importe qui : une tapisserie en réserve. Elle ne part que si l'on n'a pas ce qu'ils aiment d'abord. */
 export const aOffrir = (m: Sim) => (m.sim.roles ? m.sim.ranges?.find((r) => r.type === 'tapisserie') : undefined);
@@ -334,39 +343,6 @@ export function direSel(m: Monde, objetId: string): string | null {
   return selPour(m, s) ? 'Au sel, la viande se garde moitié plus longtemps.' : 'Avec du sel, la viande se garde moitié plus longtemps.';
 }
 
-// ───────────── La fourrure ─────────────
-
-/** Part du froid qu'arrête son manteau. */
-export const manteauDe = (m: Sim, id: string): number => ((m.sim.roles?.manteaux?.[id] ?? 0) > m.sim.pas ? MANTEAU.froid : 0);
-export interface VueManteau { /** Jours qu'il tiendra encore ; absent : elle n'en a pas. */ jours?: number; faisable: boolean; raison?: string; cout: number; froid: number }
-const fourruresLa = (m: Monde): number => m.sim.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : quantite(s.contenu, 'fourrures')), 0);
-/** Le manteau de quelqu'un, et s'il y a de quoi lui en faire un. Null : ce n'est pas quelqu'un de chez toi, ou l'on ne connaît pas encore la fourrure. */
-export function vueManteau(m: Monde, id: string): VueManteau | null {
-  const p = m.sim.personnes.find((x) => x.id === id);
-  if (!m.sim.roles || !p || p.statut === 'libre') return null;
-  const fin = m.sim.roles.manteaux?.[id] ?? 0;
-  const jours = fin > m.sim.pas ? Math.ceil((fin - m.sim.pas) / MINUTES_JOUR) : undefined;
-  const la = Math.floor(fourruresLa(m) + 1e-6);
-  if (jours === undefined && !la) return null;
-  const raison = jours !== undefined && jours > MANTEAU.jours / 4 ? 'Son manteau est encore bon.' : la < MANTEAU.fourrures ? `Il faut ${MANTEAU.fourrures} fourrures : tu en as ${la}.` : undefined;
-  return { ...(jours !== undefined && { jours }), faisable: !raison, ...(raison && { raison }), cout: MANTEAU.fourrures, froid: MANTEAU.froid };
-}
-/** « Manteau de fourrure » : deux fourrures des réserves, et l'on a moins froid pendant deux ans. Jamais sans qu'on le demande : elles se vendent cher. */
-export const donnerManteau = (recu: EtatJeu, id: string): ResultatTache =>
-  commander(recu, (m) => {
-    const v = vueManteau(m, id);
-    if (!v) return { raison: 'On ne peut pas lui faire de manteau.' };
-    if (v.raison) return { raison: v.raison };
-    let reste: number = MANTEAU.fourrures;
-    for (const s of [...m.sim.stocks]) {
-      const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, 'fourrures'));
-      if (n > 0) { prendre(m, s, 'fourrures', n); reste -= n; }
-    }
-    noter(m, 'utilise', 'fourrures', MANTEAU.fourrures);
-    ecrire(m, { manteaux: { ...m.sim.roles!.manteaux, [id]: m.sim.pas + MANTEAU.jours * MINUTES_JOUR } });
-    return { avis: `Un manteau de fourrure pour ${m.sim.personnes.find((p) => p.id === id)!.nom} : le froid mord un cinquième de moins, pendant deux ans.` };
-  });
-
 // ───────────── Une heure de plus ─────────────
 
 /** Une fois par heure (`temps.ts`) : la veillée, en musique ou les pieds au chaud, et l'on oublie ceux qui sont partis. */
@@ -388,7 +364,7 @@ export function tenirRoles(m: Monde): void {
     if (maisons.size) ecrire(m, { veillee: { pas: m.sim.pas, maisons: [...maisons] } });
   }
   const la = new Set(m.sim.personnes.map((p) => p.id));
-  for (const k of ['bains', 'manteaux', 'habits'] as const) {
+  for (const k of ['bains', 'habits', 'fourres', 'parures'] as const) {
     const l: [string, unknown][] = Object.entries(r[k] ?? {});
     if (l.some(([id]) => !la.has(id))) ecrire(m, { [k]: Object.fromEntries(l.filter(([id]) => la.has(id))) });
   }

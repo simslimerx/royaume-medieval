@@ -163,9 +163,18 @@ const BIENS = {
   outils: { nom: 'Outils', unite: 'outil', compte: ['outil', 'outils'], niveau: 2 },
   tissu: { nom: 'Tissu', unite: 'coupon', compte: ['coupon de tissu', 'coupons de tissu'], niveau: 2 },
   vetements: { nom: 'Vêtements', unite: 'habit', compte: ['habit', 'habits'], niveau: 3 },
-  // Chapitre 6 : de la table de couture, comme les vêtements. Ils ne s'usent pas (`src/simulation/habits.ts`).
+  // Chapitre 6 : de la table de couture, comme les vêtements : un par catégorie de gens, et le chaud. Ils ne s'usent pas (`src/simulation/habits.ts`).
+  habits_paysan: { nom: 'Habits de paysan libre', unite: 'habit de paysan libre', compte: ['habit de paysan libre', 'habits de paysan libre'], niveau: 3 },
   habits_chauds: { nom: 'Habits chauds', unite: 'habit chaud', compte: ['habit chaud', 'habits chauds'], niveau: 3 },
-  beaux_habits: { nom: 'Beaux habits', unite: 'bel habit', compte: ['bel habit', 'beaux habits'], niveau: 3 },
+  habits_metier: { nom: 'Habits de gens de métier', unite: 'habit de gens de métier', compte: ['habit de gens de métier', 'habits de gens de métier'], niveau: 4 },
+  beaux_habits: { nom: 'Habits de bourgeois', unite: 'habit de bourgeois', compte: ['habit de bourgeois', 'habits de bourgeois'], niveau: 3 },
+  habits_noblesse: { nom: 'Habits de petite noblesse', unite: 'habit de petite noblesse', compte: ['habit de petite noblesse', 'habits de petite noblesse'], niveau: 5 },
+  habits_cour: { nom: 'Habits de haute noblesse', unite: 'habit de haute noblesse', compte: ['habit de haute noblesse', 'habits de haute noblesse'], niveau: 7 },
+  manteaux: { nom: 'Manteaux de fourrure', unite: 'manteau de fourrure', compte: ['manteau de fourrure', 'manteaux de fourrure'], niveau: 3 },
+  // Ce qui se met sur la tête, cousu à la même table.
+  capuchons: { nom: 'Capuchons', unite: 'capuchon', compte: ['capuchon', 'capuchons'], niveau: 3 },
+  chapeaux: { nom: 'Chapeaux de feutre', unite: 'chapeau de feutre', compte: ['chapeau de feutre', 'chapeaux de feutre'], niveau: 3 },
+  chaperons: { nom: 'Chaperons', unite: 'chaperon', compte: ['chaperon', 'chaperons'], niveau: 3 },
   cuir: { nom: 'Cuir', unite: 'pièce', compte: ['pièce de cuir', 'pièces de cuir'], niveau: 4 },
   tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
   meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },

@@ -90,9 +90,6 @@ export const TRIES: Readonly<Record<'tas_pierres' | 'tas_sable' | 'parc_minerai'
  */
 export const SEL = { types: ['saloir', 'tonneau'], quoi: ['viande', 'poisson'], fois: 1.5, parJour: 0.0025, rayon: 40 } as const;
 
-/** Un manteau de fourrure : ce qu'il coûte, jours qu'il tient, et part du froid qu'il arrête. */
-export const MANTEAU = { fourrures: 2, jours: 96, froid: 0.2 } as const;
-
 /** Un prêteur qui n'a pas tout retrouvé se sert dans les marchandises, sauf dans un coffre. Jamais de quoi vivre ni de quoi travailler. */
 export const SAISIE = {
   coffres: ['coffre'],

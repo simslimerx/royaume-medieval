@@ -4,9 +4,12 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { ilAchete } from '../../src/simulation/commerce';
 import { IDS_HABITS } from '../../src/simulation/donnees/habits';
 import { RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
+import { COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE } from '../../src/simulation/donnees/commerce';
+import { achetableAuNiveau } from '../../src/simulation/richesse';
 import { metiersUtiles } from '../../src/simulation/metiers';
 import { ouvrir } from '../../src/simulation/monde';
 import { engagerA } from '../../src/jeu/banc/entrepots';
@@ -63,11 +66,17 @@ describe('la table de couture', () => {
     // Personne à la solde : rien ne commence.
     expect(S.lireFours(S.avancer(avec(l.e, matieres), 48))!.fours[0]!.fournee).toBeUndefined();
   });
+  it('rien ne se coud avant le niveau 7, manteau compris ; le marchand n’en vend pas', () => {
+    expect([6, 7].map((n) => achetableAuNiveau('meuble/table_couture', n))).toEqual([false, true]);
+    expect(RECETTES_FOUR.manteaux.materiaux).toEqual({ fourrures: 2 });
+    for (const l of [COFFRE, COFFRE_METAL, COFFRE_RARE, COFFRE_ATTENDU]) expect(l.some(([r]) => r === 'manteaux' || r === 'fourrures')).toBe(false);
+  });
   it('le tailleur ne se présente que là où il y a une table', () => {
     expect(metiersUtiles(ouvrir(l.e))).toContain('tailleur');
     expect(metiersUtiles(ouvrir(l.sans))).not.toContain('tailleur');
   });
-  it('le marchand achète les trois', () => {
+  it('le marchand achète ceux qu’il a de quoi payer : pas l’habit de métier, ni ceux des nobles', () => {
+    expect(IDS_HABITS.filter((h) => ilAchete(h))).toEqual(['vetements', 'habits_paysan', 'habits_chauds', 'beaux_habits']);
     for (const h of IDS_HABITS) expect(S.prixAchat(h), h).toBeGreaterThan(20);
     expect(IDS_HABITS.map((h) => S.ouTrouver({ simulation: { fours: {} } }, h)).every((x) => /table de couture/.test(x!))).toBe(true);
   });

@@ -67,9 +67,9 @@ import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
-import { abordDuSiege, allerAuBain, clarteDuMatin, etudeDe, feuSousVitres, froidSousVitres, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain, tapisDe } from './roles';
+import { abordDuSiege, allerAuBain, clarteDuMatin, etudeDe, feuSousVitres, froidSousVitres, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain, tapisDe } from './roles';
 import { BAIN } from './donnees/roles';
-import { abriDeLHabit, boisDesHabits } from './habits';
+import { abriDeLHabit, abriDehors, boisDesHabits } from './habits';
 import { aFaireDedans, attendreDedans, coutBoueux, effetsDuTemps, effetsVus, froidMouille, fuirLOrage, ouvrageDehors } from './meteo';
 import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
 
@@ -187,7 +187,7 @@ function subir(m: Monde, p: Personne): Personne {
   const besoins = {
     faim: borner(b.faim + (FAIM_PAR_RATION / 24) * (p.vie?.faim ?? 1) * DT),
     sommeil: borner(b.sommeil + sommeil * DT),
-    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - manteauDe(m, p.id) : 1) * (froid > 0 ? (1 - abriDeLHabit(m, p.id)) * (1 - tapis) : 1) * DT),
+    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - abriDehors(m, p.id) : 1) * (froid > 0 ? (1 - abriDeLHabit(m, p.id)) * (1 - tapis) : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
     ...(m.sim.soif && { soif: borner(monterLaSoif(m, p)) }),
   };

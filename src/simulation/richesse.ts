@@ -16,6 +16,7 @@ import { seGate } from './rangement';
 import { type EtatRichesse, PARTS_REPERE, type Repere } from './richesse-etat';
 import { livresChezSoi } from './roles';
 import { prendre, rationsDe, rationsUnite } from './stocks';
+import { deplaire, leSeigneur, refusDeTenue } from './tenue';
 import { type ResultatTache, commander } from './taches';
 
 /**
@@ -203,6 +204,9 @@ export const accepterRang = (etat: EtatJeu): ResultatTache =>
     const { total } = avoirDe(vue(m));
     const p = propose(m, total);
     if ('raison' in p) return p;
+    const tenue = refusDeTenue(m, leSeigneur(m));
+    if (tenue) return { raison: tenue };
+    deplaire(m, leSeigneur(m));
     const { refus, savoir: _savoir, ...r } = m.sim.richesse!;
     const enRetard = refus?.rang === p.rang || r.rattrape !== undefined;
     // Le premier niveau du rang vient avec lui.

@@ -26,6 +26,7 @@ import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, de
 import { piecesALAbri, saisissable } from './roles';
 import { estNourriture, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { type Regard, LE_BANQUIER, deplaire, leSeigneur, malusDe, refusDeTenue } from './tenue';
 
 /**
  * Emprunter (chapitre 5, lot A9). Trois prêteurs ; un dixième par an, compté au jour ; des garanties choisies ; si elles ne suffisent pas, des marchandises. Une chose en gage ne se vend pas, ne se
@@ -118,6 +119,8 @@ const contient = (e: EtatJeu, c: Case): boolean => { const l = e.carte?.possede.
 // ───────────── Emprunter ─────────────
 
 const duA = (m: Pick<Monde, 'sim'>, p: IdPreteur): number => [...etat(m).liste.filter((x) => x.preteur === p).map((x) => x.capital), ...etat(m).demandes.filter((x) => x.preteur === p).map((x) => x.somme)].reduce((a, b) => a + b, 0);
+/** Le marchand ne regarde pas l'habit ; un banquier qui travaille pour toi non plus. */
+const regardDe = (m: Monde, p: IdPreteur): Regard | null => (p === 'suzerain' ? leSeigneur(m) : p === 'banquier' && metierAuVillage(m, 'banquier') !== 'toi' ? LE_BANQUIER : null);
 /** Pourquoi il ne prêterait pas aujourd'hui ; null : il prête. */
 function refusDuPreteur(m: Monde, p: IdPreteur): string | null {
   const f = PRETEURS[p];
@@ -129,28 +132,31 @@ function refusDuPreteur(m: Monde, p: IdPreteur): string | null {
     if (la?.etal?.etape !== 'tenir') return 'Il prête quand il est là, à son étal.';
     if (!entend(m, la, ID_JOUEUR)) return 'Approche-toi du marchand.';
   }
+  const tenue = refusDeTenue(m, regardDe(m, p));
+  if (tenue) return tenue;
   return duA(m, p) >= f.max ? 'Il t’a déjà prêté tout ce qu’il peut.' : null;
 }
 /** Un banquier vit ici, ou travaille pour toi : plus besoin d'attendre une lettre. */
 const parLettre = (m: Monde, p: IdPreteur): number => (p === 'banquier' && metierAuVillage(m, 'banquier') ? 0 : (PRETEURS[p].lettre ?? 0));
-export interface DevisPret { interets: number; total: number; valeur: number; /** Jours avant d'avoir les pièces. */ lettre: number; raison?: string }
+export interface DevisPret { /** Un an d'intérêts, et `plus`. */ interets: number; /** Ce que coûte en plus un habit qui n'est pas au niveau : dû dès le premier jour. */ plus?: number; total: number; valeur: number; /** Jours avant d'avoir les pièces. */ lettre: number; raison?: string }
 function examiner(m: Monde, p: IdPreteur, somme: number, cles: readonly string[]): DevisPret & { gages: Gage[] } {
   const possibles = gagesPossibles(m);
   const choisis = cles.flatMap((c) => possibles.find((x) => x.vue.cle === c) ?? []);
   const valeur = choisis.reduce((n, x) => n + x.vue.valeur, 0);
-  const interets = Math.ceil(somme * PRET.interet - 1e-9);
+  const plus = Math.ceil(somme * malusDe(m, regardDe(m, p)) - 1e-9);
+  const interets = Math.ceil(somme * PRET.interet - 1e-9) + plus;
   const reste = PRETEURS[p].max - duA(m, p);
   const raison = refusDuPreteur(m, p) ?? (!Number.isInteger(somme) || somme < PRET.min ? `On ne prête pas moins de ${PRET.min} pièces.` : somme > reste ? `Il ne prête que ${enPieces(reste)} de plus.`
     : choisis.length !== cles.length ? 'Une de ces garanties n’est plus libre : choisis-en une autre.' : !choisis.length ? 'Choisis ce que tu mets en garantie.' : somme > valeur ? `Ta garantie ne vaut que ${enPieces(valeur)} : ajoute quelque chose, ou emprunte moins.` : undefined);
   // Deux morceaux de terre qui se touchent couperaient peut-être le terrain : on les essaie ensemble.
   const ensemble = !raison && choisis.filter((x) => x.gage.genre === 'terre').length > 1 && !rendreTerrain(m.etat, choisis.flatMap((x) => (x.gage.genre === 'terre' ? casesDe(x.gage.rect) : []))).ok ? 'Ces terres ensemble couperaient ton domaine en deux : gardes-en une.' : undefined;
-  return { interets, total: somme + interets, valeur, lettre: parLettre(m, p), gages: choisis.map((x) => x.gage), ...((raison ?? ensemble) && { raison: raison ?? ensemble! }) };
+  return { interets, ...(plus > 0 && { plus }), total: somme + interets, valeur, lettre: parLettre(m, p), gages: choisis.map((x) => x.gage), ...((raison ?? ensemble) && { raison: raison ?? ensemble! }) };
 }
 export const devisPret = (recu: EtatJeu, p: IdPreteur, somme: number, cles: readonly string[]): DevisPret | null => { const m = recu.simulation && lire(recu); if (!m) return null; const { gages: _g, ...r } = examiner(m, p, somme, cles); return r; };
-function accorder(m: Monde, preteur: IdPreteur, somme: number, gages: readonly Gage[]): void {
+function accorder(m: Monde, preteur: IdPreteur, somme: number, gages: readonly Gage[], plus = 0): void {
   m.sim.pieces += somme;
   const e = etat(m);
-  ecrire(m, { liste: [...e.liste, { id: nouvelId(m, 'pret'), preteur, capital: somme, prete: somme, courus: 0, maj: m.sim.pas, fin: m.sim.pas + PRET.jours * MINUTES_JOUR, gages, delais: 0 }], livre: { ...e.livre, recu: e.livre.recu + somme } });
+  ecrire(m, { liste: [...e.liste, { id: nouvelId(m, 'pret'), preteur, capital: somme, prete: somme, courus: plus, maj: m.sim.pas, fin: m.sim.pas + PRET.jours * MINUTES_JOUR, gages, delais: 0 }], livre: { ...e.livre, recu: e.livre.recu + somme } });
 }
 /** « Emprunter » : les pièces tout de suite, ou une lettre part et la réponse vient dans trois jours. */
 export const emprunter = (recu: EtatJeu, preteur: IdPreteur, somme: number, cles: readonly string[]): ResultatTache =>
@@ -158,12 +164,14 @@ export const emprunter = (recu: EtatJeu, preteur: IdPreteur, somme: number, cles
     if (m.sim.seulement) return { raison: 'Personne ne prête encore ici.' };
     const d = examiner(m, preteur, somme, cles);
     if (d.raison) return { raison: d.raison };
+    deplaire(m, regardDe(m, preteur));
+    const habit = d.plus ? ` Ton habit n’est pas au niveau : cela te coûte ${enPieces(d.plus)} de plus.` : '';
     if (d.lettre) {
-      ecrire(m, { demandes: [...etat(m).demandes, { id: nouvelId(m, 'pret'), preteur, somme, gages: d.gages, pas: m.sim.pas + d.lettre * MINUTES_JOUR }] });
-      return { avis: `Ta lettre est partie. La réponse vient dans ${d.lettre} jours.` };
+      ecrire(m, { demandes: [...etat(m).demandes, { id: nouvelId(m, 'pret'), preteur, somme, gages: d.gages, pas: m.sim.pas + d.lettre * MINUTES_JOUR, ...(d.plus && { plus: d.plus }) }] });
+      return { avis: `Ta lettre est partie. La réponse vient dans ${d.lettre} jours.${habit}` };
     }
-    accorder(m, preteur, somme, d.gages);
-    return { avis: `Tu reçois ${enPieces(somme)}. À rendre dans un an : ${enPieces(d.total)}.` };
+    accorder(m, preteur, somme, d.gages, d.plus);
+    return { avis: `Tu reçois ${enPieces(somme)}. À rendre dans un an : ${enPieces(d.total)}.${habit}` };
   });
 /** « Rendre » : l'intérêt d'abord, puis la somme. Tout rendre libère les garanties. */
 export const rendrePret = (recu: EtatJeu, id: string, somme: number): ResultatTache =>
@@ -205,7 +213,7 @@ export function tenirPrets(m: Monde): void {
   const { pas } = m.sim;
   for (const d of etat(m).demandes) if (pas >= d.pas) {
     ecrire(m, { demandes: etat(m).demandes.filter((x) => x.id !== d.id) });
-    accorder(m, d.preteur, d.somme, d.gages);
+    accorder(m, d.preteur, d.somme, d.gages, d.plus);
     ecrire(m, { dit: { pas, quoi: `${PRETEURS[d.preteur].nom} accepte : voici ${enPieces(d.somme)}, à rendre dans un an.` } });
   }
   if (Math.floor(m.heure) !== PRET.heure) return;
