@@ -382,7 +382,7 @@ function atelierPour(m: Monde, v: Voie, poses: readonly Pose[]): { tous: string[
   const batis = l.filter((e) => estFait(m.etat, e.id));
   if (!batis.length) return { note: 1, raison: `${majuscule(ton)} n’est pas encore ${feminin ? 'bâtie' : 'bâti'}.` };
   const suivis = batis.filter((e) => !m.sim.fours!.arretes?.includes(e.id));
-  if (!suivis.length) return { note: 2, raison: `${majuscule(ton)} attend tes ordres : touche-${feminin ? 'la' : 'le'}, puis « Laisser faire sans ordre ».` };
+  if (!suivis.length) return { note: 2, raison: `${majuscule(ton)} attend tes ordres : touche-${feminin ? 'la' : 'le'}, puis « travaille sans ordre ».` };
   const bons = suivis.filter((e) => !malPlace(m, e));
   if (!bons.length) return { note: 2, raison: malPlace(m, suivis[0]!)! };
   return { tous: bons.map((e) => e.id), libres: bons.filter((e) => !m.sim.fours!.fournees.some((f) => f.objetId === e.id)).map((e) => e.id) };

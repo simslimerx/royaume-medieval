@@ -5254,16 +5254,18 @@ async function atelier(vue) {
     await photo(`${cas}-depliee`);
     await toucherAtelier(o, 'commander-n/tissu_laine');
     const la = (type) => lire((id) => { const { fournees, file = [] } = window.jeu.session.partie.etat.simulation.fours; return { cours: fournees.find((x) => x.objetId === id), file: file.filter((x) => x.objetId === id) }; }, pays.ou[type].id);
+    // Avec le tisserand, il s'y était parfois déjà mis de lui-même : ce sont alors deux de plus.
     const f = await la('metier_tisser');
-    verifier(f.cours?.recette === 'tissu_laine' && f.file[0]?.combien === 1, `deux tissus commandés (${JSON.stringify(f)})`);
+    verifier(f.cours?.recette === 'tissu_laine' && f.file[0]?.combien >= 1, `deux tissus commandés (${JSON.stringify(f)})`);
     // Autre chose à la suite : il manque du fil, il attend sans rien bloquer.
     await commanderAtelier(o, 'Tissu de fil');
     await toucherAtelier(o, 'ouvrage/cours');
     await toucherAtelier(o, 'rangee/suite');
-    verifier(/Tissu de laine, 2 fois.*Ensuite 1.*Tissu de fil Attend : fil de laine/.test(await o.carte()), `la file se lit (${await o.carte()})`);
+    verifier(/Tissu de laine, [23] fois.*Ensuite 1.*Tissu de fil Attend : fil de laine/.test(await o.carte()), `la file se lit (${await o.carte()})`);
     await toucherAtelier(o, `suite/${(await la('metier_tisser')).file.at(-1).id}`);
     await debordent(o, 'un ouvrage en cours');
     await photo(`${cas}-en-cours`);
+    await toucherAtelier(o, 'ouvrage/cours');
     await toucherAtelier(o, 'cours/priorite');
     verifier((await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.find((x) => x.objetId === id).priorite, pays.ou.metier_tisser.id)) === 3, 'en priorité');
     // Garder du tissu : le même réglage que dans Réserves.
@@ -5271,7 +5273,7 @@ async function atelier(vue) {
     verifier((await lire(() => window.jeu.session.partie.etat.simulation.entrepots?.reduce((n, e) => n + (e.regles.tissu?.garder ?? 0), 0))) > 0, 'une quantité à garder est réglée');
     await photo(`${cas}-garder`);
     await toucherAtelier(o, 'cours/annuler');
-    verifier(!(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.metier_tisser.id)), 'on y a renoncé');
+    verifier(!(await la('metier_tisser')).cours && (await la('metier_tisser')).file.length === 1, `on y a renoncé, à ses deux tours (${JSON.stringify(await la('metier_tisser'))})`);
     if (cas === 'sans') {
       // Personne ne sait fondre : on commande d'avance.
       await devant('four_fondeur');
@@ -5287,7 +5289,8 @@ async function atelier(vue) {
       await toucherAtelier(o, 'qui/joueur');
       await photo('avec-qui');
       await commanderAtelier(o, 'Pain');
-      verifier((await la('four_banal')).cours?.pour === 'joueur', `c’est toi qui t’y mets (${JSON.stringify(await la('four_banal'))})`);
+      // La farine peut être dans les bras de qui la range : il attend alors qu'elle soit posée.
+      verifier(((x) => (x.cours ?? x.file[0])?.pour)(await la('four_banal')) === 'joueur', `c’est toi qui t’y mets (${JSON.stringify(await la('four_banal'))})`);
       // Du bronze : plus de cent pièces de matières.
       await devant('four_fondeur');
       await ouvrirAtelier(o, pays.ou.four_fondeur);

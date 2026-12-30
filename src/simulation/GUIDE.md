@@ -939,7 +939,7 @@ Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`
   - **Ce qu'il lance** : des fournées marquées `auto` (chaque heure, `lancerCeQuiManque`, avant `allerSeuls`, qui respecte ce que le plan retient) ; la scie `q:2` ; la taille et le tri sans réglage du joueur ; le fumoir. Une fournée `auto` où l'on n'a rien porté se redécide chaque heure. Tout travail né de là porte `fabrique: true`.
   - **Quand** (`tours`) : dès qu'il en manque assez pour un tour, ou un quart de la quantité ; jamais un tour dont le surplus n'aurait pas sa place, sauf s'il en manque au moins la moitié d'un.
   - **Qui** (`veutFabriquer`, `reglerFabrication`, `sim.fabrication`) : les ouvriers du métier, sauf ceux à qui on l'a ôté ; le personnage du joueur, seulement s'il l'a coché. « Attendre mes ordres » (`fours.arretes`) vaut aussi ici.
-  - **« Laisser faire sans ordre » continue** au-delà de la quantité, comme avant : « garder » n'est pas un plafond. Seul un « au plus » atteint partout arrête l'atelier (`assezPartout`).
+  - **« Travaille sans ordre » continue** au-delà de la quantité, comme avant : « garder » n'est pas un plafond. Seul un « au plus » atteint partout arrête l'atelier (`assezPartout`).
   - **À l'écran** : `LigneEntrepot.fabrique` (« farine ← blé (meule à bras, Basile) ») et `phrase`. Un blocage a la cause `rien`, et entre donc dans l'alerte groupée ; `fabrique` : on s'en occupe, l'alerte se tait.
   - **Vite** : le plan ne se refait que si ce qu'il lit a changé (`ceQuIlLit`) ; ce que chacun fait à chaque minute n'y est pas. Qui s'en charge se lit au moment d'écrire la phrase. Une règle de plus qui lit autre chose doit l'ajouter à `ceQuIlLit`. Mesuré : sept personnes, 0,30 ms par minute de jeu avant, 0,31 après ; quarante personnes et des manques permanents, 2,2 avant, 2,1 après.
   - Ce que l'on fabrique pour un entrepôt ne se range dans la caravane ou le sac que faute de mieux (`reservePour`) : on ne l'en ressortirait plus, et l'on en referait sans fin.
@@ -1075,3 +1075,12 @@ Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** :
 - **Sans besoins** : faim, soif, sommeil, froid et fatigue restent à zéro, la santé pleine ; il ne s'arrête plus, n'entame pas les vivres et n'en emporte pas. Les bêtes : ni foin, ni grain, ni maladie. Les alertes de faim, de froid et de soif se taisent quand plus personne n'a de besoins. L'humeur (`moral`) suit son cours.
 - `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.
 - **La marque** (`fois`, `avant`) : `direTriche(simulation)` donne « Triche utilisée 3 fois », montré dans Royaume, Mon rang, sans aucun effet. Compte chaque don, chaque « Tout remplir » et chaque effet que l'on allume ; ni l'ouverture du menu, ni l'extinction, ni un simple changement d'allure. Une partie d'avant ce compte, où un effet est réglé : « Triche utilisée », sans nombre (`avant`).
+
+## La file d'un atelier (`fours.ts`, `fours-etat.ts`)
+
+- `sim.fours.file` (facultatif) : les ouvrages qui attendent, à part des fournées. Un atelier n'a jamais qu'une fournée : `production.ts`, `travaux.ts` et `vueFours` comptent dessus.
+- `commanderOuvrage(etat, { objetId, recette, combien?, pour? })` : atelier libre et tout sous la main, il commence, comme une fournée lancée à la main ; sinon il attend son tour, sa matière ou son artisan. Neuf lignes, neuf de chaque (`FILE_FOUR`).
+- `avancerFile` : à la fin d'un tour, à chaque ordre et chaque heure, le premier dont tout est LIBRE commence (`dispoDe`, `production.ts` : ni ce que retient un chantier, une fournée, le feu, les bêtes, ni une quantité gardée). Il prend la place d'une fournée `auto` que personne n'a touchée. L'artisan qui travaille sans ordre laisse la matière de la file de son atelier.
+- `Fournee.pour` : la personne choisie ; partie, prêtée ou incapable, l'ouvrage revient au métier. `Fournee.commande` : il reste d'autres tours du même ouvrage dans la file ; `annulerFournee` les oublie aussi, `finirAvecCelleCi` n'oublie qu'eux.
+- Rien n'est apporté à ce qui attend : l'oublier, ou démolir l'atelier, ne rend rien.
+- Sans file, tout se joue à l'octet comme avant : `tests/simulation/fours-identite.test.ts`.
