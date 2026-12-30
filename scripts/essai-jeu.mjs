@@ -2142,9 +2142,9 @@ async function sols(vue) {
   await toucher(x1 + 3, y);
   verifier((await ponts())[0]?.sol === 'terre_battue' && (await page.locator('.bulle').innerText()) === 'Un pont est bâti ici.', 'le sol peint d’une rive à l’autre fait encore un pont');
   await photo('pont-peint');
-  // Annuler, en bas, défait tout l'ouvrage : le pont d'avant est revenu ; on le touche, puis Enlever.
-  await t.bouton('Annuler', '.outils');
-  verifier((await ponts())[0]?.sol === pont.sol, 'Annuler rend le pont d’avant');
+  // « Effacer le tracé », en bas, défait tout l'ouvrage : le pont d'avant est revenu ; on le touche, puis Enlever.
+  await t.bouton('Effacer le tracé', '.outils');
+  verifier((await ponts())[0]?.sol === pont.sol, 'Effacer le tracé rend le pont d’avant');
   await toucher((x0 + x1) / 2, y);
   await photo('pont-choisi');
   await t.main.agir('Enlever');
@@ -2208,7 +2208,8 @@ async function decisions(vue) {
   await t.main.finir().catch(() => {});
   verifier((await heure()) === arret, 'le temps est arrêté dans Maison');
   const cx = await t.lire(() => window.jeu.session.camera.vue.cx);
-  await t.glisser([await t.m(9, 13), await t.m(11, 13)]);
+  // Dans ce que le tiroir laisse voir du terrain.
+  await t.glisser([await t.m(9, 1.5), await t.m(11, 1.5)]);
   verifier((await t.etat()).maisons.length === 0 && (await t.lire(() => window.jeu.session.camera.vue.cx)) < cx, 'en Bâtir, sans outil en main, un doigt déplace la carte');
   await t.bouton('Regarder', '.outils');
   await t.attendre(700);
