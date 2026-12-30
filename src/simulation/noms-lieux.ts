@@ -58,6 +58,17 @@ const nuDeLEnclos = (e: Enclos): string => (e.troupes.length === 1 ? `Enclos des
 const AU_FEMININ = /^(Meule|Cuve)/;
 
 const tous = memoire<ReadonlyMap<string, Lieu>>();
+const ateliers = memoire<readonly ExterieurPose[]>();
+/** Les ateliers seuls dehors : sous une halle ou dans une maison, c'est le bâtiment que l'on nomme. */
+const ateliersDe = (etat: EtatJeu): readonly ExterieurPose[] => ateliers([etat.maisons, etat.exterieurs], () => etat.exterieurs.filter((e) => Object.hasOwn(ATELIERS_DEHORS, e.type) && !pieceSous(etat, e)));
+/** Un champ qui pousse, un enclos où l'on mange changent à chaque minute, pas ce qu'ils sont : la même liste ressert, et tout ce qui s'en déduit avec elle. */
+let derniere: ReadonlyMap<string, Lieu> = new Map();
+const pareille = (l: readonly Lieu[]): boolean => {
+  if (l.length !== derniere.size) return false;
+  let i = 0;
+  for (const a of derniere.values()) { const b = l[i++]!; if (a.cle !== b.cle || a.genre !== b.genre || a.sorte !== b.sorte || a.nu !== b.nu || a.x !== b.x || a.y !== b.y || a.chez !== b.chez) return false; }
+  return true;
+};
 /** Tous les lieux de la partie, dans l'ordre des listes : bâtiments, ateliers, enclos, champs, zones, puis les maisons des familles. Gardés tant que rien ne change. */
 export function lieuxDe(etat: EtatJeu): ReadonlyMap<string, Lieu> {
   const s = etat.simulation;
@@ -68,10 +79,8 @@ export function lieuxDe(etat: EtatJeu): ReadonlyMap<string, Lieu> {
       const halle = toutEnHalle(h);
       res.push({ cle: cleMaison(h.id), genre: halle ? 'halle' : 'maison', id: h.id, sorte: halle ? 'halle' : 'maison', nu: halle ? 'Halle' : 'Maison', article: 'la', ce: halle ? 'cette halle' : 'cette maison', x: h.x, y: h.y });
     }
-    for (const e of etat.exterieurs) {
-      const ce = Object.hasOwn(ATELIERS_DEHORS, e.type) ? ATELIERS_DEHORS[e.type]! : null;
-      // Sous une halle ou dans une maison, c'est le bâtiment que l'on nomme.
-      if (ce === null || pieceSous(etat, e)) continue;
+    for (const e of ateliersDe(etat)) {
+      const ce = ATELIERS_DEHORS[e.type]!;
       const nu = ficheExterieur(e.type)?.nom ?? 'Atelier';
       res.push({ cle: `objet/${e.id}`, genre: 'atelier', id: e.id, sorte: e.type, nu, article: AU_FEMININ.test(nu) ? 'la' : 'le', ce, x: e.x, y: e.y });
     }
@@ -80,7 +89,7 @@ export function lieuxDe(etat: EtatJeu): ReadonlyMap<string, Lieu> {
     for (const z of s?.familles?.village?.zones ?? []) res.push({ cle: `zone/${z.id}`, genre: 'zone', id: z.id, sorte: 'zone', nu: 'Zone commune', article: 'la', ce: 'cette zone', x: z.x + z.l / 2, y: z.y + z.h / 2 });
     // Sur sa terre, la maison d'une famille dit à qui elle est : jamais de numéro. Logée dans une maison du joueur, c'est cette maison-là, plus haut.
     for (const f of l) if (f.maison && f.terre?.facon !== 'maison') res.push({ cle: cleMaison(f.maison.id), genre: 'maison', id: f.maison.id, sorte: '', nu: `Maison ${deFamille(f)}`, article: 'la', ce: 'leur maison', x: f.maison.x, y: f.maison.y, chez: f.id });
-    return new Map(res.map((x) => [x.cle, x]));
+    return pareille(res) ? derniere : (derniere = new Map(res.map((x) => [x.cle, x])));
   });
 }
 const deFamille = (f: Pick<Famille, 'nom'>): string => `des ${f.nom}`;
@@ -211,6 +220,13 @@ export interface Liens {
   readonly doutes: ReadonlyMap<string, readonly string[]>;
 }
 const lies = memoire<Liens>();
+/** Une propriété de chacun, dans une liste qui se refait à chaque minute : le même objet tant qu'aucune ne change. */
+function gardee<T>(lire: (x: T) => unknown): (l: readonly T[]) => readonly unknown[] {
+  let vu: readonly unknown[] = [];
+  return (l) => (vu.length === l.length && l.every((x, i) => lire(x) === vu[i]) ? vu : (vu = l.map(lire)));
+}
+const casesDe = gardee<{ readonly cases: unknown }>((p) => p.cases);
+const objetsDe = gardee<Pick<Famille, 'exterieurs'>>((f) => f.exterieurs);
 const SANS_LIEN: Liens = { par: new Map(), de: new Map(), doutes: new Map() };
 /** Le lieu dont parle un lien, là où il est aujourd'hui : une maison réunie à une autre se retrouve par ses pièces. */
 const lieuDuLien = (etat: EtatJeu, x: LienPancarte): string => (lieuDe(etat, x.lieu) || !x.pieces ? x.lieu : cleMaison(etat.maisons.find((h) => h.pieces.some((p) => x.pieces!.includes(p.id)))?.id ?? ''));
@@ -222,7 +238,7 @@ export function liensDe(etat: EtatJeu): Liens {
   const s = etat.simulation;
   if (!s) return SANS_LIEN;
   const lieux = lieuxDe(etat);
-  return lies([lieux, etat.traces, etat.enceintes, s.lieux?.pancartes, s.ouvrages?.bouts, s.faits, s.batis, s.usure?.degats], () => {
+  return lies([lieux, etat.maisons, etat.exterieurs, casesDe(s.parcelles), objetsDe(occupants(etat)), s.familles?.village?.zones, etat.traces, etat.enceintes, s.lieux?.pancartes, s.ouvrages?.bouts, s.faits, s.batis, s.usure?.degats], () => {
     const par = new Map<string, string>();
     const de = new Map<string, string>();
     const doutes = new Map<string, readonly string[]>();
