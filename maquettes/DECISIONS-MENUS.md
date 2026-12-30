@@ -53,17 +53,21 @@ Version « une page ». Compacte comme « Aujourd'hui » (mêmes tailles de lign
 
 Disparaissent : les trois cases du haut (à manger, ressources, pièces) et les sections par bâtiment (« Maison 1 », « Dehors »), remplacées par « Rangements ».
 
-### Royaume, le bouton « Biens » de la barre du bas (30 décembre)
+### Royaume, les boutons de la barre du bas (30 décembre)
 
-Version « bulle » : toucher « Biens » ne change plus de page tout de suite.
+Version « bulle », partout pareille : toucher **Mon rang**, **Gens**, **Biens** ou **Argent** ne change plus de page tout de suite. **Aujourd'hui**, qui n'a qu'une page, s'ouvre directement comme aujourd'hui.
 
-- **La bulle** : étroite (136 pixels), posée juste au-dessus du bouton, avec une pointe vers lui. Sur ordinateur et en paysage, où la barre est sur le côté, elle s'ouvre à gauche du bouton. Fond de carte, coins ronds, ombre ; l'écran derrière ne s'assombrit pas et ne bouge pas.
-- **Dedans, dans cet ordre** : Réserves, Outils, Bêtes, Chasse, Maisons. Une ligne de 44 pixels chacun : le pictogramme (réserve, marteau, poule, arc, maison), puis le nom. La page où l'on est déjà est en foncé.
-- **Un point rouge** sur le pictogramme quand ça va mal : Réserves si un rangement est plein ; Outils si un outil n'est plus neuf (dans la maquette ; dans le jeu, plutôt s'il est à réparer) ; Bêtes si une bête manque de place ou de soins ; Maisons s'il y a moins de lits que d'habitants. Chasse : jamais. La voix lit la raison.
-- **Elle s'ouvre depuis n'importe quelle page de Royaume**, par-dessus. Toucher un nom y mène et la referme. Toucher à côté, ou « Biens » encore, la referme sans rien faire d'autre.
-- **Disparaît** : la rangée d'onglets de Biens (Réserves, Outils, Bêtes, Chasse, Maisons) au-dessus de la barre.
-- **Nouveau en haut de ces cinq pages** : le nom de la page avec un chevron (« Réserves ⌄ ») ; le toucher ouvre la même bulle.
-- Mon rang, Gens et Argent gardent leurs onglets pour le moment.
+- **La bulle** : étroite (136 pixels au moins, selon le plus long nom), posée juste au-dessus du bouton touché, avec une pointe vers lui. Sur ordinateur et en paysage, où la barre est sur le côté, elle s'ouvre à gauche du bouton. Fond de carte, coins ronds, ombre ; l'écran derrière ne s'assombrit pas et ne bouge pas.
+- **Dedans, dans cet ordre**, une ligne de 44 pixels chacun, le pictogramme puis le nom :
+  - Mon rang : Rang (couronne), Échelle (flèche qui monte), Estime (étoile), Chronique (plume). « Estime et réputation » s'écrit « Estime » dans la bulle, et en entier en haut de sa page.
+  - Gens : Ouvriers (personne), Métiers (marteau), Familles (deux personnes), Ma famille (cœur).
+  - Biens : Réserves (réserve), Outils (marteau), Bêtes (poule), Chasse (arc), Maisons (maison).
+  - Argent : Commerce (pièces), Impôts (coffre), Prêts (bourse, à dessiner).
+- **La page où l'on est** est en foncé.
+- **Un point rouge** sur le pictogramme quand la page demande l'attention : Rang si la fortune baisse ; Ouvriers si quelqu'un se plaint ; Ma famille si une question attend une réponse (prénom, métier) ; Réserves si un rangement est plein ; Outils si l'un est à réparer ; Bêtes si une bête manque de place ou de soins ; Maisons s'il y a moins de lits que d'habitants. Les autres : jamais. La voix lit la raison.
+- **Elle s'ouvre depuis n'importe quelle page de Royaume**, par-dessus. Toucher un nom y mène et la referme. Toucher un autre bouton du bas passe à sa bulle. Toucher à côté, ou le même bouton encore, la referme sans rien faire d'autre.
+- **Disparaissent** : toutes les rangées d'onglets au-dessus de la barre.
+- **Nouveau en haut de chaque page** : son nom avec un chevron (« Réserves ⌄ ») ; le toucher ouvre la même bulle.
 
 ## Demandé d'avance
 

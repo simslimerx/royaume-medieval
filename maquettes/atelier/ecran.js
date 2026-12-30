@@ -81,7 +81,7 @@ function montrer(k, dit) {
   for (const e of $$('.ecrans-r [aria-selected="true"]')) e.scrollIntoView({ inline: 'center', block: 'nearest' });
   document.documentElement.dataset.moment = moment;
   if ($('.apparence')) $$('.apparence button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === (reglage ?? 2))));
-  parent.postMessage({ quoi: 'ici', k, menu: N.menu, nom: N.nom, groupe: $('.ecrans-r[aria-label="Biens"]') ? 'Royaume · Biens' : '' }, '*');
+  parent.postMessage({ quoi: 'ici', k, menu: N.menu, nom: N.nom, groupe: $('.ecrans-r[role="tablist"]') ? 'Royaume · Biens' : '' }, '*');
 }
 let reglage = null, duo = false;
 /** Un repère sur chaque morceau d'« Aujourd'hui », le même dans toutes les versions : c'est ce qui les relie. */
@@ -146,10 +146,13 @@ const GLOBAL = { 'outil.regarder': 'accueil', 'outil.agir': 'agir', construire: 
 jeu.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.ouvre-m')) e.target.click(); });
 jeu.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-va],button,summary,input,label');
-  // Version F de « Biens » : la bulle s'ouvre et se ferme sur place, sans changer de page.
-  const surBiens = b && (b.closest('.onglets') && net(b) === 'Biens' || b.hasAttribute('data-bulle')), bulle = $('.bulle-biens');
-  if (bulle && !bulle.contains(ev.target)) return bulle.remove();
-  if (surBiens && choixVariantes['Royaume · Biens'] === 'F') return window.BULLE(jeu, { D, k: ici });
+  // La bulle des boutons du bas s'ouvre et se ferme sur place, sans changer de page.
+  if (choixVariantes['Royaume · Biens'] === 'F') {
+    const bulle = $('.bulle-biens'), titre = b?.hasAttribute('data-bulle');
+    const rub = titre ? $('.ecrans-r').getAttribute('aria-label') : b?.closest('.onglets') && window.RUBRIQUES[net(b)] ? net(b) : '';
+    if (bulle && !bulle.contains(ev.target)) { const meme = bulle.dataset.rubrique === rub; bulle.remove(); if (meme || !b?.closest('.onglets')) return; }
+    if (rub) return window.BULLE(jeu, { D, k: ici }, rub);
+  }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
   const morceau = duo && ev.target.closest('.contenu [data-l]');

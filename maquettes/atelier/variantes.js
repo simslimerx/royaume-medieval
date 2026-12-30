@@ -334,8 +334,8 @@ window.VARIANTES['Royaume · Biens'] = {
 };
 /** Les cinq pages de Biens portent la présentation choisie ou essayée pour « Biens ». */
 window.HABILLER = (jeu, o, choix) => {
-  const v = choix['Royaume · Biens'], e = jeu.querySelector('.ecrans-r[aria-label="Biens"]');
-  if (!e || !v || v === 'A') return;
+  const v = choix['Royaume · Biens'], e = jeu.querySelector('.ecrans-r[role="tablist"]'), deBiens = e?.getAttribute('aria-label') === 'Biens';
+  if (!e || !v || v === 'A' || (!deBiens && v !== 'F')) return;
   // En entrant dans Biens, on voit derrière la page Réserves telle que le créateur l'a retenue.
   if (/biens$/.test(o.k) && 'CEF'.includes(v) && choix['Royaume · Réserves'] === 'B') window.VARIANTES['Royaume · Réserves'].B(jeu, o);
   const c = jeu.querySelector('.contenu');
@@ -372,10 +372,11 @@ window.HABILLER = (jeu, o, choix) => {
   if (v === 'F') {
     e.hidden = true;
     if (!c.querySelector('.ecran-r')) {
+      const nom = propre(e.querySelector('[aria-selected="true"]'));
       const b = faire('<button type="button" class="vers-biens ou-m" data-bulle><b></b><svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M5 9l7 7 7-7"/></svg></button>');
-      b.querySelector('b').textContent = actif || 'Réserves'; b.setAttribute('aria-label', `${actif || 'Réserves'}. Changer`); c.prepend(b);
+      b.querySelector('b').textContent = nom; b.setAttribute('aria-label', `${nom}. Changer`); c.prepend(b);
     }
-    if (accueil) window.BULLE(jeu, o);
+    if (accueil) window.BULLE(jeu, o, 'Biens');
     return;
   }
   if (v === 'E') {
@@ -412,18 +413,32 @@ window.HABILLER = (jeu, o, choix) => {
   });
 };
 
-/** Version F : une bulle étroite, posée sur le bouton Biens, par-dessus la page où l'on est. Rien ne change tant qu'on n'a pas choisi. */
-window.BULLE = (jeu, o) => {
-  const T = o.D.ecrans[o.k].av ? o.D.avance : o.D, etats = etatDesBiens(o);
-  const la = propre(jeu.querySelector('.ecrans-r[aria-label="Biens"] [aria-selected="true"]'));
-  const m = faire('<div class="bulle-biens" role="menu" aria-label="Biens"><i class="pointe-m"></i></div>');
-  for (const [n, nom, d] of BIENS) {
-    const b = faire(`<button type="button" role="menuitem"${nom === la ? ' aria-current="page"' : ''}>${trace(d)}<span></span>${etats[n][2] ? '<i class="point-m"></i>' : ''}</button>`);
-    b.querySelector('span').textContent = nom; if (etats[n][2]) b.setAttribute('aria-label', `${nom}. ${etats[n][1]}`);
-    b.dataset.va = T.cles['ecran/' + n]; m.append(b);
+/** Ce que chaque bouton de la barre du bas ouvre : [page, nom dans la bulle, dessin, pourquoi un point rouge]. « Aujourd'hui » n'a qu'une page : il l'ouvre tout de suite. */
+const RUBRIQUES = {
+  'Mon rang': [['Mon rang', 'Rang', 'M4.500 19h15M4.500 16L3 6.500l5 4 4-6.500 4 6.500 5-4L19.500 16z', (c) => (/Ta fortune baisse/.test(c.textContent) ? 'Ta fortune baisse' : '')],
+    ['Échelle', 'Échelle', 'M12 20V5M6 11l6-6 6 6'], ['Estime et réputation', 'Estime', 'M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 6L12 17l-5.300 2.900 1.100-6-4.400-4.100 6-.8z'],
+    ['Chronique', 'Chronique', 'M20 4c-7 0-12 4-14 11l-2 5M6 15c5 1 11-1 14-11M9 12l5-2.500M4 20h7']],
+  Gens: [['Gens', 'Ouvriers', TRACES.toi, (c) => { const n = c.querySelectorAll('.etat-r:is(.gene, .mal)').length; return n ? `${n} se plaignent` : ''; }], ['Métiers', 'Métiers', BIENS[1][2]], ['Familles', 'Familles', TRACES.gens],
+    ['Ma famille', 'Ma famille', 'M12 20.500C7 17 3.500 13.300 3.500 9.200A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2.200c0 4.100-3.500 7.800-8.500 11.300z', (c) => (c.querySelector('.question-r') ? 'Ta famille attend une réponse' : '')]],
+  Biens: BIENS.map(([n, nom, d]) => [n, nom, d]),
+  Argent: [['Commerce', 'Commerce', TRACES.argent], ['Impôts', 'Impôts', 'M3.500 11V8.500a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3V11zM3.500 11h17v8h-17zM10 9.500h4v4.500h-4z'], ['Prêts', 'Prêts', 'M4 7h16v11H4zM4 7l3-3h10l3 3M8 12.500h8']],
+};
+window.RUBRIQUES = RUBRIQUES;
+/** Version F : une bulle étroite, posée sur le bouton touché, par-dessus la page où l'on est. Rien ne change tant qu'on n'a pas choisi. */
+window.BULLE = (jeu, o, rubrique) => {
+  const T = o.D.ecrans[o.k].av ? o.D.avance : o.D, biens = rubrique === 'Biens' ? etatDesBiens(o) : null;
+  const la = jeu.querySelector('.ecrans-r [aria-selected="true"]')?.dataset.cle;
+  const m = faire('<div class="bulle-biens" role="menu"><i class="pointe-m"></i></div>'); m.dataset.rubrique = rubrique; m.setAttribute('aria-label', rubrique);
+  for (const [n, nom, d, mal] of RUBRIQUES[rubrique]) {
+    const va = T.cles['ecran/' + n] || o.D.cles['ecran/' + n];
+    let raison = biens && biens[n][2] ? biens[n][1] : '';
+    if (mal) { const x = document.createElement('div'); x.innerHTML = o.D.ecrans[va].html; raison = mal(x.querySelector('.contenu')); }
+    const b = faire(`<button type="button" role="menuitem"${'ecran/' + n === la ? ' aria-current="page"' : ''}>${trace(d)}<span></span>${raison ? '<i class="point-m"></i>' : ''}</button>`);
+    b.querySelector('span').textContent = nom; if (raison) b.setAttribute('aria-label', `${nom}. ${raison}`);
+    b.dataset.va = va; m.append(b);
   }
   jeu.querySelector('.royaume').append(m);
-  const z = [...jeu.querySelectorAll('.onglets button')].find((b) => propre(b) === 'Biens').getBoundingClientRect(), cote = innerWidth > innerHeight, L = m.offsetWidth, H = m.offsetHeight, p = m.firstChild;
+  const z = [...jeu.querySelectorAll('.onglets button')].find((b) => propre(b) === rubrique).getBoundingClientRect(), cote = innerWidth > innerHeight, L = m.offsetWidth, H = m.offsetHeight, p = m.firstChild;
   const x = cote ? z.left - L - 12 : Math.max(8, Math.min(innerWidth - L - 8, z.left + z.width / 2 - L / 2)), y = cote ? Math.max(8, Math.min(innerHeight - H - 8, z.top + z.height / 2 - H / 2)) : z.top - H - 10;
   m.style.left = x + 'px'; m.style.top = y + 'px';
   if (cote) { p.style.left = L - 8 + 'px'; p.style.top = z.top + z.height / 2 - y - 7 + 'px'; } else { p.style.left = z.left + z.width / 2 - x - 7 + 'px'; p.style.top = H - 8 + 'px'; }

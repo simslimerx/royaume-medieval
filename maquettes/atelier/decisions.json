@@ -45,12 +45,13 @@
   },
   "attente": [
     {
-      "menu": "Royaume, le bouton Biens",
+      "menu": "Royaume, les boutons du bas",
       "lignes": [
-        "La version F : toucher « Biens » ouvre une petite bulle juste au-dessus du bouton, par-dessus la page où l’on est.",
-        "Dans la bulle : Réserves, Outils, Bêtes, Chasse, Maisons, avec leur dessin ; la page ouverte en foncé, un point rouge sur ce qui va mal.",
-        "Toucher à côté, ou « Biens » encore, la referme.",
-        "La rangée d’onglets de Biens disparaît ; le nom de la page est écrit en haut, et le toucher ouvre aussi la bulle."
+        "La version F, partout pareil : toucher Mon rang, Gens, Biens ou Argent ouvre une petite bulle juste au-dessus du bouton, par-dessus la page où l’on est.",
+        "Mon rang : Rang, Échelle, Estime, Chronique. Gens : Ouvriers, Métiers, Familles, Ma famille. Biens : Réserves, Outils, Bêtes, Chasse, Maisons. Argent : Commerce, Impôts, Prêts.",
+        "La page ouverte est en foncé, un point rouge marque ce qui demande ton attention.",
+        "Toucher à côté, ou le même bouton encore, la referme. Aujourd’hui s’ouvre directement.",
+        "Les rangées d’onglets disparaissent ; le nom de la page est écrit en haut, et le toucher ouvre aussi la bulle."
       ]
     },
     {
