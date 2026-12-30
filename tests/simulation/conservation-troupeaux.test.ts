@@ -1,0 +1,182 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import * as M from '../../src/modele';
+import { type Alea, creerAlea } from '../../src/rendu/alea';
+import * as S from '../../src/simulation';
+import { BETES, SOINS } from '../../src/simulation/donnees/attelage';
+import { ELEVAGE, ESPECES, PRE, SURNOMBRE } from '../../src/simulation/donnees/elevage';
+import { comparer, comparerArgent, ecarts, tenter } from './comptes';
+import { type Ferme, auJour, autreEnclos, avecSim, batiTout, donner, el, engager, ferme, nourrir, regler, remplir, troupe } from './ferme';
+import { brancher, ok } from './joueur';
+
+/**
+ * ESSAI PERMANENT, suite de `conservation.test.ts` : les troupeaux. Heure par heure, pour chaque sorte de bête :
+ * 1. têtes d'avant + naissances − vendues − abattues − prises par le renard = têtes d'après, toujours entières ;
+ * 2. chaque bête vendue l'est à son prix, pris dans la bourse du marchand ; chaque bête abattue donne sa viande, sa peau, son suif, une fois ;
+ * 3. œufs, lait et laine ne dépassent jamais ce que ces bêtes-là peuvent donner, et ce qui attend d'être ramassé ne s'évanouit pas ; le foin vient des prés, et il n'en est pas mangé plus que la faim des bêtes ;
+ * 4. les réserves : comme dans les autres essais. L'âne, le cheval et les charrettes sont toujours là, une fois chacun.
+ */
+brancher();
+vi.setConfig({ testTimeout: 120_000 });
+type Tetes = Record<S.EspeceElevage, number>;
+const ZERO = (): Tetes => Object.fromEntries(ESPECES.map((x) => [x, 0])) as Tetes;
+const petits = (t: S.Troupe): number => (t.petits ?? []).reduce((n, p) => n + p.nombre, 0);
+const tetes = (e: EtatJeu): Tetes => { const n = ZERO(); for (const c of el(e).enclos) for (const t of c.troupes) n[t.espece] += t.adultes + petits(t); return n; };
+const recolte = (e: EtatJeu, r: keyof S.Contenu): number => e.simulation!.bilan.recolte[r] ?? 0;
+const enAttente = (e: EtatJeu, r: keyof S.Contenu): number => el(e).enclos.reduce((n, c) => n + (c.attente[r] ?? 0), 0);
+const prixVendu = (x: S.EspeceElevage): number => Math.floor(ELEVAGE[x].prix * SURNOMBRE.part);
+const attelage = (e: EtatJeu): string => { const a = e.simulation!.attelage!; return [...a.betes, ...a.charrettes].map((x) => x.id).sort().join(); };
+/** Ce que l'on a vu passer, pour savoir que l'essai a bien vérifié quelque chose. */
+interface Vu { nees: number; vendues: number; abattues: number; renard: number; lait: number; oeufs: number; tondus: number; laine: number; foin: number; mange: number; gestes: Record<string, number> }
+const RIEN = (): Vu => ({ nees: 0, vendues: 0, abattues: 0, renard: 0, lait: 0, oeufs: 0, tondus: 0, laine: 0, foin: 0, mange: 0, gestes: {} });
+
+/** Une heure passe. */
+function uneHeure(a: EtatJeu, ou: string, vu: Vu): EtatJeu {
+  const b = S.avancer(a, 1);
+  const faute = (quoi: string): never => { throw new Error(`${ou} : ${quoi}`); };
+  comparer(ecarts(a), b, ou);
+  comparerArgent(a, b, ou);
+  if (attelage(a) !== attelage(b)) faute(`bêtes de trait et charrettes : ${attelage(a)}, puis ${attelage(b)}`);
+  const recente = (pas: number): boolean => pas > a.simulation!.pas;
+  const [avant, apres, nees, parties] = [tetes(a), tetes(b), ZERO(), ZERO()];
+  const attendu = { viande: 0, peaux: 0, suif: 0, pieces: 0 };
+  let maigres = false;
+  for (const c of el(b).enclos) {
+    for (const t of c.troupes) {
+      if (![t.adultes, petits(t), t.males ?? 0].every((n) => Number.isInteger(n) && n >= 0) || (t.males ?? 0) > t.adultes) faute(`${t.espece} : ${t.adultes} grandes, ${petits(t)} petits, ${t.males} mâles`);
+      for (const p of t.petits ?? []) if (recente(p.depuis)) {
+        nees[t.espece] += p.nombre;
+        const meres = el(a).enclos.find((x) => x.id === c.id)!.troupes.find((x) => x.espece === t.espece)!.adultes;
+        if (p.nombre > Math.max(1, (meres / 2) * (ELEVAGE[t.espece].naissance.parCouple ?? 1))) faute(`${p.nombre} ${ELEVAGE[t.espece].petits} pour ${meres} grandes bêtes`);
+      }
+    }
+    const n = c.nouvelle;
+    if (n && n.quoi !== 'naissance' && recente(n.pas)) for (const x of [n, ...(n.aussi ?? [])]) {
+      parties[x.espece] += x.nombre;
+      if (n.quoi === 'vente') { vu.vendues += x.nombre; attendu.pieces += x.nombre * prixVendu(x.espece); } else if (n.quoi === 'renard') vu.renard += x.nombre; else {
+        vu.abattues += x.nombre;
+        const t = el(a).enclos.find((y) => y.id === c.id)!.troupes.find((y) => y.espece === x.espece)!;
+        if (t.etat < 0.62) maigres = true;
+        for (const r of ['viande', 'peaux', 'suif'] as const) attendu[r] += x.nombre * (ELEVAGE[x.espece].boucherie[r] ?? 0);
+      }
+    }
+  }
+  for (const x of ESPECES) if (avant[x] + nees[x] - parties[x] !== apres[x]) faute(`${ELEVAGE[x].noms} : ${avant[x]}, ${nees[x]} nés, ${parties[x]} partis, et il y en a ${apres[x]}`);
+  vu.nees += Object.values(nees).reduce((n, x) => n + x, 0);
+  if (Math.abs(b.simulation!.pieces - a.simulation!.pieces - attendu.pieces) > 1e-6) faute(`${b.simulation!.pieces - a.simulation!.pieces} pièces pour des bêtes à ${attendu.pieces}`);
+  for (const r of ['viande', 'peaux', 'suif'] as const) {
+    const d = recolte(b, r) - recolte(a, r);
+    // Une bête maigre donne moitié moins de viande ; un homme du métier en tire un tiers de plus. Rien d'autre, et rien entre les deux.
+    const parts = r === 'viande' ? [1, 4 / 3, ...(maigres ? [0.5, 2 / 3] : [])] : [1];
+    if (!parts.some((x) => Math.abs(d - x * attendu[r]) < 1e-6)) faute(`${r} : ${d} pour des bêtes qui en donnent ${attendu[r]}`);
+  }
+  // Ce que ces bêtes-là peuvent donner en une heure, au mieux ; et jamais moins que rien.
+  for (const [r, cle] of [['lait', 'lait'], ['oeufs', 'oeufs']] as const) {
+    const d = recolte(b, r) - recolte(a, r) + enAttente(b, r) - enAttente(a, r);
+    // Un poussin qui vient de grandir pond dès cette heure-là : le plus grand des deux troupeaux.
+    const max = Math.max(...[a, b].map((x) => el(x).enclos.flatMap((c) => c.troupes).reduce((n, t) => { const j = ELEVAGE[t.espece].parJour; return n + (j?.ressource === r ? (t.adultes * Math.max(...Object.values(j.quantite))) / 24 : 0); }, 0)));
+    if (d < -1e-6 || d > max * 1.001 + 1e-6) faute(`${r} : ${d.toFixed(4)} en une heure, pour ${max.toFixed(4)} au mieux`);
+    vu[cle] += d;
+  }
+  // La toison : deux par mouton tondu, comptées quand le troupeau est fini.
+  vu.laine += recolte(b, 'laine') - recolte(a, 'laine');
+  for (const c of el(b).enclos) for (const t of c.troupes) if (t.espece === 'mouton' && t.tondu !== undefined && recente(t.tondu)) vu.tondus += t.adultes + parties.mouton;
+  // Le foin : botte après botte, d'un pré qui séchait.
+  const bottes = el(a).pres.reduce((n, p) => { const q = el(b).pres.find((x) => x.id === p.id); return n + (q?.phase === 'pousse' && p.phase !== 'pousse' ? p.cases.length * PRE.botte : 0); }, 0);
+  const foin = recolte(b, 'fourrage') - recolte(a, 'fourrage');
+  if (foin > bottes + 1e-6 || (bottes > 0 && foin <= 0)) faute(`${foin} bottes de foin, d’un pré qui en donne ${bottes}`);
+  vu.foin += foin;
+  const mange = (e: EtatJeu): number => e.simulation!.bilan.mange.fourrage ?? 0;
+  const faim = el(a).enclos.flatMap((c) => c.troupes).reduce((n, t) => n + ((t.adultes + petits(t) / 2 + nees[t.espece]) * ELEVAGE[t.espece].herbe) / 24, 0) + b.simulation!.attelage!.betes.reduce((n, x) => n + BETES[x.espece].bottes / (24 * SOINS.faim), 0);
+  if (mange(b) - mange(a) > faim + 1e-6) faute(`${mange(b) - mange(a)} bottes mangées, pour ${faim} de faim`);
+  vu.mange += mange(b) - mange(a);
+  return b;
+}
+
+/** Le joueur près du marchand, s'il tient son étal : c'est là que tout s'achète et se vend. */
+const marchand = (e: EtatJeu): S.Personne | undefined => e.simulation!.personnes.find((p) => p.etal?.etape === 'tenir');
+const pres = (e: EtatJeu): EtatJeu => { const v = marchand(e); return v ? avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: v.x + 1, y: v.y + 1, chemin: [] } : p)) }) : e; };
+/** Un geste, et ce qu'il change aux têtes et aux pièces ; rien d'autre ne bouge. */
+function geste(e0: EtatJeu, a: Alea, f: Ferme, ou: string, vu: Vu): EtatJeu {
+  const e = pres(e0);
+  const c = a.choix(el(e).enclos);
+  const espece = a.choix(c.troupes.length ? c.troupes.map((t) => t.espece) : (['mouton'] as const));
+  const ane = a.choix(e.simulation!.attelage!.betes).id;
+  const tas = e.simulation!.stocks.filter((s) => s.genre !== 'foyer' && Object.keys(s.contenu).length);
+  const la = { x: f.o.x + a.entier(-3, f.l + 8), y: f.o.y + a.entier(-3, f.h + 3) };
+  const autre = a.choix(ESPECES);
+  const table: Record<string, () => { r: { ok: boolean }; tetes?: [S.EspeceElevage, number]; pieces?: number }> = {
+    boucher: () => ({ r: S.menerBoucher(e, c.id, espece, a.chance(0.8) ? 1 : -1) }),
+    regler: () => ({ r: S.reglerEnclos(e, c.id, { garder: { [espece]: a.chance(0.3) ? null : a.entier(2, 8) }, surplus: a.choix(['eleveur', 'eleveur', 'cuisine', 'naissances'] as const) }) }),
+    garder: () => ({ r: S.garderBetes(e, el(e).enclos.find((x) => x.depart)?.id ?? c.id) }),
+    acheter: () => { const petit = autre === 'cochon' && a.chance(0.5); const n = a.entier(1, 3); return { r: S.acheterVolaille(e, autre, n, undefined, petit), tetes: [autre, n], pieces: -n * (petit ? ELEVAGE.cochon.prixPetit! : ELEVAGE[autre].prix) }; },
+    vendre: () => ({ r: S.vendreVolaille(e, c.id, espece), tetes: [espece, -1], pieces: prixVendu(espece) }),
+    piquet: () => ({ r: S.placerPiquet(e, ane, la) }),
+    confier: () => ({ r: S.confier(e, 'ouvrier-transporteur', { bete: ane }) }),
+    reprendre: () => ({ r: S.reprendre(e, 'ouvrier-transporteur', 'bete') }),
+    charger: () => ({ r: S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: tas.length ? a.choix(tas) : la }, { file: a.chance(0.5) }) }),
+    conduire: () => ({ r: S.ordonner(e, S.ID_JOUEUR, { genre: 'conduire', point: la }, { file: a.chance(0.5) }) }),
+    oublier: () => ({ r: S.annulerOrdres(e, S.ID_JOUEUR) }),
+  };
+  const nom = a.choix([...Object.keys(table), ...(marchand(e) ? ['acheter', 'acheter', 'vendre', 'vendre'] : []), ...(el(e).enclos.some((x) => x.depart) && a.chance(0.3) ? ['garder', 'garder'] : [])]);
+  const g = table[nom]!();
+  if (!g.r.ok) return e;
+  vu.gestes[nom] = (vu.gestes[nom] ?? 0) + 1;
+  const b = tenter(e, g.r);
+  comparer(ecarts(e), b, `${ou}, ${nom}`);
+  // L'argent d'une bête passe tout entier d'une bourse à l'autre : `comparerArgent` le voit chez le marchand.
+  comparerArgent(e, b, `${ou}, ${nom}`);
+  if (b.simulation!.pieces - e.simulation!.pieces !== (g.pieces ?? 0)) throw new Error(`${ou}, ${nom} : ${b.simulation!.pieces - e.simulation!.pieces} pièces au lieu de ${g.pieces ?? 0}`);
+  const [t, u] = [tetes(e), tetes(b)];
+  for (const x of ESPECES) if (u[x] - t[x] !== (g.tetes?.[0] === x ? g.tetes[1] : 0)) throw new Error(`${ou}, ${nom} : ${ELEVAGE[x].noms}, ${t[x]} puis ${u[x]}`);
+  return b;
+}
+
+/** Nourris, reposés, au chaud, toujours : cet essai ne porte que sur les bêtes. Leur pain, lui, reste compté. */
+const enForme = (e: EtatJeu): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.statut === 'libre' ? p : { ...p, sante: 1, moral: 1, besoins: { ...p.besoins, faim: 0, froid: 0, repos: 0, sommeil: 0, ...(p.besoins.soif !== undefined && { soif: 0 }) } })) });
+/** Deux enclos, une étable et son râtelier, deux meules, une mangeoire garnie, un pré à foin, un poulailler, l'âne et sa charrette, et ceux qui s'en occupent. */
+function base(jour: number, a: Alea): { f: Ferme; e: EtatJeu } {
+  const f = ferme();
+  const o = { x: f.o.x + 2, y: f.o.y + f.h + 3 };
+  let e = autreEnclos(f.e, o, 12, 10);
+  e = ok(M.poserExterieur(e, { type: 'mangeoire', point: { x: o.x + 3, y: o.y + 2 } })).etat;
+  e = batiTout(ok(M.poserExterieur(e, { type: 'poulailler', point: { x: o.x + 9, y: o.y + 3 } })).etat);
+  e = regler(e, { troupes: [troupe('mouton', a.entier(4, 7)), troupe('vache', 2), troupe('chevre', 2), troupe('cochon', 2)], pature: 40, gardes: { mouton: 5, cochon: 3 } });
+  e = regler(e, { troupes: [troupe('poule', a.entier(7, 11), { petits: [{ nombre: 3, depuis: (jour - 9) * 1440 }] }), troupe('oie', 3)], pature: 20, gardes: { poule: 6 } }, 1);
+  for (const [i, m] of (['eleveur', 'berger', 'boucher', 'transporteur', 'paysan'] as const).entries()) e = engager(e, m, { x: f.milieu.x + i, y: f.milieu.y + 3 });
+  e = donner(remplir(remplir(e, 'meule_foin', 'fourrage', 50), 'mangeoire', 'ble', 3), 'ble', 40, { x: o.x + 6, y: o.y + 6 });
+  e = nourrir(f, donner(e, 'paille', 20, { x: f.o.x + f.l + 3, y: f.o.y + 12 }), 200);
+  const pre = Array.from({ length: 30 }, (_, i) => ({ x: f.o.x + f.l + 4 + (i % 6), y: f.o.y + 14 + Math.floor(i / 6) }));
+  e = ok(S.creerPre(avecSim(auJour(e, jour), { pieces: 1500 }), pre)).etat;
+  return { f, e: avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, abrite: 1e9 } } : p)) }) };
+}
+const somme: Vu = RIEN();
+
+describe('les troupeaux : pas une bête, pas une botte, pas une toison de trop', () => {
+  // De la fin de l'hiver aux naissances et à la tonte ; le foin de l'été ; les départs des premiers froids.
+  const CAS = [[1, 46, 20], [2, 46, 20], [3, 17, 14], [4, 32, 12]] as const;
+  const joues = new Set<number>();
+  it.each(CAS)('naissances, soins, tonte, foin, marché, boucher et attelage (graine %i, du jour %i, %i jours)', (graine, jour, jours) => {
+    const a = creerAlea(2000 + graine);
+    const b = base(jour, a);
+    let { e } = b;
+    const vu = RIEN();
+    for (let h = 0; h < jours * 24; h++) {
+      const ou = `troupeaux, graine ${graine}, jour ${Math.floor(h / 24) + 1}, ${h % 24} h`;
+      if (h % 6 === 0) e = enForme(e);
+      if (a.chance(marchand(e) ? 0.6 : 0.12)) e = geste(e, a, b.f, ou, vu);
+      e = uneHeure(e, ou, vu);
+    }
+    // Bien nourris, chaque mouton tondu a donné ses deux toisons ; celles que l'on coupe encore ne sont pas comptées.
+    if (el(e).enclos.every((c) => c.tonte === undefined)) expect(vu.laine).toBeCloseTo(vu.tondus * 2, 6);
+    for (const [k, n] of Object.entries(vu)) if (k !== 'gestes') (somme as unknown as Record<string, number>)[k]! += n as number;
+    for (const [k, n] of Object.entries(vu.gestes)) somme.gestes[k] = (somme.gestes[k] ?? 0) + n;
+    joues.add(graine);
+  });
+  it('tout cela est vraiment arrivé', () => {
+    // Une graine jouée seule (`-t`) ne dit rien des autres.
+    if (joues.size < CAS.length) return;
+    for (const [k, n] of Object.entries(somme)) if (k !== 'gestes') expect(n, k).toBeGreaterThan(0);
+    for (const g of ['boucher', 'regler', 'garder', 'acheter', 'vendre', 'piquet', 'confier', 'reprendre', 'charger', 'conduire']) expect(somme.gestes[g] ?? 0, g).toBeGreaterThan(0);
+  });
+});
