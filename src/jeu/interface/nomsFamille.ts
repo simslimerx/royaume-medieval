@@ -1,3 +1,4 @@
+import { rangee } from './carteGens';
 import { auDessusDuClavier } from './champNom';
 import { bouton, h } from './dom';
 import { icone } from './icones';
@@ -38,6 +39,7 @@ export function creerNomsFamille(s: Session, fait: () => void): NomsFamille {
   const avis = h('p', 'avis-nom');
   avis.setAttribute('role', 'status');
   const garde = bouton('garder-nom', () => garder(), 'Garder');
+  garde.setAttribute('aria-label', 'Garder ces noms');
   const element = h('div', 'champ-nom noms-famille', h('label', '', h('span', '', 'Leur nom'), leur), h('label', '', h('span', '', 'Leur maison'), maison), avis, garde);
   element.hidden = true;
   let [ouvert, cle, avant] = ['', '', ''];
@@ -59,8 +61,9 @@ export function creerNomsFamille(s: Session, fait: () => void): NomsFamille {
     ligne(id) {
       const c = f.cleMaison(id);
       if (c === null || !lieuDe(s.partie.etat, c)) return null;
-      if (f.nommable(id)) return h('div', 'ligne-famille', icone('maison'), h('span', '', 'Leur maison'), h('b', '', insecables(nomDonne(s.partie.etat, c) ?? 'Sans nom')));
-      const b = bouton('ligne-famille poser-famille', () => f.poserPancarte(id), icone('pancarte'), h('span', '', h('b', '', 'Poser une pancarte'), h('small', '', 'Pour nommer leur maison')), h('span', 'suite-cran'));
+      if (f.nommable(id)) { const nom = nomDonne(s.partie.etat, c); return rangee(icone('maison'), 'Leur maison', nom ?? 'Sans nom', { dit: nom === undefined ? 'Leur maison n’a pas de nom' : `Leur maison : ${nom}` }); }
+      const b = bouton('poser-famille', () => f.poserPancarte(id), icone('pancarte'), h('span', '', h('b', '', 'Poser une pancarte'), h('small', '', 'Pour nommer leur maison')), h('span', 'suite-cran'));
+      b.dataset['cle'] = 'pancarte';
       b.setAttribute('aria-label', 'Poser une pancarte, pour nommer leur maison');
       return b;
     },

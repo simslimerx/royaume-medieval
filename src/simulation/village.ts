@@ -662,7 +662,7 @@ export function alertesVillage(m: Monde): Alerte[] {
   for (const f of siens) {
     const c = f.compte;
     const plus = { ou: ouDe(f), familleId: f.id };
-    if (c.part) { const j = Math.max(1, Math.ceil((c.part.pas - pas) / MINUTES_JOUR)); res.push({ id: `famille_part:${f.id}`, niveau: j <= 3 ? 'grave' : 'attention', phrase: `Les ${f.nom} partiront dans ${j} jour${j > 1 ? 's' : ''} : ${CAUSES[c.part.cause]}.`, ...plus }); }
+    if (c.part) { const j = Math.max(1, Math.ceil((c.part.pas - pas) / MINUTES_JOUR)); res.push({ id: `famille_part:${f.id}`, niveau: j <= 3 ? 'grave' : 'attention', phrase: `Les ${f.nom} partiront dans ${j} jour${j > 1 ? 's' : ''} : ${CAUSES[c.part.cause]}.`, court: { titre: `Les ${f.nom}`, etat: j > 1 ? `Partent dans ${j} jours` : 'Partent demain' }, ...plus }); }
     else if (c.demande?.ouverte) res.push({ id: `famille_aide:${f.id}`, niveau: 'attention', phrase: `Les ${f.nom} n’ont presque plus rien : « Il nous manque ${AIDE.jours} jours de pain. »`, ...plus });
     else if (c.toit >= TOIT.fuit) res.push({ id: `famille_toit:${f.id}`, niveau: 'info', phrase: `Le toit des ${f.nom} fuit : ils n’ont plus de quoi l’entretenir.`, ...plus });
     if (c.libre !== undefined && c.libre > pas && c.libre <= pas + PREVENIR_LOYER * MINUTES_JOUR && c.libre - pas > (PREVENIR_LOYER - 1) * MINUTES_JOUR) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Tu es paysan libre : les ${f.nom} te porteront un loyer dans ${PREVENIR_LOYER} jours.`, ...plus });

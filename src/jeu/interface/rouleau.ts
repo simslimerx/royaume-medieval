@@ -12,7 +12,7 @@ import type { Session } from './session';
 
 /** Ce qu'il faut mesurer comme l'écran l'écrira : les mêmes tailles que dans `carte.css`. */
 const ECRITS: Readonly<Record<Ecrit, string>> = { titre: '700 15.5px', nom: '600 14px', sous: '400 12.5px' };
-/** Dessine le petit menu d'Agir (`roulette.ts`) : le titre avec Détails et Fermer, deux lignes par action, « Le reste » à déplier, une rangée de gestes. */
+/** Dessine le petit menu d'Agir (`roulette.ts`) : le titre avec Détails, deux lignes par action, « Le reste » à déplier, une rangée de gestes. */
 export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLElement; suivre(): void } {
   const r = s.roulette;
   const titre = h('b', '');
@@ -34,10 +34,11 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   // Plus haut que l'écran, sa liste s'efface du côté où il reste des choses à voir.
   fenetre.dataset.sens = 'y';
   const gestes = h('div', 'gestes-crans');
-  // Sans en-tête, donc sans croix : la voix garde un bouton. À l'œil, on touche à côté.
-  const fermerVoix = bouton('voix-r fermer-voix', () => r.fermer());
-  fermerVoix.setAttribute('aria-label', 'Fermer');
-  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes, fermerVoix);
+  // Sans croix à l'œil, on touche à côté ; un lecteur d'écran, lui, ne voit pas « à côté » : ce bouton n'est que pour lui. Au clavier, Échap.
+  const quitter = bouton('fermer-voix', () => r.fermer());
+  quitter.setAttribute('aria-label', 'Fermer');
+  quitter.tabIndex = -1;
+  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes, quitter);
   element.setAttribute('role', 'group');
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
@@ -120,17 +121,18 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       const { place, crans, index } = r;
       titre.textContent = nomTitre.textContent = nouer(r.titre);
       const { edition, lieu, sansTete } = r;
-      [titre.hidden, boutonTitre.hidden, tete.hidden, fermerVoix.hidden] = [!!lieu, !lieu, sansTete, !sansTete];
+      [titre.hidden, boutonTitre.hidden, tete.hidden] = [!!lieu, !lieu, sansTete];
       boutonTitre.setAttribute('aria-label', `${r.titre}. ${lieu && nomDonne(s.partie.etat, lieu.cle) !== undefined ? 'Changer son nom' : 'Lui donner un nom'}`);
       boutonTitre.setAttribute('aria-expanded', String(!!edition));
       // Même sans titre à l'écran, la voix sait quel menu c'est.
       element.setAttribute('aria-label', sansTete ? `${r.titre}, petit menu` : r.titre);
+      liste.setAttribute('aria-label', r.titre);
       champ.montrer(edition?.cle ?? null, r.avis);
       fenetre.hidden = !!edition;
-      const lu = JSON.stringify([r.dits, r.pause]);
+      const lu = JSON.stringify(r.dits);
       if (lu !== tetes) {
         tetes = lu;
-        dits.replaceChildren(...r.dits.map((d) => h('span', '', nouer(d))), ...(r.pause ? [h('em', '', 'Le jeu est en pause')] : []));
+        dits.replaceChildren(...r.dits.map((d) => h('span', '', nouer(d))));
       }
       fenetre.style.height = `${place.vue}px`;
       gestes.hidden = !place.gestes;
@@ -164,7 +166,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         lignes = [];
         const faits = crans.map((c) => [c.ou, faire(c)] as const);
         for (const [ou, dans] of [['ligne', liste], ['geste', gestes]] as const) dans.replaceChildren(...faits.filter(([x]) => x === ou).map(([, b]) => b));
-        // « Revenir » est à gauche du titre ; la loupe et la croix, à droite.
+        // « Revenir » est à gauche du titre ; la loupe, à droite.
         const titres = faits.filter(([x]) => x === 'titre').map(([, b]) => b);
         avant.replaceChildren(...titres.filter((b) => b.dataset.cran === '+retour'));
         boutons.replaceChildren(...titres.filter((b) => b.dataset.cran !== '+retour'));

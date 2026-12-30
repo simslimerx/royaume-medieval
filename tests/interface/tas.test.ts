@@ -2,7 +2,8 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vite
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type CibleAgir } from '../../src/jeu/interface/fiches';
-import { brancherCarte, carteDe, nouvellePartieCarte, planToutFait } from '../../src/modele';
+import { batiTout } from '../../src/jeu/banc/ferme';
+import { brancherCarte, carteDe, nouvellePartieCarte, planToutFait, poserExterieur } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { avancer, commencer, creerChamp, etapeMaison } from '../../src/simulation';
 import { groupesAutour } from '../../src/simulation/chasse';
@@ -116,17 +117,33 @@ describe('un tas posé sur un champ', () => {
     expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(0);
     expect(t.s.partie.etat.simulation!.stocks.some((s) => s.id === 'sol-essai')).toBe(true);
   });
-  it('la croix et la loupe répondent sur 44 px, le reste du titre non', () => {
-    const { e, p } = surUnChamp();
+  it('la loupe et « Revenir » répondent sur 44 px, le reste du titre non ; ni croix ni mot de pause', () => {
+    const { e, p, id } = surUnChamp();
     const t = devant(e, p);
     tenir(t, p);
     const r = t.s.roulette;
-    const { x, y, l } = r.place;
-    const titres = r.crans.filter((c) => c.ou === 'titre');
-    const sousLe = (px: number): string | undefined => r.crans[r['sousLeDoigt']({ x: px, y: y + 20 }) ?? -1]?.id;
-    expect(titres.length).toBeGreaterThan(0);
-    expect([sousLe(x + l - 1), sousLe(x + l - 43)]).toEqual([titres.at(-1)!.id, titres.at(-1)!.id]);
-    expect(sousLe(x + l - 44 * titres.length - 6)).toBeUndefined();
+    const { x, l } = r.place;
+    const titres = (): string[] => r.crans.filter((c) => c.ou === 'titre').map((c) => c.id);
+    const sousLe = (px: number): string | undefined => r.crans[r['sousLeDoigt']({ x: px, y: r.place.y + 20 }) ?? -1]?.id;
+    // Un titre sans aucun bouton ne répond nulle part.
+    expect(titres()).toEqual([]);
+    expect([x + 5, x + l / 2, x + l - 5].map(sousLe)).toEqual([undefined, undefined, undefined]);
+    // Sans pancarte, le champ dessous n'a pas de titre : « Revenir » est en bas, et rien à lire de plus.
+    r.lancer('~titre');
+    expect([titres(), r.crans.filter((c) => c.ou === 'geste').map((c) => c.id)]).toEqual([[], expect.arrayContaining(['+retour'])]);
+    // Avec sa pancarte : « Revenir » à gauche, la loupe à droite, là où était la croix.
+    const pose = batiTout(ok(poserExterieur(e, { type: 'pancarte_piquet', modele: 0, point: { x: p.x - 4.2, y: p.y }, angle: 0 })).etat);
+    const avec = devant(ok(S.rattacherPancarte(pose, pose.exterieurs.at(-1)!.id, `champ/${id}`)).etat, p);
+    tenir(avec, p);
+    const a = avec.s.roulette;
+    a.lancer('~titre');
+    expect(a.crans.filter((c) => c.ou === 'titre').map((c) => c.id)).toEqual(['+retour', '+details']);
+    const { place: q } = a;
+    expect([1, 43, 50, q.l - 50, q.l - 43, q.l - 1].map((k) => a.crans[a['sousLeDoigt']({ x: q.x + k, y: q.y + 20 }) ?? -1]?.id)).toEqual(['+retour', '+retour', undefined, undefined, '+details', '+details']);
+    // Le temps arrêté se lit en haut de l'écran, plus ici.
+    const pause = devant({ ...e, horloge: { ...e.horloge, vitesse: 0 } }, p);
+    tenir(pause, p);
+    expect([pause.s.roulette.titre, ...pause.s.roulette.dits].join(' ')).not.toMatch(/pause/i);
   });
   it('un tas mêlé : tout ce qu’il contient se lit', () => {
     const { e, p } = surUnChamp({ legumes: 3, bois: 9 });

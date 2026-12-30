@@ -137,7 +137,7 @@ export interface Fiche {
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */
   dit?: string;
-  /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
+  /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
   details?: NonNullable<LigneFiche['page']> | null;

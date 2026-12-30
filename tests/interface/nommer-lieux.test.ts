@@ -1,15 +1,18 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
 import { type Lieux, lieux } from '../../src/jeu/banc/lieux';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { creerCarteFamille } from '../../src/jeu/interface/carteFamille';
 import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { brancherCarte, changerTexte, poserExterieur, supprimerExterieur, supprimerMaison, supprimerMur } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { cleMaison } from '../../src/simulation';
+import { type FauxElement, faussePage } from './faux-dom';
 import { telephone } from './outils';
 
 /** « Pas de pancarte, pas de nom », sur la carte : les petits menus, la pose, le champ, et ce que l'on demande (`nommer.ts`, `lieux.ts`). */
@@ -134,7 +137,7 @@ describe('le champ « Son nom »', () => {
     const j = jeu(planter(L.e, 'halle1').e);
     j.tenir(9, 5);
     j.r.nommer();
-    expect([ids(j.r), j.r.place.champ > 44, j.r.place.gestes]).toEqual([['+annuler'], true, 0]);
+    expect([ids(j.r), j.r.place.champ > 44, j.r.place.gestes]).toEqual([[], true, 0]);
     const { h } = j.r.place;
     j.r.dire('Halle 2 s’appelle déjà ainsi. Ici, on lira « La Grande Halle 2 ».');
     expect(j.r.place.h).toBeGreaterThan(h);
@@ -249,6 +252,26 @@ describe('la carte d’une famille', () => {
     expect(s.roulette.lieu?.cle).toBe(cle);
     s.familles.nommer(id);
     expect([s.familles.nommable(id), s.familles.noms]).toEqual([true, true]);
+    // Leur carte : le nom ouvre les deux champs et les referme ; le portrait, lui, ferme la carte.
+    s.familles.basculerNoms();
+    for (const [k, v] of Object.entries(faussePage())) vi.stubGlobal(k, v);
+    const carte = creerCarteFamille(s, { poser: () => {}, oublier: () => {} } as unknown as Peintre);
+    const tous = (): FauxElement[] => (carte.element as unknown as FauxElement).tous();
+    const champs = (): boolean => !tous().find((x) => x.className.includes('noms-famille'))!.hidden;
+    let heure = 0;
+    const toucher = (x: FauxElement): void => { x.click(); carte.suivre((heure += 1000)); };
+    carte.suivre((heure += 1000));
+    const nom = tous().find((x) => x.dataset['cle'] === 'nom')!;
+    expect([nom.hidden, champs(), nom.getAttribute('aria-expanded')]).toEqual([false, false, 'false']);
+    toucher(nom);
+    expect([s.familles.noms, champs(), nom.getAttribute('aria-expanded'), s.familles.carte?.id]).toEqual([true, true, 'true', id]);
+    toucher(nom);
+    expect([champs(), s.familles.carte?.id]).toEqual([false, id]);
+    toucher(tous().find((x) => x.dataset['cle'] === 'nommer')!);
+    expect(champs()).toBe(true);
+    toucher(tous().find((x) => x.className === 'portrait-tete')!);
+    expect(s.familles.carte).toBe(null);
+    vi.unstubAllGlobals();
     // Changer leur nom ne touche pas à celui de leur maison.
     expect(s.recolte.appliquer(S.nommerFamille(s.partie.etat, id, 'Durand'))).toBe(true);
     expect(S.nomDonne(s.partie.etat, cle)).toBe('La Boulange');

@@ -25,6 +25,7 @@ import { offreReparer } from './entretien';
 import { offreOutil } from './outillage';
 import { avecLieu, zoneSous } from './lieux';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
+import { repereSous } from './reperes';
 import type { EcranRoyaume } from './royaume/rubriques';
 import type { Session } from './session';
 import { tourDesCases } from '../moteur/limites';
@@ -254,6 +255,13 @@ export class Recolte {
     const pres = (g: Vec): number => Math.hypot(g.x - p.x, g.y - p.y);
     return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !g.famille && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
   }
+  /** Le collet dont on touche le repère (px) : il passe avant l'arbre qui le cache, mais pas avant quelqu'un de plus près du doigt. */
+  repere(ecran: Vec): CibleAgir | null {
+    if (!this.active) return null;
+    const lui = this.s.promeneur.ou();
+    const c = repereSous(this.s, ecran, [...(lui ? [lui] : []), ...gens(this.etat).filter((g) => g.id !== ID_JOUEUR && g.lieu !== 'dedans')]);
+    return c && { point: { x: c.x, y: c.y } };
+  }
   /** Ce qui a une petite carte à cet endroit, ou null. */
   sous(p: Vec, portee: number): CibleAgir | null {
     if (!this.active) return null;
@@ -374,8 +382,8 @@ export class Recolte {
   }
   /** Faut-il encore apprendre le geste ? Fourni par la page, qui s'en souvient. */
   apprendre: () => boolean = () => true;
-  /** Le doigt tenu : le petit menu de cette chose. Faux s'il n'a rien à proposer. */
-  derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean): boolean {
+  /** Le doigt tenu : le petit menu de cette chose ; `tenue` : il est encore posé. Faux s'il n'a rien à proposer. */
+  derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean, tenue = true): boolean {
     this.choisir(c, ici);
     this.s.ouvrir(null);
     // Sur lui-même : ce qu'il fait, et ce qui l'attend.
@@ -384,7 +392,7 @@ export class Recolte {
       this.s.vibrer(12);
       return true;
     }
-    return this.s.roulette.ouvrir(ecran, modifiable);
+    return this.s.roulette.ouvrir(ecran, modifiable, tenue);
   }
   /** Ces lignes-là se voient toutes seules : rien à confirmer. */
   muette(id: string): boolean {
@@ -724,7 +732,7 @@ export class Recolte {
     const la = liste.filter((a) => !this.ecartees.a(a.id));
     const grave = la.find((a) => a.niveau === 'grave') ?? la.find((a) => a.id === 'feu_de_toit') ?? la.find((a) => ['toit', 'nourriture', 'feu'].includes(a.id)) ?? la.find((a) => a.poser) ?? la.find((a) => a.id === 'entrepots') ?? null;
     const cachees = liste.filter((a) => a.niveau === 'grave' && this.ecartees.a(a.id));
-    if (grave?.phrase === this.grave?.phrase && grave?.id === this.grave?.id && cachees.map((a) => a.phrase).join() === this.cachees.map((a) => a.phrase).join()) return;
+    if (grave?.phrase === this.grave?.phrase && grave?.id === this.grave?.id && grave?.court?.titre === this.grave?.court?.titre && grave?.court?.etat === this.grave?.court?.etat && cachees.map((a) => a.phrase).join() === this.cachees.map((a) => a.phrase).join()) return;
     [this.grave, this.cachees] = [grave, cachees];
     this.s.version++;
   }

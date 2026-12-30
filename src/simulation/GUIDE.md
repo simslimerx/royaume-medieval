@@ -553,7 +553,7 @@ Actif tout de suite ; rien à régler. Fichiers `postes.ts`, `donnees/postes.ts`
 **Interface.** Rien de nouveau à appeler : `actionsSur` propose les gestes en tête de liste, `ordonner(etat, qui, a.demande)` les lance, `annulerTache` les arrête.
 - **Pêcher à la ligne** (`id: 'pecher'`) : `actionsSur(etat, { point })`, avec un point sur la berge OU dans l'eau à moins de 4 m d'elle. Rivière, lac et mer. Il faut donc laisser passer un appui sur l'eau, qui ne donnait rien jusqu'ici ; plus loin au large, la liste reste vide.
 - **Poser un collet** (`id: 'collet'`) : herbes hautes ou fougère touchées (`{ sauvageId }`), ou sol en lisière (`{ point }`, bois et pré à moins de 4 m).
-- **Collet touché** : `actionsSur(etat, { point })` à moins de 1,2 m donne « Relever le collet » (il tient une bête ; il est aussitôt retendu), « Retendre le collet » (détendu à vide) ou « Reprendre le collet ».
+- **Collet touché** : `actionsSur(etat, { point })` à moins de 1,2 m donne « Relever le collet » (il tient une bête ; il est aussitôt remis), « Remettre le collet » (détendu à vide) ou « Enlever le collet » (on le récupère).
 - `donne` est vide pour la pêche : on ne sait pas si ça mordra. Dis plutôt « meilleur à l'aube et au crépuscule ». Titre conseillé de la fiche : « Bord de l’eau », « Collet ».
 - `peche(etat)` : usure de la `ligne` (0..1), collets `prets` et `poses`, `raison` si rien ne mord, `berge` à montrer. `null` si c'est éteint.
 - Alertes `collet` (une prise attend) et `cuire`. `conseilFacile(m)` est déjà appelé par l'alerte `nourriture`, avant la première récolte et dès qu'il y a un feu.
@@ -820,6 +820,7 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 
 ## Corrections de la v3.042 (ce que l'écran lit)
 
+- **Alerte en court** : `Alerte.court?: { titre, etat }`, les deux lignes du haut de la carte (« Pas de feu », « Hiver dans 2 jours »), sur chaque alerte qui peut être `grave`. Une nouvelle alerte grave doit avoir les siennes ; sans elles, l'écran montre `phrase` en entier. Chaque cas a son essai (`alertes-courtes.test.ts`).
 - **Alerte avec un meuble à poser** : `Alerte.poser?: { type, nom, maisonId? }`, sur `feu`, `cuire` et `sante:<id>` (froid, sans feu). Bouton `nom` (« Poser un foyer ») : prendre le meuble `type` en main, vue sur `ou`. Absent dès qu'un foyer est posé, même pas encore bâti. `feu` paraît dès le toit posé (`info`), puis `attention` vingt jours avant l'hiver et `grave` douze jours avant.
 - **Santé basse** : `sante:<id>` reste (`attention`) tant que la santé est sous la moitié, même quand plus rien n'affaiblit.
 - **Charger la charrette** : `{ genre: 'charger', point }` accepte un tas, le sac du départ ou une réserve touchée, même dans la maison (la charrette attend devant la porte). Du sac, les vivres et les graines restent au sec tant qu'il y a autre chose. Refus : `raison`, prête à afficher.
