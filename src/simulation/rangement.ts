@@ -10,14 +10,13 @@ import type { IdCulture, Stock } from './contrat';
 import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
-import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, TENUE, lieuDuType } from './donnees/rangement';
+import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, RANGEMENTS_NEUFS, SALE, TENUE, lieuDuType } from './donnees/rangement';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
 import { nomDuBatiment, placeOuverte } from './entrepots';
-import { effetsDuTemps } from './meteo';
-import { mouille, sansSel } from './roles';
+import { plusAuSel } from './roles';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
 
@@ -55,13 +54,12 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
 /** Part perdue chaque jour. */
 export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   const [lieu, type] = [lieuDuStock(m, s), typeDe(m, s)];
-  // Au saloir sans un grain de sel, la viande ne tient que comme dans un bon meuble.
-  const j = dureeDe(r, lieu, sansSel(m, s, type, r) ? undefined : type) * gardeAuSel(m, r, type);
+  // Sans sel, le saloir garde comme il a toujours gardé ; avec, mieux.
+  const j = dureeDe(r, lieu, type) * plusAuSel(m, s, type, r) * gardeAuSel(m, r, type);
   if (!Number.isFinite(j)) return 0;
-  const decouvert = m.sim.roles ? mouille(m, r, lieu === 'dehors' || lieu === 'aire', effetsDuTemps(m).mouille) : 1;
   const force = m.climat.gel > GEL_GARDE.gel && GEL_GARDE.quoi.includes(r) ? GEL_GARDE.part : 1;
   const tenue = r === 'ble' || r === 'legumes' ? tenues(m, r).reduce((n, x) => n + x.part / x.tenue, 0) || 1 : 1;
-  return Math.min(1, (force * tenue * decouvert) / j);
+  return Math.min(1, (force * tenue) / j);
 }
 /** Une fois par jour, à la place de `gater` : ce qui est mal rangé se perd plus vite. */
 export function conserver(m: Monde): void {
@@ -100,6 +98,15 @@ export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: 
   const lieu = lieuDuStock(m, s);
   const j = lieu === 'depart' ? f.durees.abri : dureeDe(r, lieu, typeDe(m, s));
   return gout * Math.max(0.4, Math.min(3, f.durees.meuble / j));
+}
+/**
+ * Un meuble qui ne gardait rien il y a peu (`RANGEMENTS_NEUFS`) ne détourne pas une denrée d'un rangement où elle tient plus longtemps : elle n'y va que si l'autre est plein.
+ * `l` : toutes les réserves qui la prennent.
+ */
+export function detourne(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, l: readonly Stock[], r: IdRessource): boolean {
+  if (!m.sim.cuisine || !RANGEMENT[r] || !RANGEMENTS_NEUFS.includes(typeDe(m, s) ?? '')) return false;
+  const ici = dureeDe(r, lieuDuStock(m, s), typeDe(m, s));
+  return l.some((x) => !FOURNEES[typeDe(m, x) ?? ''] && dureeDe(r, lieuDuStock(m, x), typeDe(m, x)) > ici);
 }
 /** Heures où ce plat se garde : plus longtemps s'il y a un garde-manger à côté du feu. */
 export const heuresDuPlat = (m: Monde, p: Vec): number =>

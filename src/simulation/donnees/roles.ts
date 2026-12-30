@@ -1,14 +1,11 @@
 /**
  * LE RÔLE DE CHAQUE MEUBLE (`activerRoles`) : tous ses nombres. Aucune logique ici. Décision du créateur : chaque meuble sert à quelque chose, par un
- * avantage modeste, lisible et jamais obligatoire. Les petits avantages des beaux objets de métal et de pierre restent dans leur fiche (`effets`, `meubles.ts`).
+ * avantage modeste, lisible et jamais obligatoire : qui n'a rien changé chez lui n'y perd rien. Les petits avantages des beaux objets de métal et de pierre restent dans leur fiche (`effets`, `meubles.ts`).
  */
 
-/** Jours, à l'allumage, pendant lesquels rien de ce qui serait moins bon qu'avant ne compte : paillasse, sel du saloir, foin sous la pluie. */
-export const REPIT_ROLES = 10;
-
-/** Les lits. `sommeil` : ce que l'on y récupère, par rapport à un lit de planches. `reveil` : entrain gagné au matin. Par niveau de richesse du meuble, de 1 à 9. */
+/** Les lits. `sommeil` : ce que l'on y récupère, par rapport à une paillasse ou un lit de planches ; jamais moins. `reveil` : entrain gagné au matin. Par niveau de richesse du meuble, de 1 à 9. */
 export const LITS = {
-  sommeil: [0.93, 1, 1.04, 1.06, 1.08, 1.1, 1.12, 1.14, 1.16],
+  sommeil: [1, 1, 1.04, 1.06, 1.08, 1.1, 1.12, 1.14, 1.16],
   reveil: [0, 0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035],
 } as const;
 
@@ -32,8 +29,8 @@ export const BAINS: Readonly<Record<string, FicheBain>> = {
 export const BAIN = {
   /** Jours entre deux bains, et jours où il protège encore. */
   tous: 6, protege: 8,
-  /** Heures qu'il dure, et bûches pour le chauffer, prises au feu de la maison où il en reste au moins autant après. */
-  duree: 0.5, bois: 0.5, reste: 0.5,
+  /** Heures qu'il dure ; et bûches qu'il faut au feu de la maison pour qu'il soit chaud. Il n'en brûle pas une de plus. */
+  duree: 0.5, feu: 0.5,
   /** L'eau (puits ou rive) est au plus à tant de mètres, et le bain à tant de mètres de son lit. */
   eau: 40, portee: 15,
   /** Heures où l'on se lave : le soir, avant de se coucher. */
@@ -51,14 +48,15 @@ export const BEAUTE = { niveau: 5, parSorte: 0.01, max: 0.1, visiteurs: 0.1 } as
 
 /** Le bois du bûcher est sec : part en moins au feu, si l'un d'eux en garde au moins `min` à moins de `rayon` m de lui. */
 export const BOIS_SEC = { type: 'bucher', part: 0.12, min: 1, rayon: 40 } as const;
-/** Un jour de pluie, le foin et la paille à découvert se perdent tant de fois plus vite. Une meule, une grange ou un bon meuble les en gardent. */
-export const FOIN_MOUILLE = { fois: 3, quoi: ['fourrage', 'paille'] } as const;
 /** Une matière déjà triée, à portée de main : part d'ouvrage en moins pour qui taille, cuit ou fond à moins de `rayon` m. */
 export const TRIES: Readonly<Record<'tas_pierres' | 'tas_sable' | 'parc_minerai', { readonly moins: number; readonly rayon: number }>> = {
   tas_pierres: { moins: 0.1, rayon: 15 }, tas_sable: { moins: 0.1, rayon: 15 }, parc_minerai: { moins: 0.15, rayon: 25 },
 };
-/** Le saloir et le tonneau : sacs de sel par jour, pour chaque unité de viande ou de poisson que l'on y garde. On le prend dedans, sinon dans une réserve à moins de `rayon` m. Sans sel : la durée d'un bon meuble. */
-export const SEL = { types: ['saloir', 'tonneau'], quoi: ['viande', 'poisson'], parJour: 0.01, rayon: 40 } as const;
+/**
+ * Le sel du saloir et du tonneau : un PLUS, jamais une obligation. Sans sel, tout s'y garde comme avant (`SALE`). Avec : `fois` plus longtemps, et `parJour` sac par jour pour
+ * chaque unité de viande ou de poisson. On le prend dedans, sinon dans une réserve à moins de `rayon` m.
+ */
+export const SEL = { types: ['saloir', 'tonneau'], quoi: ['viande', 'poisson'], fois: 1.5, parJour: 0.0025, rayon: 40 } as const;
 
 /** Un manteau de fourrure : ce qu'il coûte, jours qu'il tient, et part du froid qu'il arrête. */
 export const MANTEAU = { fourrures: 2, jours: 96, froid: 0.2 } as const;

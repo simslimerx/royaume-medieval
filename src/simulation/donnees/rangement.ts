@@ -37,10 +37,10 @@ export const RANGEMENT: Readonly<Partial<Record<IdRessource, FicheRangement>>> =
   fourrage: { durees: { dehors: 50, abri: 2 * AN, meuble: 4 * AN, frais: 4 * AN }, meubles: ['meule_foin'] },
   tissu: { durees: { dehors: 24, abri: 4 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['perche_peaux', 'coffre', 'armoire_peaux', 'armoire', 'commode', 'armoire_etoffes', 'armoire_marquetee', 'armoire_apparat'] },
 };
-/** Au sel, dans la fumée, pendus : certains meubles gardent bien plus longtemps. Le saloir et le tonneau demandent du sel (`SEL`, `roles.ts`). */
+/** Au sel, dans la fumée, pendus : certains meubles gardent bien plus longtemps. Du sel au saloir ou au tonneau : plus longtemps encore (`SEL`, `roles.ts`). */
 export const SALE: Readonly<Record<string, Readonly<Partial<Record<IdRessource, number>>>>> = {
   saloir: { viande: 2 * AN, poisson: AN },
-  tonneau: { viande: AN, poisson: AN },
+  tonneau: { viande: 2 * AN, poisson: AN },
   fumoir: { viande: AN, poisson_fume: 2 * AN },
   crochets_cheminee: { viande: 30, poisson_fume: 2 * AN },
   sechoir_herbes: { legumes: 2 * AN },
@@ -62,6 +62,10 @@ export const TENUE: Readonly<Partial<Record<IdCulture, number>>> = { raves: 1.25
 export const AU_FRAIS: readonly string[] = ['cellier', 'cave_voutee', 'depot_pierre', 'depot_marbre'];
 /** Rangements sans toit : mieux que par terre, moins bien qu'un vrai meuble. */
 export const A_DECOUVERT: readonly string[] = ['aire_depot', 'panier', 'perche_peaux'];
+/** Ils étaient là pour le décor, et gardent maintenant quelque chose : ils passent après un rangement où cela tient plus longtemps (`detourne`, `rangement.ts`). */
+export const RANGEMENTS_NEUFS: readonly string[] = ['panier', 'tonneau', 'coffre', 'etagere', 'armoire', 'buffet', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux'];
+/** Mètres comptés alors en plus : plus loin que toutes les autres. */
+export const DETOUR_NEUF = 1e4;
 /** Dans quel lieu garde ce rangement, d'après sa sorte. */
 export const lieuDuType = (type: string): 'frais' | 'abri' | 'meuble' => (AU_FRAIS.includes(type) ? 'frais' : A_DECOUVERT.includes(type) ? 'abri' : 'meuble');
 /** On marche deux fois plus loin pour une case choisie pour cette chose ; une case libre passe après un rangement fait pour elle. Multiplie la distance. */

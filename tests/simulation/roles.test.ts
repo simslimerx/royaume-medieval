@@ -5,12 +5,13 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { postesPres } from '../../src/simulation/cuisine';
-import { BAINS, BEAUTE, BOIS_SEC, FOIN_MOUILLE, LITS, MANTEAU, TABLE, VEILLEE } from '../../src/simulation/donnees/roles';
-import { effetsDuTemps } from '../../src/simulation/meteo';
+import { BAINS, BEAUTE, BOIS_SEC, LITS, MANTEAU, SEL, TABLE, VEILLEE } from '../../src/simulation/donnees/roles';
 import { ouvrir } from '../../src/simulation/monde';
 import { perteDe } from '../../src/simulation/rangement';
-import { alerteSel, boisSec, etudeDe, estimeDesMeubles, matiereTriee, mouille, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sansSel, sommeilDuLit } from '../../src/simulation/roles';
+import { boisSec, etudeDe, estimeDesMeubles, matiereTriee, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sommeilDuLit } from '../../src/simulation/roles';
 import { tracerPiece } from '../modele/outils';
+import { ficheDe } from '../../src/jeu/interface/fiches';
+import { reservePour } from '../../src/simulation/travaux';
 import { avec, brancher, ok, pret } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -67,9 +68,9 @@ describe('dormir', () => {
     expect([f('paillasse'), f('lit_planches'), f('lit_bois'), f('baldaquin_dore')]).toEqual([LITS.sommeil[0], 1, LITS.sommeil[2], LITS.sommeil[8]]);
     for (const l of [LITS.sommeil, LITS.reveil]) expect([...l].sort((a, b) => a - b)).toEqual([...l]);
   });
-  it('les dix premiers jours, la paillasse d’une partie commencée repose comme avant', () => {
-    const e = lit('paillasse', { repit: true });
-    expect(sommeilDuLit(ouvrir(e), id(e, 'paillasse'))).toBe(1);
+  it('aucun lit ne repose moins bien qu’avant ces règles', () => {
+    expect(Math.min(...LITS.sommeil)).toBe(1);
+    expect(Math.min(...LITS.reveil)).toBe(0);
   });
   it('au réveil, un beau lit donne un peu d’entrain', () => {
     const matin = (type: string, roles: boolean): number => {
@@ -117,7 +118,8 @@ describe('se laver', () => {
     expect(S.gens(bain)[0]!.phrase).toBe('Prend son bain');
     const apres = jusqua(bain, (x) => moi(x).activite.genre === 'dormir');
     expect(moi(apres).moral).toBeCloseTo(0.5 + BAINS.baquet!.entrain, 6);
-    expect((apres.simulation!.bilan.brule.bois ?? 0) - (e.simulation!.bilan.brule.bois ?? 0)).toBeGreaterThanOrEqual(0.5);
+    // Le feu de la maison suffit : pas une bûche de plus qu'avant.
+    expect(apres.simulation!.bilan.brule.bois ?? 0).toBe(e.simulation!.bilan.brule.bois ?? 0);
     expect(protegeDuFroid(ouvrir(apres), moi(apres).id)).toBe(1.5);
     verifierComptes(apres);
     const demain = besoins({ ...apres, horloge: { ...apres.horloge, heure: 20.5, jour: 12 } }, { sommeil: 0.5 });
@@ -169,21 +171,52 @@ describe('garder', () => {
     // Vingt jours dans le panier, dix par terre.
     expect(perteDe(m, stock(plein, 'panier'), 'fruits')).toBeCloseTo(1 / 20, 6);
   });
-  it('le saloir prend du sel chaque jour ; sans sel, la viande y tient comme dans un bon meuble', () => {
-    const e = maison([['saloir', 6, 3]], { dans: { saloir: { viande: 10, sel: 1 } } });
+  /** Relevé sur la version d'avant ces règles (73ee89d), avec le même pays : jour, quartiers qui restent. */
+  const AVANT = [[10, 27.01748862006977], [16, 25.37226336307644], [40, 21.51706815867798], [48, 19.788007830684506]] as const;
+  /** Un saloir de trente quartiers, jour après jour. */
+  const courbe = (e: EtatJeu, jours = 48): number[] => { const l: number[] = []; for (let j = 0; j < jours; j++) { e = S.avancer(e, 24); l.push(stock(e, 'saloir').contenu.viande ?? 0); } verifierComptes(e); return l; };
+  const saloir = (sel: number, o: Options = {}): EtatJeu => maison([['saloir', 6, 3]], { dans: { saloir: { viande: 30, ...(sel && { sel }) } }, vivres: { pain: 200, bois: 60 }, ...o });
+  it('sans sel, le saloir garde comme il a toujours gardé, pour toujours ; dans une partie commencée comme dans une neuve', () => {
+    const avant = courbe(saloir(0, { roles: false }));
+    for (const [jour, q] of AVANT) expect(avant[jour - 1]).toBeCloseTo(q, 6);
+    expect(courbe(saloir(0))).toEqual(avant);
+    expect(courbe(saloir(0, { repit: true }))).toEqual(avant);
+    expect(S.alertes(saloir(0)).filter((a) => a.id === 'sel')).toEqual([]);
+  });
+  it('avec du sel, moitié plus longtemps ; quand il n’y en a plus, on revient sans à-coup à la durée d’avant', () => {
+    const [sans, sale, court] = [courbe(saloir(0)), courbe(saloir(10)), courbe(saloir(0.5))];
+    sale.forEach((q, j) => { expect(q).toBeGreaterThan(sans[j]!); expect(court[j]!).toBeGreaterThan(sans[j]!); expect(court[j]!).toBeLessThanOrEqual(q); });
+    const perte = (l: number[], j: number): number => 1 - l[j]! / l[j - 1]!;
+    for (let j = 1; j < 48; j++) expect(perte(sale, j)).toBeCloseTo(perte(sans, j) / SEL.fois, 9);
+    // Un demi-sac dure une semaine ici ; ensuite, la même part chaque jour que sans sel, jamais plus.
+    expect(perte(court, 3)).toBeCloseTo(perte(sale, 3), 9);
+    for (let j = 10; j < 48; j++) expect(perte(court, j)).toBeCloseTo(perte(sans, j), 9);
+  });
+  it('le saloir prend un peu de sel chaque jour, et sa fiche dit ce que le sel y change, sans alerte', () => {
+    const e = saloir(1);
     const m = ouvrir(e);
-    expect(perteDe(m, stock(e, 'saloir'), 'viande')).toBeCloseTo(1 / 96, 6);
     saler(m);
-    expect(m.sim.stocks.find((s) => s.id === stock(e, 'saloir').id)!.contenu.sel).toBeCloseTo(0.9, 6);
-    const nu = maison([['saloir', 6, 3]], { dans: { saloir: { viande: 10 } } });
-    expect(sansSel(ouvrir(nu), stock(nu, 'saloir'), 'saloir', 'viande')).toBe(true);
-    expect(perteDe(ouvrir(nu), stock(nu, 'saloir'), 'viande')).toBeCloseTo(1 / 14, 6);
-    expect(alerteSel(ouvrir(nu))?.phrase).toMatch(/^Plus de sel au saloir/);
-    const repit = maison([['saloir', 6, 3]], { repit: true, dans: { saloir: { viande: 10 } } });
-    expect(perteDe(ouvrir(repit), stock(repit, 'saloir'), 'viande')).toBeCloseTo(1 / 96, 6);
-    const apres = S.avancer(e, 48);
-    expect(apres.simulation!.bilan.utilise.sel).toBeGreaterThan(0.15);
-    verifierComptes(apres);
+    expect(m.sim.stocks.find((s) => s.id === stock(e, 'saloir').id)!.contenu.sel).toBeCloseTo(1 - 30 * SEL.parJour, 6);
+    expect(S.lireSel(e, id(e, 'saloir'))).toBe('Au sel, la viande se garde moitié plus longtemps.');
+    const nu = saloir(0);
+    expect(S.lireSel(nu, id(nu, 'saloir'))).toBe('Avec du sel, la viande se garde moitié plus longtemps.');
+    expect(ficheDe(nu, { meubleId: id(nu, 'saloir') }, {})!.infos!.map((x) => x.texte)).toContain('Avec du sel, la viande se garde moitié plus longtemps.');
+    const biere = maison([['tonneau', 6, 3]], { dans: { tonneau: { biere: 4 } } });
+    expect(S.lireSel(biere, id(biere, 'tonneau'))).toBeNull();
+  });
+  it('un panier ou un buffet de décor ne détourne pas la récolte d’un rangement où elle tient mieux ; plein ou absent, il sert', () => {
+    const vers = (meubles: readonly Pose[], r: IdRessource, dans: Record<string, Contenu> = {}): string | undefined => {
+      const e0 = maison(meubles, { dans });
+      // Sans le sac du départ, où rien ne se perd.
+      const e = { ...e0, simulation: { ...e0.simulation!, stocks: e0.simulation!.stocks.filter((x) => !x.baluchon) } };
+      const p = e.meubles.find((x) => x.type === meubles[0]![0])!;
+      const s = reservePour(ouvrir(e), r, 2, M.poseMonde(e, p));
+      return e.meubles.find((x) => x.id === s?.objetId)?.type;
+    };
+    expect(vers([['panier', 4, 3], ['jarre', 7, 5]], 'fruits')).toBe('jarre');
+    expect(vers([['panier', 4, 3], ['jarre', 7, 5]], 'fruits', { jarre: { fruits: 500 } })).toBe('panier');
+    expect(vers([['buffet', 4, 0.5], ['cellier', 6.8, 0.5]], 'fromage')).toBe('cellier');
+    expect(vers([['tonneau', 4, 3], ['saloir', 7, 5]], 'viande')).toBe('tonneau');
   });
   it('les cachettes additionnent leurs pièces, et le coffre met à l’abri d’un prêteur', () => {
     const e = maison([['pot_cache', 5, 3], ['cassette', 6, 3], ['coffre', 6, 0.5]], { dans: { coffre: { tissu: 4 } } });
@@ -204,11 +237,15 @@ describe('dehors', () => {
     const e = maison([], { dehors: [['bucher', 12, 3]], dans: { bucher: { bois: 5 } } });
     expect(boisSec(ouvrir(e), { x: 5000, y: 5000 })).toBe(0);
   });
-  it('un jour de pluie, le foin à découvert se perd trois fois plus vite ; dans la meule, non', () => {
-    const m = ouvrir(maison([]));
-    expect([mouille(m, 'fourrage', true, true), mouille(m, 'fourrage', false, true), mouille(m, 'fourrage', true, false), mouille(m, 'ble', true, true)]).toEqual([FOIN_MOUILLE.fois, 1, 1, 1]);
-    expect(mouille(ouvrir(maison([], { repit: true })), 'fourrage', true, true)).toBe(1);
-    expect(effetsDuTemps(m).mouille).toBe(false);
+  it('le foin par terre ne se perd pas plus vite qu’avant, sous la pluie non plus ; la meule le garde quatre ans', () => {
+    const perd = (roles: boolean, jour: number): number[] => {
+      const e = ok(S.activerMeteo(maison([], { roles, jour, dehors: [['meule_foin', 13, 4]], dans: { meule_foin: { fourrage: 20 } } }))).etat;
+      const m = ouvrir(e);
+      const tas = { ...stock(e, 'meule_foin'), id: 'tas', genre: 'sol', objetId: undefined } as unknown as S.Stock;
+      return [perteDe(m, tas, 'fourrage'), perteDe(m, stock(e, 'meule_foin'), 'fourrage')];
+    };
+    for (let jour = 0; jour < 48; jour++) expect(perd(true, jour)).toEqual([1 / 50, 1 / 192]);
+    expect(perd(false, 10)).toEqual([1 / 50, 1 / 192]);
   });
   it('des pierres triées, un minerai trié : l’ouvrage va plus vite à côté', () => {
     const e = maison([], { dehors: [['tas_pierres', 12, 3], ['parc_minerai', 14, 9]] });

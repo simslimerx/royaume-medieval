@@ -13,7 +13,7 @@ import { POULAILLER, RUCHES } from '../../../simulation/donnees/elevage';
 import { ATELIERS, type IdAtelier, RECETTES_FOUR, type RecetteFour } from '../../../simulation/donnees/fours';
 import { FORGE, MEULE_AFFUTER, REPARER_OUTIL } from '../../../simulation/donnees/outils';
 import { FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, lieuDuType } from '../../../simulation/donnees/rangement';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
 import { LIT_POUR_DEUX } from '../../../simulation/donnees/lignee';
 import { EPOUVANTAIL } from '../../../simulation/donnees/travaux';
 import { accepteIci, capaciteDe, minerauxRanges } from '../../../simulation/stocks';
@@ -135,7 +135,6 @@ const signe = (x: number): string => `${x < 0 ? '−' : '+'}${nombre(Math.abs(Ma
 function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
   if (vit(etat) && !etat.simulation?.roles) return [];
   if (dehors) return type === BOIS_SEC.type ? [`Son bois est sec : à moins de ${BOIS_SEC.rayon} m, les feux en brûlent ${pourCent(BOIS_SEC.part)} de moins.`]
-    : type === 'meule_foin' ? [`La pluie n’y entre pas. À découvert, un jour de pluie, le foin se perd ${nombre(FOIN_MOUILLE.fois)} fois plus vite.`]
     : type === 'tas_pierres' ? [`Les pierres y sont triées : à moins de ${TRIES.tas_pierres.rayon} m, on les taille et on les polit ${pourCent(TRIES.tas_pierres.moins)} plus vite.`]
     : type === 'tas_sable' ? [`L’argile y reste molle : à moins de ${TRIES.tas_sable.rayon} m, on remplit une meule ou un four de potier ${pourCent(TRIES.tas_sable.moins)} plus vite.`]
     : type === 'parc_minerai' ? [`Le minerai y est trié : à moins de ${TRIES.parc_minerai.rayon} m, on charge un four ${pourCent(TRIES.parc_minerai.moins)} plus vite.`] : [];
@@ -144,16 +143,16 @@ function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const [bain, musique] = [BAINS[type], VEILLEE.instruments[type]];
   const tresor = f.capacite && 'or' in f.capacite ? lireTresor(etat) : null;
   return [
-    ...(f.categorie === 'lit' ? [((s, r) => `${s === 1 ? 'On y dort bien' : `On y récupère ${pourCent(Math.abs(s - 1))} ${s < 1 ? 'moins' : 'plus'} vite que dans un lit de planches`}${r ? `, et l’on se lève avec ${signe(r)} d’entrain` : ''}.`)(LITS.sommeil[f.niveau - 1]!, LITS.reveil[f.niveau - 1]!)] : []),
+    ...(f.categorie === 'lit' ? [((s, r) => `${s === 1 ? 'On y dort bien' : `On y récupère ${pourCent(s - 1)} plus vite que dans un lit de planches`}${r ? `, et l’on se lève avec ${signe(r)} d’entrain` : ''}.`)(LITS.sommeil[f.niveau - 1]!, LITS.reveil[f.niveau - 1]!)] : []),
     ...(f.categorie === 'table' ? [`Manger assis devant donne ${signe(TABLE.entrain + TABLE.parNiveau * (f.niveau - 1))} d’entrain à chaque repas. Il faut un siège contre elle.`, ((n) => `${n} personne${n > 1 ? 's' : ''} au plus autour.${n >= TABLE.noces ? ` Assez grande pour des noces : ${signe(TABLE.fete)} d’entrain pour tous.` : ''}`)(Math.max(1, Math.floor((2 * (f.l + f.h)) / TABLE.couvert)))] : []),
     ...(f.categorie === 'siege' ? [((n) => `${n > 1 ? `${n} personnes s’y assoient` : 'On s’y assoit'} pour manger, s’il touche une table. On s’y repose en même temps.`)(Math.max(1, Math.floor(Math.max(f.l, f.h) / TABLE.assise)))] : []),
-    ...(bain ? [`Tous les ${BAIN.tous} jours, le soir, on s’y lave de soi-même : ${signe(bain.entrain)} d’entrain, et l’on tient ${pourCent(bain.sain - 1)} plus longtemps au froid avant un rhume.`, `Il faut de l’eau à moins de ${BAIN.eau} m, et une demi-bûche au feu de la maison. Froid, il fait moitié moins de bien, et l’hiver on s’en passe.`] : []),
+    ...(bain ? [`Tous les ${BAIN.tous} jours, le soir, on s’y lave de soi-même : ${signe(bain.entrain)} d’entrain, et l’on tient ${pourCent(bain.sain - 1)} plus longtemps au froid avant un rhume.`, `Il faut de l’eau à moins de ${BAIN.eau} m, et une bûche au feu de la maison. Froid, il fait moitié moins de bien, et l’hiver on s’en passe.`] : []),
     ...(f.categorie === 'bureau' ? [`Qui dort dans cette maison apprend son métier ${pourCent(ETUDE.base + ETUDE.parNiveau * (f.niveau - 1))} plus vite. Les enfants y étudient aussi.`] : []),
     ...(musique ? [`Chaque soir à ${VEILLEE.heure} h : ${signe(musique)} d’entrain pour ceux qui dorment dans cette maison.`] : []),
     ...((SAISIE.coffres as readonly string[]).includes(type) ? ['Si tu ne rends pas un prêt, le prêteur ne prend rien de ce qui est dedans.'] : []),
     ...(tresor ? [`Si tu ne rends pas un prêt à temps, le prêteur n’y touche pas. ${tresor.abri ? `En tout, ${nombre(tresor.abri)} pièces sont à l’abri chez toi.` : 'Ce que tu as en plus peut être saisi.'}`] : f.capacite && 'or' in f.capacite ? ['Si tu ne rends pas un prêt à temps, le prêteur n’y touche pas. Ce que tu as en plus peut être saisi.'] : []),
     ...(f.usage ? [`${f.usage.postes > 1 ? `${f.usage.postes} personnes de plus peuvent` : 'Une personne de plus peut'} aider à cuisiner, à ${CUISINIER.plan} m au plus du feu, quand elles n’ont rien d’autre à faire.`.replace('quand elles n’ont', f.usage.postes > 1 ? 'quand elles n’ont' : 'quand elle n’a')] : []),
-    ...((SEL.types as readonly string[]).includes(type) ? [`Demande du sel : un sac par an garde ${nombre(Math.round(1 / (SEL.parJour * AN)))} quartiers de viande. Sans sel, elle s’y garde bien moins.`] : []),
+    ...((SEL.types as readonly string[]).includes(type) ? [`Avec du sel, la viande et le poisson se gardent moitié plus longtemps : un sac par an pour ${nombre(Math.round(1 / (SEL.parJour * AN)))} quartiers. Sans sel, rien ne change.`] : []),
     ...(f.niveau >= BEAUTE.niveau ? [`Un beau meuble : chaque sorte ajoute ${nombre(BEAUTE.parSorte)} point d’estime par jour au village (${nombre(BEAUTE.max)} au plus), et fait venir plus de gens.`] : []),
   ];
 }

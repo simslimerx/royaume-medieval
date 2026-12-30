@@ -248,8 +248,8 @@ export const chargesEnPlus = (m: Pick<Monde, 'sim'>, p: Personne): number =>
   m.sim.metiersNouveaux && (p.mene?.avec === 'bat' || p.mene?.avec === 'charrette') ? EFFETS.charretier.charges * Math.min(1, p.metiers.charretier ?? 0) : 0;
 /** Ce que coûte un mètre à un cheval ferré, comparé à celui qui ne l'est pas (`lenteur`, `attelage.ts`). 1 pour un âne. */
 export const allureFerree = (m: Chez, espece: EspeceBete): number => (espece === 'cheval' ? 1 - EFFETS.marechal_ferrant * forceDe(m, 'marechal_ferrant') : 1);
-/** Combien de fois plus longtemps se garde ce qui est au saloir (`perteDe`, `rangement.ts`). */
-export const gardeAuSel = (m: Pick<Monde, 'sim'>, r: IdRessource, type: string | undefined): number => (type === 'saloir' && (r === 'viande' || r === 'poisson') ? selon(forceDe(m, 'saunier'), EFFETS.saunier) : 1);
+/** Combien de fois plus longtemps se garde ce qui est au saloir ou au tonneau (`perteDe`, `rangement.ts`). */
+export const gardeAuSel = (m: Pick<Monde, 'sim'>, r: IdRessource, type: string | undefined): number => ((type === 'saloir' || type === 'tonneau') && (r === 'viande' || r === 'poisson') ? selon(forceDe(m, 'saunier'), EFFETS.saunier) : 1);
 /** Combien de fois plus d'entrain donne une fête (`lancerFete`, `richesse.ts`). */
 export const entrainDeFete = (m: Pick<Monde, 'sim'>): number => selon(forceDe(m, 'menestrel'), EFFETS.menestrel);
 /** Gorgées que tient une outre cousue aujourd'hui ; `ordinaire` : sans bourrelier (`soif.ts`). */

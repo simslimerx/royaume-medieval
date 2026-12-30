@@ -11,5 +11,7 @@ export type { EtatRoles } from '../roles-etat';
 export const lireManteau = sure('lireManteau', () => (etat: EtatJeu, id: string): roles.VueManteau | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && roles.vueManteau(m, id); }, (): null => null);
 /** Pièces à l'abri d'un prêteur dans les cachettes et les coffres-forts, et ce que l'on a en tout ; null : ces règles n'existent pas dans ce pays. */
 export const lireTresor = sure('lireTresor', () => (etat: EtatJeu): { abri: number; pieces: number } | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && { abri: roles.piecesALAbri(m), pieces: Math.floor(m.sim.pieces) }; }, (): null => null);
+/** Ce que le sel change à ce saloir ou à ce tonneau, en une phrase ; null : ce n'en est pas un. */
+export const lireSel = sure('lireSel', () => (etat: EtatJeu, objetId: string): string | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && roles.direSel(m, objetId); }, (): null => null);
 /** Les croûtes de sel du bord de mer, pour le dessin. */
 export const croutesDeSel = sure('croutesDeSel', () => lieux.croutesDeSel, (): never[] => []);

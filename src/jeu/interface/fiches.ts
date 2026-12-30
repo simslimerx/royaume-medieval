@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
 } from './lectures';
@@ -375,9 +375,10 @@ function ficheFeu(etat: EtatJeu, id: string, nom: string, stock: VueStock): Fich
 function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
   const vue = s.objetId === undefined ? null : reserveDe(etat, s.objetId);
   const contenu = (Object.entries(s.contenu) as [IdRessource, number][]).filter(([, q]) => q >= 1).sort((a, b) => b[1] - a[1]);
+  const sel = s.objetId === undefined ? null : lireSel(etat, s.objetId);
   return {
     titre: nom, ...(s.capacite && { avance: { texte: `${Math.floor(s.occupe)} sur ${s.capacite}`, part: s.occupe / s.capacite } }),
-    infos: vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }],
+    infos: [...(vue?.contenu.length ? vue.contenu.slice(0, 6).map((d) => ({ ressource: d.ressource, texte: d.quantite < 1 ? `${d.nom} : moins de 1` : quantiteEnClair(d.ressource, Math.floor(d.quantite)), etat: d.jours === undefined ? 'Se garde' : `Se garde ${d.garde}`, ...(d.jours !== undefined && d.jours < 6 && { ton: 'manque' as const }) })) : contenu.length ? contenu.slice(0, 4).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })) : [{ texte: 'Rien dedans pour le moment.' }]), ...(sel ? [{ texte: sel }] : [])],
     lignes: [...(s.objetId === undefined ? [] : [...lignesFournee(etat, s.objetId), ...lignesCases(etat, s.objetId, lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...lignesAmelioration(etat, s.objetId)]), ...lignesQuantites(lieuTouche(etat, { stockId: s.id }, lieuDuStockId)), ...((s.contenu.bois ?? 0) >= 1 ? [ligneScier(s.id)] : []), ...ligneRanger(etat), { id: 'aller', nom: 'Aller à côté', bouton: 'Y aller', detail: 'Il y rapporte de lui-même ce qu’il ramasse.', sorte: 'proposee', ordre: (e) => allerA(e, s) }],
   };
 }

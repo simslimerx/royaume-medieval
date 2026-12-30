@@ -6,8 +6,7 @@ import type { Vec } from '../rendu/contrat';
 import { estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { OU_TROUVER } from './donnees/chantiers';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, FOIN_MOUILLE, LITS, MANTEAU, REPIT_ROLES, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
@@ -21,7 +20,7 @@ import { type ResultatTache, commander } from './taches';
  * que bâti ; ceux d'une maison louée à une famille sont à elle. Tous les nombres : `donnees/roles.ts`.
  */
 
-/** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés, avec un répit pour ce qui serait moins bon qu'avant. */
+/** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés : rien n'y est moins bon qu'avant. */
 export const activerRoles = (etat: EtatJeu): ResultatTache =>
   etat.simulation?.roles ? { ok: true, etat } : commander(etat, (m) => {
     if (m.sim.seulement) return { raison: 'Les meubles ne servent pas encore ici.' };
@@ -33,8 +32,6 @@ type Sim = Pick<Monde, 'sim'>;
 export const aOffrir = (m: Sim) => (m.sim.roles ? m.sim.ranges?.find((r) => r.type === 'tapisserie') : undefined);
 export const TAPISSERIE_DITE = 'une tapisserie';
 const ecrire = (m: Monde, r: Partial<EtatRoles>): void => void (m.sim.roles = { ...m.sim.roles!, ...r });
-/** Les premiers jours, seul ce qui est mieux qu'avant compte. */
-export const enRepit = (m: Sim): boolean => !m.sim.roles || m.sim.pas - m.sim.roles.depuis < REPIT_ROLES * MINUTES_JOUR;
 
 // ───────────── Ce qui est posé ─────────────
 
@@ -111,11 +108,7 @@ function chezElle(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>):
 // ───────────── Dormir ─────────────
 
 /** Ce que l'on récupère dans ce lit, par rapport à un lit de planches. */
-export function sommeilDuLit(m: Pick<Monde, 'etat' | 'sim'>, id: string): number {
-  if (!m.sim.roles) return 1;
-  const f = LITS.sommeil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 2) - 1] ?? 1;
-  return f < 1 && enRepit(m) ? 1 : f;
-}
+export const sommeilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string): number => (m.sim.roles ? LITS.sommeil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 2) - 1] ?? 1 : 1);
 export const reveilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string | undefined): number => (m.sim.roles && id !== undefined ? LITS.reveil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 1) - 1] ?? 0 : 0);
 
 // ───────────── Manger à table ─────────────
@@ -173,7 +166,7 @@ export const fetesATable = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | u
 /** Combien de fois plus longtemps il peut geler avant de prendre un rhume. */
 export const protegeDuFroid = (m: Sim, id: string): number => { const b = m.sim.roles?.bains?.[id]; return b && m.sim.pas - b.pas < BAIN.protege * MINUTES_JOUR ? b.sain : 1; };
 /** Le feu de cette maison, s'il a de quoi chauffer l'eau. */
-const feuDuBain = (m: Monde, logement: string | null): Stock | undefined => (logement === null ? undefined : m.sim.stocks.find((s) => s.genre === 'foyer' && conteneursDe(m.etat).get(s.id)?.maisonId === logement && quantite(s.contenu, 'bois') >= BAIN.bois + BAIN.reste));
+const feuDuBain = (m: Monde, logement: string | null): Stock | undefined => (logement === null ? undefined : m.sim.stocks.find((s) => s.genre === 'foyer' && conteneursDe(m.etat).get(s.id)?.maisonId === logement && quantite(s.contenu, 'bois') >= BAIN.feu));
 /** Le soir, avant de se coucher : tous les six jours, un bain s'il y en a un près de son lit, et de l'eau à côté. L'hiver, seulement s'il peut le chauffer. Null : pas ce soir. */
 export function allerAuBain(m: Monde, p: Personne): Activite | null {
   const r = m.sim.roles;
@@ -191,13 +184,12 @@ export function allerAuBain(m: Monde, p: Personne): Activite | null {
   }
   return null;
 }
-/** Il sort du bain : le bois brûlé, l'entrain, et de quoi mieux tenir au froid. */
+/** Il sort du bain : l'entrain, et de quoi mieux tenir au froid. */
 export function sortirDuBain(m: Monde, p: Personne): Personne {
   const f = meubleDe(m.etat, p.activite.meubleId);
   const fiche = BAINS[f?.type ?? ''];
   if (!f || !fiche || !m.sim.roles) return p;
   const feu = feuDuBain(m, logementDe(m.etat, f));
-  if (feu) { prendre(m, feu, 'bois', BAIN.bois); noter(m, 'brule', 'bois', BAIN.bois); }
   ecrire(m, { bains: { ...m.sim.roles.bains, [p.id]: { pas: m.sim.pas, sain: fiche.sain } } });
   return { ...p, moral: Math.min(1, p.moral + fiche.entrain * (feu ? 1 : 0.5)) };
 }
@@ -233,8 +225,6 @@ export function boisSec(m: Pick<Monde, 'etat' | 'sim'>, feu: Vec): number {
   for (const k of conteneursDe(m.etat).values()) if (k.type === BOIS_SEC.type && Math.hypot(k.x - feu.x, k.y - feu.y) <= BOIS_SEC.rayon && quantite(m.sim.stocks.find((s) => s.id === k.id)?.contenu ?? {}, 'bois') >= BOIS_SEC.min) return BOIS_SEC.part;
   return 0;
 }
-/** Le foin et la paille à découvert, un jour de pluie. */
-export const mouille = (m: Sim, r: IdRessource, aDecouvert: boolean, pluie: boolean): number => (pluie && aDecouvert && (FOIN_MOUILLE.quoi as readonly string[]).includes(r) && !enRepit(m) ? FOIN_MOUILLE.fois : 1);
 /** Part d'ouvrage en moins près d'un tas ou d'un parc de cette sorte. */
 export function matiereTriee(m: Pick<Monde, 'etat' | 'sim'>, type: keyof typeof TRIES, ou: Vec): number {
   if (!m.sim.roles) return 0;
@@ -251,11 +241,13 @@ function selPour(m: Monde, s: Stock): Stock | undefined {
   if (quantite(s.contenu, 'sel') > 0) return s;
   return m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, 'sel') > 0 && Math.hypot(x.x - s.x, x.y - s.y) <= SEL.rayon).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
 }
-/** Ce que l'on y garde au sel manque-t-il de sel ? Faux : il y en a, ce n'est pas un saloir, ou le répit dure encore. */
-export const sansSel = (m: Monde, s: Stock, type: string | undefined, r: IdRessource): boolean => !!m.sim.roles && (SEL.types as readonly string[]).includes(type ?? '') && aSaler(r) && !enRepit(m) && !selPour(m, s);
+/** Y a-t-il du sel pour ce que l'on garde là ? */
+const auSel = (m: Monde, s: Stock, type: string | undefined, r: IdRessource): boolean => !!m.sim.roles && (SEL.types as readonly string[]).includes(type ?? '') && aSaler(r) && !!selPour(m, s);
+/** Combien de fois plus longtemps cela se garde grâce au sel ; 1 : pas de sel, ou ce n'est pas un saloir, et rien ne change. */
+export const plusAuSel = (m: Monde, s: Stock, type: string | undefined, r: IdRessource): number => (auSel(m, s, type, r) ? SEL.fois : 1);
 /** Une fois par jour : le sel que prennent la viande et le poisson. */
 export function saler(m: Monde): void {
-  if (!m.sim.roles || enRepit(m)) return;
+  if (!m.sim.roles) return;
   for (const k of conteneursDe(m.etat).values()) {
     if (!(SEL.types as readonly string[]).includes(k.type)) continue;
     const s = m.sim.stocks.find((x) => x.id === k.id);
@@ -269,15 +261,13 @@ export function saler(m: Monde): void {
   }
 }
 
-/** Un saloir ou un tonneau garde de la viande ou du poisson, et il n'y a plus de sel ; null : tout va bien. */
-export function alerteSel(m: Monde): { phrase: string; ou: Vec } | null {
-  if (!m.sim.roles || !m.sim.cuisine) return null;
-  for (const k of conteneursDe(m.etat).values()) {
-    const s = (SEL.types as readonly string[]).includes(k.type) ? m.sim.stocks.find((x) => x.id === k.id) : undefined;
-    const r = s && SEL.quoi.find((x) => quantite(s.contenu, x) >= 1);
-    if (s && r && sansSel(m, s, k.type, r)) return { ou: { x: s.x, y: s.y }, phrase: `Plus de sel ${k.type === 'saloir' ? 'au saloir' : 'au tonneau'} : ${r === 'viande' ? 'la viande' : 'le poisson'} s’y gardera bien moins longtemps. ${OU_TROUVER.sel!.charAt(0).toUpperCase()}${OU_TROUVER.sel!.slice(1)}.` };
-  }
-  return null;
+/** Pour la fiche d'un saloir ou d'un tonneau : ce que le sel y change. Un conseil, pas une alerte. Null : ni viande ni poisson ne s'y garde au sel. */
+export function direSel(m: Monde, objetId: string): string | null {
+  const s = m.sim.roles && m.sim.cuisine ? m.sim.stocks.find((x) => x.objetId === objetId) : undefined;
+  const type = s && conteneursDe(m.etat).get(s.id)?.type;
+  // Un tonneau de bière n'en dit rien.
+  if (!s || !(SEL.types as readonly string[]).includes(type ?? '') || (type !== 'saloir' && !SEL.quoi.some((r) => quantite(s.contenu, r) > 0))) return null;
+  return selPour(m, s) ? 'Au sel, la viande se garde moitié plus longtemps.' : 'Avec du sel, la viande se garde moitié plus longtemps.';
 }
 
 // ───────────── La fourrure ─────────────

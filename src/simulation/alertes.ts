@@ -14,7 +14,6 @@ import { TOUTES_CULTURES } from './donnees/cultures';
 import { secheresseDe } from './eau';
 import { alerteEntrepots } from './entrepots';
 import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
-import { alerteSel } from './roles';
 import { RAPPEL_REFUS } from './donnees/vocations';
 import { aUnePorte } from './grille';
 import { maisonOu } from './gens';
@@ -298,8 +297,6 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   // Il range de lui-même quand il n'a rien d'autre à faire (`rangerAuRepos`) ; occupé, trop loin, ou la case décochée, l'ordre « Tout ranger » reste utile : on le rappelle doucement.
   const attend = vit ? alerteToutRanger(m) : null;
   if (attend) dit('tout_ranger', 'info', attend.phrase, { ou: attend.ou });
-  const sel = vit ? alerteSel(m) : null;
-  if (sel) dit('sel', 'info', sel.phrase, { ou: sel.ou });
   const manque = vit ? alerteEntrepots(m) : null;
   if (manque) res.push({ id: 'entrepots', niveau: 'info', phrase: manque.phrase, cause: manque.cause, entrepots: manque.lieux.map((l) => l.cle), ou: { x: manque.lieux[0]!.x, y: manque.lieux[0]!.y } });
   for (const { travail: t, raison } of bloques(m)) {

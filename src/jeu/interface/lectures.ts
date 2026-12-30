@@ -89,6 +89,7 @@ export const cuisineDuJour = sure('cuisineDuJour', S.cuisineDuJour, null);
 export const repasDe = sure('repasDe', S.repasDe, null);
 export const secheresse = sure('secheresse', S.secheresse, null);
 export const reserves = sure('reserves', S.reserves, []);
+export const lireSel = sure('lireSel', S.lireSel, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);
 export const seGate = sure('seGate', S.seGate, []);
 export const fournee = sure('fournee', S.fournee, null);

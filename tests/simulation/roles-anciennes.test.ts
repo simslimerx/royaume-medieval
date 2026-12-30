@@ -17,7 +17,7 @@ const lire = (t: string): EtatJeu => { const r = M.deserialiser(t); if (!r.ok) t
 const juste = (e: EtatJeu): boolean => { try { verifierComptes(e); return true; } catch { return false; } };
 it('les autres tenaient leurs comptes', () => expect(parties.filter(([, t]) => !juste(lire(t))).map(([n]) => n)).toEqual(['parties-v3-042.json : village, trois jours de plus', 'parties-v4-049.json : village']));
 describe.each(parties)('%s', (_nom, texte) => {
-  it('le même pays, avec un répit de dix jours ; puis relu, puis cinq jours de plus', () => {
+  it('le même pays ; puis relu, puis cinq jours de plus', () => {
     const avant = lire(texte);
     const e = peupler(avant);
     const [s0, s] = [avant.simulation!, e.simulation!];

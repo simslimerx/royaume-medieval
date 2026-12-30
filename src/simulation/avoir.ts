@@ -232,7 +232,7 @@ function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[
 }
 function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves: number; use: number } {
   let [durables, garde, use, outils] = [0, 0, 0, 0];
-  const au = (r: IdRessource, ou: string | undefined): number => (ou !== undefined && SALE[ou]?.[r] !== undefined ? COMPTE.vivres : SANS_VALEUR.has(r) ? 0 : SE_GARDENT.has(r) ? COMPTE.vivres : COMPTE.materiaux);
+  const au = (r: IdRessource, ou: string | undefined): number => (SANS_VALEUR.has(r) ? (ou !== undefined && SALE[ou]?.[r] !== undefined ? COMPTE.vivres : 0) : SE_GARDENT.has(r) ? COMPTE.vivres : COMPTE.materiaux);
   for (const { contenu, ou } of tas(etat, sim)) for (const [r, q] of entrees(contenu)) {
     if (r === 'outils') outils += q;
     else if (DURABLES.has(r)) durables += q * coutRessource(r);

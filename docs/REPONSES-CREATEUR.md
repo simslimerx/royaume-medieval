@@ -637,9 +637,9 @@ Choix faits en construisant :
 
 Choix faits en construisant, à confirmer. Tout est modeste, rien n'est obligatoire, et le « i » de chaque meuble dit son rôle et ses nombres.
 
-- **Lits** : on récupère 7 % moins vite sur une paillasse, comme avant dans un lit de planches, puis de 4 à 16 % plus vite dans les plus beaux, qui donnent aussi un peu d'entrain au réveil.
+- **Lits** : on récupère comme avant sur une paillasse et dans un lit de planches, puis de 4 à 16 % plus vite dans les plus beaux, qui donnent aussi un peu d'entrain au réveil.
 - **Table et sièges** : manger assis à table donne 1 à 2 % d’entrain par repas. Le siège doit toucher la table, et le tout être à moins de six mètres du feu. Une table de huit convives rend les noces plus gaies.
-- **Bain** : un le soir, tous les six jours, s'il y a de l'eau à moins de 40 mètres ; une demi-bûche s'il est chauffé. On résiste une fois et demie plus longtemps au froid avant d'attraper un rhume, pendant huit jours. Un seau ou une bassine font un peu moins.
+- **Bain** : un le soir, tous les six jours, s'il y a de l'eau à moins de 40 mètres ; chaud si la maison a un feu garni, sans une bûche de plus. On résiste une fois et demie plus longtemps au froid avant d'attraper un rhume, pendant huit jours. Un seau ou une bassine font un peu moins.
 - **Bureau, pupitre** : on apprend un métier de 7 à 16 % plus vite ; un enfant qui a grandi près d'un bureau en sait un peu plus.
 - **Coffre** : ses étoffes et ses objets précieux ne peuvent pas être saisis.
 - **Dettes** : pour que le coffre et les cachettes servent, un prêteur qui n'est pas remboursé par la bourse et la garantie prend maintenant aussi des marchandises. Jamais de vivres, d'outils, de bois ni de graines ; et seulement pour un prêt demandé après cette mise à jour. Avant, ce reste était oublié.
@@ -650,7 +650,7 @@ Choix faits en construisant, à confirmer. Tout est modeste, rien n'est obligato
 - **Instruments** : une veillée par soir, 3 % d'entrain (5 % avec la harpe) pour qui dort dans la maison.
 - **Métier à tapisser** : dix pelotes de fil et deux pots de teinture font une tapisserie, à pendre, à vendre ou à offrir. Elle plaît à tout le monde.
 - **Beaux meubles** (niveau 5 et plus) : chaque sorte différente ajoute un peu d'estime chaque jour, jusqu'à dix sortes, et fait venir jusqu'à 10 % de journaliers en plus.
-- **Dehors** : le feu brûle 12 % de bois en moins près d'un bûcher garni. Sous la pluie, le foin et la paille à découvert se perdent trois fois plus vite, pas dans la meule. Tas de pierres et tas de sable : 10 % de temps en moins pour qui travaille à côté ; parc à minerai : 15 %.
+- **Dehors** : le feu brûle 12 % de bois en moins près d'un bûcher garni. Le foin par terre se perd comme avant, sous la pluie aussi ; la meule le garde quatre ans. Tas de pierres et tas de sable : 10 % de temps en moins pour qui travaille à côté ; parc à minerai : 15 %.
 
 ### Ranger les peaux et les étoffes (demande du créateur : « des armoires de peaux plus tôt, et avec des modèles plus haut de gamme »)
 
@@ -670,9 +670,18 @@ Quatre paliers, dans Meubler, Ranger, « Peaux ». Tous prennent peaux, cuir, fo
 - **Clous** : à l'enclume, près d'un foyer : deux barres de fer et du charbon donnent douze sacs, neuf sans forgeron.
 - **Fourrures** : deux font un manteau, que l'on donne à quelqu'un depuis sa fiche. Un cinquième de froid en moins dehors, pendant deux ans.
 - **Minerais, pierres brutes, charbon de bois** : ils paraissent maintenant au catalogue.
-- **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Le saloir et le tonneau en prennent un sac pour cent jours et par quartier gardé. Sans sel, la viande s'y garde seulement comme dans un bon meuble.
+- **Sel** : à ramasser sur certains rivages, trois sacs, qui reviennent en cinq jours. Tous les pays n'en ont pas ; le marchand en vend. Au saloir et au tonneau, il est un plus : voir « Le sel est un plus », ci-dessous.
 
-Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix jours, la paillasse, le saloir sans sel et le foin sous la pluie restent comme avant ; tout ce qui est meilleur compte tout de suite.
+Dans une partie déjà commencée : rien n'est perdu ni déplacé. Rien n'y est moins bon qu'avant ; tout ce qui est meilleur compte tout de suite.
+
+### Le sel est un plus, pas une obligation (30 décembre, à confirmer)
+
+Décision prise par défaut, d'après la règle du créateur (« on fait le maximum pour éviter d'avoir des impacts ») : dans une partie déjà commencée, la viande d'un saloir sans sel fondait au bout de dix jours. À confirmer.
+
+- **Sans sel**, le saloir garde comme avant, pour toujours : deux ans la viande, un an le poisson. Plus de délai de dix jours, plus d'alerte.
+- **Avec du sel**, moitié plus longtemps : trois ans la viande, un an et demi le poisson. Un sac par an suffit pour huit quartiers (quatre fois moins de sel que prévu d'abord). Il se prend dans le saloir, sinon dans une réserve à moins de 40 mètres. Quand il n'y en a plus, on revient à la durée d'avant. La fiche du saloir et son « i » le disent.
+- **Le tonneau** garde la viande et le poisson aussi longtemps que le saloir, avec ou sans sel.
+- **Les autres règles du même lot qui faisaient perdre quelque chose** sont corrigées aussi : la paillasse repose comme avant ; le foin par terre ne craint pas plus la pluie qu'avant ; le bain ne brûle plus de bois ; un panier, un buffet ou un tonneau qui ne servaient qu'au décor ne prennent plus une récolte qui se garde mieux ailleurs ; le tissu d'une armoire à étoffes compte de nouveau pour sa vraie valeur dans la richesse.
 
 ### Réponses du créateur (29 décembre)
 
