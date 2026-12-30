@@ -64,6 +64,7 @@ const GESTES_CARTE: readonly [string, string, string][] = [
   ['Bâtir ta maison', 'Quand tu traces, le devis grandit avec les murs et dit ce qui manque. Si le mauvais temps te surprend, une hutte, dans Construire, Jardin, Abris, se fait en une journée et demie avec huit bûches. Une maison bâtie ne se déplace plus. En quittant Construire, ton personnage apporte les matériaux et bâtit, en dix étapes. En Agir, tiens le doigt sur un chantier pour voir où il en est, y travailler ou le mettre en priorité.', `<path d="M14 58L34 24L54 58z" class="piece"/><rect x="62" y="30" width="28" height="28" class="piece vive"/>${doigt(76, 44)}`],
   ['Manger, dormir, avoir chaud', 'Ton personnage s’en occupe tout seul tant qu’il a de quoi. Les petites barres, en haut à gauche, disent comment il va : le visage pour l’humeur, le bol pour le repas, la goutte pour l’eau, les « zz » pour la fatigue, la flamme pour la chaleur, le cœur pour la santé. Quand une famille vit chez toi, une barre jaune s’ajoute à gauche, avec une étoile : l’estime du village. Pleine, tout va bien. Fatigué, il lui faut dormir ou souffler. Touche-les pour voir ce qu’il fait, ce qui l’attend, et changer l’ordre de ses travaux. Un foyer cuit le blé et réchauffe : garde du bois à côté. Avant l’hiver, il te faut un toit, un feu et des réserves.', `<path d="M24 58V30M36 58V20M48 58V38" class="cloture"/><circle cx="76" cy="44" r="13" class="piece vive"/><path d="M76 34c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 4-6 7-13" class="fleche"/>${doigt(36, 52)}`],
   ['Cultiver un champ', 'Dans Construire, Jardin, Champs, choisis Légumes ou Blé, peins les cases, puis Valider. Ton personnage bêche, sème, désherbe et moissonne. Les légumes mûrissent en dix jours, le blé en dix-huit ; le gel tue ce qui reste dehors. Un épouvantail, dans la même rubrique, éloigne les oiseaux. En Agir, tiens le doigt sur un champ pour savoir quand il sera mûr.', `<rect x="18" y="16" width="64" height="40" class="piece vive"/><path d="M18 26H82M18 36H82M18 46H82" class="cloture"/>${doigt(62, 40)}`],
+  ['Plusieurs champs', 'Peins des cases qui ne se touchent pas : chaque morceau est un champ à part, avec son cadre, son travail et sa récolte. Pour une autre semence, choisis-la, puis peins ailleurs et touche Valider. Un chemin, un fossé ou un mur qui coupe un champ en fait deux. De la terre peinte entre deux champs les réunit, s’ils ont la même semence et poussent au même point.', `<rect x="12" y="16" width="30" height="38" class="piece vive"/><rect x="56" y="16" width="30" height="38" class="piece"/>${doigt(71, 38)}`],
   ['Élever des poules', 'Ferme une clôture sur elle-même, avec un portail. En Agir, tiens le doigt sur l’herbe dedans, puis choisis « En faire un enclos ». Pose-y un poulailler : Construire, Jardin, Champs, Basse-cour. Le marchand vend des poules et des oies. Donne-leur du grain chaque jour : elles rendent des œufs et des plumes. Tes bêtes ne meurent jamais de faim ; mal soignées, elles ne donnent plus rien. Un renard rôde parfois : ferme bien, et loge-les toutes.', `<rect x="16" y="14" width="68" height="42" class="cloture"/><rect x="24" y="20" width="22" height="16" class="piece vive"/><circle cx="60" cy="42" r="4" class="rond"/><circle cx="72" cy="30" r="4" class="rond"/>${doigt(48, 46)}`],
   ['Tes outils', `${cheminDe('Outils')}. « À faire » montre ce qui manque et ce qui va casser. Réparer : ton personnage s’y met tout de suite ; tes gens réparent aussi d’eux-mêmes. Tailler : il en fait un en bois, avec deux bûches et trois heures. Un forgeron en fait de fer, de bronze ou d’acier : commande-les dans ta trousse. Un outil se répare quelques fois, puis il en faut un autre. Les collets sont dans Chasse.`, `<path d="M30 56L58 24" class="cloture"/><rect x="50" y="12" width="26" height="16" class="piece vive"/>${doigt(34, 58)}`],
   ['Élever des troupeaux', `Moutons, chèvres, cochons et vaches vivent dans un enclos : 20 m² pour un mouton, 100 pour une vache. Le marchand en vend. Pour l’hiver, il leur faut une étable : bâtis une pièce couverte contre l’enclos, et pose-y un râtelier à foin (Construire, Meubler, Travailler, Outils). Garde aussi du foin tout près, dans une meule : la fiche de l’enclos dit combien. Engage un éleveur : il nourrit, trait, tond et mène chez le boucher sans qu’on le lui dise. Une bête mal soignée tombe malade, puis guérit en quatre jours de foin et d’abri ; elle ne meurt jamais. ${cheminDe('Bêtes')} : « À faire » montre celles qui sont malades ou qui ont faim, avec Soigner et Nourrir ; dessous, chaque enclos dit ce qui lui manque.`, `<rect x="16" y="14" width="68" height="42" class="cloture"/><rect x="22" y="8" width="30" height="18" class="piece vive"/><ellipse cx="64" cy="38" rx="9" ry="5" class="rond"/><ellipse cx="40" cy="44" rx="6" ry="4" class="rond"/>${doigt(74, 48)}`],
@@ -118,7 +119,7 @@ export const SUJETS: readonly { nom: string; dessin: NomIcone | NomIconeRoyaume;
   { nom: 'La carte', dessin: 'terrain', gestes: ['Se repérer', 'Visiter une maison', 'Portes et volets', 'Bouger la carte', 'Zoomer'] },
   { nom: 'Bâtir et meubler', dessin: 'construire', gestes: ['Bâtir ta maison', 'Tracer des murs', 'Fermer une maison', 'Tirer un mur ou un coin', 'Retoucher un mur', 'Halle, galerie, porche', 'Peindre un sol', 'Agrandir, couper en deux', 'Aimant', 'Porte ou fenêtre', 'Poser un meuble', 'À quoi sert un meuble', 'Bouger toute la maison', 'Tourner', 'Écrire une pancarte', 'Modifier une chose'] },
   { nom: 'Terrain et clôtures', dessin: 'portail', gestes: ['Agrandir ton terrain', 'Débroussailler', 'Bâtir un pont', 'Une zone commune', 'Tracer une clôture', 'Portails'] },
-  { nom: 'Manger et cultiver', dessin: 'repas', gestes: ['Garder au sec, trier', 'Manger, dormir, avoir chaud', 'Cultiver un champ', 'Farine, pain, bière, toile et pots', 'Les ruches', 'Le temps qu’il fait', 'La gelée et le foin mouillé', 'Faire du foin', 'Un rhume'] },
+  { nom: 'Manger et cultiver', dessin: 'repas', gestes: ['Garder au sec, trier', 'Manger, dormir, avoir chaud', 'Cultiver un champ', 'Plusieurs champs', 'Farine, pain, bière, toile et pots', 'Les ruches', 'Le temps qu’il fait', 'La gelée et le foin mouillé', 'Faire du foin', 'Un rhume'] },
   { nom: 'Bêtes et chasse', dessin: 'poule', gestes: ['Élever des poules', 'Élever des troupeaux', 'Ce que donnent les troupeaux', 'Le cuir, le fil, le fromage', 'Chasser', 'Le gros gibier'] },
   { nom: 'Ouvriers et réserves', dessin: 'reserve', gestes: ['Engager quelqu’un', 'Le babillard', 'Un entrepôt', 'Améliorer une aire de dépôt', 'Fabriquer ce qui manque', 'Tes outils', 'Scier des planches', 'Les transporteurs'] },
   { nom: 'Voisins', dessin: 'gens', gestes: ['Une famille se présente', 'Leur donner une terre', 'Tes voisins vivent leur vie', 'Ce que vivent les familles', 'Artisans et clients', 'Leur maison s’embellit', 'Une maison laissée', 'Boutiquier, barbier, banquier', 'Un ouvrier fonde une famille', 'Le village vit aussi'] },
@@ -170,7 +171,8 @@ function touches(carte: boolean): Fiche[] {
 
 export interface Aide {
   element: HTMLElement;
-  ouvrir(): void;
+  /** `touches` : demandée au clavier (F1), elle commence par « Clavier et souris », déjà déplié. */
+  ouvrir(touches?: boolean): void;
 }
 
 /** La recherche, puis un sujet par rangée ; sur ordinateur, un de plus : « Clavier et souris ». */
@@ -183,6 +185,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   /** Les rangées d'une liste de fiches : chacune ouvre son dessin et son texte ; plusieurs peuvent rester ouvertes. */
   const rangees = (l: readonly Fiche[]): HTMLElement[] => l.flatMap((f) => creerDepliant({ titre: f.titre, dedans: f.dedans }).elements);
   let clavier: Fiche[] = [];
+  let touchesDabord = false;
   const auClavier = (): boolean => !document.documentElement.classList.contains('mode-doigt');
   const champ = h('input', '');
   Object.assign(champ, { type: 'search', placeholder: 'Chercher : clôture, pain, impôts', autocomplete: 'off', enterKeyHint: 'search' });
@@ -196,13 +199,15 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
     combien.hidden = !cherche;
     effacer.hidden = !champ.value;
     if (!cherche) {
-      const un = (nom: string, dessin: NomIcone | NomIconeRoyaume, fiches: readonly Fiche[], classe = ''): HTMLElement[] => {
-        const { elements } = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches) });
-        if (classe) elements.forEach((e) => e.classList.add(classe));
-        return [...elements];
+      const un = (nom: string, dessin: NomIcone | NomIconeRoyaume, fiches: readonly Fiche[], classe = '', deplie = false): HTMLElement[] => {
+        const pli = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches) });
+        if (deplie) pli.ouvrir(true);
+        if (classe) pli.elements.forEach((e) => e.classList.add(classe));
+        return [...pli.elements];
       };
       cadre.hidden = false;
-      cadre.replaceChildren(...sujets.flatMap((x) => un(x.nom, x.dessin, x.fiches)), ...un('Clavier et souris', 'clavier', clavier, 'si-clavier'));
+      const [gestes, lesTouches] = [sujets.flatMap((x) => un(x.nom, x.dessin, x.fiches)), un('Clavier et souris', 'clavier', clavier, 'si-clavier', touchesDabord)];
+      cadre.replaceChildren(...(touchesDabord ? [...lesTouches, ...gestes] : [...gestes, ...lesTouches]));
       return;
     }
     const trouves = chercherGestes([...parTitre.values(), ...(auClavier() ? clavier : [])], cherche);
@@ -227,7 +232,8 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   element.hidden = true;
   return {
     element,
-    ouvrir() {
+    ouvrir(touchesVoulues = false) {
+      touchesDabord = touchesVoulues;
       // Refait à chaque fois : la disposition du clavier a pu être lue entre-temps, et l'on repart des sujets fermés.
       clavier = touches(carte);
       champ.value = '';

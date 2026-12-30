@@ -264,7 +264,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       recours = { cle, reprendre: (depuis) => quitter({ reprendre: () => rouvrir(depuis), atelier: !etat.carte, aussitot: true }) };
       let app: Application | null = null;
       try {
-        app = creerApplication(racine, p, enPanne, { nom: p.nom, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null), ouvrir: quitter });
+        app = creerApplication(racine, p, enPanne, { nom: p.nom, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null) });
       } catch (e) {
         return enPanne(e);
       }

@@ -1006,7 +1006,7 @@ async function emporter() {
   while (await a.cadre.locator('.outils .revenir').isVisible()) { await a.cadre.locator('.outils .revenir').tap(); await a.page.waitForTimeout(150); }
   await a.cadre.locator('.outils').getByText('Menu').tap();
   await a.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
-  await a.cadre.getByText('Copier ma partie').last().tap();
+  verifier(!(await a.cadre.getByText('Reprendre une partie copiée').count()), 'le Menu de l’Atelier copie seulement');
   verifier(/ne garde pas ta partie/.test(await a.cadre.locator('.dialogue').innerText()), 'la fenêtre avertit que la partie ne s’enregistre pas');
   verifier(!(await a.cadre.locator('.dialogue textarea').isVisible()), 'le long texte ne se montre pas');
   await a.cadre.evaluate(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refusé')) } }); });
@@ -1024,10 +1024,11 @@ async function emporter() {
   verifier(/ne s’enregistre pas/.test(await a.cadre.locator('.aide').innerText()), 'l’aide dit que la partie ne s’enregistre pas');
   await a.page.close();
   const b = await isoler();
+  // Le Menu de l'Atelier copie seulement ; on reprend une partie copiée depuis l'accueil.
   await b.cadre.getByText('D’accord').tap();
   await b.cadre.locator('.outils').getByText('Menu').tap();
-  await b.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
-  await b.cadre.getByText('Reprendre une partie copiée').tap();
+  await b.cadre.locator('[data-cle="menu/pays"]').tap();
+  await entrer(b.cadre, 'Reprendre une partie copiée');
   await b.cadre.locator('.dialogue textarea').fill('n’importe quoi');
   await b.cadre.locator('.dialogue .principal').tap();
   verifier(/pas une partie/.test(await b.cadre.locator('.mot').textContent()), 'un mauvais texte est refusé, sans fermer');
@@ -2329,6 +2330,7 @@ async function ordinateur(largeur, hauteur, complet) {
   verifier((await etat()).meubles.length === 1, 'Suppr supprime');
 
   await touche('F1');
+  verifier(await lire(() => { const [r, d] = document.querySelector('.aide .cadre-r').children; return /Clavier et souris/.test(r.textContent) && !d.hidden && d.children.length > 5; }), 'F1 commence par « Clavier et souris », déplié');
   await photo('touches');
   await touche('Escape');
   verifier(await lire(() => document.querySelector('.aide').hidden), 'Échap ferme le panneau');
