@@ -7,7 +7,7 @@ import { type Case, prixCase, rendreTerrain } from '../modele';
 import { boiteMaison } from '../modele/etat';
 import type { Alerte } from './alertes';
 import { valeurDeLaMaison } from './avoir';
-import { bijouxLibres, gardeEnGage, prendreUnBijou, unBijou } from './bijoux';
+import { bijouxLibres, gardeEnGage, saisirUnBijou, unBijou } from './bijoux';
 import { estFait, faitDe } from './bati';
 import { finitionDe } from './chantiers';
 import { marchandDe } from './commerce';
@@ -225,18 +225,20 @@ function saisir(m: Monde, p: Pret): void {
   if (poche > 0) payer(m, p, poche);
   let du = Math.ceil(detteDe(etat(m).liste.find((x) => x.id === p.id)!, m.sim.pas) - 1e-9);
   const seul = tous.filter((x) => x.valeur >= du).sort((a, b) => a.valeur - b.valeur)[0];
+  // On ne dit que ce qui a vraiment été pris ; une garantie introuvable laisse la place aux autres.
   const pris: string[] = [];
-  for (const x of seul ? [seul] : tous.sort((a, b) => b.valeur - a.valeur)) {
+  for (const x of [...(seul ? [seul] : []), ...tous.filter((y) => y !== seul).sort((a, b) => b.valeur - a.valeur)]) {
     if (du <= 0) break;
-    pris.push(decrire(m, x.g));
-    if (prendreLeGage(m, x.g)) du -= x.valeur;
+    const nom = decrire(m, x.g);
+    if (prendreLeGage(m, x.g)) { du -= x.valeur; pris.push(nom); }
   }
+  const garantie = pris.length > 0;
   // La garantie n'y suffit pas : il se sert dans les marchandises, sauf au coffre. Seulement pour un prêt demandé depuis que cette règle existe.
   if (du > 0 && prendAussi(m, p)) du = prendreDesMarchandises(m, du, pris, p.id);
   const e = etat(m);
   const rendu = Math.max(0, Math.floor(-du));
   m.sim.pieces += rendu;
-  ecrire(m, { liste: e.liste.filter((x) => x.id !== p.id), livre: { ...e.livre, recu: e.livre.recu + rendu }, rancunes: { ...e.rancunes, [p.preteur]: m.sim.pas + PRET.rancune * MINUTES_JOUR }, dit: { pas: m.sim.pas, quoi: `Ta dette n’est pas rendue : ${PRETEURS[p.preteur].nom.toLowerCase()} a pris ta garantie, ${liste(pris)}${rendu ? `, et te rend ${enPieces(rendu)}` : ''}.`, grave: true } });
+  ecrire(m, { liste: e.liste.filter((x) => x.id !== p.id), livre: { ...e.livre, recu: e.livre.recu + rendu }, rancunes: { ...e.rancunes, [p.preteur]: m.sim.pas + PRET.rancune * MINUTES_JOUR }, dit: { pas: m.sim.pas, quoi: `Ta dette n’est pas rendue : ${PRETEURS[p.preteur].nom.toLowerCase()} ${garantie ? `a pris ta garantie, ${liste(pris)}` : `n’a pas trouvé ta garantie ${pris.length ? `et a pris à la place ${liste(pris)}` : poche > 0 ? `et a pris ${enPieces(poche)} dans ta bourse` : 'et n’a rien pris'}`}${rendu ? `, et te rend ${enPieces(rendu)}` : ''}.`, grave: true } });
   const v = m.sim.familles?.village;
   if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, reputation: Math.max(0, v.reputation + REPUTATION_EVENEMENTS.dette), journal: [...v.journal, { pas: m.sim.pas, quoi: 'saisie' as const, reputation: REPUTATION_EVENEMENTS.dette }].slice(-12) } };
 }
@@ -270,7 +272,7 @@ function valeurDuGage(m: Monde, g: Gage): number {
 }
 function prendreLeGage(m: Monde, g: Gage): boolean {
   if (g.genre === 'meuble') return oterMeuble(m, g.id);
-  if (g.genre === 'bijou') { const r = sorteDuGage(g.id)!; const la = prendreUnBijou(m, r); if (la) noter(m, 'vendu', r, 1); return la; }
+  if (g.genre === 'bijou') { const r = sorteDuGage(g.id)!; const la = saisirUnBijou(m, r); if (la) noter(m, 'vendu', r, 1); return la; }
   if (g.genre === 'bete') {
     const a = m.sim.attelage;
     if (!a?.betes.some((b) => b.id === g.id)) return false;
