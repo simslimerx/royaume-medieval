@@ -553,7 +553,7 @@ Actif tout de suite ; rien à régler. Fichiers `postes.ts`, `donnees/postes.ts`
 **Interface.** Rien de nouveau à appeler : `actionsSur` propose les gestes en tête de liste, `ordonner(etat, qui, a.demande)` les lance, `annulerTache` les arrête.
 - **Pêcher à la ligne** (`id: 'pecher'`) : `actionsSur(etat, { point })`, avec un point sur la berge OU dans l'eau à moins de 4 m d'elle. Rivière, lac et mer. Il faut donc laisser passer un appui sur l'eau, qui ne donnait rien jusqu'ici ; plus loin au large, la liste reste vide.
 - **Poser un collet** (`id: 'collet'`) : herbes hautes ou fougère touchées (`{ sauvageId }`), ou sol en lisière (`{ point }`, bois et pré à moins de 4 m).
-- **Collet touché** : `actionsSur(etat, { point })` à moins de 1,2 m donne « Relever le collet » (il tient une bête ; il est aussitôt retendu), « Retendre le collet » (détendu à vide) ou « Reprendre le collet ».
+- **Collet touché** : `actionsSur(etat, { point })` à moins de 1,2 m donne « Relever le collet » (il tient une bête ; il est aussitôt remis), « Remettre le collet » (détendu à vide) ou « Enlever le collet » (on le récupère).
 - `donne` est vide pour la pêche : on ne sait pas si ça mordra. Dis plutôt « meilleur à l'aube et au crépuscule ». Titre conseillé de la fiche : « Bord de l’eau », « Collet ».
 - `peche(etat)` : usure de la `ligne` (0..1), collets `prets` et `poses`, `raison` si rien ne mord, `berge` à montrer. `null` si c'est éteint.
 - Alertes `collet` (une prise attend) et `cuire`. `conseilFacile(m)` est déjà appelé par l'alerte `nourriture`, avant la première récolte et dès qu'il y a un feu.

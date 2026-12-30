@@ -166,14 +166,14 @@ describe('les collets', { timeout: 120_000 }, () => {
     }
     expect([...vues].sort()).toEqual(['lapin', 'lievre']);
   });
-  it('déclenché à vide, il ne prend rien tant qu’on ne l’a pas retendu', () => {
+  it('déclenché à vide, il ne prend rien tant qu’on ne l’a pas remis', () => {
     let e = S.avancer(poserUn(pays(1)), 10);
     const c = e.simulation!.peche!.collets[0]!;
     e = { ...e, simulation: { ...e.simulation!, peche: { ...e.simulation!.peche!, collets: [{ ...c, detendu: true }] } } };
     expect(relue(e).simulation).toEqual(e.simulation);
     expect(S.collets(e)[0]).toMatchObject({ etat: 'detendu' });
     const a = S.actionsSur(e, { point: c })[0]!;
-    expect(a).toMatchObject({ nom: 'Retendre le collet', possible: true });
+    expect(a).toMatchObject({ nom: 'Remettre le collet', possible: true });
     e = ok(S.ordonner(e, S.ID_JOUEUR, a.demande)).etat;
     for (let i = 0; i < 12 && S.collets(e)[0]!.etat === 'detendu'; i++) e = S.avancer(e, 1);
     expect(S.collets(e)[0]).toMatchObject({ id: c.id, etat: 'tendu' });
