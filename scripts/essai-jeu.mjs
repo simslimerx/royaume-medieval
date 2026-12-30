@@ -4426,7 +4426,7 @@ async function commerce(vue) {
   await o.attendre(400);
   await page.locator('.royaume .retour').click();
   // De loin, la page le dit une fois et y mène : elle se rouvre quand il arrive.
-  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x - 18, y: q.y, chemin: [], ordres: [], activite: { genre: 'oisif', etape: 'faire' } } : p)) } }); });
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x - 22, y: q.y, chemin: [], ordres: [], activite: { genre: 'oisif', etape: 'faire' } } : p)) } }); });
   await lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
   await page.waitForSelector('[data-cle="marchand/aller"]', { timeout: 8000 });
   verifier((await page.locator('.royaume').innerText()).split('Approche-toi').length === 2, 'trop loin, dit une seule fois');
