@@ -131,3 +131,7 @@
 .bete-std > canvas { border-radius: 6px; background: #a9bd77; }
 .bete-std b { font-size: 12px; line-height: 1.15; letter-spacing: -0.01em; }
 .bete-std.rare-r em { color: var(--accent); }
+
+/* ── Outils ────────────────────────────────────────────── */
+.outil-std b { font-size: 13.5px; }
+.outil-std .jauge-r { margin: 3px 0 2px; }

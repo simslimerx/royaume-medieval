@@ -25,6 +25,8 @@ import { creerImpots } from './impots';
 import { creerPrets } from './prets';
 import { creerEstime } from './estime';
 import { creerMaisons } from './maisons';
+import { creerPageOutils } from './page-outils';
+import { creerBetes } from './betes';
 import { type EntreeBulle, creerBulle } from './bulle';
 import { raisonDuPoint } from './points';
 import { creerNomDePage, creerStandard } from './standard';
@@ -326,6 +328,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     b.dataset.cle = 'table';
     return h('div', '', b, table && m?.places.length ? cadre('places-r', m.places.map((p) => h('div', 'ligne-r', dessinRes(`place/${p.type}`, p.ressources[0]!), h('p', '', h('b', '', p.nom), h('span', 'doux', `${majuscule(p.ou)}, ${nombre(p.place)} places : ${p.ressources.map((x) => RESSOURCES[x].nom.toLowerCase()).join(', ')}.`))))) : null, table ? cadre('', tableRangement().map((l) => h('div', 'ligne-r', dessinRes('table', l.ressource), h('p', '', h('b', '', l.nom), h('span', 'doux', `${l.meubles.slice(0, 3).map((m) => `${m.nom} : ${m.garde}`).join(' · ') || 'À l’abri'} · par terre : ${l.durees.dehors.garde}`))))) : null);
   }
+  // Niveaux éteints (`#eteins=niveaux`), tout est encore dans « Réserves » : `outillage`, `lesBetes`. Allumés, `page-outils.ts` et `betes.ts`.
   /** Les cinq outils : ce qu'on a, son état, et de quoi en avoir un autre. */
   const lesOutils = (v: NonNullable<VueRoyaume['outils']>): HTMLElement => section('Outils', cadre('', v.familles.map((f) => {
     const t = f.taille;
@@ -408,7 +411,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: entrepots, Outils: creerPageOutils(outils, (ou, outil, qualite) => garder(`outil/${ou}/${outil}/${qualite}`, () => imageDe(peintre, { genre: 'outil', outil, qualite, usure: 0 }))), Bêtes: creerBetes(outils), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
@@ -417,8 +420,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Aujourd’hui': return aujourdhui(v);
       case 'Réserves': return entrepots.ouverte ? entrepots.corps() : reserves(v);
       case 'Gens': return gens(v);
-      case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
-      case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();
     }
   }

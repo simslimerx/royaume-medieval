@@ -17,8 +17,8 @@ type Zone = NonNullable<Consigne['zone']>;
 /** Choisir un coin sur la carte : la page se ferme, puis revient. */
 export type Zoner = (travaux: Consigne['travaux'], depuis: Zone | undefined, rendre: (z: Zone | null) => void) => void;
 
-/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger` : Construire, Meubler ; `abris`, `champs`, `village` : Construire, Jardin ; `batir` : Construire, Bâtir ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
-export type Destination = 'dormir' | 'ranger' | 'abris' | 'champs' | 'village' | 'batir' | 'commun' | 'agir';
+/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger` : Construire, Meubler ; `abris`, `champs`, `clotures`, `village` : Construire, Jardin ; `batir` : Construire, Bâtir ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
+export type Destination = 'dormir' | 'ranger' | 'abris' | 'champs' | 'clotures' | 'village' | 'batir' | 'commun' | 'agir';
 
 /** Ce que la page prête à ses rubriques. */
 export interface Outils {
