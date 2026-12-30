@@ -890,10 +890,7 @@ window.VARIANTES['Royaume · Ouvriers'] = {
     // Dans l'autre version, c'est une page à part : ici, on montre la même chose dans la fiche.
     const c = jeu.querySelector('.contenu'), m = /^(Le salaire de|Renvoyer) (.+?)(?: \?)?$/.exec(propre(c.querySelector('.ecran-r h2')));
     if (m) {
-      const k = listeGens(), x = document.createElement('div'); x.innerHTML = deplier(D.ecrans[k].html);
-      [...x.querySelectorAll('button,summary,input')].forEach((b, i) => { b.dataset.renvoi = `${k}:${i}`; });
-      for (const i of x.querySelectorAll('img[data-m]')) if (D.images[i.dataset.m]) i.src = D.images[i.dataset.m];
-      c.replaceChildren(...x.querySelector('.contenu').childNodes); reperer();
+      remettreListe(c, listeGens());
     } else if (interieurGens(jeu)) return;
     lignesGens(jeu, o, true);
     if (!m) return;
@@ -997,4 +994,85 @@ window.VARIANTES['Royaume · Familles'] = {
     const A = lireFamillesM(jeu, o); if (!A) return; const p = pageF(), s = sectionM(titreF(A), A.familles.length ? A.familles.map((f) => { const x = faire('<div class="bilan-m"></div>'), [joie, , bourse, vivres] = f.f || [60, '', 0, 0]; x.append(ligneG(f.img, `Les ${f.nom}, ${f.metier}`, f.mal ? f.dit : `${f.humeur}, ${f.ames}`, f.fuit ? boutonM('Aider', { reste: 'Leur toit sera réparé.' }) : voirF(f), [], f.mal)); const j = faire('<div class="trois-m"><span>Bonheur</span><span>Vivres <b></b></span><span>Bourse <b></b></span></div>'); j.children[0].append(jaugeF(joie)); j.children[1].lastChild.textContent = `${vivres} jours`; if (vivres < 8) j.children[1].lastChild.className = 'mal-m'; j.children[2].lastChild.textContent = `${bourse} p.`; x.append(j); lier(x, f.l); return x; }) : [videF()]);
     p.append(...afaireF(A), ...demandesF(A), s, resteF(A)); A.c.replaceChildren(p);
   },
+};
+
+/** Lit la page « Ma famille » : ce qui attend une réponse, chacun, puis les projets de la maison. */
+function lireMaFamilleM(jeu, o) {
+  const c = jeu.querySelector('.contenu'); if (!c?.querySelector('.arbre-r') || c.querySelector('.ecran-r')) return null;
+  const secs = [...c.querySelectorAll('section')], sec = (t) => secs.find((s) => propre(s.querySelector('h2')) === t), phrases = {};
+  for (const l of sec('Tes enfants')?.querySelectorAll('.ligne-r') || []) phrases[l.querySelector('.voir').dataset.cle.slice(5)] = { dit: propre(l.querySelector('.doux')).replace(/\.$/, ''), l: l.dataset.l };
+  const pages = Object.entries(o.D.ecrans).filter(([, e]) => e.menu === 'Royaume · Ma famille' && e.html.includes('chronique-r') && !!e.av === !!o.D.ecrans[o.k].av);
+  const rangs = [...c.querySelectorAll('.rang-arbre')].map((r) => [...r.querySelectorAll('.tete-r')].map((b) => {
+    const id = b.dataset.cle.slice(5), x = document.createElement('div'), p = pages.find(([, e]) => e.html.includes(`data-cle="nom/${id}"`)); if (p) x.innerHTML = o.deplier(p[1].html); const f = x.querySelector('.ecran-r');
+    const qui = propre(f?.querySelector('.personne-r .ligne-r .doux')).replace(/\.$/, ''), parents = propre(f?.querySelector('.personne-r > .doux'));
+    return { id, l: b.dataset.l, nom: propre(b.querySelector('b')), age: propre(b.querySelector('.doux')), img: b.querySelector('.portrait') || b.querySelector('img'), attend: b.classList.contains('attend'), dit: (phrases[id]?.dit || qui).replace(/^Attend que tu lui choisisses un métier$/, 'Attend un métier'), l2: phrases[id]?.l, parents, metier: !!f?.querySelector('[data-cle^="changer/"]'), voir: !!f?.querySelector('.voir'), chronique: [...(f?.querySelectorAll('.chronique-r .ligne-r') || [])].map((l) => [propre(l.querySelector('.an-r')), propre(l.querySelector('p'))]) };
+  }));
+  const ligne = (t) => sec(t)?.querySelector('.ligne-r');
+  return { c, rangs, tous: rangs.flat(), questions: [...c.querySelectorAll('.question-r')], titre: propre(sec('Ma famille')?.querySelector('h2')) || propre(c.querySelector('.titre-r h2')), enfant: ligne('Un enfant'), suite: ligne('Plus tard'), couleurs: ligne('Tes couleurs'), plait: sec('Qui te plaît ?'), maison: c.querySelector('[data-cle="nom/maison"]')?.value || '', carte: o.D.depart.accueil, metiers: Object.entries(o.D.ecrans).find(([, e]) => /Le métier de /.test(e.html) && e.menu === 'Royaume · Ma famille')?.[0] };
+}
+/** Un nom à écrire, sur une seule ligne. */
+const nommerM = (valeur, genre, merci) => { const x = faire(`<div class="nommer-m"><input type="text" maxlength="20" aria-label="Le nom"><button type="button" class="regler-m discret" data-hasard="${genre}">Au hasard</button></div>`), g = boutonM('Garder', { reste: merci }); x.querySelector('input').value = valeur; x.append(g); return x; };
+/** Une petite rangée de boutons ; ceux qui ont un contenu l'ouvrent juste dessous, un seul à la fois. */
+const surPlaceM = (cle, l) => { const x = faire('<div></div>'), r = faire('<div class="gestes-m"></div>'); x.append(r); for (const [texte, quoi, vers] of l) { if (vers) { r.append(boutonM(texte, vers, !vers.fort)); continue; } const n = `${cle}-${texte}`.normalize('NFD').replace(/[^\w-]/g, ''), b = faire('<button type="button" class="regler-m discret" aria-expanded="false"></button>'), z = faire(`<div class="sur-place" id="pli-${n}" hidden></div>`); b.textContent = texte; b.dataset.pli = n; b.dataset.groupe = cle; z.append(...quoi); r.append(b); x.append(z); } return x; };
+const ficheP = (p, A) => {
+  const x = faire('<div class="fiche-m"><p class="doux"></p></div>'); x.firstChild.textContent = [p.age, p.dit.replace(/^\p{Lu}(?=\p{Ll})/u, (a) => a.toLowerCase()), p.parents.replace(/\.$/, '').replace(/^E/, 'e')].filter(Boolean).join(', ').replace(/^./, (a) => a.toUpperCase());
+  x.append(surPlaceM('p-' + p.id, [...(p.metier ? [['Métier', null, { va: A.metiers, fort: p.attend }]] : []), ['Prénom', [nommerM(p.nom === 'Toi' ? '' : p.nom, 'prenom', 'C’est noté.')]], ...(p.chronique.length ? [['Chronique', p.chronique.map(([an, t]) => { const l = faire('<p class="an-m"><b></b><span></span></p>'); l.firstChild.textContent = an; l.lastChild.textContent = t; return l; })]] : []), ...(p.voir ? [['Voir', null, { va: A.carte, dit: p.nom }]] : [])])); return x;
+};
+const questionsP = (A) => { const l = A.questions.map((q) => { const t = propre(q.querySelector('b')), d = propre(q.querySelector('p')).replace(/\.$/, ''), champ = q.querySelector('input'), p = A.tous.find((x) => (champ ? champ.dataset.cle === 'nom/' + x.id : t.startsWith(x.nom + ' '))), x = faire('<div></div>'); x.append(ligneG(p?.img, t, d, champ ? null : boutonM('Choisir', { va: A.metiers }), [q.dataset.l], true)); if (champ) x.append(nommerM(champ.value, 'prenom', 'Bienvenue !')); return x; }); return l.length ? [aFaire(l)] : []; };
+/** Les projets de la maison : une ligne chacun. */
+const maisonP = (A) => {
+  const l = [], mets = (li, titre, dit) => { if (!li) return; const b = li.querySelector('.voir'); b.className = `regler-m discret${b.disabled ? ' pas-encore' : ''}`; b.setAttribute('aria-label', `${titre} : ${propre(b)}`); if (b.dataset.cle === 'ne-plus') b.textContent = 'Changer'; l.push(ligneG(null, titre || propre(li.querySelector('b')), dit(propre(li.querySelector('.doux'))), b, [li.dataset.l])); };
+  mets(A.enfant, '', (d) => d.replace(/\.$/, '').split('. ')[0]); mets(A.suite, 'Passer la main', (d) => d.split('. ')[0].replace(/ prendrait ta suite/, ' te suivrait')); mets(A.couleurs, 'Tes couleurs', () => propre(A.couleurs.querySelector('b')));
+  const s = sectionM('Ta maison', l); s.lastChild.classList.add('plis-m'); s.lastChild.append(pli('nom-maison', 'Nom de ta maison', A.maison || 'Pas encore', [nommerM(A.maison, 'maison', 'Ta maison a un nom.')], ['nom-maison'])); if (A.plait) s.lastChild.append(pli('plait', 'Qui te plaît ?', A.plait.querySelector('.personne-r') ? '' : 'Personne pour le moment', [ligneG(null, 'Personne de libre près de chez toi', 'Engage quelqu’un, ou attends une lettre', null, [])], ['plait'])); return s;
+};
+const pageP = () => faire('<div class="essentiel-m gens-m metiers-m famille-m"></div>');
+const idP = (p) => p.id.replace(/\W/g, '');
+/** Le fanion, redessiné à chaque touche. */
+const FANIONS_M = { moities: '<path d="M40 0H80V100H40z"/>', bandes: '<path d="M0 16H80V34H0zM0 56H80V74H0z"/>', croix: '<path d="M32 0H48V100H32zM0 28H80V44H0z"/>', uni: '' };
+const interieurFamille = (jeu, o) => {
+  const c = jeu.querySelector('.contenu'), e = c?.querySelector('.ecran-r'), titre = propre(e?.querySelector('h2')); if (!titre) return false;
+  const p = faire('<div class="essentiel-m gens-m metiers-m dedans-page"></div>'), r = e.querySelector('.retour-r'); r.className = 'retour-r titre-int'; r.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M15 5l-7 7 7 7"/></svg><span></span>'; r.lastChild.textContent = titre.replace(/^Le métier/, 'Métier'); r.setAttribute('aria-label', `${titre}. Revenir à Ma famille`); p.append(r);
+  const note = (t) => { const x = faire('<p class="doux note-r"></p>'); x.textContent = t; return x; };
+  if (/^Le métier/.test(titre)) {
+    const nom = titre.replace(/^Le métier de /, ''), x = document.createElement('div'); x.innerHTML = o.D.ecrans[o.D.avance.cles['ecran/Métiers']].html; const sait = {}; for (const b of x.querySelectorAll('[data-cle^="metier/"]')) sait[b.dataset.cle.slice(7)] = propre(b.querySelector('.doux')).split(', ').filter((n) => n && n !== nom);
+    const l = [...e.querySelectorAll('.puce-r')].map((b) => ({ id: b.dataset.cle.slice(7), nom: propre(b), doue: /doué/.test(b.textContent) })).map((m) => ({ ...m, qui: (/^\p{L}/u.test((sait[m.id] || [''])[0] || '') && sait[m.id][0].match(/^\p{Lu}\p{L}+$/u) ? sait[m.id] : []) })).sort((a, b) => b.qui.length - a.qui.length);
+    const g = faire('<div class="grille-m"></div>'); g.append(...l.map((m) => { const b = faire('<button type="button" class="res-m metier-case"><span><b></b><em></em></span></button>'); b.querySelector('b').textContent = m.nom; if (m.qui.length) { b.querySelector('em').textContent = m.qui.join(', '); b.classList.add('chez-m'); } else b.querySelector('em').remove(); b.dataset.rester = `${nom} apprend maintenant : ${m.nom.toLowerCase()}.`; return b; }));
+    const s = faire('<section><h2>Que va-t-il apprendre ?</h2></section>'); s.append(g); p.append(s, note('En vert, quelqu’un chez toi le sait : il l’apprendra mieux.'), note('On peut changer plus tard, mais tout est à reprendre.'));
+  } else if (/héritier/.test(titre)) {
+    const l = [...e.querySelectorAll('section .ligne-r')].map((x) => { const oui = x.classList.contains('choisi-r'), y = ligneG(x.querySelector('img') || faire(trace(TRACES.toi)), propre(x.querySelector('b')), majuscule(propre(x.querySelector('.doux'))), null, []); if (oui) y.append(faire('<span class="etat-r bien">Choisi</span>')); else { const b = x.querySelector('button'); if (b) { b.className = 'regler-m discret'; y.append(b); } } return y; });
+    p.append(sectionM('Qui te suivra ?', l), note('Il garde tes terres, ton rang, ton nom, et les deux tiers de ton estime.')); const b = e.querySelector('.principal'), raison = propre([...e.querySelectorAll('.note-r')].at(-1)); if (b.disabled) p.append(note(raison)); b.textContent = 'Passer la main'; b.classList.add('grand-m'); p.append(b);
+  } else {
+    const f = e.querySelector('.fanion-r'), etat = { a: '#a8322a', b: '#dfae3e', dessin: 'moities' }, haut = faire('<div class="fanion-m"><p class="doux">Sur ton fanion, à tes portes et sur l’habit de tes gens.</p></div>'), peindre = () => { f.querySelector('g').innerHTML = `<path d="M0 0H80V100H0z" fill="${etat.a}"/><g fill="${etat.b}">${FANIONS_M[etat.dessin]}</g>`; }; haut.prepend(f);
+    const seg = e.querySelector('.choix-r'), pots = [...e.querySelectorAll('.pots-r')], seconde = sectionM('Seconde couleur', []); seconde.lastChild.replaceWith(pots[1]); const premiere = sectionM('Première couleur', []); premiere.lastChild.replaceWith(pots[0]); const h = sectionM('', [haut, seg]); h.firstChild.remove();
+    const choix = (l, faireLe) => { for (const b of l) b.addEventListener('click', (ev) => { ev.stopPropagation(); for (const x of l) x.setAttribute('aria-pressed', String(x === b)); faireLe(b); seconde.hidden = etat.dessin === 'uni'; peindre(); }); };
+    choix([...seg.children], (b) => { etat.dessin = b.dataset.cle.slice(7); }); choix([...pots[0].children], (b) => { etat.a = b.firstChild.style.background; }); choix([...pots[1].children], (b) => { etat.b = b.firstChild.style.background; });
+    const b = e.querySelector('.principal'); b.classList.add('grand-m'); b.dataset.rester = 'Ce sont tes couleurs.'; p.append(h, premiere, seconde, b);
+  }
+  c.replaceChildren(p); return true;
+};
+/** Dans l'autre version, la page d'une personne est à part : ici, c'est sa fiche, ouverte dans la page. */
+const versFamille = (jeu, o, dessiner) => {
+  const c = jeu.querySelector('.contenu'), champ = c?.querySelector('.ecran-r [data-cle^="nom/"]'), id = champ?.dataset.cle.slice(4);
+  if (id) remettreListe(c, listeDe('Royaume · Ma famille', D.ecrans[o.k].av ? D.avance.cles['ecran/Ma famille'] : D.cles['ecran/Ma famille'])); else if (interieurFamille(jeu, o)) return;
+  dessiner(); if (!id) return; const b = c.querySelector(`[data-pli="q-${id.replace(/\W/g, '')}"]`); if (b) { deplierPli(b, true); requestAnimationFrame(() => { c.scrollTop += b.getBoundingClientRect().top - c.getBoundingClientRect().top - 8; }); }
+};
+window.VARIANTES['Royaume · Ma famille'] = {
+  /** Comme Ouvriers et Familles : une ligne par personne, sa fiche dessous. */
+  B(jeu, o) { versFamille(jeu, o, () => {
+    const A = lireMaFamilleM(jeu, o); if (!A) return; const p = pageP(), s = sectionM(A.titre || 'Ma famille', []); s.lastChild.classList.add('plis-m');
+    for (const q of A.tous) { const b = faire(`<button type="button" class="pli-m qui-m${q.attend ? ' mal' : ''}" data-pli="q-${idP(q)}" data-seul aria-expanded="false"><span class="texte-m"><b></b><em></em></span></button>`), z = faire(`<div class="dedans-m" id="pli-q-${idP(q)}" hidden></div>`); b.prepend(q.img); b.querySelector('b').textContent = `${q.nom}, ${q.age}`; b.querySelector('em').textContent = q.dit; lier(b, q.l, q.l2 || ''); z.append(ficheP(q, A)); s.lastChild.append(b, z); }
+    p.append(...questionsP(A), s, maisonP(A)); A.c.replaceChildren(p);
+  }); },
+  /** L'arbre seul : toucher un portrait ouvre sa fiche dessous. */
+  C(jeu, o) { versFamille(jeu, o, () => {
+    const A = lireMaFamilleM(jeu, o); if (!A) return; const p = pageP(), s = faire('<section><h2></h2><div class="cadre-r arbre-m"></div></section>'), dessous = []; s.firstChild.textContent = A.titre || 'Ma famille';
+    A.rangs.forEach((r, i) => { const x = faire(`<div class="gen-m${i ? ' enfants-m' : ''}"></div>`); for (const q of r) { const b = faire(`<button type="button" class="${q.attend ? 'mal' : ''}" data-pli="q-${idP(q)}" data-seul aria-expanded="false"><b></b><em></em></button>`); b.prepend(q.img); b.querySelector('b').textContent = q.nom; b.querySelector('em').textContent = q.age.replace('moins d’un an', 'bébé'); if (q.attend) b.append(faire('<i class="point-m"></i>')); lier(b, q.l, q.l2 || ''); x.append(b); const z = faire(`<div class="dedans-m cadre-r" id="pli-q-${idP(q)}" hidden></div>`), t = faire('<p class="nom-m"><b></b></p>'); t.firstChild.textContent = q.nom; z.append(t, ficheP(q, A)); dessous.push(z); } s.lastChild.append(x); });
+    s.append(...dessous); p.append(...questionsP(A), s, maisonP(A)); A.c.replaceChildren(p);
+  }); },
+  /** Des portraits en cases, comme les outils et le gibier. */
+  D(jeu, o) { versFamille(jeu, o, () => {
+    const A = lireMaFamilleM(jeu, o); if (!A) return; const p = pageP(), s = faire('<section><h2></h2><div class="grille-m"></div></section>'); s.firstChild.textContent = A.titre || 'Ma famille';
+    for (const q of A.tous) { const b = faire(`<button type="button" class="res-m visage-m${q.attend ? ' mal' : ''}" data-pli="q-${idP(q)}" data-seul aria-expanded="false"><b></b><em></em></button>`), z = faire(`<div class="dedans-m cadre-r" id="pli-q-${idP(q)}" hidden></div>`); b.prepend(q.img); b.querySelector('b').textContent = q.nom; b.querySelector('em').textContent = q.age; if (q.attend) b.append(faire('<i class="point-m"></i>')); lier(b, q.l, q.l2 || ''); z.append(ficheP(q, A)); s.lastChild.append(b, z); }
+    p.append(...questionsP(A), s, maisonP(A)); A.c.replaceChildren(p);
+  }); },
 };

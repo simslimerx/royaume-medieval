@@ -4,7 +4,7 @@ Tenu à jour à chaque décision, menu par menu : ce qui change par rapport au j
 
 La maquette : `maquettes/menus.html` (un seul fichier, à ouvrir dans un navigateur). Sa version « A » est toujours le jeu tel qu'il était le 30 décembre, relevé écran par écran.
 
-**Ne rien appliquer au jeu pour l'instant.** Le créateur l'a demandé le 30 décembre : certaines sections sont finies, mais pas toutes. Tout sera remis ensemble, quand il le dira.
+**À appliquer.** Le 30 décembre, le créateur a autorisé tout ce qui est sous « Le standard » et « Menus arrêtés ». Il approuve ensuite page par page : chaque nouvelle page approuvée s'ajoute à « Menus arrêtés ». Ce qui est « En discussion » n'est pas à appliquer.
 
 ## Le standard de toutes les pages de Royaume (30 décembre)
 
@@ -21,9 +21,7 @@ Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celle
 
 ### Royaume, Biens, page « Chasse » (30 décembre)
 
-Version « cases ». Compacte comme « Aujourd'hui ». Présentation finale pour le créateur ; à appliquer seulement quand il dira que tout est fini.
-
-La maquette la montre avec le nom « Chasse » en haut et la bulle des boutons du bas : ces deux-là ne sont pas encore autorisés. En attendant, garder les onglets de Biens tels qu'ils sont ; seul le contenu de la page change.
+Version « cases ». Compacte comme « Aujourd'hui ».
 
 1. **La rangée d'armes**, tout en haut, sans titre : une case par équipement (Fronde, Filet, Arc, Pointes, Arc long, Épieu, Cor), son dessin et son nom court. Celles que l'on n'a pas sont en gris. En toucher une ouvre sa ligne juste dessous, une seule à la fois : « Prêt » et la jauge, ou ce qu'il manque (« Il faut un forgeron ») et **Faire**.
 2. **« Gibier »** : une petite case par animal, son image, son nom, et dessous sa distance (« à 40 m »), « aucun en vue », ou « dès l’automne » hors saison (la saison où on le chasse). Toucher la case fait ce que fait « Voir » aujourd'hui.
@@ -37,9 +35,7 @@ La maquette la montre avec le nom « Chasse » en haut et la bulle des boutons d
 
 ### Royaume, Biens, page « Maisons » (30 décembre)
 
-Version « lignes » (D), avec la section « À faire » de la version B. Compacte comme « Aujourd'hui ». Présentation finale pour le créateur ; à appliquer seulement quand il dira que tout est fini.
-
-Comme pour « Chasse », la maquette la montre avec son nom en haut et la bulle des boutons du bas, pas encore autorisés : garder les onglets de Biens tels qu'ils sont, seul le contenu de la page change.
+Version « lignes » (D), avec la section « À faire » de la version B. Compacte comme « Aujourd'hui ».
 
  Les deux cases du haut (habitants, lits prêts) disparaissent.
 
@@ -60,8 +56,6 @@ Comme pour « Chasse », la maquette la montre avec son nom en haut et la bulle 
    - Aucune zone ni lieu : section « Lieux communs », « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
 
 La maquette montre un village d'exemple, avec les phrases du jeu.
-
-## Choisis, en attente de l'autorisation finale (ne pas appliquer avant)
 
 ### Royaume, onglet « Aujourd’hui » (30 décembre)
 
@@ -196,9 +190,23 @@ Version « par besoin » (C). Suit le standard.
    - **Toucher une case** ouvre son détail dessous, un seul à la fois : ce qu'il fait, de combien, « Chez toi : » avec les noms et leur maîtrise (la maquette ne montre que les noms), « Salaire habituel : 13 pièces par jour ».
 4. **« Plus tard »** (leur nombre), dernière rangée, repliée : en gris, avec ce qu'ils attendent (« Curé » / « Attend l’église »).
 
+### Royaume, Gens, page « Familles » (30 décembre)
+
+Version « lignes » (B), comme « Ouvriers ». Suit le standard. Les phrases du haut (familles à ton niveau, maison vide) disparaissent : elles sont dans le titre et dans « Maisons vides ».
+
+1. **« À faire »**, fermée : une ligne par famille qui a un souci, avec son portrait. « Les Caron sont malheureux » / « Leur toit fuit » / **Aider** ; « Il leur manque 3 jours de pain » / **Donner** ; sinon la cause la plus lourde / **Voir**.
+2. **« Veut venir »** (« Veulent venir » à plusieurs), seulement s'il y a une demande : « Les Morel, menuisier » / « Modeste, 5 âmes, encore 3 jours » / **Placer** (le « Choisir où » de leur petite carte : on passe sur la carte) ; dessous **Refuser** et **Voir**.
+3. **« Sur tes terres : 3 sur 8 »** (familles installées, puis ce que ton niveau permet) : une ligne par famille, portrait, « Les Noël, paysan » / « Contents, pauvre, 4 âmes », ou en rouge son souci, et un chevron. Aucune : « Personne encore » / « Une famille bâtit sa maison elle-même ».
+   - **La toucher ouvre sa fiche dessous**, une seule à la fois. Tout vient de `lireFamilles`, comme leur petite carte : « Bonheur : contents » avec la cause à droite et la jauge ; Bourse, Vivres (en rouge sous 8 jours), Terre, Loyer par an (ou ce qu'ils te doivent encore), Famille (les prénoms) ; pendant qu'ils bâtissent, l'avancement de leur maison. Boutons : **Aider** ou **Donner** s'il le faut, **Offrir** (gris si c'est refusé, avec la raison), **Renvoyer** (même question qu'aujourd'hui avant de le faire ; absent si la terre est à eux), **Voir**.
+4. **« Le reste »**, deux rangées fermées :
+   - **Maisons vides** (leur nombre), absente s'il n'y en a pas : « Maison des Petit » / « 140 pièces, encore 6 jours » / **Racheter** et **Voir** ; « Une maison à toi, vide » / « Une famille pourrait y vivre ».
+   - **Faire venir une famille** (à droite « une dans 8 jours » quand le jeu le sait et que c'est sous 100 jours) : « Une annonce au babillard. Tu paies les frais de route. », puis une case par métier avec son prix ; toucher la case cloue l'annonce. Pas de babillard : « Pas encore possible » et la raison du jeu. Une annonce déjà clouée : on dit quel métier est cherché.
+
+La maquette montre un exemple, avec les phrases du jeu.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Gens, « Familles »** : trois présentations montrées, sur un exemple.
+- **Royaume, Gens, « Ma famille »** et ses pages intérieures : trois présentations montrées.
 
 ## Demandé d'avance
 

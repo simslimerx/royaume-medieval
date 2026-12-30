@@ -29,77 +29,7 @@
         "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
         "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir."
       ]
-    }
-  ],
-  "aconfirmer": [],
-  "deja": [
-    "Sur ordinateur, tout se voit sans bouton « Plus ». Sur téléphone, le bouton « Plus » reste.",
-    "Sur téléphone, aucune barre de défilement : la page glisse au doigt."
-  ],
-  "variantes": {
-    "Royaume · Aujourd’hui": {
-      "A": "Avant",
-      "B": "Choisi"
     },
-    "Royaume · Réserves": {
-      "A": "Avant",
-      "B": "Choisi"
-    },
-    "Royaume · Biens": {
-      "A": "Avant",
-      "F": "Choisi"
-    },
-    "Royaume · Outils": {
-      "A": "Avant",
-      "B": "Choisi"
-    },
-    "Royaume · Bêtes": {
-      "A": "Avant",
-      "D": "Choisi"
-    },
-    "Royaume · Chasse": {
-      "A": "Avant",
-      "C": "Choisi",
-      "G": "Une fois Écuyer"
-    },
-    "Royaume · Maisons": {
-      "A": "Avant",
-      "D": "Choisi"
-    },
-    "Royaume · Ouvriers": {
-      "A": "Avant",
-      "C": "Choisi"
-    },
-    "Royaume · Métiers": {
-      "A": "Avant",
-      "C": "Choisi"
-    },
-    "Royaume · Familles": {
-      "A": "Avant",
-      "B": "B · lignes",
-      "C": "C · cases",
-      "D": "D · tout visible"
-    }
-  },
-  "ouverture": {
-    "ou": "familles_variees",
-    "menu": "Royaume · Familles",
-    "droite": "B"
-  },
-  "choisi": {
-    "Royaume · Aujourd’hui": "B",
-    "Royaume · Chasse": "C",
-    "Royaume · Maisons": "D",
-    "Royaume · Réserves": "B",
-    "Royaume · Biens": "F",
-    "Royaume · Outils": "B",
-    "Royaume · Bêtes": "D"
-  },
-  "prefere": {
-    "Royaume · Ouvriers": "C",
-    "Royaume · Métiers": "C"
-  },
-  "attente": [
     {
       "menu": "Royaume, les boutons du bas",
       "lignes": [
@@ -159,6 +89,89 @@
         "Toucher un métier dit ce qu’il fait, qui le sait et son salaire habituel.",
         "« Plus tard », en bas : ceux qui n’existent pas encore, en gris."
       ]
+    },
+    {
+      "menu": "Royaume, Gens, Familles",
+      "lignes": [
+        "La version B, comme Ouvriers : une ligne par famille ; la toucher ouvre sa fiche dessous, une seule à la fois.",
+        "« À faire » en haut, fermée : une famille malheureuse, avec le bouton qui aide.",
+        "« Veut venir » : Placer ou Refuser, sans quitter la page.",
+        "La fiche : bonheur et sa cause, bourse, vivres, terre, loyer, qui ils sont, puis Aider, Offrir, Renvoyer, Voir.",
+        "« Le reste », replié : Maisons vides, et Faire venir une famille, avec le prix sous chaque métier."
+      ]
     }
-  ]
+  ],
+  "aconfirmer": [],
+  "deja": [
+    "Sur ordinateur, tout se voit sans bouton « Plus ». Sur téléphone, le bouton « Plus » reste.",
+    "Sur téléphone, aucune barre de défilement : la page glisse au doigt."
+  ],
+  "variantes": {
+    "Royaume · Aujourd’hui": {
+      "A": "Avant",
+      "B": "Choisi"
+    },
+    "Royaume · Réserves": {
+      "A": "Avant",
+      "B": "Choisi"
+    },
+    "Royaume · Biens": {
+      "A": "Avant",
+      "F": "Choisi"
+    },
+    "Royaume · Outils": {
+      "A": "Avant",
+      "B": "Choisi"
+    },
+    "Royaume · Bêtes": {
+      "A": "Avant",
+      "D": "Choisi"
+    },
+    "Royaume · Chasse": {
+      "A": "Avant",
+      "C": "Choisi",
+      "G": "Une fois Écuyer"
+    },
+    "Royaume · Maisons": {
+      "A": "Avant",
+      "D": "Choisi"
+    },
+    "Royaume · Ouvriers": {
+      "A": "Avant",
+      "C": "Choisi"
+    },
+    "Royaume · Métiers": {
+      "A": "Avant",
+      "C": "Choisi"
+    },
+    "Royaume · Familles": {
+      "A": "Avant",
+      "B": "Choisi"
+    },
+    "Royaume · Ma famille": {
+      "A": "Avant",
+      "B": "B · lignes",
+      "C": "C · arbre",
+      "D": "D · cases"
+    }
+  },
+  "ouverture": {
+    "ou": "av_mienne",
+    "menu": "Royaume · Ma famille",
+    "droite": "C"
+  },
+  "choisi": {
+    "Royaume · Aujourd’hui": "B",
+    "Royaume · Chasse": "C",
+    "Royaume · Maisons": "D",
+    "Royaume · Réserves": "B",
+    "Royaume · Biens": "F",
+    "Royaume · Outils": "B",
+    "Royaume · Bêtes": "D",
+    "Royaume · Ouvriers": "C",
+    "Royaume · Métiers": "C",
+    "Royaume · Familles": "B"
+  },
+  "prefere": {},
+  "attente": []
 }

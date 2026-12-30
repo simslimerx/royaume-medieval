@@ -97,6 +97,10 @@ function reperer() {
     for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
     const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
   }
+  if (c && D.ecrans[ici].menu.endsWith('Ma famille')) {
+    for (const [q, n] of [['.question-r', 'question'], ['.tete-r', 'tete'], ['section .ligne-r', 'maison-f']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
+    const m = $('[data-cle="nom/maison"]', c)?.closest('.nommer-r'); if (m) m.dataset.l = 'nom-maison'; const q = $$('section', c).find((s) => net(s).startsWith('Qui te plaît')); if (q) q.dataset.l = 'plait'; return;
+  }
   if (c && D.ecrans[ici].menu.endsWith('Familles')) { const s = $('[data-cle="annonce-famille"]', c)?.closest('.actions-r'); if (s) s.dataset.l = 'annonce'; return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'famille-' + i; }); }
   if (c && D.ecrans[ici].menu.endsWith('Métiers')) return $$('.metiers-r .ligne-r', c).forEach((e, i) => { e.dataset.l = 'metier-' + i; });
   if (c && /(Outils|Bêtes|Chasse|Maisons)$/.test(D.ecrans[ici].menu)) return $$('.resume-r > div', c).forEach((e, i) => { e.dataset.l = 'habite-' + i; }), $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-', M: 'maison-' }[D.ecrans[ici].menu.slice(10, 11)] + i; });
@@ -143,7 +147,15 @@ function choisir(e) {
 }
 const suivi = (k, dit) => { if (duo) parent.postMessage({ quoi: 'geste', k, dit }, '*'); };
 /** La liste des ouvriers d'où l'on vient : une page intérieure y ramène, plutôt qu'à un autre exemple. */
-const listeGens = () => [...pile].reverse().find((k) => D.ecrans[k]?.menu === 'Royaume · Ouvriers' && !D.ecrans[k].html.includes('ecran-r')) || 'gens_varies';
+const listeDe = (menu, defaut) => [...pile].reverse().find((k) => D.ecrans[k]?.menu === menu && !D.ecrans[k].html.includes('ecran-r')) || defaut;
+const listeGens = () => listeDe('Royaume · Ouvriers', 'gens_varies');
+/** Remet la liste à la place d'une page intérieure, sans perdre où mènent ses boutons. */
+function remettreListe(c, k) {
+  const x = document.createElement('div'); x.innerHTML = deplier(D.ecrans[k].html);
+  [...x.querySelectorAll('button,summary,input')].forEach((b, i) => { b.dataset.renvoi = `${k}:${i}`; });
+  for (const i of x.querySelectorAll('img[data-m]')) if (D.images[i.dataset.m]) i.src = D.images[i.dataset.m];
+  c.replaceChildren(...x.querySelector('.contenu').childNodes); reperer();
+}
 function aller(k, dit, muet) { if (k && k !== ici) { pile.push(ici); if (pile.length > 60) pile.shift(); } montrer(k || ici, dit); if (!muet) suivi(ici, dit); }
 function reculer() { const k = pile.pop(); montrer(k || D.depart.accueil); suivi(ici); }
 
@@ -166,6 +178,8 @@ jeu.addEventListener('click', (ev) => {
     if (rub) return window.BULLE(jeu, { D, k: ici }, rub);
   }
   if (b?.dataset.cle === 'retour-gens') return aller(listeGens());
+  if (b?.dataset.cle === 'retour-famille') return aller(listeDe('Royaume · Ma famille', D.ecrans[ici].av ? D.avance.cles['ecran/Ma famille'] : D.cles['ecran/Ma famille']));
+  if (b?.dataset.hasard) { const i = b.parentNode.querySelector('input'), l = b.dataset.hasard === 'maison' ? ['Beaupré', 'Hautbois', 'Clairval', 'Longpont'] : ['Gautier', 'Aubry', 'Mahaut', 'Robin', 'Aude']; i.value = l[(l.indexOf(i.value) + 1) % l.length]; return; }
   if (b?.dataset.fixer) { const f = b.closest('.fiche-m'), n = +f.querySelector('[data-valeur]').dataset.valeur; f.querySelector('.contrat-m dd').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; deplierPli(f.querySelector('[data-pli^="salaire-"]'), false); return dire(b.dataset.fixer); }
   // Le compteur d'un salaire, réglé sur place.
   if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
