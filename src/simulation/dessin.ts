@@ -184,7 +184,7 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
   // Assis au rouet ; les deux mains à la peau, au caillé ou au moule ; et la perche, quand on remue la cuve.
   if (t?.genre === 'ouvrager') {
     const f = m.sim.fours?.fournees.find((x) => t.cle.endsWith(`/${x.id}`));
-    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette === 'tapisserie' ? 'tisser' : f?.recette === 'clous' ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
+    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette === 'tapisserie' ? 'tisser' : f?.recette === 'clous' || f?.recette === 'anneau_argent' || f?.recette.startsWith('bijou_') ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
   }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }

@@ -17,7 +17,7 @@ describe('les six rubriques', () => {
   it('rangent chaque meuble une fois et une seule', () => {
     const ranges = RUBRIQUES.flatMap((r) => r.sortes.flatMap((s) => s.types));
     // Chapitre 6 : la refonte de Construire leur donnera leur place. D'ici là, ils se montrent d'eux-mêmes dans Décorer, sous « Autres ». Une fois rangés, vider cette liste.
-    const aPlacer = ['bibliotheque', 'pupitre_copiste'];
+    const aPlacer = ['bibliotheque', 'etabli_orfevre', 'pupitre_copiste'];
     expect([...ranges, ...aPlacer].sort()).toEqual(Object.keys(MEUBLES).sort());
     expect(RUBRIQUES).toHaveLength(6);
     expect(RUBRIQUES.flatMap((r) => sortesDe(r)).filter((s) => s.id === 'autres').flatMap((s) => [...s.types].sort())).toEqual(aPlacer);

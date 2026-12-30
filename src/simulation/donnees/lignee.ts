@@ -1,4 +1,5 @@
 import type { IdMetier } from '../../donnees/metiers';
+import type { IdBijou } from '../../donnees/recettes';
 import type { GenreTravail } from '../contrat';
 
 /** Réglages de « Ma famille » (chapitre 5, partie B). Aucune logique ici. Un an de jeu est un an de vie (décision du créateur). */
@@ -36,6 +37,8 @@ export const COUR = {
   /** Barre au départ ; pour qui vient par lettre, tu lui plais déjà un peu. */
   depart: [30, 50], lettre: [45, 60],
   promenade: 8, offrir: 4, aSonGout: 12, fete: 10,
+  /** Un bijou plaît à tous, plus que ce qu'ils aiment. */
+  bijoux: { bijoux_argent: 15, bijoux: 22, bijoux_emeraude: 26, bijoux_diamant: 30 } as Readonly<Record<IdBijou, number>>,
   /** Heures de promenade, et mètres de la boucle ; jours entre deux cadeaux. */
   duree: 1, tour: 26, entreCadeaux: 3,
   /** Jours sans se voir avant que la barre baisse d'un point par jour. */

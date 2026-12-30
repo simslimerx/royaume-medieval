@@ -121,7 +121,7 @@ export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentou
   if (voisin) { const [p, q] = [Math.min(f.numero, voisin.numero), Math.max(f.numero, voisin.numero)]; const fache = hacher(p, q, 5070) < BONHEUR.brouille; dire(`${fache ? 'Ils sont brouillés avec' : 'Ils s’entendent avec'} les ${voisin.nom}`, fache ? BONHEUR.querelle : BONHEUR.amis); }
   if (a.barbier && f.metier !== 'barbier' && Math.hypot(a.barbier.x - ici.x, a.barbier.y - ici.y) <= METIERS_VILLAGE.barbier.portee) dire('Le barbier est tout près', METIERS_VILLAGE.barbier.bonheur);
   if (c.dette && a.pas - c.dette.depuis > DETTE.vend * MINUTES_JOUR) dire('Leur dette leur pèse', -5);
-  if (c.cadeau !== undefined) dire(c.aime ? 'Ton cadeau était à leur goût' : 'Ton cadeau les a touchés', Math.round(BONHEUR.cadeau * (c.aime ? DOUBLE : 1) * Math.max(0, 1 - (a.pas - c.cadeau) / (BONHEUR.oubli * MINUTES_JOUR))));
+  if (c.cadeau !== undefined) dire(c.aime ? 'Ton cadeau était à leur goût' : 'Ton cadeau les a touchés', Math.round(BONHEUR.cadeau * (c.aime ? (c.fois ?? DOUBLE) : 1) * Math.max(0, 1 - (a.pas - c.cadeau) / (BONHEUR.oubli * MINUTES_JOUR))));
   const e = ((a.estime - 50) / 50) * BONHEUR.estime * (f.caractere === 'mefiant' ? 0.5 : 1);
   dire(e > 0 ? 'Ils t’estiment' : 'Ils ne t’estiment pas', Math.round(e));
   return l;

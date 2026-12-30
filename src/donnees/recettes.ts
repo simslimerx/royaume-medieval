@@ -124,15 +124,22 @@ const transformations = {
   livres: { materiaux: { peaux: 2, cuir: 1 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
 } satisfies Partial<Record<IdRessource, Transformation>>;
 
-/** Les trois sortes de bijoux, de la moins chère à la plus chère. */
+/** Les quatre sortes de bijoux, de la moins chère à la plus chère. Chacune est une ressource (`BIJOUX`). */
 export const SORTES_BIJOUX = {
+  argent: { nom: 'Anneau d’argent', niveau: 6, materiaux: { argent: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
   lapis_lazuli: { nom: 'Bijou au lapis-lazuli', niveau: 7, materiaux: { or: 1, lapis_lazuli: 1 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
   emeraude: { nom: 'Bijou à l’émeraude', niveau: 7, materiaux: { or: 1, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
   diamant: { nom: 'Bijou au diamant', niveau: 8, materiaux: { or: 1, diamant: 1 }, jours: 5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
 } as const satisfies Record<string, Transformation & { nom: string; niveau: number }>;
 
-/** Une recette par ressource fabriquée seule. La ressource « bijoux », sans précision, vaut la sorte la moins chère. */
-export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | 'bijoux', Transformation>> = { ...transformations, bijoux: SORTES_BIJOUX.lapis_lazuli };
+/** La ressource de chaque sorte. La première écrite, « bijoux », est celle au lapis-lazuli : ce nom reste dans les sauvegardes. */
+export const BIJOUX = { bijoux_argent: SORTES_BIJOUX.argent, bijoux: SORTES_BIJOUX.lapis_lazuli, bijoux_emeraude: SORTES_BIJOUX.emeraude, bijoux_diamant: SORTES_BIJOUX.diamant } as const satisfies Partial<Record<IdRessource, Transformation>>;
+export type IdBijou = keyof typeof BIJOUX;
+export const IDS_BIJOUX = Object.keys(BIJOUX) as readonly IdBijou[];
+export const estBijou = (r: unknown): r is IdBijou => typeof r === 'string' && Object.hasOwn(BIJOUX, r);
+
+/** Une recette par ressource fabriquée seule. */
+export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | IdBijou, Transformation>> = { ...transformations, ...BIJOUX };
 
 // ---------------------------------------------------------------- Serres
 
@@ -361,6 +368,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   ecrin_gemmes: { materiaux: { planches: 2, bois_precieux: 2, tissu: 1, argent: 1, or: 2 }, jours: 7.5, metier: 'ebeniste' },
   pupitre_copiste: { materiaux: { planches: 16, clous: 3, cuivre: 1, cire: 2 }, jours: 7, metier: 'menuisier' },
   bibliotheque: { materiaux: { planches: 30, clous: 6, cuivre: 1, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
+  etabli_orfevre: { materiaux: { planches: 18, clous: 4, cuir: 1, cuivre: 2, fer: 2 }, jours: 8, metier: 'menuisier' },
   rouet: { materiaux: { planches: 6, clous: 1 }, jours: 2, metier: 'menuisier' },
   egouttoir: { materiaux: { planches: 5, osier: 1 }, jours: 1, metier: 'menuisier' },
   moule_chandelles: { materiaux: { planches: 2, fer: 1 }, jours: 0.5, metier: 'menuisier' },

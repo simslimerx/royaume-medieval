@@ -83,7 +83,7 @@ export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   marbrier: 'fait cheminées, tables et bassins de marbre',
   brodeur: 'brode les fauteuils, les voiles et le beau linge',
   doreur: 'couvre d’or les plus beaux meubles',
-  orfevre: 'dégrossit les pierres brutes, et travaille l’argent et l’or',
+  orfevre: 'fait les bijoux, dégrossit les pierres brutes, et travaille l’argent et l’or',
 };
 
 /**

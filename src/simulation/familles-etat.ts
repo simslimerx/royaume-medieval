@@ -10,6 +10,7 @@ import { type PlanMaison, SANS_SOL } from '../modele/plan';
 import { versMurs } from '../modele/pont';
 import type { Vec } from '../rendu/contrat';
 import { CARACTERES, COULEURS, type Caractere, type Couleur, GOUTS, type Gout } from './donnees/familles';
+import { FOIS_BIJOU } from './donnees/village';
 
 /**
  * Ce que l'état retient des familles, et sa relecture (chapitre 5, partie A). Une famille est un COMPTE, pas quatre marcheurs : ses membres ne sont pas
@@ -129,6 +130,8 @@ export interface CompteFamille {
   readonly cadeau?: number;
   /** Il était à leur goût : il compte double. */
   readonly aime?: true;
+  /** Un bijou : il compte tant de fois. Absent : deux. */
+  readonly fois?: number;
   /** « Il nous manque huit jours de pain. » : pas de la demande, et si elle attend encore une réponse. */
   readonly demande?: { readonly pas: number; readonly ouverte: boolean };
   /** Ils ont annoncé leur départ. */
@@ -427,7 +430,7 @@ function compteLu(v: unknown): CompteFamille | null {
     ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
     ...(Array.isArray(v['achats']) && { achats: liste(v['achats']).flatMap((x): AchatMaison[] => (fini(x['pas']) && texte(x['quoi']) && fini(x['prix']) ? [{ pas: x['pas'], quoi: x['quoi'] as string, prix: x['prix'], ...(x['fete'] === true && { fete: true }) }] : [])) }),
     ...(fini(v['emprunte']) && { emprunte: v['emprunte'] }), ...((t) => (estObjet(t) && fini(t['capital']) && t['capital'] >= 0 && fini(t['maj']) ? { dette: { a: t['a'] === 'toi' ? ('toi' as const) : ('marchand' as const), capital: t['capital'], prete: fini(t['prete']) ? t['prete'] : t['capital'], courus: fini(t['courus']) ? Math.max(0, t['courus']) : 0, maj: t['maj'], depuis: fini(t['depuis']) ? t['depuis'] : t['maj'], ...(t['vendu'] === true && { vendu: true }) } } : {}))(v['dette']),
-    ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
+    ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const, ...(fini(v['fois']) && v['fois'] > 0 && { fois: Math.min(Math.max(...Object.values(FOIS_BIJOU)), v['fois']) }) }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
     ...(fini(v['libre']) && { libre: v['libre'] }), an: nombres(v['an'], ANNEE_VIDE), ...(estObjet(v['avant']) && { avant: nombres(v['avant'], ANNEE_VIDE) }),
   };
 }

@@ -1,4 +1,5 @@
 import { MEUBLES } from '../donnees/meubles';
+import { IDS_BIJOUX } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
@@ -6,7 +7,7 @@ import type { Vec } from '../rendu/contrat';
 import { estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, LIVRES, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
@@ -232,8 +233,10 @@ export function rangeChezSoi(m: Pick<Monde, 'etat' | 'sim'>, r: IdRessource): nu
 export const livresChezSoi = (m: Pick<Monde, 'etat' | 'sim'>): number => Math.floor(rangeChezSoi(m, 'livres') + 1e-6);
 /** Estime gagnée par jour grâce aux livres. */
 export const estimeDesLivres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(LIVRES.max, livresChezSoi(m) * LIVRES.parLivre) : 0);
-/** Tout ce qu'une belle maison donne d'estime par jour : ses meubles, ses livres. */
-export const estimeDeLaMaison = (m: Pick<Monde, 'etat' | 'sim'>): number => estimeDesMeubles(m) + estimeDesLivres(m);
+/** Estime gagnée par jour grâce aux bijoux, engagés ou non. */
+export const estimeDesBijoux = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BIJOUX_CHEZ_SOI.max, IDS_BIJOUX.reduce((n, r) => n + Math.floor(rangeChezSoi(m, r) + 1e-6) * BIJOUX_CHEZ_SOI.par[r], 0)) : 0);
+/** Tout ce qu'une belle maison donne d'estime par jour : ses meubles, ses livres, ses bijoux. */
+export const estimeDeLaMaison = (m: Pick<Monde, 'etat' | 'sim'>): number => estimeDesMeubles(m) + estimeDesLivres(m) + estimeDesBijoux(m);
 
 // ───────────── Le dehors ─────────────
 

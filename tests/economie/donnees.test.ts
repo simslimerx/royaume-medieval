@@ -6,7 +6,7 @@ import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
   COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
-  RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
+  IDS_BIJOUX, RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
 import { recetteExterieur, recetteMeuble } from '../../src/economie';
@@ -38,7 +38,7 @@ const recettes: [string, Recette][] = [
 
 describe('les ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(79);
+    expect(ressources).toHaveLength(82);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
       'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'gres', 'calcaire', 'teinture', 'plumes', 'oeufs', 'sel',
@@ -50,8 +50,8 @@ describe('les ressources', () => {
     expect(groupe('importee')).toEqual(['bois_precieux']);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux', 'bronze', 'acier']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
-    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 47, importee: 1, construction: 10, nourriture: 9, bien: 12 });
+    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux_argent', 'bijoux', 'bijoux_emeraude', 'bijoux_diamant', 'suif', 'cire']);
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 47, importee: 1, construction: 10, nourriture: 9, bien: 15 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -82,19 +82,19 @@ describe('les ressources', () => {
 
   it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
-    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil', 'lin'];
+    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', ...IDS_BIJOUX, 'fil', 'lin'];
     // Les minerais, les pierres brutes et le charbon de bois vont aux fours, dont les recettes ont leur table à part.
     const auFour = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)).concat(Object.values(PIERRES).map((p) => p.brute), 'charbon_bois'));
     // Le fil se vend ; le lin à filer se tisse au métier, dont la recette a sa table à part (chapitre 5, partie A).
     expect(ressources.filter((r) => !utiles.has(r.id) && !auFour.has(r.id) && !finales.includes(r.id)).map((r) => r.id)).toEqual([]);
     // Plus aucune n'attend : toutes se trouvent ou se font.
     expect(ressources.filter((r) => r.attend).map((r) => r.id)).toEqual([]);
-    expect(Object.keys(SORTES_BIJOUX)).toEqual(['lapis_lazuli', 'emeraude', 'diamant']);
+    expect(Object.keys(SORTES_BIJOUX)).toEqual(['argent', 'lapis_lazuli', 'emeraude', 'diamant']);
   });
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(79);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(82);
   });
 });
 
@@ -169,7 +169,7 @@ describe('les recettes', () => {
     contient('livres', 'cuir');
     contient('legumes_serre', 'verre');
     contient('bijoux', 'or');
-    for (const [pierre, r] of Object.entries(SORTES_BIJOUX)) expect(Object.keys(r.materiaux)).toEqual(['or', pierre]);
+    for (const [pierre, r] of Object.entries(SORTES_BIJOUX)) expect(Object.keys(r.materiaux)).toEqual(pierre === 'argent' ? ['argent'] : ['or', pierre]);
   });
 
   it('existent pour chaque fiche de meuble et d’extérieur', () => {

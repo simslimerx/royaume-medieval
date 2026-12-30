@@ -80,7 +80,7 @@ try {
 
   // ------------------------------------------------------------ Chaînes
   ecrire('## Qui fabrique quoi', 'Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.');
-  tableau(['On obtient', 'Avec', 'Lieu'], Object.entries(R.TRANSFORMATIONS).filter(([id]) => id !== 'bijoux').map(([id, t]) => [eco.quantiteEnClair(id, t.produit), recetteEnClair(t), t.atelier]));
+  tableau(['On obtient', 'Avec', 'Lieu'], Object.entries(R.TRANSFORMATIONS).filter(([id]) => !id.startsWith('bijoux')).map(([id, t]) => [eco.quantiteEnClair(id, t.produit), recetteEnClair(t), t.atelier]));
 
   const pourCent = (part) => `${nombre(part * 100, 0)} %`;
   ecrire('### Ce qui s’obtient ensemble', 'Certains travaux donnent plusieurs produits à la fois : chacun porte une part fixe de la dépense commune, et les parts font toujours 100 %.');
@@ -89,7 +89,7 @@ try {
     tableau(['On obtient', 'Part:', 'Valeur d’une unité:'], Object.entries(c.produits).map(([id, p]) => [eco.quantiteEnClair(id, p.quantite), pourCent(p.part), pieces(coutRessource(id))]));
   }
 
-  ecrire('### Les trois sortes de bijoux', 'Quand le jeu parle d’un bijou sans préciser, il compte le moins cher.');
+  ecrire('### Les quatre sortes de bijoux', 'Chacune est une chose à part, que l’on range, que l’on offre et que l’on vend.');
   tableau(['Bijou', 'Niv.:', 'Recette', 'Coût:'], bijoux.map((b) => [b.nom, b.niveau, recetteEnClair(b), pieces(b.cout)]));
 
   ecrire('### Les serres', 'Deux serres à poser d’un bloc, une petite et une grande. Il en faut au moins une pour cultiver des légumes de serre, toute l’année.');

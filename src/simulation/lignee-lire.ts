@@ -6,6 +6,7 @@ import type { Vec } from '../rendu/contrat';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import { annees, naissance, sexeDe } from './ages';
 import type { Alerte } from './alertes';
+import { direDot } from './bijoux';
 import type { Personne } from './contrat';
 import { apparence, paliers } from './dessin';
 import { ancienDeLaPierre, heritierDe, pretendants, refusPasser } from './succession';
@@ -280,7 +281,7 @@ function dire(l: Ligne, mene: string | null, sexe: Sexe): string {
     case 'fete': return 'Une fête est donnée.';
     case 'passage': return `${nom}${l.n ? ', venu d’ailleurs,' : ''} prend la suite ${de(l.mot ?? 'l’ancien')}.`;
     case 'fin': return `${nom} s’éteint paisiblement, à ${ans(l.n ?? 0)}.`;
-    case 'dot': return `${nom} part se marier, avec ${l.n ?? 0} pièces.`;
+    case 'dot': return `${nom} part se marier, ${direDot(l.n ?? 0, l.bijou)}.`;
     case 'couleurs': return `La maison prend ses couleurs : ${l.mot ?? 'les siennes'}.`;
     case 'terre': return `${nom} s’établit sur sa terre.`;
   }

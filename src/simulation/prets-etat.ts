@@ -1,9 +1,12 @@
 import { JOURS_ANNEE } from '../carte/contrat';
+import { type IdBijou, estBijou } from '../donnees/recettes';
 import { PRET, PRETEURS, type IdPreteur } from './donnees/prets';
 
 /** Ce que l'état retient des prêts, et sa relecture. Rien du modèle ici : `avoir.ts` et `sauvegarde.ts` lisent ce fichier. */
 export interface Rect { readonly x: number; readonly y: number; readonly l: number; readonly h: number }
-export type Gage = { readonly genre: 'meuble' | 'bete' | 'maison'; readonly id: string } | { readonly genre: 'terre'; readonly rect: Rect };
+export type Gage = { readonly genre: 'meuble' | 'bete' | 'maison' | 'bijou'; readonly id: string } | { readonly genre: 'terre'; readonly rect: Rect };
+/** Un gage par bijou : `bijoux_diamant/2` est le deuxième de sa sorte. Le numéro ne désigne aucun bijou en particulier. */
+export const sorteDuGage = (id: string): IdBijou | null => { const [r, n, trop] = id.split('/'); return estBijou(r) && trop === undefined && /^[1-9]\d{0,3}$/.test(n ?? '') ? r : null; };
 export interface Pret {
   readonly id: string;
   readonly preteur: IdPreteur;
@@ -43,6 +46,7 @@ const liste = (v: unknown): Brut[] => (Array.isArray(v) ? v.filter(estObjet) : [
 const gagesLus = (v: unknown): Gage[] => liste(v).flatMap((g): Gage[] => {
   const r = g['rect'];
   if (g['genre'] === 'terre') return estObjet(r) && ['x', 'y', 'l', 'h'].every((k) => Number.isSafeInteger(r[k])) && (r['l'] as number) > 0 && (r['h'] as number) > 0 && (r['l'] as number) * (r['h'] as number) <= 4000 ? [{ genre: 'terre', rect: { x: r['x'] as number, y: r['y'] as number, l: r['l'] as number, h: r['h'] as number } }] : [];
+  if (g['genre'] === 'bijou') return typeof g['id'] === 'string' && sorteDuGage(g['id']) ? [{ genre: 'bijou', id: g['id'] }] : [];
   return (g['genre'] === 'meuble' || g['genre'] === 'bete' || g['genre'] === 'maison') && typeof g['id'] === 'string' && g['id'] ? [{ genre: g['genre'], id: g['id'] }] : [];
 });
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */

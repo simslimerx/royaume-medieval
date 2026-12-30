@@ -324,7 +324,7 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),
-  orfevre: (m) => m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
+  orfevre: (m) => four(m, 'etabli_orfevre') || m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
   // Avec un vrai village autour de soi.
   barbier: (m) => voisins(m) >= METIERS_VILLAGE.barbier.familles,
   boutiquier: (m) => voisins(m) >= METIERS_VILLAGE.boutiquier.familles,

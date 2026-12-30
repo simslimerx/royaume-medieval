@@ -287,28 +287,79 @@ const livres: Dessin = (t) => {
   livre(-0.43, 0.02, 0.64, 0.18, '#a23328', 4);
 };
 
+/** Une pierre taillée, vue de face : table claire, facettes, pointe sombre. */
+const pierre = (t: Toile, x: number, y: number, r: number, c: string): void => forme(t, points(x - r * 0.52, y - r, x + r * 0.52, y - r, x + r, y - r * 0.2, x, y + r * 0.95, x - r, y - r * 0.2), c, { graine: 3 }, () => {
+  remplir(t.ctx, points(x - r * 0.52, y - r, x + r * 0.52, y - r, x + r * 0.38, y - r * 0.2, x - r * 0.38, y - r * 0.2), eclaircir(c, 0.5));
+  remplir(t.ctx, points(x - r, y - r * 0.2, x - r * 0.52, y - r, x - r * 0.38, y - r * 0.2), eclaircir(c, 0.75));
+  remplir(t.ctx, points(x + r * 0.38, y - r * 0.2, x + r, y - r * 0.2, x, y + r * 0.95), assombrir(c, 0.35));
+  trait(t, points(x - r, y - r * 0.2, x + r, y - r * 0.2), alpha(PALETTE.encre, 0.6));
+});
+const bague = (t: Toile, y: number, r: number, ep: number, metal: string): void => {
+  const tour = [...rond(0, y, r, r * 1.04), { x: r, y }];
+  t.ctx.lineCap = 'round';
+  trait(t, tour, PALETTE.encre, ep + t.ep);
+  trait(t, tour, metal, ep);
+  trait(t, ligne(-r * 0.93, y + r * 0.32, -r * 1.02, y - r * 0.24, -r * 0.7, y - r * 0.74), eclaircir(metal, 0.75), ep * 0.37);
+};
+
+const bijoux_argent: Dessin = (t) => {
+  // Un gros anneau tout simple, gravé d'une torsade.
+  const c = '#c9d2da';
+  bague(t, 0.02, 0.3, 0.15, c);
+  for (let i = 0; i < (t.detail ? 16 : 9); i++) {
+    const a = (i / (t.detail ? 16 : 9)) * Math.PI * 2;
+    trait(t, points(Math.cos(a) * 0.25, 0.02 + Math.sin(a) * 0.26, Math.cos(a + 0.2) * 0.35, 0.02 + Math.sin(a + 0.2) * 0.364), assombrir(c, 0.5), t.fin * 1.5);
+  }
+  etincelle(t, 0.25, -0.3, 0.13);
+};
+
 const bijoux: Dessin = (t) => {
-  // Bague à rubis sur un rang de perles.
+  // Bague au lapis-lazuli sur un rang de perles.
   const o = t.metal(PALETTE.or);
   for (let i = 0; i < 13; i++) {
     const a = 0.15 + (i / 12) * 2.84;
     const [x, y] = [Math.cos(a) * 0.38, 0.06 + Math.sin(a) * 0.32];
     forme(t, rond(x, y, 0.05), '#f7efdf', { rond: 0.4, ep: t.fin * 1.3 });
   }
-  t.ctx.lineCap = 'round';
-  const anneau = [...rond(0, 0.1, 0.215, 0.225), { x: 0.215, y: 0.1 }];
-  trait(t, anneau, PALETTE.encre, 0.075 + t.ep);
-  trait(t, anneau, o, 0.075);
-  trait(t, ligne(-0.2, 0.17, -0.22, 0.05, -0.15, -0.06), eclaircir(o, 0.75), 0.028);
-  const r = '#c4183a';
-  forme(t, points(-0.21, -0.15, 0.21, -0.15, 0.12, -0.03, -0.12, -0.03), o, { arete: 0.8 });
-  forme(t, points(-0.11, -0.42, 0.11, -0.42, 0.21, -0.27, 0, -0.07, -0.21, -0.27), r, { graine: 3 }, () => {
-    remplir(t.ctx, points(-0.11, -0.42, 0.11, -0.42, 0.08, -0.27, -0.08, -0.27), '#ff8d92');
-    remplir(t.ctx, points(-0.21, -0.27, -0.11, -0.42, -0.08, -0.27), '#ffc2c0');
-    remplir(t.ctx, points(0.08, -0.27, 0.21, -0.27, 0, -0.07), '#7d0f2c');
-    trait(t, points(-0.21, -0.27, 0.21, -0.27), alpha(PALETTE.encre, 0.6));
+  bague(t, 0.1, 0.215, 0.075, o);
+  forme(t, rond(0, -0.22, 0.225, 0.19), o, { arete: 0.8 });
+  // Le bleu profond, et ses paillettes d'or.
+  forme(t, rond(0, -0.22, 0.165, 0.135), '#2450b0', { rond: 0.5, graine: 3 }, () => {
+    for (const [x, y] of [[-0.07, -0.18], [0.05, -0.16], [0.09, -0.25], [-0.02, -0.28]] as const) remplir(t.ctx, rond(x, y, 0.014), '#f2cf63');
   });
+  remplir(t.ctx, rond(-0.06, -0.275, 0.045, 0.022), alpha('#dfeaff', 0.85));
   etincelle(t, 0.27, -0.33, 0.12);
+};
+
+const bijoux_emeraude: Dessin = (t) => {
+  // Un pendentif : la chaîne d'or, la pierre verte dans sa monture.
+  const o = t.metal(PALETTE.or);
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const k = i / 8;
+    forme(t, rond(s * (0.05 + 0.34 * Math.sin(k * 2.3)), -0.05 - 0.38 * k, 0.04), o, { rond: 0.4, ep: t.fin * 1.3 });
+  }
+  const octogone = (r: number): Vec[] => points(-r * 0.6, 0.14 - r, r * 0.6, 0.14 - r, r, 0.14 - r * 0.6, r, 0.14 + r * 0.6, r * 0.6, 0.14 + r, -r * 0.6, 0.14 + r, -r, 0.14 + r * 0.6, -r, 0.14 - r * 0.6);
+  forme(t, octogone(0.27), o, { arete: 0.8 });
+  const c = '#1f9a55';
+  forme(t, octogone(0.19), c, { graine: 3 }, () => {
+    remplir(t.ctx, octogone(0.105), eclaircir(c, 0.4));
+    remplir(t.ctx, points(-0.19, 0.03, -0.11, -0.05, -0.06, 0.04, -0.1, 0.09), eclaircir(c, 0.75));
+    remplir(t.ctx, points(0.1, 0.19, 0.19, 0.25, 0.11, 0.33, 0.06, 0.24), assombrir(c, 0.4));
+  });
+  forme(t, rond(0, 0.44, 0.045), '#f7efdf', { rond: 0.4, ep: t.fin * 1.3 });
+  etincelle(t, 0.24, -0.06, 0.12);
+};
+
+const bijoux_diamant: Dessin = (t) => {
+  // Un diadème : trois pointes d'or, trois diamants, et des perles au bord.
+  const o = t.metal(PALETTE.or);
+  const cercle = [...ligne(-0.45, 0.1, -0.24, 0.28, 0, 0.33, 0.24, 0.28, 0.45, 0.1)];
+  forme(t, [{ x: -0.45, y: 0.1 }, { x: -0.36, y: -0.2 }, { x: -0.2, y: 0.02 }, { x: 0, y: -0.42 }, { x: 0.2, y: 0.02 }, { x: 0.36, y: -0.2 }, { x: 0.45, y: 0.1 }, ...cercle.reverse()], o, { arete: 0.8, graine: 2 });
+  for (let i = 0; i < 9; i++) { const k = i / 4 - 1; forme(t, rond(k * 0.38, 0.29 - k * k * 0.16, 0.036), '#f7efdf', { rond: 0.4, ep: t.fin * 1.2 }); }
+  for (const s of [-1, 1]) pierre(t, s * 0.31, 0.0, 0.085, '#bfe6f5');
+  pierre(t, 0, -0.06, 0.18, '#bfe6f5');
+  etincelle(t, 0.13, -0.27, 0.15);
+  etincelle(t, -0.37, -0.25, 0.08);
 };
 
 const suif: Dessin = (t) => {
@@ -349,5 +400,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
+  outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux_argent, bijoux, bijoux_emeraude, bijoux_diamant, suif, cire,
 };

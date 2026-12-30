@@ -140,7 +140,9 @@ describe('les serres et les bijoux', () => {
     for (const id of SERRES) expect(MOBILIER[id].niveau, id).toBeGreaterThanOrEqual(RESSOURCES.verre.niveau);
   });
 
-  it('les trois bijoux montent du lapis-lazuli à l’émeraude, puis au diamant', () => {
+  it('les quatre bijoux montent de l’argent au lapis-lazuli, à l’émeraude, puis au diamant', () => {
+    expect(coutBijou('argent').total).toBeCloseTo(V('argent') + S('orfevre'));
+    expect(coutBijou('argent').total).toBeLessThan(100);
     expect(coutBijou('lapis_lazuli').total).toBeCloseTo(V('or') + V('lapis_lazuli') + 2 * S('orfevre'));
     expect(coutBijou('emeraude').total).toBeGreaterThan(coutBijou('lapis_lazuli').total);
     expect(coutBijou('diamant').total).toBeGreaterThan(coutBijou('emeraude').total);

@@ -437,7 +437,7 @@ function pageRessource(r: EntreeRessource): HTMLElement[] {
   const serres = entrees.filter((e) => estSerre(e) && fabrications.some((x) => x.objets?.includes(e.id)));
   const u = usagesDe(r.id);
   const rayons: [string, (() => HTMLElement)[]][] = [
-    ['Ressources', u.ressources.map((x) => () => petitLienRessource(x.r, x.nom))],
+    ['Ressources', u.ressources.map((x) => () => petitLienRessource(x.r))],
     ['Finitions', u.finitions.map((f) => () => petitLienFinition(f))],
     ['Meubles', u.meubles.map((e) => () => petitLien(e))],
     ['Murs, sols, toits, portes et fenêtres', u.construction.map((e) => () => petitLien(e))],

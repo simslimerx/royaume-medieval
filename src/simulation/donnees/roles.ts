@@ -1,3 +1,4 @@
+import type { IdBijou } from '../../donnees/recettes';
 /**
  * LE RÔLE DE CHAQUE MEUBLE (`activerRoles`) : tous ses nombres. Aucune logique ici. Décision du créateur : chaque meuble sert à quelque chose, par un
  * avantage modeste, lisible et jamais obligatoire : qui n'a rien changé chez lui n'y perd rien. Les petits avantages des beaux objets de métal et de pierre restent dans leur fiche (`effets`, `meubles.ts`).
@@ -48,6 +49,8 @@ export const BEAUTE = { niveau: 5, parSorte: 0.01, max: 0.1, visiteurs: 0.1 } as
 
 /** Les livres rangés dans un meuble de la maison : points d'estime par jour et par livre, jusqu'à `max`. */
 export const LIVRES = { parLivre: 0.01, max: 0.1 } as const;
+/** Les bijoux rangés chez soi : points d'estime par jour pour chacun, selon sa sorte, jusqu'à `max` en tout. */
+export const BIJOUX_CHEZ_SOI = { par: { bijoux_argent: 0.01, bijoux: 0.02, bijoux_emeraude: 0.03, bijoux_diamant: 0.05 }, max: 0.1 } as const satisfies { par: Record<IdBijou, number>; max: number };
 
 /** Le bois du bûcher est sec : part en moins au feu, si l'un d'eux en garde au moins `min` à moins de `rayon` m de lui. */
 export const BOIS_SEC = { type: 'bucher', part: 0.12, min: 1, rayon: 40 } as const;

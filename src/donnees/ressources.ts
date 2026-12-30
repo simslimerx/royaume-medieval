@@ -167,7 +167,10 @@ const BIENS = {
   poterie: { nom: 'Poterie', unite: 'pot', compte: ['pot en terre cuite', 'pots en terre cuite'], niveau: 2 },
   bougies: { nom: 'Bougies', unite: 'bougie', compte: ['bougie', 'bougies'], niveau: 2 },
   livres: { nom: 'Livres', unite: 'livre', compte: ['livre', 'livres'], niveau: 5 },
-  bijoux: { nom: 'Bijoux', unite: 'bijou', compte: ['bijou', 'bijoux'], niveau: 7 },
+  bijoux_argent: { nom: 'Anneaux d’argent', unite: 'anneau', compte: ['anneau d’argent', 'anneaux d’argent'], niveau: 6 },
+  bijoux: { nom: 'Bijoux au lapis-lazuli', unite: 'bijou', compte: ['bijou au lapis-lazuli', 'bijoux au lapis-lazuli'], niveau: 7 },
+  bijoux_emeraude: { nom: 'Bijoux à l’émeraude', unite: 'bijou', compte: ['bijou à l’émeraude', 'bijoux à l’émeraude'], niveau: 7 },
+  bijoux_diamant: { nom: 'Bijoux au diamant', unite: 'bijou', compte: ['bijou au diamant', 'bijoux au diamant'], niveau: 8 },
   suif: { nom: 'Suif', unite: 'pain', compte: ['pain de suif', 'pains de suif'], niveau: 2 },
   cire: { nom: 'Cire', unite: 'pain', compte: ['pain de cire', 'pains de cire'], niveau: 2 },
 } satisfies Record<string, Fabriquee>;

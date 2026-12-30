@@ -63,6 +63,6 @@ export const CACHES: ReadonlySet<string> = new Set([
   ...(FOURS_BRANCHES ? [] : ['meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'parc_minerai', 'appentis_charbon', 'ratelier_barres', 'ecrin_gemmes']),
   ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
   ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire', 'ratelier_foin']),
-  ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'four_banal', 'four_potier', 'moulin_eau', 'moulin_vent', 'banc_polisseur', 'pupitre_copiste']),
+  ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'four_banal', 'four_potier', 'moulin_eau', 'moulin_vent', 'banc_polisseur', 'pupitre_copiste', 'etabli_orfevre']),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

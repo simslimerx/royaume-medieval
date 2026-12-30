@@ -891,12 +891,21 @@ Mêmes tables que les fours, elles aussi. Sans pupitre ni établi, un pays ne ch
 | Atelier | Où | Entre | Ouvrage | Sort | Métier |
 |---|---|---|---|---|---|
 | `pupitre_copiste` (meuble) | pièce couverte | 2 peaux, 1 cuir | 40 h | 1 livre | copiste, obligatoire |
+| `etabli_orfevre` (meuble) | pièce couverte, feu à 8 m | 1 argent | 10 h | 1 `bijoux_argent` | orfèvre, obligatoire |
+| | | 1 or, 1 lapis-lazuli | 20 h | 1 `bijoux` | |
+| | | 1 or, 1 émeraude | 30 h | 1 `bijoux_emeraude` | |
+| | | 1 or, 1 diamant | 50 h | 1 `bijoux_diamant` | |
 
 - **Le copiste** à la solde écrit sans un ordre (`seul`), en laissant 2 cuirs et 2 peaux.
 - **`rangeChezSoi(m, ressource)`** (`roles.ts`) : ce que gardent les meubles de ses propres maisons. Ni un tas, ni un dépôt du dehors, ni une maison louée. C'est ce qui compte pour l'estime (`estimeDesLivres`, `LIVRES`) et pour les rangs. `estimeDeLaMaison` réunit tout ce qui vient de chez soi : `village.ts` ne lit qu'elle.
 - **Les rangs** (`LIVRES_DU_RANG`, `donnees/richesse.ts`) : petite noblesse, six livres ; haute noblesse, douze. Il en manque : `richesse.savoir` retient le jour, et la lettre vient quand même 24 jours plus tard. Rien n'est demandé pour un rang tenu, une lettre déjà partie ou un rang déjà refusé une fois. Lire : `lireRichesse(etat).prochain.livres` (`faut`, `la`, `jours`) ; alerte `rang_livres:<rang>`.
 - **Vendre** : le marchand prend toujours `MARCHAND.prix`, même au-dessus de son niveau.
-- **Dessin** : `src/rendu/meubles/livres.ts` ; la bibliothèque se remplit par `plein`.
+- **L'orfèvre** ne commence rien sans un ordre (ou une quantité à garder) : l'or et les pierres servent aussi aux beaux meubles.
+- **Les bijoux** (`bijoux.ts`) sont quatre ressources (`BIJOUX`, `src/donnees/recettes.ts`) ; `bijoux` est celle au lapis-lazuli. `lireBijoux(etat)` dit pour chaque sorte : libres, engagés, valeur, effet d'un cadeau. `bijouxLibres` est la seule question à poser avant d'en sortir un.
+- **Offrir** : `offrirCadeau(etat, famille, bijou?)` et `offrirA(etat, id, bijou?)`. Sans choix : ce qu'ils aiment, sinon une tapisserie, sinon un anneau d'argent ; un bijou plus cher ne part que nommé. Effet : `FOIS_BIJOU` (familles, retenu dans `compte.fois`) et `COUR.bijoux`.
+- **Dot** : `doter(etat, enfant, pièces, bijou?)`. **Garantie** : genre `bijou`, identifiant `<sorte>/<numéro>`. Engagé, il reste à la maison et compte pour l'estime, mais ne se vend, ne s'offre et ne se donne plus ; aucun autre prêteur n'y touche. **Succession** : il reste à la maison, sans rien faire.
+- **Estime** : `BIJOUX_CHEZ_SOI`, par la même règle que les livres. **Vente** : la bourse du marchand monte jusqu'au prix du plus beau bijou libre (`bourseDuMarchand`) ; sans bijou, elle ne change pas.
+- **Dessin** : `src/rendu/meubles/livres.ts`, `orfevrerie.ts` ; la bibliothèque se remplit par `plein`.
 
 ## La météo (chapitre 5, lots 4 et 5)
 

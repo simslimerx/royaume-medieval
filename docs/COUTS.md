@@ -27,11 +27,12 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Petite tour octogonale | 1 741 | environ 6 mois |
 | Petite serre | 271 | 27 jours |
 | Grande serre | 1 034 | environ 3 mois |
+| Anneau d’argent | 85 | 9 jours |
 | Bijou au lapis-lazuli | 290 | 29 jours |
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 79 ressources
+## Les 82 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (47)
@@ -125,7 +126,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
-### Biens et outils (12)
+### Biens et outils (15)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -139,8 +140,11 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vêtements (habit) | 3 | 36 |
 | Meubles (meuble) | 3 | 43 |
 | Cuir (pièce) | 4 | 11 |
-| Livres (livre) | 5 | 123 |
-| Bijoux (bijou) | 7 | 290 |
+| Livres (livre) | 5 | 127 |
+| Anneaux d’argent (anneau) | 6 | 85 |
+| Bijoux au lapis-lazuli (bijou) | 7 | 290 |
+| Bijoux à l’émeraude (bijou) | 7 | 420 |
+| Bijoux au diamant (bijou) | 8 | 670 |
 
 ## Minerais, métaux et richesse
 Plus une famille est riche, plus ses meubles demandent des matériaux rares. **Le bois, l’argile et la pierre suffisent pour vivre.** Un meuble ne demande jamais un matériau d’un rang plus haut que le sien : ce qu’on tire de la montagne décide donc de ce qu’on peut offrir. Le bronze se fond avec quatre parts de cuivre et une d’étain ; l’acier est du fer longtemps travaillé au charbon ; le grès et le calcaire viennent des carrières.
@@ -162,7 +166,7 @@ Les meubles de chaque niveau, avec le matériau qui fait leur rang :
 | 2 | coffre (fer), âtre en pierre (fer), tonneau (fer), banc (clous), plante en pot (argile), lit de planches (clous), table à tréteaux (clous), tabouret (bois), écritoire (clous), bassine (fer), torche (fer), bourse et coffret (clous), casier de rangement (clous), rangée de casiers (clous), caisse de bois (clous), huche à pain (clous), râtelier à barres (fer), râtelier à foin (clous), rouet (clous), égouttoir à fromage (bois), moule à chandelles (fer), meule à bras (pierre), table de cuisine (clous), enclume (fer), soufflet de forge (bois) |
 | 3 | lit en bois (clous), étagère (clous), table en bois (clous), chaise (clous), lanterne (verre), baquet (fer), four à pain (briques), bureau simple (clous), cassette ferrée (fer), saloir (fer), râtelier à outils (fer), armoire à peaux (clous), crochets de cheminée (fer), métier à tisser (clous), plan de travail à étagère (fer), vase de fleurs (argile), garde-feu de fer (fer) |
 | 4 | lit sculpté (clous), armoire (bronze), four double (briques), table cirée (clous), banc à coussins (clous), comptoir (étain), baignoire en bois (fer), chandelier (bronze), coffre à serrure (fer), casier de pierre (pierre taillée), rangée de casiers de pierre (pierre taillée), garde-manger (fer), casier à vin (clous), cuve à bière (cuivre), comptoir à tiroirs (fer), trophée de chasse (clous), ramure de cerf (clous), hure de sanglier (clous), cage à oiseau (cuivre), chaudron de cuivre (cuivre), mortier de bronze (bronze), pichets d’étain (étain) |
-| 5 | lit à colonnes (cuivre), buffet (étain), fourneau de brique (grès), table ronde (cuivre), chaise à haut dossier (cuivre), bureau à casiers (cuivre), cuve doublée de drap (fer), lampe à huile (bronze), coffre clouté (acier), maie à grain (cuivre), cave voûtée (cuivre), plan de travail carrelé (grès), instrument de musique (bois), miroir sur pied (étain), vaisselier d’étain (étain), évier de grès (grès), coutellerie d’acier (acier) |
+| 5 | lit à colonnes (cuivre), buffet (étain), fourneau de brique (grès), table ronde (cuivre), chaise à haut dossier (cuivre), bureau à casiers (cuivre), cuve doublée de drap (fer), lampe à huile (bronze), coffre clouté (acier), maie à grain (cuivre), cave voûtée (cuivre), pupitre de copiste (cuivre), bibliothèque (cuivre), établi d’orfèvre (cuivre), plan de travail carrelé (grès), instrument de musique (bois), miroir sur pied (étain), vaisselier d’étain (étain), évier de grès (grès), coutellerie d’acier (acier) |
 | 6 | lit à rideaux (cuivre), commode (argent), cuisinière en pierre (grès), table sculptée (argent), fauteuil (cuivre), secrétaire (argent), baignoire en cuivre (cuivre), candélabre (bronze), coffre-fort (acier), rayonnage de cellier (cuivre), comptoir de pierre à évier (grès), métier à tapisser (bois), miroir d’argent (argent), guéridon de marbre (marbre poli), cheminée de calcaire sculpté (calcaire) |
 | 7 | lit à courtines de velours (bois précieux), cabinet à tiroirs (bois précieux), cheminée à tournebroche (acier), table marquetée (bois précieux), canapé (bois précieux), table d’écriture marquetée (bois précieux), baignoire d’étain (argent), torchère (argent), coffre-fort scellé (acier), casier de marbre (marbre poli), rangée de casiers de marbre (marbre poli), armoire à étoffes (bois précieux), écrin à gemmes (or), comptoir de pâtissier (bois précieux), horloge astronomique (or), portrait sur chevalet (bois précieux), aiguière d’argent (bois précieux) |
 | 8 | baldaquin (or), armoire marquetée (or), grande cheminée (or), table en marbre (or), fauteuil brodé (or), bureau en marbre (or), bain en pierre (or), lustre (or), armoire forte (or), armoire d’apparat (or), comptoir de marbre (or), armure d’apparat (or), buste lauré (or), nef de table en or (lapis-lazuli) |
@@ -201,7 +205,7 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 1 meuble | 6 planches, 1 poignée de clous, 1,5 jour de menuisier | Menuiserie |
 | 4 pots en terre cuite | 2 paniers d’argile, 1 bûche, ½ jour de potier | Poterie |
 | 8 bougies | 4 pains de suif, 1 toison de laine, ¼ de jour de cirier | Chandellerie |
-| 1 livre | 2 pièces de cuir, 4 jours de copiste | Atelier d’écriture |
+| 1 livre | 2 peaux, 1 pièce de cuir, 4 jours de copiste | Atelier d’écriture |
 
 ### Ce qui s’obtient ensemble
 Certains travaux donnent plusieurs produits à la fois : chacun porte une part fixe de la dépense commune, et les parts font toujours 100 %.
@@ -228,11 +232,12 @@ Certains travaux donnent plusieurs produits à la fois : chacun porte une part f
 | 2 pains de cire | 50 % | 5 |
 | 4 pots de miel | 50 % | 2,5 |
 
-### Les trois sortes de bijoux
-Quand le jeu parle d’un bijou sans préciser, il compte le moins cher.
+### Les quatre sortes de bijoux
+Chacune est une chose à part, que l’on range, que l’on offre et que l’on vend.
 
 | Bijou | Niv. | Recette | Coût |
 |---|---:|---|---:|
+| Anneau d’argent | 6 | 1 barre d’argent, 1 jour d’orfèvre | 85 |
 | Bijou au lapis-lazuli | 7 | 1 pépite d’or, 1 pierre de lapis-lazuli, 2 jours d’orfèvre | 290 |
 | Bijou à l’émeraude | 7 | 1 pépite d’or, 1 émeraude, 3 jours d’orfèvre | 420 |
 | Bijou au diamant | 8 | 1 pépite d’or, 1 diamant, 5 jours d’orfèvre | 670 |
@@ -503,7 +508,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, tapisserie, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, pupitre de copiste, établi d’orfèvre, instrument de musique, tapisserie, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -628,6 +633,7 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 | Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, tapis, plumes, teinture, cire |
 | Casier à vin (niv. 4) | 129 | 24 unités | vin, bière |
 | Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons », poisson, œufs |
+| Bibliothèque (niv. 5) | 269 | 40 unités | livres |
 | Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
 | Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
 | Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, poisson, sel, poterie, bougies, suif, cire, œufs |
@@ -810,6 +816,8 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Instrument de musique | 5 | 4 planches, 1 coupon de tissu, 1 sac de plumes, 1 pain de cire, 7 jours de menuisier | 154 |
 | Coutellerie d’acier | 5 | 4 barres d’acier, 4 planches, 1 pain de cire, 4 jours de forgeron | 168 |
 | Miroir sur pied | 5 | 3 plaques de verre, 2 barres d’étain, 6 planches, 2 barres de cuivre, 5 jours de menuisier | 185 |
+| Pupitre de copiste | 5 | 16 planches, 3 poignées de clous, 1 barre de cuivre, 2 pains de cire, 7 jours de menuisier | 193 |
+| Établi d’orfèvre | 5 | 18 planches, 4 poignées de clous, 1 pièce de cuir, 2 barres de cuivre, 2 barres de fer, 8 jours de menuisier | 248 |
 | Tapisserie | 6 | 10 pelotes de fil, 2 pots de teinture, 6 jours de tapissier | 194 |
 | Métier à tapisser | 6 | 14 planches, 12 toisons de laine, 6 pots de teinture, 13,5 jours de tapissier | 423 |
 | Miroir d’argent | 6 | 4 barres d’argent, 1 plaque de verre, 8 planches, 1 pain de cire, 6 jours d’orfèvre | 452 |
@@ -854,6 +862,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Armoire à peaux | 3 | 14 planches, 3 poignées de clous, 2,5 jours de menuisier | 85 |
 | Casier à vin | 4 | 18 planches, 4 poignées de clous, 4,25 jours de menuisier | 129 |
 | Garde-manger | 4 | 22 planches, 4 poignées de clous, 1 barre de fer, 1 coupon de tissu, 4,25 jours de menuisier | 154 |
+| Bibliothèque | 5 | 30 planches, 6 poignées de clous, 1 barre de cuivre, 2 pains de cire, 9 jours de menuisier | 269 |
 | Maie à grain | 5 | 26 planches, 4 poignées de clous, 2 barres de fer, 1 barre de cuivre, 2 pains de cire, 9 jours de menuisier | 269 |
 | Cave voûtée | 5 | 20 blocs de pierre, 10 blocs de pierre taillée, 8 planches, 3 sacs de chaux, 2 barres de fer, 1 barre de cuivre, 9 jours de maçon | 318 |
 | Rayonnage de cellier | 6 | 40 planches, 7 poignées de clous, 2 barres de cuivre, 3 pains de cire, 3 fagots d’osier, 6 pots en terre cuite, 13 jours d’ébéniste | 511 |

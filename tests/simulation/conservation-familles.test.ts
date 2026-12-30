@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IDS_BIJOUX } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -135,6 +136,39 @@ function jusqua(e: EtatJeu, vrai: (e: EtatJeu) => boolean, jours: number, ou: st
 /** La vieille famille, avec de la place au village et personne d'autre en route. */
 const vieille = (): EtatJeu => { const e = auRang(uneVieilleFamille(), 2, 8); return avecSim(e, { pieces: 1000, familles: { ...e.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER, familles: [], village: VILLAGE_NEUF } }); };
 const enAttente = (e: EtatJeu): S.Famille | undefined => familles(e).find((f) => f.etape === 'attend');
+
+describe('les bijoux passent de main en main', () => {
+  it('offerts aux familles, donnés en dot, engagés, saisis : chacun est compté une fois', () => {
+    // Au village : un bijou de chaque sorte, à qui veut bien le prendre.
+    let e = auRang(auDebutDe(unVillage(4), 'ordinaire'), 3, 12);
+    for (const [i, r] of IDS_BIJOUX.entries()) e = donner(e, r, 3, { x: D.o.x + 8 + 2 * i, y: D.o.y + 11 });
+    const chezEux = installees(e);
+    for (const [i, r] of IDS_BIJOUX.entries()) e = faire(e, ok(S.offrirCadeau(e, chezEux[i]!.id, r)), `offrir ${r}`, 'offrir');
+    expect(IDS_BIJOUX.map((r) => e.simulation!.bilan.vendu[r])).toEqual([1, 1, 1, 1]);
+    // Deux en gage chez le seigneur ; il en saisit un, puis se sert dans les marchandises sans toucher au second prêt.
+    e = avecSim(e, { pieces: 0 });
+    e = faire(e, ok(S.emprunter(e, 'suzerain', 500, ['bijou/bijoux_diamant/1'])), 'engager');
+    e = faire(e, ok(S.emprunter(e, 'suzerain', 300, ['bijou/bijoux_emeraude/1'])), 'engager encore');
+    e = jusqua(e, (x) => x.simulation!.prets!.liste.length === 2, 5, 'les prêts accordés');
+    e = avecSim(e, { pieces: 0, prets: { ...e.simulation!.prets!, liste: e.simulation!.prets!.liste.map((p, i) => (i ? p : { ...p, fin: e.simulation!.pas })) } });
+    for (let h = 0; h < 72 && e.simulation!.prets!.liste.length === 2; h++) {
+      const avant = e;
+      e = S.avancer(e, 1);
+      // Tout, sauf les livres des familles : elles ne sont pour rien dans ce qu'un prêteur emporte.
+      comparerArgent(avant, e, 'saisie d’un bijou');
+      comparerGreniers(avant, e, 'saisie d’un bijou');
+      comparer(ecarts(avant), e, 'saisie d’un bijou');
+    }
+    expect(e.simulation!.prets!.liste).toHaveLength(1);
+    expect(e.simulation!.bilan.vendu.bijoux_diamant).toBe(2);
+    expect(S.lireBijoux(e).find((b) => b.ressource === 'bijoux_emeraude')).toMatchObject({ libres: 1, engages: 1 });
+    // Dans une vieille famille : une dot.
+    let v = vieille();
+    v = donner(v, 'bijoux', 2, { x: Math.round(v.simulation!.personnes[0]!.x) + 2, y: Math.round(v.simulation!.personnes[0]!.y) + 1 });
+    v = avancer(faire(v, ok(S.doter(v, 'enfant-2', 60, 'bijoux')), 'dot avec un bijou'), 24, 'après la dot');
+    expect(v.simulation!.bilan.utilise.bijoux).toBe(1);
+  });
+});
 
 describe('l’argent de ta famille', () => {
   it('une terre donnée à un enfant : refusée ou sans réponse, l’aide revient ; acceptée, elle est dans sa bourse', () => {
