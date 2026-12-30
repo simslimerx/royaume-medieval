@@ -369,6 +369,27 @@ def catalogue():
     bati('Fenêtre', 'Baie à volet de bois', [('volet', 'Baie à volet de bois', 'xt9vm51yu1g53', 'Caravane : 1', False, 'bois: 2', '4 heures'), ('toile', 'Toile cirée', None, 'Tissu', True, 'bois: 2, tissu: 0.5, cire: 0.5', '5 heures'), ('croisillons', 'Fenêtre à croisillons', None, 'Menuisier', True, 'planches: 3, verre: 1', '1 jour')])
     D['catalogue'] = {'recettes': rec, 'images': images, 'modeles': modeles, 'dits': dits}
 catalogue()
+# Tout le catalogue du jeu (releve/catalogue.cjs), dans l'ordre des onglets d'aujourd'hui, sur une seule rangée
+def tout():
+    C = json.loads(lire('catalogue.json')); par = {r['id']: r['sortes'] for r in C['rubriques']}; res = []
+    def sorte(nom, l):
+        v = []
+        for x in l:
+            k = 'k-' + nom + '-' + x['id']; D['images'][k] = x['im']; v.append({c: x[c] for c in ('id', 'nom', 'niveau', 'vu', 'etat', 'mal', 'prix', 'jours', 'par', 'sert')} | {'im': k})
+        return {'nom': nom, 'l': v}
+    une = lambda r, *noms: [sorte(s['nom'], s['versions']) for s in par[r] if not noms or s['nom'] in noms]
+    sauf = lambda r, *noms: [sorte(s['nom'], s['versions']) for s in par[r] if s['nom'] not in noms]
+    fond = lambda nom, r, *noms: sorte(nom, sorted([x for s in par[r] if not noms or s['nom'] in noms for x in s['versions']], key=lambda x: (not x['vu'], x['niveau'])))
+    m = D['catalogue']; plans = []
+    for (i, n, im, etat, mal), niveau in zip(m['modeles']['Maison']['l'], (1, 5, 9, 12)): plans.append({'id': i, 'nom': n, 'niveau': niveau, 'vu': True, 'etat': etat, 'mal': mal, 'prix': m['recettes'][i][0], 'jours': m['recettes'][i][1], 'par': '', 'sert': 'Une maison toute tracée : tu la poses, et tu changes ce que tu veux ensuite.', 'im': im})
+    img = {x['nom']: x['im'] for x in C['plans']}; D['images']['k-artisan'] = img['Maison d’artisan en L']; D['images']['k-tour'] = img['Petite tour octogonale']; plans[3]['im'] = 'k-artisan'
+    plans.append({**plans[3], 'id': 'tour', 'nom': 'Petite tour octogonale', 'niveau': 20, 'vu': False, 'im': 'k-tour', 'prix': {}, 'jours': ''})
+    ateliers = ('Fours', 'Meule à affûter', 'Marbrerie', 'Charrois')
+    D['tout'] = [['Maison', [{'nom': 'Maison', 'l': plans}, fond('Mur', 'murs'), fond('Sol', 'sols'), fond('Toit', 'toits'), fond('Porte', 'portes', 'Porte'), fond('Fenêtre', 'fenetres'), fond('Portillon', 'portes', 'Portillon')]],
+      ['Dormir', une('dormir')], ['Manger', une('manger')], ['Ranger', une('ranger')], ['Cuisiner', une('cuisiner')], ['Travailler', une('travailler')], ['Décorer', une('decorer')],
+      ['Abris', une('abris')], ['Ateliers', une('village', *ateliers) + une('champs', 'Tannerie', 'Moulin')], ['Champs', sauf('champs', 'Tannerie', 'Moulin')], ['Arbres', une('arbres')], ['Fleurs', une('vegetation')], ['Clôtures', une('clotures')], ['Village', sauf('village', *ateliers)]]
+    print('Construire :', sum(len(l) for _, l in D['tout']), 'choses,', sum(len(s['l']) for _, l in D['tout'] for s in l), 'modèles ;', ', '.join(f'{n} {len(l)}' for n, l in D['tout']))
+tout()
 # Les questions en attente : la page de départ, une fois par question
 QUESTIONS = json.loads(lire('decisions.json')).get('questions', [])
 for q in QUESTIONS:
