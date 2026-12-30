@@ -29,12 +29,19 @@
     "Royaume · Biens": {
       "A": "Avant",
       "F": "Choisi"
+    },
+    "Royaume · Outils": {
+      "A": "Avant",
+      "B": "B · à faire",
+      "C": "C · cases",
+      "D": "D · ceinture",
+      "E": "E · liste"
     }
   },
   "ouverture": {
-    "ou": "biens",
-    "menu": "Royaume · Biens",
-    "droite": "F"
+    "ou": "av_outils",
+    "menu": "Royaume · Outils",
+    "droite": "B"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B"

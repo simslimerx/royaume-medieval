@@ -69,6 +69,10 @@ Version « bulle », partout pareille : toucher **Mon rang**, **Gens**, **Biens*
 - **Disparaissent** : toutes les rangées d'onglets au-dessus de la barre.
 - **Nouveau en haut de chaque page** : son nom avec un chevron (« Réserves ⌄ ») ; le toucher ouvre la même bulle.
 
+## En discussion (ne rien appliquer)
+
+- **Royaume, Biens, « Outils »** : quatre présentations montrées.
+
 ## Demandé d'avance
 
 - **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)

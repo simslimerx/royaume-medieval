@@ -92,6 +92,7 @@ function reperer() {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     return;
   }
+  if (c && D.ecrans[ici].menu.endsWith('Outils')) return $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'outil-' + i; });
   if (!c || !D.ecrans[ici].menu.endsWith('Aujourd’hui') || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });
   for (const s of $$('section', c)) { const n = NOMS[s.querySelector('h2')?.textContent]; if (!n) continue; s.dataset.l = n; $$('.ligne-r, .stock-r, .case-file, .maintenant-file', s).forEach((l, i) => { l.dataset.l = n + '-' + i; }); }
@@ -159,6 +160,7 @@ jeu.addEventListener('click', (ev) => {
   if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
   if (b.tagName === 'LABEL') return;
+  if (b.dataset.rester) return dire(b.dataset.rester);
   if (b.closest('.onglets') && net(b) === 'Biens') return aller(D.ecrans[ici].av ? 'av_biens' : 'biens');
   if (b.dataset.va) return aller(b.dataset.va, b.dataset.dit);
   if (b.tagName === 'INPUT' && b.type !== 'checkbox') return;

@@ -443,3 +443,81 @@ window.BULLE = (jeu, o, rubrique) => {
   m.style.left = x + 'px'; m.style.top = y + 'px';
   if (cote) { p.style.left = L - 8 + 'px'; p.style.top = z.top + z.height / 2 - y - 7 + 'px'; } else { p.style.left = z.left + z.width / 2 - x - 7 + 'px'; p.style.top = H - 8 + 'px'; }
 };
+
+// ───────── Outils
+const SERT = { hache: 'Pour couper les arbres', marteau: 'Pour bâtir', pelle: 'Pour la terre et les champs', faux: 'Pour faucher et moissonner', pioche: 'Pour casser la roche' };
+const MIEUX = { hache: 'acier', faux: 'acier', pioche: 'acier', pelle: 'bronze', marteau: 'bronze' };
+/** Lit la page « Outils » : les cinq outils, la ligne et les collets. */
+function lireOutils(jeu) {
+  const c = jeu.querySelector('.contenu'), [s1, s2] = c.querySelectorAll('section');
+  if (!s1 || !s2 || !s1.querySelector('.image-outil')) return null;
+  const outils = [...s1.querySelectorAll('.ligne-r')].map((l) => {
+    const noms = propre(l.querySelector('b')).split(', '), [nom, , de = ''] = /^(\S+)(?: (?:de |d’)(.+))?$/.exec(noms[0]) ? [noms[0].split(' ')[0], 0, noms[0].replace(/^\S+ ?(de |d’)?/, '')] : [noms[0]];
+    const manque = !!l.querySelector('.manque-r'), jauge = l.querySelector('.jauge-r'), etat = manque ? 0 : parseFloat(jauge.querySelector('i').style.width), cle = nom.toLowerCase();
+    const use = !manque && etat < 20;
+    const suite = noms.slice(1).map((x) => 'et ' + (cle === 'marteau' ? 'un' : 'une') + x.replace(/^\S+/, ''));
+    return { l, id: l.dataset.l, img: l.querySelector('img'), nom, de, cle, manque, use, etat, mal: manque || use, suite: suite.join(', '),
+      phrase: manque ? 'Il en manque' : use ? 'Presque fini' : propre(l.querySelector('.doux')), mieux: manque || de === MIEUX[cle] ? '' : de === 'bois' ? 'Un forgeron en fait en fer' : `Un forgeron en fait en ${MIEUX[cle]}` };
+  });
+  return { c, outils, autres: [...s2.querySelectorAll('.ligne-r')] };
+}
+const geste = (x) => { const b = faire('<button type="button" class="regler-m"></button>'); b.textContent = x.manque ? 'Tailler' : 'Réparer'; b.dataset.rester = x.manque ? 'Il s’y met tout de suite : deux bûches et trois heures.' : 'Ton personnage va le réparer.'; if (!x.mal) b.classList.add('discret'); return b; };
+const jaugeM = (x) => `<span class="jauge-r ${x.etat < 20 ? 'mal' : x.etat < 40 ? 'gene' : ''}"><i style="width:${x.etat}%"></i></span>`;
+/** Une ligne serrée : l'image, le nom, l'état, et le bouton s'il sert. */
+const ligneOutil = (x, bouton) => {
+  const l = faire(`<div class="ligne-r${x.mal ? ' attention' : ''}"><div class="texte-r"><p><b></b><span class="doux"></span></p>${x.manque ? '' : jaugeM(x)}</div></div>`);
+  l.prepend(x.img); l.querySelector('b').textContent = x.nom + (x.de ? (/^[aeiou]/.test(x.de) ? ' d’' : ' de ') + x.de : ''); l.querySelector('.doux').textContent = x.manque ? 'Il en manque : deux bûches et trois heures' : [x.phrase, x.suite].filter(Boolean).join(', '); lier(l, x.id);
+  if (bouton) l.append(geste(x)); return l;
+};
+const lignesPeche = (l) => l.map((x) => { x.querySelector('.voir')?.classList.add('regler-m', 'discret'); const d = x.querySelector('.doux'); if (/Il la noue avant de partir/.test(d.textContent)) d.textContent = 'Se fait seule, avec bois et osier'; return x; });
+const sectionM = (titre, ls, mal) => { const s = faire('<section><h2></h2><div class="cadre-r"></div></section>'); s.firstChild.textContent = titre; if (mal) s.lastChild.classList.add('alerte-r'); s.lastChild.append(...ls); return s; };
+/** Le détail d'un outil choisi. */
+const detailOutil = (x) => {
+  const p = faire('<div class="detail-outil"><p><b></b><span></span></p></div>');
+  p.querySelector('b').textContent = x.nom + (x.de ? (/^[aeiou]/.test(x.de) ? ' d’' : ' de ') + x.de : ''); p.querySelector('span').textContent = SERT[x.cle] || '';
+  const l = [x.manque ? 'Il en manque : deux bûches et trois heures' : `${x.phrase}${x.suite ? ', ' + x.suite : ''}`, x.mieux].filter(Boolean);
+  for (const t of l) { const e = faire('<span class="fait-m"></span>'); e.textContent = t; p.append(e); }
+  if (x.mal || x.etat < 90) p.append(geste(x)); return p;
+};
+window.VARIANTES['Royaume · Outils'] = {
+  /** Ce qu'il faut faire d'abord, puis ce qui va bien en petites cases. */
+  B(jeu) {
+    const A = lireOutils(jeu); if (!A) return;
+    const { c, outils, autres } = A, page = faire('<div class="essentiel-m outils-m"></div>'), mal = outils.filter((x) => x.mal), bien = outils.filter((x) => !x.mal);
+    if (mal.length) page.append(sectionM(`À faire (${mal.length})`, mal.map((x) => ligneOutil(x, true)), true));
+    const s = faire(`<section><h2>${mal.length ? 'En bon état' : 'Tous en bon état'}</h2><div class="grille-m"></div></section>`);
+    for (const x of bien) { const b = faire(`<div class="res-m"><span><b></b><em></em>${jaugeM(x)}</span></div>`); b.prepend(x.img); b.querySelector('b').textContent = x.nom; b.querySelector('em').textContent = x.de; lier(b, x.id); s.lastChild.append(b); }
+    if (bien.length) page.append(s);
+    page.append(sectionM('Pêche et collets', lignesPeche(autres))); c.replaceChildren(page);
+  },
+  /** De grandes cases, une par outil ; en toucher une ouvre son détail dessous. */
+  C(jeu) {
+    const A = lireOutils(jeu); if (!A) return;
+    const { c, outils, autres } = A, page = faire('<div class="essentiel-m outils-m"></div>'), g = faire('<div class="etabli-m"></div>');
+    for (const x of outils) {
+      const b = faire(`<button type="button" class="case-outil${x.mal ? ' mal' : ''}" data-pli="o-${x.cle}" data-seul aria-expanded="false"><b></b><em></em>${x.manque ? '' : jaugeM(x)}</button>`);
+      b.prepend(x.img); b.querySelector('b').textContent = x.nom; b.querySelector('em').textContent = x.mal ? x.phrase : x.de; lier(b, x.id);
+      const p = faire(`<div class="dedans-m cadre-r" id="pli-o-${x.cle}" hidden></div>`); p.append(detailOutil(x)); g.append(b, p);
+    }
+    page.append(g, sectionM('Pêche et collets', lignesPeche(autres))); c.replaceChildren(page);
+  },
+  /** La ceinture : les cinq outils sur une rangée, et le détail de celui que l'on touche. */
+  D(jeu) {
+    const A = lireOutils(jeu); if (!A) return;
+    const { c, outils, autres } = A, page = faire('<div class="essentiel-m outils-m"></div>'), r = faire('<div class="ceinture-m"></div>'), dessous = [];
+    const pire = outils.find((x) => x.manque) || [...outils].sort((a, b) => a.etat - b.etat)[0];
+    for (const x of outils) {
+      const la = x === pire;
+      const b = faire(`<button type="button" class="${x.mal ? 'mal' : ''}" data-pli="c-${x.cle}" data-volet aria-expanded="${la}"><em></em>${x.manque ? '<i class="point-m"></i>' : jaugeM(x)}</button>`);
+      b.prepend(x.img); b.querySelector('em').textContent = x.nom; lier(b, x.id); r.append(b);
+      const p = faire(`<div class="dedans-m cadre-r${x.mal ? ' alerte-r' : ''}" id="pli-c-${x.cle}"></div>`); p.hidden = !la; p.append(detailOutil(x)); dessous.push(p);
+    }
+    page.append(r, ...dessous, sectionM('Pêche et collets', lignesPeche(autres))); c.replaceChildren(page);
+  },
+  /** La même liste qu'aujourd'hui, serrée, tout au même endroit. */
+  E(jeu) {
+    const A = lireOutils(jeu); if (!A) return;
+    const { c, outils, autres } = A, page = faire('<div class="essentiel-m outils-m"></div>');
+    const s = sectionM('', [...outils.map((x) => ligneOutil(x, x.mal)), ...lignesPeche(autres)]); s.firstChild.remove(); page.append(s); c.replaceChildren(page);
+  },
+};

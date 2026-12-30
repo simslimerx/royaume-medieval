@@ -36,6 +36,9 @@ exports.installer=(p)=>p.evaluate(async([avecChantier,avance])=>{window.avecChan
   dire(S.reglerTriche(e,{allumee:true}),'triche');for(const r of ['laine','fer','clous'])dire(S.donnerRessource(e,r,5),'don '+r);dire(S.reglerTriche(e,{allumee:undefined}),'eteindre');
   e=CH.equiper(e,'arc','fronde','filet');
   while(e.horloge.heure<9||e.horloge.heure>11)e=S.avancer(e,1);
+  // Des outils qui ont servi : un usé, un presque fini, un qui manque, une pioche de fer en plus de celle de bois
+  const O=(id,outil,qualite,usure,reparations=0)=>({id:'outil-9'+id,outil,qualite,usure,reparations});
+  e=F.avecSim(e,{outils:{...e.simulation.outils,liste:[O(1,'hache','fer',64),O(2,'marteau','bois',86,1),O(3,'pelle','bois',38),O(5,'pioche','fer',20),O(6,'pioche','bois',55)]}});
   e={...e,horloge:{...e.horloge,vitesse:0}};journal.push('AVANCE '+JSON.stringify(e.simulation.prets).slice(0,300));
  }
  window.depart=e;window.o=d.o;window.S=S;window.M=M;
