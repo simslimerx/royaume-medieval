@@ -47,6 +47,30 @@ beforeAll(() => {
 }, 120_000);
 afterAll(() => void vi.unstubAllGlobals());
 
+describe('la page Métiers', () => {
+  it('par besoin : Nourrir est ouverte ; ceux que l’on a, puis les utiles, puis les autres', () => {
+    const r = S.activerMetiers(equipe());
+    if (!r.ok) throw new Error(r.raison);
+    const p = ouvrir(r.etat, 'Métiers');
+    expect(p.titres()).toEqual(['Pour quoi faire ?']);
+    const rangees = p.contenu().tous().filter((e) => e.dataset['cle']?.startsWith('rangee/'));
+    expect(rangees.map((e) => e.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false']);
+    expect(vu(rangees[1]!)).toMatch(/^Bâtir 3 chez toi/);
+    expect(vu(rangees[5]!)).toBe('Plus tard 11');
+    p.toucher('rangee/besoin/Bâtir');
+    const cases = p.contenu().tous().filter((e) => e.className.includes('metier-std')).map((e) => (e.className.includes('ici-std') ? 0 : e.className.includes('mal-r') ? 1 : 2));
+    expect(cases.slice(0, 15)).toEqual([...cases.slice(0, 15)].sort());
+    expect(cases.slice(15)).toEqual([...cases.slice(15)].sort());
+    p.toucher('metier/bucheron');
+    expect(p.texte()).toMatch(/Chez toi : (Toi, \S+ ; )?Aubin, \S+.* Salaire habituel : \d+ pièces par jour/);
+    // Un seul détail à la fois, d'un besoin à l'autre.
+    p.toucher('metier/paysan');
+    expect(p.contenu().tous().filter((e) => e.className.includes('detail-std'))).toHaveLength(1);
+    p.toucher('rangee/besoin/Plus tard');
+    expect(p.texte()).toContain('Curé Attend l’église');
+  });
+});
+
 describe('la page Mes gens', () => {
   it('ce qui presse, puis une ligne par personne ; une seule fiche à la fois', () => {
     const p = ouvrir(equipe(), 'Gens');
