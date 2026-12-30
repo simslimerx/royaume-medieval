@@ -67,7 +67,7 @@ fieldset{border:0;border-top:1px solid #b9c3bf;margin:0;padding:14px 0 10px}lege
 <section class="bas"><div>
   <h2>Ma recommandation&nbsp;: A, sous le nom «&nbsp;Équipement&nbsp;»</h2>
   <div class="deux">
-    <div><p>Avec tes six places en petites cases, A montre tout d’un coup d’œil&nbsp;: les outils, tes habits, tes bijoux, et qui te reçoit bien. On touche une place, puis ce que l’on veut mettre. Tout a la même forme, et rien n’est à dessiner à part les habits. En début de partie, la page est exactement celle d’aujourd’hui. Il n’y a pas de rangée «&nbsp;À faire&nbsp;»&nbsp;: ce qui ne va pas est en rouge, à sa place, et on le touche pour le régler.</p></div>
+    <div><p>Avec tes six places en petites cases, A montre tout d’un coup d’œil&nbsp;: les outils, tes habits, tes bijoux, et qui te reçoit bien. On touche une place, puis ce que l’on veut mettre. Tout a la même forme, et rien n’est à dessiner à part les habits. En début de partie, la page est exactement celle d’aujourd’hui. «&nbsp;À faire&nbsp;» ne sert qu’aux outils à réparer ou à tailler. Un habit trop simple se voit en rouge, à sa place.</p></div>
     <div><p>B montre ton personnage habillé, mais il faut dessiner un personnage de face, homme et femme. On peut aussi commencer par A, et ajouter le personnage plus tard.</p></div>
   </div>
   <hr>
@@ -300,9 +300,10 @@ function outils(){
  const u=W.outils,src=h(`<div>${releve(u==='use'?'use_o':u==='debut'?'debut':'outils').html}</div>`),af=$$('.a-faire-r .dedans-std>.ligne-r',src);
  if(u==='use')for(const [i,k,t] of [[0,'repare','Il le répare'],[1,'taille','Il la taille']])if(S[k]&&af[i]){const b=af[i].querySelector('button');b.disabled=true;b.textContent=t}
  const suite=$('.suite-r',src),grille=$('.std-r .cases-std',src);
- if(u==='use'&&V!=='0'){const mal=[['marteau','Marteau','bois','presque fini',12],['faux','Faux','','il en manque',4]];af.slice(0,2).forEach((l,i)=>{const[k,n,,t,j]=mal[i],la=S.outil===k,fait=S[i?'taille':'repare'];grille.append(...h(`<div><button class="case-std outil-std mal-r" type="button" data-z="outil" data-a="${k}" data-cle="outil-case/${k}" aria-expanded="${la}" aria-label="${n} : ${t}. Voir quoi faire">${l.querySelector('canvas').outerHTML}<span><b>${n}</b><em>${fait?(i?'il la taille':'il le répare'):t}</em><span class="jauge-r mal"><i style="width:${j}%"></i></span></span></button>${la?`<div class="cadre-r detail-std">${l.outerHTML}</div>`:''}</div>`).childNodes)})}
  return{aFaire:af.map((x)=>x.outerHTML),grille:grille.outerHTML,suite:suite?.querySelector('.ligne-r').outerHTML??'',peche:$$('.std-r section',src).at(-1).querySelector('.ligne-r').outerHTML,tous:!af.length};
 }
+/** « À faire » : les outils à réparer ou à tailler, rien d'autre. */
+const aFaire=(l)=>(l.length?cadreR(rangee({cle:'a-faire',titre:'À faire',droite:String(l.length),avance:false,dedans:()=>l.join('')}),'a-faire-r'):'');
 const deux=(a,b)=>`<div class="deux-std"><div>${a}</div><div>${b}</div></div>`;
 
 /* ---------- Ce que vaut ta tenue : le même bloc dans A et B ---------- */
@@ -318,7 +319,7 @@ function pageA(){
  };
  const PL=['tete','cou','habit','manteau','poignet','doigt'],mis=PL.filter((p)=>x[p]).length;
  const rg=(cle,titre,droite,dedans)=>rangee({cle,titre,droite,avance:true,dedans});
- return deux(cadreR(rg('outils','Outils',o.tous?'Tous en bon état':combien(o.aFaire.length,'souci'),()=>o.grille+o.suite+o.peche)),
+ return aFaire(o.aFaire)+deux(cadreR(rg('outils','Outils',o.tous?'Tous en bon état':'En bon état',()=>o.grille+o.suite+o.peche)),
   cadreR(rg('habits','Habits et bijoux',mis?`${mis} sur 6`:'Rien de mis',()=>`<div class="cases-std">${PL.map(place).join('')}${S.place?`<div class="cadre-r detail-std choix-a">${choix('toi',S.place)}</div>`:''}</div>`))+cadreR(rg('accueil','Comment on te reçoit',simple?'Habit trop simple':'',()=>bilan('toi')),'accueil-e'));
 }
 const direNb=(mis,la)=>[mis?`${mis} mis`:'aucun mis',...(la?[`${la} rangé${la>1?'s':''}`]:[])].join(', ');
@@ -340,7 +341,7 @@ function tenueB(){
 }
 function pageB(){
  const o=outils();
- return deux(tenueB(),section(o.tous?'Outils, tous en bon état':'Outils',o.grille+(o.suite?`<div class="cadre-r suite-r">${o.suite}</div>`:''),false)+section('Pêche',o.peche));
+ return aFaire(o.aFaire)+deux(tenueB(),section(o.tous?'Outils, tous en bon état':'Outils en bon état',o.grille+(o.suite?`<div class="cadre-r suite-r">${o.suite}</div>`:''),false)+section('Pêche',o.peche));
 }
 
 /* ---------- C : la page voisine, « Tenue », une ligne par personne ---------- */
@@ -376,7 +377,6 @@ function rendre(garde){
   if(S.ecran==='equip'&&V!=='C'){$('.nom-page-r b').textContent=S.nom;$('.nom-page-r').setAttribute('aria-label',`${S.nom}. Changer de page`);if(aTenue())$('.std-r').replaceWith(h(`<div class="std-r outils-r gens-r ${V==='A'?'tenue-e':''}">${V==='A'?pageA():pageB()}</div>`))}
   if(S.ecran==='tenue'){$('.nom-page-r b').textContent='Tenue';$('.std-r').replaceWith(h(`<div class="std-r gens-r tenue-e">${pageC()}</div>`))}
  }
- if(S.ecran==='equip'&&V==='C'&&W.outils==='use'){const o=outils();$('.std-r').replaceWith(h(`<div class="std-r outils-r">${section('Outils en bon état',o.grille+`<div class="cadre-r suite-r">${o.suite}</div>`,false).replace('Outils en bon état','Tes outils')}${section('Pêche',o.peche)}</div>`))}
  if((S.ecran==='equip'&&(V==='0'||V==='C'||!aTenue()))&&W.outils==='use')for(const [i,q,t] of [[0,'repare','Il le répare'],[1,'taille','Il la taille']]){const b=$$('.a-faire-r .dedans-std .geste-r')[i];if(S[q]&&b){b.disabled=true;b.textContent=t}}
  if(S.ecran==='gens')gens();if(S.ecran==='auj')aujourdhui();if(S.ecran==='rep')reputation();if(S.ecran==='aide')aide();
  if(S.bulle&&c)bulle();
@@ -413,7 +413,7 @@ function reputation(){
 }
 function aide(){
  if(V==='0')return;
- const p=$('.geste p');p.textContent=p.textContent.replace('Royaume, Domaine, Outils.',`Royaume, Domaine, ${nomPage()}.`).replace(/« À faire » montre ce qui manque et ce qui va casser\./,'Ce qui manque ou va casser est en rouge : touche-le.');
+ const p=$('.geste p');p.textContent=p.textContent.replace('Royaume, Domaine, Outils.',`Royaume, Domaine, ${nomPage()}.`);
  const r=h('<div><button class="rangee-r" type="button" aria-expanded="false"><b>T’habiller, et porter tes bijoux</b><span></span></button></div>').firstChild;p.closest('.dedans-std').after(r);
  if(pli('aide-habits',true)){r.setAttribute('aria-expanded','true');r.after(h(`<div class="dedans-std"><div class="geste" style="display:block"><p>${sur(`Royaume, Domaine, ${V==='C'?'Tenue':S.nom}. ${V==='B'?'Touche une place autour de ton personnage, puis ce que tu veux mettre.':V==='A'?'Dans « Habits et bijoux », touche une place, puis ce que tu veux mettre.':'Touche quelqu’un, puis Habit ou Bijoux.'} Toucher ce qui est mis l’enlève. Un habit protège du froid. On te reçoit bien jusqu’au rang de ton habit ; un cran plus haut, les prix sont 5 % moins bons ; deux crans plus haut, ceux d’un rang au-dessus du tien refusent de te parler.`)}</p></div></div>`))}
  r.dataset.z='pli';r.dataset.a='aide-habits';r.dataset.b='1';r.dataset.cle='rangee/aide-habits';
@@ -441,7 +441,6 @@ function bulle(){
 const absent=()=>note('Ce bouton marche dans le jeu, mais pas dans cette maquette.');
 function aller(e,plus={}){Object.assign(S,{ecran:e,bulle:false,plis:{},fiche:null,choix:null,detail:null,place:null},plus);rendre(null)}
 const GESTES={
- outil(a,b,cle){S.outil=S.outil===a?null:a;rendre(cle)},
  rien(){},
  pli(a,b,cle){S.plis[a]=!pli(a,!!b);if(a!=='a-faire')S.detail=null;rendre(cle)},
  qui(a,b,cle){S.qui=a;rendre(cle)},
@@ -451,7 +450,7 @@ const GESTES={
  habiller(a,b,cle){S.choix=S.choix?null:'habit';rendre(cle)},
  allerHabiller(a){V==='C'?aller('tenue',{fiche:a,choix:'habit',amener:`fiche/${a}`}):aller('equip',{qui:a,place:'habit'})},
  detail(a,b,cle){S.detail=S.detail===a?null:a;rendre(cle)},
- aller(a,b){if(a==='habits')return aller('equip',habitsOuverts());aller(a,V==='C'&&b==='bijoux'?{fiche:'toi',choix:'bijoux'}:b==='bijoux'?{place:'cou'}:(a==='tenue'||(a==='equip'&&W.outils!=='use'))?habitsOuverts():{})},
+ aller(a,b){if(a==='habits')return aller('equip',habitsOuverts());aller(a,V==='C'&&b==='bijoux'?{fiche:'toi',choix:'bijoux'}:b==='bijoux'?{place:'cou'}:a==='equip'?{plis:{'a-faire':true}}:{})},
  /** Un seul geste : mettre, changer ou enlever. L'ancien retourne en réserve. */
  mettre(q,b,cle){const[p,id]=b.split(','),x=porte(q),T=p==='habit'?HAB:JOY,la=x[p]===id,avant=x[p];if(la)delete x[p];else x[p]=id;rendre(cle);
   voix(la?`${T[id].nom} : enlevé, rangé en réserve`:`${q==='toi'?'Tu portes':`${NOM[q]} porte`} ${p==='habit'?'l’'+min(T[id].nom):'maintenant : '+min(T[id].nom)}${avant?`. L’autre est rangé en réserve`:''}`);
@@ -490,7 +489,7 @@ const CAS={
  'p-outils':()=>{W=BASE();aller('equip')},
  'p-debut':()=>{W=VIDE();aller('equip')},
  'p-premier':()=>{W={...VIDE(),rang:2,hab:{paysan:1},outils:'bon'};aller(tenue(),habitsOuverts())},
- 'p-use':()=>{W={...BASE(),outils:'use'};S.repare=S.taille=false;S.outil=V==='0'?null:'marteau';aller('equip',{plis:{'a-faire':true}})},
+ 'p-use':()=>{W={...BASE(),outils:'use'};S.repare=S.taille=false;aller('equip',{plis:{'a-faire':true}})},
  'p-noble':()=>{W=PLEIN();aller(tenue(),V==='B'?{}:V==='A'?{}:{fiche:'alix'})},
  'h-boutiquier':()=>{W=BASE();aller(tenue(),habitsOuverts())},
  'h-changer':()=>{W=BASE();aller(tenue(),habitsOuverts())},
@@ -538,7 +537,7 @@ const AIDE={
  'p-route':t('Ta capture : cinq outils en bon état, et la ligne à pêche.','Touche une place, par exemple Habit ou Cou, puis ce que tu veux mettre. En pointillés : rien de mis.','Touche une place autour du personnage, puis ce que tu veux mettre. Les six cases disent qui te reçoit bien ; en gras, ton rang.','Touche Toi ou Alix. Le nom en haut mène à Outils, la page d’à côté.'),
  'p-debut':t('Une partie neuve, le premier jour.',...Array(2).fill('La même page qu’aujourd’hui, rien de plus : seul son nom change. Habits et bijoux n’arrivent qu’avec le premier.'),'Outils ne change pas. La page Tenue n’est pas encore dans la bulle : touche le nom en haut pour le voir.'),
  'p-premier':t(PAREIL,'Touche ton habit : il est mis. Les autres places attendent, en pointillés.','Touche ton habit pour le mettre.','Tu es seul dans la page. Touche ton habit pour le mettre.'),
- 'p-use':t('Touche Réparer, ou Tailler. La pelle de fer se forge.','Pas de rangée « À faire » : le marteau et la faux sont en rouge, à leur place. Touche-les.','Pas de rangée « À faire ». Descends : le marteau et la faux sont en rouge. Touche-les.','Pas de rangée « À faire » : le marteau et la faux sont en rouge, à leur place. Touche-les.'),
+ 'p-use':t('Touche Réparer, ou Tailler. La pelle de fer se forge.','« À faire » en haut, comme aujourd’hui : touche Réparer, ou Tailler.','« À faire » en haut, comme aujourd’hui : touche Réparer, ou Tailler.'),
  'p-outils':t('Tout se voit.','Les outils sont en haut, déjà ouverts.','Descends un peu : les outils sont sous le personnage.','La page Outils ne change pas quand tout va bien.'),
  'p-noble':t(PAREIL,'Les six places sont prises. Touche-en une pour changer.','Diadème, collier, manteau : tout se voit sur toi.','Touche Bijoux dans la fiche d’Alix.'),
  'h-boutiquier':t(PAREIL,'L’habit est en rouge, et la phrase dit pourquoi. Touche « Gens de métier » : elle disparaît.','L’habit est en rouge, et une phrase dit pourquoi. Touche « Gens de métier » : elle disparaît.','La phrase rouge dit ce qu’il attend. Touche « Gens de métier » : elle disparaît.'),
