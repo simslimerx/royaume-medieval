@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { avecSim } from '../../src/jeu/banc/ferme';
+import { allumer } from '../../src/jeu/interface/morceaux';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { OUTILS } from '../../src/simulation/donnees/chantiers';
@@ -91,4 +92,40 @@ describe('le même défaut, ailleurs', () => {
     expect(e.simulation!.bilan.use.outils).toBe(1);
     expect(toutCompter(e).outils ?? 0).toBe(0);
   }, 60_000);
+
+  /** Une partie d'avant : le dernier outil du pays, en deux morceaux. */
+  function coupe(vrais: boolean): { e: EtatJeu; arbre: string } {
+    const { e: e0 } = avec();
+    const d = designerProche(vrais ? ok(S.activerOutils(e0)).etat : e0, 'arbre', 'abattre');
+    const l = M.carteDe(d.e)!.depart;
+    const e = pays(d.e, [{ x: l.x + 20, y: l.y + 20, contenu: { outils: 0.49 } }], {}, { outils: 0.51 });
+    const s = e.simulation!;
+    return { arbre: d.s.id, e: avecSim(e, vrais
+      ? { outils: { ...s.outils!, liste: s.outils!.liste.filter((o) => o.outil === 'hache').slice(0, 1).map((o) => ({ ...o, reparations: 99, usure: QUALITES[o.qualite].duree - 0.02 })) } }
+      : { outillage: { ...s.outillage, fortune: 0, usureFer: OUTILS.fer.duree - 0.02 } }) };
+  }
+  it.each([['compté', false], ['tenu en main', true]] as const)('le dernier outil, %s et coupé en deux tas, casse : il s’en va tout entier, et aucun autre n’apparaît', (_nom, vrais) => {
+    const { e: e0, arbre } = coupe(vrais);
+    let e = ok(S.ordonner(avecSim(e0, { rangeSeul: false }), S.ID_JOUEUR, { genre: 'abattre', sauvageId: arbre })).etat;
+    for (let i = 0; i < 60 * 12 && !e.simulation!.bilan.use.outils; i++) { e = S.avancer(e, 1 / 60); verifierComptes(e, `minute ${i}`); }
+    expect(e.simulation!.bilan.use.outils).toBeCloseTo(1, 6);
+    expect(toutCompter(e).outils ?? 0).toBe(0);
+    if (vrais) expect(e.simulation!.outils!.liste).toEqual([]);
+  }, 60_000);
+
+  it('à l’ouverture, un outil coupé se recolle : le même nombre, des tas entiers, et le reste du pays inchangé', () => {
+    const { e } = coupe(true);
+    const lue = ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
+    const r = ok(S.recollerOutils(lue)).etat;
+    const outils = [...r.simulation!.stocks.map((s) => s.contenu), ...r.simulation!.personnes.map((q) => q.porte)].flatMap((c) => c.outils ?? []);
+    expect(outils).toEqual([1]);
+    const { outils: _a, ...avant } = toutCompter(lue);
+    const { outils: _b, ...apres } = toutCompter(r);
+    expect(apres).toEqual(avant);
+    expect(r.simulation!.outils).toEqual(lue.simulation!.outils);
+    verifierComptes(r);
+    // Tout est entier : l'état lui-même. Et l'ouverture du jeu le fait.
+    expect(ok(S.recollerOutils(r)).etat).toBe(r);
+    expect([...allumer(lue).simulation!.stocks.map((s) => s.contenu)].every((c) => Number.isInteger(c.outils ?? 0))).toBe(true);
+  });
 });

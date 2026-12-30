@@ -20,7 +20,7 @@ import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
 import { guesOuverts } from '../carte/gues';
 import { recetteTenue } from './peche';
-import { abordStock, chargeDe, conteneursDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, stockDe, tientDansLeSac } from './stocks';
+import { ENTIERES, abordStock, chargeDe, conteneursDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, sansCouper, stockDe, tientDansLeSac } from './stocks';
 import { reservePour } from './travaux';
 import { type ResultatTache, commander } from './taches';
 
@@ -394,8 +394,9 @@ export function detacher(m: Monde, p: Personne): Personne {
     porte = {};
   }
   for (const [r, q] of entrees(porte)) {
-    const trop = Math.min(q, (chargeDe(porte) - CAPACITE_PORTAGE) / poidsDe(r));
+    let trop = Math.min(q, (chargeDe(porte) - CAPACITE_PORTAGE) / poidsDe(r));
     if (trop <= 1e-6) continue;
+    if (ENTIERES.has(r)) trop = Math.min(q, Math.ceil(trop - 1e-6));
     poserASol(m, r, trop, p.x, p.y);
     porte = changer(porte, r, -trop);
   }
@@ -492,7 +493,7 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
     const avant = chargeDe(porte);
     let libre = portage(m, p) - avant;
     for (const { s, charge } of aCharger(m, a.lieu!)) for (const [res, q0] of charge) {
-      const q = Math.min(q0, libre / poidsDe(res));
+      const q = sansCouper(res, Math.min(q0, libre / poidsDe(res)));
       if (q <= 1e-6 || !prendSorte(p, porte, res)) continue;
       const la = m.sim.stocks.find((x) => x.id === s.id);
       if (!la) break;

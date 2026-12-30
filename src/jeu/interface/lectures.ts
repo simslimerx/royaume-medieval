@@ -132,6 +132,7 @@ export const annulerOrdres = sure('annulerOrdres', S.annulerOrdres, REFUS);
 export const annulerTache = sure('annulerTache', S.annulerTache, REFUS);
 export const allerA = sure('allerA', S.allerA, REFUS);
 export const arreterJoueur = sure('arreterJoueur', S.arreterJoueur, REFUS);
+export const recollerOutils = sure('recollerOutils', S.recollerOutils, REFUS);
 export const separerChamps = sure('separerChamps', S.separerChamps, REFUS);
 export const creerChamp = sure('creerChamp', S.creerChamp, REFUS);
 export const changerCulture = sure('changerCulture', S.changerCulture, REFUS);

@@ -3,7 +3,7 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { equiper, legroupe, paysDeChasse, poserLeJoueur } from '../../src/jeu/banc/chasse';
-import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { domaine, engagerA, epandre, garnir, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, auJour, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { unVillage } from '../../src/jeu/banc/village';
 import * as M from '../../src/modele';
@@ -11,7 +11,8 @@ import { type Alea, creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
 import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { fermer, ouvrir } from '../../src/simulation/monde';
-import { poserASol } from '../../src/simulation/stocks';
+import { CARAVANE } from '../../src/simulation/donnees/caravane';
+import { ENTIERES, poserASol } from '../../src/simulation/stocks';
 import { tirerCote, tracerPiece } from '../modele/outils';
 import { brancher, ok } from './joueur';
 import { mine, miner, profonde } from './mine-outils';
@@ -42,7 +43,12 @@ function comparer(avant: Compte, e: EtatJeu, ou: string): Compte {
   const fautes = [...new Set([...Object.keys(avant), ...Object.keys(la)])].map((r) => [r, (la[r] ?? 0) - (avant[r] ?? 0)] as const).filter(([, d]) => Math.abs(d) > 1e-5);
   if (fautes.length) throw new Error(`${ou} : ${fautes.map(([r, d]) => `${r} ${d > 0 ? `+${d.toFixed(3)} apparu de rien` : `${d.toFixed(3)} disparu`}`).join(' ; ')}`);
   const s = e.simulation!;
-  for (const c of [...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), ...s.chantiers.map((x) => x.apporte)]) for (const [r, q] of Object.entries(c)) if (q < 0) throw new Error(`${ou} : ${r} négatif (${q})`);
+  for (const c of [...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), ...s.chantiers.map((x) => x.apporte)]) for (const [r, q] of Object.entries(c)) {
+    if (q < 0) throw new Error(`${ou} : ${r} négatif (${q})`);
+    // Un outil est entier ou n'est pas : jamais un morceau ici et l'autre là.
+    if (ENTIERES.has(r as IdRessource) && Math.abs(q - Math.round(q)) > 1e-6) throw new Error(`${ou} : ${r} coupé en morceaux (${q})`);
+  }
+  for (const x of s.elevage?.enclos ?? []) for (const t of x.troupes) if (!Number.isInteger(t.adultes)) throw new Error(`${ou} : ${t.espece} coupé en morceaux (${t.adultes})`);
   return la;
 }
 /** Quatre gestes du joueur par jour, et les comptes chaque soir. */
@@ -96,6 +102,9 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     e = ok(M.poserExterieur(e, { type: 'four_banal', point: p(44, 22) })).etat;
     for (const [i, type] of (['meule_bras', 'huche_pain'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 })).etat;
     e = donner(batiTout(e), 'outils', 6, p(10, 13));
+    // Une caravane où il reste la place d'un outil et demi : c'est là que l'on en coupait un.
+    const chariot = e.simulation!.caravane?.objetId;
+    if (chariot && a.chance(0.5)) e = garnir(e, chariot, 'pain', CARAVANE.capacite - 1.5);
     (['menuisier', 'transporteur', 'boulanger', 'meunier'] as const).slice(0, a.entier(1, 4)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
     e = epandre(loger(e), 'bois', a.entier(30, 70), p(16 + a.entier(0, 6), 16), 24);
     for (const r of VRAC) if (a.chance(0.7)) e = epandre(e, r, a.entier(3, 25), p(14 + a.entier(0, 14), 15 + a.entier(0, 8)), 24);

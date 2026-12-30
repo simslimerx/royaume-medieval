@@ -56,7 +56,7 @@ import { SOIF } from './donnees/soif';
 import { type Porte, passantDe, portes } from './portes';
 import { intention } from './vocation';
 import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue, mettre } from './monde';
-import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, stockDe, tasVoisin, tientDansLeSac } from './stocks';
+import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, sansCouper, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
@@ -943,7 +943,7 @@ function porter(m: Monde, p: Personne): Personne {
     const seule = seLanceSeule(m, a.vers) || (!!m.sim.fours && !!abordDuFour(m, a.vers!) && horsDeLaGarde(m, s, a.ressource!) > RIEN);
     for (const [res, q0] of [[a.ressource!, quantite(s.contenu, a.ressource!)] as const, ...entrees(s.contenu).filter(([x]) => x !== a.ressource && !(s.baluchon && tientDansLeSac(x) && stockDe(m, a.vers)))]) {
       const place = placeVers(m, a.vers!, res, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, res));
-      const q = Math.min(seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place);
+      const q = sansCouper(res, Math.min(seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place));
       if (q <= RIEN || !prendSorte(p, porte, res)) continue;
       prendre(m, stockDe(m, s.id)!, res, q);
       porte = changer(porte, res, q);

@@ -185,6 +185,10 @@ export const deposer = (m: Monde, s: Stock, r: IdRessource, q: number): void => 
 const auSec = (c: Contenu): number => entrees(c).reduce((n, [r, q]) => n + (tientDansLeSac(r) ? q : 0), 0);
 /** Place de ce sac : écrite sur lui depuis que les vivres du départ ont doublé ; une partie commencée avant garde le sien. */
 export const tailleDuSac = (s: Pick<Stock, 'place'>): number => s.place ?? SAC;
+/** Ce qui ne se coupe pas : un outil est entier ou n'est pas. */
+export const ENTIERES: ReadonlySet<IdRessource> = new Set<IdRessource>(['outils', 'meubles']);
+/** Cette quantité-là, sans rien couper de ce qui ne se coupe pas : on n'en range ni n'en porte jamais un morceau. */
+export const sansCouper = (r: IdRessource, q: number): number => (ENTIERES.has(r) ? Math.floor(q + 1e-6) : q);
 /** Place libre d'un stock pour une ressource (0 s'il ne la garde pas). */
 export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   // Le sac du baluchon garde au sec la nourriture et les graines.
@@ -193,7 +197,7 @@ export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   const c = k && capaciteDe(k.type);
   if (!c || !accepteIci(etat, k.type, r)) return 0;
   const x = casesDe(etat, k);
-  return x ? placeCases(s.contenu, x.choix, x.par, r) : Math.max(0, c.quantite - total(s.contenu));
+  return sansCouper(r, x ? placeCases(s.contenu, x.choix, x.par, r) : Math.max(0, c.quantite - total(s.contenu)));
 }
 const reservesVues = memoire<readonly { i: number; id: string }[]>();
 let reserves: readonly { i: number; id: string }[] = [];
