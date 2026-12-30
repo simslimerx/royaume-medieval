@@ -333,7 +333,7 @@ export function alertesPrets(m: Monde): Alerte[] {
     const palier = PRET.rappels.filter((x) => j <= x).at(-1)!;
     const du = Math.ceil(detteDe(p, m.sim.pas) - 1e-9);
     const pauvre = m.sim.pieces < du;
-    res.push({ id: `pret:${p.id}:${j ? palier : 0}`, niveau: j <= 1 && pauvre ? 'grave' : pauvre || j <= 6 ? 'attention' : 'info', phrase: `Ta dette de ${enPieces(du)} est à rendre ${j ? `dans ${j} jour${s(j)}` : 'aujourd’hui, avant 18 h'}.${pauvre ? ` Sinon, il prendra ta garantie : ${liste(p.gages.map((g) => decrire(m, g)))}.` : ''}` });
+    res.push({ id: `pret:${p.id}:${j ? palier : 0}`, niveau: j <= 1 && pauvre ? 'grave' : pauvre || j <= 6 ? 'attention' : 'info', phrase: `Ta dette de ${enPieces(du)} est à rendre ${j ? `dans ${j} jour${s(j)}` : 'aujourd’hui, avant 18 h'}.${pauvre ? ` Sinon, il prendra ta garantie : ${liste(p.gages.map((g) => decrire(m, g)))}.` : ''}`, court: { titre: `Dette : ${enPieces(du)}`, etat: j > 1 ? `À rendre dans ${j} jours` : j ? 'À rendre demain' : 'À rendre avant 18 h' } });
   }
   return res;
 }

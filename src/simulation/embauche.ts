@@ -238,6 +238,13 @@ export function phrasePlainte(m: Pick<Monde, 'sim'>, p: Personne): string | null
   const f = motsDe(p, plainte.raison);
   return `${p.nom} ${f.ouvrier} et travaille mal : ${f.remede}, ou ${estFemme(p) ? 'elle' : 'il'} partira dans ${n} jour${n > 1 ? 's' : ''}.`;
 }
+/** La même menace, en court : « Part demain : paie-le ». */
+export function plainteEnCourt(m: Pick<Monde, 'sim'>, p: Personne): string {
+  const n = Math.max(1, Math.ceil(joursAvantDepart(m, p)));
+  const [il, e] = estFemme(p) ? ['elle', 'e'] : ['il', ''];
+  const quoi = { impaye: e ? 'paie-la' : 'paie-le', faim: `${il} a faim`, froid: `${il} a froid`, sans_toit: 'sans lit', epuise: `épuisé${e}` }[p.contrat!.plainte!.raison];
+  return `${n > 1 ? `Part dans ${n} jours` : 'Part demain'} : ${quoi}`;
+}
 /** Le nom d'un métier pour cette personne : « fileuse », « fileur ». Le personnage du joueur est un homme, quel que soit son nom, sauf s'il a choisi. */
 export const metierPour = (x: IdMetier, p: Pick<Personne, 'id' | 'nom'> & { vie?: Vie | undefined }): string => {
   const { nom, elle, lui } = METIERS[x];

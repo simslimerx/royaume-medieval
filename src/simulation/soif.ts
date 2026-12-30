@@ -19,6 +19,7 @@ import { ABRIS } from './donnees/chantiers';
 import { BALUCHON, ID_JOUEUR } from './donnees/depart';
 import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
+import { estFemme } from './embauche';
 import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau, puitsBatis } from './eau';
 import { trouverOu } from './lieux';
@@ -453,7 +454,7 @@ export function alertesSoif(m: Monde): Alerte[] {
     const etatDit = soif >= SANTE.bout ? (moi ? 'Tu t’affaiblis faute d’eau' : `${p.nom} s’affaiblit faute d’eau`)
       : `${moi ? 'Tu as' : `${p.nom} a`} soif${soif >= GENE.soif.seuil ? (moi ? ' et travailles moins bien' : ' et travaille moins bien') : ''}`;
     const suite = s ? `${moi ? 'envoie-toi' : 'envoie-le'} boire ${moi && s.genre === 'outre' ? 'à ton outre' : NOMS_EAU[s.genre]}` : puits ? 'finis ton puits, il passe avant le reste' : 'il n’y a pas d’eau à portée, creuse un puits de fortune';
-    res.push({ id: `soif:${p.id}`, niveau: soif >= SANTE.bout ? 'grave' : 'attention', phrase: `${etatDit} : ${suite}.`, ou: { x: p.x, y: p.y }, personneId: p.id, ...(s ? { remede: { genre: 'boire', nom: 'Boire', personneId: p.id } } : !puits && { remede: CREUSER }) });
+    res.push({ id: `soif:${p.id}`, niveau: soif >= SANTE.bout ? 'grave' : 'attention', phrase: `${etatDit} : ${suite}.`, court: { titre: moi ? 'Toi' : p.nom, etat: !s ? 'Soif, pas d’eau' : moi ? 'Tu as très soif' : `${estFemme(p) ? 'Elle' : 'Il'} a très soif` }, ou: { x: p.x, y: p.y }, personneId: p.id, ...(s ? { remede: { genre: 'boire', nom: 'Boire', personneId: p.id } } : !puits && { remede: CREUSER }) });
   }
   return res;
 }
