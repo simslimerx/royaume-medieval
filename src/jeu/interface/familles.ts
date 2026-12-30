@@ -26,7 +26,7 @@ export class Familles {
   /** La petite carte ouverte ; `details` : ses membres, son caractère, ses goûts. */
   carte: { id: string; details: boolean } | null = null;
   /** La question posée dans la petite carte, avant « Oui ». */
-  private question: 'racheter' | 'renvoyer' | null = null;
+  private question: 'racheter' | 'renvoyer' | 'refuser' | null = null;
   trace: TraceParcelle | null = null;
   /** Le membre que la caméra suit. */
   suivi: string | null = null;
@@ -89,12 +89,8 @@ export class Familles {
     this.question = null;
     this.s.version++;
   }
-  refuser(): void {
-    const { carte } = this;
-    if (!carte) return;
-    this.s.nouvelleAction();
-    if (this.s.recolte.appliquer(refuserFamille(this.etat, carte.id))) this.fermer();
-  }
+  /** Ils repartent pour de bon : la question d'abord. */
+  refuser(): void { this.question = this.question === 'refuser' ? null : 'refuser'; }
   private faire(commande: (etat: Session['partie']['etat'], id: string) => ResultatTache): boolean {
     const { carte, s } = this;
     if (!carte) return false;
@@ -114,6 +110,10 @@ export class Familles {
       const l = this.lireLaissee();
       return l?.possible ? { titre: `Racheter la maison des ${l.de} ?`, texte: direCout(l.prix) } : null;
     }
+    if (this.question === 'refuser') {
+      const f = this.lire();
+      return f && (f.etape === 'arrive' || f.etape === 'attend') ? { titre: `Refuser les ${f.nom} ?`, texte: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt' } : null;
+    }
     const f = this.question && this.carte?.details ? this.lire() : null;
     return f?.compte?.renvoyable ? { titre: `Renvoyer les ${f.nom} ?`, texte: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
   }
@@ -123,7 +123,7 @@ export class Familles {
     if (!this.lireQuestion()) return;
     this.question = null;
     if (question === 'renvoyer') this.faire(renvoyerFamille);
-    else if (this.faire(racheterMaison)) this.fermer();
+    else if (this.faire(question === 'refuser' ? refuserFamille : racheterMaison)) this.fermer();
   }
   /** Ils demandent un ouvrier : le leur prêter quelques jours, ou non. */
   repondreBras(oui: boolean): void { this.faire((e) => repondreBras(e, oui)); }

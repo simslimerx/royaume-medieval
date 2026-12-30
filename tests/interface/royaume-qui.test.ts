@@ -157,6 +157,22 @@ describe('demander Oui, dans la petite carte d’une famille', () => {
     expect(pieces()).toBeLessThan(4000);
     expect(f.carte).toBeNull();
   });
+  it('refuser une famille qui se présente : la question d’abord, et « Oui » les fait repartir', () => {
+    const { s } = telephone(quandIlsAttendent(seul));
+    const f = s.familles;
+    const { id } = familles(s.partie.etat)[0]!;
+    const attend = () => familles(s.partie.etat).find((x) => x.id === id)?.etape === 'attend';
+    f.ouvrir(id);
+    f.refuser();
+    expect(f.lireQuestion()).toEqual({ titre: expect.stringMatching(/^Refuser les \S+ \?$/), texte: 'Ils reprennent la route aussitôt' });
+    expect(attend(), 'un seul toucher ne les renvoie pas').toBe(true);
+    f.refuser();
+    f.repondre();
+    expect([f.lireQuestion(), attend()]).toEqual([null, true]);
+    f.refuser();
+    f.repondre();
+    expect([attend(), f.carte]).toEqual([false, null]);
+  });
   it('à moins de cent pièces, tout de suite ; fermer la carte oublie la question', () => {
     const e = avecSim(partis(), { pieces: 4000 });
     const { s } = telephone(e);
