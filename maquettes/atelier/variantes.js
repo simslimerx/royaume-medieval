@@ -1668,8 +1668,24 @@ const dessinerD = (genre) => (jeu, o) => {
 };
 window.VARIANTES['Aide · Dessins'] = { D: dessinerD('carte'), B: dessinerD('couleur'), C: dessinerD('encre') };
 
+/** Plus de vingt personnes : ceux qui ont un souci, puis une rangée par métier. */
+const VILLE_M = [['Paysans', 62, ['Alix', 'Bertin', 'Clément', 'Denis', 'Eudes']], ['Bûcherons', 24, ['Robin', 'Firmin', 'Gontran']], ['Transporteurs', 31, ['Hervé', 'Isabeau', 'Josse']], ['Maçons', 12, ['Lambert', 'Mahaut']], ['Boulangers', 5, ['Nicole', 'Oudin']], ['Sans métier', 9, ['Pernelle', 'Raoul']]];
+function grandeVilleM(jeu, o) {
+  const sec = [...jeu.querySelectorAll('.essentiel-m > section')].find((s) => /^Au travail/.test(propre(s.querySelector('h2')))), c = sec?.querySelector('.cadre-r'); if (!c) return;
+  const mals = [...c.querySelectorAll('.qui-m.mal')], img = [...c.querySelectorAll('.qui-m img')].map((i) => i.cloneNode()), garde = mals.flatMap((b) => [b, c.querySelector('#pli-' + b.dataset.pli)]);
+  const qui = (nom, dit, i, mal) => { const l = ligneG(img[i % img.length], nom, dit, boutonM('Voir', { va: o.D.depart.accueil, dit: nom }, true), []); if (mal) l.classList.add('attention'); return l; };
+  sec.querySelector('h2').textContent = 'Ceux qui ont un souci : 3'; c.replaceChildren(...garde, qui('Margot, paysanne', 'A pris froid', 2, true));
+  const s = faire('<section><h2>Au travail : 143, pour 412 pièces par jour</h2><div class="cadre-r plis-m"></div></section>');
+  VILLE_M.forEach(([m, n, l], i) => s.lastChild.append(pli('ville-' + i, m, String(n), [...l.map((x, j) => qui(x, x === 'Robin' ? 'Prêté aux Noël, encore 3 jours' : 'Travaille', i + j)), faire(`<p class="doux petit-mot">Et ${n - l.length} autres</p>`)], [])));
+  sec.after(s); const z = jeu.querySelector('#pli-afaire'); if (z) { z.prepend(rangM(TRACES.argent, 'Plus assez pour les salaires', '412 pièces par jour, tu en as 240', boutonM('Vendre', { va: o.D.avance.cles['ecran/Commerce'] }), ['afaire'], true)); compter(z.closest('section')); }
+}
 // ───── Les réponses du créateur qui changent un mot ou une phrase dans une page déjà choisie ─────
-window.REPONDRE = (jeu, menu) => {
+window.REPONDRE = (jeu, menu, o) => {
+  // Une grosse dépense demande « Oui », juste dessous.
+  if (/Commerce$/.test(menu)) [...jeu.querySelectorAll('.ligne-r .regler-m:not(.pas-encore)')].filter((b) => propre(b) === 'Acheter').forEach((b, i) => { const l = b.closest('.ligne-r'), prix = parseInt(propre(l.querySelector('.doux')).replace(/(\d) (?=\d)/g, '$1'), 10); if (!(prix >= 100)) return; const nom = propre(l.querySelector('b')), n = faire(`<button type="button" class="regler-m discret" data-pli="achat-${i}" data-seul aria-expanded="false">Acheter</button>`), z = faire(`<div class="dedans-m oui-m" id="pli-achat-${i}" hidden></div>`); z.append(ligneG(null, `Payer ${prix} pièces ?`, `${nom} : cela ne s’annule pas`, boutonM('Oui', { reste: b.dataset.rester }), [])); b.replaceWith(n); l.after(z); });
+  // Une grande ville : une ligne par sorte.
+  if (o?.k === 'auj_ville') { const z = jeu.querySelector('#pli-afaire'), v = (va, dit) => boutonM('Voir', { va, dit }); if (z) { z.prepend(rangM(TRACES.manger, '14 personnes ont faim', 'Colin, Margot, Robin et 11 autres', v('gens_ville', 'Ceux qui ont un souci sont en haut.'), ['afaire'], true), rangM(TRACES.gens, '3 familles sont malheureuses', 'Leur toit fuit', v('familles_variees'), ['afaire'], true), rangM(TRACES.manger, '5 champs à récolter', 'Du blé et des légumes', v(o.D.depart.accueil, 'Le premier champ.'), ['afaire'], true), rangM(TRACES.travaux, '58 bûches manquent', 'Pour tes chantiers', v(o.D.avance.cles['ecran/Réserves']), ['afaire'], true)); compter(z.closest('section')); } }
+  if (o?.k === 'gens_ville') grandeVilleM(jeu, o);
   if (/Prêts$/.test(menu)) {
     for (const l of jeu.querySelectorAll('.dette-a .ligne-r')) { const b = propre(l.querySelector('b')), d = l.querySelector('.doux'); if (b === '12 jours de plus') d.textContent = '9 pièces de plus à rendre'; if (/^En garantie : armoire/.test(b)) d.textContent = 'Si tu ne rends pas : d’abord les pièces de ta bourse (pas le coffre), puis l’armoire'; }
     for (const z of jeu.querySelectorAll('.emprunt-a > .paie-m')) { const t = faire('<p class="aussi-m">Il peut aussi prendre des marchandises.</p>'); z.before(t); }
