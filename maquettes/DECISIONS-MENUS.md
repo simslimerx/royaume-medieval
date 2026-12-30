@@ -58,6 +58,7 @@ Version « lignes » (D), avec la section « À faire » de la version B. Compac
 1. **« À faire »**, une rangée dans un cadre rouge, comme sur les autres pages (voir le standard) : le nom à gauche, le nombre de lignes à droite, le chevron. Fermée quand on arrive ; la toucher ouvre les lignes dessous, dans le même cadre. Absente s'il n'y a rien. Dedans :
    - « 1 habitant sans lit » / « Place libre dans Maison 4 » (une maison finie sans aucun lit ; sinon « Pose un lit de plus ») / **Poser** : ouvre Construire, Meubler, avec « Les lits sont dans Dormir. »
    - « Toit troué » / « Maison 2 » / **Réparer**. De même « Toit qui vieillit », « Toit brûlé », « Toit abîmé par la tempête ». Seulement quand le jeu dit que cela presse (`presse` dans `aReparer`) et que la réparation n'est pas déjà demandée.
+   - Le toit d'une halle, seulement quand il presse, avec la même règle : « Toit troué » / « Halle 2 » / **Réparer**. Nulle part ailleurs dans la page.
    - « Le four est en panne » / « Zone commune 1 » / **Réparer** : le « Remettre en état » d'aujourd'hui.
 2. **« Maisons : 8 lits pour 9 »** (lits prêts, puis habitants) : une ligne par logement, ceux qui ont quelque chose à régler en premier. Le nom, puis « 2 lits, toit troué », la jauge du toit (celle de l'ouvrage, en brun, si la maison est en chantier), et un seul bouton :
    - **Réparer** si le toit presse ; sinon **Meubler** s'il n'y a aucun lit ; sinon **Voir**.
@@ -131,6 +132,7 @@ Version « bulle », partout pareille : toucher **Mon rang**, **Gens**, **Biens*
 - **La page où l'on est** est en foncé.
 - **Un point rouge** sur le pictogramme quand la page demande l'attention : Rang si la fortune baisse ; Ouvriers si quelqu'un se plaint ; Ma famille si une question attend une réponse (prénom, métier) ; Réserves si un rangement est plein ; Outils si l'un est à réparer ; Bêtes si une bête manque de place ou de soins ; Maisons s'il y a moins de lits que d'habitants. Les autres : jamais. La voix lit la raison.
 - **Elle s'ouvre depuis n'importe quelle page de Royaume**, par-dessus. Toucher un nom y mène et la referme. Toucher un autre bouton du bas passe à sa bulle. Toucher à côté, ou le même bouton encore, la referme sans rien faire d'autre.
+- **Retoucher le bouton de la rubrique où l'on est** (demandé par le créateur) : ferme Royaume et revient à la carte, en mode **Agir**. Par exemple, **Argent** quand on est dans Commerce, Impôts ou Prêts. Pareil pour Mon rang, Gens, Domaine et Aujourd'hui, et depuis leurs pages intérieures. La bulle de cette rubrique ne s'ouvre donc plus par le bouton du bas : pour changer de page dans la même rubrique, on touche le nom en haut (« Commerce ⌄ »). Si une bulle est déjà ouverte, toucher le bouton la referme d'abord.
 - **Disparaissent** : toutes les rangées d'onglets au-dessus de la barre.
 - **Nouveau en haut de chaque page** : son nom avec un chevron (« Réserves ⌄ ») ; le toucher ouvre la même bulle.
 
@@ -369,7 +371,7 @@ Rien pour le moment.
 - **M1, une maison prêtée ou vendue à une famille** : ses lits ne comptent plus dans le titre, et on écrit « Les Noël y vivent » sous le nom. Le créateur est d'accord pour changer ce compte du jeu.
 - **M2, un lieu commun** : **Réparer** en clair dès la moitié de la jauge, en rouge en panne.
 - **M3, aucune maison** : la phrase d'aujourd'hui, sans bouton.
-- **M4, le toit d'une halle** : pas encore posée ; rien ici en attendant.
+- **M4, le toit d'une halle** : oui. Quand il presse, une ligne dans « À faire » : « Toit troué » / « Halle 2 » / **Réparer**. Sinon, rien.
 - **M5, « Retirer » une zone** : demander « Retirer la zone ? » / **Oui**, comme pour Renvoyer.
 
 **Aujourd'hui**

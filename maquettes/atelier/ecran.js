@@ -190,6 +190,8 @@ jeu.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-va],button,summary,input,label');
   // La bulle des boutons du bas s'ouvre et se ferme sur place, sans changer de page.
   if (choixVariantes['Royaume · Biens'] === 'F') {
+    // Retoucher le bouton de la rubrique où l'on est : la carte, en Agir. Une bulle ouverte se ferme d'abord.
+    if (!$('.bulle-biens') && b?.closest('.onglets') && $('.royaume') && b.getAttribute('aria-pressed') === 'true') return aller(D.depart.agir);
     const bulle = $('.bulle-biens'), titre = b?.hasAttribute('data-bulle');
     const rub = titre ? $('.ecrans-r').getAttribute('aria-label') : b?.closest('.onglets') && window.RUBRIQUES[net(b)] ? net(b) : '';
     if (bulle && !bulle.contains(ev.target)) { const meme = bulle.dataset.rubrique === rub; bulle.remove(); if (meme || !b?.closest('.onglets')) return; }
