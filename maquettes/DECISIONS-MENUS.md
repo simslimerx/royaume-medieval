@@ -6,34 +6,6 @@ La maquette : `maquettes/menus.html` (un seul fichier, à ouvrir dans un navigat
 
 ## Menus arrêtés
 
-### Royaume, onglet « Aujourd’hui » (30 décembre)
-
-Le créateur a comparé plusieurs présentations et choisi « l'essentiel d'abord ». À voir dans la maquette : Aller à…, Royaume, Aujourd'hui, « Choisi » (« Avant » est le jeu actuel).
-
-La page, de haut en bas :
-
-1. **Le temps**, en une ligne (nouveau) : pictogramme du jour, « Pluie le matin » en gras, à droite « demain : nuageux », et un chevron. La toucher déplie les deux lignes d'aujourd'hui (« Aujourd’hui : Pluie le matin, de 5 h à 14 h », « Demain : Nuageux »). La section « Le temps » disparaît.
-2. **« Ce qui presse (3) »** remplace « Ce qui manque », cadre rouge, le nombre de lignes entre parenthèses. Une ligne par sorte de problème : titre court en gras, explication en petit, et un bouton rouge qui mène là où ça se règle.
-   - Hiver : « L’hiver arrive dans 3 jours » / « Il manque 5 jours de nourriture » / bouton **Ramasser** : passe en Agir, avec « Tiens le doigt sur un buisson pour cueillir ses baies. »
-   - Lits : « 3 ouvriers dorment dehors » (un seul : « Colin dort dehors ») / « Un lit ou une hutte avant 3 jours » (le délai le plus court) / bouton **Loger** : ouvre Construire, Meubler, Dormir. La ligne « Il manque 1 lit » se fond dans celle-ci ; si personne ne dort dehors, elle reste seule : « Il manque 1 lit » / « Pose un lit sous un toit ».
-   - Rangements pleins : « Plus de place : bois et pierre » / « Pose un bûcher et un tas de pierres » / bouton **Poser** : ouvre Construire, Jardin, Abris.
-   - Pas de réserve : « Pas de réserve : fer » / « Pose un râtelier à barres » / bouton **Poser** : ouvre Construire, Meubler.
-   - Les autres alertes gardent leur phrase et leur bouton d'aujourd'hui.
-   - Rien à signaler : une seule ligne, « Rien ne presse aujourd’hui. »
-3. **« On t’attend »** remplace « À savoir ». Phrases raccourcies : « Une lettre t’attend », « Le marchand est là jusqu’à 17 h », « Choisis tes couleurs », « Les Noël veulent Colin 4 jours, pour 50 pièces », « Tu as un fils : son prénom ? », « Thomas, 12 ans : son métier ? », « Ta fortune baisse : répare tes toits » ; la phrase entière reste lue par la voix, et se retrouve là où mène le bouton. Les autres gardent leur phrase d'aujourd'hui. Les liens « Voir » deviennent des boutons clairs qui disent ce qu'ils font : **Lire** (lettre), **Y aller** (marchand), **Choisir** (couleurs, prénom, métier d'un enfant), **Répondre** (une famille demande un ouvrier), **Voir** pour le reste. « Il n’y a rien à faire… » n'y est plus : « Toi » le dit déjà. La section disparaît si elle est vide.
-4. **« Toi »** : sa propre section, avec son titre et son cadre, toujours ouverte. Même contenu qu'aujourd'hui.
-5. **« Le reste »** : deux rangées, dans cet ordre.
-   - **Travaux en cours** : ouverte d'avance, le nombre de travaux à droite ; mêmes lignes qu'aujourd'hui, ou « Aucun chantier, aucun champ, rien de désigné. » On peut la replier.
-   - **Lettres** (leur nombre), repliée ; absente s'il n'y en a pas.
-
-La page est compacte, à la demande du créateur : titres de section de 16 pixels avec 10 pixels au-dessus et 4 au-dessous, lignes de 44 pixels au moins avec 4 pixels d'air, texte de 14 pixels, explications de 12,5, pictogrammes de 20.
-
-Tous les boutons de la page (Ramasser, Loger, Poser, Lire, Y aller, Choisir, Répondre, Voir, Relire) ont la même petite taille, 76 sur 32 pixels (texte de 13 pixels) ; la zone qui répond au doigt reste d'au moins 44 pixels de haut, sans se voir. Ils s'alignent en une seule colonne à droite.
-
-Disparaissent de cette page : les quatre cases du haut (habitants, lits, à manger, pièces), les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas), et la section « Plus tard » avec son bouton gris « Justice ». Exception voulue par le créateur, pour cette page seulement : ailleurs, ce qui n'est pas encore fait reste montré en gris.
-
-Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
-
 ### Royaume, Biens, page « Chasse » (30 décembre)
 
 Version « cases ». Compacte comme « Aujourd'hui ». Autorisation finale donnée par le créateur : à appliquer.
@@ -77,6 +49,34 @@ Comme pour « Chasse », la maquette la montre avec son nom en haut et la bulle 
 La maquette montre un village d'exemple, avec les phrases du jeu.
 
 ## Choisis, en attente de l'autorisation finale (ne pas appliquer avant)
+
+### Royaume, onglet « Aujourd’hui » (30 décembre)
+
+Le créateur a comparé plusieurs présentations et choisi « l'essentiel d'abord ». À voir dans la maquette : Aller à…, Royaume, Aujourd'hui, « Choisi » (« Avant » est le jeu actuel).
+
+La page, de haut en bas :
+
+1. **Le temps**, en une ligne (nouveau) : pictogramme du jour, « Pluie le matin » en gras, à droite « demain : nuageux », et un chevron. La toucher déplie les deux lignes d'aujourd'hui (« Aujourd’hui : Pluie le matin, de 5 h à 14 h », « Demain : Nuageux »). La section « Le temps » disparaît.
+2. **« Ce qui presse (3) »** remplace « Ce qui manque », cadre rouge, le nombre de lignes entre parenthèses. Une ligne par sorte de problème : titre court en gras, explication en petit, et un bouton rouge qui mène là où ça se règle.
+   - Hiver : « L’hiver arrive dans 3 jours » / « Il manque 5 jours de nourriture » / bouton **Ramasser** : passe en Agir, avec « Tiens le doigt sur un buisson pour cueillir ses baies. »
+   - Lits : « 3 ouvriers dorment dehors » (un seul : « Colin dort dehors ») / « Un lit ou une hutte avant 3 jours » (le délai le plus court) / bouton **Loger** : ouvre Construire, Meubler, Dormir. La ligne « Il manque 1 lit » se fond dans celle-ci ; si personne ne dort dehors, elle reste seule : « Il manque 1 lit » / « Pose un lit sous un toit ».
+   - Rangements pleins : « Plus de place : bois et pierre » / « Pose un bûcher et un tas de pierres » / bouton **Poser** : ouvre Construire, Jardin, Abris.
+   - Pas de réserve : « Pas de réserve : fer » / « Pose un râtelier à barres » / bouton **Poser** : ouvre Construire, Meubler.
+   - Les autres alertes gardent leur phrase et leur bouton d'aujourd'hui.
+   - Rien à signaler : une seule ligne, « Rien ne presse aujourd’hui. »
+3. **« On t’attend »** remplace « À savoir ». Phrases raccourcies : « Une lettre t’attend », « Le marchand est là jusqu’à 17 h », « Choisis tes couleurs », « Les Noël veulent Colin 4 jours, pour 50 pièces », « Tu as un fils : son prénom ? », « Thomas, 12 ans : son métier ? », « Ta fortune baisse : répare tes toits » ; la phrase entière reste lue par la voix, et se retrouve là où mène le bouton. Les autres gardent leur phrase d'aujourd'hui. Les liens « Voir » deviennent des boutons clairs qui disent ce qu'ils font : **Lire** (lettre), **Y aller** (marchand), **Choisir** (couleurs, prénom, métier d'un enfant), **Répondre** (une famille demande un ouvrier), **Voir** pour le reste. « Il n’y a rien à faire… » n'y est plus : « Toi » le dit déjà. La section disparaît si elle est vide.
+4. **« Toi »** : sa propre section, avec son titre et son cadre, toujours ouverte. Même contenu qu'aujourd'hui.
+5. **« Le reste »** : deux rangées, dans cet ordre.
+   - **Travaux en cours** : ouverte d'avance, le nombre de travaux à droite ; mêmes lignes qu'aujourd'hui, ou « Aucun chantier, aucun champ, rien de désigné. » On peut la replier.
+   - **Lettres** (leur nombre), repliée ; absente s'il n'y en a pas.
+
+La page est compacte, à la demande du créateur : titres de section de 16 pixels avec 10 pixels au-dessus et 4 au-dessous, lignes de 44 pixels au moins avec 4 pixels d'air, texte de 14 pixels, explications de 12,5, pictogrammes de 20.
+
+Tous les boutons de la page (Ramasser, Loger, Poser, Lire, Y aller, Choisir, Répondre, Voir, Relire) ont la même petite taille, 76 sur 32 pixels (texte de 13 pixels) ; la zone qui répond au doigt reste d'au moins 44 pixels de haut, sans se voir. Ils s'alignent en une seule colonne à droite.
+
+Disparaissent de cette page : les quatre cases du haut (habitants, lits, à manger, pièces), les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas), et la section « Plus tard » avec son bouton gris « Justice ». Exception voulue par le créateur, pour cette page seulement : ailleurs, ce qui n'est pas encore fait reste montré en gris.
+
+Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 
 ### Royaume, Biens, page « Réserves » (30 décembre)
 
