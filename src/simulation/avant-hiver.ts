@@ -8,8 +8,8 @@ import { devisChantier, devisTrace, maisonConseillee, manqueEnTout } from './cha
 import { DEBUT_HIVER } from './provisions';
 import { JOURS_ANNEE } from '../carte/contrat';
 
-/** Ce qu'une personne seule rapporte en un jour, marche comprise. */
-const PAR_JOUR: Readonly<Partial<Record<IdRessource, number>>> = { bois: 6, pierre: 5, paille: 20, osier: 10, argile: 5, planches: 8 };
+/** Ce qu'une personne seule rapporte en un jour, marche comprise. Bois : en abattant, mesuré sur huit pays une fois rangé. */
+const PAR_JOUR: Readonly<Partial<Record<IdRessource, number>>> = { bois: 11, pierre: 5, paille: 20, osier: 10, argile: 5, planches: 8 };
 export interface AvantHiver {
   /** Jours qu'il faudrait à une personne seule, matériaux à trouver et champs compris ; jours qu'il reste avant l'hiver (0 : c'est l'hiver). */
   jours: number;

@@ -10,12 +10,14 @@ import { EPOUVANTAIL, casesProtegees } from './lectures';
 import { COTE_DALLE } from '../contrat';
 import { h } from './dom';
 import { type ModeSol, mesuresSol, rondBrosse } from './outils/brosse';
+import { dessinerReperes, reperesVisibles } from './reperes';
 import { direAimants, enMetres } from './outils/suivi';
 import type { Session } from './session';
 
 /**
  * Le calque de l'outil Mur, par-dessus la scène : le mur qu'on vise, ses repères et leur mot, les coins posés, la porte proposée.
  * Il montre aussi le trait de l'outil Sol, jusqu'à ce que le moteur ait peint le sol, et fait pulser le contour d'une maison dont le toit tarde à s'ouvrir.
+ * Les repères des collets y sont aussi (`reperes.ts`) : par-dessus les arbres.
  */
 
 /** Épaisseur d'un muret (m), pour celui qu'on vise. */
@@ -45,6 +47,7 @@ export function creerCalque(s: Session, calme = false): Calque {
   const g = element.getContext('2d')!;
   let vu: unknown[] = [];
   let plein = false;
+  let reperes: ReturnType<typeof reperesVisibles> = [];
   const ecran = (p: Vec): Vec => s.camera.versEcran(p);
   const ligne = (points: readonly Vec[], couleur: string, ep: number, o: { ferme?: boolean; tirets?: number[]; bout?: CanvasLineCap } = {}): void => {
     g.beginPath();
@@ -281,12 +284,15 @@ export function creerCalque(s: Session, calme = false): Calque {
       const travaux = pres && s.outil === 'agir' ? s.recolte.travaux : AUCUN;
       const seme = s.outil === 'terrain' && s.pinceau.travail === 'champ';
       const garde = s.vit && !s.visite ? epouvantail() : null;
-      const cle = [travaux, seme && s.pinceau.version, garde?.x, garde?.y, s.partie.etat.simulation?.parcelles, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      const aMontrer = reperesVisibles(s);
+      // La même liste tant que ce sont les mêmes : sinon, le calque se repeindrait à chaque image.
+      if (aMontrer.length !== reperes.length || aMontrer.some((c, i) => c !== reperes[i])) reperes = aMontrer;
+      const cle = [reperes, travaux, seme && s.pinceau.version, garde?.x, garde?.y, s.partie.etat.simulation?.parcelles, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
       if (!pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
       if (element.width !== l || element.height !== ht) [element.width, element.height] = [l, ht];
-      const utile = !!but || travaux.length > 0 || (seme && !s.pinceau.vide) || !!garde || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
+      const utile = reperes.length > 0 || !!but || travaux.length > 0 || (seme && !s.pinceau.vide) || !!garde || pouls.length > 0 || s.brosse.restes.length > 0 || s.main?.genre === 'sol' || !!s.trace.visee || s.trace.coins > 0 || s.trace.questions.length > 0;
       if (!utile && !plein) return;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, l, ht);
@@ -295,6 +301,7 @@ export function creerCalque(s: Session, calme = false): Calque {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (seme) peindreChamp(dpr);
       if (garde) garder(garde);
+      dessinerReperes(g, s, reperes);
       travaux.forEach(marquerTravail);
       if (but) marquerBut(but);
       peindreTrait();

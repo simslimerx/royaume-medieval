@@ -86,9 +86,9 @@ export class RecolteMinerale extends Recolte {
   }
 
   /** Un atelier : tenir le doigt ouvre la même fenêtre que le toucher, sans petit menu. */
-  override derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean): boolean {
+  override derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean, tenue = true): boolean {
     const id = 'exterieurId' in c ? c.exterieurId : 'meubleId' in c ? c.meubleId : null;
-    if (id === null || !estAtelier(this.pays, id)) return super.derouler(c, ici, ecran, modifiable);
+    if (id === null || !estAtelier(this.pays, id)) return super.derouler(c, ici, ecran, modifiable, tenue);
     this.ouvrir(c, ici);
     this.session.vibrer(12);
     return true;
