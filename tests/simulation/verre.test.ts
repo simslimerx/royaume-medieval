@@ -92,6 +92,27 @@ describe('le four de verrier', () => {
   });
 });
 
+describe('sans charbon', () => {
+  it('on le lit avant de lancer, puis une alerte dit combien il en faut et d’où il vient', () => {
+    const e = lieu(['verrier'], { sable: 9 });
+    const ligne = ficheFour(e, four(e).objetId)!.lignes.find((l) => l.id === 'cuire-verre')!;
+    expect([ligne.sous, ligne.detail]).toEqual(['Il manque du charbon', expect.stringMatching(/^Il manque du charbon\. /)]);
+    let g = ok(S.lancerFournee(e, { objetId: four(e).objetId, recette: 'verre' })).etat;
+    const phrase = 'Plus de charbon pour ton four de verrier : il faut encore 12 paniers de charbon de bois, ou 6 paniers de charbon de la mine. Une meule à charbon en fait avec du bois.';
+    g = jusqua(g, (x) => four(x).fournee?.raison === phrase, 2);
+    expect(S.alertes(g).map((a) => a.phrase).join(' ')).toContain('Plus de charbon pour ton four de verrier');
+  });
+  it('une serre sans charbon se cultive quand même, sans feu', () => {
+    let e = lieu(['jardinier'], { graines_plants: 4 }, ['petite_serre']);
+    const f = S.lireFours(e)!.fours.find((x) => x.type === 'petite_serre')!;
+    const lignes = ficheFour(e, f.objetId)!.lignes;
+    expect(lignes.find((l) => l.id === 'cuire-serre_legumes_feu')!.sous).toBe('Il manque du charbon');
+    expect(lignes.find((l) => l.id === 'cuire-serre_legumes')!.sous).toMatch(/^8 paniers de légumes de serre/);
+    e = ok(S.lancerFournee(e, { objetId: f.objetId, recette: 'serre_legumes' })).etat;
+    jusqua(e, (x) => S.lireFours(x)!.fours.find((y) => y.objetId === f.objetId)!.etat === 'cuire', 2);
+  });
+});
+
 describe('les vitres', () => {
   /** Une chambre et ses deux fenêtres ; pas de feu, sauf demande. */
   function maison(styles: readonly string[], { feu = false, roles = true } = {}): EtatJeu {
