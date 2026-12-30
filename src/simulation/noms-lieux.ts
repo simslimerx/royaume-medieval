@@ -367,7 +367,10 @@ function champsApres(avant: EtatJeu, apres: EtatJeu): EtatJeu {
 
 const avecLiens = (etat: EtatJeu, liens: Readonly<Record<string, LienPancarte>>): EtatJeu => {
   const { pancartes: _pancartes, ...reste } = etat.simulation!.lieux ?? {};
-  return { ...etat, simulation: { ...etat.simulation!, lieux: { ...reste, ...(Object.keys(liens).length && { pancartes: liens }) } } };
+  const lieux = { ...reste, ...(Object.keys(liens).length && { pancartes: liens }) };
+  // Plus rien à retenir : la partie s'enregistre comme si l'on n'avait jamais rien nommé.
+  const { lieux: _lieux, ...sim } = etat.simulation!;
+  return { ...etat, simulation: { ...sim, ...(Object.keys(lieux).length && { lieux }) } };
 };
 /**
  * Une pancarte ôtée efface le nom POUR DE BON (décision du créateur) : ce que ce geste a fait perdre ne reste nulle part dans la partie. La même pancarte, ramenée, est nue ; le

@@ -199,6 +199,7 @@ describe('effacer (décisions 9 et 17)', () => {
     expect(perdus(e, sans)).toEqual([['La Grande Halle', true]]);
     q.valider(sans);
     expect(nom(q.etat, L.halle1)).toBe('Halle 1');
+    expect('lieux' in q.etat.simulation!).toBe('lieux' in L.e.simulation!);
     expect(S.nomDonne(planter(q.etat, 9, 11.7).e, L.halle1)).toBeUndefined();
     q.annuler();
     expect(nom(q.etat, L.halle1)).toBe('La Grande Halle');
