@@ -161,6 +161,9 @@ const BIENS = {
   outils: { nom: 'Outils', unite: 'outil', compte: ['outil', 'outils'], niveau: 2 },
   tissu: { nom: 'Tissu', unite: 'coupon', compte: ['coupon de tissu', 'coupons de tissu'], niveau: 2 },
   vetements: { nom: 'Vêtements', unite: 'habit', compte: ['habit', 'habits'], niveau: 3 },
+  // Chapitre 6 : de la table de couture, comme les vêtements. Ils ne s'usent pas (`src/simulation/habits.ts`).
+  habits_chauds: { nom: 'Habits chauds', unite: 'habit chaud', compte: ['habit chaud', 'habits chauds'], niveau: 3 },
+  beaux_habits: { nom: 'Beaux habits', unite: 'bel habit', compte: ['bel habit', 'beaux habits'], niveau: 3 },
   cuir: { nom: 'Cuir', unite: 'pièce', compte: ['pièce de cuir', 'pièces de cuir'], niveau: 4 },
   tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
   meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },

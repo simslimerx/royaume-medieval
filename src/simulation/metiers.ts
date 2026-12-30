@@ -314,6 +314,7 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   boulanger: (m) => four(m, 'four_banal'),
   brasseur: (m) => four(m, 'cuve_biere'),
   tisserand: (m) => four(m, 'metier_tisser'),
+  tailleur: (m) => four(m, 'table_couture'),
   potier: (m) => four(m, 'four_potier'),
   tapissier: (m) => four(m, 'metier_tapisserie'),
   marbrier: (m) => four(m, 'banc_polisseur'),

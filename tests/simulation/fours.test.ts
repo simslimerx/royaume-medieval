@@ -85,7 +85,8 @@ describe('les tables', () => {
       expect(sort / entre, id).toBeGreaterThanOrEqual(1);
       // Le potier passe deux jours à tourner seize pots avec un peu de terre : presque tout le prix est son travail, comme dans la recette qui le fixe.
       // La tapisserie, six jours de tapissier : elle se revend à la moitié, comme tout meuble.
-      expect(sort / entre, id).toBeLessThan(id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : 2);
+      // Un habit simple, une journée de tailleur pour deux coupons : tout juste le double, comme dans la recette qui le fixe.
+      expect(sort / entre, id).toBeLessThan(id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : id === 'vetements' ? 2.01 : 2);
       expect(r.materiaux, id).not.toHaveProperty('charbon');
     }
     for (const [p, x] of Object.entries(PIERRES)) expect(x.nombre * coutRessource(x.brute)).toBeLessThanOrEqual(coutRessource(p as IdRessource));

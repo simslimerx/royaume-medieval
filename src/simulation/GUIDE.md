@@ -884,6 +884,21 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 
 `recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
 
+### La couture (chapitre 6)
+
+`table_couture` (meuble, pièce couverte, tailleur), dans les mêmes tables. Un habit à la fois ; sans tailleur, aussi bien mais plus lentement (`casse: 0`).
+
+| Recette | Entre | Ouvrage | Sort |
+|---|---|---|---|
+| `vetements` | 2 tissus | 10 h | 1 vêtement ; un tailleur s'y met seul et laisse 8 tissus |
+| `habits_chauds` | 2 peaux, 3 laines, 1 tissu | 15 h | 1 habit chaud |
+| `beaux_habits` | 4 tissus, 1 laine, 2 teintures | 25 h | 1 bel habit |
+
+- **`jamaisSeule`** : personne ne commence cette recette de lui-même (`allerSeuls`), mais une quantité à garder la fait faire (`production.ts`), à la différence de `surOrdre`.
+- **Porter** (`habits.ts`, nombres dans `donnees/habits.ts`) : `lireHabits(etat, id)`, `donnerHabit(etat, id, habit)`. `simulation.roles.habits` (`id` → habit) n'existe qu'une fois le premier donné : sans lui, la partie est la même au bit près. Donné : `utilise` ; repris : `rendu`, posé aux pieds. Il ne s'use pas et ne s'abîme pas. Qui s'en va l'emporte.
+- **Ce qu'il change** : le froid, dehors et sous un toit sans feu (`subir`), en plus du manteau ; le bois du feu de la maison, à la moyenne de ceux qui y ont leur lit (`boisDesHabits`, dans `chauffer`, jamais pour la cuisine) ; l'attente avant un rhume (`maladies.ts`) ; l'estime, pour les beaux habits (`estimeDesHabits`, 0,1 par jour au plus).
+- **Pas encore** : les familles n'en achètent pas (`COURSES` changerait leurs comptes) ; le dessin de la personne ne change pas.
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

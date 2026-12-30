@@ -88,7 +88,7 @@ export const MOBILIER = {
   /** Ce qui ne se met pas sous un toit : bâti sur place, ou vivant. */
   fixes: ['cuisson'] as readonly string[],
   /** Il n'en vend pas : c'est de l'étable et de ses ateliers, ou un trophée de chasse. L'y mettre changerait ce qu'il apporte dans les pays déjà commencés. */
-  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'grande_paillasse', 'berceau', 'bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours', 'tapisserie', 'perche_peaux', 'armoire_peaux', 'armoire_apparat'] as readonly string[],
+  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'table_couture', 'grande_paillasse', 'berceau', 'bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours', 'tapisserie', 'perche_peaux', 'armoire_peaux', 'armoire_apparat'] as readonly string[],
   vivants: ['chat', 'chien'] as readonly string[],
   /** Part du prix que donne le marchand pour un meuble d'occasion, quand il est parfait. Mal fait, il perd jusqu'à la moitié de cela. */
   occasion: 0.5,

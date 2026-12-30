@@ -68,6 +68,7 @@ import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
 import { abordDuSiege, allerAuBain, etudeDe, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain } from './roles';
 import { BAIN } from './donnees/roles';
+import { abriDeLHabit, boisDesHabits } from './habits';
 import { aFaireDedans, attendreDedans, coutBoueux, effetsDuTemps, effetsVus, froidMouille, fuirLOrage, ouvrageDehors } from './meteo';
 import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
 
@@ -121,7 +122,7 @@ function chauffer(m: Monde, maisonId: string): number {
   const s = foyers(m, maisonId).find((x) => quantite(x.contenu, 'bois') > 0);
   // 0 : pas de feu ; 1 : un feu ordinaire ; plus, pour une belle cheminée.
   feu = s ? 1 + effetDuMeuble(conteneursDe(m.etat).get(s.id)?.type, 'chaleur') : 0;
-  if (s) bruler(m, s, FEU.bois * DT);
+  if (s) bruler(m, s, FEU.bois * (1 - boisDesHabits(m, maisonId)) * DT);
   m.feux.set(maisonId, feu);
   return feu;
 }
@@ -182,7 +183,7 @@ function subir(m: Monde, p: Personne): Personne {
   const besoins = {
     faim: borner(b.faim + (FAIM_PAR_RATION / 24) * (p.vie?.faim ?? 1) * DT),
     sommeil: borner(b.sommeil + sommeil * DT),
-    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - manteauDe(m, p.id) : 1) * DT),
+    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - manteauDe(m, p.id) : 1) * (froid > 0 ? 1 - abriDeLHabit(m, p.id) : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
     ...(m.sim.soif && { soif: borner(monterLaSoif(m, p)) }),
   };

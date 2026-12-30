@@ -65,7 +65,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'travailler', nom: 'Travailler', sortes: [
     { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
     { id: 'outils', nom: 'Outils', types: ['enclume', 'soufflet_forge', 'ratelier_outils', 'ratelier_foin'], melange: true },
-    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'cuve_biere', 'metier_tapisserie'], melange: true },
+    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'table_couture', 'cuve_biere', 'metier_tapisserie'], melange: true },
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },

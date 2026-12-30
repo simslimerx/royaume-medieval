@@ -3,10 +3,15 @@ import type { EtatJeu } from '../../jeu/contrat';
 import { lire } from '../lecture';
 import { sure } from '../lectures';
 import * as lieux from '../lieux';
+import * as habits from '../habits';
 import * as roles from '../roles';
 
 export { type VueManteau, activerRoles, donnerManteau } from '../roles';
 export type { EtatRoles } from '../roles-etat';
+export { type VueHabits, donnerHabit } from '../habits';
+export { HABITS, type IdHabit } from '../donnees/habits';
+/** L'habit de quelqu'un, et ceux que l'on peut lui donner ; null : rien à en dire. */
+export const lireHabits = sure('lireHabits', () => (etat: EtatJeu, id: string): habits.VueHabits | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && habits.vueHabits(m, id); }, (): null => null);
 /** Le manteau de fourrure de quelqu'un ; null : rien à en dire. */
 export const lireManteau = sure('lireManteau', () => (etat: EtatJeu, id: string): roles.VueManteau | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && roles.vueManteau(m, id); }, (): null => null);
 /** Pièces à l'abri d'un prêteur dans les cachettes et les coffres-forts, et ce que l'on a en tout ; null : ces règles n'existent pas dans ce pays. */

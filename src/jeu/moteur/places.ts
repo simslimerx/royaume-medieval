@@ -530,6 +530,8 @@ export const FAMILLES: Readonly<Record<string, Famille>> = {
   'm|cuve_biere|1': {places: [[-1.2, -1.2, 1.2, 1.2]], habitudes: [[0, 1, 1]]},
   'm|metier_tisser|0': {places: [[-1.2, -1.3, 1.2, 1.3]], habitudes: [[0, 1, 1]]},
   'm|metier_tisser|1': {places: [[-1.2, -1.3, 1.2, 1.3]], habitudes: [[0, 1, 1]]},
+  'm|table_couture|0': {places: [[-1.11, -0.76, 1.11, 0.76]], habitudes: [[0, 1, 1]]},
+  'm|table_couture|1': {places: [[-1.11, -0.76, 1.11, 0.76]], habitudes: [[0, 1, 1]]},
   'm|ecrin_gemmes|0': {places: [[-0.53, -0.43, 0.53, 0.43]], habitudes: [[0, 1, 1]]},
   'm|ecrin_gemmes|1': {places: [[-0.53, -0.43, 0.53, 0.43]], habitudes: [[0, 1, 1]]},
   'm|billot|0': {places: [[-0.6, -0.6, 0.6, 0.6]], habitudes: [[0, 1, 1]]},
