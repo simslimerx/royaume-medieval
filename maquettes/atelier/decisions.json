@@ -429,15 +429,13 @@
   },
   "Un chantier": {
    "A": "Avant",
-   "B": "Cases",
-   "C": "Petite bulle",
-   "D": "Toute la largeur"
+   "B": "Avec tes standards"
   }
  },
  "ouverture": {
   "ou": "ch_puits",
   "menu": "Un chantier",
-  "droite": "C"
+  "droite": "B"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
