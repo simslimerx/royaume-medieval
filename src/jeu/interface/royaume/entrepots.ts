@@ -36,7 +36,9 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     const la = std.plis.choisi('lieu');
     if (la) std.plis.choisir('lieu', la);
   };
-  const ouvrirLieu = (c: string | null): void => { cle = c; replier(); relire(); o.peindre(); };
+  /** Une case rendue, mais pas vide : sa ligne le dit, tant qu'elle ne l'est pas. */
+  let rendue: string | null = null;
+  const ouvrirLieu = (c: string | null): void => { [cle, rendue] = [c, null]; replier(); relire(); o.peindre(); };
   const bout = (id: string, classe: string, texte: string, faire: () => void, inactif = false): HTMLButtonElement => {
     const b = bouton(classe, faire, texte);
     b.dataset.cle = `entrepot/${id}`;
@@ -90,15 +92,17 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       b.setAttribute('aria-label', `${nom} : ${dit}`);
       return b;
     };
-    return h('div', 'compteur-r compteur-std', pas(moins, '−', 'moins'), champ, pas(plus, '+', 'plus'));
+    return h('div', 'compteur-std', pas(moins, '−', 'moins'), champ, pas(plus, '+', 'plus'));
   }
   const manqueDeLigne = (l: LigneEntrepot): boolean => l.garder > 0 && l.garder - l.quantite >= Math.min(1, l.garder) - 1e-6;
+  /** C'est au joueur de faire quelque chose : la phrase se montre tout de suite. */
+  const aToi = (l: LigneEntrepot): boolean => !!l.phrase && !l.enRoute && !l.attente;
   /** « Au plus », « Ne plus garder », et ce que le jeu en dit. */
   function details(f: FicheEntrepot, l: LigneEntrepot): HTMLElement {
     const r = l.ressource;
     const max = l.max;
     return h('div', 'dedans-std details-lieu',
-      l.phrase ? h('p', `raison-lieu ${l.enRoute || l.attente ? 'doux' : 'manque-r'}`, insecables(l.phrase)) : null,
+      l.phrase && !aToi(l) ? h('p', 'raison-lieu doux', insecables(l.phrase)) : null,
       l.fabrique ? h('p', 'raison-lieu doux', insecables(`Se fabrique ici : ${l.fabrique}.`)) : null,
       o.peutAgir || max !== undefined ? std.ligne({ titre: 'Au plus', sous: max === undefined ? 'Sans limite' : max ? 'Le reste va ailleurs' : 'Rien de cela ici', boutons: !o.peutAgir ? [h('b', 'total-std', nombre(max!))] : max === undefined
         ? [std.bouton({ texte: 'Limiter', cle: `entrepot/limiter/${r}`, dit: `${l.nom} : limiter ce que l’on range ici`, clair: true, faire: () => limiter(f, r, Math.max(l.garder, Math.min(l.plafond - 1, Math.ceil(l.quantite)))) })]
@@ -116,7 +120,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     nom.setAttribute('aria-expanded', String(la));
     nom.setAttribute('aria-label', `${l.nom} : ${direLigne(l, nombre)}${l.phrase ? `. ${l.phrase}` : ''}`);
     const max = Math.max(l.auPlus, l.garder);
-    return [h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), nom, o.peutAgir ? compteur(l.ressource, `${l.nom} à garder`, l.garder, cranMoins, (x) => cranPlus(x, max), (x) => regler(f, l.ressource, x)) : h('b', 'total-std', nombre(l.garder))), ...(la ? [details(f, l)] : [])];
+    return [h('div', 'ligne-r', o.dessinRes('entrepot', l.ressource), nom, o.peutAgir ? compteur(l.ressource, `${l.nom} à garder`, l.garder, cranMoins, (x) => cranPlus(x, max), (x) => regler(f, l.ressource, x)) : h('b', 'total-std', nombre(l.garder))), ...(aToi(l) ? [h('p', 'raison-lieu manque-r sous-lieu', insecables(l.phrase!))] : []), ...(la ? [details(f, l)] : [])];
   }
   /** Un petit bouton, image et nom : « Bois, 64 ». */
   const puce = (id: string, r: IdRessource, dit: string, texte: string, faire: () => void, inactif: boolean): HTMLElement => {
@@ -158,8 +162,8 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     vues.setAttribute('aria-hidden', 'true');
     const parts = partsDeCases(l).map((p) => {
       const nom = RESSOURCES[p.ressource].nom;
-      return std.ligne({ dessin: o.dessinRes(`cases/${i}`, p.ressource), titre: nom, sous: `${nombre(Math.floor(p.quantite + 1e-6))} sur ${nombre(p.place)}`, boutons: [o.peutAgir
-        ? compteur(`cases/${i}/${p.ressource}`, `${nom}, cases`, p.cases, (n) => (p.retirable ? p.cases - 1 : n), (n) => (libres ? p.cases + 1 : n), (n) => void o.agir((e) => (n > p.cases ? donnerCase : retirerCase)(e, ids, p.ressource)), false)
+      return std.ligne({ dessin: o.dessinRes(`cases/${i}`, p.ressource), titre: nom, sous: `${nombre(Math.floor(p.quantite + 1e-6))} sur ${nombre(p.place)}`, ...(rendue === `${i}/${p.ressource}/${p.cases}` && { note: 'Une case sera libre quand elle sera vide' }), boutons: [o.peutAgir
+        ? compteur(`cases/${i}/${p.ressource}`, `${nom}, cases`, p.cases, (n) => (p.retirable ? p.cases - 1 : n), (n) => (libres ? p.cases + 1 : n), (n) => { const x = o.agir((e) => (n > p.cases ? donnerCase : retirerCase)(e, ids, p.ressource)); rendue = n < p.cases && x?.ok && x.avis ? `${i}/${p.ressource}/${p.cases}` : null; }, false)
         : h('b', 'total-std', nombre(p.cases))] });
     });
     return h('section', '', h('h2', '', compte), std.rangees(o.peutAgir && libres ? [{ cle: `lieu-case/${i}`, titre: 'Donner une case', droite: `${libres} libre${libres > 1 ? 's' : ''}`, dedans: () => [h('div', 'puces-lieu', ...choix.map((r) => puce(`donner/${i}/${r}`, r, `Donner une case : ${RESSOURCES[r].nom}`, RESSOURCES[r].nom, () => void o.agir((e) => donnerCase(e, ids, r)), false)))] }] : [], '', [vues, ...parts]));
@@ -203,6 +207,6 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       ouvrirLieu(null);
       return true;
     },
-    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; },
+    ouvrir(sujet) { [cle, rendue] = [sujet?.ecran === 'entrepot' ? sujet.id : null, null]; },
   };
 }

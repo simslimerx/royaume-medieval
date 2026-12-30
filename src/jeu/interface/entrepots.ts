@@ -87,7 +87,7 @@ export function retirerCase(etat: EtatJeu, ids: readonly string[], r: IdRessourc
   const [c] = siennes;
   if (!c) return { ok: false, raison: 'Ces cases se sont remplies toutes seules : elles seront libres une fois vides.' };
   const f = reglerCase(etat, c.id, c.i, null);
-  return f.ok && nombre(f.etat) === nombre(etat) ? { ...f, avis: 'Elle sera libre quand elle sera vide.' } : f;
+  return f.ok && nombre(f.etat) === nombre(etat) ? { ...f, avis: 'Une case sera libre quand elle sera vide.' } : f;
 }
 /** Le palier suivant d'un rangement à cases, ou les travaux en cours. */
 export function lignesAmelioration(etat: EtatJeu, objetId: string): LigneFiche[] {
