@@ -65,6 +65,12 @@ describe('ce que je fais', () => {
     expect(fini.simulation!.rangeSeul).toBe(e.simulation!.rangeSeul);
     let plus = fini;
     for (let h = 0; h < 12; h++) { plus = avancer(plus, 1); expect(plus.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!.activite.cle?.[0]).not.toBe('t'); }
+    // Commencé, puis laissé sans ordre : le rocher à moitié cassé s'oublie aussi ; ce qui n'est pas commencé et n'est pas à lui reste.
+    const [t0, t1, t2] = trois.simulation!.taches;
+    const { pour: _p, ...sans } = t0!;
+    const { pour: _q, ...neuf } = t1!;
+    const laisse: EtatJeu = { ...trois, simulation: { ...trois.simulation!, taches: [{ ...sans, fait: 1 }, neuf, { ...t2!, pour: 'aide' }], personnes: trois.simulation!.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, ordres: [], activite: { genre: 'oisif' as const, etape: 'faire' as const } } : p)) } };
+    expect(faire(toutArreter(laisse)).simulation!.taches.map((x) => x.id)).toEqual([t1!.id, t2!.id]);
     const [a] = cles(trois);
     const moi = trois.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!;
     const deux: EtatJeu = { ...trois, simulation: { ...trois.simulation!, personnes: [...trois.simulation!.personnes, { ...moi, id: 'aide', statut: 'solde', ordres: [moi.ordres[0]!] }] } };
