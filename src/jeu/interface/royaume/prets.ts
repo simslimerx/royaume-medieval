@@ -40,6 +40,9 @@ export function creerPrets(o: Outils): Rubrique {
   /** Cinq chiffres ou plus : le nombre a la place de s'écrire en entier. */
   const compteur = (c: Parameters<Outils['compteur']>[0]): HTMLElement => { const e = o.compteur(c); e.classList.toggle('long-r', c.max > 9999); return e; };
   const rendre = (p: VuePret, n: number): void => { if (o.agir((e) => rendrePret(e, p.id, n))?.ok) rend.delete(p.id); };
+  /** Rendre, dès cent pièces, demande « Oui » dessous. */
+  const rembourser = (p: VuePret, n: number, cle: string, inactif = false): { bouton: HTMLButtonElement; question: HTMLElement[] } => std.demanderOui({ question: n < p.du ? 'Rendre une partie ?' : 'Rendre toute ta dette ?', cout: n,
+    bouton: { texte: 'Rendre', cle, dit: `Rendre ${n < p.du ? `une partie : ${enPieces(n)}` : `toute ta dette : ${enPieces(n)}`}. ${p.nom}`, inactif: !o.peutAgir || inactif, faire: () => { rendre(p, n); o.peindre(); } } });
   /** « Dans 6 jours » ; le dernier jour, l'heure où l'on fait les comptes. */
   const quand = (p: VuePret): string => (p.jours ? `Dans ${p.jours} jour${s(p.jours)}` : 'Aujourd’hui, avant 18 h');
 
@@ -47,8 +50,8 @@ export function creerPrets(o: Outils): Rubrique {
   function aFaire(): HTMLElement[] {
     const e = village?.emprunt;
     return [
-      ...pressantes().map((p) => std.ligne({ dessin: iconeRoyaume('alerte'), titre: `Rends ${enPieces(p.du)}`, mal: true, sous: { court: quand(p), entier: `${quand(p)}. ${p.nom}.` },
-        boutons: [p.manque ? std.quantite('Tes pièces', { a: vue!.pieces, faut: p.du }) : null, acte('Rendre', `faire/rendre/${p.id}`, `Rendre toute ta dette, ${enPieces(p.du)} : ${p.nom}`, () => rendre(p, p.du), { inactif: p.manque > 0 })] })),
+      ...pressantes().map((p) => { const q = rembourser(p, p.du, `faire/rendre/${p.id}`, p.manque > 0); return h('div', 'bloc-r', std.ligne({ dessin: iconeRoyaume('alerte'), titre: `Rends ${enPieces(p.du)}`, mal: true, sous: { court: quand(p), entier: `${quand(p)}. ${p.nom}.` },
+        boutons: [p.manque ? std.quantite('Tes pièces', { a: vue!.pieces, faut: p.du }) : null, q.bouton] }), ...q.question); }),
       ...(e ? [h('div', 'bloc-r', std.ligne({ dessin: iconeRoyaume('gens'), titre: `Les ${e.nom} veulent ${enPieces(e.somme)}`, mal: true, sous: { court: 'Ils n’ont presque plus rien', entier: `Les ${e.nom} n’ont presque plus rien. Ils voudraient t’emprunter ${enPieces(e.somme)}, et te les rendre peu à peu, avec un dixième de plus par an.` },
         boutons: [acte('Non', 'emprunt/non', `Refuser de prêter aux ${e.nom}`, () => void o.agir((x) => repondreEmprunt(x, false)), { clair: true, court: true }), acte('Oui', 'emprunt/oui', `Prêter ${enPieces(e.somme)} aux ${e.nom}`, () => void o.agir((x) => repondreEmprunt(x, true)), { court: true, inactif: !!vue && vue.pieces < e.somme })] }),
         // Dessous : à côté de « Non » et « Oui », un nom long n'aurait plus de place.
@@ -62,10 +65,12 @@ export function creerPrets(o: Outils): Rubrique {
     const peut = Math.min(p.du, vue!.pieces);
     const n = Math.min(rend.get(p.id) ?? peut, peut);
     const pres = p.jours <= PRES;
+    const q = rembourser(p, n, `rendre/${p.id}`);
+    const delai = p.delai === undefined ? null : std.demanderOui({ question: 'Demander 12 jours de plus ?', cout: p.delai, sous: 'Ajoutées à ta dette', bouton: { texte: 'Demander', cle: `delai/${p.id}`, dit: `Demander douze jours de plus : ta dette monte de ${enPieces(p.delai)}`, clair: true, inactif: !o.peutAgir, faire: () => { o.agir((e) => prolongerPret(e, p.id)); o.peindre(); } } });
     return h('div', 'cadre-r',
       std.ligne({ dessin: iconeRoyaume(pres ? 'alerte' : 'savoir'), titre, mal: pres, sous: `À rendre ${minuscule(quand(p))}`, boutons: [p.manque ? std.quantite('Tes pièces', { a: vue!.pieces, faut: p.du }) : null] }),
-      o.peutAgir && peut >= 1 ? std.ligne({ titre: 'Combien ?', sous: 'Tout, ou une partie', boutons: [compteur({ cle: `rendre/${p.id}`, nom: 'Combien rendre', valeur: n, min: 1, max: peut, regler: (k) => { rend.set(p.id, k); o.peindre(); } }), acte('Rendre', `rendre/${p.id}`, `Rendre ${n < p.du ? `une partie : ${enPieces(n)}` : `toute ta dette : ${enPieces(n)}`}`, () => rendre(p, n))] }) : null,
-      p.delai !== undefined ? std.ligne({ titre: '12 jours de plus', sous: { court: `${enPieces(p.delai)} de plus à rendre`, entier: `${enPieces(p.delai)} de plus à rendre. Deux fois au plus.` }, boutons: [acte('Demander', `delai/${p.id}`, `Demander douze jours de plus : ta dette monte de ${enPieces(p.delai)}`, () => void o.agir((e) => prolongerPret(e, p.id)), { clair: true })] }) : null,
+      o.peutAgir && peut >= 1 ? std.ligne({ titre: 'Combien ?', sous: 'Tout, ou une partie', boutons: [compteur({ cle: `rendre/${p.id}`, nom: 'Combien rendre', valeur: n, min: 1, max: peut, regler: (k) => { rend.set(p.id, k); o.peindre(); } }), q.bouton] }) : null, ...(peut >= 1 ? q.question : []),
+      p.delai !== undefined && delai ? std.ligne({ titre: '12 jours de plus', sous: { court: `${enPieces(p.delai)} de plus à rendre`, entier: `${enPieces(p.delai)} de plus à rendre. Deux fois au plus.` }, boutons: [delai.bouton] }) : null, ...(delai?.question ?? []),
       std.ligne({ titre: `En garantie : ${liste(p.gages)}`, sous: `${DABORD}, puis ta garantie, et il ne te prête plus pendant un an.${p.marchandises ? ` ${AUSSI}` : ''}` }));
   }
 
@@ -111,8 +116,10 @@ export function creerPrets(o: Outils): Rubrique {
     return h('section', '', h('h2', '', 'Emprunter'), h('div', 'cadre-r rangees-r', ...lignes));
   }
   /** Tes voisins : seulement ceux qui te doivent quelque chose. */
-  const voisins = (v: VueVillageMarche): HTMLElement | null => std.section('Tes voisins', v.dettes.filter((x) => x.a === 'toi').map((x) => std.ligne({ dessin: iconeRoyaume('gens'), titre: `Les ${x.nom}`, sous: `Te doivent encore ${enPieces(x.du)}`,
-    boutons: [acte('Effacer', `effacer/${x.famille}`, `Effacer la dette des ${x.nom} : ils ne te devront plus ${enPieces(x.du)}`, () => void o.agir((e) => effacerDette(e, x.famille)), { clair: true })] })));
+  const voisins = (v: VueVillageMarche): HTMLElement | null => std.section('Tes voisins', v.dettes.filter((x) => x.a === 'toi').flatMap((x) => {
+    const q = std.demanderOui({ question: `Effacer la dette des ${x.nom} ?`, sous: `Ils ne te devront plus ${enPieces(x.du)}`, sansRetour: true, bouton: { texte: 'Effacer', cle: `effacer/${x.famille}`, dit: `Effacer la dette des ${x.nom} : ils ne te devront plus ${enPieces(x.du)}`, clair: true, inactif: !o.peutAgir, faire: () => { o.agir((e) => effacerDette(e, x.famille)); o.peindre(); } } });
+    return [std.ligne({ dessin: iconeRoyaume('gens'), titre: `Les ${x.nom}`, sous: `Te doivent encore ${enPieces(x.du)}`, boutons: [q.bouton] }), ...q.question];
+  }));
 
   const relire = (e: EtatJeu): unknown => { etat = e; vue = lirePrets(e); village = lireAuVillage(e); return [vue, village?.emprunt, village?.dettes]; };
   return {

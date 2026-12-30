@@ -2,7 +2,7 @@ import type { IdRessource } from '../../donnees/ressources';
 import { quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
 import type { LigneFiche } from './fiches';
-import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, ID_JOUEUR, ameliorerDepot, annulerAmelioration, chantierDe, lireAmelioration, lireCases, lireEntrepots, ordonner } from './lectures';
+import { ENTREPOTS, type LigneEntrepot, type VueEntrepot, type ResultatTache, type VueCases, ID_JOUEUR, ameliorerDepot, annulerAmelioration, chantierDe, lireAmelioration, lireCases, lireEntrepots, ordonner, reglerCase } from './lectures';
 
 /** Les quantités à garder, côté écran : les crans des boutons, les mots, et la ligne du petit menu. Sans DOM ; la page est `royaume/entrepots.ts`. */
 
@@ -35,6 +35,59 @@ export function lignesCases(etat: EtatJeu, objetId: string, v: VueEntrepot | und
   if (!v || !cases) return [];
   const n = cases.filter((c) => c.choix).length;
   return [{ id: 'cases', nom: cases.length > 1 ? 'Choisir les cases' : 'Choisir ce qu’on y met', bouton: 'Choisir', detail: n ? `${n} case${n > 1 ? 's' : ''} sur ${cases.length} : tu as dit quoi y mettre.` : 'Tout est libre : dis ce que tu veux dans chaque case.', court: `${n} sur ${cases.length}`, sorte: 'proposee', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: v.cle } } }];
+}
+// ── Les cases, par ressource
+
+/** À qui est une case : ce que le joueur y a mis, ou ce qui s'y est rangé tout seul ; null : libre. */
+const aQui = (c: VueCases['cases'][number]): IdRessource | null => c.choix ?? c.ressource;
+export interface PartDeCases {
+  ressource: IdRessource;
+  /** Combien de cases elle a. */
+  cases: number;
+  quantite: number;
+  /** Tout ce que ces cases peuvent garder. */
+  place: number;
+  /** Il y en a une que l'on peut lui reprendre ; faux : elles se sont remplies toutes seules, et ne sont pas vides. */
+  retirable: boolean;
+}
+export const casesLibres = (l: readonly VueCases[]): number => l.reduce((n, d) => n + d.cases.filter((c) => !aQui(c)).length, 0);
+/** Une ligne par ressource, dans l'ordre des cases. */
+export function partsDeCases(l: readonly VueCases[]): PartDeCases[] {
+  const par = new Map<IdRessource, PartDeCases>();
+  for (const d of l) for (const c of d.cases) {
+    const r = aQui(c);
+    if (!r) continue;
+    const x = par.get(r) ?? { ressource: r, cases: 0, quantite: 0, place: 0, retirable: false };
+    par.set(r, { ...x, cases: x.cases + 1, quantite: x.quantite + c.quantite, place: x.place + d.par, retirable: x.retirable || c.choix !== null });
+  }
+  return [...par.values()];
+}
+const vues = (etat: EtatJeu, ids: readonly string[]): VueCases[] => ids.flatMap((id) => lireCases(etat, id) ?? []);
+const PLUS_DE_CASE = 'Il n’y a plus de case libre ici.';
+/** « + » : une case libre de plus. Celles qu'elle avait prises toute seule deviennent les siennes aussi : sinon son contenu irait dans la nouvelle, et elle n'en aurait pas une de plus. */
+export function donnerCase(etat: EtatJeu, ids: readonly string[], r: IdRessource): ResultatTache {
+  const d = vues(etat, ids).find((x) => x.cases.some((c) => !aQui(c)));
+  if (!d) return { ok: false, raison: PLUS_DE_CASE };
+  let dernier: ResultatTache = { ok: true, etat };
+  for (const i of [...d.cases.flatMap((c, k) => (c.choix === null && c.ressource === r ? [k] : [])), d.cases.findIndex((c) => !aQui(c))]) {
+    dernier = reglerCase(dernier.etat, d.objetId, i, r);
+    if (!dernier.ok) return dernier;
+  }
+  return dernier;
+}
+/** « − » : une de ses cases redevient libre, la moins pleine d'abord. Rien n'en sort : pas vide, elle ne le sera qu'une fois vidée, et `avis` le dit. */
+export function retirerCase(etat: EtatJeu, ids: readonly string[], r: IdRessource): ResultatTache {
+  const nombre = (e: EtatJeu): number => partsDeCases(vues(e, ids)).find((x) => x.ressource === r)?.cases ?? 0;
+  const siennes = vues(etat, ids).flatMap((d) => {
+    const la = d.cases.filter((c) => aQui(c) === r);
+    // Ce rangement-là peut-il s'en passer d'une ?
+    const vide = la.reduce((n, c) => n + c.quantite, 0) <= (la.length - 1) * d.par + 1e-6;
+    return d.cases.flatMap((c, i) => (c.choix === r ? [{ id: d.objetId, i, q: c.quantite, vide }] : []));
+  }).sort((a, b) => Number(b.vide) - Number(a.vide) || a.q - b.q);
+  const [c] = siennes;
+  if (!c) return { ok: false, raison: 'Ces cases se sont remplies toutes seules : elles seront libres une fois vides.' };
+  const f = reglerCase(etat, c.id, c.i, null);
+  return f.ok && nombre(f.etat) === nombre(etat) ? { ...f, avis: 'Une case sera libre quand elle sera vide.' } : f;
 }
 /** Le palier suivant d'un rangement à cases, ou les travaux en cours. */
 export function lignesAmelioration(etat: EtatJeu, objetId: string): LigneFiche[] {

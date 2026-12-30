@@ -43,33 +43,55 @@ export interface OptionsLettre {
 function encadreBon(l: LettreRecue): HTMLElement {
   const [surface, reste] = [l.surface!, l.reste ?? 0];
   const cote = Math.sqrt(surface);
-  const detail = !reste ? 'Tu as déjà pris toute cette terre.'
-    : reste < surface ? `Il t’en reste ${nombre(reste)} à choisir.`
-    : Number.isInteger(cote) ? `Autant qu’un carré de ${cote} mètres sur ${cote}.` : 'À prendre à côté de chez toi.';
+  const detail = !reste ? 'Tu as déjà pris toute cette terre'
+    : reste < surface ? `Il t’en reste ${nombre(reste)} à choisir`
+    : Number.isInteger(cote) ? `Un carré de ${cote} mètres sur ${cote}` : 'À prendre à côté de chez toi';
   return h('div', `bon-r${reste ? '' : ' fini'}`, h('span', 'carre-r'), h('p', '', h('b', '', `${nombre(surface)} mètres carrés gratuits`), h('span', '', detail)));
+}
+
+/** Ce que dit d'abord une lettre sans cadeau : sa première phrase, passé le salut. */
+function premieres(texte: readonly string[]): HTMLElement {
+  const dit = texte.find((p) => !/salut\.$/.test(p)) ?? texte[0] ?? '';
+  return h('p', 'dabord-lettre', /^.+?[.!?](?= |$)/.exec(dit)?.[0] ?? dit);
 }
 
 export function creerVueLettre(o: OptionsLettre): VueLettre {
   const element = h('div', 'voile voile-lettre');
   element.hidden = true;
   element.addEventListener('click', (e) => { if (e.target === element) o.ferme(); });
-  const montrer = (titreDit: string, sous: string | null, paragraphes: readonly string[], signature: string | null, sceau: SVGElement, pied: (HTMLElement | null)[], principal: HTMLElement): void => {
-    const titre = h('h2', '', titreDit);
+  /** Le titre et qui écrit, ce que la lettre donne ou dit d'abord, son texte à déplier (ouvert d'avance pour le récit), et les boutons. */
+  const montrer = (l: { titre: string; sous?: string; texte: readonly string[]; signature?: string; sceau: SVGElement; dAbord?: HTMLElement; pied: readonly HTMLElement[]; principal: HTMLElement }): void => {
+    const titre = h('h2', '', l.titre);
     titre.id = 'titre-lettre';
-    const texte = h('div', 'texte-lettre', ...paragraphes.map((p) => h('p', '', p)), signature ? h('p', 'signature-r', signature) : null);
-    texte.tabIndex = 0;
-    const boite = h('article', 'parchemin', h('span', 'sceau-r', sceau), h('header', '', titre, sous ? h('p', '', sous) : null), texte, h('footer', '', ...pied));
+    const texte = h('div', 'texte-lettre', ...l.texte.map((p) => h('p', '', p)), l.signature ? h('p', 'signature-r', l.signature) : null);
+    texte.id = 'texte-lettre';
+    const corps = h('div', 'corps-lettre');
+    if (l.dAbord) {
+      const lire = bouton('rangee-r lire-lettre', () => {
+        texte.hidden = !texte.hidden;
+        lire.setAttribute('aria-expanded', String(!texte.hidden));
+        // Ouverte sur un petit écran, elle commence en haut de la place qu'il y a.
+        if (!texte.hidden) corps.scrollTop = lire.offsetTop - corps.offsetTop;
+      }, h('b', '', 'Lire la lettre'), h('span', ''));
+      lire.setAttribute('aria-expanded', 'false');
+      lire.setAttribute('aria-controls', texte.id);
+      texte.hidden = true;
+      corps.append(l.dAbord, lire);
+    }
+    corps.append(texte);
+    if (!l.dAbord) corps.tabIndex = 0;
+    const boite = h('article', 'parchemin', h('span', 'sceau-r', l.sceau), h('header', '', titre, l.sous ? h('p', '', l.sous) : null), corps, h('footer', '', ...l.pied));
     boite.setAttribute('role', 'dialog');
     boite.setAttribute('aria-modal', 'true');
     boite.setAttribute('aria-labelledby', titre.id);
     element.replaceChildren(boite);
     element.hidden = false;
-    indiquerSuite(texte);
-    principal.focus({ preventScroll: true });
+    indiquerSuite(corps);
+    l.principal.focus({ preventScroll: true });
   };
   const raconter = (mot: string): void => {
     const b = bouton('principal', o.ferme, mot);
-    montrer(ARRIVEE.titre, null, ARRIVEE.texte, null, icone('maison'), [b], b);
+    montrer({ titre: ARRIVEE.titre, texte: ARRIVEE.texte, sceau: icone('maison'), pied: [b], principal: b });
   };
   return {
     element, raconter,
@@ -81,18 +103,19 @@ export function creerVueLettre(o: OptionsLettre): VueLettre {
       const courrier = lireCourrier(etat);
       const l = id === undefined ? courrier.find((x) => !x.lue) : courrier.find((x) => x.id === id);
       if (!l) return false;
+      // Avant de la dire lue : l'état change ensuite.
       const rang = lireRichesse(etat)?.rangPropose;
+      if (!l.lue) o.lue(l.id);
+      const commun = { titre: l.titre, sous: `${l.de}, ${l.date.charAt(0).toLowerCase()}${l.date.slice(1)}`, texte: l.texte, signature: l.de, sceau: icone('royaume') };
+      const tard = (faire: () => void, dit: string): HTMLElement => { const b = bouton('plus-tard cerne-r', faire, 'Plus tard'); b.setAttribute('aria-label', dit); return b; };
+      const refermer = bouton('principal', o.ferme, 'Refermer');
       if (rang?.lettreId === l.id) {
-        const [tard, oui] = o.repondre ? reponsesAuRang((c, dit) => { o.ferme(); return o.repondre!(c, dit); }, rang.nom).map(([texte, classe, faire]) => bouton(classe === 'plat-r' ? 'plus-tard cerne-r' : classe, faire, texte)) : [];
-        const principal = oui ?? bouton('principal', o.ferme, 'Refermer la lettre');
-        montrer(l.titre, `Reçue : ${l.date}`, l.texte, l.de, icone('royaume'), [h('p', 'note-lettre', oui ? 'Rien ne presse : « plus tard », et je te l’écrirai de nouveau dans un an.' : 'Pour répondre : Royaume, puis Mon rang.'), tard ? h('div', 'reponses-r', tard, principal) : principal], principal);
-        if (!l.lue) o.lue(l.id);
+        const [non, oui] = o.repondre ? reponsesAuRang((c, dit) => { o.ferme(); return o.repondre!(c, dit); }, rang.nom).map(([texte, classe, faire]) => (classe === 'principal' ? bouton(classe, faire, texte) : tard(faire, 'Plus tard : rien ne presse, le seigneur te l’écrira de nouveau dans un an'))) : [];
+        montrer({ ...commun, dAbord: oui ? premieres(l.texte) : h('div', '', premieres(l.texte), h('p', 'note-lettre', 'Pour répondre : Royaume, puis Mon rang.')), pied: non && oui ? [non, oui] : [refermer], principal: oui ?? refermer });
         return true;
       }
-      const aChoisir = !!l.reste;
-      const principal = aChoisir ? bouton('principal', () => { o.ferme(); o.choisirTerrain(); }, 'Choisir ma terre') : bouton('principal', o.ferme, 'Refermer la lettre');
-      montrer(l.titre, `Reçue : ${l.date}`, l.texte, l.de, icone('royaume'), [l.surface ? encadreBon(l) : null, principal, aChoisir ? bouton('plus-tard', o.ferme, 'Plus tard : le bon ne se perd pas') : null], principal);
-      if (!l.lue) o.lue(l.id);
+      const terre = l.reste ? bouton('principal', () => { o.ferme(); o.choisirTerrain(); }, 'Choisir ma terre') : null;
+      montrer({ ...commun, dAbord: l.surface ? encadreBon(l) : premieres(l.texte), pied: terre ? [tard(o.ferme, 'Plus tard : le bon ne se perd pas'), terre] : [refermer], principal: terre ?? refermer });
       return true;
     },
     fermer() {

@@ -74,15 +74,17 @@ export function creerImpots(o: Outils): Rubrique {
     const appliquer = bouton('principal', () => { if (o.agir((e) => reglerImpots(e, taux()))?.ok) voulu = {}; }, 'Appliquer');
     appliquer.dataset.cle = 'impots/appliquer';
     suivis.push(() => { appliquer.disabled = !change(); });
-    const grace = bouton('plat-r', () => void o.agir(faireGrace), v.grace ? `Grâce : encore ${v.grace} jour${s(v.grace)}` : 'Faire grâce');
-    grace.dataset.cle = 'impots/grace';
-    grace.disabled = v.grace > 0;
+    // Sans retour : on demande « Oui » dessous. Le bouton garde la taille d'« Appliquer », son voisin.
+    const ditGrace = v.grace ? `Grâce : encore ${v.grace} jour${s(v.grace)}` : 'Faire grâce';
+    const { bouton: grace, question } = std.demanderOui({ question: 'Faire grâce ?', sous: 'Pas d’impôts pendant 12 jours', sansRetour: true, bouton: { texte: ditGrace, cle: 'impots/grace', dit: ditGrace, inactif: v.grace > 0, faire: () => void o.agir(faireGrace) } });
+    grace.className = 'plat-r';
     refaire();
     // Personne encore : rien à prévoir, mais le taux se règle avant la première famille.
     if (!v.familles) return std.page('argent-r', o.vide('Aucune famille ne vit encore chez toi : personne ne te doit rien.'), std.colonnes(impots, [o.peutAgir ? h('div', 'actions-r', appliquer) : null]));
     return std.page('argent-r', std.colonnes(impots, [
       h('section', '', h('h2', '', 'Ce que cela fait'), cela),
       o.peutAgir ? h('div', 'actions-r', grace, appliquer) : null,
+      question.length ? h('div', 'cadre-r', ...question) : null,
       note(v.grace ? 'Tant que dure la grâce, personne ne te doit rien.' : 'Chaque famille porte sa part tous les six jours, en pièces ou en récolte. Faire grâce arrête tout 12 jours, et l’estime monte de 15.'),
     ]));
   }

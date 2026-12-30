@@ -29,6 +29,26 @@ describe('« À faire »', () => {
     expect(vu(aFaireDuJour([m('provisions', `${debut}Achète du pain au marchand, il passe dans 2 jours.`)]))).toEqual([['L’hiver arrive dans 3 jours', 'Il manque 5 jours de nourriture. Achète du pain au marchand, il passe dans 2 jours', 'alerte', 'Voir']]);
     expect(vu(aFaireDuJour([m('nourriture', 'Il reste 4 jours de nourriture : récolte ce qui est mûr.')]))).toEqual([['Il reste 4 jours de nourriture', 'Récolte ce qui est mûr', 'alerte', 'Voir']]);
   });
+  it('plusieurs alertes de la même sorte : une ligne, leur nombre, et la page où elles sont ; seule, sa phrase et son nom', () => {
+    const faim = (nom: string): Manque => m(`faim:${nom}`, `${nom} a faim et travaille moins vite.`);
+    expect(aFaireDuJour([faim('Colin')])[0]).toMatchObject({ phrase: 'Colin a faim et travaille moins vite.', bouton: 'Voir' });
+    const deux = aFaireDuJour([m('faim:joueur', 'Tu as faim et travailles moins vite.'), m('froid:a', 'Margot a froid : il faut un toit et un feu.'), faim('Colin')]);
+    expect(deux.map((x) => x.titre ?? x.phrase)).toEqual(['2 personnes ont faim', 'Margot a froid : il faut un toit et un feu.']);
+    expect(deux[0]).toMatchObject({ vers: 'Gens', sous: { court: 'Toi et Colin' } });
+    expect((aFaireDuJour(['Aubin', 'Colin', 'Margot', 'Perrin', 'Odile'].map(faim))[0]!.sous as { court: string }).court).toBe('Aubin, Colin et 3 autres');
+    const plainte = (nom: string, j: number): Manque => m(`plainte:${nom}`, `${nom} a faim et travaille mal : il lui faut à manger, ou il partira dans ${j} jour${j > 1 ? 's' : ''}.`);
+    expect(vu(aFaireDuJour([plainte('Aubin', 3), plainte('Colin', 1)]))).toEqual([['2 ouvriers ont faim', 'Le premier partira dans 1 jour', 'alerte', 'Voir']]);
+    expect(vu(aFaireDuJour([m('gel:1', 'Moissonne ton blé avant le gel : il arrive dans 3 jours.'), m('gel:2', 'Moissonne tes légumes avant le gel : il arrive dans 2 jours.'), m('gel:3', 'Ton blé ne sera pas mûr avant le gel : il sera perdu.')]))).toEqual([['Moissonne 2 champs avant le gel', 'Il arrive dans 2 jours', 'alerte', 'Voir'], ['', '', 'alerte', 'Voir']]);
+    expect(aFaireDuJour([m('famille_aide:1', 'Les Noël n’ont presque plus rien : « Il nous manque 3 jours de pain. »'), m('famille_aide:2', 'Les Caron n’ont presque plus rien : « Il nous manque 3 jours de pain. »')])[0]).toMatchObject({ titre: '2 familles n’ont presque plus rien', vers: 'Familles' });
+  });
+  it('les phrases que dit vraiment la simulation, pour quelqu’un et pour toi, se reconnaissent', () => {
+    for (const [a, b, titre] of [
+      ['Tu es enfermé : perce une porte dans cette maison.', 'Alix est enfermée : perce une porte dans cette maison.', 'sont enfermées'], ['Tu as froid : il faut un toit et un feu.', 'Colin a froid : il faut un toit et un feu.', 'ont froid'],
+      ['Tu manques de sommeil et travailles moins vite.', 'Colin manque de sommeil et travaille moins vite.', 'manquent de sommeil'], ['Tu as soif et travailles moins bien : envoie-toi boire au puits.', 'Colin a soif : envoie-le boire au puits.', 'ont soif'],
+      ['Tu es à bout de forces et travailles très lentement.', 'Colin est à bout de forces et travaille très lentement. La cause : la faim.', 'sont à bout de forces'], ['Tu t’affaiblis. La cause : la faim.', 'Colin s’affaiblit faute d’eau : envoie-le boire au puits.', 's’affaiblissent'],
+      ['Tu es affaibli et travailles lentement : mange.', 'Alix est affaiblie et travaille lentement : qu’elle mange.', 'sont affaiblies'], ['Tu as faim, trop loin de tes vivres : rentre manger.', 'Colin a faim, trop loin de ses vivres : rappelle-le près de toi.', 'ont faim, loin de tes vivres'],
+    ] as const) expect(aFaireDuJour([m('x:1', a), m('x:2', b)]).map((x) => x.titre), a).toEqual([`2 personnes ${titre}`]);
+  });
   it('ce que l’on ne reconnaît pas garde sa phrase', () => {
     const x = m('gel:1', 'Moissonne ton blé avant le gel : il arrive dans 2 jours.');
     expect(aFaireDuJour([x])).toEqual([{ alerte: x, phrase: x.phrase, geste: 'alerte', bouton: 'Voir' }]);
