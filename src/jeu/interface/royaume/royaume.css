@@ -251,14 +251,13 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .avis-r { margin-top: 10px; padding-bottom: 6px; border-color: var(--accent); }
 .avis-r > .ligne-r > .icone { align-self: start; margin-top: 2px; color: var(--accent); }
 .avis-r > .ligne-r b { font: 700 17px/1.25 var(--serif); color: var(--titre); }
-.pli-r + .pli-r, .ligne-r + .pli-r, .metiers-r > .gris-r + .gris-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.pli-r + .pli-r, .ligne-r + .pli-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .depliant-r { width: 100%; text-align: left; font: inherit; line-height: 1.3; color: inherit; }
 .depliant-r > b { flex: none; font-variant-numeric: tabular-nums; }
 .depliant-r .texte-r > :is(b, span) { display: block; }
 .depliant-r > .icone:last-child { width: 18px; height: 18px; transform: rotate(-90deg); }
 .depliant-r[aria-expanded='true'] > .icone:last-child { transform: rotate(90deg); }
 .dedans-r { display: grid; gap: 4px; padding: 0 0 10px 36px; }
-.metiers-r .dedans-r { padding-left: 0; }
 .noms-r { margin: 0; padding: 0 0 10px 36px; list-style: none; line-height: 1.5; }
 .echelle-r { padding: 0; overflow: hidden; }
 .echelle-r .ligne-r { min-height: 44px; padding: 5px 12px; }
@@ -280,8 +279,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .reponses-r { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cerne-r { min-height: 48px; border: 1.5px solid #3a2116; border-radius: 10px; }
 @media (orientation: landscape) and (min-width: 640px) {
-  .metiers-r { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
-  .metiers-r > :nth-child(2) { border-top: 0; }
   .royaume .contenu :is(.niveau-r, .avis-r) { max-width: 760px; }
 }
 /* Une sorte par ligne ; le nom et le compte tiennent toujours. */
