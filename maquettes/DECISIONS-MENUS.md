@@ -26,7 +26,7 @@ La page, de haut en bas :
    - **Lettres** (leur nombre), repliée ; absente s'il n'y en a pas.
    - **Toi** (« Attend du travail »), repliée : la file et les deux cases à cocher d'aujourd'hui.
 
-Tous les boutons de la page (Ramasser, Loger, Poser, Lire, Y aller, Choisir, Répondre, Voir, Relire) ont la même taille, 96 sur 44 pixels, et s'alignent en une seule colonne à droite.
+Tous les boutons de la page (Ramasser, Loger, Poser, Lire, Y aller, Choisir, Répondre, Voir, Relire) ont la même petite taille, 76 sur 32 pixels (texte de 13 pixels) ; la zone qui répond au doigt reste d'au moins 44 pixels de haut, sans se voir. Ils s'alignent en une seule colonne à droite.
 
 Disparaissent de cette page : les quatre cases du haut (habitants, lits, à manger, pièces), les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas), et la section « Plus tard » avec son bouton gris « Justice ». Exception voulue par le créateur, pour cette page seulement : ailleurs, ce qui n'est pas encore fait reste montré en gris.
 

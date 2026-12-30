@@ -90,7 +90,9 @@ img.image-res, img[data-m] { object-fit: contain; }
 .essentiel-m > .dedans-m + section h2 { margin-top: 4px !important; }
 @media (min-width: 1000px) { .essentiel-m > section h2 { margin-top: 8px !important; } }
 /* Tous les boutons d'une page ont la même largeur : ils forment une colonne droite. */
-.essentiel-m .regler-m.regler-m, :root[data-moment='nuit'] .essentiel-m .regler-m.regler-m { width: 96px; min-width: 96px; height: 44px; padding: 0 4px; }
+.essentiel-m .regler-m.regler-m, :root[data-moment='nuit'] .essentiel-m .regler-m.regler-m { position: relative; width: 76px; min-width: 76px; height: 32px; min-height: 32px; padding: 0 2px; border-radius: 8px; font-size: 13px; }
+/* Plus petit à l'œil, mais le doigt garde ses 44 pixels. */
+.essentiel-m .regler-m::after { content: ''; position: absolute; inset: -7px -6px; }
 .essentiel-m .ligne-r > .icone { width: 24px; }
 </script>
 <script type="text/plain" id="js-ecran">/* Les propositions à comparer, menu par menu : VARIANTES['nom du menu'] = { B(jeu, outils) { … } }. La version A est toujours le jeu tel qu'il est. */
