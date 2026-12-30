@@ -6574,7 +6574,7 @@ async function etages(vue) {
   verifier(await jusqua(24 * 12, etape('bas_fourneau', "f?.etape === 'cuire'")), 'le bas fourneau est au feu');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await ouvrir('bas_fourneau');
-  verifier(/Fer : au feu, encore/.test(await o.carte()), `il cuit (${await o.carte()})`);
+  verifier(/Fer Encore .*au feu/.test(await o.carte()), `il cuit (${await o.carte()})`);
   await photo('bas-fourneau-au-feu');
   await lire(() => window.jeu.session.ouvrir(null));
   verifier(await jusqua(24 * 6, etape('bas_fourneau', '!f')), 'la fournée est sortie');
