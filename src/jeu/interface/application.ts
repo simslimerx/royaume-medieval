@@ -7,7 +7,7 @@ import type { EtatJeu } from '../contrat';
 import { type MoteurJeu, creerMoteur } from '../moteur';
 import { type Aide, creerAide, schemaDeuxDoigts } from './aide';
 import { creerBarres } from './barre';
-import { creerBureau, reglerBureau, tenirACote } from './bureau';
+import { MODES, creerBureau, reglerBureau, tenirACote } from './bureau';
 import { creerCalque } from './calque';
 import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
@@ -391,7 +391,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     abandonnerGeste: () => gestes.abandonner(),
   });
   // Retrouver son personnage, c'est aussi passer à l'étage où il est.
-  const commandes: typeof ordinaires = { ...ordinaires, moi: () => { ordinaires['moi']!(); s.etages.suivre(); },
+  /** Un panneau est ouvert à côté de la colonne : la touche d'un mode fait comme son bouton. */
+  const auPanneau = Object.fromEntries([...MODES].map((id) => [id, () => (s.bureau && pages().length ? bureau.choisir(id) : ordinaires[id]!())]));
+  const commandes: typeof ordinaires = { ...ordinaires, ...auPanneau, moi: () => { ordinaires['moi']!(); s.etages.suivre(); },
     // Rien à fermer ni à quitter : Échap écarte l'alerte, avant d'ouvrir le Menu.
     echapper: () => { if (s.peutRevenir || racine.querySelector('.voile:not([hidden]), .plein:not([hidden])') || !vie?.ecarter()) ordinaires['echapper']!(); } };
   const detecteur = suivreMode((m) => {
@@ -436,8 +438,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   }, lettre: ouvrirLettre, visiteur(personneId, ou) {
     if (personneId.startsWith('ma-famille/')) return ouvrirRoyaume('Ma famille');
     if (estDeFamille(personneId)) {
-      s.familles.ouvrir(personneId);
       s.ancre = ou;
+      s.familles.ouvrir(personneId);
       s.camera.approcher({ x0: ou.x - 4, y0: ou.y - 4, x1: ou.x + 4, y1: ou.y + 4 }, ECHELLE_VOIR);
       return;
     }
@@ -935,6 +937,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       champ: estChampTexte(cible) || !!s.ecriture,
       commande: cible?.matches?.('input[type="range"]') ? 'curseur' : cible?.closest?.('button, a[href]') ? 'bouton' : null,
       couche: !!racine.querySelector('.voile:not([hidden]), .plein:not([hidden])'),
+      panneau: s.bureau && !racine.querySelector('.voile:not([hidden])'),
     });
     if (pris) e.preventDefault();
   }, { signal });

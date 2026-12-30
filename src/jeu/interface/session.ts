@@ -1006,7 +1006,7 @@ export class Session implements EcouteurGestes {
     // Sur ordinateur, quelqu'un d'une famille : la même petite carte qu'au clic simple.
     const voisin = this.bureau && !this.tiroir && !this.dictee.qui ? this.familles.passantSous(p) : null;
     if (voisin) {
-      this.familles.ouvrir(voisin);
+      this.familles.ouvrir(voisin.famille!);
       return true;
     }
     if (this.etages.sous(p)) {
@@ -1494,11 +1494,25 @@ export class Session implements EcouteurGestes {
     if (nature) res.push({ style: 'selection', points: this.rebondi(nature.points), ferme: true });
     res.push(...this.dictee.marques(), ...this.familles.marques());
     for (const points of this.recolte.contours()) res.push({ style: 'selection', points, ferme: true });
+    if (this.bureau) for (const points of this.entoures(etat)) res.push({ style: 'selection', points, ferme: true });
     if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     res.push(...this.guides.marques);
     return res;
   }
 
+  /** Sur ordinateur, tout ce qui a une fenêtre ouverte reste entouré : ici, ce que `recolte.contours` ne couvre pas (un voisin, sa maison, une porte). */
+  private entoures(etat: EtatJeu): Vec[][] {
+    const { ancre, familles, maFamille, recolte } = this;
+    const rond = (p: Vec | null, r: number): Vec[][] => (p ? [Array.from({ length: 24 }, (_, i) => ({ x: p.x + Math.cos((i * Math.PI) / 12) * r, y: p.y + Math.sin((i * Math.PI) / 12) * r }))] : []);
+    const qui = maFamille.carte ?? (familles.carte && familles.clique);
+    if (qui) return rond(recolte.ouEst(qui) ?? ancre, 0.6);
+    if (familles.carte) {
+      const m = ancre && pieceSous(etat, ancre)?.maison;
+      return m ? contourMaison(m) : rond(ancre, 0.8);
+    }
+    const c = this.roulette.ouverte ? recolte.ouverte : null;
+    return c && ('battantId' in c || 'chose' in c) && !recolte.contours().length ? rond(ancre, 0.7) : [];
+  }
   /** Une pancarte choisie montre d'un petit trait le mur de sa maison ; une maison choisie éclaire ses pancartes : elles bougent ensemble. */
   private liens(etat: EtatJeu, cible: Cible): Marque[] {
     if (cible.genre === 'maison' || cible.genre === 'piece') {

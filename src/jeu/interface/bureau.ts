@@ -47,6 +47,8 @@ export function poserACote(a: { x0: number; x1: number; y: number }, l: number, 
 }
 
 export interface Bureau {
+  /** Un des cinq modes, par son bouton ou sa touche : la page ouverte se referme d'abord. */
+  choisir(id: string): void;
   /** La colonne des cinq boutons. */
   modes: HTMLElement;
   /** En tête du panneau de Construire : son nom, sa croix, ses onglets. */
@@ -106,7 +108,7 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
   };
 
   return {
-    modes, tete,
+    modes, tete, choisir,
     rafraichir() {
       modes.hidden = !s.bureau;
       const page = o.page();
@@ -134,6 +136,10 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
   };
 }
 
+/** Les cinq modes : leurs touches (1, 9, 2, 7 et M) marchent aussi quand Royaume, l'Aide ou le catalogue est ouvert à côté. */
+export const MODES: ReadonlySet<string> = new Set(['outil.regarder', 'outil.agir', 'construire', 'royaume', 'menu']);
+const autour = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
+
 /** Tient une petite carte (une famille, une rencontre) à côté de la personne ou du lieu cliqué, même quand la carte du pays bouge dessous. */
 export function tenirACote(s: Session, cartes: readonly HTMLElement[]): () => void {
   let vu = '';
@@ -149,7 +155,7 @@ export function tenirACote(s: Session, cartes: readonly HTMLElement[]): () => vo
     const cle = [cartes.indexOf(e), l, haut, s.ancre.x, s.ancre.y, vue.cx, vue.cy, vue.echelle, zone.x1, zone.y1].join();
     if (cle === vu) return;
     vu = cle;
-    const p = poserACote(autourDe(s.camera.versEcran(s.ancre), null), l, haut, zone);
+    const p = poserACote(autourDe(s.camera.versEcran(s.ancre), autour(s.camera.versEcran(s.ancre), 0.6 * vue.echelle)), l, haut, zone);
     Object.assign(e.style, { left: `${Math.round(p.x)}px`, top: `${Math.round(p.y)}px`, right: 'auto', bottom: 'auto' });
   };
 }

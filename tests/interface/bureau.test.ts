@@ -3,6 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { Sauvage } from '../../src/carte/contrat';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { autourDe, enBureau, poserACote, reglerBureau } from '../../src/jeu/interface/bureau';
+import { Clavier } from '../../src/jeu/interface/ecouteClavier';
 import { creerCommandes } from '../../src/jeu/interface/commandes';
 import { blocsVisibles, brancherCarte, carteDe, estAMoi, nouvellePartieCarte, sauvagesDuBloc } from '../../src/modele';
 import { commencerRecolte, gens } from '../../src/simulation';
@@ -97,6 +98,31 @@ describe('à l’ordinateur', () => {
     expect([t.s.outil, t.s.tiroir]).toEqual(['meubler', null]);
     t.c['construire']!();
     expect([t.s.outil, t.s.tiroir]).toEqual(['meubler', 'meubles']);
+  });
+  it('Royaume ouvert à côté : 1, 9, 2, 7 et M répondent ; pas dans un champ, ni sous une question, ni les autres touches', () => {
+    const t = poste();
+    const faits: string[] = [];
+    const clavier = new Clavier(t.s, new Proxy({}, { get: (_, id) => () => void faits.push(String(id)) }) as ReturnType<typeof creerCommandes>);
+    const touche = (code: string, key: string, plus = {}) => clavier.appuyer({ code, key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }, { champ: false, commande: null, couche: true, panneau: true, ...plus });
+    const cinq = [['Digit1', '1'], ['Digit9', '9'], ['Digit2', '2'], ['Digit7', '7'], ['KeyM', 'm']] as const;
+    expect(cinq.map(([c, k]) => touche(c, k))).toEqual([true, true, true, true, true]);
+    expect(faits).toEqual(['outil.regarder', 'outil.agir', 'construire', 'royaume', 'menu']);
+    faits.length = 0;
+    for (const [c, k] of cinq) expect(touche(c, k, { champ: true })).toBe(false);
+    for (const [c, k] of cinq.filter(([c]) => c !== 'Digit7')) expect(touche(c, k, { panneau: false })).toBe(false);
+    expect([touche('KeyB', 'b'), touche('KeyA', 'q')]).toEqual([false, false]);
+    expect(faits).toEqual([]);
+  });
+  it('ce qui a une fenêtre ouverte reste entouré, puis ne l’est plus', () => {
+    const t = poste();
+    t.s.changerOutil('agir');
+    t.sur(arbre);
+    const entoure = () => t.s.affichage().marques.filter((k) => k.style === 'selection').length;
+    expect(entoure()).toBe(0);
+    t.toucher(arbre.x, arbre.y);
+    expect(entoure()).toBe(1);
+    t.s.roulette.fermer();
+    expect(entoure()).toBe(0);
   });
   it('la carte va jusqu’au bord droit de l’écran, sous la colonne', () => {
     const t = poste();

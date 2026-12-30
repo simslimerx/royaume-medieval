@@ -8034,13 +8034,28 @@ async function barreOrdi(vue) {
       await attendre(300);
       await controler(`${ou}, touche ${k}`, sel, id);
     }
+    // Royaume ouvert, les cinq touches répondent encore ; dans un champ où l'on écrit, non.
+    for (const [k, sel, id] of [['Digit1', null, 'outil.regarder'], ['Digit9', null, 'outil.agir'], ['Digit2', '.bas', 'construire'], ['KeyM', '.bas', 'menu'], ['Digit7', null, 'outil.agir']]) {
+      await mode('outil.regarder');
+      await mode('royaume');
+      await page.keyboard.press(k);
+      await attendre(300);
+      await controler(`${ou}, touche ${k} depuis Royaume`, sel, id);
+    }
+    await page.keyboard.press('F1');
+    await attendre(300);
+    await page.locator('.aide input').fill('');
+    await page.locator('.aide input').pressSequentially('m1927');
+    verifier((await page.locator('.aide input').inputValue()) === 'm1927', `${ou} : on écrit dans un champ`);
+    await controler(`${ou}, en écrivant`, '.aide');
+    await mode('outil.agir');
     // Les fenêtres : un arbre et un voisin, amenés près des quatre bords, au clic simple et au clic droit.
     const la = await lire(() => {
       const { session: s } = window.jeu;
       const u = s.promeneur.ou();
       const chercher = (f) => { for (let r = 2; r < 70; r += 0.7) for (let a = 0; a < 6.28; a += 1 / r) { const q = { x: u.x + r * Math.cos(a), y: u.y + r * Math.sin(a) }; if (f(q)) return q; } return null; };
       s.camera.vue.echelle = 26;
-      return [chercher((q) => s.recolte.sous(q, 0)?.sauvageId && !s.choseEn(q) && !s.familles.sous(q)), chercher((q) => s.familles.passantSous(q))];
+      return [chercher((q) => s.recolte.sous(q, 0)?.sauvageId && !s.choseEn(q) && !s.familles.sous(q)), chercher((q) => !!s.familles.passantSous(q))];
     });
     verifier(la[0], 'un arbre');
     for (const c of la.filter(Boolean)) for (const [ex, ey] of [[60, h / 2], [l - 140, h / 2], [l / 2, 125], [l / 2, h - 25]]) for (const button of ['left', 'right']) {
@@ -8052,6 +8067,8 @@ async function barreOrdi(vue) {
       await attendre(260);
       const f = await fenetre();
       verifier(f && f.x >= 0 && f.y >= 0 && f.d <= l && f.b <= h && !f.colonne && !(q.x > f.x && q.x < f.d), `${ou}, clic ${button} en ${Math.round(q.x)}, ${Math.round(q.y)} : une fenêtre à côté (${JSON.stringify(f)})`);
+      const entoure = await lire(({ x, y }) => window.jeu.session.affichage().marques.some((k) => k.style === 'selection' && Math.hypot(...['x', 'y'].map((a) => k.points.reduce((n, p) => n + p[a], 0) / k.points.length - { x, y }[a])) < 3), c);
+      verifier(entoure, `${ou} : la chose cliquée reste entourée`);
       const vide = await lire(() => { for (let y = 160; y < innerHeight - 130; y += 30) for (let x = 330; x < innerWidth - 130; x += 30) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') return { x, y }; return null; });
       await page.mouse.click(vide.x, vide.y);
       await attendre(120);
