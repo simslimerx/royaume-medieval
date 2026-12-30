@@ -12,7 +12,7 @@ import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, SA
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { ID_JOUEUR } from './donnees/depart';
-import { porterDepuisLeDebut, reprendreLesBijoux } from './habits';
+import { porterDepuisLeDebut, toutRendre } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
 import type { EtatRoles } from './roles-etat';
@@ -365,7 +365,9 @@ export function tenirRoles(m: Monde): void {
     if (maisons.size) ecrire(m, { veillee: { pas: m.sim.pas, maisons: [...maisons] } });
   }
   const la = new Set(m.sim.personnes.map((p) => p.id));
-  for (const id of Object.keys(r.parures ?? {})) if (!la.has(id)) reprendreLesBijoux(m, id);
+  // Filet : qui n'est plus là, quelle qu'en soit la raison, n'emporte rien (un enfant doté a déjà pris ses affaires avec lui).
+  const moi = m.sim.personnes.find((p) => p.statut === 'joueur') ?? m.sim.personnes[0];
+  if (moi) for (const id of new Set([...Object.keys(r.habits ?? {}), ...Object.keys(r.fourres ?? {}), ...Object.keys(r.parures ?? {})])) if (!la.has(id)) toutRendre(m, id, moi);
   for (const k of ['bains', 'habits', 'fourres', 'parures'] as const) {
     const l: [string, unknown][] = Object.entries(r[k] ?? {});
     if (l.some(([id]) => !la.has(id))) ecrire(m, { [k]: Object.fromEntries(l.filter(([id]) => la.has(id))) });

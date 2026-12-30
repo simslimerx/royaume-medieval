@@ -44,6 +44,7 @@ import { type ResultatTache, commander } from './taches';
 import { type Regard, deplaire, direAttente, refusDeTenue, regardDeFamille } from './tenue';
 import { eauLaPlusProche, estCreusee } from './terre';
 import { trouverEntree } from './visites';
+import { toutEmporter } from './habits';
 import { inscrireAuLivre } from './lignee';
 import { compterDot, quitterLaMaison } from './succession';
 
@@ -353,6 +354,8 @@ function quitterLaSolde(m: Monde, f: Famille): Famille | null {
   if (!parti) return null;
   // La bête, la charrette ou la brouette qu'il menait restent au joueur, là où il s'arrête.
   const p = detacher(m, parti);
+  // Ton enfant garde ses affaires ; un ouvrier rend les tiennes (`sEnAller`).
+  if (p.parente && m.sim.lignee) toutEmporter(m, p.id);
   const { venue } = sEnAller(m, p, '');
   // Un enfant du joueur s'établit : sa page reste dans le livre.
   if (p.parente && m.sim.lignee) { quitterLaMaison(m, p, 'etabli'); inscrireAuLivre(m, { quoi: 'terre', qui: [p.id], nom: p.nom }); }

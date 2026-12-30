@@ -18,6 +18,7 @@ import { batiDe } from './grille';
 import { ecrireLignee, entrer, inscrireAuLivre, ligneeDe, maMaison, oublierDeLaLignee, prenomAuHasard } from './lignee';
 import type { Ancien } from './lignee-etat';
 import { aucunBijou, bijouxLibres, direDot, prendreUnBijou } from './bijoux';
+import { direEmporte, toutEmporter, toutRendre } from './habits';
 import { type Monde, noter, entrees, nouvelId, remplacer, retirer, mettre } from './monde';
 import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -218,6 +219,7 @@ export function tenirLesFins(m: Monde): void {
 export function sEteindre(m: Monde, id: string): void {
   const p = libererDeTout(m, m.sim.personnes.find((x) => x.id === id)!);
   for (const [r, q] of entrees(p.porte)) poserASol(m, r, q, p.x, p.y, p.etage);
+  toutRendre(m, id, p);
   quitterLaMaison(m, p, 'mort');
   const l = ligneeDe(m);
   ecrireLignee(m, { adieu: { pas: m.sim.pas, id }, deuil: m.sim.pas });
@@ -278,9 +280,11 @@ export const doter = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot, b
     }
     const q = libererDeTout(m, p);
     for (const [r, x] of entrees(q.porte)) poserASol(m, r, x, q.x, q.y, q.etage);
+    // Ce qu'il porte fait partie de sa dot.
+    const emporte = toutEmporter(m, id);
     quitterLaMaison(m, q, 'parti');
-    inscrireAuLivre(m, { quoi: 'dot', qui: [id], nom: p.nom, n, ...(bijou !== undefined && { bijou }) });
-    return { avis: `${p.nom} part se marier dans un autre pays, ${direDot(n, bijou)}.` };
+    inscrireAuLivre(m, { quoi: 'dot', qui: [id], nom: p.nom, n, ...(bijou !== undefined && { bijou }), ...(emporte.length && { emporte }) });
+    return { avis: `${p.nom} part se marier dans un autre pays, ${direDot(n, bijou)}.${direEmporte(emporte, sexeDe(p))}` };
   });
 /** Recevoir une terre : il fonde sa famille chez toi. On trace ensuite sa terre, comme pour toute famille. */
 export const donnerUneTerre = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot): ResultatTache =>

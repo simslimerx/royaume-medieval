@@ -174,6 +174,77 @@ describe('les bijoux passent de main en main', () => {
   });
 });
 
+describe('ce que portait qui n’est plus là', () => {
+  const TENUE = ['chapeaux', 'bijoux_collier_argent', 'habits_chauds', 'manteaux', 'bijoux_argent'] as const;
+  type R = (typeof TENUE)[number];
+  const enTout = (e: EtatJeu, r: R): number => [...e.simulation!.stocks.map((x) => x.contenu), ...e.simulation!.personnes.map((p) => p.porte)].reduce((n, c) => n + (c[r] ?? 0), 0);
+  const compte = (e: EtatJeu): readonly number[][] => TENUE.map((r) => [enTout(e, r), e.simulation!.bilan.utilise[r] ?? 0, e.simulation!.bilan.rendu[r] ?? 0]);
+  const la = (e: EtatJeu, id: string): S.Personne | undefined => e.simulation!.personnes.find((p) => p.id === id);
+  const rienEcrit = (e: EtatJeu, id: string): boolean => ['habits', 'fourres', 'parures'].every((k) => !((e.simulation!.roles as unknown as Record<string, object | undefined>)[k] && id in (e.simulation!.roles as unknown as Record<string, object>)[k]!));
+  /** Vêtu des pieds à la tête, avec une seconde chose de chaque sorte en réserve : rien ne doit se confondre. */
+  function vetu(e: EtatJeu, id: string): EtatJeu {
+    const moi = e.simulation!.personnes[0]!;
+    for (const r of TENUE) e = donner(e, r, 2, { x: Math.round(moi.x) + 2, y: Math.round(moi.y) + 1 });
+    for (const r of TENUE) e = faire(e, ok(S.mettreSurLui(e, id, r)), `mettre ${r}`);
+    expect(compte(e)).toEqual(TENUE.map(() => [1, 1, 0]));
+    return e;
+  }
+  const ouvrier = (e: EtatJeu): EtatJeu => engager(e, 'menuisier', { x: la(e, S.ID_JOUEUR)!.x + 1, y: la(e, S.ID_JOUEUR)!.y + 1 });
+  const RENDU = TENUE.map(() => [2, 1, 1]);
+  const PARTI = TENUE.map(() => [1, 1, 0]);
+
+  it('la mort : tout revient à la maison', () => {
+    let e = vetu(vieille(), 'enfant-2');
+    e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === 'enfant-2' ? { ...p, vie: { ...p.vie!, ne: e.simulation!.pas - 80 * 69120, fin: e.simulation!.pas + 60 } } : p)) });
+    e = jusqua(e, (x) => !la(x, 'enfant-2'), 48, 'la mort');
+    expect(e.simulation!.lignee!.anciens!.find((a) => a.id === 'enfant-2')!.sort).toBe('mort');
+    expect(compte(e)).toEqual(RENDU);
+    expect(rienEcrit(e, 'enfant-2')).toBe(true);
+    expect(compte(avancer(e, 24, 'le lendemain'))).toEqual(RENDU);
+  });
+  it('un enfant qui se marie part avec ce qu’il porte, et sa dot le dit', () => {
+    const e = vetu(vieille(), 'enfant-2');
+    const r = ok(S.doter(e, 'enfant-2', 60, 'bijoux_argent'));
+    expect(r.avis).toMatch(/avec 60 pièces et un anneau d’argent\. (Elle garde ce qu’elle|Il garde ce qu’il) porte : un chapeau de feutre, un collier d’argent, un habit chaud, un manteau de fourrure et un anneau d’argent\.$/);
+    const x = avancer(faire(e, r, 'dot'), 24, 'après la dot');
+    // L'anneau de la dot sort des réserves ; celui qu'il portait part à son doigt.
+    expect(compte(x)).toEqual(TENUE.map((t) => (t === 'bijoux_argent' ? [0, 2, 0] : [1, 1, 0])));
+    expect(rienEcrit(x, 'enfant-2')).toBe(true);
+    const relu = M.deserialiser(M.serialiser(x));
+    expect(relu.ok && [relu.reparations, relu.etat.simulation!.lignee!.livre.at(-1)]).toEqual([[], x.simulation!.lignee!.livre.at(-1)]);
+    expect(JSON.stringify(S.lireChronique(x))).toContain('porte : un chapeau de feutre');
+    // Rien sur lui : la phrase d'avant.
+    expect(ok(S.doter(vieille(), 'enfant-2', 60)).avis).toMatch(/avec 60 pièces\.$/);
+  });
+  it('un enfant qui s’établit sur sa terre garde aussi ses affaires', () => {
+    let e = vetu(vieille(), 'enfant-2');
+    e = faire(e, S.donnerUneTerre(e, 'enfant-2', 150), 'terre donnée');
+    e = faire(e, installer(e, enAttente(e)!.id, 'loue')!, 'terre acceptée');
+    expect(la(e, 'enfant-2')).toBeUndefined();
+    expect(compte(avancer(e, 24, 'le lendemain'))).toEqual(PARTI);
+  });
+  it('un ouvrier renvoyé, ou qui s’en va de lui-même, rend tout', () => {
+    const e0 = ouvrier(vieille());
+    const id = e0.simulation!.personnes.at(-1)!.id;
+    const e = vetu(e0, id);
+    const x = faire(e, ok(S.renvoyer(e, id)), 'renvoyer');
+    expect(compte(x)).toEqual(RENDU);
+    expect(rienEcrit(x, id)).toBe(true);
+    expect(compte(avancer(x, 24, 'il est parti'))).toEqual(RENDU);
+    let las = avecSim(e, { pieces: 0, personnes: e.simulation!.personnes.map((p) => (p.id === id ? { ...p, contrat: { ...p.contrat!, salaire: 50, payeJusqua: e.simulation!.pas - 9 * 1440, plainte: { raison: 'impaye' as const, depuis: e.simulation!.pas - 9 * 1440 } } } : p)) });
+    las = jusqua(las, (y) => !la(y, id) || la(y, id)!.statut === 'libre', 24, 'il s’en va');
+    expect(compte(las)).toEqual(RENDU);
+  });
+  it('sans place en réserve : à terre, près de lui', () => {
+    const e0 = ouvrier(vieille());
+    const id = e0.simulation!.personnes.at(-1)!.id;
+    const e = vetu(e0, id);
+    const nu = avecSim(e, { stocks: [] });
+    const x = ok(S.renvoyer(nu, id)).etat;
+    expect(TENUE.map((r) => enTout(x, r))).toEqual([1, 1, 1, 1, 1]);
+  });
+});
+
 describe('l’argent de ta famille', () => {
   it('une terre donnée à un enfant : refusée ou sans réponse, l’aide revient ; acceptée, elle est dans sa bourse', () => {
     const e = vieille();

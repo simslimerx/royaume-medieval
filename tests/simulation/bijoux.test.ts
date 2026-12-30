@@ -122,7 +122,7 @@ describe('l’estime', () => {
     // Sans bijou, pas de ligne.
     expect(JSON.stringify(peupler(avecSim(uneVieilleFamille(), { roles })).simulation!.lignee!.livre)).not.toContain('parure');
   });
-  it('quand un enfant prend la suite, il met les bijoux et l’habit du maître de maison ; qui s’en va laisse les siens', () => {
+  it('quand un enfant prend la suite, il met les bijoux et l’habit du maître de maison ; un enfant doté garde les siens', () => {
     const e0 = jai(jai(jai(uneVieilleFamille(), 'bijoux_diamant', 1), 'bijoux', 1), 'bijoux_argent', 1);
     const e = met(met(met(e0, 'bijoux_diamant', S.ID_JOUEUR), 'bijoux', S.ID_JOUEUR), 'bijoux_argent', 'enfant-2');
     const habit = e.simulation!.roles!.habits?.[S.ID_JOUEUR];
@@ -132,7 +132,7 @@ describe('l’estime', () => {
     const ancien = x.simulation!.lignee!.generations!.at(-1)!;
     expect(x.simulation!.roles!.parures![ancien]).toEqual({ doigt: 'bijoux_argent' });
     const parti = S.avancer(ok(S.doter(e, 'enfant-2', 0, undefined)).etat, 2);
-    expect([enTout(parti, 'bijoux_argent'), parti.simulation!.roles!.parures!['enfant-2'], parti.simulation!.bilan.rendu.bijoux_argent]).toEqual([1, undefined, 1]);
+    expect([enTout(parti, 'bijoux_argent'), parti.simulation!.roles!.parures!['enfant-2'], parti.simulation!.bilan.rendu.bijoux_argent ?? 0]).toEqual([0, undefined, 0]);
   });
 });
 

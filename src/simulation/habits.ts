@@ -3,8 +3,9 @@ import { de } from '../economie/elision';
 import type { EtatJeu } from '../jeu/contrat';
 import { gardeEnGage } from './bijoux';
 import { meubleDe } from './bati';
-import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, PORTABLES, type Place } from './donnees/habits';
+import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, PLACES, PORTABLES, type Place } from './donnees/habits';
 import type { Personne } from './contrat';
+import type { Sexe } from './familles-etat';
 import { type Monde, changer, noter, quantite, remplacer } from './monde';
 import { logementDe } from './roche';
 import { deposer, placePour, poserASol, prendre } from './stocks';
@@ -122,15 +123,27 @@ export function parerDOffice(m: Monde, id: string): number {
   }
   return n;
 }
-/** Qui s'en va, se marie ailleurs ou s'éteint laisse les bijoux à la maison : ils retournent en réserve, ou aux pieds du personnage. Ses habits partent avec lui. */
-export function reprendreLesBijoux(m: Monde, id: string): void {
-  const moi = m.sim.personnes.find((p) => p.statut === 'joueur') ?? m.sim.personnes[0];
-  for (const o of Object.values(m.sim.roles?.parures?.[id] ?? {})) if (estBijou(o) && moi) {
+/** Tout ce qu'il porte, dans l'ordre des places. */
+const surLui = (m: Sim, id: string): IdPorte[] => (Object.keys(PLACES) as Place[]).flatMap((place) => porte(m, id, place) ?? []);
+/** Qui s'éteint, est renvoyé ou s'en va laisse tout ce qu'il portait, habit, manteau, coiffe et bijoux : en réserve, ou à terre près de `ou` si rien n'a de place. */
+export function toutRendre(m: Monde, id: string, ou: Pick<Personne, 'x' | 'y' | 'etage'>): void {
+  for (const o of surLui(m, id)) {
     noter(m, 'rendu', o, 1);
-    const s = reservePour(m, o, 1, moi);
-    if (s && placePour(m.etat, s, o) >= 1 - 1e-6) deposer(m, s, o, 1); else poserASol(m, o, 1, moi.x, moi.y, moi.etage);
+    const s = reservePour(m, o, 1, ou);
+    if (s && placePour(m.etat, s, o) >= 1 - 1e-6) deposer(m, s, o, 1); else poserASol(m, o, 1, ou.x, ou.y, ou.etage);
+    vetir(m, id, placeDe(o), null);
   }
 }
+/** Un enfant qui fonde sa famille garde ce qu'il porte : cela sort de chez toi avec lui, et reste compté comme `utilise`. Rend ce qu'il emporte. */
+export function toutEmporter(m: Monde, id: string): readonly IdPorte[] {
+  const l = surLui(m, id);
+  for (const o of l) vetir(m, id, placeDe(o), null);
+  return l;
+}
+/** « un habit chaud, un chapeau de feutre et un anneau d’argent ». */
+const direPortes = (l: readonly IdPorte[]): string => l.map(unDe).join(', ').replace(/, ([^,]*)$/, ' et $1');
+/** « Elle garde ce qu’elle porte : un habit chaud. » ; vide s'il ne porte rien de toi. */
+export const direEmporte = (l: readonly IdPorte[], sexe: Sexe): string => (l.length ? ` ${sexe === 'femme' ? 'Elle garde ce qu’elle' : 'Il garde ce qu’il'} porte : ${direPortes(l)}.` : '');
 const chezToi = (m: Monde, id: string): Personne | undefined => (m.sim.roles ? m.sim.personnes.find((x) => x.id === id && x.statut !== 'libre') : undefined);
 /** Mettre une chose des réserves, à sa place. Celle d'avant se range (`rendre`). */
 export const mettreSurLui = (recu: EtatJeu, id: string, o: IdPorte): ResultatTache =>

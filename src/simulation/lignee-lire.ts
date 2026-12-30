@@ -7,6 +7,7 @@ import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import { annees, naissance, sexeDe } from './ages';
 import type { Alerte } from './alertes';
 import { direDot } from './bijoux';
+import { direEmporte } from './habits';
 import type { Personne } from './contrat';
 import { apparence, paliers, porteSurLui } from './dessin';
 import { ancienDeLaPierre, heritierDe, pretendants, refusPasser } from './succession';
@@ -281,7 +282,7 @@ function dire(l: Ligne, mene: string | null, sexe: Sexe): string {
     case 'fete': return 'Une fête est donnée.';
     case 'passage': return `${nom}${l.n ? ', venu d’ailleurs,' : ''} prend la suite ${de(l.mot ?? 'l’ancien')}.`;
     case 'fin': return `${nom} s’éteint paisiblement, à ${ans(l.n ?? 0)}.`;
-    case 'dot': return `${nom} part se marier, ${direDot(l.n ?? 0, l.bijou)}.`;
+    case 'dot': return `${nom} part se marier, ${direDot(l.n ?? 0, l.bijou)}.${direEmporte(l.emporte ?? [], sexe)}`;
     case 'couleurs': return `La maison prend ses couleurs : ${l.mot ?? 'les siennes'}.`;
     case 'parure': return tu(l.n === 1 ? 'Tu mets ton plus beau bijou : c’est porté qu’on le remarque.' : 'Tu mets tes plus beaux bijoux : c’est portés qu’on les remarque.', l.n === 1 ? '* met son plus beau bijou.' : '* met ses plus beaux bijoux.');
     case 'terre': return `${nom} s’établit sur sa terre.`;
