@@ -300,12 +300,18 @@
   "Menu · Sauvegarder": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Le temps qu’il fait": {
+   "A": "Avant",
+   "D": "Journée",
+   "C": "Deux cases",
+   "B": "Lignes"
   }
  },
  "ouverture": {
-  "ou": "menu",
-  "menu": "Menu",
-  "droite": "B"
+  "ou": "heure",
+  "menu": "Le temps qu’il fait",
+  "droite": "D"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -330,6 +336,8 @@
   "Aide": "B",
   "Menu · Sauvegarder": "B"
  },
- "prefere": {},
+ "prefere": {
+  "Le temps qu’il fait": "D"
+ },
  "attente": []
 }

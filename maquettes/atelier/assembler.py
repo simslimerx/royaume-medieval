@@ -253,9 +253,13 @@ remplacer('ecran/Chronique', 'chronique_longue', [('<div class="cadre-r chroniqu
 for e in D['ecrans'].values():
     if 'aria-label="Copier ma partie"' in e['html'] and 'class="dialogue"' in e['html']: e['menu'] = 'Menu · Sauvegarder'
 D['depart']['aide_m'], D['depart']['copie_m'] = (D['ecrans'][D['depart']['menu']]['liens'][i] for i in ('15', '14'))
+# Le temps qu'il fait : le relevé tombe un jour de pluie simple. Un matin de printemps où il va geler, avec les phrases du jeu (`ciel.ts`).
+gel = D['ecrans'][D['depart']['heure']]; ic = re.findall(r'<div class="jour-ciel">(‹\d+›)', gel['html']); nuage, clair = ic[0], ic[1]
+D['ecrans']['heure_gel'] = {**gel, 'nom': 'heure_gel', 'html': gel['html'].replace('Automne, jour 10', 'Printemps, jour 4').replace('Pluie le matin, de 5 h à 14 h', 'Pluie l’après-midi, de 13 h à 18 h').replace('</div></div></section><button class="vie"', f'</div></div><p class="plus-ciel">{clair}<span>Il va geler cette nuit : les jeunes pousses craignent. Couvre-les de paille.</span></p><p class="plus-ciel">{nuage}<span>La terre colle : les sentiers ne font plus gagner de temps, les charrettes vont moins vite. Le gravier et les pavés restent bons.</span></p></section><button class="vie"', 1)}
+assert 'plus-ciel' in D['ecrans']['heure_gel']['html'] and 'de 13 h' in D['ecrans']['heure_gel']['html']; D['depart']['heure_gel'] = 'heure_gel'
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
-  ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
+  ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],

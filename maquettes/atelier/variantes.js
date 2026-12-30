@@ -1474,3 +1474,31 @@ window.VARIANTES['Aide'] = {
   /** Une case par sujet ; la toucher ouvre ses gestes dessous. */
   C(jeu) { const A = lireAideM(jeu); if (!A) return; pageAideM(jeu, A, () => { const g = faire('<div class="grille-m deux-g sujets-g"></div>'); A.sujets.forEach((s, i) => { const b = faire(`<button type="button" class="res-m" data-pli="sujet-${i}" data-seul aria-expanded="false"><span><b></b><em></em></span></button>`), z = faire(`<div class="dedans-m cadre-r plis-m" id="pli-sujet-${i}" hidden></div>`); b.prepend(faire(trace(s.i))); b.querySelector('b').textContent = s.nom; b.querySelector('em').textContent = `${s.l.length} ${s.touches ? 'listes' : s.l.length > 1 ? 'gestes' : 'geste'}`; z.append(...s.l.map((x) => gesteM(x))); g.append(b, z); }); return [g]; }); },
 };
+
+// ───── Le temps qu'il fait : la petite fiche sous l'heure ─────
+/** Lit la fiche : aujourd'hui, demain, et ce qu'il faut savoir en plus. */
+function lireCielM(jeu) {
+  const f = jeu.querySelector('.fiche-ciel'); if (!f) return null;
+  const haut = propre(jeu.querySelector('.haut')) || propre(jeu), h = +(/(\d+) h \d\d/.exec(haut)?.[1] ?? 9), [, saison, n] = /(Printemps|Été|Automne|Hiver), jour (\d+)/.exec(haut) || [];
+  const jours = [...f.querySelectorAll('.jour-ciel')].map((d) => { const t = propre(d.querySelector('span:not(.doux)')), m = /^(.*?), de (\d+) h à (\d+) h$/.exec(t); return { l: d.dataset.l, i: d.querySelector('svg'), nom: propre(d.querySelector('b')), dit: m ? m[1] : t, court: (m ? m[1] : t).replace(/ (le matin|l’après-midi|le soir|la nuit|toute la journée)$/, ''), de: m && +m[2], a: m && +m[3], effet: propre(d.querySelector('.doux')) }; });
+  jours.forEach((j, i) => { j.quand = j.a == null ? '' : i === 0 && h >= j.a ? 'c’est fini' : i === 0 && h >= j.de ? `jusqu’à ${j.a} h` : `de ${j.de} h à ${j.a} h`; j.titre = [j.a == null ? j.dit : j.court, j.quand].filter(Boolean).join(' '); });
+  const plus = [...f.querySelectorAll('.plus-ciel')].map((p) => { const t = propre(p), i = p.querySelector('svg'), l = p.dataset.l, g = /^Il va geler (.*?) :/.exec(t), c = /^Encore (\d+) jours? tranquilles?/.exec(t); return g ? { l, i, mal: true, titre: `Il va geler ${g[1]}`, suite: 'Les jeunes pousses craignent', bouton: boutonM('Couvrir', { reste: 'Il va couvrir tes champs de paille.' }) } : /^La terre colle/.test(t) ? { l, i, titre: 'La terre colle', suite: 'Sentiers et charrettes plus lents, sauf sur gravier et pavés' } : c ? { l, i, titre: c[0], suite: 'Ni pluie ni gros temps' } : { l, i, titre: t.split(/ : |\. /)[0], suite: t.split(/ : |\. /).slice(1).join('. ') }; });
+  const apres = { Printemps: 'l’été', Été: 'l’automne', Automne: 'l’hiver', Hiver: 'le printemps' }[saison], reste = 13 - n;
+  return { f, h, jours, plus: plus.sort((a, b) => !!b.mal - !!a.mal), saison: saison ? `${saison}, jour ${n} : ${apres} ${reste > 1 ? `dans ${reste} jours` : 'demain'}` : '' };
+}
+const pageCielM = (A, ...l) => { const p = faire('<div class="essentiel-m ciel-f"><p class="saison-f"></p></div>'); p.firstChild.textContent = A.saison; p.append(...l.filter(Boolean)); A.f.replaceChildren(A.f.querySelector('.fermer-ciel'), p); };
+const lignePlusM = (x) => rangM(x.i.cloneNode(true), x.titre, x.suite, x.bouton, [x.l], x.mal);
+const cadrePlusM = (A) => { if (!A.plus.length) return null; const c = faire('<div class="cadre-r"></div>'); if (A.plus[0].mal) c.classList.add('alerte-r'); c.append(...A.plus.map(lignePlusM)); return c; };
+window.VARIANTES['Le temps qu’il fait'] = {
+  /** Deux lignes, comme dans Royaume. */
+  B(jeu) { const A = lireCielM(jeu); if (!A) return; const c = faire('<div class="cadre-r"></div>'); c.append(...A.jours.map((j) => rangM(j.i.cloneNode(true), `${j.nom} : ${j.titre.charAt(0).toLowerCase() + j.titre.slice(1)}`, j.effet.replace(/^Les champs boivent\. Dehors, l’ouvrage va un peu moins vite\.$/, 'Les champs boivent, l’ouvrage va moins vite'), null, [j.l]))); pageCielM(A, c, cadrePlusM(A)); },
+  /** Deux cases côte à côte : aujourd'hui, demain. */
+  C(jeu) { const A = lireCielM(jeu); if (!A) return; const g = faire('<div class="jours-f"></div>'); for (const j of A.jours) { const b = faire('<div class="jour-f"><span class="doux"></span><b></b><em></em></div>'); b.firstChild.textContent = j.nom; b.firstChild.after(j.i.cloneNode(true)); b.querySelector('b').textContent = j.a == null ? j.dit : j.court; b.querySelector('em').textContent = majuscule(j.quand); lier(b, j.l); g.append(b); } const e = A.jours[0].effet ? faire('<p class="doux effet-f"></p>') : null; if (e) { e.textContent = A.jours[0].effet; lier(e, A.jours[0].l); } pageCielM(A, g, e, cadrePlusM(A)); },
+  /** La journée dessinée : la nuit, la pluie, et l'heure qu'il est. */
+  D(jeu) {
+    const A = lireCielM(jeu); if (!A) return; const c = faire('<div class="cadre-r frises-f"></div>'), part = (n) => `${n / 24 * 100}%`;
+    A.jours.forEach((j, i) => { const d = faire('<div class="frise-f"><p><b></b><span></span></p><div class="bande-f"><i class="nuit-f" style="left:0;width:25%"></i><i class="nuit-f" style="left:83.3%;width:16.7%"></i></div></div>'), z = d.lastChild; d.querySelector('b').textContent = j.nom; d.querySelector('span').textContent = j.titre; d.firstChild.prepend(j.i.cloneNode(true)); if (j.a != null) z.append(faire(`<i class="pluie-f" style="left:${part(j.de)};width:${part(j.a - j.de)}"></i>`)); if (!i) z.append(faire(`<i class="ici-f" style="left:${part(A.h)}"></i>`)); lier(d, j.l); c.append(d); });
+    c.append(faire('<p class="heures-f" aria-hidden="true"><span style="left:25%">6 h</span><span style="left:50%">midi</span><span style="left:75%">18 h</span></p>'));
+    const e = A.jours[0].effet ? faire('<p class="doux effet-f"></p>') : null; if (e) { e.textContent = A.jours[0].effet; lier(e, A.jours[0].l); } pageCielM(A, c, e, cadrePlusM(A));
+  },
+};

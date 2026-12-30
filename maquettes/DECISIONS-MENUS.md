@@ -406,7 +406,7 @@ Version « par sujet ». Le titre est « Aide » (au lieu de « Les gestes » et
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Le temps qu'il fait** (la fiche sous l'heure) : trois présentations dans la maquette, « Journée », « Deux cases » et « Lignes ».
 
 ## Réponses à la session principale
 

@@ -92,6 +92,7 @@ const NOMS = { Toi: 'toi', 'Ce qui manque': 'manque', 'Le temps': 'temps', 'À s
 function reperer() {
   const c = $('.contenu');
   if (D.ecrans[ici].menu === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
+  if ($('.fiche-ciel')) { $$('.jour-ciel').forEach((e, i) => { e.dataset.l = 'jour-' + i; }); $$('.plus-ciel').forEach((e, i) => { e.dataset.l = 'plus-' + i; }); return; }
   if (D.ecrans[ici].menu === 'Aide') return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
   if (c && $('.resume-r.trois', c) && $('.stock-r', c)) {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
@@ -127,7 +128,7 @@ function deplierPli(b, oui) {
 /** Éclaire ces choses ; faux si cette version ne les montre nulle part. */
 function eclairer(ids) {
   for (const e of $$('.choisi-m')) e.classList.remove('choisi-m');
-  const tous = $$('.contenu [data-l], .menu [data-l], .bulle-menu [data-l]').map((e) => [e, e.dataset.l.split(' ')]);
+  const tous = $$('.contenu [data-l], .menu [data-l], .bulle-menu [data-l], .fiche-ciel [data-l]').map((e) => [e, e.dataset.l.split(' ')]);
   const chercher = (i) => { const l = tous.filter(([, x]) => x.includes(i)).map(([e]) => e); return l.length ? l : /-\d+$/.test(i) ? chercher(i.replace(/-\d+$/, '')) : []; };
   const vus = new Set();
   for (const i of ids) {
@@ -144,7 +145,7 @@ function eclairer(ids) {
   }
   for (const e of vus) e.classList.add('choisi-m');
   const [premier] = vus;
-  if (premier) { const z = premier.closest('.contenu, .place') || $('.contenu') || jeu, a = premier.getBoundingClientRect(), b = z.getBoundingClientRect(); z.scrollTop += a.top - b.top - Math.max(12, (b.height - a.height) / 3); }
+  const z = premier?.closest('.contenu, .place'); if (z) { const a = premier.getBoundingClientRect(), b = z.getBoundingClientRect(); z.scrollTop += a.top - b.top - Math.max(12, (b.height - a.height) / 3); }
   return !!premier;
 }
 function choisir(e) {
@@ -209,7 +210,7 @@ jeu.addEventListener('click', (ev) => {
   if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
-  const morceau = duo && ev.target.closest('.contenu [data-l], .menu [data-l]');
+  const morceau = duo && ev.target.closest('.contenu [data-l], .menu [data-l], .fiche-ciel [data-l]');
   if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file') && !b.closest('.menu'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
   // Dans le Menu, un bouton agit, et se montre aussi dans l'autre version.
