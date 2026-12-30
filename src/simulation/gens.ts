@@ -411,6 +411,8 @@ function mangeraitIci(m: Monde, p: Personne): boolean {
   const ou = r && stockDe(m, r.de);
   return !!r && (!ou || aDesVivres(p) || !horsDePortee(m, p, ou));
 }
+/** À ce point, la soif ne peut plus attendre que l'on soit au chaud. */
+const SOIF_PRESSANTE = 0.9;
 /** Un besoin qui passe avant l'ouvrage. Null : continuer ce qu'on fait. */
 function decider(m: Monde, p: Personne): Activite | null {
   const ordre = ordreActif(p);
@@ -447,7 +449,9 @@ function decider(m: Monde, p: Personne): Activite | null {
   }
   const envoye = promene(p) || p.voyage !== undefined;
   const eau = m.sim.soif ? allerBoire(m, p, envoye) : null;
-  if (eau) return eau;
+  // Il gèle : il boira chez lui, ou tout près d'ici, plutôt que de s'éloigner encore de son feu pour une rive.
+  const gele = froideur(m) >= FROIDEUR_FEU && froid >= SANTE.bout && p.besoins.soif! < SOIF_PRESSANTE && !enRoute(m, p) && lieuChaud(m, p) !== null;
+  if (eau && !(gele && eau.lieu && !aCote(p, eau.lieu))) return eau;
   if (dormirIci) return (nuit && !ordre && !envoye && m.sim.roles ? allerAuBain(m, p) : null) ?? coucher(m, p);
   const chez = sansBesoins(m.sim, p) ? null : rentrerATemps(m, p);
   if (chez) return chez;

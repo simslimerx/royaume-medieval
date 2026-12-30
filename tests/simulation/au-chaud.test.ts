@@ -76,4 +76,23 @@ describe('l’hiver, avec un feu à portée', () => {
     expect(lui(r.e).besoins.froid).toBeLessThan(0.8);
     expect(lui(r.e).sante).toBeGreaterThan(r.sante + 0.2);
   });
+
+  it('transi loin de chez lui, il ne s’éloigne pas encore pour aller boire : il rentre', () => {
+    const d = domaine({ graine: 3, taille: 'grande' });
+    const e = hiver(d, 9);
+    const chez = lui(e);
+    // Là où l'eau la plus proche est du mauvais côté.
+    let vus = 0;
+    for (const metres of [130, 190, 250]) for (let k = 0; k < 24; k++) {
+      const la = { x: chez.x + Math.cos((k * Math.PI) / 12) * metres, y: chez.y + Math.sin((k * Math.PI) / 12) * metres };
+      const mis = (soif: number, froid: number): S.Personne => lui(S.avancer(avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, ...la, chemin: [], sante: 0.6, besoins: { faim: 0.1, sommeil: 0.1, repos: 0, froid, soif } } : p)) }), 0.2));
+      const boit = mis(0.65, 0).activite;
+      if (boit.genre !== 'boire' || !boit.lieu || Math.hypot(boit.lieu.x - la.x, boit.lieu.y - la.y) < 70 || Math.hypot(boit.lieu.x - chez.x, boit.lieu.y - chez.y) < metres + 20) continue;
+      vus++;
+      expect(mis(0.65, 1).activite.genre).toBe('se_chauffer');
+      // À bout de soif, il boit d'abord.
+      expect(mis(0.95, 1).activite.genre).toBe('boire');
+    }
+    expect(vus).toBeGreaterThan(0);
+  });
 });
