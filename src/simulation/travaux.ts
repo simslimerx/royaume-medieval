@@ -810,7 +810,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
       }
       return `Il manque ${n ? quantiteEnClair(r, n) : AVEC_ARTICLE[r]} pour ce chantier : ${ouTrouver(m.etat, r) ?? 'personne ne sait encore en faire ici'}.`;
     }
-    if (t.genre === 'garnir_feu') return 'Plus de bois pour le feu : fais abattre un arbre.';
+    if (t.genre === 'garnir_feu') return horsDesFeux(m, 'bois') > 0.01 ? 'Le bois qui reste pour le feu est hors d’atteinte : ouvre un passage jusqu’à lui, ou fais abattre un arbre.' : 'Plus de bois pour le feu : fais abattre un arbre.';
     if (t.genre === 'apporter_graines') return grainesGardees(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!) > 0 && sourceDe(m, 'graines_plants', t) ? `Tes graines sont gardées pour les légumes : fais-en ramasser d’autres pour ${m.sim.cuisine ? 'le reste' : 'le blé'}.` : 'Pas assez de graines pour semer : fais-en ramasser.';
     const s = stockDe(m, t.cle.slice(2));
     const r = s && entrees(s.contenu)[0]?.[0];

@@ -90,12 +90,15 @@ describe('le feu à garnir : la vraie cause', () => {
   it('plus une bûche : il s’éteint, puis il est éteint', () => {
     expect(court(chaud(2, { pain: 20 }), 'travail:b:')).toBe('Le feu s’éteint / Plus de bois');
     expect(court(chaud(0, { pain: 20 }), 'travail:b:')).toBe('Le feu est éteint / Plus de bois');
+    expect(grave(chaud(2, { pain: 20 }), 'travail:b:').phrase).toBe('Plus de bois pour le feu : fais abattre un arbre.');
   });
   it('du bois que nul ne peut atteindre ; nul chemin jusqu’au feu', () => {
     const e = chaud(2, { pain: 20, bois: 12 });
     expect(S.alertes(e).filter((a) => a.id.startsWith('travail:b:'))).toEqual([]);
     const barre = (cles: string[]): EtatJeu => avecSim(e, { inaccessibles: Object.fromEntries(cles.map((c) => [c, e.simulation!.pas + 600])) });
-    expect(court(barre([e.simulation!.stocks.find((s) => s.contenu.bois === 12)!.id]), 'travail:b:')).toBe('Le feu s’éteint / Bois hors d’atteinte');
+    const loin = barre([e.simulation!.stocks.find((s) => s.contenu.bois === 12)!.id]);
+    expect(court(loin, 'travail:b:')).toBe('Le feu s’éteint / Bois hors d’atteinte');
+    expect(grave(loin, 'travail:b:').phrase).toMatch(/^Le bois qui reste pour le feu est hors d’atteinte : /);
     const feu = e.simulation!.stocks.find((s) => s.genre === 'foyer')!.id;
     expect(court(barre([`b:${feu}`]), 'travail:b:')).toBe('Le feu s’éteint / Aucun chemin');
   });
