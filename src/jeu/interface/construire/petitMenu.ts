@@ -27,6 +27,17 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
   const element = h('div', 'modif-k');
   element.setAttribute('role', 'dialog');
   element.hidden = true;
+  // Le toucher qui choisit une chose fait paraître le menu sous le doigt : le « clic » que le navigateur envoie ensuite n'est pas pour lui.
+  let commence = false;
+  element.addEventListener('pointerdown', () => { commence = true; }, true);
+  element.addEventListener('click', (e) => {
+    // `detail` à zéro : le clavier.
+    if (e.detail > 0 && !commence) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    commence = false;
+  }, true);
   let vu = '';
   let place = '';
 
@@ -72,6 +83,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         const garde = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cle : undefined;
         vu = cle;
         place = '';
+        if (element.hidden) commence = false;
         element.hidden = false;
         element.setAttribute('aria-label', m.titre);
         const n = m.actions.length;

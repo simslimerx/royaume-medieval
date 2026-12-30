@@ -108,12 +108,9 @@ export class Placement {
     return { x0: Math.min(a.x, p.x), y0: Math.min(a.y, p.y), x1: Math.max(z.x, p.x), y1: Math.max(z.y, p.y) };
   }
   /** La première place où elle va, au plus près du milieu de ce que l'on voit ; à défaut, le milieu, en rouge. */
-  proposer(voulu?: Vec): void {
+  proposer(pres?: Vec): void {
     const { s } = this;
     const z = s.camera.zone;
-    const v = voulu && s.camera.versEcran(voulu);
-    // On a pu regarder ailleurs depuis.
-    const pres = v && v.x > z.x0 && v.x < z.x1 && v.y > z.y0 && v.y < z.y1 ? voulu : undefined;
     const milieu = pres ?? s.camera.milieuChezSoi();
     const c = s.camera.versEcran(milieu);
     // Chez soi n'est pas à l'écran : on y va.
