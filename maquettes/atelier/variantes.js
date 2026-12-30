@@ -831,30 +831,60 @@ const ficheG = (g, sansFait) => {
 };
 const titreGens = (A) => `Mes gens${+A.jour.replace(/\s/g, '') ? ` : ${A.jour} pièces par jour` : ''}`;
 const pageGens = () => faire('<div class="essentiel-m gens-m"></div>');
+/** Trop loin pour s'entendre : on le dit, avec le bouton qui y mène. */
+const loinM = (bouton, nom) => { const l = ligneG(null, 'Trop loin pour t’entendre', `Va d’abord voir ${nom}`, bouton, [], true); return l; };
+/** Les pages intérieures : ses travaux, son salaire, le renvoyer, un nouvel avis. Serrées, sans « De passage ». */
+const interieurGens = (jeu) => {
+  const c = jeu.querySelector('.contenu'), e = c?.querySelector('.ecran-r'), titre = propre(e?.querySelector('h2')); if (!titre) return false;
+  const page = faire('<div class="essentiel-m gens-m dedans-page"></div>'), retour = e.querySelector('.retour-r'), de = (q) => e.querySelector(q), nom = /(?:de|Renvoyer) (.+?)(?: \?)?$/.exec(titre)?.[1] || '';
+  retour.className = 'retour-r titre-int'; retour.setAttribute('aria-label', `${titre}. Revenir à Mes gens`); retour.querySelector('span:last-child').textContent = titre.replace(/^Les travaux/, 'Travaux').replace(/^Le salaire/, 'Salaire'); page.append(retour);
+  const petit = (b, texte, classe) => { if (!b) return null; b.className = `regler-m ${classe || 'discret'}${b.disabled ? ' pas-encore' : ''}`; if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', propre(b)); b.textContent = texte; return b; };
+  const loin = de('[data-cle^="rejoindre/"]'), final = de('.principal'), reglage = (t, x) => { const l = faire('<div class="reglage-m"><b></b></div>'); l.firstChild.textContent = t; l.append(x); return l; };
+  const groupe = (q) => de(`[data-cle="${q}/0"]`)?.closest('.choix-r');
+  const puces = (x) => { x.classList.add('puces-serrees'); return x; };
+  const precis = de('.precis-r');
+  if (/travaux/.test(titre)) {
+    const l = [...e.querySelectorAll('.liste-r > li')].map((li) => { const x = ligneG(null, propre(li.querySelector('p b')), propre(li.querySelector('.ou-r .doux')), null, []); x.prepend(li.querySelector('.rang-r')); const [coin, partout] = li.querySelectorAll('.lien-r'); x.append(petit(coin, 'Coin')); if (partout) x.append(petit(partout, 'Partout')); x.append(...li.querySelectorAll('.petit-r')); x.classList.add('ordre-m'); return x; });
+    page.append(sectionM('Dans l’ordre, chaque jour', l.length ? l : [ligneG(null, 'Rien de prévu', 'Il prend ce qu’il y a à faire', null, [])]));
+    const a = sectionM('Ajouter', [puces(de('.puces-r')), precis]); page.append(a);
+    const fin = groupe('autonome'), f = sectionM('Quand c’est fini', [fin, de('.case-file')].filter(Boolean)); page.append(f);
+    const note = de('.note-r'); if (note) { note.textContent = 'Trop loin pour t’entendre : il le saura en te croisant.'; page.append(note); }
+    final.classList.add('grand-m'); page.append(final);
+  } else if (/salaire/.test(titre)) {
+    const combien = propre(de('.salaire-r p b')), x = faire('<div class="paie-m"><p><b></b><span class="doux"></span></p></div>'); x.prepend(de('.compteur-r')); x.querySelector('b').textContent = combien; x.querySelector('.doux').textContent = propre(de('.note-r')).replace(/\.$/, ''); x.append(petit(final, 'Fixer', 'fort'));
+    page.append(sectionM('', [x, ...(loin ? [loinM(petit(loin, 'Y aller', 'fort'), nom)] : [])])); page.lastChild.firstChild.remove();
+  } else if (/^Renvoyer/.test(titre)) {
+    const l = ligneG(null, propre(de('p')).replace(/\.$/, ''), '', null, []); l.querySelector('.doux').remove();
+    const g = faire('<div class="gestes-m"></div>'); g.append(petit(de('[data-cle="garder"]'), 'Garder'), petit(final, 'Renvoyer', 'fort')); const x = faire('<div></div>'); x.append(l, g);
+    page.append(sectionM('', [x, ...(loin ? [loinM(petit(loin, 'Y aller', 'fort'), nom)] : [])])); page.lastChild.firstChild.remove();
+  } else {
+    page.append(sectionM('Quel travail ?', [puces(de('.puces-r')), precis]));
+    const ou = [...e.querySelectorAll('.champ-r')].at(-1), liens = [...ou.querySelectorAll('.lien-r')], o = ligneG(null, 'Où', propre(ou.querySelector('.ou-r span')), null, []); o.append(petit(liens[0], 'Coin')); if (liens[1]) o.append(petit(liens[1], 'Partout'));
+    page.append(sectionM('Comment ?', [reglage('Combien de fois', groupe('permanent')), reglage('Pressé ?', groupe('presse')), reglage('Personnes', de('.compteur-r')), o]));
+    const note = de('.note-r'); if (note) page.append(note); final.classList.add('grand-m'); page.append(final);
+  }
+  if (precis) { const s = precis.querySelector('summary'); s.textContent = 'Un travail précis'; precis.querySelector('.puces-r')?.classList.add('puces-serrees'); }
+  c.replaceChildren(page); return true;
+};
+/** Salaire et Renvoyer s'ouvrent dans la fiche même, sous les boutons. */
+const dansLaFiche = (p, g, i) => {
+  const r = p.querySelector('.gestes-m'), ouvrir = (texte, cle, dedans) => { const b = [...r.children].find((x) => x.textContent === texte); if (!b) return; const n = faire('<button type="button" class="regler-m discret" aria-expanded="false"></button>'), z = faire(`<div class="sur-place" id="pli-${cle}-${i}" hidden></div>`); n.textContent = texte; n.dataset.pli = `${cle}-${i}`; n.dataset.groupe = 'g-' + i; b.replaceWith(n); z.append(...dedans); r.after(z); };
+  const v = +(/^(\d+) pièces?/.exec(g.dl.Salaire || '')?.[1] || 0), direS = (n) => (n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé');
+  const paie = faire(`<div class="paie-m"><div class="compteur-r"><button type="button" data-compte="-1" aria-label="Moins">−</button><b data-valeur="${v}">${v}</b><button type="button" data-compte="1" aria-label="Plus">+</button></div><p><b>${direS(v)}</b><span class="doux">Tu as 1 240 pièces</span></p></div>`);
+  // Exemple : le premier ouvrier est trop loin pour entendre, les autres sont tout près.
+  const loin = i === 1, oter = (b) => { if (loin) { b.classList.add('discret', 'pas-encore'); b.disabled = true; } return b; }, trop = () => (loin ? [loinM(boutonM('Y aller', { reste: `Ton personnage va voir ${g.nom}.` }), g.nom)] : []);
+  paie.append(oter(boutonM('Fixer', { reste: `${g.nom} : c’est dit.` }))); ouvrir('Salaire', 'salaire', [paie, ...trop()]);
+  const x = ligneG(null, `Renvoyer ${g.nom} ?`, 'Il pose ce qu’il porte et s’en va', oter(boutonM('Oui', { reste: `${g.nom} s’en va.` })), []); ouvrir('Renvoyer', 'renvoi', [x, ...trop()]);
+};
+/** Une ligne par personne ; la toucher ouvre sa fiche dessous. */
+const lignesGens = (jeu, o, surPlace) => {
+  const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), s = sectionM(titreGens(A), []); s.lastChild.classList.add('plis-m'); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
+  A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="pli-m qui-m${g.mal ? ' mal' : ''}" data-pli="g-${i}" data-seul aria-expanded="false"><span class="texte-m"><b></b><em></em></span></button>`); b.prepend(g.img); b.querySelector('b').textContent = `${g.nom}, ${g.metier.toLowerCase()}`; b.querySelector('em').textContent = faitG(g); lier(b, g.id); const p = faire(`<div class="dedans-m" id="pli-g-${i}" hidden></div>`); p.append(ficheG(g, !g.mal)); if (surPlace) dansLaFiche(p, g, i); s.lastChild.append(b, p); });
+  page.append(...plaintesM(A), ...candidatsM(A), s); s.lastChild.append(...accueilM(A)); page.append(resteGens(A)); A.c.replaceChildren(page);
+};
 window.VARIANTES['Royaume · Ouvriers'] = {
-  /** Une ligne par personne ; la toucher ouvre sa fiche dessous. */
-  B(jeu, o) {
-    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), s = sectionM(titreGens(A), []); s.lastChild.classList.add('plis-m'); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
-    A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="pli-m qui-m${g.mal ? ' mal' : ''}" data-pli="g-${i}" data-seul aria-expanded="false"><span class="texte-m"><b></b><em></em></span></button>`); b.prepend(g.img); b.querySelector('b').textContent = `${g.nom}, ${g.metier.toLowerCase()}`; b.querySelector('em').textContent = faitG(g); lier(b, g.id); const p = faire(`<div class="dedans-m" id="pli-g-${i}" hidden></div>`); p.append(ficheG(g, !g.mal)); s.lastChild.append(b, p); });
-    page.append(...plaintesM(A), ...candidatsM(A), s); s.lastChild.append(...accueilM(A)); page.append(resteGens(A)); A.c.replaceChildren(page);
-  },
-  /** Des portraits en cases ; un point rouge si la personne se plaint. */
-  C(jeu, o) {
-    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), s = faire('<section><h2></h2><div class="grille-m"></div></section>'), haut = [...plaintesM(A), ...candidatsM(A)]; s.firstChild.textContent = titreGens(A); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
-    A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="res-m visage-m" data-pli="g-${i}" data-seul aria-expanded="false"><b></b><em></em></button>`), j = g.jauges.querySelector('.jauge-r').cloneNode(true); b.prepend(g.img); b.querySelector('b').textContent = g.nom; b.querySelector('em').textContent = g.mal || g.metier; b.append(j); if (g.mal) { b.classList.add('mal'); b.append(faire('<i class="point-m"></i>')); } lier(b, g.id); const p = faire(`<div class="dedans-m cadre-r" id="pli-g-${i}" hidden></div>`); p.append(ficheG(g)); s.lastChild.append(b, p); });
-    page.append(...haut, s); const a = accueilM(A); if (a.length) { const x = sectionM('', a); x.firstChild.remove(); x.classList.add('suite-m'); page.append(x); } page.append(resteGens(A)); A.c.replaceChildren(page);
-  },
-  /** Une rangée de portraits, et toujours une fiche ouverte dessous. */
-  D(jeu, o) {
-    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), haut = [...plaintesM(A), ...candidatsM(A)], s = faire('<section><h2></h2><div class="ceinture-m rang-gens"></div></section>'), dessous = []; s.firstChild.textContent = titreGens(A); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
-    const la = Math.max(0, A.gens.findIndex((g) => g.mal));
-    A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="${g.mal ? 'mal' : ''}" data-pli="g-${i}" data-volet aria-expanded="${i === la}"><em></em></button>`); b.prepend(g.img); b.querySelector('em').textContent = g.nom; if (g.mal) b.append(faire('<i class="point-m"></i>')); lier(b, g.id); s.lastChild.append(b); const p = faire(`<div class="dedans-m cadre-r" id="pli-g-${i}"></div>`), t = faire('<p class="nom-m"><b></b><span></span></p>'); t.firstChild.textContent = `${g.nom}, ${g.metier.toLowerCase()}`; t.lastChild.textContent = g.mal; p.hidden = i !== la; p.append(t, ficheG(g)); dessous.push(p); });
-    s.append(...dessous); page.append(...haut, s); const a = accueilM(A); if (a.length) { const x = sectionM('', a); x.firstChild.remove(); x.classList.add('suite-m'); page.append(x); } page.append(resteGens(A)); A.c.replaceChildren(page);
-  },
-  /** Comme aujourd'hui, tout est visible sans toucher, mais serré : une petite fiche par personne. */
-  E(jeu, o) {
-    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), haut = [...plaintesM(A), ...candidatsM(A)], s = faire('<section><h2></h2></section>'); s.firstChild.textContent = titreGens(A); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
-    for (const g of A.gens) { const x = faire('<div class="cadre-r carte-m"></div>'), voir = g.boutons.pop(); x.append(ligneG(g.img, `${g.nom}, ${g.metier.toLowerCase()}`, faitG(g), voir, [], !!g.mal)); const f = ficheG(g, true), r = f.querySelector('.gestes-m'); f.querySelector('.contrat-m')?.remove(); if (g.dl.Dort) { const d = faire('<p class="doux court-m"></p>'); d.textContent = [g.dl.Dort.replace(/^Pas encore de lit.*/, 'Pas de lit'), g.dl.Famille || (g.dl.Salaire || '').split('. ')[0].replace(/^N/, 'n')].filter(Boolean).join(', '); r.before(d); } if (!r.children.length) r.remove(); x.append(f); lier(x, g.id); s.append(x); }
-    page.append(...haut, s); const a = accueilM(A); if (a.length) { const x = sectionM('', a); x.firstChild.remove(); x.classList.add('suite-m'); page.append(x); } page.append(resteGens(A)); A.c.replaceChildren(page);
-  },
+  /** Travaux, Salaire, Renvoyer et Nouvel avis : chacun sa page, serrée. */
+  B(jeu, o) { if (!interieurGens(jeu)) lignesGens(jeu, o, false); },
+  /** Salaire et Renvoyer s'ouvrent dans la fiche ; Travaux et Nouvel avis gardent leur page. */
+  C(jeu, o) { if (!interieurGens(jeu)) lignesGens(jeu, o, true); },
 };

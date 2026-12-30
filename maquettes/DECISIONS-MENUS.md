@@ -174,7 +174,7 @@ Les pages intérieures (Ses travaux, Son salaire, Renvoyer, Nouvel avis) ne chan
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Royaume, Gens, « Ouvriers », pages intérieures** (Travaux, Salaire, Renvoyer, Nouvel avis) : deux façons montrées, B « pages à part » et C « dans la fiche ». La page Ouvriers elle-même est choisie.
 
 ## Demandé d'avance
 

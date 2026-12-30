@@ -105,6 +105,7 @@ function reperer() {
 function deplierPli(b, oui) {
   if (b.hasAttribute('data-volet')) { if (!oui) return; for (const x of $$('[data-volet]')) if (x !== b) { x.setAttribute('aria-expanded', 'false'); document.getElementById('pli-' + x.dataset.pli).hidden = true; } }
   if (oui && b.hasAttribute('data-seul')) for (const x of $$('[data-seul][aria-expanded="true"]')) if (x !== b) deplierPli(x, false);
+  if (oui && b.dataset.groupe) for (const x of $$(`[data-groupe="${b.dataset.groupe}"][aria-expanded="true"]`)) if (x !== b) deplierPli(x, false);
   b.setAttribute('aria-expanded', String(oui));
   if (b.dataset.mots) b.textContent = b.dataset.mots.split('|')[oui ? 1 : 0];
   const p = document.getElementById('pli-' + b.dataset.pli); if (p) p.hidden = !oui;
@@ -160,6 +161,8 @@ jeu.addEventListener('click', (ev) => {
     if (bulle && !bulle.contains(ev.target)) { const meme = bulle.dataset.rubrique === rub; bulle.remove(); if (meme || !b?.closest('.onglets')) return; }
     if (rub) return window.BULLE(jeu, { D, k: ici }, rub);
   }
+  // Le compteur d'un salaire, réglé sur place.
+  if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
   const morceau = duo && ev.target.closest('.contenu [data-l]');

@@ -68,13 +68,14 @@
     },
     "Royaume · Ouvriers": {
       "A": "Avant",
-      "B": "Choisi"
+      "B": "B · pages à part",
+      "C": "C · dans la fiche"
     }
   },
   "ouverture": {
     "ou": "gens_varies",
     "menu": "Royaume · Ouvriers",
-    "droite": "B"
+    "droite": "C"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
@@ -85,9 +86,7 @@
     "Royaume · Outils": "B",
     "Royaume · Bêtes": "D"
   },
-  "prefere": {
-    "Royaume · Ouvriers": "B"
-  },
+  "prefere": {},
   "attente": [
     {
       "menu": "Royaume, les boutons du bas",
