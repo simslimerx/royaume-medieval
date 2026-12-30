@@ -487,7 +487,7 @@ Ce qui s'ouvre en Agir quand on tient le doigt sur une chose (`roulette.ts`, `ro
   - Un état a sa jauge dessous : « Le toit » / « Patiné ». Une action impossible : nom et image pâles, la raison en rouge, « Pleine ». Une ligne qui ouvre un autre menu garde son chevron.
 - **Plus de cinq actions** : les quatre plus utiles, puis une rangée repliée **« Le reste »**, avec le nombre. Pour un ouvrier : Un travail, Son eau, Chaque jour, Salaire ; le reste : métier, leçon, trousse, renvoyer. Plus de liste à faire défiler dans la carte, ni de petite barre à droite. En glissant le doigt sans le lever, s'arrêter sur « Le reste » l'ouvre.
 - **En bas**, les gestes simples en petits boutons clairs, image et mot : Dedans, Aller, Modifier, Viens.
-- Dans la maquette, « Une famille » ouvre maintenant la bonne carte ; les cartes d'une famille et d'une rencontre n'ont pas été montrées au créateur : les laisser.
+- La carte d'une famille a sa propre section. Celle d'une rencontre n'a pas été montrée au créateur : la laisser.
 
 ### La carte, le haut de l'écran (30 décembre)
 
@@ -591,9 +591,27 @@ Approuvé par le créateur (« J'approuve Construire »). **Remplace les onglets
 
 **Ce que cela change ailleurs** : les boutons de Royaume et d'« À faire » qui ouvraient un onglet de Construire ouvrent la section voulue (un lit : Dormir ; un rangement : Ranger ; « Tracer » un lieu commun : Zones, Zone commune). Les pages de l'Aide qui disent « onglet Bâtir », « onglet Terrain » sont à récrire.
 
+### La carte d'une famille, quand on la touche (30 décembre)
+
+Approuvée par le créateur (« J'approuve la famille »), version « En cases ». C'est `carteFamille.ts`. Rien ne change aux règles. Maquette : « Une famille », « Une famille qui veut venir », « Une famille malheureuse », « Une maison laissée » (code : `carteFam`, `CAS_F` dans `maquettes/atelier/variantes.js`). Les noms et les chiffres d'exemple sont inventés.
+
+1. **La carte** : 264 pixels de large, coins de 14 pixels, à la même place qu'aujourd'hui. **En haut** : le portrait, le nom, dessous « Paysan, 4 âmes », puis le « i » et la croix.
+2. **Ce qu'ils demandent, juste dessous, encadré en rouge** : une ligne en gras, une ligne dessous, deux boutons. Remplace la phrase et les boutons du bas.
+   - Ils veulent quelqu'un : « Ils veulent Colin 4 jours » / « Contre 50 pièces » : Refuser, Accepter.
+   - Ils ont faim : « Il leur manque 3 jours de pain » / « Tu en as pour 22 jours » : Refuser, Donner (éteint si l'on n'a rien à donner).
+   - Ils veulent emprunter : « Ils veulent 40 pièces » / « Ils n'ont presque plus rien » : Refuser, Prêter (pas dessiné dans la maquette, même forme).
+   - Ils veulent venir : « Ils veulent s'installer » / « Encore 3 jours » : Refuser, Choisir où.
+3. **Le bonheur** : le mot (« Contents » en vert, « Malheureux » en rouge), la cause à droite, la jauge dessous, rouge sous 30. Si leur toit fuit : la cause passe sous le mot, et **Aider** se met à droite.
+4. **Quatre cases** (une icône, un chiffre, un mot) : la bourse, avec leur fortune comme mot (« 119 », « Pauvre ») ; « 53 j », « Vivres » ; « 80 m² », « Louée » (ou « À eux ») ; « 90 », « Loyer/an ». En rouge, chiffre et bord : les vivres sous 8 jours, et une dette (« 12 », « Dette »), qui prend la place du loyer.
+5. **Quand ils ne demandent rien**, quatre petits boutons en bas : Donner, Suivre, Toit, Nommer. Pendant qu'ils bâtissent, l'avancement de leur maison garde sa ligne, avec sa jauge.
+6. **Le « i »** remplace le corps de la carte par des rangées repliées, une seule ouverte à la fois : **Famille** (prénom et âge, ce qu'il fait), **Leur bonheur** (chaque cause et ses points), **Leur argent** (gagné et dépensé en un an, dernier loyer, leur maison), **Leurs goûts** (caractère, ce qu'ils aiment). En bas : **Offrir** (gris si c'est refusé, avec la raison) et **Renvoyer** en rouge, qui demande « Renvoyer cette famille ? » / « Ton estime baissera beaucoup » : Non, Oui. Retoucher le « i » revient. Si un des leurs peut te plaire, son bouton reste là, comme aujourd'hui.
+7. **Ils veulent venir** : à la place du bonheur, leur caractère et leurs enfants ; trois cases : la bourse, la terre voulue (« 150 m² », « Voulus »), le loyer en vert. S'il travaille déjà pour toi : « Il partira de chez toi ».
+8. **Une maison laissée** : « Maison des Huet » / « Ils sont partis », sans « i » ; « La racheter ? » / « 140 pièces, encore 6 jours » : Plus tard, Racheter (éteint si l'on n'a pas assez, avec « 90 / 140 » en rouge) ; dessous, son état et sa jauge.
+9. La phrase entière du jeu reste à la voix.
+
 ## En discussion (ne rien appliquer)
 
-**La carte d'une famille** (quand on la touche sur la carte) : version « En cases » choisie. Les autres cas (veut venir, malheureuse, maison laissée, le « i ») restent à approuver.
+Rien pour l'instant. Pas encore montrées au créateur : la carte d'une rencontre et l'alerte grave.
 
 ## Réponses à la session principale
 
