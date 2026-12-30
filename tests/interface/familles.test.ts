@@ -24,7 +24,7 @@ it('un pays neuf ou ancien les reçoit, sans personne ; la rubrique s’allume',
   expect(e.simulation!.familles).toEqual({ familles: [], venues: 0 });
   expect(allumer(e)).toBe(e);
   const gens = rubriquesRoyaume(true, true, true).find((r) => r.nom === 'Gens')!;
-  expect(gens.ecrans.map((x) => [x.nom, !!x.ecran])).toEqual([['Ouvriers', true], ['Métiers', true], ['Familles', true], ['Ma famille', false]]);
+  expect(gens.ecrans.map((x) => [x.nom, !!x.ecran])).toEqual([['Mes gens', true], ['Métiers', true], ['Voisins', true], ['Ma famille', false]]);
 });
 describe('au doigt', () => {
   it('toucher l’homme ouvre leur carte, à côté la referme ; « Choisir où » arrête le temps', () => {

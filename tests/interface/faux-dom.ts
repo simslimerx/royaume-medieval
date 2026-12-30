@@ -11,6 +11,7 @@ export class FauxElement {
   offsetLeft = 0;
   offsetWidth = 0;
   clientWidth = 0;
+  offsetHeight = 0;
   enfants: Enfant[] = [];
   readonly dataset: Record<string, string> = {};
   readonly style: Record<string, string> = {};
@@ -20,6 +21,7 @@ export class FauxElement {
   readonly classList = {
     toggle: (c: string, la?: boolean): void => { const s = new Set(this.className.split(' ').filter(Boolean)); (la ?? !s.has(c)) ? s.add(c) : s.delete(c); this.className = [...s].join(' '); },
     add: (c: string): void => this.classList.toggle(c, true),
+    contains: (c: string): boolean => this.className.split(' ').includes(c),
   };
   append(...e: Enfant[]): void { this.enfants.push(...e); }
   replaceChildren(...e: Enfant[]): void { this.enfants = e; }
@@ -30,6 +32,7 @@ export class FauxElement {
   /** Comme un doigt : un bouton inactif ne répond pas. */
   click(): void { if (!this.disabled) for (const f of this.ecoutes.get('click') ?? []) f({ target: this }); }
   focus(): void {}
+  getBoundingClientRect(): Record<'left' | 'top' | 'width' | 'height', number> { return { left: 0, top: 0, width: 0, height: 0 }; }
   get textContent(): string { return this.enfants.map((e) => (typeof e === 'string' ? e : e.textContent)).join(''); }
   set textContent(t: string) { this.enfants = [t]; }
   /** Par une seule classe : « .combien ». */

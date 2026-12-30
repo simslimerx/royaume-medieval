@@ -1,3 +1,4 @@
+import { nomDePage } from './rubriques';
 import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
@@ -84,7 +85,7 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
     return h('div', '',
       v.ouvert ? h('div', 'resume-r trois', o.tuile(nombre(n), n > 1 ? 'ouvriers' : 'ouvrier'), o.tuile(nombre(v.parJour), v.parJour > 1 ? 'pièces par jour' : 'pièce par jour', v.parJour > v.pieces), o.tuile(nombre(v.accueil!.places), v.accueil!.places > 1 ? 'places libres' : 'place libre')) : null,
       v.candidats.length ? o.section('Quelqu’un se présente', h('div', 'fiches-r', ...v.candidats.map(candidat))) : null,
-      o.section('Mes gens', h('div', 'fiches-r', ...habitants().map((p) => fiche(p, miens.has(p.id) ? plusSur(miens.get(p.id)!) : [])))),
+      o.section('Au travail', h('div', 'fiches-r', ...habitants().map((p) => fiche(p, miens.has(p.id) ? plusSur(miens.get(p.id)!) : [])))),
       v.accueil && !v.candidats.length ? h('p', 'vide-r accueil-r', v.accueil.phrase) : null,
       ...v.panneaux.map((p) => panneau(p, v)),
       v.ouvert && !v.panneaux.length ? o.section('Babillard', o.vide(`Pose un babillard : tes gens y liront les travaux à faire, à ${BABILLARD.zone} mètres à la ronde.`)) : null);
@@ -92,7 +93,7 @@ export function creerGens(o: Outils, fiche: (p: Habitant, plus: (HTMLElement | n
 
   // ── Les écrans intérieurs
   const ecranDe = (titre: string, ...corps: (HTMLElement | null)[]): HTMLElement => {
-    const b = bouton('retour-r', fermer, icone('retour'), h('span', '', 'Mes gens'));
+    const b = bouton('retour-r', fermer, icone('retour'), h('span', '', nomDePage('Gens')));
     b.dataset.cle = 'retour-gens';
     return h('div', 'une-r ecran-r', b, h('h2', '', titre), ...corps);
   };

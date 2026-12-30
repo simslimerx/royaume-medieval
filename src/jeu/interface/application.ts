@@ -42,11 +42,12 @@ import { creerCarteFamille } from './carteFamille';
 import { creerCarteRencontre } from './carteRencontre';
 import { estDeFamille } from '../../simulation';
 import { lireVersion } from './meubler/donnees';
-import { RUBRIQUES_JARDIN, entreeDehors, entreeMeuble } from './meubler/rubriques';
+import { type IdRubrique, RUBRIQUES_JARDIN, entreeDehors, entreeMeuble } from './meubler/rubriques';
 import { imageCulture } from './royaume/images';
 import { estEnSerie } from './outils/poser';
 import { carte } from './tiroirs/etagere';
 import { type Choix, type SourceMeubler, creerMenuMeubler, creerTiroirMeubler } from './meubler';
+import type { TiroirMeubler } from './meubler/tiroir';
 import { QUART, tournerDe } from './edition';
 import { ameliorer, nommerFamille, niveauDuMarchand, richesseDe } from './lectures';
 import { estAccroche } from './outils/mural';
@@ -214,6 +215,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
   };
+  /** La rubrique que le prochain tiroir montre d'abord : on y arrive d'un bouton de Royaume. */
+  let rubriqueVoulue: IdRubrique | null = null;
   const ouvrirRoyaume = (onglet?: EcranRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
@@ -248,6 +251,22 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.changerOnglet('jardin');
         s.ouvrir(null);
         s.prendre({ genre: 'exterieur', type, modele: 0 });
+      },
+      mener(ou, dit) {
+        fermerRoyaume();
+        if (ou === 'agir') s.changerOutil('agir');
+        else if (ou === 'commun') {
+          s.changerOnglet('terrain');
+          s.familles.tracerCommun();
+        } else if (ou === 'batir') {
+          s.changerOnglet('batir');
+          s.actionsOutil = true;
+        } else {
+          const tiroir = ou === 'dormir' || ou === 'ranger' ? 'meubles' : 'jardin';
+          s.changerOnglet(tiroir === 'meubles' ? 'meubler' : 'jardin');
+          rubriqueVoulue = ou;
+        }
+        if (dit) s.avis(dit);
       },
       commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres },
     });
@@ -736,6 +755,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (s.tiroir) {
       contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
       contenus.set(s.tiroir, contenu);
+      if (rubriqueVoulue && 'ouvrirRubrique' in contenu) (contenu as TiroirMeubler).ouvrirRubrique(rubriqueVoulue);
+      rubriqueVoulue = null;
       contenu.rafraichir();
     }
     // La loupe : dans tous les tiroirs de Construire. Changer de mode ou refermer le tiroir la range.

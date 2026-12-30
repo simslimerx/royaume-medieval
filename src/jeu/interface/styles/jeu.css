@@ -26,7 +26,10 @@ input { font: inherit; color: inherit; }
 .principal { min-height: 48px; padding: 0 20px; border-radius: 10px; background: var(--accent); color: #fff6e0; font-weight: 600; }
 :root[data-moment='nuit'] .principal { color: #1c1410; }
 
-/* Les barres de défilement, partout dans le jeu : fines, sans flèches, dans les bruns du parchemin. Seulement à la souris : au doigt, celles du système se posent par-dessus. */
+/* Au doigt, jamais de barre de défilement : les pages et les listes glissent. */
+.mode-doigt * { scrollbar-width: none; }
+.mode-doigt ::-webkit-scrollbar { display: none; }
+/* Les barres de défilement, partout dans le jeu : fines, sans flèches, dans les bruns du parchemin. Seulement à la souris. */
 @media (hover: hover) and (pointer: fine) {
   ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
   ::-webkit-scrollbar-track { border-radius: 5px; background: color-mix(in srgb, var(--trait) 18%, var(--fond)); }

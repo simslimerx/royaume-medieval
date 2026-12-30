@@ -24,12 +24,15 @@ import { creerChronique } from './chronique';
 import { creerImpots } from './impots';
 import { creerPrets } from './prets';
 import { creerEstime } from './estime';
-import { creerCommuns } from './communs';
+import { creerMaisons } from './maisons';
+import { type EntreeBulle, creerBulle } from './bulle';
+import { raisonDuPoint } from './points';
+import { creerNomDePage, creerStandard } from './standard';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
 import { creerEntrepots } from './entrepots';
-import type { Commande, Outils, Rubrique, SujetGens, Zoner } from './outils';
+import type { Commande, Destination, Outils, Rubrique, SujetGens, Zoner } from './outils';
 import { creerRang } from './rang';
 import { type EcranRoyaume, type FicheRubrique, rubriquesRoyaume } from './rubriques';
 import { type ResultatTache, ID_JOUEUR, lancerFete, lireMeteo, lireRichesse, ordonner, promisA, tableRangement, taillerOutilDeBois } from '../lectures';
@@ -48,7 +51,7 @@ export interface PageRoyaume {
 const PAUSE = 1000;
 const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['fatigue', 'fatigue', 'Fatigue'], ['chaleur', 'chaleur', 'Chaleur']];
 
-export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** Prendre un objet en main et le poser : la page se ferme. */ poser?(type: string): void; /** Fermer la page et ouvrir, sur la carte, le menu de ce groupe de bêtes. */ chasser?(groupeId: string, ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
+export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** Prendre un objet en main et le poser : la page se ferme. */ poser?(type: string): void; /** Fermer la page et ouvrir le jeu là, avec une phrase s'il en faut une. */ mener?(ou: Destination, dit?: string): void; /** Fermer la page et ouvrir, sur la carte, le menu de ce groupe de bêtes. */ chasser?(groupeId: string, ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
   const niveaux = o.niveaux ?? NIVEAUX_BRANCHES;
   const plan = rubriquesRoyaume(niveaux, o.metiers ?? METIERS_BRANCHES, FAMILLES_BRANCHEES, MA_FAMILLE_BRANCHEE, CHASSE_BRANCHEE);
   /** Avec les niveaux, l'avoir grandit : les grands nombres s'écrivent comme dans la barre du haut. */
@@ -60,17 +63,19 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   reponse.hidden = true;
   let effacer = 0;
   const date = h('span', 'date-royaume');
-  const boutons = plan.map((r) => bouton('bi', () => aller(premier(r)), estIconeRoyaume(r.icone) ? iconeRoyaume(r.icone) : icone(r.icone), h('span', '', r.nom)));
+  const boutons = plan.map((r, i) => bouton('bi', () => (r.ecrans.length > 1 ? choisirPage(i) : aller(premier(r))), estIconeRoyaume(r.icone) ? iconeRoyaume(r.icone) : icone(r.icone), h('span', '', r.nom)));
   const barre = h('nav', 'onglets', ...boutons);
   barre.setAttribute('aria-label', 'Rubriques du royaume');
   indiquerSuite(barre);
-  /** Les écrans de la rubrique ouverte : juste au-dessus des rubriques au téléphone, au-dessus du contenu sur un grand écran. */
-  const ecrans = h('div', 'ecrans-r');
-  ecrans.setAttribute('role', 'tablist');
-  ecrans.hidden = true;
-  indiquerSuite(ecrans);
+  boutons.forEach((b, i) => {
+    if (plan[i]!.ecrans.length < 2) return;
+    b.setAttribute('aria-haspopup', 'menu');
+    b.setAttribute('aria-expanded', 'false');
+  });
+  const bulle = creerBulle(() => element);
   contenu.id = 'royaume-ecran';
-  const element = h('div', 'plein royaume', h('header', '', bouton('retour', () => o.ferme(), icone('retour'), h('span', '', 'Retour')), h('h1', '', 'Royaume'), date), barre, ecrans, reponse, contenu);
+  contenu.setAttribute('role', 'region');
+  const element = h('div', 'plein royaume', h('header', '', bouton('retour', () => o.ferme(), icone('retour'), h('span', '', 'Retour')), h('h1', '', 'Royaume'), date), barre, reponse, contenu, ...bulle.elements);
   element.hidden = true;
 
   let onglet: EcranRoyaume = 'Aujourd’hui';
@@ -87,16 +92,30 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
 
-  // ── Passer d'un écran à son voisin : au doigt, au clavier
+  // ── Passer d'une page à sa voisine : au doigt, au clavier
   /** Là où l'on en était dans chaque écran de la rubrique ouverte. */
   const hauteurs = new Map<EcranRoyaume, number>();
   /** Jusque-là, la page glisse : on ne remplace pas ce qui bouge. */
   let glisse = 0;
-  /** L'écran voisin qui existe ; ce qui est gris se saute, et l'on ne change pas de rubrique. Sans les niveaux, chaque rubrique n'a qu'un écran : on va de l'une à l'autre. */
-  const voisin = (sens: 1 | -1): EcranRoyaume | undefined => {
-    const la = (niveaux ? plan[rubriqueDe(onglet)]!.ecrans : plan.flatMap((r) => r.ecrans)).flatMap((e) => e.ecran ?? []);
-    return la[la.indexOf(onglet) + sens];
-  };
+  /** Toutes les pages qui existent, dans l'ordre des rubriques : après la dernière de « Mon rang » vient la première de « Gens ». */
+  const pages = (): EcranRoyaume[] => plan.flatMap((r) => r.ecrans.flatMap((e) => e.ecran ?? []));
+  const voisin = (sens: 1 | -1): EcranRoyaume | undefined => { const la = pages(); return la[la.indexOf(onglet) + sens]; };
+  /** La rubrique ouverte a plusieurs pages : leur nom est en haut, et l'on passe à la voisine. */
+  const plusieurs = (): boolean => niveaux && plan[rubriqueDe(onglet)]!.ecrans.length > 1;
+  /** Le point rouge d'une page : elle a quelque chose « À faire ». */
+  function pourquoi(e: EcranRoyaume): string {
+    if (!dernier || !vue) return '';
+    const n = rubriques[e]?.presse?.(dernier);
+    return n === undefined ? raisonDuPoint(e, dernier, vue) : n ? `${n} chose${n > 1 ? 's' : ''} à faire` : '';
+  }
+  /** Les pages de cette rubrique, dans la bulle posée sur son bouton. */
+  function choisirPage(i: number): void {
+    bulle.basculer(boutons[i]!, plan[i]!.nom, plan[i]!.ecrans.map((e): EntreeBulle => {
+      const { ecran: vers } = e;
+      const raison = vers ? pourquoi(vers) : '';
+      return { cle: `ecran/${vers ?? e.nom}`, nom: e.nom, dessin: estIconeRoyaume(e.icone) ? iconeRoyaume(e.icone) : icone(e.icone), ...(vers && { ici: vers === onglet, raison, aller: () => aller(vers) }) };
+    }));
+  }
   const page = (): HTMLElement | null => contenu.firstElementChild as HTMLElement | null;
   const animer = (el: HTMLElement, de: number, vers: number, duree: number): Animation => {
     glisse = performance.now() + duree + 40;
@@ -107,7 +126,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   glisserDeCote(contenu, {
     // Dans un écran intérieur (salaire, travaux, avis), un geste de travers ferait perdre ce qu'on y écrit.
-    permis: () => !!vue && (!niveaux || !ecrans.hidden) && !contenu.querySelector('.ecran-r'),
+    permis: () => !!vue && !contenu.querySelector('.ecran-r'),
     voisin: (sens) => !!voisin(sens),
     suivre: suivreDoigt,
     revenir(dx) {
@@ -121,15 +140,13 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   });
   addEventListener('keydown', (e) => {
     const sens = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-    if (!sens || element.hidden || ecrans.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!sens || element.hidden || !niveaux || !vue || bulle.ouverte || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     // Un champ garde ses flèches ; une lettre ou une question par-dessus la page aussi.
     if ((e.target as Element | null)?.closest?.('input, select, textarea') || document.querySelector('.voile:not([hidden])')) return;
     e.preventDefault();
     const vers = voisin(sens);
     if (!vers) return;
-    const tenait = ecrans.contains(document.activeElement);
-    aller(vers);
-    if (tenait) ongletOuvert()?.focus({ preventScroll: true });
+    aller(vers, undefined, 0);
   });
 
   /** Où se trouve chaque chose en ce moment : les gens bougent, les boutons restent. */
@@ -144,13 +161,15 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   const dessinRes = (ou: string, id: IdRessource): HTMLCanvasElement => garder(`${ou}/${id}`, () => imageRessource(peintre, id));
   const dessinGens = (ou: string, p: Habitant): HTMLCanvasElement => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne));
 
+  const allerVoir = (cle: string): void => {
+    const ou = lieux.get(cle);
+    if (!ou) return;
+    o.ferme();
+    o.montrer(ou);
+  };
+  const std = creerStandard({ peindre: () => peindre(), voir(cle, ou) { lieux.set(cle, { x: ou.x, y: ou.y }); return () => allerVoir(cle); } });
   const voir = (cle: string, quoi: string): HTMLElement => {
-    const b = bouton('voir', () => {
-      const ou = lieux.get(cle);
-      if (!ou) return;
-      o.ferme();
-      o.montrer(ou);
-    }, 'Voir');
+    const b = bouton('voir', () => allerVoir(cle), 'Voir');
     b.dataset.cle = cle;
     b.setAttribute('aria-label', `Voir sur la carte : ${quoi}`);
     return b;
@@ -234,43 +253,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     b.disabled = true;
     return b;
   })));
-  let boutonsEcrans: { ecran: EcranRoyaume | undefined; b: HTMLButtonElement }[] = [];
-  let rangee: FicheRubrique | null = null;
-  const ongletOuvert = (): HTMLButtonElement | undefined => boutonsEcrans.find((x) => x.ecran === onglet)?.b;
-  /** Les écrans de la rubrique ouverte, celui du moment au milieu. Une rubrique d'un seul écran n'en montre pas. */
-  function montrerEcrans(): void {
-    const r = plan[rubriqueDe(onglet)]!;
-    const neuve = r !== rangee;
-    if (neuve) {
-      rangee = r;
-      boutonsEcrans = r.ecrans.length < 2 ? [] : r.ecrans.map((e, i) => {
-        const b = bouton('', () => { if (e.ecran) aller(e.ecran); }, e.nom);
-        b.id = `royaume-onglet-${i}`;
-        b.disabled = !e.ecran;
-        b.setAttribute('role', 'tab');
-        b.setAttribute('aria-controls', contenu.id);
-        if (e.ecran) b.dataset.cle = `ecran/${e.ecran}`;
-        return { ecran: e.ecran, b };
-      });
-      ecrans.replaceChildren(...boutonsEcrans.map((x) => x.b));
-      ecrans.setAttribute('aria-label', r.nom);
-    }
-    ecrans.hidden = !boutonsEcrans.length;
-    for (const { ecran: e, b } of boutonsEcrans) {
-      b.setAttribute('aria-selected', String(e === onglet));
-      b.tabIndex = e === onglet ? 0 : -1;
-    }
-    const actif = ongletOuvert();
-    if (!actif) {
-      contenu.removeAttribute('role');
-      return contenu.removeAttribute('aria-labelledby');
-    }
-    contenu.setAttribute('role', 'tabpanel');
-    contenu.setAttribute('aria-labelledby', actif.id);
-    const gauche = actif.offsetLeft - (ecrans.clientWidth - actif.offsetWidth) / 2;
-    if (neuve || mouvementReduit()) ecrans.scrollLeft = gauche;
-    else ecrans.scrollTo({ left: gauche, behavior: 'smooth' });
-  }
   /** Aujourd'hui et demain, en deux lignes ; rien dans un pays sans météo. */
   function leTemps(): HTMLElement | null {
     const m = dernier && lireMeteo(dernier);
@@ -400,6 +382,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return h('div', 'compteur-r', pas(-1, '−', 'moins'), champ, pas(1, '+', 'plus'));
   };
   const outils: Outils = {
+    std, ...(o.mener && { mener: o.mener }), dire: (texte) => dire(texte, false), montrer(cle, ou) { lieux.set(cle, ou); allerVoir(cle); },
     nombre, lire: (id) => o.lire(id), peindre: () => peindre(), section, cadre, vide, tuile, compteur, dessinRes, peutAgir: !!o.agir, ...(o.zoner && { zoner: o.zoner }), ...(o.poser && { poser: o.poser }), quitter: () => o.ferme(),
     agir(commande, dit) {
       const r = o.agir?.(commande) ?? null;
@@ -415,7 +398,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerCommuns(outils), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
@@ -424,7 +407,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       case 'Aujourd’hui': return aujourdhui(v);
       case 'Réserves': return entrepots.ouverte ? entrepots.corps() : reserves(v);
       case 'Gens': return gens(v);
-      case 'Logements': return h('div', '', h('div', 'resume-r deux', tuile(nombre(v.habitants.length), v.habitants.length > 1 ? 'habitants' : 'habitant'), tuile(nombre(v.couchages), v.couchages > 1 ? 'lits prêts' : 'lit prêt', v.vit && v.couchages < v.habitants.length)), h('div', 'une-r', logements(v), FAMILLES_BRANCHEES && niveaux ? rubriques.Logements!.corps() : null));
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
       case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();
@@ -435,7 +417,10 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (!niveaux) return corps(v);
     const r = plan[rubriqueDe(onglet)]!;
     const fiche = r.ecrans.find((e) => e.ecran === onglet);
-    return h('div', '', corps(v), fiche?.bientot ? bientot(fiche.bientot) : null);
+    const c = corps(v);
+    // Un écran intérieur a déjà son titre et sa flèche.
+    const nom = fiche && plusieurs() && !c.classList.contains('ecran-r') && !c.querySelector('.ecran-r') ? creerNomDePage(fiche.nom, () => choisirPage(rubriqueDe(onglet))) : null;
+    return h('div', '', nom, c, fiche?.bientot ? bientot(fiche.bientot) : null);
   }
 
   function peindre(): void {
@@ -445,15 +430,17 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     const haut = contenu.scrollTop;
     contenu.replaceChildren(ecran(vue));
     contenu.scrollTop = haut;
-    // Sa ligne a disparu : le clavier reste dans la page, sur l'onglet ouvert.
-    if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? ongletOuvert() ?? boutons[rubriqueDe(onglet)]!).focus({ preventScroll: true });
+    // Sa ligne a disparu : le clavier reste dans la page, sur la rubrique ouverte.
+    if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[rubriqueDe(onglet)]!).focus({ preventScroll: true });
   }
-  /** `dx` : où le doigt a laissé la page. */
-  function aller(vers: EcranRoyaume, sujet?: SujetGens, dx = 0): void {
-    const rangs = plan[rubriqueDe(vers)]!.ecrans.map((e) => e.ecran);
-    const sens = !vue || vers === onglet || !rangs.includes(onglet) ? 0 : Math.sign(rangs.indexOf(vers) - rangs.indexOf(onglet));
+  /** `dx` : on tourne la page, et c'est là que le doigt l'a laissée. */
+  function aller(vers: EcranRoyaume, sujet?: SujetGens, dx?: number): void {
+    const rangs = pages();
+    const memes = vers !== onglet && rubriqueDe(vers) === rubriqueDe(onglet);
+    // Entre deux pages d'une rubrique, ou quand on tourne la page.
+    const sens = !vue || !(memes || dx !== undefined) ? 0 : Math.sign(rangs.indexOf(vers) - rangs.indexOf(onglet));
     // Chaque écran de la rubrique garde sa hauteur ; toucher celui où l'on est ramène en haut.
-    if (sens) hauteurs.set(onglet, contenu.scrollTop);
+    if (vue && memes) hauteurs.set(onglet, contenu.scrollTop);
     else hauteurs.clear();
     const ancien = sens && !mouvementReduit() ? page() : null;
     const place = ancien && { haut: ancien.offsetTop - contenu.scrollTop, gauche: ancien.offsetLeft, large: ancien.offsetWidth };
@@ -461,7 +448,9 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     boutons.forEach((b, i) => presser(b, i === rubriqueDe(vers)));
     const actif = boutons[rubriqueDe(vers)]!;
     barre.scrollLeft = actif.offsetLeft - (barre.clientWidth - actif.offsetWidth) / 2;
-    montrerEcrans();
+    contenu.setAttribute('aria-label', plan[rubriqueDe(vers)]!.ecrans.find((e) => e.ecran === vers)?.nom ?? vers);
+    std.plis.refermer();
+    bulle.fermer();
     contenu.scrollTop = 0;
     dire('', false);
     rubriques[vers]?.ouvrir(sujet);
@@ -471,12 +460,12 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     if (!ancien || !place) return;
     // L'ancien écran sort d'un côté pendant que le nouveau entre de l'autre.
     const large = contenu.clientWidth;
-    const duree = Math.max(120, 220 * (1 - Math.abs(dx) / Math.max(1, large)));
+    const duree = Math.max(120, 220 * (1 - Math.abs(dx ?? 0) / Math.max(1, large)));
     Object.assign(ancien.style, { position: 'absolute', margin: '0', top: `${place.haut + contenu.scrollTop}px`, left: `${place.gauche}px`, width: `${place.large}px` });
     ancien.inert = true;
-    animer(page()!, sens * large + dx, 0, duree);
+    animer(page()!, sens * large + (dx ?? 0), 0, duree);
     contenu.append(ancien);
-    const sortie = animer(ancien, dx, -sens * large, duree);
+    const sortie = animer(ancien, dx ?? 0, -sens * large, duree);
     sortie.onfinish = sortie.oncancel = () => {
       ancien.remove();
       contenu.scrollLeft = 0;
@@ -492,7 +481,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     vue = lireRoyaume(etat);
     lieux.clear();
     barre.hidden = !vue;
-    ecrans.hidden = !vue || !boutonsEcrans.length;
     if (!vue) return void contenu.replaceChildren(vide(etat.carte ? 'Rien à montrer pour le moment : les réserves et les travaux n’ont pas commencé.' : 'Le royaume commence sur la carte : dans l’Atelier, il n’y a ni gens ni réserves.'));
     for (const [sorte, liste] of [['manque', [...vue.manques, ...vue.aSavoir]], ['ouvrage', vue.ouvrages], ['logement', vue.logements], ['rangement', vue.rangements], ['gens', vue.habitants]] as const) {
       for (const x of liste) if (x.ou) lieux.set(`${sorte}/${x.id}`, x.ou);
@@ -515,12 +503,14 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       lire(etat);
     },
     fermer() {
+      bulle.fermer();
       element.hidden = true;
       peintre.oublier(contenu);
       contenu.replaceChildren();
       images.clear();
     },
     reculer() {
+      if (bulle.fermer(true)) return true;
       if (rubriques[onglet]?.reculer()) return true;
       if (onglet === 'Aujourd’hui') return false;
       aller('Aujourd’hui');

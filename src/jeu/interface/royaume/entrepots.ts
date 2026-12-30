@@ -7,7 +7,7 @@ import { insecables } from '../mode';
 import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerCase, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
-/** Royaume, Biens, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
+/** Royaume, Domaine, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
 
 export interface RubriqueEntrepots extends Rubrique {
   /** Un lieu est ouvert : son écran prend la place de la page. */
