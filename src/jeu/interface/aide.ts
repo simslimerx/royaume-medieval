@@ -227,7 +227,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
       clavier = touches(carte);
       champ.value = '';
       montrer();
-      garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? `Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « ${carte ? 'Sauvegarder' : 'Sauvegarder ailleurs'} ».` : 'Ta partie s’enregistre toute seule.'}`;
+      garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Sauvegarder ».' : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       contenu.scrollTop = 0;
       retour.focus({ preventScroll: true });

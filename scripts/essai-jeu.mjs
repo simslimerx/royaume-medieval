@@ -307,7 +307,9 @@ function telephone(page, cdp) {
       if (dans === '.tiroir' && BATIR_RANGES[texte]) return choisirMeuble(lire, t.toucher, texte);
       if (dans !== '.tiroir' && texte === 'Catalogue') {
         await t.bouton('Menu', '.outils');
-        return t.bouton(texte, '.tiroir');
+        await lire(() => document.querySelector('[data-cle="menu/catalogue"]').scrollIntoView({ block: 'nearest' }));
+        const b = await lire(() => { const r = document.querySelector('[data-cle="menu/catalogue"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        return t.toucher(b);
       }
       if ((dans === '#jeu' || dans === '.outils') && (PRINCIPAUX.includes(texte) || ONGLETS[texte])) {
         const toucher = async (sel) => { await t.toucher(await lire((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel)); await attendre(120); };
@@ -689,14 +691,16 @@ async function partie(vue) {
   await t.bouton('Regarder', '.outils');
   verifier((await etatBattant(porte.id)) === 'ouverte', 'la porte est restée ouverte');
   await t.bouton('Menu', '.outils');
-  await t.bouton('Fermer les toits', '.tiroir');
+  await t.bouton('Fermer', '.tiroir');
   verifier((await visite()).ouverts === 0, 'tous les toits refermés');
 
   // ── La nuit, avec le curseur d'heure
   await t.bouton('Menu', '.outils');
   await photo('menu');
   await t.bouton('Pause', '.tiroir');
+  // La feuille a glissé jusqu'aux toits : l'heure est tout en haut.
   const c = await t.lire(() => {
+    document.querySelector('.curseur').scrollIntoView({ block: 'center' });
     const r = document.querySelector('.curseur').getBoundingClientRect();
     const h = Number(document.querySelector('.curseur').value);
     const px = (v) => r.x + 8 + ((r.width - 16) * v) / 24;
@@ -707,7 +711,8 @@ async function partie(vue) {
   verifier(Math.abs((await t.etat()).horloge.heure - 22.5) < 1.2, `il est environ 22 h 30 (${(await t.etat()).horloge.heure})`);
   await t.attendre(1400);
   await photo('nuit-menu');
-  await t.toucher(await m(5, 4));
+  // La feuille du Menu monte haut : on touche le milieu de ce qui reste de la carte.
+  await t.toucher(await t.lire(() => { const { zone: z } = window.jeu.session.camera; return { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }; }));
   verifier((await t.lire(() => window.jeu.session.tiroir)) === null, 'toucher la carte referme le tiroir');
   await photo('nuit-toit');
   await t.toucher(await m(9, 8));
@@ -768,11 +773,12 @@ async function menus(vue) {
   await photo('mes-plans');
   verifier((await t.lire(() => window.jeu.session.partie.plans.length)) === 1, 'un plan personnel');
   await t.bouton('Menu', '.outils');
-  await t.bouton('Aide', '.tiroir');
+  await page.locator('[data-cle="menu/aide"]').tap();
+  await t.attendre(300);
   await photo('aide');
   await t.bouton('Retour', '.aide');
   await t.bouton('Menu', '.outils');
-  await t.bouton('Nouveau terrain', '.tiroir');
+  await t.bouton('Vider', '.tiroir');
   await photo('nouveau');
   await t.bouton('Tout vider', '.dialogue');
   verifier((await t.etat()).maisons.length === 0, 'terrain vidé');
@@ -999,7 +1005,7 @@ async function emporter() {
   verifier(maisons.length > 10, 'une maison dans le cadre');
   while (await a.cadre.locator('.outils .revenir').isVisible()) { await a.cadre.locator('.outils .revenir').tap(); await a.page.waitForTimeout(150); }
   await a.cadre.locator('.outils').getByText('Menu').tap();
-  await a.cadre.getByText('Sauvegarder ailleurs').tap();
+  await a.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
   await a.cadre.getByText('Copier ma partie').last().tap();
   verifier(/ne garde pas ta partie/.test(await a.cadre.locator('.dialogue').innerText()), 'la fenêtre avertit que la partie ne s’enregistre pas');
   verifier(!(await a.cadre.locator('.dialogue textarea').isVisible()), 'le long texte ne se montre pas');
@@ -1014,13 +1020,13 @@ async function emporter() {
   await a.cadre.getByText('Fermer').tap();
   await a.cadre.evaluate(() => document.querySelector('.outils button:last-child').click());
   await a.cadre.evaluate(() => { window.jeu.session.ouvrir('menu'); });
-  await a.cadre.locator('.tiroir').getByText('Aide').tap();
+  await a.cadre.locator('[data-cle="menu/aide"]').tap();
   verifier(/ne s’enregistre pas/.test(await a.cadre.locator('.aide').innerText()), 'l’aide dit que la partie ne s’enregistre pas');
   await a.page.close();
   const b = await isoler();
   await b.cadre.getByText('D’accord').tap();
   await b.cadre.locator('.outils').getByText('Menu').tap();
-  await b.cadre.getByText('Sauvegarder ailleurs').tap();
+  await b.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
   await b.cadre.getByText('Reprendre une partie copiée').tap();
   await b.cadre.locator('.dialogue textarea').fill('n’importe quoi');
   await b.cadre.locator('.dialogue .principal').tap();
@@ -5162,16 +5168,16 @@ async function apparence(vue) {
     verifier((await lire(() => document.querySelector('meta[name="theme-color"]').content)) === (quel === 'nuit' ? '#0e0d16' : '#2b2118'), 'la barre du navigateur suit');
     verifier(!(await entier()).length, `tout le menu s’atteint (${await entier()})`);
     // La feuille glisse au doigt, sans barre ; en portrait, la date et la croix restent en haut.
-    const place = () => lire(() => { const m = document.querySelector('.menu-pays'); const p = m.scrollHeight > m.clientHeight + 1 ? m : m.closest('.place'); return { haut: p.scrollTop, trop: p.scrollHeight - p.clientHeight, barre: getComputedStyle(p).scrollbarWidth, large: m.scrollWidth - m.clientWidth }; });
+    const place = () => lire(() => { const m = document.querySelector('.menu-std'); const p = m.scrollHeight > m.clientHeight + 1 ? m : m.closest('.place'); return { haut: p.scrollTop, trop: p.scrollHeight - p.clientHeight, barre: getComputedStyle(p).scrollbarWidth, large: m.scrollWidth - m.clientWidth }; });
     if (!o.ordi) {
       const { width: l, height: h2 } = page.viewportSize();
-      await lire(() => { for (const p of document.querySelectorAll('.menu-pays, .tiroir .place')) p.scrollTop = 0; });
+      await lire(() => { for (const p of document.querySelectorAll('.menu-std, .tiroir .place')) p.scrollTop = 0; });
       const x = vue === 'portrait' ? l / 2 : l * 0.75;
       await t.effleurer({ x, y: h2 * 0.75 }, { x: x + 4, y: h2 * 0.5 });
       await o.attendre(500);
       const p = await place();
       verifier(p.trop > 0 && p.haut > 20 && p.barre === 'none' && p.large <= 1, `la feuille glisse au doigt, sans barre (${JSON.stringify(p)})`);
-      await lire(() => { for (const q of document.querySelectorAll('.menu-pays, .tiroir .place')) q.scrollTop = 0; });
+      await lire(() => { for (const q of document.querySelectorAll('.menu-std, .tiroir .place')) q.scrollTop = 0; });
     }
     await photo(`menu-${quel}`);
     await lire(() => window.jeu.session.ouvrir(null));
@@ -5232,7 +5238,7 @@ async function apparence(vue) {
   await t.bouton('Menu', '.outils');
   const aide = page.locator('.aide');
   const toucherAide = async (b) => { await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(200); };
-  await toucherAide(page.locator('.menu-pays [data-cle="menu/aide"]'));
+  await toucherAide(page.locator('.menu-std [data-cle="menu/aide"]'));
   const rangee = (texte) => aide.locator('.rangee-r:visible', { hasText: texte });
   verifier((await aide.locator('.rangee-r:visible').count()) === (o.ordi ? 11 : 10), `un sujet par rangée (${await aide.locator('.rangee-r:visible').allInnerTexts()})`);
   await toucherAide(rangee('Voisins'));
