@@ -2,10 +2,15 @@ import { bouton, h } from './dom';
 import { insecables } from './mode';
 import type { Session } from './session';
 
-/** « Demander Oui » hors de Royaume et des petits menus : dans la petite carte d'une famille ou d'une rencontre, et pour un achat de terrain. La question au-dessus des boutons, « Oui », et l'action encore touchée la retire. */
+/** « Demander Oui » hors de Royaume et des petits menus : pour un achat de terrain, ici ; dans la petite carte d'une famille ou d'une rencontre, voir `carteGens.ts`. La question au-dessus des boutons, « Oui », et l'action encore touchée la retire. */
 export interface QuestionCarte {
   titre: string;
   texte: string;
+  /** La phrase entière, pour la voix, quand `texte` est raccourci. */
+  dit?: string;
+  /** Les mots des deux boutons ; sinon « Non » et « Oui ». */
+  non?: string;
+  oui?: string;
 }
 export function dessinerQuestion(q: QuestionCarte | null, oui: () => void): HTMLElement[] {
   if (!q) return [];
