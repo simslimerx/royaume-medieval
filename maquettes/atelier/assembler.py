@@ -334,6 +334,30 @@ def ch_murs():
 ch_murs()
 # Construire, à refaire en entier : l'entrée du mode, sur une page à comparer
 D['ecrans']['construire_neuf'] = {**D['ecrans'][D['depart']['construire']], 'nom': 'construire_neuf', 'menu': 'Le mode Construire'}; D['depart']['construire_neuf'] = 'construire_neuf'
+# Le catalogue : les modèles, les recettes et les images des ressources, tels que le jeu les a (on lit, sans rien changer)
+def catalogue():
+    ici = os.path.dirname(os.path.abspath(__file__)); src = lambda f: open(os.path.join(ici, '..', '..', 'src', 'donnees', f), encoding='utf-8').read()
+    noms = dict(re.findall(r"^  (\w+): \{ nom: '([^']+)', unite", src('ressources.ts'), flags=re.M)); rec = {}
+    for i, mat, j, m in re.findall(r"^  (\w+): \{ (?:par: '\w+', )?materiaux: \{ ?([^}]*?) ?\}, jours: ([\d.]+), metier: '(\w+)'", src('recettes.ts'), flags=re.M):
+        rec.setdefault(i, [{noms[r]: float(n) for r, n in re.findall(r'(\w+): ([\d.]+)', mat) if r in noms}, float(j), m])
+    images = {}; vide = '1sn6wkchh0saw'
+    for e in D['ecrans'].values():
+        for i, n in re.findall(r'<img[^>]*data-m="(\w+)"[^>]*><span[^>]*>([A-ZÉ][^<]{2,30})<', e['html']):
+            if n in noms.values() and i != vide: images.setdefault(n, i)
+    modeles = {}; dits = {}
+    for e in D['ecrans'].values():
+        i = e['html'].find('<div class="petit-menu large"')
+        if i < 0: continue
+        h = e['html'][i:]; t = re.search(r'aria-label="([^"]+)"', h).group(1); g = re.match(r'(.+), (\d+) (?:version|choix)', t)
+        if g:
+            l = [[c, n, im if im != vide else None, etat.replace('&nbsp;', ' '), 'manque' in cl] for c, im, n, cl, etat in re.findall(r'<button class="cran[^"]*" type="button" data-cle="(\w+)"[^>]*><img class="vignette" data-m="(\w+)"[^>]*><b>([^<]+)</b><span class="etat-cran ?(\w*)">([^<]*)</span>', h)]
+            teintes = [[n, im] for n, im in re.findall(r'<button class="un-modele"[^>]*aria-label="([^"]+)"[^>]*><img class="vignette" data-m="(\w+)"', h)]
+            if len(l) > len(modeles.get(g.group(1), {'l': []})['l']): modeles[g.group(1)] = {'l': l, 'teintes': teintes, 'de': (re.search(r'<div class="pied-menu"><span>([^<]+)', h) or [0, ''])[1]}
+        elif 'À quoi il sert' in h:
+            x = re.sub(r'\s+', ' ', re.sub(r'‹\d+›|<[^>]+>', ' ', h)).replace('&nbsp;', ' '); m = re.search(r'Ce qu’il change (.*?)(?: Compte dans| Pour le faire|$)', x)
+            if m: dits[t] = m.group(1).strip()
+    D['catalogue'] = {'recettes': rec, 'images': images, 'modeles': modeles, 'dits': dits}
+catalogue()
 # Les questions en attente : la page de départ, une fois par question
 QUESTIONS = json.loads(lire('decisions.json')).get('questions', [])
 for q in QUESTIONS:
