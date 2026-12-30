@@ -4,7 +4,7 @@ import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { coutRessource } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
-import { bijouxLibres, gardeEnGage } from './bijoux';
+import { gardeEnGage } from './bijoux';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
@@ -62,6 +62,14 @@ export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, f
   const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)) * enPlus(r, faveur), 0) * faveur.vente;
   const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0) * faveur.achat;
   return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
+}
+/**
+ * Ce qu'il peut payer pour ce panier. Sa bourse est la même pour tous, quoi que l'on possède ; mais une fois par passage, pour UN bijou que l'on met vraiment
+ * en vente, il ajoute ce que ce bijou vaut de plus que la bourse d'un passage : il le revendra à la ville. Ce surplus ne reste pas dans sa bourse.
+ */
+export function peutPayer(bourse: number, vendre: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): number {
+  if (IDS_BIJOUX.some((r) => quantite(deja, r) > 0)) return bourse;
+  return bourse + Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(vendre, r) > 0).map((r) => Math.ceil(recette(r, 1) * faveur.vente) - MARCHAND.bourse));
 }
 /** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
 function raretes(graine: number, jour: number): Contenu {
@@ -137,8 +145,6 @@ const offertes = (m: Monde, c: Contenu): Contenu => {
 // ───────────── Sa journée ─────────────
 
 export const marchandDe = (m: Pick<Monde, 'sim'>): Personne | undefined => m.sim.personnes.find((p) => p.etal);
-/** Ce qu'il emporte de pièces : l'ordinaire ; ou de quoi payer le plus beau de tes bijoux, s'il vaut plus que cela. */
-const bourseDuMarchand = (m: Pick<Monde, 'sim'>): number => IDS_BIJOUX.reduce((n, r) => (bijouxLibres(m, r) > 0 ? Math.max(n, Math.ceil(recette(r, 1) * faveurDe(m).vente)) : n), MARCHAND.bourse as number);
 /** Une fois par heure : est-ce le matin de son passage ? */
 export function envoyerMarchand(m: Monde): void {
   const jour = Math.floor(m.jour);
@@ -152,7 +158,7 @@ export function envoyerMarchand(m: Monde): void {
   ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
-    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: bourseDuMarchand(m), coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */
@@ -279,7 +285,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * enPlus(ressource, faveur) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
     date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? bourseDuMarchand(m), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */
@@ -304,7 +310,8 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     for (const [r, q] of entrees(vendre)) if (!ilAchete(r, !!m.sim.vin) || quantite(la, r) < q - 1e-6) return { raison: `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
     for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
     const { recu, paye } = compter(vendre, acheter, e.achetes, faveurDe(m));
-    if (recu - paye > e.bourse) return { raison: `Il n’a que ${e.bourse} pièces dans sa bourse.` };
+    const max = peutPayer(e.bourse, vendre, e.achetes, faveurDe(m));
+    if (recu - paye > max) return { raison: `Il n’a que ${max} pièces ${max > e.bourse ? 'pour cela' : 'dans sa bourse'}.` };
     if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
     let { coffre, achetes } = e;
     for (const [r, q0] of entrees(vendre)) {
@@ -327,7 +334,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
       poserASol(m, r, q, p.x, p.y);
     }
     m.sim.pieces += recu - paye;
-    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: e.bourse + paye - recu, coffre, achetes } });
+    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: Math.max(0, e.bourse + paye - recu), coffre, achetes } });
     if (!entrees(vendre).some(([r]) => estNourriture(r))) return undefined;
     const jours = nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {});
     return jours < MARCHAND.vivres ? { avis: `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` } : undefined;

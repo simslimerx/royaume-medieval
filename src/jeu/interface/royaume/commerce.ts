@@ -1,7 +1,7 @@
 import { heureRonde } from '../fiches';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { pieces as enPiecesFines } from '../../../economie';
-import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter } from '../lectures';
+import { type OffreMarchand, type VueMarchand, MARCHAND, type ResultatTache, compter, peutPayer } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { h } from '../dom';
 import { icone } from '../icones';
@@ -120,9 +120,10 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   function compte(v: VueMarchand): HTMLElement {
     const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes, v.faveur);
     const solde = recu - paye;
+    const max = peutPayer(v.bourse, panier.vendre, v.achetes, v.faveur);
     const rien = vide();
     const reste = v.pieces + solde;
-    const refus = rien ? undefined : v.raison ?? (solde > v.bourse ? `Il n’a que ${nombre(v.bourse)} pièces` : undefined);
+    const refus = rien ? undefined : v.raison ?? (solde > max ? `Il n’a que ${nombre(max)} pièces` : undefined);
     /** Mes pièces n'y suffisent pas : « 9 / 21 ». */
     const court = !refus && reste < 0;
     const jours = !rien && source?.nourriture && etat ? source.nourriture(etat, panier.vendre, panier.acheter) : undefined;
