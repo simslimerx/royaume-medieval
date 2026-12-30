@@ -1,0 +1,4 @@
+const {chromium}=require('playwright');
+exports.ouvrir=async(w=360,h=780,mobile=true,s=1)=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:s,isMobile:mobile,hasTouch:mobile,locale:'fr-FR',reducedMotion:'reduce'});const p=await c.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:7412/jeu.html');await p.waitForSelector('.accueil[data-lu="oui"]',{timeout:60000});return{b,p}};
+exports.pays=async(p)=>{await p.locator('.entree').filter({has:p.locator('b',{hasText:'Nouveau pays'})}).first().click();await p.fill('#nom-pays','Val-Clair');await p.locator('.entree.taille,.entree').filter({hasText:'Petit pays'}).click();await p.locator('.creer').click();await p.waitForFunction(()=>window.jeu?.moteur,null,{timeout:60000});const x=p.locator('.parchemin .principal');await x.waitFor({timeout:20000});await x.click();await p.waitForTimeout(800)};

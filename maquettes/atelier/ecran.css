@@ -1,0 +1,8 @@
+.fond-m { position: absolute; inset: 0; overflow: hidden; background: #76702a; }
+.fond-m img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.fond-m .large-m { width: 1400px; height: 900px; }
+.fond-m .propre-m { width: 360px; height: 780px; }
+.fond-m.loin .large-m { filter: blur(6px) brightness(.8); }
+@media (min-width: 361px) and (max-width: 520px) and (orientation: portrait) { .fond-m.loin .propre-m { width: 100%; height: 100%; object-fit: cover; } }
+.dit-m { position: fixed; z-index: 99999; left: 50%; top: 42%; transform: translate(-50%, -50%); width: max-content; max-width: 78%; margin: 0; padding: 10px 14px; border-radius: 10px; background: #1b2a3a; color: #fff; font: 600 14px/1.35 system-ui, sans-serif; text-align: center; pointer-events: none; }
+img.image-res, img[data-m] { object-fit: contain; }

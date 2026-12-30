@@ -1,0 +1,143 @@
+/* Dans le téléphone : montre un écran relevé du jeu, et suit les touchers d'un écran à l'autre. */
+const jeu = document.getElementById('jeu');
+let D = null, format = 'telephone', ici = null, pile = [], moment = 'jour', choixVariantes = {}, minuteur = 0;
+const $ = (s, r = jeu) => r.querySelector(s), $$ = (s, r = jeu) => [...r.querySelectorAll(s)];
+const deplier = (t) => t.replace(/‹(\d+)›/g, (_, n) => D.icones[n]);
+const net = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+const paysage = () => innerWidth > innerHeight;
+
+function mesurer() {
+  const o = $('.outils'), haut = $('.haut'), t = $('.tiroir');
+  const w = innerWidth, h = innerHeight, l = paysage();
+  const ro = o && o.getBoundingClientRect();
+  let fixe = 0;
+  if (ro) { const v0 = o.style.display; if (!o.offsetParent && !$('.plein')) o.style.setProperty('display', 'flex', 'important'); const r = o.getBoundingClientRect(); fixe = r.width ? (l ? w - r.left : h - r.top) : 0; o.style.display = v0; }
+  const carte = l ? w : h - (haut ? haut.getBoundingClientRect().bottom : 0) - fixe;
+  const s = (n, v) => jeu.style.setProperty(n, v + 'px');
+  s('--tiroir-max', Math.floor(carte * (t && $('.menu', t) && !l ? 0.66 : 0.395)));
+  s('--vignette-cote', Math.max(40, Math.min(88, Math.floor(carte * 0.395) - 178)));
+  const v = t ? (l ? Math.max(0, t.getBoundingClientRect().width - fixe) : t.getBoundingClientRect().height) : 0;
+  s('--bas', fixe + (l ? 0 : v)); s('--cote', l ? fixe + v : 0); s('--clavier', 0);
+  const c = $('.consigne');
+  s('--sous-consigne', c && c.offsetParent ? Math.ceil(c.getBoundingClientRect().bottom) + 8 : 0);
+  const b = $('.barres-vie'); if (b) jeu.style.setProperty('--barres', String(b.children.length));
+}
+/** Les petits menus sont placés au pixel dans le téléphone : ailleurs, ils suivent la carte, centrée. */
+function placer() {
+  const [w, h] = [innerWidth, innerHeight];
+  for (const e of $$('.roulette, .petit-menu')) {
+    let x = parseFloat(e.style.left) || 0, y = parseFloat(e.style.top) || 0;
+    const t = $('.tiroir');
+    if (paysage() && e.matches('.petit-menu') && t) { x = t.getBoundingClientRect().left - e.offsetWidth - 10; y = 70; }
+    else { x += (w - 360) / 2; y += (h - 780) / 2; }
+    const o = $('.outils')?.getBoundingClientRect();
+    const [mx, my] = [paysage() && o ? o.left : w, paysage() || !o ? h : o.top];
+    e.style.left = Math.max(8, Math.min(mx - e.offsetWidth - 8, x)) + 'px';
+    e.style.top = Math.max(8, Math.min(my - e.offsetHeight - 8, y)) + 'px';
+  }
+}
+/** Sur ordinateur, le créateur veut tout voir : ce qui est derrière « Plus » vient dans la barre. */
+function sansPlus() {
+  if (format !== 'ordinateur') return;
+  const plus = $$('.rangee .bi').find((b) => net(b) === 'Plus');
+  if (!plus) return;
+  const but = cible(ici, rang(plus));
+  const N = but && D.ecrans[but];
+  if (!N) return;
+  const x = document.createElement('div');
+  x.innerHTML = deplier(N.html);
+  const tous = [...x.querySelectorAll('button,summary,input')];
+  const autres = [...x.querySelectorAll('.tiroir .bi, .tiroir button')].filter((b, i, l) => !b.matches('.fermer,.loupe') && l.indexOf(b) === i && !b.querySelector('button'));
+  for (const b of autres) { b.dataset.renvoi = but + ':' + tous.indexOf(b); b.className = 'bi'; plus.before(b); }
+  plus.remove();
+}
+const boutons = () => $$('button,summary,input').filter((b) => !b.dataset.renvoi && !b.dataset.va);
+let ordre = [];
+const rang = (b) => ordre.indexOf(b);
+const cible = (k, i) => { const l = D.ecrans[k]?.liens[i]; return Array.isArray(l) ? l[0] : l; };
+
+function montrer(k, dit) {
+  const N = D.ecrans[k];
+  if (!N) return dire('Cet écran n’est pas dans la maquette.');
+  ici = k;
+  clearTimeout(minuteur);
+  const fond = document.createElement('div');
+  fond.className = 'fond-m' + (N.loin ? ' loin' : '');
+  fond.innerHTML = `<img class="large-m" alt="" src="${D.fonds[N.grille ? 'grille' : 'large']}">${N.fond ? `<img class="propre-m" alt="" src="${D.fonds[N.fond]}">` : ''}`;
+  jeu.innerHTML = deplier(N.html);
+  for (const i of $$('img[data-m]')) { const u = D.images[i.dataset.m]; if (u) i.src = u; }
+  jeu.prepend(fond);
+  ordre = $$('button,summary,input');
+  sansPlus();
+  const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu]];
+  if (v) v(jeu, { montrer, aller, deplier, D });
+  const b = $('.bulle');
+  if (b) { if (dit) { b.textContent = dit; b.classList.add('visible'); } else if (!N.bulle) b.classList.remove('visible'); minuteur = setTimeout(() => b.classList.remove('visible'), 5000); }
+  mesurer(); placer();
+  for (const e of $$('.ecrans-r [aria-selected="true"]')) e.scrollIntoView({ inline: 'center', block: 'nearest' });
+  document.documentElement.dataset.moment = moment;
+  if ($('.apparence')) $$('.apparence button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === (reglage ?? 2))));
+  parent.postMessage({ quoi: 'ici', k, menu: N.menu, nom: N.nom }, '*');
+}
+let reglage = null;
+function aller(k, dit) { if (k && k !== ici) { pile.push(ici); if (pile.length > 60) pile.shift(); } montrer(k || ici, dit); }
+function reculer() { const k = pile.pop(); montrer(k || D.depart.accueil); }
+
+let toast = 0;
+function dire(t) {
+  let e = document.querySelector('.dit-m');
+  if (!e) { e = document.createElement('p'); e.className = 'dit-m'; document.body.append(e); }
+  e.textContent = t; e.hidden = false; clearTimeout(toast); toast = setTimeout(() => { e.hidden = true; }, 2600);
+}
+const GLOBAL = { 'outil.regarder': 'accueil', 'outil.agir': 'agir', construire: 'construire', royaume: 'royaume', menu: 'menu', heure: 'heure', 'onglet.batir': 'batir', 'onglet.meubler': 'meubler', 'onglet.jardin': 'jardin', 'onglet.terrain': 'terrain' };
+
+jeu.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button,summary,input,label');
+  if (!b) return surLaCarte(ev);
+  if (b.tagName === 'LABEL') return;
+  if (b.dataset.va) return aller(b.dataset.va);
+  if (b.tagName === 'INPUT' && b.type !== 'checkbox') return;
+  let l;
+  if (b.dataset.renvoi) { const [k, i] = b.dataset.renvoi.split(':'); l = D.ecrans[k].liens[i]; } else l = D.ecrans[ici].liens[rang(b)];
+  const cmd = b.dataset.commande;
+  if (b.closest('.apparence')) { reglage = $$('.apparence button').indexOf(b); moment = reglage === 1 ? 'nuit' : 'jour'; document.documentElement.dataset.moment = moment; return $$('.apparence button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === reglage))); }
+  if (b.type === 'checkbox') return;
+  if (cmd && GLOBAL[cmd] && D.depart[GLOBAL[cmd]]) return cmd === 'heure' && $('.fiche-ciel') ? reculer() : aller(D.depart[GLOBAL[cmd]]);
+
+  if (b.tagName === 'SUMMARY') ev.preventDefault();
+  if (Array.isArray(l)) return l[0] ? aller(l[0], l[1]) : l[1] ? montrer(ici, l[1]) : dire('Dans le jeu, ce bouton ne change rien ici.');
+  if (l) return aller(l);
+  if (b.matches('.vie')) return aller(D.depart.vie);
+  if (b.matches('.bande-res')) return aller(D.cles['ecran/Réserves']);
+  if (b.dataset.cle && D.cles[b.dataset.cle]) return aller(D.cles[b.dataset.cle]);
+  if (b.closest('.onglets') && D.rubriques[net(b)]) return aller(D.rubriques[net(b)]);
+  if (b.matches('.fermer,.retour,.revenir') || /^(Fermer|Retour|Annuler|Revenir|Plus tard|Non)$/.test(net(b) || b.getAttribute('aria-label') || '')) return reculer();
+  if (b.getAttribute('role') === 'switch') return b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'));
+  if (b.hasAttribute('aria-pressed')) { for (const x of b.parentElement.children) if (x.hasAttribute('aria-pressed')) x.setAttribute('aria-pressed', String(x === b)); return; }
+  dire(b.closest('.petit-menu') ? 'La maquette suit seulement les premiers choix de cette liste.' : 'Ce bouton marche dans le jeu, pas dans la maquette.');
+});
+/** Toucher une chose de la carte. Dans le jeu, il faut tenir le doigt ; ici, un toucher suffit. */
+function surLaCarte(ev) {
+  if (ev.target.closest('.plein,.voile,.voile-lettre')) return;
+  if (!ev.target.closest('.fond-m')) return;
+  const N = D.ecrans[ici];
+  if ($('.roulette,.petit-menu,.carte-file,.fiche-ciel,.carte-famille')) return aller($('[data-commande="outil.agir"]') ? D.depart[$('[data-commande="outil.agir"][aria-pressed="true"]') ? 'agir' : 'accueil'] : pile.at(-1));
+  const x = (ev.clientX - innerWidth / 2) / 16 + 10, y = (ev.clientY - innerHeight / 2) / 16 + 8.5;
+  const actif = (c) => !!$(`[data-commande="${c}"][aria-pressed="true"]`);
+  const mode = actif('outil.agir') ? 'agir' : actif('outil.regarder') ? 'regarder' : actif('onglet.meubler') ? 'meubler' : actif('onglet.jardin') ? 'jardin' : $('.outils') ? 'batir' : '';
+  if (N.loin || !mode) return;
+  const z = D.zones.filter((q) => q[0] === mode && Math.abs(x - q[1]) <= q[3] && Math.abs(y - q[2]) <= q[4]).sort((a, b) => a[3] * a[4] - b[3] * b[4])[0];
+  if (z && D.depart[z[5]]) return aller(D.depart[z[5]]);
+  if (mode === 'regarder') dire('En Regarder, on ne fait que regarder. Passe en Agir pour ouvrir le petit menu d’une chose.');
+}
+addEventListener('message', (e) => {
+  const m = e.data || {};
+  if (m.quoi === 'donnees') { D = m.D; D.variantes = window.VARIANTES; choixVariantes = m.choix || {}; format = m.format; montrer(D.depart[m.ou] || m.ou || D.depart.accueil); }
+  if (!D) return;
+  if (m.quoi === 'format') { format = m.format; setTimeout(() => montrer(ici), 60); }
+  if (m.quoi === 'aller') aller(D.depart[m.ou] || m.ou);
+  if (m.quoi === 'variantes') { choixVariantes = m.choix; montrer(ici); }
+});
+let l0 = innerWidth;
+addEventListener('resize', () => { if (D && innerWidth !== l0) { l0 = innerWidth; montrer(ici); } });
+parent.postMessage({ quoi: 'pret' }, '*');

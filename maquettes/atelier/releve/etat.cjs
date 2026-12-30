@@ -1,0 +1,31 @@
+// Construit une partie d'exemple riche dans la page (serveur de dév)
+exports.installer=(p)=>p.evaluate(async(avecChantier)=>{window.avecChantier=avecChantier;
+ const V=await import('/src/jeu/banc/village.ts'),F=await import('/src/jeu/banc/ferme.ts'),D=await import('/src/jeu/banc/domaine.ts'),E=await import('/src/jeu/banc/entrepots.ts'),M=await import('/src/modele/index.ts'),S=await import('/src/simulation/index.ts');
+ const journal=[];const ok=(r,n)=>{if(!r.ok){journal.push(n+': '+r.raison);return null}return r.etat};
+ const t0=performance.now();
+ const d=D.domaine();let e=V.unVillage(2);
+ const p=(x,y)=>({x:d.o.x+x,y:d.o.y+y});
+ const poser=(type,x,y)=>{const n=ok(M.poserExterieur(e,{type,point:p(x,y)}),type);if(n)e=n;};
+ const meu=(type,x,y,a=0)=>{const n=ok(M.poserMeuble(e,{type,point:p(x,y),angle:a}),type);if(n)e=n;};
+ poser('bucher',11,3);poser('tas_pierres',11,7);poser('grenier_pilotis',15.5,1);poser('babillard',19,8);poser('pommier',22,3);poser('buisson_baies',23,8);
+ meu('coffre',6,6);meu('table',4.5,5.2);
+ e=F.batiTout(e);
+ const rect=(x,y,l,h)=>Array.from({length:l*h},(_,i)=>({x:d.o.x+x+i%l,y:d.o.y+y+Math.floor(i/l)}));
+ let n=ok(S.creerChamp(e,rect(9,-3,5,4),'legumes'),'champ')??ok(S.creerChamp(e,rect(2,9,6,4),'ble'),'champ2');if(n)e=n;
+ for(const [i,m] of ['paysan','bucheron','charpentier'].entries())e=E.engagerA(e,m,p(12+i,10),i);
+ for(const [t,r,q] of [['bucher','bois',64],['tas_pierres','pierre',38],['grenier_pilotis','ble',42],['grenier_pilotis','legumes',18],['coffre','pain',12],['coffre','planches',9]]){try{e=F.remplir(e,t,r,q)}catch(x){journal.push(t+x)}}
+ e=F.donner(e,'bois',12,p(9.5,9.5));
+ e=F.avecSim(e,{pieces:1240});
+ try{let q=ok(M.creerTraceObjet(e,{type:'cloture_piquets',points:[p(12,11.5),p(20,11.5),p(20,18),p(12,18),p(12,11.5)]}),'cloture');if(q){q=ok(M.poserPortail(q,{traceId:q.traces.at(-1).id,ou:p(16,11.5)}),'portail')||q;q=F.batiTout(q);let z=ok(S.creerEnclos(q,p(16,15)),'enclos');if(z){z=F.regler(z,{troupes:[F.troupe('poule',6)]},F.el(z).enclos.length-1);e=z}else e=q}}catch(x){journal.push('enclos '+x)}
+ journal.push('fam '+D.familles(e).length+' niveau '+JSON.stringify(e.simulation.richesse).slice(0,300));
+ e=S.avancer(e,1);
+ while(e.horloge.heure<9||e.horloge.heure>11)e=S.avancer(e,1);
+ e={...e,horloge:{...e.horloge,vitesse:0}};
+ // CHANTIER : une maison et un puits que l'on bâtit
+ if(window.avecChantier){try{e=F.batirPiece(e,p(3,20.5),p(8,25.5));const q=ok(M.poserOuvertureAuPoint(e,'porte',p(5.5,25.5),1),'porte');if(q)e=q;poser('puits',14,23);e={...e,horloge:{...e.horloge,vitesse:1}};e=S.avancer(e,3);e={...e,horloge:{...e.horloge,vitesse:0}};journal.push(JSON.stringify(e.simulation.chantiers).slice(0,400))}catch(x){journal.push('chantier '+x)}}
+ window.depart=e;window.o=d.o;window.S=S;window.M=M;
+ const s=window.jeu.session;s.partie.remplacer(e);s.partie.reglerVitesse(0);
+ s.camera.arreter?.();Object.assign(s.camera.vue,{cx:d.o.x+10,cy:d.o.y+8.5,echelle:16});s.version++;
+ await new Promise(r=>setTimeout(r,2500));journal.push(JSON.stringify(e.simulation.elevage).slice(0,900));journal.push(JSON.stringify(D.familles(e).map(f=>f.terre)).slice(0,500));
+ return {journal,ms:Math.round(performance.now()-t0),j:e.simulation.personnes.map(x=>[x.id,x.nom,x.statut]),ext:e.exterieurs.map(x=>x.type),champs:Object.keys(e.simulation)}
+},!!process.env.CHANTIER);

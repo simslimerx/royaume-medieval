@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette des menus</title>
+<meta name="claude:search" content="Maquette interactive des menus d'un jeu médiéval de gestion vu de dessus, en français. On touche les boutons dans un téléphone dessiné à l'écran et l'on passe d'un menu à l'autre, comme dans le jeu. On change de format (téléphone, paysage, ordinateur), on compare des présentations et on lit le carnet des décisions.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { display: flex; flex-direction: column; background: #cfd6d3; color: #1c2422; font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+button, select { font: inherit; color: inherit; }
+.regie { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 6px; background: #1b2a3a; color: #fff; }
+.regie button, .regie select { min-height: 44px; border: 1px solid #5c7084; border-radius: 8px; background: #26394c; color: #fff; padding: 0 12px; font-size: 14px; font-weight: 600; }
+.regie button { padding: 0 9px; } .regie select { flex: 1 1 88px; padding: 0 4px; min-width: 0; max-width: 340px; }
+.groupe { display: flex; }
+.groupe button { border-radius: 0; margin-left: -1px; padding: 0 7px; font-size: 13px; } .large .groupe button { padding: 0 12px; font-size: 14px; }
+.groupe button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .groupe button:last-child { border-radius: 0 8px 8px 0; }
+.regie [aria-pressed="true"] { background: #ffd866; color: #1b2a3a; border-color: #ffd866; }
+#variantes { flex-basis: 100%; display: flex; gap: 8px; align-items: center; } #variantes[hidden] { display: none; }
+#variantes span { font-size: 14px; }
+:focus-visible { outline: 3px solid #ffd866; outline-offset: 1px; }
+.table { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.appareil { position: relative; transform-origin: center; }
+iframe { display: block; border: 0; background: #2b2420; }
+.large .appareil { padding: 10px; border-radius: 34px; background: #14100d; } .large iframe { border-radius: 24px; }
+#attente { position: absolute; font-size: 18px; }
+#carnet { position: absolute; z-index: 5; inset: 0 0 0 auto; width: min(420px, 100%); padding: 16px 18px; overflow-y: auto; background: #fff; box-shadow: -8px 0 30px #0004; } #carnet[hidden] { display: none; }
+#carnet h2 { margin: 0 52px 12px 0; font-size: 22px; } #carnet h3 { margin: 18px 0 6px; font-size: 16px; } #carnet ul { margin: 0; padding-left: 20px; } #carnet li { margin: 6px 0; }
+#fermer { position: absolute; top: 8px; right: 8px; min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 22px; }
+.large .court { display: none; } .long { display: none; } .large .long { display: inline; }
+</style>
+</head>
+<body>
+<div class="regie">
+  <div class="groupe" id="formats" role="group" aria-label="Format de l’écran">
+    <button data-f="telephone" aria-pressed="true"><span class="court">Tél.</span><span class="long">Téléphone</span></button><button data-f="paysage" aria-pressed="false"><span class="court">Couché</span><span class="long">Paysage</span></button><button data-f="ordinateur" aria-pressed="false"><span class="court">Ordi</span><span class="long">Ordinateur</span></button>
+  </div>
+  <select id="aller" aria-label="Aller à un menu"><option value="">Aller à…</option></select>
+  <button id="ouvrir-carnet" aria-expanded="false">Carnet</button>
+  <div id="variantes" hidden></div>
+</div>
+<div class="table"><p id="attente">La maquette se prépare…</p><div class="appareil"><iframe id="ecran" title="Le jeu, en maquette"></iframe></div>
+  <aside id="carnet" hidden><button id="fermer" aria-label="Fermer le carnet">✕</button><h2>Carnet des décisions</h2><div id="liste"></div></aside></div>
+<script type="application/json" id="donnees">/*DONNEES*/</script>
+<script type="text/plain" id="css-ecran">/*CSS*/</script>
+<script type="text/plain" id="js-ecran">/*JS*/</script>
+<script>
+{
+  const $ = (i) => document.getElementById(i), D = JSON.parse($('donnees').textContent), cadre = $('ecran'), C = D.carnet;
+  const TAILLES = { telephone: [360, 780], paysage: [780, 360], ordinateur: [1366, 768] };
+  let format = 'telephone', choix = {}, menu = '', pret = false;
+  const petit = () => innerWidth < 620;
+  const dire = (m) => cadre.contentWindow.postMessage(m, '*');
+  const loger = () => {
+    document.body.classList.toggle('large', !petit());
+    const z = document.querySelector('.table'), [L, H] = [z.clientWidth, z.clientHeight], a = document.querySelector('.appareil');
+    let [w, h] = TAILLES[format], e = 1;
+    // Sur un vrai téléphone, la maquette prend toute la place, sans cadre.
+    if (petit() && format === 'telephone') [w, h] = [L, H];
+    else { const m = petit() ? 0 : 44; e = Math.min(1, (L - m) / w, (H - m) / h); }
+    cadre.style.width = w + 'px'; cadre.style.height = h + 'px';
+    a.style.transform = e < 1 ? `scale(${e})` : ''; a.style.margin = e < 1 ? '-1000px' : '';
+  };
+  const variantes = () => {
+    const v = C.variantes[menu], z = $('variantes');
+    z.hidden = !v; if (!v) return;
+    z.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Présentation' }), ...Object.entries(v).map(([k, nom]) => {
+      const b = document.createElement('button'); b.textContent = k === 'A' ? 'A · aujourd’hui' : `${k} · ${nom}`; b.setAttribute('aria-pressed', String((choix[menu] || 'A') === k));
+      b.onclick = () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); }; return b;
+    }));
+    loger();
+  };
+  for (const [g, l] of D.sommaire) { const o = document.createElement('optgroup'); o.label = g; for (const [k, n] of l) o.append(new Option(n, k)); $('aller').append(o); }
+  $('aller').onchange = (e) => { if (e.target.value) dire({ quoi: 'aller', ou: e.target.value }); e.target.value = ''; };
+  for (const b of document.querySelectorAll('#formats button')) b.onclick = () => { format = b.dataset.f; for (const x of document.querySelectorAll('#formats button')) x.setAttribute('aria-pressed', String(x === b)); loger(); dire({ quoi: 'format', format }); };
+  const carnet = (oui) => { $('carnet').hidden = !oui; $('ouvrir-carnet').setAttribute('aria-expanded', String(oui)); };
+  $('ouvrir-carnet').onclick = () => carnet($('carnet').hidden); $('fermer').onclick = () => carnet(false);
+  const bloc = (titre, l, vide) => { const f = document.createDocumentFragment(); const t = document.createElement('h3'); t.textContent = titre; f.append(t); if (!l.length) { const p = document.createElement('p'); p.textContent = vide; f.append(p); } else { const u = document.createElement('ul'); for (const x of l) { const i = document.createElement('li'); i.textContent = x; u.append(i); } f.append(u); } return f; };
+  if (C.arretees.length) for (const x of C.arretees) $('liste').append(bloc(x.menu, x.lignes));
+  else $('liste').append(bloc('Menus arrêtés', [], 'Aucun pour le moment. Tout ce que tu vois est le jeu tel qu’il est aujourd’hui.'));
+  $('liste').append(bloc('Déjà demandé', C.deja));
+  addEventListener('resize', loger);
+  addEventListener('message', (e) => {
+    if (e.source !== cadre.contentWindow) return;
+    const m = e.data || {};
+    if (m.quoi === 'pret' && !pret) { pret = true; $('attente').remove(); dire({ quoi: 'donnees', D, format, choix, ou: 'accueil' }); }
+    if (m.quoi === 'ici') { menu = m.menu; variantes(); }
+  });
+  loger();
+  cadre.srcdoc = '<!doctype html><html lang="fr" class="mode-doigt" data-moment="jour"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + $('css-ecran').textContent + '</style></head><body><div id="jeu"></div><script>' + $('js-ecran').textContent + '</' + 'script></body></html>';
+}
+</script>
+</body>
+</html>
