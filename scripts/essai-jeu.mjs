@@ -4515,7 +4515,9 @@ async function elevage(vue) {
   await t.bouton('Royaume', '.outils');
   await versPage(o, 'Domaine', 'Bêtes');
   await o.attendre(400);
-  verifier(/Basse-cour : 4 bêtes[\s\S]*4 poules/.test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
+  // Le compte de cette basse-cour, petits compris : le jeu a avancé, des poussins ont pu naître.
+  const combien = (await ferme()).enclos[0].troupes.reduce((n, x) => n + x.adultes + (x.petits ?? []).reduce((k, y) => k + y.nombre, 0), 0);
+  verifier(new RegExp(`Basse-cour : ${combien} bêtes[\\s\\S]*4 poules`).test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le pré : peindre, attendre que l'herbe monte, faucher, sécher, mettre en bottes.
@@ -5564,7 +5566,9 @@ async function tournerLesPages(o) {
   const bas = royaume.locator('.onglets button', { hasText: 'Domaine' });
   const toucher = async (b) => { await (o.ordi ? b.click() : b.tap()); await o.attendre(300); };
   const bulle = () => lire(() => {
-    const [b, z, p] = ['.bulle-r', '.royaume .onglets [aria-expanded="true"]', '.pointe-bulle'].map((x) => document.querySelector(x).getBoundingClientRect());
+    // Ouverte par le nom de la page, elle est posée sur le bouton de la rubrique où l'on est : celui-là ne se dit pas « déplié ».
+    const bouton = document.querySelector('.royaume .onglets [aria-expanded="true"]') ?? document.querySelector('.royaume .onglets [aria-pressed="true"]');
+    const [b, z, p] = [document.querySelector('.bulle-r'), bouton, document.querySelector('.pointe-bulle')].map((x) => x.getBoundingClientRect());
     return { gauche: b.left, droite: b.right, haut: b.top, bas: b.bottom, large: b.width, z: { gauche: z.left, haut: z.top, x: z.left + z.width / 2, y: z.top + z.height / 2 }, p: { x: p.left + p.width / 2, y: p.top + p.height / 2 }, lignes: [...document.querySelectorAll('.bulle-r button')].map((x) => [x.innerText.trim(), Math.round(x.getBoundingClientRect().height)]) };
   });
   await toucher(bas);
