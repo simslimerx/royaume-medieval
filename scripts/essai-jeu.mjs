@@ -1001,9 +1001,14 @@ async function emporter() {
   await a.cadre.locator('.outils').getByText('Menu').tap();
   await a.cadre.getByText('Sauvegarder ailleurs').tap();
   await a.cadre.getByText('Copier ma partie').last().tap();
-  const texte = await a.cadre.locator('.dialogue textarea').inputValue();
-  await a.cadre.locator('.dialogue .principal').tap();
+  verifier(/ne garde pas ta partie/.test(await a.cadre.locator('.dialogue').innerText()), 'la fenêtre avertit que la partie ne s’enregistre pas');
+  verifier(!(await a.cadre.locator('.dialogue textarea').isVisible()), 'le long texte ne se montre pas');
+  await a.cadre.evaluate(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refusé')) } }); });
+  await a.cadre.locator('.dialogue .principal:enabled').tap();
   await a.page.waitForTimeout(300);
+  verifier(await a.cadre.locator('.dialogue textarea').isVisible(), 'copie refusée : le texte paraît');
+  const texte = await a.cadre.locator('.dialogue textarea').inputValue();
+  verifier(await a.cadre.evaluate(() => { const c = document.querySelector('.dialogue textarea'); return c.selectionEnd - c.selectionStart === c.value.length; }), 'et il est déjà choisi');
   verifier((await a.cadre.locator('.mot').textContent()).length > 5, 'la copie dit ce qui s’est passé');
   await a.page.screenshot({ path: join(sortie, 'cadre-02-copier.png') });
   await a.cadre.getByText('Fermer').tap();
@@ -5204,6 +5209,25 @@ async function apparence(vue) {
   await (o.ordi ? page.locator('.tiroir .fermer').click() : page.locator('.tiroir .fermer').tap());
   await o.attendre(300);
   verifier((await ou()) === 'regarder/null/false', `la croix ferme seulement (${await ou()})`);
+  // Sauvegarder : deux phrases et Copier ; le long texte ne paraît que si la copie est refusée.
+  await o.contexte.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await t.bouton('Menu', '.outils');
+  await t.bouton('Copier', '.tiroir');
+  const fenetre = page.locator('.dialogue');
+  const action = fenetre.locator('.principal:enabled');
+  await action.waitFor();
+  verifier(/s’enregistre toute seule/.test(await fenetre.innerText()) && !(await fenetre.locator('textarea').isVisible()), `deux phrases, pas de long texte (${await fenetre.innerText()})`);
+  await photo('sauvegarder');
+  await (o.ordi ? action.click() : action.tap());
+  await o.attendre(300);
+  verifier(/C’est copié/.test(await fenetre.innerText()) && /Copier encore/.test(await fenetre.innerText()) && !(await fenetre.locator('textarea').isVisible()), `copiée (${await fenetre.innerText()})`);
+  verifier((await lire(() => navigator.clipboard.readText())) === (await fenetre.locator('textarea').inputValue()), 'le presse-papiers a la partie entière');
+  await lire(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refusé')) } }); });
+  await (o.ordi ? action.click() : action.tap());
+  await o.attendre(300);
+  verifier(/Le texte est sélectionné/.test(await fenetre.innerText()) && (await fenetre.locator('textarea').isVisible()), 'refusée : le texte paraît, à copier à la main');
+  await photo('sauvegarder-refus');
+  await t.bouton('Fermer', '.dialogue');
   // La triche : une question la première fois, sur place ; le compte ne monte que quand elle sert.
   await t.bouton('Menu', '.outils');
   const dansTriche = async (sel) => { const b = page.locator(`.triche ${sel}`).first(); await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(250); };
@@ -5287,7 +5311,7 @@ async function secours(vue) {
   await page.waitForSelector('.incident', { timeout: 30000 });
   // La partie se copie depuis l'écran d'incident, et le texte est entier.
   await page.locator('.incident button', { hasText: 'Copier la partie' }).click();
-  await page.locator('.dialogue textarea').waitFor({ timeout: 10000 });
+  await page.locator('.dialogue .principal:enabled', { hasText: 'Copier' }).waitFor({ timeout: 10000 });
   const texte = await page.locator('.dialogue textarea').inputValue();
   verifier(texte.length > 200, `le texte de la partie est là (${texte.length})`);
   await page.locator('.voile .dialogue', { has: page.locator('textarea') }).locator('button', { hasText: 'Copier' }).click();
