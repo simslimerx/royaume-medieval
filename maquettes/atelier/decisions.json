@@ -441,9 +441,7 @@
   },
   "Le mode Construire": {
    "A": "Avant",
-   "B": "Le catalogue",
-   "C": "L’endroit d’abord",
-   "D": "Quatre onglets"
+   "B": "Le catalogue"
   }
  },
  "ouverture": {
@@ -485,6 +483,14 @@
   "Un chantier": "B"
  },
  "prefere": {},
- "attente": [],
+ "attente": [
+  {
+   "menu": "Construire, le catalogue",
+   "lignes": [
+    "Un seul tiroir, six familles, et « À faire » en haut.",
+    "Choisir, voir le prix, placer, bâtir. Les détails restent à te montrer."
+   ]
+  }
+ ],
  "questions": []
 }

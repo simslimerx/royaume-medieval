@@ -538,7 +538,7 @@ Aussi, en haut de l'écran : le mot « Soif » (ou un autre besoin) à côté de
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+**Construire, à refaire en entier** : l'idée retenue est « Le catalogue » (un seul tiroir, six familles ; choisir, voir le prix, placer, bâtir). Le créateur a laissé choisir. Les détails restent à lui montrer : les modèles, tracer un mur, peindre un sol, le terrain, la liste complète. Il doit encore donner son accord final.
 
 ## Réponses à la session principale
 
@@ -674,6 +674,18 @@ Répondu par le créateur, les deux choix côte à côte dans la maquette.
 - **V2, le titre « Menu »** dans l'Atelier : pas de titre, comme dans un pays. La croix ne doit cacher aucun bouton quand la feuille glisse : garder 48 pixels libres à droite en haut, ou faire glisser la croix avec le reste.
 - **W1, « On dit du bien de toi dans le pays. »** : d'accord, le créateur l'avait vue et choisie avec K7.
 - **W2, Pêcheur et Vigneron** : pas de phrase ; leur détail montre seulement les noms et le salaire. H5 vaut pour les autres métiers.
+
+### 30 décembre, onzième série (les petits menus de la carte)
+
+Le créateur a lu les sept questions en résumé et a laissé choisir les réponses recommandées ; il ne les a pas vues en images.
+
+- **X1, un petit menu trop haut** : il peut couvrir l'endroit touché ; lever le doigt sans glisser ne lance rien.
+- **X2, « Le reste » plus haut que l'écran** : cette liste-là glisse au doigt, sans barre, le bord s'efface.
+- **X3, les quatre premières** : ce qui presse ou se fait déjà, le choix en place, ce qui est possible, ce qui est refusé, puis ce qui défait. Toujours dans l'ordre du menu.
+- **X4, un ouvrier à payer ou à prévenir** : « Le payer » / « Le prévenir » passent en tête, « Salaire » va dans « Le reste ».
+- **X5, le salaire** : il se lit sous l'action « Salaire », « 5 pièces par jour », au lieu de « Ou nourri et logé ». Sans salaire : « Nourri et logé ».
+- **X6, « Que semer ? »** : quatre, puis « Le reste » ; la culture déjà choisie est toujours visible.
+- **X7, les petits menus de Construire** : avec la page Construire, plus tard.
 
 ## Demandé d'avance
 
