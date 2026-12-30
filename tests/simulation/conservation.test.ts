@@ -13,45 +13,19 @@ import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { IDS_OUTILS, QUALITES } from '../../src/simulation/donnees/outils';
 import { fermer, ouvrir } from '../../src/simulation/monde';
 import { CARAVANE } from '../../src/simulation/donnees/caravane';
-import { ENTIERES, poserASol } from '../../src/simulation/stocks';
+import { poserASol } from '../../src/simulation/stocks';
 import { tirerCote, tracerPiece } from '../modele/outils';
+import { comparer, ecarts, tenter } from './comptes';
 import { brancher, ok } from './joueur';
 import { mine, miner, profonde } from './mine-outils';
 
 /**
  * ESSAI PERMANENT (décision du créateur) : dans des parties au hasard, à graine fixe, le compte de CHAQUE ressource du monde est chaque jour celui de la veille,
  * à ce que les règles produisent, consomment, vendent, achètent ou laissent s'abîmer près. Un nouveau morceau du jeu qui porte, range ou transforme quelque
- * chose a sa place dans un de ces scénarios. GitHub laisse trente secondes à chaque essai : ajouter une graine plutôt que des jours.
+ * chose a sa place dans un de ces scénarios. Les troupeaux sont dans `conservation-troupeaux.test.ts`, l'argent et les greniers des familles dans
+ * `conservation-familles.test.ts` : chaque fichier a sa machine, l'attente est plus courte. GitHub laisse trente secondes à chaque essai : ajouter une graine plutôt que des jours.
  */
 brancher();
-type Compte = Record<string, number>;
-const ajouter = (n: Compte, c: object, signe = 1): void => { for (const [r, q] of Object.entries(c) as [string, number][]) n[r] = (n[r] ?? 0) + signe * q; };
-/** Ce que le monde a de trop (ou de moins) par rapport à ce que le livre des comptes dit. Cela ne doit jamais bouger. */
-function ecarts(e: EtatJeu): Compte {
-  const s = e.simulation!;
-  const n: Compte = {};
-  for (const x of s.stocks) ajouter(n, x.contenu);
-  for (const p of s.personnes) ajouter(n, p.porte);
-  for (const c of s.chantiers) ajouter(n, c.apporte);
-  for (const f of s.fours?.fournees ?? []) ajouter(n, f.apporte);
-  for (const p of s.parcelles) ajouter(n, { graines_plants: p.graines });
-  for (const sorti of [s.bilan.mange, s.bilan.brule, s.bilan.utilise, s.bilan.use, s.bilan.perdu, s.bilan.vendu]) ajouter(n, sorti);
-  for (const entre of [s.bilan.depart, s.bilan.recolte, s.bilan.fabrique, s.bilan.rendu, s.bilan.achete]) ajouter(n, entre, -1);
-  return n;
-}
-function comparer(avant: Compte, e: EtatJeu, ou: string): Compte {
-  const la = ecarts(e);
-  const fautes = [...new Set([...Object.keys(avant), ...Object.keys(la)])].map((r) => [r, (la[r] ?? 0) - (avant[r] ?? 0)] as const).filter(([, d]) => Math.abs(d) > 1e-5);
-  if (fautes.length) throw new Error(`${ou} : ${fautes.map(([r, d]) => `${r} ${d > 0 ? `+${d.toFixed(3)} apparu de rien` : `${d.toFixed(3)} disparu`}`).join(' ; ')}`);
-  const s = e.simulation!;
-  for (const c of [...s.stocks.map((x) => x.contenu), ...s.personnes.map((p) => p.porte), ...s.chantiers.map((x) => x.apporte)]) for (const [r, q] of Object.entries(c)) {
-    if (q < 0) throw new Error(`${ou} : ${r} négatif (${q})`);
-    // Un outil est entier ou n'est pas : jamais un morceau ici et l'autre là.
-    if (ENTIERES.has(r as IdRessource) && Math.abs(q - Math.round(q)) > 1e-6) throw new Error(`${ou} : ${r} coupé en morceaux (${q})`);
-  }
-  for (const x of s.elevage?.enclos ?? []) for (const t of x.troupes) if (!Number.isInteger(t.adultes)) throw new Error(`${ou} : ${t.espece} coupé en morceaux (${t.adultes})`);
-  return la;
-}
 /** Quatre gestes du joueur par jour, et les comptes chaque soir. */
 function jouer(e: EtatJeu, a: Alea, nom: string, graine: number, jours: number, geste: (e: EtatJeu, a: Alea, jour: number) => EtatJeu): EtatJeu {
   let compte = ecarts(e);
@@ -61,7 +35,6 @@ function jouer(e: EtatJeu, a: Alea, nom: string, graine: number, jours: number, 
   }
   return e;
 }
-const tenter = (e: EtatJeu, r: { ok: boolean }): EtatJeu => (r.ok ? (r as unknown as { etat: EtatJeu }).etat : e);
 const bilan = (e: EtatJeu, quoi: 'recolte' | 'fabrique' | 'utilise' | 'mange' | 'rendu', r: IdRessource): number => e.simulation!.bilan[quoi][r] ?? 0;
 
 const D = domaine();
