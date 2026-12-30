@@ -2255,16 +2255,19 @@ window.VARIANTES['Carte d’une rencontre'] = {
 // ───── L'alerte grave : elle reste à côté des petites barres tant que cela presse ─────
 /** Phrase du jeu, version courte en deux lignes, bouton. */
 const CAS_G = {
-  grave: { t: 'Colin est à bout', s: 'Il a faim', b: 'Voir', long: 'Colin est à bout de forces et travaille très lentement. La cause : la faim.', dit: 'Dans le jeu : la carte va à Colin.' },
+  grave: { t: 'Colin', s: 'À bout, il a faim', b: 'Voir', long: 'Colin est à bout de forces et travaille très lentement. La cause : la faim.', dit: 'Dans le jeu : la carte va à Colin.' },
   grave_feu: { t: 'Pas de feu', s: 'Hiver dans 2 jours', b: 'Poser', long: 'L’hiver arrive dans 2 jours et ta maison n’a pas de feu : pose un foyer.', dit: 'Dans le jeu : le foyer est en main, tu touches où le poser.' },
-  grave_lettre: { t: 'Les Caron partent', s: 'Dans 2 jours, la faim', b: 'Voir', long: 'Les Caron partiront dans 2 jours : ils ont faim.', dit: 'Dans le jeu : leur carte s’ouvre.', lettre: true },
+  grave_lettre: { t: 'Les Caron', s: 'Partent dans 2 jours', b: 'Voir', long: 'Les Caron partiront dans 2 jours : ils ont faim.', dit: 'Dans le jeu : leur carte s’ouvre.', lettre: true },
 };
+/** Toutes les alertes graves du jeu, en court : le sujet, ce qui presse, le bouton. */
+const TOUT_G = [['Rien à manger', 'Cherche des vivres', 'Voir'], ['1 jour de vivres', 'Il en faut vite', 'Voir'], ['Peu de vivres', '9 / 27 jours', 'Voir'], ['Peu de bois', '9 / 40 bûches', 'Voir'], ['Pas de toit', 'Hiver dans 2 jours', 'Voir'], ['Pas de porte', 'Hiver dans 2 jours', 'Voir'], ['Toit pas fini', '12 / 24 paille', 'Voir'], ['Pas de feu', 'Hiver dans 2 jours', 'Poser'], ['Le feu s’éteint', 'Plus de bois', 'Voir'], ['Moissonne vite', 'Gel dans 2 jours', 'Voir'], ['Guillaume', 'À bout, il a froid', 'Voir'], ['Colin', 'Faible, il a sommeil', 'Voir'], ['Colin', 'Il a très soif', 'Boire'], ['Toi', 'Soif, pas d’eau', 'Creuser'], ['Toi', 'Faim, loin de tout', 'Rentrer'], ['Colin', 'Enfermé, sans porte', 'Voir'], ['Guillaume', 'Part demain : paie-le', 'Voir'], ['Les Charpentier', 'Partent dans 2 jours', 'Voir'], ['Dette : 120 pièces', 'À rendre demain', 'Voir']];
 const graveM = (jeu, o, court) => {
   const m = jeu.querySelector('.messages-vie'), X = CAS_G[o.k] || CAS_G.grave; if (!m) return; let ouvert = false; m.className = 'messages-vie grave-h';
   const dessiner = () => {
     const a = faire('<div class="boite-g" role="status"></div>'), va = (n) => { const b = gesteF('<button type="button" class="va-g"></button>', () => {}, X.dit); b.textContent = n; return b; }, icone = () => faire(trace('M12 4L2.500 20h19zM12 10v4.500M12 17v.5'));
     if (court && !ouvert) { const t = gesteF('<button type="button" class="mot-g" aria-expanded="false"><span><b></b><em></em></span></button>', () => { ouvert = true; dessiner(); }); t.prepend(icone()); t.querySelector('b').textContent = X.t; t.querySelector('em').textContent = X.s; t.setAttribute('aria-label', X.long); a.append(t, va(X.b)); }
     else { a.classList.add('long-g'); const p = faire('<p></p>'); p.textContent = X.long; p.prepend(icone()); const g = faire('<div></div>'); g.append(va(X.b)); if (ouvert) g.append(gesteF('<button type="button" class="moins-g">Réduire</button>', () => { ouvert = false; dessiner(); })); a.append(p, g); }
+    if (o.k === 'grave_tout') { m.classList.add('tout-g'); m.replaceChildren(...TOUT_G.map(([t, s1, b]) => { const x = faire('<div class="boite-g"><span class="mot-g"><span><b></b><em></em></span></span></div>'); x.firstChild.prepend(icone()); x.querySelector('b').textContent = t; x.querySelector('em').textContent = s1; const v = faire('<span class="va-g"></span>'); v.textContent = b; x.append(v); return x; })); return; }
     m.classList.toggle('large-g', ouvert); const l = X.lettre && gesteF('<button type="button" class="lettre-g"><b>Une lettre t’attend</b></button>', () => {}, 'Dans le jeu : la lettre s’ouvre.'); if (l) l.prepend(faire(trace('M3.500 6h17v12.500h-17zM3.500 7l8.500 6.500L20.500 7'))); m.replaceChildren(a, ...(l ? [l] : []));
   };
   dessiner();
@@ -2272,8 +2275,6 @@ const graveM = (jeu, o, court) => {
 window.VARIANTES['Alerte grave'] = {
   /** Deux lignes courtes et un vrai bouton, à la hauteur des petites barres ; toucher la phrase l'ouvre en entier. */
   B(jeu, o) { graveM(jeu, o, true); },
-  /** La phrase entière, comme aujourd'hui, avec un vrai bouton. */
-  C(jeu, o) { graveM(jeu, o, false); },
 };
 
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────

@@ -490,8 +490,7 @@
   },
   "Alerte grave": {
    "A": "Avant",
-   "B": "Courte",
-   "C": "Phrase entière"
+   "B": "Ton choix"
   }
  },
  "ouverture": {
@@ -540,7 +539,8 @@
   {
    "menu": "L’alerte grave",
    "lignes": [
-    "Deux versions à comparer : « Courte » et « Phrase entière »."
+    "« Courte », choisie : deux lignes et un vrai bouton. Toucher le texte ouvre la phrase entière.",
+    "Il reste ton accord final, avec la liste des phrases courtes."
    ]
   }
  ],

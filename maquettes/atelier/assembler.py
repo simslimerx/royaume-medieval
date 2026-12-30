@@ -323,6 +323,7 @@ def grave(k, phrase, mot, a_faire=False, lettre=False):
     D['ecrans'][k] = {**e, 'nom': k, 'menu': 'Alerte grave', 'html': (h[:i] + m + h[j:]).replace('class="vie"', 'class="vie sans-mot-h"'), 'liens': {}}; D['depart'][k] = k
 grave('grave', 'Colin est à bout de forces et travaille très lentement. La cause&nbsp;: la faim.', 'Voir')
 grave('grave_feu', 'L’hiver arrive dans 2 jours et ta maison n’a pas de feu&nbsp;: pose un foyer.', 'Poser un foyer', a_faire=True)
+grave('grave_tout', 'Il n’y a plus rien à manger.', 'Voir')
 grave('grave_lettre', 'Les Caron partiront dans 2 jours&nbsp;: ils ont faim.', 'Voir', lettre=True)
 # « Ce que je fais », avec des ordres : le jeu les dessine ainsi (carteFile.ts)
 def file_ex():
@@ -431,7 +432,7 @@ for q in QUESTIONS:
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
   *([['Questions en attente', [['q-' + q['id'], f"{i + 1}. {q['nom']}"] for i, q in enumerate(QUESTIONS)]]] if QUESTIONS else []),
-  ['La carte', [['haut', 'Le haut de l’écran'], ['grave', 'Une alerte grave'], ['grave_feu', 'Une alerte grave : le feu'], ['grave_lettre', 'Une alerte grave et une lettre'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['file_ex', 'Ce que je fais'], ['vie', 'Ce que je fais : rien à faire'], [K.get('ecran/Réserves'), 'Les ressources']]],
+  ['La carte', [['haut', 'Le haut de l’écran'], ['grave', 'Une alerte grave'], ['grave_feu', 'Une alerte grave : le feu'], ['grave_lettre', 'Une alerte grave et une lettre'], ['grave_tout', 'Toutes les alertes graves'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['file_ex', 'Ce que je fais'], ['vie', 'Ce que je fais : rien à faire'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['fam_veut', 'Une famille qui veut venir'], ['fam_mal', 'Une famille malheureuse'], ['fam_vide', 'Une maison laissée'], ['renc', 'Une rencontre'], ['renc_sur', 'Une rencontre : le grand jour'], ['renc_attend', 'Une rencontre : il faut attendre'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_murs', 'Une maison, de la paille manque'], ['ch_maison', 'Une maison qui commence'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['construire_neuf', 'Construire, au complet'], ['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
