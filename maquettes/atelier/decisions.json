@@ -344,6 +344,16 @@
     "Trois cases : Se promener, Offrir, Demander. Chacune dit ce qu’elle donne, ou combien attendre.",
     "« Demander » pose la question avant."
    ]
+  },
+  {
+   "menu": "La carte, une alerte grave",
+   "lignes": [
+    "Deux lignes courtes et un vrai bouton rouge, à côté des petites barres.",
+    "Le bouton dit le geste : Voir, Poser, Boire, Creuser, Rentrer.",
+    "Toucher le texte ouvre la phrase entière.",
+    "Une lettre se met juste dessous.",
+    "Les 19 phrases courtes sont choisies."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -490,7 +500,7 @@
   },
   "Alerte grave": {
    "A": "Avant",
-   "B": "Ton choix"
+   "B": "Choisi"
   }
  },
  "ouverture": {
@@ -532,17 +542,10 @@
   "Un chantier": "B",
   "Le mode Construire": "F",
   "Carte d’une famille": "B",
-  "Carte d’une rencontre": "B"
+  "Carte d’une rencontre": "B",
+  "Alerte grave": "B"
  },
  "prefere": {},
- "attente": [
-  {
-   "menu": "L’alerte grave",
-   "lignes": [
-    "« Courte », choisie : deux lignes et un vrai bouton. Toucher le texte ouvre la phrase entière.",
-    "Il reste ton accord final, avec la liste des phrases courtes."
-   ]
-  }
- ],
+ "attente": [],
  "questions": []
 }

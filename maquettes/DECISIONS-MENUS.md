@@ -497,7 +497,7 @@ Version « deux rangées », partout où l'on voit la carte. Le haut couvre 88 p
 2. **Seconde rangée**, 38 pixels :
    - À gauche, les sept petites barres, plus courtes, toutes visibles ; la première, jaune, reste l'Estime. Toucher ouvre « Ce que je fais », comme aujourd'hui.
    - À droite, sur la place qui reste, **le message** : son image, deux lignes de texte au plus, et au bout « 1/3 » en rouge, qui passe au suivant. Remplace la grande carte et le bouton « Suivant (1 sur 3) ». On l'écarte toujours en le glissant de côté.
-   - Une alerte grave garde son bord rouge et son bouton, dans la même place. Pas montré au créateur.
+   - Une alerte grave garde son bord rouge et son bouton, dans la même place : voir « L'alerte grave, en haut de la carte ».
 3. **Les réserves, « À déplier »** (choisi après, remplace le toucher qui menait aux Réserves). La barre garde ses quatre nombres et reçoit une petite flèche rouge au bout, à droite.
    - Toucher la barre ouvre un **tiroir juste dessous**, sur la carte, sans la quitter : des cases toutes de la même largeur, quatre par rangée. Dans chaque case : l'image, le nombre, le nom.
    - Les quatre de la barre d'abord (Bois, Pierre, Nourriture en jours, Pièces), puis ce que l'on a, puis ce que l'on n'a pas, en pâle, avec 0. Trois rangées au plus : 12 cases.
@@ -624,9 +624,43 @@ Approuvée par le créateur (« J'approuve la rencontre »), version « Trois ca
 5. **Demander** remplace les trois cases par la question, encadrée en rouge : « Demander Margot en mariage ? » / « Vous vous plaisez beaucoup » (ou « Un non : douze jours d'attente ») : **Pas encore**, **Demander**.
 6. Les deux phrases d'aujourd'hui s'enlèvent.
 
+### L'alerte grave, en haut de la carte (30 décembre)
+
+Approuvée par le créateur (« J'approuve l'alerte »), version « Courte », avec la liste des phrases. C'est `vie.ts` et `barres.css`. Quand une alerte est grave ne change pas. Maquette : « Une alerte grave », « … : le feu », « … et une lettre », « Toutes les alertes graves » (code : `graveM`, `CAS_G`, `TOUT_G` dans `maquettes/atelier/variantes.js`). **Remplace la réponse Y3** (« la phrase entière, la case descend »).
+
+1. **À la place du message**, à droite des petites barres, 38 pixels de haut, bord rouge de 2 pixels : le triangle, deux lignes courtes jamais coupées (le sujet en gras, ce qui presse dessous), et **un vrai bouton rouge**. Plus de « Voir » souligné.
+2. **Le bouton** dit le geste quand il y en a un (Poser, Boire, Creuser, Rentrer), sinon « Voir ». Il fait ce qu'il fait aujourd'hui.
+3. **Toucher le texte** ouvre la phrase entière du jeu sur toute la largeur, avec le bouton et **Réduire**. On l'écarte en la glissant, comme aujourd'hui. La phrase entière reste à la voix.
+4. **Une lettre en même temps** : une case de la même largeur, juste dessous, « Une lettre t'attend » (Y4 ne change pas).
+5. **Les phrases courtes.** Quelqu'un : le nom seul en haut (il tient toujours), l'état dessous ; « il » ou « elle », « Toi » pour le joueur.
+
+| Alerte (`id`) | Ligne 1 | Ligne 2 | Bouton |
+|---|---|---|---|
+| nourriture, plus rien | Rien à manger | Cherche des vivres | Voir |
+| nourriture, 1 jour | 1 jour de vivres | Il en faut vite | Voir |
+| `provisions` | Peu de vivres | 9 / 27 jours | Voir |
+| `bois` | Peu de bois | 9 / 40 bûches | Voir |
+| `toit`, aucun | Pas de toit | Hiver dans 2 jours | Voir |
+| `toit`, sans porte | Pas de porte | Hiver dans 2 jours | Voir |
+| `toit` ou `feu`, chantier commencé | Toit pas fini (Feu pas fini) | 12 / 24 paille | Voir |
+| `feu` | Pas de feu | Hiver dans 2 jours | Poser |
+| `travail`, garnir le feu | Le feu s'éteint | Plus de bois | Voir |
+| `gel` | Moissonne vite | Gel dans 2 jours | Voir |
+| `sante`, à bout | Guillaume | À bout, il a froid | Voir |
+| `sante`, s'affaiblit | Colin | Faible, il a sommeil | Voir |
+| `soif` | Colin | Il a très soif | Boire |
+| `soif`, sans eau | Toi | Soif, pas d'eau | Creuser |
+| `loin` | Toi | Faim, loin de tout | Rentrer |
+| `enferme` | Colin | Enfermé, sans porte | Voir |
+| `plainte` | Guillaume | Part demain : paie-le | Voir |
+| `famille_part` | Les Charpentier | Partent dans 2 jours | Voir |
+| `pret` | Dette : 120 pièces | À rendre demain | Voir |
+
+En hiver, « Hiver dans 2 jours » devient « C'est l'hiver ». Une alerte grave qui n'est pas dans ce tableau : garder la phrase entière sur deux lignes, et le signaler ici.
+
 ## En discussion (ne rien appliquer)
 
-**L'alerte grave** : version « Courte » choisie ; il reste son accord final, avec la liste des phrases courtes. Y3 (la phrase entière) tient jusque-là.
+Rien pour l'instant.
 
 ## Réponses à la session principale
 
@@ -781,7 +815,7 @@ Répondu par le créateur, question par question.
 
 - **Y1, message trop long ou qui demande une réponse** : le toucher l'ouvre en entier, avec ses boutons.
 - **Y2, « Débuts 1/5 » avec un message** : juste sous les petites barres.
-- **Y3, alerte grave longue** : la phrase entière, la case descend (3 ou 4 lignes).
+- **Y3, alerte grave longue** : remplacée par la section « L'alerte grave, en haut de la carte » (version courte).
 - **Y4, une lettre pendant une alerte grave** : les deux, la lettre dessous.
 - **Y5, glisser un visiteur ou une lettre** : passe au message suivant, il reste.
 - **Y6, glisser « Trop tard pour semer… »** : vaut « Laisser », le jeu n'en reparle plus.
