@@ -4,8 +4,9 @@ import { auJour, donner, engager } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import { creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
+import { gesteAuHasard } from './au-hasard';
 import { tenter } from './comptes';
-import { brancher } from './joueur';
+import { type Annee, bonJoueur, brancher, nouvelle, ok } from './joueur';
 
 /**
  * Un joueur errant, à l'entrée de l'hiver : il envoie les gens à cent, trois cents ou quatre cents mètres, au hasard. Du pain et du bois au village.
@@ -35,4 +36,24 @@ it.each([24, 30])('la rivière entre lui et son feu : il compte le vrai chemin, 
     e = S.avancer(e, 1);
     for (const p of e.simulation!.personnes) if (p.statut !== 'libre') expect(p.sante, `${p.id}, jour ${(h / 24).toFixed(1)}`).toBeGreaterThan(0.25);
   }
+});
+
+/** Pays neuf 5 : la cruche vide et l'hiver. La soif l'envoyait remplir la cruche, le froid le ramenait au feu deux mètres plus loin, et ainsi de suite : 196 heures à bout de soif, du bois et du pain plein la cour. */
+it('transi et assoiffé, il finit de se chauffer puis va boire, au lieu d’aller sans fin de l’un à l’autre', () => {
+  const a = creerAlea(7005);
+  let e = ok(S.activerSoif(nouvelle(5))).etat;
+  const { depart } = M.carteDe(e)!;
+  const agir = bonJoueur();
+  const annee = { journal: [] as string[] } as Annee;
+  let [suite, pire] = [0, 0];
+  for (let h = 0; h < 48 * 24; h++) {
+    if (a.chance(0.12)) e = gesteAuHasard(e, a, { x: depart.x - 20, y: depart.y - 20 });
+    if (Math.floor(e.horloge.heure) % 3 === 0) e = agir(e, annee);
+    e = S.avancer(e, 1);
+    const p = e.simulation!.personnes.find((x) => x.id === S.ID_JOUEUR)!;
+    suite = (p.besoins.soif ?? 0) >= 0.97 ? suite + 1 : 0;
+    pire = Math.max(pire, suite);
+    expect(p.sante, `jour ${(h / 24).toFixed(1)}`).toBeGreaterThan(0.25);
+  }
+  expect(pire).toBeLessThan(12);
 });

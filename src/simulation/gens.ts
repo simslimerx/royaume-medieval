@@ -445,7 +445,8 @@ function decider(m: Monde, p: Personne): Activite | null {
   const dormirIci = tard && (!versSonFeu || sommeil >= SEUILS.sommeil);
   // Il rentre manger de très loin : il dort et boit en chemin.
   if (genre === 'manger' && rentreManger(m, p)) return dormirIci ? coucher(m, p) : faim >= SEUILS.faim && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : m.sim.soif ? allerBoire(m, p, true, SOIF.retour) : null;
-  if (genre === 'manger' || genre === 'boire' || genre === 'se_laver') return null;
+  // À bout de soif, aller remplir la cruche, c'est aller boire : le froid ne le ramène pas en chemin, il n'y arriverait jamais.
+  if (genre === 'manger' || genre === 'boire' || genre === 'se_laver' || (vaPuiser(m, p) && p.besoins.soif! >= SOIF_PRESSANTE)) return null;
   const heureDeRepas = REPAS.some(([a, b]) => m.heure >= a && m.heure < b);
   if (genre === 'dormir') {
     const force = !!ordre && p.activite.ordre === ordre.id;
@@ -464,7 +465,9 @@ function decider(m: Monde, p: Personne): Activite | null {
   const eau = m.sim.soif ? allerBoire(m, p, envoye) : null;
   // Il gèle : il boira chez lui, ou tout près d'ici, plutôt que de s'éloigner encore de son feu pour une rive.
   const gele = froideur(m) >= FROIDEUR_FEU && froid >= SANTE.bout && p.besoins.soif! < SOIF_PRESSANTE && !enRoute(m, p) && lieuChaud(m, p) !== null;
-  if (eau && !(gele && eau.lieu && !aCote(p, eau.lieu))) return eau;
+  // Et il finit de se chauffer avant de ressortir : sans quoi il irait du feu à l'eau sans fin, toujours aussi transi et assoiffé.
+  const seChauffe = genre === 'se_chauffer' && p.activite.etape === 'faire' && froid >= SEUILS.froidPasse && p.besoins.soif! < SOIF_PRESSANTE && quantite(stockDe(m, p.activite.de)?.contenu ?? {}, 'bois') > RIEN;
+  if (eau && !seChauffe && !(gele && eau.lieu && !aCote(p, eau.lieu))) return eau;
   if (dormirIci) return (nuit && !ordre && !envoye && m.sim.roles ? allerAuBain(m, p) : null) ?? coucher(m, p);
   const chez = sansBesoins(m.sim, p) ? null : rentrerATemps(m, p);
   if (chez) return chez;
