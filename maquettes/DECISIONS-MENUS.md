@@ -20,6 +20,10 @@ Proposé dans la maquette, puis confirmé par le créateur :
 - Les quatre cases du haut se touchent, avec un petit « › » : habitants ouvre Gens, Ouvriers ; lits ouvre Biens, Maisons ; à manger ouvre Biens, Réserves ; pièces ouvre Argent, Commerce.
 - Sur ordinateur, deux colonnes au lieu de trois : « Toi », « Ce qui manque », « Le temps » à gauche ; « Travaux en cours », « À savoir », « Lettres » à droite.
 
+## En discussion (ne rien appliquer)
+
+- **Royaume, « Aujourd’hui »** : deux présentations plus poussées sont montrées au créateur à côté de l'ancienne, « B · essentiel » (ce qui presse d'abord, un bouton pour régler chaque chose, le reste replié) et « C · cases » (huit grandes cases, rouges quand ça va mal). Tant qu'il n'a pas choisi, la version arrêtée est celle décrite plus haut.
+
 ## Demandé d'avance
 
 - **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)

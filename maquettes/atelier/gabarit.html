@@ -18,10 +18,14 @@ button, select { font: inherit; color: inherit; }
 .groupe button { border-radius: 0; margin-left: -1px; padding: 0 7px; font-size: 13px; } .large .groupe button { padding: 0 12px; font-size: 14px; }
 .groupe button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .groupe button:last-child { border-radius: 0 8px 8px 0; }
 .regie [aria-pressed="true"] { background: #ffd866; color: #1b2a3a; border-color: #ffd866; }
-#variantes { flex-basis: 100%; display: flex; gap: 8px; align-items: center; } #variantes[hidden] { display: none; }
-#variantes span { font-size: 14px; }
+#variantes { flex-basis: 100%; display: flex; gap: 5px; overflow-x: auto; align-items: center; } #variantes[hidden] { display: none; }
+#variantes button { flex: none; padding: 0 8px; font-size: 13px; }
 :focus-visible { outline: 3px solid #ffd866; outline-offset: 1px; }
 .table { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.scene { display: flex; width: 100%; height: 100%; }
+.volet { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; } .volet[hidden] { display: none; } .volet + .volet { border-left: 2px solid #1b2a3a; } #volet-g[hidden] + .volet { border: 0; }
+.nom { display: none; flex: none; margin: 0; padding: 4px 8px; background: #fff; font-size: 14px; font-weight: 700; text-align: center; } .duo .nom { display: block; }
+.place { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .appareil { position: relative; transform-origin: center; }
 iframe { display: block; border: 0; background: #2b2420; }
 .large .appareil { padding: 10px; border-radius: 34px; background: #14100d; } .large iframe { border-radius: 24px; }
@@ -29,6 +33,8 @@ iframe { display: block; border: 0; background: #2b2420; }
 #carnet { position: absolute; z-index: 5; inset: 0 0 0 auto; width: min(420px, 100%); padding: 16px 18px; overflow-y: auto; background: #fff; box-shadow: -8px 0 30px #0004; } #carnet[hidden] { display: none; }
 #carnet h2 { margin: 0 52px 12px 0; font-size: 22px; } #carnet h3 { margin: 18px 0 6px; font-size: 16px; } #carnet ul { margin: 0; padding-left: 20px; } #carnet li { margin: 6px 0; }
 #fermer { position: absolute; top: 8px; right: 8px; min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 22px; }
+@media (max-width: 619px) { #variantes { gap: 4px; } #variantes button { padding: 0 6px; font-size: 12.5px; } }
+@media (max-height: 499px) { #variantes { flex-basis: auto; } .regie select { max-width: 110px; } .regie button { min-height: 40px; } }
 .large .court { display: none; } .long { display: none; } .large .long { display: inline; }
 </style>
 </head>
@@ -41,56 +47,76 @@ iframe { display: block; border: 0; background: #2b2420; }
   <button id="ouvrir-carnet" aria-expanded="false">Carnet</button>
   <div id="variantes" hidden></div>
 </div>
-<div class="table"><p id="attente">La maquette se prépare…</p><div class="appareil"><iframe id="ecran" title="Le jeu, en maquette"></iframe></div>
+<div class="table"><p id="attente">La maquette se prépare…</p><div class="scene"><div class="volet" id="volet-g"><p class="nom">Avant</p><div class="place"><div class="appareil"><iframe id="gauche" title="Avant : le jeu tel qu’il est"></iframe></div></div></div><div class="volet"><p class="nom" id="nom-d"></p><div class="place"><div class="appareil"><iframe id="ecran" title="Le jeu, en maquette"></iframe></div></div></div></div>
   <aside id="carnet" hidden><button id="fermer" aria-label="Fermer le carnet">✕</button><h2>Carnet des décisions</h2><div id="liste"></div></aside></div>
 <script type="application/json" id="donnees">/*DONNEES*/</script>
 <script type="text/plain" id="css-ecran">/*CSS*/</script>
 <script type="text/plain" id="js-ecran">/*JS*/</script>
 <script>
 {
-  const $ = (i) => document.getElementById(i), D = JSON.parse($('donnees').textContent), cadre = $('ecran'), C = D.carnet;
+  const $ = (i) => document.getElementById(i), D = JSON.parse($('donnees').textContent), C = D.carnet;
   const TAILLES = { telephone: [360, 780], paysage: [780, 360], ordinateur: [1366, 768] };
-  let format = 'telephone', choix = { ...C.defaut }, menu = '', pret = false;
-  const petit = () => innerWidth < 620;
-  const dire = (m) => cadre.contentWindow.postMessage(m, '*');
+  const cadres = { g: $('gauche'), d: $('ecran') }, O = C.ouverture || {};
+  let format = 'telephone', choix = { ...C.defaut }, menu = '', ici = '', duo = false;
+  const prets = {};
+  const petit = () => Math.min(innerWidth, innerHeight) < 500 || innerWidth < 620;
+  const dire = (m, c = 'd') => prets[c] && cadres[c].contentWindow.postMessage(m, '*');
   const loger = () => {
-    document.body.classList.toggle('large', !petit());
-    const z = document.querySelector('.table'), [L, H] = [z.clientWidth, z.clientHeight], a = document.querySelector('.appareil');
-    let [w, h] = TAILLES[format], e = 1;
-    // Sur un vrai téléphone, la maquette prend toute la place, sans cadre.
-    if (petit() && format === 'telephone') [w, h] = [L, H];
-    else { const m = petit() ? 0 : 44; e = Math.min(1, (L - m) / w, (H - m) / h); }
-    cadre.style.width = w + 'px'; cadre.style.height = h + 'px';
-    a.style.transform = e < 1 ? `scale(${e})` : ''; a.style.margin = e < 1 ? '-1000px' : '';
+    document.body.classList.toggle('large', !petit()); document.body.classList.toggle('duo', duo);
+    $('volet-g').hidden = !duo;
+    for (const [n, cadre] of Object.entries(cadres)) {
+      if (n === 'g' && !duo) continue;
+      const a = cadre.parentElement, z = a.parentElement, [L, H] = [z.clientWidth, z.clientHeight];
+      let [w, h] = TAILLES[format], e = 1;
+      // Sur un vrai téléphone, la maquette prend toute la place, sans cadre ; à deux, chacune garde sa vraie largeur et se réduit.
+      if (petit() && format === 'telephone') { w = Math.max(duo ? 360 : 0, L); e = L / w; h = H / e; if (duo && h < w * 1.5) { h = w * 1.5; e = H / h; } }
+      else { const m = petit() ? 0 : 24; e = Math.min(1, (L - m) / (w + (petit() ? 0 : 20)), (H - m) / (h + (petit() ? 0 : 20))); }
+      cadre.style.width = w + 'px'; cadre.style.height = h + 'px';
+      a.style.transform = e < 1 ? `scale(${e})` : ''; a.style.margin = e < 1 ? '-2000px' : '';
+    }
+  };
+  const donnees = (c) => dire({ quoi: 'donnees', D, format, choix: c === 'g' ? {} : choix, duo, ou: ici || O.ou || 'accueil' }, c);
+  const mettreDuo = (oui) => {
+    duo = oui;
+    if (duo && (!choix[menu] || choix[menu] === 'A') && C.variantes[menu]) choix[menu] = Object.keys(C.variantes[menu])[1];
+    if (duo && !cadres.g.srcdoc) charger('g');
+    else if (duo) donnees('g');
+    dire({ quoi: 'duo', oui }); dire({ quoi: 'variantes', choix });
+    variantes();
   };
   const variantes = () => {
     const v = C.variantes[menu], z = $('variantes');
-    z.hidden = !v; if (!v) return loger();
-    z.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Comparer' }), ...Object.entries(v).map(([k, nom]) => {
-      const b = document.createElement('button'); b.textContent = `${k} · ${nom}`; b.setAttribute('aria-pressed', String((choix[menu] || 'A') === k));
-      b.onclick = () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); }; return b;
-    }));
+    $('nom-d').textContent = v ? v[choix[menu]] : 'Même écran';
+    z.hidden = !v && !duo;
+    const bouton = (t, actif, f) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
+    z.replaceChildren(bouton('Côte à côte', duo, () => mettreDuo(!duo)), ...Object.entries(v || {}).filter(([k]) => !duo || k !== 'A').map(([k, nom]) => bouton(nom, (choix[menu] || 'A') === k, () => { choix[menu] = k; dire({ quoi: 'variantes', choix }); variantes(); })));
+    if (duo && !v) z.append(bouton('Revenir à Aujourd’hui', false, () => partout({ quoi: 'aller', ou: O.ou || 'accueil' })));
     loger();
   };
+  const partout = (m) => { if (duo) dire({ quoi: 'suivre', k: D.depart[m.ou] || m.ou }, 'g'); dire({ quoi: 'suivre', k: D.depart[m.ou] || m.ou }, 'd'); };
   for (const [g, l] of D.sommaire) { const o = document.createElement('optgroup'); o.label = g; for (const [k, n] of l) o.append(new Option(n, k)); $('aller').append(o); }
-  $('aller').onchange = (e) => { if (e.target.value) dire({ quoi: 'aller', ou: e.target.value }); e.target.value = ''; };
-  for (const b of document.querySelectorAll('#formats button')) b.onclick = () => { format = b.dataset.f; for (const x of document.querySelectorAll('#formats button')) x.setAttribute('aria-pressed', String(x === b)); loger(); dire({ quoi: 'format', format }); };
+  $('aller').onchange = (e) => { if (e.target.value) partout({ ou: e.target.value }); e.target.value = ''; };
+  for (const b of document.querySelectorAll('#formats button')) b.onclick = () => { format = b.dataset.f; for (const x of document.querySelectorAll('#formats button')) x.setAttribute('aria-pressed', String(x === b)); loger(); for (const c of ['g', 'd']) dire({ quoi: 'format', format }, c); };
   const carnet = (oui) => { $('carnet').hidden = !oui; $('ouvrir-carnet').setAttribute('aria-expanded', String(oui)); };
   $('ouvrir-carnet').onclick = () => carnet($('carnet').hidden); $('fermer').onclick = () => carnet(false);
   const bloc = (titre, l, vide) => { const f = document.createDocumentFragment(); const t = document.createElement('h3'); t.textContent = titre; f.append(t); if (!l.length) { const p = document.createElement('p'); p.textContent = vide; f.append(p); } else { const u = document.createElement('ul'); for (const x of l) { const i = document.createElement('li'); i.textContent = x; u.append(i); } f.append(u); } return f; };
   if (C.arretees.length) for (const x of C.arretees) $('liste').append(bloc(x.menu, x.lignes));
   else $('liste').append(bloc('Menus arrêtés', [], 'Aucun pour le moment. Tout ce que tu vois est le jeu tel qu’il est aujourd’hui.'));
-  if (C.aconfirmer?.length) $('liste').append(bloc('Ajouté par moi, à confirmer', C.aconfirmer));
+  if (C.aconfirmer?.length) $('liste').append(bloc('À confirmer', C.aconfirmer));
   $('liste').append(bloc('Déjà demandé', C.deja));
   addEventListener('resize', loger);
   addEventListener('message', (e) => {
-    if (e.source !== cadre.contentWindow) return;
-    const m = e.data || {};
-    if (m.quoi === 'pret' && !pret) { pret = true; $('attente').remove(); dire({ quoi: 'donnees', D, format, choix, ou: 'accueil' }); }
-    if (m.quoi === 'ici') { menu = m.menu; variantes(); }
+    const c = Object.keys(cadres).find((x) => cadres[x].contentWindow === e.source), m = e.data || {};
+    if (!c) return;
+    const autre = c === 'g' ? 'd' : 'g';
+    if (m.quoi === 'pret') { prets[c] = true; $('attente')?.remove(); donnees(c); }
+    if (m.quoi === 'ici' && c === 'd') { menu = m.menu; ici = m.k; variantes(); }
+    if (m.quoi === 'geste' && duo) dire({ quoi: 'suivre', k: m.k, dit: m.dit }, autre);
+    if (m.quoi === 'choisi' && duo) dire({ quoi: 'eclairer', ids: m.ids }, autre);
   });
-  loger();
-  cadre.srcdoc = '<!doctype html><html lang="fr" class="mode-doigt" data-moment="jour"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + $('css-ecran').textContent + '</style></head><body><div id="jeu"></div><script>' + $('js-ecran').textContent + '</' + 'script></body></html>';
+  const charger = (c) => { cadres[c].srcdoc = '<!doctype html><html lang="fr" class="mode-doigt" data-moment="jour"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + $('css-ecran').textContent + '</style></head><body><div id="jeu"></div><script>' + $('js-ecran').textContent + '</' + 'script></body></html>'; };
+  if (O.droite) { duo = true; choix[Object.keys(C.variantes)[0]] = O.droite; }
+  loger(); charger('d'); if (duo) charger('g');
 }
 </script>
 </body>

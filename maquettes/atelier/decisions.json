@@ -17,11 +17,17 @@
   ],
   "variantes": {
     "Royaume · Aujourd’hui": {
-      "A": "avant",
-      "B": "raccourci"
+      "A": "Avant",
+      "R": "Retenu",
+      "B": "B · essentiel",
+      "C": "C · cases"
     }
   },
   "defaut": {
-    "Royaume · Aujourd’hui": "B"
+    "Royaume · Aujourd’hui": "R"
+  },
+  "ouverture": {
+    "ou": "royaume",
+    "droite": "B"
   }
 }
