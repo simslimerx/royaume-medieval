@@ -51,6 +51,8 @@ export function creerMaFamille(o: Outils): Rubrique {
   function questions(v: VueLignee): HTMLElement[] {
     const l: HTMLElement[] = [];
     const ajouter = (ligne: HTMLElement, ...bas: (HTMLElement | null)[]): void => void l.push(h('div', 'candidat-std', ligne, ...bas));
+    const [forces, reste] = v.heritage.phrase.split('. ');
+    if (/^Tes forces baissent/.test(forces!)) ajouter(std.ligne({ dessin: image('a-faire', v.toi), titre: forces!, sous: sansPoint(reste!), mal: true, boutons: [std.bouton({ texte: 'Voir', cle: 'a-faire/heritier', dit: 'Voir qui te suivra', clair: true, faire: () => aller({ genre: 'heritier' }) })] }));
     for (const e of v.enfants) if (e.aNommer) ajouter(std.ligne({ dessin: image('a-faire', e), titre: e.adopte ? `${e.nom} arrive chez toi` : e.sexe === 'femme' ? 'Tu as une fille' : 'Tu as un fils', mal: true, sous: e.adopte ? 'Garde son prénom, ou change-le' : 'Choisis son prénom' }),
       o.peutAgir ? qui.nommer({ cle: `question/${e.id}`, dit: 'Son prénom', actuel: e.nom, max: LONGUEUR_NOM, hasard: () => prenomPropose(etat!, e.sexe, ++essai), garder: (nom) => void agir((x) => renommer(x, e.id, nom), `Bienvenue, ${nom.trim()}.`) }) : null);
     for (const e of v.enfants) if (e.aChoisir) ajouter(std.ligne({ dessin: image('a-faire', e), titre: `${e.nom} a ${ans(e.age)}`, mal: true, sous: `Que va-t-${il(e)} apprendre ?${e.doue ? ` ${majuscule(il(e))} est ${e.sexe === 'femme' ? 'douée' : 'doué'} : ${e.doue}` : ''}`,

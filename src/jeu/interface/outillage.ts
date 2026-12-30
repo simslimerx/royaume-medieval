@@ -157,7 +157,7 @@ export function ficheMetiers(etat: EtatJeu, id: string | null, tous = false): Fi
   const [prets, attendent] = [v.metiers.filter((x) => !x.grise), v.metiers.filter((x) => x.grise)];
   const premiers = prets.filter((x) => x.utile || connu(x));
   // Utile, puis nouveau, puis ceux d'avant.
-  const rang = (x: Metier): number => (premiers.includes(x) ? 0 : x.dit ? 1 : 2);
+  const rang = (x: Metier): number => (premiers.includes(x) ? 0 : x.chiffre ? 1 : 2);
   return {
     titre: p ? 'Quel métier ?' : tous ? 'Tous les métiers' : 'Métiers utiles', details: null, sansPause: true, infos: [{ texte: p ? (f ? 'Elle repart débutante' : 'Il repart débutant') : tous ? 'En gris : plus tard' : premiers.length ? 'Pour ton domaine' : 'Rien ne manque' }],
     lignes: [
