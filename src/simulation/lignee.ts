@@ -1,3 +1,4 @@
+import { de } from '../donnees/elision';
 import { MEUBLES } from '../donnees/meubles';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { EtatJeu } from '../jeu/contrat';
@@ -14,7 +15,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS, type Gout, NOMS_FAMILLES } from './donnees/familles';
 import { ADOPTER, AGES_VIE, COUR, LIVRE_AU_PLUS, LONGUEUR_NOM, METIERS_ENFANT, NAISSANCE, NOCES, PANIER, PARTI, PRENOMS_VIE, RANG_COULEURS, SAVOIR, SUCCESSION, DESSINS_FANION, TEINTES } from './donnees/lignee';
 import { OFFRIR } from './donnees/village';
-import { couchages, estFemme, litsVoulus } from './embauche';
+import { couchages, estFemme, litsVoulus, metierPour } from './embauche';
 import { enClair, villageDe, vitIci } from './familles-compte';
 import type { Famille, Membre, Sexe } from './familles-etat';
 import { cheminsDe, marcher } from './familles';
@@ -534,7 +535,7 @@ export const choisirMetierEnfant = (recu: EtatJeu, id: string, metier: IdMetier)
     remplacer(m.sim.personnes, { ...p, vie: { ...p.vie, apprend: metier }, metiers: { ...p.metiers, [metier]: Math.min(p.metiers[metier] ?? SAVOIR.debut, SAVOIR.debut) } });
     inscrireAuLivre(m, { quoi: 'apprend', qui: [id], nom: p.nom, mot: metier });
     const maitre = maitreDe(m, p, metier);
-    return { avis: maitre ? `${p.nom} apprend le métier de ${METIERS[metier].nom} ${maitre.id === ID_JOUEUR ? 'à tes côtés' : `auprès de ${maitre.nom}`}.` : `${p.nom} apprend le métier de ${METIERS[metier].nom}, sans maître : ce sera plus lent.` };
+    return { avis: maitre ? `${p.nom} apprend le métier ${de(metierPour(metier, p))} ${maitre.id === ID_JOUEUR ? 'à tes côtés' : `auprès de ${maitre.nom}`}.` : `${p.nom} apprend le métier ${de(metierPour(metier, p))}, sans maître : ce sera plus lent.` };
   });
 /** Une demi-ration par jour et par petit, au souper. */
 function nourrirLesPetits(m: Monde): void {

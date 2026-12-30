@@ -1,3 +1,4 @@
+import { de } from '../../../donnees/elision';
 import { type IdMetier, METIERS } from '../../../donnees/metiers';
 import { SAVOIR } from '../../../simulation/donnees/lignee';
 import { bouton, h, presser } from '../dom';
@@ -56,15 +57,15 @@ export function creerMaFamille(o: Outils): Rubrique {
     for (const e of v.enfants) if (e.aNommer) ajouter(std.ligne({ dessin: image('a-faire', e), titre: e.adopte ? `${e.nom} arrive chez toi` : e.sexe === 'femme' ? 'Tu as une fille' : 'Tu as un fils', mal: true, sous: e.adopte ? 'Garde son prénom, ou change-le' : 'Choisis son prénom' }),
       o.peutAgir ? qui.nommer({ cle: `question/${e.id}`, dit: 'Son prénom', actuel: e.nom, max: LONGUEUR_NOM, hasard: () => prenomPropose(etat!, e.sexe, ++essai), garder: (nom) => void agir((x) => renommer(x, e.id, nom), `Bienvenue, ${nom.trim()}.`) }) : null);
     for (const e of v.enfants) if (e.aChoisir) ajouter(std.ligne({ dessin: image('a-faire', e), titre: `${e.nom} a ${ans(e.age)}`, mal: true, sous: `Que va-t-${il(e)} apprendre ?${e.doue ? ` ${majuscule(il(e))} est ${e.sexe === 'femme' ? 'douée' : 'doué'} : ${e.doue}` : ''}`,
-      boutons: [o.peutAgir ? std.bouton({ texte: 'Choisir', cle: `choisir/${e.id}`, dit: `Choisir le métier de ${e.nom}`, faire: () => aller({ genre: 'metier', id: e.id }) }) : null] }));
+      boutons: [o.peutAgir ? std.bouton({ texte: 'Choisir', cle: `choisir/${e.id}`, dit: `Choisir le métier ${de(e.nom)}`, faire: () => aller({ genre: 'metier', id: e.id }) }) : null] }));
     if (v.lettre) ajouter(std.ligne({ dessin: null, titre: `Le père ${v.lettre.famille} t’écrit`, mal: true, sous: { court: `Pour te présenter ${v.lettre.nom}, encore ${jours(v.lettre.reste)}`, entier: `Il voudrait te présenter ${v.lettre.nom}, ${ans(v.lettre.age)}. Encore ${jours(v.lettre.reste)} pour répondre.` }, boutons: [std.bouton({ texte: 'Lire', cle: 'lire-parti', dit: 'Lire la lettre', faire: () => aller({ genre: 'lettre' }) })] }));
     const { noces, adieu } = v;
     if (noces) ajouter(std.ligne({ titre: `Tes noces avec ${noces.nom}`, mal: noces.reculees, sous: `${noces.jours < 1 ? 'Aujourd’hui' : noces.jours === 1 ? 'Demain' : `Dans ${jours(noces.jours)}`}, à 15 h. Garde ${noces.invites} rations, une par invité`, ...(noces.reculees && { note: 'Il manquait de quoi nourrir tes invités' }) }),
       o.peutAgir ? h('div', 'puces-r', ...noces.choix.map((n) => { const b = bouton('puce-r', () => void agir((x) => fixerNoces(x, n)), `Dans ${jours(n)}`); b.dataset.cle = `noces/${n}`; presser(b, noces.jours === n); return b; })) : null);
-    if (adieu) ajouter(std.ligne({ dessin: image('a-faire', adieu), titre: adieu.nom, sous: { court: adieu.phrase, entier: [adieu.phrase, ...adieu.lignes].join(' ') } }), h('div', 'offre-std', std.bouton({ texte: 'Sa fiche', cle: 'adieu/page', dit: `La fiche de ${adieu.nom}`, clair: true, faire: () => montrer(adieu.id) }), poserPierre(adieu, 'adieu/pierre')));
+    if (adieu) ajouter(std.ligne({ dessin: image('a-faire', adieu), titre: adieu.nom, sous: { court: adieu.phrase, entier: [adieu.phrase, ...adieu.lignes].join(' ') } }), h('div', 'offre-std', std.bouton({ texte: 'Sa fiche', cle: 'adieu/page', dit: `La fiche ${de(adieu.nom)}`, clair: true, faire: () => montrer(adieu.id) }), poserPierre(adieu, 'adieu/pierre')));
     return l;
   }
-  const poserPierre = (a: VueAncien, cle: string): HTMLElement | null => (a.sort !== 'mort' || a.aUnePierre || !o.poser || !o.peutAgir ? null : large(std.bouton({ texte: 'Poser sa pierre', cle, dit: `Poser la pierre de ${a.nom}`, faire: () => { if (agir((x) => voulezPierre(x, a.id))) o.poser!(PIERRE); } })));
+  const poserPierre = (a: VueAncien, cle: string): HTMLElement | null => (a.sort !== 'mort' || a.aUnePierre || !o.poser || !o.peutAgir ? null : large(std.bouton({ texte: 'Poser sa pierre', cle, dit: `Poser la pierre ${de(a.nom)}`, faire: () => { if (agir((x) => voulezPierre(x, a.id))) o.poser!(PIERRE); } })));
 
   // ── L'arbre : ses parents, lui et sa moitié, ses enfants, ceux qui vivent sous son toit. Deux flèches remontent vers les aïeux.
   function arbre(v: VueLignee): HTMLElement {
@@ -99,7 +100,7 @@ export function creerMaFamille(o: Outils): Rubrique {
   const seulOuVeuf = (v: VueLignee): string => {
     const femme = v.toi.sexe === 'femme';
     const perdu = lireArbre(etat!)?.couple.find((p) => p.id !== ID_JOUEUR && p.parti);
-    return perdu ? `${femme ? 'veuve' : 'veuf'} ${/^[aeiouyéèêh]/i.test(perdu.nom) ? 'd’' : 'de '}${perdu.nom}` : femme ? 'pas encore mariée' : 'pas encore marié';
+    return perdu ? `${femme ? 'veuve' : 'veuf'} ${de(perdu.nom)}` : femme ? 'pas encore mariée' : 'pas encore marié';
   };
   function fiche(v: VueLignee, id: string): HTMLElement | null {
     const lignes = chronique(id);
@@ -115,12 +116,12 @@ export function creerMaFamille(o: Outils): Rubrique {
     const mien = v.enfants.some((x) => x.id === id);
     const parents = [v.toi, ...(v.conjoint ? [v.conjoint] : [])].map((x) => (x.id === ID_JOUEUR ? 'toi' : x.nom)).join(' et ');
     const quoi = e ? (e.aChoisir ? 'attend un métier' : enPhrase(e.quoi)) : id === ID_JOUEUR ? (v.conjoint ? `marié${v.toi.sexe === 'femme' ? 'e' : ''} à ${v.conjoint.nom}` : seulOuVeuf(v)) : `${v.conjoint!.metier}, ton conjoint`;
-    const phrase = [majuscule(ans(p.age)), quoi, ...(e && mien ? [e.adopte ? `adopté${e.sexe === 'femme' ? 'e' : ''} par ${parents}` : `enfant de ${parents}`] : [])].join(', ');
+    const phrase = [majuscule(ans(p.age)), quoi, ...(e && mien ? [e.adopte ? `adopté${e.sexe === 'femme' ? 'e' : ''} par ${parents}` : `enfant ${de(parents)}`] : [])].join(', ');
     const nommer = std.plis.choisi(GESTE) === `prenom/${id}` && o.peutAgir;
     return h('div', 'cadre-r fiche-std seule-std', h('h3', '', id === ID_JOUEUR ? (v.toi.nom === 'Toi' ? 'Toi' : `${v.toi.nom} (toi)`) : p.nom), h('p', '', insecables(phrase)),
-      e?.doue && e.age >= 8 ? h('p', 'doux', insecables(`${e.sexe === 'femme' ? 'Douée' : 'Doué'} pour le métier de ${e.doue}`)) : null,
+      e?.doue && e.age >= 8 ? h('p', 'doux', insecables(`${e.sexe === 'femme' ? 'Douée' : 'Doué'} pour le métier ${de(e.doue)}`)) : null,
       e?.savoir !== undefined ? h('div', 'bonheur-std', h('p', '', h('span', 'doux', e.sexe === 'femme' ? 'Ce qu’elle sait déjà' : 'Ce qu’il sait déjà')), std.jauge(e.savoir)) : null,
-      qui.gestes(e && e.age >= 12 && e.age < 18 && o.peutAgir ? std.bouton({ texte: 'Métier', cle: `changer/${id}`, dit: e.apprend ? `Changer le métier de ${e.nom}` : `Choisir le métier de ${e.nom}`, clair: !!e.apprend, faire: () => aller({ genre: 'metier', id }) }) : null,
+      qui.gestes(e && e.age >= 12 && e.age < 18 && o.peutAgir ? std.bouton({ texte: 'Métier', cle: `changer/${id}`, dit: e.apprend ? `Changer le métier ${de(e.nom)}` : `Choisir le métier ${de(e.nom)}`, clair: !!e.apprend, faire: () => aller({ genre: 'metier', id }) }) : null,
         o.peutAgir ? pousser('prenom', id, p.nom) : null, raconte, 'ou' in p && p.ou ? std.voir(`page/${id}`, p.nom, p.ou) : null),
       nommer ? h('div', 'sous-gestes', qui.nommer({ cle: id, dit: id === ID_JOUEUR ? 'Ton prénom' : 'Son prénom', actuel: p.nom, max: LONGUEUR_NOM, hasard: () => prenomPropose(etat!, p.sexe, ++essai), garder: (nom) => { if (agir((x) => renommer(x, id, nom), 'C’est noté.') && std.plis.choisi(GESTE) === `prenom/${id}`) std.plis.choisir(GESTE, `prenom/${id}`); } })) : sousGestes(),
       id === ID_JOUEUR && v.toi.libre && o.peutAgir ? segments('sexe', 'Homme ou femme', (['homme', 'femme'] as const).map((x) => [x, majuscule(x)] as const), v.toi.sexe, (x) => void agir((y) => choisirSexe(y, x))) : null);
@@ -247,8 +248,8 @@ export function creerMaFamille(o: Outils): Rubrique {
     const e = [...v.enfants, ...v.proches].find((x) => x.id === id);
     if (!e) return null;
     const choisir = (m: IdMetier): void => { if (agir((x) => choisirMetierEnfant(x, id, m))) montrer(id); };
-    const l = v.metiers.map((m) => ({ ...m, noms: maitres(v, m.id, id) })).sort((a, b) => Number(!!b.noms.length) - Number(!!a.noms.length));
-    return interieur(`Métier de ${e.nom}`, fermer, h('h2', '', `Que va-t-${il(e)} apprendre ?`),
+    const l = v.metiers.map((m) => ({ ...m, nom: majuscule((e.sexe === 'femme' ? METIERS[m.id].elle : METIERS[m.id].lui) ?? METIERS[m.id].nom), noms: maitres(v, m.id, id) })).sort((a, b) => Number(!!b.noms.length) - Number(!!a.noms.length));
+    return interieur(`Métier ${de(e.nom)}`, fermer, h('h2', '', `Que va-t-${il(e)} apprendre ?`),
       std.cases('metier-enfant', l.map((m) => {
         const doue = !!e.doue && [METIERS[m.id].nom, METIERS[m.id].lui, METIERS[m.id].elle].includes(e.doue);
         const petit = [...(doue ? [e.sexe === 'femme' ? 'Douée' : 'Doué'] : []), ...(m.noms.length > 3 ? [`${m.noms.slice(0, 2).join(', ')} et ${m.noms.length - 2} autres`] : m.noms)].join(', ');

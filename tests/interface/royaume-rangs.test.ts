@@ -592,10 +592,10 @@ describe('la page Chronique', () => {
   it('une rangée par année, la dernière ouverte, plusieurs à la fois ; soixante moments, puis plus loin', () => {
     const p = ouvrir(vieille(), 'Chronique');
     expect(p.contenu().tous().filter((x) => x.className === 'rangee-r').map((x) => x.getAttribute('aria-expanded'))[0]).toBe('true');
-    expect(p.contenu().textContent).toContain('Naissance de Enfant 69');
-    expect(p.contenu().textContent).not.toContain('Naissance de Enfant 9');
+    expect(p.contenu().textContent).toContain('Naissance d’Enfant 69');
+    expect(p.contenu().textContent).not.toContain('Naissance d’Enfant 9');
     p.toucher('Plus loin dans le passé (10)');
-    expect(p.contenu().textContent).toContain('Naissance de Enfant 9');
+    expect(p.contenu().textContent).toContain('Naissance d’Enfant 9');
     expect(p.contenu().textContent).not.toContain('Tu épouses Alix');
     rangee(p, 2).click();
     expect(p.contenu().textContent).toMatch(/Enfant 69.*Rose s’éteint paisiblement.*Tu épouses Alix/);

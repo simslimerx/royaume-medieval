@@ -1,3 +1,4 @@
+import { de } from '../../donnees/elision';
 import { nombre } from '../../economie';
 import { PARCELLE_TYPE, bouches, moissonAvec, moissonType } from './moissons';
 import { lignePre } from './elevage';
@@ -66,7 +67,7 @@ export function fichePlat(etat: EtatJeu): Fiche | null {
     titre: 'Plat du jour',
     infos: plats.map((r) => ({ texte: `${r.nom} : ${r.ingredients.join(', ')}${r.feu ? `, avec ${r.feu}` : ''}`, ...(r.atouts[0] && { etat: r.atouts.join(', '), ton: 'bon' as const }) })),
     lignes: [
-      ...(chef ? [{ id: 'plat-libre', nom: `Au choix de ${chef.nom}`, bouton: 'Laisser', detail: 'Le meilleur plat possible, en variant.', sorte: 'proposee' as const, ...(!c.impose && { choisie: true as const }), ordre: (e: EtatJeu) => imposerPlat(e, null) }] : []),
+      ...(chef ? [{ id: 'plat-libre', nom: `Au choix ${de(chef.nom)}`, bouton: 'Laisser', detail: 'Le meilleur plat possible, en variant.', sorte: 'proposee' as const, ...(!c.impose && { choisie: true as const }), ordre: (e: EtatJeu) => imposerPlat(e, null) }] : []),
       ...plats.map((r): LigneFiche => {
         const commun = { id: `plat-${r.id}`, nom: r.nom, bouton: 'Choisir', detail: r.raison ?? (r.atouts.length ? `${r.atouts.join(', ')}.` : 'Il réchauffe et nourrit.'), ...(c.impose?.recette === r.id && { choisie: true as const }) };
         // Un cuisinier garde la consigne même s'il manque de quoi : il fait autre chose en attendant.

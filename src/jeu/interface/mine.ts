@@ -1,3 +1,4 @@
+import { de } from '../../donnees/elision';
 import { RESSOURCES } from '../../donnees/ressources';
 import { quantiteEnClair } from '../../economie';
 import type { IdRessource } from '../../donnees/ressources';
@@ -36,7 +37,7 @@ export function ficheRoche(etat: EtatJeu, p: PointRoche, qui: string = ID_JOUEUR
   const f = filonsPres(etat, p);
   return {
     titre: 'Montagne',
-    ...(f.length && { infos: f.map((x) => ({ ressource: x.ressource, texte: `Filon de ${RESSOURCES[x.ressource].nom.toLowerCase()}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) })) }),
+    ...(f.length && { infos: f.map((x) => ({ ressource: x.ressource, texte: `Filon ${de(RESSOURCES[x.ressource].nom.toLowerCase())}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) })) }),
     lignes: actions.map((a): LigneFiche => {
       const l = { id: `roche-${a.id}`, nom: a.nom, bouton: 'Choisir', ...(a.id === 'prospecter' && { sous: `Ce qu’il y a dessous, ${Math.round(a.heures)} h` }), detail: a.raison ?? (a.id === 'prospecter' ? 'Il cogne, il écoute, et dit ce qu’il y a dessous.' : 'Peins ensuite les cases, en partant du pied de la montagne.'), court: a.possible ? `${Math.round(a.heures)} h` : 'Pas possible' };
       if (a.id === 'prospecter') return { ...proposer(etat, l, { genre: 'prospecter', point: p } as Parameters<typeof ordonner>[2]), court: l.court };
@@ -59,7 +60,7 @@ function ficheOuverte(etat: EtatJeu, la: NonNullable<ReturnType<typeof creuseeSo
   const suite = { galerie: 'Continuer la mine', carriere: 'Agrandir la carrière', salle: 'Agrandir la demeure' }[la.forme];
   return {
     titre: NOMS[la.forme],
-    infos: [{ texte: `${n} m² ouverts` }, ...f.map((x) => ({ ressource: x.ressource, texte: `Filon de ${RESSOURCES[x.ressource].nom.toLowerCase()}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) }))],
+    infos: [{ texte: `${n} m² ouverts` }, ...f.map((x) => ({ ressource: x.ressource, texte: `Filon ${de(RESSOURCES[x.ressource].nom.toLowerCase())}, ${richesse[x.richesse]}`, ...(x.raison && { etat: x.raison, ton: 'manque' as const }) }))],
     lignes: [
       ...enCours.slice(0, 1).map((q) => proposer(etat, { id: 'batir', nom: 'Y travailler', bouton: 'Creuser', detail: 'Il reprend ce qui est tracé.' }, { genre: 'chantier', chantierId: q.id }, `c:${q.id}`)),
       { id: `roche-${la.forme}`, nom: suite, bouton: 'Peindre', detail: 'Peins la suite, en partant de ce qui est déjà ouvert.', sorte: 'proposee', geste: 'roche' },

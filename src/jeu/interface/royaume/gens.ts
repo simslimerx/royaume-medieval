@@ -1,3 +1,4 @@
+import { de } from '../../../donnees/elision';
 import { nomDePage } from './rubriques';
 import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
@@ -114,7 +115,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const note = !c.attend ? '' : c.raison ?? (c.enRoute ? 'Ton personnage va lui parler, et l’engagera en arrivant.' : c.loin ? `${majuscule(il(c))} est loin : ton personnage ira lui parler.` : '');
     const engage = std.bouton({ texte: 'Engager', cle: `engager/${c.id}`, dit: `Engager ${c.nom} : ${enPhrase(direSalaire(offre, c.femme))}`, inactif: !!c.raison || c.enRoute, faire() { if (o.agir((e) => engager(e, c.id, { salaire: offre, aller: true }), `${c.nom} travaille maintenant pour toi.`)?.ok) offres.delete(c.id); } });
     return h('div', 'candidat-std', std.ligne({ dessin: o.dessinGens('candidat', c), titre: `${c.nom}, ${c.metier.toLowerCase()}`, sous: regle ? 'Son salaire, en pièces par jour :' : c.phrase, boutons: [regle ? engage : voir] }),
-      regle ? h('div', 'offre-std', o.compteur({ cle: `offre/${c.id}`, nom: `Salaire de ${c.nom}`, valeur: offre, min: 0, max: SALAIRE_MAX, regler: (n) => { offres.set(c.id, n); o.peindre(); } }),
+      regle ? h('div', 'offre-std', o.compteur({ cle: `offre/${c.id}`, nom: `Salaire ${de(c.nom)}`, valeur: offre, min: 0, max: SALAIRE_MAX, regler: (n) => { offres.set(c.id, n); o.peindre(); } }),
         etroit(std.bouton({ texte: `Habituel : ${c.habituel}`, cle: `offre/${c.id}/habituel`, dit: `Mettre le salaire habituel : ${c.habituel} pièces`, clair: true, faire: () => { offres.set(c.id, c.habituel); o.peindre(); } })), voir) : null,
       note ? h('p', 'doux', insecables(note)) : null);
   }
@@ -128,7 +129,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   const tropLoin = (x: Ouvrier): HTMLElement | null => (x.aPortee ? null : std.ligne({ titre: 'Trop loin pour t’entendre', sous: `Va d’abord voir ${x.nom}`, mal: true, boutons: [std.bouton({ texte: 'Y aller', cle: `rejoindre/${x.id}`, dit: `Aller voir ${x.nom}`, faire: () => void o.agir((s) => allerA(s, x.ou), `Ton personnage va voir ${x.nom}.`) })] }));
   const pousser = (x: Ouvrier): HTMLElement => {
     const cle = `salaire/${x.id}`;
-    return std.bouton({ texte: 'Salaire', cle, dit: `Le salaire de ${x.nom}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { reglages.clear(); std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
+    return std.bouton({ texte: 'Salaire', cle, dit: `Le salaire ${de(x.nom)}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { reglages.clear(); std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
   };
   const partir = (x: Ouvrier): ReturnType<typeof std.demanderOui> => std.demanderOui({ question: `Renvoyer ${x.nom} ?`, sous: `${majuscule(il(x))} pose ce qu’${il(x)} porte et s’en va${x.du ? `. Tu lui paies ses ${nombre(x.du)} pièces` : ''}`, sansRetour: true, empeche: !x.aPortee,
     bouton: { texte: 'Renvoyer', cle: `renvoyer/${x.id}`, dit: `Renvoyer ${x.nom}`, clair: true, faire: () => void o.agir((s) => renvoyer(s, x.id), `${x.nom} s’en va.`) } });
@@ -137,7 +138,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const cle = std.plis.choisi(GESTE);
     if (cle === `salaire/${x.id}`) {
       const n = reglages.get(x.id) ?? x.salaire;
-      return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire de ${x.nom}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),
+      return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire ${de(x.nom)}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),
         h('p', '', h('b', '', direSalaire(n, x.femme)), h('span', 'doux', `Tu as ${nombre(vue!.pieces)} pièce${vue!.pieces > 1 ? 's' : ''}`)),
         std.bouton({ texte: 'Fixer', cle: 'fixer', dit: `Fixer ce salaire : ${enPhrase(direSalaire(n, x.femme))}`, inactif: n === x.salaire || !x.aPortee, faire() { if (o.agir((s) => reglerSalaire(s, x.id, n), `${x.nom} : ${enPhrase(direSalaire(n, x.femme))}.`)?.ok) refermer(cle); } })), tropLoin(x));
     }
@@ -157,7 +158,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       soin, x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
       qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`]]),
       qui.gestes(...(o.peutAgir ? [
-        std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux de ${x.nom}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
+        std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux ${de(x.nom)}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
         x.prete ? std.bouton({ texte: 'Rappeler', cle: `rappeler/${x.id}`, dit: `Rappeler ${x.nom} de chez les ${x.prete.chez}`, clair: true, faire: () => void o.agir(rappelerBras) }) : null,
         x.attend ? std.bouton({ texte: 'Dire', cle: `prevenir/${x.id}`, dit: `Aller dire ses ordres à ${x.nom}`, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`) }) : null,
         ...(x.proche ? [] : [paie?.bouton ?? pousser(x), renvoi!.bouton]),
@@ -250,7 +251,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         petit(`monter/${i}`, 'monter', `Monter : ${nom}`, () => bouger(i, -1), !i), petit(`descendre/${i}`, 'descendre', `Descendre : ${nom}`, () => bouger(i, 1), i === e.liste.length - 1), petit(`oter/${i}`, 'oter', `Enlever : ${nom}`, () => aller({ ...e, liste: e.liste.filter((_, j) => j !== i) })),
         c.zone ? h('div', 'partout-std', h('span', 'doux', direOu(c.zone, '')), std.bouton({ texte: 'Partout', cle: `partout/${i}`, dit: `${nom} : partout`, clair: true, faire: () => aller({ ...e, liste: placer(i) }) })) : null);
     });
-    return dedans(`Travaux de ${x.nom}`, std.colonnes([
+    return dedans(`Travaux ${de(x.nom)}`, std.colonnes([
       h('section', '', h('h2', '', 'Dans l’ordre, chaque jour'), ordres.length ? h('ol', 'cadre-r liste-r', ...ordres) : h('div', 'cadre-r', std.ligne({ titre: 'Rien de prévu', sous: x.femme ? 'Elle prend ce qu’il y a à faire' : 'Il prend ce qu’il y a à faire' }))),
       h('section', '', h('h2', '', 'Ajouter'), choix(BOUQUETS.filter((b) => !e.liste.some((c) => direTravaux(c.travaux) === direTravaux(b.travaux))).map((b) => bout(`plus/${b.id}`, 'puce-r', b.nom, () => ajouter(b.travaux))),
         () => TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))), false)),

@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../../contrat';
 import { bouton, h } from '../dom';
-import { type EffetImpots, type VueImpots, essayerImpots, faireGrace, lireImpots, reglerImpots } from '../lectures';
+import { type EffetImpots, type VueImpots, essayerImpots, faireGrace, jugementDe, lireImpots, reglerImpots } from '../lectures';
 import { insecables } from '../mode';
 import type { Outils, Rubrique } from './outils';
 import { dessinAlerte } from './standard';
@@ -8,9 +8,8 @@ import { dessinAlerte } from './standard';
 /** La page « Impôts » : un cadre et un curseur par impôt, de 0 à 100 %. Tant que l'on glisse, tout se recalcule ; rien ne change avant « Appliquer ». Les règles : `simulation/village.ts`. */
 type Id = VueImpots['impots'][number]['id'];
 const s = (n: number): string => (n > 1 ? 's' : '');
-/** Vert jusqu'à 25, doré jusqu'à 40, rouge ensuite. */
-const ton = (t: number): string => (t <= 25 ? 'bien' : t <= 40 ? 'gene' : 'mal');
-const motDe = (t: number): string => (t <= 0 ? 'aucun' : `${t}\u00a0%, ${t <= 25 ? 'supportable' : t <= 40 ? 'lourd' : 'insoutenable'}`);
+const ton = (t: number): string => (JUGEMENTS[jugementDe(t)][1]);
+const motDe = (t: number): string => (t <= 0 ? 'aucun' : `${t}\u00a0%, ${jugementDe(t)}`);
 const JUGEMENTS: Readonly<Record<EffetImpots['jugement'], readonly [mot: string, ton: string]>> = { libre: ['Très bien', 'bien'], supportable: ['Bien', 'bien'], lourd: ['Difficilement', 'gene'], insoutenable: ['Mal', 'mal'] };
 /** Points d'estime d'une saison, en une phrase courte. */
 const parSaison = (jour: number): string => { const n = Math.round(jour * 12); return n === 0 ? 'stable' : `${n > 0 ? '+' : '−'}${Math.abs(n)} par saison`; };
