@@ -166,3 +166,23 @@
 .avoir-r > .part-r > .icone { width: 24px; height: 24px; }
 .avoir-r > .part-r[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre), inset 0 -5px var(--part); }
 .avoir-r .detail-std .ligne-r { min-height: 36px; padding: 3px 0; }
+
+/* ── Niveaux ───────────────────────────────────────────── */
+.niveaux-std > .cadre-r { margin-top: 8px; }
+.escalier-std { --rang: #7d5a33; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.escalier-std.rang-2 { --rang: #4b7a2f; }
+.escalier-std.rang-3 { --rang: #a05520; }
+.escalier-std.rang-4 { --rang: #35608f; }
+.escalier-std.rang-5 { --rang: #6b3f78; }
+.escalier-std.rang-6 { --rang: #8f3423; }
+.escalier-std > div { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: 7px 0 0 7px; background: color-mix(in srgb, var(--rang) 26%, var(--carte)); font-size: 13.5px; }
+.escalier-std > div > span { min-width: 17px; color: var(--encre-douce); font-weight: 700; }
+.escalier-std > div > b { flex: 1; min-width: 0; line-height: 1.15; }
+.escalier-std em { font-style: normal; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.escalier-std > .apres-marche { border: 1.5px dashed var(--trait); border-right: 0; background: none; }
+.apres-marche > b { font-weight: 500; }
+.escalier-std > .toi-marche { flex-wrap: wrap; padding-block: 8px 5px; background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .escalier-std > .toi-marche { color: #1c1410; }
+.escalier-std > .toi-marche > span { color: inherit; }
+.toi-marche > p { display: flex; flex-basis: 100%; align-items: center; gap: 8px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 33%, transparent); font-size: 13px; font-weight: 600; }
+.toi-marche .portrait { width: 28px; height: 28px; border-radius: 7px; }

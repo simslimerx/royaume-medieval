@@ -10,7 +10,7 @@ import { rangerMetiers } from '../../src/jeu/interface/royaume/metiers';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import { detailDe } from '../../src/jeu/interface/royaume/avoir';
-import { echelleVisible } from '../../src/jeu/interface/royaume/niveaux';
+import { echelleVisible, largeurDeMarche } from '../../src/jeu/interface/royaume/niveaux';
 import { direProchain, marchesDe, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
 import { type EcranRoyaume, ONGLETS_ROYAUME, cheminDe, rubriquesRoyaume } from '../../src/jeu/interface/royaume/rubriques';
 import { MINERAUX_NEUFS, bref, lireRoyaume, parRubrique } from '../../src/jeu/interface/royaume/donnees';
@@ -469,5 +469,29 @@ describe('la marque de la triche', () => {
     expect(texte(riche)).not.toMatch(/Triche/);
     const e = ok(S.donnerRessource(ok(S.reglerTriche(riche, { allumee: true })), 'pieces', 1));
     expect(texte(e)).toMatch(/p : Triche utilisée 1 fois/);
+  });
+});
+
+describe('la page Niveaux', () => {
+  const marches = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.contenu().tous().filter((x) => x.getAttribute('role') === 'listitem');
+  it('toi sur ta marche, avec ton avoir ; les suivantes en pointillé, de plus en plus longues en montant', () => {
+    const p = ouvrir(valant(riche, 9200), 'Échelle');
+    const l = marches(p);
+    expect(l.map((x) => x.tous().find((y) => y.balise === 'b')!.textContent)).toEqual(['Paysan', 'Métayer', 'Manouvrier', 'Journalier', 'Glaneur', 'Vagabond', 'Quêteux']);
+    expect(l.map((x) => x.className)).toEqual(['apres-marche', 'apres-marche', 'apres-marche', 'toi-marche', '', '', '']);
+    expect(l.filter((x) => /Toi, /.test(x.textContent))).toHaveLength(1);
+    expect(l[3]!.textContent).toContain(`Toi, ${bref(S.lireRichesse(p.etat())!.avoir)} pièces`);
+    expect(p.contenu().textContent.replace(/\s/g, ' ')).toMatch(/Journalier, niveau 4.*Ensuite, Manouvrier : 9 900 pièces.*La suite se découvre en montant\./);
+    for (const [n, haut] of [[1, 4], [30, 30]] as const) {
+      const w = Array.from({ length: haut }, (_, i) => largeurDeMarche(i + 1, haut));
+      expect(w.every((x, i) => x > (w[i - 1] ?? 58) && x <= 100), String(n)).toBe(true);
+      expect(w.at(-1)).toBe(100);
+    }
+  });
+  it('tout en haut : trente marches, et plus rien à découvrir', () => {
+    const p = ouvrir(sim(riche, { richesse: { ...riche.simulation!.richesse!, rang: 6, niveau: 30 } }), 'Échelle');
+    expect(marches(p)).toHaveLength(30);
+    expect(p.contenu().textContent).toContain('Tu es tout en haut');
+    expect(p.contenu().textContent).not.toContain('La suite se découvre');
   });
 });
