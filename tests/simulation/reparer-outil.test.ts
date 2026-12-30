@@ -95,4 +95,18 @@ describe('« Réparer » : jamais d’outil créé ni perdu', () => {
     expect(personne(deux, S.ID_JOUEUR).ordres.filter((o) => o.cle === 'n:o-0')).toHaveLength(1);
     expect(liste(suivre(deux, (x) => !demande(x)))[0]!.reparations).toBe(1);
   }, 60_000);
+
+  it('une partie d’avant, où il était coupé en deux : il se recolle à l’ouverture, l’ordre reste, et il se répare entier', () => {
+    const { e: e0, arbre } = pays([{ outil: 'hache', usure: DUREE * 0.85 }]);
+    const s = e0.simulation!;
+    const coupe = avecSim(ok(S.reparerOutil(e0, 'o-0')).etat, { stocks: s.stocks.map((x) => (x.id === 'tas-900' ? { ...x, contenu: { outils: 0.51 } } : x)), personnes: ok(S.reparerOutil(e0, 'o-0')).etat.simulation!.personnes.map((p) => (p.id === COLIN ? { ...p, porte: { ...p.porte, outils: 0.49 } } : p)) });
+    const recolle = ok(S.recollerOutils(coupe)).etat;
+    expect([demande(recolle), compter(recolle), recolle.simulation!.stocks.filter((x) => x.contenu.outils).map((x) => x.contenu.outils)]).toEqual([true, 1, [1]]);
+    let e = suivre(recolle, (x) => !demande(x));
+    expect(liste(e)).toMatchObject([{ id: 'o-0', reparations: 1 }]);
+    // Puis il casse, entier, et il n'en reste rien.
+    e = avecSim(e, { outils: { ...e.simulation!.outils!, liste: liste(e).map((o) => ({ ...o, reparations: 99, usure: DUREE - 1e-4 })) } });
+    e = suivre(ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'abattre', sauvageId: arbre })).etat, (x) => (x.simulation!.bilan.use.outils ?? 0) > 0);
+    expect([liste(e).length, compter(e), e.simulation!.bilan.use.outils]).toEqual([0, 0, 1]);
+  }, 60_000);
 });

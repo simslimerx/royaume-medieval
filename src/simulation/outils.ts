@@ -3,7 +3,7 @@ import { MEUBLES } from '../donnees/meubles';
 import type { Quantites } from '../donnees/recettes';
 import { type Cout, coutRecette, quantiteEnClair } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
-import { poseMonde } from '../modele';
+import { carteDe, poseMonde } from '../modele';
 import type { Alerte } from './alertes';
 import { estFait } from './bati';
 import type { GenreTravail, Personne, Stock } from './contrat';
@@ -14,11 +14,11 @@ import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
 import { combustiblePour } from './fours';
 import { lire } from './lecture';
-import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, memoire, noter, nouvelId, quantite, rangDe, remplacer, version } from './monde';
+import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, fermer, memoire, noter, nouvelId, ouvrir, quantite, rangDe, remplacer, version } from './monde';
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { type Travail, estInaccessible, nombreOutils, pres, raisonBlocage, sourceDe, travailDe } from './travaux';
+import { type Travail, estInaccessible, nombreOutils, oterUnOutil, pres, raisonBlocage, sourceDe, travailDe } from './travaux';
 
 /**
  * De vrais outils : hache, pelle, faux, pioche, marteau. ÉTEINT par défaut : sans `simulation.outils`, rien ici ne tourne et l'on garde la
@@ -92,12 +92,21 @@ function ranger(m: Monde, n: number): void {
 }
 function casser(m: Monde, o: OutilReel): void {
   ecrire(m, { liste: etat(m).liste.filter((x) => x.id !== o.id), casse: { outil: o.outil, qualite: o.qualite, pas: m.sim.pas } });
-  const s = m.sim.stocks.find((x) => quantite(x.contenu, 'outils') >= 1 - 1e-6);
-  const p = m.sim.personnes.find((x) => quantite(x.porte, 'outils') >= 1 - 1e-6);
-  if (s) prendre(m, s, 'outils', 1);
-  else if (p) remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, 'outils', -1) });
-  else return;
-  noter(m, 'use', 'outils', 1);
+  oterUnOutil(m);
+}
+/** À l'ouverture d'une partie : un outil que l'ancien rangement avait coupé en morceaux se recolle, par terre près du plus gros. Rien ne se crée ni ne se perd ; l'état lui-même si tout est entier. */
+export function recollerOutils(etat0: EtatJeu): ResultatTache {
+  const s0 = etat0.simulation;
+  const morceau = (q: number): number => { const n = q - Math.floor(q + 1e-6); return n > 1e-6 ? n : 0; };
+  if (!s0 || !carteDe(etat0) || ![...s0.stocks.map((s) => s.contenu), ...s0.personnes.map((p) => p.porte)].some((c) => morceau(quantite(c, 'outils')))) return { ok: true, etat: etat0 };
+  const m = ouvrir(etat0);
+  const la = [...m.sim.stocks.map((s) => ({ x: s.x, y: s.y, etage: s.etage, n: morceau(quantite(s.contenu, 'outils')) })), ...m.sim.personnes.map((p) => ({ x: p.x, y: p.y, etage: p.etage, n: morceau(quantite(p.porte, 'outils')) }))].filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  for (const s of [...m.sim.stocks]) { const n = morceau(quantite(s.contenu, 'outils')); if (n) prendre(m, s, 'outils', n); }
+  for (const p of [...m.sim.personnes]) { const n = morceau(quantite(p.porte, 'outils')); if (n) remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, 'outils', -n) }); }
+  const tout = la.reduce((n, x) => n + x.n, 0);
+  const entiers = Math.abs(tout - Math.round(tout)) < 1e-5 ? Math.round(tout) : tout;
+  poserASol(m, 'outils', entiers, la[0]!.x, la[0]!.y, la[0]!.etage);
+  return { ok: true, etat: fermer(m) };
 }
 
 /**

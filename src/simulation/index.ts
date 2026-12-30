@@ -99,7 +99,7 @@ export { TERRASSEMENT } from './donnees/terrassement';
 export { TRAVAUX_TERRE } from './donnees/embauche';
 export { creuseSous, deblais, devisTerrassement, eauLaPlusProche, eauxCreusees, estEau, peuplement, roulable, terrassements, terreEn } from './lectures';
 // De vrais outils (`outils.ts`), éteints par défaut.
-export { type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, type VueTaille, activerOutils, annulerCommandeOutil, commanderOutil, reparerOutil, taillerOutilDeBois } from './outils';
+export { type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, type VueTaille, activerOutils, annulerCommandeOutil, commanderOutil, recollerOutils, reparerOutil, taillerOutilDeBois } from './outils';
 export { type OffreLecon, prendreLecon } from './lecons';
 export { LECON } from './donnees/lecons';
 export { FACONS as FACONS_OUTILS, IDS_OUTILS, type IdOutil, type IdQualite, NOM_QUALITE, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, QUALITES as QUALITES_OUTILS } from './donnees/outils';
