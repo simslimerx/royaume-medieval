@@ -41,9 +41,9 @@ describe('nouveaux contenus dans les tiroirs', () => {
     expect(AVANT.filter((x) => !la.includes(x))).toEqual([]);
     const posables = entrees.filter((x) => (x.source === 'exterieur' || x.source === 'mobilier') && !estRoute(x.id)).map((e) => e.id);
     expect([...la].sort()).toEqual([...posables].sort());
-    // Rien ne tombe dans « Autres », et chaque carte a un nom court à elle.
+    // Rien ne tombe dans « Autres », sauf ce qui attend sa place dans le nouveau Construire (chapitre 6) ; et chaque carte a un nom court à elle.
     const cartes = RUBRIQUES_JARDIN.flatMap((r) => sortesDe(r));
-    expect(cartes.some((s) => s.nom === 'Autres')).toBe(false);
+    expect(cartes.filter((s) => s.nom === 'Autres').flatMap((s) => s.types)).toEqual(['four_verrier']);
     expect(new Set(cartes.map((s) => s.nom)).size).toBe(cartes.length);
     // Du plus simple au plus riche.
     for (const s of cartes) { const n = versionsDe(s).map((e) => e.niveau ?? 0); expect(n, s.id).toEqual([...n].sort((a, b) => a - b)); }

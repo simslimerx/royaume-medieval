@@ -252,6 +252,23 @@ const poterie: Dessin = (t) => {
   forme(t, rond(0, -0.365, 0.115, 0.034), assombrir(c, 0.7), { ep: t.fin });
 };
 
+const bouteilles: Dessin = (t) => {
+  // Une bouteille verte bouchée, un flacon rond et bleuté devant.
+  const v = '#5c9a72';
+  forme(t, points(-0.2, -0.45, -0.08, -0.45, -0.08, -0.35, -0.2, -0.35), PALETTE.boisClair, { graine: 2 });
+  forme(t, souple(-0.215, -0.36, -0.065, -0.36, -0.07, -0.2, 0.03, -0.06, 0.05, 0.12, 0.04, 0.4, -0.14, 0.43, -0.32, 0.4, -0.33, 0.12, -0.31, -0.06, -0.21, -0.2), alpha(v, 0.94), { rond: 0.55, graine: 3, encre: '#173f33' }, () => {
+    remplir(t.ctx, points(-0.4, 0.13, 0.2, 0.13, 0.2, 0.5, -0.4, 0.5), alpha(assombrir(v, 0.45), 0.5));
+    trait(t, ligne(-0.25, 0.33, -0.265, 0.1, -0.24, -0.03), alpha('#f2fff4', 0.9), 0.036);
+    trait(t, points(-0.215, -0.32, -0.07, -0.32), assombrir(v, 0.4), 0.03);
+  });
+  const b = '#8fd0dc';
+  forme(t, points(0.17, -0.07, 0.27, -0.07, 0.27, 0.03, 0.17, 0.03), PALETTE.boisClair, { graine: 5 });
+  forme(t, souple(0.155, 0.0, 0.285, 0.0, 0.285, 0.09, 0.4, 0.19, 0.4, 0.34, 0.3, 0.43, 0.14, 0.43, 0.04, 0.34, 0.04, 0.19, 0.155, 0.09), alpha(b, 0.94), { rond: 0.6, graine: 4, encre: '#1f4a5c' }, () => {
+    remplir(t.ctx, points(0, 0.27, 0.45, 0.27, 0.45, 0.5, 0, 0.5), alpha('#b8506a', 0.75));
+    trait(t, ligne(0.105, 0.31, 0.105, 0.23, 0.15, 0.17), alpha('#ffffff', 0.95), 0.032);
+  });
+};
+
 const bougies: Dessin = (t) => {
   const bougie = (x: number, haut: number, w: number, g: number): void => {
     const c = '#f3e3b4';
@@ -349,5 +366,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
+  outils, tissu, vetements, cuir, tapis, meubles, poterie, bouteilles, bougies, livres, bijoux, suif, cire,
 };

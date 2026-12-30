@@ -76,7 +76,7 @@ export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   tailleur_pierre: 'taille la pierre pour les cheminées, les fontaines et les statues',
   forgeron: 'forge les clous, les outils et les armes de chasse',
   tapissier: 'fait fauteuils, canapés et tapisseries',
-  verrier: 'fait les vitraux et les fenêtres à losanges',
+  verrier: 'fond le verre, souffle les bouteilles, et fait les vitraux',
   fondeur: 'fond le métal, et fait lustres et candélabres',
   copiste: 'peint les portraits',
   ebeniste: 'fait les beaux meubles : commodes, secrétaires, tables sculptées',

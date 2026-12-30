@@ -38,7 +38,7 @@ export const SAC_DOUBLE = 59;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {
-  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3,
+  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, bouteilles: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3,
 };
 
 /** Ressources qui se gâtent à terre, en plus de la nourriture. */
@@ -56,7 +56,7 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
   minerai_fer: 'le minerai de fer', minerai_cuivre: 'le minerai de cuivre', minerai_etain: 'le minerai d’étain', minerai_plomb: 'le minerai de plomb', minerai_argent: 'le minerai d’argent', minerai_or: 'le minerai d’or',
   lapis_brut: 'le lapis-lazuli brut', emeraude_brute: 'les émeraudes brutes', diamant_brut: 'les diamants bruts', charbon_bois: 'le charbon de bois',
   viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', cuir: 'le cuir',
-  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures',
+  tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', bouteilles: 'les bouteilles', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures',
 };
 
 /** Les réserves du catalogue, avec leur article. */

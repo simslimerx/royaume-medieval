@@ -10,7 +10,8 @@ import type { IdRessource } from '../../donnees/ressources';
  */
 
 export type IdAtelier = 'meule_charbon' | 'meule_briques' | 'bas_fourneau' | 'four_fondeur' | 'cuve_tanneur' | 'rouet' | 'egouttoir' | 'moule_chandelles'
-  | 'meule_bras' | 'moulin_eau' | 'moulin_vent' | 'four_banal' | 'cuve_biere' | 'metier_tisser' | 'four_potier' | 'enclume' | 'metier_tapisserie' | 'banc_polisseur';
+  | 'meule_bras' | 'moulin_eau' | 'moulin_vent' | 'four_banal' | 'cuve_biere' | 'metier_tisser' | 'four_potier' | 'enclume' | 'metier_tapisserie' | 'banc_polisseur'
+  | 'four_verrier';
 /** Les mots d'un atelier sans feu : ce que l'on y fait, et ce que l'on en sort. Absents : ceux d'un four. */
 export interface MotsAtelier {
   /** Un tour d'ouvrage : « une cuvée ». */
@@ -77,6 +78,8 @@ export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   // Des choses que l'on avait déjà, et qui servent maintenant : rien n'y commence sans un ordre, pour ne pas prendre le fer ni le fil de qui les gardait.
   enclume: { nom: 'Enclume', ton: 'ton enclume', feminin: false, loinDesToits: 0, feu: 4, raisonDuFeu: 'pour chauffer le fer', mots: { tour: 'une tournée', commencer: 'il reste à forger les clous', sortir: 'il reste à ramasser les clous', lance: 'il y porte le fer et le charbon, puis il forge' } },
   metier_tapisserie: { nom: 'Métier à tapisser', ton: 'ton métier à tapisser', feminin: false, loinDesToits: 0, dedans: true, mots: { tour: 'une tapisserie', commencer: 'il reste à tisser le dessin', sortir: 'il reste à la décrocher', lance: 'il y porte le fil et la teinture, puis il tisse le dessin' } },
+  // Chapitre 6.
+  four_verrier: { nom: 'Four de verrier', ton: 'ton four de verrier', feminin: false, loinDesToits: 4, seul: true, mots: { tour: 'une fournée', attente: 'Au feu', commencer: 'il reste à enfourner le sable et à souffler', sortir: 'il reste à sortir ce qui a refroidi', passer: 'nourrir le feu', lance: 'il y porte le sable et le charbon, puis il fond le verre' } },
   banc_polisseur: { nom: 'Banc de polisseur', ton: 'ton banc de polisseur', feminin: false, loinDesToits: 0, seul: true, mots: { tour: 'un tour', commencer: 'il reste à polir', sortir: 'il reste à ramasser les dalles', lance: 'il y porte le marbre, puis il le polit' } },
 };
 /** Ce que l'on n'entame jamais de soi-même, sans un ordre du joueur : de quoi faire encore un lit, un banc ou un canapé (8 toisons au plus), et un feu. */
@@ -175,6 +178,9 @@ export const RECETTES_FOUR = {
   // Lot « un rôle pour chaque meuble » : les quantités des recettes qui fixent les prix, là aussi.
   clous: { atelier: 'enclume', nom: 'Clous', materiaux: { fer: 2 }, chaleur: 4, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'clous', quantite: 12 }, metiers: ['forgeron'], casse: 0.25 },
   marbre_poli: { atelier: 'banc_polisseur', nom: 'Marbre poli', materiaux: { marbre: 2 }, chaleur: 0, ouvrage: 20, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'marbre_poli', quantite: 4 }, metiers: ['marbrier', 'tailleur_pierre'], casse: 0.25 },
+  // Chapitre 6 : les quantités des recettes qui fixent les prix, où un charbon de la mine compte pour deux. Le verre à vitres d'abord ; ce qu'il faut pour une fournée de verre ne part pas en bouteilles.
+  verre: { atelier: 'four_verrier', nom: 'Verre à vitres', materiaux: { sable: 9 }, chaleur: 12, ouvrage: 12, cuisson: 24, visites: 2, visite: 1, sortir: 1, produit: { ressource: 'verre', quantite: 6 }, metiers: ['verrier'], casse: 0.25 },
+  bouteilles: { atelier: 'four_verrier', nom: 'Bouteilles et flacons', materiaux: { sable: 6 }, chaleur: 8, ouvrage: 7, cuisson: 24, visites: 2, visite: 1, sortir: 1, produit: { ressource: 'bouteilles', quantite: 16 }, metiers: ['verrier'], casse: 0.25, garde: { sable: 9 } },
   tapisserie: { atelier: 'metier_tapisserie', nom: 'Tapisserie', materiaux: { fil: 10, teinture: 2 }, chaleur: 0, ouvrage: 60, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'meubles', quantite: 1 }, metiers: ['tapissier'], casse: 0, meuble: 'tapisserie' },
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
@@ -220,6 +226,7 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   minerai_plomb: 'un mineur en trouve plus bas sous la montagne', minerai_argent: 'il faut creuser profond sous la montagne', minerai_or: 'il faut creuser très profond sous la montagne',
   bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'tanne des peaux dans une cuve, ou attends le marchand : il en apporte une fois par saison',
   ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
+  verre: 'fonds du sable dans un four de verrier, ou attends le marchand', bouteilles: 'souffle-en au four de verrier, avec du sable et du charbon',
   fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };

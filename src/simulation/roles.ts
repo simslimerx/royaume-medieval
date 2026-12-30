@@ -1,12 +1,13 @@
 import { MEUBLES } from '../donnees/meubles';
+import { OUVERTURES_PAR_DEFAUT, RECETTES_OUVERTURES } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
 import type { Vec } from '../rendu/contrat';
-import { estFait, meubleDe } from './bati';
+import { aSesOuvertures, estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE, VITRES } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
@@ -216,6 +217,32 @@ export function saisissable(m: Pick<Monde, 'etat'>, s: Stock, r: IdRessource, no
 export const estimeDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BEAUTE.max, posesDe(m.etat).beaux * BEAUTE.parSorte) : 0);
 /** Combien de fois plus de visiteurs elle attire. */
 export const attraitDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => 1 + (BEAUTE.visiteurs * estimeDesMeubles(m)) / BEAUTE.max;
+
+// ───────────── Les vitres ─────────────
+
+/** Ce modèle de fenêtre a-t-il du verre ? D'après sa recette. */
+export const estVitree = (style: string | undefined): boolean => (RECETTES_OUVERTURES[style ?? OUVERTURES_PAR_DEFAUT.fenetre]?.materiaux.verre ?? 0) > 0;
+let vitrees: { maisons: unknown; batis: unknown; r: ReadonlyMap<string, number> } | null = null;
+/** Part des fenêtres vitrées de chaque maison qui en a, une fois posées. Gardé tant que rien ne se bâtit. */
+export function vitresDe(etat: EtatJeu): ReadonlyMap<string, number> {
+  const batis = etat.simulation?.batis;
+  if (vitrees && vitrees.maisons === etat.maisons && vitrees.batis === batis) return vitrees.r;
+  const r = new Map(etat.maisons.flatMap((h): [string, number][] => {
+    const l = h.ouvertures.filter((o) => o.type === 'fenetre');
+    const n = l.filter((o) => estVitree(o.style)).length;
+    return n && aSesOuvertures(etat, h, 'fenetre') ? [[h.id, n / l.length]] : [];
+  }));
+  vitrees = { maisons: etat.maisons, batis, r };
+  return r;
+}
+const vitree = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => (m.sim.roles && maisonId !== undefined ? vitresDe(m.etat).get(maisonId) ?? 0 : 0);
+/** Ce que laissent passer les murs de cette maison sans feu, et ce que rend son feu, par rapport à la même sans une vitre. */
+export const froidSousVitres = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => 1 - VITRES.sansFeu * vitree(m, maisonId);
+export const feuSousVitres = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => 1 + VITRES.feu * vitree(m, maisonId);
+/** Entrain gagné à s'éveiller dans la clarté. */
+export const clarteDuMatin = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => VITRES.clarte * vitree(m, maisonId);
+/** Estime gagnée par jour : le village voit briller les maisons toutes vitrées. */
+export const estimeDesVitres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(VITRES.max, [...vitresDe(m.etat).values()].filter((x) => x >= 1).length * VITRES.parMaison) : 0);
 
 // ───────────── Le dehors ─────────────
 

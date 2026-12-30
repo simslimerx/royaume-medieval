@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import type { IdRessource } from '../../src/donnees/ressources';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { type P, auJour, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
+import * as M from '../../src/modele';
+import { type Alea, creerAlea } from '../../src/rendu/alea';
+import * as S from '../../src/simulation';
+import { comparer, ecarts, tenter } from './comptes';
+import { brancher, ok } from './joueur';
+
+/**
+ * ESSAI PERMANENT, suite de `conservation.test.ts` : les productions du chapitre 6. Dans des parties au hasard, à graine fixe, le compte de chaque ressource est chaque jour
+ * celui de la veille, à ce que les règles produisent et consomment près. Un scénario par production : on lance, on renonce, on porte, on démonte en route.
+ */
+brancher();
+const D = domaine();
+const p = (x: number, y: number): P => ({ x: D.o.x + x, y: D.o.y + y });
+const bilan = (e: EtatJeu, quoi: 'recolte' | 'fabrique' | 'utilise' | 'brule' | 'mange', r: IdRessource): number => e.simulation!.bilan[quoi][r] ?? 0;
+function jouer(e: EtatJeu, a: Alea, nom: string, graine: number, jours: number, geste: (e: EtatJeu, a: Alea, jour: number) => EtatJeu): EtatJeu {
+  let compte = ecarts(e);
+  for (let jour = 1; jour <= jours; jour++) {
+    for (let k = 0; k < 4; k++) e = S.avancer(geste(e, a, jour), a.entre(2, 9));
+    compte = comparer(compte, e, `${nom}, graine ${graine}, jour ${jour}`);
+  }
+  return e;
+}
+/** Le domaine vidé, avec ces ateliers dehors et ces gens, logés pour de bon. */
+function lieu(jour: number, dehors: readonly string[], gens: readonly Parameters<typeof engagerA>[1][]): EtatJeu {
+  let e = sansSouci(vider(auJour(D.e, jour, 7)));
+  dehors.forEach((type, i) => { e = ok(M.poserExterieur(e, { type, point: p(30 + i * 8, 20) })).etat; });
+  e = donner(batiTout(e), 'outils', 6, p(10, 13));
+  gens.forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+  return avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
+}
+/** Ce que fait un joueur qui change d'avis devant ses ateliers : lancer, enchaîner, s'en occuper, renoncer, arrêter, porter ailleurs, démonter. */
+function gestes(e: EtatJeu, a: Alea, recettes: readonly string[]): EtatJeu {
+  const fours = S.lireFours(e)!.fours;
+  if (!fours.length) return e;
+  const f = a.choix(fours);
+  switch (a.entier(0, 7)) {
+    case 0: case 1: return tenter(e, S.lancerFournee(e, { objetId: f.objetId, recette: a.choix(recettes), encore: a.entier(0, 2) }));
+    case 2: return f.fournee ? tenter(e, S.menerFournee(e, f.fournee.id)) : e;
+    case 3: return f.fournee && a.chance(0.6) ? tenter(e, S.annulerFournee(e, f.fournee.id)) : e;
+    case 4: return tenter(e, S.reglerAtelier(e, f.objetId, a.chance(0.7)));
+    case 5: return fours.length > 1 && a.chance(0.3) ? tenter(e, M.supprimerExterieur(e, f.objetId)) : e;
+    default: {
+      const tas = e.simulation!.stocks.filter((s) => s.genre !== 'foyer' && Object.keys(s.contenu).length);
+      if (!tas.length) return e;
+      const s = a.choix(tas);
+      return tenter(e, S.ordonner(e, a.choix(e.simulation!.personnes).id, { genre: 'porter', ressource: a.choix(Object.keys(s.contenu)) as IdRessource, de: s.id }, { file: a.chance(0.5) }));
+    }
+  }
+}
+
+describe('rien ne se crée ni ne disparaît : les productions du chapitre 6', () => {
+  it.each([1, 2, 3, 4])('le verre et les bouteilles : sable, charbon des deux sortes, fournées lancées, laissées, abandonnées (graine %i)', (graine) => {
+    const a = creerAlea(1100 + graine);
+    let e = lieu(a.entier(20, 200), ['four_verrier', 'four_verrier', 'aire_depot'], ['verrier', 'transporteur']);
+    e = epandre(e, 'sable', a.entier(40, 80), p(16, 16), 20);
+    e = epandre(epandre(e, 'charbon', a.entier(10, 30), p(16, 25), 10), 'charbon_bois', a.entier(10, 40), p(16, 29), 10);
+    for (const r of ['verre', 'bouteilles'] as const) if (a.chance(0.6)) e = tenter(e, S.reglerEntrepot(e, `objet/${e.exterieurs.at(-1)!.id}`, r, a.entier(4, 24)));
+    e = jouer(e, a, 'verre', graine, 14, (x, h) => gestes(x, h, ['verre', 'bouteilles']));
+    expect(bilan(e, 'fabrique', 'verre') + bilan(e, 'fabrique', 'bouteilles')).toBeGreaterThan(0);
+    expect(bilan(e, 'utilise', 'sable')).toBeGreaterThan(0);
+    expect(bilan(e, 'brule', 'charbon') + bilan(e, 'brule', 'charbon_bois')).toBeGreaterThan(0);
+  });
+});

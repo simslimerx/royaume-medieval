@@ -165,7 +165,7 @@ export const triVoulu = (m: Monde, p: IdPierre): boolean => planPour(m, p).trier
 export const fumageVoulu = (m: Monde): boolean => planPour(m, 'poisson_fume').fumer;
 
 /** « Le blé qui reste est gardé. » : le joueur a réglé qu'on en garde. */
-const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures']);
+const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures', 'bouteilles']);
 const resteGarde = (x: IdRessource): string => {
   const a = AVEC_ARTICLE[x];
   const [e, n] = [a.startsWith('la ') || FEMININES.has(x) ? 'e' : '', a.startsWith('les ')];
