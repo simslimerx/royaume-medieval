@@ -1457,7 +1457,7 @@ Object.assign(window.VARIANTES['Royaume · Chasse'], { R(jeu, o) {
   const c = jeu.querySelector('.contenu'); window.VARIANTES['Royaume · Chasse'].C(jeu, o); const cases = [...c.querySelectorAll('.gibier-m')], de = (n) => cases.find((b) => propre(b.querySelector('b')) === n); if (!cases.length) return;
   for (const b of cases) if (/aucun en vue/.test(propre(b.querySelector('em')))) { delete b.dataset.va; b.dataset.rester = `Aucun ${propre(b.querySelector('b')).toLowerCase().replace(/s$/, '')} en vue pour le moment.`; }
   const k = de('Canards'), f = cases.find((b) => b.classList.contains('pas-pret')); if (k && k.dataset.rare !== undefined) { k.querySelector('em').textContent = 'rare, 3 jours'; k.classList.add('rare-m'); delete k.dataset.va; k.dataset.rester = 'Les canards sont rares : il en reviendra dans 3 jours.'; if (f) f.before(k); }
-  const e = [...c.querySelectorAll('.armes-m button')].find((b) => propre(b) === 'Épieu'), z = e && c.querySelector('#pli-' + e.dataset.pli); if (z) z.append(ligneG(e.querySelector('.icone'), 'Épieu d’acier', 'Dès le niveau 17 : pour le loup et l’ours', null, []));
+  const e = [...c.querySelectorAll('.armes-m button')].find((b) => propre(b) === 'Épieu'), z = e && c.querySelector('#pli-' + e.dataset.pli); if (z) z.append(ligneG(e.querySelector('.icone'), 'Épieu d’acier', 'Dès le niveau 14 : pour le loup et l’ours', null, []));
 } });
 
 // ───── Mon rang : Échelle, Estime, Chronique ─────

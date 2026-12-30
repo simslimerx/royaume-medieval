@@ -381,10 +381,15 @@ Rien pour le moment.
 
 **Chasse** (approuvé le 30 décembre, après l'avoir vu dans la maquette)
 - **C1, les armes** : toujours les sept, en gris ; en toucher une dit « Dès le niveau 9 ».
-- **C2, les deux épieux** : une seule case « Épieu », qui montre les deux lignes. L'acier trop haut : « Dès le niveau 17 : pour le loup et l’ours ».
+- **C2, les deux épieux** : une seule case « Épieu », qui montre les deux lignes. L'acier trop haut : « Dès le niveau 14 : pour le loup et l’ours ».
 - **C3, aucun en vue** : toucher la case dit « Aucun faisan en vue pour le moment. »
 - **C4, un animal rare** : « rare, 3 jours » en rouge à la place de la distance, après ceux qu'on peut chasser ; toucher dit « Les canards sont rares : il en reviendra dans 3 jours. »
 - **C5, les prises et les armes utiles** : à la voix seulement (ta recommandation ; le créateur n'a rien demandé d'autre).
+
+### 30 décembre, deuxième série
+
+- **C2bis, l'épieu d'acier** : écrire « Dès le niveau 14 », ce que le jeu fait déjà. La règle ne change pas.
+- **M6, un couple qui partage un grand lit** : il est logé. Reprendre le compte du jeu qui sait qui dort où (un couple = un grand lit), pour « sans lit », le point rouge et le titre « Maisons : 8 lits pour 9 ».
 
 ## Demandé d'avance
 
