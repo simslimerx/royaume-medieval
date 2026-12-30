@@ -117,7 +117,7 @@
         "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
         "« À faire » : une rangée dans son cadre, comme « Urgent », fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
         "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
-        "« Lieux communs », en bas : une ligne chacun, ceux en panne en premier. Deux de la même sorte ont un numéro : Puits 1, Puits 2."
+        "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir."
       ]
     }
   ]

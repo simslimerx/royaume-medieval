@@ -122,14 +122,18 @@ Version « lignes » (D), avec la section « À faire » de la version B. Compac
 1. **« À faire »**, une rangée dans un cadre rouge, comme « Urgent » dans « Bêtes » : le nom à gauche, le nombre de lignes à droite, le chevron. Fermée quand on arrive ; la toucher ouvre les lignes dessous, dans le même cadre. Absente s'il n'y a rien. Dedans :
    - « 1 habitant sans lit » / « Place libre dans Maison 4 » (une maison finie sans aucun lit ; sinon « Pose un lit de plus ») / **Poser** : ouvre Construire, Meubler, avec « Les lits sont dans Dormir. »
    - « Toit troué » / « Maison 2 » / **Réparer**. De même « Toit qui vieillit », « Toit brûlé », « Toit abîmé par la tempête ». Seulement quand le jeu dit que cela presse (`presse` dans `aReparer`) et que la réparation n'est pas déjà demandée.
-   - « Le four est en panne » / « Quatre bûches et quatre pierres » / **Réparer** : le « Remettre en état » d'aujourd'hui.
+   - « Le four est en panne » / « Zone commune 1 » / **Réparer** : le « Remettre en état » d'aujourd'hui.
 2. **« Maisons : 8 lits pour 9 »** (lits prêts, puis habitants) : une ligne par logement, ceux qui ont quelque chose à régler en premier. Le nom, puis « 2 lits, toit troué », la jauge du toit (celle de l'ouvrage, en brun, si la maison est en chantier), et un seul bouton :
    - **Réparer** si le toit presse ; sinon **Meubler** s'il n'y a aucun lit ; sinon **Voir**.
    - Réparation déjà demandée : « 2 lits, toit : réparation demandée », bouton **Voir**. En chantier : l'étape, « Murs à mi-hauteur ». Hutte : « 1 place, on y dort mal ».
    - Un toit usé sans que cela presse n'a plus de bouton « Réparer » ici : on le répare depuis le petit menu de la maison, sur la carte.
-3. **« Lieux communs »** : une ligne par lieu, « Le puits » / « 3 familles, au tour des Caron », sa jauge, **Voir** ; en panne, « En panne » en rouge et **Réparer**. 
-   - **Plusieurs lieux** (demandé par le créateur) : chacun sa ligne, jamais regroupés, ceux en panne en premier. Deux de la même sorte prennent un numéro, « Puits 1 », « Puits 2 » (aujourd'hui les deux s'appellent « Le puits »), le même dans « À faire » : « Puits 2 est en panne ». Un seul : « Le puits ».
-   - Après les lieux, une ligne par zone tracée : « La zone », ou « Zone 1 », « Zone 2 » s'il y en a plusieurs / « 96 m² », avec **Retirer** et **Voir**. Rien encore : « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
+3. **Une section par zone commune, vraiment séparée** (demandé par le créateur), comme les enclos dans « Bêtes » : « Zone commune 1 », « Zone commune 2 » ; « Zone commune » s'il n'y en a qu'une. Dans son cadre :
+   - Une ligne par lieu qui est dans cette zone (même calcul que `lieuxCommunsDe`), ceux en panne en premier : « Le puits » / « 3 familles, au tour des Caron », sa jauge, **Voir** ; en panne : « En panne » en rouge et **Réparer**. Jamais regroupés avec ceux d'une autre zone.
+   - Un numéro seulement pour deux pareils dans la même zone : « Puits 1 », « Puits 2 ». Sinon « Le puits », le même mot dans chaque zone.
+   - Zone vide : « Rien encore » / « Bâtis-y un puits, un four ou un fumoir » / **Bâtir**.
+   - En dernier, « Le terrain » / « 96 m² », avec **Retirer** (enlève la zone) et **Voir**.
+   - Les lieux communs qui ne sont dans aucune zone (`cuisine.communs`) : une section « Hors zone », après les autres (pas montrée dans la maquette).
+   - Aucune zone ni lieu : section « Lieux communs », « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
 
 La maquette montre un village d'exemple, avec les phrases du jeu.
 
