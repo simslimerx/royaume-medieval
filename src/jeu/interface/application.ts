@@ -233,6 +233,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.changerOutil('agir');
         s.recolte.ouvrirMenu({ gibierId });
       },
+      placer(familleId) {
+        fermerRoyaume();
+        s.familles.ouvrir(familleId);
+        s.familles.choisirOu();
+      },
       lire: ouvrirLettre,
       agir(commande) {
         const r = commande(partie.etat);

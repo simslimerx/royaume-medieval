@@ -6670,8 +6670,11 @@ async function installer(vue) {
   await t.bouton('Royaume', '.outils');
   await versPage(o, 'Gens', 'Voisins');
   await o.attendre(600);
-  verifier(/1 famille sur/.test(await page.locator('.royaume').innerText()), 'la page Voisins les montre');
+  verifier(/Sur tes terres : 1 sur/.test((await page.locator('.royaume').innerText()).replace(/\s+/g, ' ')), 'la page Voisins les montre');
   await photo('page-familles');
+  await page.locator('[data-cle^="famille-fiche/"]').first().click();
+  verifier(/Bonheur : .*Bourse.*Vivres.*Terre Louée.*Loyer.*Famille/.test((await page.locator('.royaume').innerText()).replace(/\s+/g, ' ')), 'et leur fiche, dessous');
+  await photo('page-familles-fiche');
   await o.contexte.close();
   console.log(`Une famille se présente, reçoit sa terre, bâtit et vit sa journée (${vue}).`);
 }

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
-import { domaine } from '../../src/jeu/banc/domaine';
+import { domaine, familles, quandIlsAttendent } from '../../src/jeu/banc/domaine';
 import { avecSim } from '../../src/jeu/banc/ferme';
+import { regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import type { Commande, Destination, SujetGens } from '../../src/jeu/interface/royaume/outils';
 import { creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
@@ -18,12 +19,13 @@ const vu = (e: FauxElement): string => (e.className === 'voix-r' ? '' : e.enfant
 function ouvrir(depart: EtatJeu, ecran: EcranRoyaume, sujet?: SujetGens) {
   const o = { etat: depart };
   const menes: [Destination, string | undefined][] = [];
-  const page = creerPageRoyaume(peintre, { niveaux: true, metiers: true, ferme: () => {}, montrer: () => {}, lire: () => {}, mener: (ou, dit) => void menes.push([ou, dit]), poser: () => {}, agir: (c: Commande) => { const r = c(o.etat); if (r.ok) o.etat = r.etat; return r; } });
+  const places: string[] = [];
+  const page = creerPageRoyaume(peintre, { niveaux: true, metiers: true, ferme: () => {}, montrer: () => {}, lire: () => {}, mener: (ou, dit) => void menes.push([ou, dit]), poser: () => {}, placer: (id) => void places.push(id), agir: (c: Commande) => { const r = c(o.etat); if (r.ok) o.etat = r.etat; return r; } });
   page.ouvrir(o.etat, ecran, sujet);
   const racine = page.element as unknown as FauxElement;
   const contenu = (): FauxElement => racine.tous().find((e) => e.className === 'contenu')!;
   const cle = (c: string): FauxElement | undefined => contenu().tous().find((e) => e.dataset['cle'] === c);
-  return { menes, racine, contenu, cle, page, etat: () => o.etat, texte: () => vu(contenu()),
+  return { menes, places, racine, contenu, cle, page, etat: () => o.etat, texte: () => vu(contenu()),
     toucher(c: string) { const b = cle(c); if (!b) throw new Error(`rien à toucher : ${c}`); if (b.disabled) throw new Error(`inactif : ${c}`); b.click(); page.suivre(o.etat, Infinity); },
     titres: () => contenu().tous().filter((e) => e.balise === 'h2').map(vu) };
 }
@@ -68,6 +70,53 @@ describe('la page Métiers', () => {
     expect(p.contenu().tous().filter((e) => e.className.includes('detail-std'))).toHaveLength(1);
     p.toucher('rangee/besoin/Plus tard');
     expect(p.texte()).toContain('Curé Attend l’église');
+  });
+});
+
+describe('la page Voisins', () => {
+  it('ce qui ne va pas chez eux se règle depuis « À faire » ; une fiche à la fois', () => {
+    let e = unVillage(3);
+    const [a, b, c] = familles(e).map((f) => f.id);
+    const { pas } = e.simulation!;
+    e = regler(e, { toit: 13, bonheur: 20 }, {}, a);
+    e = regler(e, { part: { pas: pas + 3000, cause: 'impots' }, bonheur: 12 }, {}, b);
+    const p = ouvrir(e, 'Familles');
+    expect(p.titres()).toEqual(['Sur tes terres : 3 sur 8', 'Le reste']);
+    expect(vu(p.cle('rangee/a-faire')!)).toBe('À faire 2');
+    p.toucher('rangee/a-faire');
+    expect(p.texte()).toMatch(/sont malheureux Leur toit fuit Aider Les \S+ partent dans 3 jours L’impôt est trop lourd Voir/);
+    // Chaque portrait est une image à lui : la même, à deux endroits, disparaîtrait du premier.
+    const images = p.contenu().tous().filter((x) => x.balise === 'canvas');
+    expect(new Set(images).size).toBe(images.length);
+    p.toucher(`famille-fiche/${c}`);
+    expect(p.texte()).toMatch(/Bonheur : .* Bourse \d+ pièces Vivres .* Terre Louée, \d+ m² Loyer .* Famille .* Offrir Renvoyer Voir/);
+    p.toucher(`famille-fiche/${a}`);
+    expect(p.contenu().tous().filter((x) => x.className === 'fiche-std')).toHaveLength(1);
+  });
+  it('on ne renvoie une famille qu’après « Oui » ; ensuite, plus rien à faire pour elle', () => {
+    const p = ouvrir(unVillage(1), 'Familles');
+    const { id } = familles(p.etat())[0]!;
+    const part = (): unknown => familles(p.etat())[0]!.compte!.part;
+    p.toucher(`famille-fiche/${id}`);
+    p.toucher(`renvoyer-famille/${id}`);
+    expect(p.texte()).toMatch(/Renvoyer les \S+ \? Ils auront douze jours pour partir\./);
+    p.toucher(`renvoyer-famille/${id}`);
+    expect([p.cle('partir-famille'), part()]).toEqual([undefined, undefined]);
+    p.toucher(`renvoyer-famille/${id}`);
+    p.toucher('partir-famille');
+    expect(part()).toMatchObject({ cause: 'renvoi' });
+    expect([p.cle('rangee/a-faire'), p.cle(`renvoyer-famille/${id}`)]).toEqual([undefined, undefined]);
+  });
+  it('une demande : Placer mène à la carte, Refuser répond ; sans babillard, on dit pourquoi', () => {
+    const p = ouvrir(quandIlsAttendent(seul), 'Familles');
+    const { id } = familles(p.etat())[0]!;
+    expect(p.texte()).toMatch(/Veut venir Les \S+, \S+ .*, \d+ âmes, encore \d jours? Placer Refuser Voir Sur tes terres : 0 sur 1 Personne encore/);
+    p.toucher('rangee/faire-venir');
+    expect(p.texte()).toContain('Pas encore possible Une famille est déjà là');
+    p.toucher(`placer/${id}`);
+    expect(p.places).toEqual([id]);
+    p.toucher(`refuser/${id}`);
+    expect(p.titres()[0]).toBe('Sur tes terres : 0 sur 1');
   });
 });
 

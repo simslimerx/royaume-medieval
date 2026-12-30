@@ -1,47 +1,144 @@
-import { bouton, h } from '../dom';
+import { h } from '../dom';
 import { icone } from '../icones';
-import { type VueFamille, type VueFamilles, appelerFamille, gens, lireFamilles, maisonsVides } from '../lectures';
+import { type VueFamille, type VueFamilles, type VueLaissee, appelerFamille, donnerVivres, gens, lireFamilles, maisonsVides, offrirCadeau, racheterMaison, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
+import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
+import { creerQui } from './qui';
+import { tonDe } from './standard';
 
-/** L'écran Familles (maquette b16) : celles qui vivent sur tes terres, qui voudrait venir, et l'annonce au babillard. */
+/** La page « Voisins » : les familles qui vont mal, celle qui voudrait venir, une ligne pour chacune et sa fiche dessous, puis les maisons vides et l'annonce au babillard. Tout vient de `lireFamilles`, comme leur petite carte. */
+
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+const pluriel = (n: number, mot: string): string => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const sansPoint = (t: string): string => t.replace(/\.$/, '');
+const FICHE = 'famille-fiche';
+const GESTE = 'famille-geste';
+
+/** Ce qui ne va pas chez eux. `renvoi` : c'est toi qui les as renvoyés, il n'y a plus rien à faire. */
+interface Souci { quoi: 'toit' | 'faim' | 'autre'; titre: string; court: string; cause: string; renvoi?: true }
+export function souciDe(f: VueFamille): Souci | null {
+  const c = f.compte;
+  if (!c) return null;
+  const quoi = c.demande ? 'faim' : c.toitFuit ? 'toit' : 'autre';
+  const cause = c.demande ? sansPoint(f.phrase) : c.toitFuit ? 'Leur toit fuit' : sansPoint(c.cause);
+  if (c.part) {
+    const [, pourquoi = ''] = c.part.phrase.split(' : ');
+    const dans = `dans ${pluriel(c.part.jours, 'jour')}`;
+    return { quoi, titre: `Les ${f.nom} partent ${dans}`, court: `Partent ${dans}`, cause: majuscule(sansPoint(pourquoi)), ...(/renvoyés/.test(pourquoi) && { renvoi: true as const }) };
+  }
+  if (quoi === 'autre' && c.humeur !== 'Malheureux') return null;
+  return { quoi, titre: c.humeur === 'Malheureux' ? `Les ${f.nom} sont malheureux` : `Les ${f.nom} ont besoin d’aide`, court: cause, cause };
+}
+
 export function creerFamilles(o: Outils): Rubrique {
+  const { std, nombre } = o;
+  const qui = creerQui(o);
   let vue: VueFamilles | null = null;
   let etat: EtatJeu | null = null;
-  let choix = false;
-  const ligne = (f: VueFamille): HTMLElement => {
-    const chef = etat && gens(etat).find((g) => g.famille === f.id);
-    return h('div', 'ligne-r', chef ? o.dessinGens('famille', { id: f.id, nom: f.nom, personne: chef.personne }) : null,
-      h('p', '', h('b', '', `Les ${f.nom}`), h('span', 'doux', `${f.metier}, ${f.fortune}, ${f.ames} âme${f.ames > 1 ? 's' : ''}. ${f.compte ? `${f.compte.humeur}. ` : ''}${f.phrase}`)), o.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou));
-  };
-  /** Une maison à toi, couverte, avec un lit, où personne ne dort. */
+  /** `ou` : une même image ne peut pas être à deux endroits de la page. */
+  const portrait = (ou: string, f: VueFamille): Element => { const chef = etat && gens(etat).find((g) => g.famille === f.id); return chef ? o.dessinGens(`famille/${ou}`, { id: f.id, nom: f.nom, personne: chef.personne }) : icone('moi'); };
+  const chezToi = (v: VueFamilles): VueFamille[] => v.familles.filter((f) => f.etape !== 'arrive' && f.etape !== 'attend' && f.etape !== 'repart');
+  /** Des maisons à toi, couvertes, avec un lit, où personne ne dort. */
   const vides = (): number => (etat ? maisonsVides(etat).filter((m) => m.lits > 0).length : 0);
-  const annonce = (v: VueFamilles): HTMLElement => {
-    if (v.appel) return h('p', 'vide-r', `Une annonce est clouée : on cherche un ${v.appel}. Sans réponse, tes pièces te seront rendues.`);
-    const b = bouton('plat-r', () => { choix = !choix; o.peindre(); }, 'Afficher une annonce');
-    b.dataset.cle = 'annonce-famille';
-    b.disabled = !!v.raisonAnnonce;
-    b.setAttribute('aria-expanded', String(choix));
-    return h('div', '', h('div', 'actions-r', b), v.raisonAnnonce ? (v.raisonAnnonce === v.phrase ? null : h('p', 'doux note-r', v.raisonAnnonce)) : h('p', 'doux note-r', 'Fais venir une famille d’un métier précis. Tu paies ses frais de route.'),
-      choix && !v.raisonAnnonce ? h('div', 'puces-r', ...v.annonces.map((a) => {
-        const p = bouton('puce-r', () => { if (o.agir((e) => appelerFamille(e, a.metier))?.ok) choix = false; }, `${majuscule(a.nom)}, ${a.prix} pièces`);
-        p.dataset.cle = `annonce/${a.metier}`;
-        return p;
-      })) : null);
+
+  // ── Les aider
+  const aider = (f: VueFamille, ou: string): HTMLElement => std.bouton({ texte: 'Aider', cle: `${ou}/aider/${f.id}`, dit: `Réparer le toit des ${f.nom}`, faire: () => void o.agir((e) => reparerLeurToit(e, f.id)) });
+  const donner = (f: VueFamille, ou: string, clair = false): HTMLElement => {
+    const { don } = f.compte!;
+    return std.bouton({ texte: 'Donner', cle: `${ou}/donner/${f.id}`, clair, dit: don.possible ? `Donner ${pluriel(don.jours, 'jour')} de vivres aux ${f.nom} : ${don.quoi}` : `Rien à donner aux ${f.nom}`, inactif: !don.possible, faire: () => void o.agir((e) => donnerVivres(e, f.id)) });
   };
+  function aFaire(v: VueFamilles): HTMLElement[] {
+    return chezToi(v).flatMap((f) => {
+      const s = souciDe(f);
+      if (!s || s.renvoi) return [];
+      const geste = !o.peutAgir || s.quoi === 'autre' ? std.voir(`a-faire/voir/${f.id}`, `les ${f.nom}`, f.ou) : s.quoi === 'toit' ? aider(f, 'a-faire') : donner(f, 'a-faire');
+      return [std.ligne({ dessin: portrait('a-faire', f), titre: s.titre, sous: s.cause, mal: true, ...(s.quoi === 'faim' && !f.compte!.don.possible && { note: 'Tu n’as rien à leur donner' }), boutons: [geste] })];
+    });
+  }
+
+  // ── Qui voudrait venir
+  function demande(f: VueFamille): HTMLElement {
+    const voir = std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou);
+    const { placer } = o;
+    const encore = f.reste === undefined ? 'en chemin' : `encore ${pluriel(f.reste, 'jour')}`;
+    return h('div', 'candidat-std', std.ligne({ dessin: portrait('demande', f), titre: `Les ${f.nom}, ${f.metier.toLowerCase()}`, sous: { court: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}, ${encore}`, entier: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}. ${f.phrase}` },
+      boutons: [placer && o.peutAgir ? std.bouton({ texte: 'Placer', cle: `placer/${f.id}`, dit: `Choisir où vivront les ${f.nom}`, faire: () => placer(f.id) }) : null] }),
+      f.fondateur ? h('p', 'doux', insecables(`${f.fondateur} travaille pour toi : tu perds un ouvrier, tu gagnes un voisin.`)) : null,
+      h('div', 'offre-std', o.peutAgir ? std.bouton({ texte: 'Refuser', cle: `refuser/${f.id}`, dit: `Refuser les ${f.nom}`, clair: true, faire: () => void o.agir((e) => refuserFamille(e, f.id)) }) : null, voir));
+  }
+
+  // ── Chacune, et sa fiche
+  /** « 48 pièces par an », ou pourquoi ils ne paient rien en ce moment. */
+  const loyer = (f: VueFamille): string => (/^(Pas de loyer|Premier loyer|Tu )/.test(f.loyerDit) ? sansPoint(f.loyerDit) : `${nombre(f.loyer)} pièces par an`);
+  function fiche(f: VueFamille): (HTMLElement | null)[] {
+    const { compte: c, chantier: t } = f;
+    const cle = `renvoyer-famille/${f.id}`;
+    const ouvert = std.plis.choisi(GESTE) === cle;
+    const bascule = (): void => { std.plis.choisir(GESTE, cle); o.peindre(); };
+    const jauge = (nom: string, dit: string, part: number, ton: Parameters<typeof std.jauge>[1]): HTMLElement => h('div', 'bonheur-std', h('p', '', h('b', '', nom), h('span', 'doux', insecables(dit))), std.jauge(part, ton));
+    const [prix, surface] = (f.terre ?? '').split(/, (?=\d+ m²)/);
+    return [
+      c?.part ? h('p', 'manque-r', insecables(c.part.phrase)) : null,
+      t ? jauge(`Leur maison : ${t.nom.toLowerCase()}`, `finie dans ${pluriel(t.jours, 'jour')}`.replace(/ /g, '\u00a0'), t.part, 'fait') : null,
+      c ? jauge(`Bonheur : ${c.humeur.toLowerCase()}`, sansPoint(c.cause), c.bonheur / 100, tonDe(c.bonheur / 100, 0.3, 0.59)) : null,
+      qui.faits([
+        ['Bourse', `${nombre(Math.round(f.bourse))} pièce${Math.round(f.bourse) > 1 ? 's' : ''}`],
+        c ? ['Vivres', c.vivres > 60 ? 'Plus de 60 jours' : pluriel(c.vivres, 'jour'), c.vivres < 8] : null,
+        f.terre ? ['Terre', `${majuscule(prix!.replace(/^Terre /, ''))}${surface ? `, ${surface}` : ''}`] : null,
+        f.terre && !/achet/.test(f.terre) ? ['Loyer', loyer(f)] : c?.du ? ['Te doivent', `Encore ${nombre(c.du)} pièces, sur leur terre`] : null,
+        c?.argent.dette ? [c.argent.dette.a === 'toi' ? 'Prêt' : 'Dette', c.argent.dette.a === 'toi' ? `Te doivent ${nombre(c.argent.dette.du)} pièces` : `${nombre(c.argent.dette.du)} pièces au marchand`, true] : null,
+        ['Famille', f.membres.map((m) => m.nom).join(', ')],
+      ]),
+      qui.gestes(
+        c?.toitFuit && o.peutAgir ? aider(f, 'fiche') : null, c && (c.demande || c.vivres < 8) && o.peutAgir ? donner(f, 'fiche', !c.demande) : null,
+        c && o.peutAgir ? std.bouton({ texte: 'Offrir', cle: `offrir/${f.id}`, dit: c.cadeau.refus ? `Offrir : ${c.cadeau.refus}` : `Offrir aux ${f.nom} : ${c.cadeau.quoi}`, clair: true, inactif: !!c.cadeau.refus, faire: () => void o.agir((e) => offrirCadeau(e, f.id)) }) : null,
+        c?.renvoyable && o.peutAgir ? std.bouton({ texte: 'Renvoyer', cle, dit: `Renvoyer les ${f.nom}`, clair: true, ouvert, faire: bascule }) : null,
+        std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou)),
+      c && o.peutAgir ? h('p', 'doux mot-std', insecables(sansPoint(c.cadeau.refus?.replace(/^Il te faut/, 'Pour leur offrir quelque chose, il te faut') ?? `Un cadeau à leur goût : ${c.cadeau.quoi}`))) : null,
+      ouvert && c?.renvoyable && o.peutAgir ? h('div', 'sous-gestes', std.ligne({ titre: `Renvoyer les ${f.nom} ?`, sous: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.',
+        boutons: [std.bouton({ texte: 'Oui', cle: 'partir-famille', dit: `Oui, renvoyer les ${f.nom}`, faire: () => { std.plis.choisir(GESTE, cle); void o.agir((e) => renvoyerFamille(e, f.id)); } })] })) : null,
+    ];
+  }
+  const ligne = (f: VueFamille): HTMLElement[] => {
+    const s = souciDe(f);
+    const vit = [f.compte?.humeur ?? (f.chantier ? 'Bâtissent leur maison' : ''), f.fortune, pluriel(f.ames, 'âme')].filter(Boolean).join(', ');
+    return qui.ligne({ groupe: FICHE, id: f.id, dessin: portrait('fiche', f), nom: `Les ${f.nom}, ${f.metier.toLowerCase()}`, mal: !!s, sous: { court: s?.court ?? majuscule(vit), entier: `${majuscule(vit)}. ${f.phrase}` }, fiche: () => fiche(f) });
+  };
+
+  // ── Le reste
+  const laissee = (l: VueLaissee): HTMLElement => std.ligne({ dessin: icone('maison'), titre: `Maison des ${l.de}`, sous: { court: `${nombre(l.prix)} pièces, ${l.jours ? `encore ${pluriel(l.jours, 'jour')}` : 'une autre famille peut la prendre'}`, entier: `${nombre(l.prix)} pièces. ${l.phrase}` }, ...(!l.possible && { note: 'Tu n’as pas assez de pièces' }),
+    boutons: [o.peutAgir ? std.bouton({ texte: 'Racheter', cle: `racheter/${l.id}`, dit: `Racheter la maison des ${l.de}, ${nombre(l.prix)} pièces`, clair: true, inactif: !l.possible, faire: () => void o.agir((e) => racheterMaison(e, l.id)) }) : null, std.voir(`laissee/${l.id}`, `la maison des ${l.de}`, l.ou)] });
+  function annonce(v: VueFamilles): HTMLElement[] {
+    if (v.appel) return [std.ligne({ titre: `On cherche : ${v.appel.toLowerCase()}`, sous: 'L’annonce est clouée. Sans réponse, tes pièces te seront rendues.' })];
+    if (v.raisonAnnonce) return [std.ligne({ titre: 'Pas encore possible', sous: v.raisonAnnonce })];
+    return [h('p', 'doux mot-std', 'Une annonce au babillard. Tu paies les frais de route.'),
+      std.cases('annonce', v.annonces.map((a) => ({ cle: `annonce/${a.metier}`, gros: majuscule(a.nom), petit: `${nombre(a.prix)} pièces`, classe: 'metier-std', dit: `Faire venir : ${a.nom}, ${nombre(a.prix)} pièces`, faire: () => void o.agir((e) => appelerFamille(e, a.metier)) })))];
+  }
+  function leReste(v: VueFamilles): HTMLElement | null {
+    const n = vides();
+    const dans = Number(/dans (\d+) jour/.exec(v.phrase)?.[1] ?? NaN);
+    const l = [
+      ...(v.laissees.length + n ? [{ cle: 'maisons-vides', titre: 'Maisons vides', droite: String(v.laissees.length + n), dedans: () => [...v.laissees.map(laissee), ...(n ? [std.ligne({ dessin: icone('maison'), titre: n > 1 ? `${n} maisons à toi, vides` : 'Une maison à toi, vide', sous: 'Une famille pourrait y vivre' })] : [])] }] : []),
+      ...(o.peutAgir ? [{ cle: 'faire-venir', titre: 'Faire venir une famille', droite: v.appel ? 'Annonce clouée' : !v.demande && dans < 100 ? `une dans ${pluriel(dans, 'jour')}` : '', dedans: () => annonce(v) }] : []),
+    ];
+    return l.length ? h('section', '', h('h2', '', 'Le reste'), std.rangees(l)) : null;
+  }
   return {
-    lire(e) { etat = e; return (vue = lireFamilles(e)); },
-    corps() {
-      if (!vue) return o.vide('Les familles ne viennent pas encore ici.');
-      const chezToi = vue.familles.filter((f) => f.etape !== 'arrive' && f.etape !== 'attend' && f.etape !== 'repart');
-      return h('div', '', vue.permises ? h('p', 'doux note-r', `${chezToi.length} famille${chezToi.length > 1 ? 's' : ''} sur ${vue.permises} à ton niveau.`) : null,
-        vue.permises && vides() ? h('p', 'doux note-r', vides() > 1 ? `Tu as ${vides()} maisons vides avec un lit : une famille pourrait y vivre.` : 'Tu as une maison vide avec un lit : une famille pourrait y vivre.') : null,
-        o.section('Sur tes terres', chezToi.length ? o.cadre('', chezToi.map(ligne)) : o.vide('Personne encore. Une famille qui s’installe bâtit sa maison elle-même.')),
-        vue.laissees.length ? o.section('Maisons laissées', o.cadre('', vue.laissees.map((l) => h('div', 'ligne-r', icone('maison'), h('p', '', h('b', '', `Celle des ${l.de}, ${o.nombre(l.prix)} pièces`), h('span', 'doux', l.phrase)), o.voir(`laissee/${l.id}`, `la maison des ${l.de}`, l.ou))))) : null,
-        o.section('Qui voudrait venir', vue.demande ? o.cadre('', [ligne(vue.demande)]) : o.vide(vue.phrase), vue.permises && o.peutAgir ? annonce(vue) : null));
+    lire(e) { etat = e; return [(vue = lireFamilles(e)), vides()]; },
+    presse(e) {
+      etat = e;
+      const v = lireFamilles(e);
+      return v ? aFaire(v).length : 0;
     },
-    reculer() { if (!choix) return false; choix = false; o.peindre(); return true; },
-    ouvrir() { choix = false; },
+    corps() {
+      const v = vue;
+      if (!v) return o.vide('Les familles ne viennent pas encore ici.');
+      const l = chezToi(v);
+      const rien = std.ligne({ dessin: icone('maison'), titre: 'Personne encore', sous: v.permises ? 'Une famille bâtit sa maison elle-même' : sansPoint(v.phrase) });
+      return std.page('voisins-r', std.aFaire(aFaire(v)), std.colonnes([v.demande ? std.section('Veut venir', [demande(v.demande)]) : null, std.section(v.permises ? `Sur tes terres : ${l.length} sur ${v.permises}` : 'Sur tes terres', l.length ? l.flatMap(ligne) : [rien])], [leReste(v)]));
+    },
+    reculer: () => false,
+    ouvrir() { /* Les plis se referment d'eux-mêmes. */ },
   };
 }
