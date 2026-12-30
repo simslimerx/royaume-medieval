@@ -43,6 +43,11 @@ function maisonPour(m: Monde, x: Pick<MeublePose, 'type' | 'l' | 'h'>, p: Vec): 
   const libres = couvertes.filter((h) => prisDans(m.sim.ranges!, h.id) + encombrement(x) <= grenierDe(maisonDebout(m.etat, h)) + 1e-6);
   return libres.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? 'Il n’y a plus de place sous ton toit : ressors ou vends un meuble.';
 }
+/** Reste-t-il de la place sous ce toit pour un meuble de cette sorte ? Une partie qui ne range pas encore les meubles commence avec un grenier vide. */
+export function placeSousCeToit(m: Monde, maisonId: string | null | undefined, type: string): boolean {
+  const h = m.etat.maisons.find((x) => x.id === maisonId);
+  return !!h && estCouverte(m.etat, h) && prisDans(m.sim.ranges ?? [], h.id) + encombrement({ type }) <= grenierDe(maisonDebout(m.etat, h)) + 1e-6;
+}
 /** Où mettre un meuble livré : la maison couverte la plus proche du joueur, s'il y tient. */
 export function maisonPourRanger(m: Monde, x: Pick<MeublePose, 'type'>): PlanMaison | null {
   const h = m.sim.ranges ? maisonPour(m, x, m.sim.personnes.find((p) => p.id === ID_JOUEUR) ?? { x: 0, y: 0 }) : null;

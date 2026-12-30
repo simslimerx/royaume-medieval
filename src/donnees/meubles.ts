@@ -12,6 +12,8 @@ export const TROPHEES: ReadonlySet<string> = new Set(['bois_cerf', 'hure_sanglie
 const ETOFFES: readonly IdRessource[] = ['peaux', 'cuir', 'fourrures', 'laine', 'lin', 'fil', 'tissu', 'vetements', 'tapis', 'plumes', 'teinture', 'cire'];
 /** Ce qu'un atelier de la maison fait naître tout fait : ni commandé, ni acheté. */
 export const D_ATELIER: ReadonlySet<string> = new Set(['tapisserie']);
+/** Où chacun se fait, pour le dire dans Construire : « elle se tisse au métier à tapisser ». */
+export const OU_SE_FAIT: Readonly<Record<string, string>> = { tapisserie: 'elle se tisse au métier à tapisser' };
 /** Des peaux étendues par terre : on marche dessus, et un tas peut s'y poser à côté. */
 export const PEAUX_AU_SOL: ReadonlySet<string> = new Set(['peau_bete', 'peau_loup', 'peau_ours']);
 export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor' | 'tresor' | 'reserve' | 'preparation';

@@ -30,9 +30,11 @@
 .mats-atelier .oui, .cases-atelier b { font-weight: 700; color: #3f6d2c; }
 :root[data-moment='nuit'] :is(.mats-atelier .oui, .cases-atelier b) { color: #a9c97e; }
 .mats-atelier .non small { font-size: inherit; font-weight: 700; color: var(--accent); }
-:is(.mats-atelier, .cases-atelier) .non .image-res, .pale-atelier > .image-res { opacity: 0.5; filter: grayscale(0.7); }
+:is(.mats-atelier, .cases-atelier) .non .image-res, .pale-atelier > :is(.image-res, .vignette) { opacity: 0.5; filter: grayscale(0.7); }
 .pale-atelier b { color: var(--encre-douce); }
 #jeu .atelier .ligne-r > .geste-r { width: 90px; }
+
+#jeu .atelier .ligne-r > .vignette { width: 28px; height: 28px; margin: 0; }
 
 /* ── Dépliée ── */
 .detail-atelier { padding: 2px 0 8px; }

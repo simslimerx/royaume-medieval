@@ -29,6 +29,7 @@ import type { EtapeFournee, EtatFours, Fournee, OuvrageEnFile } from './fours-et
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { assezPartout, dispoDe, intacte, lancerCeQuiManque, mainDeLaFournee, triVoulu } from './production';
 import { conteneursDe, poserASol, prendre, horsDesFeux } from './stocks';
+import { placeSousCeToit } from './mobilier';
 import { estPrete } from './ordres';
 import { type ResultatTache, commander } from './taches';
 import { matiereTriee } from './roles';
@@ -244,7 +245,7 @@ function avancerFile(m: Monde, objetId?: string): void {
     const { libre, chaleur } = libresPourLaFile(m);
     // Celui dont le composant vient de sortir passe le premier : c'est pour lui qu'on l'a fait.
     const l = etat(m).file!.filter((x) => x.objetId === id);
-    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !attendSonComposant(m, x) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
+    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && !attendSonComposant(m, x) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
     if (o) commencer(m, o, la);
   }
 }
@@ -256,6 +257,8 @@ function commencer(m: Monde, o: OuvrageEnFile, aLaPlaceDe?: Fournee): void {
   ecrireFile(m, etat(m).file!.flatMap((x) => (x.id !== o.id ? [x] : x.combien > 1 ? [{ ...nu, ...(reste && !estVide(reste) && { acquis: reste }), combien: x.combien - 1 }] : [])));
   ecrire(m, { fournees: [...etat(m).fournees.filter((f) => f.id !== aLaPlaceDe?.id), { id: nouvelId(m, 'fournee'), objetId: o.objetId, recette: o.recette, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(o.pour !== undefined && { pour: o.pour }), ...(o.combien > 1 && { commande: o.id }), ...(o.afin !== undefined && { afin: o.afin }) }] });
 }
+/** Un meuble tout fait attend sous le toit de l'atelier : y a-t-il la place ? */
+const sansPlace = (m: Monde, e: Pose, r: RecetteFour): boolean => r.meuble !== undefined && !placeSousCeToit(m, e.maisonId, r.meuble);
 /** Son composant se fait encore, ou attend son tour. */
 const attendSonComposant = (m: Monde, o: OuvrageEnFile): boolean => etat(m).fournees.some((f) => f.afin === o.id) || (etat(m).file ?? []).some((x) => x.afin === o.id);
 /** Ce qui est libre pour lui, avec ce qui a été mis de côté pour lui, s'il est encore là. */
@@ -631,7 +634,7 @@ export const commanderOuvrage = (recu: EtatJeu, demande: { objetId: string; rece
     if (suite !== undefined) return void changerFournee(m, { ...la!, commande: suite });
     // Rien d'autre ici : c'est un ordre, et il se sert dans tout ce que l'on a, comme une fournée lancée à la main.
     const chaleur = (): number => COMBUSTIBLES.reduce((n, x) => n + enReserve(m, x) * CHALEUR[x], 0);
-    if (!derniere && (!la || intacte(m, la)) && !fauteDeMetier(m, r) && !matiereQuiManque(r, demande.recette, (x) => (x === 'bois' && boisGarde(m, { priorite: 2 }) ? 0 : enReserve(m, x)), chaleur)) commencer(m, o, la);
+    if (!derniere && (!la || intacte(m, la)) && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && !matiereQuiManque(r, demande.recette, (x) => (x === 'bois' && boisGarde(m, { priorite: 2 }) ? 0 : enReserve(m, x)), chaleur)) commencer(m, o, la);
     else avancerFile(m, e.id);
     return undefined;
   });
@@ -860,8 +863,8 @@ export interface VueOuvrage {
   combien: number;
   /** Qui le fera, si le joueur l'a dit et que cette personne est toujours là. */
   pour?: string;
-  /** `tour` : rien ne lui manque ; `matiere` : il attend `manque` ; `metier` : il n'y a personne pour le faire ; `composant` : ce qu'on lui prépare. */
-  attend: 'tour' | 'matiere' | 'metier' | 'composant';
+  /** `tour` : rien ne lui manque ; `matiere` : il attend `manque` ; `metier` : il n'y a personne pour le faire ; `composant` : ce qu'on lui prépare ; `place` : il n'y en a plus sous ce toit. */
+  attend: 'tour' | 'matiere' | 'metier' | 'composant' | 'place';
   /** C'est un composant : le nom de l'ouvrage qui l'attend. */
   afin?: string;
   manque?: IdRessource;
@@ -969,9 +972,9 @@ function vueFile(m: Monde, e: Pose): VueOuvrage[] {
     const manque = matiereQuiManque(r, o.recette, avecAcquis(m, o, libre), chaleur);
     const pour = quiEstChoisi(m, r, o.pour);
     const composant = [...etat(m).fournees, ...(etat(m).file ?? [])].find((x) => x.afin === o.id)?.recette;
-    const attend = fauteDeMetier(m, r) ? 'metier' : composant !== undefined ? 'composant' : manque ? 'matiere' : 'tour';
+    const attend = fauteDeMetier(m, r) ? 'metier' : composant !== undefined ? 'composant' : manque ? 'matiere' : sansPlace(m, e, r) ? 'place' : 'tour';
     const metier = METIERS[r.metiers[0]!].nom;
-    return [{ id: o.id, recette: o.recette, nom: r.nom, sort: produitVu(r, attendue(m, r)), combien: o.combien, ...(pour !== undefined && { pour }), attend, ...(attend === 'matiere' && { manque: manque! }), ...nomDeLAutre(m, o.afin), phrase: attend === 'composant' ? `Après ${avecArticle(recetteDe(composant!)?.nom ?? '')}` : attend === 'metier' ? `En attente d’un${metier === 'fileuse' ? 'e' : ''} ${metier}` : attend === 'matiere' ? `Attend : ${RESSOURCES[manque!].nom.toLowerCase()}` : 'À son tour' }];
+    return [{ id: o.id, recette: o.recette, nom: r.nom, sort: produitVu(r, attendue(m, r)), combien: o.combien, ...(pour !== undefined && { pour }), attend, ...(attend === 'matiere' && { manque: manque! }), ...nomDeLAutre(m, o.afin), phrase: attend === 'composant' ? `Après ${avecArticle(recetteDe(composant!)?.nom ?? '')}` : attend === 'metier' ? `En attente d’un${metier === 'fileuse' ? 'e' : ''} ${metier}` : attend === 'place' ? 'Attend : de la place sous ce toit' : attend === 'matiere' ? `Attend : ${RESSOURCES[manque!].nom.toLowerCase()}` : 'À son tour' }];
   });
 }
 /** Marche-t-il seul, et qui l'attend ? */
