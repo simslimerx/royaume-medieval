@@ -3529,20 +3529,26 @@ async function entretien(vue) {
 
   // La berge se touche, sur le sable comme sur l'eau.
   await t.bouton('Agir', '.outils');
-  const berge = await lire((q) => {
+  const berges = await lire((q) => {
     const { session: s } = window.jeu;
     s.camera.recadrer({ x0: q.x - 6, y0: q.y - 6, x1: q.x + 6, y1: q.y + 6 }, { marge: 0, anime: false });
-    for (let r = 4; r < 90; r += 2) for (let k = 0; k < 40; k++) {
+    const l = [];
+    for (let r = 4; r < 90 && l.length < 12; r += 2) for (let k = 0; k < 40; k++) {
       const p = { x: q.x + 20 + Math.cos((k * Math.PI) / 20) * r, y: q.y + 20 + Math.sin((k * Math.PI) / 20) * r };
       const c = s.recolte.sous(p, 12);
-      // Aucune bête à moins de cinq mètres : un lapin venu boire répondrait à la place de l'eau, et c'est bien ce que veut le jeu.
-      const bete = () => [0, 1.5, 3, 4.5].some((e) => [0, 1, 2, 3, 4, 5, 6, 7].some((j) => { const v = s.recolte.sous({ x: p.x + Math.cos((j * Math.PI) / 4) * e, y: p.y + Math.sin((j * Math.PI) / 4) * e }, 12); return !!v && 'gibierId' in v; }));
-      if (c && 'point' in c && !bete()) { s.recolte.choisir(c, p); if (s.recolte.lire()?.lignes.some((l) => l.id === 'pecher')) return p; }
+      if (c && 'point' in c && !l.some((x) => Math.hypot(x.x - p.x, x.y - p.y) < 8)) { s.recolte.choisir(c, p); if (s.recolte.lire()?.lignes.some((x) => x.id === 'pecher')) l.push(p); }
     }
-    return null;
+    return l;
   }, d);
-  verifier(berge, 'une berge où pêcher');
-  await autour(berge, 8);
+  verifier(berges.length, 'une berge où pêcher');
+  // Un lapin venu boire répond à la place de l'eau, et c'est bien ce que veut le jeu. Il ne se voit qu'une fois la vue sur place : on va de berge en berge jusqu'à une où il n'y a pas de bête à moins de trois mètres.
+  let berge = null;
+  for (const b of berges) {
+    await autour(b, 8);
+    await o.attendre(400);
+    if (await lire((p) => ![0, 1, 2, 3].some((e) => [0, 1, 2, 3, 4, 5, 6, 7].some((j) => window.jeu.session.gibierSous({ x: p.x + Math.cos((j * Math.PI) / 4) * e, y: p.y + Math.sin((j * Math.PI) / 4) * e }, 0.5) !== null)), b)) { berge = b; break; }
+  }
+  verifier(berge, `une berge sans bête (${berges.length} vues)`);
   await t.derouler(await m(berge.x, berge.y));
   verifier(/Bord de l’eau.*Pêcher à la ligne/.test(await t.crans()), `la berge (${await t.crans()})`);
   await photo('pecher');
