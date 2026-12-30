@@ -897,9 +897,11 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 | `beaux_habits` | 4 tissus, 1 laine, 2 teintures | 25 h | 1 habit de bourgeois |
 | `habits_noblesse` | 5 tissus, 2 teintures, 2 fourrures | 40 h | 1 habit de petite noblesse |
 | `habits_cour` | 6 tissus, 4 teintures, 3 fourrures, 1 or | 60 h | 1 habit de haute noblesse |
+| `manteaux` | 2 fourrures | 10 h | 1 manteau de fourrure |
 
 - **`jamaisSeule`** : personne ne commence cette recette de lui-même (`allerSeuls`), mais une quantité à garder la fait faire (`production.ts`), à la différence de `surOrdre`.
-- **Porter** (`habits.ts`, nombres dans `donnees/habits.ts`) : `lireHabits(etat, id)`, `donnerHabit(etat, id, habit)`. `simulation.roles.habits` (`id` → habit) n'existe qu'une fois le premier donné : sans lui, la partie est la même au bit près. Donné : `utilise` ; repris : `rendu`, posé aux pieds. Il ne s'use pas et ne s'abîme pas. Qui s'en va l'emporte.
+- **Porter** (`habits.ts`, nombres dans `donnees/habits.ts`) : `lireHabits(etat, id)`, `lireManteau(etat, id)`, `mettreSurLui(etat, id, objet)`, `enlever(etat, id, place)`. Deux places : `habit` et `manteau`. `simulation.roles.habits` (`id` → habit) n'existe qu'une fois le premier donné : sans lui, la partie est la même au bit près. Donné : `utilise` ; enlevé ou remplacé : `rendu`, là où il se range ; sans place, dans les bras de celui qui le portait. Il ne s'use pas et ne s'abîme pas. Qui s'en va l'emporte.
+- **Le manteau de fourrure** se porte par-dessus l'habit (`roles.fourres`), et ne s'use plus. Avant le chapitre 6, il se faisait en le mettant (`roles.manteaux`, le pas où il serait usé) : `activerRoles` convertit une fois ceux qui servent encore. La table de couture est libre à tout niveau : on peut toujours s'en faire un.
 - **Ce qu'il change** : le froid, dehors et sous un toit sans feu (`subir`), en plus du manteau ; le bois du feu de la maison, à la moyenne de ceux qui y ont leur lit (`boisDesHabits`, dans `chauffer`, jamais pour la cuisine) ; l'attente avant un rhume (`maladies.ts`) ; l'estime, pour les habits de bourgeois et de nobles (`estimeDesHabits`, 0,1 par jour au plus).
 
 ### L'habit au niveau des gens (chapitre 6)

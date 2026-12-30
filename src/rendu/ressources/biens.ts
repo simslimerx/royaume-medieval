@@ -316,6 +316,18 @@ const habits_cour: Dessin = (t) => {
   forme(t, rond(0, -0.3, 0.06), or, { ep: t.fin * 1.3 }, () => remplir(t.ctx, rond(0, -0.3, 0.028), '#2f6d8f'));
 };
 
+const manteaux: Dessin = (t) => {
+  // Une grande cape de fourrure brune, ouverte devant sur sa doublure, un fermail au cou.
+  const [c, doublure] = ['#6f4c33', '#b4583a'];
+  forme(t, souple(-0.14, -0.38, 0.14, -0.38, 0.34, -0.2, 0.44, 0.14, 0.42, 0.4, 0.2, 0.46, 0, 0.44, -0.2, 0.46, -0.42, 0.4, -0.44, 0.14, -0.34, -0.2), c, { rond: 0.35, graine: 6, arete: 0.6 }, () => {
+    remplir(t.ctx, points(-0.05, -0.3, 0.05, -0.3, 0.15, 0.5, -0.15, 0.5), doublure);
+    for (const [i, [x, y]] of ([[-0.28, -0.1], [-0.2, 0.05], [-0.33, 0.12], [-0.25, 0.24], [-0.36, 0.3], [0.28, -0.1], [0.2, 0.05], [0.33, 0.12], [0.25, 0.24], [0.36, 0.3]] as const).entries()) if (t.detail || i % 2) trait(t, ligne(x, y, x + 0.015, y + 0.05, x - 0.01, y + 0.1), alpha(eclaircir(c, 0.45), 0.75), 0.026);
+    for (const s of [-1, 1]) trait(t, points(s * 0.05, -0.3, s * 0.15, 0.5), alpha(assombrir(c, 0.6), 0.8), 0.028);
+  });
+  for (const [i, [x, y]] of ([[-0.25, -0.27], [-0.16, -0.36], [-0.13, -0.22], [0.25, -0.27], [0.16, -0.36], [0.13, -0.22], [0, -0.4]] as const).entries()) forme(t, rond(x, y, 0.095, 0.08, i + 2), eclaircir(c, 0.22), { ep: t.fin * 1.3 });
+  forme(t, rond(0, -0.2, 0.05), t.metal(PALETTE.or, 0.6), { ep: t.fin * 1.3 });
+};
+
 const tapis: Dessin = (t) => {
   // Tapis à médaillon, à plat en biais, franges aux deux bouts.
   const c = '#9d2f34';
@@ -463,5 +475,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
+  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
 };

@@ -220,19 +220,21 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(e.simulation!.bilan.use.outils ?? 0).toBeGreaterThan(0);
   });
 
-  it.each([1, 2, 3])('la couture : on coud, on donne, on échange, et l’habit d’avant revient (graine %i)', (graine) => {
+  it.each([1, 2, 3])('la couture : on coud, on met, on échange, on enlève, et tout se range (graine %i)', (graine) => {
     const a = creerAlea(700 + graine);
     let e = base(a.entier(20, 200));
     e = batiTout(ok(M.poserMeuble(e, { type: 'table_couture', point: p(5.6, 7.6), angle: 0 })).etat);
     e = loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1));
     for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
-    let donnes = 0;
-    e = jouer(e, a, 'couture', graine, 9, (x, h) => {
+    let [donnes, otes] = [0, 0];
+    e = jouer(e, a, 'couture', graine, 14, (x, h) => {
       const qui = h.choix(x.simulation!.personnes.filter((q) => q.statut !== 'libre')).id;
-      if (h.chance(0.55)) { const r = S.donnerHabit(x, qui, h.choix(IDS_HABITS)); if (r.ok) donnes++; return tenter(x, r); }
-      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix(IDS_HABITS) })) : ordre(x, h);
+      if (h.chance(0.3)) { const r = S.enlever(x, qui, h.choix(['habit', 'manteau'] as const)); if (r.ok) otes++; return tenter(x, r); }
+      if (h.chance(0.55)) { const r = S.mettreSurLui(x, qui, h.choix([...IDS_HABITS, 'manteaux'] as const)); if (r.ok) donnes++; return tenter(x, r); }
+      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix([...IDS_HABITS, 'manteaux'] as const) })) : ordre(x, h);
     });
     expect(donnes).toBeGreaterThan(1);
+    expect(otes).toBeGreaterThan(0);
     expect(IDS_HABITS.reduce((n, r) => n + bilan(e, 'fabrique', r), 0)).toBeGreaterThan(2);
   });
 

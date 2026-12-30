@@ -8,7 +8,6 @@ import type { Famille } from './familles-etat';
 import { degreDe, valeurMaison } from './familles-maisons';
 import { habitDe, porterDepuisLeDebut } from './habits';
 import { MINUTES_JOUR, type Monde } from './monde';
-import { achetableAuNiveau } from './richesse';
 import { estNourriture } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -59,10 +58,9 @@ const ecartDe = (m: Sim, r: Regard | null): number => (r && active(m) ? Math.max
 export const malusDe = (m: Sim, r: Regard | null): number => TENUE.prix[Math.min(TENUE.prix.length - 1, ecartDe(m, r))]!;
 const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!].un;
 /**
- * Un refus a toujours un remède : personne ne refuse tant que l'on ne peut pas poser de table de couture (niveau 7). Au même niveau, le marchand apporte la laine,
- * et l'on tanne le cuir. Le niveau tenu, sans compter l'avoir : `niveauDesChoses` n'est jamais plus bas.
+ * Un refus a toujours un remède : personne ne refuse avant le niveau `TENUE.des`, où toutes les matières se trouvent.
  */
-const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || achetableAuNiveau('meuble/table_couture', m.sim.richesse.niveau));
+const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || m.sim.richesse.niveau >= TENUE.des);
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
 export function refusDeTenue(m: Sim, r: Regard | null): string | null {
   if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r) < TENUE.refus || !peutCoudre(m)) return null;

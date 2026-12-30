@@ -178,7 +178,7 @@ describe('le refus est net', () => {
         expect(raison).toMatch(TENUE_DITE);
         refuses.push(niveau);
         const habit = IDS_HABITS.find((h) => raison.endsWith(`${HABITS[h].un}.`))!;
-        expect(achetableAuNiveau('meuble/table_couture', niveau), `niveau ${niveau}`).toBe(true);
+        expect(S.estOffert(vu(e), 'meuble/table_couture').permis && niveau >= TENUE.des, `niveau ${niveau}`).toBe(true);
         // Une vraie source, à ce niveau : le marchand, la chasse, un atelier que l'on peut poser, ou la mine.
         const passages = new Set(Array.from({ length: 40 }, (_, k) => Object.keys(attendues(k * 6 + 4, niveau))).flat());
         for (const r of Object.keys(RECETTES_FOUR[habit].materiaux)) {
@@ -203,7 +203,7 @@ describe('le refus est net', () => {
     let sans = 0;
     for (const e of [...anciennes, ...neuves]) {
       const m = ouvrir(vetir(e, null));
-      const coud = S.estOffert(e, 'meuble/table_couture').permis;
+      const coud = S.estOffert(e, 'meuble/table_couture').permis && e.simulation!.richesse!.niveau >= TENUE.des;
       if (!coud) { sans++; expect(refusDeTenue(m, exigeant)).toBeNull(); }
       if (refusDeTenue(m, exigeant)) expect(coud).toBe(true);
     }

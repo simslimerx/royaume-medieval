@@ -120,6 +120,7 @@ const transformations = {
   beaux_habits: { materiaux: { tissu: 4, laine: 1, teinture: 2 }, jours: 2.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
   habits_noblesse: { materiaux: { tissu: 5, teinture: 2, fourrures: 2 }, jours: 4, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
   habits_cour: { materiaux: { tissu: 6, teinture: 4, fourrures: 3, or: 1 }, jours: 6, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  manteaux: { materiaux: { fourrures: 2 }, jours: 1, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
   cuir: { materiaux: { peaux: 2 }, jours: 0.5, metier: 'tanneur', produit: 2, atelier: 'Tannerie' },
   tapis: { materiaux: { tissu: 3, laine: 3, teinture: 1 }, jours: 2, metier: 'tisserand', produit: 3, atelier: 'Tissage' },
   meubles: { materiaux: { planches: 6, clous: 1 }, jours: 1.5, metier: 'menuisier', produit: 1, atelier: 'Menuiserie' },

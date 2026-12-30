@@ -1,19 +1,33 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { meubleDe } from './bati';
-import { ESTIME_HABITS_MAX, HABITS, type IdHabit, IDS_HABITS } from './donnees/habits';
-import { type Monde, noter, quantite } from './monde';
+import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, MANTEAU, type Place } from './donnees/habits';
+import type { Personne } from './contrat';
+import { type Monde, changer, noter, quantite, remplacer } from './monde';
 import { logementDe } from './roche';
-import { poserASol, prendre } from './stocks';
+import { deposer, placePour, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { reservePour } from './travaux';
 
 /**
- * LES HABITS (chapitre 6). Cousus à la table de couture (`donnees/fours.ts`), rangés avec les étoffes, donnés à quelqu'un depuis sa fiche, comme le manteau de
- * fourrure, avec lequel ils s'ajoutent. Ils ne s'usent pas. `simulation.roles.habits` n'existe qu'une fois le premier donné : sans lui, rien ne change, au bit près.
+ * LES HABITS (chapitre 6). Cousus à la table de couture (`donnees/fours.ts`), rangés avec les étoffes, donnés à quelqu'un depuis sa fiche. Le manteau de
+ * fourrure se met par-dessus : les deux s'ajoutent. Ils ne s'usent pas. `simulation.roles.habits` n'existe qu'une fois le premier donné : sans lui, rien ne change, au bit près.
  *
- * COMPTES : donné, un habit quitte les réserves (`utilise`) ; repris parce qu'on en met un autre, il revient à terre (`rendu`).
+ * COMPTES : mis, il quitte les réserves (`utilise`) ; enlevé, il y retourne ou reste dans les bras (`rendu`).
  */
 type Sim = Pick<Monde, 'sim'>;
-const ecrire = (m: Monde, habits: Readonly<Record<string, IdHabit>>): void => void (m.sim.roles = { ...m.sim.roles!, habits });
+export const placeDe = (o: IdPorte): Place => (o === 'manteaux' ? 'manteau' : 'habit');
+const unDe = (o: IdPorte): string => (o === 'manteaux' ? MANTEAU.un : HABITS[o].un);
+/** Où l'état retient chaque place. */
+const LISTES = { habit: 'habits', manteau: 'fourres' } as const satisfies Record<Place, string>;
+/** Ce que quelqu'un porte à cette place. */
+export const porte = (m: Sim, id: string, place: Place): IdPorte | undefined => m.sim.roles?.[LISTES[place]]?.[id];
+/** Écrit ce qu'il porte ; null : plus rien. Aucun compte ici. */
+function vetir(m: Monde, id: string, place: Place, o: IdPorte | null): void {
+  const { [id]: _avant, ...autres } = (m.sim.roles![LISTES[place]] ?? {}) as Record<string, IdPorte>;
+  m.sim.roles = { ...m.sim.roles!, [LISTES[place]]: { ...autres, ...(o && { [id]: o }) } };
+}
+/** Part du froid qu'arrête son manteau. */
+export const manteauDe = (m: Sim, id: string): number => (porte(m, id, 'manteau') ? MANTEAU.froid : 0);
 export const habitDe = (m: Sim, id: string): IdHabit | undefined => m.sim.roles?.habits?.[id];
 /** Part du froid qu'arrête son habit. */
 export const abriDeLHabit = (m: Sim, id: string): number => { const h = habitDe(m, id); return h ? HABITS[h].froid : 0; };
@@ -38,12 +52,12 @@ export function estimeDesHabits(m: Sim): number {
   return l ? Math.min(ESTIME_HABITS_MAX, m.sim.personnes.reduce((n, p) => { const h = p.statut === 'libre' ? undefined : l[p.id]; return n + (h ? HABITS[h].estime : 0); }, 0)) : 0;
 }
 /** « d’habit chaud », « de vêtements ». */
-const sansArticle = (h: IdHabit): string => { const x = HABITS[h].un.replace(/^(?:des|un) /, ''); return /^h/.test(x) ? `d’${x}` : `de ${x}`; };
+const sansArticle = (o: IdPorte): string => { const x = unDe(o).replace(/^(?:des|un) /, ''); return /^h/.test(x) ? `d’${x}` : `de ${x}`; };
 /** Un habit porté sans que personne l'ait cousu ici : offert à l'entrée de la règle (`tenue.ts`). Déclaré au départ, et porté aussitôt. */
-export function porterDepuisLeDebut(m: Monde, id: string, habit: IdHabit): void {
-  noter(m, 'depart', habit, 1);
-  noter(m, 'utilise', habit, 1);
-  ecrire(m, { ...m.sim.roles!.habits, [id]: habit });
+export function porterDepuisLeDebut(m: Monde, id: string, o: IdPorte): void {
+  noter(m, 'depart', o, 1);
+  noter(m, 'utilise', o, 1);
+  vetir(m, id, placeDe(o), o);
 }
 export interface VueHabits {
   /** Celui qu'elle porte ; absent : aucun. */
@@ -51,34 +65,64 @@ export interface VueHabits {
   /** Les autres sortes que l'on a en réserve, et combien. */
   offres: readonly { habit: IdHabit; la: number }[];
 }
-const enReserve = (m: Sim, h: IdHabit): number => Math.floor(m.sim.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : quantite(s.contenu, h)), 0) + 1e-6);
+/** Combien l'on en a à lui mettre : dans les réserves, et dans ses propres bras. */
+export const enReserve = (m: Sim, o: IdPorte, id?: string): number => Math.floor(m.sim.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : quantite(s.contenu, o)), quantite(m.sim.personnes.find((p) => p.id === id)?.porte ?? {}, o)) + 1e-6);
 /** Null : ce n'est pas quelqu'un de chez toi, ou il n'y a rien à en dire. */
 export function vueHabits(m: Sim, id: string): VueHabits | null {
   const p = m.sim.personnes.find((x) => x.id === id);
   if (!m.sim.roles || !p || p.statut === 'libre') return null;
   const porte = habitDe(m, id);
-  const offres = IDS_HABITS.filter((h) => h !== porte).flatMap((h) => { const la = enReserve(m, h); return la ? [{ habit: h, la }] : []; });
+  const offres = IDS_HABITS.filter((h) => h !== porte).flatMap((h) => { const la = enReserve(m, h, id); return la ? [{ habit: h, la }] : []; });
   return porte || offres.length ? { ...(porte && { porte }), offres } : null;
 }
-/** Donner un habit des réserves. Celui d'avant revient à ses pieds, entier : il se range, se donne à un autre ou se vend. */
-export const donnerHabit = (recu: EtatJeu, id: string, habit: IdHabit): ResultatTache =>
+/** Le manteau de quelqu'un : s'il en porte un, et combien il y en a en réserve. Null : rien à en dire. */
+export interface VueManteau { porte: boolean; la: number; froid: number }
+export function vueManteau(m: Sim, id: string): VueManteau | null {
+  const p = m.sim.personnes.find((x) => x.id === id);
+  if (!m.sim.roles || !p || p.statut === 'libre') return null;
+  const [mis, la] = [porte(m, id, 'manteau') !== undefined, enReserve(m, 'manteaux', id)];
+  return mis || la ? { porte: mis, la, froid: MANTEAU.froid } : null;
+}
+/** Ce qu'on enlève retourne là où il se range ; sans place, il reste dans les bras de celui qui le portait, qui le rangera. Vrai : c'est rangé. */
+function rendre(m: Monde, id: string, o: IdPorte): boolean {
+  const p = m.sim.personnes.find((x) => x.id === id)!;
+  noter(m, 'rendu', o, 1);
+  const s = reservePour(m, o, 1, p);
+  if (s && placePour(m.etat, s, o) >= 1 - 1e-6) { deposer(m, s, o, 1); return true; }
+  remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, o, 1) });
+  return false;
+}
+const chezToi = (m: Monde, id: string): Personne | undefined => (m.sim.roles ? m.sim.personnes.find((x) => x.id === id && x.statut !== 'libre') : undefined);
+/** Mettre une chose des réserves, à sa place. Celle d'avant se range (`rendre`). */
+export const mettreSurLui = (recu: EtatJeu, id: string, o: IdPorte): ResultatTache =>
   commander(recu, (m) => {
-    const p = m.sim.personnes.find((x) => x.id === id);
-    if (!m.sim.roles || !p || p.statut === 'libre' || !Object.hasOwn(HABITS, habit)) return { raison: 'On ne peut pas lui donner d’habit.' };
-    const avant = habitDe(m, id);
-    if (avant === habit) return { raison: 'C’est déjà ce qu’on lui voit sur le dos.' };
-    if (!enReserve(m, habit)) return { raison: `Tu n’as pas ${sansArticle(habit)} en réserve : on en coud sur une table de couture.` };
+    const p = chezToi(m, id);
+    if (!p || (o !== 'manteaux' && !Object.hasOwn(HABITS, o))) return { raison: 'On ne peut pas lui donner d’habit.' };
+    const place = placeDe(o);
+    const avant = porte(m, id, place);
+    if (avant === o) return { raison: 'C’est déjà ce qu’on lui voit sur le dos.' };
+    if (!enReserve(m, o, id)) return { raison: `Tu n’as pas ${sansArticle(o)} en réserve : on en coud sur une table de couture.` };
     let reste = 1;
     for (const s of [...m.sim.stocks]) {
-      const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, habit));
-      if (n > 0) { prendre(m, s, habit, n); reste -= n; }
+      const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, o));
+      if (n > 0) { prendre(m, s, o, n); reste -= n; }
     }
-    noter(m, 'utilise', habit, 1);
-    if (avant) {
-      noter(m, 'rendu', avant, 1);
-      poserASol(m, avant, 1, p.x, p.y, p.etage);
-    }
-    ecrire(m, { ...m.sim.roles.habits, [id]: habit });
+    // Il l'avait dans les bras.
+    if (reste > 0) remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, o, -reste) });
+    noter(m, 'utilise', o, 1);
+    const range = avant && rendre(m, id, avant);
+    vetir(m, id, place, o);
     const toi = p.statut === 'joueur';
-    return { avis: `${toi ? 'Tu portes' : `${p.nom} porte`} maintenant ${HABITS[habit].un}.${avant ? ` L’habit d’avant est à ${toi ? 'tes' : 'ses'} pieds : il se range ou se donne à un autre.` : ''}` };
+    return { avis: `${toi ? 'Tu portes' : `${p.nom} porte`} maintenant ${unDe(o)}.${avant ? ` Ce qu’il y avait avant ${range ? 'est retourné en réserve' : `est dans ${toi ? 'tes' : 'ses'} bras : il n’y a plus de place pour le ranger`}.` : ''}` };
+  });
+/** Enlever ce qu'il porte à cette place. */
+export const enlever = (recu: EtatJeu, id: string, place: Place): ResultatTache =>
+  commander(recu, (m) => {
+    const p = chezToi(m, id);
+    const o = p && porte(m, id, place);
+    if (!p || !o) return { raison: 'Il n’y a rien à enlever.' };
+    const range = rendre(m, id, o);
+    vetir(m, id, place, null);
+    const toi = p.statut === 'joueur';
+    return { avis: `${toi ? 'Tu enlèves' : `${p.nom} enlève`} ${unDe(o)}. ${range ? 'C’est retourné en réserve' : `C’est dans ${toi ? 'tes' : 'ses'} bras : il n’y a plus de place pour le ranger`}.` };
   });

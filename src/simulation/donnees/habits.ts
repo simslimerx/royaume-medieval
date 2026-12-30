@@ -30,6 +30,11 @@ export const HABITS = {
 } as const satisfies Partial<Record<IdRessource, FicheHabit>>;
 export type IdHabit = keyof typeof HABITS;
 export const IDS_HABITS = Object.keys(HABITS) as readonly IdHabit[];
+/** Le manteau de fourrure, par-dessus l'habit : part du froid qu'il arrête, et comment on le dit. */
+export const MANTEAU = { un: 'un manteau de fourrure', froid: 0.2 } as const;
+/** Où se porte ce que l'on met : une chose par place. */
+export type Place = 'habit' | 'manteau';
+export type IdPorte = IdHabit | 'manteaux';
 /** Ce que tous les beaux habits ensemble donnent au plus d'estime par jour. */
 export const ESTIME_HABITS_MAX = 0.1;
 
@@ -45,6 +50,8 @@ export const TENUE = {
   prix: [0, 0.05, 0.1],
   /** À partir de tant de crans trop bas, quelqu'un d'un rang au-dessus du tien ne te reçoit pas. */
   refus: 2,
+  /** Personne ne refuse avant ce niveau : il faut pouvoir se faire coudre l'habit demandé. Le marchand apporte alors la laine, et l'on tanne le cuir. */
+  des: 7,
   /** Points d'estime perdus : par personne et par jour au plus, et en tout par saison. */
   estime: 1, saison: 3, joursSaison: 12,
   /** Ce qu'attendent ceux que leur maison ne dit pas. */

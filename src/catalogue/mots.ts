@@ -12,7 +12,7 @@ const GENRES: Readonly<Partial<Record<IdRessource, Genre>>> = {
   etain: 'm', gres: 'm', calcaire: 'm', bronze: 'm', acier: 'm', mithril: 'm', runite: 'f', minerai_mithril: 'm', minerai_runite: 'm', ardoise: 'f', teinture: 'f', plumes: 'fp', sel: 'm', bois_precieux: 'm',
   planches: 'fp', briques: 'fp', tuiles: 'fp', verre: 'm', pierre_taillee: 'f', marbre_poli: 'm', clous: 'mp', chaux: 'f',
   farine: 'f', pain: 'm', fromage: 'm', biere: 'f', vin: 'm', viande: 'f', poisson_fume: 'm', legumes_serre: 'mp', miel: 'm',
-  outils: 'mp', tissu: 'm', vetements: 'mp', habits_paysan: 'mp', habits_chauds: 'mp', habits_metier: 'mp', beaux_habits: 'mp', habits_noblesse: 'mp', habits_cour: 'mp', cuir: 'm', tapis: 'm', meubles: 'mp', poterie: 'f', bougies: 'fp', livres: 'mp', bijoux: 'mp', suif: 'm', cire: 'f', oeufs: 'mp', fil: 'm', lin: 'm', fourrures: 'fp',
+  outils: 'mp', tissu: 'm', vetements: 'mp', habits_paysan: 'mp', habits_chauds: 'mp', habits_metier: 'mp', beaux_habits: 'mp', habits_noblesse: 'mp', habits_cour: 'mp', manteaux: 'mp', cuir: 'm', tapis: 'm', meubles: 'mp', poterie: 'f', bougies: 'fp', livres: 'mp', bijoux: 'mp', suif: 'm', cire: 'f', oeufs: 'mp', fil: 'm', lin: 'm', fourrures: 'fp',
   minerai_fer: 'm', minerai_cuivre: 'm', minerai_etain: 'm', minerai_plomb: 'm', minerai_argent: 'm', minerai_or: 'm', lapis_brut: 'm', emeraude_brute: 'f', diamant_brut: 'm', charbon_bois: 'm',
 };
 export const genreConnu = (id: IdRessource): boolean => id in GENRES;

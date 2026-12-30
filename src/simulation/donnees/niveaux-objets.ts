@@ -33,7 +33,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     // Les ateliers de l'élevage : avec les bêtes qui leur donnent de l'ouvrage.
     egouttoir: des('Égouttoir à fromage', 6), moule_chandelles: des('Moule à chandelles', 6), rouet: des('Rouet', 7),
     // Ceux du village : la farine d'abord, la bière ensuite, la toile avec les tisserands.
-    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), table_couture: des('Table de couture', 10), metier_tisser: des('Métier à tisser', 15),
+    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), table_couture: libre('Table de couture', 10), metier_tisser: des('Métier à tisser', 15),
     // Les rangements de la mine et des fours ; les deux autres sont dehors.
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
