@@ -6941,12 +6941,12 @@ async function prets(vue) {
   await photo('ils-te-doivent');
   await taper(o, '.carte-famille .fermer');
   await lesPrets();
-  verifier(/Nouveau prêt/.test(await royaume()) && /Te doivent encore/.test(await royaume()), `la page Prêts (${(await royaume()).slice(0, 500)})`);
+  verifier(/Emprunter/.test(await royaume()) && /Te doivent encore/.test(await royaume()), `la page Prêts (${(await royaume()).slice(0, 500)})`);
   await droit('la page Prêts');
   await photo('la-page');
   await cle('preteur/banquier');
   await cle(`gage/${d.gage}`);
-  verifier(/Tu rendras dans un an 110 pièces/.test(await royaume()) && /prendra ta garantie : [^.]+\. Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre\./.test(await royaume()), `la somme, l’intérêt, la garantie, et ce qu’il prendrait de plus, dits avant d’emprunter (${(await royaume()).slice(0, 900)})`);
+  verifier(/Tu rendras 110 pièces Dans un an/.test(await royaume()) && /prendra ta garantie : [^.]+\. Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre\./.test(await royaume()), `la somme, l’intérêt, la garantie, et ce qu’il prendrait de plus, dits avant d’emprunter (${(await royaume()).slice(0, 900)})`);
   await droit('un nouveau prêt');
   await photo('nouveau-pret');
   const p0 = (await sim()).pieces;
@@ -6962,7 +6962,7 @@ async function prets(vue) {
   ({ page, t, lire, photo } = o);
   await pause();
   await lesPrets();
-  verifier(/Il te manque/.test(await royaume()) && /12 jours de plus/.test(await royaume()), `il manque des pièces (${(await royaume()).slice(0, 500)})`);
+  verifier(/60 \/ 1\d\d/.test(await royaume()) && /12 jours de plus/.test(await royaume()), `il manque des pièces (${(await royaume()).slice(0, 500)})`);
   await droit('la dette');
   await photo('il-te-manque');
   const id = (await sim()).prets.liste[0].id;

@@ -328,10 +328,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .bande-r > i { position: absolute; top: -5px; width: 7px; height: 23px; margin-left: -3.5px; border: 1px solid #f8eed6; border-radius: 4px; background: #2c1d18; }
 .sous-titre-r { margin: 10px 0 4px; font-size: 14px; }
 
-.royaume .choix-pret { width: 100%; padding-inline: 8px; min-height: 48px; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
-.royaume .choix-pret[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
-.royaume .choix-pret:disabled { opacity: 0.62; cursor: default; }
-.royaume .gage-r { display: flex; align-items: center; }
 
 /* Ma famille et la chronique. */
 .question-r { display: grid; gap: 8px; padding: 12px; margin-bottom: 12px; }
