@@ -39,8 +39,8 @@ describe('éteint, rien ne change', () => {
 });
 
 describe('les cultures', () => {
-  it('onze fiches, chacune rend sa semence, et se dit en bon français', () => {
-    expect(S.ORDRE_CULTURES).toHaveLength(11);
+  it('douze fiches, chacune rend sa semence, et se dit en bon français', () => {
+    expect(S.ORDRE_CULTURES).toHaveLength(12);
     expect([...S.ORDRE_CULTURES].sort()).toEqual(Object.keys(S.TOUTES_CULTURES).sort());
     for (const id of S.ORDRE_CULTURES) {
       const f = S.TOUTES_CULTURES[id];
@@ -131,7 +131,7 @@ describe('seul, toujours le plus facile', () => {
   it('le reste est visible, marqué « plus tard » avec sa raison ; les alertes parlent de raves', () => {
     const e = allumer(nouvelle(1));
     const vues = S.cultures(e);
-    expect(vues).toHaveLength(11);
+    expect(vues).toHaveLength(12);
     expect(vues.filter((c) => c.conseillee)).toHaveLength(1);
     for (const c of vues) expect(!!c.plusTard, c.id).toBe(c.difficulte !== 'facile');
     const s = e.simulation!;

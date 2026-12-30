@@ -74,8 +74,8 @@ const STADES: readonly [string, Omit<EtatChamp, 'culture'>][] = [
   ['jachère', { phase: 'friche' }], ['labour en cours', { phase: 'friche', fait: 0.55 }], ['semé', { phase: 'bechee', fait: 1 }], ['levée', { phase: 'pousse', croissance: 0.16 }],
   ['croissance', { phase: 'pousse', croissance: 0.5 }], ['mûr', { phase: 'mure' }], ['moisson', { phase: 'moisson', fait: 0.62 }], ['chaumes', { phase: 'moisson', fait: 1 }],
 ];
-const NOMS: Record<CultureDessinee, string> = { ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes', raves: 'Raves', choux: 'Choux', pois: 'Pois', oignons: 'Oignons', seigle: 'Seigle', herbes: 'Herbes' };
-const ONZE = CULTURES_DESSINEES.filter((c) => c !== 'chanvre');
+const NOMS: Record<CultureDessinee, string> = { ble: 'Blé', orge: 'Orge', avoine: 'Avoine', lin: 'Lin', chanvre: 'Chanvre', legumes: 'Légumes', raves: 'Raves', choux: 'Choux', pois: 'Pois', oignons: 'Oignons', seigle: 'Seigle', herbes: 'Herbes', riz: 'Riz' };
+const DOUZE = CULTURES_DESSINEES.filter((c) => c !== 'chanvre');
 /** Trois mètres sur deux, pour voir de près. */
 const PRES = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: i >= 3 ? 1 : 0 }));
 
@@ -291,10 +291,10 @@ const PLANCHES: Record<string, Planche> = {
       ...en(creerCollet(3, { etat: 'pris' }), 0.9, 2.7), ...en(creerCollet(4, { etat: 'pris', espece: 'lievre' }), 2.2, 2.7), ...en(creerGibier(3), 3.3, 2.5), ...en(creerGibier(6, { espece: 'lievre' }), 3.4, 3.3), ...en(creerGibier(5, { nombre: 3 }), 4.4, 2.8), ...en(creerTasAuSol('viande', 3 * chargeDUnVoyage('viande'), 5), 5.3, 2.8),
     ] })),
   },
-  // Les onze cultures du jeu, une ligne chacune, aux états qui comptent.
+  // Les douze cultures du jeu, une ligne chacune, aux états qui comptent.
   cultures: {
     l: 7.2, h: 5.2, colonnes: 16, echelle: 36,
-    cases: () => ONZE.flatMap((culture) => {
+    cases: () => DOUZE.flatMap((culture) => {
       const lopin = Array.from({ length: 4 }, (_, y) => Array.from({ length: 6 }, (_, x) => ({ x: (y % 2 ? 5 - x : x) + 3, y: y + 5 }))).flat();
       const etat = (titre: string, vue: Partial<VueChamp>, friche?: Friche, plus: Partial<Case> = {}): Case => ({ titre: `${NOMS[culture]} : ${titre}`, objets: enCarreaux({ culture, phase: 'pousse', croissance: 1, herbes: 0, ...vue }, friche, lopin), ...plus });
       return [
@@ -307,12 +307,12 @@ const PLANCHES: Record<string, Planche> = {
   },
   'cultures-pres': {
     l: 3.4, h: 2.7, colonnes: 6, echelle: 110,
-    cases: () => [...ONZE.map((culture) => ({ titre: `${NOMS[culture]}, mûr`, objets: en(creerChamp(PRES, { culture, phase: 'mure' }, 5), 0.2, 0.3) })), { titre: 'Lin en fleurs', objets: en(creerChamp(PRES, { culture: 'lin', phase: 'pousse', croissance: 0.72 }, 5), 0.2, 0.3) },
+    cases: () => [...DOUZE.map((culture) => ({ titre: `${NOMS[culture]}, mûr`, objets: en(creerChamp(PRES, { culture, phase: 'mure' }, 5), 0.2, 0.3) })), { titre: 'Lin en fleurs', objets: en(creerChamp(PRES, { culture: 'lin', phase: 'pousse', croissance: 0.72 }, 5), 0.2, 0.3) },
       ...(['ble', 'choux', 'raves'] as const).flatMap((culture) => [0.5, 1].map((soif) => ({ titre: `${NOMS[culture]}, soif ${String(soif).replace('.', ',')}, arrosé à gauche`, objets: en(creerChamp([...PRES].sort((a, b) => a.x - b.x), { culture, phase: 'pousse', croissance: 0.6, soif, arrose: 0.34 }, 5), 0.2, 0.3) })))],
   },
   'cultures-tas': {
     l: 2.6, h: 2.6, colonnes: 11, echelle: 80,
-    cases: () => [...ONZE.map((c) => ({ titre: `Vignette ${NOMS[c]}`, objets: en(vignetteCulture(c), 1.3, 1.3, 0, 1.8) })), ...[1, 7, 12].flatMap((n) => ONZE.map((c) => ({ titre: `${NOMS[c]} : ${n} charge${n > 1 ? 's' : ''}`, objets: en(creerTasAuSol(c, n * chargeDUnVoyage(c), 5), 1.3, 1.3) })))],
+    cases: () => [...DOUZE.map((c) => ({ titre: `Vignette ${NOMS[c]}`, objets: en(vignetteCulture(c), 1.3, 1.3, 0, 1.8) })), ...[1, 7, 12].flatMap((n) => DOUZE.map((c) => ({ titre: `${NOMS[c]} : ${n} charge${n > 1 ? 's' : ''}`, objets: en(creerTasAuSol(c, n * chargeDUnVoyage(c), 5), 1.3, 1.3) })))],
   },
   // Tous les états que connaissent les règles, puis les saisons, la nuit et le tracé en cours.
   'champs-regles': {

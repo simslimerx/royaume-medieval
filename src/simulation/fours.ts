@@ -33,6 +33,7 @@ import { type ResultatTache, commander } from './taches';
 import { matiereTriee } from './roles';
 import { type Travail, sourceDe } from './travaux';
 import { gardeEnTout } from './entrepots';
+import { entrer } from './garde-manger';
 
 /**
  * Meules et fours à minerai : charbon de bois, briques, tuiles, chaux, barres de métal ; et les pierres brutes que l'on dégrossit à terre.
@@ -171,7 +172,12 @@ export function attentesDesFours(m: Monde): { id: string; x: number; y: number; 
 
 /** Ce qu'elle contient revient à terre, entier. Au feu, il n'y a plus rien à rendre. */
 function vider(m: Monde, f: Fournee, ou: Vec): void {
-  for (const [r, q] of entrees(f.apporte)) poserASol(m, r, q, ou.x, ou.y);
+  const culture = f.etape === 'prete' ? recetteDe(f.recette)?.culture : undefined;
+  for (const [r, q] of entrees(f.apporte)) {
+    poserASol(m, r, q, ou.x, ou.y);
+    // Les herbes d'une serre : à terre, le garde-manger sait que c'en est.
+    if (culture) entrer(m, culture, r, q);
+  }
   ecrire(m, { fournees: etat(m).fournees.filter((x) => x.id !== f.id) });
 }
 const encoreUne = (m: Monde, f: Fournee): void => {
@@ -242,6 +248,10 @@ function reserve(m: Monde, r: RecetteFour, cle: string, f: Fournee): Pick<Travai
   const qui = l.find((p) => p.activite.cle === cle) ?? l.sort((a, b) => Math.max(...r.metiers.map((x) => b.metiers[x] ?? 0)) - Math.max(...r.metiers.map((x) => a.metiers[x] ?? 0)))[0];
   return qui ? { pour: qui.id } : {};
 }
+/** Ce qu'il reste à brûler une fois servis les chantiers (`voulus`), ce que le joueur garde et les fournées déjà lancées. */
+const chaleurLibre = (m: Monde, voulus: Contenu): number =>
+  COMBUSTIBLES.reduce((s, x) => s + Math.max(0, enReserve(m, x) - quantite(voulus, x) - gardeEnTout(m, x)) * CHALEUR[x], 0)
+  - etat(m).fournees.reduce((s, f) => { const q = f.etape === 'charger' ? recetteDe(f.recette) : undefined; return s + (q ? resteAChauffer(q, f) : 0); }, 0);
 /** Un atelier libre, quelqu'un du métier, et de quoi faire un tour entier : il s'y met. Il laisse toujours ce que les chantiers attendent, et de quoi faire encore un meuble (`SEULS`). */
 function allerSeuls(m: Monde, retenu: Contenu): void {
   const [des, a] = SEULS.heures;
@@ -259,6 +269,8 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
     // Le fromager commence avec le premier seau : dans l'égouttoir, le lait attend les autres sans se perdre.
     const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') - gardeEnTout(m, 'lait') >= SEULS.lait;
     if (!peu && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x) + gardeEnTout(m, x)) - PETIT)) continue;
+    // Le charbon aussi doit être là en entier, sans toucher à ce qu'attendent les autres feux, les chantiers et ce que le joueur garde.
+    if (r.chaleur && chaleurLibre(m, voulus!) < r.chaleur - PETIT) continue;
     ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(entrees(r.materiaux).some(([x]) => gardeEnTout(m, x)) && { seule: true as const }) }] });
     break;
   }
@@ -305,10 +317,10 @@ function consommer(m: Monde, r: IdRessource, q: number): void {
 
 // ───────────── Le travail ─────────────
 
-/** La matière déjà triée à côté : on charge plus vite. Le minerai au parc, l'argile au tas de sable et d'argile, la pierre au tas de pierres. */
+/** La matière déjà triée à côté : on charge plus vite. Le minerai au parc, l'argile et le sable au tas de sable et d'argile, la pierre au tas de pierres. */
 const trie = (m: Monde, r: RecetteFour, e: Pose): number => {
   const [x] = entrees(r.materiaux)[0]!;
-  return x.startsWith('minerai_') ? matiereTriee(m, 'parc_minerai', e) : x === 'argile' ? matiereTriee(m, 'tas_sable', e) : x === 'marbre' || x === 'calcaire' ? matiereTriee(m, 'tas_pierres', e) : 0;
+  return x.startsWith('minerai_') ? matiereTriee(m, 'parc_minerai', e) : x === 'argile' || x === 'sable' ? matiereTriee(m, 'tas_sable', e) : x === 'marbre' || x === 'calcaire' ? matiereTriee(m, 'tas_pierres', e) : 0;
 };
 
 const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95 });

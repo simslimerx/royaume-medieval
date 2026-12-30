@@ -18,10 +18,10 @@ import type { DessinPose } from './registre';
 const P = (x: number, y: number): Vec => ({ x, y });
 const R = rectangle;
 /** Le tour complet de tout ce qui bouge : celui des fumées (`PERIODE_ATELIER`, `atelier.ts`). */
-const TOUR = 1 / 0.32;
-const auTravail = (e: string | undefined): boolean => e === 'cuire' || e === 'coulee';
+export const TOUR = 1 / 0.32;
+export const auTravail = (e: string | undefined): boolean => e === 'cuire' || e === 'coulee';
 /** Fumée douce au-dessus d'un conduit : des boules qui montent, l'une remplace l'autre au bout du tour. */
-function fumee(c: Ctx, x0: number, y0: number, temps: number, g: number): void {
+export function fumee(c: Ctx, x0: number, y0: number, temps: number, g: number): void {
   for (let i = 0; i < 5; i++) {
     const t = (i / 5 + temps / TOUR) % 1;
     const x = x0 + 0.15 * t + 0.6 * t * t + 0.05 * Math.sin(i * 1.7 + g);
@@ -34,10 +34,10 @@ function fumee(c: Ctx, x0: number, y0: number, temps: number, g: number): void {
     c.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
 }
-const lueur = (x: number, y: number, rayon: number, dessiner: (c: Ctx, e: Env) => void): ObjetScene => ({
+export const lueur = (x: number, y: number, rayon: number, dessiner: (c: Ctx, e: Env) => void): ObjetScene => ({
   couche: 'exterieurHaut', dessiner, lumieres: () => [{ x, y, rayon, couleur: PALETTE.lumiereChaude, intensite: 1, scintille: true }],
 });
-const chantier = (l: number, h: number, g: number, part: number): ObjetScene => objet('exterieurBas', [R(0, 0, l, h)], (c) => {
+export const chantier = (l: number, h: number, g: number, part: number): ObjetScene => objet('exterieurBas', [R(0, 0, l, h)], (c) => {
   // Une assise de pierres, posée une à une ; les poteaux aux coins.
   remplir(c, R(0, 0, l, h), alpha(PALETTE.terreClaire, 0.75));
   const tour = [...Array.from({ length: 10 }, (_, i) => P(-l / 2 + (l * (i + 0.5)) / 10, -h / 2 + 0.12)), ...Array.from({ length: 10 }, (_, i) => P(l / 2 - 0.12, -h / 2 + (h * (i + 0.5)) / 10)), ...Array.from({ length: 10 }, (_, i) => P(l / 2 - (l * (i + 0.5)) / 10, h / 2 - 0.12)), ...Array.from({ length: 10 }, (_, i) => P(-l / 2 + 0.12, h / 2 - (h * (i + 0.5)) / 10))];

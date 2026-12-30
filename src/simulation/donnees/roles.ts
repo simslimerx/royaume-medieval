@@ -46,6 +46,13 @@ export const VEILLEE = { heure: 19, instruments: { instrument: 0.03, harpe: 0.05
 /** Les beaux meubles : à partir de ce niveau, chaque sorte posée ajoute tant de points d'estime par jour, jusqu'à `max` ; et fait venir plus de journaliers, jusqu'à `visiteurs`. */
 export const BEAUTE = { niveau: 5, parSorte: 0.01, max: 0.1, visiteurs: 0.1 } as const;
 
+/**
+ * Les vitres (chapitre 6) : toute fenêtre dont la recette demande du verre. Chaque nombre vaut pour une maison dont TOUTES les fenêtres sont vitrées ; une sur deux, la moitié.
+ * Un plus, jamais une punition : volets et toile cirée restent ce qu'ils étaient. `sansFeu` : part en moins du froid qui entre ; `feu` : le feu réchauffe tant de fois mieux en plus ;
+ * `clarte` : entrain gagné au réveil, dans la lumière du matin ; `parMaison` : points d'estime par jour et par maison toute vitrée, jusqu'à `max`.
+ */
+export const VITRES = { sansFeu: 0.25, feu: 0.1, clarte: 0.01, parMaison: 0.02, max: 0.1 } as const;
+
 /** Le bois du bûcher est sec : part en moins au feu, si l'un d'eux en garde au moins `min` à moins de `rayon` m de lui. */
 export const BOIS_SEC = { type: 'bucher', part: 0.12, min: 1, rayon: 40 } as const;
 /** Une matière déjà triée, à portée de main : part d'ouvrage en moins pour qui taille, cuit ou fond à moins de `rayon` m. */

@@ -38,7 +38,7 @@ const recettes: [string, Recette][] = [
 
 describe('les ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(79);
+    expect(ressources).toHaveLength(80);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
       'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'gres', 'calcaire', 'teinture', 'plumes', 'oeufs', 'sel',
@@ -50,8 +50,8 @@ describe('les ressources', () => {
     expect(groupe('importee')).toEqual(['bois_precieux']);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux', 'bronze', 'acier']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
-    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 47, importee: 1, construction: 10, nourriture: 9, bien: 12 });
+    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bouteilles', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 47, importee: 1, construction: 10, nourriture: 9, bien: 13 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -82,7 +82,9 @@ describe('les ressources', () => {
 
   it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
-    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil', 'lin'];
+    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil', 'lin',
+      // Chapitre 6 : les bouteilles se vendent, en attendant le vin.
+      'bouteilles'];
     // Les minerais, les pierres brutes et le charbon de bois vont aux fours, dont les recettes ont leur table à part.
     const auFour = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)).concat(Object.values(PIERRES).map((p) => p.brute), 'charbon_bois'));
     // Le fil se vend ; le lin à filer se tisse au métier, dont la recette a sa table à part (chapitre 5, partie A).
@@ -94,7 +96,7 @@ describe('les ressources', () => {
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(79);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(80);
   });
 });
 

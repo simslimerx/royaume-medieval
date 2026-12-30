@@ -59,7 +59,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
   dehors: {
     // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
     poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4), cuve_tanneur: des('Cuve de tanneur', 7),
-    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
+    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), four_verrier: des('Four de verrier', 9), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
@@ -148,6 +148,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ble: libre('Blé', 8),
     avoine: libre('Avoine', 11),
     orge: libre('Orge', 12),
+    riz: libre('Riz', 12),
     lin: libre('Lin', 15),
   },
   plat: {
@@ -158,6 +159,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     pain_blanc: libre('Pain blanc', 9),
     potee: libre('Potée', 10), poisson_grille: libre('Poisson grillé', 10),
     assiette_fromage: libre('Pain et fromage', 11),
+    riz_legumes: libre('Riz aux légumes', 12),
     tourte: libre('Tourte aux herbes', 14),
     roti: libre('Rôti aux oignons', 15),
     ragout: libre('Ragoût aux herbes', 17),

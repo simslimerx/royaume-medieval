@@ -118,6 +118,8 @@ const transformations = {
   tapis: { materiaux: { tissu: 3, laine: 3, teinture: 1 }, jours: 2, metier: 'tisserand', produit: 3, atelier: 'Tissage' },
   meubles: { materiaux: { planches: 6, clous: 1 }, jours: 1.5, metier: 'menuisier', produit: 1, atelier: 'Menuiserie' },
   poterie: { materiaux: { argile: 2, bois: 1 }, jours: 0.5, metier: 'potier', produit: 4, atelier: 'Poterie' },
+  // Le même sable et le même feu que le verre à vitres, soufflé à la canne. Pour le vin et les flacons.
+  bouteilles: { materiaux: { sable: 3, charbon: 2 }, jours: 0.5, metier: 'verrier', produit: 8, atelier: 'Verrerie' },
   // Chandelles de suif avec une mèche de laine. Les bougies de cire se font avec le chandelier qui les porte.
   bougies: { materiaux: { suif: 4, laine: 1 }, jours: 0.25, metier: 'cirier', produit: 8, atelier: 'Chandellerie' },
   livres: { materiaux: { cuir: 2 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
@@ -565,6 +567,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   four_banal: { par: 'objet', materiaux: { pierre: 18, briques: 14, chaux: 4 }, jours: 5, metier: 'macon' },
   banc_polisseur: { par: 'objet', materiaux: { pierre_taillee: 6, planches: 8, fer: 2 }, jours: 3, metier: 'tailleur_pierre' },
   four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
+  four_verrier: { par: 'objet', materiaux: { pierre: 10, briques: 20, chaux: 4, fer: 1 }, jours: 6, metier: 'macon' },
   moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },
   moulin_vent: { par: 'objet', materiaux: { pierre: 40, planches: 60, clous: 12, fer: 6, tissu: 10 }, jours: 26, metier: 'charpentier' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },

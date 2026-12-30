@@ -31,7 +31,7 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 79 ressources
+## Les 80 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (47)
@@ -125,7 +125,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
-### Biens et outils (12)
+### Biens et outils (13)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -136,6 +136,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Tissu (coupon) | 2 | 9 |
 | Outils (outil) | 2 | 23 |
 | Tapis (mètre carré) | 2 | 27 |
+| Bouteilles et flacons (bouteille) | 3 | 2,5 |
 | Vêtements (habit) | 3 | 36 |
 | Meubles (meuble) | 3 | 43 |
 | Cuir (pièce) | 4 | 11 |
@@ -200,6 +201,7 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 3 m² de tapis | 3 coupons de tissu, 3 toisons de laine, 1 pot de teinture, 2 jours de tisserand | Tissage |
 | 1 meuble | 6 planches, 1 poignée de clous, 1,5 jour de menuisier | Menuiserie |
 | 4 pots en terre cuite | 2 paniers d’argile, 1 bûche, ½ jour de potier | Poterie |
+| 8 bouteilles | 3 seaux de sable, 2 paniers de charbon, ½ jour de verrier | Verrerie |
 | 8 bougies | 4 pains de suif, 1 toison de laine, ¼ de jour de cirier | Chandellerie |
 | 1 livre | 2 pièces de cuir, 4 jours de copiste | Atelier d’écriture |
 
@@ -626,11 +628,11 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 | Saloir (niv. 3) | 62 | 18 unités | viande, poisson, poisson fumé, sel |
 | Râtelier à outils (niv. 3) | 67 | 12 unités | outils |
 | Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, tapis, plumes, teinture, cire |
-| Casier à vin (niv. 4) | 129 | 24 unités | vin, bière |
+| Casier à vin (niv. 4) | 129 | 24 unités | vin, bière, bouteilles et flacons |
 | Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons », poisson, œufs |
 | Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
 | Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
-| Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, poisson, sel, poterie, bougies, suif, cire, œufs |
+| Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, poisson, sel, poterie, bouteilles et flacons, bougies, suif, cire, œufs |
 | Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, tapis, plumes, teinture, cire |
 | Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, tapis, plumes, teinture, cire |
 
@@ -978,6 +980,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Four de potier | 3 | 8 blocs de pierre, 12 piles de briques, 6 planches, 4 jours de maçon | 161 |
 | Charrette | 3 | 16 planches, 3 poignées de clous, 4 barres de fer, 6 jours de charpentier | 185 |
 | Four du village | 3 | 18 blocs de pierre, 14 piles de briques, 4 sacs de chaux, 5 jours de maçon | 219 |
+| Four de verrier | 3 | 10 blocs de pierre, 20 piles de briques, 4 sacs de chaux, 1 barre de fer, 6 jours de maçon | 259 |
 | Dépôt de bois massif | 3 | 24 bûches, 44 planches, 8 poignées de clous, 7 jours de charpentier | 296 |
 | Grenier sur pilotis | 3 | 20 bûches, 30 planches, 8 blocs de pierre, 20 bottes de paille, 6 poignées de clous, 10 jours de charpentier | 331 |
 | Pierre gravée | 4 | 3 blocs de pierre taillée, 0,5 sac de chaux, 4,5 jours de tailleur de pierre | 109 |

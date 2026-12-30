@@ -884,6 +884,38 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 
 `recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
 
+### Le verre (chapitre 6)
+
+| Atelier | Où | Entre | Ouvrage, attente | Sort, avec le métier / sans | Métier |
+|---|---|---|---|---|---|
+| `four_verrier` (dehors) | à 4 m des toits | 9 sables, chaleur 12 (6 charbons de la mine, ou 12 de bois) | 15 h, 1 jour, 2 visites | 6 plaques / 4 | verrier |
+| le même | | 6 sables, chaleur 8 | 10 h, 1 jour, 2 visites | 16 bouteilles / 12 | verrier |
+
+- **Sans un ordre**, c'est le premier atelier `seul` qui brûle du charbon : `allerSeuls` vérifie qu'il y est en entier (`chaleurLibre`), une fois servis les chantiers, les autres fournées et ce que le joueur garde. Le verre passe d'abord ; les bouteilles laissent toujours neuf seaux de sable (`garde`).
+- **Le marchand continue d'apporter du verre** (`COFFRE_ATTENDU`), comme le marbre poli : une partie qui l'attendait de lui n'y perd rien, et la rotation de sa charrette ne change pas. `bouteilles` ne sert encore à aucune recette : elle attend le vin.
+- **Les vitres** (`VITRES`, `donnees/roles.ts` ; `vitresDe`, `roles.ts`) : est vitrée toute fenêtre dont la recette demande du verre (croisillons, losanges, saillie, vitrail), une fois posée. Selon la part des fenêtres vitrées de la maison : le froid entre un quart moins vite sans feu, le feu réchauffe un dixième de mieux, et l'on gagne un peu d'entrain au réveil. Une maison TOUTE vitrée donne 0,02 point d'estime par jour, 0,1 au plus en tout. Volets et toile cirée ne changent pas. Seulement avec `simulation.roles`.
+- **Dessin** : `src/rendu/mobilier/verrerie.ts`.
+
+### Les serres (chapitre 6)
+
+| Atelier | Entre | Ouvrage, attente | Sort, avec un jardinier / sans |
+|---|---|---|---|
+| `petite_serre` : légumes | 4 graines | 20 h, 12 jours, 4 visites | 8 paniers / 6 |
+| `petite_serre` : légumes, chauffée | 4 graines, chaleur 4 (2 charbons de la mine) | 20 h, 8 jours, 4 visites | 8 paniers / 6 |
+| `petite_serre` : herbes | 3 graines | 10 h, 12 jours, 4 visites | 4 paniers / 3 |
+| `grande_serre` | trois fois plus | deux fois et demie l'ouvrage, même attente | trois fois plus |
+
+- **En toute saison** : une culture sous serre est une fournée (`sousSerre`, `donnees/fours.ts`), pas une parcelle. Ni gel, ni gelée, ni oiseaux, ni sécheresse, ni paille à étendre. Chauffer n'est jamais obligatoire : cela va plus vite.
+- **Jamais sans un ordre**, comme à l'enclume : les serres étaient là pour le décor, et une ancienne partie ne doit pas y perdre ses graines ni son charbon. « Garder des légumes de serre » dans un entrepôt vaut un ordre ; la production automatique ne prend que la recette sans feu.
+- **Les herbes** (`RecetteFour.culture`) sortent en `legumes`, et le garde-manger les reconnaît (`entrer`, au moment où elles touchent terre). `surOrdre` : « garder des légumes » n'en fait pas pousser.
+- **À table**, `legumes_serre` compte comme un légume pour le cuisinier, avant les autres : il se gâte plus vite (`rassembler`, `cuisine.ts`).
+- **Équilibre** : pour le verre et les serres, l'essai compte aussi les journées de travail (`fours.test.ts`). Matière et travail payés, aucune de ces recettes ne rend plus de 1,45 fois sa mise, le plafond de la meule à tuiles.
+- **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide, le moteur la peint comme avant, par le chemin ordinaire (`lireChantiers`, `vie.ts`) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
+
+### Le riz (chapitre 6)
+
+Une culture de plus (`TOUTES_CULTURES.riz`), et rien d'autre : semé au printemps, mûr en seize jours, il lui faut un champ ordinaire, meilleur en terre humide (1,2) ou près d'une rive, moins bon en plaine (0,7). Il craint la soif, qui compte moitié moins près de l'eau, comme pour toutes. Il ne nourrit pas mieux que le blé, n'est jamais conseillé d'office, et ne donne aucun atout : il change le repas (`variete`), et fait un plat simple, le riz aux légumes (`riz_legumes`, palier 2). Le champ se peint noyé tant qu'il est jeune (`nappe`, `champs.ts`).
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

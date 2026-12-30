@@ -165,6 +165,7 @@ const BIENS = {
   tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
   meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },
   poterie: { nom: 'Poterie', unite: 'pot', compte: ['pot en terre cuite', 'pots en terre cuite'], niveau: 2 },
+  bouteilles: { nom: 'Bouteilles et flacons', unite: 'bouteille', compte: ['bouteille', 'bouteilles'], niveau: 3 },
   bougies: { nom: 'Bougies', unite: 'bougie', compte: ['bougie', 'bougies'], niveau: 2 },
   livres: { nom: 'Livres', unite: 'livre', compte: ['livre', 'livres'], niveau: 5 },
   bijoux: { nom: 'Bijoux', unite: 'bijou', compte: ['bijou', 'bijoux'], niveau: 7 },

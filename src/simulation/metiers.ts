@@ -317,6 +317,8 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   potier: (m) => four(m, 'four_potier'),
   tapissier: (m) => four(m, 'metier_tapisserie'),
   marbrier: (m) => four(m, 'banc_polisseur'),
+  verrier: (m) => four(m, 'four_verrier'),
+  jardinier: (m) => four(m, 'petite_serre', 'grande_serre'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
   chasseur: (m) => !!m.sim.chasse?.equipement.length,
   transporteur: (m) => !!m.sim.entrepots?.length,

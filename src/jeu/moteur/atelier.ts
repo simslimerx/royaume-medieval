@@ -361,12 +361,12 @@ const PERIODE_ATELIER = 1 / 0.32;
 const panaches = new Map<string, Boite>();
 /**
  * Meule, four, puits que l'on creuse. Au feu, le corps ne bouge pas : une seule image. Flammes et fumées, au-dessus, ont les leurs, petites
- * et moins fines, qui bouclent.
+ * et moins fines, qui bouclent. La verrière d'une serre, elle aussi au-dessus, ne bouge pas.
  */
 function contenuOuvrage(cle: string, s: Extract<Sujet, { genre: 'exterieur' }> & { ouvrage: Ouvrage }): Contenu {
   const objets = creerExterieur(s.type, 0, 0, s.angle, { ...s, ...s.ouvrage });
   const c = regrouper(cle, objets);
-  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut' && s.ouvrage.atelier !== 'ameliorer') {
+  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut' && s.ouvrage.atelier !== 'ameliorer' && !s.type.endsWith('_serre')) {
     const nom = [s.type, s.modele, s.graine, s.angle, s.echelle, s.ouvrage.atelier].join('|');
     let boite = panaches.get(nom);
     if (!boite) {

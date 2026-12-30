@@ -168,7 +168,7 @@ export interface FicheCulture {
   /** Heures de travail par m². */
   heures: { becher: number; semer: number; desherber: number; recolter: number };
   /** Récolte par m² sur un sol idéal. Un champ rend la semence du suivant, même sur un sol médiocre. */
-  recolte: Partial<Record<'ble' | 'paille' | 'legumes' | 'graines_plants' | 'fourrage' | 'tissu', number>>;
+  recolte: Partial<Record<'ble' | 'paille' | 'legumes' | 'graines_plants' | 'fourrage' | 'tissu' | 'riz', number>>;
   sols: Readonly<Record<Sol, number>>;
 }
 

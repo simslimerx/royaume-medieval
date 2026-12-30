@@ -94,6 +94,7 @@ function reconnaitre(m: Monde, plat: Contenu, cuit: boolean, feu: Stock | undefi
   const seigle = (garde.seigle ?? 0) > (garde.ble ?? 0) + (garde.orge ?? 0) + (garde.avoine ?? 0);
   if (four && legumes > 0 && rations('viande') > 0) return 'potee';
   if (four && rations('poisson') > 0) return 'poisson_grille';
+  if (rations('riz') > 0 && rations('riz') >= rations('ble') + rations('farine') && legumes > 0) return 'riz_legumes';
   if (grain > legumes) return seigle ? 'pain_noir' : four ? 'pain_blanc' : 'bouillie';
   return 'soupe';
 }
@@ -173,7 +174,8 @@ function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire
       const u = rationsUnite(ressourceDe(i), true);
       return l.parRation ? l.parRation * rations * aromates : u > 0 ? ((l.part ?? 0) * rations) / tire / u : Infinity;
     };
-    const i = l.choix.find((x) => reste(x) >= voulu(x) - 1e-9);
+    // Un légume de serre vaut un légume, et se gâte plus vite : il passe devant.
+    const i = l.choix.flatMap((x): Ingredient[] => (x === 'legume' ? ['legumes_serre', x] : [x])).find((x) => reste(x) >= voulu(x) - 1e-9);
     if (!i) {
       manque.push(l.choix.at(-1)!);
       continue;

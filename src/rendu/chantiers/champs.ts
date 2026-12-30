@@ -17,7 +17,7 @@ import { CORDE, type Ctx, borner, bout, brinsCouches, objet, part, v } from './o
 
 /** Phases de la simulation, et `moisson` : la récolte en cours ou qui vient d'être faite (chaumes et gerbes). */
 export type PhaseChamp = 'friche' | 'bechee' | 'pousse' | 'mure' | 'moisson';
-export const CULTURES_DESSINEES = ['legumes', 'ble', 'raves', 'choux', 'pois', 'oignons', 'seigle', 'orge', 'avoine', 'herbes', 'lin', 'chanvre'] as const;
+export const CULTURES_DESSINEES = ['legumes', 'ble', 'raves', 'choux', 'pois', 'oignons', 'seigle', 'orge', 'avoine', 'herbes', 'lin', 'chanvre', 'riz'] as const;
 export type CultureDessinee = (typeof CULTURES_DESSINEES)[number];
 
 export interface EtatChamp {
@@ -69,6 +69,7 @@ const FICHES: Record<CultureDessinee, Fiche> = {
   seigle: { rang: 0.25, haut: 1.4, jeune: '#6d9f86', mur: '#a3a68c', tete: '#c6cbb0', forme: 'epi', tige: 1.22, epi: { long: 0.1, large: 0.27, barbe: 0.05 } },
   orge: { rang: 0.25, haut: 0.85, jeune: '#8fb84e', mur: '#dccb86', tete: '#f6eab6', forme: 'barbe', tige: 0.95, epi: { long: 0.066, large: 0.5, barbe: 0.15 } },
   avoine: { rang: 0.25, haut: 1, jeune: '#6aa257', mur: '#c2ab78', tete: '#f3e8c8', forme: 'grappe' },
+  riz: { rang: 0.25, haut: 0.9, jeune: '#7fc24a', mur: '#cdb95a', tete: '#f2e2a2', forme: 'grappe', tige: 0.9 },
   lin: { rang: 0.2, haut: 0.7, jeune: '#6ea36a', mur: '#a9a35a', tete: '#5f86f0', forme: 'fleur' },
   chanvre: { rang: 0.36, haut: 1.7, jeune: '#4f8f3c', mur: '#6d8f3a', tete: '#a8b85a', forme: 'palme' },
   legumes: { rang: 0.5, haut: 0.35, jeune: '#6fae45', mur: '#4f9a3f', tete: '#8fc46a', forme: 'legume' },
@@ -692,6 +693,27 @@ function terreMouillee(ctx: Ctx, cases: readonly Vec[], graine: number): void {
   });
 }
 
+/** L'eau de la rizière, entre les pieds : elle baisse quand le grain mûrit, ou quand il fait trop sec. Tirée de la place de chaque case, sans couture d'un morceau à l'autre. */
+function nappe(ctx: Ctx, cases: readonly Vec[], k: number, graine: number): void {
+  if (k <= 0.02) return;
+  ctx.beginPath();
+  for (const c of cases) ctx.rect(c.x - 0.01, c.y - 0.01, 1.02, 1.02);
+  ctx.fillStyle = alpha('#3d7f94', 0.72 * k);
+  ctx.fill('nonzero');
+  ctx.lineCap = 'round';
+  for (const [n, couleur, ep] of [[3, alpha('#2b5f74', 0.5 * k), 0.05], [4, alpha('#d6eef2', 0.8 * k), 0.02]] as const) {
+    ctx.beginPath();
+    for (const c of cases) for (let i = 0; i < n; i++) {
+      const [x, y, l] = [c.x + hacher(c.x, c.y, i, graine + 71 + n), c.y + hacher(c.x, c.y, i, graine + 81 + n), 0.05 + 0.13 * hacher(c.x, c.y, i, graine + 91 + n)];
+      ctx.moveTo(x - l, y);
+      ctx.quadraticCurveTo(x, y - 0.025, x + l, y);
+    }
+    ctx.strokeStyle = couleur;
+    ctx.lineWidth = ep;
+    ctx.stroke();
+  }
+}
+
 /** La paille que laisse chaque culture fauchée. */
 const paillis = (f: Fiche): string => (f.forme === 'fleur' || f.forme === 'palme' ? '#a99a62' : f === FICHES.ble ? PALETTE.paille : f.mur);
 
@@ -885,6 +907,7 @@ function peindreCases({ passees, reste, propres, mouillees = [] }: Lotissement, 
       const friche = e.phase === 'friche' ? reste : [];
       if (friche.length) peindreFriche(ctx, friche, f, e.friche, graine, teinter, s ? s.p * 0.7 + s.e : 1);
       if (nus.length) labour(ctx, nus, nus.length === cases.length ? tout : bordsDe(nus, graine), f.rang, e.phase === 'bechee' || e.phase === 'friche' ? 1 : 0.7 - 0.4 * jeune, graine);
+      if (e.culture === 'riz' && (e.phase === 'pousse' || (e.phase === 'bechee' && passees.length))) decouper(ctx, tout, () => nappe(ctx, proches(e.phase === 'bechee' ? passees : nus), (1 - murit) * (1 - soif) * (1 - neige), graine));
       if (soif) decouper(ctx, tout, () => terreSeche(ctx, proches(nus).filter((c) => !trempee(c)), soif, graine));
       const mouille = trempees.size ? nus.filter(trempee) : [];
       if (mouille.length) terreMouillee(ctx, mouille, graine);
