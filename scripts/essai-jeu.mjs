@@ -307,7 +307,9 @@ function telephone(page, cdp) {
       if (dans === '.tiroir' && BATIR_RANGES[texte]) return choisirMeuble(lire, t.toucher, texte);
       if (dans !== '.tiroir' && texte === 'Catalogue') {
         await t.bouton('Menu', '.outils');
-        return t.bouton(texte, '.tiroir');
+        await lire(() => document.querySelector('[data-cle="menu/catalogue"]').scrollIntoView({ block: 'nearest' }));
+        const b = await lire(() => { const r = document.querySelector('[data-cle="menu/catalogue"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        return t.toucher(b);
       }
       if ((dans === '#jeu' || dans === '.outils') && (PRINCIPAUX.includes(texte) || ONGLETS[texte])) {
         const toucher = async (sel) => { await t.toucher(await lire((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel)); await attendre(120); };
@@ -689,14 +691,16 @@ async function partie(vue) {
   await t.bouton('Regarder', '.outils');
   verifier((await etatBattant(porte.id)) === 'ouverte', 'la porte est restée ouverte');
   await t.bouton('Menu', '.outils');
-  await t.bouton('Fermer les toits', '.tiroir');
+  await t.bouton('Fermer', '.tiroir');
   verifier((await visite()).ouverts === 0, 'tous les toits refermés');
 
   // ── La nuit, avec le curseur d'heure
   await t.bouton('Menu', '.outils');
   await photo('menu');
   await t.bouton('Pause', '.tiroir');
+  // La feuille a glissé jusqu'aux toits : l'heure est tout en haut.
   const c = await t.lire(() => {
+    document.querySelector('.curseur').scrollIntoView({ block: 'center' });
     const r = document.querySelector('.curseur').getBoundingClientRect();
     const h = Number(document.querySelector('.curseur').value);
     const px = (v) => r.x + 8 + ((r.width - 16) * v) / 24;
@@ -707,7 +711,8 @@ async function partie(vue) {
   verifier(Math.abs((await t.etat()).horloge.heure - 22.5) < 1.2, `il est environ 22 h 30 (${(await t.etat()).horloge.heure})`);
   await t.attendre(1400);
   await photo('nuit-menu');
-  await t.toucher(await m(5, 4));
+  // La feuille du Menu monte haut : on touche le milieu de ce qui reste de la carte.
+  await t.toucher(await t.lire(() => { const { zone: z } = window.jeu.session.camera; return { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }; }));
   verifier((await t.lire(() => window.jeu.session.tiroir)) === null, 'toucher la carte referme le tiroir');
   await photo('nuit-toit');
   await t.toucher(await m(9, 8));
@@ -768,11 +773,12 @@ async function menus(vue) {
   await photo('mes-plans');
   verifier((await t.lire(() => window.jeu.session.partie.plans.length)) === 1, 'un plan personnel');
   await t.bouton('Menu', '.outils');
-  await t.bouton('Aide', '.tiroir');
+  await page.locator('[data-cle="menu/aide"]').tap();
+  await t.attendre(300);
   await photo('aide');
   await t.bouton('Retour', '.aide');
   await t.bouton('Menu', '.outils');
-  await t.bouton('Nouveau terrain', '.tiroir');
+  await t.bouton('Vider', '.tiroir');
   await photo('nouveau');
   await t.bouton('Tout vider', '.dialogue');
   verifier((await t.etat()).maisons.length === 0, 'terrain vidé');
@@ -999,23 +1005,28 @@ async function emporter() {
   verifier(maisons.length > 10, 'une maison dans le cadre');
   while (await a.cadre.locator('.outils .revenir').isVisible()) { await a.cadre.locator('.outils .revenir').tap(); await a.page.waitForTimeout(150); }
   await a.cadre.locator('.outils').getByText('Menu').tap();
-  await a.cadre.getByText('Sauvegarder ailleurs').tap();
+  await a.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
   await a.cadre.getByText('Copier ma partie').last().tap();
-  const texte = await a.cadre.locator('.dialogue textarea').inputValue();
-  await a.cadre.locator('.dialogue .principal').tap();
+  verifier(/ne garde pas ta partie/.test(await a.cadre.locator('.dialogue').innerText()), 'la fenêtre avertit que la partie ne s’enregistre pas');
+  verifier(!(await a.cadre.locator('.dialogue textarea').isVisible()), 'le long texte ne se montre pas');
+  await a.cadre.evaluate(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refusé')) } }); });
+  await a.cadre.locator('.dialogue .principal:enabled').tap();
   await a.page.waitForTimeout(300);
+  verifier(await a.cadre.locator('.dialogue textarea').isVisible(), 'copie refusée : le texte paraît');
+  const texte = await a.cadre.locator('.dialogue textarea').inputValue();
+  verifier(await a.cadre.evaluate(() => { const c = document.querySelector('.dialogue textarea'); return c.selectionEnd - c.selectionStart === c.value.length; }), 'et il est déjà choisi');
   verifier((await a.cadre.locator('.mot').textContent()).length > 5, 'la copie dit ce qui s’est passé');
   await a.page.screenshot({ path: join(sortie, 'cadre-02-copier.png') });
   await a.cadre.getByText('Fermer').tap();
   await a.cadre.evaluate(() => document.querySelector('.outils button:last-child').click());
   await a.cadre.evaluate(() => { window.jeu.session.ouvrir('menu'); });
-  await a.cadre.locator('.tiroir').getByText('Aide').tap();
+  await a.cadre.locator('[data-cle="menu/aide"]').tap();
   verifier(/ne s’enregistre pas/.test(await a.cadre.locator('.aide').innerText()), 'l’aide dit que la partie ne s’enregistre pas');
   await a.page.close();
   const b = await isoler();
   await b.cadre.getByText('D’accord').tap();
   await b.cadre.locator('.outils').getByText('Menu').tap();
-  await b.cadre.getByText('Sauvegarder ailleurs').tap();
+  await b.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
   await b.cadre.getByText('Reprendre une partie copiée').tap();
   await b.cadre.locator('.dialogue textarea').fill('n’importe quoi');
   await b.cadre.locator('.dialogue .principal').tap();
@@ -1300,7 +1311,7 @@ async function pays(vue) {
   verifier((await memoire()) === quand, 'tout revient après rechargement');
 
   // Un deuxième pays, puis de l'un à l'autre.
-  const changer = async () => { await bouton('Menu', '.outils'); await bouton('Changer de pays', '.tiroir'); await page.waitForSelector('.accueil[data-lu="oui"]'); };
+  const changer = async () => { await bouton('Menu', '.outils'); await bouton('Changer', '.tiroir'); await page.waitForSelector('.accueil[data-lu="oui"]'); };
   const noms = () => page.locator('.pays-garde b').evaluateAll((l) => l.map((b) => b.firstChild.textContent));
   await changer();
   const [premierNom] = await noms();
@@ -5180,8 +5191,18 @@ async function apparence(vue) {
     verifier(Math.abs((await t.etat()).horloge.heure - h) < 1, 'l’heure du jeu ne change pas');
     verifier((await lire(() => document.querySelector('meta[name="theme-color"]').content)) === (quel === 'nuit' ? '#0e0d16' : '#2b2118'), 'la barre du navigateur suit');
     verifier(!(await entier()).length, `tout le menu s’atteint (${await entier()})`);
-    if (!o.ordi) verifier(await lire(() => { const p = document.querySelector('.menu'); return p.scrollHeight <= p.clientHeight + 1; }), 'le menu couché tient sans défiler');
-    if (vue === 'portrait') verifier(await lire(() => { const p = document.querySelector('.tiroir .place'); return p.scrollHeight <= p.clientHeight + 1; }), 'le menu tient sans défiler');
+    // La feuille glisse au doigt, sans barre ; en portrait, la date et la croix restent en haut.
+    const place = () => lire(() => { const m = document.querySelector('.menu-std'); const p = m.scrollHeight > m.clientHeight + 1 ? m : m.closest('.place'); return { haut: p.scrollTop, trop: p.scrollHeight - p.clientHeight, barre: getComputedStyle(p).scrollbarWidth, large: m.scrollWidth - m.clientWidth }; });
+    if (!o.ordi) {
+      const { width: l, height: h2 } = page.viewportSize();
+      await lire(() => { for (const p of document.querySelectorAll('.menu-std, .tiroir .place')) p.scrollTop = 0; });
+      const x = vue === 'portrait' ? l / 2 : l * 0.75;
+      await t.effleurer({ x, y: h2 * 0.75 }, { x: x + 4, y: h2 * 0.5 });
+      await o.attendre(500);
+      const p = await place();
+      verifier(p.trop > 0 && p.haut > 20 && p.barre === 'none' && p.large <= 1, `la feuille glisse au doigt, sans barre (${JSON.stringify(p)})`);
+      await lire(() => { for (const q of document.querySelectorAll('.menu-std, .tiroir .place')) q.scrollTop = 0; });
+    }
     await photo(`menu-${quel}`);
     await lire(() => window.jeu.session.ouvrir(null));
     await o.attendre(200);
@@ -5204,6 +5225,89 @@ async function apparence(vue) {
   }
   await o.recharger();
   verifier((await moment()) === 'nuit', 'le choix est retenu');
+  // Fermer : retoucher Menu, ou toucher la carte, ramène en Agir ; la croix ne change pas de mode.
+  const ou = () => lire(() => { const { session: s } = window.jeu; return `${s.outil}/${s.tiroir}/${s.roulette.ouverte}`; });
+  const enRegarder = () => lire(() => window.jeu.session.changerOutil('regarder'));
+  const { width: large, height: haute } = page.viewportSize();
+  await enRegarder();
+  await t.bouton('Menu', '.outils');
+  if (vue === 'portrait') { await page.locator('.outils button', { hasText: 'Menu' }).tap(); await o.attendre(300); verifier((await ou()) === 'agir/null/false', `retoucher Menu ramène en Agir (${await ou()})`); await enRegarder(); await t.bouton('Menu', '.outils'); }
+  await t.toucher(vue === 'portrait' ? { x: large * 0.8, y: haute * 0.27 } : { x: large * 0.2, y: haute * 0.6 });
+  verifier((await ou()) === 'agir/null/false', `toucher la carte ferme le Menu, en Agir (${await ou()})`);
+  await enRegarder();
+  await t.bouton('Menu', '.outils');
+  await (o.ordi ? page.locator('.tiroir .fermer').click() : page.locator('.tiroir .fermer').tap());
+  await o.attendre(300);
+  verifier((await ou()) === 'regarder/null/false', `la croix ferme seulement (${await ou()})`);
+  // Sauvegarder : deux phrases et Copier ; le long texte ne paraît que si la copie est refusée.
+  await o.contexte.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await t.bouton('Menu', '.outils');
+  await t.bouton('Copier', '.tiroir');
+  const fenetre = page.locator('.dialogue');
+  const action = fenetre.locator('.principal:enabled');
+  await action.waitFor();
+  verifier(/s’enregistre toute seule/.test(await fenetre.innerText()) && !(await fenetre.locator('textarea').isVisible()), `deux phrases, pas de long texte (${await fenetre.innerText()})`);
+  await photo('sauvegarder');
+  await (o.ordi ? action.click() : action.tap());
+  await o.attendre(300);
+  verifier(/C’est copié/.test(await fenetre.innerText()) && /Copier encore/.test(await fenetre.innerText()) && !(await fenetre.locator('textarea').isVisible()), `copiée (${await fenetre.innerText()})`);
+  verifier((await lire(() => navigator.clipboard.readText())) === (await fenetre.locator('textarea').inputValue()), 'le presse-papiers a la partie entière');
+  await lire(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refusé')) } }); });
+  await (o.ordi ? action.click() : action.tap());
+  await o.attendre(300);
+  verifier(/Le texte est sélectionné/.test(await fenetre.innerText()) && (await fenetre.locator('textarea').isVisible()), 'refusée : le texte paraît, à copier à la main');
+  await photo('sauvegarder-refus');
+  await t.bouton('Fermer', '.dialogue');
+  // L'Aide : les sujets fermés, un geste ouvert, la recherche sans accents.
+  await t.bouton('Menu', '.outils');
+  const aide = page.locator('.aide');
+  const toucherAide = async (b) => { await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(200); };
+  await toucherAide(page.locator('.menu-std [data-cle="menu/aide"]'));
+  const rangee = (texte) => aide.locator('.rangee-r:visible', { hasText: texte });
+  verifier((await aide.locator('.rangee-r:visible').count()) === (o.ordi ? 11 : 10), `un sujet par rangée (${await aide.locator('.rangee-r:visible').allInnerTexts()})`);
+  await toucherAide(rangee('Voisins'));
+  await toucherAide(rangee('Leur donner une terre'));
+  await toucherAide(rangee('Une maison laissée'));
+  verifier((await aide.locator('.geste:visible .dessin-aide svg').count()) === 2 && (await aide.locator('.geste .dessin-aide').first().boundingBox()).width === 92, 'deux gestes ouverts, dessin de 92 pixels');
+  await page.waitForFunction(() => document.querySelectorAll('.geste .dessin-aide canvas').length === 2, null, { timeout: 15000 });
+  await photo('aide');
+  await aide.locator('input').fill('CLOTURE');
+  await o.attendre(200);
+  verifier(/^\d+ réponses$/.test((await aide.locator('[role="status"]').innerText()).trim()) && /Tracer une clôture/.test(await aide.locator('.rangee-r').first().innerText()), `les titres d’abord (${await aide.locator('.cadre-r').innerText()})`);
+  await photo('aide-recherche');
+  await aide.locator('input').fill('dragon');
+  verifier(/Rien de ce nom/.test(await aide.innerText()), 'rien de ce nom');
+  await toucherAide(aide.locator('.effacer-recherche'));
+  verifier((await rangee('Commander').count()) === 1, 'vide, on revoit les sujets');
+  if (o.ordi) { await aide.locator('input').fill('pain'); await page.keyboard.press('Escape'); verifier(!(await aide.isHidden()) && (await aide.locator('input').inputValue()) === '', 'Échap efface d’abord la recherche'); await page.keyboard.press('Escape'); verifier(await aide.isHidden(), 'Échap referme l’Aide, même depuis la recherche'); }
+  else await t.bouton('Retour', '.aide');
+  await lire(() => window.jeu.session.ouvrir(null));
+  // La triche : une question la première fois, sur place ; le compte ne monte que quand elle sert.
+  await t.bouton('Menu', '.outils');
+  const dansTriche = async (sel) => { const b = page.locator(`.triche ${sel}`).first(); await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(250); };
+  const triche = () => lire(() => window.jeu.session.partie.etat.simulation.triche ?? null);
+  await dansTriche('.rangee-r');
+  await dansTriche('[data-cle="triche/allumer"]');
+  verifier((await triche()) === null && (await page.locator('.triche').getByText('Allumer la triche ?').isVisible()) && !(await page.locator('.voile').count()), 'la question se pose sur place');
+  await dansTriche('[data-cle="triche/oui"]');
+  verifier((await triche()).allumee && !(await triche()).fois, 'allumée, elle n’a pas encore servi');
+  await photo('triche');
+  const pieces = () => lire(() => window.jeu.session.partie.etat.simulation.pieces);
+  const avant = await pieces();
+  await dansTriche('.puce-triche:nth-child(4)');
+  await dansTriche('[data-cle="triche/plus-100"]');
+  await dansTriche('[data-cle="triche/donner"]');
+  verifier((await pieces()) === avant + 110 && (await triche()).fois === 1, `110 pièces, une fois (${await pieces()}, ${JSON.stringify(await triche())})`);
+  await page.locator('.champ-triche').fill('fárine');
+  await o.attendre(300);
+  verifier(/^Donner : Farine, 110$/.test(await page.locator('[data-cle="triche/donner"]').getAttribute('aria-label')), 'la recherche choisit ce qu’elle montre');
+  await page.locator('.champ-triche').fill('zzz');
+  verifier(await page.locator('[data-cle="triche/donner"]').isDisabled(), 'rien de ce nom : rien à donner');
+  await page.locator('.champ-triche').fill('');
+  await dansTriche('[data-cle="triche/eteindre"]');
+  verifier(!(await triche()).allumee && (await triche()).fois === 1 && /Éteinte/.test(await page.locator('.triche .rangee-r').innerText()), 'éteinte, la marque reste');
+  await page.locator('.champ-triche').evaluate((x) => x.blur());
+  await lire(() => window.jeu.session.ouvrir(null));
   await t.bouton('Menu', '.outils');
   await page.locator('.apparence button').last().click();
   await o.attendre(500);
@@ -5261,7 +5365,7 @@ async function secours(vue) {
   await page.waitForSelector('.incident', { timeout: 30000 });
   // La partie se copie depuis l'écran d'incident, et le texte est entier.
   await page.locator('.incident button', { hasText: 'Copier la partie' }).click();
-  await page.locator('.dialogue textarea').waitFor({ timeout: 10000 });
+  await page.locator('.dialogue .principal:enabled', { hasText: 'Copier' }).waitFor({ timeout: 10000 });
   const texte = await page.locator('.dialogue textarea').inputValue();
   verifier(texte.length > 200, `le texte de la partie est là (${texte.length})`);
   await page.locator('.voile .dialogue', { has: page.locator('textarea') }).locator('button', { hasText: 'Copier' }).click();
@@ -6196,6 +6300,9 @@ async function meteo(vue) {
   verifier(/Aujourd’hui/.test(await fiche.innerText()) && /Demain/.test(await fiche.innerText()), `aujourd’hui et demain (${await fiche.innerText()})`);
   const b = await fiche.boundingBox();
   verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= ecran.width && b.y + b.height <= ecran.height, `la fiche tient dans l’écran (${JSON.stringify(b)})`);
+  const { titre, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); return { titre: x.querySelector('.titre-ciel').innerText, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
+  verifier(/^(Printemps|Été|Automne|Hiver), jour \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  verifier(b.width <= 316 && lignes.length >= 2 && lignes.every((x) => x >= 34), `des lignes serrées (${b.width}, ${lignes})`);
   const croix = await page.locator('.fermer-ciel').boundingBox();
   verifier(croix.width >= 44 && croix.height >= 44, 'la croix se touche facilement');
   await page.mouse.click(ecran.width / 2, ecran.height * 0.7);
@@ -6231,6 +6338,18 @@ async function meteo(vue) {
   const [interieur, exterieur] = [await change({ x: dedans.x - 1.2, y: dedans.y + 0.4 }), await change({ x: dedans.x, y: dedans.y + 5.5 })];
   verifier(exterieur > 60 && interieur < exterieur / 4, `il ne pleut pas dans la maison ouverte (dedans ${interieur}, dehors ${exterieur} ; ${JSON.stringify(maison)})`);
   await photo('maison-ouverte');
+  // Il va geler : un seul bouton, dans la fiche, couvre tous les champs ; puis il n'y est plus.
+  await sous('gelee');
+  await page.locator('.heure').click();
+  const couvrir = fiche.locator('button', { hasText: 'Couvrir' });
+  const place = await couvrir.boundingBox();
+  verifier(place.width >= 44 && place.height >= 44, `« Couvrir » se touche facilement (${JSON.stringify(place)})`);
+  await photo('gelee');
+  await couvrir.click();
+  await o.attendre(300);
+  verifier(await lire((c) => window.jeu.session.partie.etat.simulation.personnes[0].ordres[0]?.cle === `d:meteo/paille/${c}`, champ), 'il couvre le champ d’abord');
+  verifier(/Il couvre ton champ/.test(await fiche.innerText()) && !(await couvrir.count()), `c’est demandé (${await fiche.innerText()})`);
+  await page.locator('.fermer-ciel').click();
   // Le Menu : alléger, couper.
   await sous('orage');
   await t.bouton('Menu', '.outils');
