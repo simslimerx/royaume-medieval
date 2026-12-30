@@ -248,7 +248,7 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
 }
 /**
  * L'hiver, en route, il lui reste tout juste la santé de rejoindre un feu : il renonce et rentre, il en repartirait plus faible chaque fois. Pas s'il va lui-même vers un feu, ni si aucun
- * ne peut brûler. On compte ce que le froid et la faim lui prendront d'ici là : en attendant qu'il gèle, il serait déjà trop loin.
+ * ne peut brûler. On compte ce que le froid, la faim et le manque de sommeil lui prendront d'ici là : en attendant qu'il gèle, il serait déjà trop loin.
  */
 function renoncerAuFroid(m: Monde, p: Personne): Personne {
   if (m.sim.pas % 5 || p.statut === 'libre' || p.etage !== undefined || froideur(m) < FROIDEUR_FEU || p.activite.genre === 'dormir' || sansBesoins(m.sim, p)) return p;
@@ -263,15 +263,18 @@ function renoncerAuFroid(m: Monde, p: Personne): Personne {
   }
   if (d === Infinity || p.sante - coutDuRetour(p, d) > ROUTE.tenir) return p;
   const o = ordreActif(p);
-  const q = sansVoyage(promene(p) ? { ...couper(m, p), activite: OISIF } : p);
+  // Parti boire loin de là, il y renonce aussi : il boira chez lui.
+  const ailleurs = p.activite.genre === 'boire' && p.activite.etape !== 'faire' && p.besoins.soif! < SOIF_PRESSANTE;
+  const q = sansVoyage(promene(p) || ailleurs ? { ...couper(m, p), activite: OISIF } : p);
   return { ...(o ? sansOrdre(q, o.id) : q), refus: { phrase: TROP_FROID, pas: m.sim.pas } };
 }
-/** Ce que `d` mètres dans la neige prendront à sa santé, à partir de ce qu'il a déjà de froid et de faim. En selle, c'est l'affaire de quelques heures. */
+/** Ce que `d` mètres dans la neige prendront à sa santé, à partir de ce qu'il a déjà de froid, de faim et de sommeil. En selle, c'est l'affaire de quelques heures. */
 function coutDuRetour(p: Personne, d: number): number {
   const jours = (d * ROUTE.detours) / (ROUTE.neige * (p.mene?.avec === 'selle' ? ROUTE.selle : 1));
   const froid = (SANTE.bout - p.besoins.froid) / (12 * (FROID.jour + FROID.nuit));
   const faim = (SANTE.bout - p.besoins.faim) / FAIM_PAR_RATION + rationsDe(p.porte, false);
-  return Math.max(0, jours - froid) / SANTE.jours.froid + Math.max(0, jours - faim) / SANTE.jours.faim;
+  const sommeil = (SANTE.bout - p.besoins.sommeil) / (24 * SOMMEIL.eveil);
+  return Math.max(0, jours - froid) / SANTE.jours.froid + Math.max(0, jours - faim) / SANTE.jours.faim + Math.max(0, jours - sommeil) / SANTE.jours.sommeil;
 }
 const TROP_FROID = 'Trop froid pour aller si loin : retour près du feu.';
 /** Où dormir : un lit ou un toit à portée, sinon sur place, plutôt que de rentrer à l'autre bout du pays. */
