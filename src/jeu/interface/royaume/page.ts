@@ -24,6 +24,8 @@ import { creerEstime } from './estime';
 import { creerAujourdhui } from './aujourdhui';
 import { creerReserves } from './reserves';
 import { creerMaisons } from './maisons';
+import { creerPageOutils } from './page-outils';
+import { creerBetes } from './betes';
 import { type EntreeBulle, creerBulle } from './bulle';
 import { raisonDuPoint } from './points';
 import { creerNomDePage, creerStandard } from './standard';
@@ -210,6 +212,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     lieux.set(cle, { x: ou.x, y: ou.y });
     return voir(cle, quoi);
   };
+  // Niveaux éteints (`#eteins=niveaux`), tout est encore dans « Réserves » : `outillage`, `lesBetes`. Allumés, `page-outils.ts` et `betes.ts`.
   /** Les cinq outils : ce qu'on a, son état, et de quoi en avoir un autre. */
   const lesOutils = (v: NonNullable<VueRoyaume['outils']>): HTMLElement => section('Outils', cadre('', v.familles.map((f) => {
     const t = f.taille;
@@ -275,7 +278,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Outils: creerPageOutils(outils, (ou, outil, qualite) => garder(`outil/${ou}/${outil}/${qualite}`, () => imageDe(peintre, { genre: 'outil', outil, qualite, usure: 0 }))), Bêtes: creerBetes(outils), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
@@ -283,8 +286,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     switch (onglet) {
       case 'Réserves': return niveaux || entrepots.ouverte ? rubriques.Réserves!.corps() : h('div', '', rubriques.Réserves!.corps(), ...outillage(v), v.betes.length ? lesBetes(v.betes) : null);
       case 'Gens': return gens(v);
-      case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
-      case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
       default: return rubriques[onglet]!.corps();
     }
   }

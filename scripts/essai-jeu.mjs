@@ -3532,13 +3532,14 @@ async function entretien(vue) {
   const ecrit = () => page.locator('.royaume').innerText();
   verifier(/Se gâte bientôt/.test(await ecrit()) && /Tout ranger/.test(await ecrit()), 'ce qui se gâte, et tout ranger');
   // Les outils et la pêche ont leur écran, dans la même rubrique « Domaine ».
-  for (const [ecran, nom, titre] of [['Réserves', 'se-gate', 'Se gâte bientôt'], ['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche et collets']]) {
+  for (const [ecran, nom, titre] of [['Réserves', 'se-gate', 'Se gâte bientôt'], ['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche']]) {
     await versPage(o, 'Domaine', ecran);
     await o.attendre(400);
     verifier((await ecrit()).includes(titre), `${titre} (${ecran})`);
-    await lire((x) => [...document.querySelectorAll('.royaume h2')].filter((h) => h.textContent === x).at(-1).scrollIntoView({ block: 'start' }), titre);
+    await lire((x) => [...document.querySelectorAll('.royaume :is(h2, .nom-page-r)')].filter((h) => h.textContent === x).at(-1).scrollIntoView({ block: 'start' }), titre);
     await photo(nom);
   }
+  verifier(/En bon état|Tous en bon état/.test(await ecrit()) && /Ligne à pêche/.test(await ecrit()) && !/Collets/.test(await ecrit()), `la page Outils (${await ecrit()})`);
   await versPage(o, 'Domaine', 'Réserves');
   await o.attendre(400);
   await page.locator('.royaume').getByText('Tout ranger', { exact: true }).click();
@@ -4515,7 +4516,9 @@ async function elevage(vue) {
   await t.bouton('Royaume', '.outils');
   await versPage(o, 'Domaine', 'Bêtes');
   await o.attendre(400);
-  verifier(/4 poules/.test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
+  // Le compte de cette basse-cour, petits compris : le jeu a avancé, des poussins ont pu naître.
+  const combien = (await ferme()).enclos[0].troupes.reduce((n, x) => n + x.adultes + (x.petits ?? []).reduce((k, y) => k + y.nombre, 0), 0);
+  verifier(new RegExp(`Basse-cour : ${combien} bêtes[\\s\\S]*4 poules`).test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le pré : peindre, attendre que l'herbe monte, faucher, sécher, mettre en bottes.
@@ -5680,7 +5683,7 @@ async function rangs(vue) {
   await versPage(o, 'Mon rang', 'Niveaux');
   verifier(/Journalier[\s\S]*Quêteux/.test(await texte()) && !/Manouvrier/.test(await texte()), 'trois niveaux au-dessus, pas plus');
   await photo('echelle');
-  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Pêche et collets/], ['Bêtes', /Bêtes et charrettes/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Marché/]]) {
+  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Tous en bon état[\s\S]*Pêche/], ['Bêtes', /Bêtes[\s\S]*Au piquet/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Marché/]]) {
     await aller(ecran);
     verifier(attendu.test(await texte()), `${ecran} (${await texte()})`);
     await photo(ecran.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase());

@@ -93,7 +93,12 @@ describe('où tout se range', () => {
       const a = lire(avant, ONGLETS_ROYAUME);
       const b = lire(apres, rubriquesRoyaume(true, true).flatMap((r) => r.ecrans.flatMap((x) => x.ecran ?? [])));
       expect(a.size, nom).toBeGreaterThan(80);
-      expect([...a].filter((x) => !b.has(x)), nom).toEqual([]);
+      // « Outils » et « Bêtes » disent les mêmes choses autrement : on les cherche plus bas, une par une.
+      const refaites = new Set(['Outils', 'Pêche et collets', 'Bêtes et charrettes'].flatMap((t) => { avant.page.ouvrir(e, 'Réserves'); const s = avant.contenu().tous().find((x) => x.balise === 'section' && x.tous().some((y) => y.balise === 'h2' && y.textContent === t)); return s ? mots(s) : []; }));
+      expect([...a].filter((x) => !b.has(x) && !refaites.has(x)), nom).toEqual([]);
+      const partout = (['Outils', 'Bêtes', 'Chasse'] as const).map((x) => { apres.page.ouvrir(e, x); if (apres.contenu().tous().some((y) => y.dataset['cle'] === 'rangee/a-faire')) apres.contenu().tous().find((y) => y.dataset['cle'] === 'rangee/a-faire')!.click(); return apres.contenu().tous().map((y) => `${y.balise === 'p' ? y.textContent : ''} ${y.getAttribute('aria-label') ?? ''}`).join(' '); }).join(' ');
+      const v = lireRoyaume(e)!;
+      for (const x of [...(v.outils?.familles.flatMap((f) => (f.outils.length ? f.outils.map((y) => y.nom) : [f.manque!])) ?? []), ...v.betes.flatMap((y) => [y.nom, y.phrase.replace(/\.$/, '')]), ...(v.peche ? ['Ligne à pêche', 'Collets', ...(v.peche.raison ? [v.peche.raison] : [])] : [])]) expect(partout, `${nom} : ${x}`).toContain(x);
     }
     // L'essai voit bien les morceaux du chapitre 3.
     const p = ouvrir(mine, 'Réserves', false);

@@ -11,7 +11,5 @@ const RAISONS: Partial<Record<EcranRoyaume, (etat: EtatJeu, v: VueRoyaume) => st
     return n > 1 ? `${n} personnes se plaignent` : n ? 'Quelqu’un se plaint' : '';
   },
   'Ma famille': (_, v) => ([...v.manques, ...v.aSavoir].some((m) => /^(nommer|metier):/.test(m.id)) ? 'Ta famille attend une réponse' : ''),
-  Outils: (_, v) => (v.outils?.familles.some((f) => f.outils[0] && f.outils[0].etat < 0.2) ? 'Un outil est à réparer' : ''),
-  Bêtes: (_, v) => (v.betes.some((b) => b.refus) ? 'Des bêtes ont besoin de toi' : ''),
 };
 export const raisonDuPoint = (ecran: EcranRoyaume, etat: EtatJeu, v: VueRoyaume): string => RAISONS[ecran]?.(etat, v) ?? '';
