@@ -61,7 +61,7 @@ export function sectionTriche(s: Session, peintre: Peintre): { element: HTMLElem
   const champ = h('input', 'champ-triche');
   Object.assign(champ, { type: 'search', placeholder: 'Chercher une ressource', autocomplete: 'off', enterKeyHint: 'done' });
   champ.setAttribute('aria-label', 'Chercher une ressource');
-  champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
+  champ.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') champ.blur(); });
   const liste = h('div', 'puces-triche');
   const nombre = h('input', '');
   Object.assign(nombre, { type: 'number', min: '1', max: String(DON_MAX), inputMode: 'numeric' });

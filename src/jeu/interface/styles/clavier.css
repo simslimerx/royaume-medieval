@@ -69,9 +69,6 @@ kbd {
   .mode-clavier .outils:has(.rangee > :nth-child(7)) .rangee .bi.revenir { grid-column: 1 / -1; }
 }
 
-.groupes { columns: 340px; column-gap: 24px; }
-.groupes section { break-inside: avoid; padding-bottom: 14px; }
-.contenu .groupes h2 { padding: 4px 0 6px; }
 .raccourci { display: grid; grid-template-columns: minmax(118px, auto) 1fr; align-items: center; gap: 12px; min-height: 34px; padding: 4px 0; border-top: 1px solid var(--trait); }
 .noms { display: flex; flex-wrap: wrap; gap: 4px; }
 
