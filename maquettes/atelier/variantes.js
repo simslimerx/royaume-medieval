@@ -80,6 +80,14 @@ const pli = (cle, titre, resume, dedans, ids) => {
   return f;
 };
 
+/** Le standard de toutes les pages : ce qui est à faire, une rangée dans un cadre rouge, avec le nombre ; fermée, sauf dans Aujourd'hui. */
+const aFaire = (lignes, ouverte) => {
+  const s = faire('<section><div class="cadre-r plis-m alerte-r urgent-m"></div></section>');
+  s.firstChild.append(pli('afaire', 'À faire', String(lignes.length), lignes, ['afaire']));
+  if (ouverte) { s.querySelector('[data-pli]').setAttribute('aria-expanded', 'true'); s.querySelector('#pli-afaire').hidden = false; }
+  return s;
+};
+
 /** Le temps, en une ligne tout en haut ; la toucher montre les heures. */
 function bandeauCiel(temps) {
   const ciel = faire('<button type="button" class="pli-m ciel-m" data-pli="temps" data-seul aria-expanded="false"><b></b><span></span></button>');
@@ -165,7 +173,8 @@ window.VARIANTES = {
       const A = lireReserves(jeu, o); if (!A) return;
       const { c, soucis, grille, lignesRangements, lieux, autre, regles, table, pleins, nR, toutes } = A;
       const page = faire('<div class="essentiel-m reserves-m"></div>');
-      const s = soucis(); if (s) page.append(s);
+      const s = soucis(); if (s) page.append(aFaire([...s.querySelectorAll('.ligne-r')]));
+      for (const b of [toutes, table?.querySelector('button')]) b?.classList.add('bouton-m');
       page.append(...grille(), toutes);
       const r = faire('<section><h2>Où et combien</h2><div class="cadre-r plis-m"></div></section>');
       r.lastChild.append(pli('rangements', 'Rangements', `${nR}${pleins.length ? `, dont ${pleins.length} plein${pleins.length > 1 ? 's' : ''}` : ''}`, lignesRangements(), ['rangements']),
@@ -240,7 +249,7 @@ window.VARIANTES = {
       const page = faire('<div class="essentiel-m"></div>');
       const bloc = (titre, ls, id, alerte) => { const s = faire(`<section data-l="${id}"><h2></h2><div class="cadre-r"></div></section>`); s.querySelector('h2').textContent = titre; if (alerte) s.lastChild.classList.add('alerte-r'); s.lastChild.append(...ls); page.append(s); };
       page.append(...bandeauCiel(temps));
-      if (presse.length) bloc(`Ce qui presse (${presse.length})`, presse.map((x) => x.l), 'manque', true);
+      if (presse.length) { const s = aFaire(presse.map((x) => x.l), true); s.dataset.l = 'manque'; page.append(s); }
       else page.append(faire('<p class="rien-m" data-l="manque">Rien ne presse aujourd’hui.</p>'));
       if (savoir.length) bloc('On t’attend', savoir, 'savoir');
       // « Toi » garde sa section et son contenu d'aujourd'hui.
@@ -484,11 +493,12 @@ window.VARIANTES['Royaume · Outils'] = {
   B(jeu) {
     const A = lireOutils(jeu); if (!A) return;
     const { c, outils, autres } = A, page = faire('<div class="essentiel-m outils-m"></div>'), mal = outils.filter((x) => x.mal), bien = outils.filter((x) => !x.mal);
-    if (mal.length) page.append(sectionM(`À faire (${mal.length})`, mal.map((x) => ligneOutil(x, true)), true));
+    if (mal.length) page.append(aFaire(mal.map((x) => ligneOutil(x, true))));
     const s = faire(`<section><h2>${mal.length ? 'En bon état' : 'Tous en bon état'}</h2><div class="grille-m"></div></section>`);
     for (const x of bien) { const b = faire(`<div class="res-m"><span><b></b><em></em>${jaugeM(x)}</span></div>`); b.prepend(x.img); b.querySelector('b').textContent = x.nom; b.querySelector('em').textContent = x.de; lier(b, x.id); s.lastChild.append(b); }
     if (bien.length) page.append(s);
-    page.append(sectionM('Pêche et collets', lignesPeche(autres))); c.replaceChildren(page);
+    const peche = lignesPeche(autres).filter((x) => propre(x.querySelector('b')) !== 'Collets'); // les collets sont dans Chasse
+    if (peche.length) page.append(sectionM('Pêche', peche)); c.replaceChildren(page);
   },
   /** De grandes cases, une par outil ; en toucher une ouvre son détail dessous. */
   C(jeu) {
@@ -591,9 +601,7 @@ window.VARIANTES['Royaume · Bêtes'] = {
     const urgent = soucis.filter((s) => s.bouton !== 'Bâtir');
     if (urgent.length) {
       const rangs = urgent.map((q) => { const l = ligneSouci(q); l.querySelector('.doux').textContent = lieux.find((x) => x.e === q.enclos).nom; return l; });
-      // Une rangée dans son cadre, comme « Lettres » : la toucher ouvre les lignes dessous.
-      const s = faire('<section><div class="cadre-r plis-m alerte-r urgent-m"></div></section>');
-      s.firstChild.append(pli('urgent', 'Urgent', String(urgent.length), rangs, [])); page.append(s);
+      page.append(aFaire(rangs));
     }
     for (const { e, l, nom } of lieux) {
       const batir = soucis.filter((x) => x.enclos === e && x.bouton === 'Bâtir');
@@ -716,7 +724,7 @@ const aFaireM = (A) => [
   ...A.maisons.filter((m) => m.mal && m.repare).map((m) => rangM(TOIT_M, m.toit, m.nom, reparerM(m), [m.id], true)),
   ...A.lieux.filter((l) => l.panne).map((l) => rangM(l.i, `${l.nom} est en panne`, l.ou || 'Quatre bûches et quatre pierres', boutonM('Réparer', { reste: `${l.nom} est remis en état.` }), [l.id], true)),
 ];
-const urgentM = (A, ouvert) => { const l = aFaireM(A); if (!l.length) return []; const s = faire('<section><div class="cadre-r plis-m alerte-r urgent-m"></div></section>'); s.firstChild.append(pli('afaire', 'À faire', String(l.length), l, [])); if (ouvert) deplier0(s); return [s]; };
+const urgentM = (A) => { const l = aFaireM(A); return l.length ? [aFaire(l)] : []; };
 const PLACE_M = 'M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z';
 /** Une section par zone commune, avec ce qu'elle contient ; son terrain en dernière ligne. */
 const communsM = (A, dejaDit) => (A.zones.length ? A.zones.map((z) => sectionM(z.nom, [
@@ -732,7 +740,6 @@ const dessinMaison = (m) => {
   if (m.chantier) return '<svg viewBox="0 0 64 52" class="dessin-m" aria-hidden="true"><path d="M12 47V34h40v13z" fill="#d9c08c" stroke="#2a1a16" stroke-width="1.8"/><path d="M12 34V22M52 34V22M8 24L32 8l24 16" fill="none" stroke="#2a1a16" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M12 40h40M22 34v6M36 34v6M29 40v7M44 40v7" stroke="#2a1a16" stroke-width="1"/></svg>';
   return `<svg viewBox="0 0 64 52" class="dessin-m" aria-hidden="true"><path d="M12 24h40v23H12z" fill="#ead5a2" stroke="#2a1a16" stroke-width="1.8"/><path d="M5 27L18 7h28l13 20z" fill="${paille}" stroke="#2a1a16" stroke-width="1.8" stroke-linejoin="round"/>${trou ? '<path d="M24 13l7-2 5 6-4 6-8-2z" fill="#2a1a16"/><path d="M44 17l4 1 1 5-5-1z" fill="#2a1a16"/>' : '<path d="M19 12l-4 10M27 11l-2 12M36 11l2 12M44 12l5 10" stroke="#2a1a16" stroke-width=".9" opacity=".55"/>'}${lits || '<path d="M27 47V34h10v13z" fill="#6b4a2c" stroke="#2a1a16" stroke-width="1.4"/>'}</svg>`;
 };
-const deplier0 = (s) => { const b = s.querySelector('[data-pli]'); b.setAttribute('aria-expanded', 'true'); s.querySelector('#pli-' + b.dataset.pli).hidden = false; };
 const gesteMaison = (m) => (m.mal && m.repare ? reparerM(m) : !m.lits && !m.chantier ? boutonM('Meubler', { va: m.meubler, dit: 'Les lits sont dans Dormir.' }) : boutonM('Voir', { va: m.va, dit: m.nom }, true));
 const ligneMaison = (m, simple) => rangM(TOIT_M, m.nom, m.chantier ? m.dit : [m.dit, m.toit && m.toit !== 'Bon toit' ? m.toit.replace(/^T/, 't') : ''].filter(Boolean).join(', '), simple ? boutonM('Voir', { va: m.va, dit: m.nom }, true) : gesteMaison(m), [m.id], !simple && (m.mal && m.repare || !m.lits && !m.chantier), m.etat, m.chantier);
 window.VARIANTES['Royaume · Maisons'] = {
@@ -767,5 +774,86 @@ window.VARIANTES['Royaume · Maisons'] = {
     page.append(lits, sectionM('Toits', toits.map((m) => rangM(TOIT_M, m.nom, m.toit, m.mal && m.repare ? reparerM(m) : boutonM('Voir', { va: m.va, dit: m.nom }, true), [m.id], m.mal && m.repare, m.etat))));
     const ch = A.maisons.filter((m) => m.chantier); if (ch.length) page.append(sectionM('En chantier', ch.map((m) => ligneMaison(m, true))));
     page.append(...communsM(A)); A.c.replaceChildren(page);
+  },
+};
+
+/** Lit la page « Ouvriers » : chacun de mes gens, qui se présente, le babillard, ceux de passage. */
+function lireGensM(jeu, o) {
+  const c = jeu.querySelector('.contenu'); if (!c || c.querySelector('.ecran-r') || !c.querySelector('.personne-r')) return null;
+  const sec = (t) => [...c.querySelectorAll('section')].filter((s) => propre(s.querySelector('h2')).startsWith(t));
+  const bouton = (b, texte, classe) => { if (!b) return null; b.className = `regler-m ${classe || 'discret'}`; if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', propre(b)); b.textContent = texte; return b; };
+  const gens = [...c.querySelectorAll('.personne-r:not(.candidat-r)')].map((a) => {
+    const nom = propre(a.querySelector('b')), plainte = propre(a.querySelector('.manque-r')), dl = {};
+    for (const t of a.querySelectorAll('dt')) { const d = t.nextElementSibling; dl[propre(t)] = d.querySelector('li') ? [...d.querySelectorAll('li')].map(propre).join(', puis ').replace(/, puis (.)/g, (_, x) => ', puis ' + x.toLowerCase()) : propre(d).replace(/\.$/, ''); }
+    const du = /Tu lui dois (.+? pièces?)/.exec(dl.Salaire || '')?.[1], part = /ou (il|elle) partira dans (\d+) (jours?)/.exec(plainte), de = (q) => a.querySelector(`[data-cle^="${q}/"]`);
+    const mal = /dort dehors/.test(plainte) ? 'Dort dehors' : /pas payée?/.test(plainte) ? (/payée/.test(plainte) ? 'Pas payée' : 'Pas payé') : /a faim/.test(plainte) ? 'A faim' : /trop froid/.test(plainte) ? 'A trop froid' : /à bout/.test(plainte) ? 'À bout de forces' : '';
+    return { id: a.dataset.l, nom, img: a.querySelector('.portrait'), metier: propre(a.querySelector('p .doux')), fait: propre(a.querySelector('.fait-r span')), jauges: a.querySelector('.jauges-r'), dl, du, mal, part: part && `${majuscule(part[1])} partira dans ${part[2]} ${part[3]}`,
+      boutons: [bouton(de('travaux'), 'Travaux'), bouton(de('payer'), 'Payer', 'fort'), bouton(de('salaire'), 'Salaire'), bouton(de('renvoyer'), 'Renvoyer'), bouton(a.querySelector('.voir'), 'Voir')].filter(Boolean) };
+  });
+  const t = [...c.querySelectorAll('.resume-r b')].map(propre), accueil = c.querySelector('.accueil-r');
+  return { c, gens, n: +t[0] || 0, jour: t[1] || '0', candidats: [...c.querySelectorAll('.candidat-r')], accueil: propre(accueil), panneaux: sec('Babillard'), passage: sec('De passage')[0], dormir: Object.entries(o.D.ecrans).find(([, e]) => e.nom === 'meubler › Dormir')?.[0] || o.D.depart.meubler, carte: o.D.depart.accueil, bouton };
+}
+const ligneG = (img, titre, suite, b, ids, mal) => { const l = faire(`<div class="ligne-r${mal ? ' attention' : ''}"><p><b></b><span class="doux"></span></p></div>`); if (img) l.prepend(img.cloneNode(true)); l.querySelector('b').textContent = titre; l.querySelector('.doux').textContent = suite; if (b) l.append(b); lier(l, ...ids); return l; };
+/** Ceux qui se plaignent : un même souci, une seule ligne. */
+const plaintesM = (A) => {
+  const dehors = A.gens.filter((g) => g.mal === 'Dort dehors'), l = [], loger = () => boutonM('Loger', { va: A.dormir, dit: 'Un lit sous un toit, ou une hutte.' });
+  if (dehors.length > 1) l.push(ligneG(dehors[0].img, `${dehors.length} ouvriers dorment dehors`, dehors[0].part.replace(/^(Il|Elle) partira/, 'Ils partiront'), loger(), dehors.map((g) => g.id), true));
+  for (const g of A.gens) if (g.mal && !(g.mal === 'Dort dehors' && dehors.length > 1)) l.push(ligneG(g.img, `${g.nom} ${g.mal === 'Dort dehors' ? 'dort dehors' : /payé/.test(g.mal) ? 'n’est ' + g.mal.toLowerCase() : g.mal === 'À bout de forces' ? 'est à bout de forces' : g.mal.toLowerCase()}`, g.du ? `Tu lui dois ${g.du}` : g.part, g.mal === 'Dort dehors' ? loger() : g.du ? boutonM('Payer', { reste: `${g.nom} est payé.` }) : boutonM('Voir', { va: A.carte, dit: g.nom }), [g.id], true));
+  return l.length ? [aFaire(l)] : [];
+};
+/** Qui se présente : son salaire et « Engager » sur deux lignes. */
+const candidatsM = (A) => (A.candidats.length ? [sectionM(A.candidats.length > 1 ? 'Ils cherchent du travail' : 'Cherche du travail', A.candidats.map((a) => {
+  const metier = propre(a.querySelector('p .doux')).split('.')[0], habituel = A.bouton(a.querySelector('.lien-r'), `Habituel : ${/(\d+) pièces/.exec(propre(a.querySelector('.lien-r')))?.[1] || ''}`), x = faire('<div class="candidat-m"></div>'), r = faire('<div class="offre-m"></div>');
+  x.append(ligneG(a.querySelector('.portrait'), `${propre(a.querySelector('b'))}, ${metier.toLowerCase()}`, 'Son salaire, en pièces par jour :', A.bouton(a.querySelector('[data-cle^="engager/"]'), 'Engager', 'fort'), []));
+  r.append(a.querySelector('.compteur-r')); if (habituel) r.append(habituel); r.append(A.bouton(a.querySelector('.voir'), 'Voir')); x.append(r); lier(x, a.dataset.l); return x;
+}))] : []);
+const accueilM = (A) => (!A.accueil || A.candidats.length ? [] : [ligneG(faire(trace('M12 5v14M5 12h14')), 'Engager quelqu’un', /pose un lit/.test(A.accueil) ? 'Il faut un lit de plus' : A.accueil, /pose un lit/.test(A.accueil) ? boutonM('Poser', { va: A.dormir, dit: 'Un lit sous un toit, ou une hutte.' }, true) : null, ['accueil'])]);
+/** Le babillard et ceux de passage, repliés en bas. */
+const resteGens = (A) => {
+  const s = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), z = s.lastChild;
+  A.panneaux.forEach((p, i) => {
+    const avis = [...p.querySelectorAll('.papier-r')], nouvel = p.querySelector('[data-cle^="avis/"]'), dedans = avis.map((a) => { const [quand, qui] = [...a.querySelectorAll('span')].map(propre); return ligneG(null, propre(a.querySelector('b')), `${quand} : ${qui.replace(/^P(ersonne)/, 'p$1')}`, A.bouton(a.querySelector('.oter-r'), 'Retirer'), []); });
+    if (nouvel) dedans.push(ligneG(null, avis.length ? 'Un autre travail ?' : 'Aucun avis', 'Tes gens lisent le panneau', A.bouton(nouvel, 'Écrire', ''), [])); else dedans.push(ligneG(null, 'Pas encore de babillard', 'Tes gens y liront les travaux à faire', boutonM('Poser', { va: null, reste: 'Construire, Jardin.' }), []));
+    const tient = p.querySelector('.choix-r'); if (tient) { const t = faire('<div class="tient-m"><span class="doux">Qui le tient ?</span></div>'); t.append(tient); dedans.push(t); }
+    z.append(pli('babillard-' + i, propre(p.querySelector('h2')), nouvel ? (avis.length ? `${avis.length} avis` : 'Aucun avis') : 'À poser', dedans, ['babillard']));
+  });
+  if (A.passage) { const l = [...A.passage.querySelectorAll('.ligne-r')]; z.append(pli('passage', 'De passage', String(l.length), l, ['passage'])); }
+  return s;
+};
+const faitG = (g) => g.mal || g.fait;
+/** La fiche d'une personne : ses six jauges, son contrat, ses boutons. */
+const ficheG = (g, sansFait) => {
+  const x = faire('<div class="fiche-m"></div>'); if (!sansFait) { const f = faire('<p class="doux"></p>'); f.textContent = g.fait + (g.part ? `. ${g.part}` : ''); x.append(f); }
+  x.append(g.jauges);
+  const e = Object.entries(g.dl); if (e.length) { const d = faire('<dl class="contrat-m"></dl>'); for (const [k, t] of e) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = t; d.append(a, b); } x.append(d); }
+  const r = faire('<div class="gestes-m"></div>'); r.append(...g.boutons); x.append(r); return x;
+};
+const titreGens = (A) => `Mes gens${+A.jour.replace(/\s/g, '') ? ` : ${A.jour} pièces par jour` : ''}`;
+const pageGens = () => faire('<div class="essentiel-m gens-m"></div>');
+window.VARIANTES['Royaume · Ouvriers'] = {
+  /** Une ligne par personne ; la toucher ouvre sa fiche dessous. */
+  B(jeu, o) {
+    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), s = sectionM(titreGens(A), []); s.lastChild.classList.add('plis-m'); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
+    A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="pli-m qui-m${g.mal ? ' mal' : ''}" data-pli="g-${i}" data-seul aria-expanded="false"><span class="texte-m"><b></b><em></em></span></button>`); b.prepend(g.img); b.querySelector('b').textContent = `${g.nom}, ${g.metier.toLowerCase()}`; b.querySelector('em').textContent = faitG(g); lier(b, g.id); const p = faire(`<div class="dedans-m" id="pli-g-${i}" hidden></div>`); p.append(ficheG(g, !g.mal)); s.lastChild.append(b, p); });
+    page.append(...plaintesM(A), ...candidatsM(A), s); s.lastChild.append(...accueilM(A)); page.append(resteGens(A)); A.c.replaceChildren(page);
+  },
+  /** Des portraits en cases ; un point rouge si la personne se plaint. */
+  C(jeu, o) {
+    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), s = faire('<section><h2></h2><div class="grille-m"></div></section>'), haut = [...plaintesM(A), ...candidatsM(A)]; s.firstChild.textContent = titreGens(A); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
+    A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="res-m visage-m" data-pli="g-${i}" data-seul aria-expanded="false"><b></b><em></em></button>`), j = g.jauges.querySelector('.jauge-r').cloneNode(true); b.prepend(g.img); b.querySelector('b').textContent = g.nom; b.querySelector('em').textContent = g.mal || g.metier; b.append(j); if (g.mal) { b.classList.add('mal'); b.append(faire('<i class="point-m"></i>')); } lier(b, g.id); const p = faire(`<div class="dedans-m cadre-r" id="pli-g-${i}" hidden></div>`); p.append(ficheG(g)); s.lastChild.append(b, p); });
+    page.append(...haut, s); const a = accueilM(A); if (a.length) { const x = sectionM('', a); x.firstChild.remove(); x.classList.add('suite-m'); page.append(x); } page.append(resteGens(A)); A.c.replaceChildren(page);
+  },
+  /** Une rangée de portraits, et toujours une fiche ouverte dessous. */
+  D(jeu, o) {
+    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), haut = [...plaintesM(A), ...candidatsM(A)], s = faire('<section><h2></h2><div class="ceinture-m rang-gens"></div></section>'), dessous = []; s.firstChild.textContent = titreGens(A); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
+    const la = Math.max(0, A.gens.findIndex((g) => g.mal));
+    A.gens.forEach((g, i) => { const b = faire(`<button type="button" class="${g.mal ? 'mal' : ''}" data-pli="g-${i}" data-volet aria-expanded="${i === la}"><em></em></button>`); b.prepend(g.img); b.querySelector('em').textContent = g.nom; if (g.mal) b.append(faire('<i class="point-m"></i>')); lier(b, g.id); s.lastChild.append(b); const p = faire(`<div class="dedans-m cadre-r" id="pli-g-${i}"></div>`), t = faire('<p class="nom-m"><b></b><span></span></p>'); t.firstChild.textContent = `${g.nom}, ${g.metier.toLowerCase()}`; t.lastChild.textContent = g.mal; p.hidden = i !== la; p.append(t, ficheG(g)); dessous.push(p); });
+    s.append(...dessous); page.append(...haut, s); const a = accueilM(A); if (a.length) { const x = sectionM('', a); x.firstChild.remove(); x.classList.add('suite-m'); page.append(x); } page.append(resteGens(A)); A.c.replaceChildren(page);
+  },
+  /** Comme aujourd'hui, tout est visible sans toucher, mais serré : une petite fiche par personne. */
+  E(jeu, o) {
+    const A = lireGensM(jeu, o); if (!A) return; const page = pageGens(), haut = [...plaintesM(A), ...candidatsM(A)], s = faire('<section><h2></h2></section>'); s.firstChild.textContent = titreGens(A); lier(s.firstChild, 'equipe-0', 'equipe-1', 'equipe-2');
+    for (const g of A.gens) { const x = faire('<div class="cadre-r carte-m"></div>'), voir = g.boutons.pop(); x.append(ligneG(g.img, `${g.nom}, ${g.metier.toLowerCase()}`, faitG(g), voir, [], !!g.mal)); const f = ficheG(g, true), r = f.querySelector('.gestes-m'); f.querySelector('.contrat-m')?.remove(); if (g.dl.Dort) { const d = faire('<p class="doux court-m"></p>'); d.textContent = [g.dl.Dort.replace(/^Pas encore de lit.*/, 'Pas de lit'), g.dl.Famille || (g.dl.Salaire || '').split('. ')[0].replace(/^N/, 'n')].filter(Boolean).join(', '); r.before(d); } if (!r.children.length) r.remove(); x.append(f); lier(x, g.id); s.append(x); }
+    page.append(...haut, s); const a = accueilM(A); if (a.length) { const x = sectionM('', a); x.firstChild.remove(); x.classList.add('suite-m'); page.append(x); } page.append(resteGens(A)); A.c.replaceChildren(page);
   },
 };

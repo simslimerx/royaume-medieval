@@ -129,3 +129,26 @@ img.image-res, img[data-m] { object-fit: contain; }
 .puces-m { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; } .puce-m { min-height: 36px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 18px; background: var(--fond); font-size: 13px; }
 @media (min-width: 700px) { .maisons-m .deux-m { grid-template-columns: repeat(3, 1fr); } }
 .maisons-m .jauge-r.fait i { background: var(--encre-douce); }
+
+/* Le même dessin de 28 pixels au début de chaque ligne, sur toutes les pages. */
+.essentiel-m .ligne-r.ligne-r.ligne-r > :is(.icone, .image-outil, img) { flex: none; width: 28px; height: 28px; }
+.reserves-m .bouton-m.bouton-m { display: block; width: auto; min-width: 76px; min-height: 36px; margin: 6px auto 0; padding: 0 14px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--encre); font-size: 13px; font-weight: 600; text-decoration: none; } .reserves-m section .bouton-m.bouton-m { margin-left: 0; }
+.essentiel-m > .ciel-m ~ section > .urgent-m { margin-top: 8px; } .reserves-m .bouton-m.bouton-m { margin-left: 0; }
+.chasse-m .ligne-r .manque-r { font-size: 12.5px; line-height: 1.25; }
+
+/* Sur téléphone, jamais de barre de défilement : la page glisse au doigt. */
+html:not([data-format='ordinateur']) * { scrollbar-width: none; } html:not([data-format='ordinateur']) ::-webkit-scrollbar { display: none; }
+.gens-m .ligne-r.ligne-r.ligne-r > .portrait, .qui-m > .portrait { flex: none; width: 28px; height: 28px; border-radius: 7px; object-fit: cover; }
+.qui-m > .texte-m.texte-m { text-align: left; font-size: 14px; color: var(--encre); white-space: normal; } .texte-m b { display: block; line-height: 1.25; } .texte-m em { display: block; font-style: normal; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); } .qui-m.mal em { color: var(--accent); } .gens-m .qui-m { min-height: 46px; }
+.gens-m .attention .doux { color: var(--accent); }
+.fiche-m > .doux { margin: 0 0 4px; font-size: 13px; } .gens-m .dedans-m.cadre-r { padding-block: 9px; } .gens-m .plis-m > .dedans-m { padding-bottom: 9px; }
+.fiche-m .jauges-r.jauges-r { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px 12px; margin: 0; padding: 0; } .fiche-m .mesure-r.mesure-r { display: grid; grid-template-columns: 15px 1fr; gap: 1px 4px; align-items: center; min-width: 0; font-size: 12px; } .fiche-m .mesure-r .icone { width: 15px; height: 15px; } .fiche-m .mesure-r .jauge-r { grid-column: 1 / -1; width: 100%; margin: 0; }
+.contrat-m { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; font-size: 13px; line-height: 1.3; } .contrat-m dt { color: var(--encre-douce); } .contrat-m dd { margin: 0; font-weight: 600; }
+.gestes-m { display: flex; flex-wrap: wrap; gap: 8px 4px; margin-top: 9px; } .gestes-m .regler-m.regler-m.regler-m { flex: 1 1 0; width: auto; min-width: 68px; max-width: 110px; }
+.offre-m { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 8px; font-size: 13px; } .offre-m .compteur-r { flex: none; } .offre-m .compteur-r :is(button, input) { min-width: 32px; width: 34px; height: 32px; min-height: 32px; padding: 0; font-size: 15px; text-align: center; } .offre-m > .doux { white-space: nowrap; font-size: 12.5px; }
+.tient-m { padding: 6px 0; font-size: 13px; } .tient-m .choix-r { margin-top: 4px; } .tient-m .choix-r button { min-height: 34px; font-size: 13px; }
+.gens-m .visage-m { position: relative; flex-direction: column; gap: 1px; padding: 6px 8px 8px; text-align: center; } .visage-m .portrait { width: 48px; height: 48px; border-radius: 10px; } .visage-m b { font-size: 14px; } .visage-m .jauge-r { width: 100%; margin-top: 3px; } .visage-m.mal em { color: var(--accent); }
+.rang-gens { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } .rang-gens .portrait { width: 40px; height: 40px; border-radius: 9px; } .nom-m { margin: 0 0 3px; font-size: 14px; } .nom-m span { margin-left: 8px; color: var(--accent); font-size: 13px; }
+.carte-m { padding-bottom: 9px !important; } .carte-m + .carte-m { margin-top: 7px; } .carte-m .jauges-r.jauges-r { grid-template-columns: repeat(6, 1fr); gap: 6px; } .carte-m .mesure-r.mesure-r { grid-template-columns: 1fr; justify-items: center; font-size: 0; } .carte-m .mesure-r > span:not(.jauge-r) { display: none; } .court-m.court-m { margin: 7px 0 0; font-size: 12.5px; }
+.gens-m > .suite-m { margin-top: 7px !important; }
+.offre-m .regler-m.regler-m.regler-m { width: auto; padding: 0 9px; } .offre-m .regler-m.regler-m.regler-m:last-child { width: 76px; }

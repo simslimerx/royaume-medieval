@@ -5,7 +5,7 @@
       "lignes": [
         "La version B, « l’essentiel d’abord », en compact : phrases courtes, petits boutons alignés, peu d’espace.",
         "En haut, le temps qu’il fait, en une ligne.",
-        "« Ce qui presse » : une ligne par sorte de problème (« 3 ouvriers dorment dehors »), avec le bouton qui le règle : Ramasser, Loger, Poser.",
+        "« À faire », ouverte d’avance : une ligne par sorte de problème (« 3 ouvriers dorment dehors »), avec le bouton qui le règle : Ramasser, Loger, Poser.",
         "« On t’attend » : la lettre, le marchand, les voisins, avec Lire, Y aller, Choisir, Répondre.",
         "« Toi » : sa propre section, toujours ouverte.",
         "« Le reste » : Travaux en cours (ouvert) et Lettres (repliées).",
@@ -25,7 +25,7 @@
       "menu": "Royaume, Biens, Maisons",
       "lignes": [
         "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
-        "« À faire » : une rangée dans son cadre, comme « Urgent », fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
+        "« À faire » : une rangée dans son cadre, comme sur les autres pages, fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
         "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
         "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir."
       ]
@@ -33,7 +33,8 @@
   ],
   "aconfirmer": [],
   "deja": [
-    "Sur ordinateur, tout se voit sans bouton « Plus ». Sur téléphone, le bouton « Plus » reste."
+    "Sur ordinateur, tout se voit sans bouton « Plus ». Sur téléphone, le bouton « Plus » reste.",
+    "Sur téléphone, aucune barre de défilement : la page glisse au doigt."
   ],
   "variantes": {
     "Royaume · Aujourd’hui": {
@@ -64,24 +65,30 @@
     "Royaume · Maisons": {
       "A": "Avant",
       "D": "Choisi"
+    },
+    "Royaume · Ouvriers": {
+      "A": "Avant",
+      "B": "B · lignes",
+      "C": "C · portraits",
+      "D": "D · une fiche",
+      "E": "E · tout ouvert"
     }
   },
   "ouverture": {
-    "ou": "av_maisons",
-    "menu": "Royaume · Maisons",
-    "droite": "D"
+    "ou": "gens_varies",
+    "menu": "Royaume · Ouvriers",
+    "droite": "B"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
     "Royaume · Chasse": "C",
-    "Royaume · Maisons": "D"
-  },
-  "prefere": {
+    "Royaume · Maisons": "D",
     "Royaume · Réserves": "B",
     "Royaume · Biens": "F",
     "Royaume · Outils": "B",
     "Royaume · Bêtes": "D"
   },
+  "prefere": {},
   "attente": [
     {
       "menu": "Royaume, les boutons du bas",
@@ -97,7 +104,7 @@
       "menu": "Royaume, Biens, Réserves",
       "lignes": [
         "La version B : tout sur une seule page.",
-        "« À ranger » d’abord : les rangements pleins et les tas par terre, avec Poser et Ranger.",
+        "« À faire » d’abord, une rangée fermée : les rangements pleins et les tas par terre, avec Poser et Ranger.",
         "Les ressources en petites cases : en toucher une dit où elle est.",
         "« Où et combien », replié : Rangements, et Quantités à garder."
       ]
@@ -105,17 +112,17 @@
     {
       "menu": "Royaume, Biens, Outils",
       "lignes": [
-        "La version B : « À faire » d’abord, les outils usés ou qui manquent, avec Réparer ou Tailler.",
+        "La version B : « À faire » d’abord, une rangée fermée, les outils usés ou qui manquent, avec Réparer ou Tailler.",
         "« En bon état » : les autres en petites cases, avec leur jauge.",
-        "« Pêche et collets », en bas, comme aujourd’hui."
+        "« Pêche », en bas. Les collets sont seulement dans Chasse."
       ]
     },
     {
       "menu": "Royaume, Biens, Bêtes",
       "lignes": [
-        "La version D, par enclos, avec une section « Urgent » tout en haut.",
-        "« Urgent » : seulement ce qui ne peut pas attendre, les bêtes malades ou qui ont faim, avec le nom de l’enclos.",
-        "« Urgent » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
+        "La version D, par enclos, avec une section « À faire » tout en haut.",
+        "« À faire » : seulement ce qui ne peut pas attendre, les bêtes malades ou qui ont faim, avec le nom de l’enclos.",
+        "« À faire » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
         "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
         "Les mêmes bêtes dans deux enclos restent séparées."
       ]

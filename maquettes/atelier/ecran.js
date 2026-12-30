@@ -92,6 +92,11 @@ function reperer() {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     return;
   }
+  if (c && D.ecrans[ici].menu.endsWith('Ouvriers')) {
+    for (const [q, n] of [['.resume-r > div', 'equipe'], ['.personne-r:not(.candidat-r)', 'gens'], ['.candidat-r', 'candidat']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
+    for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
+    const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
+  }
   if (c && /(Outils|Bêtes|Chasse|Maisons)$/.test(D.ecrans[ici].menu)) return $$('.resume-r > div', c).forEach((e, i) => { e.dataset.l = 'habite-' + i; }), $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-', M: 'maison-' }[D.ecrans[ici].menu.slice(10, 11)] + i; });
   if (!c || !D.ecrans[ici].menu.endsWith('Aujourd’hui') || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });
@@ -201,9 +206,9 @@ function surLaCarte(ev) {
 }
 addEventListener('message', (e) => {
   const m = e.data || {};
-  if (m.quoi === 'donnees') { D = m.D; D.variantes = window.VARIANTES; choixVariantes = m.choix || {}; duo = !!m.duo; format = m.format; montrer(D.depart[m.ou] || m.ou || D.depart.accueil); }
+  if (m.quoi === 'donnees') { D = m.D; D.variantes = window.VARIANTES; choixVariantes = m.choix || {}; duo = !!m.duo; format = document.documentElement.dataset.format = m.format; montrer(D.depart[m.ou] || m.ou || D.depart.accueil); }
   if (!D) return;
-  if (m.quoi === 'format') { format = m.format; setTimeout(() => montrer(ici), 60); }
+  if (m.quoi === 'format') { format = document.documentElement.dataset.format = m.format; setTimeout(() => montrer(ici), 60); }
   if (m.quoi === 'aller') aller(D.depart[m.ou] || m.ou);
   if (m.quoi === 'suivre') aller(m.k, m.dit, true);
   if (m.quoi === 'duo') duo = m.oui;

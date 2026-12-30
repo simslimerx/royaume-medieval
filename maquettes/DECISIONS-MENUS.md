@@ -6,6 +6,17 @@ La maquette : `maquettes/menus.html` (un seul fichier, à ouvrir dans un navigat
 
 **Ne rien appliquer au jeu pour l'instant.** Le créateur l'a demandé le 30 décembre : certaines sections sont finies, mais pas toutes. Tout sera remis ensemble, quand il le dira.
 
+## Le standard de toutes les pages de Royaume (30 décembre)
+
+Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celles qui viendront (Gens, Mon rang, Argent).
+
+- **« À faire »** : un seul nom partout pour ce qui demande quelque chose (remplace « Ce qui presse », « À ranger », « Urgent »). Tout en haut, une rangée dans un cadre rouge : « À faire » à gauche, le nombre à droite, le chevron. Fermée quand on arrive ; **ouverte d'avance seulement dans Aujourd'hui**. Absente s'il n'y a rien. Chasse n'en a pas.
+- **Les boutons en double restent** : un souci peut avoir son bouton rouge dans « À faire » et aussi sur sa ligne plus bas. Le créateur les garde exprès, au cas où.
+- **Le dessin au début d'une ligne** : 28 pixels partout (c'était 20, 26, 28 ou 34).
+- **Pas de lien souligné** : un vrai bouton clair.
+- **Sur téléphone, jamais de barre de défilement visible**, dans tout le jeu : les pages et les listes glissent au doigt (`scrollbar-width: none`). Sur ordinateur, elle reste.
+- **Une chose n'est qu'à un endroit** : les collets sont dans Chasse, plus dans Outils.
+
 ## Menus arrêtés
 
 ### Royaume, Biens, page « Chasse » (30 décembre)
@@ -32,7 +43,7 @@ Comme pour « Chasse », la maquette la montre avec son nom en haut et la bulle 
 
  Les deux cases du haut (habitants, lits prêts) disparaissent.
 
-1. **« À faire »**, une rangée dans un cadre rouge, comme « Urgent » dans « Bêtes » : le nom à gauche, le nombre de lignes à droite, le chevron. Fermée quand on arrive ; la toucher ouvre les lignes dessous, dans le même cadre. Absente s'il n'y a rien. Dedans :
+1. **« À faire »**, une rangée dans un cadre rouge, comme sur les autres pages (voir le standard) : le nom à gauche, le nombre de lignes à droite, le chevron. Fermée quand on arrive ; la toucher ouvre les lignes dessous, dans le même cadre. Absente s'il n'y a rien. Dedans :
    - « 1 habitant sans lit » / « Place libre dans Maison 4 » (une maison finie sans aucun lit ; sinon « Pose un lit de plus ») / **Poser** : ouvre Construire, Meubler, avec « Les lits sont dans Dormir. »
    - « Toit troué » / « Maison 2 » / **Réparer**. De même « Toit qui vieillit », « Toit brûlé », « Toit abîmé par la tempête ». Seulement quand le jeu dit que cela presse (`presse` dans `aReparer`) et que la réparation n'est pas déjà demandée.
    - « Le four est en panne » / « Zone commune 1 » / **Réparer** : le « Remettre en état » d'aujourd'hui.
@@ -59,7 +70,7 @@ Le créateur a comparé plusieurs présentations et choisi « l'essentiel d'abor
 La page, de haut en bas :
 
 1. **Le temps**, en une ligne (nouveau) : pictogramme du jour, « Pluie le matin » en gras, à droite « demain : nuageux », et un chevron. La toucher déplie les deux lignes d'aujourd'hui (« Aujourd’hui : Pluie le matin, de 5 h à 14 h », « Demain : Nuageux »). La section « Le temps » disparaît.
-2. **« Ce qui presse (3) »** remplace « Ce qui manque », cadre rouge, le nombre de lignes entre parenthèses. Une ligne par sorte de problème : titre court en gras, explication en petit, et un bouton rouge qui mène là où ça se règle.
+2. **« À faire »** (voir le standard), ouverte d'avance, remplace « Ce qui manque ». Une ligne par sorte de problème : titre court en gras, explication en petit, et un bouton rouge qui mène là où ça se règle.
    - Hiver : « L’hiver arrive dans 3 jours » / « Il manque 5 jours de nourriture » / bouton **Ramasser** : passe en Agir, avec « Tiens le doigt sur un buisson pour cueillir ses baies. »
    - Lits : « 3 ouvriers dorment dehors » (un seul : « Colin dort dehors ») / « Un lit ou une hutte avant 3 jours » (le délai le plus court) / bouton **Loger** : ouvre Construire, Meubler, Dormir. La ligne « Il manque 1 lit » se fond dans celle-ci ; si personne ne dort dehors, elle reste seule : « Il manque 1 lit » / « Pose un lit sous un toit ».
    - Rangements pleins : « Plus de place : bois et pierre » / « Pose un bûcher et un tas de pierres » / bouton **Poser** : ouvre Construire, Jardin, Abris.
@@ -72,7 +83,7 @@ La page, de haut en bas :
    - **Travaux en cours** : ouverte d'avance, le nombre de travaux à droite ; mêmes lignes qu'aujourd'hui, ou « Aucun chantier, aucun champ, rien de désigné. » On peut la replier.
    - **Lettres** (leur nombre), repliée ; absente s'il n'y en a pas.
 
-La page est compacte, à la demande du créateur : titres de section de 16 pixels avec 10 pixels au-dessus et 4 au-dessous, lignes de 44 pixels au moins avec 4 pixels d'air, texte de 14 pixels, explications de 12,5, pictogrammes de 20.
+La page est compacte, à la demande du créateur : titres de section de 16 pixels avec 10 pixels au-dessus et 4 au-dessous, lignes de 44 pixels au moins avec 4 pixels d'air, texte de 14 pixels, explications de 12,5, pictogrammes de 28 (voir le standard).
 
 Tous les boutons de la page (Ramasser, Loger, Poser, Lire, Y aller, Choisir, Répondre, Voir, Relire) ont la même petite taille, 76 sur 32 pixels (texte de 13 pixels) ; la zone qui répond au doigt reste d'au moins 44 pixels de haut, sans se voir. Ils s'alignent en une seule colonne à droite.
 
@@ -84,16 +95,16 @@ Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 
 Version « une page ». Compacte comme « Aujourd'hui » (mêmes tailles de lignes, de titres et de boutons). De haut en bas :
 
-1. **« À ranger »**, cadre rouge, seulement s'il y a un souci.
+1. **« À faire »** (voir le standard), fermée.
    - « Plein : bûcher et tas de pierres » / « Pose d’autres rangements » (un seul : « Pose un autre rangement ») / bouton **Poser** : ouvre Construire, Jardin, Abris.
    - « 3 tas par terre » / « Bois et pierre » / bouton **Ranger** : le « Tout ranger » d'aujourd'hui.
 2. **Les ressources**, en petites cases, trois par rangée au téléphone, six sur grand écran : l'image, le nombre en gras, le nom dessous. Titres de famille raccourcis : « Matières », « Matériaux », « À manger : 22 jours », « Biens et outils ». Le lieu n'est plus écrit sous chaque nom.
    - Toucher une case ouvre dessous la liste des endroits où cette ressource se trouve : le rangement, son bâtiment ou « dehors », combien de temps elle se garde, la quantité, et **Voir**. Une seule case ouverte à la fois.
-3. **« Tout montrer »**, comme aujourd'hui : les ressources que l'on n'a pas paraissent en pâle.
+3. **« Tout montrer »**, un bouton clair au lieu d'un lien souligné : les ressources que l'on n'a pas paraissent en pâle.
 4. **« Où et combien »** : deux rangées repliées.
    - **Rangements** (« 6, dont 2 pleins ») : un rangement par ligne, avec son contenu, sa jauge, « 64/40 » et **Voir**. Le nom porte le bâtiment (« Coffre, Maison 1 »). Tous les tas à terre tiennent en une ligne.
    - **Quantités à garder** (« Rien de réglé », ou « 1 réglée ») : les mêmes lignes qu'aujourd'hui, avec Régler.
-5. **« Où va quoi ? »**, comme aujourd'hui.
+5. **« Où va quoi ? »**, comme aujourd'hui, avec un bouton clair au lieu d'un lien souligné.
 
 Disparaissent : les trois cases du haut (à manger, ressources, pièces) et les sections par bâtiment (« Maison 1 », « Dehors »), remplacées par « Rangements ».
 
@@ -117,25 +128,25 @@ Version « bulle », partout pareille : toucher **Mon rang**, **Gens**, **Biens*
 
 Version « à faire ». Compacte comme « Aujourd'hui ». De haut en bas :
 
-1. **« À faire (2) »**, cadre rouge, le nombre d'outils entre parenthèses ; absente si tout va bien. Une ligne par outil qui manque ou dont il reste moins d'un cinquième : son dessin, son nom en gras, l'état en rouge, la jauge, un bouton rouge.
+1. **« À faire »** (voir le standard), fermée. Une ligne par outil qui manque ou dont il reste moins d'un cinquième : son dessin, son nom en gras, l'état en rouge, la jauge, un bouton rouge.
    - Usé : « Marteau de bois » / « Presque fini » (au lieu de « Très usé : à réparer ») / bouton **Réparer** (nouveau sur cette page : le personnage va réparer cet outil ; aujourd'hui les gens le font d'eux-mêmes, et cela continue).
    - Qui manque : « Faux » / « Il en manque : deux bûches et trois heures » / bouton **Tailler** (le « Tailler en bois » d'aujourd'hui ; grisé dans les mêmes cas, et « Il le taille » pendant l'ouvrage).
 2. **« En bon état »** (ou « Tous en bon état » quand il n'y a rien à faire) : les autres outils en petites cases, trois par rangée au téléphone, six sur grand écran : le dessin, le nom en gras, la matière dessous (« fer »), la jauge. Ces cases ne se touchent pas. Quand on a plusieurs outils de la même sorte, la case montre le meilleur.
-3. **« Pêche et collets »** : les deux lignes d'aujourd'hui. « Il la noue avant de partir, avec du bois et de l’osier. » devient « Se fait seule, avec bois et osier » ; **Voir** devient un bouton comme les autres.
+3. **« Pêche »** : la ligne à pêche seulement. Les collets n'y sont plus : ils sont dans Chasse, « Ce qui aide », qui dit aussi combien sont tendus (« 2 sur 6 tendus »), avec **Voir** quand il y en a. « Il la noue avant de partir, avec du bois et de l’osier. » devient « Se fait seule, avec bois et osier » ; **Voir** devient un bouton comme les autres.
 
 Les commandes en cours chez le forgeron (« … % fait »), que la maquette n'a pas pu montrer, gardent leur ligne, sous les outils.
 
 ### Royaume, Biens, page « Bêtes » (30 décembre)
 
-Version « par enclos », avec une section « Urgent » en plus, tout en haut. Compacte comme « Aujourd'hui ».
+Version « par enclos », avec une section « À faire » en plus, tout en haut. Compacte comme « Aujourd'hui ».
 
-1. **« Urgent »**, une rangée dans un cadre rouge, comme « Lettres » dans « Aujourd'hui » : « Urgent » à gauche, le nombre de lignes à droite (3), puis le chevron. Absente s'il n'y a rien. Seulement ce qui ne peut pas attendre : les bêtes malades, et celles qui ont faim (jauge sous un tiers). Une ligne chacune : le dessin de la bête, le souci en gras, le nom du lieu dessous, un bouton rouge.
+1. **« À faire »** (voir le standard), une rangée dans un cadre rouge, comme « Lettres » dans « Aujourd'hui » : « À faire » à gauche, le nombre de lignes à droite (3), puis le chevron. Absente s'il n'y a rien. Seulement ce qui ne peut pas attendre : les bêtes malades, et celles qui ont faim (jauge sous un tiers). Une ligne chacune : le dessin de la bête, le souci en gras, le nom du lieu dessous, un bouton rouge.
    - « 2 vaches malades » / « Enclos 1 » / **Soigner**.
    - « 2 cochons ont faim » / « Enclos 1 » / **Nourrir**. De même pour l'âne et le cheval (« Bayard a faim » / « Au piquet ») : aujourd'hui la page ne le dit pas.
    - Une étable ou un poulailler qui manque n'y est pas : c'est dans la section de l'enclos.
-   - **Toucher la rangée « Urgent »** (toute la largeur, au moins 42 pixels de haut) ouvre les lignes juste dessous, dans le même cadre ; la toucher encore les referme. Fermée quand on arrive sur la page. Pas de bouton à part, pas de phrase qui résume : le créateur n'en veut pas.
+   - **Toucher la rangée « À faire »** (toute la largeur, au moins 42 pixels de haut) ouvre les lignes juste dessous, dans le même cadre ; la toucher encore les referme. Fermée quand on arrive sur la page. Pas de bouton à part, pas de phrase qui résume : le créateur n'en veut pas.
 2. **Puis une section par enclos, vraiment séparée** : ses bêtes à lui, jamais additionnées avec celles d'un autre, même quand c'est la même sorte. Titre : « Enclos 1 : 9 bêtes », « Enclos 2 : 3 bêtes », « Basse-cour : 10 bêtes » (rien que des volailles). Le numéro ne paraît que s'il y a plusieurs enclos, ou plusieurs basses-cours. Enfin « Au piquet » pour l'âne et le cheval (et la charrette, que la maquette n'a pas pu montrer).
-   - **Pas de bouton « Nourrir » dans le titre** : le créateur n'en veut pas. On nourrit depuis « Urgent » quand des bêtes ont faim ; sinon par l'ordre « S’en occuper » du petit menu de l'enclos, qui reste.
+   - **Pas de bouton « Nourrir » dans le titre** : le créateur n'en veut pas. On nourrit depuis « À faire » quand des bêtes ont faim ; sinon par l'ordre « S’en occuper » du petit menu de l'enclos, qui reste.
    - D'abord ce qui manque à tout l'enclos, dit une seule fois : « 9 bêtes auront froid l’hiver » / « Bâtis-leur une étable » / **Bâtir** (ouvre Construire, Bâtir, avec « Une étable : une pièce couverte contre l’enclos, avec un râtelier à foin. ») ; pour une seule, « 1 bête aura froid l’hiver » / « Bâtis-lui une étable » ; « 10 volailles dorment dehors » / « Il faut un poulailler » / **Bâtir** (ouvre Construire, Jardin, Champs). Clôture ouverte et plus de portail suivent la même règle (pas montrés dans la maquette).
    - Puis une ligne par sorte : son dessin, « 2 vaches », l'état dessous (« En forme », ou en rouge « Malades », « Ont faim »), la jauge, et **Soigner** si elles sont malades, sinon **Voir**, comme aujourd'hui.
    - Les œufs, le lait et la laine à ramasser, écrits aujourd'hui dans la phrase, restent sous « En forme » quand il y en a.
@@ -145,7 +156,7 @@ Les prés à foin gardent leur ligne, dans une section à eux, après « Au piqu
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Royaume, Gens, « Ouvriers »** : quatre présentations montrées, sur un exemple.
 
 ## Demandé d'avance
 

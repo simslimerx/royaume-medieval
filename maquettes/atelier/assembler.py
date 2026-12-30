@@ -185,13 +185,41 @@ def village(e, vers):
     e['liens'] = {**{i: l for i, l in e['liens'].items() if int(i) < min(map(int, liens))}, **liens}
     e['html'] = debut + corps
 village(D['ecrans'][D['depart']['av_maisons']], D['depart']['accueil'])
+# Ouvriers : au relevé, tous dorment dehors. On garde cet écran, et on en montre un autre plus varié, avec les phrases du jeu (`gens.ts`, `donnees-gens.ts`, `embauche.ts`) : un salaire en retard, un qui va bien, un qui se présente, deux avis.
+def equipe(e, vers):
+    BOUTON, h = re.compile(r'<(?:button|summary|input)\b[^>]*>'), e['html']
+    liste = lambda t: [b for b in BOUTON.findall(t) if 'class="fluidite' not in b]
+    cle = lambda b, i: (re.search(r'data-cle="([^"]*)"', b) or [0, f'#{i}'])[1]
+    avant = {cle(b, i): e['liens'].get(str(i)) for i, b in enumerate(liste(h))}
+    def change(a, b, depuis=''):
+        nonlocal h
+        i = h.index(depuis) if depuis else 0
+        j = h.index(a, i); h = h[:j] + b + h[j + len(a):]
+    change('<b>0</b><span>pièce par jour</span>', '<b>7</b><span>pièces par jour</span>')
+    A, P = '<b>Aubin</b>', '<b>Perrin</b>'
+    change('Aubin dort dehors et travaille mal : il lui faut un lit sous un toit, ou une hutte, ou il partira dans 3 jours.', 'Aubin n’est pas payé et travaille mal : paie-le, ou il partira dans 2 jours.')
+    change('Nourri et logé', '4 pièces par jour. Tu lui dois 8 pièces.', A); change('Pas encore de lit à lui', 'Maison 1', A)
+    change('<button class="plat-r" type="button" data-cle="salaire/ouvrier-1">Son salaire</button>', '<button class="plat-r fort" type="button" data-cle="payer/ouvrier-1">Payer 8 pièces</button>')
+    change('<span class="etat-r gene">Se plaint</span>', '<span class="etat-r bien">Va bien</span>', P)
+    change('<p class="manque-r">Perrin dort dehors et travaille mal : il lui faut un lit sous un toit, ou une hutte, ou il partira dans 3 jours.</p>', '')
+    change('Nourri et logé', '3 pièces par jour. Payé pour encore 3 jours.', P); change('Pas encore de lit à lui', 'Maison 2', P); change('Ce qu’il y a à faire', '<ol><li>Bâtir</li><li>Couper du bois</li></ol>', P)
+    visage = next(m for x in D['ecrans'].values() if x['menu'] == 'Royaume · Familles' for m in re.findall(r'class="portrait" data-m="([^"]+)"', x['html']) if m not in h)
+    change('<section><h2>Mes gens</h2>', f'''<section><h2>Quelqu’un se présente</h2><div class="fiches-r"><article class="cadre-r personne-r candidat-r"><div class="ligne-r"><img class="portrait" data-m="{visage}" width="54" height="54" alt=""><p><b>Guillot</b><span class="doux">Maçon. Cherche du travail.</span></p><button class="voir" type="button" data-cle="candidat/g" aria-label="Voir sur la carte : Guillot">Voir</button></div><div class="champ-r"><h3>Son salaire</h3><div class="salaire-r"><div class="compteur-r"><button type="button" data-cle="offre/g/moins" aria-label="Salaire de Guillot : moins" disabled="">−</button><input type="text" inputmode="numeric" autocomplete="off" data-cle="offre/g/champ" aria-label="Salaire de Guillot" value="0"><button type="button" data-cle="offre/g/plus" aria-label="Salaire de Guillot : plus">+</button></div><p><b>Nourri et logé</b><span class="doux">Il travaille contre un lit et ses repas</span></p></div><button class="lien-r" type="button" data-cle="offre/g/habituel">Mettre le salaire habituel : 5 pièces</button></div><div class="actions-r"><button class="principal" type="button" data-cle="engager/g">Engager Guillot</button></div></article></div></section><section><h2>Mes gens</h2>''')
+    i = h.index('<p class="vide-r accueil-r">'); h = h[:i] + h[h.index('</p>', i) + 4:]
+    papier = lambda k, nom, quand, qui: f'<li class="papier-r affiche"><b>{nom}</b><span>{quand}</span><span class="qui-r">{qui}</span><button class="oter-r" type="button" data-cle="oter/{k}" aria-label="Retirer l’avis : {nom}"><svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>'
+    change('<p class="panneau-r rien">Aucun avis pour le moment.</p>', '<ul class="panneau-r">' + papier('a', 'Couper du bois', 'Chaque jour', 'Perrin') + papier('b', 'Tenir les champs', 'Une fois, à 2, en premier', 'Personne encore') + '</ul>')
+    neufs = {'candidat/g': vers, 'offre/g/moins': None, 'offre/g/champ': None, 'offre/g/plus': [0, 'Une pièce de plus par jour.'], 'offre/g/habituel': [0, 'Cinq pièces par jour.'], 'engager/g': [0, 'Guillot travaille maintenant pour toi.'], 'payer/ouvrier-1': [0, 'Aubin est payé.'], 'oter/a': [0, 'L’avis sera retiré.'], 'oter/b': [0, 'L’avis sera retiré.']}
+    e['liens'] = {str(i): l for i, b in enumerate(liste(h)) if (l := {**avant, **neufs}.get(cle(b, i)))}
+    e['html'] = h
+D['ecrans']['gens_varies'] = {**D['ecrans'][D['cles']['ecran/Gens']], 'nom': 'gens_varies'}; D['depart']['gens_varies'] = 'gens_varies'
+equipe(D['ecrans']['gens_varies'], D['depart']['accueil'])
 SOMMAIRE = [
   ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
   ['Royaume', [['royaume', 'Aujourd’hui'], ['biens', 'Biens (en entrant)']] + [[k, c.split('/')[1]] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
-  ['Royaume, partie plus avancée', [['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
+  ['Royaume, partie plus avancée', [['gens_varies', 'Ouvriers (salaires, avis, un nouveau)'], ['av_auj', 'Aujourd’hui'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Ouvriers'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Biens (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
   ['Menu', [['menu', 'Menu et réglages']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]
