@@ -58,10 +58,11 @@ describe('engager et commander, en Agir', () => {
 
   it('trop loin, il n’entend pas : on peut aller le lui dire', () => {
     const t = devant(deplacer(village, 'aubin', 45), 'aubin');
+    expect(lignes(t).find((l) => l.id === 'venir')).toMatchObject({ sorte: 'refusee', court: 'Trop loin' });
+    const avant = personne(etat(t), 'aubin').ordres;
     t.s.recolte.faire('venir');
-    expect(t.s.message!.texte).toMatch(/n’entend pas/);
-    expect(lignes(t)[0]!.id).toBe('prevenir');
-    t.s.recolte.faire('prevenir');
+    expect(personne(etat(t), 'aubin').ordres).toEqual(avant);
+    t.s.recolte.faire('aller-voir');
     expect(personne(etat(t), S.ID_JOUEUR).ordres[0]).toMatchObject({ genre: 'prevenir', personneId: 'aubin' });
   });
 

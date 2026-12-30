@@ -39,6 +39,12 @@ describe('ce que je fais', () => {
     expect(f.ensuite.every((l) => /^Couper : /.test(l.nom) && l.ou)).toBe(true);
     expect(f.mobile).toBe(true);
   });
+  it('en pause, les ordres donnés et rien en main : on lit le premier, pas « attend du travail »', () => {
+    const f = lireFile(trois)!;
+    expect(f.maintenant.nom).toMatch(/^Couper : /);
+    expect(f.maintenant.suivi?.rang).toBe(1);
+    expect(f.ensuite.map((l) => l.rang)).toEqual([2, 3]);
+  });
   it('un ordre monte, descend, passe devant ou s’oublie, sans toucher aux autres', () => {
     const [a, b, c] = cles(trois);
     const ordre = (e: EtatJeu, cle: string): string => e.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!.ordres.find((o) => o.cle === cle)!.id;

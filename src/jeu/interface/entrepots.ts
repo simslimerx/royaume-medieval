@@ -15,7 +15,7 @@ export const premierCran = (quantite: number, max: number): number => Math.min(m
 
 /** « 3 quantités sur 4 tenues ». */
 export const direTenues = (v: Pick<VueEntrepot, 'reglees' | 'tenues'>): string =>
-  !v.reglees ? 'Rien de réglé' : v.tenues === v.reglees ? (v.reglees > 1 ? `${v.reglees} quantités tenues` : 'La quantité est tenue') : `${v.tenues} quantité${v.tenues > 1 ? 's' : ''} sur ${v.reglees} tenue${v.tenues > 1 ? 's' : ''}`;
+  !v.reglees ? 'Rien de réglé' : v.tenues === v.reglees ? (v.reglees > 1 ? `${v.reglees} quantités tenues` : 'La quantité est tenue') : !v.tenues ? `Aucune quantité tenue sur ${v.reglees}` : `${v.tenues} quantité${v.tenues > 1 ? 's' : ''} sur ${v.reglees} tenue${v.tenues > 1 ? 's' : ''}`;
 
 /** « En premier. 3 quantités sur 4 tenues » : la pastille d'un lieu. */
 export const direLieu = (v: Pick<VueEntrepot, 'reglees' | 'tenues' | 'priorite'>): string => `${v.reglees && v.priorite !== 2 ? `${v.priorite === 3 ? 'En premier' : 'En dernier'}. ` : ''}${direTenues(v)}`;

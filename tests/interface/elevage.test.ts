@@ -60,6 +60,8 @@ describe('les petits menus', () => {
     e = ok(S.creerPre(e, rect(o.x + 12, o.y, 6, 5))).etat;
     expect(basseCour(e).map((l) => l.nom)).toEqual(['4 poules', '2 oies', 'Pré à foin, 30 m²']);
     expect(fichePre(e, e.simulation!.elevage!.pres[0]!.id)!.titre).toBe('Pré à foin');
+    // Le foin perdu ne se rattrape pas : la question se pose avant.
+    expect(fichePre(e, e.simulation!.elevage!.pres[0]!.id)!.lignes.find((l) => l.id === 'pre-enlever')!.question).toMatchObject({ titre: 'Ne plus garder ce pré en foin ?', texte: expect.stringMatching(/ne s’annule pas/) });
     const p = e.exterieurs.find((x) => x.type === 'poulailler')!;
     expect(ficheBasseCour(e, p, {})).not.toBeNull();
   });

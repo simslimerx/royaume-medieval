@@ -437,7 +437,7 @@ export class Recolte {
     if (l.page) return this.s.ouvrirRoyaume(l.page.onglet, l.page.sujet);
     if (l.question && l.ordre) {
       const { question: q, ordre } = l;
-      return this.demander(q.titre, q.texte, l.bouton, () => { if (this.appliquer(ordre(this.etat)) && !this.s.message) this.s.avis(q.fait); });
+      return this.demander(q.titre, q.texte, l.bouton, () => { if (this.appliquer(ordre(this.etat)) && q.fait && !this.s.message) this.s.avis(q.fait); });
     }
     const { cible: c0 } = this;
     if (l.geste === 'maison') this.s.prendreMaison();
@@ -454,7 +454,6 @@ export class Recolte {
     else if (l.geste === 'rencontre' && c0 && 'personneId' in c0) this.s.maFamille.ouvrir(c0.personneId);
     else if (l.geste === 'barrer' && c0 && 'battantId' in c0) this.s.barrer(c0.battantId);
     else if (l.geste === 'abandonner' && c0) this.s.abandonner(c0);
-    else if (l.geste === 'question') this.demander('Enlever ce champ ?', 'Ce qui y pousse est perdu, et cela ne s’annule pas.', 'Enlever', () => { if (l.ordre) this.appliquer(l.ordre(this.etat)); });
     else if (l.geste === 'sol' && c0 && 'maisonId' in c0) this.s.changerPlancher('reste', c0.maisonId);
     else if (l.geste === 'autre' && c0 && 'maisonId' in c0) {
       const a = alternatives(this.etat, c0.maisonId).find((x) => `autre-${x.poste}-${x.de}` === l.id);

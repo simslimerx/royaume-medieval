@@ -23,26 +23,27 @@ export function ouEstBete(etat: EtatJeu, c: { beteId: string } | { charretteId: 
 }
 const jauge = (id: string, nom: string, part: number, detail: string): LigneFiche => ({ id, nom, bouton: '', detail, sorte: 'etat', avancement: Math.max(0, Math.min(1, part)), court: `${Math.round(part * 100)} %` });
 
+/** « Il » : un âne ou un cheval, quel que soit son nom. */
 export function ficheBete(etat: EtatJeu, id: string): Fiche | null {
   const a = attelage(etat);
   const b = a?.betes.find((x) => x.id === id);
   if (!a || !b) return null;
   const lignes: LigneFiche[] = [
-    ...(b.malade === undefined ? [] : [jauge('guerison', 'Malade', b.malade, 'Quatre jours d’abri et de foin la guérissent. Elle ne travaille pas d’ici là.')]),
-    jauge('ventre', 'Ventre', 1 - b.faim, b.faim > 0.6 ? 'Elle a faim : mène-la au foin.' : 'Elle a de quoi manger.'), jauge('forces', 'Forces', 1 - b.fatigue, b.fatigue > 0.6 ? 'Elle est fatiguée.' : 'Elle est en forme.'),
+    ...(b.malade === undefined ? [] : [jauge('guerison', 'Malade', b.malade, 'Quatre jours d’abri et de foin le guérissent. Il ne travaille pas d’ici là.')]),
+    jauge('ventre', 'Ventre', 1 - b.faim, b.faim > 0.6 ? 'Il a faim : mène-le au foin.' : 'Il a de quoi manger.'), jauge('forces', 'Forces', 1 - b.fatigue, b.fatigue > 0.6 ? 'Il est fatigué.' : 'Il est en forme.'),
     ...demandesBete(etat, id).map((d): LigneFiche => {
       const l = { id: `bete-${d.id}`, nom: d.nom, bouton: 'Demander', detail: d.raison ?? (d.id === 'attacher' ? 'Touche ensuite l’endroit.' : 'Son piquet y sera planté.') };
       return !d.possible ? { ...l, sorte: 'refusee' } : d.id === 'attacher' ? { ...l, sorte: 'proposee', geste: 'pointer' } : { ...l, sorte: 'proposee', ordre: (e) => placerPiquet(e, id, d.ou!) };
     }),
     ...lignesDetenteur(etat, { bete: id }),
-    { id: 'attelage-seul', nom: a.seul ? 'Laisser les bêtes au piquet' : 'Laisser les bêtes aider', bouton: 'Changer', sous: a.seul ? 'Elles n’aideront plus à porter' : 'Elles aideront à porter', detail: a.seul ? 'Elles n’aideront plus d’elles-mêmes à porter.' : 'Elles aideront à porter quand on y gagne du temps.', sorte: 'proposee', ordre: (e) => reglerAttelage(e, !a.seul) },
+    { id: 'attelage-seul', nom: a.seul ? 'Laisser les bêtes au piquet' : 'Laisser les bêtes aider', bouton: 'Changer', sous: a.seul ? 'Sans porter d’elles-mêmes' : 'Pour porter d’elles-mêmes', detail: a.seul ? 'Elles n’aideront plus d’elles-mêmes à porter.' : 'Elles aideront à porter quand on y gagne du temps.', sorte: 'proposee', ordre: (e) => reglerAttelage(e, !a.seul) },
     ...(a.araire ? [] : a.araireEnCours !== undefined ? [{ id: 'araire', nom: 'L’araire', bouton: '', detail: 'Il le fabrique.', sorte: 'etat' as const, avancement: a.araireEnCours, court: `${Math.round(a.araireEnCours * 100)} %` }]
       : [{ id: 'araire', nom: 'Fabriquer un araire', bouton: 'Fabriquer', detail: 'Six bûches, une journée : le champ labouré avec lui est prêt trois fois plus vite.', sorte: 'proposee' as const, sous: 'Six bûches, une journée', ordre: (e: EtatJeu) => fabriquerEquipement(e, 'araire') }]),
   ];
   return {
     titre: b.nom, lignes, infos: [{ texte: `${b.phrase}.` }, ...(b.refus ? [{ texte: b.refus, ton: 'manque' as const }] : []), ...b.charge.map((c) => ({ ressource: c.ressource as IdRessource, texte: quantiteEnClair(c.ressource as IdRessource, Math.round(c.quantite)) })),
       ...(b.espece === 'cheval' ? [{ texte: 'Ton personnage le monte de lui-même pour les longs trajets.' }] : []),
-      ...(etat.simulation?.montagne?.puits?.length ? [{ texte: 'Dans la mine, elle attend en haut des échelles.' }] : [])],
+      ...(etat.simulation?.montagne?.puits?.length ? [{ texte: 'Dans la mine, il attend en haut des échelles.' }] : [])],
     ...(b.refus && { note: b.refus }),
   };
 }

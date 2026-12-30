@@ -20,7 +20,8 @@ const RANGEMENTS: ReadonlySet<string> = new Set(['parc_minerai', 'appentis_charb
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const combien = (r: IdRessource, q: number): string => quantiteEnClair(r, Math.ceil(q - 1e-6));
-const heures = (h: number): string => (h < 24 ? `${Math.round(h)} h` : h < 36 ? 'un jour' : `${Math.round(h / 24)} jours`);
+/** Le même arrondi que les phrases de la simulation (`duree`, `fours.ts`) : l'œil et la voix disent pareil. */
+const heures = (h: number): string => { const n = Math.max(1, Math.ceil(h - 1e-6)); return n < 24 ? `${n} h` : n < 36 ? 'un jour' : `${Math.round(n / 24)} jours`; };
 
 export const fourDe = (etat: EtatJeu, id: string): VueFour | null => (etat.simulation?.fours ? (lireFours(etat)?.fours.find((f) => f.objetId === id && f.bati) ?? null) : null);
 /** Un four, une meule, ou un rangement de minéraux, bâti : le toucher ouvre sa fiche. */
@@ -76,7 +77,7 @@ const leMetier = (f: Pick<VueFour, 'metier'>): string => { const nom = METIERS[f
 function lignesSeul(f: VueFour): LigneFiche[] {
   if (!f.seul) return [];
   // Personne du métier : cela se lit, et ne se commande pas.
-  if (f.seul === 'attend') return [{ id: 'seul', nom: `Avec ${leMetier(f)}`, bouton: '', sorte: 'etat', court: `donne ${nombre(f.offres[0]!.avecLeMetier?.quantite ?? f.offres[0]!.sort.quantite)}`, detail: `À ton service, ${leMetier(f)} s’y mettrait sans un ordre, dès qu’il y a de quoi.` }];
+  if (f.seul === 'attend') return [{ id: 'seul', nom: `Avec ${leMetier(f)}`, bouton: '', sorte: 'etat', court: `donne ${sortie({ ...f.offres[0]!.sort, quantite: f.offres[0]!.avecLeMetier?.quantite ?? f.offres[0]!.sort.quantite })}`, detail: `À ton service, ${leMetier(f)} s’y mettrait sans un ordre, dès qu’il y a de quoi.` }];
   const qui = majuscule(leMetier(f));
   const non = f.seul === 'non';
   return [{

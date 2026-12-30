@@ -175,7 +175,9 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
   const devant = !besoin && a.ordre === undefined && file.length > 0 && (a.genre === 'travailler' || a.genre === 'porter');
   const voyage = voyageDuJoueur(etat);
   const enCours = a.cle ? [`${a.cle}`, `c:${a.cle.slice(2)}`, `p:${a.cle.slice(2)}`] : [];
-  const maintenant: FileJoueur['maintenant'] = {
+  // Il a des ordres et rien en main (le temps est en pause, on vient de les changer) : le premier est ce qu'il fera.
+  const prochain = a.genre === 'oisif' && !suivi && !voyage ? file[0] : undefined;
+  const maintenant: FileJoueur['maintenant'] = prochain ? { nom: prochain.nom, icone: prochain.icone, ...(prochain.donne && { donne: prochain.donne }), ...(prochain.part !== undefined && { part: prochain.part }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, suivi: prochain } : {
     nom: g.phrase, icone: besoin?.[1] ?? suivi?.icone ?? (g.travail ? ICONE_TRAVAIL[g.travail] : undefined) ?? 'moi', ...(suivi?.donne && { donne: suivi.donne }),
     ...(!besoin && ouvrage?.avancement !== undefined && { part: Math.round(ouvrage.avancement * 100) / 100 }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, ...(suivi && { suivi }),
     ...(voyage ? { avant: direVoyage(g, voyage) } : besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : {}),
@@ -188,7 +190,7 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
   return {
-    maintenant, ensuite: file.filter((l) => l !== suivi), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR) }), ordres: file.length, voyage: !!voyage,
+    maintenant, ensuite: file.filter((l) => l !== suivi && l !== prochain), apres: p.autonome ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR) }), ordres: file.length, voyage: !!voyage,
     mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),
   };
 }
