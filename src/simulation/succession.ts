@@ -9,7 +9,7 @@ import type { Personne } from './contrat';
 import { reserver } from './designation';
 import { ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
 import { AGES_VIE, FIN, METIERS_ENFANT, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
-import { fonderUneFamille } from './familles';
+import { fonderUneFamille, renoncer } from './familles';
 import type { Sexe } from './familles-etat';
 import { batiDe } from './grille';
 import { ecrireLignee, entrer, inscrireAuLivre, ligneeDe, maMaison, oublierDeLaLignee, prenomAuHasard } from './lignee';
@@ -243,6 +243,9 @@ export const doter = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot): 
     const p = grandEnfant(m, id);
     if ('raison' in p) return p;
     if (!Number.isFinite(dot) || dot < 0) return { raison: 'Propose une dot en pièces.' };
+    // Il attendait une terre : il y renonce, et l'aide donnée pour elle revient d'abord.
+    const attend = m.sim.familles?.familles.find((f) => f.fondateur === id);
+    if (attend) renoncer(m, attend);
     const n = Math.round(dot);
     if (n > m.sim.pieces) return { raison: `Il te manque ${Math.ceil(n - m.sim.pieces)} pièces pour cette dot.` };
     m.sim.pieces -= n;

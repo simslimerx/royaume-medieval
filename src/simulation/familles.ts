@@ -340,7 +340,7 @@ export function fonderUneFamille(m: Monde, p: Personne, plus: { bourse?: number;
   return true;
 }
 /** La réponse est non, ou n'est pas venue : il reste ouvrier, et redemandera dans un an. */
-const renoncer = (m: Monde, f: Famille): void => {
+export const renoncer = (m: Monde, f: Famille): void => {
   // C'était un enfant du joueur : l'aide pour s'installer revient dans sa bourse.
   if (m.sim.personnes.find((p) => p.id === f.fondateur)?.parente) { m.sim.pieces += f.bourse; compterDot(m, -f.bourse); }
   ecrire(m, { familles: etat(m).familles.filter((x) => x.id !== f.id), refusFondateurs: { ...etat(m).refusFondateurs, [f.fondateur!]: m.sim.pas } });
