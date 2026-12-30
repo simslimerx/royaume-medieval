@@ -458,7 +458,7 @@ export interface Bout {
   offert?: true;
   /** Pas depuis lequel le plan n'en veut plus. */
   enTrop?: number;
-  /** Haie : pas auquel elle a été plantée, tant qu'elle n'a pas fini de pousser. Elle n'arrête encore personne. */
+  /** Haie : pas auquel elle a été plantée, tant qu'elle n'a pas fini de pousser. Elle n'arrête encore personne. Vigne : début de l'année (`vigne.ts`) où ce bout a été planté, tant qu'il ne donne rien. */
   plante?: number;
 }
 /** Tout le sol d'un même matériau réellement posé dehors, en cases de `COTE_DALLE`. */

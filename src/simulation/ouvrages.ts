@@ -20,7 +20,8 @@ import { CLOTURES_BASSES } from './donnees/travaux';
 import { caseLibre, caseVisible, coince, coutEn, grilleDe, peutEtreRelie } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer, ajouterA, mettre } from './monde';
 import { poserASol } from './stocks';
-import { planterRang } from './treilles';
+import { JOURS_ANNEE } from '../carte/contrat';
+import { jourDeCampagne } from './vigne';
 import { type Morceau, SUFFIXE_MURS, type Voulu, entier, familleDe, manquants, memePlace, morceau, mursVoulus, ouvrageDe, partDe, plagesCouvertes, plagesNues, pontVoulu, traceVoulue, voulusDe } from './troncons';
 
 /**
@@ -309,7 +310,6 @@ export function ouvrerAuMetre(m: Monde, id: string, heures: number, habilete: nu
     const suite = resteAFaire(m.etat, c);
     if (!suite?.length) {
       fermerChantier(m, c);
-      if (c.genre === 'trace') planterRang(m, c.id);
       if (enRoche(c)) clore(m, c.id);
       return true;
     }
@@ -331,7 +331,7 @@ function achever(m: Monde, x: Morceau): void {
     // Le nouveau prend la place de l'ancien : un mur de pierre là où il y avait un mur de bois.
     const famille = familleDe(x.cle);
     const { garde, ote } = couper(m.sim.ouvrages!.bouts, (b) => familleDe(b.cle) === famille && (b.cle !== x.cle || b.enTrop !== undefined), [x]);
-    ecrire(m, { bouts: joindre(garde, { cle: x.cle, a: x.a, b: x.b, ...(x.cle === 'trace/haie' && { plante: m.sim.pas }) }) });
+    ecrire(m, { bouts: joindre(garde, { cle: x.cle, a: x.a, b: x.b, ...(x.cle === 'trace/haie' && { plante: m.sim.pas }), ...(x.cle === VIGNE && { plante: Math.round(m.sim.pas - jourDeCampagne(m.jour) * MINUTES_JOUR) }) }) });
     for (const b of ote) rendreBout(m, b);
     if (famille === 'mur' || famille === 'trace') sortir(m, x);
   }
@@ -370,7 +370,7 @@ let regle: { plan: readonly unknown[]; ouvrages: unknown; batis: unknown; chanti
 const planDuJeu = (e: EtatJeu): readonly unknown[] => [e.maisons, e.enceintes, e.traces, e.ponts, e.dallages];
 const chantiersDe = (m: Monde): string => m.sim.chantiers.filter(estAuMetre).map((c) => c.id).join();
 /** Un ouvrage au mètre attend-il d'être démoli, ou une haie de pousser ? À revoir toutes les heures. */
-export const ouvragesEnSuspens = (m: Monde): boolean => !!m.sim.ouvrages && (m.sim.ouvrages.bouts.some((b) => b.enTrop !== undefined || b.plante !== undefined) || m.sim.ouvrages.sols.some((s) => s.enTrop !== undefined) || m.sim.chantiers.some((c) => estAuMetre(c) && c.absent !== undefined));
+export const ouvragesEnSuspens = (m: Monde): boolean => !!m.sim.ouvrages && (m.sim.ouvrages.bouts.some((b) => b.enTrop !== undefined || (b.plante !== undefined && (b.cle !== VIGNE || aPousse(m, b)))) || m.sim.ouvrages.sols.some((s) => s.enTrop !== undefined) || m.sim.chantiers.some((c) => estAuMetre(c) && c.absent !== undefined));
 
 /** Tout ce que le plan veut, par chantier. */
 function tousLesVoulus(etat: EtatJeu): { id: string; genre: 'mur' | 'trace' | 'pont'; voulus: readonly Voulu[] }[] {
@@ -548,12 +548,15 @@ function demolirSols(m: Monde): void {
     }
   }
 }
+const VIGNE = 'trace/rang_vigne';
+/** Une haie a fini de pousser ; un bout de vigne a passé son premier hiver. */
+const aPousse = (m: Monde, b: Bout): boolean => b.plante !== undefined && m.sim.pas - b.plante >= (b.cle === VIGNE ? JOURS_ANNEE : OUVRAGES.haie) * MINUTES_JOUR;
 function pousserHaies(m: Monde): void {
   const { bouts } = m.sim.ouvrages!;
-  if (!bouts.some((b) => b.plante !== undefined && m.sim.pas - b.plante >= OUVRAGES.haie * MINUTES_JOUR)) return;
+  if (!bouts.some((b) => aPousse(m, b))) return;
   ecrire(m, {
     bouts: bouts.reduce<Bout[]>((l, b) => {
-      if (b.plante === undefined || m.sim.pas - b.plante < OUVRAGES.haie * MINUTES_JOUR) return [...l, b];
+      if (!aPousse(m, b)) return [...l, b];
       const { plante: _plante, ...grande } = b;
       return joindre(l, grande);
     }, []),

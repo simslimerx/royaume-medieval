@@ -275,7 +275,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const finVec = (v: Vec): Vec => ({ x: v.x, y: v.y });
   const bouts = (o: Brut): Bout[] => liste(o['bouts']).flatMap((b): Bout[] => {
     const [cle, a, z] = [texte(b['cle']), b['a'], b['b']];
-    return cle && /^(mur|porte|fenetre|trace|portail|pont|tablier)\//.test(cle) && point(a) && point(z) ? [{ cle, a: finVec(a), b: finVec(z), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }] : [];
+    return cle && /^(mur|porte|fenetre|trace|portail|pont|tablier)\//.test(cle) && point(a) && point(z) ? [{ cle, a: finVec(a), b: finVec(z), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: Math.floor(b['plante'] as number) }) }] : [];
   });
   const sols = (o: Brut): SolBati[] => uniques(liste(o['sols']).flatMap((b): SolBati[] => {
     const [id, cases, offerts] = [texte(b['id']), masque(b['cases']), masque(b['offerts'])];

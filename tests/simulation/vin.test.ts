@@ -19,7 +19,7 @@ import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
 import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { avoirDe } from '../../src/simulation/avoir';
 import { tousLesTravaux } from '../../src/simulation/travaux';
-import { planterRang, rangAuRepos, rangDuVigneron } from '../../src/simulation/treilles';
+import { rangAuRepos, rangDuVigneron } from '../../src/simulation/treilles';
 import { ardeurAuVin, eauBue, joursEntreVerres, ouvrirVin, qualiteDe, seMetAuVin, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
 import { brancher, ok, pret } from './joueur';
 import { type Ferme, auJour, avecSim, donner, engager, ferme, nourrir, remplir } from './ferme';
@@ -203,25 +203,63 @@ describe('la vigne, en rangs', () => {
     expect(recolte(x, 'raisin')).toBeGreaterThan(5);
     expect(x.simulation!.personnes.reduce((n, p) => n + p.ordres.length, 0)).toBe(0);
   });
-  it('tout neuf, il attend un hiver ; et le marchand sait qu’on se met au vin', () => {
-    const { e, id } = rang();
-    const m = ouvrir(e);
-    planterRang(m, id);
-    const x = fermer(m);
-    expect(seMetAuVin(ouvrir(x))).toBe(true);
-    expect(S.lireRang(auJour(x, 30), id)).toMatchObject({ travail: null, paniers: 0 });
-    expect(S.lireRang(auJour(x, JOURS_ANNEE - 5), id)!.travail).toBe('tailler_vigne');
-    expect(S.lireRang(auJour(x, JOURS_ANNEE + 30), id)!.travail).toBe('vendanger');
-  });
-  it('tracé puis planté pour de bon par les gens, il est tout neuf', () => {
+  /** Un jardinier et de quoi planter ; `e` : la partie où les ouvrages se bâtissent. */
+  const chantier = (long: number): { e: EtatJeu; id: string; o: { x: number; y: number } } => {
     const { f, e: e0, c } = lieu();
-    let e = donner(donner(donner(engager(ok(S.activerOuvrages(e0)).etat, 'jardinier', c), 'graines_plants', 20, c), 'bois', 20, c), 'outils', 3, c);
-    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [{ x: f.o.x + 3, y: f.o.y + 6 }, { x: f.o.x + 7, y: f.o.y + 6 }] })).etat;
-    const id = e.traces.at(-1)!.id;
-    expect(S.lireRang(e, id)).toBeNull();
-    for (let j = 0; j < 12 && !S.lireRang(e, id); j++) e = S.avancer(e, 24);
-    expect(S.lireRang(e, id)!.dit).toMatch(/Tout jeune/);
+    const o = { x: f.o.x + 3, y: f.o.y + 6 };
+    let e = donner(donner(donner(engager(ok(S.activerOuvrages(e0)).etat, 'jardinier', c), 'graines_plants', 60, c), 'bois', 40, c), 'outils', 3, c);
+    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [o, { x: o.x + long, y: o.y }] })).etat;
+    return { e, id: e.traces.at(-1)!.id, o };
+  };
+  const planter = (e0: EtatJeu): EtatJeu => { let e = S.avancer(e0, 1); expect(e.simulation!.chantiers).toHaveLength(1); for (let j = 0; j < 20 && e.simulation!.chantiers.length; j++) e = S.avancer(e, 24); expect(e.simulation!.chantiers).toEqual([]); return e; };
+  /** Un an passe, sans personne : seul l'âge des ceps change. */
+  const unAn = (e: EtatJeu): EtatJeu => ({ ...S.avancer(avecSim(e, { personnes: [] }), 24 * JOURS_ANNEE), simulation: { ...S.avancer(avecSim(e, { personnes: [] }), 24 * JOURS_ANNEE).simulation!, personnes: e.simulation!.personnes } });
+  /** À la vendange de cette année-là, si personne ne l'a taillé. */
+  const longueurQuiDonne = (e: EtatJeu, id: string, an = 1): number => S.lireRang(auJour(avecSim(e, { treilles: [] }), an * JOURS_ANNEE + 30), id)!.paniers;
+  it('planté pour de bon par les gens, il est tout neuf et attend un hiver ; le marchand sait qu’on se met au vin', () => {
+    const { e: e0, id } = chantier(4);
+    expect(S.lireRang(e0, id)).toBeNull();
+    const e = planter(e0);
     verifierComptes(e);
+    expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0 });
+    expect(S.lireRang(e, id)!.dit).toMatch(/Tout jeune/);
+    expect(seMetAuVin(ouvrir(e))).toBe(true);
+    expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.ouvrages!.bouts.map((b) => b.plante)).toEqual(e.simulation!.ouvrages!.bouts.map((b) => b.plante));
+    expect(S.lireRang(unAn(e), id)!.paniers).toBeGreaterThan(4 * VIGNE.sinon * VIGNE.sansTaille - 1e-6);
+  });
+  it('allongé, le vieux bout continue de donner et seuls les mètres ajoutés sont jeunes ; raccourci, il garde son âge', () => {
+    const { e: e0, id, o } = chantier(4);
+    const vieux = unAn(planter(e0));
+    const quatre = longueurQuiDonne(vieux, id);
+    expect(quatre).toBeGreaterThan(0);
+    // Le geste du jeu : un trait de plus, tiré du bout du rang.
+    const r = M.avancerChaine(vieux, { outil: { genre: 'trace', type: 'rang_vigne' }, points: [{ x: o.x + 4, y: o.y }] } as never, { x: o.x + 10, y: o.y });
+    let long = ok(r as { ok: true; etat: EtatJeu }).etat;
+    expect(long.traces.filter((t) => t.type === 'rang_vigne')).toHaveLength(1);
+    // Pas encore planté, puis planté : les quatre mètres donnent toujours, et eux seuls.
+    expect(longueurQuiDonne(long, id)).toBeCloseTo(quatre, 6);
+    long = planter(S.avancer(nourrir(rang().f, long), 1));
+    expect(longueurQuiDonne(long, id)).toBeCloseTo(quatre, 6);
+    expect(S.lireRang(auJour(long, JOURS_ANNEE + 30), id)!.dit).toMatch(/Les mètres ajoutés donneront après l’hiver/);
+    expect(longueurQuiDonne(long, id, 2)).toBeCloseTo(quatre * 2.5, 1);
+    const court = { ...long, traces: long.traces.map((t) => (t.id === id ? { ...t, trace: [o, { x: o.x + 3, y: o.y }] } : t)) };
+    expect(longueurQuiDonne(court, id)).toBeCloseTo(quatre * 0.75, 6);
+  });
+  it('ne se déplace pas : on le refuse, avec la raison ; arraché puis replanté ailleurs, il recommence', () => {
+    const { e: e0, id, o } = chantier(4);
+    const vieux = unAn(planter(e0));
+    const r = M.deplacerTrace(vieux, id, { x: 0, y: 3 });
+    expect(r).toMatchObject({ ok: false, raison: 'Une vigne ne se déplace pas : arrache-la et replante-la.' });
+    let e = ok(M.supprimerTrace(vieux, id)).etat;
+    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [{ x: o.x, y: o.y + 3 }, { x: o.x + 4, y: o.y + 3 }] })).etat;
+    e = planter(S.avancer(nourrir(rang().f, e), 1));
+    expect(S.lireRang(e, e.traces.at(-1)!.id)).toMatchObject({ paniers: 0, travail: null });
+  });
+  it('un jeune rang arraché et retracé au même endroit ne vieillit pas d’un coup', () => {
+    const { e: e0, id, o } = chantier(4);
+    let e = ok(M.supprimerTrace(planter(e0), id)).etat;
+    e = S.avancer(ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [o, { x: o.x + 4, y: o.y }] })).etat, 2);
+    expect(S.lireRang(e, e.traces.at(-1)!.id)).toMatchObject({ paniers: 0 });
   });
   it('un très long rang se trace d’un trait', () => {
     const { f, e } = lieu();

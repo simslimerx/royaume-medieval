@@ -209,10 +209,13 @@ function remplacerTrace(etat: EtatJeu, t: TracePose, depuis = 0): ResultatDetail
   return { ok: true, etat: oublierBattants(suivant), cible: cibleTrace(t.id), ...(poses && { avis: direPortails(poses)! }) };
 }
 
+/** Elle a son âge et ses racines (décision du créateur) : replantée, elle recommence. */
+const VIGNE_FIXE = 'Une vigne ne se déplace pas : arrache-la et replante-la.';
 /** Déplace un tracé entier de `d`. */
 export function deplacerTrace(etat: EtatJeu, id: string, d: Vec, options: OptionsGeste = {}): ResultatDetaille {
   const t = traceDe(etat, id);
   if (!t) return echec(INTROUVABLE.trace);
+  if (t.type === 'rang_vigne') return echec(VIGNE_FIXE);
   if (!estPoint(d)) return echec(POSITION_ILLISIBLE);
   if (Math.hypot(d.x, d.y) < IMMOBILE) return surPlace(etat, cibleTrace(id));
   const avec = (v: Vec): TracePose => ({ ...t, trace: t.trace.map((p) => plus(p, v)) });
