@@ -98,6 +98,11 @@ export const SEUILS = {
  */
 export const ROUTE = { pres: 60, chez: 350, epuise: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, creux: 0.85, parJour: 0.3, detours: 1.2, doute: 3, verifier: 30, long: 350, detour: 0.1, soir: 100, tenir: 0.3, neige: 150, selle: 2.5 };
 
+/**
+ * Enfermé, il sort (`evasion.ts`) : heures pour passer par une fenêtre ; pour ouvrir un mur et le refaire, selon ce dont il est ; pour une haie ou une clôture. `presse` : à partir de
+ * quel besoin qu'il ne peut pas satisfaire dedans. `dures` : les murs de pierre et de brique.
+ */
+export const EVASION = { fenetre: 1 / 6, mur: 1.5, pierre: 3, haie: 1, presse: 0.5, dures: ['pierre', 'brique', 'pierre_taille', 'marbre'] as readonly string[] };
 /** L'hiver ferme les gués : on prévient tant de jours avant qui est de l'autre côté. Trois : le temps de rentrer de loin, même en dormant deux fois en route. */
 export const GUE = { prevenir: 3 };
 

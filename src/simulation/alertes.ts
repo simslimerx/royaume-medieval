@@ -15,8 +15,8 @@ import { secheresseDe } from './eau';
 import { alerteEntrepots } from './entrepots';
 import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
 import { RAPPEL_REFUS } from './donnees/vocations';
-import { aUnePorte, caseVisible } from './grille';
-import { lieuClos } from './chemin';
+import { aUnePorte } from './grille';
+import { SORTI, prison } from './evasion';
 import { maisonOu } from './gens';
 import { estCouverte, estFait } from './bati';
 import { reste as reste_ } from './caravane';
@@ -35,7 +35,7 @@ import { MARCHAND } from './donnees/commerce';
 import { estFemme, joursAvantDepart, metierDit, phrasePlainte } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
-import { MINUTES_JOUR, grille, parEtat } from './monde';
+import { MINUTES_JOUR, type grille, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
@@ -97,11 +97,7 @@ const NOURRITURE = { attention: 6, grave: 2 };
 const BOIS_HIVER = 20;
 
 /** Aucune sortie, même par une porte tenue fermée ou par-dessus une clôture basse. */
-function enferme(m: Parameters<typeof grille>[0], p: Personne): boolean {
-  const g = grille(m);
-  const c = caseVisible(g, p, 1);
-  return !!c && lieuClos(g, c.y * g.cote + c.x, () => true, { gues: true, enjambe: true }) !== null;
-}
+const enferme = (m: Parameters<typeof grille>[0], p: Personne): boolean => prison(m, p) !== null;
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 /** « Tu as faim » pour le joueur, « Aubin a faim » pour un autre. */
@@ -258,14 +254,19 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     const coupe = bientotCoupe(m, p);
     if (coupe) dit(`gue:${p.id}`, 'attention', dire(p, 'es de l’autre côté du gué', 'est de l’autre côté du gué') + ` : l’hiver le ferme ${coupe.jours === 1 ? 'demain' : `dans ${coupe.jours} jours`}.`, { ...plus, remede: { genre: 'passer_le_gue' as const, nom: 'Faire rentrer', personneId: p.id } });
     const maison = maisonOu(m, p);
-    if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', `est enfermé${e} : perce une porte dans cette maison.`), plus);
-    // Une chose posée devant la porte, un mur refermé : ce dont il a besoin est là, dehors, et il n'y va pas.
-    else if (p.etage === undefined && Math.max(b.faim, b.froid, b.soif ?? 0) >= 0.5 && enferme(m, p)) {
-      const { objet, porte } = maison ? boucheLaPorte(m.etat, maison) : { objet: null, porte: null };
-      const quoi = objet ? 'quelque chose bouche la sortie. Déplace ce qui est devant la porte.' : maison ? 'des murs ou une clôture ferment la sortie. Ouvre un passage devant la porte.' : null;
+    // Une chose posée devant la porte, un mur refermé : ce dont il a besoin est dehors. Il s'ouvre un passage de lui-même ; on dit pourquoi, jusqu'à ce que le joueur y remédie.
+    const geole = p.sorti && prison(m, p.sorti) ? p.sorti : null;
+    const sans = maison && !aUnePorte(maison);
+    if (geole || sans || p.activite.genre === 'se_frayer' || (p.etage === undefined && Math.max(b.faim, b.froid, b.soif ?? 0) >= 0.5 && enferme(m, p))) {
+      const close = geole ? maisonOu(m, geole) : maison;
+      const { objet, porte } = close && aUnePorte(close) ? boucheLaPorte(m.etat, close) : { objet: null, porte: null };
+      const remede = close && !aUnePorte(close) ? 'perce une porte dans cette maison.' : objet ? 'quelque chose bouche la sortie. Déplace ce qui est devant la porte.' : close ? 'des murs ou une clôture ferment la sortie. Ouvre un passage devant la porte.' : null;
       // Elle mène à ce qu'il faut déplacer, pas à celui qui attend derrière.
-      const ou = objet ?? porte;
-      dit(`enferme:${p.id}`, 'grave', dire(p, `es enfermé : ${quoi ?? 'ouvre un passage dans ce qui t’entoure.'}`, `est enfermé${e} : ${quoi ?? 'ouvre un passage dans ce qui l’entoure.'}`), ou ? { ...plus, ou: { x: ou.x, y: ou.y } } : plus);
+      const ou = objet ?? porte ?? geole;
+      const passage = geole ? ['ouvre un passage dans ce qui ferme cet endroit.', 'ouvre un passage dans ce qui ferme cet endroit.'] as const : ['ouvre un passage dans ce qui t’entoure.', 'ouvre un passage dans ce qui l’entoure.'] as const;
+      const [toi, lui] = geole ? [`étais enfermé : tu es sorti ${SORTI[geole.par]}. `, `était enfermé${e} : ${e ? 'elle est sortie' : 'il est sorti'} ${SORTI[geole.par]}. `] : ['es enfermé : ', `est enfermé${e} : `];
+      const suite = (x: string): string => (geole ? majuscule(x) : x);
+      dit(`enferme:${p.id}`, geole ? 'attention' : 'grave', dire(p, toi + suite(remede ?? passage[0]), lui + suite(remede ?? passage[1])), ou ? { ...plus, ou: { x: ou.x, y: ou.y } } : plus);
     }
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;

@@ -155,6 +155,7 @@ export function poseDe(p: Personne, travail: GenreTravail | undefined, enMarche:
     case 'se_chauffer': return 'chauffer';
     case 'souffler': return 'assis_sol';
     case 'se_laver': return 'laver';
+    case 'se_frayer': return a.par === 'fenetre' ? 'grimper_echelle' : 'marteler';
     // À son outre, à genoux au bord de l'eau, ou un gobelet en main : à la cruche, au tonneau, au puits (`boitA`).
     case 'boire': return a.de === 'outre' ? 'boire_outre' : a.de === 'eau' ? 'boire_rive' : 'boire';
     default: return p.besoins.froid > 0.6 && froid > 0.3 ? 'grelotter' : p.passage ? 'ouvrir_porte' : 'attendre';

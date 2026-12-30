@@ -49,7 +49,7 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver' | 'se_frayer';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -72,6 +72,9 @@ export interface Activite {
   cuit?: true;
   /** Pour `manger` : le siège où il va s'asseoir, ou s'est assis, devant une table (`roles.ts`). */
   siege?: string;
+  /** Pour `se_frayer` : par où il sort, et où il arrive dehors (`evasion.ts`). */
+  par?: 'fenetre' | 'mur' | 'haie';
+  sortie?: Vec;
   /** Heures qui restent à cette occupation, si elle a une durée. */
   reste?: number;
   /** Oisif parce qu'on l'a envoyé là : il y reste un moment (`reste`) avant de reprendre ses ordres. */
@@ -325,6 +328,8 @@ export interface Personne {
   cheval?: string;
   /** Il porte des vivres de route : loin de toute réserve, il les garde sur lui. */
   vivres?: true;
+  /** Enfermé là, il en est sorti (`evasion.ts`) : on le dit tant que l'endroit n'a pas d'issue. */
+  sorti?: { x: number; y: number; par: 'fenetre' | 'mur' | 'haie' };
   /** Son chemin enjambe une clôture basse, faute de mieux. */
   enjambe?: true;
   /** Ce qu'il fait parmi ceux du même ouvrage. */

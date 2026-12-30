@@ -232,6 +232,8 @@ function ouBoire(m: Monde, p: Personne, soif: number, sansFin = false): Source |
   }
   return mieux;
 }
+/** Là où il irait boire à cet instant ; null : nulle part. Son outre est sur lui. */
+export const versLaBoisson = (m: Monde, p: Personne): Vec | null => { const s = ouBoire(m, p, 1); return s ? s.lieu ?? { x: p.x, y: p.y } : null; };
 const versLEau = (s: Source): Activite => (s.lieu ? { genre: 'boire', etape: 'aller', de: s.de, lieu: { ...s.lieu } } : { genre: 'boire', etape: 'faire', de: s.de, reste: SOIF.gourde });
 
 /** Ce que demande son ordre du moment : boire, ou remplir son outre. */
