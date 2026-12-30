@@ -119,11 +119,13 @@
   "variantes": {
     "Royaume · Aujourd’hui": {
       "A": "Avant",
-      "B": "Choisi"
+      "B": "Choisi",
+      "R": "Avec tes réponses"
     },
     "Royaume · Réserves": {
       "A": "Avant",
-      "B": "Choisi"
+      "B": "Choisi",
+      "R": "Avec tes réponses"
     },
     "Royaume · Biens": {
       "A": "Avant",
@@ -140,11 +142,13 @@
     "Royaume · Chasse": {
       "A": "Avant",
       "C": "Choisi",
-      "G": "Une fois Écuyer"
+      "G": "Une fois Écuyer",
+      "R": "Mes propositions"
     },
     "Royaume · Maisons": {
       "A": "Avant",
-      "D": "Choisi"
+      "D": "Choisi",
+      "R": "Avec tes réponses"
     },
     "Royaume · Ouvriers": {
       "A": "Avant",
@@ -164,16 +168,13 @@
     },
     "Royaume · Rang": {
       "A": "Avant",
-      "B": "B · cases",
-      "C": "C · escalier",
-      "D": "D · lignes",
-      "E": "E · les deux"
+      "F": "Choisi"
     }
   },
   "ouverture": {
     "ou": "av_rang",
     "menu": "Royaume · Rang",
-    "droite": "E"
+    "droite": "F"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
@@ -188,6 +189,12 @@
     "Royaume · Familles": "B",
     "Royaume · Ma famille": "C"
   },
-  "prefere": {},
+  "prefere": {
+    "Royaume · Réserves": "R",
+    "Royaume · Maisons": "R",
+    "Royaume · Aujourd’hui": "R",
+    "Royaume · Chasse": "R",
+    "Royaume · Rang": "F"
+  },
   "attente": []
 }

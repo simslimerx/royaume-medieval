@@ -168,6 +168,19 @@ function dire(t) {
 }
 const GLOBAL = { 'outil.regarder': 'accueil', 'outil.agir': 'agir', construire: 'construire', royaume: 'royaume', menu: 'menu', heure: 'heure', 'onglet.batir': 'batir', 'onglet.meubler': 'meubler', 'onglet.jardin': 'jardin', 'onglet.terrain': 'terrain' };
 
+// Glisser le doigt de côté : la page voisine, d'une rubrique à l'autre aussi.
+let depuis = null, glisse = 0;
+const suite = () => { const T = D.ecrans[ici].av ? D.avance : D; return [T.cles['ecran/Aujourd’hui'] || (D.ecrans[ici].av ? D.depart.av_auj : D.depart.royaume), ...['Mon rang', 'Gens', 'Biens', 'Argent'].flatMap((r) => window.RUBRIQUES[r].map(([n]) => T.cles['ecran/' + n] || D.cles['ecran/' + n]))]; };
+const glisser = (x, y) => {
+  const [dx, dy] = [x - depuis.x, y - depuis.y]; depuis = null; if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  const l = suite(), i = l.findIndex((k) => D.ecrans[k]?.menu === D.ecrans[ici].menu), k = i < 0 ? null : l[i + (dx < 0 ? 1 : -1)]; if (k) { glisse = Date.now(); aller(k); }
+};
+const debut = (e, x, y) => { depuis = avecReponses() && e.target.closest('.royaume .contenu') && !$('.ecran-r, .dedans-page') && !e.target.closest('input') ? { x, y } : null; };
+jeu.addEventListener('touchstart', (e) => debut(e, e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+jeu.addEventListener('touchend', (e) => depuis && glisser(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+jeu.addEventListener('mousedown', (e) => debut(e, e.clientX, e.clientY)); jeu.addEventListener('mouseup', (e) => depuis && glisser(e.clientX, e.clientY));
+jeu.addEventListener('click', (e) => { if (Date.now() - glisse < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
+
 jeu.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.ouvre-m')) e.target.click(); });
 jeu.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-va],button,summary,input,label');

@@ -235,7 +235,7 @@ Partie qui commence : l'arbre ne montre que Toi, et « À faire » est absente. 
 
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Mon rang, « Rang »** : quatre présentations montrées.
+- **Royaume, Mon rang, « Rang »** : le créateur prend l’escalier et les cases, avec la barre de couleurs, et le détail de ce que vaut chaque chose (maison par maison, bêtes par sorte, meubles par catégorie). Montré dans la maquette ; attend son accord.
 
 ## Réponses à la session principale
 
