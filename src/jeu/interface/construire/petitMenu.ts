@@ -4,6 +4,7 @@ import { bouton, h } from '../dom';
 import { icone } from '../icones';
 import { type Boite, placer } from '../meubler/place';
 import { insecables } from '../mode';
+import { prises, vuePrise } from '../outils/poignees';
 import { marquer } from '../pastilles';
 import { dessinerQuestion } from '../questionCarte';
 import type { Session } from '../session';
@@ -18,6 +19,8 @@ export interface PetitMenuVue {
 }
 /** Autour d'une chose sans contour, ou plus petite que cela (px). */
 const DOIGT = 24;
+/** Le doigt sur une poignée, de son milieu au bord (px). */
+const ROND = 18;
 
 export function creerPetitMenu(s: Session): PetitMenuVue {
   const { construire: k } = s;
@@ -39,7 +42,10 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
     if (q) return { x0: q.x - DOIGT, y0: q.y - DOIGT, x1: q.x + DOIGT, y1: q.y + DOIGT };
     if (!b) { const z = camera.zone; return { x0: z.x0, y0: z.y0, x1: z.x1, y1: z.y0 }; }
     const [a, c] = [camera.versEcran({ x: b.x0, y: b.y0 }), camera.versEcran({ x: b.x1, y: b.y1 })];
-    return { x0: a.x, y0: a.y, x1: c.x, y1: c.y };
+    // Ses poignées restent sous le doigt : le menu ne les couvre pas.
+    const ronds = !p && s.selection.cible ? prises(s, s.partie.etat, s.selection.cible).map((r) => camera.versEcran(vuePrise(r))) : [];
+    const bord = (sens: 1 | -1, v: number, axe: 'x' | 'y'): number => sens * Math.max(sens * v, ...ronds.map((r) => sens * r[axe] + ROND));
+    return { x0: bord(-1, a.x, 'x'), y0: bord(-1, a.y, 'y'), x1: bord(1, c.x, 'x'), y1: bord(1, c.y, 'y') };
   }
   const caseDe = (a: Action): HTMLElement => {
     const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}`, () => {

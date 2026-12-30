@@ -104,6 +104,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       if (s.familles.trace) return s.familles.donner();
       // « Ajouter une porte ici ? » : Entrée dit oui, Échap dit non.
       if (s.trace.questions.length) return void action('oui-porte')();
+      if (s.tiroir === 'construire' && s.construire.presser()) return;
       if (!s.main && s.visite) {
         const p = o.pointeur();
         if (s.outil === 'agir') {

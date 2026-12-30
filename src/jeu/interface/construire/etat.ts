@@ -47,6 +47,8 @@ export class Construire {
     q?.faire();
     this.s.version++;
   }
+  /** Entrée, au clavier : le bouton rouge de la liste ouverte. Fourni par le tiroir ; faux s'il n'y a rien à presser. */
+  presser: () => boolean = () => false;
   /** Les dernières cases dont on s'est servi. */
   recents: readonly string[] = [];
   /** `recents` a changé : la page le retient. */

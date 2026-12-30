@@ -1,0 +1,103 @@
+# Construire refait : rien n'est perdu
+
+À gauche, ce que faisaient les quatre onglets (Bâtir, Meubler, Jardin, Terrain). À droite, où cela se trouve maintenant, et l'essai qui le joue.
+Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scripts/essai-jeu.mjs`, jouée au doigt et à la souris dans le vrai jeu.
+
+## Ouvrir et chercher
+
+| Avant | Maintenant | Joué par |
+| --- | --- | --- |
+| Quatre onglets en bas | Un tiroir, une rangée de 17 sections ; une section vide ne se montre pas | `contenus`, `chercher` (« toutes les sections, et rien d'autre »), écran `chercher` |
+| La loupe de chaque onglet | Une seule loupe, à droite de « À faire », pour tout Construire | `chercher`, écran `chercher` |
+| La loupe trouve entrepôt, transporteur, chasse, brouette | Pareil | `chercher` |
+| « Terminer » rend le tiroir où l'on était | Pareil ; la dernière section se rouvre aussi | `decisions`, `barre-unique` |
+| Tirer une carte du tiroir vers la terre | Tirer une case vers la terre | `session` (« glisser depuis le tiroir »), écran `partie` |
+| Le temps s'arrête dans Bâtir, le bouton le relance | Le temps s'arrête dans « Maison », le bouton le relance | `decisions`, `barre-unique` |
+| Les toits s'ouvrent dans Bâtir et Meubler | Dans « Maison » et les six sections de meubles | `regarder` |
+| Annuler et Refaire, en haut | Pareil, un pas à la fois. En plus, Annuler en bas défait tout l'ouvrage | `murs`, `barre-unique`, `construire` |
+
+## Bâtir
+
+| Avant | Maintenant | Joué par |
+| --- | --- | --- |
+| Mur : tracer coin par coin, ou d'un glissement | Maison, Mur, « Tracer » | `murs`, écran `murs` |
+| Matériau du mur, mur plein, muret, poteaux, aimant | Dans la liste des murs, au-dessus de « Tracer » | `murs`, `retouches`, écran `murs` |
+| « Ajouter une porte ici ? », Plus tard | Pareil | `murs` |
+| Le choix du sol quand le bois manque | Pareil, dans le bandeau du haut | `bandeau-devis` |
+| Sol : peindre, gommer, remplir, largeur, point par point | Maison, Sol, « Peindre » ; Gomme, Remplir et la largeur dans la barre | `chemins`, écran `sols` |
+| Changer le sol d'une pièce | Toucher la pièce, « Sol » | `boutons`, écran `batir` |
+| Porte, Fenêtre, Passage à poser | Maison, Porte ou Fenêtre ; ou toucher le mur, puis « Porte », « Fenêtre », « Passage » | `retouches`, écran `batir` |
+| Glisser une porte, l'élargir par ses ronds | Pareil ; le petit menu ne couvre jamais les ronds | `retouches`, écran `murs` |
+| Modèle de porte, Sans porte, Remettre la porte, Barrer (Atelier) | Dans le petit menu : « Modèle », « Sans porte », « Une porte », « Barrer » | `retouches`, `boutons` |
+| Plans tout faits, mes plans, les effacer | Maison, Maison : la même liste, la corbeille sur les miens | `chercher`, écran `partie` et `chantier` |
+| Garder le plan | Toucher la maison, « Plan » | `retouches` |
+| La maison de la caravane | Maison, Maison, en tête ; et le bouton des Débuts | écran `caravane` |
+| Murs, Toit de la maison | « Murs » (la pièce ou toute la maison), « Toit » | `boutons`, écran `batir` |
+| Tirer un coin ou un mur | Toucher la maison, « Agrandir » ; ou toucher le mur et le tirer | `retouches`, `session` |
+| Portes et volets (quand les ouvrir) | « Volets » | écran `partie` |
+| Déplacer et Tourner une maison pas encore bâtie | « Déplacer », avec « Tourner » dans la barre | `session`, `retouches` |
+| Rebâtir la même ailleurs | « Copier » | `retouches` |
+| Démolir, et ce qui revient | « Démolir », la même phrase | `boutons` |
+| Un mur : Plier, Matériau, muret, poteaux, tous ces murs, démolir | Le petit menu du mur : « Plier », « Matière », « Muret », « Poteaux », « Tous », « Démolir » | `retouches` |
+| Un coin : Mur d'ici | Le petit menu du coin | `retouches` |
+| Un sol ou un pont touché : Matière, Enlever | « Continuer », « Enlever » | `boutons` |
+| Pont : peindre un sol d'une rive à l'autre | Pareil ; et Terrain, Pont, d'une rive à l'autre avec sa largeur | `pont`, `construire` |
+
+## Meubler et Jardin
+
+| Avant | Maintenant | Joué par |
+| --- | --- | --- |
+| Six rubriques de meubles | Six sections : Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer | `contenus` |
+| Sept rubriques du dehors | Abris, Ateliers, Champs, Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
+| Une carte par sorte, ses versions dans un petit menu | Une case par sorte, ses modèles dans une liste | écran `batir` |
+| Possible, ce qui manque, « Caravane : 1 », « Déjà à toi » | À droite de chaque ligne | écran `batir`, `caravane` |
+| Le prix et le temps | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
+| Le petit « i » | Au bout de chaque ligne, et dans le petit menu de la chose posée | `menu-meuble`, écran `batir`, `chercher` |
+| Un dessin qui varie, ou un dessin choisi | Les dessins à côté du nom ; « Varié » pour le dehors | `decisions` |
+| Poser plusieurs fois de suite, puis Terminer | Pareil : « Bâtir » pose, on touche une autre place, puis « Terminer » | `decisions`, `construire` |
+| Tirer une chose posée | Pareil, ou « Déplacer » | `menu-meuble`, `session` |
+| Tourner : bouton, poignée, deux doigts, molette | « Tourner » dans la barre de « Déplacer » ; poignée, doigts et molette pareils | `session`, `retours`, `clavier` |
+| Remplacer un meuble, garder l'ancien | « Modèle » | `menu-meuble` |
+| Améliorer, avec son prix | « Améliorer » | `menu-meuble` |
+| Couleur et taille d'un tapis | « Couleur » ; ses coins se tirent | `session` |
+| Dupliquer | « Copier » | `session` |
+| Enlever | « Enlever », en dernier | `boutons` |
+| Clôtures et haies : coins, courbe au doigt | Pareil | `retouches`, écran `murs` |
+| Un portail, sa largeur, son modèle, quand l'ouvrir | « Portail » ; puis « Largeur », « Modèle », « Ouverture » | `chemins`, écran `elevage` |
+| Écrire sur une pancarte | « Écrire » | écran `partie` |
+| Déplacer ou enlever la caravane | Pareil | `boutons` |
+
+## Terrain
+
+| Avant | Maintenant | Joué par |
+| --- | --- | --- |
+| Agrandir, Rendre | Zones, Mon terrain | `carte`, écran `carte`, `batir` |
+| « Acheter ce terrain ? » à partir de 100 pièces | Pareil : la même question, « Oui » | `carte` et les essais du terrain, écran `batir` |
+| Zone commune | Zones, Zone commune | écran `impots` |
+| Défricher | Terrain, Défricher ; ou toucher un buisson, « Couper » | `carte`, `recolte` |
+| Champ, choisir la culture | Champs, Champ : une ligne par culture | `cultures`, écran `champ`, `cultures` |
+| Pré à foin | Dans la même liste, si l'élevage est là | écran `elevage` |
+| Creuser, Combler, acheter ce qui manque pour creuser | Terrain, Creuser ou Combler ; « Acheter » dans la barre | `terre-betes-roche`, écran `terre` |
+| Mine, Carrière, Demeure creusée, l'étage de la galerie | Terrain, sur un pays qui a sa montagne | `terre-betes-roche`, `etages`, écran `terre`, `etages` |
+| Largeur du pinceau, gomme, Valider | Dans la barre ; le bouton rouge dit ce qu'il fait | `terre-betes-roche`, `carte` |
+| Un champ touché : le continuer, l'enlever après une question | « Continuer », « Enlever » avec « Oui » | `boutons` |
+| Un arbre, un rocher, un buisson sauvage touché | « Couper » ou « Casser » | `carte`, `boutons` |
+
+## Autour
+
+| Avant | Maintenant | Joué par |
+| --- | --- | --- |
+| Royaume ouvre le bon onglet | Royaume ouvre la section, la liste, et la ligne conseillée | `construire`, écran `alertes` |
+| Les touches B, M, J, T et les chiffres | Les chiffres mènent aux familles de sections ; P, F, X et les autres pareils ; Entrée presse le bouton rouge de la liste | `clavier`, écran `ordinateur` |
+| L'Aide | Les mêmes gestes, aux nouveaux endroits | les essais de l'Aide |
+
+## Ce qui est nouveau
+
+« À faire » en tête du tiroir, « Récents » (huit), la pose qui se montre avant « Bâtir », Annuler qui défait tout l'ouvrage, le pont tiré d'une
+rive à l'autre, le prix qui grandit pendant qu'on trace.
+
+## Ce qui a changé de façon voulue
+
+- On ne pose plus au premier toucher : la chose se montre, « Bâtir » la commande.
+- Toucher l'herbe, sans rien tenir, ramène en Agir.
+- Pendant qu'on tient une chose, on n'en change plus la matière sur place : Annuler rend la liste.

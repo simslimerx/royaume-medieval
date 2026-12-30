@@ -292,6 +292,12 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     fort.setAttribute('aria-label', `${motBouton(m)} : ${m.nom}`);
     return h('div', 'gestes-k', retour, m.perso ? (() => { const b = bouton('retour-k oter-k', () => o.supprimerPlan(m.plan!), icone('supprimer')); b.setAttribute('aria-label', `Supprimer le plan ${m.nom}`); b.dataset.cle = 'jeter'; return b; })() : null, fort);
   };
+  k.presser = () => {
+    const b = k.liste && !k.infos ? liste.querySelector<HTMLButtonElement>('.fort-k') : null;
+    if (!b?.offsetParent || b.disabled) return false;
+    b.click();
+    return true;
+  };
   function dessinerListe(): void {
     const l = modeles();
     if (k.liste !== ouverte) {

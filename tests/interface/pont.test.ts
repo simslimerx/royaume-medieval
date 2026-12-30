@@ -61,3 +61,29 @@ it('un trait qui bâtit un pont puis finit sur l’eau annonce le pont, pas la r
   t.glisser([[b.x1 - 8, y], [b.x1 + 15, y], [b.x1 + 15, y + 4], [b.x1 + 8, y + 4]]);
   expect([t.s.message?.texte, t.s.partie.etat.ponts?.length]).toEqual(['Un pont est bâti ici.', 1]);
 });
+
+it('Terrain, Pont : d’une rive à l’autre, il se montre, « Bâtir » le commande, Annuler l’enlève', () => {
+  const { t, b, y } = riverain(true);
+  t.s.prendrePont('bois');
+  const { a, d } = { a: b.x1 - 3, d: b.x1 + 15 };
+  t.glisser([[a, y], [d, y]]);
+  expect([t.s.pont!.bon, t.s.partie.etat.ponts]).toEqual([true, undefined]);
+  expect(t.s.pont!.longueur).toBeGreaterThan(7);
+  t.s.pont!.largeurSuivante();
+  expect(t.s.pont!.bon).toBe(true);
+  t.s.batirIci();
+  expect([t.s.partie.etat.ponts?.length, t.s.tiroir, t.s.construire.section, t.pas()]).toEqual([1, 'construire', 'terrain', 1]);
+  expect(t.s.partie.etat.ponts![0]).toMatchObject({ largeur: 3 });
+  t.s.annuler();
+  expect(t.s.partie.etat.ponts).toBeUndefined();
+});
+
+it('un pont qui ne passe sur rien est refusé avant « Bâtir »', () => {
+  const { t, b, y } = riverain(true);
+  t.s.prendrePont('paves');
+  t.toucher(b.x1 - 12, y);
+  t.toucher(b.x1 - 6, y);
+  expect(t.s.pont!.bon).toBe(false);
+  t.s.batirIci();
+  expect(t.s.partie.etat.ponts).toBeUndefined();
+});

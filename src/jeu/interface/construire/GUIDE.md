@@ -1,0 +1,26 @@
+# Construire
+
+Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rangées de cases. Une case ouvre la liste de ses modèles ; le bouton rouge met en main. Ce que l'on touche de bâti a son petit menu, à côté de lui.
+
+| Fichier | Rôle |
+| --- | --- |
+| `sections.ts` | Les 17 sections, leurs cases, l'outil derrière chacune (`outilDe`). Sans DOM. |
+| `modeles.ts` | Les lignes d'une case (`modelesDe`) et le prix de celle que l'on regarde (`detailDe`). Sans DOM. |
+| `changer.ts` | La même liste, pour une chose déjà bâtie : murs, sol, toit, modèle, percer un mur, améliorer. |
+| `etat.ts` | `s.construire` : section, liste, « i », ouvrage en cours, récents. |
+| `aFaire.ts` | Ce qui presse, et où mènent les boutons de Royaume (`menerVers`). |
+| `ligne.ts`, `vueLigne.ts` | La ligne du prix, au-dessus de la barre. |
+| `petitMenu.ts` | Dessine et place `petitMenu(s)`, écrit dans `../actions.ts`. |
+| `tiroir.ts`, `dessins.ts`, `construire.css` | Le tiroir et ses images. |
+
+## Un ouvrage
+
+`commencer()` retient où en est l'historique. Ensuite, chaque pose, coin ou coup de pinceau est un pas ordinaire : Annuler, en haut, les reprend un à un. En bas, « Annuler » (`renoncer()`) revient au début de l'ouvrage, et le bouton rouge (`terminer()`) garde tout. Pour mettre quelque chose en main depuis l'interface : `s.placer(main)`, jamais `s.prendre(main)`, qui ne montre pas la chose avant de la bâtir.
+
+## Ajouter
+
+- Un meuble, un objet du dehors, une matière : le ranger dans `../meubler/rubriques.ts` (un test le réclame). Sa case et sa ligne viennent toutes seules.
+- Une section : `NOMS` dans `sections.ts`, son icône dans `tiroir.ts`.
+- Un bouton de Royaume qui mène ici : `o.mener(section, phrase, type)` ; `type` ouvre la liste sur ce modèle.
+
+Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop haut. Les prix viennent toujours de `../devis.ts`.

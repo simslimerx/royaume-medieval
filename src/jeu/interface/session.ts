@@ -534,7 +534,7 @@ export class Session implements EcouteurGestes {
     const [t] = mursSous(this.partie.etat, p, { tolerance: this.camera.metres(20), toitsOuverts: this.toitsOuverts() });
     return t ? (t.genre === 'ouverture' ? t : { genre: 'maison', maisonId: t.maisonId }) : null;
   }
-  /** Un buisson de chez soi : l'onglet Terrain s'ouvre, prêt à couper. */
+  /** Un buisson de chez soi : la section Terrain s'ouvre, prête à couper. */
   private debroussaillerEn(p: Vec): boolean {
     // En Agir, un buisson a sa petite carte.
     if (this.outil === 'agir') return false;
