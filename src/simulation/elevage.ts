@@ -181,10 +181,31 @@ function reunir(m: Monde): void {
     if (!a) continue;
     let troupes = a.troupes;
     for (const t of b.troupes) troupes = ajouter(troupes, deLEtable(t) ? { ...t, males: malesDe(t) } : t);
-    changerEnclos(m, { ...a, troupes, pature: a.pature + b.pature, attente: entrees(b.attente).reduce((c, [r, q]) => changer(c, r, q), a.attente) });
+    const { fumier: _fumier, tonte: _tonte, ...reste } = a;
+    const fumier = Math.min(FUMIER.max, (a.fumier ?? 0) + (b.fumier ?? 0));
+    changerEnclos(m, { ...reste, ...unAnPourTous(m, a, b, troupes), pature: a.pature + b.pature, ...(fumier > 0 && { fumier }), attente: entrees(b.attente).reduce((c, [r, q]) => changer(c, r, q), a.attente) });
     ecrire(m, { enclos: etat(m).enclos.filter((x) => x.id !== b.id) });
     return reunir(m);
   }
+}
+/** Réunies, elles ne donnent pas deux fois dans l'année : celles déjà tondues comptent pour des heures de tonte faites, et une sorte qui a eu ses petits n'en a plus d'autres. */
+function unAnPourTous(m: Monde, a: Enclos, b: Enclos, l: readonly Troupe[]): Pick<Enclos, 'troupes' | 'tonte'> {
+  const { annee } = m.climat;
+  let { tonte } = a;
+  const troupes = l.map((t) => {
+    const [x, y] = [a, b].map((e) => e.troupes.find((q) => q.espece === t.espece));
+    if (!y) return t;
+    const heures = ELEVAGE[t.espece].parAn?.heures;
+    const nees = Math.max(x?.nees ?? 0, y.nees ?? 0);
+    const u: Troupe = nees ? { ...t, nees } : t;
+    if (!heures) return u;
+    const tondues = ([[a, x], [b, y]] as const).reduce((n, [e, q]) => n + (!q ? 0 : q.mue === annee ? q.adultes : Math.min(q.adultes, Math.floor((e.tonte ?? 0) / heures + PETIT))), 0);
+    const toutes = tondues >= u.adultes;
+    tonte = toutes || !tondues ? undefined : tondues * heures;
+    const { mue: _mue, ...sans } = u;
+    return toutes ? { ...sans, mue: annee } : sans;
+  });
+  return { troupes, ...(tonte !== undefined && { tonte }) };
 }
 function ajouter(l: readonly Troupe[], t: Troupe): readonly Troupe[] {
   const la = l.find((x) => x.espece === t.espece);
