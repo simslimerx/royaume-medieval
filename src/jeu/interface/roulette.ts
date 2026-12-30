@@ -185,7 +185,7 @@ export class Roulette {
   dits: readonly string[] = [];
   /** Le temps est arrêté, et cela compte ici. */
   pause = false;
-  /** Un lieu que l'on nomme : son titre se touche (la plume) ; sans pancarte, le menu n'a pas d'en-tête du tout. */
+  /** Un lieu que l'on nomme : son titre se touche (la plume) ; sans pancarte, le menu n'a pas d'en-tête du tout, ni « Détails » (« Rien sans pancarte », décision 22). */
   lieu: Fiche['lieu'] | null = null;
   get sansTete(): boolean {
     return !!this.lieu?.sans;
@@ -334,7 +334,7 @@ export class Roulette {
     else this.question = null;
     if (chez === apres) this.deplie = true;
     const reste: Cran[] = combien ? [{ ...fixe({ id: RESTE, nom: 'Le reste', icone: 'plus', ou: 'ligne' }), note: String(combien), detail: `${combien} autre${combien > 1 ? 's' : ''} action${combien > 1 ? 's' : ''}`, reste: this.deplie ? 'ouvert' : 'ferme' }] : [];
-    const fin = [...lignes.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(this.sansTete ? [...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : [])].map((c) => ({ ...c, ou: 'geste' as const })) : [...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : []), ANNULER])];
+    const fin = [...lignes.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(this.sansTete ? (this.s.recolte.peutReculer ? [{ ...RETOUR, ou: 'geste' as const }] : []) : [...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : []), ANNULER])];
     this.tous_ = [...avant, ...reste, ...apres, ...fin];
     // Plusieurs choses en cours : chacune dit ce que l'on arrête.
     const arrets = this.tous_.filter((c) => c.bref === 'Arrêter');

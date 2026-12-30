@@ -225,6 +225,8 @@ function telephone(page, cdp) {
     async crans() { return lire(() => { const { roulette: r } = window.jeu.session; return r.ouverte ? [r.titre, ...r.dits, r.pause ? 'En pause' : '', ...r.tous.map((c) => `${c.nom} : ${c.detail}`)].join(' | ').replace(/\s+/g, ' ') : ''; }); },
     /** Amène cette action au milieu, puis la touche. */
     async cran(nom, encore) {
+      // Un lieu sans pancarte n'a pas d'en-tête, donc pas de croix : on ferme comme la voix.
+      if (nom === 'Fermer' && await lire(() => { const b = document.querySelector('.roulette .fermer-voix'); if (!b || b.hidden) return false; b.click(); return true; })) { await attendre(300); return verifier(!(await page.locator('.roulette').isVisible()), 'le menu se ferme'); }
       const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.tous.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
       verifier(la, `une action « ${nom} » (${await t.crans()})`);
       await attendre(260);
@@ -427,7 +429,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     // Le menu se lit en entier : lui seul peut couvrir davantage.
     if (part > (tiroir.querySelector('.menu') ? 0.62 : 0.4)) fautes.push(`${nom} : le tiroir couvre ${Math.round(part * 100)} % de l’écran`);
   }
-  for (const e of document.querySelectorAll('#jeu button')) {
+  for (const e of document.querySelectorAll('#jeu button:not(.fermer-voix)')) {
     if (!e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue;
     const b = e.getBoundingClientRect();
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
@@ -7861,6 +7863,10 @@ async function lieux(vue) {
   await t.derouler(await o.m(p(9, 5).x, p(9, 5).y));
   verifier(/^Halle, petit menu : Poser une pancarte Pour nommer cette halle/.test(await menu()) && !(await page.locator('.tete-roulette').isVisible()), `aucun en-tête (${await menu()})`);
   await enEntier('.roulette', 'le menu sans pancarte');
+  await lire(() => document.querySelector('.roulette .fermer-voix').click());
+  await o.attendre(300);
+  verifier(!(await page.locator('.roulette').isVisible()), 'la voix a un bouton Fermer');
+  await t.derouler(await o.m(p(9, 5).x, p(9, 5).y));
   await photo('sans-pancarte');
   await t.cran('Poser une pancarte');
   verifier(/Pancarte en main : touche le sol près de la halle\./.test(await o.bandeau()), `la consigne (${await o.bandeau()})`);

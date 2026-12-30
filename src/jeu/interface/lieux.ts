@@ -82,7 +82,7 @@ export function avecLieu(etat: EtatJeu, c: CibleAgir, f: Fiche | null): Fiche | 
   return {
     ...base, titre: nom ?? nu, lieu: { cle: l.cle, sans },
     dessus: [...(nom === undefined ? [] : [nu]), ...(eux ? [`Les ${eux.nom} y vivent`] : []), ...ouEst(etat, c)],
-    // Tout en bas des « Détails » ; le petit menu la met en premier (`roulette.ts`).
+    // Tout en bas de la fiche ; le petit menu la met en premier (`roulette.ts`).
     lignes: sans ? [...base.lignes, { ...POSER, detail: `${pour}. 3 bûches.`, sous: pour }] : base.lignes,
   };
 }

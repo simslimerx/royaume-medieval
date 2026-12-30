@@ -33,7 +33,10 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   // Plus haut que l'écran, sa liste s'efface du côté où il reste des choses à voir.
   fenetre.dataset.sens = 'y';
   const gestes = h('div', 'gestes-crans');
-  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes);
+  // Sans en-tête, donc sans croix : la voix garde un bouton. À l'œil, on touche à côté.
+  const fermerVoix = bouton('voix-r fermer-voix', () => r.fermer());
+  fermerVoix.setAttribute('aria-label', 'Fermer');
+  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes, fermerVoix);
   element.setAttribute('role', 'group');
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
@@ -116,7 +119,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       const { place, crans, index } = r;
       titre.textContent = nomTitre.textContent = nouer(r.titre);
       const { edition, lieu, sansTete } = r;
-      [titre.hidden, boutonTitre.hidden, tete.hidden] = [!!lieu, !lieu, sansTete];
+      [titre.hidden, boutonTitre.hidden, tete.hidden, fermerVoix.hidden] = [!!lieu, !lieu, sansTete, !sansTete];
       boutonTitre.setAttribute('aria-label', `${r.titre}. ${lieu && nomDonne(s.partie.etat, lieu.cle) !== undefined ? 'Changer son nom' : 'Lui donner un nom'}`);
       boutonTitre.setAttribute('aria-expanded', String(!!edition));
       // Même sans titre à l'écran, la voix sait quel menu c'est.

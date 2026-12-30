@@ -38,13 +38,18 @@ const ids = (r: ReturnType<typeof jeu>['r']): string[] => r.crans.map((c) => c.i
 afterEach(() => S.lecturesSeveres(true));
 
 describe('le petit menu d’un lieu a trois états', () => {
-  it('sans pancarte : aucun en-tête, « Poser une pancarte » en premier, « Détails » en bas, et la voix garde un nom', () => {
+  it('sans pancarte : aucun en-tête, « Poser une pancarte » en premier, ni « Détails » ni ce que donnera le champ, et la voix garde un nom', () => {
     const j = jeu(L.e, 8, 21);
     j.tenir(8, 21);
     expect([j.r.sansTete, j.r.place.tete, j.r.titre]).toEqual([true, 0, 'Champ de blé']);
     expect(j.r.crans[0]).toMatchObject({ id: 'pancarte', bref: 'Poser une pancarte', sous: 'Pour nommer ce champ', suite: true });
-    expect(j.r.crans.find((c) => c.id === '+details')!.ou).toBe('geste');
+    expect(ids(j.r)).not.toContain('+details');
     expect(ids(j.r)).not.toContain('+annuler');
+    // Avec sa pancarte, tout revient.
+    const avec = jeu(planter(L.e, 'champ').e, 8, 21);
+    avec.tenir(6, 20);
+    expect(ids(avec.r)).toContain('+details');
+    expect(avec.r.dits.length).toBeGreaterThan(0);
   });
   it('chaque sorte de lieu se dit : « cette halle », « cette maison », « ce four », « cet enclos », « ce champ », « cette zone »', () => {
     const pour = (c: Parameters<typeof ficheDe>[1]): string => avecLieu(L.e, c, 'exterieurId' in c ? ficheMinerale(L.e, c.exterieurId) : ficheDe(L.e, c, {}))!.lignes.find((l) => l.id === 'pancarte')!.sous!;
