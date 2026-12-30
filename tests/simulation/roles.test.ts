@@ -289,7 +289,7 @@ describe('les habits', () => {
     const un = ok(S.donnerHabit(e0, id0, 'vetements')).etat;
     expect(un.simulation!.bilan.utilise.vetements).toBe(1);
     const r = ok(S.donnerHabit(un, id0, 'beaux_habits'));
-    expect(r.avis).toMatch(/un bel habit\. L’habit d’avant est à ses pieds/);
+    expect(r.avis).toMatch(/^Tu portes maintenant un bel habit\. L’habit d’avant est à tes pieds/);
     expect(S.quantiteDe(r.etat, 'vetements')).toBe(1);
     expect(S.lireHabits(r.etat, id0)).toMatchObject({ porte: 'beaux_habits', offres: [{ habit: 'vetements', la: 1 }, { habit: 'habits_chauds', la: 1 }] });
     verifierComptes(r.etat);
@@ -323,7 +323,7 @@ describe('les habits', () => {
     expect(S.lireHabits(maison([]), moi(maison([])).id)).toBeNull();
     const e = maison([], { vivres });
     const [l] = lignesHabit(e, moi(e).id);
-    expect(l).toMatchObject({ id: 'habit:vetements', nom: 'Vêtements', bouton: 'Donner', sorte: 'proposee', court: '1 en réserve' });
+    expect(l).toMatchObject({ id: 'habit:vetements', nom: 'Vêtements', bouton: 'Mettre', sorte: 'proposee', court: '1 en réserve' });
     const r = ok(l!.ordre!(e) as ReturnType<typeof S.donnerHabit>).etat;
     expect(lignesHabit(r, moi(e).id).map((x) => [x.nom, x.sorte])).toEqual([['Vêtements', 'etat'], ['Habit chaud', 'proposee'], ['Bel habit', 'proposee']]);
     expect(lignesHabit(maison([]), moi(e).id)).toEqual([]);

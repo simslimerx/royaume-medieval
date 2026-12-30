@@ -73,5 +73,6 @@ export const donnerHabit = (recu: EtatJeu, id: string, habit: IdHabit): Resultat
       poserASol(m, avant, 1, p.x, p.y, p.etage);
     }
     ecrire(m, { ...m.sim.roles.habits, [id]: habit });
-    return { avis: `${p.nom} porte maintenant ${HABITS[habit].un}.${avant ? ' L’habit d’avant est à ses pieds : il se range ou se donne à un autre.' : ''}` };
+    const toi = p.statut === 'joueur';
+    return { avis: `${toi ? 'Tu portes' : `${p.nom} porte`} maintenant ${HABITS[habit].un}.${avant ? ` L’habit d’avant est à ${toi ? 'tes' : 'ses'} pieds : il se range ou se donne à un autre.` : ''}` };
   });

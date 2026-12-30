@@ -194,12 +194,12 @@ export function lignesHabit(etat: EtatJeu, id: string): LigneFiche[] {
   const v = lireHabits(etat, id);
   if (!v) return [];
   const f = auFeminin(etat, id);
-  const effet = (h: IdHabit): string => `Le froid mord ${pourCent(HABITS[h].froid)} de moins, et son feu brûle moins de bois.${HABITS[h].estime ? ' On t’en estime davantage.' : ''}`;
+  const effet = (h: IdHabit): string => `Le froid mord ${pourCent(HABITS[h].froid)} de moins, et le feu de la maison brûle moins de bois.${HABITS[h].estime ? ' On t’en estime davantage.' : ''}`;
   const nom = (h: IdHabit): string => { const x = HABITS[h].un.replace(/^(?:des|un) /, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
   return [
     ...(v.porte ? [{ id: 'habit', nom: nom(v.porte), bouton: '', sorte: 'etat' as const, court: 'Sur le dos', detail: `${effet(v.porte)} Cela ne s’use pas.` }] : []),
     ...v.offres.map(({ habit, la }): LigneFiche => ({
-      id: `habit:${habit}`, nom: nom(habit), bouton: 'Donner', sorte: 'proposee', court: `${la} en réserve`, detail: `${effet(habit)}${v.porte ? ' L’habit d’avant revient à terre.' : ''}`,
+      id: `habit:${habit}`, nom: nom(habit), bouton: id === ID_JOUEUR ? 'Mettre' : 'Donner', sorte: 'proposee', court: `${la} en réserve`, detail: `${effet(habit)}${v.porte ? ' L’habit d’avant revient à terre.' : ''}`,
       dit: () => (id === ID_JOUEUR ? `Tu mets ${HABITS[habit].un}.` : `${f ? 'Elle' : 'Il'} met ${HABITS[habit].un}.`), ordre: (e) => donnerHabit(e, id, habit),
     })),
   ];
