@@ -121,6 +121,34 @@ describe('un arbre donne son bois en trois temps', () => {
     expect([cueillir(e0), cueillir(e)]).toEqual([true, false]);
   });
 
+  it.each([0.2, 0.5, 0.8])('un arbre planté enlevé pendant qu’on l’abat (à %s) : l’abattage s’arrête, le bois donné reste, le reste n’arrive pas', (part) => {
+    const { e: e0, a } = plante('chene');
+    const total = couper(e0, a)!.donne[0]![1];
+    const e = jusqua(ordonne(e0, a), (x) => (couper(x, a)!.avancement ?? 0) >= part);
+    const pris = recolte(e) - recolte(e0);
+    expect(pris).toBe(boisDonne(total, part));
+    const h = M.pousser(M.creerHistorique(e), ok(M.supprimerExterieur(e, a.exterieurId)).etat);
+    const minute = S.avancer(h.present, 1 / 60);
+    expect(minute.simulation!.taches.some((t) => t.genre === 'abattre')).toBe(false);
+    const apres = S.avancer(minute, 48);
+    expect(recolte(apres) - recolte(e0)).toBe(pris);
+    expect(S.marquesAuSol(apres)).toEqual(S.marquesAuSol(e0));
+    verifierComptes(apres);
+    // Annuler le ramène : il ne donne que ce qu'il n'avait pas donné.
+    const ramene = M.annuler(M.passerLeTemps(h, apres)).present;
+    expect(couper(ramene, a)!.donne[0]![1]).toBe(total - pris);
+    // Rouvrir la partie : plus rien à annuler, plus rien à retenir de lui.
+    const r = M.deserialiser(M.serialiser(apres));
+    expect(r.ok && [r.reparations, r.etat.simulation!.entames]).toEqual([[], undefined]);
+  });
+
+  it('rouvrir la partie garde l’arbre planté laissé couché, et l’arbre sauvage', () => {
+    for (const { e: e0, a } of [plante('chene'), sauvage()]) {
+      const e = relu(arrete(jusqua(ordonne(e0, a), (x) => recolte(x) > recolte(e0)), a));
+      expect(e.simulation!.entames).toHaveLength(1);
+    }
+  });
+
   it('ce qu’il a déjà donné ne compte plus dans le bois à venir', () => {
     const { e: e0, a } = sauvage();
     const e = jusqua(ordonne(e0, a), (x) => recolte(x) > recolte(e0));

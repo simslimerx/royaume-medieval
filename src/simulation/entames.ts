@@ -1,6 +1,8 @@
+import type { EtatJeu } from '../jeu/contrat';
+import { parIdentifiant } from '../modele/index-spatial';
 import type { ArbreEntame, Simulation, Tache } from './contrat';
 import { ABATTAGE } from './donnees/travaux';
-import { quantite } from './monde';
+import { type Monde, quantite, retirer } from './monde';
 
 /**
  * Un arbre donne son bois en trois temps : quand il tombe, une fois ébranché, une fois débité. Ce qu'il a déjà donné se retient sur L'ARBRE et non
@@ -45,4 +47,25 @@ export function oublierLArbre(sim: Simulation, t: Vise): void {
   const reste = sans(sim, e.id);
   if (reste.length) sim.entames = reste;
   else delete sim.entames;
+}
+/**
+ * Le joueur a enlevé un arbre planté pendant qu'on l'abattait : l'abattage s'arrête avec lui. Le bois déjà donné reste, le reste n'arrive pas.
+ * Ce que l'arbre a donné se retient encore : « Annuler » peut le ramener, et il ne doit pas le redonner.
+ */
+export function arreterLesDisparus(m: Monde): void {
+  const partis = m.sim.taches.filter((t) => t.genre === 'abattre' && t.exterieurId !== undefined && !parIdentifiant(m.etat.exterieurs).has(t.exterieurId));
+  for (const t of partis) {
+    laisserLArbre(m.sim, t);
+    retirer(m.sim.taches, t.id);
+  }
+}
+/** À l'ouverture d'une partie, plus rien ne s'annule : on oublie les arbres plantés qui ne sont plus là. Un arbre sauvage garde un identifiant « s:… ». */
+export function oublierLesDisparus(etat: EtatJeu): EtatJeu {
+  const { simulation } = etat;
+  if (!simulation?.entames) return etat;
+  const la = parIdentifiant(etat.exterieurs);
+  const entames = simulation.entames.filter((x) => x.id.startsWith('s:') || la.has(x.id));
+  if (entames.length === simulation.entames.length) return etat;
+  const { entames: _avant, ...reste } = simulation;
+  return { ...etat, simulation: entames.length ? { ...reste, entames } : reste };
 }
