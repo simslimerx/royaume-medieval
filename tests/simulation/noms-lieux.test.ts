@@ -207,6 +207,42 @@ describe('effacer (décisions 9 et 17)', () => {
     expect(perdus(e, ok(M.deplacerExterieur(e, id0, p(9, 14))).etat)).toEqual([['La Grande Halle', false]]);
     expect(perdus(e, ok(M.deplacerExterieur(e, id0, p(7, 11.7))).etat)).toEqual([]);
   });
+  it('ôtée, le nom est perdu pour de bon : ramenée, elle est nue, et la partie enregistrée ne le garde pas', () => {
+    const id0 = pancarte(e, L.halle1);
+    const q = new Partie(e);
+    q.valider(ok(M.deplacerExterieur(e, id0, p(9, 14))).etat);
+    expect(M.serialiser(q.etat)).not.toContain('La Grande Halle');
+    q.valider(ok(M.deplacerExterieur(q.etat, id0, p(9, 11.7))).etat);
+    expect([pancarte(q.etat, L.halle1), S.nomDonne(q.etat, L.halle1), q.etat.exterieurs.find((x) => x.id === id0)!.texte]).toEqual([id0, undefined, undefined]);
+    // La pousser un peu ne perd rien.
+    const r = new Partie(e);
+    r.valider(ok(M.deplacerExterieur(e, id0, p(7, 11.7))).etat);
+    expect(nom(r.etat, L.halle1)).toBe('La Grande Halle');
+  });
+  it('« Annuler » et « Refaire » : le nom part et revient avec sa pancarte, sans jamais rester dans la partie', () => {
+    for (const geste of [ok(M.supprimerExterieur(e, pancarte(e, L.halle1))).etat, ok(M.deplacerExterieur(e, pancarte(e, L.halle1), p(9, 14))).etat, ok(M.supprimerMaison(e, id(L.halle1))).etat]) {
+      const q = new Partie(e);
+      q.valider(geste);
+      for (let k = 0; k < 2; k++) {
+        expect(JSON.stringify(q.etat.simulation!.lieux ?? {})).not.toContain('La Grande Halle');
+        q.annuler();
+        expect(nom(q.etat, L.halle1)).toBe('La Grande Halle');
+        q.refaire();
+      }
+    }
+  });
+  it('« Annuler » ne rend ni un nom que le joueur a vidé, ni un nom pris entre-temps', () => {
+    const q = new Partie(e);
+    q.valider(planter(q.etat, 25, 21).e);
+    q.vivre(ok(S.nommerLieu(q.etat, L.halle1, '')).etat);
+    q.annuler();
+    expect(S.nomDonne(q.etat, L.halle1)).toBeUndefined();
+    const r = new Partie(planter(e, 34, 10.7).e);
+    r.valider(ok(M.supprimerExterieur(r.etat, pancarte(r.etat, L.halle1))).etat);
+    r.vivre(ok(S.nommerLieu(r.etat, L.halle2, 'La Grande Halle')).etat);
+    r.annuler();
+    expect([nom(r.etat, L.halle2), nom(r.etat, L.halle1)]).toEqual(['La Grande Halle', 'La Grande Halle 2']);
+  });
   it('sans nom, rien à demander', () => {
     const r = planter(L.e, 9, 11.7);
     expect(perdus(r.e, ok(M.supprimerExterieur(r.e, r.id)).etat)).toEqual([]);

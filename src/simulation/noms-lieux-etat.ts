@@ -10,7 +10,7 @@ export interface EtatLieux {
   readonly numeros?: Readonly<Record<string, number>>;
   /** Le dernier numéro donné dans chaque sorte : il ne ressert jamais. */
   readonly derniers?: Readonly<Record<string, number>>;
-  /** Ce que l'on sait d'une pancarte, par son identifiant. Elle partie, ou son lieu, rien ne compte plus ; « Annuler » la rend, et tout avec. */
+  /** Ce que l'on sait d'une pancarte, par son identifiant. Le joueur l'ôte, ou son lieu : tout est oublié (`oublierNoms`) ; « Annuler » la rend, et son nom avec, pris dans l'historique. */
   readonly pancartes?: Readonly<Record<string, LienPancarte>>;
   /** Les pancartes gratuites d'une ancienne partie ont été données, ou une famille logée depuis n'y a pas droit : on n'en offre plus jamais. */
   readonly offertes?: true;

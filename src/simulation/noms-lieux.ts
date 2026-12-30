@@ -365,6 +365,43 @@ function champsApres(avant: EtatJeu, apres: EtatJeu): EtatJeu {
   return parcelles.some((p, i) => p !== s.parcelles[i]) ? { ...apres, simulation: { ...s, parcelles } } : apres;
 }
 
+const avecLiens = (etat: EtatJeu, liens: Readonly<Record<string, LienPancarte>>): EtatJeu => {
+  const { pancartes: _pancartes, ...reste } = etat.simulation!.lieux ?? {};
+  return { ...etat, simulation: { ...etat.simulation!, lieux: { ...reste, ...(Object.keys(liens).length && { pancartes: liens }) } } };
+};
+/**
+ * Une pancarte ôtée efface le nom POUR DE BON (décision du créateur) : ce que ce geste a fait perdre ne reste nulle part dans la partie. La même pancarte, ramenée, est nue ; le
+ * lieu se renomme. Un lieu démoli emporte son nom aussi, mais sa pancarte reste debout avec son texte.
+ */
+export function oublierNoms(avant: EtatJeu, apres: EtatJeu): EtatJeu {
+  const liens = apres.simulation?.lieux?.pancartes;
+  if (!liens || avant === apres) return apres;
+  const nus = new Set(nomsPerdus(avant, apres).map((p) => pancarteDuLieu(avant, p.cle)));
+  const partis = [...liensDe(avant).par].filter(([cle, id]) => liens[id]?.nom !== undefined && !lieuDe(apres, lieuDuLien(apres, { ...liens[id]!, lieu: cle }))).map(([, id]) => id);
+  const oublies = new Set([...nus, ...partis]);
+  const reste = Object.entries(liens).filter(([id]) => !oublies.has(id));
+  if (reste.length === Object.keys(liens).length) return apres;
+  const net = avecLiens(apres, Object.fromEntries(reste));
+  const ote = (e: Pancarte): boolean => nus.has(e.id) && e.texte !== undefined && e.texte === liens[e.id]?.nom;
+  return net.exterieurs.some(ote) ? { ...net, exterieurs: net.exterieurs.map((e) => { if (!ote(e)) return e; const { texte: _texte, ...nue } = e; return nue; }) } : net;
+}
+/** « Annuler » et « Refaire » : une pancarte revenue à son lieu reprend le nom qu'elle avait dans cet état-là, `cible`, pris dans l'historique ; il n'est pas dans la partie. */
+export function rendreNoms(avant: EtatJeu, apres: EtatJeu, cible: EtatJeu): EtatJeu {
+  let etat = oublierNoms(avant, apres);
+  for (const [id, x] of Object.entries(cible.simulation?.lieux?.pancartes ?? {})) {
+    if (x.nom === undefined || etat.simulation?.lieux?.pancartes?.[id]?.nom !== undefined) continue;
+    const cle = lieuDuLien(cible, x);
+    // Elle n'en est pas partie : s'il n'a plus de nom, c'est le joueur qui l'a voulu.
+    if (pancarteDuLieu(cible, cle) !== id || pancarteDuLieu(avant, cle) === id) continue;
+    const rendu = avecLiens(etat, { ...etat.simulation?.lieux?.pancartes, [id]: x });
+    if (pancarteDuLieu(rendu, cle) !== id) continue;
+    // Entre-temps, un autre a pu prendre ce nom.
+    const { nom, pris } = essayerNom(etat, cle, x.nom);
+    etat = pris === undefined ? rendu : avecLiens(etat, { ...etat.simulation?.lieux?.pancartes, [id]: { ...x, nom } });
+  }
+  return etat;
+}
+
 /** Deux lieux n'en font plus qu'un, `garde` : le nom du plus grand. L'autre pancarte reste debout, avec son texte. */
 export function reunirNoms(m: Monde, garde: string, absorbe: string, plusGrand: boolean): void {
   const l = m.sim.lieux?.pancartes;

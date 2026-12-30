@@ -328,3 +328,6 @@ export const peutSeNommer = sure('peutSeNommer', S.peutSeNommer, false);
 export const offrirPancartes = sure('offrirPancartes', S.offrirPancartes, REFUS);
 /** Un geste n'échoue jamais pour un numéro : au pire, on garde son résultat tel quel. */
 export const suivreNumeros: typeof S.suivreNumeros = (avant, apres) => sure('suivreNumeros', S.suivreNumeros, apres)(avant, apres);
+/** Ni pour un nom que l'on oublie, ou que « Annuler » rend. */
+export const oublierNoms: typeof S.oublierNoms = (avant, apres) => sure('oublierNoms', S.oublierNoms, apres)(avant, apres);
+export const rendreNoms: typeof S.rendreNoms = (avant, apres, cible) => sure('rendreNoms', S.rendreNoms, apres)(avant, apres, cible);

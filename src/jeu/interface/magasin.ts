@@ -5,7 +5,7 @@ import {
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
 import { unir } from '../../modele/masque';
-import { avancerPartie, suivreNumeros } from './lectures';
+import { avancerPartie, oublierNoms, rendreNoms, suivreNumeros } from './lectures';
 import { Souffle, minutesEntre } from './souffle';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
@@ -67,7 +67,7 @@ export class Partie {
     if (!this.permis(base ?? avant.present, etat)) return false;
     // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
     // Ce que l'on enlève ne fait pas changer le numéro des autres.
-    if (etat !== avant.present) this.h = pousser(avant, suivreNumeros(avant.present, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge }));
+    if (etat !== avant.present) this.h = pousser(avant, oublierNoms(avant.present, suivreNumeros(avant.present, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge })));
     if (this.h.passe === avant.passe) {
       this.h = avant;
       return false;
@@ -109,16 +109,25 @@ export class Partie {
   annuler(): void {
     if (!this.peutAnnuler) return;
     const { etat } = this;
+    const cible = this.h.passe.at(-1);
     this.h = annuler(this.h);
+    this.rendre(etat, cible);
     this.solder(etat);
     this.changer();
   }
   refaire(): void {
     if (!this.peutRefaire) return;
     const { etat } = this;
+    const [cible] = this.h.futur;
     this.h = refaire(this.h);
+    this.rendre(etat, cible);
     this.solder(etat);
     this.changer();
+  }
+
+  /** Le nom d'un lieu suit sa pancarte dans l'historique : il part et revient avec elle. */
+  private rendre(de: EtatJeu, cible: EtatJeu | undefined): void {
+    if (cible) this.h = passerLeTemps(this.h, rendreNoms(de, this.etat, cible));
   }
 
   /** Remplace toute la partie (chargement, nouveau terrain) ; l’historique repart de zéro. */
