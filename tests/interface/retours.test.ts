@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import { contexte, nomComplet } from '../../src/jeu/interface/actions';
+import { QUART, tournerDe } from '../../src/jeu/interface/edition';
 import { CameraJeu } from '../../src/jeu/interface/camera';
 import { Partie, lireCopie } from '../../src/jeu/interface/magasin';
 import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
@@ -101,12 +102,12 @@ it('G5 : porte, encore une porte, fenêtre, puis Terminer, sans détour', () => 
   t.s.prendre({ genre: 'ouverture', type: 'porte', style: t.s.styles.porte });
   t.toucher(7.2, 11);
   t.toucher(9.8, 11);
-  appuyer(t.s, 'fenetre');
+  t.s.prendre({ genre: 'ouverture', type: 'fenetre', style: t.s.styles.fenetre });
   t.toucher(8.5, 7);
   expect(t.s.partie.etat.maisons[0]!.ouvertures.map((o) => o.type)).toEqual(['porte', 'porte', 'fenetre']);
-  appuyer(t.s, 'terminer');
+  t.s.terminer();
   expect(t.s.selection.cible?.genre).toBe('ouverture');
-  expect(boutons(t.s)).toEqual(['ouverture', 'supprimer']);
+  expect(boutons(t.s)).toEqual(['modele', 'supprimer']);
 });
 
 describe('M4 : une phrase à la fois', () => {
@@ -132,6 +133,7 @@ it('M9 : le nom de la fiche reste le même une fois l’objet posé', () => {
   expect(nomComplet('Panneau', 'Poteau indicateur')).toBe('Panneau · Poteau indicateur');
   expect(nomComplet('Puits', 'Puits')).toBe('Puits');
   const t = telephone();
+  t.s.changerOutil('jardin');
   t.s.prendre({ genre: 'exterieur', type: 'puits', modele: 1, fixe: true });
   t.toucher(9, 9);
   t.s.prendre(null);
@@ -174,7 +176,7 @@ describe('second passage', () => {
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: t.s.partie.etat.maisons[0]!.id });
     const avant = t.s.partie.etat.maisons;
-    appuyer(t.s, 'tourner');
+    tournerDe(t.s, QUART);
     expect(t.s.partie.etat.maisons).toEqual(avant);
     expect(t.s.message?.texte).toBe('La maison sortirait du terrain.');
     expect(t.pas()).toBe(pas);

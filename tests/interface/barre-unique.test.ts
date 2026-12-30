@@ -4,45 +4,62 @@ import { SuiviFluidite, motFluidite } from '../../src/jeu/interface/fluidite';
 import { telephone } from './outils';
 
 describe('Retour : un cran à la fois', () => {
-  it('objet en main, tiroir, onglets, barre principale', () => {
+  it('objet en main, liste, cases, puis Agir ou Regarder', () => {
     const { s } = telephone();
     expect(s.peutRevenir).toBe(false);
     expect(s.revenir()).toBe(false);
-    s.changerOnglet('meubler');
-    s.prendreDuTiroir({ genre: 'meuble', type: 'chaise', modele: 0 });
+    s.ouvrirConstruire('manger');
+    const table = s.construire.sections().find((x) => x.id === 'manger')!.cases[0]!;
+    s.ouvrirCase(table);
+    s.construire.infos = 'meuble/table_bois';
     s.revenir();
-    expect([s.main, s.tiroir, s.outil]).toEqual([null, 'meubles', 'meubler']);
+    expect([s.construire.infos, !!s.construire.liste]).toEqual([null, true]);
+    s.placer({ genre: 'meuble', type: 'chaise', modele: 0 });
+    expect([s.tiroir, contexte(s).actions.map((a) => a.id)]).toEqual([null, ['annuler-ouvrage', 'tourner', 'batir']]);
     s.revenir();
-    expect([s.tiroir, s.outil]).toEqual([null, 'meubler']);
+    expect([s.main, s.tiroir, s.outil, s.construire.section]).toEqual([null, 'construire', 'meubler', 'manger']);
+    s.ouvrirCase(table);
+    s.revenir();
+    expect([s.construire.liste, s.tiroir]).toEqual([null, 'construire']);
     s.revenir();
     expect(s.outil).toBe('regarder');
     expect(s.peutRevenir).toBe(false);
   });
-  it('Bâtir : la pièce choisie, puis les actions de l’outil, puis les onglets', () => {
+  it('le petit menu de ce qui est choisi, puis le tiroir', () => {
     const t = telephone();
     const { s } = t;
     s.changerOnglet('batir');
-    s.actionsOutil = true;
-    expect(contexte(s).actions.map((a) => a.id)).toEqual(['tracer', 'sol-dehors', 'plans']);
     t.piece(6, 7, 11, 11);
     expect(s.selection.cible?.genre).toBe('piece');
     s.revenir();
-    expect([s.selection.cible, s.actionsOutil]).toEqual([null, true]);
-    s.revenir();
-    expect([s.actionsOutil, s.outil]).toEqual([false, 'batir']);
+    expect([s.selection.cible, s.tiroir, s.outil]).toEqual([null, 'construire', 'batir']);
     s.revenir();
     expect(s.outil).toBe('regarder');
   });
-  it('Construire rouvre le dernier onglet, et la pause reste liée à Bâtir', () => {
+  it('Construire rouvre la dernière section, et la pause reste liée à « Maison »', () => {
     const { s } = telephone();
-    s.changerOnglet('batir');
+    s.ouvrirConstruire('maison');
     expect(s.partie.enChantier).toBe(true);
-    s.changerOnglet('jardin');
+    s.ouvrirConstruire('arbres');
     expect(s.partie.enChantier).toBe(false);
-    expect([s.outil, s.tiroir]).toEqual(['jardin', 'jardin']);
+    expect([s.outil, s.tiroir]).toEqual(['jardin', 'construire']);
     s.changerOutil('regarder');
-    s.changerOnglet();
-    expect([s.onglet, s.tiroir]).toEqual(['jardin', 'jardin']);
+    s.ouvrirConstruire();
+    expect([s.construire.section, s.tiroir]).toEqual(['arbres', 'construire']);
+  });
+  it('le Retour garde ce qui est tracé ; « Annuler », en bas, défait tout l’ouvrage', () => {
+    for (const garder of [true, false]) {
+      const t = telephone();
+      t.s.ouvrirConstruire('maison');
+      t.s.prendreMur();
+      t.toucher(6, 7);
+      t.toucher(11, 7);
+      t.toucher(11, 11);
+      expect(t.s.partie.etat.enceintes?.[0]?.murs).toHaveLength(2);
+      if (garder) for (let i = 0; i < 2; i++) t.s.revenir();
+      else contexte(t.s).actions.find((a) => a.id === 'annuler-ouvrage')!.faire();
+      expect([t.s.partie.etat.enceintes?.length ?? 0, t.s.main, t.s.tiroir]).toEqual([garder ? 1 : 0, null, 'construire']);
+    }
   });
 });
 

@@ -1,10 +1,10 @@
 import type { Vec } from '../../../rendu/contrat';
-import { batiDe, contourMur, couperMur, murExiste } from '../../../modele';
+import { couperMur } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
 import { peutDeplacerMaison } from '../lectures';
 import type { Travail } from '../outils/pinceau';
 import type { Main } from '../outils/types';
-import { type Choisie, estPartieDeMur } from '../selection';
+import type { Choisie } from '../selection';
 import type { Session } from '../session';
 import { enMain } from '../outils/main';
 import { type Changement, type Ouvre, changement } from './changer';
@@ -204,8 +204,11 @@ export class Construire {
     const { s, depuis } = this;
     s.arreterGeste();
     if (this.entame) this.noter(depuis);
+    // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.
+    const { message } = s;
     this.finir();
     s.ouvrirConstruire(depuis?.section ?? this.section);
+    s.message ??= message;
   }
   get caseEnCours(): Case | null {
     return this.depuis;
@@ -256,10 +259,4 @@ export class Construire {
     const c = this.s.selection.cible;
     return !!c && (!('maisonId' in c) || peutDeplacerMaison(this.s.partie.etat, c.maisonId).possible);
   }
-}
-/** Le milieu d'un mur, à défaut de savoir où on l'a touché. */
-export function milieuDe(etat: EtatJeu, p: NonNullable<Session['selection']['partie']>): Vec | null {
-  if (!estPartieDeMur(p) || !murExiste(etat, p) || !batiDe(etat, p.maisonId)) return null;
-  const l = contourMur(etat, p)?.points;
-  return l && l.length > 1 ? { x: (l[0]!.x + l[1]!.x) / 2, y: (l[0]!.y + l[1]!.y) / 2 } : (l?.[0] ?? null);
 }

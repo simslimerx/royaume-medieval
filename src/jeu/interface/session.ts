@@ -412,6 +412,13 @@ export class Session implements EcouteurGestes {
     // Cela venait du tiroir : on y revient, prêt pour la suite.
     if (this.construire.caseEnCours) {
       this.construire.noter(this.construire.caseEnCours);
+      // Sous terre, on reste à l'étage où l'on vient de tracer : on y envoie quelqu'un.
+      if (this.etages.n < 0) {
+        const { message } = this;
+        this.changerOutil('agir');
+        this.message ??= message;
+        return;
+      }
       return this.construire.terminer();
     }
     // Le champ suivant redemandera ce qu'on y sème.
@@ -663,8 +670,7 @@ export class Session implements EcouteurGestes {
     this.version++;
   }
   /** Un champ à tracer : on choisit d'abord ce qu'on y sème, à chaque fois. */
-  choisirChamp(sinon: IdCulture = 'legumes'): void {
-    if (!culturesActives(this.partie.etat)) return this.prendreChamp(sinon);
+  choisirChamp(): void {
     this.ouvrirCase(CHAMP);
   }
   /** Peindre un champ, la culture déjà choisie. */

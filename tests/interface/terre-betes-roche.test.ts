@@ -27,21 +27,24 @@ const pays = (e = base): ReturnType<typeof telephone> => {
   Object.assign(t.s.camera.vue, { cx: o.x + 3, cy: o.y + 3, echelle: 24 });
   return t;
 };
-const boutons = (t: ReturnType<typeof pays>): string[] => contexte(t.s).actions.filter((a) => !a.second).map((a) => a.libelle);
+const boutons = (t: ReturnType<typeof pays>): string[] => contexte(t.s).actions.map((a) => a.libelle);
 
 describe('creuser et combler', () => {
   const tracer = (t: ReturnType<typeof pays>): void => {
     t.s.prendreTerre('creuser');
     t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]]);
   };
-  it('la barre Terrain tient en cinq boutons ; Creuser a la sienne', () => {
+  it('la barre du pinceau : annuler, la largeur, la gomme, et ce que l’on fait', () => {
     const t = pays();
-    t.s.changerOnglet('terrain');
-    expect(boutons(t)).toEqual(['Agrandir', 'Champ', 'Creuser']);
     t.s.prendreTerre('creuser');
-    expect(boutons(t)).toEqual(['Creuser', 'Combler', expect.stringMatching(/^Pinceau 2/), 'Gomme']);
+    expect(boutons(t)).toEqual(['Annuler', '2\u00a0m', 'Gomme', 'Creuser']);
+    expect(contexte(t.s).actions.at(-1)!.inactif).toBe(true);
     t.s.revenir();
-    expect(t.s.pinceau.travail).toBe('agrandir');
+    expect([t.s.outil, t.s.tiroir, t.s.construire.section]).toEqual(['jardin', 'construire', 'terrain']);
+    t.s.prendreTerre('agrandir');
+    expect(boutons(t)).toEqual(['Annuler', expect.stringMatching(/m$/), 'Gomme', 'Acheter']);
+    t.s.prendreTerre('remblayer');
+    expect(boutons(t).at(-1)).toBe('Combler');
   });
   it('un fossé tracé : le bandeau le dit, Valider ouvre un tracé, son petit menu l’efface', () => {
     const t = pays();
@@ -65,6 +68,7 @@ describe('creuser et combler', () => {
     const t = pays();
     tracer(t);
     t.s.validerPinceau();
+    t.s.prendreTerre('creuser');
     t.s.pinceau.gomme = true;
     t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]]);
     expect(t.s.partie.etat.simulation!.terrassement!.projets).toHaveLength(0);
@@ -137,26 +141,25 @@ it('une grande fortune tient dans la barre du haut', () => {
   expect([12, 99_999, 120_500, 999_999, 1_000_000, 2_250_000].map((n) => bref(n).replace(/\s/g, ' '))).toEqual(['12', '99 999', '120 k', '999 k', '1 M', '2,2 M']);
 });
 
-describe('jamais plus de cinq boutons, Retour et « Plus » comptés', () => {
-  const compter = (t: ReturnType<typeof pays>): number => {
-    const { actions } = contexte(t.s);
-    return Number(!actions.some((a) => a.id === 'terminer')) + actions.filter((a) => !a.second).length + Number(actions.some((a) => a.second));
-  };
+describe('jamais plus de cinq boutons', () => {
   const peindre = (t: ReturnType<typeof pays>): void => t.glisser([[o.x + 0.5, o.y + 0.5], [o.x + 5.5, o.y + 0.5]]);
   it.each<[string, (t: ReturnType<typeof pays>) => void, string]>([
-    ['Bâtir', (t) => { t.s.changerOutil('batir'); t.piece(o.x, o.y, o.x + 6, o.y + 5); t.s.selection.choisir(null); }, 'tracer'],
-    ['Terrain', (t) => t.s.changerOnglet('terrain'), 'agrandir'],
-    ['Sol à peindre', (t) => t.s.prendreSol('gravier'), 'peindre'],
+    ['Mur', (t) => t.s.prendreMur(), 'batir'],
+    ['Mon terrain', (t) => t.s.prendreTerre('agrandir'), 'valider-zone'],
+    ['Placer', (t) => t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 }), 'batir'],
+    ['Pont', (t) => t.s.prendrePont('bois'), 'largeur-pont'],
+    ['Sol à peindre', (t) => t.s.prendreSol('gravier'), 'gommer'],
     ['Sol, remplir', (t) => { t.s.prendreSol('gravier'); t.s.choisirTravailSol('remplir'); }, 'remplir'],
     ['Creuser, avec Valider', (t) => { t.s.prendreTerre('creuser'); peindre(t); }, 'valider-zone'],
     ['Mine, avec Valider', (t) => { t.s.prendreTerre('galerie'); peindre(t); t.s.pinceau.apercu = { ...t.s.pinceau.apercu, possible: true }; }, 'valider-zone'],
   ])('%s', (_nom, mener, visible) => {
     const t = pays();
     mener(t);
-    expect(compter(t)).toBeLessThanOrEqual(5);
-    // Ce que l'on fait, et ce qui valide, restent sous le doigt.
-    expect(contexte(t.s).actions.filter((a) => !a.second).map((a) => a.id)).toContain(visible);
-    for (const a of contexte(t.s).actions) if (a.actif || a.principal) expect(a.second, a.id).toBeFalsy();
+    const { actions } = contexte(t.s);
+    expect(actions.length).toBeLessThanOrEqual(5);
+    // Annuler à gauche, ce qui valide en rouge à droite.
+    expect(actions.map((a) => a.id)).toContain(visible);
+    expect([actions[0]!.id, actions.at(-1)!.principal]).toEqual(['annuler-ouvrage', true]);
   });
 });
 

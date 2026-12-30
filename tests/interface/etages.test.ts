@@ -142,15 +142,15 @@ describe('agir sous terre', () => {
     t.s.roulette.lancer('roche-suite');
     expect([t.s.outil, t.r.n, t.s.pinceau.etage]).toEqual(['terrain', -2, -2]);
     expect(consignePinceau(t.s)).toMatch(/étage −2/);
-    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Galerie', 'Gomme']);
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Annuler', 'Gomme', 'Creuser']);
     const [a, b] = [milieu(l.case_(7, 1)), milieu(l.case_(7, 3))];
     t.glisser([[a.x, a.y], [b.x, b.y]]);
     t.s.pinceau.suivre(t.s.partie.etat);
     expect(t.s.pinceau.apercu.resume).toMatch(/^Galerie, étage −2 : 3/);
     t.s.validerPinceau();
     expect(mine(t.s.partie.etat).projets.at(-1)).toMatchObject({ forme: 'galerie', etage: -2 });
-    t.s.changerOutil('agir');
-    expect(t.r.n).toBe(-2);
+    // On reste à cet étage, prêt à y envoyer quelqu'un.
+    expect([t.s.outil, t.r.n]).toEqual(['agir', -2]);
   });
   it('un filon : Exploiter, avec ce qu’il reste ; l’ordre est donné', () => {
     const v = l.case_(8);

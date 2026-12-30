@@ -23,9 +23,9 @@ const outil = (t = telephone()) => {
 };
 
 describe('peindre dehors', () => {
-  it('l’outil ouvre son tiroir ; un trait peint, montre sa surface, et fait un seul pas', () => {
+  it('un trait peint montre sa surface, et fait un seul pas', () => {
     const t = outil();
-    expect([t.s.main, t.s.tiroir]).toEqual([{ genre: 'sol' }, 'outilSol']);
+    expect([t.s.main, t.s.tiroir]).toEqual([{ genre: 'sol' }, null]);
     t.glisser([[4, 5], [9, 5], [9, 9]], () => {
       t.s.avancer(0.05);
       expect(t.s.brosse.devis!.surface).toBeGreaterThan(8);
@@ -163,9 +163,9 @@ describe('poteaux', () => {
     expect([t.s.message?.texte, etat(t).maisons.length, t.s.trace.questions.length]).toEqual(['Cet abri est couvert.', 1, 0]);
     t.s.prendre(null);
     t.toucher(8.5, 13);
-    expect(contexte(t.s).titre).toBe('Poteaux, 5 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Poteaux', sous: '5 m' });
     faire(t, 'en-plein');
-    expect(contexte(t.s).titre).toBe('Mur, 5 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Murs de bois', sous: '5 m' });
     faire(t, 'en-poteaux');
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });

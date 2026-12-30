@@ -22,38 +22,37 @@ const pays = (e = base): Tel => {
   Object.assign(t.s.camera.vue, { cx: o.x + 5, cy: o.y + 5, echelle: 24 });
   return t;
 };
-const boutons = (t: Tel): string[] => contexte(t.s).actions.filter((a) => !a.second).map((a) => a.libelle);
+const boutons = (t: Tel): string[] => contexte(t.s).actions.map((a) => a.libelle);
 
-describe('au plus cinq boutons, et rien qui réponde toujours non', () => {
+describe('le petit menu de ce qui est bâti, et rien qui réponde toujours non', () => {
   it('maison, mur, porte, objet, clôture', () => {
     const t = pays();
     t.s.changerOutil('batir');
     t.piece(o.x, o.y, o.x + 6, o.y + 5);
-    const plus = (): boolean => contexte(t.s).actions.some((a) => a.second);
-    const compte = (): number => 1 + boutons(t).length + Number(plus());
-    expect(boutons(t)).toEqual(['Sol', 'Murs', 'Démolir']);
-    expect(compte()).toBeLessThanOrEqual(5);
+    expect(contexte(t.s)).toMatchObject({ titre: 'Maison', sous: '30\u00a0m², une pièce' });
+    // Simplement tracée, elle se déplace encore ; ce qui enlève est toujours le dernier.
+    expect(boutons(t)).toEqual(['Murs', 'Sol', 'Toit', 'Volets', 'Agrandir', 'Déplacer', 'Copier', 'Plan', 'Démolir']);
     t.toucher(o.x + 3, o.y);
-    expect(boutons(t)).toEqual(['Porte', 'Fenêtre', 'Démolir']);
+    expect(boutons(t)).toEqual(['Porte', 'Fenêtre', 'Passage', 'Plier', 'Matière', 'Démolir']);
     contexte(t.s).actions.find((a) => a.id === 'porte')!.faire();
-    t.s.ouvrir(null);
+    expect(t.s.construire.liste!.change).toMatchObject({ titre: 'Porte', mot: 'Poser' });
+    t.choisir();
     // Barrer est un ordre : en Agir.
-    expect(boutons(t)).toEqual(['Modèle', 'Sans porte', 'Supprimer']);
+    expect(boutons(t)).toEqual(['Modèle', 'Sans porte', 'Enlever']);
     t.s.changerOnglet('jardin');
     t.s.prendre({ genre: 'exterieur', type: 'banc_pierre', modele: 0, fixe: true });
     t.toucher(o.x + 9, o.y + 2);
     if (t.s.partie.etat.exterieurs.length) {
       t.s.terminer();
-      expect(boutons(t)).toEqual(['Modèle', 'Tourner', 'Supprimer']);
-      expect(compte()).toBe(5);
+      expect(boutons(t)).toEqual(['Déplacer', 'Modèle', 'Copier', 'Enlever']);
     }
   });
-  it('ce que l’on tient : Terminer remplace Retour, l’aimant n’est plus là', () => {
+  it('ce que l’on tient : Annuler à gauche, l’action à droite, cinq boutons au plus', () => {
     const t = pays();
     t.s.prendreMur();
-    expect(boutons(t)).toEqual(['Terminer', 'Type de mur']);
+    expect(boutons(t)).toEqual(['Annuler', 'Bâtir']);
     t.s.prendreSol('gravier');
-    expect(boutons(t)).toEqual(['Terminer', 'Matière', 'Peindre', 'Gommer']);
+    expect(boutons(t)).toEqual(['Annuler', expect.stringMatching(/m$/), 'Gomme', 'Remplir', 'Bâtir']);
   });
 });
 
@@ -70,7 +69,7 @@ describe('démolir un mur entre deux pièces', () => {
     expect(pieces()).toEqual([2]);
     t.s.selection.choisir(null);
     t.toucher(o.x + 3.5, o.y + 3);
-    expect(contexte(t.s).titre).toBe('Mur, 4 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Murs de bois', sous: '4 m' });
     contexte(t.s).actions.find((a) => a.libelle === 'Démolir')!.faire();
     expect(pieces()).toEqual([1]);
     expect(t.s.selection.cible).toBeNull();
@@ -94,7 +93,7 @@ describe('démolir un mur bâti', () => {
       u.s.avis = (x: string, ...r: never[]) => { dits.push(x); return avis(x, ...r); };
       u.s.changerOutil('batir');
       u.toucher(o.x + 3.5, o.y + 3);
-      expect(contexte(u.s).titre).toBe('Mur, 4 m');
+      expect(contexte(u.s)).toMatchObject({ titre: 'Murs de bois', sous: '4 m' });
       contexte(u.s).actions.find((x) => x.libelle === 'Démolir')!.faire();
       return dits;
     };
@@ -128,7 +127,7 @@ describe('un sol peint se choisit', () => {
     t.s.terminer();
     expect(solPeintEn(t.s.partie.etat, { x: o.x + 3, y: o.y + 1 })).toBe('gravier');
     t.toucher(o.x + 3, o.y + 1);
-    expect(contexte(t.s).titre).toBe('Sol : gravier');
+    expect(contexte(t.s).titre).toBe('Gravier');
     const avant = t.pas();
     contexte(t.s).actions.find((a) => a.id === 'supprimer')!.faire();
     expect([1, 3, 5].map((x) => solPeintEn(t.s.partie.etat, { x: o.x + x, y: o.y + 1 }))).toEqual([null, null, null]);
@@ -155,6 +154,7 @@ describe('le doigt tenu, en Agir', () => {
     u.piece(o.x, o.y, o.x + 6, o.y + 5);
     u.toucher(o.x + 3, o.y);
     contexte(u.s).actions.find((a) => a.id === 'porte')!.faire();
+    u.choisir();
     u.s.changerOutil('agir');
     const id = u.s.partie.etat.maisons[0]!.ouvertures[0]!.id;
     u.s.recolte.derouler({ battantId: id }, o, { x: 200, y: 400 }, true);

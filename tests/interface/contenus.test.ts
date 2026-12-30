@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { SOLS } from '../../src/donnees/materiaux';
 import { consigne, contexte } from '../../src/jeu/interface/actions';
-import { tournerDe } from '../../src/jeu/interface/edition';
+import { QUART, tournerDe } from '../../src/jeu/interface/edition';
 import { estMural } from '../../src/jeu/interface/outils/mural';
 import { prises } from '../../src/jeu/interface/outils/poignees';
 import type { Session } from '../../src/jeu/interface/session';
 import { estRoute } from '../../src/modele';
 import { CULTURES_BRANCHEES, OUTILS_BRANCHES } from '../../src/jeu/interface/ajouts';
 import { RUBRIQUES_JARDIN, entreeDehors, sortesDe, versionsDe } from '../../src/jeu/interface/meubler/rubriques';
-import { catalogue, enMain, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { enMain } from '../../src/jeu/interface/outils/main';
+import { catalogue, entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { poseMonde } from '../../src/modele';
 import { telephone } from './outils';
 
@@ -34,8 +35,8 @@ describe('nouveaux contenus dans les tiroirs', () => {
     tournesols banc_jardin tonneaux_caisses babillard epouvantail meule_affuter puits abreuvoir charrette etal enseigne fontaine statue kiosque horloge_publique ruche_paille ruche_tronc rucher_planches petite_serre grande_serre bucher
     meule_foin tas_pierres tas_sable fumoir grenier_pilotis panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet pierre_gravee plaque_bronze banderole torche_jardin brasero lanterne_jardin lampadaire
     lanterne_murale guirlande_lanternes cloture_piquets palissade cloture_tressee muret_pierre haie grille_fer bordure_fleurs rang_vigne fanions`.split(/\s+/);
-  it('Jardin : six rubriques, une carte par sorte, chaque objet une fois et une seule, aucun perdu', () => {
-    expect(RUBRIQUES_JARDIN.map((r) => r.nom)).toEqual(['Abris', 'Champs', 'Arbres', 'Végétation', 'Clôtures', 'Village']);
+  it('le dehors : sept sections, une carte par sorte, chaque objet une fois et une seule, aucun perdu', () => {
+    expect(RUBRIQUES_JARDIN.map((r) => r.nom)).toEqual(['Abris', 'Ateliers', 'Champs', 'Arbres', 'Fleurs', 'Clôtures', 'Village']);
     const la = RUBRIQUES_JARDIN.flatMap((r) => sortesDe(r).flatMap((s) => versionsDe(s).map((e) => e.id)));
     expect(new Set(la).size).toBe(la.length);
     expect(AVANT.filter((x) => !la.includes(x))).toEqual([]);
@@ -103,7 +104,7 @@ describe('peau de bête', () => {
     const t = avecPiece();
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'trophee_chasse', modele: 0 });
-    expect(consigne(t.s.main!)).toMatch(/touche un mur/);
+    expect(consigne(t.s.main!)).toMatch(/contre un mur/);
     t.toucher(8.5, 9);
     expect(t.s.partie.etat.meubles).toHaveLength(0);
     expect(t.s.message?.texte).toMatch(/mur/);
@@ -148,7 +149,7 @@ describe('grande serre de 6 × 3,6 m', () => {
   it('tourne au milieu, pas contre le bord ; se déplace, se duplique, s’annule', () => {
     const t = poser(9, 9);
     const angle = (): number => t.s.partie.etat.exterieurs[0]!.angle;
-    appuyer(t.s, 'tourner');
+    tournerDe(t.s, QUART);
     expect(angle()).toBeCloseTo(Math.PI / 2, 5);
     t.glisser([[9, 9], [9, 25]]);
     expect(t.s.partie.etat.exterieurs[0]!.y).toBeCloseTo(17, 1);
@@ -158,7 +159,7 @@ describe('grande serre de 6 × 3,6 m', () => {
     t.s.refaire();
     expect(angle()).toBeCloseTo(Math.PI / 2, 5);
     const bord = poser(9, 1);
-    appuyer(bord.s, 'tourner');
+    tournerDe(bord.s, QUART);
     expect(bord.s.partie.etat.exterieurs[0]!.angle).toBe(0);
     expect(bord.s.message?.texte).toBe('Cet objet sort du terrain.');
   });

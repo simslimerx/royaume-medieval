@@ -6,7 +6,7 @@ import { type Case, sectionsDe } from './construire/sections';
 import type { NomIcone } from './icones';
 import { cultures, culturesActives } from './lectures';
 import { versionsOffertes } from './meubler/donnees';
-import { type Sorte, prixNeuf, utiliteBatir } from './meubler/rubriques';
+import { type Sorte, prixNeuf, sorteBatir, utiliteBatir } from './meubler/rubriques';
 import type { Travail } from './outils/pinceau';
 import type { Session } from './session';
 import { planOffert } from './tiroirs/offre';
@@ -57,7 +57,7 @@ function rang(x: { nom: string; rubrique: string; utilite: string }, mot: string
   return x.nom.startsWith(mot) ? 0 : debut(x.nom) ? 1 : ` ${x.utilite.replace(/[.,:;!?()]/g, ' ')} `.includes(` ${mot} `) ? 2 : debut(x.rubrique) ? 3 : debut(x.utilite) ? 4 : long && x.nom.includes(mot) ? 5 : long && x.utilite.includes(mot) ? 6 : RIEN;
 }
 interface Classe { x: Trouvable; r: number; exact: boolean }
-const ordre = (a: Classe, b: Classe): number => a.r - b.r || a.x.prix - b.x.prix || a.x.niveau - b.x.niveau || a.x.nom.localeCompare(b.x.nom, 'fr');
+const ordre = (a: Classe, b: Classe): number => a.r - b.r || Number(b.exact) - Number(a.exact) || a.x.prix - b.x.prix || a.x.niveau - b.x.niveau || a.x.nom.localeCompare(b.x.nom, 'fr');
 /**
  * Une carte et ses versions ne font qu'un résultat : la carte si elle répond aussi bien ; sinon la version écrite en entier, ou la seule qui
  * réponde ; sinon la meilleure, qui ouvre la liste où sont les autres.
@@ -93,7 +93,8 @@ export function chercher(liste: readonly Trouvable[], texte: string): Trouvable[
 
 const deOutil = (cle: string, nom: string, rubrique: string, utilite: string, icone: NomIcone, faire: (s: Session) => void): Trouvable => ({ cle: `outil/${cle}`, nom, rubrique, utilite, niveau: 0, prix: 0, quoi: { quoi: 'outil', icone, faire } });
 const deCase = (c: Case, rubrique: string, utilite: string, plus: Partial<Trouvable> = {}): Trouvable => ({ cle: `case/${c.id}`, nom: c.nom, rubrique, utilite, niveau: -1, prix: 0, quoi: { quoi: 'case', case: c }, ...plus });
-const utiliteDeSorte = (s: Sorte, id: string): string => (s.batir ? utiliteBatir(s.batir, id) : s.dehors ? utiliteDehors(id) : utiliteDe(id));
+/** Une matière répond aussi au nom de sa famille : « pierre » trouve l'ardoise. */
+const utiliteDeSorte = (s: Sorte, id: string): string => (s.batir ? `${utiliteBatir(s.batir, id)} ${sorteBatir(s.batir, id)?.nom ?? ''}` : s.dehors ? utiliteDehors(id) : utiliteDe(id));
 /** Une case ouvre ses modèles ; un modèle cherché par son nom ouvre la même liste, sur sa ligne. */
 function parSorte(etat: EtatJeu, c: Case, x: Sorte, rubrique: string): Trouvable[] {
   const versions = versionsOffertes(etat, x);

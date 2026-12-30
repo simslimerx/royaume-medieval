@@ -106,7 +106,7 @@ describe('portails', () => {
     t.toucher(7, 9);
     faire(t, 'portail');
     expect(portails(t)[0]!.ou).toBeCloseTo(2, 0);
-    expect(contexte(t.s).titre).toBe('Portail, 1,6 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Portail', sous: '1,6 m de large' });
     t.glisser([[7, 9], [10, 9]]);
     expect(portails(t)[0]!.ou).toBeCloseTo(5, 0);
     expect(etat(t).traces[0]!.trace[0]).toMatchObject({ x: 5, y: 9 });
@@ -145,7 +145,7 @@ describe('portails', () => {
     t.toucher(9, 9);
     expect([ouvert(), t.pas()]).toEqual([true, pas]);
     t.s.modifier(t.px(9, 9));
-    expect([t.s.onglet, t.s.selection.portail]).toEqual(['jardin', p!.id]);
+    expect([t.s.outil, t.s.selection.portail]).toEqual(['jardin', p!.id]);
     faire(t, 'barrer');
     t.s.changerOutil('regarder');
     t.toucher(9, 9);
