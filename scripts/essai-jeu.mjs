@@ -4704,7 +4704,7 @@ async function elevage(vue) {
   await o.attendre(400);
   // Le compte de cette basse-cour, petits compris : le jeu a avancé, des poussins ont pu naître.
   const combien = (await ferme()).enclos[0].troupes.reduce((n, x) => n + x.adultes + (x.petits ?? []).reduce((k, y) => k + y.nombre, 0), 0);
-  verifier(new RegExp(`Enclos des poules : ${combien} bêtes[\\s\\S]*4 poules`).test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
+  verifier(new RegExp(`Enclos : ${combien} bêtes[\\s\\S]*4 poules`).test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le pré : peindre, attendre que l'herbe monte, faucher, sécher, mettre en bottes.
