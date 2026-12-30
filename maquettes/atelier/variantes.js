@@ -1527,7 +1527,9 @@ window.VARIANTES['Lettre'] = {
     if (A.recue) A.recue.textContent = [signe ? propre(signe) : '', propre(A.recue).replace(/^Reçue : /, '').toLowerCase()].filter(Boolean).join(', ');
     if (A.bon) { A.bon.querySelector('p > span').textContent = 'Un carré de 10 mètres sur 10'; A.texte.before(A.bon); }
     const b = faire('<button type="button" class="pli-m" data-pli="lettre" aria-expanded="false"><b>Lire la lettre</b><span></span></button>'), z = faire('<div class="dedans-m" id="pli-lettre" hidden></div>');
-    if (!A.bon) { const q = faire('<p class="resume-l"></p>'); q.textContent = propre(l[0]).split('. ')[0] + '.'; A.texte.before(q); }
+    // « Mon arrivée » n'est pas une lettre : le récit du début reste ouvert, en entier.
+    if (!A.bon && !signe) return;
+    if (!A.bon) { const q = faire('<p class="resume-l"></p>'), d = /salut\.$/.test(propre(l[0])) ? l[1] : l[0]; q.textContent = propre(d).split(/[.:] /)[0].replace(/\s*[.:]?$/, '.'); A.texte.before(q); }
     A.texte.before(b, z); z.append(A.texte); if (A.tard) A.tard.textContent = 'Plus tard';
   },
 };
@@ -1614,8 +1616,8 @@ window.VARIANTES['Royaume · Rangement à cases'] = {
     pageGarderM(jeu, o, (x) => {
       const s = faire('<section data-l="cases"><h2></h2><div class="cadre-r plis-m"></div></section>'), z = s.lastChild, libres = () => L.cases.filter((c) => !c.nom); s.firstChild.textContent = titreCasesG(L); z.append(petitesCases(L));
       for (const n of [...new Set(L.cases.filter((c) => c.nom).map((c) => c.nom))]) {
-        const l = L.cases.filter((c) => c.nom === n), a = l.reduce((t, c) => t + c.a, 0), r = faire('<div class="ligne-r ligne-g"><span class="nom-g"><span><b></b><em></em></span></span></div>'); r.firstChild.prepend(imgG(l[0].src)); r.querySelector('b').textContent = n; r.querySelector('em').textContent = `${nbG(a)} sur ${nbG(l.length * l[0].par)}`;
-        const c = compteurA(l.length, 0, l.length + libres().length, 1, (k) => { if (k > l.length) Object.assign(libres()[0], { nom: n, src: l[0].src, choisie: true }); else { const v = [...l].sort((p, q) => p.a - q.a)[0]; if (v.a) dire('Tes gens vont vider cette case.'); Object.assign(v, { nom: '', src: '', a: 0, choisie: false }); } x.refaire(); }, `${n}, cases`); r.append(c); z.append(r);
+        const l = L.cases.filter((c) => c.nom === n), a = l.reduce((t, c) => t + c.a, 0), r = faire('<div class="ligne-r ligne-g"><span class="nom-g"><span><b></b><em></em></span></span></div>'); r.firstChild.prepend(imgG(l[0].src)); r.querySelector('b').textContent = n; r.querySelector('em').textContent = `${nbG(a)} sur ${nbG(l.length * l[0].par)}`; if (L.attend === n) r.querySelector('em').after(faire('<span class="attend-c">Une case sera libre quand elle sera vide</span>'));
+        const c = compteurA(l.length, 0, l.length + libres().length, 1, (k) => { if (k > l.length) Object.assign(libres()[0], { nom: n, src: l[0].src, choisie: true }); else { const v = [...l].sort((p, q) => p.a - q.a)[0]; if (v.a) { L.attend = n; } else Object.assign(v, { nom: '', src: '', a: 0, choisie: false }); } x.refaire(); }, `${n}, cases`); r.append(c); z.append(r);
       }
       if (libres().length) z.append(pli('case-neuve', 'Donner une case', `${libres().length} libre${libres().length > 1 ? 's' : ''}`, [choisirCaseG(L, o, null, x.refaire)], []));
       return [s, corpsLignesG(x)];

@@ -262,3 +262,4 @@ html:not([data-format='ordinateur']) * { scrollbar-width: none; } html:not([data
 .dessin-carte image { filter: brightness(1.3) saturate(1.05); }
 .aussi-m { margin: 7px 0 0; font-size: 13px; color: var(--accent); }
 @media (min-width: 1000px) { .chronique-m.chronique-m { display: block; } .chronique-m > section > .cadre-r { columns: 2; column-gap: 40px; } .chronique-m .pli-m { break-after: avoid; } .chronique-m .ligne-r { break-inside: avoid; } }
+.attend-c { display: block; font-size: 12px; line-height: 1.2; color: var(--accent); } .nom-g > span:has(.attend-c) { max-width: 160px; }

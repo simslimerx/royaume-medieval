@@ -444,7 +444,7 @@ L'écran d'un lieu (`entrepots.ts`, `ecran`), ouvert par **Régler** dans Réser
 3. **« À garder »**, un cadre, une ligne par ressource :
    - Son image de 28 pixels, son nom avec un petit chevron, et dessous ce qu'il y a : « 18 », ou « 41 / 60 » avec la barre rouge s'il en manque (voir « Ce qui manque » dans le standard).
    - À droite, tout de suite, le compteur − 60 +. Toucher le nombre permet de l'écrire au clavier ; tenir − ou + va plus vite, avec les crans du jeu. La barre à glisser disparaît.
-   - Toucher le nom ouvre dessous, une ressource à la fois : « Au plus » / « Sans limite » / **Limiter** (puis un compteur, « Le reste va ailleurs », et **Libre**) ; « Ne plus garder » / « Ce qui est là reste là » / **Retirer**. Les phrases du jeu (en route, en attente, « Se fabrique ici ») y vont aussi.
+   - Toucher le nom ouvre dessous, une ressource à la fois : « Au plus » / « Sans limite » / **Limiter** (puis un compteur, « Le reste va ailleurs », et **Libre**) ; « Ne plus garder » / « Ce qui est là reste là » / **Retirer**. Les phrases du jeu (en route, en attente, « Se fabrique ici ») y vont aussi. Mais quand c'est au joueur de faire quelque chose, la phrase se montre tout de suite, en rouge, sous la ligne : « Pour les briques, il faut une meule à briques. » (P3).
    - En dernier, la rangée repliée **« Ajouter »**, avec le nombre de ressources possibles : un petit bouton chacune, image et nom, ce qui est déjà là en premier avec sa quantité (« Bois, 64 »). En toucher une l'ajoute et referme la rangée.
    - Rien de réglé : « Rien de réglé. Choisis ce que tu veux toujours avoir ici. », puis « Ajouter ».
 4. **Deux boutons côte à côte** : **Remplir maintenant**, en rouge, seulement s'il manque quelque chose ; **Garder ce qu’il y a**, clair (le « Garder ce qu’il y a aujourd’hui » du jeu).
@@ -461,20 +461,21 @@ Version « par ressource ». Pour les lieux qui ont des cases (aire de dépôt, 
 2. **Une rangée de petites cases** (dix par ligne), à regarder seulement : l'image de ce qu'il y a, un fond vert qui monte selon ce qu'elle contient ; une case libre est en pointillés.
 3. **Une ligne par ressource** : image, nom, « 72 sur 80 » (tout ce que ses cases contiennent, sur ce qu'elles peuvent garder), et le compteur − 2 + qui dit **combien de cases** elle a.
    - **+** lui donne une case libre (`reglerCase`) ; gris s'il n'y en a plus.
-   - **−** lui en retire une, la moins pleine d'abord. Si elle n'est pas vide, la bulle le dit : « Tes gens vont vider cette case. » (selon ce que le jeu fait déjà).
+   - **−** lui en retire une, la moins pleine d'abord. Si elle n'est pas vide, rien ne bouge et la ligne le dit : « Une case sera libre quand elle sera vide » (P1).
    - Une case libre qui s'est remplie toute seule compte comme une case de cette ressource.
 4. **« Donner une case »**, une rangée repliée, « 3 libres » : un bouton par ressource, image et nom ; en toucher une lui donne une case libre.
-5. Un lieu avec plusieurs rangements à cases : une section chacun, avec son nom (« Aire de dépôt 1 : 10 cases, 3 libres »). Pas montré au créateur.
+5. Plusieurs casiers d'une seule case dans le même lieu : une seule section, « Casier de rangement : 6 cases, 4 libres » (P2). Deux aires de dépôt : une section chacune, avec son numéro.
 
 ### Royaume, Aujourd'hui, lire une lettre (30 décembre)
 
 Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus courts.
 
 1. Le titre (« Ta première maison »), et dessous, en petit, qui écrit et quand : « Le seigneur du pays, printemps, jour 4 ».
-2. **Ce que la lettre donne**, dans son cadre en pointillés : « 100 mètres carrés gratuits » / « Un carré de 10 mètres sur 10 ». Une lettre sans cadeau montre à la place sa première phrase.
+2. **Ce que la lettre donne**, dans son cadre en pointillés : « 100 mètres carrés gratuits » / « Un carré de 10 mètres sur 10 ». Une lettre sans cadeau montre à la place sa première phrase qui dit quelque chose, pas le salut (P4).
 3. **« Lire la lettre »**, une rangée repliée ; la toucher déplie tout le texte dans le parchemin, avec la grande lettre du début et la signature. S'il est long, il glisse au doigt, sans barre visible.
 4. **Les boutons, côte à côte** : **Plus tard** (clair) et le bouton rouge de la lettre (**Choisir ma terre**). Sans cadeau, ou déjà utilisé : **Refermer** seul. « Le bon ne se perd pas » se lit à la voix sur Plus tard.
 5. En paysage et sur ordinateur, le même parchemin étroit (420 pixels), au milieu. De même pour les lettres que l'on relit.
+6. **« Mon arrivée »**, le récit du tout début, n'est pas repliée : tout le texte est ouvert, avec un seul bouton (P5).
 
 ## En discussion (ne rien appliquer)
 
@@ -588,6 +589,17 @@ Le créateur a répondu lui-même à toutes ces questions, avec une image des de
 - **K8** : quand la réputation est mauvaise, la phrase se montre en rouge, sous la barre : « On dit du mal de toi dans le pays : peu de gens viendront avant 3 ans. » Sinon, à la voix seulement.
 - **K9** : une rangée par an, même après des dizaines d'années.
 - **K10** : sur ordinateur, les années sur **deux colonnes**, pour remplir la largeur : on lit la première de haut en bas, puis la seconde. Une année n'est pas coupée entre les deux, si possible.
+
+### 30 décembre, neuvième série (cases, quantités, lettre)
+
+Répondu par le créateur, images à l'appui. Les sections de ces pages sont à jour.
+
+- **P1, « − » sur une case pleine** : rien ne bouge ; « Une case sera libre quand elle sera vide ». Pas de nouvelle règle.
+- **P2, plusieurs casiers d'une case** : une seule section.
+- **P3, quand ça bloque** : la phrase en rouge tout de suite, seulement si c'est au joueur d'agir.
+- **P4, lettre sans cadeau** : la phrase après le salut.
+- **P5, « Mon arrivée »** : ouverte, en entier.
+- **A4, la suite** : une ligne par sorte, aussi pour les champs, les enclos, les familles et les outils. D'accord aussi pour montrer le premier champ sur la carte.
 
 ## Demandé d'avance
 
