@@ -160,7 +160,7 @@ describe('une bête saisie', () => {
   const uneHeure = (a: EtatJeu, ou: string): EtatJeu => { const b = S.avancer(a, 1); comparerArgent(a, b, ou); comparerGreniers(a, b, ou); comparer(ecarts(a), b, ou); return b; };
   /** Le prêt tombe maintenant. */
   const echu = (e: EtatJeu): EtatJeu => avecSim(avecPieces(e, 5), { prets: { ...e.simulation!.prets!, liste: e.simulation!.prets!.liste.map((p) => ({ ...p, fin: e.simulation!.pas })) } });
-  it.each(['au piquet', 'attelée à la charrette, chargée', 'confiée à un ouvrier avec la charrette'] as const)('%s : elle part une fois, sa charge et la charrette restent, et plus personne ne l’attend', (quand) => {
+  it.each(['au piquet', 'attelée à la charrette, chargée', 'confiée à un ouvrier avec la charrette', 'montée, au galop'] as const)('%s : elle part une fois, sa charge et la charrette restent, et plus personne ne l’attend', (quand) => {
     const { e: e0, ane } = endette();
     const j = e0.simulation!.personnes.find((p) => p.id === S.ID_JOUEUR)!;
     let e = avecSim(donner(e0, 'pierre', 60, { x: j.x + 6, y: j.y + 2 }), { pieces: 5, attelage: { ...e0.simulation!.attelage!, charrettes: [{ id: 'charrette-essai', x: j.x + 3, y: j.y + 1, angle: 0 }] } });
@@ -172,6 +172,18 @@ describe('une bête saisie', () => {
       const tire = (x: EtatJeu): boolean => { const p = x.simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!; return p.mene?.bete === ane && (p.porte.pierre ?? 0) > 4; };
       for (let k = 0; k < 400 && !tire(e); k++) e = S.avancer(e, 1 / 20);
       expect(tire(e)).toBe(true);
+    } else if (quand === 'montée, au galop') {
+      e = avecSim(e, { attelage: { ...e.simulation!.attelage!, betes: e.simulation!.attelage!.betes.map((b) => (b.id === ane ? { ...b, espece: 'cheval' as const, etat: 1, x: j.x + 2, y: j.y + 1 } : b)) } });
+      const enSelle = (x: EtatJeu): boolean => { const p = x.simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!; return p.mene?.avec === 'selle' && !p.mene.geste && p.chemin.length > 0; };
+      // Partout où il peut aller loin : il ne monte que si le trajet le vaut.
+      for (let k = 0; k < 32 && !enSelle(e); k++) {
+        const loin = 60 + 30 * Math.floor(k / 8);
+        const r = S.allerA(e, { x: j.x + Math.cos((k * Math.PI) / 4) * loin, y: j.y + Math.sin((k * Math.PI) / 4) * loin });
+        let x = r.ok ? (r as { etat: EtatJeu }).etat : e;
+        for (let n = 0; n < 60 && !enSelle(x); n++) x = S.avancer(x, 1 / 20);
+        if (enSelle(x)) e = x;
+      }
+      expect(enSelle(e)).toBe(true);
     } else if (quand !== 'au piquet') {
       e = engager(e, 'transporteur', { x: j.x + 2, y: j.y + 2 });
       for (const quoi of [{ bete: ane }, { charrette: 'charrette-essai' }]) e = ok(S.confier(e, 'ouvrier-transporteur', quoi)).etat;
