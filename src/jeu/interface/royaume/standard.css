@@ -187,6 +187,8 @@
 /* ── Outils ────────────────────────────────────────────── */
 .outil-std b { font-size: 13.5px; }
 .outil-std .jauge-r { margin: 3px 0 2px; }
+/* « Commander » tient dans le petit bouton de 76 pixels. */
+.outils-r .geste-r[data-cle^='commander/'] { padding: 0; font-size: 12px; letter-spacing: -0.02em; }
 /* ── Rang ──────────────────────────────────────────────── */
 .reponses-std { display: flex; justify-content: flex-end; gap: 5px; padding: 0 0 6px; }
 .question-std + .ligne-r, .ligne-r + .question-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
