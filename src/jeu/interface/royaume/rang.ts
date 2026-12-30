@@ -5,7 +5,7 @@ import { type NomIcone, icone } from '../icones';
 import { type FamilleAvoir, type FamilleObjet, type Ouverture, type QuoiBaisse, type VueRichesse, NIVEAUX_RICHESSE, accepterRang, detaillerAvoir, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, refuserRang } from '../lectures';
 import { insecables } from '../mode';
 import { type VueDetail, detailDe } from './avoir';
-import { type RepasDeFete, repasDeFete, sousLeBouton } from './fete';
+import { type RepasDeFete, feter, repasDeFete } from './fete';
 import type { Habitant } from './donnees';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique } from './outils';
@@ -103,10 +103,11 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
       l.push(h('div', 'rang-offert-std', ligne, o.peutAgir ? h('div', 'reponses-std', ...reponsesAuRang(o.agir, r.nom).map(([texte, classe, faire]) => std.bouton({ texte, cle: `rang/${classe}`, dit: `${texte} : ${r.nom}`, clair: classe !== 'principal', faire }))) : null));
     }
     const f = v.feteDue;
+    const fete = f && o.peutAgir ? feter(std, repas, { texte: 'Fêter', cle: 'rang/fete', dit: f.seul ? 'M’offrir un bon repas' : 'Donner la fête', faire: () => void o.agir(lancerFete, 'C’est la fête !') }) : null;
     if (f) l.push(std.ligne({
       dessin: iconeRoyaume('fete'), titre: `Tu es devenu ${f.nom}`, sous: `${f.seul ? 'Offre-toi un bon repas' : 'Donne une fête à tes gens'}${f.nombre > 1 ? `, ${nombre(f.nombre)} niveaux à fêter` : ''}`, ...(o.peutAgir && repas?.raison && { note: repas.raison }),
-      boutons: [o.peutAgir ? sousLeBouton(std.bouton({ texte: 'Fêter', cle: 'rang/fete', dit: `${f.seul ? 'M’offrir un bon repas' : 'Donner la fête'}${repas?.entier ? ` : ${repas.entier}` : ''}`, inactif: !!repas?.raison, faire: () => void o.agir(lancerFete, 'C’est la fête !') }), repas?.court) : null],
-    }));
+      boutons: [fete?.bouton ?? null],
+    }), ...(fete?.question ?? []));
     return l;
   }
   function escalier(v: VueRichesse): HTMLElement {

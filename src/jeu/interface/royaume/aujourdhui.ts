@@ -9,7 +9,7 @@ import type { Manque, Ouvrage, VueRoyaume } from './donnees';
 import { iconeRoyaume } from './icones';
 import { type LigneDuJour, aFaireDuJour, onTAttend } from './jour';
 import { ARRIVEE } from './lettre';
-import { type RepasDeFete, repasDeFete, sousLeBouton } from './fete';
+import { type RepasDeFete, feter, repasDeFete } from './fete';
 import type { Outils, Rubrique } from './outils';
 
 /** Au-delà, « On t'attend » replie le reste : « Toi » ne doit pas descendre trop bas. */
@@ -28,6 +28,7 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
   let vueFile = fileRepliee();
 
   const lire = (id: string, titre: string, lue: boolean, clair = true): HTMLElement => std.bouton({ texte: lue ? 'Relire' : 'Lire', cle: `lettre/${id}`, dit: `${lue ? 'Relire' : 'Lire'} : ${titre}`, clair, faire: () => o.lire(id) });
+  const fete = (l: LigneDuJour, clair: boolean): ReturnType<typeof feter> | null => (niveaux && l.alerte.id === 'fete' && o.peutAgir ? feter(std, repas, { texte: l.bouton, cle: `richesse/${l.alerte.id}`, dit: 'Fêter', clair, faire: () => void o.agir(lancerFete, 'C’est la fête !') }) : null);
   /** Là où mène une alerte : la page, la petite carte ou l'endroit où elle se règle. Null : il n'y a rien à toucher. */
   function geste(l: LigneDuJour, clair: boolean): HTMLElement | null {
     const m = l.alerte;
@@ -49,7 +50,7 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     if (m.familleId !== undefined && m.ou && o.famille) return bouton(`manque/${m.id}`, `${l.bouton} : ${m.phrase}`, () => o.famille!(m.familleId!, m.ou!));
     if (m.ou) return bouton(`manque/${m.id}`, `${l.bouton} sur la carte : ${m.phrase}`, () => o.montrer(`manque/${m.id}`, m.ou!));
     if (niveaux && sorte === 'rang' && richesse?.rangPropose) return lire(richesse.rangPropose.lettreId, richesse.rangPropose.titre, false, clair);
-    if (niveaux && sorte === 'fete') return o.peutAgir ? sousLeBouton(std.bouton({ texte: l.bouton, cle: `richesse/${m.id}`, dit: `Fêter${repas?.entier ? ` : ${repas.entier}` : ''}`, clair, inactif: !!repas?.raison, faire: () => void o.agir(lancerFete, 'C’est la fête !') }), repas?.court) : null;
+    if (niveaux && sorte === 'fete') return fete(l, clair)?.bouton ?? null;
     if (niveaux && (sorte === 'pret' || sorte === 'pret_dit')) return bouton(`pret/${m.id}`, 'Voir mes prêts', () => o.aller('Prêts'));
     if (niveaux && ['niveau', 'sous_le_seuil', 'rang'].includes(sorte!)) return bouton(`richesse/${m.id}`, 'Voir mon rang', () => o.aller('Mon rang'));
     // Un conseil pour passer l'hiver, sans endroit à montrer : ce que l'on a de côté.
@@ -71,11 +72,11 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     const propose = niveaux ? richesse?.rangPropose : null;
     const aLire = v.courrier.find((l) => !l.lue && l.id !== propose?.lettreId);
     const lignes = onTAttend(v.aSavoir).filter((l) => l.alerte.id !== 'lettre' || !!aLire)
-      .map((l) => std.ligne({ dessin: dessin(l.alerte, l.alerte.id === 'lettre' ? 'lettre' : 'savoir'), ...texte(l), ...pourquoi(l), boutons: [l.alerte.id === 'lettre' ? lire(aLire!.id, aLire!.titre, false) : geste(l, true)] }));
+      .map((l) => [std.ligne({ dessin: dessin(l.alerte, l.alerte.id === 'lettre' ? 'lettre' : 'savoir'), ...texte(l), ...pourquoi(l), boutons: [l.alerte.id === 'lettre' ? lire(aLire!.id, aLire!.titre, false) : geste(l, true)] }), ...(fete(l, true)?.question ?? [])]);
     const autres = lignes.slice(PREMIERES);
     // Une seule ligne de trop : la montrer prend autant de place que l'annoncer.
-    if (autres.length < 2) return std.section('On t’attend', lignes);
-    return h('section', '', h('h2', '', 'On t’attend'), std.rangees([{ cle: 'autres', titre: `Et ${autres.length} autres`, dedans: () => autres }], 'suivies-r', lignes.slice(0, PREMIERES)));
+    if (autres.length < 2) return std.section('On t’attend', lignes.flat());
+    return h('section', '', h('h2', '', 'On t’attend'), std.rangees([{ cle: 'autres', titre: `Et ${autres.length} autres`, dedans: () => autres.flat() }], 'suivies-r', lignes.slice(0, PREMIERES).flat()));
   }
   const ouvrage = (x: Ouvrage): HTMLElement => std.ligne({ titre: x.nom, sous: [x.detail, x.raison].filter(Boolean).join('. ').replace(/\.\. /g, '. '), ...(x.manque && { note: x.manque }), ...(x.avancement !== undefined && { jauge: [x.avancement, 'fait'] as const }), boutons: [std.voir(`ouvrage/${x.id}`, x.nom, x.ou)] });
   /** Le même dessin que « Ce que je fais », sur la carte. */

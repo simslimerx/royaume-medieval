@@ -411,6 +411,30 @@ describe('le rang proposé et la fête', () => {
     expect(jour.contenu().textContent).toMatch(/Il faut de quoi manger/);
     expect(S.lireRichesse(vide.etat())!.feteDue).not.toBeNull();
   });
+  it('une fête qui prend plus de la moitié des vivres demande « Oui », dans Rang comme dans Aujourd’hui', () => {
+    const e = valant(riche, 9200);
+    const reserve = (n: number): EtatJeu => { const [un, ...l] = e.simulation!.stocks.filter((x) => x.genre !== 'foyer'); return sim(e, { stocks: [{ ...un!, contenu: { pain: n } }, ...l.map((x) => ({ ...x, contenu: {} }))] }); };
+    const pains = (x: EtatJeu): number => S.inventaire(x).pain ?? 0;
+    const pris = (() => { const x = reserve(1000); return 1000 - pains(ok(S.lancerFete(x))); })();
+    const [juste, large] = [reserve(pris * 1.5), reserve(pris * 2.5)];
+    for (const [ecran, cle] of [['Mon rang', 'rang/fete'], ['Aujourd’hui', 'richesse/fete']] as const) {
+      const ici = (x: EtatJeu) => {
+        const p = ouvrir(x, ecran);
+        if (ecran === 'Mon rang') aFaire(p);
+        const touche = (c: string): FauxElement | undefined => p.contenu().tous().find((y) => y.dataset['cle'] === c);
+        touche(cle)!.click();
+        p.page.suivre(p.etat(), Infinity);
+        return { p, touche };
+      };
+      const { p, touche } = ici(juste);
+      expect(S.lireRichesse(p.etat())!.feteDue).not.toBeNull();
+      expect(p.contenu().textContent.replace(/[\u00a0\u202f]/g, ' ')).toContain('Ce repas prend plus de la moitié de tes vivres');
+      touche(`oui/${cle}`)!.click();
+      expect(S.lireRichesse(p.etat())!.feteDue).toBeNull();
+      // Assez de vivres : au premier toucher.
+      expect(S.lireRichesse(ici(large).p.etat())!.feteDue).toBeNull();
+    }
+  });
   it('seul au pays : un bon repas', () => {
     const seul = valant(ok(S.activerNiveaux(creerExemple('debut'))), 8000);
     const p = ouvrir(seul, 'Mon rang');
