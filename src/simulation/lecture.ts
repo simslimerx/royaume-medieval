@@ -308,7 +308,7 @@ export interface Abattage {
   angle: number;
 }
 const part = (a: number, b: number, x: number): number => Math.max(0, Math.min(1, (x - a) / (b - a)));
-function abattageDe(t: Tache): Abattage {
+function abattageDe(t: Pick<Tache, 'id' | 'fait' | 'heures' | 'sauvageId' | 'exterieurId'>): Abattage {
   const k = t.fait / t.heures;
   return { debout: k < ABATTAGE.debout, entaille: part(0, ABATTAGE.debout, k), ebranche: part(ABATTAGE.debout, ABATTAGE.ebranche, k), debite: part(ABATTAGE.ebranche, 1, k), angle: (graineTexte(t.sauvageId ?? t.exterieurId ?? t.id) % 628) / 100 };
 }
@@ -321,6 +321,12 @@ export const tachesMarquees = parEtat((etat: EtatJeu): readonly Marquee[] => {
     const raison = n ? null : raisonBlocage(m, travailDe(m, cle)!);
     return { tache, avancement: tache.fait / tache.heures, gens: n, ...(raison && { raison }), ...(tache.genre === 'abattre' && tache.fait > 0 && { abattage: abattageDe(tache) }) };
   });
+});
+/** Les arbres tombés que l'on a laissés là, sans plus personne pour les débiter : à dessiner couchés, comme pendant l'abattage. `id` : l'arbre, sauvage ou planté. */
+export const arbresLaisses = parEtat((etat: EtatJeu): readonly { id: string; abattage: Abattage }[] => {
+  const { entames, taches } = etat.simulation ?? {};
+  const suivis = new Set(entames?.length ? taches!.filter((t) => t.genre === 'abattre').map((t) => t.sauvageId ?? t.exterieurId) : []);
+  return (entames ?? []).filter((e) => !suivis.has(e.id)).map((e) => ({ id: e.id, abattage: abattageDe({ ...e, sauvageId: e.id }) }));
 });
 /** Ce que fait le personnage du joueur quand il travaille ou porte ; null quand il se promène ou attend. */
 export interface OuvrageDuJoueur {

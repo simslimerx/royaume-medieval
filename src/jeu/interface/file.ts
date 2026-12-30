@@ -4,7 +4,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { aideAuChamp, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
+import { aideAuChamp, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -55,6 +55,8 @@ const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
 };
 const ICONE_OUVRAGE: Readonly<Record<ActionOuvrage, NomIcone>> = { batir: 'construire', fabriquer: 'construire', tailler: 'construire', peindre: 'construire', monter: 'construire', amenager: 'construire', planter: 'jardin', creuser: 'pioche', poser: 'meubler', ameliorer: 'marteau', accueillir: 'agir' };
 const VERBE: Readonly<Record<string, string>> = { abattre: 'Couper', enlever_rocher: 'Casser', deplacer_rocher: 'Pousser', debroussailler: 'Débroussailler', glaner: 'Ramasser', arracher_souche: 'Arracher la souche' };
+/** Les mots du petit menu : la file redit ce que l'on a touché. */
+const VERBE_COLLET = { pris: 'Relever le collet', detendu: 'Remettre le collet', tendu: 'Enlever le collet' } as const;
 const VERBE_CHAMP: Readonly<Record<string, string>> = { becher: 'Bêcher', semer: 'Semer', desherber: 'Désherber', recolter: 'Moissonner', apporter_graines: 'Semer' };
 const nomDuChamp = (etat: EtatJeu, c: ReturnType<typeof champs>[number]): string => (culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes');
 /** Les travaux du premier lot du chapitre 4 : la soif, les étages de la mine, les meules et les fours. */
@@ -102,7 +104,8 @@ type Tache = ReturnType<typeof tachesMarquees>[number]['tache'];
 function ligneTache(etat: EtatJeu, t: Tache, part: number): LigneFile {
   const donne = Object.keys(t.produit ?? {})[0] as IdRessource | undefined;
   const chose = t.genre === 'glaner' ? donne && RESSOURCES[donne]?.nom : t.sauvageId !== undefined ? direNature(etat, { genre: 'sauvage', sauvageId: t.sauvageId })?.titre : undefined;
-  const verbe = VERBE[t.genre] ?? TRAVAUX[t.genre].nom;
+  const collet = t.genre === 'relever_collet' ? collets(etat).find((c) => c.id === t.objetId) : undefined;
+  const verbe = collet ? VERBE_COLLET[collet.etat] : VERBE[t.genre] ?? TRAVAUX[t.genre].nom;
   return { cle: `t:${t.id}`, icone: ICONE_TRAVAIL[t.genre] ?? 'agir', ...(donne && { donne }), nom: chose ? `${verbe} : ${petit(chose)}` : verbe, ou: { x: t.x, y: t.y }, ...(part > 0 && { part: Math.round(part * 100) / 100 }) };
 }
 function ligneChantier(etat: EtatJeu, id: string): LigneFile | null {

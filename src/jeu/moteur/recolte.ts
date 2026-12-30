@@ -2,7 +2,7 @@ import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees, arbresLaisses } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -107,7 +107,7 @@ export class Recolte {
   private jour = -1;
   private saison = '';
   private etatRamasses = '';
-  private lu: { taches: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; outils: unknown; fours: unknown; meubles: unknown; a: number } | null = null;
+  private lu: { taches: unknown; entames: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; outils: unknown; fours: unknown; meubles: unknown; a: number } | null = null;
   private places = new Map<string, { cle: string; zone: Boite }>();
   /** Arbres plantés vus en train de tomber : une souche ne retient pas son essence. */
   private readonly tombes: (Origine & Vec)[] = [];
@@ -124,13 +124,15 @@ export class Recolte {
       return this.changer([], new Map(), etat);
     }
     const { lu } = this;
-    const meme = !!lu && lu.taches === s.taches && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages && lu.outils === s.outils && lu.fours === s.fours && (lu.meubles === etat.meubles || !this.gardes.size);
+    const meme = !!lu && lu.taches === s.taches && lu.entames === s.entames && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages && lu.outils === s.outils && lu.fours === s.fours && (lu.meubles === etat.meubles || !this.gardes.size);
     // Les souches vieillissent même quand rien d'autre ne bouge.
     if (lu && t - lu.a < (meme ? 5000 : CADENCE)) return [];
-    this.lu = { taches: s.taches, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, outils: s.outils, fours: s.fours, meubles: etat.meubles, a: t };
+    this.lu = { taches: s.taches, entames: s.entames, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, outils: s.outils, fours: s.fours, meubles: etat.meubles, a: t };
     const liste: Recoltee[] = [];
     const designes: { x: number; y: number; r: number }[] = [];
-    if (s.taches.length) for (const { tache, avancement, abattage } of tachesMarquees(etat)) {
+    // Un arbre tombé que l'on a laissé là reste couché, sans personne autour.
+    const laisses = s.entames ? arbresLaisses(etat).map(({ id, abattage }) => ({ tache: { id: `laisse:${id}`, genre: 'abattre' as const, sauvageId: id, exterieurId: id, x: 0, y: 0, rayon: 0, fait: 1 }, avancement: 0, abattage })) : [];
+    if (s.taches.length || laisses.length) for (const { tache, avancement, abattage } of [...tachesMarquees(etat), ...laisses]) {
       const sauvage = tache.sauvageId === undefined ? undefined : sauvageDe(etat, tache.sauvageId);
       const plante = tache.exterieurId === undefined ? undefined : parIdentifiant(etat.exterieurs).get(tache.exterieurId);
       const cache = tache.sauvageId ?? tache.exterieurId;
