@@ -241,6 +241,16 @@ describe('la vigne, en rangs', () => {
     expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.treilles).toEqual(e.simulation!.treilles);
     expect(S.lireRang(unAn(e), id)!.paniers).toBeGreaterThan(4 * VIGNE.sinon * VIGNE.sansTaille - 1e-6);
   });
+  it('la fiche annonce le vrai jour du premier raisin, même planté en plein hiver', () => {
+    for (const jour of [1, 25, 30, 40]) {
+      const { e, id } = rang(4);
+      const x = auJour(e, jour);
+      const neuf = avecSim(x, { treilles: { ceps: x.simulation!.treilles!.ceps!.map((c) => ({ ...c, an: jour < 38 ? 0 : 1 })) } });
+      const n = Number(/dans (\d+) jours/.exec(S.lireRang(neuf, id)!.dit)![1]);
+      expect(S.lireRang(auJour(neuf, jour + n - 1), id)!.travail, `planté le jour ${jour}`).not.toBe('vendanger');
+      expect(S.lireRang(auJour(neuf, jour + n), id)!.travail, `planté le jour ${jour}`).toBe('vendanger');
+    }
+  });
   it('allongé, le vieux bout continue de donner et seuls les mètres ajoutés sont jeunes ; raccourci, il garde son âge', () => {
     const { e: e0, id, o } = chantier(4);
     const vieux = unAn(planter(e0));
@@ -254,7 +264,7 @@ describe('la vigne, en rangs', () => {
     expect(longueurQuiDonne(long, id)).toBeCloseTo(quatre, 6);
     long = planter(S.avancer(nourrir(rang().f, long), 1));
     expect(longueurQuiDonne(long, id)).toBeCloseTo(quatre, 6);
-    expect(S.lireRang(auJour(long, JOURS_ANNEE + 30), id)!.dit).toMatch(/Les mètres ajoutés donneront après l’hiver/);
+    expect(S.lireRang(auJour(long, JOURS_ANNEE + 30), id)!.dit).toMatch(/Les mètres ajoutés donneront dans \d+ jours, à l’automne/);
     expect(longueurQuiDonne(long, id, 2)).toBeCloseTo(quatre * 2.5, 1);
     const court = { ...long, traces: long.traces.map((t) => (t.id === id ? { ...t, trace: [o, { x: o.x + 3, y: o.y }] } : t)) };
     expect(longueurQuiDonne(court, id)).toBeCloseTo(quatre * 0.75, 6);

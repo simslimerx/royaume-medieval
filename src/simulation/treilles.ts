@@ -11,7 +11,7 @@ import type { Monde } from './monde';
 import { type Travail, auTravail, estInaccessible, raisonBlocage } from './travaux';
 import type { BoutDeRang, Ceps, EtatTreilles } from './treilles-etat';
 import { partDe, plagesCouvertes, plagesNues, traceVoulue } from './troncons';
-import { campagne, tempsDeTailler } from './vigne';
+import { campagne, joursAvantPremierRaisin, tempsDeTailler } from './vigne';
 
 /**
  * LA VIGNE se plante en rangs, et seulement ainsi (décision du créateur) : ce sont les « rangs de vigne » du Jardin, au mètre, dans une ancienne partie comme
@@ -258,11 +258,13 @@ export function vueRang(m: Monde, id: string): VueRang | null {
   const n = vendange ? 0 : paniers(m, reste, f.taille);
   const q = Math.max(1, Math.round(n));
   const raisin = `environ ${q} panier${q > 1 ? 's' : ''} de raisin`;
+  const attente = joursAvantPremierRaisin(m.jour);
+  const dans = `dans ${attente} jours, à l’automne`;
   const taille = d.metres > 0 && metresDe(resteDe(d, f.taille)) <= MIETTE;
   return {
     travail, avancement: t && t.heures > 0 ? t.fait / t.heures : 0, paniers: n, vendange,
-    dit: d.metres <= 0 ? 'Tout jeune : du raisin après l’hiver.' : (vendange ? 'Vendangé : il se repose jusqu’à l’hiver.' : travail === 'vendanger' ? `Raisin mûr : ${raisin}, à prendre avant l’hiver.`
-      : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ' Les mètres ajoutés donneront après l’hiver.' : ''),
+    dit: d.metres <= 0 ? `Tout jeune : premier raisin ${dans}.` : (vendange ? 'Vendangé : il se repose jusqu’à l’hiver.' : travail === 'vendanger' ? `Raisin mûr : ${raisin}, à prendre avant l’hiver.`
+      : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ` Les mètres ajoutés donneront ${dans}.` : ''),
   };
 }
 /** Ce qui est planté et ce qui ne l'est pas encore, le long du rang, pour le dessin. Null : tout l'est. */
