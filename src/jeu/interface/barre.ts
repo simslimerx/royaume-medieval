@@ -31,11 +31,13 @@ export const texteVitesse = (v: Horloge['vitesse']): string => (v ? `×${String(
 export const texteHeure = (heure: number): string => `${Math.floor(heure)} h ${String(Math.floor((heure % 1) * 60)).padStart(2, '0')}`;
 
 const SAISONS_DITES: Record<Climat['saison'], string> = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' };
-/** « Printemps, jour 3 ». */
+/** « Printemps, jour 3 » : une date passée ou à venir (une lettre, le marchand). La date du jour s'écrit avec `texteDate`. */
 export const texteJour = (c: Pick<Climat, 'saison' | 'jourDeSaison'>): string => `${SAISONS_DITES[c.saison]}, jour ${c.jourDeSaison}`;
 
-/** Sous l'heure, au plus court : « Automne 10, an 1 ». */
+/** La date du jour, partout où elle se lit : « Automne 10, an 1 ». */
 export const texteDate = (c: Pick<Climat, 'saison' | 'jourDeSaison' | 'annee'>): string => `${SAISONS_DITES[c.saison]} ${c.jourDeSaison}, an ${c.annee}`;
+/** La même, pour la voix : « Automne, jour 10, année 1 ». */
+export const direDate = (c: Pick<Climat, 'saison' | 'jourDeSaison' | 'annee'>): string => `${texteJour(c)}, année ${c.annee}`;
 
 export interface Barres {
   haut: HTMLElement;
@@ -224,7 +226,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
         const ciel = date ? lireMeteo(s.partie.etat) : null;
         if (date) {
           const c = climatDe(s.partie.etat);
-          const dit = `${texteJour(c)}, année ${c.annee}`;
+          const dit = direDate(c);
           if (dit !== jour) {
             jour = dit;
             date.textContent = texteDate(c);
