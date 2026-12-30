@@ -463,8 +463,7 @@
   },
   "Carte d’une famille": {
    "A": "Avant",
-   "B": "En cases",
-   "C": "Repliée"
+   "B": "Ton choix"
   }
  },
  "ouverture": {
@@ -511,7 +510,9 @@
   {
    "menu": "La carte d’une famille",
    "lignes": [
-    "Deux versions à comparer : « En cases » et « Repliée »."
+    "« En cases », choisie. La demande en haut, le bonheur, puis quatre cases.",
+    "Le « i » ouvre la famille, leur bonheur, leur argent et leurs goûts.",
+    "Il reste à approuver tous les cas."
    ]
   }
  ],

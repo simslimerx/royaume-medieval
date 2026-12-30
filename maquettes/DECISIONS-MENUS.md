@@ -593,7 +593,7 @@ Approuvé par le créateur (« J'approuve Construire »). **Remplace les onglets
 
 ## En discussion (ne rien appliquer)
 
-**La carte d'une famille** (quand on la touche sur la carte) : deux versions montrées au créateur, « En cases » et « Repliée ». Rien de choisi.
+**La carte d'une famille** (quand on la touche sur la carte) : version « En cases » choisie. Les autres cas (veut venir, malheureuse, maison laissée, le « i ») restent à approuver.
 
 ## Réponses à la session principale
 
