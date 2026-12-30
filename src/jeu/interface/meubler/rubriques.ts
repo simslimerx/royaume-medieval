@@ -69,7 +69,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
-    { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis'], melange: true },
+    { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'], melange: true },
     { id: 'fleurs', nom: 'Fleurs', types: ['plante_pot', 'vase_fleurs'], melange: true },
     { id: 'murs', nom: 'Au mur', types: ['trophee_chasse', 'bois_cerf', 'hure_sanglier', 'miroir', 'miroir_argent', 'portrait', 'tapisserie'], melange: true },
     { id: 'animaux', nom: 'Animaux', types: ['chat', 'chien', 'cage_oiseau'], melange: true },

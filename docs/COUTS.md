@@ -167,7 +167,7 @@ Les meubles de chaque niveau, avec le matériau qui fait leur rang :
 | 5 | lit à colonnes (cuivre), buffet (étain), fourneau de brique (grès), table ronde (cuivre), chaise à haut dossier (cuivre), bureau à casiers (cuivre), cuve doublée de drap (fer), lampe à huile (bronze), coffre clouté (acier), maie à grain (cuivre), cave voûtée (cuivre), plan de travail carrelé (grès), instrument de musique (bois), miroir sur pied (étain), vaisselier d’étain (étain), évier de grès (grès), coutellerie d’acier (acier) |
 | 6 | lit à rideaux (cuivre), commode (argent), cuisinière en pierre (grès), table sculptée (argent), fauteuil (cuivre), secrétaire (argent), baignoire en cuivre (cuivre), candélabre (bronze), coffre-fort (acier), rayonnage de cellier (cuivre), comptoir de pierre à évier (grès), métier à tapisser (bois), miroir d’argent (argent), guéridon de marbre (marbre poli), cheminée de calcaire sculpté (calcaire) |
 | 7 | lit à courtines de velours (bois précieux), cabinet à tiroirs (bois précieux), cheminée à tournebroche (acier), table marquetée (bois précieux), canapé (bois précieux), table d’écriture marquetée (bois précieux), baignoire d’étain (argent), torchère (argent), coffre-fort scellé (acier), casier de marbre (marbre poli), rangée de casiers de marbre (marbre poli), armoire à étoffes (bois précieux), écrin à gemmes (or), comptoir de pâtissier (bois précieux), horloge astronomique (or), portrait sur chevalet (bois précieux), aiguière d’argent (bois précieux) |
-| 8 | baldaquin (or), armoire marquetée (or), grande cheminée (or), table en marbre (or), fauteuil brodé (or), bureau en marbre (or), bain en pierre (or), lustre (or), armoire forte (or), armoire d’apparat (or), comptoir de marbre (or), armure d’apparat (or), buste lauré (or), nef de table en or (lapis-lazuli) |
+| 8 | tapis d’apparat (or), baldaquin (or), armoire marquetée (or), grande cheminée (or), table en marbre (or), fauteuil brodé (or), bureau en marbre (or), bain en pierre (or), lustre (or), armoire forte (or), armoire d’apparat (or), comptoir de marbre (or), armure d’apparat (or), buste lauré (or), nef de table en or (lapis-lazuli) |
 | 9 | baldaquin doré (diamant), armoire à joyaux (diamant), cuisine en marbre (émeraude), table de banquet (émeraude), trône (diamant), cabinet royal (émeraude), bassin en marbre (émeraude), lustre à diamants (diamant), trésor royal (diamant), office royal (émeraude), harpe de cour (émeraude) |
 
 ## Qui fabrique quoi
@@ -507,7 +507,7 @@ Voici le prix pour un coffre. Un meuble plus grand en demande plus : un lit à c
 - Un meuble amélioré compte pour **0,75** quand un meuble neuf compte pour 1 : pour faire monter sa maison, une famille doit donc aussi acheter du neuf.
 - Un meuble d’occasion se revend **50 %** de son prix.
 - Les améliorations commencent au niveau 2. Ensuite, chaque niveau apporte une finition nouvelle, jusqu’au niveau 9.
-- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, table de couture, vase de fleurs, garde-feu de fer, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, tapisserie, casier de marbre, rangée de casiers de marbre, écrin à gemmes, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
+- Les objets du niveau 1 ne s’améliorent pas, ni ceux-ci : tapis, plante en pot, casier de rangement, rangée de casiers, râtelier à barres, râtelier à foin, rouet, égouttoir à fromage, moule à chandelles, meule à bras, peau de bête, enclume, soufflet de forge, métier à tisser, table de couture, vase de fleurs, garde-feu de fer, tapis noué, casier de pierre, rangée de casiers de pierre, cuve à bière, trophée de chasse, ramure de cerf, hure de sanglier, peau de loup, peau d’ours, cage à oiseau, chaudron de cuivre, mortier de bronze, pichets d’étain, instrument de musique, tapis de haute laine, tapisserie, casier de marbre, rangée de casiers de marbre, écrin à gemmes, tapis d’apparat, armure d’apparat, buste lauré. Les meubles du niveau 9 ont déjà la plus belle finition.
 - Les meubles de pierre et de métal reçoivent des accessoires à la place : voir « Garnitures ».
 
 ## Garnitures
@@ -811,6 +811,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Peau d’ours | 4 | 7 fourrures, 2 sacs de sel, 3 jours de tanneur | 132 |
 | Chaudron de cuivre | 4 | 6 barres de cuivre, 2 barres de fer, 2 paniers de charbon, 2,5 jours de forgeron | 144 |
 | Cuve à bière | 4 | 8 piles de briques, 4 barres de cuivre, 4 planches, 3 jours de menuisier | 151 |
+| Tapis noué | 4 | 4 m² de tapis, 3 toisons de laine, 2 pots de teinture, 5 jours de tisserand | 214 |
 | Rangée de casiers de pierre | 4 | 22 blocs de pierre taillée, 4 sacs de chaux, 8 jours de maçon | 284 |
 | Instrument de musique | 5 | 4 planches, 1 coupon de tissu, 1 sac de plumes, 1 pain de cire, 7 jours de menuisier | 154 |
 | Coutellerie d’acier | 5 | 4 barres d’acier, 4 planches, 1 pain de cire, 4 jours de forgeron | 168 |
@@ -818,12 +819,14 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Tapisserie | 6 | 10 pelotes de fil, 2 pots de teinture, 6 jours de tapissier | 194 |
 | Métier à tapisser | 6 | 14 planches, 12 toisons de laine, 6 pots de teinture, 13,5 jours de tapissier | 423 |
 | Miroir d’argent | 6 | 4 barres d’argent, 1 plaque de verre, 8 planches, 1 pain de cire, 6 jours d’orfèvre | 452 |
+| Tapis de haute laine | 6 | 6 m² de tapis, 8 toisons de laine, 6 pots de teinture, 12 jours de tapissier | 500 |
 | Casier de marbre | 7 | 5 dalles de marbre poli, 2 blocs de pierre taillée, 1 sac de chaux, 4 jours de marbrier | 233 |
 | Écrin à gemmes | 7 | 2 planches, 2 planches de bois précieux, 1 coupon de tissu, 1 barre d’argent, 2 pépites d’or, 7,5 jours d’ébéniste | 553 |
 | Portrait sur chevalet | 7 | 4 coupons de tissu, 10 pots de teinture, 6 planches, 4 planches de bois précieux, 27 jours de copiste | 904 |
 | Aiguière d’argent | 7 | 9 barres d’argent, 8 planches, 2 planches de bois précieux, 1 coupon de tissu, 11 jours d’orfèvre | 931 |
 | Horloge astronomique | 7 | 10 barres de cuivre, 1 pépite d’or, 8 planches, 3 planches de bois précieux, 25 jours de fondeur | 947 |
 | Rangée de casiers de marbre | 7 | 22 dalles de marbre poli, 8 blocs de pierre taillée, 4 sacs de chaux, 16 jours de marbrier | 977 |
+| Tapis d’apparat | 8 | 6 m² de tapis, 12 toisons de laine, 12 pots de teinture, 3 pépites d’or, 26 jours de brodeur | 1 380 |
 | Buste lauré | 8 | 16 dalles de marbre poli, 3 pépites d’or, 6 barres de bronze, 42 jours de marbrier | 1 904 |
 | Armure d’apparat | 8 | 6 barres de fer, 10 barres d’acier, 4 pièces de cuir, 4 sacs de plumes, 4 dalles de marbre poli, 3 pépites d’or, 62 jours de forgeron | 1 993 |
 | Nef de table en or | 8 | 8 pépites d’or, 2 barres d’argent, 1 pierre de lapis-lazuli, 8 planches, 2 planches de bois précieux, 3 coupons de tissu, 2 pots de teinture, 22 jours d’orfèvre | 2 136 |

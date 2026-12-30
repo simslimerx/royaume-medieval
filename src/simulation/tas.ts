@@ -1,5 +1,5 @@
 import { type EtatJeu } from '../jeu/contrat';
-import { MEUBLES, PEAUX_AU_SOL } from '../donnees/meubles';
+import { MEUBLES, estAPlat } from '../donnees/meubles';
 import { contoursMonde, poseMonde, tailleMeuble } from '../modele';
 import { batisAutour, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
 import { contient, projeter, rectangle } from '../modele/geometrie';
@@ -67,7 +67,7 @@ const ASSEZ: Marges = { mur: 0.75, meuble: 0.6, porte: 1 };
 const ETABLI: Marges = { mur: 1.25, meuble: 1, porte: 1.4 };
 const DESSUS: Marges = { mur: 0.35, meuble: 0.3, porte: 0.5 };
 /** Un tapis se laisse couvrir, un lustre pend, un trophée est au mur. */
-const prendLeSol = (x: EtatJeu['meubles'][number]): boolean => x.type !== 'tapis' && !PEAUX_AU_SOL.has(x.type) && !MEUBLES[x.type]?.suspendu && !estMeubleMural(x);
+const prendLeSol = (x: EtatJeu['meubles'][number]): boolean => !estAPlat(x.type) && !MEUBLES[x.type]?.suspendu && !estMeubleMural(x);
 /** Un tas posé là mordrait-il sur un meuble (fait ou à faire), sur le mur d'une maison ou dans une porte ? */
 export function surUnMeubleOuUnMur(etat: EtatJeu, g: Grille, p: Vec, { mur, meuble, porte }: Marges = ASSEZ): boolean {
   const b = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };

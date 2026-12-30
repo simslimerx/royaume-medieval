@@ -43,7 +43,7 @@ import { chaiseHautDossier, siegeRembourre, trone } from './sieges-nobles';
 import { tableBanquet, tableRiche, tableRonde } from './tables-nobles';
 import { tableCiree, treteaux } from './tables-ouvrages';
 import { tableCouture } from './couture';
-import { tapis } from './tapis';
+import { tapis, tapisApparat, tapisHauteLaine, tapisNoue } from './tapis';
 import { armoireApparat, armoirePeaux, perchePeaux } from './peaux';
 import { baquet, tonneau } from './tonnellerie';
 import { panier } from './vannerie';
@@ -64,6 +64,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   bougie,
   lanterne,
   tapis,
+  tapis_noue: tapisNoue,
+  tapis_haute_laine: tapisHauteLaine,
+  tapis_apparat: tapisApparat,
   tonneau,
   banc,
   baquet,

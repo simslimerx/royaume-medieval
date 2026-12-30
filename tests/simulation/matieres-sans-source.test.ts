@@ -39,9 +39,10 @@ const SOURCES = new Set<IdRessource>([
   // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti (`aFiler`, `champs.ts`).
   'lin',
   // Le marbre poli se fait aussi au banc de polisseur, mais reste sur la charrette : tous les pays n'ont pas de calcaire (décision du créateur).
+  // Les tapis se tissent (chapitre 6), mais restent sur la charrette tant que l'on n'en a pas tissé un soi-même (`quittees`) : le métier à tisser vient tard.
   // Un filon de marbre, dans un massif de calcaire, sort en blocs (`gisementEn`).
   'marbre',
-  ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource).filter((r) => r !== 'marbre_poli'), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
+  ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource).filter((r) => r !== 'marbre_poli' && r !== 'tapis'), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
 ]);
 
 interface Pose { id: string; materiaux: Contenu; fiche?: NiveauObjet | undefined; metier?: IdMetier }
@@ -119,7 +120,7 @@ describe('le marchand les apporte de temps en temps', () => {
       expect(S.prixVente(r)).toBeCloseTo(coutRessource(r) * 2, 6);
       expect(S.prixVente(r)).toBeGreaterThan(S.prixAchat(r));
       expect(origineMinerale(r)).toBe('Acheté au marchand ambulant');
-      expect(S.ouTrouver({ simulation: { fours: {} } }, r)).toBe(r === 'marbre_poli' ? 'polis du marbre brut sur un banc de polisseur, ou attends le marchand' : 'le marchand en apporte de temps en temps');
+      expect(S.ouTrouver({ simulation: { fours: {} } }, r)).toBe(r === 'tapis' ? 'tisses-en sur un métier à tisser, ou attends le marchand' : r === 'marbre_poli' ? 'polis du marbre brut sur un banc de polisseur, ou attends le marchand' : 'le marchand en apporte de temps en temps');
       expect(S.ouTrouver({ simulation: {} }, r)).toBeUndefined();
     }
     expect(S.prixVente('fer')).toBeCloseTo(coutRessource('fer') * 1.25, 6);

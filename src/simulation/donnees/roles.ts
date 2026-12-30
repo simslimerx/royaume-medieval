@@ -46,6 +46,18 @@ export const VEILLEE = { heure: 19, instruments: { instrument: 0.03, harpe: 0.05
 /** Les beaux meubles : à partir de ce niveau, chaque sorte posée ajoute tant de points d'estime par jour, jusqu'à `max` ; et fait venir plus de journaliers, jusqu'à `visiteurs`. */
 export const BEAUTE = { niveau: 5, parSorte: 0.01, max: 0.1, visiteurs: 0.1 } as const;
 
+/**
+ * Un tapis tient chaud à toute la maison (chapitre 6), du plus simple au plus riche ; seul le plus beau de chaque maison compte. `bois` : part en moins au feu qui
+ * chauffe ; `froid` : part du froid arrêtée sous ce toit quand rien n'y brûle ; `entrain` : chaque soir, à l'heure de la veillée, pour ceux qui y dorment.
+ */
+export const TAPIS = {
+  tapis: { bois: 0.04, froid: 0.1, entrain: 0.01 }, tapis_noue: { bois: 0.06, froid: 0.15, entrain: 0.015 },
+  tapis_haute_laine: { bois: 0.08, froid: 0.2, entrain: 0.02 }, tapis_apparat: { bois: 0.1, froid: 0.25, entrain: 0.03 },
+} as const satisfies Readonly<Record<string, { readonly bois: number; readonly froid: number; readonly entrain: number }>>;
+export type FicheTapis = (typeof TAPIS)[keyof typeof TAPIS];
+/** Le tapis de taille libre n'agit qu'à partir de tant de mètres carrés : une carpette ne chauffe pas une maison. */
+export const TAPIS_MIN = 2;
+
 /** Le bois du bûcher est sec : part en moins au feu, si l'un d'eux en garde au moins `min` à moins de `rayon` m de lui. */
 export const BOIS_SEC = { type: 'bucher', part: 0.12, min: 1, rayon: 40 } as const;
 /** Une matière déjà triée, à portée de main : part d'ouvrage en moins pour qui taille, cuit ou fond à moins de `rayon` m. */

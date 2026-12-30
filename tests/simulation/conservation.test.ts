@@ -235,6 +235,25 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(bilan(e, 'fabrique', 'vetements') + bilan(e, 'fabrique', 'habits_chauds') + bilan(e, 'fabrique', 'beaux_habits')).toBeGreaterThan(2);
   });
 
+  it.each([1, 2])('les tapis : tissés, rangés, posés, enlevés avant la fin (graine %i)', (graine) => {
+    const a = creerAlea(800 + graine);
+    let e = batiTout(ok(M.poserMeuble(base(a.entier(20, 200)), { type: 'metier_tisser', point: p(5.8, 7.6), angle: 0 })).etat);
+    const metier = e.meubles.at(-1)!.id;
+    // Poser un tapis demande un outil, comme tout meuble.
+    e = ok(S.activerOutils(donner(e, 'outils', 4, p(30, 36)))).etat;
+    e = avecSim(e, { outils: { ...e.simulation!.outils!, liste: (['hache', 'marteau', 'hache', 'marteau'] as const).map((outil, i) => ({ id: `essai-${i}`, outil, qualite: 'fer' as const, usure: 0, reparations: 0 })) } });
+    e = loger(engagerA(engagerA(e, 'tisserand', p(8, 13), 0), 'tisserand', p(11, 13), 1));
+    for (const [i, [r, q]] of ([['tissu', 24], ['laine', 60], ['teinture', 24], ['tapis', 6]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
+    e = jouer(e, a, 'tapis', graine, 10, (x, h) => {
+      if (h.chance(0.5)) return tenter(x, S.lancerFournee(x, { objetId: metier, recette: h.choix(['tapis', 'tapis_laine'] as const) }));
+      const poses = x.meubles.filter((q) => q.type.startsWith('tapis'));
+      if (poses.length > 2) return h.chance(0.3) ? tenter(x, M.supprimerMeuble(x, h.choix(poses).id)) : ordre(x, h);
+      return h.chance(0.6) ? tenter(x, M.poserMeuble(x, { type: h.choix(['tapis_noue', 'tapis']), point: p(h.entier(8, 12), h.entier(6, 9)), angle: 0 })) : ordre(x, h);
+    });
+    expect(bilan(e, 'fabrique', 'tapis')).toBeGreaterThan(2);
+    expect(bilan(e, 'utilise', 'tapis')).toBeGreaterThan(0);
+  });
+
   it.each([1, 2])('un village autour : on y achète, on y vend, on y travaille (graine %i)', (graine) => {
     const a = creerAlea(500 + graine);
     let e = avecSim(donner(unVillage(3), 'bois', 40, p(30, 30)), { pieces: 400 });

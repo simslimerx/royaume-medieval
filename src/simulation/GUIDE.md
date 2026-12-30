@@ -899,6 +899,12 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 - **Ce qu'il change** : le froid, dehors et sous un toit sans feu (`subir`), en plus du manteau ; le bois du feu de la maison, à la moyenne de ceux qui y ont leur lit (`boisDesHabits`, dans `chauffer`, jamais pour la cuisine) ; l'attente avant un rhume (`maladies.ts`) ; l'estime, pour les beaux habits (`estimeDesHabits`, 0,1 par jour au plus).
 - **Pas encore** : les familles n'en achètent pas (`COURSES` changerait leurs comptes) ; le dessin de la personne ne change pas.
 
+### Les tapis (chapitre 6)
+
+- **Tisser** : deux recettes de plus au `metier_tisser`, `jamaisSeule` : `tapis` (3 tissus, 3 laines, 1 teinture, 20 h) et `tapis_laine` (10 laines, 24 h) ; 3 m² avec un tisserand, 2 sans. Le tisserand laissé seul tisse sa toile, comme avant. Le marchand en vend jusqu'au premier que l'on tisse (`quittees`), tant que l'on a son métier.
+- **Quatre qualités** : `tapis` (taille libre, au m²), `tapis_noue`, `tapis_haute_laine`, `tapis_apparat` (taille fixe). `estAPlat(type)` : tout ce qui se pose à plat sous le reste.
+- **Ce qu'ils font** (`TAPIS`, `donnees/roles.ts` ; `tapisDe`, `roles.ts`) : le plus beau de chaque logement compte seul ; le tapis libre, dès `TAPIS_MIN` m². Moins de bois au feu qui chauffe, moins de froid sans feu, un peu d'entrain à l'heure de la veillée. Il faut `simulation.roles`. Leur notice (`utilite`) s'écrit d'après ces nombres.
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

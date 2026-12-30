@@ -1,3 +1,4 @@
+import { TAPIS, TAPIS_MIN } from '../simulation/donnees/roles';
 import { RESSOURCES_DE_CASE } from './cases';
 import type { IdFinition } from './finitions';
 import type { GroupeRessource, IdRessource } from './ressources';
@@ -12,8 +13,16 @@ export const TROPHEES: ReadonlySet<string> = new Set(['bois_cerf', 'hure_sanglie
 const ETOFFES: readonly IdRessource[] = ['peaux', 'cuir', 'fourrures', 'laine', 'lin', 'fil', 'tissu', 'vetements', 'habits_chauds', 'beaux_habits', 'tapis', 'plumes', 'teinture', 'cire'];
 /** Ce qu'un atelier de la maison fait naître tout fait : ni commandé, ni acheté. */
 export const D_ATELIER: ReadonlySet<string> = new Set(['tapisserie']);
-/** Des peaux étendues par terre : on marche dessus, et un tas peut s'y poser à côté. */
-export const PEAUX_AU_SOL: ReadonlySet<string> = new Set(['peau_bete', 'peau_loup', 'peau_ours']);
+/** Des peaux et des tapis de taille fixe, étendus par terre : on marche dessus, et un tas peut s'y poser à côté. */
+export const PEAUX_AU_SOL: ReadonlySet<string> = new Set(['peau_bete', 'peau_loup', 'peau_ours', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat']);
+/** Ce qui se pose à plat sous le reste, tapis de taille libre compris : rien ne s'y cogne. */
+export const estAPlat = (type: string): boolean => type === 'tapis' || PEAUX_AU_SOL.has(type);
+/** Ce que fait un tapis, avec les nombres des règles. */
+const direTapis = (type: keyof typeof TAPIS): string => {
+  const { bois, froid, entrain } = TAPIS[type];
+  const p = (x: number): string => `${Math.round(x * 1000) / 10} %`.replace('.', ',');
+  return `Il garde la chaleur : le feu de la maison brûle ${p(bois)} de bois en moins, et sans feu le froid y mord ${p(froid)} de moins. Chaque soir, +${p(entrain)} d’entrain pour ceux qui y dorment. Seul le plus beau tapis de la maison compte${type === 'tapis' ? `, à partir de ${TAPIS_MIN} m²` : ''}.`;
+};
 export type CategorieMeuble = 'lit' | 'rangement' | 'cuisson' | 'table' | 'siege' | 'bureau' | 'bain' | 'lumiere' | 'decor' | 'tresor' | 'reserve' | 'preparation';
 
 export interface FicheMeuble {
@@ -115,7 +124,11 @@ const FICHES = {
   chaise: { nom: 'Chaise', categorie: 'siege', niveau: 3, l: 0.5, h: 0.5, hauteur: 0.8, modeles: ['Assise paillée', 'Dossier courbe et coussin'] },
   bougie: { nom: 'Bougie', categorie: 'lumiere', niveau: 1, l: 0.2, h: 0.2, hauteur: 0.2, modeles: ['Bougeoir de cuivre', 'Sur soucoupe', 'Chandelle en pot'], lumiere: true, eclairage: { rayon: 1.8, intensite: 0.8 } },
   lanterne: { nom: 'Lanterne', categorie: 'lumiere', niveau: 3, l: 0.3, h: 0.3, hauteur: 0.35, modeles: ['Carrée en fer', 'Octogonale en cuivre'], lumiere: true, eclairage: { rayon: 3, intensite: 0.9 } },
-  tapis: { nom: 'Tapis', categorie: 'decor', niveau: 2, l: 2.0, h: 1.4, hauteur: 0.01, modeles: ['Rouge à médaillon', 'À losanges', 'Tressé paysan'] },
+  tapis: { nom: 'Tapis', categorie: 'decor', niveau: 2, l: 2.0, h: 1.4, hauteur: 0.01, modeles: ['Rouge à médaillon', 'À losanges', 'Tressé paysan'], utilite: direTapis('tapis') },
+  // Chapitre 6 : de plus en plus beaux, de taille fixe. Leurs mètres carrés se tissent au métier à tisser, ou s'achètent au marchand.
+  tapis_noue: { nom: 'Tapis noué', categorie: 'decor', niveau: 4, l: 2.4, h: 1.6, hauteur: 0.02, modeles: ['Étoiles sur fond bleu', 'Étoiles sur fond garance'], finitionVisible: false, utilite: direTapis('tapis_noue') },
+  tapis_haute_laine: { nom: 'Tapis de haute laine', categorie: 'decor', niveau: 6, finition: 'sculpte', l: 3, h: 2, hauteur: 0.04, modeles: ['Rosaces crème et verte', 'Rosaces crème et prune'], finitionVisible: false, utilite: direTapis('tapis_haute_laine') },
+  tapis_apparat: { nom: 'Tapis d’apparat', categorie: 'decor', niveau: 8, finition: 'dore', l: 3.6, h: 2.4, hauteur: 0.03, modeles: ['Rinceaux d’or sur pourpre', 'Rinceaux d’or sur bleu nuit'], finitionVisible: false, utilite: direTapis('tapis_apparat') },
   tonneau: { nom: 'Tonneau', categorie: 'rangement', niveau: 2, l: 0.7, h: 0.7, hauteur: 0.85, modeles: ['Debout, fermé', 'Ouvert, plein de pommes', 'Couché sur chevalet'], capacite: { quantite: 16, ressources: ['biere', 'vin', 'poisson', 'viande', 'sel'] }, utilite: 'Garde longtemps la bière, le vin, la viande et le poisson.' },
   banc: { nom: 'Banc', categorie: 'siege', niveau: 2, l: 1.6, h: 0.4, hauteur: 0.45, modeles: ['Planche sur deux pieds', 'À dossier', 'Coussin long'] },
   baquet: { nom: 'Baquet', categorie: 'bain', niveau: 3, l: 1.0, h: 1.0, hauteur: 0.6, modeles: ['Rond, eau fumante', 'Ovale avec drap', 'Avec seau et brosse'] },
@@ -230,7 +243,7 @@ const FICHES = {
   // Les ateliers du village (chapitre 5, lot A6), dans une pièce couverte aussi. Moudre, brasser, tisser.
   meule_bras: { nom: 'Meule à bras', categorie: 'decor', niveau: 2, l: 1.2, h: 1.2, hauteur: 0.7, modeles: ['Bois clair', 'Bois sombre'], finitionVisible: false, seul: true, utilite: 'Quatre gerbes de blé y donnent un sac de farine, en trois heures. Tout le monde sait moudre.' },
   cuve_biere: { nom: 'Cuve à bière', categorie: 'decor', niveau: 4, l: 1.8, h: 1.8, hauteur: 1, modeles: ['Chaudron de cuivre', 'Chaudron d’étain'], finitionVisible: false, seul: true, utilite: 'Douze gerbes et quatre bûches : huit tonnelets de bière, après deux jours d’ouvrage et quatre de repos. Un brasseur n’en perd rien.' },
-  metier_tisser: { nom: 'Métier à tisser', categorie: 'decor', niveau: 3, l: 1.8, h: 2, hauteur: 0.9, modeles: ['Toile rouge', 'Toile bleue'], finitionVisible: false, seul: true, utilite: 'Quatre toisons, quatre pelotes de fil ou quatre bottes de lin à filer : quatre coupons de tissu. Le fil se tisse plus vite. Un tisserand n’en perd rien.' },
+  metier_tisser: { nom: 'Métier à tisser', categorie: 'decor', niveau: 3, l: 1.8, h: 2, hauteur: 0.9, modeles: ['Toile rouge', 'Toile bleue'], finitionVisible: false, seul: true, utilite: 'Quatre toisons, quatre pelotes de fil ou quatre bottes de lin à filer : quatre coupons de tissu. Le fil se tisse plus vite. On y fait aussi des tapis. Un tisserand n’en perd rien.' },
   // Chapitre 6 : la couture. Trois habits, que l'on donne à quelqu'un depuis sa fiche (`src/simulation/habits.ts`).
   table_couture: { nom: 'Table de couture', categorie: 'decor', niveau: 3, l: 1.6, h: 0.85, hauteur: 0.8, modeles: ['Drap bleu', 'Drap rouge'], finitionVisible: false, seul: true, utilite: 'On y coupe et l’on y coud vêtements, habits chauds et beaux habits. Ils se donnent à quelqu’un depuis sa fiche, ou se vendent au marchand. Ils ne s’usent pas.' },
   ecrin_gemmes: { nom: 'Écrin à gemmes', categorie: 'decor', niveau: 7, finition: 'marquete', l: 0.6, h: 0.4, hauteur: 0.3, modeles: ['Velours rouge', 'Velours bleu'], finitionVisible: false, seul: true, capacite: { quantite: 40, ressources: ['lapis_brut', 'emeraude_brute', 'diamant_brut', 'lapis_lazuli', 'emeraude', 'diamant', 'or', 'argent'] }, utilite: 'Garde quarante pierres fines, brutes ou taillées, avec un peu d’or et d’argent.' },

@@ -6,7 +6,7 @@ import type { Vec } from '../rendu/contrat';
 import { estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, type FicheTapis, SEL, TABLE, TAPIS, TAPIS_MIN, TRIES, VEILLEE } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
@@ -45,6 +45,8 @@ interface Poses {
   /** Le meilleur bureau, et le meilleur instrument, de chaque maison. */
   readonly etude: ReadonlyMap<string, number>;
   readonly musique: ReadonlyMap<string, number>;
+  /** Le plus beau tapis de chaque maison. */
+  readonly tapis: ReadonlyMap<string, FicheTapis>;
   /** Pièces à l'abri. */
   readonly abri: number;
   /** Sortes de beaux meubles. */
@@ -89,7 +91,13 @@ export function posesDe(etat: EtatJeu): Poses {
     for (const x of l) if (x.logement !== null) r.set(x.logement, Math.max(r.get(x.logement) ?? 0, dit(x)));
     return r;
   };
+  const tapis = new Map<string, FicheTapis>();
+  for (const x of la) {
+    const t = Object.hasOwn(TAPIS, x.type) ? TAPIS[x.type as keyof typeof TAPIS] : undefined;
+    if (t && x.logement !== null && x.l * x.h >= TAPIS_MIN - 1e-6 && t.bois > (tapis.get(x.logement)?.bois ?? 0)) tapis.set(x.logement, t);
+  }
   const r: Poses = {
+    tapis,
     sieges, tables: tables.map((t) => ({ id: t.id, type: t.type, niveau: t.niveau, logement: t.logement, x: t.x, y: t.y, convives: Math.max(1, Math.floor((2 * (t.l + t.h)) / TABLE.couvert)) })),
     bains: la.filter((x) => Object.hasOwn(BAINS, x.type)),
     etude: mieux(de('bureau'), (x) => ETUDE.base + ETUDE.parNiveau * (x.niveau - 1)), musique: mieux(la.filter((x) => Object.hasOwn(VEILLEE.instruments, x.type)), (x) => VEILLEE.instruments[x.type]!),
@@ -110,6 +118,11 @@ function chezElle(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>):
 /** Ce que l'on récupère dans ce lit, par rapport à un lit de planches. */
 export const sommeilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string): number => (m.sim.roles ? LITS.sommeil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 2) - 1] ?? 1 : 1);
 export const reveilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string | undefined): number => (m.sim.roles && id !== undefined ? LITS.reveil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 1) - 1] ?? 0 : 0);
+
+// ───────────── Le tapis ─────────────
+
+/** Le plus beau tapis de ce logement ; undefined : aucun, ou ces règles sont éteintes. */
+export const tapisDe = (m: Pick<Monde, 'etat' | 'sim'>, logement: string): FicheTapis | undefined => { if (!m.sim.roles) return undefined; const { tapis } = posesDe(m.etat); return tapis.size ? tapis.get(logement) : undefined; };
 
 // ───────────── Manger à table ─────────────
 
@@ -305,19 +318,20 @@ export const donnerManteau = (recu: EtatJeu, id: string): ResultatTache =>
 
 // ───────────── Une heure de plus ─────────────
 
-/** Une fois par heure (`temps.ts`) : la veillée en musique, et l'on oublie ceux qui sont partis. */
+/** Une fois par heure (`temps.ts`) : la veillée, en musique ou les pieds au chaud, et l'on oublie ceux qui sont partis. */
 export function tenirRoles(m: Monde): void {
   const r = m.sim.roles!;
   if (Math.floor(m.heure) === VEILLEE.heure) {
-    const { musique } = posesDe(m.etat);
+    const { musique, tapis } = posesDe(m.etat);
     const maisons = new Set<string>();
-    if (musique.size) m.sim.personnes.forEach((p, i) => {
+    if (musique.size || tapis.size) m.sim.personnes.forEach((p, i) => {
       const chez = p.statut === 'libre' || p.lit === undefined || p.etage !== undefined ? null : chezElle(m, p);
-      const plus = chez === null ? 0 : musique.get(chez) ?? 0;
+      const air = chez === null ? 0 : musique.get(chez) ?? 0;
+      const plus = air + (chez === null ? 0 : tapis.get(chez)?.entrain ?? 0);
       const lit = plus ? poseMonde(m.etat, meubleDe(m.etat, p.lit)!) : null;
       // Il faut être rentré, ou tout près.
       if (!lit || Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
-      maisons.add(chez!);
+      if (air) maisons.add(chez!);
       mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + plus) });
     });
     if (maisons.size) ecrire(m, { veillee: { pas: m.sim.pas, maisons: [...maisons] } });

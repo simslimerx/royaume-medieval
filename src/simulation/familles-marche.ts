@@ -1,5 +1,6 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { D_ATELIER, MEUBLES, TROPHEES } from '../donnees/meubles';
+import { TAPIS } from './donnees/roles';
 import { METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { RECETTES_MEUBLES } from '../donnees/recettes';
@@ -676,7 +677,7 @@ export const lireAuVillage = parEtat((recu: EtatJeu): VueVillageMarche | null =>
     return { ressource: r, enReserve: Math.floor(enReserve(m, r) + 1e-6), part, prix: coutRessource(r) * part, garde: e?.garde ?? 0, actif: !!e, ...(voisins.length && { voisin: Math.min(...voisins.map((o) => o.prix)) }), vendu: e?.vendu ?? 0, recu: e?.recu ?? 0, parAn: Math.round(l.filter((f) => !ARTISANS[f.metier]?.vend.includes(r)).reduce((s, f) => s + COURSES[r]! * tousDe(f, m.sim.pas), 0) / coutRessource(r)) };
   }).filter((x) => x.enReserve > 0 || x.actif);
   const mains = l.some((f) => COMMANDE.mains.includes(f.metier));
-  const meubles = !mains ? [] : Object.values(MEUBLES).filter((x) => x.categorie !== 'cuisson' && x.id !== 'tapis' && x.id !== 'chat' && x.id !== 'chien' && estOffert(recu, `meuble/${x.id}`).permis).flatMap((x): OffreMeuble[] => {
+  const meubles = !mains ? [] : Object.values(MEUBLES).filter((x) => x.categorie !== 'cuisson' && !Object.hasOwn(TAPIS, x.id) && x.id !== 'chat' && x.id !== 'chien' && estOffert(recu, `meuble/${x.id}`).permis).flatMap((x): OffreMeuble[] => {
     const o = maitreDe(m, x.id);
     if (!o || o.vaut < COMMANDE.min) return [];
     const raison = refusCommande(m, x.id);

@@ -5,12 +5,12 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { postesPres } from '../../src/simulation/cuisine';
-import { BAINS, BEAUTE, BOIS_SEC, LITS, MANTEAU, SEL, TABLE, VEILLEE } from '../../src/simulation/donnees/roles';
+import { BAINS, BEAUTE, BOIS_SEC, LITS, MANTEAU, SEL, TABLE, TAPIS, VEILLEE } from '../../src/simulation/donnees/roles';
 import { ESTIME_HABITS_MAX, HABITS, IDS_HABITS } from '../../src/simulation/donnees/habits';
 import { boisDesHabits, estimeDesHabits, santeDeLHabit } from '../../src/simulation/habits';
 import { ouvrir } from '../../src/simulation/monde';
 import { perteDe } from '../../src/simulation/rangement';
-import { boisSec, etudeDe, estimeDesMeubles, matiereTriee, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sommeilDuLit } from '../../src/simulation/roles';
+import { boisSec, etudeDe, estimeDesMeubles, matiereTriee, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sommeilDuLit, tapisDe } from '../../src/simulation/roles';
 import { tracerPiece } from '../modele/outils';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { lignesHabit } from '../../src/jeu/interface/vivres';
@@ -327,5 +327,48 @@ describe('les habits', () => {
     const r = ok(l!.ordre!(e) as ReturnType<typeof S.donnerHabit>).etat;
     expect(lignesHabit(r, moi(e).id).map((x) => [x.nom, x.sorte])).toEqual([['Vêtements', 'etat'], ['Habit chaud', 'proposee'], ['Bel habit', 'proposee']]);
     expect(lignesHabit(maison([]), moi(e).id)).toEqual([]);
+  });
+});
+
+describe('les tapis', () => {
+  const lit: Pose = ['lit_planches', 6.8, 1.6];
+  const chez = (tapis: readonly Pose[], o: Options = {}): EtatJeu => { const e = maison([lit, ...tapis], { jour: 40, ...o }); return changer(e, { lit: id(e, 'lit_planches') }); };
+  const sorte = (e: EtatJeu) => tapisDe(ouvrir(e), e.maisons[0]!.id);
+  const [noue, grand]: Pose[] = [['tapis_noue', 4, 3.4], ['tapis_haute_laine', 4, 3.4]];
+  it('le plus beau de la maison compte seul ; une carpette ne chauffe rien ; sans les rôles, rien', () => {
+    expect(sorte(chez([]))).toBeUndefined();
+    expect(sorte(chez([['tapis', 4, 3.4]]))).toBe(TAPIS.tapis);
+    expect(sorte(chez([noue!, grand!, ['tapis', 4, 3]]))).toBe(TAPIS.tapis_haute_laine);
+    const petit = chez([['tapis', 4, 3.4]]);
+    expect(sorte({ ...petit, meubles: petit.meubles.map((f) => (f.type === 'tapis' ? { ...f, l: 1, h: 1 } : f)) })).toBeUndefined();
+    expect(sorte(chez([noue!], { roles: false }))).toBeUndefined();
+  });
+  it('du plus simple au plus riche, chacun fait mieux ; sa notice dit les nombres des règles', () => {
+    const l = Object.entries(TAPIS);
+    for (const k of ['bois', 'froid', 'entrain'] as const) expect(l.map(([, t]) => t[k])).toEqual([...l.map(([, t]) => t[k])].sort((a, b) => a - b));
+    for (const [type, t] of l) for (const x of [t.bois, t.froid, t.entrain]) expect(MEUBLES[type]!.utilite, type).toContain(`${String(Math.round(x * 1000) / 10).replace('.', ',')} %`.replace(' ', ' '));
+  });
+  it('le feu brûle moins de bois, et sans feu le froid mord moins', () => {
+    const [nu, avecTapis] = [chez([]), chez([grand!])];
+    const brule = (e: EtatJeu): number => S.avancer(e, 1).simulation!.bilan.brule.bois ?? 0;
+    expect(brule(nu)).toBeGreaterThan(0);
+    expect(brule(avecTapis) / brule(nu)).toBeCloseTo(1 - TAPIS.tapis_haute_laine.bois, 5);
+    const eteint = (e: EtatJeu): EtatJeu => besoins({ ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: { pain: s.genre === 'foyer' ? 0 : 5 } })) } }, { froid: 0.1 });
+    const pris = (e: EtatJeu): number => moi(S.avancer(eteint(e), 5 / 60)).besoins.froid - 0.1;
+    expect(pris(nu)).toBeGreaterThan(0);
+    expect(pris(avecTapis) / pris(nu)).toBeCloseTo(1 - TAPIS.tapis_haute_laine.froid, 5);
+  });
+  it('à la veillée, un peu d’entrain, sans que l’on parle de musique', () => {
+    const soir = (t: readonly Pose[]): EtatJeu => S.avancer(changer(besoins(chez(t, { heure: 18.5 }), { faim: 0 }), { moral: 0.5 }), 1);
+    const [nu, noueE] = [soir([]), soir([noue!])];
+    expect(moi(noueE).moral - moi(nu).moral).toBeCloseTo(TAPIS.tapis_noue.entrain, 5);
+    expect(noueE.simulation!.roles!.veillee).toBeUndefined();
+  });
+  it('on marche dessus, et l’on y pose une table', () => {
+    const e = chez([noue!, ['table_bois', 4, 3.4]]);
+    expect(e.meubles.filter((f) => f.type === 'tapis_noue' || f.type === 'table_bois')).toHaveLength(2);
+    const sur = chez([noue!]);
+    const g = S.allerA(changer(sur, { x: moi(sur).x, y: moi(sur).y + 1.4 }), { x: moi(sur).x, y: moi(sur).y - 0.6 });
+    expect(ok(g).atteint).toBe(true);
   });
 });
