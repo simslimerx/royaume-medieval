@@ -3,10 +3,11 @@ import { COUR } from '../../simulation/donnees/lignee';
 import { type BoutonCarte, type CarteGens, type VueCarte, creerCarteGens, gestes, phrase } from './carteGens';
 import { h } from './dom';
 import { icone } from './icones';
-import type { VuePromis } from './lectures';
+import type { VueBijou, VuePromis } from './lectures';
 import { insecables, nouer } from './mode';
 import { iconeRoyaume } from './royaume/icones';
 import { portrait } from './royaume/images';
+import { creerRangeeBijoux } from './rangeeBijoux';
 import type { Session } from './session';
 
 /**
@@ -49,6 +50,8 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): Pick<Ca
   let pourquoi: string | null = null;
   const carte = creerCarteGens('carte-rencontre', peintre, { fermer: () => f.fermer() });
 
+  const bijoux = creerRangeeBijoux(peintre, () => carte.refaire());
+
   function barre(v: VuePromis): HTMLElement {
     const plein = h('i', '');
     plein.style.width = `${v.barre}%`;
@@ -58,8 +61,9 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): Pick<Ca
     x.setAttribute('aria-label', `${v.humeur} : ${v.barre} sur 100. On peut demander à partir de ${COUR.oser}, et c’est oui à partir de ${COUR.sur}.`);
     return x;
   }
-  const trois = (v: VuePromis): HTMLElement[] => {
-    const c = casesDe(v);
+  const trois = (v: VuePromis, l: readonly VueBijou[]): HTMLElement[] => {
+    const b = bijoux.choisi(l);
+    const c = { ...casesDe(v), ...(b && { offrir: { possible: true, mot: `+${b.cour}`, dit: `Offrir ${b.nom} : ${b.cour} points.` } }) };
     const geste = (cle: keyof typeof c, nom: string, image: Element, faire: () => void): BoutonCarte => {
       const { mot, dit, possible } = c[cle];
       return {
@@ -69,19 +73,20 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): Pick<Ca
     };
     const raison = pourquoi && !c[pourquoi as keyof typeof c].possible ? c[pourquoi as keyof typeof c].dit : null;
     // Ce que l'on donnera se lit avant de le donner.
-    const donne = v.offrir.possible ? h('p', 'phrase-gens', nouer(`Offrir : ${v.offrir.dit}`)) : null;
-    return [gestes([geste('promener', 'Se promener', icone('promener'), () => f.promener()), geste('offrir', 'Offrir', icone('cadeau'), () => f.offrir()), geste('demander', 'Demander', iconeRoyaume('coeur'), () => f.demander())]), ...(donne ? [donne] : []), ...(raison ? [phrase(raison, 'mal')] : [])];
+    const donne = b || v.offrir.possible ? h('p', 'phrase-gens', nouer(`Offrir : ${b ? b.nom : v.offrir.dit}`)) : null;
+    return [gestes([geste('promener', 'Se promener', icone('promener'), () => f.promener()), geste('offrir', 'Offrir', icone('cadeau'), () => (b ? f.offrirBijou(b) : f.offrir())), geste('demander', 'Demander', iconeRoyaume('coeur'), () => f.demander())]), ...(donne ? [donne] : []), ...(raison ? [phrase(raison, 'mal')] : []), ...bijoux.dessiner(l, (x) => `Vous vous plairez plus : +${x.cour}.`)];
   };
   function lire(): VueCarte | null {
     const v = f.lire();
     if (!v) return null;
     const q = f.lireQuestion();
+    const l = f.bijoux();
     return {
-      cle: JSON.stringify([v.id, v.nom, v.barre, v.humeur, v.age, v.metier, v.qui, v.aime, v.promener, v.offrir, v.demander, q, pourquoi]), nom: v.nom, sous: `${v.metier.charAt(0).toUpperCase()}${v.metier.slice(1)}, ${v.age} ans`, dit: `${v.qui}. Aime ${v.aime}.`,
+      cle: JSON.stringify([v.id, v.nom, v.barre, v.humeur, v.age, v.metier, v.qui, v.aime, v.promener, v.offrir, v.demander, q, pourquoi, l.map((x) => [x.ressource, x.libres])]), nom: v.nom, sous: `${v.metier.charAt(0).toUpperCase()}${v.metier.slice(1)}, ${v.age} ans`, dit: `${v.qui}. Aime ${v.aime}.`,
       portrait: { cle: v.id, dessiner: () => portrait(peintre, `rencontre/${v.id}`, v.nom, v.personne) },
       corps: () => [
         barre(v), h('div', 'qui-gens', h('span', '', iconeRoyaume('gens'), h('b', '', insecables(v.qui))), h('span', '', iconeRoyaume('coeur'), h('b', '', nouer(`Aime ${v.aime}`)))),
-        ...(q ? [carte.question(q, () => f.renoncer(), () => f.repondre())] : trois(v)),
+        ...(q ? [carte.question(q, () => f.renoncer(), () => f.repondre())] : trois(v, l)),
       ],
     };
   }
@@ -89,7 +94,7 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): Pick<Ca
   return {
     element: carte.element,
     suivre(maintenant) {
-      if (f.carte !== montree) { montree = f.carte; pourquoi = null; carte.refaire(true); }
+      if (f.carte !== montree) { montree = f.carte; pourquoi = null; bijoux.oublier(); carte.refaire(true); }
       carte.suivre(maintenant, f.carte !== null && session.visite && !session.tiroir, lire);
     },
   };

@@ -281,6 +281,7 @@ export const reglerImpots = sure('reglerImpots', S.reglerImpots, REFUS);
 export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
 export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
 export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
+export { type IdBijou, type VueBijou, lireBijoux } from '../../simulation';
 export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
 /** La roue du moulin se tourne vers l'eau. */
 export const versLEau = sure('versLEau', S.versLEau, null);
