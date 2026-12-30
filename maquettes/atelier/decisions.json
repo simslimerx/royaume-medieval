@@ -411,13 +411,17 @@
   },
   "Haut de l’écran": {
    "A": "Avant",
-   "B": "Choisi"
+   "B": "Choisi",
+   "E": "Six ressources",
+   "F": "Ruban",
+   "G": "Monte ou baisse",
+   "H": "À déplier"
   }
  },
  "ouverture": {
   "ou": "haut",
   "menu": "Haut de l’écran",
-  "droite": "B"
+  "droite": "E"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -452,5 +456,13 @@
  },
  "prefere": {},
  "attente": [],
- "questions": []
+ "questions": [],
+ "essais": {
+  "Haut de l’écran": [
+   "E",
+   "F",
+   "G",
+   "H"
+  ]
+ }
 }

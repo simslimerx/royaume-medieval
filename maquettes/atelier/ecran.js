@@ -65,7 +65,7 @@ function montrer(k, dit) {
   const fond = document.createElement('div');
   fond.className = 'fond-m' + (N.loin ? ' loin' : '');
   fond.innerHTML = `<img class="large-m" alt="" src="${D.fonds[N.grille ? 'grille' : 'large']}">${N.fond ? `<img class="propre-m" alt="" src="${D.fonds[N.fond]}">` : ''}`;
-  jeu.innerHTML = deplier(N.html); delete jeu.dataset.haut;
+  jeu.innerHTML = deplier(N.html); delete jeu.dataset.haut; delete jeu.dataset.res;
   for (const i of $$('img[data-m]')) { const u = D.images[i.dataset.m]; if (u) i.src = u; }
   jeu.prepend(fond);
   ordre = $$('button,summary,input');
