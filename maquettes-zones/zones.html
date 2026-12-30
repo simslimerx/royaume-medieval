@@ -381,13 +381,7 @@ function epurer(r, sansTete, dit) {
   for (const x of $$('.dits-crans em', r)) x.remove();
   r.setAttribute('role', 'group'); r.setAttribute('aria-label', sansTete ? dit : [$('.mots-tete > b, .mots-tete > .titre-z', r), ...$$('.dits-crans > *', r)].map((x) => x.textContent.trim()).join('. '));
   if (!sansTete) return;
-  // Ce que disait l'en-tête d'un champ ou d'un enclos reste derrière « Détails ».
-  if ($('[data-cran="+details"]', r)) {
-    const loupe = $('[data-cran="+details"] svg', r).outerHTML;
-    let g = $('.gestes-crans', r);
-    if (!g || !g.children.length) { g?.remove(); g = h('<div class="gestes-crans" style="height:52px"></div>'); r.append(g); }
-    g.append(h(`<button class="cran geste-cran" type="button" role="menuitem" aria-label="Détails">${loupe}<b>Détails</b></button>`));
-  }
+  // « Rien sans pancarte » : ce que disait l'en-tête (« 4 moutons en forme », la récolte) part avec lui.
   $('.tete-roulette', r).remove();
 }
 /** Une pancarte enlevée efface le nom du lieu, jamais celui des gens qui y vivent. */
@@ -746,7 +740,7 @@ const AIDE = {
 const CHOISI = {
   'd-sans': 'pas de titre, pas de croix : le menu commence par « Poser une pancarte ». Touche à côté pour fermer, ou touche « Poser une pancarte ».', 'd-pose': 'touche le sol près de la halle : la pancarte est à elle, et le champ s’ouvre.', 'd-nommer': 'écris un nom, puis Garder. Aucun nom proposé.', 'd-panc': 'touche Modifier : on retrouve Écrire et Supprimer, comme aujourd’hui.',
   'd-enlever': 'touche Supprimer : elle porte un nom, le jeu demande « Oui ». Puis on relit « Halle ».', 'd-famille': 'les Huet logent dans une maison à toi, « La Boulange ». Touche Supprimer, puis Oui : la maison perd son nom, la famille garde le sien.', 'd-famille2': 'on lit « Les Huet » : les gens gardent leur nom. Touche « Poser une pancarte » pour nommer leur maison.', 'd-maison': 'sans pancarte, pas de titre. Va voir dans Royaume, Maisons et Lieux : « Maison 2 ».', 'd-venir': 'son nom se lit, sans pancarte. Rien ne change.',
-  'n-halle': 'la pancarte est là, sans nom encore : touche « Halle » et sa plume.', 'n-maison': 'la pancarte est là, sans nom encore : touche « Maison » et sa plume.', 'n-enclos': 'touche le titre « Enclos des moutons ».', 'n-four': 'le four n’est pas sous une halle : touche « Poser une pancarte », puis le sol à côté de lui.', 'n-champ': 'pas de pancarte, donc pas de titre ; « Détails » dit ce qu’il donnera. Touche « Poser une pancarte ».', 'n-famille': 'touche le titre : ils ont déjà leur pancarte, on change leur nom et celui de leur maison.', 'n-trace': 'touche l’herbe, puis Valider : le jeu ne demande rien.', 'n-zone': 'touche « Poser une pancarte », pour nommer cette zone.',
+  'n-halle': 'la pancarte est là, sans nom encore : touche « Halle » et sa plume.', 'n-maison': 'la pancarte est là, sans nom encore : touche « Maison » et sa plume.', 'n-enclos': 'touche le titre « Enclos des moutons ».', 'n-four': 'le four n’est pas sous une halle : touche « Poser une pancarte », puis le sol à côté de lui.', 'n-champ': 'pas de pancarte, donc pas de titre, et rien sur la récolte. Touche « Poser une pancarte ».', 'n-famille': 'touche le titre : ils ont déjà leur pancarte, on change leur nom et celui de leur maison.', 'n-trace': 'touche l’herbe, puis Valider : le jeu ne demande rien.', 'n-zone': 'touche « Poser une pancarte », pour nommer cette zone.',
   'v-regarder': 'le nom est au-dessus de chaque pancarte écrite. Essaie De près.', 'v-agir': 'aucune étiquette. Touche un lieu, ou sa pancarte.', 'v-lieux': 'touche La Grande Halle (nommée), Halle 2 (pancarte sans nom), Champ de légumes (sans pancarte).',
   'c-demolie': 'la pancarte reste debout, comme aujourd’hui. Halle 2 garde son numéro.', 'c-sans': 'dans une liste, le numéro dit de quel lieu on parle.', 'c-renommer': 'écris un autre nom, ou vide le champ : on relit « Halle ».', 'c-long': 'le titre passe sur deux lignes, jamais coupé.',
 };

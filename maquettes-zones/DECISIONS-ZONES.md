@@ -35,7 +35,7 @@ Le numéro ne paraît que s'il y a plusieurs lieux de même sorte, ou s'il y en 
 
 - Vaut pour tous les lieux que l'on nomme : maison, halle, atelier dehors, enclos, champ, zone commune. Un arbre, un rocher, un meuble, l'herbe hors d'une zone gardent leur titre.
 - **Savoir ce qu'on a touché** : la petite ligne le dit, « Pour nommer cette halle », « cette maison », « cet enclos », « ce champ », « cette zone », « ce four », « ce moulin » ; et le lieu est entouré sur la carte.
-- **Ce que l'en-tête disait en plus** (« 4 moutons en forme », ce que donnera un champ) part avec lui. La loupe devient un petit bouton « Détails », en bas du menu : tout s'y lit encore. Montré dans la maquette approuvée ; le créateur ne l'a pas commenté à part.
+- **Ce que l'en-tête disait en plus** (« 4 moutons en forme », ce que donnera un champ) et la loupe « Détails » ne paraissent qu'avec la pancarte : « RIEN SANS PANCARTE ». Dans Royaume, la page Bêtes dit toujours comment vont les bêtes. Les lignes du menu, elles, restent toutes (S'en occuper, Herbe, Fumer, Changer…).
 
 **Décision générale, pour TOUS les petits menus de la carte** (construction confiée à une autre session) :
 - **Pas de croix** : « pas besoin du X, on clique à côté pour le faire disparaître ».
@@ -71,6 +71,7 @@ Transmises par la session principale le 30 décembre. Entre guillemets, ses mots
 19. **LE NUMÉRO DANS UNE LISTE** : seulement s'il y a, ou s'il y a eu, plusieurs lieux de même sorte.
 20. **PANCARTE À PORTÉE DE PLUSIEURS LIEUX** : « LE JEU TE DEMANDE ». Une petite question sur place, s'il y a un doute ; aucune question si on l'a posée depuis la ligne « Poser une pancarte » d'un lieu : elle est à lui.
 21. **FAMILLE LOGÉE CHEZ LE JOUEUR** : pancarte gratuite à l'ouverture d'une ancienne partie, une seule fois.
+22. **« RIEN SANS PANCARTE »** : les renseignements de l'en-tête (« 4 moutons en forme », ce que donnera un champ) ne se lisent que si le lieu a sa pancarte. Pas de bouton « Détails » à la place.
 
 Décidé avant : on nomme les maisons (la sienne, celles de ses gens et des familles), les zones communes et les bâtiments de travail (halles, ateliers, enclos, champs), pas « tout ce qu'on peut toucher ».
 
@@ -233,7 +234,7 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 
 ## À savoir sur la maquette
 
-- La question « Cette pancarte est pour… » n'y est pas, ni « Nom de ta famille ». Le bouton « Détails » s'y montre, sans rien ouvrir.
+- La question « Cette pancarte est pour… » n'y est pas, ni « Nom de ta famille ».
 - La pancarte se met toujours à la même place près du lieu, où que l'on touche autour. Dans le jeu, elle va sous le doigt.
 - Elle est plantée d'un coup, un peu pâle ; dans le jeu, quelqu'un doit la bâtir.
 - « Une famille logée » : les Huet sont montrés dans Maison 2 pour l'exemple.
