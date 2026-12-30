@@ -346,7 +346,7 @@ window.HABILLER = (jeu, o, choix) => {
   const v = choix['Royaume · Biens'], e = jeu.querySelector('.ecrans-r[role="tablist"]'), deBiens = e?.getAttribute('aria-label') === 'Biens';
   if (!e || !v || v === 'A' || (!deBiens && v !== 'F')) return;
   // En entrant dans Biens, on voit derrière la page Réserves telle que le créateur l'a retenue.
-  if (/biens$/.test(o.k) && 'CEF'.includes(v) && 'BR'.includes(choix['Royaume · Réserves'] || '-')) window.VARIANTES['Royaume · Réserves'][choix['Royaume · Réserves']](jeu, o);
+  if (/biens$/.test(o.k) && 'CEF'.includes(v) && 'BRSTU'.includes(choix['Royaume · Réserves'] || '-')) window.VARIANTES['Royaume · Réserves'][choix['Royaume · Réserves']](jeu, o);
   const c = jeu.querySelector('.contenu');
   if (v === 'B') {
     e.hidden = true;
@@ -1167,6 +1167,25 @@ Object.assign(window.VARIANTES['Royaume · Réserves'], { R(jeu, o) {
   // La mine, en rangée repliée.
   const g = c.querySelector('[data-pli="garder"]')?.parentElement; if (g) g.append(pli('mine', 'Mine et pierres', '3 filons', [['Fer, étage −1', 'Il reste 140 sur 200', 70], ['Charbon, étage −1', 'Il reste 60 sur 180', 33], ['Cuivre, étage −2', 'Il reste 96 sur 100', 96]].map(([a, b, n]) => rangM('M4 19l6-11 4 6 2-3 4 8zM14 4l5 5M16.500 3.500l4 4', a, b, null, [], false, n)).concat(rangM('M12 4l7 6-7 10L5 10zM5 10h14', 'Saphirs à tailler', '5 morceaux bruts, il en faut 3 pour une pierre', null, [], false)), []));
 } });
+/** Ce qui manque, dit partout de la même façon : trois présentations à comparer. */
+const manqueM = (jeu, o, dire) => {
+  window.VARIANTES['Royaume · Réserves'].R(jeu, o); const c = jeu.querySelector('.contenu');
+  for (const [nom, manque] of [['Planches', 12], ['Clous', 3]]) {
+    const b = [...c.querySelectorAll('.res-m')].find((x) => propre(x.querySelector('em').firstChild) === nom); if (!b) continue;
+    const n = parseInt(propre(b.querySelector('b')).replace(/\s/g, ''), 10) || 0, faut = n + manque, z = c.querySelector('#pli-' + CSS.escape(b.dataset.pli));
+    b.querySelector('em').textContent = nom; b.classList.remove('vide'); b.classList.add('manque-s'); dire(b, n, manque, faut);
+    b.setAttribute('aria-label', `${nom} : ${n} sur ${faut}, il en manque ${manque}`);
+    z?.prepend(ligneG(null, `Il en manque ${manque}`, `Pour tes chantiers, il en faut ${faut}`, boutonM('Voir', { va: o.D.depart.ch_construire || o.D.depart.accueil, dit: 'Le chantier qui attend.' }), [], true));
+  }
+};
+Object.assign(window.VARIANTES['Royaume · Réserves'], {
+  /** Ce qu'on a sur ce qu'il faut, et une barre rouge. */
+  S: (jeu, o) => manqueM(jeu, o, (b, n, m, f) => { b.querySelector('b').append(faire(`<small>/${f}</small>`)); b.lastChild.append(faire(`<span class="jauge-r mal"><i style="width:${Math.max(4, n / f * 100)}%"></i></span>`)); }),
+  /** Une pastille rouge dans le coin de la case. */
+  T: (jeu, o) => manqueM(jeu, o, (b, n, m) => b.append(faire(`<i class="pastille-s">−${m}</i>`))),
+  /** Le manque en rouge, sur la ligne du nombre. */
+  U: (jeu, o) => manqueM(jeu, o, (b, n, m) => b.querySelector('b').append(faire(`<i class="moins-s">−${m}</i>`))),
+});
 Object.assign(window.VARIANTES['Royaume · Maisons'], { R(jeu, o) {
   const c = jeu.querySelector('.contenu'); window.VARIANTES['Royaume · Maisons'].D(jeu, o); const page = c.querySelector('.maisons-m'); if (!page) return;
   const ligne = (n) => [...page.querySelectorAll('section:not(:has(#pli-afaire)) .ligne-r')].find((l) => propre(l.querySelector('b')) === n), m3 = ligne('Maison 3');

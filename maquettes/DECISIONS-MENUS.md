@@ -349,7 +349,8 @@ Version « lignes » (B). Suit le standard.
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Le manque, un seul standard partout** (demandé par le créateur, à partir de « il en manque 12 » sur la case Planches de Réserves). Trois présentations dans la maquette : « 9/21 » avec une barre rouge ; une pastille rouge « −12 » dans le coin ; « −12 » en rouge à côté du nombre. Dans les trois, toucher la case ouvre d'abord « Il en manque 12 » / « Pour tes chantiers, il en faut 21 » / **Voir**. En attendant, garder ce qui est construit.
+- **Le Menu** : présentations en préparation.
 
 ## Réponses à la session principale
 

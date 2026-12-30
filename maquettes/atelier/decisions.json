@@ -194,7 +194,10 @@
   },
   "Royaume · Réserves": {
    "A": "Avant",
-   "R": "Choisi"
+   "R": "Choisi",
+   "S": "9/21 et barre",
+   "T": "Pastille −12",
+   "U": "−12 à côté"
   },
   "Royaume · Biens": {
    "A": "Avant",
@@ -262,9 +265,9 @@
   }
  },
  "ouverture": {
-  "ou": "a6000c0958",
-  "menu": "Royaume · Commerce",
-  "droite": "B"
+  "ou": "reserves",
+  "menu": "Royaume · Réserves",
+  "droite": "S"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -287,5 +290,12 @@
   "Royaume · Prêts": "B"
  },
  "prefere": {},
- "attente": []
+ "attente": [],
+ "essais": {
+  "Royaume · Réserves": [
+   "S",
+   "T",
+   "U"
+  ]
+ }
 }
