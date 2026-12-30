@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La fenêtre d’un atelier</title>
-<meta name="claude:search" content="Maquette interactive pour un jeu de gestion médiéval, en français : la fenêtre qui s’ouvre quand on touche un atelier, pour commander des bijoux, des habits ou du pain à l’artisan. Le jeu actuel et la version choisie, des lignes, côte à côte, au format téléphone ou ordinateur, avec ou sans artisan, puis des questions à cocher et à copier.">
+<meta name="claude:search" content="Maquette interactive pour un jeu de gestion médiéval, en français : la fenêtre qui s’ouvre quand on touche un atelier, pour commander des bijoux, des habits ou du pain à l’artisan. Le jeu actuel et la version choisie, des lignes, côte à côte, au format téléphone ou ordinateur, avec ou sans artisan.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:light;--nuit:#1b2a3a;--or:#ffd866;--sol:#cfd6d3;--encre:#1c2422}
@@ -81,8 +81,14 @@ fieldset{border:0;border-top:1px solid #b9c3bf;margin:0;padding:14px 0 10px}lege
 <nav class="aller-v" aria-label="Versions"></nav>
 <main class="rangee" id="rangee"></main>
 <section class="bas"><div>
-  <h2>Tu as choisi A, des lignes</h2>
-  <p>Chaque chose a sa ligne&nbsp;: ses matières, sa durée, et Commander. Toucher son nom ouvre dessous qui le fera, combien, et «&nbsp;Toujours en garder&nbsp;». L’ouvrage en cours et la suite restent en haut.</p>
+  <h2>Ce que tu as choisi</h2>
+  <ol class="regles">
+    <li><b>Des lignes</b>&nbsp;: une par chose, avec ses matières, sa durée et Commander.</li>
+    <li><b>Une seule fenêtre</b>&nbsp;: toucher ou tenir le doigt ouvre la même. Le petit menu disparaît, ses gestes sont dans la fenêtre. Touche l’ouvrage en cours pour Priorité, M’en occuper et Y renoncer.</li>
+    <li><b>Sans artisan, on commande d’avance.</b> La ligne dit «&nbsp;En attente d’un orfèvre&nbsp;», et Clouer en fait venir un.</li>
+    <li><b>Un chef-d’œuvre se fait à l’établi</b>, va en réserve, et se place ensuite quand tu veux.</li>
+    <li><b>«&nbsp;Toujours en garder&nbsp;»</b> se règle dans la fenêtre et dans Réserves&nbsp;: c’est le même réglage.</li>
+  </ol>
   <hr>
   <h2>Ton idée existe déjà à moitié</h2>
   <div class="deux">
@@ -98,12 +104,6 @@ fieldset{border:0;border-top:1px solid #b9c3bf;margin:0;padding:14px 0 10px}lege
       <li><b>Nouveau</b>&nbsp;: Clouer l’avis, et les chefs-d’œuvre, sans quitter la fenêtre.</li>
     </ul></div>
   </div>
-  <hr>
-  <h2>Ce qu’il reste à choisir</h2>
-  <p>Ma réponse est déjà cochée. Change ce que tu veux, puis copie.</p>
-  <form id="questions"></form>
-  <p style="margin-top:14px"><button class="copier" type="button" id="copier">Copier mes réponses</button> <span id="copie-dit" role="status"></span></p>
-  <textarea id="copie" hidden readonly aria-label="Tes réponses"></textarea>
   <hr>
   <h2>Ce que j’ai supposé</h2>
   <ul class="regles">
@@ -280,9 +280,9 @@ function detail(r){if(ferme(r))return `<p class="sous-m">Dès le niveau ${r.niv}
 const manqueArtisan=()=>!gensLa().includes(A().qui);
 function sans(){if(!manqueArtisan()||opt.cas==='toi')return '';const a=A();
  return `<div class="cadre-r"><div class="ligne-r"><span class="nul" style="width:28px;height:28px;border-radius:7px">${PERSONNE}</span><p><b>${st.cloue?'L’avis est cloué':a.oblige?`Pas d’${a.un} chez toi`.replace('d’t','de t').replace('d’b','de b'):`Un ${a.un} ferait mieux`}</b><span class="doux">${st.cloue?`Un ${a.un} viendra`:a.oblige?'Cloue un avis au babillard pour le faire venir':a.l[0].donne?'20 miches au lieu de 16, et plus vite':'Il coud un habit en 10 h, toi en 15 h'}</span></p>${st.cloue?'':g('Clouer','clouer','',{clair:!a.oblige,dit:'Clouer un avis au babillard'})}</div></div>`}
-const etatItem=(x)=>{const r=rec(x.id);if(!x.qui)return `attend un ${A().un}`;if(x.commence)return `encore ${duree(total(x)-x.fait)}`;const m=Object.entries(r.mat).find(([m,q])=>libre(m,x)<q);return m?`attend : ${MAT[m[0]][2]}`:'à son tour'};
+const etatItem=(x)=>{const r=rec(x.id);if(!x.qui)return `en attente d’un ${A().un}`;if(x.commence)return `encore ${duree(total(x)-x.fait)}`;const m=Object.entries(r.mat).find(([m,q])=>libre(m,x)<q);return m?`attend : ${MAT[m[0]][2]}`:'à son tour'};
 const itemAttend=(x)=>!x.qui||(!x.commence&&Object.entries(rec(x.id).mat).some(([m,q])=>libre(m,x)<q));
-const boutonsItem=(x)=>{const i=st.file.indexOf(x);return `<div class="petits-m">${x.commence?'':g('Plus tôt','tot',x.k,{clair:1,off:i<1||(i===1&&st.file[0].commence)})}${g(x.commence?'Y renoncer':'Oublier','oublier',x.k,{clair:1})}</div>`};
+const boutonsItem=(x)=>{const i=st.file.indexOf(x);return `<div class="petits-m">${x.commence?`${x.qui!=='Toi'&&gensLa().includes('Toi')?g('M’en occuper','moi',x.k,{clair:1}):''}${g(x.presse?'Prioritaire':'Priorité','presse',x.k,{clair:1,dit:x.presse?'Retirer la priorité':'Avant ses autres travaux'})}`:g('Plus tôt','tot',x.k,{clair:1,off:i<1||(i===1&&st.file[0].commence)})}${g(x.commence?'Y renoncer':'Oublier','oublier',x.k,{clair:1})}</div>`};
 const nomItem=(x)=>`${rec(x.id).nom}${x.n>1?`, ${x.n} fois`:''}`;
 function ouvrage(){const x=st.file[0];if(!x)return '';const reste=st.file.slice(1);
  const ligne=(x)=>`<div class="ligne-r"${x.commence?'':' style="padding-left:2px"'}>${img(x.id)}<button type="button" class="nom-m" data-z="item" data-a="${x.k}" aria-expanded="${st.item===x.k}"><b>${e(nomItem(x))}</b><span class="doux${x.commence?'':''}">${e(maj(etatItem(x)))}${x.auto?', pour ta réserve':''}${x.qui&&x.qui!==gensLa()[0]?', par toi':''}</span>${x.commence?`<span class="jauge-r"><i style="width:${Math.round(x.fait/total(x)*100)}%"></i></span>`:''}</button></div>${st.item===x.k?boutonsItem(x):''}`;
@@ -342,6 +342,8 @@ const Z={
  mat(a){st.plis.mat=a;rendre();avis(`${maj(MAT[a][1])} : tu en as ${libre(a)}. ${MAT[a][3]}.`)},
  item(a){st.item=st.item===+a?null:+a;rendre()},pli(a){st.plis[a]=!st.plis[a];rendre()},
  tot(a){const i=st.file.findIndex((x)=>x.k===+a);[st.file[i-1],st.file[i]]=[st.file[i],st.file[i-1]];rendre()},
+ moi(a){st.file.find((y)=>y.k===+a).qui='Toi';avis('Tu t’en occupes.');rendre()},
+ presse(a){const x=st.file.find((y)=>y.k===+a);x.presse=!x.presse;avis(x.presse?'Ce sera fait avant ses autres travaux.':'Ce n’est plus une priorité.');rendre()},
  oublier(a){const x=st.file.find((y)=>y.k===+a);if(x.commence)for(const[m,q]of Object.entries(rec(x.id).mat))st.stock[m]+=q;st.file=st.file.filter((y)=>y!==x);if(x.auto)delete st.garder[x.id];st.item=null;commencer();avis(x.commence?'C’est arrêté : les matières reviennent.':'C’est oublié.');rendre()},
  clouer(){st.cloue=true;avis(`L’avis est cloué : un ${A().un} viendra.`);rendre()},seul(){st.seul=!st.seul;rendre()},geste(){avis('Comme aujourd’hui : il va à côté, ou Construire s’ouvre.')},
 };
@@ -375,10 +377,6 @@ parent.postMessage({quoi:'pret',v:V},'*');
 const $=(i)=>document.getElementById(i),FIN='</'+'script>';
 const VERSIONS=[['0','Le jeu actuel','Touche l’établi : sa fiche s’ouvre. Tiens le doigt dessus (clic droit) : le petit menu. Lancer marche sur les bijoux possibles.','Un bouton par chose, et cela marche déjà pour tous les ateliers.','Les matières sont noyées dans une phrase. On ne sait pas qui le fera. Une seule sorte à la fois.'],
 ['A','Ta version : une ligne par chose','Touche Commander, ou le nom d’un bijou pour choisir combien et en garder. Choisis « Un ouvrage en cours » pour voir la file.','Tout se lit sans rien ouvrir : matières, durée. Un seul toucher commande.','La plus longue : dix-huit lignes à l’établi.'],];
-const QUESTIONS=[['geste','1. Quand tu tiens le doigt sur un atelier ?',[['meme','La même fenêtre s’ouvre, le petit menu disparaît',1],['deux','Garder le petit menu, en plus de la fenêtre']]],
-['avance','2. Sans artisan, peux-tu commander d’avance ?',[['oui','Oui : il s’y mettra en arrivant, comme pour les outils du forgeron',1],['non','Non : Commander reste gris tant qu’il n’est pas là']]],
-['chef','3. Un chef-d’œuvre commandé à l’établi ?',[['reserve','Il se fait à l’établi, puis tu le places quand tu veux',1],['place','Tu choisis d’abord sa place, il se fait là, comme aujourd’hui']]],
-['ou','4. « Toujours en garder », où le régler ?',[['deux','Dans la fenêtre et dans Réserves',1],['res','Seulement dans Réserves, comme aujourd’hui']]]];
 const D=JSON.parse($('donnees').textContent),S={E:'360',opt:{at:'etabli_orfevre',cas:'libre',avance:'oui',nuit:0}},cadres={},prets=new Set;
 $('rangee').innerHTML=VERSIONS.map(([v,t,ess,plus,moins])=>`<article class="version${v==='A'?' conseil':''}" id="v-${v}"><h2><i>${v==='0'?'Actuel':v}</i>${t}<button type="button" data-grand="${v}" aria-pressed="false">Agrandir</button></h2><div class="tel"></div><p class="essaie">${ess}</p><dl class="bilan"><dt>Ce qu’elle a de mieux</dt><dd>${plus}</dd><dt>Ce qui gêne</dt><dd>${moins}</dd></dl></article>`).join('').replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 const envoyer=(v,m)=>cadres[v]?.contentWindow?.postMessage(m,'*'),tous=(m)=>{for(const v of prets)envoyer(v,m)};
@@ -394,12 +392,6 @@ $('rangee').addEventListener('click',(e)=>{const b=e.target.closest('[data-grand
 addEventListener('message',({data:m,source})=>{const v=Object.keys(cadres).find((k)=>cadres[k].contentWindow===source);if(!v||!m)return;
  if(m.quoi==='pret'){prets.add(v);envoyer(v,{quoi:'donnees',D,F:S.E==='ordi'?'1':'0',opt:S.opt})}
  if(m.quoi==='lance')envoyer(v,{quoi:'opt',opt:{cas:'cours'}})});
-$('questions').innerHTML=QUESTIONS.map(([n,t,l])=>`<fieldset><legend>${t}</legend>${l.map(([v,x,ok])=>`<label class="option"><input type="radio" id="q-${n}-${v}" name="${n}" value="${v}"${ok?' checked':''}><span>${x}${ok?' <em>Mon choix</em>':''}</span></label>`).join('')}</fieldset>`).join('').replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
-$('questions').addEventListener('change',(e)=>{if(e.target.name==='avance'){S.opt.avance=e.target.value;tous({quoi:'opt',opt:S.opt})}});
-const texte=()=>'La fenêtre d’un atelier, mes réponses :\n'+QUESTIONS.map(([n,t,l])=>`${t} ${l.find(([v])=>v===$('questions').elements[n].value)[1]}`).join('\n');
-$('copier').onclick=async()=>{const c=$('copie');c.value=texte();try{await navigator.clipboard.writeText(c.value);$('copie-dit').textContent='C’est copié.'}catch{c.hidden=false;c.focus();c.select();$('copie-dit').textContent='Copie le texte ci-dessous.'}};
-const hot=window.claude?.hot,choisis=()=>[...$('questions').querySelectorAll('input:checked')].map((x)=>[x.name,x.value]);
-hot?.snapshot?.(()=>({choisis:choisis()}));for(const[n,v]of hot?.data?.choisis??[]){const x=$('questions').querySelector(`[name="${n}"][value="${v}"]`);if(x)x.checked=true}S.opt.avance=$('questions').elements.avance.value;
 const nav=document.querySelector('.aller-v');nav.innerHTML=VERSIONS.map(([v])=>`<button type="button" data-va="${v}">${v==='0'?'Actuel':v}</button>`).join('');
 nav.onclick=(e)=>{const v=e.target.dataset.va;if(v){const a=$('v-'+v),z=$('rangee');z.scrollTo({left:a.offsetLeft-(z.clientWidth-a.offsetWidth)/2-z.offsetLeft,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
 const ou=()=>{const z=$('rangee'),m=z.getBoundingClientRect().left+z.clientWidth/2;let d=1e9,la='0';for(const[v]of VERSIONS){const r=$('v-'+v).getBoundingClientRect(),k=Math.abs((r.left+r.right)/2-m);if(k<d){d=k;la=v}}for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.va===la))};
