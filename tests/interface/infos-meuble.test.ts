@@ -55,7 +55,10 @@ describe('le petit « i » d’un meuble', () => {
     expect(meuble('cheminee_calcaire').effets.join(' ')).toMatch(/25 % mieux/);
   });
   it('un lit repose, un évier fait gagner du temps, une lampe éclaire, un saloir garde plus longtemps', () => {
-    expect(meuble('lit_bois').effets[0]).toMatch(/23 % plus vite/);
+    // Chaque lit dit son chiffre, et la ligne d'après dit le même.
+    expect(['paillasse', 'lit_planches', 'lit_bois', 'baldaquin_dore'].map((id) => /récupère (\d+) %/.exec(meuble(id).effets[0]!)![1])).toEqual(['23', '23', '28', '43']);
+    expect(meuble('paillasse').effets.join(' ')).not.toMatch(/moins vite/);
+    expect(meuble('lit_bois').effets.join(' ')).toMatch(/4 % plus vite que dans un lit de planches/);
     expect(meuble('evier_gres').effets.join(' ')).toMatch(/10 % plus vite, à 5 m/);
     expect(meuble('bougie').effets).toContain('Éclaire la nuit, à 1,8 m autour.');
     expect(meuble('saloir').effets).toContain('Viande : se garde 2 ans, au lieu de 5 jours par terre dehors.');

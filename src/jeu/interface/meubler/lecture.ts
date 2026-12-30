@@ -156,6 +156,8 @@ function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
     ...(f.niveau >= BEAUTE.niveau ? [`Un beau meuble : chaque sorte ajoute ${nombre(BEAUTE.parSorte)} point d’estime par jour au village (${nombre(BEAUTE.max)} au plus), et fait venir plus de gens.`] : []),
   ];
 }
+/** Ce que ce lit repose, par rapport à un lit de planches : pareil pour tous dans un pays sans le rôle des meubles. */
+const reposDuLit = (etat: EtatJeu, niveau: number): number => (vit(etat) && !etat.simulation?.roles ? 1 : LITS.sommeil[niveau - 1]!);
 function lireEffets(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const f = dehors ? undefined : MEUBLES[type];
   const ext = dehors ? ficheExterieur(type) : undefined;
@@ -166,7 +168,7 @@ function lireEffets(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const ruche = dehors ? RUCHES[type] : undefined;
   const miel = (c: Readonly<Partial<Record<IdRessource, number>>>): string => enumerer((Object.entries(c) as [IdRessource, number][]).map(([r, q]) => quantiteEnClair(r, q)));
   return [
-    ...(f?.categorie === 'lit' ? [`Sous un toit, on y récupère ${pourCent(SOMMEIL.lit / SOMMEIL.toit - 1)} plus vite que couché par terre.`, f.l >= LIT_POUR_DEUX ? 'Assez large pour un couple.' : 'Il en faut un par personne à loger.', ...(vit(etat) && !etat.simulation?.roles ? ['Tous les lits reposent autant : un plus riche est seulement plus beau.'] : [])] : []),
+    ...(f?.categorie === 'lit' ? [`Sous un toit, on y récupère ${pourCent((SOMMEIL.lit * reposDuLit(etat, f.niveau)) / SOMMEIL.toit - 1)} plus vite que couché par terre.`, f.l >= LIT_POUR_DEUX ? 'Assez large pour un couple.' : 'Il en faut un par personne à loger.', ...(vit(etat) && !etat.simulation?.roles ? ['Tous les lits reposent autant : un plus riche est seulement plus beau.'] : [])] : []),
     ...direRole(etat, type, dehors),
     ...(f?.categorie === 'cuisson' ? direFeu(etat, type) : []),
     ...(f?.effets ?? []).flatMap((e) => (cuisine || !DE_CUISINE.has(e.genre) ? DITS[e.genre]?.(e) ?? [] : [])),
