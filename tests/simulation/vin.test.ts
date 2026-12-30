@@ -13,6 +13,7 @@ import { compter } from '../../src/simulation/commerce';
 import type { Personne } from '../../src/simulation/contrat';
 import { VIGNE } from '../../src/simulation/donnees/vigne';
 import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
+import { NIVEAUX_OBJETS } from '../../src/simulation/donnees/niveaux-objets';
 import { VIN, VIN_FAMILLES } from '../../src/simulation/donnees/vin';
 import { type Alentours, causesBonheur, versOuVa } from '../../src/simulation/familles-compte';
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
@@ -222,11 +223,17 @@ describe('la vigne, en rangs', () => {
   it('planté pour de bon par les gens, il est tout neuf et attend un hiver ; le marchand sait qu’on se met au vin', () => {
     const { e: e0, id } = chantier(4);
     expect(S.lireRang(e0, id)).toBeNull();
+    // Sa fiche est alors celle de son chantier ; rouvrir la partie n'en fait pas un vieux rang.
+    const pose = S.avancer(e0, 0.1);
+    expect(JSON.stringify(ficheDe(pose, { chose: { genre: 'trace', traceId: id } } as never, { ici: { x: 1, y: 1 } } as never))).toMatch(/graines|plants/i);
+    expect(S.lireRang(ok(S.recenserVignes(pose)).etat, id)).toBeNull();
     const e = planter(e0);
     verifierComptes(e);
     expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0 });
     expect(S.lireRang(e, id)!.dit).toMatch(/Tout jeune/);
-    expect(seMetAuVin(ouvrir(e))).toBe(true);
+    // Pas de vin chez le marchand tant qu'elle ne donne pas ; après l'hiver, oui.
+    expect(seMetAuVin(ouvrir(e))).toBe(false);
+    expect(seMetAuVin(ouvrir(unAn(e)))).toBe(true);
     // Au prix de la recette : deux plants et une bûche par mètre.
     expect(e.simulation!.bilan.utilise.graines_plants).toBeCloseTo(8, 6);
     expect(e.simulation!.bilan.utilise.bois! - (e0.simulation!.bilan.utilise.bois ?? 0)).toBeGreaterThanOrEqual(4 - 1e-6);
@@ -359,6 +366,20 @@ describe('la vigne, en rangs', () => {
       expect(a(e, 'graines_plants')).toBe(avant[0]);
       expect(a(e, 'bois')).toBeLessThanOrEqual(avant[1]!);
     });
+  });
+  it('le marchand n’apporte jamais de vin sans vigne en âge de donner, pressoir ou pas, vin déjà bu ou pas', () => {
+    const { e: sans } = lieu(['pressoir']);
+    const m = ouvrir(sans);
+    expect(seMetAuVin(m)).toBe(false);
+    ouvrirVin(m);
+    expect(seMetAuVin(m)).toBe(false);
+    const { e } = rang();
+    const avec = ouvrir(e);
+    expect(seMetAuVin(avec)).toBe(false);
+    ouvrirVin(avec);
+    expect(seMetAuVin(avec)).toBe(true);
+    // On ne propose pas le pressoir avant la vigne.
+    expect(NIVEAUX_OBJETS.dehors['pressoir']!.niveau).toBe(NIVEAUX_OBJETS.dehors['rang_vigne']!.niveau);
   });
   it('un très long rang se trace d’un trait', () => {
     const { f, e } = lieu();

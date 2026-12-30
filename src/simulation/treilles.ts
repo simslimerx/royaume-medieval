@@ -233,6 +233,8 @@ export const rangDuVigneron = (m: Monde, p: Personne): Travail | null => (p.stat
 export const rangAuRepos = (m: Monde, p: Personne): Travail | null => leRang(m, p, VIGNE.auRepos, () => 1);
 /** Y a-t-il ici un rang de vigne debout ? */
 export const aDesRangs = (m: Monde): boolean => m.etat.traces.some((t) => estRang(t) && rang(m, t.id) !== null);
+/** Y a-t-il de la vigne en âge de donner ? */
+export const vigneQuiDonne = (m: Monde): boolean => m.etat.traces.some((t) => estRang(t) && (rang(m, t.id)?.metres ?? 0) > RESTE);
 /** En a-t-on planté ou soigné soi-même ? */
 export const seSoigneDesRangs = (m: Pick<Monde, 'sim'>): boolean => m.sim.treilles?.an !== undefined || !!m.sim.treilles?.ceps?.some((c) => c.an !== undefined) || !!m.sim.ouvrages?.bouts.some((b) => b.cle === CLE && b.plante !== undefined);
 

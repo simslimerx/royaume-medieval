@@ -1080,7 +1080,7 @@ Aucun réglage à allumer. **`simulation.vin` est absent tant qu'aucun vin n'a �
 - **Faute d'eau** (`vinFauteDEau`) : un verre n'ôte que la moitié de la soif. Trois verres tirés ainsi à la suite : un dixième d'ouvrage en moins jusqu'à la prochaine gorgée. La santé n'y perd rien ; l'alerte `vin_sans_eau` le dit. Un verre à table ne compte jamais.
 - **À la fête** (`vinDeFete`) : un dixième de tonnelet par convive, tous servis ou personne : moitié plus d'entrain, aux noces comme aux fêtes de niveau.
 - **Les familles** en achètent selon le degré de leur maison (`VIN_FAMILLES`), à l'étal du joueur ou chez le boutiquier : +3 de bonheur, −3 si une maison aisée n'en trouve plus, jamais sous 40.
-- **Le marchand** en apporte quatre tonnelets à son premier passage de chaque saison, à qui a planté ou soigné des rangs de vigne, a un pressoir ou déjà du vin (`seMetAuVin`), et le rachète au prix de son âge.
+- **Le marchand** en apporte quatre tonnelets à son premier passage de chaque saison, à qui a de la vigne en âge de donner ET s'y est mis : rangs plantés ou soignés, pressoir ou déjà du vin (`seMetAuVin`), et le rachète au prix de son âge.
 - **À l'écran** : `lireVin(etat)` (millésimes, qualité, verres par jour, s'il manque) attend sa place dans Royaume ; `direLeVin(etat, objetId)` est déjà dans la fiche du tonneau. Dessins : planche `vin` de `scripts/apercu-chantiers.mjs`.
 
 ## Triche (pour essayer)
