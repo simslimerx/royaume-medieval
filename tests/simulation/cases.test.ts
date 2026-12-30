@@ -279,11 +279,20 @@ describe('améliorer sur place', { timeout: 60_000 }, () => {
   });
   it('y renoncer rend ce qu’on avait apporté, et laisse l’aire comme elle est', () => {
     const { e: e0, id } = avecAire();
-    let e = mettre(e0, id, { pierre: 30 });
-    e = ok(S.ameliorerDepot(epandre(ok(S.reglerRangementAuto(e, false)).etat, 'bois', 20, p(24, 20)), id)).etat;
-    e = S.avancer(e, 3);
+    let e = epandre(mettre(outille(e0), id, { pierre: 30 }), 'bois', 30, p(24, 20), 40);
+    for (const [i, r] of (['planches', 'paille'] as const).entries()) e = epandre(e, r, 40, p(27 + i * 3, 20), 40);
+    e = ok(S.ameliorerDepot(ok(S.reglerRangementAuto(e, false)).etat, id)).etat;
+    for (let i = 0; i < 24 * 60 && !(e.simulation!.chantiers[0]!.fait > 0.5); i++) e = S.avancer(e, 1 / 12);
+    expect(e.simulation!.chantiers[0]!.fait).toBeGreaterThan(0);
+    const { utilise } = e.simulation!.bilan;
+    // L'aire enlevée pendant les travaux : ce qu'on y avait apporté retombe aussi.
+    const otee = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 1 / 60);
+    expect(otee.simulation!.chantiers[0]!.apporte).toEqual({});
+    verifierComptes(otee);
     e = ok(S.annulerAmelioration(e, id)).etat;
     expect(e.simulation!.chantiers).toEqual([]);
+    // Même en plein ouvrage, rien n'est perdu que le travail.
+    expect(e.simulation!.bilan.utilise).toEqual(utilise);
     expect(garde(e, id).pierre).toBe(30);
     expect(e.exterieurs.find((x) => x.id === id)!.type).toBe('aire_depot');
     verifierComptes(e);

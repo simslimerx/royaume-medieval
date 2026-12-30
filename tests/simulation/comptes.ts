@@ -31,6 +31,8 @@ export function comparer(avant: Compte, e: EtatJeu, ou: string): Compte {
     // Un outil est entier ou n'est pas : jamais un morceau ici et l'autre là.
     if (ENTIERES.has(r as IdRessource) && Math.abs(q - Math.round(q)) > 1e-6) throw new Error(`${ou} : ${r} coupé en morceaux (${q})`);
   }
+  // Abandonné, un chantier ne se voit plus : ce qu'on y avait apporté doit être retombé à terre. Compté là, il serait juste sur le papier et perdu pour les gens.
+  for (const c of s.chantiers) if (c.absent !== undefined) for (const [r, q] of Object.entries(c.apporte)) throw new Error(`${ou} : ${q} de ${r} cachés dans un chantier abandonné`);
   for (const x of s.elevage?.enclos ?? []) for (const t of x.troupes) if (!Number.isInteger(t.adultes)) throw new Error(`${ou} : ${t.espece} coupé en morceaux (${t.adultes})`);
   return la;
 }
