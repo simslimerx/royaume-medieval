@@ -39,6 +39,29 @@
 .argent-r .prix-r { margin: 0 0 8px; }
 .argent-r .prix-r button { font-size: 13px; }
 
+/* ── Impôts : un cadre par impôt, son curseur aux trois couleurs, et ce que cela fait ── */
+.argent-r .impot-r { padding: 7px 10px 8px; }
+.argent-r .impot-r + .impot-r { margin-top: 7px; }
+.impot-r > p:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.impot-r > p.doux { font-size: 12.5px; }
+.mot-r.gene, .effet-r.gene b { color: #8a5a10; }
+.mot-r.bien, .effet-r.bien b { color: #3f6d2c; }
+.mot-r.mal, .effet-r.mal b { color: var(--accent); }
+:root[data-moment='nuit'] :is(.mot-r.bien, .effet-r.bien b) { color: #a9c97e; }
+:root[data-moment='nuit'] :is(.mot-r.gene, .effet-r.gene b) { color: #e0b25c; }
+.effet-r b { font-size: 13px; letter-spacing: -0.02em; }
+.argent-r .alerte-r { margin-bottom: 6px; border-color: var(--accent); }
+.alerte-r .ligne-r b { font-size: 13.5px; font-weight: 600; }
+.argent-r .actions-r > button { flex: 1 1 0; }
+.glisse-r { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.glisse-r .curseur-r { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; -webkit-appearance: none; touch-action: pan-y; --teinte: #5f8a35; }
+.glisse-r .curseur-r.gene { --teinte: #c07f22; }
+.glisse-r .curseur-r.mal { --teinte: #a8322a; }
+.glisse-r .curseur-r::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5f8a35 25%, #c07f22 25% 40%, #a8322a 40%); }
+.glisse-r .curseur-r::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5f8a35 25%, #c07f22 25% 40%, #a8322a 40%); }
+.glisse-r .curseur-r::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border: 6px solid var(--teinte); border-radius: 50%; background: var(--carte); box-shadow: 0 1px 4px rgb(20 10 8 / 0.4); }
+.glisse-r .curseur-r::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 6px solid var(--teinte); border-radius: 50%; background: var(--carte); }
+
 /* Le total, toujours collé en bas de l'écran. */
 .royaume .contenu:has(.total-r) { display: flex; flex-direction: column; }
 .royaume .contenu:has(.total-r) > :not([inert]) { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; }

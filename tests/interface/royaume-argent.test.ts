@@ -3,7 +3,7 @@ import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine, familles, jusqua } from '../../src/jeu/banc/domaine';
 import { avecSim, donner, engager } from '../../src/jeu/banc/ferme';
-import { auDebutDe, unVillage } from '../../src/jeu/banc/village';
+import { auDebutDe, auRang, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { raisonCourte } from '../../src/jeu/interface/royaume/commerce';
 import { avecMarchand, creerExemple } from '../../src/jeu/interface/royaume/exemple';
@@ -186,5 +186,57 @@ describe('la page « Commerce », au village', () => {
     const q = ouvrir(seul, 'Commerce');
     q.toucher('commerce/village', 'volet/commander', 'commander/chercher');
     expect(q.contenu().tous().find((e) => e.className === 'nom-page-r')!.textContent).toBe('Voisins');
+  });
+});
+
+describe('la page « Impôts »', () => {
+  const paysan = (e: EtatJeu): EtatJeu => auRang(e, 2, 6);
+  const glisser = (p: ReturnType<typeof ouvrir>, n: number): void => { const c = p.cle('impot/loyer') as unknown as { value: string }; c.value = String(n); p.cle('impot/loyer')!.lancer('input'); };
+  const gris = (p: ReturnType<typeof ouvrir>, c: string): boolean => p.cle(c)!.disabled;
+  const cases = (p: ReturnType<typeof ouvrir>): (string | null)[] => p.contenu().tous().filter((e) => e.className.includes('effet-r')).map(vu);
+  it('le curseur et le compteur se suivent ; les trois cases sont celles du jeu ; rien ne change avant « Appliquer »', () => {
+    const e = paysan(village);
+    const p = ouvrir(e, 'Impôts');
+    expect(p.texte()).toContain('Loyer et cens10 %, supportable');
+    expect(gris(p, 'impots/appliquer')).toBe(true);
+    glisser(p, 60);
+    const x = S.essayerImpots(e, { ...S.lireImpots(e)!.taux, loyer: 60 });
+    expect(p.texte()).toContain('60 %, insoutenable');
+    expect((p.cle('impot/loyer/compte/champ') as unknown as { value: string }).value).toBe('60');
+    expect(x.partiraient).toBeGreaterThan(1);
+    expect(cases(p)[1]).toBe(`${x.partiraient} partiraientLes familles`);
+    expect(p.texte()).toContain(x.alerte!.replace(/[\u00a0\u202f]/g, ' '));
+    expect(p.etat()).toBe(e);
+    p.toucher('impot/loyer/compte/moins');
+    expect(p.texte()).toContain('59 %, insoutenable');
+    glisser(p, 0);
+    expect(p.texte()).toContain('Loyer et censaucun');
+    glisser(p, 18);
+    p.toucher('impots/appliquer');
+    expect(S.lireImpots(p.etat())!.taux.loyer).toBe(18);
+    expect(gris(p, 'impots/appliquer')).toBe(true);
+    expect(p.texte()).toContain('18 %, supportable');
+  });
+  it('« Faire grâce » : une à la fois, et le bouton compte les jours', () => {
+    const p = ouvrir(paysan(village), 'Impôts');
+    const avant = S.lireImpots(p.etat())!.estime;
+    p.toucher('impots/grace');
+    expect(S.lireImpots(p.etat())!.estime).toBeCloseTo(Math.min(100, avant + 15));
+    expect(p.cle('impots/grace')!.textContent).toBe('Grâce : encore 12 jours');
+    expect(gris(p, 'impots/grace')).toBe(true);
+    expect(p.texte()).toContain('personne ne te doit rien');
+  });
+  it('plusieurs impôts : un cadre et un montant chacun', () => {
+    const p = ouvrir(auRang(village, 5, 21), 'Impôts');
+    expect(p.contenu().tous().filter((e) => e.className === 'cadre-r impot-r').length).toBe(S.lireImpots(p.etat())!.impots.length);
+    expect(p.texte()).toMatch(/Sur le revenu de chaque foyer : \d+ par an/);
+  });
+  it('pas encore paysan libre, ou aucune famille : une phrase seule', () => {
+    const seul = paysan(avecSim(village, { familles: { ...village.simulation!.familles!, familles: [] } }));
+    for (const [e, dit] of [[auRang(village, 1, 3), 'au niveau 6'], [seul, 'Aucune famille ne vit encore chez toi']] as const) {
+      const p = ouvrir(e, 'Impôts');
+      expect(p.texte()).toContain(dit);
+      expect([p.cle('impots/appliquer'), p.cle('impots/grace'), p.cle('impot/loyer')]).toEqual([undefined, undefined, undefined]);
+    }
   });
 });
