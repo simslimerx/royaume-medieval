@@ -91,9 +91,9 @@
     {
       "menu": "Royaume, Biens, Bêtes",
       "lignes": [
-        "La version D, par enclos, avec la section « À faire » de la version B tout en haut.",
-        "« À faire » : une ligne par souci, avec le nom de l’enclos et le bouton Soigner, Nourrir ou Bâtir.",
-        "Dessous, chaque enclos a sa propre section, avec seulement ses bêtes : « Enclos 1 : 9 bêtes », « Enclos 2 : 3 bêtes », « Basse-cour », « Au piquet ».",
+        "La version D, par enclos, avec une section « Urgent » tout en haut.",
+        "« Urgent » : seulement ce qui ne peut pas attendre, les bêtes malades ou qui ont faim, avec le nom de l’enclos.",
+        "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Nourrir dans le titre, pour tout l’enclos, puis Bâtir s’il manque un abri, Soigner ou Voir.",
         "Les mêmes bêtes dans deux enclos restent séparées."
       ]
     }

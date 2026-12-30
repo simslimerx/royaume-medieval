@@ -581,15 +581,22 @@ window.VARIANTES['Royaume · Bêtes'] = {
     });
     page.append(g); c.replaceChildren(page);
   },
-  /** Choisie : « À faire » tout en haut, avec le nom du lieu ; puis chaque enclos à part, avec ses bêtes à lui. */
+  /** Choisie : « Urgent » tout en haut, seulement ce qui ne peut pas attendre ; puis chaque enclos à part, avec ses gestes à lui. */
   D(jeu, o) {
     const A = lireBetes(jeu, o); if (!A) return;
     const { c, betes, soucis } = A, page = faire('<div class="essentiel-m outils-m betes-m"></div>');
     const lieux = [...new Set(betes.map((b) => b.enclos))].map((e) => { const l = betes.filter((b) => b.enclos === e); return { e, l, sorte: !e ? 'Au piquet' : l.every((b) => VOLAILLE.test(b.sorte)) ? 'Basse-cour' : 'Enclos' }; });
     // Un numéro seulement quand il y en a plusieurs de la même sorte.
     for (const x of lieux) { const pareils = lieux.filter((y) => y.sorte === x.sorte); x.nom = pareils.length > 1 ? `${x.sorte} ${pareils.indexOf(x) + 1}` : x.sorte; }
-    if (soucis.length) page.append(sectionM(`À faire (${soucis.length})`, soucis.map((s) => { const l = ligneSouci(s), ou = lieux.find((x) => x.e === s.enclos).nom; l.querySelector('.doux').textContent = `${ou} : ${s.suite.charAt(0).toLowerCase()}${s.suite.slice(1)}`; return l; }), true));
-    for (const { e, l, nom } of lieux) page.append(sectionM(e ? `${nom} : ${l.reduce((a, b) => a + b.n, 0)} bêtes` : nom, l.map((x) => ligneBete(x))));
+    const urgent = soucis.filter((s) => s.bouton !== 'Bâtir');
+    if (urgent.length) page.append(sectionM(`Urgent (${urgent.length})`, urgent.map((s) => { const l = ligneSouci(s); l.querySelector('.doux').textContent = lieux.find((x) => x.e === s.enclos).nom; return l; }), true));
+    for (const { e, l, nom } of lieux) {
+      const batir = soucis.filter((x) => x.enclos === e && x.bouton === 'Bâtir');
+      const s = sectionM(e ? `${nom} : ${l.reduce((a, b) => a + b.n, 0)} bêtes` : nom, [...batir.map(ligneSouci), ...l.map((x) => { const q = soucis.find((y) => y.ids[0] === x.id && y.bouton === 'Soigner'); return ligneBete(x, q && boutonB(q)); })]);
+      // Nourrir vaut pour tout le lieu : le bouton est dans le titre.
+      const t = faire('<div class="titre-lieu"></div>'), b = faire('<button type="button" class="regler-m discret">Nourrir</button>'); b.dataset.rester = `${nom} : il y va.`; b.setAttribute('aria-label', `Nourrir : ${nom}`);
+      s.firstChild.before(t); t.append(s.querySelector('h2'), b); page.append(s);
+    }
     c.replaceChildren(page);
   },
   /** La liste d'aujourd'hui, serrée, ce qui va mal en premier. */

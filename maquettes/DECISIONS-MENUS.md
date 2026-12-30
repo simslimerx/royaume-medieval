@@ -83,17 +83,16 @@ Les commandes en cours chez le forgeron (« … % fait »), que la maquette n'a 
 
 ### Royaume, Biens, page « Bêtes » (30 décembre)
 
-Version « par enclos », avec la section « À faire » en plus, tout en haut. Compacte comme « Aujourd'hui ».
+Version « par enclos », avec une section « Urgent » en plus, tout en haut. Compacte comme « Aujourd'hui ».
 
-1. **« À faire (6) »**, cadre rouge, le nombre de lignes entre parenthèses ; absente s'il n'y a rien. Une ligne par souci : le dessin de la bête, le souci en gras, puis **le nom du lieu** et ce qu'il faut, et un bouton rouge.
-   - « 2 vaches malades » / « Enclos 1 : elles ne donnent plus rien » / **Soigner**.
-   - « 2 cochons ont faim » / « Enclos 1 : donne-leur à manger » / **Nourrir**. De même pour l'âne et le cheval (« Bayard a faim » / « Au piquet : donne-lui à manger »), quand leur jauge passe sous un tiers : aujourd'hui la page ne le dit pas.
-   - « 9 bêtes sans étable » / « Enclos 1 : il en faut une avant l’hiver » / **Bâtir** : ouvre Construire, Bâtir. Une ligne par enclos, et non plus une par sorte de bête.
-   - « 10 volailles dorment dehors » / « Basse-cour : il faut un poulailler » / **Bâtir** : ouvre Construire, Jardin, Champs.
-   - Clôture ouverte et plus de portail suivent la même règle (pas montrés dans la maquette).
-   - Soigner et Nourrir sont nouveaux sur cette page : ils lancent le même ordre que « S’en occuper » dans le petit menu de l'enclos.
+1. **« Urgent (3) »**, cadre rouge, le nombre de lignes entre parenthèses ; absente s'il n'y a rien. Seulement ce qui ne peut pas attendre : les bêtes malades, et celles qui ont faim (jauge sous un tiers). Une ligne chacune : le dessin de la bête, le souci en gras, le nom du lieu dessous, un bouton rouge.
+   - « 2 vaches malades » / « Enclos 1 » / **Soigner**.
+   - « 2 cochons ont faim » / « Enclos 1 » / **Nourrir**. De même pour l'âne et le cheval (« Bayard a faim » / « Au piquet ») : aujourd'hui la page ne le dit pas.
+   - Une étable ou un poulailler qui manque n'y est pas : c'est dans la section de l'enclos.
 2. **Puis une section par enclos, vraiment séparée** : ses bêtes à lui, jamais additionnées avec celles d'un autre, même quand c'est la même sorte. Titre : « Enclos 1 : 9 bêtes », « Enclos 2 : 3 bêtes », « Basse-cour : 10 bêtes » (rien que des volailles). Le numéro ne paraît que s'il y a plusieurs enclos, ou plusieurs basses-cours. Enfin « Au piquet » pour l'âne et le cheval (et la charrette, que la maquette n'a pas pu montrer).
-   - Une ligne par sorte : son dessin, « 2 vaches », l'état dessous (« En forme », ou en rouge « Malades », « Ont faim »), la jauge, et **Voir**, comme aujourd'hui. Les boutons de « À faire » n'y sont pas répétés.
+   - **Nourrir**, à droite du titre : pour tout le lieu, toujours là. C'est l'ordre « S’en occuper » du petit menu de l'enclos ; grisé, « Fait », quand c'est déjà fait pour la journée.
+   - D'abord ce qui manque à tout l'enclos, dit une seule fois : « 9 bêtes sans étable » / « Il en faut une avant l’hiver » / **Bâtir** (ouvre Construire, Bâtir) ; « 10 volailles dorment dehors » / « Il faut un poulailler » / **Bâtir** (ouvre Construire, Jardin, Champs). Clôture ouverte et plus de portail suivent la même règle (pas montrés dans la maquette).
+   - Puis une ligne par sorte : son dessin, « 2 vaches », l'état dessous (« En forme », ou en rouge « Malades », « Ont faim »), la jauge, et **Soigner** si elles sont malades, sinon **Voir**, comme aujourd'hui.
    - Les œufs, le lait et la laine à ramasser, écrits aujourd'hui dans la phrase, restent sous « En forme » quand il y en a.
 3. **Un dessin par sorte** (nouveau ; aujourd'hui un sabot pour tous sauf les volailles) : vache, mouton, cochon, chèvre, poule, oie, cheval, âne. Les tracés sont dans `maquettes/atelier/variantes.js`, `TETES`.
 
