@@ -1,8 +1,9 @@
+import { climatDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
 import { type LigneBasseCour, basseCour, ligneSoins, lignesMangeoire } from '../elevage';
 import { icone } from '../icones';
-import { ELEVAGE, type EspeceElevage, ID_JOUEUR, type VueAttelage, type VueElevage, type VueEnclos, type VueTroupe, VOLAILLES, attelage, demandesBete, detenteur, direContenance, lireElevage, placerPiquet } from '../lectures';
+import { ELEVAGE, type EspeceElevage, ID_JOUEUR, type VueAttelage, type VueElevage, type VueEnclos, type VueTroupe, VOLAILLES, attelage, demandesBete, detenteur, direContenance, enclosA, garderBetes, lireElevage, nommerBetes, placerPiquet } from '../lectures';
 import type { LigneFiche } from '../fiches';
 import { quantiteEnClair } from '../../../economie';
 import type { IdRessource } from '../../../donnees/ressources';
@@ -27,7 +28,7 @@ function souciDe(t: VueTroupe): Souci | null {
 }
 const souciMenee = (b: BeteMenee): Souci | null => (b.malade !== undefined ? { mot: 'malade', titre: `${b.nom} est malade`, bouton: 'Soigner' } : 1 - b.faim < FAIM ? { mot: 'faim', titre: `${b.nom} a faim`, bouton: 'Nourrir' } : null);
 /** Ce que fait le bouton ; sans commande, il est gris : on y va déjà, ou `raison` dit ce qui manque. */
-interface Remede { faire?: Commande; raison?: string; enRoute?: true }
+interface Remede { faire?: Commande; raison?: string; enRoute?: true; etable?: string; /** Pas de mangeoire : on en pose une. */ poser?: true }
 
 /** La page « Bêtes » : ce qui ne peut pas attendre, puis une section par enclos, celles au piquet, et les prés à foin. */
 export function creerBetes(o: Outils): Rubrique {
@@ -39,11 +40,20 @@ export function creerBetes(o: Outils): Rubrique {
 
   // ── Nourrir, soigner
   const dUneFiche = (l: LigneFiche | undefined): Remede | null => (!l || l.sorte === 'refusee' ? null : l.sorte === 'demandee' ? { enRoute: true } : l.ordre ? { faire: l.ordre } : null);
+  /** Posée, pas encore bâtie : on n'en propose pas une autre. */
+  const enChantier = (e: VueEnclos): boolean => etat!.exterieurs.some((x) => x.type === 'mangeoire' && enclosA(etat!, x) === e.id);
   function remedeEnclos(e: VueEnclos, t: VueTroupe): Remede {
     const manger = dUneFiche(lignesMangeoire(etat!, e)[0]);
     const quoi = ELEVAGE[t.espece].herbe ? 'du foin' : 'du grain';
-    const faim: Remede = manger ?? { raison: e.mangeoires.length ? `Il faut ${quoi}` : `Mets ${quoi} contre l’enclos` };
+    const faim: Remede = manger ?? (e.mangeoires.length ? { raison: `Il faut ${quoi}` } : enChantier(e) ? { raison: 'La mangeoire se bâtit' } : o.poser ? { raison: 'Il faut une mangeoire', poser: true } : { raison: `Mets ${quoi} contre l’enclos` });
     if (t.malade === undefined) return faim;
+    return { ...soigner(e, t, manger, faim), ...sansEtable(e, t) };
+  }
+  /** L'hiver, une bête qui a froid ne guérit pas, même soignée. */
+  function sansEtable(e: VueEnclos, t: VueTroupe): { etable?: string } {
+    return climatDe(etat!).saison === 'hiver' && !volaille(t.espece) && e.betailDehors ? { etable: `Il ${tetes(t) > 1 ? 'leur' : 'lui'} faut aussi une étable` } : {};
+  }
+  function soigner(e: VueEnclos, t: VueTroupe, manger: Remede | null, faim: Remede): Remede {
     // Les soins ne remplissent pas le ventre : une bête malade qui a faim mange d'abord.
     if (t.ventre < 0.4 && manger) return manger;
     return dUneFiche(ligneSoins(etat!, e)[0]) ?? (t.ventre < 0.4 ? faim : { raison: etat!.horloge.heure < 6 ? 'Dès 6 h' : 'Déjà fait pour aujourd’hui' });
@@ -59,8 +69,8 @@ export function creerBetes(o: Outils): Rubrique {
     const { ou } = d;
     return { faire: (x) => placerPiquet(x, b.id, ou) };
   }
-  const boutonDe = (q: Souci, r: Remede, cle: string): HTMLElement | null => (o.peutAgir ? std.bouton({ texte: r.enRoute ? 'Il y va' : q.bouton, cle: `${cle}/${q.mot}`, dit: `${q.bouton} : ${q.titre}${r.enRoute ? ', il y va' : r.raison ? `. ${r.raison}` : ''}`, inactif: !r.faire, faire: () => void o.agir(r.faire!, 'Il y va.') }) : null);
-  const note = (r: Remede) => (r.raison ? { note: r.raison } : {});
+  const boutonDe = (q: Souci, r: Remede, cle: string): HTMLElement | null => (!o.peutAgir ? null : r.poser ? std.bouton({ texte: 'Poser', cle: `${cle}/${q.mot}`, dit: `Poser une mangeoire : ${q.titre}`, faire: () => o.poser!('mangeoire') }) : std.bouton({ texte: r.enRoute ? 'Il y va' : q.bouton, cle: `${cle}/${q.mot}`, dit: `${q.bouton} : ${q.titre}${r.enRoute ? ', il y va' : r.raison ? `. ${r.raison}` : ''}`, inactif: !r.faire, faire: () => void o.agir(r.faire!, 'Il y va.') }));
+  const note = (r: Remede | null) => { const l = [r?.raison, r?.etable].filter(Boolean); return l.length ? { note: l.join('. ') } : {}; };
 
   // ── Les lieux
   interface Lieu { e: VueEnclos; nom: string }
@@ -97,9 +107,20 @@ export function creerBetes(o: Outils): Rubrique {
       ...(e.acces ? [] : [std.ligne({ dessin: icone('portail'), titre: 'Plus de portail', sous: { court: 'Personne ne peut entrer', entier: 'Personne ne peut entrer soigner les bêtes : pose un portail dans la clôture.' }, mal: true, boutons: [batir('portail', 'Poser un portail', 'clotures', 'Touche la clôture de l’enclos, puis Portail.')] })]),
       ...(betail ? [std.ligne({ dessin: icone('sabot'), titre: betail > 1 ? `${betail} bêtes auront froid l’hiver` : '1 bête aura froid l’hiver', sous: e.etable.surface ? `Agrandis ${betail > 1 ? 'leur' : 'son'} étable` : `Bâtis-${betail > 1 ? 'leur' : 'lui'} une étable`, mal: true, boutons: [batir('etable', 'Bâtir une étable', 'batir', 'Une étable : une pièce couverte contre l’enclos, avec un râtelier à foin.')] })] : []),
       ...(dehors ? [std.ligne({ dessin: icone('poule'), titre: dehors > 1 ? `${dehors} volailles dorment dehors` : '1 volaille dort dehors', sous: { court: `Il faut un poulailler${e.lits ? ' de plus' : ''}`, entier: `Il faut un poulailler${e.lits ? ' de plus' : ''}.${e.renard === undefined ? '' : ' Des traces de renard autour de l’enclos.'}` }, mal: true, boutons: [batir('poulailler', 'Bâtir un poulailler', 'champs', 'Le poulailler est dans Champs, Basse-cour.')] })] : []),
-      // Assez pour l'hiver : rien à dire, la voix le dit avec la première qui en mange.
-      ...e.hiver.filter((x) => x.la < x.voulu - 0.5).map((x) => { const nomme = x.ressource === 'fourrage' ? 'Foin pour l’hiver' : 'Grain pour l’hiver'; return std.ligne({ dessin: icone(x.ressource === 'fourrage' ? 'foin' : 'ble'), titre: nomme, sous: 'À garder tout près de l’enclos', boutons: [std.quantite(nomme, hiver(x))] }); }),
+      // Du début de l'été à la fin de l'hiver, s'il en manque ; au printemps, on a le temps.
+      ...e.hiver.filter((x) => climatDe(etat!).saison !== 'printemps' && x.la < x.voulu - 0.5).map((x) => { const nomme = x.ressource === 'fourrage' ? 'Foin pour l’hiver' : 'Grain pour l’hiver'; return std.ligne({ dessin: icone(x.ressource === 'fourrage' ? 'foin' : 'ble'), titre: nomme, sous: 'À garder tout près de l’enclos', boutons: [std.quantite(nomme, hiver(x))] }); }),
     ];
+  }
+  /** « 3 moutons partent demain » : celles en trop, annoncées la veille. « Garder » est celui du petit menu de l'enclos. */
+  function depart(e: VueEnclos): HTMLElement[] {
+    const d = etat!.simulation!.elevage!.enclos.find((x) => x.id === e.id)?.depart;
+    if (!d || !e.depart) return [];
+    const l = e.troupes.flatMap((t) => (d.betes[t.espece] ? [nommerBetes(t.espece, d.betes[t.espece]!)] : []));
+    const n = Object.values(d.betes).reduce((k, x) => k + x, 0);
+    const qui = l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0] ?? '';
+    const titre = `${qui} ${n > 1 ? 'partent' : 'part'} ${/^Demain/.test(e.depart) ? 'demain' : 'aujourd’hui'}`;
+    const ou = / en trop part(?:ent)? (.*)\.$/.exec(e.depart)?.[1];
+    return [std.ligne({ dessin: l.length === 1 ? tete(e.troupes.find((t) => d.betes[t.espece])!.espece) : icone('sabot'), titre, sous: { court: ou ? majuscule(ou) : e.depart, entier: e.depart }, boutons: [o.peutAgir ? std.bouton({ texte: 'Garder', cle: `garder/${e.id}`, dit: `Garder : ${titre}`, clair: true, faire: () => void o.agir((x) => garderBetes(x, e.id), 'On les garde.') }) : null] })];
   }
   /** « En forme, 12 œufs à ramasser ». Les nids et le lait sont à toutes : ils se disent une fois. */
   function etatDe(e: VueEnclos, t: VueTroupe): { court: string; mal: boolean } {
@@ -114,14 +135,14 @@ export function creerBetes(o: Outils): Rubrique {
   function enclos({ e, nom }: Lieu): HTMLElement[] {
     const ou = { x: Math.round(e.x), y: Math.round(e.y) };
     if (!e.troupes.length) return [...manques(e, nom), std.ligne({ dessin: icone('enclos'), titre: 'Vide', sous: `De quoi loger ${direContenance(e.surface)}`, boutons: [std.voir(`bete/${e.id}`, nom, ou)] })];
-    return [...manques(e, nom), ...e.troupes.map((t) => {
+    return [...depart(e), ...manques(e, nom), ...e.troupes.map((t) => {
       const id = `${e.id}/${t.espece}`;
       const l = lignes.get(id);
       const { court, mal } = etatDe(e, t);
       const q = souciDe(t);
       const r = q?.mot === 'malade' ? remedeEnclos(e, t) : null;
       const part = l?.part ?? Math.min(t.ventre, t.forme);
-      return std.ligne({ dessin: tete(t.espece), titre: majuscule(t.dit), sous: { court, entier: l?.phrase ?? t.phrase }, mal, jauge: [part, tonDe(part, FAIM, BIENTOT)], boutons: [(q && r && boutonDe(q, r, `bete/${id}`)) ?? std.voir(`bete/${id}`, `${t.dit}, ${nom}`, ou)] });
+      return std.ligne({ dessin: tete(t.espece), titre: majuscule(t.dit), sous: { court, entier: l?.phrase ?? t.phrase }, mal, ...(r?.etable && { note: r.etable }), jauge: [part, tonDe(part, FAIM, BIENTOT)], boutons: [(q && r && boutonDe(q, r, `bete/${id}`)) ?? std.voir(`bete/${id}`, `${t.dit}, ${nom}`, ou)] });
     })];
   }
 
@@ -152,7 +173,7 @@ export function creerBetes(o: Outils): Rubrique {
     menees = attelage(e);
     lignes = new Map(basseCour(e).map((l) => [l.id, l]));
     // Les bêtes et les charrettes bougent : seul ce qui s'écrit fait redessiner.
-    return [elevage && [elevage.enclos.map((x) => [x.id, x.troupes.map((t) => etatDe(x, t)), x.troupes.map(souciDe), x.ferme, x.acces, x.dehors, x.betailDehors, x.lits, x.etable.surface, x.renard === undefined, x.hiver.map(hiver), x.troupes.map((t) => souciDe(t) && { ...remedeEnclos(x, t), faire: undefined })]), [...lignes.values()].map((l) => [l.nom, l.phrase, l.part])],
+    return [climatDe(e).saison, elevage && [elevage.enclos.map((x) => [x.id, x.troupes.map((t) => etatDe(x, t)), x.troupes.map(souciDe), x.ferme, x.acces, x.dehors, x.betailDehors, x.lits, x.etable.surface, x.renard === undefined, x.hiver.map(hiver), x.depart, x.troupes.map((t) => souciDe(t) && { ...remedeEnclos(x, t), faire: undefined })]), [...lignes.values()].map((l) => [l.nom, l.phrase, l.part])],
       menees && [menees.betes.map((b) => [b.id, b.phrase, b.refus, Math.round(b.faim * 20), souciMenee(b), souciMenee(b) && { ...remedeMenee(b), faire: undefined }, detenteur(e.simulation!, b.id)?.nom]), [...menees.charrettes, ...menees.brouettes].map((c) => [c.id, c.part, c.charge, detenteur(e.simulation!, c.id)?.nom])],
       e.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.map((x) => x.cle)];
   }
