@@ -379,7 +379,7 @@ Version « lignes ». La feuille du bas (à droite en paysage et sur ordinateur)
 Là où l'on dessine sans pays (`surLaCarte` faux). Les mêmes lignes que le Menu, sans date, sans pluie et neige, sans triche.
 
 1. **« Le temps »** : « Heure du jour », l'heure en gras et la barre à glisser ; « Vitesse » / « En pause pendant que tu construis », avec Pause, ×1, ×2, ×3, ×5, ×10. La petite phrase ne paraît que pendant la construction.
-2. **« Ta partie »** : « Catalogue » / « Tout ce que tu peux poser » / **Ouvrir** ; « Nouveau terrain » / « Vide celui-ci, tes plans restent » / **Vider** (la question du jeu, « Nouveau terrain ? », reste) ; « Mes pays » / « Ton terrain t’attendra » / **Ouvrir** ; « Sauvegarder » / **Copier** ; « Aide » / **Ouvrir**.
+2. **« Ta partie »** : « Catalogue » / « Tout ce que tu peux poser » / **Ouvrir** ; « Nouveau terrain » / « Vide celui-ci, tes plans restent » / **Vider** (la question du jeu, « Nouveau terrain ? », reste) ; « Mes pays » / « Ton terrain t’attendra » / **Ouvrir** ; « Sauvegarder » / **Copier** (copier seulement) ; « Aide » / **Ouvrir**.
 3. **« À l’écran »** : « Apparence », puis « Les toits » / **Ouvrir** ou **Fermer**.
 
 ### Le Menu, fenêtre « Sauvegarder » (30 décembre)
@@ -598,7 +598,7 @@ Le créateur a répondu lui-même à toutes ces questions, avec une image des de
 - **H4** : « A pris froid » en rouge sur sa ligne ; le conseil du jeu dans sa fiche.
 
 **Métiers, Voisins, Ma famille**
-- **H5** : écrire une phrase courte pour chacun des 32 métiers qui n'en ont pas.
+- **H5** : écrire une phrase courte pour chacun des 32 métiers qui n'en ont pas, sauf Pêcheur et Vigneron (W2).
 - **H7** : **Refuser** à côté de **Donner**.
 - **H10** : la fin de vie annoncée est aussi dans « À faire », avec **Voir**.
 
@@ -624,6 +624,21 @@ Répondu par le créateur, images à l'appui. Les sections de ces pages sont à 
 - **P4, lettre sans cadeau** : la phrase après le salut.
 - **P5, « Mon arrivée »** : ouverte, en entier.
 - **A4, la suite** : une ligne par sorte, aussi pour les champs, les enclos, les familles et les outils. D'accord aussi pour montrer le premier champ sur la carte.
+
+### 30 décembre, dixième série (le temps, l'Aide, l'Atelier, Métiers)
+
+Répondu par le créateur, les deux choix côte à côte dans la maquette.
+
+- **T1, pas assez de paille** : **Couvrir** couvre les champs qui ont le plus à perdre, puis la ligne dit « Plus assez de paille pour 2 champs ».
+- **T2, rentrer le foin** : pas dans la fiche du temps ; seulement dans l'alerte sur la carte.
+- **T3, tempête et temps sec** : titre court, coupé aux deux-points (« Une tempête approche » / « Elle sera là demain après-midi »).
+- **U1, gestes absents** : les ajouter à l'Aide, avec leurs dessins : écarter une alerte, améliorer une aire de dépôt, avoir plusieurs champs.
+- **U2, F1 sur ordinateur** : ouvre l'Aide avec « Clavier et souris » déjà déplié, en premier.
+- **U3, un sujet « Commencer »** : non.
+- **V1, Copier dans l'Atelier** : seulement copier, la même fenêtre courte que dans un pays. On reprend une partie copiée depuis l'accueil, où ce choix doit rester.
+- **V2, le titre « Menu »** dans l'Atelier : pas de titre, comme dans un pays. La croix ne doit cacher aucun bouton quand la feuille glisse : garder 48 pixels libres à droite en haut, ou faire glisser la croix avec le reste.
+- **W1, « On dit du bien de toi dans le pays. »** : d'accord, le créateur l'avait vue et choisie avec K7.
+- **W2, Pêcheur et Vigneron** : pas de phrase ; leur détail montre seulement les noms et le salaire. H5 vaut pour les autres métiers.
 
 ## Demandé d'avance
 

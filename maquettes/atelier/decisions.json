@@ -230,14 +230,16 @@
    "lignes": [
     "Une recherche en haut, puis dix sujets à déplier ; dedans, une rangée par geste.",
     "Sur ordinateur, un sujet de plus : « Clavier et souris ».",
-    "De nouvelles images pour les gestes, dans le style du jeu : le genre « La vraie carte »."
+    "De nouvelles images pour les gestes, dans le style du jeu : le genre « La vraie carte ».",
+    "Trois gestes de plus : écarter une alerte, améliorer une aire de dépôt, plusieurs champs. F1 ouvre « Clavier et souris »."
    ]
   },
   {
    "menu": "Le temps qu’il fait",
    "lignes": [
     "En lignes serrées, sans cadre : la saison, le jour et l’année, combien de jours il reste, aujourd’hui, demain.",
-    "Puis une ligne par chose à savoir ; s’il va geler, en rouge avec Couvrir."
+    "Puis une ligne par chose à savoir ; s’il va geler, en rouge avec Couvrir.",
+    "Pas assez de paille : Couvrir protège les champs qui ont le plus à perdre. Le foin reste dans l’alerte de la carte."
    ]
   },
   {
@@ -265,7 +267,8 @@
   {
    "menu": "Le Menu de l’Atelier",
    "lignes": [
-    "Les mêmes lignes que le Menu, avec l’heure et la vitesse en haut."
+    "Les mêmes lignes que le Menu, avec l’heure et la vitesse en haut.",
+    "Pas de titre. Copier sert seulement à copier ; on reprend une partie depuis l’accueil."
    ]
   },
   {
@@ -409,47 +412,11 @@
   "Haut de l’écran": {
    "A": "Avant",
    "B": "Choisi"
-  },
-  "Question · T1": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · T2": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · T3": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · U1": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · U2": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · U3": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · V1": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · V2": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
-  },
-  "Question · W2": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
   }
  },
  "ouverture": {
-  "ou": "q-T1",
-  "menu": "Question · T1",
+  "ou": "haut",
+  "menu": "Haut de l’écran",
   "droite": "B"
  },
  "choisi": {
@@ -485,60 +452,5 @@
  },
  "prefere": {},
  "attente": [],
- "questions": [
-  {
-   "id": "T1",
-   "page": "heure_gel",
-   "nom": "Pas assez de paille",
-   "texte": "Il va geler, mais la paille ne suffit pas pour tous les champs. À gauche, il couvre ceux qui ont le plus à perdre. À droite, rien."
-  },
-  {
-   "id": "T2",
-   "page": "heure",
-   "nom": "Rentrer le foin",
-   "texte": "La pluie arrive et ton foin est coupé. À gauche, la fiche du temps propose de le rentrer. À droite, seulement l’alerte sur la carte."
-  },
-  {
-   "id": "T3",
-   "page": "heure",
-   "nom": "Tempête",
-   "texte": "Une tempête arrive. À gauche, un titre court. À droite, la phrase entière du jeu."
-  },
-  {
-   "id": "U1",
-   "page": "aide_m",
-   "nom": "Trois gestes de plus",
-   "texte": "Trois gestes manquent dans l’Aide. À gauche, on les ajoute, avec leurs dessins. À droite, on laisse."
-  },
-  {
-   "id": "U2",
-   "page": "aide_m",
-   "nom": "La touche F1",
-   "texte": "Sur ordinateur, la touche F1 ouvre l’Aide. À gauche, « Clavier et souris » est déjà ouvert. À droite, il est fermé, tout en bas."
-  },
-  {
-   "id": "U3",
-   "page": "aide_m",
-   "nom": "Un sujet « Commencer »",
-   "texte": "Pour un débutant. À gauche, rien de plus : le jeu le guide déjà. À droite, un sujet « Commencer »."
-  },
-  {
-   "id": "V1",
-   "page": "copie_m",
-   "nom": "Reprendre une copie",
-   "texte": "Atelier, bouton Copier. À gauche, tu peux aussi reprendre une partie copiée. À droite, seulement copier."
-  },
-  {
-   "id": "V2",
-   "page": "menu_atelier",
-   "nom": "Le titre du Menu",
-   "texte": "Menu de l’Atelier. À gauche, le titre « Menu » reste en haut, et la croix ne cache rien. À droite, pas de titre."
-  },
-  {
-   "id": "W2",
-   "page": "ffe929ed20",
-   "nom": "Pêcheur et vigneron",
-   "texte": "Pêcheur et vigneron n’ont pas encore d’ouvrage à eux. À gauche, la page le dit. À droite, rien."
-  }
- ]
+ "questions": []
 }
