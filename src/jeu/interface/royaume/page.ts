@@ -175,6 +175,11 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     o.montrer(ou);
   };
   const std = creerStandard({ peindre: () => peindre(), voir(cle, ou) { lieux.set(cle, { x: ou.x, y: ou.y }); return () => allerVoir(cle); } });
+  // Toucher ailleurs que sur la question ou son bouton l'annule. Après le geste du bouton touché, qui a pu en ouvrir une autre.
+  element.addEventListener('click', (e) => {
+    const cible = e.target as Element | null;
+    if (!cible?.closest?.('.question-std')) std.oublierQuestion(cible?.closest?.<HTMLElement>('[data-cle]')?.dataset.cle);
+  });
   const voir = (cle: string, quoi: string): HTMLElement => {
     const b = bouton('voir', () => allerVoir(cle), 'Voir');
     b.dataset.cle = cle;
@@ -379,7 +384,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       lieux.clear();
     },
     reculer() {
-      if (bulle.fermer(true)) return true;
+      if (bulle.fermer(true) || std.oublierQuestion()) return true;
       if (rubriques[onglet]?.reculer()) return true;
       if (onglet === 'Aujourd’hui') return false;
       aller('Aujourd’hui');

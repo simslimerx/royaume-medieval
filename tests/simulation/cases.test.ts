@@ -374,7 +374,7 @@ describe('les cases, par ressource', () => {
     expect(combien(e, id)).toEqual({ bois: 2 });
     for (let k = 0; k < 2; k++) {
       r = ok(retirerCase(e, [id], 'bois'));
-      expect(r.avis).toBe('Elle sera libre quand elle sera vide.');
+      expect(r.avis).toBe('Une case sera libre quand elle sera vide.');
       e = r.etat;
       expect(combien(e, id)).toEqual({ bois: 2 });
       expect(garde(e, id)).toEqual({ bois: 72 });
