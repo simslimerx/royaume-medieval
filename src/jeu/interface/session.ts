@@ -30,7 +30,9 @@ import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { MaFamille } from './maFamille';
-import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
+import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, devisAchat, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
+import { direCout, fautDemander } from './demander';
+import type { QuestionCarte } from './questionCarte';
 import { Brosse, type ModeSol } from './outils/brosse';
 import { deplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
@@ -358,14 +360,40 @@ export class Session implements EcouteurGestes {
     this.version++;
     this.aDire.push(direDecouverte(neufs.map((l) => l.type)));
   }
+  /** Un achat de terrain qui attend « Oui » : il ne vaut que pour la zone peinte quand on l'a demandé. */
+  private achat: { zone: unknown; pieces: number; faire(): void } | null = null;
+  /** À partir de cent pièces, la question d'abord ; la redemander la retire. Rend vrai si elle est posée ou retirée. */
+  private demanderAchat(cases: Parameters<typeof devisAchat>[1], faire: () => void): boolean {
+    const { etat } = this.partie;
+    if (!besoinsActifs(etat)) return false;
+    const { pieces, assez } = devisAchat(etat, cases);
+    if (!assez || !fautDemander({ cout: pieces })) return false;
+    const posee = !!this.lireAchat();
+    this.achat = posee ? null : { zone: this.pinceau.apercu, pieces, faire };
+    this.version++;
+    return true;
+  }
+  /** La question en cours, tant que l'on n'a rien repeint ni changé d'outil. */
+  lireAchat(): QuestionCarte | null {
+    const { achat } = this;
+    return achat && this.outil === 'terrain' && achat.zone === this.pinceau.apercu ? { titre: 'Acheter ce terrain ?', texte: direCout(achat.pieces) } : null;
+  }
+  repondreAchat(oui: boolean): void {
+    const achat = this.lireAchat() && this.achat;
+    this.achat = null;
+    this.version++;
+    if (oui && achat) achat.faire();
+  }
+
   /** Ce qui sera dit quand la bulle sera libre. */
   private readonly aDire: string[] = [];
 
   /** Applique ce qui est peint : un seul pas d'annulation. */
-  validerPinceau(): void {
+  validerPinceau(paye = false): void {
     const { pinceau } = this;
     if (pinceau.vide) return this.avis('Peins d’abord une zone sur la carte.');
     const { etat } = this.partie;
+    if (!paye && pinceau.travail === 'agrandir' && this.demanderAchat(pinceau.zone(etat), () => this.validerPinceau(true))) return;
     // Un buisson se coupe à la main : on désigne, le personnage y va.
     const fait = CREUSER.has(pinceau.travail) && pinceau.travail !== 'champ' ? this.recolte.creuser(pinceau.travail, pinceau.zone(etat)) : pinceau.travail === 'champ' ? this.recolte.semer(pinceau.zone(etat), pinceau.culture)
       : pinceau.travail === 'debroussailler' && this.recolte.active ? this.recolte.marquerBuissons(pinceau.zone(etat)) : this.appliquer(pinceau.resultat(etat), false);
@@ -584,8 +612,9 @@ export class Session implements EcouteurGestes {
     this.version++;
   }
   /** Les cases que le pinceau ne peut creuser, car elles ne sont pas à soi : les acheter, puis le tracé se refait. */
-  acheterPourCreuser(): void {
+  acheterPourCreuser(paye = false): void {
     const cases = this.pinceau.apercu.aAcheter ?? [];
+    if (!paye && cases.length && this.demanderAchat(cases, () => this.acheterPourCreuser(true))) return;
     if (cases.length && this.appliquer(acheterTerrain(this.partie.etat, cases), false)) this.pinceau.suivre(this.partie.etat);
   }
   /** Prend la première maison : celle que porte la caravane, ou celle que le jeu conseille. */

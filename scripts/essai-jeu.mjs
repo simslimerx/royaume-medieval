@@ -4065,6 +4065,31 @@ async function batir(vue) {
     await o.attendre(300);
     await photo('marchand');
   }
+  // Un terrain à cent pièces ou plus : la question d'abord, au-dessus des boutons ; ailleurs l'efface, la zone peinte reste.
+  if (await page.locator('.royaume').isVisible()) { await taper(o, '.royaume .retour'); await o.attendre(500); }
+  const terrain = await lire(() => {
+    const { session: s } = window.jeu; const { partie } = s; const e = partie.etat;
+    partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 5000, terrainOffert: 0 } });
+    s.menuMeuble.fermer(); s.ouvrir(null); s.changerOutil('terrain'); s.pinceau.choisirTravail('agrandir'); s.pinceau.largeur = 7;
+    s.camera.recadrerTerrain(false);
+    const q = s.promeneur.ou();
+    s.pinceau.commencer(); s.pinceau.passer(partie.etat, { x: q.x, y: q.y }, { x: q.x, y: q.y + 60 }); s.pinceau.finirTrait(true); s.pinceau.suivre(partie.etat); s.version++;
+    return { pieces: partie.etat.simulation.pieces, possible: s.pinceau.apercu.possible, resume: s.pinceau.apercu.resume };
+  });
+  verifier(terrain.possible, `de quoi acheter (${JSON.stringify(terrain)})`);
+  await o.attendre(400);
+  await t.bouton('Valider', '.outils');
+  await o.attendre(300);
+  const questionAchat = page.locator('.question-terrain');
+  verifier(/^Acheter ce terrain \? Pour [\d\s]+ pièces Oui$/.test((await questionAchat.innerText()).replace(/\s+/g, ' ')) && (await t.etat()).simulation.pieces === 5000, `une question d’abord (${await questionAchat.innerText()})`);
+  await photo('acheter-terrain');
+  await t.bouton('Valider', '.outils');
+  await o.attendre(300);
+  verifier(!(await questionAchat.isVisible()) && (await t.etat()).simulation.pieces === 5000, 'toucher encore « Valider » la retire');
+  await t.bouton('Valider', '.outils');
+  await taper(o, '.question-terrain .oui-cran');
+  await o.attendre(500);
+  verifier((await t.etat()).simulation.pieces < 4901 && !(await questionAchat.isVisible()), 'Oui achète');
   await o.contexte.close();
   console.log(`Bâtir rangé par sortes, et trois niveaux d’avance (${vue}).`);
 }
@@ -4169,7 +4194,7 @@ async function terre(vue) {
     const { session: s } = window.jeu; const { partie } = s; const e = partie.etat;
     partie.h = { ...partie.h, present: { ...e, simulation: { ...e.simulation, pieces: 1e6 } } };
     s.changerOutil('terrain'); s.pinceau.choisirTravail('agrandir'); s.pinceau.largeur = 7;
-    s.pinceau.commencer(); s.pinceau.passer(partie.etat, { x: q.x + 20, y: q.y + 20 }, p); s.pinceau.finirTrait(true); s.pinceau.suivre(partie.etat); s.validerPinceau(); s.changerOutil('agir');
+    s.pinceau.commencer(); s.pinceau.passer(partie.etat, { x: q.x + 20, y: q.y + 20 }, p); s.pinceau.finirTrait(true); s.pinceau.suivre(partie.etat); s.validerPinceau(); s.repondreAchat(true); s.changerOutil('agir');
   }, [roche, d]);
   await o.attendre(500);
   await menu({ roche }, roche);
@@ -6037,7 +6062,7 @@ async function etages(vue) {
       const avant = partie.etat;
       const l = Math.hypot(p.x - q.x - 20, p.y - q.y - 20); const [ux, uy] = [(p.x - q.x - 20) / l, (p.y - q.y - 20) / l];
       s.changerOutil('terrain'); s.pinceau.choisirTravail('agrandir'); s.pinceau.largeur = 7;
-      s.pinceau.commencer(); s.pinceau.passer(partie.etat, { x: q.x + 20, y: q.y + 20 }, p); s.pinceau.finirTrait(true); s.pinceau.suivre(partie.etat); s.validerPinceau();
+      s.pinceau.commencer(); s.pinceau.passer(partie.etat, { x: q.x + 20, y: q.y + 20 }, p); s.pinceau.finirTrait(true); s.pinceau.suivre(partie.etat); s.validerPinceau(); s.repondreAchat(true);
       s.prendreTerre('galerie');
       for (let k = -14; k <= 6; k++) {
         const [a, b] = [{ x: p.x + ux * k, y: p.y + uy * k }, { x: p.x + ux * (k + 9), y: p.y + uy * (k + 9) }];
