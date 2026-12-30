@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { consignePinceau, contexte } from '../../src/jeu/interface/actions';
-import { texteDate, texteJour } from '../../src/jeu/interface/barre';
+import { direDate, texteDate, texteJour } from '../../src/jeu/interface/barre';
 import { trouverRaccourci } from '../../src/jeu/interface/clavier';
 import { MARQUE, desserrer, serrer } from '../../src/jeu/interface/compression';
 import { Partie, lireCopie } from '../../src/jeu/interface/magasin';
@@ -179,6 +179,7 @@ describe('se repérer', () => {
     expect(jour(12)).toBe('Été, jour 1');
     // Sous l'heure, sur téléphone aussi, avec l'année.
     expect([texteDate({ saison: 'automne', jourDeSaison: 10, annee: 1 }), texteDate({ saison: 'ete', jourDeSaison: 3, annee: 12 })]).toEqual(['Automne 10, an 1', 'Été 3, an 12']);
+    expect(direDate({ saison: 'automne', jourDeSaison: 10, annee: 1 }), 'la voix').toBe('Automne, jour 10, année 1');
   });
   it('les touches de la carte n’existent pas en Atelier', () => {
     const six = { code: 'Digit6', key: '6', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };

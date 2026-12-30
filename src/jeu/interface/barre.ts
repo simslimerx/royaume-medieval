@@ -36,6 +36,8 @@ export const texteJour = (c: Pick<Climat, 'saison' | 'jourDeSaison'>): string =>
 
 /** Sous l'heure, au plus court : « Automne 10, an 1 ». */
 export const texteDate = (c: Pick<Climat, 'saison' | 'jourDeSaison' | 'annee'>): string => `${SAISONS_DITES[c.saison]} ${c.jourDeSaison}, an ${c.annee}`;
+/** La même date, pour la voix : « Automne, jour 10, année 1 ». */
+export const direDate = (c: Pick<Climat, 'saison' | 'jourDeSaison' | 'annee'>): string => `${texteJour(c)}, année ${c.annee}`;
 
 export interface Barres {
   haut: HTMLElement;
@@ -224,7 +226,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
         const ciel = date ? lireMeteo(s.partie.etat) : null;
         if (date) {
           const c = climatDe(s.partie.etat);
-          const dit = `${texteJour(c)}, année ${c.annee}`;
+          const dit = direDate(c);
           if (dit !== jour) {
             jour = dit;
             date.textContent = texteDate(c);

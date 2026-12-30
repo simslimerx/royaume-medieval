@@ -6437,7 +6437,7 @@ async function meteo(vue) {
   const b = await fiche.boundingBox();
   verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= ecran.width && b.y + b.height <= ecran.height, `la fiche tient dans l’écran (${JSON.stringify(b)})`);
   const { titre, lignes } = await lire(() => { const x = document.querySelector('.fiche-ciel'); return { titre: x.querySelector('.titre-ciel').innerText, lignes: [...x.querySelectorAll('.ligne-ciel')].map((l) => l.offsetHeight) }; });
-  verifier(/^(Printemps|Été|Automne|Hiver), jour \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
+  verifier(/^(Printemps|Été|Automne|Hiver) \d+, an \d+\s+l(e |’)\S+ (dans \d+ jours|demain)$/.test(titre.trim()), `la saison, l’année, et la suivante (${titre})`);
   verifier(b.width <= 316 && lignes.length >= 2 && lignes.every((x) => x >= 34), `des lignes serrées (${b.width}, ${lignes})`);
   const croix = await page.locator('.fermer-ciel').boundingBox();
   verifier(croix.width >= 44 && croix.height >= 44, 'la croix se touche facilement');
