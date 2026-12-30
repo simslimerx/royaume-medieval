@@ -149,6 +149,8 @@
   .haut .bi span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .haut > .heure + .bi, .haut > .heure + .bi.chantier { flex: 0 0 44px; }
   .haut .bi { flex: 0 0 44px; }
+  .haut > .vitesse { position: relative; }
+  .haut > .vitesse::before { content: ''; position: absolute; inset: 0 -3px; }
   .cadran { display: none; }
   .indication .schema { display: none; }
   .rangee { padding-inline: 1px; gap: 0; }
@@ -216,6 +218,10 @@
 .ligne-message.grave { box-shadow: inset 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 0.27); }
 /* Une alerte qui se règle d'un toucher : son bouton se voit comme un bouton. */
 .alerte-grave.a-faire, .grave .alerte-grave { flex-wrap: wrap; align-content: center; padding-block: 5px; }
+/* Une alerte grave trop longue pour tenir à côté des petites barres : toute la largeur, dessous. */
+.rangee-vie:has(> .ligne-message.longue:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
+.rangee-vie:has(> .ligne-message.longue:not([hidden])) > .pastille-debuts { position: relative; left: auto; top: auto; }
+@media (orientation: portrait) and (max-width: 619px) { .ligne-message.longue { flex: 1 0 100%; } }
 /* La phrase a toute la largeur ; « Voir » passe dessous. */
 .grave .alerte-grave > span { flex: 1 1 calc(100% - 25px); }
 .grave .alerte-grave:not(.a-faire) > b { flex: 1 0 100%; padding: 1px 0 2px 25px; }
@@ -247,12 +253,14 @@
   .grave .alerte-grave:not(.a-faire) > b { flex: none; padding: 0 4px; }
   .rangee-vie { right: calc(var(--cote, 74px) + 6px); }
   .ligne-message { flex: 0 1 290px; }
+  .ligne-message.longue { flex-basis: 380px; }
   .ligne-message.ouvert { flex-basis: 420px; }
 }
 @media (max-width: 345px) {
   .barres-vie { gap: 3px; }
   .rangee-vie { gap: 5px; }
   .ligne-message > .autres-annonces { width: 34px; }
+  .autres-annonces::before { left: -11px; }
 }
 /* La lettre arrivée pendant une alerte grave : dessous, tout de suite. */
 .messages-vie > .annonce-lettre { pointer-events: auto; min-height: 44px; padding: 4px 14px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); font-size: 13px; }
@@ -264,6 +272,12 @@
 .annonces:has(> .messages-vie.replie.file) > .bulle.visible { visibility: visible; position: fixed; z-index: 5; left: calc(var(--apres-jauges, 124px) + 6px); right: calc(6px + env(safe-area-inset-right)); bottom: calc(100% - var(--bas-jauges, 88px)); display: grid; align-items: center; width: fit-content; min-height: 38px; box-sizing: border-box; padding: 4px 11px; border-radius: 11px; font-size: 13px; line-height: 1.25; text-align: left; }
 .rangee-vie:has(~ .annonces > .messages-vie.replie.file ~ .bulle.visible) > .pastille-debuts { visibility: hidden; }
 @media (orientation: landscape), (min-width: 700px) { .annonces:has(> .messages-vie.replie.file) > .bulle.visible { right: calc(var(--cote, 74px) + 12px); } }
+/* Couché, le tiroir des réserves ouvert : le message passe à côté de lui, au lieu de dépasser de dessous. */
+@media (orientation: landscape), (min-width: 700px) {
+  .rangee-vie:has(~ .tiroir-res:not([hidden])) > .ligne-message { position: absolute; left: 356px; right: 0; max-width: 290px; }
+  .rangee-vie:has(~ .tiroir-res:not([hidden])) > .ligne-message.ouvert { max-width: 420px; }
+  .annonces:has(~ .tiroir-res:not([hidden])) { left: 356px; }
+}
 /* Les annonces suivent la rangée du dessus, aussi haute soit-elle. */
 .annonces.annonces { top: max(calc(52px + env(safe-area-inset-top)), var(--sous-rangee, 0px)); }
 /* Couché, le bandeau et son devis ne tiennent pas dans la barre du haut : ils passent dessous. */

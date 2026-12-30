@@ -114,6 +114,18 @@ describe('un tas posé sur un champ', () => {
     expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(0);
     expect(t.s.partie.etat.simulation!.stocks.some((s) => s.id === 'sol-essai')).toBe(true);
   });
+  it('la croix et la loupe répondent sur 44 px, le reste du titre non', () => {
+    const { e, p } = surUnChamp();
+    const t = devant(e, p);
+    tenir(t, p);
+    const r = t.s.roulette;
+    const { x, y, l } = r.place;
+    const titres = r.crans.filter((c) => c.ou === 'titre');
+    const sousLe = (px: number): string | undefined => r.crans[r['sousLeDoigt']({ x: px, y: y + 20 }) ?? -1]?.id;
+    expect(titres.length).toBeGreaterThan(0);
+    expect([sousLe(x + l - 1), sousLe(x + l - 43)]).toEqual([titres.at(-1)!.id, titres.at(-1)!.id]);
+    expect(sousLe(x + l - 44 * titres.length - 6)).toBeUndefined();
+  });
   it('un tas mêlé : tout ce qu’il contient se lit', () => {
     const { e, p } = surUnChamp({ legumes: 3, bois: 9 });
     const t = devant(e, p);

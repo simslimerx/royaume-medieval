@@ -112,13 +112,15 @@ const DEHORS = 90;
 /** Autour d'une action (px) : au moins `mini` de haut, l'air au-dessus et au-dessous, une ligne du nom, une ligne de dessous, la jauge. */
 const ACTION = { mini: 44, fine: 38, air: 8, nom: 17, sous: 16, jauge: 7 };
 const SECTION = { mini: 36, air: 14 };
-const HAUT_RESTE = 42;
+const HAUT_RESTE = 44;
 const QUESTION = { air: 16, bouton: 42 };
 const HAUT_GESTES = 52;
 /** Le titre : au moins `mini`, l'air, une ligne du nom, une ligne de ce qu'il faut savoir. */
 const TETE = { mini: 42, air: 15, titre: 18, sous: 16 };
 /** Un bouton du titre (px), et la hauteur où il répond. */
 export const BOUTON_TITRE = 38;
+/** Ce qui répond au doigt : la zone déborde sur le titre, qui ne se touche pas. */
+export const ZONE_TITRE = 44;
 const HAUT_BOUTON = 44;
 /** Le menu a toujours la même largeur, sauf sur un écran plus étroit que lui. */
 export const LARGEUR = 236;
@@ -440,8 +442,8 @@ export class Roulette {
     if (p.y < y + tete) {
       const premier = this.crans_.length - titres.length;
       const retour = Number(titres[0]!.id === RETOUR.id);
-      if (retour && p.x < x + BOUTON_TITRE) return premier;
-      const k = Math.floor((x + l - p.x) / BOUTON_TITRE);
+      if (retour && p.x < x + ZONE_TITRE) return premier;
+      const k = Math.floor((x + l - p.x) / ZONE_TITRE);
       return k < titres.length - retour ? this.crans_.length - 1 - k : -1;
     }
     const nbGestes = this.crans_.length - n - titres.length;
