@@ -68,10 +68,7 @@
     },
     "Royaume · Ouvriers": {
       "A": "Avant",
-      "B": "B · lignes",
-      "C": "C · portraits",
-      "D": "D · une fiche",
-      "E": "E · tout ouvert"
+      "B": "Choisi"
     }
   },
   "ouverture": {
@@ -88,7 +85,9 @@
     "Royaume · Outils": "B",
     "Royaume · Bêtes": "D"
   },
-  "prefere": {},
+  "prefere": {
+    "Royaume · Ouvriers": "B"
+  },
   "attente": [
     {
       "menu": "Royaume, les boutons du bas",
@@ -125,6 +124,16 @@
         "« À faire » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
         "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
         "Les mêmes bêtes dans deux enclos restent séparées."
+      ]
+    },
+    {
+      "menu": "Royaume, Gens, Ouvriers",
+      "lignes": [
+        "La version B : une ligne par personne ; la toucher ouvre sa fiche dessous, une seule à la fois.",
+        "« À faire » tout en haut, fermée : ceux qui dorment dehors (Loger), pas payés (Payer), qui ont faim ou froid.",
+        "« Cherche du travail » : qui se présente, son salaire et Engager, en deux lignes.",
+        "La fiche : ses six jauges, son salaire, où il dort, son travail, puis Travaux, Salaire ou Payer, Renvoyer, Voir.",
+        "« Le reste », replié : le babillard et ceux de passage."
       ]
     }
   ]

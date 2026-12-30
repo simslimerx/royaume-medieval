@@ -154,9 +154,27 @@ Version « par enclos », avec une section « À faire » en plus, tout en haut.
 
 Les prés à foin gardent leur ligne, dans une section à eux, après « Au piquet ».
 
+### Royaume, Gens, page « Ouvriers » (30 décembre)
+
+Version « lignes » (B). Suit le standard. Les trois cases du haut (ouvriers, pièces par jour, places libres) disparaissent. De haut en bas :
+
+1. **« À faire »**, fermée ; une ligne par plainte, avec le portrait :
+   - « Colin dort dehors » / « Il partira dans 3 jours » / **Loger** (ouvre Construire, Meubler, Dormir). À plusieurs, une seule ligne : « 3 ouvriers dorment dehors » / « Ils partiront dans 3 jours », le délai le plus court.
+   - « Aubin n’est pas payé » / « Tu lui dois 8 pièces » / **Payer**.
+   - « a faim », « a trop froid », « est à bout de forces » / « Il partira dans 2 jours » / **Voir**.
+2. **« Cherche du travail »** (« Ils cherchent du travail » à plusieurs), seulement s'il y a quelqu'un : « Guillot, maçon » / « Son salaire, en pièces par jour : » / **Engager** ; dessous, le compteur − 0 +, **Habituel : 5** (met le salaire d'usage), **Voir**. Mêmes refus qu'aujourd'hui, dits en petit sous la ligne.
+3. **« Mes gens : 7 pièces par jour »** (« Mes gens » si personne n'est payé) : une ligne par personne, Toi en premier, dans l'ordre d'aujourd'hui. Portrait, « Perrin, charpentier », dessous ce qu'il fait, ou en rouge son souci en deux mots (« Dort dehors », « Pas payé », « A faim », « A trop froid », « À bout de forces »), et un chevron.
+   - **La toucher ouvre sa fiche dessous**, une seule à la fois : s'il a un souci, ce qu'il fait et « Il partira dans 2 jours » ; les six jauges, trois par rangée ; Salaire (ou Famille), Dort, Chaque jour (« Bâtir, puis couper du bois ») ; puis les boutons sur une rangée : **Travaux**, **Salaire** (ou **Payer** en rouge si on lui doit), **Renvoyer**, **Voir**. Un proche n'a que Travaux et Voir ; Toi, que Voir. Des ordres qu'il n'a pas entendus : **Dire** en plus (« Aller lui dire ses ordres » d'aujourd'hui, pas montré).
+   - En dernier, s'il n'y a pas de place : « Engager quelqu’un » / « Il faut un lit de plus » / **Poser**. Sinon, la phrase d'aujourd'hui.
+4. **« Le reste »**, deux rangées fermées :
+   - **Babillard** (« 2 avis ») : une ligne par avis, « Couper du bois » / « Chaque jour : Perrin » / **Retirer** ; « Un autre travail ? » / **Écrire** (le « Nouvel avis » d'aujourd'hui) ; « Qui le tient ? », comme aujourd'hui. **Voir** (sur la carte) et « Aller l’afficher » restent aussi. Pas de babillard : « À poser », et **Poser**.
+   - **De passage** (leur nombre) : les mêmes lignes qu'aujourd'hui.
+
+Les pages intérieures (Ses travaux, Son salaire, Renvoyer, Nouvel avis) ne changent pas pour l'instant. La maquette montre un exemple, avec les phrases du jeu.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Gens, « Ouvriers »** : quatre présentations montrées, sur un exemple.
+Rien pour le moment.
 
 ## Demandé d'avance
 

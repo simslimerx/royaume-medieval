@@ -152,3 +152,4 @@ html:not([data-format='ordinateur']) * { scrollbar-width: none; } html:not([data
 .carte-m { padding-bottom: 9px !important; } .carte-m + .carte-m { margin-top: 7px; } .carte-m .jauges-r.jauges-r { grid-template-columns: repeat(6, 1fr); gap: 6px; } .carte-m .mesure-r.mesure-r { grid-template-columns: 1fr; justify-items: center; font-size: 0; } .carte-m .mesure-r > span:not(.jauge-r) { display: none; } .court-m.court-m { margin: 7px 0 0; font-size: 12.5px; }
 .gens-m > .suite-m { margin-top: 7px !important; }
 .offre-m .regler-m.regler-m.regler-m { width: auto; padding: 0 9px; } .offre-m .regler-m.regler-m.regler-m:last-child { width: 76px; }
+.gens-m .plis-m > .dedans-m + .ligne-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }

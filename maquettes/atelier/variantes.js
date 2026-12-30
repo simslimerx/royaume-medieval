@@ -814,6 +814,7 @@ const resteGens = (A) => {
   A.panneaux.forEach((p, i) => {
     const avis = [...p.querySelectorAll('.papier-r')], nouvel = p.querySelector('[data-cle^="avis/"]'), dedans = avis.map((a) => { const [quand, qui] = [...a.querySelectorAll('span')].map(propre); return ligneG(null, propre(a.querySelector('b')), `${quand} : ${qui.replace(/^P(ersonne)/, 'p$1')}`, A.bouton(a.querySelector('.oter-r'), 'Retirer'), []); });
     if (nouvel) dedans.push(ligneG(null, avis.length ? 'Un autre travail ?' : 'Aucun avis', 'Tes gens lisent le panneau', A.bouton(nouvel, 'Écrire', ''), [])); else dedans.push(ligneG(null, 'Pas encore de babillard', 'Tes gens y liront les travaux à faire', boutonM('Poser', { va: null, reste: 'Construire, Jardin.' }), []));
+    const vp = p.querySelector('.titre-r .voir'); if (vp) dedans.at(-1).append(A.bouton(vp, 'Voir'));
     const tient = p.querySelector('.choix-r'); if (tient) { const t = faire('<div class="tient-m"><span class="doux">Qui le tient ?</span></div>'); t.append(tient); dedans.push(t); }
     z.append(pli('babillard-' + i, propre(p.querySelector('h2')), nouvel ? (avis.length ? `${avis.length} avis` : 'Aucun avis') : 'À poser', dedans, ['babillard']));
   });
