@@ -21,13 +21,12 @@ La page, de haut en bas :
    - Les autres alertes gardent leur phrase et leur bouton d'aujourd'hui.
    - Rien à signaler : une seule ligne, « Rien ne presse aujourd’hui. »
 3. **« On t’attend »** remplace « À savoir ». Mêmes phrases qu'aujourd'hui ; les liens « Voir » deviennent des boutons clairs qui disent ce qu'ils font : **Lire** (lettre), **Y aller** (marchand), **Choisir** (couleurs, prénom, métier d'un enfant), **Répondre** (une famille demande un ouvrier), **Voir** pour le reste. « Il n’y a rien à faire… » n'y est plus : « Toi » le dit déjà. La section disparaît si elle est vide.
-4. **« Le reste »** : des rangées repliées, un résumé à droite, à déplier d'un toucher.
-   - **Toi** (« Attend du travail ») : la file et les deux cases à cocher d'aujourd'hui.
-   - **Travaux en cours** (le nom s'il n'y en a qu'un, sinon leur nombre, ou « Aucun »).
-   - **Le domaine** (« 4 habitants · 22 jours · 1 240 pièces ») : quatre liens, vers Gens Ouvriers, Biens Maisons, Biens Réserves et Argent Commerce. Cela remplace les quatre cases du haut.
-   - **Lettres** (leur nombre).
+4. **« Le reste »** : trois rangées, dans cet ordre.
+   - **Travaux en cours** : ouverte d'avance, le nombre de travaux à droite ; mêmes lignes qu'aujourd'hui, ou « Aucun chantier, aucun champ, rien de désigné. » On peut la replier.
+   - **Lettres** (leur nombre), repliée ; absente s'il n'y en a pas.
+   - **Toi** (« Attend du travail »), repliée : la file et les deux cases à cocher d'aujourd'hui.
 
-Disparaissent de cette page : les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas), et la section « Plus tard » avec son bouton gris « Justice ». Exception voulue par le créateur, pour cette page seulement : ailleurs, ce qui n'est pas encore fait reste montré en gris.
+Disparaissent de cette page : les quatre cases du haut (habitants, lits, à manger, pièces), les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas), et la section « Plus tard » avec son bouton gris « Justice ». Exception voulue par le créateur, pour cette page seulement : ailleurs, ce qui n'est pas encore fait reste montré en gris.
 
 Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 

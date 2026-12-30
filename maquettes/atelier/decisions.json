@@ -6,8 +6,8 @@
         "La version B, « l’essentiel d’abord », avec le temps qu’il fait en une ligne tout en haut.",
         "« Ce qui presse » : une ligne par sorte de problème (« 3 ouvriers dorment dehors »), avec le bouton qui le règle : Ramasser, Loger, Poser.",
         "« On t’attend » : la lettre, le marchand, les voisins, avec Lire, Y aller, Répondre.",
-        "« Le reste », replié : Toi, Travaux en cours, Le domaine, Lettres.",
-        "Réserves, Habitants et Logements ne sont plus sur cette page. « Le domaine » mène à leurs onglets.",
+        "« Le reste » : Travaux en cours (ouvert), puis Lettres et Toi (repliés).",
+        "Les quatre cases du haut (habitants, lits, à manger, pièces) et les sections Réserves, Habitants et Logements ne sont plus sur cette page.",
         "« Plus tard : Justice », en gris, est enlevé de cette page."
       ]
     }

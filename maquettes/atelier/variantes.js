@@ -121,7 +121,7 @@ window.VARIANTES = {
     /** L'essentiel d'abord : ce qui presse avec le bouton qui le règle, ce qui attend une réponse, puis le reste replié. */
     B(jeu, o) {
       const A = lireAujourdhui(jeu, o); if (!A) return;
-      const { c, sec, cases, presse, savoir, temps, vers } = A;
+      const { c, sec, presse, savoir, temps } = A;
       const page = faire('<div class="essentiel-m"></div>');
       const bloc = (titre, ls, id, alerte) => { const s = faire(`<section data-l="${id}"><h2></h2><div class="cadre-r"></div></section>`); s.querySelector('h2').textContent = titre; if (alerte) s.lastChild.classList.add('alerte-r'); s.lastChild.append(...ls); page.append(s); };
       page.append(...bandeauCiel(temps));
@@ -130,11 +130,11 @@ window.VARIANTES = {
       if (savoir.length) bloc('On t’attend', savoir, 'savoir');
       const travaux = [...sec.travaux.querySelectorAll('.ligne-r')], lettres = [...sec.lettres?.querySelectorAll('.ligne-r') || []];
       const r = faire('<section><h2>Le reste</h2><div class="cadre-r plis-m"></div></section>'), z = r.lastChild;
-      const lien = (texte, n, ids) => { const b = faire('<button type="button" class="ligne-r lien-m"></button>'); b.textContent = texte; b.dataset.va = vers(n); lier(b, ...ids); return b; };
-      z.append(pli('toi', 'Toi', propre(sec.toi.querySelector('.maintenant-file')), [sec.toi.querySelector('.cadre-r')], ['toi', sec.toi.dataset.l]),
-        pli('travaux', 'Travaux en cours', travaux.length ? (travaux.length > 1 ? String(travaux.length) : propre(travaux[0].querySelector('b'))) : 'Aucun', travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')], ['travaux']),
-        pli('chiffres', 'Le domaine', `${cases[0].n} habitants · ${cases[2].n} · ${cases[3].n} pièces`, [lien(`${cases[0].n} habitants`, 'Gens', ['case-0', 'habitants']), lien(`${cases[1].n} lits pour ${cases[0].n}`, 'Logements', ['case-1', 'logements']), lien(`${cases[2].n} à manger`, 'Réserves', ['case-2', 'reserves']), lien(`${cases[3].n} pièces`, 'Commerce', ['case-3'])], []));
-      if (lettres.length) z.append(pli('lettres', 'Lettres', String(lettres.length), lettres, ['lettres']));
+      const toi = pli('toi', 'Toi', propre(sec.toi.querySelector('.maintenant-file')), [sec.toi.querySelector('.cadre-r')], ['toi', sec.toi.dataset.l]);
+      const enCours = pli('travaux', 'Travaux en cours', travaux.length ? String(travaux.length) : '', travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')], ['travaux']);
+      // Les travaux restent ouverts : on les voit sans rien toucher.
+      enCours.firstChild.setAttribute('aria-expanded', 'true'); enCours.lastChild.hidden = false;
+      z.append(enCours, ...(lettres.length ? [pli('lettres', 'Lettres', String(lettres.length), lettres, ['lettres'])] : []), toi);
       page.append(r);
       c.replaceChildren(page);
     },
