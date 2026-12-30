@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
-import { ALIX, domaine, donnerLAge, familles, jusqua, laVeille, quandIlsAttendent, uneFamille, uneVieilleFamille } from '../../src/jeu/banc/domaine';
+import { ALIX, domaine, donnerLAge, familles, jusqua, laVeille, plait, quandIlsAttendent, unFoyer, uneFamille, uneVieilleFamille } from '../../src/jeu/banc/domaine';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -85,6 +85,11 @@ describe('la page Voisins', () => {
     expect(vu(p.cle('rangee/a-faire')!)).toBe('À faire 2');
     p.toucher('rangee/a-faire');
     expect(p.texte()).toMatch(/sont malheureux Leur toit fuit Aider Les \S+ partent dans 3 jours L’impôt est trop lourd Voir/);
+    // Du pain demandé : « Refuser » à côté de « Donner ».
+    const q = ouvrir(regler(e, { demande: { pas, ouverte: true } }, {}, c), 'Familles');
+    q.toucher('rangee/a-faire');
+    q.toucher(`a-faire/refuser-aide/${c}`);
+    expect(familles(q.etat()).find((f) => f.id === c)!.compte!.demande!.ouverte).toBe(false);
     // Chaque portrait est une image à lui : la même, à deux endroits, disparaîtrait du premier.
     const images = p.contenu().tous().filter((x) => x.balise === 'canvas');
     expect(new Set(images).size).toBe(images.length);
@@ -101,9 +106,9 @@ describe('la page Voisins', () => {
     p.toucher(`renvoyer-famille/${id}`);
     expect(p.texte()).toMatch(/Renvoyer les \S+ \? Ils auront douze jours pour partir\./);
     p.toucher(`renvoyer-famille/${id}`);
-    expect([p.cle('partir-famille'), part()]).toEqual([undefined, undefined]);
+    expect([p.cle(`oui/renvoyer-famille/${id}`), part()]).toEqual([undefined, undefined]);
     p.toucher(`renvoyer-famille/${id}`);
-    p.toucher('partir-famille');
+    p.toucher(`oui/renvoyer-famille/${id}`);
     expect(part()).toMatchObject({ cause: 'renvoi' });
     expect([p.cle('rangee/a-faire'), p.cle(`renvoyer-famille/${id}`)]).toEqual([undefined, undefined]);
   });
@@ -117,6 +122,52 @@ describe('la page Voisins', () => {
     expect(p.places).toEqual([id]);
     p.toucher(`refuser/${id}`);
     expect(p.titres()[0]).toBe('Sur tes terres : 0 sur 1');
+  });
+});
+
+describe('demander Oui, dans Gens', () => {
+  const pieces = (p: ReturnType<typeof ouvrir>): number => p.etat().simulation!.pieces;
+  it('racheter une maison laissée, puis faire venir une famille : la question et son prix, puis Oui', () => {
+    const e = unVillage(2);
+    const { id } = familles(e)[0]!;
+    const parti = jusqua(regler(e, { part: { pas: e.simulation!.pas + 200, cause: 'malheur' } }, {}, id), (x) => !familles(x).some((f) => f.id === id), 24 * 20);
+    const s = parti.simulation!;
+    const moi = s.personnes.find((x) => x.id === S.ID_JOUEUR)!;
+    const panneau = { id: 'panneau', type: S.BABILLARD.type, modele: 0, x: moi.x + 4, y: moi.y + 2, angle: 0, echelle: 1, graine: 3 };
+    const p = ouvrir(avecSim({ ...parti, exterieurs: [...parti.exterieurs, panneau] }, { pieces: 4000, faits: [...(s.faits ?? []), { id: panneau.id, genre: 'exterieur', type: panneau.type, x: panneau.x, y: panneau.y, qualite: 1 }] }), 'Familles');
+    const maison = p.etat().simulation!.familles!.laissees![0]!.id;
+    p.toucher('rangee/maisons-vides');
+    p.toucher(`racheter/${maison}`);
+    expect(p.texte()).toMatch(/Racheter la maison des \S+ \? Pour \d+ pièces Oui/);
+    expect(pieces(p)).toBe(4000);
+    p.toucher(`oui/racheter/${maison}`);
+    expect(pieces(p)).toBeLessThan(4000);
+    const reste = pieces(p);
+    p.toucher('rangee/faire-venir');
+    p.toucher('annonce/paysan');
+    expect(p.texte()).toMatch(/Faire venir une famille : paysan \? Pour 100 pièces Oui/);
+    p.toucher('annonce/paysan');
+    expect(p.cle('oui/annonce/paysan')).toBeUndefined();
+    p.toucher('annonce/paysan');
+    p.toucher('oui/annonce/paysan');
+    expect([pieces(p), p.texte().includes('On cherche : paysan')]).toEqual([reste - 100, true]);
+  });
+  it('demander en mariage ; donner une dot', () => {
+    const p = ouvrir(plait(unFoyer(), 90), 'Ma famille');
+    p.toucher('rangee/qui-te-plait');
+    p.toucher(`demander/${ALIX}`);
+    expect(p.texte()).toMatch(/Demander Alix en mariage \? Vous vous plaisez beaucoup\. Oui/);
+    expect(p.etat().simulation!.lignee!.noces).toBeUndefined();
+    p.toucher(`oui/demander/${ALIX}`);
+    expect(p.etat().simulation!.lignee!.noces).toBeDefined();
+    const q = ouvrir(uneVieilleFamille(), 'Ma famille');
+    const avant = pieces(q);
+    q.toucher('heritier');
+    q.toucher('dot/enfant-2');
+    expect(q.texte()).toMatch(/Donner une dot à Lise \? Pour 200 pièces\. Elle quitte ta maison et se marie ailleurs\. Oui/);
+    expect(pieces(q)).toBe(avant);
+    q.toucher('oui/dot/enfant-2');
+    expect(pieces(q)).toBe(avant - 200);
   });
 });
 
@@ -170,6 +221,11 @@ describe('la page Ma famille', () => {
     expect(p.texte()).toMatch(/Alix Vécut \d+ ans\..* Poser sa pierre/);
   });
   it('la fin annoncée se lit sur la ligne de l’héritier ; seul, rien à faire et « Qui te plaît ? »', () => {
+    const fin = ouvrir(laVeille(), 'Ma famille');
+    fin.toucher('rangee/a-faire');
+    expect(fin.texte()).toMatch(/À faire \d Tes forces baissent Il te reste 1 jour Voir/);
+    fin.toucher('a-faire/heritier');
+    expect(fin.titres()[0]).toBe('Qui te suivra ?');
     expect(ouvrir(laVeille(), 'Ma famille').texte()).toMatch(/Passer la main Thomas te suivrait\. Tes forces baissent\. Il te reste 1 jour Voir/);
     const p = ouvrir(seul, 'Ma famille');
     expect([p.cle('rangee/a-faire'), p.cle('heritier'), p.cle('souhaiter')]).toEqual([undefined, undefined, undefined]);
@@ -193,6 +249,44 @@ describe('la page Mes gens', () => {
     p.toucher('a-faire/loger');
     expect(p.menes).toEqual([['dormir', 'Un lit sous un toit, ou une hutte.']]);
   });
+  it('prêté à une famille : on le lit sur sa ligne, et sa fiche le rappelle', () => {
+    const e = unVillage(2);
+    const s = e.simulation!;
+    const f = s.familles!.familles[0]!;
+    const colin = equipe().simulation!.personnes.find((x) => x.id === 'perrin')!;
+    const demande = avecSim(e, { personnes: [...s.personnes, { ...colin, contrat: { ...colin.contrat!, payeJusqua: s.pas + 9 * JOUR, abrite: s.pas } }], familles: { ...s.familles!, familles: s.familles!.familles.map((x) => (x.id === f.id ? { ...x, bourse: 500 } : x)), village: { ...s.familles!.village!, bras: { famille: f.id, personne: 'perrin', prix: 20, etape: 'demande', depuis: s.pas } } } });
+    const oui = S.repondreBras(demande, true);
+    if (!oui.ok) throw new Error(oui.raison);
+    const p = ouvrir(oui.etat, 'Gens');
+    expect(vu(p.cle('gens-fiche/perrin')!)).toBe(`Perrin, charpentier Prêté aux ${f.nom}, encore 4 jours`);
+    p.toucher('gens-fiche/perrin');
+    p.toucher('rappeler/perrin');
+    expect(p.etat().simulation!.familles!.village!.bras).toBeUndefined();
+    expect(p.cle('rappeler/perrin')).toBeUndefined();
+  });
+  it('malade : en rouge sur sa ligne, et le conseil dans sa fiche ; plus assez pour les salaires : dans « À faire »', () => {
+    const e = equipe();
+    const p = ouvrir(avecSim(e, { pieces: 5, personnes: e.simulation!.personnes.map((x) => (x.id === 'perrin' ? { ...x, vie: { ...x.vie, mal: { sorte: 'rhume', depuis: e.simulation!.pas, reste: 3 } } } : x)) }), 'Gens');
+    expect(vu(p.cle('gens-fiche/perrin')!)).toBe('Perrin, charpentier A pris froid');
+    p.toucher('gens-fiche/perrin');
+    expect(p.texte()).toMatch(/Un rhume, encore \d+ jours?\. Pour guérir plus vite : /);
+    p.toucher('rangee/a-faire');
+    expect(p.texte()).toContain('Plus assez pour les salaires 7 pièces par jour, tu en as 5');
+  });
+  it('au-delà de vingt : toi et les soucis d’abord, puis une rangée repliée par métier ; personne ne manque', () => {
+    const e = equipe();
+    const modele = e.simulation!.personnes.find((x) => x.id === 'perrin')!;
+    const foule = avecSim(e, { personnes: [...e.simulation!.personnes, ...Array.from({ length: 30 }, (_, i) => ({ ...modele, id: `f${i}`, nom: `Guy ${i}`, vocation: i % 2 ? 'paysan' as const : 'charpentier' as const, metiers: { [i % 2 ? 'paysan' : 'charpentier']: 1 } }))] });
+    const p = ouvrir(foule, 'Gens');
+    const lignes = (): string[] => p.contenu().tous().flatMap((x) => (x.dataset['cle']?.startsWith('gens-fiche/') ? [x.dataset['cle'].slice(11)] : []));
+    expect(lignes()).toEqual(['joueur', 'colin', 'aubin']);
+    expect([vu(p.cle('rangee/metier/Charpentier')!), vu(p.cle('rangee/metier/Paysan')!)]).toEqual(['Charpentier 16', 'Paysan 15']);
+    p.toucher('rangee/metier/Charpentier');
+    p.toucher('rangee/metier/Paysan');
+    expect(lignes().sort()).toEqual(foule.simulation!.personnes.filter((x) => x.statut !== 'libre').map((x) => x.id).sort());
+    // Venu de sa petite carte : sa rangée est déjà ouverte.
+    expect(ouvrir(foule, 'Gens', { ecran: 'salaire', id: 'f3' }).cle('fixer')).toBeDefined();
+  });
   it('payer depuis « À faire »', () => {
     const p = ouvrir(equipe(), 'Gens');
     const avant = S.pieces(p.etat());
@@ -213,14 +307,19 @@ describe('la page Mes gens', () => {
     p.toucher('renvoyer/perrin');
     expect([p.cle('fixer'), p.texte().includes('Renvoyer Perrin ? Il pose ce qu’il porte et s’en va Oui')]).toEqual([undefined, true]);
     p.toucher('renvoyer/perrin');
-    expect([p.cle('partir'), p.etat().simulation!.personnes.find((x) => x.id === 'perrin')!.statut]).toEqual([undefined, 'solde']);
+    expect([p.cle('oui/renvoyer/perrin'), p.etat().simulation!.personnes.find((x) => x.id === 'perrin')!.statut]).toEqual([undefined, 'solde']);
+    // Le salaire referme la question, et l'inverse.
     p.toucher('renvoyer/perrin');
-    p.toucher('partir');
+    p.toucher('salaire/perrin');
+    expect([!!p.cle('fixer'), p.cle('oui/renvoyer/perrin')]).toEqual([true, undefined]);
+    p.toucher('renvoyer/perrin');
+    expect(p.cle('fixer')).toBeUndefined();
+    p.toucher('oui/renvoyer/perrin');
     expect(p.etat().simulation!.personnes.find((x) => x.id === 'perrin')!.statut).toBe('libre');
   });
   it('trop loin : « Oui » est gris, et l’on peut aller le voir ; sa petite carte ouvre sa fiche au bon endroit', () => {
     const p = ouvrir(equipe(), 'Gens', { ecran: 'renvoyer', id: 'colin' });
-    expect(p.cle('partir')!.disabled).toBe(true);
+    expect(p.cle('oui/renvoyer/colin')!.disabled).toBe(true);
     expect(p.texte()).toContain('Trop loin pour t’entendre Va d’abord voir Colin Y aller');
     expect(p.cle('rejoindre/colin')).toBeDefined();
   });

@@ -1,5 +1,6 @@
 import { nomDePage } from './rubriques';
-import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { METIERS } from '../../../donnees/metiers';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
@@ -9,6 +10,7 @@ import { type Candidat, type Ouvrier, type Panneau, type VueGens, direTravaux, l
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique, SujetGens } from './outils';
 import { creerQui } from './qui';
+import { QUESTION } from './standard';
 
 /** La page « Mes gens » : ce qui presse, qui cherche du travail, une ligne par personne et sa fiche dessous, le babillard, les passants. Deux pages intérieures : ses travaux, un nouvel avis. */
 
@@ -27,6 +29,10 @@ type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consign
 /** Les petits panneaux qui s'ouvrent dans une fiche, l'un refermant l'autre. */
 const GESTE = 'gens-geste';
 const FICHE = 'gens-fiche';
+/** Au-delà, ceux qui vont bien se rangent par métier, dans des rangées repliées. */
+const FOULE = 20;
+/** « Paysanne » va avec les paysans. */
+const metierCommun = (nom: string): string => { const n = nom.toLowerCase(); return majuscule(Object.values(METIERS).find((m) => [m.nom, m.lui, m.elle].includes(n))?.nom ?? n); };
 
 export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personne n'a encore de besoins. */ jauges(p: Habitant): HTMLElement | null; habitants(): readonly Habitant[]; passants(): VueRoyaume['passants'] }): Rubrique {
   const { nombre, std } = o;
@@ -85,6 +91,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const jours = Math.min(...dehors.map((x) => x.souci!.jours));
     const [un] = dehors;
     return [
+      ...(v.parJour > v.pieces ? [std.ligne({ dessin: icone('commerce'), titre: 'Plus assez pour les salaires', sous: `${pluriel(v.parJour, 'pièce')} par jour, tu en as ${nombre(v.pieces)}`, mal: true })] : []),
       ...(!un ? [] : [std.ligne({ dessin: portrait('a-faire', un.id), titre: dehors.length > 1 ? `${dehors.length} ouvriers dorment dehors` : `${un.nom} dort dehors`, mal: true,
         sous: { court: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')}` : partira(un), entier: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')} au plus tôt. ${dehors.map((x) => x.nom).join(', ')}.` : un.plainte! }, boutons: [loger('a-faire/loger', 'Poser un lit ou une hutte')] })]),
       ...v.ouvriers.filter((x) => x.souci && x.souci.raison !== 'sans_toit').map((x) => std.ligne({ dessin: portrait('a-faire', x.id), titre: `${x.nom} ${SOUCIS[x.souci!.raison][1]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`, mal: true,
@@ -112,10 +119,12 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   };
   /** Trop loin pour se parler : le personnage peut le rejoindre. */
   const tropLoin = (x: Ouvrier): HTMLElement | null => (x.aPortee ? null : std.ligne({ titre: 'Trop loin pour t’entendre', sous: `Va d’abord voir ${x.nom}`, mal: true, boutons: [std.bouton({ texte: 'Y aller', cle: `rejoindre/${x.id}`, dit: `Aller voir ${x.nom}`, faire: () => void o.agir((s) => allerA(s, x.ou), `Ton personnage va voir ${x.nom}.`) })] }));
-  const pousser = (quoi: 'salaire' | 'renvoyer', x: Ouvrier): HTMLElement => {
-    const cle = `${quoi}/${x.id}`;
-    return std.bouton({ texte: quoi === 'salaire' ? 'Salaire' : 'Renvoyer', cle, dit: quoi === 'salaire' ? `Le salaire de ${x.nom}` : `Renvoyer ${x.nom}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { reglages.clear(); std.plis.choisir(GESTE, cle); o.peindre(); } });
+  const pousser = (x: Ouvrier): HTMLElement => {
+    const cle = `salaire/${x.id}`;
+    return std.bouton({ texte: 'Salaire', cle, dit: `Le salaire de ${x.nom}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { reglages.clear(); std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
   };
+  const partir = (x: Ouvrier): ReturnType<typeof std.demanderOui> => std.demanderOui({ question: `Renvoyer ${x.nom} ?`, sous: `${majuscule(il(x))} pose ce qu’${il(x)} porte et s’en va${x.du ? `. Tu lui paies ses ${nombre(x.du)} pièces` : ''}`, sansRetour: true, empeche: !x.aPortee,
+    bouton: { texte: 'Renvoyer', cle: `renvoyer/${x.id}`, dit: `Renvoyer ${x.nom}`, clair: true, faire: () => void o.agir((s) => renvoyer(s, x.id), `${x.nom} s’en va.`) } });
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
     const cle = std.plis.choisi(GESTE);
@@ -125,38 +134,56 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         h('p', '', h('b', '', direSalaire(n, x.femme)), h('span', 'doux', `Tu as ${nombre(vue!.pieces)} pièce${vue!.pieces > 1 ? 's' : ''}`)),
         std.bouton({ texte: 'Fixer', cle: 'fixer', dit: `Fixer ce salaire : ${enPhrase(direSalaire(n, x.femme))}`, inactif: n === x.salaire || !x.aPortee, faire() { if (o.agir((s) => reglerSalaire(s, x.id, n), `${x.nom} : ${enPhrase(direSalaire(n, x.femme))}.`)?.ok) refermer(cle); } })), tropLoin(x));
     }
-    if (cle === `renvoyer/${x.id}`) {
-      return h('div', 'sous-gestes', std.ligne({ titre: `Renvoyer ${x.nom} ?`, sous: `${majuscule(il(x))} pose ce qu’${il(x)} porte et s’en va${x.du ? `. Tu lui paies ses ${nombre(x.du)} pièces` : ''}`, boutons: [
-        std.bouton({ texte: 'Oui', cle: 'partir', dit: `Oui, renvoyer ${x.nom}`, inactif: !x.aPortee, faire() { if (o.agir((s) => renvoyer(s, x.id), `${x.nom} s’en va.`)?.ok) refermer(cle); } })] }), tropLoin(x));
-    }
     return null;
   }
   function fiche(p: Habitant, x: Ouvrier | undefined): (HTMLElement | null)[] {
     const voir = std.voir(`gens/${p.id}`, p.nom, p.ou);
-    if (!x) return [page.jauges(p), qui.gestes(voir)];
+    const mal = vue!.maux[p.id];
+    const soin = mal ? h('p', 'manque-r', insecables(`${mal.phrase}. ${mal.conseil}`)) : null;
+    if (!x) return [soin, page.jauges(p), qui.gestes(voir)];
+    // La question du renvoi referme le salaire.
+    const renvoi = !x.proche && o.peutAgir ? partir(x) : null;
+    if (renvoi?.question.length) refermer(`salaire/${x.id}`);
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Ce qu’il y a à faire';
     return [
-      x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
+      soin, x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
       qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`]]),
       qui.gestes(...(o.peutAgir ? [
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux de ${x.nom}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
+        x.prete ? std.bouton({ texte: 'Rappeler', cle: `rappeler/${x.id}`, dit: `Rappeler ${x.nom} de chez les ${x.prete.chez}`, clair: true, faire: () => void o.agir(rappelerBras) }) : null,
         x.attend ? std.bouton({ texte: 'Dire', cle: `prevenir/${x.id}`, dit: `Aller dire ses ordres à ${x.nom}`, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`) }) : null,
-        ...(x.proche ? [] : [x.du ? lePayer(x, 'payer') : pousser('salaire', x), pousser('renvoyer', x)]),
+        ...(x.proche ? [] : [x.du ? lePayer(x, 'payer') : pousser(x), renvoi!.bouton]),
       ] : []), voir),
-      o.peutAgir ? sousGestes(x) : null,
+      renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question, tropLoin(x)) : o.peutAgir ? sousGestes(x) : null,
     ];
   }
   function chacun(v: VueGens): HTMLElement | null {
     const miens = new Map(v.ouvriers.map((x) => [x.id, x]));
-    const lignes = page.habitants().flatMap((p) => {
+    const tous = page.habitants();
+    const souciDe = (p: Habitant): string => { const x = miens.get(p.id); return x?.souci ? court(x) : v.maux[p.id] ? 'A pris froid' : p.va === 'mal' ? p.etat : ''; };
+    const ligne = (p: Habitant): HTMLElement[] => {
       const x = miens.get(p.id);
-      const mal = x?.souci ? court(x) : p.va === 'mal' ? p.etat : '';
+      const mal = souciDe(p);
+      const fait = x?.prete ? `Prêté${x.femme ? 'e' : ''} aux ${x.prete.chez}, encore ${pluriel(x.prete.jours, 'jour')}` : p.phrase;
       // Un souci plus léger se dit à la suite de ce qu'il fait ; « Va bien » ne se dit pas.
-      return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, sous: mal ? { court: mal, entier: `${mal}. ${p.phrase}` } : { court: p.phrase, entier: p.va === 'bien' ? p.phrase : `${p.phrase}. ${p.etat}` }, fiche: () => fiche(p, x) });
-    });
+      return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, sous: mal ? { court: mal, entier: `${mal}. ${fait}` } : { court: fait, entier: p.va === 'bien' ? fait : `${fait}. ${p.etat}` }, fiche: () => fiche(p, x) });
+    };
+    const foule = tous.length > FOULE;
+    // Toi, puis ceux qui ont un souci ; les autres, par métier.
+    const devant = foule ? [...tous.filter((p) => p.id === ID_JOUEUR), ...tous.filter((p) => p.id !== ID_JOUEUR && souciDe(p))] : tous;
+    const lignes = devant.flatMap(ligne);
     const { accueil } = v;
-    if (accueil && !v.candidats.length) lignes.push(accueil.places > 0 ? h('div', 'ligne-r', h('p', 'doux', insecables(accueil.phrase))) : std.ligne({ dessin: iconeRoyaume('engager'), titre: 'Engager quelqu’un', sous: { court: 'Il faut un lit de plus', entier: accueil.phrase }, boutons: [loger('poser-lit', 'Poser un lit de plus', true)] }));
-    return std.section(v.parJour ? `Au travail : ${pluriel(v.parJour, 'pièce')} par jour` : 'Au travail', lignes);
+    const engager = accueil && !v.candidats.length ? (accueil.places > 0 ? h('div', 'ligne-r', h('p', 'doux', insecables(accueil.phrase))) : std.ligne({ dessin: iconeRoyaume('engager'), titre: 'Engager quelqu’un', sous: { court: 'Il faut un lit de plus', entier: accueil.phrase }, boutons: [loger('poser-lit', 'Poser un lit de plus', true)] })) : null;
+    const titre = v.parJour ? `Au travail : ${pluriel(v.parJour, 'pièce')} par jour` : 'Au travail';
+    if (!foule) return std.section(titre, [...lignes, ...(engager ? [engager] : [])]);
+    const la = new Set(devant);
+    const metiers = new Map<string, Habitant[]>();
+    for (const p of tous) if (!la.has(p)) { const nom = metierCommun(p.metier); metiers.set(nom, [...(metiers.get(nom) ?? []), p]); }
+    const ouverte = std.plis.choisi(FICHE);
+    const cadre = std.rangees([...metiers].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([nom, l]) => ({ cle: `metier/${nom}`, titre: nom, droite: nombre(l.length), dAvance: l.some((p) => p.id === ouverte), dedans: () => l.flatMap(ligne) })));
+    cadre.prepend(...lignes);
+    if (engager) cadre.append(engager);
+    return h('section', '', h('h2', '', titre), cadre);
   }
 
   // ── Le reste : le babillard, les passants
@@ -297,7 +324,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       // Sa fiche, déjà ouverte sur ce qu'on voulait.
       if (sujet.ecran === 'travaux' || sujet.ecran === 'salaire' || sujet.ecran === 'renvoyer') std.plis.choisir(FICHE, sujet.id);
       if (sujet.ecran !== 'salaire' && sujet.ecran !== 'renvoyer') return;
-      std.plis.choisir(GESTE, `${sujet.ecran}/${sujet.id}`);
+      std.plis.choisir(sujet.ecran === 'salaire' ? GESTE : QUESTION, `${sujet.ecran}/${sujet.id}`);
       qui.amener(`${FICHE}/${sujet.id}`);
     },
   };

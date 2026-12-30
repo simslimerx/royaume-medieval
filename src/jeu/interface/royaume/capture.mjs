@@ -139,7 +139,7 @@ try {
     verifier(await page.evaluate(() => window.essai.etat.simulation.avis.length === 4), 'l’avis n’est pas préparé');
     await toucher('gens-fiche/margot');
     await toucher('renvoyer/margot');
-    await toucher('partir');
+    await toucher('oui/renvoyer/margot');
     verifier((await qui('margot')).statut === 'libre', 'Margot n’est pas renvoyée');
     await page.click('.royaume .onglets button:last-child');
     const avant = await page.evaluate(() => window.essai.etat.simulation.pieces);

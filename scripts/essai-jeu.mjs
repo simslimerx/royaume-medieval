@@ -4401,7 +4401,7 @@ async function gens(vue) {
   verifier(/Renvoyer .* \?/.test(await page.locator('.royaume').innerText()), 'on demande avant de renvoyer');
   verifier((await lire((x) => window.jeu.session.partie.etat.simulation.personnes.find((q) => q.id === x).statut, qui.id)) === 'solde', 'tant qu’on n’a pas dit oui, il reste');
   await page.locator(`[data-cle="renvoyer/${qui.id}"]`).click();
-  verifier(!(await page.locator('[data-cle="partir"]').count()), 'toucher encore « Renvoyer » referme la question');
+  verifier(!(await page.locator(`[data-cle="oui/renvoyer/${qui.id}"]`).count()), 'toucher encore « Renvoyer » referme la question');
   await page.locator('.royaume .retour').click();
   const garde = await lire(() => JSON.stringify([window.jeu.session.partie.etat.simulation.avis.length, window.jeu.session.partie.etat.simulation.personnes.length]));
   await o.recharger();
@@ -7431,6 +7431,9 @@ async function maFamille(vue) {
   await ecran(o, 'Gens', 'Ma famille');
   await deplier(o, 'qui-te-plait');
   await o.page.locator('.royaume button').filter({ hasText: /^Demander$/ }).first().click();
+  await o.attendre(300);
+  verifier(/Demander Alix en mariage \?/.test(await royaume(o)) && !(await lignee()).noces, 'une question d’abord');
+  await o.page.locator('[data-cle^="oui/demander/"]').click();
   await o.attendre(500);
   await deplier(o, 'a-faire');
   verifier(/Tes noces avec Alix/.test(await royaume(o)), 'les noces sont prévues');

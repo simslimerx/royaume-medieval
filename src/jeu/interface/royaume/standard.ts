@@ -37,6 +37,8 @@ export interface QuestionStandard extends Enjeu {
   question: string;
   /** Ce qui arrivera, après le prix : « Il pose ce qu'il porte et s'en va ». */
   sous?: string;
+  /** On peut demander, mais pas encore dire « Oui » : il est gris, et la page dit pourquoi dessous. */
+  empeche?: boolean;
 }
 export interface LigneStandard {
   /** 28 pixels : une icône, une image ou un portrait. */
@@ -83,6 +85,8 @@ export interface CaseStandard {
   faire?(): void;
   /** Le toucher ouvre ceci dessous, une seule case à la fois. */
   detail?(): readonly HTMLElement[];
+  /** Déjà ouvert dessous : la question d'un `demanderOui` que le toucher a posée. Vide : rien. */
+  dessous?: readonly HTMLElement[];
 }
 
 /** Ce qui est ouvert sur la page. Tout se referme quand on change de page. */
@@ -162,7 +166,7 @@ const abrege = (n: number): string => (n < 10_000 ? nombre(n) : `${nombre(Math.f
 const compte = (q: Quantite): HTMLElement => (manqueDe(q) ? h('b', 'compte-std', abrege(q.a), h('small', '', `\u00a0/\u00a0${abrege(q.faut!)}`)) : h('b', '', nombre(q.a)));
 
 /** Le groupe de la seule question ouverte sur la page (`Plis`). */
-const QUESTION = 'demander-oui';
+export const QUESTION = 'demander-oui';
 export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): () => void }): Standard {
   const plis = creerPlis();
   const jauge = (part: number, ton: TonJauge = ''): HTMLElement => {
@@ -201,12 +205,12 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     plis, jauge, ligne, bouton: petit, page, rangees,
     colonnes: (gauche, droite) => h('div', 'deux-std', h('div', '', ...gauche), h('div', '', ...droite)),
     section: (titre, lignes) => (lignes.length ? h('section', '', h('h2', '', titre), h('div', 'cadre-r', ...lignes)) : null),
-    demanderOui({ bouton: b, question, sous, ...enjeu }) {
+    demanderOui({ bouton: b, question, sous, empeche, ...enjeu }) {
       if (!fautDemander(enjeu)) return { bouton: petit(b), question: [] };
       const la = !b.inactif && plis.choisi(QUESTION) === b.cle;
       const suite = [direCout(enjeu.cout), sous].filter(Boolean).join('. ');
       const oui = (): HTMLElement => {
-        const l = ligne({ titre: question, ...(suite && { sous: suite }), boutons: [petit({ texte: 'Oui', cle: `oui/${b.cle}`, dit: `Oui. ${[question, suite].filter(Boolean).join(' ')}`, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); b.faire(); } })] });
+        const l = ligne({ titre: question, ...(suite && { sous: suite }), boutons: [petit({ texte: 'Oui', cle: `oui/${b.cle}`, inactif: !!empeche, dit: `Oui. ${[question, suite].filter(Boolean).join(' ')}`, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); b.faire(); } })] });
         l.classList.add('question-std');
         return l;
       };
@@ -237,8 +241,9 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const b = bouton(etats, c.detail ? () => { plis.choisir(groupe, c.cle); o.peindre(); } : () => c.faire!(), ...dedans);
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
-      if (c.detail) b.setAttribute('aria-expanded', String(la));
-      return [b, ...(la ? [h('div', 'cadre-r detail-std', ...c.detail!())] : [])];
+      if (c.detail || c.dessous) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length));
+      const dessous = la ? c.detail!() : (c.dessous ?? []);
+      return [b, ...(dessous.length ? [h('div', 'cadre-r detail-std', ...dessous)] : [])];
     })),
   };
 }
