@@ -30,6 +30,7 @@ import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ficheTas, superposer } from './tas';
+import type { LieuFiche } from './lieux';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
@@ -84,7 +85,9 @@ export interface LigneFiche {
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
-  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre';
+  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre' | 'pancarte';
+  /** Mène ailleurs : une petite flèche au bout. */
+  suite?: true;
   /** Une culture à semer : sa vignette, et les saisons où elle se sème. */
   culture?: IdCulture;
   saisons?: readonly Saison[];
@@ -126,6 +129,10 @@ export interface Fiche {
   resume?: string;
   /** Un chantier : ses matériaux, et ce qui le retient, en court. Sous le titre du petit menu ; « Détails » a les mêmes en toutes lettres. */
   materiaux?: { liste: Materiau[]; attente: string };
+  /** Un lieu que l'on nomme, et s'il a sa pancarte (`lieux.ts`). */
+  lieu?: LieuFiche;
+  /** Juste sous le titre du petit menu, avant tout le reste : « Halle », « Les Huet y vivent », où est ce puits. */
+  dessus?: readonly string[];
   /** Sous le titre du petit menu, une chose par ligne : son métier et son âge, ce qu'il fait. */
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */

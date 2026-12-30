@@ -181,7 +181,7 @@ export function creerBarres(s: Session, peintre: Peintre, commandes: Commandes, 
       return;
     }
     // En traçant, le prix de ce que l'on trace remplace la consigne, lue au premier coin.
-    texteConsigne.textContent = d && m.genre === 'mur' ? `${d.nom}${d.duree && ` : ${d.duree}`}.` : selonMode(m.genre === 'sol' ? consigneSol(s.brosse, s.trace.coins) : consigne(m, s.trace.coins), mode()) + (d && m.genre === 'plan' ? ` ${d.duree[0]!.toUpperCase()}${d.duree.slice(1)}.` : '');
+    texteConsigne.textContent = s.nommer.consigne() ?? (d && m.genre === 'mur' ? `${d.nom}${d.duree && ` : ${d.duree}`}.` : selonMode(m.genre === 'sol' ? consigneSol(s.brosse, s.trace.coins) : consigne(m, s.trace.coins), mode()) + (d && m.genre === 'plan' ? ` ${d.duree[0]!.toUpperCase()}${d.duree.slice(1)}.` : ''));
     const id = m.genre === 'materiau' ? m.id : m.genre === 'mur' ? (s.materiaux.mur ?? 'bois') : m.genre === 'sol' ? s.brosse.sol : m.genre === 'ouverture' ? m.style : 'type' in m ? m.type : undefined;
     const e = id && entrees.find((x) => x.id === id && (m.genre === 'mur' || m.genre === 'sol' ? x.source === m.genre : m.genre === 'materiau' ? x.source === m.source : (x.source === 'meuble') === (m.genre === 'meuble')));
     const modele = estEnSerie(m) ? m.modele : 0;

@@ -1,0 +1,190 @@
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import { type Lieux, lieux } from '../../src/jeu/banc/lieux';
+import { batiTout } from '../../src/jeu/banc/ferme';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
+import { ficheMinerale } from '../../src/jeu/interface/fours';
+import { ficheDe } from '../../src/jeu/interface/fiches';
+import { brancherCarte, changerTexte, poserExterieur, supprimerExterieur } from '../../src/modele';
+import * as S from '../../src/simulation';
+import { telephone } from './outils';
+
+/** « Pas de pancarte, pas de nom », sur la carte : les petits menus, la pose, le champ, et ce que l'on demande (`nommer.ts`, `lieux.ts`). */
+let L: Lieux;
+beforeAll(() => { brancherCarte(generateur, climatPour); S.lecturesSeveres(true); L = lieux(); });
+const p = (x: number, y: number) => ({ x: L.o.x + x, y: L.o.y + y });
+const DEVANT: Record<string, [number, number]> = { halle1: [9, 11.3], halle2: [34, 10.3], maison1: [18, 19.3], four: [47.8, 7.6], enclos: [40, 30], champ: [8, 21], zone: [18, 26] };
+type Cle = 'halle1' | 'halle2' | 'maison1' | 'four' | 'enclos' | 'champ' | 'zone';
+function planter(e: EtatJeu, qui: Cle, nom?: string, texte?: string): { e: EtatJeu; id: string } {
+  const [x, y] = DEVANT[qui]!;
+  const r = poserExterieur(e, { type: 'pancarte_piquet', modele: 0, point: p(x, y), angle: 0 });
+  if (!r.ok) throw new Error(r.raison);
+  const { id } = r.etat.exterieurs.at(-1)!;
+  let etat = batiTout(r.etat);
+  if (texte) { const t = changerTexte(etat, { genre: 'exterieur', exterieurId: id }, texte); if (!t.ok) throw new Error(t.raison); etat = t.etat; }
+  for (const f of [(a: EtatJeu) => S.rattacherPancarte(a, id, L[qui]), ...(nom ? [(a: EtatJeu) => S.nommerLieu(a, L[qui], nom)] : [])]) { const q = f(etat); if (!q.ok) throw new Error(q.raison); etat = q.etat; }
+  return { e: etat, id };
+}
+function jeu(e: EtatJeu, x = 9, y = 8) {
+  const t = telephone(e);
+  t.s.changerOutil('agir');
+  const autour = (a: number, b: number): void => t.s.camera.recadrer({ x0: L.o.x + a - 6, y0: L.o.y + b - 6, x1: L.o.x + a + 6, y1: L.o.y + b + 6 }, { anime: false });
+  autour(x, y);
+  return { ...t, r: t.s.roulette, autour, tenir: (a: number, b: number) => t.s.toucherLong(t.px(L.o.x + a, L.o.y + b)), doigt: (a: number, b: number) => t.toucher(L.o.x + a, L.o.y + b), etat: () => t.s.partie.etat, nom: (c: Cle) => S.nomDonne(t.s.partie.etat, L[c]) };
+}
+const ids = (r: ReturnType<typeof jeu>['r']): string[] => r.crans.map((c) => c.id);
+afterEach(() => S.lecturesSeveres(true));
+
+describe('le petit menu d’un lieu a trois états', () => {
+  it('sans pancarte : aucun en-tête, « Poser une pancarte » en premier, « Détails » en bas, et la voix garde un nom', () => {
+    const j = jeu(L.e, 8, 21);
+    j.tenir(8, 21);
+    expect([j.r.sansTete, j.r.place.tete, j.r.titre]).toEqual([true, 0, 'Champ de blé']);
+    expect(j.r.crans[0]).toMatchObject({ id: 'pancarte', bref: 'Poser une pancarte', sous: 'Pour nommer ce champ', suite: true });
+    expect(j.r.crans.find((c) => c.id === '+details')!.ou).toBe('geste');
+    expect(ids(j.r)).not.toContain('+annuler');
+  });
+  it('chaque sorte de lieu se dit : « cette halle », « cette maison », « ce four », « cet enclos », « ce champ », « cette zone »', () => {
+    const pour = (c: Parameters<typeof ficheDe>[1]): string => avecLieu(L.e, c, 'exterieurId' in c ? ficheMinerale(L.e, c.exterieurId) : ficheDe(L.e, c, {}))!.lignes.find((l) => l.id === 'pancarte')!.sous!;
+    const id = (c: Cle): string => L[c].slice(L[c].indexOf('/') + 1);
+    expect([pour({ maisonId: id('halle1') }), pour({ maisonId: id('maison1') }), pour({ exterieurId: id('four') }), pour({ enclosId: id('enclos') }), pour({ parcelleId: id('champ') }), pour({ point: p(18, 26) })])
+      .toEqual(['Pour nommer cette halle', 'Pour nommer cette maison', 'Pour nommer ce four', 'Pour nommer cet enclos', 'Pour nommer ce champ', 'Pour nommer cette zone']);
+  });
+  it('une pancarte sans nom : « Halle », sans numéro, et la plume ; nommée : le nom, et « Halle » dessous', () => {
+    const nue = jeu(planter(L.e, 'halle1').e);
+    nue.tenir(9, 5);
+    expect([nue.r.sansTete, nue.r.titre, nue.r.dits, !!nue.r.lieu]).toEqual([false, 'Halle', [], true]);
+    expect(ids(nue.r)).not.toContain('pancarte');
+    expect(nue.r.place.tete).toBeGreaterThanOrEqual(44);
+    const nommee = jeu(planter(L.e, 'halle1', 'La Grande Halle').e);
+    nommee.tenir(9, 5);
+    expect([nommee.r.titre, nommee.r.dits]).toEqual(['La Grande Halle', ['Halle']]);
+  });
+  it('l’herbe d’une zone commune répond en son nom ; dehors, c’est « Herbe »', () => {
+    const j = jeu(planter(L.e, 'zone', 'La Place du Puits').e, 18, 26);
+    j.tenir(18, 26.6);
+    expect([j.r.titre, j.r.dits]).toEqual(['La Place du Puits', ['Zone commune']]);
+    j.r.fermer();
+    j.tenir(14, 27);
+    expect([j.r.lieu, j.r.titre]).toEqual([null, 'Herbe']);
+  });
+});
+
+describe('poser sa pancarte depuis le menu', () => {
+  it('la consigne, le lieu entouré, trop loin refusé, puis le champ ouvert', () => {
+    const j = jeu(L.e);
+    j.tenir(9, 5);
+    j.r.lancer('pancarte');
+    expect([j.s.main, j.s.nommer.consigne()]).toEqual([expect.objectContaining({ type: 'pancarte_piquet' }), 'Pancarte en main : touche le sol près de la halle.']);
+    expect(j.s.nommer.contours().length).toBeGreaterThan(0);
+    const avant = j.etat().exterieurs.length;
+    j.autour(9, 9);
+    j.doigt(9, 14.4);
+    expect(j.etat().exterieurs.length).toBe(avant);
+    expect(j.s.message?.texte).toBe('Trop loin : touche le sol près de la halle.');
+    j.doigt(9, 11.3);
+    expect(j.etat().exterieurs.length).toBe(avant + 1);
+    expect([j.s.outil, j.r.edition, j.r.titre, j.r.dits]).toEqual(['agir', { cle: L.halle1, depose: true }, 'Halle', ['Sa pancarte est posée : moins d’un jour']]);
+    expect(j.s.nommer.garder(L.halle1, '  La   Grande Halle ')).toBe(true);
+    expect(j.nom('halle1')).toBe('La Grande Halle');
+  });
+  it('« Terminer » et Retour : rien n’est posé, et l’on revient en Agir', () => {
+    for (const quitter of ['terminer', 'revenir'] as const) {
+      const j = jeu(L.e);
+      j.tenir(9, 5);
+      j.r.lancer('pancarte');
+      j.s[quitter]();
+      expect([j.s.main, j.s.outil, j.s.nommer.consigne(), j.etat().exterieurs.length]).toEqual([null, 'agir', null, L.e.exterieurs.length]);
+    }
+  });
+  it('« Annuler » retire la pancarte et son nom d’un coup ; une neuve ne ramène pas l’ancien nom', () => {
+    const j = jeu(planter(L.e, 'halle1', 'La Grande Halle').e);
+    const id = S.pancarteDuLieu(j.etat(), L.halle1)!;
+    j.s.appliquer(supprimerExterieur(j.etat(), id));
+    j.s.nommer.repondre(0);
+    expect(j.nom('halle1')).toBeUndefined();
+    const { e } = planter(j.etat(), 'halle1');
+    expect(texteDuChamp(e, L.halle1)).toBe('');
+    j.s.annuler();
+    expect(j.nom('halle1')).toBe('La Grande Halle');
+  });
+});
+
+describe('le champ « Son nom »', () => {
+  it('le même nom : le jeu dit lequel et ce que l’on lira ; vide : on lira de nouveau « Halle »', () => {
+    let { e } = planter(L.e, 'halle1', 'La Grande Halle');
+    ({ e } = planter(e, 'halle2'));
+    expect(avisDuNom(e, L.halle2, 'la grande halle')).toMatch(/^Halle 1 s’appelle déjà ainsi\. Ici, on lira « .* 2 »\.$/);
+    expect(avisDuNom(e, L.halle2, 'Le Vieux Bois')).toBe('');
+    expect(avisDuNom(e, L.halle1, ' ')).toBe('Sans rien d’écrit, on lira de nouveau « Halle ».');
+  });
+  it('une pancarte d’avant garde son texte : prêt dans le champ, il n’est pas le nom', () => {
+    const { e } = planter(L.e, 'maison1', undefined, 'Attention au chien');
+    expect([S.nomDonne(e, L.maison1), texteDuChamp(e, L.maison1)]).toEqual([undefined, 'Attention au chien']);
+  });
+  it('toucher le titre ouvre le champ à la place des actions, et le referme ; la carte s’agrandit pour l’avis', () => {
+    const j = jeu(planter(L.e, 'halle1').e);
+    j.tenir(9, 5);
+    j.r.nommer();
+    expect([ids(j.r), j.r.place.champ > 44, j.r.place.gestes]).toEqual([['+annuler'], true, 0]);
+    const { h } = j.r.place;
+    j.r.dire('Halle 2 s’appelle déjà ainsi. Ici, on lira « La Grande Halle 2 ».');
+    expect(j.r.place.h).toBeGreaterThan(h);
+    j.r.nommer();
+    expect([j.r.edition, ids(j.r)[0]]).toEqual([null, 'quantites']);
+  });
+});
+
+describe('la pancarte elle-même', () => {
+  it('« Pancarte », et dessous le lieu qu’elle nomme ; Écrire mène au champ du lieu', () => {
+    const { e, id } = planter(L.e, 'halle1');
+    const j = jeu(e);
+    j.tenir(9, 11.3);
+    expect([j.r.titre, j.r.dits]).toEqual(['Pancarte', ['Halle, rien d’écrit']]);
+    j.s.ecrire({ genre: 'exterieur', exterieurId: id });
+    expect([j.s.ecriture, j.r.edition?.cle]).toEqual([null, L.halle1]);
+  });
+  it('enlever une pancarte qui nomme : la question, une fois ; la redemander la retire ; « Oui » efface', () => {
+    const { e, id } = planter(L.e, 'halle1', 'La Grande Halle');
+    const j = jeu(e);
+    const enlever = (): boolean => j.s.appliquer(supprimerExterieur(j.etat(), id));
+    expect(enlever()).toBe(false);
+    expect(j.s.nommer.question).toMatchObject({ titre: 'Enlever la pancarte ?', texte: 'Le nom « La Grande Halle » sera effacé' });
+    expect(enlever()).toBe(false);
+    expect([j.s.nommer.question, j.nom('halle1')]).toEqual([null, 'La Grande Halle']);
+    enlever();
+    j.doigt(20, 9);
+    expect([j.s.nommer.question, j.nom('halle1')]).toEqual([null, 'La Grande Halle']);
+    enlever();
+    j.s.nommer.repondre(0);
+    expect([j.nom('halle1'), j.etat().exterieurs.some((x) => x.id === id), j.s.message?.texte]).toEqual([undefined, false, 'Pancarte enlevée. On lit « Halle ».']);
+  });
+  it('sans nom, elle s’enlève tout de suite', () => {
+    const { e, id } = planter(L.e, 'halle1');
+    const j = jeu(e);
+    expect(j.s.appliquer(supprimerExterieur(j.etat(), id))).toBe(true);
+    expect(j.s.nommer.question).toBeNull();
+  });
+  it('à portée de deux lieux : « Cette pancarte est pour… », un bouton par lieu ; à côté, elle reste un texte libre', () => {
+    const z = ((r) => { if (!r.ok) throw new Error(r.raison); return r.etat; })(S.creerZoneCommune(L.e, { ...p(29, 10), l: 10, h: 3 }));
+    const essai = (faire: (j: ReturnType<typeof jeu>) => void) => {
+      const r = poserExterieur(z, { type: 'pancarte_piquet', modele: 0, point: p(34, 10.35), angle: 0 });
+      if (!r.ok) throw new Error(r.raison);
+      const j = jeu(r.etat);
+      const { id } = j.etat().exterieurs.at(-1)!;
+      j.s.main = { genre: 'exterieur', type: 'pancarte_piquet', modele: 0 };
+      j.s.ecrire({ genre: 'exterieur', exterieurId: id });
+      expect(j.s.nommer.question!.choix.map((c) => c.mot)).toEqual(['La halle', 'La zone commune']);
+      expect(j.s.nommer.contours()).toHaveLength(2);
+      faire(j);
+      j.s.apercuTexte('Au Bon Foin');
+      j.s.finirEcriture(true);
+      return j;
+    };
+    const oui = essai((j) => j.s.nommer.repondre(0));
+    expect(oui.nom('halle2')).toBe('Au Bon Foin');
+    const non = essai((j) => j.s.nommer.repondre(null));
+    expect([non.nom('halle2'), non.etat().exterieurs.at(-1)!.texte]).toEqual([undefined, 'Au Bon Foin']);
+  });
+});

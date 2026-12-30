@@ -1,0 +1,212 @@
+import type { Vec } from '../../rendu/contrat';
+import { boite } from '../../rendu/formes';
+import type { EtatJeu } from '../contrat';
+import { PANCARTE_SIMPLE, aPorteeDuLieu, lieuDe, lieuDeLaPancarte, lieuxPossibles, nommerLieu, nomsPerdus, pancarteDuLieu, rattacherPancarte } from './lectures';
+import { boutonDuLieu, cibleDuLieu, contoursDuLieu, pres } from './lieux';
+import type { Choisie } from './selection';
+import type { Session } from './session';
+
+/** Une question posée sur place, au-dessus de la barre : « Oui », ou un bouton par réponse. */
+export interface QuestionLieu {
+  titre: string;
+  texte: string;
+  /** `voix` : ce que lit un lecteur d'écran. `cle` : le lieu à entourer quand on vise ce bouton. */
+  choix: readonly { mot: string; voix: string; cle?: string; faire(): void }[];
+  /** « Oui » effacera un nom. */
+  efface?: true;
+  /** On touche à côté. */
+  sinon?(): void;
+}
+
+/**
+ * Planter une pancarte pour un lieu, écrire son nom, et ce que l'on demande avant de l'effacer. Une partie de la session (`session.ts`), à part ; sans élément de page.
+ */
+export class Nommer {
+  /** Le lieu pour lequel une pancarte est en main ; null : elle vient de Construire, ou l'on n'en pose pas. */
+  private pour: string | null = null;
+  /** On écrit le nom de ce lieu, à la place des actions de son petit menu. `depose` : sa pancarte vient d'être posée. */
+  edition: { cle: string; depose: boolean } | null = null;
+  question: QuestionLieu | null = null;
+  /** La pancarte que l'on vient de poser depuis Construire : « Valider » donnera son texte comme nom à ce lieu. */
+  private neuve: { id: string; cle: string } | null = null;
+  private accepte = false;
+  /** Le bouton que l'on vise dans « Cette pancarte est pour… » : son lieu s'entoure seul. */
+  private vise: number | null = null;
+
+  constructor(private readonly s: Session) {}
+  private get etat(): EtatJeu {
+    return this.s.partie.etat;
+  }
+
+  // ───────────── Poser ─────────────
+
+  /** « Poser une pancarte » : la plus simple est en main, et le lieu s'entoure. */
+  planter(cle: string): void {
+    const l = lieuDe(this.etat, cle);
+    if (!l) return;
+    const { s } = this;
+    s.changerOnglet('jardin');
+    s.ouvrir(null);
+    s.prendre({ genre: 'exterieur', type: PANCARTE_SIMPLE.type, modele: 0 });
+    this.pour = cle;
+    const b = boite(contoursDuLieu(this.etat, l).flat());
+    if (Number.isFinite(b.x0)) s.camera.montrer(b);
+  }
+  /** Le lieu dont on pose la pancarte ; null si l'on a pris autre chose en main. */
+  get enCours(): string | null {
+    const { main } = this.s;
+    return this.pour !== null && main?.genre === 'exterieur' && main.type === PANCARTE_SIMPLE.type ? this.pour : null;
+  }
+  /** « Terminer », sans avoir rien posé : on revient en Agir. */
+  renoncer(): boolean {
+    if (this.enCours === null) return false;
+    this.pour = null;
+    this.s.changerOutil('agir');
+    return true;
+  }
+  consigne(): string | null {
+    const l = this.enCours !== null && lieuDe(this.etat, this.enCours);
+    return l ? `Pancarte en main : touche le sol ${pres(l)}.` : null;
+  }
+  /** Trop loin du lieu, elle ne se pose pas ; null : c'est bon, ou ce n'est pas notre affaire. */
+  refus(etat: EtatJeu, type: string, p: Vec): string | null {
+    const cle = this.enCours;
+    const l = cle !== null && lieuDe(etat, cle);
+    return !l || aPorteeDuLieu(etat, l.cle, { type, ...p }) ? null : `Trop loin : touche le sol ${pres(l)}.`;
+  }
+  /** Les contours à montrer : le lieu dont on pose la pancarte, ou ceux entre lesquels on choisit. */
+  contours(): readonly (readonly Vec[])[] {
+    const cles = this.enCours !== null ? [this.enCours] : (this.question?.choix ?? []).filter((_, i) => this.vise === null || this.vise === i).flatMap((c) => c.cle ?? []);
+    return cles.flatMap((cle) => { const l = lieuDe(this.etat, cle); return l ? contoursDuLieu(this.etat, l) : []; });
+  }
+
+  // ───────────── Écrire ─────────────
+
+  /** On veut écrire sur cette chose. Vrai : c'est une pancarte de lieu, et l'on s'en charge ; faux : le panneau d'écriture. `posee` : on vient de la poser. */
+  ecrire(c: Choisie, posee: boolean): boolean {
+    this.neuve = null;
+    if (c.genre !== 'exterieur') return false;
+    const id = c.exterieurId;
+    const { pour } = this;
+    this.pour = null;
+    if (posee && pour !== null) {
+      const r = rattacherPancarte(this.etat, id, pour);
+      if (r.ok) this.s.partie.vivre(r.etat);
+      this.ouvrir(pour, true);
+      return true;
+    }
+    const plusieurs = lieuxPossibles(this.etat, id);
+    if (plusieurs.length) { this.demanderLequel(id, plusieurs, posee, () => this.s.ecrirePanneau(c)); return true; }
+    const cle = lieuDeLaPancarte(this.etat, id);
+    if (cle === undefined) return false;
+    if (!posee) { this.ouvrir(cle, false); return true; }
+    this.retenir(id, cle);
+    return false;
+  }
+  /** Posée là, elle est à ce lieu : la réponse se garde, même si une zone vient l'entourer plus tard. */
+  private retenir(id: string, cle: string): void {
+    const r = rattacherPancarte(this.etat, id, cle);
+    if (r.ok) this.s.partie.vivre(r.etat);
+    this.neuve = { id, cle };
+  }
+  private demanderLequel(id: string, cles: readonly string[], posee: boolean, panneau: () => void): void {
+    const lieux = cles.flatMap((cle) => lieuDe(this.etat, cle) ?? []);
+    this.s.main = null;
+    this.question = {
+      titre: 'Cette pancarte est pour…', texte: '', sinon: panneau,
+      choix: lieux.map((l) => ({
+        mot: boutonDuLieu(this.etat, l, lieux), voix: `Cette pancarte est pour ${boutonDuLieu(this.etat, l, lieux)}`, cle: l.cle,
+        faire: () => { if (!posee) { const r = rattacherPancarte(this.etat, id, l.cle); if (r.ok) this.s.partie.vivre(r.etat); return this.ouvrir(l.cle, false); } this.retenir(id, l.cle); panneau(); },
+      })),
+    };
+    this.s.version++;
+  }
+  /** Le petit menu de ce lieu, avec le champ « Son nom » à la place des actions. */
+  ouvrir(cle: string, depose = false): void {
+    const l = lieuDe(this.etat, cle);
+    if (!l) return;
+    const { s } = this;
+    s.changerOutil('agir');
+    // La maison d'une famille, sur sa terre, n'a pas de petit menu : c'est leur carte qui en parle.
+    if (l.chez !== undefined) return s.familles.nommer(l.chez);
+    const b = boite(contoursDuLieu(this.etat, l).flat());
+    const centre = Number.isFinite(b.x0) ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : { x: l.x, y: l.y };
+    if (Number.isFinite(b.x0)) s.camera.montrer(b);
+    const c = cibleDuLieu(l);
+    this.edition = { cle, depose };
+    if (!s.recolte.derouler('point' in c ? { point: centre } : c, centre, s.camera.versEcran(centre), 'maisonId' in c || 'exterieurId' in c)) this.edition = null;
+    s.roulette.tenue = false;
+  }
+  /** Toucher le titre : le champ paraît, ou s'en va. */
+  basculer(cle: string): void {
+    this.edition = this.edition?.cle === cle ? null : { cle, depose: false };
+  }
+  /** « Garder ». Vrai : c'est fait. */
+  garder(cle: string, texte: string): boolean {
+    this.s.nouvelleAction();
+    if (!this.s.recolte.appliquer(nommerLieu(this.etat, cle, texte))) return false;
+    this.edition = null;
+    return true;
+  }
+  /** Le panneau d'écriture vient d'être validé : sur une pancarte neuve, ce texte est aussi le nom du lieu. */
+  finirPanneau(garde: boolean, texte: string): void {
+    const { neuve } = this;
+    this.neuve = null;
+    if (garde && neuve && texte.trim() && pancarteDuLieu(this.etat, neuve.cle) === neuve.id) this.s.recolte.appliquer(nommerLieu(this.etat, neuve.cle, texte));
+  }
+  /** Ce que l'on écrit deviendra-t-il un nom ? Il n'a alors que 24 lettres. */
+  get nomme(): boolean {
+    return this.neuve !== null;
+  }
+
+  // ───────────── Effacer ─────────────
+
+  /** Ce geste effacerait un nom : la question d'abord. Vrai : le geste attend « Oui ». Le redemander la retire. */
+  perdrait(avant: EtatJeu, apres: EtatJeu): boolean {
+    return (this.retenu = this.effacerait(avant, apres));
+  }
+  /** Le dernier geste attend « Oui », ou l'on vient d'y renoncer : rien n'a changé. */
+  retenu = false;
+  private effacerait(avant: EtatJeu, apres: EtatJeu): boolean {
+    if (this.accepte) return false;
+    const perdus = nomsPerdus(avant, apres);
+    const [p] = perdus;
+    // Un autre geste a passé : la question d'avant ne vaut plus.
+    if (!p) { if (this.question?.efface) this.question = null; return false; }
+    const noms = perdus.map((x) => `« ${x.nom} »`).join(' et ');
+    const texte = perdus.length > 1 ? `Les noms ${noms} seront effacés` : `Le nom ${noms} sera effacé`;
+    const ou = (e: EtatJeu): Vec | undefined => e.exterieurs.find((x) => x.id === pancarteDuLieu(avant, p.cle));
+    const [la, ici] = [ou(avant), ou(apres)];
+    // La pancarte s'en va, on l'éloigne, ou c'est le lieu qui se retire : une clôture ôtée, un chemin sur le bord du champ.
+    const [titre, fait] = p.partie ? ['Enlever la pancarte ?', 'Pancarte enlevée.'] : la && ici && (la.x !== ici.x || la.y !== ici.y) ? ['Éloigner la pancarte ?', 'Pancarte éloignée.'] : ['Séparer la pancarte de ce lieu ?', 'La pancarte n’est plus à ce lieu.'];
+    if (this.question?.texte === texte) { this.question = null; this.s.version++; return true; }
+    this.question = {
+      titre, texte, efface: true,
+      choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire: () => {
+        this.accepte = true;
+        try { this.s.partie.valider(apres, avant); } finally { this.accepte = false; }
+        this.s.selection.revalider(this.etat);
+        this.s.nouvelleAction();
+        this.s.avis(`${fait} On lit « ${p.nu} ».`, 'info', true);
+      } }],
+    };
+    this.s.vibrer(12);
+    this.s.version++;
+    return true;
+  }
+  viser(i: number | null): void {
+    if (this.vise === i) return;
+    this.vise = i;
+    this.s.version++;
+  }
+  /** `i` : le bouton touché ; null : on a touché à côté. */
+  repondre(i: number | null): void {
+    const { question } = this;
+    if (!question) return;
+    this.question = null;
+    this.vise = null;
+    this.s.version++;
+    if (i === null) question.sinon?.();
+    else question.choix[i]?.faire();
+  }
+}

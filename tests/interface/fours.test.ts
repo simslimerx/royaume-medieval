@@ -65,7 +65,7 @@ describe('la fiche d’un four', () => {
     const g = t.s.recolte.lire()!;
     expect(g.avance!.texte).toBe('Charbon de bois : on la remplit');
     expect(g.infos![0]).toMatchObject({ ressource: 'bois', texte: '12 bûches', etat: 'Tu en as assez' });
-    expect(g.lignes.map((x) => x.id)).toEqual(['mener', 'priorite', 'encore', 'annuler', 'ici']);
+    expect(g.lignes.map((x) => x.id)).toEqual(['mener', 'priorite', 'encore', 'annuler', 'ici', 'pancarte']);
     t.s.recolte.faire('encore');
     expect(t.s.recolte.lire()!.lignes.map((x) => x.id)).toContain('derniere');
     t.s.recolte.faire('annuler');

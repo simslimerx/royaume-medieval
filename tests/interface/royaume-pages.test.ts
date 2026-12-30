@@ -221,6 +221,7 @@ describe('la page Maisons', () => {
     p.toucher('rangee/a-faire');
     expect(p.contenu().textContent).toContain('1 habitant sans lit');
   });
+  // Seule halle du pays : « Halle », comme dans Réserves. Elle se lisait « Halle 4 » ici, comptée avec les maisons.
   it('le toit d’une halle : une ligne dans « À faire » quand il presse, et rien d’autre', () => {
     const { x: X, y: Y } = pays.logis;
     let e: EtatJeu | null = null;
@@ -241,7 +242,7 @@ describe('la page Maisons', () => {
     const p = ouvrir(toits(0.1), 'Logements');
     expect(p.lignes(TITRE).some((l) => /Halle/.test(l[0]!))).toBe(false);
     p.toucher('rangee/a-faire');
-    const ligne = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r')).map(lire).find((l) => l[1] === 'Halle 4');
+    const ligne = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r')).map(lire).find((l) => l[1] === 'Halle');
     expect([ligne![0], ligne!.at(-1)]).toEqual(['Toit troué', '[Réparer]']);
     const bon = ouvrir(toits(0.6), 'Logements');
     bon.toucher('rangee/a-faire');

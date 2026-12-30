@@ -40,6 +40,7 @@ import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
 import { creerCarteFamille } from './carteFamille';
 import { creerCarteRencontre } from './carteRencontre';
+import { creerQuestionLieu } from './questionLieu';
 import { creerQuestionTerrain } from './questionCarte';
 import { estDeFamille } from '../../simulation';
 import { lireVersion } from './meubler/donnees';
@@ -445,6 +446,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   } });
   const carteRencontre = creerCarteRencontre(s, peintre);
   const questionTerrain = creerQuestionTerrain(s);
+  const questionLieu = creerQuestionLieu(s);
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
   const chercherIci = (): void => {
@@ -506,7 +508,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, carteRencontre.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, questionLieu.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -836,6 +838,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     carteFamille.suivre(performance.now());
     carteRencontre.suivre(performance.now());
     questionTerrain.suivre();
+    questionLieu.suivre();
     menuMeubler.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();

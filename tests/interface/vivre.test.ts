@@ -150,7 +150,7 @@ describe('un chantier', () => {
     expect(t.s.toits.has(id)).toBe(true);
     t.s.basculerToitDe(id);
     t.s.toucherLong(t.px(p.x, p.y));
-    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['toit', 'ici', '+modifier', '+annuler']);
+    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['pancarte', 'toit', 'ici', '+modifier']);
     t.s.roulette.lancer('+modifier');
     expect(t.s.outil).toBe('batir');
   }, 60000);
@@ -630,7 +630,7 @@ describe('le champ', () => {
     const p = en(19, 25);
     t.toucher(p.x + 0.5, p.y + 0.5);
     expect(fiche(t)).toMatchObject({ titre: 'Champ de légumes', avance: { texte: 'À bêcher' } });
-    expect(fiche(t).lignes.map((l) => l.id)).toEqual(['champ', 'culture', 'supprimer']);
+    expect(fiche(t).lignes.map((l) => l.id)).toEqual(['champ', 'culture', 'supprimer', 'pancarte']);
     t.s.recolte.faire('champ');
     expect(ligne(t, 'champ').sorte).toBe('demandee');
     for (let i = 0; i < 20 && champs(etat(t))[0]!.phase !== 'pousse'; i++) heures(t, 12);
