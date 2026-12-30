@@ -41,7 +41,7 @@ import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
 import { blocageLegende, forgerLegende, travailLegende } from './legendes';
-import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
+import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, outilDuTravail, outilsLibres, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
 import { OUTIL_DU_GESTE } from './donnees/outils';
 import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
@@ -930,6 +930,16 @@ function auxAutres(m: Monde, p: Personne, t: Travail, attendus: ReadonlyMap<stri
   const n = la + (attendus.get(t.cle) ?? []).filter((q) => !presse || loin(q) < loin(p) + PRES_POUR_URGENCE).length;
   return n > 0 && (t.cle[0] === 'p' ? assezDeBras(t, n) : n >= t.ensemble);
 }
+/** Le dernier outil libre, qu'un des siens reprendra après son repas, ou s'apprête à prendre pour un autre ouvrage : le personnage du joueur ne le lui enlève pas. Sauf pour ce qui presse davantage. */
+function outilAttendu(m: Monde, p: Personne, t: Travail, attendus: ReadonlyMap<string, readonly Personne[]>): boolean {
+  const g = m.sim.outils ? outilDuTravail(m, t) : null;
+  if (!g?.requis) return false;
+  const memeOutil = (cle: string | undefined): boolean => { const u = cle === t.cle ? null : travailDe(m, cle); const o = u && outilDuTravail(m, u); return !!o?.requis && o.outil === g.outil && (!t.presse || u!.presse === true); };
+  let n = 0;
+  for (const q of m.sim.personnes) if (q.statut === 'solde' && q.activite.cle === undefined && PAUSES.has(q.activite.genre) && q.poste && memeOutil(q.poste.cle.slice(0, q.poste.cle.lastIndexOf('/')))) n++;
+  for (const [cle, l] of attendus) if (memeOutil(cle)) n += l.length;
+  return n > 0 && outilsLibres(m, g.outil, p.id) <= n;
+}
 /** Le champ qui n'attend plus : mûr, étouffé par l'herbe, à préparer quand les vivres manquent ou quand sa saison va passer. */
 function saisonPresse(m: Monde, t: Travail): boolean {
   if (t.cle[0] !== 'p' && t.cle[0] !== 's') return false;
@@ -960,8 +970,8 @@ export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => b
   if (p.statut !== 'joueur' || !m.sim.personnes.some((q) => q.statut === 'solde')) return lePlusUtile(m, p, voulu);
   // Il prend ce qui reste, une fois ses gens servis. Sans rien d'autre, il donne la main au champ où il y a encore une place.
   const attendus = promis(m);
-  return lePlusUtile(m, p, (t) => voulu(t) && !auxAutres(m, p, t, attendus))
-    ?? lePlusUtile(m, p, (t) => voulu(t) && t.cle[0] === 'p' && m.sim.personnes.filter((q) => yEst(q, t)).length + (attendus.get(t.cle)?.length ?? 0) < t.ensemble);
+  return lePlusUtile(m, p, (t) => voulu(t) && !auxAutres(m, p, t, attendus) && !outilAttendu(m, p, t, attendus))
+    ?? lePlusUtile(m, p, (t) => voulu(t) && t.cle[0] === 'p' && m.sim.personnes.filter((q) => yEst(q, t)).length + (attendus.get(t.cle)?.length ?? 0) < t.ensemble && !outilAttendu(m, p, t, attendus));
 }
 /** Le personnage du joueur travaille de lui-même à ce champ, et ses gens y arrivent : leur laisse-t-il la place ? Oui s'il est de trop, ou s'ils suffisent et qu'il a autre chose à faire. */
 export function laisseLeChamp(m: Monde, p: Personne, t: Travail): boolean {

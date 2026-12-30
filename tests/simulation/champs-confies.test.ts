@@ -166,10 +166,24 @@ describe('être chargé d’un champ n’est pas y être', { timeout: 240_000 },
   it.each(AVANT)('mûr, %i m sur %i (%s) : rentré aussi vite qu’avant, avec un, deux ou trois ouvriers', (l, h, culture, avant) => {
     avant.forEach((heures, i) => expect(moisson(deuxTravaux(mur(village(l, h, i + 1, { culture }))), 300)).toBeLessThanOrEqual(Math.max(heures * 1.2, heures + 2)));
   });
+  /** Les vrais outils, et un seul de cette sorte. */
+  const unSeul = (e0: EtatJeu, outil: 'faux' | 'pelle'): EtatJeu => {
+    const e = ok(S.activerOutils(e0)).etat;
+    const o = e.simulation!.outils!;
+    return { ...e, simulation: { ...e.simulation!, outils: { ...o, liste: [...o.liste.filter((x) => x.outil !== outil), { id: 'seul', outil, qualite: 'fer', usure: 0, reparations: 0 }] } } };
+  };
+  it('avec une seule pelle et deux champs, le personnage ne prend pas l’outil que l’ouvrier a posé pour manger', () => {
+    let e = unSeul(village(10, 10, 2, { consignes: [] }), 'pelle');
+    const c = e.simulation!.parcelles[0]!.cases[0]!;
+    e = ok(S.creerChamp(e, rect(c.x, c.y + 11, 10, 6), 'legumes')).etat;
+    // Un champ entamé se finit avant que l'autre ne commence : jamais deux champs à moitié bêchés plus de trois heures.
+    let deux = 0;
+    suivre(e, 24 * 4, (x) => { if (x.simulation!.parcelles.every((p) => p.phase === 'friche' && p.fait > 0.5)) deux++; });
+    expect(deux).toBeLessThan(180);
+  });
   it('avec une seule faux, et des buissons à débroussailler, la moisson n’attend pas', () => {
     let e = mur(village(12, 12, 1));
-    const { outils } = e.simulation!;
-    if (outils) e = { ...e, simulation: { ...e.simulation!, outils: { ...outils, liste: outils.liste.filter((o, i, l) => o.outil !== 'faux' || l.findIndex((x) => x.outil === 'faux') === i) } } };
+    e = unSeul(e, 'faux');
     for (const s of proches(e, 'buisson', 12)) { const r = S.designer(rallier(e, s), { genre: 'debroussailler', sauvageId: s.id }); if (r.ok) e = r.etat; }
     expect(moisson(e, 300)).toBeLessThan(60);
   });
