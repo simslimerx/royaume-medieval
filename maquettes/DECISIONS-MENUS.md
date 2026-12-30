@@ -20,6 +20,7 @@ Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celle
   - Toucher la case ouvre d'abord « Il en manque 12 » / « Pour tes chantiers, il en faut 21 » / **Voir** (le chantier qui attend), puis où cela se trouve. La voix lit « Planches : 9 sur 21, il en manque 12 ».
   - C'est pour les quantités : cases, coûts, listes de matériaux. Les phrases de « À faire » (« Il manque 5 jours de nourriture ») restent des phrases.
   - Vaut aussi pour les coûts dans Construire et sur un chantier ; ces pages-là seront montrées plus tard, ne pas les refaire avant.
+- **Demander « Oui »** (30 décembre) : dans tout le jeu, une question avant une dépense de 100 pièces ou plus, ou avant un geste sans retour. Sur place, juste dessous, sans fenêtre, comme pour Renvoyer : la question avec le prix, puis **Oui**. Toucher ailleurs ou refermer annule. En dessous de 100 pièces, et si cela s'annule, tout se fait au premier toucher.
 - **Une chose n'est qu'à un endroit** : les collets sont dans Chasse, plus dans Outils.
 
 ## Les nouveaux noms (30 décembre)
@@ -530,6 +531,63 @@ Rien pour le moment.
 - **R6, pas encore le bon rangement** : le bouton dit **Poser** et ouvre Construire au bon endroit ; sinon **Ranger**.
 - **R7, « Plein : coffre »** : **Poser** ouvre toujours les abris, comme c'est écrit. Rien à changer.
 - **R8, l'ordre de « Rangements »** : par bâtiment, comme maintenant.
+
+### 30 décembre, séries quatre à huit (Argent, Menu, Outils, Bêtes, Gens, Mon rang)
+
+Le créateur a répondu lui-même aux questions marquées **(lui)**. Pour les autres, plus petites, il a choisi de prendre ta recommandation ; il en a la liste et peut encore changer d'avis.
+
+**Demander « Oui »** **(lui)** : voir le standard. Vaut pour G1 et G2 (bête, cheval, charrette, meuble commandé, dès 100 pièces), G6 (faire grâce), G12 (effacer une dette), H6 (faire venir une famille, racheter une maison), H8 (demander en mariage, la même question que sur la carte), H9 (une terre, une dot).
+
+**Argent**
+- **G3** : « Approche-toi » redit dans le total du bas quand le panier est plein.
+- **G4** **(lui)** : sans aucune famille, le réglage de l'impôt reste visible sous la phrase.
+- **G5** : un mot par impôt ; la case « Les familles » et l'alerte disent le vrai total.
+- **G7** : la phrase sur les marchandises reste en entier, en rouge, juste au-dessus d'« Emprunter ».
+- **G8** : « 9 pièces de plus à rendre ».
+- **G9** : une ligne avec **Voir** sous les cases, pour la garantie choisie.
+- **G10** : le rappel dit aussi qu'on ne peut pas bâtir sur une terre en garantie.
+- **G11** : la phrase dit que le prêteur prend d'abord les pièces de la bourse (sauf au coffre), puis la garantie.
+- **G13** : les familles qui doivent au marchand gardent leur ligne, sans bouton, après celles qui te doivent.
+
+**Le Menu**
+- **N1** : sept ressources, puis la recherche, qui accepte aussi un nom de famille.
+- **N2** : « Éteinte » seulement.
+- **N3** : Menu ouvert pendant qu'on construit : toucher la carte le ferme et l'on reste dans Construire. Partout ailleurs, on passe en Agir.
+- **N4** : le Menu de l'Atelier se refait en lignes (voir sa section).
+
+**Outils**
+- **O1** **(lui)** : outil de fer qui ne se répare plus : **Commander** (en fer) s'il y a un forgeron, sinon **Tailler** (en bois).
+- **O2** : **Arrêter** une commande pas encore commencée, comme dans Chasse.
+- **O3** **(lui)** : la case dit combien il y en a, « fer, 6 en tout ».
+
+**Bêtes**
+- **B1** **(lui)** : sans mangeoire, « Nourrir » devient **Poser** et ouvre Construire à la mangeoire ; s'il manque seulement le foin ou le grain, il reste gris avec la raison.
+- **B2** : en hiver sans étable, en rouge sous la ligne à soigner : « Il lui faut aussi une étable ».
+- **B3** **(lui)** : « Foin pour l'hiver, 35 / 284 » du début de l'été à la fin de l'hiver, s'il en manque.
+- **B4** **(lui)** : « 3 moutons partent demain » dans leur enclos, avec **Garder**.
+
+**Mes gens**
+- **H1** **(lui)** : « Prêté aux Noël, encore 3 jours » sur sa ligne ; **Rappeler** dans sa fiche.
+- **H2** **(lui)** : au-delà de 20 personnes, ceux qui ont un souci d'abord, puis une rangée repliée par métier.
+- **H3** **(lui)** : dans « À faire », « Plus assez pour les salaires » / « 18 pièces par jour, tu en as 12 ».
+- **H4** **(lui)** : « A pris froid » en rouge sur sa ligne ; le conseil du jeu dans sa fiche.
+
+**Métiers, Voisins, Ma famille**
+- **H5** : écrire une phrase courte pour chacun des 32 métiers qui n'en ont pas.
+- **H7** : **Refuser** à côté de **Donner**.
+- **H10** **(lui)** : la fin de vie annoncée est aussi dans « À faire », avec **Voir**.
+
+**Mon rang**
+- **K1** : « Triche utilisée 3 fois » tout en bas.
+- **K2** : une ligne, « Il te le proposera dans 48 jours ».
+- **K3** : la garantie n'est dite que pour les maisons.
+- **K4** : les marches de Niveaux ne se touchent pas.
+- **K5** **(lui)** : assez riche mais pas encore ce rang : la phrase de Rang, « Assez riche pour être Métayer… », avec la raison.
+- **K6** : dans le cadre Estime, « Ceux qui vivent chez toi : la barre jaune ».
+- **K7** : accorder les phrases du jeu aux cinq mots de la réputation (texte seulement).
+- **K8** : la phrase sur l'oubli reste à la voix.
+- **K9** : une rangée par an, même après des dizaines d'années.
+- **K10** : sur ordinateur, comme la maquette.
 
 ## Demandé d'avance
 

@@ -17,6 +17,12 @@
    ]
   },
   {
+   "menu": "Demander Oui, partout",
+   "lignes": [
+    "Une question avant une dépense de 100 pièces ou plus, ou avant un geste sans retour. Le reste se fait au premier toucher."
+   ]
+  },
+  {
    "menu": "Royaume, Aujourd’hui",
    "lignes": [
     "La version B, « l’essentiel d’abord », en compact : phrases courtes, petits boutons alignés, peu d’espace.",
@@ -80,7 +86,8 @@
    "lignes": [
     "La version B : « À faire » d’abord, une rangée fermée, les outils usés ou qui manquent, avec Réparer ou Tailler.",
     "« En bon état » : les autres en petites cases, avec leur jauge.",
-    "« Pêche », en bas. Les collets sont seulement dans Chasse."
+    "« Pêche », en bas. Les collets sont seulement dans Chasse.",
+    "La case dit combien il y en a. Un outil de fer fini : Commander s’il y a un forgeron, sinon Tailler."
    ]
   },
   {
@@ -90,7 +97,8 @@
     "« À faire » : seulement ce qui ne peut pas attendre, les bêtes malades ou qui ont faim, avec le nom de l’enclos.",
     "« À faire » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
     "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
-    "Les mêmes bêtes dans deux enclos restent séparées."
+    "Les mêmes bêtes dans deux enclos restent séparées.",
+    "Sans mangeoire, le bouton devient Poser. Le foin d’hiver se montre de l’été à l’hiver. Les bêtes qui partent demain ont un bouton Garder."
    ]
   },
   {
@@ -103,7 +111,9 @@
     "« Le reste », replié : le babillard et ceux de passage.",
     "Salaire et Renvoyer s’ouvrent dans la fiche, juste sous les boutons.",
     "Travaux et Nouvel avis gardent leur page, serrée, sans « De passage ».",
-    "Trop loin pour t’entendre : c’est écrit, avec le bouton Y aller."
+    "Trop loin pour t’entendre : c’est écrit, avec le bouton Y aller.",
+    "Au-delà de 20 personnes : les soucis d’abord, puis une rangée par métier.",
+    "Un ouvrier prêté ou qui a pris froid le dit sur sa ligne. Plus assez pour les salaires : dans « À faire »."
    ]
   },
   {
@@ -133,7 +143,8 @@
     "« À faire » en haut, fermée : le prénom d’un bébé se choisit sur place, le métier d’un enfant ouvre sa page.",
     "La fiche : Métier, Prénom, Chronique et Voir ; plus de page à part pour chacun.",
     "« Ta maison », en bas : souhaiter un enfant, passer la main, tes couleurs, le nom de ta maison.",
-    "Les pages Métier, Mon héritier et Mes couleurs, serrées ; le fanion change dès qu’on touche."
+    "Les pages Métier, Mon héritier et Mes couleurs, serrées ; le fanion change dès qu’on touche.",
+    "La fin de vie annoncée est aussi dans « À faire »."
    ]
   },
   {
@@ -150,7 +161,8 @@
    "lignes": [
     "L’escalier : chaque marche est plus longue que celle du dessous ; la tienne en rouge, les prochaines en pointillé.",
     "En haut, ton niveau et le prochain, avec ce qu’il demande.",
-    "Sur ta marche, une ligne « Toi » : ton portrait et ce que tu as."
+    "Sur ta marche, une ligne « Toi » : ton portrait et ce que tu as.",
+    "Assez riche mais pas encore ce rang : la page dit pourquoi."
    ]
   },
   {
@@ -181,7 +193,8 @@
    "lignes": [
     "Le curseur vert, doré, rouge, avec le mot à côté (« 10 %, supportable ») et un compteur.",
     "Trois cases qui changent tout de suite : pièces par an, les familles, l’estime.",
-    "Faire grâce et Appliquer, côte à côte."
+    "Faire grâce et Appliquer, côte à côte.",
+    "Sans aucune famille, on peut quand même régler l’impôt."
    ]
   },
   {
