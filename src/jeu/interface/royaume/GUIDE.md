@@ -72,6 +72,8 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - Le petit bouton fait 76 sur 32 à l'œil et 44 de haut pour le doigt : c'est sa vraie boîte, les essais la mesurent. Ne pas lui donner d'autre hauteur.
 - `cle` doit être unique sur la page (« À faire » et la section ont chacun la leur) et stable : c'est elle qui rend le clavier au bouton quand la page se redessine.
 
+- Les pages de Gens partagent `qui.ts` (styles : `gens.css`) : `ligne` (une personne ou une famille, sa fiche dessous, une seule à la fois), `gestes` (les boutons d'une fiche), `faits`, `nommer` (un nom à écrire), `dedans` (une page intérieure), `surPlace` (rien ne bouge sous le doigt). Un même portrait ne peut pas être à deux endroits : donner un autre `ou` à `dessinGens`.
+
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 
 ```ts
