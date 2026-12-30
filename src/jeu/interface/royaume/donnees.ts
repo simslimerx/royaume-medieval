@@ -13,7 +13,7 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
@@ -147,7 +147,16 @@ export interface Logement {
   id: string;
   nom: string;
   detail: string;
+  /** Une maison, ou un abri de fortune où l'on dort mal. */
+  genre: 'maison' | 'abri';
+  /** Prêtée ou vendue à cette famille : ses lits ne sont plus pour les gens du joueur. */
+  famille?: string;
+  /** Places prêtes, pour ceux que l'on loge. */
   couchages: number;
+  /** Lits posés, prêts ou non ; dans un abri, ses places. */
+  poses: number;
+  /** « Murs à mi-hauteur », pendant les travaux. */
+  etape?: string;
   /** 0..1 pendant les travaux. */
   avancement?: number;
   /** L'état de son toit, et de quoi le réparer. */
@@ -328,15 +337,16 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
     const lits = meublesDeMaison(etat, h.id).filter((m) => estLit(m.type));
     const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
     const c = enCours.get(h.id);
+    const famille = familleDansMaison(etat, h.id)?.nom;
     const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
     const toit = c ? null : etatToit(etat, h.id);
     const reparer = toit && aReparer(etat).find((r) => r.maisonId === h.id);
-    return [{ id: h.id, nom: nomMaison(etat, i), ...(toit && { toit }), ...(reparer && { reparer }), detail, couchages: prets, ou: { x: h.x, y: h.y }, ...(c && { avancement: cran(c.avancement) }) }];
+    return [{ id: h.id, nom: nomMaison(etat, i), ...(toit && { toit }), ...(reparer && { reparer }), detail, genre: 'maison', ...(famille && { famille }), couchages: famille ? 0 : prets, poses: famille ? 0 : lits.length, ou: { x: h.x, y: h.y }, ...(c && { etape: c.nom, avancement: cran(c.avancement) }) }];
   });
   const abris = etat.exterieurs.filter((x) => Object.hasOwn(ABRIS, x.type)).map((x): Logement => {
     const c = enCours.get(x.id);
     const couchages = estFait(etat, x.id) ? ABRIS[x.type]!.dormeurs : 0;
-    return { id: x.id, nom: nomDe(etat, x.id), detail: c ? 'En chantier' : `${pluriel(couchages, 'place')}, on y dort mal`, couchages, ou: { x: x.x, y: x.y }, ...(c && { avancement: cran(c.avancement) }) };
+    return { id: x.id, nom: nomDe(etat, x.id), detail: c ? 'En chantier' : `${pluriel(couchages, 'place')}, on y dort mal`, genre: 'abri', couchages, poses: couchages, ou: { x: x.x, y: x.y }, ...(c && { etape: 'En chantier', avancement: cran(c.avancement) }) };
   });
   return [...maisons, ...abris];
 }
@@ -439,10 +449,11 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     manques.splice(apres, 0, { id: 'materiaux', niveau: 'attention', phrase: `Pour tes chantiers, il manque en tout ${enumerer(materiaux.map((m) => m.texte))}.`, ressource: materiaux[0]!.id });
   }
   const sansLit = habitants.length - couchages;
+  const prises = new Set(logements.filter((l) => l.famille).map((l) => l.id));
   // Quand quelqu'un dort mal, la simulation le dit déjà.
   if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) {
     // Un lit posé, que ton personnage n'a pas encore installé, ne manque plus : il attend son tour.
-    const poses = etat.meubles.filter((m) => m.maisonId !== undefined && estLit(m.type) && !estFait(etat, m.id)).length;
+    const poses = etat.meubles.filter((m) => m.maisonId && !prises.has(m.maisonId) && estLit(m.type) && !estFait(etat, m.id)).length;
     manques.push({ id: 'lits', niveau: 'attention', phrase: poses < sansLit ? `Il manque ${pluriel(sansLit - poses, 'lit')} : bâtis une maison et pose un lit dedans.` : poses > 1 ? 'Tes lits sont posés : ils seront installés bientôt.' : 'Ton lit est posé : il sera installé bientôt.' });
   }
 

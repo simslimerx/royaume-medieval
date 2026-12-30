@@ -3,6 +3,7 @@ import type { Vec } from '../../../rendu/contrat';
 import type { Personne } from '../../../rendu/personnages';
 import type { Consigne, ResultatTache } from '../lectures';
 import type { EtatJeu } from '../../contrat';
+import type { Standard } from './standard';
 
 /** Une commande de la simulation, à appliquer sur l'état du moment. */
 export type Commande = (etat: EtatJeu) => ResultatTache;
@@ -16,8 +17,19 @@ type Zone = NonNullable<Consigne['zone']>;
 /** Choisir un coin sur la carte : la page se ferme, puis revient. */
 export type Zoner = (travaux: Consigne['travaux'], depuis: Zone | undefined, rendre: (z: Zone | null) => void) => void;
 
+/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger` : Construire, Meubler ; `abris`, `champs`, `village` : Construire, Jardin ; `batir` : Construire, Bâtir ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
+export type Destination = 'dormir' | 'ranger' | 'abris' | 'champs' | 'village' | 'batir' | 'commun' | 'agir';
+
 /** Ce que la page prête à ses rubriques. */
 export interface Outils {
+  /** Titres, lignes, petits boutons, cases et rangées du standard (`GUIDE.md`). */
+  readonly std: Standard;
+  /** Ferme la page et ouvre le jeu au bon endroit, avec une phrase s'il en faut une. Absent : on ne mène nulle part d'ici. */
+  mener?(ou: Destination, dit?: string): void;
+  /** Une phrase en haut de la page, comme la réponse à une commande. */
+  dire(texte: string): void;
+  /** Ferme la page et montre cet endroit sur la carte : ce que fait « Voir ». */
+  montrer(cle: string, ou: Vec): void;
   /** Écrit un nombre ; avec les niveaux, les grands nombres comme dans la barre du haut : « 120 k ». */
   nombre(n: number): string;
   /** Ouvre une lettre par-dessus la page. */
@@ -34,7 +46,7 @@ export interface Outils {
   quitter(): void;
   /** Prend cet objet en main pour le poser sur la carte : la page se ferme. Absent : on ne pose rien d'ici. */
   poser?(type: string): void;
-  /** « Voir » : la carte va à cet endroit. */
+  /** « Voir » souligné des pages d'avant le standard ; les autres prennent `std.voir`. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   section(titre: string, ...corps: (HTMLElement | null)[]): HTMLElement;
   cadre(classe: string, lignes: HTMLElement[]): HTMLElement;
@@ -50,6 +62,8 @@ export interface Rubrique {
   /** Relit l'état ; ce qu'elle rend dit s'il faut redessiner. */
   lire(etat: EtatJeu): unknown;
   corps(): HTMLElement;
+  /** Combien de lignes sa rangée « À faire » aurait : le point rouge de la bulle, même quand la page n'est pas ouverte. Absent : elle n'en a pas, ou elle n'est pas encore au standard (`points.ts`). */
+  presse?(etat: EtatJeu): number;
   /** Quitte un écran intérieur ; faux s'il n'y en a pas. */
   reculer(): boolean;
   ouvrir(sujet?: SujetGens): void;

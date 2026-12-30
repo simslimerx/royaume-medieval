@@ -10,7 +10,7 @@ import { rangerMetiers } from '../../src/jeu/interface/royaume/metiers';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import { direOuvert, direProchain, echelleVisible, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
-import { type EcranRoyaume, ONGLETS_ROYAUME, rubriquesRoyaume } from '../../src/jeu/interface/royaume/rubriques';
+import { type EcranRoyaume, ONGLETS_ROYAUME, cheminDe, rubriquesRoyaume } from '../../src/jeu/interface/royaume/rubriques';
 import { MINERAUX_NEUFS, bref, lireRoyaume, parRubrique } from '../../src/jeu/interface/royaume/donnees';
 import { brancherCarte, deserialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -64,13 +64,18 @@ describe('où tout se range', () => {
   });
   it('allumé, cinq rubriques ; chaque écran d’avant y est une seule fois', () => {
     const r = rubriquesRoyaume(true, true);
-    expect(r.map((x) => x.nom)).toEqual(['Aujourd’hui', 'Mon rang', 'Gens', 'Biens', 'Argent']);
+    expect(r.map((x) => x.nom)).toEqual(['Aujourd’hui', 'Mon rang', 'Gens', 'Domaine', 'Argent']);
     const ecrans = r.flatMap((x) => x.ecrans.flatMap((e) => e.ecran ?? []));
     expect(new Set(ecrans).size).toBe(ecrans.length);
     expect(ecrans).toEqual(expect.arrayContaining([...ONGLETS_ROYAUME]));
     for (const x of r) expect(x.ecrans.length).toBeLessThanOrEqual(5);
-    expect(r.flatMap((x) => x.ecrans.flatMap((e) => [...(e.ecran ? [] : [e.nom]), ...(e.bientot ?? [])]))).toEqual(['Justice', 'Vassaux', 'Estime et réputation', 'Chronique', 'Familles', 'Ma famille', 'Lieux communs', 'Marché', 'Impôts', 'Prêts']);
+    expect(r.flatMap((x) => x.ecrans.flatMap((e) => [...(e.ecran ? [] : [e.nom]), ...(e.bientot ?? [])]))).toEqual(['Justice', 'Vassaux', 'Réputation', 'Chronique', 'Voisins', 'Ma famille', 'Lieux communs', 'Marché', 'Impôts', 'Prêts']);
     expect(rubriquesRoyaume(true, false).flatMap((x) => x.ecrans.map((e) => e.nom))).not.toContain('Métiers');
+  });
+  it('les phrases qui renvoient à une page disent son nom d’aujourd’hui', () => {
+    expect((['Chasse', 'Familles', 'Gens', 'Échelle', 'Estime et réputation', 'Logements', 'Aujourd’hui'] as const).map(cheminDe)).toEqual(['Royaume, Domaine, Chasse', 'Royaume, Gens, Voisins', 'Royaume, Gens, Mes gens', 'Royaume, Mon rang, Niveaux', 'Royaume, Mon rang, Réputation', 'Royaume, Domaine, Maisons', 'Royaume, Aujourd’hui']);
+    const sources = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
+    expect(Object.entries(sources).flatMap(([f, t]) => (t.match(/(Royaume, )(Biens|Réserves)|Gens, (Ouvriers|Familles)\b|Mon rang, (Échelle|Estime)/g) ?? []).map((x) => `${f} : ${x}`))).toEqual([]);
   });
   it('rien ne s’est perdu : tout ce que montrait la page d’avant est dans la nouvelle', () => {
     for (const [nom, e] of [['village', village], ['mine', mine]] as const) {
@@ -94,7 +99,7 @@ describe('où tout se range', () => {
     expect(p.contenu().textContent).toContain('Terre de côté');
   });
   it('les adresses d’avant ouvrent la bonne rubrique', () => {
-    for (const [ecran, rubrique] of [['Réserves', 'Biens'], ['Logements', 'Biens'], ['Commerce', 'Argent'], ['Gens', 'Gens'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
+    for (const [ecran, rubrique] of [['Réserves', 'Domaine'], ['Logements', 'Domaine'], ['Commerce', 'Argent'], ['Gens', 'Gens'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
       const p = ouvrir(riche, ecran);
       expect(p.racine().tous().filter((x) => x.className === 'bi' && x.getAttribute('aria-pressed') === 'true').map((x) => x.textContent)).toEqual([rubrique]);
     }
@@ -112,41 +117,73 @@ describe('où tout se range', () => {
   });
   it('« Ma famille » et « Chronique » répondent, même tout seul', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Gens');
-    p.racine().tous().find((x) => x.balise === 'button' && x.textContent === 'Ma famille')!.click();
+    p.toucher('Gens');
+    p.toucher('Ma famille');
     expect(p.contenu().textContent).toMatch(/Toi/);
     expect(p.contenu().textContent).toMatch(/Qui te plaît/);
     p.page.ouvrir(p.etat(), 'Mon rang');
-    p.racine().tous().find((x) => x.balise === 'button' && x.textContent === 'Chronique')!.click();
+    p.toucher('Mon rang');
+    p.toucher('Chronique');
     expect(p.contenu().textContent).toMatch(/An 1.*Tu arrives/);
   });
 });
 
-describe('les écrans d’une rubrique', () => {
-  const onglets = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.racine().tous().filter((x) => x.getAttribute('role') === 'tab');
-  it('sont hors du contenu, avec les rôles que lit la voix', () => {
+describe('la bulle des boutons du bas', () => {
+  const lignes = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.racine().tous().filter((x) => x.getAttribute('role') === 'menuitem');
+  const bas = (p: ReturnType<typeof ouvrir>, nom: string): FauxElement => p.racine().tous().find((x) => x.className === 'bi' && x.textContent === nom)!;
+  const nomDePage = (p: ReturnType<typeof ouvrir>): FauxElement | undefined => p.contenu().tous().find((x) => x.dataset['cle'] === 'nom-de-page');
+  it('montre les pages de la rubrique, et rien ne change tant qu’on n’a pas choisi', () => {
     const p = ouvrir(riche, 'Réserves');
-    expect(onglets(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons']);
-    expect(p.contenu().tous().some((x) => x.getAttribute('role') === 'tab')).toBe(false);
+    const avant = p.contenu().textContent;
+    p.toucher('Gens');
+    expect(lignes(p).map((x) => x.textContent)).toEqual(['Mes gens', 'Métiers', 'Voisins', 'Ma famille']);
+    expect(bas(p, 'Gens').getAttribute('aria-expanded')).toBe('true');
+    expect(p.contenu().textContent).toBe(avant);
+    // Un autre bouton passe à sa bulle ; la page où l'on est y est marquée.
+    p.toucher('Domaine');
+    expect(lignes(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons']);
+    expect(lignes(p).filter((x) => x.getAttribute('aria-current') === 'page').map((x) => x.textContent)).toEqual(['Réserves']);
+    expect(bas(p, 'Gens').getAttribute('aria-expanded')).toBe('false');
     p.toucher('Bêtes');
-    const [choisi, ...autres] = onglets(p).filter((x) => x.getAttribute('aria-selected') === 'true');
-    expect([choisi!.textContent, autres.length]).toEqual(['Bêtes', 0]);
-    expect(p.contenu().getAttribute('role')).toBe('tabpanel');
-    expect(p.contenu().getAttribute('aria-labelledby')).toBe((choisi as unknown as { id: string }).id);
+    expect(lignes(p)).toEqual([]);
+    expect(nomDePage(p)!.textContent).toBe('Bêtes');
+    expect(p.contenu().getAttribute('aria-label')).toBe('Bêtes');
   });
-  it('une rubrique d’un seul écran n’en montre pas', () => {
-    const p = ouvrir(riche);
-    expect(onglets(p)).toEqual([]);
-    expect(p.contenu().getAttribute('role')).toBe(null);
+  it('le même bouton, à côté, ou Retour la referment sans rien faire d’autre', () => {
+    const p = ouvrir(riche, 'Outils');
+    for (const fermer of [() => bas(p, 'Domaine').click(), () => p.racine().tous().find((x) => x.className === 'voile-bulle')!.click(), () => void p.page.reculer()]) {
+      bas(p, 'Domaine').click();
+      expect(lignes(p).length).toBe(5);
+      fermer();
+      expect(lignes(p)).toEqual([]);
+      expect(nomDePage(p)!.textContent).toBe('Outils');
+    }
+  });
+  it('le nom en haut de la page ouvre la même bulle ; « Aujourd’hui », qui est seule, n’en a pas', () => {
+    const p = ouvrir(riche, 'Estime et réputation');
+    expect(nomDePage(p)!.textContent).toBe('Réputation');
+    nomDePage(p)!.click();
+    expect(lignes(p).map((x) => x.textContent)).toEqual(['Rang', 'Niveaux', 'Réputation', 'Chronique']);
+    p.toucher('Aujourd’hui');
+    expect([lignes(p).length, nomDePage(p)]).toEqual([0, undefined]);
+    expect(bas(p, 'Aujourd’hui').getAttribute('aria-haspopup')).toBe(null);
+  });
+  it('un point rouge, et sa raison pour la voix ; jamais sur les boutons du bas', () => {
+    const p = ouvrir(valant(valant(riche, 9200), 8000));
+    p.toucher('Mon rang');
+    expect(lignes(p).map((x) => [x.textContent, x.getAttribute('aria-label'), !!x.querySelector('.point-r')])).toEqual([['Rang', 'Rang. Ta fortune baisse', true], ...['Niveaux', 'Réputation', 'Chronique'].map((x) => [x, null, false])]);
+    expect(p.racine().tous().filter((x) => x.className === 'bi').some((x) => x.querySelector('.point-r'))).toBe(false);
   });
   it('chacun garde sa hauteur ; changer de rubrique repart du haut', () => {
     const p = ouvrir(riche, 'Réserves');
+    const vers = (rubrique: string, nom: string): void => { p.toucher(rubrique); p.toucher(nom); };
     p.contenu().scrollTop = 340;
-    p.toucher('Outils');
+    vers('Domaine', 'Outils');
     expect(p.contenu().scrollTop).toBe(0);
-    p.toucher('Réserves');
+    vers('Domaine', 'Réserves');
     expect(p.contenu().scrollTop).toBe(340);
-    p.toucher('Argent');
-    p.toucher('Biens');
+    vers('Argent', 'Commerce');
+    vers('Domaine', 'Réserves');
     expect(p.contenu().scrollTop).toBe(0);
   });
 });

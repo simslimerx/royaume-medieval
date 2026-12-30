@@ -291,7 +291,7 @@ export function ordreDeChasse(m: Monde, p: Personne, d: DemandeChasse): Pick<Ord
     const raison = refusFacon(m, deja ?? { type: d.type });
     if (raison) return { raison };
     // Un autre que lui sait le faire : la commande attend cet homme-là.
-    if (f.requis && !saitFaire(p, d.type)) return { raison: deja ? 'C’est déjà demandé : ton homme du métier s’en charge.' : 'C’est l’ouvrage d’un homme du métier : demande-le-lui dans Royaume, Biens, Chasse.' };
+    if (f.requis && !saitFaire(p, d.type)) return { raison: deja ? 'C’est déjà demandé : ton homme du métier s’en charge.' : 'C’est l’ouvrage d’un homme du métier : demande-le-lui dans Royaume, Domaine, Chasse.' };
     if (deja) return { genre: 'travailler', cle: `${CLE}facon/${deja.id}` };
     let ou: Vec | undefined;
     if (d.type === 'affut') {

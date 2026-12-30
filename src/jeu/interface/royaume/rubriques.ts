@@ -13,6 +13,8 @@ export interface FicheEcran {
   /** Absent : pas encore dans le jeu. Montré en gris, sans réponse au doigt. */
   ecran?: EcranRoyaume;
   nom: string;
+  /** Son dessin dans la bulle. */
+  icone: NomIcone | NomIconeRoyaume;
   /** Ce qui viendra se ranger au bas de cet écran, en gris. */
   bientot?: readonly string[];
 }
@@ -21,15 +23,24 @@ export interface FicheRubrique {
   icone: NomIcone | NomIconeRoyaume;
   ecrans: readonly FicheEcran[];
 }
-const seul = (ecran: OngletRoyaume, icone: NomIcone): FicheRubrique => ({ nom: ecran, icone, ecrans: [{ ecran, nom: ecran }] });
+const seul = (ecran: OngletRoyaume, icone: NomIcone): FicheRubrique => ({ nom: ecran, icone, ecrans: [{ ecran, nom: ecran, icone }] });
 const AVANT: readonly FicheRubrique[] = [seul('Aujourd’hui', 'soleil'), seul('Réserves', 'reserve'), seul('Gens', 'moi'), seul('Logements', 'maison'), seul('Commerce', 'commerce')];
 
-const ouvert = (oui: boolean, ecran: 'Impôts' | 'Prêts' | 'Estime et réputation'): FicheEcran => (oui ? { ecran, nom: ecran } : { nom: ecran });
+/** Les noms que lit le joueur, quand ce n'est pas celui du code. Le seul endroit où ils s'écrivent : la bulle, le haut des pages et l'Aide les prennent ici (`cheminDe`). */
+const NOMS: Partial<Record<EcranRoyaume, string>> = { 'Mon rang': 'Rang', Échelle: 'Niveaux', 'Estime et réputation': 'Réputation', Gens: 'Mes gens', Familles: 'Voisins', Logements: 'Maisons' };
+export const nomDePage = (ecran: EcranRoyaume): string => NOMS[ecran] ?? ecran;
+/** `la` : il est dans le jeu ; sinon, montré en gris. */
+const fiche = (la: boolean, ecran: EcranRoyaume, icone: FicheEcran['icone'], plus: Partial<FicheEcran> = {}): FicheEcran => ({ ...(la && { ecran }), nom: nomDePage(ecran), icone, ...plus });
 /** Toujours cinq rubriques. `metiers`, `familles`, `mienne` (Ma famille et la chronique), `chasse` : ces listes sont branchées. */
 export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = false, mienne = false, chasse = false): readonly FicheRubrique[] => (!niveaux ? AVANT : [
-  { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [{ ecran: 'Aujourd’hui', nom: 'Aujourd’hui', bientot: ['Justice'] }] },
-  { nom: 'Mon rang', icone: 'royaume', ecrans: [{ ecran: 'Mon rang', nom: 'Rang', bientot: ['Vassaux'] }, { ecran: 'Échelle', nom: 'Échelle' }, ouvert(familles, 'Estime et réputation'), mienne ? { ecran: 'Chronique', nom: 'Chronique' } : { nom: 'Chronique' }] },
-  { nom: 'Gens', icone: 'gens', ecrans: [{ ecran: 'Gens', nom: 'Ouvriers' }, ...(metiers ? [{ ecran: 'Métiers', nom: 'Métiers' } as const] : []), familles ? { ecran: 'Familles', nom: 'Familles' } : { nom: 'Familles' }, mienne ? { ecran: 'Ma famille', nom: 'Ma famille' } : { nom: 'Ma famille' }] },
-  { nom: 'Biens', icone: 'coffre', ecrans: [{ ecran: 'Réserves', nom: 'Réserves' }, { ecran: 'Outils', nom: 'Outils' }, { ecran: 'Bêtes', nom: 'Bêtes' }, ...(chasse ? [{ ecran: 'Chasse', nom: 'Chasse' } as const] : []), { ecran: 'Logements', nom: 'Maisons', ...(!familles && { bientot: ['Lieux communs'] }) }] },
-  { nom: 'Argent', icone: 'commerce', ecrans: [{ ecran: 'Commerce', nom: 'Commerce', bientot: ['Marché'] }, ouvert(familles, 'Impôts'), ouvert(familles, 'Prêts')] },
+  { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [fiche(true, 'Aujourd’hui', 'soleil', { bientot: ['Justice'] })] },
+  { nom: 'Mon rang', icone: 'royaume', ecrans: [fiche(true, 'Mon rang', 'royaume', { bientot: ['Vassaux'] }), fiche(true, 'Échelle', 'monter'), fiche(familles, 'Estime et réputation', 'estime'), fiche(mienne, 'Chronique', 'plume')] },
+  { nom: 'Gens', icone: 'gens', ecrans: [fiche(true, 'Gens', 'moi'), ...(metiers ? [fiche(true, 'Métiers', 'marteau')] : []), fiche(familles, 'Familles', 'gens'), fiche(mienne, 'Ma famille', 'sante')] },
+  { nom: 'Domaine', icone: 'coffre', ecrans: [fiche(true, 'Réserves', 'reserve'), fiche(true, 'Outils', 'marteau'), fiche(true, 'Bêtes', 'poule'), ...(chasse ? [fiche(true, 'Chasse', 'arc')] : []), fiche(true, 'Logements', 'maison', !familles ? { bientot: ['Lieux communs'] } : {})] },
+  { nom: 'Argent', icone: 'commerce', ecrans: [fiche(true, 'Commerce', 'commerce', { bientot: ['Marché'] }), fiche(familles, 'Impôts', 'coffre'), fiche(familles, 'Prêts', 'bourse')] },
 ]);
+/** « Royaume, Domaine, Chasse » : le chemin d'une page, pour les phrases qui y renvoient. */
+export function cheminDe(ecran: EcranRoyaume): string {
+  const r = rubriquesRoyaume(true, true, true, true, true).find((x) => x.ecrans.some((e) => e.ecran === ecran))!;
+  return ['Royaume', r.nom, ...(r.ecrans.length > 1 ? [nomDePage(ecran)] : [])].join(', ');
+}

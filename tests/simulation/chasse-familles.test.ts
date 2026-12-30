@@ -115,5 +115,5 @@ describe('leurs maisons', () => {
 
 it('Royaume : la Chasse, les Familles, Ma famille et la Chronique ont chacune leur écran', () => {
   const ecrans = rubriquesRoyaume(true, true, true, true, true).flatMap((r) => r.ecrans.map((x) => [r.nom, x.ecran]));
-  for (const x of [['Biens', 'Chasse'], ['Gens', 'Familles'], ['Gens', 'Ma famille'], ['Mon rang', 'Chronique'], ['Argent', 'Prêts']]) expect(ecrans).toContainEqual(x);
+  for (const x of [['Domaine', 'Chasse'], ['Gens', 'Familles'], ['Gens', 'Ma famille'], ['Mon rang', 'Chronique'], ['Argent', 'Prêts']]) expect(ecrans).toContainEqual(x);
 });
