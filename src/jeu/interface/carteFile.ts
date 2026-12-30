@@ -95,7 +95,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
   corps.dataset.sens = 'y';
   const fermer = bouton('fermer', () => s.montrerFile(false), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
-  const arreter = bouton('tout-bulle', () => agir(toutArreter, lireFile(s.partie.etat)?.ordres ? 'Il oublie tous ses ordres.' : 'Il n’y va plus.'));
+  const arreter = bouton('tout-bulle', () => agir(toutArreter, lireFile(s.partie.etat)?.ordres ? 'Il oublie tous ses ordres.' : 'Il n’y va plus.'), 'Tout arrêter');
   const element = h('div', 'carte-file', tete, fermer, corps, arreter);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
