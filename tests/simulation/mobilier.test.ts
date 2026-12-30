@@ -159,7 +159,7 @@ describe('acheter et vendre', () => {
     const reste = prix - MARCHAND.bourse;
     const part = Math.max(80, Math.ceil(reste / 6));
     expect([e.simulation!.pieces - devant.simulation!.pieces, e.simulation!.marchandDoit]).toEqual([MARCHAND.bourse, { reste, part }]);
-    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces. Il t’en rendra ${part} à chaque passage, en un an au plus.`);
+    expect(r.avis).toBe(`Il te donne 120 pièces, et te doit encore ${reste} pièces. Il t’en rendra ${part} à chaque passage, en six passages au plus.`);
     // Une seule dette à la fois ; et ce qu'il doit compte dans l'avoir, sous sa ligne.
     expect(refus(S.vendreMeuble(e, ids[1]!))).toBe(`Il te doit encore ${reste} pièces : il ne prendra rien d’aussi cher avant de te les avoir rendues.`);
     expect(S.avoirDe(e).familles.pieces).toBe(e.simulation!.pieces + reste);
@@ -217,7 +217,7 @@ describe('acheter et vendre', () => {
     expect(refus(S.conclureMarche(e, { bois: 100_000 }, {}, [tapis.id]))).toMatch(/bois/);
     expect(JSON.stringify(e)).toBe(avant);
   });
-  it('un décor trop cher se paie aussi en un an ; et l’argent d’un meuble peut payer un achat du même panier', () => {
+  it('un décor trop cher se paie aussi en six passages ; et l’argent d’un meuble peut payer un achat du même panier', () => {
     const { e: e0 } = chezMoi(['horloge', 'tapis'], false);
     const e = bourse(auMarche(e0), 0);
     const [horloge] = S.lireCommerce(e)!.aVendre as [S.MeubleAVendre];
@@ -244,6 +244,21 @@ describe('acheter et vendre', () => {
       for (const f of [S.vendreMeuble, S.rangerMeuble]) expect(refus(f(x, ids[0]!))).toMatch(/chez une famille/);
       expect(refus(S.conclureMarche(x, {}, {}, [ids[0]!]))).toMatch(/chez une famille/);
     }
+    // Vendue, avec ses meubles : la règle elle-même refuse d'en sortir un, ou de l'enlever ; dedans, il se déplace.
+    const avec = (terre: object, laissee = false): EtatJeu => {
+      const f = { id: 'famille-900', nom: 'Noël', numero: 900, etape: 'installee', membres: [], terre: { facon: 'maison', maisonId, ...terre } };
+      return avecSim(e, { familles: { ...e.simulation!.familles, familles: laissee ? [] : [f], ...(laissee && { laissees: [f] }) } as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['familles']> });
+    };
+    const dehors = { x: e.maisons[0]!.x + 9, y: e.maisons[0]!.y + 9 };
+    const ou = (r: ReturnType<typeof M.deplacerMeuble>): string | null => { if (!r.ok) throw new Error(r.raison); return r.etat.meubles.find((m) => m.id === ids[0])!.maisonId; };
+    for (const v of [avec({ vendue: true }), avec({ vendue: true }, true)]) {
+      const r = M.deplacerMeuble(v, ids[0]!, dehors);
+      expect(ou(r)).toBe(maisonId);
+      expect(r.ok && r.etat).toBe(v);
+      expect(M.supprimerMeuble(v, ids[0]!)).toMatchObject({ ok: false, raison: expect.stringContaining('vendue, avec ses meubles') });
+    }
+    expect(ou(M.deplacerMeuble(e, ids[0]!, dehors))).toBeNull();
+    expect(ou(M.deplacerMeuble(avec({}), ids[0]!, dehors))).toBeNull();
   });
   it('un meuble ordinaire ne se vend pas à crédit', () => {
     const { e, ids } = chezMoi(['paillasse']);

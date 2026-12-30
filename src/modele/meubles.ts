@@ -93,6 +93,12 @@ const trouver = (etat: EtatJeu, id: string): MeublePose | undefined => etat.meub
 const memePose = (a: MeublePose, b: MeublePose): boolean =>
   a.maisonId === b.maisonId && Math.hypot(a.x - b.x, a.y - b.y) < IMMOBILE && Math.abs(normaliserAngle(a.angle - b.angle)) < IMMOBILE;
 
+const MAISON_VENDUE = 'Cette maison est vendue, avec ses meubles : tu ne peux pas la changer.';
+/** Cette maison du joueur a-t-elle été vendue à une famille, même partie depuis ? */
+const estVendue = (etat: EtatJeu, maisonId: string | null): boolean => {
+  const f = etat.simulation?.familles;
+  return maisonId !== null && !!f && [...f.familles, ...(f.laissees ?? [])].some((x) => x.terre?.maisonId === maisonId && !!x.terre.vendue);
+};
 /** Repose `m` (peut-être modifié) à un endroit. `avant` : le meuble tel qu'il est dans l'état. */
 function reinstaller(etat: EtatJeu, avant: MeublePose, m: MeublePose, point: Vec, angle: number): ResultatDetaille {
   if (!estPoint(point) || !Number.isFinite(angle)) return echec(POSITION_ILLISIBLE);
@@ -105,7 +111,11 @@ function reinstaller(etat: EtatJeu, avant: MeublePose, m: MeublePose, point: Vec
 /** Déplace un meuble : `point` est la nouvelle position de son centre (monde), `angle` son nouvel angle (monde, facultatif). */
 export function deplacerMeuble(etat: EtatJeu, meubleId: string, point: Vec, angle?: number): ResultatDetaille {
   const m = trouver(etat, meubleId);
-  return m ? reinstaller(etat, m, m, point, angle ?? poseMonde(etat, m).angle) : echec(INTROUVABLE.meuble);
+  if (!m) return echec(INTROUVABLE.meuble);
+  const r = reinstaller(etat, m, m, point, angle ?? poseMonde(etat, m).angle);
+  // Dans une maison vendue, il fait partie de la maison : il n'en sort pas, et rien n'y entre.
+  const ou = r.ok ? trouver(r.etat, meubleId)!.maisonId : m.maisonId;
+  return ou !== m.maisonId && [ou, m.maisonId].some((id) => estVendue(etat, id)) ? surPlace(etat, cible(meubleId), { raison: MAISON_VENDUE }) : r;
 }
 
 /** Donne à un meuble un angle (monde). Contre un mur, il s'écarte juste ce qu'il faut. */
@@ -163,6 +173,8 @@ export function dupliquerMeuble(etat: EtatJeu, meubleId: string, decalage?: Vec)
 }
 
 export function supprimerMeuble(etat: EtatJeu, meubleId: string): ResultatDetaille {
-  if (!trouver(etat, meubleId)) return echec(INTROUVABLE.meuble);
+  const m = trouver(etat, meubleId);
+  if (!m) return echec(INTROUVABLE.meuble);
+  if (estVendue(etat, m.maisonId)) return echec(MAISON_VENDUE);
   return { ok: true, etat: { ...etat, meubles: etat.meubles.filter((m) => m.id !== meubleId) } };
 }

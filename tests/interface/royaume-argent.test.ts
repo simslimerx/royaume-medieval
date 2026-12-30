@@ -62,7 +62,7 @@ describe('la page « Commerce », le marchand', () => {
     const t = p.texte();
     expect(t.indexOf('Tes meubles')).toBeGreaterThan(t.indexOf('moitié prix'));
     p.toucher('offre/meuble/occasion-900');
-    expect(p.texte()).toContain('120 aujourd’hui, le reste en un an');
+    expect(p.texte()).toContain('120 aujourd’hui, le reste en six passages');
     p.toucher('offre/vendre/bois', 'vendre/bois/dix', 'offre/meuble/occasion-900', 'offre/meuble/occasion-900');
     p.toucher('meuble/occasion-900/plus');
     expect(p.texte()).toContain('Tu reçois 120 pièces');

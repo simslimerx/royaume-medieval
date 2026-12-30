@@ -203,7 +203,7 @@ function aLetal(m: Monde): { p: Personne; e: Etal } | string {
   if (p?.etal?.etape !== 'tenir') return 'Le marchand n’est pas là.';
   return entend(m, p, ID_JOUEUR) ? { p, e: p.etal } : 'Approche-toi du marchand.';
 }
-/** Ce qu'il doit, en un an au plus. */
+/** Ce qu'il doit, en six passages au plus. */
 const dette = (reste: number): { reste: number; part: number } => ({ reste, part: Math.min(reste, Math.max(MARCHAND.versement, Math.ceil(reste / MARCHAND.passages))) });
 /** Vend un meuble, posé ou rangé. Il l'emporte aussitôt, et le remet en vente jusqu'au soir. */
 export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
@@ -229,7 +229,7 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     if (comptant < prix) m.sim.marchandDoit = dette(prix - comptant);
     const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
     remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
-    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)}. Il t’en rendra ${dette(prix - comptant).part} à chaque passage, en un an au plus.` : '';
+    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)}. Il t’en rendra ${dette(prix - comptant).part} à chaque passage, en six passages au plus.` : '';
     return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;
   });
 export interface MeubleAVendre {

@@ -81,7 +81,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   /** Un meuble se vend comme une ressource : même case, même compteur, même panier. */
   const meuble = (x: MeubleAVendre): CaseStandard => {
     const n = panier.meubles.has(x.id) ? 1 : 0;
-    const paie = x.credit ? `${nombre(x.credit.comptant)} aujourd’hui, le reste en un an` : prix(x.prix);
+    const paie = x.credit ? `${nombre(x.credit.comptant)} aujourd’hui, le reste en six passages` : prix(x.prix);
     const ou = x.range ? 'Rangé sous ton toit' : 'Posé chez toi';
     const regler = (v: number): void => { if (v > 0) panier.meubles.add(x.id); else panier.meubles.delete(x.id); borner(); o.peindre(); };
     return {

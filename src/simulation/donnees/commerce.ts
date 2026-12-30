@@ -18,8 +18,8 @@ export const MARCHAND = {
   /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. La même quoi que l'on possède ; pour un bijou mis en vente, voir `peutPayer`. */
   bourse: 120,
   /**
-   * Un chef-d'œuvre ou un décor (`SE_VENDENT`) qui vaut plus que ce qu'il a sur lui, il le paie en un an au plus (`simulation.marchandDoit`) : toute sa bourse ce jour-là, puis, à chaque passage et EN PLUS
-   * de sa bourse, une part du reste sur `passages` (une année en compte six), jamais moins de `versement` pièces.
+   * Un chef-d'œuvre ou un décor (`SE_VENDENT`) qui vaut plus que ce qu'il a sur lui, il le paie en six passages au plus (`simulation.marchandDoit`) : toute sa bourse ce jour-là, puis, à chaque passage et EN PLUS
+   * de sa bourse, une part du reste sur `passages` (une année en compte six ; moins pour qui est mal vu au loin), jamais moins de `versement` pièces.
    */
   passages: 6,
   versement: 80,
