@@ -150,7 +150,7 @@
   .haut > .heure + .bi, .haut > .heure + .bi.chantier { flex: 0 0 44px; }
   .haut .bi { flex: 0 0 44px; }
   .haut > .vitesse { position: relative; }
-  .haut > .vitesse::before { content: ''; position: absolute; inset: 0 -3px; }
+  .haut > .vitesse::before { inset-inline: -3px; }
   .cadran { display: none; }
   .indication .schema { display: none; }
   .rangee { padding-inline: 1px; gap: 0; }
