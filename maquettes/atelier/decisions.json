@@ -308,6 +308,23 @@
     "Les matériaux en cases : « 29 / 40 ». S’il en manque, le chiffre et le bord sont en rouge, sans phrase.",
     "Y travailler, Priorité, Abandonner : le dessin et le nom, sans texte dessous."
    ]
+  },
+  {
+   "menu": "Construire, au complet",
+   "lignes": [
+    "« À faire » en haut, puis les sections sur une rangée qui glisse, avec le tri d’aujourd’hui.",
+    "Trois sections de plus : Récents, au début ; Zones, juste après Maison ; et Ateliers.",
+    "Zones : l’endroit où l’on trace des limites. Mon terrain (Agrandir et Rendre, en une seule case) et la zone commune.",
+    "Les grandes cases du jeu, sur deux rangées qui glissent de droite à gauche.",
+    "Toucher une case : quatre modèles à la fois, on déroule pour les autres. Le prix, la flèche de retour et « Placer » sont en bas.",
+    "Glisser vers la droite revient ; toucher en dehors revient en Agir.",
+    "Toucher une chose bâtie ouvre son petit menu ; toucher l’herbe revient en Agir.",
+    "La loupe est à droite de « À faire ».",
+    "Sous une case, seulement son nom : ce qui manque se lit dans la liste, quand on la touche.",
+    "Murs, clôtures, haies, bordures, vigne et ponts se tracent : on glisse, ou l’on touche chaque coin.",
+    "Ce qui couvre du sol se peint avec le doigt : champ, sol, terrain. En bas : Annuler, Pinceau, Gomme, et l’action.",
+    "Puis placer : Annuler, Tourner, Bâtir."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -442,8 +459,7 @@
   },
   "Le mode Construire": {
    "A": "Avant",
-   "B": "Le catalogue",
-   "F": "Ta version"
+   "F": "Choisi"
   }
  },
  "ouverture": {
@@ -482,27 +498,10 @@
   "Petit menu d’une chose": "B",
   "Haut de l’écran": "H",
   "Ce que je fais": "D",
-  "Un chantier": "B"
+  "Un chantier": "B",
+  "Le mode Construire": "F"
  },
  "prefere": {},
- "attente": [
-  {
-   "menu": "Construire, ta version",
-   "lignes": [
-    "« À faire » en haut, puis les sections sur une rangée qui glisse, avec le tri d’aujourd’hui.",
-    "Trois sections de plus : Récents, au début ; Zones, juste après Maison ; et Ateliers.",
-    "Zones : l’endroit où l’on trace des limites. Mon terrain (Agrandir et Rendre, en une seule case) et la zone commune.",
-    "Les grandes cases du jeu, sur deux rangées qui glissent de droite à gauche.",
-    "Toucher une case : quatre modèles à la fois, on déroule pour les autres. Le prix, la flèche de retour et « Placer » sont en bas.",
-    "Glisser vers la droite revient ; toucher en dehors revient en Agir.",
-    "Toucher une chose bâtie ouvre son petit menu ; toucher l’herbe revient en Agir.",
-    "La loupe est à droite de « À faire ».",
-    "Sous une case, seulement son nom : ce qui manque se lit dans la liste, quand on la touche.",
-    "Murs, clôtures, haies, bordures, vigne et ponts se tracent : on glisse, ou l’on touche chaque coin.",
-    "Ce qui couvre du sol se peint avec le doigt : champ, sol, terrain. En bas : Annuler, Pinceau, Gomme, et l’action.",
-    "Puis placer : Annuler, Tourner, Bâtir. Tracer un mur, peindre un sol et le terrain restent à te montrer."
-   ]
-  }
- ],
+ "attente": [],
  "questions": []
 }

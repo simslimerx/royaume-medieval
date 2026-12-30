@@ -76,7 +76,7 @@ Version « lignes » (D), avec la section « À faire » de la version B. Compac
    - Zone vide : « Rien encore » / « Bâtis-y un puits, un four ou un fumoir » / **Bâtir**.
    - En dernier, « Le terrain » / « 96 m² », avec **Retirer** (enlève la zone) et **Voir**.
    - Les lieux communs qui ne sont dans aucune zone (`cuisine.communs`) : une section « Hors zone », après les autres (pas montrée dans la maquette).
-   - Aucune zone ni lieu : section « Lieux communs », « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
+   - Aucune zone ni lieu : section « Lieux communs », « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Zones, Zone commune).
 
 La maquette montre un village d'exemple, avec les phrases du jeu.
 
@@ -536,36 +536,64 @@ Le créateur garde la version du jeu, dans le même ordre, avec les standards. D
 
 Aussi, en haut de l'écran : le mot « Soif » (ou un autre besoin) à côté des petites barres s'efface quand il y a un message à droite, sinon il passe dessous. La goutte orange reste.
 
+### Construire, au complet (30 décembre)
+
+Approuvé par le créateur (« J'approuve Construire »). **Remplace les onglets Bâtir, Meubler, Jardin et Terrain** par un seul tiroir. À voir dans la maquette : « Le mode Construire », version « Choisi » (code : `modeK`, `catalogueK`, `modifierK`, `tracerK`, `peindreK` dans `maquettes/atelier/variantes.js`). Les règles du jeu, les prix et les niveaux ne changent pas.
+
+**1. Le tiroir**
+- Ni titre ni croix : la petite poignée, puis une rangée : « À faire » (cadre rouge, fermé, son nombre) et, **à sa droite, la loupe**. Ouverte, on écrit à la place de « À faire » ; la croix, ou une section touchée, la referme. Rien trouvé : « Rien de ce nom ». Une chose rangée à deux endroits ne sort qu'une fois.
+- « À faire » s'ouvre sur place, avec **Poser** (« Un lit de plus » / « Colin dort dehors »).
+- **Les sections, sur une rangée qui glisse**, dans cet ordre : Récents, Maison, Zones, Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer, Abris, Ateliers, Champs, Arbres, Fleurs, Clôtures, Village, Terrain. Une icône, un mot. Aucune barre de défilement visible.
+  - **Récents** : les 8 dernières choses bâties, la plus récente d'abord.
+  - **Maison** : Maison (les plans), Mur, Sol, Toit, Porte, Fenêtre, Portillon.
+  - **Zones** : l'endroit où l'on trace des limites, dit par le créateur. **Mon terrain** (une seule case pour Agrandir et Rendre, deux lignes dans la liste) et **Zone commune**. Une nouvelle sorte de zone irait là ; pas de bâtiment.
+  - **Ateliers** : fours, moulin, tannerie, marbrerie, charrois, meule à affûter ; ils sortent de Village et de Champs.
+  - **Champs** : Champ en premier, avec ses cultures et le pré à foin.
+  - **Terrain** : Défricher, Creuser, Combler, Pont, Mine, Carrière, Demeure creusée.
+- **Les cases** : la grande image du jeu, le nombre de modèles dans le coin, et **seulement le nom** dessous (ni « Possible », ni « Manque clous », ni métier). Deux rangées qui glissent de droite à gauche ; à l'ordinateur, une grille. Chaque outil de Terrain et de Zones a son image, dessinée avec l'herbe, l'eau, la forêt et la roche du jeu (`maquettes/atelier/releve/terrain.cjs`).
+- La maquette montre aussi, en pâle, ce qui est au-dessus du niveau du joueur : c'était pour que le créateur voie tout. **Dans le jeu, la règle d'aujourd'hui reste** (rien au-delà de trois niveaux d'avance).
+
+**2. La liste d'une case**
+- Elle prend la place des cases, dans le tiroir : une ligne par modèle (image, nom, « Possible » ou ce qui manque, « i »). Quatre lignes visibles, on déroule vers le bas.
+- Dessous : le nom, le temps, le prix en cases (« 9 / 16 » et bord rouges s'il en manque), les couvertures d'un lit, puis la flèche de retour et le bouton rouge : **Placer**, **Peindre** ou **Tracer**.
+- « i » ouvre ce que la chose change, dans la même liste.
+
+**3. Sortir et revenir**
+- Glisser de gauche à droite, ou la flèche : du « i » à la liste, de la liste aux cases.
+- Toucher l'herbe, ou retoucher Construire : retour en Agir. Toucher une chose bâtie : son petit menu (point 7).
+
+**4. Placer** : le tiroir se ferme ; une ligne au-dessus de la barre dit le nom et le prix ; la barre devient Annuler, Tourner, **Bâtir**.
+
+**5. Peindre** (Champ, Sol, Mon terrain, Défricher, Creuser, Combler, Mine, Carrière, Demeure creusée)
+- Le doigt peint. Une ligne au-dessus de la barre : le nom, la surface, le coût, et ce que l'on récoltera pour un champ (« 59 m² », graines 3, légumes +32). En rouge sur la carte : là où c'est impossible ; si tout est impossible, la ligne dit pourquoi en quelques mots.
+- La barre : Annuler, le pinceau avec sa largeur (« 3 m », on touche pour changer), Gomme, et l'action : Semer (Garder pour un pré), Bâtir, Acheter, Rendre, Couper, Creuser, Combler. L'action reste éteinte tant que rien n'est possible.
+- Largeurs : Champ, Mon terrain, Défricher 1, 3, 7 m ; Creuser, Combler 1, 2, 3, 5 m ; Sol 1, 2, 3, 4 m, et 0,5 m comme aujourd'hui ; Carrière, Demeure 1, 2, 3 m ; Mine 1 m, l'étage se choisit comme aujourd'hui.
+- Sol a aussi **Remplir** (une pièce ou une cour fermée, d'un toucher). Creuser a aussi **Acheter**, quand on peint hors de sa terre.
+- Mine, Carrière, Demeure : la ligne dit aussi le bois et ce que l'on en tire, comme aujourd'hui. Pas essayées dans la maquette, dont la carte n'a pas de montagne.
+- **Zone commune** se trace en rectangle ; la barre : Annuler, Tracer.
+
+**6. Tracer** (Mur, Clôture, Haie, Bordure, Vigne, Pont)
+- On glisse d'un coin à l'autre, ou l'on touche chaque coin. La longueur se lit sur le trait ; la ligne dit les mètres et le coût. La barre : Annuler, Bâtir.
+- **Pont** a en plus **Largeur** (1 à 4 m) : au-dessus de l'eau seulement, 30 m au plus ; le prix suit la longueur et la largeur (le prix de la fiche vaut pour un mètre, sur 2 m de large).
+
+**7. Modifier ce qui existe**
+- Toucher une chose bâtie l'entoure et ouvre son petit menu juste à côté : le nom, la taille, puis des cases (une icône, un mot, sur une ligne). Ce qui enlève est rouge, en dernier. La croix rouvre le tiroir.
+- **Maison** : Murs, Sol, Toit, Volets, Agrandir, Copier, Plan, Démolir. Bâtie, elle ne se déplace pas (règle d'aujourd'hui) ; seulement tracée, elle a en plus Déplacer.
+- **Mur** : Porte, Fenêtre, Passage, Plier, Matière, Démolir ; un mur libre garde muret, poteaux et mur plein.
+- **Porte, fenêtre** : Modèle, Sans porte (une porte), Enlever. **Clôture** : Modèle, Portail, Copier, Enlever. **Portail** : ses réglages d'aujourd'hui.
+- **Objet** : Déplacer (Tourner est dedans), Modèle s'il y en a plusieurs, Copier, Enlever, et Écrire pour ce qui porte un texte.
+- **Champ, sol, mur** : Continuer (le pinceau ou le tracé se rouvre), Enlever. **Arbre** : Couper.
+- Murs, Sol, Toit, Matière, Modèle, Porte et Fenêtre ouvrent la liste du point 2, avec le prix **pour toute la chose** (« 20 m de mur ») ; le bouton dit **Changer** ou **Poser** ; la flèche revient au petit menu.
+- Agrandir et Plier : on tire un coin ou un mur ; la ligne dit la surface et le coût. **Le prix doit compter les murs, le sol et le toit** ; la maquette ne compte que les murs.
+- Démolir et Enlever se font tout de suite, sans question.
+
+**8. Partout** : « Annuler », en haut, défait le dernier geste. Pendant qu'on place, peint, trace ou déplace, la petite carte ronde se cache. Textes sur une seule ligne, pas de lien souligné.
+
+**Ce que cela change ailleurs** : les boutons de Royaume et d'« À faire » qui ouvraient un onglet de Construire ouvrent la section voulue (un lit : Dormir ; un rangement : Ranger ; « Tracer » un lieu commun : Zones, Zone commune). Les pages de l'Aide qui disent « onglet Bâtir », « onglet Terrain » sont à récrire.
+
 ## En discussion (ne rien appliquer)
 
-**Construire, la section « Zones »** (nom choisi par le créateur ; demandée par le créateur, juste après Maison) : « Zone commune » quitte Terrain. Puits, Four banal, Moulin et Fumoir restent à leur place d'avant, et nulle part ailleurs. **Le sens de cette section, dit par le créateur** : c'est l'endroit où l'on trace des limites, pour toutes sortes de choses. Agrandir et Rendre quittent Terrain et deviennent une seule case, « Mon terrain » (nom proposé), avec deux lignes dans la liste : Agrandir, Rendre ; chacune se peint comme avant. Zones contient donc Mon terrain, puis Zone commune ; une nouvelle sorte de zone irait là. On n'y met pas de bâtiments. Reste à approuver avec tout Construire.
-
-**Construire, le pinceau** (rappelé par le créateur : un champ se peint, il ne se pose pas) : rien ne change aux règles du jeu. Le bouton de la liste dit « Peindre » (« Tracer » pour la zone commune) au lieu de « Placer » pour Champ, Sol, Agrandir, Rendre, Défricher, Creuser, Combler, Mine, Carrière, Demeure creusée. Le tiroir se ferme ; une seule ligne au-dessus de la barre dit le nom, la surface, le coût (chiffre rouge s'il manque) et ce que l'on récoltera. La barre du bas : Annuler, le pinceau et sa largeur « 3 m » (on touche pour changer de largeur), Gomme, et l'action (Semer, Bâtir, Acheter, Rendre, Couper, Creuser, Combler, Tracer). « Annuler » en haut défait le dernier coup. En rouge : là où c'est impossible. Reste à approuver avec tout Construire.
-
-**Construire, la loupe** (demandé par le créateur) : elle quitte le début des sections et va à droite de « À faire », sur la même rangée. Ouverte, on écrit à la place de « À faire » ; la croix, ou une section touchée, la referme.
-
-**Construire, le tracé** : Mur, Clôture, Haie, Bordure, Vigne et Pont : bouton « Tracer ». On glisse d'un coin à l'autre, ou l'on touche chaque coin ; la longueur se lit sur le trait ; la ligne du bas dit les mètres et le coût. Barre du bas : Annuler, Bâtir. « Annuler » en haut défait le dernier trait. Reste à approuver avec tout Construire.
-
-**Construire, les cases** (demandé par le créateur, pour simplifier) : sous l'image, seulement le nom ; plus de « Manque clous », « Possible », « Caravane » ni métier. Le nombre de modèles reste dans le coin. L'état se lit dans la liste, une fois la case touchée. Une chose d'un niveau trop haut reste pâle.
-
-**Construire, les options de chaque outil** (rien ne se perd des règles du jeu) :
-- Pont : Largeur (1 à 4 m, touchée pour changer), 30 m au plus, au-dessus de l'eau seulement ; le prix suit la longueur et la largeur (prix de la fiche : un mètre, sur 2 m de large).
-- Creuser : Pinceau 1, 2, 3, 5 m, Gomme ; « Acheter » paraît quand on peint hors de sa terre.
-- Combler : les mêmes largeurs. Agrandir, Rendre, Défricher, Champ : 1, 3, 7 m.
-- Sol : 1 à 4 m (le jeu a aussi 0,5 m, à garder), Gomme, et Remplir (une pièce ou une cour fermée d'un toucher).
-- Mine : trace d'un mètre, l'étage se choisit comme aujourd'hui. Carrière et Demeure creusée : 1, 2, 3 m. Toutes les trois partent du pied de la montagne ; la ligne du bas y dit en plus le bois et ce que l'on en tire, comme aujourd'hui (la carte de la maquette n'a pas de montagne).
-
-**Construire, modifier ce qui existe** (proposé, à approuver avec tout Construire) : en Construire, toucher une chose bâtie ferme le tiroir, l'entoure et ouvre son petit menu juste à côté ; toucher l'herbe revient en Agir ; la croix rouvre le tiroir. Le petit menu : le nom, la taille s'il y en a une, puis des cases (une icône, un mot sur une ligne) ; ce qui enlève est rouge, en dernier.
-- **Maison** : Murs, Sol, Toit, Volets, Agrandir, Copier, Plan, Démolir. Une maison bâtie ne se déplace ni ne tourne (règle du jeu) ; une maison seulement tracée a en plus Déplacer.
-- **Mur** : Porte, Fenêtre, Passage, Plier, Matière, Démolir. Un mur libre garde en plus muret, poteaux et mur plein.
-- **Porte, fenêtre** : Modèle, Sans porte, Enlever. **Clôture** : Modèle, Portail, Enlever (et Copier comme aujourd'hui). **Portail** : ses réglages d'aujourd'hui.
-- **Objet** : Déplacer, Modèle (s'il y en a plusieurs), Copier, Enlever ; et Écrire pour ce qui porte un texte. « Tourner » est dans Déplacer.
-- **Champ, sol, mur que l'on vient de tracer** : Continuer (le pinceau ou le tracé se rouvre), Enlever. **Arbres** : Couper.
-- Murs, Sol, Toit, Matière, Modèle, Porte et Fenêtre ouvrent la même liste que pour bâtir, avec le prix pour toute la chose (« 20 m de mur ») ; le bouton dit « Changer » ou « Poser » ; la flèche revient au petit menu.
-- Déplacer et Copier : la chose suit le doigt ; Annuler, Tourner, Poser (ou Bâtir). Agrandir et Plier : on tire un coin ou un mur ; la ligne du bas dit la surface et le coût.
-- Démolir et Enlever se font tout de suite, sans question : « Annuler » en haut défait. Pendant qu'on peint, trace ou déplace, la petite carte ronde se cache.
-
-**Construire, à refaire en entier** : l'idée retenue est « Le catalogue » (un seul tiroir, six familles ; choisir, voir le prix, placer, bâtir). Le créateur a laissé choisir. Il garde « À faire » en haut, et le format d'aujourd'hui pour les choses : la grande case avec le nombre de modèles, puis la petite liste, dans le tiroir, à la place des cases : quatre lignes, et l'on déroule vers le bas pour les autres ; pas de titre ni de croix en haut, seulement la petite poignée, et la flèche de retour en bas à côté de « Placer ». **Toucher en dehors du tiroir ferme Construire et revient en Agir.** **Glisser de gauche à droite revient aussi**, de la liste aux cases et du « i » à la liste (une ligne par modèle, « Possible » ou ce qui manque, « i », les couvertures en bas). Les cases tiennent sur deux rangées et glissent de droite à gauche, pas de haut en bas. Maison marche pareil : Maison (les plans), Mur, Sol, Toit, Porte, Fenêtre, chacun avec ses modèles. Pas de titre « Construire » ni de croix : la petite poignée, « À faire », puis **la loupe, fixe au début de la rangée** ; elle prend la place des sections quand on cherche. Retoucher le bouton Construire ferme aussi, et revient en Agir. **Les familles sont sur une rangée qui glisse**, avec le tri d'aujourd'hui, sans petits boutons dessous : Maison, Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer, Abris, Champs, Arbres, Fleurs, Clôtures, Village, Terrain. Terrain a **une image par outil**, demandé par le créateur (dessinées avec l'herbe, l'eau, la forêt et la roche du jeu : `maquettes/atelier/releve/terrain.cjs`) : Agrandir, Défricher, Creuser, Combler, Pont (bois, pierre), Zone commune, Mine, Carrière, Demeure creusée, Rendre. Champ et ses cultures sont dans Champs. Deux sections de plus, **acceptées par le créateur** : « Récents » au début (les 8 dernières choses bâties, la plus récente d'abord), et « Ateliers », après Abris (fours, moulin, tannerie, marbrerie, charrois, meule à affûter ; elles sortent de Village et de Champs). Dans la maquette, ce qui est au-dessus du niveau du joueur se montre pâle, « Niveau 18 », pour que le créateur voie toute la liste ; dans le jeu, la règle ne change pas (rien au-delà de trois niveaux d'avance). Les détails restent à lui montrer : tracer un mur, peindre un sol, le terrain, la liste complète. Il doit encore donner son accord final.
+Rien pour l'instant.
 
 ## Réponses à la session principale
 
