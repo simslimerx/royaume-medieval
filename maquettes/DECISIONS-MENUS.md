@@ -251,9 +251,42 @@ Suit le standard. De haut en bas :
 
 **Disparaissent** : les phrases longues sous l'avoir (remplacées par le détail), la section « Plus tard » (Vassaux est en gris dans la bulle). Sur ordinateur : deux colonnes.
 
+### Royaume, Mon rang, page « Échelle » (30 décembre)
+
+Version « escalier » (C). Suit le standard.
+
+1. Un cadre : « Artisan, niveau 12 » / « Ensuite, Maître artisan : 75 500 pièces » ; tout en haut de l'échelle, « Tu es tout en haut ».
+2. **L'escalier**, du plus haut niveau connu au premier, groupé par rang (« Gens de métier », « Paysans libres », « Gens de peu » en titres). Une marche par niveau, collée à droite : son numéro, son nom, ce qu'elle demande. Chaque marche est un peu plus longue que celle du dessous (de 58 à 100 pour cent de la largeur) et porte la couleur de son rang, en clair.
+   - **La tienne** : en rouge, un peu plus haute. Celles d'après : en pointillé, sans couleur. On arrive sur la page avec sa marche visible.
+3. « La suite se découvre en montant. », comme aujourd'hui, avec la même limite.
+
+Les marches ne se touchent pas. **Disparaissent** : les bandeaux de couleur pleine et « · toi ».
+
+### Royaume, Mon rang, page « Estime et réputation » (30 décembre)
+
+Version « deux cadres » (B). Suit le standard.
+
+1. **« Estime »** : un cadre. Le mot et la note : « Bonne » / « Ceux qui vivent chez toi », 59 en grand à droite. Le mot : 75 et plus « Très bonne », 55 « Bonne », 45 « Ordinaire », 25 « Mauvaise », dessous « Très mauvaise ». Puis la bande de couleur et son repère.
+   - Dessous, une ligne par cause, celles qui la montent d'abord : « Impôts légers » / « +7 par saison » en vert ; puis celles qui la baissent, en rouge : « Un lieu commun en panne » / « −2 par saison ». Un fait passé : « +4, il y a 6 jours ».
+   - **Voir**, seulement quand on peut y faire quelque chose : lieu commun en panne (ouvre Maisons), impôts lourds (ouvre Impôts).
+   - Aucune cause : « Rien ne la fait bouger » / « Elle bougera quand une famille vivra chez toi ».
+2. **« Réputation »** : le même cadre, « Ce qu’on dit au loin ». Sans cause : la phrase d'aujourd'hui (« On te connaît peu… »).
+3. **« Ce que cela change »** : une ligne par effet, « Les familles viennent plus vite » / « 9 % de plus ».
+
+**Disparaissent** : « 0, 50 : ordinaire, 100 » sous la bande (la note reste dite à la voix), et les sous-titres « Ce qui la monte », « Ce qui la baisse ».
+
+### Royaume, Mon rang, page « Chronique » (30 décembre)
+
+Version « par année » (B). Suit le standard.
+
+1. **« Ma maison »** ou **« Le village »**, les deux boutons d'aujourd'hui, tout en haut.
+2. Le nom de la maison (ou « Ma maison », « Le village »), puis **une rangée par année**, la plus récente en haut : « An 3 », le nombre de moments, le chevron. La dernière est ouverte ; on peut en ouvrir plusieurs.
+   - Dedans, une ligne par moment, le plus récent en haut, avec un dessin selon le sujet : naissance (cœur), mariage (anneaux), rang (couronne), maison ou toit (maison), quelqu'un qui arrive ou grandit (personne), le reste (plume). Un décès : une pierre, à dessiner.
+3. Rien encore : « Rien encore » / « Cela s’écrira tout seul ». « Plus loin dans le passé » n'est plus nécessaire pour les années repliées ; dans une année de plus de soixante moments, il reste, en bouton clair.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Mon rang, « Échelle », « Estime et réputation », « Chronique »** : plusieurs présentations montrées pour chacune.
+Rien pour le moment.
 
 ## Réponses à la session principale
 

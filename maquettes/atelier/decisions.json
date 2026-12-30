@@ -124,6 +124,27 @@
         "« À faire » en haut, fermée : la fortune qui baisse (Réparer), un niveau à fêter (Fêter).",
         "« À poser », replié : ce que ton niveau a ouvert, et ce qui vient ensuite, avec les noms."
       ]
+    },
+    {
+      "menu": "Royaume, Mon rang, Échelle",
+      "lignes": [
+        "L’escalier : chaque marche est plus longue que celle du dessous ; la tienne en rouge, les prochaines en pointillé.",
+        "En haut, ton niveau et le prochain, avec ce qu’il demande."
+      ]
+    },
+    {
+      "menu": "Royaume, Mon rang, Estime et réputation",
+      "lignes": [
+        "Deux cadres : la note, un mot (« Bonne »), la bande de couleur, puis ce qui la fait bouger.",
+        "Ce qui peut se régler a un bouton Voir. « Ce que cela change », en bas."
+      ]
+    },
+    {
+      "menu": "Royaume, Mon rang, Chronique",
+      "lignes": [
+        "Une rangée par année, la dernière ouverte ; un petit dessin par moment.",
+        "« Ma maison » ou « Le village », en haut, comme aujourd’hui."
+      ]
     }
   ],
   "aconfirmer": [],
@@ -182,19 +203,15 @@
     },
     "Royaume · Échelle": {
       "A": "Avant",
-      "B": "B · par rang",
-      "C": "C · escalier",
-      "D": "D · cases"
+      "C": "Choisi"
     },
     "Royaume · Estime et réputation": {
       "A": "Avant",
-      "B": "B · deux cadres",
-      "C": "C · deux notes"
+      "B": "Choisi"
     },
     "Royaume · Chronique": {
       "A": "Avant",
-      "B": "B · par année",
-      "C": "C · fil"
+      "B": "Choisi"
     }
   },
   "ouverture": {
@@ -214,7 +231,10 @@
     "Royaume · Métiers": "C",
     "Royaume · Familles": "B",
     "Royaume · Ma famille": "C",
-    "Royaume · Rang": "F"
+    "Royaume · Rang": "F",
+    "Royaume · Échelle": "C",
+    "Royaume · Estime et réputation": "B",
+    "Royaume · Chronique": "B"
   },
   "prefere": {},
   "attente": []
