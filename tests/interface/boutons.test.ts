@@ -188,12 +188,20 @@ describe('le doigt tenu, en Agir', () => {
     u.s.confirmer = demander;
     u.s.recolte.derouler({ parcelleId }, o, { x: 200, y: 400 }, false);
     u.s.roulette.lancer('supprimer');
-    expect(demander).toHaveBeenCalledOnce();
+    // La question se pose sous l'action ; la toucher encore la retire.
+    const ids = () => u.s.roulette.crans.map((c) => c.id);
+    expect(demander).not.toHaveBeenCalled();
+    expect(ids()[ids().indexOf('supprimer') + 1]).toBe('+oui');
+    u.s.roulette.lancer('supprimer');
+    expect(ids()).not.toContain('+oui');
+    expect(u.s.roulette.ouverte).toBe(true);
     expect(u.s.partie.etat.simulation!.parcelles).toHaveLength(1);
-    (demander.mock.calls[0]![3] as () => void)();
+    u.s.roulette.lancer('supprimer');
+    u.s.roulette.lancer('+oui');
+    expect(u.s.roulette.ouverte).toBe(false);
     expect(u.s.partie.etat.simulation!.parcelles).toHaveLength(0);
   });
-  it('le menu ne couvre jamais le point touché, sur aucun écran', () => {
+  it('le menu est entier à l’écran ; il ne couvre le point touché que s’il n’y a la place ni à côté, ni au-dessus, ni au-dessous, et lever le doigt ne lance alors rien', () => {
     const t = pays();
     t.s.changerOutil('agir');
     for (const [l, h] of [[360, 640], [390, 844], [844, 390], [667, 375], [1366, 768]] as const) {
@@ -206,8 +214,16 @@ describe('le doigt tenu, en Agir', () => {
         t.s.recolte.derouler({ point: { x: o.x, y: o.y } }, o, p, false);
         if (!t.s.roulette.ouverte) continue;
         const { x, y, l: w, h: k } = t.s.roulette.place;
-        expect([l, h, i, j, p.x > x && p.x < x + w && p.y > y && p.y < y + k]).toEqual([l, h, i, j, false]);
-        expect([l, h, i, j, x >= z.x0 && x + w <= z.x1 && y >= z.y0 && y + k <= z.y1]).toEqual([l, h, i, j, true]);
+        const place = [p.x - z.x0, z.x1 - p.x].some((n) => n >= w + 16) || [p.y - z.y0, z.y1 - p.y].some((n) => n >= k + 40);
+        const couvre = p.x > x && p.x < x + w && p.y > y && p.y < y + k;
+        if (place) expect([l, h, i, j, couvre]).toEqual([l, h, i, j, false]);
+        // Couché, il peut monter sur la barre du haut ; jamais hors de l'écran, ni coupé.
+        expect([l, h, i, j, x >= z.x0 && x + w <= z.x1 && y >= 0 && y + k <= z.y1 && !t.s.roulette.suites.apres]).toEqual([l, h, i, j, true]);
+        if (!couvre) continue;
+        const [avant, g] = [t.s.partie.etat, t.s.roulette.geste(p)];
+        g.bouger!({ x: p.x + 4, y: p.y + 5 });
+        g.finir!();
+        expect([t.s.roulette.ouverte, t.s.partie.etat === avant]).toEqual([true, true]);
       }
     }
   });

@@ -50,7 +50,7 @@ describe('un tas posé sur un champ', () => {
     expect(sous(t, p)).toEqual({ tasId: 'sol-essai', dessous: { parcelleId: id } });
     const crans = tenir(t, p);
     expect(t.s.roulette.titre).toBe('Légumes, à terre');
-    expect(t.s.roulette.sous).toBe('6 paniers de légumes');
+    expect(t.s.roulette.dits).toEqual(['6 paniers de légumes']);
     expect(crans[0]).toBe('tas-ranger');
     const ici = crans.indexOf('~titre');
     expect(ici).toBeGreaterThan(0);
@@ -58,7 +58,8 @@ describe('un tas posé sur un champ', () => {
     expect(crans.slice(0, ici).some((c) => c.startsWith('~'))).toBe(false);
     expect(t.s.roulette.crans.find((c) => c.id === '~titre')!.bref).toMatch(/^Champ/);
     // Aucun nom coupé, et le menu tient dans l'écran.
-    expect(t.s.roulette.place.lignes).toBeLessThanOrEqual(5);
+    const { place } = t.s.roulette;
+    expect(place.y >= 0 && place.y + place.h <= t.s.camera.hauteur && !t.s.roulette.suites.apres).toBe(true);
   });
   it('une bête sauvage qui passe dessus ne prend pas sa place ; à côté du tas, c’est elle', () => {
     const { e, p } = surUnChamp();
@@ -104,11 +105,12 @@ describe('un tas posé sur un champ', () => {
     const { e, p } = surUnChamp();
     const t = devant(e, p);
     tenir(t, p);
-    const demande = vi.fn();
-    t.s.confirmer = demande;
+    t.s.confirmer = vi.fn();
     t.s.roulette.lancer('~supprimer');
-    expect(demande.mock.calls[0]![0]).toBe('Enlever ce champ ?');
-    demande.mock.calls[0]![3]();
+    expect(t.s.confirmer, 'la question se pose sur place').not.toHaveBeenCalled();
+    expect(t.s.roulette.crans.find((c) => c.question)!.bref).toBe('Enlever ce champ ?');
+    expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(1);
+    t.s.roulette.lancer('+oui');
     expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(0);
     expect(t.s.partie.etat.simulation!.stocks.some((s) => s.id === 'sol-essai')).toBe(true);
   });
@@ -117,7 +119,7 @@ describe('un tas posé sur un champ', () => {
     const t = devant(e, p);
     tenir(t, p);
     expect(t.s.roulette.titre).toBe('Tas posé à terre');
-    expect(t.s.roulette.sous).toBe('9 bûches · 3 paniers de légumes');
+    expect(t.s.roulette.dits).toEqual(['9 bûches', '3 paniers de légumes']);
   });
   it('en Regarder, le toucher dit ce que c’est', () => {
     const { e, p } = surUnChamp();

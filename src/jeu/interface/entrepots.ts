@@ -102,12 +102,12 @@ export function lignesAmelioration(etat: EtatJeu, objetId: string): LigneFiche[]
     ];
   }
   const prix = (Object.entries(v.materiaux) as [IdRessource, number][]).map(([r, q]) => quantiteEnClair(r, q)).join(', ');
-  return [{ id: 'ameliorer', nom: `Améliorer : ${nom}`, bouton: 'Améliorer', detail: v.raison ?? `${lireCases(etat, objetId) ? `${v.par} par case` : `${v.par} en tout`}. Il faut ${prix}. Le contenu reste en place ; les matériaux du chantier peuvent y être pris.`, sorte: v.raison ? 'refusee' : 'proposee', ordre: (e) => ameliorerDepot(e, objetId), dit: () => 'C’est noté : on l’améliore sur place. Le contenu reste en place ; les matériaux du chantier peuvent y être pris.' }];
+  return [{ id: 'ameliorer', nom: `Améliorer : ${nom}`, bouton: 'Améliorer', detail: v.raison ?? `${lireCases(etat, objetId) ? `${v.par} par case` : `${v.par} en tout`}. Il faut ${prix}. Le contenu reste en place ; les matériaux du chantier peuvent y être pris.`, sous: prix, sorte: v.raison ? 'refusee' : 'proposee', ordre: (e) => ameliorerDepot(e, objetId), dit: () => 'C’est noté : on l’améliore sur place. Le contenu reste en place ; les matériaux du chantier peuvent y être pris.' }];
 }
 /** « Quantités à garder », dans le petit menu d'Agir. Vide : on ne range rien là. */
 export function lignesQuantites(v: VueEntrepot | undefined): LigneFiche[] {
   if (!v) return [];
-  return [{ id: 'quantites', nom: 'Quantités à garder', bouton: 'Régler', detail: v.reglees ? `${direTenues(v)}.` : 'Dis combien garder de chaque chose : tes gens regarnissent.', ...(v.reglees && { court: `${v.tenues} sur ${v.reglees}` }), sorte: 'proposee', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: v.cle } } }];
+  return [{ id: 'quantites', nom: 'Quantités à garder', bouton: 'Régler', detail: v.reglees ? `${direTenues(v)}.` : 'Dis combien garder de chaque chose : tes gens regarnissent.', ...(v.reglees && { court: `${v.tenues} sur ${v.reglees}`, sous: direTenues(v) }), sorte: 'proposee', page: { onglet: 'Réserves', sujet: { ecran: 'entrepot', id: v.cle } } }];
 }
 /** On l'améliore sur place : sa fiche reste celle d'un rangement, on s'en sert toujours. */
 export const enAmelioration = (etat: EtatJeu, objetId: string): boolean => lireAmelioration(etat, objetId)?.avancement !== undefined;

@@ -32,7 +32,7 @@ export function ficheSemer(etat: EtatJeu, pour?: string): Fiche | null {
     infos: liste.map((c) => ({ texte: `${c.nom}. ${c.quand}. ${((m) => (m ? `${champ ? 'Ici' : `Sur ${PARCELLE_TYPE} m² de bonne terre`}, environ ${m.quoi}${m.vivres ? ` : ${m.vivres}` : ''}. ` : ''))(donne(c.id))}${c.plusTard ?? c.phrase}` })),
     lignes: liste.map((c): LigneFiche => ({
       id: `semer-${c.id}`, nom: c.nom, bouton: 'Semer', detail: c.refus ?? c.plusTard ?? c.phrase, sorte: c.refus ? 'refusee' : 'proposee', geste: 'semer', culture: c.id,
-      ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), petit: `${c.conseillee ? 'conseillé, ' : ''}${enBref(c.id)}`,
+      ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), petit: `${c.conseillee ? 'conseillé, ' : ''}${enBref(c.id)}`, ...(!c.refus && !c.plusTard && { sous: `${c.conseillee ? 'Conseillé, ' : ''}${enBref(c.id)}, ${c.maintenant ? `mûr en ${c.jours} j` : `dans ${c.attente} j`}`.replace(/^[mp]/, (x) => x.toUpperCase()) }),
       court: c.refus ? 'Tisserand' : c.plusTard ? 'À plusieurs' : c.maintenant ? `${c.jours} j` : `Dans ${c.attente} j`,
     })).concat(champ ? [] : lignePre(etat, 'semer-pre')),
   };
@@ -95,7 +95,7 @@ export function ficheCuisinier(etat: EtatJeu): Fiche | null {
     lignes: [
       ...a.map((g): LigneFiche => {
         const chef = c.cuisiniers.find((x) => x.personneId === g.id);
-        return { id: `chef-${g.id}`, nom: g.nom, bouton: 'Nommer', detail: 'Il fait à manger pour tous, sans qu’on le lui demande.', sorte: 'proposee', ...(chef && { choisie: true as const, avancement: chef.habilete }), court: chef ? 'En cuisine' : '', ordre: (e) => nommerSeul(e, g.id) };
+        return { id: `chef-${g.id}`, nom: g.nom, bouton: 'Nommer', detail: 'Il fait à manger pour tous, sans qu’on le lui demande.', sorte: 'proposee', ...(chef && { choisie: true as const, avancement: chef.habilete }), sous: chef ? 'En cuisine' : 'Il fera à manger pour tous', ordre: (e) => nommerSeul(e, g.id) };
       }),
       { id: 'chef-personne', nom: 'Personne', bouton: 'Libérer', detail: a.length ? 'Chacun mange ce qu’il trouve.' : 'Engage quelqu’un : il pourra tenir la cuisine.', sorte: 'proposee', ...(!c.cuisiniers.length && { choisie: true as const }), court: 'Chacun pour soi', ordre: (e) => nommerSeul(e, null) },
     ],
@@ -165,7 +165,7 @@ export function lignesOutre(etat: EtatJeu, id: string): LigneFiche[] {
   const moi = id === ID_JOUEUR;
   const sa = moi ? 'Mon outre' : 'Son outre';
   if (b.outre !== undefined) return [
-    { id: 'outre', nom: sa, bouton: '', sorte: 'etat', avancement: b.outre / v.outrePleine, court: sur(b.outre, v.outrePleine), detail: `${sa} : ${sur(b.outre, v.outrePleine)} gorgées. Une gorgée suffit pour la journée.` },
+    { id: 'outre', nom: sa, bouton: '', sorte: 'etat', avancement: b.outre / v.outrePleine, court: sur(b.outre, v.outrePleine), sous: `${sur(b.outre, v.outrePleine)} gorgées`, detail: `${sa} : ${sur(b.outre, v.outrePleine)} gorgées. Une gorgée suffit pour la journée.` },
     essayer(etat, { id: 'remplir-outre', nom: 'Remplir l’outre', bouton: 'Remplir', detail: 'Au puits ou à la rive.' }, `${auFeminin(etat, id) ? 'Elle' : 'Il'} va remplir son outre.`, (e) => remplirOutre(e, id)),
   ];
   if (v.ouvrage?.pour === id) return [{ id: 'outre', nom: sa, bouton: '', sorte: 'etat', avancement: v.ouvrage.part, court: 'En train', detail: 'Ton personnage est en train de la coudre.' }];
@@ -214,7 +214,7 @@ export function lignesReserveDeau(etat: EtatJeu, id: string): LigneFiche[] {
   const cle = `d:soif/cruche/${id}`;
   const remplir = { id: 'remplir-eau', nom: tonnelet ? 'Remplir le tonnelet' : 'Remplir la cruche', bouton: 'Remplir', detail: 'Il va à l’eau, puis il revient la verser.' };
   return [
-    { id: 'reste-eau', nom: tonnelet ? 'Le tonnelet d’eau' : 'Eau à boire', bouton: '', sorte: 'etat', avancement: c.gorgees / c.plein, court: sur(c.gorgees, c.plein), detail: `Il reste ${entier(c.gorgees)} gorgée${entier(c.gorgees) > 1 ? 's' : ''} sur ${c.plein}. Une gorgée suffit à une personne pour la journée.` },
+    { id: 'reste-eau', nom: tonnelet ? 'Le tonnelet d’eau' : 'Eau à boire', bouton: '', sorte: 'etat', avancement: c.gorgees / c.plein, court: sur(c.gorgees, c.plein), sous: `${sur(c.gorgees, c.plein)} gorgées`, detail: `Il reste ${entier(c.gorgees)} gorgée${entier(c.gorgees) > 1 ? 's' : ''} sur ${c.plein}. Une gorgée suffit à une personne pour la journée.` },
     etat.simulation!.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle === cle) ? { ...remplir, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (e) => annulerOrdres(e, ID_JOUEUR) }
       : { ...essayer(etat, remplir, 'Ton personnage va chercher de l’eau.', (e) => remplirCruche(e, id)), ...(c.enRoute && { petit: 'quelqu’un est en route' }) },
   ];

@@ -244,8 +244,9 @@ export const lancerFete = (etat: EtatJeu): ResultatTache =>
 
 // ───────────── Ce qu'il faut en dire ─────────────
 
+export type QuoiBaisse = FamilleAvoir | 'toits' | 'outils' | 'clotures' | 'inconnu';
 /** Ce qui a baissé depuis le repère, du plus gros au plus petit. Ce que l'on a bâti ou acheté entre-temps n'est pas perdu : c'est ôté des pièces, puis des réserves. */
-function baisses(m: Monde, a: Avoir, avant: Repere): [number, string][] {
+function baisses(m: Monde, a: Avoir, avant: Repere): [number, string, QuoiBaisse][] {
   const ici = reperer(avant.niveau, a);
   const perdu = (x: (typeof PARTS_REPERE)[number]): number => Math.max(0, avant[x] - ici[x]);
   const use = (x: 'toits' | 'outils' | 'clotures'): number => Math.max(0, ici[x] - avant[x]);
@@ -254,23 +255,23 @@ function baisses(m: Monde, a: Avoir, avant: Repere): [number, string][] {
   const pieces = net(perdu('pieces'));
   const reserves = net(Math.max(0, perdu('reserves') - use('outils')));
   return ([
-    [pieces, 'tes pièces sont parties. Vends ta récolte au marchand pour en regagner'],
-    [reserves, m.sim.cuisine && seGate(m).length ? 'tes réserves baissent, et certaines se gâtent. Mets-les à l’abri, ou vends-les' : 'tes réserves baissent. Récolte et range de quoi les remplir'],
-    [use('toits'), USURE.toits], [use('outils'), USURE.outils], [use('clotures'), USURE.clotures],
-    [perdu('maisons') - use('toits') - use('clotures'), 'tu as moins de bâtiments qu’avant. Bâtis, et ta fortune remontera'],
-    [perdu('meubles'), 'tu as moins de meubles qu’avant. Fais-en de nouveaux'],
-    [perdu('terres'), 'tu as moins de terre qu’avant. Achètes-en quand tu pourras'],
-    [perdu('betes'), 'tes bêtes et tes charrettes valent moins qu’avant. Prends soin d’elles'],
-  ] as [number, string][]).filter(([n]) => n >= 1).sort((x, y) => y[0] - x[0]);
+    [pieces, 'tes pièces sont parties. Vends ta récolte au marchand pour en regagner', 'pieces'],
+    [reserves, m.sim.cuisine && seGate(m).length ? 'tes réserves baissent, et certaines se gâtent. Mets-les à l’abri, ou vends-les' : 'tes réserves baissent. Récolte et range de quoi les remplir', 'reserves'],
+    [use('toits'), USURE.toits, 'toits'], [use('outils'), USURE.outils, 'outils'], [use('clotures'), USURE.clotures, 'clotures'],
+    [perdu('maisons') - use('toits') - use('clotures'), 'tu as moins de bâtiments qu’avant. Bâtis, et ta fortune remontera', 'maisons'],
+    [perdu('meubles'), 'tu as moins de meubles qu’avant. Fais-en de nouveaux', 'meubles'],
+    [perdu('terres'), 'tu as moins de terre qu’avant. Achètes-en quand tu pourras', 'terres'],
+    [perdu('betes'), 'tes bêtes et tes charrettes valent moins qu’avant. Prends soin d’elles', 'betes'],
+  ] as [number, string, QuoiBaisse][]).filter(([n]) => n >= 1).sort((x, y) => y[0] - x[0]);
 }
 const USURE = { toits: 'tes toits vieillissent. Répare-les, et ils reprennent leur valeur', outils: 'tes outils s’usent. Entretiens-les, ou fais-en de neufs', clotures: 'tes clôtures vieillissent. Redresse-les' } as const;
 /** Pourquoi l'avoir a baissé, et quoi faire : la plus grosse baisse. Pays d'avant, sans repère : l'usure si elle pèse, sinon on n'accuse rien de précis. */
-function causeDe(m: Monde, a: Avoir): string {
+function causeDe(m: Monde, a: Avoir): { phrase: string; quoi: QuoiBaisse } {
   const avant = m.sim.richesse?.repere;
   const vraie = avant && baisses(m, a, avant)[0];
-  if (vraie) return vraie[1];
-  const [perte, phrase] = ([[a.use.toits, USURE.toits], [a.use.outils, USURE.outils], [a.use.clotures, USURE.clotures]] as [number, string][]).sort((x, y) => y[0] - x[0])[0]!;
-  return perte >= 20 ? phrase : 'tu as dépensé ou usé plus que tu n’as gagné. Bâtis, ou vends ta récolte';
+  if (vraie) return { phrase: vraie[1], quoi: vraie[2] };
+  const [perte, phrase, quoi] = ([[a.use.toits, USURE.toits, 'toits'], [a.use.outils, USURE.outils, 'outils'], [a.use.clotures, USURE.clotures, 'clotures']] as [number, string, QuoiBaisse][]).sort((x, y) => y[0] - x[0])[0]!;
+  return perte >= 20 ? { phrase, quoi } : { phrase: 'tu as dépensé ou usé plus que tu n’as gagné. Bâtis, ou vends ta récolte', quoi: 'inconnu' };
 }
 const liste = (l: readonly Ouverture[], n = 4): string => l.slice(0, n).map((o) => o.nom.toLowerCase()).join(', ') + (l.length > n ? '…' : '');
 /** Matières et plats ne se posent pas : l'annonce n'en parle pas. */
@@ -296,7 +297,7 @@ export function alertesRichesse(m: Monde): Alerte[] {
   if (r.sousDepuis !== undefined && a.total < seuil) {
     const reste = Math.max(1, Math.ceil(RYTHME_RICHESSE.chute - passes(m.sim, r.sousDepuis)));
     const presse = reste <= RYTHME_RICHESSE.chute / 2;
-    res.push({ id: 'sous_le_seuil', niveau: presse ? 'attention' : 'info', phrase: `Ta fortune baisse : ${causeDe(m, a)}. Il te manque ${enPieces(seuil - a.total)}${presse ? ` : encore ${jours(reste)}, et tu ne seras plus ${nom}` : ` pour rester ${nom}`}.` });
+    res.push({ id: 'sous_le_seuil', niveau: presse ? 'attention' : 'info', phrase: `Ta fortune baisse : ${causeDe(m, a).phrase}. Il te manque ${enPieces(seuil - a.total)}${presse ? ` : encore ${jours(reste)}, et tu ne seras plus ${nom}` : ` pour rester ${nom}`}.` });
   }
   const p = propose(m, a.total);
   if ('rang' in p) res.push({ id: `rang:${p.rang}`, niveau: 'info', phrase: `Le seigneur te propose un rang : ${RANGS[p.rang - 1]!.nom}. Lis sa lettre et réponds-lui.` });
@@ -336,7 +337,7 @@ export interface VueRichesse {
     joursDeRattrapage?: number;
   } | null;
   /** L'avoir est sous le seuil du niveau tenu. */
-  sousLeSeuil: { manque: number; joursAvantDeDescendre: number; cause: string } | null;
+  sousLeSeuil: { manque: number; joursAvantDeDescendre: number; cause: string; /** De quoi parle la cause : une famille de l'avoir, ou ce qui s'use. */ quoi: QuoiBaisse } | null;
   /** Une lettre reçue attend sa réponse : `accepterRang(etat)` ou `refuserRang(etat)`. `lettreId` : la même dans `lettres(etat)`. */
   rangPropose: { rang: number; nom: string; lettreId: string; titre: string; texte: readonly string[]; dejaRefuse: boolean } | null;
   /** Rang refusé, et jours avant qu'il soit reproposé. */
@@ -367,7 +368,7 @@ export function vueRichesse(m: Monde): VueRichesse | null {
       ouvre: ouvertesAuNiveau(apres.niveau), aDecouvrir: ouvertesAuNiveau(apres.niveau + AVANCE.visible).filter((o) => !o.conseil).length, ...(rangDuNiveau(apres.niveau) > r.rang && { nouveauRang: RANGS[r.rang]!.nom }),
       ...(r.rattrape !== undefined && r.niveau < dernierDuRang(r.rang) && niveauPour(a.total) > r.niveau && { joursDeRattrapage: Math.max(1, Math.ceil(RYTHME_RICHESSE.rattrapage - passes(m.sim, r.rattrape))) }),
     },
-    sousLeSeuil: r.sousDepuis !== undefined && a.total < ici.seuil ? { manque: Math.ceil(ici.seuil - a.total), joursAvantDeDescendre: Math.max(1, Math.ceil(RYTHME_RICHESSE.chute - passes(m.sim, r.sousDepuis))), cause: causeDe(m, a) } : null,
+    sousLeSeuil: r.sousDepuis !== undefined && a.total < ici.seuil ? { manque: Math.ceil(ici.seuil - a.total), joursAvantDeDescendre: Math.max(1, Math.ceil(RYTHME_RICHESSE.chute - passes(m.sim, r.sousDepuis))), ...((c) => ({ cause: c.phrase, quoi: c.quoi }))(causeDe(m, a)) } : null,
     rangPropose: 'rang' in p ? { rang: p.rang, nom: RANGS[p.rang - 1]!.nom, lettreId: p.lettre.id, titre: `Un rang pour toi : ${RANGS[p.rang - 1]!.nom}`, texte: RANGS[p.rang - 1]!.lettre, dejaRefuse: r.refus?.rang === p.rang } : null,
     rangRefuse: refuse > 0 ? { rang: r.refus!.rang, nom: RANGS[r.refus!.rang - 1]!.nom, jours: Math.ceil(refuse) } : null,
     feteDue: fete === undefined ? null : { niveau: fete, nom: fiche(fete).nom, nombre: r.fetes!.length, seul: siens(m).length <= 1 },

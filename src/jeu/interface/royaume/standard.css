@@ -1,7 +1,9 @@
 /* Le standard des pages de Royaume (`standard.ts`, `GUIDE.md`), et la bulle des boutons du bas (`bulle.ts`). Tout est sous `.std-r` : une page qui n'est pas encore au standard ne change pas. */
 
+/* `.hors-r` : les mêmes lignes et les mêmes boutons hors de Royaume (le Menu, l'Aide, la fiche du temps). */
+
 /* ── Titres et cadres ──────────────────────────────────── */
-.royaume .std-r h2 { margin: 10px 0 4px; padding: 0; font-size: 16px; }
+:is(.royaume .std-r, .hors-r) h2 { margin: 10px 0 4px; padding: 0; font-size: 16px; }
 .std-r .cadre-r { padding: 0 10px; }
 .std-r > .rangees-r:first-child, .std-r > .cases-std:first-child { margin-top: 0; }
 .std-r .suite-r { margin-top: 7px; }
@@ -16,23 +18,24 @@
 .std-r .ligne-r > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
 .std-r .ligne-r > .portrait { border-radius: 7px; }
 .std-r .ligne-r .jauge-r { margin: 3px 0 2px; }
+.question-std { scroll-margin-block: 12px; }
 .std-r .mal-r > .icone, .std-r .mal-r .doux { color: var(--accent); }
 .std-r .jauge-r.fait i { background: var(--encre-douce); }
 
 /* ── Le petit bouton : 76 sur 32 à l'œil, 44 de haut pour le doigt ── */
-.royaume .geste-r { position: relative; z-index: 0; flex: none; width: 76px; height: 44px; margin-block: -6px; padding: 0 2px; color: #fff6e0; font-size: 13px; font-weight: 600; line-height: 1.1; text-align: center; }
-.royaume .geste-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid transparent; border-radius: 8px; background: var(--accent); }
-:root[data-moment='nuit'] .royaume .geste-r { color: #1c1410; }
-.royaume .geste-r.clair, :root[data-moment='nuit'] .royaume .geste-r.clair { color: var(--encre); }
-.royaume .geste-r.clair::before { border-color: var(--trait); background: var(--fond); }
-.royaume .geste-r:disabled, :root[data-moment='nuit'] .royaume .geste-r:disabled { opacity: 0.7; color: var(--encre-douce); }
-.royaume .geste-r:disabled::before { border-color: var(--trait); background: none; }
-.royaume .geste-r:active:not(:disabled)::before { filter: brightness(0.9); }
+:is(.royaume, .hors-r) .geste-r { position: relative; z-index: 0; flex: none; width: 76px; height: 44px; margin-block: -6px; padding: 0 2px; color: #fff6e0; font-size: 13px; font-weight: 600; line-height: 1.1; text-align: center; }
+:is(.royaume, .hors-r) .geste-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid transparent; border-radius: 8px; background: var(--accent); }
+:root[data-moment='nuit'] :is(.royaume, .hors-r) .geste-r { color: #1c1410; }
+:is(.royaume, .hors-r) .geste-r.clair, :root[data-moment='nuit'] :is(.royaume, .hors-r) .geste-r.clair { color: var(--encre); }
+:is(.royaume, .hors-r) .geste-r.clair::before { border-color: var(--trait); background: var(--fond); }
+:is(.royaume, .hors-r) .geste-r:disabled, :root[data-moment='nuit'] :is(.royaume, .hors-r) .geste-r:disabled { opacity: 0.7; color: var(--encre-douce); }
+:is(.royaume, .hors-r) .geste-r:disabled::before { border-color: var(--trait); background: none; }
+:is(.royaume, .hors-r) .geste-r:active:not(:disabled)::before { filter: brightness(0.9); }
 /* Ce qu'il a ouvert est dessous. */
-.royaume .geste-r[aria-expanded='true']::before { box-shadow: inset 0 0 0 2px var(--encre); }
+:is(.royaume, .hors-r) .geste-r[aria-expanded='true']::before { box-shadow: inset 0 0 0 2px var(--encre); }
 .std-r .ligne-r > .geste-r + .geste-r { margin-left: -3px; }
 /* Un choix de page, sous une section : plus large, de la largeur de son texte. */
-.royaume .geste-r.large { width: auto; min-width: 76px; margin-block: 0; padding: 0 14px; }
+:is(.royaume, .hors-r) .geste-r.large { width: auto; min-width: 76px; margin-block: 0; padding: 0 14px; }
 
 /* ── Des rangées qui se replient ───────────────────────── */
 .rangee-r { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; font-size: 14px; }
@@ -188,3 +191,86 @@
 .bete-std > canvas { border-radius: 6px; background: #a9bd77; }
 .bete-std b { font-size: 12px; line-height: 1.15; letter-spacing: -0.01em; }
 .bete-std.rare-r em { color: var(--accent); }
+
+/* ── Outils ────────────────────────────────────────────── */
+.outil-std b { font-size: 13.5px; }
+.outil-std .jauge-r { margin: 3px 0 2px; }
+/* « Commander » tient dans le petit bouton de 76 pixels. */
+.outils-r .geste-r[data-cle^='commander/'] { padding: 0; font-size: 12px; letter-spacing: -0.02em; }
+/* ── Rang ──────────────────────────────────────────────── */
+.reponses-std { display: flex; justify-content: flex-end; gap: 5px; padding: 0 0 6px; }
+.rang-offert-std + .ligne-r, .ligne-r + .rang-offert-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.std-r .note-vaut { padding: 6px 0 8px; font-size: 12.5px; line-height: 1.3; }
+.std-r .vaut-r { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.std-r .marches-r { display: block; width: 100%; padding: 9px 10px; text-align: left; }
+.std-r > .marches-r, .rangees-r + .deux-std .marches-r { margin-top: 8px; }
+.niveau-std { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.niveau-std > .portrait { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; }
+.niveau-std > b { align-self: end; font-size: 16px; }
+.niveau-std > em { align-self: start; font-style: normal; }
+.niveau-std > em, .bas-r { font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.bas-r { display: block; margin-top: 5px; }
+.escalier-r { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; align-items: end; margin-top: 8px; }
+.escalier-r > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.escalier-r i { width: 100%; border-radius: 4px 4px 0 0; background: #a9823f; }
+.escalier-r small { font-size: 11.5px; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; color: var(--encre-douce); }
+@media (max-width: 345px) { .escalier-r small { font-size: 10px; } }
+.escalier-r .toi-m i { background: var(--accent); }
+.escalier-r .toi-m small { color: var(--accent); font-weight: 700; }
+.escalier-r .apres-m i { border: 1px dashed var(--trait); border-bottom: 0; background: none; }
+.part-maisons { --part: #8f3423; }
+.part-meubles { --part: #c08a3c; }
+.part-terres { --part: #6f8f3a; }
+.part-betes { --part: #6b4a2c; }
+.part-reserves { --part: #4a6f8f; }
+.part-pieces { --part: #d9ae3e; }
+.fortune-r { display: flex; gap: 2px; height: 14px; margin: 4px 0 7px; overflow: hidden; border-radius: 7px; }
+.fortune-r > i { flex: 1 1 0; background: var(--part); }
+.avoir-r .case-std b { font-size: 14.5px; }
+.avoir-r > .part-r { box-shadow: inset 0 -3px var(--part); overflow: hidden; }
+.avoir-r > .part-r > .icone { width: 24px; height: 24px; }
+.avoir-r > .part-r[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre), inset 0 -5px var(--part); }
+.avoir-r .detail-std .ligne-r { min-height: 36px; padding: 3px 0; }
+
+/* ── Niveaux ───────────────────────────────────────────── */
+.niveaux-std > .cadre-r { margin-top: 8px; }
+.escalier-std { --rang: #7d5a33; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.escalier-std.rang-2 { --rang: #4b7a2f; }
+.escalier-std.rang-3 { --rang: #a05520; }
+.escalier-std.rang-4 { --rang: #35608f; }
+.escalier-std.rang-5 { --rang: #6b3f78; }
+.escalier-std.rang-6 { --rang: #8f3423; }
+.escalier-std > div { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: 7px 0 0 7px; background: color-mix(in srgb, var(--rang) 26%, var(--carte)); font-size: 13.5px; }
+.escalier-std > div > span { min-width: 17px; color: var(--encre-douce); font-weight: 700; }
+.escalier-std > div > b { flex: 1; min-width: 0; line-height: 1.15; }
+.escalier-std em { font-style: normal; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.escalier-std > .apres-marche { border: 1.5px dashed var(--trait); border-right: 0; background: none; }
+.apres-marche > b { font-weight: 500; }
+.escalier-std > .toi-marche { flex-wrap: wrap; padding-block: 8px 5px; background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .escalier-std > .toi-marche { color: #1c1410; }
+.escalier-std > .toi-marche > span { color: inherit; }
+.toi-marche > p { display: flex; flex-basis: 100%; align-items: center; gap: 8px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 33%, transparent); font-size: 13px; font-weight: 600; }
+.toi-marche .portrait { width: 28px; height: 28px; border-radius: 7px; }
+
+/* ── Réputation ────────────────────────────────────────── */
+.note-std > strong { flex: none; font: 700 24px/1 var(--serif); color: var(--titre); }
+.bande-std { position: relative; display: block; height: 9px; margin: 2px 0 7px; border-radius: 5px; background: linear-gradient(90deg, #a8322a, #c08a3c 45%, #6f8f3a 65%, #3f8a45); }
+.bande-std > i { position: absolute; top: -4px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px; background: var(--encre); }
+.estime-std .bande-std + .ligne-r { border-top: 0; }
+.std-r .bien-std :is(.doux, .icone) { color: #3f6d2c; }
+:root[data-moment='nuit'] .std-r .bien-std :is(.doux, .icone) { color: #a9c97e; }
+
+/* Mauvaise : ce que l'on dit de toi, sous la barre. */
+.std-r .mauvaise-std { padding: 0 0 6px; font-size: 12.5px; line-height: 1.3; color: var(--accent); }
+.mauvaise-std + .ligne-r { border-top: 0; }
+
+/* ── Chronique ─────────────────────────────────────────── */
+.chronique-std > .choix-r { margin-top: 8px; }
+.chronique-std .ligne-r { min-height: 36px; }
+.chronique-std .ligne-r > .icone { color: var(--encre-douce); }
+.chronique-std .geste-r.large { display: block; width: 100%; margin-top: 4px; }
+@media not ((orientation: landscape) and (min-width: 640px)) {
+  .chronique-std .deux-std:has(> div + div > .rangees-r) > div:first-child > .rangees-r { border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .chronique-std .deux-std > div + div > .rangees-r { border-top: 0; border-radius: 0 0 12px 12px; }
+  .chronique-std .deux-std > div + div > .rangees-r > .rangee-r:first-child { border-radius: 0; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
+}

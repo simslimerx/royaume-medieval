@@ -17,7 +17,7 @@ import { attentesDesFours } from './fours';
 import { nomDuChantier } from './libelles';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, estVide, froideur, memoire, quantite, version } from './monde';
 import { perteDe } from './rangement';
-import { abordStock, chargeDe, conteneursDe, contenancePour, estNourriture, poidsDe, prendre, stockDe, tasEtFeux, tientDansLeSac } from './stocks';
+import { abordStock, chargeDe, conteneursDe, contenancePour, estNourriture, poidsDe, prendre, sansCouper, stockDe, tasEtFeux, tientDansLeSac } from './stocks';
 import { tasAtteignable } from './tas';
 import { type Travail, auTravail, estInaccessible, foyersUtiles, reservePour, travailDe } from './travaux';
 
@@ -94,7 +94,7 @@ function reserveParLesGens(m: Monde, s: Stock, r: IdRessource, sauf?: string): {
 }
 /** La part de ce tas dont personne n'attend rien. */
 export const partLibre = (m: Monde, s: Stock, r: IdRessource, sauf?: string): number =>
-  Math.max(0, quantite(s.contenu, r) - (promesses(m).get(s.id)?.parts.get(r) ?? 0) - reserveParLesGens(m, s, r, sauf).q);
+  sansCouper(r, Math.max(0, quantite(s.contenu, r) - (promesses(m).get(s.id)?.parts.get(r) ?? 0) - reserveParLesGens(m, s, r, sauf).q));
 /** À qui ce tas est promis, en une phrase ; null : à personne. */
 export function phrasePromise(m: Monde, s: Stock): string | null {
   if (s.genre !== 'sol') return null;
@@ -235,7 +235,7 @@ function surLaRoute(m: Monde, p: Personne, porte: Contenu, de: Vec & { id?: stri
     if (plus > max || estInaccessible(m, t.id) || estInaccessible(m, `g:${t.id}`) || !tasAtteignable(m, t)) continue;
     for (const [r, la] of entrees(t.contenu)) {
       if ((t.baluchon && tientDansLeSac(r)) || !peutPrendre(p, porte, r)) continue;
-      const q = Math.min(partLibre(m, t, r, p.id), libre / poidsDe(r));
+      const q = sansCouper(r, Math.min(partLibre(m, t, r, p.id), libre / poidsDe(r)));
       if (q * poidsDe(r) < RAMASSAGE.arret || Math.min(q, voulu(m, p, porte, r, t, promise)) * poidsDe(r) < RAMASSAGE.arret) continue;
       const ou = r === premier ? stockDe(m, p.activite.vers) : arrivee(m, r, 1, t, p.id);
       if (!ou || !va(ou)) continue;
@@ -275,7 +275,7 @@ export function auPassage(m: Monde, p: Personne, s: Stock): Contenu {
   const { ressource, puis } = p.activite;
   const r = ressource!;
   const promise = chargePrincipale(m, p, stockDe(m, puis!.de));
-  const q = Math.min(libreDans(m, s, r, p.id).q, (portage(m, p) - chargeDe(p.porte) - promise) / poidsDe(r), voulu(m, p, p.porte, r, s, promise / poidsDe(principal(p))));
+  const q = sansCouper(r, Math.min(libreDans(m, s, r, p.id).q, (portage(m, p) - chargeDe(p.porte) - promise) / poidsDe(r), voulu(m, p, p.porte, r, s, promise / poidsDe(principal(p)))));
   if (q <= RIEN || !peutPrendre(p, p.porte, r)) return p.porte;
   prendre(m, s, r, q);
   return changer(p.porte, r, q);
@@ -290,7 +290,7 @@ export function charger(m: Monde, p: Personne, s: Stock): { porte: Contenu; suit
   const prendreDe = (r: IdRessource, max: number, promise = 0): void => {
     const la = stockDe(m, s.id);
     if (!la || !peutPrendre(p, porte, r)) return;
-    const q = Math.min(libreDans(m, la, r, p.id).q, max / poidsDe(r), voulu(m, p, porte, r, s, promise));
+    const q = sansCouper(r, Math.min(libreDans(m, la, r, p.id).q, max / poidsDe(r), voulu(m, p, porte, r, s, promise)));
     if (q <= RIEN) return;
     prendre(m, la, r, q);
     porte = changer(porte, r, q);
@@ -314,7 +314,7 @@ export function charger(m: Monde, p: Personne, s: Stock): { porte: Contenu; suit
   let mieux: { t: Stock; r: IdRessource; n: number } | null = null;
   for (const t of voisins) for (const [r, la] of entrees(t.contenu)) {
     if ((t.baluchon && tientDansLeSac(r)) || !peutPrendre(p, porte, r)) continue;
-    const q = Math.min(partLibre(m, t, r, p.id), libre / poidsDe(r));
+    const q = sansCouper(r, Math.min(partLibre(m, t, r, p.id), libre / poidsDe(r)));
     if (q * poidsDe(r) < RAMASSAGE.arret || Math.min(q, voulu(m, p, porte, r, t)) * poidsDe(r) < RAMASSAGE.arret) continue;
     const n = rangDe(m, t, r, la, p.id) - loin(t) / 1e3;
     if (!mieux || n > mieux.n) mieux = { t, r, n };

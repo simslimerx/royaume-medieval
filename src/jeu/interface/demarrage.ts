@@ -133,7 +133,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       if (sinon.texte !== 'Recharger') finir(null);
     }, sinon.texte);
     const voile = h('div', 'voile incident', h('div', 'dialogue', h('h2', '', 'Quelque chose s’est mal passé.'), h('p', '', mot),
-      h('div', 'choix colonne', autre, sain, nus, abimee && bouton('', () => void copierPartie(racine, abimee), 'Copier la partie'))));
+      h('div', 'choix colonne', autre, sain, nus, abimee && bouton('', () => void copierPartie(racine, abimee, true), 'Copier la partie'))));
     racine.append(voile);
     if (cle && peutReprendre) void secours.lire(cle).then((x) => {
       if (!x) return;
@@ -264,7 +264,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       recours = { cle, reprendre: (depuis) => quitter({ reprendre: () => rouvrir(depuis), atelier: !etat.carte, aussitot: true }) };
       let app: Application | null = null;
       try {
-        app = creerApplication(racine, p, enPanne, { nom: p.nom, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null), ouvrir: quitter });
+        app = creerApplication(racine, p, enPanne, { nom: p.nom, cle: etat.carte ? (pays.ouvert()?.id ?? 'pays') : 'atelier', accueil: () => quitter(null) });
       } catch (e) {
         return enPanne(e);
       }

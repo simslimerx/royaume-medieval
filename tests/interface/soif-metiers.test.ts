@@ -256,11 +256,11 @@ describe('les métiers', () => {
     t.s.recolte.ouvrirMenu({ carriere: 'x' });
     const { roulette: r } = t.s;
     r.lancer('metier');
-    expect([r.titre, r.sous]).toEqual(['Quel métier ?', 'Il repart débutant']);
+    expect([r.titre, ...r.dits]).toEqual(['Quel métier ?', 'Il repart débutant']);
     r.lancer('metiers-tous');
-    const gris = r.crans.filter((c) => c.muet);
+    const gris = r.tous.filter((c) => c.muet);
     expect(gris).toHaveLength(Object.values(METIERS).filter((x) => x.attend).length);
-    expect(gris.find((c) => c.id === 'metier-fauconnier')!.petit).toBe('attend le faucon, avec le château');
+    expect(gris.find((c) => c.id === 'metier-fauconnier')!.sous).toBe('Attend le faucon, avec le château');
     r.lancer('metier-fauconnier');
     expect([r.ouverte, t.s.message]).toEqual([true, null]);
     r.lancer('metier-couvreur');
@@ -273,7 +273,7 @@ describe('les métiers', () => {
     expect(l).toMatchObject({ sorte: 'proposee', nom: 'Leçon de charbonnier' });
     expect(ok(l.ordre!(e) as { ok: boolean })).toBeTruthy();
     const deux = sim(avec(base, 'Aubin', 'couvreur', { metiers: { couvreur: 1, charpentier: 1 } }), { pieces: 500 });
-    expect(ligne(deux, { personneId: 'x' }, 'lecons')).toMatchObject({ court: '2 métiers' });
+    expect(ligne(deux, { personneId: 'x' }, 'lecons')).toMatchObject({ sous: '2 métiers à apprendre' });
     expect(fiche(deux, { lecons: 'x' }).lignes.map((x) => x.id)).toEqual(['lecon-couvreur', 'lecon-charpentier']);
   });
   it('la charrette : sans charron, on dit pourquoi ; avec lui et le bois, elle se commande', () => {

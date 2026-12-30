@@ -22,7 +22,7 @@ export function ficheScier(etat: EtatJeu, de: string | null): Fiche {
   const la = de === null ? {} : { de };
   const lignes: LigneFiche[] = QUANTITES.map((n) => {
     const fois = Math.ceil(n / planches);
-    return { ...proposer(etat, { id: `scier-${n}`, nom: `${n} planches`, bouton: 'Scier', detail: `${fois * bois} bûches, ${fois * heures} h de travail.` }, { genre: 'scier', quantite: n, ...la }), court: `${fois * bois} bûches`, dit: () => 'Il va scier des planches.' };
+    return { ...proposer(etat, { id: `scier-${n}`, nom: `${n} planches`, bouton: 'Scier', detail: `${fois * bois} bûches, ${fois * heures} h de travail.` }, { genre: 'scier', quantite: n, ...la }), sous: `${fois * bois} bûches, ${fois * heures} h`, dit: () => 'Il va scier des planches.' };
   });
   lignes.push({ ...proposer(etat, { id: 'scier-tout', nom: 'Tant qu’il y a du bois', bouton: 'Scier', detail: 'Il garde le bois de ton feu et celui de tes chantiers.' }, { genre: 'scier', ...la }), dit: () => 'Il va scier des planches.' });
   if (o) lignes.push({ id: 'scier-fin', nom: 'Oublier ses ordres', bouton: 'Arrêter', detail: 'Il ne scie plus.', sorte: 'proposee', ordre: (e) => annulerOrdres(e, ID_JOUEUR) });

@@ -37,6 +37,8 @@ export interface QuestionStandard extends Enjeu {
   question: string;
   /** Ce qui arrivera, après le prix : « Il pose ce qu'il porte et s'en va ». */
   sous?: string;
+  /** On peut demander, mais pas encore dire « Oui » : il est gris, et la page dit pourquoi dessous. */
+  empeche?: boolean;
 }
 export interface LigneStandard {
   /** 28 pixels : une icône, une image ou un portrait. */
@@ -73,16 +75,22 @@ export interface CaseStandard {
   /** Une quantité, à la place de `gros` : « 9 », ou « 9 / 21 » et sa barre rouge quand il en manque (`Quantite`). */
   quantite?: Quantite;
   petit?: string;
+  /** Un petit nombre sur le coin, en rouge : combien on en a pris. */
+  pastille?: string;
   jauge?: readonly [part: number, ton?: TonJauge];
   /** Bord rouge, texte rouge. */
   mal?: boolean;
   /** On ne l'a pas, ou il manque quelque chose. */
   pale?: boolean;
   classe?: string;
+  /** Une case que l'on coche : prise, ou non. Avec `faire`. */
+  prise?: boolean;
   /** Ce que fait le toucher. Ni `faire` ni `detail` : la case ne se touche pas. */
   faire?(): void;
   /** Le toucher ouvre ceci dessous, une seule case à la fois. */
   detail?(): readonly HTMLElement[];
+  /** Déjà ouvert dessous : la question d'un `demanderOui` que le toucher a posée. Vide : rien. */
+  dessous?: readonly HTMLElement[];
 }
 
 /** Ce qui est ouvert sur la page. Tout se referme quand on change de page. */
@@ -162,7 +170,7 @@ const abrege = (n: number): string => (n < 10_000 ? nombre(n) : `${nombre(Math.f
 const compte = (q: Quantite): HTMLElement => (manqueDe(q) ? h('b', 'compte-std', abrege(q.a), h('small', '', `\u00a0/\u00a0${abrege(q.faut!)}`)) : h('b', '', nombre(q.a)));
 
 /** Le groupe de la seule question ouverte sur la page (`Plis`). */
-const QUESTION = 'demander-oui';
+export const QUESTION = 'demander-oui';
 export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): () => void }): Standard {
   const plis = creerPlis();
   const jauge = (part: number, ton: TonJauge = ''): HTMLElement => {
@@ -201,12 +209,12 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     plis, jauge, ligne, bouton: petit, page, rangees,
     colonnes: (gauche, droite) => h('div', 'deux-std', h('div', '', ...gauche), h('div', '', ...droite)),
     section: (titre, lignes) => (lignes.length ? h('section', '', h('h2', '', titre), h('div', 'cadre-r', ...lignes)) : null),
-    demanderOui({ bouton: b, question, sous, ...enjeu }) {
+    demanderOui({ bouton: b, question, sous, empeche, ...enjeu }) {
       if (!fautDemander(enjeu)) return { bouton: petit(b), question: [] };
       const la = !b.inactif && plis.choisi(QUESTION) === b.cle;
       const suite = [direCout(enjeu.cout), sous].filter(Boolean).join('. ');
       const oui = (): HTMLElement => {
-        const l = ligne({ titre: question, ...(suite && { sous: suite }), boutons: [petit({ texte: 'Oui', cle: `oui/${b.cle}`, dit: `Oui. ${[question, suite].filter(Boolean).join(' ')}`, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); b.faire(); } })] });
+        const l = ligne({ titre: question, ...(suite && { sous: suite }), boutons: [petit({ texte: 'Oui', cle: `oui/${b.cle}`, inactif: !!empeche, dit: `Oui. ${[question, suite].filter(Boolean).join(' ')}`, faire() { plis.choisir(QUESTION, b.cle); o.peindre(); b.faire(); } })] });
         l.classList.add('question-std');
         return l;
       };
@@ -225,7 +233,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
       const q = c.quantite;
       const manque = !!q && manqueDe(q) > 0;
-      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null)];
+      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null), c.pastille ? h('i', 'pastille-r', c.pastille) : null];
       // « 200 / 540 » tient dans une case ; à quatre chiffres, elle garde sa taille et le texte rapetisse.
       const etats = `case-std${manque ? ` manque-std${Math.max(q.a, q.faut!) > 999 ? ' serre-std' : ''}` : ''}${c.mal ? ' mal-r' : ''}${c.pale ? ' pale-r' : ''}${c.classe ? ` ${c.classe}` : ''}`;
       if (!c.faire && !c.detail) {
@@ -237,8 +245,10 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const b = bouton(etats, c.detail ? () => { plis.choisir(groupe, c.cle); o.peindre(); } : () => c.faire!(), ...dedans);
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
-      if (c.detail) b.setAttribute('aria-expanded', String(la));
-      return [b, ...(la ? [h('div', 'cadre-r detail-std', ...c.detail!())] : [])];
+      if (c.detail || c.dessous) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length));
+      if (c.prise !== undefined) b.setAttribute('aria-pressed', String(c.prise));
+      const dessous = la ? c.detail!() : (c.dessous ?? []);
+      return [b, ...(dessous.length ? [h('div', 'cadre-r detail-std', ...dessous)] : [])];
     })),
   };
 }

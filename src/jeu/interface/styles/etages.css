@@ -18,7 +18,7 @@
 /* Où est le personnage : rouge et or, comme sur les cartes. */
 .niveau.lui::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border: 1.5px solid #f0c04a; border-radius: 50%; background: #b3261c; box-shadow: 0 0 0 1px #2a1a16; }
 @media (orientation: landscape) {
-  .etages { top: calc(60px + env(safe-area-inset-top)); bottom: auto; max-height: calc(100% - 68px - env(safe-area-inset-top)); }
+  .etages { top: calc(54px + env(safe-area-inset-top)); bottom: auto; max-height: calc(100% - 62px - env(safe-area-inset-top)); }
   .etages:not([hidden]) ~ .moi.moi.moi { right: calc(var(--cote, 0px) + 66px); }
-  .annonces:has(~ .etages:not([hidden])) { right: calc(var(--cote, 74px) + 60px); }
+  :is(.annonces, .rangee-vie.rangee-vie):has(~ .etages:not([hidden])) { right: calc(var(--cote, 74px) + 60px); }
 }

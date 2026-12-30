@@ -56,7 +56,7 @@ import { SOIF } from './donnees/soif';
 import { type Porte, passantDe, portes } from './portes';
 import { intention } from './vocation';
 import { DT, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue, mettre } from './monde';
-import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, stockDe, tasVoisin, tientDansLeSac } from './stocks';
+import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, sansCouper, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
@@ -770,8 +770,11 @@ function prendreDesBuches(m: Monde, p: Personne, t: Travail): Personne {
     porte = changer(porte, x, -q);
   }
   const deja = quantite(porte, 'bois');
-  const q = Math.min(quantite(s.contenu, 'bois'), buchesAPrendre(m, t, quantite(s.contenu, 'bois') + deja, portage(m, p) / poidsDe('bois')) - deja);
-  prendre(m, s, 'bois', q);
+  // Ce que l'on vient de poser a pu rejoindre ce même tas : on le relit avant d'y prendre, sinon on réécrirait l'ancien et la charge serait perdue.
+  const tas = stockDe(m, s.id);
+  if (!tas) return { ...p, porte, chemin: [], activite: a };
+  const q = Math.max(0, Math.min(quantite(tas.contenu, 'bois'), buchesAPrendre(m, t, quantite(tas.contenu, 'bois') + deja, portage(m, p) / poidsDe('bois')) - deja));
+  if (q > 0) prendre(m, tas, 'bois', q);
   return { ...p, porte: changer(porte, 'bois', q), chemin: [], activite: a };
 }
 function travailler(m: Monde, p: Personne): Personne {
@@ -847,12 +850,18 @@ function travailler(m: Monde, p: Personne): Personne {
   const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier', 'ouvrager', 'recolter_ruche'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier) * (1 + etudeDe(m, p))) } : p.metiers;
   const legende = sorte && m.sim.legendes ? outilLegende(m, p, t.genre) : null;
   const efficacite = m.sim.outils ? vitesseOutil(m, vrai, t) : legende ? OUTILS.fer.efficacite * legende.vitesse : sorte ? OUTILS[sorte].efficacite : 1;
+  // L'outil qui casse est parfois celui qu'il a dans les bras : on l'en ôte à lui aussi, sinon il y reviendrait.
+  const enMain = (): number => quantite(m.sim.personnes.find((q) => q.id === p.id)?.porte ?? {}, 'outils');
+  const tenus = enMain();
+  const sansLeCasse = (q: Personne): Personne => { const n = tenus - enMain(); return n > 0 ? { ...q, porte: changer(q.porte, 'outils', -n) } : q; };
   if (vrai) {
     // Il casse : l'ouvrage s'arrête là, et l'alerte le dit.
-    if (userVraiOutil(m, vrai, t, DT)) return { ...p, activite: OISIF, chemin: [] };
+    if (userVraiOutil(m, vrai, t, DT)) return { ...sansLeCasse(p), activite: OISIF, chemin: [] };
   }
   else if (legende) userLegende(m, legende.metal, DT);
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
+  p = sansLeCasse(p);
+  r.p = sansLeCasse(r.p);
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const [planches, sciees] = [lireSciage(t.cle), quantite(m.sim.bilan.fabrique, 'planches')];
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
@@ -934,7 +943,7 @@ function porter(m: Monde, p: Personne): Personne {
     const seule = seLanceSeule(m, a.vers) || (!!m.sim.fours && !!abordDuFour(m, a.vers!) && horsDeLaGarde(m, s, a.ressource!) > RIEN);
     for (const [res, q0] of [[a.ressource!, quantite(s.contenu, a.ressource!)] as const, ...entrees(s.contenu).filter(([x]) => x !== a.ressource && !(s.baluchon && tientDansLeSac(x) && stockDe(m, a.vers)))]) {
       const place = placeVers(m, a.vers!, res, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, res));
-      const q = Math.min(seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place);
+      const q = sansCouper(res, Math.min(seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place));
       if (q <= RIEN || !prendSorte(p, porte, res)) continue;
       prendre(m, stockDe(m, s.id)!, res, q);
       porte = changer(porte, res, q);

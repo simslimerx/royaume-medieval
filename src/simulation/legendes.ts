@@ -14,7 +14,7 @@ import { coutEn, grilleDe } from './grille';
 import { type Monde, entrees, noter, nouvelId, quantite } from './monde';
 import { poserASol, prendre, stockDe, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { type Travail, nombreOutils, travailDe } from './travaux';
+import { type Travail, nombreOutils, oterUnOutil, travailDe } from './travaux';
 
 /**
  * Le mithril et la runite. ÉTEINT par défaut : sans `simulation.legendes`, rien ici ne tourne, aucune veine n'existe (`gisementsDe`) et aucune
@@ -199,10 +199,7 @@ export function userLegende(m: Monde, metal: Metal, heures: number): void {
   const usure = o.usure + heures;
   const casse = usure >= OUTILS.fer.duree * OUTILS_LEGENDE[metal].duree;
   ecrire(m, { outils: { ...l.outils, [metal]: casse ? { nombre: o.nombre - 1, usure: 0 } : { ...o, usure } } });
-  const s = casse && m.sim.stocks.find((x) => quantite(x.contenu, 'outils') >= 1 - 1e-6);
-  if (!s) return;
-  prendre(m, s, 'outils', 1);
-  noter(m, 'use', 'outils', 1);
+  if (casse) oterUnOutil(m);
 }
 
 // ───────────── L'écran ─────────────

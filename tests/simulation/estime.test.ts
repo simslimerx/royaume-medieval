@@ -55,7 +55,9 @@ describe('la réputation : elle dure', () => {
     expect(avancerReputation(50, 0, 480)).toBe(50);
   });
   it('les mots et les phrases', () => {
-    expect([0, 20, 50, 90].map(motDeReputation)).toEqual(['tres_mauvaise', 'mauvaise', 'ordinaire', 'tres_bonne']);
+    expect([0, 24, 25, 44, 45, 54, 55, 74, 75, 100].map(motDeReputation)).toEqual(['tres_mauvaise', 'tres_mauvaise', 'mauvaise', 'mauvaise', 'ordinaire', 'ordinaire', 'bonne', 'bonne', 'tres_bonne', 'tres_bonne']);
+    expect(phraseDeReputation(44)).toMatch(/On dit du mal de toi/);
+    expect(phraseDeReputation(60)).toBe('On dit du bien de toi dans le pays.');
     expect(phraseDeReputation(32)).toBe('On dit du mal de toi dans le pays : peu de gens viendront avant 2 ans.');
     expect(phraseDeReputation(41)).toMatch(/avant un an\.$/);
     expect(marquerReputation(50, 'injustice')).toBeLessThan(50);

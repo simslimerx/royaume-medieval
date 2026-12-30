@@ -36,6 +36,8 @@ export function materiauxDe(etat: EtatJeu, c: Pick<VueChantier, 'id' | 'materiau
 }
 /** « 6/10 ». */
 export const compte = (m: Materiau): string => `${nombre(m.sorte === 'place' ? m.requis : m.apporte)}/${nombre(m.requis)}`;
+/** Pour une case du petit menu : « 29 » et « 40 » ; le nombre seul quand tout est là. */
+export const enCase = (m: Materiau): { la: string; sur?: string } => (m.sorte === 'place' ? { la: nombre(m.requis) } : { la: nombre(m.apporte), sur: nombre(m.requis) });
 /** Vert, orange, rouge. */
 export const tonDe = (m: Materiau): 'bon' | 'attente' | 'manque' => (m.sorte === 'place' ? 'bon' : m.sorte === 'absent' ? 'manque' : 'attente');
 /** Ce que l'on en dit, en deux mots. */
@@ -59,12 +61,15 @@ function piste(etat: EtatJeu, r: IdRessource): string | undefined {
   return ouTrouver(etat, r);
 }
 
-/** Ce qui retient ce chantier, en entier pour « Détails » et abrégé pour le petit menu ; absent quand rien ne manque. */
-export function direAttente(etat: EtatJeu, c: Pick<VueChantier, 'gens' | 'raison'>, l: readonly Materiau[]): { phrase: string; court: string } | null {
+/**
+ * Ce qui retient ce chantier, en entier pour « Détails » et abrégé pour le petit menu ; absent quand rien ne manque.
+ * `autre` : un métier, un toit, un sol… que les cases des matériaux ne disent pas.
+ */
+export function direAttente(etat: EtatJeu, c: Pick<VueChantier, 'gens' | 'raison'>, l: readonly Materiau[]): { phrase: string; court: string; autre?: true } | null {
   const raison = c.raison && !c.gens ? raisonClaire(etat, c.raison) : undefined;
   const manquent = l.filter((m) => m.manque);
   // Un métier, un toit, du bois gardé pour le feu : la simulation le dit mieux.
-  if (raison && !(manquent.length && raison.startsWith('Il manque'))) return { phrase: raison, court: abregerPhrase(raison) };
+  if (raison && !(manquent.length && raison.startsWith('Il manque'))) return { phrase: raison, court: abregerPhrase(raison), autre: true };
   if (!manquent.length) return null;
   const tout = `Il manque ${enumerer(manquent.map((m) => quantiteEnClair(m.ressource, m.manque)))}`;
   const pistes = manquent.flatMap((m) => {
@@ -79,5 +84,5 @@ export function direAttente(etat: EtatJeu, c: Pick<VueChantier, 'gens' | 'raison
   const dire = (abrege: boolean): string => [`${tout}.`, ...pistes.map(({ nom, ou }) => (abrege ? abregerPhrase(`${nom} : ${ou}.`) : `${nom} : ${ou}.`))].join(' ');
   return { phrase: dire(false), court: dire(true) };
 }
-/** Pour la voix : « Pierre : 6/10, en route ». */
-export const lireMateriau = (m: Materiau): string => `${RESSOURCES[m.ressource].nom} : ${compte(m)}, ${direMateriau(m)}`;
+/** Pour la voix : « Pierre : 6 sur 10, en route », « Fer : 0 sur 1, il en manque 1 ». */
+export const lireMateriau = (m: Materiau): string => { const { la, sur } = enCase(m); return `${RESSOURCES[m.ressource].nom} : ${la}${sur ? ` sur ${sur}` : ''}, ${direMateriau(m)}`; };
