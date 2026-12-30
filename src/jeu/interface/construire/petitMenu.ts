@@ -58,6 +58,15 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
     const bord = (sens: 1 | -1, v: number, axe: 'x' | 'y'): number => sens * Math.max(sens * v, ...ronds.map((r) => sens * r[axe] + ROND));
     return { x0: bord(-1, a.x, 'x'), y0: bord(-1, a.y, 'y'), x1: bord(1, c.x, 'x'), y1: bord(1, c.y, 'y') };
   }
+  /** La place qui reste entre les barres : ni sous le bandeau, ni sur la ligne du prix, quand ils se montrent. */
+  function libre(): Boite {
+    const z = { ...s.camera.zone };
+    const jeu = element.parentElement;
+    const [haut, bas] = ['.consigne', '.ligne-prix-k'].map((x) => jeu?.querySelector<HTMLElement>(x)).map((e) => (e?.offsetParent ? e.getBoundingClientRect() : null));
+    if (haut?.height) z.y0 = Math.max(z.y0, haut.bottom);
+    if (bas?.height) z.y1 = Math.min(z.y1, bas.top);
+    return z;
+  }
   const caseDe = (a: Action): HTMLElement => {
     const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}`, () => {
       s.arreterGeste();
@@ -96,7 +105,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         element.replaceChildren(h('div', 'tete-m', h('p', '', h('b', '', m.titre), m.sous ? h('span', '', insecables(m.sous)) : null), i || null, croix), h('div', 'cases-m', ...m.actions.map(caseDe)), ...dessinerQuestion(k.question, () => k.repondre()));
         if (garde) [...element.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset.cle === garde)?.focus({ preventScroll: true });
       }
-      const z = s.camera.zone;
+      const z = libre();
       const p = placer(ancre(), z, element.offsetWidth, element.offsetHeight);
       const ou = `${Math.round(p.x)},${Math.round(p.y)}`;
       if (ou === place) return;
