@@ -430,7 +430,32 @@ export function calerPied(etat: EtatJeu, e: ExterieurPose): Vec | null {
 }
 
 /** `relu` : un tracé d'une sauvegarde, déjà accepté. Il frôlait peut-être l'angle d'une pièce ouverte depuis : ses murs ne le font pas perdre. */
-export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 'ferme'>, relu = false): Faute | null {
+/** Entre deux rangs de vigne côte à côte (m), au moins. */
+const ENTRE_RANGS = 0.7;
+/**
+ * Deux rangs de vigne ne partagent pas la même terre : ni l'un sur l'autre, ni collés, ni un rang revenu sur lui-même. Ils peuvent se croiser, ou se suivre
+ * bout à bout. Ce qui était déjà tracé n'est pas rejugé : on peut toujours allonger un vieux rang trop serré.
+ */
+function vigneSurVigne(etat: EtatJeu, t: Pick<TracePose, 'trace' | 'ferme'> & { id?: string }): Vec[] {
+  const siens = segmentsTrace(t);
+  const autres = tracesAutour(etat, elargir(boite(t.trace), 1)).filter((x) => x.type === 'rang_vigne' && x.id !== t.id).flatMap(segmentsTrace);
+  const avant = etat.traces.filter((x) => x.id === t.id).flatMap(segmentsTrace);
+  const long = (a: Vec, b: Vec, c: Vec, d: Vec): boolean => Math.abs(croix(moins(b, a), moins(d, c))) < 0.5 * distance(a, b) * distance(c, d);
+  /** Ce point longe-t-il ce trait, entre ses deux bouts ? Le prolonger n'est pas le longer. */
+  const longe = (p: Vec, a: Vec, b: Vec): boolean => { const ab = moins(b, a); const k = scalaire(moins(p, a), ab); return k > 1e-6 && k < scalaire(ab, ab) - 1e-6 && projeter(p, a, b).d < ENTRE_RANGS; };
+  const serres: Vec[] = [];
+  siens.forEach(([a, b], i) => {
+    const n = Math.max(1, Math.ceil(distance(a, b) / 0.2));
+    for (let k = 0; k < n; k++) {
+      const p = plus(a, { x: ((b.x - a.x) * (k + 0.5)) / n, y: ((b.y - a.y) * (k + 0.5)) / n });
+      if (avant.some(([c, d]) => projeter(p, c, d).d < 0.01)) continue;
+      if ([...autres, ...siens.filter((_, j) => j < i)].some(([c, d]) => long(a, b, c, d) && longe(p, c, d))) serres.push(p);
+    }
+  });
+  // Un frôlement ne compte pas.
+  return serres.length > 1 ? serres : [];
+}
+export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 'ferme'> & { id?: string }, relu = false): Faute | null {
   const dehors = t.trace.filter((p) => !dansTerrain(etat.terrain, p));
   if (dehors.length) return { raison: 'Le tracé sort du terrain.', zone: dehors };
   for (const m of maisonsAutour(etat, boite(t.trace), 1)) {
@@ -446,6 +471,8 @@ export function fauteTrace(etat: EtatJeu, t: Pick<TracePose, 'type' | 'trace' | 
   }
   const hors = sortie(etat, t);
   if (hors) return hors;
+  const serres = t.type === 'rang_vigne' && !relu ? vigneSurVigne(etat, t) : [];
+  if (serres.length) return { raison: 'Une vigne pousse déjà là : laisse un mètre entre deux rangs.', zone: serres };
   const lieu = lieuxDe(etat).find((l) => segmentsTrace(t).some(([a, b]) => projeter(l, a, b).d < l.rayon - JEU_OBJET));
   return lieu ? { raison: LIEU_PROTEGE, zone: zoneLieu(lieu) } : null;
 }

@@ -171,6 +171,22 @@ describe('tracés', () => {
     ok(dupliquerTrace(e, id));
     expect(ok(supprimerTrace(e, id)).etat.traces).toEqual([]);
   });
+  it('deux rangs de vigne ne partagent pas la même terre ; ils se croisent, se suivent et se longent à un mètre', () => {
+    const vigne = (e: EtatJeu, ...points: Vec[]) => creerTraceObjet(e, { type: 'rang_vigne', points });
+    const e = ok(vigne(base(), p(2, 12), p(8, 12))).etat;
+    const non = /Une vigne pousse déjà là/;
+    expect(refus(vigne(e, p(2, 12), p(8, 12))).raison).toMatch(non);
+    expect(refus(vigne(e, p(8, 12), p(2, 12))).raison).toMatch(non);
+    expect(refus(vigne(e, p(5, 12), p(11, 12))).raison).toMatch(non);
+    expect(refus(vigne(e, p(2, 12.3), p(8, 12.3))).raison).toMatch(non);
+    expect(refus(vigne(e, p(9, 14), p(2, 14), p(2, 14.3), p(9, 14.3))).raison).toMatch(non);
+    ok(vigne(e, p(2, 13), p(8, 13)));
+    ok(vigne(e, p(5, 10), p(5, 14)));
+    ok(vigne(e, p(8, 12), p(11, 12)));
+    ok(vigne(ok(supprimerTrace(e, e.traces[0]!.id)).etat, p(2, 12), p(8, 12)));
+    // Une clôture, elle, peut toujours longer une vigne.
+    ok(cloture(e, p(2, 12.3), p(8, 12.3)));
+  });
   it('ne traverse pas une maison, mais peut s’appuyer sur son mur', () => {
     const r = refus(cloture(base(), p(4, 0.5), p(4, 9)));
     expect(r.raison).toBe('Le tracé traverse une maison.');
