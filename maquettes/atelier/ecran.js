@@ -98,6 +98,7 @@ function reperer() {
     for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
     const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
   }
+  if (c && /(Commerce|Impôts|Prêts)$/.test(D.ecrans[ici].menu)) { for (const [q, n] of [['.marchand-r', 'marchand'], ['.impot-r', 'impot'], ['.stock-r', 'prix'], ['.ligne-r:not(.marchand-r .ligne-r, .gris-r)', 'argent']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
   if (c && /(Échelle|réputation|Chronique)$/.test(D.ecrans[ici].menu)) { $$('.titre-rang-r', c).forEach((e, i) => { e.dataset.l = 'groupe-' + i; }); $$('.cadran-r', c).forEach((e, i) => { e.dataset.l = 'cadran-' + i; }); $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'moment-' + i; }); return; }
   if (c && D.ecrans[ici].menu.endsWith('· Rang')) { for (const [q, n] of [['.niveau-r', 'niveau'], ['.avis-r', 'avis'], ['.depliant-r', 'rang'], ['.gris-r', 'tard']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
   if (c && D.ecrans[ici].menu.endsWith('Ma famille')) {
@@ -128,6 +129,7 @@ function eclairer(ids) {
   for (const i of ids) {
     const l = chercher(i);
     for (const e of l) {
+      e.closest('[data-panneau][hidden]')?.ouvrir?.();
       if (e.dataset.pli) deplierPli(e, true);
       for (let d = e.closest('.dedans-m[hidden]'); d; d = d.parentElement.closest('.dedans-m[hidden]')) deplierPli($(`[data-pli="${d.id.slice(4)}"]`), true);
     }

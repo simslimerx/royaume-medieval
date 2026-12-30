@@ -273,7 +273,7 @@ Version « escalier » (C). Suit le standard.
 
 1. Un cadre : « Artisan, niveau 12 » / « Ensuite, Maître artisan : 75 500 pièces » ; tout en haut de l'échelle, « Tu es tout en haut ».
 2. **L'escalier**, du plus haut niveau connu au premier, groupé par rang (« Gens de métier », « Paysans libres », « Gens de peu » en titres). Une marche par niveau, collée à droite : son numéro, son nom, ce qu'elle demande. Chaque marche est un peu plus longue que celle du dessous (de 58 à 100 pour cent de la largeur) et porte la couleur de son rang, en clair.
-   - **La tienne** : en rouge, un peu plus haute. Celles d'après : en pointillé, sans couleur. On arrive sur la page avec sa marche visible.
+   - **La tienne** : en rouge, plus haute, avec une ligne de plus dessous (demandée par le créateur) : ton portrait et « Toi, 13 760 pièces », ton avoir. Celles d'après : en pointillé, sans couleur. On arrive sur la page avec sa marche visible.
 3. « La suite se découvre en montant. », comme aujourd'hui, avec la même limite.
 
 Les marches ne se touchent pas. **Disparaissent** : les bandeaux de couleur pleine et « · toi ».
@@ -302,7 +302,7 @@ Version « par année » (B). Suit le standard.
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Royaume, Argent, « Commerce », « Impôts », « Prêts »** : deux présentations montrées pour chacune.
 
 ## Réponses à la session principale
 

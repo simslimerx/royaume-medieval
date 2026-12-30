@@ -137,7 +137,8 @@
       "menu": "Royaume, Mon rang, Niveaux",
       "lignes": [
         "L’escalier : chaque marche est plus longue que celle du dessous ; la tienne en rouge, les prochaines en pointillé.",
-        "En haut, ton niveau et le prochain, avec ce qu’il demande."
+        "En haut, ton niveau et le prochain, avec ce qu’il demande.",
+        "Sur ta marche, une ligne « Toi » : ton portrait et ce que tu as."
       ]
     },
     {
@@ -220,12 +221,27 @@
     "Royaume · Chronique": {
       "A": "Avant",
       "B": "Choisi"
+    },
+    "Royaume · Commerce": {
+      "A": "Avant",
+      "B": "B · cases",
+      "C": "C · lignes"
+    },
+    "Royaume · Impôts": {
+      "A": "Avant",
+      "B": "B · curseur",
+      "C": "C · quatre choix"
+    },
+    "Royaume · Prêts": {
+      "A": "Avant",
+      "B": "B · lignes",
+      "C": "C · cases"
     }
   },
   "ouverture": {
-    "ou": "81a5bb55bb",
-    "menu": "Royaume · Échelle",
-    "droite": "C"
+    "ou": "a6000c0958",
+    "menu": "Royaume · Commerce",
+    "droite": "B"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "R",
