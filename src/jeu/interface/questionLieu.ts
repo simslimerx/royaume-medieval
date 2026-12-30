@@ -7,7 +7,7 @@ import type { Session } from './session';
  * par lieu, qui s'entoure sur la carte. Toucher à côté y renonce : la carte le fait elle-même (`Session.toucher`), le reste de l'écran ici.
  */
 export function creerQuestionLieu(s: Session): { element: HTMLElement; suivre(): void } {
-  const element = h('div', 'question-carte question-terrain question-lieu');
+  const element = h('div', 'question-carte question-lieu');
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let vue: unknown = null;

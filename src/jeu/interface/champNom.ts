@@ -36,7 +36,7 @@ export function creerChampNom(s: Session, o: { change(avis: string): void; garde
   avis.setAttribute('role', 'status');
   let lieu: string | null = null;
   const garder = (): void => { if (lieu !== null) o.garder(lieu, champ.value); };
-  const element = h('div', 'champ-nom', h('div', 'ligne-nom', champ, bouton('oui-cran garder-nom', garder, 'Garder')), avis);
+  const element = h('div', 'champ-nom', h('div', 'ligne-nom', champ, bouton('garder-nom', garder, 'Garder')), avis);
   element.hidden = true;
   element.querySelector('button')!.setAttribute('aria-label', 'Garder ce nom');
   const dire = (): void => { if (lieu !== null) o.change(avisDuNom(s.partie.etat, lieu, champ.value)); };

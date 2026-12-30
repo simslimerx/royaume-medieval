@@ -37,7 +37,7 @@ export function creerNomsFamille(s: Session, fait: () => void): NomsFamille {
   maison.placeholder = 'Sans nom';
   const avis = h('p', 'avis-nom');
   avis.setAttribute('role', 'status');
-  const garde = bouton('oui-cran garder-nom', () => garder(), 'Garder');
+  const garde = bouton('garder-nom', () => garder(), 'Garder');
   const element = h('div', 'champ-nom noms-famille', h('label', '', h('span', '', 'Leur nom'), leur), h('label', '', h('span', '', 'Leur maison'), maison), avis, garde);
   element.hidden = true;
   let [ouvert, cle, avant] = ['', '', ''];
