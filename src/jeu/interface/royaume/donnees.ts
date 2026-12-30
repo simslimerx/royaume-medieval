@@ -89,14 +89,14 @@ export interface CaseTiroir {
 const CASES_TIROIR = 20;
 /** Les noms longs, en un mot, pour tenir sous leur case ; la voix dit le nom entier. */
 const NOMS_TIROIR: Partial<Record<IdRessource, string>> = { graines_plants: 'Graines' };
-/** Sous la bande : ses quatre cases, même à zéro, puis seulement ce que l'on a. Ce qui manque à un chantier d'abord, puis l'ordre de la page Réserves. */
+/** Sous la bande : ses quatre cases, même à zéro ; ce qui manque à un chantier, en rouge, même si l'on n'en a aucun ; puis seulement ce que l'on a, dans l'ordre de la page Réserves. */
 export function lireTiroir(etat: EtatJeu): CaseTiroir[] | null {
   const bande = lireBande(etat);
   if (!bande) return null;
   const NOMS = { bois: 'Bois', pierre: 'Pierre', nourriture: 'Nourriture', pieces: 'Pièces' } as const;
   const [tout, manquent] = [disponible(etat), new Set(aTrouver(etat).map((m) => m.id))];
-  const autres = parRubrique(lignes(tout), false, !!minerauxDe(etat)).flatMap((g) => g.lignes).filter((l) => l.id !== 'bois' && l.id !== 'pierre' && l.quantite > 0)
-    .map((l): CaseTiroir => ({ id: l.id, nom: NOMS_TIROIR[l.id] ?? l.nom, texte: bref(l.quantite), dit: quantiteEnClair(l.id, l.quantite), alerte: manquent.has(l.id) }));
+  const autres = parRubrique(lignes(tout), true, !!minerauxDe(etat)).flatMap((g) => g.lignes).filter((l) => l.id !== 'bois' && l.id !== 'pierre' && (l.quantite > 0 || manquent.has(l.id)))
+    .map((l): CaseTiroir => ({ id: l.id, nom: NOMS_TIROIR[l.id] ?? l.nom, texte: bref(l.quantite), dit: l.quantite ? quantiteEnClair(l.id, l.quantite) : `${l.nom} : rien`, alerte: manquent.has(l.id) }));
   return [...bande.map((c): CaseTiroir => ({ ...c, nom: NOMS[c.id] })), ...autres.filter((c) => c.alerte), ...autres.filter((c) => !c.alerte)].slice(0, CASES_TIROIR);
 }
 
