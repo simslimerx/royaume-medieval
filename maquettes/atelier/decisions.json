@@ -490,10 +490,15 @@
    "menu": "Construire, ta version",
    "lignes": [
     "« À faire » en haut, puis les sections sur une rangée qui glisse, avec le tri d’aujourd’hui.",
-    "Deux sections de plus : Récents, au début, et Ateliers.",
+    "Trois sections de plus : Récents, au début ; Commun, juste après Maison ; et Ateliers.",
+    "Commun : la zone commune, le puits, le four banal, le moulin et le fumoir.",
     "Les grandes cases du jeu, sur deux rangées qui glissent de droite à gauche.",
     "Toucher une case : quatre modèles à la fois, on déroule pour les autres. Le prix, la flèche de retour et « Placer » sont en bas.",
     "Glisser vers la droite revient ; toucher en dehors revient en Agir.",
+    "La loupe est à droite de « À faire ».",
+    "Sous une case, seulement son nom : ce qui manque se lit dans la liste, quand on la touche.",
+    "Murs, clôtures, haies, bordures, vigne et ponts se tracent : on glisse, ou l’on touche chaque coin.",
+    "Ce qui couvre du sol se peint avec le doigt : champ, sol, terrain. En bas : Annuler, Pinceau, Gomme, et l’action.",
     "Puis placer : Annuler, Tourner, Bâtir. Tracer un mur, peindre un sol et le terrain restent à te montrer."
    ]
   }
