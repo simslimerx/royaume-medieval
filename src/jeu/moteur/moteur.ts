@@ -4476,7 +4476,6 @@ export class MoteurGl implements MoteurJeu {
         gl.uniform4f(u.uCamera!, 2 / L, -2 / H, -1, 1);
         gl.uniform1i(u.uA!, 0);
         gl.uniform3f(u.uFond!, ...fond);
-        gl.uniform1f(u.uDessus!, 0);
         if (mode === 'eclaire') {
           const { zone: z } = this.carte!;
           const [w, h] = [z.x1 - z.x0, z.y1 - z.y0];
@@ -4653,7 +4652,6 @@ export class MoteurGl implements MoteurJeu {
     gl.uniform4f(u.uCamera!, ...camera);
     gl.uniform1i(u.uA!, 0);
     gl.uniform1f(u.uGain!, 1);
-    gl.uniform1f(u.uDessus!, 1);
     gl.uniform3fv(u.uTeinteOmbre!, versRvb(PALETTE.ombre));
     if (mode === 'eclaire') {
       const { zone: z } = this.carte!;

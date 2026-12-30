@@ -116,8 +116,8 @@ in vec2 vBloc; flat in vec4 vDevant;`;
  */
 const FS_ECRAN = (mode: 'jour' | 'sombre' | 'eclaire', gens = false): string => `${ENTETE}
 uniform sampler2D uA; uniform vec3 uFond; uniform float uGain;
-/** 1 : quelqu'un posé par-dessus l'écran déjà composé, avec sa transparence ; 0 : un bloc, opaque. */
-${gens ? `const float uDessus = 1.; ${ENTREES_GENS}` : 'uniform float uDessus;'} uniform vec3 uTeinteOmbre;
+/** 1 : quelqu'un posé par-dessus l'écran déjà composé, avec sa transparence ; 0 : un bloc, opaque. Écrit en dur : chaque point de l'écran y passe, et n'a rien à choisir. */
+${gens ? `const float uDessus = 1.; ${ENTREES_GENS}` : 'const float uDessus = 0.;'} uniform vec3 uTeinteOmbre;
 ${mode === 'eclaire' ? 'uniform sampler2D uLumiere;' : 'uniform vec3 uAmbiance;'}
 ${mode === 'sombre' ? 'uniform vec2 uPale;' : ''} ${mode === 'jour' ? '' : 'uniform vec3 uVoile;'}
 in vec2 vUv; in vec2 vCarte; in float vOmbre;
