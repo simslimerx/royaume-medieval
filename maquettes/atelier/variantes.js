@@ -1354,3 +1354,123 @@ window.VARIANTES['Royaume · Prêts'] = {
   /** Trois cases pour choisir à qui ; la dette avec le temps qui reste. */
   C(jeu) { const A = lirePretsM(jeu); if (!A) return; const p = pageP2(A, 'barre'), s = faire('<section><h2>Emprunter à qui ?</h2><div class="grille-m trois-a"></div></section>'); A.preteurs.forEach((q, i) => { const b = faire(`<button type="button" class="res-m preteur-a${q.non ? ' pas-pret' : ''}" data-pli="pr-${i}" data-seul aria-expanded="false"><b></b><em></em></button>`), z = faire(`<div class="dedans-m cadre-r" id="pli-pr-${i}" hidden></div>`); b.prepend(q.i); b.querySelector('b').textContent = q.nom.replace('Le seigneur du pays', 'Le seigneur'); b.querySelector('em').textContent = q.max; lier(b, q.l); const t = faire('<p class="doux petit-mot"></p>'); t.textContent = q.dit; z.append(t); if (!q.non) z.append(emprunterA(q)); s.lastChild.append(b, z); }); p.append(s); A.c.replaceChildren(p); },
 };
+
+// ───── Le Menu : la feuille, l'Aide, la sauvegarde ─────
+const ALLURES_M = [0, 5, 10, 20];
+const etatMenu = { reglages: false, triche: false, vite: 0, choix: 'Bois', combien: 10 };
+const REGLER_M = 'M4 7h8M16 7h4M4 17h4M12 17h8M14 4.500v5M10 14.500v5', TRICHE_M = 'M5 19.500L15 9.500M13 7.500l3.500 3.500M18 3v4M16 5h4M20 12v3M18.500 13.500h3M8.500 4v3M7 5.500h3';
+/** Lit la feuille du Menu : ses boutons gardent le rang qu'ils ont dans le jeu, c'est lui qui dit où ils mènent. */
+function lireMenuM(jeu, o) {
+  const m = jeu.querySelector('.tiroir .menu'); if (!m) return null;
+  const tous = [...jeu.querySelectorAll('button,summary,input')], vers = (n, nom, id) => { const b = [...m.querySelectorAll('.grille-menu button')].find((x) => n.test(propre(x))); return { id, nom: nom || propre(b), i: b.querySelector('svg'), renvoi: id === 'pays' ? '' : `${o.k}:${tous.indexOf(b)}` }; };
+  if (!o.meme) etatMenu.reglages = false;
+  const [apparence] = m.querySelectorAll('.apparence'), pluie = m.querySelector('.reglage-ciel .segments'), actif = (s) => propre(s.querySelector('[aria-pressed="true"]'));
+  return { m, tiroir: jeu.querySelector('.tiroir'), date: propre(m.querySelector('.calendrier')), apparence, pluie, ditPluie: actif(pluie), ditApparence: ['Clair', 'Sombre', 'Selon l’heure'][reglage ?? 2],
+    aide: vers(/^Aide/, '', 'aide'), sauver: vers(/^Sauvegarder/, 'Sauvegarder', 'sauver'), pays: vers(/^Changer/, '', 'pays'), toits: vers(/toits/, '', 'toits') };
+}
+const menerM = (b, x) => { if (x.renvoi) b.dataset.renvoi = x.renvoi; else b.dataset.rester = 'Dans le jeu, la liste de tes pays s’ouvre ici.'; b.setAttribute('aria-label', x.nom); lier(b, x.id); return b; };
+const boutonMenu = (texte, x) => { const b = boutonM(texte, { reste: '' }, true); delete b.dataset.rester; menerM(b, x); delete b.dataset.l; return b; };
+const reglageM = (titre, segments, id, sous) => { const d = faire('<div class="regle-menu"><p><b></b><span class="doux"></span></p></div>'); d.querySelector('b').textContent = titre; if (sous) d.querySelector('.doux').textContent = sous; else d.querySelector('.doux').remove(); d.append(segments); lier(d, id); return d; };
+const PLUIE_M = 'Si le jeu ralentit, choisis Légères ou Coupées';
+/** Les ressources du jeu, avec leur image : relevées dans les pages Réserves. */
+let ressourcesM = null;
+const lireRessources = (o) => (ressourcesM ||= (() => { const l = new Map(), x = document.createElement('div'); for (const e of Object.values(o.D.ecrans)) if (/Réserves$/.test(e.menu)) { x.innerHTML = e.html; for (const s of x.querySelectorAll('.stock-r')) { const i = s.querySelector('img[data-m]'), n = propre(s.querySelector('span')?.firstChild); if (i && n && !l.has(n)) l.set(n, o.D.images[i.dataset.m]); } } return l; })());
+const basculeM = (texte, oui) => { const b = faire(`<button type="button" class="bascule-triche" role="switch" aria-checked="${!!oui}"><span></span><i></i></button>`); b.firstChild.textContent = texte; return b; };
+/** La triche : éteinte, une ligne ; allumée, trois petits blocs. */
+function tricheM(o) {
+  const z = faire('<div class="triche-m"></div>');
+  const dessiner = () => {
+    const dire1 = z.closest('.dedans-m')?.previousElementSibling?.querySelector('span'); if (dire1) dire1.textContent = etatMenu.triche ? 'Allumée' : 'Éteinte';
+    if (!etatMenu.triche) {
+      const l = ligneG(null, 'Pour essayer', 'Des ressources, aller plus vite, plus de besoins', null, []), b = faire('<button type="button" class="regler-m discret">Allumer</button>'); l.append(b);
+      b.addEventListener('click', (e) => { e.stopPropagation(); const s = ligneG(null, 'Allumer la triche ?', 'Ton pays en gardera la marque. Tu peux l’éteindre quand tu veux.', null, []), oui = faire('<button type="button" class="regler-m">Oui</button>'); oui.addEventListener('click', (f) => { f.stopPropagation(); etatMenu.triche = true; dessiner(); mesurer(); }); s.append(oui); if (l.nextSibling) l.nextSibling.remove(); else l.after(s); });
+      return z.replaceChildren(l);
+    }
+    const R = lireRessources(o), tous = [...new Set(['Bois', 'Pierre', 'Pain', 'Pièces', 'Planches', 'Paille', 'Clous', ...R.keys()])], grille = faire('<div class="puces-m"></div>'), cherche = faire('<input type="search" class="cherche-m" placeholder="Chercher une ressource" aria-label="Chercher une ressource">');
+    const donner = faire('<button type="button" class="regler-m donner-m"></button>'), dire2 = () => { donner.textContent = `Donner ${etatMenu.combien}`; donner.setAttribute('aria-label', `Donner : ${etatMenu.choix}, ${etatMenu.combien}`); };
+    const montrerP = () => { const q = cherche.value.trim().toLowerCase(), l = q ? tous.filter((n) => n.toLowerCase().includes(q)).slice(0, 8) : tous.slice(0, 7); grille.replaceChildren(...(l.length ? l.map((n) => { const b = faire('<button type="button"><span></span></button>'); if (R.get(n)) b.prepend(faire(`<img alt="" src="${R.get(n)}">`)); b.lastChild.textContent = n; b.setAttribute('aria-pressed', String(n === etatMenu.choix)); b.addEventListener('click', (e) => { e.stopPropagation(); etatMenu.choix = n; montrerP(); dire2(); }); return b; }) : [faire('<p class="doux">Rien de ce nom.</p>')])); };
+    cherche.addEventListener('input', montrerP);
+    const c = compteurA(etatMenu.combien, 1, 9999, 1, (n) => { etatMenu.combien = n; dire2(); }, 'Quantité'), plus = [10, 100].map((n) => { const b = faire(`<button type="button" class="regler-m discret court-m">+${n}</button>`); b.addEventListener('click', (e) => { e.stopPropagation(); c.regler((etatMenu.combien === 1 ? 0 : etatMenu.combien) + n); }); return b; });
+    donner.addEventListener('click', (e) => { e.stopPropagation(); dire(`${etatMenu.choix} : ${etatMenu.combien} de plus.`); });
+    const ligne = faire('<div class="combien-m"></div>'); ligne.append(c, ...plus, donner);
+    const ouvriers = basculeM('Mes ouvriers aussi'); ouvriers.hidden = !etatMenu.vite;
+    const vite = segmentsA(ALLURES_M.map((v) => (v ? `×${v}` : 'Normal')), etatMenu.vite, (i) => { etatMenu.vite = i; ouvriers.hidden = !i; });
+    const eteindre = faire('<button type="button" class="regler-m discret">Éteindre</button>'); eteindre.addEventListener('click', (e) => { e.stopPropagation(); etatMenu.triche = false; dessiner(); mesurer(); });
+    const h = (t) => { const x = faire('<h3></h3>'); x.textContent = t; return x; }, fin = faire('<div class="combien-m fin-m"></div>'); fin.append(boutonM('Tout remplir', { reste: 'Tout le monde est rassasié, reposé et au chaud.' }, true), eteindre);
+    z.replaceChildren(h('Donner'), grille, cherche, ligne, h('Je travaille plus vite'), vite, ouvriers, h('Sans faim, ni froid, ni sommeil'), basculeM('Mon personnage'), basculeM('Mes gens et mes bêtes'), fin); montrerP(); dire2();
+  };
+  dessiner(); return z;
+}
+const pliTriche = (o) => pli('menu-triche', 'Triche', etatMenu.triche ? 'Allumée' : 'Éteinte', [tricheM(o)], ['triche']);
+const pageMenuM = (A, ...l) => { const p = faire('<div class="essentiel-m menu-m"></div>'); if (A.date) { const d = faire('<p class="date-m"></p>'); d.textContent = A.date; p.append(d); } p.append(...l); return p; };
+window.VARIANTES['Menu'] = {
+  /** Des lignes, dans les mêmes cadres que Royaume. */
+  B(jeu, o) {
+    const A = lireMenuM(jeu, o); if (!A) return;
+    const rang = (x, titre, suite, mot) => rangM(x.i.cloneNode(true), titre, suite, boutonMenu(mot, x), [x.id]), s = sectionM('À l’écran', [reglageM('Apparence', A.apparence, 'apparence'), reglageM('Pluie et neige', A.pluie, 'pluie', PLUIE_M), rang(A.toits, 'Les toits', 'Pour voir dans les maisons', propre(A.toits.i.parentNode).split(' ')[0])]), t = faire('<section><div class="cadre-r plis-m"></div></section>'); t.firstChild.append(pliTriche(o));
+    A.m.replaceChildren(pageMenuM(A, sectionM('Ta partie', [rang(A.sauver, 'Sauvegarder', 'Une copie, pour un autre appareil', 'Copier'), rang(A.pays, 'Changer de pays', 'Celui-ci t’attendra', 'Changer'), rang(A.aide, 'Aide', 'Tous les gestes, par sujet', 'Ouvrir')]), s, t));
+  },
+  /** Quatre cases, puis les réglages repliés, chacun avec ce qui est choisi. */
+  C(jeu, o) {
+    const A = lireMenuM(jeu, o); if (!A) return;
+    const g = faire('<div class="cases-menu"></div>'); for (const x of [A.aide, A.sauver, A.toits, A.pays]) { const b = faire('<button type="button" class="case-menu"><span></span></button>'); b.prepend(x.i.cloneNode(true)); b.lastChild.textContent = x.nom; g.append(menerM(b, x)); }
+    const t = faire('<section><div class="cadre-r plis-m"></div></section>'); t.firstChild.append(pli('menu-apparence', 'Apparence', A.ditApparence, [reglageM('', A.apparence, 'apparence')], ['apparence']), pli('menu-pluie', 'Pluie et neige', A.ditPluie, [reglageM('', A.pluie, 'pluie', PLUIE_M)], ['pluie']), pliTriche(o));
+    A.m.replaceChildren(pageMenuM(A, g, t));
+  },
+  /** La même petite bulle que Royaume ; « Réglages » ouvre une petite feuille. */
+  D(jeu, o) {
+    const A = lireMenuM(jeu, o); if (!A) return;
+    const s = faire('<section><div class="cadre-r"></div></section>'); s.firstChild.append(reglageM('Apparence', A.apparence, 'apparence'), reglageM('Pluie et neige', A.pluie, 'pluie', PLUIE_M)); const t = faire('<section><div class="cadre-r plis-m"></div></section>'); t.firstChild.append(pliTriche(o));
+    const p = pageMenuM({ date: 'Réglages' }, s, t); p.firstChild.classList.add('titre-menu'); A.m.replaceChildren(p);
+    const m = faire('<div class="bulle-menu" role="menu" aria-label="Menu" data-panneau><i class="pointe-m"></i></div>'); A.tiroir.dataset.panneau = '';
+    for (const x of [A.aide, A.sauver, A.toits, { nom: 'Réglages', id: 'reglages' }, A.pays]) { const b = faire('<button type="button" role="menuitem"><span></span></button>'); b.prepend(x.i ? x.i.cloneNode(true) : faire(trace(REGLER_M))); b.lastChild.textContent = x.nom; if (x.i) menerM(b, x); else b.addEventListener('click', (e) => { e.stopPropagation(); A.tiroir.ouvrir(); }); m.append(b); }
+    jeu.append(m);
+    A.tiroir.ouvrir = () => { etatMenu.reglages = true; A.tiroir.hidden = false; m.hidden = true; mesurer(); };
+    m.ouvrir = () => { etatMenu.reglages = false; A.tiroir.hidden = true; m.hidden = false; mesurer(); };
+    if (etatMenu.reglages) return A.tiroir.ouvrir(); m.ouvrir();
+    const z = jeu.querySelector('.outils [data-commande="menu"]').getBoundingClientRect(), cote = innerWidth > innerHeight, L = m.offsetWidth, H = m.offsetHeight, q = m.firstChild, x = cote ? z.left - L - 12 : Math.max(8, Math.min(innerWidth - L - 8, z.left + z.width / 2 - L / 2)), y = cote ? Math.max(8, Math.min(innerHeight - H - 8, z.top + z.height / 2 - H / 2)) : z.top - H - 10;
+    m.style.left = x + 'px'; m.style.top = y + 'px'; if (cote) { q.style.left = L - 8 + 'px'; q.style.top = z.top + z.height / 2 - y - 7 + 'px'; } else { q.style.left = z.left + z.width / 2 - x - 7 + 'px'; q.style.top = H - 8 + 'px'; }
+  },
+};
+window.VARIANTES['Menu · Sauvegarder'] = {
+  /** Deux phrases et un bouton : le long texte ne se montre que si la copie échoue. */
+  B(jeu) {
+    const d = jeu.querySelector('.dialogue'); if (!d) return; const [p] = d.querySelectorAll('p'), fait = propre(d.querySelector('.mot'));
+    d.classList.add('sauver-m'); d.querySelector('h2').textContent = 'Sauvegarder'; p.textContent = 'Ta partie s’enregistre toute seule sur cet appareil. Fais une copie pour la reprendre ailleurs.'; d.querySelector('textarea').hidden = true;
+    if (fait) { d.querySelector('.mot').textContent = 'C’est copié. Colle-la dans une note ou un message à toi-même.'; d.querySelector('.principal').textContent = 'Copier encore'; }
+  },
+};
+// L'Aide, rangée par sujet : chaque geste garde son dessin et son texte.
+const SUJETS = [
+  ['Commander', 'M12 21v-6M8 13V6.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8a7 7 0 0 1-7 7c-3 0-4.500-1.500-6-4l-2-3.500a1.500 1.500 0 0 1 2.500-1.500L8 14', /^(Agir|Pendant qu|Récolter|Paille, osier|Le temps$|Le royaume|Revenir)/],
+  ['La carte', 'M3.500 6l6-2.500 5 2.500 6-2.500V18l-6 2.500-5-2.500-6 2.500zM9.500 3.500V18M14.500 6v14.500', /^(Se repérer|Bouger la carte|Zoomer|Visiter|Portes et volets)/],
+  ['Bâtir et meubler', TRACES.travaux, /^(Bâtir ta maison|Tracer des murs|Fermer une maison|Tirer un mur|Retoucher|Halle|Peindre un sol|Agrandir, couper|Aimant|Porte ou|Poser un meuble|À quoi sert|Bouger toute|Tourner|Modifier|Écrire une)/],
+  ['Terrain et clôtures', 'M4 20V8l2-2 2 2v12M16 20V8l2-2 2 2v12M8 11h8M8 16h8', /^(Agrandir ton|Débroussailler|Bâtir un pont|Une zone commune|Tracer une clôture|Portails)/],
+  ['Manger et cultiver', TRACES.manger, /^(Manger|Cultiver|Garder au sec|Farine|Faire du foin|La gelée|Les ruches|Le temps qu|Un rhume)/],
+  ['Bêtes et chasse', BIENS[2][2], /^(Élever|Ce que donnent|Le cuir|Chasser|Le gros gibier)/],
+  ['Ouvriers et réserves', TRACES.ranger, /^(Engager|Le babillard|Un entrepôt|Fabriquer|Les transporteurs)/],
+  ['Voisins', TRACES.gens, /^(Une famille se|Leur donner|Tes voisins|Ce que vivent|Artisans|Leur maison|Une maison laissée|Boutiquier|Un ouvrier fonde|Le village vit)/],
+  ['Ma famille', RUBRIQUES.Gens[3][2], /^(Faire sa cour|Les noces|Les enfants|L’âge|Passer la main)/],
+  ['Argent et rang', TRACES.argent, /^(Vendre|Les impôts|Emprunter|Prêter|L’argent|Ta caravane|Tes couleurs|Estime)/],
+];
+function lireAideM(jeu) {
+  const c = jeu.querySelector('.aide .contenu'), l = [...(c?.querySelectorAll('.si-doigt .geste') || [])].map((g) => ({ g, l: g.dataset.l, nom: propre(g.querySelector('h2')) })); if (!l.length) return null;
+  const sujets = SUJETS.map(([nom, i, m]) => ({ nom, i, l: l.filter((x) => m.test(x.nom)) })), reste = l.filter((x) => !sujets.some((s) => s.l.includes(x))); if (reste.length) sujets.push({ nom: 'Le reste', i: TRACES.toi, l: reste });
+  if (document.documentElement.dataset.format === 'ordinateur') sujets.push({ nom: 'Clavier et souris', i: 'M3.500 7h17v10.500h-17zM7 10.500h.2M10.300 10.500h.2M13.600 10.500h.2M17 10.500h.2M8 14h8', touches: true, l: [...c.querySelectorAll('.si-clavier section')].map((s) => ({ g: s, nom: propre(s.querySelector('h2')) })) });
+  return { c, l, sujets };
+}
+let numeroG = 0;
+const gesteM = (x, copie) => { const n = 'geste-' + numeroG++, d = x.g.cloneNode(true); d.querySelector('h2').remove(); delete d.dataset.l; if (d.matches('.geste')) d.classList.add('geste-m'); return pli(n, x.nom, '', [d], x.l && !copie ? [x.l] : []); };
+function pageAideM(jeu, A, dedans) {
+  numeroG = 0; jeu.querySelectorAll('.aide h1').forEach((h) => { h.textContent = 'Aide'; });
+  const p = faire('<div class="essentiel-m aide-m"><input type="search" class="cherche-m" placeholder="Chercher : clôture, pain, impôts" aria-label="Chercher dans l’Aide"><div></div><div hidden></div></div>'), [q, z, r] = p.children, simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  z.append(...dedans());
+  q.addEventListener('input', () => { const m = simple(q.value.trim()); z.hidden = !!m; r.hidden = !m; if (!m) return; const l = A.sujets.flatMap((s) => s.l).map((x) => [simple(x.nom).includes(m) ? 0 : simple(propre(x.g)).includes(m) ? 1 : 2, x]).filter(([k]) => k < 2).sort((a, b) => a[0] - b[0]); const s = faire('<section><h2></h2></section>'); s.firstChild.textContent = l.length ? `${l.length} réponse${l.length > 1 ? 's' : ''}` : 'Rien de ce nom'; if (l.length) { const f = faire('<div class="cadre-r plis-m"></div>'); f.append(...l.map(([, x]) => gesteM(x, true))); s.append(f); } r.replaceChildren(s); });
+  A.c.replaceChildren(p);
+}
+window.VARIANTES['Aide'] = {
+  /** Une rangée par sujet ; dedans, une rangée par geste. */
+  B(jeu) { const A = lireAideM(jeu); if (!A) return; pageAideM(jeu, A, () => { const f = faire('<div class="cadre-r plis-m sujets-m"></div>'); A.sujets.forEach((s, i) => { const x = pli('sujet-' + i, s.nom, String(s.l.length), s.l.map((g) => gesteM(g)), []); x.firstChild.prepend(faire(trace(s.i))); f.append(x); }); return [f]; }); },
+  /** Une case par sujet ; la toucher ouvre ses gestes dessous. */
+  C(jeu) { const A = lireAideM(jeu); if (!A) return; pageAideM(jeu, A, () => { const g = faire('<div class="grille-m deux-g sujets-g"></div>'); A.sujets.forEach((s, i) => { const b = faire(`<button type="button" class="res-m" data-pli="sujet-${i}" data-seul aria-expanded="false"><span><b></b><em></em></span></button>`), z = faire(`<div class="dedans-m cadre-r plis-m" id="pli-sujet-${i}" hidden></div>`); b.prepend(faire(trace(s.i))); b.querySelector('b').textContent = s.nom; b.querySelector('em').textContent = `${s.l.length} ${s.touches ? 'listes' : s.l.length > 1 ? 'gestes' : 'geste'}`; z.append(...s.l.map((x) => gesteM(x))); g.append(b, z); }); return [g]; }); },
+};

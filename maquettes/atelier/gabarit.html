@@ -123,6 +123,7 @@ iframe { display: block; border: 0; background: #2b2420; }
     if (m.quoi === 'pret') { prets[c] = true; $('attente')?.remove(); donnees(c); }
     if (m.quoi === 'ici' && c === 'd') { menu = C.variantes[m.menu] || !C.variantes[m.groupe] ? m.menu : m.groupe; ici = m.k; accorder(); variantes(); }
     if (m.quoi === 'geste' && duo) dire({ quoi: 'suivre', k: m.k, dit: m.dit }, autre);
+    if (m.quoi === 'ton' && duo) dire({ quoi: 'ton', n: m.n }, autre);
     if (m.quoi === 'choisi' && duo) dire({ quoi: 'eclairer', ids: m.ids }, autre);
   });
   const charger = (c) => { cadres[c].srcdoc = '<!doctype html><html lang="fr" class="mode-doigt" data-moment="jour"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + $('css-ecran').textContent + '</style></head><body><div id="jeu"></div><script>' + $('js-ecran').textContent + '</' + 'script></body></html>'; };

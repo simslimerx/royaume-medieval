@@ -12,7 +12,7 @@
    "menu": "Ce qui manque, partout",
    "lignes": [
     "« 9 / 21 » : ce que tu as, puis en rouge ce qu’il faut, avec une petite barre rouge.",
-    "Trois chiffres tiennent dans la case : « 200 / 540 ». Avec quatre chiffres, la case prend deux places.",
+    "Trois chiffres tiennent dans la case : « 200 / 540 ». Avec quatre chiffres, la case garde sa taille et le texte est plus petit.",
     "Toucher la case dit combien il en manque et pour quoi, avec Voir."
    ]
   },
@@ -267,12 +267,27 @@
   "Royaume · Prêts": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Menu": {
+   "A": "Avant",
+   "D": "Bulle",
+   "C": "Cases",
+   "B": "Lignes"
+  },
+  "Aide": {
+   "A": "Avant",
+   "B": "Par sujet",
+   "C": "En cases"
+  },
+  "Menu · Sauvegarder": {
+   "A": "Avant",
+   "B": "Plus court"
   }
  },
  "ouverture": {
-  "ou": "reserves",
-  "menu": "Royaume · Réserves",
-  "droite": "R"
+  "ou": "menu",
+  "menu": "Menu",
+  "droite": "D"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -294,6 +309,10 @@
   "Royaume · Impôts": "B",
   "Royaume · Prêts": "B"
  },
- "prefere": {},
+ "prefere": {
+  "Menu": "D",
+  "Aide": "B",
+  "Menu · Sauvegarder": "B"
+ },
  "attente": []
 }

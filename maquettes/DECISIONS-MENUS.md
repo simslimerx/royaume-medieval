@@ -16,7 +16,7 @@ Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celle
 - **Pas de lien souligné** : un vrai bouton clair.
 - **Sur téléphone, jamais de barre de défilement visible**, dans tout le jeu : les pages et les listes glissent au doigt (`scrollbar-width: none`). Sur ordinateur, elle reste.
 - **Ce qui manque** (30 décembre) : une seule façon de le dire dans tout le jeu, « 9 / 21 » : ce que l'on a, puis en rouge et un peu plus petit ce qu'il faut, avec une petite barre rouge dessous (la part que l'on a). Remplace « il en manque 12 », « manque 35 », « 0/1, il en manque 1 ». Seulement quand il en manque ; sinon, le nombre seul.
-  - Dans une case : même hauteur que les autres (50 pixels), bord rouge. Le créateur veut que trois chiffres y tiennent, « 200 / 540 », sur une seule ligne : nombre à 15 pixels, « / 540 » à 13 (13 et 11,5 sur un écran de moins de 345 pixels de large). À partir de quatre chiffres (« 41 / 1 200 »), la case prend deux colonnes.
+  - Dans une case : même hauteur que les autres (50 pixels), bord rouge. Le créateur veut que trois chiffres y tiennent, « 200 / 540 », sur une seule ligne : nombre à 15 pixels, « / 540 » à 13 (13 et 11,5 sur un écran de moins de 345 pixels de large). À partir de quatre chiffres (« 41 / 1 200 »), la case garde la même taille et le texte rapetisse : 12,5 et 11 pixels, image de 24 pixels (11, 10 et 20 sur un écran de moins de 345 pixels). Le créateur ne veut pas de case plus large que les autres.
   - Toucher la case ouvre d'abord « Il en manque 12 » / « Pour tes chantiers, il en faut 21 » / **Voir** (le chantier qui attend), puis où cela se trouve. La voix lit « Planches : 9 sur 21, il en manque 12 ».
   - C'est pour les quantités : cases, coûts, listes de matériaux. Les phrases de « À faire » (« Il manque 5 jours de nourriture ») restent des phrases.
   - Vaut aussi pour les coûts dans Construire et sur un chantier ; ces pages-là seront montrées plus tard, ne pas les refaire avant.
@@ -354,7 +354,7 @@ Version « lignes » (B). Suit le standard.
 
 ## En discussion (ne rien appliquer)
 
-- **Le Menu** : présentations en préparation.
+- **Le Menu** : trois présentations dans la maquette, « Bulle », « Cases » et « Lignes » ; l'Aide en deux (« Par sujet », « En cases »), et la fenêtre « Sauvegarder » plus courte.
 
 ## Réponses à la session principale
 

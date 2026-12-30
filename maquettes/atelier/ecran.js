@@ -59,6 +59,7 @@ const cible = (k, i) => { const l = D.ecrans[k]?.liens[i]; return Array.isArray(
 function montrer(k, dit) {
   const N = D.ecrans[k];
   if (!N) return dire('Cet écran n’est pas dans la maquette.');
+  const meme = D.ecrans[ici]?.menu === N.menu, ouverts = meme && N.menu === 'Menu' ? $$('.pli-m[aria-expanded="true"]').map((b) => b.dataset.pli) : [];
   ici = k;
   clearTimeout(minuteur);
   const fond = document.createElement('div');
@@ -70,9 +71,10 @@ function montrer(k, dit) {
   ordre = $$('button,summary,input');
   sansPlus();
   reperer();
-  const outils = { montrer, aller, deplier, D, k, lien: (b) => cible(k, rang(b)) };
+  const outils = { montrer, aller, deplier, D, k, meme, lien: (b) => cible(k, rang(b)) };
   const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu]];
   if (v) v(jeu, outils);
+  for (const n of ouverts) { const b = $(`[data-pli="${n}"]`); if (b) deplierPli(b, true); }
   window.HABILLER?.(jeu, outils, choixVariantes);
   window.RENOMMER(jeu);
   const b = $('.bulle');
@@ -89,6 +91,8 @@ let reglage = null, duo = false;
 const NOMS = { Toi: 'toi', 'Ce qui manque': 'manque', 'Le temps': 'temps', 'À savoir': 'savoir', Lettres: 'lettres', 'Travaux en cours': 'travaux', Réserves: 'reserves', Habitants: 'habitants', Logements: 'logements', 'Plus tard': 'plus' };
 function reperer() {
   const c = $('.contenu');
+  if (D.ecrans[ici].menu === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
+  if (D.ecrans[ici].menu === 'Aide') return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
   if (c && $('.resume-r.trois', c) && $('.stock-r', c)) {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     return;
@@ -123,7 +127,7 @@ function deplierPli(b, oui) {
 /** Éclaire ces choses ; faux si cette version ne les montre nulle part. */
 function eclairer(ids) {
   for (const e of $$('.choisi-m')) e.classList.remove('choisi-m');
-  const tous = $$('.contenu [data-l]').map((e) => [e, e.dataset.l.split(' ')]);
+  const tous = $$('.contenu [data-l], .menu [data-l], .bulle-menu [data-l]').map((e) => [e, e.dataset.l.split(' ')]);
   const chercher = (i) => { const l = tous.filter(([, x]) => x.includes(i)).map(([e]) => e); return l.length ? l : /-\d+$/.test(i) ? chercher(i.replace(/-\d+$/, '')) : []; };
   const vus = new Set();
   for (const i of ids) {
@@ -140,7 +144,7 @@ function eclairer(ids) {
   }
   for (const e of vus) e.classList.add('choisi-m');
   const [premier] = vus;
-  if (premier) { const z = $('.contenu'), a = premier.getBoundingClientRect(), b = z.getBoundingClientRect(); z.scrollTop += a.top - b.top - Math.max(12, (b.height - a.height) / 3); }
+  if (premier) { const z = premier.closest('.contenu, .place') || $('.contenu') || jeu, a = premier.getBoundingClientRect(), b = z.getBoundingClientRect(); z.scrollTop += a.top - b.top - Math.max(12, (b.height - a.height) / 3); }
   return !!premier;
 }
 function choisir(e) {
@@ -205,9 +209,12 @@ jeu.addEventListener('click', (ev) => {
   if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
-  const morceau = duo && ev.target.closest('.contenu [data-l]');
-  if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file'))) return choisir(morceau);
+  const morceau = duo && ev.target.closest('.contenu [data-l], .menu [data-l]');
+  if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file') && !b.closest('.menu'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
+  // Dans le Menu, un bouton agit, et se montre aussi dans l'autre version.
+  const vu = duo && b.closest('.menu [data-l]')?.dataset.l; if (vu) setTimeout(() => { const e = D.ecrans[ici].menu === 'Menu' && $(`.menu [data-l="${vu}"]`); if (e) choisir(e); }, 0);
+  if (b.dataset.commande === 'menu' && D.ecrans[ici].menu === 'Menu' && (choixVariantes.Menu || 'A') !== 'A') return aller(D.depart.agir);
   if (b.tagName === 'LABEL') return;
   if (b.dataset.rester) return dire(b.dataset.rester);
   if (b.closest('.onglets') && net(b) === 'Biens') return aller(D.ecrans[ici].av ? 'av_biens' : 'biens');
@@ -216,7 +223,7 @@ jeu.addEventListener('click', (ev) => {
   let l;
   if (b.dataset.renvoi) { const [k, i] = b.dataset.renvoi.split(':'); l = D.ecrans[k].liens[i]; } else l = D.ecrans[ici].liens[rang(b)];
   const cmd = b.dataset.commande;
-  if (b.closest('.apparence')) { reglage = $$('.apparence button').indexOf(b); moment = reglage === 1 ? 'nuit' : 'jour'; document.documentElement.dataset.moment = moment; return $$('.apparence button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === reglage))); }
+  if (b.closest('.apparence')) { reglage = $$('.apparence button').indexOf(b); if (duo) parent.postMessage({ quoi: 'ton', n: reglage }, '*'); moment = reglage === 1 ? 'nuit' : 'jour'; document.documentElement.dataset.moment = moment; return $$('.apparence button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === reglage))); }
   if (b.type === 'checkbox') return;
   if (cmd && GLOBAL[cmd] && D.depart[GLOBAL[cmd]]) return cmd === 'heure' && $('.fiche-ciel') ? reculer() : aller(D.depart[GLOBAL[cmd]]);
 
@@ -238,6 +245,7 @@ function surLaCarte(ev) {
   if (ev.target.closest('.plein,.voile,.voile-lettre')) return;
   if (!ev.target.closest('.fond-m')) return;
   const N = D.ecrans[ici];
+  if (N.menu === 'Menu' && (choixVariantes.Menu || 'A') !== 'A') return aller(D.depart.agir);
   if ($('.roulette,.petit-menu,.carte-file,.fiche-ciel,.carte-famille')) return aller($('[data-commande="outil.agir"]') ? D.depart[$('[data-commande="outil.agir"][aria-pressed="true"]') ? 'agir' : 'accueil'] : pile.at(-1));
   const x = (ev.clientX - innerWidth / 2) / 16 + 10, y = (ev.clientY - innerHeight / 2) / 16 + 8.5;
   const actif = (c) => !!$(`[data-commande="${c}"][aria-pressed="true"]`);
@@ -255,9 +263,10 @@ addEventListener('message', (e) => {
   if (m.quoi === 'aller') aller(D.depart[m.ou] || m.ou);
   if (m.quoi === 'suivre') aller(m.k, m.dit, true);
   if (m.quoi === 'duo') duo = m.oui;
+  if (m.quoi === 'ton') { reglage = m.n; moment = m.n === 1 ? 'nuit' : 'jour'; montrer(ici); }
   if (m.quoi === 'eclairer' && !eclairer(m.ids)) $('.ecran-r') || dire('Cette version ne le montre plus ici.');
   if (m.quoi === 'variantes') { choixVariantes = m.choix; montrer(ici); }
 });
 let l0 = innerWidth;
-addEventListener('resize', () => { if (D && (innerWidth !== l0 || $('.bulle-biens, .menu-biens'))) { l0 = innerWidth; montrer(ici); } });
+addEventListener('resize', () => { if (D && (innerWidth !== l0 || $('.bulle-biens, .menu-biens, .bulle-menu'))) { l0 = innerWidth; montrer(ici); } });
 parent.postMessage({ quoi: 'pret' }, '*');

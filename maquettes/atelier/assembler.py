@@ -249,6 +249,10 @@ remplacer('ecran/Estime et réputation', 'estime_variee', [('+7 par saison</b></
   ('Les familles viennent comme partout ailleurs.</p></div>', 'Les familles viennent plus vite\u00a0: 9 % de plus.</p></div><div class="ligne-r">' + OUI + '<p>Le marchand te fait de meilleurs prix\u00a0: 2 %.</p></div>')])
 an = lambda n, l: ''.join(f'<div class="ligne-r"><b class="an-r">{f"An {n}" if not i else ""}</b><p>{t}</p></div>' for i, t in enumerate(l))
 remplacer('ecran/Chronique', 'chronique_longue', [('<div class="cadre-r chronique-r">', '<div class="cadre-r chronique-r">' + an(3, ['Te voilà Artisan.', 'Naissance de Gautier.', 'Robin entre à ton service.']) + an(2, ['Naissance de Jean.', 'Te voilà Compagnon.', 'Naissance de Lise.', 'Les Caron s’installent\u00a0: potier.', 'Tu épouses Alix.']))])
+# Menu : la fenêtre de sauvegarde a sa propre page à comparer
+for e in D['ecrans'].values():
+    if 'aria-label="Copier ma partie"' in e['html'] and 'class="dialogue"' in e['html']: e['menu'] = 'Menu · Sauvegarder'
+D['depart']['aide_m'], D['depart']['copie_m'] = (D['ecrans'][D['depart']['menu']]['liens'][i] for i in ('15', '14'))
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
   ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
@@ -257,7 +261,7 @@ SOMMAIRE = [
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
   ['Royaume', [['royaume', 'Aujourd’hui'], ['biens', 'Domaine (en entrant)']] + [[k, NOUVEAUX.get(c.split('/')[1], c.split('/')[1])] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
   ['Royaume, partie plus avancée', [['gens_varies', 'Mes gens (salaires, avis, un nouveau)'], ['familles_variees', 'Voisins (une malheureuse, une qui vient)'], ['estime_variee', 'Réputation'], ['chronique_longue', 'Chronique (trois ans)'], ['av_auj', 'Aujourd’hui'], ['auj_ville', 'Aujourd’hui (grande ville)'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Mes gens'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Domaine (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
-  ['Menu', [['menu', 'Menu et réglages']]],
+  ['Menu', [['menu', 'Le Menu'], ['aide_m', 'Aide'], ['copie_m', 'Sauvegarder']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]
 D['carnet'] = json.loads(lire('decisions.json'))
