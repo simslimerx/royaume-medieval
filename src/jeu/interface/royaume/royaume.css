@@ -23,8 +23,8 @@
 .case-tiroir > span:last-child { flex: 1 0 100%; max-width: 100%; font-size: 11.5px; line-height: 1.05; color: var(--encre-douce); overflow-wrap: anywhere; }
 .case-tiroir.manque { border-color: var(--accent); }
 .case-tiroir.manque > b { color: var(--accent); }
-.voir-reserves { position: relative; display: block; width: 100%; height: 38px; margin-top: 4px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); font-size: 14px; font-weight: 600; }
-.voir-reserves::before { content: ''; position: absolute; inset: -4px 0; }
+/* 46 px sous le doigt, 38 à l'œil : ses bords transparents prennent la place des marges. */
+.voir-reserves { display: block; width: calc(100% + 8px); height: 46px; margin: 0 -4px -4px; border: 4px solid transparent; border-radius: 12px; background: var(--fond) padding-box; box-shadow: inset 0 0 0 1px var(--trait); font-size: 14px; font-weight: 600; }
 @media (orientation: landscape), (min-width: 700px) { .tiroir-res { right: auto; width: 348px; } }
 @media (orientation: landscape) and (min-width: 1100px) and (min-height: 600px) { .tiroir-res { left: calc(10px + env(safe-area-inset-left)); top: calc(54px + env(safe-area-inset-top)); } }
 .case-res.manque { color: var(--accent); }

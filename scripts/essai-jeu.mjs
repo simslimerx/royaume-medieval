@@ -433,7 +433,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
     const mini = e.closest('.roulette, .petit-menu, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
     // En haut de l'écran, plus petits à l'œil que sous le doigt : ce qui répond compte (`::before`).
-    const autour = e.closest('.haut, .rangee-vie, .question-cran, .outils-bulle, .tiroir-res') ? getComputedStyle(e, '::before') : null;
+    const autour = e.closest('.haut, .rangee-vie, .question-cran, .outils-bulle') ? getComputedStyle(e, '::before') : null;
     const sous = (cote) => Math.max(b[cote], parseFloat(autour?.[cote]) || 0);
     if (sous('width') < mini || sous('height') < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
     // Le nom d'une version, sous sa carte ou dans son menu, finit par des points s'il est long : c'est voulu, et il est dit en entier à la voix.
