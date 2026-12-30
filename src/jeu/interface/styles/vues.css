@@ -63,7 +63,7 @@
 .sujets-aide input::-webkit-search-cancel-button { display: none; }
 /* Le texte coule sous l'image : à 360 pixels, une colonne à côté serait trop étroite. */
 .geste { display: flow-root; padding: 2px 0 8px; font-size: 14px; line-height: 1.35; }
-.geste > .schema { float: left; width: 92px; margin: 2px 10px 4px 0; }
+.geste > :is(.schema, .dessin-aide) { float: left; width: 92px; margin: 2px 10px 4px 1px; }
 .sujets-aide .raccourci { font-size: 14px; }
 .aide .phrase { padding-top: 16px; }
 .schema { border-radius: 8px; background: #7d9a4e; overflow: hidden; }

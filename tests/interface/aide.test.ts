@@ -1,3 +1,4 @@
+import { SCENES } from '../../src/jeu/interface/scenesAide';
 import { describe, expect, it } from 'vitest';
 import { SUJETS, chercherGestes, gestesDe } from '../../src/jeu/interface/aide';
 
@@ -10,6 +11,14 @@ describe('l’Aide, par sujet', () => {
     expect(SUJETS).toHaveLength(10);
     expect(new Set(ranges).size).toBe(ranges.length);
     expect([...ranges].sort()).toEqual(tous.map((g) => g.titre).sort());
+  });
+  it('chaque geste a son morceau de vraie carte, et aucune scène ne reste sans geste', () => {
+    expect(Object.keys(SCENES).sort()).toEqual(tous.map((g) => g.titre).sort());
+    for (const [titre, scene] of Object.entries(SCENES)) {
+      const s = scene();
+      expect(s.large, titre).toBeGreaterThan(2);
+      expect(s.signes, titre).not.toMatch(/undefined|NaN/);
+    }
   });
   it('cherche sans accents ni majuscules, au pluriel aussi, et les titres d’abord', () => {
     expect(trouver('CLOTURES')[0]).toBe('Tracer une clôture');
