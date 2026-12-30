@@ -590,19 +590,15 @@ window.VARIANTES['Royaume · Bêtes'] = {
     for (const x of lieux) { const pareils = lieux.filter((y) => y.sorte === x.sorte); x.nom = pareils.length > 1 ? `${x.sorte} ${pareils.indexOf(x) + 1}` : x.sorte; }
     const urgent = soucis.filter((s) => s.bouton !== 'Bâtir');
     if (urgent.length) {
-      const s = sectionM(`Urgent (${urgent.length})`, urgent.map((q) => { const l = ligneSouci(q); l.querySelector('.doux').textContent = lieux.find((x) => x.e === q.enclos).nom; return l; }), true);
-      // Toucher le titre ferme ou rouvre ; fermée, il en reste une ligne qui dit quoi.
-      const t = faire('<button type="button" class="titre-urgent" data-pli="urgent" aria-expanded="true"></button>'), r = faire('<p class="resume-m"></p>');
-      r.textContent = majuscule(enListe(urgent.map((q) => q.titre)));
-      s.firstChild.before(t); t.append(s.querySelector('h2')); t.after(r);
-      s.lastChild.id = 'pli-urgent'; s.lastChild.classList.add('dedans-m'); page.append(s);
+      const rangs = urgent.map((q) => { const l = ligneSouci(q); l.querySelector('.doux').textContent = lieux.find((x) => x.e === q.enclos).nom; return l; });
+      // Une rangée dans son cadre, comme « Lettres » : la toucher ouvre les lignes dessous.
+      const s = faire('<section><div class="cadre-r plis-m alerte-r urgent-m"></div></section>');
+      s.firstChild.append(pli('urgent', 'Urgent', String(urgent.length), rangs, [])); page.append(s);
     }
     for (const { e, l, nom } of lieux) {
       const batir = soucis.filter((x) => x.enclos === e && x.bouton === 'Bâtir');
       const s = sectionM(e ? `${nom} : ${l.reduce((a, b) => a + b.n, 0)} bêtes` : nom, [...batir.map(ligneSouci), ...l.map((x) => { const q = soucis.find((y) => y.ids[0] === x.id && y.bouton === 'Soigner'); return ligneBete(x, q && boutonB(q)); })]);
-      // Nourrir vaut pour tout le lieu : le bouton est dans le titre.
-      const t = faire('<div class="titre-lieu"></div>'), b = faire('<button type="button" class="regler-m discret">Nourrir</button>'); b.dataset.rester = `${nom} : il y va.`; b.setAttribute('aria-label', `Nourrir : ${nom}`);
-      s.firstChild.before(t); t.append(s.querySelector('h2'), b); page.append(s);
+      page.append(s);
     }
     c.replaceChildren(page);
   },

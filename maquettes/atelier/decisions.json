@@ -93,8 +93,8 @@
       "lignes": [
         "La version D, par enclos, avec une section « Urgent » tout en haut.",
         "« Urgent » : seulement ce qui ne peut pas attendre, les bêtes malades ou qui ont faim, avec le nom de l’enclos.",
-        "Toucher « Urgent » le ferme ou le rouvre, sans bouton ; fermé, il en reste une ligne qui dit quoi.",
-        "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Nourrir dans le titre, pour tout l’enclos, puis Bâtir s’il manque un abri, Soigner ou Voir.",
+        "« Urgent » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
+        "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
         "Les mêmes bêtes dans deux enclos restent séparées."
       ]
     }
