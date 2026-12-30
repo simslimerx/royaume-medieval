@@ -97,7 +97,7 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
     const r = v.rangPropose;
     if (r) {
       const ligne = std.ligne({ dessin: iconeRoyaume('lettre'), titre: `Un rang pour toi : ${r.nom}`, sous: { court: 'Le seigneur attend ta réponse', entier: `Le seigneur te propose un rang : ${r.nom}. Rien ne presse. Si tu dis « plus tard », il te le proposera de nouveau dans un an.` }, boutons: [std.bouton({ texte: 'Lire', cle: 'rang/lettre', dit: 'Lire la lettre du seigneur', clair: true, faire: () => o.lire(r.lettreId) })] });
-      l.push(h('div', 'question-std', ligne, o.peutAgir ? h('div', 'reponses-std', ...reponsesAuRang(o.agir, r.nom).map(([texte, classe, faire]) => std.bouton({ texte, cle: `rang/${classe}`, dit: `${texte} : ${r.nom}`, clair: classe !== 'principal', faire }))) : null));
+      l.push(h('div', 'rang-offert-std', ligne, o.peutAgir ? h('div', 'reponses-std', ...reponsesAuRang(o.agir, r.nom).map(([texte, classe, faire]) => std.bouton({ texte, cle: `rang/${classe}`, dit: `${texte} : ${r.nom}`, clair: classe !== 'principal', faire }))) : null));
     }
     const f = v.feteDue;
     if (f) l.push(std.ligne({
