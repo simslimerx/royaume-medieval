@@ -100,6 +100,7 @@ export const SCENES: Readonly<Record<string, () => Scene>> = {
   'À quoi sert un meuble': () => ({ large: 4.6, maisons: [chaumiere(1.4, 0.8, 6, 4.4)], meubles: DEDANS, toitOuvert: true, signes: `${pastille(68, 22, 'M12 11v7M12 6.500v0', 1.3)}${doigt(35, 32)}` }),
   'Bouger toute la maison': () => ({ large: 13, maisons: [chaumiere(-2.6, 0, 5.4, 4)], signes: `${surface(59, 19.6, 38, 31)}${fleche(38, 26, 66, 26)}${doigt(31, 38)}` }),
   Tourner: () => ({ large: 4.6, exterieurs: [ext('charrette', 0, 0, { angle: 0.35 })], signes: `<path d="M22 24A32 32 0 0 1 62 7" class="trait-d"/>${fleche(56, 6, 70, 11)}${doigt(76, 24)}${doigt(28, 44, true)}` }),
+  'Nommer un lieu': () => ({ large: 6.4, maisons: [chaumiere(-1.7, -0.5, 2.9, 2.4)], exterieurs: [ext('pancarte_piquet', 1.3, 0.6, { echelle: 2 })], signes: `${pastille(84, 16, T.plume, 1.2)}${doigt(78, 50)}` }),
   'Écrire une pancarte': () => ({ large: 3.4, exterieurs: [ext('pancarte_poteaux', -0.3, 0.1)], signes: `${pastille(80, 20, T.plume, 1.2)}${doigt(52, 40)}` }),
   'Modifier une chose': () => ({ large: 11, maisons: [chaumiere(-1, 0, 6, 4.4)], signes: `<path d="M13.600 15H68.200V55H13.600z" class="trait-d" style="stroke-dasharray:7 5"/><circle cx="41" cy="34" r="11" class="onde-d"/>${pastille(85, 18, T.construire, 1.1)}${doigt(41, 34)}` }),
   // ── Terrain et clôtures
