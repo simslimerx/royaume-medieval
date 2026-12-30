@@ -27,6 +27,13 @@ const TRACES = {
   oie: 'M6 8a2.500 2.500 0 1 1 5 0c0 3-2 4-2 7 0 3 2 4 5 4 4 0 6-2 7-6-3 1-6 0-8-1M6 8l-3 1 3 .8M8.500 7.500v0M12.500 19v2M15.500 19v2',
   cheval: 'M8 21c0-5 1-7 1-10L7 7l5-4 1 2c4 1 6 5 6 10v6M9 11l-4 4 2 3 4-2M11.500 8v0',
   ane: 'M8 21c0-5 1-6 1-9L7 8.500 7.500 2 10 6l2.500-4 .5 4.500c4 1 6 4 6 8.500v6M9 12l-4 4 2 3 4-2M11.500 9v0',
+  ecu: 'M12 3.500l7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z',
+  personne: COMMUNES.moi,
+  couronne: COMMUNES.royaume,
+  toit: COMMUNES.maison,
+  plume: COMMUNES.plume,
+  anneaux: 'M9 8a5 5 0 1 0 0 10A5 5 0 0 0 9 8zM15 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+  pierre: 'M6.500 20V10a5.500 5.500 0 0 1 11 0v10M3.500 20h17M10 10.500h4M10 14h4',
   baisse: 'M4 6l6 6.500 3.500-3.500L20 16.500M20 11v5.500h-5.500',
 } as const;
 export type NomIconeRoyaume = keyof typeof TRACES;

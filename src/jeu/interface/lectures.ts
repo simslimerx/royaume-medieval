@@ -194,6 +194,7 @@ export const imposerPlat = sure('imposerPlat', S.imposerPlat, REFUS);
 export const nommerCuisinier = sure('nommerCuisinier', S.nommerCuisinier, REFUS);
 
 // Les niveaux et les rangs, pour la page Royaume.
+export const detaillerAvoir = sure('detaillerAvoir', S.detaillerAvoir, null);
 export const avoirDe = sure('avoirDe', S.avoirDe, { total: 0, familles: { maisons: 0, meubles: 0, terres: 0, betes: 0, reserves: 0, pieces: 0 }, use: { toits: 0, outils: 0, clotures: 0 } });
 export const accepterRang = sure('accepterRang', S.accepterRang, REFUS);
 export const refuserRang = sure('refuserRang', S.refuserRang, REFUS);

@@ -27,13 +27,13 @@ import { creerMaisons } from './maisons';
 import { creerPageOutils } from './page-outils';
 import { creerBetes } from './betes';
 import { type EntreeBulle, creerBulle } from './bulle';
-import { raisonDuPoint } from './points';
 import { creerNomDePage, creerStandard } from './standard';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
 import { creerEntrepots } from './entrepots';
 import type { Commande, Destination, Outils, Rubrique, SujetGens, Zoner } from './outils';
+import { creerNiveaux } from './niveaux';
 import { creerRang } from './rang';
 import { type EcranRoyaume, type FicheRubrique, rubriquesRoyaume } from './rubriques';
 import { type ResultatTache, ID_JOUEUR, taillerOutilDeBois } from '../lectures';
@@ -104,9 +104,8 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   const plusieurs = (): boolean => niveaux && plan[rubriqueDe(onglet)]!.ecrans.length > 1;
   /** Le point rouge d'une page : elle a quelque chose « À faire ». */
   function pourquoi(e: EcranRoyaume): string {
-    if (!dernier || !vue) return '';
-    const n = rubriques[e]?.presse?.(dernier);
-    return n === undefined ? raisonDuPoint(e, dernier, vue) : n ? `${n} chose${n > 1 ? 's' : ''} à faire` : '';
+    const n = dernier && vue ? rubriques[e]?.presse?.(dernier) : 0;
+    return n ? `${n} chose${n > 1 ? 's' : ''} à faire` : '';
   }
   /** Un bouton du bas : la bulle de sa rubrique. Celui où l'on est : une bulle ouverte se referme ; sinon Royaume se ferme, et l'on se retrouve en Agir. */
   function toucherRubrique(i: number): void {
@@ -272,9 +271,9 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     dessinGens: (ou, p) => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne)),
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };
-  const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
+  const joueur = (): Habitant | undefined => vue?.habitants.find((p) => p.id === ID_JOUEUR);
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, { jauges: jaugesDe, habitants: () => vue?.habitants ?? [], passants: () => vue?.passants ?? [] }), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Outils: creerPageOutils(outils, (ou, outil, qualite) => garder(`outil/${ou}/${outil}/${qualite}`, () => imageDe(peintre, { genre: 'outil', outil, qualite, usure: 0 }))), Bêtes: creerBetes(outils), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, { jauges: jaugesDe, habitants: () => vue?.habitants ?? [], passants: () => vue?.passants ?? [] }), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': creerRang(outils, joueur), Échelle: creerNiveaux(outils, joueur), Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Outils: creerPageOutils(outils, (ou, outil, qualite) => garder(`outil/${ou}/${outil}/${qualite}`, () => imageDe(peintre, { genre: 'outil', outil, qualite, usure: 0 }))), Bêtes: creerBetes(outils), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
       case 'Réserves': return niveaux || entrepots.ouverte ? rubriques.Réserves!.corps() : h('div', '', rubriques.Réserves!.corps(), ...outillage(v), v.betes.length ? lesBetes(v.betes) : null);

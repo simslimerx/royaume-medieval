@@ -69,7 +69,7 @@ export interface Rubrique {
   /** Relit l'état ; ce qu'elle rend dit s'il faut redessiner. */
   lire(etat: EtatJeu): unknown;
   corps(): HTMLElement;
-  /** Combien de lignes sa rangée « À faire » aurait : le point rouge de la bulle, même quand la page n'est pas ouverte. Absent : elle n'en a pas, ou elle n'est pas encore au standard (`points.ts`). */
+  /** Combien de lignes sa rangée « À faire » aurait : le point rouge de la bulle, même quand la page n'est pas ouverte. Absent : elle n’en a pas. */
   presse?(etat: EtatJeu): number;
   /** Quitte un écran intérieur ; faux s'il n'y en a pas. */
   reculer(): boolean;
