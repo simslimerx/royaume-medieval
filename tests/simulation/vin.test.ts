@@ -65,6 +65,18 @@ describe('les tables', () => {
     expect(coutRessource('vin')).toBe(12);
     expect(coutRessource('raisin')).toBe(4);
   });
+  it('la vigne : environ quatre pièces par heure, nettement mieux que toute autre culture, pas trois fois ; et presser rapporte encore', () => {
+    const parHeure = VIGNE.paniers * coutRessource('raisin') / (VIGNE.heures.tailler_vigne + VIGNE.heures.vendanger);
+    expect(parHeure).toBeCloseTo(4, 1);
+    const cultures = Object.values(S.TOUTES_CULTURES).map((f) => Object.entries(f.recolte).filter(([r]) => r !== 'graines_plants').reduce((s, [r, q]) => s + q! * coutRessource(r as IdRessource), 0) / (f.heures.becher + f.heures.semer + f.heures.desherber + f.heures.recolter));
+    const mieux = Math.max(...cultures);
+    expect(parHeure / mieux).toBeGreaterThan(1.3);
+    expect(parHeure / mieux).toBeLessThan(2);
+    // Ne pas tailler n'est jamais plus malin.
+    expect((VIGNE.sansTaille * VIGNE.paniers * coutRessource('raisin')) / VIGNE.heures.vendanger).toBeLessThanOrEqual(parHeure + 1e-9);
+    const r = RECETTES_FOUR.vin;
+    expect(r.produit.quantite * coutRessource('vin')).toBeGreaterThan(r.materiaux.raisin * coutRessource('raisin'));
+  });
   it('plus la maison est riche, plus on boit souvent', () => {
     for (let i = 1; i < VIN.tousLes.length; i++) expect(VIN.tousLes[i]!).toBeLessThanOrEqual(VIN.tousLes[i - 1]!);
     expect(VIN.ouvrier).toBeGreaterThan(VIN.tousLes[0]!);

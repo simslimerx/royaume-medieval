@@ -7,8 +7,8 @@ export const VIGNE = {
   /** Le coteau est son meilleur sol. Ailleurs qu'ici : `sinon`. */
   sols: { coteau: 1.2, plaine: 1, foret: 0.8, rive: 0.8, humide: 0.6 } as Readonly<Partial<Record<Sol, number>>>,
   sinon: 0.6,
-  /** Heures d'ouvrage par mètre. */
-  heures: { tailler_vigne: 0.25, vendanger: 0.3 },
+  /** Heures d'ouvrage par mètre. Une culture de luxe : quatre pièces de raisin par heure sur une terre ordinaire (décision du créateur), quand la meilleure des autres en donne deux et demie. La taille se paie au même prix que la vendange. */
+  heures: { tailler_vigne: 0.4, vendanger: 0.6 },
   /** On peut encore tailler les premiers jours du printemps. */
   tailleAuPrintemps: 4,
   /** Pas taillé du tout, il ne donne que cette part ; taillé à moitié, entre les deux. Il n'en meurt jamais. */
