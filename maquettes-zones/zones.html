@@ -73,7 +73,8 @@ hr{border:0;border-top:2px solid var(--nuit);margin:30px 0}
     <p><b>Un lieu, un nom.</b> Une seconde pancarte au même endroit reste un texte libre. Une pancarte d’avant, comme « Attention au chien », ne nomme rien d’office : son texte attend dans le champ. On écrit 24 lettres au plus ; rien n’est jamais coupé.</p>
     <p><b>La règle porte sur les lieux, pas sur les gens.</b> « Les Huet » gardent toujours leur nom : sur leur carte, dans Voisins, dans les messages, et quand ils veulent venir. C’est leur maison qui n’a pas de nom sans pancarte. Dans Maisons et Lieux, on lit « Maison 2 », et dessous « Les Huet y vivent ».</p>
     <p><b>Enlever une pancarte</b> efface le nom du lieu, après un « Oui ».</p>
-    <p><b>Le titre du petit menu</b> a trois états : sans pancarte, « Halle » ; avec une pancarte, « Halle » et une plume ; une fois nommée, son nom, avec « Halle » en petit dessous. Le numéro, « Halle 1 », ne se lit que dans les listes et les messages. Il ne change jamais.</p></div>
+    <p><b>Le petit menu d’un lieu</b> a trois états : sans pancarte, aucun titre, il commence par « Poser une pancarte » ; avec une pancarte, « Halle » et une plume ; une fois nommée, son nom, avec « Halle » en petit dessous. Le numéro, « Halle 1 », ne se lit que dans les listes et les messages. Il ne change jamais.</p>
+    <p><b>Tous les petits menus de la carte</b> perdent la croix et « Le jeu est en pause ». On touche à côté pour fermer, ou Échap.</p></div>
   </div>
   <hr>
   <h2>Ta partie en cours : aucun nom ne se perd</h2>
@@ -163,6 +164,9 @@ button.ligne-famille.maison-z{min-height:44px}
 .lieux-m .fiche-std .ligne-r{padding:4px 0}
 
 .question-z .question-cran{display:block;padding:9px 12px 10px;text-align:left}.question-z b{display:block}.question-z .oui-cran{margin-top:4px}
+
+.roulette>.rangee-z:first-child{min-height:48px}
+.roulette .gestes-crans .icone{flex:none}
 </script>
 <script type="text/plain" id="js-ecran">/* Dans le téléphone : un écran relevé du vrai jeu, et ce que chaque version y change. V : 0 le jeu d'aujourd'hui, D ce que le créateur a choisi, A, B, C les premières propositions. */
 const jeu = document.getElementById('jeu'), racine = document.documentElement;
@@ -340,14 +344,14 @@ function petitMenu(id) {
   if (S.zoom !== 'base' || id === 'zone2' || id === 'zone3') { const [x, y, l, k] = rect(id), [px, py] = versEcran(x + l / 2, y + k); r.style.left = Math.max(8, Math.min(S.L - 244, px - 118)) + 'px'; r.style.top = py + 8 + 'px'; }
   if (V === '0') return caler(r);
   r.classList.add('libre');
-  const t = $('.mots-tete > b', r), dits = $('.dits-crans', r), propre = (S.logee && id === 'huet') || (['maison', 'zone', 'travail'].includes(LIEUX[id].g) && S.ecran === LIEUX[id].menu && S.ecran !== 'zone');
+  const t = $('.mots-tete > b', r), dits = $('.dits-crans', r), propre = (S.logee && id === 'huet') || (['maison', 'zone', 'travail'].includes(LIEUX[id].g) && S.ecran === LIEUX[id].menu && (V === 'D' || S.ecran !== 'zone'));
   if (S.ecran === 'p_agir') { t.textContent = 'Pancarte'; dits.prepend(h(`<span>${nomme(id) ? sur(nomLa(id)) : deFamille(id) ? sur(famille(id)) : `${sur(nu(id))}, rien d’écrit`}</span>`)); }
   else if (propre) {
     if (S.logee && id === 'huet') dits.prepend(h(`<span>${sur(famille(id))} y vivent</span>`));
     if (nomme(id)) dits.prepend(h(`<span>${sur(nu(id))}</span>`));
     if (id === 'four') dits.prepend(h(`<span>${sur(nomLa('zone1'))}</span>`));
     t.textContent = nomLa(id);
-    if (V === 'D' && !pancarte(id)) $('.tete-roulette', r).after(aPlanter(id, 'Poser une pancarte'));
+    if (V === 'D' && !pancarte(id)) $('.tete-roulette', r).after(aPlanter(id));
     if (V === 'A' || (V === 'D' && pancarte(id))) {
       const b = h(`<button type="button" class="titre-z" data-z="nommer" data-id="${id}" aria-label="${sur(nomLa(id))}. ${nomme(id) ? 'Changer son nom' : 'Lui donner un nom'}"><span>${sur(nomLa(id))}</span>${ICO.plume}</button>`);
       t.replaceWith(b);
@@ -359,24 +363,40 @@ function petitMenu(id) {
   }
   else if (S.ecran === 'puits' || S.ecran === 'four' || S.ecran === 'bucher1') dits.prepend(h(`<span>${sur(nomLa(S.ecran === 'bucher1' ? 'halle1' : id))}</span>`));
   else if (S.ecran === 'zone') {
-    if (V === 'D' && !pancarte(id)) $('.tete-roulette', r).after(aPlanter(id, nu(id)));
-    else if (V === 'C') dits.prepend(h(`<span>${sur(nomLa(id))}</span>`));
+    if (V === 'C') dits.prepend(h(`<span>${sur(nomLa(id))}</span>`));
     else $('.tete-roulette', r).after(h(`<button type="button" class="rangee-z" data-z="${V === 'B' ? 'page' : 'nommer'}" data-id="${id}" aria-label="${sur(nomLa(id))}. ${nomme(id) ? 'Changer son nom' : 'Lui donner un nom'}">${ICO.lieux}<span>${sur(nomLa(id))}<small>${nomme(id) ? sur(nu(id)) : 'Tu es dedans'}</small></span>${V !== 'B' ? ICO.plume.replace('icone', 'icone plume-z') : '<i class="suite-cran"></i>'}</button>`));
   } else if (S.ecran === 'colin' && la('halle1')) $$('.dits-crans span', r).find((x) => x.textContent === 'Porte à la réserve')?.replaceChildren(`Range la pierre${a('halle1')}`);
   if ((V === 'A' || V === 'D') && S.edit?.id === id) {
     $('.rangee-z', r)?.remove(); $('.fenetre-crans', r).remove(); $('.gestes-crans', r)?.remove();
-    if (S.ecran === 'zone') { $('.mots-tete > b', r).textContent = nomLa(id); dits.replaceChildren(h(`<span>${S.invite === id ? '42 m², la zone est tracée' : sur(LIEUX[id].sous)}</span>`)); }
+    if (S.ecran === 'zone' && V !== 'D') { $('.mots-tete > b', r).textContent = nomLa(id); dits.replaceChildren(h(`<span>${S.invite === id ? '42 m², la zone est tracée' : sur(LIEUX[id].sous)}</span>`)); }
     if (S.pose === id) dits.replaceChildren(h('<span>Sa pancarte est posée : moins d’un jour</span>'));
     r.append(champ(id, S.invite === id ? '<button class="geste-r clair" type="button" data-z="plustard">Plus tard</button>' : ''));
   }
+  if (V === 'D') epurer(r, propre && !pancarte(id), `${nomLa(id)}, petit menu`);
   caler(r);
+}
+/** Tous les petits menus : ni croix, ni « Le jeu est en pause ». Un lieu sans pancarte : pas d'en-tête du tout ; la voix, elle, dit quel menu c'est. */
+function epurer(r, sansTete, dit) {
+  $('[data-cran="+annuler"]', r)?.remove();
+  for (const x of $$('.dits-crans em', r)) x.remove();
+  r.setAttribute('role', 'group'); r.setAttribute('aria-label', sansTete ? dit : $('.mots-tete', r).textContent.trim());
+  if (!sansTete) return;
+  // Ce que disait l'en-tête d'un champ ou d'un enclos reste derrière « Détails ».
+  if ($('[data-cran="+details"]', r)) {
+    const loupe = $('[data-cran="+details"] svg', r).outerHTML;
+    let g = $('.gestes-crans', r);
+    if (!g || !g.children.length) { g?.remove(); g = h('<div class="gestes-crans" style="height:52px"></div>'); r.append(g); }
+    g.append(h(`<button class="cran geste-cran" type="button" role="menuitem" aria-label="Détails">${loupe}<b>Détails</b></button>`));
+  }
+  $('.tete-roulette', r).remove();
 }
 /** Une pancarte enlevée efface le nom du lieu, jamais celui des gens qui y vivent. */
 const direEffaces = (id) => `Le nom « ${nom(id)} » sera effacé`;
 /** Sans pancarte : de quoi en poser une. */
-const aPlanter = (id, titre) => {
-  const petit = S.ecran === 'famille2' ? 'Pour nommer leur maison' : titre === nu(id) ? 'Poser une pancarte pour la nommer' : 'Pour nommer ce lieu';
-  return h(`<button type="button" class="rangee-z" data-z="planter" data-id="${id}" aria-label="${sur(titre)}. ${petit}. 3 bûches">${ICO.pancarte}<span>${sur(titre)}<small>${petit}</small></span><i class="suite-cran"></i></button>`);
+const CE = { maison1: 'cette maison', maison2: 'cette maison', huet: 'cette maison', halle1: 'cette halle', halle2: 'cette halle', enclos: 'cet enclos', champ: 'ce champ', zone1: 'cette zone', zone2: 'cette zone', zone3: 'cette zone', four: 'ce four' };
+const aPlanter = (id) => {
+  const petit = S.ecran === 'famille2' ? 'Pour nommer leur maison' : `Pour nommer ${CE[id]}`;
+  return h(`<button type="button" class="rangee-z" data-z="planter" data-id="${id}" aria-label="Poser une pancarte. ${petit}. 3 bûches">${ICO.pancarte}<span>Poser une pancarte<small>${petit}</small></span><i class="suite-cran"></i></button>`);
 };
 function caler(r) { const b = r.getBoundingClientRect(); if (b.bottom > 712) r.style.top = Math.max(8, 712 - b.height) + 'px'; }
 function carteFamille(id) {
@@ -387,7 +407,7 @@ function carteFamille(id) {
   c.classList.add('libre');
   const loyer = $$('.ligne-famille', c).find((x) => /^(Terre|Dans une maison)/.test(x.textContent));
   if (S.logee && id === 'huet') { const t = $$('.ligne-famille > span', c).find((x) => x.textContent.startsWith('Terre')); if (t) t.textContent = 'Dans une maison à toi'; }
-  if (V === 'D' && !pancarte(id)) { $('.tete-crans', c).after(aPlanter(id, 'Poser une pancarte')); $$('.action-meuble', c).find((x) => x.textContent.trim() === 'Nommer')?.remove(); }
+  if (V === 'D' && !pancarte(id)) { $('.tete-crans', c).after(aPlanter(id)); $$('.action-meuble', c).find((x) => x.textContent.trim() === 'Nommer')?.remove(); }
   if (V === 'A' || (V === 'D' && pancarte(id))) {
     const t = $('.tete-crans p', c);
     t.replaceChildren(h(`<button type="button" class="titre-z" data-z="nommer" data-id="${id}" aria-label="${sur(titre)}. Changer leur nom, ou celui de leur maison"><span>${sur(titre)}</span>${ICO.plume}</button>`));
@@ -579,7 +599,7 @@ function ailleurs(e) {
   const q = sous(p);
   if (S.ecran === 'regarder') { if (q) note(V === 'C' ? 'En Regarder, on touche l’étiquette. Le petit menu du lieu s’ouvre en Agir.' : 'En Regarder, rien ne s’ouvre. Passe en Agir pour toucher un lieu.'); return; }
   if (!q) return note('Ici, il n’y a que de l’herbe. Touche une maison, une halle, l’enclos, le champ ou une zone.');
-  toucherLieu(q); voix(($('.mots-tete') ?? $('.tete-crans p'))?.innerText.replace(/\s+/g, ' ') ?? '');
+  toucherLieu(q); voix(($('.mots-tete') ?? $('.tete-crans p') ?? { innerText: $('.roulette')?.getAttribute('aria-label') ?? '' }).innerText.replace(/\s+/g, ' ') ?? '');
 }
 /** La pancarte en main : on touche le sol près d'un lieu, et elle est à lui. */
 function planterIci([x, y]) {
@@ -624,7 +644,7 @@ const CAS = {
   'n-zone': () => { delete S.noms.zone2; V === 'C' ? aller('regarder', { appel: 'zone2' }) : toucherLieu(['zone', 'zone2']); },
   'n-enclos': () => { delete S.noms.enclos; V === 'C' ? aller('regarder', { appel: 'enclos' }) : toucherLieu(['enclos', 'enclos']); },
   'n-champ': () => { delete S.noms.champ; V === 'C' ? aller('regarder', { appel: 'champ' }) : toucherLieu(['champ', 'champ']); },
-  'v-regarder': () => aller('regarder'), 'v-agir': () => aller('agir'), 'n-four': () => { delete S.noms.four; toucherLieu(['four', V === 'D' ? 'four' : 'zone1']); }, 'v-four': () => toucherLieu(['four', V === 'D' ? 'four' : 'zone1']), 'v-alerte': () => aller('agir', { alerte: true }), 'v-colin': () => aller('colin'),
+  'v-regarder': () => aller('regarder'), 'v-agir': () => aller('agir'), 'n-four': () => { delete S.noms.four; toucherLieu(['four', V === 'D' ? 'four' : 'zone1']); }, 'v-four': () => toucherLieu([V === 'D' ? 'puits' : 'four', 'zone1']), 'v-alerte': () => aller('agir', { alerte: true }), 'v-colin': () => aller('colin'),
   'v-maisons': () => aller('maisons'), 'v-rangements': () => { aller('rangements'); descendre(); }, 'v-regler': () => aller('regler'), 'v-betes': () => aller('betes'), 'v-gens': () => aller('colin_f'), 'v-voisins': () => aller('noel_f'), 'v-aujourdhui': () => aller('aujourdhui'), 'v-lieux': () => (V === 'B' || V === 'D' ? aller('lieux', { ouvert: null }) : aller('maisons')),
   'd-sans': () => { S.panc = S.panc.filter((x) => x !== 'halle1'); delete S.noms.halle1; toucherLieu(['halle1', 'halle1']); },
   'd-pose': () => { if (V !== 'D' && V !== '0') return CAS['d-sans'](); S.panc = S.panc.filter((x) => x !== 'halle1'); delete S.noms.halle1; aller('p_main', { pour: V === 'D' ? 'halle1' : null }); },
@@ -655,6 +675,7 @@ function cas(k) {
   if (id && nomme(id)) ote = [id, S.noms[id]];
   CAS[k]?.();
 }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && D && $('.roulette, .carte-famille, .bulle-z')) aller(V === 'C' && S.ecran === 'regarder' ? 'regarder' : 'agir'); });
 addEventListener('message', (e) => {
   const m = e.data ?? {};
   if (m.quoi === 'donnees') {
@@ -687,7 +708,7 @@ const VERSIONS = [
 const SOMMAIRE = [
   ['La pancarte', [['d-sans', 'Un lieu sans pancarte'], ['d-pose', 'Poser la pancarte'], ['d-nommer', 'Nommer'], ['d-panc', 'Toucher la pancarte'], ['d-enlever', 'Enlever la pancarte'], ['d-famille2', 'Une famille logée, sans pancarte'], ['d-maison', 'La maison où elle loge'], ['d-famille', 'Une famille : enlever la pancarte'], ['d-venir', 'Une famille qui veut venir']]],
   ['Donner un nom', [['n-halle', 'Une halle'], ['n-maison', 'Ta maison'], ['n-enclos', 'Un enclos'], ['n-champ', 'Un champ'], ['n-four', 'Un atelier, dehors'], ['n-famille', 'La maison d’une famille'], ['n-trace', 'Une zone que l’on trace'], ['n-zone', 'Une zone déjà là']]],
-  ['Sur la carte', [['v-regarder', 'La carte, en Regarder'], ['v-agir', 'La carte, en Agir'], ['v-colin', 'Ce que fait Colin'], ['v-four', 'Un four, dans une zone'], ['v-alerte', 'Une alerte']]],
+  ['Sur la carte', [['v-regarder', 'La carte, en Regarder'], ['v-agir', 'La carte, en Agir'], ['v-colin', 'Ce que fait Colin'], ['v-four', 'Un puits ou un four, dans une zone'], ['v-alerte', 'Une alerte']]],
   ['Dans Royaume', [['v-aujourdhui', 'Aujourd’hui'], ['v-maisons', 'Domaine, Maisons'], ['v-rangements', 'Domaine, Réserves, Rangements'], ['v-regler', 'Domaine, régler un lieu'], ['v-betes', 'Domaine, Bêtes'], ['v-lieux', 'Domaine, Lieux'], ['v-gens', 'Gens, Mes gens'], ['v-voisins', 'Gens, Voisins']]],
   ['Les cas difficiles', [['c-long', 'Un nom très long, petit téléphone'], ['c-long2', 'Un nom très long, dans Réserves'], ['c-double', 'Deux lieux du même nom'], ['c-sans', 'Aucun lieu n’a de nom'], ['c-renommer', 'Changer ou enlever un nom'], ['c-demolie', 'Une halle démolie'], ['c-agrandie', 'Une halle agrandie']]],
 ];
@@ -723,9 +744,9 @@ const AIDE = {
   'c-agrandie': t('Toujours « Halle ».', ...Array(3).fill('elle garde son nom.')),
 };
 const CHOISI = {
-  'd-sans': 'on lit « Halle », sans numéro. Touche « Poser une pancarte ».', 'd-pose': 'touche le sol près de la halle : la pancarte est à elle, et le champ s’ouvre.', 'd-nommer': 'écris un nom, puis Garder. Aucun nom proposé.', 'd-panc': 'touche Modifier : on retrouve Écrire et Supprimer, comme aujourd’hui.',
-  'd-enlever': 'touche Supprimer : elle porte un nom, le jeu demande « Oui ». Puis on relit « Halle ».', 'd-famille': 'les Huet logent dans une maison à toi, « La Boulange ». Touche Supprimer, puis Oui : la maison perd son nom, la famille garde le sien.', 'd-famille2': 'on lit « Les Huet » : les gens gardent leur nom. Touche « Poser une pancarte » pour nommer leur maison.', 'd-maison': 'on lit « Maison », et qui y vit. Va voir dans Royaume, Maisons et Lieux : « Maison 2 ».', 'd-venir': 'son nom se lit, sans pancarte. Rien ne change.',
-  'n-halle': 'la pancarte est là, sans nom encore : touche « Halle » et sa plume.', 'n-maison': 'la pancarte est là, sans nom encore : touche « Maison » et sa plume.', 'n-enclos': 'touche le titre « Enclos des moutons ».', 'n-four': 'le four n’est pas sous une halle : touche « Poser une pancarte », puis le sol à côté de lui.', 'n-champ': 'ce champ n’a pas de pancarte : touche « Poser une pancarte ».', 'n-famille': 'touche le titre : ils ont déjà leur pancarte, on change leur nom et celui de leur maison.', 'n-trace': 'touche l’herbe, puis Valider : le jeu ne demande rien.', 'n-zone': 'touche « Zone commune », sous « Herbe », pour lui poser une pancarte.',
+  'd-sans': 'pas de titre, pas de croix : le menu commence par « Poser une pancarte ». Touche à côté pour fermer, ou touche « Poser une pancarte ».', 'd-pose': 'touche le sol près de la halle : la pancarte est à elle, et le champ s’ouvre.', 'd-nommer': 'écris un nom, puis Garder. Aucun nom proposé.', 'd-panc': 'touche Modifier : on retrouve Écrire et Supprimer, comme aujourd’hui.',
+  'd-enlever': 'touche Supprimer : elle porte un nom, le jeu demande « Oui ». Puis on relit « Halle ».', 'd-famille': 'les Huet logent dans une maison à toi, « La Boulange ». Touche Supprimer, puis Oui : la maison perd son nom, la famille garde le sien.', 'd-famille2': 'on lit « Les Huet » : les gens gardent leur nom. Touche « Poser une pancarte » pour nommer leur maison.', 'd-maison': 'sans pancarte, pas de titre. Va voir dans Royaume, Maisons et Lieux : « Maison 2 ».', 'd-venir': 'son nom se lit, sans pancarte. Rien ne change.',
+  'n-halle': 'la pancarte est là, sans nom encore : touche « Halle » et sa plume.', 'n-maison': 'la pancarte est là, sans nom encore : touche « Maison » et sa plume.', 'n-enclos': 'touche le titre « Enclos des moutons ».', 'n-four': 'le four n’est pas sous une halle : touche « Poser une pancarte », puis le sol à côté de lui.', 'n-champ': 'pas de pancarte, donc pas de titre ; « Détails » dit ce qu’il donnera. Touche « Poser une pancarte ».', 'n-famille': 'touche le titre : ils ont déjà leur pancarte, on change leur nom et celui de leur maison.', 'n-trace': 'touche l’herbe, puis Valider : le jeu ne demande rien.', 'n-zone': 'touche « Poser une pancarte », pour nommer cette zone.',
   'v-regarder': 'le nom est au-dessus de chaque pancarte écrite. Essaie De près.', 'v-agir': 'aucune étiquette. Touche un lieu, ou sa pancarte.', 'v-lieux': 'touche La Grande Halle (nommée), Halle 2 (pancarte sans nom), Champ de légumes (sans pancarte).',
   'c-demolie': 'la pancarte reste debout, comme aujourd’hui. Halle 2 garde son numéro.', 'c-sans': 'dans une liste, le numéro dit de quel lieu on parle.', 'c-renommer': 'écris un autre nom, ou vide le champ : on relit « Halle ».', 'c-long': 'le titre passe sur deux lignes, jamais coupé.',
 };
