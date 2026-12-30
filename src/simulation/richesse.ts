@@ -8,11 +8,12 @@ import { type Avoir, type FamilleAvoir, avoirDe, terresAJour, terresReconstituee
 import type { Lettre, Simulation } from './contrat';
 import { type FamilleObjet, NIVEAUX_OBJETS, type NiveauObjet } from './donnees/niveaux-objets';
 import { NOURRITURE } from './donnees/ressources';
-import { AVANCE, FETE, NIVEAUX_RICHESSE, PAR_RANG, RANGS, RYTHME_RICHESSE } from './donnees/richesse';
+import { AVANCE, FETE, LIVRES_DU_RANG, NIVEAUX_RICHESSE, PAR_RANG, RANGS, RYTHME_RICHESSE } from './donnees/richesse';
 import { aDuFeu } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, quantite, vue } from './monde';
 import { seGate } from './rangement';
 import { type EtatRichesse, PARTS_REPERE, type Repere } from './richesse-etat';
+import { livresChezSoi } from './roles';
 import { prendre, rationsDe, rationsUnite } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -102,6 +103,15 @@ const rangAPortee = (r: EtatRichesse, avoir: number): number | null => (r.rang <
 /** Jours à attendre avant que le seigneur repropose un rang refusé. */
 const attente = (sim: Pick<Simulation, 'pas'>, r: EtatRichesse, rang: number): number => (r.refus?.rang === rang ? Math.max(0, RYTHME_RICHESSE.refus - passes(sim, r.refus.pas)) : 0);
 
+const demandeDesLivres = (rang: number): boolean => LIVRES_DU_RANG.rangs[rang] !== undefined;
+/** Le rang dont la lettre tarde faute de livres, combien il en faut et combien on en a ; null : rien ne la retient. */
+function livresAttendus(m: Pick<Monde, 'etat' | 'sim'>, r: EtatRichesse, avoir: number): { rang: number; faut: number; la: number; jours: number } | null {
+  const rang = rangAPortee(r, avoir);
+  const faut = rang === null ? undefined : LIVRES_DU_RANG.rangs[rang];
+  if (rang === null || faut === undefined || !m.sim.roles || r.savoir?.rang !== rang || r.refus?.rang === rang || lettreDuRang(m.sim, r, true)) return null;
+  const [la, jours] = [livresChezSoi(m), LIVRES_DU_RANG.attente - (r.savoir.pas === undefined ? 0 : passes(m.sim, r.savoir.pas))];
+  return la >= faut || jours <= 0 ? null : { rang, faut, la, jours };
+}
 function monter(r: EtatRichesse, vaut: number, pas: number): EtatRichesse {
   const { rattrape, ...sansRattrapage } = r;
   if (rattrape !== undefined && vaut <= r.niveau) return sansRattrapage;
@@ -158,6 +168,8 @@ export function tenirRichesse(m: Monde): void {
     r = { ...reste, niveau, annonce: { niveau, pas: m.sim.pas, baisse: true }, ...(fetes && { fetes }), ...(niveau > premierDuRang(r.rang) && total < fiche(niveau).seuil && { sousDepuis: m.sim.pas }) };
   }
   r = tenirRepere(r, avoir);
+  if (m.sim.roles && r.savoir?.rang !== r.rang + 1 && demandeDesLivres(r.rang + 1) && rangAPortee(r, total) === null) r = { ...r, savoir: { rang: r.rang + 1 } };
+  if (r.savoir?.pas === undefined && livresAttendus(m, r, total)) r = { ...r, savoir: { rang: r.rang + 1, pas: m.sim.pas } };
   if (r !== m.sim.richesse) m.sim.richesse = r;
 }
 
@@ -167,7 +179,8 @@ export function tenirRichesse(m: Monde): void {
 export function rangAPorter(m: Monde): number | null {
   const r = m.sim.richesse;
   if (!r || r.rang >= RANGS.length || attente(m.sim, r, r.rang + 1) > 0 || lettreDuRang(m.sim, r, true)) return null;
-  return rangAPortee(r, avoirDe(vue(m)).total);
+  const { total } = avoirDe(vue(m));
+  return livresAttendus(m, r, total) ? null : rangAPortee(r, total);
 }
 /** La lettre qui propose le rang suivant, et qui attend une réponse. Celle d'avant un refus ne compte plus. */
 const lettreDuRang = (sim: Pick<Simulation, 'lettres'>, r: EtatRichesse, enRoute = false): Lettre | undefined =>
@@ -189,10 +202,10 @@ export const accepterRang = (etat: EtatJeu): ResultatTache =>
     const { total } = avoirDe(vue(m));
     const p = propose(m, total);
     if ('raison' in p) return p;
-    const { refus, ...r } = m.sim.richesse!;
+    const { refus, savoir: _savoir, ...r } = m.sim.richesse!;
     const enRetard = refus?.rang === p.rang || r.rattrape !== undefined;
     // Le premier niveau du rang vient avec lui.
-    m.sim.richesse = monter({ ...r, rang: p.rang, ...(enRetard && { rattrape: -Infinity }) }, niveauPour(total), m.sim.pas);
+    m.sim.richesse = monter({ ...r, rang: p.rang, ...(m.sim.roles && demandeDesLivres(p.rang + 1) && { savoir: { rang: p.rang + 1 } }), ...(enRetard && { rattrape: -Infinity }) }, niveauPour(total), m.sim.pas);
     lue(m, p.lettre);
     return undefined;
   });
@@ -301,6 +314,8 @@ export function alertesRichesse(m: Monde): Alerte[] {
   }
   const p = propose(m, a.total);
   if ('rang' in p) res.push({ id: `rang:${p.rang}`, niveau: 'info', phrase: `Le seigneur te propose un rang : ${RANGS[p.rang - 1]!.nom}. Lis sa lettre et réponds-lui.` });
+  const l = livresAttendus(m, r, a.total);
+  if (l) res.push({ id: `rang_livres:${l.rang}`, niveau: 'info', phrase: `Le seigneur aime les maisons où l’on sait lire : range ${l.faut} livres chez toi (tu en as ${l.la}) et sa lettre viendra aussitôt. Sinon, dans ${jours(Math.ceil(l.jours))}.` });
   if (r.fetes?.length && (!r.annonce || passes(m.sim, r.annonce.pas) < RYTHME_RICHESSE.fete)) res.push({ id: 'fete', niveau: 'info', phrase: siens(m).length > 1 ? `Tu es devenu ${fiche(r.fetes[0]!).nom} : donne une fête quand tu veux.` : `Tu es devenu ${fiche(r.fetes[0]!).nom} : offre-toi un bon repas quand tu veux.` });
   return res;
 }
@@ -335,6 +350,8 @@ export interface VueRichesse {
     nouveauRang?: string;
     /** Rang accepté après un refus : jours avant ce niveau. */
     joursDeRattrapage?: number;
+    /** Assez riche pour ce rang, mais il manque des livres : combien il en faut, combien on en a, et dans combien de jours la lettre vient quand même. */
+    livres?: { faut: number; la: number; jours: number };
   } | null;
   /** L'avoir est sous le seuil du niveau tenu. */
   sousLeSeuil: { manque: number; joursAvantDeDescendre: number; cause: string; /** De quoi parle la cause : une famille de l'avoir, ou ce qui s'use. */ quoi: QuoiBaisse } | null;
@@ -360,12 +377,14 @@ export function vueRichesse(m: Monde): VueRichesse | null {
   const p = propose(m, a.total);
   const refuse = r.refus && r.refus.rang === r.rang + 1 ? attente(m.sim, r, r.refus.rang) : 0;
   const fete = r.fetes?.[0];
+  const l = livresAttendus(m, r, a.total);
   return {
     niveau: r.niveau, nom: ici.nom, rang: r.rang, nomRang: RANGS[r.rang - 1]!.nom, avoir: Math.floor(a.total + 1e-6),
     familles: (Object.keys(NOMS_AVOIR) as FamilleAvoir[]).map((id) => ({ id, nom: NOMS_AVOIR[id], valeur: Math.round(a.familles[id]) })),
     prochain: apres && {
       niveau: apres.niveau, nom: apres.nom, seuil: apres.seuil, manque: Math.max(0, Math.ceil(apres.seuil - a.total - 1e-6)), part: Math.max(0, Math.min(1, (a.total - ici.seuil) / (apres.seuil - ici.seuil))),
       ouvre: ouvertesAuNiveau(apres.niveau), aDecouvrir: ouvertesAuNiveau(apres.niveau + AVANCE.visible).filter((o) => !o.conseil).length, ...(rangDuNiveau(apres.niveau) > r.rang && { nouveauRang: RANGS[r.rang]!.nom }),
+      ...(l && { livres: { faut: l.faut, la: l.la, jours: Math.ceil(l.jours) } }),
       ...(r.rattrape !== undefined && r.niveau < dernierDuRang(r.rang) && niveauPour(a.total) > r.niveau && { joursDeRattrapage: Math.max(1, Math.ceil(RYTHME_RICHESSE.rattrapage - passes(m.sim, r.rattrape))) }),
     },
     sousLeSeuil: r.sousDepuis !== undefined && a.total < ici.seuil ? { manque: Math.ceil(ici.seuil - a.total), joursAvantDeDescendre: Math.max(1, Math.ceil(RYTHME_RICHESSE.chute - passes(m.sim, r.sousDepuis))), ...((c) => ({ cause: c.phrase, quoi: c.quoi }))(causeDe(m, a)) } : null,

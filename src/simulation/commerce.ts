@@ -1,8 +1,10 @@
 import { JOURS_ANNEE } from '../carte/contrat';
+import { IDS_BIJOUX } from '../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { coutRessource } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
+import { bijouxLibres, gardeEnGage } from './bijoux';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
@@ -43,7 +45,7 @@ export function prochainPassage(jour: number, reputation?: number): { jour: numb
 }
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
 export const prixVente = (r: IdRessource): number => coutRessource(r) * (ATTENDUES.has(r) ? MARCHAND.cher : MARCHAND.vente);
-export const ilAchete = (r: IdRessource): boolean => RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee';
+export const ilAchete = (r: IdRessource): boolean => (RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
 export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));
@@ -129,6 +131,8 @@ const offertes = (m: Monde, c: Contenu): Contenu => {
 // ───────────── Sa journée ─────────────
 
 export const marchandDe = (m: Pick<Monde, 'sim'>): Personne | undefined => m.sim.personnes.find((p) => p.etal);
+/** Ce qu'il emporte de pièces : l'ordinaire ; ou de quoi payer le plus beau de tes bijoux, s'il vaut plus que cela. */
+const bourseDuMarchand = (m: Pick<Monde, 'sim'>): number => IDS_BIJOUX.reduce((n, r) => (bijouxLibres(m, r) > 0 ? Math.max(n, Math.ceil(recette(r, 1) * faveurDe(m).vente)) : n), MARCHAND.bourse as number);
 /** Une fois par heure : est-ce le matin de son passage ? */
 export function envoyerMarchand(m: Monde): void {
   const jour = Math.floor(m.jour);
@@ -142,7 +146,7 @@ export function envoyerMarchand(m: Monde): void {
   ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
-    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: bourseDuMarchand(m), coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */
@@ -251,6 +255,8 @@ function aVendre(m: Monde): Contenu {
   for (const s of m.sim.stocks) if (s.genre !== 'foyer') for (const [r, q] of entrees(s.contenu)) if (ilAchete(r)) c = changer(c, r, q);
   // Il ne prend pas les outils de bois.
   if (m.sim.outils && quantite(c, 'outils') > 0) c = changer(c, 'outils', Math.min(0, outilsAVendre(m) - quantite(c, 'outils')));
+  // Un bijou en gage ne se vend pas.
+  if (m.sim.prets) for (const r of IDS_BIJOUX) if (quantite(c, r) > 0) c = changer(c, r, -Math.min(quantite(c, r), gardeEnGage(m, r)));
   return c;
 }
 /** Tout l'onglet Commerce ; null tant que le jeu entier ne tourne pas. */
@@ -267,7 +273,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
     date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? bourseDuMarchand(m), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */

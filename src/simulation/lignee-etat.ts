@@ -1,4 +1,5 @@
 import { type IdMetier, METIERS } from '../donnees/metiers';
+import { type IdBijou, estBijou } from '../donnees/recettes';
 import type { Vec } from '../rendu/contrat';
 import { GOUTS, type Gout } from './donnees/familles';
 import { DESSINS_FANION, type DessinFanion, TEINTES, type Teinte } from './donnees/lignee';
@@ -74,7 +75,7 @@ export interface Promenade { readonly avec: string; readonly depuis: number; rea
 export interface Invite { readonly membre: Membre; readonly aime: Gout; readonly dot: number; readonly etape: 'vient' | 'la' | 'repart'; readonly depuis: number; readonly trajet: TrajetFamille; /** De la cour, où il se tient le jour, à la pièce où il dort. */ readonly coin: readonly Vec[] }
 export type Moment = 'mariage' | 'naissance' | 'adoption' | 'aide' | 'apprend' | 'metier' | 'niveau' | 'maison' | 'puits' | 'mine' | 'four' | 'nom' | 'fete' | 'passage' | 'fin' | 'dot' | 'terre' | 'couleurs';
 /** Un grand moment. `qui` : identifiants ; `nom`, `mot`, `n` : ce qu'il faut pour l'écrire, tel que c'était ce jour-là. */
-export interface Ligne { readonly pas: number; readonly quoi: Moment; readonly qui?: readonly string[]; readonly nom?: string; readonly mot?: string; readonly n?: number }
+export interface Ligne { readonly pas: number; readonly quoi: Moment; readonly qui?: readonly string[]; readonly nom?: string; readonly mot?: string; readonly n?: number; /** Donné en dot. */ readonly bijou?: IdBijou }
 /** Deux teintes et un dessin. */
 export interface Couleurs { readonly a: Teinte; readonly b: Teinte; readonly dessin: DessinFanion }
 export interface LigneVillage { readonly pas: number; readonly quoi: 'naissance' | 'mariage' | 'fin' | 'part' | 'reprise'; readonly nom: string; readonly famille: string }
@@ -194,7 +195,7 @@ export function relireLignee(v: unknown): EtatLignee | undefined {
     ...(partis && { partis }), ...(estObjet(na) && fini(na['pas']) && fini(na['depuis']) && { naissance: { pas: na['pas'], depuis: na['depuis'] } }), ...(fini(v['adoption']) && { adoption: v['adoption'] }),
     enfants, nes: Math.max(enfants.length, Number.isSafeInteger(v['nes']) ? (v['nes'] as number) : 0),
     ...(estObjet(ch) && { chemins: Object.fromEntries(Object.entries(ch).map(([k, x]) => [k, points(x)] as const).filter(([, x]) => x.length)) }), ...(texte(v['maisonId']) && { maisonId: texte(v['maisonId'])! }), ...(fini(v['faim']) && { faim: Math.max(0, v['faim']) }),
-    livre: liste(v['livre']).flatMap((x): Ligne[] => (fini(x['pas']) && MOMENTS.includes(x['quoi']) ? [{ pas: x['pas'], quoi: x['quoi'] as Moment, ...(Array.isArray(x['qui']) && { qui: x['qui'].filter((q): q is string => typeof q === 'string') }), ...(texte(x['nom']) && { nom: texte(x['nom'])! }), ...(texte(x['mot']) && { mot: texte(x['mot'])! }), ...(fini(x['n']) && { n: x['n'] }) }] : [])),
+    livre: liste(v['livre']).flatMap((x): Ligne[] => (fini(x['pas']) && MOMENTS.includes(x['quoi']) ? [{ pas: x['pas'], quoi: x['quoi'] as Moment, ...(Array.isArray(x['qui']) && { qui: x['qui'].filter((q): q is string => typeof q === 'string') }), ...(texte(x['nom']) && { nom: texte(x['nom'])! }), ...(texte(x['mot']) && { mot: texte(x['mot'])! }), ...(fini(x['n']) && { n: x['n'] }), ...(estBijou(x['bijou']) && { bijou: x['bijou'] }) }] : [])),
     ...(texte(v['heritier']) && { heritier: texte(v['heritier'])! }), ...(textes(v['generations']).length && { generations: textes(v['generations']) }), ...(anciens.length && { anciens }), ...(savoir.length && { savoir }), ...(fini(v['veuf']) && { veuf: v['veuf'] }), ...(fini(v['deuil']) && { deuil: v['deuil'] }),
     ...(estObjet(pa) && fini(pa['pas']) && texte(pa['de']) && { passage: { pas: pa['pas'], de: texte(pa['de'])!, nom: texte(pa['nom']) ?? 'L’ancien', vers: texte(pa['vers']) ?? '', ...(pa['deces'] === true && { deces: true as const }) } }), ...(estObjet(ad) && fini(ad['pas']) && texte(ad['id']) && { adieu: { pas: ad['pas'], id: texte(ad['id'])! } }),
     ...(estObjet(pi) && { pierres: Object.fromEntries(Object.entries(pi).filter((x): x is [string, string] => typeof x[1] === 'string')) }), ...(texte(v['pierreVoulue']) && { pierreVoulue: texte(v['pierreVoulue'])! }),

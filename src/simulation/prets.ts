@@ -1,11 +1,13 @@
 import { MEUBLES } from '../donnees/meubles';
-import type { IdRessource } from '../donnees/ressources';
+import { type IdRessource, RESSOURCES } from '../donnees/ressources';
+import { IDS_BIJOUX, estBijou } from '../donnees/recettes';
 import { coutRessource, nombre, quantiteEnClair } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { type Case, prixCase, rendreTerrain } from '../modele';
 import { boiteMaison } from '../modele/etat';
 import type { Alerte } from './alertes';
 import { valeurDeLaMaison } from './avoir';
+import { bijouxLibres, gardeEnGage, prendreUnBijou, unBijou } from './bijoux';
 import { estFait, faitDe } from './bati';
 import { finitionDe } from './chantiers';
 import { marchandDe } from './commerce';
@@ -18,9 +20,9 @@ import { metierAuVillage } from './familles-compte';
 import { lire } from './lecture';
 import { MOBILIER } from './donnees/commerce';
 import { oterMeuble, valeur as valeurMeuble } from './mobilier';
-import { MINUTES_JOUR, type Monde, entrees, memoire, mettre, noter, nouvelId, parEtat } from './monde';
+import { MINUTES_JOUR, type Monde, entrees, memoire, mettre, noter, nouvelId, parEtat, quantite } from './monde';
 import { entend } from './ordres';
-import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, detteTotale } from './prets-etat';
+import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, detteTotale, sorteDuGage } from './prets-etat';
 import { piecesALAbri, saisissable } from './roles';
 import { estNourriture, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -69,6 +71,13 @@ function gagesPossibles(m: Monde): { gage: Gage; vue: VueGage }[] {
   }
   for (const r of m.sim.ranges ?? []) if (!m.etat.meubles.some((x) => x.id === r.id)) meubles.push({ gage: { genre: 'meuble', id: r.id }, vue: { nom: `${MEUBLES[r.type]?.nom ?? 'Meuble'}, rangé`, valeur: valeurMeuble(r) * (0.5 + 0.5 * r.qualite) } });
   for (const x of meubles.sort((a, b) => b.vue.valeur - a.vue.valeur).slice(0, PRET.meubles)) mettre(x.gage, x.vue);
+  // Un bijou par ligne : on en engage un, pas tout le coffret.
+  for (const r of IDS_BIJOUX) for (let n = 1, reste = Math.min(PRET.bijoux, bijouxLibres(m, r)); reste > 0; n++) {
+    const gage: Gage = { genre: 'bijou', id: `${r}/${n}` };
+    if (pris.has(cleDe(gage))) continue;
+    mettre(gage, { nom: majuscule(RESSOURCES[r].compte[0]), valeur: coutRessource(r) });
+    reste--;
+  }
   for (const b of m.sim.attelage?.betes ?? []) mettre({ genre: 'bete', id: b.id }, { nom: `${b.nom}, ${b.espece === 'ane' ? 'ton âne' : 'ton cheval'}`, valeur: ACHATS.prix[b.espece] * (0.5 + 0.5 * b.etat), ou: { x: b.x, y: b.y } });
   // Une maison saisie passe à d'autres : il faut des familles pour la reprendre.
   if (m.sim.familles) for (const { maisonId } of maisonsVides(m.etat)) { const h = m.etat.maisons.find((x) => x.id === maisonId)!; const b = boiteMaison(h); mettre({ genre: 'maison', id: maisonId }, { nom: 'Maison vide', valeur: valeurDeLaMaison(m.etat, maisonId), ou: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }); }
@@ -79,9 +88,11 @@ const decrire = (m: Pick<Monde, 'etat' | 'sim'>, g: Gage): string => {
   if (g.genre === 'terre') return `${nombre(g.rect.l * g.rect.h)} m² de terre`;
   if (g.genre === 'maison') return 'la maison vide';
   if (g.genre === 'bete') return m.sim.attelage?.betes.find((b) => b.id === g.id)?.nom ?? 'la bête';
+  if (g.genre === 'bijou') return unBijou(sorteDuGage(g.id)!);
   const type = m.etat.meubles.find((x) => x.id === g.id)?.type ?? m.sim.ranges?.find((x) => x.id === g.id)?.type;
   return (type && MEUBLES[type]?.nom.toLowerCase()) ?? 'le meuble';
 };
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const liste = (l: readonly string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : (l[0] ?? ''));
 /** Ce geste toucherait-il à une chose engagée ? La phrase à dire, ou null. On ne regarde que ce qui a changé. */
 export function toucheAuGage(avant: EtatJeu, apres: EtatJeu): string | null {
@@ -91,6 +102,7 @@ export function toucheAuGage(avant: EtatJeu, apres: EtatJeu): string | null {
   const la = (e: EtatJeu, id: string): boolean => e.meubles.some((x) => x.id === id) || !!e.simulation?.ranges?.some((x) => x.id === id) || e.maisons.some((x) => x.id === id);
   for (const g of [...p.liste, ...p.demandes].flatMap((x) => x.gages)) {
     if (g.genre === 'meuble' || g.genre === 'maison') { if (la(avant, g.id) && !la(apres, g.id)) return DIT; }
+    else if (g.genre === 'bijou') { const r = sorteDuGage(g.id)!; const tous = (e: EtatJeu): number => [...(e.simulation?.stocks ?? []).map((x) => x.contenu), ...(e.simulation?.personnes ?? []).map((x) => x.porte)].reduce((n, c) => n + quantite(c, r), 0); if (tous(apres) < Math.min(tous(avant), gardeEnGage({ sim: avant.simulation! } as unknown as Pick<Monde, 'sim'>, r)) - 1e-6) return DIT; }
     else if (g.genre === 'terre') {
       const r = g.rect;
       const sur = (x: { x: number; y: number }): boolean => x.x > r.x - 0.5 && x.x < r.x + r.l + 0.5 && x.y > r.y - 0.5 && x.y < r.y + r.h + 0.5;
@@ -220,7 +232,7 @@ function saisir(m: Monde, p: Pret): void {
     if (prendreLeGage(m, x.g)) du -= x.valeur;
   }
   // La garantie n'y suffit pas : il se sert dans les marchandises, sauf au coffre. Seulement pour un prêt demandé depuis que cette règle existe.
-  if (du > 0 && prendAussi(m, p)) du = prendreDesMarchandises(m, du, pris);
+  if (du > 0 && prendAussi(m, p)) du = prendreDesMarchandises(m, du, pris, p.id);
   const e = etat(m);
   const rendu = Math.max(0, Math.floor(-du));
   m.sim.pieces += rendu;
@@ -231,12 +243,14 @@ function saisir(m: Monde, p: Pret): void {
 /** Ce prêt fut-il demandé depuis que le prêteur se sert aussi dans les marchandises ? */
 const prendAussi = (m: Pick<Monde, 'sim'>, p: Pret): boolean => !!m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis;
 /** Les marchandises les moins chères d'abord, par unités entières, et rien de plus une fois la dette couverte. Rend ce qui reste dû, négatif s'il a pris de trop (`saisir` le rend en pièces) ; jamais de quoi vivre ni de quoi travailler. */
-function prendreDesMarchandises(m: Monde, du: number, pris: string[]): number {
+function prendreDesMarchandises(m: Monde, du: number, pris: string[], pret: string): number {
   const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
   const compte = new Map<IdRessource, number>();
   for (const x of l.sort((a, b) => a.prix - b.prix || (a.s.id < b.s.id ? -1 : 1))) {
     if (du <= 0) break;
-    const n = Math.min(x.q, Math.ceil(du / x.prix));
+    // Un bijou en gage d'un autre prêt n'est pas à prendre.
+    const n = Math.min(x.q, Math.ceil(du / x.prix), estBijou(x.r) ? bijouxLibres(m, x.r, pret) : Infinity);
+    if (n < 1) continue;
     prendre(m, m.sim.stocks.find((s) => s.id === x.s.id)!, x.r, n);
     noter(m, 'vendu', x.r, n);
     compte.set(x.r, (compte.get(x.r) ?? 0) + n);
@@ -246,6 +260,7 @@ function prendreDesMarchandises(m: Monde, du: number, pris: string[]): number {
   return du;
 }
 function valeurDuGage(m: Monde, g: Gage): number {
+  if (g.genre === 'bijou') return Math.floor(coutRessource(sorteDuGage(g.id)!));
   if (g.genre === 'terre') return prixTerre(m.etat, g.rect);
   if (g.genre === 'bete') { const b = m.sim.attelage?.betes.find((x) => x.id === g.id); return b ? Math.floor(ACHATS.prix[b.espece] * (0.5 + 0.5 * b.etat)) : 0; }
   if (g.genre === 'maison') return Math.floor(valeurDeLaMaison(m.etat, g.id));
@@ -255,6 +270,7 @@ function valeurDuGage(m: Monde, g: Gage): number {
 }
 function prendreLeGage(m: Monde, g: Gage): boolean {
   if (g.genre === 'meuble') return oterMeuble(m, g.id);
+  if (g.genre === 'bijou') { const r = sorteDuGage(g.id)!; const la = prendreUnBijou(m, r); if (la) noter(m, 'vendu', r, 1); return la; }
   if (g.genre === 'bete') {
     const a = m.sim.attelage;
     if (!a?.betes.some((b) => b.id === g.id)) return false;

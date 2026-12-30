@@ -1700,9 +1700,9 @@ Sources : [Franc-fief, étude HAL](https://halshs.archives-ouvertes.fr/halshs-01
 | matiere | `lapis_lazuli` | Lapis-lazuli (matière) | 7 | — | 22 | non |
 | matiere | `emeraude` | Émeraude (matière) | 7 | — | 22 | non |
 | matiere | `diamant` | Diamant (matière) | 8 | — | 23 | non |
-| bijou | `lapis_lazuli` | Bijou au lapis-lazuli | — | — | 23 | oui |
-| bijou | `emeraude` | Bijou à l’émeraude | — | — | 28 | oui |
-| bijou | `diamant` | Bijou au diamant | — | — | 30 | oui |
+| bijou | `bijoux` | Anneau au lapis-lazuli | — | — | 23 | non |
+| bijou | `bijoux_emeraude` | Collier à l’émeraude | — | — | 28 | non |
+| bijou | `bijoux_diamant` | Diadème au diamant | — | — | 30 | non |
 | structure | `chaumiere_simple` | Plan : chaumière d’une pièce | 1 | — | 1 | oui |
 | structure | `passage` | Passage sans porte | — | — | 2 | oui |
 | structure | `poteaux` | Poteaux et toit sans murs | — | — | 6 | oui |

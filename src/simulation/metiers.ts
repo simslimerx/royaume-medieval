@@ -320,13 +320,14 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   marbrier: (m) => four(m, 'banc_polisseur'),
   verrier: (m) => four(m, 'four_verrier'),
   jardinier: (m) => four(m, 'petite_serre', 'grande_serre'),
+  copiste: (m) => four(m, 'pupitre_copiste'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
   chasseur: (m) => !!m.sim.chasse?.equipement.length,
   transporteur: (m) => !!m.sim.entrepots?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),
-  orfevre: (m) => m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
+  orfevre: (m) => four(m, 'etabli_orfevre') || m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
   // Avec un vrai village autour de soi.
   barbier: (m) => voisins(m) >= METIERS_VILLAGE.barbier.familles,
   boutiquier: (m) => voisins(m) >= METIERS_VILLAGE.boutiquier.familles,

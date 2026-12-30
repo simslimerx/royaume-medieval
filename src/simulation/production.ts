@@ -15,7 +15,7 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import { tasDesBetes } from './elevage';
 import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, gardeEnTout, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
-import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, recetteDe, resteAMettre } from './fours';
+import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
 import { nomDuRangement } from './rangement';
@@ -368,6 +368,8 @@ function atelierPour(m: Monde, v: Voie, poses: readonly Pose[]): { tous: string[
     return m.sim.cuisine ? { tous: [], libres: [] } : { note: 0, raison: 'On ne fume pas encore le poisson ici.' };
   }
   if (v.sorte === 'scie') return { tous: [], libres: [] };
+  const attend = pasEncore(m, v.recette!);
+  if (attend) return { note: 0, raison: attend };
   const type = v.recette!.atelier;
   const { nom, ton, feminin } = ATELIERS[type];
   const l = poses.filter((e) => e.type === type);

@@ -937,6 +937,27 @@ Une culture de plus (`TOUTES_CULTURES.riz`), et rien d'autre : semé au printemp
 - **Quatre qualités** : `tapis` (taille libre, au m²), `tapis_noue`, `tapis_haute_laine`, `tapis_apparat` (taille fixe). `estAPlat(type)` : tout ce qui se pose à plat sous le reste.
 - **Ce qu'ils font** (`TAPIS`, `donnees/roles.ts` ; `tapisDe`, `roles.ts`) : le plus beau de chaque logement compte seul ; le tapis libre, dès `TAPIS_MIN` m². Moins de bois au feu qui chauffe, moins de froid sans feu, un peu d'entrain à l'heure de la veillée. Il faut `simulation.roles`. Leur notice (`utilite`) s'écrit d'après ces nombres.
 
+## Les livres et les bijoux (chapitre 6)
+
+Mêmes tables que les fours, elles aussi. Sans pupitre ni établi, un pays ne change pas : aucun travail, aucun tirage, aucun champ écrit.
+
+| Atelier | Où | Entre | Ouvrage | Sort | Métier |
+|---|---|---|---|---|---|
+| `pupitre_copiste` (meuble) | pièce couverte | 2 peaux, 1 cuir | 40 h | 1 livre | copiste, obligatoire |
+| `etabli_orfevre` (meuble) | pièce couverte, feu à 8 m | métal et pierres de `BIJOUX` | 10 h par jour d'ouvrage | 1 bijou | orfèvre, obligatoire |
+
+- **Le copiste** à la solde écrit sans un ordre (`seul`), en laissant 2 cuirs et 2 peaux.
+- **`rangeChezSoi(m, ressource)`** (`roles.ts`) : ce que gardent les meubles de ses propres maisons. Ni un tas, ni un dépôt du dehors, ni une maison louée. C'est ce qui compte pour l'estime (`estimeDesLivres`, `LIVRES`) et pour les rangs. `estimeDeLaMaison` réunit tout ce qui vient de chez soi : `village.ts` ne lit qu'elle.
+- **Les rangs** (`LIVRES_DU_RANG`, `donnees/richesse.ts`) : petite noblesse, six livres ; haute noblesse, douze. `richesse.savoir` s'écrit avant que la lettre soit due (la règle est connue) ; il en manque ce jour-là : `savoir.pas` retient quand, et la lettre vient quand même 24 jours plus tard. Rien n'est demandé pour un rang tenu, une lettre déjà due dans une ancienne partie, déjà partie, ou un rang déjà refusé une fois. Lire : `lireRichesse(etat).prochain.livres` (`faut`, `la`, `jours`) ; alerte `rang_livres:<rang>`.
+- **Vendre** : le marchand prend toujours `MARCHAND.prix`, même au-dessus de son niveau.
+- **L'orfèvre** ne commence rien sans un ordre (ou une quantité à garder) : l'or et les pierres servent aussi aux beaux meubles.
+- **Les bijoux** (`bijoux.ts`) sont douze ressources (`BIJOUX`, `src/donnees/recettes.ts`) ; `bijoux` est l'anneau au lapis-lazuli. Une forme, un usage : l'anneau à la cour (`COUR.bijoux`), le bracelet auprès des familles (`FOIS_BIJOU`), le collier et le diadème chez soi (`BIJOUX_CHEZ_SOI.par`) et en dot (`DOT_BIJOU`, un peu de réputation). Chacun s'ouvre à son niveau (`RecetteFour.ouvre`, `NIVEAUX_OBJETS.bijou`). `lireBijoux(etat)` dit pour chaque sorte : libres, engagés, valeur, effet d'un cadeau. `bijouxLibres` est la seule question à poser avant d'en sortir un.
+- **Les chefs-d'œuvre** (`CHEFS_D_OEUVRE`) sont des meubles : bâtis par l'orfèvre, exposés dans la maison, engagés comme eux. Le premier de chaque sorte compte pour l'estime, sous le même plafond que les bijoux.
+- **Offrir** : `offrirCadeau(etat, famille, bijou?)` et `offrirA(etat, id, bijou?)`. Sans choix : ce qu'ils aiment, sinon une tapisserie, sinon (à la cour) un panier de vivres, sinon un bijou de moins de 100 pièces, et l'écran dit d'avance lequel ; un bijou plus cher ne part que nommé. Effet : `FOIS_BIJOU` (familles, retenu dans `compte.fois`) et `COUR.bijoux`.
+- **Dot** : `doter(etat, enfant, pièces, bijou?)`. **Garantie** : genre `bijou`, identifiant `<sorte>/<numéro>`. Engagé, il reste à la maison et compte pour l'estime, mais ne se vend, ne s'offre et ne se donne plus ; aucun autre prêteur n'y touche. **Succession** : il reste à la maison, sans rien faire.
+- **Estime** : `BIJOUX_CHEZ_SOI`, par la même règle que les livres. **Vente** : la bourse du marchand monte jusqu'au prix du plus beau bijou libre (`bourseDuMarchand`) ; sans bijou, elle ne change pas.
+- **Dessin** : `src/rendu/meubles/livres.ts`, `orfevrerie.ts` ; la bibliothèque se remplit par `plein`.
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

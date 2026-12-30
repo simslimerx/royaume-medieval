@@ -1,4 +1,5 @@
 import { JOURS_ANNEE } from '../carte/contrat';
+import { type IdBijou, estBijou } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import { coutRessource, nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
@@ -9,15 +10,16 @@ import type { PlanMaison } from '../modele/plan';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
 import { valeurChezEux } from './avoir';
+import { aucunBijou, bijouSimple, bijouxLibres, unBijou } from './bijoux';
 import { inscrireBati } from './chantiers';
 import { avancerCommun, enPanne, prixDuCommun, tracerZone } from './communs';
 import { IMPOTS, GRACE_JOURS, type IdImpot } from './donnees/impots';
 import { ESTIME_COMMUNS, ESTIME_IMPOTS, REPUTATION_EVENEMENTS } from './donnees/estime';
 import { LOYER } from './donnees/familles';
-import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, JOURNAL, LAISSEE, OFFRIR, PREVENIR_LOYER, RECOLTES, RENVOI, REMISE_COMMUN, TOIT } from './donnees/village';
+import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, FOIS_BIJOU, JOURNAL, LAISSEE, OFFRIR, PREVENIR_LOYER, RECOLTES, RENVOI, REMISE_COMMUN, TOIT } from './donnees/village';
 import { valeur as valeurMeuble } from './mobilier';
 import { estimeDesHabits } from './habits';
-import { TAPISSERIE_DITE, aOffrir, estimeDesMeubles, estimeDesVitres } from './roles';
+import { TAPISSERIE_DITE, aOffrir, estimeDeLaMaison, estimeDesVitres } from './roles';
 import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
 import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
@@ -106,7 +108,7 @@ function finDuJour(m: Monde): void {
   const poids = avant.reduce((s, x) => s + x.a.poids, 0) / avant.length;
   const servis = la.filter((x) => avant.some(({ f }) => communsPres([x], f).length));
   const pannes = servis.filter((x) => enPanne(x.etat)).length;
-  const estime = avancerEstime(v.estime, { poids, pannes, gratuits: prixDuCommun(rangDe(m), tauxVoulus(m.sim.familles)) === 0 ? servis.length - pannes : 0, meubles: estimeDesMeubles(m) + estimeDesHabits(m), vitres: estimeDesVitres(m) }, 1);
+  const estime = avancerEstime(v.estime, { poids, pannes, gratuits: prixDuCommun(rangDe(m), tauxVoulus(m.sim.familles)) === 0 ? servis.length - pannes : 0, meubles: estimeDeLaMaison(m) + estimeDesHabits(m), vitres: estimeDesVitres(m) }, 1);
   const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
   const reputation = avancerReputation(v.reputation, bonsTraitements({ estime, poids, dons }), 1);
   ecrireVillage(m, { estime, reputation, ...(reputation >= 50 && v.parties > 0 && { parties: 0 }) });
@@ -261,38 +263,52 @@ export const donnerVivres = (recu: EtatJeu, id: string): ResultatTache =>
     remercier(m, f, 'don');
     const c = f.compte;
     const part = c.part && c.part.cause === 'faim' ? undefined : c.part;
-    const { part: _part, demande: _demande, aime: _aime, ...reste } = c;
+    const { part: _part, demande: _demande, aime: _aime, fois: _fois, ...reste } = c;
     changer(m, { ...f, compte: { ...reste, ...(part && { part }), grenier: c.grenier + recus, faim: 0, triste: 0, cadeau: m.sim.pas, demande: { pas: m.sim.pas, ouverte: false }, bonheur: Math.min(100, c.bonheur + BONHEUR.cadeau), an: { ...c.an, recu: c.an.recu + recus } } });
     inscrire(m, { recu: recus });
     const jours = Math.floor(recus / nourritureDe(f, m.sim.pas) + 1e-6);
     return { avis: `Tu donnes aux ${f.nom} ${l.map((x) => enClair(x.r, x.q)).join(', ')} : ${jours} jour${jours > 1 ? 's' : ''} de vivres.` };
   });
 /** « Offrir » ce qu'ils aiment : un cadeau à leur goût compte double, dans leur cœur et au village. */
-export const offrirCadeau = (recu: EtatJeu, id: string): ResultatTache =>
+export const offrirCadeau = (recu: EtatJeu, id: string, bijou?: IdBijou): ResultatTache =>
   commander(recu, (m) => {
     const f = chezLui(m, id);
     if (!f) return { raison: PARTIS };
-    const raison = refusCadeau(m, f);
+    const raison = (cadeauFrais(m, f) ? CADEAU_FRAIS : null) ?? (bijou === undefined ? refusCadeau(m, f) : !estBijou(bijou) || bijouxLibres(m, bijou) < 1 ? aucunBijou(estBijou(bijou) ? bijou : 'bijoux') : null);
     if (raison) return { raison };
-    const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
-    const meuble = enAvons(m, r) < q - 1e-6 ? aOffrir(m) : undefined;
+    const d = bijou === undefined ? cadeauDe(m, f) : { r: bijou, q: 1, dit: unBijou(bijou) };
+    const { meuble, r, q } = { meuble: undefined, ...d };
+    const fois = bijou === undefined ? DOUBLE : FOIS_BIJOU[bijou];
     const vaut = meuble ? valeurMeuble(meuble) : coutRessource(r) * q;
     if (meuble) m.sim.ranges = m.sim.ranges!.filter((x) => x !== meuble);
     else sortir(m, r, q);
     const v = villageDe(m.sim.familles);
     const recent = f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
     let { estime } = v;
-    if (!recent) for (let i = 0; i < DOUBLE; i++) estime = marquerEstime(estime, 'don');
+    if (!recent) for (let i = 0; i < fois; i++) estime = marquerEstime(estime, 'don');
     marquer(m, { quoi: 'offre', nom: f.nom, ...(estime !== v.estime && { estime: estime - v.estime }) }, { estime });
-    changer(m, { ...f, compte: { ...f.compte, triste: 0, cadeau: m.sim.pas, aime: true, bonheur: Math.min(100, f.compte.bonheur + BONHEUR.cadeau * DOUBLE), an: { ...f.compte.an, recu: f.compte.an.recu + vaut } } });
+    const { fois: _fois, ...compte } = f.compte;
+    changer(m, { ...f, compte: { ...compte, triste: 0, cadeau: m.sim.pas, aime: true, ...(fois !== DOUBLE && { fois }), bonheur: Math.min(100, f.compte.bonheur + BONHEUR.cadeau * fois), an: { ...f.compte.an, recu: f.compte.an.recu + vaut } } });
     // Ils s'en servent aussitôt : cela n'entre pas dans leur grenier.
     inscrire(m, { recu: vaut, besoins: vaut });
-    return { avis: `Tu offres aux ${f.nom} ${meuble ? TAPISSERIE_DITE : enClair(r, q)} : c’est tout à fait à leur goût.` };
+    return { avis: `Tu offres aux ${f.nom} ${d.dit} : ${bijou === undefined ? 'c’est tout à fait à leur goût' : 'ils n’ont jamais rien reçu d’aussi beau'}.` };
   });
 function refusCadeau(m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille }): string | null {
   const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
-  if (f.compte.aime && f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR) return 'Ils ont encore ton dernier cadeau en tête : attends quelques jours.';
-  return enAvons(m, r) < q - 1e-6 && !aOffrir(m) ? `Il te faut ${enClair(r, q)}.` : null;
+  if (cadeauFrais(m, f)) return CADEAU_FRAIS;
+  return cadeauDe(m, f).la ? null : `Il te faut ${enClair(r, q)}.`;
+}
+const CADEAU_FRAIS = 'Ils ont encore ton dernier cadeau en tête : attends quelques jours.';
+const cadeauFrais = (m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille }): boolean => !!f.compte.aime && f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR;
+/** Ce que l'on offrirait sans rien choisir : ce qu'ils aiment ; sinon une tapisserie ; sinon un bijou tout simple. Un bijou plus cher ne part que si l'on le demande. `la` : on l'a. */
+function cadeauDe(m: Pick<Monde, 'sim'>, f: Famille): { la: boolean; dit: string; r: IdRessource; q: number; meuble?: NonNullable<ReturnType<typeof aOffrir>> } {
+  const { ressource: r, quantite: q } = OFFRIR[f.gouts.aime];
+  const gout = { r, q, dit: enClair(r, q) };
+  if (enAvons(m, r) >= q - 1e-6) return { la: true, ...gout };
+  const meuble = aOffrir(m);
+  if (meuble) return { la: true, ...gout, dit: TAPISSERIE_DITE, meuble };
+  const b = bijouSimple(m, true);
+  return b ? { la: true, r: b, q: 1, dit: unBijou(b) } : { la: false, ...gout };
 }
 const enAvons = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** « Renvoyer » : ils ont douze jours pour partir. Le village n'aime pas cela, et on en parle au loin. On ne renvoie pas quelqu'un de sa propre terre. */
@@ -331,7 +347,7 @@ export const reparerLeurToit = (recu: EtatJeu, id: string): ResultatTache =>
     for (const [r, q] of l) sortir(m, r, q);
     remercier(m, f, 'toit');
     const c = f.compte;
-    const { part, aime: _aime, ...reste } = c;
+    const { part, aime: _aime, fois: _fois, ...reste } = c;
     changer(m, { ...f, compte: { ...reste, ...(part && part.cause !== 'toit' && { part }), toit: 0, triste: 0, cadeau: m.sim.pas, bonheur: Math.min(100, c.bonheur + BONHEUR.cadeau) } });
     // Employé aussitôt sur leur toit : reçu, puis dépensé.
     const vaut = l.reduce((s, [r, q]) => s + coutRessource(r) * q, 0);
@@ -407,7 +423,7 @@ export function essayerImpots(recu: EtatJeu, taux: Taux): EffetImpots {
   }
   const poids = familles.length ? somme / familles.length : leverImpots({ revenu: 100 }, tauxPour({}, taux, rangDe(m), 0, false)).poids;
   const pannes = communs.filter((x) => enPanne(x.etat)).length;
-  const estime = estimeParJour({ poids, pannes, gratuits: prixDuCommun(rangDe(m), taux) === 0 ? communs.length - pannes : 0, meubles: estimeDesMeubles(m) + estimeDesHabits(m), vitres: estimeDesVitres(m) });
+  const estime = estimeParJour({ poids, pannes, gratuits: prixDuCommun(rangDe(m), taux) === 0 ? communs.length - pannes : 0, meubles: estimeDeLaMaison(m) + estimeDesHabits(m), vitres: estimeDesVitres(m) });
   const [n, t] = [familles.length, Math.round(poids)];
   const alerte = !partiraient ? (poids > 25 ? `À ${t} %, l’impôt est ${jugementDe(poids)} : ${n > 1 ? 'elles tiennent' : 'elle tient'}, mais ne met${n > 1 ? 'tent' : ''} plus rien de côté. À la première disette, ${n > 1 ? 'elles auront' : 'elle aura'} faim.` : undefined)
     : `À ${t} %, l’impôt ruine tes gens. ${n === 1 ? `La famille partirait dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais sa part.` : `${partiraient === n ? `Les ${n} familles partiraient` : `${partiraient} famille${partiraient > 1 ? 's' : ''} sur ${n} partirai${partiraient > 1 ? 'en' : ''}t`}, la première dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais leur part.`}`;
@@ -614,14 +630,14 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   const triees = [...causes].sort((x, y) => x.points - y.points);
   const dit = c.bonheur >= BONHEUR.content ? triees.at(-1) : triees[0] && triees[0].points < 0 ? triees[0] : { quoi: 'Ils se remettent peu à peu' };
   const p = f.compte.part;
-  const [aime, refus] = [OFFRIR[f.gouts.aime], refusCadeau(m, f)];
+  const refus = refusCadeau(m, f);
   const l = puiserVivres(m, nourritureDe(f, m.sim.pas) * AIDE.jours);
   const jours = Math.floor(vautEnTout(l) / nourritureDe(f, m.sim.pas) + 1e-6);
   const reste = p ? Math.max(1, Math.ceil((p.pas - m.sim.pas) / MINUTES_JOUR)) : 0;
   return {
     bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
     ...(c.dernier && { dernier: direDernier(c.dernier) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
-    argent: lireArgent(m, f), cadeau: { quoi: enAvons(m, aime.ressource) < aime.quantite - 1e-6 && aOffrir(m) ? TAPISSERIE_DITE : enClair(aime.ressource, aime.quantite), ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
+    argent: lireArgent(m, f), cadeau: { quoi: cadeauDe(m, f).dit, ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
     ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
   };
 }

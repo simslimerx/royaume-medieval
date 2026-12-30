@@ -1,5 +1,6 @@
 import { de } from '../economie/elision';
 import type { IdMetier } from '../donnees/metiers';
+import { BIJOUX, type IdBijou, estBijou } from '../donnees/recettes';
 import type { EtatJeu } from '../jeu/contrat';
 import { graineTexte, hacher } from '../rendu/alea';
 import { graineRessemblante } from '../rendu/personnages/apparence';
@@ -9,14 +10,15 @@ import { estCouverte } from './bati';
 import type { Personne } from './contrat';
 import { reserver } from './designation';
 import { ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
-import { AGES_VIE, FIN, METIERS_ENFANT, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
+import { AGES_VIE, DOT_BIJOU, FIN, METIERS_ENFANT, PRENOMS_VIE, SAVOIR, SUCCESSION } from './donnees/lignee';
 import { fonderUneFamille, renoncer } from './familles';
 import { resteDeLaLecon } from './lecons';
 import type { Sexe } from './familles-etat';
 import { batiDe } from './grille';
 import { ecrireLignee, entrer, inscrireAuLivre, ligneeDe, maMaison, oublierDeLaLignee, prenomAuHasard } from './lignee';
 import type { Ancien } from './lignee-etat';
-import { type Monde, entrees, nouvelId, remplacer, retirer, mettre } from './monde';
+import { aucunBijou, bijouxLibres, direDot, prendreUnBijou } from './bijoux';
+import { type Monde, noter, entrees, nouvelId, remplacer, retirer, mettre } from './monde';
 import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -239,12 +241,13 @@ export function compterDot(m: Monde, n: number): void {
   const v = m.sim.familles?.village;
   if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, livre: { ...v.livre, piecesParties: v.livre.piecesParties + n } } };
 }
-/** Partir se marier, avec une dot. */
-export const doter = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot): ResultatTache =>
+/** Partir se marier, avec une dot : des pièces, un bijou, ou les deux (`dot` à 0 : le bijou seul). */
+export const doter = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot, bijou?: IdBijou): ResultatTache =>
   commander(recu, (m) => {
     const p = grandEnfant(m, id);
     if ('raison' in p) return p;
     if (!Number.isFinite(dot) || dot < 0) return { raison: 'Propose une dot en pièces.' };
+    if (bijou !== undefined && (!estBijou(bijou) || bijouxLibres(m, bijou) < 1)) return { raison: aucunBijou(estBijou(bijou) ? bijou : 'bijoux') };
     // Il attendait une terre : il y renonce, et l'aide donnée pour elle revient d'abord.
     const attend = m.sim.familles?.familles.find((f) => f.fondateur === id);
     if (attend) renoncer(m, attend);
@@ -252,11 +255,16 @@ export const doter = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot): 
     if (n > m.sim.pieces) return { raison: `Il te manque ${Math.ceil(n - m.sim.pieces)} pièces pour cette dot.` };
     m.sim.pieces -= n;
     compterDot(m, n);
+    if (bijou !== undefined && prendreUnBijou(m, bijou)) {
+      noter(m, 'utilise', bijou, 1);
+      const [v, dit] = [m.sim.familles?.village, DOT_BIJOU[BIJOUX[bijou].forme] ?? 0];
+      if (v && dit) m.sim.familles = { ...m.sim.familles!, village: { ...v, reputation: Math.min(100, v.reputation + dit) } };
+    }
     const q = libererDeTout(m, p);
     for (const [r, x] of entrees(q.porte)) poserASol(m, r, x, q.x, q.y, q.etage);
     quitterLaMaison(m, q, 'parti');
-    inscrireAuLivre(m, { quoi: 'dot', qui: [id], nom: p.nom, n });
-    return { avis: `${p.nom} part se marier dans un autre pays, avec ${n} pièces.` };
+    inscrireAuLivre(m, { quoi: 'dot', qui: [id], nom: p.nom, n, ...(bijou !== undefined && { bijou }) });
+    return { avis: `${p.nom} part se marier dans un autre pays, ${direDot(n, bijou)}.` };
   });
 /** Recevoir une terre : il fonde sa famille chez toi. On trace ensuite sa terre, comme pour toute famille. */
 export const donnerUneTerre = (recu: EtatJeu, id: string, dot: number = SUCCESSION.dot): ResultatTache =>

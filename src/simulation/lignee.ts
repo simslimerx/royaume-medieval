@@ -1,6 +1,7 @@
 import { de } from '../economie/elision';
 import { MEUBLES } from '../donnees/meubles';
 import { type IdMetier, METIERS } from '../donnees/metiers';
+import { type IdBijou, estBijou } from '../donnees/recettes';
 import type { EtatJeu } from '../jeu/contrat';
 import { contoursMonde } from '../modele';
 import { centreDeGravite } from '../modele/geometrie';
@@ -10,6 +11,7 @@ import type { Vec } from '../rendu/contrat';
 import { graineRessemblante } from '../rendu/personnages/apparence';
 import { PAS_PAR_AN, ageDePersonne, annees, bouchesDesPetits, naissance, selonLAge, sexeDe } from './ages';
 import { estCouverte, estFait } from './bati';
+import { aucunBijou, bijouSimple, bijouxLibres, unBijou } from './bijoux';
 import type { Activite, Ordre, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { GOUTS, type Gout, NOMS_FAMILLES } from './donnees/familles';
@@ -186,24 +188,29 @@ export function finirLaPromenade(m: Monde): void {
   if (c && !c.personne) ecrireLignee(m, { rentre: { avec: c.id, pas: p.fin, de: fin } });
   if (c && moi && Math.hypot(moi.x - fin.x, moi.y - fin.y) < 14) plaire(m, c, COUR.promenade, { promene: m.sim.pas });
 }
-export type Cadeau = { r: 'panier'; q: number } | { r: 'tapisserie'; q: number } | { r: (typeof OFFRIR)[Gout]['ressource']; q: number };
+export type Cadeau = { r: 'panier'; q: number } | { r: 'tapisserie'; q: number } | { r: IdBijou; q: number } | { r: (typeof OFFRIR)[Gout]['ressource']; q: number };
 /** Ce que l'on offrirait maintenant : ce qu'il ou elle aime si on l'a, sinon un panier de vivres ; ou ce qui manque. */
-export function cadeauPour(m: Monde, c: Promis): { cadeau: Cadeau; aSonGout: boolean; dit: string } | { raison: string } {
+export function cadeauPour(m: Monde, c: Promis, bijou?: IdBijou): { cadeau: Cadeau; aSonGout: boolean; dit: string } | { raison: string } {
   const cour = m.sim.lignee?.cours?.[c.id];
   const reste = cour?.offert === undefined ? 0 : Math.ceil(COUR.entreCadeaux - (m.sim.pas - cour.offert) / JOUR);
   if (reste > 0) return { raison: `Ton dernier cadeau est tout frais : attends ${jours(reste)}.` };
+  if (bijou !== undefined) return !estBijou(bijou) || bijouxLibres(m, bijou) < 1 ? { raison: aucunBijou(estBijou(bijou) ? bijou : 'bijoux') } : { cadeau: { r: bijou, q: 1 }, aSonGout: true, dit: unBijou(bijou) };
   const { ressource, quantite: q } = OFFRIR[c.aime];
   const la = m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, ressource)), 0);
   if (la >= q - 1e-6) return { cadeau: { r: ressource, q }, aSonGout: true, dit: enClair(ressource, q) };
   if (aOffrir(m)) return { cadeau: { r: 'tapisserie', q: 1 }, aSonGout: true, dit: TAPISSERIE_DITE };
   if (rationsEnReserve(m, aDuFeu(m.etat)) >= PANIER + 1) return { cadeau: { r: 'panier', q: PANIER }, aSonGout: false, dit: 'un panier de vivres' };
+  // Le bijou en dernier : jamais d'office quand un cadeau moins cher est là.
+  const b = bijouSimple(m);
+  if (b) return { cadeau: { r: b, q: 1 }, aSonGout: true, dit: unBijou(b) };
   return { raison: `Il te faut ${enClair(ressource, q)}, ou de quoi remplir un panier.` };
 }
-export const offrirA = (recu: EtatJeu, id: string): ResultatTache =>
+/** `bijou` : celui que l'on choisit d'offrir. Absent : ce que dit `cadeauPour`. */
+export const offrirA = (recu: EtatJeu, id: string, bijou?: IdBijou): ResultatTache =>
   commander(recu, (m) => {
     const c = promis(m, id);
     if (!c) return { raison: PLUS_LA };
-    const k = cadeauPour(m, c);
+    const k = cadeauPour(m, c, bijou);
     if ('raison' in k) return k;
     if (k.cadeau.r === 'panier') servir(m, k.cadeau.q, aDuFeu(m.etat));
     else if (k.cadeau.r === 'tapisserie') { const t = aOffrir(m); m.sim.ranges = m.sim.ranges!.filter((x) => x !== t); }
@@ -213,7 +220,7 @@ export const offrirA = (recu: EtatJeu, id: string): ResultatTache =>
       noter(m, 'utilise', r, reste);
       for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) { const n = Math.min(reste, quantite(s.contenu, r)); if (n > 0) prendre(m, m.sim.stocks.find((x) => x.id === s.id)!, r, n); reste -= n; }
     }
-    plaire(m, c, k.aSonGout ? COUR.aSonGout : COUR.offrir, { offert: m.sim.pas });
+    plaire(m, c, estBijou(k.cadeau.r) ? COUR.bijoux[k.cadeau.r] : k.aSonGout ? COUR.aSonGout : COUR.offrir, { offert: m.sim.pas });
     return { avis: k.aSonGout ? `Tu offres à ${c.nom} ${k.dit} : c’est tout à fait à son goût.` : `Tu offres à ${c.nom} ${k.dit}. ${Il(c.sexe)} te remercie.` };
   });
 
