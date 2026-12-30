@@ -44,7 +44,7 @@ import { type DemandeChasse, ordreDeChasse } from './chasse';
 import { refusArroser } from './eau';
 import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
-import { suivreNumeros } from './noms-lieux';
+import { suivreLieux } from './noms-lieux';
 import { SCIAGE } from './donnees/chantiers';
 import { rangerLeTrace } from './lots';
 import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
@@ -124,7 +124,7 @@ export function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone
     const connus = new Set(etat.simulation.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.map((o) => o.id));
     if (moi.ordres.some((o) => !connus.has(o.id))) remplacer(m.sim.personnes, lacherVoyage(etat, m, moi));
   }
-  return { ok: true, etat: suivreNumeros(etat, fermer(m)), ...r };
+  return { ok: true, etat: suivreLieux(etat, fermer(m), true), ...r };
 }
 
 /** Marque une chose à faire. Refusé, avec la phrase à montrer, si elle ne peut pas l'être. */

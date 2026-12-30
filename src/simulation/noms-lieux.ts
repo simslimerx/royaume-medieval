@@ -376,27 +376,42 @@ const avecLiens = (etat: EtatJeu, liens: Readonly<Record<string, LienPancarte>>)
 export function oublierNoms(avant: EtatJeu, apres: EtatJeu): EtatJeu {
   const liens = apres.simulation?.lieux?.pancartes;
   if (!liens || avant === apres) return apres;
-  const nus = new Set(nomsPerdus(avant, apres).map((p) => pancarteDuLieu(avant, p.cle)));
-  const partis = [...liensDe(avant).par].filter(([cle, id]) => liens[id]?.nom !== undefined && !lieuDe(apres, lieuDuLien(apres, { ...liens[id]!, lieu: cle }))).map(([, id]) => id);
-  const oublies = new Set([...nus, ...partis]);
-  const reste = Object.entries(liens).filter(([id]) => !oublies.has(id));
-  if (reste.length === Object.keys(liens).length) return apres;
-  const net = avecLiens(apres, Object.fromEntries(reste));
+  const nus = new Set(nomsPerdus(avant, apres).flatMap((p) => { const id = pancarteDuLieu(avant, p.cle); return id !== undefined && liens[id]?.nom !== undefined && pancarteDuLieu(apres, p.cle) !== id ? [id] : []; }));
+  if (!nus.size) return oublierDisparus(apres);
+  const net = avecLiens(apres, Object.fromEntries(Object.entries(liens).filter(([id]) => !nus.has(id))));
   const ote = (e: Pancarte): boolean => nus.has(e.id) && e.texte !== undefined && e.texte === liens[e.id]?.nom;
-  return net.exterieurs.some(ote) ? { ...net, exterieurs: net.exterieurs.map((e) => { if (!ote(e)) return e; const { texte: _texte, ...nue } = e; return nue; }) } : net;
+  return oublierDisparus(net.exterieurs.some(ote) ? { ...net, exterieurs: net.exterieurs.map((e) => { if (!ote(e)) return e; const { texte: _texte, ...nue } = e; return nue; }) } : net);
 }
+const mortsDe = memoire<readonly string[]>();
+/** Le lieu a disparu, ou la pancarte : ce que l'on savait d'elle s'oublie aussitôt. Rend `etat` lui-même s'il n'y a rien à oublier. */
+function oublierDisparus(etat: EtatJeu): EtatJeu {
+  const liens = etat.simulation?.lieux?.pancartes;
+  if (!liens) return etat;
+  const [lieux, eux] = [lieuxDe(etat), occupants(etat)];
+  const morts = mortsDe([liens, lieux, etat.exterieurs, eux], () => {
+    const debout = new Set([...etat.exterieurs, ...eux.flatMap((f) => f.exterieurs ?? [])].map((e) => e.id));
+    return Object.entries(liens).flatMap(([id, x]) => (debout.has(id) && lieux.has(lieuDuLien(etat, x)) ? [] : [id]));
+  });
+  return morts.length ? avecLiens(etat, Object.fromEntries(Object.entries(liens).filter(([id]) => !morts.includes(id)))) : etat;
+}
+/**
+ * Après une commande (`geste`), et quand le temps passe : les numéros des autres ne changent pas, et un lieu disparu emporte son nom pour de bon. Le temps seul n'éloigne aucune
+ * pancarte : une clôture couchée par une tempête se relève, et le nom est encore là.
+ */
+export const suivreLieux = (avant: EtatJeu, apres: EtatJeu, geste = false): EtatJeu => { const e = suivreNumeros(avant, apres); return geste ? oublierNoms(avant, e) : oublierDisparus(e); };
+
 /** « Annuler » et « Refaire » : une pancarte revenue à son lieu reprend le nom qu'elle avait dans cet état-là, `cible`, pris dans l'historique ; il n'est pas dans la partie. */
 export function rendreNoms(avant: EtatJeu, apres: EtatJeu, cible: EtatJeu): EtatJeu {
   let etat = oublierNoms(avant, apres);
   for (const [id, x] of Object.entries(cible.simulation?.lieux?.pancartes ?? {})) {
-    if (x.nom === undefined || etat.simulation?.lieux?.pancartes?.[id]?.nom !== undefined) continue;
+    if (etat.simulation?.lieux?.pancartes?.[id]) continue;
     const cle = lieuDuLien(cible, x);
     // Elle n'en est pas partie : s'il n'a plus de nom, c'est le joueur qui l'a voulu.
     if (pancarteDuLieu(cible, cle) !== id || pancarteDuLieu(avant, cle) === id) continue;
     const rendu = avecLiens(etat, { ...etat.simulation?.lieux?.pancartes, [id]: x });
     if (pancarteDuLieu(rendu, cle) !== id) continue;
     // Entre-temps, un autre a pu prendre ce nom.
-    const { nom, pris } = essayerNom(etat, cle, x.nom);
+    const { nom, pris } = x.nom === undefined ? { nom: '', pris: undefined } : essayerNom(etat, cle, x.nom);
     etat = pris === undefined ? rendu : avecLiens(etat, { ...etat.simulation?.lieux?.pancartes, [id]: { ...x, nom } });
   }
   return etat;

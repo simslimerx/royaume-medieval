@@ -244,6 +244,26 @@ describe('effacer (décisions 9 et 17)', () => {
     r.annuler();
     expect([nom(r.etat, L.halle2), nom(r.etat, L.halle1)]).toEqual(['La Grande Halle', 'La Grande Halle 2']);
   });
+  it('une zone ou un champ enlevés, puis refaits au même endroit, même après un rechargement : sans nom', () => {
+    const place = (e0: EtatJeu) => e0.simulation!.familles!.village!.zones![0]!;
+    const { x, y, l, h } = place(L.e);
+    let z = nommer(L.e, 'zone', 'La Place du Puits');
+    z = relu(ok(S.retirerZoneCommune(z, place(z).id)).etat);
+    expect(JSON.stringify(z.simulation!.lieux ?? {})).not.toContain('La Place du Puits');
+    z = ok(S.creerZoneCommune(z, { x, y, l, h })).etat;
+    expect(S.nomDonne(z, `zone/${place(z).id}`)).toBeUndefined();
+    let c = nommer(L.e, 'champ', 'Le Grand Potager');
+    c = relu(ok(S.supprimerChamp(c, id(L.champ))).etat);
+    expect(JSON.stringify(c.simulation!.lieux ?? {})).not.toContain('Le Grand Potager');
+    const r = ok(S.creerChamp(c, carre(p(4, 18), 8, 6), 'ble'));
+    expect(S.nomDonne(r.etat, `champ/${r.parcelleId}`)).toBeUndefined();
+  });
+  it('une clôture ouverte puis relevée garde le nom de l’enclos ; l’enclos défait le perd', () => {
+    const c = nommer(L.e, 'enclos', 'Le Clos du Bas');
+    const ouvert = { ...c, traces: c.traces.map((t) => ({ ...t, ferme: false, trace: t.trace.slice(0, 3), portails: undefined })) } as unknown as EtatJeu;
+    expect(nom({ ...S.avancer(ouvert, 1), traces: c.traces }, L.enclos)).toBe('Le Clos du Bas');
+    expect(JSON.stringify(ok(S.retirerEnclos(c, id(L.enclos))).etat.simulation!.lieux ?? {})).not.toContain('Le Clos du Bas');
+  });
   it('sans nom, rien à demander', () => {
     const r = planter(L.e, 9, 11.7);
     expect(perdus(r.e, ok(M.supprimerExterieur(r.e, r.id)).etat)).toEqual([]);
