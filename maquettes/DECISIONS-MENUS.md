@@ -479,7 +479,8 @@ Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus court
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Les petits menus de la carte** : trois présentations dans la maquette, « Deux lignes », « Bulle » et « Cases ».
+- **Le haut de l'écran** : trois présentations, « Deux rangées », « Carte d'abord » et « Une seule carte ».
 
 ## Réponses à la session principale
 

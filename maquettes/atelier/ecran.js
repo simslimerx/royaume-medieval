@@ -65,7 +65,7 @@ function montrer(k, dit) {
   const fond = document.createElement('div');
   fond.className = 'fond-m' + (N.loin ? ' loin' : '');
   fond.innerHTML = `<img class="large-m" alt="" src="${D.fonds[N.grille ? 'grille' : 'large']}">${N.fond ? `<img class="propre-m" alt="" src="${D.fonds[N.fond]}">` : ''}`;
-  jeu.innerHTML = deplier(N.html);
+  jeu.innerHTML = deplier(N.html); delete jeu.dataset.haut;
   for (const i of $$('img[data-m]')) { const u = D.images[i.dataset.m]; if (u) i.src = u; }
   jeu.prepend(fond);
   ordre = $$('button,summary,input');
@@ -76,6 +76,8 @@ function montrer(k, dit) {
   if (v) v(jeu, outils);
   for (const n of ouverts) { const b = $(`[data-pli="${n}"]`); if (b) deplierPli(b, true); }
   if (v && choixVariantes[N.menu] && choixVariantes[N.menu] !== 'A') window.REPONDRE(jeu, N.menu, outils);
+  // Le haut choisi se voit partout où il y a la carte.
+  const HAUT = 'Haut de l’écran', vh = choixVariantes[HAUT]; if (N.menu !== HAUT && vh && vh !== 'A' && $('.haut')) window.VARIANTES[HAUT][vh](jeu, outils);
   window.HABILLER?.(jeu, outils, choixVariantes);
   window.RENOMMER(jeu);
   const b = $('.bulle');
@@ -91,9 +93,11 @@ let reglage = null, duo = false;
 /** Un repère sur chaque morceau d'« Aujourd'hui », le même dans toutes les versions : c'est ce qui les relie. */
 const NOMS = { Toi: 'toi', 'Ce qui manque': 'manque', 'Le temps': 'temps', 'À savoir': 'savoir', Lettres: 'lettres', 'Travaux en cours': 'travaux', Réserves: 'reserves', Habitants: 'habitants', Logements: 'logements', 'Plus tard': 'plus' };
 function reperer() {
+  if ($('.haut')) for (const [q, n] of [['.haut > .heure', 'heure'], ['.haut > .vitesse', 'pause'], ['.bande-res', 'res'], ['.vie', 'vie'], ['.annonce-visiteur', 'msg'], ['.autres-annonces', 'suivant']]) { const e = $(q); if (e) e.dataset.l = 'h-' + n; }
   const c = $('.contenu');
   if (D.ecrans[ici].menu === 'Menu · Atelier') { for (const b of $$('.grille-menu button')) b.dataset.l = 'm-' + b.getAttribute('aria-label').split(' ')[0]; for (const [q, n] of [['.apparence', 'apparence'], ['.temps label', 'heure'], ['[aria-label="Vitesse du temps"]', 'vitesse']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
   if (D.ecrans[ici].menu === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
+  if ($('.roulette')) { for (const b of $$('.roulette .cran')) b.dataset.l = 'cran-' + b.dataset.cran; return; }
   if ($('.fiche-ciel')) { $$('.jour-ciel').forEach((e, i) => { e.dataset.l = 'jour-' + i; }); $$('.plus-ciel').forEach((e, i) => { e.dataset.l = 'plus-' + i; }); return; }
   if ($('.entrepot-r')) { $$('.quantite-r').forEach((e, i) => { e.dataset.l = 'q-' + i; }); for (const [q, n] of [['.entrepot-r > .doux:not(.note-r)', 'place'], ['.entrepot-r > section', 'ajout'], ['.champ-r', 'prio'], ['.actions-r', 'tout'], ['.entrepot-r > .note-r', 'note'], ['.cases-r', 'cases']]) { const e = $(q); if (e) e.dataset.l = n; } return; }
   if (/^Aide/.test(D.ecrans[ici].menu)) return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
@@ -131,7 +135,7 @@ function deplierPli(b, oui) {
 /** Éclaire ces choses ; faux si cette version ne les montre nulle part. */
 function eclairer(ids) {
   for (const e of $$('.choisi-m')) e.classList.remove('choisi-m');
-  const tous = $$('.contenu [data-l], .menu [data-l], .bulle-menu [data-l], .fiche-ciel [data-l]').map((e) => [e, e.dataset.l.split(' ')]);
+  const tous = $$('.contenu [data-l], .menu [data-l], .bulle-menu [data-l], .fiche-ciel [data-l], .roulette [data-l], [data-l^="h-"]').map((e) => [e, e.dataset.l.split(' ')]);
   const chercher = (i) => { const l = tous.filter(([, x]) => x.includes(i)).map(([e]) => e); return l.length ? l : /-\d+$/.test(i) ? chercher(i.replace(/-\d+$/, '')) : []; };
   const vus = new Set();
   for (const i of ids) {
@@ -213,11 +217,11 @@ jeu.addEventListener('click', (ev) => {
   if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
   // Côte à côte : toucher un morceau, sans toucher son bouton, le montre dans l'autre version.
-  const morceau = duo && ev.target.closest('.contenu [data-l], .menu [data-l], .fiche-ciel [data-l]');
-  if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file') && !b.closest('.menu'))) return choisir(morceau);
+  const morceau = duo && ev.target.closest('.contenu [data-l], .menu [data-l], .fiche-ciel [data-l], .roulette [data-l]');
+  if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file') && !b.closest('.menu, .roulette'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
   // Dans le Menu, un bouton agit, et se montre aussi dans l'autre version.
-  const vu = duo && b.closest('.menu [data-l]')?.dataset.l; if (vu) setTimeout(() => { const e = /^Menu/.test(D.ecrans[ici].menu) && $(`.menu [data-l="${vu}"]`); if (e) choisir(e); }, 0);
+  const vu = duo && b.closest('.menu [data-l], .roulette [data-l], [data-l^="h-"]')?.dataset.l; if (vu) setTimeout(() => { const e = $(`.menu [data-l="${vu}"], .roulette [data-l="${vu}"], [data-l="${vu}"][data-l^="h-"]`); if (e) choisir(e); }, 0);
   if (b.dataset.commande === 'menu' && D.ecrans[ici].menu === 'Menu' && (choixVariantes.Menu || 'A') !== 'A') return aller(D.depart.agir);
   if (b.tagName === 'LABEL') return;
   if (b.dataset.rester) return dire(b.dataset.rester);

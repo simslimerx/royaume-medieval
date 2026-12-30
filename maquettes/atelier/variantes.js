@@ -1692,3 +1692,61 @@ window.REPONDRE = (jeu, menu, o) => {
   }
   if (/réputation$/.test(menu)) { const p = jeu.querySelector('.note-e .doux'); if (p) p.textContent = 'Ceux qui vivent chez toi : la barre jaune'; }
 };
+
+// ───── Les petits menus de la carte ─────
+/** « Donne 7 bûches · 12 h de travail » devient « 7 bûches, 12 h ». */
+const courtP = (t) => { let x = t.replace(/^Donne /, '').replace(/ · /g, ', ').replace(/ de travail/, '').replace(/\u00a0/g, ' ').trim(); const p = x.split(/(?<=\.) /); if (x.length > 46 && p.length > 1) x = p.at(-1).length < 40 && /\d/.test(p.at(-1)) ? p.at(-1) : p[0]; return majuscule(x.replace(/\.$/, '')); };
+/** Lit le petit menu : son titre, ses lignes, ses gestes simples ; chaque bouton garde son rang. */
+function lirePetitM(jeu, o) {
+  const r = jeu.querySelector('.roulette'); if (!r) return null; const tous = [...jeu.querySelectorAll('button,summary,input')];
+  const lire = (b) => { const v = b.getAttribute('aria-label') || '', i = v.indexOf(' : '), nom = i < 0 ? v : v.slice(0, i), s = b.querySelector('small'), note = propre(b.querySelector('.etat-cran')), j = b.querySelector('.jauge-recolte i'); return { id: b.dataset.cran, nom: nom || propre(b.querySelector('b')), bref: propre(b.querySelector('b')), detail: s ? propre(s) : i < 0 ? '' : v.slice(i + 3), note, sorte: b.dataset.sorte, manque: !!b.querySelector('.etat-cran.manque'), jauge: j ? parseFloat(j.style.width) : null, i: b.querySelector('img, svg, canvas'), suite: !!b.querySelector('.suite-cran'), section: b.classList.contains('section-cran'), renvoi: `${o.k}:${tous.indexOf(b)}` }; };
+  const t = r.querySelector('.tete-crans'), lignes = [...r.querySelectorAll('.crans > .cran')].map(lire), gestes = [...r.querySelectorAll('.actions-meuble .cran')].map(lire), haut = Object.fromEntries([...t.querySelectorAll('.titre-cran')].map(lire).map((x) => [x.id, x]));
+  const dit = propre(t.querySelector('p > span')).split(' · ').map((x) => x.replace(/\.$/, '')), age = dit.find((x) => /^\d+ ans$/.test(x)), [metier, fait] = (dit[0] || '').split('. ');
+  return { r, titre: propre(t.querySelector('b')), dit: age ? [`${metier}, ${age}`, fait].filter(Boolean) : dit.filter(Boolean), suite: propre(r.querySelector('.suite-tete p')), materiaux: r.querySelector('.materiaux-crans'), pause: propre(t.querySelector('.marque-crans')), lignes, gestes, haut };
+}
+const actP = (x, cl, html) => { const b = faire(`<button type="button" class="${cl}${x.sorte === 'refusee' ? ' non-p' : ''}">${html}</button>`); b.dataset.renvoi = x.renvoi; b.setAttribute('aria-label', x.detail ? `${x.nom} : ${x.detail}` : x.nom); if (x.i && b.querySelector('i.dessin-p')) b.querySelector('i.dessin-p').replaceWith(x.i.cloneNode(true)); lier(b, 'cran-' + x.id); return b; };
+const jaugeP = (x) => (x.jauge == null ? '' : `<span class="jauge-r${x.jauge < 25 ? ' mal' : x.jauge <= 45 ? ' gene' : ''}"><i style="width:${x.jauge}%"></i></span>`);
+const titreP = (A, sansCroix) => { const t = faire('<div class="tete-p"><p><b></b></p></div>'), p = t.firstChild; p.firstChild.textContent = A.titre; for (const d of [...A.dit, A.suite].filter(Boolean)) { const s = faire('<span></span>'); s.textContent = d; p.append(s); } if (A.pause) { const s = faire('<em></em>'); s.textContent = 'Le jeu est en pause'; p.append(s); } for (const id of ['+retour', '+details', ...(sansCroix ? [] : ['+annuler'])]) if (A.haut[id]) { const b = actP(A.haut[id], 'rond-p', '<i class="dessin-p"></i>'); id === '+retour' ? t.prepend(b) : t.append(b); } return t; };
+/** Quelques phrases du jeu, dites en une ligne. */
+const COURT_P = { quantites: 'Ce que tes gens regarnissent', montrer: 'Puis touche la chose', maison: 'Puis touche l’endroit', conduire: 'Puis touche l’endroit', lit: 'Pose-le où tu veux', changer: 'Ce qui poussera ici', travaux: 'Ses travaux habituels', soif: '', carriere: 'Sa spécialité', trousse: 'Ses outils', renvoyer: 'Il quitte ton service' };
+/** Ce que dit une ligne, en dessous de son nom. */
+const sousP = (x) => { if (COURT_P[x.id] && x.sorte !== 'refusee' && x.jauge == null) return COURT_P[x.id]; if (/étal/.test(x.detail)) return 'Son étal s’ouvrira'; if (x.sorte === 'refusee') return x.note || courtP(x.detail); if (x.jauge != null) return x.note || courtP(x.detail); const d = courtP(x.detail); return /\d/.test(x.note) && !/\d/.test(d) ? x.note.replace(' · ', ', ') : d; };
+const PREMIERS_P = ['montrer', 'travaux', 'salaire', 'soif'];
+/** Plus de cinq lignes : les quatre premières, puis « Le reste ». */
+const trierP = (l) => { if (l.length <= 5) return [l, []]; const a = l.filter((x) => PREMIERS_P.includes(x.id)), tete = a.length > 2 ? a : l.slice(0, 4); return [tete, l.filter((x) => !tete.includes(x))]; };
+const poserP = (A, largeur, cl, ...l) => { A.r.style.height = ''; A.r.style.width = largeur + 'px'; A.r.className = 'roulette petit-p ' + cl; A.r.replaceChildren(...l.filter(Boolean)); };
+const gestesP = (A) => { if (!A.gestes.length) return null; const g = faire('<div class="gestes-p"></div>'); g.append(...A.gestes.map((x) => { const b = actP(x, 'geste-p', '<i class="dessin-p"></i><span></span>'); b.lastChild.textContent = x.bref; return b; })); return g; };
+const listeP = (A, ligne) => { const [a, b] = trierP(A.lignes), l = faire('<div class="liste-p"></div>'); l.append(...a.map(ligne)); if (b.length) { const p = pli('petit-reste', 'Le reste', String(b.length), b.map(ligne), []); l.append(p); } return l; };
+window.VARIANTES['Petit menu d’une chose'] = {
+  /** Chaque action sur deux lignes : ce qu'on fait, puis ce que cela donne et combien de temps. */
+  B(jeu, o) { const A = lirePetitM(jeu, o); if (!A) return; poserP(A, 236, 'clair-p', titreP(A), listeP(A, (x) => { const b = actP(x, 'act-p', `<i class="dessin-p"></i><span><b></b><em></em>${jaugeP(x)}</span>${x.suite ? '<i class="va-p"></i>' : ''}`), d = sousP(x); b.querySelector('b').textContent = x.bref; if (d) b.querySelector('em').textContent = d; else b.querySelector('em').remove(); return b; }), gestesP(A)); },
+  /** La bulle de Royaume : une ligne par action, sans croix ; toucher la carte la ferme. */
+  C(jeu, o) { const A = lirePetitM(jeu, o); if (!A) return; poserP(A, 214, 'bulle-p', titreP(A, true), listeP(A, (x) => { const b = actP(x, 'act-p une-p', `<i class="dessin-p"></i><b></b><em></em>${x.suite ? '<i class="va-p"></i>' : ''}${jaugeP(x)}`), n = x.sorte === 'refusee' || x.jauge != null ? x.note : (/\d+ h\b/.exec(x.note) || [x.note])[0]; b.querySelector('b').textContent = x.bref; b.querySelector('em').textContent = n; return b; }), gestesP(A)); },
+  /** Des cases : tout se voit d'un coup, sans faire glisser. */
+  D(jeu, o) { const A = lirePetitM(jeu, o); if (!A) return; const g = faire('<div class="cases-p"></div>'), l = [...A.lignes, ...A.gestes]; g.append(...l.map((x) => { const b = actP(x, 'case-p', `<i class="dessin-p"></i><b></b><em></em>${jaugeP(x)}`); b.querySelector('b').textContent = x.bref; const n = A.gestes.includes(x) ? '' : x.note ? x.note.replace(' · ', ', ') : ''; if (n) b.querySelector('em').textContent = n; else b.querySelector('em').remove(); return b; })); if (l.length < 3) g.style.gridTemplateColumns = `repeat(${l.length}, 1fr)`; poserP(A, l.length < 3 ? 190 : 252, 'cases-m-p', titreP(A), g); },
+};
+
+// ───── Le haut de l'écran : l'heure, les réserves, les petites barres, les messages ─────
+const HAUT_M = 'Haut de l’écran', MOTS_VIE = ['Estime', 'Humeur', 'Faim', 'Soif', 'Fatigue', 'Froid', 'Santé'];
+/** Lit le haut ; tous les boutons du jeu restent les mêmes, on les range autrement. */
+function lireHautM(jeu, cl) {
+  const h = jeu.querySelector('.haut'), vie = jeu.querySelector('.vie'); if (!h || !vie) return null; jeu.dataset.haut = cl;
+  const date = h.querySelector('.date'), an = /année (\d+)/.exec(h.querySelector('.heure')?.getAttribute('aria-label') || '')?.[1] || 1; if (date) date.textContent = propre(date).replace(/, an \d+$/, '').replace(', jour ', ' ') + `, an ${an}`;
+  const m = jeu.querySelector('.messages-vie'), a = m?.querySelector('.annonce-visiteur'), s = m?.querySelector('.autres-annonces'), n = /(\d+) sur (\d+)/.exec(propre(s)); if (s && n) { s.textContent = `${n[1]}/${n[2]}`; s.setAttribute('aria-label', `Message suivant, ${n[0]}`); }
+  return { h, vie, barres: [...vie.querySelectorAll('.barres-vie > span')], m, a, s, n };
+}
+const messageM = (A) => { if (!A.m || !A.a) return; A.a.classList.add('un-h'); A.m.classList.add('ligne-h'); if (A.s) A.m.append(A.s); };
+window.VARIANTES[HAUT_M] = {
+  /** Deux rangées : le message prend la place libre à droite des petites barres. */
+  B(jeu) { const A = lireHautM(jeu, 'B'); if (A) messageM(A); },
+  /** La carte d'abord : seulement ce qui baisse, et les messages derrière un bouton rond. */
+  C(jeu, o) {
+    const A = lireHautM(jeu, 'C'); if (!A) return;
+    A.barres.forEach((b, i) => { const v = parseFloat(b.querySelector('i').style.height); if (i && v >= 50) b.remove(); else if (i) { const t = faire('<b class="mot-h"></b>'); t.textContent = MOTS_VIE[i]; b.append(t); b.classList.add('dit-h'); } });
+    if (!A.a) return; const n = A.n ? +A.n[2] : 1, r = faire(`<button type="button" class="rond-h" data-l="h-msg h-suivant" data-pli="messages-h" aria-expanded="false" aria-label="${n} message${n > 1 ? 's' : ''}">${trace(TRACES.messages)}<i>${n}</i></button>`), z = faire('<div class="messages-h dedans-m cadre-r" id="pli-messages-h" hidden></div>');
+    const l = [[TRACES.gens, 'Les Noël voudraient un de tes ouvriers', '4 jours, pour 50 pièces', 'Répondre', o.D.depart.familles_variees], [TRACES.dormir, '3 ouvriers dorment dehors', 'Un lit ou une hutte avant 3 jours', 'Loger', o.D.depart.meubler], [TRACES.manger, 'L’hiver arrive dans 3 jours', 'Il manque 5 jours de nourriture', 'Ramasser', o.D.depart.agir]].slice(0, n);
+    z.append(...l.map(([i, t, d, b, va], k) => rangM(i, t, d, boutonM(b, { va }, !k), [], k > 0))); A.m.replaceChildren(r); jeu.append(z);
+  },
+  /** Une seule carte : les petites barres sous l'heure et les réserves, sur toute la largeur. */
+  D(jeu) { const A = lireHautM(jeu, 'D'); if (!A) return; messageM(A); for (const b of A.barres) { const i = b.querySelector('i'); i.style.setProperty('--v', i.style.height); } },
+};

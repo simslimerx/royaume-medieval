@@ -388,12 +388,24 @@
   "Aide · Dessins": {
    "A": "Avant",
    "D": "Choisi"
+  },
+  "Petit menu d’une chose": {
+   "A": "Avant",
+   "B": "Deux lignes",
+   "C": "Bulle",
+   "D": "Cases"
+  },
+  "Haut de l’écran": {
+   "A": "Avant",
+   "B": "Deux rangées",
+   "C": "Carte d’abord",
+   "D": "Une seule carte"
   }
  },
  "ouverture": {
-  "ou": "aide_dessins",
-  "menu": "Aide · Dessins",
-  "droite": "D"
+  "ou": "ouvrier",
+  "menu": "Petit menu d’une chose",
+  "droite": "B"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -424,6 +436,9 @@
   "Menu · Atelier": "B",
   "Aide · Dessins": "D"
  },
- "prefere": {},
+ "prefere": {
+  "Petit menu d’une chose": "B",
+  "Haut de l’écran": "B"
+ },
  "attente": []
 }

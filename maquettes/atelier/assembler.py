@@ -253,6 +253,8 @@ D['ecrans']['gens_ville'] = {**D['ecrans']['gens_varies'], 'nom': 'gens_ville'};
 # Menu : la fenêtre de sauvegarde a sa propre page à comparer
 for e in D['ecrans'].values():
     if 'aria-label="Copier ma partie"' in e['html'] and 'class="dialogue"' in e['html']: e['menu'] = 'Menu · Sauvegarder'
+# « Une famille » ouvrait par erreur le menu de l'herbe : c'est la carte de la famille
+cf = next(k for k, e in D['ecrans'].items() if e['menu'] == 'Carte d’une famille'); D['depart']['famille'] = cf; D['depart']['r_famille'] = D['depart'].get('r_famille', cf)
 D['depart']['aide_m'], D['depart']['copie_m'] = (D['ecrans'][D['depart']['menu']]['liens'][i] for i in ('15', '14'))
 # Le temps qu'il fait : le relevé tombe un jour de pluie simple. Un matin de printemps où il va geler, avec les phrases du jeu (`ciel.ts`).
 gel = D['ecrans'][D['depart']['heure']]; ic = re.findall(r'<div class="jour-ciel">(‹\d+›)', gel['html']); nuage, clair = ic[0], ic[1]
@@ -300,9 +302,11 @@ def dessins():
         i = h.index(f'<h2>{t}</h2>'); j = h.rindex('<div class="geste">', 0, i); g.append(re.sub(r'(<p>[^.]*\.).*?</p>', r'\1</p>', h[j:h.index('</p></div></div>', i) + 16], flags=re.S).replace('class="geste"', 'class="geste geste-m"'))
     i = h.index('<div class="si-doigt gestes">'); D['ecrans']['aide_dessins'] = {**e, 'nom': 'aide_dessins', 'menu': 'Aide · Dessins', 'html': (h[:i] + '<div class="essentiel-m aide-m dessins-m"><div class="cadre-r">' + ''.join(g) + '</div></div></div></div></div>').replace('Les gestes</h1>', 'Aide</h1>')}; D['depart']['aide_dessins'] = 'aide_dessins'
 dessins()
+# Le haut de l'écran : l'accueil, avec un message, sur une page à comparer
+D['ecrans']['haut'] = {**D['ecrans'][D['depart']['accueil']], 'nom': 'haut', 'menu': 'Haut de l’écran'}; D['depart']['haut'] = 'haut'
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
-  ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
+  ['La carte', [['haut', 'Le haut de l’écran'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
