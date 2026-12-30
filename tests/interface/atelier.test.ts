@@ -1,0 +1,166 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import * as A from '../../src/jeu/interface/atelier';
+import { brancherCarte } from '../../src/modele';
+import * as S from '../../src/simulation';
+import type { Peintre } from '../../src/catalogue/peintre';
+import { FauxElement, faussePage } from './faux-dom';
+import { ok } from '../simulation/joueur';
+import { telephone } from './outils';
+
+/** La fenêtre d'un atelier, avec les réglages d'une vraie partie (`peupler`). */
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+let seul: PaysAteliers;
+let garni: PaysAteliers;
+beforeAll(() => {
+  brancherCarte(generateur, climatPour);
+  seul = paysDAteliers();
+  garni = paysDAteliers({ metiers: ['boulanger', 'tisserand', 'forgeron'] });
+});
+const id = (type: string): string => seul.ou[type]!.id;
+const lire = (e: EtatJeu, type: string): A.VueAtelier => A.lireAtelier(e, id(type))!;
+const chose = (v: A.VueAtelier, recette: string): A.ChoseVue => v.sections.flatMap((s) => s.choses).find((c) => c.recette === recette)!;
+
+describe('ce qu’elle dit', () => {
+  it('sans artisan : les matières, le temps, qui le fera, et ce qu’un homme du métier ferait de mieux', () => {
+    const v = lire(seul.e, 'four_banal');
+    expect(v).toMatchObject({ nom: 'Four du village', dit: 'Toi, à défaut d’un boulanger', probleme: null, ouvrage: null, seul: null, sans: { titre: 'Un boulanger ferait mieux', sous: '20 miches de pain au lieu de 16, et plus vite' } });
+    expect(chose(v, 'pain')).toMatchObject({ temps: expect.stringMatching(/^\d+ h, puis 8 h au four$/), matieres: [{ ressource: 'farine', faut: 2, a: 6 }, { ressource: 'bois', faut: 2 }], qui: { toi: true, sait: false } });
+    expect(chose(v, 'pain').empeche).toBeUndefined();
+  });
+  it('un métier obligatoire qui manque : les matières restent lisibles, et l’on ne peut pas commander', () => {
+    const v = lire(seul.e, 'four_fondeur');
+    expect(v).toMatchObject({ dit: 'Personne n’y travaille', qui: null, sans: { titre: 'Pas de fondeur chez toi' }, probleme: null });
+    expect(chose(v, 'fer')).toMatchObject({ empeche: 'Il faut un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
+    expect(v.sections.map((s) => s.titre)).toEqual(['À fondre', 'Alliages']);
+  });
+  it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
+    expect(lire(garni.e, 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand, travaille sans ordre', sans: null, seul: { nom: 'Aubin', actif: true } });
+    expect(lire(garni.e, 'enclume')).toMatchObject({ dit: 'Aubin, forgeron, attend tes ordres', seul: null });
+  });
+  it('les durées : en heures jusqu’à vingt, puis en jours de dix heures', () => {
+    expect([1.2, 7, 12.5, 19.4, 20, 25, 60].map(A.dureeTravail)).toEqual(['1 h', '7 h', '13 h', '20 h', '2 jours', '2 jours et demi', '6 jours']);
+    expect([8, 24, 48, 96].map(A.dureeAttente)).toEqual(['8 h', 'un jour', '2 jours', '4 jours']);
+  });
+  it('au-dessus du niveau, la ligne n’existe pas ; un ouvrage déjà lancé reste montré', () => {
+    const e = ok(S.lancerFournee(garni.e, { objetId: id('metier_tisser'), recette: 'tissu_laine' })).etat;
+    const haut = { ...S.RECETTES_FOUR.tissu_laine } as { ouvre?: string };
+    const table = S.RECETTES_FOUR as unknown as Record<string, unknown>;
+    const avant = table['tissu_laine'];
+    // Une recette fermée par son niveau, comme les bijoux.
+    table['tissu_laine'] = { ...haut, ouvre: S.ouvertesAuNiveau(25).find((x) => !x.conseil)!.id };
+    try {
+      const bas = { ...e, simulation: { ...e.simulation!, richesse: { ...e.simulation!.richesse!, niveau: 2 } } } as EtatJeu;
+      const v = A.lireAtelier(bas, id('metier_tisser'))!;
+      expect(v.sections.flatMap((s) => s.choses.map((c) => c.recette))).toEqual(['tissu_fil', 'tissu_lin']);
+      expect(v.ouvrage?.nom).toBe('Tissu de laine');
+    } finally { table['tissu_laine'] = avant; }
+  });
+});
+
+describe('commander', () => {
+  it('trois d’un coup, puis la même encore, neuf au plus ; autre chose attend la fin', () => {
+    const o = id('metier_tisser');
+    const e = ok(A.commander(garni.e, o, 'tissu_laine', 3)).etat;
+    const v = A.lireAtelier(e, o)!;
+    expect([v.ouvrage?.nom, v.suite[0]?.fois, A.encorePossible(v, 'tissu_laine')]).toEqual(['Tissu de laine', 2, 6]);
+    expect(chose(v, 'tissu_fil').empeche).toMatch(/Un ouvrage à la fois/);
+    const f = ok(A.commander(e, o, 'tissu_laine', 6)).etat;
+    expect(A.lireAtelier(f, o)!.suite[0]!.fois).toBe(8);
+    expect(A.commander(f, o, 'tissu_laine', 1)).toEqual({ ok: false, raison: 'Neuf de chaque, au plus.' });
+    const g = ok(A.oublierSuite(f, v.ouvrage!.id)).etat;
+    expect(A.lireAtelier(g, o)!.suite).toEqual([]);
+    expect(A.lireAtelier(ok(A.renoncer(g, v.ouvrage!.id)).etat, o)!.ouvrage).toBeNull();
+  });
+  it('la valeur des matières dit s’il faut demander « Oui »', () => {
+    expect(chose(lire(garni.e, 'metier_tisser'), 'tissu_laine').valeur).toBeGreaterThan(0);
+    expect(chose(lire(garni.e, 'four_fondeur'), 'bronze').valeur).toBeGreaterThanOrEqual(100);
+  });
+});
+
+describe('toujours en garder', () => {
+  const garde = (e: EtatJeu, type = 'metier_tisser', recette = 'tissu_laine'): A.VueGarde => { const v = lire(e, type); return A.lireGarde(e, v, chose(v, recette))!; };
+  it('règle le rangement le plus proche, le même réglage que Réserves', () => {
+    const g = garde(garni.e);
+    expect(g).toMatchObject({ garder: 0, lieux: 0, pas: 4 });
+    const e = ok(A.reglerGarde(garni.e, g, g.ici!.garder + g.pas)).etat;
+    expect(garde(e)).toMatchObject({ garder: 4, lieux: 1, ici: { cle: g.ici!.cle, garder: 4 } });
+    expect(S.lireEntrepot(e, g.ici!.cle)!.lignes).toEqual([expect.objectContaining({ ressource: 'tissu', garder: 4 })]);
+    expect(garde(ok(A.reglerGarde(e, garde(e), 0)).etat)).toMatchObject({ garder: 0, lieux: 0 });
+  });
+  it('réglé dans deux rangements : la somme se lit, le plus proche change', () => {
+    const lieux = S.lireEntrepots(garni.e).filter((l) => S.lireEntrepot(garni.e, l.cle)!.autres.some((x) => x.ressource === 'tissu'));
+    expect(lieux.length).toBeGreaterThanOrEqual(2);
+    const e = lieux.slice(0, 2).reduce((x, l) => ok(S.reglerEntrepot(x, l.cle, 'tissu', 10)).etat, garni.e);
+    const g = garde(e);
+    expect(g).toMatchObject({ garder: 20, lieux: 2, ici: { garder: 10 } });
+    const f = ok(A.reglerGarde(e, g, 15)).etat;
+    expect(garde(f).garder).toBe(25);
+  });
+  it('dit pourquoi rien ne se fera : l’atelier attend tes ordres, ou toi seul peux le faire', () => {
+    const e = ok(S.reglerAtelier(garni.e, id('metier_tisser'), false)).etat;
+    expect(garde(e).empeche).toMatch(/tant qu’Aubin attend tes ordres/);
+    expect(garde(seul.e).empeche).toMatch(/Fabriquer ce qui manque/);
+    expect(garde(garni.e).empeche).toBeUndefined();
+  });
+  it('n’est pas proposé pour une tapisserie', () => {
+    const v = lire(garni.e, 'metier_tapisserie');
+    expect(A.lireGarde(garni.e, v, chose(v, 'tapisserie'))).toBeNull();
+  });
+});
+
+describe('à l’écran', () => {
+  function devant(e: EtatJeu, type: string) {
+    const t = telephone(e);
+    t.s.changerOutil('agir');
+    t.s.toits.add(seul.maison);
+    const p = seul.ou[type]!;
+    t.s.camera.recadrer({ x0: p.x - 4, y0: p.y - 4, x1: p.x + 4, y1: p.y + 4 }, { anime: false });
+    t.s.partie.vivre({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => ({ ...q, x: p.x + 6, y: p.y + 7, chemin: [] })) } });
+    return { ...t, p };
+  }
+  it('toucher ou tenir le doigt ouvre la même fenêtre, sans petit menu ; le foyer garde le sien', () => {
+    for (const type of ['four_banal', 'enclume', 'metier_tisser']) {
+      const t = devant(seul.e, type);
+      t.toucher(t.p.x, t.p.y);
+      expect([type, t.s.tiroir, t.s.recolte.atelier]).toEqual([type, 'recolte', id(type)]);
+      const u = devant(seul.e, type);
+      expect(u.s.derouler(u.px(u.p.x, u.p.y))).toBe(true);
+      expect([type, u.s.tiroir, u.s.recolte.atelier, u.s.roulette.ouverte]).toEqual([type, 'recolte', id(type), false]);
+    }
+    const f = devant(seul.e, 'foyer');
+    f.s.derouler(f.px(f.p.x, f.p.y));
+    expect([f.s.tiroir, f.s.roulette.ouverte]).toEqual([null, true]);
+  });
+  it('se dessine, déplie une chose, compte, demande « Oui » dès cent pièces, et commande', async () => {
+    for (const [k, x] of Object.entries(faussePage())) vi.stubGlobal(k, x);
+    const { tiroirAtelier } = await import('../../src/jeu/interface/tiroirs/atelier');
+    const e = paysDAteliers({ metiers: ['fondeur', 'tisserand'] }).e;
+    const t = devant(e, 'four_fondeur');
+    t.s.recolte.ouvrir({ exterieurId: id('four_fondeur') }, t.p);
+    const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, () => {});
+    c.rafraichir();
+    const corps = c.corps as unknown as FauxElement;
+    const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;
+    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur, attend tes ordres.*À fondre.*Fer.*Alliages.*Bronze/s);
+    // Bronze : huit cuivres et deux étains valent plus de cent pièces.
+    bouton('commander/bronze').click();
+    expect(corps.textContent).toMatch(/Commander \?.*pièces de matières/s);
+    expect(S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.fournee).toBeUndefined();
+    bouton('oui/commander/bronze').click();
+    expect(S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.fournee?.recette).toBe('bronze');
+    expect(t.s.message?.texte).toBe('C’est noté : il attendra ce qui manque.');
+    // Y renoncer, puis deux barres de fer d'un coup.
+    bouton('ouvrage/cours').click();
+    bouton('cours/annuler').click();
+    bouton('chose/fer').click();
+    bouton('combien/+').click();
+    expect(corps.textContent).toMatch(/Commander 2/);
+    bouton('commander-n/fer').click();
+    const v = A.lireAtelier(t.s.partie.etat, id('four_fondeur'))!;
+    expect([v.ouvrage?.recette, v.suite[0]?.fois]).toEqual(['fer', 1]);
+    vi.unstubAllGlobals();
+  });
+});

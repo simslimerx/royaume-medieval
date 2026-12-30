@@ -1,0 +1,69 @@
+/* La fenêtre d'un atelier (`tiroirs/atelier.ts`) : elle tient dans le tiroir du bas, plus haute qu'une fiche ; à côté, en paysage. Les lignes et les petits boutons sont ceux du standard (`royaume/standard.css`). */
+#jeu[data-tiroir='atelier'] .tiroir > .tete { position: absolute; z-index: 3; inset: 0 0 auto; min-height: 0; height: 16px; padding: 0; pointer-events: none; }
+#jeu[data-tiroir='atelier'] .tiroir > .tete .prise { pointer-events: auto; }
+#jeu[data-tiroir='atelier'] .tiroir > .tete :is(h2, button) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#jeu[data-tiroir='atelier'] .tiroir { position: relative; }
+#jeu[data-tiroir='atelier'] .tiroir > .place { --fondu-avant: 0px; border-radius: inherit; }
+/* Le haut est tenu par l'en-tête : seul le bas s'efface. */
+#jeu[data-tiroir='atelier'] .tiroir > .place.suite-avant { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fondu-apres, 0px)), transparent); }
+#jeu .atelier { padding: 0 12px 10px; }
+.tete-atelier { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 9px; margin: 0 -12px; padding: 12px 12px 8px; border-bottom: 1px solid var(--trait); background: var(--fond); }
+.tete-atelier > :is(canvas, .nul-atelier) { flex: none; width: 34px; height: 34px; border-radius: 9px; }
+.tete-atelier > div { flex: 1; min-width: 0; }
+#jeu .tete-atelier h2 { margin: 0; font-size: 17px; line-height: 1.15; }
+.tete-atelier p { margin-top: 1px; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.nul-atelier { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px dashed var(--trait); border-radius: 7px; color: var(--encre-douce); }
+.nul-atelier > .icone { width: 20px; height: 20px; }
+.corps-atelier > .cadre-r { margin-top: 8px; }
+.atelier .ligne-r > p { flex: 1; min-width: 0; }
+.atelier .ligne-r > p > :is(b, span) { display: block; }
+.atelier .manque-r { color: var(--accent); }
+
+/* ── Une chose : son nom et ses matières ouvrent le détail ── */
+.nom-atelier { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 2px; padding: 3px 0; text-align: left; font-size: 14px; line-height: 1.2; }
+.nom-atelier[aria-expanded] > b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 3px 0 7px; border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+.nom-atelier[aria-expanded='true'] > b::after { transform: translateY(0) rotate(225deg); }
+.mats-atelier { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; font-size: 12.5px; line-height: 1.2; color: var(--encre-douce); }
+.mats-atelier > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.mats-atelier > span:last-child:not([role]) { white-space: normal; }
+.mats-atelier .image-res { width: 18px; height: 18px; }
+.mats-atelier .oui, .cases-atelier b { font-weight: 700; color: #3f6d2c; }
+:root[data-moment='nuit'] :is(.mats-atelier .oui, .cases-atelier b) { color: #a9c97e; }
+.mats-atelier .non small { font-size: inherit; font-weight: 700; color: var(--accent); }
+:is(.mats-atelier, .cases-atelier) .non .image-res, .pale-atelier > .image-res { opacity: 0.5; filter: grayscale(0.7); }
+.pale-atelier b { color: var(--encre-douce); }
+#jeu .atelier .ligne-r > .geste-r { width: 90px; }
+
+/* ── Dépliée ── */
+.detail-atelier { padding: 2px 0 8px; }
+.cases-atelier { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; margin: 4px 0; }
+.cases-atelier button { display: flex; align-items: center; gap: 5px; min-width: 0; min-height: 44px; padding: 2px 6px; border: 1px solid #6d8f3c; border-radius: 9px; background: color-mix(in srgb, #6d8f3c 14%, var(--carte)); font-size: 11.5px; line-height: 1.1; text-align: left; color: var(--encre-douce); }
+.cases-atelier button.non { border: 1px dashed var(--trait); background: none; }
+.cases-atelier .image-res { flex: none; width: 26px; height: 26px; }
+.cases-atelier button > span { min-width: 0; overflow-wrap: break-word; }
+.cases-atelier b { display: block; font-size: 14.5px; }
+#jeu .cases-atelier .non b { color: var(--encre-douce); }
+.cases-atelier .non small { font-size: 12.5px; color: var(--accent); }
+.sous-atelier { margin: 4px 0; font-size: 12.5px; line-height: 1.3; color: var(--encre-douce); }
+.sous-atelier .mats-atelier { display: inline-flex; vertical-align: middle; }
+.atelier .detail-atelier .ligne-r { min-height: 40px; }
+.atelier .detail-atelier .ligne-r + .acte-atelier { margin-top: 2px; }
+.qui-atelier > canvas { border-radius: 7px; }
+.acte-atelier { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+#jeu .acte-atelier > .compteur-std { margin-block: 0; }
+#jeu .acte-atelier > .geste-r { flex: 1; width: auto; margin-block: 0; font-size: 14px; }
+.petits-atelier { display: flex; gap: 6px; padding: 0 0 6px; }
+#jeu .petits-atelier > .geste-r { flex: 1; width: auto; margin-block: 0; }
+
+/* ── En bas ── */
+.seul-atelier { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; text-align: left; font-size: 14px; line-height: 1.25; }
+.seul-atelier > span { flex: 1; }
+.seul-atelier small { display: block; font-size: 12.5px; color: var(--encre-douce); }
+.seul-atelier > i { flex: none; position: relative; width: 42px; height: 24px; border-radius: 12px; background: var(--trait); }
+.seul-atelier > i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--carte); }
+.seul-atelier[aria-checked='true'] > i { background: #5f7f35; }
+.seul-atelier[aria-checked='true'] > i::after { left: 21px; }
+.pied-atelier { display: flex; gap: 8px; margin-top: 8px; }
+#jeu .pied-atelier > .geste-r { flex: 1; width: auto; margin: 0; }
+@media (max-width: 345px) { #jeu .atelier { padding-inline: 8px; } .tete-atelier { margin-inline: -8px; } #jeu .atelier .ligne-r > .geste-r { width: 82px; font-size: 12.5px; letter-spacing: -0.02em; } .mats-atelier { column-gap: 6px; } #jeu .petits-atelier > .geste-r { font-size: 12.5px; } }
+@media (orientation: landscape) { #jeu[data-tiroir='atelier'] .prise { display: none; } #jeu[data-tiroir='atelier'] .tiroir { width: calc(min(360px, 46vw) + env(safe-area-inset-right)); } #jeu[data-tiroir='atelier'] .tiroir > .place { display: block; overflow: hidden auto; } }

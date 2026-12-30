@@ -199,6 +199,10 @@ export class Recolte {
   get ouverte(): CibleAgir | null {
     return this.s.tiroir === 'recolte' || this.s.roulette.ouverte || this.vise > 0 ? this.cible : null;
   }
+  /** L'atelier dont la fenêtre est ouverte, ou le serait ; null : une autre chose. */
+  get atelier(): string | null {
+    return null;
+  }
   /** Temps qu'il reste à entourer la chose qu'on vient de toucher (s). */
   private vise = 0;
 

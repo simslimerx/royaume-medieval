@@ -60,6 +60,7 @@ import { brancherSouris } from './souris';
 import { type Contenu, enMain, tiroirMateriaux, tiroirModeles, tiroirBattants, tiroirOutilMur, tiroirOutilSol, tiroirOuvertures, tiroirPlus, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirPlans } from './tiroirs/plans';
+import { tiroirAtelier } from './tiroirs/atelier';
 import { tiroirRecolte } from './tiroirs/recolte';
 import { type Recherche, creerRecherche } from './tiroirs/recherche';
 import { creerTiroir } from './tiroirs/tiroir';
@@ -92,6 +93,8 @@ export interface Dehors {
 const PART_TIROIR = 0.395;
 /** Le menu, lui, se lit en entier : la carte n'a pas à rester visible derrière. */
 const PART_MENU = 0.66;
+/** La fenêtre d'un atelier (px) : sa hauteur debout, ce qu'elle laisse alors de la carte, sa largeur en paysage. */
+const ATELIER = { haut: 470, laisse: 150, large: 360 };
 const PLACE_TEXTES = 134;
 /** Avec le prix et « Possible » sous chaque nom. */
 const PLACE_PRIX = 178;
@@ -562,6 +565,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Tiroirs
   const contenus = new Map<NomTiroir, Contenu>();
+  /** La fenêtre d'un atelier tient la place d'une fiche ; créée au premier. */
+  let atelier: ReturnType<typeof tiroirAtelier> | null = null;
+  const ateliers = (): boolean => s.tiroir === 'recolte' && s.recolte.atelier !== null;
   const creerContenu = (nom: NomTiroir): Contenu => {
     switch (nom) {
       case 'meubles': return creerTiroirMeubler(peintre, sourceMeubler, menuMeubler, (x, ev, depart) => {
@@ -644,6 +650,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let placeBarre = 0;
   /** À l'ouverture d'un pays, on voit son personnage : ni hors de l'écran, ni derrière le panneau de départ. */
   let arrivee = true;
+  let hautAtelier = 0;
   const mesurer = (): void => {
     const [l, haut] = [racine.clientWidth, racine.clientHeight];
     const paysage = matchMedia(PAYSAGE).matches;
@@ -675,7 +682,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.style.setProperty('--sous-rangee', `${sous ? Math.ceil(sous) + 6 : 0}px`);
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
     const carte = paysage ? l : haut - m.haut - fixe;
-    racine.style.setProperty('--tiroir-max', `${Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
+    const fenetre = ateliers() ? (paysage ? ATELIER.large : Math.min(ATELIER.haut, Math.max(carte * PART_TIROIR, carte - ATELIER.laisse))) : 0;
+    racine.style.setProperty('--tiroir-max', `${Math.floor(fenetre || carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
     racine.style.setProperty('--vignette-cote', `${Math.max(40, Math.min(88, Math.floor(carte * PART_TIROIR) - (s.vit ? PLACE_PRIX : PLACE_TEXTES)))}px`);
     const variable = Math.max(0, place(tiroir.element) - (paysage ? fixe : 0));
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
@@ -690,6 +698,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       // La bulle du texte a besoin de place au-dessus de la pancarte.
       if (b) s.camera.approcher({ ...b, y0: b.y0 - 0.9 }, ECHELLE_LECTURE);
     }
+    // La fenêtre d'un atelier grandit quand on déplie une chose : il doit rester en vue.
+    if (ateliers() && !paysage && variable > hautAtelier + 1) montrerApres = true;
+    hautAtelier = ateliers() ? variable : 0;
     s.camera.recaler();
     // Pas avant que les barres soient remplies : leur place compte.
     if (arrivee && vue !== -1) {
@@ -709,7 +720,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     if (montrerApres) {
       montrerApres = false;
-      s.montrerSelection();
+      // Au téléphone, il reste peu de place au-dessus d'un atelier : pas sous la bulle qui vient de se dire.
+      s.montrerSelection(ateliers() && !paysage ? sous + 66 : 0);
     }
   };
 
@@ -772,8 +784,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'meuble' && c?.genre !== 'meuble' && c?.genre !== 'exterieur' && c?.genre !== 'trace') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && !contexte(s).actions.some((x) => x.second)) || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
-      contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
-      contenus.set(s.tiroir, contenu);
+      if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, () => {
+        s.changerOnglet('meubler');
+        rubriqueVoulue = 'ranger';
+        s.ouvrir('meubles');
+      });
+      else contenus.set(s.tiroir, (contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir)));
       if (rubriqueVoulue && 'ouvrirRubrique' in contenu) (contenu as TiroirMeubler).ouvrirRubrique(rubriqueVoulue);
       rubriqueVoulue = null;
       contenu.rafraichir();
@@ -784,7 +800,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     modeCherche = s.outil;
     if (s.cherche && recherche) contenu = recherche;
     racine.classList.toggle('cherche', s.cherche);
-    racine.dataset.tiroir = s.tiroir ?? '';
+    racine.dataset.tiroir = ateliers() ? 'atelier' : s.tiroir ?? '';
     tiroir.montrer(contenu, cherchable && !s.cherche);
     if (s.tiroir !== tiroirVu) {
       menuMeubler.fermer();
@@ -839,6 +855,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     menuMeubler.suivre(performance.now());
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
+    if (ateliers()) atelier?.suivre(performance.now());
     const nuit = nuitDe();
     const moment = momentAffiche();
     // Le choix du joueur passe avant l'heure ; entre les deux seuils, rien ne bouge.

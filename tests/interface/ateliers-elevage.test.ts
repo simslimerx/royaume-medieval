@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { CACHES } from '../../src/jeu/interface/ajouts';
 import { ficheDe } from '../../src/jeu/interface/fiches';
-import { ficheMinerale } from '../../src/jeu/interface/fours';
+import { commander, lireAtelier } from '../../src/jeu/interface/atelier';
 import { lireFile } from '../../src/jeu/interface/file';
 import { origineMinerale } from '../../src/jeu/interface/royaume/donnees';
 import { utiliteDe, utiliteDehors } from '../../src/jeu/interface/utilite';
@@ -33,24 +33,22 @@ describe('la fiche d’un atelier', () => {
   it('dit ce qu’il faut, ce qui en sort, et avec qui l’on en tirerait plus ; jamais un mot de feu ni de fournée', () => {
     const { e, c } = pays();
     const garni = donner(e, 'laine', 20, { x: c.x + 7, y: c.y + 3 });
-    const vide = ficheMinerale(e, id(e, 'rouet'))!;
-    expect(vide.lignes[0]!.detail).toMatch(/Il manque 8 toisons de laine/);
-    const f = ficheMinerale(garni, id(garni, 'rouet'))!;
-    expect(f.lignes.map((l) => l.id)).toEqual(['cuire-fil', 'seul', 'ici']);
-    expect(f.lignes[0]!.detail).toBe('8 toisons de laine : 8 pelotes de fil, en 9 h de travail. 10 avec une fileuse.');
-    expect(f.lignes[1]).toMatchObject({ sorte: 'etat', nom: 'Avec une fileuse', court: 'donne 10 pelotes de fil' });
-    const lance = ok(f.lignes[0]!.ordre!(garni) as { ok: true; etat: EtatJeu }).etat;
-    const g = ficheMinerale(lance, id(lance, 'rouet'))!;
-    expect(g.lignes.map((l) => l.id)).toEqual(['mener', 'priorite', 'encore', 'annuler', 'seul', 'ici']);
+    const fil = (x: EtatJeu) => { const v = lireAtelier(x, id(x, 'rouet'))!; return { v, c: v.sections[0]!.choses[0]! }; };
+    const vide = fil(e);
+    expect(vide.c.matieres).toEqual([{ ressource: 'laine', nom: 'Laine', faut: 8, a: 0 }]);
+    const f = fil(garni);
+    expect(f.v).toMatchObject({ seul: null, sans: { titre: 'Une fileuse ferait mieux', sous: '10 pelotes de fil au lieu de 8, et plus vite' } });
+    expect(f.c).toMatchObject({ temps: '9 h', sort: { quantite: 8 }, matieres: [{ a: 20 }] });
+    const g = fil(ok(commander(garni, f.v.objetId, 'fil', 1) as { ok: true; etat: EtatJeu }).etat);
+    expect(g.v.ouvrage).toMatchObject({ nom: 'Fil de laine', etat: 'On y porte ce qu’il faut', mener: true, presse: false, annulable: true });
     for (const x of [vide, f, g]) expect(JSON.stringify(x)).not.toMatch(/fournée|au feu|cuit\b|allum/i);
   });
   it('avec une fileuse à soi : elle s’y met seule, et l’on peut dire d’attendre', () => {
     const { e: e0, c } = pays();
     const e = engager(e0, 'fileuse', { x: c.x + 2.5, y: c.y + 7 });
-    const l = ficheMinerale(e, id(e, 'rouet'))!.lignes.find((x) => x.id === 'seul')!;
-    expect([l.nom, l.sorte]).toEqual(['Attendre mes ordres', 'proposee']);
-    const non = ok(l.ordre!(e) as { ok: true; etat: EtatJeu }).etat;
-    expect(ficheMinerale(non, id(e, 'rouet'))!.lignes.find((x) => x.id === 'seul')!.nom).toBe('Laisser faire sans ordre');
+    const seul = (x: EtatJeu) => lireAtelier(x, id(e, 'rouet'))!.seul;
+    expect(seul(e)).toEqual({ nom: 'Aubin', actif: true });
+    expect(seul(ok(S.reglerAtelier(e, id(e, 'rouet'), false)).etat)).toEqual({ nom: 'Aubin', actif: false });
   });
   it('l’égouttoir : on lit ce qu’il reste, et ce que l’on voit dedans suit', () => {
     const { e: e0, c } = pays();
@@ -59,9 +57,7 @@ describe('la fiche d’un atelier', () => {
     const v = (x: EtatJeu): S.VueFour => S.lireFours(x)!.fours.find((f) => f.type === 'egouttoir')!;
     for (let h = 0; h < 72 && v(e).etat !== 'cuire'; h++) e = S.avancer(e, 1);
     expect(ouvrageDe(v(e))).toMatchObject({ atelier: 'cuire', contenu: 'fromage' });
-    const f = ficheMinerale(e, id(e, 'egouttoir'))!;
-    expect(f.avance!.texte).toMatch(/^Fromage : il s’égoutte, encore/);
-    expect(f.lignes.find((l) => l.id === 'attente')).toMatchObject({ sorte: 'etat', nom: 'Il s’égoutte' });
+    expect(lireAtelier(e, id(e, 'egouttoir'))!.ouvrage).toMatchObject({ nom: 'Fromage', etat: expect.stringMatching(/^Encore .* d’attente/), annulable: false });
     expect(refus(S.annulerFournee(e, v(e).fournee!.id))).toBe('C’est commencé : il faut attendre la fin.');
   });
   it('enlevé pendant qu’on le garnit : ce qu’il contenait revient', () => {
@@ -122,14 +118,13 @@ describe('le temps annoncé est celui de qui ira', () => {
   it('le fil : ton personnage, puis une fileuse', () => {
     const { e, c } = pays();
     const garni = donner(e, 'laine', 20, { x: c.x + 7, y: c.y + 3 });
-    const l = ficheMinerale(garni, id(garni, 'rouet'))!.lignes[0]!;
-    const lance = ok(l.ordre!(garni) as { ok: true; etat: EtatJeu }).etat;
+    const temps = (x: EtatJeu): number => lues(lireAtelier(x, id(x, 'rouet'))!.sections[0]!.choses[0]!.temps);
+    const lance = ok(commander(garni, id(garni, 'rouet'), 'fil', 1) as { ok: true; etat: EtatJeu }).etat;
     const f = S.lireFours(lance)!.fours.find((x) => x.type === 'rouet')!.fournee!;
     const { heures } = mesurer(ok(S.menerFournee(lance, f.id)).etat, new RegExp(f.id));
-    const dit = lues(/en (\d+ h)/.exec(l.detail)![1]!);
-    expect(dit, `${l.detail} ; mesuré ${heures}`).toBeGreaterThan(7);
-    const avec = engager(garni, 'fileuse', { x: c.x + 2.5, y: c.y + 7 });
-    expect(lues(/en (\d+ h)/.exec(ficheMinerale(avec, id(avec, 'rouet'))!.lignes[0]!.detail)![1]!)).toBeLessThan(dit);
+    const dit = temps(garni);
+    expect(dit, `mesuré ${heures}`).toBeGreaterThan(7);
+    expect(temps(engager(garni, 'fileuse', { x: c.x + 2.5, y: c.y + 7 }))).toBeLessThan(dit);
     expect(Math.abs(dit / heures - 1), `${dit} ; mesuré ${heures}`).toBeLessThan(0.15);
   });
 });

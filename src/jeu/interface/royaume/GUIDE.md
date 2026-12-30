@@ -107,3 +107,10 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 ## Essayer
 
 `npm run dev`, puis `/src/jeu/interface/royaume/essai.html` (options en tête d'`essai.ts`). Captures et contrôles : `node src/jeu/interface/royaume/capture.mjs <dossier>`. `exemple.ts` fabrique les états d'essai ; le jeu ne doit pas l'importer.
+
+## La fenêtre d'un atelier (`../atelier.ts`, `../tiroirs/atelier.ts`, `../styles/atelier.css`)
+
+- `lireAtelier(etat, id)` rend tout ce qu'elle montre, sans élément de page ; `lireGarde` lit « Toujours en garder ». Le dessin n'emploie que `creerStandard`.
+- Toucher et tenir ouvrent la même (`RecolteMinerale.derouler`, `nommer`) : `s.tiroir` vaut `recolte`, `s.recolte.atelier` dit lequel, `data-tiroir` vaut `atelier` sur `#jeu`. Le chevalet et le foyer gardent leur petit menu.
+- Une recette fermée par le niveau (`ouvre`, `offreCle(...).permis`) n'a pas de ligne. Sa section se range dans `SECTIONS`, sinon sous le titre de l'atelier (`TITRES`).
+- Essais : `tests/interface/atelier.test.ts`, vue `atelier` de `scripts/essai-jeu.mjs`, pays préparé dans `src/jeu/banc/ateliers.ts`.

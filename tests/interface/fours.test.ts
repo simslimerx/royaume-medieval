@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { commander, lireAtelier, presser, renoncer } from '../../src/jeu/interface/atelier';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { brancherCarte, carteDe, poserExterieur } from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -50,25 +51,20 @@ describe('éteint', () => {
   });
 });
 
-describe('la fiche d’un four', () => {
-  it('toucher une meule ouvre sa fiche : ce qu’on y fait, Lancer, puis où elle en est, et Annuler', () => {
+describe('la fenêtre d’un four', () => {
+  it('toucher une meule ouvre sa fenêtre : ce qu’on y fait, commander, puis où elle en est, priorité, et y renoncer', () => {
     const { e, id } = bati(pays(), 'meule_charbon');
     const t = devant(e, id);
     t.toucher(t.x.x, t.x.y);
     expect(t.s.tiroir).toBe('recolte');
-    const f = t.s.recolte.lire()!;
-    expect(f.titre).toBe('Meule à charbon');
-    expect(f.jauges).toEqual([]);
-    expect(f.lignes[0]).toMatchObject({ id: 'cuire-charbon_bois', nom: 'Charbon de bois', bouton: 'Lancer', sorte: 'proposee', detail: expect.stringMatching(/12 bûches : \d+ paniers de charbon de bois, en 2 jours/) });
-    t.s.recolte.faire('cuire-charbon_bois');
-    expect(t.s.message!.texte).toMatch(/C’est lancé/);
-    const g = t.s.recolte.lire()!;
-    expect(g.avance!.texte).toBe('Charbon de bois : on la remplit');
-    expect(g.infos![0]).toMatchObject({ ressource: 'bois', texte: '12 bûches', etat: 'Tu en as assez' });
-    expect(g.lignes.map((x) => x.id)).toEqual(['mener', 'priorite', 'encore', 'annuler', 'ici']);
-    t.s.recolte.faire('encore');
-    expect(t.s.recolte.lire()!.lignes.map((x) => x.id)).toContain('derniere');
-    t.s.recolte.faire('annuler');
+    expect(t.s.recolte.lire()!.titre).toBe('Meule à charbon');
+    const v = () => lireAtelier(t.s.partie.etat, id)!;
+    expect(v().sections).toMatchObject([{ titre: 'À cuire', choses: [{ recette: 'charbon_bois', nom: 'Charbon de bois', temps: expect.stringMatching(/, puis 2 jours au feu$/), matieres: [{ ressource: 'bois', faut: 12 }] }] }]);
+    expect(t.s.recolte.appliquer(commander(t.s.partie.etat, id, 'charbon_bois', 2))).toBe(true);
+    expect(v()).toMatchObject({ ouvrage: { nom: 'Charbon de bois', etat: 'On y porte ce qu’il faut', annulable: true }, suite: [{ fois: 1 }] });
+    t.s.recolte.appliquer(presser(t.s.partie.etat, v().ouvrage!));
+    expect(v().ouvrage!.presse).toBe(true);
+    t.s.recolte.appliquer(renoncer(t.s.partie.etat, v().ouvrage!.id));
     expect(S.lireFours(t.s.partie.etat)!.fours[0]!.etat).toBe('vide');
   });
   it('la fournée avance, cuit, et se dit prête avec son bouton', () => {
@@ -78,11 +74,11 @@ describe('la fiche d’un four', () => {
     const vues = new Set<string>();
     for (let h = 0; h < 24 * 8 && S.lireFours(e)!.fours[0]!.etat !== 'prete'; h++) {
       e = S.avancer(e, 1);
-      const f = ficheMinerale(e, id)!;
-      if (f.avance) vues.add(f.avance.texte.replace(/encore .*/, 'encore'));
+      const o = lireAtelier(e, id)!.ouvrage;
+      if (o) vues.add(o.etat.replace(/\d+ (h|jours)|un jour/, 'n').replace(/, par .*/, ''));
     }
-    expect([...vues]).toEqual(expect.arrayContaining(['Charbon de bois : on la remplit', 'Charbon de bois : au feu, encore']));
-    expect(ficheMinerale(e, id)!.infos!.find((i) => i.etat === 'À sortir')).toBeDefined();
+    expect([...vues]).toEqual(expect.arrayContaining(['On y porte ce qu’il faut', 'Encore n au feu']));
+    expect(lireAtelier(e, id)!.ouvrage).toMatchObject({ etat: expect.stringMatching(/C’est cuit/), annulable: false });
     const prete = S.alertes(e).filter((a) => a.id.startsWith('four_pret:'));
     expect(prete).toHaveLength(1);
     const t = devant({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => ({ ...p, ordres: [], activite: { genre: 'oisif' as const, etape: 'faire' as const } })) } }, id);
@@ -102,7 +98,8 @@ describe('la fiche d’un four', () => {
     const t0 = devant(a.e, a.id);
     const offre = t0.s.recolte;
     offre.nommer({ exterieurId: a.id }, t0.x);
-    expect(offre.lire()!.lignes[0]).toMatchObject({ id: 'cuire-bas_fer', pale: true, court: 'à réunir', detail: expect.stringMatching(/^Il manque du charbon\. Donnera 3 barres de fer, en un jour au feu/) });
+    expect([offre.atelier, t0.s.tiroir]).toEqual([a.id, 'recolte']);
+    expect(lireAtelier(a.e, a.id)!.sections[0]!.choses[0]).toMatchObject({ recette: 'bas_fer', temps: expect.stringMatching(/, puis un jour au feu$/), sort: { quantite: 3 }, matieres: [{ ressource: 'minerai_fer', faut: 12, a: 12 }, { ressource: 'charbon_bois', faut: 3, a: 0 }] });
     const e = ok(S.lancerFournee(a.e, { objetId: a.id, recette: 'bas_fer' })).etat;
     const t = devant(e, a.id);
     for (let i = 0; i < 6; i++) t.s.recolte.suivre(0.6);
