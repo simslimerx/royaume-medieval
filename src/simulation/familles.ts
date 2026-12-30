@@ -571,14 +571,14 @@ const comptantDe = (f: Pick<Famille, 'bourse'>, prix: number): { comptant: numbe
 /** Ce qui reste dû, et la part de chaque versement : seize en deux ans. */
 const aCredit = (prix: number, comptant: number): Pick<TerreFamille, 'du' | 'part'> => (prix > comptant ? { du: prix - comptant, part: (prix - comptant) / ((CREDIT.ans * JOURS_ANNEE) / JOURS_VERSEMENT) } : {});
 const pretAEntendre = (f: Famille | undefined): f is Famille => f?.etape === 'attend' || f?.etape === 'arrive';
-/** Ce qu'ils attendent de ton habit, et de celui de ton conjoint, quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît. */
+/** Ce qu'ils attendent de ton habit quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît. */
 const quiVeutVenir = (m: Monde, f: Famille): Regard | null => (f.fondateur ? null : regardDeFamille(m, f));
 /** Leur donne cette terre, louée ou vendue. Vendue, leurs pièces viennent dans ta bourse : elles arrivent du dehors avec eux. */
 export const installerFamille = (recu: EtatJeu, id: string, facon: Exclude<FaconFamille, 'maison'>, p: Parcelle): ResultatTache =>
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: PARTIS };
-    const tenue = refusDeTenue(m, quiVeutVenir(m, f), true);
+    const tenue = refusDeTenue(m, quiVeutVenir(m, f));
     if (tenue) return { raison: tenue };
     const t = trierParcelle(m.etat, id, p)!;
     if (!t.valide) return { raison: t.raison!, ...(t.refusees.length && { zone: t.refusees.slice(0, 1).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })) }) };
@@ -595,7 +595,7 @@ export const installerFamille = (recu: EtatJeu, id: string, facon: Exclude<Facon
     const terre: TerreFamille = { facon, parcelle: p, depuis: m.sim.pas, ...(facon === 'vendue' && { prix: t.prix, ...aCredit(t.prix, t.comptant) }) };
     const parti = quitterLaSolde(m, ici);
     if (!parti) return { raison: PARTIS };
-    deplaire(m, quiVeutVenir(m, f), true);
+    deplaire(m, quiVeutVenir(m, f));
     if (facon === 'vendue') m.sim.pieces += t.comptant;
     changer(m, partir({ ...parti, ...bati, terre, bourse: f.bourse - (facon === 'vendue' ? t.comptant : 0), chemins: { entree: [entree] } }, [...chemin, entree], 'emmenage', m.sim.pas));
     return { avis: facon === 'vendue' ? `Les ${f.nom} t’achètent cette terre : ${direVente(t.prix, t.comptant)}` : `Les ${f.nom} vont s’installer ici. Ils bâtiront eux-mêmes.` };
@@ -625,7 +625,7 @@ export const logerFamille = (recu: EtatJeu, id: string, maisonId: string, vendre
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: PARTIS };
-    const tenue = refusDeTenue(m, quiVeutVenir(m, f), true);
+    const tenue = refusDeTenue(m, quiVeutVenir(m, f));
     if (tenue) return { raison: tenue };
     const refus = refusLogement(m.etat, maisonId);
     if (refus) return { raison: refus };
@@ -640,7 +640,7 @@ export const logerFamille = (recu: EtatJeu, id: string, maisonId: string, vendre
     if (!entree || !chemin || !(chemins['sol'] ?? chemins['feu'])) return { raison: 'On ne peut pas y entrer : ouvre un passage jusqu’à sa porte.' };
     const parti = quitterLaSolde(m, logee);
     if (!parti) return { raison: PARTIS };
-    deplaire(m, quiVeutVenir(m, f), true);
+    deplaire(m, quiVeutVenir(m, f));
     if (vendre) m.sim.pieces += comptant;
     changer(m, partir({ ...parti, chemins }, [...chemin, entree], 'emmenage', m.sim.pas));
     return { avis: vendre ? `Les ${f.nom} t’achètent cette maison : ${direVente(prix, comptant)}` : `Les ${f.nom} vont vivre dans cette maison.` };

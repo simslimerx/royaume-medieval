@@ -910,8 +910,8 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 - **Qui attend quoi** (`Regard`) : une famille, la catégorie de sa maison (`degreDe`, cinq par cinq ; sans maison à elle, 1) ; le boutiquier, 3 ; le banquier, 4 ; le seigneur, l'habit du rang du joueur. Le marchand ambulant et ceux qui travaillent chez le joueur ne regardent rien.
 - **Un cran trop bas** : `malusDe`, 5 % ; deux ou plus : 10 %. Ajouté à ce que l'on achète ou commande, ôté de ce que les familles paient à l'étal ; pour un prêt, part de la somme due en plus dès le premier jour (`DevisPret.plus`, `DemandePret.plus`). `deplaire` : un point d'estime par personne et par jour, trois par saison en tout.
 - **Le refus** (`refusDeTenue`), à chaque fois, si la personne est d'un rang au-dessus de celui du joueur ET l'habit deux crans ou plus trop bas. Jamais avant le niveau qui permet de poser une table de couture (`peutCoudre`, niveau 7) : un refus a toujours un remède. Jamais le banquier (`ouvert`) ; jamais pour des vivres, du bois ou des outils (`seVendAToi`) ; jamais pour donner, aider, prêter, payer ou rendre : ces gestes n'appellent pas `tenue.ts`.
-- **À deux** (`couple`) : le moins bien vêtu du joueur et de son conjoint, quand une famille s'installe et quand on invite. Ailleurs, le joueur seul.
-- **Entrer** : à l'ouverture d'une partie déjà commencée, une seule fois, le joueur et son conjoint portent l'habit de son rang (`porterDepuisLeDebut` : `depart` et `utilise`). Pays neuf : rien. Qui se marie avec le joueur arrive dans l'habit des siens (`arriverVetu`).
+- **Seul le joueur est jugé** : ni son conjoint, ni ses gens. Ils portent un habit pour la chaleur et l'estime.
+- **Entrer** : à l'ouverture d'une partie déjà commencée, une seule fois, le joueur porte l'habit de son rang (`porterDepuisLeDebut` : `depart` et `utilise`). Pays neuf : rien.
 - **Pas encore** : les familles n'en achètent pas (`COURSES` changerait leurs comptes) ; le dessin de la personne ne change pas.
 
 ### Les tapis (chapitre 6)

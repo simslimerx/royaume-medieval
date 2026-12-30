@@ -31,7 +31,7 @@ import { type Monde, ajouterA, entrees, grille, mettre, noter, nouvelId, quantit
 import { rationsEnReserve, servir } from './richesse';
 import { poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { type Regard, arriverVetu, cranDeFamille, deplaire, egal, refusDeTenue, regardDeFamille } from './tenue';
+import { type Regard, deplaire, egal, refusDeTenue, regardDeFamille } from './tenue';
 import { trouverEntree } from './visites';
 import { tenirLesMalades } from './maladies';
 import { ETUDE } from './donnees/roles';
@@ -272,7 +272,6 @@ export const fixerNoces = (recu: EtatJeu, dans: number): ResultatTache =>
     const n = ligneeDe(m).noces;
     if (!n) return { raison: 'Aucune noce n’est prévue.' };
     if (!(NOCES.choix as readonly number[]).includes(dans)) return { raison: 'Choisis un des jours proposés.' };
-    // Des deux, seul le tien se juge : qui vient d'une famille arrive dans l'habit des siens.
     const c = promis(m, n.avec);
     const tenue = c ? refusDeTenue(m, regardDe(m, c)) : null;
     if (tenue) return { raison: tenue };
@@ -324,7 +323,6 @@ function marier(m: Monde, c: Promis): void {
     conjoint = entrer(m, { nom: x.nom, sexe: x.sexe, ne: x.ne, visage: graineTexte(`${x.id}/${x.nom}`), metier: c.metier, habilete: SAVOIR.maitre }, { parente: { conjoint: ID_JOUEUR }, vie: { aime: c.aime } }, nouvelId(m, 'proche'));
   }
   m.sim.pieces += dot;
-  if (c.genre !== 'gens') arriverVetu(m, conjoint.id, c.famille ? cranDeFamille(m, c.famille) : (m.sim.richesse?.rang ?? 1));
   remplacer(m.sim.personnes, { ...joueurDe(m)!, parente: { ...moi.parente, conjoint: conjoint.id } });
   inscrireLesAges(m);
   const table = fetesATable(m, maMaison(m)?.id);
@@ -399,7 +397,7 @@ export const repondreAuParti = (recu: EtatJeu, oui: boolean): ResultatTache =>
     const entree = trouverEntree(m, devant);
     const points = entree && marcher(m, entree, { ...devant, portee: 1 });
     if (!points || points.length < 2) return { raison: 'Aucun chemin ne mène chez toi depuis le bord du pays.' };
-    deplaire(m, egal(m, p.membre.id, p.membre.nom), true);
+    deplaire(m, egal(m, p.membre.id, p.membre.nom));
     const depuis = pasA(m, m.heure < 7 ? 0 : 1, 7);
     const cote = { x: o.centre.x - o.normale.x * 0.9, y: o.centre.y - o.normale.y * 0.9 };
     ecrireLignee(m, { partis: { ...ligneeDe(m).partis, [p.annee]: 'invite' }, invite: { membre: p.membre, aime: p.aime, dot: p.dot, etape: 'vient', depuis, trajet: { points, depuis, fin: depuis + Math.ceil(longueurDe(points) / PAR_MINUTE) }, coin: [points.at(-1)!, o.centre, cote, centreDeGravite([contoursMonde(h)[0]!])] } });

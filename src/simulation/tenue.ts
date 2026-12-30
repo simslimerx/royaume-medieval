@@ -1,5 +1,4 @@
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
-import { de } from '../economie/elision';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
 import { ID_JOUEUR } from './donnees/depart';
@@ -24,8 +23,6 @@ type Sim = Pick<Monde, 'sim'>;
 const active = (m: Sim): boolean => !!m.sim.roles?.tenue;
 const rangDe = (m: Sim): number => m.sim.richesse?.rang ?? 1;
 export const cranDe = (m: Sim, id: string): number => { const h = habitDe(m, id); return h ? HABITS[h].cran : 1; };
-const personne = (m: Sim, id: string | undefined): Monde['sim']['personnes'][number] | undefined => (id === undefined ? undefined : m.sim.personnes.find((p) => p.id === id));
-const conjointDe = (m: Sim): Monde['sim']['personnes'][number] | undefined => personne(m, personne(m, ID_JOUEUR)?.parente?.conjoint);
 
 // ───────────── Qui regarde, et ce qu'il attend ─────────────
 
@@ -56,11 +53,10 @@ export const egal = (m: Sim, id: string, nom: string): Regard => ({ id, nom, att
 
 // ───────────── Ce qu'il en pense ─────────────
 
-/** `couple` : le moins bien vêtu des deux compte, pour ce que l'on reçoit ou décide à deux. */
-const vus = (m: Sim, couple: boolean): string[] => { const c = couple ? conjointDe(m) : undefined; return c ? [ID_JOUEUR, c.id] : [ID_JOUEUR]; };
-const ecartDe = (m: Sim, r: Regard | null, couple: boolean): number => (r && active(m) ? Math.max(0, r.attend - Math.min(...vus(m, couple).map((id) => cranDe(m, id)))) : 0);
+/** Seul ton personnage est jugé : ni ton conjoint, ni tes gens (décision du créateur). */
+const ecartDe = (m: Sim, r: Regard | null): number => (r && active(m) ? Math.max(0, r.attend - cranDe(m, ID_JOUEUR)) : 0);
 /** Part ajoutée à ce que l'on paie, ou ôtée de ce que l'on reçoit. */
-export const malusDe = (m: Sim, r: Regard | null, couple = false): number => TENUE.prix[Math.min(TENUE.prix.length - 1, ecartDe(m, r, couple))]!;
+export const malusDe = (m: Sim, r: Regard | null): number => TENUE.prix[Math.min(TENUE.prix.length - 1, ecartDe(m, r))]!;
 const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!].un;
 /**
  * Un refus a toujours un remède : personne ne refuse tant que l'on ne peut pas poser de table de couture (niveau 7). Au même niveau, le marchand apporte la laine,
@@ -68,20 +64,15 @@ const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!
  */
 const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || achetableAuNiveau('meuble/table_couture', m.sim.richesse.niveau));
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
-export function refusDeTenue(m: Sim, r: Regard | null, couple = false): string | null {
-  if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r, couple) < TENUE.refus || !peutCoudre(m)) return null;
-  const ilFaut = r.attend - TENUE.refus + 1;
-  const mal = vus(m, couple).filter((id) => cranDe(m, id) < ilFaut);
-  const autre = mal.find((id) => id !== ID_JOUEUR);
-  const quoi = EN_PEU_DE_MOTS(ilFaut);
-  const mets = !autre ? `mets au moins ${quoi}` : mal.length > 1 ? `mettez tous les deux au moins ${quoi}` : `${personne(m, autre)!.nom} doit mettre au moins ${quoi}`;
-  return `${r.nom} ne ${mal.length > 1 ? 'vous' : autre ? 'vous' : 'te'} reçoi${r.plusieurs ? 'vent' : 't'} pas dans cette tenue : ${mets}.`;
+export function refusDeTenue(m: Sim, r: Regard | null): string | null {
+  if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r) < TENUE.refus || !peutCoudre(m)) return null;
+  return `${r.nom} ne te reçoi${r.plusieurs ? 'vent' : 't'} pas dans cette tenue : mets au moins ${EN_PEU_DE_MOTS(r.attend - TENUE.refus + 1)}.`;
 }
 /** Ceci se vend à n'importe qui, quel que soit son habit. */
 export const seVendAToi = (r: IdRessource): boolean => estNourriture(r) || RESSOURCES[r].groupe === 'nourriture' || JAMAIS_REFUSE.includes(r);
 /** Il t'a reçu, mais ton habit n'était pas au niveau : un peu d'estime s'en va. Une fois par personne et par jour, et trois points par saison en tout. */
-export function deplaire(m: Monde, r: Regard | null, couple = false): void {
-  if (!r || !ecartDe(m, r, couple) || !m.sim.familles?.village) return;
+export function deplaire(m: Monde, r: Regard | null): void {
+  if (!r || !ecartDe(m, r) || !m.sim.familles?.village) return;
   const t = m.sim.roles!.tenue!;
   const [jour, saison] = [Math.floor(m.sim.pas / MINUTES_JOUR), Math.floor(m.sim.pas / (MINUTES_JOUR * TENUE.joursSaison))];
   const perdu = t.saison === saison ? (t.perdu ?? 0) : 0;
@@ -95,7 +86,7 @@ export function deplaire(m: Monde, r: Regard | null, couple = false): void {
 // ───────────── Entrer dans la règle ─────────────
 
 /**
- * RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés, une seule fois : le personnage et son conjoint y portent l'habit du rang du joueur, offert.
+ * RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés, une seule fois : le personnage y porte l'habit de son rang, offert.
  * Un pays neuf commence en tenue de tous les jours.
  */
 export const activerTenue = (etat: EtatJeu): ResultatTache =>
@@ -103,12 +94,10 @@ export const activerTenue = (etat: EtatJeu): ResultatTache =>
     if (!m.sim.roles || m.sim.seulement) return { raison: 'On ne regarde pas encore les habits ici.' };
     const neuf = !(m.sim.pas > 0 || rangDe(m) > 1);
     m.sim.roles = { ...m.sim.roles, tenue: { depuis: m.sim.pas, ...(!neuf && { offert: true as const }) } };
-    if (!neuf) for (const id of vus(m, true)) if (personne(m, id) && !habitDe(m, id)) porterDepuisLeDebut(m, id, habitDuCran(rangDe(m)));
+    if (!neuf && !habitDe(m, ID_JOUEUR)) porterDepuisLeDebut(m, ID_JOUEUR, habitDuCran(rangDe(m)));
     return undefined;
   });
 const habitDuCran = (cran: number): IdHabit => HABIT_DU_CRAN[Math.max(1, Math.min(HABIT_DU_CRAN.length, cran)) - 1]!;
-/** Qui se marie avec toi arrive dans l'habit des siens. */
-export function arriverVetu(m: Monde, id: string, cran: number): void { if (active(m) && !habitDe(m, id)) porterDepuisLeDebut(m, id, habitDuCran(cran)); }
 
 // ───────────── Ce que l'on en dit ─────────────
 
@@ -117,9 +106,7 @@ export function alertesTenue(m: Monde): Alerte[] {
   const t = m.sim.roles?.tenue;
   const h = habitDe(m, ID_JOUEUR);
   if (!t?.offert || !h || m.sim.pas - t.depuis >= MINUTES_JOUR) return [];
-  const c = conjointDe(m);
-  const offerts = c && habitDe(m, c.id) ? `Le tien et celui ${de(c.nom)} sont offerts` : 'Le tien est offert';
-  return [{ id: 'tenue', niveau: 'info', phrase: `Les gens regardent maintenant ton habit. ${offerts} : ${HABITS[h].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.` }];
+  return [{ id: 'tenue', niveau: 'info', phrase: `Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[h].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.` }];
 }
 /** Où l'on reçoit bien celui qui porte ceci : « Reçu partout, jusque chez les bourgeois. » Null : la règle n'existe pas dans ce pays. */
 export const direOu = (m: Sim, cran: number): string | null => (active(m) ? (cran >= HABIT_DU_CRAN.length ? 'Reçu partout.' : cran > 1 ? `Reçu partout, jusque ${CHEZ_LE_CRAN[cran - 1]!}.` : `Bien reçu ${CHEZ_LE_CRAN[0]!}.`) : null);

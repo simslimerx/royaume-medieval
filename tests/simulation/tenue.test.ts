@@ -59,22 +59,22 @@ describe('entrer dans la règle', () => {
     expect(alertesTenue(ouvrir(e))).toEqual([]);
     expect(lignesHabit(e, S.ID_JOUEUR)).toMatchObject([{ nom: 'Tenue de tous les jours', sorte: 'etat', detail: expect.stringMatching(/^Bien reçu chez les gens de peu/) }]);
   });
-  it.each([1, 2, 3, 4, 5, 6])('une ancienne partie, au rang %i : toi et ton conjoint portez l’habit de ce rang, offert une seule fois', (rang) => {
+  it.each([1, 2, 3, 4, 5, 6])('une ancienne partie, au rang %i : ton personnage porte l’habit de ce rang, offert une seule fois ; ton conjoint, non', (rang) => {
     const avant = dAvant(auRang(maries(unFoyer()), rang));
     const habit = HABIT_DU_CRAN[rang - 1]!;
     const e = peupler(relu(avant));
     const [s0, s] = [avant.simulation!, e.simulation!];
-    expect(s.roles!.habits).toEqual({ [S.ID_JOUEUR]: habit, [ALIX]: habit });
+    expect(s.roles!.habits).toEqual({ [S.ID_JOUEUR]: habit });
     // Déclarés au départ, portés aussitôt : rien d'autre n'a bougé.
-    expect(s.bilan).toEqual({ ...s0.bilan, depart: { ...s0.bilan.depart, [habit]: 2 }, utilise: { ...s0.bilan.utilise, [habit]: 2 } });
+    expect(s.bilan).toEqual({ ...s0.bilan, depart: { ...s0.bilan.depart, [habit]: 1 }, utilise: { ...s0.bilan.utilise, [habit]: 1 } });
     expect([s.stocks, s.pieces, s.personnes]).toEqual([s0.stocks, s0.pieces, s0.personnes]);
     // Rouvrir ne redonne rien, même après avoir changé d'habit ou perdu le sien.
     expect(peupler(e)).toBe(e);
     const encore = peupler(relu(peupler(relu(e))));
     expect([encore.simulation!.roles, encore.simulation!.bilan]).toEqual([s.roles, s.bilan]);
-    expect(peupler(relu(vetir(e, null))).simulation!.roles!.habits).toEqual({ [ALIX]: habit });
+    expect(peupler(relu(vetir(e, null))).simulation!.roles!.habits).toEqual({});
     // On le dit, un jour durant.
-    expect(S.alertes(e).find((a) => a.id === 'tenue')!.phrase).toBe(`Les gens regardent maintenant ton habit. Le tien et celui d’Alix sont offerts : ${HABITS[habit].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.`);
+    expect(S.alertes(e).find((a) => a.id === 'tenue')!.phrase).toBe(`Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[habit].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.`);
     expect(alertesTenue(ouvrir(S.avancer(e, 25)))).toEqual([]);
   });
   it('qui porte déjà un habit garde le sien', () => {
@@ -268,7 +268,7 @@ describe('ceux qui ont leur règle à eux', () => {
   });
 });
 
-describe('à deux', () => {
+describe('ton conjoint n’est pas jugé', () => {
   /** Une famille de boutiquiers demande une terre ; tu es marié. */
   const demande = (() => { let e: EtatJeu | null = null; return (): EtatJeu => {
     if (e) return e;
@@ -282,22 +282,20 @@ describe('à deux', () => {
     for (let y = pre.y; y < pre.y + 12; y++) for (let x = pre.x; x < pre.x + 20; x++) { const p = { x, y, l: 10, h: 8 }; if (S.trierParcelle(e, id(e), p)?.valide) return S.installerFamille(e, id(e), 'loue', p); }
     throw new Error('Pas de place.');
   };
-  it('installer une famille : le moins bien vêtu des deux compte, et l’on dit lequel', () => {
+  it('installer une famille : seul ton habit compte, quel que soit le sien', () => {
     const e = demande();
     const nom = familles(e)[0]!.nom;
-    expect(refus(installer(auCran(auCran(e, 1), 1, ALIX)))).toBe(`Les ${nom} ne vous reçoivent pas dans cette tenue : mettez tous les deux au moins un habit de paysan libre.`);
-    expect(refus(installer(auCran(auCran(e, 3), 0, ALIX)))).toBe(`Les ${nom} ne vous reçoivent pas dans cette tenue : Alix doit mettre au moins un habit de paysan libre.`);
-    expect(refus(installer(auCran(auCran(e, 1), 3, ALIX)))).toBe(`Les ${nom} ne te reçoivent pas dans cette tenue : mets au moins un habit de paysan libre.`);
-    ok(installer(auCran(auCran(e, 2), 2, ALIX)));
+    for (const elle of [0, 1, 3]) expect(refus(installer(auCran(auCran(e, 1), elle, ALIX)))).toBe(`Les ${nom} ne te reçoivent pas dans cette tenue : mets au moins un habit de paysan libre.`);
+    for (const elle of [0, 1, 6]) ok(installer(auCran(auCran(e, 2), elle, ALIX)));
     // Une famille ordinaire n'attend rien : on ne la perd jamais pour un habit.
     ok(installer(regler(avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((f) => ({ ...f, metier: 'paysan' as const })) } }), {})));
   });
-  it('ailleurs, toi seul : acheter, et faire la cour', () => {
+  it('acheter : pareil', () => {
     const e = chez('potier', 4);
     const avec = avecSim(auRang(e, 2, 7), { personnes: [...e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, parente: { conjoint: ALIX } } : p)), { ...e.simulation!.personnes[0]!, id: ALIX, nom: 'Alix', statut: 'solde' as const, parente: { conjoint: S.ID_JOUEUR } }] });
     ok(acheter(auCran(auCran(avec, 3), 0, ALIX), 'poterie'));
   });
-  it('la cour à l’enfant d’une famille : refusée en haillons, permise une fois vêtu ; elle arrive dans l’habit des siens', () => {
+  it('la cour à l’enfant d’une famille : refusée en haillons, permise une fois vêtu', () => {
     let e = auRang(chez('potier', 4), 2, 7);
     const f = familles(e)[0]!;
     const { pas } = e.simulation!;
@@ -308,12 +306,12 @@ describe('à deux', () => {
     if (!promener.ok) expect(promener.raison).not.toMatch(TENUE_DITE);
     const oui = S.demanderEnMariage(auCran(e, 3), elle.id);
     if (!oui.ok) expect(oui.raison).not.toMatch(TENUE_DITE);
-    // Le jour des noces, sans rejouer la cour.
+    // Le jour des noces, sans rejouer la cour : elle entre dans sa tenue de tous les jours, et rien n'est inscrit.
     const fiance = avecSim(auCran(e, 4), { lignee: { ...e.simulation!.lignee!, noces: { avec: elle.id, pas: pas + 60 } } });
     expect(refus(S.fixerNoces(auCran(fiance, 0), 3))).toMatch(TENUE_DITE);
     const apres = S.avancer(fiance, 3).simulation!;
     const conjoint = apres.lignee!.conjoint!;
-    expect([apres.roles!.habits![conjoint], apres.bilan.depart.beaux_habits, apres.bilan.utilise.beaux_habits]).toEqual(['beaux_habits', 1, 1]);
+    expect([apres.roles!.habits![conjoint], apres.bilan.depart.beaux_habits]).toEqual([undefined, undefined]);
   });
   it('qui travaille chez toi te connaît : jamais jugé', () => {
     const r = S.demanderEnMariage(auCran(plait(unFoyer(), 100), 0), ALIX);

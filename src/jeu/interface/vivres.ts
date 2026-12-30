@@ -197,9 +197,7 @@ export function lignesHabit(etat: EtatJeu, id: string): LigneFiche[] {
   const tenue: LigneFiche[] = nu ? [{ id: 'habit', nom: 'Tenue de tous les jours', bouton: '', sorte: 'etat', court: 'Sur le dos', detail: `${nu} Plus haut, on attend un meilleur habit.` }] : [];
   if (!v) return tenue;
   const f = auFeminin(etat, id);
-  // Quand une famille demande une terre, on regarde aussi l'habit de ton conjoint.
-  const conjoint = etat.simulation?.personnes.some((p) => p.id === ID_JOUEUR && p.parente?.conjoint === id);
-  const ou = (h: IdHabit): string => { const x = id === ID_JOUEUR || conjoint ? direTenue(etat, h) : null; return x ? `${x} ` : ''; };
+  const ou = (h: IdHabit): string => { const x = id === ID_JOUEUR ? direTenue(etat, h) : null; return x ? `${x} ` : ''; };
   const effet = (h: IdHabit): string => `${ou(h)}Le froid mord ${pourCent(HABITS[h].froid)} de moins, et le feu de la maison brûle moins de bois.${HABITS[h].estime ? ' On t’en estime davantage.' : ''}`;
   const nom = (h: IdHabit): string => { const x = HABITS[h].un.replace(/^(?:des|un) /, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
   return [
