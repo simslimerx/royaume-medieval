@@ -97,6 +97,7 @@ function reperer() {
     for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
     const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
   }
+  if (c && /(Échelle|réputation|Chronique)$/.test(D.ecrans[ici].menu)) { $$('.titre-rang-r', c).forEach((e, i) => { e.dataset.l = 'groupe-' + i; }); $$('.cadran-r', c).forEach((e, i) => { e.dataset.l = 'cadran-' + i; }); $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = 'moment-' + i; }); return; }
   if (c && D.ecrans[ici].menu.endsWith('· Rang')) { for (const [q, n] of [['.niveau-r', 'niveau'], ['.avis-r', 'avis'], ['.depliant-r', 'rang'], ['.gris-r', 'tard']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; }); return; }
   if (c && D.ecrans[ici].menu.endsWith('Ma famille')) {
     for (const [q, n] of [['.question-r', 'question'], ['.tete-r', 'tete'], ['section .ligne-r', 'maison-f']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });

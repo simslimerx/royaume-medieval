@@ -253,7 +253,7 @@ Suit le standard. De haut en bas :
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Royaume, Mon rang, « Échelle », « Estime et réputation », « Chronique »** : plusieurs présentations montrées pour chacune.
 
 ## Réponses à la session principale
 

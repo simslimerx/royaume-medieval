@@ -179,12 +179,28 @@
     "Royaume · Rang": {
       "A": "Avant",
       "F": "Choisi"
+    },
+    "Royaume · Échelle": {
+      "A": "Avant",
+      "B": "B · par rang",
+      "C": "C · escalier",
+      "D": "D · cases"
+    },
+    "Royaume · Estime et réputation": {
+      "A": "Avant",
+      "B": "B · deux cadres",
+      "C": "C · deux notes"
+    },
+    "Royaume · Chronique": {
+      "A": "Avant",
+      "B": "B · par année",
+      "C": "C · fil"
     }
   },
   "ouverture": {
-    "ou": "av_rang",
-    "menu": "Royaume · Rang",
-    "droite": "F"
+    "ou": "81a5bb55bb",
+    "menu": "Royaume · Échelle",
+    "droite": "C"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "R",
