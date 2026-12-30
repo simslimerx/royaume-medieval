@@ -6,7 +6,7 @@ import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
 import {
-  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, lireManteau, HABITS, type IdHabit, mettreSurLui, lireHabits, direTenue, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, lirePlaces, HABITS, type IdHabit, mettreSurLui, lireHabits, direTenue, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
   lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
 } from './lectures';
 import { CRUCHES } from '../../simulation/donnees/soif';
@@ -177,14 +177,16 @@ export function ligneSoif(etat: EtatJeu, id: string): LigneFiche[] {
   const j = jaugeDeSoif(etat, id);
   return j ? [{ id: 'soif', nom: id === ID_JOUEUR ? 'Mon eau' : 'Son eau', bouton: 'Voir', detail: 'Sa soif, son outre, et où il boira.'.replace('il', auFeminin(etat, id) ? 'elle' : 'il'), sorte: 'proposee', vers: { soif: id }, avancement: j.part, court: j.mot }] : [];
 }
-/** Son manteau de fourrure : celui qu'il porte, ou ceux que l'on a en réserve pour lui. Rien tant que l'on n'en a pas cousu. */
+/** Ce qu'il porte dehors, manteau et coiffe, et ce que l'on a en réserve pour lui. Rien tant que l'on n'en a pas cousu. */
 export function ligneManteau(etat: EtatJeu, id: string): LigneFiche[] {
-  const v = lireManteau(etat, id);
-  if (!v) return [];
-  const l = { id: 'manteau', nom: 'Manteau de fourrure' };
-  const part = `Le froid mord ${Math.round(v.froid * 100)} % de moins dehors, en plus de l’habit.`;
-  if (v.porte) return [{ ...l, bouton: '', sorte: 'etat', court: 'Sur le dos', detail: `${part} Il ne s’use pas.` }];
-  return [{ ...l, bouton: id === ID_JOUEUR ? 'Mettre' : 'Donner', sorte: 'proposee', court: `${v.la} en réserve`, detail: part, dit: () => (id === ID_JOUEUR ? 'Tu mets ton manteau de fourrure.' : `${auFeminin(etat, id) ? 'Elle' : 'Il'} met son manteau de fourrure.`), ordre: (e) => mettreSurLui(e, id, 'manteaux') }];
+  const moi = id === ID_JOUEUR;
+  const net = (nom: string): string => { const x = nom.replace(/^(?:Des|Un|Une) /, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+  const un = (nom: string): string => nom.charAt(0).toLowerCase() + nom.slice(1);
+  const part = (froid: number): string => `Le froid mord ${Math.round(froid * 100)} % de moins dehors, en plus de l’habit.`;
+  return (lirePlaces(etat, id)?.places ?? []).filter((p) => p.place === 'manteau' || p.place === 'tete').flatMap((p): LigneFiche[] => [
+    ...(p.porte ? [{ id: p.place, nom: net(p.porte.nom), bouton: '', sorte: 'etat' as const, court: p.place === 'tete' ? 'Sur la tête' : 'Sur le dos', detail: `${part(p.porte.froid)} Cela ne s’use pas.` }] : []),
+    ...p.offres.map((o): LigneFiche => ({ id: `${p.place}:${o.objet}`, nom: net(o.nom), bouton: moi ? 'Mettre' : 'Donner', sorte: 'proposee', court: `${o.la} en réserve`, detail: part(o.froid), dit: () => `${moi ? 'Tu mets' : auFeminin(etat, id) ? 'Elle met' : 'Il met'} ${un(o.nom)}.`, ordre: (e) => mettreSurLui(e, id, o.objet) })),
+  ]);
 }
 const pourCent = (x: number): string => `${Math.round(x * 100)} %`;
 /** Son habit : celui qu'il porte, et ceux que l'on a en réserve pour lui. Rien tant que l'on n'en a pas cousu. */

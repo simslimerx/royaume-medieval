@@ -313,7 +313,7 @@ export function tenirRoles(m: Monde): void {
     if (maisons.size) ecrire(m, { veillee: { pas: m.sim.pas, maisons: [...maisons] } });
   }
   const la = new Set(m.sim.personnes.map((p) => p.id));
-  for (const k of ['bains', 'habits', 'fourres'] as const) {
+  for (const k of ['bains', 'habits', 'fourres', 'parures'] as const) {
     const l: [string, unknown][] = Object.entries(r[k] ?? {});
     if (l.some(([id]) => !la.has(id))) ecrire(m, { [k]: Object.fromEntries(l.filter(([id]) => la.has(id))) });
   }

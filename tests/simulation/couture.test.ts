@@ -8,7 +8,8 @@ import { ilAchete } from '../../src/simulation/commerce';
 import { IDS_HABITS } from '../../src/simulation/donnees/habits';
 import { RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
-import { achetableAuNiveau, visibleAuNiveau } from '../../src/simulation/richesse';
+import { COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE } from '../../src/simulation/donnees/commerce';
+import { achetableAuNiveau } from '../../src/simulation/richesse';
 import { metiersUtiles } from '../../src/simulation/metiers';
 import { ouvrir } from '../../src/simulation/monde';
 import { engagerA } from '../../src/jeu/banc/entrepots';
@@ -65,9 +66,10 @@ describe('la table de couture', () => {
     // Personne à la solde : rien ne commence.
     expect(S.lireFours(S.avancer(avec(l.e, matieres), 48))!.fours[0]!.fournee).toBeUndefined();
   });
-  it('la table se pose dès le premier niveau : un manteau pour l’hiver ne demande que deux fourrures', () => {
-    expect(visibleAuNiveau('meuble/table_couture', 1) && achetableAuNiveau('meuble/table_couture', 1)).toBe(true);
+  it('rien ne se coud avant le niveau 7, manteau compris ; le marchand n’en vend pas', () => {
+    expect([6, 7].map((n) => achetableAuNiveau('meuble/table_couture', n))).toEqual([false, true]);
     expect(RECETTES_FOUR.manteaux.materiaux).toEqual({ fourrures: 2 });
+    for (const l of [COFFRE, COFFRE_METAL, COFFRE_RARE, COFFRE_ATTENDU]) expect(l.some(([r]) => r === 'manteaux' || r === 'fourrures')).toBe(false);
   });
   it('le tailleur ne se présente que là où il y a une table', () => {
     expect(metiersUtiles(ouvrir(l.e))).toContain('tailleur');

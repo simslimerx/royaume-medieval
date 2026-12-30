@@ -321,6 +321,18 @@ describe('ton conjoint n’est pas jugé', () => {
 });
 
 describe('ce qui se lit', () => {
+  it('pour la page Équipement : les six catégories, bien reçu, plus cher ou refusé ; le personnage seul', () => {
+    const mots = (e: EtatJeu): string[] => S.lirePlaces(e, S.ID_JOUEUR)!.accueil!.map((x) => x.accueil);
+    const e = auRang(chez('potier'), 2, 7);
+    expect(mots(auCran(e, 2))).toEqual(['bien', 'bien', 'cher', 'refus', 'refus', 'refus']);
+    expect(mots(auCran(auRang(e, 2, 6), 2))).toEqual(['bien', 'bien', 'cher', 'cher', 'cher', 'cher']);
+    expect(mots(auCran(auRang(e, 4, 16), 1))).toEqual(['bien', 'cher', 'cher', 'cher', 'refus', 'refus']);
+    const v = S.lirePlaces(auCran(e, 4), S.ID_JOUEUR)!;
+    expect([v.recu, v.accueil!.map((x) => x.nom), v.accueil!.map((x) => x.prix)]).toEqual(['Reçu partout, jusque chez les bourgeois.', S.RANGS.map((r) => r.nom), [0, 0, 0, 0, 0.05, 0.1]]);
+    const elle = S.lirePlaces(maries(unFoyer()), ALIX)!;
+    expect([elle.places.length, elle.recu, elle.accueil]).toEqual([6, undefined, undefined]);
+    expect(S.lirePlaces(e, familles(e)[0]!.membres[0]!.id)).toBeNull();
+  });
   it('sur ta fiche : où l’on te reçoit ; sur celle d’une famille : ce qu’elle attend', () => {
     const e = auRang(chez('potier', 4), 2, 7);
     const lire = (c: number): string => S.lireFamilles(auCran(e, c))!.familles[0]!.phrase;

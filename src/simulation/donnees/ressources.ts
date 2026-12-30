@@ -38,7 +38,7 @@ export const SAC_DOUBLE = 59;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {
-  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3, vetements: 0.5, habits_paysan: 0.5, habits_chauds: 0.5, habits_metier: 0.5, beaux_habits: 0.5, habits_noblesse: 0.5, habits_cour: 0.5, manteaux: 0.5,
+  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3, vetements: 0.5, habits_paysan: 0.5, habits_chauds: 0.5, habits_metier: 0.5, beaux_habits: 0.5, habits_noblesse: 0.5, habits_cour: 0.5, manteaux: 0.5, capuchons: 0.2, chapeaux: 0.2, chaperons: 0.2,
 };
 
 /** Ressources qui se gâtent à terre, en plus de la nourriture. */
@@ -55,7 +55,7 @@ export const AVEC_ARTICLE: Readonly<Record<IdRessource, string>> = {
   bronze: 'le bronze', acier: 'l’acier', gres: 'le grès', calcaire: 'le calcaire',
   minerai_fer: 'le minerai de fer', minerai_cuivre: 'le minerai de cuivre', minerai_etain: 'le minerai d’étain', minerai_plomb: 'le minerai de plomb', minerai_argent: 'le minerai d’argent', minerai_or: 'le minerai d’or',
   lapis_brut: 'le lapis-lazuli brut', emeraude_brute: 'les émeraudes brutes', diamant_brut: 'les diamants bruts', charbon_bois: 'le charbon de bois',
-  viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', habits_paysan: 'les habits de paysan libre', habits_chauds: 'les habits chauds', habits_metier: 'les habits de gens de métier', beaux_habits: 'les habits de bourgeois', habits_noblesse: 'les habits de petite noblesse', habits_cour: 'les habits de haute noblesse', manteaux: 'les manteaux de fourrure', cuir: 'le cuir',
+  viande: 'la viande', poisson_fume: 'le poisson fumé', legumes_serre: 'les légumes de serre', miel: 'le miel', outils: 'les outils', tissu: 'le tissu', vetements: 'les vêtements', habits_paysan: 'les habits de paysan libre', habits_chauds: 'les habits chauds', habits_metier: 'les habits de gens de métier', beaux_habits: 'les habits de bourgeois', habits_noblesse: 'les habits de petite noblesse', habits_cour: 'les habits de haute noblesse', manteaux: 'les manteaux de fourrure', capuchons: 'les capuchons', chapeaux: 'les chapeaux de feutre', chaperons: 'les chaperons', cuir: 'le cuir',
   tapis: 'les tapis', meubles: 'les meubles', poterie: 'la poterie', bougies: 'les bougies', livres: 'les livres', bijoux: 'les bijoux', suif: 'le suif', cire: 'la cire', oeufs: 'les œufs', fil: 'le fil de laine', lin: 'le lin à filer', fourrures: 'les fourrures',
 };
 

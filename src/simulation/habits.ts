@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { meubleDe } from './bati';
-import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, MANTEAU, type Place } from './donnees/habits';
+import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, PORTABLES, type Place } from './donnees/habits';
 import type { Personne } from './contrat';
 import { type Monde, changer, noter, quantite, remplacer } from './monde';
 import { logementDe } from './roche';
@@ -15,19 +15,28 @@ import { reservePour } from './travaux';
  * COMPTES : mis, il quitte les réserves (`utilise`) ; enlevé, il y retourne ou reste dans les bras (`rendu`).
  */
 type Sim = Pick<Monde, 'sim'>;
-export const placeDe = (o: IdPorte): Place => (o === 'manteaux' ? 'manteau' : 'habit');
-const unDe = (o: IdPorte): string => (o === 'manteaux' ? MANTEAU.un : HABITS[o].un);
-/** Où l'état retient chaque place. */
-const LISTES = { habit: 'habits', manteau: 'fourres' } as const satisfies Record<Place, string>;
+export const placeDe = (o: IdPorte): Place => PORTABLES[o].place;
+const unDe = (o: IdPorte): string => PORTABLES[o].un;
 /** Ce que quelqu'un porte à cette place. */
-export const porte = (m: Sim, id: string, place: Place): IdPorte | undefined => m.sim.roles?.[LISTES[place]]?.[id];
+export function porte(m: Sim, id: string, place: Place): IdPorte | undefined {
+  const r = m.sim.roles;
+  return place === 'habit' ? r?.habits?.[id] : place === 'manteau' ? r?.fourres?.[id] : r?.parures?.[id]?.[place];
+}
 /** Écrit ce qu'il porte ; null : plus rien. Aucun compte ici. */
 function vetir(m: Monde, id: string, place: Place, o: IdPorte | null): void {
-  const { [id]: _avant, ...autres } = (m.sim.roles![LISTES[place]] ?? {}) as Record<string, IdPorte>;
-  m.sim.roles = { ...m.sim.roles!, [LISTES[place]]: { ...autres, ...(o && { [id]: o }) } };
+  const r = m.sim.roles!;
+  const sauf = <T>(l: Readonly<Record<string, T>> | undefined): Record<string, T> => { const { [id]: _avant, ...autres } = l ?? {}; return autres; };
+  if (place === 'habit') m.sim.roles = { ...r, habits: { ...sauf(r.habits), ...(o && { [id]: o as IdHabit }) } };
+  else if (place === 'manteau') m.sim.roles = { ...r, fourres: { ...sauf(r.fourres), ...(o && { [id]: 'manteaux' as const }) } };
+  else {
+    const { [place]: _avant, ...reste } = r.parures?.[id] ?? {};
+    const siennes = { ...reste, ...(o && { [place]: o }) };
+    m.sim.roles = { ...r, parures: { ...sauf(r.parures), ...(Object.keys(siennes).length && { [id]: siennes }) } };
+  }
 }
-/** Part du froid qu'arrête son manteau. */
-export const manteauDe = (m: Sim, id: string): number => (porte(m, id, 'manteau') ? MANTEAU.froid : 0);
+const froidDe = (m: Sim, id: string, place: Place): number => { const o = porte(m, id, place); return o ? PORTABLES[o].froid : 0; };
+/** Part du froid qu'arrêtent, dehors, son manteau et ce qu'il a sur la tête. */
+export const abriDehors = (m: Sim, id: string): number => (m.sim.roles ? 1 - (1 - froidDe(m, id, 'manteau')) * (1 - froidDe(m, id, 'tete')) : 0);
 export const habitDe = (m: Sim, id: string): IdHabit | undefined => m.sim.roles?.habits?.[id];
 /** Part du froid qu'arrête son habit. */
 export const abriDeLHabit = (m: Sim, id: string): number => { const h = habitDe(m, id); return h ? HABITS[h].froid : 0; };
@@ -75,14 +84,6 @@ export function vueHabits(m: Sim, id: string): VueHabits | null {
   const offres = IDS_HABITS.filter((h) => h !== porte).flatMap((h) => { const la = enReserve(m, h, id); return la ? [{ habit: h, la }] : []; });
   return porte || offres.length ? { ...(porte && { porte }), offres } : null;
 }
-/** Le manteau de quelqu'un : s'il en porte un, et combien il y en a en réserve. Null : rien à en dire. */
-export interface VueManteau { porte: boolean; la: number; froid: number }
-export function vueManteau(m: Sim, id: string): VueManteau | null {
-  const p = m.sim.personnes.find((x) => x.id === id);
-  if (!m.sim.roles || !p || p.statut === 'libre') return null;
-  const [mis, la] = [porte(m, id, 'manteau') !== undefined, enReserve(m, 'manteaux', id)];
-  return mis || la ? { porte: mis, la, froid: MANTEAU.froid } : null;
-}
 /** Ce qu'on enlève retourne là où il se range ; sans place, il reste dans les bras de celui qui le portait, qui le rangera. Vrai : c'est rangé. */
 function rendre(m: Monde, id: string, o: IdPorte): boolean {
   const p = m.sim.personnes.find((x) => x.id === id)!;
@@ -97,10 +98,10 @@ const chezToi = (m: Monde, id: string): Personne | undefined => (m.sim.roles ? m
 export const mettreSurLui = (recu: EtatJeu, id: string, o: IdPorte): ResultatTache =>
   commander(recu, (m) => {
     const p = chezToi(m, id);
-    if (!p || (o !== 'manteaux' && !Object.hasOwn(HABITS, o))) return { raison: 'On ne peut pas lui donner d’habit.' };
+    if (!p || !Object.hasOwn(PORTABLES, o)) return { raison: 'Cela ne peut pas se mettre.' };
     const place = placeDe(o);
     const avant = porte(m, id, place);
-    if (avant === o) return { raison: 'C’est déjà ce qu’on lui voit sur le dos.' };
+    if (avant === o) return { raison: 'C’est déjà ce qu’on lui voit porter.' };
     if (!enReserve(m, o, id)) return { raison: `Tu n’as pas ${sansArticle(o)} en réserve : on en coud sur une table de couture.` };
     let reste = 1;
     for (const s of [...m.sim.stocks]) {

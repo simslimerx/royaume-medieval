@@ -2,11 +2,12 @@ import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
 import { ID_JOUEUR } from './donnees/depart';
-import { CHEZ_LE_CRAN, HABITS, HABIT_DU_CRAN, type IdHabit, JAMAIS_REFUSE, TENUE } from './donnees/habits';
+import { CHEZ_LE_CRAN, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, JAMAIS_REFUSE, PLACES, PORTABLES, type Place, TENUE } from './donnees/habits';
 import { villageDe } from './familles-compte';
 import type { Famille } from './familles-etat';
 import { degreDe, valeurMaison } from './familles-maisons';
-import { habitDe, porterDepuisLeDebut } from './habits';
+import { RANGS } from './donnees/richesse';
+import { enReserve, habitDe, porte, porterDepuisLeDebut } from './habits';
 import { MINUTES_JOUR, type Monde } from './monde';
 import { estNourriture } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -96,6 +97,51 @@ export const activerTenue = (etat: EtatJeu): ResultatTache =>
     return undefined;
   });
 const habitDuCran = (cran: number): IdHabit => HABIT_DU_CRAN[Math.max(1, Math.min(HABIT_DU_CRAN.length, cran)) - 1]!;
+
+// ───────────── La page « Équipement » ─────────────
+
+export interface ObjetPorte { objet: IdPorte; /** « Un habit de bourgeois ». */ nom: string; froid: number; estime: number }
+export interface VuePlace {
+  place: Place;
+  /** « Tête ». */
+  nom: string;
+  porte?: ObjetPorte;
+  /** Ce que l'on a en réserve, ou dans ses bras, et qui irait là. */
+  offres: readonly (ObjetPorte & { la: number })[];
+}
+/** Comment une catégorie de gens reçoit le personnage : bien, plus cher, ou pas du tout (`prix` : part de prix en plus). */
+export interface VueAccueil { cran: number; /** « Bourgeoisie ». */ nom: string; accueil: 'bien' | 'cher' | 'refus'; prix: number }
+export interface VuePlaces {
+  id: string;
+  /** Les six places, toujours dans le même ordre. */
+  places: readonly VuePlace[];
+  /** Part du froid arrêtée en tout, dehors. */
+  froid: number;
+  /** Points d'estime par jour de ce qu'il porte ; tous ensemble, `ESTIME_HABITS_MAX` au plus. */
+  estime: number;
+  /** « Reçu partout, jusque chez les bourgeois. » Le personnage seul, et si la règle existe dans ce pays. */
+  recu?: string;
+  accueil?: readonly VueAccueil[];
+}
+const enObjet = (o: IdPorte): ObjetPorte => { const { un, froid, estime } = PORTABLES[o]; return { objet: o, nom: un.charAt(0).toUpperCase() + un.slice(1), froid, estime }; };
+/** Tout ce qu'il faut à l'écran pour habiller quelqu'un de chez toi. Null : ce n'est pas l'un des tiens. */
+export function vuePlaces(m: Sim, id: string): VuePlaces | null {
+  if (!m.sim.roles || !m.sim.personnes.some((p) => p.id === id && p.statut !== 'libre')) return null;
+  const places = (Object.keys(PLACES) as Place[]).map((place): VuePlace => {
+    const o = porte(m, id, place);
+    return { place, nom: PLACES[place], ...(o && { porte: enObjet(o) }), offres: IDS_PORTABLES.filter((x) => x !== o && PORTABLES[x].place === place).flatMap((x) => { const la = enReserve(m, x, id); return la ? [{ ...enObjet(x), la }] : []; }) };
+  });
+  const mis = places.flatMap((x) => x.porte ?? []);
+  const recu = id === ID_JOUEUR ? direOu(m, cranDe(m, id)) : null;
+  return {
+    id, places, froid: 1 - mis.reduce((n, x) => n * (1 - x.froid), 1), estime: mis.reduce((n, x) => n + x.estime, 0),
+    ...(recu && { recu, accueil: RANGS.map(({ rang: cran, nom }): VueAccueil => {
+      const r: Regard = { id: '', nom: '', attend: cran, rang: cran };
+      const prix = malusDe(m, r);
+      return { cran, nom, accueil: refusDeTenue(m, r) ? 'refus' : prix ? 'cher' : 'bien', prix };
+    }) }),
+  };
+}
 
 // ───────────── Ce que l'on en dit ─────────────
 

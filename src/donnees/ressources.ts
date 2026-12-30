@@ -169,6 +169,10 @@ const BIENS = {
   habits_noblesse: { nom: 'Habits de petite noblesse', unite: 'habit de petite noblesse', compte: ['habit de petite noblesse', 'habits de petite noblesse'], niveau: 5 },
   habits_cour: { nom: 'Habits de haute noblesse', unite: 'habit de haute noblesse', compte: ['habit de haute noblesse', 'habits de haute noblesse'], niveau: 7 },
   manteaux: { nom: 'Manteaux de fourrure', unite: 'manteau de fourrure', compte: ['manteau de fourrure', 'manteaux de fourrure'], niveau: 3 },
+  // Ce qui se met sur la tête, cousu à la même table.
+  capuchons: { nom: 'Capuchons', unite: 'capuchon', compte: ['capuchon', 'capuchons'], niveau: 3 },
+  chapeaux: { nom: 'Chapeaux de feutre', unite: 'chapeau de feutre', compte: ['chapeau de feutre', 'chapeaux de feutre'], niveau: 3 },
+  chaperons: { nom: 'Chaperons', unite: 'chaperon', compte: ['chaperon', 'chaperons'], niveau: 3 },
   cuir: { nom: 'Cuir', unite: 'pièce', compte: ['pièce de cuir', 'pièces de cuir'], niveau: 4 },
   tapis: { nom: 'Tapis', unite: 'mètre carré', compte: ['m² de tapis', 'm² de tapis'], niveau: 2 },
   meubles: { nom: 'Meubles', unite: 'meuble', compte: ['meuble', 'meubles'], niveau: 3 },

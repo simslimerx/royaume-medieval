@@ -31,7 +31,7 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bijou à l’émeraude | 420 | 42 jours |
 | Bijou au diamant | 670 | environ 2 mois |
 
-## Les 86 ressources
+## Les 89 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (47)
@@ -125,7 +125,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
-### Biens et outils (19)
+### Biens et outils (22)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -136,7 +136,10 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Tissu (coupon) | 2 | 9 |
 | Outils (outil) | 2 | 23 |
 | Tapis (mètre carré) | 2 | 27 |
+| Capuchons (capuchon) | 3 | 23 |
+| Chapeaux de feutre (chapeau de feutre) | 3 | 29 |
 | Vêtements (habit) | 3 | 36 |
+| Chaperons (chaperon) | 3 | 38 |
 | Manteaux de fourrure (manteau de fourrure) | 3 | 42 |
 | Meubles (meuble) | 3 | 43 |
 | Habits de paysan libre (habit de paysan libre) | 3 | 51 |
@@ -210,6 +213,9 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 1 habit de petite noblesse | 5 coupons de tissu, 2 pots de teinture, 2 fourrures, 4 jours de tailleur | Atelier de couture |
 | 1 habit de haute noblesse | 6 coupons de tissu, 4 pots de teinture, 3 fourrures, 1 pépite d’or, 6 jours de tailleur | Atelier de couture |
 | 1 manteau de fourrure | 2 fourrures, 1 jour de tailleur | Atelier de couture |
+| 1 capuchon | 1 coupon de tissu, 1 toison de laine, ½ jour de tailleur | Atelier de couture |
+| 1 chapeau de feutre | 3 toisons de laine, ¾ de jour de tailleur | Atelier de couture |
+| 1 chaperon | 2 coupons de tissu, 1 pot de teinture, ¾ de jour de tailleur | Atelier de couture |
 | 2 pièces de cuir | 2 peaux, ½ jour de tanneur | Tannerie |
 | 3 m² de tapis | 3 coupons de tissu, 3 toisons de laine, 1 pot de teinture, 2 jours de tisserand | Tissage |
 | 1 meuble | 6 planches, 1 poignée de clous, 1,5 jour de menuisier | Menuiserie |
@@ -632,21 +638,21 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 |---|---:|---:|---|
 | Séchoir à herbes (niv. 1) | 9 | 5 unités | légumes |
 | Sacs de grain (niv. 1) | 10 | 12 unités | blé, riz, farine, graines et plants |
-| Perche à peaux (niv. 1) | 13 | 16 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, tapis, plumes, teinture, cire |
+| Perche à peaux (niv. 1) | 13 | 16 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |
 | Jarre de terre (niv. 1) | 16 | 6 unités | lait, miel, fruits, légumes, suif, œufs |
 | Caisse de bois (niv. 2) | 26 | 20 unités | légumes, légumes de serre, fruits, paille, poterie, clous, charbon, œufs |
 | Huche à pain (niv. 2) | 34 | 16 unités | pain, farine |
 | Crochets de cheminée (niv. 3) | 42 | 12 unités | viande, poisson fumé |
 | Saloir (niv. 3) | 62 | 18 unités | viande, poisson, poisson fumé, sel |
 | Râtelier à outils (niv. 3) | 67 | 12 unités | outils |
-| Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, tapis, plumes, teinture, cire |
+| Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |
 | Casier à vin (niv. 4) | 129 | 24 unités | vin, bière |
 | Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons », poisson, œufs |
 | Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
 | Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
 | Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, poisson, sel, poterie, bougies, suif, cire, œufs |
-| Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, tapis, plumes, teinture, cire |
-| Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, tapis, plumes, teinture, cire |
+| Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |
+| Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |
 
 ## La recette de chaque meuble
 Le travail est compté au nom de l’artisan qui en fait la plus grande part. Tous les modèles d’un même meuble ont le même coût. Un tapis se paie au mètre carré.

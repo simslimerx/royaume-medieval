@@ -32,9 +32,25 @@ export type IdHabit = keyof typeof HABITS;
 export const IDS_HABITS = Object.keys(HABITS) as readonly IdHabit[];
 /** Le manteau de fourrure, par-dessus l'habit : part du froid qu'il arrête, et comment on le dit. */
 export const MANTEAU = { un: 'un manteau de fourrure', froid: 0.2 } as const;
-/** Où se porte ce que l'on met : une chose par place. */
-export type Place = 'habit' | 'manteau';
-export type IdPorte = IdHabit | 'manteaux';
+/** Ce qui se met sur la tête : comme le manteau, cela compte dehors. Rien pour le rang ni pour l'estime. */
+export const COIFFES = {
+  capuchons: { un: 'un capuchon', froid: 0.05 },
+  chapeaux: { un: 'un chapeau de feutre', froid: 0.03 },
+  chaperons: { un: 'un chaperon', froid: 0.04 },
+} as const satisfies Partial<Record<IdRessource, { un: string; froid: number }>>;
+export type IdCoiffe = keyof typeof COIFFES;
+export type IdPorte = IdHabit | 'manteaux' | IdCoiffe;
+/** Les six places où se porte ce que l'on met : une chose par place. Cou, poignet et doigt attendent les bijoux de l'orfèvre. */
+export const PLACES = { tete: 'Tête', cou: 'Cou', habit: 'Habit', manteau: 'Manteau', poignet: 'Poignet', doigt: 'Doigt' } as const;
+export type Place = keyof typeof PLACES;
+export interface FichePorte { readonly place: Place; readonly un: string; /** Part du froid qu'il arrête. */ readonly froid: number; /** Points d'estime par jour, porté. */ readonly estime: number }
+/** Tout ce qui se porte, et où. Ajouter un objet ici suffit pour qu'il se mette, s'enlève et se lise. */
+export const PORTABLES: Readonly<Record<IdPorte, FichePorte>> = {
+  ...(Object.fromEntries(IDS_HABITS.map((h) => [h, { place: 'habit', un: HABITS[h].un, froid: HABITS[h].froid, estime: HABITS[h].estime }])) as Record<IdHabit, FichePorte>),
+  manteaux: { place: 'manteau', un: MANTEAU.un, froid: MANTEAU.froid, estime: 0 },
+  ...(Object.fromEntries(Object.entries(COIFFES).map(([c, f]) => [c, { place: 'tete', ...f, estime: 0 }])) as Record<IdCoiffe, FichePorte>),
+};
+export const IDS_PORTABLES = Object.keys(PORTABLES) as readonly IdPorte[];
 /** Ce que tous les beaux habits ensemble donnent au plus d'estime par jour. */
 export const ESTIME_HABITS_MAX = 0.1;
 

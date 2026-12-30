@@ -6,8 +6,8 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { postesPres } from '../../src/simulation/cuisine';
 import { BAINS, BEAUTE, BOIS_SEC, LITS, SEL, TABLE, TAPIS, VEILLEE } from '../../src/simulation/donnees/roles';
-import { ESTIME_HABITS_MAX, HABITS, IDS_HABITS, MANTEAU } from '../../src/simulation/donnees/habits';
-import { boisDesHabits, estimeDesHabits, manteauDe, santeDeLHabit } from '../../src/simulation/habits';
+import { ESTIME_HABITS_MAX, HABITS, COIFFES, IDS_HABITS, IDS_PORTABLES, MANTEAU } from '../../src/simulation/donnees/habits';
+import { abriDeLHabit, boisDesHabits, abriDehors, estimeDesHabits, santeDeLHabit } from '../../src/simulation/habits';
 import { ouvrir } from '../../src/simulation/monde';
 import { perteDe } from '../../src/simulation/rangement';
 import { boisSec, etudeDe, estimeDesMeubles, matiereTriee, piecesALAbri, posesDe, protegeDuFroid, saisissable, saler, sommeilDuLit, tapisDe } from '../../src/simulation/roles';
@@ -261,9 +261,10 @@ describe('le manteau de fourrure', () => {
   it('cousu ailleurs, puis mis : un cinquième de froid en moins dehors ; il ne se fait plus en le mettant', () => {
     const e0 = maison([], { jour: 40, vivres: { pain: 30, bois: 30, fourrures: 3, manteaux: 1 } as Contenu });
     const loin = changer(e0, { x: moi(e0).x, y: moi(e0).y + 14 });
-    expect(S.lireManteau(e0, moi(e0).id)).toEqual({ porte: false, la: 1, froid: MANTEAU.froid });
+    const place = (e: EtatJeu, p: S.Place = 'manteau'): S.VuePlace => S.lirePlaces(e, moi(e).id)!.places.find((x) => x.place === p)!;
+    expect(place(e0)).toMatchObject({ nom: 'Manteau', offres: [{ objet: 'manteaux', nom: 'Un manteau de fourrure', la: 1, froid: MANTEAU.froid }] });
     const fourrures = maison([], { vivres: { fourrures: 3 } as Contenu });
-    expect(S.lireManteau(fourrures, moi(fourrures).id)).toBeNull();
+    expect(place(fourrures).offres).toEqual([]);
     expect(S.mettreSurLui(fourrures, moi(fourrures).id, 'manteaux')).toMatchObject({ ok: false, raison: expect.stringMatching(/pas de manteau de fourrure en réserve/) });
     const e = ok(S.mettreSurLui(loin, moi(loin).id, 'manteaux')).etat;
     expect([e.simulation!.bilan.utilise.fourrures, e.simulation!.bilan.utilise.manteaux]).toEqual([undefined, 1]);
@@ -271,7 +272,7 @@ describe('le manteau de fourrure', () => {
     expect(gele(e) / gele(loin)).toBeCloseTo(1 - MANTEAU.froid, 5);
     expect(S.mettreSurLui(e, moi(e).id, 'manteaux')).toMatchObject({ ok: false, raison: expect.stringMatching(/déjà/) });
     const sans = ok(S.enlever(e, moi(e).id, 'manteau')).etat;
-    expect([S.lireManteau(sans, moi(e).id), S.quantiteDe(sans, 'manteaux')]).toEqual([{ porte: false, la: 1, froid: MANTEAU.froid }, 1]);
+    expect([place(e).porte?.objet, place(sans).porte, place(sans).offres[0]!.la, S.quantiteDe(sans, 'manteaux')]).toEqual(['manteaux', undefined, 1, 1]);
     expect(S.enlever(sans, moi(e).id, 'manteau')).toMatchObject({ ok: false, raison: 'Il n’y a rien à enlever.' });
     verifierComptes(e);
     verifierComptes(sans);
@@ -283,11 +284,42 @@ describe('le manteau de fourrure', () => {
     const avec = (fin: number): EtatJeu => ok(S.activerRoles({ ...e, simulation: { ...e.simulation!, roles: { depuis: 0, manteaux: { [qui]: fin, parti: fin } } } })).etat;
     const bon = avec(pas + 1440);
     expect(bon.simulation!.roles).toEqual({ depuis: 0, fourres: { [qui]: 'manteaux' } });
-    expect(manteauDe(ouvrir(bon), qui)).toBe(MANTEAU.froid);
+    expect(abriDehors(ouvrir(bon), qui)).toBeCloseTo(MANTEAU.froid);
     expect([bon.simulation!.bilan.depart.manteaux, bon.simulation!.bilan.utilise.manteaux]).toEqual([1, 1]);
     expect(ok(S.activerRoles(bon)).etat).toBe(bon);
     expect(avec(pas - 1).simulation!.roles).toEqual({ depuis: 0 });
     verifierComptes(ok(S.enlever(bon, qui, 'manteau')).etat);
+  });
+});
+
+describe('les six places', () => {
+  it('une chose par place ; tout s’additionne, se relit et s’enlève ; et ce qui est porté n’est plus à vendre', () => {
+    const tout = Object.fromEntries(IDS_PORTABLES.map((o) => [o, 1])) as Contenu;
+    let e = maison([['coffre', 3, 0.6]], { jour: 40, vivres: { pain: 30, bois: 30, ...tout } as Contenu });
+    const qui = moi(e).id;
+    const nu = S.lirePlaces(e, qui)!;
+    expect(nu.places.map((p) => [p.nom, p.offres.length])).toEqual([['Tête', 3], ['Cou', 0], ['Habit', 7], ['Manteau', 1], ['Poignet', 0], ['Doigt', 0]]);
+    expect([nu.froid, nu.estime]).toEqual([0, 0]);
+    for (const o of ['capuchons', 'chaperons', 'beaux_habits', 'manteaux'] as const) e = ok(S.mettreSurLui(e, qui, o)).etat;
+    const v = S.lirePlaces(e, qui)!;
+    expect(v.places.flatMap((p) => p.porte?.objet ?? [])).toEqual(['chaperons', 'beaux_habits', 'manteaux']);
+    expect(v.froid).toBeCloseTo(1 - 0.96 * 0.9 * 0.8, 9);
+    expect(v.estime).toBe(HABITS.beaux_habits.estime);
+    // Le capuchon remplacé est de retour ; le reste n'est dans aucune réserve : rien à vendre, à offrir, ni à donner en dot.
+    expect(S.quantiteDe(e, 'capuchons')).toBe(1);
+    for (const o of ['chaperons', 'beaux_habits', 'manteaux'] as const) expect(S.quantiteDe(e, o), o).toBe(0);
+    const relu = M.deserialiser(M.serialiser(e));
+    expect(relu.ok && relu.etat.simulation!.roles).toEqual(e.simulation!.roles);
+    for (const p of ['tete', 'habit', 'manteau'] as const) e = ok(S.enlever(e, qui, p)).etat;
+    expect(S.lirePlaces(e, qui)).toEqual(nu);
+    expect(S.enlever(e, qui, 'cou')).toMatchObject({ ok: false });
+    verifierComptes(e);
+  });
+  it('la coiffe et le manteau comptent dehors, pas sous un toit', () => {
+    const e = maison([], { jour: 40, vivres: { pain: 30, bois: 30, capuchons: 1 } as Contenu });
+    const mis = ok(S.mettreSurLui(e, moi(e).id, 'capuchons')).etat;
+    expect(abriDehors(ouvrir(mis), moi(e).id)).toBeCloseTo(COIFFES.capuchons.froid, 9);
+    expect(abriDeLHabit(ouvrir(mis), moi(e).id)).toBe(0);
   });
 });
 

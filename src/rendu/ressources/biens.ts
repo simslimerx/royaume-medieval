@@ -328,6 +328,31 @@ const manteaux: Dessin = (t) => {
   forme(t, rond(0, -0.2, 0.05), t.metal(PALETTE.or, 0.6), { ep: t.fin * 1.3 });
 };
 
+const capuchons: Dessin = (t) => {
+  // Le capuchon ocre et sa collerette dentelée, la pointe rabattue.
+  const c = '#c98a26';
+  forme(t, points(-0.2, 0.02, 0.2, 0.02, 0.4, 0.3, 0.28, 0.4, 0.16, 0.32, 0, 0.44, -0.16, 0.32, -0.28, 0.4, -0.4, 0.3), assombrir(c, 0.12), { graine: 3, arete: 0.6 }, () => { for (const x of [-0.16, 0, 0.16]) trait(t, points(x * 0.6, 0.06, x * 1.5, 0.32), alpha(assombrir(c, 0.6), 0.7), 0.026); });
+  forme(t, souple(-0.24, 0.06, -0.27, -0.18, -0.1, -0.4, 0.14, -0.42, 0.42, -0.3, 0.27, -0.2, 0.26, 0.06, 0, 0.14), c, { rond: 0.4, graine: 4, arete: 0.7 });
+  forme(t, rond(-0.03, -0.09, 0.14, 0.17), '#3b2418', { ep: t.fin * 1.5 });
+};
+
+const chapeaux: Dessin = (t) => {
+  // Un feutre brun à large bord, ruban clair et plume.
+  const c = '#6d4a32';
+  forme(t, rond(0, 0.14, 0.44, 0.19), c, { graine: 3, arete: 0.7 });
+  forme(t, souple(-0.23, 0.12, -0.24, -0.12, -0.12, -0.27, 0.12, -0.27, 0.24, -0.12, 0.23, 0.12, 0, 0.19), eclaircir(c, 0.1), { rond: 0.35, graine: 5, arete: 0.7 }, () => trait(t, ligne(-0.26, 0.07, 0, 0.14, 0.26, 0.07), '#e2d0a0', 0.07));
+  forme(t, souple(0.15, 0.1, 0.2, -0.16, 0.36, -0.4, 0.38, -0.18, 0.27, 0.06), '#f4ecd8', { rond: 0.4, ep: t.fin * 1.4 }, () => trait(t, ligne(0.18, 0.08, 0.26, -0.14, 0.36, -0.36), '#a99a7c', 0.02));
+};
+
+const chaperons: Dessin = (t) => {
+  // Le bourrelet prune roulé en couronne, la cornette qui pend.
+  const c = '#7a2a78';
+  forme(t, souple(0.12, -0.12, 0.34, -0.06, 0.4, 0.18, 0.33, 0.42, 0.24, 0.4, 0.27, 0.16, 0.16, 0.06), assombrir(c, 0.15), { rond: 0.4, graine: 5 });
+  forme(t, souple(-0.26, -0.04, -0.16, -0.34, 0.08, -0.38, 0.2, -0.22, 0.22, -0.02), eclaircir(c, 0.12), { rond: 0.4, graine: 6 });
+  forme(t, rond(-0.04, 0.06, 0.34, 0.17), c, { graine: 4, arete: 0.7 }, () => { for (let i = 0; i < 6; i++) trait(t, ligne(-0.34 + i * 0.12, -0.08, -0.28 + i * 0.12, 0.06, -0.32 + i * 0.12, 0.2), alpha(assombrir(c, 0.6), 0.8), 0.028); });
+  forme(t, rond(-0.04, 0.03, 0.17, 0.06), '#3a1739', { ep: t.fin * 1.3 });
+};
+
 const tapis: Dessin = (t) => {
   // Tapis à médaillon, à plat en biais, franges aux deux bouts.
   const c = '#9d2f34';
@@ -475,5 +500,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
+  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, capuchons, chapeaux, chaperons, cuir, tapis, meubles, poterie, bougies, livres, bijoux, suif, cire,
 };
