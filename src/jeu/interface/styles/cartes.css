@@ -53,6 +53,7 @@
 .gestes-gens > .mal { color: var(--accent); }
 .gestes-gens .icone { width: 18px; height: 18px; }
 .gestes-gens b { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.phrase-gens + .phrase-gens { margin-top: -5px; }
 .phrase-gens { padding: 0 12px 9px; font-size: 12.5px; line-height: 1.3; color: var(--encre-douce); }
 
 /* Derrière le « i ». */

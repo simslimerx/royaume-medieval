@@ -68,7 +68,9 @@ export function creerCarteRencontre(session: Session, peintre: Peintre): Pick<Ca
       };
     };
     const raison = pourquoi && !c[pourquoi as keyof typeof c].possible ? c[pourquoi as keyof typeof c].dit : null;
-    return [gestes([geste('promener', 'Se promener', icone('promener'), () => f.promener()), geste('offrir', 'Offrir', icone('cadeau'), () => f.offrir()), geste('demander', 'Demander', iconeRoyaume('coeur'), () => f.demander())]), ...(raison ? [phrase(raison, 'mal')] : [])];
+    // Ce que l'on donnera se lit avant de le donner.
+    const donne = v.offrir.possible ? h('p', 'phrase-gens', nouer(`Offrir : ${v.offrir.dit}`)) : null;
+    return [gestes([geste('promener', 'Se promener', icone('promener'), () => f.promener()), geste('offrir', 'Offrir', icone('cadeau'), () => f.offrir()), geste('demander', 'Demander', iconeRoyaume('coeur'), () => f.demander())]), ...(donne ? [donne] : []), ...(raison ? [phrase(raison, 'mal')] : [])];
   };
   function lire(): VueCarte | null {
     const v = f.lire();

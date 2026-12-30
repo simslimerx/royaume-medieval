@@ -215,10 +215,13 @@ describe('une rencontre', () => {
   const vue = (e: EtatJeu): S.VuePromis => S.lirePromis(e, ALIX)!;
   it('les deux traits et les chiffres viennent de COUR ; ce que dit une case est ce qui arrive', () => {
     const c = ouvrir(plait(foyer, 48), 'rencontre', ALIX);
-    expect(c.texte()).toMatch(new RegExp(`^Alix Menuisi\\S+, \\d+ ans Vous vous entendez bien 48 Travaille chez toi Aime .+ Se promener \\+${COUR.promenade} Offrir \\+\\d+ Demander Dès ${COUR.oser}$`));
+    expect(c.texte()).toMatch(new RegExp(`^Alix Menuisi\\S+, \\d+ ans Vous vous entendez bien 48 Travaille chez toi Aime .+ Se promener \\+${COUR.promenade} Offrir \\+\\d+ Demander Dès ${COUR.oser} Offrir : \\d+ .+$`));
     expect(c.racine.tous().filter((x) => x.balise === 'em' && x.style['left']).map((x) => x.style['left'])).toEqual([`${COUR.oser}%`, `${COUR.sur}%`]);
     const gain = Number(casesDe(vue(c.s.partie.etat)).offrir.mot);
+    const { dit } = vue(c.s.partie.etat).offrir;
+    expect(c.texte().endsWith(`Offrir : ${dit}`)).toBe(true);
     c.toucher('offrir');
+    expect(c.texte(), 'rien à offrir : la ligne s’en va').not.toMatch(/Offrir :/);
     expect(vue(c.s.partie.etat).barre).toBe(48 + gain);
     expect(c.texte()).toMatch(new RegExp(`Offrir Dans ${COUR.entreCadeaux} jours`));
   });
@@ -228,6 +231,7 @@ describe('une rencontre', () => {
     const sans = (contenu: Record<string, number>): EtatJeu => avecSim(e, { ranges: [], stocks: contenu ? stocks.map((x) => ({ ...x, contenu: x.id === 'sol-900' ? contenu : {} })) : [] });
     const essayer = (x: EtatJeu): string => { const r = S.offrirA(x, ALIX); const m = casesDe(vue(x)).offrir.mot; if (r.ok) expect(vue(r.etat).barre - 48).toBe(Number(m)); return m; };
     expect(essayer(sans({ pain: 200 }))).toBe(`+${COUR.offrir}`);
+    expect(ouvrir(sans({ pain: 200 }), 'rencontre', ALIX).texte()).toMatch(/Offrir : un panier de vivres$/);
     expect(essayer(sans({ teinture: 9, planches: 9, laine: 9, bougies: 9, graines_plants: 9 }))).toBe(`+${COUR.aSonGout}`);
     expect(essayer(sans({}))).toBe('Rien à offrir');
   });
@@ -241,11 +245,11 @@ describe('une rencontre', () => {
   });
   it('demander : la question remplace les trois cases ; Pas encore les rend, Demander le fait', () => {
     const risque = ouvrir(plait(foyer, COUR.oser), 'rencontre', ALIX);
-    expect(risque.texte()).toMatch(/Demander Pas certain$/);
+    expect(risque.texte()).toMatch(/Demander Pas certain Offrir : .+$/);
     risque.toucher('demander');
     expect(risque.texte()).toMatch(/Demander Alix en mariage \? Un non : douze jours d’attente Pas encore Demander$/);
     const c = ouvrir(plait(foyer, COUR.sur), 'rencontre', ALIX);
-    expect(c.texte()).toMatch(/Demander (Elle|Il) dira oui$/);
+    expect(c.texte()).toMatch(/Demander (Elle|Il) dira oui Offrir : .+$/);
     c.toucher('demander');
     expect(c.texte()).toMatch(/Demander Alix en mariage \? Vous vous plaisez beaucoup Pas encore Demander$/);
     expect(c.cles()).toEqual(['question/non', 'question/oui']);

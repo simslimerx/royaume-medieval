@@ -7602,7 +7602,7 @@ async function maFamille(vue) {
   await o.page.waitForSelector('.carte-rencontre:visible', { timeout: 8000 });
   await o.autour(await ou('journalier-900'), 6);
   await o.attendre(1500);
-  verifier(/Vous vous plaisez 62 /.test(await carte()) && /Se promener \+8 Offrir \S.* Demander Pas certain$/.test(await carte()) && /réponse peut être non/.test(await o.page.locator('.carte-rencontre [data-cle="demander"]').getAttribute('aria-label')), `la carte dit tout (${await carte()})`);
+  verifier(/Vous vous plaisez 62 /.test(await carte()) && /Se promener \+8 Offrir \S.* Demander Pas certain Offrir : \S.*$/.test(await carte()) && /réponse peut être non/.test(await o.page.locator('.carte-rencontre [data-cle="demander"]').getAttribute('aria-label')), `la carte dit tout (${await carte()})`);
   await o.photo('la-rencontre');
   await o.page.locator('.carte-rencontre button').filter({ hasText: 'Se promener' }).click();
   await o.attendre(400);
@@ -7947,8 +7947,11 @@ async function cartesGens() {
   }, [barre, plus]);
   await rencontre(48);
   await o.attendre(900);
-  verifier(/Se promener \+8 .*Demander Dès 55$/.test(await texte('.carte-rencontre')), `une rencontre (${await texte('.carte-rencontre')})`);
+  verifier(/Se promener \+8 .*Demander Dès 55 Offrir : \S.*$/.test(await texte('.carte-rencontre')), `une rencontre (${await texte('.carte-rencontre')})`);
   await tenir('rencontre', '.carte-rencontre');
+  // Une case pâle ouverte, avec le cadeau : les deux lignes tiennent.
+  await toucher('demander');
+  await tenir('rencontre-pourquoi', '.carte-rencontre');
   await rencontre(74);
   await o.attendre(700);
   await tenir('rencontre-sure', '.carte-rencontre');
