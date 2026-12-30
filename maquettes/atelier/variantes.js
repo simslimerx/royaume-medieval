@@ -1864,7 +1864,7 @@ const toutK = (o) => (toutK0 ||= (() => {
   const T = { Récents: recentsK }, metier = (e) => /(ier|on|eur|iste|cier|teur)$/i.test(e) && !o.D.catalogue.images[e];
   for (const [f, sortes] of o.D.tout) T[f] = sortes.map((s) => {
     const l = s.l.map((v) => { const don = /^Caravane/.test(v.etat), j = v.jours * 1.27, h = Math.max(1, Math.round(j * 9)), m = [v.nom, v.im, don || v.etat === 'Gratuit' ? {} : v.prix, typeof v.jours === 'string' ? v.jours : !v.jours ? '' : v.par ? `${h} heure${h > 1 ? 's' : ''} ${v.par}` : j < 0.9 ? `${h} heure${h > 1 ? 's' : ''}` : `${Math.round(j)} jour${Math.round(j) > 1 ? 's' : ''}`, 1, don ? 'Dans ta caravane' : '']; Object.assign(m, { f, id: v.id, sert: v.sert, etat: v.vu ? v.etat : `Niveau ${v.niveau}`, mal: v.vu && v.mal, metier: v.vu && v.mal && metier(v.etat) ? v.etat.toLowerCase() : '', loin: !v.vu, niveau: v.niveau }); return m; });
-    const de = (s.nom === 'Champ' && l[0]) || l.find((m) => m[5]) || l.filter((m) => !m.loin && !m.mal && !MANQUE_K(m).length).at(-1) || l[0], x = [s.nom, de[1], {}, '', l.length]; return Object.assign(x, { l, f, de: de[0] });
+    const de = (/^(Champ|Mon terrain)$/.test(s.nom) && l[0]) || l.find((m) => m[5]) || l.filter((m) => !m.loin && !m.mal && !MANQUE_K(m).length).at(-1) || l[0], x = [s.nom, de[1], {}, '', l.length]; return Object.assign(x, { l, f, de: de[0] });
   });
   T.Champs[0][1] = '1jd5aah1hxiagl'; const un = (f, n) => T[f].find((x) => x[0] === n); recentsK.push(...[['Dormir', 'Lit'], ['Clôtures', 'Clôture'], ['Abris', 'Réserves'], ['Ranger', 'Coffre']].map(([f, n]) => un(f, n)).filter(Boolean)); return T;
 })());
@@ -1926,8 +1926,8 @@ function modeK(jeu, o, accueil) {
     E.glisse = jeu.querySelector('.cartes-k')?.scrollLeft || 0;
     E.chose = x; const M = premierK(x, o), l = modelesK(x, o), une = [...x]; une.f = familleK(x); const lignes = l.length ? l : [une], vise = lignes.find((m) => m[0] === M?.de) || lignes[0]; let vu = vise, teinte = 0, haut = null;
     const p = faire('<div class="petit-menu large liste-k"></div>'); let retour = null;
-    const prendre = (m, im) => { if (m.loin) return dire(`Il faut le niveau ${m.niveau}.`); if (m.metier) return dire(`Il faut un ${m.metier}.`); const y = [...m]; y.f = m.f; if (im) y[1] = im; y[1] ||= x[1]; y.don = m.etat; if (TRACER_K[x[0]]) return tracerK(E, y, TRACER_K[x[0]]); if (PEINDRE_K[x[0]]) return peindreK(E, y, PEINDRE_K[x[0]]); E.placer(y); };
-    const MOT = TRACER_K[x[0]] ? 'Tracer' : !PEINDRE_K[x[0]] ? 'Placer' : PEINDRE_K[x[0]].coins ? 'Tracer' : 'Peindre';
+    const prendre = (m, im) => { if (m.loin) return dire(`Il faut le niveau ${m.niveau}.`); if (m.metier) return dire(`Il faut un ${m.metier}.`); const y = [...m]; y.f = m.f; if (im) y[1] = im; y[1] ||= x[1]; y.don = m.etat; if (x[0] === 'Mon terrain') return peindreK(E, y, PEINDRE_K[y[0]]); if (TRACER_K[x[0]]) return tracerK(E, y, TRACER_K[x[0]]); if (PEINDRE_K[x[0]]) return peindreK(E, y, PEINDRE_K[x[0]]); E.placer(y); };
+    const MOT = TRACER_K[x[0]] ? 'Tracer' : x[0] === 'Mon terrain' ? 'Peindre' : !PEINDRE_K[x[0]] ? 'Placer' : PEINDRE_K[x[0]].coins ? 'Tracer' : 'Peindre';
     const vignette = (m) => { const i = imageK(m[1] ? m : [0, x[1] && lignes.length === 1 ? x[1] : null], o, familleK(x)); i.classList.add('vignette'); return i; };
     const liste = () => {
       const z = faire('<div class="fenetre-crans"></div>'); retour = null; T.querySelector('h2').textContent = x[0];
@@ -2011,7 +2011,7 @@ const PEINDRE_K = {
 /** Par mètre carré : graines, ce que l'on récolte, combien ; et si cela se sème à l'automne. */
 const CULTURE_K = { Légumes: [0.05, 'Légumes', 0.45], Raves: [0.05, 'Légumes', 0.4, 1], Choux: [0.05, 'Légumes', 0.55], Pois: [0.05, 'Légumes', 0.42], Oignons: [0.05, 'Légumes', 0.5], Herbes: [0.04, 'Légumes', 0.15], Blé: [0.05, 'Blé', 0.25], Seigle: [0.05, 'Blé', 0.22], Orge: [0.05, 'Blé', 0.24], Avoine: [0.05, 'Blé', 0.18], Lin: [0.06, 'Tissu', 0.06] };
 const peindreK = (E, x, R) => {
-  const { calque, o } = E, nom = E.chose[0], bas = E.bas, H = PRIS_K.map((r) => r), dans = (l, X, Y) => l.some(([a, b, w, h]) => X > a && X < a + w && Y > b && Y < b + h);
+  const { calque, o } = E, nom = E.chose[0] === 'Mon terrain' ? x[0] : E.chose[0], bas = E.bas, H = PRIS_K.map((r) => r), dans = (l, X, Y) => l.some(([a, b, w, h]) => X > a && X < a + w && Y > b && Y < b + h);
   E.fermer(); const r = calque.getBoundingClientRect(), W = r.width, Ht = r.height, cx = W / 2, cy = Ht / 2 + 8, dpr = 2, t = document.createElement('canvas'), g = t.getContext('2d'); t.className = 'toile-k'; t.width = W * dpr; t.height = Ht * dpr; calque.append(t);
   let larg = R.l[Math.min(1, R.l.length - 1)], gomme = false, remplir = false, trait = null, ici = null, depart = null; const peintes = new Map(), traits = [], im = new Image(); im.onload = () => dessiner(); if (x[1]) im.src = o.D.images[x[1]];
   const creux = E.creuses ||= new Set(), semes = E.semes ||= new Set();
