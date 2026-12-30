@@ -308,5 +308,6 @@ export { CHIEN, EQUIPEMENTS_CHASSE, FICHES_GIBIER, type IdEquipement, type Offre
 export const nomDuBatiment = sure('nomDuBatiment', S.nomDuBatiment, 'Maison');
 export const nomDuLieu = sure('nomDuLieu', S.nomDuLieu, 'Ce lieu');
 export const nomSurPlace = sure('nomSurPlace', S.nomSurPlace, 'Ce lieu');
+export const offrirPancartes = sure('offrirPancartes', S.offrirPancartes, REFUS);
 /** Un geste n'échoue jamais pour un numéro : au pire, on garde son résultat tel quel. */
 export const suivreNumeros: typeof S.suivreNumeros = (avant, apres) => sure('suivreNumeros', S.suivreNumeros, apres)(avant, apres);

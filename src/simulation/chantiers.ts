@@ -430,6 +430,11 @@ export function inscrireBati(m: Monde, l: { maison: PlanMaison; meubles: EtatJeu
   inscrireTraces(m, l.traces);
   publier(m);
 }
+/** Une pancarte donnée à une ancienne partie est déjà là, et ne rend rien si on l'enlève. */
+export function inscrireOffert(m: Monde, e: EtatJeu['exterieurs'][number]): void {
+  if (m.sim.faits) m.sim.faits = [...m.sim.faits, { id: e.id, genre: 'exterieur', type: e.type, x: e.x, y: e.y, qualite: 1, offert: true }];
+  publier(m);
+}
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */
 export const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
 /** Quelque chose attend-il d'être démoli ? À revoir toutes les heures (`temps.ts`). */

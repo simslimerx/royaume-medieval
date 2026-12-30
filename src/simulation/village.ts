@@ -31,6 +31,7 @@ import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
 import { prendre } from './stocks';
 import { vieillirToit } from './usure';
+import { cleMaison, nomDonne, pancarteDuLieu, planterOfferte, recopier } from './noms-lieux';
 import { type ResultatTache, commander } from './taches';
 
 /** Ce que vivent ensemble les familles installées et le joueur : versements, estime, réputation, aide, départs, maisons laissées, lieux communs (lots A3 à A5). */
@@ -124,10 +125,14 @@ function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: Cau
   // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
   const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)) } : terre;
   const plan = f.maison ?? m.etat.maisons.find((h) => h.id === terre.maisonId);
+  const aUnNom = !!f.maison && nomDonne(m.etat, cleMaison(f.maison.id)) !== undefined;
   const laissee: MaisonLaissee | null = plan && (f.maison || terre.vendue) ? {
     id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas,
-    exterieurs: (f.exterieurs ?? []).map((x) => (x.texte === undefined ? x : { ...x, texte: 'À vendre' })), ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }),
+    exterieurs: (f.exterieurs ?? []).map((x) => (x.texte === undefined || aUnNom ? x : { ...x, texte: 'À vendre' })), ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }),
   } : null;
+  // La maison garde son nom, donc sa pancarte (décision 6) ; sans nom, elle dit qu'elle est à vendre. Celle d'une maison du joueur ne dit plus qui y vivait.
+  const pancarte = terre.maisonId === undefined ? undefined : pancarteDuLieu(m.etat, cleMaison(terre.maisonId));
+  if (pancarte !== undefined && nomDonne(m.etat, cleMaison(terre.maisonId!)) === undefined && m.etat.exterieurs.find((x) => x.id === pancarte)?.texte === `Les ${f.nom}`) recopier(m, pancarte, `Les ${f.nom}`, '');
   inscrire(m, { emporte, perdu: laisse, piecesParties: f.bourse });
   const { compte: _compte, ...nue } = repartir(m, f);
   changer(m, nue);
@@ -164,12 +169,13 @@ export function reprendre(m: Monde, f: Famille, l: MaisonLaissee, de: Vec): Fami
   const chemin = marcher(m, de, { x: but.x, y: but.y, portee: entree ? 0.8 : 2.5 });
   if (!chemin) return null;
   const prix = Math.min(f.bourse, prixLaissee(m.etat, l));
+  const aUnNom = nomDonne(m.etat, cleMaison(l.maison.id)) !== undefined;
   ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
   inscrire(m, { piecesRachat: prix, piecesVenues: prix });
   return {
     ...f, bourse: f.bourse - prix, terre: { ...terre, depuis: m.sim.pas },
     ...(!logee && {
-      maison: l.maison, meubles: l.meubles, traces: l.traces, exterieurs: l.exterieurs.map((x) => (x.texte === undefined ? x : { ...x, texte: `Les ${f.nom}` })),
+      maison: l.maison, meubles: l.meubles, traces: l.traces, exterieurs: l.exterieurs.map((x) => (x.texte === undefined || aUnNom ? x : { ...x, texte: `Les ${f.nom}` })),
       chantier: { fait: 60, debout: 0, couverte: 0, maison: 30 },
     }),
     chemins: trajets ?? { entree: [entree ?? but] }, trajet: { points: [...chemin, entree ?? chemin.at(-1)!], depuis: m.sim.pas, fin: m.sim.pas },
@@ -184,6 +190,8 @@ export const racheterMaison = (recu: EtatJeu, id: string): ResultatTache =>
     if (m.sim.pieces < prix) return { raison: `Il te manque ${nombre(Math.ceil(prix - m.sim.pieces))} pièces.` };
     m.sim.pieces -= prix;
     const etat = etatLaissee(l, m.sim.pas);
+    // Son nom vient avec elle, et une pancarte pour le porter : la leur, contre ses murs.
+    const sonNom = nomDonne(m.etat, cleMaison(l.maison.id));
     ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
     inscrire(m, { piecesRachat: prix });
     let maisonId = l.terre.maisonId;
@@ -204,6 +212,7 @@ export const racheterMaison = (recu: EtatJeu, id: string): ResultatTache =>
       m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.map((x) => cales.get(x.id) ?? x) };
       inscrireBati(m, { ...siens, exterieurs: [...cales.values()] });
       maisonId = siens.maison.id;
+      if (sonNom !== undefined) planterOfferte(m, cleMaison(maisonId), sonNom, sonNom, l.exterieurs.find((x) => x.texte !== undefined));
     }
     // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.
     if (maisonId) vieillirToit(m, maisonId, etat);

@@ -1,17 +1,22 @@
 import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
-import { PORTEE_PANCARTE, bordPancarte, ecartAuBati, pieceSous, porteUnNom, toutEnHalle } from '../modele';
-import { distancePolygone } from '../modele/geometrie';
-import { parIdentifiant } from '../modele/index-spatial';
-import { empriseObjet, rayonPied } from '../modele/regles';
+import { PORTEE_PANCARTE, bordPancarte, cotesDuBati, ecartAuBati, estAMoi, pieceSous, porteUnNom, toutEnHalle } from '../modele';
+import { numeros } from '../modele/etat';
+import { distance, distancePolygone } from '../modele/geometrie';
+import { objetsAutour, parIdentifiant } from '../modele/index-spatial';
+import { solDehorsEn } from '../modele/dallage';
+import { empriseObjet, fauteExterieur, rayonPied } from '../modele/regles';
+import { nettoyerTexte } from '../modele/texte';
 import type { Vec } from '../rendu/contrat';
+import { inscrireOffert } from './chantiers';
 import { dansLaRegion, enclosQuiA, regionDe } from './clos';
 import { nomDuChamp } from './cultures';
 import { ELEVAGE } from './donnees/elevage';
-import { ATELIERS_DEHORS, PORTEE } from './donnees/noms-lieux';
+import { ATELIERS_DEHORS, LETTRES, OFFERTE, PORTEE } from './donnees/noms-lieux';
 import type { Enclos } from './elevage-etat';
 import type { Famille } from './familles-etat';
 import { occupants } from './familles-union';
+import { batiDe } from './grille';
 import type { EtatLieux, LienPancarte } from './noms-lieux-etat';
 import { type Monde, memoire, version } from './monde';
 import { type ResultatTache, commander } from './taches';
@@ -213,7 +218,13 @@ export function liensDe(etat: EtatJeu): Liens {
     }
     const siennes = etat.exterieurs.filter((e) => porteUnNom(e.type));
     const a = (id: string, cle: string, e: Pancarte): boolean => { const l = lieux.get(cle); return !!l && !par.has(cle) && !de.has(id) && ecartAuLieu(etat, l, e) !== null; };
-    for (const e of siennes) { const x = s.lieux?.pancartes?.[e.id]; const cle = x && lieuDuLien(etat, x); if (cle && a(e.id, cle, e)) lier(e.id, cle); }
+    // Celles qui portent un nom d'abord : deux maisons réunies, ou deux champs, ne perdent pas le leur.
+    for (const nomme of [true, false]) for (const e of siennes) {
+      const x = s.lieux?.pancartes?.[e.id];
+      if (!x || !!x.nom !== nomme) continue;
+      const cle = lieuDuLien(etat, x);
+      if (a(e.id, cle, e) || (x.ici && distance(x.ici, e) < 0.01 && lieux.has(cle) && !par.has(cle))) lier(e.id, cle);
+    }
     for (const e of siennes) if (!de.has(e.id)) {
       const l = [...lieux.keys()].filter((cle) => a(e.id, cle, e));
       if (l.length === 1) lier(e.id, l[0]!);
@@ -234,7 +245,7 @@ export function aPorteeDuLieu(etat: EtatJeu, cle: string, e: Pick<Pancarte, 'typ
   return !!l && ecartAuLieu(etat, l, { id: '', modele: 0, graine: 1, angle: 0, ...e }) !== null;
 }
 const PAS_LA = 'Cette pancarte est trop loin de ce lieu.';
-const lienVers = (etat: EtatJeu, cle: string): LienPancarte => { const h = parIdentifiant(etat.maisons).get(lieuDe(etat, cle)?.id ?? ''); return { lieu: cle, ...(h && { pieces: h.pieces.map((p) => p.id) }) }; };
+const lienVers = (etat: EtatJeu, cle: string, nom?: string): LienPancarte => { const h = parIdentifiant(etat.maisons).get(lieuDe(etat, cle)?.id ?? ''); return { lieu: cle, ...(h && { pieces: h.pieces.map((p) => p.id) }), ...(nom && { nom }) }; };
 const ecrireLien = (m: Monde, id: string, x: LienPancarte): void => void (m.sim.lieux = { ...m.sim.lieux, pancartes: { ...m.sim.lieux?.pancartes, [id]: x } });
 /** « Cette pancarte est pour… » : la réponse se garde, et ne se recalcule plus d'après la distance. */
 export const rattacherPancarte = (recu: EtatJeu, id: string, cle: string): ResultatTache =>
@@ -250,21 +261,195 @@ export const rattacherPancarte = (recu: EtatJeu, id: string, cle: string): Resul
 
 // ───────────── Les noms ─────────────
 
-/** Dans une liste ou un message, où il faut dire lequel : « Halle 2 ». */
-export function nomDuLieu(etat: EtatJeu, cle: string): string {
+/** Le nom que le joueur a donné à ce lieu ; undefined : aucun, ou sa pancarte n'est plus là. */
+export function nomDonne(etat: EtatJeu, cle: string): string | undefined {
+  const s = etat.simulation;
+  const id = pancarteDuLieu(etat, cle);
+  // Un enclos déjà nommé, dans une ancienne partie où aucune pancarte n'a trouvé sa place : son nom reste.
+  if (id === undefined) return cle.startsWith('enclos/') ? s?.elevage?.enclos.find((e) => e.id === cle.slice(7))?.nom : undefined;
+  return s?.lieux?.pancartes?.[id]?.nom;
+}
+/** Ce que c'est, et lequel : « Halle 2 », même quand il a un nom. */
+export function sorteDuLieu(etat: EtatJeu, cle: string): string {
   const l = lieuDe(etat, cle);
   if (!l) return 'Ce lieu';
   const n = numeroDuLieu(etat, l);
   return n === null ? l.nu : `${l.nu} ${n}`;
 }
-/** Sur le lieu lui-même, dans son petit menu : « Halle ». */
-export const nomSurPlace = (etat: EtatJeu, cle: string): string => lieuDe(etat, cle)?.nu ?? 'Ce lieu';
-/** Au milieu d'une phrase : « la halle 2 », « l’enclos des moutons ». */
+/** Dans une liste ou un message, où il faut dire lequel : « La Grande Halle », sinon « Halle 2 ». */
+export const nomDuLieu = (etat: EtatJeu, cle: string): string => nomDonne(etat, cle) ?? sorteDuLieu(etat, cle);
+/** Sur le lieu lui-même, dans son petit menu : « La Grande Halle », sinon « Halle ». */
+export const nomSurPlace = (etat: EtatJeu, cle: string): string => nomDonne(etat, cle) ?? lieuDe(etat, cle)?.nu ?? 'Ce lieu';
+const PETIT_MOT = /^(le|la|les) (?=\S)|^l[’'](?=\S)/i;
+/** Au milieu d'une phrase : « la Grande Halle », « Bellevue », « la halle 2 », « l’enclos des moutons ». */
 export function leLieu(etat: EtatJeu, cle: string): string {
+  const nom = nomDonne(etat, cle);
+  if (nom !== undefined) return nom.replace(PETIT_MOT, (x) => x.toLowerCase());
   const l = lieuDe(etat, cle);
-  return l ? `${l.article}${l.article === 'l’' ? '' : ' '}${enPhrase(nomDuLieu(etat, cle))}` : 'ce lieu';
+  return l ? `${l.article}${l.article === 'l’' ? '' : ' '}${enPhrase(sorteDuLieu(etat, cle))}` : 'ce lieu';
 }
 /** Le même en tête de phrase : « La halle 2 ». */
 export const LeLieu = (etat: EtatJeu, cle: string): string => enTete(leLieu(etat, cle));
+/** Après un verbe : « à la Grande Halle », « au Vieux Logis », « aux Tilleuls », « à l’Aire » ; sans petit mot devant, deux points : « : Bellevue ». Avec l'espace d'avant. */
+export function aCeLieu(etat: EtatJeu, cle: string): string {
+  const t = leLieu(etat, cle);
+  const m = PETIT_MOT.exec(t)?.[0].trim();
+  return m === undefined ? ` : ${t}` : m === 'le' ? ` au ${t.slice(3)}` : m === 'les' ? ` aux ${t.slice(4)}` : ` à ${t}`;
+}
 /** Un bâtiment du joueur ; une demeure creusée n'en est pas un. */
 export const nomDuBatiment = (etat: EtatJeu, maisonId: string): string => (lieuDe(etat, cleMaison(maisonId)) ? nomDuLieu(etat, cleMaison(maisonId)) : 'Dans la montagne');
+/** Au milieu d'une phrase, un bâtiment : « la halle 2 ». */
+export const leBatiment = (etat: EtatJeu, maisonId: string): string => (lieuDe(etat, cleMaison(maisonId)) ? leLieu(etat, cleMaison(maisonId)) : 'la montagne');
+
+/** La famille qui vit là, sur sa terre ou dans une maison du joueur. */
+export const habitants = (etat: EtatJeu, l: Lieu): Famille | undefined => (l.genre === 'maison' ? etat.simulation?.familles?.familles.find((f) => (f.terre?.facon === 'maison' ? f.terre.maisonId === l.id : f.maison?.id === l.id)) : undefined);
+
+const pareils = (a: string, b: string): boolean => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
+/** Ce que l'on lira si l'on garde ce texte : le nom, avec « 2 » s'il est déjà pris, et à qui. '' : rien d'écrit, on lira de nouveau ce que c'est. */
+export function essayerNom(etat: EtatJeu, cle: string, texte: string): { nom: string; pris?: string } {
+  const net = nettoyerTexte(texte, LETTRES.lieu);
+  if (!net) return { nom: '' };
+  const autres = [...lieuxDe(etat).keys()].filter((c) => c !== cle).map((c) => [c, nomDuLieu(etat, c)] as const);
+  const chez = autres.find(([, n]) => pareils(n, net))?.[0];
+  if (chez === undefined) return { nom: net };
+  let k = 2;
+  while (autres.some(([, n]) => pareils(n, `${net} ${k}`))) k++;
+  return { nom: `${net} ${k}`, pris: nomDonne(etat, chez) === undefined ? '' : sorteDuLieu(etat, chez) };
+}
+/** Écrit sur une pancarte, celle du joueur ou celle d'une famille. '' : plus rien. */
+function ecrireDessus(m: Monde, id: string, texte: string): void {
+  const change = (l: readonly Pancarte[]): Pancarte[] => l.map((e) => { if (e.id !== id) return e; const { texte: _texte, ...nue } = e; return texte ? { ...nue, texte } : nue; });
+  if (parIdentifiant(m.etat.exterieurs).has(id)) m.etat = { ...m.etat, exterieurs: change(m.etat.exterieurs) };
+  else if (m.sim.familles) m.sim.familles = { ...m.sim.familles, familles: m.sim.familles.familles.map((f) => (f.exterieurs?.some((e) => e.id === id) ? { ...f, exterieurs: change(f.exterieurs) } : f)) };
+}
+/** Change ce qui est écrit, si c'est `avant`, ou s'il n'y a rien : un texte du joueur reste. */
+export function recopier(m: Monde, id: string, avant: string, apres: string): void {
+  const e = parIdentifiant(m.etat.exterieurs).get(id) ?? m.sim.familles?.familles.flatMap((f) => f.exterieurs ?? []).find((x) => x.id === id);
+  if (e && (e.texte === undefined || e.texte === avant)) ecrireDessus(m, id, apres);
+}
+export const SANS_PANCARTE = 'Pose d’abord une pancarte : sans elle, ce lieu n’a pas de nom.';
+/** « Garder » : le nom de ce lieu, écrit sur sa pancarte. Vide : il n'en a plus, et la pancarte reste. Rien à payer, rien à attendre : il se lit aussitôt. */
+export const nommerLieu = (recu: EtatJeu, cle: string, texte: string): ResultatTache =>
+  commander(recu, (m) => {
+    const etat: EtatJeu = m.etat;
+    const l = lieuDe(etat, cle);
+    if (!l) return { raison: 'Ce lieu n’est plus là.' };
+    const id = pancarteDuLieu(etat, cle);
+    if (id === undefined) return { raison: SANS_PANCARTE };
+    if (l.chez !== undefined && !etat.simulation!.familles!.familles.some((f) => f.id === l.chez)) return { raison: 'Cette maison est à vendre.' };
+    const { nom } = essayerNom(etat, cle, texte);
+    ecrireLien(m, id, lienVers(etat, cle, nom));
+    const eux = habitants(etat, l);
+    ecrireDessus(m, id, nom || (eux ? `Les ${eux.nom}` : ''));
+    return { avis: nom ? `C’est noté : ${nom}.` : `Plus de nom : on lit de nouveau « ${l.nu} ».` };
+  });
+
+/** Un geste qui prend son nom à un lieu encore debout : sa pancarte s'en va, ou n'est plus à sa portée. À demander par « Oui ». `partie` : la pancarte elle-même est enlevée. */
+export interface NomPerdu { readonly cle: string; readonly nom: string; /** Ce qu'on lira ensuite, sur place. */ readonly nu: string; readonly partie: boolean }
+export function nomsPerdus(avant: EtatJeu, apres: EtatJeu): readonly NomPerdu[] {
+  const s = avant.simulation;
+  if (!s?.lieux?.pancartes || avant === apres) return [];
+  const suite = apres.simulation?.parcelles.length && (avant.dallages !== apres.dallages || avant.maisons !== apres.maisons) ? champsApres(avant, apres) : apres;
+  return [...liensDe(avant).par].flatMap(([cle, id]): NomPerdu[] => {
+    const nom = nomDonne(avant, cle);
+    // Le lieu lui-même s'en va : son nom part avec lui, et la pancarte reste debout.
+    if (nom === undefined || !lieuDe(suite, cle) || nomDonne(suite, cle) === nom) return [];
+    return [{ cle, nom, nu: lieuDe(avant, cle)!.nu, partie: !parIdentifiant(apres.exterieurs).has(id) }];
+  });
+}
+/** Les champs tels que ce geste va les laisser : un chemin peint, une maison tracée dessus en ôtent des cases dès que le temps passe. */
+function champsApres(avant: EtatJeu, apres: EtatJeu): EtatJeu {
+  const s = apres.simulation!;
+  const prise = (e: EtatJeu, c: Vec): boolean => { const p = { x: c.x + 0.5, y: c.y + 0.5 }; return solDehorsEn(e, p) !== null || !!pieceSous(e, p); };
+  const parcelles = s.parcelles.map((p) => { const cases = p.cases.filter((c) => !prise(apres, c) || prise(avant, c)); return cases.length === p.cases.length ? p : { ...p, cases }; });
+  return parcelles.some((p, i) => p !== s.parcelles[i]) ? { ...apres, simulation: { ...s, parcelles } } : apres;
+}
+
+/** Deux lieux n'en font plus qu'un, `garde` : le nom du plus grand. L'autre pancarte reste debout, avec son texte. */
+export function reunirNoms(m: Monde, garde: string, absorbe: string, plusGrand: boolean): void {
+  const l = m.sim.lieux?.pancartes;
+  if (!l || !Object.values(l).some((x) => x.lieu === absorbe)) return;
+  const deux = Object.values(l).some((x) => x.lieu === garde && x.nom) && Object.values(l).some((x) => x.lieu === absorbe && x.nom);
+  const sansNom = ({ nom: _nom, ...x }: LienPancarte): LienPancarte => x;
+  m.sim.lieux = { ...m.sim.lieux, pancartes: Object.fromEntries(Object.entries(l).map(([id, x]) => {
+    if (x.lieu !== garde && x.lieu !== absorbe) return [id, x];
+    const perd = deux && (x.lieu === absorbe) !== plusGrand;
+    return [id, { ...(perd ? sansNom(x) : x), lieu: garde }];
+  })) };
+}
+/** Un champ coupé en plusieurs : le nom reste au morceau qui a la pancarte ; sinon au plus grand, qui garde l'identifiant (`lots.ts`). Les morceaux, le plus grand d'abord. */
+export function couperNoms(m: Monde, morceaux: readonly { id: string; cases: readonly Vec[] }[]): void {
+  const l = m.sim.lieux?.pancartes;
+  const [premier] = morceaux;
+  if (!l || !premier) return;
+  for (const [id, x] of Object.entries(l)) {
+    const e = x.lieu === `champ/${premier.id}` && parIdentifiant(m.etat.exterieurs).get(id);
+    if (!e) continue;
+    const loin = (q: { cases: readonly Vec[] }): number => q.cases.reduce((d, c) => Math.min(d, versCase(e, c)), Infinity) - bordPancarte(e);
+    if (loin(premier) <= PORTEE.champ) continue;
+    const chez = morceaux.find((q) => loin(q) <= PORTEE.champ);
+    if (chez) ecrireLien(m, id, { ...x, lieu: `champ/${chez.id}` });
+  }
+}
+
+// ───────────── La pancarte offerte ─────────────
+
+/** Où planter une pancarte pour ce lieu : contre un mur près de la porte, ou dans l'enclos près de sa clôture. `loin` : faute de place, tout autour, hors de portée. Null : il n'y en a nulle part. */
+function placePour(etat: EtatJeu, l: Lieu): { x: number; y: number; loin: boolean } | null {
+  const essai = (p: Vec): Pancarte => ({ id: '', type: OFFERTE.type, modele: 0, graine: 1, angle: 0, x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 });
+  const bord = bordPancarte(essai({ x: 0, y: 0 }));
+  const h = parIdentifiant(etat.maisons).get(l.id);
+  const portes = h ? batiDe(h).portes.map((o) => o.centre) : [];
+  const libre = (p: Vec): boolean => {
+    const e = essai(p);
+    return estAMoi(etat, Math.floor(e.x), Math.floor(e.y)) && !fauteExterieur(etat, e) && !portes.some((q) => distance(q, e) < 1.1) && (!h || !pieceSous(etat, e)) && !objetsAutour(etat, { x0: e.x - 1, y0: e.y - 1, x1: e.x + 1, y1: e.y + 1 }).some((o) => distance(o, e) < Math.max(0.6, rayonPied(o) + 0.4));
+  };
+  const pres: Vec[] = [];
+  if (h) for (const f of cotesDuBati(h)) {
+    const long = distance(f.a, f.b);
+    for (let t = 0.4; t <= long - 0.4; t += 0.25) pres.push({ x: f.a.x + ((f.b.x - f.a.x) * t) / long + f.n.x * (f.demi + bord + 0.15), y: f.a.y + ((f.b.y - f.a.y) * t) / long + f.n.y * (f.demi + bord + 0.15) });
+  } else if (l.genre === 'enclos') pres.push(...[...regionDe(etat, l).milieux].reverse());
+  const [cible] = portes.length ? portes : [l];
+  if (h) pres.sort((a, b) => distance(a, cible!) - distance(b, cible!));
+  const ici = pres.find((p) => libre(p) && aPorteeDuLieu(etat, l.cle, essai(p)));
+  if (ici) { const e = essai(ici); return { x: e.x, y: e.y, loin: false }; }
+  for (let r = 1; r <= OFFERTE.loin; r += 0.5) for (let k = 0; k < 24; k++) {
+    const p = { x: l.x + r * Math.cos((k * Math.PI) / 12), y: l.y + r * Math.sin((k * Math.PI) / 12) };
+    if (libre(p)) { const e = essai(p); return { x: e.x, y: e.y, loin: !aPorteeDuLieu(etat, l.cle, e) }; }
+  }
+  return null;
+}
+/** Plante une pancarte toute faite, sans rien coûter ni rien rendre à qui la démolirait. `sinon` : là, faute de mieux. Faux : pas de place. */
+export function planterOfferte(m: Monde, cle: string, texte: string, nom?: string, sinon?: Vec): boolean {
+  const l = lieuDe(m.etat, cle);
+  const p = l && (placePour(m.etat, l) ?? (sinon && { x: sinon.x, y: sinon.y, loin: true }));
+  if (!p) return false;
+  const n = numeros(m.etat);
+  const id = n.id('objet');
+  const e: Pancarte = { id, type: OFFERTE.type, modele: 0, graine: n.graine(id), x: p.x, y: p.y, angle: 0, texte };
+  m.etat = { ...m.etat, exterieurs: [...m.etat.exterieurs, e], compteur: n.compteur } as EtatJeu;
+  inscrireOffert(m, e);
+  ecrireLien(m, id, { ...lienVers(m.etat, cle, nom), ...(p.loin && { ici: { x: p.x, y: p.y } }) });
+  return true;
+}
+/**
+ * À l'ouverture d'une ancienne partie, UNE seule fois : une pancarte pour chaque famille logée dans une maison du joueur (on peut ainsi toujours changer son nom), et pour chaque
+ * enclos qui a déjà un nom. L'état lui-même s'il n'y a rien à offrir. Sans place, l'enclos garde son nom, et l'on essaiera de nouveau à la prochaine ouverture.
+ */
+export function offrirPancartes(etat: EtatJeu): ResultatTache {
+  const s = etat.simulation;
+  if (!s || !etat.carte || s.seulement || s.lieux?.offertes) return { ok: true, etat };
+  const logees = (s.familles?.familles ?? []).flatMap((f) => (f.terre?.facon === 'maison' && f.terre.maisonId !== undefined ? [{ cle: cleMaison(f.terre.maisonId), nom: f.nom }] : []));
+  const enclos = (s.elevage?.enclos ?? []).filter((e) => e.nom);
+  if (!logees.length && !enclos.length) return { ok: true, etat };
+  return commander(etat, (m) => {
+    for (const f of logees) if (pancarteDuLieu(m.etat, f.cle) === undefined) planterOfferte(m, f.cle, `Les ${f.nom}`);
+    for (const e of enclos) {
+      const cle = `enclos/${e.id}`;
+      const id = pancarteDuLieu(m.etat, cle);
+      if (id !== undefined) { ecrireLien(m, id, lienVers(m.etat, cle, e.nom)); ecrireDessus(m, id, e.nom!); } else if (!planterOfferte(m, cle, e.nom!, e.nom)) continue;
+      m.sim.elevage = { ...m.sim.elevage!, enclos: m.sim.elevage!.enclos.map((x) => { if (x.id !== e.id) return x; const { nom: _nom, ...reste } = x; return reste; }) };
+    }
+    m.sim.lieux = { ...m.sim.lieux, offertes: true };
+  });
+}

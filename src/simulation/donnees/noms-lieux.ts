@@ -10,3 +10,7 @@ export const ATELIERS_DEHORS: Readonly<Record<string, string>> = {
 };
 /** Où planter la pancarte (m), de son bord à celui du lieu. Une maison et une halle : `PORTEE_PANCARTE`, dans le modèle. Une zone commune : dedans. */
 export const PORTEE = { enclos: 0.6, champ: 0.6, atelier: 1 } as const;
+/** Un nom fait tant de lettres au plus ; celui d'une famille, un peu moins. Avec le « 2 » que le jeu ajoute, ou venu d'une ancienne partie, il peut être plus long : on le garde entier. */
+export const LETTRES = { lieu: 24, famille: 20, relu: 40 } as const;
+/** La pancarte offerte aux anciennes parties : la plus simple. `loin` : jusqu'où lui chercher une place, quand il n'y en a pas contre le lieu (m). */
+export const OFFERTE = { type: 'pancarte_piquet', loin: 12 } as const;

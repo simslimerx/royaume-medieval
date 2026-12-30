@@ -24,7 +24,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { attendLeBeau, foinAuSoleil, herbeMouillee, partDuFoin, pluieEnVue, rentrerVert } from './meteo';
 import { faitSec } from './eau';
 import type { Depart, EtatElevage, Enclos, Gardes, Pre, QuoiDeNeuf, Surplus, Troupe } from './elevage-etat';
-import { leLieu, nomDuLieu } from './noms-lieux';
+import { leLieu, nomDuLieu, reunirNoms } from './noms-lieux';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
 import { chargesDeFumier } from './lots';
 import { entend } from './ordres';
@@ -185,6 +185,7 @@ function reunir(m: Monde): void {
     const { fumier: _fumier, tonte: _tonte, ...reste } = a;
     const fumier = Math.min(FUMIER.max, (a.fumier ?? 0) + (b.fumier ?? 0));
     changerEnclos(m, { ...reste, ...unAnPourTous(m, a, b, troupes), ...voulusEnsemble(a, b), pature: a.pature + b.pature, ...(fumier > 0 && { fumier }), attente: entrees(b.attente).reduce((c, [r, q]) => changer(c, r, q), a.attente) });
+    reunirNoms(m, `enclos/${a.id}`, `enclos/${b.id}`, b.surface > a.surface);
     ecrire(m, { enclos: etat(m).enclos.filter((x) => x.id !== b.id) });
     return reunir(m);
   }

@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../contrat';
 import { METEO_BRANCHEE, ROLES_BRANCHES, ELEVAGE_BRANCHE, FAMILLES_BRANCHEES, CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
-import { recollerOutils, separerChamps, activerAttelage, activerFamilles, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage, activerMeteo, activerRoles } from './lectures';
+import { offrirPancartes, recollerOutils, separerChamps, activerAttelage, activerFamilles, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage, activerMeteo, activerRoles } from './lectures';
 
 type Morceau = readonly [boolean, (etat: EtatJeu) => { ok: true; etat: EtatJeu } | { ok: false; raison: string }];
 /** Les morceaux de la fin du chapitre 3, dans l'ordre où l'ouverture d'un pays les allume, neuf ou ancien. */
@@ -37,6 +37,9 @@ export function allumer(etat: EtatJeu, tout = false, chapitre4 = true): EtatJeu 
     const r = activer(e);
     if (r.ok) e = r.etat;
   }
+  // Un lieu déjà nommé, une famille déjà logée reçoivent leur pancarte, une seule fois.
+  const noms = chapitre4 ? offrirPancartes(e) : null;
+  if (noms?.ok) e = noms.etat;
   return e;
 }
 

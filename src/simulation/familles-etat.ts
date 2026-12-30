@@ -181,6 +181,8 @@ export interface Famille {
   readonly fondateur?: string;
   /** Le dernier numéro donné à quelqu'un de cette famille : un identifiant ne sert qu'une fois. */
   readonly derniers?: number;
+  /** Leur nom le jour où ils se sont installés, une fois qu'il a changé : la chronique garde celui-là. */
+  readonly arrives?: string;
 }
 /** Une maison laissée. Le joueur a un an pour la racheter à moitié prix ; ensuite une autre famille peut la prendre. */
 export interface MaisonLaissee {
@@ -473,7 +475,7 @@ function familleLue(b: Brut): Famille | null {
       meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison),
       chantier: chantierLu(c),
     }),
-    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }), ...(fini(b['derniers']) && { derniers: b['derniers'] }),
+    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }), ...(texte(b['arrives']) && { arrives: b['arrives'] as string }), ...(fini(b['derniers']) && { derniers: b['derniers'] }),
   };
 }
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { carre, lieux } from '../../src/jeu/banc/lieux';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
+import { avecSim, regler as reglerEnclos } from '../../src/jeu/banc/ferme';
 import { unVillage } from '../../src/jeu/banc/village';
+import { allumer } from '../../src/jeu/interface/morceaux';
 import { Partie } from '../../src/jeu/interface/magasin';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { brancher, ok } from './joueur';
+import { ecarts } from './comptes';
+import { brancher, ok, refus } from './joueur';
 
 brancher();
 S.lecturesSeveres(true);
@@ -132,5 +136,218 @@ describe('à quel lieu est une pancarte (décisions 8, 16, 20)', () => {
     const h = id(L.halle1);
     for (const g of [M.deplacerMaison(r.e, h, { x: 2, y: 1 }), M.tournerMaison(r.e, h, Math.PI / 2)]) expect(S.lieuDeLaPancarte(ok(g).etat, r.id)).toBe(L.halle1);
     expect(M.poserExterieur(L.e, { type: 'enseigne', point: p(9, 11.2) }).ok).toBe(false);
+  });
+});
+
+/** Une pancarte devant ce lieu, et ce nom dessus. */
+const PLACES: Record<string, [number, number]> = { halle1: [9, 11.7], halle2: [34, 10.7], maison1: [18, 19.7], maison2: [32, 19.7], four: [48.4, 7], enclos: [36, 30], champ: [7.5, 21.5], zone: [20, 28] };
+type Cle = Exclude<keyof typeof L, 'e' | 'o'>;
+const nommer = (e: EtatJeu, quoi: Cle, texte: string): EtatJeu => ok(S.nommerLieu(planter(e, ...PLACES[quoi]!).e, L[quoi], texte)).etat;
+const pancarte = (e: EtatJeu, cle: string): string => S.pancarteDuLieu(e, cle)!;
+
+describe('nommer (décisions 3, 8, 9, 14)', () => {
+  it('pas de pancarte, pas de nom', () => {
+    for (const k of Object.keys(PLACES) as Cle[]) expect(refus(S.nommerLieu(L.e, L[k], 'Un nom')), k).toBe('Pose d’abord une pancarte : sans elle, ce lieu n’a pas de nom.');
+  });
+  it('chaque sorte de lieu se nomme, et le nom se lit partout, dès la pose', () => {
+    for (const k of Object.keys(PLACES) as Cle[]) {
+      const e = nommer(L.e, k, '  La   Belle Affaire ');
+      expect([nom(e, L[k]), S.nomSurPlace(e, L[k])], k).toEqual(['La Belle Affaire', 'La Belle Affaire']);
+      expect(e.exterieurs.find((x) => x.id === pancarte(e, L[k]))!.texte).toBe('La Belle Affaire');
+      expect(relu(e).simulation!.lieux).toEqual(e.simulation!.lieux);
+    }
+    const e = nommer(nommer(L.e, 'halle1', 'La Grande Halle'), 'enclos', 'Le Clos des Moutons');
+    expect(S.reserves(e).map((x) => x.nom)).toContain('La Grande Halle');
+    expect(S.lireElevage(e)!.enclos[0]!.nom).toBe('Le Clos des Moutons');
+    expect(nom(e, L.halle2)).toBe('Halle 2');
+  });
+  it('vingt-quatre lettres au plus, sans blancs inutiles', () => {
+    expect(nom(nommer(L.e, 'halle1', 'La Halle du Vieux Chemin de Pierre'), L.halle1)).toBe('La Halle du Vieux Chemin');
+  });
+  it('le même nom est permis : le jeu ajoute « 2 », et le dit avant', () => {
+    const e = nommer(L.e, 'halle2', 'La Grande Halle');
+    expect(S.essayerNom(e, L.halle1, 'la grande halle')).toEqual({ nom: 'la grande halle 2', pris: 'Halle 2' });
+    expect(S.essayerNom(e, L.halle2, 'La Grande Halle')).toEqual({ nom: 'La Grande Halle' });
+    const deux = nommer(e, 'halle1', 'La Grande Halle');
+    expect([nom(deux, L.halle1), nom(deux, L.halle2)]).toEqual(['La Grande Halle 2', 'La Grande Halle']);
+    // « Halle 2 » est à l'autre, même sans nom.
+    expect(S.essayerNom(L.e, L.halle1, 'Halle 2')).toEqual({ nom: 'Halle 2 2', pris: '' });
+  });
+  it('vide : le nom s’en va, la pancarte reste', () => {
+    const e = nommer(L.e, 'halle1', 'La Grande Halle');
+    const r = ok(S.nommerLieu(e, L.halle1, '   '));
+    expect([r.avis, nom(r.etat, L.halle1), S.nomSurPlace(r.etat, L.halle1), pancarte(r.etat, L.halle1)]).toEqual(['Plus de nom : on lit de nouveau « Halle ».', 'Halle 1', 'Halle', pancarte(e, L.halle1)]);
+  });
+  it('dans une phrase, le petit mot s’accorde', () => {
+    const dire = (t: string): string => S.aCeLieu(nommer(L.e, 'halle1', t), L.halle1);
+    expect(['La Grande Halle', 'Le Vieux Logis', 'Les Tilleuls', 'L’Aire', 'Bellevue', 'Lapinière'].map(dire)).toEqual([' à la Grande Halle', ' au Vieux Logis', ' aux Tilleuls', ' à l’Aire', ' : Bellevue', ' : Lapinière']);
+    expect([L.halle1, L.four, L.enclos, L.champ].map((c) => S.aCeLieu(L.e, c))).toEqual([' à la halle 1', ' au four du village', ' à l’enclos', ' au champ de blé']);
+  });
+  it('une pancarte déjà écrite ne nomme rien d’office (décision 12)', () => {
+    const r = planter(L.e, 9, 11.7, 'pancarte_piquet', 'Attention au chien');
+    expect([S.nomDonne(r.e, L.halle1), nom(r.e, L.halle1)]).toEqual([undefined, 'Halle 1']);
+  });
+});
+
+describe('effacer (décisions 9 et 17)', () => {
+  const e = nommer(L.e, 'halle1', 'La Grande Halle');
+  const perdus = (a: EtatJeu, b: EtatJeu): [string, boolean][] => S.nomsPerdus(a, b).map((x) => [x.nom, x.partie]);
+  it('enlever la pancarte efface le nom ; « Annuler » le rend ; une autre ne le ramène pas', () => {
+    const q = new Partie(e);
+    const sans = ok(M.supprimerExterieur(e, pancarte(e, L.halle1))).etat;
+    expect(perdus(e, sans)).toEqual([['La Grande Halle', true]]);
+    q.valider(sans);
+    expect(nom(q.etat, L.halle1)).toBe('Halle 1');
+    expect(S.nomDonne(planter(q.etat, 9, 11.7).e, L.halle1)).toBeUndefined();
+    q.annuler();
+    expect(nom(q.etat, L.halle1)).toBe('La Grande Halle');
+  });
+  it('l’éloigner vaut l’enlever ; la pousser un peu, non', () => {
+    const id0 = pancarte(e, L.halle1);
+    expect(perdus(e, ok(M.deplacerExterieur(e, id0, p(9, 14))).etat)).toEqual([['La Grande Halle', false]]);
+    expect(perdus(e, ok(M.deplacerExterieur(e, id0, p(7, 11.7))).etat)).toEqual([]);
+  });
+  it('sans nom, rien à demander', () => {
+    const r = planter(L.e, 9, 11.7);
+    expect(perdus(r.e, ok(M.supprimerExterieur(r.e, r.id)).etat)).toEqual([]);
+  });
+  it('démolir : le nom part avec le lieu et redevient libre, la pancarte reste, « Annuler » remet les deux', () => {
+    const q = demolir(e, L.halle1);
+    expect(perdus(e, q.etat)).toEqual([]);
+    expect(q.etat.exterieurs.some((x) => x.texte === 'La Grande Halle')).toBe(true);
+    expect(S.essayerNom(q.etat, L.halle2, 'La Grande Halle')).toEqual({ nom: 'La Grande Halle' });
+    q.annuler();
+    expect(nom(q.etat, L.halle1)).toBe('La Grande Halle');
+  });
+  it('un chemin peint sur le bord du champ, là où est la pancarte, demande « Oui »', () => {
+    const c = ok(S.nommerLieu(planter(L.e, 12.7, 21).e, L.champ, 'Le Grand Potager')).etat;
+    const peint = ok(M.peindreSol(c, M.casesPinceauSol(c, [p(11, 18.5), p(11, 23.5)], 2), 'gravier')).etat;
+    expect(perdus(c, peint)).toEqual([['Le Grand Potager', false]]);
+    expect(perdus(c, ok(M.peindreSol(c, M.casesPinceauSol(c, [p(5, 18.5), p(5, 23.5)], 2), 'gravier')).etat)).toEqual([]);
+  });
+  it('ouvrir la clôture ne détache pas la pancarte qui est dans l’enclos', () => {
+    const c = nommer(L.e, 'enclos', 'Le Clos du Bas');
+    const ouvert = { ...c, traces: c.traces.map((t) => ({ ...t, ferme: false, trace: t.trace.slice(0, 3), portails: undefined })) } as unknown as EtatJeu;
+    expect(perdus(c, ouvert)).toEqual([]);
+  });
+  it('copier une maison ne copie pas son nom, mais le texte de sa pancarte', () => {
+    const c = nommer(L.e, 'maison2', 'Le Vieux Logis');
+    const r = ok(M.dupliquerMaison(c, id(L.maison2), { x: 12, y: 0 })).etat;
+    const copie = S.cleMaison(r.maisons.at(-1)!.id);
+    expect([nom(r, copie), r.exterieurs.find((x) => x.id === pancarte(r, copie))?.texte]).toEqual(['Maison 3', 'Le Vieux Logis']);
+  });
+});
+
+describe('ce qui se coupe ou se réunit (décision 17)', () => {
+  const champs = (e: EtatJeu): readonly S.Parcelle[] => e.simulation!.parcelles;
+  it('deux champs réunis gardent le nom du plus grand', () => {
+    let e = ok(S.creerChamp(L.e, carre(p(4, 26), 8, 9), 'ble')).etat;
+    const grand = `champ/${champs(e).at(-1)!.id}`;
+    e = ok(S.nommerLieu(planter(nommer(e, 'champ', 'Le Petit'), 8, 30).e, grand, 'Le Grand')).etat;
+    expect([nom(e, L.champ), nom(e, grand)]).toEqual(['Le Petit', 'Le Grand']);
+    e = ok(S.creerChamp(e, carre(p(4, 24), 8, 2), 'ble')).etat;
+    expect(champs(e).filter((x) => x.exterieurId === undefined)).toHaveLength(1);
+    expect(nom(e, `champ/${champs(e)[0]!.id}`)).toBe('Le Grand');
+  });
+  it('un champ coupé laisse le nom au morceau qui a la pancarte', () => {
+    const e = nommer(L.e, 'champ', 'Le Carré');
+    // La pancarte est en (7,5 ; 21,5) : le chemin laisse à gauche le petit morceau, avec elle.
+    const f = ok(M.peindreSol(e, M.casesPinceauSol(e, [p(9, 17), p(9, 25)], 1), 'gravier')).etat;
+    const g = S.avancer(ok(M.deplacerExterieur(f, pancarte(e, L.champ), p(11.5, 21.5))).etat, 2);
+    expect(champs(g)).toHaveLength(2);
+    const [a, b] = champs(g).map((c) => ({ cle: `champ/${c.id}`, droite: c.x > p(9, 0).x }));
+    expect(nom(g, (a!.droite ? a! : b!).cle)).toBe('Le Carré');
+    expect(nom(g, (a!.droite ? b! : a!).cle)).toMatch(/^Champ de blé \d$/);
+  });
+  it('deux enclos réunis aussi', () => {
+    // Un second enclos collé à droite du premier, plus petit ; puis on ôte la clôture commune.
+    let e = ok(M.creerTraceObjet(L.e, { type: 'cloture_piquets', points: [p(46, 24), p(52, 24), p(52, 36), p(46, 36)] })).etat;
+    e = ok(M.poserPortail(e, { traceId: e.traces.at(-1)!.id, ou: p(52, 30) })).etat;
+    e = ok(S.creerEnclos(e, p(49, 30))).etat;
+    const petit = `enclos/${e.simulation!.elevage!.enclos.at(-1)!.id}`;
+    e = ok(S.nommerLieu(planter(nommer(e, 'enclos', 'Le Grand Clos'), 49, 32).e, petit, 'Le Petit Clos')).etat;
+    const uni = { ...e, traces: e.traces.map((t, i) => (i === e.traces.length - 1 ? t : { ...t, ferme: false, trace: [p(46, 24), p(34, 24), p(34, 36), p(46, 36)], portails: undefined })) } as unknown as EtatJeu;
+    const apres = S.avancer(uni, 2);
+    expect(apres.simulation!.elevage!.enclos).toHaveLength(1);
+    expect(nom(apres, `enclos/${apres.simulation!.elevage!.enclos[0]!.id}`)).toBe('Le Grand Clos');
+  });
+});
+
+describe('les gens et leur maison (décisions 6, 10, 13, 15)', () => {
+  const D = domaine();
+  const attend = quandIlsAttendent(D.e);
+  const f0 = familles(attend).find((f) => f.etape === 'attend')!;
+  const loge = jusqua(ok(S.logerFamille(attend, f0.id, D.vide)).etat, (e) => familles(e).some((f) => f.id === f0.id && f.etape === 'installee'));
+  const VIDE = S.cleMaison(D.vide);
+  const devant = (e: EtatJeu): EtatJeu => ok(M.poserExterieur(e, { type: 'pancarte_piquet', point: { x: D.o.x + 27, y: D.o.y + 7.7 } })).etat;
+  it('logée sans pancarte : leur nom reste, on ne le change pas, et leur maison n’en a pas', () => {
+    expect(nom(loge, VIDE)).toBe('Maison 2');
+    expect(refus(S.nommerFamille(loge, f0.id, 'Durand'))).toMatch(/pancarte/);
+    expect(familles(loge).find((f) => f.id === f0.id)!.nom).toBe(f0.nom);
+  });
+  it('avec une pancarte, on nomme les deux, chacun de son côté', () => {
+    let e = ok(S.nommerFamille(devant(loge), f0.id, 'Durand')).etat;
+    expect([familles(e).find((f) => f.id === f0.id)!.nom, e.exterieurs.at(-1)!.texte, nom(e, VIDE)]).toEqual(['Durand', 'Les Durand', 'Maison 2']);
+    e = ok(S.nommerLieu(e, VIDE, 'La Maison du Gué')).etat;
+    e = ok(S.nommerFamille(e, f0.id, 'Petit')).etat;
+    expect([nom(e, VIDE), e.exterieurs.at(-1)!.texte]).toEqual(['La Maison du Gué', 'La Maison du Gué']);
+    // Sans nom de nouveau, la pancarte redit qui vit là.
+    expect(ok(S.nommerLieu(e, VIDE, '')).etat.exterieurs.at(-1)!.texte).toBe('Les Petit');
+  });
+  it('la chronique garde le nom du jour où ils se sont installés (défaut 5)', () => {
+    const lignes = (e: EtatJeu): string[] => S.lireChronique(e)!.village.map((l) => l.texte);
+    const avant = lignes(loge);
+    expect(avant.some((t) => t.startsWith(`Les ${f0.nom} s’installent`))).toBe(true);
+    expect(lignes(relu(ok(S.nommerFamille(ok(S.nommerFamille(devant(loge), f0.id, 'Durand')).etat, f0.id, 'Petit')).etat))).toEqual(avant);
+  });
+  const village = unVillage();
+  const chez = village.simulation!.familles!.familles[0]!;
+  const LEUR = S.cleMaison(chez.maison!.id);
+  const nommee = ok(S.nommerLieu(village, LEUR, 'La Boulange')).etat;
+  const partir = (e: EtatJeu): EtatJeu => jusqua(avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((f) => (f.compte ? { ...f, compte: { ...f.compte, part: { pas: e.simulation!.pas, cause: 'malheur' as const } } } : f)) } }), (x) => !!x.simulation!.familles!.laissees?.length, 48);
+  const texte = (l: readonly { texte?: string }[] | undefined): string | undefined => l?.find((x) => x.texte !== undefined)?.texte;
+  it('sur leur terre, leur maison se nomme dès le premier jour, et leur pancarte porte ce nom', () => {
+    expect(texte(familles(nommee)[0]!.exterieurs)).toBe('La Boulange');
+    expect(texte(familles(ok(S.nommerFamille(nommee, chez.id, 'Petit')).etat)[0]!.exterieurs)).toBe('La Boulange');
+    expect(texte(familles(ok(S.nommerFamille(village, chez.id, 'Petit')).etat)[0]!.exterieurs)).toBe('Les Petit');
+  });
+  it('ils partent : la maison garde son nom, et sa pancarte ; sans nom, « À vendre »', () => {
+    const e = partir(nommee);
+    const l = e.simulation!.familles!.laissees![0]!;
+    expect([nom(e, LEUR), texte(l.exterieurs)]).toEqual(['La Boulange', 'La Boulange']);
+    expect(texte(partir(village).simulation!.familles!.laissees![0]!.exterieurs)).toBe('À vendre');
+  });
+  it('on la rachète : le nom vient avec elle, sur une pancarte contre ses murs ; sans nom, rien de plus', () => {
+    const e = partir(nommee);
+    const avant = ecarts(e);
+    const r = ok(S.racheterMaison(avecSim(e, { pieces: 90_000 }), e.simulation!.familles!.laissees![0]!.id)).etat;
+    const cle = S.cleMaison(r.maisons.at(-1)!.id);
+    expect([nom(r, cle), nom(relu(S.avancer(r, 12)), cle)]).toEqual(['La Boulange', 'La Boulange']);
+    expect(ecarts(r)).toEqual(avant);
+    const nu = partir(village);
+    const s = ok(S.racheterMaison(avecSim(nu, { pieces: 90_000 }), nu.simulation!.familles!.laissees![0]!.id)).etat;
+    expect(S.pancarteDuLieu(s, S.cleMaison(s.maisons.at(-1)!.id))).toBeUndefined();
+  });
+  it('ancienne partie : une pancarte offerte à la famille déjà logée, une seule fois, sans créer une bûche (décision 21)', () => {
+    // Logée avant les pancartes : la partie n'en sait rien.
+    const { lieux: _lieux, ...s } = loge.simulation!;
+    const ancienne: EtatJeu = { ...loge, simulation: s };
+    const e = allumer(ancienne);
+    const p0 = S.pancarteDuLieu(e, VIDE)!;
+    expect(e.exterieurs.find((x) => x.id === p0)).toMatchObject({ type: 'pancarte_piquet', texte: `Les ${f0.nom}` });
+    expect([S.nomDonne(e, VIDE), ecarts(e), S.inventaire(e)]).toEqual([undefined, ecarts(ancienne), S.inventaire(ancienne)]);
+    expect(S.nommerFamille(e, f0.id, 'Durand').ok).toBe(true);
+    // Enlevée, elle ne rend rien, et ne revient pas à l'ouverture suivante.
+    const sans = S.avancer(ok(M.supprimerExterieur(e, p0)).etat, 10);
+    expect(ecarts(sans)).toEqual(ecarts(S.avancer(e, 10)));
+    expect(S.pancarteDuLieu(allumer(relu(sans)), VIDE)).toBeUndefined();
+    // Logée depuis : rien d'offert.
+    expect(allumer(loge)).toBe(loge);
+  });
+  it('ancienne partie : un enclos déjà nommé garde son nom, avec sa pancarte', () => {
+    const e = allumer(reglerEnclos(L.e, { nom: 'Le Clos de Blanchette au Grand Jarret' }));
+    expect(nom(e, L.enclos)).toBe('Le Clos de Blanchette au Grand Jarret');
+    expect([e.exterieurs.length - L.e.exterieurs.length, e.simulation!.elevage!.enclos[0]!.nom, allumer(e)]).toEqual([1, undefined, e]);
+    expect(allumer(L.e)).toBe(L.e);
   });
 });
