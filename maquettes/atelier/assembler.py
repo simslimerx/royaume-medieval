@@ -304,6 +304,19 @@ def dessins():
 dessins()
 # Le haut de l'écran : l'accueil, avec un message, sur une page à comparer
 D['ecrans']['haut'] = {**D['ecrans'][D['depart']['accueil']], 'nom': 'haut', 'menu': 'Haut de l’écran'}; D['depart']['haut'] = 'haut'
+# « Ce que je fais », avec des ordres : le jeu les dessine ainsi (carteFile.ts)
+def file_ex():
+    e = D['ecrans'][D['depart']['ch_file']]; h = e['html']
+    def ligne(cle, rang, image, nom, detail='', part=0):
+        outils = ''.join(f'<button class="outil-file action-meuble" type="button" data-rester="{d}"><span>{t}</span></button>' for t, d in ([('Voir', 'La carte va montrer l’endroit.')] + ([('Avant', 'Il le fera plus tôt.'), ('Après', 'Il le fera plus tard.'), ('D’abord', 'Avant tout le reste.'), ('Oublier', 'C’est oublié.')] if rang else [])))
+        etat = f'<span class="etat-cran">{part} %</span><span class="jauge-recolte"><i style="width: {part}%;"></i></span>' if part else '<span class="etat-cran manque">Attend</span>' if detail else ''
+        return f'<button class="ligne-file" type="button" data-pli="av-{cle}" aria-expanded="false" data-l="h-f-{cle}"><span class="rang-file">{rang}</span>{image}<b>{nom}</b>{etat}</button><div class="file-ouverte" id="pli-av-{cle}" hidden>' + (f'<p class="raison-file">{detail}</p>' if detail else '') + f'<div class="actions-meuble">{outils}</div></div>'
+    img = lambda n: f'<img class="image-res" data-m="{n}" alt="">'
+    i, j = h.index('<div class="maintenant-file">'), h.index('<button class="ligne-file case-file"')
+    h = h[:i] + '<div class="maintenant-file" data-l="h-f-ici">' + img('hst11o15u1r30') + '<b>Couper un érable</b><span class="etat-cran">40 %</span><span class="jauge-recolte"><i style="width: 40%;"></i></span></div><h4>Ensuite</h4>' + ligne('ble', 1, img('151lz0emtoklc'), 'Semer : blé') + ligne('puits', 2, '‹174›', 'Creuser : puits', 'Il manque 2 lingots de fer.') + '<h4>Puis, de lui-même</h4>' + ligne('maison', '', '‹30›', 'Bâtir : maison', part=2) + h[j:]
+    a = '<div class="pied-file actions-meuble">'; k = h.index('</div>', h.index(a)); h = h[:k] + '<button class="action-meuble" type="button" data-rester="Il oublie tous ses ordres.">‹22›<span>Tout arrêter</span></button>' + h[k:]
+    D['ecrans']['file_ex'] = {**e, 'nom': 'file_ex', 'html': h, 'liens': {}}; D['depart']['file_ex'] = 'file_ex'
+file_ex()
 # Les questions en attente : la page de départ, une fois par question
 QUESTIONS = json.loads(lire('decisions.json')).get('questions', [])
 for q in QUESTIONS:
@@ -311,7 +324,7 @@ for q in QUESTIONS:
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
   *([['Questions en attente', [['q-' + q['id'], f"{i + 1}. {q['nom']}"] for i, q in enumerate(QUESTIONS)]]] if QUESTIONS else []),
-  ['La carte', [['haut', 'Le haut de l’écran'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
+  ['La carte', [['haut', 'Le haut de l’écran'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['file_ex', 'Ce que je fais'], ['vie', 'Ce que je fais : rien à faire'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],

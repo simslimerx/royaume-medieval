@@ -413,12 +413,19 @@
   "Haut de l’écran": {
    "A": "Avant",
    "H": "Choisi"
+  },
+  "Ce que je fais": {
+   "A": "Avant",
+   "B": "Liste",
+   "C": "Besoins d’abord",
+   "D": "Petite bulle",
+   "E": "En bas"
   }
  },
  "ouverture": {
-  "ou": "haut",
-  "menu": "Haut de l’écran",
-  "droite": "H"
+  "ou": "file_ex",
+  "menu": "Ce que je fais",
+  "droite": "C"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",

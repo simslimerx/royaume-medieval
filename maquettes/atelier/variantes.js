@@ -1760,13 +1760,72 @@ const caseH = (x, o) => { const c = faire('<span class="case-res"><span class="n
 Object.assign(window.VARIANTES[HAUT_M], {
   /** Les quatre mêmes ; toucher ouvre tout le reste juste dessous, sans quitter la carte. */
   H(jeu, o) {
-    const b = lireBandeM(jeu, 'H'); if (!b) return; const va = o.lien(b), vus = [...b.querySelectorAll('.nombre')].map((n) => n.textContent);
+    const b = lireBandeM(jeu, 'H'); if (!b) return; const va = o.D.cles['ecran/Réserves'], vus = [...b.querySelectorAll('.nombre')].map((n) => n.textContent);
     b.dataset.pli = 'res-h'; b.setAttribute('aria-expanded', 'false'); b.append(faire('<i class="fleche-h"></i>'));
     const z = faire('<div class="tiroir-h dedans-m" id="pli-res-h" hidden><div class="cases-h"></div></div>');
     z.firstChild.append(...STOCKS_H.map(([n, q], i) => [n, vus[i] || q]).map((x) => { const c = caseH(x, o), n = faire('<em></em>'); n.textContent = x[0] === 'Pain' ? 'Nourriture' : x[0]; c.append(n); if (x[1] === '0') c.classList.add('zero-h'); return c; }));
     const t = faire('<button type="button" class="tout-h">Voir les réserves</button>'); t.dataset.va = va; z.append(t); jeu.append(z);
   },
 });
+
+// ───── « Ce que je fais » : on y arrive en touchant les petites barres ─────
+const FILE_M = 'Ce que je fais';
+/** Lit la carte du jeu : le travail du moment, les ordres, ce qu'il fait de lui-même. */
+function lireFileM(jeu, o) {
+  const c = jeu.querySelector('.carte-file'); if (!c) return null;
+  const m = c.querySelector('.maintenant-file'), dessin = (e) => e.querySelector('.image-res, .icone'), part = (e) => parseInt(e.querySelector('.jauge-recolte i')?.style.width, 10) || 0;
+  const lignes = [...c.querySelectorAll('.ligne-file:not(.case-file)')].map((l, i) => { const z = l.nextElementSibling?.matches('.file-ouverte') ? l.nextElementSibling : null; return { id: 'h-f-' + (l.dataset.pli?.slice(3) || i), i: dessin(l), nom: propre(l.querySelector('b')), part: part(l), detail: propre(z?.querySelector('.raison-file')).replace(/\.$/, ''), ordre: !!propre(l.querySelector('.rang-file')) }; });
+  const cases = [...c.querySelectorAll('.case-file')].map((x) => x.getAttribute('aria-checked') === 'true'), L = o.D.ecrans[o.D.depart.vie].liens;
+  const v = (/humeur (\d+).*repas (\d+).*eau (\d+).*fatigue (\d+).*chaleur (\d+).*santé (\d+)/.exec(jeu.querySelector('.vie').getAttribute('aria-label')) || []).slice(1).map(Number), estime = +/estime (\d+)/.exec(jeu.querySelector('.vie').getAttribute('aria-label'))?.[1] || 0;
+  return { c, m: { i: dessin(m), nom: propre(m.querySelector('b')), part: part(m) }, lignes, range: cases[0], fabrique: cases[1], vie: [estime, ...v], icones: [...jeu.querySelectorAll('.barres-vie .icone')], va: { besoins: L[17], outils: L[18], planches: L[19] }, sortir: o.D.depart.agir };
+}
+/** Un geste de la file : il se fait ici, tout de suite. */
+const gesteF = (html, faire1, dit) => { const b = faire(html); b.addEventListener('click', (e) => { e.stopPropagation(); faire1(); if (dit) dire(dit); }); return b; };
+const enTeteF = (A) => { const t = faire(`<div class="tete-f" data-l="h-f-ici"><span class="texte-f"><b></b><em></em></span><button type="button" class="croix-f" aria-label="Fermer" data-va="${A.sortir}">${trace('M6 6l12 12M18 6L6 18')}</button></div>`); t.prepend(A.m.i.cloneNode(true)); t.querySelector('b').textContent = A.m.nom; const e = t.querySelector('em'); if (A.m.part) { e.textContent = `${A.m.part} %`; e.before(barreM(A.m.part, true)); } else if (/^Attend/.test(A.m.nom)) e.textContent = 'Tiens le doigt sur un arbre ou un champ'; else e.remove(); return t; };
+/** Les boutons d'une ligne : les mêmes que dans le jeu. */
+const outilsF = (A, l, refaire) => {
+  const ordres = A.lignes.filter((x) => x.ordre), k = ordres.indexOf(l), z = faire('<div class="outils-f"></div>'), bouger = (a) => () => { const r = A.lignes.filter((x) => x !== l); r.splice(a, 0, l); A.lignes = r; refaire(l.id); };
+  z.append(gesteF('<button type="button">Voir</button>', () => {}, 'La carte va montrer l’endroit.')); if (!l.ordre) return z;
+  const av = gesteF('<button type="button">Plus tôt</button>', bouger(k - 1), 'Il le fera plus tôt.'), ap = gesteF('<button type="button">Plus tard</button>', bouger(k + 1), 'Il le fera plus tard.'); av.disabled = !k; ap.disabled = k === ordres.length - 1;
+  z.append(av, ap, gesteF('<button type="button" class="oter-f">Oublier</button>', () => { A.lignes = A.lignes.filter((x) => x !== l); refaire(); }, 'C’est oublié.')); return z;
+};
+const lignesF = (A, refaire, ouverte) => { const z = faire('<div class="lignes-f2"></div>'); let n = 0; for (const l of A.lignes) { const cle = 'f-' + l.id, b = faire(`<button type="button" class="ligne-f2" data-pli="${cle}" data-seul aria-expanded="${l.id === ouverte}" data-l="${l.id}"><i class="rang-f"></i><span class="texte-f"><b></b><em></em></span><i class="va-p"></i></button>`), d = faire(`<div class="dedans-m" id="pli-${cle}"></div>`); d.hidden = l.id !== ouverte; b.querySelector('.rang-f').textContent = l.ordre ? ++n : ''; b.querySelector('.rang-f').after(l.i.cloneNode(true)); b.querySelector('b').textContent = l.nom; const e = b.querySelector('em'); if (l.detail) { e.textContent = l.detail; e.className = 'mal-f'; } else e.textContent = l.part ? `${l.part} %, de lui-même` : l.ordre ? '' : 'De lui-même'; if (!e.textContent) e.remove(); d.append(outilsF(A, l, refaire)); z.append(b, d); } return z; };
+const basculesF = (A, refaire) => { const z = faire('<div class="bascules-f"></div>'); for (const [k, t, oui, non] of [['range', 'Ranger ce qui traîne', 'Il rangera ce qui traîne.', 'Il ne rangera plus de lui-même.'], ['fabrique', 'Fabriquer ce qui manque', 'Il fabriquera ce qui manque.', 'Il ne fabriquera plus de lui-même.']]) { const b = basculeM(t, A[k]); b.dataset.l = 'h-f-' + k; b.addEventListener('click', (e) => { e.stopPropagation(); A[k] = !A[k]; b.setAttribute('aria-checked', String(A[k])); dire(A[k] ? oui : non); }); z.append(b); } return z; };
+const piedF = (A, refaire, l) => { const z = faire('<div class="pied-f"></div>'); for (const [t, va] of l) { const b = faire('<button type="button"></button>'); b.textContent = t; b.dataset.va = va; z.append(b); } if (A.lignes.some((x) => x.ordre)) z.append(gesteF('<button type="button" class="oter-f">Tout arrêter</button>', () => { A.lignes = A.lignes.filter((x) => !x.ordre); refaire(); }, 'Il oublie tous ses ordres.')); return z; };
+const PIED_F = (A) => [['Besoins', A.va.besoins], ['Outils', A.va.outils], ['Planches', A.va.planches]];
+/** Pose la carte, et la refait après chaque geste. */
+const poserF = (jeu, o, cl, contenu) => { const A = lireFileM(jeu, o); if (!A) return; const refaire = (ouverte) => { A.c.className = 'carte-file file-m ' + cl; A.c.replaceChildren(...contenu(A, refaire, ouverte).filter(Boolean)); }; refaire(); };
+const BESOINS_F = [['Estime', 'Ce que le pays pense de toi', 'Voir'], ['Humeur', 'Il va plutôt bien'], ['Faim', 'Il n’a pas faim'], ['Soif', 'Au puits, à 11 mètres', 'Boire', 'Il va boire.'], ['Fatigue', 'Il se lève quand il est reposé', 'Dormir', 'Il va dormir.'], ['Froid', 'Il a bien chaud'], ['Santé', 'Il est en forme']];
+window.VARIANTES[FILE_M] = {
+  /** Une liste sur toute la largeur : maintenant, puis le reste, numéroté. */
+  B(jeu, o) { poserF(jeu, o, 'liste-f', (A, r, l) => [enTeteF(A), faireZoneF(lignesF(A, r, l), basculesF(A, r)), piedF(A, r, PIED_F(A))]); },
+  /** Les besoins d'abord, puisqu'on a touché les petites barres ; puis la même liste. */
+  C(jeu, o) {
+    let vu = null;
+    poserF(jeu, o, 'corps-f', (A, r, l) => {
+      if (vu == null) { const bas = A.vie.map((v, i) => [v, i]).slice(1).sort((a, b) => a[0] - b[0])[0]; vu = bas[0] < 50 ? bas[1] : -1; }
+      const g = faire('<div class="besoins-f"></div>'), suite = faire('<div class="suite-f"></div>');
+      const dessiner = () => { [...g.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === vu))); suite.hidden = vu < 0; if (vu < 0) return; const [n, t, mot, dit] = BESOINS_F[vu]; suite.replaceChildren(faire('<span class="texte-f"><b></b><em></em></span>')); suite.querySelector('b').textContent = `${n}, ${A.vie[vu]} sur 100`; suite.querySelector('em').textContent = t; if (mot) suite.append(boutonM(mot, vu ? { reste: dit } : { va: o.D.depart.estime_variee })); };
+      BESOINS_F.forEach(([n], i) => { const b = gesteF('<button type="button" class="besoin-f"><b></b></button>', () => { vu = vu === i ? -1 : i; dessiner(); }); b.dataset.l = 'h-vie-' + i; b.prepend(A.icones[i].cloneNode(true)); b.querySelector('b').textContent = n; const j = barreM(A.vie[i] < 50 ? 40 : 100, !i); j.firstChild.style.width = A.vie[i] + '%'; if (!i) j.classList.add('or-f'); b.append(j); g.append(b); }); dessiner();
+      return [enTeteF(A), faireZoneF(g, suite, lignesF(A, r, l), basculesF(A, r)), piedF(A, r, PIED_F(A).slice(1))];
+    });
+  },
+  /** La petite bulle : tout est replié, la carte reste visible. */
+  D(jeu, o) {
+    poserF(jeu, o, 'bulle-f', (A, r, l) => { const n = A.lignes.length, va = (t, k, i) => { const b = faire('<button type="button" class="ligne-f2"><span class="texte-f"><b></b></span><i class="va-p"></i></button>'); b.prepend(faire(trace(i))); b.querySelector('b').textContent = t; b.dataset.va = k; return b; }, p = pli('f-suite', 'Ensuite', n ? String(n) : 'Rien', n ? [lignesF(A, r, l)] : [faire('<p class="doux petit-mot">Aucun ordre pour le moment</p>')], ['h-f-suite']), q = pli('f-seul', 'De lui-même', [A.range && 'Range', A.fabrique && 'Fabrique'].filter(Boolean).join(', ') || 'Rien', [basculesF(A, r)], ['h-f-seul']); if (l !== undefined) { p.firstChild.setAttribute('aria-expanded', 'true'); p.lastChild.hidden = false; } return [enTeteF(A), faireZoneF(p, q, va('Besoins', A.va.besoins, TRACES.toi), va('Outils', A.va.outils, TRACES.travaux), va('Scier des planches', A.va.planches, TRACES.ranger)), n ? piedF(A, r, []) : null]; });
+  },
+  /** En bas, sous le pouce : les travaux sont des cases qui se suivent. */
+  E(jeu, o) {
+    let vue = null;
+    poserF(jeu, o, 'bas-f', (A, r) => {
+      const g = faire('<div class="suite-cases-f"></div>'), l = A.lignes.find((x) => x.id === vue); let n = 0;
+      for (const x of A.lignes) { const b = gesteF('<button type="button" class="case-f"><i></i><b></b></button>', () => { vue = vue === x.id ? null : x.id; r(); }); b.dataset.l = x.id; b.setAttribute('aria-pressed', String(x === l)); b.querySelector('i').textContent = x.ordre ? ++n : ''; b.prepend(x.i.cloneNode(true)); b.querySelector('b').textContent = majuscule(x.nom.split(' : ').pop()); if (x.detail) b.classList.add('mal-f'); if (x.part) b.append(barreM(x.part, true)); g.append(b); }
+      const d = l && faire('<div class="detail-f"><p><b></b><em></em></p></div>'); if (d) { d.querySelector('b').textContent = l.nom; const e = d.querySelector('em'); if (l.detail) { e.textContent = l.detail; e.className = 'mal-f'; } else e.textContent = l.part ? `${l.part} %, de lui-même` : 'Rien ne manque'; d.append(outilsF(A, l, () => r())); }
+      return [enTeteF(A), faireZoneF(A.lignes.length ? g : null, d, basculesF(A, r)), piedF(A, r, PIED_F(A))];
+    });
+  },
+};
+function faireZoneF(...l) { const z = faire('<div class="zone-f"></div>'); z.append(...l.filter(Boolean)); return z; }
 
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────
 /** Montre la page telle qu'elle est choisie, puis ce que la question y change ; l'endroit est entouré. */
