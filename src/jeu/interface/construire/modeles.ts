@@ -131,7 +131,7 @@ export function modelesDe(s: Session, q: Quoi): Modele[] {
     case 'champ': return culturesDe(s);
     case 'mon-terrain': return [simple('travail/agrandir', 'Agrandir', TRAVAIL_DIT('agrandir')), simple('travail/rendre', 'Rendre', TRAVAIL_DIT('rendre'))];
     case 'commun': return [simple('commun', 'Zone commune', [['À quoi cela sert', 'Le puits, le four, le moulin et le fumoir qui s’y trouvent servent à toutes les familles.']])];
-    case 'pont': return PONTS.map(([sol, nom, dit]) => { const m = modelesDeSorte(etat, MATIERES.sol).find((x) => x.entree!.id === sol); return m && { ...m, nom, infos: [['À quoi cela sert', `${dit} Il passe au-dessus de l’eau, de 30 m au plus. Les deux rives doivent être à toi.`] as const] }; }).filter((m): m is NonNullable<typeof m> => !!m);
+    case 'pont': return PONTS.map(([sol, nom, dit]) => { const m = modelesDeSorte(etat, MATIERES.sol).find((x) => x.entree!.id === sol); return m && { ...m, nom, ...(!m.acquis && solGratuit(etat) && { dispo: LIBRE }), infos: [['À quoi cela sert', `${dit} Il passe au-dessus de l’eau, de 30 m au plus. Les deux rives doivent être à toi.`] as const] }; }).filter((m): m is NonNullable<typeof m> => !!m);
     case 'travail': return [simple(`travail/${q.travail}`, { debroussailler: 'Défricher', creuser: 'Creuser', remblayer: 'Combler', galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure creusée', agrandir: '', rendre: '', champ: '', pre: '' }[q.travail], TRAVAIL_DIT(q.travail))];
     // Peindre un sol ne coûte rien, quoi que l'on ait en réserve.
     case 'sol': return modelesDeSorte(etat, q.sorte).map((m) => (m.acquis || !solGratuit(etat) ? m : { ...m, dispo: LIBRE }));
