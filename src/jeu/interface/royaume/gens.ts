@@ -6,6 +6,7 @@ import { insecables } from '../mode';
 import { caseAFabriquer } from '../carteFile';
 import type { Habitant, VueRoyaume } from './donnees';
 import { type Candidat, type Ouvrier, type Panneau, type VueGens, direTravaux, lireGens } from './donnees-gens';
+import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique, SujetGens } from './outils';
 import { creerQui } from './qui';
 
@@ -74,7 +75,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   const il = (x: { femme: boolean }): string => (x.femme ? 'elle' : 'il');
   const partira = (x: Ouvrier): string => `${majuscule(il(x))} partira dans ${pluriel(x.souci!.jours, 'jour')}`;
   const court = (x: Ouvrier): string => `${SOUCIS[x.souci!.raison][0]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`;
-  const loger = (cle: string, dit: string): HTMLElement | null => (o.mener ? std.bouton({ texte: cle === 'poser-lit' ? 'Poser' : 'Loger', cle, dit, faire: () => o.mener!('dormir', LIT_OU_HUTTE) }) : null);
+  const loger = (cle: string, dit: string, clair = false): HTMLElement | null => (o.mener ? std.bouton({ texte: clair ? 'Poser' : 'Loger', cle, dit, clair, faire: () => o.mener!('dormir', LIT_OU_HUTTE) }) : null);
   const lePayer = (x: Ouvrier, ou: string): HTMLElement => std.bouton({ texte: 'Payer', cle: `${ou}/${x.id}`, dit: `Payer ${nombre(x.du)} pièces à ${x.nom}`, faire: () => void o.agir((e) => payer(e, x.id, Math.max(1, Math.round(x.du / x.salaire))), `${x.nom} est payé${x.femme ? 'e' : ''}.`) });
   const portrait = (ou: string, id: string): Element | null => { const p = page.habitants().find((x) => x.id === id); return p ? o.dessinGens(ou, p) : icone('moi'); };
 
@@ -154,7 +155,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, sous: mal ? { court: mal, entier: `${mal}. ${p.phrase}` } : { court: p.phrase, entier: p.va === 'bien' ? p.phrase : `${p.phrase}. ${p.etat}` }, fiche: () => fiche(p, x) });
     });
     const { accueil } = v;
-    if (accueil && !v.candidats.length) lignes.push(accueil.places > 0 ? h('div', 'ligne-r', h('p', 'doux', insecables(accueil.phrase))) : std.ligne({ titre: 'Engager quelqu’un', sous: { court: 'Il faut un lit de plus', entier: accueil.phrase }, boutons: [loger('poser-lit', 'Poser un lit de plus')] }));
+    if (accueil && !v.candidats.length) lignes.push(accueil.places > 0 ? h('div', 'ligne-r', h('p', 'doux', insecables(accueil.phrase))) : std.ligne({ dessin: iconeRoyaume('engager'), titre: 'Engager quelqu’un', sous: { court: 'Il faut un lit de plus', entier: accueil.phrase }, boutons: [loger('poser-lit', 'Poser un lit de plus', true)] }));
     return std.section(v.parJour ? `Au travail : ${pluriel(v.parJour, 'pièce')} par jour` : 'Au travail', lignes);
   }
 

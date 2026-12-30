@@ -1,7 +1,7 @@
 /* Les pages de la rubrique Gens (`qui.ts`) : Mes gens, Métiers, Voisins, Ma famille, et leurs pages intérieures. */
 
 /* ── Une personne par ligne ────────────────────────────── */
-.std-r .qui-std { width: calc(100% + 20px); min-height: 46px; margin-inline: -10px; padding: 0 10px; border-radius: 11px; }
+.std-r .qui-std { width: calc(100% + 20px); min-height: 46px; margin-inline: -10px; padding: 3px 10px; border-radius: 11px; }
 .fiche-std + .qui-std, .qui-std + .qui-std { border-radius: 0 0 11px 11px; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
 .std-r .qui-std > :is(canvas, .icone) { flex: none; width: 28px; height: 28px; border-radius: 7px; }
 .std-r .qui-std > span { text-align: left; white-space: normal; color: var(--encre); font-size: 14px; }
@@ -56,7 +56,7 @@
 .std-r .reglage-std .choix-r button { flex: 1 0 auto; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
 .std-r .puces-r { gap: 0 6px; padding: 4px 0; }
 .std-r .puce-r { position: relative; z-index: 0; padding: 0 10px; border: 0; background: none; font-size: 13px; }
-.std-r .puce-r::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--trait); border-radius: 18px; background: var(--fond); }
+.std-r .puce-r::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--trait); border-radius: 18px; background: var(--carte); }
 .std-r .puce-r[aria-pressed='true']::before { border-color: var(--actif-bord); background: var(--actif); }
 
 /* ── Une page intérieure ───────────────────────────────── */
@@ -68,6 +68,6 @@
 .std-r .liste-r { margin: 0; }
 .std-r .liste-r .ligne-r { flex-wrap: wrap; gap: 0 4px; }
 .std-r .liste-r .rang-r { width: 14px; font-size: 14px; }
-.std-r .liste-r .petit-r { width: 40px; margin-inline: -3px; }
+.std-r .liste-r .petit-r { width: 44px; margin-inline: -4px; }
 .std-r .liste-r .petit-r .icone { width: 18px; height: 18px; }
 .partout-std { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; padding-left: 18px; }
