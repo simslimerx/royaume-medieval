@@ -1576,16 +1576,17 @@ function pageGarderM(jeu, o, corps) {
   refaire();
 }
 const cleG = (x) => 'q-' + x.nom.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
-window.VARIANTES['Royaume · Quantités à garder'] = {
-  /** Une ligne par ressource, le compteur tout de suite ; la toucher montre le reste. */
-  B(jeu, o) {
-    pageGarderM(jeu, o, ({ L, refaire, puces, libres }) => {
+const corpsLignesG = ({ L, refaire, puces, libres }) => {
       const s = faire('<section><h2>À garder</h2><div class="cadre-r plis-m"></div></section>'), c = s.lastChild;
       if (!L.lignes.length) c.append(faire('<p class="doux petit-mot">Rien de réglé. Choisis ce que tu veux toujours avoir ici.</p>'));
       L.lignes.forEach((x, i) => { const l = faire(`<div class="ligne-r ligne-g"><button type="button" class="nom-g" data-pli="${cleG(x)}" data-seul aria-expanded="false"><span><b></b><em></em></span></button></div>`), b = l.firstChild, z = faire(`<div class="dedans-m" id="pli-${cleG(x)}" hidden></div>`); b.prepend(imgG(x.src)); b.querySelector('b').textContent = x.nom; nombreG(b.querySelector('em'), x); const j = barreG(x); if (j) b.querySelector('span').append(j); l.append(compteurA(x.garder, 1, L.place, 1, (n) => { x.garder = n; if (x.max != null && x.max < n) x.max = n; refaire(); }, `${x.nom} à garder`)); lier(l, 'q-' + i); z.append(reglerG(x, L, refaire, true)); c.append(l, z); });
       if (libres.length) c.append(pli('ajouter', 'Ajouter', String(libres.length), [puces()], ['ajout']));
-      return [s];
-    });
+      return s;
+};
+window.VARIANTES['Royaume · Quantités à garder'] = {
+  /** Une ligne par ressource, le compteur tout de suite ; la toucher montre le reste. */
+  B(jeu, o) {
+    pageGarderM(jeu, o, (x) => [corpsLignesG(x)]);
   },
   /** Des cases, comme dans Réserves ; en toucher une ouvre son réglage dessous. */
   C(jeu, o) {
@@ -1597,3 +1598,70 @@ window.VARIANTES['Royaume · Quantités à garder'] = {
     });
   },
 };
+
+// ───── Les rangements à cases : quoi dans chaque case ─────
+/** Lit les cases de ce lieu ; elles restent telles qu'on les règle, le temps de la visite. */
+const lireCasesG = (e, L) => (L.cases ||= [...e.querySelectorAll('.case-r')].map((b) => { const [, nom, a, par] = /^Case \d+ : (.+), (\d+) sur (\d+)$/.exec(b.getAttribute('aria-label')), i = b.querySelector('img'); return { nom: i ? i.dataset.nom : '', src: i?.src || '', a: +a, par: +par, choisie: nom !== 'Libre' }; }));
+const choisirCaseG = (L, o, c, refaire, libre) => { const g = faire('<div class="puces-m"></div>'), tous = new Map(L.choix.map((x) => [x.nom, x.src])); for (const x of L.cases) if (x.nom) tous.set(x.nom, x.src); if (libre) { const b = faire('<button type="button"><span>Libre</span></button>'); b.setAttribute('aria-pressed', String(!c.choisie)); b.addEventListener('click', (e) => { e.stopPropagation(); c.choisie = false; if (!c.a) c.nom = c.src = ''; refaire(); }); g.append(b); } for (const [n, src] of tous) { const b = faire('<button type="button"><span></span></button>'); b.prepend(imgG(src)); b.lastChild.textContent = n; b.setAttribute('aria-pressed', String(c?.choisie && c.nom === n)); b.addEventListener('click', (e) => { e.stopPropagation(); const v = c || L.cases.find((x) => !x.nom); if (!v) return dire('Aucune case libre.'); if (v.nom !== n) v.a = 0; Object.assign(v, { nom: n, src, choisie: true }); refaire(); }); g.append(b); } return g; };
+const titreCasesG = (L) => { const n = L.cases.filter((x) => !x.nom).length; return `${L.cases.length} cases${n ? `, ${n} libre${n > 1 ? 's' : ''}` : ''}`; };
+const petitesCases = (L) => { const g = faire('<div class="mini-cases" aria-hidden="true"></div>'); for (const c of L.cases) { const x = faire('<i></i>'); if (c.nom) { x.append(imgG(c.src)); x.style.setProperty('--p', c.a / c.par * 100 + '%'); } else x.className = 'libre-c'; g.append(x); } return g; };
+window.VARIANTES['Royaume · Rangement à cases'] = {
+  /** La page que le créateur a choisie, avec les cases du jeu telles quelles. */
+  A(jeu, o) { const v = jeu.querySelector('.cases-r'); if (!v) return; pageGarderM(jeu, o, (x) => { lier(v, 'cases'); return [v, corpsLignesG(x)]; }); },
+  /** Une ligne par ressource : combien de cases elle a. */
+  B(jeu, o) {
+    const e = jeu.querySelector('.entrepot-r'); if (!e) return; const { L } = lireGarderM(jeu, o); lireCasesG(e, L);
+    pageGarderM(jeu, o, (x) => {
+      const s = faire('<section data-l="cases"><h2></h2><div class="cadre-r plis-m"></div></section>'), z = s.lastChild, libres = () => L.cases.filter((c) => !c.nom); s.firstChild.textContent = titreCasesG(L); z.append(petitesCases(L));
+      for (const n of [...new Set(L.cases.filter((c) => c.nom).map((c) => c.nom))]) {
+        const l = L.cases.filter((c) => c.nom === n), a = l.reduce((t, c) => t + c.a, 0), r = faire('<div class="ligne-r ligne-g"><span class="nom-g"><span><b></b><em></em></span></span></div>'); r.firstChild.prepend(imgG(l[0].src)); r.querySelector('b').textContent = n; r.querySelector('em').textContent = `${nbG(a)} sur ${nbG(l.length * l[0].par)}`;
+        const c = compteurA(l.length, 0, l.length + libres().length, 1, (k) => { if (k > l.length) Object.assign(libres()[0], { nom: n, src: l[0].src, choisie: true }); else { const v = [...l].sort((p, q) => p.a - q.a)[0]; if (v.a) dire('Tes gens vont vider cette case.'); Object.assign(v, { nom: '', src: '', a: 0, choisie: false }); } x.refaire(); }, `${n}, cases`); r.append(c); z.append(r);
+      }
+      if (libres().length) z.append(pli('case-neuve', 'Donner une case', `${libres().length} libre${libres().length > 1 ? 's' : ''}`, [choisirCaseG(L, o, null, x.refaire)], []));
+      return [s, corpsLignesG(x)];
+    });
+  },
+  /** La grille du rangement, plus serrée ; toucher une case ouvre le choix dessous. */
+  C(jeu, o) {
+    const e = jeu.querySelector('.entrepot-r'); if (!e) return; const { L } = lireGarderM(jeu, o); lireCasesG(e, L);
+    pageGarderM(jeu, o, (x) => {
+      const s = faire('<section data-l="cases"><h2></h2><div class="grille-c"></div></section>'), g = s.lastChild; s.firstChild.textContent = titreCasesG(L);
+      L.cases.forEach((c, i) => { const b = faire(`<button type="button" class="case-c${c.choisie ? ' choisie-c' : ''}" data-pli="case-${i}" data-seul aria-expanded="false"><span></span></button>`), z = faire(`<div class="dedans-m cadre-r" id="pli-case-${i}" hidden></div>`); if (c.nom) b.prepend(imgG(c.src)); b.lastChild.textContent = c.nom ? `${c.a}/${c.par}` : 'libre'; b.setAttribute('aria-label', `Case ${i + 1} : ${c.nom || 'libre'}, ${c.a} sur ${c.par}`); const t = faire('<p class="titre-c"><b></b></p>'); t.firstChild.textContent = `Case ${i + 1} : ${c.nom ? c.nom + (c.choisie ? '' : ', arrivé tout seul') : 'libre'}`; z.append(t, choisirCaseG(L, o, c, x.refaire, true)); g.append(b, z); });
+      return [s, corpsLignesG(x)];
+    });
+  },
+};
+
+// ───── Le Menu de l'Atelier, là où l'on dessine une maison sans pays ─────
+window.VARIANTES['Menu · Atelier'] = {
+  /** Les mêmes lignes que le Menu d'un pays. */
+  B(jeu, o) {
+    const m = jeu.querySelector('.tiroir .menu'), q = (s) => m.querySelector(s); if (!m) return;
+    const heure = q('.temps label'), vit = q('[aria-label="Vitesse du temps"]'), app = q('.apparence'), tous = [...jeu.querySelectorAll('button,summary,input')], g = [...m.querySelectorAll('.grille-menu button')], b = (n) => { const x = g.find((y) => n.test(propre(y))); return { id: x.dataset.l, nom: propre(x), i: x.querySelector('svg'), renvoi: o.D.ecrans[o.k].liens[tous.indexOf(x)] ? `${o.k}:${tous.indexOf(x)}` : '' }; };
+    const rang = (x, titre, suite, mot, dit) => { const k = boutonM(mot, { reste: dit || '' }, true); if (x.renvoi) { delete k.dataset.rester; k.dataset.renvoi = x.renvoi; } k.setAttribute('aria-label', x.nom); return rangM(x.i.cloneNode(true), titre, suite, k, [x.id]); };
+    const h = reglageM('Heure du jour', heure, 'heure'); h.classList.add('heure-a');
+    m.replaceChildren(pageMenuM({}, sectionM('Le temps', [h, reglageM('Vitesse', vit, 'vitesse', 'En pause pendant que tu construis')]),
+      sectionM('Ta partie', [rang(b(/^Catalogue/), 'Catalogue', 'Tout ce que tu peux poser', 'Ouvrir', 'Dans le jeu, le catalogue s’ouvre ici.'), rang(b(/^Nouveau/), 'Nouveau terrain', 'Vide celui-ci, tes plans restent', 'Vider', 'Dans le jeu, on te demande d’abord si tu es sûr.'), rang(b(/^Mes pays/), 'Mes pays', 'Ton terrain t’attendra', 'Ouvrir', 'Dans le jeu, la liste de tes pays s’ouvre ici.'), rang(b(/^Sauvegarder/), 'Sauvegarder', 'Une copie, pour un autre appareil', 'Copier'), rang(b(/^Aide/), 'Aide', 'Tous les gestes, par sujet', 'Ouvrir')]),
+      sectionM('À l’écran', [reglageM('Apparence', app, 'apparence'), rang(b(/toits/), 'Les toits', 'Pour voir dans les maisons', 'Ouvrir', 'Dans le jeu, tous les toits s’ouvrent.')])));
+  },
+};
+
+// ───── Les dessins de l'Aide : trois genres à comparer ─────
+const MAIN_D = '<g class="main-d"><path d="M0 0c-1.600-1-3.600.2-3.400 2.200L-1.800 13l-3-2.500c-1.700-1.200-3.800.8-2.600 2.600L-2 21.500c1.700 2.500 4 3.800 7 3.800 5 0 8.200-3.300 8.200-8.300V10.500c0-2.600-3.700-2.700-3.900-.3-.2-2.500-3.900-2.600-4.100-.2-.2-2.200-3.200-2.500-3.700-.4L.9 1.600C.8.900.500.300 0 0z"/></g>';
+const mainD = (x, y) => `<circle class="onde-d" cx="${x}" cy="${y}" r="6"/><g transform="translate(${x + 1.5} ${y - 1}) scale(.92)">${MAIN_D}</g>`;
+const SCENES = {
+  murs: `<path class="sol-d" d="M22 14h50v42H22z"/><path class="mur-d" d="M19 11h56v6H25v36h-6z"/><path class="futur-d" d="M25 56h50V20"/><g class="coin-d"><rect x="16" y="8" width="11" height="11" rx="1.500"/><rect x="69" y="8" width="11" height="11" rx="1.500"/><rect x="16" y="49" width="11" height="11" rx="1.500"/></g>${mainD(74, 40)}`,
+  poules: `<path class="bois-d" d="M8 22h84v3.500H8zM8 30h84v3.500H8z"/><path class="bois-d" d="M12 17h5v20h-5zM32 17h5v20h-5zM62 17h5v20h-5zM83 17h5v20h-5z"/><path class="paille-d" d="M9 40l15-15 15 15z"/><path class="mur-d" d="M13 40h22v18H13z"/><path class="trou-d" d="M20 58v-8a4 4 0 0 1 8 0v8z"/>${[[50, 44], [68, 53]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path class="patte-d" d="M-1 6v5M3 6v5"/><path class="poule-d" d="M-8-3c0 7 4 10 9 10s8-4 8-9V-5a3.200 3.200 0 0 0-6.400 0c0 3-2 4-4.600 4C-5-1-7-1.500-8-3z"/><path class="crete-d" d="M4-7.500l1-2.500 1.500 1.500L8-10l.5 3z"/><path class="bec-d" d="M9-4.500l4 1.500-4 1.200z"/></g>`).join('')}`,
+  tenir: `<path class="bois-d" d="M23 40h8l2 20H21z"/><path class="feuille-d" d="M27 6c7-3 14 2 13 8 6 2 7 11 1 14 0 7-9 10-14 6-5 4-14 1-14-6-6-3-5-12 1-14-1-6 6-11 13-8z"/><path class="ombre-d" d="M18 20c2-2 5-2 7 0M31 17c2-2 5-1 6 1M22 30c3 2 6 2 8 0"/><rect class="papier-d" x="58" y="9" width="36" height="50" rx="4"/><path class="choix-d" d="M60.500 24.500h31v14h-31z"/><path class="ligne-d" d="M65 17h22M65 31.500h22M65 46h16M65 52h12"/>${mainD(31, 30)}`,
+  champ: `<path class="terre-d" d="M20 14h60l14 46H6z"/><path class="sillon-d" d="M32 14L24 60M50 14v46M68 14l8 46"/>${[[26, 26], [22, 42], [41, 24], [38, 40], [59, 24], [62, 40], [74, 26], [79, 42]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path class="tige-d" d="M0 8V-3M0 4l-4-4M0 4l4-4"/><path class="ble-d" d="M0-9c2.200 1.800 2.200 5.500 0 7.500-2.200-2-2.200-5.700 0-7.500z"/></g>`).join('')}${mainD(50, 40)}`,
+};
+/** Un morceau de la vraie carte du jeu : [gauche, haut, largeur], en points de l'image ; et ce qu'on pose dessus. */
+const MORCEAUX = { murs: [812, 484, 250, '<path class="trace-d" d="M14 74V14H74"/><path class="trace-d pointille-d" d="M74 14V52"/><circle class="point-d" cx="14" cy="62" r="3"/><circle class="point-d" cx="14" cy="14" r="3"/><circle class="point-d" cx="74" cy="14" r="3"/>', 74, 42], poules: [1072, 726, 262, '', 38, 34], tenir: [246, 556, 250, '<rect class="papier-d" x="64" y="8" width="32" height="46" rx="4"/><path class="choix-d" d="M66 21.500h28v12.500H66z"/><path class="ligne-d" d="M70 15h20M70 28h20M70 41h14M70 47h10"/>', 42, 32], champ: [820, 690, 118, '', 48, 36] };
+const dessinerD = (genre) => (jeu, o) => {
+  ['murs', 'poules', 'tenir', 'champ'].forEach((n, i) => {
+    const z = jeu.querySelectorAll('.geste-m .schema')[i]; if (!z) return; z.className = 'schema dessin-' + genre;
+    if (genre !== 'carte') { z.innerHTML = `<svg viewBox="0 0 100 70" aria-hidden="true">${SCENES[n]}</svg>`; return; }
+    const [x, y, l, dessus, a, b] = MORCEAUX[n], e = 100 / l; z.innerHTML = `<svg viewBox="0 0 100 70" aria-hidden="true"><image href="${o.D.fonds.large}" x="${-x * e}" y="${-y * e}" width="${2100 * e}" height="${1350 * e}"/>${dessus}${mainD(a, b)}</svg>`;
+  });
+};
+window.VARIANTES['Aide · Dessins'] = { D: dessinerD('carte'), B: dessinerD('couleur'), C: dessinerD('encre') };

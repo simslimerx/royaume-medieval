@@ -452,7 +452,9 @@ Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus court
 
 ## En discussion (ne rien appliquer)
 
-Rien pour le moment.
+- **Les dessins de l'Aide** : trois genres à comparer, « En couleurs », « La vraie carte », « À l'encre ».
+- **Un rangement à cases** (aire de dépôt, dépôts, casiers) : « Par ressource » ou « Grille ».
+- **Le Menu de l'Atelier** (hors d'un pays) : en lignes, comme le Menu.
 
 ## Réponses à la session principale
 
@@ -496,4 +498,4 @@ Rien pour le moment.
 
 ## Demandé d'avance
 
-- **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)
+- *(Déjà fait dans le jeu le 30 décembre.)* **Partout, sur ordinateur** : le bouton « Plus » disparaît, et tous les boutons qu'il cachait sont dans la barre, à sa place et dans le même ordre. Sur téléphone, le bouton « Plus » reste. (Montré dans la maquette, format « Ordinateur » ; à revoir avec le créateur.)

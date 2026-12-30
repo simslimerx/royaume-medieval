@@ -72,7 +72,7 @@ function montrer(k, dit) {
   sansPlus();
   reperer();
   const outils = { montrer, aller, deplier, D, k, meme, lien: (b) => cible(k, rang(b)) };
-  const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu]];
+  const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu] || 'A'];
   if (v) v(jeu, outils);
   for (const n of ouverts) { const b = $(`[data-pli="${n}"]`); if (b) deplierPli(b, true); }
   window.HABILLER?.(jeu, outils, choixVariantes);
@@ -91,10 +91,11 @@ let reglage = null, duo = false;
 const NOMS = { Toi: 'toi', 'Ce qui manque': 'manque', 'Le temps': 'temps', 'À savoir': 'savoir', Lettres: 'lettres', 'Travaux en cours': 'travaux', Réserves: 'reserves', Habitants: 'habitants', Logements: 'logements', 'Plus tard': 'plus' };
 function reperer() {
   const c = $('.contenu');
+  if (D.ecrans[ici].menu === 'Menu · Atelier') { for (const b of $$('.grille-menu button')) b.dataset.l = 'm-' + b.getAttribute('aria-label').split(' ')[0]; for (const [q, n] of [['.apparence', 'apparence'], ['.temps label', 'heure'], ['[aria-label="Vitesse du temps"]', 'vitesse']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
   if (D.ecrans[ici].menu === 'Menu') { for (const b of $$('.grille-menu button')) b.dataset.l = { A: 'aide', S: 'sauver', C: 'pays' }[net(b)[0]] || 'toits'; for (const [q, n] of [['.apparence', 'apparence'], ['.reglage-ciel', 'pluie'], ['.triche', 'triche']]) { const e = $('.menu ' + q); if (e) e.dataset.l = n; } return; }
   if ($('.fiche-ciel')) { $$('.jour-ciel').forEach((e, i) => { e.dataset.l = 'jour-' + i; }); $$('.plus-ciel').forEach((e, i) => { e.dataset.l = 'plus-' + i; }); return; }
-  if ($('.entrepot-r')) { $$('.quantite-r').forEach((e, i) => { e.dataset.l = 'q-' + i; }); for (const [q, n] of [['.entrepot-r > .doux:not(.note-r)', 'place'], ['.entrepot-r > section', 'ajout'], ['.champ-r', 'prio'], ['.actions-r', 'tout'], ['.note-r', 'note']]) { const e = $(q); if (e) e.dataset.l = n; } return; }
-  if (D.ecrans[ici].menu === 'Aide') return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
+  if ($('.entrepot-r')) { $$('.quantite-r').forEach((e, i) => { e.dataset.l = 'q-' + i; }); for (const [q, n] of [['.entrepot-r > .doux:not(.note-r)', 'place'], ['.entrepot-r > section', 'ajout'], ['.champ-r', 'prio'], ['.actions-r', 'tout'], ['.entrepot-r > .note-r', 'note'], ['.cases-r', 'cases']]) { const e = $(q); if (e) e.dataset.l = n; } return; }
+  if (/^Aide/.test(D.ecrans[ici].menu)) return $$('.contenu .geste').forEach((e, i) => { e.dataset.l = 'geste-' + i; });
   if (c && $('.resume-r.trois', c) && $('.stock-r', c)) {
     for (const [q, n] of [['.resume-r > div', 'case'], ['.stock-r', 'res'], ['.lieu-r', 'lieu'], ['.garde-r', 'garde']]) $$(q, c).forEach((e, i) => { e.dataset.l = n + '-' + i; });
     return;
@@ -215,7 +216,7 @@ jeu.addEventListener('click', (ev) => {
   if (morceau && (!b || !morceau.contains(b) || b === morceau && !b.dataset.va && !b.matches('.lien-m, .case-file') && !b.closest('.menu'))) return choisir(morceau);
   if (!b) return surLaCarte(ev);
   // Dans le Menu, un bouton agit, et se montre aussi dans l'autre version.
-  const vu = duo && b.closest('.menu [data-l]')?.dataset.l; if (vu) setTimeout(() => { const e = D.ecrans[ici].menu === 'Menu' && $(`.menu [data-l="${vu}"]`); if (e) choisir(e); }, 0);
+  const vu = duo && b.closest('.menu [data-l]')?.dataset.l; if (vu) setTimeout(() => { const e = /^Menu/.test(D.ecrans[ici].menu) && $(`.menu [data-l="${vu}"]`); if (e) choisir(e); }, 0);
   if (b.dataset.commande === 'menu' && D.ecrans[ici].menu === 'Menu' && (choixVariantes.Menu || 'A') !== 'A') return aller(D.depart.agir);
   if (b.tagName === 'LABEL') return;
   if (b.dataset.rester) return dire(b.dataset.rester);

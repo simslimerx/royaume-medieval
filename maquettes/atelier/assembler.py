@@ -265,15 +265,49 @@ D['ecrans']['garder_ex'] = {**gr, 'nom': 'garder_ex', 'html': gr['html'].replace
 assert '41 sur 60' in D['ecrans']['garder_ex']['html']; D['depart']['garder_ex'] = 'garder_ex'
 D['depart']['garder_vide'] = next(k for k, e in D['ecrans'].items() if e['nom'] == 'bucher › Quantités à garder')
 D['depart']['lettre'] = next(k for k, e in D['ecrans'].items() if e['nom'] == 'royaume › Lire'); D['depart']['lettre_lue'] = next(k for k, e in D['ecrans'].items() if e['nom'] == 'royaume › Relire')
+# Un rangement à cases : le relevé n'en a pas. Une aire de dépôt, avec le même dessin et les phrases du jeu (`entrepots.ts`).
+def a_cases():
+    im = {}
+    for x in D['ecrans'].values():
+        for m, n in re.findall(r'<img class="image-res" data-m="([^"]+)"[^>]*><span>([^<]+)', x['html']): im.setdefault(n, m)
+        for m, n in re.findall(r'<img class="image-res" data-m="([^"]+)"[^>]*><div class="texte-r"><p><b>([^<]+)', x['html']): im.setdefault(n, m)
+    e = next(e for e in D['ecrans'].values() if e['nom'] == 'bucher › Quantités à garder › Toutes les ressources'); h = e['html']
+    def case(i, n, a, choisie):
+        dessin = f'<img class="image-res" data-m="{im[n]}" data-nom="{n}" width="32" height="32" alt="">' if n else ''
+        return f'<button class="case-r{" choisie-r" if choisie else ""}{"" if a else " vide-r"}" type="button" data-cle="entrepot/case/x/{i}" aria-label="Case {i + 1} : {n if choisie else "Libre"}, {a} sur 40" aria-expanded="false">{dessin}<span>{f"{a}/40" if n else "Libre"}</span></button>'
+    l = [('Bois', 40, 1), ('Bois', 32, 1), ('Pierre', 40, 1), ('Pierre', 14, 1), ('Paille', 20, 0), ('Planches', 9, 1), ('Blé', 23, 0), ('', 0, 0), ('', 0, 0), ('', 0, 0)]
+    s = '<section class="cases-r"><h3>Quoi dans chaque case ?</h3><div><div class="grille-cases">' + ''.join(case(i, *x) for i, x in enumerate(l)) + '</div></div><p class="doux note-r">Une case garde une seule sorte. Libre, elle prend la première chose qu’on y apporte, et la garde tant qu’il en reste. Les quantités, plus bas, disent combien en garder en tout : elles ne choisissent pas la case.</p></section>'
+    h = h.replace('Bûcher : quantités à garder', 'Aire de dépôt : cases et quantités').replace('Voir sur la carte : Bûcher', 'Voir sur la carte : Aire de dépôt').replace('Place prise : 64 sur 40.', 'Place prise : 178 sur 400.').replace('<span class="jauge-r plein-r"><i style="width: 100%;">', '<span class="jauge-r"><i style="width: 44.5%;">').replace('<small>64</small>', '<small>72</small>')
+    i = h.index('<section><h3>Que veux-tu garder ici'); n = len([b for b in re.findall(r'<(?:button|summary|input)\b[^>]*>', h[:i]) if 'class="fluidite' not in b])
+    D['ecrans']['garder_cases'] = {**e, 'nom': 'garder_cases', 'menu': 'Royaume · Rangement à cases', 'html': h[:i] + s + h[i:], 'liens': {a: b for a, b in e['liens'].items() if int(a) < n}}; D['depart']['garder_cases'] = 'garder_cases'
+a_cases()
+# Le Menu de l'Atelier : le relevé vient d'un pays. Mêmes boutons que `menu.ts` quand on n'est pas sur la carte.
+def menu_atelier():
+    e = D['ecrans'][D['depart']['menu']]; h = e['html']; liste = lambda t: [b for b in re.findall(r'<(?:button|summary|input)\b[^>]*>', t) if 'class="fluidite' not in b]
+    nom = lambda b: (re.search(r'aria-label="([^"]*)"', b) or [0, ''])[1]; vers = {nom(b): e['liens'].get(str(i)) for i, b in enumerate(liste(h)) if nom(b) in ('Aide', 'Sauvegarder ailleurs')}
+    bi = lambda n, d: f'<button class="bi " type="button" aria-label="{n}"><svg viewBox="0 0 24 24" aria-hidden="true" class="icone"><path d="{d}"/></svg><span>{n}</span></button>'
+    h = h.replace('<p class="calendrier">Automne, jour 10, année 1</p>', '<label><output class="lecture">9 h 00</output><input class="curseur" type="range" min="0" max="24" step="0.25" value="9" aria-label="Heure du jour"></label><div class="segments" role="group" aria-label="Vitesse du temps">' + ''.join(f'<button type="button" aria-pressed="{"true" if v == "Pause" else "false"}">{v}</button>' for v in ('Pause', '×1', '×2', '×3', '×5', '×10')) + '</div><p class="sous">En pause pendant la construction. Choisis une vitesse pour relancer le temps.</p>')
+    h = h.replace('<div class="grille-menu">', '<div class="grille-menu">' + bi('Catalogue', 'M12 6.500C10 4.800 7 4.500 3.500 4.800v13.400c3.500-.3 6.500 0 8.500 1.800 2-1.800 5-2.100 8.500-1.800V4.800C17 4.500 14 4.800 12 6.500zM12 6.500V20') + bi('Nouveau terrain', 'M4 4h16v16H4zM12 8.500v7M8.500 12h7')).replace('Changer de pays', 'Mes pays')
+    h = re.sub(r'<div class="reglage-ciel">.*?</div></div>', '', h, flags=re.S); h = re.sub(r'<details class="triche">.*?</details>', '', h, flags=re.S)
+    ferme = [i for i, b in enumerate(liste(h)) if nom(b) == 'Fermer'][0]
+    D['ecrans']['menu_atelier'] = {**e, 'nom': 'menu_atelier', 'menu': 'Menu · Atelier', 'html': h, 'liens': {**{a: b for a, b in e['liens'].items() if int(a) <= ferme}, **{str(i): vers[nom(b)] for i, b in enumerate(liste(h)) if vers.get(nom(b))}}}; D['depart']['menu_atelier'] = 'menu_atelier'
+menu_atelier()
+# Les dessins de l'Aide : quatre gestes, sur une page à part
+def dessins():
+    e = D['ecrans'][D['depart']['aide_m']]; h = e['html']; g = []
+    for t in ('Tracer des murs', 'Élever des poules', 'Agir : tenir le doigt', 'Cultiver un champ'):
+        i = h.index(f'<h2>{t}</h2>'); j = h.rindex('<div class="geste">', 0, i); g.append(re.sub(r'(<p>[^.]*\.).*?</p>', r'\1</p>', h[j:h.index('</p></div></div>', i) + 16], flags=re.S).replace('class="geste"', 'class="geste geste-m"'))
+    i = h.index('<div class="si-doigt gestes">'); D['ecrans']['aide_dessins'] = {**e, 'nom': 'aide_dessins', 'menu': 'Aide · Dessins', 'html': (h[:i] + '<div class="essentiel-m aide-m dessins-m"><div class="cadre-r">' + ''.join(g) + '</div></div></div></div></div>').replace('Les gestes</h1>', 'Aide</h1>')}; D['depart']['aide_dessins'] = 'aide_dessins'
+dessins()
 NOUVEAUX = {'Gens': 'Mes gens', 'Familles': 'Voisins', 'Échelle': 'Niveaux', 'Estime et réputation': 'Réputation', 'Logements': 'Maisons'}
 SOMMAIRE = [
   ['La carte', [['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['vie', 'Ce que je fais'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
   ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
-  ['Royaume', [['royaume', 'Aujourd’hui'], ['lettre', 'Une lettre avec un cadeau'], ['lettre_lue', 'Une lettre à relire'], ['garder_ex', 'Quantités à garder : le grenier'], ['garder_vide', 'Quantités à garder : rien de réglé'], ['biens', 'Domaine (en entrant)']] + [[k, NOUVEAUX.get(c.split('/')[1], c.split('/')[1])] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
+  ['Royaume', [['royaume', 'Aujourd’hui'], ['lettre', 'Une lettre avec un cadeau'], ['lettre_lue', 'Une lettre à relire'], ['garder_ex', 'Quantités à garder : le grenier'], ['garder_vide', 'Quantités à garder : rien de réglé'], ['garder_cases', 'Un rangement à cases'], ['biens', 'Domaine (en entrant)']] + [[k, NOUVEAUX.get(c.split('/')[1], c.split('/')[1])] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
   ['Royaume, partie plus avancée', [['gens_varies', 'Mes gens (salaires, avis, un nouveau)'], ['familles_variees', 'Voisins (une malheureuse, une qui vient)'], ['estime_variee', 'Réputation'], ['chronique_longue', 'Chronique (trois ans)'], ['av_auj', 'Aujourd’hui'], ['auj_ville', 'Aujourd’hui (grande ville)'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Mes gens'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Domaine (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
-  ['Menu', [['menu', 'Le Menu'], ['aide_m', 'Aide'], ['copie_m', 'Sauvegarder']]],
+  ['Menu', [['menu', 'Le Menu'], ['aide_m', 'Aide'], ['copie_m', 'Sauvegarder'], ['menu_atelier', 'Le Menu de l’Atelier'], ['aide_dessins', 'Les dessins de l’Aide']]],
 ]
 D['sommaire'] = [[g, [x for x in l if x[0] in D['depart'] or x[0] in D['ecrans']]] for g, l in SOMMAIRE]
 D['carnet'] = json.loads(lire('decisions.json'))

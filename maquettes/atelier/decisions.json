@@ -334,11 +334,26 @@
   "Royaume · Quantités à garder": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Royaume · Rangement à cases": {
+   "A": "Avant",
+   "B": "Par ressource",
+   "C": "Grille"
+  },
+  "Menu · Atelier": {
+   "A": "Avant",
+   "B": "Lignes"
+  },
+  "Aide · Dessins": {
+   "A": "Avant",
+   "B": "En couleurs",
+   "D": "La vraie carte",
+   "C": "À l’encre"
   }
  },
  "ouverture": {
-  "ou": "garder_ex",
-  "menu": "Royaume · Quantités à garder",
+  "ou": "aide_dessins",
+  "menu": "Aide · Dessins",
   "droite": "B"
  },
  "choisi": {
@@ -367,6 +382,10 @@
   "Royaume · Quantités à garder": "B",
   "Lettre": "C"
  },
- "prefere": {},
+ "prefere": {
+  "Royaume · Rangement à cases": "B",
+  "Menu · Atelier": "B",
+  "Aide · Dessins": "B"
+ },
  "attente": []
 }
