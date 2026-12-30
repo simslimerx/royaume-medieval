@@ -6,7 +6,7 @@ import { estDeFamille } from '../../simulation/familles-union';
 import { type PlanMaison, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { boiteMaison } from '../../modele/etat';
 import { TOIT } from '../../simulation/donnees/village';
-import { lireRang, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
+import { lireRang, lireRangEnChantier, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe, poseMonde } from '../../modele';
@@ -315,12 +315,15 @@ export class Vie {
       }
     }
     const clotures = new Map<string, TraceAbimee>();
-    for (const { id } of etat.simulation?.treilles ?? []) if (lireRang(etat, id)?.vendange) {
-      const { trace } = etat.traces.find((t) => t.id === id)!;
+    if (etat.simulation?.treilles) for (const { id, type, trace } of etat.traces) if (type === 'rang_vigne') {
+      const vendange = !!lireRang(etat, id)?.vendange;
+      const plante = lireRangEnChantier(etat, id);
+      if (!vendange && !plante) continue;
       const [xs, ys] = [trace.map((q) => q.x), trace.map((q) => q.y)];
       const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      clotures.set(id, { usure: 0, couche: [], vendange: true });
-      places.set(`v:${id}`, { cle: 'vendange', zone: carre({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, Math.max(x1 - x0, y1 - y0) / 2 + 2) });
+      const bati = plante?.map(({ a, b, de, fait }) => ({ famille: 'trace', a, b, de, etat: fait ? 'fait' as const : 'a_faire' as const, part: fait ? 1 : 0 }));
+      clotures.set(id, { usure: 0, couche: [], ...(vendange && { vendange: true as const }), ...(bati && { bati }) });
+      places.set(`v:${id}`, { cle: `${vendange}${bati ? JSON.stringify(bati.map((q) => [q.de, q.etat])) : ''}`, zone: carre({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, Math.max(x1 - x0, y1 - y0) / 2 + 2) });
     }
     const couches = new Set<string>();
     if (usee) {

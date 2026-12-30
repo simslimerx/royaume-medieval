@@ -172,7 +172,6 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [p(20, 24), p(36, 24)] })).etat;
     e = batiTout(e);
     (graine % 2 ? (['vigneron', 'transporteur'] as const) : (['paysan', 'transporteur'] as const)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
-    const rang = e.traces.at(-1)!.id;
     e = loger(e);
     e = epandre(epandre(e, 'raisin', 20, p(36, 18), 8), 'pain', 40, p(16, 16), 24);
     e = garnir(e, tonneau, 'vin', 2);
@@ -184,11 +183,18 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
         case 0: case 1: return enCours ? x : tenter(x, S.lancerFournee(x, { objetId: pressoir, recette: 'vin' }));
         case 2: return enCours && h.chance(0.3) ? tenter(x, S.annulerFournee(x, enCours.id)) : x;
         case 3: { const r = S.lancerFete(avecSim(x, { richesse: { ...x.simulation!.richesse!, fetes: [x.simulation!.richesse!.niveau] } })); if (r.ok) fetes++; return tenter(x, r); }
-        case 4: return tenter(x, S.ordonner(x, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: rang }, { file: h.chance(0.5) }));
+        case 4: {
+          const la = x.traces.find((t) => t.type === 'rang_vigne');
+          // Effacé, retracé au même endroit ou allongé, entre deux coups de serpette.
+          if (!la || h.chance(0.25)) { const y = la ? ok(M.supprimerTrace(x, la.id)).etat : x; return h.chance(0.7) ? tenter(y, M.creerTraceObjet(y, { type: 'rang_vigne', points: [p(20, 24), p(h.entier(30, 40), 24)] })) : y; }
+          return tenter(x, S.ordonner(x, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: la.id }, { file: h.chance(0.5) }));
+        }
         default: return ordre(x, h);
       }
     });
     expect(bilan(e, 'recolte', 'raisin')).toBeGreaterThan(20);
+    // Vingt déjà là, et jamais plus qu'une vendange des seize mètres : ce que l'on replante attend un an.
+    expect(bilan(e, 'recolte', 'raisin')).toBeLessThanOrEqual(20 + 16 * 1.2 + 1e-6);
     expect(bilan(e, 'utilise', 'raisin')).toBeGreaterThan(0);
     expect(bilan(e, 'fabrique', 'vin')).toBeGreaterThan(0);
     expect(bilan(e, 'mange', 'vin')).toBeGreaterThan(0);

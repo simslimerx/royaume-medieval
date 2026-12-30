@@ -35,7 +35,7 @@ export const PART_CHARPENTE = 0.35;
 export const BOIS_CHARPENTE: readonly IdRessource[] = ['bois', 'planches'];
 /** Heures de jeu pour changer d'avis : ce qu'on enlève n'est démoli qu'après. Annuler dans l'intervalle ne coûte rien. */
 export const DELAI_DEMOLITION = 6;
-/** Se posent aussitôt et sans rien coûter, tant que `activerOuvrages` n'a pas été appelé : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont alors pas de chantier non plus. */
+/** Se posent aussitôt et sans rien coûter, tant que `activerOuvrages` n'a pas été appelé : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont alors pas de chantier non plus. Un rang de vigne, lui, se plante toujours (`treilles.ts`) : il donne du raisin. */
 export const IMMEDIATS: ReadonlySet<string> = new Set(['trace']);
 /** Une maison se bâtit plus vite que ne le comptent les prix de l'artisan : part des heures de la recette. Seul, une petite maison prend une semaine. */
 export const RYTHME_MAISON = 0.5;

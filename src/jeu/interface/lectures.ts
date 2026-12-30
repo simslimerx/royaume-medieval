@@ -90,6 +90,7 @@ export const repasDe = sure('repasDe', S.repasDe, null);
 export const secheresse = sure('secheresse', S.secheresse, null);
 export const reserves = sure('reserves', S.reserves, []);
 export const lireSel = sure('lireSel', S.lireSel, null);
+export const recenserVignes = sure('recenserVignes', S.recenserVignes, REFUS);
 export const lireRang = sure('lireRang', S.lireRang, null);
 export const direLeVin = sure('direLeVin', S.direLeVin, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);

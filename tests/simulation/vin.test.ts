@@ -18,7 +18,7 @@ import { type Alentours, causesBonheur, versOuVa } from '../../src/simulation/fa
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
 import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { avoirDe } from '../../src/simulation/avoir';
-import { tousLesTravaux } from '../../src/simulation/travaux';
+import { ouvrer, tousLesTravaux, travailDe } from '../../src/simulation/travaux';
 import { rangAuRepos, rangDuVigneron } from '../../src/simulation/treilles';
 import { ardeurAuVin, eauBue, joursEntreVerres, ouvrirVin, qualiteDe, seMetAuVin, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
 import { brancher, ok, pret } from './joueur';
@@ -155,7 +155,8 @@ describe('la vigne, en rangs', () => {
   it('déjà là dans une ancienne partie, ils donnent dès l’automne ; ni besoin de vin, ni vin chez le marchand, et rien ne s’écrit avant qu’on y mette la main', () => {
     const { e, id } = rang();
     expect(S.lireRang(e, id)).toMatchObject({ travail: 'tailler_vigne', vendange: false });
-    expect(e.simulation!.treilles).toBeUndefined();
+    // Seulement le recensement des vieux ceps ; ni âge, ni taille, ni vendange.
+    expect(e.simulation!.treilles).toEqual({ ceps: [expect.not.objectContaining({ an: expect.anything() })] });
     expect(e.simulation!.vin).toBeUndefined();
     expect(seMetAuVin(ouvrir(e))).toBe(false);
     expect(S.lireRang(auJour(e, 30), id)).toMatchObject({ travail: 'vendanger' });
@@ -175,7 +176,7 @@ describe('la vigne, en rangs', () => {
         verifierComptes(e);
       }
       expect(recolte(e, 'raisin') - avant).toBeCloseTo(tout, 6);
-      expect(e.simulation!.treilles).toEqual([{ id, an, taille: 1, vendange: 1 }]);
+      expect(e.simulation!.treilles).toMatchObject({ an, taille: [{}], vendange: [{}] });
       expect(soigner(e, id).ok).toBe(false);
       expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0, vendange: true });
       expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.treilles).toEqual(e.simulation!.treilles);
@@ -183,9 +184,11 @@ describe('la vigne, en rangs', () => {
   });
   it('à moitié taillé, entre les deux ; à moitié vendangé, l’hiver ne prend que le reste, et l’année d’après repart de rien', () => {
     const { e, id } = rang();
-    const a = (treille: object, jour: number): S.VueRang => S.lireRang(auJour(avecSim(e, { treilles: [{ id, ...treille }] }), jour), id)!;
+    const [o] = e.traces.find((t) => t.id === id)!.trace as [{ x: number; y: number }];
+    const part = (k = 0): S.EtatTreilles['taille'] => (k ? [{ a: o, b: { x: o.x + 10 * k, y: o.y } }] : []);
+    const a = ({ an, taille, vendange }: { an: number; taille?: number; vendange?: number }, jour: number): S.VueRang => S.lireRang(auJour(avecSim(e, { treilles: { an, taille: part(taille), vendange: part(vendange) } }), jour), id)!;
     expect(a({ an: 0, taille: 0.5 }, 30).paniers).toBeCloseTo(plein(e, id) * 0.8, 6);
-    expect(a({ an: 0, taille: 1, vendange: 0.25 }, 30)).toMatchObject({ travail: 'vendanger', avancement: 0.25 });
+    expect(a({ an: 0, taille: 1, vendange: 0.25 }, 30)).toMatchObject({ travail: 'vendanger', avancement: expect.closeTo(0.25, 6) });
     expect(a({ an: 0, taille: 1, vendange: 0.25 }, 30).paniers).toBeCloseTo(plein(e, id) * 0.75, 6);
     expect(a({ an: 0, taille: 1, vendange: 1 }, 40)).toMatchObject({ travail: 'tailler_vigne', avancement: 0, vendange: false });
   });
@@ -203,11 +206,11 @@ describe('la vigne, en rangs', () => {
     expect(recolte(x, 'raisin')).toBeGreaterThan(5);
     expect(x.simulation!.personnes.reduce((n, p) => n + p.ordres.length, 0)).toBe(0);
   });
-  /** Un jardinier et de quoi planter ; `e` : la partie où les ouvrages se bâtissent. */
+  /** Un jardinier et de quoi planter, dans une partie comme celle du joueur : clôtures et haies y sont gratuites, la vigne non. */
   const chantier = (long: number): { e: EtatJeu; id: string; o: { x: number; y: number } } => {
     const { f, e: e0, c } = lieu();
     const o = { x: f.o.x + 3, y: f.o.y + 6 };
-    let e = donner(donner(donner(engager(ok(S.activerOuvrages(e0)).etat, 'jardinier', c), 'graines_plants', 60, c), 'bois', 40, c), 'outils', 3, c);
+    let e = donner(donner(donner(engager(e0, 'jardinier', c), 'graines_plants', 60, c), 'bois', 40, c), 'outils', 3, c);
     e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [o, { x: o.x + long, y: o.y }] })).etat;
     return { e, id: e.traces.at(-1)!.id, o };
   };
@@ -215,7 +218,7 @@ describe('la vigne, en rangs', () => {
   /** Un an passe, sans personne : seul l'âge des ceps change. */
   const unAn = (e: EtatJeu): EtatJeu => ({ ...S.avancer(avecSim(e, { personnes: [] }), 24 * JOURS_ANNEE), simulation: { ...S.avancer(avecSim(e, { personnes: [] }), 24 * JOURS_ANNEE).simulation!, personnes: e.simulation!.personnes } });
   /** À la vendange de cette année-là, si personne ne l'a taillé. */
-  const longueurQuiDonne = (e: EtatJeu, id: string, an = 1): number => S.lireRang(auJour(avecSim(e, { treilles: [] }), an * JOURS_ANNEE + 30), id)!.paniers;
+  const longueurQuiDonne = (e: EtatJeu, id: string, an = 1): number => S.lireRang(auJour(avecSim(e, { treilles: { ...(e.simulation!.treilles?.ceps && { ceps: e.simulation!.treilles.ceps }) } }), an * JOURS_ANNEE + 30), id)!.paniers;
   it('planté pour de bon par les gens, il est tout neuf et attend un hiver ; le marchand sait qu’on se met au vin', () => {
     const { e: e0, id } = chantier(4);
     expect(S.lireRang(e0, id)).toBeNull();
@@ -224,7 +227,10 @@ describe('la vigne, en rangs', () => {
     expect(S.lireRang(e, id)).toMatchObject({ travail: null, paniers: 0 });
     expect(S.lireRang(e, id)!.dit).toMatch(/Tout jeune/);
     expect(seMetAuVin(ouvrir(e))).toBe(true);
-    expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.ouvrages!.bouts.map((b) => b.plante)).toEqual(e.simulation!.ouvrages!.bouts.map((b) => b.plante));
+    // Au prix de la recette : deux plants et une bûche par mètre.
+    expect(e.simulation!.bilan.utilise.graines_plants).toBeCloseTo(8, 6);
+    expect(e.simulation!.bilan.utilise.bois! - (e0.simulation!.bilan.utilise.bois ?? 0)).toBeGreaterThanOrEqual(4 - 1e-6);
+    expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))!.treilles).toEqual(e.simulation!.treilles);
     expect(S.lireRang(unAn(e), id)!.paniers).toBeGreaterThan(4 * VIGNE.sinon * VIGNE.sansTaille - 1e-6);
   });
   it('allongé, le vieux bout continue de donner et seuls les mètres ajoutés sont jeunes ; raccourci, il garde son âge', () => {
@@ -260,6 +266,99 @@ describe('la vigne, en rangs', () => {
     let e = ok(M.supprimerTrace(planter(e0), id)).etat;
     e = S.avancer(ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [o, { x: o.x + 4, y: o.y }] })).etat, 2);
     expect(S.lireRang(e, e.traces.at(-1)!.id)).toMatchObject({ paniers: 0 });
+  });
+  describe('jamais deux fois le même raisin : tout se compte par mètre de terrain', () => {
+    const ligne = (e: EtatJeu, a: { x: number; y: number }, b: { x: number; y: number }): EtatJeu => ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [a, b] })).etat;
+    /** Tout ce qu'on peut faire à la vigne aujourd'hui, rang par rang, jusqu'au bout. */
+    const toutFaire = (e: EtatJeu): EtatJeu => {
+      const m = ouvrir(e);
+      for (const { id } of m.etat.traces) for (let i = 0; i < 500; i++) {
+        const w = travailDe(m, `f:${id}`);
+        if (!w) break;
+        ouvrer(m, w, 0.37);
+      }
+      return fermer(m);
+    };
+    const relu = (e: EtatJeu): EtatJeu => { const x = ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat; return x; };
+    const automne = (): { e: EtatJeu; id: string; a: { x: number; y: number }; b: { x: number; y: number }; tout: number } => {
+      const { e, id } = rang(6);
+      const [a, b] = e.traces.find((t) => t.id === id)!.trace as [{ x: number; y: number }, { x: number; y: number }];
+      const x = auJour(e, 30);
+      return { e: x, id, a, b, tout: S.lireRang(x, id)!.paniers };
+    };
+    it('cinq rangs l’un sur l’autre, venus d’une ancienne partie, n’en font qu’un', () => {
+      const { e, id, tout } = automne();
+      const t = e.traces.find((x) => x.id === id)!;
+      const copies = [1, 2, 3, 4].map((i) => ({ ...t, id: `trace-copie-${i}` }));
+      const s = e.simulation!;
+      const { treilles: _t, ...sans } = s;
+      const cinq = { ...e, traces: [...e.traces, ...copies], simulation: { ...sans, faits: [...s.faits!, ...copies.map((c) => ({ ...s.faits!.find((f) => f.id === id)!, id: c.id }))] } };
+      for (const x of [cinq, ok(S.recenserVignes(cinq)).etat]) {
+        const y = toutFaire(x);
+        expect(recolte(y, 'raisin')).toBeCloseTo(tout, 6);
+        verifierComptes(y);
+      }
+    });
+    it('vendangé, effacé, retracé : plus une grappe, quatre fois de suite, sauvegarde comprise', () => {
+      const { e: e0, id: id0, a, b, tout } = automne();
+      let e = toutFaire(e0);
+      let id = id0;
+      expect(recolte(e, 'raisin')).toBeCloseTo(tout, 6);
+      for (let i = 0; i < 4; i++) {
+        e = S.avancer(ok(M.supprimerTrace(e, id)).etat, i);
+        if (i % 2) e = relu(e);
+        // Un doigt n'est jamais au centimètre près.
+        const d = [0, 0.03, -0.03, 0.05][i]!;
+        e = ligne(e, { x: a.x, y: a.y + d }, { x: b.x, y: b.y + d });
+        id = e.traces.at(-1)!.id;
+        e = toutFaire(relu(S.avancer(e, 1)));
+        expect(recolte(e, 'raisin')).toBeCloseTo(tout, 6);
+        verifierComptes(e);
+      }
+    });
+    it('effacé plus de six heures, il est perdu : on replante, on paie, et l’on attend un hiver', () => {
+      const { e: e0, id, a, b } = automne();
+      let e = S.avancer(ok(M.supprimerTrace(e0, id)).etat, 8);
+      expect(e.simulation!.treilles!.ceps).toEqual([]);
+      e = S.avancer(ligne(e, a, b), 1);
+      expect(e.simulation!.chantiers).toMatchObject([{ genre: 'trace', type: 'rang_vigne', mesure: 6 }]);
+      expect(S.lireRang(e, e.traces.at(-1)!.id)).toBeNull();
+      expect(recolte(toutFaire(e), 'raisin')).toBe(0);
+    });
+    it('effacé par erreur et rendu par « Annuler » : il n’a rien perdu', () => {
+      const { e: e0, id, tout } = automne();
+      const e = S.avancer({ ...S.avancer(ok(M.supprimerTrace(e0, id)).etat, 3), traces: e0.traces }, 1);
+      expect(e.simulation!.chantiers).toEqual([]);
+      expect(S.lireRang(e, id)!.paniers).toBeCloseTo(tout, 6);
+    });
+    it('raccourci puis rallongé après la vendange : rien de plus', () => {
+      const { e: e0, id, a, b, tout } = automne();
+      let e = toutFaire(e0);
+      const jusqua = (x: number): EtatJeu => ({ ...e, traces: e.traces.map((t) => (t.id === id ? { ...t, trace: [a, { x, y: a.y }] } : t)) });
+      e = S.avancer(jusqua(a.x + 2), 1);
+      e = toutFaire(S.avancer(jusqua(b.x), 1));
+      expect(recolte(e, 'raisin')).toBeCloseTo(tout, 6);
+    });
+    it('deux rangs qui se recouvrent en partie comptent leur union ; qui se croisent, chacun le sien', () => {
+      const { e, a, b, tout } = automne();
+      const s = e.simulation!;
+      const avec = (trace: { x: number; y: number }[]): EtatJeu => { const { treilles: _t, ...sans } = s; return { ...e, traces: [...e.traces, { ...e.traces.at(-1)!, id: 'trace-autre', trace }], simulation: { ...sans, faits: [...s.faits!, { id: 'trace-autre', genre: 'trace', type: 'rang_vigne', x: a.x, y: a.y, qualite: 1 }] } }; };
+      expect(recolte(toutFaire(avec([{ x: a.x + 3, y: a.y }, { x: b.x + 3, y: b.y }])), 'raisin')).toBeCloseTo(tout * 1.5, 1);
+      expect(recolte(toutFaire(avec([{ x: a.x + 3, y: a.y - 3 }, { x: a.x + 3, y: a.y + 3 }])), 'raisin')).toBeCloseTo(tout * 2, 1);
+    });
+    it('les haies, au même mécanisme, ne rendent ni plant ni bois quand on les efface et les retrace', () => {
+      const { f, e: e0 } = lieu();
+      const o = { x: f.o.x + 9, y: f.o.y + 12 };
+      let e = e0;
+      const avant = [a(e, 'graines_plants'), a(e, 'bois')];
+      for (let i = 0; i < 3; i++) {
+        e = S.avancer(ok(M.creerTraceObjet(e, { type: 'haie', points: [{ x: o.x - 6, y: o.y - 6 }, { x: o.x - 1, y: o.y - 6 }] })).etat, 0.1);
+        e = S.avancer(ok(M.supprimerTrace(e, e.traces.at(-1)!.id)).etat, 7);
+        verifierComptes(e);
+      }
+      expect(a(e, 'graines_plants')).toBe(avant[0]);
+      expect(a(e, 'bois')).toBeLessThanOrEqual(avant[1]!);
+    });
   });
   it('un très long rang se trace d’un trait', () => {
     const { f, e } = lieu();

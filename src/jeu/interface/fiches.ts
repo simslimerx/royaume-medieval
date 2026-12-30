@@ -579,6 +579,9 @@ function ficheChose(etat: EtatJeu, c: Extract<CibleAgir, { chose: unknown }>['ch
   const rang = c.genre === 'trace' ? lireRang(etat, c.traceId) : null;
   const [mot, detail] = rang?.travail === 'vendanger' ? ['Vendanger', 'Prendre le raisin avant l’hiver.'] : ['Tailler', 'Taillé l’hiver, il donne tout son raisin.'];
   const vigne = rang?.travail && c.genre === 'trace' ? [proposer(etat, { id: 'vigne', nom: `${mot} ce rang`, bouton: mot, detail }, { genre: 'cueillir', exterieurId: c.traceId }, `f:${c.traceId}`)] : [];
+  // Pas encore planté, ou pas en entier : son chantier, et ce que donne déjà le reste.
+  const chantier = c.genre === 'trace' ? chantierDe(etat, c.traceId) : null;
+  if (titre && chantier && c.genre === 'trace') { const f = ficheChantier(etat, chantier, titre, { ici }); return { ...f, infos: [...(rang ? [{ texte: rang.dit }] : []), ...(f.infos ?? [])], lignes: [...vigne, ...f.lignes] }; }
   return titre ? { titre, ...(rang && { infos: [{ texte: rang.dit }] }), lignes: ici ? [...vigne, ...reparer, ...(c.genre === 'trace' ? closAupres(etat, ici) : []), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, ici) }] : [] } : null;
 }
 function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null {

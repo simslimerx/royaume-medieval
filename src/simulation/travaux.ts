@@ -963,7 +963,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
     if (fini) acheverParcelle(m, p, t.genre as 'becher');
     else remplacer(m.sim.parcelles, { ...p, fait });
   } else if (t.genre === 'vendanger' || t.genre === 'tailler_vigne') {
-    const q = avancerRang(m, t, Math.min(fait, t.heures), fini);
+    const q = avancerRang(m, t, heures, fini);
     if (q > 0) recolter(m, 'raisin', q, t.x, t.y);
   } else {
     const f = m.sim.fruitiers.find((x) => x.id === id)!;

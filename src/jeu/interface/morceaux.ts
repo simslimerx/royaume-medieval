@@ -1,6 +1,6 @@
 import type { EtatJeu } from '../contrat';
 import { METEO_BRANCHEE, ROLES_BRANCHES, ELEVAGE_BRANCHE, FAMILLES_BRANCHEES, CULTURES_BRANCHEES, OUTILS_BRANCHES, PECHE_BRANCHEE, USURE_BRANCHEE, ATTELAGE_BRANCHE, ETAGES_BRANCHES, FOURS_BRANCHES, METIERS_BRANCHES, MONTAGNE_BRANCHEE, NIVEAUX_BRANCHES, SENTIERS_BRANCHES, SOIF_BRANCHEE, TERRE_BRANCHEE } from './ajouts';
-import { recollerOutils, separerChamps, activerAttelage, activerFamilles, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage, activerMeteo, activerRoles } from './lectures';
+import { recenserVignes, recollerOutils, separerChamps, activerAttelage, activerFamilles, activerCultures, activerVisiteurs, commencer, preparerMarche, activerMontagne, activerOutils, activerPeche, activerTerrassement, activerUsure, activerEtages, activerFours, activerMetiers, activerNiveaux, activerSentiers, activerSoif, activerElevage, activerMeteo, activerRoles } from './lectures';
 
 type Morceau = readonly [boolean, (etat: EtatJeu) => { ok: true; etat: EtatJeu } | { ok: false; raison: string }];
 /** Les morceaux de la fin du chapitre 3, dans l'ordre où l'ouverture d'un pays les allume, neuf ou ancien. */
@@ -33,6 +33,9 @@ export function allumer(etat: EtatJeu, tout = false, chapitre4 = true): EtatJeu 
   // Un outil que l'ancien rangement avait coupé se recolle.
   const outils = recollerOutils(e);
   if (outils.ok) e = outils.etat;
+  // Les rangs de vigne déjà debout donnent : seuls les nouveaux se plantent.
+  const vignes = recenserVignes(e);
+  if (vignes.ok) e = vignes.etat;
   for (const [branche, activer] of [...MORCEAUX.map(([b, f]): Morceau => [b || tout, f]), ...(chapitre4 ? [...CHAPITRE_4, ...CHAPITRE_5] : [])]) if (branche) {
     const r = activer(e);
     if (r.ok) e = r.etat;
