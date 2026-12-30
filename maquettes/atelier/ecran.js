@@ -140,6 +140,8 @@ function choisir(e) {
   parent.postMessage({ quoi: 'choisi', ids: plein }, '*');
 }
 const suivi = (k, dit) => { if (duo) parent.postMessage({ quoi: 'geste', k, dit }, '*'); };
+/** La liste des ouvriers d'où l'on vient : une page intérieure y ramène, plutôt qu'à un autre exemple. */
+const listeGens = () => [...pile].reverse().find((k) => D.ecrans[k]?.menu === 'Royaume · Ouvriers' && !D.ecrans[k].html.includes('ecran-r')) || 'gens_varies';
 function aller(k, dit, muet) { if (k && k !== ici) { pile.push(ici); if (pile.length > 60) pile.shift(); } montrer(k || ici, dit); if (!muet) suivi(ici, dit); }
 function reculer() { const k = pile.pop(); montrer(k || D.depart.accueil); suivi(ici); }
 
@@ -161,6 +163,8 @@ jeu.addEventListener('click', (ev) => {
     if (bulle && !bulle.contains(ev.target)) { const meme = bulle.dataset.rubrique === rub; bulle.remove(); if (meme || !b?.closest('.onglets')) return; }
     if (rub) return window.BULLE(jeu, { D, k: ici }, rub);
   }
+  if (b?.dataset.cle === 'retour-gens') return aller(listeGens());
+  if (b?.dataset.fixer) { const f = b.closest('.fiche-m'), n = +f.querySelector('[data-valeur]').dataset.valeur; f.querySelector('.contrat-m dd').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; deplierPli(f.querySelector('[data-pli^="salaire-"]'), false); return dire(b.dataset.fixer); }
   // Le compteur d'un salaire, réglé sur place.
   if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
@@ -215,7 +219,7 @@ addEventListener('message', (e) => {
   if (m.quoi === 'aller') aller(D.depart[m.ou] || m.ou);
   if (m.quoi === 'suivre') aller(m.k, m.dit, true);
   if (m.quoi === 'duo') duo = m.oui;
-  if (m.quoi === 'eclairer' && !eclairer(m.ids)) dire('Cette version ne le montre plus ici.');
+  if (m.quoi === 'eclairer' && !eclairer(m.ids)) $('.ecran-r') || dire('Cette version ne le montre plus ici.');
   if (m.quoi === 'variantes') { choixVariantes = m.choix; montrer(ici); }
 });
 let l0 = innerWidth;

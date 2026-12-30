@@ -873,7 +873,7 @@ const dansLaFiche = (p, g, i) => {
   const paie = faire(`<div class="paie-m"><div class="compteur-r"><button type="button" data-compte="-1" aria-label="Moins">−</button><b data-valeur="${v}">${v}</b><button type="button" data-compte="1" aria-label="Plus">+</button></div><p><b>${direS(v)}</b><span class="doux">Tu as 1 240 pièces</span></p></div>`);
   // Exemple : le premier ouvrier est trop loin pour entendre, les autres sont tout près.
   const loin = i === 1, oter = (b) => { if (loin) { b.classList.add('discret', 'pas-encore'); b.disabled = true; } return b; }, trop = () => (loin ? [loinM(boutonM('Y aller', { reste: `Ton personnage va voir ${g.nom}.` }), g.nom)] : []);
-  paie.append(oter(boutonM('Fixer', { reste: `${g.nom} : c’est dit.` }))); ouvrir('Salaire', 'salaire', [paie, ...trop()]);
+  const fixer = oter(boutonM('Fixer', { reste: '' })); delete fixer.dataset.rester; fixer.dataset.fixer = `${g.nom} : c’est dit.`; paie.append(fixer); ouvrir('Salaire', 'salaire', [paie, ...trop()]);
   const x = ligneG(null, `Renvoyer ${g.nom} ?`, 'Il pose ce qu’il porte et s’en va', oter(boutonM('Oui', { reste: `${g.nom} s’en va.` })), []); ouvrir('Renvoyer', 'renvoi', [x, ...trop()]);
 };
 /** Une ligne par personne ; la toucher ouvre sa fiche dessous. */
@@ -886,5 +886,19 @@ window.VARIANTES['Royaume · Ouvriers'] = {
   /** Travaux, Salaire, Renvoyer et Nouvel avis : chacun sa page, serrée. */
   B(jeu, o) { if (!interieurGens(jeu)) lignesGens(jeu, o, false); },
   /** Salaire et Renvoyer s'ouvrent dans la fiche ; Travaux et Nouvel avis gardent leur page. */
-  C(jeu, o) { if (!interieurGens(jeu)) lignesGens(jeu, o, true); },
+  C(jeu, o) {
+    // Dans l'autre version, c'est une page à part : ici, on montre la même chose dans la fiche.
+    const c = jeu.querySelector('.contenu'), m = /^(Le salaire de|Renvoyer) (.+?)(?: \?)?$/.exec(propre(c.querySelector('.ecran-r h2')));
+    if (m) {
+      const k = listeGens(), x = document.createElement('div'); x.innerHTML = deplier(D.ecrans[k].html);
+      [...x.querySelectorAll('button,summary,input')].forEach((b, i) => { b.dataset.renvoi = `${k}:${i}`; });
+      for (const i of x.querySelectorAll('img[data-m]')) if (D.images[i.dataset.m]) i.src = D.images[i.dataset.m];
+      c.replaceChildren(...x.querySelector('.contenu').childNodes); reperer();
+    } else if (interieurGens(jeu)) return;
+    lignesGens(jeu, o, true);
+    if (!m) return;
+    const qui = [...c.querySelectorAll('.qui-m')].find((b) => propre(b.querySelector('b')).startsWith(m[2] + ',')); if (!qui) return;
+    deplierPli(qui, true); const p = qui.nextElementSibling, b = p.querySelector(`[data-pli^="${m[1] === 'Renvoyer' ? 'renvoi' : 'salaire'}-"]`); if (b) deplierPli(b, true);
+    requestAnimationFrame(() => { c.scrollTop += qui.getBoundingClientRect().top - c.getBoundingClientRect().top - 8; });
+  },
 };

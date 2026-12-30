@@ -1095,7 +1095,7 @@ const dansLaFiche = (p, g, i) => {
   const paie = faire(`<div class="paie-m"><div class="compteur-r"><button type="button" data-compte="-1" aria-label="Moins">−</button><b data-valeur="${v}">${v}</b><button type="button" data-compte="1" aria-label="Plus">+</button></div><p><b>${direS(v)}</b><span class="doux">Tu as 1 240 pièces</span></p></div>`);
   // Exemple : le premier ouvrier est trop loin pour entendre, les autres sont tout près.
   const loin = i === 1, oter = (b) => { if (loin) { b.classList.add('discret', 'pas-encore'); b.disabled = true; } return b; }, trop = () => (loin ? [loinM(boutonM('Y aller', { reste: `Ton personnage va voir ${g.nom}.` }), g.nom)] : []);
-  paie.append(oter(boutonM('Fixer', { reste: `${g.nom} : c’est dit.` }))); ouvrir('Salaire', 'salaire', [paie, ...trop()]);
+  const fixer = oter(boutonM('Fixer', { reste: '' })); delete fixer.dataset.rester; fixer.dataset.fixer = `${g.nom} : c’est dit.`; paie.append(fixer); ouvrir('Salaire', 'salaire', [paie, ...trop()]);
   const x = ligneG(null, `Renvoyer ${g.nom} ?`, 'Il pose ce qu’il porte et s’en va', oter(boutonM('Oui', { reste: `${g.nom} s’en va.` })), []); ouvrir('Renvoyer', 'renvoi', [x, ...trop()]);
 };
 /** Une ligne par personne ; la toucher ouvre sa fiche dessous. */
@@ -1108,7 +1108,21 @@ window.VARIANTES['Royaume · Ouvriers'] = {
   /** Travaux, Salaire, Renvoyer et Nouvel avis : chacun sa page, serrée. */
   B(jeu, o) { if (!interieurGens(jeu)) lignesGens(jeu, o, false); },
   /** Salaire et Renvoyer s'ouvrent dans la fiche ; Travaux et Nouvel avis gardent leur page. */
-  C(jeu, o) { if (!interieurGens(jeu)) lignesGens(jeu, o, true); },
+  C(jeu, o) {
+    // Dans l'autre version, c'est une page à part : ici, on montre la même chose dans la fiche.
+    const c = jeu.querySelector('.contenu'), m = /^(Le salaire de|Renvoyer) (.+?)(?: \?)?$/.exec(propre(c.querySelector('.ecran-r h2')));
+    if (m) {
+      const k = listeGens(), x = document.createElement('div'); x.innerHTML = deplier(D.ecrans[k].html);
+      [...x.querySelectorAll('button,summary,input')].forEach((b, i) => { b.dataset.renvoi = `${k}:${i}`; });
+      for (const i of x.querySelectorAll('img[data-m]')) if (D.images[i.dataset.m]) i.src = D.images[i.dataset.m];
+      c.replaceChildren(...x.querySelector('.contenu').childNodes); reperer();
+    } else if (interieurGens(jeu)) return;
+    lignesGens(jeu, o, true);
+    if (!m) return;
+    const qui = [...c.querySelectorAll('.qui-m')].find((b) => propre(b.querySelector('b')).startsWith(m[2] + ',')); if (!qui) return;
+    deplierPli(qui, true); const p = qui.nextElementSibling, b = p.querySelector(`[data-pli^="${m[1] === 'Renvoyer' ? 'renvoi' : 'salaire'}-"]`); if (b) deplierPli(b, true);
+    requestAnimationFrame(() => { c.scrollTop += qui.getBoundingClientRect().top - c.getBoundingClientRect().top - 8; });
+  },
 };
 /* Dans le téléphone : montre un écran relevé du jeu, et suit les touchers d'un écran à l'autre. */
 const jeu = document.getElementById('jeu');
@@ -1252,6 +1266,8 @@ function choisir(e) {
   parent.postMessage({ quoi: 'choisi', ids: plein }, '*');
 }
 const suivi = (k, dit) => { if (duo) parent.postMessage({ quoi: 'geste', k, dit }, '*'); };
+/** La liste des ouvriers d'où l'on vient : une page intérieure y ramène, plutôt qu'à un autre exemple. */
+const listeGens = () => [...pile].reverse().find((k) => D.ecrans[k]?.menu === 'Royaume · Ouvriers' && !D.ecrans[k].html.includes('ecran-r')) || 'gens_varies';
 function aller(k, dit, muet) { if (k && k !== ici) { pile.push(ici); if (pile.length > 60) pile.shift(); } montrer(k || ici, dit); if (!muet) suivi(ici, dit); }
 function reculer() { const k = pile.pop(); montrer(k || D.depart.accueil); suivi(ici); }
 
@@ -1273,6 +1289,8 @@ jeu.addEventListener('click', (ev) => {
     if (bulle && !bulle.contains(ev.target)) { const meme = bulle.dataset.rubrique === rub; bulle.remove(); if (meme || !b?.closest('.onglets')) return; }
     if (rub) return window.BULLE(jeu, { D, k: ici }, rub);
   }
+  if (b?.dataset.cle === 'retour-gens') return aller(listeGens());
+  if (b?.dataset.fixer) { const f = b.closest('.fiche-m'), n = +f.querySelector('[data-valeur]').dataset.valeur; f.querySelector('.contrat-m dd').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; deplierPli(f.querySelector('[data-pli^="salaire-"]'), false); return dire(b.dataset.fixer); }
   // Le compteur d'un salaire, réglé sur place.
   if (b?.dataset.compte) { const v = b.parentNode.querySelector('[data-valeur]'), n = Math.max(0, Math.min(50, +v.dataset.valeur + +b.dataset.compte)); v.dataset.valeur = v.textContent = n; b.closest('.paie-m').querySelector('p b').textContent = n ? `${n} pièce${n > 1 ? 's' : ''} par jour` : 'Nourri et logé'; return; }
   if (b?.dataset.pli) { deplierPli(b, b.getAttribute('aria-expanded') !== 'true'); if (duo && b.dataset.l) choisir(b); return; }
@@ -1327,7 +1345,7 @@ addEventListener('message', (e) => {
   if (m.quoi === 'aller') aller(D.depart[m.ou] || m.ou);
   if (m.quoi === 'suivre') aller(m.k, m.dit, true);
   if (m.quoi === 'duo') duo = m.oui;
-  if (m.quoi === 'eclairer' && !eclairer(m.ids)) dire('Cette version ne le montre plus ici.');
+  if (m.quoi === 'eclairer' && !eclairer(m.ids)) $('.ecran-r') || dire('Cette version ne le montre plus ici.');
   if (m.quoi === 'variantes') { choixVariantes = m.choix; montrer(ici); }
 });
 let l0 = innerWidth;
