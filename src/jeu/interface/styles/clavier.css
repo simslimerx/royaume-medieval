@@ -4,13 +4,15 @@
 /* Une seule façon de dire une touche : petite, sans cadre, ton sur ton. */
 .mode-clavier [data-touche]::after {
   content: attr(data-touche); position: absolute; top: 3px; right: 3px; min-width: 14px; padding: 0 3px; border-radius: 4px;
-  background: color-mix(in srgb, var(--trait) 28%, transparent); color: var(--encre-douce); font: 600 9.5px/14px system-ui, sans-serif; letter-spacing: -0.02em; text-align: center; white-space: nowrap; pointer-events: none;
+  background: color-mix(in srgb, var(--trait) 28%, var(--carte)); color: var(--encre-douce); font: 600 9.5px/14px system-ui, sans-serif; letter-spacing: -0.02em; text-align: center; white-space: nowrap; pointer-events: none;
 }
 .mode-clavier :is([aria-pressed='true'], .terminer)[data-touche]::after { background: color-mix(in srgb, currentColor 20%, transparent); color: inherit; }
 kbd {
   display: inline-block; min-width: 17px; padding: 3px 8px 2px; border: 1px solid var(--trait); border-bottom-width: 2px; border-radius: 6px;
   background: var(--carte); color: var(--encre); font: 600 12.5px/1.35 system-ui, sans-serif; text-align: center; white-space: nowrap;
 }
+/* La petite carte est ronde : sa touche se pose sur le bord, en entier. */
+.mode-clavier .petite-carte[data-touche]::after { top: 7px; right: 7px; }
 /* Dans les barres, le dessin reste au milieu du bouton et sa touche se range à sa droite, sur la même ligne : rien ne se chevauche. */
 .mode-clavier :is(.haut, .rangee) .bi[data-touche] { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); place-content: center stretch; place-items: center; column-gap: 3px; }
 .mode-clavier :is(.haut, .rangee) .bi[data-touche] .icone { grid-area: 1 / 2; }
