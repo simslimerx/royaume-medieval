@@ -474,11 +474,16 @@
   "Carte d’une famille": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Carte d’une rencontre": {
+   "A": "Avant",
+   "B": "Trois cases",
+   "C": "Trois lignes"
   }
  },
  "ouverture": {
-  "ou": "famille",
-  "menu": "Carte d’une famille",
+  "ou": "renc",
+  "menu": "Carte d’une rencontre",
   "droite": "B"
  },
  "choisi": {
@@ -517,6 +522,13 @@
   "Carte d’une famille": "B"
  },
  "prefere": {},
- "attente": [],
+ "attente": [
+  {
+   "menu": "La carte d’une rencontre",
+   "lignes": [
+    "Deux versions à comparer : « Trois cases » et « Trois lignes »."
+   ]
+  }
+ ],
  "questions": []
 }

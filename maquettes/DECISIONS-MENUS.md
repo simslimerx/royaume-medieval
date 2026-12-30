@@ -611,7 +611,9 @@ Approuvée par le créateur (« J'approuve la famille »), version « En cases �
 
 ## En discussion (ne rien appliquer)
 
-Rien pour l'instant. Pas encore montrées au créateur : la carte d'une rencontre et l'alerte grave.
+**La carte d'une rencontre** (quelqu'un que l'on pourrait épouser) : deux versions montrées, « Trois cases » et « Trois lignes ». Rien de choisi.
+
+Pas encore montrée au créateur : l'alerte grave.
 
 ## Réponses à la session principale
 

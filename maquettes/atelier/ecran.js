@@ -257,7 +257,7 @@ function surLaCarte(ev) {
   if (!ev.target.closest('.fond-m')) return;
   const N = D.ecrans[ici];
   if (N.menu === 'Menu' && (choixVariantes.Menu || 'A') !== 'A') return aller(D.depart.agir);
-  if ($('.roulette,.petit-menu,.carte-file,.fiche-ciel,.carte-famille')) return aller($('[data-commande="outil.agir"]') ? D.depart[$('[data-commande="outil.agir"][aria-pressed="true"]') ? 'agir' : 'accueil'] : pile.at(-1));
+  if ($('.roulette,.petit-menu,.carte-file,.fiche-ciel,.carte-famille,.carte-rencontre')) return aller($('[data-commande="outil.agir"]') ? D.depart[$('[data-commande="outil.agir"][aria-pressed="true"]') ? 'agir' : 'accueil'] : pile.at(-1));
   const x = (ev.clientX - innerWidth / 2) / 16 + 10, y = (ev.clientY - innerHeight / 2) / 16 + 8.5;
   const actif = (c) => !!$(`[data-commande="${c}"][aria-pressed="true"]`);
   const mode = actif('outil.agir') ? 'agir' : actif('outil.regarder') ? 'regarder' : actif('onglet.meubler') ? 'meubler' : actif('onglet.jardin') ? 'jardin' : $('.outils') ? 'batir' : '';

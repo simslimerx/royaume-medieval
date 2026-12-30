@@ -2226,6 +2226,34 @@ window.VARIANTES['Carte d’une famille'] = {
   B(jeu, o) { carteFam(jeu, o); },
 };
 
+// ───── La carte d'une rencontre : quelqu'un que tu pourrais épouser ─────
+const R_K = { Promener: 'M8 20l2-6 3 2v5M10 14l1-5 3 3h3M12.500 4a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z', Offrir: F_K.Donner, Demander: F_K.Offrir };
+/** Trois moments. Les seuils sont ceux du jeu : 55 pour oser, 70 pour être sûr. */
+const CAS_R = {
+  renc: { v: 48, mot: 'Vous vous entendez bien', gestes: { Promener: ['+8, une heure'], Offrir: ['+12, à son goût'], Demander: ['Dès 55', true] } },
+  renc_sur: { v: 74, mot: 'Vous vous plaisez beaucoup', gestes: { Promener: ['+8, une heure'], Offrir: ['+12, à son goût'], Demander: ['Elle dira oui'] } },
+  renc_attend: { v: 58, mot: 'Vous vous plaisez', gestes: { Promener: ['Demain', true], Offrir: ['Dans 2 jours', true], Demander: ['Elle peut dire non'] } },
+};
+const carteRen = (jeu, o, cases) => {
+  const c = jeu.querySelector('.carte-rencontre'), X = CAS_R[o.k] || CAS_R.renc; if (!c) return; const im = c.querySelector('.portrait'), croix = c.querySelector('.fermer'); let v = X.v, demande = false;
+  const h = faire('<div class="tete-fam"><p><b>Margot Caron</b><span>Tisserande, 24 ans</span></p></div>'); h.prepend(im); h.append(croix);
+  const dessiner = () => {
+    const pret = X.gestes.Demander[1] !== true, j = faire(`<div class="amour-r"><p><b></b><span></span></p><span class="barre-r"><i style="width:${v}%"></i><em style="left:55%"></em><em style="left:70%"></em></span></div>`); j.querySelector('b').textContent = X.mot; j.querySelector('p span').textContent = v;
+    const qui = faire('<div class="qui-r"><span></span><span></span></div>'); [['Fille des Caron', F_K.gens], ['Aime les fleurs', F_K.Offrir]].forEach(([t, d], i) => { const s = qui.children[i]; s.textContent = t; s.prepend(faire(trace(d))); });
+    const faits = { Promener: () => dire('Tu pars te promener avec Margot.'), Offrir: () => dire('C’est tout à fait à son goût.'), Demander: () => { demande = true; dessiner(); } }, l = faire(`<div class="${cases ? 'gestes-r' : 'liste-r'}"></div>`);
+    for (const [n, [dit, non]] of Object.entries(X.gestes)) { const b = gesteF('<button type="button"><span><b></b><em></em></span></button>', faits[n]); b.prepend(faire(trace(R_K[n]))); b.querySelector('b').textContent = n === 'Promener' ? 'Se promener' : n; b.querySelector('em').textContent = cases ? { 'Elle peut dire non': 'Pas certain' }[dit] || dit.split(',')[0] : dit; b.disabled = !!non; if (n === 'Demander' && pret) b.classList.add('oui-r'); l.append(b); }
+    let bas = l; if (demande) { bas = faire('<div class="veut-f bas-f"><p><b>Demander Margot en mariage ?</b><span></span></p><div></div></div>'); bas.querySelector('span').textContent = v >= 70 ? 'Vous vous plaisez beaucoup' : 'Un non : douze jours d’attente'; bas.lastChild.append(gesteF('<button type="button">Pas encore</button>', () => { demande = false; dessiner(); }), gesteF('<button type="button" class="oui-f">Demander</button>', () => { demande = false; dessiner(); }, v >= 70 ? 'Margot dit oui ! Choisis le jour des noces.' : '« Laisse-moi le temps », répond Margot.')); }
+    c.replaceChildren(h, j, qui, bas);
+  };
+  c.className = 'carte-rencontre famille-m'; dessiner();
+};
+window.VARIANTES['Carte d’une rencontre'] = {
+  /** Trois cases côte à côte, comme les petits boutons d'une famille. */
+  B(jeu, o) { carteRen(jeu, o, true); },
+  /** Une action par ligne, comme les petits menus de la carte. */
+  C(jeu, o) { carteRen(jeu, o, false); },
+};
+
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────
 /** Montre la page telle qu'elle est choisie, puis ce que la question y change ; l'endroit est entouré. */
 const questionM = (id, a, b) => { const faireQ = (f) => (jeu, o) => { const N = o.D.ecrans[o.k], c = choixVariantes[N.base]; window.VARIANTES[N.base]?.[c]?.(jeu, o); const q = f(jeu, o); for (const x of [].concat(q || []).filter(Boolean)) x.classList.add('ici-q'); }; window.VARIANTES['Question · ' + id] = { A: faireQ(a), B: faireQ(b) }; };
