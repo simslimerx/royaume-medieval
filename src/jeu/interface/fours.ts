@@ -59,7 +59,7 @@ function ligneOffre(etat: EtatJeu, f: VueFour, o: OffreFour): LigneFiche {
   const temps = tempsDe(etat, f, o);
   if (f.mots) return {
     ...l, sorte: 'proposee', sous: manque.length ? `Il manque ${manque.join(' et ')}` : `${majuscule(sortie(o.sort))}, ${temps}${o.cuisson ? `, puis ${heures(o.cuisson)} d’attente` : ''}`, court: manque.length ? 'à réunir' : `donne ${nombre(o.sort.quantite)}`, ...(manque.length && { pale: true as const }),
-    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${temps} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier && !o.sort.meuble ? ` ${nombre(o.avecLeMetier.quantite)} avec ${leMetier(f)}.` : ''}`,
+    detail: `${manque.length ? `Il manque ${manque.join(' et ')}. ` : ''}${majuscule(o.matieres.map((m) => combien(m.ressource, m.voulu)).join(' et '))} : ${sortie(o.sort)}, en ${temps} de travail${o.cuisson ? ` et ${heures(o.cuisson)} d’attente` : ''}.${o.avecLeMetier && !o.sort.meuble ? ` ${nombre(o.avecLeMetier.quantite)} avec ${unDuMetier(o.avecLeMetier.metier)}.` : ''}`,
     ordre: (e) => lancerFournee(e, { objetId: f.objetId, recette: o.recette }),
     dit: () => (manque.length ? `C’est noté. Il manque ${manque.join(' et ')}.` : `C’est lancé : ${f.mots!.lance}.`),
   };
@@ -72,7 +72,9 @@ function ligneOffre(etat: EtatJeu, f: VueFour, o: OffreFour): LigneFiche {
   };
 }
 /** « une fileuse », « un tanneur ». */
-const leMetier = (f: Pick<VueFour, 'metier'>): string => { const nom = METIERS[f.metier!].nom; return `${nom === 'fileuse' ? 'une' : 'un'} ${nom}`; };
+const unDuMetier = (nom: string): string => `${nom === 'fileuse' ? 'une' : 'un'} ${nom}`;
+/** Seulement pour un atelier qui marche seul (`seul`) : les autres, comme l'enclume, n'ont pas de `metier`. */
+const leMetier = (f: Pick<VueFour, 'metier'>): string => unDuMetier(METIERS[f.metier!].nom);
 /** Qui a le métier s'y met sans un ordre ; le joueur peut dire non. */
 function lignesSeul(f: VueFour): LigneFiche[] {
   if (!f.seul) return [];
