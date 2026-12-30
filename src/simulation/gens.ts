@@ -850,12 +850,18 @@ function travailler(m: Monde, p: Personne): Personne {
   const metiers = h < APPRENTISSAGE.max && (connu || !['batir', 'creuser', 'tailler', 'prospecter', 'scier', 'cuisiner', 'extraire', 'effondrer', 'fondre', 'trier', 'ouvrager', 'recolter_ruche'].includes(t.genre)) ? { ...p.metiers, [metier]: Math.min(APPRENTISSAGE.max, h + APPRENTISSAGE.heure * DT * ardeurDApprenti(m, p, metier) * (1 + etudeDe(m, p))) } : p.metiers;
   const legende = sorte && m.sim.legendes ? outilLegende(m, p, t.genre) : null;
   const efficacite = m.sim.outils ? vitesseOutil(m, vrai, t) : legende ? OUTILS.fer.efficacite * legende.vitesse : sorte ? OUTILS[sorte].efficacite : 1;
+  // L'outil qui casse est parfois celui qu'il a dans les bras : on l'en ôte à lui aussi, sinon il y reviendrait.
+  const enMain = (): number => quantite(m.sim.personnes.find((q) => q.id === p.id)?.porte ?? {}, 'outils');
+  const tenus = enMain();
+  const sansLeCasse = (q: Personne): Personne => { const n = tenus - enMain(); return n > 0 ? { ...q, porte: changer(q.porte, 'outils', -n) } : q; };
   if (vrai) {
     // Il casse : l'ouvrage s'arrête là, et l'alerte le dit.
-    if (userVraiOutil(m, vrai, t, DT)) return { ...p, activite: OISIF, chemin: [] };
+    if (userVraiOutil(m, vrai, t, DT)) return { ...sansLeCasse(p), activite: OISIF, chemin: [] };
   }
   else if (legende) userLegende(m, legende.metal, DT);
   else if (sorte) userOutil(m, sorte, DT * (t.genre === 'creuser' || t.genre === 'tailler' ? USURE_ROCHE : 1));
+  p = sansLeCasse(p);
+  r.p = sansLeCasse(r.p);
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const [planches, sciees] = [lireSciage(t.cle), quantite(m.sim.bilan.fabrique, 'planches')];
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
