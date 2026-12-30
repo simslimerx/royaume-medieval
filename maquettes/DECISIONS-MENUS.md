@@ -422,10 +422,37 @@ La petite fiche sous l'heure. Version « lignes », que le créateur a voulue pl
 
 La maquette montre un jour de pluie, et un matin de printemps où il va geler (exemple).
 
+### Royaume, Domaine, régler les quantités à garder (30 décembre)
+
+L'écran d'un lieu (`entrepots.ts`, `ecran`), ouvert par **Régler** dans Réserves ou par le petit menu du lieu. Version « lignes ».
+
+1. **En haut, sur une ligne** : la flèche de retour vers Réserves, le nom du lieu (« Grenier sur pilotis », sans « : quantités à garder »), et **Voir** en bouton clair.
+2. **La place** : « Place prise : 59 sur 100 » et sa jauge ; « Plein : 64 pour 40 », jauge rouge, quand il n'y a plus de place.
+3. **« À garder »**, un cadre, une ligne par ressource :
+   - Son image de 28 pixels, son nom avec un petit chevron, et dessous ce qu'il y a : « 18 », ou « 41 / 60 » avec la barre rouge s'il en manque (voir « Ce qui manque » dans le standard).
+   - À droite, tout de suite, le compteur − 60 +. Toucher le nombre permet de l'écrire au clavier ; tenir − ou + va plus vite, avec les crans du jeu. La barre à glisser disparaît.
+   - Toucher le nom ouvre dessous, une ressource à la fois : « Au plus » / « Sans limite » / **Limiter** (puis un compteur, « Le reste va ailleurs », et **Libre**) ; « Ne plus garder » / « Ce qui est là reste là » / **Retirer**. Les phrases du jeu (en route, en attente, « Se fabrique ici ») y vont aussi.
+   - En dernier, la rangée repliée **« Ajouter »**, avec le nombre de ressources possibles : un petit bouton chacune, image et nom, ce qui est déjà là en premier avec sa quantité (« Bois, 64 »). En toucher une l'ajoute et referme la rangée.
+   - Rien de réglé : « Rien de réglé. Choisis ce que tu veux toujours avoir ici. », puis « Ajouter ».
+4. **Deux boutons côte à côte** : **Remplir maintenant**, en rouge, seulement s'il manque quelque chose ; **Garder ce qu’il y a**, clair (le « Garder ce qu’il y a aujourd’hui » du jeu).
+5. **Un cadre de rangées repliées** : « Remplir ce lieu », avec le choix à droite (« Normal »), et dedans En dernier, Normal, En premier ; « Comment ça marche », l'explication du jeu en trois phrases courtes.
+6. Les rangements à cases (« Quoi dans chaque case ? ») n'ont pas été montrés au créateur : garder leur section comme elle est, entre la place et « À garder ».
+
+La maquette montre un grenier où il manque du blé (exemple).
+
+### Royaume, Aujourd'hui, lire une lettre (30 décembre)
+
+Version « cadeau d'abord ». Le parchemin et son sceau restent, bien plus courts.
+
+1. Le titre (« Ta première maison »), et dessous, en petit, qui écrit et quand : « Le seigneur du pays, printemps, jour 4 ».
+2. **Ce que la lettre donne**, dans son cadre en pointillés : « 100 mètres carrés gratuits » / « Un carré de 10 mètres sur 10 ». Une lettre sans cadeau montre à la place sa première phrase.
+3. **« Lire la lettre »**, une rangée repliée ; la toucher déplie tout le texte dans le parchemin, avec la grande lettre du début et la signature. S'il est long, il glisse au doigt, sans barre visible.
+4. **Les boutons, côte à côte** : **Plus tard** (clair) et le bouton rouge de la lettre (**Choisir ma terre**). Sans cadeau, ou déjà utilisé : **Refermer** seul. « Le bon ne se perd pas » se lit à la voix sur Plus tard.
+5. En paysage et sur ordinateur, le même parchemin étroit (420 pixels), au milieu. De même pour les lettres que l'on relit.
+
 ## En discussion (ne rien appliquer)
 
-- **Lire une lettre** : « Parchemin serré » ou « Cadeau d'abord ».
-- **Régler les quantités à garder** (un lieu) : « Cases » ou « Lignes ».
+Rien pour le moment.
 
 ## Réponses à la session principale
 

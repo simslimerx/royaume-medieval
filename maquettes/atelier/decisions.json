@@ -216,6 +216,21 @@
     "En lignes serrées, sans cadre : la saison, le jour et l’année, combien de jours il reste, aujourd’hui, demain.",
     "Puis une ligne par chose à savoir ; s’il va geler, en rouge avec Couvrir."
    ]
+  },
+  {
+   "menu": "Royaume, Domaine, Quantités à garder",
+   "lignes": [
+    "Une ligne par ressource, avec − et + tout de suite ; toucher le nom ouvre « Au plus » et « Retirer ».",
+    "« Ajouter » se déplie pour choisir autre chose. « Remplir maintenant » en rouge quand il en manque.",
+    "L’ordre des lieux et l’explication sont repliés en bas."
+   ]
+  },
+  {
+   "menu": "Royaume, Aujourd’hui, Lettre",
+   "lignes": [
+    "Le cadeau d’abord, puis « Lire la lettre » à déplier.",
+    "« Plus tard » et le bouton rouge côte à côte."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -314,19 +329,17 @@
   },
   "Lettre": {
    "A": "Avant",
-   "B": "Parchemin serré",
-   "C": "Cadeau d’abord"
+   "C": "Choisi"
   },
   "Royaume · Quantités à garder": {
    "A": "Avant",
-   "C": "Cases",
-   "B": "Lignes"
+   "B": "Choisi"
   }
  },
  "ouverture": {
   "ou": "garder_ex",
   "menu": "Royaume · Quantités à garder",
-  "droite": "C"
+  "droite": "B"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -350,11 +363,10 @@
   "Menu": "B",
   "Aide": "B",
   "Menu · Sauvegarder": "B",
-  "Le temps qu’il fait": "B"
+  "Le temps qu’il fait": "B",
+  "Royaume · Quantités à garder": "B",
+  "Lettre": "C"
  },
- "prefere": {
-  "Lettre": "B",
-  "Royaume · Quantités à garder": "C"
- },
+ "prefere": {},
  "attente": []
 }
