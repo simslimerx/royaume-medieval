@@ -91,6 +91,8 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
   const reduire = bouton('reduire-alerte', deplier, 'Réduire');
   /** Elle ne tient pas en deux lignes : on la laisse ouverte plutôt que de la couper. */
   let forcee = false;
+  /** Elle a ses deux lignes courtes ; sinon, c'est sa phrase qui se montre. */
+  let aDeuxLignes = false;
   // Au doigt, on l'écarte en la glissant de côté ; à la souris et pour la voix, une croix.
   const croix = bouton('ecarter-alerte', () => s.recolte.ecarter(), icone('croix'));
   croix.setAttribute('aria-label', 'Écarter cette alerte');
@@ -193,19 +195,24 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
    * Une alerte grave ne se coupe jamais. À côté des petites barres d'abord ; « 1/3 » passe dessous s'il prend sa place ; sinon elle a toute la
    * largeur, sous les barres ; et si même cela ne suffit pas, elle s'ouvre.
    */
+  let range = '';
+  /** Ce dont dépend la place : tant que rien n'en change, on ne déplace rien sous le doigt. */
+  const clePlace = (): string => [ligne.className, ligne.hidden, alerte.hidden, titreCourt.textContent, etatCourt.textContent, annonceAlerte.getAttribute('aria-label'), geste.textContent, suite.hidden, suite.textContent, lettre.hidden, lettre.parentElement === sous, rangee.clientWidth, jauges.offsetWidth, pile.clientWidth, croix.offsetWidth].join('|');
   const ranger = (): void => {
+    if (clePlace() === range) return;
     const compter = (dessous: boolean): void => { const ou = dessous ? sous : ligne; if (suite.parentElement !== ou) ou.append(suite); };
     const grave = !ligne.hidden && !alerte.hidden && ligne.classList.contains('grave');
     if (grave && forcee) mettreCourt(true);
     pile.classList.remove('dessous');
     compter(false);
     if (grave && ligne.classList.contains('court')) {
-      const lignes = titreCourt.isConnected ? [titreCourt, etatCourt] : [texteAlerte];
+      const lignes = aDeuxLignes ? [titreCourt, etatCourt] : [texteAlerte];
       const tient = (): boolean => lignes.every((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1);
       const essais: (() => void)[] = [() => compter(true), () => { pile.classList.add('dessous'); compter(false); }, () => compter(true), () => { pile.classList.remove('dessous'); compter(false); mettreCourt(false); }];
       for (const essai of essais) if (tient()) break; else essai();
     }
     sous.hidden = ![...sous.children].some((e) => !(e as HTMLElement).hidden);
+    range = clePlace();
   };
   /** Courte, ou ouverte faute de place ; ouverte par le joueur, voir `rafraichir`. */
   const mettreCourt = (court: boolean): void => {
@@ -214,6 +221,7 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
     ligne.classList.toggle('ouvert', !court);
     pile.classList.toggle('ouvert', !court);
     reduire.hidden = true;
+    texteAlerte.replaceChildren(...(court && aDeuxLignes ? [titreCourt, etatCourt] : [annonceAlerte.getAttribute('aria-label')!]));
     if (court) annonceAlerte.setAttribute('aria-expanded', 'false'); else annonceAlerte.removeAttribute('aria-expanded');
   };
   // L'écran tourne, « Soif » apparaît, un tiroir s'ouvre : la place change sans que rien d'autre ne le dise.
@@ -316,6 +324,7 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
       reduire.hidden = court;
       if (grave) {
         const enCourt = estGrave && court ? grave.court : undefined;
+        aDeuxLignes = !!enCourt;
         if (enCourt) [titreCourt.textContent, etatCourt.textContent] = [enCourt.titre, enCourt.etat];
         texteAlerte.replaceChildren(...(enCourt ? [titreCourt, etatCourt] : [insecables(grave.phrase)]));
         if (estGrave) annonceAlerte.setAttribute('aria-label', insecables(grave.phrase)); else annonceAlerte.removeAttribute('aria-label');
