@@ -5223,7 +5223,7 @@ async function atelier(vue) {
   const [M, c, A] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ateliers.ts'].map((x) => v.ssrLoadModule(x)));
   M.brancherCarte(c.generateur, c.climatPour);
   const texte = (e) => JSON.stringify({ nom: 'Les ateliers', partie: M.serialiser(e) });
-  const [sans, avec] = [A.paysDAteliers(), A.paysDAteliers({ metiers: ['boulanger', 'fondeur', 'forgeron', 'tisserand', 'tanneur'] })];
+  const [sans, avec] = [A.paysDAteliers({ babillard: true }), A.paysDAteliers({ metiers: ['boulanger', 'fondeur', 'forgeron', 'tisserand', 'tanneur'] })];
   await v.close();
   const debordent = (o, quoi) => o.lire(() => { const f = document.querySelector('.atelier'); const l = [...f.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5; }).map((b) => b.textContent); return [...l, ...[...f.querySelectorAll('p, b, span, small, button')].filter((e) => e.clientWidth && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => `« ${e.textContent} » déborde`)]; }).then((l) => verifier(!l.length, `${quoi} : tout tient et se touche (${l})`));
   for (const [cas, pays] of [['sans', sans], ['avec', avec]]) {
@@ -5281,6 +5281,11 @@ async function atelier(vue) {
       await commanderAtelier(o, 'Fer');
       verifier(/En attente 1 Fer En attente d’un fondeur/.test(await o.carte()), `commandé d’avance (${await o.carte()})`);
       await photo('sans-d-avance');
+      // Et l'on en fait venir un : l'avis s'écrit d'ici, et se retire d'ici.
+      await toucherAtelier(o, 'avis/clouer');
+      verifier(/L’avis est écrit.*va le clouer.*Retirer/.test(await o.carte()) && (await lire(() => window.jeu.session.partie.etat.simulation.avis?.at(-1)?.cherche)) === 'fondeur', `l’avis qui cherche un fondeur (${await o.carte()})`);
+      await debordent(o, 'l’avis');
+      await photo('sans-avis');
     }
     if (cas === 'avec') {
       // Le pain : par le boulanger, ou par toi.

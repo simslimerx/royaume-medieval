@@ -173,7 +173,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   }
   const la = babillardDe(m.etat, p);
   if (!la) return null;
-  const libres = m.sim.avis.filter((a) => a.babillardId === la.id && a.etat === 'affiche' && a.pris.length < a.bras && (a.metier === undefined || p.metiers[a.metier] !== undefined));
+  const libres = m.sim.avis.filter((a) => a.babillardId === la.id && a.etat === 'affiche' && a.cherche === undefined && a.pris.length < a.bras && (a.metier === undefined || p.metiers[a.metier] !== undefined));
   for (const a of [...libres].sort((x, y) => y.priorite - x.priorite)) {
     // On regarde seulement s'il y a à faire : rien n'est désigné avant qu'il ait lu la feuille.
     const n = m.sim.taches.length;

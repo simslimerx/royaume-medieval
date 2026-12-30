@@ -784,11 +784,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if ((s.tiroir === 'ouverture' && c?.genre !== 'ouverture') || (s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'meuble' && c?.genre !== 'meuble' && c?.genre !== 'exterieur' && c?.genre !== 'trace') || (s.tiroir === 'sol' && c?.genre !== 'piece') || (s.tiroir === 'mur' && !(c && 'maisonId' in c)) || ((s.tiroir === 'toit' || s.tiroir === 'battants') && !(c && 'maisonId' in c)) || (s.tiroir === 'plus' && !contexte(s).actions.some((x) => x.second)) || (s.tiroir === 'portail' && !s.selection.portail) || (s.tiroir === 'modele' && !s.main) || (s.tiroir === 'outilMur' && s.main?.genre !== 'mur') || (s.tiroir === 'outilSol' && s.main?.genre !== 'sol')) s.tiroir = null;
     let contenu: Contenu | null = null;
     if (s.tiroir) {
-      if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, () => {
+      if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, { babillard: poser('babillard', 'jardin'), ranger: () => {
         s.changerOnglet('meubler');
         rubriqueVoulue = 'ranger';
         s.ouvrir('meubles');
-      });
+      } });
       else contenus.set(s.tiroir, (contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir)));
       if (rubriqueVoulue && 'ouvrirRubrique' in contenu) (contenu as TiroirMeubler).ouvrirRubrique(rubriqueVoulue);
       rubriqueVoulue = null;

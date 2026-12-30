@@ -59,6 +59,7 @@ export const aFaireDans = sure('aFaireDans', S.aFaireDans, 0);
 export const ceQuOnDoit = sure('ceQuOnDoit', S.ceQuOnDoit, 0);
 export const richesseDe = sure('richesseDe', S.richesseDe, 0);
 export const attrait = sure('attrait', S.attrait, null);
+export const chercherMetier = sure('chercherMetier', S.chercherMetier, REFUS);
 export const lireCommerce = sure('lireCommerce', S.lireCommerce, null);
 export const devisChantier = sure('devisChantier', S.devisChantier, null);
 export const etapeMaison = sure('etapeMaison', S.etapeMaison, null);

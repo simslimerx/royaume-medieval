@@ -204,8 +204,8 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     return [
       ...p.avis.map((a) => {
         const nom = BOUQUETS.find((q) => direTravaux(q.travaux) === a.travaux)?.nom ?? a.travaux;
-        const ou = a.etat === 'a_afficher' ? 'à clouer' : a.etat === 'a_retirer' ? 'à retirer' : a.pris.length ? a.pris.join(', ') : 'personne encore';
-        return std.ligne({ titre: nom, sous: `${a.permanent ? 'Chaque jour' : 'Une fois'}${a.bras > 1 ? `, à ${a.bras}` : ''}${a.priorite === 3 ? ', en premier' : ''} : ${ou}`, boutons: [
+        const ou = a.etat === 'a_afficher' ? 'à clouer' : a.etat === 'a_retirer' ? 'à retirer' : a.cherche ? 'il fera venir quelqu’un' : a.pris.length ? a.pris.join(', ') : 'personne encore';
+        return std.ligne({ titre: nom, sous: a.cherche ? `${ou.charAt(0).toUpperCase()}${ou.slice(1)}` : `${a.permanent ? 'Chaque jour' : 'Une fois'}${a.bras > 1 ? `, à ${a.bras}` : ''}${a.priorite === 3 ? ', en premier' : ''} : ${ou}`, boutons: [
           o.peutAgir && a.etat !== 'a_retirer' ? std.bouton({ texte: 'Retirer', cle: `oter/${a.id}`, dit: `Retirer l’avis : ${nom}`, clair: true, faire: () => void o.agir((e) => retirerAvis(e, a.id), a.etat === 'a_afficher' ? 'Avis oublié.' : 'L’avis sera retiré.') }) : null] });
       }),
       ...(p.aClouer ? [std.ligne({ titre: p.aClouer > 1 ? `${p.aClouer} feuilles attendent` : 'Une feuille attend', sous: `${tenu} ira s’en occuper`, boutons: [

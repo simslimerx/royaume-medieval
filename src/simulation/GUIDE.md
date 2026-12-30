@@ -1076,6 +1076,12 @@ Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** :
 - `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.
 - **La marque** (`fois`, `avant`) : `direTriche(simulation)` donne « Triche utilisée 3 fois », montré dans Royaume, Mon rang, sans aucun effet. Compte chaque don, chaque « Tout remplir » et chaque effet que l'on allume ; ni l'ouverture du menu, ni l'extinction, ni un simple changement d'allure. Une partie d'avant ce compte, où un effet est réglé : « Triche utilisée », sans nombre (`avant`).
 
+## Un avis qui cherche un métier (`avis.ts`, `gestion.ts`, `embauche.ts`)
+
+- `Avis.cherche` (facultatif) : le métier que l'on cherche. À part de `Avis.metier`, qui dit qui peut PRENDRE une feuille. Son `travail` est vide, et `travailAffiche` l'ignore.
+- `chercherMetier(etat, metier, pres)` écrit la feuille au babillard bâti le plus proche ; elle se cloue comme les autres. Clouée, le prochain journalier est de ce métier (`metierCherche`, dans `accueillir`), avant le forgeron et les métiers utiles ; plusieurs passent à tour de rôle. Refusé, l'avis reste. Engagé, ou un ouvrier qui prend ce métier : il s'en va (`trouve`).
+- Il faut toujours un lit, des vivres et la belle saison (`attrait`) : la fenêtre de l'atelier le dit sous l'avis.
+
 ## La file d'un atelier (`fours.ts`, `fours-etat.ts`)
 
 - `sim.fours.file` (facultatif) : les ouvrages qui attendent, à part des fournées. Un atelier n'a jamais qu'une fournée : `production.ts`, `travaux.ts` et `vueFours` comptent dessus.

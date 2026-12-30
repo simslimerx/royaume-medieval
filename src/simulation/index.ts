@@ -48,7 +48,7 @@ export { type Troncon } from './ouvrages';
 export { accepte, capaciteDe, reserveConseillee } from './stocks';
 export type { Attrait } from './embauche';
 export { comptesDeLits, couchages } from './embauche';
-export { type DemandeAvis, attrait, ceQuOnDoit, engager, nommerIntendant, payer, preparerAvis, reglerSalaire, renvoyer, retirerAvis, zoneAuDoigt } from './gestion';
+export { type DemandeAvis, attrait, ceQuOnDoit, chercherMetier, engager, nommerIntendant, payer, preparerAvis, reglerSalaire, renvoyer, retirerAvis, zoneAuDoigt } from './gestion';
 export { type OffreMarchand, type VueMarchand, compter, echanger, ilAchete, prixAchat, prixVente, prochainPassage, recette } from './commerce';
 export { MARCHAND } from './donnees/commerce';
 export { BOUQUETS, TRAVAUX_A_CONFIER } from './donnees/embauche';

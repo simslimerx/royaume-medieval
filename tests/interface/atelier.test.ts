@@ -157,7 +157,7 @@ describe('à l’écran', () => {
     const e = paysDAteliers({ metiers: ['fondeur', 'tisserand'] }).e;
     const t = devant(e, 'four_fondeur');
     t.s.recolte.ouvrir({ exterieurId: id('four_fondeur') }, t.p);
-    const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, () => {});
+    const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, { ranger() {}, babillard() {} });
     c.rafraichir();
     const corps = c.corps as unknown as FauxElement;
     const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;

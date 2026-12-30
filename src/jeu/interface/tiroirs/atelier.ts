@@ -1,11 +1,12 @@
 import type { Peintre } from '../../../catalogue/peintre';
+import { METIERS } from '../../../donnees/metiers';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
-import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, derniere, oublier, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
+import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, derniere, oublier, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
-import { allerA, avancerOuvrage, gens, menerFournee, reglerAtelier } from '../lectures';
+import { allerA, avancerOuvrage, chercherMetier, gens, menerFournee, reglerAtelier, retirerAvis } from '../lectures';
 import { insecables, nouer } from '../mode';
 import { iconeRoyaume } from '../royaume/icones';
 import { imageRessource, portrait } from '../royaume/images';
@@ -21,8 +22,8 @@ type Rendu = Parameters<Session['recolte']['appliquer']>[0];
 const RELIRE = 500;
 const SEUL = 'chose';
 
-/** `ranger` : ouvre Construire sur les rangements. */
-export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void): Contenu & { suivre(maintenant: number): void } {
+/** `ranger` : ouvre Construire sur les rangements ; `babillard` : un babillard en main. */
+export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard }: { ranger: () => void; babillard: () => void }): Contenu & { suivre(maintenant: number): void } {
   const [tete, corps] = [h('header', 'tete-atelier'), h('div', 'corps-atelier')];
   const element = h('div', 'atelier std-r hors-r', tete, corps);
   const std = creerStandard({ peindre: () => peindre(true), voir: () => () => {} });
@@ -190,13 +191,21 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
     nom.setAttribute('aria-expanded', String(la));
     return [h('div', 'ligne-r', dessin(cle, x.sort.ressource), nom), ...(la ? [petits({ texte: 'Plus tôt', cle: `${cle}/tot`, dit: `Faire plus tôt : ${x.nom}`, clair: true, inactif: rang < 1, faire: () => void faire(avancerOuvrage(etat(), x.id), 'Ce sera fait plus tôt.') }, { texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublier(etat(), x), 'C’est oublié.') })] : [])];
   }
+  /** Faire venir quelqu'un du métier. */
+  function appeler(v: VueAtelier, x: SansVu): HTMLElement | null {
+    const nom = METIERS[x.metier].nom;
+    if (x.geste === 'poser') return std.bouton({ texte: 'Poser', cle: 'avis/poser', dit: 'Poser un babillard', clair: !x.sur, faire: babillard });
+    if (x.geste === 'clouer') return std.bouton({ texte: 'Clouer', cle: 'avis/clouer', dit: `Clouer un avis au babillard : on cherche ${nom === 'fileuse' ? 'une' : 'un'} ${nom}`, clair: !x.sur, faire: () => void faire(chercherMetier(etat(), x.metier, v.ou), 'L’avis est écrit : il faut encore passer le clouer au babillard.') });
+    if (x.geste === 'retirer') return std.bouton({ texte: 'Retirer', cle: 'avis/retirer', dit: 'Retirer cet avis', clair: true, faire: () => void faire(retirerAvis(etat(), x.avisId!), 'L’avis sera retiré.') });
+    return null;
+  }
   const cadre = (...l: HTMLElement[]): HTMLElement => h('div', 'cadre-r', ...l);
   function dedans(v: VueAtelier): (HTMLElement | null)[] {
     const seule = v.sections.length === 1 && v.sections[0]!.choses.length === 1;
     const reste = v.suite.reduce((n, x) => n + x.fois, 0);
     return [
       v.probleme ? cadre(h('div', 'ligne-r mal-r', iconeRoyaume('alerte'), h('p', 'manque-r', insecables(v.probleme)))) : null,
-      v.sans ? cadre(h('div', 'ligne-r', h('span', 'nul-atelier', icone('moi')), h('p', '', h('b', '', v.sans.titre), h('span', 'doux', insecables(v.sans.sous))))) : null,
+      v.sans ? cadre(h('div', 'ligne-r', h('span', 'nul-atelier', icone('moi')), h('p', '', h('b', '', v.sans.titre), h('span', 'doux', insecables(v.sans.sous))), appeler(v, v.sans))) : null,
       v.note ? phrase(v.note) : null,
       v.ouvrage || reste ? std.rangees(reste ? [{ cle: 'suite', titre: v.ouvrage ? 'Ensuite' : 'En attente', droite: String(reste), dAvance: !v.ouvrage, dedans: () => v.suite.flatMap((x, i) => suivant(x, i)) }] : [], '', v.ouvrage ? ouvrage(v.ouvrage) : []) : null,
       ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap((c) => ligne(c, seule))))),

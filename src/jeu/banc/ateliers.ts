@@ -13,7 +13,7 @@ export interface PaysAteliers { e: EtatJeu; /** Où est chaque atelier, dans le 
 const DEHORS: readonly (readonly [string, number, number])[] = [['four_banal', 3, 14], ['four_fondeur', 9, 14], ['bas_fourneau', 15, 14], ['cuve_tanneur', 5, 22], ['puits', 11, 22], ['meule_charbon', 17, 22]];
 const DEDANS: readonly (readonly [string, number, number])[] = [['foyer', 1.6, 1], ['enclume', 4.2, 1.2], ['metier_tisser', 7.4, 1.4], ['egouttoir', 1.2, 4.7], ['metier_tapisserie', 7.4, 4.6], ['coffre', 3.4, 5.2], ['perche_peaux', 4.4, 3.2]];
 const MATIERES: Partial<Record<IdRessource, number>> = { farine: 6, bois: 120, laine: 24, teinture: 1, fer: 5, charbon_bois: 20, minerai_fer: 30, minerai_cuivre: 40, cuivre: 3, etain: 6, peaux: 9, fil: 3, lait: 3, planches: 60 };
-export function paysDAteliers({ metiers = [] as readonly IdMetier[], matieres = MATIERES, heure = 8 } = {}): PaysAteliers {
+export function paysDAteliers({ metiers = [] as readonly IdMetier[], matieres = MATIERES, heure = 8, babillard = false } = {}): PaysAteliers {
   const f = ferme({ l: 24, h: 30, etable: 0, meule: false });
   const { o } = f;
   let e = batirPiece(f.e, { x: o.x + 1, y: o.y + 2 }, { x: o.x + 10, y: o.y + 8 });
@@ -23,6 +23,8 @@ export function paysDAteliers({ metiers = [] as readonly IdMetier[], matieres = 
   for (const [type, x, y] of DEHORS) poser(M.poserExterieur(e, { type, point: { x: o.x + x, y: o.y + y }, angle: 0 }), type);
   // Un second coffre, dans le logis à côté : une quantité peut se garder à deux endroits.
   poser(M.poserMeuble(e, { type: 'coffre', point: { x: o.x + f.l + 7 + 4, y: o.y + 1 + 3.6 }, angle: 0 }), 'coffre du logis');
+  // De quoi faire venir quelqu'un : un babillard, et deux lits de plus.
+  if (babillard) for (const [type, x, y] of [['babillard', 14, 18], ['hutte_branches', 20, 17], ['hutte_branches', 20, 22]] as const) poser(M.poserExterieur(e, { type, point: { x: o.x + x, y: o.y + y }, angle: 0 }), type);
   e = batiTout(e);
   // De quoi manger, et les matières à terre, le long du mur.
   e = donner(e, 'pain', 300, { x: o.x + 2, y: o.y + 9.5 });

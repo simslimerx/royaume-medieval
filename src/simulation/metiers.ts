@@ -1,3 +1,4 @@
+import { trouve } from './avis';
 import { METIERS_VILLAGE, PRETEURS } from './donnees/prets';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
@@ -360,6 +361,7 @@ export const changerMetier = (etat: EtatJeu, personneId: string, metier: IdMetie
     }
     if (p.vocation === 'intendant' && m.sim.intendants) m.sim.intendants = Object.fromEntries(Object.entries(m.sim.intendants).filter(([, id]) => id !== p.id));
     remplacer(m.sim.personnes, { ...reste, vocation: metier, metiers: { ...p.metiers, [metier]: p.metiers[metier] ?? CARRIERE.debutant } });
+    trouve(m, { [metier]: 1 });
     if (metier === 'cuisinier') prendreLaCuisine(m, p.id);
     return undefined;
   });

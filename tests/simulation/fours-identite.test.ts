@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import { batiTout } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 
@@ -42,6 +43,12 @@ const cas: [string, () => EtatJeu][] = [
   ['des fournées lancées, d’autres à la suite', () => lancees(paysDAteliers({ metiers: TOUS }))],
   ['les mêmes, sans aucun artisan', () => lancees(paysDAteliers())],
   ['des quantités à garder, qui se fabriquent', () => garder(paysDAteliers({ metiers: TOUS }).e, [['tissu', 8], ['clous', 6], ['laine', 4]])],
+  ['un avis au babillard, des lits libres : ceux qui passent', () => {
+    const p = paysDAteliers();
+    const poser = (e: EtatJeu, type: string, x: number, y: number): EtatJeu => { const r = M.poserExterieur(e, { type, point: { x: p.o.x + x, y: p.o.y + y }, angle: 0 }); if (!r.ok) throw new Error(r.raison); return r.etat; };
+    const e = batiTout(poser(poser(p.e, 'babillard', 14, 18), 'hutte_branches', 20, 17));
+    return ok(S.preparerAvis(e, e.exterieurs.find((x) => x.type === 'babillard')!.id, { travail: { travaux: ['abattre'] }, permanent: true }));
+  }],
   ['un atelier arrêté, une priorité, une annulée', () => {
     const p = paysDAteliers({ metiers: TOUS });
     let e = lancees(p);

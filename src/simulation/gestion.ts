@@ -1,3 +1,4 @@
+import { BABILLARD } from './donnees/vocations';
 import type { IdMetier } from '../donnees/metiers';
 import { METIERS } from '../donnees/metiers';
 import type { EtatJeu } from '../jeu/contrat';
@@ -146,6 +147,20 @@ export const preparerAvis = (etat: EtatJeu, babillardId: string, d: DemandeAvis)
     };
     m.sim.avis = [...(m.sim.avis ?? []), avis];
     return { avisId: avis.id } as object;
+  });
+/** « On cherche un orfèvre » : une feuille au babillard le plus proche de `pres`. Clouée, elle fait venir quelqu'un de ce métier. */
+export const chercherMetier = (etat: EtatJeu, metier: IdMetier, pres: { x: number; y: number }): ResultatTache =>
+  commander(etat, (m) => {
+    if (!Object.hasOwn(METIERS, metier)) return { raison: 'Ce métier n’existe pas.' };
+    if (!m.sim.visiteurs || m.sim.seulement) return { raison: 'Personne ne lit encore les avis.' };
+    const la = m.sim.avis?.find((a) => a.cherche === metier && a.etat !== 'a_retirer');
+    if (la) return { raison: 'Cet avis est déjà écrit.' };
+    const batis = m.etat.exterieurs.filter((e) => e.type === BABILLARD.type && estFait(m.etat, e.id)).sort((a, b) => Math.hypot(a.x - pres.x, a.y - pres.y) - Math.hypot(b.x - pres.x, b.y - pres.y));
+    if (!batis.length) return { raison: 'Pose un babillard.' };
+    const e = batis.find((x) => (m.sim.avis ?? []).filter((a) => a.babillardId === x.id).length < AVIS_MAX);
+    if (!e) return { raison: `Le panneau est plein : ${AVIS_MAX} feuilles au plus.` };
+    m.sim.avis = [...(m.sim.avis ?? []), { id: nouvelId(m, 'avis'), babillardId: e.id, etat: 'a_afficher', travail: { travaux: [] }, permanent: false, priorite: 2, bras: 1, pris: [], cherche: metier }];
+    return undefined;
   });
 /** Retire une feuille. Pas encore clouée, elle s'oublie aussitôt ; clouée, quelqu'un ira l'ôter. */
 export const retirerAvis = (etat: EtatJeu, avisId: string): ResultatTache =>

@@ -3,7 +3,7 @@ import { METIERS } from '../../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
-import { type LigneFour, type OffreFour, type VueFour, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, commanderAvecDabord, commanderOuvrage, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierOuvrage, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
+import { type LigneFour, type OffreFour, type VueFour, BABILLARD, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, attrait, commanderAvecDabord, commanderOuvrage, estFait, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierOuvrage, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
 import { seFabrique } from '../../simulation/production';
 import { heuresPour } from './temps';
 import { offreCle } from './tiroirs/offre';
@@ -104,6 +104,8 @@ export interface OuvrageVue {
 }
 /** Ce qui attend. `par` : qui le fera, si le joueur l'a choisi. */
 export interface SuiteVue { id: string; recette: string; nom: string; sort: OffreFour['sort']; fois: number; etat: string; /** Il lui manque quelque chose, ou quelqu'un. */ attend: boolean; par?: string; /** Un composant : pour quel ouvrage. */ afin?: string }
+/** Ce que l'on peut faire pour en avoir un : écrire l'avis, le retirer, ou poser d'abord un babillard. `sur` : il en faut un, rien ne se fera sans lui. */
+export interface SansVu { titre: string; sous: string; metier: IdMetier; sur: boolean; geste: 'clouer' | 'retirer' | 'poser' | null; avisId?: string }
 export interface VueAtelier {
   objetId: string;
   nom: string;
@@ -112,7 +114,7 @@ export interface VueAtelier {
   /** Sous le nom de l'atelier : « Aubin, orfèvre, attend tes ordres ». */
   dit: string;
   /** Il n'y a personne du métier. */
-  sans: { titre: string; sous: string } | null;
+  sans: SansVu | null;
   /** Trop près d'un toit, trop loin de l'eau : une seule fois, en haut. */
   probleme: string | null;
   /** Ce que l'on attend, sans que rien n'aille mal : le lait du fromager. */
@@ -198,6 +200,26 @@ function ouvrageDe(etat: EtatJeu, f: VueFour, q: VueFournee): OuvrageVue {
     mener: q.personneId !== ID_JOUEUR && menerFournee(etat, q.id).ok, presse: q.priorite === 3, annulable: q.annulable,
   };
 }
+const estPanneau = (e: EtatJeu['exterieurs'][number]): boolean => e.type === BABILLARD.type;
+/** Personne du métier : où en est l'avis qui en cherche un, et ce que l'on y peut. */
+function sansLui(etat: EtatJeu, f: VueFour, metier: IdMetier, sur: boolean): SansVu {
+  const { nom } = METIERS[metier];
+  const base = { titre: sur ? `Pas ${deNu(nom)} chez toi` : `${majuscule(un(metier))} ferait mieux`, metier, sur };
+  const sim = etat.simulation!;
+  if (!sim.visiteurs) return { ...base, sous: sur ? 'Prends une leçon auprès de quelqu’un qui sait' : mieuxAvec(f), geste: null };
+  const la = sim.personnes.find((p) => p.venue && p.venue.etape !== 'repartir' && p.metiers[metier] !== undefined);
+  if (la) return { ...base, titre: `${la.nom}, ${nom}, cherche du travail`, sous: 'Va lui parler pour l’engager', geste: null };
+  const avis = sim.avis?.find((a) => a.cherche === metier && a.etat !== 'a_retirer');
+  if (avis) {
+    const pret = attrait(etat);
+    const tient = sim.personnes.find((p) => p.id === sim.intendants?.[avis.babillardId] && p.statut === 'solde')?.nom ?? 'Ton personnage';
+    return { ...base, titre: avis.etat === 'affiche' ? 'L’avis est cloué' : 'L’avis est écrit', sous: avis.etat !== 'affiche' ? `${tient} va le clouer au babillard` : pret && !pret.pret ? pret.phrase.replace(/\.$/, '') : `${majuscule(un(metier))} viendra`, geste: 'retirer', avisId: avis.id };
+  }
+  const panneaux = etat.exterieurs.filter(estPanneau);
+  if (!panneaux.length) return { ...base, sous: sur ? 'Pose un babillard pour le faire venir' : mieuxAvec(f), geste: 'poser' };
+  if (!panneaux.some((e) => estFait(etat, e.id))) return { ...base, sous: 'Ton babillard n’est pas encore bâti', geste: null };
+  return { ...base, sous: sur ? `Cloue un avis au babillard pour ${metier === 'fileuse' ? 'la' : 'le'} faire venir` : mieuxAvec(f), geste: 'clouer' };
+}
 /** Ce que gagnerait un homme du métier : « 20 miches de pain au lieu de 16, et plus vite ». */
 function mieuxAvec(f: VueFour): string {
   const o = f.offres.find((x) => x.avecLeMetier);
@@ -215,7 +237,6 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const metier = metiers[0]!;
   const oblige = recettes.every((r) => r.metierObligatoire);
   const qui = quiFera(etat, metiers, oblige);
-  const nomMetier = METIERS[metier].nom;
   const choses = l.map(({ o, r }) => choseDe(etat, f, o, r));
   const rangees = new Map<string, ChoseVue[]>();
   for (const c of choses) { const titre = SECTIONS.find(([, x]) => x.includes(c.recette))?.[0] ?? ''; rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
@@ -224,7 +245,7 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   return {
     objetId: f.objetId, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
     dit: !qui ? 'Personne n’y travaille' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}${q || f.file.length ? '' : f.seul === 'oui' ? ', travaille sans ordre' : ', attend tes ordres'}`,
-    sans: qui?.sait ? null : oblige ? { titre: `Pas ${deNu(nomMetier)} chez toi`, sous: `Cloue un avis au babillard pour ${metier === 'fileuse' ? 'la' : 'le'} faire venir` } : { titre: `${majuscule(un(metier))} ferait mieux`, sous: mieuxAvec(f) },
+    sans: qui?.sait ? null : sansLui(etat, f, metier, oblige),
     probleme: f.mal ?? null, note: f.attend ?? null,
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,
     suite: f.file.map((o): SuiteVue => ({ id: o.id, recette: o.recette, nom: o.nom, sort: o.sort, fois: o.combien, etat: o.phrase, attend: o.attend !== 'tour', ...(o.afin && { afin: o.afin }), ...(o.pour !== undefined && { par: o.pour === ID_JOUEUR ? 'toi' : etat.simulation!.personnes.find((p) => p.id === o.pour)!.nom }) })),
