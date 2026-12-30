@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
-import { domaine, familles, quandIlsAttendent } from '../../src/jeu/banc/domaine';
+import { ALIX, domaine, donnerLAge, familles, jusqua, laVeille, quandIlsAttendent, uneFamille, uneVieilleFamille } from '../../src/jeu/banc/domaine';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -117,6 +117,63 @@ describe('la page Voisins', () => {
     expect(p.places).toEqual([id]);
     p.toucher(`refuser/${id}`);
     expect(p.titres()[0]).toBe('Sur tes terres : 0 sur 1');
+  });
+});
+
+describe('la page Ma famille', () => {
+  it('ce qui attend une réponse, l’arbre, et une fiche à la fois dessous', () => {
+    const p = ouvrir(uneFamille(), 'Ma famille');
+    expect(p.titres()).toEqual(['Ma famille', 'Ta maison']);
+    expect(vu(p.cle('rangee/a-faire')!)).toBe('À faire 2');
+    p.toucher('tete/enfant-2');
+    expect(p.texte()).toMatch(/Lise 8 ans, aide trois heures par jour, et joue, enfant de toi et Alix Prénom Chronique Voir/);
+    p.toucher('chronique/enfant-2');
+    expect(p.texte()).toMatch(/An \d+ Naissance de Lise\./);
+    p.toucher('tete/enfant-1');
+    expect(p.contenu().tous().filter((x) => x.className.includes('seule-std'))).toHaveLength(1);
+    expect(p.texte()).toMatch(/Thomas 12 ans, attend un métier, enfant de toi et Alix Métier Prénom Chronique Voir/);
+    p.toucher('tete/enfant-1');
+    expect(p.cle('prenom/enfant-1')).toBeUndefined();
+  });
+  it('un métier : en vert ce que quelqu’un sait enseigner, d’abord ; puis sa fiche', () => {
+    const p = ouvrir(uneFamille(), 'Ma famille');
+    p.toucher('rangee/a-faire');
+    p.toucher('choisir/enfant-1');
+    const cases = p.contenu().tous().filter((x) => x.className.includes('metier-std'));
+    const verts = cases.map((x) => x.className.includes('ici-std'));
+    expect(verts).toEqual([...verts].sort((a, b) => Number(b) - Number(a)));
+    expect(vu(p.cle('metier/menuisier')!)).toBe('Menuisier Alix');
+    // Lise a huit ans : elle n'enseigne pas.
+    expect(cases.map(vu).join(' ')).not.toContain('Lise');
+    p.toucher('metier/menuisier');
+    expect(p.texte()).toMatch(/Thomas 12 ans, apprend le métier de menuisier avec Alix/);
+    expect(vu(p.cle('rangee/a-faire')!)).toBe('À faire 1');
+  });
+  it('on ne passe la main qu’après la question ; Retour y renonce', () => {
+    const p = ouvrir(uneVieilleFamille(), 'Ma famille');
+    const main = (): unknown => p.etat().simulation!.lignee!.passage;
+    p.toucher('heritier');
+    p.toucher('heritier/passer');
+    expect(p.texte()).toContain('On ne revient pas en arrière.');
+    expect([p.page.reculer(), main(), !!p.cle('heritier/passer')]).toEqual([true, undefined, true]);
+    p.toucher('heritier/passer');
+    p.toucher('heritier/oui');
+    expect(main()).toBeDefined();
+  });
+  it('veuf, on le dit ; elle reste dans l’arbre, et sa pierre attend', () => {
+    const e = donnerLAge(uneVieilleFamille(), ALIX, 79);
+    const { pas, personnes } = e.simulation!;
+    const p = ouvrir(jusqua(avecSim(e, { personnes: personnes.map((x) => (x.id === ALIX ? { ...x, vie: { ...x.vie, fin: pas + 600 } } : x)) }), (x) => !x.simulation!.lignee!.conjoint, 48), 'Ma famille');
+    p.toucher('tete/joueur');
+    expect(p.texte()).toMatch(/\d+ ans, veuf d’Alix/);
+    p.toucher(`tete/${ALIX}`);
+    expect(p.texte()).toMatch(/Alix Vécut \d+ ans\..* Poser sa pierre/);
+  });
+  it('la fin annoncée se lit sur la ligne de l’héritier ; seul, rien à faire et « Qui te plaît ? »', () => {
+    expect(ouvrir(laVeille(), 'Ma famille').texte()).toMatch(/Passer la main Thomas te suivrait\. Tes forces baissent\. Il te reste 1 jour Voir/);
+    const p = ouvrir(seul, 'Ma famille');
+    expect([p.cle('rangee/a-faire'), p.cle('heritier'), p.cle('souhaiter')]).toEqual([undefined, undefined, undefined]);
+    expect(p.texte()).toMatch(/Ta maison Tes couleurs Tu choisiras .* Choisir Nom de ta maison Pas encore Qui te plaît \? Personne pour le moment$/);
   });
 });
 
