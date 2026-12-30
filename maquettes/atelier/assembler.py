@@ -395,9 +395,8 @@ def tout():
     D['tout'].append(['Terrain', [un('Agrandir', 'agrandir', 'Des pièces, selon la taille', 'Achète la terre à côté de la tienne.'), un('Défricher', 'defricher', 'Selon les arbres', 'Coupe les arbres et les buissons d’un endroit, pour y bâtir ou y semer.'), un('Creuser', 'creuser', '3 heures la case', 'Un fossé, un bassin, une rivière : reliée à l’eau, la terre creusée se remplit.'), un('Combler', 'combler', '2 heures la case', 'Remet de la terre dans un creux, ou sur l’eau.'),
       outil('Pont', ('pont_bois', 'Pont de bois', 'Possible', {'Bois': 6, 'Planches': 6, 'Clous': 1}, '9 heures le mètre, sur 2 m de large', 'Passe au-dessus de l’eau.'), ('pont_pierre', 'Pont de pierre', 'Maçon', {'Pierre': 24, 'Pierre taillée': 6, 'Chaux': 4}, '27 heures le mètre, sur 2 m de large', 'Passe au-dessus de l’eau, et dure plus longtemps.')),
       un('Mine', 'mine', 'Selon la profondeur', 'Une entrée dans la roche, pour chercher le minerai.'), un('Carrière', 'carriere', 'Selon la taille', 'De la pierre, prise à ciel ouvert.'), un('Demeure creusée', 'demeure', 'Selon la taille', 'Une maison dans la roche.'), un('Rendre', 'rendre', 'Tout de suite', 'Rend de la terre dont tu ne veux plus.')]])
-    # Commun, juste après Maison : la zone, et ce qui y sert à toutes les familles (ces choses restent aussi à leur place d'avant)
-    seul = lambda nom, r, ou, *ids: sorte(nom, [x for t in par[r] if t['nom'] == ou for x in t['versions'] if x['id'] in ids])
-    D['tout'].insert(1, ['Commun', [un('Zone commune', 'commune', 'Tout de suite', 'Un endroit pour toutes les familles : un puits, un four.'), *une('champs', 'Puits'), seul('Four banal', 'village', 'Fours', 'four_banal'), *une('champs', 'Moulin'), *une('abris', 'Fumoir')]])
+    # Commun, juste après Maison : la zone commune, seule
+    D['tout'].insert(1, ['Commun', [un('Zone commune', 'commune', 'Tout de suite', 'Un endroit pour toutes les familles : un puits, un four.')]])
     s = D['ecrans']['e11b170f31']['html']; cult = []
     for i, v, m in re.findall(r'data-cran="semer-(\w+)" aria-label="([^"]+)"[^>]*>(?:<img[^>]*data-m="(\w+)")?', s):
         n, dit = v.replace('&nbsp;', ' ').split(' : ', 1); im = 't-foin' if i == 'pre' else m if m and m != '1sn6wkchh0saw' else m_ble

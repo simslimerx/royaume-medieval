@@ -538,7 +538,7 @@ Aussi, en haut de l'écran : le mot « Soif » (ou un autre besoin) à côté de
 
 ## En discussion (ne rien appliquer)
 
-**Construire, la section « Commun »** (demandée par le créateur, juste après Maison) : « Zone commune » quitte Terrain et passe en premier dans Commun. À côté, ce qui y sert à toutes les familles : Puits, Four banal, Moulin, Fumoir (ajout proposé ; ces quatre restent aussi à leur place d'avant). Reste à approuver avec tout Construire.
+**Construire, la section « Commun »** (demandée par le créateur, juste après Maison) : « Zone commune » quitte Terrain et y est seule. Puits, Four banal, Moulin et Fumoir restent à leur place d'avant, et nulle part ailleurs. Reste à approuver avec tout Construire.
 
 **Construire, le pinceau** (rappelé par le créateur : un champ se peint, il ne se pose pas) : rien ne change aux règles du jeu. Le bouton de la liste dit « Peindre » (« Tracer » pour la zone commune) au lieu de « Placer » pour Champ, Sol, Agrandir, Rendre, Défricher, Creuser, Combler, Mine, Carrière, Demeure creusée. Le tiroir se ferme ; une seule ligne au-dessus de la barre dit le nom, la surface, le coût (chiffre rouge s'il manque) et ce que l'on récoltera. La barre du bas : Annuler, le pinceau et sa largeur « 3 m » (on touche pour changer de largeur), Gomme, et l'action (Semer, Bâtir, Acheter, Rendre, Couper, Creuser, Combler, Tracer). « Annuler » en haut défait le dernier coup. En rouge : là où c'est impossible. Reste à approuver avec tout Construire.
 
