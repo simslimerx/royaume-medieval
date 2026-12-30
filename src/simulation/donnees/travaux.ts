@@ -201,6 +201,8 @@ export const CHAMP = {
   printemps: 30,
   min: 4,
   max: 400,
+  /** Une personne par tant de mètres carrés, au plus celles de `TRAVAUX` : sur un petit champ, on se marche sur les pieds. */
+  parBras: 30,
   /** Surface cultivée d'un potager posé, en m². */
   potager: 10,
   /** Faute de graines, on sème quand même à partir de cette part de la semence : la récolte est réduite d'autant. */

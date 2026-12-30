@@ -99,3 +99,44 @@ describe('un champ confié à quelqu’un', { timeout: 120_000 }, () => {
     expect(S.champs(e)[0]!.phase).toBe('pousse');
   });
 });
+
+describe('autant de monde que le champ en demande', { timeout: 120_000 }, () => {
+  const TRAVAUX_DU_CHAMP = ['becher', 'semer', 'desherber', 'recolter'];
+  /** Le plus de gens vus ensemble au premier champ, d'ici à ce qu'il pousse. */
+  const ensemble = (l: number, h: number, ouvriers: number): number => {
+    let n = 0;
+    const e = suivre(village(l, h, ouvriers), 24 * 3, (x) => {
+      const cle = champDe(x);
+      n = Math.max(n, x.simulation!.personnes.filter((p) => p.activite.cle === cle).length);
+      return S.champs(x)[0]!.phase === 'pousse';
+    });
+    expect(S.champs(e)[0]!.phase).toBe('pousse');
+    return n;
+  };
+  it('trois mètres sur cinq : une seule personne à la fois', () => {
+    expect(ensemble(3, 5, 3)).toBe(1);
+    expect(ensemble(5, 6, 4)).toBe(1);
+  });
+  it('un champ moyen en occupe deux ou trois, un grand quatre', () => {
+    expect(ensemble(8, 7, 5)).toBe(2);
+    expect(ensemble(9, 9, 5)).toBe(3);
+    expect(ensemble(12, 12, 5)).toBe(4);
+  });
+  it('à la moisson et au sarclage aussi', () => {
+    for (const [phase, plus] of [['mure', { croissance: 1 }], ['pousse', { croissance: 0.3, herbes: 0.5 }]] as const) {
+      let e = village(3, 5, 3);
+      e = { ...e, simulation: { ...e.simulation!, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, phase, ...plus })) } };
+      let vus = 0;
+      suivre(e, 10, (x) => { const n = S.gens(x).filter((g) => TRAVAUX_DU_CHAMP.includes(g.travail ?? '')).length; vus = Math.max(vus, n); expect(n).toBeLessThanOrEqual(1); return S.champs(x)[0]!.phase === 'friche'; });
+      expect(vus).toBe(1);
+    }
+  });
+  it('les autres prennent un autre champ', () => {
+    let e = village(3, 5, 3);
+    const c = e.simulation!.parcelles[0]!.cases[0]!;
+    e = ok(S.creerChamp(e, rect(c.x + 5, c.y, 4, 5), 'legumes')).etat;
+    let deux = 0;
+    suivre(e, 12, (x) => { if (auChamp(x, 0).length && auChamp(x, 1).length) deux++; });
+    expect(deux).toBeGreaterThan(30);
+  });
+});

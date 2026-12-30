@@ -217,13 +217,15 @@ export function vivresAssures(m: Monde): boolean {
 /** Une récolte mûre se perd, et des légumes semés trop tard affament l'hiver. Le blé, lui, attend son tour. Le joueur peut toujours remettre à plus tard : priorité basse. */
 const champPresse = (m: Monde, p: Parcelle, genre: GenreTravail): boolean =>
   p.priorite > 1 && !m.sim.seulement && (genre === 'recolter' || (vivriere(p.culture) && (genre === 'becher' || genre === 'semer') && semable(p, m.jour) && !vivresAssures(m)));
+/** Combien de gens y sont utiles ensemble, selon sa taille. Un potager posé se travaille du bord : chacun y a son côté (`postes.ts`). */
+const brasAuChamp = (p: Parcelle, genre: GenreTravail): number => (p.cases.length ? Math.min(TRAVAUX[genre].ensemble, Math.ceil(p.surface / CHAMP.parBras)) : TRAVAUX[genre].ensemble);
 function dUneParcelle(m: Monde, id: string): Travail | null {
   const p = m.sim.parcelles.find((x) => x.id === id);
   const w = p && travailParcelle(p, m.jour);
   if (!p || !w || (w.genre === 'semer' && !assezDeGraines(m, p))) return null;
   // On avance dans le champ à mesure que le travail se fait.
   const c = p.cases[Math.min(p.cases.length - 1, Math.floor((p.fait / w.heures) * p.cases.length))];
-  return { cle: `p:${p.id}`, genre: w.genre, priorite: p.priorite, x: c ? c.x + 0.5 : p.x, y: c ? c.y + 0.5 : p.y, portee: c ? 1 : 2.4, heures: w.heures, fait: p.fait, ensemble: TRAVAUX[w.genre].ensemble, ...(vivriere(p.culture) && { vivres: true as const }), ...(champPresse(m, p, w.genre) && { presse: true as const }) };
+  return { cle: `p:${p.id}`, genre: w.genre, priorite: p.priorite, x: c ? c.x + 0.5 : p.x, y: c ? c.y + 0.5 : p.y, portee: c ? 1 : 2.4, heures: w.heures, fait: p.fait, ensemble: brasAuChamp(p, w.genre), ...(vivriere(p.culture) && { vivres: true as const }), ...(champPresse(m, p, w.genre) && { presse: true as const }) };
 }
 function dUnFruitier(m: Monde, id: string): Travail | null {
   const f = m.sim.fruitiers.find((x) => x.id === id);

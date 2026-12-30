@@ -468,7 +468,7 @@ Actif tout de suite ; rien à régler. Fichiers `postes.ts`, `donnees/postes.ts`
 - À plusieurs : un poste chacun, repris par un autre quand il se libère, le métier décide d'abord (menuisier au tréteau, maçon au mur). Pièces de la caravane : quelqu'un fait la navette.
 - Appelé ailleurs, il redescend d'abord.
 - Une heure d'ouvrage vaut la même chose qu'avant ; à partir du quatrième, on se gêne.
-- Champ : l'un bêche ou fauche, l'autre passe derrière (râteau, bottes). Arbre : deux hommes face à face, puis l'un débite et l'autre ébranche. Porter les bûches reste un travail à part.
+- Champ : une personne pour 30 m² (`CHAMP.parBras`), quatre au plus, deux pour désherber ; les autres vont ailleurs. L'un bêche ou fauche, l'autre passe derrière (râteau, bottes). Arbre : deux hommes face à face, puis l'un débite et l'autre ébranche. Porter les bûches reste un travail à part.
 
 ## Planches et alternatives
 
