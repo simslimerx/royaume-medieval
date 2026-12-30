@@ -9,11 +9,11 @@ import { brancher } from './joueur';
 
 /**
  * Un joueur errant, à l'entrée de l'hiver : il envoie les gens à cent, trois cents ou quatre cents mètres, au hasard. Du pain et du bois au village.
- * Pays 24 : le feu est à cent trente mètres à vol d'oiseau, à deux cent cinquante par le vrai chemin.
+ * Pays 24 : le feu est à cent trente mètres à vol d'oiseau, à deux cent cinquante par le vrai chemin. Pays 30 : l'hiver ferme le gué derrière lui.
  */
 brancher();
 vi.setConfig({ testTimeout: 120_000 });
-it.each([24])('la rivière entre lui et son feu : il compte le vrai chemin, et rentre (pays %i)', (graine) => {
+it.each([24, 30])('la rivière entre lui et son feu : il compte le vrai chemin, et rentre (pays %i)', (graine) => {
   const a = creerAlea(7000 + graine);
   const d = domaine({ graine, taille: 'grande' });
   const { o } = d;

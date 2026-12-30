@@ -624,6 +624,8 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   return p;
 }
 const sansRecherche = ({ cherche: _cherche, enjambe: _enjambe, ...p }: Personne): Personne => p;
+/** La faim ou le froid lui prend sa santé. */
+const aBout = (p: Personne): boolean => Math.max(p.besoins.faim, p.besoins.froid) >= SANTE.bout;
 export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
   const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
@@ -646,13 +648,15 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   /** Enfermé par une clôture basse sans portail, on ne meurt pas de faim derrière : on l'enjambe. */
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
     const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
+    // L'hiver a fermé le gué derrière lui : à bout, il passe dans l'eau glacée plutôt que de mourir en vue de son feu.
+    if (!t.points && t.motif === 'gue' && aBout(p) && !p.mene) return yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues: true, ...(loin && { loin }) });
     if (t.points || t.motif !== 'enferme' || p.mene) return t;
     const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues, enjambe: true, ...(loin && { loin }) });
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };
   // Les longues recherches du joueur se font par morceaux, une part par minute : l'image ne gèle pas.
   const minutes = p.cherche ?? 0;
-  const r = avecPart(`rejoindre,${p.id},${p.x},${p.y},${but.x},${but.y},${but.portee},${m.climat.neige},${gues}${p.mene?.avec ?? ''}`, [g], chercher, p.id === ID_JOUEUR ? PART.toucher + minutes * PART.minute : Infinity);
+  const r = avecPart(`rejoindre,${p.id},${p.x},${p.y},${but.x},${but.y},${but.portee},${m.climat.neige},${gues || aBout(p)}${p.mene?.avec ?? ''}`, [g], chercher, p.id === ID_JOUEUR ? PART.toucher + minutes * PART.minute : Infinity);
   if (!r) {
     m.budget -= PART.minute;
     return { ou: 'route', p: { ...p, cherche: minutes + 1 } };
@@ -1340,11 +1344,12 @@ const DANS_LE_MUR = 0.05;
  */
 export function degager(m: Monde): void {
   const g = grille(m);
-  const gues = guesOuverts(m.climat);
+  const ouverts = guesOuverts(m.climat);
   const surface = g;
   const degel = m.climat.gel > 0;
   m.sim.personnes.forEach((q, i) => {
     const vue = bienPlaces.get(q);
+    const gues = ouverts || aBout(q);
     if (vue && vue.degel === degel && vue.gues === gues && vue.g === (q.etage === undefined ? surface : grilleDe(m.etat, m.labours, q.etage)).numero) return;
     let p = q;
     let g = surface;
