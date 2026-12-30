@@ -3,7 +3,7 @@ import { estHalle } from '../../../modele/halles';
 import type { EtatJeu } from '../../contrat';
 import { h } from '../dom';
 import { icone } from '../icones';
-import { ID_JOUEUR, type VueCommuns, lireCommuns, ordonner, reparerCommun, retirerZoneCommune } from '../lectures';
+import { ID_JOUEUR, type VueCommuns, lireCommuns, nomDuLieu, ordonner, reparerCommun, retirerZoneCommune } from '../lectures';
 import type { Logement, VueRoyaume } from './donnees';
 import type { Outils, Rubrique } from './outils';
 import { type LigneStandard, tonDe } from './standard';
@@ -37,6 +37,7 @@ function direCommun(c: VueCommuns['lieux'][number]): string {
 export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommuns: boolean): Rubrique {
   const { std } = o;
   let vue: VueCommuns | null = null;
+  let etatVu: EtatJeu;
 
   const reparer = (l: Toit, ou: string): HTMLElement | null => {
     const r = l.reparer!;
@@ -68,7 +69,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     }).sort((a, b) => Number(b.panne) - Number(a.panne));
     const hors = v.lieux.filter((x) => !v.zones.some((z) => la(z, x.ou)));
     return [
-      ...v.zones.map((z, i) => { const nom = v.zones.length > 1 ? `Zone commune ${i + 1}` : 'Zone commune'; return { nom, zone: z, lieux: nommer(nom, v.lieux.filter((x) => la(z, x.ou))) }; }),
+      ...v.zones.map((z) => { const nom = nomDuLieu(etatVu, `zone/${z.id}`); return { nom, zone: z, lieux: nommer(nom, v.lieux.filter((x) => la(z, x.ou))) }; }),
       ...(hors.length ? [{ nom: 'Hors zone', lieux: nommer('Hors zone', hors) }] : []),
     ];
   }
@@ -104,6 +105,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
   /** Un toit sur poteaux et rien d'autre : le jeu n'y compte ni place ni lit, on le dit au lieu de nier ce qui est bâti. */
   let halleSeule = false;
   const relire = (etat: EtatJeu): VueCommuns | null => {
+    etatVu = etat;
     halleSeule = etat.maisons.some((h) => h.pieces.length) && etat.maisons.every((h) => h.pieces.every((p) => estHalle(h, p.id)));
     return (vue = avecCommuns ? lireCommuns(etat) : null);
   };

@@ -5,7 +5,7 @@ import {
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
 import { unir } from '../../modele/masque';
-import { avancerPartie } from './lectures';
+import { avancerPartie, suivreNumeros } from './lectures';
 import { Souffle, minutesEntre } from './souffle';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
@@ -66,7 +66,8 @@ export class Partie {
     const etat = mettreEnMurs(nouveau);
     if (!this.permis(base ?? avant.present, etat)) return false;
     // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
-    if (etat !== avant.present) this.h = pousser(avant, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge });
+    // Ce que l'on enlève ne fait pas changer le numéro des autres.
+    if (etat !== avant.present) this.h = pousser(avant, suivreNumeros(avant.present, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge }));
     if (this.h.passe === avant.passe) {
       this.h = avant;
       return false;

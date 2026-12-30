@@ -16,6 +16,7 @@ import { degager, vivre } from './gens';
 import { MINUTES_JOUR, type Monde, fermer, ouvrir, situer } from './monde';
 import { accorderStocks, gater } from './stocks';
 import { accorderEntrepots, noterManques } from './entrepots';
+import { suivreNumeros } from './noms-lieux';
 import { degagerLesTas } from './tas';
 import { oublierHorsSaison, regarnir, repousser } from './travaux';
 import { soigner } from './attelage';
@@ -159,7 +160,7 @@ export function avancer(etat: EtatJeu, heures: number): EtatJeu {
     degager(m);
     unPas(m);
   }
-  return { ...fermer(m), horloge: apres.horloge };
+  return suivreNumeros(etat, { ...fermer(m), horloge: apres.horloge });
 }
 
 /** Au plus une seconde réelle d'un coup : après une longue pause de l'onglet, on ne rattrape pas une journée. */

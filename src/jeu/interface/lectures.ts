@@ -303,3 +303,10 @@ export const logerFamille = sure('logerFamille', S.logerFamille, REFUS);
 export const nommerFamille = sure('nommerFamille', S.nommerFamille, REFUS);
 export const appelerFamille = sure('appelerFamille', S.appelerFamille, REFUS);
 export { CHIEN, EQUIPEMENTS_CHASSE, FICHES_GIBIER, type IdEquipement, type OffreDeChasse, type VueChasse, type VueEquipement, type VueGibier } from '../../simulation';
+
+// ───────────── Les lieux que l'on nomme ─────────────
+export const nomDuBatiment = sure('nomDuBatiment', S.nomDuBatiment, 'Maison');
+export const nomDuLieu = sure('nomDuLieu', S.nomDuLieu, 'Ce lieu');
+export const nomSurPlace = sure('nomSurPlace', S.nomSurPlace, 'Ce lieu');
+/** Un geste n'échoue jamais pour un numéro : au pire, on garde son résultat tel quel. */
+export const suivreNumeros: typeof S.suivreNumeros = (avant, apres) => sure('suivreNumeros', S.suivreNumeros, apres)(avant, apres);

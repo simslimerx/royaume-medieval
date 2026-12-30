@@ -507,13 +507,15 @@ export function trierZone(recu: EtatJeu, p: { x: number; y: number; l: number; h
     : (recu.simulation?.familles?.familles ?? []).some((f) => { const q = f.terre?.parcelle; return q && p.x < q.x + q.l && p.x + p.l > q.x && p.y < q.y + q.h && p.y + p.h > q.y; }) ? 'C’est la terre d’une famille.' : undefined;
   return { zone: p, surface: p.l * p.h, lieux, ...(raison && { raison }) };
 }
+/** Le plus grand numéro porté par ces zones : « zone-3 » → 3. */
+const rangsDe = (zones: readonly ZonePosee[]): number => zones.reduce((k, z) => Math.max(k, Number(z.id.slice(5)) || 0), 0);
 export const creerZoneCommune = (recu: EtatJeu, p: { x: number; y: number; l: number; h: number }): ResultatTache =>
   commander(recu, (m) => {
     if (!m.sim.familles) return { raison: PAS_DE_FAMILLES };
     const t = trierZone({ ...m.etat, simulation: m.sim as never }, p);
     if (t.raison) return { raison: t.raison };
     const zones = villageDe(m.sim.familles).zones ?? [];
-    const n = zones.reduce((k, z) => Math.max(k, Number(z.id.slice(5)) || 0), 0) + 1;
+    const n = Math.max(villageDe(m.sim.familles).derniereZone ?? 0, rangsDe(zones)) + 1;
     ecrireVillage(m, { zones: [...zones, { id: `zone-${n}`, x: p.x, y: p.y, l: p.l, h: p.h }] });
     return { avis: t.lieux.length ? `${majuscule(nommer(t.lieux))} ${t.lieux.length > 1 ? 'servent' : 'sert'} maintenant à tout le village.` : 'La zone est tracée. Bâtis-y un puits, un four ou un fumoir : ils serviront à tous.' };
   });
@@ -523,7 +525,8 @@ export const retirerZoneCommune = (recu: EtatJeu, id: string): ResultatTache =>
     if (!v.zones?.some((z) => z.id === id)) return { raison: 'Cette zone n’existe plus.' };
     const { zones, ...reste } = v;
     const l = zones.filter((z) => z.id !== id);
-    ecrire(m, { village: { ...reste, ...(l.length && { zones: l }) } });
+    // Un identifiant ne sert qu'une fois : sans cela, la zone suivante prendrait le nom et le numéro de celle-ci.
+    ecrire(m, { village: { ...reste, ...(l.length && { zones: l }), derniereZone: Math.max(reste.derniereZone ?? 0, rangsDe(zones)) } });
     return { avis: 'Ce qui s’y trouve n’est plus qu’à toi.' };
   });
 /** Le joueur remet lui-même un lieu commun en état. */
