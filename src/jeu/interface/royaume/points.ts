@@ -11,9 +11,5 @@ const RAISONS: Partial<Record<EcranRoyaume, (etat: EtatJeu, v: VueRoyaume) => st
     return n > 1 ? `${n} personnes se plaignent` : n ? 'Quelqu’un se plaint' : '';
   },
   'Ma famille': (_, v) => ([...v.manques, ...v.aSavoir].some((m) => /^(nommer|metier):/.test(m.id)) ? 'Ta famille attend une réponse' : ''),
-  Réserves(_, v) {
-    const n = v.rangements.filter((r) => r.capacite && r.occupe >= r.capacite).length;
-    return n > 1 ? `${n} rangements sont pleins` : n ? 'Un rangement est plein' : '';
-  },
 };
 export const raisonDuPoint = (ecran: EcranRoyaume, etat: EtatJeu, v: VueRoyaume): string => RAISONS[ecran]?.(etat, v) ?? '';
