@@ -84,8 +84,8 @@ export function creerMaFamille(o: Outils): Rubrique {
     // Celui que l'arbre montre déjà n'y est pas deux fois.
     const proches = v.proches.filter((p) => !la.has(p.id));
     return h('div', 'cadre-r arbre-std', a.sur > 1 ? h('div', 'generations-r', fleche(-1, 'Génération d’avant', a.rang > 1), h('span', '', `Génération ${a.rang} sur ${a.sur}`), fleche(1, 'Génération d’après', a.rang < a.sur)) : null,
-      ...[a.parents, a.couple, a.enfants].filter((l) => l.length).map((l) => h('div', 'rang-std', ...l.map(tete))),
-      ...(proches.length ? [h('div', 'rang-std', h('p', 'doux', 'Sous ton toit'), ...proches.map(tete))] : []));
+      ...[a.parents, a.couple, a.enfants].filter((l) => l.length).map((l) => h('div', 'fratrie-std', ...l.map(tete))),
+      ...(proches.length ? [h('div', 'fratrie-std', h('p', 'doux', 'Sous ton toit'), ...proches.map(tete))] : []));
   }
 
   // ── La fiche de quelqu'un, sous l'arbre

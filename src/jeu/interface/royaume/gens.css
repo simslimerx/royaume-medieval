@@ -1,21 +1,21 @@
 /* Les pages de la rubrique Gens (`qui.ts`) : Mes gens, Métiers, Voisins, Ma famille, et leurs pages intérieures. */
 
 /* ── Une personne par ligne ────────────────────────────── */
-.std-r .qui-std { width: calc(100% + 20px); min-height: 46px; margin-inline: -10px; padding: 3px 10px; border-radius: 11px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .qui-std { width: calc(100% + 20px); min-height: 46px; margin-inline: -10px; padding: 3px 10px; border-radius: 11px; }
 .fiche-std + .qui-std, .qui-std + .qui-std { border-radius: 0 0 11px 11px; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
-.std-r .qui-std > :is(canvas, .icone) { flex: none; width: 28px; height: 28px; border-radius: 7px; }
-.std-r .qui-std > span { text-align: left; white-space: normal; color: var(--encre); font-size: 14px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .qui-std > :is(canvas, .icone) { flex: none; width: 28px; height: 28px; border-radius: 7px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .qui-std > span { text-align: left; white-space: normal; color: var(--encre); font-size: 14px; }
 .qui-std b, .qui-std em { display: block; line-height: 1.25; }
 .qui-std em { font-style: normal; font-size: 12.5px; color: var(--encre-douce); }
 .qui-std.mal-r em { color: var(--accent); }
 .fiche-std { padding-bottom: 9px; }
-:is(.qui-std, .fiche-std, .rangee-r) + .ligne-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
-.std-r .cadre-r > .case-file:last-child { border-bottom: 0; }
+:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) :is(.qui-std, .fiche-std, .rangee-r) + .ligne-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .cadre-r > .case-file:last-child { border-bottom: 0; }
 .fiche-std > .doux { margin: 0 0 4px; font-size: 13px; }
-.std-r .fiche-std .jauges-r { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 12px; padding: 0; }
-.std-r .fiche-std .mesure-r { grid-template-columns: 15px 1fr; gap: 1px 4px; font-size: 12px; }
-.std-r .fiche-std .mesure-r .icone { width: 15px; height: 15px; }
-.std-r .fiche-std .mesure-r .jauge-r { margin: 0; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .fiche-std .jauges-r { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 12px; padding: 0; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .fiche-std .mesure-r { grid-template-columns: 15px 1fr; gap: 1px 4px; font-size: 12px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .fiche-std .mesure-r .icone { width: 15px; height: 15px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .fiche-std .mesure-r .jauge-r { margin: 0; }
 .faits-std { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 8px 0 0; font-size: 13px; line-height: 1.3; }
 .faits-std dt { color: var(--encre-douce); }
 .faits-std dd { margin: 0; font-weight: 600; }
@@ -29,12 +29,12 @@
 
 /* ── Un salaire, un nombre ─────────────────────────────── */
 /* 34 sur 32 à l'œil ; chaque bouton fait 44 pour le doigt et déborde dans les marges. */
-.std-r:where(:not(.argent-r)) .compteur-r { position: relative; z-index: 0; margin-block: -6px; border: 0; background: none; overflow: visible; }
-.std-r:where(:not(.argent-r)) .compteur-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
-.std-r:where(:not(.argent-r)) .compteur-r button { font-size: 16px; }
-.std-r:where(:not(.argent-r)) .compteur-r button:first-child { margin-left: -10px; padding-left: 10px; }
-.std-r:where(:not(.argent-r)) .compteur-r button:last-child { margin-right: -10px; padding-right: 10px; }
-.std-r:where(:not(.argent-r)) .compteur-r input { width: 34px; border: 0; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px calc(100% - 1px), var(--trait) calc(100% - 1px)) center / 100% 30px no-repeat; font-size: 15px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r { position: relative; z-index: 0; margin-block: -6px; border: 0; background: none; overflow: visible; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r button { font-size: 16px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r button:first-child { margin-left: -10px; padding-left: 10px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r button:last-child { margin-right: -10px; padding-right: 10px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r input { width: 34px; border: 0; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px calc(100% - 1px), var(--trait) calc(100% - 1px)) center / 100% 30px no-repeat; font-size: 15px; }
 .offre-std { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
 .candidat-std + .candidat-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .candidat-std > .doux { padding-bottom: 7px; font-size: 12.5px; }
@@ -45,43 +45,43 @@
 .paie-std .doux { font-size: 12.5px; }
 
 /* ── Des choix ─────────────────────────────────────────── */
-.std-r:where(:not(.argent-r)) .choix-r { position: relative; z-index: 0; margin-block: -1px; border: 0; overflow: visible; }
-.std-r:where(:not(.argent-r)) .choix-r::before { content: ''; position: absolute; z-index: 1; inset: 5px 0; border: 1px solid var(--trait); border-radius: 9px; pointer-events: none; }
-.std-r:where(:not(.argent-r)) .choix-r button { position: relative; z-index: 0; border: 0; background: none; font-size: 13px; }
-.std-r:where(:not(.argent-r)) .choix-r button::before { content: ''; position: absolute; z-index: -1; inset: 5px 0; border-left: 1px solid var(--trait); background: var(--carte); }
-.std-r:where(:not(.argent-r)) .choix-r button:first-child::before { border-left: 0; border-radius: 9px 0 0 9px; }
-.std-r:where(:not(.argent-r)) .choix-r button:last-child::before { border-radius: 0 9px 9px 0; }
-.std-r:where(:not(.argent-r)) .choix-r button[aria-pressed='true']::before { background: var(--actif); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r { position: relative; z-index: 0; margin-block: -1px; border: 0; overflow: visible; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r::before { content: ''; position: absolute; z-index: 1; inset: 5px 0; border: 1px solid var(--trait); border-radius: 9px; pointer-events: none; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r button { position: relative; z-index: 0; border: 0; background: none; font-size: 13px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r button::before { content: ''; position: absolute; z-index: -1; inset: 5px 0; border-left: 1px solid var(--trait); background: var(--carte); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r button:first-child::before { border-left: 0; border-radius: 9px 0 0 9px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r button:last-child::before { border-radius: 0 9px 9px 0; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choix-r button[aria-pressed='true']::before { background: var(--actif); }
 .tient-std { padding: 6px 0; font-size: 13px; }
 .reglage-std { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; font-size: 14px; }
 .reglage-std + * { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
-.std-r .reglage-std .choix-r button { flex: 1 0 auto; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
-.std-r .puces-r { gap: 0 6px; padding: 4px 0; }
-.std-r .puce-r { position: relative; z-index: 0; padding: 0 10px; border: 0; background: none; font-size: 13px; }
-.std-r .puce-r::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--trait); border-radius: 18px; background: var(--carte); }
-.std-r .puce-r[aria-pressed='true']::before { border-color: var(--actif-bord); background: var(--actif); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .reglage-std .choix-r button { flex: 1 0 auto; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .puces-r { gap: 0 6px; padding: 4px 0; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .puce-r { position: relative; z-index: 0; padding: 0 10px; border: 0; background: none; font-size: 13px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .puce-r::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--trait); border-radius: 18px; background: var(--carte); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .puce-r[aria-pressed='true']::before { border-color: var(--actif-bord); background: var(--actif); }
 
 /* ── Une page intérieure ───────────────────────────────── */
-.std-r > .retour-r { margin-top: -4px; }
-.std-r > .retour-r > .icone { width: 18px; height: 18px; }
-.std-r > .retour-r > span { font: 700 17px var(--serif); color: var(--titre); }
-.ecran-r.std-r .note-r { font-size: 12.5px; }
-.std-r .grand-r { width: 100%; min-height: 44px; margin-top: 8px; font-size: 14.5px; }
-.std-r .liste-r { margin: 0; }
-.std-r .liste-r .ligne-r { flex-wrap: wrap; gap: 0 4px; }
-.std-r .liste-r .rang-r { width: 14px; font-size: 14px; }
-.std-r .liste-r .petit-r { width: 44px; margin-inline: -4px; }
-.std-r .liste-r .petit-r .icone { width: 18px; height: 18px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) > .retour-r { margin-top: -4px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) > .retour-r > .icone { width: 18px; height: 18px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) > .retour-r > span { font: 700 17px var(--serif); color: var(--titre); }
+.ecran-r.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .note-r { font-size: 12.5px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .grand-r { width: 100%; min-height: 44px; margin-top: 8px; font-size: 14.5px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r { margin: 0; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .ligne-r { flex-wrap: wrap; gap: 0 4px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .rang-r { width: 14px; font-size: 14px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r { width: 44px; margin-inline: -4px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r .icone { width: 18px; height: 18px; }
 .partout-std { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; padding-left: 18px; }
 
 /* ── Métiers ───────────────────────────────────────────── */
 .metier-std { min-height: 44px; padding: 3px 5px; }
 .metier-std b { font-size: 12.5px; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: break-word; }
 .metier-std.ici-std { border-color: #6d8f3c; }
-.dedans-std .detail-std { padding: 2px 10px; border: 1px solid var(--trait); background: var(--fond); }
-.detail-std > p { font-size: 13.5px; line-height: 1.35; }
-.detail-std > p:first-child { padding-top: 6px; }
-.detail-std > p:last-child { padding-bottom: 6px; }
+:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .dedans-std .detail-std { padding: 2px 10px; border: 1px solid var(--trait); background: var(--fond); }
+:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .detail-std > p { font-size: 13.5px; line-height: 1.35; }
+:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .detail-std > p:first-child { padding-top: 6px; }
+:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .detail-std > p:last-child { padding-bottom: 6px; }
 .plus-tard-std { opacity: 0.6; }
 
 /* ── Voisins ───────────────────────────────────────────── */
@@ -90,20 +90,20 @@
 .bonheur-std .doux { text-align: right; font-size: 12.5px; }
 .bonheur-std .jauge-r { margin: 3px 0 0; }
 .fiche-std > .manque-r { margin: 0 0 4px; font-size: 13px; }
-.std-r .mot-std { margin: 6px 0 4px; font-size: 12.5px; line-height: 1.3; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .mot-std { margin: 6px 0 4px; font-size: 12.5px; line-height: 1.3; }
 
 /* ── Un nom à écrire ───────────────────────────────────── */
 .nommer-std { display: flex; align-items: center; gap: 5px; padding: 4px 0 7px; }
 .saisie-std { position: relative; z-index: 0; flex: 1; min-width: 0; }
 .saisie-std::before { content: ''; position: absolute; z-index: -1; inset: 5px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
-.std-r .nom-r { width: 100%; height: 44px; margin-block: -1px; padding: 0 9px; border: 0; background: none; font-size: 16px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .nom-r { width: 100%; height: 44px; margin-block: -1px; padding: 0 9px; border: 0; background: none; font-size: 16px; }
 .nommer-std > .geste-r { width: auto; margin-block: 0; padding: 0 9px; }
 
 /* ── Ma famille ────────────────────────────────────────── */
-.std-r .arbre-std { padding: 6px 5px; }
-.rang-std { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; }
-.rang-std + .rang-std { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--trait); }
-.rang-std > p { flex: 1 0 100%; text-align: center; font-size: 12.5px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .arbre-std { padding: 6px 5px; }
+.fratrie-std { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; }
+.fratrie-std + .fratrie-std { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--trait); }
+.fratrie-std > p { flex: 1 0 100%; text-align: center; font-size: 12.5px; }
 .tete-std { position: relative; display: grid; justify-items: center; align-content: start; width: 62px; min-height: 44px; padding: 5px 2px 4px; border-radius: 9px; line-height: 1.2; }
 .image-std { display: block; width: 44px; height: 44px; }
 .image-std > canvas { width: 44px; height: 44px; border-radius: 8px; }
@@ -113,24 +113,24 @@
 .tete-std.attend::after { content: ''; position: absolute; top: 4px; left: calc(50% + 12px); box-sizing: content-box; width: 8px; height: 8px; border: 2px solid var(--carte); border-radius: 50%; background: var(--accent); }
 .tete-std.parti { opacity: 0.72; }
 .tete-std[aria-expanded='true'] { background: color-mix(in srgb, var(--accent) 18%, var(--carte)); opacity: 1; }
-.std-r .seule-std { margin-top: 6px; padding: 7px 10px 10px; }
-.std-r .seule-std > h3 { padding: 0; margin: 0 0 2px; font: 700 14.5px/1.3 system-ui, sans-serif; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .seule-std { margin-top: 6px; padding: 7px 10px 10px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .seule-std > h3 { padding: 0; margin: 0 0 2px; font: 700 14.5px/1.3 system-ui, sans-serif; }
 .seule-std > p { margin: 0 0 3px; font-size: 13.5px; line-height: 1.3; }
 .seule-std > .choix-r { margin-top: 8px; }
 .an-std { display: flex; gap: 12px; padding: 4px 0; font-size: 13px; line-height: 1.3; }
 .an-std > b { flex: none; min-width: 34px; }
-.std-r .petit-fanion { flex: none; display: grid; place-items: center; width: 28px; height: 32px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .petit-fanion { flex: none; display: grid; place-items: center; width: 28px; height: 32px; }
 .petit-fanion svg { display: block; width: 25px; height: 31px; }
-.std-r .choisi-std:not(button) { flex: none; min-width: 60px; text-align: right; font-size: 13px; font-weight: 700; color: #4d7424; }
-:root[data-moment='nuit'] .std-r .choisi-std:not(button) { color: #a5c56f; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choisi-std:not(button) { flex: none; min-width: 60px; text-align: right; font-size: 13px; font-weight: 700; color: #4d7424; }
+:root[data-moment='nuit'] .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .choisi-std:not(button) { color: #a5c56f; }
 button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 .deux-boutons-std { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .deux-boutons-std > .geste-r { width: 96px; margin-block: 0; }
 .deux-boutons-std > .grand-r { flex: 1; margin-top: 0; }
-.std-r .essai-std { padding-block: 8px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .essai-std { padding-block: 8px; }
 .essai-std > div:first-child { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 13.5px; }
 .essai-std svg { display: block; width: 46px; height: 57px; }
-.std-r .pots-r { padding: 3px 4px; }
-.std-r .pot-r { height: 44px; }
-.std-r .pot-r i { width: 28px; height: 28px; }
-.std-r .lettre-famille { padding: 11px 13px; font-size: 14.5px; line-height: 1.4; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .pots-r { padding: 3px 4px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .pot-r { height: 44px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .pot-r i { width: 28px; height: 28px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .lettre-famille { padding: 11px 13px; font-size: 14.5px; line-height: 1.4; }
