@@ -88,7 +88,7 @@ Versions : v4.043 à v4.051.
 
 Versions : à partir de v5.052.
 
-**État : en cours, en ligne, pas encore validé par le créateur.**
+**État : terminé et validé (30 décembre).**
 
 *(Décision du créateur, 28 décembre : la dernière partie de l'ancien chapitre 4 devient le chapitre 5, et tous les chapitres suivants sont décalés d'un.)*
 
@@ -181,7 +181,7 @@ Versions : aucune pour l’instant.
 | 2 | La carte | Terminé et validé |
 | 3 | L'économie de base | Terminé et validé |
 | 4 | La richesse, les rangs et la montagne | Terminé et validé |
-| 5 | Les familles | En cours, à valider |
+| 5 | Les familles | Terminé et validé |
 | 6 | La vie du village | À venir |
 | 7 | Vers le trône | À venir |
 | 8 | Plus tard | À venir |
