@@ -438,7 +438,7 @@ export const lireImpots = parEtat((recu: EtatJeu): VueImpots | null => {
   };
 });
 
-export interface LigneEstime { quoi: string; points: number; parSaison?: true; jours?: number }
+export interface LigneEstime { quoi: string; points: number; parSaison?: true; jours?: number; /** On peut y faire quelque chose : les lieux communs, les impôts. */ sur?: 'communs' | 'impots' }
 export interface VueEstime {
   estime: number;
   reputation: number;
@@ -468,9 +468,9 @@ export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
   const [e, r]: [LigneEstime[], LigneEstime[]] = [[], []];
   if (siens.length) {
     const i = lireTable(ESTIME_IMPOTS, poids) * SAISON;
-    if (Math.abs(i) >= 0.5) e.push({ quoi: poids === 0 ? 'Aucun impôt' : i > 0 ? 'Impôts légers' : 'Impôts lourds', points: i, parSaison: true });
+    if (Math.abs(i) >= 0.5) e.push({ quoi: poids === 0 ? 'Aucun impôt' : i > 0 ? 'Impôts légers' : 'Impôts lourds', points: i, parSaison: true, ...(i < 0 && { sur: 'impots' as const }) });
     if (gratuits) e.push({ quoi: gratuits > 1 ? `${gratuits} lieux communs gratuits` : 'Un lieu commun gratuit', points: gratuits * ESTIME_COMMUNS.gratuit * SAISON, parSaison: true });
-    if (pannes) e.push({ quoi: pannes > 1 ? `${pannes} lieux communs en panne` : 'Un lieu commun en panne', points: pannes * ESTIME_COMMUNS.panne * SAISON, parSaison: true });
+    if (pannes) e.push({ quoi: pannes > 1 ? `${pannes} lieux communs en panne` : 'Un lieu commun en panne', points: pannes * ESTIME_COMMUNS.panne * SAISON, parSaison: true, sur: 'communs' });
     const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
     const va = (avancerReputation(v.reputation, bonsTraitements({ estime: v.estime, poids, dons }), 1) - v.reputation) * SAISON;
     if (Math.abs(va) >= 0.05) r.push({ quoi: va > 0 ? (v.reputation < 50 ? 'Le temps fait oublier' : 'Tes gens sont bien traités') : 'On parle moins de toi', points: va, parSaison: true });
