@@ -38,6 +38,25 @@ kbd {
   .mode-clavier .outils { width: calc(108px + env(safe-area-inset-right)); }
   .mode-clavier .rangee .bi, .mode-clavier .rangee .bi.longue { flex: 0 1 62px; min-height: auto; }
 }
+/* Fenêtre trop basse pour tant de boutons : deux colonnes, Retour au-dessus. Au-delà, la barre défile. */
+@media (orientation: landscape) and (max-height: 760px) {
+  .mode-clavier .outils:has(.rangee > :nth-child(11)) { width: calc(210px + env(safe-area-inset-right)); }
+  .mode-clavier .outils:has(.rangee > :nth-child(11)) .rangee { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 4px 2px; }
+  .mode-clavier .outils:has(.rangee > :nth-child(11)) .rangee .bi { margin-block: 0; min-height: 50px; }
+  .mode-clavier .outils:has(.rangee > :nth-child(11)) .rangee .bi.revenir { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .mode-clavier .outils:has(.rangee > :nth-child(9)) { width: calc(210px + env(safe-area-inset-right)); }
+  .mode-clavier .outils:has(.rangee > :nth-child(9)) .rangee { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 4px 2px; }
+  .mode-clavier .outils:has(.rangee > :nth-child(9)) .rangee .bi { margin-block: 0; min-height: 50px; }
+  .mode-clavier .outils:has(.rangee > :nth-child(9)) .rangee .bi.revenir { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .mode-clavier .outils:has(.rangee > :nth-child(7)) { width: calc(210px + env(safe-area-inset-right)); }
+  .mode-clavier .outils:has(.rangee > :nth-child(7)) .rangee { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 4px 2px; }
+  .mode-clavier .outils:has(.rangee > :nth-child(7)) .rangee .bi { margin-block: 0; min-height: 50px; }
+  .mode-clavier .outils:has(.rangee > :nth-child(7)) .rangee .bi.revenir { grid-column: 1 / -1; }
+}
 
 .groupes { columns: 340px; column-gap: 24px; }
 .groupes section { break-inside: avoid; padding-bottom: 14px; }

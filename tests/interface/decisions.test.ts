@@ -248,6 +248,18 @@ it('la barre d’une pièce montre au plus cinq actions, le reste derrière « P
   }
 });
 
+it('à la souris, toutes les actions sont dans la barre, sans « Plus », et ce qui efface vient en dernier', () => {
+  const t = avecPiece();
+  t.toucher(8.5, 9);
+  const auDoigt = contexte(t.s).actions;
+  expect(auDoigt.some((a) => a.second)).toBe(true);
+  t.s.souris = true;
+  const { actions } = contexte(t.s);
+  expect(actions.some((a) => a.second)).toBe(false);
+  expect(actions.map((a) => a.id).sort()).toEqual(auDoigt.map((a) => a.id).sort());
+  expect(actions.at(-1)!.danger).toBe(true);
+});
+
 it('un prix manquant ne casse rien : la fiche se montre sans encadré', () => {
   const fiches = listerCatalogue().sections.flatMap(entreesDe);
   for (const e of fiches) expect(() => prixDe(e)).not.toThrow();
