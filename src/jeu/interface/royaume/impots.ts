@@ -78,6 +78,8 @@ export function creerImpots(o: Outils): Rubrique {
     grace.dataset.cle = 'impots/grace';
     grace.disabled = v.grace > 0;
     refaire();
+    // Personne encore : rien à prévoir, mais le taux se règle avant la première famille.
+    if (!v.familles) return std.page('argent-r', o.vide('Aucune famille ne vit encore chez toi : personne ne te doit rien.'), std.colonnes(impots, [o.peutAgir ? h('div', 'actions-r', appliquer) : null]));
     return std.page('argent-r', std.colonnes(impots, [
       h('section', '', h('h2', '', 'Ce que cela fait'), cela),
       o.peutAgir ? h('div', 'actions-r', grace, appliquer) : null,
@@ -89,7 +91,7 @@ export function creerImpots(o: Outils): Rubrique {
     corps() {
       if (!vue) return o.vide('Les familles ne viennent pas encore ici.');
       if (!vue.impots.length) return o.vide(insecables(vue.phrase ?? ''));
-      return vue.familles ? reglage(vue) : o.vide('Aucune famille ne vit encore chez toi : personne ne te doit rien.');
+      return reglage(vue);
     },
     reculer: () => false,
     ouvrir() { voulu = {}; },
