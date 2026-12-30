@@ -39,6 +39,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { gensDesFamilles } from './familles-vie';
 import { TEINTES } from './donnees/lignee';
 import { enNoces, enPromenade, gensDeLaMaisonnee } from './maisonnee-vie';
+import { aCeLieu, cleMaison, lieuDe as lieuNomme, nomDonne } from './noms-lieux';
 import { bouchesDesPetits, petitAide } from './ages';
 import { remiseEnCours } from './visites';
 import { ROLES_CHANTIER, type Geste } from './donnees/postes';
@@ -171,7 +172,12 @@ function phraseRangement(m: Pick<Monde, 'etat' | 'sim'>, p: Personne): string | 
   if (p.statut !== 'joueur' || ordre !== undefined || !ressource || (cle !== undefined && !cle.startsWith('g:'))) return null;
   const quoi = AVEC_ARTICLE[ressource];
   if (etape === 'aller') return `Va ranger ${quoi}`;
-  const type = vers === undefined ? undefined : conteneursDe(m.etat).get(vers)?.type;
+  const la = vers === undefined ? undefined : conteneursDe(m.etat).get(vers);
+  const type = la?.type;
+  // Sous une halle, ou dans une maison qui a un nom, c'est le lieu qui se dit : « Range la pierre à la Grande Halle ».
+  const maison = la && pieceSous(m.etat, la)?.maison.id;
+  const chez = maison === undefined ? undefined : lieuNomme(m.etat, cleMaison(maison));
+  if (chez && (chez.genre === 'halle' || nomDonne(m.etat, chez.cle) !== undefined)) return `Range ${quoi}${aCeLieu(m.etat, chez.cle)}`;
   const [, article, nom] = /^(un|une|des) (.+)$/.exec(RESERVES_ARTICLE[type ?? ''] ?? '') ?? [];
   if (!nom) return cle === undefined ? null : `Range ${quoi}`;
   const elide = article !== 'des' && /^[aeiouyéèêâîôû]/.test(nom);

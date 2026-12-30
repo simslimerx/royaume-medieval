@@ -18,7 +18,7 @@ import { FOURNEES } from './donnees/rangement';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import type { Entrepot, LieuEntrepot, RegleEntrepot } from './entrepots-etat';
 import { ouTrouver } from './fours';
-import { nomDuBatiment } from './noms-lieux';
+import { leBatiment, nomDuBatiment } from './noms-lieux';
 import { MINUTES_JOUR, type Monde, RIEN, entrees, memoire, nouvelId, quantite, total, version } from './monde';
 import { commentSeFabrique, fabricationDe } from './production';
 import { partLibre, partitif, promesses } from './ramassage';
@@ -661,7 +661,7 @@ function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): 
   if (!libres.length) {
     for (const { s } of vus) {
       const la = lieuDuStockId(m.etat, s.id);
-      if (la && entrepotDe(m, la)?.regles[r]?.garder) return dire('promis', `Le reste est gardé ailleurs : ${nomDeLEntrepot(m.etat, la).toLowerCase()}.`);
+      if (la && entrepotDe(m, la)?.regles[r]?.garder) return dire('promis', `Le reste est gardé ailleurs : ${leLieuDeLEntrepot(m.etat, la)}.`);
       if (la?.maisonId !== undefined && estNourriture(r) && habitee(m, la.maisonId)) return dire('promis', 'Le reste est le manger d’une maison habitée : on n’y touche pas.');
       const promis = s.genre === 'sol' ? promesses(m).get(s.id) : undefined;
       if (promis?.phrase) return dire('promis', `Le reste est déjà promis. ${promis.phrase}`);
@@ -702,7 +702,7 @@ export function alerteEntrepots(m: Monde): { cause: string; phrase: string; lieu
   // « Il manque », « il y a en trop », ou les deux à la fois.
   const quoi = trop === vus.length ? `il y a ${vus.length} choses en trop` : trop ? `${vus.length} quantités ne vont pas` : `il manque ${vus.length} choses à garder`;
   const debut = vus.length === 1 ? `${nom} : ${trop ? `il y a trop ${deNu(pire.r)}` : `il manque ${partitif(pire.r)}`}` : lieux.length === 1 ? `${nom} : ${quoi}` : `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} dans ${lieux.length} lieux`;
-  return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${nom.toLowerCase()})` : ''} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}`}` };
+  return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${leLieuDeLEntrepot(m.etat, pire.l)})` : ''} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}`}` };
 }
 /** « Halle », « Maison 2 », « Bûcher »… Un bâtiment dit son nom (`noms-lieux.ts`) ; un rangement seul dehors ne se nomme pas. */
 export function nomDeLEntrepot(etat: EtatJeu, l: LieuDeRangement): string {
@@ -712,6 +712,8 @@ export function nomDeLEntrepot(etat: EtatJeu, l: LieuDeRangement): string {
   const pareils = [...lieuxDeRangement(etat).values()].filter((x) => x.maisonId === undefined && x.meubles[0]!.type === type);
   return `${nomDuRangement(type)}${pareils.length > 1 ? ` ${pareils.indexOf(l) + 1}` : ''}`;
 }
+/** Au milieu d'une phrase : « la Grande Halle », « la halle 2 », « bûcher 2 ». */
+const leLieuDeLEntrepot = (etat: EtatJeu, l: LieuDeRangement): string => (l.maisonId !== undefined ? leBatiment(etat, l.maisonId) : nomDeLEntrepot(etat, l).toLowerCase());
 const tenue = (la: number, garder: number): boolean => garder - la < Math.min(ENTREPOTS.miettes, garder) - 1e-6;
 /** Ce qui passe le « au plus » ; 0 : rien, ou des miettes. */
 const deTrop = (la: number, { max }: RegleEntrepot): number => (max !== undefined && la - max >= ENTREPOTS.miettes - 1e-6 ? la - max : 0);
