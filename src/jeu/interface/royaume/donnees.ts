@@ -13,7 +13,7 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
@@ -88,6 +88,8 @@ export interface Manque {
   entrepots?: readonly string[];
   /** Elle mène à Ma famille. */
   maFamille?: true;
+  /** La famille dont elle parle : sa petite carte s'ouvre. */
+  familleId?: string;
   /** À montrer à côté de la phrase. */
   ressource?: IdRessource;
 }
@@ -98,7 +100,9 @@ export interface LigneStock {
   quantite: number;
   /** Ce qu'un chantier en réclame encore. */
   manque?: number;
-  /** « Caravane, tas à terre ». */
+  /** Le premier chantier qui l'attend. */
+  pour?: Vec;
+  /** « Caravane, tas à terre » ; à zéro, d'où elle vient. */
   ou?: string;
 }
 export interface Rangement {
@@ -147,7 +151,16 @@ export interface Logement {
   id: string;
   nom: string;
   detail: string;
+  /** Une maison, ou un abri de fortune où l'on dort mal. */
+  genre: 'maison' | 'abri';
+  /** Prêtée ou vendue à cette famille : ses lits ne sont plus pour les gens du joueur. */
+  famille?: string;
+  /** Places prêtes, pour ceux que l'on loge. */
   couchages: number;
+  /** Lits posés, prêts ou non ; dans un abri, ses places. */
+  poses: number;
+  /** « Murs à mi-hauteur », pendant les travaux. */
+  etape?: string;
   /** 0..1 pendant les travaux. */
   avancement?: number;
   /** L'état de son toit, et de quoi le réparer. */
@@ -201,6 +214,10 @@ export interface VueRoyaume {
   arrivee: boolean;
   ouvrages: Ouvrage[];
   logements: Logement[];
+  /** Les lits qu'il faut à ceux que l'on loge : un couple partage un grand lit. */
+  litsVoulus: number;
+  /** Les halles dont le toit presse : seul « À faire » de Maisons en parle. */
+  halles: Pick<Logement, 'id' | 'nom' | 'toit' | 'reparer'>[];
 }
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -328,19 +345,27 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
     const lits = meublesDeMaison(etat, h.id).filter((m) => estLit(m.type));
     const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
     const c = enCours.get(h.id);
+    const famille = familleDansMaison(etat, h.id)?.nom;
     const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
     const toit = c ? null : etatToit(etat, h.id);
     const reparer = toit && aReparer(etat).find((r) => r.maisonId === h.id);
-    return [{ id: h.id, nom: nomMaison(etat, i), ...(toit && { toit }), ...(reparer && { reparer }), detail, couchages: prets, ou: { x: h.x, y: h.y }, ...(c && { avancement: cran(c.avancement) }) }];
+    return [{ id: h.id, nom: nomMaison(etat, i), ...(toit && { toit }), ...(reparer && { reparer }), detail, genre: 'maison', ...(famille && { famille }), couchages: famille ? 0 : prets, poses: famille ? 0 : lits.length, ou: { x: h.x, y: h.y }, ...(c && { etape: c.nom, avancement: cran(c.avancement) }) }];
   });
   const abris = etat.exterieurs.filter((x) => Object.hasOwn(ABRIS, x.type)).map((x): Logement => {
     const c = enCours.get(x.id);
     const couchages = estFait(etat, x.id) ? ABRIS[x.type]!.dormeurs : 0;
-    return { id: x.id, nom: nomDe(etat, x.id), detail: c ? 'En chantier' : `${pluriel(couchages, 'place')}, on y dort mal`, couchages, ou: { x: x.x, y: x.y }, ...(c && { avancement: cran(c.avancement) }) };
+    return { id: x.id, nom: nomDe(etat, x.id), detail: c ? 'En chantier' : `${pluriel(couchages, 'place')}, on y dort mal`, genre: 'abri', couchages, poses: couchages, ou: { x: x.x, y: x.y }, ...(c && { etape: 'En chantier', avancement: cran(c.avancement) }) };
   });
   return [...maisons, ...abris];
 }
 
+/** Un toit au-dessus de rien où dormir. */
+const hallesDe = (etat: EtatJeu): VueRoyaume['halles'] => etat.maisons.flatMap((h, i) => {
+  if (!h.pieces.length || h.pieces.some((p) => !estHalle(h, p.id))) return [];
+  const reparer = aReparer(etat).find((r) => r.maisonId === h.id && r.presse);
+  const toit = reparer && etatToit(etat, h.id);
+  return toit ? [{ id: h.id, nom: nomMaison(etat, i), toit, reparer }] : [];
+});
 const betesDe = (etat: EtatJeu): VueRoyaume['betes'] => [...basseCour(etat), ...attelees(etat)];
 function attelees(etat: EtatJeu): VueRoyaume['betes'] {
   const a = attelage(etat);
@@ -428,9 +453,10 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     };
   });
   const logements = logementsDe(etat, new Map(cs.map((c) => [c.id, c])));
-  const couchages = logements.reduce((n, l) => n + l.couchages, 0);
+  const lits = comptesDeLits(etat);
+  const couchages = logements.reduce((n, l) => n + l.couchages, lits.roche);
 
-  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }), ...(a.maFamille && { maFamille: true as const }) }));
+  const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }), ...(a.maFamille && { maFamille: true as const }), ...(a.familleId !== undefined && { familleId: a.familleId }) }));
   const manques = dites.filter((a) => a.niveau !== 'info');
   const materiaux = aTrouver(etat);
   if (materiaux.length) {
@@ -438,11 +464,12 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     const apres = manques.reduce((n, a, i) => (/^travail:[ca]:/.test(a.id) ? i + 1 : n), manques.length);
     manques.splice(apres, 0, { id: 'materiaux', niveau: 'attention', phrase: `Pour tes chantiers, il manque en tout ${enumerer(materiaux.map((m) => m.texte))}.`, ressource: materiaux[0]!.id });
   }
-  const sansLit = habitants.length - couchages;
+  const sansLit = lits.voulus - couchages;
+  const prises = new Set(logements.filter((l) => l.famille).map((l) => l.id));
   // Quand quelqu'un dort mal, la simulation le dit déjà.
   if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) {
     // Un lit posé, que ton personnage n'a pas encore installé, ne manque plus : il attend son tour.
-    const poses = etat.meubles.filter((m) => m.maisonId !== undefined && estLit(m.type) && !estFait(etat, m.id)).length;
+    const poses = etat.meubles.filter((m) => m.maisonId && !prises.has(m.maisonId) && estLit(m.type) && !estFait(etat, m.id)).length;
     manques.push({ id: 'lits', niveau: 'attention', phrase: poses < sansLit ? `Il manque ${pluriel(sansLit - poses, 'lit')} : bâtis une maison et pose un lit dedans.` : poses > 1 ? 'Tes lits sont posés : ils seront installés bientôt.' : 'Ton lit est posé : il sera installé bientôt.' });
   }
 
@@ -450,9 +477,11 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   const la = lignes(inventaire(etat));
   const rangees = stocks(etat).map((s): Rangement => ({ id: s.id, nom: nomRangement(etat, s), ou: { x: s.x, y: s.y }, occupe: entier(s.occupe), contenu: lignes(s.contenu), ...(s.capacite !== undefined && !s.baluchon && { capacite: s.capacite }) }));
   const voulues = new Map(manqueEnTout(etat).filter((l) => l.manque > MINI).map((l) => [l.ressource, plafond(l.manque)]));
+  /** Le premier chantier à qui elle manque, à montrer. */
+  const attendue = (id: IdRessource): Vec | undefined => { const c = cs.find((x) => aTrouver(etat, x).some((q) => q.id === id)); return c && { x: c.x, y: c.y }; };
   const lieux = (id: IdRessource): string => [...new Set(rangees.filter((r) => r.contenu.some((l) => l.id === id)).map((r) => r.nom))].slice(0, 2).join(', ');
   const reserves = [...la, ...[...voulues.keys()].filter((id) => !la.some((l) => l.id === id)).map((id): LigneStock => ({ id, nom: RESSOURCES[id].nom, quantite: 0 }))]
-    .map((l): LigneStock => ({ ...l, ...(voulues.has(l.id) && { manque: voulues.get(l.id)! }), ...(lieux(l.id) && { ou: lieux(l.id) }) }));
+    .map((l): LigneStock => ({ ...l, ...(voulues.has(l.id) && { manque: voulues.get(l.id)!, ...((ou) => ou && { pour: ou })(attendue(l.id)) }), ...(lieux(l.id) && { ou: lieux(l.id) }) }));
 
   return {
     vit, habitants, file: lireFile(etat), passants: tous.filter((g) => g.statut === 'libre').map((g) => ({ id: g.id, nom: g.nom, phrase: g.phrase, ...((g.venue === 'aller' || g.venue === 'attendre') && { candidat: true as const }) })), couchages,
@@ -461,6 +490,6 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     garde: culturesActives(etat) ? { lieux: lieuxDeReserve(etat), perd: seGate(etat), ranger: ordonner(etat, ID_JOUEUR, { genre: 'ranger' }).ok } : null,
     manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves,
     rangements: rangees,
-    courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements,
+    courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements, litsVoulus: lits.voulus, halles: hallesDe(etat),
   };
 }

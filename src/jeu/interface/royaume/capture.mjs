@@ -95,21 +95,22 @@ try {
     haut[1] = Math.min(haut[1], pose);
     // Sur un grand écran, la page défile à peine : une ligne de moins la ramène en haut.
     if (pose === 150) verifier(Math.abs(haut[0] - haut[1]) <= 1, `la page a sauté : ${haut}`);
-    const voir = page.locator('.royaume .voir[data-cle^="ouvrage/"]').first();
+    const voir = page.locator('.royaume .geste-r[data-cle^="ouvrage/"]').first();
     await voir.focus();
     await page.waitForTimeout(2200);
-    verifier(await page.evaluate(() => document.activeElement?.className === 'voir'), 'le bouton perd le clavier quand la page se met à jour');
+    verifier(await page.evaluate(() => document.activeElement?.className.startsWith('geste-r')), 'le bouton perd le clavier quand la page se met à jour');
     await voir.click();
     verifier(await page.evaluate(() => !!window.essai.montre && document.querySelector('.royaume').hidden), '« Voir » ne ferme pas la page ou ne donne pas d’endroit');
     // La lettre : l'annonce y mène, l'ouvrir la marque lue, le bouton mène au terrain, et on peut la relire.
     await page.goto(`${base}?exemple=campement&page=`);
     await page.waitForSelector('body[data-pret]', { timeout: 120000 });
-    await page.click('.voir:text-is("Lire")');
+    await page.click('.royaume .geste-r:text-is("Lire")');
     verifier(await page.evaluate(() => document.activeElement?.textContent === 'Choisir ma terre' && window.essai.etat.simulation.lettres[0].lue === true), 'la lettre ne s’ouvre pas ou n’est pas marquée lue');
     await page.mouse.click(3, height - 3);
     verifier(await page.locator('.parchemin').count() === 0, 'toucher à côté ne referme pas la lettre');
-    await page.waitForSelector('.voir:text-is("Relire")', { timeout: 5000 }).catch(() => verifier(false, 'on ne peut pas relire la lettre'));
-    await page.click('.voir:text-is("Relire")');
+    await page.click('[data-cle="rangee/lettres"]');
+    await page.waitForSelector('.royaume .geste-r:text-is("Relire")', { timeout: 5000 }).catch(() => verifier(false, 'on ne peut pas relire la lettre'));
+    await page.click('.royaume .geste-r:text-is("Relire")');
     await page.click('.parchemin .principal');
     verifier(await page.evaluate(() => window.essai.terrain && document.querySelector('.voile-lettre').hidden), '« Choisir ma terre » ne mène pas au terrain');
     // Gens : engager, donner des travaux, afficher un avis. Commerce : vendre.

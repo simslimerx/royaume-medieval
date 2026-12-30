@@ -7,6 +7,7 @@ import { type VueVillageMarche, acheterAuVillage, commanderMeuble, lireAuVillage
 import { insecables } from '../mode';
 import { iconeRoyaume } from './icones';
 import type { Outils } from './outils';
+import { cheminDe } from './rubriques';
 
 /** « Au village », dans Commerce : qui vend quoi et à quel prix, ce que tu vends aux familles, et les meubles que l'on commande. Rien ne change avant de toucher un bouton. */
 type Volet = 'acheter' | 'vendre' | 'commander';
@@ -67,7 +68,7 @@ export function creerAuVillage(o: Outils): { lire(e: EtatJeu): unknown; corps():
       b.dataset.cle = `commander/${x.type}`;
       b.disabled = !!x.raison || !o.peutAgir;
       return h('div', 'ligne-r offre-r village-r', icone('meubler'), h('p', '', h('b', '', x.nom), h('span', x.raison ? 'manque-r' : 'doux', x.raison ?? `Par les ${x.famille}, en ${x.jours} jour${s(x.jours)}`)), b);
-    })) : o.vide('Il faut un menuisier, un charpentier, un maçon ou un forgeron au village : fais-en venir un par une annonce, dans Gens, Familles.'),
+    })) : o.vide(`Il faut un menuisier, un charpentier, un maçon ou un forgeron au village : fais-en venir un par une annonce, dans ${cheminDe('Familles')}.`),
     v.meubles.length > combien ? h('div', 'actions-r', ((b) => { b.dataset.cle = 'commander/plus'; return b; })(bouton('plat-r', () => { combien += PAGE; o.peindre(); }, 'En voir plus'))) : null,
     v.meubles.length ? h('p', 'doux note-r', 'Payé d’avance. Plus ton rang est haut, plus vite on s’y met. Le meuble arrive rangé sous ton toit.') : null);
 

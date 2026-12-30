@@ -7,20 +7,20 @@ import { insecables } from '../mode';
 import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerCase, reglerEntrepot } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
-/** Royaume, Biens, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
+/** Royaume, Domaine, Réserves : les lieux où l'on range, une pastille chacun ; et l'écran « Quantités à garder » d'un lieu. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
 
 export interface RubriqueEntrepots extends Rubrique {
   /** Un lieu est ouvert : son écran prend la place de la page. */
   readonly ouverte: boolean;
-  /** La section de la page Réserves ; null : on n'a encore rien où ranger. */
-  section(): HTMLElement | null;
+  /** Sa rangée repliée dans la page Réserves ; null : on n'a encore rien où ranger. */
+  lieux(): { droite: string; dedans(): HTMLElement[] } | null;
 }
 export function creerEntrepots(o: Outils): RubriqueEntrepots {
   const { nombre } = o;
   let lieux: readonly VueEntrepot[] = [];
   let fiche: FicheEntrepot | null = null;
   let cle: string | null = null;
-  let [tous, ajouter] = [false, false];
+  let ajouter = false;
   /** Les « au plus » dépliés. */
   let plafonds = new Set<IdRessource>();
   const ouvrirLieu = (c: string | null): void => { [cle, ajouter, plafonds, caseVue] = [c, false, new Set(), null]; relire(); o.peindre(); };
@@ -38,19 +38,17 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   };
 
   // ── Dans la page Réserves
-  const pastille = (l: VueEntrepot): HTMLElement => {
-    const b = bouton('ligne-r lieu-r', () => ouvrirLieu(l.cle), icone(l.maisonId === undefined ? 'reserve' : 'maison'), h('span', 'texte-r', h('b', '', l.nom), h('span', 'doux', direLieu(l))), h('span', `etat-r ${!l.reglees ? '' : l.tenues === l.reglees ? 'bien' : 'gene'}`, l.reglees ? `${l.tenues}/${l.reglees}` : 'Régler'), icone('retour'));
-    b.dataset.cle = `entrepot/${l.cle}`;
-    b.setAttribute('aria-label', `${l.nom} : ${direLieu(l)}. Quantités à garder`);
-    return b;
-  };
-  function section(): HTMLElement | null {
+  /** Un lieu par ligne, ceux que l'on a réglés d'abord. */
+  function liste(): { droite: string; dedans(): HTMLElement[] } | null {
     if (!lieux.length) return null;
     const regles = lieux.filter((l) => l.reglees);
-    const autres = lieux.filter((l) => !l.reglees);
-    const plie = regles.length > 0 && autres.length > 0;
-    return o.section('Quantités à garder', o.cadre('lieux-r', [...regles, ...(plie && !tous ? [] : autres)].map(pastille)),
-      plie ? bout('tous', 'lien-r', tous ? 'Montrer seulement ce qui est réglé' : `Régler un autre lieu (${autres.length})`, () => { tous = !tous; o.peindre(); }) : null);
+    return {
+      droite: regles.length ? `${regles.length} réglée${regles.length > 1 ? 's' : ''}` : 'Rien de réglé',
+      dedans: () => [...regles, ...lieux.filter((l) => !l.reglees)].map((l) => o.std.ligne({
+        dessin: icone(l.maisonId === undefined ? 'reserve' : 'maison'), titre: l.nom, sous: direLieu(l),
+        boutons: [o.std.bouton({ texte: 'Régler', cle: `entrepot/${l.cle}`, dit: `${l.nom} : ${direLieu(l)}. Quantités à garder`, clair: true, faire: () => ouvrirLieu(l.cle) })],
+      })),
+    };
   }
 
   // ── Un lieu
@@ -187,7 +185,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   }
   return {
     get ouverte() { return cle !== null && fiche !== null; },
-    section,
+    lieux: liste,
     lire(etat) {
       dernier = etat;
       lieux = lireEntrepots(etat);
@@ -203,6 +201,6 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       ouvrirLieu(null);
       return true;
     },
-    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [tous, ajouter, plafonds, caseVue] = [false, false, new Set(), null]; },
+    ouvrir(sujet) { cle = sujet?.ecran === 'entrepot' ? sujet.id : null; [ajouter, plafonds, caseVue] = [false, new Set(), null]; },
   };
 }

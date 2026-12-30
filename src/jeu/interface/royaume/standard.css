@@ -1,0 +1,144 @@
+/* Le standard des pages de Royaume (`standard.ts`, `GUIDE.md`), et la bulle des boutons du bas (`bulle.ts`). Tout est sous `.std-r` : une page qui n'est pas encore au standard ne change pas. */
+
+/* ── Titres et cadres ──────────────────────────────────── */
+.royaume .std-r h2 { margin: 10px 0 4px; padding: 0; font-size: 16px; }
+.std-r .cadre-r { padding: 0 10px; }
+.std-r > .rangees-r:first-child, .std-r > .cases-std:first-child { margin-top: 0; }
+.std-r .suite-r { margin-top: 7px; }
+.std-r .vide-r { padding: 0 0 6px; font-size: 13.5px; }
+/* Lu, jamais vu. */
+.voix-r { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Une ligne ─────────────────────────────────────────── */
+.std-r .ligne-r { position: relative; gap: 8px; min-height: 44px; padding: 4px 0; line-height: 1.25; }
+.std-r .ligne-r p { font-size: 14px; line-height: 1.25; }
+.std-r .ligne-r :is(.doux, .manque-r) { font-size: 12.5px; line-height: 1.25; }
+.std-r .ligne-r > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
+.std-r .ligne-r > .portrait { border-radius: 7px; }
+.std-r .ligne-r .jauge-r { margin: 3px 0 2px; }
+.std-r .mal-r > .icone, .std-r .mal-r .doux { color: var(--accent); }
+.std-r .jauge-r.fait i { background: var(--encre-douce); }
+
+/* ── Le petit bouton : 76 sur 32 à l'œil, 44 de haut pour le doigt ── */
+.royaume .geste-r { position: relative; z-index: 0; flex: none; width: 76px; height: 44px; margin-block: -6px; padding: 0 2px; color: #fff6e0; font-size: 13px; font-weight: 600; line-height: 1.1; text-align: center; }
+.royaume .geste-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid transparent; border-radius: 8px; background: var(--accent); }
+:root[data-moment='nuit'] .royaume .geste-r { color: #1c1410; }
+.royaume .geste-r.clair, :root[data-moment='nuit'] .royaume .geste-r.clair { color: var(--encre); }
+.royaume .geste-r.clair::before { border-color: var(--trait); background: var(--fond); }
+.royaume .geste-r:disabled, :root[data-moment='nuit'] .royaume .geste-r:disabled { opacity: 0.7; color: var(--encre-douce); }
+.royaume .geste-r:disabled::before { border-color: var(--trait); background: none; }
+.royaume .geste-r:active:not(:disabled)::before { filter: brightness(0.9); }
+/* Ce qu'il a ouvert est dessous. */
+.royaume .geste-r[aria-expanded='true']::before { box-shadow: inset 0 0 0 2px var(--encre); }
+.std-r .ligne-r > .geste-r + .geste-r { margin-left: -3px; }
+/* Un choix de page, sous une section : plus large, de la largeur de son texte. */
+.royaume .geste-r.large { width: auto; min-width: 76px; margin-block: 0; padding: 0 14px; }
+
+/* ── Des rangées qui se replient ───────────────────────── */
+.rangee-r { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; font-size: 14px; }
+/* Jusqu'au bord du cadre : toute la largeur répond. */
+.rangees-r > .rangee-r { width: calc(100% + 20px); margin-inline: -10px; padding-inline: 10px; border-radius: 11px; }
+.rangee-r > b { flex: none; }
+.rangee-r > :is(.icone, canvas) { flex: none; width: 28px; height: 28px; color: var(--encre-douce); }
+.rangee-r > span { flex: 1; min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; text-overflow: ellipsis; color: var(--encre-douce); font-size: 13px; }
+.rangee-r::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.rangee-r[aria-expanded='true']::after { transform: translateY(2px) rotate(225deg); }
+.rangees-r > .rangee-r:not(:first-child) { border-radius: 0 0 11px 11px; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
+.dedans-std { padding-bottom: 6px; }
+.dedans-std .cadre-r { padding: 0; border: 0; }
+.a-faire-r { border-color: var(--accent); }
+.a-faire-r > .rangee-r > :is(b, span) { color: var(--accent); font-weight: 700; }
+
+/* ── De petites cases ──────────────────────────────────── */
+.cases-std { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: 6px; }
+.case-std { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 48px; padding: 3px 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); text-align: left; }
+.case-std > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
+.case-std > .icone { color: var(--encre-douce); }
+.case-std > span { flex: 1; min-width: 0; }
+.case-std b { display: block; font-size: 16px; line-height: 1.1; }
+.case-std em { display: block; font-style: normal; font-size: 11.5px; line-height: 1.1; color: var(--encre-douce); overflow-wrap: break-word; }
+.case-std.mal-r { border-color: var(--accent); }
+.case-std.mal-r em { color: var(--accent); }
+.case-std.pale-r > :is(.icone, canvas, img) { opacity: 0.5; filter: grayscale(0.8); }
+.case-std.pale-r b { color: var(--encre-douce); }
+.case-std[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre); }
+.cases-std > .detail-std { grid-column: 1 / -1; }
+/* Ce qui manque : « 9 / 21 », et une barre rouge dessous. */
+.compte-std { white-space: nowrap; }
+.compte-std small { font-size: 13px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); }
+.case-std.manque-std { padding-right: 3px; border-color: var(--accent); }
+.manque-std b { font-size: 15px; }
+.manque-std .jauge-r { margin: 3px 0 0; }
+/* À quatre chiffres, « 41 / 1 200 » : la case garde sa taille, le texte rapetisse. */
+.case-std.manque-std.serre-std { gap: 4px; padding-left: 4px; }
+.manque-std.serre-std > :is(canvas, .icone) { width: 24px; height: 24px; }
+.manque-std.serre-std b { font-size: 12.5px; letter-spacing: -0.02em; }
+.manque-std.serre-std .compte-std small { font-size: 11px; }
+.quantite-std { flex: none; min-width: 60px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.quantite-std b { display: block; }
+.quantite-std .compte-std small { font-size: 12.5px; }
+@media (max-width: 345px) {
+  .case-std.manque-std { gap: 4px; padding-left: 4px; }
+  .manque-std > :is(canvas, .icone) { width: 24px; height: 24px; }
+  .manque-std b { font-size: 13px; }
+  .manque-std .compte-std small { font-size: 11.5px; }
+  .manque-std.serre-std > :is(canvas, .icone) { width: 20px; height: 20px; }
+  .manque-std.serre-std b { font-size: 11px; }
+  .manque-std.serre-std .compte-std small { font-size: 10px; }
+}
+@media (min-width: 700px) { .cases-std { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ── Deux colonnes quand il y a la place ───────────────── */
+@media (orientation: landscape) and (min-width: 640px) {
+  .deux-std { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; align-items: start; }
+  .deux-std .cases-std { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ── Le nom de la page ─────────────────────────────────── */
+.nom-page-r { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -10px 0 2px; padding-right: 12px; color: var(--accent); }
+.nom-page-r > b { font: 700 17px var(--serif); color: var(--titre); }
+.nom-page-r > .icone { width: 18px; height: 18px; transform: rotate(-90deg); }
+
+/* ── La bulle ──────────────────────────────────────────── */
+/* La barre reste au-dessus du voile : un autre de ses boutons passe à sa bulle. */
+.royaume > .onglets { position: relative; z-index: 3; }
+.voile-bulle { position: absolute; inset: 0; z-index: 2; touch-action: none; }
+.bulle-r { position: absolute; z-index: 4; display: grid; width: max-content; min-width: 136px; padding: 4px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 6px 22px #0008; }
+.bulle-r button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; font-size: 14.5px; font-weight: 600; text-align: left; white-space: nowrap; }
+.bulle-r button + button { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.bulle-r .icone { width: 22px; height: 22px; color: var(--encre-douce); }
+.bulle-r [aria-current] { background: var(--actif); color: var(--actif-texte); }
+.bulle-r [aria-current] .icone { color: inherit; }
+.royaume .bulle-r button:disabled { opacity: 1; color: color-mix(in srgb, var(--encre-douce) 62%, var(--carte)); font-weight: 500; }
+.royaume .bulle-r button:disabled .icone { color: inherit; }
+.pointe-bulle { position: absolute; width: 14px; height: 14px; border: solid var(--trait); border-width: 0 1px 1px 0; background: var(--carte); transform: rotate(45deg); }
+@media (orientation: landscape) { .pointe-bulle { transform: rotate(-45deg); } }
+.point-r { position: absolute; top: 8px; left: 27px; box-sizing: content-box; width: 9px; height: 9px; border: 2px solid var(--carte); border-radius: 50%; background: var(--accent); }
+@media (hover: hover) { .mode-clavier :is(.bulle-r button:not(:disabled, [aria-current]), .rangee-r, button.case-std):hover { background: color-mix(in srgb, var(--trait) 30%, var(--carte)); } }
+
+/* ── Aujourd'hui ───────────────────────────────────────── */
+.ciel-r + .deux-std > div > .rangees-r:first-child, .ciel-r + .deux-std > div > .cadre-r:first-child { margin-top: 8px; }
+.ciel-r > .rangee-r > b { flex: 0 1 auto; }
+.std-r .file-r { padding: 4px 0; }
+.std-r .file-r .ligne-file, .std-r .file-r .maintenant-file { min-height: 44px; }
+.std-r .file-r .ligne-file:last-of-type { border-bottom: 0; }
+
+/* ── Réserves ──────────────────────────────────────────── */
+.total-std { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* ── Chasse ────────────────────────────────────────────── */
+.armes-r, .deux-std .armes-r { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+.armes-r > .case-std { flex-direction: column; justify-content: center; gap: 1px; min-height: 62px; padding: 6px 1px; border-radius: 0; border-left-width: 0; text-align: center; }
+.armes-r > .case-std:first-child { border-left-width: 1px; border-radius: 12px 0 0 12px; }
+.armes-r > .case-std:nth-of-type(7) { border-radius: 0 12px 12px 0; }
+.armes-r > .case-std > span { flex: none; }
+.armes-r > .case-std b { font-size: 11px; font-weight: 600; white-space: nowrap; letter-spacing: -0.01em; }
+.armes-r > .case-std > .icone { color: inherit; }
+.armes-r > .pale-r { opacity: 0.55; }
+.armes-r > .pale-r[aria-expanded='true'] { opacity: 1; }
+.armes-r > .case-std[aria-expanded='true'] { background: color-mix(in srgb, var(--accent) 16%, var(--carte)); box-shadow: inset 0 -3px var(--accent); }
+.armes-r > .detail-std { margin-top: 6px; }
+.bete-std { gap: 5px; min-height: 50px; padding: 4px; }
+.bete-std > canvas { border-radius: 6px; background: #a9bd77; }
+.bete-std b { font-size: 12px; line-height: 1.15; letter-spacing: -0.01em; }
+.bete-std.rare-r em { color: var(--accent); }

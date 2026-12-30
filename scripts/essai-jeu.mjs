@@ -2913,8 +2913,7 @@ async function recolte(vue) {
   await attendre(1500);
   verifier((await t.etat()).horloge.heure !== h0, 'le temps continue quand la page est ouverte');
   await photo('royaume');
-  const onglet = async (nom) => { const b = page.locator('.royaume .onglets button', { hasText: nom }); await (ordi ? b.click() : b.tap()); await attendre(400); };
-  await onglet('Gens');
+  await versPage({ page, ordi, attendre }, 'Gens', 'Mes gens');
   verifier((await page.locator('.royaume .jauges-r').count()) === 1, 'ses jauges et sa santé');
   await photo('royaume-gens');
   await page.keyboard.press('Escape');
@@ -3532,15 +3531,15 @@ async function entretien(vue) {
   await o.attendre(800);
   const ecrit = () => page.locator('.royaume').innerText();
   verifier(/Se gâte bientôt/.test(await ecrit()) && /Tout ranger/.test(await ecrit()), 'ce qui se gâte, et tout ranger');
-  // Les outils et la pêche ont leur écran, dans la même rubrique « Biens ».
+  // Les outils et la pêche ont leur écran, dans la même rubrique « Domaine ».
   for (const [ecran, nom, titre] of [['Réserves', 'se-gate', 'Se gâte bientôt'], ['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche et collets']]) {
-    await page.locator('.royaume .ecrans-r button', { hasText: ecran }).click();
+    await versPage(o, 'Domaine', ecran);
     await o.attendre(400);
     verifier((await ecrit()).includes(titre), `${titre} (${ecran})`);
     await lire((x) => [...document.querySelectorAll('.royaume h2')].filter((h) => h.textContent === x).at(-1).scrollIntoView({ block: 'start' }), titre);
     await photo(nom);
   }
-  await page.locator('.royaume .ecrans-r button', { hasText: 'Réserves' }).click();
+  await versPage(o, 'Domaine', 'Réserves');
   await o.attendre(400);
   await page.locator('.royaume').getByText('Tout ranger', { exact: true }).click();
   await o.attendre(300);
@@ -3931,7 +3930,7 @@ async function batir(vue) {
     const etal = await lire(() => { const { etal: x } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.etal); return { coffre: Object.keys(x.coffre), meubles: (x.meubles ?? []).map((m) => m.type) }; });
     verifier(etal.coffre.includes('fer') && !etal.coffre.includes('cuivre') && !etal.coffre.includes('etain'), `ce qu’il apporte (${JSON.stringify(etal)})`);
     await t.bouton('Royaume', '.outils');
-    await page.locator('.royaume .onglets button', { hasText: /Commerce|Argent/ }).click();
+    await versPage(o, 'Argent', 'Commerce');
     await o.attendre(500);
     await page.locator('[data-cle="sens/acheter"]').click();
     await o.attendre(300);
@@ -4166,12 +4165,13 @@ async function lettre(vue) {
   verifier(String(await compte()) === String(apres), 'refaire le reprend');
   // Elle se relit depuis la page Royaume, et le récit aussi.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .ligne-r', { hasText: 'Mon arrivée' }).locator('.voir').click();
+  await toucherCle(o, 'rangee/lettres');
+  await page.locator('.royaume .ligne-r', { hasText: 'Mon arrivée' }).locator('.geste-r').click();
   await page.waitForSelector('.parchemin');
   verifier(/quitté ton village/.test(await page.locator('.parchemin').innerText()), 'le récit se relit');
   await page.keyboard.press('Escape');
   await o.attendre(300);
-  await page.locator('.royaume .ligne-r', { hasNotText: 'Mon arrivée' }).locator('.voir', { hasText: 'Relire' }).click();
+  await page.locator('.royaume .ligne-r', { hasNotText: 'Mon arrivée' }).locator('.geste-r', { hasText: 'Relire' }).click();
   await page.waitForSelector('.parchemin');
   await photo('relue');
   await page.keyboard.press('Escape');
@@ -4224,6 +4224,17 @@ const toucherCle = (o, cle) => toucherRecu(o, cle, async () => {
   verifier(r, `un bouton « ${cle} » dans la page Royaume`);
   await o.t.toucher(r);
 });
+/** Une page de Royaume : le bouton du bas ouvre sa bulle, et l'on y choisit la page. Dans la rubrique où l'on est, c'est le nom de la page qui l'ouvre : son bouton fermerait Royaume. */
+const versPage = async ({ page, ordi, attendre }, rubrique, nom) => {
+  const bas = page.locator('.royaume .onglets button', { hasText: rubrique });
+  const ici = (await bas.getAttribute('aria-pressed')) === 'true';
+  // Un écran intérieur n'a pas ce nom : on en sort d'abord.
+  if (ici && !(await page.locator('.royaume .nom-page-r').count())) { await page.keyboard.press('Escape'); await attendre(300); }
+  for (const b of [ici ? page.locator('.royaume .nom-page-r') : bas, page.locator('.bulle-r button').filter({ hasText: new RegExp(`^${nom}$`) })]) {
+    await (ordi ? b.click() : b.tap());
+    await attendre(300);
+  }
+};
 const taper = (o, quoi) => (o.ordi ? o.page.locator(quoi).first().click() : o.page.locator(quoi).first().tap()).then(() => o.attendre(450));
 
 async function gens(vue) {
@@ -4289,7 +4300,7 @@ async function gens(vue) {
 
   // Ses travaux de chaque jour, dans un coin choisi au doigt.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Gens' }).click();
+  await versPage(o, 'Gens', 'Mes gens');
   await photo('onglet');
   await page.locator(`[data-cle="travaux/${qui.id}"]`).click();
   await page.locator('[data-cle="plus/bois"]').click();
@@ -4370,7 +4381,7 @@ async function commerce(vue) {
   const { page, t, lire, photo } = o;
   await o.garnir();
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Argent' }).click();
+  await versPage(o, 'Argent', 'Commerce');
   verifier(/Il passe (dans \d+ jours|demain)/.test(await page.locator('.royaume').innerText()), 'l’onglet dit quand il vient');
   await photo('attente');
   await page.locator('.royaume .retour').click();
@@ -4500,14 +4511,11 @@ async function elevage(vue) {
   await o.attendre(700);
   verifier((await lire(() => window.jeu.session.toitsOuverts().length)) >= 1, 'le toit du poulailler s’ouvre');
   await photo('toit-ouvert');
-  // Royaume, Biens : les bêtes et leur état.
+  // Royaume, Domaine : les bêtes et leur état.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
-  await o.attendre(300);
-  const bien = page.locator('.royaume button', { hasText: 'Bêtes' }).first();
-  if (await bien.count()) await bien.click();
+  await versPage(o, 'Domaine', 'Bêtes');
   await o.attendre(400);
-  verifier(/4 poules/.test(await page.locator('.royaume').innerText()), `Biens montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
+  verifier(/4 poules/.test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le pré : peindre, attendre que l'herbe monte, faucher, sécher, mettre en bottes.
@@ -4666,20 +4674,21 @@ async function chasse(vue) {
   // La page Chasse.
   await vitesse(lire, 0);
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
-  await o.attendre(300);
-  await page.locator('.royaume .ecrans-r button', { hasText: 'Chasse' }).click();
+  await versPage(o, 'Domaine', 'Chasse');
   await o.attendre(900);
   const dit = (await page.locator('.royaume').innerText()).replace(/\s+/g, ' ');
-  verifier(/Ton équipement/.test(dit) && /Permis à tous/.test(dit) && /Avec un titre/.test(dit) && /Écuyer, niveau 21/.test(dit), 'la page Chasse a ses trois parties');
+  verifier(/Fronde Filet Arc Pointes Arc long Épieu Cor Gibier/.test(dit) && /Gros gibier dès Écuyer, niveau 21/.test(dit) && /Ce qui aide/.test(dit), `la page Chasse : les armes, le gibier, ce qui aide (${dit})`);
+  await toucherCle(o, 'arme/arc');
+  verifier((await page.locator('.royaume .detail-std').count()) === 1, 'toucher une arme ouvre sa ligne');
+  await toucherCle(o, 'rangee/gros-gibier');
   const petits = await lire(() => [...document.querySelectorAll('.royaume .contenu button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => `${b.textContent} ${b.getBoundingClientRect().height}`));
   verifier(!petits.length, `des boutons assez hauts (${petits.join(', ')})`);
   await photo('page');
-  await page.locator('[data-cle="gibier/cerf"]').or(page.locator('.gibiers-r').last()).first().evaluate((x) => x.scrollIntoView({ block: 'center' }));
+  await page.locator('.royaume .cases-std').last().evaluate((x) => x.scrollIntoView({ block: 'center' }));
   await photo('page-suite');
   if (vue === 'portrait') { await page.setViewportSize({ width: 360, height: 740 }); await o.attendre(600); verifier(await lire(() => document.querySelector('.royaume .contenu').scrollWidth <= document.querySelector('.royaume .contenu').clientWidth + 1), 'rien ne dépasse à 360'); await photo('page-360'); await page.setViewportSize(VUES.portrait); await o.attendre(300); }
   // « Voir » mène à la bête, menu ouvert.
-  const voir = page.locator('.royaume button[data-cle^="gibier/"]').first();
+  const voir = page.locator('.royaume button[data-cle^="gibier/"][aria-label$="Voir sur la carte"]').first();
   await voir.evaluate((x) => x.scrollIntoView({ block: 'center' }));
   await voir.click();
   await page.waitForSelector('.roulette:visible', { timeout: 5000 });
@@ -4820,14 +4829,11 @@ async function troupeaux(vue) {
   await o.attendre(1200);
   await photo('etable-ouverte-de-pres');
   await lire(() => window.jeu.session.partie.reglerHeure(12));
-  // Royaume, Biens.
+  // Royaume, Domaine.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
-  await o.attendre(300);
-  const bien = page.locator('.royaume button', { hasText: 'Bêtes' }).first();
-  if (await bien.count()) await bien.click();
+  await versPage(o, 'Domaine', 'Bêtes');
   await o.attendre(400);
-  verifier(/4 vaches et 2 veaux/.test(await page.locator('.royaume').innerText()) && /Foin pour l’hiver/.test(await page.locator('.royaume').innerText()), 'Biens montre les troupeaux');
+  verifier(/4 vaches et 2 veaux/.test(await page.locator('.royaume').innerText()) && /Foin pour l’hiver/.test(await page.locator('.royaume').innerText()), 'Domaine montre les troupeaux');
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le fumier.
@@ -4986,12 +4992,12 @@ async function ateliers(vue) {
   await pause(1);
   verifier(await o.passer(24 * 3, () => (window.jeu.session.partie.etat.simulation.bilan.recolte.miel ?? 0) >= 6), 'la cire et le miel sont pris');
   verifier((await bilan('recolte', 'miel')) === 6, 'six pots de miel');
-  // Royaume, Biens : l'image du fil.
+  // Royaume, Domaine : l'image du fil.
   await pause(0);
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Biens' }).click();
+  await versPage(o, 'Domaine', 'Réserves');
   await o.attendre(400);
-  verifier(/Fil de laine/.test(await page.locator('.royaume').innerText()), 'Biens montre le fil');
+  verifier(/Fil de laine/.test(await page.locator('.royaume').innerText()), 'Domaine montre le fil');
   // La page se refait de temps en temps : on fait défiler d'un seul geste.
   await lire(() => [...document.querySelectorAll('.royaume *')].find((e) => !e.children.length && e.textContent === 'Fil de laine')?.scrollIntoView({ block: 'center' }));
   await photo('biens-fil');
@@ -5164,9 +5170,9 @@ async function apparence(vue) {
     if (!o.ordi && quel === 'jour') {
       const actif = () => page.locator('.royaume .onglets [aria-pressed="true"]').innerText();
       const [l, h2] = [page.viewportSize().width, page.viewportSize().height];
-      // Une seule page dans cette rubrique : glisser n'en sort pas. Entre les écrans d'une rubrique : l'essai « rangs ».
-      await t.effleurer({ x: l * 0.7, y: h2 / 2 }, { x: l * 0.25, y: h2 / 2 + 6 });
-      verifier((await actif()).trim() === 'Aujourd’hui', `glisser de côté ne change pas de rubrique (${await actif()})`);
+      // Glisser au-delà de la première page ne mène nulle part. D'une page à l'autre : l'essai « rangs ».
+      await t.effleurer({ x: l * 0.25, y: h2 / 2 }, { x: l * 0.7, y: h2 / 2 + 6 });
+      verifier((await actif()).trim() === 'Aujourd’hui', `avant la première page, rien (${await actif()})`);
       await t.glisser([{ x: l / 2, y: h2 * 0.7 }, { x: l / 2 + 10, y: h2 * 0.35 }]);
       verifier((await actif()).trim() === 'Aujourd’hui', 'de bas en haut, la page défile');
     }
@@ -5274,7 +5280,7 @@ async function soif(vue) {
   // « Voir » replie cette liste : elle couvrirait ce que l'on montre.
   await t.bouton('Royaume', '.outils');
   await o.attendre(600);
-  verifier(await lire(() => { const b = [...document.querySelectorAll('.royaume button.voir')].find((x) => x.offsetParent); b?.click(); return !!b; }), 'la page Royaume a un bouton « Voir »');
+  verifier(await lire(() => { const b = [...document.querySelectorAll('.royaume .contenu button')].find((x) => x.offsetParent && x.textContent === 'Voir'); b?.click(); return !!b; }), 'la page Royaume a un bouton « Voir »');
   await o.attendre(900);
   verifier(await lire(() => !document.querySelector('.royaume')?.offsetParent && document.querySelector('.debuts').hidden && !document.querySelector('.pastille-debuts').hidden), '« Voir » : la carte se voit, la liste du départ est repliée');
   await photo('voir-du-royaume');
@@ -5548,17 +5554,50 @@ async function alertes(vue) {
   console.log(`Une alerte s’écarte, et revient au cran suivant (${vue}).`);
 }
 
-/** Les écrans d'une rubrique : en bas sous le pouce (en haut sur ordinateur), et l'on passe de l'un à l'autre en glissant, ou avec les flèches. On part de « Mon rang » et l'on y revient. */
+/** La bulle des boutons du bas, puis l'on passe d'une page à l'autre en glissant, ou avec les flèches. On part de « Mon rang » et l'on y revient. */
 async function tournerLesPages(o) {
   const { page, lire, t } = o;
   const royaume = page.locator('.royaume');
-  const ouvert = async () => (await royaume.locator('.ecrans-r [aria-selected="true"]').innerText()).trim();
-  const places = await lire(() => { const de = (x) => { const b = document.querySelector(`.royaume > ${x}`).getBoundingClientRect(); return { y: Math.round(b.y), bas: Math.round(b.bottom) }; }; return { ecrans: de('.ecrans-r'), contenu: de('.contenu'), rubriques: de('.onglets'), h: innerHeight, petits: [...document.querySelectorAll('.royaume .ecrans-r button')].filter((b) => b.offsetHeight < 44 || b.offsetWidth < 44 || b.scrollWidth > b.clientWidth || b.getClientRects().length !== 1).map((b) => b.textContent) }; });
+  // « Aujourd'hui », seule de sa rubrique, n'a pas de nom en haut.
+  const ouvert = async () => ((await royaume.locator('.nom-page-r').count()) ? (await royaume.locator('.nom-page-r').innerText()).trim() : 'Aujourd’hui');
   const { width: l, height: h } = page.viewportSize();
-  verifier(!places.petits.length, `les onglets se touchent et se lisent (${places.petits})`);
-  verifier(o.ordi ? places.ecrans.bas <= places.contenu.y : places.ecrans.y >= places.contenu.bas - 1 && places.ecrans.bas === (l < h ? places.rubriques.y : h), `les onglets sont à leur place (${JSON.stringify(places)})`);
+  const bas = royaume.locator('.onglets button', { hasText: 'Domaine' });
+  const toucher = async (b) => { await (o.ordi ? b.click() : b.tap()); await o.attendre(300); };
+  // Ouverte par le nom de la page, aucun bouton du bas n'est marqué : c'est celui de la rubrique où l'on est.
+  const bulle = () => lire(() => {
+    const [b, z, p] = ['.bulle-r', '.royaume .onglets [aria-expanded="true"]', '.pointe-bulle'].map((x) => (document.querySelector(x) ?? document.querySelector('.royaume .onglets [aria-pressed="true"]')).getBoundingClientRect());
+    return { gauche: b.left, droite: b.right, haut: b.top, bas: b.bottom, large: b.width, z: { gauche: z.left, haut: z.top, x: z.left + z.width / 2, y: z.top + z.height / 2 }, p: { x: p.left + p.width / 2, y: p.top + p.height / 2 }, lignes: [...document.querySelectorAll('.bulle-r button')].map((x) => [x.innerText.trim(), Math.round(x.getBoundingClientRect().height)]) };
+  });
+  await toucher(bas);
+  const b = await bulle();
+  verifier(b.lignes.map((x) => x[0]).join() === 'Réserves,Outils,Bêtes,Chasse,Maisons' && b.lignes.every((x) => x[1] >= 44) && b.large >= 136, `la bulle de Domaine (${JSON.stringify(b)})`);
+  verifier(b.gauche >= 0 && b.droite <= l && b.haut >= 0 && b.bas <= h, 'la bulle tient dans l’écran');
+  verifier(l < h ? b.bas <= b.z.haut && Math.abs(b.p.x - b.z.x) < 2 : b.droite <= b.z.gauche && Math.abs(b.p.y - b.z.y) < 2, `elle est contre son bouton, sa pointe vers lui (${JSON.stringify(b)})`);
+  await o.photo('bulle');
+  verifier((await ouvert()) === 'Rang', 'rien ne change tant qu’on n’a pas choisi');
+  await toucher(royaume.locator('.onglets button', { hasText: 'Gens' }));
+  verifier((await bulle()).lignes[0][0] === 'Mes gens', 'un autre bouton passe à sa bulle');
+  // Toucher à côté, même sur un bouton de la page : elle se referme, et rien d'autre.
+  const c = await royaume.locator('.contenu').boundingBox();
+  await t.toucher({ x: c.x + 20, y: c.y + c.height * 0.4 });
+  await o.attendre(300);
+  verifier(!(await page.locator('.bulle-r').isVisible()) && (await ouvert()) === 'Rang', 'toucher à côté la referme');
+  await toucher(royaume.locator('.nom-page-r'));
+  verifier((await bulle()).lignes.map((x) => x[0]).join() === 'Rang,Niveaux,Réputation,Chronique', 'le nom de la page ouvre la même bulle');
+  await page.keyboard.press('Escape');
+  await o.attendre(200);
+  verifier(!(await page.locator('.bulle-r').isVisible()) && (await royaume.isVisible()), 'Échap ne ferme que la bulle');
+  // Le bouton de la rubrique où l'on est : il referme la bulle ouverte ; sans bulle, il ramène à la carte, en Agir.
+  const ici = royaume.locator('.onglets button', { hasText: 'Mon rang' });
+  await toucher(royaume.locator('.nom-page-r'));
+  await toucher(ici);
+  verifier(!(await page.locator('.bulle-r').isVisible()) && (await ouvert()) === 'Rang', 'il referme d’abord la bulle');
+  await toucher(ici);
+  verifier(!(await royaume.isVisible()) && (await lire(() => window.jeu.session.outil)) === 'agir', 'retouché, il ferme Royaume et l’on est en Agir');
+  await lire(() => window.jeu.session.ouvrirRoyaume('Mon rang'));
+  await o.attendre(500);
   if (o.ordi) {
-    for (const [touche, attendu] of [['ArrowLeft', 'Rang'], ['ArrowRight', 'Échelle'], ['ArrowRight', 'Estime et réputation'], ['ArrowRight', 'Chronique'], ['ArrowRight', 'Chronique'], ['ArrowLeft', 'Estime et réputation'], ['ArrowLeft', 'Échelle'], ['ArrowLeft', 'Rang']]) {
+    for (const [touche, attendu] of [['ArrowLeft', 'Aujourd’hui'], ['ArrowLeft', 'Aujourd’hui'], ['ArrowRight', 'Rang'], ['ArrowRight', 'Niveaux'], ['ArrowRight', 'Réputation'], ['ArrowRight', 'Chronique'], ['ArrowRight', 'Mes gens'], ['ArrowLeft', 'Chronique'], ['ArrowLeft', 'Réputation'], ['ArrowLeft', 'Niveaux'], ['ArrowLeft', 'Rang']]) {
       await page.keyboard.press(touche);
       await o.attendre(350);
       verifier((await ouvert()) === attendu, `${touche} : ${attendu} (${await ouvert()})`);
@@ -5576,25 +5615,31 @@ async function tournerLesPages(o) {
   await t.glisser([{ x: l / 2, y: h * 0.6 }, { x: l / 2 + 12, y: h * 0.3 }]);
   await o.attendre(500);
   const la = await hauteur();
-  verifier((await ouvert()) === 'Rang' && la > 20, `de bas en haut, la page défile et l’onglet reste (${await ouvert()}, ${la})`);
-  await tourner(droite, gauche, 'Échelle');
+  verifier((await ouvert()) === 'Rang' && la > 20, `de bas en haut, la page défile et reste la même (${await ouvert()}, ${la})`);
+  await tourner(droite, gauche, 'Niveaux');
+  await tourner(gauche, droite, 'Rang');
+  verifier(Math.abs((await hauteur()) - la) < 2, `chaque page garde sa hauteur (${la}, ${await hauteur()})`);
+  await tourner(droite, gauche, 'Niveaux');
   verifier(suivi < -40, `la page suit le doigt (${suivi})`);
   verifier(/Journalier/.test(await royaume.locator('.contenu').innerText()), 'et montre l’échelle');
   // Les écrans des familles se tournent comme les autres.
-  await tourner(droite, gauche, 'Estime et réputation');
+  await tourner(droite, gauche, 'Réputation');
   await tourner(droite, gauche, 'Chronique');
   verifier(/Tu arrives/.test(await royaume.locator('.contenu').innerText()), 'et montre la chronique');
-  await t.glisser([droite, gauche]);
-  await o.attendre(300);
-  verifier((await ouvert()) === 'Chronique' && (await decale()) === 0, 'au bout, la page bute et revient');
+  // Après la dernière page de « Mon rang », la première de « Gens » ; et l'on revient.
+  await tourner(droite, gauche, 'Mes gens');
+  verifier((await royaume.locator('.onglets [aria-pressed="true"]').innerText()).trim() === 'Gens', 'le bouton du bas suit');
+  await tourner(gauche, droite, 'Chronique');
   await t.glisser([{ x: 10, y }, { x: l * 0.6, y }]);
   verifier((await ouvert()) === 'Chronique', 'le bord de l’écran reste au geste « retour »');
-  await tourner(gauche, droite, 'Estime et réputation');
-  await tourner(gauche, droite, 'Échelle');
+  await tourner(gauche, droite, 'Réputation');
+  await tourner(gauche, droite, 'Niveaux');
   await tourner(gauche, droite, 'Rang');
-  verifier(Math.abs((await hauteur()) - la) < 2, `chaque onglet garde sa hauteur (${la}, ${await hauteur()})`);
+  await tourner(gauche, droite, 'Aujourd’hui');
   await t.glisser([gauche, droite]);
-  verifier((await ouvert()) === 'Rang' && (await royaume.locator('.onglets [aria-pressed="true"]').innerText()).trim() === 'Mon rang', 'on ne change pas de rubrique');
+  await o.attendre(300);
+  verifier((await ouvert()) === 'Aujourd’hui' && (await decale()) === 0, 'avant la première page, elle bute et revient');
+  await tourner(droite, gauche, 'Rang');
   verifier((await royaume.locator('.contenu > *').count()) === 1, 'l’ancien écran est parti');
   await lire(() => { document.querySelector('.royaume .contenu').scrollTop = 0; });
   // Le jeu écarte exprès un toucher qui suit un glissé de moins de 350 ms : une machine rapide y arrive, pas un doigt.
@@ -5608,7 +5653,6 @@ async function rangs(vue) {
   const royaume = page.locator('.royaume');
   const texte = async () => (await royaume.innerText()).replace(/[\s\u00a0\u202f]+/g, ' ');
   const aller = async (ecran) => { await lire((x) => { const { session: s } = window.jeu; if (document.querySelector('.royaume:not([hidden])')) document.querySelector('.royaume .retour').click(); s.ouvrirRoyaume(x); }, ecran); await o.attendre(500); };
-  const onglet = async (nom) => { const b = royaume.locator('.onglets button', { hasText: nom }); await (o.ordi ? b.click() : b.tap()); await o.attendre(300); };
   const cle = async (x) => { await toucherCle(o, x); await o.attendre(300); };
   const richesse = () => lire(() => window.jeu.session.partie.etat.simulation.richesse);
   /** Juste assez de pièces pour valoir tant, puis une heure de jeu : l'avoir se lit sur la page. */
@@ -5621,22 +5665,22 @@ async function rangs(vue) {
     await aller('Mon rang');
   };
   await t.bouton('Royaume', '.outils');
-  verifier((await royaume.locator('.onglets button').allInnerTexts()).map((x) => x.trim()).join() === 'Aujourd’hui,Mon rang,Gens,Biens,Argent', 'cinq rubriques');
+  verifier((await royaume.locator('.onglets button').allInnerTexts()).map((x) => x.trim()).join() === 'Aujourd’hui,Mon rang,Gens,Domaine,Argent', 'cinq rubriques');
   await photo('aujourdhui');
-  await onglet('Mon rang');
+  await versPage(o, 'Mon rang', 'Rang');
   verifier(/Quêteux Gens de peu Niveau 1 sur 30[\s\S]*Encore [\d ]+ pièces pour être Vagabond/.test(await texte()), `un pays neuf (${await texte()})`);
   await photo('neuf');
   const avant = await texte();
-  for (const nom of ['Vassaux']) await royaume.locator('.contenu button, .ecrans-r button', { hasText: nom }).evaluate((b) => { b.scrollIntoView({ block: 'center' }); const c = b.getBoundingClientRect(); document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2).click(); });
+  for (const nom of ['Vassaux']) await royaume.locator('.contenu button', { hasText: nom }).evaluate((b) => { b.scrollIntoView({ block: 'center' }); const c = b.getBoundingClientRect(); document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2).click(); });
   verifier((await texte()).slice(60) === avant.slice(60), 'ce qui est gris ne répond pas');
   await tournerLesPages(o);
   await cle('rang/avoir/terres');
   verifier(/Ta terre du départ : 1 600 m²/.test(await texte()), 'une famille de l’avoir s’ouvre');
   await photo('avoir');
-  await cle('ecran/Échelle');
+  await versPage(o, 'Mon rang', 'Niveaux');
   verifier(/Journalier[\s\S]*Quêteux/.test(await texte()) && !/Manouvrier/.test(await texte()), 'trois niveaux au-dessus, pas plus');
   await photo('echelle');
-  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Pêche et collets/], ['Bêtes', /Bêtes et charrettes/], ['Logements', /Lieux communs/], ['Commerce', /Marché/]]) {
+  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Pêche et collets/], ['Bêtes', /Bêtes et charrettes/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Marché/]]) {
     await aller(ecran);
     verifier(attendu.test(await texte()), `${ecran} (${await texte()})`);
     await photo(ecran.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase());
@@ -6621,11 +6665,9 @@ async function installer(vue) {
   verifier(vus.size >= 4, `il fait plusieurs choses dans sa journée (${[...vus].join(', ')})`);
   // Le Royaume, rubrique Gens.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Gens' }).click();
-  await o.attendre(300);
-  await page.locator('.royaume button', { hasText: 'Familles' }).first().click();
+  await versPage(o, 'Gens', 'Voisins');
   await o.attendre(600);
-  verifier(/1 famille sur/.test(await page.locator('.royaume').innerText()), 'la page Familles les montre');
+  verifier(/1 famille sur/.test(await page.locator('.royaume').innerText()), 'la page Voisins les montre');
   await photo('page-familles');
   await o.contexte.close();
   console.log(`Une famille se présente, reçoit sa terre, bâtit et vit sa journée (${vue}).`);
@@ -6726,7 +6768,7 @@ async function marche(vue) {
   await taper(o, '.carte-famille .fermer');
   // Commerce, Au village.
   await t.bouton('Royaume', '.outils');
-  await page.locator('.royaume .onglets button', { hasText: 'Argent' }).click();
+  await versPage(o, 'Argent', 'Commerce');
   await o.attendre(400);
   await cle('commerce/village');
   verifier(/Pain, chez les/.test(await royaume()) && /(bon marché|prix ordinaire|un peu cher|cher)/.test(await royaume()), `qui vend quoi, à quel prix (${(await royaume()).slice(0, 300)})`);
@@ -6866,7 +6908,7 @@ async function prets(vue) {
   const royaume = async () => (await page.locator('.royaume').innerText()).replace(/\s+/g, ' ');
   const cle = async (c) => { const q = `.royaume [data-cle="${c}"]`; await page.waitForSelector(q, { timeout: 15000 }); await lire((x) => document.querySelector(x).scrollIntoView({ block: 'center' }), q); await o.attendre(250); await taper(o, q); await o.attendre(500); };
   const pause = () => lire(() => window.jeu.session.partie.reglerVitesse(0));
-  const lesPrets = async () => { await t.bouton('Royaume', '.outils'); await page.locator('.royaume .onglets button', { hasText: 'Argent' }).click(); await o.attendre(400); await page.locator('.royaume button', { hasText: /^Prêts$/ }).first().click(); await o.attendre(500); };
+  const lesPrets = async () => { await t.bouton('Royaume', '.outils'); await versPage(o, 'Argent', 'Prêts'); await o.attendre(500); };
   const droit = async (quoi) => verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.royaume .ligne-r')].every((x) => x.scrollWidth <= x.clientWidth + 1)), `${quoi} : rien ne dépasse de l’écran`);
   await pause();
   await lire((id) => window.jeu.session.familles.ouvrir(id), d.affames);
@@ -6953,9 +6995,7 @@ async function impots(vue) {
   const regler = (compte) => lire((c) => { const { partie } = window.jeu.session; const e = partie.etat; const s = e.simulation.familles; partie.vivre({ ...e, simulation: { ...e.simulation, familles: { ...s, familles: s.familles.map((x) => (x.compte ? { ...x, compte: { ...x.compte, ...(typeof c === 'string' ? new Function('x', 'pas', `return ${c}`)(x, e.simulation.pas) : c) } } : x)) } } }); }, compte);
   const ouvrirRoyaume = async (onglet, ecran) => {
     await t.bouton('Royaume', '.outils');
-    await page.locator('.royaume .onglets button', { hasText: onglet }).click();
-    await o.attendre(300);
-    if (ecran) await page.locator('.royaume .ecrans-r button', { hasText: ecran }).first().click();
+    await versPage(o, onglet, ecran);
     await o.attendre(600);
   };
   await vitesse(0);
@@ -7023,9 +7063,9 @@ async function impots(vue) {
   await o.attendre(600);
   verifier((await village()).grace > 0 && /encore 12 jours/.test(await royaume()), 'la grâce est faite');
   await photo('grace');
-  await page.locator('.royaume .onglets button', { hasText: 'Mon rang' }).click();
+  await versPage(o, 'Mon rang', 'Rang');
   await o.attendre(300);
-  await page.locator('.royaume .ecrans-r button', { hasText: 'Estime' }).click();
+  await versPage(o, 'Mon rang', 'Réputation');
   await o.attendre(600);
   verifier(/Tu as fait grâce/.test(await royaume()) && /Réputation/.test(await royaume()), 'la page de l’estime');
   await photo('estime');
@@ -7095,8 +7135,8 @@ async function impots(vue) {
   await o.attendre(3500);
   verifier((await village()).zones?.length === 1, 'la zone est là');
   await photo('zone-commune');
-  await ouvrirRoyaume('Biens', 'Maisons');
-  await page.locator('.royaume h2', { hasText: 'Lieux communs' }).scrollIntoViewIfNeeded();
+  await ouvrirRoyaume('Domaine', 'Maisons');
+  await page.locator('.royaume h2', { hasText: 'Zone commune' }).scrollIntoViewIfNeeded();
   verifier(/Le puits/.test(await royaume()) && /Le four/.test(await royaume()), 'les lieux communs, dans Maisons');
   await photo('lieux-communs');
   await o.recharger();
@@ -7124,8 +7164,7 @@ async function maFamille(vue) {
   const royaume = async (o) => (await o.page.locator('.royaume .contenu').innerText()).replace(/\s+/g, ' ');
   const ecran = async (o, rubrique, nom) => {
     if (!(await o.page.locator('.royaume').isVisible())) await o.t.bouton('Royaume', '.outils');
-    await o.page.locator('.royaume nav.onglets button').filter({ hasText: rubrique }).first().click();
-    await o.page.locator('.ecrans-r button').filter({ hasText: nom }).first().click();
+    await versPage(o, rubrique, nom);
     await o.attendre(400);
   };
   /** Rien ne déborde, et chaque bouton de la page fait au moins 44 px. */

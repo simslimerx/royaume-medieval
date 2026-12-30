@@ -45,11 +45,35 @@ page.ouvrir(etat, 'Gens', { ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis', 
 ## Les cinq rubriques (`NIVEAUX_BRANCHES`, éteintes avec `#eteins=niveaux`)
 
 - Où tout se range : la table de `rubriques.ts`. Éteint, les cinq onglets d'avant. Les anciennes adresses (`page.ouvrir(etat, 'Réserves')`) marchent dans les deux cas.
-- Les écrans d'une rubrique (`.ecrans-r`, un `tablist`) sont hors du contenu : juste au-dessus des rubriques au téléphone, au-dessus du contenu sur un grand écran. On passe au voisin en glissant de côté (`../glissement.ts`) ou avec ← et → ; on ne sort pas de la rubrique, et ce qui est gris se saute. Chaque écran garde sa hauteur tant qu'on ne change pas de rubrique. Un écran intérieur (`.ecran-r`) ne se glisse pas.
-- Une entrée sans `ecran`, ou dans `bientot`, se montre en gris et ne répond pas. Le jour où elle existe : lui donner un écran, et son corps dans `corps()` de `page.ts`.
+- Un bouton du bas ouvre une bulle (`bulle.ts`) avec les pages de sa rubrique ; « Aujourd'hui », seule, s'ouvre tout de suite. **Le bouton de la rubrique où l'on est ferme Royaume et revient à la carte, en Agir** (depuis un écran intérieur aussi) ; si une bulle est ouverte, il la referme d'abord. Pour changer de page dans la même rubrique : le nom en haut de la page. Dans un essai d'écran, `versPage(o, 'Domaine', 'Chasse')` choisit le bon chemin ; ne pas toucher soi-même le bouton de la rubrique ouverte. On passe à la page voisine en glissant de côté (`../glissement.ts`) ou avec ← et →, d'une rubrique à l'autre ; ce qui est gris se saute. Chaque page garde sa hauteur tant qu'on ne change pas de rubrique. Un écran intérieur (`.ecran-r`) ne se glisse pas et cache le nom de la page.
+- Les noms que lit le joueur ne sont écrits que dans `rubriques.ts` (`nomDePage`) ; une phrase qui renvoie à une page prend `cheminDe('Familles')` : « Royaume, Gens, Voisins ». Les identifiants du code gardent l'ancien nom.
+- Une entrée sans `ecran`, ou dans `bientot`, se montre en gris (dans la bulle, ou au bas de la page) et ne répond pas. Le jour où elle existe : lui donner un écran et un `icone`, et son corps dans `corps()` de `page.ts`.
 - `rang.ts` : « Mon rang » et l'échelle, d'après `lireRichesse`. `metiers.ts` : la liste des métiers, si `METIERS_BRANCHES` l'est aussi.
 - Dans une rubrique, écrire les nombres avec `outils.nombre` : « 120 k » comme dans la barre du haut.
 - La lettre d'un rang montre « Plus tard » et « J'accepte » si `creerVueLettre` reçoit `repondre(commande, dit)` ; sinon elle renvoie à Mon rang.
+
+## Bâtir une page au standard
+
+Une page est une `Rubrique` (`outils.ts`) dans son fichier, inscrite dans `rubriques` de `page.ts`. Exemples : `maisons.ts` (lignes, « À faire », deux colonnes), `chasse.ts` (cases, rangée repliée). Tout vient de `o.std` (`standard.ts`) ; les styles communs sont dans `standard.css`, ceux d'une page à la suite, sous sa classe.
+
+```ts
+const { std } = o;
+const reparer = std.bouton({ texte: 'Réparer', cle: `maison/toit/${id}`, dit: `Réparer le toit : ${nom}`, faire: () => void o.agir(commande) }); // rouge ; `clair`, `inactif`, `ouvert`
+const ligne = std.ligne({ dessin: icone('maison'), titre: 'Maison 2', sous: '2 lits, toit troué', mal: true, jauge: [0.18, 'mal'], boutons: [reparer] });
+return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Maisons', l)], zones));   // une section vide, un « À faire » vide : null, ignorés
+```
+- `aFaire(lignes)` : fermée en arrivant ; `aFaire(lignes, true)` : ouverte (« Aujourd'hui » seulement). La page donne aussi `presse(etat)`, le nombre de ces lignes : c'est le point rouge de la bulle. Une page qui a `presse` n'a plus sa ligne dans `points.ts`.
+- `rangees([{ cle, titre, droite, dAvance, dedans }])` : une ou plusieurs rangées repliables dans un cadre. `dedans` n'est appelé qu'ouverte.
+- `cases('groupe', [{ cle, dit, dessin, gros, petit, … }])` : petites cases, trois par rangée, six sur grand écran. `faire` : le toucher agit ; `detail` : il ouvre dessous, une seule à la fois ; ni l'un ni l'autre : elle ne se touche pas.
+- Ce qui manque se dit d'une seule façon : « 9 / 21 » et une barre rouge. Dans une case : `quantite: { a: 9, faut: 21 }` à la place de `gros` (à quatre chiffres, le texte rapetisse tout seul ; la case ne s'élargit jamais), `dit: direQuantite('Planches', q)`, et `detail` qui commence par `std.manque(q, 'Pour tes chantiers', [voir])`. Au bout d'une ligne : `std.quantite('Clous', q)` dans `boutons`. Rien ne manque : le même appel montre le nombre seul. `faut` est ce qu'il faut en tout, pas ce qui manque. Les phrases de « À faire » restent des phrases.
+- Une ligne sans titre : `phrase` (« Une lettre t’attend »), courte à l'écran et entière pour la voix si on lui donne `{ court, entier }`. Une rangée prend un `dessin` ; `rangees(l, classe, avant)` garde des lignes toujours visibles au-dessus (« Et 9 autres »).
+- `o.aller('Réserves', sujet?)` passe à une autre page de Royaume ; `o.famille?.(id, ou)` ferme la page et ouvre la petite carte d'une famille.
+- `aujourdhui.ts` lit les phrases de la simulation avec `jour.ts` : une alerte dont la phrase change doit y être revue, sinon elle se montre entière, avec « Voir ».
+- `std.plis` : ce qui est ouvert. `choisi(groupe)` et `choisir(groupe, cle)` pour « une seule fiche à la fois » ou une question dessous (« Retirer la zone ? »). Tout se referme quand on change de page ; ne rien retenir d'autre.
+- `std.voir(cle, quoi, ou)` : le petit bouton « Voir ». `o.montrer(cle, ou)` : la même chose, sans bouton. `o.mener('dormir', phrase)` : ferme la page et ouvre Construire au bon tiroir (`Destination`) ; absent hors du jeu, donc à vérifier.
+- `sous` peut être `{ court, entier }` : le court se lit, l'entier est pour la voix. Un portrait, une image ou une icône en tête de ligne fait 28 pixels sans rien ajouter.
+- Le petit bouton fait 76 sur 32 à l'œil et 44 de haut pour le doigt : c'est sa vraie boîte, les essais la mesurent. Ne pas lui donner d'autre hauteur.
+- `cle` doit être unique sur la page (« À faire » et la section ont chacun la leur) et stable : c'est elle qui rend le clavier au bouton quand la page se redessine.
 
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 
