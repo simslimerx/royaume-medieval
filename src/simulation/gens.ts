@@ -770,8 +770,11 @@ function prendreDesBuches(m: Monde, p: Personne, t: Travail): Personne {
     porte = changer(porte, x, -q);
   }
   const deja = quantite(porte, 'bois');
-  const q = Math.min(quantite(s.contenu, 'bois'), buchesAPrendre(m, t, quantite(s.contenu, 'bois') + deja, portage(m, p) / poidsDe('bois')) - deja);
-  prendre(m, s, 'bois', q);
+  // Ce que l'on vient de poser a pu rejoindre ce même tas : on le relit avant d'y prendre, sinon on réécrirait l'ancien et la charge serait perdue.
+  const tas = stockDe(m, s.id);
+  if (!tas) return { ...p, porte, chemin: [], activite: a };
+  const q = Math.max(0, Math.min(quantite(tas.contenu, 'bois'), buchesAPrendre(m, t, quantite(tas.contenu, 'bois') + deja, portage(m, p) / poidsDe('bois')) - deja));
+  if (q > 0) prendre(m, tas, 'bois', q);
   return { ...p, porte: changer(porte, 'bois', q), chemin: [], activite: a };
 }
 function travailler(m: Monde, p: Personne): Personne {
