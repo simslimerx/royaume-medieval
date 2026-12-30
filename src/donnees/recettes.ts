@@ -313,7 +313,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
 
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
   tapis_noue: { materiaux: { tapis: 4, laine: 3, teinture: 2 }, jours: 5, metier: 'tisserand' },
-  tapis_haute_laine: { materiaux: { tapis: 6, laine: 8, teinture: 6 }, jours: 12, metier: 'tapissier' },
+  tapis_haute_laine: { materiaux: { tapis: 6, laine: 7, teinture: 6 }, jours: 11, metier: 'tapissier' },
   tapis_apparat: { materiaux: { tapis: 6, laine: 12, teinture: 12, or: 3 }, jours: 26, metier: 'brodeur' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
 

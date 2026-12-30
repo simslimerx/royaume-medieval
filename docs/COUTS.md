@@ -819,7 +819,7 @@ Le travail est compté au nom de l’artisan qui en fait la plus grande part. To
 | Tapisserie | 6 | 10 pelotes de fil, 2 pots de teinture, 6 jours de tapissier | 194 |
 | Métier à tapisser | 6 | 14 planches, 12 toisons de laine, 6 pots de teinture, 13,5 jours de tapissier | 423 |
 | Miroir d’argent | 6 | 4 barres d’argent, 1 plaque de verre, 8 planches, 1 pain de cire, 6 jours d’orfèvre | 452 |
-| Tapis de haute laine | 6 | 6 m² de tapis, 8 toisons de laine, 6 pots de teinture, 12 jours de tapissier | 500 |
+| Tapis de haute laine | 6 | 6 m² de tapis, 7 toisons de laine, 6 pots de teinture, 11 jours de tapissier | 473 |
 | Casier de marbre | 7 | 5 dalles de marbre poli, 2 blocs de pierre taillée, 1 sac de chaux, 4 jours de marbrier | 233 |
 | Écrin à gemmes | 7 | 2 planches, 2 planches de bois précieux, 1 coupon de tissu, 1 barre d’argent, 2 pépites d’or, 7,5 jours d’ébéniste | 553 |
 | Portrait sur chevalet | 7 | 4 coupons de tissu, 10 pots de teinture, 6 planches, 4 planches de bois précieux, 27 jours de copiste | 904 |
