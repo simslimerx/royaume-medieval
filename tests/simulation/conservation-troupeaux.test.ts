@@ -193,6 +193,53 @@ describe('les troupeaux : pas une bête, pas une botte, pas une toison de trop',
     expect(recolte(x, 'laine')).toBeCloseTo(3 * 2, 6);
     expect(tetes(x).mouton).toBe(avant);
   });
+  /** Un enclos coupé en deux par une clôture, un troupeau de chaque côté ; puis la clôture ôtée, et une heure passe. */
+  const deux = (): { f: Ferme; e: EtatJeu; cloture: string } => {
+    const f = ferme();
+    const e = batiTout(ok(M.creerTraceObjet(f.e, { type: 'cloture_piquets', points: [{ x: f.o.x, y: f.o.y + 10 }, { x: f.o.x + f.l, y: f.o.y + 10 }] })).etat);
+    const cloture = e.traces.at(-1)!.id;
+    const autre = ok(S.creerEnclos(e, { x: f.milieu.x, y: el(e).enclos[0]!.y < f.o.y + 10 ? f.o.y + 15 : f.o.y + 5 })).etat;
+    // L'été : ni naissance, ni tonte.
+    return { f, e: nourrir(f, engager(auJour(autre, 17, 9), 'eleveur', f.milieu)), cloture };
+  };
+  const reunis = (a: Partial<S.Enclos>, b: Partial<S.Enclos>): EtatJeu => {
+    const { e, cloture } = deux();
+    const x = S.avancer(ok(M.supprimerTrace(regler(regler(e, a), b, 1), cloture)).etat, 1);
+    expect(el(x).enclos.length).toBe(1);
+    return x;
+  };
+  it('deux enclos réunis : les nombres à garder s’ajoutent, et aucune bête n’est vendue pour autant', () => {
+    let x = reunis({ troupes: [troupe('mouton', 2)], gardes: { mouton: 2 } }, { troupes: [troupe('mouton', 8)], gardes: { mouton: 8 } });
+    for (let h = 0; h < 14 * 24; h++) { if (h % 6 === 0) x = enForme(x); x = uneHeure(x, `nombres à garder, heure ${h}`, RIEN()); }
+    expect(tetes(x).mouton).toBe(10);
+    expect(el(x).enclos[0]!.gardes).toEqual({ mouton: 10 });
+  });
+  it('un seul côté réglé : son nombre, plus les bêtes venues de l’autre, petits compris', () => {
+    const petits = [{ nombre: 2, depuis: 16 * 1440 }];
+    const [regle, libre] = [{ troupes: [troupe('mouton', 4)], gardes: { mouton: 3, oie: 4 } }, { troupes: [troupe('mouton', 5, { petits }), troupe('chevre', 3)] }];
+    for (const x of [reunis(regle, libre), reunis(libre, regle)]) expect(el(x).enclos[0]!.gardes).toEqual({ mouton: 10, oie: 4 });
+    expect(el(reunis(libre, libre)).enclos[0]!.gardes).toBeUndefined();
+    // De l'autre côté, le surplus ne se vendait pas : il ne se vend pas davantage ici.
+    expect(el(reunis(regle, { troupes: [troupe('mouton', 6)], gardes: { mouton: 2 }, surplus: 'naissances' })).enclos[0]!.gardes).toEqual({ mouton: 9, oie: 4 });
+  });
+  it('deux enclos réunis : ce qui part demain et ce qu’attend le boucher restent dits, des deux côtés', () => {
+    const depart = (mouton: number): S.Enclos['depart'] => ({ jour: 18, quoi: 'vente', betes: { mouton } });
+    const cote = (n: number): Partial<S.Enclos> => ({ troupes: [troupe('mouton', 6)], gardes: { mouton: 6 - n }, depart: depart(n) });
+    expect(el(reunis(cote(1), cote(2))).enclos[0]!.depart).toEqual(depart(3));
+    expect(el(reunis({ troupes: [troupe('mouton', 4)] }, cote(2))).enclos[0]!.depart).toEqual(depart(2));
+    // Celles du boucher ne comptent pas parmi les bêtes gardées : oubliées, elles seraient de trop, et vendues.
+    const x = reunis({ troupes: [troupe('mouton', 5)], gardes: { mouton: 4 }, abattre: { mouton: 1 } }, { troupes: [troupe('mouton', 6)], gardes: { mouton: 4 }, abattre: { mouton: 2 } });
+    expect(el(x).enclos[0]).toMatchObject({ gardes: { mouton: 8 }, abattre: { mouton: 3 } });
+  });
+  it('un enclos coupé en deux : le troupeau et ses nombres à garder restent ensemble, rien ne se vend', () => {
+    const f = ferme();
+    let e = regler(f.e, { troupes: [troupe('mouton', 10)], gardes: { mouton: 10 } });
+    e = batiTout(ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: [{ x: f.o.x, y: f.o.y + 10 }, { x: f.o.x + f.l, y: f.o.y + 10 }] })).etat);
+    e = ok(S.creerEnclos(e, { x: f.milieu.x, y: el(e).enclos[0]!.y < f.o.y + 10 ? f.o.y + 15 : f.o.y + 5 })).etat;
+    let x = nourrir(f, engager(auJour(e, 17, 9), 'eleveur', f.milieu));
+    for (let h = 0; h < 14 * 24; h++) { if (h % 6 === 0) x = enForme(x); x = uneHeure(x, `enclos coupé, heure ${h}`, RIEN()); }
+    expect(el(x).enclos.map((c) => [c.troupes.map((t) => t.adultes), c.gardes])).toEqual([[[10], { mouton: 10 }], [[], undefined]]);
+  });
   it('tout cela est vraiment arrivé', () => {
     // Une graine jouée seule (`-t`) ne dit rien des autres.
     if (joues.size < CAS.length) return;
