@@ -137,11 +137,13 @@
 .roulette[hidden], .roulette [hidden] { display: none; }
 .tete-roulette { display: flex; align-items: flex-start; box-sizing: border-box; padding: 0 1px 0 11px; border-bottom: 1px solid var(--trait); }
 .tete-roulette:has(+ .sous-tete:not([hidden])) { border-bottom-color: transparent; }
+.tete-roulette:has(> .boutons-crans:last-child:empty) { padding-right: 11px; }
 .tete-roulette:has([data-cran='+retour']) { padding-left: 1px; }
+/* Fermer, pour le lecteur d'écran seulement : à l'œil, on touche à côté. */
+.fermer-voix { position: absolute; right: 0; top: 0; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
 .mots-tete { flex: 1; align-self: center; min-width: 0; padding: 2px 0; }
 .mots-tete > b { display: block; font: 700 15.5px/18px var(--serif); color: var(--titre); overflow-wrap: anywhere; }
 .dits-crans > * { display: block; font-size: 12.5px; font-style: normal; line-height: 16px; overflow-wrap: anywhere; }
-.dits-crans > em { color: var(--encre-douce); }
 .sous-tete { box-sizing: border-box; border-bottom: 1px solid var(--trait); overflow: hidden; }
 .sous-tete > p { margin: 0 11px; font-size: 12.5px; line-height: 16px; color: var(--accent); }
 /* Les matériaux d'un chantier : des cases de même largeur, trois par rangée. */

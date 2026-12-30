@@ -69,6 +69,13 @@ describe('une famille', () => {
     expect(c.cle('fermer')!.getAttribute('aria-label')).toBe('Fermer');
     c.toucher('fermer');
     expect([c.s.familles.carte, c.racine.hidden]).toEqual([null, true]);
+    // Le portrait ferme aussi ; le nom, non.
+    c.s.familles.ouvrir(premiere(e).id);
+    c.suivre();
+    c.racine.tous().find((x) => x.balise === 'b')!.click();
+    expect(c.s.familles.carte).not.toBeNull();
+    c.racine.tous().find((x) => x.className === 'portrait-tete')!.click();
+    expect(c.s.familles.carte).toBeNull();
     c.s.familles.ouvrir(premiere(e).id);
     c.suivre();
     c.toucher('suivre', false);
