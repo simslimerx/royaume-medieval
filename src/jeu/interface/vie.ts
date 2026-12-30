@@ -14,12 +14,13 @@ import type { Session } from './session';
 /**
  * Ce que l'on garde sous les yeux en se promenant, en une rangée sous l'heure : les jauges du personnage, toutes petites, et à côté un
  * message à la fois (l'alerte la plus grave, la lettre qui attend…), deux lignes au plus, avec « 1/3 » pour passer au suivant. Rien n'arrête
- * le jeu.
+ * le jeu. Une alerte grave a deux lignes courtes, jamais coupées (`Alerte.court`), et un bouton rouge qui dit le geste ; toucher son texte
+ * ouvre la phrase entière.
  */
 export interface Vie {
   /** Les jauges et le message, à poser sous la bande. */
   rangee: HTMLElement;
-  /** Ce qui se range dessous, dans les annonces : une lettre arrivée pendant une alerte, la trace d'une alerte écartée. */
+  /** Ce qui se range dessous, dans les annonces : la trace d'une alerte écartée. */
   messages: HTMLElement;
   rafraichir(): void;
   /** Écarte l'alerte affichée ; faux s'il n'y en a pas à l'écran. */
@@ -69,23 +70,33 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
     ouvert = ouvert === montre ? '' : montre;
     s.version++;
   };
-  const texteAlerte = h('span', '');
-  const annonceAlerte = bouton('alerte-grave', () => {
-    if (ligne.classList.contains('court')) return deplier();
+  /** Ce que propose l'alerte : poser, boire, creuser, rentrer ; sinon, aller voir. */
+  const agirSurAlerte = (): void => {
+    ouvert = '';
+    s.version++;
     const remede = remedeDe(s.partie.etat, s.recolte.grave);
     if (!remede) return o.alerte();
     s.changerOutil('agir');
     s.nouvelleAction();
     if (s.recolte.appliquer(remedier(s.partie.etat, remede)) && !s.message) s.avis(ditRemede(remede));
-  }, iconeRoyaume('alerte'), texteAlerte);
+  };
+  const texteAlerte = h('span', '');
+  // Grave : son texte s'ouvre et se réduit, et son bouton agit. Sinon, le toucher l'ouvre, le toucher encore agit.
+  const annonceAlerte = bouton('alerte-grave', () => (ligne.classList.contains('court') || (ligne.classList.contains('grave') && !forcee) ? deplier() : ligne.classList.contains('grave') ? undefined : agirSurAlerte()), iconeRoyaume('alerte'), texteAlerte);
   const voirAlerte = h('b', '', 'Voir');
   annonceAlerte.append(voirAlerte);
-  annonceAlerte.setAttribute('role', 'status');
+  /** Deux lignes courtes : le sujet, puis ce qui presse. */
+  const [titreCourt, etatCourt] = [h('b', ''), h('em', '')];
+  const geste = bouton('geste-alerte', agirSurAlerte, '');
+  const reduire = bouton('reduire-alerte', deplier, 'Réduire');
+  /** Elle ne tient pas en deux lignes : on la laisse ouverte plutôt que de la couper. */
+  let forcee = false;
   // Au doigt, on l'écarte en la glissant de côté ; à la souris et pour la voix, une croix.
   const croix = bouton('ecarter-alerte', () => s.recolte.ecarter(), icone('croix'));
   croix.setAttribute('aria-label', 'Écarter cette alerte');
   croix.title = 'Écarter cette alerte (elle reste dans Royaume)';
-  const alerte = h('div', 'boite-alerte', annonceAlerte, croix);
+  const alerte = h('div', 'boite-alerte', annonceAlerte, h('div', 'gestes-alerte', geste, reduire), croix);
+  alerte.setAttribute('role', 'status');
   /** Le seul message à l'écran, et « 1/3 ». */
   const ligne = h('div', 'ligne-message');
   /** Ce que l'on voit, et combien il y en a. */
@@ -173,8 +184,40 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
     s.version++;
   }, '');
   ligne.append(alerte, offre, tard, visiteur, lettre, suite);
-  const rangee = h('div', 'rangee-vie', jauges, o.entre ?? null, ligne);
+  /** Sous une alerte grave : la lettre arrivée en même temps, et « 1/3 » s'il ne tient pas au bout. */
+  const sous = h('div', 'sous-message');
+  const pile = h('div', 'pile-message', ligne, sous);
+  const rangee = h('div', 'rangee-vie', jauges, o.entre ?? null, pile);
   const messages = h('div', 'messages-vie', trace);
+  /**
+   * Une alerte grave ne se coupe jamais. À côté des petites barres d'abord ; « 1/3 » passe dessous s'il prend sa place ; sinon elle a toute la
+   * largeur, sous les barres ; et si même cela ne suffit pas, elle s'ouvre.
+   */
+  const ranger = (): void => {
+    const compter = (dessous: boolean): void => { const ou = dessous ? sous : ligne; if (suite.parentElement !== ou) ou.append(suite); };
+    const grave = !ligne.hidden && !alerte.hidden && ligne.classList.contains('grave');
+    if (grave && forcee) mettreCourt(true);
+    pile.classList.remove('dessous');
+    compter(false);
+    if (grave && ligne.classList.contains('court')) {
+      const lignes = titreCourt.isConnected ? [titreCourt, etatCourt] : [texteAlerte];
+      const tient = (): boolean => lignes.every((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1);
+      const essais: (() => void)[] = [() => compter(true), () => { pile.classList.add('dessous'); compter(false); }, () => compter(true), () => { pile.classList.remove('dessous'); compter(false); mettreCourt(false); }];
+      for (const essai of essais) if (tient()) break; else essai();
+    }
+    sous.hidden = ![...sous.children].some((e) => !(e as HTMLElement).hidden);
+  };
+  /** Courte, ou ouverte faute de place ; ouverte par le joueur, voir `rafraichir`. */
+  const mettreCourt = (court: boolean): void => {
+    forcee = !court;
+    ligne.classList.toggle('court', court);
+    ligne.classList.toggle('ouvert', !court);
+    pile.classList.toggle('ouvert', !court);
+    reduire.hidden = true;
+    if (court) annonceAlerte.setAttribute('aria-expanded', 'false'); else annonceAlerte.removeAttribute('aria-expanded');
+  };
+  // L'écran tourne, « Soif » apparaît, un tiroir s'ouvre : la place change sans que rien d'autre ne le dise.
+  if (typeof ResizeObserver === 'function') { const place = new ResizeObserver(ranger); for (const e of [rangee, jauges, pile]) place.observe(e); }
   /** Un panneau est ouvert : la trace se met d'un côté ou de l'autre, jamais dessous. */
   const placerTrace = (): void => {
     if (trace.hidden || !messages.classList.contains('replie')) {
@@ -213,13 +256,18 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
       jauges.hidden = !libre || !s.vit;
       const { grave } = s.recolte;
       alerte.hidden = !libre || !grave || (!parle && grave.niveau !== 'grave');
-      if (grave) texteAlerte.textContent = insecables(grave.phrase);
-      annonceAlerte.classList.toggle('douce', grave?.niveau !== 'grave');
+      const estGrave = grave?.niveau === 'grave';
+      annonceAlerte.classList.toggle('douce', !estGrave);
       const { aPoser } = s.recolte;
       const remede = remedeDe(s.partie.etat, grave);
-      voirAlerte.hidden = !grave?.ou && !aPoser && !remede;
+      voirAlerte.hidden = estGrave || (!grave?.ou && !aPoser && !remede);
       voirAlerte.textContent = aPoser?.nom ?? remede?.nom ?? 'Voir';
-      annonceAlerte.classList.toggle('a-faire', !!aPoser || !!remede);
+      annonceAlerte.classList.toggle('a-faire', !estGrave && (!!aPoser || !!remede));
+      geste.parentElement!.hidden = !estGrave;
+      // « Creuser un puits de fortune » : un mot suffit au bouton, la voix dit tout.
+      const nom = aPoser?.nom ?? remede?.nom;
+      geste.textContent = nom?.split(' ')[0] ?? 'Voir';
+      geste.setAttribute('aria-label', nom ?? `Voir : ${grave?.court?.titre ?? 'ce qui presse'}`);
       tard.hidden = !parle || !s.recolte.tard;
       if (s.recolte.tard) texteTard.textContent = insecables(s.recolte.tard.phrase);
       const { pointage } = s.recolte;
@@ -250,29 +298,36 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
       rang = la.length ? rang % la.length : 0;
       for (const x of noms) annonces[x].hidden = x !== la[rang] && !(x === 'lettre' && avec);
       // La lettre qui arrive pendant une alerte grave se voit en même temps, dessous.
-      const sous = avec ? messages : ligne;
-      if (lettre.parentElement !== sous) sous.prepend(lettre);
+      const ou = avec ? sous : ligne;
+      if (lettre.parentElement !== ou) ou.prepend(lettre);
       suite.hidden = la.length < 2;
       suite.textContent = `${rang + 1}/${la.length}`;
       suite.setAttribute('aria-label', `Message suivant, ${rang + 1} sur ${la.length}`);
       const quoi = la[rang];
       const cle = quoi ? `${quoi}/${quoi === 'alerte' ? grave!.id : quoi === 'offre' ? s.recolte.offre?.cle : quoi === 'tard' ? s.recolte.tard!.parcelleId : ''}` : '';
       if (cle !== montre) [montre, ouvert] = [cle, ''];
-      // Une alerte grave, un endroit à toucher : en entier, tout de suite.
-      const entier = !!quoi && (!!pointage || (quoi === 'alerte' && grave!.niveau === 'grave'));
+      // Un endroit à toucher : en entier, tout de suite.
+      const entier = !!quoi && !!pointage;
       const court = !entier && ouvert !== montre;
       ligne.classList.toggle('court', court);
-      ligne.classList.toggle('ouvert', !!quoi && !court && !(quoi === 'alerte' && entier));
-      // À côté des petites barres, une vingtaine de lettres par ligne : au-delà de quatre lignes, elle passe dessous.
-      ligne.classList.toggle('longue', entier && quoi === 'alerte' && grave!.phrase.length > 80);
-      ligne.classList.toggle('grave', quoi === 'alerte' && grave!.niveau === 'grave');
+      for (const e of [ligne, pile]) e.classList.toggle('ouvert', !!quoi && !court);
+      ligne.classList.toggle('grave', quoi === 'alerte' && estGrave);
+      forcee = false;
+      reduire.hidden = court;
+      if (grave) {
+        const enCourt = estGrave && court ? grave.court : undefined;
+        if (enCourt) [titreCourt.textContent, etatCourt.textContent] = [enCourt.titre, enCourt.etat];
+        texteAlerte.replaceChildren(...(enCourt ? [titreCourt, etatCourt] : [insecables(grave.phrase)]));
+        if (estGrave) annonceAlerte.setAttribute('aria-label', insecables(grave.phrase)); else annonceAlerte.removeAttribute('aria-label');
+      }
       for (const b of [titreOffre, titreTard, annonceAlerte]) if (entier) b.removeAttribute('aria-expanded'); else b.setAttribute('aria-expanded', String(!court));
       // Une réponse attendue sur la carte se dit toujours : rien d'autre n'est ouvert.
       const replie = libre && s.panneau && !pointage;
       messages.classList.toggle('replie', replie);
       messages.classList.toggle('file', replie && s.fileOuverte);
       if (replie) for (const n of noms) annonces[n].hidden = true;
-      ligne.hidden = !la.length || replie;
+      pile.hidden = ligne.hidden = !la.length || replie;
+      ranger();
       const { cachees } = s.recolte;
       trace.hidden = !libre || !(cachees.length || (replie && la.length));
       trace.classList.toggle('douce', !cachees.length && !(la.includes('alerte') && presse));

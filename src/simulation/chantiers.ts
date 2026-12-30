@@ -1154,11 +1154,11 @@ export function chantiersArretes(m: Monde, raison: (cle: string) => string | nul
     return [{ id: c.id, x: c.x, y: c.y, phrase: `Ce chantier n’avance plus depuis un jour, et tu as pourtant de quoi. ${motif ?? 'Mets-le en priorité pour qu’on s’y remette.'}` }];
   });
 }
-export function manquePour(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { ressource: IdRessource; manque: number }[] {
+export function manquePour(etat: EtatJeu, c: Chantier, jusqua?: IdEtape): { ressource: IdRessource; manque: number; /** Tout ce qu'il faut encore y apporter, ce manque compris. */ faut: number }[] {
   const la = disponible(etat);
   return entrees(resteDuChantier(etat, c, jusqua).reste).flatMap(([ressource, q]) => {
     const manque = Math.ceil(q - quantite(la, ressource) - 1e-6);
-    return manque > 0 ? [{ ressource, manque }] : [];
+    return manque > 0 ? [{ ressource, manque, faut: Math.max(manque, Math.ceil(q - 1e-6)) }] : [];
   }).sort((a, b) => b.manque - a.manque);
 }
 

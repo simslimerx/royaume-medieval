@@ -32,7 +32,7 @@ export { ABRIS, ETAPES_CHANTIER } from './donnees/chantiers';
 export type { DevisAchat, LettreLue } from './visites';
 export { acheterTerrain, devisAchat, lireLettre } from './visites';
 export type { PisteDessin, SentierDessin } from './pistes';
-export type { Alerte, NiveauAlerte } from './alertes';
+export type { Alerte, Court, NiveauAlerte } from './alertes';
 export type { ResultatAller } from './promenade';
 export { RAISONS_PROMENADE, allerA, arreterJoueur, avisJoueur, destination, placerJoueur, preparerMarche } from './promenade';
 export { type VueVoyage, voyageDuJoueur } from './voyage';
