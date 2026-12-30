@@ -7200,6 +7200,7 @@ async function marche(vue) {
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
   await o.attendre(700);
   await page.locator('.carte-famille [data-cle="renvoyer"]').click();
+  await page.waitForSelector('.carte-famille [data-cle="question/oui"]', { timeout: 8000 });
   await o.attendre(600);
   await photo('renvoyer-question');
   verifier(/^Renvoyer cette famille \? Ton estime baissera beaucoup Non Oui$/.test((await page.locator('.carte-famille .encadre-gens').innerText()).replace(/\s+/g, ' ')) && /douze jours/.test(await page.locator('.carte-famille [data-cle="question/oui"]').getAttribute('aria-label')) && !(await page.locator('.dialogue').count()), 'la question se pose dans la carte');
@@ -7519,8 +7520,9 @@ async function impots(vue) {
   await photo('racheter');
   const avant = await lire(() => [window.jeu.session.partie.etat.maisons.length, window.jeu.session.partie.etat.simulation.pieces]);
   await taper(o, '.carte-famille [data-cle="racheter"]');
-  await o.attendre(700);
-  const prix = Number(/Pour ([\d\s]+) pièces/.exec(await page.locator('.carte-famille .encadre-gens').innerText())?.[1].replace(/\s/g, ''));
+  await page.waitForSelector('.carte-famille [data-cle="question/oui"]', { timeout: 8000 });
+  await o.attendre(500);
+  const prix = Number(/Pour ([\d\s]+)\spièces/.exec(await page.locator('.carte-famille .encadre-gens').innerText())?.[1].replace(/\s/g, ''));
   verifier(prix >= 100 && (await lire(() => window.jeu.session.partie.etat.simulation.pieces)) === avant[1], `une question d’abord, avec le prix (${prix})`);
   await photo('racheter-question');
   await taper(o, '.carte-famille [data-cle="question/oui"]');
