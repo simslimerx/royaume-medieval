@@ -186,16 +186,13 @@ describe('faire effondrer', () => {
     const e = miner(place(l.e, milieu(l.case_(-1))), { filons: [{ bloc: `${Math.floor(v.x / 3)},${Math.floor(v.y / 3)}`, etage: -2, ressource: 'minerai_or', reste: 12 }] });
     const t = devant(e);
     expect(questionEffondrement(e, bouche())).toMatch(/^Il reste 12 morceaux de minerai d’or dans cette mine : ils seront perdus\. Tu récupères .*bûches/);
-    const posees: string[] = [];
-    let oui = false;
-    t.s.confirmer = (_t, texte, _o, suite) => { posees.push(texte); if (oui) suite(); };
     t.tenir(bouche());
     t.s.roulette.lancer('effondrer');
-    expect(posees).toHaveLength(1);
+    expect(t.s.roulette.crans.find((c) => c.question)!.sous).toMatch(/seront perdus/);
     expect(mine(t.s.partie.etat).effondrement).toBeUndefined();
-    oui = true;
     t.tenir(bouche());
     t.s.roulette.lancer('effondrer');
+    t.s.roulette.lancer('+oui');
     expect(mine(t.s.partie.etat).effondrement).toBeDefined();
     t.tenir(bouche());
     expect(lignes(t)).toContain('renoncer');

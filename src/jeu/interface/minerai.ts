@@ -103,7 +103,7 @@ export class RecolteMinerale extends Recolte {
     if (id === 'roche-suite') return this.session.prendreTerre('galerie');
     if (id !== 'effondrer' || !c || !('roche' in c)) return super.faire(id);
     const texte = questionEffondrement(this.pays, c.roche);
-    if (texte) this.session.confirmer('Faire effondrer cette mine ?', texte, 'Faire effondrer', () => {
+    if (texte) this.demander('Faire effondrer cette mine ?', texte, 'Faire effondrer', () => {
       if (this.appliquer(faireEffondrer(this.pays, c.roche)) && !this.session.message) this.session.avis('C’est décidé : il faut quatre heures à l’entrée. Tu peux encore y renoncer.', 'info', true);
     });
   }

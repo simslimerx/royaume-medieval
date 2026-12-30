@@ -44,6 +44,8 @@ export interface Cran {
   vers?: LigneFiche['vers'];
   /** Le titre de ce qui est dessous. */
   section?: true;
+  /** La question avant un geste sans retour, sous l'action touchée : `bref` et `sous`, puis « Oui ». */
+  question?: true;
   /** « Le reste » : replié ou non. */
   reste?: 'ferme' | 'ouvert';
   /** Grisé pour de bon : il ne répond pas au doigt. */
@@ -59,6 +61,7 @@ const MODIFIER = fixe({ id: '+modifier', nom: 'Modifier', icone: 'construire', o
 const RETOUR = fixe({ id: '+retour', nom: 'Revenir', icone: 'retour', ou: 'titre' });
 const ANNULER = fixe({ id: '+annuler', nom: 'Fermer', icone: 'croix', ou: 'titre' });
 export const RESTE = '+reste';
+export const OUI = '+oui';
 const ICONES: Readonly<Record<string, NomIcone>> = {
   'gibier-observer': 'regarder', 'gibier-titre': 'royaume', 'gibier-attendre': 'heure', 'gibier-arreter': 'croix', 'chien-dresser': 'sabot', 'chien-dresse': 'valider',
   abandonner: 'supprimer', battant: 'porte', barrer: 'barrer', afficher: 'plume', aller: 'lieux', arreter: 'croix', voyage: 'croix', avis: 'plume', batir: 'construire', champ: 'jardin', chauffer: 'soleil', commerce: 'commerce', conditions: 'commerce', couper: 'agir', culture: 'ble', debroussailler: 'serpe', devant: 'vite',
@@ -108,6 +111,7 @@ const DEHORS = 90;
 const ACTION = { mini: 44, air: 8, nom: 17, sous: 16, jauge: 7 };
 const SECTION = { mini: 36, air: 14 };
 const HAUT_RESTE = 42;
+const QUESTION = { air: 16, bouton: 42 };
 const HAUT_GESTES = 52;
 /** Le titre : au moins `mini`, l'air, une ligne du nom, une ligne de ce qu'il faut savoir. */
 const TETE = { mini: 42, air: 15, titre: 18, sous: 16 };
@@ -173,6 +177,7 @@ export class Roulette {
   /** Les actions que l'on voit d'abord : décidé à l'ouverture, pour que rien ne passe d'un côté à l'autre sous le doigt. */
   private premieres: Set<string> | null = null;
   private deplie = false;
+  private question: { id: string; titre: string; texte: string; oui(): void } | null = null;
   /** Ligne visée ; -1 : aucune. */
   index = 0;
   /** Ce qui est passé au-dessus, dans un menu plus haut que l'écran (px). */
@@ -224,6 +229,7 @@ export class Roulette {
     this.index = 0;
     this.premieres = null;
     this.deplie = false;
+    this.question = null;
     if (!this.lire()) return false;
     // Un seul panneau à la fois.
     this.s.fileOuverte = false;
@@ -280,6 +286,12 @@ export class Roulette {
     const enLigne = lignes.filter((c) => c.ou === 'ligne');
     const [avant, apres] = [enLigne.filter((c) => premieres.has(c.id)), enLigne.filter((c) => !premieres.has(c.id))];
     const combien = apres.filter((c) => !c.section).length;
+    // La question se pose juste sous l'action touchée ; l'action partie, elle n'a plus lieu d'être.
+    const { question: q } = this;
+    const chez = q && [avant, apres].find((l) => l.some((c) => c.id === q.id));
+    if (q && chez) chez.splice(chez.findIndex((c) => c.id === q.id) + 1, 0, { ...fixe({ id: OUI, nom: 'Oui', icone: 'valider', ou: 'ligne' }), bref: q.titre, sous: q.texte, question: true });
+    else this.question = null;
+    if (chez === apres) this.deplie = true;
     const reste: Cran[] = combien ? [{ ...fixe({ id: RESTE, nom: 'Le reste', icone: 'plus', ou: 'ligne' }), note: String(combien), detail: `${combien} autre${combien > 1 ? 's' : ''} action${combien > 1 ? 's' : ''}`, reste: this.deplie ? 'ouvert' : 'ferme' }] : [];
     const fin = [...lignes.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : []), ANNULER];
     this.tous_ = [...avant, ...reste, ...apres, ...fin];
@@ -312,6 +324,7 @@ export class Roulette {
   private hautDe(c: Cran): number {
     if (c.reste) return HAUT_RESTE;
     if (c.section) return Math.max(SECTION.mini, SECTION.air + this.plier(c.bref, this.large - 24 - (c.note ? this.mesurer(c.note, 'sous') + 10 : 0), 'titre') * TETE.titre);
+    if (c.question) return QUESTION.air + this.plier(c.bref, this.large - 24, 'nom') * ACTION.nom + this.plier(c.sous, this.large - 24, 'sous') * ACTION.sous + QUESTION.bouton;
     const large = this.large - AUTOUR.ligne - (c.vers ? AUTOUR.chevron : 0) - (c.saisons ? AUTOUR.saisons : 0) - (c.culture || c.dessin ? AUTOUR.image : 0);
     return Math.max(ACTION.mini, ACTION.air + this.plier(c.bref, large, 'nom') * ACTION.nom + this.plier(c.sous, large, 'sous') * ACTION.sous + (c.avancement === undefined ? 0 : ACTION.jauge));
   }
@@ -478,8 +491,11 @@ export class Roulette {
       this.tenue = false;
       return this.deplier(!this.deplie);
     }
-    const { ancre, s } = this;
+    const { ancre, s, question } = this;
+    // Toucher encore l'action annule la question.
+    if (question && c?.id === question.id) return this.demander(null);
     this.fermer();
+    if (question && c?.question) return question.oui();
     if (!c || !ancre || c.id === ANNULER.id) return;
     if (c.id === RETOUR.id || c.vers) {
       if (c.vers) s.recolte.entrer(c.vers);
@@ -493,9 +509,27 @@ export class Roulette {
       s.nouvelleAction();
       return s.avis(c.detail, 'limite', true);
     }
-    s.recolte.faire(c.id);
+    let q: Roulette['question'] = null;
+    s.surPlace = (titre, texte, _oui, suite) => { q = { id: c.id, titre, texte, oui: suite }; };
+    try { s.recolte.faire(c.id); } finally { s.surPlace = null; }
     s.vibrer(10);
+    if (q) {
+      this.ancre = ancre;
+      return this.demander(q);
+    }
     if (!s.message && !s.recolte.muette(c.id)) s.avis(c.sorte === 'demandee' ? 'C’est arrêté.' : `${c.nom} : c’est noté.`);
+  }
+  /** Pose la question sur place, ou la retire. */
+  private demander(q: Roulette['question']): void {
+    this.question = q;
+    this.tenue = false;
+    this.lire();
+    this.placer(true);
+    if (!q) return;
+    // Entière sous les yeux, même dans une longue liste ; l'action reste visée : « Oui » se touche exprès.
+    const bas = this.debut(this.index + 2);
+    this.defil = Math.max(this.defil, Math.min(this.defilMax, bas - this.place.vue));
+    this.version++;
   }
   fermer(): void {
     if (!this.ancre) return;

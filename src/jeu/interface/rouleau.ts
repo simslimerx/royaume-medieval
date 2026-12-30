@@ -41,7 +41,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   let tetes = '';
   /** Les lignes viennent de changer sous le doigt : ce toucher-là visait l'ancienne. */
   let changee = -Infinity;
-  let lignes: { b: HTMLButtonElement; nom: HTMLElement; sous: HTMLElement; note: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
+  let lignes: { b: HTMLElement; /** Ce que lit la voix. */ dit: HTMLElement; nom: HTMLElement; sous: HTMLElement; note: HTMLElement; part: HTMLElement; jauge: HTMLElement }[] = [];
   // Trop long et resté ouvert, il se tire directement.
   let tire: { id: number; y: number; depuis: number; bouge: boolean } | null = null;
   fenetre.addEventListener('pointerdown', (e) => { tire = { id: e.pointerId, y: e.clientY, depuis: r.defil, bouge: false }; });
@@ -73,6 +73,12 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     const image = c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : icone(c.icone);
     const dedans = c.ou === 'titre' ? [image] : c.ou === 'geste' ? [image, nom] : c.section ? [nom, note] : c.reste ? [nom, note, h('span', 'suite-cran')]
       : [image, h('span', 'mots-cran', nom, sous, jauge), ...(c.saisons ? [h('span', 'saisons-cran', ...SAISONS.map(([s, lettre]) => h('i', c.saisons!.includes(s) ? s : 'non', c.saisons!.includes(s) ? lettre : '')))] : []), ...(c.vers ? [h('span', 'suite-cran')] : [])];
+    if (c.question) {
+      const b = bouton('oui-cran', () => r.lancer(c.id), 'Oui');
+      const boite = h('div', 'cran question-cran', nom, sous, b);
+      lignes.push({ b: boite, dit: b, nom, sous, note, part, jauge });
+      return boite;
+    }
     const genre = c.ou === 'titre' ? 'titre-cran' : c.ou === 'geste' ? 'geste-cran' : c.section ? 'section-cran' : c.reste ? 'reste-cran' : 'action-cran';
     const b = bouton(`cran ${genre}`, () => {
       if (vientDeTirer) return void (vientDeTirer = false);
@@ -82,7 +88,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     b.dataset.cran = c.id;
     // La souris vise en passant.
     b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && r.visee?.id !== c.id) r.viserId(c.id); });
-    lignes.push({ b, nom, sous, note, part, jauge });
+    lignes.push({ b, dit: b, nom, sous, note, part, jauge });
     return b;
   };
   return {
@@ -143,8 +149,8 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         if (c.id === RESTE) x.b.setAttribute('aria-expanded', String(c.reste === 'ouvert'));
         // La voix, et la souris qui s'arrête, ont le nom entier et l'effet.
         const dit = `${c.nom}${c.detail ? ` : ${insecables(c.detail)}` : ''}`;
-        x.b.setAttribute('aria-label', dit);
-        x.b.title = dit;
+        x.dit.setAttribute('aria-label', c.question ? `Oui : ${c.bref} ${insecables(c.sous)}` : dit);
+        if (!c.question) x.b.title = dit;
         x.b.dataset.sorte = c.sorte;
         x.b.classList.toggle('vise', i === index);
         x.b.classList.toggle('pale', !!c.pale);

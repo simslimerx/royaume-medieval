@@ -105,11 +105,12 @@ describe('un tas posé sur un champ', () => {
     const { e, p } = surUnChamp();
     const t = devant(e, p);
     tenir(t, p);
-    const demande = vi.fn();
-    t.s.confirmer = demande;
+    t.s.confirmer = vi.fn();
     t.s.roulette.lancer('~supprimer');
-    expect(demande.mock.calls[0]![0]).toBe('Enlever ce champ ?');
-    demande.mock.calls[0]![3]();
+    expect(t.s.confirmer, 'la question se pose sur place').not.toHaveBeenCalled();
+    expect(t.s.roulette.crans.find((c) => c.question)!.bref).toBe('Enlever ce champ ?');
+    expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(1);
+    t.s.roulette.lancer('+oui');
     expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(0);
     expect(t.s.partie.etat.simulation!.stocks.some((s) => s.id === 'sol-essai')).toBe(true);
   });
