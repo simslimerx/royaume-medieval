@@ -15,7 +15,7 @@ import { centreDeGravite, versMonde } from '../modele/geometrie';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
-import { enPlace, estRefermee, piecesOtees, restesAPart, sallesEnPlace, sansSalles } from './pieces-otees';
+import { enPlace, trousEnPlace, estRefermee, piecesOtees, restesAPart, sallesEnPlace, sansSalles } from './pieces-otees';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
@@ -621,10 +621,10 @@ const ouvrage = (cle: string): string => cle.slice(cle.indexOf('/') + 1);
 function remettre(m: Monde, cote: Lot, d: PlanMaison, siens: readonly Lot[]): void {
   const restees = sansSalles(d, new Set(cote.b!.pieces));
   const gardees = new Set((restees.salles ?? []).map((s) => s.id));
-  const vus = siens.map((l) => ({ l, h: sansSalles(l.h!, new Set((l.h!.salles ?? []).map((s) => s.id).filter((id) => !sallesEnPlace(l.h!, d, gardees).has(id)))) })).filter(({ h }) => h.pieces.length);
-  if (!vus.some(({ h }) => h.pieces.some((p) => !gardees.has(p.salle ?? p.id)))) return;
-  const la = vus.map(({ h }) => enPlace(h, [d]));
-  const encore = enPlace(restees, vus.map(({ h }) => h), true);
+  const vus = siens.map((l) => ({ l, h: sansSalles(l.h!, new Set((l.h!.salles ?? []).map((s) => s.id).filter((id) => !sallesEnPlace(l.h!, d, gardees).has(id)))) }));
+  const la = vus.map(({ l, h }) => ({ ...enPlace(h, [d]), ...trousEnPlace(l.h!, [d]) }));
+  if (!vus.some(({ h }, i) => h.pieces.some((p) => !gardees.has(p.salle ?? p.id)) || Object.keys(la[i]!).some((k) => /^(porte|fenetre)\//.test(k)))) return;
+  const encore = { ...enPlace(restees, vus.map(({ h }) => h), true), ...trousEnPlace(restees, siens.map((l) => l.h!)) };
   const aPart = restesAPart(d, m.sim.ouvrages?.bouts ?? []);
   const [plan, reste] = [planDe(d), planDe(restees)];
   for (const [cle, q] of Object.entries(cote.postes)) {

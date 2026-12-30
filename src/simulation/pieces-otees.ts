@@ -136,14 +136,20 @@ function long(x: { a: Vec; b: Vec }, y: { a: Vec; b: Vec }): number {
   return Math.max(0, Math.min(l, Math.max(s.le, t.le)) - Math.max(0, Math.min(s.le, t.le)));
 }
 const trousDe = (h: PlanMaison) => placerOuvertures(h).map((o) => ({ cle: `${o.ouverture.type}/${modeleOuverture(o.ouverture)}`, p: versMonde(h, o.centre) }));
+/** Ses portes et ses fenêtres qui étaient déjà là dans `ref`, au même point, quelle que soit la pièce : en défaisant une pièce, la fenêtre reste un moment sur un mur libre. */
+export function trousEnPlace(x: PlanMaison, ref: readonly PlanMaison[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  const trous = ref.flatMap(trousDe);
+  for (const o of trousDe(x)) if (trous.some((y) => y.cle === o.cle && distance(o.p, y.p) <= PRES)) r[o.cle] = (r[o.cle] ?? 0) + 1;
+  return r;
+}
 /** Ce que `x` a de pareil et au même endroit que `ref`, en quantités : « mur/bois » → mètres. Un mur du dehors devenu cloison, ou l'inverse, est toujours là ; `cloisons` : pas l'inverse, la cloison est alors de trop. */
 export function enPlace(x: PlanMaison, ref: readonly PlanMaison[], cloisons = false): Record<string, number> {
   const r: Record<string, number> = {};
   const compter = (cle: string, q: number): void => { if (q > 1e-9) r[cle] = (r[cle] ?? 0) + q; };
   const murs = ref.flatMap(mursDe);
   for (const s of mursDe(x)) compter(s.cle, Math.min(distance(s.a, s.b), murs.reduce((n, y) => n + (y.matiere === s.matiere && !(cloisons && s.cle.startsWith('cloison') && y.cle !== s.cle) ? long(s, y) : 0), 0)) * s.part);
-  const trous = ref.flatMap(trousDe);
-  for (const o of trousDe(x)) if (trous.some((y) => y.cle === o.cle && distance(o.p, y.p) <= PRES)) compter(o.cle, 1);
+  Object.assign(r, trousEnPlace(x, ref));
   const lieux = ref.flatMap((h) => solsDedans({ ...h, souvenirs: undefined }).map((l) => ({ toit: h.toit, l, forme: formeDe(h, l.salleId) })));
   for (const l of solsDedans({ ...x, souvenirs: undefined })) {
     const forme = formeDe(x, l.salleId);

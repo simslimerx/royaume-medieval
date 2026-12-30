@@ -189,6 +189,20 @@ describe('remettre à l’identique, en plusieurs gestes et dans n’importe que
       expect(rendu(pleine, heures(e, 8))).toEqual({});
     }
   });
+  it.each([['fenetre', 22.5, 20], ['porte', 20, 22.5]] as const)('un mur de la rallonge ôté, puis toute la maison, puis tout remis, avec la %s de l’autre pièce : rien à payer', (type, x, y) => {
+    const pleine = batiTout(percer(plan2, type, x, y));
+    const [trou] = trousDe(pleine).filter((o) => Math.hypot(o.x - p(x, y).x, o.y - p(x, y).y) < 1);
+    for (const zone of [EST, [19, 19, 24.9, 26]] as const satisfies readonly Rect[]) {
+      let e = heures(oterMurs(pleine, zone, 1), 1);
+      for (const h of e.maisons.filter((q) => q.id === ID || !deux.maisons.some((z) => z.id === q.id))) e = ok(M.supprimerMaison(e, h.id)).etat;
+      e = heures(e, 1);
+      for (const h of (e.enceintes ?? [])) e = ok(M.supprimerMaison(e, h.id)).etat;
+      e = minute(tracer(minute(tracer(minute(e), [20, 20, 25, 25])), LA));
+      e = minute(ok(M.poserOuvertureAuPoint(e, type, trou!, 0.1)).etat);
+      expect(portrait(e)).toBe(portrait(pleine));
+      expect(aFaire(e)).toEqual({ quantites: {}, heures: 0 });
+    }
+  });
   it('la porte reposée ailleurs sur la pièce revenue se paie', () => {
     const pleine = batiTout(percer(plan2, 'porte', 29, 22.5));
     const e = minute(percer(minute(tracer(heures(oterMurs(pleine, EST), 1), LA)), 'porte', 27, 24.5));
