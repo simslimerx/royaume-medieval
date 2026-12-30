@@ -139,16 +139,17 @@
 .std-r .vaut-r { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .std-r .marches-r { display: block; width: 100%; padding: 9px 10px; text-align: left; }
 .std-r > .marches-r, .rangees-r + .deux-std .marches-r { margin-top: 8px; }
-.tete-r { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; align-items: center; }
-.tete-r > .portrait { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; }
-.tete-r > b { align-self: end; font-size: 16px; }
-.tete-r > em { align-self: start; font-style: normal; }
-.tete-r > em, .bas-r { font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.niveau-std { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.niveau-std > .portrait { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; }
+.niveau-std > b { align-self: end; font-size: 16px; }
+.niveau-std > em { align-self: start; font-style: normal; }
+.niveau-std > em, .bas-r { font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
 .bas-r { display: block; margin-top: 5px; }
 .escalier-r { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; align-items: end; margin-top: 8px; }
 .escalier-r > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .escalier-r i { width: 100%; border-radius: 4px 4px 0 0; background: #a9823f; }
 .escalier-r small { font-size: 11.5px; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; color: var(--encre-douce); }
+@media (max-width: 345px) { .escalier-r small { font-size: 10px; } }
 .escalier-r .toi-m i { background: var(--accent); }
 .escalier-r .toi-m small { color: var(--accent); font-weight: 700; }
 .escalier-r .apres-m i { border: 1px dashed var(--trait); border-bottom: 0; background: none; }
