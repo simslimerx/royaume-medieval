@@ -433,7 +433,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
     const mini = e.closest('.roulette, .petit-menu, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
     // En haut de l'écran, plus petits à l'œil que sous le doigt : ce qui répond compte (`::before`).
-    const autour = e.closest('.haut, .rangee-vie, .question-cran, .outils-bulle') ? getComputedStyle(e, '::before') : null;
+    const autour = e.closest('.haut, .rangee-vie, .question-cran, .outils-bulle, .tiroir-res') ? getComputedStyle(e, '::before') : null;
     const sous = (cote) => Math.max(b[cote], parseFloat(autour?.[cote]) || 0);
     if (sous('width') < mini || sous('height') < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
     // Le nom d'une version, sous sa carte ou dans son menu, finit par des points s'il est long : c'est voulu, et il est dit en entier à la voix.
@@ -2999,7 +2999,10 @@ async function recolte(vue) {
   await toucherBande();
   const tiroirRes = page.locator('.tiroir-res');
   const vues = await tiroirRes.locator('.case-tiroir').evaluateAll((l) => l.map((x) => ({ nom: x.lastElementChild.textContent, q: x.querySelector('b').textContent, l: Math.round(x.getBoundingClientRect().width), coupe: x.scrollWidth > x.clientWidth + 1 })));
-  verifier(vues.length === 12 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `douze cases, les quatre de la bande d’abord (${JSON.stringify(vues)})`);
+  const nombreDe = (x) => Number(x.q.replace(/[^\d]/g, ''));
+  verifier(vues.length > 4 && vues.length <= 20 && vues.slice(0, 4).map((x) => x.nom).join() === 'Bois,Pierre,Nourriture,Pièces' && vues.slice(4).every((x) => nombreDe(x) > 0) && new Set(vues.map((x) => x.l)).size <= 2 && !vues.some((x) => x.coupe), `les quatre de la bande, puis seulement ce que l’on a (${JSON.stringify(vues)})`);
+  const hautTiroir = await tiroirRes.evaluate((e) => [e.offsetHeight, innerHeight, e.scrollHeight <= e.clientHeight, [...e.querySelectorAll('.case-tiroir')].map((x) => x.offsetHeight)]);
+  verifier(hautTiroir[2] && (vue !== 'portrait' || hautTiroir[0] < hautTiroir[1] / 2) && Math.min(...hautTiroir[3]) <= 42, `le tiroir est bas (${JSON.stringify(hautTiroir)})`);
   await photo('tiroir-reserves');
   await toucherBande();
   verifier(!(await tiroirRes.isVisible()), 'retoucher la bande le referme');

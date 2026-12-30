@@ -84,22 +84,20 @@ export interface CaseTiroir {
   texte: string;
   dit: string;
   alerte: boolean;
-  /** On n'en a pas : en pâle. */
-  zero: boolean;
 }
-const CASES_TIROIR = 12;
-/** Sous la bande : ses quatre cases, puis ce que l'on a, puis ce que l'on n'a pas, toujours dans l'ordre de la page Réserves. Trois rangées au plus : ce qui manque à un chantier passe d'abord. */
+/** Cinq rangées de quatre : le tiroir reste sous la moitié d'un téléphone. */
+const CASES_TIROIR = 20;
+/** Les noms longs, en un mot, pour tenir sous leur case ; la voix dit le nom entier. */
+const NOMS_TIROIR: Partial<Record<IdRessource, string>> = { graines_plants: 'Graines' };
+/** Sous la bande : ses quatre cases, même à zéro, puis seulement ce que l'on a. Ce qui manque à un chantier d'abord, puis l'ordre de la page Réserves. */
 export function lireTiroir(etat: EtatJeu): CaseTiroir[] | null {
   const bande = lireBande(etat);
   if (!bande) return null;
   const NOMS = { bois: 'Bois', pierre: 'Pierre', nourriture: 'Nourriture', pieces: 'Pièces' } as const;
   const [tout, manquent] = [disponible(etat), new Set(aTrouver(etat).map((m) => m.id))];
-  const rang = (c: CaseTiroir): number => (c.alerte ? 0 : c.zero ? 2 : 1);
-  const autres = parRubrique(lignes(tout), true, !!minerauxDe(etat)).flatMap((g) => g.lignes).filter((l) => l.id !== 'bois' && l.id !== 'pierre')
-    .map((l): CaseTiroir => ({ id: l.id, nom: l.nom, texte: bref(l.quantite), dit: l.quantite ? quantiteEnClair(l.id, l.quantite) : `${l.nom} : rien`, alerte: manquent.has(l.id), zero: !l.quantite }));
-  const vues = new Set([...autres].map((c, i) => ({ c, i })).sort((a, b) => rang(a.c) - rang(b.c) || a.i - b.i).slice(0, CASES_TIROIR - bande.length).map((x) => x.c));
-  const gardees = autres.filter((c) => vues.has(c));
-  return [...bande.map((c): CaseTiroir => ({ ...c, nom: NOMS[c.id], zero: false })), ...gardees.filter((c) => !c.zero), ...gardees.filter((c) => c.zero)];
+  const autres = parRubrique(lignes(tout), false, !!minerauxDe(etat)).flatMap((g) => g.lignes).filter((l) => l.id !== 'bois' && l.id !== 'pierre' && l.quantite > 0)
+    .map((l): CaseTiroir => ({ id: l.id, nom: NOMS_TIROIR[l.id] ?? l.nom, texte: bref(l.quantite), dit: quantiteEnClair(l.id, l.quantite), alerte: manquent.has(l.id) }));
+  return [...bande.map((c): CaseTiroir => ({ ...c, nom: NOMS[c.id] })), ...autres.filter((c) => c.alerte), ...autres.filter((c) => !c.alerte)].slice(0, CASES_TIROIR);
 }
 
 // ── La page
