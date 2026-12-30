@@ -43,7 +43,7 @@ export function prochainPassage(jour: number, reputation?: number): { jour: numb
 }
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
 export const prixVente = (r: IdRessource): number => coutRessource(r) * (ATTENDUES.has(r) ? MARCHAND.cher : MARCHAND.vente);
-export const ilAchete = (r: IdRessource): boolean => RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee';
+export const ilAchete = (r: IdRessource): boolean => (RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
 export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));

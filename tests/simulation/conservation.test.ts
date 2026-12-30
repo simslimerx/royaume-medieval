@@ -219,6 +219,23 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(e.simulation!.bilan.use.outils ?? 0).toBeGreaterThan(0);
   });
 
+  it.each([1, 2, 3])('les livres : peaux et cuir au pupitre, un livre fini, commencé ou abandonné (graine %i)', (graine) => {
+    const a = creerAlea(800 + graine);
+    let e = donner(base(a.entier(20, 180)), 'outils', 6, p(10, 13));
+    for (const [i, type] of (['pupitre_copiste', 'bibliotheque'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5.2 + i * 1.95, 7.7), angle: 0 })).etat;
+    e = batiTout(e);
+    const pupitre = e.meubles.find((x) => x.type === 'pupitre_copiste')!.id;
+    (['copiste', 'transporteur'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = epandre(epandre(loger(e), 'peaux', a.entier(10, 20), p(14, 15), 5), 'cuir', a.entier(6, 10), p(18, 15), 3);
+    e = jouer(e, a, 'livres', graine, 14, (x, h) => {
+      const f = S.lireFours(x)!.fours.find((y) => y.objetId === pupitre)?.fournee;
+      // Il y renonce de temps en temps, ou en demande deux à la suite.
+      if (f?.annulable && f.avancement < 0.2 && h.chance(0.1)) return tenter(x, S.annulerFournee(x, f.id));
+      return h.chance(0.3) ? tenter(x, S.lancerFournee(x, { objetId: pupitre, recette: 'livre', encore: 1 })) : ordre(x, h);
+    });
+    expect(bilan(e, 'fabrique', 'livres')).toBeGreaterThan(0);
+  });
+
   it.each([1, 2])('un village autour : on y achète, on y vend, on y travaille (graine %i)', (graine) => {
     const a = creerAlea(500 + graine);
     let e = avecSim(donner(unVillage(3), 'bois', 40, p(30, 30)), { pieces: 400 });

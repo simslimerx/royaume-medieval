@@ -46,6 +46,9 @@ export const VEILLEE = { heure: 19, instruments: { instrument: 0.03, harpe: 0.05
 /** Les beaux meubles : à partir de ce niveau, chaque sorte posée ajoute tant de points d'estime par jour, jusqu'à `max` ; et fait venir plus de journaliers, jusqu'à `visiteurs`. */
 export const BEAUTE = { niveau: 5, parSorte: 0.01, max: 0.1, visiteurs: 0.1 } as const;
 
+/** Les livres rangés dans un meuble de la maison : points d'estime par jour et par livre, jusqu'à `max`. */
+export const LIVRES = { parLivre: 0.01, max: 0.1 } as const;
+
 /** Le bois du bûcher est sec : part en moins au feu, si l'un d'eux en garde au moins `min` à moins de `rayon` m de lui. */
 export const BOIS_SEC = { type: 'bucher', part: 0.12, min: 1, rayon: 40 } as const;
 /** Une matière déjà triée, à portée de main : part d'ouvrage en moins pour qui taille, cuit ou fond à moins de `rayon` m. */

@@ -15,6 +15,7 @@ import { caveVoutee, crochetsCheminee, sechoirHerbes } from './conserves';
 import { cheminee, fourneau } from './cuissons-nobles';
 import { cuveBiere, metierTisser, meuleBras } from './pain-toile';
 import { egouttoir, mouleChandelles, rouet } from './laine-lait';
+import { bibliotheque, pupitreCopiste } from './livres';
 import { ratelierFoin } from './etable';
 import { atrePierre, foyer } from './feux';
 import { enclume, souffletForge } from './forge';
@@ -217,6 +218,8 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   cuve_biere: cuveBiere,
   metier_tisser: metierTisser,
   ecrin_gemmes: ecrinGemmes,
+  pupitre_copiste: pupitreCopiste,
+  bibliotheque,
 };
 
 export interface OptionsMeuble {

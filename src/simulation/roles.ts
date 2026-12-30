@@ -6,7 +6,7 @@ import type { Vec } from '../rendu/contrat';
 import { estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, LIVRES, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
@@ -216,6 +216,24 @@ export function saisissable(m: Pick<Monde, 'etat'>, s: Stock, r: IdRessource, no
 export const estimeDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BEAUTE.max, posesDe(m.etat).beaux * BEAUTE.parSorte) : 0);
 /** Combien de fois plus de visiteurs elle attire. */
 export const attraitDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => 1 + (BEAUTE.visiteurs * estimeDesMeubles(m)) / BEAUTE.max;
+
+// ───────────── Les choses de prix ─────────────
+
+/** Ce que gardent les meubles de ses propres maisons : ni ce qui traîne, ni ce qui est dehors, ni chez une famille. */
+export function rangeChezSoi(m: Pick<Monde, 'etat' | 'sim'>, r: IdRessource): number {
+  let n = 0;
+  for (const s of m.sim.stocks) {
+    const q = s.genre === 'reserve' ? quantite(s.contenu, r) : 0;
+    const maison = q > 0 ? conteneursDe(m.etat).get(s.id)?.maisonId ?? null : null;
+    if (maison !== null && !maisonsPrises(m.etat).has(maison)) n += q;
+  }
+  return n;
+}
+export const livresChezSoi = (m: Pick<Monde, 'etat' | 'sim'>): number => Math.floor(rangeChezSoi(m, 'livres') + 1e-6);
+/** Estime gagnée par jour grâce aux livres. */
+export const estimeDesLivres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(LIVRES.max, livresChezSoi(m) * LIVRES.parLivre) : 0);
+/** Tout ce qu'une belle maison donne d'estime par jour : ses meubles, ses livres. */
+export const estimeDeLaMaison = (m: Pick<Monde, 'etat' | 'sim'>): number => estimeDesMeubles(m) + estimeDesLivres(m);
 
 // ───────────── Le dehors ─────────────
 

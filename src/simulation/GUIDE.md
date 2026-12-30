@@ -884,6 +884,20 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 
 `recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
 
+## Les livres et les bijoux (chapitre 6)
+
+Mêmes tables que les fours, elles aussi. Sans pupitre ni établi, un pays ne change pas : aucun travail, aucun tirage, aucun champ écrit.
+
+| Atelier | Où | Entre | Ouvrage | Sort | Métier |
+|---|---|---|---|---|---|
+| `pupitre_copiste` (meuble) | pièce couverte | 2 peaux, 1 cuir | 40 h | 1 livre | copiste, obligatoire |
+
+- **Le copiste** à la solde écrit sans un ordre (`seul`), en laissant 2 cuirs et 2 peaux.
+- **`rangeChezSoi(m, ressource)`** (`roles.ts`) : ce que gardent les meubles de ses propres maisons. Ni un tas, ni un dépôt du dehors, ni une maison louée. C'est ce qui compte pour l'estime (`estimeDesLivres`, `LIVRES`) et pour les rangs. `estimeDeLaMaison` réunit tout ce qui vient de chez soi : `village.ts` ne lit qu'elle.
+- **Les rangs** (`LIVRES_DU_RANG`, `donnees/richesse.ts`) : petite noblesse, six livres ; haute noblesse, douze. Il en manque : `richesse.savoir` retient le jour, et la lettre vient quand même 24 jours plus tard. Rien n'est demandé pour un rang tenu, une lettre déjà partie ou un rang déjà refusé une fois. Lire : `lireRichesse(etat).prochain.livres` (`faut`, `la`, `jours`) ; alerte `rang_livres:<rang>`.
+- **Vendre** : le marchand prend toujours `MARCHAND.prix`, même au-dessus de son niveau.
+- **Dessin** : `src/rendu/meubles/livres.ts` ; la bibliothèque se remplit par `plein`.
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

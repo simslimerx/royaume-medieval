@@ -38,7 +38,7 @@ export const SAC_DOUBLE = 59;
 
 /** Charge d'une unité, à comparer à la capacité de portage. Absent : 1. */
 export const POIDS: Readonly<Partial<Record<IdRessource, number>>> = {
-  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3,
+  pierre: 1.25, gres: 1.25, calcaire: 1.25, minerai_mithril: 1.25, minerai_runite: 1.5, mithril: 0.4, runite: 1.5, plomb: 1.5, marbre: 1.5, pierre_taillee: 1.25, briques: 1.25, tuiles: 1.25, ble: 0.5, paille: 0.4, fourrage: 0.4, osier: 0.4, pain: 0.2, graines_plants: 0.2, outils: 0.5, plumes: 0.2, tissu: 0.3, clous: 0.2, bougies: 0.1, oeufs: 0.05, fil: 0.1, fourrures: 0.3, livres: 0.3,
 };
 
 /** Ressources qui se gâtent à terre, en plus de la nourriture. */
@@ -65,7 +65,7 @@ export const RESERVES_ARTICLE: Readonly<Record<string, string>> = {
   casier_vin: 'un casier à vin', coffre_grain: 'une maie à grain', cellier: 'un rayonnage de cellier', armoire_etoffes: 'une armoire à étoffes', perche_peaux: 'une perche à peaux', armoire_peaux: 'une armoire à peaux', armoire_apparat: 'une armoire d’apparat', bucher: 'un bûcher', aire_depot: 'une aire de dépôt', aire_couverte: 'une aire couverte', casier_bois: 'un casier de rangement', rangee_bois: 'une rangée de casiers', casier_pierre: 'un casier de pierre', rangee_pierre: 'une rangée de casiers de pierre', casier_marbre: 'un casier de marbre', rangee_marbre: 'une rangée de casiers de marbre', depot_bois: 'un dépôt de bois massif', depot_pierre: 'un dépôt de pierre', depot_marbre: 'un dépôt de marbre', meule_foin: 'une meule de foin',
   mangeoire: 'une mangeoire', ratelier_foin: 'un râtelier à foin', tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
   sechoir_herbes: 'un séchoir à herbes', crochets_cheminee: 'des crochets de cheminée', cave_voutee: 'une cave voûtée', fumoir: 'un fumoir',
-  parc_minerai: 'un parc à minerai', appentis_charbon: 'un appentis à charbon', ratelier_barres: 'un râtelier à barres', ecrin_gemmes: 'un écrin à gemmes',
+  parc_minerai: 'un parc à minerai', appentis_charbon: 'un appentis à charbon', ratelier_barres: 'un râtelier à barres', ecrin_gemmes: 'un écrin à gemmes', bibliotheque: 'une bibliothèque',
   garde_feu: 'un garde-feu', chaudron_cuivre: 'un chaudron de cuivre', mortier_bronze: 'un mortier de bronze', pichets_etain: 'des pichets d’étain', vaisselier_etain: 'un vaisselier d’étain', evier_gres: 'un évier de grès',
   coffre: 'un coffre', etagere: 'une étagère', tonneau: 'un tonneau', panier: 'un panier', armoire: 'une armoire', buffet: 'un buffet', commode: 'une commode', cabinet_tiroirs: 'un cabinet à tiroirs', armoire_marquetee: 'une armoire marquetée', armoire_joyaux: 'une armoire à joyaux',
   coutellerie_acier: 'une coutellerie d’acier', miroir_argent: 'un miroir d’argent', gueridon_marbre: 'un guéridon de marbre', aiguiere_argent: 'une aiguière d’argent', nef_or: 'une nef de table en or',

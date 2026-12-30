@@ -78,7 +78,7 @@ export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   tapissier: 'fait fauteuils, canapés et tapisseries',
   verrier: 'fait les vitraux et les fenêtres à losanges',
   fondeur: 'fond le métal, et fait lustres et candélabres',
-  copiste: 'peint les portraits',
+  copiste: 'écrit et relie les livres, et peint les portraits',
   ebeniste: 'fait les beaux meubles : commodes, secrétaires, tables sculptées',
   marbrier: 'fait cheminées, tables et bassins de marbre',
   brodeur: 'brode les fauteuils, les voiles et le beau linge',

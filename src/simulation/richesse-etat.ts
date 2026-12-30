@@ -16,6 +16,8 @@ export interface EtatRichesse {
   readonly rang: number;
   /** Rang refusé, et le pas du refus : le suzerain le repropose plus tard. */
   readonly refus?: { readonly rang: number; readonly pas: number };
+  /** Un rang à portée, et pas encore assez de livres pour lui : le pas où l'on s'en est aperçu. Le seigneur n'attend pas toujours (`LIVRES_DU_RANG`). */
+  readonly savoir?: { readonly rang: number; readonly pas: number };
   /** Rang accepté après un refus : on rattrape ses niveaux un par saison. Pas du dernier gagné. */
   readonly rattrape?: number;
   /** Pas depuis lequel l'avoir est sous le seuil du niveau tenu. */
@@ -41,12 +43,13 @@ const entre = (v: unknown, max: number): number => (Number.isSafeInteger(v) ? Ma
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
 export function relireRichesse(v: unknown): EtatRichesse | undefined {
   if (!estObjet(v)) return undefined;
-  const { refus, annonce, repere } = v;
+  const { refus, savoir, annonce, repere } = v;
   const terres = estObjet(v['terres']) ? v['terres'] : {};
   const achetees = estObjet(terres['achetees']) ? terres['achetees'] : {};
   return {
     niveau: entre(v['niveau'], 30), rang: entre(v['rang'], 6),
     ...(estObjet(refus) && { refus: { rang: entre(refus['rang'], 6), pas: positif(refus['pas']) } }),
+    ...(estObjet(savoir) && { savoir: { rang: entre(savoir['rang'], 6), pas: positif(savoir['pas']) } }),
     ...(estNombre(v['rattrape']) && { rattrape: v['rattrape'] }),
     ...(estNombre(v['sousDepuis']) && { sousDepuis: v['sousDepuis'] }),
     ...(Array.isArray(v['fetes']) && { fetes: v['fetes'].filter((n): n is number => Number.isSafeInteger(n) && n >= 1 && n <= 30) }),

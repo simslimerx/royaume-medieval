@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RECETTES_EXTERIEUR } from '../../src/donnees/recettes';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import type { IdRessource } from '../../src/donnees/ressources';
-import type { IdMetier } from '../../src/donnees/metiers';
+import { type IdMetier, METIERS } from '../../src/donnees/metiers';
 import { coutMeuble, coutRecette, coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
@@ -85,7 +85,9 @@ describe('les tables', () => {
       expect(sort / entre, id).toBeGreaterThanOrEqual(1);
       // Le potier passe deux jours à tourner seize pots avec un peu de terre : presque tout le prix est son travail, comme dans la recette qui le fixe.
       // La tapisserie, six jours de tapissier : elle se revend à la moitié, comme tout meuble.
-      expect(sort / entre, id).toBeLessThan(id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : 2);
+      // Le livre, quatre jours de copiste sur deux peaux et un cuir : le marchand le prend moins cher que la solde et la matière.
+      expect(sort / entre, id).toBeLessThan(id === 'livre' ? 5 : id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : 2);
+      if (id === 'livre') expect(sort * 0.75).toBeLessThan(entre + (r.ouvrage / 10) * METIERS.copiste.salaire);
       expect(r.materiaux, id).not.toHaveProperty('charbon');
     }
     for (const [p, x] of Object.entries(PIERRES)) expect(x.nombre * coutRessource(x.brute)).toBeLessThanOrEqual(coutRessource(p as IdRessource));

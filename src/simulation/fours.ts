@@ -391,7 +391,7 @@ const desBetes = (sim: unknown, r: IdRessource): boolean => { const l = (sim as 
 export const ouTrouver = (etat: { readonly simulation?: { readonly fours?: unknown } }, r: IdRessource): string | undefined => (desBetes(etat.simulation, r) ? DES_BETES[r] : undefined) ?? OU_TROUVER[r] ?? (etat.simulation?.fours ? D_OU_VIENT[r] : undefined);
 /** Personne ici ne sait l'allumer ; null : si. */
 const fauteDeMetier = (m: Monde, r: RecetteFour, sauf?: string): string | null =>
-  r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour allumer ce four : engage-en un, ou prends une leçon.` : null;
+  r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour ${ATELIERS[r.atelier].mots ? 'cet ouvrage' : 'allumer ce four'} : engage-en un, ou prends une leçon.` : null;
 /** La première chose qu'on ne trouve nulle part. */
 function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   const [matiere] = resteAMettre(r, f);

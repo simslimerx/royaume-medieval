@@ -14,7 +14,7 @@ export interface VieDuVillage {
   poids: number;
   gratuits?: number;
   pannes?: number;
-  /** Points que donnent les beaux meubles du joueur (`roles.ts`). */
+  /** Points que donnent les beaux meubles et les livres du joueur (`estimeDeLaMaison`, `roles.ts`). */
   meubles?: number;
 }
 export const estimeParJour = ({ poids, gratuits = 0, pannes = 0, meubles = 0 }: VieDuVillage): number =>

@@ -120,7 +120,8 @@ const transformations = {
   poterie: { materiaux: { argile: 2, bois: 1 }, jours: 0.5, metier: 'potier', produit: 4, atelier: 'Poterie' },
   // Chandelles de suif avec une mèche de laine. Les bougies de cire se font avec le chandelier qui les porte.
   bougies: { materiaux: { suif: 4, laine: 1 }, jours: 0.25, metier: 'cirier', produit: 8, atelier: 'Chandellerie' },
-  livres: { materiaux: { cuir: 2 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
+  // Deux peaux grattées font les feuilles de parchemin, une pièce de cuir la reliure.
+  livres: { materiaux: { peaux: 2, cuir: 1 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
 } satisfies Partial<Record<IdRessource, Transformation>>;
 
 /** Les trois sortes de bijoux, de la moins chère à la plus chère. */
@@ -358,6 +359,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   enclume: { materiaux: { fer: 3, bois: 2 }, jours: 1, metier: 'paysan' },
   ratelier_barres: { materiaux: { planches: 8, fer: 2 }, jours: 1.5, metier: 'menuisier' },
   ecrin_gemmes: { materiaux: { planches: 2, bois_precieux: 2, tissu: 1, argent: 1, or: 2 }, jours: 7.5, metier: 'ebeniste' },
+  pupitre_copiste: { materiaux: { planches: 16, clous: 3, cuivre: 1, cire: 2 }, jours: 7, metier: 'menuisier' },
+  bibliotheque: { materiaux: { planches: 30, clous: 6, cuivre: 1, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
   rouet: { materiaux: { planches: 6, clous: 1 }, jours: 2, metier: 'menuisier' },
   egouttoir: { materiaux: { planches: 5, osier: 1 }, jours: 1, metier: 'menuisier' },
   moule_chandelles: { materiaux: { planches: 2, fer: 1 }, jours: 0.5, metier: 'menuisier' },

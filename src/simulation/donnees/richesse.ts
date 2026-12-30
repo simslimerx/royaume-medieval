@@ -38,6 +38,12 @@ export const RANGS: readonly FicheRang[] = [
 /** Ce que l'on montre, et ce que l'on permet, au-dessus de son niveau (décision du créateur : tout ce qui se voit peut se poser, si l'on a de quoi le payer). */
 export const AVANCE = { visible: 3, permis: 3 } as const;
 
+/**
+ * Un seigneur sait lire, et veut des livres chez toi avant de proposer ces rangs. Il en manque : sa lettre vient quand même, `attente` jours plus tard. Un rang déjà tenu, une lettre
+ * déjà partie ou un rang déjà refusé une fois ne demandent rien.
+ */
+export const LIVRES_DU_RANG: { readonly rangs: Readonly<Partial<Record<number, number>>>; readonly attente: number } = { rangs: { 5: 6, 6: 12 }, attente: 24 };
+
 export const RYTHME_RICHESSE = {
   /** Jours sous le seuil avant de perdre un niveau : une saison, la même toute l'année. */
   chute: 12,
