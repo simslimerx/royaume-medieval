@@ -166,3 +166,8 @@ html:not([data-format='ordinateur']) * { scrollbar-width: none; } html:not([data
 .sur-place { margin-top: 8px; padding: 2px 0 0; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); } .gestes-m [aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre); }
 .contenu:has(.dedans-page) [data-bulle] { display: none; }
 .reglage-m .choix-r.choix-r { display: flex; } .reglage-m .choix-r.choix-r button { flex: 1 0 auto; width: auto; }
+
+.metiers-m .metier-case { min-height: 42px; padding: 4px 8px; } .metiers-m .metier-case b { font-size: 13px; line-height: 1.15; overflow-wrap: anywhere; } .metier-m p { margin: 0 0 3px; font-size: 13.5px; line-height: 1.3; } .metier-m .doux { font-size: 12.5px; } .metiers-m .plis-m .grille-m { padding: 2px 0 8px; }
+.metiers-m .plis-m .grille-m > .dedans-m.cadre-r { padding: 8px 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); } .metiers-m .chez-m { border-color: var(--bon, #6f8f3a); } .metiers-m .utile-m { border-color: var(--accent); } .metiers-m .utile-m em { color: var(--accent); font-weight: 600; } .metiers-m .pas-pret { opacity: .6; }
+.metiers-m .plis-m .plis-m { padding: 0; }
+.metiers-m .metier-case.metier-case { padding: 4px 6px; } .metiers-m .metier-case.metier-case b { font-size: 12.5px; letter-spacing: -.01em; overflow-wrap: normal; }

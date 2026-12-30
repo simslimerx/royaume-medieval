@@ -97,6 +97,7 @@ function reperer() {
     for (const s of $$('section', c)) { const t = net(s.querySelector('h2') || s); if (/^Babillard/.test(t)) s.dataset.l = 'babillard'; if (t === 'De passage') s.dataset.l = 'passage'; }
     const a = $('.accueil-r', c); if (a) a.dataset.l = 'accueil'; return;
   }
+  if (c && D.ecrans[ici].menu.endsWith('Métiers')) return $$('.metiers-r .ligne-r', c).forEach((e, i) => { e.dataset.l = 'metier-' + i; });
   if (c && /(Outils|Bêtes|Chasse|Maisons)$/.test(D.ecrans[ici].menu)) return $$('.resume-r > div', c).forEach((e, i) => { e.dataset.l = 'habite-' + i; }), $$('.ligne-r', c).forEach((e, i) => { e.dataset.l = { O: 'outil-', B: 'bete-', C: 'chasse-', M: 'maison-' }[D.ecrans[ici].menu.slice(10, 11)] + i; });
   if (!c || !D.ecrans[ici].menu.endsWith('Aujourd’hui') || !$('.colonnes-r', c)) return;
   $$('.resume-r > div', c).forEach((d, i) => { d.dataset.l = 'case-' + i; });

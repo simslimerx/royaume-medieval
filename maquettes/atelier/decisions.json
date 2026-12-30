@@ -68,14 +68,20 @@
     },
     "Royaume · Ouvriers": {
       "A": "Avant",
-      "B": "B · pages à part",
-      "C": "C · dans la fiche"
+      "C": "Choisi"
+    },
+    "Royaume · Métiers": {
+      "A": "Avant",
+      "B": "B · chez toi",
+      "C": "C · par besoin",
+      "D": "D · par personne",
+      "E": "E · liste"
     }
   },
   "ouverture": {
-    "ou": "gens_varies",
-    "menu": "Royaume · Ouvriers",
-    "droite": "C"
+    "ou": "ffe929ed20",
+    "menu": "Royaume · Métiers",
+    "droite": "B"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
@@ -86,7 +92,9 @@
     "Royaume · Outils": "B",
     "Royaume · Bêtes": "D"
   },
-  "prefere": {},
+  "prefere": {
+    "Royaume · Ouvriers": "C"
+  },
   "attente": [
     {
       "menu": "Royaume, les boutons du bas",
@@ -128,11 +136,14 @@
     {
       "menu": "Royaume, Gens, Ouvriers",
       "lignes": [
-        "La version B : une ligne par personne ; la toucher ouvre sa fiche dessous, une seule à la fois.",
+        "Une ligne par personne ; la toucher ouvre sa fiche dessous, une seule à la fois.",
         "« À faire » tout en haut, fermée : ceux qui dorment dehors (Loger), pas payés (Payer), qui ont faim ou froid.",
         "« Cherche du travail » : qui se présente, son salaire et Engager, en deux lignes.",
         "La fiche : ses six jauges, son salaire, où il dort, son travail, puis Travaux, Salaire ou Payer, Renvoyer, Voir.",
-        "« Le reste », replié : le babillard et ceux de passage."
+        "« Le reste », replié : le babillard et ceux de passage.",
+        "Salaire et Renvoyer s’ouvrent dans la fiche, juste sous les boutons.",
+        "Travaux et Nouvel avis gardent leur page, serrée, sans « De passage ».",
+        "Trop loin pour t’entendre : c’est écrit, avec le bouton Y aller."
       ]
     }
   ]

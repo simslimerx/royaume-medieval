@@ -156,7 +156,7 @@ Les prés à foin gardent leur ligne, dans une section à eux, après « Au piqu
 
 ### Royaume, Gens, page « Ouvriers » (30 décembre)
 
-Version « lignes » (B). Suit le standard. Les trois cases du haut (ouvriers, pièces par jour, places libres) disparaissent. De haut en bas :
+Version « lignes », avec Salaire et Renvoyer dans la fiche. Suit le standard. Les trois cases du haut (ouvriers, pièces par jour, places libres) disparaissent. De haut en bas :
 
 1. **« À faire »**, fermée ; une ligne par plainte, avec le portrait :
    - « Colin dort dehors » / « Il partira dans 3 jours » / **Loger** (ouvre Construire, Meubler, Dormir). À plusieurs, une seule ligne : « 3 ouvriers dorment dehors » / « Ils partiront dans 3 jours », le délai le plus court.
@@ -170,11 +170,20 @@ Version « lignes » (B). Suit le standard. Les trois cases du haut (ouvriers, p
    - **Babillard** (« 2 avis ») : une ligne par avis, « Couper du bois » / « Chaque jour : Perrin » / **Retirer** ; « Un autre travail ? » / **Écrire** (le « Nouvel avis » d'aujourd'hui) ; « Qui le tient ? », comme aujourd'hui. **Voir** (sur la carte) et « Aller l’afficher » restent aussi. Pas de babillard : « À poser », et **Poser**.
    - **De passage** (leur nombre) : les mêmes lignes qu'aujourd'hui.
 
-Les pages intérieures (Ses travaux, Son salaire, Renvoyer, Nouvel avis) ne changent pas pour l'instant. La maquette montre un exemple, avec les phrases du jeu.
+5. **Salaire et Renvoyer s'ouvrent dans la fiche** (choix C du créateur), sous la rangée de boutons ; le bouton touché est cerclé, et l'un referme l'autre. Plus de page à part pour ces deux-là.
+   - **Salaire** : le compteur − 3 +, « 3 pièces par jour » (ou « Nourri et logé ») / « Tu as 1 240 pièces » / **Fixer**, qui change le salaire et referme.
+   - **Renvoyer** : « Renvoyer Perrin ? » / « Il pose ce qu’il porte et s’en va » (et ce qu'on lui doit, s'il y a lieu) / **Oui**. Toucher encore **Renvoyer** referme sans rien faire.
+   - **Trop loin** : Fixer ou Oui est grisé, et une ligne rouge dessous dit « Trop loin pour t’entendre » / « Va d’abord voir Colin » / **Y aller**.
+6. **Travaux** et **Nouvel avis** gardent leur page, serrée, sans « De passage ». En haut, une flèche et le nom de la page (« ‹ Travaux de Perrin ») ramènent à la liste.
+   - **Travaux** : « Dans l’ordre, chaque jour » (numéro, travail, « Partout », **Coin**, monter, descendre, enlever ; ou « Rien de prévu » / « Il prend ce qu’il y a à faire ») ; « Ajouter » (les mêmes choix, et « Un travail précis » replié) ; « Quand c’est fini » (Il aide ailleurs, Il se repose, et la case des entrepôts) ; « Trop loin pour t’entendre : il le saura en te croisant. » s'il y a lieu ; **Donner ces ordres**.
+   - **Nouvel avis** : « Quel travail ? » ; « Comment ? », un seul cadre, une ligne chacun : Combien de fois, Pressé ?, Personnes, Où avec **Coin** ; **Afficher cet avis**.
+7. **Voir** n'a pas de page : il montre la personne sur la carte, comme aujourd'hui.
+
+La maquette montre un exemple, avec les phrases du jeu.
 
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Gens, « Ouvriers », pages intérieures** (Travaux, Salaire, Renvoyer, Nouvel avis) : deux façons montrées, B « pages à part » et C « dans la fiche ». La page Ouvriers elle-même est choisie.
+- **Royaume, Gens, « Métiers »** : quatre présentations montrées.
 
 ## Demandé d'avance
 
