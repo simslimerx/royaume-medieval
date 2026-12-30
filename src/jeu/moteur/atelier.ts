@@ -42,6 +42,7 @@ import { placer } from '../../rendu/volume';
 import { TUILE, grilleDe, palierEntier } from './camera';
 import { type Maillage, type Tampon, enregistrerOmbre, enregistrerPastilles } from './enregistreur';
 import { type Ouvrage, type ToitUse, type Etats, MARGE_SOL, type Sujet, angleDe, clePlan, groupeOmbre, suffixeLumiere } from './sujets';
+import { placesVoilees } from './voile';
 
 /**
  * L'atelier fabrique les images et les mesures d'un sujet. Il tourne dans un ouvrier (Web Worker), donc
@@ -117,6 +118,8 @@ export interface ImageFaite {
   h: number;
   /** Pixels de bord ajoutés tout autour, pris chez les voisines, pour des raccords sans couture. */
   bord: number;
+  /** Tuile de brume : les places (points de l'image) où elle n'est pas transparente. */
+  pleins?: Boite[];
 }
 
 export type Demande =
@@ -939,7 +942,8 @@ function peindreTuile(d: Extract<Demande, { type: 'tuile' | 'voile' }>): ImageFa
     ctx.setTransform(e, 0, 0, e, 0, 0);
     peindreEtage(ctx, carte, fouillesRecues(d.fouilles), x, y, n / e, n / e, { echelle: e, climat: d.climat ?? ETE, simplifie: d.famille === 'ancien' });
   }
-  return [{ cle: d.cle, image: enImage(ctx), l: n, h: n, bord: 1 }];
+  const pleins = d.type === 'voile' ? { pleins: placesVoilees(ctx.getImageData(0, 0, n, n).data, n) } : {};
+  return [{ cle: d.cle, image: enImage(ctx), l: n, h: n, bord: 1, ...pleins }];
 }
 
 /** Exécute une demande. Seul point d'entrée de l'atelier. */

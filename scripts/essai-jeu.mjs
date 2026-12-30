@@ -4857,7 +4857,7 @@ async function chasse(vue) {
   const peur = () => lire((id) => !!window.jeu.moteur.monde.animaux.fuites.groupes.get(id)?.peur, c.perdrix.id);
   for (let k = 0; k < 120 && await peur(); k++) await o.attendre(500);
   verifier(!(await peur()), 'après le filet, elles reviennent');
-  // Puis quelqu'un vient tout près, et y reste : elles s'en vont. D'assez près pour qu'on les voie : de trop loin, une perdrix n'est pas dessinée et ne bouge pas.
+  // Puis quelqu'un vient tout près, et y reste : elles s'en vont. D'assez près pour qu'on les voie sur la photo.
   await cadrer(o, c.perdrix.id, 6);
   await lire((id) => { const { moteur: m, session: { partie } } = window.jeu; const e = partie.etat; const [q] = m.gibierVu(e, id); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x + 6, y: q.y, chemin: [], ordres: [], autonome: false, activite: { genre: 'oisif', etape: 'faire', reste: 1 } } : p)) } }); }, c.perdrix.id);
   for (let k = 0; k < 40 && !(await peur()); k++) await o.attendre(250);
@@ -6606,7 +6606,10 @@ async function meteo(vue) {
     const c = document.querySelector('canvas.scene'); const k = c.width / c.clientWidth; const e = window.jeu.session.camera.versEcran(q);
     const lu = () => { const x = document.createElement('canvas'); [x.width, x.height] = [70, 70]; const g = x.getContext('2d'); g.drawImage(c, e.x * k - 35, e.y * k - 35, 70, 70, 0, 0, 70, 70); return g.getImageData(0, 0, 70, 70).data; };
     let n = 0;
-    for (let i = 0; i < 6; i++) { const a = lu(); await new Promise((r) => setTimeout(r, 260)); const z = lu(); // La lueur d'un éclair éclaircit tout d'un bloc, dedans comme dehors : on l'ôte. Une goutte, elle, ne change que quelques points.
+    // Une machine chargée peut ne rien recomposer en un quart de seconde : on compare deux images vraiment différentes, jamais la même deux fois.
+    const { moteur: m } = window.jeu;
+    const suivantes = async () => { let vues = 0; let de = m.composeA; const debut = performance.now(); while ((vues < 3 || performance.now() - debut < 260) && performance.now() - debut < 10000) { await new Promise((r) => setTimeout(r, 15)); if (m.composeA !== de) { vues++; de = m.composeA; } } };
+    for (let i = 0; i < 6; i++) { const a = lu(); await suivantes(); const z = lu(); // La lueur d'un éclair éclaircit tout d'un bloc, dedans comme dehors : on l'ôte. Une goutte, elle, ne change que quelques points.
       let lueur = 0; for (let j = 0; j < a.length; j += 4) lueur += (z[j] - a[j]) / (a.length / 4);
       for (let j = 0; j < a.length; j += 4) if (Math.abs(z[j] - a[j] - lueur) > 14) n++; }
     return n;
