@@ -89,7 +89,11 @@ export function lireLigne(s: Session): Ligne | null {
     return { nom, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
   }
   if (main?.genre === 'materiau') return { nom: 'Toit', morceaux: [{ texte: 'Touche une maison' }] };
-  if (!k.retouche) return null;
+  if (!k.retouche) {
+    // Un chantier que l'on touche : ce qu'il lui faut encore.
+    const d = main || s.visite || s.tiroir ? null : devisDuMoment(s);
+    return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true) };
+  }
   const c = s.selection.cible;
   if (k.retouche === 'deplacer' || k.retouche === 'copier') return { nom: k.retouche === 'copier' ? 'Copie' : 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
   const id = c && 'maisonId' in c ? c.maisonId : null;

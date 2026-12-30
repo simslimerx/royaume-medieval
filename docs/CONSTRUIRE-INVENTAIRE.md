@@ -51,7 +51,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Sept rubriques du dehors | Abris, Ateliers, Champs, Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
 | Une carte par sorte, ses versions dans un petit menu | Une case par sorte, ses modèles dans une liste | écran `batir` |
 | Possible, ce qui manque, « Caravane : 1 », « Déjà à toi » | À droite de chaque ligne | écran `batir`, `caravane` |
-| Le prix et le temps | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
+| Le prix et le temps ; ce qui manque à un chantier touché | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
 | Le petit « i » | Au bout de chaque ligne, et dans le petit menu de la chose posée | `menu-meuble`, écran `batir`, `chercher` |
 | Un dessin qui varie, ou un dessin choisi | Les dessins à côté du nom ; « Varié » pour le dehors | `decisions` |
 | Poser plusieurs fois de suite, puis Terminer | « Bâtir » pose et rend la liste, sur la même ligne et le même dessin ; « Placer » reprend le même, proposé à côté du dernier | `decisions`, `construire` |

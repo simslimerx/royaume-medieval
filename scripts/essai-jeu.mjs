@@ -91,6 +91,8 @@ function mainDe(o) {
     const b = await lire(() => { const x = document.querySelector('.outils .terminer'); return !!x && !x.disabled; });
     await clic(b ? '.outils .terminer' : '.outils .revenir');
   };
+  /** Rien n'est bâti : ce qui se montre s'en va, et sa liste se referme. */
+  const renoncer = async () => { await clic('.outils .revenir'); if ((await ou()).liste === 'case') await clic('.retour-k'); };
   /** Le retour du téléphone : un cran. */
   const reculer = async () => { await lire(() => window.jeu.session.revenir()); await attendre(260); };
   /** Le tiroir de Construire, sur les cases. */
@@ -153,7 +155,7 @@ function mainDe(o) {
       if (e.etage === 'actions') await finir(); else await reculer();
     }
   };
-  return { ou, clic, finir, reculer, ouvrir, section, laCase, modele, matiere, avantCarte, apresCarte, agir, barre };
+  return { ou, clic, finir, renoncer, reculer, ouvrir, section, laCase, modele, matiere, avantCarte, apresCarte, agir, barre };
 }
 const PRINCIPAUX = ['Regarder', 'Agir', 'Construire', 'Royaume', 'Menu'];
 
@@ -270,7 +272,7 @@ function telephone(page, cdp) {
       let b = await page.locator('.cran.vise').boundingBox();
       for (let k = 0; k < 8; k++) { await page.waitForTimeout(60); const c = await page.locator('.cran.vise').boundingBox().catch(() => null); if (b && c && c.y === b.y && c.x === b.x) break; b = c; }
       verifier(b.height >= 36 && b.width >= 38, `l’action se touche facilement (${JSON.stringify(b)})`);
-      await t.toucher({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+      await t.poser({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
       // Une ligne a pu s'ajouter au même instant : le menu n'a alors rien fait, on recommence.
       if (await page.locator('.roulette').isVisible() && !encore) return t.cran(nom, true);
       verifier(!(await page.locator('.roulette').isVisible()), 'la barre se referme');
@@ -289,7 +291,7 @@ function telephone(page, cdp) {
       verifier(la, `un choix « ${nom} » (${await t.crans()})`);
       await attendre(450);
       const b = await page.locator('.cran.vise').boundingBox();
-      await t.toucher({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+      await t.poser({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
       await attendre(450);
     },
     /** D'un seul geste : tenir, glisser jusqu'à cette ligne (la dernière, au-delà), lever. `pause` : juste avant de lever. */
@@ -564,7 +566,10 @@ async function partie(vue) {
   // ── Tourner un meuble à deux doigts
   await t.toucher(await m(13.8, 7.6));
   const lit = (await t.etat()).meubles.find((x) => x.type === 'lit_bois');
+  // Son petit menu se tient à côté : « Déplacer » lui laisse la place des doigts.
+  await t.main.agir('Déplacer');
   await t.deux(await m(13.8, 7.6), 0.8, 1, () => photo('tourne', false));
+  await t.main.clic('.outils .terminer');
   const tourne = (await t.etat()).meubles.find((x) => x.type === 'lit_bois');
   verifier(Math.abs(tourne.angle - lit.angle) > 0.7, 'le lit a tourné');
   await t.bouton('Annuler', '.haut');
@@ -729,7 +734,7 @@ async function partie(vue) {
   verifier((await visite()).ouverts === 0, 'tous les toits refermés');
 
   // ── La nuit, avec le curseur d'heure
-  await t.bouton('Menu', '.outils');
+  if ((await t.main.ou()).tiroir !== 'menu') await t.bouton('Menu', '.outils');
   await photo('menu');
   await t.bouton('Pause', '.tiroir');
   // La feuille a glissé jusqu'aux toits : l'heure est tout en haut.
@@ -798,9 +803,16 @@ async function menus(vue) {
   await t.main.clic('.ligne-k', 'Maison d’artisan en L');
   await t.toucher(await t.m(10, 9));
   verifier((await t.etat()).maisons.length === 1, 'la maison toute faite est posée');
-  verifier(await t.lire(() => window.jeu.session.selection.cible?.genre === 'maison'), 'elle reste choisie');
+  verifier((await t.main.ou()).liste === 'case' && (await page.locator('.vise-k > .ligne-k > b').innerText()) === 'Maison d’artisan en L', 'la liste des maisons revient, sur elle');
+  // La maison entière : au doigt, on tomberait sur une porte ou un meuble.
+  const choisirMaison = async () => { await t.lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); s.ouvrir(null); s.selection.choisir({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); s.version++; }); await t.attendre(250); };
+  await t.main.finir();
+  await choisirMaison();
+  await t.main.agir('Déplacer');
   await t.deux(await t.m(10, 9), 0.55, 1, () => photo('maison-tournee'));
+  await t.main.clic('.outils .terminer');
   verifier(Math.abs((await t.etat()).maisons[0].angle) > 0.4, 'la maison a tourné');
+  await choisirMaison();
   await t.main.agir('Plan');
   await photo('garder');
   await t.bouton('Garder', '.dialogue');
@@ -2180,7 +2192,7 @@ async function decisions(vue) {
   verifier(arbres.slice(1).every((a, i) => a.modele !== arbres[i].modele), 'deux voisins n’ont pas le même modèle');
   await t.main.finir();
   await photo('termine');
-  verifier((await t.lire(() => window.jeu.session.main)) === null, 'Terminer lâche l’objet');
+  verifier((await t.lire(() => window.jeu.session.main)) === null, 'rien ne reste en main');
 
   const avant = await heure();
   await t.attendre(700);
@@ -3113,7 +3125,7 @@ async function paysNeuf(vue, prefixe, recit, texte) {
     prendreHutte: () => lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 }); }),
     /** Une réserve bien garnie : l'essai porte sur les chantiers, pas sur la coupe du bois. */
     garnir: () => lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const [s, ...reste] = e.simulation.stocks; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: [{ ...s, contenu: { ...s.contenu, bois: 400, pierre: 200, paille: 400, pain: 200, graines_plants: 40 } }, ...reste] } }); }),
-    /** Pose ce qu'on a en main, puis Terminer. */
+    /** Bâtit là ce que l'on a en main, puis referme sa liste. */
     async poser(p) { await t.toucher(await m(p.x, p.y)); await t.main.finir(); },
     /** Une bande de champ, par le milieu des cases : sur leur limite, un arrondi décale le pinceau d'un mètre, et l'herbe laissée entre deux bandes en ferait deux champs. */
     bande: (de, a, y) => o.peindre({ x: de + 0.5, y: y + 0.5 }, { x: a + 0.5, y: y + 0.5 }),
@@ -3177,7 +3189,7 @@ async function chantier(vue) {
   await o.attendre(300);
   verifier(/en pièces.*Murs 14 sur 16 m.*Fenêtres 2 sur 2/.test(await o.bandeau()) && !(await page.locator('.vie').isVisible()), `le plan en main (${await o.bandeau()})`);
   await photo('plan-en-main');
-  await t.main.finir();
+  await t.main.renoncer();
   await o.attendre(300);
 
   // Les cartes du tiroir : le prix, et si l'on sait faire.
@@ -3237,7 +3249,7 @@ async function chantier(vue) {
   await o.attendre(300);
   await autour(centre, 5);
   await o.poser({ x: x0 + 0.9, y: centre.y });
-  // « Terminer » a rendu le tiroir.
+  // « Bâtir » a rendu le tiroir.
   if (!(await page.locator('.tiroir').isVisible())) await t.main.section('dormir');
   await t.main.modele('Foyer');
   await o.attendre(300);
@@ -3772,7 +3784,7 @@ async function chercher(vue) {
   verifier((await k.ou()).liste === 'case' && (await page.locator('.vise-k > .ligne-k > b').innerText()) === 'Épouvantail', 'sa liste s’ouvre, sur lui');
   await k.clic('.fort-k');
   verifier((await lire(() => window.jeu.session.main?.type)) === 'epouvantail' && !(await page.locator('.tiroir').isVisible()), 'il est en main, le tiroir refermé');
-  await k.finir();
+  await k.renoncer();
   for (const id of ['abris', 'ateliers', 'champs', 'arbres', 'vegetation', 'clotures', 'village', 'terrain', 'zones']) { await k.section(id); await photo(`section-${id}`); }
   await k.laCase('clotures', 'd-cloture');
   verifier(/Clôture de piquets[\s\S]*Grille en fer/.test(await o.carte()), 'les clôtures, de la plus simple à la plus riche');
@@ -4573,7 +4585,7 @@ async function elevage(vue) {
   await o.autour(milieu, 8);
   for (const [x, y] of [[0, 0], [10, 0], [10, 8], [0, 8], [0, 0]]) await t.toucher(await o.m(q.x + x, q.y + y));
   verifier((await t.etat()).traces.length === 1, 'la clôture est tracée');
-  for (let i = 0; i < 3 && await page.locator('.outils button', { hasText: 'Terminer' }).count(); i++) await t.main.finir();
+  await t.main.finir();
   await lire(() => window.jeu.session.ouvrir(null));
   await o.attendre(300);
   await t.toucher(await o.m(q.x + 7, q.y + 8));
@@ -5207,7 +5219,7 @@ async function caravane(vue) {
     await o.attendre(300);
     verifier(/Lit de ta caravane|Lit/.test(await o.bandeau()) && (await lire(() => window.jeu.session.main?.type)) === 'lit_planches', 'le lit est en main');
     await photo('lit-en-main');
-    await t.main.finir();
+    await t.main.renoncer();
     await t.bouton('Agir', '.outils');
   }
   await toucherSel('.pastille-debuts');

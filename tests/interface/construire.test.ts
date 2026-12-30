@@ -84,6 +84,16 @@ describe('un ouvrage', () => {
     expect(new Set([a, b, c]).size).toBe(3);
     expect([planter(1), planter(1), t.s.construire.liste?.look]).toEqual([1, 1, 1]);
   });
+  it('un chantier touché dit encore ce qu’il lui faut', () => {
+    const t = pays();
+    t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
+    t.batir(o.x, o.y);
+    t.s.tiroir = null;
+    t.s.construire.reculer();
+    t.s.tiroir = null;
+    t.s.selection.choisir({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.at(-1)!.id });
+    expect(ligne(t)).toMatch(/^Hutte de branches (\d+ \/ )?8$/);
+  });
   it('« Renoncer » avant de bâtir : rien n’a changé', () => {
     const t = pays();
     t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });

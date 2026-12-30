@@ -705,7 +705,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     vie?.rafraichir();
     ordres.rafraichir();
     // Pendant que l'on place, peint, trace ou déplace, la petite carte laisse voir ce que l'on fait.
-    if (pastille) pastille.element.hidden = s.tiroir === 'carte' || !!s.familles.trace || !!barreOutil(s);
+    if (pastille) pastille.element.hidden = s.tiroir === 'carte' || !!s.familles.trace || !!barreOutil(s) || !ligne.element.hidden;
     if (premiersPas) premiersPas.rafraichir(!s.familles.trace && !s.tiroir && !s.main && !s.ecriture && !s.dictee.enCours);
     else invite.hidden = !partie.vide || s.outil !== 'regarder' || !!s.tiroir || !!s.main;
     // Le panneau de départ occupe ce coin de l'écran.
