@@ -507,6 +507,20 @@ Version « deux rangées », partout où l'on voit la carte. Le haut couvre 88 p
 4. La bulle de conseil (« Touche le sol pour l’y envoyer… ») se met dessous, comme aujourd'hui.
 5. Avec un clavier et une souris, les mêmes deux rangées, en haut à gauche ; le message a 290 pixels de large.
 
+### « Ce que je fais » (30 décembre)
+
+Version « Petite bulle » : la carte qui s'ouvre en touchant les petites barres. 236 pixels de large, juste sous elles, sur téléphone comme sur ordinateur ; la carte du pays reste visible à droite.
+
+1. **En haut, le travail du moment**, à la place du titre « Ce que je fais » : son image, son nom, sa barre et « 40 % », la croix au bout. Rien à faire : « Attend du travail », et dessous « Tiens le doigt sur un arbre ou un champ ».
+2. **Ensuite**, une ligne repliée avec le nombre d'ouvrages (« 3 »), ou « Rien ». Dépliée, une ligne par ouvrage : le numéro, l'image, le nom. Dessous, en rouge, ce qui manque (« Il manque 2 lingots de fer »), au lieu de « Attend ». Les chantiers qu'il fait de lui-même suivent, sans numéro : « 2 %, de lui-même ».
+   - Toucher un ouvrage ouvre ses boutons sur place, deux par rangée : **Voir**, **Plus tôt**, **Plus tard**, **Oublier** (en rouge). Un seul ouvert à la fois. Un chantier fait de lui-même n'a que **Voir**.
+   - « Avant » et « Après » deviennent « Plus tôt » et « Plus tard ». « D'abord » s'enlève.
+3. **De lui-même**, repliée, dit ce qui est allumé (« Range », « Range, Fabrique », ou « Rien »). Dépliée, deux interrupteurs au lieu des cases à cocher : « Ranger ce qui traîne », « Fabriquer ce qui manque ». Les mêmes réglages qu'aujourd'hui.
+4. **Besoins** et **Outils** : deux lignes avec une flèche, qui ouvrent les mêmes pages qu'aujourd'hui.
+5. **« Planches » (scier des planches) s'enlève d'ici**, demandé par le créateur. On scie toujours des planches en touchant un tas de bûches ou un bûcher (petit menu, « Scier des planches »), et les chantiers en font scier d'eux-mêmes.
+6. **Tout arrêter**, en rouge, tout en bas, seulement s'il a des ordres. Pendant un voyage sans ordre, « Arrêter le voyage », comme aujourd'hui (pas montré au créateur).
+7. Si la bulle est trop haute, le milieu glisse, sans barre visible ; le haut et « Tout arrêter » restent en place.
+
 ## En discussion (ne rien appliquer)
 
 Rien pour le moment.

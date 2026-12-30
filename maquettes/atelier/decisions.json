@@ -290,6 +290,15 @@
     "Deux rangées : l’heure, l’année et tes réserves ; puis les petites barres et le message à côté.",
     "Toucher les réserves ouvre un tiroir juste dessous : 12 ressources, sans quitter la carte, et un bouton « Voir les réserves »."
    ]
+  },
+  {
+   "menu": "La carte, Ce que je fais",
+   "lignes": [
+    "La petite bulle : le travail du moment en haut, le reste replié, la carte visible à côté.",
+    "Ensuite : ses ouvrages numérotés, ce qui manque en rouge. Toucher un ouvrage ouvre Voir, Plus tôt, Plus tard, Oublier.",
+    "De lui-même : deux interrupteurs, ranger et fabriquer.",
+    "« Scier des planches » et « D’abord » s’enlèvent."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -416,16 +425,13 @@
   },
   "Ce que je fais": {
    "A": "Avant",
-   "B": "Liste",
-   "C": "Besoins d’abord",
-   "D": "Petite bulle",
-   "E": "En bas"
+   "D": "Choisi"
   }
  },
  "ouverture": {
   "ou": "file_ex",
   "menu": "Ce que je fais",
-  "droite": "C"
+  "droite": "D"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -456,7 +462,8 @@
   "Menu · Atelier": "B",
   "Aide · Dessins": "D",
   "Petit menu d’une chose": "B",
-  "Haut de l’écran": "H"
+  "Haut de l’écran": "H",
+  "Ce que je fais": "D"
  },
  "prefere": {},
  "attente": [],
