@@ -155,6 +155,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   });
 
   /** Où se trouve chaque chose en ce moment : les gens bougent, les boutons restent. */
+  // Jamais vidé tant que la page est ouverte : quand rien n'a changé, elle n'est pas redessinée, et ses « Voir » doivent encore mener quelque part.
   const lieux = new Map<string, Vec>();
   /** Les images déjà peintes servent d'une seconde à l'autre. */
   const images = new Map<string, HTMLCanvasElement>();
@@ -355,7 +356,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     date.hidden = !etat.carte;
     date.replaceChildren(h('span', '', texteJour(c)), h('span', '', texteHeure(Math.floor(etat.horloge.heure * 6) / 6)));
     vue = lireRoyaume(etat);
-    lieux.clear();
     barre.hidden = !vue;
     if (!vue) return void contenu.replaceChildren(vide(etat.carte ? 'Rien à montrer pour le moment : les réserves et les travaux n’ont pas commencé.' : 'Le royaume commence sur la carte : dans l’Atelier, il n’y a ni gens ni réserves.'));
     for (const [sorte, liste] of [['manque', [...vue.manques, ...vue.aSavoir]], ['ouvrage', vue.ouvrages], ['logement', vue.logements], ['rangement', vue.rangements], ['gens', vue.habitants]] as const) {
@@ -384,6 +384,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       peintre.oublier(contenu);
       contenu.replaceChildren();
       images.clear();
+      lieux.clear();
     },
     reculer() {
       if (bulle.fermer(true)) return true;
