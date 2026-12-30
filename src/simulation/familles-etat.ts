@@ -120,6 +120,8 @@ export interface CompteFamille {
   readonly commande?: number;
   /** Ce qu'elle voudrait acheter et n'a pas encore fait une unité, au prix des choses. */
   readonly envies?: Readonly<Partial<Record<IdRessource, number>>>;
+  /** Pas du dernier vin acheté. Absent : ils n'y ont jamais goûté, et n'en réclament pas. */
+  readonly vin?: number;
   /** Ce qu'elle doit encore : au joueur s'il est bourgeois, sinon au marchand. */
   readonly dette?: DetteFamille;
   /** Pas de sa dernière demande de prêt. */
@@ -427,7 +429,7 @@ function compteLu(v: unknown): CompteFamille | null {
   return {
     depuis: v['depuis'], ...n, colere: Math.min(1, n.colere), bonheur: cent(v['bonheur'], 50),
     ...(fini(v['verse']) && { verse: v['verse'] }), ...(estObjet(d) && fini(d['pas']) && fini(d['quantite']) && typeof d['ressource'] === 'string' && Object.hasOwn(RESSOURCES, d['ressource']) && { dernier: { pas: d['pas'], ressource: d['ressource'] as IdRessource, quantite: d['quantite'], ...(fini(d['pieces']) && { pieces: d['pieces'] }) } }),
-    ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
+    ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(fini(v['vin']) && { vin: v['vin'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
     ...(Array.isArray(v['achats']) && { achats: liste(v['achats']).flatMap((x): AchatMaison[] => (fini(x['pas']) && texte(x['quoi']) && fini(x['prix']) ? [{ pas: x['pas'], quoi: x['quoi'] as string, prix: x['prix'], ...(x['fete'] === true && { fete: true }) }] : [])) }),
     ...(fini(v['emprunte']) && { emprunte: v['emprunte'] }), ...((t) => (estObjet(t) && fini(t['capital']) && t['capital'] >= 0 && fini(t['maj']) ? { dette: { a: t['a'] === 'toi' ? ('toi' as const) : ('marchand' as const), capital: t['capital'], prete: fini(t['prete']) ? t['prete'] : t['capital'], courus: fini(t['courus']) ? Math.max(0, t['courus']) : 0, maj: t['maj'], depuis: fini(t['depuis']) ? t['depuis'] : t['maj'], ...(t['vendu'] === true && { vendu: true }) } } : {}))(v['dette']),
     ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const, ...(fini(v['fois']) && v['fois'] > 0 && { fois: Math.min(Math.max(...Object.values(FOIS_BIJOU)), v['fois']) }) }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),

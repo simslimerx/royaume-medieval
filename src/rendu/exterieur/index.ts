@@ -131,7 +131,7 @@ export function creerExterieur(
  * - `couche` (piquets, tressée) : bouts renversés, les `a` et `b` de `degats(etat)` dans le repère du tracé. Ceux qui ne sont pas dessus sont ignorés.
  * - `portion` : ne peindre qu'un morceau d'un long tracé (donné entier) ; les morceaux se raccordent sans trace.
  */
-export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[]; bati?: readonly MorceauBati[] | null; usure?: number; couche?: readonly { a: Vec; b: Vec }[] } = {}): ObjetScene[] {
+export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[]; bati?: readonly MorceauBati[] | null; usure?: number; couche?: readonly { a: Vec; b: Vec }[]; /** Rang de vigne : plus une grappe. */ vendange?: boolean } = {}): ObjetScene[] {
   if (options.couche?.length && LEGERES.has(type)) return creerClotureAbimee(type, trace, options.couche, options);
   if (options.bati) return creerTraceEnChantier(type, trace, options.bati, options);
   if (options.portails?.length) return creerCloturePercee(type, trace, options.portails, options);
@@ -149,7 +149,7 @@ export function creerTrace(type: string, trace: Vec[], options: { graine?: numbe
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
   const b = boite(propre);
   const m = fiche.largeur + 0.4;
-  const objets = sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, type, trace: propre, graine, modele, ferme, voisins: options.voisins, portion: options.portion, ...(palier && { palier }) }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
+  const objets = sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, type, trace: propre, graine, modele, ferme, voisins: options.voisins, portion: options.portion, ...(options.vendange && { vendange: true }), ...(palier && { palier }) }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
   return enVieux(objets, palier, type, propre, { graine, ferme });
 }
 

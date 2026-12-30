@@ -773,7 +773,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Trois étés sur quatre, 3 à 5 jours ; rarement au printemps et en automne ; jamais au premier printemps, 2 ou 3 jours la première année. Toujours la même pour un pays donné (`periodesSeches`).
 - Une plante ordinaire a tout à fait soif en deux jours et demi et pousse alors 60 % moins vite. Négligée plus longtemps, elle perd 5 % de récolte par jour, jamais plus de 40 % en tout. Pois et seigle résistent, choux et lin souffrent plus. À moins de 15 m d'une rivière, d'un lac ou d'un canal creusé (`eauLaPlusProche`), on ne souffre que d'un tiers.
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
-- Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
+- La vigne n'est pas une culture : elle se plante en rangs (« La vigne et le vin »). Plus tard : verger, rigoles, citernes.
 
 ## Les sentiers dans l'herbe
 
@@ -881,6 +881,7 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 | `cuve_biere` (meuble) | pièce couverte | 12 gerbes, 4 bois | 20 h, 4 jours, 1 visite | 8 tonnelets / 6 | brasseur |
 | `metier_tisser` (meuble) | pièce couverte | 4 laines ou 4 lins | 10 h | 4 coupons / 3 | tisserand |
 | `four_potier` (dehors) | à 4 m des toits | 8 argiles, 4 bois | 20 h, 1 jour, 2 visites | 16 pots / 12 | potier |
+| `pressoir` (dehors) | partout | 16 paniers de raisin | 20 h, 4 jours, 2 visites | 8 tonnelets / 6 | vigneron |
 
 `recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
 
@@ -1136,6 +1137,22 @@ Dans une ville de 300 personnes, relire tous les meubles à chaque décision fig
 - **Trophées** : ils arrivent dans `simulation.ranges`, offerts, et se posent comme un meuble en réserve. Jamais au marchand (`MOBILIER.ailleurs`), jamais proposés à bâtir (`attend`).
 - **À l'écran** : `src/jeu/moteur/fuite.ts` fait fuir les bêtes devant les gens (image seulement : les règles n'en savent rien) ; `src/rendu/nature/gibier.ts` les dessine ; `src/jeu/interface/chasse.ts` fait leurs menus ; `royaume/chasse.ts` la page.
 - **Nombres** : tous dans `donnees/chasse.ts`. **Essayer** : `src/jeu/banc/chasse.ts` prépare un pays, noble ou non.
+
+## La vigne et le vin (chapitre 6)
+
+Aucun réglage à allumer. **`simulation.vin` est absent tant qu'aucun vin n'a été pressé ni acheté** (`ouvrirVin`) : d'ici là personne n'en boit, n'en réclame ni n'en perd, et la partie est la même au bit près. Fichiers : `vigne.ts` (son année), `treilles.ts` (les rangs), `vin.ts` (ce que fait le vin), `vin-etat.ts` (la sauvegarde), `facades/vin.ts` (ce que l'écran lit) ; nombres dans `donnees/vigne.ts` et `donnees/vin.ts`.
+
+- **La vigne ne se plante qu'en rangs** (décision du créateur) : les `rang_vigne` du Jardin, au mètre, dans une ancienne partie comme dans une neuve. Il n'y a pas de culture « vigne » au pinceau. Tout est dans `treilles.ts` ; nombres dans `donnees/vigne.ts`. Un panier par mètre et par an sur une terre ordinaire (coteau 1,2 ; forêt et rive 0,8 ; humide 0,6). Pas de limite d'âge.
+- **L'année** (`campagne` : du premier jour de l'hiver à la fin de l'automne) : `tailler_vigne` tout l'hiver et les quatre premiers jours du printemps (0,25 h par mètre ; pas taillé, trois cinquièmes du raisin ; à moitié taillé, entre les deux), `vendanger` tout l'automne (0,3 h par mètre). Le raisin se pose à terre à mesure : l'hiver ne prend que ce qui reste sur les ceps.
+- **Rien n'est imposé.** Leur travail (`f:<tracé>`) n'est PAS dans `tousLesTravaux`. Y vont : le vigneron à la solde du joueur, avant le reste (`rangDuVigneron`) ; qui n'a plus rien d'autre à faire, à moins de 60 m (`rangAuRepos`) ; et sur ordre, `{ genre: 'cueillir', exterieurId: <tracé> }`, depuis la fiche du rang.
+- `simulation.treilles` est absent tant que personne n'y a mis la main. Des rangs déjà là donnent au premier automne ; ceux que l'on plante (`planterRang`, `ouvrages.ts`), après un hiver. `lireRang(etat, traceId)` dit où ils en sont ; vendangés, `poseTrace` les dessine sans grappes.
+- **Au tonneau** : on ne suit pas chaque tonnelet. `tenirVin` compare chaque heure ce qu'il y a à ce qu'il avait vu : ce qui s'ajoute est de l'année, ce qui manque est pris au plus jeune (vendu : un peu de chaque année, `vendreVin`). Il gagne à la vente (jamais dans l'avoir : vieillir ne fait pas monter de niveau) un dixième de valeur par an, le double au plus, là où `LIEUX_DU_VIN` le dit, et n'y perd rien. **Une cave ou une bouteille s'ajoute dans cette table**, avec un nombre plus grand.
+- **À table** (`vinATable`) : un verre (un vingtième de tonnelet) tous les six jours à la première aisance, chaque jour aux deux dernières. L'aisance (`aisanceDe`, 1 à 6, revue chaque soir) compte autant l'avoir que le rang. Un ouvrier, comme un cran plus bas ; pas avant quinze ans. En manquer ne pèse que sur la maison du joueur, dès la quatrième aisance, et seulement sur qui y a goûté : un peu d'entrain chaque soir, jamais sous la moitié ; oublié au bout d'un an.
+- **Faute d'eau** (`vinFauteDEau`) : un verre n'ôte que la moitié de la soif. Trois verres tirés ainsi à la suite : un dixième d'ouvrage en moins jusqu'à la prochaine gorgée. La santé n'y perd rien ; l'alerte `vin_sans_eau` le dit. Un verre à table ne compte jamais.
+- **À la fête** (`vinDeFete`) : un dixième de tonnelet par convive, tous servis ou personne : moitié plus d'entrain, aux noces comme aux fêtes de niveau.
+- **Les familles** en achètent selon le degré de leur maison (`VIN_FAMILLES`), à l'étal du joueur ou chez le boutiquier : +3 de bonheur, −3 si une maison aisée n'en trouve plus, jamais sous 40.
+- **Le marchand** en apporte quatre tonnelets à son premier passage de chaque saison, à qui a planté ou soigné des rangs de vigne, a un pressoir ou déjà du vin (`seMetAuVin`), et le rachète au prix de son âge.
+- **À l'écran** : `lireVin(etat)` (millésimes, qualité, verres par jour, s'il manque) attend sa place dans Royaume ; `direLeVin(etat, objetId)` est déjà dans la fiche du tonneau. Dessins : planche `vin` de `scripts/apercu-chantiers.mjs`.
 
 ## Triche (pour essayer)
 

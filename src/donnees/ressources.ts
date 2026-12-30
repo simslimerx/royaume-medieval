@@ -120,11 +120,13 @@ const BRUTES = {
   charbon_bois: { nom: 'Charbon de bois', unite: 'panier', compte: ['panier de charbon de bois', 'paniers de charbon de bois'], niveau: 2, terrain: 'foret', metier: 'charbonnier', valeur: 1.5 },
 } satisfies Record<string, Recoltee>;
 
-/** Chapitre 5 : le fil, que donne le rouet, le lin à filer, que l'on moissonne quand on a un métier à tisser, et la fourrure du renard, du loup et de l'ours. */
+/** Chapitres 5 et 6 : le fil, que donne le rouet, le lin à filer, que l'on moissonne quand on a un métier à tisser, la fourrure du renard, du loup et de l'ours, et le raisin de la vigne. */
 const A_VENIR = {
   fil: { nom: 'Fil de laine', unite: 'pelote', compte: ['pelote de fil', 'pelotes de fil'], niveau: 2, terrain: 'plaine', metier: 'fileuse', valeur: 5 },
   lin: { nom: 'Lin à filer', unite: 'botte', compte: ['botte de lin', 'bottes de lin'], niveau: 2, terrain: 'plaine', metier: 'paysan', valeur: 5 },
   fourrures: { nom: 'Fourrures', unite: 'fourrure', compte: ['fourrure', 'fourrures'], niveau: 3, terrain: 'foret', metier: 'chasseur', valeur: 12 },
+  // Chapitre 6 : ce que donne la vigne. Il se presse, on n'en fait pas son repas. Il vaut autant qu'un panier de fruits : le prix du vin n'a pas bougé.
+  raisin: { nom: 'Raisin', unite: 'panier', compte: ['panier de raisin', 'paniers de raisin'], niveau: 3, terrain: 'coteau', metier: 'vigneron', valeur: 4 },
 } satisfies Record<string, Recoltee>;
 
 const IMPORTEES = {

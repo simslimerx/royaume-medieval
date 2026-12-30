@@ -36,6 +36,7 @@ import { finirLaPromenade, tenirLignee } from './lignee';
 import { passerMeteo } from './meteo';
 import { saler, tenirRoles } from './roles';
 import { vieillirSentiers } from './sentiers';
+import { tenirVin } from './vin';
 import { comblerLesBetes } from './triche';
 import { betesSansBesoins } from './triche-etat';
 import { HEURE_SENTIERS } from './donnees/sentiers';
@@ -110,6 +111,7 @@ function unPas(m: Monde): void {
   if (m.sim.fours) tenirFours(m);
   if (m.sim.elevage) tenirElevage(m);
   if (m.sim.roles) tenirRoles(m);
+  if (m.sim.vin) tenirVin(m);
   if (m.sim.richesse) tenirRichesse(m);
   if (m.sim.sentiers && Math.floor(m.heure) === HEURE_SENTIERS) vieillirSentiers(m);
   if (!m.sim.seulement) {

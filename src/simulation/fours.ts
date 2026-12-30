@@ -36,6 +36,7 @@ import { matiereTriee } from './roles';
 import { type Travail, sourceDe } from './travaux';
 import { gardeEnTout } from './entrepots';
 import { entrer } from './garde-manger';
+import { ouvrirVin } from './vin';
 
 /**
  * Meules et fours à minerai : charbon de bois, briques, tuiles, chaux, barres de métal ; et les pierres brutes que l'on dégrossit à terre.
@@ -205,6 +206,8 @@ export function tenirFours(m: Monde): void {
     if (passe < -PETIT || (visitesFaites(r, f) < r.visites - PETIT && passe < SURVEILLER.sursis - PETIT)) continue;
     const q = sortie(m, r, f);
     noter(m, 'fabrique', r.produit.ressource, q);
+    // Le premier vin du pays : à partir de là, on y prend goût.
+    if (r.produit.ressource === 'vin') ouvrirVin(m);
     const { allume: _allume, ...reste } = f;
     changerFournee(m, { ...reste, etape: 'prete', fait: 0, apporte: { [r.produit.ressource]: q } });
   }

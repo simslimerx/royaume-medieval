@@ -52,6 +52,7 @@ import { alertesMeteo } from './meteo';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
+import { alertesVin } from './vin';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
 
@@ -322,6 +323,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.fours) res.push(...alertesFours(m));
   if (m.sim.elevage) res.push(...alertesElevage(m));
   if (m.sim.meteo) res.push(...alertesMeteo(m));
+  if (m.sim.vin) res.push(...alertesVin(m));
   return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });
 /** Triche : plus personne ici n'a faim, soif, sommeil ni froid. Rien de ce qui les annonce n'a donc à se dire. */

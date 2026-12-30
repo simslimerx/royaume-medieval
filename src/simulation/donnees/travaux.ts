@@ -34,6 +34,9 @@ export const TRAVAUX: Readonly<Record<GenreTravail, { nom: string; fait: string;
   semer: { nom: 'Semer', fait: 'sème', metier: 'paysan', ensemble: 4, outil: false, utilite: 1.6 },
   desherber: { nom: 'Désherber', fait: 'désherbe', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.4 },
   recolter: { nom: 'Récolter', fait: 'récolte', metier: 'paysan', ensemble: 4, outil: true, utilite: 2 },
+  // La vigne (chapitre 6) : ni l'un ni l'autre ne veut d'outil.
+  tailler_vigne: { nom: 'Tailler la vigne', fait: 'taille la vigne', metier: 'vigneron', ensemble: 2, outil: false, utilite: 1.5 },
+  vendanger: { nom: 'Vendanger', fait: 'vendange', metier: 'vigneron', ensemble: 4, outil: false, utilite: 2 },
   cueillir: { nom: 'Cueillir les fruits', fait: 'cueille des fruits', metier: 'paysan', ensemble: 2, outil: false, utilite: 1.6 },
   ranger: { nom: 'Porter à la réserve', fait: 'porte à la réserve', metier: 'paysan', ensemble: 99, outil: false, utilite: 1.25 },
   garnir_feu: { nom: 'Garnir le feu', fait: 'porte du bois au feu', metier: 'paysan', ensemble: 1, outil: false, utilite: 3 },

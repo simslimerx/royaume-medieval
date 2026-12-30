@@ -96,6 +96,88 @@ export const fourBanal: DessinPose = (d) => {
   return cuit ? [corps, lueur(0, 0.9, 3.4, (c, e) => { flammes(c, 0, 0.6, 0.2, 0.13, g, e.temps); fumee(c, 0, -0.98, e.temps, g); })] : [corps];
 };
 
+/**
+ * Le pressoir : un grand cadre de bois, sa vis au milieu et la barre que l'on pousse en tournant autour, la claie ronde pleine de marc, et la cuve où le vin
+ * se fait. `charger` : les paniers attendent ; au travail, la cuve est pleine et mousse ; `prete` : les tonnelets sont là.
+ */
+export const pressoir: DessinPose = (d) => {
+  const g = d.graine;
+  if (d.atelier === 'chantier') return [chantier(3.4, 2.4, g, d.avance ?? 0.5)];
+  const s = d.modele === 1 ? -1 : 1;
+  const [px, qx] = [-0.62 * s, 1.08 * s];
+  const cuve = auTravail(d.atelier);
+  const paniers = d.atelier === 'charger' ? Math.round(3 * (d.avance ?? 1)) : 0;
+  const tonnelets = d.atelier === 'prete' ? Math.max(1, Math.round(3 * (d.avance ?? 1))) : 0;
+  const [chene, frais] = ['#8a5f3a', '#a8764a'];
+  const [sole, tonne] = [R(px, 0, 1.95, 2), ovale(qx, -0.12, 0.62, 0.6, g, 0.008, 0, 50)];
+  const JUS = '#8f2744';
+  const corps = objet('exterieurBas', [sole, tonne], (c) => {
+    dans(c, px, 0, 0, () => {
+      // La maie : un plateau de gros madriers à rebord, taché de jus, avec son bec vers la cuve.
+      for (let i = 0; i < 6; i++) latte(c, 0, -0.83 + i * 0.332, 1.86, 0.34, i % 2 ? chene : frais, { graine: g + i, ep: 0.026, relief: 0.6 });
+      const jus = ovale(0, 0, 0.8, 0.78, g + 3, 0.06, 0, 40);
+      remplir(c, jus, alpha(JUS, 0.42));
+      for (const k of [-1, 1]) { latte(c, 0, k * 0.95, 2.02, 0.15, chene, { graine: g + 20 + k, ep: 0.034, relief: 1 }); latte(c, k * 0.94, 0, 1.78, 0.15, chene, { angle: Math.PI / 2, graine: g + 23 + k, ep: 0.034, relief: 1 }); }
+      const bec = R(1.04 * s, 0.34, 0.42, 0.2);
+      bloc(c, bec, frais, g + 7, { ep: 0.026 });
+      remplir(c, R(1.04 * s, 0.34, 0.4, 0.08), JUS);
+      // La claie ronde : des douelles debout, cerclées de fer, et le marc dedans.
+      const o = ovale(0, 0, 0.66, 0.65, g, 0.006, 0, 50);
+      ombreContact(c, o, 0.12, 0.5);
+      remplir(c, o, assombrir(frais, 0.35));
+      for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; latte(c, Math.cos(a) * 0.6, Math.sin(a) * 0.59, 0.12, 0.1, varierDe(frais, hacher(g, i), 0.5, 0.12), { angle: a, ep: 0.016, graine: g + i }); }
+      const marc = ovale(0, 0, 0.53, 0.52, g, 0.02, 0, 40);
+      remplir(c, marc, '#4b2440');
+      petitsTraits(c, marc, { densite: 260, longueur: 0.045, desordre: 3, graine: g });
+      for (let i = 0; i < 46; i++) { const [a, r] = [hacher(g, i, 1) * 6.283, Math.sqrt(hacher(g, i, 2)) * 0.48]; remplir(c, ovale(Math.cos(a) * r, Math.sin(a) * r, 0.026, 0.024), i % 3 ? '#74406f' : '#a06a94'); }
+      ombreInterne(c, marc, 0.1, 0.5);
+      contourEncre(c, marc, { ep: 0.022, graine: g });
+      contourEncre(c, o, { ep: 0.036, graine: g });
+      // Le mouton de bois qui écrase, le portique, la vis et sa barre.
+      latte(c, 0, 0, 0.94, 0.3, chene, { graine: g + 40, ep: 0.032, relief: 1 });
+      for (const k of [-1, 1]) bloc(c, R(0, k * 0.86, 0.32, 0.24), assombrir(chene, 0.1), g + 41 + k, { ep: 0.034 });
+      latte(c, 0, 0, 1.86, 0.27, frais, { angle: Math.PI / 2, graine: g + 44, ep: 0.04, relief: 1.2 });
+      const a = -0.62 + 0.5 * hacher(g, 45);
+      latte(c, Math.cos(a) * 0.42, Math.sin(a) * 0.42, 1.95, 0.085, '#c79a62', { angle: a, graine: g + 46, ep: 0.03, relief: 1 });
+      bosse(c, ovale(0, 0, 0.17, 0.165, g, 0.01, 0, 30), '#9a6b42', g + 47, { ep: 0.034, ombre: 0.08 });
+      for (const r of [0.115, 0.07]) filet(c, ovale(0, 0, r, r * 0.97), alpha(PALETTE.encre, 0.55), 0.016, true);
+      rivet(c, 0, 0, 0.03);
+    });
+    // La cuve du vin.
+    dans(c, qx, -0.12, 0, () => {
+      const o = ovale(0, 0, 0.62, 0.6, g, 0.006, 0, 50);
+      remplir(c, o, assombrir(frais, 0.3));
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283; latte(c, Math.cos(a) * 0.55, Math.sin(a) * 0.53, 0.13, 0.13, varierDe(frais, hacher(g, i, 5), 0.5, 0.12), { angle: a, ep: 0.016, graine: g + 60 + i }); }
+      const v = ovale(0, 0, 0.47, 0.455, g, 0.006, 0, 40);
+      remplir(c, v, cuve ? JUS : '#4a3022');
+      if (cuve) {
+        // Le chapeau de marc monte, et le jus bouillonne tout autour.
+        const chapeau = ovale(0.04, -0.03, 0.31, 0.29, g + 9, 0.09, 0, 30);
+        remplir(c, chapeau, '#5a2a4c');
+        for (let i = 0; i < 30; i++) { const [a, r] = [hacher(g, i, 7) * 6.283, 0.3 + 0.13 * hacher(g, i, 8)]; remplir(c, ovale(Math.cos(a) * r, Math.sin(a) * r, 0.02 + 0.014 * hacher(g, i, 9), 0.02), alpha('#f0b8c8', 0.75)); }
+      }
+      ombreInterne(c, v, 0.13, 0.55);
+      glace(c, v, g);
+      contourEncre(c, v, { ep: 0.024, graine: g });
+      filet(c, ovale(0, 0, 0.6, 0.58), FER, 0.03, true);
+      contourEncre(c, o, { ep: 0.038, graine: g });
+      if (cuve) latte(c, 0.24, 0.02, 0.86, 0.06, '#c79a62', { angle: -0.9, graine: g + 90, ep: 0.024, relief: 1 });
+    });
+    for (let i = 0; i < paniers; i++) dans(c, qx + (i - 1) * 0.42 * s, 0.84, 0, () => {
+      const o = ovale(0, 0, 0.19, 0.18, g + i, 0.02, 0, 26);
+      bosse(c, o, '#b98a4e', g + i, { ep: 0.026 });
+      for (let k = 0; k < 16; k++) { const [a, r] = [k * 2.4, Math.sqrt((k + 0.3) / 16) * 0.125]; remplir(c, ovale(Math.cos(a) * r, Math.sin(a) * r, 0.032, 0.031), k % 3 ? '#6a3f8c' : '#8a5aa8'); }
+    });
+    for (let i = 0; i < tonnelets; i++) dans(c, qx + (i - 1) * 0.42 * s, 0.86, 0, () => {
+      const o = ovale(0, 0, 0.185, 0.18, g + i, 0.006, 0, 30);
+      bosse(c, o, varierDe('#a2703f', hacher(g, i, 12), 0.5, 0.1), g + i, { ep: 0.028 });
+      cercle(c, 0.185, 0.18, 0.02, 0.03, FER, g + i);
+      remplir(c, ovale(0, 0, 0.034, 0.034), JUS);
+    });
+  }, (c, e) => { ombreVolume(c, sole, 0.5, e); ombreVolume(c, R(px, 0, 0.3, 1.9), 1.9, e); ombreVolume(c, tonne, 0.85, e); });
+  return [corps];
+};
+
 /** Le tour du potier à gauche, son four à droite : ouvert quand on le garnit, fermé quand il chauffe. */
 export const fourPotier: DessinPose = (d) => {
   const g = d.graine;

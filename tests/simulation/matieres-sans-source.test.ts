@@ -40,6 +40,8 @@ const SOURCES = new Set<IdRessource>([
   ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE].map(([r]) => r),
   // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti (`aFiler`, `champs.ts`).
   'lin',
+  // Chapitre 6 : les rangs de vigne (`treilles.ts`).
+  'raisin',
   // Un filon de marbre, dans un massif de calcaire, sort en blocs (`gisementEn`).
   'marbre',
   ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource).filter((r) => !Object.hasOwn(DEUX_SOURCES, r)), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),

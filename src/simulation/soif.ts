@@ -1,3 +1,4 @@
+import { eauBue, vinFauteDEau } from './vin';
 import { COTE_DEPART } from '../carte/contrat';
 import type { EtatJeu } from '../jeu/contrat';
 import { carteDe, contoursMonde, estAMoi, poserExterieur, poserMeuble, poseMonde, solPeintEn, supprimerExterieur } from '../modele';
@@ -157,6 +158,8 @@ const auBordDeLEau = (m: Monde, p: Vec): boolean =>
 export const santeDeLaSoif = (_m: Monde, b: Besoins): number => ((b.soif ?? 0) >= SANTE.bout ? 1 / SOIF.jours : 0);
 /** Part de ses moyens que lui laisse la soif (`vigueur`), 0..1. */
 export const geneDeSoif = (p: Personne): number => 1 - (1 - GENE.soif.reste) * Math.max(0, (soifDe(p) - GENE.soif.seuil) / (1 - GENE.soif.seuil));
+/** De l'eau : toute la soif s'en va, et la tête s'éclaircit pour qui ne buvait plus que du vin. */
+const deLEau = (m: Monde, p: Personne): Personne => (eauBue(m, p.id), desaltere(p));
 const desaltere = (p: Personne): Personne => ({ ...p, besoins: { ...p.besoins, soif: 0 } });
 
 /** À la fin d'un repas (`gens.ts`, `cuisine.ts`) : un verre de bière ou de vin désaltère ; sinon, l'eau qui est à côté de la table. */
@@ -166,12 +169,12 @@ export function boireATable(m: Monde, p: Personne, verre: boolean): Personne {
   if (soifDe(p) < SOIF.repas) return p;
   if (p.etage === undefined) {
     const eau = pointDEau(m, p, POINTS_DEAU.table);
-    if (eau) return remplirOutreDe(m, p.id), desaltere(p);
+    if (eau) return remplirOutreDe(m, p.id), deLEau(m, p);
     const la = reserves(m).filter((c) => c.gorgees >= 1 - PETIT && loinDe(c.but, p) <= POINTS_DEAU.table).sort((a, b) => loinDe(a.but, p) - loinDe(b.but, p))[0];
-    if (la && puiserA(m, la.id)) return desaltere(p);
+    if (la && puiserA(m, la.id)) return deLEau(m, p);
   }
   const outre = outreDe(m, p.id) ?? 0;
-  return outre >= 1 - PETIT ? (ecrire(m, { outres: { ...etat(m).outres, [p.id]: outre - 1 } }), desaltere(p)) : p;
+  return outre >= 1 - PETIT ? (ecrire(m, { outres: { ...etat(m).outres, [p.id]: outre - 1 } }), deLEau(m, p)) : p;
 }
 
 // ───────────── Où boire ─────────────
@@ -297,11 +300,12 @@ export function boireLEau(m: Monde, p: Personne, rejoindre: Rejoindre): Personne
   if ((a.reste ?? 0) > DT) return { ...p, activite: { ...a, reste: a.reste! - DT } };
   const demande = demandeDe(p);
   const fini = (q: Personne): Personne => ({ ...desaltere(q), ...(demande && { ordres: q.ordres.filter((o) => o.cle !== `${CLE}${demande}/${p.id}`) }) });
-  if (de === 'eau') return remplirOutreDe(m, p.id), fini(rien);
+  if (de === 'eau') return remplirOutreDe(m, p.id), eauBue(m, p.id), fini(rien);
   if (de === 'outre') {
     const reste = outreDe(m, p.id) ?? 0;
     if (reste < 1 - PETIT) return rien;
     ecrire(m, { outres: { ...etat(m).outres, [p.id]: reste - 1 } });
+    eauBue(m, p.id);
     return fini(rien);
   }
   if (stock || de.startsWith('k:')) {
@@ -309,10 +313,12 @@ export function boireLEau(m: Monde, p: Personne, rejoindre: Rejoindre): Personne
     if (!stock || !r) return rien;
     prendre(m, stock, r, CUISINE.verre);
     noter(m, 'mange', r, CUISINE.verre);
+    // Là où l'on s'est mis au vin, il n'apaise qu'une part de la soif : il ne remplace pas l'eau.
+    if (r === 'vin' && m.sim.vin) { const q = vinFauteDEau(m, rien); return { ...fini(q), besoins: q.besoins, moral: Math.min(1, p.moral + VERRE.entrain) }; }
     return fini({ ...rien, moral: Math.min(1, p.moral + VERRE.entrain) });
   }
   // Quelqu'un a pu la vider avant lui.
-  return puiserA(m, de) ? fini(rien) : rien;
+  return puiserA(m, de) ? (eauBue(m, p.id), fini(rien)) : rien;
 }
 
 // ───────────── Les travaux ─────────────

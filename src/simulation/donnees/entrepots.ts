@@ -40,6 +40,6 @@ export const RAMASSAGE = {
   recolte: 6,
 };
 /** Les ouvrages qui posent leur récolte à terre au fil du travail. */
-export const RECOLTES: readonly GenreTravail[] = ['glaner', 'cueillir', 'recolter', 'botteler', 'tondre', 'recolter_ruche'];
+export const RECOLTES: readonly GenreTravail[] = ['glaner', 'cueillir', 'recolter', 'vendanger', 'botteler', 'tondre', 'recolter_ruche'];
 /** Après les vivres, avant le reste : ce que la pluie abîme aussi. */
 export const MATIERES_FRAGILES: readonly IdRessource[] = ['paille', 'fourrage', 'graines_plants', 'tissu', 'laine', 'fil', 'vetements', 'habits_chauds', 'beaux_habits'];

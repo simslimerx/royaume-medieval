@@ -40,10 +40,10 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bracelet à l’émeraude | 540 | 54 jours |
 | Diadème au diamant | 670 | environ 2 mois |
 
-## Les 93 ressources
+## Les 94 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
-### Ressources primaires (47)
+### Ressources primaires (48)
 
 Ces valeurs sont choisies à la main : elles représentent le travail de récolte. L’étoile * marque les exceptions, calculées elles aussi par une recette : ce qui sort d’une moisson, et ce que donnent des bêtes à nourrir.
 
@@ -73,6 +73,7 @@ Ces valeurs sont choisies à la main : elles représentent le travail de récolt
 | Peaux (peau) | Plaine | 2 | 7,8 * |
 | Fer (barre) | Montagne | 2 | 8 |
 | Sable (seau) | Rive et côte | 3 | 1 |
+| Raisin (panier) | Coteau | 3 | 4 |
 | Riz (sac) | Terrain humide | 3 | 5 |
 | Fourrures (fourrure) | Forêt | 3 | 12 |
 | Minerai de plomb (morceau) | Montagne | 4 | 2 |
@@ -210,7 +211,7 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 10 miches de pain | 1 sac de farine, 1 bûche, ½ jour de boulanger | Boulangerie |
 | 1 meule de fromage | 3 seaux de lait, ¼ de jour d’éleveur | Laiterie |
 | 2 tonnelets de bière | 3 gerbes de blé, 1 bûche, ½ jour de brasseur | Brasserie |
-| 2 tonnelets de vin | 4 paniers de fruits, ½ jour de vigneron | Pressoir |
+| 2 tonnelets de vin | 4 paniers de raisin, ½ jour de vigneron | Pressoir |
 | 2 paniers de poisson fumé | 2 paniers de poisson, 1 bûche, 0,5 sac de sel, ¼ de jour de pêcheur | Fumoir |
 | 4 paniers de légumes de serre | 2 lots de graines et plants, 1 panier de charbon, 0,1 plaque de verre, 1 jour de jardinier | Serre |
 | 3 seaux de lait | 4 bottes de fourrage, ½ jour d’éleveur | Étable |
@@ -655,7 +656,7 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 | Sacs de grain (niv. 1) | 10 | 12 unités | blé, riz, farine, graines et plants |
 | Perche à peaux (niv. 1) | 13 | 16 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
 | Jarre de terre (niv. 1) | 16 | 6 unités | lait, miel, fruits, légumes, suif, œufs |
-| Caisse de bois (niv. 2) | 26 | 20 unités | légumes, légumes de serre, fruits, paille, poterie, clous, charbon, œufs |
+| Caisse de bois (niv. 2) | 26 | 20 unités | légumes, légumes de serre, fruits, raisin, paille, poterie, clous, charbon, œufs |
 | Huche à pain (niv. 2) | 34 | 16 unités | pain, farine |
 | Crochets de cheminée (niv. 3) | 42 | 12 unités | viande, poisson fumé |
 | Saloir (niv. 3) | 62 | 18 unités | viande, poisson, poisson fumé, sel |
@@ -665,8 +666,8 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 | Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons », poisson, œufs |
 | Bibliothèque (niv. 5) | 269 | 40 unités | livres |
 | Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
-| Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
-| Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, lait, poisson, sel, poterie, bouteilles et flacons, bougies, suif, cire, œufs |
+| Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, raisin, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
+| Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, raisin, lait, poisson, sel, poterie, bouteilles et flacons, bougies, suif, cire, œufs |
 | Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
 | Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits chauds, beaux habits, tapis, plumes, teinture, cire |
 
@@ -1029,6 +1030,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Dépôt de bois massif | 3 | 24 bûches, 44 planches, 8 poignées de clous, 7 jours de charpentier | 296 |
 | Grenier sur pilotis | 3 | 20 bûches, 30 planches, 8 blocs de pierre, 20 bottes de paille, 6 poignées de clous, 10 jours de charpentier | 331 |
 | Pierre gravée | 4 | 3 blocs de pierre taillée, 0,5 sac de chaux, 4,5 jours de tailleur de pierre | 109 |
+| Pressoir | 4 | 14 planches, 6 bûches, 6 blocs de pierre, 2 barres de fer, 4 jours de charpentier | 142 |
 | Rucher de planches | 4 | 26 planches, 4 poignées de clous, 2 pots de teinture, 4 jours de menuisier | 153 |
 | Four de fondeur | 4 | 24 piles de briques, 10 paniers d’argile, 8 blocs de pierre, 1 pièce de cuir, 5 jours de maçon | 257 |
 | Fontaine | 4 | 30 blocs de pierre taillée, 6 sacs de chaux, 2 barres de cuivre, 15 jours de tailleur de pierre | 519 |

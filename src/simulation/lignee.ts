@@ -36,6 +36,7 @@ import { type ResultatTache, commander } from './taches';
 import { trouverEntree } from './visites';
 import { tenirLesMalades } from './maladies';
 import { ETUDE } from './donnees/roles';
+import { vinDeFete } from './vin';
 import { TAPISSERIE_DITE, aOffrir, etudeDe, fetesATable } from './roles';
 import { tenirLesLignees } from './familles-lignees';
 import { tenirLesFins, tenirLesPierres } from './succession';
@@ -292,7 +293,7 @@ function inscrireLesAges(m: Monde): void {
     if (JSON.stringify(vie) !== JSON.stringify(p.vie)) mettre(m.sim.personnes, i, { ...p, vie });
   });
 }
-function marier(m: Monde, c: Promis): void {
+function marier(m: Monde, c: Promis, vin = 1): void {
   const moi = joueurDe(m)!;
   let dot = 0;
   let conjoint: Personne;
@@ -320,7 +321,7 @@ function marier(m: Monde, c: Promis): void {
   remplacer(m.sim.personnes, { ...joueurDe(m)!, parente: { ...moi.parente, conjoint: conjoint.id } });
   inscrireLesAges(m);
   const table = fetesATable(m, maMaison(m)?.id);
-  m.sim.personnes.forEach((p, i) => { if (p.statut !== 'libre') mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + NOCES.entrain + table), besoins: { ...p.besoins, faim: 0 } }); });
+  m.sim.personnes.forEach((p, i) => { if (p.statut !== 'libre') mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + NOCES.entrain * vin + table), besoins: { ...p.besoins, faim: 0 } }); });
   oublierDeLaLignee(m, 'cours', 'noces', 'promenade');
   ecrireLignee(m, { conjoint: conjoint.id, mariage: m.sim.pas, fete: { avec: conjoint.id, pas: m.sim.pas }, ...(maMaison(m) && { maisonId: maMaison(m)!.id }) });
   inscrireAuLivre(m, { quoi: 'mariage', qui: [ID_JOUEUR, conjoint.id], nom: `${c.nom}${c.famille ? ` ${c.famille.nom}` : ''}`, ...(dot && { n: dot }) });
@@ -351,7 +352,7 @@ function tenirLesNoces(m: Monde): void {
   const rations = invitesDeLaNoce(m) * NOCES.rations;
   if (rationsEnReserve(m, feu) < rations) return ecrireLignee(m, { noces: { avec: n.avec, pas: n.pas + NOCES.attendre * JOUR, reculees: true } });
   servir(m, rations, feu);
-  marier(m, c);
+  marier(m, c, vinDeFete(m, invitesDeLaNoce(m)));
 }
 
 // ───────────── Un parti par lettre ─────────────

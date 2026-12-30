@@ -16,6 +16,7 @@ import { nomDuChamp } from './cultures';
 import { feuDeCuisine, rationsPretes } from './cuisine';
 import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
+import { rangAuRepos } from './treilles';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
@@ -597,7 +598,7 @@ export function joursDeNourriture(etat: EtatJeu): number {
   return n ? (rationsDe(inventaire(etat), aDuFeu(etat)) + rationsPretes(etat.simulation)) / n : 0;
 }
 /** Y a-t-il quelque chose à faire pour quelqu'un, tout de suite ? */
-export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || (choisirTravail(m, p) ?? rangerAuRepos(m, p)) !== null);
+export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || (choisirTravail(m, p) ?? rangerAuRepos(m, p) ?? rangAuRepos(m, p)) !== null);
 /** Travaux arrêtés, avec leur raison. */
 export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
   /** Quelqu'un va déjà en rapporter : une tâche en donnera. */

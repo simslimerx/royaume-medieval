@@ -101,7 +101,7 @@ const transformations = {
   pain: { materiaux: { farine: 1, bois: 1 }, jours: 0.5, metier: 'boulanger', produit: 10, atelier: 'Boulangerie' },
   fromage: { materiaux: { lait: 3 }, jours: 0.25, metier: 'eleveur', produit: 1, atelier: 'Laiterie' },
   biere: { materiaux: { ble: 3, bois: 1 }, jours: 0.5, metier: 'brasseur', produit: 2, atelier: 'Brasserie' },
-  vin: { materiaux: { fruits: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
+  vin: { materiaux: { raisin: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
   poisson_fume: { materiaux: { poisson: 2, bois: 1, sel: 0.5 }, jours: 0.25, metier: 'pecheur', produit: 2, atelier: 'Fumoir' },
   // Graines, chauffage et vitres à remplacer.
   legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', objets: ['petite_serre', 'grande_serre'] },
@@ -599,6 +599,7 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   cuve_tanneur: { par: 'objet', materiaux: { planches: 12, fer: 2 }, jours: 2, metier: 'menuisier' },
   four_banal: { par: 'objet', materiaux: { pierre: 18, briques: 14, chaux: 4 }, jours: 5, metier: 'macon' },
   banc_polisseur: { par: 'objet', materiaux: { pierre_taillee: 6, planches: 8, fer: 2 }, jours: 3, metier: 'tailleur_pierre' },
+  pressoir: { par: 'objet', materiaux: { planches: 14, bois: 6, pierre: 6, fer: 2 }, jours: 4, metier: 'charpentier' },
   four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
   four_verrier: { par: 'objet', materiaux: { pierre: 10, briques: 20, chaux: 4, fer: 1 }, jours: 6, metier: 'macon' },
   moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },

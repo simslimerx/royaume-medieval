@@ -20,6 +20,7 @@ import { CLOTURES_BASSES } from './donnees/travaux';
 import { caseLibre, caseVisible, coince, coutEn, grilleDe, peutEtreRelie } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer, ajouterA, mettre } from './monde';
 import { poserASol } from './stocks';
+import { planterRang } from './treilles';
 import { type Morceau, SUFFIXE_MURS, type Voulu, entier, familleDe, manquants, memePlace, morceau, mursVoulus, ouvrageDe, partDe, plagesCouvertes, plagesNues, pontVoulu, traceVoulue, voulusDe } from './troncons';
 
 /**
@@ -308,6 +309,7 @@ export function ouvrerAuMetre(m: Monde, id: string, heures: number, habilete: nu
     const suite = resteAFaire(m.etat, c);
     if (!suite?.length) {
       fermerChantier(m, c);
+      if (c.genre === 'trace') planterRang(m, c.id);
       if (enRoche(c)) clore(m, c.id);
       return true;
     }
