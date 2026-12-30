@@ -62,6 +62,22 @@
 .glisse-r .curseur-r::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border: 6px solid var(--teinte); border-radius: 50%; background: var(--carte); box-shadow: 0 1px 4px rgb(20 10 8 / 0.4); }
 .glisse-r .curseur-r::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 6px solid var(--teinte); border-radius: 50%; background: var(--carte); }
 
+/* ── Prêts ─────────────────────────────────────────────── */
+.dettes-r > .cadre-r + .cadre-r { margin-top: 7px; }
+/* Un prêteur : comme une rangée à déplier, avec ce qu'il en dit dessous. */
+.argent-r .preteur-r > .icone { flex: none; width: 28px; height: 28px; }
+.argent-r .preteur-r { padding-block: 5px; }
+.preteur-r > .qui-r { flex: 1; min-width: 0; color: inherit; text-align: left; white-space: normal; line-height: 1.25; }
+.qui-r > :is(b, em) { display: block; font-size: 14px; }
+.qui-r > em { color: var(--encre-douce); font-style: normal; font-size: 12.5px; }
+.preteur-r > .jusqua-r { font-size: 13px; }
+.preteur-r:disabled { opacity: 0.62; }
+.demande-r > .manque-r { font-size: 12.5px; line-height: 1.3; }
+.demande-r .ligne-r + .cases-r { margin-top: 2px; }
+.argent-r .gages-r, .argent-r .deux-std .gages-r { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gage-std b { font-size: 13px; line-height: 1.15; }
+.gage-std[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--carte)); box-shadow: inset 0 0 0 1px var(--accent); }
+
 /* Le total, toujours collé en bas de l'écran. */
 .royaume .contenu:has(.total-r) { display: flex; flex-direction: column; }
 .royaume .contenu:has(.total-r) > :not([inert]) { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; }

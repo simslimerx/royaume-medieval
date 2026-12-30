@@ -1,96 +1,125 @@
 import type { EtatJeu } from '../../contrat';
-import { bouton, h, presser } from '../dom';
+import { bouton, h } from '../dom';
 import { icone } from '../icones';
-import { type IdPreteur, type VueGage, type VuePret, type VuePrets, type VueVillageMarche, devisPret, effacerDette, emprunter, lireAuVillage, lirePrets, prolongerPret, rendrePret, repondreEmprunt } from '../lectures';
+import { type IdPreteur, type VueGage, type VuePret, type VuePreteur, type VuePrets, type VueVillageMarche, devisPret, effacerDette, emprunter, lireAuVillage, lirePrets, prolongerPret, rendrePret, repondreEmprunt } from '../lectures';
 import { insecables } from '../mode';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique } from './outils';
 
-/** L'écran Prêts (maquettes b20) : ce que tu dois d'abord, puis un nouveau prêt. Rien ne part avant « Emprunter ». Les règles : `simulation/prets.ts`. */
+/** La page « Prêts » : ce que tu dois, à qui emprunter, ce que tes voisins te doivent. Rien ne part avant « Emprunter » ou « Écrire ». Les règles : `simulation/prets.ts`. */
 const s = (n: number): string => (n > 1 ? 's' : '');
 const DE_LUI: Readonly<Record<IdPreteur, string>> = { marchand: 'le marchand', suzerain: 'le seigneur', banquier: 'le banquier' };
-/** Ce qu'il prend de plus si la garantie ne suffit pas : à lire avant d'emprunter. */
+/** Ce qu'il prend de plus si la garantie ne suffit pas : à lire avant d'emprunter (décision du créateur). */
 const AUSSI = 'Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre.';
 const liste = (l: readonly string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : (l[0] ?? ''));
-const ICONES = { meuble: 'meubler', bete: 'charrette', maison: 'maison', terre: 'terrain' } as const;
 /** Tant de garanties à la fois : le reste vient en touchant « Voir plus ». */
 const PAGE = 6;
+/** À tant de jours de l'échéance, la dette vient dans « À faire ». */
+const PRES = 12;
+const minuscule = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 
 export function creerPrets(o: Outils): Rubrique {
+  const { std } = o;
   let vue: VuePrets | null = null;
   let village: VueVillageMarche | null = null;
   let etat: EtatJeu | null = null;
-  let qui: IdPreteur | null = null;
   let somme = 100;
   let gages = new Set<string>();
   let combien = PAGE;
   const rend = new Map<string, number>();
   const enPieces = (n: number): string => `${o.nombre(Math.round(n))} pièce${s(Math.round(n))}`;
-  const acte = (cle: string, texte: string, classe: string, faire: () => void, oui = true): HTMLButtonElement => { const b = bouton(classe, () => { faire(); o.peindre(); }, texte); b.dataset.cle = cle; b.disabled = !oui; return b; };
-  const ligne = (ic: Element, texte: string, valeur: string, classe = ''): HTMLElement => h('div', 'ligne-r', ic, h('p', '', texte), h('b', classe, valeur));
+  /** Une commande, puis la page se relit. */
+  const acte = (texte: string, cle: string, dit: string, faire: () => void, plus: { clair?: boolean; inactif?: boolean; court?: boolean } = {}): HTMLButtonElement => {
+    const b = std.bouton({ texte, cle, dit, clair: !!plus.clair, inactif: !o.peutAgir || !!plus.inactif, faire: () => { faire(); o.peindre(); } });
+    if (plus.court) b.classList.add('court');
+    return b;
+  };
+  /** Cinq chiffres ou plus : le nombre a la place de s'écrire en entier. */
+  const compteur = (c: Parameters<Outils['compteur']>[0]): HTMLElement => { const e = o.compteur(c); e.classList.toggle('long-r', c.max > 9999); return e; };
+  const rendre = (p: VuePret, n: number): void => { if (o.agir((e) => rendrePret(e, p.id, n))?.ok) rend.delete(p.id); };
+  /** « Dans 6 jours » ; le dernier jour, l'heure où l'on fait les comptes. */
+  const quand = (p: VuePret): string => (p.jours ? `Dans ${p.jours} jour${s(p.jours)}` : 'Aujourd’hui, avant 18 h');
+
+  const pressantes = (): readonly VuePret[] => (vue?.prets ?? []).filter((p) => !p.attend && p.jours <= PRES);
+  function aFaire(): HTMLElement[] {
+    const e = village?.emprunt;
+    return [
+      ...pressantes().map((p) => std.ligne({ dessin: iconeRoyaume('alerte'), titre: `Rends ${enPieces(p.du)}`, mal: true, sous: { court: quand(p), entier: `${quand(p)}. ${p.nom}.` },
+        boutons: [p.manque ? std.quantite('Tes pièces', { a: vue!.pieces, faut: p.du }) : null, acte('Rendre', `faire/rendre/${p.id}`, `Rendre toute ta dette, ${enPieces(p.du)} : ${p.nom}`, () => rendre(p, p.du), { inactif: p.manque > 0 })] })),
+      ...(e ? [h('div', 'bloc-r', std.ligne({ dessin: iconeRoyaume('gens'), titre: `Les ${e.nom} veulent ${enPieces(e.somme)}`, mal: true, sous: { court: 'Ils n’ont presque plus rien', entier: `Les ${e.nom} n’ont presque plus rien. Ils voudraient t’emprunter ${enPieces(e.somme)}, et te les rendre peu à peu, avec un dixième de plus par an.` },
+        boutons: [acte('Non', 'emprunt/non', `Refuser de prêter aux ${e.nom}`, () => void o.agir((x) => repondreEmprunt(x, false)), { clair: true, court: true }), acte('Oui', 'emprunt/oui', `Prêter ${enPieces(e.somme)} aux ${e.nom}`, () => void o.agir((x) => repondreEmprunt(x, true)), { court: true, inactif: !!vue && vue.pieces < e.somme })] }),
+        // Dessous : à côté de « Non » et « Oui », un nom long n'aurait plus de place.
+        vue && vue.pieces < e.somme ? h('div', 'dessous-r', h('span', 'doux', 'Tes pièces'), std.quantite('Tes pièces', { a: vue.pieces, faut: e.somme })) : null)] : []),
+    ];
+  }
 
   function dette(p: VuePret): HTMLElement {
-    if (p.attend) return o.cadre('avis-r', [h('div', 'ligne-r', icone('heure'), h('p', '', h('b', '', `${p.nom} : ${enPieces(p.prete)}`), h('span', 'doux', insecables(`Ta lettre est en route. Réponse dans ${p.attend} jour${s(p.attend)}. En garantie : ${liste(p.gages)}.`))))]);
+    const titre = `${p.nom} : ${enPieces(p.attend ? p.prete : p.du)}`;
+    if (p.attend) return h('div', 'cadre-r', std.ligne({ dessin: icone('heure'), titre, sous: `Réponse dans ${p.attend} jour${s(p.attend)}. En garantie : ${liste(p.gages)}` }));
     const peut = Math.min(p.du, vue!.pieces);
     const n = Math.min(rend.get(p.id) ?? peut, peut);
-    const pres = p.jours <= 12;
-    return o.cadre('avis-r', [
-      h('div', 'ligne-r', iconeRoyaume(pres ? 'alerte' : 'savoir'), h('p', '', h('b', '', `${p.nom} : ${enPieces(p.du)}`), h('span', pres && p.manque ? 'manque-r' : 'doux', p.jours ? `À rendre dans ${p.jours} jour${s(p.jours)}` : 'À rendre aujourd’hui'))),
-      ...(p.manque ? [ligne(iconeRoyaume('coffre'), 'Il te manque', o.nombre(p.manque), pres ? 'manque-r' : '')] : []),
-      ...(o.peutAgir && peut >= 1 ? [h('div', 'ligne-r', icone('commerce'), h('p', '', n < p.du ? 'Rendre une partie' : 'Tout rendre'), o.compteur({ cle: `rendre/${p.id}`, nom: 'Combien rendre', valeur: n, min: 1, max: peut, regler: (k) => { rend.set(p.id, k); o.peindre(); } }))] : []),
-      h('p', 'doux note-r', insecables(`Si tu ne rends pas à temps, il prendra ta garantie : ${liste(p.gages)}. ${p.marchandises ? `${AUSSI} Et il` : 'Rien d’autre, mais il'} ne te prêtera plus pendant un an.`)),
-      h('div', 'actions-r', ...(p.delai !== undefined ? [acte(`delai/${p.id}`, `12 jours de plus, +${o.nombre(p.delai)}`, 'plat-r', () => void o.agir((e) => prolongerPret(e, p.id)), o.peutAgir)] : []),
-        ...(n >= 1 ? [acte(`rendre/${p.id}`, `Rendre ${enPieces(n)}`, 'principal', () => { if (o.agir((e) => rendrePret(e, p.id, n))?.ok) rend.delete(p.id); }, o.peutAgir)] : [])),
-    ]);
+    const pres = p.jours <= PRES;
+    return h('div', 'cadre-r',
+      std.ligne({ dessin: iconeRoyaume(pres ? 'alerte' : 'savoir'), titre, mal: pres, sous: `À rendre ${minuscule(quand(p))}`, boutons: [p.manque ? std.quantite('Tes pièces', { a: vue!.pieces, faut: p.du }) : null] }),
+      o.peutAgir && peut >= 1 ? std.ligne({ titre: 'Combien ?', sous: 'Tout, ou une partie', boutons: [compteur({ cle: `rendre/${p.id}`, nom: 'Combien rendre', valeur: n, min: 1, max: peut, regler: (k) => { rend.set(p.id, k); o.peindre(); } }), acte('Rendre', `rendre/${p.id}`, `Rendre ${n < p.du ? `une partie : ${enPieces(n)}` : `toute ta dette : ${enPieces(n)}`}`, () => rendre(p, n))] }) : null,
+      p.delai !== undefined ? std.ligne({ titre: '12 jours de plus', sous: { court: `Pour ${enPieces(p.delai)}`, entier: `Pour ${enPieces(p.delai)} de plus à rendre. Deux fois au plus.` }, boutons: [acte('Demander', `delai/${p.id}`, `Demander douze jours de plus : ta dette monte de ${enPieces(p.delai)}`, () => void o.agir((e) => prolongerPret(e, p.id)), { clair: true })] }) : null,
+      std.ligne({ titre: `En garantie : ${liste(p.gages)}`, sous: `Si tu ne rends pas, il la prend, et ne te prête plus pendant un an.${p.marchandises ? ` ${AUSSI}` : ''}` }));
   }
-  function nouveau(v: VuePrets): HTMLElement {
-    const choix = v.preteurs.map((p) => {
-      const b = bouton('ligne-r choix-pret', () => { qui = p.id; o.peindre(); }, icone(p.id === 'marchand' ? 'commerce' : p.id === 'suzerain' ? 'royaume' : 'maison'),
-        h('p', '', h('b', '', p.nom), h('span', p.raison ? 'manque-r' : 'doux', insecables(p.raison ?? (p.lettre ? `Par lettre : réponse en ${p.lettre} jours` : 'Tout de suite')))), h('b', '', p.reste === null ? 'selon ta garantie' : `jusqu’à ${o.nombre(p.reste)}`));
-      b.dataset.cle = `preteur/${p.id}`;
-      b.disabled = !!p.raison;
-      presser(b, qui === p.id);
-      return b;
-    });
-    const p = v.preteurs.find((x) => x.id === qui && !x.raison);
-    if (!p) return h('div', '', o.section('Nouveau prêt', o.cadre('', choix)), v.preteurs.some((x) => !x.raison) ? h('p', 'doux note-r', 'Choisis à qui tu demandes.') : null);
+
+  /** Ce que l'on met en jeu, combien, et ce que l'on rendra : sous le prêteur que l'on a touché. */
+  function demande(v: VuePrets, p: VuePreteur): (HTMLElement | null)[] {
     gages = new Set([...gages].filter((c) => v.gages.some((g) => g.cle === c)));
-    const d = devisPret(etat!, p.id, somme, [...gages]);
+    const max = Math.max(20, Math.min(p.reste ?? Infinity, v.gages.reduce((n, g) => n + g.valeur, 0)));
+    // Ce qui est écrit est ce que l'on demande.
+    const voulue = Math.min(somme, max);
+    const d = devisPret(etat!, p.id, voulue, [...gages]);
+    const choisies = v.gages.filter((g) => gages.has(g.cle));
     // Ce qui est choisi reste en vue, même replié.
     const montrees = v.gages.filter((g, i) => i < combien || gages.has(g.cle));
-    const garantie = (g: VueGage): HTMLElement => {
-      const b = bouton('ligne-r choix-pret', () => { if (!gages.delete(g.cle)) gages.add(g.cle); o.peindre(); }, icone(ICONES[g.genre]), h('p', '', h('b', '', g.nom)), h('b', '', o.nombre(g.valeur)));
-      b.dataset.cle = `gage/${g.cle}`;
-      presser(b, gages.has(g.cle));
-      return h('div', 'gage-r', b, g.ou && gages.has(g.cle) ? o.voir(`gage/${g.cle}`, g.nom, g.ou) : null);
-    };
-    const max = Math.max(20, Math.min(p.reste ?? Infinity, Math.max(20, v.gages.reduce((n, g) => n + g.valeur, 0))));
-    const pris = v.gages.filter((g) => gages.has(g.cle)).map((g) => g.nom.toLowerCase());
-    return h('div', '', o.section('Nouveau prêt', o.cadre('', choix)),
-      o.section('Combien ?', o.cadre('', [
-        h('div', 'ligne-r', icone('commerce'), h('p', '', 'Tu reçois'), o.compteur({ cle: 'pret/somme', nom: 'Somme', valeur: Math.min(somme, max), min: 20, max, regler: (n) => { somme = n; o.peindre(); } })),
-        ligne(iconeRoyaume('savoir'), 'Intérêts d’un an, un dixième', o.nombre(d?.interets ?? 0)), ligne(icone('heure'), 'Tu rendras dans un an', enPieces(d?.total ?? somme)),
-      ])),
-      o.section('Ta garantie', v.gages.length ? o.cadre('', montrees.map(garantie)) : o.vide('Tu n’as rien à mettre en garantie pour le moment.')),
-      v.gages.length > combien ? h('div', 'actions-r', acte('gages/plus', 'Voir plus', 'plat-r', () => { combien += PAGE; })) : null,
-      pris.length ? h('p', 'manque-r note-r', insecables(`Si tu ne rends pas, ${DE_LUI[p.id]} prendra ta garantie : ${liste(pris)}. ${v.marchandises ? AUSSI : 'Et rien d’autre.'}`)) : null,
-      d?.raison ? h('p', 'doux note-r', insecables(d.raison)) : null,
-      h('div', 'actions-r', acte('pret/emprunter', p.lettre ? `Écrire pour ${enPieces(somme)}` : `Emprunter ${enPieces(somme)}`, 'principal', () => { if (o.agir((e) => emprunter(e, p.id, somme, [...gages]))?.ok) { gages.clear(); qui = null; } }, o.peutAgir && !d?.raison)),
-      h('p', 'doux note-r', insecables('Rendre plus tôt coûte moins. Ce qui est en garantie reste chez toi : tu t’en sers, mais tu ne peux ni le vendre ni le démolir.')));
+    const court = d ? voulue - d.valeur : 0;
+    const refus = court > 0 ? `Il manque ${enPieces(court)} de garantie` : d?.raison;
+    return [
+      std.ligne({ titre: 'Tu reçois', boutons: [compteur({ cle: 'pret/somme', nom: 'Somme', valeur: voulue, min: 20, max, regler: (n) => { somme = n; o.peindre(); } })] }),
+      ...(v.gages.length ? [
+        std.ligne({ titre: 'Ta garantie', sous: 'Touche ce que tu mets en jeu', boutons: [std.quantite('Ta garantie', { a: d?.valeur ?? 0, faut: voulue })] }),
+        std.cases('gages', montrees.map((g: VueGage) => ({ cle: `gage/${g.cle}`, gros: g.nom, petit: enPieces(g.valeur), prise: gages.has(g.cle), classe: 'gage-std', dit: `${g.nom}, ${enPieces(g.valeur)}`, faire: () => { if (!gages.delete(g.cle)) gages.add(g.cle); o.peindre(); } })), 'gages-r'),
+        v.gages.length > combien ? h('div', 'suite-r', ((b) => { b.classList.add('large'); return b; })(std.bouton({ texte: 'Voir plus', cle: 'gages/plus', dit: 'Voir plus de garanties', clair: true, faire: () => { combien += PAGE; o.peindre(); } }))) : null,
+        // Deux terres ont le même nom : on va voir laquelle.
+        ...choisies.flatMap((g) => (g.ou ? [std.ligne({ titre: g.nom, sous: 'En garantie', boutons: [std.voir(`gage-voir/${g.cle}`, g.nom, g.ou)] })] : [])),
+      ] : [o.vide('Tu n’as rien à mettre en garantie pour le moment.')]),
+      choisies.length ? h('p', 'manque-r note-r avant-r', insecables(`Si tu ne rends pas, ${DE_LUI[p.id]} prendra ta garantie : ${liste(choisies.map((g) => (g.genre === 'bete' ? g.nom : minuscule(g.nom))))}. ${v.marchandises ? AUSSI : 'Et rien d’autre.'}`)) : null,
+      std.ligne({ titre: `Tu rendras ${enPieces(d?.total ?? voulue)}`, mal: !!refus, sous: refus?.replace(/\.$/, '') ?? { court: 'Dans un an ; moins si tu rends plus tôt', entier: `Dans un an, dont ${enPieces(d?.interets ?? 0)} d’intérêts, un dixième. Moins si tu rends plus tôt.` },
+        boutons: [acte(p.lettre ? 'Écrire' : 'Emprunter', 'pret/emprunter', p.lettre ? `Écrire pour ${enPieces(voulue)} : réponse en ${p.lettre} jours` : `Emprunter ${enPieces(voulue)}`, () => { if (o.agir((e) => emprunter(e, p.id, voulue, [...gages]))?.ok) { gages.clear(); if (std.plis.choisi('preteur') === p.id) std.plis.choisir('preteur', p.id); } }, { inactif: !d || !!d.raison })] }),
+      h('p', 'doux note-r', insecables('Ce qui est en garantie reste chez toi : tu t’en sers, mais tu ne peux ni le vendre ni le démolir.')),
+    ];
   }
-  function leurs(v: VueVillageMarche): HTMLElement | null {
-    const e = v.emprunt;
-    if (!e && !v.dettes.length) return null;
-    return o.section('Les familles', e ? o.cadre('avis-r', [h('div', 'ligne-r', iconeRoyaume('gens'), h('p', '', insecables(`Les ${e.nom} n’ont presque plus rien. Ils voudraient t’emprunter ${enPieces(e.somme)}.`))), h('div', 'actions-r', acte('emprunt/non', 'Refuser', 'plat-r', () => void o.agir((x) => repondreEmprunt(x, false)), o.peutAgir), acte('emprunt/oui', `Prêter ${enPieces(e.somme)}`, 'principal', () => void o.agir((x) => repondreEmprunt(x, true)), o.peutAgir))]) : null,
-      v.dettes.length ? o.cadre('', v.dettes.map((x) => h('div', 'ligne-r', iconeRoyaume('gens'), h('p', '', h('b', '', `Les ${x.nom}`), h('span', 'doux', x.a === 'toi' ? `Te doivent encore ${enPieces(x.du)}` : `Doivent ${enPieces(x.du)} au marchand`)), x.a === 'toi' ? acte(`effacer/${x.famille}`, 'Effacer', 'plat-r', () => void o.agir((e2) => effacerDette(e2, x.famille)), o.peutAgir) : null))) : null);
+  function emprunts(v: VuePrets): HTMLElement {
+    const lignes = v.preteurs.flatMap((p) => {
+      const la = !p.raison && std.plis.choisi('preteur') === p.id;
+      const dit = insecables((p.raison ?? (p.lettre ? `Par lettre, réponse en ${p.lettre} jours` : 'Tout de suite')).replace(/\.$/, ''));
+      const b = bouton('rangee-r preteur-r', () => { std.plis.choisir('preteur', p.id); o.peindre(); }, icone(p.id === 'marchand' ? 'commerce' : p.id === 'suzerain' ? 'royaume' : 'maison'), h('span', 'qui-r', h('b', '', p.nom), h('em', '', dit)), h('b', 'jusqua-r', p.reste === null ? 'selon ta garantie' : `jusqu’à ${o.nombre(p.reste)}`));
+      b.dataset.cle = `preteur/${p.id}`;
+      b.disabled = !!p.raison;
+      b.setAttribute('aria-expanded', String(la));
+      return [b, ...(la ? [h('div', 'dedans-std demande-r', ...demande(v, p))] : [])];
+    });
+    return h('section', '', h('h2', '', 'Emprunter'), h('div', 'cadre-r rangees-r', ...lignes));
   }
+  /** Tes voisins : ceux qui te doivent ; ceux qui doivent au marchand, sans rien à y faire. */
+  const voisins = (v: VueVillageMarche): HTMLElement | null => std.section('Tes voisins', [...v.dettes].sort((a, b) => Number(b.a === 'toi') - Number(a.a === 'toi')).map((x) => std.ligne({ dessin: iconeRoyaume('gens'), titre: `Les ${x.nom}`, sous: x.a === 'toi' ? `Te doivent encore ${enPieces(x.du)}` : `Doivent ${enPieces(x.du)} au marchand`,
+    boutons: [x.a === 'toi' ? acte('Effacer', `effacer/${x.famille}`, `Effacer la dette des ${x.nom} : ils ne te devront plus ${enPieces(x.du)}`, () => void o.agir((e) => effacerDette(e, x.famille)), { clair: true }) : null] })));
+
+  const relire = (e: EtatJeu): unknown => { etat = e; vue = lirePrets(e); village = lireAuVillage(e); return [vue, village?.emprunt, village?.dettes]; };
   return {
-    lire(e) { etat = e; vue = lirePrets(e); village = lireAuVillage(e); return [vue, village?.emprunt, village?.dettes]; },
+    lire: relire,
+    presse(e) { relire(e); return pressantes().length + (vue && village?.emprunt ? 1 : 0); },
     corps() {
       if (!vue) return o.vide('Personne ne prête encore ici.');
-      return h('div', 'une-r', vue.prets.length ? o.section(vue.prets.length > 1 ? 'Tes dettes' : 'Ta dette', ...vue.prets.map(dette)) : null, village && leurs(village), nouveau(vue));
+      const dettes = vue.prets.length ? h('section', 'dettes-r', h('h2', '', vue.prets.length > 1 ? 'Tes dettes' : 'Ta dette'), ...vue.prets.map(dette)) : null;
+      const autres = village && voisins(village);
+      return std.page('argent-r', std.aFaire(aFaire()), dettes ? std.colonnes([dettes], [emprunts(vue), autres]) : std.colonnes([emprunts(vue)], [autres]));
     },
     reculer: () => false,
-    ouvrir() { qui = null; gages.clear(); rend.clear(); somme = 100; combien = PAGE; },
+    ouvrir() { gages.clear(); rend.clear(); somme = 100; combien = PAGE; },
   };
 }

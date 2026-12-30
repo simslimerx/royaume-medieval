@@ -69,6 +69,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - `std.plis` : ce qui est ouvert. `choisi(groupe)` et `choisir(groupe, cle)` pour « une seule fiche à la fois » ou une question dessous (« Retirer la zone ? »). Tout se referme quand on change de page ; ne rien retenir d'autre.
 - `std.voir(cle, quoi, ou)` : le petit bouton « Voir ». `o.montrer(cle, ou)` : la même chose, sans bouton. `o.mener('dormir', phrase)` : ferme la page et ouvre Construire au bon tiroir (`Destination`) ; absent hors du jeu, donc à vérifier.
 - `sous` peut être `{ court, entier }` : le court se lit, l'entier est pour la voix. Un portrait, une image ou une icône en tête de ligne fait 28 pixels sans rien ajouter.
+- `prise` : une case que l'on coche (une garantie dans Prêts) ; avec `faire`, elle dit si elle est prise.
 - `pastille` : un petit nombre rouge sur le coin d'une case (« 10 » dans le panier). `o.aller('Familles')` : passer à une autre page. `o.versMarchand()` : le personnage va voir le marchand, et Commerce se rouvre quand il arrive.
 - Argent (`commerce.ts`, `au-village.ts`, `impots.ts`, `prets.ts`) : styles dans `argent.css`, sous `.argent-r` ; son `.compteur-r` fait 32 à l'œil et 44 pour le doigt, et `.total-r` reste collé en bas.
 - Le petit bouton fait 76 sur 32 à l'œil et 44 de haut pour le doigt : c'est sa vraie boîte, les essais la mesurent. Ne pas lui donner d'autre hauteur.

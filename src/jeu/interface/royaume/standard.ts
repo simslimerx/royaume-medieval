@@ -67,6 +67,8 @@ export interface CaseStandard {
   /** On ne l'a pas, ou il manque quelque chose. */
   pale?: boolean;
   classe?: string;
+  /** Une case que l'on coche : prise, ou non. Avec `faire`. */
+  prise?: boolean;
   /** Ce que fait le toucher. Ni `faire` ni `detail` : la case ne se touche pas. */
   faire?(): void;
   /** Le toucher ouvre ceci dessous, une seule case à la fois. */
@@ -199,6 +201,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
       if (c.detail) b.setAttribute('aria-expanded', String(la));
+      if (c.prise !== undefined) b.setAttribute('aria-pressed', String(c.prise));
       return [b, ...(la ? [h('div', 'cadre-r detail-std', ...c.detail!())] : [])];
     })),
   };
