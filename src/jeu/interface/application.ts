@@ -258,6 +258,17 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.ouvrir(null);
         s.prendre({ genre: 'exterieur', type, modele: 0 });
       },
+      planter(cle) {
+        fermerRoyaume();
+        s.nommer.planter(cle);
+      },
+      regarder(cle, ou) {
+        fermerRoyaume();
+        s.changerOutil('regarder');
+        voir(ou);
+        const b = s.nommer.cadre(cle);
+        if (b) s.camera.approcher(b, ECHELLE_VOIR);
+      },
       versMarchand() {
         fermerRoyaume();
         s.changerOutil('agir');

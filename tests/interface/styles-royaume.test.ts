@@ -12,7 +12,7 @@ const PAGES = readdirSync(ICI).filter((f) => f.endsWith('.ts') && !['standard.ts
 
 describe('les feuilles des rubriques', () => {
   it.each([
-    ['gens.css', ['gens.ts', 'familles.ts', 'ma-famille.ts', 'metiers.ts', 'qui.ts']],
+    ['gens.css', ['gens.ts', 'familles.ts', 'lieux.ts', 'ma-famille.ts', 'metiers.ts', 'qui.ts']],
     ['argent.css', ['commerce.ts', 'au-village.ts', 'impots.ts', 'prets.ts']],
   ] as const)('%s : ses noms ne servent qu’à ses pages', (feuille, siennes) => {
     const noms = [...classes(lire(feuille))].filter((c) => c.includes('-') && !communes.has(c));

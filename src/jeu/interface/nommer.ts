@@ -1,5 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
-import { boite } from '../../rendu/formes';
+import { type Boite, boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
 import { PANCARTE_SIMPLE, aPorteeDuLieu, lieuDe, lieuDeLaPancarte, lieuxPossibles, nommerLieu, nomsPerdus, pancarteDuLieu, rattacherPancarte } from './lectures';
 import { boutonDuLieu, cibleDuLieu, contoursDuLieu, pres } from './lieux';
@@ -63,6 +63,12 @@ export class Nommer {
     this.pour = null;
     this.s.changerOutil('agir');
     return true;
+  }
+  /** Tout le lieu, pour le montrer. */
+  cadre(cle: string): Boite | null {
+    const l = lieuDe(this.etat, cle);
+    const b = l && boite(contoursDuLieu(this.etat, l).flat());
+    return b && Number.isFinite(b.x0) ? b : null;
   }
   consigne(): string | null {
     const l = this.enCours !== null && lieuDe(this.etat, this.enCours);

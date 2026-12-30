@@ -9,9 +9,9 @@ import type { Standard } from './standard';
 /** Une commande de la simulation, à appliquer sur l'état du moment. */
 export type Commande = (etat: EtatJeu) => ResultatTache;
 
-/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire ; ou Réserves sur un lieu. `id` : la personne, le babillard, ou la clé du lieu (`lireEntrepots`). */
+/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire ; ou Réserves sur un lieu. `id` : la personne, le babillard, ou la clé du lieu (`lireEntrepots`) ; ou Lieux, sur l'un d'eux. */
 export interface SujetGens {
-  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot' | 'personne' | 'heritier' | 'couleurs';
+  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot' | 'personne' | 'heritier' | 'couleurs' | 'lieu';
   id: string;
 }
 type Zone = NonNullable<Consigne['zone']>;
@@ -29,6 +29,10 @@ export interface Outils {
   mener?(ou: Destination, dit?: string): void;
   /** Passe à une autre page de Royaume. */
   aller(vers: EcranRoyaume, sujet?: SujetGens): void;
+  /** Ferme la page, une pancarte en main pour ce lieu (sa clé). Absent : on ne pose rien d'ici. */
+  planter?(cle: string): void;
+  /** Ferme la page et montre ce lieu en Regarder. Absent : `montrer`. */
+  regarder?(cle: string, ou: Vec): void;
   /** Ferme la page : ton personnage va voir le marchand, et Commerce se rouvre quand il arrive. Absent : on n'y va pas d'ici. */
   versMarchand?(): void;
   /** Ferme la page, va chez cette famille et ouvre sa petite carte. Absent : « Voir » ne fait que montrer l'endroit. */

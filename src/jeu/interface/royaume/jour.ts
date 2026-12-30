@@ -103,7 +103,7 @@ function avecSesPareilles(m: Manque, toutes: readonly Manque[]): LigneDuJour[] |
 }
 
 /** « À faire » : ce qui presse. */
-export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
+export function aFaireDuJour(manques: readonly Manque[], pleins: (quoi: readonly string[]) => readonly string[] = () => []): LigneDuJour[] {
   const lus = manques.map((m) => {
     const place = PLACE.exec(plat(m.phrase));
     // Un meuble et un rangement du dehors ne se prennent pas au même endroit : deux lignes.
@@ -131,7 +131,9 @@ export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
       faits.add(`${sorte}/${ou}`);
       const pareils = lus.flatMap((x) => (x.place?.[1] === sorte && x.ou === ou ? [x.place!] : []));
       const poser = uniques(pareils.map((x) => x[3]!));
-      return [{ alerte: m, titre: `${sorte} : ${enListe(uniques(pareils.map((x) => x[2]!)))}`, sous: `Pose ${enListe(poser)}`, geste: ou, bouton: 'Poser' }];
+      const quoi = uniques(pareils.map((x) => x[2]!));
+      const la = pleins(quoi);
+      return [{ alerte: m, titre: `${sorte} : ${enListe(quoi)}`, sous: la.length ? { court: `Plein : ${enListe(la)}`, entier: `Plein : ${enListe(la)}. Pose ${enListe(poser)}.` } : `Pose ${enListe(poser)}`, geste: ou, bouton: 'Poser' }];
     }
     const pareilles = avecSesPareilles(m, manques);
     if (pareilles) return pareilles;
