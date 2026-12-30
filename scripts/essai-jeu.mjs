@@ -3314,7 +3314,7 @@ async function ouvertures(vue) {
   const { d, texte, baies } = await preparerOuvertures();
   const o = await paysNeuf(vue, 'ouvertures', undefined, texte);
   const { page, lire, photo } = o;
-  const ECART = 26;
+  const ECART = 20;
   let moindre = [Infinity, ''];
   await page.addStyleTag({ content: 'body.sans-barres * { visibility: hidden !important; transition: none !important; } body.sans-barres canvas.scene { visibility: visible !important; }' });
   const montrer = async (etat, heure, jour, ou, demi) => {
@@ -3322,40 +3322,55 @@ async function ouvertures(vue) {
     await lire(([maisons, simulation, h, j]) => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons, simulation: { ...simulation, pas: j * 1440 + Math.round(h * 60) }, horloge: { ...x.horloge, jour: j, heure: h, vitesse: 0 } }); s.version++; }, [e.maisons, e.simulation, heure, jour]);
     await o.autour(d[ou], demi);
   };
+  // Sans les barres ni les bulles : un message qui passe cacherait une fenêtre.
+  const image = async () => {
+    await lire(() => document.body.classList.add('sans-barres'));
+    const b = (await page.screenshot()).toString('base64');
+    await lire(() => document.body.classList.remove('sans-barres'));
+    return b;
+  };
+  /** Ce qui change d'une image à l'autre dans chacun de ces rectangles du monde : écart moyen des couleurs. Hors de l'écran : ignoré. */
+  const comparer = (l, a0, b0) => lire(async ([rects, ...images]) => {
+    const [a, b] = await Promise.all(images.map(async (data) => {
+      const m = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const c = new OffscreenCanvas(m.width, m.height).getContext('2d');
+      c.drawImage(m, 0, 0);
+      return { k: m.width / innerWidth, d: c.getImageData(0, 0, m.width, m.height) };
+    }));
+    return rects.flatMap(({ type, f }) => {
+      let somme = 0;
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
+        const [u, w] = [(i + 0.5) / 16, (j + 0.5) / 16];
+        const q = window.jeu.session.camera.versEcran({ x: f[0].x + (f[1].x - f[0].x) * u + (f[3].x - f[0].x) * w, y: f[0].y + (f[1].y - f[0].y) * u + (f[3].y - f[0].y) * w });
+        if (q.x < 2 || q.y < 2 || q.x > innerWidth - 2 || q.y > innerHeight - 2) return [];
+        const p = (Math.round(q.y * a.k) * a.d.width + Math.round(q.x * a.k)) * 4;
+        somme += Math.hypot(...[0, 1, 2].map((n) => a.d.data[p + n] - b.d.data[p + n]));
+      }
+      return [{ type, ecart: somme / 256 }];
+    });
+  }, [l, a0, b0]);
   const regarder = async (nom, etat, heure, jour, ou, demi) => {
     await montrer(etat, heure, jour, ou, demi);
     await photo(nom);
-    // On lit les couleurs de l'écran : le repère, et le mur ou le sol juste à côté.
-    // Sans les barres ni les bulles : un message qui passe cacherait une fenêtre.
-    await lire(() => document.body.classList.add('sans-barres'));
-    const image = (await page.screenshot()).toString('base64');
-    await lire(() => document.body.classList.remove('sans-barres'));
-    const vues = await lire(async ([liste, data]) => {
-      const b = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const c = new OffscreenCanvas(b.width, b.height).getContext('2d');
-      c.drawImage(b, 0, 0);
-      const k = b.width / innerWidth;
-      const { camera } = window.jeu.session;
-      const lue = (p) => {
-        const q = camera.versEcran(p);
-        if (q.x < 4 || q.y < 4 || q.x > innerWidth - 4 || q.y > innerHeight - 4 || document.elementFromPoint(q.x, q.y)?.tagName !== 'CANVAS') return null;
-        const r = c.getImageData(Math.round(q.x * k) - 1, Math.round(q.y * k) - 1, 3, 3).data;
-        return [0, 1, 2].map((i) => { let s = 0; for (let j = i; j < r.length; j += 4) s += r[j]; return s / 9; });
-      };
-      return liste.map((q) => {
-        const la = (long, dehors) => ({ x: q.x + q.long.x * long + q.dehors.x * dehors, y: q.y + q.long.y * long + q.dehors.y * dehors });
-        // Le pas d'une porte, contre l'herbe à sa droite et à sa gauche ; un carreau de fenêtre, contre le mur. Une porte du dedans : son seuil, contre la cloison.
-        const [ici, autres] = q.type === 'porte' && !q.dedans ? [la(0, 0.52), [la(-0.85, 0.52), la(0.85, 0.52)]] : q.type === 'porte' ? [la(0, 0), [la(-0.85, 0), la(0.85, 0)]] : [la(0.18, 0.12), [la(-0.75, 0.12), la(0.75, 0.12)]];
-        return { type: q.type, dedans: q.dedans, ici: lue(ici), autres: autres.map(lue) };
-      }).filter((q) => q.ici && q.autres.every(Boolean));
-    }, [baies[etat].filter((q) => ou !== 'annexe' || q.x > d.annexe.x - 0.8 && q.x < d.annexe.x + 3 && !q.dedans), image]);
-    const ecart = (a, b) => { const e = Math.hypot(...a.map((x, i) => x - b[i])); if (e < moindre[0]) moindre = [e, nom]; return e; };
-    const [portes, fenetres] = ['porte', 'fenetre'].map((t) => vues.filter((q) => q.type === t));
-    verifier(portes.length && fenetres.length, `${nom} : une porte et une fenêtre au moins sont à l’écran (${JSON.stringify(vues)})`);
-    // Les repères sont en maquette (`src/rendu/chantiers/reperes.ts`) : leurs couleurs se mesureront une fois la version choisie.
-    if (!process.env.VITE_REPERES) return;
-    for (const q of vues) for (const a of q.autres) verifier(ecart(q.ici, a) > ECART, `${nom} : une ${q.type} à venir se distingue de ce qui l’entoure (${JSON.stringify(q)})`);
-    for (const p of portes) for (const f of fenetres) verifier(ecart(p.ici, f.ici) > ECART, `${nom} : une porte n’a pas l’air d’une fenêtre (${JSON.stringify([p, f])})`);
+    // La même scène, puis la même encore sans une seule ouverture : ce qui change là où une porte ou une fenêtre s'annonce, c'est ce que l'on voit d'elle.
+    const avec = await image();
+    await lire(() => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons: x.maisons.map((m) => ({ ...m, ouvertures: [] })) }); s.version++; });
+    await o.attendre(250);
+    await o.t.net(`${nom}, sans ouvertures`);
+    const sans = await image();
+    const murs = !['trace', 'fondations'].includes(etat);
+    const liste = baies[etat].filter((q) => !q.dedans && (ou !== 'annexe' || (q.x > d.annexe.x - 0.8 && q.x < d.annexe.x + 3))).flatMap((q) => ((murs ? q.terre : q.piquets) ? [{ type: q.type, f: murs ? q.terre : q.piquets }] : []));
+    const vues = await comparer(liste, avec, sans);
+    for (const t of ['porte', 'fenetre']) {
+      const l = vues.filter((q) => q.type === t);
+      verifier(l.length, `${nom} : une ${t} au moins est à l’écran`);
+      const e2 = Math.min(...l.map((q) => q.ecart));
+      if (process.env.ESSAI_MESURES) console.log(nom, t, l.map((q) => q.ecart.toFixed(0)).join(' '));
+      // De loin, avant les murs, la ficelle d'une fenêtre ne se lit plus : le créateur l'a choisi ainsi, la menuiserie prend le relais.
+      if (t === 'fenetre' && demi === loin && ['trace', 'fondations'].includes(etat)) continue;
+      if (e2 < moindre[0]) moindre = [e2, nom];
+      verifier(e2 > ECART, `${nom} : ${t === 'porte' ? 'la porte' : 'la fenêtre'} à venir se voit (${e2.toFixed(1)}, il faut plus de ${ECART})`);
+    }
   };
   const [pres, loin] = [6, 13];
   for (const etat of ['trace', 'murs_bas', 'murs_finis', 'toit']) for (const ou of ['bois', 'pierre']) await regarder(`${etat}-${ou}-jour`, etat, 13, 20, ou, pres);
@@ -3363,6 +3378,27 @@ async function ouvertures(vue) {
   for (const etat of ['trace', 'murs_finis']) { await regarder(`${etat}-nuit`, etat, 23, 20, 'deux', pres); await regarder(`${etat}-neige`, etat, 13, 46, 'pierre', pres); }
   await regarder('murs_finis-neige-soir', 'murs_finis', 19.8, 46, 'bois', pres);
   await regarder('annexe-soir', 'annexe_murs', 19.8, 20, 'annexe', pres);
+  // Changer de modèle en plein chantier : ce qui est à terre suit.
+  await montrer('murs_bas', 13, 20, 'bois', pres);
+  await o.t.net('avant de changer de modèle');
+  const avant = await image();
+  await montrer('modeles_changes', 13, 20, 'bois', pres);
+  await photo('modeles-changes');
+  const change = await comparer(baies.modeles_changes.filter((q) => q.terre && !q.dedans).map((q) => ({ type: q.type, f: q.terre })), avant, await image());
+  for (const t of ['porte', 'fenetre']) verifier(Math.max(...change.filter((q) => q.type === t).map((q) => q.ecart)) > 40, `le modèle changé se voit à terre (${JSON.stringify(change)})`);
+  // Le temps passe, l'heure tourne : tant que l'ouvrage n'avance pas, le chantier n'est pas repeint.
+  await lire(() => {
+    window.peints = [];
+    const envoyer = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...reste) { try { const t = JSON.stringify(m, (k, v) => (k === 'carte' ? undefined : v)); if (t?.includes('"genre":"chantier"')) window.peints.push(t.slice(0, 80)); } catch { /* sans intérêt */ } return envoyer.call(this, m, ...reste); };
+    window.jeu.session.partie.reglerVitesse(1);
+  });
+  await o.attendre(4000);
+  const repeints = await lire(() => { window.jeu.session.partie.reglerVitesse(0); return window.peints.length; });
+  verifier(repeints === 0, `le chantier ne se repeint pas tout seul (${repeints} fois en 4 secondes)`);
+  await montrer('murs_finis', 13, 20, 'bois', pres);
+  await o.t.net('une étape de plus');
+  verifier((await lire(() => window.peints.length)) > 0, 'une étape de plus le repeint');
   // Le petit menu dit ce qu'il reste à poser, sous l'étape ; plus rien une fois tout posé.
   for (const [etat, ou, attendu] of [['murs_finis', 'bois', '1 porte et 3 fenêtres à poser'], ['fenetres', 'bois', '2 fenêtres à poser'], ['sols', 'bois', ''], ['annexe_murs', 'annexe', '1 porte et 1 fenêtre à poser']]) {
     await montrer(etat, 13, 20, ou, pres);
