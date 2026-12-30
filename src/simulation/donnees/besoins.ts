@@ -118,6 +118,11 @@ export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = 
 
 /** Santé : jours pour tomber de 1 à 0 quand un besoin est à bout, et jours pour s'en remettre. */
 export const SANTE = { bout: 0.97, jours: { faim: 5, froid: 3, sommeil: 10 }, guerison: 8 };
+/**
+ * « Un manque ralentit, il ne tue jamais » (décision du créateur). La santé ne descend pas sous `plancher` ; là, on est à bout et l'on garde le lit. On se relève quand la santé est revenue
+ * à `releve` et que la faim, le froid et la soif sont sous `comble`. Seul, on se traîne au plus près dès qu'un besoin atteint `comble`, ou `urgent` s'il faut sortir du lit, à `allure` fois son pas.
+ */
+export const A_BOUT = { plancher: 0.05, releve: 0.15, comble: 0.5, urgent: 0.8, allure: 0.5 };
 
 /** En passant d'un palier sans besoins au jeu entier : jours de répit au moins, pendant lesquels faim et froid gênent sans jamais affaiblir (`PLAFOND_REPIT`). Passé le jour `tard` de l'année, on n'a plus le temps de semer et de bâtir avant l'hiver : le répit va alors jusqu'au jour `printemps` de l'année suivante, celui des premiers légumes. */
 export const REPIT = { jours: 10, tard: 14, printemps: 18 };

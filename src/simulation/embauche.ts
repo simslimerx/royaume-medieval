@@ -223,7 +223,8 @@ export function tenirLesContrats(m: Monde): void {
       c = c.plainte ? sain : c;
     } else if (raison !== c.plainte?.raison) c = { ...c, plainte: { raison, depuis: c.plainte?.depuis ?? m.sim.pas } };
     p = c === p.contrat ? p : { ...p, contrat: c };
-    if (c.plainte && joursAvantDepart(m, p) <= 0) p = sEnAller(m, p, `${p.nom} s’en va : ${motsDe(p, c.plainte.raison).depart}.`);
+    // Au lit, à bout, il ne s'en va pas.
+    if (c.plainte && p.alite === undefined && joursAvantDepart(m, p) <= 0) p = sEnAller(m, p, `${p.nom} s’en va : ${motsDe(p, c.plainte.raison).depart}.`);
     if (p !== p0) mettre(m.sim.personnes, i, p);
   });
 }

@@ -277,7 +277,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
       dit(`loin:${p.id}`, 'grave', dire(p, 'as faim, trop loin de tes vivres : rentre manger.', `a faim, trop loin de ses vivres : rappelle-${e ? 'la' : 'le'} près de toi.`), { ...plus, ...(p.id === ID_JOUEUR && { remede: { genre: 'rentrer' as const, nom: 'Rentrer' } }) });
       if (!cause || cause === 'la faim') continue;
     }
-    if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), avecFoyer);
+    if (p.alite !== undefined) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout : tu gardes le lit.', `est à bout : ${e ? 'elle' : 'il'} garde le lit.`) + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), avecFoyer);
     else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), avecFoyer);
     else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', `est affaibli${e} et travaille lentement : ${e ? 'qu’elle' : 'qu’il'} mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.`), plus);
     if (b.faim >= 0.5 && b.faim < SANTE.bout) dit(`faim:${p.id}`, 'attention', dire(p, 'as faim et travailles moins vite.', 'a faim et travaille moins vite.'), plus);

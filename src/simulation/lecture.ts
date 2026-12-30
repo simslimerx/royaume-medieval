@@ -146,6 +146,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
   if (p.visite) return { aller: attend ? 'T’attend avec une lettre' : 'T’apporte une lettre', remettre: 'Te remet une lettre', repartir: 'S’en retourne' }[p.visite.etape];
   const a = p.activite;
   const enRoute = a.etape !== 'faire';
+  if (p.alite !== undefined && (a.genre === 'dormir' || a.genre === 'oisif')) return enRoute ? 'Est à bout : va se coucher' : 'Est à bout : garde le lit';
   switch (a.genre) {
     case 'dormir': return enRoute ? 'Va se coucher' : a.meubleId ? (a.meubleId.startsWith('objet') ? 'Dort dans sa hutte' : 'Dort dans son lit') : a.vers ? 'Dort par terre, à l’abri' : 'Dort dehors';
     case 'manger': if (a.siege !== undefined) return enRoute ? 'Va s’asseoir à table' : a.cuit ? 'Mange chaud, à table' : 'Mange à table';

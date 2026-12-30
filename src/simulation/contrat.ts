@@ -328,6 +328,8 @@ export interface Personne {
   cheval?: string;
   /** Il porte des vivres de route : loin de toute réserve, il les garde sur lui. */
   vivres?: true;
+  /** À bout, il garde le lit depuis ce pas (`A_BOUT`). */
+  alite?: number;
   /** Enfermé là, il en est sorti (`evasion.ts`) : on le dit tant que l'endroit n'a pas d'issue. */
   sorti?: { x: number; y: number; par: 'fenetre' | 'mur' | 'haie' };
   /** Son chemin enjambe une clôture basse, faute de mieux. */
@@ -370,7 +372,7 @@ export interface Personne {
   moral: number;
   /** Derniers aliments mangés, du plus ancien au plus récent. */
   regime: readonly IdRessource[];
-  /** 1 : en pleine forme ; 0 : à bout de forces, travaille très lentement. Personne ne meurt. */
+  /** 1 : en pleine forme ; `A_BOUT.plancher` : à bout, il garde le lit. Jamais moins, et personne ne meurt d'un manque. */
   sante: number;
   activite: Activite;
   /** Points qui restent à parcourir. */

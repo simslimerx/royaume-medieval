@@ -154,7 +154,7 @@ const percheLue = (b: unknown): Pick<Personne, 'perche'> =>
     ? { perche: { ou: parmi(b['ou'], PERCHES, 'echelle'), but: parmi(b['but'], PERCHES, 'toit'), x: (b as unknown as Vec).x, y: (b as unknown as Vec).y, t: part(b['t']), h: positif(b['h']), pied: { x: b['pied'].x, y: b['pied'].y }, tete: { x: b['tete'].x, y: b['tete'].y }, vers: b['vers'] === null ? null : { x: (b['vers'] as Vec).x, y: (b['vers'] as Vec).y } } }
     : {};
 /** Champs facultatifs d'une personne. */
-function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'entame' | 'cherche' | 'sillage' | 'voyage' | 'cheval' | 'vivres' | 'enjambe' | 'poste' | 'mene' | 'confie' | 'monture' | 'plante' | 'perche' | 'file' | 'metres' | 'visite' | 'venue' | 'etal' | 'lit' | 'contrat' | 'parente' | 'consignesEnAttente' | 'etage' | 'echelle' | 'heures' | 'tenue' | 'sorti'> {
+function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'entame' | 'cherche' | 'sillage' | 'voyage' | 'cheval' | 'vivres' | 'enjambe' | 'poste' | 'mene' | 'confie' | 'monture' | 'plante' | 'perche' | 'file' | 'metres' | 'visite' | 'venue' | 'etal' | 'lit' | 'contrat' | 'parente' | 'consignesEnAttente' | 'etage' | 'echelle' | 'heures' | 'tenue' | 'sorti' | 'alite'> {
   const [refus, attente, contrat, parente, visite, venue, etal] = [b['refus'], b['consignesEnAttente'], b['contrat'], b['parente'], b['visite'], b['venue'], b['etal']];
   const parents = estObjet(parente) && Array.isArray(parente['parents']) ? parente['parents'].filter((x): x is string => typeof x === 'string') : null;
   return {
@@ -168,6 +168,7 @@ function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'e
     ...etageDePersonne(b), ...(estObjet(b['heures']) && { heures: table(b['heures'], METIERS, (h) => fini(h) && h > 0) }), ...(typeof b['tenue'] === 'string' && Object.hasOwn(METIERS, b['tenue']) && { tenue: b['tenue'] as IdMetier }),
     ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
     ...(texte(b['lit']) && { lit: texte(b['lit'])! }),
+    ...(fini(b['alite']) && { alite: positif(b['alite']) }),
     ...(point(b['sorti']) && { sorti: { x: b['sorti'].x, y: b['sorti'].y, par: parmi((b['sorti'] as unknown as Brut)['par'], PAR_OU, 'mur') } }),
     ...(estObjet(venue) && point(venue['sortie']) && { venue: { etape: parmi(venue['etape'], ['aller', 'attendre', 'repartir'] as const, 'repartir'), sortie: { x: venue['sortie'].x, y: venue['sortie'].y }, depuis: positif(venue['depuis']), ...(point(venue['attente']) && { attente: { x: venue['attente'].x, y: venue['attente'].y } }), ...(texte(venue['motif']) && { motif: texte(venue['motif'])! }) } }),
     ...(estObjet(parente) && { parente: { ...(texte(parente['conjoint']) && { conjoint: texte(parente['conjoint'])! }), ...(parents && { parents }) } }),
