@@ -4223,9 +4223,13 @@ const toucherCle = (o, cle) => toucherRecu(o, cle, async () => {
   verifier(r, `un bouton « ${cle} » dans la page Royaume`);
   await o.t.toucher(r);
 });
-/** Une page de Royaume : le bouton du bas ouvre sa bulle, et l'on y choisit la page. */
+/** Une page de Royaume : le bouton du bas ouvre sa bulle, et l'on y choisit la page. Dans la rubrique où l'on est, c'est le nom de la page qui l'ouvre : son bouton fermerait Royaume. */
 const versPage = async ({ page, ordi, attendre }, rubrique, nom) => {
-  for (const b of [page.locator('.royaume .onglets button', { hasText: rubrique }), page.locator('.bulle-r button').filter({ hasText: new RegExp(`^${nom}$`) })]) {
+  const bas = page.locator('.royaume .onglets button', { hasText: rubrique });
+  const ici = (await bas.getAttribute('aria-pressed')) === 'true';
+  // Un écran intérieur n'a pas ce nom : on en sort d'abord.
+  if (ici && !(await page.locator('.royaume .nom-page-r').count())) { await page.keyboard.press('Escape'); await attendre(300); }
+  for (const b of [ici ? page.locator('.royaume .nom-page-r') : bas, page.locator('.bulle-r button').filter({ hasText: new RegExp(`^${nom}$`) })]) {
     await (ordi ? b.click() : b.tap());
     await attendre(300);
   }
@@ -5581,6 +5585,15 @@ async function tournerLesPages(o) {
   await page.keyboard.press('Escape');
   await o.attendre(200);
   verifier(!(await page.locator('.bulle-r').isVisible()) && (await royaume.isVisible()), 'Échap ne ferme que la bulle');
+  // Le bouton de la rubrique où l'on est : il referme la bulle ouverte ; sans bulle, il ramène à la carte, en Agir.
+  const ici = royaume.locator('.onglets button', { hasText: 'Mon rang' });
+  await toucher(royaume.locator('.nom-page-r'));
+  await toucher(ici);
+  verifier(!(await page.locator('.bulle-r').isVisible()) && (await ouvert()) === 'Rang', 'il referme d’abord la bulle');
+  await toucher(ici);
+  verifier(!(await royaume.isVisible()) && (await lire(() => window.jeu.session.outil)) === 'agir', 'retouché, il ferme Royaume et l’on est en Agir');
+  await lire(() => window.jeu.session.ouvrirRoyaume('Mon rang'));
+  await o.attendre(500);
   if (o.ordi) {
     for (const [touche, attendu] of [['ArrowLeft', 'Aujourd’hui'], ['ArrowLeft', 'Aujourd’hui'], ['ArrowRight', 'Rang'], ['ArrowRight', 'Niveaux'], ['ArrowRight', 'Réputation'], ['ArrowRight', 'Chronique'], ['ArrowRight', 'Mes gens'], ['ArrowLeft', 'Chronique'], ['ArrowLeft', 'Réputation'], ['ArrowLeft', 'Niveaux'], ['ArrowLeft', 'Rang']]) {
       await page.keyboard.press(touche);

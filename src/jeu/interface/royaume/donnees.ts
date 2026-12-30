@@ -13,7 +13,7 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
@@ -210,6 +210,10 @@ export interface VueRoyaume {
   arrivee: boolean;
   ouvrages: Ouvrage[];
   logements: Logement[];
+  /** Les lits qu'il faut à ceux que l'on loge : un couple partage un grand lit. */
+  litsVoulus: number;
+  /** Les halles dont le toit presse : seul « À faire » de Maisons en parle. */
+  halles: Pick<Logement, 'id' | 'nom' | 'toit' | 'reparer'>[];
 }
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -351,6 +355,13 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
   return [...maisons, ...abris];
 }
 
+/** Un toit au-dessus de rien où dormir. */
+const hallesDe = (etat: EtatJeu): VueRoyaume['halles'] => etat.maisons.flatMap((h, i) => {
+  if (!h.pieces.length || h.pieces.some((p) => !estHalle(h, p.id))) return [];
+  const reparer = aReparer(etat).find((r) => r.maisonId === h.id && r.presse);
+  const toit = reparer && etatToit(etat, h.id);
+  return toit ? [{ id: h.id, nom: nomMaison(etat, i), toit, reparer }] : [];
+});
 const betesDe = (etat: EtatJeu): VueRoyaume['betes'] => [...basseCour(etat), ...attelees(etat)];
 function attelees(etat: EtatJeu): VueRoyaume['betes'] {
   const a = attelage(etat);
@@ -438,7 +449,8 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     };
   });
   const logements = logementsDe(etat, new Map(cs.map((c) => [c.id, c])));
-  const couchages = logements.reduce((n, l) => n + l.couchages, 0);
+  const lits = comptesDeLits(etat);
+  const couchages = logements.reduce((n, l) => n + l.couchages, lits.roche);
 
   const dites = prevenir.map((a): Manque => ({ id: a.id, niveau: a.niveau, phrase: a.phrase, ...(a.ou && { ou: a.ou }), ...(a.entrepots && { entrepots: a.entrepots }), ...(a.maFamille && { maFamille: true as const }) }));
   const manques = dites.filter((a) => a.niveau !== 'info');
@@ -448,7 +460,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     const apres = manques.reduce((n, a, i) => (/^travail:[ca]:/.test(a.id) ? i + 1 : n), manques.length);
     manques.splice(apres, 0, { id: 'materiaux', niveau: 'attention', phrase: `Pour tes chantiers, il manque en tout ${enumerer(materiaux.map((m) => m.texte))}.`, ressource: materiaux[0]!.id });
   }
-  const sansLit = habitants.length - couchages;
+  const sansLit = lits.voulus - couchages;
   const prises = new Set(logements.filter((l) => l.famille).map((l) => l.id));
   // Quand quelqu'un dort mal, la simulation le dit déjà.
   if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) {
@@ -472,6 +484,6 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     garde: culturesActives(etat) ? { lieux: lieuxDeReserve(etat), perd: seGate(etat), ranger: ordonner(etat, ID_JOUEUR, { genre: 'ranger' }).ok } : null,
     manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves,
     rangements: rangees,
-    courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements,
+    courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements, litsVoulus: lits.voulus, halles: hallesDe(etat),
   };
 }

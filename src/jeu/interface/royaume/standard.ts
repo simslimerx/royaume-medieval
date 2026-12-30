@@ -1,3 +1,4 @@
+import { nombre } from '../../../economie';
 import type { Vec } from '../../../rendu/contrat';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
@@ -11,6 +12,8 @@ export type TonJauge = '' | 'gene' | 'mal' | 'fait';
 /** Ce qui se lit à l'écran, et la phrase entière pour la voix quand l'écran en montre une plus courte. */
 export type Dit = string | { court: string; entier: string };
 
+/** Ce que l'on a et, s'il en manque, ce qu'il faut en tout. La seule façon de dire un manque, dans tout le jeu. */
+export interface Quantite { a: number; faut?: number }
 export interface BoutonStandard {
   /** Un mot : « Réparer ». */
   texte: string;
@@ -52,7 +55,9 @@ export interface CaseStandard {
   /** Pour la voix : tout ce que la case dit, et ce que fait le toucher. */
   dit: string;
   dessin?: Element | null;
-  gros: string;
+  gros?: string;
+  /** Une quantité, à la place de `gros` : « 9 », ou « 9 / 21 » et sa barre rouge quand il en manque (`Quantite`). */
+  quantite?: Quantite;
   petit?: string;
   jauge?: readonly [part: number, ton?: TonJauge];
   /** Bord rouge, texte rouge. */
@@ -101,6 +106,10 @@ export interface Standard {
   /** Le petit bouton « Voir » : la page se ferme et la carte va là. */
   voir(cle: string, quoi: string, ou: Vec): HTMLElement;
   jauge(part: number, ton?: TonJauge): HTMLElement;
+  /** « 9 / 21 » et sa barre rouge, au bout d'une ligne ou dans une liste ; assez, ou rien à demander : le nombre seul. `nom` : pour la voix, « Planches : 9 sur 21, il en manque 12 ». */
+  quantite(nom: string, q: Quantite): HTMLElement;
+  /** Ce qu'ouvre d'abord une case où il en manque : « Il en manque 12 » / « Pour tes chantiers, il en faut 21 ». Null : il n'en manque pas. */
+  manque(q: Quantite, pour: string, boutons?: readonly (HTMLElement | null)[]): HTMLElement | null;
   /** Une ou plusieurs rangées qui se replient, dans un même cadre. */
   rangees(l: readonly RangeeStandard[], classe?: string): HTMLElement;
   /** « À faire », dans son cadre rouge ; null s'il n'y a rien. */
@@ -121,6 +130,15 @@ export function dire(d: Dit): (Node | string)[] {
   court.setAttribute('aria-hidden', 'true');
   return [court, h('span', 'voix-r', d.entier)];
 }
+
+/** Combien il en manque ; 0 : assez, ou rien à demander. */
+export const manqueDe = (q: Quantite): number => Math.max(0, (q.faut ?? 0) - q.a);
+/** Pour la voix : « Planches : 9 sur 21, il en manque 12 ». */
+export const direQuantite = (nom: string, q: Quantite): string => (manqueDe(q) ? `${nom} : ${nombre(q.a)} sur ${nombre(q.faut!)}, il en manque ${nombre(manqueDe(q))}` : `${nom} : ${nombre(q.a)}`);
+/** Dès dix mille, « 12 k » : le nombre exact est pour la voix. */
+const abrege = (n: number): string => (n < 10_000 ? nombre(n) : `${nombre(Math.floor(n / 1000))}\u00a0k`);
+/** « 9 / 21 » : ce qu'il faut est en rouge, un peu plus petit. Jamais coupé en deux lignes. */
+const compte = (q: Quantite): HTMLElement => (manqueDe(q) ? h('b', 'compte-std', abrege(q.a), h('small', '', `\u00a0/\u00a0${abrege(q.faut!)}`)) : h('b', '', nombre(q.a)));
 
 export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): () => void }): Standard {
   const plis = creerPlis();
@@ -145,18 +163,30 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     b.setAttribute('aria-expanded', String(la));
     return [b, ...(la ? [h('div', 'dedans-std', ...r.dedans())] : [])];
   }));
+  /** La part que l'on a : on la voit toujours un peu. */
+  const barreRouge = (q: Quantite): HTMLElement => jauge(Math.max(0.04, q.a / q.faut!), 'mal');
+  const ligne: Standard['ligne'] = (l) => h('div', `ligne-r${l.mal ? ' mal-r' : ''}`, l.dessin ?? null,
+    h('div', 'texte-r', h('p', '', h('b', '', l.titre), l.sous === undefined ? null : h('span', 'doux', ...dire(l.sous)), l.note ? h('span', 'manque-r', insecables(l.note)) : null), l.jauge ? jauge(...l.jauge) : null), ...(l.boutons ?? []));
   return {
-    plis, jauge, bouton: petit, page, rangees,
+    quantite(nom, q) {
+      const e = h('span', 'quantite-std', compte(q), manqueDe(q) ? barreRouge(q) : null);
+      e.setAttribute('role', 'img');
+      e.setAttribute('aria-label', direQuantite(nom, q));
+      return e;
+    },
+    manque: (q, pour, boutons = []) => (manqueDe(q) ? ligne({ titre: `Il en manque ${nombre(manqueDe(q))}`, sous: `${pour}, il en faut ${nombre(q.faut!)}`, mal: true, boutons }) : null),
+    plis, jauge, ligne, bouton: petit, page, rangees,
     colonnes: (gauche, droite) => h('div', 'deux-std', h('div', '', ...gauche), h('div', '', ...droite)),
     section: (titre, lignes) => (lignes.length ? h('section', '', h('h2', '', titre), h('div', 'cadre-r', ...lignes)) : null),
-    ligne: (l) => h('div', `ligne-r${l.mal ? ' mal-r' : ''}`, l.dessin ?? null,
-      h('div', 'texte-r', h('p', '', h('b', '', l.titre), l.sous === undefined ? null : h('span', 'doux', ...dire(l.sous)), l.note ? h('span', 'manque-r', insecables(l.note)) : null), l.jauge ? jauge(...l.jauge) : null), ...(l.boutons ?? [])),
     voir: (cle, quoi, ou) => petit({ texte: 'Voir', cle, dit: `Voir sur la carte : ${quoi}`, clair: true, faire: o.voir(cle, ou) }),
     aFaire: (lignes, dAvance = false) => (lignes.length ? rangees([{ cle: 'a-faire', titre: 'À faire', droite: String(lignes.length), dAvance, dedans: () => lignes }], 'a-faire-r') : null),
     cases: (groupe, l, classe = '') => h('div', `cases-r ${classe}`.trim(), ...l.flatMap((c) => {
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
-      const dedans = [c.dessin ?? null, h('span', '', h('b', '', c.gros), c.petit ? h('em', '', c.petit) : null, c.jauge ? jauge(...c.jauge) : null)];
-      const etats = `case-std${c.mal ? ' mal-r' : ''}${c.pale ? ' pale-r' : ''}${c.classe ? ` ${c.classe}` : ''}`;
+      const q = c.quantite;
+      const manque = !!q && manqueDe(q) > 0;
+      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null)];
+      // « 200 / 540 » tient dans une case ; à quatre chiffres, elle garde sa taille et le texte rapetisse.
+      const etats = `case-std${manque ? ` manque-std${Math.max(q.a, q.faut!) > 999 ? ' serre-std' : ''}` : ''}${c.mal ? ' mal-r' : ''}${c.pale ? ' pale-r' : ''}${c.classe ? ` ${c.classe}` : ''}`;
       if (!c.faire && !c.detail) {
         const e = h('div', etats, ...dedans);
         e.setAttribute('role', 'img');

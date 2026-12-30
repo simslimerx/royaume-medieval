@@ -10,8 +10,9 @@ import { raccourcir, saisonDeChasse } from '../../src/jeu/interface/royaume/chas
 import type { Commande, Destination } from '../../src/jeu/interface/royaume/outils';
 import { creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import type { EcranRoyaume } from '../../src/jeu/interface/royaume/rubriques';
-import { creerPlis } from '../../src/jeu/interface/royaume/standard';
-import { brancherCarte, poserExterieur } from '../../src/modele';
+import { creerPlis, creerStandard, direQuantite } from '../../src/jeu/interface/royaume/standard';
+import { MEUBLES } from '../../src/donnees/meubles';
+import { brancherCarte, poserExterieur, poserMur } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { type FauxElement, faussePage } from './faux-dom';
 
@@ -59,6 +60,17 @@ describe('ce qui est ouvert', () => {
     p.refermer();
     expect(p.ouvert('b', true)).toBe(true);
   });
+});
+
+it('ce qui manque : « 9 / 21 » et sa barre rouge, partout pareil', () => {
+  const std = creerStandard({ peindre: () => {}, voir: () => () => {} });
+  const cases = (l: { a: number; faut?: number }[]): [string, string, boolean][] => (std.cases('g', l.map((quantite, i) => ({ cle: `c${i}`, dit: '', quantite }))) as unknown as FauxElement).enfants.map((x) => { const e = x as FauxElement; return [e.textContent.replace(/[\u00a0\u202f]/g, ' '), e.className, !!e.querySelector('jauge-r') || e.tous().some((y) => y.className === 'jauge-r mal')]; });
+  expect(cases([{ a: 9, faut: 21 }, { a: 200, faut: 540 }, { a: 41, faut: 1200 }, { a: 9400, faut: 12_600 }, { a: 21, faut: 21 }, { a: 5 }])).toEqual([
+    ['9 / 21', 'case-std manque-std', true], ['200 / 540', 'case-std manque-std', true], ['41 / 1 200', 'case-std manque-std serre-std', true], ['9 400 / 12 k', 'case-std manque-std serre-std', true], ['21', 'case-std', false], ['5', 'case-std', false],
+  ]);
+  expect(direQuantite('Planches', { a: 9, faut: 21 })).toBe('Planches : 9 sur 21, il en manque 12');
+  expect((std.manque({ a: 9, faut: 21 }, 'Pour tes chantiers') as unknown as FauxElement).textContent).toBe('Il en manque 12Pour tes chantiers, il en faut 21');
+  expect(std.manque({ a: 21, faut: 21 }, 'Pour tes chantiers')).toBeNull();
 });
 
 describe('la page Chasse', () => {
@@ -174,7 +186,7 @@ describe('la page Maisons', () => {
   });
   it('le point rouge de la bulle : le même compte que « À faire », vu d’une autre page', () => {
     const point = (e: EtatJeu): string | null => {
-      const p = ouvrir(e, 'Chasse');
+      const p = ouvrir(e, 'Commerce');
       p.racine.tous().find((x) => x.className === 'bi' && x.textContent === 'Domaine')!.click();
       return p.racine.tous().filter((x) => x.getAttribute('role') === 'menuitem').at(-1)!.getAttribute('aria-label');
     };
@@ -198,6 +210,36 @@ describe('la page Maisons', () => {
     const { nom } = r.etat.simulation!.familles!.familles[0]!;
     expect(p.lignes(p.titres()[0]!).filter((l) => l[1]!.startsWith(`Les ${nom} y vivent`))).toHaveLength(1);
   }, 120_000);
+  it('un couple qui partage un grand lit est logé', () => {
+    const grand = Object.entries(MEUBLES).find(([, f]) => f.categorie === 'lit' && f.l >= 1.4)![0];
+    const sans = { ...village, meubles: village.meubles.map((x) => (MEUBLES[x.type]?.categorie === 'lit' ? { ...x, type: grand } : x)) };
+    const deux = avecSim(sans, { lignee: { conjoint: 'ouvrier-1', enfants: [] } as never });
+    expect(ouvrir(sans, 'Logements').titres()[0]).toBe('Maisons : 3 lits pour 5');
+    expect(ouvrir(deux, 'Logements').titres()[0]).toBe('Maisons : 3 lits pour 4');
+    const p = ouvrir(deux, 'Logements');
+    p.toucher('rangee/a-faire');
+    expect(p.contenu().textContent).toContain('1 habitant sans lit');
+  });
+  it('le toit d’une halle : une ligne dans « À faire » quand il presse, et rien d’autre', () => {
+    const { x: X, y: Y } = pays.logis;
+    let e: EtatJeu | null = null;
+    for (let y = Y - 35; !e && y < Y + 50; y += 3) for (let x = X - 35; !e && x < X + 50; x += 3) {
+      const coins = [[0, 0], [5, 0], [5, 5], [0, 5], [0, 0]].map(([a, b]) => ({ x: x + a!, y: y + b! }));
+      let essai: EtatJeu | null = village;
+      for (let i = 1; essai && i < coins.length; i++) { const r = poserMur(essai, coins[i - 1]!, coins[i]!, { genre: 'poteaux' }); essai = r.ok ? r.etat : null; }
+      if (essai?.maisons.length === village.maisons.length + 1) e = batiTout(essai);
+    }
+    const id = e!.maisons.at(-1)!.id;
+    const toits = (etat: number): EtatJeu => avecSim(e!, { usure: { ...e!.simulation!.usure!, toits: [...village.simulation!.usure!.toits, { id, pieces: [], type: 'chaume', trous: 0, etat }] } });
+    const p = ouvrir(toits(0.1), 'Logements');
+    expect(p.lignes(TITRE).some((l) => /Halle/.test(l[0]!))).toBe(false);
+    p.toucher('rangee/a-faire');
+    const ligne = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r')).map(lire).find((l) => l[1] === 'Halle 4');
+    expect([ligne![0], ligne!.at(-1)]).toEqual(['Toit troué', '[Réparer]']);
+    const bon = ouvrir(toits(0.6), 'Logements');
+    bon.toucher('rangee/a-faire');
+    expect(bon.contenu().textContent).not.toMatch(/Halle/);
+  });
   it('une section par zone ; un numéro pour deux pareils ; en panne d’abord ; hors zone en dernier', () => {
     const la = (id: string) => village.exterieurs.find((x) => x.id === id)!;
     const autour = (n: number, l: readonly string[]) => { const q = l.map(la); const x = Math.floor(Math.min(...q.map((r) => r.x))) - 1; const y = Math.floor(Math.min(...q.map((r) => r.y))) - 1; return { id: `zone-${n}`, x, y, l: Math.ceil(Math.max(...q.map((r) => r.x))) + 1 - x, h: Math.ceil(Math.max(...q.map((r) => r.y))) + 1 - y }; };

@@ -62,6 +62,29 @@
 .case-std.pale-r b { color: var(--encre-douce); }
 .case-std[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre); }
 .cases-r > .detail-std { grid-column: 1 / -1; }
+/* Ce qui manque : « 9 / 21 », et une barre rouge dessous. */
+.compte-std { white-space: nowrap; }
+.compte-std small { font-size: 13px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); }
+.case-std.manque-std { padding-right: 3px; border-color: var(--accent); }
+.manque-std b { font-size: 15px; }
+.manque-std .jauge-r { margin: 3px 0 0; }
+/* À quatre chiffres, « 41 / 1 200 » : la case garde sa taille, le texte rapetisse. */
+.case-std.manque-std.serre-std { gap: 4px; padding-left: 4px; }
+.manque-std.serre-std > :is(canvas, .icone) { width: 24px; height: 24px; }
+.manque-std.serre-std b { font-size: 12.5px; letter-spacing: -0.02em; }
+.manque-std.serre-std .compte-std small { font-size: 11px; }
+.quantite-std { flex: none; min-width: 60px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.quantite-std b { display: block; }
+.quantite-std .compte-std small { font-size: 12.5px; }
+@media (max-width: 345px) {
+  .case-std.manque-std { gap: 4px; padding-left: 4px; }
+  .manque-std > :is(canvas, .icone) { width: 24px; height: 24px; }
+  .manque-std b { font-size: 13px; }
+  .manque-std .compte-std small { font-size: 11.5px; }
+  .manque-std.serre-std > :is(canvas, .icone) { width: 20px; height: 20px; }
+  .manque-std.serre-std b { font-size: 11px; }
+  .manque-std.serre-std .compte-std small { font-size: 10px; }
+}
 @media (min-width: 700px) { .cases-r { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* ── Deux colonnes quand il y a la place ───────────────── */

@@ -63,14 +63,17 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   reponse.hidden = true;
   let effacer = 0;
   const date = h('span', 'date-royaume');
-  const boutons = plan.map((r, i) => bouton('bi', () => (r.ecrans.length > 1 ? choisirPage(i) : aller(premier(r))), estIconeRoyaume(r.icone) ? iconeRoyaume(r.icone) : icone(r.icone), h('span', '', r.nom)));
+  const boutons = plan.map((r, i) => bouton('bi', () => toucherRubrique(i), estIconeRoyaume(r.icone) ? iconeRoyaume(r.icone) : icone(r.icone), h('span', '', r.nom)));
   const barre = h('nav', 'onglets', ...boutons);
   barre.setAttribute('aria-label', 'Rubriques du royaume');
   indiquerSuite(barre);
-  boutons.forEach((b, i) => {
-    if (plan[i]!.ecrans.length < 2) return;
-    b.setAttribute('aria-haspopup', 'menu');
-    b.setAttribute('aria-expanded', 'false');
+  /** Ce que la voix dit de chaque bouton : il ouvre une bulle ; celui de la rubrique où l'on est ramène à la carte. */
+  const annoncer = (): void => boutons.forEach((b, i) => {
+    const ici = i === rubriqueDe(onglet);
+    if (ici) b.setAttribute('aria-label', `${plan[i]!.nom}. Revenir à la carte`);
+    else b.removeAttribute('aria-label');
+    if (ici || plan[i]!.ecrans.length < 2) for (const x of ['aria-haspopup', 'aria-expanded']) b.removeAttribute(x);
+    else for (const [x, v] of [['aria-haspopup', 'menu'], ['aria-expanded', 'false']] as const) b.setAttribute(x, v);
   });
   const bulle = creerBulle(() => element);
   contenu.id = 'royaume-ecran';
@@ -108,13 +111,20 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     const n = rubriques[e]?.presse?.(dernier);
     return n === undefined ? raisonDuPoint(e, dernier, vue) : n ? `${n} chose${n > 1 ? 's' : ''} à faire` : '';
   }
-  /** Les pages de cette rubrique, dans la bulle posée sur son bouton. */
-  function choisirPage(i: number): void {
+  /** Un bouton du bas : la bulle de sa rubrique. Celui où l'on est : une bulle ouverte se referme ; sinon Royaume se ferme, et l'on se retrouve en Agir. */
+  function toucherRubrique(i: number): void {
+    if (i !== rubriqueDe(onglet)) return plan[i]!.ecrans.length > 1 ? choisirPage(i) : aller(premier(plan[i]!));
+    if (bulle.fermer(true)) return;
+    if (o.mener) o.mener('agir');
+    else o.ferme();
+  }
+  /** Les pages de cette rubrique, dans la bulle posée sur son bouton. `rendre` : ce qui l'ouvre, quand ce n'est pas lui. */
+  function choisirPage(i: number, rendre?: () => HTMLElement | undefined): void {
     bulle.basculer(boutons[i]!, plan[i]!.nom, plan[i]!.ecrans.map((e): EntreeBulle => {
       const { ecran: vers } = e;
       const raison = vers ? pourquoi(vers) : '';
       return { cle: `ecran/${vers ?? e.nom}`, nom: e.nom, dessin: estIconeRoyaume(e.icone) ? iconeRoyaume(e.icone) : icone(e.icone), ...(vers && { ici: vers === onglet, raison, aller: () => aller(vers) }) };
-    }));
+    }), rendre);
   }
   const page = (): HTMLElement | null => contenu.firstElementChild as HTMLElement | null;
   const animer = (el: HTMLElement, de: number, vers: number, duree: number): Animation => {
@@ -419,7 +429,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     const fiche = r.ecrans.find((e) => e.ecran === onglet);
     const c = corps(v);
     // Un écran intérieur a déjà son titre et sa flèche.
-    const nom = fiche && plusieurs() && !c.classList.contains('ecran-r') && !c.querySelector('.ecran-r') ? creerNomDePage(fiche.nom, () => choisirPage(rubriqueDe(onglet))) : null;
+    const nom = fiche && plusieurs() && !c.classList.contains('ecran-r') && !c.querySelector('.ecran-r') ? creerNomDePage(fiche.nom, () => choisirPage(rubriqueDe(onglet), () => [...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === 'nom-de-page'))) : null;
     return h('div', '', nom, c, fiche?.bientot ? bientot(fiche.bientot) : null);
   }
 
@@ -446,6 +456,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     const place = ancien && { haut: ancien.offsetTop - contenu.scrollTop, gauche: ancien.offsetLeft, large: ancien.offsetWidth };
     onglet = vers;
     boutons.forEach((b, i) => presser(b, i === rubriqueDe(vers)));
+    annoncer();
     const actif = boutons[rubriqueDe(vers)]!;
     barre.scrollLeft = actif.offsetLeft - (barre.clientWidth - actif.offsetWidth) / 2;
     contenu.setAttribute('aria-label', plan[rubriqueDe(vers)]!.ecrans.find((e) => e.ecran === vers)?.nom ?? vers);

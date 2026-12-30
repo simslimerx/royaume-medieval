@@ -93,6 +93,8 @@ export const lireSel = sure('lireSel', S.lireSel, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);
 export const seGate = sure('seGate', S.seGate, []);
 export const fournee = sure('fournee', S.fournee, null);
+/** Les lits qu'il faut, et ceux que l'on a sous la montagne. */
+export const comptesDeLits = sure('comptesDeLits', S.comptesDeLits, { voulus: 0, roche: 0 });
 export const peche = sure('peche', S.peche, null);
 export const collets = sure('collets', S.collets, []);
 export const outils = sure('outils', S.outils, null);

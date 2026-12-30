@@ -25,8 +25,8 @@ const peintre = { poser: () => {}, oublier: () => {} } as unknown as Peintre;
 
 /** Une page ouverte, l'état derrière elle, et des doigts. */
 function ouvrir(depart: EtatJeu, ecran: EcranRoyaume = 'Aujourd’hui', niveaux = true) {
-  const o = { etat: depart, lues: [] as string[], page: null as unknown as PageRoyaume };
-  o.page = creerPageRoyaume(peintre, { niveaux, metiers: niveaux, ferme: () => {}, montrer: () => {}, lire: (id) => void o.lues.push(id), agir: (c: Commande) => { const r = c(o.etat); if (r.ok) o.etat = r.etat; return r; }, commerce: { lire: S.lireCommerce, echanger: S.echanger } });
+  const o = { etat: depart, lues: [] as string[], page: null as unknown as PageRoyaume, menes: [] as string[] };
+  o.page = creerPageRoyaume(peintre, { niveaux, metiers: niveaux, ferme: () => {}, montrer: () => {}, mener: (ou) => void o.menes.push(ou), lire: (id) => void o.lues.push(id), agir: (c: Commande) => { const r = c(o.etat); if (r.ok) o.etat = r.etat; return r; }, commerce: { lire: S.lireCommerce, echanger: S.echanger } });
   o.page.ouvrir(o.etat, ecran);
   const racine = (): FauxElement => o.page.element as unknown as FauxElement;
   const contenu = (): FauxElement => racine().tous().find((e) => e.className === 'contenu')!;
@@ -35,6 +35,8 @@ function ouvrir(depart: EtatJeu, ecran: EcranRoyaume = 'Aujourd’hui', niveaux 
     toucher(texte: string) { const [b] = boutons(texte); if (!b) throw new Error(`Pas de bouton « ${texte} »`); b.click(); o.page.suivre(o.etat, Infinity); },
     dit: () => racine().tous().find((e) => e.className.startsWith('reponse-r'))!.textContent };
 }
+/** Le nom en haut de la page : il ouvre la bulle de la rubrique où l'on est. */
+const nomDePage = (p: ReturnType<typeof ouvrir>): FauxElement | undefined => p.contenu().tous().find((x) => x.dataset['cle'] === 'nom-de-page');
 /** Tout ce qui se lit et se touche dans un écran. */
 const mots = (c: FauxElement): string[] => c.tous().flatMap((e) => [...(['h2', 'h3', 'p', 'b', 'button', 'dd'].includes(e.balise) ? [`${e.balise} : ${e.textContent}`] : []), ...(e.dataset['cle'] ? [`touche ${e.dataset['cle']}`] : [])]);
 
@@ -117,12 +119,12 @@ describe('où tout se range', () => {
   });
   it('« Ma famille » et « Chronique » répondent, même tout seul', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Gens');
-    p.toucher('Gens');
+    nomDePage(p)!.click();
     p.toucher('Ma famille');
     expect(p.contenu().textContent).toMatch(/Toi/);
     expect(p.contenu().textContent).toMatch(/Qui te plaît/);
     p.page.ouvrir(p.etat(), 'Mon rang');
-    p.toucher('Mon rang');
+    nomDePage(p)!.click();
     p.toucher('Chronique');
     expect(p.contenu().textContent).toMatch(/An 1.*Tu arrives/);
   });
@@ -131,7 +133,6 @@ describe('où tout se range', () => {
 describe('la bulle des boutons du bas', () => {
   const lignes = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.racine().tous().filter((x) => x.getAttribute('role') === 'menuitem');
   const bas = (p: ReturnType<typeof ouvrir>, nom: string): FauxElement => p.racine().tous().find((x) => x.className === 'bi' && x.textContent === nom)!;
-  const nomDePage = (p: ReturnType<typeof ouvrir>): FauxElement | undefined => p.contenu().tous().find((x) => x.dataset['cle'] === 'nom-de-page');
   it('montre les pages de la rubrique, et rien ne change tant qu’on n’a pas choisi', () => {
     const p = ouvrir(riche, 'Réserves');
     const avant = p.contenu().textContent;
@@ -139,8 +140,10 @@ describe('la bulle des boutons du bas', () => {
     expect(lignes(p).map((x) => x.textContent)).toEqual(['Mes gens', 'Métiers', 'Voisins', 'Ma famille']);
     expect(bas(p, 'Gens').getAttribute('aria-expanded')).toBe('true');
     expect(p.contenu().textContent).toBe(avant);
-    // Un autre bouton passe à sa bulle ; la page où l'on est y est marquée.
-    p.toucher('Domaine');
+    // Un autre bouton passe à sa bulle ; le nom de la page ouvre celle où l'on est, et la page y est marquée.
+    p.toucher('Argent');
+    expect(lignes(p)[0]!.textContent).toBe('Commerce');
+    nomDePage(p)!.click();
     expect(lignes(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons']);
     expect(lignes(p).filter((x) => x.getAttribute('aria-current') === 'page').map((x) => x.textContent)).toEqual(['Réserves']);
     expect(bas(p, 'Gens').getAttribute('aria-expanded')).toBe('false');
@@ -149,11 +152,27 @@ describe('la bulle des boutons du bas', () => {
     expect(nomDePage(p)!.textContent).toBe('Bêtes');
     expect(p.contenu().getAttribute('aria-label')).toBe('Bêtes');
   });
+  it('le bouton de la rubrique où l’on est ramène à la carte, en Agir ; une bulle ouverte se referme d’abord', () => {
+    for (const [ecran, nom] of [['Outils', 'Domaine'], ['Prêts', 'Argent'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
+      const p = ouvrir(riche, ecran);
+      expect(bas(p, nom).getAttribute('aria-haspopup')).toBe(null);
+      p.toucher('Gens');
+      bas(p, nom).click();
+      expect([lignes(p).length, p.menes]).toEqual([0, []]);
+      bas(p, nom).click();
+      expect(p.menes).toEqual(['agir']);
+    }
+    // Depuis un écran intérieur aussi.
+    const p = ouvrir(riche, 'Gens');
+    p.page.ouvrir(p.etat(), 'Gens', { ecran: 'salaire', id: S.gens(riche).find((g) => g.statut === 'solde')!.id });
+    bas(p, 'Gens').click();
+    expect(p.menes).toEqual(['agir']);
+  });
   it('le même bouton, à côté, ou Retour la referment sans rien faire d’autre', () => {
     const p = ouvrir(riche, 'Outils');
-    for (const fermer of [() => bas(p, 'Domaine').click(), () => p.racine().tous().find((x) => x.className === 'voile-bulle')!.click(), () => void p.page.reculer()]) {
-      bas(p, 'Domaine').click();
-      expect(lignes(p).length).toBe(5);
+    for (const fermer of [() => bas(p, 'Gens').click(), () => p.racine().tous().find((x) => x.className === 'voile-bulle')!.click(), () => void p.page.reculer()]) {
+      bas(p, 'Gens').click();
+      expect(lignes(p).length).toBe(4);
       fermer();
       expect(lignes(p)).toEqual([]);
       expect(nomDePage(p)!.textContent).toBe('Outils');
@@ -176,7 +195,7 @@ describe('la bulle des boutons du bas', () => {
   });
   it('chacun garde sa hauteur ; changer de rubrique repart du haut', () => {
     const p = ouvrir(riche, 'Réserves');
-    const vers = (rubrique: string, nom: string): void => { p.toucher(rubrique); p.toucher(nom); };
+    const vers = (rubrique: string, nom: string): void => { if (bas(p, rubrique).getAttribute('aria-pressed') === 'true') nomDePage(p)!.click(); else p.toucher(rubrique); p.toucher(nom); };
     p.contenu().scrollTop = 340;
     vers('Domaine', 'Outils');
     expect(p.contenu().scrollTop).toBe(0);
