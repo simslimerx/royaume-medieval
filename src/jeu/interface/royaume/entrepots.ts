@@ -92,7 +92,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       b.setAttribute('aria-label', `${nom} : ${dit}`);
       return b;
     };
-    return h('div', 'compteur-r compteur-std', pas(moins, '−', 'moins'), champ, pas(plus, '+', 'plus'));
+    return h('div', 'compteur-std', pas(moins, '−', 'moins'), champ, pas(plus, '+', 'plus'));
   }
   const manqueDeLigne = (l: LigneEntrepot): boolean => l.garder > 0 && l.garder - l.quantite >= Math.min(1, l.garder) - 1e-6;
   /** C'est au joueur de faire quelque chose : la phrase se montre tout de suite. */
