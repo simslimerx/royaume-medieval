@@ -36,7 +36,7 @@ const ombreDuGibier = (espece: EspeceGibier, x: number, y: number, a: number, gr
 
 // ───────────── Le collet ─────────────
 
-/** `tendu` : prêt ; `pris` : une bête dedans ; `detendu` : déclenché à vide, à retendre. */
+/** `tendu` : prêt ; `pris` : une bête dedans ; `detendu` : déclenché à vide, à remettre. */
 export const ETATS_COLLET = ['tendu', 'pris', 'detendu'] as const;
 export type EtatCollet = (typeof ETATS_COLLET)[number];
 export interface OptionsCollet {

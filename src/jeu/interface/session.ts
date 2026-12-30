@@ -48,6 +48,7 @@ import { meubler } from './outils/meubler';
 import { attraper, prises, tirer, vuePrise } from './outils/poignees';
 import { Pinceau, rondPinceau } from './outils/pinceau';
 import { gestePoser, toucherAvec } from './outils/poser';
+import { collectionDeReperes, rondsDesCollets } from './reperes';
 import { battantEn, portailEn, regarder } from './outils/regarder';
 import { terrain } from './outils/terrain';
 import { RotationDeux } from './outils/tourner';
@@ -908,6 +909,7 @@ export class Session implements EcouteurGestes {
     const p = this.camera.versMonde(ecran);
     if (this.toucherACote(p)) return;
     if (this.visite && this.toucherEtage(p)) return;
+    if (this.visite && (!this.tiroir || this.tiroir === 'recolte') && !this.familles.carte && this.maFamille.carte === null && this.ouvrirRepere(ecran, false)) return;
     if (this.visite && !this.dictee.qui) {
       // Quelqu'un d'une famille, ou sa terre : sa petite carte.
       const invite = this.tiroir || !MA_FAMILLE_BRANCHEE ? null : this.maFamille.sous(p);
@@ -1113,6 +1115,14 @@ export class Session implements EcouteurGestes {
     this.duTiroirAuDoigt = false;
     this.recolte.retenir(this.camera.versMonde(ecran));
   }
+  /** Le repère d'un collet : son petit menu, d'un simple toucher, en Regarder comme en Agir ; on reste dans le même mode. */
+  private ouvrirRepere(ecran: Vec, tenue: boolean): boolean {
+    const c = this.recolte.repere(ecran);
+    if (!c || !('point' in c)) return false;
+    this.nature = this.lue = null;
+    this.rebasculer = null;
+    return this.recolte.derouler(c, c.point, ecran, false, tenue);
+  }
   /** Agir : ce qu'on peut faire de la chose, ou du sol, à cet endroit. Appui long, clic droit, ou Entrée. Faux s'il n'y a rien. */
   derouler(ecran: Vec): boolean {
     this.nouvelleAction();
@@ -1123,6 +1133,7 @@ export class Session implements EcouteurGestes {
       this.avis('Rien que de la roche ici. Tiens le doigt sur une galerie.');
       return false;
     }
+    if (this.ouvrirRepere(ecran, true)) return true;
     const visee = regarder.viser(this, ecran);
     // La chose sous le doigt, une maison finie, ou le sol nu.
     const dedans = visee || this.camera.vue.echelle < ECHELLE_NATURE ? null : pieceSous(this.partie.etat, p)?.maison.id;
@@ -1146,6 +1157,7 @@ export class Session implements EcouteurGestes {
     if (this.main || this.ecriture || this.outil === 'terrain' || this.dictee.zone) return;
     if (this.visite) {
       if (this.outil === 'agir') return void this.derouler(ecran);
+      if (this.ouvrirRepere(ecran, true)) return;
       this.muette = this.modifier(ecran);
       if (this.muette) this.vibrer(12);
       else if (this.etages.sous(this.camera.versMonde(ecran))) this.avis('Touche Agir pour commander ton personnage.');
@@ -1465,6 +1477,7 @@ export class Session implements EcouteurGestes {
       const [dx, dy] = [prise.point.x - (c.x0 + c.x1) / 2, prise.point.y - (c.y0 + c.y1) / 2];
       return { curseur: dx * dy > 0 ? 'nwse-resize' : 'nesw-resize', cible: null };
     }
+    if (this.visite && this.recolte.repere(p)) return { curseur: 'pointer', cible: null };
     const la = this.visite || this.outil === 'terrain' || this.construire.retouche ? OUTILS[this.outil].viser(this, p) : this.batiEn(this.camera.versMonde(p));
     const cible: Touchee | null = la && 'portail' in la ? { genre: 'trace', traceId: la.portail.traceId } : la;
     if (cible) return { curseur: this.estChoisie(cible) && !this.visite ? 'move' : 'pointer', cible };
@@ -1573,7 +1586,7 @@ export class Session implements EcouteurGestes {
   private marques(): readonly Marque[] {
     const etat = this.guides.apercu ?? this.partie.etat;
     const { vue } = this.camera;
-    const cle = [this.partie.version, this.selection.version, this.version, vue.echelle, vue.cx, vue.cy, this.rebond, this.outil, this.pinceau.version].join();
+    const cle = [collectionDeReperes(this).map((c) => c.id).join('+'), this.partie.version, this.selection.version, this.version, vue.echelle, vue.cx, vue.cy, this.rebond, this.outil, this.pinceau.version].join();
     if (this.memoMarques?.cle === cle && !this.guides.marques.length && !this.guides.apercu) return this.memoMarques.marques;
     const marques = this.composer(etat);
     this.memoMarques = { cle, apercu: etat, marques };
@@ -1617,6 +1630,7 @@ export class Session implements EcouteurGestes {
     const nature = !cible && this.nature && contourNature(etat, this.nature);
     if (nature) res.push({ style: 'selection', points: this.rebondi(nature.points), ferme: true });
     res.push(...this.dictee.marques(), ...this.familles.marques());
+    for (const points of rondsDesCollets(this)) res.push({ style: 'fantome', points, ferme: true });
     for (const points of this.recolte.contours()) res.push({ style: 'selection', points, ferme: true });
     if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     res.push(...this.guides.marques);
