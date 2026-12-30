@@ -21,3 +21,9 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 - Tester soi-même avant d'affirmer.
 - Le prévenir à chaque version en ligne, avec son contenu.
 - Les menus suivent le carnet `maquettes/DECISIONS-MENUS.md` (branche `claude/maquette-menus`) ; règle commune « Demander Oui » avant une dépense de 100 pièces ou plus ou un geste sans retour.
+
+## Avant de changer un menu ou un affichage
+- Présenter d'abord une maquette au créateur : une page HTML interactive, au format téléphone, avec à gauche le modèle actuel du jeu (tel qu'en ligne) et à côté le modèle proposé en trois versions. Il choisit, ensuite seulement on construit.
+- La maquette respecte les standards du carnet `maquettes/DECISIONS-MENUS.md`.
+- Cela vaut pour tout changement de présentation, pas pour une simple correction (mot coupé, accord, zone de toucher trop petite).
+- Ajouter une vue ordinateur seulement quand le changement s'y voit différemment.
