@@ -38,7 +38,7 @@ describe('Couper', () => {
     const t = telephone();
     t.murs(RECTANGLE);
     faire(t, 'oui-porte');
-    t.s.prendre(null);
+    t.bati();
     t.s.selection.choisir(null);
     const m = etat(t).maisons[0]!;
     const o = m.ouvertures[0]!;
@@ -79,7 +79,7 @@ it('la copie d’une maison se voit en entier', () => {
   const t = telephone();
   t.murs([[4, 7], [9, 7], [9, 12], [4, 12], [4, 7]]);
   faire(t, 'sans-porte');
-  t.s.prendre(null);
+  t.bati();
   t.s.camera.recadrer({ x0: 3, y0: 6, x1: 10, y1: 13 }, { anime: false });
   t.s.passerEnMaison();
   t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });

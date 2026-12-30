@@ -141,7 +141,7 @@ describe('un ouvrage', () => {
       poser(t);
       const e = t.s.partie.etat;
       const de = e.maisons[0] ? { genre: 'maison' as const, maisonId: e.maisons[0].id } : e.traces.at(-1) ? { genre: 'trace' as const, traceId: e.traces.at(-1)!.id } : e.meubles.at(-1) ? { genre: 'meuble' as const, meubleId: e.meubles.at(-1)!.id } : { genre: 'exterieur' as const, exterieurId: e.exterieurs.at(-1)!.id };
-      t.s.prendre(null);
+      t.bati();
       t.s.tiroir = null;
       const avant = t.s.partie.etat;
       const [n, pas] = [compte(avant), t.s.partie.pas];
@@ -167,7 +167,7 @@ describe('un ouvrage', () => {
     it('la copie se mène où l’on veut, et se tourne avant d’être bâtie', () => {
       const t = chez();
       choses[0]![1](t);
-      t.s.prendre(null);
+      t.bati();
       t.s.tiroir = null;
       const id = t.s.partie.etat.exterieurs.at(-1)!.id;
       t.s.selection.choisir({ genre: 'exterieur', exterieurId: id });
@@ -185,7 +185,7 @@ describe('un ouvrage', () => {
     const t = pays();
     t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
     t.batir(o.x, o.y);
-    t.s.prendre(null);
+    t.bati();
     t.s.selection.choisir({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.at(-1)!.id });
     expect(ligne(t)).toMatch(/^Hutte de branches (\d+ \/ )?8$/);
   });

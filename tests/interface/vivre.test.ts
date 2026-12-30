@@ -161,6 +161,7 @@ describe('un chantier', () => {
     t.s.prendreMur();
     for (const [x, y] of [[10, 10], [14, 10], [14, 13], [10, 13], [10, 10]] as const) t.toucher(en(x, y).x, en(x, y).y);
     t.s.trace.repondre(true);
+    t.bati();
     t.s.changerOutil('agir');
     const { id } = etat(t).maisons[0]!;
     t.s.toits.add(id);

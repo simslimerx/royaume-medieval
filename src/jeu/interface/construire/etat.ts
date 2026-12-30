@@ -7,6 +7,7 @@ import { type Main, enSerie } from '../outils/types';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
 import { enMain } from '../outils/main';
+import { enChaine } from '../outils/tracer';
 import { type Changement, type Ouvre, changement } from './changer';
 import type { Modele } from './modeles';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
@@ -73,7 +74,7 @@ export class Construire {
   }
   /** A-t-on déjà posé, tracé ou peint quelque chose ? */
   get entame(): boolean {
-    return !!this.debut && this.s.partie.pas > this.debut.pas;
+    return this.s.partie.enTrace || (!!this.debut && this.s.partie.pas > this.debut.pas);
   }
 
   // ───────────── Le tiroir ─────────────
@@ -81,6 +82,7 @@ export class Construire {
   /** Montre une section. L'outil du jeu suit : le temps s'arrête dans « Maison », et là seulement. */
   ouvrir(id: IdSection = this.section): void {
     const { s } = this;
+    const retire = s.partie.enTrace;
     this.section = this.sections().some((x) => x.id === id) ? id : 'maison';
     this.fermerListe();
     this.finir();
@@ -93,6 +95,7 @@ export class Construire {
     s.champChoisi = null;
     s.maisonEntiere = false;
     s.tiroir = 'construire';
+    if (retire) this.direRetire();
     s.version++;
   }
   /** La liste des modèles d'une case. */
@@ -148,8 +151,24 @@ export class Construire {
     this.debut = { pas: this.s.partie.pas, etat: this.s.partie.etat };
     this.depuis = c;
     this.pris = null;
+    // Ce qui se trace, se peint ou se tire n'entre dans la partie qu'avec « Bâtir ». Ce qui se pose, lui, a son propre aperçu.
+    const { main } = this.s;
+    if (!main || enChaine(main) || main.genre === 'materiau') this.s.partie.ouvrirBrouillon();
+    else if (this.s.partie.effacer()) this.direRetire();
   }
+  /** Le tracé s'en va sans que l'on ait touché « Effacer le tracé » : on le dit, et comment le ravoir. */
+  direRetire(): void {
+    this.s.avis('Ton tracé n’était pas bâti : il est retiré. Refaire, en haut, le rend.', 'info', true);
+  }
+  /** Le retour du téléphone, ou Échap : on quitte l'ouvrage. */
+  quitter(): void {
+    const { enTrace } = this.s.partie;
+    this.renoncer();
+    if (enTrace) this.direRetire();
+  }
+  /** L'ouvrage est fini, ou l'on part ailleurs : ce qui n'a pas été bâti s'en va. */
   finir(): void {
+    if (this.s.partie.effacer()) this.direRetire();
     this.debut = null;
     this.depuis = null;
     this.pris = null;
@@ -260,7 +279,7 @@ export class Construire {
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
     s.trace.recommencer(null);
-    if (debut) s.partie.revenirA(debut.pas);
+    if (!s.partie.effacer() && debut) s.partie.revenirA(debut.pas);
     this.finir();
     if (cible) {
       s.main = null;
@@ -277,6 +296,7 @@ export class Construire {
     const { s, depuis } = this;
     s.arreterGeste();
     if (this.entame) this.noter(depuis);
+    s.partie.confirmer();
     if (enSerie(s.main) || this.pris) return this.rendre();
     // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.
     const { message } = s;

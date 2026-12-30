@@ -138,7 +138,7 @@ it('M9 : le nom de la fiche reste le même une fois l’objet posé', () => {
   t.s.changerOutil('jardin');
   t.s.prendre({ genre: 'exterieur', type: 'puits', modele: 1, fixe: true });
   t.toucher(9, 9);
-  t.s.prendre(null);
+  t.bati();
   expect(contexte(t.s).titre).toBe(nomComplet(MOBILIER.puits.nom, MOBILIER.puits.modeles[1].nom));
 });
 

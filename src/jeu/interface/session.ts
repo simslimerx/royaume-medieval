@@ -597,11 +597,12 @@ export class Session implements EcouteurGestes {
       this.selection.choisir(null);
       this.solChoisi = this.champChoisi = null;
       this.construire.commencer(caseDeMain(this.partie.etat, m, this.materiaux.mur ?? 'bois', this.brosse.sol));
-    }
+    } else this.construire.finir();
     this.version++;
   }
   /** Une chose à bâtir : elle se montre sur la carte, se glisse, et « Bâtir » la pose. `pres` : autour de quel endroit la proposer. */
   placer(m: Main, pres?: Vec): void {
+    const retire = this.partie.enTrace;
     const o: NomOutil = m.genre === 'copie' ? this.outil : m.genre === 'meuble' ? 'meubler' : m.genre === 'exterieur' || m.genre === 'trace' ? 'jardin' : 'batir';
     if (this.outil !== o) this.changerOutil(o);
     this.prendre(m);
@@ -610,6 +611,7 @@ export class Session implements EcouteurGestes {
       this.placement = new Placement(this, m);
       this.placement.attendre(pres);
     }
+    if (retire) this.construire.direRetire();
   }
   /** « Bâtir » : ce qui se montre est commandé. */
   batirIci(): void {
@@ -638,7 +640,9 @@ export class Session implements EcouteurGestes {
   /** Bouton « Terminer » : arrête d'abord la chaîne de coins en cours, puis lâche ce qu'on a en main. */
   terminer(): void {
     this.nouvelleAction();
-    if (!enChaine(this.main) || !this.trace.terminer()) this.prendre(null);
+    if (enChaine(this.main) && this.trace.terminer()) return;
+    this.partie.confirmer();
+    this.prendre(null);
   }
   /** Prend l'outil Sol ; `sol` : la matière. Sinon, la dernière. */
   prendreSol(sol?: string): void {
@@ -1391,7 +1395,7 @@ export class Session implements EcouteurGestes {
     // Le même effet que le bouton de gauche, en bas : « Effacer le tracé » ou « Retour ». Ce qui est déjà posé en série, lui, est bâti : c'est « Terminer ».
     else if (this.main || this.outil === 'terrain' || construire.retouche) {
       if (enSerie(this.main) && construire.entame) construire.terminer();
-      else construire.renoncer();
+      else construire.quitter();
     } else if (this.visite) {
       if (this.tiroir) this.tiroir = null;
       else if (this.nature || this.selection.cible) {

@@ -17,6 +17,10 @@ Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rang�
 
 `commencer()` retient où en est l'historique. Ensuite, chaque pose, coin ou coup de pinceau est un pas ordinaire : Annuler, en haut, les reprend un à un. En bas, « Effacer le tracé » ou « Retour » (`renoncer()`) revient au début de l'ouvrage, et le bouton rouge (`terminer()`) garde tout. La première pose se montre avant « Bâtir » ; ensuite la chose reste en main, un toucher par pose, et « Terminer » rend la liste d'où elle vient. Pour mettre quelque chose en main depuis l'interface : `s.placer(main)`, jamais `s.prendre(main)`, qui ne montre pas la chose avant de la bâtir.
 
+Ce qui se trace, se peint ou se tire est un **brouillon** (`Partie.ouvrirBrouillon`, `confirmer`, `effacer` ; `../brouillon.ts`) : `partie.etat` le montre, mais le monde vit sans lui. Ni chantier, ni livraison, ni sauvegarde avant « Bâtir », même si le temps court. Seul `terminer()` confirme ; partir de toute autre façon l'efface, on le dit, et Refaire le rend d'un seul pas. `tests/interface/brouillon.test.ts` le vérifie pour chaque sorte de tracé : y ajouter toute sorte nouvelle.
+
+Le retour du téléphone et Échap quittent l'ouvrage en un geste, comme le bouton de gauche.
+
 ## Ajouter
 
 - Un meuble, un objet du dehors, une matière : le ranger dans `../meubler/rubriques.ts` (un test le réclame). Sa case et sa ligne viennent toutes seules.

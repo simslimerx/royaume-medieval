@@ -36,7 +36,7 @@ const avecChaise = () => {
   o.s.changerOutil('meubler');
   o.s.prendre({ genre: 'meuble', type: 'chaise', modele: 0 });
   o.toucher(8, 9);
-  o.s.prendre(null);
+  o.bati();
   return o;
 };
 
@@ -343,7 +343,7 @@ it('le survol annonce ce qu’un clic choisirait, sans rien choisir', () => {
   expect(o.s.survoler(o.px(4, 14))).toBe('grab');
   o.s.prendreMur();
   expect(o.s.survoler(o.px(4, 14))).toBe('crosshair');
-  o.s.prendre(null);
+  o.bati();
   o.toucher(8.5, 8);
   const q = prises(o.s, o.s.partie.etat, o.s.selection.cible!).find((x) => x.genre === 'pan' && Math.abs(x.point.x - 11) < 0.01)!;
   const v = vuePrise(q);

@@ -88,7 +88,7 @@ describe('peau de bête', () => {
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'trophee_chasse', modele: 0 });
     t.toucher(8, 7.55);
-    t.s.prendre(null);
+    t.bati();
     const m = poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!);
     expect(m.angle).toBeCloseTo(0, 5);
     expect(m.y - MEUBLES['trophee_chasse']!.h / 2 - 7).toBeLessThan(0.25);
@@ -131,7 +131,7 @@ describe('grande serre de 6 × 3,6 m', () => {
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'exterieur', type: 'grande_serre', modele: 0, fixe: true });
     t.toucher(x, y);
-    t.s.prendre(null);
+    t.bati();
     return t;
   };
   it('au bord, elle rentre en entier dans le terrain', () => {

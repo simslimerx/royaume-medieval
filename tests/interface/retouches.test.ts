@@ -258,7 +258,7 @@ it('un muret reçoit un portillon, sans changer la porte des maisons', () => {
   const t = telephone();
   t.s.hauteur = 'muret';
   t.murs([[6, 9], [11, 9], [11, 13], [6, 13], [6, 9]]);
-  t.s.prendre(null);
+  t.bati();
   t.toucher(8.5, 9);
   faire(t, 'porte');
   t.choisir();

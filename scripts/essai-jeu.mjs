@@ -1416,7 +1416,7 @@ async function dispositions() {
   await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
   await page.mouse.move(500, 500);
   await page.mouse.move(540, 540, { steps: 3 });
-  await page.evaluate(() => { const { session: s } = window.jeu; const { cx, cy } = s.camera.vue; const c = s.partie.etat.simulation.caravane; const k = c.x > cx - 3 ? -9 : 9; const e = (x, y) => s.camera.versEcran({ x: cx + k + x, y: cy + 9 + y }); s.changerOnglet('batir'); s.prendreMur(); for (const [x, y] of [[-6, -5], [1, -5], [1, 1], [-6, 1], [-6, -5]]) s.toucher(e(x, y), { double: false }); s.prendre(null); s.changerOnglet('meubler'); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0, fixe: true }); s.toucher(e(-3, -2), { double: false }); s.prendre(null); });
+  await page.evaluate(() => { const { session: s } = window.jeu; const { cx, cy } = s.camera.vue; const c = s.partie.etat.simulation.caravane; const k = c.x > cx - 3 ? -9 : 9; const e = (x, y) => s.camera.versEcran({ x: cx + k + x, y: cy + 9 + y }); s.changerOnglet('batir'); s.prendreMur(); for (const [x, y] of [[-6, -5], [1, -5], [1, 1], [-6, 1], [-6, -5]]) s.toucher(e(x, y), { double: false }); s.partie.confirmer(); s.prendre(null); s.changerOnglet('meubler'); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0, fixe: true }); s.toucher(e(-3, -2), { double: false }); s.prendre(null); });
   verifier(await page.evaluate(() => window.jeu.session.partie.etat.maisons.length === 1 && window.jeu.session.partie.etat.meubles.length === 1), 'une maison et un meuble');
   const barres = {
     principale: (s) => s.changerOutil('regarder'),
@@ -1621,7 +1621,7 @@ async function familles(vue) {
   const contenu = async () => { const e = await etat(); return JSON.stringify([e.maisons[0]?.pieces.map((p) => p.sol), e.meubles.map((x) => [x.type, x.modele]), e.exterieurs.map((x) => [x.type, x.modele])]); };
   // La pièce se trace par la session : ce passage éprouve les tiroirs, pas le tracé.
   await cadrer();
-  await lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); const p = (x, y) => s.camera.versEcran({ x, y }); s.prendreMur(); for (const [x, y] of [[5, 3], [13, 3], [13, 10], [5, 10], [5, 3]]) s.toucher(p(x, y), { double: false }); s.prendre(null); const [k] = s.partie.etat.maisons; s.selection.choisir({ genre: 'piece', maisonId: k.id, pieceId: k.pieces[0].id }); });
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); const p = (x, y) => s.camera.versEcran({ x, y }); s.prendreMur(); for (const [x, y] of [[5, 3], [13, 3], [13, 10], [5, 10], [5, 3]]) s.toucher(p(x, y), { double: false }); s.partie.confirmer(); s.prendre(null); const [k] = s.partie.etat.maisons; s.selection.choisir({ genre: 'piece', maisonId: k.id, pieceId: k.pieces[0].id }); });
   verifier((await etat()).maisons.length === 1, 'une pièce');
   await main.agir('Sol');
   await main.modele('Marbre de couleurs');
@@ -1859,7 +1859,7 @@ async function murs(vue) {
   await photo('recharge');
 
   // Une maison rouverte, qu'on réaménage avant de la refermer plus petite, puis plus grande.
-  await lire(() => { const { session: s } = window.jeu; const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.changerOutil('regarder'); s.hauteur = null; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await lire(() => { const { session: s } = window.jeu; s.construire.terminer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.changerOutil('regarder'); s.hauteur = null; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await t.main.section('maison');
   await t.main.matiere('Mur');
   for (const [x, y] of [[4, 5], [11, 5], [11, 11], [4, 11], [4, 5]]) await toucher(x, y);
@@ -1910,7 +1910,7 @@ async function murs(vue) {
 
   // L'aimant, de loin puis de près : un mur tracé à 50 cm d'un muret ne s'y colle pas ; un doigt posé presque dessus, si.
   const premierCoin = async (x, y) => { await lire(() => { const { session: s } = window.jeu; if (s.main?.genre !== 'mur') { s.prendreMur(); s.ouvrir(null); } s.trace.recommencer(s.main); }); await toucher(x, y); return lire(() => window.jeu.session.trace.chaine.points[0]); };
-  await lire(() => { const { session: s } = window.jeu; const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await lire(() => { const { session: s } = window.jeu; s.construire.terminer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await attendre(200);
   await toucher(5, 8);
   await toucher(15, 8);
@@ -2085,7 +2085,7 @@ async function sols(vue) {
   await photo('nuit');
 
   // Un chemin de point en point, et le portail qu'il ouvre dans une clôture.
-  await lire(() => { const { session: s } = window.jeu; const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await lire(() => { const { session: s } = window.jeu; s.construire.terminer(); const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await t.main.section('abris');
   await t.main.modele('Clôture de piquets');
   await toucher(4, 9);
@@ -2156,6 +2156,7 @@ async function sols(vue) {
   // « Effacer le tracé », en bas, défait tout l'ouvrage : le pont d'avant est revenu ; on le touche, puis Enlever.
   await t.bouton('Effacer le tracé', '.outils');
   verifier((await ponts())[0]?.sol === pont.sol, 'Effacer le tracé rend le pont d’avant');
+  await t.main.finir();
   await toucher((x0 + x1) / 2, y);
   await photo('pont-choisi');
   await t.main.agir('Enlever');
@@ -3248,6 +3249,24 @@ async function chantier(vue) {
     if (i === 3) verifier(/Fermée ici, 14 m²/.test(await o.bandeau()), `quatre murs, quatorze mètres carrés (${await o.bandeau()} ; ${await lire(() => window.jeu.session.message?.texte ?? '')})`);
   }
   await photo('devis-en-tracant');
+  // Le temps relancé par son bouton, un jour sans « Bâtir » : ni chantier ni livraison ; la barre propose encore « Bâtir ».
+  if (vue === 'portrait') {
+    await t.toucher(await m(x0, y0));
+    verifier(/touche Bâtir/.test(await lire(() => window.jeu.session.message?.texte ?? '')), 'la phrase et la barre disent la même chose');
+    if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Plus tard', '.outils');
+    const reserve = () => lire(() => JSON.stringify(window.jeu.session.partie.etat.simulation.chantiers));
+    const avantTemps = await reserve();
+    await t.bouton('Pause', '.haut');
+    await o.passer(24);
+    verifier((await reserve()) === avantTemps && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isVisible(), 'un jour plus tard, rien n’est commandé');
+    await t.main.clic('.outils .revenir');
+    verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length && (await reserve()) === avantTemps, 'effacé, il n’en reste rien');
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await t.main.section('maison');
+    await autour(centre, 6);
+    await t.main.matiere('Mur');
+    for (const [x, y] of coins) await t.toucher(await m(x, y));
+  }
   await t.toucher(await m(x0, y0));
   verifier((await t.etat()).maisons.length === 1, 'la maison est tracée');
   verifier(/Cette maison : environ/.test(await o.bandeau()), `le prix reste une fois fermée (${await o.bandeau()})`);

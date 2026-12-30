@@ -39,6 +39,11 @@ export function telephone(etat: EtatJeu = etatInitial(3)) {
       s.placement!.viser({ x, y });
       s.batirIci();
     },
+    /** « Bâtir » : ce qui est tracé entre dans la partie, et plus rien n'est en main. */
+    bati() {
+      s.partie.confirmer();
+      s.prendre(null);
+    },
     passer: (ms: number) => { t += ms; },
     toucher,
     /** Trace des murs de coin en coin avec l'outil Mur, qui reste en main. */
@@ -49,7 +54,7 @@ export function telephone(etat: EtatJeu = etatInitial(3)) {
     /** Une pièce rectangulaire : quatre murs, puis l'outil est rangé et la pièce choisie. */
     piece(x0: number, y0: number, x1: number, y1: number) {
       this.murs([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]);
-      s.prendre(null);
+      this.bati();
       const lieu = pieceSous(s.partie.etat, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
       if (lieu) s.selection.choisir({ genre: 'piece', maisonId: lieu.maison.id, pieceId: lieu.piece.id });
       s.nouvelleAction();

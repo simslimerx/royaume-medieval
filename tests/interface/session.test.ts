@@ -223,6 +223,7 @@ describe('jardin', () => {
     t.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 });
     t.glisser([[5, 14], [13, 14]], () => expect(t.s.affichage().apercu?.traces).toHaveLength(1));
     expect(t.s.partie.etat.traces).toHaveLength(1);
+    t.bati();
     t.s.prendre({ genre: 'exterieur', type: 'chene', modele: 2 });
     t.toucher(9, 8);
     t.glisser([[9, 8], [11, 9]]);

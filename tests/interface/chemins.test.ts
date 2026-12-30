@@ -21,7 +21,7 @@ const cloture = () => {
   t.toucher(5, 9);
   t.toucher(13, 9);
   t.s.terminer();
-  t.s.prendre(null);
+  t.bati();
   t.s.ouvrir(null);
   t.s.selection.choisir(null);
   return t;
@@ -96,6 +96,7 @@ describe('portails', () => {
     t.s.prendreSol('gravier');
     t.toucher(9, 5);
     t.toucher(9, 13);
+    t.bati();
     t.s.hauteur = 'muret';
     t.s.prendreMur();
     t.murs([[5, 9], [13, 9]]);

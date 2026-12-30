@@ -59,7 +59,7 @@ describe('Retour : un cran à la fois', () => {
       if (telephoneRetour) t.s.revenir();
       else contexte(t.s).actions.find((a) => a.id === 'annuler-ouvrage')!.faire();
       expect([t.s.partie.etat.enceintes?.length ?? 0, t.s.main, t.s.tiroir]).toEqual([0, null, 'construire']);
-      while (t.s.peutRefaire) t.s.refaire();
+      t.s.refaire();
       expect(t.s.partie.etat.enceintes?.[0]?.murs).toHaveLength(2);
     }
   });

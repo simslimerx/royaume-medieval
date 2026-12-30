@@ -100,7 +100,7 @@ describe('tracer des murs de coin en coin', () => {
     const t = telephone();
     t.murs([[5, 6], [12, 6], [12, 9], [8, 9], [8, 12], [5, 12], [5, 6]]);
     faire(t, 'sans-porte');
-    t.s.prendre(null);
+    t.bati();
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });
     expect(contexte(t.s)).toMatchObject({ titre: 'Maison', sous: expect.stringMatching(/, une pièce$/) });
@@ -180,8 +180,8 @@ describe('annuler, refaire, terminer', () => {
     c['echapper']!();
     // Comme « Effacer le tracé » : un seul geste, et Refaire rend les murs.
     expect([t.s.main, etat(t).enceintes?.length ?? 0]).toEqual([null, 0]);
-    while (t.s.peutRefaire) t.s.refaire();
-    expect(etat(t).enceintes![0]!.murs).toHaveLength(2);
+    t.s.refaire();
+    expect(etat(t).enceintes![0]!.murs).toHaveLength(1);
   });
 });
 
