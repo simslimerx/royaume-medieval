@@ -4,7 +4,7 @@ import { sansForgeron } from '../outillage';
 import { ID_JOUEUR, type IdOutil, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VuePlaces, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
 import { h } from '../dom';
 import { insecables } from '../mode';
-import { type DitAttente, aDeQuoiSHabiller, direAttente, quiAttend } from './donnees-habits';
+import { type DitAttente, lireTenue } from './donnees-habits';
 import { creerHabiller } from './habiller';
 import type { Outils, Rubrique } from './outils';
 import { creerQui } from './qui';
@@ -31,7 +31,7 @@ const SAISON = 12;
 
 /**
  * La page « Équipement » : ce qui manque ou va casser, les outils en petites cases, les commandes du forgeron, la ligne à pêche ; puis les six places où le personnage porte habits et bijoux, et comment on le reçoit.
- * Tant qu'il n'y a ni habit ni bijou dans la partie, les outils seuls. (`outils.ts` : ce que la page Royaume prête à toutes ses rubriques.)
+ * Tant qu'il n'y a ni habit ni bijou dans la partie, et que personne ne te refuse, les outils seuls. (`outils.ts` : ce que la page Royaume prête à toutes ses rubriques.)
  */
 export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, qualite: IdQualite) => HTMLCanvasElement): Rubrique {
   const { std } = o;
@@ -42,7 +42,7 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
   /** Un forgeron est chez toi : on lui commande du fer. */
   let forge = false;
 
-  /** Ce que porte le personnage ; null : ni habit ni bijou dans la partie. */
+  /** Ce que porte le personnage ; null : ni habit ni bijou dans la partie, et personne ne le refuse. */
   let porte: VuePlaces | null = null;
   let attente: DitAttente | null = null;
   let rang = 1;
@@ -126,8 +126,9 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
     const s = etat.simulation;
     forge = !sansForgeron(etat);
     repares = new Set([s?.outils?.entretien?.id, ...(s?.personnes ?? []).flatMap((p) => [p.activite.cle, ...(p.id === ID_JOUEUR ? p.ordres.map((x) => x.cle) : [])]).map((c) => (c?.startsWith('n:') ? c.slice(2) : undefined))].filter((x) => x !== undefined));
-    porte = aDeQuoiSHabiller(etat) ? lirePlaces(etat, ID_JOUEUR) : null;
-    attente = porte && direAttente(quiAttend(etat));
+    const tenue = lireTenue(etat);
+    porte = tenue.montrer ? lirePlaces(etat, ID_JOUEUR) : null;
+    attente = tenue.attente;
     rang = lireRichesse(etat)?.rang ?? 1;
     return [vue, eau, [...repares], forge, porte, attente, rang];
   }

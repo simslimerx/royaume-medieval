@@ -10,7 +10,7 @@ import { iconeRoyaume } from './icones';
 import { type LigneDuJour, aFaireDuJour, onTAttend } from './jour';
 import { ARRIVEE } from './lettre';
 import { type RepasDeFete, feter, repasDeFete } from './fete';
-import { type DitAttente, aDeQuoiSHabiller, direAttente, quiAttend } from './donnees-habits';
+import { type DitAttente, lireTenue } from './donnees-habits';
 import type { Outils, Rubrique } from './outils';
 import { nomDePage } from './rubriques';
 
@@ -102,7 +102,7 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     lire(etat: EtatJeu) {
       [meteo, richesse] = [lireMeteo(etat), niveaux ? lireRichesse(etat) : null];
       repas = richesse?.feteDue ? repasDeFete(etat) : null;
-      habit = niveaux && aDeQuoiSHabiller(etat) ? direAttente(quiAttend(etat)) : null;
+      habit = niveaux ? lireTenue(etat).attente : null;
       return [meteo, richesse?.rangPropose, repas, habit];
     },
     corps() {

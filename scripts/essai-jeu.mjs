@@ -8384,7 +8384,7 @@ async function preparerHabits() {
   const tout = { vetements: 1, habits_metier: 3, habits_chauds: 1, beaux_habits: 1, habits_noblesse: 1, habits_cour: 1, manteaux: 1, capuchons: 1, chapeaux: 1, chaperons: 1, bijoux_anneau_cuivre: 1, bijoux_bracelet_cuivre: 1, bijoux_argent: 1, bijoux_bracelet_argent: 1, bijoux_anneau_or: 1, bijoux_collier_argent: 1, bijoux_diademe_lapis: 1, bijoux: 1, bijoux_bracelet_or: 1, bijoux_emeraude: 1, bijoux_collier_lapis: 1, bijoux_bracelet_emeraude: 1, bijoux_diamant: 1, bijoux_couronne: 1 };
   const { parties } = JSON.parse(readFileSync(new URL('../tests/interface/parties-v6-000.json', import.meta.url), 'utf8'));
   const r = {
-    peu: texte('Les habits', H.avecEnReserve(H.unVoisinageRegardant(4), peu)), tout: texte('La garde-robe', H.avecEnReserve(H.unVoisinageRegardant(4), tout)), rien: texte('Rien en réserve', H.unVoisinageRegardant(4)),
+    peu: texte('Les habits', H.avecEnReserve(H.unVoisinageRegardant(4), peu)), tout: texte('La garde-robe', H.avecEnReserve(H.unVoisinageRegardant(4), tout)), rien: texte('Rien en réserve', H.unVoisinageRegardant(4)), nu: texte('Sans habit', H.vetir(H.unVoisinageRegardant(4), 0)),
     pleine: texte('Réserve pleine', H.avecEnReserve(H.unVoisinageRegardant(4, false), { habits_metier: 1 })), ancienne: JSON.stringify({ nom: 'Avant les habits', partie: parties['rang 4'] }), aubin: H.AUBIN,
   };
   await v.close();
@@ -8540,6 +8540,18 @@ async function equipement(vue) {
     await surPlace('place/joueur/cou');
     verifier(/Rien en réserve\./.test(await page()) && !/orfèvre|cou(?:dre|ture)|fabriqu/i.test(await page()), `rien en réserve (${await page()})`);
     await photo('rien', taille);
+    await o.contexte.close();
+
+    // Refusé sans avoir rien à mettre : c'est dit, et la page l'explique.
+    await partieA(g.nu);
+    await o.lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { habits, ...roles } = e.simulation.roles; partie.vivre({ ...e, simulation: { ...e.simulation, roles } }); });
+    await o.lire(() => window.jeu.session.ouvrirRoyaume());
+    await o.attendre(600);
+    await toucherCle(o, 'jour/habit');
+    await o.attendre(700);
+    verifier(/Rien de mis .*Rien en réserve\. .*refusent de te parler : il te faut un habit de gens de métier/.test(await page()), `refusé sans rien à mettre (${await page()})`);
+    await tient('refusé sans rien à mettre');
+    await photo('nu', taille);
     await o.contexte.close();
 
     // Réserve pleine : ce que l'on enlève reste dans les bras, c'est dit, et on peut le remettre.

@@ -141,6 +141,20 @@ describe('ce qui y mène', () => {
     expect(p.cle('place/joueur/habit')!.getAttribute('aria-expanded')).toBe('true');
     expect(ouvrir(vetir(garni, 3), 'Aujourd’hui').cle('jour/habit')).toBeUndefined();
   });
+  it('on te refuse sans que tu aies rien à mettre : c’est dit quand même, et la page montre les six places', () => {
+    const p = ouvrir(vetir(regardant, 0), 'Aujourd’hui');
+    expect(aDeQuoiSHabiller(p.etat())).toBe(false);
+    expect(p.texte()).toMatch(/Les \S+ refusent de te parler Il te faut un habit de gens de métier Voir/);
+    p.toucher('jour/habit');
+    expect(p.places().map((x) => x[1])).toEqual(Array(6).fill('rien'));
+    expect(p.places()[2]).toContain('mal-r');
+    expect(p.texte(p.classe('detail-porte')[0])).toBe('Rien en réserve.');
+    expect(p.texte(p.classe('refuse-recu')[0])).toMatch(/: il te faut un habit de gens de métier$/);
+    // Au niveau 6, personne ne refuse encore : les outils seuls.
+    const { richesse } = p.etat().simulation!;
+    const tot = { ...p.etat(), simulation: { ...p.etat().simulation!, richesse: { ...richesse!, niveau: 6 } } };
+    expect([ouvrir(tot, 'Équipement').places(), ouvrir(tot, 'Aujourd’hui').cle('jour/habit')]).toEqual([[], undefined]);
+  });
   it('l’annonce de l’habit offert, dans une ancienne partie, y mène aussi', () => {
     const { parties } = JSON.parse(readFileSync(new URL('./parties-v6-000.json', import.meta.url), 'utf8')) as { parties: Record<string, string> };
     const r = deserialiser(parties['rang 4']!);
