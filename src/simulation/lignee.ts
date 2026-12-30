@@ -199,8 +199,9 @@ export function cadeauPour(m: Monde, c: Promis, bijou?: IdBijou): { cadeau: Cade
   const la = m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, ressource)), 0);
   if (la >= q - 1e-6) return { cadeau: { r: ressource, q }, aSonGout: true, dit: enClair(ressource, q) };
   if (aOffrir(m)) return { cadeau: { r: 'tapisserie', q: 1 }, aSonGout: true, dit: TAPISSERIE_DITE };
-  if (bijouxLibres(m, BIJOU_SIMPLE) > 0) return { cadeau: { r: BIJOU_SIMPLE, q: 1 }, aSonGout: true, dit: unBijou(BIJOU_SIMPLE) };
   if (rationsEnReserve(m, aDuFeu(m.etat)) >= PANIER + 1) return { cadeau: { r: 'panier', q: PANIER }, aSonGout: false, dit: 'un panier de vivres' };
+  // Le bijou en dernier : jamais d'office quand un cadeau moins cher est là.
+  if (bijouxLibres(m, BIJOU_SIMPLE) > 0) return { cadeau: { r: BIJOU_SIMPLE, q: 1 }, aSonGout: true, dit: unBijou(BIJOU_SIMPLE) };
   return { raison: `Il te faut ${enClair(ressource, q)}, ou de quoi remplir un panier.` };
 }
 /** `bijou` : celui que l'on choisit d'offrir. Absent : ce que dit `cadeauPour`. */

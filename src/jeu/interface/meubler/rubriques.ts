@@ -51,7 +51,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'casiers', nom: 'Casier', types: ['casier_bois', 'casier_pierre', 'casier_marbre'] },
     { id: 'rangees', nom: 'Casiers', types: ['rangee_bois', 'rangee_pierre', 'rangee_marbre'] },
     { id: 'peaux', nom: 'Peaux', types: ['perche_peaux', 'armoire_peaux', 'armoire_etoffes', 'armoire_apparat'] },
-    { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux'] },
+    { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux', 'bibliotheque'] },
     { id: 'provisions', nom: 'Provisions', types: ['jarre', 'sacs_grain', 'huche_pain', 'saloir', 'casier_vin', 'garde_manger', 'coffre_grain', 'cellier', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee'] },
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'] },
     { id: 'mineraux', nom: 'Minéraux', types: ['ratelier_barres', 'ecrin_gemmes'], melange: true },
@@ -65,7 +65,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'travailler', nom: 'Travailler', sortes: [
     { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
     { id: 'outils', nom: 'Outils', types: ['enclume', 'soufflet_forge', 'ratelier_outils', 'ratelier_foin'], melange: true },
-    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'cuve_biere', 'metier_tapisserie'], melange: true },
+    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'cuve_biere', 'metier_tapisserie', 'pupitre_copiste', 'etabli_orfevre'], melange: true },
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },

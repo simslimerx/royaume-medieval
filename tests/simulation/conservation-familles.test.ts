@@ -160,6 +160,10 @@ describe('les bijoux passent de main en main', () => {
       comparer(ecarts(avant), e, 'saisie d’un bijou');
     }
     expect(e.simulation!.prets!.liste).toHaveLength(1);
+    // Pris à sa vraie valeur : 670 pièces, moins les 500 prêtées et quelques jours d'intérêt, rendues.
+    const { recu, rendu } = e.simulation!.prets!.livre;
+    expect(recu - 800 - rendu).toBeGreaterThanOrEqual(165);
+    expect(recu - 800 - rendu).toBeLessThanOrEqual(170);
     expect(e.simulation!.bilan.vendu.bijoux_diamant).toBe(2);
     expect(S.lireBijoux(e).find((b) => b.ressource === 'bijoux_emeraude')).toMatchObject({ libres: 1, engages: 1 });
     // Dans une vieille famille : une dot.

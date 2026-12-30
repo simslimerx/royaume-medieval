@@ -103,12 +103,13 @@ const rangAPortee = (r: EtatRichesse, avoir: number): number | null => (r.rang <
 /** Jours à attendre avant que le seigneur repropose un rang refusé. */
 const attente = (sim: Pick<Simulation, 'pas'>, r: EtatRichesse, rang: number): number => (r.refus?.rang === rang ? Math.max(0, RYTHME_RICHESSE.refus - passes(sim, r.refus.pas)) : 0);
 
+const demandeDesLivres = (rang: number): boolean => LIVRES_DU_RANG.rangs[rang] !== undefined;
 /** Le rang dont la lettre tarde faute de livres, combien il en faut et combien on en a ; null : rien ne la retient. */
 function livresAttendus(m: Pick<Monde, 'etat' | 'sim'>, r: EtatRichesse, avoir: number): { rang: number; faut: number; la: number; jours: number } | null {
   const rang = rangAPortee(r, avoir);
   const faut = rang === null ? undefined : LIVRES_DU_RANG.rangs[rang];
-  if (rang === null || faut === undefined || !m.sim.roles || r.refus?.rang === rang || lettreDuRang(m.sim, r, true)) return null;
-  const [la, jours] = [livresChezSoi(m), LIVRES_DU_RANG.attente - (r.savoir?.rang === rang ? passes(m.sim, r.savoir.pas) : 0)];
+  if (rang === null || faut === undefined || !m.sim.roles || r.savoir?.rang !== rang || r.refus?.rang === rang || lettreDuRang(m.sim, r, true)) return null;
+  const [la, jours] = [livresChezSoi(m), LIVRES_DU_RANG.attente - (r.savoir.pas === undefined ? 0 : passes(m.sim, r.savoir.pas))];
   return la >= faut || jours <= 0 ? null : { rang, faut, la, jours };
 }
 function monter(r: EtatRichesse, vaut: number, pas: number): EtatRichesse {
@@ -167,8 +168,8 @@ export function tenirRichesse(m: Monde): void {
     r = { ...reste, niveau, annonce: { niveau, pas: m.sim.pas, baisse: true }, ...(fetes && { fetes }), ...(niveau > premierDuRang(r.rang) && total < fiche(niveau).seuil && { sousDepuis: m.sim.pas }) };
   }
   r = tenirRepere(r, avoir);
-  const attendus = livresAttendus(m, r, total);
-  if (attendus && r.savoir?.rang !== attendus.rang) r = { ...r, savoir: { rang: attendus.rang, pas: m.sim.pas } };
+  if (m.sim.roles && r.savoir?.rang !== r.rang + 1 && demandeDesLivres(r.rang + 1) && rangAPortee(r, total) === null) r = { ...r, savoir: { rang: r.rang + 1 } };
+  if (r.savoir?.pas === undefined && livresAttendus(m, r, total)) r = { ...r, savoir: { rang: r.rang + 1, pas: m.sim.pas } };
   if (r !== m.sim.richesse) m.sim.richesse = r;
 }
 
@@ -204,7 +205,7 @@ export const accepterRang = (etat: EtatJeu): ResultatTache =>
     const { refus, savoir: _savoir, ...r } = m.sim.richesse!;
     const enRetard = refus?.rang === p.rang || r.rattrape !== undefined;
     // Le premier niveau du rang vient avec lui.
-    m.sim.richesse = monter({ ...r, rang: p.rang, ...(enRetard && { rattrape: -Infinity }) }, niveauPour(total), m.sim.pas);
+    m.sim.richesse = monter({ ...r, rang: p.rang, ...(m.sim.roles && demandeDesLivres(p.rang + 1) && { savoir: { rang: p.rang + 1 } }), ...(enRetard && { rattrape: -Infinity }) }, niveauPour(total), m.sim.pas);
     lue(m, p.lettre);
     return undefined;
   });

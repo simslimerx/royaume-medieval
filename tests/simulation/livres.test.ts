@@ -101,7 +101,7 @@ describe('des livres chez soi', () => {
 describe('les rangs qui en demandent', () => {
   const seuil = (niveau: number): number => NIVEAUX_RICHESSE[niveau - 1]!.seuil;
   const valant = (e: EtatJeu, avoir: number): EtatJeu => avecSim(e, { pieces: e.simulation!.pieces + avoir - S.avoirDe(e).total });
-  const riche = (e: EtatJeu, rang = 4): EtatJeu => { const x = ok(S.activerNiveaux(e)).etat; return S.avancer(valant(avecSim(x, { richesse: { ...x.simulation!.richesse!, rang, niveau: rang * 5 } }), seuil(rang * 5 + 1) + 5000), 1); };
+  const riche = (e: EtatJeu, rang = 4, connue = true): EtatJeu => { const x = ok(S.activerNiveaux(e)).etat; return S.avancer(valant(avecSim(x, { richesse: { ...x.simulation!.richesse!, rang, niveau: rang * 5, ...(connue && LIVRES_DU_RANG.rangs[rang + 1] && { savoir: { rang: rang + 1 } }) } }), seuil(rang * 5 + 1) + 5000), 1); };
   const porte = (e: EtatJeu): number | null => rangAPorter(ouvrir(e));
   const faut = LIVRES_DU_RANG.rangs[5]!;
   it('sans livres, la lettre de petite noblesse attend, on dit pourquoi, et elle vient quand même', () => {
@@ -119,8 +119,18 @@ describe('les rangs qui en demandent', () => {
     expect(porte(riche(dans(base, 'bibliotheque', 'livres', faut - 1)))).toBeNull();
     const e = riche(dans(base, 'bibliotheque', 'livres', faut));
     expect(porte(e)).toBe(5);
-    expect(e.simulation!.richesse!.savoir).toBeUndefined();
+    expect(e.simulation!.richesse!.savoir).toEqual({ rang: 5 });
     expect(S.alertes(e).some((a) => a.id.startsWith('rang_livres'))).toBe(false);
+  });
+  it('une ancienne partie dont la lettre était déjà due la reçoit sans attendre ; une autre apprend la règle avant', () => {
+    const due = riche(base, 4, false);
+    expect([porte(due), due.simulation!.richesse!.savoir]).toEqual([5, undefined]);
+    expect(S.alertes(due).some((a) => a.id.startsWith('rang_livres'))).toBe(false);
+    const x = ok(S.activerNiveaux(base)).etat;
+    const loin = S.avancer(valant(avecSim(x, { richesse: { ...x.simulation!.richesse!, rang: 4, niveau: 18 } }), seuil(18) + 10), 1);
+    expect(loin.simulation!.richesse!.savoir).toEqual({ rang: 5 });
+    expect(M.deserialiser(M.serialiser(loin))).toMatchObject({ ok: true, etat: { simulation: { richesse: { savoir: { rang: 5 } } } } });
+    expect(porte(S.avancer(valant(loin, seuil(21) + 5000), 2))).toBeNull();
   });
   it('une lettre déjà reçue se répond, un rang déjà tenu se garde, un rang déjà refusé une fois ne demande rien', () => {
     const e = riche(base);
@@ -128,7 +138,8 @@ describe('les rangs qui en demandent', () => {
     expect(S.lireRichesse(ecrite)!.rangPropose).toMatchObject({ rang: 5 });
     const oui = ok(S.accepterRang(ecrite)).etat;
     expect(oui.simulation!.richesse).toMatchObject({ rang: 5, niveau: 21 });
-    expect(oui.simulation!.richesse!.savoir).toBeUndefined();
+    // Le rang d'après en demandera : la règle est connue bien avant sa lettre.
+    expect(oui.simulation!.richesse!.savoir).toEqual({ rang: 6 });
     const non = ok(S.refuserRang(ecrite)).etat;
     expect(porte(avecSim(non, { pas: non.simulation!.pas + 48 * 1440 }))).toBe(5);
     // Les rangs d'avant n'en demandent pas.

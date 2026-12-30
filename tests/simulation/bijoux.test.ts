@@ -107,6 +107,16 @@ describe('offrir à une famille', () => {
 });
 
 describe('la cour', () => {
+  it('sans rien choisir, l’anneau ne part qu’en dernier, après le panier de vivres, et l’on sait d’avance ce qui partira', () => {
+    const e = unFoyer();
+    const vide = avecSim(e, { stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: s.genre === 'foyer' ? s.contenu : {} })) });
+    expect(S.lirePromis(jai(vide, 'bijoux_diamant', 1), ALIX)!.offrir.possible).toBe(false);
+    const anneau = jai(vide, 'bijoux_argent', 1);
+    expect(S.lirePromis(anneau, ALIX)!.offrir).toEqual({ possible: true, dit: 'un anneau d’argent' });
+    const vivres = jai(anneau, 'pain', 30);
+    expect(S.lirePromis(vivres, ALIX)!.offrir).toEqual({ possible: true, dit: 'un panier de vivres' });
+    expect(enTout(ok(S.offrirA(vivres, ALIX)).etat, 'bijoux_argent')).toBe(1);
+  });
   it('un bijou choisi plaît plus que ce qu’elle aime, selon sa sorte, et il n’en part qu’un', () => {
     const e = unFoyer();
     const b = S.lirePromis(e, ALIX)!.barre;
