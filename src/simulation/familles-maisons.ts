@@ -1,4 +1,4 @@
-import { MEUBLES } from '../donnees/meubles';
+import { MEUBLES, estAPlat } from '../donnees/meubles';
 import type { EtatJeu, ExterieurPose, MeublePose } from '../jeu/contrat';
 import { contoursMonde } from '../modele/etat';
 import { contient, distancePolygone, penetration, projeter, versMonde } from '../modele/geometrie';
@@ -47,7 +47,7 @@ export function placerDedans(f: Famille, type: string, id: string, modele = 0): 
   const h = f.maison;
   const fiche = MEUBLES[type];
   if (!h || !fiche) return null;
-  const autres = (f.meubles ?? []).filter((m) => m.maisonId === h.id && m.id !== id && m.type !== 'tapis').map(empriseMeuble);
+  const autres = (f.meubles ?? []).filter((m) => m.maisonId === h.id && m.id !== id && !estAPlat(m.type)).map(empriseMeuble);
   const portes = portesDe(h);
   const auMur = !!fiche.contreMur || ['lit', 'rangement', 'reserve', 'lumiere', 'decor'].includes(fiche.categorie);
   const pose = (x: number, y: number, angle: number): MeublePose => ({ id, type, modele: modele % fiche.modeles.length, graine: 1 + Math.floor(hacher(f.numero, type.length, 77) * 900), maisonId: h.id, x: rond(x), y: rond(y), angle });

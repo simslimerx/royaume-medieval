@@ -33,7 +33,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     // Les ateliers de l'élevage : avec les bêtes qui leur donnent de l'ouvrage.
     egouttoir: des('Égouttoir à fromage', 6), moule_chandelles: des('Moule à chandelles', 6), rouet: des('Rouet', 7),
     // Ceux du village : la farine d'abord, la bière ensuite, la toile avec les tisserands.
-    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), metier_tisser: des('Métier à tisser', 15),
+    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), table_couture: des('Table de couture', 10), metier_tisser: des('Métier à tisser', 15),
     // Les rangements de la mine et des fours ; les deux autres sont dehors.
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
@@ -43,16 +43,16 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     mortier_bronze: des('Mortier de bronze', 11), pichets_etain: des('Pichets d’étain', 11), table_ciree: des('Table cirée', 11), garde_manger: des('Garde-manger', 11), comptoir: des('Comptoir', 11),
     chandelier: des('Chandelier', 12), chaudron_cuivre: des('Chaudron de cuivre', 12), baignoire_bois: des('Baignoire en bois', 12), armoire: des('Armoire', 12), four_double: des('Four double', 12),
     banc_coussins: des('Banc à coussins', 13), coffre_serrure: des('Coffre à serrure', 13), coffre_grain: des('Maie à grain', 13), evier_gres: des('Évier de grès', 13), buffet: des('Buffet', 13), fourneau_brique: des('Fourneau de brique', 13),
-    chaise_haut_dossier: des('Chaise à haut dossier', 14), table_ronde: des('Table ronde', 14), cuve_drap: des('Cuve doublée de drap', 14), cave_voutee: des('Cave voûtée', 14), lit_sculpte: des('Lit sculpté', 14),
+    chaise_haut_dossier: des('Chaise à haut dossier', 14), table_ronde: des('Table ronde', 14), cuve_drap: des('Cuve doublée de drap', 14), tapis_noue: des('Tapis noué', 14), cave_voutee: des('Cave voûtée', 14), lit_sculpte: des('Lit sculpté', 14),
     instrument: des('Instrument de musique', 15), coutellerie_acier: des('Coutellerie d’acier', 15), plan_carrele: des('Plan de travail carrelé', 15), fauteuil: des('Fauteuil', 15), cellier: des('Rayonnage de cellier', 15), lit_colonnes: des('Lit à colonnes', 15),
     lampe_huile: des('Lampe à huile', 16), bureau_casiers: des('Bureau à casiers', 16), coffre_cloute: des('Coffre clouté', 16), table_sculptee: des('Table sculptée', 16), cuisiniere_pierre: des('Cuisinière en pierre', 16),
     miroir: des('Miroir sur pied', 17), candelabre: des('Candélabre', 17), vaisselier_etain: des('Vaisselier d’étain', 17), coffre_fort: des('Coffre-fort', 17), cheminee_calcaire: des('Cheminée de calcaire sculpté', 17),
-    metier_tapisserie: des('Métier à tapisser', 18), secretaire: des('Secrétaire', 18), pierre_eau: des('Comptoir de pierre à évier', 18), commode: des('Commode', 18), baignoire_cuivre: des('Baignoire en cuivre', 18), lit_rideaux: des('Lit à rideaux', 18),
+    metier_tapisserie: des('Métier à tapisser', 18), secretaire: des('Secrétaire', 18), pierre_eau: des('Comptoir de pierre à évier', 18), commode: des('Commode', 18), tapis_haute_laine: des('Tapis de haute laine', 18), baignoire_cuivre: des('Baignoire en cuivre', 18), lit_rideaux: des('Lit à rideaux', 18),
     torchere: des('Torchère', 19), miroir_argent: des('Miroir d’argent', 19), portrait: des('Portrait sur chevalet', 19), cabinet_tiroirs: des('Cabinet à tiroirs', 19), baignoire_etain: des('Baignoire d’étain', 19),
     gueridon_marbre: des('Guéridon de marbre', 20), table_ecriture: des('Table d’écriture marquetée', 20), lustre: des('Lustre', 20), comptoir_patissier: des('Comptoir de pâtissier', 20), lit_courtines: des('Lit à courtines de velours', 20),
     canape: des('Canapé', 21), table_marquetee: des('Table marquetée', 21), aiguiere_argent: des('Aiguière d’argent', 21), coffre_fort_scelle: des('Coffre-fort scellé', 21), cheminee_tournebroche: des('Cheminée à tournebroche', 21), bureau_marbre: des('Bureau en marbre', 21),
     horloge: des('Horloge astronomique', 22), armoire_marquetee: des('Armoire marquetée', 22), bain_pierre: des('Bain en pierre', 22), baldaquin: des('Baldaquin', 22), cabinet_royal: des('Grand cabinet', 22),
-    armoire_etoffes: des('Armoire à étoffes', 23), buste: des('Buste lauré', 23), armure: des('Armure d’apparat', 23), armoire_forte: des('Armoire forte', 23), grande_cheminee: des('Grande cheminée', 23), lustre_diamants: des('Lustre à diamants', 23),
+    armoire_etoffes: des('Armoire à étoffes', 23), buste: des('Buste lauré', 23), tapis_apparat: des('Tapis d’apparat', 23), armure: des('Armure d’apparat', 23), armoire_forte: des('Armoire forte', 23), grande_cheminee: des('Grande cheminée', 23), lustre_diamants: des('Lustre à diamants', 23),
     fauteuil_brode: des('Fauteuil brodé', 24), table_marbre: des('Table en marbre', 24), armoire_apparat: des('Armoire d’apparat', 25), nef_or: des('Nef de table en or', 24), comptoir_marbre: des('Comptoir de marbre', 24), tresor_royal: des('Grand trésor', 24), baldaquin_dore: des('Baldaquin doré', 24),
     harpe: des('Harpe de cour', 25), table_banquet: des('Table de banquet', 25), office_royal: des('Grand office', 25), armoire_joyaux: des('Armoire à joyaux', 25), bassin_marbre: des('Bassin en marbre', 25), cuisine_marbre: des('Cuisine en marbre', 25),
   },

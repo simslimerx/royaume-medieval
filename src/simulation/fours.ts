@@ -261,7 +261,7 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
   let voulus: Contenu | undefined;
   for (const e of libres) for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
-    if (r.atelier !== e.type || r.surOrdre || !tenuPar(m, r) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
+    if (r.atelier !== e.type || r.surOrdre || r.jamaisSeule || !tenuPar(m, r) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
     // Ce que les quantités à garder demanderont encore n'est pas à lui non plus.
     voulus ??= entrees(retenu).reduce((c, [x, q]) => changer(c, x, q), Object.fromEntries(manqueEnTout(vue(m)).map((x) => [x.ressource, x.voulu])) as Contenu);
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.

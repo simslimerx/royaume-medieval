@@ -69,7 +69,7 @@ export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   brasseur: 'brasse la bière avec ton blé',
   potier: 'cuit les pots et les jarres d’argile',
   tisserand: 'tisse le lin et la laine',
-  tailleur: 'coud les banderoles et les fanions',
+  tailleur: 'coud les habits, les banderoles et les fanions',
   menuisier: 'scie les planches et fait lits, coffres et tables',
   charpentier: 'bâtit les maisons, les abris et les palissades',
   macon: 'monte fours, puits, âtres et murets de pierre',

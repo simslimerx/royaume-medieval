@@ -6,7 +6,7 @@ import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
 import {
-  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, HABITS, type IdHabit, donnerHabit, lireHabits, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
   lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
 } from './lectures';
 import { CRUCHES } from '../../simulation/donnees/soif';
@@ -187,6 +187,22 @@ export function ligneManteau(etat: EtatJeu, id: string): LigneFiche[] {
   const r = donnerManteau(etat, id);
   if (!r.ok) return [{ ...l, bouton: 'Donner', sorte: 'refusee', court: `${v.cout} fourrures`, detail: r.raison }];
   return [{ ...l, bouton: 'Donner', sorte: 'proposee', court: `${v.cout} fourrures`, detail: `${part}, pendant deux ans. Coûte ${v.cout} fourrures.`, dit: () => (id === ID_JOUEUR ? 'Tu mets ton manteau de fourrure.' : `${auFeminin(etat, id) ? 'Elle' : 'Il'} met son manteau de fourrure.`), ordre: (e) => donnerManteau(e, id) }];
+}
+const pourCent = (x: number): string => `${Math.round(x * 100)} %`;
+/** Son habit : celui qu'il porte, et ceux que l'on a en réserve pour lui. Rien tant que l'on n'en a pas cousu. */
+export function lignesHabit(etat: EtatJeu, id: string): LigneFiche[] {
+  const v = lireHabits(etat, id);
+  if (!v) return [];
+  const f = auFeminin(etat, id);
+  const effet = (h: IdHabit): string => `Le froid mord ${pourCent(HABITS[h].froid)} de moins, et le feu de la maison brûle moins de bois.${HABITS[h].estime ? ' On t’en estime davantage.' : ''}`;
+  const nom = (h: IdHabit): string => { const x = HABITS[h].un.replace(/^(?:des|un) /, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+  return [
+    ...(v.porte ? [{ id: 'habit', nom: nom(v.porte), bouton: '', sorte: 'etat' as const, court: 'Sur le dos', detail: `${effet(v.porte)} Cela ne s’use pas.` }] : []),
+    ...v.offres.map(({ habit, la }): LigneFiche => ({
+      id: `habit:${habit}`, nom: nom(habit), bouton: id === ID_JOUEUR ? 'Mettre' : 'Donner', sorte: 'proposee', court: `${la} en réserve`, detail: `${effet(habit)}${v.porte ? ' L’habit d’avant revient à terre.' : ''}`,
+      dit: () => (id === ID_JOUEUR ? `Tu mets ${HABITS[habit].un}.` : `${f ? 'Elle' : 'Il'} met ${HABITS[habit].un}.`), ordre: (e) => donnerHabit(e, id, habit),
+    })),
+  ];
 }
 /** L'eau de quelqu'un. Pour le joueur, aussi de quoi en garder chez soi. */
 export function ficheSoif(etat: EtatJeu, id: string): Fiche | null {

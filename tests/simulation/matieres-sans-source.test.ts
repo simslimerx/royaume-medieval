@@ -30,8 +30,8 @@ import { brancher, depart, ok } from './joueur';
 beforeAll(brancher);
 const ids = (c: object): IdRessource[] => Object.keys(c) as IdRessource[];
 
-/** Elles se font au pays, et restent pourtant sur la charrette : tous les pays n'ont pas de calcaire (décision du créateur) ; et une partie qui attendait son verre du marchand continue de le recevoir (chapitre 6). */
-const DEUX_SOURCES: Readonly<Partial<Record<IdRessource, string>>> = { marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', verre: 'fonds du sable dans un four de verrier, ou attends le marchand' };
+/** Elles se font au pays, et restent pourtant sur la charrette : tous les pays n'ont pas de calcaire (décision du créateur) ; et une partie qui attendait son verre du marchand continue de le recevoir (chapitre 6). Les tapis se tissent (chapitre 6), mais restent sur la charrette tant que l'on n'en a pas tissé un soi-même (`quittees`) : le métier à tisser vient tard. */
+const DEUX_SOURCES: Readonly<Partial<Record<IdRessource, string>>> = { marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', verre: 'fonds du sable dans un four de verrier, ou attends le marchand', tapis: 'tisses-en sur un métier à tisser, ou attends le marchand' };
 /** Ce que le jeu donne vraiment, le marchand des matières attendues mis à part. */
 const SOURCES = new Set<IdRessource>([
   ...ids(GLANAGE), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...ids(COLLETS.donne), 'poisson', 'planches', 'pierre_taillee',

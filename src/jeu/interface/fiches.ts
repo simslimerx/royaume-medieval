@@ -42,7 +42,7 @@ import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe 
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheConfier, lignesConfier } from './confier';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
-import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneManteau, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
+import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneManteau, lignesHabit, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
 
 /**
  * Les petites cartes d'Agir : ce qu'on dit d'une chose touchée, et ce que le personnage peut en faire. Tout vient de la simulation ; chaque
@@ -426,7 +426,7 @@ function ficheJoueur(etat: EtatJeu): Fiche | null {
   const lignes: LigneFiche[] = vit ? [
     besoin(etat, 'faim') ? proposer(etat, { ...MANGER, detail: n >= 1 ? `Tu as à manger pour ${jours(n)}.` : 'Tu n’as presque plus rien.' }, { genre: 'manger' }) : { ...MANGER, sorte: 'refusee', detail: 'Il n’a pas faim.' },
     ...ligneBoire(etat, ID_JOUEUR, 'Boire'),
-    dormir(etat), ...ligneSoif(etat, ID_JOUEUR), ...ligneManteau(etat, ID_JOUEUR), ...ligneMetier(etat, ID_JOUEUR),
+    dormir(etat), ...ligneSoif(etat, ID_JOUEUR), ...ligneManteau(etat, ID_JOUEUR), ...lignesHabit(etat, ID_JOUEUR), ...ligneMetier(etat, ID_JOUEUR),
   ] : [];
   if (trousse(etat, ID_JOUEUR).length) lignes.push({ id: 'trousse', nom: 'Ma trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: ID_JOUEUR } });
   const voyage = voyageDuJoueur(etat);
@@ -493,7 +493,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   if (moi && !g.aPortee && !g.enAttente) lignes.push({ id: 'aller-voir', nom: f ? 'Aller la voir' : 'Aller le voir', bouton: 'Y aller', detail: 'Ton personnage va jusqu’à portée de voix.', sorte: 'proposee', ...(f && { feminin: true as const }), ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: id }) });
   if (moi && !g.aPortee) lignes.push({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: `${il} est trop loin pour entendre.`, court: 'Trop loin', sorte: 'refusee' });
   else if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: `${il} te rejoint.` }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
-  lignes.push(...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
+  lignes.push(...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesHabit(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   lignes.push(

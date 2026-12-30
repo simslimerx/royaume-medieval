@@ -42,7 +42,8 @@ import { souche, tableBois } from './tables';
 import { chaiseHautDossier, siegeRembourre, trone } from './sieges-nobles';
 import { tableBanquet, tableRiche, tableRonde } from './tables-nobles';
 import { tableCiree, treteaux } from './tables-ouvrages';
-import { tapis } from './tapis';
+import { tableCouture } from './couture';
+import { tapis, tapisApparat, tapisHauteLaine, tapisNoue } from './tapis';
 import { armoireApparat, armoirePeaux, perchePeaux } from './peaux';
 import { baquet, tonneau } from './tonnellerie';
 import { panier } from './vannerie';
@@ -63,6 +64,9 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   bougie,
   lanterne,
   tapis,
+  tapis_noue: tapisNoue,
+  tapis_haute_laine: tapisHauteLaine,
+  tapis_apparat: tapisApparat,
   tonneau,
   banc,
   baquet,
@@ -216,6 +220,7 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   meule_bras: meuleBras,
   cuve_biere: cuveBiere,
   metier_tisser: metierTisser,
+  table_couture: tableCouture,
   ecrin_gemmes: ecrinGemmes,
 };
 

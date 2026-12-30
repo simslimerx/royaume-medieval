@@ -189,7 +189,7 @@ export function gesteDeTache(m: Pick<Monde, 'sim'>, t: { cle: string; genre: Gen
     const atelier = f && RECETTES_FOUR[f.recette as IdRecetteFour]?.atelier;
     if (atelier === 'petite_serre' || atelier === 'grande_serre') return f!.etape === 'charger' ? 'semer' : f!.etape === 'cuire' ? 'arroser' : 'cueillir';
     if (atelier === 'four_verrier') return 'gacher_torchis';
-    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette === 'tapisserie' ? 'tisser' : f?.recette === 'clous' ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
+    return f?.recette === 'fil' || f?.recette.startsWith('tissu') || f?.recette.startsWith('tapis') ? 'tisser' : f?.recette === 'clous' ? 'marteler' : f?.recette === 'biere' ? 'gacher_torchis' : f?.recette === 'cuir' && f.etape === 'cuire' ? 'gacher_torchis' : 'petrir';
   }
   return t?.genre === 'reparer' && m.sim.taches.find((x) => `t:${x.id}` === t.cle)?.objetId?.startsWith('toit:') ? 'couvrir_toit' : undefined;
 }

@@ -93,7 +93,8 @@ describe('les tables', () => {
         expect(sort / (entre + journees * METIERS[r.metiers[0]!].salaire), id).toBeLessThan(1.46);
         continue;
       }
-      expect(sort / entre, id).toBeLessThan(id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : 2);
+      // Un habit simple, une journée de tailleur pour deux coupons : tout juste le double, comme dans la recette qui le fixe.
+      expect(sort / entre, id).toBeLessThan(id === 'tapisserie' ? 3.5 : id === 'poterie' ? 2.5 : id === 'vetements' ? 2.01 : 2);
     }
     for (const [p, x] of Object.entries(PIERRES)) expect(x.nombre * coutRessource(x.brute)).toBeLessThanOrEqual(coutRessource(p as IdRessource));
   });

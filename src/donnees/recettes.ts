@@ -114,6 +114,8 @@ const transformations = {
   outils: { materiaux: { bois: 1, fer: 1, charbon: 1 }, jours: 0.5, metier: 'forgeron', produit: 1, atelier: 'Forge' },
   tissu: { materiaux: { laine: 2 }, jours: 0.5, metier: 'tisserand', produit: 2, atelier: 'Tissage' },
   vetements: { materiaux: { tissu: 2 }, jours: 1, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  habits_chauds: { materiaux: { peaux: 2, laine: 3, tissu: 1 }, jours: 1.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  beaux_habits: { materiaux: { tissu: 4, laine: 1, teinture: 2 }, jours: 2.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
   cuir: { materiaux: { peaux: 2 }, jours: 0.5, metier: 'tanneur', produit: 2, atelier: 'Tannerie' },
   tapis: { materiaux: { tissu: 3, laine: 3, teinture: 1 }, jours: 2, metier: 'tisserand', produit: 3, atelier: 'Tissage' },
   meubles: { materiaux: { planches: 6, clous: 1 }, jours: 1.5, metier: 'menuisier', produit: 1, atelier: 'Menuiserie' },
@@ -312,6 +314,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   office_royal: { materiaux: { marbre_poli: 36, planches: 20, bois_precieux: 4, chaux: 6, cuivre: 6, argent: 8, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 47, metier: 'marbrier' },
 
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
+  tapis_noue: { materiaux: { tapis: 4, laine: 3, teinture: 2 }, jours: 5, metier: 'tisserand' },
+  tapis_haute_laine: { materiaux: { tapis: 6, laine: 7, teinture: 6 }, jours: 11, metier: 'tapissier' },
+  tapis_apparat: { materiaux: { tapis: 6, laine: 12, teinture: 12, or: 3 }, jours: 26, metier: 'brodeur' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
 
   // Décor : des objets sans lien entre eux, pas une échelle de meubles.
@@ -366,6 +371,8 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   meule_bras: { materiaux: { pierre: 6, planches: 3 }, jours: 1.5, metier: 'tailleur_pierre' },
   cuve_biere: { materiaux: { briques: 8, cuivre: 4, planches: 4 }, jours: 3, metier: 'menuisier' },
   metier_tisser: { materiaux: { planches: 14, clous: 2 }, jours: 4, metier: 'menuisier' },
+  // Les ciseaux et les aiguilles sont de fer.
+  table_couture: { materiaux: { planches: 10, clous: 2, fer: 1 }, jours: 2.5, metier: 'menuisier' },
   ratelier_foin: { materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   soufflet_forge: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' },
 };

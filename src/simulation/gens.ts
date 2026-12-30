@@ -66,8 +66,9 @@ import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
-import { abordDuSiege, allerAuBain, clarteDuMatin, etudeDe, feuSousVitres, froidSousVitres, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain } from './roles';
+import { abordDuSiege, allerAuBain, clarteDuMatin, etudeDe, feuSousVitres, froidSousVitres, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain, tapisDe } from './roles';
 import { BAIN } from './donnees/roles';
+import { abriDeLHabit, boisDesHabits } from './habits';
 import { aFaireDedans, attendreDedans, coutBoueux, effetsDuTemps, effetsVus, froidMouille, fuirLOrage, ouvrageDehors } from './meteo';
 import { allerBoire, boireATable, boireLEau, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser } from './soif';
 
@@ -121,7 +122,7 @@ function chauffer(m: Monde, maisonId: string): number {
   const s = foyers(m, maisonId).find((x) => quantite(x.contenu, 'bois') > 0);
   // 0 : pas de feu ; 1 : un feu ordinaire ; plus, pour une belle cheminée.
   feu = s ? 1 + effetDuMeuble(conteneursDe(m.etat).get(s.id)?.type, 'chaleur') : 0;
-  if (s) bruler(m, s, FEU.bois * DT);
+  if (s) bruler(m, s, FEU.bois * (1 - boisDesHabits(m, maisonId)) * (1 - (tapisDe(m, maisonId)?.bois ?? 0)) * DT);
   m.feux.set(maisonId, feu);
   return feu;
 }
@@ -178,12 +179,14 @@ function subir(m: Monde, p: Personne): Personne {
   const repos = dort ? REPOS.sommeil : p.chemin.length ? REPOS.marche : etape !== 'faire' ? REPOS.calme : genre === 'travailler' || genre === 'vaquer' ? REPOS.travail : genre === 'souffler' || genre === 'se_laver' || p.activite.siege !== undefined ? REPOS.pause : REPOS.calme;
   const doux = f < FROIDEUR_FEU && (!!maison || !!roche || dessous || !nuit || f < FROID.saisons.printemps + 0.01);
   const froid = doux ? FROID.doux : maison ? froidDedans(m, p, f, f >= FROIDEUR_FEU ? chauffer(m, maison.id) : 0) : roche ? ((c) => (c ? FROID.feu * c : f * FROID.toit * DEMEURE.froid))(f >= FROIDEUR_FEU ? chauffer(m, roche.id) : 0) : dessous ? f * FROID.toit * DEMEURE.froid : camp ? FROID.feu * FEU_DEHORS : f * (nuit ? FROID.nuit : FROID.jour) * (abri?.froid ?? 1);
+  // Rien ne brûle là où elle est : un tapis garde un peu de chaleur.
+  const tapis = froid > 0 && (maison ?? roche) ? tapisDe(m, (maison ?? roche)!.id)?.froid ?? 0 : 0;
   const b = p.besoins;
   const bien = atoutsDe(m.sim, p.id);
   const besoins = {
     faim: borner(b.faim + (FAIM_PAR_RATION / 24) * (p.vie?.faim ?? 1) * DT),
     sommeil: borner(b.sommeil + sommeil * DT),
-    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - manteauDe(m, p.id) : 1) * DT),
+    froid: borner(b.froid + (m.sim.meteo ? froidMouille(m, p, froid) : froid) * (froid > 0 ? 1 - bien.abrite : 1) * (froid > 0 && !maison ? 1 - manteauDe(m, p.id) : 1) * (froid > 0 ? (1 - abriDeLHabit(m, p.id)) * (1 - tapis) : 1) * DT),
     repos: borner(b.repos + repos * (repos > 0 ? 1 - bien.endurance : 1) * DT),
     ...(m.sim.soif && { soif: borner(monterLaSoif(m, p)) }),
   };

@@ -50,7 +50,7 @@ function erreurApparence(type: string, o: ApparenceMeuble): string | null {
   const f = Object.hasOwn(MEUBLES, type) ? MEUBLES[type] : undefined;
   if (!f) return 'Ce meuble n’existe pas.';
   if (o.modele !== undefined && (!Number.isInteger(o.modele) || o.modele < 0 || o.modele >= f.modeles.length)) return 'Ce modèle n’existe pas.';
-  if (type !== 'tapis' && (o.l !== undefined || o.h !== undefined || o.teinte !== undefined)) return 'Seuls les tapis changent de taille et de couleur.';
+  if (type !== 'tapis' && (o.l !== undefined || o.h !== undefined || o.teinte !== undefined)) return 'Seul le tapis simple change de taille et de couleur.';
   if ([o.l, o.h].some((v) => v !== undefined && !Number.isFinite(v))) return POSITION_ILLISIBLE;
   return null;
 }

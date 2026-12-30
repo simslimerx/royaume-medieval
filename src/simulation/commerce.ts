@@ -6,7 +6,7 @@ import { hacher } from '../rendu/alea';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
 import { meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
-import { champDans } from './champs';
+import { aFiler, champDans } from './champs';
 import { manqueEnTout } from './chantiers';
 import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
@@ -105,6 +105,8 @@ export function quittees(m: Pick<Monde, 'sim' | 'etat' | 'climat'>, niveau: numb
   const enclos = m.sim.elevage?.enclos ?? [];
   const res = new Set((Object.entries(PRODUITES_ICI) as [IdRessource, readonly EspeceElevage[]][]).filter(([r, especes]) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6 && enclos.some((e) => e.troupes.some((t) => especes.includes(t.espece))) && parAn(enclos, r, especes) >= apportee(r, niveau) - 1e-6).map(([r]) => r));
   const cire = m.sim.elevage?.ruches?.length ? cireParAn(m) : 0;
+  // Les tapis : dès que l'on en a tissé un chez soi, et tant que l'on a son métier à tisser.
+  if (quantite(m.sim.bilan.fabrique, 'tapis') >= 1 - 1e-6 && aFiler(m)) res.add('tapis');
   if (cire > 0 && cire >= apportee('cire', niveau) - 1e-6) res.add('cire');
   return res;
 }
