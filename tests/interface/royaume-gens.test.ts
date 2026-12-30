@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { telephone } from './outils';
 import { sousLigne } from '../../src/jeu/interface/deuxLignes';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
@@ -34,6 +35,31 @@ describe('l’onglet Gens', () => {
   it('dans le petit menu, « Salaire » dit ce qu’il est payé', () => {
     const sous = (salaire?: number) => { const l = ficheDe(avec(S.engager(village, 'perrin', salaire ? { salaire } : {})), { personneId: 'perrin' })!.lignes.find((x) => x.id === 'salaire')!; return sousLigne(l, l.id); };
     expect([sous(3), sous(1), sous()]).toEqual(['3 pièces par jour', '1 pièce par jour', 'Nourri et logé']);
+  });
+
+  it('« Le payer » : à cent pièces ou plus, la question et « Oui » ; en dessous, tout de suite ; sans de quoi payer, le refus', () => {
+    const doit = (jours: number, pieces = 500): ReturnType<typeof telephone> => {
+      const s = village.simulation!;
+      const t = telephone({ ...village, simulation: { ...s, pieces, personnes: s.personnes.map((p) => (p.id === 'aubin' ? { ...p, contrat: { ...p.contrat!, salaire: 14, payeJusqua: s.pas - 1440 * (jours - 0.5) } } : p)) } });
+      t.s.changerOutil('agir');
+      t.s.recolte.derouler({ personneId: 'aubin' }, { x: 0, y: 0 }, { x: 200, y: 300 }, false);
+      return t;
+    };
+    const pieces = (t: ReturnType<typeof telephone>): number => t.s.partie.etat.simulation!.pieces;
+    const t = doit(10);
+    t.s.roulette.lancer('payer');
+    expect(t.s.roulette.crans.find((c) => c.question)).toMatchObject({ bref: 'Payer Aubin ?', sous: 'Pour 140 pièces' });
+    expect(pieces(t)).toBe(500);
+    t.s.roulette.lancer('+oui');
+    expect(pieces(t)).toBe(360);
+    expect(t.s.message?.texte).toMatch(/^Aubin est payé/);
+    const peu = doit(3);
+    peu.s.roulette.lancer('payer');
+    expect(pieces(peu)).toBe(500 - 42);
+    const court = doit(10, 120);
+    court.s.roulette.lancer('payer');
+    expect(court.s.roulette.crans.some((c) => c.question) && court.s.roulette.ouverte).toBe(false);
+    expect(court.s.message?.texte).toMatch(/Il te manque 20 pièces/);
   });
 
   it('de loin, le personnage va d’abord lui parler, puis l’engage', () => {

@@ -37,6 +37,7 @@ import { ficheRoche } from './mine';
 import { direPerte, moissonDe } from './moissons';
 import { ficheGibier, lignesChien } from './chasse';
 import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
+import { direCout, fautDemander } from './demander';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheConfier, lignesConfier } from './confier';
@@ -76,6 +77,8 @@ export interface LigneFiche {
   avancement?: number;
   /** Ce que fait le bouton. */
   ordre?(etat: EtatJeu): Rendu;
+  /** « Demander Oui » : posée sous la ligne avant l'ordre ; `fait` : ce que l'on dit ensuite. */
+  question?: { titre: string; texte: string; fait: string };
   /** Ce qu'on répond quand c'est fait ; sinon « c'est noté ». */
   dit?(etat: EtatJeu): string;
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
@@ -474,7 +477,13 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   const lignes: LigneFiche[] = [];
   const aLui = (l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'>, d: Demande): LigneFiche => ({ ...l, sorte: 'proposee', ordre: (e) => ordonner(e, id, d) });
   if (g.enAttente) lignes.push({ id: 'prevenir', nom: 'Aller lui dire ses ordres', bouton: 'Prévenir', detail: `${il} n’a pas entendu : ${il.toLowerCase()} est trop loin.`, sorte: 'proposee', ...(f && { feminin: true as const }), ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: id }) });
-  if (du && salaire) lignes.push({ id: 'payer', nom: 'Lui payer ce que tu dois', bouton: 'Payer', detail: enPieces(du), sorte: 'proposee', ...(f && { feminin: true as const }), ordre: (e) => payer(e, id, Math.max(1, Math.round(du / salaire))) });
+  if (du && salaire) {
+    const jours = Math.max(1, Math.round(du / salaire));
+    const cout = jours * salaire;
+    // Pas de quoi payer : le refus vient tout de suite, sans question.
+    const demande = fautDemander({ cout }) && payer(etat, id, jours).ok;
+    lignes.push({ id: 'payer', nom: 'Lui payer ce que tu dois', bouton: 'Payer', detail: enPieces(du), sorte: 'proposee', ...(f && { feminin: true as const }), ...(demande && { question: { titre: `Payer ${g.nom} ?`, texte: direCout(cout), fait: `${g.nom} est payé${f ? 'e' : ''}.` } }), ordre: (e) => payer(e, id, jours) });
+  }
   if (MA_FAMILLE_BRANCHEE && !parent && peutPlaire(etat, id)) lignes.push({ id: 'rencontre', nom: 'Faire connaissance', bouton: 'Parler', detail: 'Se promener, offrir, et peut-être un jour demander sa main.', sorte: 'proposee', geste: 'rencontre' });
   lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Tiens ensuite le doigt sur la chose, ou touche le sol.', sorte: 'proposee', geste: 'montrer' });
   const moi = lui(etat);
