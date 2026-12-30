@@ -10,6 +10,7 @@ import * as M from '../../src/modele';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
 import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
+import { IDS_OUTILS, QUALITES } from '../../src/simulation/donnees/outils';
 import { fermer, ouvrir } from '../../src/simulation/monde';
 import { poserASol } from '../../src/simulation/stocks';
 import { tirerCote, tracerPiece } from '../modele/outils';
@@ -177,6 +178,30 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     });
     expect(tombee).toBe(true);
     expect(bilan(e, 'rendu', 'bois')).toBeGreaterThan(0);
+  });
+
+  it.each([1, 2, 3, 4])('de vrais outils : bâtir, retourner la terre, réparer, tailler, casser (graine %i)', (graine) => {
+    const a = creerAlea(600 + graine);
+    let e = ok(S.activerOutils(donner(base(a.entier(20, 200)), 'outils', 6, p(30, 36)))).etat;
+    // Le registre du domaine vidé est vide : un outil de chaque sorte, et un de plus.
+    e = avecSim(e, { outils: { ...e.simulation!.outils!, liste: [...IDS_OUTILS, a.choix(IDS_OUTILS)].map((outil, i) => ({ id: `essai-${i}`, outil, qualite: a.choix(['bois', 'fer'] as const), usure: 0, reparations: 0 })) } });
+    (['charpentier', 'forgeron', 'paysan'] as const).slice(0, a.entier(1, 3)).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    e = epandre(epandre(loger(e), 'bois', 80, p(20, 16), 24), 'graines_plants', 40, p(24, 16), 24);
+    let reparations = 0;
+    e = jouer(e, a, 'vrais outils', graine, 10, (x, h) => {
+      const o = x.simulation!.outils!;
+      const poses = [...x.simulation!.stocks.map((s) => s.contenu), ...x.simulation!.personnes.map((q) => q.porte)].reduce((n, c) => n + (c.outils ?? 0), 0);
+      if (Math.abs(poses - o.liste.length) > 1e-6) throw new Error(`graine ${graine} : ${o.liste.length} outils au registre, ${poses} dans le pays`);
+      // Presque usés : on les répare, ou ils cassent en plein ouvrage, parfois pendant qu'on les répare.
+      if (h.chance(0.5)) x = avecSim(x, { outils: { ...o, liste: o.liste.map((y) => (h.chance(0.5) ? { ...y, reparations: h.chance(0.3) ? 99 : 0, usure: QUALITES[y.qualite].duree * (h.chance(0.5) ? 0.999 : 0.85) } : y)) } });
+      // De quoi les user : de la terre à retourner, de petits chantiers.
+      const ou = p(h.entier(18, 46), h.entier(20, 36));
+      x = tenter(x, h.chance(0.5) ? S.creerChamp(x, rect(ou.x - D.o.x, ou.y - D.o.y, 4, 3), 'pois') : M.poserExterieur(x, { type: h.choix(['bucher', 'hutte_branches', 'chevalet_sciage']), point: ou }));
+      if (h.chance(0.6) && o.liste.length) { const r = S.reparerOutil(x, h.choix(o.liste).id); if (r.ok) reparations++; return tenter(x, r); }
+      return h.chance(0.4) ? tenter(x, S.taillerOutilDeBois(x, h.choix(IDS_OUTILS))) : ordre(x, h);
+    });
+    expect(reparations).toBeGreaterThan(0);
+    expect(e.simulation!.bilan.use.outils ?? 0).toBeGreaterThan(0);
   });
 
   it.each([1, 2])('un village autour : on y achète, on y vend, on y travaille (graine %i)', (graine) => {
