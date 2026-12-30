@@ -501,6 +501,14 @@ export class Recolte {
     this.choisir({ personneId: g.id }, { x: g.x, y: g.y });
     this.s.roulette.ouvrir(this.s.camera.versEcran(g), false, false);
   }
+  /** « Y aller », dans Commerce : comme « Aller le voir » de son petit menu. */
+  allerAuMarchand(): void {
+    const g = gens(this.etat).find((x) => x.etal === 'tenir');
+    if (!g) return this.s.avis('Le marchand n’est plus là.');
+    if (!this.appliquer(ordonner(this.etat, ID_JOUEUR, { genre: 'prevenir', personneId: g.id }))) return;
+    this.versMarchand = g.id;
+    if (!this.s.message) this.s.avis('Ton personnage va le voir.');
+  }
   /** Arrivé devant l'étal, l'onglet Commerce s'ouvre ; un autre ordre entre-temps, et l'on n'y pense plus. */
   private arriverMarchand(): void {
     const id = this.versMarchand;

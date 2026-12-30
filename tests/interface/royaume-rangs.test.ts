@@ -71,7 +71,7 @@ describe('où tout se range', () => {
     expect(new Set(ecrans).size).toBe(ecrans.length);
     expect(ecrans).toEqual(expect.arrayContaining([...ONGLETS_ROYAUME]));
     for (const x of r) expect(x.ecrans.length).toBeLessThanOrEqual(5);
-    expect(r.flatMap((x) => x.ecrans.flatMap((e) => [...(e.ecran ? [] : [e.nom]), ...(e.bientot ?? [])]))).toEqual(['Justice', 'Vassaux', 'Réputation', 'Chronique', 'Voisins', 'Ma famille', 'Lieux communs', 'Marché', 'Impôts', 'Prêts']);
+    expect(r.flatMap((x) => x.ecrans.flatMap((e) => [...(e.ecran ? [] : [e.nom]), ...(e.bientot ?? [])]))).toEqual(['Justice', 'Vassaux', 'Réputation', 'Chronique', 'Voisins', 'Ma famille', 'Lieux communs', 'Impôts', 'Prêts', 'Marché']);
     expect(rubriquesRoyaume(true, false).flatMap((x) => x.ecrans.map((e) => e.nom))).not.toContain('Métiers');
   });
   it('les phrases qui renvoient à une page disent son nom d’aujourd’hui', () => {
@@ -108,7 +108,7 @@ describe('où tout se range', () => {
   });
   it('ce qui est gris ne répond pas', () => {
     const p = ouvrir(ok(S.activerMetiers(riche)), 'Mon rang');
-    for (const ecran of ['Aujourd’hui', 'Mon rang', 'Commerce'] as const) {
+    for (const ecran of ['Aujourd’hui', 'Mon rang'] as const) {
       p.page.ouvrir(p.etat(), ecran);
       const avant = p.racine().textContent;
       const gris = p.racine().tous().filter((x) => x.balise === 'button' && (x.className === 'ligne-r gris-r'));

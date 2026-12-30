@@ -28,7 +28,7 @@ const VUES = [
   ['reserves', 'exemple=hameau&page=Réserves'], ['gens', 'exemple=hameau&page=Gens'], ['logements', 'exemple=hameau&page=Logements'], ['commerce', 'exemple=hameau&page=Commerce'], ['atelier', 'exemple=atelier&page='],
   ['gens-village', 'exemple=village&page=Gens'], ['gens-village-nuit', 'exemple=village&page=Gens&nuit=1'], ['gens-seul', 'exemple=debut&page=Gens'],
   ['gens-travaux', 'exemple=village&page=Gens', ['travaux/margot']], ['gens-renvoyer', 'exemple=village&page=Gens', ['renvoyer/aubin']], ['gens-avis', 'exemple=village&page=Gens', ['avis/exemple-babillard', 'avis-plus/bois', 'permanent/1']],
-  ['commerce-vendre', 'exemple=village&page=Commerce&marchand=la', [...Array(8).fill('vendre/bois/plus'), ...Array(3).fill('vendre/pierre/plus')]], ['commerce-vendre-nuit', 'exemple=village&page=Commerce&marchand=la&nuit=1', Array(4).fill('vendre/bois/plus')],
+  ['commerce-vendre', 'exemple=village&page=Commerce&marchand=la', ['offre/vendre/bois', ...Array(8).fill('vendre/bois/plus'), 'offre/vendre/pierre', ...Array(3).fill('vendre/pierre/plus')]], ['commerce-vendre-nuit', 'exemple=village&page=Commerce&marchand=la&nuit=1', ['offre/vendre/bois', ...Array(4).fill('vendre/bois/plus')]],
   ['commerce-acheter', 'exemple=village&page=Commerce&marchand=la', ['sens/acheter']], ['commerce-attente', 'exemple=village&page=Commerce&marchand=absent'],
   ['lettre', 'exemple=campement&lettre=1'], ['recit', 'exemple=debut&recit=1'], ['recit-nuit', 'exemple=debut&recit=1&nuit=1'], ['lettre-nuit', 'exemple=campement&lettre=1&nuit=1'], ['lettre-entamee', 'exemple=campement&lettre=1&bon=150'], ['lettre-finie', 'exemple=campement&lettre=1&bon=0'],
 ];
@@ -139,6 +139,7 @@ try {
     verifier((await qui('margot')).statut === 'libre', 'Margot n’est pas renvoyée');
     await page.click('.royaume .onglets button:last-child');
     const avant = await page.evaluate(() => window.essai.etat.simulation.pieces);
+    await toucher('offre/vendre/bois');
     await page.fill('[data-cle="vendre/bois/champ"]', '10');
     await page.press('[data-cle="vendre/bois/champ"]', 'Enter');
     await toucher('conclure');

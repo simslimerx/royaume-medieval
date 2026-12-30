@@ -71,9 +71,6 @@
 .ligne-r:is(.grave, .attention) > .icone { color: var(--accent); }
 .ligne-r.grave > p { font-weight: 650; }
 .ligne-r > .image-res { width: 30px; height: 30px; }
-.cage-r { flex-wrap: wrap; }
-.cage-r > p { flex: 1 1 230px; }
-.cage-r > .actions-r { margin: 0 0 0 auto; }
 .doux { color: var(--encre-douce); font-size: 13.5px; line-height: 1.3; }
 .manque-r, .royaume .resume-r b.manque-r { color: var(--accent); }
 p.manque-r { font-weight: 600; font-size: 13.5px; }
@@ -232,27 +229,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .puce-r[aria-pressed='true'] { background: var(--actif); border-color: var(--actif-bord); color: var(--actif-texte); }
 .precis-r { padding-top: 4px; }
 .precis-r summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; cursor: pointer; }
-.marchand-r { margin-bottom: 10px; }
-.marchand-r .portrait { width: 54px; height: 54px; }
-.offres-r { margin-top: 10px; }
-.offre-r > .image-res { width: 36px; height: 36px; }
-.compte-r { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; display: flex; align-items: center; gap: 8px; margin: 12px -12px 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--trait); }
-.compte-r p { flex: 1; line-height: 1.25; }
-.compte-r p > :is(b, span) { display: block; }
-.compte-r span { font-size: 13.5px; }
-.compte-r .principal { padding: 0 16px; }
-.compte-r .plat-r { padding: 0 10px; }
-@media (min-width: 1000px) { .commerce-r { max-width: 760px !important; } .compte-r { margin-inline: 0; border: 1px solid var(--trait); border-radius: 12px 12px 0 0; } .cadre-r.offres-r { padding-inline: 16px; } }
-@media (orientation: landscape) and (min-width: 640px) { .offres-r { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .offres-r .ligne-r { border-top: 0; border-bottom: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); } }
-@media (max-width: 345px) { .offre-r > .image-res { width: 28px; height: 28px; } .compteur-r button { width: 40px; } .compteur-r input { width: 36px; } .compte-r .principal { padding: 0 12px; } .liste-r .rang-r { width: 18px; } .panneau-r { grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; } }
-@media (orientation: landscape) and (max-height: 500px) {
-  .marchand-r { margin-bottom: 6px; }
-  .marchand-r .ligne-r { min-height: 0; padding: 3px 0; }
-  .marchand-r .portrait { width: 34px; height: 34px; }
-  .offres-r { margin-top: 6px; }
-  .compte-r { padding-block: 5px; }
-  .compte-r .principal { min-height: 44px; }
-}
+@media (max-width: 345px) { .compteur-r button { width: 40px; } .compteur-r input { width: 36px; } .liste-r .rang-r { width: 18px; } .panneau-r { grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; } }
 /* Où se fait un travail : partout, ou dans un coin choisi sur la carte. */
 .royaume .ou-r.ou-r { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .stock-r small { display: block; font-size: 11.5px; line-height: 1.2; color: var(--encre-douce); }
@@ -373,16 +350,10 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .bande-r > i { position: absolute; top: -5px; width: 7px; height: 23px; margin-left: -3.5px; border: 1px solid #f8eed6; border-radius: 4px; background: #2c1d18; }
 .sous-titre-r { margin: 10px 0 4px; font-size: 14px; }
 
-/* « Au village » : une offre, son compteur et son bouton. Sur un écran étroit, le bouton passe dessous. */
-.royaume .village-r { flex-wrap: wrap; row-gap: 6px; }
-.royaume .village-r > p { flex: 1 1 150px; }
-.royaume .village-r > .plat-r { margin-left: auto; }
-.royaume .village-r .prix-r { flex: 0 1 210px; margin: 0 0 0 auto; }
 .royaume .choix-pret { width: 100%; padding-inline: 8px; min-height: 48px; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .royaume .choix-pret[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .royaume .choix-pret:disabled { opacity: 0.62; cursor: default; }
 .royaume .gage-r { display: flex; align-items: center; }
-.royaume .village-r .garde-r { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-end; }
 
 /* Ma famille et la chronique. */
 .question-r { display: grid; gap: 8px; padding: 12px; margin-bottom: 12px; }
