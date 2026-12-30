@@ -317,6 +317,8 @@ def file_ex():
     a = '<div class="pied-file actions-meuble">'; k = h.index('</div>', h.index(a)); h = h[:k] + '<button class="action-meuble" type="button" data-rester="Il oublie tous ses ordres.">‹22›<span>Tout arrêter</span></button>' + h[k:]
     D['ecrans']['file_ex'] = {**e, 'nom': 'file_ex', 'html': h, 'liens': {}}; D['depart']['file_ex'] = 'file_ex'
 file_ex()
+# Un chantier que l'on touche : son petit menu se choisit à part
+for k in ('ch_maison', 'ch_puits'): D['ecrans'][D['depart'][k]]['menu'] = 'Un chantier'
 # Les questions en attente : la page de départ, une fois par question
 QUESTIONS = json.loads(lire('decisions.json')).get('questions', [])
 for q in QUESTIONS:

@@ -426,12 +426,18 @@
   "Ce que je fais": {
    "A": "Avant",
    "D": "Choisi"
+  },
+  "Un chantier": {
+   "A": "Avant",
+   "B": "Cases",
+   "C": "Petite bulle",
+   "D": "Toute la largeur"
   }
  },
  "ouverture": {
-  "ou": "file_ex",
-  "menu": "Ce que je fais",
-  "droite": "D"
+  "ou": "ch_puits",
+  "menu": "Un chantier",
+  "droite": "C"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",

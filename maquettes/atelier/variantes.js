@@ -1735,7 +1735,7 @@ function lireHautM(jeu, cl) {
   const m = jeu.querySelector('.messages-vie'), a = m?.querySelector('.annonce-visiteur'), s = m?.querySelector('.autres-annonces'), n = /(\d+) sur (\d+)/.exec(propre(s)); if (s && n) { s.textContent = `${n[1]}/${n[2]}`; s.setAttribute('aria-label', `Message suivant, ${n[0]}`); }
   return { h, vie, barres: [...vie.querySelectorAll('.barres-vie > span')], m, a, s, n };
 }
-const messageM = (A) => { if (!A.m || !A.a) return; A.a.classList.add('un-h'); A.m.classList.add('ligne-h'); if (A.s) A.m.append(A.s); };
+const messageM = (A) => { if (!A.m || !A.a) return; A.vie.classList.add('sans-mot-h'); A.a.classList.add('un-h'); A.m.classList.add('ligne-h'); if (A.s) A.m.append(A.s); };
 window.VARIANTES[HAUT_M] = {
   /** Deux rangées : le message prend la place libre à droite des petites barres. */
   B(jeu) { const A = lireHautM(jeu, 'B'); if (A) messageM(A); },
@@ -1801,6 +1801,46 @@ window.VARIANTES[FILE_M] = {
   },
 };
 function faireZoneF(...l) { const z = faire('<div class="zone-f"></div>'); z.append(...l.filter(Boolean)); return z; }
+
+// ───── Un chantier que l'on touche ─────
+const ETAPES_C = ['Piquets et cordeau', 'Tranchées et fondations', 'Murs à mi-hauteur', 'Murs finis, linteaux', 'Charpente', 'Lattis, premiers rangs', 'Toit à moitié couvert', 'Portes, tous les pans', 'Fenêtres, faîtage et rives', 'Sols, patine, nettoyage'];
+/** Le petit menu du chantier, avec ce que « Détails » en dit. */
+function lireChantierM(jeu, o) {
+  const A = lirePetitM(jeu, o); if (!A) return null;
+  const d = faire('<div></div>'), t = jeu.querySelector('[data-cran="+details"]'); d.innerHTML = o.D.ecrans[o.lien(t)]?.html || '';
+  const nom = propre(d.querySelector('.avance-fiche b')), n = /Étape (\d+) sur 10 : (.*)/.exec(nom);
+  A.part = parseInt(propre(d.querySelector('.avance-fiche p span')), 10) || 0; A.etape = n ? +n[1] : 0; A.fait = n ? majuscule(n[2]) : nom;
+  A.reste = n ? `Étape ${n[1]} sur 10, 6 jours` : 'Encore 3 jours environ';
+  const piste = /: (.*?)\.?$/.exec(A.suite)?.[1];
+  A.mat = [...(A.materiaux?.children || [])].map((s, i) => { const [, r, a, q, e] = /^(.*?) : ([\d\s]+)\/([\d\s]+), (.*)$/.exec(s.getAttribute('aria-label')) || [], v = (x) => parseInt(x.replace(/\s/g, ''), 10), manque = s.className === 'manque'; return { id: 'cran-mat-' + i, i: s.querySelector('img'), nom: r, a: v(a), q: v(q), manque, dit: manque ? majuscule(piste || e) : { 'sur place': 'Sur place', 'en route': 'Quelqu’un l’apporte', 'en réserve': 'Dans tes réserves' }[e] || majuscule(e) }; });
+  A.l = Object.fromEntries([...A.lignes, ...A.gestes].map((x) => [x.id, x])); return A;
+}
+/** La bulle grandit quand on la déplie : elle remonte pour rester au-dessus de la barre du bas. */
+const monterP = (r) => { let y = null; new ResizeObserver(() => { if (!r.isConnected || !r.offsetHeight) return; y ??= r.offsetTop; const b = document.querySelector('.outils')?.getBoundingClientRect(), bas = b && b.width > b.height ? b.top : innerHeight; r.style.maxHeight = bas - 102 + 'px'; r.style.top = Math.max(94, Math.min(y, bas - r.offsetHeight - 8)) + 'px'; }).observe(r); };
+const teteC = (A) => { const t = faire('<div class="tete-c"><span class="texte-c"><b></b><em></em></span></div>'), x = actP(A.haut['+annuler'], 'rond-p', '<i class="dessin-p"></i>'); t.querySelector('b').textContent = A.titre; t.querySelector('em').textContent = A.reste; t.append(x); return t; };
+/** Dix petits morceaux pour une maison, une seule barre pour le reste. */
+const avanceC = (A, suite) => { const z = faire('<div class="avance-c" data-l="cran-avance"><p><b></b><span></span></p></div>'); z.querySelector('b').textContent = A.fait; z.querySelector('span').textContent = A.etape ? '' : `${A.part} %`; if (A.etape) { const s = faire('<span class="dix-c"></span>'); for (let i = 1; i <= 10; i++) { const j = faire('<i><i></i></i>'); j.firstChild.style.width = (i < A.etape ? 100 : i === A.etape ? Math.max(12, A.part) : 0) + '%'; s.append(j); } z.append(s); } else z.append(barreM(A.part, true)); if (suite && A.etape && A.etape < 10) { const e = faire('<em></em>'); e.textContent = `Ensuite : ${ETAPES_C[A.etape].toLowerCase()}`; z.append(e); } return z; };
+const nombreC = (m) => { const b = faire('<b class="nombre-c"></b>'); b.textContent = nbG(m.a >= m.q ? m.q : m.a); if (m.a < m.q) b.append(faire(`<small> / ${nbG(m.q)}</small>`)); return b; };
+const caseC = (m) => { const c = faire('<div class="mat-c"></div>'); c.dataset.l = m.id; if (m.manque) c.classList.add('faute-c'); c.append(m.i.cloneNode(true), nombreC(m)); if (m.a < m.q) { const j = barreM(m.manque ? 10 : 100, !m.manque); j.firstChild.style.width = (100 * m.a) / m.q + '%'; c.append(j); } else c.append(faire('<em>Sur place</em>')); return c; };
+const ligneC = (m) => { const l = faire('<div class="ligne-c"><span class="texte-c"><b></b><em></em></span></div>'); l.dataset.l = m.id; if (m.manque) l.classList.add('faute-c'); l.prepend(m.i.cloneNode(true)); l.querySelector('b').textContent = m.nom; l.querySelector('em').textContent = m.dit; l.append(nombreC(m)); return l; };
+const prioriteC = (A) => { const b = basculeM('En priorité', A.l.priorite?.sorte === 'demandee'); b.dataset.l = 'cran-priorite'; b.addEventListener('click', (e) => { e.stopPropagation(); const oui = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(oui)); dire(oui ? 'Avant tout le reste.' : 'Comme les autres chantiers.'); }); return b; };
+const gestesC = (A, ids) => { const g = faire('<div class="gestes-p"></div>'); for (const [id, mot] of ids) if (A.l[id]) { const b = actP(A.l[id], 'geste-p', mot === 'Abandonner' ? '<b></b>' : '<i class="dessin-p"></i><b></b>'); b.querySelector('b').textContent = mot; if (mot === 'Abandonner') b.classList.add('oter-c'); if (mot === 'Y travailler') b.classList.add('fort-c'); g.append(b); } return g; };
+const ligneActC = (x, titre, sous) => { const b = actP(x, 'act-p', '<i class="dessin-p"></i><span><b></b><em></em></span>'); b.querySelector('b').textContent = titre; b.querySelector('em').textContent = sous; return b; };
+const poserC = (jeu, o, largeur, cl, contenu) => { const A = lireChantierM(jeu, o); if (!A) return; poserP(A, largeur, 'chantier-p ' + cl, ...contenu(A)); monterP(A.r); };
+window.VARIANTES['Un chantier'] = {
+  /** Le petit menu déjà choisi, avec l'étape et les matériaux en cases. */
+  B(jeu, o) { poserC(jeu, o, 236, 'cases-c', (A) => { const g = faire('<div class="mats-c"></div>'), z = faire('<div class="liste-p"></div>'); g.append(...A.mat.map(caseC)); z.append(ligneActC(A.l.batir, 'Y travailler', courtP(A.l.batir.detail)), prioriteC(A), ligneActC(A.l.abandonner, 'Abandonner', 'Annuler le fait revenir')); const s = A.suite && faire('<p class="dit-c"></p>'); if (s) s.textContent = A.suite.replace(/\.$/, ''); return [teteC(A), avanceC(A), g, s, z, gestesC(A, [['ici', 'Aller'], ['+modifier', 'Modifier']])]; }); },
+  /** La même petite bulle que « Ce que je fais » : ce qui manque se lit sans déplier. */
+  C(jeu, o) {
+    poserC(jeu, o, 236, 'bulle-c', (A) => {
+      const m = A.mat.filter((x) => x.manque), z = faire('<div class="liste-p"></div>'), p = pli('c-mat', 'Matériaux', m.length ? `Il manque ${m.length > 1 ? m.length + ' choses' : `${nbG(m[0].q - m[0].a)} ${m[0].nom.toLowerCase()}`}` : A.mat.every((x) => x.a >= x.q) ? 'Tout est là' : 'En route', A.mat.map(ligneC), ['cran-mat']); if (m.length) p.firstChild.classList.add('faute-c'); p.firstChild.dataset.groupe = 'c';
+      const e = A.etape ? pli('c-etapes', 'Étapes', `${A.etape} sur 10`, ETAPES_C.map((t, i) => { const l = faire('<p class="etape-c"><i></i><span></span></p>'); l.firstChild.textContent = i + 1 < A.etape ? '✓' : i + 1; l.lastChild.textContent = t; l.classList.add(i + 1 < A.etape ? 'faite-c' : i + 1 === A.etape ? 'ici-c' : 'tard-c'); return l; }), ['cran-avance']) : null;
+      p.firstChild.dataset.groupe = 'c'; if (e) e.firstChild.dataset.groupe = 'c'; z.append(p); if (e) z.append(e); z.append(prioriteC(A)); return [teteC(A), avanceC(A), z, gestesC(A, [['batir', 'Y travailler'], ['+modifier', 'Modifier']]), gestesC(A, [['ici', 'Aller'], ['abandonner', 'Abandonner']])];
+    });
+  },
+  /** Toute la largeur, en bas : tout se lit, rien à déplier. */
+  D(jeu, o) { poserC(jeu, o, Math.min(348, innerWidth - 12), 'large-c', (A) => { const l = faire('<div class="mats-l"></div>'), z = faire('<div class="liste-p"></div>'); l.append(...A.mat.map(ligneC)); z.append(prioriteC(A)); return [teteC(A), avanceC(A, true), l, z, gestesC(A, [['batir', 'Y travailler'], ['ici', 'Aller'], ['+modifier', 'Modifier'], ['abandonner', 'Abandonner']])]; }); },
+};
 
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────
 /** Montre la page telle qu'elle est choisie, puis ce que la question y change ; l'endroit est entouré. */
