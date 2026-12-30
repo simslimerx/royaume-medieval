@@ -356,9 +356,11 @@ export function tenirRoles(m: Monde): void {
       const chez = p.statut === 'libre' || p.lit === undefined || p.etage !== undefined ? null : chezElle(m, p);
       const air = chez === null ? 0 : musique.get(chez) ?? 0;
       const plus = air + (chez === null ? 0 : tapis.get(chez)?.entrain ?? 0);
-      const lit = plus ? poseMonde(m.etat, meubleDe(m.etat, p.lit)!) : null;
-      // Il faut être rentré, ou tout près.
-      if (!lit || Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
+      if (!plus) return;
+      // Il faut être rentré, ou tout près. Sans lit qui soit un meuble (une hutte, un lit enlevé), `chezElle` a rendu la maison où il se tient : il y est déjà.
+      const lit = meubleDe(m.etat, p.lit);
+      const ou = lit ? poseMonde(m.etat, lit) : p;
+      if (Math.hypot(ou.x - p.x, ou.y - p.y) > 40) return;
       if (air) maisons.add(chez!);
       mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + plus) });
     });
