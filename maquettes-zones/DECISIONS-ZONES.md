@@ -28,22 +28,47 @@ Transmises par la session principale le 30 décembre. Entre guillemets, ses mots
 12. **PANCARTE DÉJÀ ÉCRITE** (« Attention au chien ») : elle ne nomme PAS d'office la maison ; son texte est prêt dans le champ, il ne devient le nom que si l'on touche « Garder ».
 13. **PANCARTE D'UNE FAMILLE** : le nom de la maison si elle en a un, sinon « Les Huet ».
 14. **RETENUS AUSSI** : 24 lettres au plus ; une seconde pancarte au même endroit reste un texte libre ; le nom se lit dès la pose, avant la fin du chantier ; les phrases nouvelles (« Range la pierre à la Grande Halle », « Travaille », « Plein : la Grande Halle »).
+15. **FAMILLE SANS PANCARTE** : « PAS DE PANCARTE, PAS DE NOM. » Une famille logée dans une maison du joueur, si l'on enlève sa pancarte, n'a plus de nom : ni celui de la maison, ni le sien. On la désigne par ce qu'elle est, avec un numéro stable. Le nom d'avant est effacé, après « Oui », qui le dit : « Enlever la pancarte ? Le nom « les Huet » sera effacé ». Reposer une pancarte permet d'en donner un nouveau. La chronique garde les noms tels qu'ils étaient au moment des faits.
 
 Décidé avant : on nomme les maisons (la sienne, celles de ses gens et des familles), les zones communes et les bâtiments de travail (halles, ateliers, enclos, champs), pas « tout ce qu'on peut toucher ».
 
-## Un seul point attend sa confirmation
+## Une famille sans nom : « Famille 2 »
 
-**Une famille logée dans une maison à toi, dont on enlève la pancarte.** Le nom de la maison s'efface (décision 10). Reste à confirmer comment on appelle la famille. **À construire ainsi, sauf avis contraire** : elle reste « les Huet », car ce sont des gens, comme Colin ; on ne peut plus changer ce nom tant qu'il n'y a pas de pancarte. Tout le reste est décidé.
+- **Le mot choisi : « Famille 2 »**, partout : Voisins, cartes, messages, prêts, commerce, chronique, voix. Pas « Famille du boulanger » : deux familles peuvent avoir le même métier (il y a souvent deux paysans).
+- **Le numéro existe déjà** et ne change jamais : `Famille.numero`, l'ordre d'arrivée. Rien à ajouter à la partie.
+- **Au milieu d'une phrase** : « la famille 2 », « de la famille 2 », « à la famille 2 ». Attention à l'accord : « Les Huet **ont** trop d'ouvrage », « La famille 2 **a** trop d'ouvrage ». Une centaine de phrases écrivent aujourd'hui « Les ${nom} » à la main, dans une douzaine de fichiers (surtout `village.ts`, `familles.ts`, `familles-marche.ts`, et les pages Voisins et Prêts). **C'est un vrai travail** : une fonction commune donne le sujet, « de », « à », et dit si le verbe est au pluriel.
+- **Les prénoms restent** (Étienne, Yolande) : ce sont ceux des gens.
+- **Le nom effacé l'est vraiment** : reposer une pancarte ouvre deux champs vides.
+- **Une famille que l'on loge chez soi** après cette version n'a pas de pancarte : « Famille 5 », jusqu'à ce qu'on en pose une. Une famille qui s'installe sur sa propre terre plante la sienne le premier jour : son nom se lit dès lors.
+- **Avant d'être installée** (« Veut venir »), une famille n'a pas encore de pancarte : « Famille 5 » aussi. C'est la règle appliquée jusqu'au bout, pas une demande du créateur.
+
+### La pancarte d'une famille sur sa propre terre peut-elle disparaître ?
+
+Non, d'après le code :
+- **Le joueur ne peut pas l'enlever** : elle est rangée avec la famille, pas dans ses objets (`supprimerExterieur` ne la trouve pas).
+- **Une tempête** n'abîme que les toits, les clôtures légères et l'épouvantail ; **le feu**, les toits (`usure.ts`).
+- **Une démolition** est refusée sur leur terre (`empieteChezEux`).
+- Elle change seulement quand la famille part (« À vendre »), ou quand le joueur rachète la maison.
+
+Devant une maison du joueur, louée ou vendue à une famille, la pancarte est au joueur : elle s'enlève, avec la question.
+
+### La chronique garde les noms du passé : oui, avec une correction
+
+- **Déjà bon** : naissances, noces, fins de vie, départs, maisons laissées, cadeaux, renvois. Le nom est écrit dans la partie au moment des faits.
+- **À corriger** : « Les Huet s'installent : boulanger. » est refait à chaque lecture avec le nom **d'aujourd'hui** (`lireChronique`, `lignee-lire.ts`). Changer un nom récrit donc déjà le passé, et l'effacer donnerait « Famille 2 s'installe ». Il faut garder le nom du jour de l'installation, dans un champ facultatif. Pour une ancienne partie : le nom qu'elle a à la première ouverture.
+
+Plus aucune question ouverte.
 
 ## Les parties en cours : qui a déjà un nom ?
 
-Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
+Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 
 | Cas | Aujourd'hui | À l'ouverture |
 |---|---|---|
 | Famille installée sur sa terre | a sa pancarte dès le premier jour, « Les Huet » (`familles-plans.ts`) | rien ne change, elle garde les deux. Cette pancarte est à elle, pas dans les objets du joueur |
 | **Famille logée dans une maison à toi** | a un nom, que l'on peut changer, **mais pas de pancarte** (`logerFamille` n'en pose pas) | **sa maison reçoit une pancarte sur piquet, gratuite, « Les Huet »**, devant un mur extérieur, près de la porte |
-| Famille logée après cette version | | pas de pancarte offerte : « Les Huet », et « Poser une pancarte » pour les renommer |
+| Famille logée après cette version | | pas de pancarte offerte : « Famille 5 », et « Poser une pancarte » pour lui donner un nom |
+| Famille qui veut venir, pas encore installée | un nom, sans pancarte ni maison | « Famille 5 » en attendant ; son nom n'est pas perdu, il se lit le jour où elle plante sa pancarte sur sa terre |
 | Maison laissée | sa pancarte est là et dit « À vendre » (`village.ts`) ; Voisins dit « Maison des Huet » | rien ne change |
 | « Nom de ta maison », Ma famille | le nom de la lignée (`nommerMaison`), pas d'un bâtiment | il reste, sans pancarte ; la ligne devient « Nom de ta famille » |
 | Tes maisons, halles, zones communes, champs | un numéro, ou « Champ de blé » : ce que c'est, pas un nom | rien |
@@ -75,7 +100,7 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 | **Zone commune** | dedans | Rien n'existe. Un rectangle : `x, y, l, h` (`ZonePosee`). Un nom facultatif à y ajouter. Ses identifiants (`zone-1`, `zone-2`) ne doivent pas resservir : `creerZoneCommune` redonne aujourd'hui le numéro de la dernière zone retirée. |
 | **Atelier, four, moulin** | s'il est sous une halle ou dans une maison : celle du bâtiment | Rien : il dit où il est (« La Grande Halle »). Seul dehors, il ne se nomme pas. |
 | **Famille sur sa terre** | la sienne, déjà là, à l'entrée de sa parcelle (à plus de 60 cm de ses murs) | La reconnaître par la parcelle, pas par la distance : c'est la pancarte à texte de ses `exterieurs`. |
-| **Famille dans une maison à toi** | devant cette maison | Comme une maison. Le nom est celui de la maison. |
+| **Famille dans une maison à toi** | devant cette maison | Comme une maison. Elle porte les deux noms : celui de la maison, celui de la famille. |
 
 - **Une seule fonction** dit à quel lieu est une pancarte, et une seule dit le nom d'un lieu. Toutes les pages, les alertes et la voix passent par la seconde. Elle remplace `nomDuBatiment`, `nomDuLieu`, `nomMaison`, et le nom lu dans `elevage.ts`.
 - **Ce qui se coupe ou se réunit.** Deux champs, ou deux enclos, qui n'en font plus qu'un : le nom du plus grand. Un champ coupé en deux : le nom reste au morceau qui a la pancarte ; sinon au plus grand.
@@ -130,7 +155,7 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 - **Réserves** : « Bûcher, La Grande Halle » ; « Quantités à garder » et l'écran d'un lieu, le nom en titre.
 - **Bêtes** : « Le Clos des Moutons : 4 bêtes ».
 - **Mes gens** : « Range la pierre à la Grande Halle » ; « Dort », et une ligne nouvelle « Travaille ».
-- **Voisins** : une ligne nouvelle « Maison ».
+- **Voisins** : une ligne nouvelle « Maison ». Sans pancarte : « Famille 2, boulanger ».
 - **Aujourd'hui** : « Plus de place : pierre » / « Plein : la Grande Halle ».
 - **Ma famille** : « Nom de ta maison » devient « Nom de ta famille ». (Pas montré dans la maquette.)
 - Le reste qui cite un lieu suit : Mon rang, « Ton avoir » ; les phrases de la simulation. Tout passe par une seule fonction.
@@ -140,7 +165,8 @@ Lu dans le code, cas par cas. Aucun de ces noms ne disparaît.
 
 ### La carte d'une famille, et son « Nommer »
 - **Avec pancarte** : toucher leur titre (ou **Nommer**) ouvre deux champs sur place, « Leur nom », « Leur maison ». Plus de fenêtre au milieu de l'écran.
-- **Sans pancarte** (logés dans une maison à toi) : pas de plume, pas de bouton Nommer ; à la place, « Poser une pancarte » / « Pour les nommer ». Elle se plante devant cette maison. À voir dans « Aller à… », Une famille sans pancarte.
+- **Sans pancarte** (logés dans une maison à toi) : le titre est « Famille 2 », sans plume ni bouton Nommer ; à la place, « Poser une pancarte » / « Pour leur donner un nom ». Elle se plante devant cette maison. À voir dans « Aller à… », Une famille sans pancarte.
+- **Enlever leur pancarte** : « Le nom « les Huet » sera effacé » ; si leur maison a aussi un nom : « Les noms « La Boulange » et « les Huet » seront effacés ».
 - Leur pancarte, sur leur propre terre, ne s'enlève pas : elle est à eux. Devant une maison à toi, elle est à toi, et s'enlève avec la question.
 - Une ligne de plus : « Leur maison » / son nom, ou « Sans nom ».
 - Changer « Leur nom » récrit leur pancarte seulement si leur maison n'a pas de nom (décision 13) : aujourd'hui `nommerFamille` récrit tous les textes de leur terre.
