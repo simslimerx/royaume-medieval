@@ -5,6 +5,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { type Case, prixCase, rendreTerrain } from '../modele';
 import { boiteMaison } from '../modele/etat';
 import type { Alerte } from './alertes';
+import { detacher } from './attelage';
 import { valeurDeLaMaison } from './avoir';
 import { estFait, faitDe } from './bati';
 import { finitionDe } from './chantiers';
@@ -256,10 +257,15 @@ function valeurDuGage(m: Monde, g: Gage): number {
 function prendreLeGage(m: Monde, g: Gage): boolean {
   if (g.genre === 'meuble') return oterMeuble(m, g.id);
   if (g.genre === 'bete') {
-    const a = m.sim.attelage;
-    if (!a?.betes.some((b) => b.id === g.id)) return false;
-    m.sim.attelage = { ...a, betes: a.betes.filter((b) => b.id !== g.id) };
-    m.sim.personnes.forEach((p, i) => { if (p.mene?.bete === g.id) { const { mene: _m, ...q } = p; mettre(m.sim.personnes, i, q); } });
+    if (!m.sim.attelage?.betes.some((b) => b.id === g.id)) return false;
+    // Qui la menait la dételle : ce que portait la charrette y reste. Qui l'attendait, ou l'avait reçue en confiance, n'y compte plus : la charrette confiée avec elle sert de nouveau à tous.
+    m.sim.personnes.forEach((p, i) => {
+      if (![p.mene?.bete, p.monture, p.cheval, p.confie?.bete].includes(g.id)) return;
+      const { cheval, confie, ...q } = p.mene?.bete === g.id || p.monture === g.id ? detacher(m, p) : p;
+      mettre(m.sim.personnes, i, { ...q, ...(cheval !== undefined && cheval !== g.id && { cheval }), ...(confie && confie.bete !== g.id && { confie }) });
+    });
+    const { confie, ...a } = m.sim.attelage;
+    m.sim.attelage = { ...a, ...(confie && m.sim.personnes.some((p) => p.confie) && { confie }), betes: a.betes.filter((b) => b.id !== g.id) };
     return true;
   }
   if (g.genre === 'terre') {

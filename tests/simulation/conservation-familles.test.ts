@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IdRessource } from '../../src/donnees/ressources';
-import { coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import { domaine, familles, uneVieilleFamille } from '../../src/jeu/banc/domaine';
@@ -12,7 +11,7 @@ import { ACHATS } from '../../src/simulation/donnees/attelage';
 import { FONDER } from '../../src/simulation/donnees/familles';
 import { TOIT } from '../../src/simulation/donnees/village';
 import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
-import { comparer, comparerArgent, comparerGreniers, ecarts, installees, tenter, valeur } from './comptes';
+import { comparer, comparerArgent, comparerGreniers, ecarts, installees, tenter, valeur, verifierLeVillage } from './comptes';
 import { avecSim, donner, engager } from './ferme';
 import { brancher, ok } from './joueur';
 
@@ -22,30 +21,15 @@ import { brancher, ok } from './joueur';
  * 2. greniers des familles : ils ne changent que par le grand livre ;
  * 3. ce qui passe d'un grenier à la réserve du joueur, ou l'inverse, vaut la même chose des deux côtés ;
  * 4. les réserves du joueur : comme dans les autres essais.
+ * L'annonce au babillard, le boutiquier, la part du meunier, la dot par lettre et la bête saisie sont dans `conservation-village.test.ts`.
  */
 brancher();
 vi.setConfig({ testTimeout: 120_000 });
 const D = domaine();
 const pieces = (e: EtatJeu): number => e.simulation!.pieces;
 const avecPieces = (e: EtatJeu, n: number): EtatJeu => avecSim(e, { pieces: n });
-/** Ce que l'étal du joueur a vendu aux familles depuis le début, au prix du catalogue. */
-const etalVendu = (e: EtatJeu): number => (Object.entries(village(e).etal ?? {}) as [IdRessource, { vendu?: number }][]).reduce((n, [r, x]) => n + (x.vendu ?? 0) * coutRessource(r), 0);
-/** 3. Les deux livres disent la même chose. `geste` : entre deux gestes du joueur, seuls le loyer entre et l'étal sort. */
-function comparerLesLivres(a: EtatJeu, b: EtatJeu, ou: string, geste: string | null): void {
-  const [l, m] = [village(a).livre, village(b).livre];
-  const de = (quoi: 'achete' | 'vendu'): number => valeur(b.simulation!.bilan[quoi]) - valeur(a.simulation!.bilan[quoi]);
-  const voulu = { achete: m.verse - l.verse + (geste === 'acheter' ? m.vendu - l.vendu : 0), vendu: geste === null ? etalVendu(b) - etalVendu(a) : m.recu - l.recu };
-  for (const quoi of ['achete', 'vendu'] as const) if (Math.abs(de(quoi) - voulu[quoi]) > 1e-5) throw new Error(`${ou} : ${quoi === 'achete' ? 'entré chez le joueur' : 'sorti de chez le joueur'} pour ${de(quoi).toFixed(3)}, et ${voulu[quoi].toFixed(3)} au livre des familles`);
-}
-/** Tout, d'un coup : après un geste (son nom), ou après un moment qui passe (null). */
-function verifier(a: EtatJeu, b: EtatJeu, ou: string, geste: string | null): void {
-  comparerArgent(a, b, ou);
-  comparerGreniers(a, b, ou);
-  comparer(ecarts(a), b, ou);
-  if (a.simulation!.familles?.village && b.simulation!.familles?.village) comparerLesLivres(a, b, ou, geste);
-}
-const avancer = (e: EtatJeu, heures: number, ou: string): EtatJeu => { const b = S.avancer(e, heures); verifier(e, b, ou, null); return b; };
-const faire = (e: EtatJeu, r: { ok: boolean }, ou: string, geste = 'geste'): EtatJeu => { const b = tenter(e, r); verifier(e, b, ou, geste); return b; };
+const avancer = (e: EtatJeu, heures: number, ou: string): EtatJeu => { const b = S.avancer(e, heures); verifierLeVillage(e, b, ou, null); return b; };
+const faire = (e: EtatJeu, r: { ok: boolean }, ou: string, geste = 'geste'): EtatJeu => { const b = tenter(e, r); verifierLeVillage(e, b, ou, geste); return b; };
 /** Une place pour cette famille, louée ou vendue ; null : il n'y en a plus. */
 function installer(e: EtatJeu, id: string, facon: 'loue' | 'vendue'): S.ResultatTache | null {
   for (const [l, h] of [[10, 8], [12, 10], [20, 16]] as const) for (let y = D.pre.y - 4; y < D.pre.y + 24; y++) for (let x = D.pre.x; x < D.pre.x + 25; x++) {
