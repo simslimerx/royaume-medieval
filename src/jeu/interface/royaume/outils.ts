@@ -3,6 +3,7 @@ import type { Vec } from '../../../rendu/contrat';
 import type { Personne } from '../../../rendu/personnages';
 import type { Consigne, ResultatTache } from '../lectures';
 import type { EtatJeu } from '../../contrat';
+import type { EcranRoyaume } from './rubriques';
 import type { Standard } from './standard';
 
 /** Une commande de la simulation, à appliquer sur l'état du moment. */
@@ -26,6 +27,10 @@ export interface Outils {
   readonly std: Standard;
   /** Ferme la page et ouvre le jeu au bon endroit, avec une phrase s'il en faut une. Absent : on ne mène nulle part d'ici. */
   mener?(ou: Destination, dit?: string): void;
+  /** Passe à une autre page de Royaume. */
+  aller(vers: EcranRoyaume, sujet?: SujetGens): void;
+  /** Ferme la page, va chez cette famille et ouvre sa petite carte. Absent : « Voir » ne fait que montrer l'endroit. */
+  famille?(id: string, ou: Vec): void;
   /** Une phrase en haut de la page, comme la réponse à une commande. */
   dire(texte: string): void;
   /** Ferme la page et montre cet endroit sur la carte : ce que fait « Voir ». */

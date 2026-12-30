@@ -1,7 +1,5 @@
-import { direJour, iconeDuTemps } from '../ciel';
-import { dessinerFile } from '../carteFile';
 import type { Peintre } from '../../../catalogue/peintre';
-import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import type { IdRessource } from '../../../donnees/ressources';
 import { nombre as enEntier } from '../../../economie';
 import { climatDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -13,9 +11,8 @@ import { CHASSE_BRANCHEE, FAMILLES_BRANCHEES, MA_FAMILLE_BRANCHEE, METIERS_BRANC
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
-import { type Habitant, type LigneStock, type Manque, type NomJauge, type Ouvrage, type Rangement, type VueRoyaume, bref, joursEnMots, lireRoyaume, parRubrique } from './donnees';
+import { type Habitant, type NomJauge, type VueRoyaume, bref, lireRoyaume } from './donnees';
 import { type SourceCommerce, creerCommerce } from './commerce';
-import { ARRIVEE } from './lettre';
 import { creerChasse } from './chasse';
 import { creerGens } from './gens';
 import { creerFamilles } from './familles';
@@ -24,6 +21,8 @@ import { creerChronique } from './chronique';
 import { creerImpots } from './impots';
 import { creerPrets } from './prets';
 import { creerEstime } from './estime';
+import { creerAujourdhui } from './aujourdhui';
+import { creerReserves } from './reserves';
 import { creerMaisons } from './maisons';
 import { type EntreeBulle, creerBulle } from './bulle';
 import { raisonDuPoint } from './points';
@@ -35,7 +34,7 @@ import { creerEntrepots } from './entrepots';
 import type { Commande, Destination, Outils, Rubrique, SujetGens, Zoner } from './outils';
 import { creerRang } from './rang';
 import { type EcranRoyaume, type FicheRubrique, rubriquesRoyaume } from './rubriques';
-import { type ResultatTache, ID_JOUEUR, lancerFete, lireMeteo, lireRichesse, ordonner, promisA, tableRangement, taillerOutilDeBois } from '../lectures';
+import { type ResultatTache, ID_JOUEUR, taillerOutilDeBois } from '../lectures';
 
 /** La page Royaume, plein écran. Elle montre et ne change rien ; elle commence par ce qui manque. Où tout se range : `rubriques.ts`. */
 export interface PageRoyaume {
@@ -51,7 +50,7 @@ export interface PageRoyaume {
 const PAUSE = 1000;
 const JAUGES: readonly [NomJauge, NomIconeRoyaume, string][] = [['repas', 'repas', 'Repas'], ['eau', 'eau', 'Eau'], ['fatigue', 'fatigue', 'Fatigue'], ['chaleur', 'chaleur', 'Chaleur']];
 
-export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** Prendre un objet en main et le poser : la page se ferme. */ poser?(type: string): void; /** Fermer la page et ouvrir le jeu là, avec une phrase s'il en faut une. */ mener?(ou: Destination, dit?: string): void; /** Fermer la page et ouvrir, sur la carte, le menu de ce groupe de bêtes. */ chasser?(groupeId: string, ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
+export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */ ferme(): void; /** « Voir » : la page se referme et la carte va à cet endroit. */ montrer(ou: Vec): void; /** Prendre un objet en main et le poser : la page se ferme. */ poser?(type: string): void; /** Fermer la page, aller chez cette famille et ouvrir sa petite carte. */ famille?(id: string, ou: Vec): void; /** Fermer la page et ouvrir le jeu là, avec une phrase s'il en faut une. */ mener?(ou: Destination, dit?: string): void; /** Fermer la page et ouvrir, sur la carte, le menu de ce groupe de bêtes. */ chasser?(groupeId: string, ou: Vec): void; /** « Lire » : ouvrir cette lettre, par-dessus la page. */ lire(id: string): void; /** Applique une commande de la simulation et rend sa réponse. Absent : la page ne fait que montrer. */ agir?(commande: Commande): ResultatTache; /** Choisir un coin sur la carte, puis revenir ici. */ zoner?: Zoner; /** Absent tant que la simulation n'a pas de marchand. */ commerce?: SourceCommerce; /** Les cinq rubriques du chapitre 4, et la liste des métiers ; à défaut, ce que disent les réglages. */ niveaux?: boolean; metiers?: boolean }): PageRoyaume {
   const niveaux = o.niveaux ?? NIVEAUX_BRANCHES;
   const plan = rubriquesRoyaume(niveaux, o.metiers ?? METIERS_BRANCHES, FAMILLES_BRANCHEES, MA_FAMILLE_BRANCHEE, CHASSE_BRANCHEE);
   /** Avec les niveaux, l'avoir grandit : les grands nombres s'écrivent comme dans la barre du haut. */
@@ -86,10 +85,6 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   let vue: VueRoyaume | null = null;
   let montre = '';
   let prochain = 0;
-  /** « Tout montrer » : le temps de la partie, même en quittant la page. */
-  let toutes = false;
-  /** La ligne dépliée dans « Toi ». */
-  let fileChoisie: string | null = null;
   /** Un doigt est posé : on ne remplace pas ce qu'il touche. */
   let appui = false;
   element.addEventListener('pointerdown', () => { appui = true; });
@@ -193,60 +188,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return h('span', `jauge-r ${classe}`, plein);
   };
 
-  const boutonLire = (id: string, titre: string, lue: boolean): HTMLElement => {
-    const b = bouton('voir', () => o.lire(id), lue ? 'Relire' : 'Lire');
-    b.dataset.cle = `lettre/${id}`;
-    b.setAttribute('aria-label', `${lue ? 'Relire' : 'Lire'} : ${titre}`);
-    return b;
-  };
-
   // ── Morceaux partagés
-  /** L'annonce d'une lettre mène à la lettre. */
-  const aSavoir = (m: Manque, l: VueRoyaume['courrier'][number] | undefined): HTMLElement => {
-    return l ? h('div', 'ligne-r info', iconeRoyaume('lettre'), h('p', '', m.phrase), boutonLire(l.id, l.titre, false)) : manque(m);
-  };
-  /** Les alertes de la richesse portent le bouton qui fait la chose. */
-  const boutonRichesse = (m: Manque): HTMLElement | null => {
-    if (!niveaux) return null;
-    if (m.maFamille && MA_FAMILLE_BRANCHEE) { const b = bouton('voir', () => aller('Ma famille'), 'Voir'); b.dataset.cle = `famille/${m.id}`; b.setAttribute('aria-label', 'Voir ma famille'); return b; }
-    const [sorte] = m.id.split(':');
-    if (sorte === 'fete' && !o.agir) return null;
-    const rang = sorte === 'rang' ? lireRichesse(dernier!)?.rangPropose : null;
-    if (rang) return boutonLire(rang.lettreId, rang.titre, false);
-    if (!['niveau', 'sous_le_seuil', 'rang', 'fete'].includes(sorte!)) return null;
-    const b = sorte === 'fete' ? bouton('voir', () => void outils.agir(lancerFete, 'C’est la fête !'), 'Fêter') : bouton('voir', () => aller('Mon rang'), 'Voir');
-    b.dataset.cle = `richesse/${m.id}`;
-    if (sorte !== 'fete') b.setAttribute('aria-label', 'Voir mon rang');
-    return b;
-  };
-  /** Des quantités qui manquent : droit sur le lieu, ou sur la liste s'il y en a plusieurs. */
-  const boutonEntrepots = (lieux: readonly string[]): HTMLElement => {
-    const b = bouton('voir', () => aller('Réserves', lieux.length === 1 ? { ecran: 'entrepot', id: lieux[0]! } : undefined), 'Voir');
-    b.dataset.cle = 'manque/entrepots';
-    b.setAttribute('aria-label', 'Voir les quantités à garder');
-    return b;
-  };
-  const manque = (m: Manque): HTMLElement =>
-    h('div', `ligne-r ${m.niveau}`, m.ressource ? dessinRes('manque', m.ressource) : iconeRoyaume(m.niveau === 'info' ? 'savoir' : 'alerte'), h('p', '', insecables(m.phrase)), m.entrepots ? boutonEntrepots(m.entrepots) : m.ou ? voir(`manque/${m.id}`, m.phrase) : boutonRichesse(m));
-  const ouvrage = (x: Ouvrage): HTMLElement =>
-    h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', x.nom), h('span', 'doux', x.detail)), x.avancement === undefined ? null : jauge(x.avancement),
-      x.manque ? h('p', 'manque-r', x.manque) : null, x.raison ? h('p', 'doux', x.raison) : null), voir(`ouvrage/${x.id}`, x.nom));
-  const ligneStock = (ou: string, l: LigneStock): HTMLElement => h('div', `stock-r${l.quantite ? '' : ' aucun'}`, dessinRes(ou, l.id), h('span', '', l.nom, l.manque ? h('small', 'manque-r', `il en manque ${nombre(l.manque)}`) : l.ou ? h('small', '', l.ou) : null), h('b', '', nombre(l.quantite)));
-  const habitant = (p: Habitant): HTMLElement =>
-    h('div', 'ligne-r', dessinGens('resume', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)), h('span', `etat-r ${p.va}`, p.etat));
-  /** L'état du toit, et le bouton pour le réparer. */
-  const toitDe = (l: VueRoyaume['logements'][number]): HTMLElement | null => {
-    if (!l.toit) return null;
-    const r = l.reparer;
-    const b = r && o.agir && r.tacheId === undefined ? bouton('plat-r', () => void outils.agir((e) => ordonner(e, ID_JOUEUR, r.demande), 'Ton personnage va s’en occuper.'), 'Réparer') : null;
-    if (b) {
-      b.dataset.cle = `toit/${l.id}`;
-      b.disabled = !r!.possible;
-    }
-    return h('div', 'toit-r', h('p', 'doux', r ? `${r.phrase}${r.tacheId === undefined ? (r.raison ? ` ${r.raison}` : '') : ' La réparation est demandée.'}` : 'Son toit est en bon état.'), jauge(l.toit.etat, l.toit.etat < 0.25 ? 'mal' : l.toit.etat < 0.45 ? 'gene' : ''), b);
-  };
-  const logements = (v: VueRoyaume): HTMLElement =>
-    v.logements.length ? cadre('', v.logements.map((l) => h('div', 'ligne-r ouvrage', icone('maison'), h('div', 'texte-r', h('p', '', h('b', '', l.nom), h('span', 'doux', l.detail)), l.avancement === undefined ? null : jauge(l.avancement), toitDe(l)), voir(`logement/${l.id}`, l.nom)))) : vide(v.vit ? 'Aucune maison pour le moment. On dort dehors.' : 'Aucune maison pour le moment.');
 
   // ── Les rubriques
   const dire = (texte: string, refus: boolean): void => {
@@ -263,69 +205,10 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     b.disabled = true;
     return b;
   })));
-  /** Aujourd'hui et demain, en deux lignes ; rien dans un pays sans météo. */
-  function leTemps(): HTMLElement | null {
-    const m = dernier && lireMeteo(dernier);
-    return m ? section('Le temps', cadre('', [['Aujourd’hui', m.aujourdhui] as const, ['Demain', m.demain] as const].map(([nom, j]) => h('div', 'ligne-r', icone(iconeDuTemps(j.temps)), h('p', '', h('b', '', nom), h('span', 'doux', direJour(j))))))) : null;
-  }
-  function aujourdhui(v: VueRoyaume): HTMLElement {
-    // La lettre d'un rang a déjà sa ligne, avec « Lire ».
-    const propose = niveaux ? lireRichesse(dernier!)?.rangPropose : null;
-    const aLire = v.courrier.find((l) => !l.lue && l.id !== propose?.lettreId);
-    const dites = propose && !aLire ? v.aSavoir.filter((m) => m.id !== 'lettre') : v.aSavoir;
-    const n = v.habitants.length;
-    const lues = v.courrier.filter((l) => l.lue);
-    // D'abord ce qui manque, puis de quoi bâtir et manger ; jamais une ligne vide.
-    const rang = (l: LigneStock): number => (l.manque ? 0 : ['bois', 'pierre', 'paille', 'planches'].includes(l.id) ? 1 : 2);
-    const base = [...v.reserves].sort((x, y) => rang(x) - rang(y)).slice(0, 6);
-    return h('div', '',
-      h('div', v.vit ? 'resume-r' : 'resume-r trois', tuile(nombre(n), n > 1 ? 'habitants' : 'habitant'), v.vit ? tuile(nombre(v.couchages), `${v.couchages > 1 ? 'lits' : 'lit'} pour ${nombre(n)}`, v.couchages < n) : null,
-        tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')),
-      h('div', 'colonnes-r',
-        h('div', '', v.file ? section('Toi', cadre('file-r', [dessinerFile((id, cle) => dessinRes(`file/${cle}`, id), v.file, { ...(o.agir && { agir: (f: Commande, dit: string) => void outils.agir(f, dit) }), voir: o.montrer, choisie: fileChoisie, choisir(c) { fileChoisie = c; peindre(); } })])) : null, section('Ce qui manque', v.manques.length ? cadre('alerte-r', v.manques.map(manque)) : cadre('', [h('div', 'ligne-r', iconeRoyaume('valide'), h('p', '', 'Rien ne manque pour le moment.'))])),
-          leTemps(), dites.length ? section('À savoir', cadre('', dites.map((m) => aSavoir(m, m.id === 'lettre' ? aLire : undefined)))) : null, lues.length || v.arrivee ? section('Lettres', cadre('', [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...lues].map((l) => h('div', 'ligne-r', iconeRoyaume('lettre'), h('p', '', h('b', '', l.titre), h('span', 'doux', l.reste ? `${l.date}. Il reste ${nombre(l.reste)} m² à choisir.` : `${l.date}.`)), boutonLire(l.id, l.titre, true))))) : null),
-        h('div', '', section('Travaux en cours', v.ouvrages.length ? cadre('', v.ouvrages.map(ouvrage)) : vide(v.vit ? 'Aucun chantier, aucun champ, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')),
-          section('Réserves', base.length ? cadre('deux', base.map((l) => ligneStock('base', l))) : vide('Les réserves sont vides.'))),
-        h('div', '', section('Habitants', cadre('', v.habitants.map(habitant))), section('Logements', logements(v)))));
-  }
-  /** Tout ce que l'on garde, meuble par meuble : ce qui s'abîme d'abord. */
-  function gardees(g: NonNullable<VueRoyaume['garde']>, m: VueRoyaume['mineraux']): HTMLElement[] {
-    // Les rangements des minéraux ont leur section : on ne les montre pas deux fois.
-    const aPart = new Set(m?.rangements.map((r) => r.stockId));
-    const lieux = g.lieux.map((l) => ({ ...l, reserves: l.reserves.filter((r) => !aPart.has(r.stockId)) })).filter((l) => l.reserves.length);
-    const ranger = o.agir && g.ranger ? bouton('principal', () => void outils.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'ranger' }), 'Ton personnage va tout rentrer.'), 'Tout ranger') : null;
-    if (ranger) ranger.dataset.cle = 'tout-ranger';
-    return [
-      ...(g.perd.length ? [section('Se gâte bientôt', cadre('', g.perd.map((p) => h('div', 'ligne-r', dessinRes('perd', p.ressource), h('p', '', p.phrase)))), ranger)] : ranger ? [section('Par terre', ranger)] : []),
-      ...(m ? lesMineraux(m) : []),
-      ...lieux.map((l) => section(l.nom, cadre('', l.reserves.map((r) => h('div', 'ligne-r garde-r', r.principale ? dessinRes(`garde/${r.stockId}`, r.principale) : icone('reserve'),
-        h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.contenu.length ? r.contenu.map((d) => `${d.nom} ${d.quantite < 1 ? 'moins de 1' : nombre(Math.floor(d.quantite))}${d.jours === undefined ? '' : `, ${d.garde}`}`).join(' · ') : 'Vide'), ((t) => (t ? h('span', 'doux', t) : null))(r.objetId === undefined && dernier ? promisA(dernier, r.stockId) : null)), r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null),
-        h('b', 'total-garde', r.capacite ? `${nombre(Math.floor(r.occupe))}/${nombre(r.capacite)}` : nombre(Math.floor(r.occupe))), voirEn(`garde/${r.stockId}`, r.nom, r)))))),
-      section('Où va quoi ?', ouRanger(m)),
-    ];
-  }
-  /** Le parc, l'appentis, le râtelier et l'écrin : chaque sorte sur sa ligne ; puis les pierres à tailler et les filons de la mine. */
-  function lesMineraux(m: NonNullable<VueRoyaume['mineraux']>): HTMLElement[] {
-    return [
-      ...m.rangements.map((r) => section(r.nom, cadre('mineral-r', [
-        h('div', 'ligne-r', h('div', 'texte-r', h('p', '', r.contenu.length ? `${nombre(r.occupe)} sur ${nombre(r.capacite ?? r.occupe)}` : 'Rien dedans pour le moment.'), r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null), voirEn(`mineral/${r.id}`, r.nom, r.ou)),
-        ...r.contenu.map((l) => ligneStock(`mineral/${r.id}`, l)),
-      ]))),
-      ...(m.pierres.length ? [section('Pierres à tailler', cadre('', m.pierres.map((p) => h('div', 'ligne-r', dessinRes('tailler', p.brute), h('p', '', h('b', '', p.nom), h('span', 'doux', `${nombre(Math.floor(p.brutes))} ${p.brutes >= 2 ? 'morceaux bruts' : 'morceau brut'}, il en faut ${nombre(p.nombre)} pour une pierre. Déjà taillées : ${nombre(Math.floor(p.finies))}.`), p.raison ? h('span', 'manque-r', p.raison) : null)))))] : []),
-      ...m.etages.map((e) => section(`Filons, étage −${Math.abs(e.n)}`, cadre('', e.filons.map((f) => h('div', 'ligne-r', dessinRes(`mine/${f.id}`, f.ressource), h('div', 'texte-r', h('p', '', h('b', '', RESSOURCES[f.ressource].nom), h('span', 'doux', `Il reste ${nombre(Math.ceil(f.reste))} sur ${nombre(f.taille)}`), f.raison ? h('span', 'manque-r', f.raison) : null), jauge(f.reste / Math.max(1, f.taille)))))))),
-    ];
-  }
   const voirEn = (cle: string, quoi: string, ou: Vec): HTMLElement => {
     lieux.set(cle, { x: ou.x, y: ou.y });
     return voir(cle, quoi);
   };
-  let table = false;
-  /** Quoi se range où, et combien de temps : à déplier. */
-  function ouRanger(m: VueRoyaume['mineraux']): HTMLElement {
-    const b = bouton('lien-r', () => { table = !table; peindre(); }, table ? 'Replier' : 'Voir ce qui se garde, et où');
-    b.dataset.cle = 'table';
-    return h('div', '', b, table && m?.places.length ? cadre('places-r', m.places.map((p) => h('div', 'ligne-r', dessinRes(`place/${p.type}`, p.ressources[0]!), h('p', '', h('b', '', p.nom), h('span', 'doux', `${majuscule(p.ou)}, ${nombre(p.place)} places : ${p.ressources.map((x) => RESSOURCES[x].nom.toLowerCase()).join(', ')}.`))))) : null, table ? cadre('', tableRangement().map((l) => h('div', 'ligne-r', dessinRes('table', l.ressource), h('p', '', h('b', '', l.nom), h('span', 'doux', `${l.meubles.slice(0, 3).map((m) => `${m.nom} : ${m.garde}`).join(' · ') || 'À l’abri'} · par terre : ${l.durees.dehors.garde}`))))) : null);
-  }
   /** Les cinq outils : ce qu'on a, son état, et de quoi en avoir un autre. */
   const lesOutils = (v: NonNullable<VueRoyaume['outils']>): HTMLElement => section('Outils', cadre('', v.familles.map((f) => {
     const t = f.taille;
@@ -340,27 +223,10 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   })), ...v.commandes.map((c) => h('p', 'doux', `${c.nom} : ${c.raison ?? `${Math.round(c.avancement * 100)} % fait`}`)));
   const lesBetes = (l: VueRoyaume['betes']): HTMLElement => section('Bêtes et charrettes', cadre('', l.map((b) => h('div', 'ligne-r', icone(b.icone ?? (b.nom === 'Charrette' ? 'charrette' : 'sabot')),
     h('div', 'texte-r', h('p', '', h('b', '', b.nom), h('span', b.refus ? 'manque-r' : 'doux', b.refus ?? b.phrase)), jauge(b.part, b.nom !== 'Charrette' && b.part < 0.3 ? 'mal' : '')), voirEn(`bete/${b.id}`, b.nom, b.ou)))));
-  const laMontagne = (l: VueRoyaume['filons']): HTMLElement => section('Filons connus', cadre('', l.map((f, i) => h('div', 'ligne-r', dessinRes(`filon/${i}`, f.ressource), h('p', '', h('b', '', RESSOURCES[f.ressource].nom), h('span', f.raison ? 'manque-r' : 'doux', f.raison ?? { pauvre: 'Un filon pauvre.', bon: 'Un bon filon.', riche: 'Un filon riche.' }[f.richesse])), voirEn(`filon/${i}`, 'le filon', f)))));
   const laPeche = (p: NonNullable<VueRoyaume['peche']>): HTMLElement => section('Pêche et collets', cadre('', [
     h('div', 'ligne-r', icone('poisson'), h('p', '', h('b', '', 'Ligne à pêche'), h('span', 'doux', p.raison ?? (p.ligne === undefined ? 'Il la noue avant de partir, avec du bois et de l’osier.' : `Usée à ${Math.round(p.ligne * 100)} %`))), p.berge ? voirEn('berge', 'la berge', p.berge.pied) : null),
     h('div', 'ligne-r', icone('collet'), h('p', '', h('b', '', 'Collets'), h('span', 'doux', `${p.poses} sur 6 tendus${p.prets ? `, ${p.prets} prêt${p.prets > 1 ? 's' : ''}` : ''}`)))]));
   const outillage = (v: VueRoyaume): (HTMLElement | null)[] => [v.outils ? lesOutils(v.outils) : null, v.peche ? laPeche(v.peche) : null];
-  function reserves(v: VueRoyaume): HTMLElement {
-    const ailleurs = v.rangements.filter((r) => !v.mineraux?.rangements.some((x) => x.stockId === r.id));
-    const groupes = parRubrique(v.reserves, toutes, !!v.mineraux);
-    // Sous les pastilles : on la trouve sans défiler, et ce que l'on a reste en haut.
-    const bascule = bouton('lien-r tout-montrer', () => { toutes = !toutes; peindre(); }, toutes ? 'Montrer seulement ce que j’ai' : 'Tout montrer');
-    bascule.dataset.cle = 'toutes';
-    bascule.setAttribute('aria-expanded', String(toutes));
-    const rangement = (r: Rangement): HTMLElement =>
-      h('div', 'ligne-r ouvrage', h('div', 'texte-r', h('p', '', h('b', '', r.nom), h('span', 'doux', r.capacite === undefined ? (r.contenu.length ? r.contenu.map((l) => `${l.nom} ${nombre(l.quantite)}`).join(', ') : 'Vide') : `${nombre(r.occupe)} sur ${nombre(r.capacite)}${r.contenu.length ? ` : ${r.contenu.map((l) => l.nom.toLowerCase()).join(', ')}` : ', vide'}`)),
-        r.capacite ? jauge(r.occupe / r.capacite, r.occupe >= r.capacite ? 'plein-r' : '') : null), voir(`rangement/${r.id}`, r.nom));
-    return h('div', '',
-      h('div', 'resume-r trois', tuile(majuscule(joursEnMots(v.nourriture)), 'à manger', v.faim), tuile(nombre(v.reserves.filter((l) => l.quantite).length), v.reserves.filter((l) => l.quantite).length > 1 ? 'ressources' : 'ressource'), tuile(nombre(v.pieces), v.pieces > 1 ? 'pièces' : 'pièce')), bascule,
-      h('div', 'colonnes-r deux-un',
-        h('div', '', ...(groupes.length ? groupes.map((g) => section(g.titre, cadre('deux', g.lignes.map((l) => ligneStock('reserve', l))))) : [vide('Les réserves sont vides.')])),
-        h('div', '', entrepots.section(), ...(v.garde ? gardees(v.garde, v.mineraux) : []), ...(niveaux ? [] : [...outillage(v), v.betes.length ? lesBetes(v.betes) : null]), v.filons.length ? laMontagne(v.filons) : null, v.terreDeCote ? h('p', 'doux', `Terre de côté : de quoi combler ${nombre(v.terreDeCote)} m².`) : null, ...(v.garde ? [] : [...(v.mineraux ? lesMineraux(v.mineraux) : []), section('Où c’est rangé', ailleurs.length ? cadre('', ailleurs.map(rangement)) : vide('Aucune réserve.'))]))));
-  }
   const fiche = (p: Habitant, plus: (HTMLElement | null)[]): HTMLElement =>
     h('article', 'cadre-r personne-r', h('div', 'ligne-r', dessinGens('fiche', p), h('p', '', h('b', '', p.nom), h('span', 'doux', p.metier)), h('span', `etat-r ${p.va}`, p.etat)),
       h('p', 'fait-r', h('span', '', p.phrase), voir(`gens/${p.id}`, p.nom)),
@@ -392,7 +258,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return h('div', 'compteur-r', pas(-1, '−', 'moins'), champ, pas(1, '+', 'plus'));
   };
   const outils: Outils = {
-    std, ...(o.mener && { mener: o.mener }), dire: (texte) => dire(texte, false), montrer(cle, ou) { lieux.set(cle, ou); allerVoir(cle); },
+    std, ...(o.mener && { mener: o.mener }), dire: (texte) => dire(texte, false), aller: (vers, sujet) => aller(vers, sujet), ...(o.famille && { famille: o.famille }), montrer(cle, ou) { lieux.set(cle, ou); allerVoir(cle); },
     nombre, lire: (id) => o.lire(id), peindre: () => peindre(), section, cadre, vide, tuile, compteur, dessinRes, peutAgir: !!o.agir, ...(o.zoner && { zoner: o.zoner }), ...(o.poser && { poser: o.poser }), quitter: () => o.ferme(),
     agir(commande, dit) {
       const r = o.agir?.(commande) ?? null;
@@ -408,14 +274,13 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   };
   const { rang, echelle } = creerRang(outils, () => vue?.habitants.find((p) => p.id === ID_JOUEUR));
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: entrepots, Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, fiche, () => vue?.habitants ?? []), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': rang, Échelle: echelle, Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function gens(v: VueRoyaume): HTMLElement {
     return h('div', '', rubriques.Gens!.corps(), v.passants.some((p) => !p.candidat) ? section('De passage', cadre('', v.passants.filter((p) => !p.candidat).map((p) => h('div', 'ligne-r', h('p', '', h('b', '', p.nom), h('span', 'doux', p.phrase)))))) : null);
   }
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
-      case 'Aujourd’hui': return aujourdhui(v);
-      case 'Réserves': return entrepots.ouverte ? entrepots.corps() : reserves(v);
+      case 'Réserves': return niveaux || entrepots.ouverte ? rubriques.Réserves!.corps() : h('div', '', rubriques.Réserves!.corps(), ...outillage(v), v.betes.length ? lesBetes(v.betes) : null);
       case 'Gens': return gens(v);
       case 'Outils': return v.outils || v.peche ? h('div', 'colonnes-r deux-un', h('div', '', ...outillage(v))) : vide('Aucun outil à montrer pour le moment.');
       case 'Bêtes': return v.betes.length ? h('div', 'une-r', lesBetes(v.betes)) : vide('Ni bête ni charrette pour le moment. Le marchand en vend ; pour des poules, des moutons ou une vache, fais d’abord un enclos.');
@@ -537,4 +402,3 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
 
 /** Une rubrique s'ouvre sur son premier écran. */
 const premier = (r: FicheRubrique): EcranRoyaume => r.ecrans.find((e) => e.ecran)!.ecran!;
-const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
