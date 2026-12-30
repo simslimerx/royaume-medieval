@@ -206,6 +206,7 @@ export const lancerFete = sure('lancerFete', S.lancerFete, REFUS);
 export const alertesDeSoif = sure('alertesDeSoif', (etat: Parameters<typeof S.alertes>[0]): S.Alerte[] => { const m = etat.simulation?.soif && !etat.simulation.seulement ? lireMonde(etat) : null; return m ? alertesSoif(m) : []; }, []);
 export const jaugeDeSoif = sure('jaugeDeSoif', S.jaugeDeSoif, null);
 export const boireMaintenant = sure('boireMaintenant', S.boireMaintenant, REFUS);
+export const rentrerParLeGue = sure('rentrerParLeGue', S.rentrerParLeGue, REFUS);
 export const remplirOutre = sure('remplirOutre', S.remplirOutre, REFUS);
 export const remplirCruche = sure('remplirCruche', S.remplirCruche, REFUS);
 export const faireOutre = sure('faireOutre', S.faireOutre, REFUS);

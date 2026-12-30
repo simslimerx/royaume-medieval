@@ -410,8 +410,8 @@ const aUneCruche = (m: Monde): boolean => tonnelet(m) !== null || m.etat.meubles
 
 // ───────────── Les alertes ─────────────
 
-/** Un bouton qui remédie à la soif. La commande de chacun : `boireMaintenant`, `creuserPuitsDeFortune`, `annulerPuits`, `faireCruche`, `faireOutre`. */
-export interface RemedeSoif { genre: 'rentrer' | 'boire' | 'puits' | 'annuler_puits' | 'cruche' | 'outre'; nom: string; personneId?: string }
+/** Un bouton qui remédie à la soif. La commande de chacun : `boireMaintenant`, `creuserPuitsDeFortune`, `annulerPuits`, `faireCruche`, `faireOutre`, `rentrerParLeGue`. */
+export interface RemedeSoif { genre: 'rentrer' | 'boire' | 'puits' | 'annuler_puits' | 'cruche' | 'outre' | 'passer_le_gue'; nom: string; personneId?: string }
 const CREUSER: RemedeSoif = { genre: 'puits', nom: 'Creuser un puits de fortune' };
 const NOMS_EAU: Readonly<Record<GenreDeau, string>> = { puits: 'au puits', rive: 'à la rive', cruche: 'à la cruche', caravane: 'au tonnelet de la caravane', outre: 'à son outre', tonneau: 'au tonneau' };
 /** Pourquoi il ne peut pas boire, en une phrase ; null : il le peut. */

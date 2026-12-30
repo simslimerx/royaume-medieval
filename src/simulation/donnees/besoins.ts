@@ -98,6 +98,9 @@ export const SEUILS = {
  */
 export const ROUTE = { pres: 60, chez: 350, epuise: 200, faim: 0.6, jour: 280, avance: 1, marge: 0.5, creux: 0.85, parJour: 0.3, detours: 1.2, doute: 3, verifier: 30, long: 350, detour: 0.1, soir: 100, tenir: 0.3, neige: 150, selle: 2.5 };
 
+/** L'hiver ferme les gués : on prévient tant de jours avant qui est de l'autre côté. Trois : le temps de rentrer de loin, même en dormant deux fois en route. */
+export const GUE = { prevenir: 3 };
+
 /** Un besoin gêne à partir de `seuil` ; à 1, il ne reste que `reste` du rendement. */
 export const GENE: Readonly<Record<Besoin, { seuil: number; reste: number }>> = {
   faim: { seuil: 0.5, reste: 0.5 },

@@ -21,6 +21,7 @@ import { maisonOu } from './gens';
 import { estCouverte, estFait } from './bati';
 import { reste as reste_ } from './caravane';
 import { boucheLaPorte } from '../modele/regles';
+import { bientotCoupe } from './autre-rive';
 import { trouvaille } from './montagne';
 import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
@@ -254,6 +255,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     const b = p.besoins;
     if (p.refus && m.sim.pas - p.refus.pas < RAPPEL_REFUS * 60) dit(`ordre:${p.id}`, 'attention', p.refus.phrase, plus);
     if (enAttente(p)) dit(`voix:${p.id}`, 'info', `${p.nom} n’a pas entendu ton ordre : approche-toi, ou ${e ? 'elle' : 'il'} le recevra à son retour.`, plus);
+    const coupe = bientotCoupe(m, p);
+    if (coupe) dit(`gue:${p.id}`, 'attention', dire(p, 'es de l’autre côté du gué', 'est de l’autre côté du gué') + ` : l’hiver le ferme ${coupe.jours === 1 ? 'demain' : `dans ${coupe.jours} jours`}.`, { ...plus, remede: { genre: 'passer_le_gue' as const, nom: 'Faire rentrer', personneId: p.id } });
     const maison = maisonOu(m, p);
     if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', `est enfermé${e} : perce une porte dans cette maison.`), plus);
     // Une chose posée devant la porte, un mur refermé : ce dont il a besoin est là, dehors, et il n'y va pas.
