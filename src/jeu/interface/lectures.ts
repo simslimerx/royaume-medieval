@@ -321,6 +321,7 @@ export const lieuxPossibles = sure('lieuxPossibles', S.lieuxPossibles, []);
 export const aPorteeDuLieu = sure('aPorteeDuLieu', S.aPorteeDuLieu, true);
 export const essayerNom = sure('essayerNom', S.essayerNom, { nom: '' });
 export const nomsPerdus = sure('nomsPerdus', S.nomsPerdus, []);
+export const nomsReunis = sure('nomsReunis', S.nomsReunis, []);
 export const nommerLieu = sure('nommerLieu', S.nommerLieu, REFUS);
 export const rattacherPancarte = sure('rattacherPancarte', S.rattacherPancarte, REFUS);
 export const cleDeLeurMaison = sure('cleDeLeurMaison', S.cleDeLeurMaison, null);

@@ -7,8 +7,9 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { ficheDe } from '../../src/jeu/interface/fiches';
-import { brancherCarte, changerTexte, poserExterieur, supprimerExterieur } from '../../src/modele';
+import { brancherCarte, changerTexte, poserExterieur, supprimerExterieur, supprimerMaison, supprimerMur } from '../../src/modele';
 import * as S from '../../src/simulation';
+import { cleMaison } from '../../src/simulation';
 import { telephone } from './outils';
 
 /** « Pas de pancarte, pas de nom », sur la carte : les petits menus, la pose, le champ, et ce que l'on demande (`nommer.ts`, `lieux.ts`). */
@@ -165,6 +166,35 @@ describe('la pancarte elle-même', () => {
     enlever();
     j.s.nommer.repondre(0);
     expect([j.nom('halle1'), j.etat().exterieurs.some((x) => x.id === id), j.s.message?.texte]).toEqual([undefined, false, 'Pancarte enlevée. On lit « Halle ».']);
+  });
+  it('démolir un lieu nommé : la question, à côté on y renonce, « Oui » le démolit ; un mur ôté ne demande rien', () => {
+    const { e } = planter(L.e, 'halle1', 'La Grande Halle');
+    const j = jeu(e);
+    const h = j.etat().maisons.find((x) => cleMaison(x.id) === L.halle1)!;
+    expect(j.s.appliquer(supprimerMaison(j.etat(), h.id))).toBe(false);
+    expect(j.s.nommer.question).toMatchObject({ titre: 'Démolir ce lieu ?', texte: 'Le nom « La Grande Halle » sera effacé' });
+    j.s.nommer.repondre(null);
+    expect(j.nom('halle1')).toBe('La Grande Halle');
+    expect(j.s.appliquer(supprimerMur(j.etat(), h.id, h.murs![0]!.id))).toBe(true);
+    expect(j.s.nommer.question).toBeNull();
+    j.s.annuler();
+    j.s.appliquer(supprimerMaison(j.etat(), h.id));
+    j.s.nommer.repondre(0);
+    expect(j.etat().maisons.some((x) => x.id === h.id)).toBe(false);
+  });
+  it('tracer une halle par-dessus un four nommé : le dernier mur attend « Oui », et la halle se ferme', () => {
+    for (const oui of [false, true]) {
+      const j = jeu(planter(L.e, 'four', 'Le Four Banal').e);
+      j.s.camera.recadrer({ x0: L.o.x + 40, y0: L.o.y + 1, x1: L.o.x + 53, y1: L.o.y + 14 }, { anime: false });
+      j.s.changerOnglet('batir');
+      j.s.prendreMur();
+      j.s.hauteur = 'poteaux';
+      const n = j.etat().maisons.length;
+      j.murs([[43, 4], [50, 4], [50, 11], [43, 11], [43, 4]].map(([x, y]) => [L.o.x + x!, L.o.y + y!] as [number, number]));
+      expect(j.s.nommer.question).toMatchObject({ titre: 'Effacer ce nom ?', texte: 'Le nom « Le Four Banal » sera effacé' });
+      j.s.nommer.repondre(oui ? 0 : null);
+      expect([j.etat().maisons.length, j.nom('four')]).toEqual(oui ? [n + 1, undefined] : [n, 'Le Four Banal']);
+    }
   });
   it('sans nom, elle s’enlève tout de suite', () => {
     const { e, id } = planter(L.e, 'halle1');

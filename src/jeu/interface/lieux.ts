@@ -104,6 +104,8 @@ export function texteDuChamp(etat: EtatJeu, cle: string): string {
   return texte === `Les ${eux?.nom}` ? '' : texte.slice(0, LETTRES_NOM.lieu);
 }
 
+/** À la fin d'une question avant d'enlever ce lieu : « Le nom « Le Grand Potager » sera effacé. » '' : il n'en a pas. */
+export const avecSonNom = (etat: EtatJeu, cle: string): string => { const n = nomDonne(etat, cle); return n === undefined ? '' : ` Le nom « ${n} » sera effacé.`; };
 /** Les contours d'un lieu, pour l'entourer sur la carte. */
 export function contoursDuLieu(etat: EtatJeu, l: Lieu): readonly (readonly Vec[])[] {
   const rect = (x: number, y: number, w: number, h: number): Vec[] => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];

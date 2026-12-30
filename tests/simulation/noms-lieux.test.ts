@@ -299,13 +299,70 @@ describe('effacer (décisions 9 et 17)', () => {
     expect(nom({ ...S.avancer(ouvert, 1), traces: c.traces }, L.enclos)).toBe('Le Clos du Bas');
     expect(JSON.stringify(ok(S.retirerEnclos(c, id(L.enclos))).etat.simulation!.lieux ?? {})).not.toContain('Le Clos du Bas');
   });
+  it('un mur ôté puis remis : rien à demander, et la maison ou la halle garde son nom, même rechargée entre les deux', () => {
+    for (const [qui, dit] of [['maison1', 'Le Vieux Logis'], ['halle1', 'La Grande Halle']] as const) {
+      const c = nommer(L.e, qui, dit);
+      const h = c.maisons.find((x) => x.id === id(L[qui]))!;
+      for (const mur of h.murs!) {
+        const sans = ok(M.supprimerMur(c, h.id, mur.id)).etat;
+        expect(perdus(c, sans)).toEqual([]);
+        const q = new Partie(c);
+        q.valider(sans);
+        // Laissé ainsi, le nom dort : ni un autre lieu ne le prend, ni le temps ne l'efface.
+        const dort = relu(S.avancer(q.etat, 3));
+        expect(S.lieuDe(dort, L[qui])).toBeUndefined();
+        expect(S.essayerNom(dort, L.halle2, dit).nom).toBe(`${dit} 2`);
+        const [a, b] = [mur.a, mur.b].map((k) => M.versMonde(h, h.coins!.find((x) => x.id === k)!));
+        const remis = ok(M.poserMur(dort, a!, b!, qui === 'halle1' ? { genre: 'poteaux' } : {})).etat;
+        expect(perdus(dort, remis)).toEqual([]);
+        expect(nom(S.avancer(remis, 1), L[qui])).toBe(dit);
+      }
+    }
+  });
+  it('pendant que le mur manque, ôter la pancarte ou les derniers murs demande « Oui », et le nom est perdu', () => {
+    const c = nommer(L.e, 'halle1', 'La Grande Halle');
+    const h = c.maisons.find((x) => x.id === id(L.halle1))!;
+    const dort = ok(M.supprimerMur(c, h.id, h.murs![0]!.id)).etat;
+    for (const [geste, partie] of [[ok(M.supprimerExterieur(dort, pancarte(c, L.halle1))).etat, true], [ok(M.deplacerExterieur(dort, pancarte(c, L.halle1), p(9, 14))).etat, false], [ok(M.supprimerMaison(dort, h.id)).etat, false]] as const) {
+      expect(perdus(dort, geste)).toEqual([['La Grande Halle', partie]]);
+      const q = new Partie(dort);
+      q.valider(geste);
+      expect(JSON.stringify(q.etat.simulation!.lieux ?? {})).not.toContain('La Grande Halle');
+      q.annuler();
+      expect(JSON.stringify(q.etat.simulation!.lieux)).toContain('La Grande Halle');
+    }
+  });
+  it('bâtir une halle par-dessus un four nommé demande « Oui »', () => {
+    const c = nommer(L.e, 'four', 'Le Four Banal');
+    const coins = [p(43, 4), p(50, 4), p(50, 11), p(43, 11), p(43, 4)];
+    let e2 = c;
+    const dits: number[] = [];
+    for (let i = 1; i < coins.length; i++) { const r = ok(M.poserMur(e2, coins[i - 1]!, coins[i]!, { genre: 'poteaux' })).etat; dits.push(perdus(e2, r).length); e2 = r; }
+    expect(dits).toEqual([0, 0, 0, 1]);
+  });
+  it('ôter la clôture commune de deux enclos nommés demande « Oui » ; un seul nommé, rien ne se perd', () => {
+    let c = ok(M.creerTraceObjet(L.e, { type: 'cloture_piquets', points: [p(46, 24), p(52, 24), p(52, 36), p(46, 36)] })).etat;
+    c = ok(M.poserPortail(c, { traceId: c.traces.at(-1)!.id, ou: p(52, 30) })).etat;
+    c = nommer(ok(S.creerEnclos(c, p(49, 30))).etat, 'enclos', 'Le Grand Clos');
+    const petit = `enclos/${c.simulation!.elevage!.enclos.at(-1)!.id}`;
+    const uni = (x: EtatJeu): EtatJeu => ({ ...x, traces: x.traces.map((t, i) => (i === x.traces.length - 1 ? t : { ...t, ferme: false, trace: [p(46, 24), p(34, 24), p(34, 36), p(46, 36)], portails: undefined })) }) as unknown as EtatJeu;
+    expect(perdus(c, uni(c))).toEqual([]);
+    const deux = ok(S.nommerLieu(planter(c, 49, 32).e, petit, 'Le Petit Clos')).etat;
+    expect(S.nomsPerdus(deux, uni(deux))).toMatchObject([{ nom: 'Le Petit Clos', disparu: true }]);
+    const q = new Partie(deux);
+    q.valider(uni(deux));
+    const apres = S.avancer(q.etat, 2);
+    expect(nom(apres, L.enclos)).toBe('Le Grand Clos');
+    expect(JSON.stringify(apres.simulation!.lieux)).not.toContain('Le Petit Clos');
+  });
   it('sans nom, rien à demander', () => {
     const r = planter(L.e, 9, 11.7);
     expect(perdus(r.e, ok(M.supprimerExterieur(r.e, r.id)).etat)).toEqual([]);
   });
   it('démolir : le nom part avec le lieu et redevient libre, la pancarte reste, « Annuler » remet les deux', () => {
+    // Aucune perte silencieuse : l'interface pose sa question.
+    expect(S.nomsPerdus(e, ok(M.supprimerMaison(e, id(L.halle1))).etat)).toMatchObject([{ nom: 'La Grande Halle', partie: false, disparu: true }]);
     const q = demolir(e, L.halle1);
-    expect(perdus(e, q.etat)).toEqual([]);
     expect(q.etat.exterieurs.some((x) => x.texte === 'La Grande Halle')).toBe(true);
     expect(S.essayerNom(q.etat, L.halle2, 'La Grande Halle')).toEqual({ nom: 'La Grande Halle' });
     q.annuler();

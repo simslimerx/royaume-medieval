@@ -18,6 +18,9 @@ export interface QuestionLieu {
   sinon?(): void;
 }
 
+/** « Le nom « La Grande Halle » sera effacé ». */
+export const direPerte = (noms: readonly string[]): string => { const l = noms.map((n) => `« ${n} »`).join(' et '); return noms.length > 1 ? `Les noms ${l} seront effacés` : `Le nom ${l} sera effacé`; };
+
 /**
  * Planter une pancarte pour un lieu, écrire son nom, et ce que l'on demande avant de l'effacer. Une partie de la session (`session.ts`), à part ; sans élément de page.
  */
@@ -179,13 +182,16 @@ export class Nommer {
     const [p] = perdus;
     // Un autre geste a passé : la question d'avant ne vaut plus.
     if (!p) { if (this.question?.efface) this.question = null; return false; }
-    const noms = perdus.map((x) => `« ${x.nom} »`).join(' et ');
-    const texte = perdus.length > 1 ? `Les noms ${noms} seront effacés` : `Le nom ${noms} sera effacé`;
-    const ou = (e: EtatJeu): Vec | undefined => e.exterieurs.find((x) => x.id === pancarteDuLieu(avant, p.cle));
+    const texte = direPerte(perdus.map((x) => x.nom));
+    const ou = (e: EtatJeu): Vec | undefined => e.exterieurs.find((x) => x.id === p.id);
     const [la, ici] = [ou(avant), ou(apres)];
+    // Le bâtiment ou l'atelier lui-même n'est plus là ; couvert par une halle, ou réuni à un autre, il est encore debout.
+    const objet = p.cle.slice(p.cle.indexOf('/') + 1);
+    const demoli = p.disparu && /^(maison|objet)\//.test(p.cle) && ![...apres.maisons, ...(apres.enceintes ?? []), ...apres.exterieurs].some((x) => x.id === objet);
     // La pancarte s'en va, on l'éloigne, ou c'est le lieu qui se retire : une clôture ôtée, un chemin sur le bord du champ.
-    const [titre, fait] = p.partie ? ['Enlever la pancarte ?', 'Pancarte enlevée.'] : la && ici && (la.x !== ici.x || la.y !== ici.y) ? ['Éloigner la pancarte ?', 'Pancarte éloignée.'] : ['Séparer la pancarte de ce lieu ?', 'La pancarte n’est plus à ce lieu.'];
+    const [titre, fait] = demoli ? ['Démolir ce lieu ?', 'Lieu démoli, nom effacé.'] : p.disparu ? ['Effacer ce nom ?', 'Nom effacé.'] : p.partie ? ['Enlever la pancarte ?', 'Pancarte enlevée.'] : la && ici && (la.x !== ici.x || la.y !== ici.y) ? ['Éloigner la pancarte ?', 'Pancarte éloignée.'] : ['Séparer la pancarte de ce lieu ?', 'La pancarte n’est plus à ce lieu.'];
     if (this.question?.texte === texte) { this.question = null; this.s.version++; return true; }
+    this.ensuite = null;
     this.question = {
       titre, texte, efface: true,
       choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire: () => {
@@ -193,10 +199,23 @@ export class Nommer {
         try { this.s.partie.valider(apres, avant); } finally { this.accepte = false; }
         this.s.selection.revalider(this.etat);
         this.s.nouvelleAction();
-        this.s.avis(`${fait} On lit « ${p.nu} ».`, 'info', true);
+        this.s.avis(p.disparu || !p.nu ? fait : `${fait} On lit « ${p.nu} ».`, 'info', true);
+        this.ensuite?.();
+        this.ensuite = null;
       } }],
     };
     this.s.vibrer(12);
+    this.s.version++;
+    return true;
+  }
+  /** Ce que l'outil fera quand « Oui » aura appliqué son geste ; il le donne juste après s'être vu retenir. */
+  ensuite: (() => void) | null = null;
+  /** Une commande réunirait deux lieux nommés : la question d'abord, puis `oui`. Vrai : on attend la réponse. */
+  reunirait(noms: readonly string[], oui: () => void): boolean {
+    if (!noms.length) return false;
+    const texte = direPerte(noms);
+    if (this.question?.texte === texte) this.question = null;
+    else this.question = { titre: 'Réunir ces champs ?', texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : réunir ces champs. ${texte}`, faire: oui }] };
     this.s.version++;
     return true;
   }

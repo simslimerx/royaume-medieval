@@ -30,7 +30,7 @@ import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ficheTas, superposer } from './tas';
-import type { LieuFiche } from './lieux';
+import { type LieuFiche, avecSonNom } from './lieux';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
@@ -347,7 +347,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
     if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
-    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
+    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.${avecSonNom(etat, `champ/${c.id}`)}` }, ordre: (e) => supprimerChamp(e, c.id) });
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];

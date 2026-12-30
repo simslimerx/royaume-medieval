@@ -4,6 +4,7 @@ import type { EtatJeu } from '../../contrat';
 import { h } from '../dom';
 import { icone } from '../icones';
 import { ID_JOUEUR, type VueCommuns, lireCommuns, nomDuLieu, ordonner, reparerCommun, retirerZoneCommune } from '../lectures';
+import { avecSonNom } from '../lieux';
 import type { Logement, VueRoyaume } from './donnees';
 import type { Outils, Rubrique } from './outils';
 import { type LigneStandard, tonDe } from './standard';
@@ -80,7 +81,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     ...(!c.panne && { jauge: [c.etat, tonDe(c.etat, 0.2, 0.5)] as const }), boutons: [c.etat < REMETTRE ? remettre(c, 'zone') : null, c.panne && o.peutAgir ? null : std.voir(`commun/voir/${c.id}`, `${c.nom}, ${c.zone}`, c.ou)],
   });
   function terrain(z: NonNullable<ReturnType<typeof zones>[number]['zone']>, nom: string): HTMLElement[] {
-    const { bouton, question } = std.demanderOui({ question: 'Retirer la zone ?', sous: 'Ce qui s’y trouve ne servira plus qu’à toi', sansRetour: true, bouton: { texte: 'Retirer', cle: `zone/${z.id}`, dit: `Retirer : ${nom}`, clair: true, faire: () => void o.agir((e) => retirerZoneCommune(e, z.id)) } });
+    const { bouton, question } = std.demanderOui({ question: 'Retirer la zone ?', sous: `Ce qui s’y trouve ne servira plus qu’à toi${avecSonNom(etatVu, `zone/${z.id}`).replace(/^ (.*)\.$/, '. $1')}`, sansRetour: true, bouton: { texte: 'Retirer', cle: `zone/${z.id}`, dit: `Retirer : ${nom}`, clair: true, faire: () => void o.agir((e) => retirerZoneCommune(e, z.id)) } });
     return [std.ligne({ dessin: icone('lieux'), titre: 'Le terrain', sous: `${z.l * z.h} m²`, boutons: [o.peutAgir ? bouton : null, std.voir(`zone/voir/${z.id}`, nom, { x: z.x + z.l / 2, y: z.y + z.h / 2 })] }), ...question];
   }
   function sectionsCommunes(v: VueCommuns): (HTMLElement | null)[] {

@@ -32,7 +32,7 @@ import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { MaFamille } from './maFamille';
-import { type IdCulture, allerA, envoyerAEtage, acheterTerrain, devisAchat, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
+import { creerChamp, nomsReunis, type IdCulture, allerA, envoyerAEtage, acheterTerrain, devisAchat, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
 import { direCout, fautDemander } from './demander';
 import type { QuestionCarte } from './questionCarte';
 import { Brosse, type ModeSol } from './outils/brosse';
@@ -329,7 +329,7 @@ export class Session implements EcouteurGestes {
     this.connus = new Set(partie.neuve ? [] : lieuxDecouverts(partie.etat).map((l) => l.id));
     this.promeneur = new Promeneur(this);
     // Un geste qui prend son nom à un lieu attend « Oui ».
-    partie.permis = (avant, apres) => this.permis(avant, apres) && !this.nommer.perdrait(avant, apres);
+    partie.permis = (avant, apres) => !(this.nommer.retenu = false) && this.permis(avant, apres) && !this.nommer.perdrait(avant, apres);
     this.guetter();
     partie.ecouter(() => {
       this.guetter();
@@ -395,11 +395,16 @@ export class Session implements EcouteurGestes {
   private readonly aDire: string[] = [];
 
   /** Applique ce qui est peint : un seul pas d'annulation. */
-  validerPinceau(paye = false): void {
+  validerPinceau(paye = false, reuni = false): void {
     const { pinceau } = this;
     if (pinceau.vide) return this.avis('Peins d’abord une zone sur la carte.');
     const { etat } = this.partie;
     if (!paye && pinceau.travail === 'agrandir' && this.demanderAchat(pinceau.zone(etat), () => this.validerPinceau(true))) return;
+    // Deux champs nommés qui n'en feraient plus qu'un : le plus petit perdrait son nom.
+    if (!reuni && pinceau.travail === 'champ') {
+      const r = creerChamp(etat, pinceau.zone(etat), pinceau.culture);
+      if (r.ok && this.nommer.reunirait(nomsReunis(etat, r.etat), () => this.validerPinceau(paye, true))) return;
+    }
     // Un buisson se coupe à la main : on désigne, le personnage y va.
     const fait = CREUSER.has(pinceau.travail) && pinceau.travail !== 'champ' ? this.recolte.creuser(pinceau.travail, pinceau.zone(etat)) : pinceau.travail === 'champ' ? this.recolte.semer(pinceau.zone(etat), pinceau.culture)
       : pinceau.travail === 'debroussailler' && this.recolte.active ? this.recolte.marquerBuissons(pinceau.zone(etat)) : this.appliquer(pinceau.resultat(etat), false);

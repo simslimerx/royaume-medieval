@@ -309,6 +309,11 @@ export class Traceur {
     const finie = ferme || texte;
     const suivante = finie ? nouvelleChaine(chaine.outil) : apres;
     const pas = s.partie.valider(etat, base);
+    if (!pas && s.nommer.retenu) {
+      const avant = this.chaine;
+      s.nommer.ensuite = () => { this.poses.push({ avant, apres: suivante, pas: true }); this.defaits = []; this.chaine = suivante; this.version++; s.version++; if (finie) this.finTrace(apres); };
+      return;
+    }
     this.poses.push({ avant: this.chaine, apres: suivante, pas });
     this.defaits = [];
     this.chaine = suivante;
@@ -340,6 +345,13 @@ export class Traceur {
     }
     const apres = r.finie ? nouvelleChaine(r.chaine.outil) : r.chaine;
     const pas = r.etat !== avant && s.partie.valider(r.finie && 'maisonId' in r && r.maisonId ? this.avecSol(avant, r.etat, r.maisonId) : r.etat);
+    // Ce trait effacerait un nom : il attend « Oui », et la chaîne ne bouge pas d'ici là.
+    if (!pas && s.nommer.retenu) {
+      const chaine = this.chaine;
+      s.nommer.ensuite = () => { this.poses.push({ avant: chaine, apres, pas: true }); this.defaits = []; this.chaine = apres; this.version++; s.version++; };
+      this.version++;
+      return;
+    }
     this.poses.push({ avant: this.chaine, apres, pas });
     this.defaits = [];
     this.chaine = apres;
