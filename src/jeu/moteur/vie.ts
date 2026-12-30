@@ -51,7 +51,7 @@ export function ouvrageDe(f: { type: string; etat: string; fournee?: { recette?:
   if (!q) return { atelier: 'vide' };
   const contenu = q.sort.ressource;
   const a = Math.max(0, Math.min(1, q.avancement));
-  // Sous une serre, cela pousse à vue d'œil ; chauffée, elle luit la nuit.
+  // Sous une serre : jeunes pousses dès le semis, plantes fournies à la fin ; chauffée, elle luit la nuit. Vide ou pas encore semée, la terre nue.
   if (f.type.endsWith('_serre')) return { atelier: q.etape as 'charger' | 'cuire' | 'prete', avance: q.etape === 'cuire' ? cranDe(a, 4) : q.etape === 'prete' ? 1 - Math.floor(a * 8) / 8 : 1, contenu: q.etape === 'cuire' && q.recette?.endsWith('_feu') ? 'feu' : contenu };
   if (q.etape === 'cuire') return { atelier: a >= COULEE && f.type.includes('four') ? 'coulee' : 'cuire', contenu };
   if (q.etape === 'prete') return { atelier: 'prete', avance: 1 - Math.floor(a * 8) / 8, contenu };
@@ -191,7 +191,7 @@ export class Vie {
     const abords: Placee[] = [];
     const ouvrages = new Map<string, Ouvrage>();
     const travaux = new Map<string, Travaux>();
-    for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans && (f.fournee || !f.type.endsWith('_serre'))) ouvrages.set(f.objetId, ouvrageDe(f));
+    for (const f of lireFours(etat)?.fours ?? []) if (f.bati && !ATELIERS[f.type].dedans) ouvrages.set(f.objetId, ouvrageDe(f));
     // Chez les familles, un atelier où l'on travaille fume ou tourne ; sinon il attend, vide.
     for (const a of ateliersDesFamilles(etat)) if (a.dehors && a.au && a.type in ATELIERS) ouvrages.set(a.id, { atelier: 'cuire', contenu: a.type === 'four_potier' ? 'poterie' : 'pain' });
     const appuis: Figure[] = [];

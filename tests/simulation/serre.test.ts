@@ -6,7 +6,7 @@ import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc
 import { type P, auJour, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { ficheFour } from '../../src/jeu/interface/fours';
-import { ouvrageDe } from '../../src/jeu/moteur/vie';
+import { Vie, ouvrageDe } from '../../src/jeu/moteur/vie';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { essayerRecette } from '../../src/simulation/cuisine';
@@ -86,6 +86,18 @@ describe('sous la serre', () => {
     e = ok(S.lancerFournee(e, { objetId: serre(e).objetId, recette: 'serre_legumes' })).etat;
     for (let i = 0; i < 60 && serre(e).etat !== 'cuire'; i++) e = S.avancer(e, 1);
     expect(serre(e).fournee!.phrase).toBe('Ça pousse : encore 12 jours.');
+  });
+  it('toute serre où rien ne pousse montre sa terre, même posée pour le décor ; pousses après le semis, et terre nue de nouveau après la récolte', () => {
+    let e = lieu('petite_serre', ['jardinier'], { graines_plants: 4 });
+    const id = serre(e).objetId;
+    const dessin = (): string | undefined => { const v = new Vie(); v.suivre(e, 0, 0); return v.ouvrages.get(id)?.atelier; };
+    expect(dessin()).toBe('vide');
+    e = ok(S.lancerFournee(e, { objetId: id, recette: 'serre_legumes' })).etat;
+    expect(dessin()).toBe('charger');
+    const vus = new Set<string | undefined>();
+    for (let i = 0; i < 24 * 18 && serre(e).fournee; i++) { e = S.avancer(e, 1); if (i % 4 === 0) vus.add(dessin()); }
+    expect([...vus].filter((x) => x !== 'vide')).toEqual(['charger', 'cuire', 'prete']);
+    expect([serre(e).etat, dessin()]).toEqual(['vide', 'vide']);
   });
   it('à l’écran : la terre nue, puis cela pousse, et la serre chauffée luit', () => {
     const vue = (etape: string, avancement: number, recette = 'serre_legumes'): unknown => ouvrageDe({ type: 'petite_serre', etat: etape, fournee: { recette, etape, avancement, matieres: [], sort: { ressource: 'legumes_serre' } } });
