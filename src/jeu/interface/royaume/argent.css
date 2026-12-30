@@ -73,7 +73,7 @@
 .preteur-r > .jusqua-r { font-size: 13px; }
 .preteur-r:disabled { opacity: 0.62; }
 .demande-r > .manque-r { font-size: 12.5px; line-height: 1.3; }
-.demande-r .ligne-r + .cases-r { margin-top: 2px; }
+.demande-r .ligne-r + .cases-std { margin-top: 2px; }
 .argent-r .gages-r, .argent-r .deux-std .gages-r { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gage-std b { font-size: 13px; line-height: 1.15; }
 .gage-std[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--carte)); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -84,7 +84,12 @@
 .royaume .contenu:has(.total-r) .argent-r { flex: 1 0 auto; display: flex; flex-direction: column; }
 .total-r { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; display: flex; align-items: center; gap: 7px; margin: auto -12px calc(-20px - env(safe-area-inset-bottom)); padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); border-top: 1px solid var(--trait); background: var(--carte); }
 .argent-r > :has(+ .total-r) { margin-bottom: 9px; }
-.total-r > p { flex: 1; font-size: 14px; line-height: 1.25; }
+/* Le total cache le bas de la page. */
+.argent-r:has(> .total-r) .bloc-r > .question-std { scroll-margin-bottom: 90px; }
+/* La question avant « Oui », sous le total. */
+.total-r { flex-wrap: wrap; }
+.total-r > .question-std { flex: 1 0 100%; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.total-r > p { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.25; }
 .total-r > p > :is(b, span) { display: block; }
 .total-r > p > span { font-size: 12.5px; }
 .total-r > p > .doux { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

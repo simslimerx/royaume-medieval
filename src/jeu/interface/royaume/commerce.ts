@@ -9,7 +9,7 @@ import { insecables } from '../mode';
 import { BETAIL, ELEVAGE, acheterBete, acheterCharrette, acheterVolaille, attelage, lireElevage } from '../lectures';
 import { joursEnMots } from './donnees';
 import { creerAuVillage, onglets } from './au-village';
-import type { Outils, Rubrique } from './outils';
+import type { Commande, Outils, Rubrique } from './outils';
 import { type CaseStandard, type LigneStandard, dire } from './standard';
 
 /** La page « Commerce » : le marchand ambulant (vendre, acheter, ses bêtes), et « Au village » (`au-village.ts`). Le panier se prépare ici ; rien ne change avant « Conclure ». Une bête se paie tout de suite. */
@@ -85,18 +85,19 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   /** Ses cages, ce qu'il mène derrière sa charrette, l'âne, le cheval et la charrette : une ligne chacun. Cela se paie tout de suite, à part du panier. */
   function betes(la: boolean): HTMLElement[] {
     const [elevage, a] = [etat && lireElevage(etat), etat && attelage(etat)];
-    const ligne = (dessin: SVGElement, nom: string, cout: number, dit: string, raison: string | undefined, boutons: readonly HTMLElement[], lot = ''): HTMLElement => {
+    const ligne = (dessin: SVGElement, nom: string, cout: number, dit: string, raison: string | undefined, achats: readonly { bouton: HTMLButtonElement; question: HTMLElement[] }[], lot = ''): HTMLElement => {
       const court = raison ? raisonCourte(raison) : '';
       // Quand il n'est pas là, on ne dit que ce que l'on peut préparer : un enclos, de la place, du foin.
       const pauvre = /^Il te manque/.test(raison ?? '');
       const mal = !!court && !pauvre && (la || !/marchand/.test(raison!));
-      const l: LigneStandard = { dessin, titre: nom, mal, sous: { court: `${nombre(cout)} pièces${mal ? `. ${court}` : la && !raison ? lot : ''}`, entier: `${nombre(cout)} pièces. ${mal ? raison! : dit}` }, boutons: la ? [pauvre ? std.quantite('Tes pièces', { a: Math.floor(vue!.pieces), faut: cout }) : null, ...boutons] : [] };
-      return std.ligne(l);
+      const l: LigneStandard = { dessin, titre: nom, mal, sous: { court: `${nombre(cout)} pièces${mal ? `. ${court}` : la && !raison ? lot : ''}`, entier: `${nombre(cout)} pièces. ${mal ? raison! : dit}` }, boutons: la ? [pauvre ? std.quantite('Tes pièces', { a: Math.floor(vue!.pieces), faut: cout }) : null, ...achats.map((x) => x.bouton)] : [] };
+      return h('div', 'bloc-r', std.ligne(l), ...achats.flatMap((x) => x.question));
     };
-    const acheter = (texte: string, cle: string, dit: string, possible: boolean, faire: () => void): HTMLElement => {
-      const b = std.bouton({ texte, cle, dit, clair: true, inactif: !possible || !o.peutAgir, faire: () => { faire(); o.peindre(); } });
-      b.classList.toggle('court', texte !== 'Acheter');
-      return b;
+    /** `quoi` : « le cheval », « 4 poules ». Dès cent pièces, on demande « Oui » dessous. */
+    const acheter = (texte: string, cle: string, quoi: string, cout: number, possible: boolean, commande: Commande, dit: string): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
+      const q = std.demanderOui({ question: `Acheter ${quoi} ?`, cout, bouton: { texte, cle, dit: `Acheter ${quoi}, ${nombre(cout)} pièces`, clair: true, inactif: !possible || !o.peutAgir, faire: () => { o.agir(commande, dit); o.peindre(); } } });
+      q.bouton.classList.toggle('court', texte !== 'Acheter');
+      return q;
     };
     return [
       ...(elevage?.offres ?? []).map((x) => {
@@ -104,13 +105,13 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
         const [nom, noms] = x.petit ? [f.petit, f.petits] : [f.nom, f.noms];
         const une = f.feminin && !x.petit ? 'Une' : 'Un';
         const lot = x.espece === 'vache' ? 0 : x.espece === 'poule' || x.espece === 'oie' ? 4 : 2;
-        const bouton1 = (n: number, texte: string): HTMLElement => acheter(texte, `volaille/${x.espece}${x.petit ? '-petit' : ''}/${n}`, `Acheter ${n > 1 ? `${n} ${noms}` : `${une.toLowerCase()} ${nom}`}, ${nombre(n * x.prix)} pièces`, !!etat && acheterVolaille(etat, x.espece, n, undefined, x.petit).ok,
-          () => void o.agir((e) => acheterVolaille(e, x.espece, n, undefined, x.petit), n > 1 ? `${n} ${noms} de plus dans ton enclos.` : `${une} ${nom} de plus dans ton enclos.`));
+        const bouton1 = (n: number, texte: string): ReturnType<typeof acheter> => acheter(texte, `volaille/${x.espece}${x.petit ? '-petit' : ''}/${n}`, n > 1 ? `${n} ${noms}` : `${une.toLowerCase()} ${nom}`, n * x.prix, !!etat && acheterVolaille(etat, x.espece, n, undefined, x.petit).ok,
+          (e) => acheterVolaille(e, x.espece, n, undefined, x.petit), n > 1 ? `${n} ${noms} de plus dans ton enclos.` : `${une} ${nom} de plus dans ton enclos.`);
         return ligne(icone(BETAIL.includes(x.espece) ? 'sabot' : 'poule'), majuscule(nom), x.prix, x.dit, x.raison, [...(lot ? [bouton1(lot, `Par ${lot}`)] : []), bouton1(1, 'Acheter')], lot ? `, les ${lot} : ${nombre(lot * x.prix)}` : '');
       }),
       ...(a ? ([['ane', 'Un âne', 'sabot'], ['cheval', 'Un cheval', 'selle'], ['charrette', 'Une charrette', 'charrette']] as const).map(([id, nom, ic]) => {
         const x = a.achats[id];
-        return ligne(icone(ic), majuscule(nom.replace(/^Une? /, '')), x.prix, '', x.raison, [acheter('Acheter', `bete/${id}`, `Acheter ${nom.toLowerCase()}, ${nombre(x.prix)} pièces`, x.possible, () => void o.agir((e) => (id === 'charrette' ? acheterCharrette(e) : acheterBete(e, id)), `${nom} : c’est à toi.`))]);
+        return ligne(icone(ic), majuscule(nom.replace(/^Une? /, '')), x.prix, '', x.raison, [acheter('Acheter', `bete/${id}`, nom.toLowerCase(), x.prix, x.possible, (e) => (id === 'charrette' ? acheterCharrette(e) : acheterBete(e, id)), `${nom} : c’est à toi.`)]);
       }) : []),
     ];
   }
@@ -128,16 +129,16 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const maigre = jours !== undefined && jours < MARCHAND.vivres && Object.keys(panier.vendre).some((r) => RESSOURCES[r as IdRessource].groupe === 'nourriture' || ['legumes', 'fruits', 'ble', 'poisson', 'lait'].includes(r));
     const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${RESSOURCES[r as IdRessource].nom.toLowerCase()}`).join(', ');
     const alerte = refus ?? (maigre ? `Attention : il te resterait ${joursEnMots(jours!)} à manger` : undefined);
-    const conclure = std.bouton({ texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
+    const { bouton: conclure, question } = std.demanderOui({ question: 'Conclure l’échange ?', cout: Math.max(0, -solde), bouton: { texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
       const [vendre, acheter] = [{ ...panier.vendre }, { ...panier.acheter }];
       const r = o.agir((e) => source!.echanger(e, vendre, acheter), solde >= 0 ? `Affaire conclue : tu reçois ${nombre(solde)} pièces.` : `Affaire conclue : tu paies ${nombre(-solde)} pièces.`);
       if (r?.ok) vider();
       o.peindre();
-    } });
+    } } });
     return h('footer', 'total-r', h('p', '', h('b', '', rien ? 'Ton panier est vide' : solde >= 0 ? `Tu reçois ${nombre(solde)} pièces` : `Tu paies ${nombre(-solde)} pièces`),
       h('span', 'doux', ...dire(rien ? { court: 'Touche ce que tu veux échanger', entier: `Touche ce que tu veux échanger. Tu as ${nombre(v.pieces)} pièces, lui ${nombre(v.bourse)}.` } : { court: choses, entier: `${choses}. ${reste >= 0 ? `Il t’en restera ${nombre(reste)}.` : ''}` })),
       court ? std.quantite('Tes pièces', { a: Math.floor(v.pieces), faut: -solde }) : null, alerte ? h('span', 'manque-r', insecables(alerte.replace(/\.$/, ''))) : null),
-    std.bouton({ texte: 'Vider', cle: 'vider', dit: 'Vider le panier', clair: true, inactif: rien, faire: () => { vider(); o.peindre(); } }), conclure);
+    std.bouton({ texte: 'Vider', cle: 'vider', dit: 'Vider le panier', clair: true, inactif: rien, faire: () => { vider(); o.peindre(); } }), conclure, ...question);
   }
 
   function present(v: VueMarchand): (HTMLElement | null)[] {

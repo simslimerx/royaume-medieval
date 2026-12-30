@@ -55,11 +55,12 @@ export function creerAuVillage(o: Outils): { lire(e: EtatJeu): unknown; corps():
     const nom = RESSOURCES[x.ressource].nom;
     const boutique = x.famille === 'boutique';
     const reste = !x.quantite ? 'ils n’en ont plus' : boutique ? `${o.nombre(x.quantite)} à la fois` : `ils en ont ${o.nombre(x.quantite)}`;
+    const payer = std.demanderOui({ question: `Acheter ${o.nombre(n)} : ${nom} ?`, cout: total, bouton: { inactif: total > bourse, texte: `Payer ${o.nombre(total)}`, cle: `village/acheter/${cle}`, dit: `Acheter ${o.nombre(n)} : ${nom}, ${o.nombre(total)} pièce${s(total)}`, faire: () => { if (o.agir((e) => acheterAuVillage(e, x.famille, x.ressource, n))?.ok) voulu.delete(cle); o.peindre(); } } });
     return h('div', 'bloc-r', std.ligne({
       dessin: o.dessinRes('village', x.ressource), titre: `${nom}, chez ${chez(x)}`,
       sous: { court: `${enPieces(x.prix)}, ${reste}`, entier: `${enPieces(x.prix)} par ${un(x.ressource)}, ${x.dit}. ${!x.quantite ? 'Ils n’en ont plus à vendre' : boutique ? `Jusqu’à ${o.nombre(x.quantite)} à la fois` : `Ils en ont ${o.nombre(x.quantite)}${autres ? ` ; ${autres} autre${s(autres)} famille${s(autres)} en vend${autres > 1 ? 'ent' : ''}` : ''}`}.` },
       boutons: [x.quantite ? o.compteur({ cle: `village/${cle}`, nom, valeur: n, min: 0, max: x.quantite, regler: (k) => { voulu.set(cle, k); o.peindre(); } }) : null],
-    }), n && o.peutAgir ? h('div', 'dessous-r', total > bourse ? std.quantite('Tes pièces', { a: bourse, faut: total }) : null, std.bouton({ inactif: total > bourse, texte: `Payer ${o.nombre(total)}`, cle: `village/acheter/${cle}`, dit: `Acheter ${o.nombre(n)} : ${nom}, ${o.nombre(total)} pièce${s(total)}`, faire: () => { if (o.agir((e) => acheterAuVillage(e, x.famille, x.ressource, n))?.ok) voulu.delete(cle); o.peindre(); } })) : null);
+    }), n && o.peutAgir ? h('div', 'dessous-r', total > bourse ? std.quantite('Tes pièces', { a: bourse, faut: total }) : null, payer.bouton) : null, ...(n && o.peutAgir ? payer.question : []));
   })) : o.vide('Personne ici n’a quelque chose à vendre.'));
 
   const vendre = (v: VueVillageMarche): (HTMLElement | null)[] => [v.etal.length ? cadre(v.etal.map((x) => {
@@ -92,10 +93,10 @@ export function creerAuVillage(o: Outils): { lire(e: EtatJeu): unknown; corps():
         ...v.meubles.slice(0, combien).map((x) => {
           // Il ne manque que des pièces : « 9 / 21 », comme partout.
           const court = !!x.raison && /^Il te manque/.test(x.raison) && bourse < x.prix;
-          const b = std.bouton({ texte: '', cle: `commander/${x.type}`, dit: `Commander : ${x.nom}, ${o.nombre(x.prix)} pièces, payées d’avance`, clair: true, inactif: !!x.raison || !o.peutAgir, faire: () => { o.agir((e) => commanderMeuble(e, x.type)); o.peindre(); } });
+          const { bouton: b, question } = std.demanderOui({ question: `Commander : ${x.nom} ?`, sous: 'Payé d’avance', cout: x.prix, bouton: { texte: '', cle: `commander/${x.type}`, dit: `Commander : ${x.nom}, ${o.nombre(x.prix)} pièces, payées d’avance`, clair: true, inactif: !!x.raison || !o.peutAgir, faire: () => { o.agir((e) => commanderMeuble(e, x.type)); o.peindre(); } } });
           b.classList.add('prix-dessous');
           b.replaceChildren(h('span', '', 'Commander'), h('b', '', o.nombre(x.prix)));
-          return std.ligne({ dessin: icone('meubler'), titre: x.nom, mal: !!x.raison && !court, sous: (!court && x.raison ? x.raison : `Par les ${x.famille}, en ${x.jours} jour${s(x.jours)}`).replace(/\.$/, ''), boutons: [court ? std.quantite('Tes pièces', { a: bourse, faut: x.prix }) : null, b] });
+          return h('div', 'bloc-r', std.ligne({ dessin: icone('meubler'), titre: x.nom, mal: !!x.raison && !court, sous: (!court && x.raison ? x.raison : `Par les ${x.famille}, en ${x.jours} jour${s(x.jours)}`).replace(/\.$/, ''), boutons: [court ? std.quantite('Tes pièces', { a: bourse, faut: x.prix }) : null, b] }), ...question);
         }),
       ]),
       v.meubles.length > combien ? large('En voir plus', 'commander/plus', () => { combien += PAGE; o.peindre(); }) : null,

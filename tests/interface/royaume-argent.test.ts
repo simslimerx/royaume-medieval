@@ -71,6 +71,27 @@ describe('la page « Commerce », le marchand', () => {
     expect(pieces(p.etat()) - avant).toBeCloseTo(recu - paye);
     expect(p.texte()).toContain('Ton panier est vide');
   });
+  it('un panier de cent pièces ou plus, un meuble cher : « Oui » d’abord', () => {
+    const p = ouvrir(avecSim(avecMarchand(village), { pieces: 9000 }), 'Commerce');
+    p.toucher('sens/acheter');
+    for (const x of S.lireCommerce(p.etat())!.acheter) p.toucher(`offre/acheter/${x.ressource}`, `acheter/${x.ressource}/dix`);
+    const v = S.lireCommerce(p.etat())!;
+    const { paye } = S.compter({}, Object.fromEntries(v.acheter.map((x) => [x.ressource, Math.min(10, Math.floor(x.quantite))])), v.achetes, v.faveur);
+    expect(paye).toBeGreaterThanOrEqual(100);
+    p.toucher('conclure');
+    expect(pieces(p.etat())).toBe(9000);
+    p.toucher('oui/conclure');
+    expect(9000 - pieces(p.etat())).toBeCloseTo(paye);
+    const riche = avecSim(village, { pieces: 9000 });
+    const cher = S.lireAuVillage(riche)!.meubles.find((x) => !x.raison && x.prix >= 100)!;
+    const q = ouvrir(riche, 'Commerce');
+    q.toucher('commerce/village', 'volet/commander');
+    while (!q.cle(`commander/${cher.type}`)) q.toucher('commander/plus');
+    q.toucher(`commander/${cher.type}`);
+    expect(pieces(q.etat())).toBe(9000);
+    q.toucher(`oui/commander/${cher.type}`);
+    expect(9000 - pieces(q.etat())).toBe(cher.prix);
+  });
   it('sa bourse ne suffit pas, ou la mienne : on le dit, et « Conclure » est gris', () => {
     const e = avecMarchand(village);
     const p = ouvrir(avecSim(e, { pieces: 0 }), 'Commerce');
@@ -97,6 +118,11 @@ describe('la page « Commerce », le marchand', () => {
     expect(p.cle('conclure')).toBeUndefined();
     const avant = pieces(p.etat());
     p.toucher('bete/charrette');
+    // Cent pièces ou plus : une question d'abord, et rien n'est payé.
+    expect([avant - pieces(p.etat()), p.ligne('Acheter une charrette ?')]).toEqual([0, ['Pour 160 pièces', 'Oui']]);
+    p.toucher('bete/charrette');
+    expect(p.cle('oui/bete/charrette')).toBeUndefined();
+    p.toucher('bete/charrette', 'oui/bete/charrette');
     expect(avant - pieces(p.etat())).toBe(160);
     p.toucher('sens/vendre', 'offre/vendre/bois', 'vendre/bois/dix', 'sens/betes');
     expect(p.cle('conclure')).toBeDefined();
@@ -221,6 +247,8 @@ describe('la page « Impôts »', () => {
     const p = ouvrir(paysan(village), 'Impôts');
     const avant = S.lireImpots(p.etat())!.estime;
     p.toucher('impots/grace');
+    expect(S.lireImpots(p.etat())!.grace).toBe(0);
+    p.toucher('oui/impots/grace');
     expect(S.lireImpots(p.etat())!.estime).toBeCloseTo(Math.min(100, avant + 15));
     expect(p.cle('impots/grace')!.textContent).toBe('Grâce : encore 12 jours');
     expect(gris(p, 'impots/grace')).toBe(true);
@@ -318,6 +346,8 @@ describe('la page « Prêts »', () => {
     p.toucher(`rendre/${id}/moins`);
     const avant = pieces(p.etat());
     p.toucher(`rendre/${id}`);
+    expect([avant - pieces(p.etat()), p.ligne('Rendre une partie ?')]).toEqual([0, ['Pour 219 pièces', 'Oui']]);
+    p.toucher(`oui/rendre/${id}`);
     expect([avant - pieces(p.etat()), du()]).toEqual([219, 1]);
     p.toucher(`rendre/${id}`);
     expect(S.lirePrets(p.etat())!.prets).toEqual([]);
@@ -336,7 +366,7 @@ describe('la page « Prêts »', () => {
     expect(etiquettes(q)).toEqual(['Tes pièces : 60 sur 200, il en manque 140', 'Tes pièces : 60 sur 200, il en manque 140']);
     const r = ouvrir(bientot(500, 0), 'Prêts');
     expect(r.texte()).toContain('À rendre aujourd’hui, avant 18 h');
-    r.toucher('rangee/a-faire', `faire/rendre/${id}`);
+    r.toucher('rangee/a-faire', `faire/rendre/${id}`, `oui/faire/rendre/${id}`);
     expect([S.lirePrets(r.etat())!.prets.length, pieces(r.etat())]).toEqual([0, 300]);
   });
   it('les voisins : prêter, refuser, effacer ; celles qui doivent au marchand ne sont pas montrées', () => {
@@ -350,6 +380,8 @@ describe('la page « Prêts »', () => {
     expect(pieces(p.etat())).toBe(260);
     expect(p.ligne(`Les ${f!.nom}`)).toEqual(['Te doivent encore 40 pièces', 'Effacer']);
     p.toucher(`effacer/${f!.id}`);
+    expect(S.lireAuVillage(p.etat())!.dettes.length).toBe(1);
+    p.toucher(`oui/effacer/${f!.id}`);
     expect(S.lireAuVillage(p.etat())!.dettes).toEqual([]);
     const pauvre = ouvrir(avecSim(demande, { pieces: 12 }), 'Prêts');
     pauvre.toucher('rangee/a-faire');

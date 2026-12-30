@@ -1,6 +1,7 @@
 import { MOBILIER } from '../../../donnees/mobilier';
 import { RESERVES_ARTICLE } from '../../../simulation/donnees/ressources';
 import type { Manque } from './donnees';
+import type { EcranRoyaume } from './rubriques';
 import type { Dit } from './standard';
 
 /** Ce que « Aujourd'hui » dit des alertes : une ligne par sorte de problème, un titre court, et le geste qui le règle. Sans élément de page. Une phrase que l'on ne reconnaît pas se montre telle quelle. */
@@ -14,6 +15,8 @@ export interface LigneDuJour {
   sous?: Dit;
   phrase?: Dit;
   geste: Geste;
+  /** Une ligne qui en réunit plusieurs : la page où elles sont toutes. Absente : le bouton montre la première. */
+  vers?: EcranRoyaume;
   /** Le mot du bouton. */
   bouton: string;
 }
@@ -29,6 +32,45 @@ const DORT = /^(.+) dort dehors et travaille mal.* dans (\d+) jours?/;
 const PLACE = /^(Plus de place|Pas de réserve) pour (?:les |la |le |l’)(.+) : pose (?:encore )?(.+)\.$/;
 const HIVER = /^(.+?) : il faut (\d+) jours? de nourriture .*?Tu en as (\d+)(?: et tes champs en donneront (\d+))?\. (.+)\.$/;
 const RESTE = /^(Il (?:reste|n’y a plus).+?) : (.+)\.$/;
+
+/** Plusieurs alertes de la même sorte ne font qu'une ligne : « 14 personnes ont faim ». Seule, chacune garde sa phrase. */
+interface Sorte {
+  /** Reconnue à sa phrase, son premier groupe étant le nom de qui elle parle ; ou au début de son identifiant. */
+  dit: RegExp | string;
+  titre(n: number): string;
+  /** Sous le titre ; à défaut, les noms. `jours` : le délai le plus court de leurs phrases. */
+  sous?: string | ((jours: string) => string);
+  vers?: EcranRoyaume;
+}
+const gens = (dit: RegExp, font: string): Sorte => ({ dit, titre: (n) => `${n} personnes ${font}`, vers: 'Gens' });
+const plainte = (dit: RegExp, font: string): Sorte => ({ dit, titre: (n) => `${n} ouvriers ${font}`, sous: (j) => `Le premier partira dans ${j}`, vers: 'Gens' });
+const betes = (dit: string, titre: (n: number) => string, sous?: string): Sorte => ({ dit, titre, ...(sous && { sous }), vers: 'Bêtes' });
+const SORTES: readonly Sorte[] = [
+  plainte(/^(.+) n’est pas payée? et travaille mal/, 'ne sont pas payés'), plainte(/^(.+) a faim et travaille mal/, 'ont faim'), plainte(/^(.+) a trop froid et travaille mal/, 'ont trop froid'), plainte(/^(.+) est à bout de forces et travaille mal/, 'sont à bout de forces'),
+  gens(/^(.+?) as? faim, trop loin/, 'ont faim, loin de tes vivres'), gens(/^(.+?) as? faim et travailles? moins vite/, 'ont faim'), gens(/^(.+?) as? froid :/, 'ont froid'), gens(/^(.+?) as? soif\b/, 'ont soif'), gens(/^(.+?) manques? de sommeil/, 'manquent de sommeil'),
+  gens(/^(.+?) est? enfermée? :/, 'sont enfermées'), gens(/^(.+?) est? à bout de forces et travailles? très/, 'sont à bout de forces'), gens(/^(.+?) (?:t|s)’affaibli(?:s|t)\b/, 's’affaiblissent'), gens(/^(.+?) est? affaiblie? et/, 'sont affaiblies'),
+  { dit: 'ordre', titre: (n) => `${n} personnes n’ont pas pu obéir`, sous: 'Vois ce qui les arrête', vers: 'Gens' },
+  { dit: /^Moissonne (.+) avant le gel/, titre: (n) => `Moissonne ${n} champs avant le gel`, sous: (j) => `Il arrive dans ${j}` },
+  { dit: 'gel', titre: (n) => `${n} champs ne seront pas mûrs avant le gel` },
+  { dit: 'champ', titre: (n) => `${n} récoltes mûres vont se perdre`, sous: (j) => `La première dans ${j}` },
+  { dit: 'oiseaux', titre: (n) => `Les oiseaux mangent ${n} champs`, sous: 'Pose des épouvantails' },
+  { dit: 'gelee', titre: (n) => `Il va geler : couvre ${n} champs`, sous: 'Avec de la paille, ou ils perdront un peu' },
+  { dit: 'foin_pluie', titre: (n) => `La pluie vient : rentre le foin de ${n} prés`, sous: 'Sinon un tiers sera perdu' },
+  { dit: 'famille_part', titre: (n) => `${n} familles vont partir`, sous: (j) => `La première dans ${j}`, vers: 'Familles' },
+  { dit: 'famille_aide', titre: (n) => `${n} familles n’ont presque plus rien`, sous: 'Il leur manque du pain', vers: 'Familles' },
+  { dit: 'famille_partie', titre: (n) => `${n} familles sont parties`, sous: 'Vois leurs maisons', vers: 'Familles' },
+  { dit: 'outil', titre: (n) => `${n} outils manquent ou vont casser`, sous: 'Taille-les en bois en attendant', vers: 'Outils' },
+  betes('betes_malades', (n) => `Des bêtes malades dans ${n} enclos`), betes('betes_faim', (n) => `Des bêtes ont faim dans ${n} enclos`), betes('betes_faibles', (n) => `Des bêtes affaiblies dans ${n} enclos`),
+  betes('renard', (n) => `Un renard rôde autour de ${n} enclos`, 'Il faut un poulailler, ou un chien'), betes('enclos_ouvert', (n) => `La clôture de ${n} enclos est ouverte`), betes('enclos_sans_portail', (n) => `${n} enclos n’ont plus de portail`),
+];
+const parle = (s: Sorte, m: Manque): boolean => (typeof s.dit === 'string' ? m.id.split(':')[0] === s.dit : s.dit.test(plat(m.phrase)));
+function reunir(s: Sorte, l: readonly Manque[]): LigneDuJour {
+  const delais = l.flatMap((m) => /dans (\d+) jours?/.exec(plat(m.phrase))?.[1] ?? []).map(Number);
+  const noms = typeof s.dit === 'string' ? [] : l.map((m) => (s.dit as RegExp).exec(plat(m.phrase))![1]!).map((x) => (x === 'Tu' ? 'toi' : x));
+  const court = typeof s.sous === 'string' ? s.sous : s.sous ? (delais.length ? s.sous(jours(Math.min(...delais))) : '') : majuscule(enListe(noms.length > 3 ? [...noms.slice(0, 2), `${noms.length - 2} autres`] : noms));
+  const entier = l.map((m) => m.phrase).join(' ');
+  return { alerte: l[0]!, titre: s.titre(l.length), ...(court && { sous: { court, entier } }), geste: 'alerte', ...(s.vers && { vers: s.vers }), bouton: 'Voir' };
+}
 
 /** « À faire » : ce qui presse. */
 export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
@@ -61,6 +103,9 @@ export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
       const poser = uniques(pareils.map((x) => x[3]!));
       return [{ alerte: m, titre: `${sorte} : ${enListe(uniques(pareils.map((x) => x[2]!)))}`, sous: `Pose ${enListe(poser)}`, geste: ou, bouton: 'Poser' }];
     }
+    const sorte = SORTES.find((s) => parle(s, m));
+    const memes = sorte ? manques.filter((x) => SORTES.find((s) => parle(s, x)) === sorte) : [];
+    if (sorte && memes.length > 1) return memes[0] === m ? [reunir(sorte, memes)] : [];
     const baies = /baies/.test(phrase);
     const hiver = m.id === 'provisions' ? HIVER.exec(phrase) : null;
     if (hiver) {
