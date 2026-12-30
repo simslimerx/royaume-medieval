@@ -1,15 +1,27 @@
 {
   "arretees": [
-    {"menu": "Royaume, Aujourd’hui", "lignes": [
-      "Les ouvriers sans lit tiennent en une seule ligne : « 3 ouvriers dorment dehors ». « Voir » ouvre la liste des ouvriers.",
-      "Les sections Réserves, Habitants et Logements ne sont plus sur cette page : elles ont déjà leurs onglets."
-    ]}
+    {
+      "menu": "Royaume, Aujourd’hui",
+      "lignes": [
+        "Les ouvriers sans lit tiennent en une seule ligne : « 3 ouvriers dorment dehors ». « Voir » ouvre la liste des ouvriers.",
+        "Les sections Réserves, Habitants et Logements ne sont plus sur cette page : elles ont déjà leurs onglets.",
+        "Les rangements pleins tiennent en une ligne aussi : « Plus de place pour le bois et la pierre ».",
+        "Les quatre cases du haut ouvrent leur onglet : Ouvriers, Maisons, Réserves, Commerce.",
+        "Sur ordinateur, deux colonnes au lieu de trois."
+      ]
+    }
   ],
-  "aconfirmer": [
-    "Aujourd’hui : « Plus de place pour le bois et la pierre » en une seule ligne aussi.",
-    "Aujourd’hui : les quatre cases du haut ouvrent leur onglet (Ouvriers, Maisons, Réserves, Commerce)."
+  "aconfirmer": [],
+  "deja": [
+    "Sur ordinateur, tout se voit sans bouton « Plus ». Sur téléphone, le bouton « Plus » reste."
   ],
-  "deja": ["Sur ordinateur, tout se voit sans bouton « Plus ». Sur téléphone, le bouton « Plus » reste."],
-  "variantes": {"Royaume · Aujourd’hui": {"A": "avant", "B": "raccourci"}},
-  "defaut": {"Royaume · Aujourd’hui": "B"}
+  "variantes": {
+    "Royaume · Aujourd’hui": {
+      "A": "avant",
+      "B": "raccourci"
+    }
+  },
+  "defaut": {
+    "Royaume · Aujourd’hui": "B"
+  }
 }

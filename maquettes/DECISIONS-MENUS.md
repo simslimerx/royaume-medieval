@@ -14,7 +14,7 @@ Demandé par le créateur : la page était trop longue et se répétait.
 - **Disparaissent de cette page** : les sections « Réserves », « Habitants » et « Logements ». Elles gardent leurs onglets (Biens, Réserves ; Gens, Ouvriers ; Biens, Maisons), sans changement.
 - **Restent, dans cet ordre au téléphone** : les quatre cases du haut, « Toi », « Ce qui manque », « Le temps », « À savoir », « Lettres », « Travaux en cours », « Plus tard ».
 
-Ajouté dans la maquette, **à confirmer par le créateur** (ne pas appliquer avant) :
+Proposé dans la maquette, puis confirmé par le créateur :
 
 - Même regroupement pour les rangements pleins : « Plus de place pour le bois et la pierre », et dessous « Pose encore un bûcher et un tas de pierres. » ; « Voir » ouvre Biens, Réserves.
 - Les quatre cases du haut se touchent, avec un petit « › » : habitants ouvre Gens, Ouvriers ; lits ouvre Biens, Maisons ; à manger ouvre Biens, Réserves ; pièces ouvre Argent, Commerce.
