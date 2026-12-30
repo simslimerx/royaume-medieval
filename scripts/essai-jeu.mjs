@@ -2869,7 +2869,7 @@ async function recolte(vue) {
   await page.locator('.annonces > .bulle.visible').waitFor({ timeout: 4000 });
   await attendre(300);
   const [message, barres, carteFile] = [await page.locator('.annonces > .bulle').boundingBox(), await page.locator('.vie').boundingBox(), await file.boundingBox()];
-  verifier(message.x >= barres.x + barres.width && message.x + message.width <= taille.width && Math.abs(message.y - barres.y) <= 2 && message.y + message.height <= carteFile.y + 1, `le message est à côté des petites barres (${JSON.stringify([message, barres, carteFile])})`);
+  verifier(message.x >= barres.x + barres.width && message.x + message.width <= taille.width && Math.abs(message.y + message.height - barres.y - barres.height) <= 2 && message.y + message.height <= carteFile.y + 1, `le message est à côté des petites barres (${JSON.stringify([message, barres, carteFile])})`);
   await photo('file-message');
   await attendre(400);
   verifier((await rangs())[1] === avantFile[2], `le dernier monte d’un rang (${await rangs()})`);

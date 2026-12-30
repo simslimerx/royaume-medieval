@@ -188,13 +188,16 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
     Object.assign(trace.style, { position: 'fixed', left: `${x ?? a.right - 56}px`, top: `${a.top}px`, visibility: x === undefined ? 'hidden' : 'visible' });
   };
   /** « Ce que je fais » est ouvert : un message court se met à droite des petites barres. */
-  let apresJauges = 0;
+  let placeMessage = '';
   const placerMessage = (): void => {
     if (!messages.classList.contains('file')) return;
-    const x = Math.round(jauges.getBoundingClientRect().right);
-    if (x === apresJauges || !x) return;
-    apresJauges = x;
-    messages.parentElement!.style.setProperty('--apres-jauges', `${x}px`);
+    const { right, bottom } = jauges.getBoundingClientRect();
+    const ici = `${Math.round(right)}/${Math.round(bottom)}`;
+    if (ici === placeMessage || !right) return;
+    placeMessage = ici;
+    const { style } = messages.parentElement!;
+    style.setProperty('--apres-jauges', `${Math.round(right)}px`);
+    style.setProperty('--bas-jauges', `${Math.round(bottom)}px`);
   };
   let lettreLa = false;
   let vu = '';
