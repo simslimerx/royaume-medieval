@@ -335,6 +335,15 @@
     "Le « i » : Famille, Leur bonheur, Leur argent, Leurs goûts, puis Offrir et Renvoyer.",
     "La même carte pour une famille qui veut venir et pour une maison laissée."
    ]
+  },
+  {
+   "menu": "La carte, une rencontre",
+   "lignes": [
+    "Le portrait, le nom, le métier et l’âge.",
+    "La barre, avec deux traits : tu peux demander, puis c’est oui.",
+    "Trois cases : Se promener, Offrir, Demander. Chacune dit ce qu’elle donne, ou combien attendre.",
+    "« Demander » pose la question avant."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -477,7 +486,7 @@
   },
   "Carte d’une rencontre": {
    "A": "Avant",
-   "B": "Ton choix"
+   "B": "Choisi"
   }
  },
  "ouverture": {
@@ -518,17 +527,10 @@
   "Ce que je fais": "D",
   "Un chantier": "B",
   "Le mode Construire": "F",
-  "Carte d’une famille": "B"
+  "Carte d’une famille": "B",
+  "Carte d’une rencontre": "B"
  },
  "prefere": {},
- "attente": [
-  {
-   "menu": "La carte d’une rencontre",
-   "lignes": [
-    "« Trois cases », choisie. La barre avec ses deux traits, puis Se promener, Offrir et Demander.",
-    "Il reste ton accord final."
-   ]
-  }
- ],
+ "attente": [],
  "questions": []
 }

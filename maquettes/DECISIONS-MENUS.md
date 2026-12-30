@@ -487,7 +487,7 @@ Ce qui s'ouvre en Agir quand on tient le doigt sur une chose (`roulette.ts`, `ro
   - Un état a sa jauge dessous : « Le toit » / « Patiné ». Une action impossible : nom et image pâles, la raison en rouge, « Pleine ». Une ligne qui ouvre un autre menu garde son chevron.
 - **Plus de cinq actions** : les quatre plus utiles, puis une rangée repliée **« Le reste »**, avec le nombre. Pour un ouvrier : Un travail, Son eau, Chaque jour, Salaire ; le reste : métier, leçon, trousse, renvoyer. Plus de liste à faire défiler dans la carte, ni de petite barre à droite. En glissant le doigt sans le lever, s'arrêter sur « Le reste » l'ouvre.
 - **En bas**, les gestes simples en petits boutons clairs, image et mot : Dedans, Aller, Modifier, Viens.
-- La carte d'une famille a sa propre section. Celle d'une rencontre n'a pas été montrée au créateur : la laisser.
+- La carte d'une famille a sa propre section. Celle d'une rencontre aussi.
 
 ### La carte, le haut de l'écran (30 décembre)
 
@@ -609,11 +609,24 @@ Approuvée par le créateur (« J'approuve la famille »), version « En cases �
 8. **Une maison laissée** : « Maison des Huet » / « Ils sont partis », sans « i » ; « La racheter ? » / « 140 pièces, encore 6 jours » : Plus tard, Racheter (éteint si l'on n'a pas assez, avec « 90 / 140 » en rouge) ; dessous, son état et sa jauge.
 9. La phrase entière du jeu reste à la voix.
 
+### La carte d'une rencontre (30 décembre)
+
+Approuvée par le créateur (« J'approuve la rencontre »), version « Trois cases ». C'est `carteRencontre.ts`. Rien ne change aux règles. Maquette : « Une rencontre », « Une rencontre : le grand jour », « Une rencontre : il faut attendre » (code : `carteRen`, `CAS_R` dans `maquettes/atelier/variantes.js`). Margot Caron est un exemple inventé.
+
+1. **La carte** : la même forme que celle d'une famille (264 pixels, coins de 14). **En haut** : le portrait, le nom, dessous « Tisserande, 24 ans », et la croix.
+2. **La barre** : l'humeur en gras (« Vous vous entendez bien ») et le nombre à droite (« 48 ») ; dessous la jauge rouge, avec **deux petits traits**, à `COUR.oser` (55, on peut demander) et `COUR.sur` (70, c'est oui).
+3. **Une ligne** : de qui (« Fille des Caron », « Travaille chez toi », « Venue par lettre ») et « Aime les fleurs ».
+4. **Trois cases** (une icône, le geste, un mot court) :
+   - **Se promener** : « +8 ». Impossible : pâle, la raison en rouge et en deux ou trois mots (« Demain », « La nuit », « Trop loin », « Quelqu'un dort », « Occupé »).
+   - **Offrir** : « +12 » si le cadeau est à son goût, « +4 » pour un panier. Impossible : « Dans 2 jours », ou « Rien à offrir ».
+   - **Demander** : pâle avec « Dès 55 » ; entre 55 et 70, rouge avec « Pas certain » ; dès 70, rouge avec « Elle dira oui » (ou « Il dira oui »). Un autre empêchement : « Une maison », « Un lit », « Estime 40 », « Dans 5 jours ».
+   - Les chiffres viennent de `COUR` : ne pas les écrire en dur. La raison entière du jeu reste à la voix, et s'affiche en touchant la case pâle.
+5. **Demander** remplace les trois cases par la question, encadrée en rouge : « Demander Margot en mariage ? » / « Vous vous plaisez beaucoup » (ou « Un non : douze jours d'attente ») : **Pas encore**, **Demander**.
+6. Les deux phrases d'aujourd'hui s'enlèvent.
+
 ## En discussion (ne rien appliquer)
 
-**La carte d'une rencontre** (quelqu'un que l'on pourrait épouser) : version « Trois cases » choisie ; il reste son accord final.
-
-Pas encore montrée au créateur : l'alerte grave.
+Rien pour l'instant. Pas encore montrée au créateur : l'alerte grave.
 
 ## Réponses à la session principale
 
