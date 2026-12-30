@@ -124,6 +124,17 @@ describe('le jeu dit quoi faire, et combien', () => {
     expect(plan(6, 5, 20).phrase).toMatch(/^Trop grande pour être prête avant l’hiver : environ \d+ jours de travail, il en reste 1\d\./);
     expect(plan(10, 8, 1).pret).toBe(false);
   });
+  it('l’avis d’avant l’hiver compte onze bûches par jour, ce qu’on rapporte en abattant', () => {
+    const { e, d } = avec();
+    const trace = ok(tracerPiece(e, { x: d.x + 12, y: d.y + 8 }, { x: d.x + 22, y: d.y + 16 }, { mur: 'bois', toit: 'chaume', sol: 'terre_battue' })).etat.maisons[0]!;
+    const s = e.simulation!;
+    const garni = (bois: number): EtatJeu => ({ ...e, simulation: { ...s, stocks: s.stocks.map((x, i) => (i ? x : { ...x, contenu: { ...x.contenu, bois } })) } });
+    const bois = S.devisTrace(e, trace)!.materiaux.find((x) => x.ressource === 'bois')!.voulu;
+    expect(bois).toBeGreaterThan(60);
+    // Au jour près : le total est arrondi.
+    const ecart = S.avantHiver(garni(0), trace)!.jours - S.avantHiver(garni(bois), trace)!.jours;
+    expect(Math.abs(ecart - bois / 11)).toBeLessThanOrEqual(1);
+  });
   it('un seul compte de bûches, et le bois du feu ne s’y mêle pas', () => {
     const { e: e0, d } = avec();
     let e = ok(tracerPiece(e0, { x: d.x + 20, y: d.y + 14 }, { x: d.x + 24, y: d.y + 18 })).etat;

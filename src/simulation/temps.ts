@@ -24,6 +24,7 @@ import { accorderRoche } from './montagne';
 import { couler } from './terrassement';
 import { passerNature } from './nature';
 import { accorderOutils } from './outils';
+import { arreterLesDisparus } from './entames';
 import { tenirLecons } from './lecons';
 import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
 import { tenirRichesse } from './richesse';
@@ -58,6 +59,7 @@ function avancerHorloge(etat: EtatJeu, heures: number): EtatJeu {
 /** Met la simulation d'accord avec ce que le joueur a posé, déplacé ou enlevé. `demolir` : le temps passe, ce qui est enlevé est perdu. */
 export function accorder(m: Monde, demolir = false): void {
   if (m.sim.seulement === 'deplacements') return degager(m);
+  arreterLesDisparus(m);
   if (!m.sim.seulement) {
     accorderRoche(m);
     accorderOuvrages(m, demolir);

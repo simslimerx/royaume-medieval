@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
+import { oublierLesDisparus } from '../../src/simulation/entames';
 import * as S from '../../src/simulation';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import { geler, tirerCote, tracerPiece } from '../modele/outils';
@@ -95,7 +96,9 @@ describe('au hasard, à graine fixe', () => {
         const lu = M.deserialiser(M.serialiser(e));
         // Le modèle garde l'état des portes d'une maison démolie jusqu'à la relecture : sans effet, on n'en tient pas compte.
         const la = new Set(e.maisons.flatMap((h) => h.ouvertures.map((o) => o.id)));
-        const attendu = e.portes ? { ...e, portes: Object.fromEntries(Object.entries(e.portes).filter(([id]) => la.has(id))) } : e;
+        // Rouvrir oublie les arbres plantés enlevés par le joueur : plus rien ne peut les ramener (`entames.ts`).
+        const sansDisparus = oublierLesDisparus(e);
+        const attendu = sansDisparus.portes ? { ...sansDisparus, portes: Object.fromEntries(Object.entries(sansDisparus.portes).filter(([id]) => la.has(id))) } : sansDisparus;
         expect(lu, contexte).toEqual({ ok: true, etat: attendu, reparations: [] });
         if (lu.ok) expect(S.avancer(lu.etat, 7)).toEqual(S.avancer(attendu, 7));
       }

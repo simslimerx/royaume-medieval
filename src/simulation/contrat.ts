@@ -641,6 +641,18 @@ export interface Tache {
   voyages?: number;
 }
 
+/** Un arbre tombé, que l'on débite ou que l'on a laissé là (`entames.ts`). */
+export interface ArbreEntame {
+  /** L'arbre, sauvage ou planté. */
+  id: string;
+  /** Heures de travail en tout, et déjà faites. */
+  heures: number;
+  fait: number;
+  /** Bûches en tout, et déjà données. */
+  bois: number;
+  donne: number;
+}
+
 /** Le blé et les légumes de toujours ; les autres avec `activerCultures`. Fiches : `donnees/cultures.ts`. */
 export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin';
 export type PhaseParcelle = 'friche' | 'bechee' | 'pousse' | 'mure';
@@ -817,6 +829,8 @@ export interface Simulation {
   avancees?: Readonly<Record<string, { readonly ou: string; readonly pas: number }>>;
   /** Absent : nulle part. */
   ramasses?: readonly EndroitRamasse[];
+  /** Arbres tombés mais pas encore débités : ce qu'ils ont déjà donné. Absent : aucun. */
+  entames?: readonly ArbreEntame[];
   pistes?: readonly PisteGens[];
   trajets?: readonly TrajetFoule[];
   /** Objets d'extérieur (arbres plantés) enlevés par le travail : « annuler » ne les ramène pas. */
