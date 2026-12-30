@@ -255,6 +255,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
         s.ouvrir(null);
         s.prendre({ genre: 'exterieur', type, modele: 0 });
       },
+      versMarchand() {
+        fermerRoyaume();
+        s.changerOutil('agir');
+        s.recolte.allerAuMarchand();
+      },
       famille(id, ou) {
         fermerRoyaume();
         voir(ou);

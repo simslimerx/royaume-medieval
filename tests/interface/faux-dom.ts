@@ -30,6 +30,8 @@ export class FauxElement {
   removeAttribute(n: string): void { this.attributs.delete(n); }
   getAttribute(n: string): string | null { return this.attributs.get(n) ?? null; }
   addEventListener(n: string, f: (e: unknown) => void): void { this.ecoutes.set(n, [...(this.ecoutes.get(n) ?? []), f]); }
+  /** Un évènement qui n'est pas un toucher : un curseur que l'on glisse (« input »). */
+  lancer(n: string): void { for (const f of this.ecoutes.get(n) ?? []) f({ target: this }); }
   /** Comme un doigt : un bouton inactif ne répond pas. */
   click(): void { if (!this.disabled) for (const f of this.ecoutes.get('click') ?? []) f({ target: this }); }
   focus(): void {}

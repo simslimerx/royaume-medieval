@@ -4035,8 +4035,11 @@ async function terre(vue) {
   }
   await lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
   await o.attendre(700);
-  verifier(/Bêtes et charrette[\s\S]*Un cheval/.test(await page.locator('.royaume').innerText()), 'les bêtes à l’étal');
-  await page.locator('.royaume').getByText('Un cheval').scrollIntoViewIfNeeded();
+  // À son étal, un onglet ; sinon, une rangée à déplier.
+  await page.locator('.royaume :is([data-cle="sens/betes"], [data-cle="rangee/il-vendra"])').click();
+  await o.attendre(300);
+  verifier(/Âne[\s\S]*Cheval[\s\S]*Charrette/.test(await page.locator('.royaume').innerText()), 'les bêtes à l’étal');
+  await page.locator('.royaume').getByText('Cheval').scrollIntoViewIfNeeded();
   await photo('etal');
   await lire(() => document.querySelector('.royaume .retour').click());
 
@@ -4433,26 +4436,40 @@ async function commerce(vue) {
   await photo('marchand');
   await t.cran('Aller le voir');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
-  verifier(/Il est là jusqu/.test(await page.locator('.royaume').innerText()), 'Commerce s’ouvre à l’arrivée');
+  verifier(/Il reste jusqu/.test(await page.locator('.royaume').innerText()), 'Commerce s’ouvre à l’arrivée');
   await o.attendre(700);
+  await page.locator('[data-cle="offre/vendre/bois"]').click();
   await page.locator('[data-cle="vendre/bois/champ"]').fill('30');
   await page.locator('[data-cle="vendre/bois/champ"]').press('Enter');
   await o.attendre(300);
   await photo('vendre');
   const pieces = () => lire(() => window.jeu.session.partie.etat.simulation.pieces);
-  await page.waitForFunction(() => /Tu reçois \d+/.test(document.querySelector('.compte-r')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
-  const compte = (await page.locator('.compte-r').innerText()).replace(/\s+/g, ' ');
+  await page.waitForFunction(() => /Tu reçois \d+/.test(document.querySelector('.total-r')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  const compte = (await page.locator('.total-r').innerText()).replace(/\s+/g, ' ');
   const dit = Number(/Tu reçois (\d+)/.exec(compte)?.[1]);
   const avant = await pieces();
+  verifier((await page.locator('.pastille-r').innerText()) === '30', 'la case dit combien on en a pris');
   await page.locator('[data-cle="conclure"]').click();
   await o.attendre(400);
   verifier(dit > 0 && Math.abs((await pieces()) - avant - dit) < 0.01, `le compte est exact (« ${compte} », ${(await pieces()) - avant})`);
   await page.locator('[data-cle="sens/acheter"]').click();
-  await page.locator('.offre-r button[aria-label$="plus"]').first().click();
+  await page.locator('[data-cle^="offre/acheter/"]').first().click();
+  await page.locator('[data-cle^="acheter/"][data-cle$="/plus"]').click();
   await o.attendre(300);
   await photo('acheter');
   await page.locator('[data-cle="conclure"]').click();
   await o.attendre(400);
+  await page.locator('.royaume .retour').click();
+  // De loin, la page le dit une fois et y mène : elle se rouvre quand il arrive.
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x - 22, y: q.y, chemin: [], ordres: [], activite: { genre: 'oisif', etape: 'faire' } } : p)) } }); });
+  await lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
+  await page.waitForSelector('[data-cle="marchand/aller"]', { timeout: 8000 });
+  verifier((await page.locator('.royaume').innerText()).split('Approche-toi').length === 2, 'trop loin, dit une seule fois');
+  await photo('trop-loin');
+  await taper(o, '[data-cle="marchand/aller"]');
+  await page.waitForSelector('.royaume', { state: 'hidden', timeout: 5000 });
+  await page.waitForSelector('.royaume:visible', { timeout: 60000 });
+  verifier(!/Approche-toi/.test(await page.locator('.royaume').innerText()), 'il y va, et la page se rouvre');
   await page.locator('.royaume .retour').click();
   await photo('apres');
   verifier(await o.passer(24, () => !window.jeu.session.partie.etat.simulation.personnes.some((p) => p.etal)), 'il repart le soir');
@@ -4514,9 +4531,10 @@ async function elevage(vue) {
   await page.waitForSelector('.roulette:visible', { timeout: 8000 });
   await t.cran(/Aller le voir/.test(await t.crans()) ? 'Aller le voir' : 'Vendre et acheter');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
+  await page.locator('[data-cle="sens/betes"]').click();
   await page.locator('[data-cle="volaille/poule/4"]').evaluate((x) => x.scrollIntoView({ block: 'center' })); // La page se redessine chaque seconde : d'un seul coup, sans attendre.
   await o.attendre(500);
-  verifier(/Dans ses cages/.test(await page.locator('.royaume').innerText()), 'il a des cages');
+  verifier(/Poule[\s\S]*les\s4\s:\s48[\s\S]*Par 4/.test(await page.locator('.royaume').innerText()), 'il a des cages, et le prix du lot se lit');
   await photo('cages');
   const bourse = await lire(() => window.jeu.session.partie.etat.simulation.pieces);
   await page.locator('[data-cle="volaille/poule/4"]').click();
@@ -4796,12 +4814,13 @@ async function troupeaux(vue) {
   let { page, t, lire, photo } = o;
   await lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
+  await page.locator('[data-cle="sens/betes"]').click();
   await page.locator('[data-cle="volaille/vache/1"]').evaluate((x) => x.scrollIntoView({ block: 'center' })); // La page se redessine chaque seconde : d'un seul coup, sans attendre.
   await o.attendre(500);
-  verifier(/Derrière sa charrette/.test(await page.locator('.royaume').innerText()), 'il mène du bétail');
+  verifier(/Vache/.test(await page.locator('.royaume').innerText()), 'il mène du bétail');
   await photo('betail-du-marchand');
   const bourse = await lire(() => window.jeu.session.partie.etat.simulation.pieces);
-  for (const cle of ['volaille/vache/1', 'volaille/mouton/2', 'volaille/mouton/2', 'volaille/chevre/1', 'volaille/cochon-petit/2']) { await page.locator(`[data-cle="${cle}"]`).click(); await o.attendre(350); }
+  for (const cle of ['volaille/vache/1', 'volaille/mouton/2', 'volaille/mouton/2', 'volaille/chevre/1', 'volaille/cochon-petit/2']) { await page.locator(`[data-cle="${cle}"]`).click(); await o.attendre(350); if (cle === 'volaille/vache/1') { verifier((await lire(() => window.jeu.session.partie.etat.simulation.pieces)) === bourse && /Acheter une vache \?\s*Pour 240 pièces/.test(await page.locator('.royaume').innerText()), 'cent pièces ou plus : on demande d’abord'); await page.locator(`[data-cle="oui/${cle}"]`).click(); await o.attendre(350); } }
   const la = (await clos(lire)).troupes.map((x) => `${x.adultes + (x.petits ?? []).reduce((n, p) => n + p.nombre, 0)} ${x.espece}`).join(', ');
   verifier(la === '1 vache, 4 mouton, 1 chevre, 2 cochon', `une vache, quatre moutons, une chèvre et deux porcelets (${la})`);
   const paye = bourse - (await lire(() => window.jeu.session.partie.etat.simulation.pieces));
@@ -5824,7 +5843,7 @@ async function rangs(vue) {
   verifier(/^Niveaux/.test((await royaume.locator('.nom-page-r').innerText()).trim()), 'l’escalier ouvre Niveaux');
   verifier(/Journalier[\s\S]*Quêteux/.test(await texte()) && !/Manouvrier/.test(await texte()), 'trois niveaux au-dessus, pas plus');
   await photo('echelle');
-  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Tous en bon état[\s\S]*Pêche/], ['Bêtes', /Bêtes[\s\S]*Au piquet/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Marché/]]) {
+  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Tous en bon état[\s\S]*Pêche/], ['Bêtes', /Bêtes[\s\S]*Au piquet/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Le marchand est (là|en route)/]]) {
     await aller(ecran);
     // Les métiers à venir sont dans une rangée repliée.
     if (ecran === 'Métiers') await cle('rangee/besoin/Plus tard');
@@ -6992,7 +7011,7 @@ async function marche(vue) {
   await o.attendre(400);
   await cle('commerce/village');
   verifier(/Pain, chez les/.test(await royaume()) && /(bon marché|prix ordinaire|un peu cher|cher)/.test(await royaume()), `qui vend quoi, à quel prix (${(await royaume()).slice(0, 300)})`);
-  verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.royaume .village-r')].every((x) => x.scrollWidth <= x.clientWidth + 1)), 'rien ne dépasse de l’écran');
+  verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelectorAll('.royaume .argent-r .ligne-r').length > 0 && [...document.querySelectorAll('.royaume .argent-r .ligne-r')].every((x) => x.scrollWidth <= x.clientWidth + 1)), 'rien ne dépasse de l’écran');
   await photo('au-village');
   const pain = await lire(() => { const { familles } = window.jeu.session.partie.etat.simulation.familles; return familles.find((f) => f.metier === 'boulanger').id; });
   const boutons = await lire((x) => [...document.querySelectorAll('.royaume [data-cle]')].map((q) => q.dataset.cle).filter((q) => q.startsWith(`village/${x}/pain`)), pain);
@@ -7144,12 +7163,12 @@ async function prets(vue) {
   await photo('ils-te-doivent');
   await taper(o, '.carte-famille .fermer');
   await lesPrets();
-  verifier(/Nouveau prêt/.test(await royaume()) && /Te doivent encore/.test(await royaume()), `la page Prêts (${(await royaume()).slice(0, 500)})`);
+  verifier(/Emprunter/.test(await royaume()) && /Te doivent encore/.test(await royaume()), `la page Prêts (${(await royaume()).slice(0, 500)})`);
   await droit('la page Prêts');
   await photo('la-page');
   await cle('preteur/banquier');
   await cle(`gage/${d.gage}`);
-  verifier(/Tu rendras dans un an 110 pièces/.test(await royaume()) && /prendra ta garantie : [^.]+\. Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre\./.test(await royaume()), `la somme, l’intérêt, la garantie, et ce qu’il prendrait de plus, dits avant d’emprunter (${(await royaume()).slice(0, 900)})`);
+  verifier(/Tu rendras 110 pièces Dans un an/.test(await royaume()) && /d’abord les pièces de ta bourse \(pas le coffre\), puis ta garantie : [^.]+\. Il peut aussi prendre des marchandises\./.test(await royaume()), `la somme, l’intérêt, la garantie, et ce qu’il prendrait de plus, dits avant d’emprunter (${(await royaume()).slice(0, 900)})`);
   await droit('un nouveau prêt');
   await photo('nouveau-pret');
   const p0 = (await sim()).pieces;
@@ -7165,7 +7184,7 @@ async function prets(vue) {
   ({ page, t, lire, photo } = o);
   await pause();
   await lesPrets();
-  verifier(/Il te manque/.test(await royaume()) && /12 jours de plus/.test(await royaume()), `il manque des pièces (${(await royaume()).slice(0, 500)})`);
+  verifier(/60 \/ 1\d\d/.test(await royaume()) && /12 jours de plus/.test(await royaume()), `il manque des pièces (${(await royaume()).slice(0, 500)})`);
   await droit('la dette');
   await photo('il-te-manque');
   const id = (await sim()).prets.liste[0].id;
@@ -7280,6 +7299,10 @@ async function impots(vue) {
   verifier(taux.loyer > 12 && taux.loyer < 28, `c’est appliqué (${JSON.stringify(taux)})`);
   await photo('impots-appliques');
   await taper(o, '.royaume .actions-r .plat-r');
+  await o.attendre(400);
+  verifier(!(await village()).grace && /Faire grâce \?/.test(await royaume()), 'faire grâce est sans retour : on demande d’abord');
+  await photo('grace-question');
+  await taper(o, '[data-cle="oui/impots/grace"]');
   await o.attendre(600);
   verifier((await village()).grace > 0 && /encore 12 jours/.test(await royaume()), 'la grâce est faite');
   await photo('grace');

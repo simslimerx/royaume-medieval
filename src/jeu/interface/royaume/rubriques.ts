@@ -37,7 +37,7 @@ export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = 
   { nom: 'Mon rang', icone: 'royaume', ecrans: [fiche(true, 'Mon rang', 'royaume'), fiche(true, 'Échelle', 'monter'), fiche(familles, 'Estime et réputation', 'estime'), fiche(mienne, 'Chronique', 'plume'), { nom: 'Vassaux', icone: 'ecu' }] },
   { nom: 'Gens', icone: 'gens', ecrans: [fiche(true, 'Gens', 'moi'), ...(metiers ? [fiche(true, 'Métiers', 'marteau')] : []), fiche(familles, 'Familles', 'gens'), fiche(mienne, 'Ma famille', 'sante')] },
   { nom: 'Domaine', icone: 'coffre', ecrans: [fiche(true, 'Réserves', 'reserve'), fiche(true, 'Outils', 'marteau'), fiche(true, 'Bêtes', 'poule'), ...(chasse ? [fiche(true, 'Chasse', 'arc')] : []), fiche(true, 'Logements', 'maison', !familles ? { bientot: ['Lieux communs'] } : {})] },
-  { nom: 'Argent', icone: 'commerce', ecrans: [fiche(true, 'Commerce', 'commerce', { bientot: ['Marché'] }), fiche(familles, 'Impôts', 'coffre'), fiche(familles, 'Prêts', 'bourse')] },
+  { nom: 'Argent', icone: 'commerce', ecrans: [fiche(true, 'Commerce', 'commerce'), fiche(familles, 'Impôts', 'coffre'), fiche(familles, 'Prêts', 'bourse'), { nom: 'Marché', icone: 'reserve' }] },
 ]);
 /** « Royaume, Domaine, Chasse » : le chemin d'une page, pour les phrases qui y renvoient. */
 export function cheminDe(ecran: EcranRoyaume): string {

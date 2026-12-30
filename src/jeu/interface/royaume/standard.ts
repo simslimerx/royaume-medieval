@@ -75,12 +75,16 @@ export interface CaseStandard {
   /** Une quantité, à la place de `gros` : « 9 », ou « 9 / 21 » et sa barre rouge quand il en manque (`Quantite`). */
   quantite?: Quantite;
   petit?: string;
+  /** Un petit nombre sur le coin, en rouge : combien on en a pris. */
+  pastille?: string;
   jauge?: readonly [part: number, ton?: TonJauge];
   /** Bord rouge, texte rouge. */
   mal?: boolean;
   /** On ne l'a pas, ou il manque quelque chose. */
   pale?: boolean;
   classe?: string;
+  /** Une case que l'on coche : prise, ou non. Avec `faire`. */
+  prise?: boolean;
   /** Ce que fait le toucher. Ni `faire` ni `detail` : la case ne se touche pas. */
   faire?(): void;
   /** Le toucher ouvre ceci dessous, une seule case à la fois. */
@@ -229,7 +233,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
       const q = c.quantite;
       const manque = !!q && manqueDe(q) > 0;
-      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null)];
+      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null), c.pastille ? h('i', 'pastille-r', c.pastille) : null];
       // « 200 / 540 » tient dans une case ; à quatre chiffres, elle garde sa taille et le texte rapetisse.
       const etats = `case-std${manque ? ` manque-std${Math.max(q.a, q.faut!) > 999 ? ' serre-std' : ''}` : ''}${c.mal ? ' mal-r' : ''}${c.pale ? ' pale-r' : ''}${c.classe ? ` ${c.classe}` : ''}`;
       if (!c.faire && !c.detail) {
@@ -242,6 +246,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
       if (c.detail || c.dessous) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length));
+      if (c.prise !== undefined) b.setAttribute('aria-pressed', String(c.prise));
       const dessous = la ? c.detail!() : (c.dessous ?? []);
       return [b, ...(dessous.length ? [h('div', 'cadre-r detail-std', ...dessous)] : [])];
     })),

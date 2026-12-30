@@ -29,6 +29,8 @@ export interface Outils {
   mener?(ou: Destination, dit?: string): void;
   /** Passe à une autre page de Royaume. */
   aller(vers: EcranRoyaume, sujet?: SujetGens): void;
+  /** Ferme la page : ton personnage va voir le marchand, et Commerce se rouvre quand il arrive. Absent : on n'y va pas d'ici. */
+  versMarchand?(): void;
   /** Ferme la page, va chez cette famille et ouvre sa petite carte. Absent : « Voir » ne fait que montrer l'endroit. */
   famille?(id: string, ou: Vec): void;
   /** Une phrase en haut de la page, comme la réponse à une commande. */

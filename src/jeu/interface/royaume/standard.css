@@ -18,6 +18,7 @@
 .std-r .ligne-r > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
 .std-r .ligne-r > .portrait { border-radius: 7px; }
 .std-r .ligne-r .jauge-r { margin: 3px 0 2px; }
+.question-std { scroll-margin-block: 12px; }
 .std-r .mal-r > .icone, .std-r .mal-r .doux { color: var(--accent); }
 .std-r .jauge-r.fait i { background: var(--encre-douce); }
 

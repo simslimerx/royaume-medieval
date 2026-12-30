@@ -1,0 +1,103 @@
+/* Les trois pages d'Argent : Commerce, Impôts, Prêts (`commerce.ts`, `au-village.ts`, `impots.ts`, `prets.ts`). Tout est sous `.argent-r`, par-dessus `standard.css`. */
+
+/* ── Deux boutons ou plus côte à côte ──────────────────── */
+.argent-r > .segments { margin: 0 0 7px; }
+.argent-r > * + .segments { margin-top: 7px; }
+.argent-r .choix-r { max-width: 760px; }
+.argent-r .choix-r button { position: relative; font-size: 13.5px; }
+/* La chose « À faire » est de ce côté-là. */
+.point-ici { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.argent-r > .a-faire-r + .cadre-r { margin-top: 7px; }
+.argent-r .note-r { margin: 6px 0 9px; font-size: 13px; line-height: 1.3; }
+
+/* ── Le compteur : 32 à l'œil, 44 pour le doigt ────────── */
+.argent-r .compteur-r { position: relative; z-index: 0; margin-block: -6px; border: 0; border-radius: 0; background: none; overflow: visible; }
+.argent-r .compteur-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
+.argent-r .compteur-r button { width: 44px; font-size: 18px; }
+.argent-r .compteur-r button:disabled { opacity: 0.45; }
+/* Le nombre se touche aussi sur 44 de haut : seul son fond fait 30. */
+.argent-r .compteur-r input { width: 42px; height: 44px; border: 0; font-size: 14px; background: linear-gradient(var(--trait), var(--trait)) left / 1px 30px no-repeat, linear-gradient(var(--trait), var(--trait)) right / 1px 30px no-repeat, linear-gradient(var(--carte), var(--carte)) center / 100% 30px no-repeat; }
+
+.argent-r .compteur-r.long-r input { width: 60px; }
+
+/* ── Commerce : une chose, son prix, combien on en prend ─ */
+.vente-std { position: relative; }
+.vente-std b { font-size: 13px; line-height: 1.15; overflow-wrap: break-word; }
+.pastille-r { position: absolute; top: -6px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--accent); color: #fff6e0; font-style: normal; font-size: 12.5px; font-weight: 700; line-height: 22px; text-align: center; }
+:root[data-moment='nuit'] .pastille-r { color: #1c1410; }
+.argent-r .detail-std .geste-r { width: 58px; }
+/* Une bête : « Par 4 » et « Acheter ». Une réponse : « Non » et « Oui ». */
+.royaume .argent-r .geste-r.court { width: 52px; }
+.royaume .geste-r.prix-dessous { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; line-height: 1.1; }
+.royaume .geste-r.prix-dessous > b { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* Une offre du village : sa ligne, puis ce qui vient dessous. */
+.argent-r .bloc-r + .bloc-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.argent-r .dessous-r { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 3px 0 8px; }
+.argent-r .dessous-r > .doux { font-size: 12.5px; }
+.argent-r .dessous-r .geste-r { width: auto; min-width: 76px; padding: 0 12px; }
+.argent-r .prix-r { margin: 0 0 8px; }
+.argent-r .prix-r button { font-size: 13px; }
+
+/* ── Impôts : un cadre par impôt, son curseur aux trois couleurs, et ce que cela fait ── */
+.argent-r .impot-r { padding: 7px 10px 8px; }
+.argent-r .impot-r + .impot-r { margin-top: 7px; }
+.impot-r > p:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.impot-r > p.doux { font-size: 12.5px; }
+.mot-r.gene, .effet-r.gene b { color: #8a5a10; }
+.mot-r.bien, .effet-r.bien b { color: #3f6d2c; }
+.mot-r.mal, .effet-r.mal b { color: var(--accent); }
+:root[data-moment='nuit'] :is(.mot-r.bien, .effet-r.bien b) { color: #a9c97e; }
+:root[data-moment='nuit'] :is(.mot-r.gene, .effet-r.gene b) { color: #e0b25c; }
+.effet-r b { font-size: 13px; letter-spacing: -0.02em; }
+.argent-r .alerte-r { margin-bottom: 6px; border-color: var(--accent); }
+.alerte-r .ligne-r b { font-size: 13.5px; font-weight: 600; }
+.argent-r .actions-r > button { flex: 1 1 0; }
+.glisse-r { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.glisse-r .curseur-r { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; -webkit-appearance: none; touch-action: pan-y; --teinte: #5f8a35; }
+.glisse-r .curseur-r.gene { --teinte: #c07f22; }
+.glisse-r .curseur-r.mal { --teinte: #a8322a; }
+.glisse-r .curseur-r::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5f8a35 25%, #c07f22 25% 40%, #a8322a 40%); }
+.glisse-r .curseur-r::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5f8a35 25%, #c07f22 25% 40%, #a8322a 40%); }
+.glisse-r .curseur-r::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border: 6px solid var(--teinte); border-radius: 50%; background: var(--carte); box-shadow: 0 1px 4px rgb(20 10 8 / 0.4); }
+.glisse-r .curseur-r::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 6px solid var(--teinte); border-radius: 50%; background: var(--carte); }
+
+/* ── Prêts ─────────────────────────────────────────────── */
+.dettes-r > .cadre-r + .cadre-r { margin-top: 7px; }
+/* Un prêteur : comme une rangée à déplier, avec ce qu'il en dit dessous. */
+.argent-r .preteur-r > .icone { flex: none; width: 28px; height: 28px; }
+.argent-r .preteur-r { padding-block: 5px; }
+.preteur-r > .qui-r { flex: 1; min-width: 0; color: inherit; text-align: left; white-space: normal; line-height: 1.25; }
+.qui-r > :is(b, em) { display: block; font-size: 14px; }
+.qui-r > em { color: var(--encre-douce); font-style: normal; font-size: 12.5px; }
+.preteur-r > .jusqua-r { font-size: 13px; }
+.preteur-r:disabled { opacity: 0.62; }
+.demande-r > .manque-r { font-size: 12.5px; line-height: 1.3; }
+.demande-r .ligne-r + .cases-std { margin-top: 2px; }
+.argent-r .gages-r, .argent-r .deux-std .gages-r { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gage-std b { font-size: 13px; line-height: 1.15; }
+.gage-std[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--carte)); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Le total, toujours collé en bas de l'écran. */
+.royaume .contenu:has(.total-r) { display: flex; flex-direction: column; }
+.royaume .contenu:has(.total-r) > :not([inert]) { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; }
+.royaume .contenu:has(.total-r) .argent-r { flex: 1 0 auto; display: flex; flex-direction: column; }
+.total-r { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; display: flex; align-items: center; gap: 7px; margin: auto -12px calc(-20px - env(safe-area-inset-bottom)); padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); border-top: 1px solid var(--trait); background: var(--carte); }
+.argent-r > :has(+ .total-r) { margin-bottom: 9px; }
+/* Le total cache le bas de la page. */
+.argent-r:has(> .total-r) .bloc-r > .question-std { scroll-margin-bottom: 90px; }
+/* La question avant « Oui », sous le total. */
+.total-r { flex-wrap: wrap; }
+.total-r > .question-std { flex: 1 0 100%; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.total-r > p { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.25; }
+.total-r > p > :is(b, span) { display: block; }
+.total-r > p > span { font-size: 12.5px; }
+.total-r > p > .doux { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+.total-r .quantite-std { max-width: 90px; margin-top: 2px; text-align: left; }
+
+@media (orientation: landscape) and (min-width: 640px) {
+  .argent-r .deux-lignes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
+  .argent-r .deux-lignes > .ligne-r + .ligne-r, .argent-r .deux-lignes > .bloc-r + .bloc-r { border-top: 0; }
+  .argent-r .deux-lignes > :is(.ligne-r, .bloc-r):nth-child(n + 3) { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+}
