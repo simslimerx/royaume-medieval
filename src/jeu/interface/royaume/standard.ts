@@ -31,7 +31,9 @@ export interface BoutonStandard {
 export interface LigneStandard {
   /** 28 pixels : une icône, une image ou un portrait. */
   dessin?: Element | null;
-  titre: string;
+  titre?: string;
+  /** À la place du titre : une phrase entière, sans gras. */
+  phrase?: Dit;
   sous?: Dit;
   /** Quelque chose ne va pas : dessin et explication en rouge. */
   mal?: boolean;
@@ -43,6 +45,8 @@ export interface LigneStandard {
 export interface RangeeStandard {
   /** Le nom de ce pli (`Plis`). */
   cle: string;
+  /** 28 pixels, avant le titre. */
+  dessin?: Element;
   titre: string;
   /** À droite : « 3 », « Rien de réglé ». */
   droite?: string;
@@ -114,8 +118,8 @@ export interface Standard {
   quantite(nom: string, q: Quantite): HTMLElement;
   /** Ce qu'ouvre d'abord une case où il en manque : « Il en manque 12 » / « Pour tes chantiers, il en faut 21 ». Null : il n'en manque pas. */
   manque(q: Quantite, pour: string, boutons?: readonly (HTMLElement | null)[]): HTMLElement | null;
-  /** Une ou plusieurs rangées qui se replient, dans un même cadre. */
-  rangees(l: readonly RangeeStandard[], classe?: string): HTMLElement;
+  /** Une ou plusieurs rangées qui se replient, dans un même cadre. `avant` : des lignes toujours visibles, au-dessus. */
+  rangees(l: readonly RangeeStandard[], classe?: string, avant?: readonly HTMLElement[]): HTMLElement;
   /** « À faire », dans son cadre rouge ; null s'il n'y a rien. */
   aFaire(lignes: readonly HTMLElement[], dAvance?: boolean): HTMLElement | null;
   /** De petites cases, trois par rangée au téléphone, six sur grand écran. `groupe` : le nom de cette grille, unique sur la page. */
@@ -160,9 +164,9 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     return e;
   };
   const page: Standard['page'] = (classe, ...corps) => h('div', `std-r ${classe}`.trim(), ...corps);
-  const rangees: Standard['rangees'] = (l, classe = '') => h('div', `cadre-r rangees-r ${classe}`.trim(), ...l.flatMap((r) => {
+  const rangees: Standard['rangees'] = (l, classe = '', avant = []) => h('div', `cadre-r rangees-r ${classe}`.trim(), ...avant, ...l.flatMap((r) => {
     const la = plis.ouvert(r.cle, r.dAvance);
-    const b = bouton('rangee-r', () => { plis.basculer(r.cle, r.dAvance); o.peindre(); }, h('b', '', r.titre), h('span', '', r.droite ?? ''));
+    const b = bouton('rangee-r', () => { plis.basculer(r.cle, r.dAvance); o.peindre(); }, r.dessin ?? null, h('b', '', r.titre), h('span', '', r.droite ?? ''));
     b.dataset.cle = `rangee/${r.cle}`;
     b.setAttribute('aria-expanded', String(la));
     return [b, ...(la ? [h('div', 'dedans-std', ...r.dedans())] : [])];
@@ -170,7 +174,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
   /** La part que l'on a : on la voit toujours un peu. */
   const barreRouge = (q: Quantite): HTMLElement => jauge(Math.max(0.04, q.a / q.faut!), 'mal');
   const ligne: Standard['ligne'] = (l) => h('div', `ligne-r${l.mal ? ' mal-r' : ''}`, l.dessin ?? null,
-    h('div', 'texte-r', h('p', '', h('b', '', l.titre), l.sous === undefined ? null : h('span', 'doux', ...dire(l.sous)), l.note ? h('span', 'manque-r', insecables(l.note)) : null), l.jauge ? jauge(...l.jauge) : null), ...(l.boutons ?? []));
+    h('div', 'texte-r', h('p', '', l.titre === undefined ? null : h('b', '', l.titre), ...(l.phrase === undefined ? [] : dire(l.phrase)), l.sous === undefined ? null : h('span', 'doux', ...dire(l.sous)), l.note ? h('span', 'manque-r', insecables(l.note)) : null), l.jauge ? jauge(...l.jauge) : null), ...(l.boutons ?? []));
   return {
     quantite(nom, q) {
       const e = h('span', 'quantite-std', compte(q), manqueDe(q) ? barreRouge(q) : null);
@@ -184,7 +188,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
     section: (titre, lignes) => (lignes.length ? h('section', '', h('h2', '', titre), h('div', 'cadre-r', ...lignes)) : null),
     voir: (cle, quoi, ou) => petit({ texte: 'Voir', cle, dit: `Voir sur la carte : ${quoi}`, clair: true, faire: o.voir(cle, ou) }),
     aFaire: (lignes, dAvance = false) => (lignes.length ? rangees([{ cle: 'a-faire', titre: 'À faire', droite: String(lignes.length), dAvance, dedans: () => lignes }], 'a-faire-r') : null),
-    cases: (groupe, l, classe = '') => h('div', `cases-r ${classe}`.trim(), ...l.flatMap((c) => {
+    cases: (groupe, l, classe = '') => h('div', `cases-std ${classe}`.trim(), ...l.flatMap((c) => {
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
       const q = c.quantite;
       const manque = !!q && manqueDe(q) > 0;
