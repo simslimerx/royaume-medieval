@@ -13,7 +13,7 @@ import { marquerPas, tracerSillage } from './pistes';
 import { grainesVoulues } from './champs';
 import type { Activite, Besoin, Contenu, Personne, Stock } from './contrat';
 import {
-  ALLURE, APPRENTISSAGE, CAPACITE_PORTAGE, CUISINE, DISTANCE_REPAS, DUREE_REPAS, FAIM_PAR_RATION, FEU, FEU_DEHORS, FOULE, FROID, FROIDEUR_FEU, GENE, MORAL, PLAFOND_REPIT, RALENTI_CHARGE, RALENTI_NEIGE, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS, REPAS, REPOS, SANTE, SEUILS, SOMMEIL, VIGUEUR_MIN, VUE_EN_MARCHE,
+  ALLURE, APPRENTISSAGE, CAPACITE_PORTAGE, CUISINE, DISTANCE_REPAS, DUREE_REPAS, FAIM_PAR_RATION, FEU, FEU_DEHORS, FOULE, FROID, FROIDEUR_FEU, GENE, MORAL, PLAFOND_REPIT, RALENTI_CHARGE, RALENTI_NEIGE, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS, REPAS, REPOS, ROUTE, SANTE, SEUILS, SOMMEIL, VIGUEUR_MIN, VUE_EN_MARCHE,
 } from './donnees/besoins';
 import { NOURRITURE, REPAS_VARIE } from './donnees/ressources';
 import { ABRIS, HEURES_POSE, OUTILS, SANS_METIER, SCIAGE } from './donnees/chantiers';
@@ -26,7 +26,7 @@ import { LIT_POUR_DEUX } from './donnees/lignee';
 import { besoinDe, materiauxAttendus, ouvrerChantier, posteDeTravail } from './chantiers';
 import { ID_JOUEUR } from './donnees/depart';
 import { avancerPromenade, repartir, sansEntame } from './promenade';
-import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, passeSonTour, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
+import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, passeSonTour, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, sansVoyage, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
 import { finirDevant } from './avis';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
@@ -246,11 +246,23 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   if (salle && (!toit || Math.hypot(salle.centre.x - p.x, salle.centre.y - p.y) < Math.hypot(centre(toit).x - p.x, centre(toit).y - p.y))) return { genre: 'dormir', etape: 'aller', vers: salle.id, lieu: { ...salle.centre, portee: 1 } };
   return toit ? { genre: 'dormir', etape: 'aller', vers: toit.id, lieu: { ...centre(toit), portee: 1 } } : enHutte ?? { genre: 'dormir', etape: 'faire' };
 }
+/** Il gèle en route, et il lui reste tout juste la santé de rejoindre un feu : il renonce à sa route, il en repartirait plus faible chaque fois. Rien à faire si aucun feu ne peut brûler. */
+function renoncerAuFroid(m: Monde, p: Personne): Personne {
+  if (p.besoins.froid < SANTE.bout || froideur(m) < FROIDEUR_FEU || p.statut === 'libre' || p.activite.genre === 'dormir' || p.activite.genre === 'se_chauffer' || !enRoute(m, p)) return p;
+  let d = Infinity;
+  for (const s of m.sim.stocks) if (s.genre === 'foyer' && !condamne(m, s.id) && (quantite(s.contenu, 'bois') > RIEN || travailDe(m, `b:${s.id}`)?.transport)) d = Math.min(d, Math.hypot(s.x - p.x, s.y - p.y));
+  if (d === Infinity || p.sante > ROUTE.tenir + (d * ROUTE.detours) / ROUTE.neige / SANTE.jours.froid) return p;
+  const o = ordreActif(p);
+  const q = sansVoyage(promene(p) ? { ...couper(m, p), activite: OISIF } : p);
+  return { ...(o ? sansOrdre(q, o.id) : q), refus: { phrase: TROP_FROID, pas: m.sim.pas } };
+}
+const TROP_FROID = 'Trop froid pour aller si loin : retour près du feu.';
 /** Où dormir : un lit ou un toit à portée, sinon sur place, plutôt que de rentrer à l'autre bout du pays. */
 function coucher(m: Monde, p: Personne): Activite {
   const la = lieuDeSommeil(m, p);
   // L'hiver, hors de tout voyage, dormir dehors l'achèverait : il rentre, tant qu'il tient debout.
-  const rentre = froideur(m) >= FROIDEUR_FEU && !enRoute(m, p) && p.besoins.sommeil < SEUILS.sommeil;
+  // En route, s'il en est encore assez près pour repartir au matin sans rien y perdre : une nuit dans la neige lui coûtait sa santé, à deux pas de son lit.
+  const rentre = froideur(m) >= FROIDEUR_FEU && p.besoins.sommeil < SEUILS.sommeil && !!la.lieu && (!enRoute(m, p) || Math.hypot(la.lieu.x - p.x, la.lieu.y - p.y) <= ROUTE.soir);
   return la.lieu && !rentre && horsDePortee(m, p, la.lieu) ? { genre: 'dormir', etape: 'faire' } : la;
 }
 function lieuChaud(m: Monde, p: Personne): Activite | null {
@@ -1197,6 +1209,7 @@ export function vivre(m: Monde, i: number): boolean {
     return true;
   }
   const attend = p.mene && p.activite.etape === 'livrer' && chargeDe(p.porte) > CAPACITE_PORTAGE && Math.max(p.besoins.faim, p.besoins.froid, p.besoins.sommeil) < 0.93;
+  if (!attend) p = renoncerAuFroid(m, p);
   const voulu = attend ? null : decider(m, p) ?? (m.sim.meteo && !vaPuiser(m, p) ? fuirLOrage(m, p, dedans(m, p)) : null);
   // Le matin, un regard au miroir met de bonne humeur.
   if (voulu && p.activite.genre === 'dormir' && p.activite.etape === 'faire' && voulu.genre !== 'dormir' && m.heure < 12 && p.besoins.sommeil < SEUILS.reveil + 0.05 && p.etage === undefined) p = { ...p, moral: borner(p.moral + reveilDuLit(m, p.activite.meubleId) + effetIci(m.etat, 'entrain_reveil', p, maisonOu(m, p)?.id ?? demeureEn(m.etat, p)?.id ?? null)) };
