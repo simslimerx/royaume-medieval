@@ -4,7 +4,7 @@ import { nombre as enEntier } from '../../../economie';
 import { climatDe } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { EtatJeu } from '../../contrat';
-import { texteHeure, texteJour } from '../barre';
+import { direDate, texteDate, texteHeure } from '../barre';
 import { indiquerSuite } from '../defilement';
 import { glisserDeCote, mouvementReduit } from '../glissement';
 import { CHASSE_BRANCHEE, FAMILLES_BRANCHEES, MA_FAMILLE_BRANCHEE, METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
@@ -27,7 +27,7 @@ import { creerMaisons } from './maisons';
 import { creerPageOutils } from './page-outils';
 import { creerBetes } from './betes';
 import { type EntreeBulle, creerBulle } from './bulle';
-import { creerNomDePage, creerStandard } from './standard';
+import { creerNomDePage, creerStandard, dire as direCourt } from './standard';
 import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './icones';
 import { MARCHAND_DESSINE, imageDe, imageRessource, portrait } from './images';
 import { creerMetiers } from './metiers';
@@ -354,7 +354,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     const c = climatDe(etat);
     // L'Atelier n'a pas de calendrier.
     date.hidden = !etat.carte;
-    date.replaceChildren(h('span', '', texteJour(c)), h('span', '', texteHeure(Math.floor(etat.horloge.heure * 6) / 6)));
+    date.replaceChildren(h('span', '', ...direCourt({ court: texteDate(c), entier: direDate(c) })), h('span', '', texteHeure(Math.floor(etat.horloge.heure * 6) / 6)));
     vue = lireRoyaume(etat);
     barre.hidden = !vue;
     if (!vue) return void contenu.replaceChildren(vide(etat.carte ? 'Rien à montrer pour le moment : les réserves et les travaux n’ont pas commencé.' : 'Le royaume commence sur la carte : dans l’Atelier, il n’y a ni gens ni réserves.'));

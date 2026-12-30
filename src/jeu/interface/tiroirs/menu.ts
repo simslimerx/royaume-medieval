@@ -3,6 +3,7 @@ import { climatDe } from '../../../modele';
 import { VITESSES } from '../../../modele/horloge';
 import { choixApparence } from '../apparence';
 import { direDate, texteDate, texteHeure, texteVitesse } from '../barre';
+import { dire } from '../royaume/standard';
 import { choixCiel } from '../ciel';
 import { bouton, h, presser } from '../dom';
 import { type NomIcone, icone } from '../icones';
@@ -83,11 +84,7 @@ export function tiroirMenu(s: Session, o: { nouveau(): void; aide(): void; empor
       if (date) {
         const c = climatDe(s.partie.etat);
         const texte = texteDate(c);
-        if (texte !== dite) {
-          date.textContent = dite = texte;
-          date.setAttribute('role', 'img');
-          date.setAttribute('aria-label', direDate(c));
-        }
+        if (texte !== dite) date.replaceChildren(...dire({ court: (dite = texte), entier: direDate(c) }));
       }
       temps?.rafraichir();
       apparence.rafraichir();

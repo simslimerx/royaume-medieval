@@ -178,8 +178,11 @@ describe('se repérer', () => {
     expect(jour(2)).toBe('Printemps, jour 3');
     expect(jour(12)).toBe('Été, jour 1');
     // Sous l'heure, sur téléphone aussi, avec l'année.
+    expect(direDate({ saison: 'automne', jourDeSaison: 10, annee: 1 })).toBe('Automne, jour 10, année 1');
+    // La date du jour ne s'écrit que d'une façon : hors de `barre.ts`, la forme longue est pour une lettre reçue.
+    const sources = import.meta.glob<string>('../../src/jeu/interface/**/*.ts', { query: '?raw', import: 'default', eager: true });
+    expect(Object.entries(sources).filter(([f, t]) => !/\/barre\.ts$/.test(f) && /\btexteJour\(/.test(t)).map(([f]) => f.split('/').at(-1))).toEqual(['donnees.ts']);
     expect([texteDate({ saison: 'automne', jourDeSaison: 10, annee: 1 }), texteDate({ saison: 'ete', jourDeSaison: 3, annee: 12 })]).toEqual(['Automne 10, an 1', 'Été 3, an 12']);
-    expect(direDate({ saison: 'automne', jourDeSaison: 10, annee: 1 }), 'la voix').toBe('Automne, jour 10, année 1');
   });
   it('les touches de la carte n’existent pas en Atelier', () => {
     const six = { code: 'Digit6', key: '6', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };

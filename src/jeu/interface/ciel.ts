@@ -5,6 +5,7 @@ import { envPourHeure } from '../../rendu/env';
 import { type Climat, JOURS_SAISON } from '../../carte/contrat';
 import { climatDe } from '../../modele';
 import { direDate, texteDate } from './barre';
+import { dire } from './royaume/standard';
 import { bouton, h, presser } from './dom';
 import type { LigneFiche } from './fiches';
 import { type NomIcone, icone } from './icones';
@@ -145,11 +146,7 @@ export function creerFicheCiel(lireEtat: () => EtatJeu, change: (ouverte: boolea
     vue = cle;
     const croix = bouton('fermer-ciel', () => poser(false), icone('croix'));
     croix.setAttribute('aria-label', 'Fermer');
-    const tete = h('p', 'titre-ciel', h('b', '', titre), ' ', h('span', 'doux', suite));
-    tete.setAttribute('role', 'heading');
-    tete.setAttribute('aria-level', '2');
-    tete.setAttribute('aria-label', `${direDate(c)}, ${suite}`);
-    element.replaceChildren(croix, tete, ...lignes.map(ligne));
+    element.replaceChildren(croix, h('p', 'titre-ciel', h('b', '', ...dire({ court: titre, entier: direDate(c) })), ' ', h('span', 'doux', suite)), ...lignes.map(ligne));
   };
   const poser = (oui: boolean): void => {
     if (oui === !(element.hidden as boolean) || (oui && !lireMeteo(lireEtat()))) return;
