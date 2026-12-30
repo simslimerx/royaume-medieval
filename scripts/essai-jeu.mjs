@@ -1859,7 +1859,7 @@ async function murs(vue) {
   await photo('recharge');
 
   // Une maison rouverte, qu'on réaménage avant de la refermer plus petite, puis plus grande.
-  await lire(() => { const { session: s } = window.jeu; s.construire.terminer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.changerOutil('regarder'); s.hauteur = null; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await lire(() => { const { session: s } = window.jeu; s.partie.confirmer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.changerOutil('regarder'); s.hauteur = null; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await t.main.section('maison');
   await t.main.matiere('Mur');
   for (const [x, y] of [[4, 5], [11, 5], [11, 11], [4, 11], [4, 5]]) await toucher(x, y);
@@ -1910,7 +1910,7 @@ async function murs(vue) {
 
   // L'aimant, de loin puis de près : un mur tracé à 50 cm d'un muret ne s'y colle pas ; un doigt posé presque dessus, si.
   const premierCoin = async (x, y) => { await lire(() => { const { session: s } = window.jeu; if (s.main?.genre !== 'mur') { s.prendreMur(); s.ouvrir(null); } s.trace.recommencer(s.main); }); await toucher(x, y); return lire(() => window.jeu.session.trace.chaine.points[0]); };
-  await lire(() => { const { session: s } = window.jeu; s.construire.terminer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await lire(() => { const { session: s } = window.jeu; s.partie.confirmer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await attendre(200);
   await toucher(5, 8);
   await toucher(15, 8);
@@ -2085,7 +2085,7 @@ async function sols(vue) {
   await photo('nuit');
 
   // Un chemin de point en point, et le portail qu'il ouvre dans une clôture.
-  await lire(() => { const { session: s } = window.jeu; s.construire.terminer(); const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await lire(() => { const { session: s } = window.jeu; s.partie.confirmer(); const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await t.main.section('abris');
   await t.main.modele('Clôture de piquets');
   await toucher(4, 9);
