@@ -911,6 +911,10 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 - **À table**, `legumes_serre` compte comme un légume pour le cuisinier, avant les autres : il se gâte plus vite (`rassembler`, `cuisine.ts`).
 - **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide, le moteur la peint comme avant, par le chemin ordinaire (`lireChantiers`, `vie.ts`) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
 
+### Le riz (chapitre 6)
+
+Une culture de plus (`TOUTES_CULTURES.riz`), et rien d'autre : semé au printemps, mûr en seize jours, il lui faut un champ ordinaire, meilleur en terre humide (1,2) ou près d'une rive, moins bon en plaine (0,7). Il craint la soif, qui compte moitié moins près de l'eau, comme pour toutes. Il ne nourrit pas mieux que le blé, n'est jamais conseillé d'office, et ne donne aucun atout : il change le repas (`variete`), et fait un plat simple, le riz aux légumes (`riz_legumes`, palier 2). Le champ se peint noyé tant qu'il est jeune (`nappe`, `champs.ts`).
+
 ## La météo (chapitre 5, lots 4 et 5)
 
 Réglage `simulation.meteo`, posé par `peupler` / `activerMeteo` : `{ depuis }`, et rien d'autre tant qu'on ne couvre aucun champ. À l'adresse : `#eteins=meteo`. Absent, la partie est la même qu'avant, au bit près. Fichiers : `meteo-ciel.ts` (le calendrier, pur), `meteo.ts` (ce qu'il change, ce qu'on lit), `meteo-etat.ts` (la sauvegarde) ; tous les nombres dans `donnees/meteo.ts`.

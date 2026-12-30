@@ -94,6 +94,7 @@ function reconnaitre(m: Monde, plat: Contenu, cuit: boolean, feu: Stock | undefi
   const seigle = (garde.seigle ?? 0) > (garde.ble ?? 0) + (garde.orge ?? 0) + (garde.avoine ?? 0);
   if (four && legumes > 0 && rations('viande') > 0) return 'potee';
   if (four && rations('poisson') > 0) return 'poisson_grille';
+  if (rations('riz') > 0 && rations('riz') >= rations('ble') + rations('farine') && legumes > 0) return 'riz_legumes';
   if (grain > legumes) return seigle ? 'pain_noir' : four ? 'pain_blanc' : 'bouillie';
   return 'soupe';
 }

@@ -83,6 +83,12 @@ export const TOUTES_CULTURES: Readonly<Record<IdCulture, FicheCultureComplete>> 
     heures: { becher: 0.13, semer: 0.07, desherber: 0.02, recolter: 0.15 }, recolte: { ble: 0.18, fourrage: 0.2, paille: 0.1, graines_plants: 0.075 }, sols: { plaine: 1, coteau: 0.9, humide: 0.9, foret: 0.8, rive: 0.6, ...JAMAIS },
     difficulte: 'demande_du_monde', oiseaux: 1, soif: 1.1, mots: mots('avoine', 'f', true), phrase: 'De la bouillie pour toi et du fourrage pour les chevaux : à semer quand tu auras des bêtes.',
   },
+  // Chapitre 6 : une nourriture de plus, pour varier les repas. Il aime l'eau : la terre humide lui va le mieux, et la soif le fait vite souffrir.
+  riz: {
+    nom: 'Riz', semis: ['printemps'], jours: 16, vitesse: { printemps: 1, ete: 1.1, automne: 0.6, hiver: 0 }, graines: 0.05,
+    heures: { becher: 0.18, semer: 0.12, desherber: 0.06, recolter: 0.18 }, recolte: { riz: 0.12, graines_plants: 0.075 }, sols: { plaine: 0.7, coteau: 0.5, humide: 1.2, foret: 0.5, rive: 0.9, ...JAMAIS },
+    difficulte: 'demande_du_monde', oiseaux: 0.8, soif: 1.6, mots: mots('riz', 'm'), phrase: 'Il aime l’eau : sème-le en terre humide ou près d’une rive. Bouilli, il change de la soupe et du pain, sans nourrir plus que le blé.',
+  },
   lin: {
     nom: 'Lin', semis: ['printemps'], jours: 14, vitesse: { printemps: 1, ete: 1, automne: 0.5, hiver: 0 }, graines: 0.06,
     // La moisson comprend le rouissage et le filage.
@@ -91,7 +97,7 @@ export const TOUTES_CULTURES: Readonly<Record<IdCulture, FicheCultureComplete>> 
   },
 };
 /** Dans l'ordre où les montrer : du plus simple au plus savant. */
-export const ORDRE_CULTURES: readonly IdCulture[] = ['raves', 'pois', 'choux', 'legumes', 'oignons', 'herbes', 'seigle', 'ble', 'avoine', 'orge', 'lin'];
+export const ORDRE_CULTURES: readonly IdCulture[] = ['raves', 'pois', 'choux', 'legumes', 'oignons', 'herbes', 'seigle', 'ble', 'avoine', 'orge', 'riz', 'lin'];
 /** Notés pour plus tard : ils ne se sèment pas, ils se plantent pour des années. */
 export const CULTURES_PLUS_TARD = ['Verger', 'Vigne'] as const;
 /** Les métiers sans lesquels une culture ne sert à rien. */

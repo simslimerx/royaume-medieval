@@ -148,6 +148,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ble: libre('Blé', 8),
     avoine: libre('Avoine', 11),
     orge: libre('Orge', 12),
+    riz: libre('Riz', 12),
     lin: libre('Lin', 15),
   },
   plat: {
@@ -158,6 +159,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     pain_blanc: libre('Pain blanc', 9),
     potee: libre('Potée', 10), poisson_grille: libre('Poisson grillé', 10),
     assiette_fromage: libre('Pain et fromage', 11),
+    riz_legumes: libre('Riz aux légumes', 12),
     tourte: libre('Tourte aux herbes', 14),
     roti: libre('Rôti aux oignons', 15),
     ragout: libre('Ragoût aux herbes', 17),

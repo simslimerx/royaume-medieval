@@ -76,4 +76,25 @@ describe('rien ne se crée ni ne disparaît : les productions du chapitre 6', ()
     expect(bilan(e, 'fabrique', 'legumes_serre') + bilan(e, 'fabrique', 'legumes')).toBeGreaterThan(0);
     expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
   });
+
+  it.each([1, 2])('le riz : semé, moissonné, porté, rangé, mangé, et ses champs coupés en route (graine %i)', (graine) => {
+    const a = creerAlea(1300 + graine);
+    let e = lieu(16, ['aire_depot'], ['paysan', 'transporteur', 'cuisinier']);
+    // Ils ont faim pour de bon : le riz part aussi dans les assiettes.
+    e = avecSim(e, { triche: undefined });
+    e = ok(M.poserMeuble(e, { type: 'foyer', point: p(9, 7.5), angle: 0 })).etat;
+    e = epandre(epandre(batiTout(e), 'bois', 40, p(16, 16), 20), 'graines_plants', 20, p(16, 19), 10);
+    e = epandre(epandre(e, 'riz', 6, p(20, 16), 6), 'legumes', 6, p(22, 16), 6);
+    const rect = (x: number, y: number, l: number, h: number): P[] => Array.from({ length: l * h }, (_, i) => p(x + (i % l), y + Math.floor(i / l)));
+    e = ok(S.creerChamp(e, rect(18, 26, 8, 6), 'riz')).etat;
+    e = avecSim(e, { parcelles: e.simulation!.parcelles.map((x) => ({ ...x, phase: 'mure' as const, croissance: 1, soin: 1 })) });
+    e = jouer(e, a, 'riz', graine, 10, (x, h) => {
+      if (h.chance(0.2)) return tenter(x, S.creerChamp(x, rect(h.entier(28, 40), 26, 3, 4), 'riz'));
+      if (h.chance(0.15) && x.simulation!.parcelles.length > 1) return tenter(x, S.supprimerChamp(x, h.choix(x.simulation!.parcelles).id));
+      const tas = x.simulation!.stocks.filter((s) => (s.contenu.riz ?? 0) > 0);
+      return tas.length ? tenter(x, S.ordonner(x, h.choix(x.simulation!.personnes).id, { genre: 'porter', ressource: 'riz', de: h.choix(tas).id }, { file: h.chance(0.5) })) : x;
+    });
+    expect(bilan(e, 'recolte', 'riz')).toBeGreaterThan(6);
+    expect(bilan(e, 'mange', 'riz')).toBeGreaterThan(0);
+  });
 });

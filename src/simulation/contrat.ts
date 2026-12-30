@@ -641,7 +641,7 @@ export interface Tache {
 }
 
 /** Le blé et les légumes de toujours ; les autres avec `activerCultures`. Fiches : `donnees/cultures.ts`. */
-export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin';
+export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin' | 'riz';
 export type PhaseParcelle = 'friche' | 'bechee' | 'pousse' | 'mure';
 /** Un champ redevenu friche : moissonné, tué par le gel, ou laissé mûr trop longtemps. */
 export type OrigineFriche = 'moisson' | 'gel' | 'perdue';
