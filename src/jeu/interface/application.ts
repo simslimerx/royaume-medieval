@@ -12,7 +12,7 @@ import { type Boucle, lancerBoucle } from './boucle';
 import { type VueCatalogue, creerCatalogue } from './catalogue';
 import { creerCommandes } from './commandes';
 import { tenirDansLaVue } from './cadre';
-import { type Copie, copierOuReprendre, copierPartie } from './copie';
+import { copierPartie } from './copie';
 import { demander, fermerDialogue } from './dialogue';
 import { bouton, boutonIcone, h } from './dom';
 import { Clavier } from './ecouteClavier';
@@ -85,8 +85,6 @@ export interface Dehors {
   cle: string;
   /** Retour à l'écran de départ. */
   accueil(): void;
-  /** Ouvre une partie copiée qui ne peut pas prendre place dans celle-ci. */
-  ouvrir(lu: Copie): void;
 }
 
 /** Part de la carte qu'un tiroir peut couvrir, et place prise par autre chose que les images (px). */
@@ -192,12 +190,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     depiler(coucheAide);
     canvas.focus({ preventScroll: true });
   };
-  const ouvrirAide = (): void => {
+  const ouvrirAide = (touches = false): void => {
     if (aide && !aide.element.hidden) return fermerAide();
     s.ouvrir(null);
     aide ??= creerAide(fermerAide, () => partie.stockagePerdu, s.surLaCarte);
     if (!aide.element.isConnected) racine.append(aide.element);
-    aide.ouvrir();
+    aide.ouvrir(touches);
     empiler(coucheAide);
   };
 
@@ -337,7 +335,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const souris = brancherSouris(canvas, s, () => detecteur.mode);
   const ordinaires = creerCommandes(s, {
     catalogue: ouvrirCatalogue,
-    aide: ouvrirAide,
+    // La touche demande les touches ; le bouton du Menu, les sujets.
+    aide: () => ouvrirAide(true),
     royaume: () => ouvrirRoyaume(),
     diagnostic: () => { if (ESSAIS) diagnostic.hidden = !diagnostic.hidden; },
     heure() {
@@ -567,7 +566,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       case 'battants': return tiroirBattants(s);
       case 'portail': return tiroirPortail(s);
       case 'plans': return tiroirPlans(s, peintre, { tirer: prise.reprendre, supprimer: (p) => void supprimerPlan(p) });
-      case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: ouvrirAide, emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue }, peintre);
+      case 'menu': return tiroirMenu(s, { nouveau: () => void nouveauTerrain(), aide: () => ouvrirAide(), emporter, accueil: dehors.accueil, catalogue: ouvrirCatalogue }, peintre);
       case 'carte': return miniCarte!;
       case 'recolte': return tiroirRecolte(s, peintre);
     }
@@ -584,22 +583,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   s.garderPlan = (id) => void enregistrerPlan(id);
   s.annoncer = (titre, texte, oui, suite) => void demander(racine, titre, texte, [{ texte: oui, valeur: 'oui', principal: true }], { obligatoire: true }).then(suite);
   s.confirmer = (titre, texte, oui, suite) => void demander(racine, titre, texte, [{ texte: 'Garder', valeur: '' }, { texte: oui, valeur: 'oui', principal: true }]).then((v) => { if (v === 'oui') suite(); });
+  // Copier, rien d'autre : reprendre une partie copiée se fait depuis l'accueil, jamais au milieu de celle-ci.
   const emporter = (): void => {
     s.ouvrir(null);
-    // Reprendre une autre partie se fait depuis l'accueil, jamais au milieu de celle-ci.
-    if (s.surLaCarte) return void copierPartie(racine, partie);
-    copierOuReprendre(racine, partie, s.surLaCarte ? 'Un pays s’ajoute à ta liste, sans rien remplacer. Un terrain d’Atelier prend la place de celui de l’Atelier.' : 'Un terrain remplace celui-ci ; Annuler le fera revenir. Un pays s’ajoute à ta liste.', (lu) => {
-      // Entre deux terrains d'Atelier, tout se passe ici et s'annule. Un pays, lui, s'ouvre comme une partie.
-      if (s.surLaCarte || lu.etat.carte) return dehors.ouvrir(lu);
-      partie.reprendreCopie(lu);
-      repris();
-    });
-  };
-  const repris = (): void => {
-    s.selection.choisir(null);
-    s.changerOutil('regarder');
-    cadrerApres = true;
-    s.avis('Ta partie est revenue.');
+    void copierPartie(racine, partie);
   };
 
   async function enregistrerPlan(maisonId: string): Promise<void> {

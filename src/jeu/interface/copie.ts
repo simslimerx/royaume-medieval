@@ -122,23 +122,3 @@ export function reprendrePartie(racine: HTMLElement, suite: string, recevoir: (l
   ], renoncer);
   champ.focus();
 }
-
-/** Le menu n'a qu'un bouton pour les deux. */
-export function copierOuReprendre(racine: HTMLElement, partie: Partie, suite: string, recevoir: (lu: Copie) => void): void {
-  const fermer = (): void => {
-    voile.remove();
-    fermerAvec(null);
-  };
-  const vers = (f: () => void) => (): void => {
-    fermer();
-    f();
-  };
-  const boite = h('div', 'dialogue', h('h2', '', 'Emporter ma partie'), h('p', '', 'Pour la garder ailleurs, ou la continuer sur un autre appareil.'),
-    h('div', 'choix colonne', bouton('principal', vers(() => void copierPartie(racine, partie)), 'Copier ma partie'), bouton('', vers(() => reprendrePartie(racine, suite, recevoir)), 'Reprendre une partie copiée'), bouton('', fermer, 'Fermer')));
-  boite.setAttribute('role', 'dialog');
-  boite.setAttribute('aria-label', 'Emporter ma partie');
-  const voile = h('div', 'voile', boite);
-  voile.addEventListener('click', (e) => e.target === voile && fermer());
-  racine.append(voile);
-  fermerAvec(fermer);
-}
