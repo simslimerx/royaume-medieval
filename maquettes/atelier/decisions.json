@@ -9,6 +9,14 @@
    ]
   },
   {
+   "menu": "Ce qui manque, partout",
+   "lignes": [
+    "« 9 / 21 » : ce que tu as, puis en rouge ce qu’il faut, avec une petite barre rouge.",
+    "Trois chiffres tiennent dans la case : « 200 / 540 ». Avec quatre chiffres, la case prend deux places.",
+    "Toucher la case dit combien il en manque et pour quoi, avec Voir."
+   ]
+  },
+  {
    "menu": "Royaume, Aujourd’hui",
    "lignes": [
     "La version B, « l’essentiel d’abord », en compact : phrases courtes, petits boutons alignés, peu d’espace.",
@@ -194,10 +202,7 @@
   },
   "Royaume · Réserves": {
    "A": "Avant",
-   "R": "Choisi",
-   "S": "9/21 et barre",
-   "T": "Pastille −12",
-   "U": "−12 à côté"
+   "R": "Choisi"
   },
   "Royaume · Biens": {
    "A": "Avant",
@@ -267,7 +272,7 @@
  "ouverture": {
   "ou": "reserves",
   "menu": "Royaume · Réserves",
-  "droite": "S"
+  "droite": "R"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -290,12 +295,5 @@
   "Royaume · Prêts": "B"
  },
  "prefere": {},
- "attente": [],
- "essais": {
-  "Royaume · Réserves": [
-   "S",
-   "T",
-   "U"
-  ]
- }
+ "attente": []
 }

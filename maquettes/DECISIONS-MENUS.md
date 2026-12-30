@@ -15,6 +15,11 @@ Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celle
 - **Le dessin au début d'une ligne** : 28 pixels partout (c'était 20, 26, 28 ou 34).
 - **Pas de lien souligné** : un vrai bouton clair.
 - **Sur téléphone, jamais de barre de défilement visible**, dans tout le jeu : les pages et les listes glissent au doigt (`scrollbar-width: none`). Sur ordinateur, elle reste.
+- **Ce qui manque** (30 décembre) : une seule façon de le dire dans tout le jeu, « 9 / 21 » : ce que l'on a, puis en rouge et un peu plus petit ce qu'il faut, avec une petite barre rouge dessous (la part que l'on a). Remplace « il en manque 12 », « manque 35 », « 0/1, il en manque 1 ». Seulement quand il en manque ; sinon, le nombre seul.
+  - Dans une case : même hauteur que les autres (50 pixels), bord rouge. Le créateur veut que trois chiffres y tiennent, « 200 / 540 », sur une seule ligne : nombre à 15 pixels, « / 540 » à 13 (13 et 11,5 sur un écran de moins de 345 pixels de large). À partir de quatre chiffres (« 41 / 1 200 »), la case prend deux colonnes.
+  - Toucher la case ouvre d'abord « Il en manque 12 » / « Pour tes chantiers, il en faut 21 » / **Voir** (le chantier qui attend), puis où cela se trouve. La voix lit « Planches : 9 sur 21, il en manque 12 ».
+  - C'est pour les quantités : cases, coûts, listes de matériaux. Les phrases de « À faire » (« Il manque 5 jours de nourriture ») restent des phrases.
+  - Vaut aussi pour les coûts dans Construire et sur un chantier ; ces pages-là seront montrées plus tard, ne pas les refaire avant.
 - **Une chose n'est qu'à un endroit** : les collets sont dans Chasse, plus dans Outils.
 
 ## Les nouveaux noms (30 décembre)
@@ -349,7 +354,6 @@ Version « lignes » (B). Suit le standard.
 
 ## En discussion (ne rien appliquer)
 
-- **Le manque, un seul standard partout** (demandé par le créateur, à partir de « il en manque 12 » sur la case Planches de Réserves). Trois présentations dans la maquette : « 9/21 » avec une barre rouge ; une pastille rouge « −12 » dans le coin ; « −12 » en rouge à côté du nombre. Dans les trois, toucher la case ouvre d'abord « Il en manque 12 » / « Pour tes chantiers, il en faut 21 » / **Voir**. En attendant, garder ce qui est construit.
 - **Le Menu** : présentations en préparation.
 
 ## Réponses à la session principale
@@ -359,7 +363,7 @@ Version « lignes » (B). Suit le standard.
 **Réserves**
 - **R1, ce qui se gâte** : une ligne par denrée dans « À faire », bouton **Ranger**.
 - **R2, la mine** : une troisième rangée repliée dans « Où et combien », « Mine et pierres », seulement si l'on en a une.
-- **R3, « il en manque 12 »** : gardé dans la case, en rouge.
+- **R3, « il en manque 12 »** : remplacé par « 9 / 21 » et une barre rouge (voir « Ce qui manque » dans le standard).
 - **R4, d'où cela vient** : toucher une case pâle ouvre dessous « D'où cela vient ».
 
 **La bulle et les boutons du bas**

@@ -346,7 +346,7 @@ window.HABILLER = (jeu, o, choix) => {
   const v = choix['Royaume · Biens'], e = jeu.querySelector('.ecrans-r[role="tablist"]'), deBiens = e?.getAttribute('aria-label') === 'Biens';
   if (!e || !v || v === 'A' || (!deBiens && v !== 'F')) return;
   // En entrant dans Biens, on voit derrière la page Réserves telle que le créateur l'a retenue.
-  if (/biens$/.test(o.k) && 'CEF'.includes(v) && 'BRSTU'.includes(choix['Royaume · Réserves'] || '-')) window.VARIANTES['Royaume · Réserves'][choix['Royaume · Réserves']](jeu, o);
+  if (/biens$/.test(o.k) && 'CEF'.includes(v) && 'BR'.includes(choix['Royaume · Réserves'] || '-')) window.VARIANTES['Royaume · Réserves'][choix['Royaume · Réserves']](jeu, o);
   const c = jeu.querySelector('.contenu');
   if (v === 'B') {
     e.hidden = true;
@@ -1153,38 +1153,32 @@ function aFaireDans(D, k) {
   const x = document.createElement('div'); x.innerHTML = deplier(N.html); try { f(x, { D, k, deplier, montrer() {}, aller() {}, lien: () => '' }); } catch { return false; } return !!x.querySelector('[data-pli=afaire]');
 }
 const compter = (s) => { const z = s.querySelector('#pli-afaire'); s.querySelector('[data-pli=afaire] > span').textContent = z.children.length; };
-Object.assign(window.VARIANTES['Royaume · Réserves'], { R(jeu, o) {
+Object.assign(window.VARIANTES['Royaume · Réserves'], { R0(jeu, o) {
   const c = jeu.querySelector('.contenu'), dou = {}; for (const r of c.querySelectorAll('.stock-r.aucun')) dou[propre(r.querySelector('span').firstChild)] = propre(r.querySelector('small')).replace(' · ', ', ').replace(/, (\p{Lu})/gu, (_, a) => ', ' + a.toLowerCase());
   window.VARIANTES['Royaume · Réserves'].B(jeu, o); if (!c.querySelector('.reserves-m')) return;
   const cases = [...c.querySelectorAll('.res-m')], de = (n) => cases.find((b) => propre(b.querySelector('em')) === n), page = c.querySelector('.reserves-m');
   // Ce qui se gâte : une ligne dans « À faire ».
   const f = de('Fromage'); if (f) { const l = ligneG(f.querySelector('img'), 'Fromage : encore 3 jours', 'À manger avant qu’il se gâte', boutonM('Ranger', { reste: 'Ton personnage le met au frais.' }), [f.dataset.l], true); let s = c.querySelector('#pli-afaire')?.closest('section'); if (s) { s.querySelector('#pli-afaire').prepend(l); compter(s); } else page.prepend(aFaire([l])); }
-  // Un chantier attend du fer.
-  const m = de('Planches'); if (m) { m.querySelector('em').innerHTML = 'Planches<i class="manque-c">il en manque 12</i>'; }
   // D'où vient ce que l'on n'a pas.
   for (const b of cases.filter((x) => x.classList.contains('vide'))) { const n = propre(b.querySelector('em')), z = c.querySelector('#pli-' + CSS.escape(b.dataset.pli)); if (dou[n]) z.replaceChildren(ligneG(null, 'D’où cela vient', dou[n], null, [])); }
   const t = c.querySelector('[data-cle="toutes"]'), tout = Object.entries(o.D.ecrans).find(([, e]) => e.nom === 'royaume › Biens › Tout montrer')?.[0]; if (t && /Tout/.test(propre(t)) && tout) t.dataset.va = tout;
   // La mine, en rangée repliée.
   const g = c.querySelector('[data-pli="garder"]')?.parentElement; if (g) g.append(pli('mine', 'Mine et pierres', '3 filons', [['Fer, étage −1', 'Il reste 140 sur 200', 70], ['Charbon, étage −1', 'Il reste 60 sur 180', 33], ['Cuivre, étage −2', 'Il reste 96 sur 100', 96]].map(([a, b, n]) => rangM('M4 19l6-11 4 6 2-3 4 8zM14 4l5 5M16.500 3.500l4 4', a, b, null, [], false, n)).concat(rangM('M12 4l7 6-7 10L5 10zM5 10h14', 'Saphirs à tailler', '5 morceaux bruts, il en faut 3 pour une pierre', null, [], false)), []));
 } });
-/** Ce qui manque, dit partout de la même façon : trois présentations à comparer. */
+/** Ce qui manque, dit partout de la même façon : « 9 / 21 » et une barre rouge. */
 const manqueM = (jeu, o, dire) => {
-  window.VARIANTES['Royaume · Réserves'].R(jeu, o); const c = jeu.querySelector('.contenu');
-  for (const [nom, manque] of [['Planches', 12], ['Clous', 3]]) {
+  window.VARIANTES['Royaume · Réserves'].R0(jeu, o); const c = jeu.querySelector('.contenu');
+  for (const [nom, manque] of [['Bois', 416], ['Blé', 1159], ['Planches', 12], ['Clous', 3]]) {
     const b = [...c.querySelectorAll('.res-m')].find((x) => propre(x.querySelector('em').firstChild) === nom); if (!b) continue;
     const n = parseInt(propre(b.querySelector('b')).replace(/\s/g, ''), 10) || 0, faut = n + manque, z = c.querySelector('#pli-' + CSS.escape(b.dataset.pli));
     b.querySelector('em').textContent = nom; b.classList.remove('vide'); b.classList.add('manque-s'); dire(b, n, manque, faut);
     b.setAttribute('aria-label', `${nom} : ${n} sur ${faut}, il en manque ${manque}`);
-    z?.prepend(ligneG(null, `Il en manque ${manque}`, `Pour tes chantiers, il en faut ${faut}`, boutonM('Voir', { va: o.D.depart.ch_construire || o.D.depart.accueil, dit: 'Le chantier qui attend.' }), [], true));
+    z?.prepend(ligneG(null, `Il en manque ${manque.toLocaleString('fr-FR')}`, `Pour tes chantiers, il en faut ${faut.toLocaleString('fr-FR')}`, boutonM('Voir', { va: o.D.depart.ch_construire || o.D.depart.accueil, dit: 'Le chantier qui attend.' }), [], true));
   }
 };
 Object.assign(window.VARIANTES['Royaume · Réserves'], {
   /** Ce qu'on a sur ce qu'il faut, et une barre rouge. */
-  S: (jeu, o) => manqueM(jeu, o, (b, n, m, f) => { b.querySelector('b').append(faire(`<small>/${f}</small>`)); b.lastChild.append(faire(`<span class="jauge-r mal"><i style="width:${Math.max(4, n / f * 100)}%"></i></span>`)); }),
-  /** Une pastille rouge dans le coin de la case. */
-  T: (jeu, o) => manqueM(jeu, o, (b, n, m) => b.append(faire(`<i class="pastille-s">−${m}</i>`))),
-  /** Le manque en rouge, sur la ligne du nombre. */
-  U: (jeu, o) => manqueM(jeu, o, (b, n, m) => b.querySelector('b').append(faire(`<i class="moins-s">−${m}</i>`))),
+  R: (jeu, o) => manqueM(jeu, o, (b, n, m, f) => { const e = (x) => x.toLocaleString('fr-FR').replace(/\s/g, '\u00a0'), t = b.querySelector('b'); t.innerHTML = `${e(n)}<small> / ${e(f)}</small>`; b.classList.toggle('large-s', Math.max(n, f) > 999); b.lastChild.append(faire(`<span class="jauge-r mal"><i style="width:${Math.max(4, n / f * 100)}%"></i></span>`)); }),
 });
 Object.assign(window.VARIANTES['Royaume · Maisons'], { R(jeu, o) {
   const c = jeu.querySelector('.contenu'); window.VARIANTES['Royaume · Maisons'].D(jeu, o); const page = c.querySelector('.maisons-m'); if (!page) return;
