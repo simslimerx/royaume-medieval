@@ -14,7 +14,7 @@ import { chargerPlaywright } from './capture-pages.mjs';
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const sortie = resolve(options.sortie ?? process.env.ESSAI_SORTIE ?? 'captures/jeu');
 mkdirSync(sortie, { recursive: true });
-const VUES = { portrait: { width: 390, height: 844 }, paysage: { width: 844, height: 390 } };
+const VUES = { portrait: { width: 390, height: 844 }, paysage: { width: 844, height: 390 }, petit: { width: 320, height: 640 } };
 
 const dossier = mkdtempSync(join(tmpdir(), 'essai-jeu-'));
 await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
@@ -7813,7 +7813,164 @@ async function maFamille(vue) {
   console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre, des couleurs (${vue}).`);
 }
 
-const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+/** La ferme des lieux (`src/jeu/banc/lieux.ts`), et une famille logée chez le joueur, sans pancarte. */
+let fermeDesLieux = null;
+async function preparerLieux() {
+  if (fermeDesLieux) return fermeDesLieux;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, L, D] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/lieux.ts', '/src/jeu/banc/domaine.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (e, heure) => JSON.stringify({ nom: 'Clairval', partie: M.serialiser({ ...e, horloge: { ...e.horloge, heure, vitesse: 0 } }) });
+  const d = L.lieux();
+  const dom = D.domaine();
+  const attend = D.quandIlsAttendent(dom.e);
+  const { id } = D.familles(attend).find((f) => f.etape === 'attend');
+  const r = S.logerFamille(attend, id, dom.vide);
+  if (!r.ok) throw new Error(r.raison);
+  const loge = D.jusqua(r.etat, (e) => D.familles(e).some((f) => f.id === id && f.etape === 'installee'));
+  fermeDesLieux = { d, jour: texte(d.e, 11), nuit: texte(d.e, 23), loge: texte(loge, 11), famille: id, vide: dom.vide };
+  await v.close();
+  return fermeDesLieux;
+}
+/** « Pas de pancarte, pas de nom » (chapitre 6) : poser, nommer, renommer, enlever ; la zone commune, la page Lieux, la carte en Regarder, une famille logée. */
+async function lieux(vue) {
+  const { d, jour, nuit, loge, famille, vide } = await preparerLieux();
+  const p = (x, y) => ({ x: d.o.x + x, y: d.o.y + y });
+  let o = await paysNeuf(vue, 'lieux', undefined, vue === 'paysage' ? nuit : jour);
+  let { page, t, lire, photo } = o;
+  const nom = (c) => lire((x) => { const { exterieurs, simulation } = window.jeu.session.partie.etat; const l = Object.entries(simulation.lieux?.pancartes ?? {}).find(([id, y]) => y.lieu === x && exterieurs.some((q) => q.id === id)); return l?.[1].nom ?? null; }, c);
+  const combien = () => lire(() => window.jeu.session.partie.etat.exterieurs.length);
+  const menu = () => lire(() => { const r = document.querySelector('.roulette'); return r.hidden ? '' : `${r.getAttribute('aria-label')} : ${r.innerText.replace(/\s+/g, ' ')}`; });
+  const milieu = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  /** Rien n'est coupé, et chaque bouton du menu fait 36 points au moins. */
+  const enEntier = async (sel, quoi) => {
+    const r = await lire((x) => { const e = document.querySelector(x); const b = e.getBoundingClientRect(); return { dehors: b.left < 0 || b.right > innerWidth + 0.5 || (!e.closest('.contenu') && (b.top < 0 || b.bottom > innerHeight + 0.5)), coupes: [...e.querySelectorAll('button, input, b, span, p')].filter((q) => q.offsetParent && (q.getBoundingClientRect().right > b.right + 0.5 || q.getBoundingClientRect().bottom > b.bottom + 0.5)).map((q) => (q.textContent || q.tagName).slice(0, 30)) }; }, sel);
+    verifier(!r.dehors && !r.coupes.length, `${quoi} se lit en entier (${JSON.stringify(r)})`);
+  };
+  // À 320 points, « Aujourd’hui », en bas de Royaume, touche déjà son bord sur toutes les pages : ici, on ne regarde que la page.
+  const photoPage = async (quoi) => {
+    if (vue !== 'petit') return photo(quoi);
+    await enEntier('.royaume .lieux-r', 'la page Lieux');
+    await page.screenshot({ path: join(sortie, `lieux-petit-${quoi}.png`) });
+  };
+  const poserIci = async (q) => { await o.autour(q, 5); await t.toucher(await o.m(q.x, q.y)); await o.attendre(300); };
+
+  // Sans pancarte : pas d'en-tête, « Poser une pancarte » en premier.
+  await t.bouton('Agir', '.outils');
+  await o.autour(p(9, 8), 7);
+  await t.derouler(await o.m(p(9, 5).x, p(9, 5).y));
+  verifier(/^Halle, petit menu : Poser une pancarte Pour nommer cette halle/.test(await menu()) && !(await page.locator('.tete-roulette').isVisible()), `aucun en-tête (${await menu()})`);
+  await enEntier('.roulette', 'le menu sans pancarte');
+  await photo('sans-pancarte');
+  await t.cran('Poser une pancarte');
+  verifier(/Pancarte en main : touche le sol près de la halle\./.test(await o.bandeau()), `la consigne (${await o.bandeau()})`);
+  await photo('en-main');
+  const avant = await combien();
+  await poserIci(p(9, 14.4));
+  verifier((await combien()) === avant && /Trop loin/.test(await page.locator('#jeu').innerText()), 'trop loin : rien n’est posé, et le jeu le dit');
+  await poserIci(p(9, 11.3));
+  verifier((await combien()) === avant + 1 && /Sa pancarte est posée : moins d’un jour/.test((await menu()).replace(/\u00a0/g, ' ')), `le champ s’ouvre (${await menu()})`);
+  await page.locator('.roulette .nom-lieu').fill('La Grande Halle');
+  await enEntier('.roulette', 'le champ');
+  await photo('son-nom');
+  await t.toucher(await milieu('.roulette .garder-nom'));
+  verifier((await nom(d.halle1)) === 'La Grande Halle' && /^La Grande Halle : La Grande Halle Halle/.test(await menu()), `nommée (${await menu()})`);
+  await photo('nommee');
+  await page.keyboard.press('Escape');
+  await o.attendre(300);
+  verifier(!(await page.locator('.roulette').isVisible()), 'Échap ferme le menu');
+
+  // La page Lieux : Poser pour l'autre halle ; le même nom, avec « 2 » ; Voir, en Regarder.
+  const versLieux = async () => { await versPage(o, 'Domaine', 'Lieux'); await o.attendre(500); };
+  await t.bouton('Royaume', '.outils');
+  await versLieux();
+  verifier(/Maisons[\s\S]*Zones communes[\s\S]*Travail[\s\S]*La Grande Halle\s+Halle 1, /.test(await page.locator('.royaume .contenu').innerText()), 'trois sections, et « Halle 1 » sous le nom');
+  await photoPage('page-lieux');
+  await toucherCle(o, `lieu/${d.halle2}`);
+  await photoPage('page-sans-pancarte');
+  await toucherCle(o, `planter/${d.halle2}`);
+  verifier(!(await page.locator('.royaume').isVisible()) && /près de la halle/.test(await o.bandeau()), 'Royaume se ferme, la pancarte est en main');
+  await poserIci(p(34, 10.3));
+  await page.locator('.roulette .nom-lieu').fill('La Grande Halle');
+  await o.attendre(200);
+  verifier(/Halle 1 s’appelle déjà ainsi\. Ici, on lira « La Grande Halle 2 »\./.test((await menu()).replace(/\u00a0/g, ' ')), `le même nom se dit avant (${await menu()})`);
+  await enEntier('.roulette', 'l’avis');
+  await photo('meme-nom');
+  // Entrée garde.
+  await page.locator('.roulette .nom-lieu').press('Enter');
+  await o.attendre(300);
+  verifier((await nom(d.halle2)) === 'La Grande Halle 2', 'Entrée garde le nom');
+  await page.keyboard.press('Escape');
+
+  // L'herbe de la zone commune répond en son nom.
+  await o.autour(p(21, 27), 7);
+  await t.derouler(await o.m(p(18, 26).x, p(18, 26).y));
+  verifier(/^Zone commune, petit menu : Poser une pancarte Pour nommer cette zone/.test(await menu()), `la zone (${await menu()})`);
+  await photo('zone-commune');
+  await page.keyboard.press('Escape');
+
+  // La carte : les noms en Regarder seulement.
+  await t.bouton('Regarder', '.outils');
+  await o.autour(p(21, 9), 16);
+  const noms = () => lire(() => window.jeu.session.affichage().noms?.map((x) => x.texte) ?? null);
+  verifier(JSON.stringify(await noms()) === '["La Grande Halle","La Grande Halle 2"]', `les noms en Regarder (${JSON.stringify(await noms())})`);
+  await o.attendre(600);
+  await photo('regarder');
+  await t.bouton('Agir', '.outils');
+  verifier((await noms()) === null, 'aucun nom en Agir');
+
+  // La pancarte elle-même, puis l'enlever : la question, à côté on y renonce, « Oui » efface.
+  await o.autour(p(9, 11), 6);
+  await t.derouler(await o.m(p(9, 11.2).x, p(9, 11.2).y));
+  verifier(/^Pancarte : Pancarte La Grande Halle/.test(await menu()), `la pancarte (${await menu()})`);
+  await t.cran('Modifier');
+  await t.bouton('Supprimer', '.outils');
+  const question = page.locator('.question-lieu');
+  verifier(/Enlever la pancarte \?\s+Le nom « La Grande Halle » sera effacé\s+Oui/.test((await question.innerText()).replace(/\u00a0/g, ' ')), `la question (${await question.innerText()})`);
+  await enEntier('.question-lieu', 'la question');
+  await photo('enlever');
+  await t.bouton('Supprimer', '.outils');
+  verifier(!(await question.isVisible()) && (await nom(d.halle1)) === 'La Grande Halle', 'retoucher Supprimer y renonce');
+  await t.bouton('Supprimer', '.outils');
+  await t.toucher(await milieu('.question-lieu .oui-cran'));
+  verifier((await nom(d.halle1)) === null && /Pancarte enlevée\. On lit « Halle »\./.test((await page.locator('#jeu').innerText()).replace(/\u00a0/g, ' ')), 'effacé, et dit');
+  await photo('enlevee');
+  await o.contexte.close();
+
+  // Une famille logée : pas de Nommer sans pancarte.
+  o = await paysNeuf(vue, 'lieux-famille', undefined, loge);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  const carte = page.locator('.carte-famille');
+  await lire((x) => window.jeu.session.familles.ouvrir(x), famille);
+  await o.attendre(800);
+  verifier(!/Nommer/.test((await carte.innerText()).replace('Pour nommer', '')) && (await carte.locator('.poser-famille').count()) === 1, `pas de Nommer (${await carte.innerText()})`);
+  await photo('logee-sans');
+  await carte.locator('.poser-famille').scrollIntoViewIfNeeded();
+  await t.toucher(await milieu('.poser-famille'));
+  verifier(/près de la maison/.test(await o.bandeau()), 'la pancarte de leur maison est en main');
+  const b = await lire(() => { const c = window.jeu.session.nommer.contours()[0]; const [x, y] = [c.map((q) => q.x), c.map((q) => q.y)]; return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; });
+  await poserIci({ x: (b.x0 + b.x1) / 2 + 1.3, y: b.y1 + 0.35 });
+  await page.locator('.roulette .nom-lieu').fill('La Boulange');
+  await t.toucher(await milieu('.roulette .garder-nom'));
+  verifier(await lire((x) => Object.values(window.jeu.session.partie.etat.simulation.lieux.pancartes).some((l) => l.lieu === `maison/${x}` && l.nom === 'La Boulange'), vide), 'leur maison a son nom');
+  await photo('leur-maison');
+  await lire((x) => { window.jeu.session.roulette.fermer(); window.jeu.session.familles.ouvrir(x); }, famille);
+  await o.attendre(800);
+  await t.toucher(await milieu('.carte-famille .titre-lieu'));
+  await o.attendre(700);
+  verifier((await carte.locator('input:visible').count()) === 2, 'deux champs sur place');
+  await enEntier('.carte-famille', 'les deux champs');
+  await photo('leurs-noms');
+  await carte.locator('input').first().fill('Durand');
+  await t.toucher(await milieu('.noms-famille .garder-nom'));
+  await o.attendre(800);
+  verifier(/Les Durand/.test(await carte.innerText()) && /La Boulange/.test(await carte.innerText()), `les deux noms (${await carte.innerText()})`);
+  await o.contexte.close();
+  console.log(`Poser une pancarte, nommer, le même nom, la page Lieux, les noms en Regarder, enlever ; une famille logée (${vue}).`);
+}
+
+const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -7837,7 +7994,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);

@@ -71,6 +71,10 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   }, { passive: false });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  /** Sur un petit écran, le menu s'ouvre parfois sous le doigt qui le demande : en se levant, ce doigt-là ne choisit rien. */
+  let pose = false;
+  element.addEventListener('pointerdown', () => { pose = true; }, true);
+  element.addEventListener('click', (e) => { if (e.detail && !pose) e.stopPropagation(); }, true);
   const faire = (c: Cran): HTMLElement => {
     const nom = h('b', '');
     const sous = h('span', 'sous-cran');
@@ -106,6 +110,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       element.hidden = !r.ouverte;
       if (!r.ouverte) {
         signature = '';
+        pose = false;
         return;
       }
       const { place, crans, index } = r;
