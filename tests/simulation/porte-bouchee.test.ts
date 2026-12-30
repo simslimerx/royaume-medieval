@@ -45,9 +45,18 @@ describe('la porte d’une maison', () => {
     expect(S.alertes(chezLui(e, 0)).some((a) => a.id.startsWith('enferme:'))).toBe(false);
     e = S.avancer(chezLui(e, 0.6), 2);
     expect(lui(e).besoins.faim).toBeGreaterThan(0.6);
-    expect(S.alertes(e).find((a) => a.id.startsWith('enferme:'))).toMatchObject({ niveau: 'grave', phrase: 'Tu es enfermé : quelque chose bouche la sortie. Déplace ce qui est devant la porte.' });
+    expect(S.alertes(e).find((a) => a.id.startsWith('enferme:'))).toMatchObject({ niveau: 'grave', ou: { x: porte.x + 0.9, y: porte.y + 1.7 }, phrase: 'Tu es enfermé : quelque chose bouche la sortie. Déplace ce qui est devant la porte.' });
     const libre = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 6);
     expect(lui(libre).besoins.faim).toBeLessThan(0.4);
     expect(S.alertes(libre).some((a) => a.id.startsWith('enferme:'))).toBe(false);
+  });
+  it('fermée par une palissade en U, l’alerte ne parle pas d’un objet : elle mène devant la porte', () => {
+    const [x, y] = [porte.x, porte.y];
+    const pose = donner(D.e, 'pain', 30, { x: x + 5, y: y + 9 });
+    const u = [{ x: x - 2, y: y + 0.1 }, { x: x - 2, y: y + 3 }, { x: x + 2, y: y + 3 }, { x: x + 2, y: y + 0.1 }];
+    const e = S.avancer(chezLui(batiTout(ok(M.creerTraceObjet(pose, { type: 'palissade', points: u })).etat), 0.6), 1);
+    const a = S.alertes(e).find((q) => q.id.startsWith('enferme:'));
+    expect(a).toMatchObject({ niveau: 'grave', phrase: 'Tu es enfermé : des murs ou une clôture ferment la sortie. Ouvre un passage devant la porte.' });
+    expect(Math.hypot(a!.ou!.x - x, a!.ou!.y - y)).toBeLessThan(1);
   });
 });

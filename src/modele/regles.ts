@@ -375,6 +375,14 @@ function fermeraitUnAbord(etat: EtatJeu, e: ExterieurPose): boolean {
 }
 /** Au plus près d'une porte, dehors (m), et à quelle distance de là on doit pouvoir poser le pied : ce que demande le passage d'une porte (`liensDe`, dans la simulation). */
 const SEUIL = { devant: 0.45, portee: 1 };
+/** Juste devant chacune de ses portes sur le dehors, où l'on doit pouvoir poser le pied. `pieces` : les pièces fermées d'alentour. */
+function seuilsDehors(h: PlanMaison, pieces: readonly (readonly Vec[])[]): Vec[] {
+  const o = versMonde(h, { x: 0, y: 0 });
+  return placerOuvertures(h).filter((x) => x.ouverture.type === 'porte').flatMap((x) => {
+    const [c, n] = [versMonde(h, x.centre), versMonde(h, x.segment.normale)];
+    return [1, -1].map((s) => ({ x: c.x + (n.x - o.x) * s * SEUIL.devant, y: c.y + (n.y - o.y) * s * SEUIL.devant }));
+  }).filter((p) => !pieces.some((c) => contient(c, p)));
+}
 /** Posé là, enfermerait-il les gens d'une maison ? Il prend le devant de sa dernière porte sur le dehors. */
 function boucheraitLaPorte(etat: EtatJeu, e: ExterieurPose): boolean {
   const pres = rayonGenant(e) + SEUIL.devant + SEUIL.portee + 3;
@@ -383,16 +391,22 @@ function boucheraitLaPorte(etat: EtatJeu, e: ExterieurPose): boolean {
   const pieces = maisons.flatMap(contoursFermes);
   const objets = objetsAutour(etat, elargir(boite([e]), pres + 6)).filter((x) => x.id !== e.id);
   return maisons.some((h) => {
-    const o = versMonde(h, { x: 0, y: 0 });
-    const seuils = placerOuvertures(h).filter((x) => x.ouverture.type === 'porte').flatMap((x) => {
-      const [c, n] = [versMonde(h, x.centre), versMonde(h, x.segment.normale)];
-      return [1, -1].map((s) => ({ x: c.x + (n.x - o.x) * s * SEUIL.devant, y: c.y + (n.y - o.y) * s * SEUIL.devant }));
-    }).filter((p) => !pieces.some((c) => contient(c, p)));
+    const seuils = seuilsDehors(h, pieces);
     // Le plus souvent, il est loin de toutes : rien à chercher.
     if (!seuils.some((p) => distance(p, e) < pres)) return false;
     const libre = (l: readonly ExterieurPose[]): boolean => seuils.some((p) => abordable(etat, p, SEUIL.portee, l));
     return !libre([...objets, e]) && libre(objets);
   });
+}
+/** L'objet qui, à lui seul, bouche la sortie de cette maison ; null : c'est autre chose, ou plusieurs. `porte` : où elle donne dehors. */
+export function boucheLaPorte(etat: EtatJeu, h: PlanMaison): { objet: ExterieurPose | null; porte: Vec | null } {
+  const autour = elargir(boite(contoursFermes(h).flat()), 8);
+  const seuils = seuilsDehors(h, maisonsAutour(etat, autour, 0).flatMap(contoursFermes));
+  const objets = objetsAutour(etat, autour);
+  const libre = (l: readonly ExterieurPose[]): boolean => seuils.some((p) => abordable(etat, p, SEUIL.portee, l));
+  const loin = (e: ExterieurPose): number => Math.min(...seuils.map((p) => distance(p, e)));
+  const objet = seuils.length && !libre(objets) ? [...objets].sort((x, y) => loin(x) - loin(y)).find((e) => libre(objets.filter((x) => x !== e))) : undefined;
+  return { objet: objet ?? null, porte: seuils[0] ?? null };
 }
 const porteeMeuble = (m: MeublePose): number => { const t = tailleMeuble(m); return Math.hypot(t.l, t.h) / 2 + 1; };
 /** Un meuble qui se tient `seul`, posé à l'air libre ou dans une maison : ni dans un objet, ni dans un autre meuble de cette sorte, et avec un côté libre. */

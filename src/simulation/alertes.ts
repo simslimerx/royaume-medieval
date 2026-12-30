@@ -20,6 +20,7 @@ import { lieuClos } from './chemin';
 import { maisonOu } from './gens';
 import { estCouverte, estFait } from './bati';
 import { reste as reste_ } from './caravane';
+import { boucheLaPorte } from '../modele/regles';
 import { trouvaille } from './montagne';
 import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
@@ -256,7 +257,13 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     const maison = maisonOu(m, p);
     if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', `est enfermé${e} : perce une porte dans cette maison.`), plus);
     // Une chose posée devant la porte, un mur refermé : ce dont il a besoin est là, dehors, et il n'y va pas.
-    else if (p.etage === undefined && Math.max(b.faim, b.froid, b.soif ?? 0) >= 0.5 && enferme(m, p)) dit(`enferme:${p.id}`, 'grave', maison ? dire(p, 'es enfermé : quelque chose bouche la sortie. Déplace ce qui est devant la porte.', `est enfermé${e} : quelque chose bouche la sortie. Déplace ce qui est devant la porte.`) : dire(p, 'es enfermé : ouvre un passage dans ce qui t’entoure.', `est enfermé${e} : ouvre un passage dans ce qui l’entoure.`), plus);
+    else if (p.etage === undefined && Math.max(b.faim, b.froid, b.soif ?? 0) >= 0.5 && enferme(m, p)) {
+      const { objet, porte } = maison ? boucheLaPorte(m.etat, maison) : { objet: null, porte: null };
+      const quoi = objet ? 'quelque chose bouche la sortie. Déplace ce qui est devant la porte.' : maison ? 'des murs ou une clôture ferment la sortie. Ouvre un passage devant la porte.' : null;
+      // Elle mène à ce qu'il faut déplacer, pas à celui qui attend derrière.
+      const ou = objet ?? porte;
+      dit(`enferme:${p.id}`, 'grave', dire(p, `es enfermé : ${quoi ?? 'ouvre un passage dans ce qui t’entoure.'}`, `est enfermé${e} : ${quoi ?? 'ouvre un passage dans ce qui l’entoure.'}`), ou ? { ...plus, ou: { x: ou.x, y: ou.y } } : plus);
+    }
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
     const avecFoyer = sansFeu ? { ...plus, poser: { type: FOYER, nom: 'Poser un foyer', maisonId: logis[0]!.id } } : plus;
