@@ -1,4 +1,4 @@
-import { type IdBijou, IDS_BIJOUX, estBijou } from '../donnees/recettes';
+import { BIJOUX, type IdBijou, IDS_BIJOUX, estBijou } from '../donnees/recettes';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import { coutRessource } from '../economie';
 import { de } from '../economie/elision';
@@ -10,7 +10,7 @@ import { prendre } from './stocks';
 
 /**
  * Les bijoux (chapitre 6). Une marchandise comme une autre pour qui les porte et les range ; ici, ce qu'ils ont de plus : on en offre un, on en donne un en dot, on en met un en gage.
- * Un bijou engagé reste chez soi et compte encore pour l'estime, mais il ne se vend, ne s'offre et ne se donne plus. Rien n'existe dans l'état tant que l'on n'en a pas.
+ * Un bijou engagé reste chez soi ; il ne se met, ne se vend, ne s'offre et ne se donne plus. Un bijou porté (`habits.ts`) n'est plus en réserve : il ne part ni en vente, ni en cadeau, ni en dot, ni en gage. Rien n'existe dans l'état tant que l'on n'en a pas.
  */
 type Sim = Pick<Monde, 'sim'>;
 /** Tous ceux des réserves et des tas, comptés à l'unité. */
@@ -45,7 +45,7 @@ export function saisirUnBijou(m: Monde, r: IdBijou): boolean {
   remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, r, -1) });
   return true;
 }
-export const unBijou = (r: IdBijou): string => `un ${RESSOURCES[r].compte[0]}`;
+export const unBijou = (r: IdBijou): string => `${BIJOUX[r].forme === 'couronne' ? 'une' : 'un'} ${RESSOURCES[r].compte[0]}`;
 /** « avec 200 pièces et un anneau d’argent ». */
 export const direDot = (n: number, bijou?: IdBijou): string => `avec ${[...(n > 0 || bijou === undefined ? [`${n} pièces`] : []), ...(bijou === undefined ? [] : [unBijou(bijou)])].join(' et ')}`;
 export const aucunBijou = (r: IdBijou): string => `Tu n’as pas ${de(RESSOURCES[r].compte[0])} à donner.`;

@@ -12,7 +12,7 @@ export const TROPHEES: ReadonlySet<string> = new Set(['bois_cerf', 'hure_sanglie
 /** Ce qui se range à la perche et dans les armoires : peaux, cuirs, fourrures, étoffes, et ce qui sert à les faire. */
 const ETOFFES: readonly IdRessource[] = ['peaux', 'cuir', 'fourrures', 'laine', 'lin', 'fil', 'tissu', 'vetements', 'habits_paysan', 'habits_chauds', 'habits_metier', 'beaux_habits', 'habits_noblesse', 'habits_cour', 'manteaux', 'capuchons', 'chapeaux', 'chaperons', 'tapis', 'plumes', 'teinture', 'cire'];
 /** Les bijoux (`BIJOUX`, `recettes.ts`) : ce qui en garde un les garde tous. */
-const BIJOUX_GARDES: readonly IdRessource[] = ['bijoux_anneau_cuivre', 'bijoux_bracelet_cuivre', 'bijoux_argent', 'bijoux_bracelet_argent', 'bijoux_anneau_or', 'bijoux_collier_argent', 'bijoux', 'bijoux_bracelet_or', 'bijoux_emeraude', 'bijoux_collier_lapis', 'bijoux_bracelet_emeraude', 'bijoux_diamant'];
+const BIJOUX_GARDES: readonly IdRessource[] = ['bijoux_anneau_cuivre', 'bijoux_bracelet_cuivre', 'bijoux_argent', 'bijoux_bracelet_argent', 'bijoux_anneau_or', 'bijoux_collier_argent', 'bijoux', 'bijoux_bracelet_or', 'bijoux_diademe_lapis', 'bijoux_emeraude', 'bijoux_collier_lapis', 'bijoux_bracelet_emeraude', 'bijoux_diamant', 'bijoux_couronne'];
 /** Ce qu'un atelier de la maison fait naître tout fait : ni commandé, ni acheté. */
 export const D_ATELIER: ReadonlySet<string> = new Set(['tapisserie']);
 /** Des peaux et des tapis de taille fixe, étendus par terre : on marche dessus, et un tas peut s'y poser à côté. */

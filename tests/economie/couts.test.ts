@@ -142,7 +142,7 @@ describe('les serres et les bijoux', () => {
 
   it('les bijoux, du moins cher au plus cher, et trois sous cent pièces', () => {
     const prix = IDS_BIJOUX.map((r) => coutBijou(r).total);
-    expect(prix).toEqual([32, 64, 85, 150, 160, 215, 290, 320, 420, 540, 540, 670]);
+    expect(prix).toEqual([32, 64, 85, 150, 160, 215, 280, 290, 320, 420, 540, 540, 670, 960]);
     expect(coutBijou('bijoux').total).toBeCloseTo(V('or') + V('lapis_lazuli') + 2 * S('orfevre'));
     for (const r of IDS_BIJOUX) expect(coutRessource(r)).toBeCloseTo(coutBijou(r).total);
     expect(CHEFS_D_OEUVRE.map((x) => coutMeuble(x).total)).toEqual([850, 1520, 2400, 3370]);

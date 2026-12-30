@@ -84,6 +84,6 @@ export function portrait(peintre: Peintre, cle: string, nom: string, personne: P
     ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
     dessinerPersonne(ctx, personne, { angle: Math.PI / 2, pose: 'attendre', phase: 0.3, objetPorte: null });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-  }), { nom, cle: `portrait/${cle}` });
+  }), { nom, cle: `portrait/${cle}${personne.porte ? `/${personne.porte.habit ?? ''}/${personne.porte.manteau ?? ''}/${personne.porte.tete ?? ''}` : ''}` });
   return c;
 }

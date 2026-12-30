@@ -7,7 +7,9 @@ import { villageDe } from './familles-compte';
 import type { Famille } from './familles-etat';
 import { degreDe, valeurMaison } from './familles-maisons';
 import { RANGS } from './donnees/richesse';
-import { enReserve, habitDe, porte, porterDepuisLeDebut } from './habits';
+import { enReserve, habitDe, parerDOffice, porte, porterDepuisLeDebut } from './habits';
+import { inscrireAuLivre } from './lignee';
+import { estBijou } from '../donnees/recettes';
 import { MINUTES_JOUR, type Monde } from './monde';
 import { estNourriture } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -94,6 +96,9 @@ export const activerTenue = (etat: EtatJeu): ResultatTache =>
     const neuf = !(m.sim.pas > 0 || rangDe(m) > 1);
     m.sim.roles = { ...m.sim.roles, tenue: { depuis: m.sim.pas, ...(!neuf && { offert: true as const }) } };
     if (!neuf && !habitDe(m, ID_JOUEUR)) porterDepuisLeDebut(m, ID_JOUEUR, habitDuCran(rangDe(m)));
+    // Seuls comptent maintenant les bijoux portés : les meilleurs se mettent d'eux-mêmes, cette fois-là, pour que l'estime n'en souffre pas.
+    const bijoux = neuf ? 0 : parerDOffice(m, ID_JOUEUR);
+    if (bijoux) inscrireAuLivre(m, { quoi: 'parure', qui: [ID_JOUEUR], n: bijoux });
     return undefined;
   });
 const habitDuCran = (cran: number): IdHabit => HABIT_DU_CRAN[Math.max(1, Math.min(HABIT_DU_CRAN.length, cran)) - 1]!;
@@ -117,19 +122,20 @@ export interface VuePlaces {
   places: readonly VuePlace[];
   /** Part du froid arrêtée en tout, dehors. */
   froid: number;
-  /** Points d'estime par jour de ce qu'il porte ; tous ensemble, `ESTIME_HABITS_MAX` au plus. */
+  /** Points d'estime par jour de ce qu'il porte. Au village, tous les habits ensemble donnent `ESTIME_HABITS_MAX` au plus, et les bijoux avec les chefs-d'œuvre `BIJOUX_CHEZ_SOI.max`. */
   estime: number;
   /** « Reçu partout, jusque chez les bourgeois. » Le personnage seul, et si la règle existe dans ce pays. */
   recu?: string;
   accueil?: readonly VueAccueil[];
 }
-const enObjet = (o: IdPorte): ObjetPorte => { const { un, froid, estime } = PORTABLES[o]; return { objet: o, nom: un.charAt(0).toUpperCase() + un.slice(1), froid, estime }; };
+/** Un bijou ne compte pour l'estime que sur le personnage du joueur. */
+const enObjet = (o: IdPorte, id: string): ObjetPorte => { const { un, froid, estime: e } = PORTABLES[o]; const estime = estBijou(o) && id !== ID_JOUEUR ? 0 : e; return { objet: o, nom: un.charAt(0).toUpperCase() + un.slice(1), froid, estime }; };
 /** Tout ce qu'il faut à l'écran pour habiller quelqu'un de chez toi. Null : ce n'est pas l'un des tiens. */
 export function vuePlaces(m: Sim, id: string): VuePlaces | null {
   if (!m.sim.roles || !m.sim.personnes.some((p) => p.id === id && p.statut !== 'libre')) return null;
   const places = (Object.keys(PLACES) as Place[]).map((place): VuePlace => {
     const o = porte(m, id, place);
-    return { place, nom: PLACES[place], ...(o && { porte: enObjet(o) }), offres: IDS_PORTABLES.filter((x) => x !== o && PORTABLES[x].place === place).flatMap((x) => { const la = enReserve(m, x, id); return la ? [{ ...enObjet(x), la }] : []; }) };
+    return { place, nom: PLACES[place], ...(o && { porte: enObjet(o, id) }), offres: IDS_PORTABLES.filter((x) => x !== o && PORTABLES[x].place === place).flatMap((x) => { const la = enReserve(m, x, id); return la > 0 ? [{ ...enObjet(x, id), la }] : []; }) };
   });
   const mis = places.flatMap((x) => x.porte ?? []);
   const recu = id === ID_JOUEUR ? direOu(m, cranDe(m, id)) : null;

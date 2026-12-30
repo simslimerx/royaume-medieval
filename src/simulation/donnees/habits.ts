@@ -1,4 +1,6 @@
-import type { IdRessource } from '../../donnees/ressources';
+import { BIJOUX, type FormeBijou, type IdBijou, IDS_BIJOUX } from '../../donnees/recettes';
+import { RESSOURCES, type IdRessource } from '../../donnees/ressources';
+import { BIJOUX_CHEZ_SOI } from './roles';
 
 /**
  * Les habits de la table de couture (chapitre 6) : tous leurs nombres. Aucune logique ici. Décision du créateur : ils ne s'usent pas et ne sont pas un besoin
@@ -39,15 +41,17 @@ export const COIFFES = {
   chaperons: { un: 'un chaperon', froid: 0.04 },
 } as const satisfies Partial<Record<IdRessource, { un: string; froid: number }>>;
 export type IdCoiffe = keyof typeof COIFFES;
-export type IdPorte = IdHabit | 'manteaux' | IdCoiffe;
-/** Les six places où se porte ce que l'on met : une chose par place. Cou, poignet et doigt attendent les bijoux de l'orfèvre. */
+export type IdPorte = IdHabit | 'manteaux' | IdCoiffe | IdBijou;
+/** Les six places où se porte ce que l'on met : une chose par place. */
 export const PLACES = { tete: 'Tête', cou: 'Cou', habit: 'Habit', manteau: 'Manteau', poignet: 'Poignet', doigt: 'Doigt' } as const;
 export type Place = keyof typeof PLACES;
-export interface FichePorte { readonly place: Place; readonly un: string; /** Part du froid qu'il arrête. */ readonly froid: number; /** Points d'estime par jour, porté. */ readonly estime: number }
+export interface FichePorte { readonly place: Place; readonly un: string; /** Part du froid qu'il arrête. */ readonly froid: number; /** Points d'estime par jour, porté. Un bijou ne compte que sur le personnage du joueur. */ readonly estime: number }
+const PLACE_DU_BIJOU: Readonly<Record<FormeBijou, Place>> = { diademe: 'tete', couronne: 'tete', collier: 'cou', bracelet: 'poignet', anneau: 'doigt' };
 /** Tout ce qui se porte, et où. Ajouter un objet ici suffit pour qu'il se mette, s'enlève et se lise. */
 export const PORTABLES: Readonly<Record<IdPorte, FichePorte>> = {
   ...(Object.fromEntries(IDS_HABITS.map((h) => [h, { place: 'habit', un: HABITS[h].un, froid: HABITS[h].froid, estime: HABITS[h].estime }])) as Record<IdHabit, FichePorte>),
   manteaux: { place: 'manteau', un: MANTEAU.un, froid: MANTEAU.froid, estime: 0 },
+  ...(Object.fromEntries(IDS_BIJOUX.map((b) => [b, { place: PLACE_DU_BIJOU[BIJOUX[b].forme], un: `${BIJOUX[b].forme === 'couronne' ? 'une' : 'un'} ${RESSOURCES[b].compte[0]}`, froid: 0, estime: BIJOUX_CHEZ_SOI.par[b] }])) as Record<IdBijou, FichePorte>),
   ...(Object.fromEntries(Object.entries(COIFFES).map(([c, f]) => [c, { place: 'tete', ...f, estime: 0 }])) as Record<IdCoiffe, FichePorte>),
 };
 export const IDS_PORTABLES = Object.keys(PORTABLES) as readonly IdPorte[];

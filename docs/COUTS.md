@@ -33,14 +33,16 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Bracelet d’argent | 150 | 15 jours |
 | Anneau d’or | 160 | 16 jours |
 | Collier d’argent | 215 | 22 jours |
+| Diadème au lapis-lazuli | 280 | 28 jours |
 | Anneau au lapis-lazuli | 290 | 29 jours |
 | Bracelet d’or | 320 | 32 jours |
 | Collier à l’émeraude | 420 | 42 jours |
 | Collier de lapis-lazuli | 540 | 54 jours |
 | Bracelet à l’émeraude | 540 | 54 jours |
 | Diadème au diamant | 670 | environ 2 mois |
+| Couronne à l’émeraude | 960 | environ 3 mois |
 
-## Les 102 ressources
+## Les 104 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (48)
@@ -135,7 +137,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
-### Biens et outils (34)
+### Biens et outils (36)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -166,6 +168,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Bracelets d’argent (bracelet) | 6 | 150 |
 | Colliers d’argent (collier) | 6 | 215 |
 | Anneaux d’or (anneau) | 7 | 160 |
+| Diadèmes au lapis-lazuli (diadème) | 7 | 280 |
 | Anneaux au lapis-lazuli (anneau) | 7 | 290 |
 | Bracelets d’or (bracelet) | 7 | 320 |
 | Habits de haute noblesse (habit de haute noblesse) | 7 | 342 |
@@ -173,6 +176,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Colliers de lapis-lazuli (collier) | 7 | 540 |
 | Bracelets à l’émeraude (bracelet) | 7 | 540 |
 | Diadèmes au diamant (diadème) | 8 | 670 |
+| Couronnes à l’émeraude (couronne) | 8 | 960 |
 
 ## Minerais, métaux et richesse
 Plus une famille est riche, plus ses meubles demandent des matériaux rares. **Le bois, l’argile et la pierre suffisent pour vivre.** Un meuble ne demande jamais un matériau d’un rang plus haut que le sien : ce qu’on tire de la montagne décide donc de ce qu’on peut offrir. Le bronze se fond avec quatre parts de cuivre et une d’étain ; l’acier est du fer longtemps travaillé au charbon ; le grès et le calcaire viennent des carrières.
@@ -282,12 +286,14 @@ Chacune est une chose à part, que l’on range, que l’on offre et que l’on 
 | Bracelet d’argent | 6 | 2 barres d’argent, 1,5 jour d’orfèvre | 150 |
 | Anneau d’or | 7 | 1 pépite d’or, 1 jour d’orfèvre | 160 |
 | Collier d’argent | 6 | 3 barres d’argent, 2 jours d’orfèvre | 215 |
+| Diadème au lapis-lazuli | 7 | 2 barres d’argent, 1 pierre de lapis-lazuli, 2,5 jours d’orfèvre | 280 |
 | Anneau au lapis-lazuli | 7 | 1 pépite d’or, 1 pierre de lapis-lazuli, 2 jours d’orfèvre | 290 |
 | Bracelet d’or | 7 | 2 pépites d’or, 2 jours d’orfèvre | 320 |
 | Collier à l’émeraude | 7 | 1 pépite d’or, 1 émeraude, 3 jours d’orfèvre | 420 |
 | Collier de lapis-lazuli | 7 | 2 pépites d’or, 2 pierres de lapis-lazuli, 3 jours d’orfèvre | 540 |
 | Bracelet à l’émeraude | 7 | 2 pépites d’or, 1 émeraude, 3 jours d’orfèvre | 540 |
 | Diadème au diamant | 8 | 1 pépite d’or, 1 diamant, 5 jours d’orfèvre | 670 |
+| Couronne à l’émeraude | 8 | 3 pépites d’or, 2 émeraudes, 6 jours d’orfèvre | 960 |
 
 ### Les serres
 Deux serres à poser d’un bloc, une petite et une grande. Il en faut au moins une pour cultiver des légumes de serre, toute l’année.

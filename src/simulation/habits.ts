@@ -1,10 +1,13 @@
+import { IDS_BIJOUX, estBijou } from '../donnees/recettes';
+import { de } from '../economie/elision';
 import type { EtatJeu } from '../jeu/contrat';
+import { gardeEnGage } from './bijoux';
 import { meubleDe } from './bati';
 import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, PORTABLES, type Place } from './donnees/habits';
 import type { Personne } from './contrat';
 import { type Monde, changer, noter, quantite, remplacer } from './monde';
 import { logementDe } from './roche';
-import { deposer, placePour, prendre } from './stocks';
+import { deposer, placePour, poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { reservePour } from './travaux';
 
@@ -61,7 +64,7 @@ export function estimeDesHabits(m: Sim): number {
   return l ? Math.min(ESTIME_HABITS_MAX, m.sim.personnes.reduce((n, p) => { const h = p.statut === 'libre' ? undefined : l[p.id]; return n + (h ? HABITS[h].estime : 0); }, 0)) : 0;
 }
 /** « d’habit chaud », « de vêtements ». */
-const sansArticle = (o: IdPorte): string => { const x = unDe(o).replace(/^(?:des|un) /, ''); return /^h/.test(x) ? `d’${x}` : `de ${x}`; };
+const sansArticle = (o: IdPorte): string => de(unDe(o).replace(/^(?:des|une?) /, ''));
 /** Un habit porté sans que personne l'ait cousu ici : offert à l'entrée de la règle (`tenue.ts`). Déclaré au départ, et porté aussitôt. */
 export function porterDepuisLeDebut(m: Monde, id: string, o: IdPorte): void {
   noter(m, 'depart', o, 1);
@@ -74,8 +77,8 @@ export interface VueHabits {
   /** Les autres sortes que l'on a en réserve, et combien. */
   offres: readonly { habit: IdHabit; la: number }[];
 }
-/** Combien l'on en a à lui mettre : dans les réserves, et dans ses propres bras. */
-export const enReserve = (m: Sim, o: IdPorte, id?: string): number => Math.floor(m.sim.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : quantite(s.contenu, o)), quantite(m.sim.personnes.find((p) => p.id === id)?.porte ?? {}, o)) + 1e-6);
+/** Combien l'on en a à lui mettre : dans les réserves, et dans ses propres bras. Un bijou en gage ne se met pas. */
+export const enReserve = (m: Sim, o: IdPorte, id?: string): number => Math.floor(m.sim.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : quantite(s.contenu, o)), quantite(m.sim.personnes.find((p) => p.id === id)?.porte ?? {}, o)) + 1e-6) - gardeEnGage(m, o);
 /** Null : ce n'est pas quelqu'un de chez toi, ou il n'y a rien à en dire. */
 export function vueHabits(m: Sim, id: string): VueHabits | null {
   const p = m.sim.personnes.find((x) => x.id === id);
@@ -93,6 +96,41 @@ function rendre(m: Monde, id: string, o: IdPorte): boolean {
   remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, o, 1) });
   return false;
 }
+/** Prend cette chose des réserves, sinon dans ses propres bras, et la lui met. À n'appeler que si `enReserve` en compte une. Rend celle d'avant. */
+function enfiler(m: Monde, id: string, o: IdPorte): { avant?: IdPorte; range?: boolean } {
+  let reste = 1;
+  for (const s of [...m.sim.stocks]) {
+    const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, o));
+    if (n > 0) { prendre(m, s, o, n); reste -= n; }
+  }
+  const p = m.sim.personnes.find((x) => x.id === id)!;
+  if (reste > 0) remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, o, -reste) });
+  noter(m, 'utilise', o, 1);
+  const place = placeDe(o);
+  const avant = porte(m, id, place);
+  const range = avant && rendre(m, id, avant);
+  vetir(m, id, place, o);
+  return avant ? { avant, range: !!range } : {};
+}
+/** Une seule fois, dans une partie d'avant : les meilleurs bijoux que l'on possède vont aux places libres du personnage. Combien il en a mis. */
+export function parerDOffice(m: Monde, id: string): number {
+  let n = 0;
+  for (const place of ['tete', 'cou', 'poignet', 'doigt'] as const) {
+    if (porte(m, id, place)) continue;
+    const b = IDS_BIJOUX.filter((x) => placeDe(x) === place && enReserve(m, x, id) >= 1).sort((x, y) => PORTABLES[y].estime - PORTABLES[x].estime)[0];
+    if (b) { enfiler(m, id, b); n++; }
+  }
+  return n;
+}
+/** Qui s'en va, se marie ailleurs ou s'éteint laisse les bijoux à la maison : ils retournent en réserve, ou aux pieds du personnage. Ses habits partent avec lui. */
+export function reprendreLesBijoux(m: Monde, id: string): void {
+  const moi = m.sim.personnes.find((p) => p.statut === 'joueur') ?? m.sim.personnes[0];
+  for (const o of Object.values(m.sim.roles?.parures?.[id] ?? {})) if (estBijou(o) && moi) {
+    noter(m, 'rendu', o, 1);
+    const s = reservePour(m, o, 1, moi);
+    if (s && placePour(m.etat, s, o) >= 1 - 1e-6) deposer(m, s, o, 1); else poserASol(m, o, 1, moi.x, moi.y, moi.etage);
+  }
+}
 const chezToi = (m: Monde, id: string): Personne | undefined => (m.sim.roles ? m.sim.personnes.find((x) => x.id === id && x.statut !== 'libre') : undefined);
 /** Mettre une chose des réserves, à sa place. Celle d'avant se range (`rendre`). */
 export const mettreSurLui = (recu: EtatJeu, id: string, o: IdPorte): ResultatTache =>
@@ -102,17 +140,8 @@ export const mettreSurLui = (recu: EtatJeu, id: string, o: IdPorte): ResultatTac
     const place = placeDe(o);
     const avant = porte(m, id, place);
     if (avant === o) return { raison: 'C’est déjà ce qu’on lui voit porter.' };
-    if (!enReserve(m, o, id)) return { raison: `Tu n’as pas ${sansArticle(o)} en réserve : on en coud sur une table de couture.` };
-    let reste = 1;
-    for (const s of [...m.sim.stocks]) {
-      const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, o));
-      if (n > 0) { prendre(m, s, o, n); reste -= n; }
-    }
-    // Il l'avait dans les bras.
-    if (reste > 0) remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, o, -reste) });
-    noter(m, 'utilise', o, 1);
-    const range = avant && rendre(m, id, avant);
-    vetir(m, id, place, o);
+    if (enReserve(m, o, id) < 1) return { raison: `Tu n’as pas ${sansArticle(o)} ${estBijou(o) ? 'que l’on puisse mettre : l’orfèvre en fait' : 'en réserve : on en coud sur une table de couture'}.` };
+    const { range } = enfiler(m, id, o);
     const toi = p.statut === 'joueur';
     return { avis: `${toi ? 'Tu portes' : `${p.nom} porte`} maintenant ${unDe(o)}.${avant ? ` Ce qu’il y avait avant ${range ? 'est retourné en réserve' : `est dans ${toi ? 'tes' : 'ses'} bras : il n’y a plus de place pour le ranger`}.` : ''}` };
   });

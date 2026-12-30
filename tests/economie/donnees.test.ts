@@ -38,7 +38,7 @@ const recettes: [string, Recette][] = [
 
 describe('les ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(102);
+    expect(ressources).toHaveLength(104);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
       'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'gres', 'calcaire', 'teinture', 'plumes', 'oeufs', 'sel',
@@ -53,7 +53,7 @@ describe('les ressources', () => {
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux', 'bronze', 'acier']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
     expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'habits_paysan', 'habits_chauds', 'habits_metier', 'beaux_habits', 'habits_noblesse', 'habits_cour', 'manteaux', 'capuchons', 'chapeaux', 'chaperons', 'cuir', 'tapis', 'meubles', 'poterie', 'bouteilles', 'bougies', 'livres', ...IDS_BIJOUX, 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 48, importee: 1, construction: 10, nourriture: 9, bien: 34 });
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 48, importee: 1, construction: 10, nourriture: 9, bien: 36 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -93,12 +93,12 @@ describe('les ressources', () => {
     expect(ressources.filter((r) => !utiles.has(r.id) && !auFour.has(r.id) && !finales.includes(r.id)).map((r) => r.id)).toEqual([]);
     // Plus aucune n'attend : toutes se trouvent ou se font.
     expect(ressources.filter((r) => r.attend).map((r) => r.id)).toEqual([]);
-    expect(IDS_BIJOUX).toHaveLength(12);
+    expect(IDS_BIJOUX).toHaveLength(14);
   });
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(102);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(104);
   });
 });
 

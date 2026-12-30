@@ -283,6 +283,7 @@ function dire(l: Ligne, mene: string | null, sexe: Sexe): string {
     case 'fin': return `${nom} s’éteint paisiblement, à ${ans(l.n ?? 0)}.`;
     case 'dot': return `${nom} part se marier, ${direDot(l.n ?? 0, l.bijou)}.`;
     case 'couleurs': return `La maison prend ses couleurs : ${l.mot ?? 'les siennes'}.`;
+    case 'parure': return tu(l.n === 1 ? 'Tu mets ton plus beau bijou : c’est porté qu’on le remarque.' : 'Tu mets tes plus beaux bijoux : c’est portés qu’on les remarque.', l.n === 1 ? '* met son plus beau bijou.' : '* met ses plus beaux bijoux.');
     case 'terre': return `${nom} s’établit sur sa terre.`;
   }
 }
@@ -294,7 +295,7 @@ function sexeDans(s: NonNullable<EtatJeu['simulation']>, l: Ligne): Sexe {
 }
 const SUJETS: Readonly<Record<Ligne['quoi'], SujetChronique>> = {
   mariage: 'mariage', dot: 'mariage', naissance: 'naissance', adoption: 'naissance', aide: 'personne', apprend: 'personne', metier: 'personne', passage: 'personne', terre: 'personne', niveau: 'rang',
-  maison: 'maison', fin: 'deces', puits: 'autre', mine: 'autre', four: 'autre', nom: 'autre', fete: 'autre', couleurs: 'autre',
+  maison: 'maison', fin: 'deces', puits: 'autre', mine: 'autre', four: 'autre', nom: 'autre', fete: 'autre', couleurs: 'autre', parure: 'autre',
 };
 const SUJETS_VILLAGE: Readonly<Record<LigneVillage['quoi'], SujetChronique>> = { naissance: 'naissance', mariage: 'mariage', fin: 'deces', part: 'mariage', reprise: 'maison' };
 const SAISONS_DITES = ['ce printemps', 'cet été', 'cet automne', 'cet hiver'] as const;

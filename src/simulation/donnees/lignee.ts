@@ -38,7 +38,7 @@ export const COUR = {
   depart: [30, 50], lettre: [45, 60],
   promenade: 8, offrir: 4, aSonGout: 12, fete: 10,
   /** Un bijou plaît à tous ; pour son prix, l'anneau plus que les autres. */
-  bijoux: { bijoux_anneau_cuivre: 10, bijoux_bracelet_cuivre: 8, bijoux_argent: 15, bijoux_bracelet_argent: 12, bijoux_anneau_or: 20, bijoux_collier_argent: 13, bijoux: 24, bijoux_bracelet_or: 15, bijoux_emeraude: 20, bijoux_collier_lapis: 20, bijoux_bracelet_emeraude: 20, bijoux_diamant: 26 } as Readonly<Record<IdBijou, number>>,
+  bijoux: { bijoux_anneau_cuivre: 10, bijoux_bracelet_cuivre: 8, bijoux_argent: 15, bijoux_bracelet_argent: 12, bijoux_anneau_or: 20, bijoux_collier_argent: 13, bijoux: 24, bijoux_bracelet_or: 15, bijoux_diademe_lapis: 17, bijoux_emeraude: 20, bijoux_collier_lapis: 20, bijoux_bracelet_emeraude: 20, bijoux_diamant: 26, bijoux_couronne: 26 } as Readonly<Record<IdBijou, number>>,
   /** Heures de promenade, et mètres de la boucle ; jours entre deux cadeaux. */
   duree: 1, tour: 26, entreCadeaux: 3,
   /** Jours sans se voir avant que la barre baisse d'un point par jour. */
@@ -53,7 +53,7 @@ export const COUR = {
   portee: 150,
 } as const;
 /** Un beau bijou donné en dot fait parler de ta maison au loin : points de réputation, selon la forme. */
-export const DOT_BIJOU: Readonly<Partial<Record<FormeBijou, number>>> = { collier: 1, diademe: 2 };
+export const DOT_BIJOU: Readonly<Partial<Record<FormeBijou, number>>> = { collier: 1, diademe: 2, couronne: 3 };
 /** Ce que l'on offre quand on n'a pas ce qu'il ou elle aime : un panier de vivres, en rations. */
 export const PANIER = 2;
 

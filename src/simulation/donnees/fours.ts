@@ -255,6 +255,8 @@ export const RECETTES_FOUR = {
   bijou_collier_lapis: joyau('bijoux_collier_lapis'),
   bijou_bracelet_emeraude: joyau('bijoux_bracelet_emeraude'),
   bijou_diamant: joyau('bijoux_diamant'),
+  bijou_diademe_lapis: joyau('bijoux_diademe_lapis'),
+  bijou_couronne: joyau('bijoux_couronne'),
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
 export const IDS_RECETTES_FOUR = Object.keys(RECETTES_FOUR) as readonly IdRecetteFour[];

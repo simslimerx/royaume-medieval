@@ -134,7 +134,8 @@ describe('les rangs qui en demandent', () => {
   });
   it('une lettre déjà reçue se répond, un rang déjà tenu se garde, un rang déjà refusé une fois ne demande rien', () => {
     const e = riche(base);
-    const ecrite = avecSim(e, { lettres: [...e.simulation!.lettres, { id: 'lettre-900', genre: 'rang', surface: 0, rang: 5, recue: e.simulation!.pas }] });
+    // Dans l'habit de son rang : en haillons, le seigneur ne le recevrait pas (`tenue.test.ts`).
+    const ecrite = avecSim(e, { roles: { ...e.simulation!.roles!, habits: { [S.ID_JOUEUR]: 'beaux_habits' } }, lettres: [...e.simulation!.lettres, { id: 'lettre-900', genre: 'rang', surface: 0, rang: 5, recue: e.simulation!.pas }] });
     expect(S.lireRichesse(ecrite)!.rangPropose).toMatchObject({ rang: 5 });
     const oui = ok(S.accepterRang(ecrite)).etat;
     expect(oui.simulation!.richesse).toMatchObject({ rang: 5, niveau: 21 });

@@ -263,8 +263,8 @@ describe('recherche et pancartes', () => {
     expect(res('PAILLE')).toEqual(['Paille']);
     expect(res('bois')).toEqual(['Bois', 'Charbon de bois', 'Bois précieux']);
     expect(res('serre')).toEqual(['Légumes de serre']);
-    expect(res('diadème')).toEqual(['Diadèmes au diamant']);
-    expect(res('bijou')).toHaveLength(12);
+    expect(res('diadème')).toEqual(['Diadèmes au lapis-lazuli', 'Diadèmes au diamant']);
+    expect(res('bijou')).toHaveLength(14);
     expect(res('')).toHaveLength(visibles.length);
     expect(chercherFinitions('marqueté').map((f) => f.id)).toEqual(['marquete']);
     expect(chercherFinitions('pierres').map((f) => f.id)).toEqual(['serti']);

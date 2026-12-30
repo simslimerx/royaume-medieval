@@ -577,6 +577,26 @@ const bijoux_diamant: Dessin = (t) => {
   etincelle(t, -0.37, -0.25, 0.08);
 };
 
+const bijoux_diademe_lapis: Dessin = (t) => {
+  // Un bandeau d'argent ajouré, une seule pierre bleue au front.
+  const o = '#c9d2da';
+  forme(t, [...ligne(-0.45, 0.0, -0.24, -0.1, 0, -0.2, 0.24, -0.1, 0.45, 0.0), ...ligne(0.42, 0.16, 0.24, 0.24, 0, 0.28, -0.24, 0.24, -0.42, 0.16)], o, { arete: 0.8, graine: 2 });
+  for (const s of [-1, 1]) for (const [x, y] of [[0.2, 0.08], [0.33, 0.07]] as const) forme(t, rond(s * x, y, 0.045), assombrir(o, 0.45), { ep: t.fin });
+  pierre(t, 0, 0.02, 0.15, '#2450b0');
+  etincelle(t, 0.3, -0.16, 0.12);
+};
+
+const bijoux_couronne: Dessin = (t) => {
+  // Une couronne fermée d'un cercle d'or, cinq fleurons, deux émeraudes et un rubis de velours.
+  const o = t.metal(PALETTE.or);
+  remplir(t.ctx, souple(-0.34, 0.1, -0.24, -0.2, 0, -0.27, 0.24, -0.2, 0.34, 0.1), '#8e2032');
+  forme(t, points(-0.4, 0.3, -0.46, -0.16, -0.27, 0.04, -0.21, -0.3, -0.08, 0.02, 0, -0.42, 0.08, 0.02, 0.21, -0.3, 0.27, 0.04, 0.46, -0.16, 0.4, 0.3), o, { arete: 0.8, graine: 4 });
+  for (const [x, y] of [[-0.46, -0.18], [-0.21, -0.32], [0, -0.44], [0.21, -0.32], [0.46, -0.18]] as const) forme(t, rond(x, y, 0.048), '#f7efdf', { rond: 0.4, ep: t.fin * 1.3 });
+  forme(t, points(-0.42, 0.14, 0.42, 0.14, 0.4, 0.34, -0.4, 0.34), eclaircir(PALETTE.or, 0.12), { arete: 0.7, graine: 5 });
+  for (const s of [-1, 1]) pierre(t, s * 0.2, 0.24, 0.085, '#1f9a55');
+  etincelle(t, 0.1, -0.3, 0.13);
+};
+
 const suif: Dessin = (t) => {
   // Pain de graisse ivoire rosé, coupé en tranches, semé de cretons.
   const c = '#f2dfc2';
@@ -615,5 +635,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, capuchons, chapeaux, chaperons, cuir, tapis, meubles, poterie, bouteilles, bougies, livres, bijoux_anneau_cuivre, bijoux_bracelet_cuivre, bijoux_argent, bijoux_bracelet_argent, bijoux_anneau_or, bijoux_collier_argent, bijoux, bijoux_bracelet_or, bijoux_emeraude, bijoux_collier_lapis, bijoux_bracelet_emeraude, bijoux_diamant, suif, cire,
+  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, capuchons, chapeaux, chaperons, cuir, tapis, meubles, poterie, bouteilles, bougies, livres, bijoux_anneau_cuivre, bijoux_bracelet_cuivre, bijoux_argent, bijoux_bracelet_argent, bijoux_anneau_or, bijoux_collier_argent, bijoux, bijoux_bracelet_or, bijoux_emeraude, bijoux_collier_lapis, bijoux_bracelet_emeraude, bijoux_diamant, bijoux_diademe_lapis, bijoux_couronne, suif, cire,
 };

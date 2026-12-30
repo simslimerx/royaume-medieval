@@ -7,7 +7,7 @@ import type { Coiffe } from './roles';
  * métier, sauf vêtu en noble ; ce qui est mis sur la tête passe devant tout. Rien ici ne s'appelle pour qui ne porte rien : son allure est celle d'avant.
  */
 export interface Porte {
-  /** Un habit de `HABITS` (`src/simulation/donnees/habits.ts`), un manteau de fourrure, une coiffe de `COIFFES`. */
+  /** Un habit de `HABITS` (`src/simulation/donnees/habits.ts`), un manteau de fourrure, une coiffe de `COIFFES` ou un bijou de tête. */
   readonly habit?: string;
   readonly manteau?: boolean;
   readonly tete?: string;
@@ -25,7 +25,9 @@ const VETUS: Readonly<Record<string, Vetu>> = {
   habits_noblesse: { etoffe: ROI, coiffe: ['beret', 'touret'], coiffeT: [ROI, ROI], noble: true, change: (femme) => ({ haut: BLEU_PALE, robe: femme, tablier: null, cape: ROI, galon: M.or, fourrure: M.fourrure, niveau: 6, ruban: M.lin }) },
   habits_cour: { etoffe: POURPRE, coiffe: ['fourree', 'touret'], coiffeT: [POURPRE, POURPRE], noble: true, change: () => ({ haut: JAUNE, robe: true, tablier: null, cape: POURPRE, galon: M.or, fourrure: M.fourrureClaire, niveau: 9, ruban: M.or }) },
 };
-const SUR_LA_TETE: Readonly<Record<string, readonly [Coiffe, Teinte]>> = { capuchons: ['capuchon', OCRE], chapeaux: ['feutre', FEUTRE], chaperons: ['chaperon', PRUNE] };
+const SUR_LA_TETE: Readonly<Record<string, readonly [Coiffe, Teinte]>> = { capuchons: ['capuchon', OCRE], chapeaux: ['feutre', FEUTRE], chaperons: ['chaperon', PRUNE],
+  bijoux_diademe_lapis: ['bandeau', M.fer], bijoux_diamant: ['bandeau', M.or], bijoux_couronne: ['couronne', POURPRE],
+};
 
 /** Habille cette apparence. `garde` : la coiffe de son métier, qu'un ouvrier garde. */
 export function habiller(a: Apparence, p: Porte, o: { femme: boolean; garde: boolean }): void {

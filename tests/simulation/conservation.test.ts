@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IDS_BIJOUX } from '../../src/donnees/recettes';
+import { estBijou } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -264,13 +265,13 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     let e = base(a.entier(20, 200));
     e = batiTout(ok(M.poserMeuble(e, { type: 'table_couture', point: p(5.6, 7.6), angle: 0 })).etat);
     e = loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1));
-    for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
+    for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3], ['bijoux', 2], ['bijoux_couronne', 1], ['bijoux_emeraude', 2], ['bijoux_bracelet_or', 1]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
     let [donnes, otes] = [0, 0];
     e = jouer(e, a, 'couture', graine, 14, (x, h) => {
       const qui = h.choix(x.simulation!.personnes.filter((q) => q.statut !== 'libre')).id;
-      if (h.chance(0.3)) { const r = S.enlever(x, qui, h.choix(['habit', 'manteau', 'tete'] as const)); if (r.ok) otes++; return tenter(x, r); }
+      if (h.chance(0.3)) { const r = S.enlever(x, qui, h.choix(Object.keys(S.PLACES) as S.Place[])); if (r.ok) otes++; return tenter(x, r); }
       if (h.chance(0.55)) { const r = S.mettreSurLui(x, qui, h.choix(IDS_PORTABLES)); if (r.ok) donnes++; return tenter(x, r); }
-      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix(IDS_PORTABLES) })) : ordre(x, h);
+      return h.chance(0.7) ? tenter(x, S.lancerFournee(x, { objetId: x.meubles.at(-1)!.id, recette: h.choix(IDS_PORTABLES.filter((o) => !estBijou(o))) })) : ordre(x, h);
     });
     expect(donnes).toBeGreaterThan(1);
     expect(otes).toBeGreaterThan(0);

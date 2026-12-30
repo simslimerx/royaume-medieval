@@ -1,6 +1,6 @@
 import { MEUBLES } from '../donnees/meubles';
 import { OUVERTURES_PAR_DEFAUT, RECETTES_OUVERTURES } from '../donnees/recettes';
-import { CHEFS_D_OEUVRE, IDS_BIJOUX } from '../donnees/recettes';
+import { CHEFS_D_OEUVRE, estBijou } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
@@ -11,7 +11,8 @@ import { FROIDEUR_FEU } from './donnees/besoins';
 import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, SAISIE, type FicheTapis, SEL, TABLE, TAPIS, TAPIS_MIN, TRIES, VEILLEE, VITRES } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
-import { porterDepuisLeDebut } from './habits';
+import { ID_JOUEUR } from './donnees/depart';
+import { porterDepuisLeDebut, reprendreLesBijoux } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
 import type { EtatRoles } from './roles-etat';
@@ -285,8 +286,8 @@ export function rangeChezSoi(m: Pick<Monde, 'etat' | 'sim'>, r: IdRessource): nu
 export const livresChezSoi = (m: Pick<Monde, 'etat' | 'sim'>): number => Math.floor(rangeChezSoi(m, 'livres') + 1e-6);
 /** Estime gagnée par jour grâce aux livres. */
 export const estimeDesLivres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(LIVRES.max, livresChezSoi(m) * LIVRES.parLivre) : 0);
-/** Estime gagnée par jour grâce aux bijoux, engagés ou non, et aux chefs-d'œuvre exposés. */
-export const estimeDesBijoux = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BIJOUX_CHEZ_SOI.max, posesDe(m.etat).chefs + IDS_BIJOUX.reduce((n, r) => n + Math.floor(rangeChezSoi(m, r) + 1e-6) * BIJOUX_CHEZ_SOI.par[r], 0)) : 0);
+/** Estime gagnée par jour grâce aux bijoux que porte le personnage du joueur, et aux chefs-d'œuvre exposés. Un bijou au coffre, ou sur quelqu'un d'autre, ne compte pas (décision du créateur). */
+export const estimeDesBijoux = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BIJOUX_CHEZ_SOI.max, posesDe(m.etat).chefs + Object.values(m.sim.roles.parures?.[ID_JOUEUR] ?? {}).reduce((n, o) => n + (estBijou(o) ? BIJOUX_CHEZ_SOI.par[o] : 0), 0)) : 0);
 /** Tout ce qu'une belle maison donne d'estime par jour : ses meubles, ses livres, ses bijoux. */
 export const estimeDeLaMaison = (m: Pick<Monde, 'etat' | 'sim'>): number => estimeDesMeubles(m) + estimeDesLivres(m) + estimeDesBijoux(m);
 
@@ -364,6 +365,7 @@ export function tenirRoles(m: Monde): void {
     if (maisons.size) ecrire(m, { veillee: { pas: m.sim.pas, maisons: [...maisons] } });
   }
   const la = new Set(m.sim.personnes.map((p) => p.id));
+  for (const id of Object.keys(r.parures ?? {})) if (!la.has(id)) reprendreLesBijoux(m, id);
   for (const k of ['bains', 'habits', 'fourres', 'parures'] as const) {
     const l: [string, unknown][] = Object.entries(r[k] ?? {});
     if (l.some(([id]) => !la.has(id))) ecrire(m, { [k]: Object.fromEntries(l.filter(([id]) => la.has(id))) });

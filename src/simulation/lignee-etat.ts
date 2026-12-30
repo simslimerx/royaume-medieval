@@ -73,7 +73,7 @@ export interface Cour { readonly barre: number; readonly maj: number; readonly p
 export interface Promenade { readonly avec: string; readonly depuis: number; readonly rejoint: number; readonly fin: number; readonly points: readonly Vec[] }
 /** Quelqu'un venu par lettre. `vient`, `la`, `repart`. */
 export interface Invite { readonly membre: Membre; readonly aime: Gout; readonly dot: number; readonly etape: 'vient' | 'la' | 'repart'; readonly depuis: number; readonly trajet: TrajetFamille; /** De la cour, où il se tient le jour, à la pièce où il dort. */ readonly coin: readonly Vec[] }
-export type Moment = 'mariage' | 'naissance' | 'adoption' | 'aide' | 'apprend' | 'metier' | 'niveau' | 'maison' | 'puits' | 'mine' | 'four' | 'nom' | 'fete' | 'passage' | 'fin' | 'dot' | 'terre' | 'couleurs';
+export type Moment = 'mariage' | 'naissance' | 'adoption' | 'aide' | 'apprend' | 'metier' | 'niveau' | 'maison' | 'puits' | 'mine' | 'four' | 'nom' | 'fete' | 'passage' | 'fin' | 'dot' | 'terre' | 'couleurs' | 'parure';
 /** Un grand moment. `qui` : identifiants ; `nom`, `mot`, `n` : ce qu'il faut pour l'écrire, tel que c'était ce jour-là. */
 export interface Ligne { readonly pas: number; readonly quoi: Moment; readonly qui?: readonly string[]; readonly nom?: string; readonly mot?: string; readonly n?: number; /** Donné en dot. */ readonly bijou?: IdBijou }
 /** Deux teintes et un dessin. */
@@ -162,7 +162,7 @@ function membre(b: unknown): Membre | null {
   const parents = Array.isArray(b['parents']) ? b['parents'].filter((x): x is string => typeof x === 'string') : [];
   return { id, nom, sexe: sexe(b['sexe']) ?? 'homme', ne: b['ne'], ...(parents.length && { parents }), ...(m && { metier: m }) };
 }
-const MOMENTS: readonly unknown[] = ['mariage', 'naissance', 'adoption', 'aide', 'apprend', 'metier', 'niveau', 'maison', 'puits', 'mine', 'four', 'nom', 'fete', 'passage', 'fin', 'dot', 'terre', 'couleurs'] satisfies Moment[];
+const MOMENTS: readonly unknown[] = ['mariage', 'naissance', 'adoption', 'aide', 'apprend', 'metier', 'niveau', 'maison', 'puits', 'mine', 'four', 'nom', 'fete', 'passage', 'fin', 'dot', 'terre', 'couleurs', 'parure'] satisfies Moment[];
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
 export function relireLignee(v: unknown): EtatLignee | undefined {
   if (!estObjet(v)) return undefined;

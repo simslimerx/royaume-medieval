@@ -298,7 +298,7 @@ describe('les six places', () => {
     let e = maison([['coffre', 3, 0.6]], { jour: 40, vivres: { pain: 30, bois: 30, ...tout } as Contenu });
     const qui = moi(e).id;
     const nu = S.lirePlaces(e, qui)!;
-    expect(nu.places.map((p) => [p.nom, p.offres.length])).toEqual([['Tête', 3], ['Cou', 0], ['Habit', 7], ['Manteau', 1], ['Poignet', 0], ['Doigt', 0]]);
+    expect(nu.places.map((p) => [p.nom, p.offres.length])).toEqual([['Tête', 6], ['Cou', 3], ['Habit', 7], ['Manteau', 1], ['Poignet', 4], ['Doigt', 4]]);
     expect([nu.froid, nu.estime]).toEqual([0, 0]);
     for (const o of ['capuchons', 'chaperons', 'beaux_habits', 'manteaux'] as const) e = ok(S.mettreSurLui(e, qui, o)).etat;
     const v = S.lirePlaces(e, qui)!;

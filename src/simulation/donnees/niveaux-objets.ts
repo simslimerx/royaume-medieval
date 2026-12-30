@@ -275,6 +275,8 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     bijoux_collier_lapis: des('Collier de lapis-lazuli', 25),
     bijoux_bracelet_emeraude: des('Bracelet à l’émeraude', 27),
     bijoux_diamant: des('Diadème au diamant', 30),
+    bijoux_diademe_lapis: des('Diadème au lapis-lazuli', 22),
+    bijoux_couronne: des('Couronne à l’émeraude', 29),
   },
   structure: {
     chaumiere_simple: libre('Chaumière d’une pièce', 1),

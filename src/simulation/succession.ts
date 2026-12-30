@@ -138,7 +138,8 @@ export function succeder(m: Monde, deces: boolean): string {
   oublierDeLaLignee(m, 'cours', 'promenade', 'rentre', 'noces', 'fete', 'invite', 'heritier', 'naissance', 'adoption', 'veuf', 'conjoint', 'mariage');
   const noms = new Map([[ID_JOUEUR, ancienId], [idHeritier, ID_JOUEUR]]);
   const sim = m.sim as unknown as Record<string, unknown>;
-  for (const k of Object.keys(sim)) sim[k] = renommerIds(sim[k], noms);
+  for (const k of Object.keys(sim)) if (k !== 'roles') sim[k] = renommerIds(sim[k], noms);
+  passerLaTenue(m, ancienId, idHeritier, noms);
   // Les listes du plan de travail sont à lui : jamais celles de l'état reçu.
   for (const k of ['personnes', 'stocks', 'taches', 'parcelles', 'fruitiers', 'marques', 'chantiers'] as const) sim[k] = [...(sim[k] as unknown[])];
   const conjoint = joueurDe(m).parente?.conjoint;
@@ -147,6 +148,21 @@ export function succeder(m: Monde, deces: boolean): string {
   if (v) m.sim.familles = { ...m.sim.familles!, village: { ...v, estime: v.estime * SUCCESSION.estime } };
   inscrireAuLivre(m, { quoi: 'passage', qui: [ancienId, ID_JOUEUR], nom: lui.nom, mot: nom, ...(venu && { n: 1 }) });
   return ancienId;
+}
+/** L'habit, le manteau et les bijoux sont ceux du maître de maison : l'héritier les met, et garde les siens aux places que l'ancien laissait vides ; ce qu'il remplace va à l'ancien. Le reste des rôles suit la personne. */
+function passerLaTenue(m: Monde, ancienId: string, idHeritier: string, noms: ReadonlyMap<string, string>): void {
+  if (!m.sim.roles) return;
+  const { habits, fourres, parures, ...reste } = m.sim.roles;
+  const echanger = <T>(l: Readonly<Record<string, T>>): Record<string, T> => {
+    const { [idHeritier]: sien, ...autres } = l;
+    return sien === undefined ? autres : { ...autres, [autres[ID_JOUEUR] === undefined ? ID_JOUEUR : ancienId]: sien };
+  };
+  const parPlace = (l: NonNullable<typeof parures>): NonNullable<typeof parures> => {
+    const { [idHeritier]: sien = {}, [ID_JOUEUR]: mien = {}, ...autres } = l;
+    const [a, b] = [{ ...sien, ...mien }, Object.fromEntries(Object.entries(sien).filter(([place]) => Object.hasOwn(mien, place)))];
+    return { ...autres, ...(Object.keys(a).length && { [ID_JOUEUR]: a }), ...(Object.keys(b).length && { [ancienId]: b }) };
+  };
+  m.sim.roles = { ...(renommerIds(reste, noms) as typeof reste), ...(habits && { habits: echanger(habits) }), ...(fourres && { fourres: echanger(fourres) }), ...(parures && { parures: parPlace(parures) }) };
 }
 /** « Passer la main ». On ne revient pas en arrière. */
 export const passerLaMain = (recu: EtatJeu): ResultatTache =>
