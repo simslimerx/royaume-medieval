@@ -743,12 +743,12 @@ window.VARIANTES['Royaume · Maisons'] = {
     A.maisons.forEach((m, i) => { m.meubler = A.meubler; const b = faire(`<button type="button" class="res-m maison-dessin" data-pli="h-${i}" data-seul aria-expanded="false">${dessinMaison(m)}<b></b><em></em></button>`); if (m.mal && m.repare || !m.lits && !m.chantier) b.append(faire('<i class="point-m"></i>')); b.querySelector('b').textContent = m.court; b.querySelector('em').textContent = m.chantier ? 'En chantier' : m.abri ? '1 place' : m.dit; lier(b, m.id); const p = faire(`<div class="dedans-m cadre-r" id="pli-h-${i}" hidden></div>`); p.append(ligneMaison(m)); g.append(b, p); });
     page.append(...litsM(A), s, ...communsM(A)); A.c.replaceChildren(page);
   },
-  /** Une ligne par maison, avec le seul bouton utile. */
+  /** Une ligne par maison, avec le seul bouton utile ; « À faire » tout en haut, replié. */
   D(jeu, o) {
     const A = lireMaisonsM(jeu, o); if (!A) return;
     const page = pageMaisons(); for (const m of A.maisons) m.meubler = A.meubler;
     const poids = (m) => (m.mal && m.repare || !m.lits && !m.chantier ? 0 : 1), s = sectionM(titreM(A), [...A.maisons].sort((a, b) => poids(a) - poids(b)).map((m) => ligneMaison(m))); lier(s.firstChild, 'habite-0', 'habite-1');
-    page.append(...litsM(A), s, ...communsM(A)); A.c.replaceChildren(page);
+    page.append(...urgentM(A), s, ...communsM(A)); A.c.replaceChildren(page);
   },
   /** Par besoin : les lits, les toits, les chantiers, chacun sa section. */
   E(jeu, o) {

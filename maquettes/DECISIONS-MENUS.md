@@ -115,9 +115,25 @@ Version « par enclos », avec une section « Urgent » en plus, tout en haut. C
 
 Les prés à foin gardent leur ligne, dans une section à eux, après « Au piquet ».
 
+### Royaume, Biens, page « Maisons » (30 décembre)
+
+Version « lignes » (D), avec la section « À faire » de la version B. Compacte comme « Aujourd'hui ». Les deux cases du haut (habitants, lits prêts) disparaissent.
+
+1. **« À faire »**, une rangée dans un cadre rouge, comme « Urgent » dans « Bêtes » : le nom à gauche, le nombre de lignes à droite, le chevron. Fermée quand on arrive ; la toucher ouvre les lignes dessous, dans le même cadre. Absente s'il n'y a rien. Dedans :
+   - « 1 habitant sans lit » / « Place libre dans Maison 4 » (une maison finie sans aucun lit ; sinon « Pose un lit de plus ») / **Poser** : ouvre Construire, Meubler, avec « Les lits sont dans Dormir. »
+   - « Toit troué » / « Maison 2 » / **Réparer**. De même « Toit qui vieillit », « Toit brûlé », « Toit abîmé par la tempête ». Seulement quand le jeu dit que cela presse (`presse` dans `aReparer`) et que la réparation n'est pas déjà demandée.
+   - « Le four est en panne » / « Quatre bûches et quatre pierres » / **Réparer** : le « Remettre en état » d'aujourd'hui.
+2. **« Maisons : 8 lits pour 9 »** (lits prêts, puis habitants) : une ligne par logement, ceux qui ont quelque chose à régler en premier. Le nom, puis « 2 lits, toit troué », la jauge du toit (celle de l'ouvrage, en brun, si la maison est en chantier), et un seul bouton :
+   - **Réparer** si le toit presse ; sinon **Meubler** s'il n'y a aucun lit ; sinon **Voir**.
+   - Réparation déjà demandée : « 2 lits, toit : réparation demandée », bouton **Voir**. En chantier : l'étape, « Murs à mi-hauteur ». Hutte : « 1 place, on y dort mal ».
+   - Un toit usé sans que cela presse n'a plus de bouton « Réparer » ici : on le répare depuis le petit menu de la maison, sur la carte.
+3. **« Lieux communs »** : une ligne par lieu, « Le puits » / « 3 familles, au tour des Caron », sa jauge, **Voir** ; en panne, « En panne » en rouge et **Réparer**. Puis « La zone » / « 96 m² », avec **Retirer** et **Voir**. Rien encore : « Aucun pour le moment » / « Un puits ou un four pour toutes les familles » / **Tracer** (Construire, Terrain, Commun).
+
+La maquette montre un village d'exemple, avec les phrases du jeu.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Biens, « Maisons »** : quatre présentations montrées, sur un village d'exemple.
+Rien pour le moment.
 
 ## Demandé d'avance
 

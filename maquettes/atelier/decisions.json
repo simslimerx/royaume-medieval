@@ -54,16 +54,13 @@
     },
     "Royaume · Maisons": {
       "A": "Avant",
-      "B": "B · à faire",
-      "C": "C · dessins",
-      "D": "D · lignes",
-      "E": "E · lits, toits"
+      "D": "Choisi"
     }
   },
   "ouverture": {
     "ou": "av_maisons",
     "menu": "Royaume · Maisons",
-    "droite": "B"
+    "droite": "D"
   },
   "choisi": {
     "Royaume · Aujourd’hui": "B",
@@ -73,7 +70,8 @@
     "Royaume · Réserves": "B",
     "Royaume · Biens": "F",
     "Royaume · Outils": "B",
-    "Royaume · Bêtes": "D"
+    "Royaume · Bêtes": "D",
+    "Royaume · Maisons": "D"
   },
   "attente": [
     {
@@ -111,6 +109,15 @@
         "« Urgent » est une rangée dans son cadre, comme « Lettres » : le nom, le nombre, la petite flèche. Fermée d’avance ; la toucher ouvre les lignes dessous.",
         "Dessous, chaque enclos à part, avec ses bêtes à lui et ses gestes : Bâtir s’il manque un abri, Soigner ou Voir. Pas de bouton Nourrir dans le titre.",
         "Les mêmes bêtes dans deux enclos restent séparées."
+      ]
+    },
+    {
+      "menu": "Royaume, Biens, Maisons",
+      "lignes": [
+        "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
+        "« À faire » : une rangée dans son cadre, comme « Urgent », fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
+        "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
+        "« Lieux communs », en bas : le puits, le four, la zone."
       ]
     }
   ]
