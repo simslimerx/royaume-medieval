@@ -308,10 +308,15 @@ describe('le rang proposé et la fête', () => {
     expect(faire(false).textContent).toMatch(/Pour répondre : Royaume, puis Mon rang/);
     const l = faire(true);
     const boutons = l.tous().filter((x) => x.balise === 'button');
-    expect(boutons.map((x) => x.textContent)).toEqual(['Plus tard', 'J’accepte']);
-    boutons[1]!.click();
+    expect(boutons.map((x) => x.textContent)).toEqual(['Lire la lettre', 'Plus tard', 'J’accepte']);
+    // Le texte est replié ; « Lire la lettre » le montre sans rien répondre.
+    const texte = l.tous().find((x) => x.className === 'texte-lettre')!;
+    expect(texte.hidden).toBe(true);
+    boutons[0]!.click();
+    expect([texte.hidden, boutons[0]!.getAttribute('aria-expanded'), e.simulation!.richesse!.rang]).toEqual([false, 'true', 1]);
+    boutons[2]!.click();
     expect(e.simulation!.richesse!.rang).toBe(2);
-    expect(faire(true).tous().filter((x) => x.balise === 'button').map((x) => x.textContent)).toEqual(['Refermer la lettre']);
+    expect(faire(true).tous().filter((x) => x.balise === 'button').map((x) => x.textContent)).toEqual(['Lire la lettre', 'Refermer']);
   });
   it('c’est le joueur qui lance la fête ; sans vivres, on dit pourquoi', () => {
     const e = valant(riche, 9200);
