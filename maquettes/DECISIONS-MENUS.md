@@ -404,10 +404,6 @@ Version « par sujet ». Le titre est « Aide » (au lieu de « Les gestes » et
 5. **De nouvelles images** (demandé par le créateur) : refaire les dessins des gestes. Il n'a pas dit lesquels ni comment ; en montrer quelques-uns avant de faire les 78. Dessinés par code, dans le style du jeu (encre, parchemin, bruns), sans image venue d'ailleurs, lisibles à 92 pixels de large, de jour comme de nuit. La maquette montre encore les anciens.
 6. Écrire les nouveaux noms dans les textes (Domaine, Mes gens, Voisins, Niveaux, Réputation).
 
-## En discussion (ne rien appliquer)
-
-En attente de la validation finale du créateur :
-
 ### La carte, « Le temps qu'il fait » (30 décembre)
 
 La petite fiche sous l'heure. Version « lignes », que le créateur a voulue plus compacte : pas de cadre dans la fiche, des lignes séparées par un trait fin.
@@ -425,6 +421,10 @@ La petite fiche sous l'heure. Version « lignes », que le créateur a voulue pl
   - Jours tranquilles : « Encore 3 jours tranquilles » / « Ni pluie ni gros temps ».
 
 La maquette montre un jour de pluie, et un matin de printemps où il va geler (exemple).
+
+## En discussion (ne rien appliquer)
+
+Rien pour le moment.
 
 ## Réponses à la session principale
 

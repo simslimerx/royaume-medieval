@@ -209,6 +209,13 @@
     "Sur ordinateur, un sujet de plus : « Clavier et souris ».",
     "De nouvelles images pour les gestes, dans le style du jeu : c’est la conversation principale qui les dessine."
    ]
+  },
+  {
+   "menu": "Le temps qu’il fait",
+   "lignes": [
+    "En lignes serrées, sans cadre : la saison, le jour et l’année, combien de jours il reste, aujourd’hui, demain.",
+    "Puis une ligne par chose à savoir ; s’il va geler, en rouge avec Couvrir."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -303,7 +310,7 @@
   },
   "Le temps qu’il fait": {
    "A": "Avant",
-   "B": "Lignes serrées"
+   "B": "Choisi"
   }
  },
  "ouverture": {
@@ -332,18 +339,9 @@
   "Royaume · Prêts": "B",
   "Menu": "B",
   "Aide": "B",
-  "Menu · Sauvegarder": "B"
- },
- "prefere": {
+  "Menu · Sauvegarder": "B",
   "Le temps qu’il fait": "B"
  },
- "attente": [
-  {
-   "menu": "Le temps qu’il fait",
-   "lignes": [
-    "En lignes serrées, sans cadre : la saison, le jour et l’année, combien de jours il reste, aujourd’hui, demain.",
-    "Puis une ligne par chose à savoir ; s’il va geler, en rouge avec Couvrir."
-   ]
-  }
- ]
+ "prefere": {},
+ "attente": []
 }
