@@ -1834,10 +1834,10 @@ window.VARIANTES['Un chantier'] = {
 };
 
 // ───── Construire, à refaire en entier : trois idées qui s'essaient (choisir, voir le prix, placer, bâtir) ─────
-const STOCK_K = { Bois: 124, Pierre: 73, Paille: 32, Planches: 9, Clous: 0, Fer: 0, Argile: 0 };
+const STOCK_K = { 'Graines et plants': 8, 'Légumes': 23, 'Blé': 41, Bois: 124, Pierre: 73, Paille: 32, Planches: 9, Clous: 0, Fer: 0, Argile: 0 };
 /** Nom, image, prix, durée, modèles. Les prix sont des exemples, sauf les plans de maison et « dans ta caravane ». */
 const CHOSES_K = {
-  Maison: [['Ma maison', '1t64hgbvh7xmb', {}, '3 jours', 1, 'Dans ta caravane'], ['Chaumière', 'g2jm0u1dck6lk', { Paille: 36, Bois: 11, Pierre: 2 }, '5 jours', 1], ['Deux pièces', 'bmnfu21vk7v62', { Paille: 90, Bois: 59, Pierre: 8 }, '9 jours', 1], ['Mur', '1rk2gqe1uikv2w', { Bois: 3 }, '2 heures le mètre', 3], ['Porte', 'fyhpfr1d29olx', {}, '1 heure', 2, 'Dans ta caravane'], ['Fenêtre', 'xt9vm51yu1g53', {}, '1 heure', 3, 'Dans ta caravane'], ['Sol', 'uettsx1q5wthb', { Bois: 2 }, '1 heure la case', 5], ['Toit', 'd6hjo4r7adku', { Paille: 4 }, '2 heures la case', 6]],
+  Maison: [['Maison', 'g2jm0u1dck6lk', {}, '', 4], ['Mur', '1rk2gqe1uikv2w', {}, '', 4], ['Sol', 'uettsx1q5wthb', {}, '', 5], ['Toit', 'd6hjo4r7adku', {}, '', 4], ['Porte', 'fyhpfr1d29olx', {}, '', 2], ['Fenêtre', 'xt9vm51yu1g53', {}, '', 3]],
   Meubles: [['Lit', 'aormpo2x4gqc', {}, '1 heure', 6, 'Dans ta caravane'], ['Berceau', 'rb5sca1mae7qq', { Bois: 4 }, '4 heures', 1], ['Table', '10bs7v51fc4511', { Bois: 2 }, '2 heures', 5], ['Chaise', 'jgfy6bxpyg85', { Bois: 1 }, '1 heure', 5], ['Banc', 'cgb0v51vjsrfn', { Bois: 3, Clous: 1 }, '3 heures', 2], ['Coffre', '1w55juiitd4q4', { Bois: 4 }, '4 heures', 4], ['Foyer', '1xf0sthlvkafr', { Pierre: 12 }, '4 heures', 2], ['Cuisine', 'i2ha241wbjahu', { Bois: 4 }, '3 heures', 6], ['Bureau', 'auq79yf45qy6', { Bois: 5 }, '5 heures', 4], ['Meule', 'zmjh5o1p4qoli', { Pierre: 8 }, '1 jour', 6], ['Bougie', '1jmlwgp19vn5wj', {}, '1 heure', 4], ['Chien', 'p61f3u1hx15ww', {}, 'Tout de suite', 3]],
   Abris: [['Bûcher', '1igj38c107o3rc', { Bois: 14 }, '1 jour', 7], ['Hutte', 'ye2e2xm884nb', { Bois: 8 }, '1 jour', 1], ['Dépôt', 'gsyb8y195inbw', { Bois: 6 }, '4 heures', 4], ['Fumoir', 'ra0uzqr5ab1y', { Bois: 18, Clous: 4 }, '3 jours', 1], ['Fours', '15k2xtz1e0pj15', { Bois: 10 }, '1 jour', 6]],
   Champs: [['Champ', '1jd5aah1hxiagl', {}, 'Selon sa taille', 2], ['Potager', '1wa5w8hsjvsb3', {}, '4 heures', 1], ['Poules', '8w7zmikpqwe', { Bois: 6, Clous: 1 }, '1 jour', 2], ['Ruche', 'rsdhsgjkkamu', { Paille: 3 }, '3 heures', 3], ['Épouvantail', 'l434ug1eioams', { Bois: 2, Paille: 1 }, '1 heure', 1], ['Chêne', '18qy33b1m3q6gn', {}, '1 heure', 1], ['Bouleau', 'w03n6f5kywmh', {}, '1 heure', 1], ['Sapin', '1b31abyyep1um', {}, '1 heure', 1]],
@@ -1852,15 +1852,17 @@ const resK = (r, o) => { const u = o.D.images[o.D.catalogue.images[r]]; return u
 const JEU_K = { Cuisine: 'Plan de travail', Meule: 'Ateliers', Bougie: 'Éclairer', Chien: 'Animaux', 'Bûcher': 'Réserves', 'Dépôt': 'Dépôts', Poules: 'Basse-cour' };
 const METIERS_K = /^(Menuisier|Maçon|Forgeron|Fondeur|Tapissier|Tanneur|Charpentier)$/;
 /** Les modèles d'une chose, avec leur vrai prix. */
-const modelesK = (x, o) => (o.D.catalogue.modeles[JEU_K[x[0]] || x[0]]?.l || []).map(([id, nom, im, etat]) => { const [prix, jours] = o.D.catalogue.recettes[id] || [{}, 0], don = /^Caravane/.test(etat), j = jours * 1.27, m = [nom, im, don || /Gratuit/.test(etat) ? {} : prix, !jours ? '' : j < 0.9 ? `${Math.max(1, Math.round(j * 9))} heures` : `${Math.round(j)} jour${Math.round(j) > 1 ? 's' : ''}`, 1, don ? 'Dans ta caravane' : '']; m.f = familleK(x); m.metier = METIERS_K.test(etat) ? etat.toLowerCase() : ''; m.id = id; return m; });
+const modelesK = (x, o) => (o.D.catalogue.modeles[JEU_K[x[0]] || x[0]]?.l || []).map(([id, nom, im, etat, mal]) => { const [prix, jours] = o.D.catalogue.recettes[id] || [{}, 0], don = /^Caravane/.test(etat), j = jours * 1.27, m = [nom, im, don || /Gratuit/.test(etat) ? {} : prix, !jours ? '' : typeof jours === 'string' ? jours : j < 0.9 ? `${Math.max(1, Math.round(j * 9))} heures` : `${Math.round(j)} jour${Math.round(j) > 1 ? 's' : ''}`, 1, don ? 'Dans ta caravane' : '']; m.f = familleK(x); m.metier = METIERS_K.test(etat) ? etat.toLowerCase() : ''; m.id = id; m.etat = etat; m.mal = mal; return m; });
 const imageK = (x, o, f) => (x[1] && o.D.images[x[1]] ? faire(`<img class="im-k" alt="" src="${o.D.images[x[1]]}">`) : faire(`<span class="im-k sans-k">${trace(ICONES_K[f] || ICONES_K.Terrain)}</span>`));
 const familleK = (x) => x.f || Object.keys(CHOSES_K).find((f) => CHOSES_K[f].includes(x));
-/** Une chose : son image, son nom ; ce qui manque se lit sans l'ouvrir. */
-const choseK = (x, o, choisir1) => { const m = MANQUE_K(x), b = gesteF('<button type="button" class="chose-k"><b></b></button>', () => choisir1(x)); b.prepend(imageK(x, o, familleK(x))); b.querySelector('b').textContent = x[0]; if (m.length) { b.classList.add('faute-k'); const e = faire('<em></em>'); e.textContent = m.length > 1 ? `Manque ${m.length}` : `Manque ${m[0][0].toLowerCase()}`; b.append(e); } else if (x[5]) { const e = faire('<em class="don-k">Caravane</em>'); b.append(e); } return b; };
+/** Le premier catalogue : une petite case, ce qui manque dessous. */
+const chose1K = (x, o, choisir1) => { const m = MANQUE_K(x), b = gesteF('<button type="button" class="chose-k"><b></b></button>', () => choisir1(x)); b.prepend(imageK(x, o, familleK(x))); b.querySelector('b').textContent = x[0]; if (m.length) { b.classList.add('faute-k'); const e = faire('<em></em>'); e.textContent = m.length > 1 ? `Manque ${m.length}` : `Manque ${m[0][0].toLowerCase()}`; b.append(e); } else if (x[5]) { const e = faire('<em class="don-k">Caravane</em>'); b.append(e); } return b; };
+/** Ce que dit une chose sous son nom : « Caravane : 1 », « Possible », ou ce qui manque. */
+const etatK = (x) => { const l = MANQUE_K(x).map(([r]) => r); if (x.etat) return x.metier || !l.length ? [x.etat, x.mal] : [`Manque ${l[0].toLowerCase()}`, true]; if (x[5]) return ['Caravane', false]; const m = MANQUE_K(x); return m.length ? [`Manque ${m[0][0].toLowerCase()}`, true] : ['Possible', false]; };
+/** La case du jeu : une grande image, le nombre de modèles dans le coin. */
+const choseK = (x, o, choisir1) => { const M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]], l = modelesK(x, o), y = l.find((m) => m[0] === M?.de) || l[0] || x, [dit, mal] = etatK(y), b = gesteF('<button type="button" class="carte-k"><span class="cadre-k"></span><b></b><em></em></button>', () => choisir1(x, b)); b.dataset.l = 'h-ch-' + x[0]; b.firstChild.append(imageK(x, o, familleK(x))); if (l.length > 1) { const n = faire('<i></i>'); n.textContent = l.length; b.firstChild.append(n); } b.querySelector('b').textContent = x[0]; const e = b.querySelector('em'); e.textContent = mal && dit.length > 13 ? majuscule(dit.replace('Manque ', '')) : dit.length > 12 ? dit.split(' : ')[0] : dit; if (x[0].length > 11) b.classList.add('long-k'); e.className = mal ? 'mal-k' : 'don-k'; return b; };
 /** Ce qu'il faut : les mêmes cases que sur un chantier. */
 const prixK = (x, o) => { const l = Object.entries(x[2]), g = faire('<div class="mats-c"></div>'); if (!l.length) { const p = faire('<p class="doux rien-k"></p>'); p.textContent = x[5] ? 'Rien à payer, c’est dans ta caravane' : 'Rien à payer'; return p; } g.append(...l.map(([r, n]) => { const a = aK(r), m = { a: Math.min(a, n), q: n, manque: a < n }, c = faire('<div class="mat-c"></div>'); c.title = r; c.append(resK(r, o), nombreC(m)); if (l.length > 4) g.classList.add('serre-k'); if (m.manque) { c.classList.add('faute-c'); const j = barreM(10); j.firstChild.style.width = (100 * a) / n + '%'; c.append(j); } else { const e = faire('<em></em>'); e.textContent = r; c.append(e); } return c; })); return g; };
-/** Côte à côte : le modèle touché se montre aussi dans l'autre version. */
-const direModK = (m) => parent.postMessage({ quoi: 'choisi', ids: ['h-mod-' + m.id] }, '*');
 /** Le mode en entier. `ouvrir(E)` dessine l'accueil de chaque idée ; le prix et le placement sont les mêmes partout. */
 function modeK(jeu, o, accueil) {
   const bas = jeu.querySelector('.bas'), tire = jeu.querySelector('.outils'); if (!bas || !tire) return;
@@ -1878,18 +1880,17 @@ function modeK(jeu, o, accueil) {
   /** Le petit menu de ce qui est déjà bâti. */
   E.petitMenu = (x, y) => { for (const p of jeu.querySelectorAll('.pop-k')) p.remove(); const p = faire('<div class="pop-k k-m roulette petit-p"><div class="tete-p"><p><b>Maison</b><span>Une pièce, murs de bois</span></p></div><div class="liste-p"></div></div>'); for (const [t, s, d] of [['Modèle', 'Murs, sol, toit, portes', ICONES_K.Maison], ['Agrandir', 'Tire un mur ou un coin', 'M4 10V4h6M20 14v6h-6M4 4l7 7M20 20l-7-7'], ['Déplacer', 'Avec ce qu’il y a dedans', 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3'], ['Démolir', 'Annuler la fait revenir', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13']]) { const b = gesteF('<button type="button" class="act-p"><span><b></b><em></em></span></button>', () => {}, 'Dans le jeu, cela s’ouvre ici.'); b.prepend(faire(trace(d))); b.querySelector('b').textContent = t; b.querySelector('em').textContent = s; if (t === 'Démolir') b.classList.add('oter-k'); p.lastChild.append(b); } E.poserPop(p, x, y, 220); };
   E.poserPop = (p, x, y, w) => { p.style.width = w + 'px'; jeu.append(p); const W = jeu.clientWidth, b = tire.getBoundingClientRect(), H = b.width > b.height ? b.top : jeu.clientHeight, R = b.width > b.height ? W : b.left; p.style.left = Math.max(6, Math.min(R - w - 6, x - w / 2)) + 'px'; p.style.top = Math.max(100, Math.min(H - p.offsetHeight - 8, y + 26)) + 'px'; };
-  /** Une chose choisie : ce qu'elle coûte, puis « Placer ». */
-  E.prix = (x) => {
+  /** Le premier catalogue : la fiche dans le tiroir. */
+  E.prix1 = (x) => {
     const l = modelesK(x, o); if (l.length > 1) return E.modeles(x, l); if (l.length) { l[0][0] = x[0]; l[0][1] ||= x[1]; x = l[0]; }
     E.fermer(); E.poserNav(E.onglets?.()); const t = faire('<div class="fiche-k"><div class="titre-k"><p><b></b><span></span></p></div></div>'); t.querySelector('.titre-k').prepend(imageK(x, o, familleK(x))); t.querySelector('b').textContent = x[5] || (x[4] > 1 ? `${x[4]} modèles` : 'Un seul modèle'); t.querySelector('span').textContent = /^\d/.test(x[3]) ? `${x[3]} environ` : x[3];
     const g = faire('<div class="gestes-p"></div>'); if (x[4] > 1) g.append(gesteF('<button type="button" class="geste-p">Autre modèle</button>', () => {}, 'Dans le jeu, les modèles s’ouvrent ici, avec leur image et leur prix.')); g.append(gesteF('<button type="button" class="geste-p fort-k">Placer</button>', () => E.placer(x))); t.append(prixK(x, o), g); E.tiroir(x[0], () => E.accueil(), t);
   };
   /** Tous les modèles en cases ; celui que l'on touche montre son prix juste dessous. */
   E.modeles = (x, l) => {
-    if (E.lignes) return E.enLignes(x, l);
     E.fermer(); E.poserNav(E.onglets?.()); const g = faire('<div class="choses-k modeles-k"></div>'), d = faire('<div class="fiche-k choisi-k"></div>'), M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]]; let vu = l.find((m) => m[5]) || l.find((m) => !m.metier && !MANQUE_K(m).length) || l[0], teinte = 0;
     const dessiner = () => {
-      g.replaceChildren(...l.map((m) => { const prendre = () => { vu = m; teinte = 0; dessiner(); }, b = choseK(m, o, () => { prendre(); direModK(m); }); b.dataset.l = 'h-mod-' + m.id; b.prendre = prendre; b.setAttribute('aria-pressed', String(m === vu)); if (m.metier) { b.classList.add('faute-k'); b.querySelector('em')?.remove(); const e = faire('<em></em>'); e.textContent = majuscule(m.metier); b.append(e); } return b; }));
+      g.replaceChildren(...l.map((m) => { const b = chose1K(m, o, () => { vu = m; teinte = 0; dessiner(); }); b.setAttribute('aria-pressed', String(m === vu)); if (m.metier) { b.classList.add('faute-k'); b.querySelector('em')?.remove(); const e = faire('<em></em>'); e.textContent = majuscule(m.metier); b.append(e); } return b; }));
       const t = faire('<div class="titre-k"><p><b></b><span></span></p></div>'), dit = o.D.catalogue.dits[vu[0]]; t.querySelector('b').textContent = vu[0]; t.querySelector('span').textContent = vu.metier ? `Il faut un ${vu.metier}` : vu[5] || (vu[3] ? `${vu[3]} environ` : 'Possible'); if (vu.metier) t.querySelector('span').className = 'mal-k';
       if (M.de === vu[0] && M.teintes.length > 1) { const z = faire('<div class="teintes-k"></div>'); z.append(...M.teintes.map(([n, im], i) => { const b = gesteF('<button type="button"></button>', () => { teinte = i; dessiner(); }); b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(i === teinte)); b.append(faire(`<img alt="" src="${o.D.images[im]}">`)); return b; })); t.append(z); }
       const p = dit && faire('<p class="dit-k" hidden></p>'); if (p) { p.textContent = dit; t.append(gesteF('<button type="button" class="info-k" aria-label="À quoi il sert"><i>i</i></button>', () => { p.hidden = !p.hidden; })); }
@@ -1897,19 +1898,27 @@ function modeK(jeu, o, accueil) {
     };
     dessiner(); const z = faire('<div class="rayon-k"></div>'); z.append(g); E.tiroir(x[0], () => E.accueil(), z, d).classList.add('haut-k');
   };
-  /** Une ligne par modèle ; la ligne touchée s'ouvre sur son prix. */
-  E.enLignes = (x, l) => {
-    E.fermer(); E.poserNav(E.onglets?.()); const g = faire('<div class="lignes-k"></div>'), z = faire('<div class="rayon-k"></div>'), pied = faire('<div class="gestes-p"></div>'), M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]]; let vu = l.find((m) => m[5]) || l.find((m) => !m.metier && !MANQUE_K(m).length) || l[0], teinte = 0;
-    const dessiner = () => {
-      g.replaceChildren(...l.flatMap((m) => {
-        const prendre = () => { vu = m; teinte = 0; dessiner(); g.querySelector('[aria-expanded="true"]').scrollIntoView({ block: 'nearest' }); }, b = gesteF('<button type="button" class="ligne-k"><span><b></b><em></em></span><i class="va-p bas-p"></i></button>', () => { prendre(); direModK(m); }), manque = MANQUE_K(m), e = b.querySelector('em'); b.prepend(imageK(m, o, m.f)); b.dataset.l = 'h-mod-' + m.id; b.prendre = prendre; b.setAttribute('aria-expanded', String(m === vu)); b.querySelector('b').textContent = m[0];
-        e.textContent = m.metier ? `Il faut un ${m.metier}` : m[5] || (manque.length ? `Manque ${manque.map(([n]) => n.toLowerCase()).join(', ')}` : m[3] ? `${m[3]} environ` : 'Possible'); if (m.metier || manque.length) e.className = 'mal-k'; else if (m[5]) e.className = 'don-k'; if (m !== vu) return [b];
-        b.lastChild.classList.add('haut-p'); const d = faire('<div class="ouvert-k"></div>'); if (M.de === m[0] && M.teintes.length > 1) { const t = faire('<div class="teintes-k"></div>'); t.append(...M.teintes.map(([n, im], i) => { const c = gesteF('<button type="button"></button>', () => { teinte = i; dessiner(); }); c.setAttribute('aria-label', n); c.setAttribute('aria-pressed', String(i === teinte)); c.append(faire(`<img alt="" src="${o.D.images[im]}">`)); return c; })); d.append(t); }
-        if (Object.keys(m[2]).length) d.append(prixK(m, o)); const dit = o.D.catalogue.dits[m[0]]; if (dit) { const p = faire('<p class="dit-k"></p>'); p.textContent = dit; d.append(p); } return [b, d];
-      }));
-      const v = gesteF('<button type="button" class="geste-p fort-k"></button>', () => { const y = [...vu]; y.f = vu.f; if (M.de === vu[0]) y[1] = M.teintes[teinte]?.[1] || y[1]; E.placer(y); }); v.textContent = 'Placer'; v.disabled = !!vu.metier; pied.replaceChildren(v);
+  /** La petite liste du jeu, par-dessus : une ligne par modèle. La ligne touchée montre son prix au bas de la même fenêtre, avec « Placer ». */
+  E.prix = (x, carte) => {
+    const deja = jeu.querySelector('.liste-k'); if (deja) { const meme = deja.dataset.de === x[0]; deja.remove(); for (const c of jeu.querySelectorAll('.carte-k[aria-expanded]')) c.removeAttribute('aria-expanded'); if (meme) return; }
+    const M = o.D.catalogue.modeles[JEU_K[x[0]] || x[0]], l = modelesK(x, o), une = [...x]; une.f = familleK(x); const lignes = l.length ? l : [une], vise = lignes.find((m) => m[0] === M?.de) || lignes[0]; let vu = vise, teinte = 0, haut = null;
+    const p = faire('<div class="petit-menu large k-m liste-k" role="dialog"></div>'); p.dataset.de = x[0]; p.setAttribute('aria-label', x[0]); carte?.setAttribute('aria-expanded', 'true');
+    const prendre = (m, im) => { if (m.metier) return dire(`Il faut un ${m.metier}.`); const y = [...m]; y.f = m.f; if (im) y[1] = im; y[1] ||= x[1]; E.placer(y); };
+    const vignette = (m) => { const i = imageK(m[1] ? m : [0, x[1] && lignes.length === 1 ? x[1] : null], o, familleK(x)); i.classList.add('vignette'); return i; };
+    const liste = () => {
+      const z = faire('<div class="fenetre-crans"></div>');
+      for (const m of lignes) { const [dit, mal] = etatK(m), r = faire('<div class="rang-cran"></div>'), b = gesteF('<button class="cran" type="button"><b></b><span class="etat-cran"></span></button>', () => { vu = m; teinte = 0; haut = p.querySelector('.fenetre-crans').scrollTop; liste(); }), i = gesteF('<button class="info-menu info-cran" type="button"><i>i</i></button>', () => infos(m)); if (m === vu) { b.classList.add('vise'); b.setAttribute('aria-current', 'true'); } b.prepend(vignette(m)); b.querySelector('b').textContent = m[0]; const e = b.querySelector('.etat-cran'); e.textContent = dit; e.classList.add(mal ? 'manque' : 'bon'); i.setAttribute('aria-label', `À quoi sert : ${m[0]}`); r.append(b, i); z.append(r); }
+      const f = faire('<div class="prix-l"><div class="titre-k"><p><b></b><span></span></p></div></div>'), t = f.firstChild, dit = t.querySelector('span'); t.querySelector('b').textContent = vu[0]; dit.textContent = vu.metier ? `Il faut un ${vu.metier}` : vu[5] || (/^\d+ \S+$/.test(vu[3]) ? `${vu[3]} environ` : vu[3] || 'Possible'); if (vu.metier) dit.className = 'mal-k';
+      if (M?.de === vu[0] && M.teintes.length > 1) { const q = faire('<div class="teintes-k"></div>'); q.append(...M.teintes.map(([n, im], i) => { const b = gesteF('<button type="button"></button>', () => { teinte = i; haut = z.scrollTop; liste(); }); b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(i === teinte)); b.append(faire(`<img alt="" src="${o.D.images[im]}">`)); return b; })); t.append(q); }
+      const g = gesteF('<button type="button" class="geste-p fort-k">Placer</button>', () => prendre(vu, M?.de === vu[0] ? M.teintes[teinte]?.[1] : null)), w = faire('<div class="gestes-p"></div>'); g.disabled = !!vu.metier; w.append(g); if (Object.keys(vu[2]).length) f.append(prixK(vu, o)); f.append(w); p.replaceChildren(z, f); loger();
     };
-    dessiner(); z.append(g); E.tiroir(x[0], () => E.accueil(), z, pied).classList.add('haut-k');
+    const infos = (m) => {
+      const t = faire('<div class="tete-crans"><b></b></div>'), z = faire('<div class="fenetre-crans infos-k"></div>'), dit = o.D.catalogue.dits[m[0]], titre = (n) => { const h = faire('<h3></h3>'); h.textContent = n; return h; }, texte = (n, c) => { const q = faire('<p></p>'); q.textContent = n; if (c) q.className = c; return q; };
+      t.prepend(gesteF(`<button class="retour-menu" type="button" aria-label="Revenir">${trace('M14.5 5L8 12l6.500 7')}</button>`, liste)); t.querySelector('b').textContent = m[0]; t.append(gesteF(`<button class="info-menu" type="button" aria-label="Fermer">${trace('M6 6l12 12M18 6L6 18')}</button>`, () => E.prix(x, carte)));
+      if (dit) z.append(titre('Ce qu’il change'), texte(dit)); z.append(titre('Pour le faire'), prixK(m, o)); if (m[3] && !m[5]) z.append(texte(/^\d+ \S+$/.test(m[3]) ? `${m[3]} environ` : m[3])); if (m.metier) z.append(texte(`Il faut un ${m.metier}`, 'manque')); p.replaceChildren(t, z); loger();
+    };
+    const loger = () => { const garde = haut; requestAnimationFrame(() => { const z = p.querySelector('.fenetre-crans:not(.infos-k)'), c = p.querySelector('.vise'); if (z && c) { if (garde !== null) z.scrollTop = garde; const y = c.parentNode.offsetTop; if (y < z.scrollTop) z.scrollTop = y; else if (y + 40 > z.scrollTop + z.clientHeight) z.scrollTop = y + 40 - z.clientHeight; } }); const t = jeu.querySelector('.tiroir.k-m'), r = t.getBoundingClientRect(), q = t.querySelector('.rayon-k').getBoundingClientRect(), c = carte?.getBoundingClientRect(), W = jeu.clientWidth, cote = r.left > 40; p.querySelector('.fenetre-crans').style.maxHeight = ''; p.style.left = (cote ? r.left - p.offsetWidth - 8 : Math.max(8, Math.min(W - p.offsetWidth - 8, (c ? c.left : 8) - 4))) + 'px'; const bas = cote ? jeu.clientHeight - 12 : Math.max(q.top - 4, c ? c.top - 5 : 0); p.querySelector('.fenetre-crans').style.maxHeight = Math.max(80, Math.min(p.querySelector('.infos-k') ? 380 : 200, bas - 104 - (p.querySelector('.prix-l')?.offsetHeight || 0))) + 'px'; p.style.top = Math.max(96, bas - p.offsetHeight) + 'px'; };
+    jeu.append(p); liste();
   };
   /** La carte entière ; trois boutons, toujours les mêmes. */
   E.placer = (x, ou) => {
@@ -1922,13 +1931,22 @@ function modeK(jeu, o, accueil) {
   };
   E.accueil = () => { E.fermer(); E.poserNav(E.onglets?.()); accueil(E); }; E.accueil(); return E;
 }
-const grilleK = (E, l) => { const g = faire('<div class="choses-k"></div>'); g.append(...l.map((x) => choseK(x, E.o, E.prix))); if (!l.length) g.append(faire('<p class="doux rien-k">Rien de ce nom</p>')); return g; };
+/** Deux rangées qui glissent de droite à gauche ; à la souris, on les tire ou l'on tourne la molette. */
+const glisserK = (E, g) => {
+  let x0 = null, s0 = 0, tire = false; const fermer = () => { E.jeu.querySelector('.liste-k')?.remove(); g.querySelector('[aria-expanded]')?.removeAttribute('aria-expanded'); };
+  g.addEventListener('scroll', () => { if (Math.abs(g.scrollLeft - (g.vu || 0)) > 8) { g.vu = g.scrollLeft; fermer(); } });
+  g.addEventListener('wheel', (e) => { if (g.scrollWidth > g.clientWidth && !e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); g.scrollLeft += e.deltaY; } }, { passive: false });
+  g.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { x0 = e.clientX; s0 = g.scrollLeft; tire = false; } });
+  g.addEventListener('pointermove', (e) => { if (x0 === null || !e.buttons) return void (x0 = null); if (Math.abs(e.clientX - x0) > 5) tire = true; if (tire) g.scrollLeft = s0 - (e.clientX - x0); });
+  g.addEventListener('click', (e) => { x0 = null; if (tire) { e.stopPropagation(); e.preventDefault(); tire = false; } }, true); g.addEventListener('dragstart', (e) => e.preventDefault());
+};
+const grilleK = (E, l) => { const g = faire(`<div class="${E.premier ? 'choses-k' : 'cartes-k'}"></div>`); g.append(...l.map((x) => (E.premier ? chose1K(x, E.o, E.prix1) : choseK(x, E.o, E.prix)))); if (!E.premier) glisserK(E, g); if (!l.length) g.append(faire('<p class="doux rien-k">Rien de ce nom</p>')); return g; };
 /** Le catalogue : six familles, une recherche, et ce qui presse en haut. */
 const catalogueK = (E, sans) => {
   const f = faire('<div class="familles-k" role="tablist"></div>'), z = faire('<div class="rayon-k"></div>'); E.famille ||= 'Maison';
-  const montrerF = () => { [...f.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === E.famille))); z.replaceChildren(grilleK(E, CHOSES_K[E.famille])); z.scrollTop = 0; };
+  const montrerF = () => { E.jeu.querySelector('.liste-k')?.remove(); [...f.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === E.famille))); z.replaceChildren(grilleK(E, CHOSES_K[E.famille])); z.scrollTop = 0; };
   for (const n of Object.keys(CHOSES_K)) { const b = gesteF(`<button type="button">${trace(ICONES_K[n])}<span>${n}</span></button>`, () => { E.famille = n; montrerF(); }); b.dataset.f = n; f.append(b); }
-  const lit = CHOSES_K.Meubles[0], buch = CHOSES_K.Abris[0], ligne = (x, t, s) => { const l = rangM(imageK(x, E.o, familleK(x)), t, s, null, [], true); l.append(gesteF('<button type="button" class="regler-m">Poser</button>', () => E.prix(x))); return l; };
+  const lit = CHOSES_K.Meubles[0], buch = CHOSES_K.Abris[0], ligne = (x, t, s) => { const l = rangM(imageK(x, E.o, familleK(x)), t, s, null, [], true); l.append(gesteF('<button type="button" class="regler-m">Poser</button>', () => { if (E.premier) return E.prix1(x); E.famille = familleK(x); montrerF(); [...z.querySelectorAll('.carte-k')].find((b) => b.querySelector('b').textContent === x[0]).click(); })); return l; };
   const a = sans ? null : aFaire([ligne(lit, 'Un lit de plus', 'Colin dort dehors'), ligne(buch, 'Un bûcher de plus', 'Le tien est plein')]); if (a) a.className = 'essentiel-m presse-k';
   const t = E.tiroir('Construire', null, a, f, z), c = faire('<input type="search" class="cherche-k" placeholder="Chercher" aria-label="Chercher" hidden>'), h = t.querySelector('h2');
   c.addEventListener('input', () => { const q = c.value.trim().toLowerCase(); if (!q) return montrerF(); z.replaceChildren(grilleK(E, Object.values(CHOSES_K).flat().filter((x) => x[0].toLowerCase().includes(q)))); });
@@ -1936,29 +1954,12 @@ const catalogueK = (E, sans) => {
 };
 window.VARIANTES['Le mode Construire'] = {
   /** Un seul catalogue : choisir, placer, confirmer. La barre du bas ne change pas tant qu'on choisit. */
-  B(jeu, o) { modeK(jeu, o, (E) => catalogueK(E)); },
-  /** On touche l'endroit d'abord ; le jeu propose ce qui y va. */
-  C(jeu, o) {
-    const E = modeK(jeu, o, (E) => {
-      const consigne = faire('<p class="consigne-k k-m">Touche l’endroit où tu veux bâtir</p>'); E.jeu.append(consigne);
-      const ici1 = (x, y) => {
-        for (const p of E.jeu.querySelectorAll('.pop-k')) p.remove(); E.calque.querySelector('.point-k')?.remove(); E.point = [x, y]; consigne.hidden = true; const d = faire('<i class="point-k"></i>'); d.style.left = x + 'px'; d.style.top = y + 'px'; E.calque.append(d);
-        const p = faire('<div class="pop-k ici-k k-m"><div class="ou-k"></div><div class="rayon-k"></div></div>'), q = p.firstChild, z = p.children[1], C = CHOSES_K, L = { 'Dehors': [C.Maison[1], C.Abris[0], C.Champs[0], C.Dehors[0], C.Abris[1], C.Champs[1], C.Champs[5], C.Dehors[2]], 'Dans la maison': [C.Meubles[0], C.Meubles[2], C.Meubles[3], C.Meubles[5], C.Meubles[6], C.Meubles[10], C.Maison[4], C.Maison[6]] };
-        const voir = (n) => { [...q.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === n))); z.replaceChildren(grilleK(E, L[n])); }; for (const n of Object.keys(L)) q.append(gesteF(`<button type="button">${n}</button>`, () => voir(n))); voir('Dehors');
-        p.append(gesteF('<button type="button" class="tout-h">Tout voir</button>', () => { E.fermer(); catalogueK(E, true); })); E.poserPop(p, x, y, Math.min(320, E.jeu.clientWidth - 12));
-      };
-      E.calque.onclick = (e) => ici1(e.offsetX, e.offsetY); E.toucher = E.calque.onclick; if (!E.deja) { E.deja = true; requestAnimationFrame(() => { const r = E.calque.getBoundingClientRect(); ici1(r.width * 0.3, r.height * 0.24); }); }
-    });
-  },
-  /** Les quatre onglets d'aujourd'hui, tous rangés pareil. */
-  D(jeu, o) {
-    const C = CHOSES_K, O = { Bâtir: { Maisons: C.Maison.slice(0, 3), Murs: [C.Maison[3]], Ouvertures: C.Maison.slice(4, 6), Sols: [C.Maison[6], C.Dehors[2]], Toits: [C.Maison[7]] }, Meubler: { Dormir: C.Meubles.slice(0, 2), Manger: C.Meubles.slice(2, 5), Ranger: [C.Meubles[5]], Cuisiner: C.Meubles.slice(6, 8), Travailler: C.Meubles.slice(8, 10), Décorer: C.Meubles.slice(10) }, Jardin: { Abris: C.Abris, Champs: C.Champs.slice(0, 5), Arbres: C.Champs.slice(5), Végétation: C.Dehors.slice(3, 6), Clôtures: C.Dehors.slice(0, 2), Village: C.Dehors.slice(6) }, Terrain: { Terrain: C.Terrain } }, D1 = { Bâtir: ICONES_K.Maison, Meubler: ICONES_K.Meubles, Jardin: ICONES_K.Champs, Terrain: ICONES_K.Terrain }; let ong = 'Bâtir', rub = 'Maisons';
-    let E0 = null; const nav = () => [faire(`<button type="button" class="bi revenir" data-va="${o.D.depart.accueil}">${trace('M20 12H5M11 5l-7 7 7 7')}<span>Retour</span></button>`), ...Object.keys(O).map((n) => { const b = gesteF(`<button type="button" class="bi">${trace(D1[n])}<span>${n}</span></button>`, () => { ong = n; [rub] = Object.keys(O[n]); E0.accueil(); }); b.setAttribute('aria-pressed', String(n === ong)); return b; })];
-    modeK(jeu, o, (E) => { E0 = E; E.onglets = nav; E.poserNav(nav()); const f = faire('<div class="puces-k"></div>'), z = faire('<div class="rayon-k"></div>'), voir = () => { [...f.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === rub))); z.replaceChildren(grilleK(E, O[ong][rub])); }; for (const n of Object.keys(O[ong])) f.append(gesteF(`<button type="button">${n}</button>`, () => { rub = n; voir(); })); if (Object.keys(O[ong]).length < 2) f.hidden = true; E.tiroir(ong, null, f, z); voir(); });
-  },
+  B(jeu, o) { modeK(jeu, o, (E) => { E.premier = true; catalogueK(E); }); },
+  /** La version du créateur : les grandes cases du jeu sur deux rangées, la petite liste par-dessus, et le prix dedans. */
+  F(jeu, o) { modeK(jeu, o, (E) => catalogueK(E)); },
 };
 
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────
 /** Montre la page telle qu'elle est choisie, puis ce que la question y change ; l'endroit est entouré. */
 const questionM = (id, a, b) => { const faireQ = (f) => (jeu, o) => { const N = o.D.ecrans[o.k], c = choixVariantes[N.base]; window.VARIANTES[N.base]?.[c]?.(jeu, o); const q = f(jeu, o); for (const x of [].concat(q || []).filter(Boolean)) x.classList.add('ici-q'); }; window.VARIANTES['Question · ' + id] = { A: faireQ(a), B: faireQ(b) }; };
-window.VARIANTES['Question · M1'] = Object.fromEntries([['A', false], ['B', true]].map(([k, lignes]) => [k, (jeu, o) => { let deja = false; modeK(jeu, o, (E) => { E.lignes = lignes; if (deja) return catalogueK(E); deja = true; E.famille = 'Meubles'; E.prix(CHOSES_K.Meubles[0]); }); }]));
+

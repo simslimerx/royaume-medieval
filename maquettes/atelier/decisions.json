@@ -442,17 +442,14 @@
   },
   "Le mode Construire": {
    "A": "Avant",
-   "B": "Le catalogue"
-  },
-  "Question · M1": {
-   "A": "Mon conseil",
-   "B": "L’autre choix"
+   "B": "Le catalogue",
+   "F": "Ta version"
   }
  },
  "ouverture": {
   "ou": "construire_neuf",
   "menu": "Le mode Construire",
-  "droite": "B"
+  "droite": "F"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -493,16 +490,12 @@
    "menu": "Construire, le catalogue",
    "lignes": [
     "Un seul tiroir, six familles, et « À faire » en haut.",
-    "Choisir, voir le prix, placer, bâtir. Les détails restent à te montrer."
+    "Deux rangées de cases, que l’on glisse de droite à gauche.",
+    "Les grandes cases du jeu, avec le nombre de modèles dans le coin. Maison a les siennes : les plans, les murs, les sols, les toits, les portes, les fenêtres.",
+    "Toucher une case ouvre la petite liste des modèles par-dessus, avec « i » et les couvertures, comme aujourd’hui.",
+    "Puis placer et bâtir. Les murs, les sols et le terrain restent à te montrer."
    ]
   }
  ],
- "questions": [
-  {
-   "id": "M1",
-   "page": "construire_neuf",
-   "nom": "Les modèles de lit",
-   "texte": "Les 6 lits. À gauche, en cases. À droite, un lit par ligne. Touche un lit : l’autre côté suit."
-  }
- ]
+ "questions": []
 }

@@ -356,6 +356,17 @@ def catalogue():
         elif 'À quoi il sert' in h:
             x = re.sub(r'\s+', ' ', re.sub(r'‹\d+›|<[^>]+>', ' ', h)).replace('&nbsp;', ' '); m = re.search(r'Ce qu’il change (.*?)(?: Compte dans| Pour le faire|$)', x)
             if m: dits[t] = m.group(1).strip()
+    # Bâtir : les plans, et chaque matière avec son prix au mètre ou à la pièce (recettes.ts) ; les images sont celles des tiroirs du jeu
+    prix = lambda t: {noms[r]: float(n) for r, n in re.findall(r'(\w+): ([\d.]+)', t)}
+    def bati(nom, de, l):
+        modeles[nom] = {'l': [], 'teintes': [], 'de': de}
+        for i, n, im, etat, mal, p, j in l: modeles[nom]['l'].append([f'{nom}_{i}', n, im, etat, mal]); rec[f'{nom}_{i}'] = [prix(p), j, '']
+    bati('Maison', 'Ma maison en pièces', [('pieces', 'Ma maison en pièces', '1t64hgbvh7xmb', 'Caravane : 1', False, '', '3 jours'), ('chaumiere', 'Chaumière, une pièce', 'g2jm0u1dck6lk', 'Possible', False, 'paille: 36, bois: 11, pierre: 2', '5 jours'), ('deux', 'Chaumière, deux pièces', 'bmnfu21vk7v62', 'Possible', False, 'paille: 90, bois: 59, pierre: 8', '9 jours'), ('artisan', 'Maison d’artisan en L', None, 'Possible', False, 'pierre: 258, tuiles: 106, bois: 74', '32 jours')])
+    bati('Mur', 'Murs de bois', [('bois', 'Murs de bois', 'av9btz81y3dt', 'Caravane : 16 m', False, 'bois: 4, pierre: 1', '4 heures le mètre'), ('torchis', 'Torchis', '8cyteyvffo0', 'Possible', False, 'argile: 3, paille: 2, osier: 2, bois: 1', '3 heures le mètre'), ('colombages', 'Colombages', '1tjmcu01h6ye6s', 'Possible', False, 'bois: 5, argile: 2, paille: 1, osier: 1', '6 heures le mètre'), ('pierre', 'Pierre', '1aahk3d1ng560p', 'Maçon', True, 'pierre: 8, pierre_taillee: 2, chaux: 1', '8 heures le mètre')])
+    bati('Sol', 'Plancher de bois', [('terre', 'Terre battue', '1ja1fc99npegv', 'Gratuit', False, '', '1 heure la case'), ('bois', 'Plancher de bois', 'uettsx1q5wthb', 'Caravane : 14 m²', False, 'planches: 4, clous: 0.5', '2 heures la case'), ('gravier', 'Gravier', '1objbdl1wjch03', 'Possible', False, 'pierre: 1', '2 heures la case'), ('pierre', 'Pierre', '1ow48jb1o16vmf', 'Maçon', True, 'pierre_taillee: 2.5, chaux: 0.5', '3 heures la case'), ('paves', 'Pavés de pierre', 'hw6sd4hihai0', 'Maçon', True, 'pierre_taillee: 2.5, sable: 2', '4 heures la case')])
+    bati('Toit', 'Chaume', [('chaume', 'Chaume', 'd6hjo4r7adku', 'Caravane : 14 m²', False, 'paille: 6, bois: 0.5', '2 heures la case'), ('bardeaux', 'Bardeaux', '7epwxndtq99l', 'Caravane : 14 m²', False, 'planches: 4, clous: 0.5', '2 heures la case'), ('tuiles', 'Tuiles rouges', 'jlh88p1qrbh81', 'Tuiles', True, 'tuiles: 2, bois: 1, clous: 0.25', '3 heures la case'), ('lauzes', 'Pierre', '140cwpd8zvded', 'Possible', False, 'pierre: 5, bois: 2', '3 heures la case')])
+    bati('Porte', 'Porte de planches', [('planches', 'Porte de planches', 'znenad1jxdx1l', 'Caravane : 1', False, 'bois: 4', '1 jour'), ('cloutee', 'Porte cloutée', 'ril8e51mvmc4b', 'Clous', True, 'planches: 6, clous: 2, fer: 1', '1 jour')])
+    bati('Fenêtre', 'Baie à volet de bois', [('volet', 'Baie à volet de bois', 'xt9vm51yu1g53', 'Caravane : 1', False, 'bois: 2', '4 heures'), ('toile', 'Toile cirée', None, 'Tissu', True, 'bois: 2, tissu: 0.5, cire: 0.5', '5 heures'), ('croisillons', 'Fenêtre à croisillons', None, 'Menuisier', True, 'planches: 3, verre: 1', '1 jour')])
     D['catalogue'] = {'recettes': rec, 'images': images, 'modeles': modeles, 'dits': dits}
 catalogue()
 # Les questions en attente : la page de départ, une fois par question

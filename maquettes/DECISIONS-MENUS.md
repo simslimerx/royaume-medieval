@@ -538,7 +538,7 @@ Aussi, en haut de l'écran : le mot « Soif » (ou un autre besoin) à côté de
 
 ## En discussion (ne rien appliquer)
 
-**Construire, à refaire en entier** : l'idée retenue est « Le catalogue » (un seul tiroir, six familles ; choisir, voir le prix, placer, bâtir). Le créateur a laissé choisir. Les détails restent à lui montrer : les modèles, tracer un mur, peindre un sol, le terrain, la liste complète. Il doit encore donner son accord final.
+**Construire, à refaire en entier** : l'idée retenue est « Le catalogue » (un seul tiroir, six familles ; choisir, voir le prix, placer, bâtir). Le créateur a laissé choisir. Il garde « À faire » en haut, et le format d'aujourd'hui pour les choses : la grande case avec le nombre de modèles, puis la petite liste par-dessus (une ligne par modèle, « Possible » ou ce qui manque, « i », les couvertures en bas). Les cases tiennent sur deux rangées et glissent de droite à gauche, pas de haut en bas. Maison marche pareil : Maison (les plans), Mur, Sol, Toit, Porte, Fenêtre, chacun avec ses modèles. Les détails restent à lui montrer : tracer un mur, peindre un sol, le terrain, la liste complète. Il doit encore donner son accord final.
 
 ## Réponses à la session principale
 

@@ -135,7 +135,6 @@ function deplierPli(b, oui) {
 }
 /** Éclaire ces choses ; faux si cette version ne les montre nulle part. */
 function eclairer(ids) {
-  if (/^h-mod-/.test(ids[0])) { const x = $(`[data-l="${ids[0]}"]`); x?.prendre?.(); return !!x; }
   for (const e of $$('.choisi-m')) e.classList.remove('choisi-m');
   const tous = $$('.contenu [data-l], .menu [data-l], .bulle-menu [data-l], .fiche-ciel [data-l], .roulette [data-l], [data-l^="h-"]').map((e) => [e, e.dataset.l.split(' ')]);
   const chercher = (i) => { const l = tous.filter(([, x]) => x.includes(i)).map(([e]) => e); return l.length ? l : /-\d+$/.test(i) ? chercher(i.replace(/-\d+$/, '')) : []; };
