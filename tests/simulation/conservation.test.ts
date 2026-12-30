@@ -118,6 +118,39 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
   });
 
+  /**
+   * « Abandonner », puis parfois « Annuler ». Les autres essais ne voyaient rien : un chantier sans plan garde ses matériaux six heures, et `ecarts` les comptait là,
+   * où personne ne peut les prendre. `comparer` refuse maintenant qu'un chantier abandonné cache quoi que ce soit.
+   */
+  it.each([1, 2, 3, 4])('des chantiers abandonnés, puis parfois repris par « Annuler » (graine %i)', (graine) => {
+    const a = creerAlea(700 + graine);
+    let e = donner(base(a.entier(20, 200)), 'outils', 6, p(30, 36));
+    (['charpentier', 'menuisier', 'paysan'] as const).forEach((v, i) => { e = engagerA(e, v, p(16 + i, 13), i); });
+    for (const [i, [r, q]] of ([['bois', 150], ['planches', 60], ['pierre', 60], ['paille', 80]] as const).entries()) e = epandre(loger(e), r, q, p(30, 14 + i * 3), 24);
+    let h = M.creerHistorique(e);
+    let [abandons, reprises] = [0, 0];
+    e = jouer(e, a, 'abandons', graine, 10, (x, d) => {
+      h = M.passerLeTemps(h, x);
+      const enCours = x.simulation!.chantiers.filter((c) => c.absent === undefined && Object.keys(c.apporte).length);
+      const c = enCours.length && d.chance(0.7) ? d.choix(enCours) : null;
+      const r = c ? (c.genre === 'maison' ? M.supprimerMaison(x, c.id) : c.genre === 'meuble' ? M.supprimerMeuble(x, c.id) : M.supprimerExterieur(x, c.id))
+        : d.chance(0.3) ? tracerPiece(x, p(20, 30), p(24, 34))
+          : d.chance(0.3) ? M.poserMeuble(x, { type: 'paillasse', point: p(d.entier(18, 28), 22) })
+            : M.poserExterieur(x, { type: d.choix(['bucher', 'hutte_branches', 'chevalet_sciage']), point: p(d.entier(34, 48), d.entier(26, 38)) });
+      if (!r.ok) return x;
+      h = M.pousser(h, r.etat);
+      if (!c) return h.present;
+      abandons++;
+      // Il change d'avis tout de suite, dans les six heures, ou trop tard.
+      const apres = S.avancer(h.present, d.choix([0, 1 / 60, 2, 5, 8]));
+      comparer(ecarts(x), apres, `abandon de ${c.id}, graine ${graine}`);
+      h = M.passerLeTemps(h, apres);
+      if (d.chance(0.5)) { h = M.annuler(h); reprises++; }
+      return h.present;
+    });
+    expect(Math.min(abandons, reprises)).toBeGreaterThan(0);
+  });
+
   it.each([1, 2])('la moisson, sur des champs mûrs de plusieurs semences (graine %i)', (graine) => {
     const a = creerAlea(200 + graine);
     let e = donner(base(16), 'outils', 6, p(30, 36));

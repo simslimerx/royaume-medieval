@@ -379,15 +379,10 @@ export function rendre(m: Monde, materiaux: Contenu, part: number, x: number, y:
 /** Un arbre ou des fleurs arrachés ne rendent rien. */
 const VEGETAL: ReadonlySet<string> = new Set(['arbre', 'vegetation', 'fleurs']);
 
-/** Arrête un chantier : ce qui n'est pas employé revient entier, ce qui l'est rend la moitié. */
+/** Arrête un chantier : ce qu'on y avait apporté revient entier, l'étape n'étant pas finie ; seul le travail est perdu. */
 export function abandonner(m: Monde, c: Chantier): void {
   retirer(m.sim.chantiers, c.id);
-  const part = c.total > 0 ? Math.min(1, c.fait / c.total) : 0;
-  for (const [r, q] of entrees(c.apporte)) {
-    const perdu = q * part * (1 - TAUX_DEMOLITION);
-    noter(m, 'utilise', r, perdu);
-    poserASol(m, r, q - perdu, c.x, c.y);
-  }
+  for (const [r, q] of entrees(c.apporte)) poserASol(m, r, q, c.x, c.y);
   // Un meuble fait mais pas encore posé avait employé toute sa recette.
   if (c.etape === 'pose' && c.type && !reprendreLit(m, c.id)) rendre(m, besoinObjet('meuble', c.type, c.mesure ?? 1)?.materiaux ?? {}, TAUX_DEMOLITION, c.x, c.y);
 }
@@ -627,14 +622,19 @@ function accorderMaisons(m: Monde): void {
   }
   for (const c of [...m.sim.chantiers]) if (c.genre === 'maison') suspendre(m, c, !!maisonDe(m.etat, c.id) || ouvertes.has(c.id));
 }
-/** Un chantier dont le plan a disparu attend quelques heures avant d'être abandonné. */
+/**
+ * Un chantier dont le plan a disparu : ce qu'on y avait apporté retombe aussitôt en tas, où chacun peut le prendre. L'avance attend quelques heures avant d'être
+ * perdue : « Annuler » rend le chantier, et ce qui est retombé est à y rapporter, jamais compté deux fois.
+ */
 export function suspendre(m: Monde, c: Chantier, la: boolean): void {
   if (la) {
     if (c.absent === undefined) return;
     const { absent: _absent, ...reste } = c;
     remplacer(m.sim.chantiers, reste);
-  } else if (c.absent === undefined) remplacer(m.sim.chantiers, { ...c, absent: m.sim.pas });
-  else if (tropTard(m, c.absent)) abandonner(m, c);
+  } else if (c.absent === undefined) {
+    remplacer(m.sim.chantiers, { ...c, apporte: {}, absent: m.sim.pas });
+    for (const [r, q] of entrees(c.apporte)) poserASol(m, r, q, c.x, c.y);
+  } else if (tropTard(m, c.absent)) abandonner(m, c);
 }
 /** Matériaux d'une unité d'un poste, retrouvés par sa clé. */
 function materiauxDe(cle: string): Contenu {

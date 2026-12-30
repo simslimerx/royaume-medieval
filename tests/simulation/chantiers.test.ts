@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { coutMeuble, devisMaison } from '../../src/economie';
 import * as M from '../../src/modele';
 import { RYTHME_MAISON } from '../../src/simulation/donnees/chantiers';
 import * as S from '../../src/simulation';
+import type { Chantier } from '../../src/simulation/contrat';
 import { planDe } from '../../src/simulation/chantiers';
 import { etapeEnCours, etapesChantier, partPortes } from '../../src/rendu/chantiers';
 import { composer } from '../../src/simulation/gens';
@@ -147,6 +149,76 @@ describe('bâtir une maison', () => {
     e = S.avancer(ok(M.supprimerMaison(e, e.maisons[0]!.id)).etat, 0.1);
     expect(S.chantiers(e)).toEqual([]);
     verifierComptes(e);
+  });
+
+  /** Ce que les gens peuvent prendre : par terre, rangé, dans les bras. */
+  const enVue = (e: EtatJeu, r: IdRessource): number => [...e.simulation!.stocks.map((s) => s.contenu), ...e.simulation!.personnes.map((p) => p.porte)].reduce((n, c) => n + (c[r] ?? 0), 0);
+  const brut = (e: EtatJeu, id: string): Chantier | undefined => e.simulation!.chantiers.find((c) => c.id === id);
+  /** Un bûcher, jusqu'à ce que ce soit vrai de son chantier. */
+  function bucher(vrai: (c: Chantier) => boolean): { e: EtatJeu; id: string } {
+    const { e: e0, d } = avec();
+    let e = ok(M.poserExterieur(riche(e0, { bois: 20, paille: 10 }), { type: 'bucher', point: { x: d.x + 28, y: d.y + 20 } })).etat;
+    const { id } = e.exterieurs.at(-1)!;
+    for (let i = 0; i < 60 * 48 && !(brut(e, id) && vrai(brut(e, id)!)); i++) e = S.avancer(e, 1 / 60);
+    expect(vrai(brut(e, id)!)).toBe(true);
+    return { e, id };
+  }
+  it('abandonné, ce qu’on y avait apporté retombe aussitôt à terre, en entier, sur place', () => {
+    const { e, id } = bucher((c) => (c.apporte.bois ?? 0) > 0 && c.fait === 0);
+    const c = brut(e, id)!;
+    const apres = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 1 / 60);
+    expect(enVue(apres, 'bois')).toBeCloseTo(enVue(e, 'bois') + c.apporte.bois!, 6);
+    expect(apres.simulation!.stocks.some((s) => s.genre === 'sol' && Math.hypot(s.x - c.x, s.y - c.y) < 2 && (s.contenu.bois ?? 0) > 0)).toBe(true);
+    verifierComptes(apres);
+  });
+  it('abandonné en plein ouvrage : tout retombe quand même, seul le travail est perdu', () => {
+    const { e, id } = bucher((c) => c.fait > 0);
+    const c = brut(e, id)!;
+    let apres = S.avancer(ok(M.supprimerExterieur(e, id)).etat, 1 / 60);
+    expect(enVue(apres, 'bois')).toBeCloseTo(enVue(e, 'bois') + c.apporte.bois!, 6);
+    apres = S.avancer(ok(S.reglerImportance(apres, 'ranger', 0)).etat, 7);
+    expect(brut(apres, id)).toBeUndefined();
+    expect(apres.simulation!.bilan.utilise).toEqual(e.simulation!.bilan.utilise);
+    verifierComptes(apres);
+  });
+  it('une maison abandonnée en chemin : l’étape en cours rend tout, les étapes finies la moitié, comme en démolissant', () => {
+    const { e: e0, d } = avec();
+    let e = cabane(riche(e0, { bois: 60, paille: 60, pierre: 30 }), d);
+    const { id } = e.maisons[0]!;
+    const c = (): Chantier => brut(e, id)!;
+    for (let i = 0; i < 24 * 300 && !(brut(e, id)?.etape === 'murs_bas' && c().fait > 0); i++) e = S.avancer(e, 1 / 12);
+    expect(c()).toMatchObject({ etape: 'murs_bas' });
+    const fini = e.simulation!.bilan.utilise;
+    expect(fini.pierre).toBeGreaterThan(0);
+    const aTerre = S.avancer(ok(M.supprimerMaison(e, id)).etat, 1 / 60);
+    for (const [r, q] of Object.entries(c().apporte) as [IdRessource, number][]) expect(enVue(aTerre, r), r).toBeCloseTo(enVue(e, r) + q, 6);
+    expect(aTerre.simulation!.bilan.rendu).toEqual({});
+    const x = S.avancer(aTerre, 7);
+    for (const [r, q] of Object.entries(fini) as [IdRessource, number][]) expect(x.simulation!.bilan.rendu[r], r).toBeCloseTo(q / 2, 6);
+    expect(x.simulation!.bilan.utilise).toEqual(fini);
+    verifierComptes(x);
+  });
+  it('« Annuler » un abandon rend le chantier et son avance, sans doubler les bûches ; il s’achève au même prix', () => {
+    const { e, id } = bucher((c) => c.fait > 0);
+    const { fait } = brut(e, id)!;
+    let h = M.pousser(M.creerHistorique(e), ok(M.supprimerExterieur(e, id)).etat);
+    h = M.annuler(M.passerLeTemps(h, S.avancer(h.present, 3)));
+    let x = S.avancer(h.present, 1 / 60);
+    expect(brut(x, id)!.absent).toBeUndefined();
+    expect(brut(x, id)!.fait).toBeGreaterThanOrEqual(fait - 1e-9);
+    verifierComptes(x);
+    x = jusqua(x, (y) => S.estFait(y, id));
+    expect(x.simulation!.bilan.utilise.bois).toBeCloseTo(S.chantierDe(e, id)!.materiaux.find((l) => l.ressource === 'bois')!.voulu, 6);
+    verifierComptes(x);
+  });
+  it('un chantier déjà abandonné dans une ancienne sauvegarde rend tout ce qu’il gardait', () => {
+    const { e, id } = bucher((c) => (c.apporte.bois ?? 0) > 0 && c.fait === 0);
+    const vieux = ok(M.supprimerExterieur(e, id)).etat;
+    const s = vieux.simulation!;
+    const x = S.avancer({ ...vieux, simulation: { ...s, chantiers: s.chantiers.map((c) => ({ ...c, absent: s.pas })) } }, 7.5);
+    expect(brut(x, id)).toBeUndefined();
+    expect(x.simulation!.bilan.utilise).toEqual(e.simulation!.bilan.utilise);
+    verifierComptes(x);
   });
 
   it('une partie d’avant les chantiers garde tout ce qui est posé', () => {
