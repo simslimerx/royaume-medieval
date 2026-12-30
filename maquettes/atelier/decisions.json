@@ -477,8 +477,7 @@
   },
   "Carte d’une rencontre": {
    "A": "Avant",
-   "B": "Trois cases",
-   "C": "Trois lignes"
+   "B": "Ton choix"
   }
  },
  "ouverture": {
@@ -526,7 +525,8 @@
   {
    "menu": "La carte d’une rencontre",
    "lignes": [
-    "Deux versions à comparer : « Trois cases » et « Trois lignes »."
+    "« Trois cases », choisie. La barre avec ses deux traits, puis Se promener, Offrir et Demander.",
+    "Il reste ton accord final."
    ]
   }
  ],

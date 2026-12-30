@@ -2250,8 +2250,6 @@ const carteRen = (jeu, o, cases) => {
 window.VARIANTES['Carte d’une rencontre'] = {
   /** Trois cases côte à côte, comme les petits boutons d'une famille. */
   B(jeu, o) { carteRen(jeu, o, true); },
-  /** Une action par ligne, comme les petits menus de la carte. */
-  C(jeu, o) { carteRen(jeu, o, false); },
 };
 
 // ───── Les questions en attente : la même page deux fois, mon conseil et l'autre choix ─────

@@ -611,7 +611,7 @@ Approuvée par le créateur (« J'approuve la famille »), version « En cases �
 
 ## En discussion (ne rien appliquer)
 
-**La carte d'une rencontre** (quelqu'un que l'on pourrait épouser) : deux versions montrées, « Trois cases » et « Trois lignes ». Rien de choisi.
+**La carte d'une rencontre** (quelqu'un que l'on pourrait épouser) : version « Trois cases » choisie ; il reste son accord final.
 
 Pas encore montrée au créateur : l'alerte grave.
 
