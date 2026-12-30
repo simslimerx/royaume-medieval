@@ -313,18 +313,18 @@ function telephone(page, cdp) {
         const toucher = async (sel) => { await t.toucher(await lire((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel)); await attendre(120); };
         if (await monter(lire, toucher, texte)) return;
       }
-      // À la souris, « Plus » n'existe pas : tout est déjà dans la barre, et c'est là que l'on clique ensuite.
-      if (dans === '.outils' && texte === 'Plus' && (await lire(() => window.jeu.session.souris))) {
-        await sansPlus(lire);
-        toutVu = true;
-        return;
-      }
       if (toutVu && dans === '.tiroir') dans = '.outils';
       toutVu = false;
       // En paysage, un tiroir ouvert couvre la barre : on le referme d'abord.
       if (dans === '.outils' && (await lire(() => !document.querySelector('.outils').offsetParent))) {
         await t.toucher(await lire(() => { const r = document.querySelector('.tiroir .fermer').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
         await attendre(120);
+      }
+      // À la souris, « Plus » n'existe pas : tout est déjà dans la barre, et c'est là que l'on clique ensuite.
+      if (dans === '.outils' && texte === 'Plus' && (await lire(() => window.jeu.session.souris))) {
+        await sansPlus(lire);
+        toutVu = true;
+        return;
       }
       const trouver = () => lire(([sel, tx]) => {
         const b = [...document.querySelectorAll(`${sel} button`)].filter((x) => x.offsetParent && !x.disabled).find((x) => [x.querySelector('b, span:last-child') ?? x, x].some((y) => y.textContent.replace(/\u00a0/g, ' ').trim() === tx));
@@ -6128,7 +6128,9 @@ async function meteo(vue) {
     const c = document.querySelector('canvas.scene'); const k = c.width / c.clientWidth; const e = window.jeu.session.camera.versEcran(q);
     const lu = () => { const x = document.createElement('canvas'); [x.width, x.height] = [70, 70]; const g = x.getContext('2d'); g.drawImage(c, e.x * k - 35, e.y * k - 35, 70, 70, 0, 0, 70, 70); return g.getImageData(0, 0, 70, 70).data; };
     let n = 0;
-    for (let i = 0; i < 6; i++) { const a = lu(); await new Promise((r) => setTimeout(r, 260)); const z = lu(); for (let j = 0; j < a.length; j += 4) if (Math.abs(a[j] - z[j]) > 14) n++; }
+    for (let i = 0; i < 6; i++) { const a = lu(); await new Promise((r) => setTimeout(r, 260)); const z = lu(); // La lueur d'un éclair éclaircit tout d'un bloc, dedans comme dehors : on l'ôte. Une goutte, elle, ne change que quelques points.
+      let lueur = 0; for (let j = 0; j < a.length; j += 4) lueur += (z[j] - a[j]) / (a.length / 4);
+      for (let j = 0; j < a.length; j += 4) if (Math.abs(z[j] - a[j] - lueur) > 14) n++; }
     return n;
   }, p);
   const [interieur, exterieur] = [await change({ x: dedans.x - 1.2, y: dedans.y + 0.4 }), await change({ x: dedans.x, y: dedans.y + 5.5 })];

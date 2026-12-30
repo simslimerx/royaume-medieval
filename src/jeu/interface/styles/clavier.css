@@ -24,15 +24,21 @@ kbd {
 .mode-clavier :is(.haut, .vie, .pastille-debuts) { --verre: var(--carte); }
 .mode-clavier .haut > :is(.heure + .bi, .bi + .bi, .bi + .bande-res) { margin-left: -1px; }
 .mode-clavier .haut > .espace { padding-right: 6px; }
-.mode-clavier .haut .heure { padding-right: 28px; }
-.mode-clavier .haut .heure[data-touche]::after { top: calc(50% - 7px); right: 8px; }
-.mode-clavier .haut .bi { flex-basis: 66px; }
-.mode-clavier .haut .bi.longue { flex-basis: 98px; min-width: 94px; }
-.mode-clavier .haut > .heure + .bi.chantier { flex-basis: 74px; min-width: 70px; }
-.mode-clavier .haut .bi.chantier span { padding-right: 0; }
-.mode-clavier .haut .bi.chantier::after { display: none; }
+@media (min-width: 641px) {
+  .mode-clavier .haut .heure { padding-right: 28px; }
+  .mode-clavier .haut .heure[data-touche]::after { top: calc(50% - 7px); right: 8px; }
+  .mode-clavier .haut .bi { flex-basis: 66px; }
+  .mode-clavier .haut .bi.longue { flex-basis: 108px; min-width: 104px; }
+  .mode-clavier .haut > .heure + .bi.chantier { flex-basis: 74px; min-width: 70px; }
+  .mode-clavier .haut .bi.chantier span { padding-right: 0; }
+  .mode-clavier .haut .bi.chantier::after { display: none; }
+}
+/* Fenêtre aussi étroite qu'un téléphone : la barre du haut est celle du téléphone, sans touches ; l'infobulle les dit. */
+@media (max-width: 640px) { .mode-clavier .haut [data-touche]::after { display: none; } }
 .mode-clavier .rangee .bi { flex-basis: 64px; }
-.mode-clavier .rangee .bi.longue { flex-basis: 94px; }
+.mode-clavier .rangee .bi.longue { flex-basis: 98px; }
+/* Fenêtre plus haute que large : la barre du bas passe à la ligne, rien ne sort de l'écran. */
+@media (orientation: portrait) { .mode-clavier .rangee { flex-wrap: wrap; } }
 @media (hover: hover) {
   .mode-clavier :is(.bi, .carte, .tuile, .heure):hover:not([aria-pressed='true'], :disabled, .terminer) { background: color-mix(in srgb, var(--trait) 30%, var(--carte)); }
   /* Sous la souris, le bandeau du haut se teinte à peine : il reste d'un seul morceau. */
