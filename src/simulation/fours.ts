@@ -76,6 +76,12 @@ function objetDe(m: Monde, objetId: string): Pose | undefined {
   const t = tailleMeuble(f);
   return { id: f.id, type: f.type, x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: f.maisonId };
 }
+const estSerre = (type: string): boolean => type === 'petite_serre' || type === 'grande_serre';
+/** Cette serre se cultive : vide, elle montre désormais sa terre. Au premier semis, ou dès qu'elle est bâtie (`chantiers.ts`). Rien pour les autres ateliers, ni fours éteints. */
+export function mettreEnCulture(m: Monde, id: string, type: string): void {
+  if (!m.sim.fours || !estSerre(type) || etat(m).cultivees?.includes(id)) return;
+  ecrire(m, { cultivees: [...(etat(m).cultivees ?? []).filter((x) => objetDe(m, x)), id] });
+}
 const changerFournee = (m: Monde, f: Fournee): void => ecrire(m, { fournees: etat(m).fournees.map((x) => (x.id === f.id ? f : x)) });
 
 /** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés. */
@@ -384,6 +390,7 @@ export function ouvrerFour(m: Monde, t: Travail, heures: number, _soin: number):
     encoreUne(m, f);
     return true;
   }
+  mettreEnCulture(m, f.objetId, e.type);
   changerFournee(m, { ...f, etape: 'cuire', apporte: {}, fait: 0, allume: m.sim.pas, ...(main !== undefined && { main }) });
   return true;
 }
@@ -677,6 +684,8 @@ export interface VueFour {
   bati: boolean;
   /** Pour le dessin : `vide`, ou l'étape de la fournée. Au feu : `cuire`. */
   etat: 'vide' | EtapeFournee;
+  /** Une serre que l'on cultive, même vide. Absent : un autre atelier, ou une serre de décor où rien n'a jamais été semé. */
+  cultivee?: true;
   fournee?: VueFournee;
   /** Il marche tout seul : « oui » s'il y a quelqu'un du métier, « attend » s'il en manque un, « non » si le joueur l'a arrêté. Absent : un four. */
   seul?: 'oui' | 'attend' | 'non';
@@ -766,7 +775,7 @@ export function vueFours(m: Monde): VueFours | null {
         const sort = attendue(m, o);
         return { recette: id, nom: o.nom, matieres: lignes(m, o, {}), ...combustibleVu(m, o, {}), sort: produitVu(o, sort), ...(sort < o.produit.quantite && { avecLeMetier: { quantite: o.produit.quantite, metier: METIERS[o.metiers[0]!].nom } }), cuisson: o.cuisson, ouvrage: o.ouvrage + o.visites * o.visite + o.sortir, possible: !raison, ...(raison && { raison }) };
       });
-      return [{ objetId: e.id, type: e.type, nom: a.nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(f && r && { fournee: vueFournee(m, f, r) }), ...(a.mots && { mots: a.mots }), ...(a.seul && tenu(m, e)), ...(!f && e.type === 'egouttoir' && fromagerLa(m) && !etat(m).arretes?.includes(e.id) && offres[0]!.possible && enReserve(m, 'lait') < quantite(RECETTES_FOUR.fromage.materiaux, 'lait') && { attend: phraseLait(m, quantite(RECETTES_FOUR.fromage.materiaux, 'lait') - enReserve(m, 'lait')) }), offres }];
+      return [{ objetId: e.id, type: e.type, nom: a.nom, x: e.x, y: e.y, bati: estFait(m.etat, e.id), etat: f?.etape ?? 'vide', ...(etat(m).cultivees?.includes(e.id) && { cultivee: true as const }), ...(f && r && { fournee: vueFournee(m, f, r) }), ...(a.mots && { mots: a.mots }), ...(a.seul && tenu(m, e)), ...(!f && e.type === 'egouttoir' && fromagerLa(m) && !etat(m).arretes?.includes(e.id) && offres[0]!.possible && enReserve(m, 'lait') < quantite(RECETTES_FOUR.fromage.materiaux, 'lait') && { attend: phraseLait(m, quantite(RECETTES_FOUR.fromage.materiaux, 'lait') - enReserve(m, 'lait')) }), offres }];
     }),
     pierres: IDS_PIERRES.flatMap((pierre): VuePierre[] => {
       const { brute, nombre } = PIERRES[pierre];
