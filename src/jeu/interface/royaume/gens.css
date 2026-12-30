@@ -29,12 +29,12 @@
 
 /* ── Un salaire, un nombre ─────────────────────────────── */
 /* 34 sur 32 à l'œil ; chaque bouton fait 44 pour le doigt et déborde dans les marges. */
-.std-r .compteur-r { position: relative; z-index: 0; margin-block: -6px; border: 0; background: none; overflow: visible; }
-.std-r .compteur-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
-.std-r .compteur-r button { font-size: 16px; }
-.std-r .compteur-r button:first-child { margin-left: -10px; padding-left: 10px; }
-.std-r .compteur-r button:last-child { margin-right: -10px; padding-right: 10px; }
-.std-r .compteur-r input { width: 34px; border: 0; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px calc(100% - 1px), var(--trait) calc(100% - 1px)) center / 100% 30px no-repeat; font-size: 15px; }
+.std-r .compteur-r:not(.compteur-std) { position: relative; z-index: 0; margin-block: -6px; border: 0; background: none; overflow: visible; }
+.std-r .compteur-r:not(.compteur-std)::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
+.std-r .compteur-r:not(.compteur-std) button { font-size: 16px; }
+.std-r .compteur-r:not(.compteur-std) button:first-child { margin-left: -10px; padding-left: 10px; }
+.std-r .compteur-r:not(.compteur-std) button:last-child { margin-right: -10px; padding-right: 10px; }
+.std-r .compteur-r:not(.compteur-std) input { width: 34px; border: 0; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px calc(100% - 1px), var(--trait) calc(100% - 1px)) center / 100% 30px no-repeat; font-size: 15px; }
 .offre-std { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
 .candidat-std + .candidat-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .candidat-std > .doux { padding-bottom: 7px; font-size: 12.5px; }
