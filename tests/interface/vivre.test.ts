@@ -87,7 +87,7 @@ describe('le devis, avant de poser', () => {
     // L'estimation d'avant la fermeture disait vrai.
     const paille = (d: typeof ferme) => d.lignes.find((l) => l.ressource === 'paille')!.voulu;
     expect(paille(ferme)).toBe(paille(ouvert));
-    expect(ferme.duree).toMatch(/^environ \d+ jours seul$/);
+    expect(ferme.duree).toMatch(/^environ \d+ jours de travail$/);
     expect(ferme.sources[0]).toMatch(/paille : .*du blé/);
   });
   it('sur les cartes : prix, possible ou non, et la raison en une phrase ; rien en Atelier', () => {
@@ -171,7 +171,7 @@ describe('un chantier', () => {
   });
   it('un plan montre son prix sur sa carte et en main, même pris depuis Regarder ; une porte aussi', () => {
     const t = telephone(base);
-    expect(cartePlan(t.s, planToutFait('chaumiere_simple')!)).toMatchObject({ cout: expect.stringMatching(/120 paille, 90 bois, 18 pierre · environ \d+ jours seul/), texte: 'Il manque 88 paille', ton: 'manque' });
+    expect(cartePlan(t.s, planToutFait('chaumiere_simple')!)).toMatchObject({ cout: expect.stringMatching(/120 paille, 90 bois, 18 pierre · environ \d+ jours de travail/), texte: 'Il manque 88 paille', ton: 'manque' });
     expect(cartePlan(telephone().s, planToutFait('chaumiere_simple')!)).toBeNull();
     t.s.prendre({ genre: 'plan', plan: planToutFait('chaumiere_simple')! });
     expect(t.s.outil).toBe('regarder');
@@ -203,7 +203,7 @@ describe('un chantier', () => {
     autour(t, p);
     t.s.changerOnglet('batir');
     t.s.prendre({ genre: 'plan', plan });
-    expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Ma première maison', duree: expect.stringMatching(/^environ [56] jours seul$/) });
+    expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Ma première maison', duree: expect.stringMatching(/^environ [56] jours de travail$/) });
     t.toucher(p.x, p.y);
     const { id } = etat(t).maisons[0]!;
     const choisir = () => { t.s.changerOnglet('batir'); t.s.passerEnMaison(); t.s.selection.choisir({ genre: 'maison', maisonId: id }); t.s.nouvelleAction(); };

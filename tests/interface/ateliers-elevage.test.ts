@@ -1,3 +1,4 @@
+import { RUCHES } from '../../src/simulation/donnees/elevage';
 import { describe, expect, it, vi } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { CACHES } from '../../src/jeu/interface/ajouts';
@@ -36,7 +37,7 @@ describe('la fiche d’un atelier', () => {
     expect(vide.lignes[0]!.detail).toMatch(/Il manque 8 toisons de laine/);
     const f = ficheMinerale(garni, id(garni, 'rouet'))!;
     expect(f.lignes.map((l) => l.id)).toEqual(['cuire-fil', 'seul', 'ici']);
-    expect(f.lignes[0]!.detail).toBe('8 toisons de laine : 8 pelotes de fil, en 6 h de travail. 10 avec une fileuse.');
+    expect(f.lignes[0]!.detail).toBe('8 toisons de laine : 8 pelotes de fil, en 9 h de travail. 10 avec une fileuse.');
     expect(f.lignes[1]).toMatchObject({ sorte: 'etat', nom: 'Avec une fileuse', court: 'donne 10' });
     const lance = ok(f.lignes[0]!.ordre!(garni) as { ok: true; etat: EtatJeu }).etat;
     const g = ficheMinerale(lance, id(lance, 'rouet'))!;
@@ -86,6 +87,50 @@ describe('la ruche', () => {
     const va = ok(f(plein).lignes[0]!.ordre!(plein) as { ok: true; etat: EtatJeu }).etat;
     expect(f(va).lignes[0]!.bouton).toBe('Arrêter');
     expect(JSON.stringify(lireFile(va))).toMatch(/Récolter une ruche/);
+  });
+});
+
+describe('le temps annoncé est celui de qui ira', () => {
+  /** Heures passées à l'ouvrage, sans la marche ni les pauses : ce que la simulation compte vraiment. */
+  const mesurer = (depart: EtatJeu, cle: RegExp, qui = S.ID_JOUEUR): { heures: number; e: EtatJeu } => {
+    let [e, minutes] = [depart, 0];
+    let vue = false;
+    for (let k = 0; k < 3 * 1440; k++) {
+      const p = e.simulation!.personnes.find((x) => x.id === qui)!;
+      const la = cle.test(p.activite.cle ?? '') && p.activite.etape === 'faire';
+      if (la) minutes++;
+      vue ||= la;
+      if (vue && !e.simulation!.personnes.some((x) => cle.test(x.activite.cle ?? '') || x.ordres.some((o) => cle.test(o.cle ?? '')))) break;
+      e = S.avancer(e, 1 / 60);
+    }
+    return { heures: minutes / 60, e };
+  };
+  const lues = (t: string): number => { const [, h = '0', m = '0'] = /(\d+) h(?: (\d+))?/.exec(t) ?? []; return +h + +m / 60 || +(/(\d+) minutes?/.exec(t)?.[1] ?? 0) / 60; };
+  it('la ruche : le temps, et ce qu’il en rapporte, même avec un apiculteur à son service', () => {
+    const { e, c } = pays();
+    const plein = auJour(engager(e, 'apiculteur', { x: c.x + 30, y: c.y + 7 }), 24);
+    const ruche = { exterieurId: id(plein, 'ruche_paille') };
+    const l = ficheDe(plein, ruche)!.lignes[0]!;
+    const { sans } = RUCHES['ruche_paille']!;
+    expect(l.sous).toMatch(new RegExp(`^${sans.cire} pains? de cire, ${sans.miel} pots? de miel, `));
+    const avant = plein.simulation!.bilan.recolte;
+    const va = ok(l.ordre!(plein) as { ok: true; etat: EtatJeu }).etat;
+    const { heures, e: fin } = mesurer(va, /ruche/);
+    expect((fin.simulation!.bilan.recolte.miel ?? 0) - (avant.miel ?? 0)).toBe(sans.miel);
+    expect(Math.abs(lues(l.sous!) / heures - 1), `${l.sous} ; mesuré ${heures}`).toBeLessThan(0.15);
+  });
+  it('le fil : ton personnage, puis une fileuse', () => {
+    const { e, c } = pays();
+    const garni = donner(e, 'laine', 20, { x: c.x + 7, y: c.y + 3 });
+    const l = ficheMinerale(garni, id(garni, 'rouet'))!.lignes[0]!;
+    const lance = ok(l.ordre!(garni) as { ok: true; etat: EtatJeu }).etat;
+    const f = S.lireFours(lance)!.fours.find((x) => x.type === 'rouet')!.fournee!;
+    const { heures } = mesurer(ok(S.menerFournee(lance, f.id)).etat, new RegExp(f.id));
+    const dit = lues(/en (\d+ h)/.exec(l.detail)![1]!);
+    expect(dit, `${l.detail} ; mesuré ${heures}`).toBeGreaterThan(7);
+    const avec = engager(garni, 'fileuse', { x: c.x + 2.5, y: c.y + 7 });
+    expect(lues(/en (\d+ h)/.exec(ficheMinerale(avec, id(avec, 'rouet'))!.lignes[0]!.detail)![1]!)).toBeLessThan(dit);
+    expect(Math.abs(dit / heures - 1), `${dit} ; mesuré ${heures}`).toBeLessThan(0.15);
   });
 });
 

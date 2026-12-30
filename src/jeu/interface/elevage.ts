@@ -1,3 +1,5 @@
+import { RUCHES } from '../../simulation/donnees/elevage';
+import { enTemps, heuresPour } from './temps';
 import type { IdRessource } from '../../donnees/ressources';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { nombre, quantiteEnClair } from '../../economie';
@@ -53,8 +55,6 @@ export function closAupres(etat: EtatJeu, p: Vec): LigneFiche[] {
 
 // ───────────────────────────── L'enclos ─────────────────────────────
 
-/** « 40 minutes », « 6 h 46 ». */
-const enTemps = (minutes: number): string => (minutes < 60 ? `${minutes} minutes` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, '0')}` : ''}`);
 const suivi = (etat: EtatJeu, cle: string): boolean => !!etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle === cle);
 /** Ce qu'il y a à y faire maintenant : ramasser, ou donner le grain. */
 export function ligneSoins(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
@@ -65,13 +65,15 @@ export function ligneSoins(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
   if (!e.cle) return [{ ...l, sorte: 'refusee', detail: 'C’est déjà fait pour aujourd’hui.', court: 'Fait' }];
   if (suivi(etat, e.cle)) return [{ ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (x) => annulerOrdres(x, ID_JOUEUR) }];
   const cle = e.cle;
-  return [{ ...l, sorte: 'proposee', sous: enTemps(Math.max(6, Math.round(e.heures * 60))), detail: `${e.betail ? 'Le foin, l’eau, la litière et la traite' : 'Le grain, l’eau, la litière et les nids'} : ${Math.max(6, Math.round(e.heures * 60))} minutes.`, dit: () => 'Il y va.', ordre: (x) => ordonner(x, ID_JOUEUR, { genre: 'reprendre', cle }) }];
+  const temps = enTemps(Math.max(0.1, heuresPour(etat, { genre: 'soigner', cle }, e.heures)));
+  return [{ ...l, sorte: 'proposee', sous: temps, detail: `${e.betail ? 'Le foin, l’eau, la litière et la traite' : 'Le grain, l’eau, la litière et les nids'} : ${temps}.`, dit: () => 'Il y va.', ordre: (x) => ordonner(x, ID_JOUEUR, { genre: 'reprendre', cle }) }];
 }
 /** La tonte et le boucher : ce qui attend, à faire tout de suite. Un éleveur s'en charge sans qu'on le lui dise. */
 function lignesTroupeau(etat: EtatJeu, e: VueEnclos): LigneFiche[] {
   const faire = (l: Pick<LigneFiche, 'id' | 'nom' | 'bouton' | 'detail'> & Partial<LigneFiche>, cle: string): LigneFiche => (suivi(etat, cle) ? { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (x) => annulerOrdres(x, ID_JOUEUR) } : { ...l, sorte: 'proposee', dit: () => 'Il y va.', ordre: (x) => ordonner(x, ID_JOUEUR, { genre: 'reprendre', cle }) });
+  const tonte = e.tonte ? enTemps(heuresPour(etat, { genre: 'tondre', cle: e.tonte.cle }, e.tonte.nombre * ELEVAGE.mouton.parAn!.heures! * (1 - e.tonte.part))) : '';
   return [
-    ...(e.tonte ? [faire({ id: 'enclos-tonte', nom: `Tondre ${nommerBetes('mouton', e.tonte.nombre)}`, bouton: 'Tondre', sous: `${majuscule(enMots('laine', e.tonte.laine))}, ${e.tonte.nombre < 2 ? '30 minutes' : `${Math.floor(e.tonte.nombre / 2)} h${e.tonte.nombre % 2 ? ' 30' : ''}`}`, detail: `Une demi-heure par mouton : ${enMots('laine', e.tonte.laine)}.`, donne: 'laine', ...(e.tonte.part > 0 && { avancement: e.tonte.part }) }, e.tonte.cle)] : []),
+    ...(e.tonte ? [faire({ id: 'enclos-tonte', nom: `Tondre ${nommerBetes('mouton', e.tonte.nombre)}`, bouton: 'Tondre', sous: `${majuscule(enMots('laine', e.tonte.laine))}, ${tonte}`, detail: `${majuscule(enMots('laine', e.tonte.laine))}, en ${tonte}.`, donne: 'laine', ...(e.tonte.part > 0 && { avancement: e.tonte.part }) }, e.tonte.cle)] : []),
     ...(e.boucherie ? [faire({ id: 'enclos-boucher', nom: 'Aller chez le boucher', bouton: 'Y aller', detail: `${e.boucherie.nombre} bête${s(e.boucherie.nombre)} l’attend${e.boucherie.nombre > 1 ? 'ent' : ''}.`, donne: 'viande' }, e.boucherie.cle)] : []),
   ];
 }
@@ -242,18 +244,25 @@ export function ficheBasseCour(etat: EtatJeu, objet: { id: string; type: string;
 
 // ───────────────────────────── Les ruches ─────────────────────────────
 
+const enListe = (c: object): string[] => (Object.entries(c) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q));
 /** Une ruche touchée : ce qu'elle donne, quand, et la récolter. */
 export function ficheRuche(etat: EtatJeu, id: string, { ici }: { ici?: Vec } = {}): Fiche | null {
   const r = etat.simulation?.elevage ? lireRuche(etat, id) : null;
   if (!r) return null;
   const l = { id: 'ruche', nom: 'Récolter la ruche', bouton: 'Récolter', donne: 'miel' as const };
   const { cle } = r;
+  // C'est ton personnage qui ira : ce qu'il en tirera, lui, et en combien de temps ; un apiculteur en tire davantage.
+  const objet = etat.exterieurs.find((x) => x.id === id)!;
+  const sait = etat.simulation!.personnes.find((p) => p.id === ID_JOUEUR)?.metiers.apiculteur !== undefined;
+  const donne = sait || r.avecLeMetier ? r.donne : (RUCHES[objet.type]?.sans ?? r.donne);
+  const temps = enTemps(heuresPour(etat, { genre: 'recolter_ruche', ...(cle && { cle }) }, r.heures * (1 - r.part)));
   const faire: LigneFiche[] = !cle ? [] : suivi(etat, cle) ? [{ ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (x) => annulerOrdres(x, ID_JOUEUR) }]
-    : [{ ...l, sorte: 'proposee', sous: [...(Object.entries(r.donne) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q)), `${r.heures > 1 ? 2 : 1} h`].join(', '), detail: `${r.heures > 1 ? 'Deux heures' : 'Une heure'} de travail.`, dit: () => 'Il y va.', ...(r.part > 0 && { avancement: r.part }), ordre: (x) => ordonner(x, ID_JOUEUR, { genre: 'reprendre', cle }) }];
+    : [{ ...l, sorte: 'proposee', sous: [...enListe(donne), temps].join(', '), detail: `${enListe(donne).join(' et ')}, en ${temps}.`, dit: () => 'Il y va.', ...(r.part > 0 && { avancement: r.part }), ordre: (x) => ordonner(x, ID_JOUEUR, { genre: 'reprendre', cle }) }];
   const dire = (c: VueRuche['donne']): InfoFiche[] => (Object.entries(c) as [IdRessource, number][]).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, q), etat: r.etat === 'pleine' ? 'À prendre' : 'Par an' }));
-  const mieux = r.avecLeMetier && (Object.entries(r.avecLeMetier) as [IdRessource, number][]).map(([x, q]) => quantiteEnClair(x, q)).join(' et ');
+  const mieux = sait ? '' : enListe(r.avecLeMetier ?? (donne === r.donne ? {} : r.donne)).join(' et ');
+  const phrase = donne === r.donne || r.etat !== 'pleine' ? r.phrase : `Elle est pleine : ${enListe(donne).join(' et ')}.`;
   return {
-    titre: ficheExterieur(etat.exterieurs.find((x) => x.id === id)!.type)?.nom ?? 'Ruche', resume: r.phrase, infos: [{ texte: r.phrase }, ...(r.etat === 'nue' ? [] : dire(r.donne)), ...(mieux ? [{ texte: `Un apiculteur en tire ${mieux}, sans un ordre.` }] : [])],
+    titre: ficheExterieur(objet.type)?.nom ?? 'Ruche', resume: phrase, infos: [{ texte: phrase }, ...(r.etat === 'nue' ? [] : dire(donne)), ...(mieux ? [{ texte: `Un apiculteur en tire ${mieux}, sans un ordre.` }] : [])],
     lignes: [...faire, ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (x: EtatJeu) => allerA(x, ici) }] : [])],
   };
 }
