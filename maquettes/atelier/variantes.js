@@ -1817,13 +1817,12 @@ function lireChantierM(jeu, o) {
 const nombreC = (m) => { const b = faire('<b class="nombre-c"></b>'); b.textContent = nbG(m.a >= m.q ? m.q : m.a); if (m.a < m.q) b.append(faire(`<small> / ${nbG(m.q)}</small>`)); return b; };
 const caseC = (m) => { const c = faire('<div class="mat-c"></div>'); c.dataset.l = m.id; if (m.manque) c.classList.add('faute-c'); c.append(m.i.cloneNode(true), nombreC(m)); if (m.a < m.q) { const j = barreM(m.manque ? 10 : 100, !m.manque); j.firstChild.style.width = (100 * m.a) / m.q + '%'; c.append(j); } else c.append(faire('<em>Sur place</em>')); return c; };
 window.VARIANTES['Un chantier'] = {
-  /** La version du jeu, dans le même ordre, avec les standards : deux lignes par action, « 29 / 40 », le chiffre en rouge s'il en manque. */
+  /** La version du jeu, dans le même ordre, avec les standards : le dessin et le nom de l'action, sans texte dessous, « 29 / 40 », le chiffre en rouge s'il en manque. */
   B(jeu, o) {
     const A = lireChantierM(jeu, o); if (!A) return; A.suite = ''; A.pause = '';
     const t = titreP(A), ou = faire('<em></em>'); ou.textContent = A.etape ? `Étape ${A.etape} sur 10` : `${A.fait}, ${A.part} %`; t.querySelector('p').append(ou);
     const g = faire('<div class="mats-c"></div>');  g.append(...A.mat.map(caseC));
-    const COURT = { abandonner: 'Annuler le fait revenir' };
-    poserP(A, 236, 'clair-p chantier-p', t, g, listeP(A, (x) => { const b = actP(x, 'act-p', '<i class="dessin-p"></i><span><b></b><em></em></span>'); b.querySelector('b').textContent = x.bref; b.querySelector('em').textContent = COURT[x.id] || sousP(x); return b; }), gestesP(A));
+    poserP(A, 236, 'clair-p chantier-p', t, g, listeP(A, (x) => { const b = actP(x, 'act-p', '<i class="dessin-p"></i><span><b></b><em></em></span>'); b.querySelector('b').textContent = x.bref; const e = b.querySelector('em'); if (x.sorte === 'refusee') e.textContent = sousP(x); else e.remove(); return b; }), gestesP(A));
   },
 };
 
