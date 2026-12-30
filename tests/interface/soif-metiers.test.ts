@@ -146,7 +146,7 @@ describe('la soif', () => {
     const f = fiche(base, { caravane: true });
     expect(texte(f)).toMatch(/Tonnelet d’eau.*20 sur 20 gorgées.*Corde et seau/);
     expect(f.lignes.map((l) => l.id)).toEqual(expect.arrayContaining(['reste-eau', 'remplir-eau', 'puits-fortune']));
-    expect(ligne(base, { caravane: true }, 'remplir-eau')).toMatchObject({ sorte: 'refusee', court: 'Pleine' });
+    expect(ligne(base, { caravane: true }, 'remplir-eau')).toMatchObject({ sorte: 'refusee', court: 'Plein' });
     expect(ligne(eau(base, { cruches: { caravane: 5 } }), { caravane: true }, 'remplir-eau')!.sorte).toBe('proposee');
     const l = ligne(base, { caravane: true }, 'puits-fortune')!;
     expect(l.detail).toMatch(/tout ce qu’il faut/);

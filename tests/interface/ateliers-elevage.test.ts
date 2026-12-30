@@ -38,7 +38,7 @@ describe('la fiche d’un atelier', () => {
     const f = ficheMinerale(garni, id(garni, 'rouet'))!;
     expect(f.lignes.map((l) => l.id)).toEqual(['cuire-fil', 'seul', 'ici']);
     expect(f.lignes[0]!.detail).toBe('8 toisons de laine : 8 pelotes de fil, en 9 h de travail. 10 avec une fileuse.');
-    expect(f.lignes[1]).toMatchObject({ sorte: 'etat', nom: 'Avec une fileuse', court: 'donne 10' });
+    expect(f.lignes[1]).toMatchObject({ sorte: 'etat', nom: 'Avec une fileuse', court: 'donne 10 pelotes de fil' });
     const lance = ok(f.lignes[0]!.ordre!(garni) as { ok: true; etat: EtatJeu }).etat;
     const g = ficheMinerale(lance, id(lance, 'rouet'))!;
     expect(g.lignes.map((l) => l.id)).toEqual(['mener', 'priorite', 'encore', 'annuler', 'seul', 'ici']);

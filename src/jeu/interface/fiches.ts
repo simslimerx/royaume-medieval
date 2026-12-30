@@ -78,13 +78,13 @@ export interface LigneFiche {
   /** Ce que fait le bouton. */
   ordre?(etat: EtatJeu): Rendu;
   /** « Demander Oui » : posée sous la ligne avant l'ordre ; `fait` : ce que l'on dit ensuite. */
-  question?: { titre: string; texte: string; fait: string };
+  question?: { titre: string; texte: string; fait?: string };
   /** Ce qu'on répond quand c'est fait ; sinon « c'est noté ». */
   dit?(etat: EtatJeu): string;
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
-  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'question' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre';
+  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre';
   /** Une culture à semer : sa vignette, et les saisons où elle se sème. */
   culture?: IdCulture;
   saisons?: readonly Saison[];
@@ -310,6 +310,8 @@ export function tropTard(etat: EtatJeu, parcelleId: string): string | null {
   return `Trop tard pour semer ${ble ? 'du blé : il ne sera pas mûr' : 'des légumes : ils ne seront pas mûrs'} avant le gel.`;
 }
 export const semerQuandMeme = (etat: EtatJeu, parcelleId: string): Rendu => ordonner(etat, ID_JOUEUR, { genre: 'champ', parcelleId, risque: true });
+/** Ce que l'on perd en enlevant un champ, selon où il en est. */
+const PERDU_AVEC: Readonly<Record<Champ['phase'], string>> = { friche: 'Rien n’y pousse : l’herbe reprendra sa place', bechee: 'La terre bêchée est à refaire', pousse: 'Ce qui y pousse est perdu', mure: 'La récolte mûre est perdue' };
 function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   const cle = [`p:${c.id}`, `s:${c.id}`].find((k) => suit(etat, k));
   const genre = c.travail?.genre;
@@ -338,7 +340,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
     if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
-    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', geste: 'question', ordre: (e) => supprimerChamp(e, c.id) });
+    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];
@@ -487,7 +489,10 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   if (MA_FAMILLE_BRANCHEE && !parent && peutPlaire(etat, id)) lignes.push({ id: 'rencontre', nom: 'Faire connaissance', bouton: 'Parler', detail: 'Se promener, offrir, et peut-être un jour demander sa main.', sorte: 'proposee', geste: 'rencontre' });
   lignes.push({ id: 'montrer', nom: 'Lui montrer un travail', bouton: 'Montrer', detail: 'Tiens ensuite le doigt sur la chose, ou touche le sol.', sorte: 'proposee', geste: 'montrer' });
   const moi = lui(etat);
-  if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: g.aPortee ? `${il} te rejoint.` : `${il} est trop loin pour entendre.` }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
+  // Trop loin pour l'appeler : il reste à y aller, à moins que « Prévenir » ne le propose déjà.
+  if (moi && !g.aPortee && !g.enAttente) lignes.push({ id: 'aller-voir', nom: f ? 'Aller la voir' : 'Aller le voir', bouton: 'Y aller', detail: 'Ton personnage va jusqu’à portée de voix.', sorte: 'proposee', ...(f && { feminin: true as const }), ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: id }) });
+  if (moi && !g.aPortee) lignes.push({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: `${il} est trop loin pour entendre.`, court: 'Trop loin', sorte: 'refusee' });
+  else if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: `${il} te rejoint.` }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
   lignes.push(...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });

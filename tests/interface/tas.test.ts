@@ -109,6 +109,8 @@ describe('un tas posé sur un champ', () => {
     t.s.roulette.lancer('~supprimer');
     expect(t.s.confirmer, 'la question se pose sur place').not.toHaveBeenCalled();
     expect(t.s.roulette.crans.find((c) => c.question)!.bref).toBe('Enlever ce champ ?');
+    // Rien n'y pousse encore : on ne dit pas le contraire.
+    expect(t.s.roulette.crans.find((c) => c.question)!.sous).toBe('Rien n’y pousse : l’herbe reprendra sa place, et cela ne s’annule pas.');
     expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(1);
     t.s.roulette.lancer('+oui');
     expect(t.s.partie.etat.simulation!.parcelles).toHaveLength(0);

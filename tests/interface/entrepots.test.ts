@@ -50,7 +50,7 @@ describe('les crans', () => {
     expect([premierCran(0, 40), premierCran(7.6, 40), premierCran(33, 36), premierCran(3, 2)]).toEqual([5, 10, 36, 2]);
   });
   it('« 3 quantités sur 4 tenues »', () => {
-    expect([[0, 0], [1, 0], [1, 1], [4, 3], [4, 4], [2, 1]].map(([reglees, tenues]) => direTenues({ reglees: reglees!, tenues: tenues! }))).toEqual(['Rien de réglé', '0 quantité sur 1 tenue', 'La quantité est tenue', '3 quantités sur 4 tenues', '4 quantités tenues', '1 quantité sur 2 tenue']);
+    expect([[0, 0], [1, 0], [1, 1], [4, 3], [4, 4], [2, 1]].map(([reglees, tenues]) => direTenues({ reglees: reglees!, tenues: tenues! }))).toEqual(['Rien de réglé', 'Aucune quantité tenue sur 1', 'La quantité est tenue', '3 quantités sur 4 tenues', '4 quantités tenues', '1 quantité sur 2 tenue']);
   });
 });
 
@@ -141,9 +141,9 @@ describe('la page', () => {
   it('une ligne par lieu, repliée, et l’écran s’ouvre d’un toucher', () => {
     const p = ouvrir(ok(S.reglerEntrepot(depart(), HALLE(), 'bois', 40)));
     expect(p.texte()).toContain('Quantités à garder1 réglée');
-    expect(p.texte()).not.toContain('0 quantité sur 1 tenue');
+    expect(p.texte()).not.toMatch(/0 quantité|quantité tenue sur 1/);
     p.deplier('garder');
-    expect(p.texte()).toContain('Halle0 quantité sur 1 tenueRégler');
+    expect(p.texte()).toContain('HalleAucune quantité tenue sur 1Régler');
     p.toucher(HALLE());
     expect(p.texte()).toMatch(/^HalleVoirPlace prise/);
     expect(p.texte()).toContain('Bois0\u00a0/\u00a040');
@@ -231,7 +231,7 @@ describe('la page', () => {
     expect(p.etat().simulation!.entrepots![0]!.priorite).toBe(3);
     p.page.reculer();
     p.deplier('garder');
-    expect(p.texte()).toContain('En premier. 0 quantité sur 1 tenue');
+    expect(p.texte()).toContain('En premier. Aucune quantité tenue sur 1');
     p.toucher(HALLE());
     p.deplier('lieu-ordre');
     p.toucher('priorite/2');

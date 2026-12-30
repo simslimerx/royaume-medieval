@@ -212,11 +212,13 @@ export function lignesReserveDeau(etat: EtatJeu, id: string): LigneFiche[] {
   if (!c) return [];
   const tonnelet = id === 'caravane';
   const cle = `d:soif/cruche/${id}`;
+  // « Il est déjà plein » : un tonnelet, pas une cruche.
+  const accorde = (l: LigneFiche): LigneFiche => (tonnelet && l.court === 'Pleine' ? { ...l, court: 'Plein', detail: 'Il est déjà plein.' } : l);
   const remplir = { id: 'remplir-eau', nom: tonnelet ? 'Remplir le tonnelet' : 'Remplir la cruche', bouton: 'Remplir', detail: 'Il va à l’eau, puis il revient la verser.' };
   return [
     { id: 'reste-eau', nom: tonnelet ? 'Le tonnelet d’eau' : 'Eau à boire', bouton: '', sorte: 'etat', avancement: c.gorgees / c.plein, court: sur(c.gorgees, c.plein), sous: `${sur(c.gorgees, c.plein)} gorgées`, detail: `Il reste ${entier(c.gorgees)} gorgée${entier(c.gorgees) > 1 ? 's' : ''} sur ${c.plein}. Une gorgée suffit à une personne pour la journée.` },
     etat.simulation!.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle === cle) ? { ...remplir, bouton: 'Arrêter', sorte: 'demandee', detail: 'Il s’en charge.', ordre: (e) => annulerOrdres(e, ID_JOUEUR) }
-      : { ...essayer(etat, remplir, 'Ton personnage va chercher de l’eau.', (e) => remplirCruche(e, id)), ...(c.enRoute && { petit: 'quelqu’un est en route' }) },
+      : { ...accorde(essayer(etat, remplir, 'Ton personnage va chercher de l’eau.', (e) => remplirCruche(e, id))), ...(c.enRoute && { petit: 'quelqu’un est en route' }) },
   ];
 }
 /** La cruche posée chez soi. */

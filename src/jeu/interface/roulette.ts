@@ -71,7 +71,7 @@ const ICONES: Readonly<Record<string, NomIcone>> = {
   'pinceau-creuser': 'pelle', 'pinceau-remblayer': 'combler', remblayer: 'combler', 'roche-carriere': 'carriere', 'roche-galerie': 'galerie', 'roche-prospecter': 'pioche', 'roche-salle': 'maison', ventre: 'foin', 'pinceau-pre': 'foin', 'semer-pre': 'foin', 'pre-faire': 'foin', 'pre-enlever': 'supprimer', herbe: 'foin', mangeoire: 'ble', 'enclos-faire': 'enclos', 'enclos-voir': 'enclos', 'enclos-soin': 'poule', 'enclos-retirer': 'supprimer', 'tous-les-jours': 'heure', 'garder-plus': 'ajouter', 'garder-moins': 'descendre', 'garder-tout': 'poule', surplus: 'commerce', 'vendre-poule': 'commerce', 'vendre-oie': 'commerce', 'enclos-tonte': 'couper', 'enclos-boucher': 'sabot', fumer: 'pelle',
   cases: 'reserve', ameliorer: 'monter', 'arreter-ameliorer': 'croix', feu: 'soleil', 'etat-toit': 'toit', reparer: 'marteau', trousse: 'marteau',
   arroser: 'arrosoir', changer: 'jardin', chef: 'moi', conserver: 'soleil', cuisiner: 'marmite', cuisinier: 'toque', eau: 'goutte', mijote: 'marmite', plat: 'marmite', pret: 'marmite', ranger: 'reserve',
-  dormir: 'lune', engager: 'valider', garnir: 'ajouter', ici: 'lieux', lit: 'meubler', maison: 'maison', manger: 'ble', marchand: 'commerce', montrer: 'agir', payer: 'commerce', prevenir: 'lieux', priorite: 'vite', renvoyer: 'accueil', risque: 'jardin',
+  dormir: 'lune', engager: 'valider', garnir: 'ajouter', ici: 'lieux', lit: 'meubler', maison: 'maison', manger: 'ble', marchand: 'commerce', montrer: 'agir', payer: 'commerce', prevenir: 'lieux', 'aller-voir': 'lieux', priorite: 'vite', renvoyer: 'accueil', risque: 'jardin',
   boire: 'goutte', soif: 'goutte', outre: 'goutte', 'remplir-outre': 'goutte', 'faire-outre': 'goutte', 'faire-cruche': 'goutte', 'reste-eau': 'goutte', 'remplir-eau': 'goutte', 'puits-fortune': 'pelle',
   'roche-suite': 'galerie', descendre: 'descendre', monter: 'monter', effondrer: 'supprimer', effondrement: 'heure', renoncer: 'croix',
   confier: 'charrette', brouette: 'brouette', reprendre: 'refaire',
@@ -88,11 +88,11 @@ const BREFS: Readonly<Record<string, string>> = {
   effacer: 'Effacer', 'roche-carriere': 'Carrière', 'roche-galerie': 'Mine', 'roche-prospecter': 'Sonder', 'roche-salle': 'Demeure',
   cases: 'Les cases', ameliorer: 'Améliorer', 'arreter-ameliorer': 'Arrêter', reparer: 'Réparer', 'etat-toit': 'Le toit', trousse: 'La trousse',
   arroser: 'Arroser', changer: 'Changer', cuisiner: 'Cuisiner', cuisinier: 'Cuisinier', plat: 'Plat du jour', ranger: 'Tout ranger',
-  priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', payer: 'Le payer',
+  priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', 'aller-voir': 'Aller le voir', payer: 'Le payer',
   engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Aller le voir', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
 };
 /** Les mêmes, pour une femme. */
-const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', payer: 'La payer' };
+const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', 'aller-voir': 'Aller la voir', payer: 'La payer' };
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
