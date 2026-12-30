@@ -172,7 +172,7 @@ export function tenirElevage(m: Monde): void {
   for (const { id } of etat(m).enclos) tenirEnclos(m, enclosDe(m, id)!);
   tenirPres(m);
 }
-/** Deux enclos dont on a ôté la clôture commune n'en font plus qu'un : le plus ancien garde tout. */
+/** Deux enclos dont on a ôté la clôture commune n'en font plus qu'un : le plus ancien garde tout, et ce qui était voulu ou annoncé de l'autre s'y ajoute. */
 function reunir(m: Monde): void {
   const l = etat(m).enclos;
   for (let i = 1; i < l.length; i++) {
@@ -183,10 +183,30 @@ function reunir(m: Monde): void {
     for (const t of b.troupes) troupes = ajouter(troupes, deLEtable(t) ? { ...t, males: malesDe(t) } : t);
     const { fumier: _fumier, tonte: _tonte, ...reste } = a;
     const fumier = Math.min(FUMIER.max, (a.fumier ?? 0) + (b.fumier ?? 0));
-    changerEnclos(m, { ...reste, ...unAnPourTous(m, a, b, troupes), pature: a.pature + b.pature, ...(fumier > 0 && { fumier }), attente: entrees(b.attente).reduce((c, [r, q]) => changer(c, r, q), a.attente) });
+    changerEnclos(m, { ...reste, ...unAnPourTous(m, a, b, troupes), ...voulusEnsemble(a, b), pature: a.pature + b.pature, ...(fumier > 0 && { fumier }), attente: entrees(b.attente).reduce((c, [r, q]) => changer(c, r, q), a.attente) });
     ecrire(m, { enclos: etat(m).enclos.filter((x) => x.id !== b.id) });
     return reunir(m);
   }
+}
+const additionner = (x: Gardes = {}, y: Gardes = {}): Gardes => (Object.keys(y) as EspeceElevage[]).reduce((n, k) => ({ ...n, [k]: (n[k] ?? 0) + y[k]! }), x);
+/**
+ * Les nombres à garder s'ajoutent, sorte par sorte ; là où rien n'était réglé, ou si le surplus de ce côté-là ne se vendait pas, toutes ses bêtes comptent : se réunir n'en
+ * fait partir aucune. Ce qui part demain et ce que le boucher attend s'ajoutent aussi. Deux départs différents : le second se redira la veille.
+ */
+function voulusEnsemble(a: Enclos, b: Enclos): Pick<Enclos, 'gardes' | 'depart' | 'abattre' | 'decoupe'> {
+  const voulu = (e: Enclos, espece: EspeceElevage): number => {
+    const [n, t] = [e.gardes?.[espece], e.troupes.find((x) => x.espece === espece)];
+    const toutes = n === undefined || (e.surplus === 'naissances' && a.surplus !== b.surplus);
+    return toutes ? Math.max(n ?? 0, t ? tetes(t) : 0) : n;
+  };
+  const reglees = ESPECES.filter((x) => a.gardes?.[x] !== undefined || b.gardes?.[x] !== undefined);
+  const memeDepart = a.depart && b.depart && a.depart.jour === b.depart.jour && a.depart.quoi === b.depart.quoi;
+  const depart = memeDepart ? { ...a.depart, betes: additionner(a.depart.betes, b.depart.betes) } : (a.depart ?? b.depart);
+  const decoupe = a.abattre ? a.decoupe : b.decoupe;
+  return {
+    ...(reglees.length && { gardes: Object.fromEntries(reglees.map((x) => [x, voulu(a, x) + voulu(b, x)])) }), ...(depart && { depart }),
+    ...(b.abattre && { abattre: additionner(a.abattre, b.abattre) }), ...(decoupe !== undefined && { decoupe }),
+  };
 }
 /** Réunies, elles ne donnent pas deux fois dans l'année : celles déjà tondues comptent pour des heures de tonte faites, et une sorte qui a eu ses petits n'en a plus d'autres. */
 function unAnPourTous(m: Monde, a: Enclos, b: Enclos, l: readonly Troupe[]): Pick<Enclos, 'troupes' | 'tonte'> {
