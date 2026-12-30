@@ -978,14 +978,15 @@ export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => b
   return lePlusUtile(m, p, (t) => voulu(t) && !auxAutres(m, p, t, attendus) && !outilAttendu(m, p, t, attendus))
     ?? lePlusUtile(m, p, (t) => voulu(t) && t.cle[0] === 'p' && m.sim.personnes.filter((q) => yEst(q, t)).length + (attendus.get(t.cle)?.length ?? 0) < t.ensemble && !outilAttendu(m, p, t, attendus));
 }
-/** Le personnage du joueur travaille de lui-même à ce champ, et ses gens y arrivent : leur laisse-t-il la place ? Oui s'il est de trop, ou s'ils suffisent et qu'il a autre chose à faire. */
+/** Le personnage du joueur travaille de lui-même à ce champ, et ses gens y arrivent : leur laisse-t-il la place ? Oui s'il est de trop, ou s'ils sont deux et qu'il a autre chose à faire. */
 export function laisseLeChamp(m: Monde, p: Personne, t: Travail): boolean {
   if (p.statut !== 'joueur' || t.cle[0] !== 'p' || p.consignes.some((c) => repondA(t, c))) return false;
   const la = m.sim.personnes.filter((q) => q.statut === 'solde' && q.activite.cle === t.cle && Math.hypot(q.x - t.x, q.y - t.y) < ARRIVE);
   if (!la.length) return false;
   // De trop, ou il tient le seul outil : il le rend.
   if (la.length >= t.ensemble || la.some((q) => raisonBlocage(m, t, q.id))) return true;
-  if (m.sim.pas % 30 || !assezDeBras(t, la.length)) return false;
+  // Avec un seul des siens, il finit ce qu'il a commencé : parti trop tôt, le semis attendait le lendemain.
+  if (m.sim.pas % 30 || la.length < 2) return false;
   const mieux = choisirTravail(m, p);
   return !!mieux && mieux.cle !== t.cle;
 }
