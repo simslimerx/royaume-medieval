@@ -89,6 +89,24 @@ describe('à bout de forces', () => {
   });
 });
 
+it('seul et sans rien en réserve, l’été : il va cueillir lui-même au plus près, et se relève', () => {
+  const e0 = auJour(D.e, 16, 9);
+  const s = e0.simulation!;
+  let e = avecSim(e0, { visiteurs: undefined as never, stocks: s.stocks.map((x) => ({ ...x, contenu: {} })), personnes: s.personnes.map((p) => ({ ...p, autonome: false, sante: 0.05, alite: s.pas, besoins: { faim: 1, froid: 0, sommeil: 0.3, repos: 0.3 } })) });
+  let compte = ecarts(e);
+  let [mange, releve] = [0, 0];
+  for (let h = 1; h <= 24 * 12 && !releve; h++) {
+    e = S.avancer(e, 1);
+    compte = comparer(compte, e, `heure ${h}`);
+    if (!mange && qui(e).besoins.faim < 0.9) mange = h;
+    if (qui(e).alite === undefined) releve = h;
+  }
+  expect(mange).toBeGreaterThan(0);
+  expect(mange).toBeLessThan(30);
+  expect(releve).toBeLessThan(96);
+  expect(releve).toBeGreaterThan(0);
+});
+
 describe('avec quelqu’un pour l’aider', () => {
   /** Le joueur est à bout, au lit ; un ouvrier bien portant est au village. */
   const veille = (aide: Partial<S.Personne> = {}): EtatJeu => {

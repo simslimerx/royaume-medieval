@@ -28,6 +28,9 @@ import { ID_JOUEUR } from './donnees/depart';
 import { RAISONS_PROMENADE, avancerPromenade, repartir, sansEntame } from './promenade';
 import { aCote, aDesVivres, chevalAttendu, enRoute, garderCheval, lieuDeLOrdre, horsDePortee, mainsLibres, passeSonTour, promene, rentreManger, tempsDeRentrer, vaAuLoin, retenir, sansCheval, sansVoyage, vautLeRetour, vivresAuDepart, vivresDeRoute } from './voyage';
 import { finirDevant } from './avis';
+import { ajouterTache, preparer } from './designation';
+import { trouverOu } from './lieux';
+import { GLANAGE } from './donnees/travaux';
 import { avecLui, issue, murOuvert, prison } from './evasion';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
@@ -558,6 +561,22 @@ function veiller(m: Monde, p: Personne): Personne {
   remplacer(m.sim.personnes, { ...avaler(m, { ...q, porte: sienne }, a.repas ?? {}, false), activite, chemin });
   return { ...rien, porte };
 }
+/** Rien en réserve : à bout et seul, il va ramasser lui-même, au plus près et en saison, de quoi manger ou un peu de bois. Juste de quoi tenir : quelques poignées. */
+function ramasserPourVivre(m: Monde, quoi: 'faim' | 'froid', p: Personne): Activite | null {
+  if (!mainsLibres(p)) return null;
+  const etat = vue(m);
+  const bons = (Object.keys(GLANAGE) as (keyof typeof GLANAGE)[]).filter((r) => (quoi === 'froid' ? r === 'bois' : estNourriture(r) && rationsUnite(r, false) > 0));
+  const commencee = m.sim.taches.find((t) => t.genre === 'glaner' && t.pour === p.id && bons.some((r) => quantite(t.produit, r) > 0));
+  const aller = (id: string): Activite | null => { const t = travailDe(m, `t:${id}`); return t && !estInaccessible(m, t.cle) ? debuter(t) : null; };
+  if (commencee) return aller(commencee.id);
+  if (m.sim.pas % 30) return null;
+  const la = bons.flatMap((r) => { const ou = trouverOu(etat, r); return ou ? [{ r, ou, d: Math.hypot(ou.x - p.x, ou.y - p.y) }] : []; }).sort((a, b) => a.d - b.d)[0];
+  if (!la) return null;
+  const n = preparer(etat, { genre: 'glaner', ressource: la.r, point: { x: la.ou.x, y: la.ou.y }, quantite: A_BOUT.poignees, ...('sauvageId' in la.ou.cible && { sauvageId: la.ou.cible.sauvageId }) });
+  // Le premier venu, à portée de main : il ne trie ni ne remplit de panier.
+  return 'raison' in n ? null : aller(ajouterTache(m, { ...n, heures: n.heures * A_BOUT.hate }, 3, p.id));
+}
+const ramassePourVivre = (m: Monde, p: Personne): boolean => p.activite.genre === 'travailler' && m.sim.taches.some((t) => t.genre === 'glaner' && t.pour === p.id && p.activite.cle === `t:${t.id}`);
 /**
  * À bout, il garde le lit. Seul, il se traîne au plus près pour ce qui presse le plus, manger, boire ou se chauffer, puis se recouche : ni ordre ni ouvrage. Null : il continue ce qu'il fait.
  * `undefined` : ce qui lui manque n'est nulle part à portée ; il vit alors comme avant, au quart de ses moyens, car rester couché ne l'en sortirait jamais.
@@ -565,7 +584,7 @@ function veiller(m: Monde, p: Personne): Personne {
 function garderLeLit(m: Monde, p: Personne): Activite | null | undefined {
   const { genre, etape } = p.activite;
   // Ce qu'il a commencé, il le finit : à hésiter d'une minute à l'autre, il n'arriverait jamais.
-  if (genre === 'manger' || genre === 'boire' || genre === 'se_frayer' || (genre === 'dormir' && etape === 'aller')) return null;
+  if (genre === 'manger' || genre === 'boire' || genre === 'se_frayer' || (genre === 'dormir' && etape === 'aller') || (ramassePourVivre(m, p) && (p.besoins.soif ?? 0) < SANTE.bout)) return null;
   const { faim, froid, soif = 0 } = p.besoins;
   const couche = genre === 'dormir' && etape === 'faire';
   if (porteAuFeu(m, p) && froid >= SEUILS.froidPasse) return null;
@@ -579,8 +598,8 @@ function garderLeLit(m: Monde, p: Personne): Activite | null | undefined {
     const auChaud = froideur(m) < FROIDEUR_FEU || (chez !== undefined && foyers(m, chez).some((s) => quantite(s.contenu, 'bois') > RIEN));
     const presse = ([['soif', soif], ['faim', faim], ['froid', auChaud ? 0 : froid]] as const).filter(([, v]) => v >= seuil).sort((a, b) => b[1] - a[1]);
     for (const [quoi] of presse) {
-      const a = quoi === 'soif' ? boireAuPlusPres(m, p) : quoi === 'faim' ? repas(m, p) : lieuChaud(m, p) ?? rallumer(m, p) ?? batirUnFeu(m, p);
-      if (a) return a;
+      const a = quoi === 'soif' ? boireAuPlusPres(m, p) : quoi === 'faim' ? repas(m, p) ?? ramasserPourVivre(m, quoi, p) : lieuChaud(m, p) ?? rallumer(m, p) ?? batirUnFeu(m, p) ?? (m.sim.stocks.some((s) => s.genre === 'foyer') ? ramasserPourVivre(m, quoi, p) : null);
+      if (a) return a.cle !== undefined && a.cle === p.activite.cle ? null : a;
     }
     if (presse.length) return undefined;
   }
