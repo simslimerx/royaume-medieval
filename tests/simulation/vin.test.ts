@@ -13,7 +13,6 @@ import { compter } from '../../src/simulation/commerce';
 import type { Personne } from '../../src/simulation/contrat';
 import { VIGNE } from '../../src/simulation/donnees/vigne';
 import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
-import { NIVEAUX_OBJETS } from '../../src/simulation/donnees/niveaux-objets';
 import { VIN, VIN_FAMILLES } from '../../src/simulation/donnees/vin';
 import { type Alentours, causesBonheur, versOuVa } from '../../src/simulation/familles-compte';
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
@@ -95,6 +94,50 @@ describe('le pressoir', () => {
     expect(fait(e, 'vin')).toBeCloseTo(attendu, 6);
     expect(e.simulation!.bilan.utilise.raisin).toBeCloseTo(16, 6);
     expect(e.simulation!.vin).toBeDefined();
+  });
+});
+
+describe('la chaîne entière, avec les réglages d’une partie neuve de joueur', () => {
+  it('le rang de vigne et le pressoir s’ouvrent au même niveau, 17, et se voient trois niveaux plus tôt ; un vieux rang reste à qui l’a', () => {
+    const au = (e: EtatJeu, niveau: number): EtatJeu => auRang(e, Math.ceil(niveau / 5), niveau);
+    const { e } = lieu();
+    for (const id of ['nature/rang_vigne', 'dehors/pressoir']) {
+      expect(S.niveauObjet(id), id).toBe(17);
+      expect(S.estOffert(au(e, 12), id), id).toEqual({ visible: false, permis: false });
+      expect(S.estOffert(au(e, 17), id), id).toEqual({ visible: true, permis: true });
+    }
+    expect(S.estOffert(au(rang().e, 6), 'rang_vigne')).toEqual({ visible: true, permis: false });
+  });
+  it('planter, attendre un hiver, tailler, vendanger, presser, mettre en tonneau et boire, sans un ordre au vigneron', () => {
+    const { f, e: e0, c } = lieu();
+    const s0 = e0.simulation!;
+    // Ce sont bien les réglages du joueur : bâtir au mètre y est éteint.
+    expect([s0.ouvrages, !!s0.richesse, !!s0.soif, !!s0.fours, !!s0.cuisine, !!s0.metiersNouveaux, !!s0.outils]).toEqual([undefined, true, true, true, true, true, true]);
+    let e = auJour(auRang(e0, 4, 17), 5);
+    for (const [r, q] of [['graines_plants', 44], ['bois', 120], ['planches', 40], ['pierre', 20], ['fer', 6], ['outils', 6]] as const) e = donner(e, r, q, { x: c.x, y: c.y + 2 });
+    for (const m of ['jardinier', 'charpentier', 'vigneron'] as const) e = engager(e, m, { x: c.x + 1, y: c.y });
+    e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, abrite: 1e9 } } : p)) });
+    e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [{ x: f.o.x + 1, y: f.o.y + 6 }, { x: f.o.x + 18, y: f.o.y + 6 }] })).etat;
+    const id = e.traces.at(-1)!.id;
+    e = ok(M.poserExterieur(e, { type: 'pressoir', point: { x: f.o.x + 5, y: f.o.y + f.h + 4 } })).etat;
+    e = ok(M.poserMeuble(e, { type: 'tonneau', point: { x: f.o.x + f.l + 7.8, y: f.o.y + 4.9 }, angle: 0 })).etat;
+    // Rien n'est là avant que des gens ne l'aient bâti.
+    expect(S.lireRang(S.avancer(e, 0.1), id)).toBeNull();
+    let plante = 0;
+    for (let j = 5; j < 2 * JOURS_ANNEE - 8 && !(e.simulation!.bilan.mange.vin ?? 0); j++) {
+      e = S.avancer(donner(e, 'pain', 6, c), 24);
+      if (j % 4 === 0) verifierComptes(e);
+      if (!plante && S.lireRang(e, id) && !e.simulation!.chantiers.some((x) => x.id === id)) plante = j;
+      if (j < JOURS_ANNEE) expect(recolte(e, 'raisin')).toBe(0);
+    }
+    expect(plante).toBeGreaterThan(5);
+    expect(e.simulation!.bilan.utilise.graines_plants).toBeCloseTo(34, 1);
+    // Dix-sept mètres, taillés par le vigneron : tout leur raisin, donc une cuvée au moins, et du vin à table.
+    expect(recolte(e, 'raisin')).toBeGreaterThanOrEqual(16);
+    expect(fait(e, 'vin')).toBe(8);
+    expect(e.simulation!.bilan.mange.vin).toBeGreaterThan(0);
+    expect(e.simulation!.personnes.find((p) => p.vocation === 'vigneron')!.ordres).toEqual([]);
+    verifierComptes(e);
   });
 });
 
@@ -401,8 +444,6 @@ describe('la vigne, en rangs', () => {
     expect(seMetAuVin(avec)).toBe(false);
     ouvrirVin(avec);
     expect(seMetAuVin(avec)).toBe(true);
-    // La vigne est permise à tous les niveaux : le pressoir ne l'attend jamais.
-    expect(Object.values(NIVEAUX_OBJETS).find((l) => l['rang_vigne'])!['rang_vigne']!.libre).toBe(true);
   });
   it('un très long rang se trace d’un trait', () => {
     const { f, e } = lieu();

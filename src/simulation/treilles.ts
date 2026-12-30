@@ -123,10 +123,10 @@ export function plantation(m: Pick<Monde, 'sim'>, t: TracePose): { mesure: numbe
 }
 /** Le chantier est fini : ces mètres sont en terre. */
 export function planterLeRang(m: Monde, t: TracePose, mesure: number): void {
-  let reste = mesure + MIETTE;
+  let reste = mesure;
   let ceps = m.sim.treilles?.ceps ?? [];
   for (const b of aPlanter(m, t)) {
-    if (reste <= MIETTE) break;
+    if (reste <= 1e-6) break;
     const n = Math.min(long(b), reste);
     ceps = ajouter(ceps, { ...partDe({ a: b.a, b: b.b }, [0, n]), an: campagne(m.jour) });
     reste -= n;
