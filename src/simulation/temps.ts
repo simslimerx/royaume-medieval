@@ -85,7 +85,11 @@ function unPas(m: Monde): void {
   tenirLecons(m);
   const avant = m.etat;
   const partis = new Set<string>();
-  for (let i = 0; i < m.sim.personnes.length; i++) if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id);
+  // Le personnage du joueur choisit après ses gens : ce qu'ils peuvent faire leur revient. Seul, rien ne change.
+  const dernier = m.sim.personnes.some((p) => p.statut === 'solde') ? m.sim.personnes.findIndex((p) => p.statut === 'joueur') : -1;
+  const suivre = (i: number): void => { if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id); };
+  for (let i = 0; i < m.sim.personnes.length; i++) if (i !== dernier) suivre(i);
+  if (dernier >= 0) suivre(dernier);
   if (partis.size) m.sim.personnes = m.sim.personnes.filter((p) => !partis.has(p.id));
   // Un arbre abattu, un rocher posé : le monde a changé.
   if (m.etat !== avant) accorder(m, true);

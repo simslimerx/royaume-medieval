@@ -36,12 +36,13 @@ const minutes = (e: EtatJeu, heures: number, qui: string): number => { let n = 0
 
 describe('un champ confié à quelqu’un', { timeout: 120_000 }, () => {
   it('le personnage le lui laisse, et fait autre chose', () => {
-    let [arbre, eux] = [0, 0];
+    let [arbre, eux, moi] = [0, 0, 0];
     const e = suivre(village(10, 10, 2, { arbres: 12 }), 30, (x) => {
-      expect(auChamp(x)).not.toContain(J);
+      if (lui(x, J).activite.cle === champDe(x)) moi++;
       eux += auChamp(x).length;
       if (S.gens(x).find((g) => g.id === J)!.travail === 'abattre') arbre++;
     });
+    expect(moi).toBeLessThan(10);
     expect(arbre).toBeGreaterThan(200);
     expect(eux).toBeGreaterThan(200);
     expect(S.champs(e)[0]!.phase).not.toBe('friche');
@@ -61,16 +62,18 @@ describe('un champ confié à quelqu’un', { timeout: 120_000 }, () => {
     suivre(e, 12, (x) => { if (S.champs(x)[0]!.phase !== 'friche') return true; if (auChamp(x).includes(J)) n++; return false; });
     expect(n).toBeGreaterThan(120);
   });
-  it('déjà au champ quand on le confie, il le laisse dans la demi-heure', () => {
-    let e = village(10, 10, 1, { consignes: [], arbres: 12 });
+  it('déjà au champ quand on le confie, il le lui laisse dès qu’il arrive', () => {
+    let e = changer(village(5, 5, 1, { consignes: [] }), 'ouvrier-1', { autonome: false });
     e = suivre(e, 24, (x) => lui(x, J).activite.cle === champDe(x) && lui(x, J).activite.etape === 'faire');
     expect(auChamp(e)).toContain(J);
-    e = changer(e, 'ouvrier-1', { consignes: [CHAMPS] });
-    e = S.avancer(e, 0.6);
-    expect(auChamp(e)).not.toContain(J);
+    e = changer(e, 'ouvrier-1', { consignes: [CHAMPS], autonome: true });
+    // Il ne part que quand l'autre arrive : tous deux y sont, puis l'autre seul.
+    const vus: string[] = [];
+    e = suivre(e, 12, (x) => { const la = auChamp(x).join('+'); if (la !== vus.at(-1)) vus.push(la); return la === 'ouvrier-1'; });
+    expect(vus.slice(-2)).toEqual(['joueur+ouvrier-1', 'ouvrier-1']);
   });
-  it('une récolte mûre ne le détourne plus de ses ordres', () => {
-    let e = village(10, 10, 1, { arbres: 2 });
+  it('une récolte mûre dont un autre vient à bout ne le détourne plus de ses ordres', () => {
+    let e = village(5, 5, 1, { arbres: 2 });
     e = { ...e, simulation: { ...e.simulation!, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, phase: 'mure' as const, croissance: 1 })) } };
     e = S.avancer(e, 5);
     const t = e.simulation!.taches[0]!;
@@ -108,7 +111,7 @@ describe('autant de monde que le champ en demande', { timeout: 120_000 }, () => 
     let n = 0;
     const e = suivre(village(l, h, ouvriers), 24 * 3, (x) => {
       const cle = champDe(x);
-      n = Math.max(n, x.simulation!.personnes.filter((p) => p.activite.cle === cle).length);
+      n = Math.max(n, x.simulation!.personnes.filter((p) => p.activite.cle === cle && p.activite.etape === 'faire').length);
       return S.champs(x)[0]!.phase === 'pousse';
     });
     expect(S.champs(e)[0]!.phase).toBe('pousse');
@@ -128,7 +131,7 @@ describe('autant de monde que le champ en demande', { timeout: 120_000 }, () => 
       let e = village(3, 5, 3);
       e = { ...e, simulation: { ...e.simulation!, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, phase, ...plus })) } };
       let vus = 0;
-      suivre(e, 10, (x) => { const n = S.gens(x).filter((g) => TRAVAUX_DU_CHAMP.includes(g.travail ?? '')).length; vus = Math.max(vus, n); expect(n).toBeLessThanOrEqual(1); return S.champs(x)[0]!.phase === 'friche'; });
+      suivre(e, 10, (x) => { const n = S.gens(x).filter((g) => TRAVAUX_DU_CHAMP.includes(g.travail ?? '') && lui(x, g.id).activite.etape === 'faire').length; vus = Math.max(vus, n); expect(n).toBeLessThanOrEqual(1); return S.champs(x)[0]!.phase === 'friche'; });
       expect(vus).toBe(1);
     }
   });
@@ -139,6 +142,43 @@ describe('autant de monde que le champ en demande', { timeout: 120_000 }, () => 
     let deux = 0;
     suivre(e, 12, (x) => { if (auChamp(x, 0).length && auChamp(x, 1).length) deux++; });
     expect(deux).toBeGreaterThan(30);
+  });
+});
+
+/** Une récolte pourrissait : l'ouvrier chargé de couper du bois PUIS des champs restait au bois, et le personnage lui laissait le champ. */
+describe('être chargé d’un champ n’est pas y être', { timeout: 240_000 }, () => {
+  /** Du bois sans fin, puis les champs. */
+  const deuxTravaux = (e: EtatJeu): EtatJeu => {
+    for (const s of proches(e, 'arbre', 60, 60)) e = rallier(e, s);
+    const p = lui(e, J);
+    const bois: Consigne = { travaux: ['abattre', 'ranger'], zone: { x: p.x, y: p.y, rayon: 60 } };
+    return { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.statut === 'solde' ? { ...q, consignes: [bois, CHAMPS] } : q)) } };
+  };
+  const mur = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, parcelles: e.simulation!.parcelles.map((p) => ({ ...p, phase: 'mure' as const, croissance: 1, depuis: e.simulation!.pas })) } });
+  /** Heures jusqu'à la dernière gerbe ; l'infini si cela n'en finit pas. */
+  const moisson = (e: EtatJeu, max: number): number => {
+    let h = 0;
+    while (h < max && S.champs(e)[0]!.phase === 'mure') { e = S.avancer(e, 0.5); h += 0.5; }
+    return S.champs(e)[0]!.phase === 'mure' || e.simulation!.parcelles[0]!.origine === 'perdue' ? Infinity : h;
+  };
+  /** Les heures de la version 5.075, où le personnage y allait toujours : avec un, deux, trois ouvriers. */
+  const AVANT: readonly (readonly [number, number, IdCulture, readonly [number, number, number]])[] = [[5, 3, 'ble', [3, 3, 3]], [12, 12, 'ble', [32.5, 32.5, 32.5]], [12, 12, 'legumes', [55, 55, 55]], [20, 20, 'ble', [96, 96, 96]], [20, 20, 'legumes', [129, 130, 130]]];
+  it.each(AVANT)('mûr, %i m sur %i (%s) : rentré aussi vite qu’avant, avec un, deux ou trois ouvriers', (l, h, culture, avant) => {
+    avant.forEach((heures, i) => expect(moisson(deuxTravaux(mur(village(l, h, i + 1, { culture }))), 300)).toBeLessThanOrEqual(Math.max(heures * 1.2, heures + 2)));
+  });
+  it('avec une seule faux, et des buissons à débroussailler, la moisson n’attend pas', () => {
+    let e = mur(village(12, 12, 1));
+    const { outils } = e.simulation!;
+    if (outils) e = { ...e, simulation: { ...e.simulation!, outils: { ...outils, liste: outils.liste.filter((o, i, l) => o.outil !== 'faux' || l.findIndex((x) => x.outil === 'faux') === i) } } };
+    for (const s of proches(e, 'buisson', 12)) { const r = S.designer(rallier(e, s), { genre: 'debroussailler', sauvageId: s.id }); if (r.ok) e = r.etat; }
+    expect(moisson(e, 300)).toBeLessThan(60);
+  });
+  it('au repas de l’ouvrier, le personnage n’est pas chassé d’un champ mûr', () => {
+    let vide = 0;
+    let vus = 0;
+    suivre(deuxTravaux(mur(village(20, 20, 1))), 36, (x) => { const h = x.horloge.heure; if (h < 8 || h > 18) return; vus++; if (!auChamp(x).length) vide++; });
+    expect(vus).toBeGreaterThan(600);
+    expect(vide / vus).toBeLessThan(0.2);
   });
 });
 

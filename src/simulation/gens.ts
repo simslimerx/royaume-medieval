@@ -786,8 +786,8 @@ function travailler(m: Monde, p: Personne): Personne {
     const mieux = prochainTravail(m, p);
     if (mieux && avantLeFilon(m, p, mieux, t)) return { ...couper(m, p), activite: OISIF };
   }
-  // Ce champ est confié à d'autres : il le leur rend, sans attendre d'avoir fini.
-  if (a.ordre === undefined && m.sim.pas % 30 === 0 && laisseLeChamp(m, p, t)) return { ...couper(m, p), activite: OISIF };
+  // Ses gens arrivent à ce champ : il le leur laisse, sans attendre d'avoir fini.
+  if (a.ordre === undefined && laisseLeChamp(m, p, t)) return { ...couper(m, p), activite: OISIF };
   if (t.cle[0] === 'v' || t.cle[0] === 'l') return devantLePanneau(m, p, t);
   // Au feu : il jette ses seaux jusqu'à ce qu'il soit éteint (`usure.ts` compte les minutes).
   if (t.cle[0] === 'r') {
