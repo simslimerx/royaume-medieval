@@ -11,6 +11,7 @@ const USAGES: Readonly<Record<string, string>> = {
 };
 /** Dehors, presque rien n'a de phrase dans sa fiche : on la tire de sa famille, ou de son nom. */
 const DEHORS: readonly [RegExp, string][] = [
+  [/chevalet_sciage/, 'On y scie des planches : trois dans deux bûches, quatre avec un menuisier. À poser près du bûcher : on y porte les bûches à pied.'],
   [/cuve_tanneur/, 'Tanne quatre peaux en cuir, en quatre jours. À poser près d’un puits ou d’une rive, à 12 m des maisons.'],
   [/four_banal/, 'Cuit vingt miches avec deux sacs de farine et deux bûches. Dans une zone commune, il sert à toutes les familles.'], [/four_potier/, 'Cuit seize pots avec huit paniers d’argile et quatre bûches. À poser à 4 m des maisons.'],
   [/banc_polisseur/, 'Polit deux blocs de marbre brut en quatre dalles.'], [/moulin_eau/, 'Moud seize gerbes en quatre sacs de farine, en un jour, presque sans personne. Sa roue doit être dans l’eau.'], [/moulin_vent/, 'Moud seize gerbes en quatre sacs de farine, en un jour, presque sans personne. Aucun arbre à moins de 15 m.'],

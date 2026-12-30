@@ -29,7 +29,7 @@ const liste = (ids: string): readonly string[] => ids.split(' ');
 const PARTICULIERS: ReadonlyMap<string, ActionOuvrage> = new Map(([
   // La maçonnerie monte à sa place.
   ['batir', liste('foyer atre_pierre four_pain four_double fourneau_brique cuisiniere_pierre cheminee_tournebroche grande_cheminee cheminee_calcaire cuisine_marbre cave_voutee')],
-  ['fabriquer', liste('banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur banc_polisseur')],
+  ['fabriquer', liste('banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur chevalet_sciage banc_polisseur')],
   ['tailler', liste('souche buche billot buste pierre_gravee pierre_souvenir')],
   ['peindre', liste('portrait')],
   ['monter', liste('etal meule_foin meule_charbon meule_briques')],

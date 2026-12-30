@@ -25,3 +25,19 @@ input { font: inherit; color: inherit; }
 .icone { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .principal { min-height: 48px; padding: 0 20px; border-radius: 10px; background: var(--accent); color: #fff6e0; font-weight: 600; }
 :root[data-moment='nuit'] .principal { color: #1c1410; }
+
+/* Les barres de défilement, partout dans le jeu : fines, sans flèches, dans les bruns du parchemin. Seulement à la souris : au doigt, celles du système se posent par-dessus. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+  ::-webkit-scrollbar-track { border-radius: 5px; background: color-mix(in srgb, var(--trait) 18%, var(--fond)); }
+  ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--trait) 70%, var(--encre-douce)) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--trait) 30%, var(--encre-douce)); }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--encre-douce); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  /* Un tiroir et un petit menu, qui défilent sous le doigt sans barre, en ont une ici. */
+  .mode-clavier :is(.tiroir .place, .petit-menu .fenetre-crans) { scrollbar-width: auto; }
+  .mode-clavier .petit-menu .fenetre-crans::-webkit-scrollbar { display: block; }
+  /* Firefox. Ailleurs, ces deux réglages feraient ignorer ceux du dessus. */
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-color: color-mix(in srgb, var(--trait) 70%, var(--encre-douce)) color-mix(in srgb, var(--trait) 18%, var(--fond)); } :root { scrollbar-width: thin; } }
+}

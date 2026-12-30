@@ -84,7 +84,7 @@ const mele = (id: string, nom: string, ...types: string[]): Sorte => ({ ...seul(
 export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   // Où dormir d'abord : c'est la première chose qu'il faut à un nouveau venu. Puis ce qui met le reste à l'abri.
   { id: 'abris', nom: 'Abris', sortes: [
-    seul('hutte_branches', 'Hutte'), seul('depots', 'Dépôts', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
+    seul('hutte_branches', 'Hutte'), seul('depots', 'Dépôts', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'), seul('chevalet_sciage', 'Sciage'), seul('fumoir', 'Fumoir'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [
     seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('cuve_tanneur', 'Tannerie'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),

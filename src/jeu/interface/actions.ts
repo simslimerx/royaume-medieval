@@ -38,7 +38,7 @@ export interface Action {
   danger?: boolean;
   /** Mis en avant : c'est par lui qu'on sort. */
   principal?: boolean;
-  /** Rangée derrière le bouton « Plus » : la barre montre au plus six boutons. */
+  /** Au doigt, rangée derrière le bouton « Plus ». */
   second?: boolean;
   /** Commande dont le bouton montre la touche ; par défaut, celle qui porte le même nom. */
   commande?: string;
@@ -82,9 +82,12 @@ function alleger(actions: readonly Action[]): Action[] {
   }
   return l;
 }
-/** Nom de ce qui est choisi, et ses boutons. Cinq au plus : le reste derrière « Plus ». */
+/** À la souris, la place ne manque pas : tout se voit, sans « Plus ». Ce qui efface se range en dernier. */
+const deployer = (actions: readonly Action[]): Action[] => [...actions.filter((x) => !x.danger), ...actions.filter((x) => x.danger)].map(({ second: _, ...x }) => x);
+/** Nom de ce qui est choisi, et ses boutons. Au doigt, cinq au plus : le reste derrière « Plus ». */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
   const c = composer(s);
+  if (s.souris) return { ...c, actions: deployer(c.actions) };
   return !s.trace.questions.length ? { ...c, actions: alleger(c.actions) } : c;
 }
 function composer(s: Session): { titre: string; actions: Action[] } {

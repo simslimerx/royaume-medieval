@@ -84,6 +84,24 @@ async function monter(lire, cliquer, texte) {
   return false;
 }
 
+/** À la souris : aucun bouton « Plus », et chaque bouton de la barre, amené sous les yeux, se clique en entier. */
+async function sansPlus(lire) {
+  await new Promise((f) => setTimeout(f, 250));
+  const r = await lire(() => {
+    const l = [...document.querySelectorAll('.outils .rangee button')];
+    const rates = l.filter((b) => {
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const c = b.getBoundingClientRect();
+      const nom = b.querySelector('span').getBoundingClientRect();
+      return c.left < 0 || c.top < 0 || c.right > innerWidth + 0.5 || c.bottom > innerHeight + 0.5 || c.width < 43.5 || c.height < 43.5 || nom.left < c.left - 0.5 || nom.right > c.right + 0.5 || nom.bottom > c.bottom + 0.5 || !b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
+    });
+    return { noms: l.map((b) => b.textContent.trim()), rates: rates.map((b) => b.textContent.trim()) };
+  });
+  verifier(r.noms.length > 1 && !r.noms.includes('Plus'), `à la souris, pas de « Plus » (${r.noms})`);
+  verifier(!r.rates.length, `chaque action se voit en entier (${r.rates})`);
+  return r.noms;
+}
+
 async function ouvrir(vue, cpu = 1) {
   const contexte = await navigateur.newContext({ viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const page = await contexte.newPage();
@@ -154,6 +172,8 @@ const BATIR_RANGES = {
 for (const [nom, sorte] of Object.entries(BATIR_RANGES)) MEUBLES_RANGES[nom] = [null, sorte];
 /** Des doigts sur l'écran. Positions en pixels, ou en mètres du terrain avec `m(x, y)`. */
 function telephone(page, cdp) {
+  /** À la souris, on vient de demander « Plus » : ce qui s'y cachait est dans la barre. */
+  let toutVu = false;
   const envoyer = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });
   /** Attend ce temps, puis que l'écran ait vraiment suivi : trois images de plus, et plus aucune barre en mouvement. */
   const attendre = async (ms) => {
@@ -293,10 +313,18 @@ function telephone(page, cdp) {
         const toucher = async (sel) => { await t.toucher(await lire((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel)); await attendre(120); };
         if (await monter(lire, toucher, texte)) return;
       }
+      if (toutVu && dans === '.tiroir') dans = '.outils';
+      toutVu = false;
       // En paysage, un tiroir ouvert couvre la barre : on le referme d'abord.
       if (dans === '.outils' && (await lire(() => !document.querySelector('.outils').offsetParent))) {
         await t.toucher(await lire(() => { const r = document.querySelector('.tiroir .fermer').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
         await attendre(120);
+      }
+      // À la souris, « Plus » n'existe pas : tout est déjà dans la barre, et c'est là que l'on clique ensuite.
+      if (dans === '.outils' && texte === 'Plus' && (await lire(() => window.jeu.session.souris))) {
+        await sansPlus(lire);
+        toutVu = true;
+        return;
       }
       const trouver = () => lire(([sel, tx]) => {
         const b = [...document.querySelectorAll(`${sel} button`)].filter((x) => x.offsetParent && !x.disabled).find((x) => [x.querySelector('b, span:last-child') ?? x, x].some((y) => y.textContent.replace(/\u00a0/g, ' ').trim() === tx));
@@ -1150,8 +1178,9 @@ async function pays(vue) {
   await bouton('Terrain', '.outils');
   // Les réglages du pinceau sont dans « Plus » tant que rien n'est peint.
   if ((await lire(() => window.jeu.session.pinceau.largeur)) !== 7) {
-    await bouton('Plus', '.outils');
-    await bouton('Pinceau 3\\sm', '.tiroir');
+    if (ordi) await sansPlus(lire);
+    else await bouton('Plus', '.outils');
+    await bouton('Pinceau 3\\sm', ordi ? '.outils' : '.tiroir');
     await lire(() => window.jeu.session.ouvrir(null));
   }
   const b7 = await lire(() => window.jeu.session.pinceau.largeur);
@@ -1228,8 +1257,9 @@ async function pays(vue) {
 
   // Rendre un coin, d'un toucher.
   await bouton('Terrain', '.outils');
-  await bouton('Plus', '.outils');
-  await bouton('Rendre de la terre', '.tiroir');
+  if (ordi) await sansPlus(lire);
+  else await bouton('Plus', '.outils');
+  await bouton('Rendre de la terre', ordi ? '.outils' : '.tiroir');
   await cadrer({ x0: ou.coin.x - 6, y0: ou.coin.y - 6, x1: ou.coin.x + 6, y1: ou.coin.y + 6 });
   const avant = await surface();
   await toucher(ou.coin);
@@ -2203,6 +2233,17 @@ async function ordinateur(largeur, hauteur, complet) {
   await touche('Escape');
   await cliquer(8.5, 9);
   verifier((await etat()).maisons.length === 1, 'une pièce tracée à la souris');
+  // Tout ce qu'on peut faire de la pièce est dans la barre, sans « Plus », même dans une fenêtre basse (zoom à 125 et 150 %).
+  for (const [l, haut] of [[largeur, hauteur], [Math.round(largeur / 1.25), Math.round(hauteur / 1.25)], [Math.round(largeur / 1.5), Math.round(hauteur / 1.5)]]) {
+    await page.setViewportSize({ width: l, height: haut });
+    await attendre(400);
+    const noms = await sansPlus(lire);
+    verifier(['Sol', 'Murs', 'Toit', 'Déplacer', 'Portes et volets', 'Garder le plan', 'Dupliquer', 'Supprimer'].every((x) => noms.includes(x)), `${l}x${haut} : toutes les actions de la pièce (${noms})`);
+    const serres = await lire(() => { const b = (x) => document.querySelector(x).getBoundingClientRect(); return document.querySelector('.outils .rangee').scrollHeight <= innerHeight + 1 && b('.outils').right <= innerWidth + 0.5; });
+    verifier(serres, `${l}x${haut} : la barre tient sans défiler`);
+  }
+  await page.setViewportSize({ width: largeur, height: hauteur });
+  await attendre(400);
   await photo('piece');
   if (!complet) {
     await touche('Digit4');
@@ -3653,6 +3694,12 @@ async function chercher(vue) {
   const taille = page.viewportSize();
   for (const [mode, mot, premier, ensuite] of [['Jardin', 'eau', /^Moulin à eau/, ['Puits', 'Abreuvoir', 'Fontaine']], ['Meubler', 'dormir', /^Lit/], ['Meubler', 'chaise', /^Chaise/], ['Terrain', 'champ', /^Champ/]]) {
     await t.bouton(mode, '.outils');
+    // À la souris, les travaux du terrain sont tous dans la barre : pas de tiroir, donc pas de loupe.
+    if (mode === 'Terrain' && o.ordi) {
+      const noms = await sansPlus(lire);
+      verifier(noms.includes('Champ'), `« Champ » est dans la barre (${noms})`);
+      continue;
+    }
     if (mode === 'Terrain') await t.bouton('Plus', '.outils');
     await o.attendre(300);
     await loupe();
@@ -3694,13 +3741,19 @@ async function chercher(vue) {
   verifier((await cartes()).some((x) => /Sols/.test(x)), `les sols depuis les plans (${await cartes()})`);
   await photo('batir');
   await t.bouton('Terrain', '.outils');
-  await t.bouton('Plus', '.outils');
-  await o.attendre(300);
-  await loupe();
-  await ecrire('fosse');
-  verifier(/^Creuser/.test((await cartes())[0]), `le terrain (${await cartes()})`);
-  await photo('terrain');
-  await taper(o, '.trouver .carte');
+  if (o.ordi) {
+    await sansPlus(lire);
+    await photo('terrain');
+    await t.bouton('Creuser', '.outils');
+  } else {
+    await t.bouton('Plus', '.outils');
+    await o.attendre(300);
+    await loupe();
+    await ecrire('fosse');
+    verifier(/^Creuser/.test((await cartes())[0]), `le terrain (${await cartes()})`);
+    await photo('terrain');
+    await taper(o, '.trouver .carte');
+  }
   verifier((await lire(() => window.jeu.session.pinceau.travail)) === 'creuser', 'on creuse');
   await o.contexte.close();
   console.log(`On cherche dans tout le mode (${vue}).`);
@@ -6080,7 +6133,9 @@ async function meteo(vue) {
     const c = document.querySelector('canvas.scene'); const k = c.width / c.clientWidth; const e = window.jeu.session.camera.versEcran(q);
     const lu = () => { const x = document.createElement('canvas'); [x.width, x.height] = [70, 70]; const g = x.getContext('2d'); g.drawImage(c, e.x * k - 35, e.y * k - 35, 70, 70, 0, 0, 70, 70); return g.getImageData(0, 0, 70, 70).data; };
     let n = 0;
-    for (let i = 0; i < 6; i++) { const a = lu(); await new Promise((r) => setTimeout(r, 260)); const z = lu(); for (let j = 0; j < a.length; j += 4) if (Math.abs(a[j] - z[j]) > 14) n++; }
+    for (let i = 0; i < 6; i++) { const a = lu(); await new Promise((r) => setTimeout(r, 260)); const z = lu(); // La lueur d'un éclair éclaircit tout d'un bloc, dedans comme dehors : on l'ôte. Une goutte, elle, ne change que quelques points.
+      let lueur = 0; for (let j = 0; j < a.length; j += 4) lueur += (z[j] - a[j]) / (a.length / 4);
+      for (let j = 0; j < a.length; j += 4) if (Math.abs(z[j] - a[j] - lueur) > 14) n++; }
     return n;
   }, p);
   const [interieur, exterieur] = [await change({ x: dedans.x - 1.2, y: dedans.y + 0.4 }), await change({ x: dedans.x, y: dedans.y + 5.5 })];

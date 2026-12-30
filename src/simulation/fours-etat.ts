@@ -25,6 +25,8 @@ export interface Fournee {
   readonly encore?: number;
   /** Lancée d'elle-même, parce qu'il en manque à un entrepôt (`production.ts`). Absente : voulue par le joueur, ou par l'homme du métier. */
   readonly auto?: true;
+  /** L'atelier s'est mis en route de lui-même, et le joueur garde de sa matière dans un entrepôt : il n'y touche pas. */
+  readonly seule?: true;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
@@ -54,7 +56,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }),
       }];
     }),
     ...(arretees.length && { arretes: arretees }),

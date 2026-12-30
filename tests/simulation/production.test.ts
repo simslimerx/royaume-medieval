@@ -193,6 +193,31 @@ describe('personne ne se vole', () => {
     e = jusqua(e, (x) => la(x, 'pain') >= 20 - 1e-6);
     expect(fait(e, 'biere')).toBe(0);
   });
+  // Le joueur règle lui-même ce qu'il garde de semence : la fabrication n'y touche jamais, et le dit.
+  const garde = (e: EtatJeu, r: IdRessource, n: number, produit: IdRessource, combien: number, dit: RegExp): EtatJeu => {
+    e = regler(regler(e, r, n), produit, combien);
+    e = jusqua(e, (x) => la(x, r) >= n - 1e-6, 4);
+    for (let i = 0; i < 24 * 12; i++) {
+      e = S.avancer(e, 1);
+      verifierComptes(e);
+      // Ce qui se gâte, ou se boit à table, n'est pas pris par la fabrication.
+      expect(la(e, r) + (e.simulation!.bilan.perdu[r] ?? 0) + (e.simulation!.bilan.mange[r] ?? 0), `${r}, heure ${i}`).toBeGreaterThanOrEqual(n - 1e-6);
+    }
+    expect(ligne(e, produit).phrase).toMatch(dit);
+    return e;
+  };
+  it('« garde 20 gerbes » et « garde 30 pains » : le blé ne descend pas sous 20', () => {
+    const e = garde(lieu({ gens: ['meunier', 'boulanger'], dehors: ['four_banal'], dedans: ['meule_bras', 'huche_pain', 'huche_pain', 'coffre_grain'], terre: { ble: 32, bois: 30 } }), 'ble', 20, 'pain', 30, /Le blé qui reste est gardé\./);
+    // Douze gerbes de trop : trois tours de meule, pas davantage.
+    expect([e.simulation!.bilan.utilise.ble, fait(e, 'farine')]).toEqual([12, 3]);
+  });
+  it('de même pour la laine du fil, le bois des planches et le lait du fromage', () => {
+    garde(lieu({ gens: ['fileuse'], dedans: ['rouet', 'armoire_etoffes', 'armoire_etoffes'], terre: { laine: 20 } }), 'laine', 12, 'fil', 30, /La laine qui reste est gardée\./);
+    garde(lieu({ gens: ['menuisier'], terre: { bois: 24 } }), 'bois', 16, 'planches', 30, /Le bois qui reste est gardé/);
+    // Le lait, lui, se gâte en quelques jours : une seule fournée, et le reste n'a jamais servi.
+    const lait = garde(lieu({ gens: ['fromager'], dedans: ['egouttoir', 'garde_manger', 'jarre', 'jarre'], terre: { lait: 14 } }), 'lait', 6, 'fromage', 8, /ait/);
+    expect(lait.simulation!.bilan.utilise.lait).toBe(6);
+  });
   it('ce qu’un entrepôt garde n’est pas entamé pour un autre', () => {
     let e = lieu({ gens: ['meunier', 'transporteur'], dedans: ['meule_bras', 'huche_pain'], terre: { ble: 20 } });
     e = regler(regler(e, 'ble', 20, GRENIER), 'farine', 5);

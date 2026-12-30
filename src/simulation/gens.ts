@@ -16,7 +16,7 @@ import {
   ALLURE, APPRENTISSAGE, CAPACITE_PORTAGE, CUISINE, DISTANCE_REPAS, DUREE_REPAS, FAIM_PAR_RATION, FEU, FEU_DEHORS, FOULE, FROID, FROIDEUR_FEU, GENE, MORAL, PLAFOND_REPIT, RALENTI_CHARGE, RALENTI_NEIGE, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS, REPAS, REPOS, SANTE, SEUILS, SOMMEIL, VIGUEUR_MIN, VUE_EN_MARCHE,
 } from './donnees/besoins';
 import { NOURRITURE, REPAS_VARIE } from './donnees/ressources';
-import { ABRIS, HEURES_POSE, OUTILS, SANS_METIER } from './donnees/chantiers';
+import { ABRIS, HEURES_POSE, OUTILS, SANS_METIER, SCIAGE } from './donnees/chantiers';
 import { estCouverte, estFait, faitDe } from './bati';
 import { DEMEURE, USURE_ROCHE } from './donnees/montagne';
 import { maisonsPrises } from './familles-union';
@@ -43,7 +43,7 @@ import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
-import { placeOuverte } from './entrepots';
+import { placeOuverte, horsDeLaGarde } from './entrepots';
 import { aLAller, arrivee, auPassage, charger, chargesDeTournee, enTournee, estPorteur, livraison, resteAPrendre } from './ramassage';
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, gainDuSentier, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
@@ -60,10 +60,10 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, avantLeFilon, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord, choisirTravail, cleDeSciage, lireSciage } from './travaux';
+import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord, choisirTravail, cleDeSciage, lireSciage } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
-import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait } from './fours';
+import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
 import { abordDuSiege, allerAuBain, etudeDe, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain } from './roles';
@@ -751,6 +751,29 @@ function enHauteur(m: Monde, p: Personne, la: PosteDeChantier, arrive: boolean):
   const q = avancerPerche(perche, 1);
   return q ? { ...sol, perche: { ...q, vers: monte ? haut.p : null, ...(monte && { but: haut.ou, h: haut.h }) } } : sol;
 }
+/** Prend dans les bras les bûches à scier. Dérangé en route, il les range ou les repose comme toute autre charge. */
+function prendreDesBuches(m: Monde, p: Personne, t: Travail): Personne {
+  const a: Activite = { ...p.activite, etape: 'aller' };
+  const s = stockDe(m, t.chevalet!.bois);
+  if (!s) return { ...couper(m, p), activite: OISIF };
+  if (p.mene) p = detacher(m, p);
+  const r = rejoindre(m, p, abordStock(m.etat, s));
+  if (r.ou === 'impossible') {
+    noterInaccessible(m, s.id, r.motif, PAS_AVANT_SOURCE);
+    return travailDe(m, t.cle) ? { ...p, chemin: [], activite: a } : renoncer(m, p, t.cle, r.motif);
+  }
+  if (r.ou === 'route') return { ...r.p, activite: a };
+  let { porte } = p;
+  for (const [x, q] of entrees(porte)) {
+    if (x === 'bois' || (p.vivres && estNourriture(x))) continue;
+    poserASol(m, x, q, p.x, p.y, p.etage);
+    porte = changer(porte, x, -q);
+  }
+  const deja = quantite(porte, 'bois');
+  const q = Math.min(quantite(s.contenu, 'bois'), buchesAPrendre(m, t, quantite(s.contenu, 'bois') + deja, portage(m, p) / poidsDe('bois')) - deja);
+  prendre(m, s, 'bois', q);
+  return { ...p, porte: changer(porte, 'bois', q), chemin: [], activite: a };
+}
 function travailler(m: Monde, p: Personne): Personne {
   const a = p.activite;
   const t = travailDe(m, a.cle);
@@ -780,6 +803,8 @@ function travailler(m: Monde, p: Personne): Personne {
     if (a.attele === undefined) return { ...p, activite: { ...a, attele: pourLabourer(m, p, t.heures - t.fait) } };
     if (a.attele !== 'non') { const r = prendreBete(m, p, a.attele, rejoindre); if (!r.pret) return r.p; p = r.p; }
   }
+  // Au chevalet, on scie ce que l'on y a porté.
+  if (t.chevalet && quantite(p.porte, 'bois') < SCIAGE.bois - 1e-6) return prendreDesBuches(m, p, t);
   // Sa place à lui, parmi ceux du même ouvrage.
   const la = posteAuChantier(m, p, t.cle);
   const equipe = la ? null : posteEnEquipe(m, p, t);
@@ -806,6 +831,8 @@ function travailler(m: Monde, p: Personne): Personne {
   }
   if (r.ou === 'impossible' && !surPlace) return renoncer(m, p, t.cle, r.motif);
   if (r.ou === 'route' && !surPlace) return { ...r.p, activite: { ...a, etape: 'aller' } };
+  // Arrivé à la case d'à côté, un dernier pas : la bûche est sur le chevalet, pas dans l'herbe.
+  if (t.chevalet && loin > 0.1) return { ...r.p, chemin: [{ x: t.x, y: t.y }], activite: { ...a, etape: 'aller' } };
   // Le temps de se placer là-haut, l'ouvrage n'avance pas ; à l'échelle, si : il monte ses pièces.
   if (la?.place?.haut && la.role !== 'passeur' && echellePrise(m, r.p, la)) return { ...r.p, activite: { ...a, etape: 'aller' } };
   if (la?.place?.haut && la.role !== 'passeur' && !enPlace(r.p.perche) && !(r.p.perche?.vers && r.p.perche.t < 1)) return { ...enHauteur(m, r.p, la, true), activite: { ...a, etape: 'faire' } };
@@ -836,9 +863,11 @@ function travailler(m: Monde, p: Personne): Personne {
   // Il a pu poser le dernier pieu d'un enclos de l'autre côté (`ouvrages.ts`).
   const ici = m.sim.personnes.find((q) => q.id === p.id);
   const ou = ici && ici !== avant ? { x: ici.x, y: ici.y } : {};
+  // Il lui reste des bûches dans les bras : il les scie avant de partir.
+  const encore = fini && !!t.chevalet && !planches && quantite(p.porte, 'bois') >= 2 * SCIAGE.bois - 1e-6;
   // Son ordre de scier compte ses planches.
   const compteDePlanches = planches && fini ? cleDeSciage({ ...planches, faites: planches.faites + Math.round(quantite(m.sim.bilan.fabrique, 'planches') - sciees) }) : null;
-  const q: Personne = { ...(la ? enHauteur(m, r.p, la, r.ou === 'la') : r.p), ...ou, metiers, ...(fini ? { activite: OISIF, chemin: [] } : { activite: { ...a, etape: 'faire' as const } }), ...(compteDePlanches && { ordres: p.ordres.map((o) => (o.cle === t.cle ? { ...o, cle: compteDePlanches } : o)) }) };
+  const q: Personne = { ...(la ? enHauteur(m, r.p, la, r.ou === 'la') : r.p), ...ou, metiers, ...(fini && t.chevalet && { porte: changer(p.porte, 'bois', -SCIAGE.bois) }), ...(fini && !encore ? { activite: OISIF, chemin: [] } : { activite: { ...a, etape: 'faire' as const } }), ...(compteDePlanches && { ordres: p.ordres.map((o) => (o.cle === t.cle ? { ...o, cle: compteDePlanches } : o)) }) };
   return m.sim.metiersNouveaux ? noterOuvrage(m, q, t) : q;
 }
 
@@ -901,9 +930,11 @@ function porter(m: Monde, p: Personne): Personne {
     }
     const avant = chargeDe(porte);
     let libre = portage(m, p) - avant;
+    // À l'atelier, on porte d'abord ce qui n'est pas gardé ; ce qui l'est, seulement pour une fournée du joueur.
+    const seule = seLanceSeule(m, a.vers) || (!!m.sim.fours && !!abordDuFour(m, a.vers!) && horsDeLaGarde(m, s, a.ressource!) > RIEN);
     for (const [res, q0] of [[a.ressource!, quantite(s.contenu, a.ressource!)] as const, ...entrees(s.contenu).filter(([x]) => x !== a.ressource && !(s.baluchon && tientDansLeSac(x) && stockDe(m, a.vers)))]) {
       const place = placeVers(m, a.vers!, res, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, res));
-      const q = Math.min(q0, libre / poidsDe(res), place);
+      const q = Math.min(seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place);
       if (q <= RIEN || !prendSorte(p, porte, res)) continue;
       prendre(m, stockDe(m, s.id)!, res, q);
       porte = changer(porte, res, q);

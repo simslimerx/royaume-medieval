@@ -14,7 +14,7 @@ import { FOURNEES } from './donnees/rangement';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import { tasDesBetes } from './elevage';
-import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
+import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, gardeEnTout, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
 import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
@@ -164,6 +164,13 @@ export const tailleVoulue = (m: Monde): boolean => planPour(m, 'pierre_taillee')
 export const triVoulu = (m: Monde, p: IdPierre): boolean => planPour(m, p).trier.has(p);
 export const fumageVoulu = (m: Monde): boolean => planPour(m, 'poisson_fume').fumer;
 
+/** « Le blé qui reste est gardé. » : le joueur a réglé qu'on en garde. */
+const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures']);
+const resteGarde = (x: IdRessource): string => {
+  const a = AVEC_ARTICLE[x];
+  const [e, n] = [a.startsWith('la ') || FEMININES.has(x) ? 'e' : '', a.startsWith('les ')];
+  return `${majuscule(a)} qui ${n ? `restent sont gardé${e}s` : `reste est gardé${e}`}.`;
+};
 function calculer(m: Monde): Plan {
   const fournees = m.sim.fours?.fournees ?? [];
   const poses = m.sim.fours ? ateliersPoses(m) : [];
@@ -188,7 +195,8 @@ function calculer(m: Monde): Plan {
     if (n !== undefined) return n;
     voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((l) => [l.ressource, l.voulu]));
     n = horsDesFeux(m, x) - quantite(voulus!, x) - promisAuxFournees(x);
-    for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= Math.min(g, enStock(m, l, x)); }
+    // Une matière première gardée l'est tout de suite, même si elle n'est pas encore rangée : elle ne se refabrique pas.
+    for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= seFabrique(x) ? Math.min(g, enStock(m, l, x)) : g; }
     if (x === 'bois' && froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer')) n -= OUVRAGES.boisDuFeu;
     if (m.sim.elevage && (x === 'ble' || x === 'fourrage' || x === 'paille')) {
       betes ??= tasDesBetes(m);
@@ -206,6 +214,8 @@ function calculer(m: Monde): Plan {
     const n = Math.max(0, Math.floor(dispo(b, x) + PETIT));
     const ou = ouTrouver(m.etat, x);
     if (la < q - PETIT) return bloque(`${la < 0.5 ? `Pas ${de(x)}` : `Pas assez ${de(x)}`} pour ${AVEC_ARTICLE[pour]}${la < 0.5 ? '' : ` : il en faut ${dire(q)}, il y en a ${Math.floor(la + PETIT)}`}${ou ? ` : ${ou}` : ''}.`.replace(/ : (il en faut [^:]+) : /, ' : $1. Pour en avoir : '));
+    const gardee = seFabrique(x) ? 0 : gardeEnTout(m, x);
+    if (gardee && dispo(b, x) + gardee >= q - PETIT) return bloque(resteGarde(x));
     if ((b.retenu.get(x) ?? 0) > PETIT) return bloque(`${majuscule(AVEC_ARTICLE[x])} sert d’abord à autre chose : il n’en reste pas assez pour ${AVEC_ARTICLE[pour]}.`.replace(/^(Les .+?) sert /, '$1 servent '));
     return bloque(`Pour ${AVEC_ARTICLE[pour]}, il faut ${dire(q)} ${de(x)}, et il n’en reste que ${n} : le reste est gardé${x === 'bois' && froideur(m) >= FROIDEUR_FEU ? ' pour ton feu' : ' ou promis ailleurs'}.`);
   };

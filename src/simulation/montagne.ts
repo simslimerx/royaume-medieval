@@ -19,6 +19,7 @@ import { ouvrirFilon } from './filons';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { type Monde, changer, entrees, noter, nouvelId, quantite, retirer, ajouterA } from './monde';
 import { aDesEtages, blocDe, cleRoche, creuseDe, creuseEn, creuseesA, demeureEn, estRoche, extrait, facadesDe, gisementCompte, gisementEn, gisementsDe, logementDe, morceauxDuProjet, resteDeRoche, tirageDe, voisines } from './roche';
+import { horsDeLaGarde } from './entrepots';
 import { tailleVoulue } from './production';
 import { poserASol, prendre } from './stocks';
 import { matiereTriee } from './roles';
@@ -310,7 +311,7 @@ export function tailleEnCours(m: Monde): { x: number; y: number; id: string; fai
   if (!demandee && !(m.sim.montagne && tailleVoulue(m))) return null;
   const o = m.sim.personnes[0]!;
   let mieux: (typeof m.sim.stocks)[number] | null = null;
-  for (const s of m.sim.stocks) if (s.genre !== 'foyer' && s.etage === undefined && quantite(s.contenu, 'pierre') >= TAILLE.pierre && (!mieux || Math.hypot(s.x - o.x, s.y - o.y) < Math.hypot(mieux.x - o.x, mieux.y - o.y))) mieux = s;
+  for (const s of m.sim.stocks) if (s.genre !== 'foyer' && s.etage === undefined && quantite(s.contenu, 'pierre') >= TAILLE.pierre && (demandee || horsDeLaGarde(m, s, 'pierre') >= TAILLE.pierre) && (!mieux || Math.hypot(s.x - o.x, s.y - o.y) < Math.hypot(mieux.x - o.x, mieux.y - o.y))) mieux = s;
   return mieux && { x: mieux.x, y: mieux.y, id: mieux.id, fait: t?.fait ?? 0, ...(!demandee && { fabrique: true as const }) };
 }
 /** Les blocs triés sur un tas de pierres se taillent plus vite. */

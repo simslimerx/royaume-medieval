@@ -228,7 +228,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     case 'ranger': return tasARanger(m, p) ? { genre: 'travailler', cle: TOUT_RANGER } : { raison: 'Il n’y a rien à ranger, ou plus de place : pose une réserve de plus.' };
     case 'scier': {
       if (d.quantite !== undefined && (!Number.isSafeInteger(d.quantite) || d.quantite < 1 || d.quantite > SCIAGE.plusGrand)) return { raison: `Choisis de 1 à ${SCIAGE.plusGrand} planches.` };
-      const raison = refusDeScier(m, stockDe(m, d.de) ?? p);
+      const raison = refusDeScier(m, p, d.de);
       return raison ? { raison } : { genre: 'travailler', cle: cleDeSciage({ qui: p.id, faites: 0, voulues: d.quantite ?? null }), ...(d.de !== undefined && { de: d.de }) };
     }
     case 'remplir': {
