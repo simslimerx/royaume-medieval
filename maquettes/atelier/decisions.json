@@ -154,6 +154,30 @@
         "Une rangée par année, la dernière ouverte ; un petit dessin par moment.",
         "« Ma maison » ou « Le village », en haut, comme aujourd’hui."
       ]
+    },
+    {
+      "menu": "Royaume, Argent, Commerce",
+      "lignes": [
+        "Des cases avec les prix ; en toucher une ouvre son compteur, avec « + 10 ». Une pastille rouge dit combien tu en as pris.",
+        "Trois onglets : Vendre, Acheter, Bêtes. Le total reste collé en bas, avec Vider et Conclure.",
+        "Le marchand absent : quand il passe, ce qu’il achèterait et ce qu’il vendra.",
+        "« Au village » : la demande de bras dans « À faire », puis Acheter, Leur vendre, Commander."
+      ]
+    },
+    {
+      "menu": "Royaume, Argent, Impôts",
+      "lignes": [
+        "Le curseur vert, doré, rouge, avec le mot à côté (« 10 %, supportable ») et un compteur.",
+        "Trois cases qui changent tout de suite : pièces par an, les familles, l’estime.",
+        "Faire grâce et Appliquer, côte à côte."
+      ]
+    },
+    {
+      "menu": "Royaume, Argent, Prêts",
+      "lignes": [
+        "Ta dette : combien rendre, 12 jours de plus, et ce qui est en garantie.",
+        "Emprunter : une ligne par prêteur ; la toucher ouvre la somme, la garantie et ce que tu rendras."
+      ]
     }
   ],
   "aconfirmer": [],
@@ -224,18 +248,15 @@
     },
     "Royaume · Commerce": {
       "A": "Avant",
-      "B": "B · cases",
-      "C": "C · lignes"
+      "B": "Choisi"
     },
     "Royaume · Impôts": {
       "A": "Avant",
-      "B": "B · curseur",
-      "C": "C · quatre choix"
+      "B": "Choisi"
     },
     "Royaume · Prêts": {
       "A": "Avant",
-      "B": "B · lignes",
-      "C": "C · cases"
+      "B": "Choisi"
     }
   },
   "ouverture": {
@@ -258,7 +279,10 @@
     "Royaume · Rang": "F",
     "Royaume · Échelle": "C",
     "Royaume · Estime et réputation": "B",
-    "Royaume · Chronique": "B"
+    "Royaume · Chronique": "B",
+    "Royaume · Commerce": "B",
+    "Royaume · Impôts": "B",
+    "Royaume · Prêts": "B"
   },
   "prefere": {},
   "attente": []

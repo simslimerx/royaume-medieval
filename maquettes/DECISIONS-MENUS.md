@@ -300,9 +300,54 @@ Version « par année » (B). Suit le standard.
    - Dedans, une ligne par moment, le plus récent en haut, avec un dessin selon le sujet : naissance (cœur), mariage (anneaux), rang (couronne), maison ou toit (maison), quelqu'un qui arrive ou grandit (personne), le reste (plume). Un décès : une pierre, à dessiner.
 3. Rien encore : « Rien encore » / « Cela s’écrira tout seul ». « Plus loin dans le passé » n'est plus nécessaire pour les années repliées ; dans une année de plus de soixante moments, il reste, en bouton clair.
 
+### Royaume, Argent, page « Commerce » (30 décembre)
+
+Version « cases » (B). Suit le standard. « Le marchand » et « Au village », les deux boutons d'aujourd'hui, restent tout en haut.
+
+1. **Le marchand est là**
+   - Une ligne : son portrait, « Le marchand est là » / « Il reste jusqu’à 17 h, avec 120 pièces ». Trop loin : la suite « Approche-toi pour échanger », en rouge, et **Y aller**. On le dit ici une seule fois, plus sur chaque bête.
+   - Trois onglets : **Vendre**, **Acheter**, **Bêtes**.
+   - **Vendre** et **Acheter** : une case par chose, trois par rangée, son image, son nom, son prix. **La toucher ouvre dessous**, une seule à la fois : « 1,5 pièce par bûche » / « Tu en as 124 » (« Il en a 12 »), le compteur, et **+ 10**. Une pastille rouge sur la case dit combien on en a pris ; elle reste quand la case se referme. Taper le nombre au clavier reste possible.
+   - « Plus de 20 de la même chose : moitié prix. » (Vendre) ; « Ce que tu achètes est posé à ses pieds : tes gens le rangent. » (Acheter).
+   - **Bêtes** (ses cages, derrière sa charrette, l'âne, le cheval, la charrette, réunis) : une ligne chacune, « Poule » / « 12 pièces », **Par 4** (ou **Par 2**) et **Acheter**. Impossible : la raison en court et en rouge (« Il faut un enclos », « Plus de place dans l’enclos »), boutons gris.
+   - **Le total, toujours collé en bas** dans Vendre et Acheter : « Tu reçois 17 pièces » ou « Tu paies 12 pièces » / « 11 bois, 3 pain », **Vider**, **Conclure**. Vide : « Ton panier est vide », boutons gris. Trop pour lui : « Il n’a que 120 pièces ». Les avis d'aujourd'hui (jours de nourriture qui restent) se disent là aussi. Dans Bêtes, l'achat est immédiat, comme aujourd'hui : le total n'y paraît que si le panier n'est pas vide.
+2. **Le marchand n'est pas là** : « Le marchand est en route » / « Il passe dans 2 jours, Été, jour 10 » ; « Il t’achèterait », les cases avec leur prix, qui ne se touchent pas ; « Il vendra », une rangée repliée « Des bêtes et une charrette ».
+3. **Au village**
+   - **« À faire »**, fermée : « Les Noël veulent Colin » / « 4 jours, pour 50 pièces » / **Non**, **Oui**. Colin déjà parti : une ligne à part, « Colin est chez les Noël » / « Encore 3 jours » / **Rappeler**.
+   - Trois onglets : **Acheter** (une ligne par chose, « Blé, chez les Noël » / « 1,4 pièce, ils en ont 120 », le compteur ; dès un, **Payer 14** dessous) ; **Leur vendre** (une ligne par chose, et Non, Bas, Juste, Haut ; choisi, « Garder pour toi » dessous avec son compteur ; « Non » remplace « Ne plus vendre ») ; **Commander** (une ligne par meuble, « Par les Morel, en 4 jours » / **Commander** avec le prix ; en train de se faire, en premier ; personne : « Il faut un menuisier ou un forgeron » / **Chercher**, qui ouvre Voisins).
+4. « Marché » est en gris dans la bulle ; la section « Plus tard » disparaît.
+
+### Royaume, Argent, page « Impôts » (30 décembre)
+
+Version « curseur » (B). Suit le standard.
+
+1. **Un cadre par impôt** : « Loyer et cens », et à droite « 10 %, supportable » dans la couleur du mot (vert jusqu'à 25, doré jusqu'à 40, rouge ensuite ; « aucun » à 0). Dessous, le curseur aux trois couleurs et le compteur, qui se suivent. Puis, en petit, « Sur le revenu de la famille logée chez toi ». La maquette arrête le curseur à 60 ; dans le jeu, il va à 100, comme aujourd'hui.
+2. **« Ce que cela fait »**, trois cases qui changent à chaque mouvement (`essayerImpots`) : les pièces par an ; « Les familles » (Très bien, Bien, Difficilement, Mal, ou « 2 partiraient ») ; « Estime : 59 » (« +5 par saison »). L'alerte du jeu, s'il y en a une, en ligne rouge au-dessus.
+3. **Faire grâce** et **Appliquer**, côte à côte ; Appliquer est gris tant que rien n'a changé. Pendant une grâce : « Grâce : encore 5 jours », gris. La phrase dessous, en plus court.
+4. Pas encore d'impôt possible, ou aucune famille : la phrase du jeu, seule.
+
+**Disparaît** : la légende des couleurs (le mot la remplace).
+
+### Royaume, Argent, page « Prêts » (30 décembre)
+
+Version « lignes » (B). Suit le standard.
+
+1. **« À faire »**, seulement si une dette est à rendre dans douze jours ou moins, ou si des voisins demandent un prêt (« Les Caron veulent 40 pièces » / **Non**, **Oui**).
+2. **« Ta dette »** (« Tes dettes ») : « Le seigneur du pays : 180 pièces » / « À rendre dans 47 jours », en rouge sous douze jours, avec ce qu'il te manque. Puis une ligne chacun :
+   - « Combien ? » / « Tout, ou une partie » : le compteur et **Rendre**.
+   - « 12 jours de plus » / « Pour 9 pièces » / **Demander**.
+   - « En garantie : armoire » / « Si tu ne rends pas, il la prend, et ne te prête plus pendant un an ». S'il prendrait aussi des marchandises, le dire ici.
+   - Une lettre en route : « Réponse dans 2 jours », sans bouton.
+3. **« Emprunter »** : une ligne par prêteur, « Le seigneur du pays » / « Par lettre, réponse en 3 jours », « jusqu’à 1 321 » à droite, et un chevron. Impossible : en gris, avec la raison. **La toucher ouvre la demande dessous**, une seule à la fois :
+   - « Tu reçois » : le compteur, de 20 à ce qu'il prête.
+   - « Ta garantie : touche ce que tu mets en jeu » : deux cases par rangée, le nom et la valeur ; choisies, elles se colorent. Six d'abord, puis « Voir plus ».
+   - « Tu rendras 110 pièces » / « Dans un an ; moins si tu rends plus tôt » / **Écrire** (ou **Emprunter**), gris tant que la garantie ne suffit pas, avec « Il manque 40 pièces de garantie ».
+   - Rappel court sous le bouton : ce qui est en garantie reste chez toi, mais ne peut être ni vendu ni démoli.
+4. **« Tes voisins »**, s'ils te doivent quelque chose : « Les Caron » / « Te doivent encore 40 pièces » / **Effacer**.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Argent, « Commerce », « Impôts », « Prêts »** : deux présentations montrées pour chacune.
+Rien pour le moment.
 
 ## Réponses à la session principale
 
