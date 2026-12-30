@@ -231,14 +231,13 @@
 .bascule-triche[aria-checked='true'] i::after { left: 21px; background: var(--actif-texte); }
 .fin-triche { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
 .triche .fin-triche .geste-r { width: auto; margin-block: 0; }
-/* La date et la croix restent en haut quand la feuille glisse ; sans date (l'Atelier), le titre tient la place : la croix ne couvre jamais un bouton. */
+/* La date et la croix restent en haut quand la feuille glisse ; la croix ne couvre jamais un bouton. */
 @media (orientation: portrait) {
-  .tiroir:has(.menu-std) .place { --fondu-avant: 0px; padding-top: 0; }
+  .tiroir:has(.menu-std) .place { --fondu-avant: 0px; padding-top: 0; scroll-padding-top: 54px; }
   .menu-std.menu > .calendrier { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; min-height: 50px; padding: 12px 48px 0 2px; background: var(--fond); }
   .menu-std > section:nth-of-type(1) > h2 { margin-top: 0; }
-  .tiroir:has(.menu-std):not(:has(.calendrier)) .tete { position: relative; inset: auto; min-height: 44px; height: 44px; padding-left: 14px; }
-  .tiroir:has(.menu-std):not(:has(.calendrier)) .tete h2 { position: static; width: auto; height: auto; clip-path: none; }
-  .tiroir:has(.menu-std):not(:has(.calendrier)) .fermer { top: 4px; }
+  /* L'Atelier n'a pas de date : c'est le titre de la section que l'on lit qui reste en haut, à côté de la croix. */
+  .menu-std:not(:has(> .calendrier)) > section > h2 { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; min-height: 50px; margin: 0; padding: 12px 48px 0 2px; background: var(--fond); }
 }
 /* À côté de la carte, la feuille prend la largeur de ses lignes : 264 pixels ne suffisent pas à un titre et son bouton. */
 @media (orientation: landscape) and (min-height: 501px) { .tiroir:has(.menu-std) { width: calc(min(380px, 45vw) + env(safe-area-inset-right)); } }
