@@ -49,7 +49,7 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver' | 'se_frayer';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver' | 'se_frayer' | 'veiller';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -72,6 +72,8 @@ export interface Activite {
   cuit?: true;
   /** Pour `manger` : le siège où il va s'asseoir, ou s'est assis, devant une table (`roles.ts`). */
   siege?: string;
+  /** Pour `veiller` : ce qu'il apporte à `vers`, quelqu'un qui garde le lit. */
+  soin?: 'manger' | 'boire';
   /** Pour `se_frayer` : par où il sort, et où il arrive dehors (`evasion.ts`). */
   par?: 'fenetre' | 'mur' | 'haie';
   sortie?: Vec;

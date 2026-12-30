@@ -89,6 +89,68 @@ describe('à bout de forces', () => {
   });
 });
 
+describe('avec quelqu’un pour l’aider', () => {
+  /** Le joueur est à bout, au lit ; un ouvrier bien portant est au village. */
+  const veille = (aide: Partial<S.Personne> = {}): EtatJeu => {
+    const e0 = engager(perdu(D), 'paysan', { x: D.o.x + 10, y: D.o.y + 9 }, 'ouvrier-0');
+    const lit = e0.meubles.find((m) => m.maisonId === D.maison && /paillasse|lit/.test(m.type))!;
+    const { x, y } = M.poseMonde(e0, lit);
+    return avecSim(e0, {
+      personnes: e0.simulation!.personnes.map((p) => (p.id === MOI ? { ...p, x, y, chemin: [], sante: 0.05, alite: e0.simulation!.pas, activite: { genre: 'dormir' as const, etape: 'faire' as const, meubleId: lit.id }, besoins: { faim: 1, froid: 1, sommeil: 0.5, repos: 0.5, soif: 1 } }
+        : { ...p, sante: 1, besoins: { faim: 0, froid: 0, sommeil: 0, repos: 0, soif: 0 }, ...aide })),
+    });
+  };
+  it('il reste couché : on lui porte à boire, à manger, on garnit son feu, et il se relève', () => {
+    const depart = veille();
+    const compte = ecarts(depart);
+    const faits = new Set<string>();
+    let [leve, releve, h] = [0, 0, 0];
+    let e = depart;
+    for (let m = 0; m < 72 * 60 && !releve; m++) {
+      e = S.avancer(e, 1 / 60);
+      const [p, q] = [qui(e), qui(e, 'ouvrier-0')];
+      if (q.activite.genre === 'veiller') faits.add(q.activite.soin!);
+      if (q.activite.cle?.startsWith('b:')) faits.add('feu');
+      if (p.alite === undefined) releve = m / 60; else if (p.activite.genre !== 'dormir') leve++;
+      if (m % 60 === 0) { h++; comparer(compte, e, `heure ${h}`); }
+    }
+    expect([...faits].sort()).toEqual(['boire', 'feu', 'manger']);
+    expect(leve).toBe(0);
+    expect(releve).toBeGreaterThan(12);
+    expect(releve).toBeLessThan(36);
+  });
+  it('cela passe avant ses ordres ; puis il les reprend', () => {
+    let e = veille();
+    const but = { x: D.o.x + 26, y: D.o.y + 22 };
+    e = ok(S.ordonner(e, 'ouvrier-0', { genre: 'aller', vers: but })).etat;
+    let premier = '';
+    for (let m = 0; m < 20 && !premier; m++) { e = S.avancer(e, 1 / 60); premier = qui(e, 'ouvrier-0').activite.genre === 'oisif' ? '' : qui(e, 'ouvrier-0').activite.genre; }
+    expect(premier).toBe('veiller');
+    e = heures(e, 10);
+    expect(qui(e, 'ouvrier-0').ordres).toHaveLength(0);
+    expect(qui(e).besoins.faim).toBeLessThan(0.6);
+  });
+  it('tous les deux à bout : chacun se débrouille, et tous se relèvent', () => {
+    const e = veille();
+    const deux = avecSim(e, { personnes: e.simulation!.personnes.map((p) => ({ ...p, sante: 0.05, alite: e.simulation!.pas, besoins: { faim: 1, froid: 1, sommeil: 0.5, repos: 0.5, soif: 1 } })) });
+    const fin = heures(deux, 24 * 5, (x) => { if (x.simulation!.personnes.every((p) => p.alite !== undefined)) for (const p of x.simulation!.personnes) expect(p.activite.genre).not.toBe('veiller'); });
+    for (const p of fin.simulation!.personnes) expect(p.alite).toBeUndefined();
+  });
+  it('l’aide est au bout du pays : il n’attend pas, il se traîne', () => {
+    const e = veille({ x: D.o.x + 220, y: D.o.y + 20, autonome: false });
+    let leve = false;
+    heures(e, 4, (x) => { leve ||= qui(x).activite.genre !== 'dormir'; });
+    expect(leve).toBe(true);
+  });
+  it('sauvé et relu pendant qu’on lui porte son repas : la même suite', () => {
+    let e = veille();
+    for (let m = 0; m < 600 && !(qui(e, 'ouvrier-0').activite.genre === 'veiller' && qui(e, 'ouvrier-0').activite.etape === 'livrer' && qui(e, 'ouvrier-0').activite.soin === 'manger'); m++) e = S.avancer(e, 1 / 60);
+    expect(qui(e, 'ouvrier-0').activite.genre).toBe('veiller');
+    const relue = ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
+    expect(S.avancer(relue, 3).simulation!.personnes).toEqual(S.avancer(e, 3).simulation!.personnes);
+  });
+});
+
 describe('des pays laissés sans rien, tout un hiver', () => {
   it.each([[1, 0, 0], [2, 0, 60], [3, 60, 0], [4, 0, 0]] as const)('pays %i, %i vivres, %i bûches : jamais sous le plancher, et l’on vit encore au printemps', (graine, vivres, bois) => {
     const e = heures(perdu(domaine({ graine: graine + 2, taille: 'grande' }), { vivres, bois }), 24 * 20, (x) => { for (const p of x.simulation!.personnes) expect(p.sante).toBeGreaterThanOrEqual(A_BOUT.plancher); });

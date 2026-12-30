@@ -5,7 +5,7 @@ import { avecSim, donner, engager } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import { creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
-import { ROUTE, SANTE } from '../../src/simulation/donnees/besoins';
+import { A_BOUT, ROUTE, SANTE } from '../../src/simulation/donnees/besoins';
 import { gesteAuHasard } from './au-hasard';
 import { brancher } from './joueur';
 
@@ -55,6 +55,8 @@ it.each(GRAINES)('un an au hasard (graine %i, %s, %i ouvriers) : personne n’y 
     e = S.avancer(e, 1);
     for (const p of e.simulation!.personnes) if (p.statut !== 'libre' && !e.simulation!.stocks.some((x) => (x.genre === 'foyer' || x.contenu.pain) && Math.hypot(x.x - p.x, x.y - p.y) <= ROUTE.chez)) auLoin.set(p.id, M.jourDe(e));
     if (e.horloge.heure % 6 < 1) for (const x of S.alertes(e)) if (x.id.startsWith('sante:') && x.niveau === 'grave') dits.add(x.personneId!);
+    // Quoi qu'il arrive, même au loin, même sans rien : jamais sous le plancher.
+    for (const p of e.simulation!.personnes) expect(p.sante).toBeGreaterThanOrEqual(A_BOUT.plancher);
     for (const p of e.simulation!.personnes) if (p.statut !== 'libre' && p.sante < SEUIL) {
       if (dits.has(p.id) && M.jourDe(e) - (auLoin.get(p.id) ?? -Infinity) < 8) continue;
       const { besoins: b, activite } = p;

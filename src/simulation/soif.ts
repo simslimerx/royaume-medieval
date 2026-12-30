@@ -234,6 +234,21 @@ function ouBoire(m: Monde, p: Personne, soif: number, sansFin = false): Source |
 }
 /** Là où il irait boire à cet instant ; null : nulle part. Son outre est sur lui. */
 export const versLaBoisson = (m: Monde, p: Personne): Vec | null => { const s = ouBoire(m, p, 1); return s ? s.lieu ?? { x: p.x, y: p.y } : null; };
+/** Il puise une gorgée pour quelqu'un d'autre, là où il est venu la chercher ; faux : on a vidé la cruche avant lui. */
+export const puiserPourUnAutre = (m: Monde, de: string): boolean => {
+  if (de === 'eau') return true;
+  if (!de.startsWith('k:')) return puiserA(m, de);
+  const s = stockDe(m, de.slice(2));
+  const r = s && verreDe(s.contenu);
+  if (!s || !r) return false;
+  prendre(m, s, r, CUISINE.verre);
+  noter(m, 'mange', r, CUISINE.verre);
+  return true;
+};
+/** On lui a porté à boire. */
+export const abreuver = (p: Personne): Personne => desaltere(p);
+/** Où un bien portant va chercher à boire pour un autre : jamais son outre. */
+export const eauPourUnAutre = (m: Monde, p: Personne): Activite | null => { const s = ouBoire(m, { ...p, id: '' }, 1); return s && s.lieu ? versLEau(s) : null; };
 /** Il est à bout et il a soif : boire au plus près, sans attendre ni prendre la cruche. */
 export const boireAuPlusPres = (m: Monde, p: Personne): Activite | null => { const s = ouBoire(m, p, 1); return s && versLEau(s); };
 const versLEau = (s: Source): Activite => (s.lieu ? { genre: 'boire', etape: 'aller', de: s.de, lieu: { ...s.lieu } } : { genre: 'boire', etape: 'faire', de: s.de, reste: SOIF.gourde });

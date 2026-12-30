@@ -121,8 +121,9 @@ export const SANTE = { bout: 0.97, jours: { faim: 5, froid: 3, sommeil: 10 }, gu
 /**
  * « Un manque ralentit, il ne tue jamais » (décision du créateur). La santé ne descend pas sous `plancher` ; là, on est à bout et l'on garde le lit. On se relève quand la santé est revenue
  * à `releve` et que la faim, le froid et la soif sont sous `comble`. Seul, on se traîne au plus près dès qu'un besoin atteint `comble`, ou `urgent` s'il faut sortir du lit, à `allure` fois son pas.
+ * Quelqu'un qui peut être là en `secours` heures lui apporte tout, et il reste couché ; passé ce délai sans que personne vienne, il se débrouille.
  */
-export const A_BOUT = { plancher: 0.05, releve: 0.15, comble: 0.5, urgent: 0.8, allure: 0.5 };
+export const A_BOUT = { plancher: 0.05, releve: 0.15, comble: 0.5, urgent: 0.8, allure: 0.5, secours: 3 };
 
 /** En passant d'un palier sans besoins au jeu entier : jours de répit au moins, pendant lesquels faim et froid gênent sans jamais affaiblir (`PLAFOND_REPIT`). Passé le jour `tard` de l'année, on n'a plus le temps de semer et de bâtir avant l'hiver : le répit va alors jusqu'au jour `printemps` de l'année suivante, celui des premiers légumes. */
 export const REPIT = { jours: 10, tard: 14, printemps: 18 };
