@@ -147,6 +147,18 @@ describe('l’argent de ta famille', () => {
     const chez = jusqua(faire(d, installer(d, f.id, 'loue')!, 'terre acceptée'), (x) => installees(x).length > 0, 30, 'terre bâtie', 24);
     expect(installees(chez)[0]!.bourse).toBe(150);
   });
+  it('une terre, puis une dot avant la réponse : l’aide pour la terre revient, elle ne se perd pas', () => {
+    const e = vieille();
+    let x = faire(e, S.donnerUneTerre(e, 'enfant-2', 150), 'terre donnée');
+    x = faire(x, S.doter(x, 'enfant-2', 80), 'dot');
+    x = jusqua(x, (y) => !enAttente(y), 6, 'après la dot');
+    expect(pieces(x)).toBe(pieces(e) - 80);
+    // Et s'il prend ta suite avant la réponse, il la retrouve dans la bourse de la maison.
+    let y = faire(e, S.donnerUneTerre(e, 'enfant-2', 150), 'terre donnée');
+    y = faire(y, S.choisirHeritier(y, 'enfant-2'), 'héritier');
+    y = jusqua(faire(y, S.passerLaMain(y), 'main passée'), (z) => !enAttente(z), 6, 'après la main passée');
+    expect(pieces(y)).toBe(pieces(e));
+  });
   it('noces avec une fille du village : sa dot passe d’une bourse à l’autre', () => {
     let e = auDebutDe(unVillage(1), 'ordinaire');
     const f = installees(e)[0]!;
