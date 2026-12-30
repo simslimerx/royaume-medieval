@@ -311,15 +311,15 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     // Celui qui tenait le clavier le garde, même si son bouton a été refait.
     const tenait = contenu.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cle : undefined;
     const haut = contenu.scrollTop;
-    contenu.replaceChildren(ecran(vue));
+    const corps = ecran(vue);
+    contenu.replaceChildren(corps);
     // Là où l'on s'habille, rien ne bouge sous le doigt : si la page raccourcit, on lui laisse assez de bas pour rester où l'on est.
     if (contenu.querySelector('.places-porte')) {
       // Une page plus courte que l'écran ne dit pas sa hauteur : on l'allonge d'abord assez, puis on ôte ce qui est en trop.
       const assez = haut + contenu.clientHeight;
-      const { style } = page()!;
-      style.paddingBottom = `${assez}px`;
+      corps.style.paddingBottom = `${assez}px`;
       const manque = assez - (contenu.scrollHeight - contenu.clientHeight - haut);
-      style.paddingBottom = manque > 0 ? `${Math.ceil(manque)}px` : '';
+      corps.style.paddingBottom = manque > 0 ? `${Math.ceil(manque)}px` : '';
     }
     contenu.scrollTop = haut;
     // Sa ligne a disparu : le clavier reste dans la page, sur la rubrique ouverte.
