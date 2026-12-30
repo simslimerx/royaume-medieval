@@ -10,6 +10,7 @@ import { rangerMetiers } from '../../src/jeu/interface/royaume/metiers';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import { detailDe } from '../../src/jeu/interface/royaume/avoir';
+import { parAnnee } from '../../src/jeu/interface/royaume/chronique';
 import { couperEffet, direPoints, motDeNote } from '../../src/jeu/interface/royaume/estime';
 import { echelleVisible, largeurDeMarche } from '../../src/jeu/interface/royaume/niveaux';
 import { direProchain, marchesDe, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
@@ -515,5 +516,33 @@ describe('la page Réputation', () => {
     expect(effets).toMatch(/^Ce que cela changeLes familles viennent moins\d+ % de moins/);
     const voix = p.contenu().tous().flatMap((x) => (x.balise === 'strong' ? [x.getAttribute('aria-label')] : []));
     expect(voix).toEqual(['Estime : 59 sur 100. 50 est ordinaire', 'Réputation : 30 sur 100. 50 est ordinaire']);
+  });
+});
+
+describe('la page Chronique', () => {
+  const an = 48 * 1440;
+  const vieille = (): EtatJeu => {
+    const e: EtatJeu = { ...riche, horloge: { ...riche.horloge, jour: 3 * 48 + 5 } };
+    const pas = 3 * an + 5 * 1440;
+    return sim(e, { pas, lignee: { enfants: [], nes: 0, livre: [{ pas: 1.5 * an, quoi: 'mariage', nom: 'Alix' }, { pas: 1.7 * an, quoi: 'fin', nom: 'Rose', n: 71 }, ...Array.from({ length: 70 }, (_, i) => ({ pas: 3 * an + i, quoi: 'naissance' as const, nom: `Enfant ${i}` }))] } });
+  };
+  const rangee = (p: ReturnType<typeof ouvrir>, n: number): FauxElement => p.contenu().tous().find((x) => x.dataset['cle'] === `rangee/maison/${n}`)!;
+  it('une rangée par année, la dernière ouverte, plusieurs à la fois ; soixante moments, puis plus loin', () => {
+    const p = ouvrir(vieille(), 'Chronique');
+    expect(p.contenu().tous().filter((x) => x.className === 'rangee-r').map((x) => x.getAttribute('aria-expanded'))[0]).toBe('true');
+    expect(p.contenu().textContent).toContain('Naissance de Enfant 69');
+    expect(p.contenu().textContent).not.toContain('Naissance de Enfant 9');
+    p.toucher('Plus loin dans le passé (10)');
+    expect(p.contenu().textContent).toContain('Naissance de Enfant 9');
+    expect(p.contenu().textContent).not.toContain('Tu épouses Alix');
+    rangee(p, 2).click();
+    expect(p.contenu().textContent).toMatch(/Enfant 69.*Rose s’éteint paisiblement.*Tu épouses Alix/);
+  });
+  it('les années vides ne se montrent pas, et rien encore se dit', () => {
+    expect(parAnnee([]).length).toBe(0);
+    const p = ouvrir(vieille(), 'Chronique');
+    expect(p.contenu().textContent).not.toContain('An 3');
+    p.toucher('Le village');
+    expect(p.contenu().textContent).toContain('Rien encoreCela s’écrira tout seul');
   });
 });
