@@ -7893,6 +7893,25 @@ async function collets(vue) {
     await t.cran('Fermer');
     verifier((await lire(() => window.jeu.session.outil)) === outil.toLowerCase(), `on reste en ${outil}`);
   }
+  // Remettre, puis relever, joués jusqu'au bout : le collet reste en place, de nouveau tendu ; la prise, elle, est rapportée.
+  for (const [mot, plus, nom] of [['Remettre le collet', { detendu: true }, 'remis'], ['Relever le collet', { prise: 'lapin' }, 'releve']]) {
+    await t.bouton('Regarder', '.outils');
+    await poser((e, [p, x]) => ({ ...e, simulation: { ...e.simulation, peche: { ...e.simulation.peche, collets: [{ id: 'collet-1', x: p.x, y: p.y, depuis: e.simulation.pas, usure: 0, ...(x.detendu && { detendu: true }), ...(x.prise && { prise: { espece: x.prise, pas: e.simulation.pas } }) }] } } }), [pre, plus]);
+    await autour(pre, 6);
+    await o.attendre(400);
+    const viande = async () => (await t.etat()).simulation.bilan.recolte.viande ?? 0;
+    const [avant, reserve] = [await viande(), (await t.etat()).simulation.peche.prets];
+    await t.toucher(await tete(pre));
+    await t.cran(mot);
+    await lire(() => window.jeu.session.partie.reglerVitesse(1));
+    verifier(await o.passer(12, () => { const [c] = window.jeu.session.partie.etat.simulation.peche.collets; return !!c && !c.detendu && !c.prise; }), `${mot} : il est de nouveau tendu`);
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await o.attendre(500);
+    const s = (await t.etat()).simulation;
+    verifier(s.peche.collets.length === 1 && s.peche.collets[0].id === 'collet-1' && s.peche.prets === reserve, `${mot} : il reste en place`);
+    verifier((await viande()) > avant === !!plus.prise, `${mot} : la viande (${avant}, puis ${await viande()})`);
+    await photo(nom);
+  }
   // On l'enlève pour de bon, sans quitter Regarder : il n'y a plus ni piège, ni repère.
   await t.bouton('Regarder', '.outils');
   await poser((e, p) => ({ ...e, simulation: { ...e.simulation, peche: { ...e.simulation.peche, collets: [{ id: 'collet-1', x: p.x, y: p.y, depuis: e.simulation.pas, usure: 0 }] } } }), pre);
