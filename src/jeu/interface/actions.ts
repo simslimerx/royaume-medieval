@@ -52,7 +52,8 @@ export interface Action {
 }
 
 /** Partout le même nom : celui de la fiche, puis celui du modèle. */
-export const nomComplet = (fiche: string, modele?: string): string => (modele && modele !== fiche ? `${fiche} · ${modele}` : fiche);
+/** « Pommier aux pommes rouges » dit déjà que c'est un pommier. */
+export const nomComplet = (fiche: string, modele?: string): string => (!modele || modele === fiche ? fiche : modele.toLowerCase().startsWith(`${fiche.toLowerCase()} `) ? modele : `${fiche} · ${modele}`);
 
 /** `halles` : parmi ces pièces, celles qui sont ouvertes sur le dehors. */
 const direPieces = (n: number, halles: number): string => {

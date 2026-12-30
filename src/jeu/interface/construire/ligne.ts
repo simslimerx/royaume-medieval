@@ -1,6 +1,7 @@
 import { enSerie } from '../outils/types';
 import { SOLS } from '../../../donnees/materiaux';
 import { ficheExterieur } from '../../../donnees/exterieur';
+import { RESSOURCES } from '../../../donnees/ressources';
 import { nombre } from '../../../economie';
 import { nombreCases } from '../../../modele/masque';
 import { aire } from '../../../modele/geometrie';
@@ -31,9 +32,11 @@ export const enBref = (t: string): string => t.split(/ ?[:.;] ?/)[0]!;
 
 function prixDe(d: Devis | null, vit: boolean): Morceau[] {
   if (!d) return vit ? [{ texte: 'Gratuit' }] : [];
-  const pieces = (d.pieces ?? []).map((p): Morceau => ({ texte: p.dit.replace(' : ', ' '), ...(p.depasse && { ton: 'manque' as const }) }));
+  const pieces = (d.pieces ?? []).map((p): Morceau => ({ texte: p.texte.replace(' sur ', '/'), icone: p.icone, ...(p.depasse && { ton: 'manque' as const }) }));
   return [...pieces, ...(d.lignes.length ? enMorceaux(d.lignes) : pieces.length ? [] : [{ texte: /caravane|monté/.test(d.duree) ? 'Dans ta caravane' : 'Rien à payer' }])];
 }
+/** Pour la voix, chaque pièce de la caravane par son nom. */
+const direPieces = (nom: string, d: Devis | null): { dit?: string } => (d?.pieces?.length ? { dit: `${nom} : ${[...d.pieces.map((p) => p.dit), ...d.lignes.map((l) => `${RESSOURCES[l.ressource].nom} : ${nombre(l.voulu)}${l.manque ? `, tu en as ${nombre(l.la)}` : ''}`)].join(', ')}` } : {});
 /** Mètres de clôture ou de haie tracés depuis le début de l'ouvrage, celui que l'on vise compris. */
 function tour(s: Session, avant: EtatJeu, type: string): number {
   const long = (e: EtatJeu): number => e.traces.filter((t) => t.type === type).reduce((n, t) => n + longueurTrace(t.trace, t.ferme), 0);
@@ -78,7 +81,8 @@ export function lireLigne(s: Session): Ligne | null {
   if (s.placement || enSerie(main)) {
     const d = devisDuMoment(s);
     const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';
-    return { nom, morceaux: s.vit ? prixDe(d, true) : [{ texte: 'Gratuit ici' }] };
+    // Toute la maison sort peut-être de la caravane : son nom est déjà dans le bandeau.
+    return { nom: d?.pieces?.length ? 'Maison' : nom, morceaux: s.vit ? prixDe(d, true) : [{ texte: 'Gratuit ici' }], ...direPieces(nom, d) };
   }
   if (s.pont) {
     const nom = SOLS[s.pont.sol]?.nom ?? 'Pont';
@@ -97,7 +101,7 @@ export function lireLigne(s: Session): Ligne | null {
   }
   if (main?.genre === 'mur') {
     const d = devisDuMoment(s);
-    if (d) return { nom: d.nom, morceaux: prixDe(d, true) };
+    if (d) return { nom: d.nom, morceaux: prixDe(d, true), ...direPieces(d.nom, d) };
     return { nom: s.hauteur === 'muret' ? 'Muret' : s.hauteur === 'poteaux' ? 'Poteaux' : 'Mur', morceaux: [{ texte: s.trace.coins ? 'Touche le coin suivant' : 'Glisse, ou touche chaque coin' }] };
   }
   if (main?.genre === 'trace') {
@@ -111,7 +115,7 @@ export function lireLigne(s: Session): Ligne | null {
   if (!k.retouche) {
     // Un chantier que l'on touche : ce qu'il lui faut encore.
     const d = main || s.visite || s.tiroir ? null : devisDuMoment(s);
-    return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true) };
+    return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true), ...direPieces(d.nom, d) };
   }
   const c = s.selection.cible;
   if (k.retouche === 'deplacer') return { nom: 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };

@@ -1,3 +1,4 @@
+import type { NomIcone } from '../icones';
 import { bouches, enJours, moissonSur } from '../moissons';
 import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, debroussailler, devisDebroussaillage, devisTerrain, estAMoi, rendreTerrain } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -23,6 +24,8 @@ export interface Morceau {
   texte: string;
   /** Son image ; les pièces n'en ont pas parmi les ressources. */
   ressource?: IdRessource | 'pieces';
+  /** Une pièce toute prête de la caravane : son symbole. */
+  icone?: NomIcone;
   /** `manque` : on n'en a pas assez, et ce qu'il en faut ; `gain` : ce que l'on en tirera. */
   ton?: 'manque' | 'gain';
 }

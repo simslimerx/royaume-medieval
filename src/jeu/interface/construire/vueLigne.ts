@@ -1,5 +1,6 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import { h } from '../dom';
+import { icone } from '../icones';
 import { insecables, selonMode, type ModeDeJeu } from '../mode';
 import { imageRessource } from '../royaume/images';
 import type { Session } from '../session';
@@ -26,7 +27,7 @@ export function creerVueLigne(s: Session, peintre: Peintre, mode: () => ModeDeJe
       element.hidden = !l;
       peintre.oublier(element);
       if (!l) return void element.replaceChildren();
-      element.replaceChildren(h('b', '', l.nom), h('span', '', ...l.morceaux.map((m) => h('i', m.ton ?? '', m.ressource === undefined ? null : m.ressource === 'pieces' ? h('span', 'piece-or') : imageRessource(peintre, m.ressource), selonMode(insecables(m.texte), mode())))));
+      element.replaceChildren(h('b', '', l.nom), h('span', '', ...l.morceaux.map((m) => h('i', m.ton ?? '', m.ressource === undefined ? (m.icone ? icone(m.icone) : null) : m.ressource === 'pieces' ? h('span', 'piece-or') : imageRessource(peintre, m.ressource), selonMode(insecables(m.texte), mode())))));
       element.setAttribute('aria-label', l.dit ?? `${l.nom} : ${l.morceaux.map((m) => m.texte).join(', ')}`);
     },
   };
