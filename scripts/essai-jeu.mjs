@@ -7813,7 +7813,104 @@ async function maFamille(vue) {
   console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre, des couleurs (${vue}).`);
 }
 
-const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+/** Les collets : leur repère par-dessus les arbres, de jour, de nuit, sous la neige et de loin ; le rond en Regarder ; le menu et ses mots. */
+async function collets(vue) {
+  const o = await paysNeuf(vue, 'collets');
+  const { page, t, m, lire, photo, autour } = o;
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  /** Pose l'état voulu : l'essai regarde l'écran, pas les règles. */
+  const poser = (quoi, arg) => lire(([code, a]) => { const { partie } = window.jeu.session; partie.h = { ...partie.h, present: new Function('e', 'a', `return (${code})(e, a);`)(partie.etat, a) }; window.jeu.session.version++; }, [quoi.toString(), arg]);
+  // Un arbre au large feuillage, puis un pré dégagé tout près.
+  const lieux = await lire(() => {
+    const { session: s } = window.jeu;
+    const d = s.promeneur.ou();
+    // D'assez près : de loin, un arbre ne se touche pas.
+    s.camera.recadrer({ x0: d.x - 8, y0: d.y - 8, x1: d.x + 8, y1: d.y + 8 }, { marge: 0, anime: false });
+    const arbre = (p, r) => { const n = s.natureEn(p, r); return n?.genre === 'sauvage' ? n.sauvageId : null; };
+    let sous = null;
+    let pre = null;
+    for (let r = 8; r < 45 && !(sous && pre); r += 1.5) for (let k = 0; k < 48; k++) {
+      const p = { x: d.x + Math.cos((k * Math.PI) / 24) * r, y: d.y + Math.sin((k * Math.PI) / 24) * r };
+      const autour = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const id = arbre(p, 0);
+      if (!sous && id && autour.every(([x, y]) => arbre({ x: p.x + x * 1.2, y: p.y + y * 1.2 }, 0) === id)) sous = p;
+      if (!pre && !id && autour.every(([x, y]) => [2, 4].every((e) => !arbre({ x: p.x + x * e, y: p.y + y * e }, 0)))) pre = p;
+    }
+    return { sous, pre };
+  });
+  verifier(lieux.sous && lieux.pre, `un arbre et un pré (${JSON.stringify(lieux)})`);
+  const { sous, pre } = lieux;
+  /** Les trois états côte à côte à cet endroit : tendu, pris, à remettre. */
+  const trois = (q) => poser((e, p) => ({ ...e, simulation: { ...e.simulation, peche: { ...e.simulation.peche, collets: [{ id: 'collet-1', x: p.x, y: p.y, depuis: 0, usure: 0 }, { id: 'collet-2', x: p.x + 3, y: p.y + 1, depuis: 0, usure: 0, prise: { espece: 'lapin', pas: e.simulation.pas } }, { id: 'collet-3', x: p.x - 3, y: p.y + 1, depuis: 0, usure: 0, detendu: true }] } } }), q);
+  const heure = (jour, h) => poser((e, [j, k]) => ({ ...e, horloge: { ...e.horloge, jour: j, heure: k }, simulation: { ...e.simulation, pas: j * 1440 + k * 60 } }), [jour, h]);
+  /** Le ruban ou le piquet est-il peint là, sur le calque ? */
+  const peint = (p) => lire((q) => { const { camera: c } = window.jeu.session; const e = c.versEcran({ x: q.x, y: q.y - 0.3 }); const g = document.querySelector('canvas.calque'); const k = g.width / c.largeur; const d = g.getContext('2d').getImageData(Math.round((e.x - 24) * k), Math.round((e.y - 40) * k), Math.round(48 * k), Math.round(40 * k)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n / (k * k); }, p);
+  const tete = async (p) => { const q = await m(p.x, p.y - 0.3); return { x: q.x, y: q.y - 20 }; };
+  const ronds = () => lire(() => window.jeu.session.affichage().marques.filter((x) => x.style === 'fantome').length);
+  const jour = await lire(() => window.jeu.session.partie.etat.horloge.jour);
+  const montrer = async (p, d, nom) => {
+    await autour(p, d);
+    await o.attendre(900);
+    for (const [quoi, dx, dy] of [['tendu', 0, 0], ['pris', 3, 1], ['à remettre', -3, 1]]) verifier((await peint({ x: p.x + dx, y: p.y + dy })) > 60, `${nom} : le repère « ${quoi} » se voit`);
+    await photo(nom);
+  };
+
+  await heure(jour, 13);
+  for (const outil of ['Regarder', 'Agir']) {
+    await t.bouton(outil, '.outils');
+    // Le panneau de l'arrivée se referme : il cacherait les collets.
+    const croix = page.locator('.invite.debuts > button').first();
+    if (await croix.isVisible()) await croix.click();
+    for (const [ou, p] of [['pre', pre], ['sous-un-arbre', sous]]) {
+      await trois(p);
+      await montrer(p, 6, `${ou}-${outil.toLowerCase()}`);
+      verifier((await ronds()) === (outil === 'Regarder' ? 3 : 0), `les ronds en ${outil} (${await ronds()})`);
+    }
+  }
+  await t.bouton('Regarder', '.outils');
+  await montrer(sous, 25, 'plus-loin');
+  await montrer(sous, 60, 'de-loin');
+  await heure(jour, 23.5);
+  await montrer(sous, 6, 'nuit');
+  await heure(43, 13);
+  await montrer(sous, 6, 'neige');
+  await heure(43, 23.5);
+  await montrer(sous, 6, 'neige-la-nuit');
+  await heure(jour, 13);
+
+  // Toucher un repère, sous l'arbre comme au pré : le menu du collet, avec les bons mots.
+  for (const [dx, dy, mot, nom] of [[0, 0, 'Enlever le collet', 'menu-enlever'], [3, 1, 'Relever le collet', 'menu-relever'], [-3, 1, 'Remettre le collet', 'menu-remettre']]) for (const outil of ['Regarder', 'Agir']) {
+    await t.bouton(outil, '.outils');
+    await trois(sous);
+    const p = { x: sous.x + dx, y: sous.y + dy };
+    await autour(p, 6);
+    await o.attendre(400);
+    await t.toucher(await tete(p));
+    await page.waitForSelector('.roulette:visible', { timeout: 5000 });
+    const dit = await t.crans();
+    verifier(dit.startsWith('Collet') && dit.includes(mot) && !/Reprendre|Retendre/.test(dit), `« ${mot} » en ${outil} (${dit})`);
+    if (outil === 'Regarder') await photo(nom);
+    await t.cran('Fermer');
+  }
+  // On l'enlève pour de bon : il n'y a plus ni piège, ni repère.
+  await t.bouton('Agir', '.outils');
+  await poser((e, p) => ({ ...e, simulation: { ...e.simulation, peche: { ...e.simulation.peche, collets: [{ id: 'collet-1', x: p.x, y: p.y, depuis: e.simulation.pas, usure: 0 }] } } }), pre);
+  await autour(pre, 6);
+  await o.attendre(400);
+  const prets = (await t.etat()).simulation.peche.prets;
+  await t.toucher(await tete(pre));
+  await t.cran('Enlever le collet');
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  verifier(await o.passer(12, () => !window.jeu.session.partie.etat.simulation.peche.collets.length), 'le collet est enlevé');
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  await o.attendre(500);
+  verifier((await t.etat()).simulation.peche.prets === prets + 1, 'il est récupéré');
+  await photo('enleve');
+  await o.contexte.close();
+  console.log(`Les collets : repères au pré, sous un arbre, de loin, la nuit, sous la neige ; les ronds ; Enlever, Relever, Remettre (${vue}).`);
+}
+
+const SPECIALES = ['collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -7837,7 +7934,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
