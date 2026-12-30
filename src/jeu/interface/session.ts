@@ -988,11 +988,10 @@ export class Session implements EcouteurGestes {
   poseDoigt(ecran: Vec): void {
     this.recolte.retenir(this.camera.versMonde(ecran));
   }
-  /** Le repère d'un collet : son petit menu, d'un simple toucher. En Regarder, on passe en Agir : c'est là que l'on commande. */
+  /** Le repère d'un collet : son petit menu, d'un simple toucher, en Regarder comme en Agir ; on reste dans le même mode. */
   private ouvrirRepere(ecran: Vec, tenue: boolean): boolean {
     const c = this.recolte.repere(ecran);
     if (!c || !('point' in c)) return false;
-    if (this.outil === 'regarder') this.changerOutil('agir');
     this.nature = this.lue = null;
     this.rebasculer = null;
     return this.recolte.derouler(c, c.point, ecran, false, tenue);

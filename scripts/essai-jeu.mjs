@@ -7891,9 +7891,10 @@ async function collets(vue) {
     verifier(dit.startsWith('Collet') && dit.includes(mot) && !/Reprendre|Retendre/.test(dit), `« ${mot} » en ${outil} (${dit})`);
     if (outil === 'Regarder') await photo(nom);
     await t.cran('Fermer');
+    verifier((await lire(() => window.jeu.session.outil)) === outil.toLowerCase(), `on reste en ${outil}`);
   }
-  // On l'enlève pour de bon : il n'y a plus ni piège, ni repère.
-  await t.bouton('Agir', '.outils');
+  // On l'enlève pour de bon, sans quitter Regarder : il n'y a plus ni piège, ni repère.
+  await t.bouton('Regarder', '.outils');
   await poser((e, p) => ({ ...e, simulation: { ...e.simulation, peche: { ...e.simulation.peche, collets: [{ id: 'collet-1', x: p.x, y: p.y, depuis: e.simulation.pas, usure: 0 }] } } }), pre);
   await autour(pre, 6);
   await o.attendre(400);

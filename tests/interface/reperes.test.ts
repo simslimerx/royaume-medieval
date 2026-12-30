@@ -48,7 +48,11 @@ describe('le repère d’un collet', () => {
       expect(t.s.roulette.titre).toBe('Collet');
       expect(mots(t)).toContain(mot);
       expect(mots(t).join()).not.toMatch(/Reprendre|Retendre/);
-      expect(t.s.outil).toBe('agir');
+      expect(t.s.outil).toBe(outil);
+      // Le menu commande vraiment, dans les deux modes.
+      t.s.roulette.lancer('collet');
+      expect(t.s.partie.etat.simulation!.taches.some((x) => x.genre === 'relever_collet')).toBe(true);
+      expect(t.s.outil).toBe(outil);
     });
   }
   it('le doigt tenu l’ouvre aussi, en Regarder comme en Agir', () => {
