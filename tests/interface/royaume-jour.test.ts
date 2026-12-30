@@ -67,3 +67,26 @@ it('« On t’attend » : la phrase en court, entière pour la voix, et un bouto
   ]);
   expect((l[1]!.phrase as { entier: string }).entier).toContain('pour vendre et acheter');
 });
+
+describe('ce qui s’use et se répare', () => {
+  const r = (id: string, phrase: string): Manque => m(`reparer:${id}`, phrase, { niveau: 'info' });
+  const vus = (l: readonly Manque[]): unknown[] => onTAttend(l).map((x) => [x.titre, typeof x.sous === 'object' ? x.sous.court : x.sous]);
+  it('seul, il garde sa phrase ; à plusieurs, une ligne', () => {
+    const chaume = 'Le toit de chaume vieillit : quelques heures suffisent pour le remettre à neuf.';
+    expect(onTAttend([r('toit:a', chaume)])).toMatchObject([{ phrase: chaume, bouton: 'Voir' }]);
+    expect(vus([r('toit:a', chaume), r('toit:b', chaume)])).toEqual([['2 toits de chaume vieillissent', 'Quelques heures suffisent pour chacun']]);
+    expect(vus([r('toit:a', chaume), r('toit:b', 'Le toit de tuiles vieillit : il manque les tuiles pour cette réparation.')])).toEqual([['2 toits vieillissent', 'Il manque les tuiles pour les réparer']]);
+  });
+  it('clôtures, épouvantails, tempête, feu', () => {
+    const deux = (a: string): Manque[] => [r('x:1', a), r('x:2', a)];
+    expect(['Cette clôture penche : redresse-la.', 'Un bout de clôture est couché : redresse-le.', 'Un épouvantail est couché : redresse-le.', 'Le toit de chaume a perdu quelques bottes dans la tempête : quelques heures suffisent pour le remettre à neuf.', 'Le toit de bardeaux a brûlé par endroits : quelques heures suffisent pour le remettre à neuf.'].map((x) => vus(deux(x))[0])).toEqual([
+      ['2 clôtures penchent', 'Redresse-les'], ['2 bouts de clôture sont couchés', 'Redresse-les'], ['2 épouvantails sont couchés', 'Redresse-les'], ['2 toits de chaume ont souffert de la tempête', 'Quelques heures suffisent pour chacun'], ['2 toits de bardeaux ont brûlé par endroits', 'Quelques heures suffisent pour chacun'],
+    ]);
+  });
+  it('chez les voisins : leurs toits, leurs maisons, leurs fêtes, les lieux communs', () => {
+    expect(vus([m('famille_toit:1', 'Le toit des Noël fuit : ils n’ont plus de quoi l’entretenir.'), m('famille_toit:2', 'Le toit des Huet fuit : ils n’ont plus de quoi l’entretenir.'), m('famille_panne:1', 'Le puits commun est en panne : remets-le en état.'), m('famille_panne:2', 'Le four commun est en panne : remets-le en état.')])).toEqual([['Le toit de 2 familles fuit', 'Noël et Huet'], ['2 lieux communs sont en panne', 'Remets-les en état']]);
+    const mieux = (nom: string, quoi: string): Manque => m(`famille_maison:${nom}`, `Les ${nom} ont ${quoi} : leur maison s’améliore.`);
+    expect(vus([mieux('Huet', 'un nouveau sol'), mieux('Huet', 'de quoi ranger')])[0]).toEqual(['Les Huet améliorent leur maison', undefined]);
+    expect(vus([mieux('Huet', 'un nouveau sol'), mieux('Huet', 'de quoi ranger'), mieux('Noël', 'de meilleurs lits')])[0]).toEqual(['2 familles améliorent leur maison', 'Huet et Noël']);
+  });
+});
