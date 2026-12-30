@@ -88,25 +88,39 @@ export const lieuDe = (etat: EtatJeu, cle: string): Lieu | undefined => lieuxDe(
 
 // ───────────── Les numéros ─────────────
 
-interface Numeros { readonly de: ReadonlyMap<string, number>; /** Les sortes dont le numéro se montre. */ readonly montres: ReadonlySet<string>; readonly derniers: ReadonlyMap<string, number> }
+interface Numeros { readonly de: ReadonlyMap<string, number>; /** Les sortes dont le numéro se montre. */ readonly montres: ReadonlySet<string>; readonly derniers: ReadonlyMap<string, number>; /** Celles où un numéro s'est sauté. */ readonly sautes: ReadonlySet<string> }
 const cleNumero = (l: Lieu): string => `${l.sorte}/${l.id}`;
 const numerotes = memoire<Numeros>();
 /** Le numéro de chaque lieu : celui qui est écrit ; sinon son rang dans la liste, ou, une fois qu'un lieu de sa sorte s'en est allé, le suivant du dernier donné. */
 function numerosDe(etat: EtatJeu): Numeros {
   const lieux = lieuxDe(etat);
   const ecrits = etat.simulation?.lieux;
-  return numerotes([lieux, ecrits?.numeros, ecrits?.derniers], () => compter([...lieux.values()], ecrits));
+  const enclos = etat.simulation?.elevage?.enclos;
+  return numerotes([lieux, ecrits?.numeros, ecrits?.derniers, ecrits?.pancartes, enclos], () => compter([...lieux.values()], ecrits, nomsEcrits(etat)));
 }
-function compter(lieux: readonly Lieu[], ecrits: EtatLieux | undefined): Numeros {
+/** Tous les noms que le joueur a écrits. */
+const nomsEcrits = (etat: EtatJeu): string[] => [...Object.values(etat.simulation?.lieux?.pancartes ?? {}), ...(etat.simulation?.elevage?.enclos ?? [])].flatMap((x) => x.nom ?? []);
+/** Ce nom est-il celui que l'on lirait pour le lieu `n` de cette sorte ? « Halle 3 ». Un enclos, un champ : quelles que soient les bêtes ou la culture, qui changent. */
+const prend = (nom: string, l: Lieu, n: number): boolean => { const [t, nu] = [nom.toLocaleLowerCase('fr'), l.nu.toLocaleLowerCase('fr')]; return l.genre === 'champ' || l.genre === 'enclos' ? t.startsWith(nu.split(' ')[0]!) && t.endsWith(` ${n}`) : t === `${nu} ${n}`; };
+function compter(lieux: readonly Lieu[], ecrits: EtatLieux | undefined, noms: readonly string[]): Numeros {
   const derniers = new Map(Object.entries(ecrits?.derniers ?? {}));
   const de = new Map<string, number>();
+  const combien = new Map<string, number>();
+  const sautes = new Set<string>();
   for (const l of lieux) {
     if (!l.sorte) continue;
-    const n = ecrits?.numeros?.[cleNumero(l)] ?? (derniers.get(l.sorte) ?? 0) + 1;
+    let n = ecrits?.numeros?.[cleNumero(l)] ?? 0;
+    if (!n) {
+      n = (derniers.get(l.sorte) ?? 0) + 1;
+      // Un numéro déjà pris comme nom se saute : jamais deux « Halle 3 ».
+      while (noms.some((x) => prend(x, l, n))) { n++; sautes.add(l.sorte); }
+    }
+    combien.set(l.sorte, (combien.get(l.sorte) ?? 0) + 1);
     de.set(l.cle, n);
     if (n > (derniers.get(l.sorte) ?? 0)) derniers.set(l.sorte, n);
   }
-  return { de, montres: new Set([...derniers].flatMap(([s, n]) => (n > 1 ? [s] : []))), derniers };
+  // Il se montre dès qu'il y en a deux, ou qu'il y en a eu deux.
+  return { de, montres: new Set([...derniers.keys()].filter((s) => (combien.get(s) ?? 0) > 1 || (ecrits?.derniers?.[s] ?? 0) > 1)), derniers, sautes };
 }
 /** Le numéro d'un lieu ; null s'il ne se montre pas. */
 export function numeroDuLieu(etat: EtatJeu, l: Lieu): number | null {
@@ -122,8 +136,9 @@ export function suivreNumeros(avant: EtatJeu, apres: EtatJeu): EtatJeu {
   const [s, t] = [avant.simulation, apres.simulation];
   if (!t || avant === apres || (avant.maisons === apres.maisons && avant.exterieurs === apres.exterieurs && memesIds(s?.parcelles, t.parcelles) && memesIds(s?.elevage?.enclos, t.elevage?.enclos) && s?.familles?.village?.zones === t.familles?.village?.zones)) return apres;
   const [vus, lieux] = [numerosDe(avant), lieuxDe(apres)];
-  const neufs = compter([...lieux.values()], t.lieux);
-  const change = new Set<string>();
+  const neufs = compter([...lieux.values()], t.lieux, nomsEcrits(apres));
+  // Un numéro sauté s'écrit : le nom qui l'a fait sauter peut s'en aller, lui reste.
+  const change = new Set<string>([...neufs.sautes].filter((s) => neufs.montres.has(s)));
   for (const l of lieuxDe(avant).values()) {
     // Seul de sa sorte, il n'a jamais montré son numéro : le suivant peut le prendre.
     if (!vus.montres.has(l.sorte)) continue;
@@ -133,8 +148,9 @@ export function suivreNumeros(avant: EtatJeu, apres: EtatJeu): EtatJeu {
   if (!change.size) return apres;
   const numeros = { ...t.lieux?.numeros };
   const derniers = { ...t.lieux?.derniers };
-  for (const l of lieuxDe(avant).values()) if (change.has(l.sorte)) numeros[cleNumero(l)] = vus.de.get(l.cle)!;
-  for (const x of change) derniers[x] = Math.max(derniers[x] ?? 0, vus.derniers.get(x)!);
+  for (const l of lieuxDe(avant).values()) if (change.has(l.sorte) && vus.montres.has(l.sorte)) numeros[cleNumero(l)] = vus.de.get(l.cle)!;
+  for (const l of lieux.values()) if (neufs.sautes.has(l.sorte) && change.has(l.sorte)) numeros[cleNumero(l)] ??= neufs.de.get(l.cle)!;
+  for (const x of change) derniers[x] = Math.max(derniers[x] ?? 0, vus.montres.has(x) ? vus.derniers.get(x)! : 0, neufs.sautes.has(x) ? neufs.derniers.get(x)! : 0);
   return { ...apres, simulation: { ...t, lieux: { ...t.lieux, numeros, derniers } } };
 }
 

@@ -174,6 +174,16 @@ describe('nommer (décisions 3, 8, 9, 14)', () => {
     // « Halle 2 » est à l'autre, même sans nom.
     expect(S.essayerNom(L.e, L.halle1, 'Halle 2')).toEqual({ nom: 'Halle 2 2', pris: '' });
   });
+  it('un numéro déjà pris comme nom se saute, et ne revient pas quand ce nom s’en va', () => {
+    const e = nommer(L.e, 'halle1', 'Halle 3');
+    const q = new Partie(e);
+    q.valider(ok(M.dupliquerMaison(e, id(L.halle2), { x: 0, y: -12 })).etat);
+    const trois = S.cleMaison(q.etat.maisons.at(-1)!.id);
+    expect([L.halle1, L.halle2, trois].map((c) => nom(q.etat, c))).toEqual(['Halle 3', 'Halle 2', 'Halle 4']);
+    q.vivre(ok(S.nommerLieu(q.etat, L.halle1, '')).etat);
+    expect([L.halle1, L.halle2, trois].map((c) => nom(q.etat, c))).toEqual(['Halle 1', 'Halle 2', 'Halle 4']);
+    expect(nom(relu(q.etat), trois)).toBe('Halle 4');
+  });
   it('vide : le nom s’en va, la pancarte reste', () => {
     const e = nommer(L.e, 'halle1', 'La Grande Halle');
     const r = ok(S.nommerLieu(e, L.halle1, '   '));
