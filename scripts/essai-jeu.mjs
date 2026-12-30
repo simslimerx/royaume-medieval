@@ -840,7 +840,7 @@ async function menus(vue) {
 /** Chaque sélection et chaque tiroir sur de petits écrans (G4, G6). */
 async function petitsEcrans() {
   const lignes = [];
-  for (const [l, haut] of [[360, 640], [360, 560], [390, 844], [640, 360], [844, 390]]) {
+  for (const [l, haut] of [[320, 568], [568, 320], [360, 640], [360, 560], [390, 844], [640, 360], [844, 390]]) {
     const { contexte, page, t } = await ouvrir('portrait');
     await page.setViewportSize({ width: l, height: haut });
     await t.attendre(300);
@@ -886,6 +886,13 @@ async function petitsEcrans() {
       await t.attendre(120);
       await controler(`${main.type} choisi`);
     }
+    // Les noms des cases sont entiers, dans leur case.
+    for (const id of ['champs', 'village', 'decorer', 'maison']) {
+      await t.main.section(id);
+      const coupes = await t.lire(() => [...document.querySelectorAll('.case-k')].flatMap((c) => { const [a, b] = [c.getBoundingClientRect(), c.querySelector('b').getBoundingClientRect()]; const r = document.createRange(); r.selectNodeContents(c.querySelector('b')); const x = r.getBoundingClientRect(); return b.bottom > a.bottom - 1 || x.bottom > a.bottom - 1 || x.left < a.left || x.right > a.right ? [c.querySelector('b').textContent] : []; }));
+      if (coupes.length) erreurs.push(`${nom}, section ${id} : noms hors de leur case, ${coupes.join(', ')}`);
+    }
+    await t.main.barre();
     // Part de la carte couverte par chaque tiroir.
     const parts = {};
     const listes = { 'cases': null, 'liste': 'Mur', 'prix': 'Fenêtre' };
@@ -3209,7 +3216,7 @@ async function chantier(vue) {
   await photo('plans');
   await t.main.clic('.fort-k');
   await o.attendre(300);
-  verifier(/en pièces.*Murs 14 sur 16 m.*Fenêtres 2 sur 2/.test(await o.bandeau()) && !(await page.locator('.vie').isVisible()), `le plan en main (${await o.bandeau()})`);
+  verifier(/en pièces.*Murs : 14 sur 16 m.*Fenêtres : 2 sur 2/.test(await o.bandeau()) && !(await page.locator('.vie').isVisible()), `le plan en main (${await o.bandeau()})`);
   await photo('plan-en-main');
   await t.main.renoncer();
   await o.attendre(300);
@@ -3251,6 +3258,17 @@ async function chantier(vue) {
   await o.attendre(300);
   verifier(/Cette maison/.test(await o.bandeau()) && (await o.puces()) >= 3, `le devis de la maison (${await o.bandeau()})`);
   await photo('devis-maison');
+  // Même sur le plus bas des téléphones couchés, son petit menu est entier, sans couvrir le bandeau ni le prix.
+  const taille = page.viewportSize();
+  for (const [l, haut] of o.ordi ? [] : [[568, 320], [320, 568]]) {
+    await page.setViewportSize({ width: l, height: haut });
+    await o.attendre(500);
+    const gene = await lire(() => { const m = document.querySelector('.modif-k').getBoundingClientRect(); return [...(m.top < 0 || m.left < 0 || m.right > innerWidth || m.bottom > innerHeight ? ['écran'] : []), ...['.consigne', '.ligne-prix-k'].filter((x) => { const e = document.querySelector(x); const r = e?.offsetParent && e.getBoundingClientRect(); return r && r.width && m.left < r.right && r.left < m.right && m.top < r.bottom && r.top < m.bottom; })]; });
+    await photo(`petit-menu-${l}x${haut}`);
+    verifier(!gene.length, `le petit menu à ${l} × ${haut} (${gene})`);
+  }
+  await page.setViewportSize(taille);
+  await o.attendre(400);
   await t.bouton('Agir', '.outils');
   await autour(centre, 6);
   await t.derouler(await m(centre.x, centre.y));

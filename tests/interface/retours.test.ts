@@ -132,12 +132,14 @@ describe('M4 : une phrase à la fois', () => {
 it('M9 : le nom de la fiche reste le même une fois l’objet posé', () => {
   expect(nomComplet('Panneau', 'Poteau indicateur')).toBe('Panneau · Poteau indicateur');
   expect(nomComplet('Puits', 'Puits')).toBe('Puits');
+  // Le modèle dit déjà ce que c'est : on ne le répète pas.
+  expect([nomComplet('Pommier', 'Pommier aux pommes rouges'), nomComplet('Lit en bois', 'Couverture rouge')]).toEqual(['Pommier aux pommes rouges', 'Lit en bois · Couverture rouge']);
   const t = telephone();
   t.s.changerOutil('jardin');
   t.s.prendre({ genre: 'exterieur', type: 'puits', modele: 1, fixe: true });
   t.toucher(9, 9);
   t.s.prendre(null);
-  expect(contexte(t.s).titre).toBe(`${MOBILIER.puits.nom} · ${MOBILIER.puits.modeles[1].nom}`);
+  expect(contexte(t.s).titre).toBe(nomComplet(MOBILIER.puits.nom, MOBILIER.puits.modeles[1].nom));
 });
 
 it('au départ, tout le terrain tient entre les barres, avec une petite marge, sur chaque écran', () => {

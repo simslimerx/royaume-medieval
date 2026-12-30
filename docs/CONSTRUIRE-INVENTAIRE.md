@@ -60,7 +60,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Remplacer un meuble, garder l'ancien | « Modèle » | `menu-meuble` |
 | Améliorer, avec son prix | « Améliorer » | `menu-meuble` |
 | Couleur et taille d'un tapis | « Couleur » ; ses coins se tirent | `session` |
-| Dupliquer | « Copier » | `session` |
+| Dupliquer (la copie était commandée tout de suite) | « Copier » : la copie se montre, « Bâtir » la commande | `session`, `construire`, écran `chantier` |
 | Enlever | « Enlever », en dernier | `boutons` |
 | Clôtures et haies : coins, courbe au doigt | Pareil | `retouches`, écran `murs` |
 | Un portail, sa largeur, son modèle, quand l'ouvrir | « Portail » ; puis « Largeur », « Modèle », « Ouverture » | `chemins`, écran `elevage` |
@@ -100,6 +100,7 @@ rive à l'autre, le prix qui grandit pendant qu'on trace.
 
 - La première pose se montre avant d'être commandée par « Bâtir » ; les suivantes se posent d'un toucher, comme avant.
 - En bas, « Effacer le tracé » (ou « Retour » quand rien n'est tracé) ; « Annuler », en haut, ne reprend que le dernier geste.
+- Le retour du téléphone et Échap font comme le bouton de gauche, en bas : le tracé en cours s'efface d'un seul geste, et Refaire le rend. Avant, les murs déjà tracés restaient.
 - Toucher l'herbe, sans rien tenir, ramène en Agir.
 - Pendant qu'on tient une chose, on n'en change plus la matière sur place : Terminer ou Retour rend la liste.
 
