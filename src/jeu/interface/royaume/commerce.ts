@@ -85,7 +85,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const ou = x.range ? 'Rangé sous ton toit' : 'Posé chez toi';
     const regler = (v: number): void => { if (v > 0) panier.meubles.add(x.id); else panier.meubles.delete(x.id); borner(); o.peindre(); };
     return {
-      cle: `offre/meuble/${x.id}`, dessin: icone('meubler'), gros: nomCourt(x.nom), petit: prix(x.prix), classe: 'vente-std', pale: !!x.raison, ...(n && { pastille: '1' }),
+      cle: `offre/meuble/${x.id}`, dessin: o.dessinMeuble(`meuble/${x.id}`, x) ?? icone('meubler'), gros: nomCourt(x.nom), petit: prix(x.prix), classe: 'vente-std', pale: !!x.raison, ...(n && { pastille: '1' }),
       dit: `${x.nom}, ${prix(x.prix)}. ${x.credit ? `${paie}. ` : ''}${ou}.${x.raison ? ` ${x.raison}.` : n ? ' Dans ton panier.' : ''}`,
       detail: () => [std.ligne({ titre: paie, sous: ou, ...(x.raison && { note: x.raison }), boutons: x.raison ? [] : [o.compteur({ cle: `meuble/${x.id}`, nom: x.nom, valeur: n, min: 0, max: 1, regler })] })],
     };
