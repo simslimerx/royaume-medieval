@@ -687,3 +687,7 @@ Dans une partie déjà commencée : rien n'est perdu ni déplacé. Pendant dix j
 - **Les plans de bâtiments tout prêts** : abandonnés. Rien n'en sera ajouté au jeu.
 - **Triche** : la partie est marquée, avec le nombre de fois. Royaume, Mon rang : « Triche utilisée 3 fois ». Aucun autre effet. Une fois par don, par « Tout remplir » et par effet allumé. Une partie d'avant ce compte où un effet est encore réglé dit seulement « Triche utilisée ».
 - **Améliorer un rangement à cases** se voit sur la carte : des perches attendent devant, puis les poteaux, les cloisons et le toit du palier suivant montent par étapes sur l'ancien, dont le contenu reste visible et utilisable. Les matériaux peuvent être pris dans le rangement lui-même : c'est voulu, et le message le dit.
+
+### Réponses du créateur (30 décembre)
+
+- **Chevalet de sciage** : on y PORTE les bûches. Le personnage les prend dans ses bras au tas, au bûcher ou à la case, quatre au plus, va au chevalet le plus proche, y scie, et les planches tombent à côté. Plus de limite de distance : s'il est loin, on marche ; le jeu conseille de le poser près du bûcher. Le bois du feu et celui promis aux chantiers restent où ils sont. Dérangé en route, il range ou repose ses bûches. Sans chevalet posé, rien ne change.

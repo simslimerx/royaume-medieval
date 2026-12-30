@@ -555,7 +555,7 @@ export const MOBILIER = {
     hauteur: 0.65,
     seul: true,
     modeles: [{ nom: 'Vide' }, { nom: 'Avec une pièce de bois' }],
-    notice: 'On y scie ses planches, au lieu de s’installer n’importe où. Pose-le près de tes bûches, à moins de 40 m.',
+    notice: 'On y porte ses bûches et l’on y scie ses planches, au lieu de s’installer n’importe où. Pose-le près de ton bûcher : moins de chemin à faire.',
   },
   // ---------------------------------------------------------------- Le tanneur (`src/simulation/fours.ts`)
   cuve_tanneur: {

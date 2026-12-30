@@ -14,7 +14,8 @@ brancher();
 function pays(bois: number, plus: Record<string, number> = {}): { e: EtatJeu; d: { x: number; y: number } } {
   const { e, d } = avec();
   const s = e.simulation!;
-  const contenu = { ...s.stocks[0]!.contenu, pain: 60, bois, ...plus };
+  const { bois: _bois, ...avant } = s.stocks[0]!.contenu;
+  const contenu = { ...avant, pain: 60, ...(bois && { bois }), ...plus };
   return { d, e: { ...e, simulation: { ...s, stocks: [{ ...s.stocks[0]!, contenu }, ...s.stocks.slice(1).map((x) => ({ ...x, contenu: Object.fromEntries(Object.entries(x.contenu).filter(([k]) => k !== 'bois')) }))], bilan: { ...s.bilan, depart: totaux([contenu, ...s.stocks.slice(1).map((x) => Object.fromEntries(Object.entries(x.contenu).filter(([k]) => k !== 'bois')))]) } } } };
 }
 const totaux = (l: object[]): Record<string, number> => l.reduce((r: Record<string, number>, c) => { for (const [k, q] of Object.entries(c)) r[k] = (r[k] ?? 0) + q; return r; }, {});
@@ -174,7 +175,7 @@ describe('les menus', () => {
 
 describe('le chevalet de sciage', () => {
   const poser = (e: EtatJeu, x: number, y: number, angle = 0): { e: EtatJeu; id: string } => { const r = ok(M.poserExterieur(e, { type: 'chevalet_sciage', point: { x, y }, angle })); return { e: r.etat, id: r.etat.exterieurs.at(-1)!.id }; };
-  const tasDe = (e: EtatJeu, id: string, x: number, y: number, bois: number): EtatJeu => { const s = e.simulation!; return { ...e, simulation: { ...s, stocks: [...s.stocks, { id, genre: 'sol', x, y, contenu: { bois } } as never] } }; };
+  const tasDe = (e: EtatJeu, id: string, x: number, y: number, bois: number): EtatJeu => { const s = e.simulation!; return { ...e, simulation: { ...s, stocks: [...s.stocks, { id, genre: 'sol', x, y, contenu: { bois } } as never], bilan: { ...s.bilan, depart: { ...s.bilan.depart, bois: (s.bilan.depart.bois ?? 0) + bois } } } }; };
   const seTientA = (e: EtatJeu, c: { x: number; y: number }): number => Math.hypot(moi(e).x - c.x, moi(e).y - c.y);
   const enTrain = (e: EtatJeu): boolean => moi(e).activite.etape === 'faire' && !!moi(e).activite.cle?.startsWith('q:');
 
@@ -209,18 +210,76 @@ describe('le chevalet de sciage', () => {
     expect(r.simulation!.stocks.find((x) => x.id === 'tas-9')?.contenu.bois ?? 0).toBeCloseTo(2, 6);
   }, 60_000);
 
-  it('de deux chevalets, celui qui est près des bûches montrées ; trop loin, on scie au bord du tas comme avant', () => {
+  it('de deux chevalets, celui qui est près des bûches montrées ; il les y porte dans ses bras', () => {
     const { e, d } = pays(0);
-    const pres = poser(tasDe(e, 'tas-9', d.x + 24, d.y + 20, 6), d.x + 20, d.y + 24);
-    const loin = poser(pres.e, d.x + 8, d.y + 8);
-    const r = jusqua(scier(pret(loin.e), 3, { de: 'tas-9' }), enTrain, 20);
+    const pres = poser(tasDe(e, 'tas-9', d.x + 24, d.y + 20, 7), d.x + 14, d.y + 24);
+    const loin = poser(pres.e, d.x + 4, d.y + 8);
+    let r = scier(pret(loin.e), 6, { de: 'tas-9' });
+    r = jusqua(r, (x) => (moi(x).porte.bois ?? 0) > 0, 20);
+    // De quoi faire six planches d'un seul voyage ; tout est compté.
+    expect([moi(r).porte.bois, r.simulation!.stocks.find((x) => x.id === 'tas-9')!.contenu.bois]).toEqual([4, 3]);
+    verifierComptes(r);
+    r = jusqua(r, enTrain, 20);
     expect(seTientA(r, r.exterieurs.find((x) => x.id === pres.id)!)).toBeLessThan(1);
-    // Le même pays, le chevalet déplacé à cent mètres : il ne compte plus.
-    const ailleurs = (x: EtatJeu): EtatJeu => ({ ...x, exterieurs: x.exterieurs.map((o) => (o.type === 'chevalet_sciage' ? { ...o, x: o.x + 100 } : o)) });
-    const q = jusqua(scier(ailleurs(pret(pres.e)), 3, { de: 'tas-9' }), enTrain, 20);
-    expect(Math.hypot(moi(q).x - (d.x + 24), moi(q).y - (d.y + 20))).toBeLessThan(2);
-    expect(S.gens(q).find((g) => g.id === S.ID_JOUEUR)!.dessin).not.toHaveProperty('auChevalet');
-    refus(S.ordonner(ailleurs(pret(pres.e)), S.ID_JOUEUR, { genre: 'scier', quantite: 3, de: pres.id }));
+    r = jusqua(r, sansOrdre);
+    expect(partout(r, 'planches')).toBeCloseTo(6, 6);
+    expect(partout(r, 'bois')).toBeCloseTo(3, 6);
+    verifierComptes(r);
+  }, 60_000);
+
+  it('les deux dernières bûches du pays : une fois dans ses bras, l’ordre va jusqu’au bout', () => {
+    const { e, d } = pays(0);
+    const p = poser(tasDe(e, 'tas-9', d.x + 24, d.y + 20, 2), d.x + 14, d.y + 20);
+    const r = jusqua(scier(pret(p.e), 3, { de: p.id }), sansOrdre);
+    expect([partout(r, 'planches'), partout(r, 'bois')]).toEqual([3, 0]);
+    verifierComptes(r);
+  }, 60_000);
+
+  it('un chevalet très loin sert quand même : il marche', () => {
+    const { e, d } = pays(0);
+    const p = poser(tasDe(e, 'tas-9', d.x + 36, d.y + 36, 4), d.x + 3, d.y + 3);
+    let r = jusqua(scier(pret(p.e), 3, { de: 'tas-9' }), enTrain, 40);
+    expect(seTientA(r, r.exterieurs.find((x) => x.id === p.id)!)).toBeLessThan(1);
+    r = jusqua(r, sansOrdre);
+    expect(partout(r, 'planches')).toBeCloseTo(3, 6);
+    verifierComptes(r);
+  }, 60_000);
+
+  it('interrompu en route, rien ne se perd ; puis il s’y remet', () => {
+    const { e, d } = pays(0);
+    const p = poser(tasDe(e, 'tas-9', d.x + 30, d.y + 30, 6), d.x + 4, d.y + 4);
+    const enRoute = jusqua(scier(pret(p.e), 6, { de: 'tas-9' }), (x) => (moi(x).porte.bois ?? 0) > 0 && !enTrain(x), 20);
+    let r = ok(S.annulerOrdres(enRoute, S.ID_JOUEUR)).etat;
+    r = jusqua(r, (x) => !(moi(x).porte.bois ?? 0), 24);
+    expect(S.quantiteDe(r, 'bois')).toBeCloseTo(6, 6);
+    verifierComptes(r);
+    r = jusqua(scier(r, 6, { de: p.id }), sansOrdre);
+    expect([partout(r, 'planches'), partout(r, 'bois')]).toEqual([6, 2]);
+    verifierComptes(r);
+    // La partie se relit au milieu du chemin.
+    const lu = M.deserialiser(M.serialiser(enRoute));
+    if (!lu.ok) throw new Error(lu.raison);
+    expect(lu.reparations).toEqual([]);
+    const fini = jusqua(lu.etat, sansOrdre);
+    expect([partout(fini, 'planches'), partout(fini, 'bois')]).toEqual([6, 2]);
+  }, 120_000);
+
+  it('le chevalet enlevé en route : il scie au bord du tas, comme avant', () => {
+    const { e, d } = pays(0);
+    const p = poser(tasDe(e, 'tas-9', d.x + 24, d.y + 20, 6), d.x + 4, d.y + 4);
+    let r = jusqua(scier(pret(p.e), 3, { de: 'tas-9' }), (x) => (moi(x).porte.bois ?? 0) > 0 && !enTrain(x), 20);
+    r = { ...r, exterieurs: r.exterieurs.filter((x) => x.id !== p.id) };
+    r = jusqua(r, sansOrdre);
+    expect([partout(r, 'planches'), partout(r, 'bois')]).toEqual([3, 4]);
+    verifierComptes(r);
+  }, 60_000);
+
+  it('le bois du feu et celui des chantiers restent où ils sont', () => {
+    const { e, d } = pays(0);
+    const p = poser(tasDe(e, 'tas-9', d.x + 24, d.y + 20, 3), d.x + 14, d.y + 20);
+    // Une hutte attend huit bûches : il n'y en a que trois.
+    const promis = ok(M.poserExterieur(pret(p.e), { type: 'hutte_branches', point: { x: d.x + 8, y: d.y + 30 } })).etat;
+    expect(refus(S.ordonner(promis, S.ID_JOUEUR, { genre: 'scier', quantite: 3, de: p.id }))).toMatch(/promis à tes chantiers/);
   }, 60_000);
 
   it('un chantier qui demande des planches les fait scier au chevalet', () => {
@@ -231,6 +290,10 @@ describe('le chevalet de sciage', () => {
     r = jusqua(r, (x) => moi(x).activite.cle === 'q:1' && enTrain(x), 500);
     expect(moi(r).activite.cle).toBe('q:1');
     expect(seTientA(r, c)).toBeLessThan(1);
+    expect(moi(r).porte.bois).toBeGreaterThanOrEqual(2);
+    r = jusqua(r, (x) => !x.simulation!.chantiers.length, 800);
+    expect(r.simulation!.chantiers).toEqual([]);
+    verifierComptes(r);
   }, 240_000);
 
   it('il se garde dans la sauvegarde, et l’ordre avec lui', () => {

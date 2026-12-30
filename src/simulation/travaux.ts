@@ -101,7 +101,7 @@ export interface Travail {
   /** Le stock près duquel il faut se tenir : hors d'atteinte, on en prend un autre. */
   source?: string;
   /** Scier à un chevalet posé : lequel, et les bûches que l'on y prend. */
-  chevalet?: { id: string; bois: string };
+  chevalet?: { id: string; /** Les bûches à y porter ; absent : il les a dans les bras. */ bois?: string; /** Combien de fois scier, au plus, avec ce qu'il emporte. */ fois: number };
   /** Pour garnir un entrepôt, sans que personne ne l'ait demandé (`production.ts`) : seulement qui veut bien (`veutFabriquer`). */
   fabrique?: true;
   /** Réservé à cette personne. */
@@ -397,43 +397,59 @@ function sciage(m: Monde): Travail | null {
   }
   if (voulues <= 0) return null;
   const la = enTout(m, 'planches') + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'planches'), 0);
-  const ou = la < voulues - 1e-6 ? lieuDeCoupe(m, m.sim.personnes[0]!) : null;
-  return ou && unSciage(m, 'q:1', priorite, ou);
+  const bras = dansLesBras(m, m.sim.personnes.find((p) => p.activite.cle === 'q:1'));
+  const ou = la < voulues - 1e-6 ? bras ? { chevalet: bras } : lieuDeCoupe(m, m.sim.personnes[0]!) : null;
+  return ou && unSciage(m, 'q:1', priorite, ou, Math.ceil((voulues - la) / planchesParSciage(m.sim) - 1e-6));
 }
 /** Il manque des planches à un entrepôt, et rien d'autre ne les demande. */
 const SCIAGE_VOULU = 'q:2';
 function sciagePourGarder(m: Monde): Travail | null {
+  const bras = m.sim.personnes.find((p) => p.activite.cle === SCIAGE_VOULU);
+  const la = dansLesBras(m, bras);
+  // Les bûches qu'il porte ne sont plus dans les réserves : il finit ce qu'il a commencé.
+  if (la) return { ...unSciage(m, SCIAGE_VOULU, 2, { chevalet: la }), fabrique: true };
   if (!sciageVoulu(m) || sciage(m)) return null;
   const ou = lieuDeCoupe(m, m.sim.personnes[0]!);
   return ou && { ...unSciage(m, SCIAGE_VOULU, 2, ou), fabrique: true };
 }
 /** Deux bûches au chevalet : la même façon, qu'un chantier les demande ou que le joueur l'ordonne. Une planche commencée se finit pour l'un ou pour l'autre. */
-const unSciage = (m: Monde, cle: string, priorite: Priorite, { de, chevalet: c }: LieuDeCoupe): Travail => ({
+const unSciage = (m: Monde, cle: string, priorite: Priorite, { de, chevalet: c }: LieuDeCoupe, fois = 1): Travail => ({
   cle, genre: 'scier', priorite, heures: SCIAGE.heures, fait: m.sim.outillage.sciage ?? 0, ensemble: 1,
   // Sans chevalet posé, il s'installe au bord des bûches.
-  ...(c ? { x: c.x - Math.sin(c.angle) * CHEVALET.devant, y: c.y + Math.cos(c.angle) * CHEVALET.devant, portee: 1, regard: { x: c.x, y: c.y }, source: c.id, chevalet: { id: c.id, bois: de.id } } : pres(m, de, de)),
+  ...(c ? { x: c.x - Math.sin(c.angle) * CHEVALET.devant, y: c.y + Math.cos(c.angle) * CHEVALET.devant, portee: 1, regard: { x: c.x, y: c.y }, source: c.id, chevalet: { id: c.id, fois, ...(de && { bois: de.id }) } } : pres(m, de!, de!)),
 });
-/** Où l'on scie : les bûches que l'on prend, et le chevalet posé à côté, s'il y en a un. */
-interface LieuDeCoupe { de: Stock; chevalet?: ExterieurPose }
+/** Où l'on scie : les bûches que l'on prend, et le chevalet posé où on les porte, s'il y en a un. Sans `de` : il les a déjà dans les bras. */
+type LieuDeCoupe = { de: Stock; chevalet?: ExterieurPose } | { de?: undefined; chevalet: ExterieurPose };
 const chevaletsPoses = memoire<readonly ExterieurPose[]>();
-/** Les chevalets de sciage montés. Presque toujours aucun : tout se passe alors comme avant qu'ils existent. */
-const chevalets = (m: Monde): readonly ExterieurPose[] => chevaletsPoses([m.etat.exterieurs, m.etat.simulation?.faits], () => m.etat.exterieurs.filter((e) => e.type === CHEVALET.type && estFait(m.etat, e.id)));
+/** Les chevalets de sciage montés, où l'on peut aller. Presque toujours aucun : tout se passe alors comme avant qu'ils existent. */
+const chevalets = (m: Monde): readonly ExterieurPose[] => {
+  const l = chevaletsPoses([m.etat.exterieurs, m.etat.simulation?.faits], () => m.etat.exterieurs.filter((e) => e.type === CHEVALET.type && estFait(m.etat, e.id)));
+  return l.length ? l.filter((c) => !estInaccessible(m, c.id)) : l;
+};
 const ecart = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y);
+const plusProche = (l: readonly ExterieurPose[], p: Vec): ExterieurPose | undefined => l.reduce<ExterieurPose | undefined>((x, c) => (x && ecart(x, p) <= ecart(c, p) ? x : c), undefined);
+/** Ses bûches dans les bras, il va les scier : au chevalet le plus proche de lui. */
+const dansLesBras = (m: Monde, p: Personne | undefined): ExterieurPose | undefined => (p && quantite(p.porte, 'bois') >= SCIAGE.bois - 1e-6 ? plusProche(chevalets(m), p) : undefined);
 /**
  * Un tas montré par le joueur : celui-là, et le chevalet le plus proche. Sinon, le chevalet qui a des bûches le plus près de lui : le choix ne
- * dépend pas de qui marche, il ne change donc pas en route. Sans chevalet à portée, on scie au bord des bûches.
+ * dépend pas de qui marche, il ne change donc pas en route. Sans chevalet, on scie au bord des bûches.
  */
 function lieuDeCoupe(m: Monde, p: Vec, touche?: Stock): LieuDeCoupe | null {
   const de = sourceDe(m, 'bois', touche ?? p, SCIAGE.bois);
   if (!de) return null;
   let mieux: LieuDeCoupe = { de };
-  let d = CHEVALET.portee;
+  let d = Infinity;
   for (const c of chevalets(m)) {
-    if (estInaccessible(m, c.id)) continue;
     const la = touche ? de : sourceDe(m, 'bois', c, SCIAGE.bois)!;
-    if (ecart(c, la) <= d && !(mieux.chevalet && ecart(c, la) === d)) [mieux, d] = [{ de: la, chevalet: c }, ecart(c, la)];
+    if (ecart(c, la) < d) [mieux, d] = [{ de: la, chevalet: c }, ecart(c, la)];
   }
   return mieux;
+}
+/** Combien de bûches prendre d'un coup : de quoi scier ce qui est demandé, sans toucher à ce que le feu ou les chantiers attendent. */
+export function buchesAPrendre(m: Monde, t: Travail, la: number, libre: number): number {
+  const reste = lireSciage(t.cle) ? horsDesFeux(m, 'bois') - boisPromis(m) : Infinity;
+  const fois = froideur(m) >= FROIDEUR_FEU ? 1 : Math.max(1, Math.min(t.chevalet!.fois, Math.floor(reste / SCIAGE.bois + 1e-6)));
+  return SCIAGE.bois * Math.max(1, Math.min(fois, Math.floor(la / SCIAGE.bois + 1e-6), Math.floor(libre / SCIAGE.bois + 1e-6)));
 }
 /** Le chevalet que nomme cet ordre, s'il est toujours là. */
 export const chevaletDe = (m: Monde, id: string | undefined): ExterieurPose | undefined => (id === undefined ? undefined : chevalets(m).find((c) => c.id === id));
@@ -453,12 +469,11 @@ const boisPromis = (m: Monde): number => m.sim.chantiers.reduce((s, c) => {
   return !b || attenteDePose(m.etat, c) || obstacleDe(m.etat, b) ? s : s + n;
 }, 0);
 /** Pourquoi l'on ne scie pas sur ordre ; null si l'on peut. Le feu d'abord, puis les chantiers. */
-export function refusDeScier(m: Monde, qui: Vec, de?: string): string | null {
-  const c = chevaletDe(m, de);
-  const p = c ?? stockDe(m, de) ?? qui;
+export function refusDeScier(m: Monde, qui: Personne, de?: string): string | null {
+  if (dansLesBras(m, qui)) return null;
+  const p = chevaletDe(m, de) ?? stockDe(m, de) ?? qui;
   if (feuDAbord(m)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre.';
   if (!sourceDe(m, 'bois', p, SCIAGE.bois)) return 'Il faut deux bûches pour scier des planches : abats un arbre.';
-  if (c && ecart(c, sourceDe(m, 'bois', c, SCIAGE.bois)!) > CHEVALET.portee) return `Ce chevalet est trop loin des bûches : il en faut à moins de ${CHEVALET.portee} m.`;
   return horsDesFeux(m, 'bois') - boisPromis(m) < SCIAGE.bois - 1e-6 ? 'Le bois qui reste est promis à tes chantiers : abats un arbre.' : null;
 }
 /** Le tas que le joueur a touché ; sinon, ou quand il est vide, le plus proche. */
@@ -467,9 +482,10 @@ function sciageOrdonne(m: Monde, cle: string, o: OrdreDeScier): Travail | null {
   if (!p) return null;
   const id = p.ordres.find((x) => x.cle === cle)?.de;
   const c = chevaletDe(m, id);
-  const du = c && !estInaccessible(m, c.id) ? sourceDe(m, 'bois', c, SCIAGE.bois) : null;
-  const ou = c && du && ecart(c, du) <= CHEVALET.portee ? { de: du, chevalet: c } : lieuDeCoupe(m, p, stockDe(m, id));
-  return ou && unSciage(m, cle, 2, ou);
+  const bras = dansLesBras(m, p);
+  const du = c && !bras ? sourceDe(m, 'bois', c, SCIAGE.bois) : null;
+  const ou = bras ? { chevalet: c ?? bras } : du ? { de: du, chevalet: c! } : lieuDeCoupe(m, p, stockDe(m, id));
+  return ou && unSciage(m, cle, 2, ou, o.voulues === null ? Infinity : Math.ceil((o.voulues - o.faites) / planchesParSciage(m.sim) - 1e-6));
 }
 /** L'araire que l'on fabrique, près du bois. */
 function equipement(m: Monde): Travail | null {
@@ -512,15 +528,16 @@ function scier(m: Monde, t: Travail, heures: number): boolean {
     return false;
   }
   m.sim.outillage = reste;
-  const c = t.chevalet && chevaletDe(m, t.chevalet.id);
-  const pris = t.chevalet && stockDe(m, t.chevalet.bois);
-  const s = pris && quantite(pris.contenu, 'bois') >= SCIAGE.bois ? pris : sourceDe(m, 'bois', t, SCIAGE.bois);
-  if (!s) return true;
   const planches = planchesParSciage(m.sim);
-  prendre(m, s, 'bois', SCIAGE.bois);
+  const c = t.chevalet && chevaletDe(m, t.chevalet.id);
+  if (!t.chevalet) {
+    const s = sourceDe(m, 'bois', t, SCIAGE.bois);
+    if (!s) return true;
+    prendre(m, s, 'bois', SCIAGE.bois);
+  }
   noter(m, 'utilise', 'bois', SCIAGE.bois);
   noter(m, 'fabrique', 'planches', planches);
-  // Au bout du chevalet, et non sous ses pieds.
+  // Au bout du chevalet, et non sous ses pieds. Les bûches, il les avait dans les bras : `travailler` les ôte.
   if (c) poserASol(m, 'planches', planches, c.x + Math.cos(c.angle) * CHEVALET.bout, c.y + Math.sin(c.angle) * CHEVALET.bout);
   else poserASol(m, 'planches', planches, t.x, t.y);
   return true;
