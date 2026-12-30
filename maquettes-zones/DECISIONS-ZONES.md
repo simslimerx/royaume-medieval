@@ -8,7 +8,30 @@ Chapitre 6. Maquette : `maquettes-zones/zones.html`, colonne « Choisi » (à c�
 
 > « D'une certaine manière, AUCUN NOM n'est mentionné sur le bâtiment ou donné TANT QU'UNE PANCARTE N'EST PAS PRÉSENTE. » (le créateur)
 
-Sans pancarte, aucun nom propre nulle part pour ce lieu : ni sur la carte, ni dans le petit menu, ni dans Royaume, ni dans les messages. On lit ce qu'il **est**, avec son numéro : « Halle 1 », « Halle 2 », « Halle 3 ». Confirmé par le créateur : ce numéro n'est pas un nom, il sert à ne pas confondre les lieux. Il ne change jamais.
+Sans pancarte, aucun nom propre nulle part pour ce lieu : ni sur la carte, ni dans le petit menu, ni dans Royaume, ni dans les messages. On lit seulement ce qu'il **est**.
+
+**Où paraît le numéro ?** Correction du créateur, devant l'écran « Un lieu sans pancarte » : « lorsque nous avons ceci, PAS DE MENTION DE HALLE 1 ». Le numéro n'est pas un nom ; il sert à ne pas confondre deux lieux dans une liste, et ne change jamais.
+
+| Sur le lieu lui-même : **sans numéro** | Dans une liste ou un message : **avec le numéro** |
+|---|---|
+| Titre du petit menu : « Halle », « Maison », « Zone commune », « Four du village » | Royaume : Réserves, Maisons, Lieux, régler un lieu, Mes gens (Dort, Travaille), Ton avoir : « Halle 1 » |
+| La petite ligne sous un nom : « Halle » | Aujourd'hui : « Plein : la halle 1 » |
+| Le petit menu de la pancarte, d'un bûcher, d'un puits | Ce que fait quelqu'un, une alerte : « Range la pierre à la halle 1 » |
+| La pose, le lieu étant entouré : « touche le sol près de la halle » | « Halle 2 s'appelle déjà ainsi » : il faut dire laquelle |
+| « Pancarte enlevée. On lit « Halle ». » | |
+| La carte d'une famille : « Famille » | Voisins, messages, prêts, chronique : « Famille 2 » |
+
+Le numéro ne paraît que s'il y a plusieurs lieux de même sorte, ou s'il y en a eu : une fois donné, il reste.
+
+**Le titre du petit menu a trois états.** « UNE FOIS LA PANCARTE MISE, ON VOIT LE NOM EN HAUT. » (le créateur)
+
+| État | Titre | Dessous |
+|---|---|---|
+| Sans pancarte | « Halle », sans plume | la ligne « Poser une pancarte » / « Pour nommer ce lieu » |
+| Pancarte, pas encore de nom | « Halle » et la plume | la plume ouvre le champ « Son nom » |
+| Pancarte et nom | **« La Grande Halle »** et la plume | « Halle », en petit : on lit encore ce que c'est, sans numéro |
+
+À voir dans « Aller à… » : Un lieu sans pancarte ; Une halle ; Changer ou enlever un nom. La voix lit la même chose que l'écran.
 
 ## Les décisions du créateur, mot pour mot
 
@@ -34,9 +57,9 @@ Transmises par la session principale le 30 décembre. Entre guillemets, ses mots
 
 Décidé avant : on nomme les maisons (la sienne, celles de ses gens et des familles), les zones communes et les bâtiments de travail (halles, ateliers, enclos, champs), pas « tout ce qu'on peut toucher ».
 
-## Une famille sans nom : « Famille 2 »
+## Une famille sans nom : « Famille », ou « Famille 2 »
 
-- **Le mot choisi : « Famille 2 »**, partout : Voisins, cartes, messages, prêts, commerce, chronique, voix. Pas « Famille du boulanger » : deux familles peuvent avoir le même métier (il y a souvent deux paysans).
+- **Le mot choisi : « Famille »** sur leur carte, et **« Famille 2 »** partout où il faut dire laquelle : Voisins, messages, prêts, commerce, chronique, voix. Pas « Famille du boulanger » : deux familles peuvent avoir le même métier (il y a souvent deux paysans).
 - **Le numéro existe déjà** et ne change jamais : `Famille.numero`, l'ordre d'arrivée. Rien à ajouter à la partie.
 - **Au milieu d'une phrase** : « la famille 2 », « de la famille 2 », « à la famille 2 ». Attention à l'accord : « Les Huet **ont** trop d'ouvrage », « La famille 2 **a** trop d'ouvrage ». Une centaine de phrases écrivent aujourd'hui « Les ${nom} » à la main, dans une douzaine de fichiers (surtout `village.ts`, `familles.ts`, `familles-marche.ts`, et les pages Voisins et Prêts). **C'est un vrai travail** : une fonction commune donne le sujet, « de », « à », et dit si le verbe est au pluriel.
 - **Les prénoms restent** (Étienne, Yolande) : ce sont ceux des gens.
@@ -111,7 +134,7 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 - **Une pancarte qui n'est plus au bon endroit** (clôture enlevée, champ réduit, mur tiré) : le geste qui la sépare d'un lieu nommé demande « Oui », comme si on l'enlevait. Agrandir, tirer un mur d'une maison ou d'une halle : elle suit, donc rien à demander.
 - Une pancarte n'est qu'à un seul lieu. Entre deux : la maison ou la halle, puis l'atelier, puis l'enclos, puis le champ, puis la zone. Posée depuis le petit menu d'un lieu, elle est à ce lieu-là s'il est à portée.
 - **Un lieu, un nom.** Une seconde pancarte au même endroit reste un texte libre.
-- Le nom : 24 lettres au plus, sans blancs inutiles (`nettoyerTexte`). Jamais coupé à l'écran : il passe à la ligne. Vide, puis **Garder** : le nom est enlevé, la pancarte reste, « Sans rien d'écrit, on lira de nouveau « Halle 1 ». »
+- Le nom : 24 lettres au plus, sans blancs inutiles (`nettoyerTexte`). Jamais coupé à l'écran : il passe à la ligne. Vide, puis **Garder** : le nom est enlevé, la pancarte reste, « Sans rien d'écrit, on lira de nouveau « Halle ». »
 - Un seul « Oui » : enlever une pancarte qui porte un nom. Changer un nom, ou enlever une pancarte sans nom, se fait tout de suite.
 - **Déplacer** la pancarte : le nom reste tant qu'elle est encore au même lieu ; l'en éloigner vaut l'enlever, avec la même question. Changer son modèle ne change rien.
 - Il se lit dès qu'on l'a gardé, sans attendre que la pancarte soit finie (comme son texte aujourd'hui).
@@ -122,20 +145,20 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 ## Écran par écran
 
 ### La carte, Agir : le petit menu d'un lieu
-- **Sans pancarte** : le titre est « Halle 1 », sans plume. Juste dessous, une ligne « Poser une pancarte » / « Pour nommer ce lieu » et une flèche. Reposer une pancarte ouvre un champ vide : l'ancien nom ne revient pas.
-- **La toucher** : la pancarte sur piquet est en main ; l'écran de pose du jeu, avec « Pancarte en main : touche le sol près de la halle 1. » et le lieu entouré. Trop loin : la dire « trop loin », ne rien poser. **Terminer** : rien n'est posé.
+- **Sans pancarte** : le titre est « Halle », sans numéro ni plume. Juste dessous, une ligne « Poser une pancarte » / « Pour nommer ce lieu » et une flèche. Reposer une pancarte ouvre un champ vide : l'ancien nom ne revient pas.
+- **La toucher** : la pancarte sur piquet est en main ; l'écran de pose du jeu, avec « Pancarte en main : touche le sol près de la halle. » et le lieu entouré. Trop loin : la dire « trop loin », ne rien poser. **Terminer** : rien n'est posé.
 - **Posée depuis là** : retour au petit menu du lieu, le champ ouvert, « Sa pancarte est posée : moins d'un jour ».
 - **Avec pancarte** : le titre et une petite plume, 44 pixels à toucher. Le toucher remplace les actions par **le champ et Garder, rien d'autre**. Aucun nom proposé, pas de « Au hasard ».
-- **Avec un nom** : le nom en titre, « Halle 1 » en petit dessous.
+- **Avec un nom** : le nom en titre, « Halle » en petit dessous.
 - **Même nom qu'un autre** : « Halle 2 s'appelle déjà ainsi. Ici, on lira « La Grande Halle 2 ». », sous le champ, avant de garder.
 
 ### La carte, Agir : une zone commune
-- Toucher son herbe ouvre toujours « Herbe », avec une ligne de plus sous le titre : « Zone commune 2 » / « Poser une pancarte pour la nommer », ou son nom et la plume.
+- Toucher son herbe ouvre toujours « Herbe », avec une ligne de plus sous le titre : « Zone commune » / « Poser une pancarte pour la nommer », ou son nom et la plume.
 - Un puits, un bûcher disent où ils sont : « La Place du Puits », « La Grande Halle », en petit sous leur titre. Un four ou un moulin dehors aussi, et il se nomme comme les autres lieux.
 
 ### La carte, Agir : la pancarte elle-même
-- Son petit menu : « Pancarte », et le nom du lieu dessous (« Halle 2, rien d'écrit »). **Aller**, **Modifier**.
-- **Modifier** : la barre d'aujourd'hui. **Écrire** mène au champ du lieu si la pancarte en nomme un, sinon au panneau d'écriture d'aujourd'hui. **Supprimer**, si elle porte un nom, ouvre la question au-dessus de la barre : « Enlever la pancarte ? » / « Le nom « La Grande Halle » sera effacé » / **Oui**. Retoucher Supprimer ou toucher ailleurs annule. Puis : « Pancarte enlevée. On lit « Halle 1 ». »
+- Son petit menu : « Pancarte », et le nom du lieu dessous (« Halle, rien d'écrit »). **Aller**, **Modifier**.
+- **Modifier** : la barre d'aujourd'hui. **Écrire** mène au champ du lieu si la pancarte en nomme un, sinon au panneau d'écriture d'aujourd'hui. **Supprimer**, si elle porte un nom, ouvre la question au-dessus de la barre : « Enlever la pancarte ? » / « Le nom « La Grande Halle » sera effacé » / **Oui**. Retoucher Supprimer ou toucher ailleurs annule. Puis : « Pancarte enlevée. On lit « Halle ». »
 - La même question partout où elle peut partir : la touche du clavier, et ce qui l'enlève sans la viser.
 
 ### La carte, Regarder
@@ -169,7 +192,7 @@ Lu dans le code, cas par cas. Aucun nom de lieu ne disparaît.
 
 ### La carte d'une famille, et son « Nommer »
 - **Avec pancarte** : toucher leur titre (ou **Nommer**) ouvre deux champs sur place, « Leur nom », « Leur maison ». Plus de fenêtre au milieu de l'écran.
-- **Sans pancarte** (logés dans une maison à toi) : le titre est « Famille 2 », sans plume ni bouton Nommer ; à la place, « Poser une pancarte » / « Pour leur donner un nom ». Elle se plante devant cette maison. À voir dans « Aller à… », Une famille sans pancarte.
+- **Sans pancarte** (logés dans une maison à toi) : le titre est « Famille », sans plume ni bouton Nommer ; à la place, « Poser une pancarte » / « Pour leur donner un nom ». Elle se plante devant cette maison. À voir dans « Aller à… », Une famille sans pancarte.
 - **Enlever leur pancarte** : « Le nom « les Huet » sera effacé » ; si leur maison a aussi un nom : « Les noms « La Boulange » et « les Huet » seront effacés ».
 - Leur pancarte, sur leur propre terre, ne s'enlève pas : elle est à eux. Devant une maison à toi, elle est à toi, et s'enlève avec la question.
 - Une ligne de plus : « Leur maison » / son nom, ou « Sans nom ».
