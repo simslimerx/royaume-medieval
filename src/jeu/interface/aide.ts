@@ -1,10 +1,13 @@
 import { bouton, h } from './dom';
 import { RACCOURCIS, SOURIS, type Touche, nomTouche } from './clavier';
-import { icone } from './icones';
+import { aplatir } from './chercher';
+import { creerDepliant } from './depliant';
+import { type NomIcone, icone } from './icones';
+import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './royaume/icones';
 import { cheminDe } from './royaume/rubriques';
 import { dispositionClavier, surMac } from './pastilles';
 
-/** L'aide : les gestes, chacun avec un petit schéma. */
+/** L'aide : une recherche, puis les gestes rangés par sujet, chacun avec son petit schéma. Un geste nouveau s'ajoute à sa liste et dans `SUJETS`. */
 const doigt = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="7" class="doigt"/><circle cx="${x}" cy="${y}" r="12" class="onde"/>`;
 const fleche = (d: string): string => `<path d="${d}" class="fleche" marker-end="url(#pointe)"/>`;
 const OUVRIERS: readonly [string, string, string][] = [
@@ -38,7 +41,7 @@ const GESTES: readonly [string, string, string][] = [
   ['Tracer une clôture', 'Construire, onglet Jardin : choisis une clôture, puis touche ses coins l’un après l’autre. Pour une courbe, glisse le doigt sans le lever. Terminer arrête le tracé.', `<path d="M14 50L38 22L82 30" class="cloture"/><circle cx="38" cy="22" r="4" class="rond"/>${doigt(82, 30)}`],
   ['Portails', 'Un chemin qui traverse une clôture y ouvre un portail, et une clôture posée en travers d’un chemin reçoit le sien. Tu peux aussi toucher une clôture, au Jardin, puis Portail. En Regarder, touche un portail pour l’ouvrir ou le fermer.', `<path d="M12 36H38M62 36H88" class="cloture"/><path d="M38 36L46 54" class="porte"/><path d="M50 62V12" class="fleche"/>${doigt(46, 50)}`],
   ['Écrire une pancarte', 'Construire, Jardin, Village : pose une pancarte, puis écris. Zoome pour lire les pancartes ; Écrire change le texte.', `<path d="M50 42v22" class="cloture"/><rect x="22" y="14" width="56" height="28" class="piece vive"/><path d="M30 24h40M30 32h26" class="fleche"/>${doigt(76, 40)}`],
-  ['Le temps', 'Il s’arrête tout seul quand tu construis, et repart ensuite. Le bouton à côté de l’heure change sa vitesse, jusqu’à ×10 ; si ta ville est très grande, il va seulement aussi vite que ton appareil le peut. Tout en bas du Menu, « Triche » donne des ressources et ôte les besoins, pour essayer.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
+  ['Le temps', 'Il s’arrête tout seul quand tu construis, et repart ensuite. Le bouton à côté de l’heure change sa vitesse, jusqu’à ×10 ; si ta ville est très grande, il va seulement aussi vite que ton appareil le peut. Dans le Menu, « Triche » donne des ressources et ôte les besoins, pour essayer.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
 ['Modifier une chose', 'En Regarder, garde le doigt posé sur une maison, un meuble, un objet ou une clôture : Construire s’ouvre dessus. En Construire, tu peux aussitôt la glisser.', `<rect x="38" y="24" width="24" height="24" class="piece vive"/><circle cx="50" cy="36" r="18" class="onde"/>${doigt(50, 36)}`],
 ];
 
@@ -66,8 +69,8 @@ const GESTES_CARTE: readonly [string, string, string][] = [
   ['Chasser', `En Agir, tiens le doigt sur une bête sauvage : le menu dit avec quoi la prendre, et combien tu as de chances. Une fronde suffit pour les oiseaux ; fais-la dans ${cheminDe('Chasse')} : touche une arme pour voir où elle en est, touche une bête pour aller la voir. L’aube et le soir sont les meilleurs moments. Au printemps, on ne chasse pas. Une bête trop chassée devient rare, puis revient.`, `<path d="M58 14c14 6 20 14 20 26M58 14l20 26" class="cloture"/>${fleche('M30 52L62 28')}${doigt(28, 34)}`],
   ['Le gros gibier', 'Biches, cerfs, sangliers, loups et ours sont aux nobles : il faut être Écuyer, au niveau 21. Contre un sanglier, un loup ou un ours, pars à l’épieu, à deux ou trois : le menu dit toujours le risque d’être blessé. Personne ne meurt à la chasse ; un blessé travaille moitié moins pendant quatre jours, deux avec un soigneur.', `<circle cx="50" cy="35" r="12" class="piece vive"/><path d="M50 23V10M40 26L30 14M60 26l10-12" class="cloture"/>${doigt(26, 50)}`],
   ['Les ruches', 'Pose une ruche (Construire, Jardin, Champs) et des fleurs, ou un pommier, à moins de 30 m. À la fin de chaque été, elle donne de la cire et du miel : tiens le doigt dessus, puis Récolter. Un apiculteur le fait tout seul, et en tire davantage. Quand ton pays donne en un an autant d’une matière que le marchand en apportait, il n’en apporte plus ; si tu perds tes bêtes ou tes ruches, il recommence.', `<circle cx="36" cy="36" r="14" class="piece vive"/><circle cx="66" cy="24" r="4" class="rond"/><circle cx="76" cy="40" r="4" class="rond"/><path d="M62 28C52 26 50 30 46 34" class="fleche"/>${doigt(38, 40)}`],
-  ['Le temps qu’il fait', 'Le petit dessin à côté de l’heure montre le temps du jour. Touche l’heure pour lire aujourd’hui et demain. La pluie arrose tes champs, mais l’ouvrage du dehors va un peu moins vite. Sous l’orage, chacun s’abrite quelques heures, puis reprend. Après un orage, les sentiers de terre collent un jour ; le gravier et les pavés, non. La météo commence toujours par dix jours tranquilles. Si le jeu ralentit : Menu, « Pluie et neige à l’écran », Légères ou Coupées.', `<rect x="14" y="8" width="34" height="16" class="piece vive"/><path d="M36 46a8 8 0 0 1 0-16 12 12 0 0 1 23 3 7 7 0 0 1 0 13z" class="piece"/><path d="M38 51l-3 8M48 51l-3 8M58 51l-3 8" class="fleche"/>${doigt(42, 16)}`],
-  ['La gelée et le foin mouillé', 'Un printemps sur trois, une nuit froide menace les jeunes pousses. On te prévient deux jours avant : Couvrir y met de la paille, une botte pour 10 m². Sans rien faire, un champ perd au plus un quart de sa récolte ; raves, choux et seigle ne craignent rien. Le foin coupé craint la pluie : ton personnage attend de lui-même un temps sec pour faucher. Si elle vient quand même, « Rentrer le foin » le met à l’abri un peu vert. Mouillé, il en manque un tiers.', `<rect x="12" y="16" width="44" height="40" class="piece vive"/><path d="M12 26H56M12 36H56M12 46H56" class="cloture"/><path d="M78 18v30M65 25l26 16M91 25L65 41" class="fleche"/>`],
+  ['Le temps qu’il fait', 'Le petit dessin à côté de l’heure montre le temps du jour. Touche l’heure pour lire l’année, aujourd’hui et demain. La pluie arrose tes champs, mais l’ouvrage du dehors va un peu moins vite. Sous l’orage, chacun s’abrite quelques heures, puis reprend. Après un orage, les sentiers de terre collent un jour ; le gravier et les pavés, non. La météo commence toujours par dix jours tranquilles. Si le jeu ralentit : Menu, « Pluie et neige », Légères ou Coupées.', `<rect x="14" y="8" width="34" height="16" class="piece vive"/><path d="M36 46a8 8 0 0 1 0-16 12 12 0 0 1 23 3 7 7 0 0 1 0 13z" class="piece"/><path d="M38 51l-3 8M48 51l-3 8M58 51l-3 8" class="fleche"/>${doigt(42, 16)}`],
+  ['La gelée et le foin mouillé', 'Un printemps sur trois, une nuit froide menace les jeunes pousses. On te prévient deux jours avant : Couvrir y met de la paille, une botte pour 10 m². Touche l’heure : le même bouton couvre tous tes champs d’un coup, celui qui a le plus à perdre d’abord. Sans rien faire, un champ perd au plus un quart de sa récolte ; raves, choux et seigle ne craignent rien. Le foin coupé craint la pluie : ton personnage attend de lui-même un temps sec pour faucher. Si elle vient quand même, « Rentrer le foin » le met à l’abri un peu vert. Mouillé, il en manque un tiers.', `<rect x="12" y="16" width="44" height="40" class="piece vive"/><path d="M12 26H56M12 36H56M12 46H56" class="cloture"/><path d="M78 18v30M65 25l26 16M91 25L65 41" class="fleche"/>`],
   ['Faire du foin', 'Construire, onglet Terrain, bouton Pré à foin : peins de l’herbe sur ta terre. Quand elle est haute, ton personnage la fauche. Laisse-la sécher deux jours, puis il la met en bottes. La meule, ou une grange, garde le foin au sec pour l’hiver.', `<rect x="16" y="16" width="68" height="40" class="piece vive"/><path d="M20 26H80M20 36H80M20 46H80" class="cloture"/>${doigt(62, 40)}`],
   ['Une famille se présente', 'À partir du niveau 3, une famille arrive un matin avec sa charrette et cherche une terre. Touche l’annonce, ou touche-les : tu vois leur métier, leur caractère, leur bourse et la terre qu’ils veulent. « Refuser » ne coûte rien. Sans réponse, ils repartent au bout de trois jours, sans rancune. Il leur faut de l’eau à moins de 100 mètres. Une seule famille au début ; d’autres viendront à partir du niveau 6.', `<circle cx="24" cy="30" r="6" class="rond"/><circle cx="36" cy="40" r="6" class="rond"/><circle cx="24" cy="48" r="4" class="rond"/><rect x="50" y="24" width="28" height="22" class="piece vive"/>${doigt(30, 38)}`],
   ['Leur donner une terre', '« Choisir où » arrête le temps. Trace un rectangle avec le doigt, ou touche l’herbe : une parcelle de la bonne taille se pose. En rouge, ce qui gêne, et pourquoi. « Louer » : la terre reste à toi, et ils paieront un loyer quand tu seras paysan libre. « Vendre » : ils paient un tiers tout de suite, et le reste sur leur récolte, en deux ans ; ensuite, plus de loyer. « Maison vide » : touche une de tes maisons où personne ne dort, puis choisis Louer ou Vendre. Puis « Donner ».', `<rect x="22" y="16" width="52" height="40" class="piece vive"/><circle cx="22" cy="16" r="4" class="rond"/><circle cx="74" cy="56" r="4" class="rond"/><path d="M26 20L68 50" class="fleche"/>${doigt(70, 52)}`],
@@ -104,15 +107,60 @@ const GESTES_CARTE: readonly [string, string, string][] = [
 /** Deux doigts qui glissent ensemble. */
 export const schemaDeuxDoigts = (): HTMLElement => schema(`${fleche('M34 44L58 24')}${fleche('M52 54L76 34')}${doigt(32, 46)}${doigt(50, 56)}`);
 
-/** Le panneau des touches, tiré de la table des raccourcis. */
-function touches(carte: boolean): HTMLElement {
+/** Où se range chaque geste, dans l'ordre du carnet du créateur. */
+export const SUJETS: readonly { nom: string; dessin: NomIcone | NomIconeRoyaume; gestes: readonly string[] }[] = [
+  { nom: 'Commander', dessin: 'agir', gestes: ['Agir : l’envoyer quelque part', 'Agir : tenir le doigt', 'Récolter et ranger', 'Paille, osier, argile, racines', 'Pendant qu’il travaille', 'Le royaume', 'Revenir en arrière', 'Le temps'] },
+  { nom: 'La carte', dessin: 'terrain', gestes: ['Se repérer', 'Visiter une maison', 'Portes et volets', 'Bouger la carte', 'Zoomer'] },
+  { nom: 'Bâtir et meubler', dessin: 'construire', gestes: ['Bâtir ta maison', 'Tracer des murs', 'Fermer une maison', 'Tirer un mur ou un coin', 'Retoucher un mur', 'Halle, galerie, porche', 'Peindre un sol', 'Agrandir, couper en deux', 'Aimant', 'Porte ou fenêtre', 'Poser un meuble', 'À quoi sert un meuble', 'Bouger toute la maison', 'Tourner', 'Écrire une pancarte', 'Modifier une chose'] },
+  { nom: 'Terrain et clôtures', dessin: 'portail', gestes: ['Agrandir ton terrain', 'Débroussailler', 'Bâtir un pont', 'Une zone commune', 'Tracer une clôture', 'Portails'] },
+  { nom: 'Manger et cultiver', dessin: 'repas', gestes: ['Garder au sec, trier', 'Manger, dormir, avoir chaud', 'Cultiver un champ', 'Farine, pain, bière, toile et pots', 'Les ruches', 'Le temps qu’il fait', 'La gelée et le foin mouillé', 'Faire du foin', 'Un rhume'] },
+  { nom: 'Bêtes et chasse', dessin: 'poule', gestes: ['Élever des poules', 'Élever des troupeaux', 'Ce que donnent les troupeaux', 'Le cuir, le fil, le fromage', 'Chasser', 'Le gros gibier'] },
+  { nom: 'Ouvriers et réserves', dessin: 'reserve', gestes: ['Engager quelqu’un', 'Le babillard', 'Un entrepôt', 'Fabriquer ce qui manque', 'Scier des planches', 'Les transporteurs'] },
+  { nom: 'Voisins', dessin: 'gens', gestes: ['Une famille se présente', 'Leur donner une terre', 'Tes voisins vivent leur vie', 'Ce que vivent les familles', 'Artisans et clients', 'Leur maison s’embellit', 'Une maison laissée', 'Boutiquier, barbier, banquier', 'Un ouvrier fonde une famille', 'Le village vit aussi'] },
+  { nom: 'Ma famille', dessin: 'sante', gestes: ['Faire sa cour', 'Les noces', 'Les enfants', 'L’âge et la chronique', 'Passer la main'] },
+  { nom: 'Argent et rang', dessin: 'commerce', gestes: ['Ta caravane', 'L’argent au village', 'Les impôts', 'Emprunter', 'Prêter aux familles', 'Tes couleurs', 'Estime et réputation', 'Vendre et acheter'] },
+];
+/** Une rangée de l'Aide : ce qu'on y cherche, et ce qu'elle ouvre. */
+interface Fiche { titre: string; texte: string; dedans(): HTMLElement[] }
+/** Les gestes d'une partie : tous dans un pays, ceux qui servent à dessiner dans l'Atelier. */
+export const gestesDe = (carte: boolean): readonly (readonly [string, string, string])[] => [...(carte ? GESTES_CARTE : []), ...GESTES];
+
+/** À une lettre près : oubliée, en trop, changée, ou deux qui se suivent échangées. */
+function presque(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [ra, rb] = [a.slice(i), b.slice(i)];
+  return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1) || (ra[0] === rb[1] && ra[1] === rb[0] && ra.slice(2) === rb.slice(2));
+}
+/** « clôtures » trouve « clôture ». */
+const singulier = (mot: string): string => (mot.length > 3 ? mot.replace(/[sx]$/, '') : mot);
+/** Sans accents : chaque mot écrit doit s'y trouver ; ceux dont le titre répond d'abord. Rien du tout : on pardonne une faute de frappe aux mots de cinq lettres et plus. */
+export function chercherGestes<T extends { titre: string; texte: string }>(fiches: readonly T[], texte: string): T[] {
+  const mots = aplatir(texte).split(/[^a-z0-9]+/).filter(Boolean).map(singulier);
+  if (!mots.length) return [];
+  const plates = fiches.map((f) => ({ f, titre: aplatir(f.titre), tout: `${aplatir(f.titre)} ${aplatir(f.texte)}` }));
+  const parTitre = (la: (texte: string, mot: string) => boolean): T[] => {
+    const l = plates.filter((x) => mots.every((m) => la(x.tout, m)));
+    const dansTitre = (x: (typeof l)[number]): boolean => mots.every((m) => la(x.titre, m));
+    return [...l.filter(dansTitre), ...l.filter((x) => !dansTitre(x))].map((x) => x.f);
+  };
+  // Un mot commence par ce que l'on écrit : « pain » ne trouve pas « copain ».
+  const strict = parTitre((x, m) => ` ${x.replace(/[^a-z0-9]+/g, ' ')}`.includes(` ${m}`));
+  return strict.length ? strict : parTitre((x, m) => x.split(/[^a-z0-9]+/).some((y) => y.startsWith(m) || (m.length >= 5 && presque(m, singulier(y)))));
+}
+
+/** Les touches et la souris, tirées de la table des raccourcis : une fiche par groupe. */
+function touches(carte: boolean): Fiche[] {
   const montres = RACCOURCIS.filter((r) => !r.discret && (carte || !r.carte));
   const groupes = [...new Set(montres.map((r) => r.groupe))];
   const nom = (t: Touche): string => nomTouche(t, dispositionClavier(), surMac());
-  const ligne = (noms: string[], libelle: string): HTMLElement => h('div', 'raccourci', h('span', 'noms', ...noms.map((n) => h('kbd', '', n))), h('span', '', libelle));
-  return h('div', 'groupes',
-    ...groupes.map((g) => h('section', '', h('h2', '', g), ...montres.filter((r) => r.groupe === g).map((r) => ligne(r.affiche ? [r.affiche] : [...new Set(r.touches.map(nom))], (carte && r.libelleCarte) || r.libelle)))),
-    h('section', '', h('h2', '', 'Souris'), ...SOURIS.map(([geste, effet]) => ligne([geste], effet))));
+  const fiche = (titre: string, lignes: readonly (readonly [string[], string])[]): Fiche => ({
+    titre, texte: lignes.map(([noms, libelle]) => `${noms.join(' ')} ${libelle}`).join(' '),
+    dedans: () => lignes.map(([noms, libelle]) => h('div', 'raccourci', h('span', 'noms', ...noms.map((n) => h('kbd', '', n))), h('span', '', libelle))),
+  });
+  return [...groupes.map((g) => fiche(g, montres.filter((r) => r.groupe === g).map((r) => [r.affiche ? [r.affiche] : [...new Set(r.touches.map(nom))], (carte && r.libelleCarte) || r.libelle] as const))),
+    fiche('Souris', SOURIS.map(([geste, effet]) => [[geste], effet] as const))];
 }
 
 export interface Aide {
@@ -120,23 +168,68 @@ export interface Aide {
   ouvrir(): void;
 }
 
-/** Au doigt, les gestes ; au clavier, les touches et la souris. */
+/** La recherche, puis un sujet par rangée ; sur ordinateur, un de plus : « Clavier et souris ». */
 export function creerAide(fermer: () => void, perdue: () => boolean, carte = false): Aide {
   const garde = h('p', 'phrase');
-  const fiches = [...(carte ? GESTES_CARTE : []), ...GESTES].map(([titre, texte, dessin]) => h('div', 'geste', schema(dessin), h('div', '', h('h2', '', titre), h('p', '', texte))));
-  const auClavier = h('div', 'si-clavier');
+  const parTitre = new Map(gestesDe(carte).map(([titre, texte, dessin]): [string, Fiche] => [titre, { titre, texte, dedans: () => [h('div', 'geste', schema(dessin), h('p', '', texte))] }]));
+  // Dans l'Atelier, un sujet sans aucun geste ne paraît pas.
+  const sujets = SUJETS.map((x) => ({ ...x, fiches: x.gestes.flatMap((g) => parTitre.get(g) ?? []) })).filter((x) => x.fiches.length);
+  const cadre = h('div', 'cadre-r rangees-r');
+  /** Les rangées d'une liste de fiches : chacune ouvre son dessin et son texte ; plusieurs peuvent rester ouvertes. */
+  const rangees = (l: readonly Fiche[]): HTMLElement[] => l.flatMap((f) => creerDepliant({ titre: f.titre, dedans: f.dedans }).elements);
+  let clavier: Fiche[] = [];
+  const auClavier = (): boolean => !document.documentElement.classList.contains('mode-doigt');
+  const champ = h('input', '');
+  Object.assign(champ, { type: 'search', placeholder: 'Chercher : clôture, pain, impôts', autocomplete: 'off', enterKeyHint: 'search' });
+  champ.setAttribute('aria-label', 'Chercher dans l’Aide');
+  const effacer = bouton('effacer-recherche', () => { champ.value = ''; montrer(); champ.focus(); }, icone('croix'));
+  effacer.setAttribute('aria-label', 'Effacer');
+  const combien = h('p', 'doux');
+  combien.setAttribute('role', 'status');
+  const montrer = (): void => {
+    const cherche = champ.value.trim();
+    combien.hidden = !cherche;
+    effacer.hidden = !champ.value;
+    if (!cherche) {
+      const un = (nom: string, dessin: NomIcone | NomIconeRoyaume, fiches: readonly Fiche[], classe = ''): HTMLElement[] => {
+        const { elements } = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches) });
+        if (classe) elements.forEach((e) => e.classList.add(classe));
+        return [...elements];
+      };
+      cadre.hidden = false;
+      cadre.replaceChildren(...sujets.flatMap((x) => un(x.nom, x.dessin, x.fiches)), ...un('Clavier et souris', 'clavier', clavier, 'si-clavier'));
+      return;
+    }
+    const trouves = chercherGestes([...parTitre.values(), ...(auClavier() ? clavier : [])], cherche);
+    combien.textContent = trouves.length ? `${trouves.length} réponse${trouves.length > 1 ? 's' : ''}` : 'Rien de ce nom';
+    cadre.hidden = !trouves.length;
+    cadre.replaceChildren(...rangees(trouves));
+  };
+  champ.addEventListener('input', montrer);
+  // « Rechercher », sur le clavier du téléphone, le range : il cache les réponses.
+  champ.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') champ.blur();
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    // Échap efface d'abord ce qui est écrit, puis referme.
+    if (!champ.value) return fermer();
+    champ.value = '';
+    montrer();
+  });
   const retour = bouton('retour', fermer, icone('retour'), h('span', '', 'Retour'));
-  const element = h('div', 'plein aide',
-    h('header', '', retour, h('h1', 'si-doigt', 'Les gestes'), h('h1', 'si-clavier', 'Clavier et souris')),
-    h('div', 'contenu', h('div', 'si-doigt gestes', ...fiches), auClavier, garde));
+  const contenu = h('div', 'contenu', h('div', 'sujets-aide std-r hors-r', h('div', 'champ-recherche', icone('loupe'), champ, effacer), combien, cadre, garde));
+  const element = h('div', 'plein aide', h('header', '', retour, h('h1', '', 'Aide')), contenu);
   element.hidden = true;
   return {
     element,
     ouvrir() {
-      // Refait à chaque fois : la disposition du clavier a pu être lue entre-temps.
-      auClavier.replaceChildren(touches(carte));
+      // Refait à chaque fois : la disposition du clavier a pu être lue entre-temps, et l'on repart des sujets fermés.
+      clavier = touches(carte);
+      champ.value = '';
+      montrer();
       garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? `Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « ${carte ? 'Sauvegarder' : 'Sauvegarder ailleurs'} ».` : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
+      contenu.scrollTop = 0;
       retour.focus({ preventScroll: true });
     },
   };

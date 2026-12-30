@@ -1,5 +1,4 @@
 import { bouton, h } from './dom';
-import { icone, type NomIcone } from './icones';
 
 /** Une rangée qui se replie, hors de Royaume (le Menu, l'Aide) : même habit que `std.rangees`, mais ses éléments restent les mêmes, dépliés ou non. */
 export interface Depliant {
@@ -11,7 +10,7 @@ export interface Depliant {
   droite(texte: string): void;
 }
 /** `dedans` n'est appelé qu'à la première ouverture. */
-export function creerDepliant(o: { titre: string; droite?: string; dessin?: NomIcone; dedans(): readonly HTMLElement[] }): Depliant {
+export function creerDepliant(o: { titre: string; droite?: string; dessin?: SVGElement; dedans(): readonly HTMLElement[] }): Depliant {
   const droite = h('span', '', o.droite ?? '');
   const corps = h('div', 'dedans-std');
   corps.hidden = true;
@@ -24,7 +23,7 @@ export function creerDepliant(o: { titre: string; droite?: string; dessin?: NomI
     corps.hidden = !oui;
     b.setAttribute('aria-expanded', String(oui));
   };
-  const b = bouton('rangee-r', () => ouvrir(!!corps.hidden), o.dessin ? icone(o.dessin) : null, h('b', '', o.titre), droite);
+  const b = bouton('rangee-r', () => ouvrir(!!corps.hidden), o.dessin ?? null, h('b', '', o.titre), droite);
   b.setAttribute('aria-expanded', 'false');
   return { elements: [b, corps], get ouvert() { return !corps.hidden; }, ouvrir, droite: (texte) => { if (droite.textContent !== texte) droite.textContent = texte; } };
 }

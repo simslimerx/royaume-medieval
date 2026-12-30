@@ -5228,6 +5228,29 @@ async function apparence(vue) {
   verifier(/Le texte est sélectionné/.test(await fenetre.innerText()) && (await fenetre.locator('textarea').isVisible()), 'refusée : le texte paraît, à copier à la main');
   await photo('sauvegarder-refus');
   await t.bouton('Fermer', '.dialogue');
+  // L'Aide : les sujets fermés, un geste ouvert, la recherche sans accents.
+  await t.bouton('Menu', '.outils');
+  const aide = page.locator('.aide');
+  const toucherAide = async (b) => { await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(200); };
+  await toucherAide(page.locator('.menu-pays [data-cle="menu/aide"]'));
+  const rangee = (texte) => aide.locator('.rangee-r:visible', { hasText: texte });
+  verifier((await aide.locator('.rangee-r:visible').count()) === (o.ordi ? 11 : 10), `un sujet par rangée (${await aide.locator('.rangee-r:visible').allInnerTexts()})`);
+  await toucherAide(rangee('Voisins'));
+  await toucherAide(rangee('Leur donner une terre'));
+  await toucherAide(rangee('Une maison laissée'));
+  verifier((await aide.locator('.geste:visible .schema svg').count()) === 2 && (await aide.locator('.geste .schema').first().boundingBox()).width === 92, 'deux gestes ouverts, dessin de 92 pixels');
+  await photo('aide');
+  await aide.locator('input').fill('CLOTURE');
+  await o.attendre(200);
+  verifier(/^\d+ réponses$/.test((await aide.locator('[role="status"]').innerText()).trim()) && /Tracer une clôture/.test(await aide.locator('.rangee-r').first().innerText()), `les titres d’abord (${await aide.locator('.cadre-r').innerText()})`);
+  await photo('aide-recherche');
+  await aide.locator('input').fill('dragon');
+  verifier(/Rien de ce nom/.test(await aide.innerText()), 'rien de ce nom');
+  await toucherAide(aide.locator('.effacer-recherche'));
+  verifier((await rangee('Commander').count()) === 1, 'vide, on revoit les sujets');
+  if (o.ordi) { await aide.locator('input').fill('pain'); await page.keyboard.press('Escape'); verifier(!(await aide.isHidden()) && (await aide.locator('input').inputValue()) === '', 'Échap efface d’abord la recherche'); await page.keyboard.press('Escape'); verifier(await aide.isHidden(), 'Échap referme l’Aide, même depuis la recherche'); }
+  else await t.bouton('Retour', '.aide');
+  await lire(() => window.jeu.session.ouvrir(null));
   // La triche : une question la première fois, sur place ; le compte ne monte que quand elle sert.
   await t.bouton('Menu', '.outils');
   const dansTriche = async (sel) => { const b = page.locator(`.triche ${sel}`).first(); await b.scrollIntoViewIfNeeded(); await (o.ordi ? b.click() : b.tap()); await o.attendre(250); };
