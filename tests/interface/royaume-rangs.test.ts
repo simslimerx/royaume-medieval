@@ -10,6 +10,7 @@ import { rangerMetiers } from '../../src/jeu/interface/royaume/metiers';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import { detailDe } from '../../src/jeu/interface/royaume/avoir';
+import { couperEffet, direPoints, motDeNote } from '../../src/jeu/interface/royaume/estime';
 import { echelleVisible, largeurDeMarche } from '../../src/jeu/interface/royaume/niveaux';
 import { direProchain, marchesDe, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
 import { type EcranRoyaume, ONGLETS_ROYAUME, cheminDe, rubriquesRoyaume } from '../../src/jeu/interface/royaume/rubriques';
@@ -493,5 +494,26 @@ describe('la page Niveaux', () => {
     expect(marches(p)).toHaveLength(30);
     expect(p.contenu().textContent).toContain('Tu es tout en haut');
     expect(p.contenu().textContent).not.toContain('La suite se découvre');
+  });
+});
+
+describe('la page Réputation', () => {
+  it('les mots, les points et les effets', () => {
+    expect([100, 75, 74, 55, 54, 45, 44, 25, 24, 0].map(motDeNote)).toEqual(['Très bonne', 'Très bonne', 'Bonne', 'Bonne', 'Ordinaire', 'Ordinaire', 'Mauvaise', 'Mauvaise', 'Très mauvaise', 'Très mauvaise']);
+    expect([{ points: 7, parSaison: true as const }, { points: -2, parSaison: true as const }, { points: 4, jours: 6 }, { points: 0.5, jours: 0 }, { points: -12, jours: 1 }].map((x) => direPoints({ quoi: '', ...x }))).toEqual(['+7 par saison', '−2 par saison', '+4, il y a 6 jours', '+0,5, aujourd’hui', '−12, hier']);
+    expect(couperEffet('Les familles viennent plus vite : 9 % de plus.')).toEqual({ titre: 'Les familles viennent plus vite', sous: '9 % de plus' });
+    expect(couperEffet('Le marchand saute certains passages.')).toEqual({ titre: 'Le marchand saute certains passages' });
+  });
+  const avecVillage = (estime: number, reputation: number, journal: S.EtatVillage['journal']): EtatJeu => sim(riche, { familles: { ...(riche.simulation!.familles ?? { familles: [], refus: {} } as never), village: { estime, reputation, parties: 0, journal, livre: {} as never } } });
+  it('deux notes nommées à part, chacune ses causes ; sans famille, l’estime dit quand elle bougera', () => {
+    const { pas } = riche.simulation!;
+    const p = ouvrir(avecVillage(59, 30, [{ pas: pas - 3 * 1440, quoi: 'depart', reputation: -12, nom: 'Petit' }, { pas, quoi: 'don', reputation: 2, nom: 'Caron' }]), 'Estime et réputation');
+    const [estime, reputation, effets] = p.contenu().tous().filter((x) => x.balise === 'section').map((x) => x.textContent);
+    expect(estime).toMatch(/^EstimeBonneCeux qui vivent chez toi.*59.*Rien ne la fait bouger.*Elle bougera quand une famille vivra chez toi/);
+    expect(estime).not.toMatch(/Petit|au loin/);
+    expect(reputation).toMatch(/^RéputationMauvaise.*Ce qu’on dit au loin.*30.*Tu as nourri les Caron\+2, aujourd’hui.*Les Petit sont partis−12, il y a 3 jours/);
+    expect(effets).toMatch(/^Ce que cela changeLes familles viennent moins\d+ % de moins/);
+    const voix = p.contenu().tous().flatMap((x) => (x.balise === 'strong' ? [x.getAttribute('aria-label')] : []));
+    expect(voix).toEqual(['Estime : 59 sur 100. 50 est ordinaire', 'Réputation : 30 sur 100. 50 est ordinaire']);
   });
 });

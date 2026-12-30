@@ -186,3 +186,11 @@
 .escalier-std > .toi-marche > span { color: inherit; }
 .toi-marche > p { display: flex; flex-basis: 100%; align-items: center; gap: 8px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 33%, transparent); font-size: 13px; font-weight: 600; }
 .toi-marche .portrait { width: 28px; height: 28px; border-radius: 7px; }
+
+/* ── Réputation ────────────────────────────────────────── */
+.note-std > strong { flex: none; font: 700 24px/1 var(--serif); color: var(--titre); }
+.bande-std { position: relative; display: block; height: 9px; margin: 2px 0 7px; border-radius: 5px; background: linear-gradient(90deg, #a8322a, #c08a3c 45%, #6f8f3a 65%, #3f8a45); }
+.bande-std > i { position: absolute; top: -4px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px; background: var(--encre); }
+.estime-std .bande-std + .ligne-r { border-top: 0; }
+.std-r .bien-std :is(.doux, .icone) { color: #3f6d2c; }
+:root[data-moment='nuit'] .std-r .bien-std :is(.doux, .icone) { color: #a9c97e; }

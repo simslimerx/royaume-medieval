@@ -265,8 +265,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .gris-r b { font-weight: 600; }
 .jauge-r.or-r { height: 10px; margin: 4px 0; border-radius: 5px; }
 .jauge-r.or-r i { border-radius: 5px; background: linear-gradient(#dda62f, #bd8217); }
-.bornes-r { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.bornes-r span + span { text-align: right; }
 .pli-r + .pli-r, .ligne-r + .pli-r, .metiers-r > .gris-r + .gris-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .depliant-r { width: 100%; text-align: left; font: inherit; line-height: 1.3; color: inherit; }
 .depliant-r > b { flex: none; font-variant-numeric: tabular-nums; }
@@ -342,12 +340,6 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .gagne-r { color: #3f6d2c; }
 :root[data-moment='nuit'] .gagne-r { color: #a9c97e; }
 .actions-r > button:disabled { opacity: 0.55; }
-/* Estime et réputation : le cadran du rouge au vert, et son aiguille. */
-.cadran-r { position: relative; padding: 24px 0 4px; }
-.cadran-r > b { position: absolute; top: 0; transform: translateX(-50%); font: 700 18px/1.2 var(--serif); }
-.bande-r { position: relative; display: block; height: 13px; border-radius: 7px; background: linear-gradient(90deg, #a8322a, #c07f22 45%, #7f9a3a 62%, #4f8a3a); }
-.bande-r > i { position: absolute; top: -5px; width: 7px; height: 23px; margin-left: -3.5px; border: 1px solid #f8eed6; border-radius: 4px; background: #2c1d18; }
-.sous-titre-r { margin: 10px 0 4px; font-size: 14px; }
 
 /* « Au village » : une offre, son compteur et son bouton. Sur un écran étroit, le bouton passe dessous. */
 .royaume .village-r { flex-wrap: wrap; row-gap: 6px; }
