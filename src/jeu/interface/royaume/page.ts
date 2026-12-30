@@ -24,7 +24,7 @@ import { creerEstime } from './estime';
 import { creerAujourdhui } from './aujourdhui';
 import { creerReserves } from './reserves';
 import { creerMaisons } from './maisons';
-import { creerPageOutils } from './page-outils';
+import { creerEquipement } from './page-equipement';
 import { creerBetes } from './betes';
 import { type EntreeBulle, creerBulle } from './bulle';
 import { creerNomDePage, creerStandard, dire as direCourt } from './standard';
@@ -166,7 +166,8 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     return c;
   };
   const dessinRes = (ou: string, id: IdRessource): HTMLCanvasElement => garder(`${ou}/${id}`, () => imageRessource(peintre, id));
-  const dessinGens = (ou: string, p: Habitant): HTMLCanvasElement => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne));
+  /** Il change d'habit pendant que la page est ouverte : son portrait aussi. */
+  const dessinGens: Outils['dessinGens'] = (ou, p) => garder(`${ou}/${p.id}/${JSON.stringify(p.personne.porte ?? null)}`, () => portrait(peintre, p.id, p.nom, p.personne));
 
   const allerVoir = (cle: string): void => {
     const ou = lieux.get(cle);
@@ -201,8 +202,10 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   // ── Morceaux partagés
 
   // ── Les rubriques
-  const dire = (texte: string, refus: boolean): void => {
+  /** `voix` : elle ne se lit qu'à la voix. */
+  const dire = (texte: string, refus: boolean, voix = false): void => {
     reponse.textContent = texte;
+    reponse.classList.toggle('voix-r', voix);
     reponse.classList.toggle('refus', refus);
     reponse.hidden = !texte;
     clearTimeout(effacer);
@@ -219,7 +222,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     lieux.set(cle, { x: ou.x, y: ou.y });
     return voir(cle, quoi);
   };
-  // Niveaux éteints (`#eteins=niveaux`), tout est encore dans « Réserves » : `outillage`, `lesBetes`. Allumés, `page-outils.ts` et `betes.ts`.
+  // Niveaux éteints (`#eteins=niveaux`), tout est encore dans « Réserves » : `outillage`, `lesBetes`. Allumés, `page-equipement.ts` et `betes.ts`.
   /** Les cinq outils : ce qu'on a, son état, et de quoi en avoir un autre. */
   const lesOutils = (v: NonNullable<VueRoyaume['outils']>): HTMLElement => section('Outils', cadre('', v.familles.map((f) => {
     const t = f.taille;
@@ -264,25 +267,28 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
     return h('div', 'compteur-r', pas(-1, '−', 'moins'), champ, pas(1, '+', 'plus'));
   };
+  const passer = (commande: Commande, dit?: string, surPlace = false): ResultatTache | null => {
+    const r = o.agir?.(commande) ?? null;
+    const texte = r && (r.ok ? (r.avis ?? dit ?? '') : r.raison);
+    if (r) dire(texte!, !r.ok, surPlace && r.ok && !/ bras /.test(texte!));
+    // L'état a changé : on relit à la prochaine image.
+    prochain = 0;
+    montre = '';
+    return r;
+  };
   const outils: Outils = {
     std, ...(o.mener && { mener: o.mener }), dire: (texte) => dire(texte, false), aller: (vers, sujet) => aller(vers, sujet), ...(o.versMarchand && { versMarchand: o.versMarchand }), ...(o.famille && { famille: o.famille }), montrer(cle, ou) { lieux.set(cle, ou); allerVoir(cle); },
     nombre, lire: (id) => o.lire(id), peindre: () => peindre(), section, cadre, vide, tuile, compteur, dessinRes, peutAgir: !!o.agir, ...(o.zoner && { zoner: o.zoner }), ...(o.poser && { poser: o.poser }), ...(o.placer && { placer: o.placer }), quitter: () => o.ferme(),
-    agir(commande, dit) {
-      const r = o.agir?.(commande) ?? null;
-      if (r) dire(r.ok ? (r.avis ?? dit ?? '') : r.raison, !r.ok);
-      // L'état a changé : on relit à la prochaine image.
-      prochain = 0;
-      montre = '';
-      return r;
-    },
+    agir: (commande, dit) => passer(commande, dit),
+    agirSurPlace: (commande) => passer(commande, undefined, true),
     voir(cle, quoi, ou) { lieux.set(cle, ou); return voir(cle, quoi); },
     dessinMeuble(ou, x) { const cle = `${ou}/${x.type}/${x.modele}/${x.finition}`; const c = images.get(cle) ?? imageMeuble(peintre, x.type, x.modele, x.finition); if (c) images.set(cle, c); return c; },
-    dessinGens: (ou, p) => garder(`${ou}/${p.id}`, () => portrait(peintre, p.id, p.nom, p.personne)),
+    dessinGens,
     marchand: () => garder('marchand', () => portrait(peintre, 'marchand', 'Le marchand', MARCHAND_DESSINE)),
   };
   const joueur = (): Habitant | undefined => vue?.habitants.find((p) => p.id === ID_JOUEUR);
   const entrepots = creerEntrepots(outils);
-  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, { jauges: jaugesDe, habitants: () => vue?.habitants ?? [], passants: () => vue?.passants ?? [] }), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': creerRang(outils, joueur), Échelle: creerNiveaux(outils, joueur), Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Outils: creerPageOutils(outils, (ou, outil, qualite) => garder(`outil/${ou}/${outil}/${qualite}`, () => imageDe(peintre, { genre: 'outil', outil, qualite, usure: 0 }))), Bêtes: creerBetes(outils), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
+  const rubriques: Partial<Record<EcranRoyaume, Rubrique>> = { 'Aujourd’hui': creerAujourdhui(outils, () => vue, niveaux), Gens: creerGens(outils, { jauges: jaugesDe, habitants: () => vue?.habitants ?? [], passants: () => vue?.passants ?? [] }), Commerce: creerCommerce(outils, o.commerce), 'Mon rang': creerRang(outils, joueur), Échelle: creerNiveaux(outils, joueur), Métiers: creerMetiers(outils), Familles: creerFamilles(outils), 'Ma famille': creerMaFamille(outils), Chronique: creerChronique(outils), Impôts: creerImpots(outils), Prêts: creerPrets(outils), 'Estime et réputation': creerEstime(outils), Logements: creerMaisons(outils, () => vue, FAMILLES_BRANCHEES && niveaux), Réserves: creerReserves(outils, () => vue, entrepots), Équipement: creerEquipement(outils, (ou, outil, qualite) => garder(`outil/${ou}/${outil}/${qualite}`, () => imageDe(peintre, { genre: 'outil', outil, qualite, usure: 0 }))), Bêtes: creerBetes(outils), Chasse: creerChasse(outils, (g) => garder(`gibier/${g}`, () => imageDe(peintre, { genre: 'gibier', quoi: g })), o.chasser) };
   function corps(v: VueRoyaume): HTMLElement {
     switch (onglet) {
       case 'Réserves': return niveaux || entrepots.ouverte ? rubriques.Réserves!.corps() : h('div', '', rubriques.Réserves!.corps(), ...outillage(v), v.betes.length ? lesBetes(v.betes) : null);
@@ -306,6 +312,15 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     const tenait = contenu.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cle : undefined;
     const haut = contenu.scrollTop;
     contenu.replaceChildren(ecran(vue));
+    // Là où l'on s'habille, rien ne bouge sous le doigt : si la page raccourcit, on lui laisse assez de bas pour rester où l'on est.
+    if (contenu.querySelector('.places-porte')) {
+      // Une page plus courte que l'écran ne dit pas sa hauteur : on l'allonge d'abord assez, puis on ôte ce qui est en trop.
+      const assez = haut + contenu.clientHeight;
+      const { style } = page()!;
+      style.paddingBottom = `${assez}px`;
+      const manque = assez - (contenu.scrollHeight - contenu.clientHeight - haut);
+      style.paddingBottom = manque > 0 ? `${Math.ceil(manque)}px` : '';
+    }
     contenu.scrollTop = haut;
     // Sa ligne a disparu : le clavier reste dans la page, sur la rubrique ouverte.
     if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[rubriqueDe(onglet)]!).focus({ preventScroll: true });

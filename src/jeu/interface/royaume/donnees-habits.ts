@@ -1,0 +1,76 @@
+import { BIJOUX, estBijou } from '../../../donnees/recettes';
+import { HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES, TENUE } from '../../../simulation/donnees/habits';
+import { leSeigneur, malusDe, refusDeTenue, regardDeFamille } from '../../../simulation/tenue';
+import type { EtatJeu } from '../../contrat';
+import { inventaire, sure } from '../lectures';
+
+/** Ce que l'écran dit des habits et des bijoux, sans élément de page. Les règles sont dans `simulation/tenue.ts` et `habits.ts` : ici, on ne fait que les lire. */
+
+/** Y a-t-il un habit, une coiffe, un manteau ou un bijou dans cette partie, porté ou rangé ? Sinon, la page Équipement ne montre que les outils. */
+export const aDeQuoiSHabiller = sure('aDeQuoiSHabiller', (etat: EtatJeu): boolean => {
+  const r = etat.simulation?.roles;
+  if (!r) return false;
+  if ([r.habits, r.fourres, r.parures].some((l) => l && Object.keys(l).length)) return true;
+  const la = inventaire(etat);
+  // Dans les bras de quelqu'un, faute de place où le ranger.
+  return IDS_PORTABLES.some((o) => (la[o] ?? 0) > 0 || etat.simulation!.personnes.some((p) => p.statut !== 'libre' && (p.porte[o] ?? 0) > 0));
+}, false);
+
+/** Quelqu'un qui attend un meilleur habit. */
+export interface Attente {
+  /** « Les Huet », « Le seigneur ». */
+  nom: string;
+  plusieurs: boolean;
+  refuse: boolean;
+  /** L'habit qui convient : celui qu'il attend, ou le plus simple avec lequel il te reçoit. */
+  habit: IdHabit;
+  /** Part de prix en plus, en attendant. */
+  prix: number;
+}
+/** Les familles installées qui attendent mieux que l'habit du personnage, et le seigneur s'il refuse. Vide : tout va, ou personne n'y regarde encore. */
+export const quiAttend = sure('quiAttend', (etat: EtatJeu): Attente[] => {
+  const sim = etat.simulation;
+  if (!sim?.roles?.tenue) return [];
+  const m = { sim, etat };
+  const familles = (sim.familles?.familles ?? []).filter((f) => f.etape === 'installee' && f.membres.length);
+  return [...familles.map((f) => regardDeFamille(m, f)), leSeigneur(m)].flatMap((r): Attente[] => {
+    const [refuse, prix] = [refusDeTenue(m, r) !== null, malusDe(m, r)];
+    if (!prix || (!refuse && r.id === 'suzerain')) return [];
+    return [{ nom: r.nom, plusieurs: !!r.plusieurs, refuse, habit: HABIT_DU_CRAN[(refuse ? r.attend - TENUE.refus + 1 : r.attend) - 1]!, prix }];
+  });
+}, []);
+
+/** Un seul mot pour tous : ceux qui refusent d'abord, sinon ceux qui attendent mieux. */
+export interface DitAttente { refuse: boolean; titre: string; /** Quoi mettre. Absent : on te reçoit quand même. */ sous?: string; /** Le tout, sur la page Équipement. */ phrase: string }
+export function direAttente(l: readonly Attente[]): DitAttente | null {
+  const refus = l.filter((a) => a.refuse);
+  const ceux = refus.length ? refus : l;
+  const [un, deux] = ceux;
+  if (!un) return null;
+  const petit = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
+  const reste = ceux.length - 2;
+  const noms = !deux ? un.nom : reste ? `${un.nom}, ${petit(deux.nom)} et ${reste} autre${reste > 1 ? 's' : ''}` : `${un.nom} et ${petit(deux.nom)}`;
+  const n = ceux.length > 1 || un.plusieurs;
+  // Le plus exigeant : son habit convient à tous.
+  const habit = ceux.reduce((a, b) => (HABITS[b.habit].cran > HABITS[a.habit].cran ? b : a)).habit;
+  const mettre = `mets ${HABITS[habit].un}`;
+  if (refus.length) { const titre = `${noms} refuse${n ? 'nt' : ''} de te parler`; return { refuse: true, titre, sous: `M${mettre.slice(1)}`, phrase: `${titre} : ${mettre}` }; }
+  const titre = `${noms} attend${n ? 'ent' : ''} ${HABITS[habit].un}`;
+  return { refuse: false, titre, phrase: `${titre} : en attendant, ${Math.round(Math.max(...ceux.map((a) => a.prix)) * 100)} % plus cher` };
+}
+
+const HABITS_COURTS: Readonly<Record<Exclude<IdPorte, keyof typeof BIJOUX>, string>> = {
+  vetements: 'Vêtements', habits_paysan: 'Paysan libre', habits_chauds: 'Habit chaud', habits_metier: 'Gens de métier', beaux_habits: 'Bourgeois', habits_noblesse: 'Petite noblesse', habits_cour: 'Haute noblesse',
+  manteaux: 'Fourrure', capuchons: 'Capuchon', chapeaux: 'Chapeau', chaperons: 'Chaperon',
+};
+/** Son nom dans une petite case ; `matiere` : ce qui distingue deux bijoux de la même forme. */
+export function nomCourt(o: IdPorte): { nom: string; matiere?: string } {
+  if (!estBijou(o)) return { nom: HABITS_COURTS[o] };
+  const [, forme, matiere] = /^(\S+) (?:au |à l’|de |d’)(.+)$/.exec(BIJOUX[o].nom)!;
+  const m = matiere!.charAt(0).toUpperCase() + matiere!.slice(1);
+  // Sur la tête, il y a aussi des coiffes : le bijou garde le nom de sa forme.
+  return PORTABLES[o].place === 'tete' ? { nom: forme!, matiere: matiere! } : { nom: m };
+}
+const rang = new Map(IDS_PORTABLES.map((o, i) => [o, i]));
+/** Toujours dans le même ordre, porté ou rangé : du plus simple au plus riche. */
+export const dansLOrdre = (a: IdPorte, b: IdPorte): number => PORTABLES[a].estime - PORTABLES[b].estime || rang.get(a)! - rang.get(b)!;

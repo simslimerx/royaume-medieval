@@ -63,7 +63,7 @@ const CASES: Readonly<Record<FamilleAvoir, readonly [nom: string, icone: NomIcon
 const PART_MINI = 0.02;
 /** Pourquoi la fortune baisse, en peu de mots, et où l'on y peut quelque chose : une page, ou la case de l'avoir. */
 const BAISSES: Readonly<Record<QuoiBaisse, readonly [court: string, page: EcranRoyaume | null, famille?: FamilleAvoir]>> = {
-  toits: ['Tes toits vieillissent', 'Logements'], outils: ['Tes outils s’usent', 'Outils'], clotures: ['Tes clôtures vieillissent', null, 'maisons'], pieces: ['Tes pièces sont parties', 'Commerce'], reserves: ['Tes réserves baissent', 'Réserves'],
+  toits: ['Tes toits vieillissent', 'Logements'], outils: ['Tes outils s’usent', 'Équipement'], clotures: ['Tes clôtures vieillissent', null, 'maisons'], pieces: ['Tes pièces sont parties', 'Commerce'], reserves: ['Tes réserves baissent', 'Réserves'],
   maisons: ['Tu as moins de bâtiments', 'Logements'], meubles: ['Tu as moins de meubles', null, 'meubles'], terres: ['Tu as moins de terre', null, 'terres'], betes: ['Tes bêtes valent moins', 'Bêtes'], inconnu: ['Tu dépenses plus que tu ne gagnes', 'Commerce'],
 };
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);

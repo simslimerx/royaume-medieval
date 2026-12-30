@@ -284,7 +284,7 @@ describe('la page Maisons', () => {
   });
 });
 
-describe('la page Outils', () => {
+describe('la page Équipement, tant qu’il n’y a ni habit ni bijou', () => {
   const HEURES = (q: S.IdQualite): number => S.QUALITES_OUTILS[q].duree;
   const outil = (o: S.IdOutil, qualite: S.IdQualite, reste: number, reparations = 0) => ({ id: `essai-${o}-${qualite}-${reste}-${reparations}`, outil: o, qualite, usure: HEURES(qualite) * (1 - reste), reparations });
   const avec = (...liste: ReturnType<typeof outil>[]): EtatJeu => {
@@ -298,7 +298,7 @@ describe('la page Outils', () => {
   const [hache, pelle, pioche] = [outil('hache', 'fer', 0.8), outil('pelle', 'bois', 0.6), outil('pioche', 'fer', 0.9)];
 
   it('ce qui va casser et ce qui manque d’abord, les autres en cases que l’on ne touche pas ; les collets n’y sont plus', () => {
-    const p = ouvrir(avec(hache, pelle, pioche, outil('marteau', 'bois', 0.1)), 'Outils');
+    const p = ouvrir(avec(hache, pelle, pioche, outil('marteau', 'bois', 0.1)), 'Équipement');
     expect(p.cle('rangee/a-faire')!.textContent).toBe('À faire2');
     expect(p.titres()).toEqual(['En bon état', 'Pêche']);
     expect(cases(p)).toEqual([['Hache', 'fer'], ['Pelle', 'bois'], ['Pioche', 'fer']]);
@@ -309,7 +309,7 @@ describe('la page Outils', () => {
   });
   it('« Réparer » : le personnage y va avant le reste, et le bouton le dit ; puis l’outil est réparé', () => {
     const marteau = outil('marteau', 'bois', 0.1);
-    const p = ouvrir(avec(hache, pelle, pioche, outil('faux', 'bois', 1), marteau), 'Outils');
+    const p = ouvrir(avec(hache, pelle, pioche, outil('faux', 'bois', 1), marteau), 'Équipement');
     urgent(p);
     p.toucher('reparer/marteau/bois');
     expect(p.etat().simulation!.personnes[0]!.ordres[0]).toMatchObject({ cle: `n:${marteau.id}`, presse: true });
@@ -325,14 +325,14 @@ describe('la page Outils', () => {
     expect([raison('rien'), raison(hache.id), raison(e.simulation!.outils!.liste[1]!.id)]).toEqual(['Cet outil n’est plus là.', 'Cet outil n’a pas besoin d’être réparé.', 'Cet outil ne se répare plus : il en faut un autre.']);
   });
   it('ne se répare plus : on en taille un autre ; sans bois, le bouton est gris et dit ce qui manque', () => {
-    const p = ouvrir(avec(hache, outil('pelle', 'bois', 0.1, 2), pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Outils');
+    const p = ouvrir(avec(hache, outil('pelle', 'bois', 0.1, 2), pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Équipement');
     expect(urgent(p)[0]!.filter((x) => !x.startsWith('Il manque'))).toEqual(['Pelle de bois', 'Ne se répare plus', '[Tailler]']);
-    const nu = ouvrir(avecSim(p.etat(), { stocks: p.etat().simulation!.stocks.map((s) => ({ ...s, contenu: { outils: s.contenu.outils ?? 0 } })) }), 'Outils');
+    const nu = ouvrir(avecSim(p.etat(), { stocks: p.etat().simulation!.stocks.map((s) => ({ ...s, contenu: { outils: s.contenu.outils ?? 0 } })) }), 'Équipement');
     expect(urgent(nu)[0]!.some((x) => /^Il manque deux bûches$|^Il manque 2 bûches$/.test(x))).toBe(true);
     expect(nu.cle('outil/pelle/bois')!.disabled).toBe(true);
   });
   it('plusieurs pareils : la case montre le meilleur, « À faire » n’en fait qu’une ligne', () => {
-    const p = ouvrir(avec(hache, outil('hache', 'acier', 0.7), outil('hache', 'fer', 0.1), outil('hache', 'fer', 0.05), pelle, pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Outils');
+    const p = ouvrir(avec(hache, outil('hache', 'acier', 0.7), outil('hache', 'fer', 0.1), outil('hache', 'fer', 0.05), pelle, pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Équipement');
     expect(cases(p).slice(0, 2)).toEqual([['Hache', 'acier, 4 en tout'], ['Marteau', 'bois']]);
     expect(urgent(p)).toEqual([['2 haches de fer', 'Presque finies', '[Réparer]']]);
     p.toucher('reparer/hache/fer');
@@ -343,9 +343,9 @@ describe('la page Outils', () => {
   it('du fer qui ne se répare plus : « Commander » s’il y a un forgeron, sinon « Tailler » ; une commande pas commencée s’arrête', () => {
     const e = avec(hache, pelle, outil('pioche', 'fer', 0.1, 9), outil('faux', 'bois', 0.1, 9), outil('marteau', 'bois', 1));
     const boutons = (p: ReturnType<typeof ouvrir>): (string | undefined)[][] => urgent(p).map((l) => [l[0], l.at(-1)]);
-    expect(boutons(ouvrir(e, 'Outils')).sort()).toEqual([['Faux de bois', '[Tailler]'], ['Pioche de fer', '[Tailler]']]);
+    expect(boutons(ouvrir(e, 'Équipement')).sort()).toEqual([['Faux de bois', '[Tailler]'], ['Pioche de fer', '[Tailler]']]);
     const [toi] = e.simulation!.personnes;
-    const p = ouvrir(avecSim(e, { personnes: [toi!, { ...toi!, id: 'forgeron', nom: 'Colas', statut: 'solde', ordres: [], consignes: [], metiers: { forgeron: 1 } }] }), 'Outils');
+    const p = ouvrir(avecSim(e, { personnes: [toi!, { ...toi!, id: 'forgeron', nom: 'Colas', statut: 'solde', ordres: [], consignes: [], metiers: { forgeron: 1 } }] }), 'Équipement');
     expect(boutons(p).sort()).toEqual([['Faux de bois', '[Tailler]'], ['Pioche de fer', '[Commander]']]);
     p.toucher('commander/pioche/fer');
     const [c] = p.etat().simulation!.outils!.commandes;
@@ -355,12 +355,12 @@ describe('la page Outils', () => {
     expect(p.etat().simulation!.outils!.commandes).toEqual([]);
     expect(p.cle('commander/pioche/fer')!.textContent).toBe('Commander');
     // L'ouvrage commencé se finit : plus de bouton.
-    const entamee = ouvrir(avecSim(p.etat(), { outils: { ...p.etat().simulation!.outils!, commandes: [{ ...c!, fait: 2 }] } }), 'Outils');
+    const entamee = ouvrir(avecSim(p.etat(), { outils: { ...p.etat().simulation!.outils!, commandes: [{ ...c!, fait: 2 }] } }), 'Équipement');
     expect(entamee.cle(`arreter/${c!.id}`)).toBeUndefined();
   });
   it('tout va bien ; et la commande du forgeron garde sa ligne', () => {
     const e = avec(hache, pelle, pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1));
-    const p = ouvrir(avecSim(e, { outils: { ...e.simulation!.outils!, commandes: [{ id: 'commande-1', outil: 'pelle', qualite: 'fer', fait: 2 }] } }), 'Outils');
+    const p = ouvrir(avecSim(e, { outils: { ...e.simulation!.outils!, commandes: [{ id: 'commande-1', outil: 'pelle', qualite: 'fer', fait: 2 }] } }), 'Équipement');
     expect(p.cle('rangee/a-faire')).toBeUndefined();
     expect(p.titres()).toEqual(['Tous en bon état', 'Pêche']);
     expect(p.contenu().tous().filter((x) => x.className === 'cadre-r suite-r').map((x) => x.tous().filter((y) => y.balise === 'b').map((y) => y.textContent))).toEqual([['Pelle de fer']]);

@@ -10,9 +10,9 @@ import type { Standard } from './standard';
 /** Une commande de la simulation, à appliquer sur l'état du moment. */
 export type Commande = (etat: EtatJeu) => ResultatTache;
 
-/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire ; ou Réserves sur un lieu. `id` : la personne, le babillard, ou la clé du lieu (`lireEntrepots`). */
+/** Ouvrir l'onglet Gens droit sur ce qui concerne quelqu'un, ou sur un avis à écrire ; ou Réserves sur un lieu, Équipement sur l'habit. `id` : la personne, le babillard, ou la clé du lieu (`lireEntrepots`). */
 export interface SujetGens {
-  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot' | 'personne' | 'heritier' | 'couleurs';
+  ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis' | 'entrepot' | 'personne' | 'heritier' | 'couleurs' | 'habit';
   id: string;
 }
 type Zone = NonNullable<Consigne['zone']>;
@@ -46,6 +46,8 @@ export interface Outils {
   peindre(): void;
   /** Passe une commande et montre la réponse en haut de la page. `dit` : la phrase quand tout va bien. Null : rien n'est branché. */
   agir(commande: Commande, dit?: string): ResultatTache | null;
+  /** Comme `agir`, là où rien ne doit bouger sous le doigt : ce qui se voit déjà n'est dit qu'à la voix. Un refus, ou des bras pleins, se montre. */
+  agirSurPlace(commande: Commande): ResultatTache | null;
   /** Les commandes sont-elles branchées ? Sinon, pas de boutons. */
   readonly peutAgir: boolean;
   /** Absent : on ne peut pas choisir un coin sur la carte. */

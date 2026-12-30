@@ -88,6 +88,14 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 
 - Les pages de Gens partagent `qui.ts` (styles : `gens.css`) : `ligne` (une personne ou une famille, sa fiche dessous, une seule à la fois), `gestes` (les boutons d'une fiche), `faits`, `nommer` (un nom à écrire), `dedans` (une page intérieure), `surPlace` (rien ne bouge sous le doigt). Un même portrait ne peut pas être à deux endroits : donner un autre `ou` à `dessinGens`.
 
+## Équipement (`page-equipement.ts`, `habiller.ts`, `donnees-habits.ts` ; styles : `equipement.css`)
+
+- `aDeQuoiSHabiller(etat)` faux (ni habit ni bijou dans la partie) : la page ne montre que les outils. Sinon, « Outils », « Habits et bijoux », « Comment on te reçoit ». « À faire » ne parle que des outils.
+- `creerHabiller(o)(lirePlaces(etat, id), { groupe, toi, mal })` : les six places et le choix **sous** elles. Sert aussi à « Habiller », dans Mes gens. Les cases ont une hauteur fixe : ne rien y mettre qui les agrandisse.
+- Rien ne bouge sous le doigt : passer par `o.agirSurPlace` (la réponse n'est que pour la voix, sauf un refus ou des bras pleins, qui se posent par-dessus) ; `peindre` laisse assez de bas à une page qui raccourcit.
+- `direAttente(quiAttend(etat))` : qui refuse de parler au personnage (`refuse`, en rouge, et une ligne dans « Aujourd'hui »), ou attend mieux (dit sans rouge). `o.aller('Équipement', { ecran: 'habit', id })` ouvre droit sur l'habit.
+- Rien ne se fabrique ici, et l'on ne dit pas comment : la page sert à mettre ce que l'on a.
+
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 
 ```ts
