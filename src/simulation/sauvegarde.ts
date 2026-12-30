@@ -268,7 +268,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     const id = texte(b['id']);
     if (!id || !point(b)) return [];
     const avant = debout(b['debout']);
-    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, ...(texte(b['de']) && { de: texte(b['de'])! }), ...(estObjet(b['reperes']) && { reperes: Object.fromEntries(Object.entries(b['reperes']).flatMap(([k, p]) => (point(p) ? [[k, { x: p.x, y: p.y }]] : []))) }), ...(avant && { debout: avant }), postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, ...(texte(b['de']) && { de: texte(b['de'])! }), ...(Array.isArray(b['ote']) && { ote: b['ote'].filter(point).map((p) => ({ x: p.x, y: p.y })) }), ...(estObjet(b['reperes']) && { reperes: Object.fromEntries(Object.entries(b['reperes']).flatMap(([k, p]) => (point(p) ? [[k, { x: p.x, y: p.y }]] : []))) }), ...(avant && { debout: avant }), postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
   const finVec = (v: Vec): Vec => ({ x: v.x, y: v.y });
   const bouts = (o: Brut): Bout[] => liste(o['bouts']).flatMap((b): Bout[] => {
