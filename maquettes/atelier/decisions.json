@@ -99,6 +99,16 @@
         "La fiche : bonheur et sa cause, bourse, vivres, terre, loyer, qui ils sont, puis Aider, Offrir, Renvoyer, Voir.",
         "« Le reste », replié : Maisons vides, et Faire venir une famille, avec le prix sous chaque métier."
       ]
+    },
+    {
+      "menu": "Royaume, Gens, Ma famille",
+      "lignes": [
+        "La version C, l’arbre : toucher un portrait ouvre sa fiche dessous. La liste des enfants, en double, disparaît.",
+        "« À faire » en haut, fermée : le prénom d’un bébé se choisit sur place, le métier d’un enfant ouvre sa page.",
+        "La fiche : Métier, Prénom, Chronique et Voir ; plus de page à part pour chacun.",
+        "« Ta maison », en bas : souhaiter un enfant, passer la main, tes couleurs, le nom de ta maison.",
+        "Les pages Métier, Mon héritier et Mes couleurs, serrées ; le fanion change dès qu’on touche."
+      ]
     }
   ],
   "aconfirmer": [],
@@ -150,9 +160,7 @@
     },
     "Royaume · Ma famille": {
       "A": "Avant",
-      "B": "B · lignes",
-      "C": "C · arbre",
-      "D": "D · cases"
+      "C": "Choisi"
     }
   },
   "ouverture": {
@@ -170,7 +178,8 @@
     "Royaume · Bêtes": "D",
     "Royaume · Ouvriers": "C",
     "Royaume · Métiers": "C",
-    "Royaume · Familles": "B"
+    "Royaume · Familles": "B",
+    "Royaume · Ma famille": "C"
   },
   "prefere": {},
   "attente": []

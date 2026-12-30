@@ -204,9 +204,38 @@ Version « lignes » (B), comme « Ouvriers ». Suit le standard. Les phrases du
 
 La maquette montre un exemple, avec les phrases du jeu.
 
+### Royaume, Gens, page « Ma famille » (30 décembre)
+
+Version « arbre » (C). Suit le standard. De haut en bas :
+
+1. **« À faire »**, fermée : ce qui attend une réponse (les cartes rouges d'aujourd'hui), une ligne chacun, avec le portrait.
+   - « Tu as un fils » (ou une fille) / « Choisis son prénom » ; dessous, sur une ligne : le champ, **Au hasard**, **Garder**. De même pour un enfant adopté.
+   - « Thomas a 12 ans » / « Que va-t-il apprendre ? » / **Choisir** : ouvre la page Métier. S'il est doué, le dire ici.
+   - Pas montrés dans la maquette, mêmes gestes qu'aujourd'hui : une lettre d'un père (**Lire**, sa page), les noces (« Dans 3 jours, à 15 h » et le choix du jour dessous), un adieu (**Sa page** devient sa fiche, **Poser sa pierre**).
+2. **L'arbre**, titre « Ma famille » ou le nom de la maison : les parents s'il y en a, le couple, puis les enfants sous un trait. Portrait de 44 pixels, prénom, âge (« bébé » avant un an). Celui qui attend une réponse : prénom en rouge et point rouge. Les flèches vers les aïeux restent, au-dessus, quand il y a plusieurs générations. Plus de quatre enfants : ils passent à la ligne.
+   - **Toucher un portrait ouvre sa fiche dessous**, une seule à la fois ; le toucher encore la referme. Le prénom, puis « 12 ans, attend un métier, enfant de toi et Alix ». Une rangée de boutons, qui ouvrent juste dessous, l'un refermant l'autre :
+     - **Métier** (de 12 à 17 ans ; rouge s'il n'en a pas) : ouvre la page Métier.
+     - **Prénom** : le champ, **Au hasard**, **Garder**.
+     - **Chronique** : ses lignes (« An 1 » / « Naissance de Thomas. »), douze au plus ; absent s'il n'y en a pas.
+     - **Voir** : sur la carte ; absent si la personne n'y est pas.
+     - Aussi, pas montrés : la jauge de ce qu'il sait déjà, sous la phrase ; pour Toi, « Homme ou femme » tant que c'est permis ; pour un disparu, « Vécut 61 ans » et **Poser sa pierre**.
+3. **« Ta maison »**, une ligne chacun :
+   - « Souhaiter un enfant » / la raison ou « Une bouche de plus, et des bras plus tard » / **Souhaiter** (gris si impossible). Attendu : « Un enfant est attendu » / « Il naîtra dans 20 jours ». Souhaité : **Changer** (« Changer d’avis »). « Adopter un enfant » dessous, dès 30 ans.
+   - « Passer la main » / « Un neveu ou une nièce te suivrait » / **Voir** : la page Mon héritier.
+   - « Tes couleurs » / « Pas encore choisies », ou leurs noms avec le petit fanion / **Choisir** ou **Changer** : la page Mes couleurs.
+   - « Nom de ta maison » (« Pas encore », ou le nom), rangée repliée : le champ, **Au hasard**, **Garder**.
+   - « Qui te plaît ? », rangée repliée, seulement tant qu'on n'est pas marié : « Personne pour le moment », ou leur nombre et, dedans, les fiches d'aujourd'hui (Se promener, Offrir, Demander), serrées.
+4. **Disparaissent** : « Tes enfants » (en double avec l'arbre ; leur phrase est dans la fiche), les sections « Un enfant », « Plus tard », « Tes couleurs », « Le nom de ta maison » (réunies dans « Ta maison »), et la page de chaque personne (devenue sa fiche). « Sous ton toit » (les proches) : une rangée de portraits de plus dans l'arbre, sous un trait.
+5. **Les pages intérieures**, avec en haut une flèche et leur nom (« ‹ Mon héritier ») :
+   - **Métier de Thomas** : « Que va-t-il apprendre ? » (« elle » pour une fille), une case par métier permis ; bord vert et les noms quand quelqu'un chez toi le sait, ceux-là en premier ; « Doué » s'il l'est. Dessous : « En vert, quelqu’un chez toi le sait : il l’apprendra mieux. » et « On peut changer plus tard, mais tout est à reprendre. »
+   - **Mon héritier** : « Qui te suivra ? », une ligne chacun, « Adulte dans 6 ans », **Choisir** ou « Choisi » ; « Pour les autres » comme aujourd'hui (**Une terre**, **Une dot**) ; la raison si c'est impossible ; **Passer la main**, qui pose la même question qu'aujourd'hui avant de le faire.
+   - **Mes couleurs** : le fanion et sa phrase côte à côte, les quatre dessins, les deux couleurs (une seule pour « Uni ») ; le fanion change à chaque touche ; **Prendre ces couleurs**.
+
+Partie qui commence : l'arbre ne montre que Toi, et « À faire » est absente. Sur ordinateur : deux colonnes, comme les autres pages.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Gens, « Ma famille »** et ses pages intérieures : trois présentations montrées.
+Rien pour le moment.
 
 ## Demandé d'avance
 
