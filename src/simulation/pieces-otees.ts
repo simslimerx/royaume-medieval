@@ -1,15 +1,20 @@
-import { type PlanMaison, type PlanMurs, estEnMurs } from '../modele/plan';
+import { modeleOuverture } from '../economie';
+import { PART_POTEAUX } from '../donnees/recettes';
+import { facade } from '../modele/halles';
+import { solsDedans } from '../modele/sols-dedans';
+import { type PlanMaison, type PlanMurs, estEnMurs, placerOuvertures, segmentsMur } from '../modele/plan';
 import { contient, distance, intersection, aire, projeter, versMonde } from '../modele/geometrie';
 import { contoursMonde } from '../modele/etat';
 import { contourSalle } from '../modele/segments-graphe';
 import { deriver } from '../modele/pont';
 import type { Vec } from '../rendu/contrat';
-import type { BatiMaison } from './contrat';
+import type { BatiMaison, Bout } from './contrat';
 
 /**
  * Une pièce qu'on ôte d'une maison (décision du créateur). Remise EXACTEMENT où elle était dans les six heures, elle revient gratuite et bâtie ; retracée
  * ailleurs, même sur la même maison, même d'une demi-case, elle est neuve. `BatiMaison.postes` compte pour toute la maison, sans dire où : ce qui est bâti
- * d'une pièce ôtée doit donc quitter ce compte, avec sa place, avant que la pièce neuve n'y puise. Géométrie seule ; les comptes sont dans `chantiers.ts`.
+ * d'une pièce ôtée doit donc quitter ce compte, avec le plan de la maison d'alors, avant que la pièce neuve n'y puise. Tout ce qui revient à sa place y
+ * reprend sa part, en autant de gestes qu'on veut et dans n'importe quel ordre. Géométrie seule ; les comptes sont dans `chantiers.ts`.
  */
 
 /** La même place, à cinq centimètres près : la soudure de deux murs peut décaler un coin d'autant. */
@@ -47,14 +52,14 @@ export function sansSalles(h: PlanMaison, otees: ReadonlySet<string>): PlanMaiso
 }
 
 export interface Otee {
-  /** Les pièces parties : une seule, sauf dans une rallonge jamais finie, dont on ne sait plus que les coins. */
+  /** Les pièces parties. */
   ids: readonly string[];
-  /** Ses coins à elle, et tous ceux de son contour. */
+  /** Leurs coins à elles, et tous ceux de la maison ou de leurs contours. */
   reperes: Readonly<Record<string, Vec>>;
   place: readonly Vec[];
-  /** Les salles qui n'étaient pas bâties quand on l'a ôtée, à ne pas servir avec ce qui était à elle. */
+  /** Les salles qui n'étaient pas bâties quand on les a ôtées, à ne pas servir avec ce qui était à elles. */
   neuves: ReadonlySet<string>;
-  /** La maison juste avant et juste après, pour savoir ce qui était à elle. Absent : on ne sait que ce que le plan ne veut plus. */
+  /** La maison juste avant et juste après, pour savoir ce qui était à elles. Absent (rallonge jamais finie) : on ne sait que ce que le plan ne veut plus. */
   avant?: PlanMaison;
   apres?: PlanMaison;
 }
@@ -86,12 +91,10 @@ export function piecesOtees(h: PlanMaison, b: BatiMaison, ailleurs: ReadonlySet<
   // Tracée avant d'ôter l'ancienne, la neuve est déjà connue, mais encore en travaux.
   const enTravaux = new Set([...neuves, ...gardees.filter((id) => avant && !sue(id) && !(commun(formeDe(h, id), anciennes) > surface(formeDe(h, id)) / 2))]);
   const otees: Otee[] = [];
-  let reste: PlanMaison | null = avant;
-  for (const id of parties.filter((x) => sue(x) && (retracees.has(x) || !couverte(formeDe(avant!, x))))) {
-    const apres = sansSalles(reste!, new Set([id]));
-    otees.push({ ids: [id], reperes: coinsAElle(avant!, id), place: contourDe(avant!, id), neuves: enTravaux, avant: reste!, apres });
-    reste = apres;
-  }
+  const sues = parties.filter((x) => sue(x) && (retracees.has(x) || !couverte(formeDe(avant!, x))));
+  if (sues.length) otees.push({
+    ids: sues, reperes: Object.fromEntries(sues.flatMap((id) => Object.entries(coinsAElle(avant!, id)))), place: sues.flatMap((id) => contourDe(avant!, id)), neuves: enTravaux, avant: avant!, apres: sansSalles(avant!, new Set(sues)),
+  });
   const inconnues = parties.filter((id) => !sue(id));
   if (inconnues.length && ![...connues].some((id) => ailleurs.has(id))) {
     const la = new Set(h.coins.map((c) => c.id));
@@ -103,14 +106,67 @@ export function piecesOtees(h: PlanMaison, b: BatiMaison, ailleurs: ReadonlySet<
 }
 
 const memePlace = (x: readonly Vec[], y: readonly Vec[]): boolean => x.length > 0 && y.length > 0 && x.every((p) => auBord(y, p)) && y.every((p) => auBord(x, p));
-/** Les salles de cette maison où la pièce ôtée est revenue : au même endroit, ou refermée avec un mur qui était resté. */
-export function sallesRevenues(h: PlanMaison, b: BatiMaison): readonly string[] {
-  if (!b.ote?.length || !estEnMurs(h)) return [];
+/**
+ * Une pièce ôtée est-elle revenue tout entière dans cette maison : refermée avec un mur qui était resté, ou, pour une rallonge jamais finie, sur ses
+ * anciens coins ? La maison reprend alors tout, comme si l'on n'y avait pas touché.
+ */
+export function estRefermee(h: PlanMaison, b: BatiMaison): boolean {
+  if (!b.ote?.length || !estEnMurs(h)) return false;
   const siens = Object.entries(b.reperes ?? {});
-  const refermees = salles(h).filter((id) => b.pieces.includes(id) && siens.some(([c]) => coinsDe(h, id).has(c)));
-  if (refermees.length) return refermees;
-  const la = salles(h).map((id) => ({ id, c: contourDe(h, id) })).filter(({ c }) => c.every((p) => b.ote!.some((q) => distance(p, q) <= PRES)) && siens.some(([, p]) => auBord(c, p)));
-  return siens.every(([, p]) => la.some(({ c }) => auBord(c, p))) ? la.map((x) => x.id) : [];
+  if (salles(h).some((id) => b.pieces.includes(id) && siens.some(([c]) => coinsDe(h, id).has(c)))) return true;
+  return !b.debout && salles(h).map((id) => contourDe(h, id)).some((c) => c.every((p) => b.ote!.some((q) => distance(p, q) <= PRES)) && siens.some(([, p]) => auBord(c, p)));
+}
+
+/** Les salles de `h` qui sont exactement où il y en avait une dans `d`, ou qui en étaient déjà : les autres sont neuves, même à cheval sur une ancienne. */
+export function sallesEnPlace(h: PlanMaison, d: PlanMaison, restees: ReadonlySet<string>): ReadonlySet<string> {
+  if (!estEnMurs(h) || !estEnMurs(d)) return new Set();
+  const anciennes = salles(d).map((id) => contourDe(d, id));
+  return new Set(salles(h).filter((id) => restees.has(id) || anciennes.some((c) => memePlace(contourDe(h, id), c))));
+}
+const mursDe = (h: PlanMaison) => segmentsMur(h).filter((s) => s.type !== 'libre').map((s) => ({
+  cle: `${s.genre === 'poteaux' || facade(h, s) ? 'mur' : 'cloison'}/${s.mur}`, matiere: `${s.mur}/${s.genre ?? ''}`, part: s.genre === 'poteaux' ? PART_POTEAUX : 1, a: versMonde(h, s.a), b: versMonde(h, s.b),
+}));
+/** Mètres de `x` qui sont sur `y`. */
+function long(x: { a: Vec; b: Vec }, y: { a: Vec; b: Vec }): number {
+  const l = distance(x.a, x.b);
+  if (l < 1e-6) return 0;
+  const u = { x: (x.b.x - x.a.x) / l, y: (x.b.y - x.a.y) / l };
+  const [s, t] = [y.a, y.b].map((p) => ({ le: (p.x - x.a.x) * u.x + (p.y - x.a.y) * u.y, loin: Math.abs((p.x - x.a.x) * u.y - (p.y - x.a.y) * u.x) })) as [{ le: number; loin: number }, { le: number; loin: number }];
+  if (s.loin > PRES || t.loin > PRES) return 0;
+  return Math.max(0, Math.min(l, Math.max(s.le, t.le)) - Math.max(0, Math.min(s.le, t.le)));
+}
+const trousDe = (h: PlanMaison) => placerOuvertures(h).map((o) => ({ cle: `${o.ouverture.type}/${modeleOuverture(o.ouverture)}`, p: versMonde(h, o.centre) }));
+/** Ce que `x` a de pareil et au même endroit que `ref`, en quantités : « mur/bois » → mètres. Un mur du dehors devenu cloison, ou l'inverse, est toujours là ; `cloisons` : pas l'inverse, la cloison est alors de trop. */
+export function enPlace(x: PlanMaison, ref: readonly PlanMaison[], cloisons = false): Record<string, number> {
+  const r: Record<string, number> = {};
+  const compter = (cle: string, q: number): void => { if (q > 1e-9) r[cle] = (r[cle] ?? 0) + q; };
+  const murs = ref.flatMap(mursDe);
+  for (const s of mursDe(x)) compter(s.cle, Math.min(distance(s.a, s.b), murs.reduce((n, y) => n + (y.matiere === s.matiere && !(cloisons && s.cle.startsWith('cloison') && y.cle !== s.cle) ? long(s, y) : 0), 0)) * s.part);
+  const trous = ref.flatMap(trousDe);
+  for (const o of trousDe(x)) if (trous.some((y) => y.cle === o.cle && distance(o.p, y.p) <= PRES)) compter(o.cle, 1);
+  const lieux = ref.flatMap((h) => solsDedans({ ...h, souvenirs: undefined }).map((l) => ({ toit: h.toit, l, forme: formeDe(h, l.salleId) })));
+  for (const l of solsDedans({ ...x, souvenirs: undefined })) {
+    const forme = formeDe(x, l.salleId);
+    for (const y of lieux) {
+      const a = commun(forme, y.forme);
+      if (a < 1e-6) continue;
+      if (x.toit === y.toit) compter(`toit/${x.toit}`, a);
+      for (const [sol, q] of Object.entries(l.surfaces)) compter(`sol/${sol}`, Math.min(a, q, y.l.surfaces[sol] ?? 0));
+    }
+  }
+  return r;
+}
+/** Ce qui tient encore des murs de `d`, à part, depuis qu'ils ne bordent plus aucune pièce. */
+export function restesAPart(d: PlanMaison, bouts: readonly Bout[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  const [murs, trous] = [mursDe(d), trousDe(d)];
+  for (const b of bouts) {
+    const [famille, genre, matiere] = b.cle.split('/') as [string, string, string | undefined];
+    const cle = famille === 'mur' ? `mur/${matiere}` : b.cle;
+    const n = famille === 'mur' ? murs.reduce((t, y) => t + (y.matiere === `${matiere}/${genre === 'plein' ? '' : genre}` ? long(b, y) * y.part : 0), 0) : trous.filter((o) => o.cle === b.cle && distance(o.p, { x: (b.a.x + b.b.x) / 2, y: (b.a.y + b.b.y) / 2 }) <= PRES).length;
+    if (n > 1e-9) r[cle] = (r[cle] ?? 0) + n;
+  }
+  return r;
 }
 /** Y avait-il déjà un mur à cet endroit de la maison `h` ? Un mur libre tracé ailleurs ne prend pas ceux d'une pièce ôtée. Dans le doute (maison jamais finie) : oui. */
 export function etaitLa(h: PlanMaison, b: BatiMaison, p: Vec): boolean {

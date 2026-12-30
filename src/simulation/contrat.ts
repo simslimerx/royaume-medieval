@@ -437,7 +437,10 @@ export interface BatiMaison {
   debout?: PlanMaison;
   /** L'ancienne place de cette maison, déplacée depuis, en attendant qu'on la démolisse. */
   de?: string;
-  /** Une pièce ôtée d'une maison : les coins de son contour, dans le monde (`pieces-otees.ts`). Remise là, elle retrouve ce qui en était bâti ; sinon, démolie. */
+  /**
+   * Des pièces ôtées d'une maison (`pieces`) : les coins de leur contour, dans le monde (`pieces-otees.ts`). `debout` est alors la maison d'avant : ce qui
+   * revient à sa place retrouve ce qui en était bâti ; le reste sera démoli.
+   */
   ote?: readonly Vec[];
   postes: Readonly<Record<string, number>>;
   /** Part des postes bâtie quand c'était gratuit : démolie, elle ne rend rien. */

@@ -628,11 +628,10 @@ function refermer(m: Monde, h: PlanMaison): void {
       const n = Math.min(quantiteDuBout(b) * part, (plan.get(derniere)?.quantite ?? 0) - (l.postes[derniere] ?? 0));
       if (n < 0.01) { garde.push(b); continue; }
       pris = true;
+      // Le mur entier passe à la maison : ce qu'elle a en trop servira à la pièce d'à côté, ou sera démoli et rendu, jamais oublié.
       for (const k of cles) {
-        const q = Math.min(n, Math.max(0, (plan.get(k)?.quantite ?? 0) - (l.postes[k] ?? 0)));
-        if (q <= 0) continue;
-        ajouter(l.postes, k, q);
-        if (b.offert) ajouter(l.offerts, k, q);
+        ajouter(l.postes, k, quantiteDuBout(b) * part);
+        if (b.offert) ajouter(l.offerts, k, quantiteDuBout(b) * part);
       }
     }
     if (pris) [bouts, change] = [garde, true];

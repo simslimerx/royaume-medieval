@@ -168,6 +168,98 @@ describe('mur par mur', () => {
   });
 });
 
+/** Tout ce qui se voit d'un plan, à sa place : ses pièces, ses portes, ses fenêtres. */
+const trousDe = (e: EtatJeu) => e.maisons.flatMap((h) => M.placerOuvertures(h).map((o) => ({ type: o.ouverture.type, ...versMonde(h, o.centre) })));
+const rond = (n: number): number => Math.round(n * 20) / 20 + 0;
+const portrait = (e: EtatJeu): string => JSON.stringify([
+  e.maisons.flatMap((h) => M.contoursMonde(h).map((c) => c.map((q) => `${rond(q.x)},${rond(q.y)}`).sort().join(' '))).sort(), trousDe(e).map((o) => `${o.type} ${rond(o.x)},${rond(o.y)}`).sort(),
+]);
+/** Un trou dans un mur, en ce point. */
+const percer = (e: EtatJeu, type: 'porte' | 'fenetre', x: number, y: number): EtatJeu => ok(M.poserOuvertureAuPoint(e, type, p(x, y), 1)).etat;
+describe('remettre à l’identique, en plusieurs gestes et dans n’importe quel ordre', () => {
+  it('la porte et la fenêtre reposées après la pièce, une minute ou trois heures plus tard : rien à payer', () => {
+    const pleine = batiTout(percer(percer(plan2, 'porte', 29, 22.5), 'fenetre', 27, 20.5));
+    for (const attendre of [0, 3]) {
+      let e = minute(tracer(heures(oterMurs(pleine, EST), 1), LA));
+      if (attendre) e = heures(e, attendre);
+      e = minute(percer(e, 'porte', 29, 22.5));
+      expect(aFaire(e)).toEqual({ quantites: {}, heures: 0 });
+      e = minute(percer(e, 'fenetre', 27, 20.5));
+      expect(aFaire(e)).toEqual({ quantites: {}, heures: 0 });
+      expect(rendu(pleine, heures(e, 8))).toEqual({});
+    }
+  });
+  it('la porte reposée ailleurs sur la pièce revenue se paie', () => {
+    const pleine = batiTout(percer(plan2, 'porte', 29, 22.5));
+    const e = minute(percer(minute(tracer(heures(oterMurs(pleine, EST), 1), LA)), 'porte', 27, 24.5));
+    expect(Object.keys(aFaire(e).quantites).every((k) => k.startsWith('portes/'))).toBe(true);
+    expect(aFaire(e).heures).toBeGreaterThan(1);
+  });
+  for (const B of [[29, 20.5, 32, 24], [29, 20.5, 32, 24.5], [25.5, 24.5, 29, 27.5]] as const satisfies readonly Rect[]) {
+    it(`deux pièces accolées ôtées (${B.join(', ')}) : l’une, l’autre, ou les deux, tout est gratuit`, () => {
+      const trois = batiTout(tracer(plan2, B));
+      const nue = oterMurs(trois, [25.1, 19, 33, 29]);
+      expect(nue.maisons.find((h) => h.id === ID)!.pieces).toHaveLength(1);
+      for (const ordre of [[LA], [LA, B], [B, LA]]) for (const attendre of [0, 1]) {
+        let e = heures(nue, 1);
+        for (const r of ordre) {
+          e = tracer(e, r);
+          expect(aFaire(minute(e)), JSON.stringify([ordre, r, attendre])).toEqual({ quantites: {}, heures: 0 });
+          if (attendre) e = heures(e, attendre);
+        }
+        if (ordre.length === 2) expect(rendu(trois, heures(e, 8))).toEqual({});
+      }
+    });
+  }
+  it('au hasard : ôter, puis tout remettre à l’identique, ordre et délais tirés au sort : toujours zéro', () => {
+    const ajouts: readonly Rect[] = [LA, [29, 20.5, 32, 24], [20.5, 25, 24.5, 29], [16, 21, 20, 25], [25.5, 24.5, 29, 27.5]];
+    const trous = [['porte', 29, 23], ['fenetre', 27, 20.5], ['porte', 32, 22], ['porte', 22.5, 29], ['fenetre', 24.5, 27], ['porte', 16, 23], ['fenetre', 27, 27.5]] as const;
+    let remises = 0;
+    for (let graine = 1; graine <= 80; graine++) {
+      let g = graine * 7919;
+      const de = (n: number) => { g = (g * 1103515245 + 12345) % 2147483648; return Math.floor(g / 65536) % n; };
+      const melanger = <T,>(l: readonly T[]): T[] => l.map((x) => [de(1e4), x] as const).sort(([a], [b]) => a - b).map(([, x]) => x);
+      const siennes = melanger(ajouts).slice(0, 1 + de(4));
+      let voulue: EtatJeu = plan1;
+      const bonnes = siennes.filter((r) => { const t = tracerPiece(voulue, p(r[0], r[1]), p(r[2], r[3]), O); if (t.ok) voulue = t.etat; return t.ok; });
+      for (const [t, x, y] of trous) { const r = M.poserOuvertureAuPoint(voulue, t, p(x, y), 0.4); if (r.ok) voulue = r.etat; }
+      const perces = trousDe(voulue);
+      const pleine = batiTout(voulue);
+      const but = portrait(pleine);
+      // Ôter, mur par mur, tout ou partie de ce qui dépasse de la première pièce, avec du temps de temps en temps.
+      let e = pleine;
+      let passees = 0;
+      const attendre = () => { const n = de(3) ? 0 : 1; if (n && passees < 5) { passees++; e = heures(e, 1); } else if (!de(2)) e = minute(e); };
+      for (const zone of melanger([[25.1, 19, 33, 29], [19, 25.1, 24.9, 31], [15, 19, 19.9, 27]] as const satisfies readonly Rect[]).slice(0, 1 + de(3))) for (let k = 0; k < 12; k++) {
+        const x = oterMurs(e, zone, 1);
+        if (x === e) break;
+        e = x;
+        attendre();
+      }
+      // Remettre : à chaque tour, ce qui se laisse poser parmi ce qui manque.
+      let reste: (() => { ok: boolean })[] = [];
+      const essais = [...bonnes.map((r) => () => tracerPiece(e, p(r[0], r[1]), p(r[2], r[3]), O)), ...perces.map((o) => () => {
+        const la = (e: EtatJeu) => trousDe(e).some((q) => q.type === o.type && Math.hypot(q.x - o.x, q.y - o.y) < 0.02);
+        const r = la(e) ? { ok: false as const } : M.poserOuvertureAuPoint(e, o.type, o, 0.1);
+        return r.ok && la(r.etat) ? r : { ok: false };
+      })];
+      reste = melanger(essais);
+      for (let tour = 0; tour < 6; tour++) for (const x of reste) {
+        const r = x() as { ok: boolean; etat?: EtatJeu };
+        if (!r.ok) continue;
+        e = r.etat!;
+        attendre();
+      }
+      e = minute(e);
+      if (portrait(e) !== but) continue;
+      remises++;
+      expect(aFaire(e), `graine ${graine}`).toEqual({ quantites: {}, heures: 0 });
+      expect(rendu(pleine, heures(e, 8)), `graine ${graine}`).toEqual({});
+    }
+    expect(remises).toBeGreaterThan(35);
+  });
+});
+
 describe('ce qui ne change pas', () => {
   it('tirer un mur ne demande que ce qui s’ajoute', () => {
     const h = deux.maisons.find((x) => x.id === ID)!;
