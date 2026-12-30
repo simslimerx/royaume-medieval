@@ -75,6 +75,7 @@ function montrer(k, dit) {
   const v = D.variantes?.[N.menu]?.[choixVariantes[N.menu] || 'A'];
   if (v) v(jeu, outils);
   for (const n of ouverts) { const b = $(`[data-pli="${n}"]`); if (b) deplierPli(b, true); }
+  if (v && choixVariantes[N.menu] && choixVariantes[N.menu] !== 'A') window.REPONDRE(jeu, N.menu);
   window.HABILLER?.(jeu, outils, choixVariantes);
   window.RENOMMER(jeu);
   const b = $('.bulle');

@@ -1665,3 +1665,12 @@ const dessinerD = (genre) => (jeu, o) => {
   });
 };
 window.VARIANTES['Aide · Dessins'] = { D: dessinerD('carte'), B: dessinerD('couleur'), C: dessinerD('encre') };
+
+// ───── Les réponses du créateur qui changent un mot ou une phrase dans une page déjà choisie ─────
+window.REPONDRE = (jeu, menu) => {
+  if (/Prêts$/.test(menu)) {
+    for (const l of jeu.querySelectorAll('.dette-a .ligne-r')) { const b = propre(l.querySelector('b')), d = l.querySelector('.doux'); if (b === '12 jours de plus') d.textContent = '9 pièces de plus à rendre'; if (/^En garantie : armoire/.test(b)) d.textContent = 'Si tu ne rends pas : d’abord les pièces de ta bourse (pas le coffre), puis l’armoire'; }
+    for (const z of jeu.querySelectorAll('.emprunt-a > .paie-m')) { const t = faire('<p class="aussi-m">Il peut aussi prendre des marchandises.</p>'); z.before(t); }
+  }
+  if (/réputation$/.test(menu)) { const p = jeu.querySelector('.note-e .doux'); if (p) p.textContent = 'Ceux qui vivent chez toi : la barre jaune'; }
+};

@@ -534,20 +534,20 @@ Rien pour le moment.
 
 ### 30 décembre, séries quatre à huit (Argent, Menu, Outils, Bêtes, Gens, Mon rang)
 
-Le créateur a répondu lui-même aux questions marquées **(lui)**. Pour les autres, plus petites, il a choisi de prendre ta recommandation ; il en a la liste et peut encore changer d'avis.
+Le créateur a répondu lui-même à toutes ces questions, avec une image des deux choix pour la plupart.
 
-**Demander « Oui »** **(lui)** : voir le standard. Vaut pour G1 et G2 (bête, cheval, charrette, meuble commandé, dès 100 pièces), G6 (faire grâce), G12 (effacer une dette), H6 (faire venir une famille, racheter une maison), H8 (demander en mariage, la même question que sur la carte), H9 (une terre, une dot).
+**Demander « Oui »** : voir le standard. Vaut pour G1 et G2 (bête, cheval, charrette, meuble commandé, dès 100 pièces), G6 (faire grâce), G12 (effacer une dette), H6 (faire venir une famille, racheter une maison), H8 (demander en mariage, la même question que sur la carte), H9 (une terre, une dot).
 
 **Argent**
 - **G3** : « Approche-toi » redit dans le total du bas quand le panier est plein.
-- **G4** **(lui)** : sans aucune famille, le réglage de l'impôt reste visible sous la phrase.
+- **G4** : sans aucune famille, le réglage de l'impôt reste visible sous la phrase.
 - **G5** : un mot par impôt ; la case « Les familles » et l'alerte disent le vrai total.
-- **G7** : la phrase sur les marchandises reste en entier, en rouge, juste au-dessus d'« Emprunter ».
+- **G7** : une phrase plus courte, en rouge, juste au-dessus d'« Emprunter » (ou d'« Écrire ») : « Il peut aussi prendre des marchandises. » La règle ne change pas : jamais les vivres, les outils ni le bois, ni ce que garde un coffre.
 - **G8** : « 9 pièces de plus à rendre ».
 - **G9** : une ligne avec **Voir** sous les cases, pour la garantie choisie.
-- **G10** : le rappel dit aussi qu'on ne peut pas bâtir sur une terre en garantie.
-- **G11** : la phrase dit que le prêteur prend d'abord les pièces de la bourse (sauf au coffre), puis la garantie.
-- **G13** : les familles qui doivent au marchand gardent leur ligne, sans bouton, après celles qui te doivent.
+- **G10** : en choisissant une terre, une phrase dessous : « Tu ne pourras pas bâtir sur cette terre avant d’avoir rendu. »
+- **G11** : « Si tu ne rends pas : d’abord les pièces de ta bourse (pas le coffre), puis l’armoire ».
+- **G13** : les familles qui doivent au marchand, et non à toi, ne sont plus montrées.
 
 **Le Menu**
 - **N1** : sept ressources, puis la recherche, qui accepte aussi un nom de famille.
@@ -556,38 +556,38 @@ Le créateur a répondu lui-même aux questions marquées **(lui)**. Pour les au
 - **N4** : le Menu de l'Atelier se refait en lignes (voir sa section).
 
 **Outils**
-- **O1** **(lui)** : outil de fer qui ne se répare plus : **Commander** (en fer) s'il y a un forgeron, sinon **Tailler** (en bois).
+- **O1** : outil de fer qui ne se répare plus : **Commander** (en fer) s'il y a un forgeron, sinon **Tailler** (en bois).
 - **O2** : **Arrêter** une commande pas encore commencée, comme dans Chasse.
-- **O3** **(lui)** : la case dit combien il y en a, « fer, 6 en tout ».
+- **O3** : la case dit combien il y en a, « fer, 6 en tout ».
 
 **Bêtes**
-- **B1** **(lui)** : sans mangeoire, « Nourrir » devient **Poser** et ouvre Construire à la mangeoire ; s'il manque seulement le foin ou le grain, il reste gris avec la raison.
-- **B2** : en hiver sans étable, en rouge sous la ligne à soigner : « Il lui faut aussi une étable ».
-- **B3** **(lui)** : « Foin pour l'hiver, 35 / 284 » du début de l'été à la fin de l'hiver, s'il en manque.
-- **B4** **(lui)** : « 3 moutons partent demain » dans leur enclos, avec **Garder**.
+- **B1** : sans mangeoire, « Nourrir » devient **Poser** et ouvre Construire à la mangeoire ; s'il manque seulement le foin ou le grain, il reste gris avec la raison.
+- **B2** : en hiver sans étable, en rouge sous la ligne à soigner : « Il leur faut aussi une étable » (« Il lui faut » pour une seule).
+- **B3** : « Foin pour l'hiver, 35 / 284 » du début de l'été à la fin de l'hiver, s'il en manque.
+- **B4** : « 3 moutons partent demain » dans leur enclos, avec **Garder**.
 
 **Mes gens**
-- **H1** **(lui)** : « Prêté aux Noël, encore 3 jours » sur sa ligne ; **Rappeler** dans sa fiche.
-- **H2** **(lui)** : au-delà de 20 personnes, ceux qui ont un souci d'abord, puis une rangée repliée par métier.
-- **H3** **(lui)** : dans « À faire », « Plus assez pour les salaires » / « 18 pièces par jour, tu en as 12 ».
-- **H4** **(lui)** : « A pris froid » en rouge sur sa ligne ; le conseil du jeu dans sa fiche.
+- **H1** : « Prêté aux Noël, encore 3 jours » sur sa ligne ; **Rappeler** dans sa fiche.
+- **H2** : au-delà de 20 personnes, ceux qui ont un souci d'abord, puis une rangée repliée par métier.
+- **H3** : dans « À faire », « Plus assez pour les salaires » / « 18 pièces par jour, tu en as 12 ».
+- **H4** : « A pris froid » en rouge sur sa ligne ; le conseil du jeu dans sa fiche.
 
 **Métiers, Voisins, Ma famille**
 - **H5** : écrire une phrase courte pour chacun des 32 métiers qui n'en ont pas.
 - **H7** : **Refuser** à côté de **Donner**.
-- **H10** **(lui)** : la fin de vie annoncée est aussi dans « À faire », avec **Voir**.
+- **H10** : la fin de vie annoncée est aussi dans « À faire », avec **Voir**.
 
 **Mon rang**
 - **K1** : « Triche utilisée 3 fois » tout en bas.
 - **K2** : une ligne, « Il te le proposera dans 48 jours ».
 - **K3** : la garantie n'est dite que pour les maisons.
 - **K4** : les marches de Niveaux ne se touchent pas.
-- **K5** **(lui)** : assez riche mais pas encore ce rang : la phrase de Rang, « Assez riche pour être Métayer… », avec la raison.
+- **K5** : assez riche mais pas encore ce rang : la phrase de Rang, « Assez riche pour être Métayer… », avec la raison.
 - **K6** : dans le cadre Estime, « Ceux qui vivent chez toi : la barre jaune ».
 - **K7** : accorder les phrases du jeu aux cinq mots de la réputation (texte seulement).
-- **K8** : la phrase sur l'oubli reste à la voix.
+- **K8** : quand la réputation est mauvaise, la phrase se montre en rouge, sous la barre : « On dit du mal de toi dans le pays : peu de gens viendront avant 3 ans. » Sinon, à la voix seulement.
 - **K9** : une rangée par an, même après des dizaines d'années.
-- **K10** : sur ordinateur, comme la maquette.
+- **K10** : sur ordinateur, les années sur **deux colonnes**, pour remplir la largeur : on lit la première de haut en bas, puis la seconde. Une année n'est pas coupée entre les deux, si possible.
 
 ## Demandé d'avance
 

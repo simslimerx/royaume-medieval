@@ -123,7 +123,8 @@
     "À droite de chaque rangée, ce que tu as et ce qui te serait utile : « 3 chez toi, 1 utile ».",
     "Dedans, une case par métier : en vert ceux que tu as, avec les noms ; en rouge ceux qui te seraient utiles.",
     "Toucher un métier dit ce qu’il fait, qui le sait et son salaire habituel.",
-    "« Plus tard », en bas : ceux qui n’existent pas encore, en gris."
+    "« Plus tard », en bas : ceux qui n’existent pas encore, en gris.",
+    "Une phrase courte pour chaque métier."
    ]
   },
   {
@@ -133,7 +134,8 @@
     "« À faire » en haut, fermée : une famille malheureuse, avec le bouton qui aide.",
     "« Veut venir » : Placer ou Refuser, sans quitter la page.",
     "La fiche : bonheur et sa cause, bourse, vivres, terre, loyer, qui ils sont, puis Aider, Offrir, Renvoyer, Voir.",
-    "« Le reste », replié : Maisons vides, et Faire venir une famille, avec le prix sous chaque métier."
+    "« Le reste », replié : Maisons vides, et Faire venir une famille, avec le prix sous chaque métier.",
+    "Refuser à côté de Donner."
    ]
   },
   {
@@ -153,7 +155,8 @@
     "L’escalier : d’où tu viens, où tu es, où tu vas ; le toucher ouvre l’Échelle.",
     "« Ton avoir » : une barre de couleurs, puis six cases ; en toucher une dit ce que vaut chaque chose, maison par maison, bêtes par sorte, meubles par catégorie.",
     "« À faire » en haut, fermée : la fortune qui baisse (Réparer), un niveau à fêter (Fêter).",
-    "« À poser », replié : ce que ton niveau a ouvert, et ce qui vient ensuite, avec les noms."
+    "« À poser », replié : ce que ton niveau a ouvert, et ce qui vient ensuite, avec les noms.",
+    "« Plus tard » en une ligne. La triche tout en bas."
    ]
   },
   {
@@ -169,14 +172,16 @@
    "menu": "Royaume, Mon rang, Réputation",
    "lignes": [
     "Deux cadres : la note, un mot (« Bonne »), la bande de couleur, puis ce qui la fait bouger.",
-    "Ce qui peut se régler a un bouton Voir. « Ce que cela change », en bas."
+    "Ce qui peut se régler a un bouton Voir. « Ce que cela change », en bas.",
+    "L’Estime dit que c’est la barre jaune. Mauvaise réputation : la page dit combien de temps ça dure."
    ]
   },
   {
    "menu": "Royaume, Mon rang, Chronique",
    "lignes": [
     "Une rangée par année, la dernière ouverte ; un petit dessin par moment.",
-    "« Ma maison » ou « Le village », en haut, comme aujourd’hui."
+    "« Ma maison » ou « Le village », en haut, comme aujourd’hui.",
+    "Sur ordinateur, deux colonnes. Une rangée par an, même après longtemps."
    ]
   },
   {
@@ -185,7 +190,8 @@
     "Des cases avec les prix ; en toucher une ouvre son compteur, avec « + 10 ». Une pastille rouge dit combien tu en as pris.",
     "Trois onglets : Vendre, Acheter, Bêtes. Le total reste collé en bas, avec Vider et Conclure.",
     "Le marchand absent : quand il passe, ce qu’il achèterait et ce qu’il vendra.",
-    "« Au village » : la demande de bras dans « À faire », puis Acheter, Leur vendre, Commander."
+    "« Au village » : la demande de bras dans « À faire », puis Acheter, Leur vendre, Commander.",
+    "« Approche-toi du marchand » aussi en bas, dans le panier."
    ]
   },
   {
@@ -201,7 +207,9 @@
    "menu": "Royaume, Argent, Prêts",
    "lignes": [
     "Ta dette : combien rendre, 12 jours de plus, et ce qui est en garantie.",
-    "Emprunter : une ligne par prêteur ; la toucher ouvre la somme, la garantie et ce que tu rendras."
+    "Emprunter : une ligne par prêteur ; la toucher ouvre la somme, la garantie et ce que tu rendras.",
+    "Les marchandises en une phrase courte ; la bourse d’abord, pas le coffre ; une terre en garantie ne se bâtit pas.",
+    "Voir pour la garantie choisie. Seulement les familles qui te doivent, à toi."
    ]
   },
   {
