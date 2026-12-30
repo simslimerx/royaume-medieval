@@ -406,7 +406,25 @@ Version « par sujet ». Le titre est « Aide » (au lieu de « Les gestes » et
 
 ## En discussion (ne rien appliquer)
 
-- **Le temps qu'il fait** (la fiche sous l'heure) : trois présentations dans la maquette, « Journée », « Deux cases » et « Lignes ».
+En attente de la validation finale du créateur :
+
+### La carte, « Le temps qu'il fait » (30 décembre)
+
+La petite fiche sous l'heure. Version « lignes », que le créateur a voulue plus compacte : pas de cadre dans la fiche, des lignes séparées par un trait fin.
+
+- **La fiche** : 316 pixels de large au plus, marges de 6 et 10 pixels, la croix en haut à droite (on garde ses 44 pixels à toucher). Elle s'ouvre et se ferme comme aujourd'hui.
+- **Le titre** : la saison, le jour et l'année, « Automne, jour 10, an 1 » (l'année demandée par le créateur, pour savoir depuis combien de temps il joue, sur téléphone aussi) ; à côté, en petit et en pâle, « l’hiver dans 3 jours » (« demain » le dernier jour). Il passe dessous si la place manque.
+- **Une ligne par jour**, de 34 pixels au moins : dessin de 24 pixels, titre de 13,5 pixels, petite phrase de 12 pixels, chacun sur une seule ligne.
+  - « Aujourd’hui : pluie jusqu’à 14 h » si elle a commencé ; « pluie de 13 h à 18 h » si elle est à venir ; « pluie, c’est fini » après. Sans heures : « nuageux ».
+  - « Demain : nuageux ».
+  - Dessous, ce que cela change (`EFFETS`), en plus court : pluie, « Bon pour les champs, ouvrage ralenti » ; orage, « On s’abrite, sentiers boueux après » ; tempête, « On s’abrite, gare aux toits de chaume » ; vent, « Le foin sèche deux fois plus vite » ; neige, « Ouvrage ralenti dehors ». Rien sinon.
+- **Puis une ligne par chose à savoir** (`lignesDuCiel`), ce qui presse en premier :
+  - Gelée, en rouge : « Il va geler cette nuit » / « Les jeunes pousses craignent » / **Couvrir**. Nouveau : le bouton couvre de paille les champs qui craignent (l'ordre de `offresCiel`, pour chacun). Pas de bouton s'il n'y a pas de champ à couvrir ou pas de paille ; une fois demandé, « Il couvre tes champs », sans bouton.
+  - Tempête et temps sec : la première phrase du jeu en titre, la suite dessous.
+  - Boue : « La terre colle » / « Reste sur le gravier et les pavés ».
+  - Jours tranquilles : « Encore 3 jours tranquilles » / « Ni pluie ni gros temps ».
+
+La maquette montre un jour de pluie, et un matin de printemps où il va geler (exemple).
 
 ## Réponses à la session principale
 

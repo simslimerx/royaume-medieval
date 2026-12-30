@@ -303,15 +303,13 @@
   },
   "Le temps qu’il fait": {
    "A": "Avant",
-   "D": "Journée",
-   "C": "Deux cases",
-   "B": "Lignes"
+   "B": "Lignes serrées"
   }
  },
  "ouverture": {
   "ou": "heure",
   "menu": "Le temps qu’il fait",
-  "droite": "D"
+  "droite": "B"
  },
  "choisi": {
   "Royaume · Aujourd’hui": "R",
@@ -337,7 +335,15 @@
   "Menu · Sauvegarder": "B"
  },
  "prefere": {
-  "Le temps qu’il fait": "D"
+  "Le temps qu’il fait": "B"
  },
- "attente": []
+ "attente": [
+  {
+   "menu": "Le temps qu’il fait",
+   "lignes": [
+    "En lignes serrées, sans cadre : la saison, le jour et l’année, combien de jours il reste, aujourd’hui, demain.",
+    "Puis une ligne par chose à savoir ; s’il va geler, en rouge avec Couvrir."
+   ]
+  }
+ ]
 }

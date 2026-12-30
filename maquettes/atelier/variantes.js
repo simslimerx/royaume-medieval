@@ -1484,14 +1484,20 @@ function lireCielM(jeu) {
   jours.forEach((j, i) => { j.quand = j.a == null ? '' : i === 0 && h >= j.a ? 'c’est fini' : i === 0 && h >= j.de ? `jusqu’à ${j.a} h` : `de ${j.de} h à ${j.a} h`; j.titre = [j.a == null ? j.dit : j.court, j.quand].filter(Boolean).join(' '); });
   const plus = [...f.querySelectorAll('.plus-ciel')].map((p) => { const t = propre(p), i = p.querySelector('svg'), l = p.dataset.l, g = /^Il va geler (.*?) :/.exec(t), c = /^Encore (\d+) jours? tranquilles?/.exec(t); return g ? { l, i, mal: true, titre: `Il va geler ${g[1]}`, suite: 'Les jeunes pousses craignent', bouton: boutonM('Couvrir', { reste: 'Il va couvrir tes champs de paille.' }) } : /^La terre colle/.test(t) ? { l, i, titre: 'La terre colle', suite: 'Sentiers et charrettes plus lents, sauf sur gravier et pavés' } : c ? { l, i, titre: c[0], suite: 'Ni pluie ni gros temps' } : { l, i, titre: t.split(/ : |\. /)[0], suite: t.split(/ : |\. /).slice(1).join('. ') }; });
   const apres = { Printemps: 'l’été', Été: 'l’automne', Automne: 'l’hiver', Hiver: 'le printemps' }[saison], reste = 13 - n;
-  return { f, h, jours, plus: plus.sort((a, b) => !!b.mal - !!a.mal), saison: saison ? `${saison}, jour ${n} : ${apres} ${reste > 1 ? `dans ${reste} jours` : 'demain'}` : '' };
+  return { f, h, jours, plus: plus.sort((a, b) => !!b.mal - !!a.mal), saison: saison ? `${saison}, jour ${n}, an ${/, an(?:née)? (\d+)/.exec(haut)?.[1] || 1}` : '', apres: saison ? `${apres} ${reste > 1 ? `dans ${reste} jours` : 'demain'}` : '' };
 }
-const pageCielM = (A, ...l) => { const p = faire('<div class="essentiel-m ciel-f"><p class="saison-f"></p></div>'); p.firstChild.textContent = A.saison; p.append(...l.filter(Boolean)); A.f.replaceChildren(A.f.querySelector('.fermer-ciel'), p); };
+const pageCielM = (A, ...l) => { const p = faire('<div class="essentiel-m ciel-f"><p class="saison-f"></p></div>'); p.firstChild.textContent = A.saison; const q = faire('<span></span>'); q.textContent = A.apres; p.firstChild.append(' ', q); p.append(...l.filter(Boolean)); A.f.replaceChildren(A.f.querySelector('.fermer-ciel'), p); };
 const lignePlusM = (x) => rangM(x.i.cloneNode(true), x.titre, x.suite, x.bouton, [x.l], x.mal);
 const cadrePlusM = (A) => { if (!A.plus.length) return null; const c = faire('<div class="cadre-r"></div>'); if (A.plus[0].mal) c.classList.add('alerte-r'); c.append(...A.plus.map(lignePlusM)); return c; };
+/** Ce que le temps change, en quelques mots : une seule ligne. */
+const EFFETS_F = [[/^Les champs boivent/, 'Bon pour les champs, ouvrage ralenti'], [/orage/, 'On s’abrite, sentiers boueux après'], [/chaume/, 'On s’abrite, gare aux toits de chaume'], [/foin/, 'Le foin sèche deux fois plus vite'], [/^Dehors/, 'Ouvrage ralenti dehors']];
 window.VARIANTES['Le temps qu’il fait'] = {
-  /** Deux lignes, comme dans Royaume. */
-  B(jeu) { const A = lireCielM(jeu); if (!A) return; const c = faire('<div class="cadre-r"></div>'); c.append(...A.jours.map((j) => rangM(j.i.cloneNode(true), `${j.nom} : ${j.titre.charAt(0).toLowerCase() + j.titre.slice(1)}`, j.effet.replace(/^Les champs boivent\. Dehors, l’ouvrage va un peu moins vite\.$/, 'Les champs boivent, l’ouvrage va moins vite'), null, [j.l]))); pageCielM(A, c, cadrePlusM(A)); },
+  /** Des lignes serrées, sans cadre : une par jour, puis une par chose à savoir. */
+  B(jeu) {
+    const A = lireCielM(jeu); if (!A) return; const c = faire('<div class="lignes-f"></div>');
+    c.append(...A.jours.map((j) => rangM(j.i.cloneNode(true), `${j.nom} : ${j.titre.charAt(0).toLowerCase() + j.titre.slice(1)}`, EFFETS_F.find(([m]) => m.test(j.effet))?.[1] || j.effet, null, [j.l])), ...A.plus.map((x) => { const l = lignePlusM(x), b = l.querySelector('.regler-m'); if (/^La terre/.test(x.titre)) l.querySelector('.doux').textContent = 'Reste sur le gravier et les pavés'; if (b) b.classList.add('petit-f'); return l; }));
+    pageCielM(A, c); A.f.classList.add('serree-f');
+  },
   /** Deux cases côte à côte : aujourd'hui, demain. */
   C(jeu) { const A = lireCielM(jeu); if (!A) return; const g = faire('<div class="jours-f"></div>'); for (const j of A.jours) { const b = faire('<div class="jour-f"><span class="doux"></span><b></b><em></em></div>'); b.firstChild.textContent = j.nom; b.firstChild.after(j.i.cloneNode(true)); b.querySelector('b').textContent = j.a == null ? j.dit : j.court; b.querySelector('em').textContent = majuscule(j.quand); lier(b, j.l); g.append(b); } const e = A.jours[0].effet ? faire('<p class="doux effet-f"></p>') : null; if (e) { e.textContent = A.jours[0].effet; lier(e, A.jours[0].l); } pageCielM(A, g, e, cadrePlusM(A)); },
   /** La journée dessinée : la nuit, la pluie, et l'heure qu'il est. */
