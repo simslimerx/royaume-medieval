@@ -142,11 +142,11 @@ const grand = (nom: string, materiaux: Quantites, chaleur: number, ressource: Id
 const moulin = (atelier: IdAtelier): RecetteFour => ({ atelier, nom: 'Farine', materiaux: { ble: 16 }, chaleur: 0, ouvrage: 1, cuisson: 20, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'farine', quantite: 4 }, metiers: ['meunier'], casse: 0.2, garde: { ble: 24 } });
 
 /**
- * Une culture sous serre (chapitre 6), en toute saison : douze jours sans feu, huit si l'on chauffe. `n` : trois fois plus dans la grande, pour deux fois l'ouvrage. Les légumes suivent la recette
+ * Une culture sous serre (chapitre 6), en toute saison : douze jours sans feu, huit si l'on chauffe. `n` : trois fois plus dans la grande, pour deux fois et demie l'ouvrage. Les légumes suivent la recette
  * qui fixe leur prix (graines, charbon) ; les herbes vont avec les légumes, comme celles des champs, et servent aux plats du cuisinier.
  */
 const sousSerre = (atelier: 'petite_serre' | 'grande_serre', quoi: 'legumes' | 'herbes', chaleur = 0): RecetteFour => {
-  const [n, k] = atelier === 'petite_serre' ? [1, 1] : [3, 2];
+  const [n, k] = atelier === 'petite_serre' ? [1, 1] : [3, 2.5];
   const base = { atelier, cuisson: chaleur ? 192 : 288, chaleur: chaleur * n, visites: 4, metiers: ['jardinier'] as const, casse: 0.25 };
   return quoi === 'legumes'
     ? { ...base, nom: chaleur ? 'Légumes, serre chauffée' : 'Légumes', materiaux: { graines_plants: 4 * n }, ouvrage: 8 * k, visite: 2 * k, sortir: 4 * k, produit: { ressource: 'legumes_serre', quantite: 8 * n } }

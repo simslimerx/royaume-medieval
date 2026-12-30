@@ -903,7 +903,7 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 | `petite_serre` : légumes | 4 graines | 20 h, 12 jours, 4 visites | 8 paniers / 6 |
 | `petite_serre` : légumes, chauffée | 4 graines, chaleur 4 (2 charbons de la mine) | 20 h, 8 jours, 4 visites | 8 paniers / 6 |
 | `petite_serre` : herbes | 3 graines | 10 h, 12 jours, 4 visites | 4 paniers / 3 |
-| `grande_serre` | trois fois plus | deux fois plus d'ouvrage, même attente | trois fois plus |
+| `grande_serre` | trois fois plus | deux fois et demie l'ouvrage, même attente | trois fois plus |
 
 - **En toute saison** : une culture sous serre est une fournée (`sousSerre`, `donnees/fours.ts`), pas une parcelle. Ni gel, ni gelée, ni oiseaux, ni sécheresse, ni paille à étendre. Chauffer n'est jamais obligatoire : cela va plus vite.
 - **Jamais sans un ordre**, comme à l'enclume : les serres étaient là pour le décor, et une ancienne partie ne doit pas y perdre ses graines ni son charbon. « Garder des légumes de serre » dans un entrepôt vaut un ordre ; la production automatique ne prend que la recette sans feu.

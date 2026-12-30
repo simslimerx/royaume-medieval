@@ -87,7 +87,7 @@ export const TOUTES_CULTURES: Readonly<Record<IdCulture, FicheCultureComplete>> 
   riz: {
     nom: 'Riz', semis: ['printemps'], jours: 16, vitesse: { printemps: 1, ete: 1.1, automne: 0.6, hiver: 0 }, graines: 0.05,
     heures: { becher: 0.18, semer: 0.12, desherber: 0.06, recolter: 0.18 }, recolte: { riz: 0.12, graines_plants: 0.075 }, sols: { plaine: 0.7, coteau: 0.5, humide: 1.2, foret: 0.5, rive: 0.9, ...JAMAIS },
-    difficulte: 'demande_du_monde', oiseaux: 0.8, soif: 1.6, mots: mots('riz', 'm'), phrase: 'Il aime l’eau : sème-le en terre humide ou près d’une rive. Bouilli, il change de la soupe et du pain, sans nourrir plus que le blé.',
+    difficulte: 'demande_du_monde', oiseaux: 0.8, soif: 1.6, mots: mots('riz', 'm'), phrase: 'Il aime avoir les pieds mouillés : sème-le en terre humide ou près d’une rive. Bouilli, il change de la soupe et du pain, sans nourrir plus que le blé.',
   },
   lin: {
     nom: 'Lin', semis: ['printemps'], jours: 14, vitesse: { printemps: 1, ete: 1, automne: 0.5, hiver: 0 }, graines: 0.06,

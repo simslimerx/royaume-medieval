@@ -48,7 +48,7 @@ function cultiver(recette: IdRecetteFour, gens: readonly IdMetier[]): { e: EtatJ
 }
 
 describe('sous la serre', () => {
-  it('les légumes chauffés suivent la recette qui fixe leur prix ; la grande donne trois fois plus, pour deux fois l’ouvrage', () => {
+  it('les légumes chauffés suivent la recette qui fixe leur prix ; la grande donne trois fois plus, pour deux fois et demie l’ouvrage', () => {
     const prix = TRANSFORMATIONS.legumes_serre;
     const heures = (r: RecetteFour): number => r.ouvrage + r.visites * r.visite + r.sortir;
     const petite: RecetteFour = RECETTES_FOUR.serre_legumes_feu;
@@ -56,7 +56,7 @@ describe('sous la serre', () => {
     expect([petite.materiaux.graines_plants, petite.chaleur, heures(petite)]).toEqual([prix.materiaux.graines_plants! * k, prix.materiaux.charbon! * k * 2, prix.jours * k * 10]);
     for (const quoi of ['legumes', 'legumes_feu', 'herbes'] as const) {
       const [a, b]: RecetteFour[] = [RECETTES_FOUR[`serre_${quoi}`], RECETTES_FOUR[`grande_${quoi}`]];
-      expect([b!.produit.quantite, b!.materiaux.graines_plants, b!.chaleur, heures(b!), b!.cuisson]).toEqual([a!.produit.quantite * 3, a!.materiaux.graines_plants! * 3, a!.chaleur * 3, heures(a!) * 2, a!.cuisson]);
+      expect([b!.produit.quantite, b!.materiaux.graines_plants, b!.chaleur, heures(b!), b!.cuisson]).toEqual([a!.produit.quantite * 3, a!.materiaux.graines_plants! * 3, a!.chaleur * 3, heures(a!) * 2.5, a!.cuisson]);
     }
   });
   it.each([['serre_legumes', 'legumes_serre', 8, 6, 12], ['serre_legumes_feu', 'legumes_serre', 8, 6, 8], ['serre_herbes', 'legumes', 4, 3, 12], ['grande_legumes_feu', 'legumes_serre', 24, 18, 8]] as const)('« %s », au cœur de l’hiver : le gel n’y prend rien', (recette, produit, avecLui, sansLui, attente) => {
