@@ -4,6 +4,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import type { Vec } from '../../src/rendu/contrat';
 import * as S from '../../src/simulation';
+import { preparer } from '../../src/simulation/designation';
 import { coince, coutEn, grilleDe } from '../../src/simulation/grille';
 import { fermer, noter, ouvrir } from '../../src/simulation/monde';
 import { poserASol } from '../../src/simulation/stocks';
@@ -212,6 +213,44 @@ describe('abattre, rapporter, ranger', () => {
       expect(S.quantiteDe(sans, ressource), nom).toBeCloseTo(q);
       verifierComptes(sans);
     }
+  });
+
+  it('abattre rapporte au moins deux fois plus par heure que ramasser des branches, sauvage ou planté', () => {
+    const { e: e0, p } = pre();
+    const { e: e1, s } = arbreAMoi(e0);
+    const e = ok(M.poserExterieur(e1, { type: 'chene', point: p(14, 10) })).etat;
+    for (const cible of [{ sauvageId: s.id }, { exterieurId: e.exterieurs.at(-1)!.id }]) {
+      const l = S.actionsSur(e, cible);
+      const parHeure = (id: string): number => { const a = l.find((x) => x.id === id)!; return a.donne[0]![1] / a.heures; };
+      expect(parHeure('couper')).toBeGreaterThan(2 * parHeure('ramasser'));
+    }
+    // Un chêne planté : le triple des 9 bûches d'avant, en une fois et demie les 12 heures d'avant.
+    const n = preparer(e, { genre: 'abattre', exterieurId: e.exterieurs.at(-1)!.id });
+    expect(n).toMatchObject({ produit: { bois: 27 } });
+    expect('heures' in n && n.heures).toBeCloseTo(18);
+  });
+
+  it('un arbre désigné ou entamé avant ce changement garde ses chiffres : la carte annonce ce qu’il donne, et rien ne se perd', () => {
+    const { e: e0 } = pre();
+    const { e: e1, s } = arbreAMoi(e0);
+    let e = ok(S.ordonner(e1, J, { genre: 'abattre', sauvageId: s.id })).etat;
+    const sim = e.simulation!;
+    e = { ...e, simulation: { ...sim, taches: sim.taches.map((t) => ({ ...t, heures: 12, fait: 11, produit: { bois: 9 } })) } };
+    const r = M.deserialiser(M.serialiser(e));
+    if (!r.ok) throw new Error(r.raison);
+    e = r.etat;
+    expect(e.simulation!.taches).toMatchObject([{ heures: 12, fait: 11, produit: { bois: 9 } }]);
+    const a = S.actionsSur(e, { sauvageId: s.id })[0]!;
+    expect(a).toMatchObject({ donne: [['bois', 9]], avancement: 11 / 12 });
+    expect(a.heures).toBeGreaterThan(0);
+    expect(a.heures).toBeLessThan(3);
+    // Le redemander ne le recommence pas.
+    e = ok(S.ordonner(e, J, a.demande)).etat;
+    expect(e.simulation!.taches).toMatchObject([{ heures: 12, fait: 11, produit: { bois: 9 } }]);
+    const avant = S.quantiteDe(e, 'bois');
+    e = jusqua(e, (x) => !M.sauvageDe(x, s.id));
+    expect(S.quantiteDe(e, 'bois')).toBeCloseTo(avant + 9);
+    verifierComptes(e);
   });
 
   it('sans réserve, le bois reste à terre et le jeu dit quoi poser', () => {

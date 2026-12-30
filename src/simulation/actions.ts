@@ -84,7 +84,9 @@ function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecol
     const raison = raisonBlocage(essai, t, ID_JOUEUR);
     const sorte = outilDe(essai, joueur);
     const allure = habilete(joueur, t) * vigueur(joueur) * (m.sim.outils ? vitesseOutil(essai, outilPour(essai, joueur, t), t) : n.genre !== 'glaner' && sorte ? OUTILS[sorte].efficacite : 1);
-    return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne: entrees(n.produit), heures: (n.heures - (la?.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
+    // Un arbre désigné avant que l'abattage ne change garde ses chiffres : la carte annonce ce qu'il donnera vraiment.
+    const prevu = la?.genre === 'abattre' ? la : n;
+    return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne: entrees(prevu.produit), heures: (prevu.heures - (la?.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
   };
   /** Au pied de la chose, du côté d'où il vient. */
   const pied = (s: Sauvage): Vec => {

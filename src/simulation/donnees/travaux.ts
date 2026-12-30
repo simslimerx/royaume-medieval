@@ -7,7 +7,7 @@ import type { Saison } from '../../carte/contrat';
 /**
  * Réglages du travail. Aucune logique ici. Repère : une journée de paysan vaut 10 pièces, et `HEURES_JOURNEE` heures d'ouvrage
  * (le reste du jour se passe en marche, en repas et en pauses).
- * Bois : 6 bûches par jour de bûcheron ; pierre : 6,5 blocs par jour de carrier ; légumes : 3,3 paniers ; blé : 4 gerbes et 4 bottes de paille.
+ * Bois : 12 bûches par jour de bûcheron ; pierre : 6,5 blocs par jour de carrier ; légumes : 3,3 paniers ; blé : 4 gerbes et 4 bottes de paille.
  */
 export const HEURES_JOURNEE = 8;
 
@@ -95,9 +95,10 @@ export const DISTANCE_REFERENCE = 40;
 
 export const ABATTAGE = {
   /** Bûches : `parRayon` × rayon de la couronne (m) à l'échelle de l'arbre, au moins `min`. */
-  parRayon: 3.6,
-  min: 2,
-  heuresParBuche: HEURES_JOURNEE / 6,
+  parRayon: 10.8,
+  min: 6,
+  // Un arbre donne le triple d'avant, en une fois et demie plus de temps (décision du créateur) : abattre rapporte plus que ramasser des branches.
+  heuresParBuche: HEURES_JOURNEE / 12,
   /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Pour le dessin. */
   debout: 0.5,
   ebranche: 0.75,

@@ -172,10 +172,10 @@ describe('demander, suivre, arrêter', () => {
     t.s.recolte.faire('couper');
     expect(ligne(t, 'couper')).toMatchObject({ bouton: 'Arrêter', sorte: 'demandee', detail: 'Il y va' });
     expect(t.s.partie.peutAnnuler).toBe(false);
-    heures(t, 5);
+    heures(t, 7);
     expect(ligne(t, 'couper').detail).toMatch(/^\d+ % fait$/);
     expect(t.s.recolte.travaux[0]!.part).toBeGreaterThan(0.2);
-    heures(t, 11);
+    heures(t, 30);
     // L'arbre est tombé : la barre se referme toute seule.
     expect([t.s.roulette.ouverte, t.s.recolte.travaux]).toEqual([false, []]);
     expect(quantiteDe(etat(t), 'bois')).toBeGreaterThan(avant);
