@@ -51,12 +51,11 @@ export const AIDES: Readonly<Partial<Record<IdMetier, Aide>>> = {
 
 /**
  * Ce que fait un métier d'avant, après « Il » ou « Elle » : une phrase à lire, et rien d'autre (H5, 30 décembre). À PART d'`AIDES` : y être changerait
- * des règles. Chacune dit ce que le jeu lui donne vraiment à faire (`TRAVAUX`, `RECETTES`, `RECETTES_FOURS`).
+ * des règles. Le pêcheur et le vigneron n'en ont pas : le jeu ne leur donne pas encore d'ouvrage à eux (choix du créateur). Chacune dit ce que le jeu lui donne vraiment à faire (`TRAVAUX`, `RECETTES`, `RECETTES_FOURS`).
  */
 export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   paysan: 'bêche, sème, désherbe et moissonne tes champs',
   eleveur: 'soigne tes bêtes et tond les moutons',
-  pecheur: 'connaît la rive et le poisson',
   bucheron: 'abat les arbres et arrache les souches',
   vannier: 'tresse paniers, ruches de paille et clôtures d’osier',
   jardinier: 'plante arbres, haies et massifs de fleurs',
@@ -68,7 +67,6 @@ export const OUVRAGES: Readonly<Partial<Record<IdMetier, string>>> = {
   cirier: 'coule les chandelles et les bougies',
   mineur: 'creuse la montagne et en tire le minerai',
   brasseur: 'brasse la bière avec ton blé',
-  vigneron: 'attend son pressoir : le vin ne se fait pas encore ici',
   potier: 'cuit les pots et les jarres d’argile',
   tisserand: 'tisse le lin et la laine',
   tailleur: 'coud les banderoles et les fanions',
