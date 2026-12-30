@@ -79,7 +79,7 @@ describe('l’alerte', () => {
     p.page.ouvrir(e, 'Aujourd’hui');
     expect(p.texte()).toContain(a!.phrase.replace(/ :/g, '\u00a0:').slice(0, 5));
     p.contenu().tous().find((x) => x.dataset['cle'] === 'manque/entrepots')!.click();
-    expect(p.texte()).toContain('Halle : quantités à garder');
+    expect(p.texte()).toMatch(/^HalleVoirPlace prise/);
   });
 });
 
@@ -144,19 +144,24 @@ describe('la page', () => {
     p.deplier('garder');
     expect(p.texte()).toContain('Halle0 quantité sur 1 tenueRégler');
     p.toucher(HALLE());
-    expect(p.texte()).toContain('Halle : quantités à garder');
-    expect(p.texte()).toContain('0 sur 40 à garder');
+    expect(p.texte()).toMatch(/^HalleVoirPlace prise/);
+    expect(p.texte()).toContain('Bois0\u00a0/\u00a040');
+    expect(p.bouton('nom/bois').getAttribute('aria-label')).toContain('0 sur 40 à garder');
     expect(p.page.reculer()).toBe(true);
-    expect(p.texte()).not.toContain('Halle : quantités à garder');
+    expect(p.texte()).not.toMatch(/^HalleVoirPlace prise/);
   });
   it('régler, monter, descendre jusqu’à zéro', () => {
     const p = ouvrir(garnir(depart(), D.buchers[0]!, 'bois', 23), HALLE());
-    expect(p.texte()).toContain('Que veux-tu garder ici ?');
-    p.toucher('plus/bois');
+    expect(p.texte()).toContain('Rien de réglé. Choisis ce que tu veux toujours avoir ici.');
+    p.deplier('lieu-ajouter');
+    expect(p.bouton('ajout/bois').textContent).toBe('Bois, 23');
+    p.toucher('ajout/bois');
+    // La rangée se referme d'elle-même.
+    expect(() => p.bouton('ajout/pierre')).toThrow();
     expect(regle(p.etat())).toBe(40);
     p.toucher('plus/bois');
     expect(regle(p.etat())).toBe(60);
-    expect(p.texte()).toContain('23 sur 60 à garder');
+    expect(p.texte()).toContain('Bois23\u00a0/\u00a060');
     for (const attendu of [40, 20, 10, 5, undefined]) { p.toucher('moins/bois'); expect(regle(p.etat())).toBe(attendu); }
     expect(p.etat().simulation!.entrepots).toBeUndefined();
   });
@@ -165,7 +170,7 @@ describe('la page', () => {
     const p = ouvrir(plein, HALLE());
     p.toucher('aujourdhui');
     expect([regle(p.etat()), regle(p.etat(), 'fruits')]).toEqual([23, 6]);
-    expect(p.texte()).toContain('2 quantités tenues');
+    expect(p.texte()).toMatch(/Fruits6−\+Bois23−\+/);
     expect(() => p.bouton('remplir')).toThrow();
     p.toucher('plus/bois');
     expect(regle(p.etat())).toBe(40);
@@ -183,9 +188,10 @@ describe('la page', () => {
   });
   it('une phrase dit ce qui manque, ou qui l’apporte ; un tas promis se dit aussi', () => {
     let e = ok(S.reglerEntrepot(engagerA(epandre(depart(), 'bois', 12, { x: D.o.x + 24, y: D.o.y + 20 }), 'transporteur', { x: D.o.x + 22, y: D.o.y + 18 }), HALLE(), 'bois', 40));
-    expect(ouvrir(e, HALLE()).texte()).toMatch(/Colin est occupé\s: il y viendra\./);
+    const dit = (): string => { const p = ouvrir(e, HALLE()); p.toucher('nom/bois'); expect(p.bouton('nom/bois').getAttribute('aria-expanded')).toBe('true'); return p.texte(); };
+    expect(dit()).toMatch(/Colin est occupé\s: il y viendra\./);
     e = S.avancer(e, 3 / 60);
-    expect(ouvrir(e, HALLE()).texte()).toContain('Colin en apporte 4.');
+    expect(dit()).toContain('Colin en apporte 4.');
     const p = ouvrir(e);
     p.deplier('rangements');
     expect(p.texte()).toContain('Colin vient le chercher.');
@@ -193,37 +199,46 @@ describe('la page', () => {
   it('« Au plus » se déplie, se baisse au cran, et s’enlève', () => {
     const p = ouvrir(ok(S.reglerEntrepot(garnir(depart(), D.buchers[0]!, 'bois', 30), HALLE(), 'bois', 20)), HALLE());
     const max = (): number | undefined => p.etat().simulation!.entrepots![0]!.regles.bois!.max;
-    expect(p.texte()).toContain('Au plus : sans limite');
+    p.toucher('nom/bois');
+    expect(p.texte()).toContain('Au plusSans limiteLimiter');
     expect(() => p.bouton('moins/max/bois')).toThrow();
-    p.toucher('plafond/bois');
-    p.toucher('moins/max/bois');
-    expect(max()).toBe(60);
-    p.toucher('moins/max/bois');
+    // La limite part de ce qu'il y a : rien ne s'en va tant qu'on ne la baisse pas.
+    p.toucher('limiter/bois');
+    expect(max()).toBe(30);
+    expect(p.texte()).toContain('Le reste va ailleurs');
     p.toucher('moins/max/bois');
     p.toucher('moins/max/bois');
     expect(max()).toBe(10);
     // Il ramène la quantité à garder avec lui, et l'écran dit ce qui est de trop.
-    expect(p.texte()).toContain('30 sur 10 à garder, 10 au plus');
+    expect(p.bouton('nom/bois').getAttribute('aria-label')).toContain('30 sur 10 à garder, 10 au plus');
     expect(p.texte()).toContain('Il y en a 20 de trop');
     p.toucher('sans/bois');
     expect([max(), regle(p.etat())]).toEqual([undefined, 10]);
+    // « Retirer » enlève la quantité et la limite ; ce qui est là reste là.
+    p.toucher('limiter/bois');
+    p.toucher('retirer/bois');
+    expect(p.etat().simulation!.entrepots).toBeUndefined();
+    expect(p.texte()).toContain('Place prise : 30 sur');
   });
   it('« En premier », et la ligne du lieu le dit', () => {
     const p = ouvrir(depart(), HALLE());
     expect(() => p.bouton('priorite/3')).toThrow();
-    p.toucher('plus/bois');
+    p.deplier('lieu-ajouter');
+    p.toucher('ajout/bois');
+    p.deplier('lieu-ordre');
     p.toucher('priorite/3');
     expect(p.etat().simulation!.entrepots![0]!.priorite).toBe(3);
     p.page.reculer();
     p.deplier('garder');
     expect(p.texte()).toContain('En premier. 0 quantité sur 1 tenue');
     p.toucher(HALLE());
+    p.deplier('lieu-ordre');
     p.toucher('priorite/2');
     expect(p.etat().simulation!.entrepots![0]!.priorite).toBeUndefined();
   });
   it('un lieu disparu ramène à la page', () => {
     const p = ouvrir(depart(), 'maison/inconnue');
     expect(p.texte()).toContain('Quantités à garder');
-    expect(p.texte()).not.toContain('Que veux-tu garder ici ?');
+    expect(p.texte()).not.toContain('Rien de réglé. Choisis');
   });
 });
