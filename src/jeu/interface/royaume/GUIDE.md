@@ -70,6 +70,12 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - `o.aller('Réserves', sujet?)` passe à une autre page de Royaume ; `o.famille?.(id, ou)` ferme la page et ouvre la petite carte d'une famille.
 - `aujourdhui.ts` lit les phrases de la simulation avec `jour.ts` : une alerte dont la phrase change doit y être revue, sinon elle se montre entière, avec « Voir ».
 - `std.plis` : ce qui est ouvert. `choisi(groupe)` et `choisir(groupe, cle)` pour « une seule fiche à la fois » ou une question dessous (« Retirer la zone ? »). Tout se referme quand on change de page ; ne rien retenir d'autre.
+- **Demander « Oui »** avant une dépense de 100 pièces ou plus, ou un geste sans retour : `std.demanderOui`, jamais une fenêtre ni une question faite à la main. Il décide seul ; sous 100 pièces, le même appel agit au premier toucher. `question` se met **juste sous** la ligne du bouton (vide quand rien n'est demandé) :
+  ```ts
+  const { bouton, question } = std.demanderOui({ question: 'Acheter le cheval ?', sous: 'Il ira au piquet', cout: 240, bouton: { texte: 'Acheter', cle: 'achat/cheval', dit: 'Acheter le cheval', faire: () => void o.agir(acheter) } });
+  return [std.ligne({ titre: 'Cheval', sous: '240 pièces', boutons: [bouton] }), ...question];   // « Acheter le cheval ? » / « Pour 240 pièces. Il ira au piquet » / Oui
+  ```
+  `cout` : le prix du moment, en pièces ; il s'écrit tout seul. `sansRetour: true` : demande toujours. La clé de « Oui » est `oui/` suivi de celle du bouton. Une question à la fois ; retoucher le bouton, toucher ailleurs, Échap ou changer de page l'annule. Hors de Royaume (petits menus de la carte) : la même règle avec `fautDemander({ cout, sansRetour })` et `direCout(cout)`, de `../demander.ts`.
 - `std.voir(cle, quoi, ou)` : le petit bouton « Voir ». `o.montrer(cle, ou)` : la même chose, sans bouton. `o.mener('dormir', phrase)` : ferme la page et ouvre Construire au bon tiroir (`Destination`) ; absent hors du jeu, donc à vérifier.
 - `sous` peut être `{ court, entier }` : le court se lit, l'entier est pour la voix. Un portrait, une image ou une icône en tête de ligne fait 28 pixels sans rien ajouter.
 - Le petit bouton fait 76 sur 32 à l'œil et 44 de haut pour le doigt : c'est sa vraie boîte, les essais la mesurent. Ne pas lui donner d'autre hauteur.
