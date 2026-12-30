@@ -135,7 +135,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
     ouvrir() {
       // Refait à chaque fois : la disposition du clavier a pu être lue entre-temps.
       auClavier.replaceChildren(touches(carte));
-      garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Sauvegarder ailleurs ».' : 'Ta partie s’enregistre toute seule.'}`;
+      garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? `Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « ${carte ? 'Sauvegarder' : 'Sauvegarder ailleurs'} ».` : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       retour.focus({ preventScroll: true });
     },
