@@ -305,6 +305,9 @@
 .ligne-famille .jauge-recolte { display: block; width: 100%; height: 5px; margin: 3px 0 0; }
 .mot-famille { margin: 0; padding: 7px 10px; font-size: 12.5px; line-height: 1.3; color: var(--encre-douce); }
 :is(.pied-famille, .pied-rencontre) { flex: none; display: flex; border-top: 1px solid var(--trait); }
+/* « Demander Oui », au-dessus des boutons de la carte. */
+.question-carte { flex: none; }
+.question-carte > .question-cran { padding: 8px 12px 10px; border-top: 1px solid var(--trait); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 :is(.pied-famille, .pied-rencontre):empty { display: none; }
 :is(.pied-famille, .pied-rencontre).demande { gap: 8px; padding: 8px; }
 :is(.pied-famille, .pied-rencontre).demande > button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; white-space: nowrap; border: 1px solid var(--trait); border-radius: 8px; font-weight: 700; }

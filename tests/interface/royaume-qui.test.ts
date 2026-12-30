@@ -1,3 +1,4 @@
+import { telephone } from './outils';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
@@ -122,6 +123,45 @@ describe('la page Voisins', () => {
     expect(p.places).toEqual([id]);
     p.toucher(`refuser/${id}`);
     expect(p.titres()[0]).toBe('Sur tes terres : 0 sur 1');
+  });
+});
+
+describe('demander Oui, dans la petite carte d’une famille', () => {
+  const partis = () => {
+    const e = unVillage(2);
+    const { id } = familles(e)[0]!;
+    return jusqua(regler(e, { part: { pas: e.simulation!.pas + 200, cause: 'malheur' } }, {}, id), (x) => !familles(x).some((f) => f.id === id), 24 * 20);
+  };
+  const maison = (e: EtatJeu) => e.simulation!.familles!.laissees![0]!.id;
+  it('racheter une maison laissée : les mots de Voisins, puis « Oui » ; toucher encore la retire', () => {
+    const { s } = telephone(avecSim(partis(), { pieces: 4000 }));
+    const f = s.familles;
+    const pieces = () => s.partie.etat.simulation!.pieces;
+    f.ouvrir(maison(s.partie.etat));
+    f.racheter();
+    expect(f.lireQuestion()).toEqual({ titre: expect.stringMatching(/^Racheter la maison des \S+ \?$/), texte: expect.stringMatching(/^Pour \d+ pièces$/) });
+    expect(pieces()).toBe(4000);
+    f.racheter();
+    expect(f.lireQuestion()).toBeNull();
+    f.repondre();
+    expect(pieces(), 'sans question, « Oui » ne fait rien').toBe(4000);
+    f.racheter();
+    f.repondre();
+    expect(pieces()).toBeLessThan(4000);
+    expect(f.carte).toBeNull();
+  });
+  it('à moins de cent pièces, tout de suite ; fermer la carte oublie la question', () => {
+    const e = avecSim(partis(), { pieces: 4000 });
+    const { s } = telephone(e);
+    s.familles.ouvrir(maison(e));
+    s.familles.racheter();
+    s.familles.fermer();
+    s.familles.ouvrir(maison(e));
+    expect(s.familles.lireQuestion()).toBeNull();
+    const vraie = s.familles.lireLaissee.bind(s.familles);
+    s.familles.lireLaissee = (id) => { const l = vraie(id); return l && { ...l, prix: 99 }; };
+    s.familles.racheter();
+    expect(s.partie.etat.simulation!.pieces).toBeLessThan(4000);
   });
 });
 

@@ -7161,7 +7161,8 @@ async function marche(vue) {
   await page.locator('.pied-famille button', { hasText: 'Renvoyer' }).click();
   await o.attendre(600);
   await photo('renvoyer-question');
-  await page.locator('button', { hasText: /^Renvoyer$/ }).last().click();
+  verifier(/^Renvoyer les .* \? Ils auront douze jours/.test((await page.locator('.carte-famille .question-cran').innerText()).replace(/\s+/g, ' ')) && !(await page.locator('.dialogue').count()), 'la question se pose dans la carte');
+  await page.locator('.carte-famille .oui-cran').click();
   await o.attendre(800);
   verifier((await lire((id) => window.jeu.session.partie.etat.simulation.familles.familles.find((f) => f.id === id).compte.part?.cause, loue)) === 'renvoi', 'ils ont douze jours');
   await photo('renvoyes');
@@ -7475,6 +7476,11 @@ async function impots(vue) {
   await photo('racheter');
   const avant = await lire(() => [window.jeu.session.partie.etat.maisons.length, window.jeu.session.partie.etat.simulation.pieces]);
   await taper(o, '.pied-famille .principal');
+  await o.attendre(700);
+  const prix = Number(/Pour ([\d\s]+) pièces/.exec(await page.locator('.carte-famille .question-cran').innerText())?.[1].replace(/\s/g, ''));
+  verifier(prix >= 100 && (await lire(() => window.jeu.session.partie.etat.simulation.pieces)) === avant[1], `une question d’abord, avec le prix (${prix})`);
+  await photo('racheter-question');
+  await taper(o, '.carte-famille .oui-cran');
   await o.attendre(3000);
   const apres = await lire(() => [window.jeu.session.partie.etat.maisons.length, window.jeu.session.partie.etat.simulation.pieces]);
   verifier(apres[0] === avant[0] + 1 && apres[1] < avant[1], `elle est à toi (${avant} puis ${apres})`);
