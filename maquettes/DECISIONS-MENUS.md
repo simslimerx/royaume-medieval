@@ -26,9 +26,8 @@ La page, de haut en bas :
    - **Travaux en cours** (le nom s'il n'y en a qu'un, sinon leur nombre, ou « Aucun »).
    - **Le domaine** (« 4 habitants · 22 jours · 1 240 pièces ») : quatre liens, vers Gens Ouvriers, Biens Maisons, Biens Réserves et Argent Commerce. Cela remplace les quatre cases du haut.
    - **Lettres** (leur nombre).
-5. « Plus tard » (Justice), en gris, comme aujourd'hui.
 
-Disparaissent de cette page : les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas).
+Disparaissent de cette page : les sections « Réserves », « Habitants » et « Logements » (leurs onglets ne changent pas), et la section « Plus tard » avec son bouton gris « Justice ». Exception voulue par le créateur, pour cette page seulement : ailleurs, ce qui n'est pas encore fait reste montré en gris.
 
 Sur ordinateur : la ligne du temps sur toute la largeur, puis deux colonnes.
 

@@ -135,7 +135,7 @@ window.VARIANTES = {
         pli('travaux', 'Travaux en cours', travaux.length ? (travaux.length > 1 ? String(travaux.length) : propre(travaux[0].querySelector('b'))) : 'Aucun', travaux.length ? travaux : [sec.travaux.querySelector('.vide-r')], ['travaux']),
         pli('chiffres', 'Le domaine', `${cases[0].n} habitants · ${cases[2].n} · ${cases[3].n} pièces`, [lien(`${cases[0].n} habitants`, 'Gens', ['case-0', 'habitants']), lien(`${cases[1].n} lits pour ${cases[0].n}`, 'Logements', ['case-1', 'logements']), lien(`${cases[2].n} à manger`, 'Réserves', ['case-2', 'reserves']), lien(`${cases[3].n} pièces`, 'Commerce', ['case-3'])], []));
       if (lettres.length) z.append(pli('lettres', 'Lettres', String(lettres.length), lettres, ['lettres']));
-      page.append(r); if (sec.plus) page.append(sec.plus);
+      page.append(r);
       c.replaceChildren(page);
     },
     /** Le tableau de bord : de grandes cases, toujours à la même place, rouges quand ça va mal ; le détail s'ouvre dessous. */
