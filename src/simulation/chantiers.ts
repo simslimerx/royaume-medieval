@@ -894,15 +894,17 @@ function unAuMetre(o: OuvrageAuMetre): Besoin | null {
   for (const x of l) for (const [r, q] of entrees(x.materiaux)) materiaux = changer(materiaux, r, q);
   return { heures: l.reduce((s, x) => s + x.heures, 0), materiaux, metier: l[0]!.metier, niveau: Math.max(...l.map((x) => x.niveau)) };
 }
+/** Un mètre de cet ouvrage ; null : il est gratuit. Un rang de vigne se paie toujours (`IMMEDIATS`). */
+const besoinAuMetreDe = (etat: EtatJeu, o: OuvrageAuMetre): Besoin | null => (etat.simulation?.ouvrages ? unAuMetre(o) : o.genre === 'trace' && o.type === RANG && etat.simulation && !etat.simulation.seulement ? besoinObjet('trace', o.type, 1) : null);
 /** Le devis de ce qu'on est en train de tracer. `quantite` : mètres (mur, clôture, pont), mètres carrés (chemin) ou pièces (portail). Tout est à zéro tant que ces ouvrages sont gratuits. */
 export function devisAuMetre(etat: EtatJeu, o: OuvrageAuMetre, quantite: number): DevisChantier {
-  const b = etat.simulation?.ouvrages ? unAuMetre(o) : null;
+  const b = besoinAuMetreDe(etat, o);
   if (!b) return { materiaux: [], heures: 0, jours: 0 };
   return devisDe(etat, fois(b.materiaux, quantite), b.heures * quantite);
 }
 export const devisDe = (etat: EtatJeu, voulu: Contenu, heures: number): DevisChantier => ({ materiaux: enLignes(voulu, voulu, disponible(etat)), heures, jours: heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR });
 const besoinOuvrage = (etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Besoin | null => {
-  if (estOuvrageAuMetre(o)) return etat.simulation?.ouvrages ? unAuMetre(o) : null;
+  if (estOuvrageAuMetre(o)) return besoinAuMetreDe(etat, o);
   if (o.genre === 'meuble' || o.genre === 'exterieur') return besoinObjet(o.genre, o.type, 1);
   const r = recetteDe(o.genre, o.type);
   return { heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON, materiaux: r.materiaux, metier: r.metier, niveau: niveauDe(o.genre, o.type) };
