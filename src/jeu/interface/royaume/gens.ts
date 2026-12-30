@@ -82,7 +82,11 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   const partira = (x: Ouvrier): string => `${majuscule(il(x))} partira dans ${pluriel(x.souci!.jours, 'jour')}`;
   const court = (x: Ouvrier): string => `${SOUCIS[x.souci!.raison][0]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`;
   const loger = (cle: string, dit: string, clair = false): HTMLElement | null => (o.mener ? std.bouton({ texte: clair ? 'Poser' : 'Loger', cle, dit, clair, faire: () => o.mener!('dormir', LIT_OU_HUTTE) }) : null);
-  const lePayer = (x: Ouvrier, ou: string): HTMLElement => std.bouton({ texte: 'Payer', cle: `${ou}/${x.id}`, dit: `Payer ${nombre(x.du)} pièces à ${x.nom}`, faire: () => void o.agir((e) => payer(e, x.id, Math.max(1, Math.round(x.du / x.salaire))), `${x.nom} est payé${x.femme ? 'e' : ''}.`) });
+  /** Un retard de cent pièces ou plus demande « Oui ». */
+  const lePayer = (x: Ouvrier, ou: string): ReturnType<typeof std.demanderOui> => {
+    const jours = Math.max(1, Math.round(x.du / x.salaire));
+    return std.demanderOui({ question: `Payer ${x.nom} ?`, cout: jours * x.salaire, bouton: { texte: 'Payer', cle: `${ou}/${x.id}`, dit: `Payer ${nombre(x.du)} pièces à ${x.nom}`, faire: () => void o.agir((e) => payer(e, x.id, jours), `${x.nom} est payé${x.femme ? 'e' : ''}.`) } });
+  };
   const portrait = (ou: string, id: string): Element | null => { const p = page.habitants().find((x) => x.id === id); return p ? o.dessinGens(ou, p) : icone('moi'); };
 
   // ── À faire
@@ -94,8 +98,11 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       ...(v.parJour > v.pieces ? [std.ligne({ dessin: icone('commerce'), titre: 'Plus assez pour les salaires', sous: `${pluriel(v.parJour, 'pièce')} par jour, tu en as ${nombre(v.pieces)}`, mal: true })] : []),
       ...(!un ? [] : [std.ligne({ dessin: portrait('a-faire', un.id), titre: dehors.length > 1 ? `${dehors.length} ouvriers dorment dehors` : `${un.nom} dort dehors`, mal: true,
         sous: { court: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')}` : partira(un), entier: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')} au plus tôt. ${dehors.map((x) => x.nom).join(', ')}.` : un.plainte! }, boutons: [loger('a-faire/loger', 'Poser un lit ou une hutte')] })]),
-      ...v.ouvriers.filter((x) => x.souci && x.souci.raison !== 'sans_toit').map((x) => std.ligne({ dessin: portrait('a-faire', x.id), titre: `${x.nom} ${SOUCIS[x.souci!.raison][1]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`, mal: true,
-        sous: { court: x.souci!.raison === 'impaye' ? `Tu lui dois ${nombre(x.du)} pièces` : partira(x), entier: x.plainte! }, boutons: [x.souci!.raison === 'impaye' && !x.proche && o.peutAgir ? lePayer(x, 'a-faire/payer') : std.voir(`a-faire/voir/${x.id}`, x.nom, x.ou)] })),
+      ...v.ouvriers.filter((x) => x.souci && x.souci.raison !== 'sans_toit').flatMap((x) => {
+        const paie = x.souci!.raison === 'impaye' && !x.proche && o.peutAgir ? lePayer(x, 'a-faire/payer') : null;
+        return [std.ligne({ dessin: portrait('a-faire', x.id), titre: `${x.nom} ${SOUCIS[x.souci!.raison][1]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`, mal: true,
+        sous: { court: x.souci!.raison === 'impaye' ? `Tu lui dois ${nombre(x.du)} pièces` : partira(x), entier: x.plainte! }, boutons: [paie?.bouton ?? std.voir(`a-faire/voir/${x.id}`, x.nom, x.ou)] }), ...(paie?.question ?? [])];
+      }),
     ];
   }
 
@@ -143,6 +150,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     if (!x) return [soin, page.jauges(p), qui.gestes(voir)];
     // La question du renvoi referme le salaire.
     const renvoi = !x.proche && o.peutAgir ? partir(x) : null;
+    const paie = x.du && !x.proche && o.peutAgir ? lePayer(x, 'payer') : null;
     if (renvoi?.question.length) refermer(`salaire/${x.id}`);
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Ce qu’il y a à faire';
     return [
@@ -152,9 +160,9 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux de ${x.nom}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
         x.prete ? std.bouton({ texte: 'Rappeler', cle: `rappeler/${x.id}`, dit: `Rappeler ${x.nom} de chez les ${x.prete.chez}`, clair: true, faire: () => void o.agir(rappelerBras) }) : null,
         x.attend ? std.bouton({ texte: 'Dire', cle: `prevenir/${x.id}`, dit: `Aller dire ses ordres à ${x.nom}`, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`) }) : null,
-        ...(x.proche ? [] : [x.du ? lePayer(x, 'payer') : pousser(x), renvoi!.bouton]),
+        ...(x.proche ? [] : [paie?.bouton ?? pousser(x), renvoi!.bouton]),
       ] : []), voir),
-      renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question, tropLoin(x)) : o.peutAgir ? sousGestes(x) : null,
+      renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question, tropLoin(x)) : paie?.question.length ? h('div', 'sous-gestes', ...paie.question) : o.peutAgir ? sousGestes(x) : null,
     ];
   }
   function chacun(v: VueGens): HTMLElement | null {

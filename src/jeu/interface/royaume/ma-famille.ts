@@ -152,7 +152,10 @@ export function creerMaFamille(o: Outils): Rubrique {
     if (v.attendu?.annonce) l.push(std.ligne({ titre: 'Un enfant est attendu', sous: { court: `Il naîtra dans ${jours(v.attendu.jours)}`, entier: `Il naîtra dans ${jours(v.attendu.jours)}. Un berceau se pose dans Construire, Meubler, Dormir.` } }));
     else if (v.attendu) ajouter('ne-plus', 'Un enfant est souhaité', { court: 'Il viendra dans un an environ', entier: 'Il viendra dans un an environ. Le jeu te le dira 36 jours avant.' }, 'Changer', () => void agir(neplusSouhaiter));
     else if (v.souhait) ajouter('souhaiter', 'Souhaiter un enfant', v.souhait.raison ? sansPoint(v.souhait.raison) : { court: 'Une bouche de plus, et des bras plus tard', entier: 'Une bouche de plus, et des bras plus tard. Il viendra dans un an environ.' }, 'Souhaiter', () => void agir(souhaiterUnEnfant), v.souhait.possible);
-    if (v.toi.age >= 30 && !v.attendu) ajouter('adopter', 'Adopter un enfant', v.adopter.raison ? sansPoint(v.adopter.raison) : { court: 'De trois à onze ans, il arrive demain matin', entier: 'Un enfant de trois à onze ans, sans parents, arrive demain matin.' }, 'Adopter', () => void agir(adopter), v.adopter.possible);
+    if (v.toi.age >= 30 && !v.attendu) {
+      const demande = std.demanderOui({ question: 'Adopter un enfant ?', sous: 'Il arrive demain matin, et reste chez toi', sansRetour: true, bouton: { texte: 'Adopter', cle: 'adopter', dit: 'Adopter : un enfant', clair: true, inactif: !v.adopter.possible, faire: () => void agir(adopter) } });
+      l.push(std.ligne({ titre: 'Adopter un enfant', sous: v.adopter.raison ? sansPoint(v.adopter.raison) : { court: 'De trois à onze ans, il arrive demain matin', entier: 'Un enfant de trois à onze ans, sans parents, arrive demain matin.' }, boutons: [o.peutAgir ? demande.bouton : null] }), ...demande.question);
+    }
     if (v.conjoint || v.enfants.length || v.proches.length) {
       const [suivre, dit] = [`${v.heritage.choisi.nom} te suivrait`, `${v.heritage.choisi.nom} prendrait ta suite. ${v.heritage.phrase}`];
       ajouter('heritier', 'Passer la main', /^Rien ne presse/.test(v.heritage.phrase) ? { court: suivre, entier: dit } : `${suivre}. ${sansPoint(v.heritage.phrase)}`, 'Voir', () => aller({ genre: 'heritier' }));
@@ -231,8 +234,9 @@ export function creerMaFamille(o: Outils): Rubrique {
     const l = v.lettre;
     if (!l) return null;
     const repondre = (oui: boolean) => (): void => { if (agir((x) => repondreAuParti(x, oui))) fermer(); };
+    const refus = std.demanderOui({ question: `Refuser l’offre du père ${l.famille} ?`, sous: 'Elle est perdue pour cette année', sansRetour: true, bouton: { texte: 'Refuser', cle: 'parti/non', dit: `Refuser l’offre du père ${l.famille}`, clair: true, faire: repondre(false) } });
     return interieur('Une lettre pour toi', fermer, h('div', 'cadre-r lettre-famille', ...l.texte.map((t, i) => h('p', i === l.texte.length - 1 ? 'signature-r' : '', insecables(t)))),
-      o.peutAgir ? qui.gestes(std.bouton({ texte: 'Refuser', cle: 'parti/non', dit: `Refuser l’offre du père ${l.famille}`, clair: true, faire: repondre(false) }), std.bouton({ texte: 'Plus tard', cle: 'parti/plus-tard', dit: 'Répondre plus tard', clair: true, faire: fermer }), std.bouton({ texte: 'Inviter', cle: 'parti/oui', dit: `Inviter ${l.nom}`, faire: repondre(true) })) : null);
+      o.peutAgir ? qui.gestes(refus.bouton, std.bouton({ texte: 'Plus tard', cle: 'parti/plus-tard', dit: 'Répondre plus tard', clair: true, faire: fermer }), std.bouton({ texte: 'Inviter', cle: 'parti/oui', dit: `Inviter ${l.nom}`, faire: repondre(true) })) : null, refus.question.length ? h('div', 'cadre-r', ...refus.question) : null);
   }
   /** Ceux de chez toi qui savent l'enseigner, comme `maitreDe` dans la simulation : des adultes, assez bons. */
   function maitres(v: VueLignee, metier: IdMetier, eleve: string): string[] {

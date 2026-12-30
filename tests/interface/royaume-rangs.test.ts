@@ -280,6 +280,20 @@ describe('mon rang', () => {
     p.contenu().tous().find((x) => x.dataset['cle'] === 'pieces')!.click();
     expect(p.contenu().textContent).toMatch(/Ta bourse.*Ta dette.*−5.000/);
   });
+  it('plus de dettes que de pièces : la case le dit sans qu’on la touche', () => {
+    const s = riche.simulation!;
+    const e = sim(riche, { pieces: 60, prets: { liste: [{ id: 'pret-1', preteur: 'marchand', capital: 113, prete: 113, courus: 0, maj: s.pas, fin: s.pas + 6 * 1440, gages: [], delais: 0 }], demandes: [], livre: { recu: 113, rendu: 0 } } });
+    const p = ouvrir(e, 'Mon rang');
+    const bourse = p.contenu().tous().find((x) => x.dataset['cle'] === 'pieces')!;
+    expect(bourse.textContent.replace(/[\u00a0\u202f]/g, ' ')).toBe('60Pièces, 113 dues');
+    expect(bourse.getAttribute('aria-label')!.replace(/[\u00a0\u202f]/g, ' ')).toContain('60 pièces dans ta bourse, 113 dues');
+    // Dans « Aujourd'hui », la dette a son bouton : il mène à Prêts.
+    const jour = ouvrir(e);
+    const voir = jour.contenu().tous().find((x) => x.dataset['cle']?.startsWith('pret/pret:'))!;
+    expect(voir.textContent).toBe('Voir');
+    voir.click();
+    expect(jour.contenu().getAttribute('aria-label')).toBe('Prêts');
+  });
   it('vingt-quatre maisons : les dix plus chères, puis le reste', () => {
     const h = riche.maisons[0]!;
     const ville: EtatJeu = { ...riche, maisons: Array.from({ length: 24 }, (_, i) => ({ ...h, id: `ville-${i}`, x: h.x + 20 * i })) };
@@ -377,14 +391,24 @@ describe('le rang proposé et la fête', () => {
     const p = ouvrir(e, 'Mon rang');
     expect(S.lireRichesse(e)!.feteDue).toMatchObject({ niveau: 4 });
     aFaire(p);
+    // Ce que la fête mange est écrit sous le bouton avant de le toucher, et c'est ce qui part.
+    const cout = p.contenu().tous().find((x) => x.className === 'cout-std')!;
+    expect(cout.textContent).toMatch(/^Fêter\d+ \S+/);
+    const reste = (x: EtatJeu): number => Object.values(S.inventaire(x)).reduce((n, q) => n + q, 0);
+    const avant = reste(p.etat());
     p.toucher('Fêter');
+    expect(Math.abs(avant - reste(p.etat()) - Number(/\d+/.exec(cout.textContent)![0]))).toBeLessThan(3);
     expect(S.lireRichesse(p.etat())!.feteDue).toBeNull();
     expect(p.dit()).toMatch(/On fête ton niveau/);
     expect(p.boutons('Fêter')).toEqual([]);
     const vide = ouvrir(sim(e, { stocks: e.simulation!.stocks.map((x) => ({ ...x, contenu: {} })) }), 'Mon rang');
     aFaire(vide);
-    vide.toucher('Fêter');
-    expect(vide.dit()).toMatch(/Il faut de quoi manger/);
+    expect(vide.boutons('Fêter').map((b) => b.disabled)).toEqual([true]);
+    expect(vide.contenu().textContent).toMatch(/Il faut de quoi manger/);
+    // « Aujourd'hui » le dit pareil.
+    const jour = ouvrir(vide.etat());
+    expect(jour.boutons('Fêter').map((b) => b.disabled)).toEqual([true]);
+    expect(jour.contenu().textContent).toMatch(/Il faut de quoi manger/);
     expect(S.lireRichesse(vide.etat())!.feteDue).not.toBeNull();
   });
   it('seul au pays : un bon repas', () => {

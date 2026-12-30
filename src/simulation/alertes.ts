@@ -182,8 +182,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const chariot = m.sim.caravane;
   if (vit && chariot && !m.etat.maisons.length && reste_(chariot).mur >= 10) dit('caravane', 'info', 'Ta caravane porte une maison en pièces, avec son lit : trace-la où tu veux, elle sera montée en deux ou trois jours.', { ou: { x: chariot.x, y: chariot.y } });
 
-  // Et le lit, une fois la maison couverte.
-  if (vit && chariot && reste_(chariot).lit >= 1 && m.etat.maisons.some((h) => estCouverte(m.etat, h)) && !m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit')) dit('poser_lit', 'info', 'Ta maison a un toit : pose ton lit, il t’attend tout monté dans ta caravane.', { ou: { x: chariot.x, y: chariot.y } });
+  // Et le lit, une fois la maison couverte. Une halle n'en est pas une : sans porte, on y dort comme dehors.
+  if (vit && chariot && reste_(chariot).lit >= 1 && logis.length && !m.etat.meubles.some((f) => MEUBLES[f.type]?.categorie === 'lit')) dit('poser_lit', 'info', 'Ta maison a un toit : pose ton lit, il t’attend tout monté dans ta caravane.', { ou: { x: chariot.x, y: chariot.y } });
 
   // L'hiver.
   const dansLAnnee = m.jour % JOURS_ANNEE;

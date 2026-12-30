@@ -70,6 +70,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - `o.aller('Réserves', sujet?)` passe à une autre page de Royaume ; `o.famille?.(id, ou)` ferme la page et ouvre la petite carte d'une famille.
 - `aujourdhui.ts` lit les phrases de la simulation avec `jour.ts` : une alerte dont la phrase change doit y être revue, sinon elle se montre entière, avec « Voir ».
 - `std.plis` : ce qui est ouvert. `choisi(groupe)` et `choisir(groupe, cle)` pour « une seule fiche à la fois » ou une question dessous (« Retirer la zone ? »). Tout se referme quand on change de page ; ne rien retenir d'autre.
+- **Ce que prend un geste, quand ce ne sont pas des pièces** : écrit sous le bouton avant de le toucher, `sousLeBouton(bouton, '82 pains')` (`fete.ts`). La voix le dit dans le nom du bouton. Pas assez : bouton gris, et la raison dans `note`.
 - **Demander « Oui »** avant une dépense de 100 pièces ou plus, ou un geste sans retour : `std.demanderOui`, jamais une fenêtre ni une question faite à la main. Il décide seul ; sous 100 pièces, le même appel agit au premier toucher. `question` se met **juste sous** la ligne du bouton (vide quand rien n'est demandé) :
   ```ts
   const { bouton, question } = std.demanderOui({ question: 'Acheter le cheval ?', sous: 'Il ira au piquet', cout: 240, bouton: { texte: 'Acheter', cle: 'achat/cheval', dit: 'Acheter le cheval', faire: () => void o.agir(acheter) } });

@@ -231,6 +231,12 @@ describe('la page Maisons', () => {
       if (essai?.maisons.length === village.maisons.length + 1) e = batiTout(essai);
     }
     const id = e!.maisons.at(-1)!.id;
+    // Seule au pays, elle ne fait pas une maison : la page le dit, au lieu de dire qu'il n'y a rien.
+    const seule: EtatJeu = { ...e!, maisons: [e!.maisons.at(-1)!], meubles: [] };
+    const nue: EtatJeu = { ...seule, maisons: [] };
+    const dit = (x: EtatJeu): string => ouvrir({ ...x, exterieurs: x.exterieurs.filter((m) => !/hutte/.test(m.type)) }, 'Logements').contenu().textContent.replace(/\u00a0/g, ' ');
+    expect(dit(seule)).toContain('Une halle n’est pas une maison : elle n’a pas de porte, et l’on y dort comme dehors.');
+    expect(dit(nue)).toContain('Aucune maison pour le moment. On dort dehors.');
     const toits = (etat: number): EtatJeu => avecSim(e!, { usure: { ...e!.simulation!.usure!, toits: [...village.simulation!.usure!.toits, { id, pieces: [], type: 'chaume', trous: 0, etat }] } });
     const p = ouvrir(toits(0.1), 'Logements');
     expect(p.lignes(TITRE).some((l) => /Halle/.test(l[0]!))).toBe(false);

@@ -61,11 +61,13 @@ export function creerFamilles(o: Outils): Rubrique {
   function demande(f: VueFamille): HTMLElement {
     const voir = std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou);
     const { placer } = o;
+    const refus = std.demanderOui({ question: `Refuser les ${f.nom} ?`, sous: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt', sansRetour: true,
+      bouton: { texte: 'Refuser', cle: `refuser/${f.id}`, dit: `Refuser les ${f.nom}`, clair: true, faire: () => void o.agir((e) => refuserFamille(e, f.id)) } });
     const encore = f.reste === undefined ? 'en chemin' : `encore ${pluriel(f.reste, 'jour')}`;
     return h('div', 'candidat-std', std.ligne({ dessin: portrait('demande', f), titre: `Les ${f.nom}, ${f.metier.toLowerCase()}`, sous: { court: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}, ${encore}`, entier: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}. ${f.phrase}` },
       boutons: [placer && o.peutAgir ? std.bouton({ texte: 'Placer', cle: `placer/${f.id}`, dit: `Choisir où vivront les ${f.nom}`, faire: () => placer(f.id) }) : null] }),
       f.fondateur ? h('p', 'doux', insecables(`${f.fondateur} travaille pour toi : tu perds un ouvrier, tu gagnes un voisin.`)) : null,
-      h('div', 'offre-std', o.peutAgir ? std.bouton({ texte: 'Refuser', cle: `refuser/${f.id}`, dit: `Refuser les ${f.nom}`, clair: true, faire: () => void o.agir((e) => refuserFamille(e, f.id)) }) : null, voir));
+      h('div', 'offre-std', o.peutAgir ? refus.bouton : null, voir), ...refus.question);
   }
 
   // ── Chacune, et sa fiche
