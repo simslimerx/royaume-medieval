@@ -149,6 +149,7 @@ export function monterLaSoif(m: Monde, p: Personne): number {
   const soif = Math.min(enRepit(m) ? SOIF.plafond : 1, soifDe(p) + (effort * selonSaison(m.climat, (s) => SOIF.saison[s]) * DT) / SOIF.heures);
   if (dort || soif < SOIF.passage || p.etage !== undefined || m.sim.pas % 3 || !auBordDeLEau(m, p)) return soif;
   remplirOutreDe(m, p.id);
+  eauBue(m, p.id);
   return 0;
 }
 /** Minutes après minuit où l'on songe au puits commandé. */
@@ -380,7 +381,7 @@ export function remplirLaCruche(m: Monde, p: Personne, cle: string, rejoindre: R
     if (r.ou === 'impossible') return renoncerA(m, cleDuPoint(eau)), eauSansFin(m, c.but, POINTS_DEAU.secours) ? { ...p, chemin: [] } : 'impossible';
     if (r.ou === 'route') return { ...r.p, activite: { ...a, etape: 'aller' } };
     remplirOutreDe(m, p.id);
-    return { ...desaltere(r.p), activite: { ...a, etape: 'aller', reste: c.plein } };
+    return { ...deLEau(m, r.p), activite: { ...a, etape: 'aller', reste: c.plein } };
   }
   const r = rejoindre(m, p, c.but);
   if (r.ou === 'impossible') return 'impossible';

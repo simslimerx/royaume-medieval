@@ -321,7 +321,7 @@ const PLANCHES: Record<string, Planche> = {
       const rangs = (titre: string, climat: string, vendange = false, heure?: number): Case => ({ titre, objets: [1, 2.2, 3.4].flatMap((y, i) => creerTrace('rang_vigne', [{ x: 0.5, y }, { x: 6.7, y }], { graine: 5 + i, modele: i % 2, vendange })), climat, ...(heure !== undefined && { heure }) });
       const p = (titre: string, climat: string, heure?: number): Case => ({ titre, objets: [0, 1].flatMap((modele) => creerExterieur('pressoir', 1.9 + 3.6 * modele, 2.2, 0, { graine: 3, modele })), climat, ...(heure !== undefined && { heure }) });
       return [
-        rangs('printemps', 'printemps'), rangs('été', 'ete'), rangs('automne, à vendanger', 'automne'), rangs('automne, vendangés', 'automne', true), rangs('hiver', 'hiver'), rangs('nuit', 'automne', false, 23),
+        rangs('printemps', 'printemps'), rangs('été', 'ete'), rangs('automne, à vendanger', 'automne'), rangs('automne, vendangés', 'automne', true), rangs('hiver', 'hiver'), { titre: 'planté à moitié', objets: creerTrace('rang_vigne', [{ x: 0.5, y: 2.2 }, { x: 6.7, y: 2.2 }], { graine: 5, modele: 0, bati: [{ famille: 'trace', a: { x: 0.5, y: 2.2 }, b: { x: 3.5, y: 2.2 }, de: 0, etat: 'fait', part: 1 }, { famille: 'trace', a: { x: 3.5, y: 2.2 }, b: { x: 6.7, y: 2.2 }, de: 3, etat: 'a_faire', part: 0 }] }) }, rangs('nuit', 'automne', false, 23),
         p('pressoir', 'ete'), p('pressoir, hiver', 'hiver'), p('pressoir, nuit', 'ete', 23), { titre: 'raisin : 1, 7 et 12 charges', objets: [1, 7, 12].flatMap((n, i) => en(creerTasAuSol('raisin', n * chargeDUnVoyage('raisin'), 5), 1.3 + 2.2 * i, 2.2)) },
       ];
     },

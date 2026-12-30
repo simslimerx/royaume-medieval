@@ -85,7 +85,7 @@ describe('les ressources', () => {
   it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
     const finales = [...groupe('nourriture'), 'riz', 'legumes', 'fruits', 'oeufs', 'outils', 'vetements', 'habits_paysan', 'habits_chauds', 'habits_metier', 'beaux_habits', 'habits_noblesse', 'habits_cour', 'manteaux', 'capuchons', 'chapeaux', 'chaperons', 'meubles', 'livres', ...IDS_BIJOUX, 'fil', 'lin',
-      // Chapitre 6 : les bouteilles se vendent, en attendant le vin.
+      // Chapitre 6 : les bouteilles se vendent, c'est tout.
       'bouteilles'];
     // Les minerais, les pierres brutes et le charbon de bois vont aux fours, dont les recettes ont leur table à part.
     const auFour = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)).concat(Object.values(PIERRES).map((p) => p.brute), 'charbon_bois'));

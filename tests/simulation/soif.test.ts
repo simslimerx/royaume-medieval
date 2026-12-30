@@ -116,7 +116,10 @@ describe('l’outre et la cruche', () => {
     e = pret(ok(S.faireCruche(e)).etat);
     const id = e.meubles.at(-1)!.id;
     expect(alerte(e, 'eau_loin')).toBeUndefined();
+    // Il ne buvait plus que du vin : l'eau qu'il boit au puits en remplissant la cruche lui éclaircit la tête.
+    e = soif({ ...e, simulation: { ...e.simulation!, vin: { depuis: 0, millesimes: [], verres: { [S.ID_JOUEUR]: { pas: e.simulation!.pas, sec: 3 } } } } }, 0.05);
     e = jusqua(ok(S.remplirCruche(e, id)).etat, (x) => x.simulation!.soif!.cruches[id] === 8);
+    expect(e.simulation!.vin!.verres[S.ID_JOUEUR]!.sec).toBeUndefined();
     expect(S.lireSoif(e)!.reserves).toMatchObject([{ id, gorgees: 8, plein: 8 }]);
     expect(refus(S.remplirCruche(e, id))).toMatch(/pleine/);
     e = jusqua(soif(changer(e, { x: d.x + 27, y: d.y + 14, chemin: [] }), 0.65), (x) => moi(x).besoins.soif! < 0.1, 3);

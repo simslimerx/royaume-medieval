@@ -13,7 +13,7 @@ import { meublesActifs } from './effets';
 import { MINUTES_JOUR, type Monde, RIEN, mettre, noter, quantite, vue } from './monde';
 import { niveauPour, rangDuNiveau } from './richesse';
 import { conteneursDe, enTout, prendre } from './stocks';
-import { seSoigneDesRangs } from './treilles';
+import { aDesRangs, seSoigneDesRangs } from './treilles';
 import type { EtatVin, Millesime } from './vin-etat';
 
 /**
@@ -24,12 +24,14 @@ import type { EtatVin, Millesime } from './vin-etat';
  * qui s'ajoute est de l'année ; ce qui manque a été bu, et l'on boit toujours le plus jeune. Le porter d'un tonneau à l'autre ne change donc rien.
  */
 type Sim = Pick<Monde, 'sim'>;
-const JOUR = MINUTES_JOUR;
 const ecrire = (m: Monde, v: Partial<EtatVin>): void => void (m.sim.vin = { ...m.sim.vin!, ...v });
 /** Le premier vin du pays. Sans effet s'il y en a déjà eu. Celui que gardait une ancienne partie compte de ce jour. */
 export const ouvrirVin = (m: Monde): void => { m.sim.vin ??= { depuis: m.sim.pas, millesimes: [], verres: {} }; };
-/** Ce pays s'est-il mis au vin : des rangs de vigne que l'on a plantés ou soignés (ceux qui dormaient déjà là ne comptent pas), un pressoir, ou du vin déjà bu ? Le marchand le sait. */
-export const seMetAuVin = (m: Pick<Monde, 'sim' | 'etat'>): boolean => !!m.sim.vin || seSoigneDesRangs(m) || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id));
+/**
+ * Le marchand apporte-t-il du vin ? Jamais sans vigne plantée, au moins un rang debout (décision du créateur) ; et là où l'on s'y est mis : des rangs plantés ou soignés, un
+ * pressoir, ou du vin déjà bu. De vieux rangs auxquels personne n'a touché ne l'attirent pas.
+ */
+export const seMetAuVin = (m: Monde): boolean => aDesRangs(m) && (!!m.sim.vin || seSoigneDesRangs(m) || m.etat.exterieurs.some((e) => e.type === 'pressoir' && estFait(m.etat, e.id)));
 
 // ───────────── Au tonneau ─────────────
 
@@ -104,7 +106,7 @@ export function vinATable(m: Monde, p: Personne): Personne {
   if (!v || p.statut === 'libre' || !enAge(m, p)) return p;
   const dernier = v.verres[p.id]?.pas;
   // Un quart de jour de marge : on ne mange pas toujours à la même heure.
-  if (dernier !== undefined && m.sim.pas - dernier < (joursEntreVerres(m, p) - 0.25) * JOUR) return p;
+  if (dernier !== undefined && m.sim.pas - dernier < (joursEntreVerres(m, p) - 0.25) * MINUTES_JOUR) return p;
   const s = tonneauPres(m, p);
   if (!s) return p;
   // Tiré d'un beau pichet, il fait un peu plus plaisir.
@@ -128,7 +130,7 @@ export const ardeurAuVin = (sim: Pick<Simulation, 'vin'>, id: string): number =>
 function manqueA(m: Monde, p: Personne): number {
   const x = m.sim.vin?.verres[p.id];
   if (!x || !maison(p) || aisanceDe(m) < VIN.manque.aisance) return 0;
-  const jours = (m.sim.pas - x.pas) / JOUR;
+  const jours = (m.sim.pas - x.pas) / MINUTES_JOUR;
   return jours > Math.max(VIN.manque.jours, VIN.manque.verres * joursEntreVerres(m, p)) && jours <= VIN.oubli ? jours : 0;
 }
 
@@ -163,7 +165,7 @@ export function tenirVin(m: Monde): void {
     if (manqueA(m, p) && p.moral > VIN.manque.plancher) mettre(m.sim.personnes, i, { ...p, moral: Math.max(VIN.manque.plancher, p.moral - VIN.manque.entrain) });
   });
   const la = new Set(m.sim.personnes.map((p) => p.id));
-  const restent = Object.entries(m.sim.vin!.verres).filter(([id, x]) => la.has(id) && m.sim.pas - x.pas <= VIN.oubli * JOUR);
+  const restent = Object.entries(m.sim.vin!.verres).filter(([id, x]) => la.has(id) && m.sim.pas - x.pas <= VIN.oubli * MINUTES_JOUR);
   if (restent.length !== Object.keys(m.sim.vin!.verres).length) ecrire(m, { verres: Object.fromEntries(restent) });
 }
 

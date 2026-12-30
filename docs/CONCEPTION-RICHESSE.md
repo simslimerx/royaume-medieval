@@ -1570,7 +1570,7 @@ Sources : [Franc-fief, étude HAL](https://halshs.archives-ouvertes.fr/halshs-01
 | nature | `massif_fleurs` | Massif de fleurs | 2 | 16 | 14 | oui |
 | nature | `lampadaire` | Lampadaire | 3 | 46 | 15 | oui |
 | nature | `cerisier` | Cerisier | 3 | 36 | 16 | oui |
-| nature | `rang_vigne` | Rang de vigne | 3 | 9,6 | 17 | oui |
+| nature | `rang_vigne` | Rang de vigne | 3 | 9,6 | 17 | non |
 | nature | `olivier` | Olivier | 3 | 51 | 17 | oui |
 | nature | `arbre_bleu` | Arbre bleu | 4 | 64 | 18 | non |
 | culture | `raves` | Culture : raves | — | — | 1 | oui |

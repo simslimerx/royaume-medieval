@@ -30,7 +30,7 @@ export const VIN = {
   /** À la fête : tonnelets par convive, et combien de fois plus d'entrain. Pas assez pour tous : on n'en sert pas. */
   fete: { parTete: 0.1, entrain: 1.5 },
 
-  /** Ce qu'en apporte le marchand, à son premier passage de chaque saison, à qui a planté ou soigné des rangs de vigne, a un pressoir ou déjà du vin (`seMetAuVin`). */
+  /** Ce qu'en apporte le marchand, à son premier passage de chaque saison, à qui a de la vigne plantée et s'y est mis (`seMetAuVin`). */
   marchand: 4,
 } as const;
 

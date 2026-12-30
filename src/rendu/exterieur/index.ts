@@ -224,10 +224,10 @@ function creerCloturePercee(type: string, trace: Vec[], portails: readonly Porta
   ];
 }
 
-const FOURNITURES: Record<string, Fourniture> = { muret_pierre: 'pierres', grille_fer: 'pierres', haie: 'plants' };
+const FOURNITURES: Record<string, Fourniture> = { muret_pierre: 'pierres', grille_fer: 'pierres', haie: 'plants', rang_vigne: 'plants' };
 
 /** Clôture ou haie bâtie par endroits. `de` se compte le long du tracé, boucle fermée comprise. `tombe` : là, ni cordeau ni matériaux. */
-function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly MorceauBati[], options: { graine?: number; modele?: number; ferme?: boolean; portails?: readonly PortailADessiner[]; usure?: number }, tombe: readonly Plage[] = []): ObjetScene[] {
+function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly MorceauBati[], options: { graine?: number; modele?: number; ferme?: boolean; portails?: readonly PortailADessiner[]; usure?: number; vendange?: boolean }, tombe: readonly Plage[] = []): ObjetScene[] {
   const fiche = ficheExterieur(type);
   const depart = trace[0];
   if (fiche?.mode !== 'trace' || !depart) throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
@@ -253,7 +253,7 @@ function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly Morceau
   const pousses = [0, 0.25, 0.5, 0.75].flatMap((k) => unir(bati.filter((m) => m.famille === 'trace' && m.etat === 'pousse' && cran(m.part) === k).map((m) => ({ de: m.de, a: m.de + longueur(m) }))).map((p) => ({ ...p, part: k })));
   const reste = manques(unir([...plein, ...pousses]), total);
   const aTendre = tombe.length ? manques(unir([...plein, ...pousses, ...tombe]), total) : reste;
-  const entier = { graine, modele, ferme, usure: options.usure };
+  const entier = { graine, modele, ferme, usure: options.usure, ...(options.vendange && { vendange: true }) };
   const res: ObjetScene[] = [];
   const r = fiche.largeur / 2 + 0.5;
   if (plein.length) {

@@ -1,3 +1,4 @@
+import { RANG, arracherLesRangs, cepsEnTrop, plantation, planterLeRang, rangsTousFaits, recenserLesRangs, reprendreDesRangs } from './treilles';
 import { PASSAGE, finitionNeuve, quantiteEnClair, coutAmelioration, coutExterieur, coutMeuble, devisMaison, recettePoste, recetteExterieur, recetteMeuble } from '../economie';
 import { ficheExterieur } from '../donnees/exterieur';
 import { FINITIONS, type IdFinition } from '../donnees/finitions';
@@ -161,7 +162,7 @@ const mesureDe = (x: Objet): number => {
 };
 /** Recette d'un objet entier, ou null s'il n'en a pas : il existe alors aussitôt posé. */
 function besoinObjet(genre: Fait['genre'], type: string, mesure: number): Besoin | null {
-  if (IMMEDIATS.has(genre)) return null;
+  if (IMMEDIATS.has(genre) && type !== RANG) return null;
   try {
     if (genre === 'meuble') {
       const r = recetteMeuble(type);
@@ -221,7 +222,8 @@ function calculerBesoin(etat: EtatJeu, c: Chantier): Besoin | null {
   const x = objetDe(etat, c);
   if (!x) return null;
   if (c.etape === 'pose') return { heures: HEURES_POSE, materiaux: {}, metier: 'paysan', niveau: 1 };
-  if (c.genre !== 'amelioration') return auTarif(besoinObjet(x.genre, x.o.type, mesureDe(x)), x.o.type, c.tarif);
+  // Un rang de vigne se plante par tranches (`treilles.ts`).
+  if (c.genre !== 'amelioration') return auTarif(besoinObjet(x.genre, x.o.type, x.genre === 'trace' && c.mesure !== undefined ? c.mesure : mesureDe(x)), x.o.type, c.tarif);
   if (!c.vers) return besoinPalier(x.genre, x.o.type, c.type!, tarifDe(etat, c.id));
   const k = coutAmelioration(x.o.type, finitionDe(etat, x.o as MeublePose), c.vers!);
   return { heures: k.jours * HEURES_JOURNEE, materiaux: k.materiaux, metier: 'menuisier', niveau: FINITIONS[c.vers!].niveau };
@@ -333,7 +335,7 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
     return { x: p.x, y: p.y, portee: Math.hypot(t.l, t.h) / 2 + 1 };
   }
   if (x.genre === 'exterieur') return { x: x.o.x, y: x.o.y, portee: rayonGenant(x.o) + 1.1 };
-  if (x.genre === 'trace' && !x.o.ponts?.length) {
+  if (x.genre === 'trace' && x.o.type !== RANG && !x.o.ponts?.length) {
     const p = x.o.trace[Math.floor(part * x.o.trace.length)]!;
     if (coutEn(grilleDe(etat), p) > 0) return { x: p.x, y: p.y, portee: 2 };
   }
@@ -387,7 +389,7 @@ export function abandonner(m: Monde, c: Chantier): void {
   if (c.etape === 'pose' && c.type && !reprendreLit(m, c.id)) rendre(m, besoinObjet('meuble', c.type, c.mesure ?? 1)?.materiaux ?? {}, TAUX_DEMOLITION, c.x, c.y);
 }
 
-let reglee: { etat: Pick<EtatJeu, 'maisons' | 'meubles' | 'exterieurs' | 'traces'>; faits: unknown; batis: unknown; ouverts: string } | null = null;
+let reglee: { etat: Pick<EtatJeu, 'maisons' | 'meubles' | 'exterieurs' | 'traces'>; faits: unknown; batis: unknown; ouverts: string; ceps: unknown } | null = null;
 const ouvertsVus = memoire<string>();
 const ouverts = (m: Monde): string => ouvertsVus([m.sim.chantiers, version(m.sim.chantiers)], () => m.sim.chantiers.map((c) => c.id).join());
 
@@ -421,6 +423,7 @@ export function toutEstFait(m: Monde, offert = false): void {
   m.sim.faits = toutesLesChoses(m.etat).map((x) => ({ ...enregistrer(m.etat, x, 1), ...(offert && { offert: true as const }) }));
   m.sim.batis = m.etat.maisons.map((h) => batiEntier(h, offert));
   for (const c of [...m.sim.chantiers]) abandonner(m, c);
+  rangsTousFaits(m);
   publier(m);
 }
 /** Une maison déjà debout devient au joueur, avec ses meubles, son jardin et sa clôture : tout y est fait, et tout y vaut son prix. À appeler une fois l'état complété. */
@@ -428,12 +431,13 @@ export function inscrireBati(m: Monde, l: { maison: PlanMaison; meubles: EtatJeu
   if (m.sim.batis) m.sim.batis = [...m.sim.batis, batiEntier(l.maison, false)];
   if (m.sim.faits) m.sim.faits = [...m.sim.faits, ...toutesLesChoses({ ...m.etat, meubles: l.meubles, exterieurs: l.exterieurs, traces: l.traces }).map((x) => enregistrer(m.etat, x, 1))];
   inscrireTraces(m, l.traces);
+  reprendreDesRangs(m, l.traces);
   publier(m);
 }
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */
 export const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
 /** Quelque chose attend-il d'être démoli ? À revoir toutes les heures (`temps.ts`). */
-export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined)) || m.sim.chantiers.some((c) => c.absent !== undefined);
+export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined)) || m.sim.chantiers.some((c) => c.absent !== undefined) || cepsEnTrop(m);
 const batisEnTrop = memoire<boolean>();
 
 /**
@@ -444,10 +448,10 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   if (!m.sim.faits || !m.sim.batis) toutEstFait(m);
   const { maisons, meubles, exterieurs, traces } = m.etat;
   const r = reglee;
-  if (r && r.etat.maisons === maisons && r.etat.meubles === meubles && r.etat.exterieurs === exterieurs && r.etat.traces === traces && r.faits === m.sim.faits && r.batis === m.sim.batis && r.ouverts === ouverts(m) && !enSuspens(m)) return;
+  if (r && r.etat.maisons === maisons && r.etat.meubles === meubles && r.etat.exterieurs === exterieurs && r.etat.traces === traces && r.faits === m.sim.faits && r.batis === m.sim.batis && r.ouverts === ouverts(m) && r.ceps === m.sim.treilles?.ceps && !enSuspens(m)) return;
   // Pour lire ou commander : la dernière fois, avec exactement les mêmes choses, il n'y avait rien à changer.
   const { origine, sim } = m;
-  const recues = [maisons, meubles, exterieurs, traces, m.etat.dallages, m.etat.ponts, sim.faits, sim.batis, origine.chantiers, sim.caravane, sim.enleves, sim.ouvrages, sim.montagne, m.etat.enceintes, demolir ? null : grilleDe(m.etat).numero];
+  const recues = [maisons, meubles, exterieurs, traces, m.etat.dallages, m.etat.ponts, sim.faits, sim.batis, origine.chantiers, sim.caravane, sim.enleves, sim.ouvrages, sim.montagne, m.etat.enceintes, sim.treilles?.ceps, demolir ? null : grilleDe(m.etat).numero];
   // Ce qui est rangé dépend aussi de l'heure : on refait.
   const intactes = version(sim.chantiers) === 0 && !sim.ranges?.length;
   if (!demolir && intactes && regleesSansRien?.every((x, i) => x === recues[i])) return;
@@ -463,7 +467,7 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   if (m.etat.simulation!.faits !== m.sim.faits || m.etat.simulation!.batis !== m.sim.batis) publier(m);
   // Une étape sans plus rien à faire passe à la suivante.
   for (const c of [...m.sim.chantiers]) if (c.genre === 'maison' && maisonDe(m.etat, c.id)) situerEtape(m, c);
-  if (demolir) reglee = { etat: { maisons, meubles, exterieurs, traces }, faits: m.sim.faits, batis: m.sim.batis, ouverts: ouverts(m) };
+  if (demolir) reglee = { etat: { maisons, meubles, exterieurs, traces }, faits: m.sim.faits, batis: m.sim.batis, ouverts: ouverts(m), ceps: m.sim.treilles?.ceps };
   else if (intactes && cachetDe(m) === avant) regleesSansRien = recues;
 }
 let regleesSansRien: readonly unknown[] | null = null;
@@ -662,6 +666,10 @@ function situerEtape(m: Monde, c: Chantier): void {
 
 function accorderObjets(m: Monde, demolir: boolean): void {
   accorderRanges(m);
+  if (!m.sim.ouvrages) {
+    recenserLesRangs(m);
+    if (demolir) arracherLesRangs(m);
+  }
   const { etat } = m;
   const faits: Fait[] = [];
   let change = false;
@@ -671,6 +679,17 @@ function accorderObjets(m: Monde, demolir: boolean): void {
     const { id, type } = x.o;
     vus.add(id);
     const f = faitDe(etat, id);
+    if (x.genre === 'trace' && type === RANG) {
+      // Ce qui en est planté se lit dans la terre, pas ici : un vieux rang que l'on allonge a un chantier, lui aussi.
+      const p = plantation(m, x.o);
+      const c = m.sim.chantiers.find((k) => k.id === id);
+      if (f) faits.push(f);
+      else if (!p) { faits.push(enregistrer(etat, x, 1)); change = true; }
+      if (p && !c) ajouterA(m.sim.chantiers, { ...nouveauChantier(id, 'trace', 'ouvrage', caseLibre(grilleDe(etat), p.ou, 4) ?? p.ou), type, mesure: p.mesure });
+      else if (p && c!.mesure !== p.mesure) remplacer(m.sim.chantiers, { ...c!, mesure: p.mesure });
+      else if (!p && c) abandonner(m, c);
+      continue;
+    }
     if (f) {
       const p = placeDe(etat, x);
       if (p.x !== f.x || p.y !== f.y || f.enTrop !== undefined) {
@@ -715,7 +734,7 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       faits.push(f);
       continue;
     }
-    const vegetal = f.genre === 'exterieur' && VEGETAL.has(ficheExterieur(f.type)?.categorie ?? '');
+    const vegetal = f.type === RANG || f.genre === 'exterieur' && VEGETAL.has(ficheExterieur(f.type)?.categorie ?? '');
     const b = !vegetal && !enleves.has(f.id) && auTarif(besoinObjet(f.genre, f.type, f.mesure ?? 1), f.type, f.tarif);
     if (b && !(f.enTrop !== undefined && tropTard(m, f.enTrop))) {
       faits.push(f.enTrop === undefined ? { ...f, enTrop: m.sim.pas } : f);
@@ -789,7 +808,10 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
   for (const [r, q] of entrees(apporte)) poserASol(m, r, q, c.x, c.y);
   const x = objetDe(m.etat, c)!;
   const qualite = Math.max(0.1, Math.min(1, c.heures > 0 ? c.soin / c.heures : 1));
-  if (c.genre === 'amelioration' && !c.vers) {
+  if (c.type === RANG && x.genre === 'trace') {
+    planterLeRang(m, x.o, c.mesure ?? 0);
+    if (!m.sim.faits!.some((f) => f.id === c.id)) m.sim.faits = [...m.sim.faits!, enregistrer(m.etat, x, qualite)];
+  } else if (c.genre === 'amelioration' && !c.vers) {
     // Le même objet, au palier suivant : son contenu et le choix de ses cases ne bougent pas.
     const type = c.type!;
     const changer_ = <T extends { id: string; type: string }>(l: readonly T[]): T[] => l.map((o) => (o.id === c.id ? { ...o, type } : o));
@@ -872,15 +894,17 @@ function unAuMetre(o: OuvrageAuMetre): Besoin | null {
   for (const x of l) for (const [r, q] of entrees(x.materiaux)) materiaux = changer(materiaux, r, q);
   return { heures: l.reduce((s, x) => s + x.heures, 0), materiaux, metier: l[0]!.metier, niveau: Math.max(...l.map((x) => x.niveau)) };
 }
+/** Un mètre de cet ouvrage ; null : il est gratuit. Un rang de vigne se paie toujours (`IMMEDIATS`). */
+const besoinAuMetreDe = (etat: EtatJeu, o: OuvrageAuMetre): Besoin | null => (etat.simulation?.ouvrages ? unAuMetre(o) : o.genre === 'trace' && o.type === RANG && etat.simulation && !etat.simulation.seulement ? besoinObjet('trace', o.type, 1) : null);
 /** Le devis de ce qu'on est en train de tracer. `quantite` : mètres (mur, clôture, pont), mètres carrés (chemin) ou pièces (portail). Tout est à zéro tant que ces ouvrages sont gratuits. */
 export function devisAuMetre(etat: EtatJeu, o: OuvrageAuMetre, quantite: number): DevisChantier {
-  const b = etat.simulation?.ouvrages ? unAuMetre(o) : null;
+  const b = besoinAuMetreDe(etat, o);
   if (!b) return { materiaux: [], heures: 0, jours: 0 };
   return devisDe(etat, fois(b.materiaux, quantite), b.heures * quantite);
 }
 export const devisDe = (etat: EtatJeu, voulu: Contenu, heures: number): DevisChantier => ({ materiaux: enLignes(voulu, voulu, disponible(etat)), heures, jours: heures / SANS_METIER.habilete / HEURES_BATIES_PAR_JOUR });
 const besoinOuvrage = (etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Besoin | null => {
-  if (estOuvrageAuMetre(o)) return etat.simulation?.ouvrages ? unAuMetre(o) : null;
+  if (estOuvrageAuMetre(o)) return besoinAuMetreDe(etat, o);
   if (o.genre === 'meuble' || o.genre === 'exterieur') return besoinObjet(o.genre, o.type, 1);
   const r = recetteDe(o.genre, o.type);
   return { heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON, materiaux: r.materiaux, metier: r.metier, niveau: niveauDe(o.genre, o.type) };

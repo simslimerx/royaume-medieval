@@ -31,10 +31,10 @@ import { estOffert, niveauObjet } from './richesse';
 import type { EtapeFournee, EtatFours, Fournee } from './fours-etat';
 import { type Monde, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { assezPartout, lancerCeQuiManque, mainDeLaFournee, triVoulu } from './production';
-import { conteneursDe, poserASol, prendre, horsDesFeux } from './stocks';
+import { conteneursDe, placePour, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { matiereTriee } from './roles';
-import { type Travail, sourceDe } from './travaux';
+import { type Travail, estInaccessible, sourceDe } from './travaux';
 import { gardeEnTout } from './entrepots';
 import { entrer } from './garde-manger';
 import { ouvrirVin } from './vin';
@@ -431,6 +431,22 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   }
   return `Plus de charbon pour ${ATELIERS[r.atelier].ton} : il faut encore ${direCombustible(resteAChauffer(r, f))}. Une meule à charbon en fait avec du bois.`;
 }
+/**
+ * PAS DE PRESSAGE SANS TONNEAU (décision du créateur) : ce qu'il reste de place pour le vin dans les rangements qui le prennent, une fois rentré celui qui
+ * traîne, que l'on porte, ou qui se fait déjà. Le sac du départ ne compte pas.
+ */
+export function placeDuVin(m: Monde, sauf?: string): number {
+  const libre = m.sim.stocks.reduce((s, x) => s + (x.genre === 'reserve' && !x.baluchon && !estInaccessible(m, x.id) ? placePour(m.etat, x, 'vin') : 0), 0);
+  const dehors = m.sim.stocks.reduce((s, x) => s + (x.genre === 'sol' ? quantite(x.contenu, 'vin') : 0), 0) + m.sim.personnes.reduce((s, p) => s + (p.statut === 'libre' ? 0 : quantite(p.porte, 'vin')), 0);
+  const promis = etat(m).fournees.reduce((s, f) => { const r = f.id !== sauf && (f.etape !== 'charger' || f.fait > 0) ? recetteDe(f.recette) : undefined; return s + (r?.produit.ressource === 'vin' ? (f.etape === 'prete' ? quantite(f.apporte, 'vin') : attendue(m, r, f)) : 0); }, 0);
+  return libre - dehors - promis;
+}
+/** Le raisin attend dans le pressoir, le vin dans la cuve : ni l'un ni l'autre ne s'y perd. */
+function fauteDeTonneau(m: Monde, r: RecetteFour, f: Fournee): string | null {
+  if (r.produit.ressource !== 'vin' || f.etape === 'cuire') return null;
+  if (f.etape === 'prete') return placeDuVin(m, f.id) >= quantite(f.apporte, 'vin') - PETIT ? null : 'Pose un tonneau pour ranger ce vin : il attend dans la cuve, sans se perdre.';
+  return placeDuVin(m, f.id) >= attendue(m, r, f) - PETIT ? null : 'Pose un tonneau pour presser : le vin n’aurait nulle part où aller. Le raisin attend dans le pressoir, sans se perdre.';
+}
 /** Pourquoi il n'avance pas, en une phrase ; null : il peut se faire. `sauf` : la personne qui demande. L'outil est déjà vérifié. */
 export function blocageFour(m: Monde, t: Travail, sauf?: string): string | null {
   if (t.genre === 'trier') return siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, METIERS_PIERRES)) ? null : `Il faut ${nommer(METIERS_PIERRES)} pour dégrossir ces pierres.`;
@@ -439,7 +455,7 @@ export function blocageFour(m: Monde, t: Travail, sauf?: string): string | null 
   if (!f || !r) return null;
   // Inutile d'y porter ce que personne ne saura cuire ; mais chacun peut porter, surveiller et sortir.
   const faute = f.etape === 'charger' ? fauteDeMetier(m, r, t.genre !== 'apporter_materiaux' ? sauf : undefined) : null;
-  return faute ?? (t.genre === 'apporter_materiaux' && !t.transport ? phraseManque(m, r, f) : null);
+  return faute ?? (t.genre === 'apporter_materiaux' ? (t.transport ? null : phraseManque(m, r, f)) : fauteDeTonneau(m, r, f));
 }
 
 // ───────────── Y porter ─────────────
