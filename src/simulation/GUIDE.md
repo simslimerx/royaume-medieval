@@ -820,6 +820,7 @@ Même réglage, `activerCultures`. À ne pas confondre avec `ranges` (`mobilier.
 
 ## Corrections de la v3.042 (ce que l'écran lit)
 
+- **Alerte en court** : `Alerte.court?: { titre, etat }`, les deux lignes du haut de la carte (« Pas de feu », « Hiver dans 2 jours »), sur chaque alerte qui peut être `grave`. Une nouvelle alerte grave doit avoir les siennes ; sans elles, l'écran montre `phrase` en entier. Chaque cas a son essai (`alertes-courtes.test.ts`).
 - **Alerte avec un meuble à poser** : `Alerte.poser?: { type, nom, maisonId? }`, sur `feu`, `cuire` et `sante:<id>` (froid, sans feu). Bouton `nom` (« Poser un foyer ») : prendre le meuble `type` en main, vue sur `ou`. Absent dès qu'un foyer est posé, même pas encore bâti. `feu` paraît dès le toit posé (`info`), puis `attention` vingt jours avant l'hiver et `grave` douze jours avant.
 - **Santé basse** : `sante:<id>` reste (`attention`) tant que la santé est sous la moitié, même quand plus rien n'affaiblit.
 - **Charger la charrette** : `{ genre: 'charger', point }` accepte un tas, le sac du départ ou une réserve touchée, même dans la maison (la charrette attend devant la porte). Du sac, les vivres et les graines restent au sec tant qu'il y a autre chose. Refus : `raison`, prête à afficher.
