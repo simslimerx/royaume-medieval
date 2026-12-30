@@ -8,6 +8,7 @@ import { auDebutDe, auRang, regler, unVillage, uneVille, village } from '../../s
 import * as M from '../../src/modele';
 import { type Alea, creerAlea } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
+import { ACHATS } from '../../src/simulation/donnees/attelage';
 import { FONDER } from '../../src/simulation/donnees/familles';
 import { TOIT } from '../../src/simulation/donnees/village';
 import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
@@ -181,6 +182,51 @@ describe('l’argent de ta famille', () => {
     x = jusqua(x, (y) => y.simulation!.personnes.some((p) => p.parente?.conjoint === S.ID_JOUEUR), 10, 'noces', 1);
     expect(x.simulation!.lignee!.livre.at(-1)!.n).toBeGreaterThanOrEqual(50);
     expect(installees(x)[0]!.membres.some((m) => m.id === promise)).toBe(false);
+  });
+});
+
+describe('chez le marchand, et chez le seigneur', () => {
+  /** Le marchand tient son étal ; de quoi payer, loger et nourrir des bêtes. */
+  const auMarche = (): EtatJeu => {
+    let e = jusqua(avecPieces(donner(D.e, 'pain', 200, { x: D.o.x + 9, y: D.o.y + 9 }), 900), (x) => x.simulation!.personnes.some((p) => p.etal?.etape === 'tenir'), 20, 'marchand', 3);
+    for (const i of [0, 1, 2]) e = donner(e, 'fourrage', 90, { x: D.o.x + 12 + 3 * i, y: D.o.y + 12 });
+    return avecPieces(e, 2000);
+  };
+  const bourse = (e: EtatJeu): number => e.simulation!.personnes.find((p) => p.etal)!.etal!.bourse;
+  it('un âne, un cheval, une charrette : leur prix entre dans sa bourse, et il peut t’en acheter davantage', () => {
+    const e = auMarche();
+    let x = e;
+    for (const [quoi, geste] of [['ane', (y: EtatJeu) => S.acheterBete(y, 'ane')], ['cheval', S.acheterCheval], ['charrette', S.acheterCharrette]] as const) {
+      const b = faire(x, ok(geste(x)), quoi, 'geste');
+      expect(pieces(x) - pieces(b), quoi).toBe(ACHATS.prix[quoi]);
+      expect(bourse(b) - bourse(x), quoi).toBe(ACHATS.prix[quoi]);
+      x = b;
+    }
+    // Un lot que sa bourse du matin ne pouvait pas payer.
+    const etal = x.simulation!.personnes.find((p) => p.etal)!;
+    const pres = (y: EtatJeu, n: number): EtatJeu => donner(avecSim(y, { personnes: y.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: etal.x + 2, y: etal.y + 2, chemin: [] } : p)) }), 'tissu', n, { x: etal.x + 3, y: etal.y + 3 });
+    let n = 5;
+    while (S.echanger(pres(e, n), { tissu: n }, {}).ok) n += 5;
+    expect((S.echanger(pres(e, n), { tissu: n }, {}) as { raison: string }).raison).toMatch(/dans sa bourse/);
+    const riche = pres(x, n);
+    const vendu = ok(S.echanger(riche, { tissu: n }, {})).etat;
+    comparerArgent(riche, vendu, 'vente');
+    expect(pieces(vendu) - pieces(riche)).toBe(bourse(riche) - bourse(vendu));
+  });
+  it('du terrain : le seigneur prend le prix annoncé, ni plus ni moins', () => {
+    const e = avecSim(D.e, { pieces: 900, terrainOffert: 0 });
+    // Une bande de trois mètres, juste au-delà de ce que l'on a.
+    const y0 = Math.floor(D.o.y) + 15;
+    let x0 = Math.floor(D.o.x) + 10;
+    while (M.estAMoi(e, x0, y0)) x0--;
+    const bord = Array.from({ length: 30 }, (_, i) => ({ x: x0 - (i % 3), y: y0 + Math.floor(i / 3) })).filter((c) => !M.estAMoi(e, c.x, c.y));
+    const d = S.devisAchat(e, bord);
+    expect(d.pieces).toBeGreaterThan(0);
+    const b = ok(S.acheterTerrain(e, bord)).etat;
+    comparerArgent(e, b, 'terrain', -d.pieces);
+    expect(pieces(b)).toBe(900 - d.pieces);
+    comparer(ecarts(e), b, 'terrain');
+    comparerGreniers(e, b, 'terrain');
   });
 });
 
