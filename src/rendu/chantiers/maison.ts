@@ -2,7 +2,7 @@ import type { MateriauMur, MateriauToit } from '../../donnees/materiaux';
 import { type OuverturePlacee, type PlanMaison, SANS_SOL, contoursExterieurs, noeudsMur, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { centreDeGravite, contient } from '../../modele/geometrie';
 import { hacher } from '../alea';
-import type { ObjetScene, Vec } from '../contrat';
+import type { Env, ObjetScene, Vec } from '../contrat';
 import { ajouter, contourEncre, remplir } from '../encre';
 import { neigeSur } from '../exterieur/neige';
 import { etatDe } from '../exterieur/saisons';
@@ -224,6 +224,9 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
   const surUnVieuxMur = (p: Vec): boolean => vieux.some((s) => surLeTrait(p, s.a, s.b));
   const neufs = murs.filter((m) => !surUnVieuxMur(entre(m.segment.a, m.segment.b, 0.5)));
   const chezLesVieux = (p: Vec): boolean => !!options.debout?.pieces.some((q) => contient(q.contour, p));
+  /** Ce qui reste à ouvrir, hors des murs qui tiennent déjà debout. */
+  const aOuvrir = baies.filter((q) => q.pose < 1 && !surUnVieuxMur(q.o.centre));
+  const reperer = (ctx: Ctx, env: Env): void => { for (const q of aOuvrir) repere(ctx, q, env); };
   const tout = boite((dehors.length ? dehors.flat() : segments.flatMap((s) => [s.a, s.b])));
 
   // ───────────── Le sol : terrain dégagé, cordeau, tranchées, solin ─────────────
@@ -278,6 +281,7 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
       }
       const fil = 1 - part(0.55, 1, a.fondations);
       if (fil > 0) cordeau(ctx, neufs, fil, g);
+      if (a.murs <= 0) reperer(ctx, env);
     },
     dessinerOmbre(ctx, env) {
       const k = 1 - part(0.55, 1, a.fondations);
@@ -326,6 +330,7 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
         const neige = (etatDe(env)?.neige ?? 0) * (1 - couvert);
         if (neige > 0.01) neigeSur(ctx, murs.flatMap((m) => emprisesMur(m, false)), neige * 0.75, env.nuit, { graine: g + 5, taille: 0.7 });
       }
+      reperer(ctx, env);
     },
     dessinerOmbre(ctx, env) {
       if (a.murs <= 0) return;
@@ -381,7 +386,7 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
           if (neige > 0.01) neigeSur(ctx, montees.map((p) => bande(p.a, p.b, p.ep * 0.8)), neige * 0.8, env.nuit, { graine: g, taille: 0.6 });
           if (t.lattis > 0) lattis(ctx, toit, t.pans, t.lattis, g);
         }
-        if (t.couvert <= 0) return;
+        if (t.couvert <= 0) return reperer(ctx, env);
         ctx.save();
         if (t.couvert < 1) {
           // Tranche de la couverture : elle projette une ombre franche sur les chevrons.
@@ -403,6 +408,8 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
         if (t.cheminee > 0 && options.cheminees) {
           for (const [i, c] of options.cheminees.entries()) monterCheminee(ctx, env, c, t.cheminee, g + i);
         }
+        // La couverture cache les murs : les mêmes repères, au même endroit, par-dessus elle.
+        reperer(ctx, env);
       },
       dessinerOmbre(ctx, env) {
         if (t.couvert >= 1) return ombreToit(ctx, toit, haut * 0.9, env);
@@ -655,6 +662,51 @@ function baieVide(ctx: Ctx, q: Baie, k: number): void {
       latte(ctx, 0, 0, L, w * 0.42, '#b98647', { graine: t.graine + 4, ep: 0.032, relief: 1.1 });
     }
   });
+}
+
+/** L'or de la porte que l'on propose en traçant (`src/jeu/interface/calque.ts`), éclairci : le bleu de la nuit l'éteindrait. Et le clair d'une vitre. */
+export const REPERE_PORTE = '#ffdc82';
+export const REPERE_FENETRE = '#f1fafd';
+/** Jusqu'où va le pas d'une porte, depuis l'axe du mur (m) : il dépasse du toit, sans sortir de l'image des murs. */
+const PAS_DE_PORTE = 0.84;
+
+/**
+ * Où sera une porte ou une fenêtre, du tracé à la pose. Une porte traverse le mur : un seuil doré, et son pas dehors. Une fenêtre reste
+ * dans le mur : une croisée claire, à quatre carreaux. De loin, le trait s'épaissit pour rester lisible ; sur la neige, la croisée bleuit. S'efface quand l'ouverture se pose.
+ */
+function repere(ctx: Ctx, q: Baie, env: Env): void {
+  const { t, o } = q;
+  const force = 1 - part(0.5, 0.95, q.pose);
+  if (force <= 0) return;
+  const w = t.m.epaisseur;
+  const l = t.l;
+  const trait = Math.min(0.085, 0.045 * Math.max(1, 26 / env.pxParM));
+  const cerner = (f: readonly Vec[], teinte: string, ep = trait): void => {
+    remplir(ctx, f, teinte);
+    filet(ctx, f, PALETTE.encre, ep, true);
+  };
+  ctx.save();
+  ctx.globalAlpha *= force;
+  dansBaie(ctx, q, () => {
+    if (o.ouverture.type === 'porte') {
+      if (o.segment.type === 'exterieur') {
+        // Le côté du dehors, dans le repère du mur.
+        const n = o.segment.normale;
+        const s = -Math.sin(t.m.angle) * n.x + Math.cos(t.m.angle) * n.y > 0 ? 1 : -1;
+        const pas = Array.from({ length: 13 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 12) * l * 0.5, y: s * (w / 2 + Math.sin((i * Math.PI) / 12) * (PAS_DE_PORTE - w / 2)) }));
+        cerner(pas, eclaircir(REPERE_PORTE, 0.35));
+      }
+      cerner(rectangle(0, 0, l, w + 0.12), REPERE_PORTE);
+    } else {
+      // Un peu plus large que le mur : ni une pierre ni une planche n'a cette forme.
+      const h = Math.max(0.5, w + 0.16);
+      const neige = borner((etatDe(env)?.neige ?? 0) * 2);
+      cerner(rectangle(0, 0, l + 0.06, h), neige > 0 ? melanger(REPERE_FENETRE, '#8fcbe8', neige) : REPERE_FENETRE, trait * 1.4);
+      filet(ctx, [{ x: 0, y: -h / 2 }, { x: 0, y: h / 2 }], PALETTE.encre, trait);
+      filet(ctx, [{ x: -l / 2 - 0.03, y: 0 }, { x: l / 2 + 0.03, y: 0 }], PALETTE.encre, trait);
+    }
+  });
+  ctx.restore();
 }
 
 /** Le bâti : dormant de chêne neuf, seuil, et la traverse d'une fenêtre. Pas encore de battant : on voit au travers. */

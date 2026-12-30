@@ -3295,6 +3295,73 @@ async function chantier(vue) {
   console.log(`On bâtit, on meuble et on dort chez soi (${vue}).`);
 }
 
+// ───────────── Où seront les portes et les fenêtres d'un chantier ─────────────
+
+let ouvreurs = null;
+/** Trois maisons arrêtées à chaque étape, puis une rallonge (`src/jeu/banc/ouvertures.ts`). */
+async function preparerOuvertures() {
+  if (ouvreurs) return ouvreurs;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, O] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ouvertures.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = O.maisonsEnChantier();
+  ouvreurs = { d, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(d.etats.trace) }), baies: Object.fromEntries(Object.entries(d.etats).map(([k, e]) => [k, e.maisons.flatMap(O.aOuvrir)])) };
+  await v.close();
+  return ouvreurs;
+}
+/** Du tracé au toit, chaque porte et chaque fenêtre à venir se distingue de son mur, et l'une de l'autre : de jour, le soir, la nuit, sous la neige, de près et de loin. */
+async function ouvertures(vue) {
+  const { d, texte, baies } = await preparerOuvertures();
+  const o = await paysNeuf(vue, 'ouvertures', undefined, texte);
+  const { page, lire, photo } = o;
+  const ECART = 26;
+  let moindre = [Infinity, ''];
+  await page.addStyleTag({ content: 'body.sans-barres * { visibility: hidden !important; transition: none !important; } body.sans-barres canvas.scene { visibility: visible !important; }' });
+  const regarder = async (nom, etat, heure, jour, ou, demi) => {
+    const e = d.etats[etat];
+    await lire(([maisons, simulation, h, j]) => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons, simulation: { ...simulation, pas: j * 1440 + Math.round(h * 60) }, horloge: { ...x.horloge, jour: j, heure: h, vitesse: 0 } }); s.version++; }, [e.maisons, e.simulation, heure, jour]);
+    await o.autour(d[ou], demi);
+    await photo(nom);
+    // On lit les couleurs de l'écran : le repère, et le mur ou le sol juste à côté.
+    // Sans les barres ni les bulles : un message qui passe cacherait une fenêtre.
+    await lire(() => document.body.classList.add('sans-barres'));
+    const image = (await page.screenshot()).toString('base64');
+    await lire(() => document.body.classList.remove('sans-barres'));
+    const vues = await lire(async ([liste, data]) => {
+      const b = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d');
+      c.drawImage(b, 0, 0);
+      const k = b.width / innerWidth;
+      const { camera } = window.jeu.session;
+      const lue = (p) => {
+        const q = camera.versEcran(p);
+        if (q.x < 4 || q.y < 4 || q.x > innerWidth - 4 || q.y > innerHeight - 4 || document.elementFromPoint(q.x, q.y)?.tagName !== 'CANVAS') return null;
+        const r = c.getImageData(Math.round(q.x * k) - 1, Math.round(q.y * k) - 1, 3, 3).data;
+        return [0, 1, 2].map((i) => { let s = 0; for (let j = i; j < r.length; j += 4) s += r[j]; return s / 9; });
+      };
+      return liste.map((q) => {
+        const la = (long, dehors) => ({ x: q.x + q.long.x * long + q.dehors.x * dehors, y: q.y + q.long.y * long + q.dehors.y * dehors });
+        // Le pas d'une porte, contre l'herbe à sa droite et à sa gauche ; un carreau de fenêtre, contre le mur. Une porte du dedans : son seuil, contre la cloison.
+        const [ici, autres] = q.type === 'porte' && !q.dedans ? [la(0, 0.52), [la(-0.85, 0.52), la(0.85, 0.52)]] : q.type === 'porte' ? [la(0, 0), [la(-0.85, 0), la(0.85, 0)]] : [la(0.18, 0.12), [la(-0.75, 0.12), la(0.75, 0.12)]];
+        return { type: q.type, dedans: q.dedans, ici: lue(ici), autres: autres.map(lue) };
+      }).filter((q) => q.ici && q.autres.every(Boolean));
+    }, [baies[etat].filter((q) => ou !== 'annexe' || q.x > d.annexe.x - 0.8 && q.x < d.annexe.x + 3 && !q.dedans), image]);
+    const ecart = (a, b) => { const e = Math.hypot(...a.map((x, i) => x - b[i])); if (e < moindre[0]) moindre = [e, nom]; return e; };
+    const [portes, fenetres] = ['porte', 'fenetre'].map((t) => vues.filter((q) => q.type === t));
+    verifier(portes.length && fenetres.length, `${nom} : une porte et une fenêtre au moins sont à l’écran (${JSON.stringify(vues)})`);
+    for (const q of vues) for (const a of q.autres) verifier(ecart(q.ici, a) > ECART, `${nom} : une ${q.type} à venir se distingue de ce qui l’entoure (${JSON.stringify(q)})`);
+    for (const p of portes) for (const f of fenetres) verifier(ecart(p.ici, f.ici) > ECART, `${nom} : une porte n’a pas l’air d’une fenêtre (${JSON.stringify([p, f])})`);
+  };
+  const [pres, loin] = [6, 13];
+  for (const etat of ['trace', 'murs_bas', 'murs_finis', 'toit']) for (const ou of ['bois', 'pierre']) await regarder(`${etat}-${ou}-jour`, etat, 13, 20, ou, pres);
+  for (const etat of ['trace', 'fondations', 'murs_debut', 'murs_finis', 'charpente']) await regarder(`${etat}-soir-de-loin`, etat, 19.8, 20, 'milieu', loin);
+  for (const etat of ['trace', 'murs_finis']) { await regarder(`${etat}-nuit`, etat, 23, 20, 'deux', pres); await regarder(`${etat}-neige`, etat, 13, 46, 'pierre', pres); }
+  await regarder('murs_finis-neige-soir', 'murs_finis', 19.8, 46, 'bois', pres);
+  await regarder('annexe-soir', 'annexe_murs', 19.8, 20, 'annexe', pres);
+  await o.contexte.close();
+  console.log(`Du tracé au toit, on voit où seront les portes et les fenêtres (${vue} ; plus petit écart de couleur : ${moindre[0].toFixed(0)}, ${moindre[1]}).`);
+}
+
 /** Cultiver : tracer, semer, voir pousser, protéger des oiseaux, moissonner. */
 async function champ(vue) {
   const o = await paysNeuf(vue, 'champ');
@@ -7924,7 +7991,7 @@ async function maFamille(vue) {
   console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre, des couleurs (${vue}).`);
 }
 
-const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -7948,7 +8015,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
   if (!options.vue || options.vue === 'carte') for (const v of ['portrait', 'paysage', 'ordinateur']) await pays(v);
