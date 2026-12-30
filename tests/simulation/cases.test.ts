@@ -6,6 +6,7 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
+import { casesLibres, donnerCase, partsDeCases, retirerCase } from '../../src/jeu/interface/entrepots';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { Vie } from '../../src/jeu/moteur/vie';
 import * as M from '../../src/modele';
@@ -341,6 +342,61 @@ describe('les casiers d’intérieur', { timeout: 60_000 }, () => {
     for (let h = 0; h < 24 * 15 && e.simulation!.chantiers.length; h += 4) e = S.avancer(e, 4);
     expect(e.meubles.find((x) => x.id === id)!.type).toBe('casier_pierre');
     expect(S.lireCases(e, id)).toMatchObject({ par: 100, cases: [{ choix: 'sable', ressource: 'sable', quantite: 22 }] });
+    verifierComptes(e);
+  });
+});
+
+describe('les cases, par ressource', () => {
+  const combien = (e: EtatJeu, id: string): Record<string, number> => Object.fromEntries(partsDeCases([S.lireCases(e, id)!]).map((x) => [x.ressource, x.cases]));
+  it('« + » en donne une de plus, même quand elle s’était servie toute seule', () => {
+    const { e: e0, id } = avecAire();
+    let e = mettre(e0, id, { bois: 60, pierre: 5 });
+    expect(combien(e, id)).toEqual({ bois: 2, pierre: 1 });
+    expect(casesLibres([S.lireCases(e, id)!])).toBe(7);
+    for (const n of [3, 4]) { e = ok(donnerCase(e, [id], 'bois')).etat; expect(combien(e, id)).toEqual({ bois: n, pierre: 1 }); }
+    e = ok(donnerCase(e, [id], 'paille')).etat;
+    expect(combien(e, id)).toEqual({ bois: 4, paille: 1, pierre: 1 });
+    expect(garde(e, id)).toEqual({ bois: 60, pierre: 5 });
+    expect([parTerre(e, 'bois'), parTerre(e, 'pierre')]).toEqual([0, 0]);
+    verifierComptes(e);
+  });
+  it('plus de case libre : « + » le dit, et rien ne bouge', () => {
+    const { e: e0, id } = avecAire();
+    const e = mettre(e0, id, { pierre: 395 });
+    expect(refus(donnerCase(e, [id], 'bois'))).toMatch(/plus de case libre/);
+  });
+  it('« − » rend une case vide ; pas vide, il le dit, et son contenu y reste', () => {
+    const { e: e0, id } = avecAire();
+    let e = regler(mettre(e0, id, { bois: 72 }), id, ['bois', 'bois', 'bois']);
+    let r = ok(retirerCase(e, [id], 'bois'));
+    expect(r.avis).toBeUndefined();
+    e = r.etat;
+    expect(combien(e, id)).toEqual({ bois: 2 });
+    for (let k = 0; k < 2; k++) {
+      r = ok(retirerCase(e, [id], 'bois'));
+      expect(r.avis).toBe('Elle sera libre quand elle sera vide.');
+      e = r.etat;
+      expect(combien(e, id)).toEqual({ bois: 2 });
+      expect(garde(e, id)).toEqual({ bois: 72 });
+    }
+    // Toutes rendues : il n'y a plus rien à reprendre.
+    expect(partsDeCases([S.lireCases(e, id)!])[0]!.retirable).toBe(false);
+    expect(refus(retirerCase(e, [id], 'bois'))).toMatch(/une fois vides/);
+    expect(parTerre(e, 'bois')).toBe(0);
+    verifierComptes(e);
+  });
+  it('d’un réglage case par case, dans le désordre, à « par ressource » : le même contenu, au grain près', () => {
+    const { e: e0, id } = avecAire();
+    let e = regler(mettre(e0, id, { bois: 55, pierre: 90, paille: 12 }), id, [null, 'pierre', 'paille', null, 'bois', null, 'pierre']);
+    const avant = garde(e, id);
+    expect(partsDeCases([S.lireCases(e, id)!]).reduce((n, x) => n + x.cases, 0) + casesLibres([S.lireCases(e, id)!])).toBe(10);
+    const suite: ['+' | '-', IdRessource][] = [['+', 'bois'], ['-', 'pierre'], ['+', 'paille'], ['-', 'bois'], ['-', 'paille'], ['+', 'pierre'], ['+', 'osier'], ['-', 'osier']];
+    for (const [quoi, r] of suite) {
+      const x = quoi === '+' ? donnerCase(e, [id], r) : retirerCase(e, [id], r);
+      if (x.ok) e = x.etat;
+      expect(garde(e, id), `${quoi} ${r}`).toEqual(avant);
+      for (const y of ['bois', 'pierre', 'paille'] as const) expect(parTerre(e, y)).toBe(0);
+    }
     verifierComptes(e);
   });
 });
