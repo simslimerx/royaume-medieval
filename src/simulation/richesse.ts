@@ -106,11 +106,15 @@ const rangAPortee = (r: EtatRichesse, avoir: number): number | null => (r.rang <
 const attente = (sim: Pick<Simulation, 'pas'>, r: EtatRichesse, rang: number): number => (r.refus?.rang === rang ? Math.max(0, RYTHME_RICHESSE.refus - passes(sim, r.refus.pas)) : 0);
 
 const demandeDesLivres = (rang: number): boolean => LIVRES_DU_RANG.rangs[rang] !== undefined;
-/** Une partie d'avant les livres s'ouvre : le rang qu'elle vise à ce moment garde ses conditions d'avant. Rien si ce rang n'en demande pas. */
-export function dispenserDesLivres(m: Monde): void {
-  const r = m.sim.richesse;
-  if (r && !r.savoir && demandeDesLivres(r.rang + 1)) m.sim.richesse = { ...r, savoir: { rang: r.rang + 1, dispense: true } };
-}
+/**
+ * À l'ouverture. Une partie d'avant les livres : le rang qu'elle vise à ce moment garde ses conditions d'avant. On la reconnaît à ce que rien n'est écrit dans `savoir` : dans
+ * une partie qui connaît les livres, ce champ vient avec le rang d'avant (`accepterRang`). L'état lui-même si ce rang n'en demande pas, ou si c'est déjà fait.
+ */
+export const dispenserDesLivres = (etat: EtatJeu): ResultatTache => {
+  const { roles, richesse: r } = etat.simulation ?? {};
+  if (!roles || !r || r.savoir || !demandeDesLivres(r.rang + 1)) return { ok: true, etat };
+  return commander(etat, (m) => { m.sim.richesse = { ...r, savoir: { rang: r.rang + 1, dispense: true } }; return undefined; });
+};
 /** Le rang dont la lettre tarde faute de livres, combien il en faut et combien on en a ; null : rien ne la retient. */
 function livresAttendus(m: Pick<Monde, 'etat' | 'sim'>, r: EtatRichesse, avoir: number): { rang: number; faut: number; la: number; jours: number } | null {
   const rang = rangAPortee(r, avoir);

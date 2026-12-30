@@ -100,6 +100,8 @@ describe('des livres chez soi', () => {
   });
 });
 
+/** Des sauvegardes écrites par le jeu en ligne (v6.000), jouées par lui jusqu'à ces rangs. */
+const { parties: enLigne } = JSON.parse(readFileSync(new URL('../interface/parties-v6-000.json', import.meta.url), 'utf8')) as { parties: Record<string, string> };
 describe('les rangs qui en demandent', () => {
   const seuil = (niveau: number): number => NIVEAUX_RICHESSE[niveau - 1]!.seuil;
   const valant = (e: EtatJeu, avoir: number): EtatJeu => avecSim(e, { pieces: e.simulation!.pieces + avoir - S.avoirDe(e).total });
@@ -134,31 +136,35 @@ describe('les rangs qui en demandent', () => {
     expect(M.deserialiser(M.serialiser(loin))).toMatchObject({ ok: true, etat: { simulation: { richesse: { savoir: { rang: 5 } } } } });
     expect(porte(S.avancer(valant(loin, seuil(21) + 5000), 2))).toBeNull();
   });
-  it('une partie commencée avant les livres : le rang visé à l’ouverture n’en demande pas, le suivant si', () => {
-    // Une vraie sauvegarde de la version 4.049, menée au rang 4, à deux pas du rang 5.
-    const { parties } = JSON.parse(readFileSync(new URL('../interface/parties-v4-049.json', import.meta.url), 'utf8')) as { parties: Record<string, string> };
-    const r = M.deserialiser(parties['mine et demeure']!);
+  it.each([[4, 5], [5, 6]])('une partie du jeu en ligne, au rang %i : le rang %i ne demande pas de livres, et sa lettre part sans retard', (rang, vise) => {
+    const r = M.deserialiser(enLigne[`rang ${rang}`]!);
     if (!r.ok) throw new Error(r.raison);
-    expect(r.etat.simulation!.roles).toBeUndefined();
-    const aRang = (rang: number): EtatJeu => avecSim(r.etat, { richesse: { ...r.etat.simulation!.richesse!, rang, niveau: rang * 5 } });
-    const e = peupler(aRang(4));
-    expect(e.simulation!.richesse!.savoir).toEqual({ rang: 5, dispense: true });
+    // Le jeu en ligne avait déjà les rôles des meubles : c'est ce qui trompait.
+    expect(r.etat.simulation!.roles).toBeDefined();
+    expect(r.etat.simulation!.richesse).toMatchObject({ rang });
+    expect(r.etat.simulation!.richesse!.savoir).toBeUndefined();
+    const e = peupler(r.etat);
+    expect(e.simulation!.richesse!.savoir).toEqual({ rang: vise, dispense: true });
     const relu = M.deserialiser(M.serialiser(e));
     expect(relu.ok && relu.etat.simulation!.richesse).toEqual(e.simulation!.richesse);
-    // Des jours plus tard, sa fortune y arrive : la lettre part aussitôt, sans un livre, sans un mot sur les livres.
-    const riche5 = S.avancer(valant(S.avancer(peupler(relu.ok ? relu.etat : e), 24), seuil(21) + 20_000), 1);
-    expect([livresChezSoi(ouvrir(riche5)), rangAPorter(ouvrir(riche5))]).toEqual([0, 5]);
-    expect(S.alertes(riche5).some((a) => a.id.startsWith('rang_livres'))).toBe(false);
-    expect(S.lireRichesse(riche5)!.prochain?.livres).toBeUndefined();
-    // La même, commencée avec les livres, attend.
-    const neuve = avecSim(riche5, { richesse: { ...riche5.simulation!.richesse!, savoir: { rang: 5 } } });
-    expect(rangAPorter(ouvrir(neuve))).toBeNull();
+    expect(relu.ok && peupler(relu.etat).simulation!.richesse).toEqual(e.simulation!.richesse);
+    const riche = S.avancer(valant(S.avancer(e, 24), seuil(rang * 5 + 1) + 20_000), 1);
+    expect([livresChezSoi(ouvrir(riche)), rangAPorter(ouvrir(riche))]).toEqual([0, vise]);
+    expect(S.alertes(riche).some((a) => a.id.startsWith('rang_livres'))).toBe(false);
+    expect(S.lireRichesse(riche)!.prochain?.livres).toBeUndefined();
+    // La même, qui connaissait les livres, attend.
+    expect(rangAPorter(ouvrir(avecSim(riche, { richesse: { ...riche.simulation!.richesse!, savoir: { rang: vise } } })))).toBeNull();
+    if (rang === 5) return;
     // Le rang d'après en demande, comme à tous.
-    const recue = avecSim(riche5, { roles: { ...riche5.simulation!.roles!, habits: { [S.ID_JOUEUR]: 'beaux_habits' } }, lettres: [...riche5.simulation!.lettres, { id: 'lettre-900', genre: 'rang', surface: 0, rang: 5, recue: riche5.simulation!.pas }] });
-    expect(ok(S.accepterRang(recue)).etat.simulation!.richesse).toMatchObject({ rang: 5, savoir: { rang: 6 } });
-    // Au rang 3, le rang visé n'en demande pas : rien à marquer, et le rang 5 en demandera.
-    expect(peupler(aRang(3)).simulation!.richesse!.savoir).toBeUndefined();
-    expect(peupler(aRang(5)).simulation!.richesse!.savoir).toEqual({ rang: 6, dispense: true });
+    const recue = avecSim(riche, { lettres: [...riche.simulation!.lettres.filter((l) => l.genre !== 'rang'), { id: 'lettre-900', genre: 'rang', surface: 0, rang: vise, recue: riche.simulation!.pas }] });
+    const oui = ok(S.accepterRang(recue)).etat;
+    expect(oui.simulation!.richesse).toMatchObject({ rang: 5, savoir: { rang: 6 } });
+    expect(peupler(oui).simulation!.richesse!.savoir!.dispense).toBeUndefined();
+  });
+  it('au rang 3, ou dans une partie neuve : rien à marquer, le rang 5 demandera des livres', () => {
+    const r = M.deserialiser(enLigne['rang 3']!);
+    if (!r.ok) throw new Error(r.raison);
+    expect(peupler(r.etat).simulation!.richesse!.savoir).toBeUndefined();
   });
   it('une lettre déjà reçue se répond, un rang déjà tenu se garde, un rang déjà refusé une fois ne demande rien', () => {
     const e = riche(base);
