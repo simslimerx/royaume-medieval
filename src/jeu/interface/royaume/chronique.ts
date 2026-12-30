@@ -14,6 +14,14 @@ export function parAnnee(l: readonly LigneChronique[]): { an: number; moments: L
   for (const x of l) { const la = ans.get(x.an); if (la) la.push(x); else ans.set(x.an, [x]); }
   return [...ans].sort((a, b) => b[0] - a[0]).map(([an, moments]) => ({ an, moments: moments.reverse() }));
 }
+/** La hauteur d'un moment, comptée en rangées d'année. */
+const UN_MOMENT = 0.8;
+/** Où couper en deux colonnes, la dernière année ouverte : jamais dans une année, et sans suivre ce que l'on replie, pour que rien ne saute de l'une à l'autre. */
+export function couperAnnees(combien: readonly number[]): number {
+  if (combien.length < 2) return combien.length;
+  const total = combien.length + Math.min(D_UN_COUP, combien[0]!) * UN_MOMENT;
+  return Math.min(combien.length - 1, Math.max(1, Math.ceil(total / 2 - Math.min(D_UN_COUP, combien[0]!) * UN_MOMENT)));
+}
 export function creerChronique(o: Outils): Rubrique {
   const { std } = o;
   let vue: VueChronique | null = null;
@@ -44,9 +52,11 @@ export function creerChronique(o: Outils): Rubrique {
       s.setAttribute('aria-label', 'De qui parle la chronique');
       const titre = choix === 'maison' ? (maison ?? 'Ma maison') : 'Le village';
       const ans = parAnnee(vue[choix]);
-      return std.page('chronique-std', s, std.colonnes([ans.length
-        ? h('section', '', h('h2', '', titre), std.rangees(ans.map(({ an, moments }, i) => { const cle = `${choix}/${an}`; return { cle, titre: `An ${an}`, droite: o.nombre(moments.length), dAvance: !i, dedans: () => dedans(cle, moments) }; })))
-        : std.section(titre, [std.ligne({ titre: 'Rien encore', sous: 'Cela s’écrira tout seul' })])], []));
+      if (!ans.length) return std.page('chronique-std', s, std.section(titre, [std.ligne({ titre: 'Rien encore', sous: 'Cela s’écrira tout seul' })]));
+      const rangees = ans.map(({ an, moments }, i) => { const cle = `${choix}/${an}`; return { cle, titre: `An ${an}`, droite: o.nombre(moments.length), dAvance: !i, dedans: () => dedans(cle, moments) }; });
+      const n = couperAnnees(ans.map((x) => x.moments.length));
+      // Au téléphone, les deux moitiés se touchent et ne font qu'un cadre.
+      return std.page('chronique-std', s, h('h2', '', titre), std.colonnes([std.rangees(rangees.slice(0, n))], [n < rangees.length ? std.rangees(rangees.slice(n)) : null]));
     },
     reculer: () => false,
     ouvrir() { choix = 'maison'; montres.clear(); },

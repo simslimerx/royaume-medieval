@@ -1,5 +1,6 @@
 import { h } from '../dom';
 import { type LigneEstime, type VueEstime, lireEstime } from '../lectures';
+import { insecables } from '../mode';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique } from './outils';
 import type { EcranRoyaume } from './rubriques';
@@ -13,6 +14,8 @@ const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const sansPoint = (t: string): string => t.replace(/\.$/, '');
 /** La note en un mot. Le même partage pour les deux. */
 export const motDeNote = (n: number): string => (n >= 75 ? 'Très bonne' : n >= 55 ? 'Bonne' : n >= 45 ? 'Ordinaire' : n >= 25 ? 'Mauvaise' : 'Très mauvaise');
+/** En dessous, la note est « Mauvaise » ou pire. */
+const MAUVAISE = 45;
 const quand = (j: number): string => (j < 1 ? 'aujourd’hui' : j < 2 ? 'hier' : `il y a ${j} jours`);
 /** « +7 par saison », « −2 par saison », ou « +4, il y a 6 jours » pour un fait passé. */
 export function direPoints(l: LigneEstime): string {
@@ -59,9 +62,12 @@ export function creerEstime(o: Outils): Rubrique {
     corps() {
       if (!vue) return o.vide('Les familles ne viennent pas encore ici.');
       const v = vue;
+      // Mauvaise, la phrase se montre : elle dit combien de temps il faudra. Sinon, elle est pour la voix.
+      const mauvaise = Math.round(v.reputation) < MAUVAISE;
       return std.page('estime-std', h('div', 'deux-std',
-        std.section('Estime', [...note('Estime', 'Ceux qui vivent chez toi', v.estime), ...causes('estime', v.monteEstime, v.baisseEstime, v.vit ? 'Pour le moment' : 'Elle bougera quand une famille vivra chez toi')]),
-        std.section('Réputation', [...note('Réputation', { court: 'Ce qu’on dit au loin', entier: `Ce qu’on dit au loin. ${v.phrase}` }, v.reputation), ...causes('reputation', v.monteReputation, v.baisseReputation, sansPoint(v.phrase))]),
+        std.section('Estime', [...note('Estime', v.vit ? 'Ceux qui vivent chez toi : la barre jaune' : 'Ceux qui vivent chez toi', v.estime), ...causes('estime', v.monteEstime, v.baisseEstime, v.vit ? 'Pour le moment' : 'Elle bougera quand une famille vivra chez toi')]),
+        std.section('Réputation', [...note('Réputation', mauvaise ? 'Ce qu’on dit au loin' : { court: 'Ce qu’on dit au loin', entier: `Ce qu’on dit au loin. ${v.phrase}` }, v.reputation), ...(mauvaise ? [h('p', 'mauvaise-std', insecables(v.phrase))] : []),
+          ...causes('reputation', v.monteReputation, v.baisseReputation, mauvaise ? 'Pour le moment' : sansPoint(v.phrase))]),
         std.section('Ce que cela change', v.effets.map((t) => std.ligne({ dessin: iconeRoyaume('savoir'), ...couperEffet(t) })))));
     },
     reculer: () => false,

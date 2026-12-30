@@ -10,7 +10,7 @@ import { rangerMetiers } from '../../src/jeu/interface/royaume/metiers';
 import type { Commande } from '../../src/jeu/interface/royaume/outils';
 import { type PageRoyaume, creerPageRoyaume } from '../../src/jeu/interface/royaume/page';
 import { detailDe } from '../../src/jeu/interface/royaume/avoir';
-import { parAnnee } from '../../src/jeu/interface/royaume/chronique';
+import { couperAnnees, parAnnee } from '../../src/jeu/interface/royaume/chronique';
 import { couperEffet, direPoints, motDeNote } from '../../src/jeu/interface/royaume/estime';
 import { echelleVisible, largeurDeMarche } from '../../src/jeu/interface/royaume/niveaux';
 import { direProchain, marchesDe, ouvertPar, parFamille } from '../../src/jeu/interface/royaume/rang';
@@ -18,6 +18,7 @@ import { type EcranRoyaume, ONGLETS_ROYAUME, cheminDe, rubriquesRoyaume } from '
 import { MINERAUX_NEUFS, bref, lireRoyaume, parRubrique } from '../../src/jeu/interface/royaume/donnees';
 import { brancherCarte, deserialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
+import { motDeReputation } from '../../src/simulation/estime';
 import type { Simulation } from '../../src/simulation/contrat';
 import { type FauxElement, faussePage } from './faux-dom';
 
@@ -357,7 +358,7 @@ describe('le rang proposé et la fête', () => {
     p.toucher('Plus tard');
     expect(S.lireRichesse(p.etat())).toMatchObject({ rang: 1, rangPropose: null, rangRefuse: { rang: 2, jours: 48 } });
     expect(p.dit()).toMatch(/dans un an/);
-    expect(p.contenu().textContent).toMatch(/de nouveau dans 48 jours/);
+    expect(p.contenu().textContent).toMatch(/Il te le proposera dans 48.jours/);
   });
   it('la lettre porte les deux réponses ; sans branchement, elle dit où répondre ; une fois répondu, elle se relit seulement', () => {
     let e = ecrit(valant(riche, 14_000));
@@ -488,6 +489,12 @@ describe('la marque de la triche', () => {
 });
 
 describe('la page Niveaux', () => {
+  it('assez riche, mais le rang attend : la phrase de Rang, avec la raison', () => {
+    const e = valant(ecrit(valant(riche, 9950)), 14000);
+    const refuse = ok(S.refuserRang(e));
+    for (const [x, attendu] of [[e, /Assez riche pour être Métayer.*réponds au seigneur/], [refuse, /Assez riche pour être Métayer, mais tu as dit/]] as const) expect(ouvrir(x, 'Échelle').contenu().textContent.replace(/\s/g, ' ')).toMatch(attendu);
+    expect(ouvrir(refuse, 'Mon rang').contenu().textContent.replace(/\s/g, ' ')).toMatch(/Il te le proposera dans \d+ jours/);
+  });
   const marches = (p: ReturnType<typeof ouvrir>): FauxElement[] => p.contenu().tous().filter((x) => x.getAttribute('role') === 'listitem');
   it('toi sur ta marche, avec ton avoir ; les suivantes en pointillé, de plus en plus longues en montant', () => {
     const p = ouvrir(valant(riche, 9200), 'Échelle');
@@ -515,6 +522,8 @@ describe('la page Réputation', () => {
   it('les mots, les points et les effets', () => {
     expect([100, 75, 74, 55, 54, 45, 44, 25, 24, 0].map(motDeNote)).toEqual(['Très bonne', 'Très bonne', 'Bonne', 'Bonne', 'Ordinaire', 'Ordinaire', 'Mauvaise', 'Mauvaise', 'Très mauvaise', 'Très mauvaise']);
     expect([{ points: 7, parSaison: true as const }, { points: -2, parSaison: true as const }, { points: 4, jours: 6 }, { points: 0.5, jours: 0 }, { points: -12, jours: 1 }].map((x) => direPoints({ quoi: '', ...x }))).toEqual(['+7 par saison', '−2 par saison', '+4, il y a 6 jours', '+0,5, aujourd’hui', '−12, hier']);
+    const memes = { tres_mauvaise: 'Très mauvaise', mauvaise: 'Mauvaise', ordinaire: 'Ordinaire', bonne: 'Bonne', tres_bonne: 'Très bonne' };
+    for (let n = 0; n <= 100; n++) expect(memes[motDeReputation(n)], String(n)).toBe(motDeNote(n));
     expect(couperEffet('Les familles viennent plus vite : 9 % de plus.')).toEqual({ titre: 'Les familles viennent plus vite', sous: '9 % de plus' });
     expect(couperEffet('Le marchand saute certains passages.')).toEqual({ titre: 'Le marchand saute certains passages' });
   });
@@ -522,10 +531,10 @@ describe('la page Réputation', () => {
   it('deux notes nommées à part, chacune ses causes ; sans famille, l’estime dit quand elle bougera', () => {
     const { pas } = riche.simulation!;
     const p = ouvrir(avecVillage(59, 30, [{ pas: pas - 3 * 1440, quoi: 'depart', reputation: -12, nom: 'Petit' }, { pas, quoi: 'don', reputation: 2, nom: 'Caron' }]), 'Estime et réputation');
-    const [estime, reputation, effets] = p.contenu().tous().filter((x) => x.balise === 'section').map((x) => x.textContent);
+    const [estime, reputation, effets] = p.contenu().tous().filter((x) => x.balise === 'section').map((x) => x.textContent.replace(/\s/g, ' '));
     expect(estime).toMatch(/^EstimeBonneCeux qui vivent chez toi.*59.*Rien ne la fait bouger.*Elle bougera quand une famille vivra chez toi/);
     expect(estime).not.toMatch(/Petit|au loin/);
-    expect(reputation).toMatch(/^RéputationMauvaise.*Ce qu’on dit au loin.*30.*Tu as nourri les Caron\+2, aujourd’hui.*Les Petit sont partis−12, il y a 3 jours/);
+    expect(reputation).toMatch(/^RéputationMauvaise.*Ce qu’on dit au loin30On dit du mal de toi dans le pays : peu de gens viendront avant 2 ans\.Tu as nourri les Caron\+2, aujourd’hui.*Les Petit sont partis−12, il y a 3 jours/);
     expect(effets).toMatch(/^Ce que cela changeLes familles viennent moins\d+ % de moins/);
     const voix = p.contenu().tous().flatMap((x) => (x.balise === 'strong' ? [x.getAttribute('aria-label')] : []));
     expect(voix).toEqual(['Estime : 59 sur 100. 50 est ordinaire', 'Réputation : 30 sur 100. 50 est ordinaire']);
@@ -550,6 +559,17 @@ describe('la page Chronique', () => {
     expect(p.contenu().textContent).not.toContain('Tu épouses Alix');
     rangee(p, 2).click();
     expect(p.contenu().textContent).toMatch(/Enfant 69.*Rose s’éteint paisiblement.*Tu épouses Alix/);
+  });
+  it('deux colonnes sur ordinateur : la plus récente d’abord, aucune année coupée, et rien ne saute quand on replie', () => {
+    expect([[], [5], [3, 5, 6], [90, ...Array<number>(61).fill(9)], Array<number>(40).fill(1)].map(couperAnnees)).toEqual([0, 1, 1, 7, 20]);
+    const p = ouvrir(vieille(), 'Chronique');
+    const colonnes = (): string[][] => p.contenu().tous().filter((x) => x.className === 'cadre-r rangees-r').map((x) => x.tous().filter((y) => y.className === 'rangee-r').map((y) => y.dataset['cle']!));
+    const avant = colonnes();
+    expect(avant).toHaveLength(2);
+    expect(avant.flat()).toEqual(['rangee/maison/4', 'rangee/maison/2', 'rangee/maison/1']);
+    rangee(p, 4).click();
+    rangee(p, 1).click();
+    expect(colonnes()).toEqual(avant);
   });
   it('les années vides ne se montrent pas, et rien encore se dit', () => {
     expect(parAnnee([]).length).toBe(0);
