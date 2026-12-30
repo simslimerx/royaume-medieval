@@ -231,13 +231,17 @@ describe('la page « Impôts »', () => {
     expect(p.contenu().tous().filter((e) => e.className === 'cadre-r impot-r').length).toBe(S.lireImpots(p.etat())!.impots.length);
     expect(p.texte()).toMatch(/Sur le revenu de chaque foyer : \d+ par an/);
   });
-  it('pas encore paysan libre, ou aucune famille : une phrase seule', () => {
+  it('pas encore paysan libre : une phrase seule ; aucune famille : la phrase, et le réglage', () => {
     const seul = paysan(avecSim(village, { familles: { ...village.simulation!.familles!, familles: [] } }));
-    for (const [e, dit] of [[auRang(village, 1, 3), 'au niveau 6'], [seul, 'Aucune famille ne vit encore chez toi']] as const) {
-      const p = ouvrir(e, 'Impôts');
-      expect(p.texte()).toContain(dit);
-      expect([p.cle('impots/appliquer'), p.cle('impots/grace'), p.cle('impot/loyer')]).toEqual([undefined, undefined, undefined]);
-    }
+    const p = ouvrir(auRang(village, 1, 3), 'Impôts');
+    expect(p.texte()).toContain('au niveau 6');
+    expect([p.cle('impots/appliquer'), p.cle('impots/grace'), p.cle('impot/loyer')]).toEqual([undefined, undefined, undefined]);
+    // Sans famille, le taux se règle quand même : on peut le baisser avant la prochaine.
+    const q = ouvrir(seul, 'Impôts');
+    expect(q.texte()).toContain('Aucune famille ne vit encore chez toi');
+    expect([q.cle('impots/grace'), cases(q)]).toEqual([undefined, []]);
+    q.toucher('impot/loyer/compte/moins', 'impots/appliquer');
+    expect(S.lireImpots(q.etat())!.taux.loyer).toBe(9);
   });
 });
 
@@ -268,8 +272,12 @@ describe('la page « Prêts »', () => {
     p.toucher(`gage/${GAGE}`);
     expect(p.cle(`gage/${GAGE}`)!.getAttribute('aria-pressed')).toBe('true');
     const texte = p.texte();
-    expect(texte).toContain(`Si tu ne rends pas, le banquier prendra ta garantie : Bayard, ton cheval. ${PREND}`);
-    expect(texte.indexOf(PREND)).toBeLessThan(texte.indexOf('Tu rendras 110 pièces'));
+    const avant = 'Si tu ne rends pas : d’abord les pièces de ta bourse (pas le coffre), puis ta garantie : Bayard, ton cheval. Il peut aussi prendre des marchandises.';
+    expect(texte).toContain(avant);
+    expect(texte.indexOf(avant)).toBeLessThan(texte.indexOf('Tu rendras 110 pièces'));
+    // La voix garde la règle entière.
+    expect(p.contenu().tous().some((x) => x.className === 'voix-r' && x.textContent.endsWith(PREND))).toBe(true);
+    expect(texte).not.toContain('bâtir sur cette terre');
     expect(texte).toContain('ni le vendre ni le démolir');
     expect(p.cle('pret/emprunter')!.textContent).toBe('Emprunter');
     p.toucher('pret/emprunter');
@@ -287,11 +295,22 @@ describe('la page « Prêts »', () => {
     expect(p.ligne('Le seigneur du pays : 100 pièces')).toEqual(['Réponse dans 3 jours. En garantie : Bayard']);
     expect(p.cle('rangee/a-faire')).toBeUndefined();
   });
+  it('une terre en garantie : on n’y bâtira pas, c’est dit avant', () => {
+    const e = avecBanquier(bourgeois());
+    const terre = S.lirePrets(e)!.gages.find((g) => g.genre === 'terre')!;
+    const p = ouvrir(e, 'Prêts');
+    p.toucher('preteur/banquier', ...(p.cle('gages/plus') ? ['gages/plus'] : []));
+    if (p.cle('gages/plus')) p.toucher('gages/plus');
+    p.toucher(`gage/${terre.cle}`);
+    expect(p.texte()).toContain('Tu ne pourras pas bâtir sur cette terre avant d’avoir rendu.');
+    expect(p.cle(`gage-voir/${terre.cle}`)).toBeDefined();
+  });
   it('une dette : rendre une partie, demander douze jours deux fois au plus, tout rendre', () => {
     const p = ouvrir(ok(S.emprunter(avecBanquier(bourgeois()), 'banquier', 200, [GAGE])), 'Prêts');
     const { id } = S.lirePrets(p.etat())!.prets[0]!;
     const du = (): number | undefined => S.lirePrets(p.etat())!.prets[0]?.du;
     expect(p.ligne('Le banquier : 200 pièces')).toEqual(['À rendre dans 48 jours']);
+    expect(p.ligne('12 jours de plus')).toEqual(['10 pièces de plus à rendre', 'Demander']);
     p.toucher(`delai/${id}`);
     expect(du()).toBe(210);
     p.toucher(`delai/${id}`);
@@ -320,7 +339,7 @@ describe('la page « Prêts »', () => {
     r.toucher('rangee/a-faire', `faire/rendre/${id}`);
     expect([S.lirePrets(r.etat())!.prets.length, pieces(r.etat())]).toEqual([0, 300]);
   });
-  it('les voisins : prêter, refuser, effacer ; celles qui doivent au marchand se lisent, sans bouton', () => {
+  it('les voisins : prêter, refuser, effacer ; celles qui doivent au marchand ne sont pas montrées', () => {
     const e = bourgeois();
     const [f, g] = familles(e);
     const demande = avecSim(e, { familles: { ...e.simulation!.familles!, village: { ...e.simulation!.familles!.village!, emprunt: { famille: f!.id, somme: 40, depuis: e.simulation!.pas } as never } } });
@@ -337,6 +356,6 @@ describe('la page « Prêts »', () => {
     expect(pauvre.cle('emprunt/oui')!.disabled).toBe(true);
     expect(etiquettes(pauvre)).toContain('Tes pièces : 12 sur 40, il en manque 28');
     const auMarchand = avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((x) => (x.id === g!.id ? { ...x, compte: { ...x.compte!, dette: { a: 'marchand', prete: 50, capital: 50, courus: 0, maj: e.simulation!.pas, depuis: e.simulation!.pas } as never } } : x)) } });
-    expect(ouvrir(auMarchand, 'Prêts').ligne(`Les ${g!.nom}`)).toEqual(['Doivent 50 pièces au marchand']);
+    expect(ouvrir(auMarchand, 'Prêts').ligne(`Les ${g!.nom}`)).toEqual([]);
   });
 });
