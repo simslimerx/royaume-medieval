@@ -19,7 +19,7 @@ Demandé par le créateur, pour Aujourd'hui, toutes les pages de Biens, et celle
   - Dans une case : même hauteur que les autres (50 pixels), bord rouge. Le créateur veut que trois chiffres y tiennent, « 200 / 540 », sur une seule ligne : nombre à 15 pixels, « / 540 » à 13 (13 et 11,5 sur un écran de moins de 345 pixels de large). À partir de quatre chiffres (« 41 / 1 200 »), la case garde la même taille et le texte rapetisse : 12,5 et 11 pixels, image de 24 pixels (11, 10 et 20 sur un écran de moins de 345 pixels). Le créateur ne veut pas de case plus large que les autres.
   - Toucher la case ouvre d'abord « Il en manque 12 » / « Pour tes chantiers, il en faut 21 » / **Voir** (le chantier qui attend), puis où cela se trouve. La voix lit « Planches : 9 sur 21, il en manque 12 ».
   - C'est pour les quantités : cases, coûts, listes de matériaux. Les phrases de « À faire » (« Il manque 5 jours de nourriture ») restent des phrases.
-  - Vaut aussi pour les coûts dans Construire et sur un chantier ; ces pages-là seront montrées plus tard, ne pas les refaire avant.
+  - Vaut aussi pour les coûts dans Construire et sur un chantier ; le chantier est arrêté (voir « Un chantier en cours ») ; Construire sera montré plus tard, ne pas le refaire avant.
 - **Demander « Oui »** (30 décembre) : dans tout le jeu, une question avant une dépense de 100 pièces ou plus, ou avant un geste sans retour. Sur place, juste dessous, sans fenêtre, comme pour Renvoyer : la question avec le prix, puis **Oui**. Toucher ailleurs ou refermer annule. En dessous de 100 pièces, et si cela s'annule, tout se fait au premier toucher.
 - **Une chose n'est qu'à un endroit** : les collets sont dans Chasse, plus dans Outils.
 
@@ -520,6 +520,21 @@ Version « Petite bulle » : la carte qui s'ouvre en touchant les petites barres
 5. **« Planches » (scier des planches) s'enlève d'ici**, demandé par le créateur. On scie toujours des planches en touchant un tas de bûches ou un bûcher (petit menu, « Scier des planches »), et les chantiers en font scier d'eux-mêmes.
 6. **Tout arrêter**, en rouge, tout en bas, seulement s'il a des ordres. Pendant un voyage sans ordre, « Arrêter le voyage », comme aujourd'hui (pas montré au créateur).
 7. Si la bulle est trop haute, le milieu glisse, sans barre visible ; le haut et « Tout arrêter » restent en place.
+
+### Un chantier en cours, quand on le touche (30 décembre)
+
+Le créateur garde la version du jeu, dans le même ordre, avec les standards. Dans la maquette : « Aller à… », Un chantier en cours (deux maisons, un puits).
+
+1. Le petit menu de 236 pixels, comme les autres. **En haut** : le nom, dessous l'avancement (« Étape 3 sur 10 », ou « Creusement, 0 % » pour ce qui n'a pas d'étapes), la loupe « Détails » et la croix. Le « 0 % » ou « Étape 2/10 » à côté de la loupe s'enlève.
+2. **Les matériaux de l'étape, en cases** toutes de la même largeur, trois par rangée, 58 pixels de haut : l'image, « 29 / 40 » et une petite barre verte. Tout est là : le nombre seul, puis « Sur place ».
+   - Il en manque vraiment (on n'en a nulle part assez) : la case est bordée de rouge et **les deux chiffres sont rouges**. En route ou en réserve : pas de rouge.
+   - **La phrase « Il manque 1 barre de fer : le marchand en vend » s'enlève du petit menu**, demandé par le créateur. Elle reste dans « Détails ». La voix lit toujours « Fer : 0 sur 1, il en manque 1 ».
+   - Une autre raison qui arrête le chantier (un métier, un toit, un sol) ne se lit pas dans une case : elle garde sa phrase, en rouge. Pas montré au créateur.
+3. **Y travailler, Priorité, Abandonner** : une ligne chacun, 38 pixels, seulement le dessin et le nom. **Pas de texte dessous**, demandé par le créateur. Exception, acceptée par le créateur : une action impossible garde sa raison dessous. Les autres petits menus de la carte gardent leurs deux lignes.
+4. **Aller** et **Modifier** : les deux boutons du bas, comme dans les autres petits menus.
+5. « Détails » reste la page d'aujourd'hui.
+
+Aussi, en haut de l'écran : le mot « Soif » (ou un autre besoin) à côté des petites barres s'efface quand il y a un message à droite, sinon il passe dessous. La goutte orange reste.
 
 ## En discussion (ne rien appliquer)
 

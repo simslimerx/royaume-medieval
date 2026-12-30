@@ -299,6 +299,14 @@
     "De lui-même : deux interrupteurs, ranger et fabriquer.",
     "« Scier des planches » et « D’abord » s’enlèvent."
    ]
+  },
+  {
+   "menu": "La carte, un chantier en cours",
+   "lignes": [
+    "La version du jeu, dans le même ordre, avec les standards.",
+    "Les matériaux en cases : « 29 / 40 ». S’il en manque, le chiffre et le bord sont en rouge, sans phrase.",
+    "Y travailler, Priorité, Abandonner : le dessin et le nom, sans texte dessous."
+   ]
   }
  ],
  "aconfirmer": [],
@@ -429,11 +437,11 @@
   },
   "Un chantier": {
    "A": "Avant",
-   "B": "Avec tes standards"
+   "B": "Choisi"
   }
  },
  "ouverture": {
-  "ou": "ch_puits",
+  "ou": "ch_murs",
   "menu": "Un chantier",
   "droite": "B"
  },
@@ -467,7 +475,8 @@
   "Aide · Dessins": "D",
   "Petit menu d’une chose": "B",
   "Haut de l’écran": "H",
-  "Ce que je fais": "D"
+  "Ce que je fais": "D",
+  "Un chantier": "B"
  },
  "prefere": {},
  "attente": [],

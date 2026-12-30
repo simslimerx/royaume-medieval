@@ -319,6 +319,19 @@ def file_ex():
 file_ex()
 # Un chantier que l'on touche : son petit menu se choisit à part
 for k in ('ch_maison', 'ch_puits'): D['ecrans'][D['depart'][k]]['menu'] = 'Un chantier'
+# La même maison, rendue aux murs, avec de la paille qui manque
+def ch_murs():
+    e = D['ecrans'][D['depart']['ch_maison']]; d = D['ecrans'][e['liens']['13']]; r = D['ecrans'][D['cles']['ecran/Réserves']]['html']
+    paille = re.findall(r'data-m="(\w+)"', r[:r.index('>Paille')])[-1]; img = lambda n, t: f'<img class="image-res" data-m="{n}" width="{t}" height="{t}" alt="">'
+    def rem(s, a, b):
+        assert s.count(a) == 1, (s.count(a), a); return s.replace(a, b)
+    h = rem(e['html'], 'Étape 2/10', 'Étape 3/10'); i = h.index('<div class="materiaux-crans">'); j = h.index('</div>', i)
+    h = h[:i] + f'<div class="materiaux-crans"><span class="attente" role="img" aria-label="Bois : 14/22, en route">{img("hst11o15u1r30", 16)}<b>14/22</b></span><span class="manque" role="img" aria-label="Paille : 5/12, il en manque 7">{img(paille, 16)}<b>5/12</b></span>' + h[j:]
+    h = rem(h, '</span></div><p></p></div>', '</span></div><p>Il manque 7 bottes de paille.</p></div>').replace('class="suite-tete" style="height: 25px;"', 'class="suite-tete" style="height: 42px;"')
+    x = d['html']; i = x.index('<div class="avance-fiche">'); j = x.index('<div class="info-fiche">', i); k = x.index('</div>', j) + 6
+    x = x[:i] + '<div class="avance-fiche"><p><b>Étape 3 sur 10 : murs à mi-hauteur</b><span>45 %</span></p><span class="jauge-recolte"><i style="width: 45%;"></i></span></div>' + ''.join(f'<div class="info-fiche">{img(n, 24)}<span>{t}</span><b class="{c}">{q}</b></div>' for n, t, c, q in (('hst11o15u1r30', '22 bûches', 'attente', '14/22, en route'), (paille, '12 bottes de paille', 'manque', '5/12, il en manque 7'))) + x[k:]
+    D['ecrans']['ch_murs_d'] = {**d, 'nom': 'ch_murs_d', 'html': x}; D['ecrans']['ch_murs'] = {**e, 'nom': 'ch_murs', 'html': h, 'liens': {**e['liens'], '13': 'ch_murs_d'}}; D['depart']['ch_murs'] = 'ch_murs'
+ch_murs()
 # Les questions en attente : la page de départ, une fois par question
 QUESTIONS = json.loads(lire('decisions.json')).get('questions', [])
 for q in QUESTIONS:
@@ -328,7 +341,7 @@ SOMMAIRE = [
   *([['Questions en attente', [['q-' + q['id'], f"{i + 1}. {q['nom']}"] for i, q in enumerate(QUESTIONS)]]] if QUESTIONS else []),
   ['La carte', [['haut', 'Le haut de l’écran'], ['accueil', 'Regarder'], ['agir', 'Agir'], ['heure', 'Le temps qu’il fait'], ['heure_gel', 'Le temps : il va geler'], ['file_ex', 'Ce que je fais'], ['vie', 'Ce que je fais : rien à faire'], [K.get('ecran/Réserves'), 'Les ressources']]],
   ['Petit menu d’une chose', [['arbre', 'Un arbre'], ['champ', 'Un champ'], ['tas', 'Un tas à terre'], ['maison', 'Ta maison'], ['bucher', 'Un bûcher (entrepôt)'], ['grenier', 'Un grenier (entrepôt)'], ['puits', 'Un puits'], ['babillard', 'Le babillard'], ['poules', 'Un enclos et ses poules'], ['enclos', 'Ta caravane'], ['ouvrier', 'Un ouvrier'], ['famille', 'Une famille'], ['herbe', 'L’herbe']]],
-  ['Un chantier en cours', [['ch_maison', 'Une maison qui se bâtit'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
+  ['Un chantier en cours', [['ch_murs', 'Une maison, de la paille manque'], ['ch_maison', 'Une maison qui commence'], ['ch_puits', 'Un puits, il manque du fer'], ['ch_construire', 'Le chantier, dans Construire'], ['ch_file', 'Ce que je fais, pendant le chantier']]],
   ['Construire', [['batir', 'Bâtir'], ['meubler', 'Meubler'], ['jardin', 'Jardin'], ['terrain', 'Terrain'], ['c_maison', 'Une maison choisie'], ['c_mur', 'Un mur choisi'], ['c_porte', 'Une porte choisie'], ['m_coffre', 'Un meuble choisi'], ['j_bucher', 'Une chose du jardin choisie'], ['j_cloture', 'Une clôture choisie']]],
   ['Royaume', [['royaume', 'Aujourd’hui'], ['lettre', 'Une lettre avec un cadeau'], ['lettre_lue', 'Une lettre à relire'], ['garder_ex', 'Quantités à garder : le grenier'], ['garder_vide', 'Quantités à garder : rien de réglé'], ['garder_cases', 'Un rangement à cases'], ['biens', 'Domaine (en entrant)']] + [[k, NOUVEAUX.get(c.split('/')[1], c.split('/')[1])] for c, k in K.items() if c != 'ecran/Aujourd’hui']],
   ['Royaume, partie plus avancée', [['gens_varies', 'Mes gens (salaires, avis, un nouveau)'], ['gens_ville', 'Mes gens, une grande ville'], ['familles_variees', 'Voisins (une malheureuse, une qui vient)'], ['estime_variee', 'Réputation'], ['chronique_longue', 'Chronique (trois ans)'], ['av_auj', 'Aujourd’hui'], ['auj_ville', 'Aujourd’hui (grande ville)'], ['av_rang', 'Mon rang (triche utilisée)'], ['av_chronique', 'Chronique'], ['av_gens', 'Mes gens'], ['av_mienne', 'Ma famille : conjoint et quatre enfants'], ['av_biens', 'Domaine (en entrant)'], ['av_reserves', 'Réserves (une quantité réglée)'], ['av_outils', 'Outils (un usé, un manque)'], ['av_betes', 'Bêtes (deux enclos, des soucis)'], ['av_chasse', 'Chasse (équipé)'], ['av_maisons', 'Maisons (un village, des soucis)'], ['av_prets', 'Prêts (une dette en cours)']]],
