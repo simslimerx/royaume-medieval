@@ -438,11 +438,17 @@
   "Un chantier": {
    "A": "Avant",
    "B": "Choisi"
+  },
+  "Le mode Construire": {
+   "A": "Avant",
+   "B": "Le catalogue",
+   "C": "L’endroit d’abord",
+   "D": "Quatre onglets"
   }
  },
  "ouverture": {
-  "ou": "ch_murs",
-  "menu": "Un chantier",
+  "ou": "construire_neuf",
+  "menu": "Le mode Construire",
   "droite": "B"
  },
  "choisi": {
