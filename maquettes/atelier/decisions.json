@@ -9,7 +9,8 @@
         "« On t’attend » : la lettre, le marchand, les voisins, avec Lire, Y aller, Choisir, Répondre.",
         "« Toi » : sa propre section, toujours ouverte.",
         "« Le reste » : Travaux en cours (ouvert) et Lettres (repliées).",
-        "Enlevés de cette page : les quatre cases du haut, Réserves, Habitants, Logements et « Justice »."
+        "Enlevés de cette page : les quatre cases du haut, Réserves, Habitants, Logements et « Justice ».",
+        "« On t’attend » : six lignes, puis « Et 9 autres ». « Ramasser » suit la saison."
       ]
     },
     {
@@ -18,7 +19,8 @@
         "La version C, en cases : tes armes en rangée tout en haut, celles qui manquent en gris ; en toucher une dit où elle en est.",
         "« Gibier » : une case par animal, avec sa distance. Ceux qu’il te manque une arme pour chasser sont en gris, à la fin.",
         "Le gros gibier reste replié, juste sous « Gibier », jusqu’au titre d’Écuyer. Ensuite il passe dans « Gibier », avec les autres, et sa rangée disparaît.",
-        "« Ce qui aide », en bas, toujours ouverte : le chien et les collets."
+        "« Ce qui aide », en bas, toujours ouverte : le chien et les collets.",
+        "Les sept armes toujours, une seule case pour les deux épieux ; un animal rare le dit ; aucun en vue, un petit message."
       ]
     },
     {
@@ -27,7 +29,8 @@
         "La version D, une ligne par maison, avec la section « À faire » de la version B tout en haut.",
         "« À faire » : une rangée dans son cadre, comme sur les autres pages, fermée d’avance. Dedans : les habitants sans lit, les toits usés, les lieux communs en panne.",
         "« Maisons : 8 lits pour 9 » : une ligne par maison, celles à régler en premier, avec un seul bouton : Réparer, Meubler ou Voir.",
-        "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir."
+        "Puis une section par zone commune, séparée comme les enclos : ce qu’elle contient (puits, four, fumoir), ceux en panne en premier, et son terrain en dernier, avec Retirer et Voir.",
+        "Une maison prêtée à une famille ne compte plus ses lits. Réparer un lieu commun dès la moitié. « Retirer » demande avant."
       ]
     },
     {
@@ -37,7 +40,8 @@
         "Mon rang : Rang, Échelle, Estime, Chronique. Gens : Ouvriers, Métiers, Familles, Ma famille. Biens : Réserves, Outils, Bêtes, Chasse, Maisons. Argent : Commerce, Impôts, Prêts.",
         "La page ouverte est en foncé, un point rouge marque ce qui demande ton attention.",
         "Toucher à côté, ou le même bouton encore, la referme. Aujourd’hui s’ouvre directement.",
-        "Les rangées d’onglets disparaissent ; le nom de la page est écrit en haut, et le toucher ouvre aussi la bulle."
+        "Les rangées d’onglets disparaissent ; le nom de la page est écrit en haut, et le toucher ouvre aussi la bulle.",
+        "Le point rouge suit « À faire ». Une page à venir est en gris. Glisser de côté passe à la page voisine, d’une rubrique à l’autre aussi."
       ]
     },
     {
@@ -46,7 +50,9 @@
         "La version B : tout sur une seule page.",
         "« À faire » d’abord, une rangée fermée : les rangements pleins et les tas par terre, avec Poser et Ranger.",
         "Les ressources en petites cases : en toucher une dit où elle est.",
-        "« Où et combien », replié : Rangements, et Quantités à garder."
+        "« Où et combien », replié : Rangements, et Quantités à garder.",
+        "Ce qui se gâte bientôt est dans « À faire ». « Il en manque 12 » reste, en rouge, dans la case.",
+        "« Mine et pierres », repliée, seulement si tu as une mine. Toucher une case pâle dit d’où cela vient."
       ]
     },
     {
@@ -109,6 +115,15 @@
         "« Ta maison », en bas : souhaiter un enfant, passer la main, tes couleurs, le nom de ta maison.",
         "Les pages Métier, Mon héritier et Mes couleurs, serrées ; le fanion change dès qu’on touche."
       ]
+    },
+    {
+      "menu": "Royaume, Mon rang, Rang",
+      "lignes": [
+        "L’escalier : d’où tu viens, où tu es, où tu vas ; le toucher ouvre l’Échelle.",
+        "« Ton avoir » : une barre de couleurs, puis six cases ; en toucher une dit ce que vaut chaque chose, maison par maison, bêtes par sorte, meubles par catégorie.",
+        "« À faire » en haut, fermée : la fortune qui baisse (Réparer), un niveau à fêter (Fêter).",
+        "« À poser », replié : ce que ton niveau a ouvert, et ce qui vient ensuite, avec les noms."
+      ]
     }
   ],
   "aconfirmer": [],
@@ -119,13 +134,11 @@
   "variantes": {
     "Royaume · Aujourd’hui": {
       "A": "Avant",
-      "B": "Choisi",
-      "R": "Avec tes réponses"
+      "R": "Choisi"
     },
     "Royaume · Réserves": {
       "A": "Avant",
-      "B": "Choisi",
-      "R": "Avec tes réponses"
+      "R": "Choisi"
     },
     "Royaume · Biens": {
       "A": "Avant",
@@ -141,14 +154,11 @@
     },
     "Royaume · Chasse": {
       "A": "Avant",
-      "C": "Choisi",
-      "G": "Une fois Écuyer",
-      "R": "Mes propositions"
+      "R": "Choisi"
     },
     "Royaume · Maisons": {
       "A": "Avant",
-      "D": "Choisi",
-      "R": "Avec tes réponses"
+      "R": "Choisi"
     },
     "Royaume · Ouvriers": {
       "A": "Avant",
@@ -177,24 +187,19 @@
     "droite": "F"
   },
   "choisi": {
-    "Royaume · Aujourd’hui": "B",
-    "Royaume · Chasse": "C",
-    "Royaume · Maisons": "D",
-    "Royaume · Réserves": "B",
+    "Royaume · Aujourd’hui": "R",
+    "Royaume · Chasse": "R",
+    "Royaume · Maisons": "R",
+    "Royaume · Réserves": "R",
     "Royaume · Biens": "F",
     "Royaume · Outils": "B",
     "Royaume · Bêtes": "D",
     "Royaume · Ouvriers": "C",
     "Royaume · Métiers": "C",
     "Royaume · Familles": "B",
-    "Royaume · Ma famille": "C"
-  },
-  "prefere": {
-    "Royaume · Réserves": "R",
-    "Royaume · Maisons": "R",
-    "Royaume · Aujourd’hui": "R",
-    "Royaume · Chasse": "R",
+    "Royaume · Ma famille": "C",
     "Royaume · Rang": "F"
   },
+  "prefere": {},
   "attente": []
 }

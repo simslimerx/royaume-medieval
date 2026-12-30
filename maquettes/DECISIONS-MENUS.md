@@ -233,9 +233,27 @@ Version « arbre » (C). Suit le standard. De haut en bas :
 
 Partie qui commence : l'arbre ne montre que Toi, et « À faire » est absente. Sur ordinateur : deux colonnes, comme les autres pages.
 
+### Royaume, Mon rang, page « Rang » (30 décembre)
+
+Suit le standard. De haut en bas :
+
+1. **« À faire »**, fermée : « Ta fortune baisse » / « Tu descends d’un niveau dans 9 jours » / **Réparer** (ouvre Maisons ; si la cause n'est pas les toits, la cause et **Voir**) ; « Tu es devenu Manouvrier » / « Donne une fête à tes gens » / **Fêter**. Tout ce qui attend une réponse aujourd'hui (un rang proposé, un titre) y vient aussi, avec ses boutons.
+2. **L'escalier**, dans un cadre : ton portrait, « Artisan », « Gens de métier, niveau 12 sur 30 » ; cinq marches, les deux d'avant, la tienne en rouge, les deux d'après en pointillé, chacune son numéro et son nom (court s'il le faut : « Maître », « Tenancier »). Dessous, « Il te manque 45 740 pièces pour le rester », sinon « Encore 61 740 pièces pour être Maître artisan ». Au premier niveau, on commence à la marche 1. **Toucher le cadre ouvre l'Échelle.**
+3. **« Ton avoir : 13 760 pièces »** : une barre de couleurs, chaque part à sa vraie largeur (deux pour cent au moins) ; puis six cases, trois par rangée, un trait de la même couleur en bas : Maisons, Meubles, Terres, Bêtes, Réserves, Pièces.
+   - **Toucher une case ouvre dessous ce que vaut chaque chose** (demandé par le créateur), puis une phrase courte :
+     - Maisons : **une ligne par maison**, « Maison 1 » / « 2 pièces, toit de chaume » / 937 ; « Dehors » (puits, clôtures, sols) ; « Usure des toits », en rouge, en moins.
+     - Bêtes : **une ligne par sorte**, « 4 moutons » / 160 ; les charrettes aussi.
+     - Meubles : **un sommaire par catégorie**, celles de Construire, Meubler : « Dormir » / « 4 lits, 1 berceau » / 257.
+     - Terres : celle du départ, puis chaque terre achetée. Réserves : Outils, Matériaux, Vivres. Pièces : la phrase seule.
+     - Les lignes font le total de la case. Les montants de la maquette sont des exemples ; plus de dix maisons : les dix plus chères, puis « Les 14 autres ».
+4. **« À poser »**, des rangées fermées : « Ouvert par ton niveau » (10), « Ensuite : Maître artisan » (13) ; dedans, une ligne par sorte avec les noms (« Meubles : 6 » / « Banc à coussins, Coffre à serrure… »), et « Tu peux déjà les poser, si tu as de quoi payer. » Un nouveau rang ensuite : le dire en premier.
+5. « Triche utilisée 3 fois », en petit, tout en bas, s'il y a lieu.
+
+**Disparaissent** : les phrases longues sous l'avoir (remplacées par le détail), la section « Plus tard » (Vassaux est en gris dans la bulle). Sur ordinateur : deux colonnes.
+
 ## En discussion (ne rien appliquer)
 
-- **Royaume, Mon rang, « Rang »** : le créateur prend l’escalier et les cases, avec la barre de couleurs, et le détail de ce que vaut chaque chose (maison par maison, bêtes par sorte, meubles par catégorie). Montré dans la maquette ; attend son accord.
+Rien pour le moment.
 
 ## Réponses à la session principale
 
@@ -265,7 +283,12 @@ Partie qui commence : l'arbre ne montre que Toi, et « À faire » est absente. 
 - **A2, « On t'attend »** : les six premières lignes, puis une rangée « Et 9 autres » à déplier.
 - **A3, le nombre d'habitants** : on ne le remet pas.
 
-**Chasse (C1 à C5)** : pas encore répondu. Le créateur veut d'abord les voir dans la maquette.
+**Chasse** (approuvé le 30 décembre, après l'avoir vu dans la maquette)
+- **C1, les armes** : toujours les sept, en gris ; en toucher une dit « Dès le niveau 9 ».
+- **C2, les deux épieux** : une seule case « Épieu », qui montre les deux lignes. L'acier trop haut : « Dès le niveau 17 : pour le loup et l’ours ».
+- **C3, aucun en vue** : toucher la case dit « Aucun faisan en vue pour le moment. »
+- **C4, un animal rare** : « rare, 3 jours » en rouge à la place de la distance, après ceux qu'on peut chasser ; toucher dit « Les canards sont rares : il en reviendra dans 3 jours. »
+- **C5, les prises et les armes utiles** : à la voix seulement (ta recommandation ; le créateur n'a rien demandé d'autre).
 
 ## Demandé d'avance
 

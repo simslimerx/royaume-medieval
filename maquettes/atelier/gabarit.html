@@ -85,7 +85,7 @@ iframe { display: block; border: 0; background: #2b2420; }
     variantes();
   };
   /** À deux, la gauche montre la version actuelle : celle que le créateur a choisie, ou le jeu d'aujourd'hui. La droite montre ce qui reste à essayer. */
-  const aEssayer = () => (C.variantes[menu]?.R ? ['R'] : C.choisi[menu] ? [] : Object.keys(C.variantes[menu] || {}).filter((k) => k !== 'A'));
+  const aEssayer = () => (C.variantes[menu]?.R && C.choisi[menu] !== 'R' ? ['R'] : C.choisi[menu] ? [] : Object.keys(C.variantes[menu] || {}).filter((k) => k !== 'A'));
   const variantes = () => {
     const v = C.variantes[menu], z = $('variantes'), e = aEssayer();
     $('nom-d').textContent = e.length ? v[choix[menu]] : C.choisi[menu] ? 'Déjà choisi' : 'Même écran';
