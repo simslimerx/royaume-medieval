@@ -68,8 +68,8 @@ export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, f
  * en vente, il ajoute ce que ce bijou vaut de plus que la bourse d'un passage : il le revendra à la ville. Ce surplus ne reste pas dans sa bourse.
  */
 export function peutPayer(bourse: number, vendre: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): number {
-  if (IDS_BIJOUX.some((r) => quantite(deja, r) > 0)) return bourse;
-  return bourse + Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(vendre, r) > 0).map((r) => Math.ceil(recette(r, 1) * faveur.vente) - MARCHAND.bourse));
+  const enPlusPour = (c: Contenu): number => Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(c, r) > 0).map((r) => Math.ceil(recette(r, 1) * faveur.vente) - MARCHAND.bourse));
+  return enPlusPour(deja) > 0 ? bourse : bourse + enPlusPour(vendre);
 }
 /** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
 function raretes(graine: number, jour: number): Contenu {
