@@ -13,7 +13,7 @@ const s = (n: number): string => (n > 1 ? 's' : '');
 const DABORD = 'Si tu ne rends pas : d’abord les pièces de ta bourse (pas le coffre)';
 /** Avant d'emprunter, en rouge au-dessus du bouton : la phrase courte (décision du créateur, G7). La voix et la dette en cours gardent le détail (`AUSSI`). */
 const PEUT = 'Il peut aussi prendre des marchandises.';
-const AUSSI = 'Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre.';
+const AUSSI = 'Si elle ne suffit pas, il prendra aussi des marchandises, les moins chères d’abord : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre. Il rend ce qu’il a pris de trop.';
 const liste = (l: readonly string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : (l[0] ?? ''));
 /** Tant de garanties à la fois : le reste vient en touchant « Voir plus ». */
 const PAGE = 6;

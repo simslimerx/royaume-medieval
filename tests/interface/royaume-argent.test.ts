@@ -274,7 +274,7 @@ describe('la page « Impôts »', () => {
 });
 
 describe('la page « Prêts »', () => {
-  const PREND = 'Si elle ne suffit pas, il prendra aussi des marchandises : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre.';
+  const PREND = 'Si elle ne suffit pas, il prendra aussi des marchandises, les moins chères d’abord : jamais tes vivres, tes outils ni ton bois, ni ce que garde un coffre. Il rend ce qu’il a pris de trop.';
   const bourgeois = (plus: Partial<NonNullable<EtatJeu['simulation']>> = {}): EtatJeu => { const e = auRang(village, 4, 16); return avecSim(e, { pieces: 300, ...plus, attelage: { betes: [{ id: 'bete-900', espece: 'cheval', nom: 'Bayard', x: 0, y: 0, etat: 1 }], charrettes: [], brouettes: [] } as never }); };
   const GAGE = 'bete/bete-900';
   /** Le banquier, sans qu'aucun ne vive ici : par lettre. Avec une famille de banquiers : tout de suite. */
