@@ -77,16 +77,16 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     dessin: dessin(c), titre: c.nom, mal: c.panne, sous: c.panne ? { court: 'En panne', entier: 'En panne : les familles ne s’en servent plus.' } : { court: direCommun(c), entier: `${c.usagers ? `${pluriel(c.usagers, 'famille')}. ` : ''}${c.phrase}` },
     ...(!c.panne && { jauge: [c.etat, tonDe(c.etat, 0.2, 0.5)] as const }), boutons: [c.etat < REMETTRE ? remettre(c, 'zone') : null, c.panne && o.peutAgir ? null : std.voir(`commun/voir/${c.id}`, `${c.nom}, ${c.zone}`, c.ou)],
   });
-  const retirer = (id: string): boolean => std.plis.choisi('retirer') === id;
+  function terrain(z: NonNullable<ReturnType<typeof zones>[number]['zone']>, nom: string): HTMLElement[] {
+    const { bouton, question } = std.demanderOui({ question: 'Retirer la zone ?', sous: 'Ce qui s’y trouve ne servira plus qu’à toi', sansRetour: true, bouton: { texte: 'Retirer', cle: `zone/${z.id}`, dit: `Retirer : ${nom}`, clair: true, faire: () => void o.agir((e) => retirerZoneCommune(e, z.id)) } });
+    return [std.ligne({ dessin: icone('lieux'), titre: 'Le terrain', sous: `${z.l * z.h} m²`, boutons: [o.peutAgir ? bouton : null, std.voir(`zone/voir/${z.id}`, nom, { x: z.x + z.l / 2, y: z.y + z.h / 2 })] }), ...question];
+  }
   function sectionsCommunes(v: VueCommuns): (HTMLElement | null)[] {
     const l = zones(v);
     if (!l.length) return [std.section('Lieux communs', [std.ligne({ dessin: icone('lieux'), titre: 'Aucun pour le moment', sous: 'Un puits ou un four pour toutes les familles', boutons: [o.mener ? std.bouton({ texte: 'Tracer', cle: 'tracer-commun', dit: 'Tracer une zone commune', faire: () => o.mener!('commun') }) : null] })])];
     return l.map(({ nom, zone: z, lieux }) => std.section(nom, [
       ...(lieux.length ? lieux.map(commun) : [std.ligne({ dessin: icone('maison'), titre: 'Rien encore', sous: 'Bâtis-y un puits, un four ou un fumoir', boutons: [o.mener ? std.bouton({ texte: 'Bâtir', cle: `batir/${z!.id}`, dit: `Bâtir dans ${nom}`, faire: () => o.mener!('champs', 'Le puits est ici. Le four est dans Village, le fumoir dans Abris.') }) : null] })]),
-      ...(z ? [std.ligne({ dessin: icone('lieux'), titre: 'Le terrain', sous: `${z.l * z.h} m²`, boutons: [
-        o.peutAgir ? std.bouton({ texte: 'Retirer', cle: `zone/${z.id}`, dit: `Retirer : ${nom}`, clair: true, ouvert: retirer(z.id), faire: () => { std.plis.choisir('retirer', z.id); o.peindre(); } }) : null,
-        std.voir(`zone/voir/${z.id}`, nom, { x: z.x + z.l / 2, y: z.y + z.h / 2 })] }),
-      ...(retirer(z.id) ? [std.ligne({ titre: 'Retirer la zone ?', sous: 'Ce qui s’y trouve ne servira plus qu’à toi', boutons: [std.bouton({ texte: 'Oui', cle: `zone/oui/${z.id}`, dit: `Oui, retirer : ${nom}`, faire: () => { std.plis.choisir('retirer', z.id); void o.agir((e) => retirerZoneCommune(e, z.id)); } })] })] : [])] : []),
+      ...(z ? terrain(z, nom) : []),
     ]));
   }
 
