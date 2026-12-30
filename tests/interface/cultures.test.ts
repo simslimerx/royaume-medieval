@@ -86,10 +86,10 @@ describe('Que semer ?', () => {
     t.s.recolte.derouler({ parcelleId: id }, o, { x: 200, y: 400 }, false);
     t.s.roulette.lancer('changer');
     t.s.roulette.lancer('semer-choux');
-    expect(demander).toHaveBeenCalledOnce();
-    expect(demander.mock.calls[0]![1]).toMatch(/perdrais/);
+    expect(demander).not.toHaveBeenCalled();
+    expect(t.s.roulette.crans.find((c) => c.question)!.sous).toMatch(/perdrais/);
     expect(t.s.partie.etat.simulation!.parcelles[0]!.culture).toBe('pois');
-    (demander.mock.calls[0]![3] as () => void)();
+    t.s.roulette.lancer('+oui');
     expect(t.s.partie.etat.simulation!.parcelles[0]!.culture).toBe('choux');
   });
 });

@@ -423,7 +423,7 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
     const mini = e.closest('.roulette, .petit-menu, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
     // En haut de l'écran, plus petits à l'œil que sous le doigt : ce qui répond compte (`::before`).
-    const autour = e.closest('.haut, .rangee-vie') ? getComputedStyle(e, '::before') : null;
+    const autour = e.closest('.haut, .rangee-vie, .question-cran') ? getComputedStyle(e, '::before') : null;
     const sous = (cote) => Math.max(b[cote], parseFloat(autour?.[cote]) || 0);
     if (sous('width') < mini || sous('height') < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
     // Le nom d'une version, sous sa carte ou dans son menu, finit par des points s'il est long : c'est voulu, et il est dit en entier à la voix.
@@ -2750,7 +2750,13 @@ async function recolte(vue) {
   await t.bouton('Agir', '.outils');
   verifier((await page.locator('.outils .bi[aria-pressed="true"]').innerText()).trim().startsWith('Agir'), 'Agir est le mode en cours');
   await photo('agir');
-  const ouvrir = async (x) => { await autour(x); await t.derouler(await m(x.x, x.y)); const la = await lire(() => window.jeu.session.recolte.ouverte); verifier(la?.sauvageId === x.id, `c’est bien elle (${JSON.stringify([la, x])})`); };
+  // Du bois tombé au pied d'un arbre a son propre menu, et il peut y rester : on touche alors l'arbre à côté du tas, comme le ferait un joueur.
+  const dessus = (x) => lire((a) => {
+    const { recolte } = window.jeu.session;
+    for (let r = 0; r <= 2; r += 0.25) for (let k = 0; k < (r ? 12 : 1); k++) { const p = { x: a.x + r * Math.cos((k * Math.PI) / 6), y: a.y + r * Math.sin((k * Math.PI) / 6) }; if (recolte.sous(p, 12)?.sauvageId === a.id) return p; }
+    return { x: a.x, y: a.y };
+  }, x);
+  const ouvrir = async (x) => { await autour(x); const q = await dessus(x); await t.derouler(await m(q.x, q.y)); const la = await lire(() => window.jeu.session.recolte.ouverte); verifier(la?.sauvageId === x.id, `c’est bien elle (${JSON.stringify([la, x])})`); };
   // Un toucher simple nomme l'arbre et apprend le geste, sans fenêtre.
   await autour(arbre);
   await t.toucher(await m(arbre.x, arbre.y));
@@ -3366,10 +3372,12 @@ async function cultures(vue) {
   await o.attendre(300);
   await t.derouler(await m(centre.x, centre.y));
   await t.entrer('Changer de culture');
-  await t.cran('Choux');
-  verifier(/perd/i.test(await page.locator('.dialogue').innerText()), `une question avant (${await page.locator('.dialogue').innerText()})`);
+  await t.entrer('Choux');
+  const perte = await page.locator('.question-cran').innerText();
+  verifier(/perd/i.test(perte) && !(await page.locator('.dialogue').count()), `une question avant, sur place (${perte})`);
   await photo('question');
-  await t.bouton('Garder', '.dialogue');
+  await t.entrer('Choux');
+  verifier(!(await page.locator('.question-cran').count()), 'toucher encore la ligne retire la question');
   verifier((await t.etat()).simulation.parcelles[0].culture === 'pois', 'garder ne change rien');
   // Un puits tout près, déjà fait : de quoi arroser.
   await lire(() => { const { session: s } = window.jeu; s.changerOutil('jardin'); s.ouvrir(null); s.prendre({ genre: 'exterieur', type: 'puits', modele: 0 }); });
@@ -6064,12 +6072,12 @@ async function etages(vue) {
   await t.toucher(await m(c(0).x, c(0).y));
   await attendre(400);
   await t.derouler(await m(c(1).x, c(1).y));
-  await t.cran('Faire effondrer');
-  await page.locator('.dialogue').waitFor({ timeout: 4000 });
-  const question = (await page.locator('.dialogue').innerText()).replace(/\s+/g, ' ');
+  await t.entrer('Faire effondrer');
+  await page.locator('.question-cran').waitFor({ timeout: 4000 });
+  const question = (await page.locator('.question-cran').innerText()).replace(/\s+/g, ' ');
   verifier(/Il reste .*minerai de fer.*perdus.*Tu récupères/.test(question), `la question (${question})`);
   await photo('question');
-  await page.locator('.dialogue button', { hasText: 'Faire effondrer' }).click();
+  await page.locator('.question-cran .oui-cran').click();
   await attendre(500);
   verifier(!!(await t.etat()).simulation.montagne.effondrement, 'c’est décidé');
   await t.derouler(await m(c(1).x, c(1).y));

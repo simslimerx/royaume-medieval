@@ -483,7 +483,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   lignes.push(
     pages('travaux', 'Ses travaux de chaque jour', 'Choisir', g.consignes.length ? `${g.consignes.length} dans sa liste.` : `${il} prend ce qu’il y a à faire.`, { onglet: 'Gens', sujet: { ecran: 'travaux', id } }),
-    ...(parent ? [] : [pages('salaire', 'Son salaire', 'Changer', f ? 'Ou nourrie et logée.' : 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }),
+    ...(parent ? [] : [{ ...pages('salaire', 'Son salaire', 'Changer', f ? 'Ou nourrie et logée.' : 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }), sous: salaire ? `${enPieces(salaire)} par jour` : f ? 'Nourrie et logée' : 'Nourri et logé' },
     pages('renvoyer', f ? 'La renvoyer' : 'Le renvoyer', 'Renvoyer', `${il} quitte le pays.`, { onglet: 'Gens', sujet: { ecran: 'renvoyer', id } })]), rejoindre(g, f));
   return { infos, lignes, details: { onglet: 'Gens' }, ...(plainte && { note: plainte }) };
 }

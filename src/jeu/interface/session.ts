@@ -242,7 +242,9 @@ export class Session implements EcouteurGestes {
   }
   /** Une question avant ce qui ne s'annule pas ; posée par la page. */
   annoncer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_titre, _texte, _oui, suite) => suite();
-    confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
+  /** Le petit menu ouvert pose lui-même sa question, sous l'action touchée, plutôt que dans une fenêtre. */
+  surPlace: Session['confirmer'] | null = null;
+  confirmer: (titre: string, texte: string, oui: string, suite: () => void) => void = (_t, _x, _o, suite) => suite();
   /** La carte « Ce que je fais » du personnage est ouverte. */
   fileOuverte = false;
   /** La loupe d'un tiroir de Construire est ouverte : son champ remplace les onglets. */

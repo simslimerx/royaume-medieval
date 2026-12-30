@@ -188,9 +188,17 @@ describe('le doigt tenu, en Agir', () => {
     u.s.confirmer = demander;
     u.s.recolte.derouler({ parcelleId }, o, { x: 200, y: 400 }, false);
     u.s.roulette.lancer('supprimer');
-    expect(demander).toHaveBeenCalledOnce();
+    // La question se pose sous l'action ; la toucher encore la retire.
+    const ids = () => u.s.roulette.crans.map((c) => c.id);
+    expect(demander).not.toHaveBeenCalled();
+    expect(ids()[ids().indexOf('supprimer') + 1]).toBe('+oui');
+    u.s.roulette.lancer('supprimer');
+    expect(ids()).not.toContain('+oui');
+    expect(u.s.roulette.ouverte).toBe(true);
     expect(u.s.partie.etat.simulation!.parcelles).toHaveLength(1);
-    (demander.mock.calls[0]![3] as () => void)();
+    u.s.roulette.lancer('supprimer');
+    u.s.roulette.lancer('+oui');
+    expect(u.s.roulette.ouverte).toBe(false);
     expect(u.s.partie.etat.simulation!.parcelles).toHaveLength(0);
   });
   it('le menu est entier à l’écran ; il ne couvre le point touché que s’il n’y a la place ni à côté, ni au-dessus, ni au-dessous, et lever le doigt ne lance alors rien', () => {
