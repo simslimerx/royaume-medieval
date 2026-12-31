@@ -14,7 +14,7 @@ import { achetableAuNiveau, niveauObjet } from '../../src/simulation/richesse';
 import { metiersUtiles } from '../../src/simulation/metiers';
 import { ouvrir } from '../../src/simulation/monde';
 import { engagerA } from '../../src/jeu/banc/entrepots';
-import { ficheFour } from '../../src/jeu/interface/fours';
+import { lireAtelier } from '../../src/jeu/interface/atelier';
 import { brancher, ok, pret, refus } from './joueur';
 import { avecSim, donner, ferme, nourrir } from './ferme';
 import { comparerArgent } from './comptes';
@@ -61,11 +61,11 @@ describe('la table de couture', () => {
       for (const [r, q] of Object.entries(RECETTES_FOUR[h].materiaux)) expect(fini.simulation!.bilan.utilise[r as IdRessource]).toBe(q);
     }
   });
-  it('sans tailleur, sa fiche conseille un avis au babillard ; plus rien quand l’avis est là, ou le tailleur', () => {
-    const dit = (e: EtatJeu): string => ficheFour(e, table(e))!.infos!.map((x) => x.texte).join(' ');
-    expect(dit(l.e)).toContain('Pose un babillard et cloues-y un avis pour faire venir un tailleur.');
+  it('sans tailleur, sa fenêtre conseille un avis au babillard ; plus rien quand l’avis est là, ou le tailleur', () => {
+    const dit = (e: EtatJeu): string => lireAtelier(e, table(e))!.sans?.sous ?? '';
+    expect(dit(l.e)).toBe('Il irait plus vite que toi. Pose un babillard et cloues-y un avis pour faire venir un tailleur');
     const pose = pret(ok(M.poserExterieur(l.e, { type: 'babillard', point: { x: l.c.x + 2.5, y: l.c.y + 7.5 } })).etat);
-    expect(dit(pose)).toContain('Cloue un avis au babillard pour faire venir un tailleur.');
+    expect(dit(pose)).toBe('Il irait plus vite que toi. Cloue un avis au babillard pour faire venir un tailleur');
     const babillardId = pose.exterieurs.at(-1)!.id;
     const avis = [{ id: 'avis-900', babillardId, etat: 'affiche', travail: ['ranger'], permanent: true, priorite: 2, bras: 1, pris: [] }] as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['avis']>;
     expect(dit(avecSim(pose, { avis }))).not.toMatch(/faire venir/);
@@ -187,10 +187,9 @@ describe('les niveaux', () => {
     const bas = au(7, lance);
     expect(cousus(jusqua(ok(S.menerFournee(bas, S.lireFours(bas)!.fours[0]!.fournee!.id)).etat, (x) => cousus(x, 'habits_metier') > 0), 'habits_metier')).toBe(1);
   });
-  it('redescendu sous le niveau de la table : la fiche s’ouvre, et le dit', () => {
-    const f = ficheFour(au(2), table(l.e))!;
+  it('redescendu sous le niveau de la table : la fenêtre s’ouvre, sans rien à coudre', () => {
+    const f = lireAtelier(au(2), table(l.e))!;
     expect(offres(au(2))).toEqual([]);
-    expect(f.infos![0]!.texte).toBe('Rien ne s’y fait encore à ton niveau.');
-    expect(f.lignes.map((x) => x.id)).toEqual(['ici']);
+    expect([f.nom, f.sections, f.ouvrage]).toEqual(['Table de couture', [], null]);
   });
 });

@@ -68,6 +68,9 @@ describe('dans le tiroir de Construire', () => {
       const { materiaux } = cle.startsWith('meuble/') ? coutMeuble(id) : coutExterieur(id, 1);
       expect(Object.fromEntries(d.lignes.map((l) => [l.ressource, l.voulu])), cle).toEqual(materiaux);
     }
+    // L'aire de dépôt aussi a changé de prix un jour : le tiroir dit celui d'aujourd'hui.
+    const [a] = trouver(t, 'mobilier/aire_depot');
+    expect(Object.fromEntries(detailDe(t.s, a!.q, a!.m).lignes.map((l) => [l.ressource, l.voulu]))).toEqual(coutExterieur('aire_depot', 1).materiaux);
     // La fenêtre en saillie prend une demi-mesure de teinture : le prix dit une demi-mesure.
     const [f] = trouver(t, 'ouverture/fenetre_saillie');
     expect(detailDe(t.s, f!.q, f!.m).lignes.find((l) => l.ressource === 'teinture')!.voulu).toBe(0.5);

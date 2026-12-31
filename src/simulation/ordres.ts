@@ -11,7 +11,8 @@ import { beteDeTrait } from './attelage';
 import { outilLibre } from './outils';
 import { aiderEnCuisine } from './cuisine';
 import { TRAVAUX } from './donnees/travaux';
-import { VOIX } from './donnees/vocations';
+import { estFait } from './bati';
+import { BABILLARD, PARLER, VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
 import { grilleDe, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
@@ -33,6 +34,13 @@ export function sEntendent(m: Monde, a: Vec & { etage?: number }, b: Vec & { eta
   if (a.etage !== b.etage) return false;
   const d = Math.hypot(a.x - b.x, a.y - b.y);
   return d <= VOIX.portee * VOIX.mur || (d <= VOIX.portee && voieLibre(grilleDe(m.etat, m.labours, a.etage), a, b));
+}
+/** Auprès de qui, ou de quoi, le personnage du joueur s'est arrêté : de quoi parler ou consulter. Null : personne. */
+export function auPresDe(m: Monde, p: Personne): string | null {
+  const la = (q: Vec, portee: number): boolean => Math.hypot(q.x - p.x, q.y - p.y) <= portee;
+  const q = m.sim.personnes.find((x) => x.id !== p.id && x.etage === p.etage && ((x.etal || x.venue || x.visite) ? la(x, PARLER.visiteur) : x.statut === 'solde' && la(x, PARLER.tien)));
+  if (q) return q.etal ? 'du marchand' : /^[aeiouyhàâéèêëîïôœùûAEIOUYHÀÂÉÈÊËÎÏÔŒÙÛ]/.test(q.nom) ? `d’${q.nom}` : `de ${q.nom}`;
+  return p.etage === undefined && m.etat.exterieurs.some((x) => x.type === BABILLARD.type && la(x, PARLER.babillard) && estFait(m.etat, x.id)) ? 'du babillard' : null;
 }
 /** Celui qui a donné l'ordre se fait-il entendre ? On s'entend toujours soi-même. */
 export function entend(m: Monde, p: Personne, donnePar: string): boolean {

@@ -6,6 +6,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { lireBande, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { blocsVisibles, brancherCarte, carteDe, deserialiser, estAMoi, estBuisson, nouvellePartieCarte, poserExterieur, sauvagesDuBloc, serialiser } from '../../src/modele';
 import { ID_JOUEUR, actionsSur, avancer, commencerRecolte, gens, placerJoueur, quantiteDe, tachesMarquees } from '../../src/simulation';
+import { peupler } from '../../src/jeu/interface/morceaux';
 import { telephone } from './outils';
 
 let base: EtatJeu;
@@ -268,6 +269,67 @@ describe('demander, suivre, arrêter', () => {
     expect(tachesMarquees(etat(t)).map((m) => m.tache.genre)).toContain('debroussailler');
     expect([t.s.partie.peutAnnuler, t.s.pinceau.vide]).toEqual([false, true]);
     expect(actionsSur(etat(t), { sauvageId: buisson.id }).find((a) => a.id === 'debroussailler')!.tacheId).toBeDefined();
+  });
+  it('occupé, un simple toucher du sol ne le dérange pas ; tenir le doigt, puis « Aller », l’envoie, et il reprend', () => {
+    const t = sur(arbres[0]!);
+    t.s.recolte.faire('couper');
+    heures(t, 1);
+    t.s.ouvrir(null);
+    const p = () => etat(t).simulation!.personnes.find((x) => x.id === ID_JOUEUR)!;
+    const [avant, ordres] = [p().activite, p().ordres.map((o) => o.id)];
+    const nu = Array.from({ length: 200 }, (_, i) => ({ x: p().x + 3 + (i % 14), y: p().y + 3 + Math.floor(i / 14) })).find((q) => t.s.recolte.sol(q) && !t.s.recolte.sous(q, 22))!;
+    autour(t, nu);
+    t.toucher(nu.x, nu.y);
+    expect([p().activite.cle, p().ordres.map((o) => o.id), t.s.promeneur.repere()]).toEqual([avant.cle, ordres, null]);
+    expect(t.s.message?.texte).toBe('Il fait ce que tu lui as demandé. Pour l’envoyer ici, tiens le doigt sur le sol.');
+    t.s.toucherLong(t.px(nu.x, nu.y));
+    const lignes = t.s.roulette.ouverte ? t.s.recolte.lire()!.lignes.map((l) => l.id) : [];
+    if (lignes.length) { expect(lignes).toContain('ici'); t.s.recolte.faire('ici'); }
+    expect(p().activite.genre).toBe('se_deplacer');
+    expect(p().ordres.map((o) => o.id)).toEqual(ordres);
+    heures(t, 2);
+    expect(p().activite.cle).toBe(avant.cle);
+  });
+  it('ce qu’il fait de lui-même s’interrompt d’un simple toucher ; un travail désigné, non', () => {
+    const demande = (cle: string | undefined, genre: 'travailler' | 'porter' | 'manger' | 'oisif' = 'travailler'): boolean => {
+      const s = base.simulation!;
+      return telephone({ ...base, simulation: { ...s, personnes: s.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, ordres: [], activite: { genre, etape: 'faire' as const, ...(cle && { cle }) } } : p)) } }).s.promeneur.occupe;
+    };
+    for (const cle of ['t:tache-1', 'c:chantier-1', 'a:chantier-1', 'p:parcelle-1', 's:parcelle-1', 'd:etage/1']) expect(demande(cle), cle).toBe(true);
+    expect(demande('a:chantier-1', 'porter')).toBe(true);
+    for (const cle of ['b:foyer-1', 'g:tas-1', 'd:soif/boire', undefined]) expect(demande(cle, 'porter'), String(cle)).toBe(false);
+    expect([demande(undefined, 'manger'), demande(undefined, 'oisif')]).toEqual([false, false]);
+  });
+  it('un débutant, dans une partie neuve : à n’importe quel moment des premières heures, toucher le sol l’envoie', () => {
+    let e = peupler(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
+    const vus = new Set<string>();
+    for (let i = 0; i < 48; i++) {
+      e = avancer(e, 0.125);
+      const p = e.simulation!.personnes.find((x) => x.id === ID_JOUEUR)!;
+      vus.add(p.activite.genre);
+      const t = telephone(e);
+      t.s.changerOutil('agir');
+      const nu = Array.from({ length: 200 }, (_, k) => ({ x: p.x + 3 + (k % 14), y: p.y + 3 + Math.floor(k / 14) })).find((q) => t.s.recolte.sol(q) && !t.s.recolte.sous(q, 22))!;
+      autour(t, nu);
+      t.toucher(nu.x, nu.y);
+      expect(t.s.message?.texte ?? '', `${i} : ${p.activite.genre} ${p.activite.cle}`).not.toMatch(/tiens le doigt sur le sol/);
+      expect(t.s.promeneur.repere() ?? t.s.promeneur.but(), `${i} : ${p.activite.genre}`).toBeTruthy();
+    }
+    // Il a bien fait quelque chose de lui-même entre-temps : le feu.
+    expect([...vus]).toContain('porter');
+  });
+  it('là où il n’y a rien à faire, tenir le doigt l’envoie tout droit', () => {
+    const t = sur(arbres[0]!);
+    t.s.recolte.faire('couper');
+    t.s.ouvrir(null);
+    const p = () => etat(t).simulation!.personnes.find((x) => x.id === ID_JOUEUR)!;
+    const nu = { x: p().x + 2, y: p().y + 1 };
+    autour(t, nu);
+    vi.spyOn(t.s.recolte, 'sous').mockReturnValue(null);
+    vi.spyOn(t.s.recolte, 'derouler').mockReturnValue(false);
+    expect(t.s.derouler(t.px(nu.x, nu.y))).toBe(true);
+    expect(p().activite.genre).toBe('se_deplacer');
+    expect(p().ordres).toHaveLength(1);
   });
   it('relue, la partie garde l’ordre et ce qui est fait', () => {
     const t = sur(arbres[0]!);

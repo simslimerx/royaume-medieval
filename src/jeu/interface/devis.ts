@@ -78,7 +78,8 @@ function chiffrer(etat: EtatJeu, genre: 'maison' | 'meuble' | 'exterieur', id: s
   const { simulation: sim } = etat;
   if (!sim) return null;
   const deja = sim.chantiers.some((c) => c.id === id);
-  const neuf: Chantier = { id, genre, etape: genre === 'maison' ? 'piquets' : 'ouvrage', fait: 0, total: 0, apporte: {}, priorite: 2, x: 0, y: 0, soin: 0, heures: 0 };
+  // Au prix d'aujourd'hui : l'ancien (`ANCIENS_PRIX`) n'est que pour ce qui était déjà posé.
+  const neuf: Chantier = { id, genre, tarif: 2, etape: genre === 'maison' ? 'piquets' : 'ouvrage', fait: 0, total: 0, apporte: {}, priorite: 2, x: 0, y: 0, soin: 0, heures: 0 };
   const d = essayer(() => devisChantier(deja ? etat : { ...etat, simulation: { ...sim, chantiers: [...sim.chantiers, neuf] } }, id));
   if (!d) return null;
   // Pas encore en chantier mais déjà bâtie : on ne parle que du supplément.

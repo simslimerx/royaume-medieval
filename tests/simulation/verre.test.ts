@@ -7,7 +7,7 @@ import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { ficheDe } from '../../src/jeu/interface/fiches';
-import { ficheFour } from '../../src/jeu/interface/fours';
+import { type ChoseVue, assezPour, lireAtelier } from '../../src/jeu/interface/atelier';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
@@ -37,6 +37,7 @@ function lieu(gens: readonly IdMetier[], terre: Contenu, plus: readonly string[]
   return e;
 }
 const four = (e: EtatJeu): S.VueFour => S.lireFours(e)!.fours.find((f) => f.type === 'four_verrier')!;
+const chose = (e: EtatJeu, id: string, recette: string): ChoseVue => lireAtelier(e, id)!.sections.flatMap((s) => s.choses).find((c) => c.recette === recette)!;
 const fait = (e: EtatJeu, r: IdRessource): number => e.simulation!.bilan.fabrique[r] ?? 0;
 function jusqua(e: EtatJeu, fin: (e: EtatJeu) => boolean, jours = 8): EtatJeu {
   for (let i = 0; i < jours * 24; i++) { if (fin(e)) return e; e = S.avancer(e, 1); verifierComptes(e); }
@@ -112,8 +113,7 @@ describe('le four de verrier', () => {
     e = ok(S.activerFours(e)).etat;
     expect(refus(S.lancerFournee(e, { objetId: e.exterieurs.at(-1)!.id, recette: 'verre' }))).toMatch(/trop près d’un toit/);
     let g = lieu(['paysan'], { sable: 9, charbon: 6 });
-    const fiche = ficheFour(g, four(g).objetId);
-    expect(fiche!.lignes.map((l) => l.nom)).toEqual(expect.arrayContaining(['Verre à vitres', 'Bouteilles et flacons', 'Avec un verrier']));
+    expect(lireAtelier(g, four(g).objetId)).toMatchObject({ sans: { titre: 'Un verrier ferait mieux', sous: '6 plaques de verre au lieu de 4, et plus vite' }, sections: [{ titre: 'À souffler', choses: [{ nom: 'Verre à vitres' }, { nom: 'Bouteilles et flacons' }] }] });
     g = ok(S.lancerFournee(g, { objetId: four(g).objetId, recette: 'verre' })).etat;
     g = jusqua(g, (x) => (x.simulation!.fours!.fournees[0]!.apporte.sable ?? 0) > 0);
     g = ok(S.annulerFournee(g, four(g).fournee!.id)).etat;
@@ -125,8 +125,9 @@ describe('le four de verrier', () => {
 describe('sans charbon', () => {
   it('on le lit avant de lancer, puis une alerte dit combien il en faut et d’où il vient', () => {
     const e = lieu(['verrier'], { sable: 9 });
-    const ligne = ficheFour(e, four(e).objetId)!.lignes.find((l) => l.id === 'cuire-verre')!;
-    expect([ligne.sous, ligne.detail]).toEqual(['Il manque du charbon', expect.stringMatching(/^Il manque du charbon\. /)]);
+    const verre = chose(e, four(e).objetId, 'verre');
+    expect(verre.matieres).toMatchObject([{ ressource: 'sable', faut: 9, a: 9 }, { ressource: 'charbon_bois', faut: 12, a: 0 }]);
+    expect(assezPour(verre, 1)).toBe(false);
     let g = ok(S.lancerFournee(e, { objetId: four(e).objetId, recette: 'verre' })).etat;
     const phrase = 'Plus de charbon pour ton four de verrier : il faut encore 12 paniers de charbon de bois, ou 6 paniers de charbon de la mine. Une meule à charbon en fait avec du bois.';
     g = jusqua(g, (x) => four(x).fournee?.raison === phrase, 2);
@@ -135,9 +136,8 @@ describe('sans charbon', () => {
   it('une serre sans charbon se cultive quand même, sans feu', () => {
     let e = lieu(['jardinier'], { graines_plants: 4 }, ['petite_serre']);
     const f = S.lireFours(e)!.fours.find((x) => x.type === 'petite_serre')!;
-    const lignes = ficheFour(e, f.objetId)!.lignes;
-    expect(lignes.find((l) => l.id === 'cuire-serre_legumes_feu')!.sous).toBe('Il manque du charbon');
-    expect(lignes.find((l) => l.id === 'cuire-serre_legumes')!.sous).toMatch(/^8 paniers de légumes de serre/);
+    expect(['serre_legumes_feu', 'serre_legumes'].map((x) => assezPour(chose(e, f.objetId, x), 1))).toEqual([false, true]);
+    expect(chose(e, f.objetId, 'serre_legumes').sort).toMatchObject({ ressource: 'legumes_serre', quantite: 8 });
     e = ok(S.lancerFournee(e, { objetId: f.objetId, recette: 'serre_legumes' })).etat;
     jusqua(e, (x) => S.lireFours(x)!.fours.find((y) => y.objetId === f.objetId)!.etat === 'cuire', 2);
   });

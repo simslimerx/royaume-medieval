@@ -5,7 +5,7 @@ import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
 import { lireRang } from './lectures';
-import { aideAuChamp, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
+import { aideAuChamp, pourquoiAttend, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -196,6 +196,16 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...champs(etat).filter((c) => c.travail).map((c) => ligneChamp(etat, c.id)),
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
+  // Rien en main, et pourtant la liste n'est pas vide : on dit pourquoi, jamais « Attend du travail ».
+  const attente = a.genre === 'oisif' && !voyage && (file.length || (p.autonome && etat.simulation!.travailSeul !== false && tout.length)) ? pourquoiAttend(etat) : null;
+  if (attente && prochain) {
+    if (attente.dit) maintenant.avant = attente.dit;
+  } else if (attente) {
+    const cle = attente.cle?.replace(/^s:/, 'p:');
+    const bloque = tout.find((l) => l.detail);
+    maintenant.nom = attente.cle ? 'Reprend dans un instant' : 'Attend';
+    maintenant.avant = attente.dit ?? (attente.cle ? tout.find((l) => l.cle === cle)?.nom ?? 'Ce qu’il fait de lui-même' : bloque ? `${bloque.nom} : ${bloque.detail}` : 'Tes gens s’en occupent déjà.');
+  }
   return {
     maintenant, ensuite: file.filter((l) => l !== suivi && l !== prochain), apres: p.autonome && etat.simulation!.travailSeul !== false ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR), travaille: etat.simulation!.travailSeul !== false }), ordres: file.length, voyage: !!voyage,
     mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),

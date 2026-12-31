@@ -108,6 +108,7 @@ const PINCER = 0.1;
 const ECART_TOURNER = 0.165;
 const GLISSER_DEUX = 26;
 
+const ROCHE = 'Rien que de la roche ici. Tiens le doigt sur une galerie.';
 /**
  * Le chef de l'interface, sans aucun élément de page : reçoit les gestes, les confie à l'outil en cours,
  * et dit au moteur quoi afficher. Les barres et tiroirs lisent son état et appellent ses commandes.
@@ -777,12 +778,12 @@ export class Session implements EcouteurGestes {
     if (this.surLaCarte && this.visite && !this.dictee.enCours && !this.familles.trace) this.changerOutil('agir');
     else this.ouvrir(null);
   }
-  /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. */
-  montrerSelection(): void {
+  /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. `haut` : ce que des messages cachent (px). */
+  montrerSelection(haut = 0): void {
     const maison = this.voitLeToit ? maisonDeCible(this.partie.etat, this.selection.cible) : null;
     const chose = this.recolte.contours().flat();
     const b = chose.length ? boite(chose) : this.boiteDe(maison ? { genre: 'maison', maisonId: maison } : this.selection.cible);
-    if (b) this.camera.montrer(b);
+    if (b) this.camera.montrer(b, haut);
   }
 
   /** Ce qui n'attend pas (boire, rentrer, poser un foyer, répondre à une annonce) passe toujours : un tracé pas encore bâti s'en va d'abord, et on le dit après la réponse. */
@@ -1023,7 +1024,7 @@ export class Session implements EcouteurGestes {
     const f = tas && ficheTas(this.partie.etat, tas.tasId);
     if (f) this.avis(`${f.titre} : ${f.infos!.map((i) => i.texte).join(', ')}.`);
     // Rien ici ne répond : c'est le sol, le personnage s'y rend.
-    if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.aller(p));
+    if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.toucher(p));
   }
   /** Dans Construire, rien en main : une chose bâtie s'entoure et ouvre son petit menu ; l'herbe le referme, puis ramène en Agir. */
   private toucherBati(p: Vec, ecran: Vec): void {
@@ -1130,6 +1131,8 @@ export class Session implements EcouteurGestes {
   private allerDessous(p: Vec): void {
     const { qui } = this.dictee;
     const { n } = this.etages;
+    // Le doigt tenu n'y ferait rien non plus : on ne le propose pas.
+    if (!qui && this.promeneur.occupe) return this.recolte.sous(p, PORTEE_VISITE) ? void this.promeneur.toucher(p) : this.avis(ROCHE);
     if (this.recolte.appliquer(qui ? envoyerAEtage(this.partie.etat, qui, p, n) : allerA(this.partie.etat, p, n)) && qui && !this.message) this.avis('Il y va.');
   }
   /** Un autre étage vient de paraître. */
@@ -1199,7 +1202,7 @@ export class Session implements EcouteurGestes {
     if (this.etages.sous(p)) {
       const c = this.recolte.active ? this.recolte.sous(p, PORTEE_VISITE) : null;
       if (c && this.recolte.derouler(c, p, ecran, false)) return true;
-      this.avis('Rien que de la roche ici. Tiens le doigt sur une galerie.');
+      this.avis(ROCHE);
       return false;
     }
     if (this.ouvrirRepere(ecran, true)) return true;
@@ -1217,7 +1220,14 @@ export class Session implements EcouteurGestes {
     // Une porte, une clôture, un objet sans usage : le même geste les modifie, comme en Regarder.
     this.muette = this.modifier(ecran);
     if (this.muette) this.vibrer(12);
-    else this.avis(this.camera.vue.echelle < ECHELLE_NATURE ? 'Approche-toi pour agir.' : 'Rien à faire ici : touche le sol pour y aller.');
+    else if (this.camera.vue.echelle < ECHELLE_NATURE) this.avis('Approche-toi pour agir.');
+    else if (this.promeneur.present && !visee) {
+      // Le sol nu : le doigt tenu l'y envoie, même en plein travail.
+      this.vibrer(12);
+      if (this.dictee.qui) this.recolte.envoyer(this.dictee.qui, p);
+      else this.promeneur.aller(p);
+      return true;
+    } else this.avis('Rien à faire ici.');
     return this.muette;
   }
   /** Doigt maintenu : ouvre Construire sur la chose qui est dessous ; si on y est déjà, la prend, quel que soit l'onglet. */

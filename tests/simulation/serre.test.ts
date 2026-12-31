@@ -5,7 +5,7 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, auJour, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { ficheFour } from '../../src/jeu/interface/fours';
+import { lireAtelier } from '../../src/jeu/interface/atelier';
 import { Vie, ouvrageDe } from '../../src/jeu/moteur/vie';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -82,7 +82,7 @@ describe('sous la serre', () => {
   });
   it('la fiche se lit avec les mots d’un jardin', () => {
     let e = lieu('petite_serre', ['jardinier'], { graines_plants: 4 });
-    expect(ficheFour(e, serre(e).objetId)!.lignes.map((l) => l.nom)).toEqual(['Légumes', 'Légumes, serre chauffée', 'Herbes', 'Aller à côté']);
+    expect(lireAtelier(e, serre(e).objetId)!.sections.map((s) => [s.titre, ...s.choses.map((c) => c.nom)])).toEqual([['À cultiver', 'Légumes', 'Légumes, serre chauffée', 'Herbes']]);
     e = ok(S.lancerFournee(e, { objetId: serre(e).objetId, recette: 'serre_legumes' })).etat;
     for (let i = 0; i < 60 && serre(e).etat !== 'cuire'; i++) e = S.avancer(e, 1);
     expect(serre(e).fournee!.phrase).toBe('Ça pousse : encore 12 jours.');

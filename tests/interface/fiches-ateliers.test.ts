@@ -4,6 +4,7 @@ import type { IdMetier } from '../../src/donnees/metiers';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { ficheDe } from '../../src/jeu/interface/fiches';
+import { assezPour, commander, lireAtelier } from '../../src/jeu/interface/atelier';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -54,16 +55,21 @@ describe.each(TYPES)('%s', (type) => {
       const e = qui ? engager(depart, qui, { x: logis.x + 8, y: logis.y + 9 }) : depart;
       const arrete = avecSim(e, { fours: { ...e.simulation!.fours!, arretes: [id] } });
       for (const x of [e, arrete]) {
-        const fiche = ficheMinerale(x, id);
-        expect(fiche?.titre, `${type}, ${qui ?? 'personne'}`).toBe(ATELIERS[type].nom);
-        expect(fiche!.lignes.filter((l) => l.id.startsWith('cuire-'))).toHaveLength(recettes(type).length);
-        expect(JSON.stringify(fiche)).not.toMatch(/undefined|NaN/);
+        const v = lireAtelier(x, id);
+        expect(v?.nom, `${type}, ${qui ?? 'personne'}`).toBe(ATELIERS[type].nom);
+        expect(ficheMinerale(x, id)?.titre).toBe(v!.nom);
+        // Toutes ses choses, chacune avec toutes ses matières, même quand personne ne saurait les faire.
+        const choses = v!.sections.flatMap((s) => s.choses);
+        expect(choses.map((c) => c.recette).sort()).toEqual([...recettes(type)].sort());
+        for (const c of choses) { const r: RecetteFour = RECETTES_FOUR[c.recette as keyof typeof RECETTES_FOUR]; expect(c.matieres).toHaveLength(Object.keys(r.materiaux).length + (r.chaleur ? 1 : 0)); expect(c.valeur).toBeGreaterThan(0); if (depart !== vide) expect(assezPour(c, 1), `${type}, ${c.recette}`).toBe(true); }
+        expect(v!.probleme, type).toBeNull();
+        expect(JSON.stringify(v)).not.toMatch(/undefined|NaN/);
       }
       // Et une fois lancé. Trois ateliers se refusent à qui n'est pas du métier : le four de fondeur, le pupitre du copiste et l'établi d'orfèvre (`metierObligatoire`).
       for (const recette of recettes(type)) {
-        const r = S.lancerFournee(e, { objetId: id, recette });
+        const r = commander(e, id, recette, 1);
         expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(!SEUL_LE_METIER.includes(type) || (!!qui && (qui !== 'forgeron' || recette === 'acier')));
-        if (r.ok) expect(ficheMinerale(r.etat, id)!.avance).toBeDefined();
+        if (r.ok) expect(lireAtelier(r.etat, id)!.ouvrage).toMatchObject({ recette });
       }
     }
   });
@@ -71,11 +77,14 @@ describe.each(TYPES)('%s', (type) => {
 
 it('l’enclume sans forgeron : ce qui manque, ce que l’on en tire, et ce qu’en tirerait un forgeron', () => {
   const { e, id } = avecAtelier('enclume');
-  const clous = (x: EtatJeu) => ficheMinerale(x, id)!.lignes.find((l) => l.id === 'cuire-clous')!;
-  expect(clous(e)).toMatchObject({ sorte: 'proposee', court: 'à réunir', detail: expect.stringMatching(/^Il manque 2 barres de fer et du charbon\. .* 12 avec un forgeron\.$/) });
-  const garni = garnir(e, 'enclume');
-  expect(clous(garni).detail).toMatch(/^2 barres de fer : 9 poignées de clous, en \d+ h de travail\. 12 avec un forgeron\.$/);
-  expect(clous(engager(garni, 'forgeron', { x: logis.x + 8, y: logis.y + 9 })).detail).toMatch(/^2 barres de fer : 12 poignées de clous, en \d+ h de travail\.$/);
+  const lire = (x: EtatJeu) => { const v = lireAtelier(x, id)!; return { v, clous: v.sections[0]!.choses[0]! }; };
+  const seul = lire(e);
+  expect(seul.v).toMatchObject({ dit: 'Toi, à défaut d’un forgeron', sans: { titre: 'Un forgeron ferait mieux', sous: '12 poignées de clous au lieu de 9, et plus vite' } });
+  expect(seul.clous).toMatchObject({ recette: 'clous', matieres: [{ ressource: 'fer', faut: 2 }, { ressource: 'charbon_bois', faut: 4 }], sort: { quantite: 9 } });
+  expect(assezPour(seul.clous, 1)).toBe(false);
+  const avec = lire(engager(garnir(e, 'enclume'), 'forgeron', { x: logis.x + 8, y: logis.y + 9 }));
+  expect(avec.v.sans).toBeNull();
+  expect(avec.clous).toMatchObject({ sort: { quantite: 12 }, qui: { nom: 'Aubin', titre: 'forgeron' } });
 });
 
 it('les autres meubles, du soufflet de forge au four à pain : toucher l’un d’eux ne lève aucune erreur', () => {

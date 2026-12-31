@@ -5,6 +5,7 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 ## Aller vite
 - Pour tout travail qui se découpe, ouvrir plusieurs séances en parallèle (une par rubrique ou par page), chacune sur sa branche `claude/essai-…`, puis réunir.
 - Faire tourner les vérifications longues sur GitHub (workflow « Vérification complète », lancé par un envoi sur une branche `claude/essai-…`) plutôt que sur la machine de travail.
+- GitHub ne lance qu'une vingtaine de machines à la fois : un envoi intermédiaire sur une branche d'essai porte `[skip ci]` dans son message ; seul l'envoi FINAL d'un lot (prêt à être relu et mis en ligne) lance la vérification complète. Ne jamais relancer un passage pour « voir » : jouer d'abord la suite et les vues sur sa machine.
 - Pour une contre-vérification, ouvrir des vérificateurs indépendants en parallèle (un par partie du jeu), qui ne corrigent rien et rapportent.
 - Ne jamais attendre en silence : si une séance ne répond pas en dix minutes sur un point qui en bloque d'autres, la relancer ou confier le point ailleurs.
 - Archiver une séance dès qu'elle a fini et que son travail est réuni.

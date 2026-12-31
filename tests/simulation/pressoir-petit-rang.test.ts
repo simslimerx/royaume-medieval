@@ -3,6 +3,7 @@ import { JOURS_ANNEE } from '../../src/carte/contrat';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { auRang } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { lireAtelier } from '../../src/jeu/interface/atelier';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { auJour, avecSim, donner, engager, ferme, nourrir } from './ferme';
@@ -50,6 +51,8 @@ it.each(CAS)('%i mètres, %s : ce que l’on presse la première année, et la s
     vins.push(bilan(e, 'fabrique', 'vin'));
     // Ce qui n'a pas fait une cuvée attend, se dit dans la fiche, et n'est pas une alerte de toute l'année.
     if (cuvee(e)) expect(cuvee(e)).toMatchObject({ etape: 'charger', raison: expect.stringMatching(/^Le raisin attend dans ton pressoir, sans se perdre : il en manque encore \d+ paniers? de raisin, que la prochaine vendange apportera\./) });
+    // À l'écran : la phrase entière en haut de la fenêtre, et rien en rouge.
+    if (cuvee(e)) expect(lireAtelier(e, pressoirDe(e))).toMatchObject({ note: cuvee(e)!.raison, ouvrage: { mal: false, etat: 'Attend la prochaine vendange' } });
     expect(cuvee(e)?.raison?.includes(S.CONSEIL_VIGNE) ?? false).toBe(!!cuvee(e) && l < 18);
     expect(S.alertes(e).filter((x) => /raisin|pressoir/.test(x.phrase))).toEqual([]);
   }

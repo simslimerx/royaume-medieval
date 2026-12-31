@@ -6,7 +6,7 @@ import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { coutRessource } from '../../src/economie';
 import { auRang, regler, unVillage } from '../../src/jeu/banc/village';
 import { ficheDe } from '../../src/jeu/interface/fiches';
-import { ficheMinerale } from '../../src/jeu/interface/fours';
+import { lireAtelier } from '../../src/jeu/interface/atelier';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -96,7 +96,7 @@ describe('le pressoir', () => {
     expect(vu).toMatchObject({ etape: 'charger', raison: expect.stringMatching(/^Pose un tonneau pour presser/) });
     expect(vu.matieres).toMatchObject([{ ressource: 'raisin', dedans: 16 }]);
     expect(S.alertes(e).map((x) => x.phrase).join(' ')).toMatch(/Pose un tonneau pour presser/);
-    expect(JSON.stringify(ficheMinerale(e, id))).toMatch(/Pose un tonneau pour presser/);
+    expect(lireAtelier(e, id)!.ouvrage).toMatchObject({ mal: true, etat: expect.stringMatching(/^Pose un tonneau pour presser/) });
     expect(fait(e, 'vin')).toBe(0);
     // Un tonneau plein ne compte pas.
     expect(S.lireFours(remplir(avecTonneau(e), 'tonneau', 'sel', 12))!.fours.find((x) => x.objetId === id)!.fournee!.raison).toMatch(/^Pose un tonneau/);
