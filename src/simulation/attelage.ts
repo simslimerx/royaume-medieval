@@ -380,7 +380,9 @@ export function detacher(m: Monde, p: Personne): Personne {
   const g = grille(m);
   const b = beteDe(m.sim, mene.bete);
   if (b) {
-    const bonne = coutEn(g, b) > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 6 && (mene.avec !== 'bat' || voieLibre(g, p, b)) ? b : (caseLibre(g, p, 3) ?? p);
+    const loin = Math.hypot(b.x - p.x, b.y - p.y);
+    // Restée un peu avant, elle y attend : on ne la pose pas à ses pieds.
+    const bonne = coutEn(g, b) > 0 && loin < PLACE.avant + PLACE.longe + 2 && (mene.avec !== 'bat' || loin > PLACE.longe || voieLibre(g, p, b)) ? b : (caseLibre(g, p, 3) ?? p);
     // Elle attendra à côté du tas ou du chantier, pas dessus : elle y va à son pas.
     changerBete(m, mene.bete, { meneur: undefined, x: bonne.x, y: bonne.y, va: ouAttendre(m, { ...b, x: bonne.x, y: bonne.y }) });
   }
@@ -507,7 +509,7 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
     const charges = (chargeDe(porte) - avant) / CAPACITE_PORTAGE;
     if (charges <= 1e-6) return { p, fini: true, refus: libre < 0.5 ? 'La charrette est pleine : décharge-la d’abord.' : aCharger(m, a.lieu!).length ? 'La charrette porte déjà quatre sortes de choses : décharge-la d’abord.' : rienACharger(m, a.lieu!) };
     p = { ...p, porte };
-    return { p: pause(charges, quaiDeCharge ? (2 * quaiDeCharge.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) };
+    return { p: pause(charges, quaiDeCharge ? (2 * quaiDeCharge.reste * Math.ceil(charges - 1e-6)) / ALLURE : aBras(m, p, charges)) };
   }
   if (estVide(p.porte)) return { p, fini: true };
   // Décharger : la réserve choisie, sinon celle qui convient à chaque sorte, l'une après l'autre.
@@ -534,7 +536,7 @@ export function conduire(m: Monde, p0: Personne, rejoindre: Rejoindre): { p: Per
   }
   const charges = (chargeDe(p.porte) - chargeDe(porte)) / CAPACITE_PORTAGE;
   p = { ...p, porte, activite: { ...p.activite, attele: { bete: a.attele.bete, avec: 'charrette', charrette: a.attele.charrette! } } };
-  return { p: pause(charges, quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) };
+  return { p: pause(charges, quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : aBras(m, p, charges)) };
 }
 
 // ───────────── À cheval ─────────────
@@ -771,14 +773,55 @@ function versSaPlace(b: Pose3, la: Vec, minutes: number): Pose3 {
   const pas = Math.min(Math.hypot(la.x - b.x, la.y - b.y), TRAIN.pas * minutes) * Math.max(0, Math.cos(cap - angle)) ** 8;
   return { x: b.x + u(angle).x * pas, y: b.y + u(angle).y * pas, angle };
 }
-/** `suivreMeneur` ; et, lui arrêté depuis le début de la minute (`arret`), une bête de bât se range à côté, sur du sol libre, à portée de longe. Le même calcul pour la minute et pour le dessin. */
-function suivre(m: Monde, p: Personne, b: Bete, c: Charrette | undefined, ou: Vec, minutes: number, arret: boolean): ReturnType<typeof suivreMeneur> {
-  const avec = p.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
+/** Ce qu'il lui reste à parcourir avant la prochaine place où elle peut s'arrêter ; Infinity : rien ne l'empêche de suivre jusqu'au bout. */
+function jusquALArret(m: Monde, p: Personne, b: Bete, c: Charrette | undefined): number {
+  const l: Vec[] = [b, p, ...p.chemin];
+  const bout = longueurChemin(b, l.slice(1)) - TRAIN.menee[b.espece];
+  // Encore loin : on verra en approchant.
+  if (bout > PLACE.avant) return Infinity;
+  const recul = TRAIN.pivot + TRAIN.brancards[b.espece];
+  const sur = (d: number): Vec => {
+    if (c && d < 0) { const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; }
+    for (let i = 1; i < l.length; i++) {
+      const n = Math.hypot(l[i]!.x - l[i - 1]!.x, l[i]!.y - l[i - 1]!.y);
+      if (d <= n && n > 0) return { x: l[i - 1]!.x + ((l[i]!.x - l[i - 1]!.x) * d) / n, y: l[i - 1]!.y + ((l[i]!.y - l[i - 1]!.y) * d) / n };
+      d -= n;
+    }
+    return l[l.length - 1]!;
+  };
+  const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
+  if (bout <= 0 || libre(bout)) return Infinity;
+  for (let d = Math.floor(bout / PLACE.pas) * PLACE.pas; d > 1e-6; d -= PLACE.pas) if (libre(d)) return d;
+  // Là où elle est, si elle n'est pas en plein dessus.
+  return coutEn(grille(m), b) && !tasSous(m, b, PLACE.sous) ? 0 : Infinity;
+}
+/**
+ * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend un peu avant, sur le dernier de son trajet, et il finit à pied. S'il
+ * s'arrête quand même avec elle au mauvais endroit, une bête de bât se range à côté. `depuis` : lui, au début de la minute. Le même calcul pour la minute et pour le dessin.
+ */
+function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, ou: Vec, minutes: number): ReturnType<typeof suivreMeneur> {
+  const avec = depuis.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
   const s = suivreMeneur(avec, b.espece, b, c, ou, minutes);
-  if (avec !== 'bat' || !arret || Math.hypot(ou.x - b.x, ou.y - b.y) > PLACE.longe) return s;
-  if (placeDeBete(m, b, b.id)) return { bete: { x: b.x, y: b.y, angle: b.angle } };
+  if (avec !== 'bat' && avec !== 'charrette') return s;
+  const reste: ReturnType<typeof suivreMeneur> = { bete: { x: b.x, y: b.y, angle: b.angle }, ...(c && s.charrette && { charrette: { x: c.x, y: c.y, angle: c.angle } }) };
+  if (depuis.chemin.length) {
+    const d = jusquALArret(m, depuis, b, c);
+    if (d <= PLACE.pas) return reste;
+    // Elle ne dépasse pas la dernière place libre.
+    const pas = Math.hypot(s.bete.x - b.x, s.bete.y - b.y);
+    return pas > d ? suivreMeneur(avec, b.espece, b, c, { x: b.x + u(s.bete.angle).x * (d + TRAIN.menee[b.espece]), y: b.y + u(s.bete.angle).y * (d + TRAIN.menee[b.espece]) }, minutes) : s;
+  }
+  const loin = Math.hypot(ou.x - b.x, ou.y - b.y);
+  if (loin <= PLACE.avant + PLACE.longe + 1 && placeDeBete(m, b, b.id)) return reste;
+  if (avec !== 'bat' || loin > PLACE.longe) return s;
   const la = aCoteDe(m, b, ou, b.id, 2 * PLACE.longe, PLACE.longe);
   return la ? { bete: versSaPlace(b, la, minutes) } : s;
+}
+/** Elle est restée un peu avant : les heures qu'il passe, au-delà de son premier voyage, à porter le reste à bras jusque-là, ou de là jusqu'à elle. */
+export function aBras(m: Monde, p: Personne, charges: number): number {
+  const b = p.mene && p.mene.avec !== 'brouette' ? beteDe(m.sim, p.mene.bete) : undefined;
+  const loin = b ? Math.hypot(b.x - p.x, b.y - p.y) - PLACE.longe - 0.5 : 0;
+  return loin > 0 && charges > 1 ? (2 * loin * (Math.ceil(charges - 1e-6) - 1)) / ALLURE : 0;
 }
 /** Lâchée là où elle ne doit pas attendre : le chemin jusqu'au sol libre d'à côté, qu'elle fait à son pas. Rien : elle est bien là, ou n'a nulle part où aller. */
 function ouAttendre(m: Monde, b: Bete): readonly Vec[] | undefined {
@@ -804,7 +847,7 @@ export function rangerLesBetes(m: Monde): void {
 export function finirSonPas(m: Monde, avant: Personne): void {
   const b = beteDe(m.sim, avant.mene?.bete);
   if (!b || b.meneur !== undefined || avant.chemin.length || avant.mene!.avec !== 'bat') return;
-  const { bete } = suivre(m, avant, b, undefined, avant, 1, true);
+  const { bete } = suivre(m, avant, b, undefined, avant, 1);
   changerBete(m, b.id, { ...bete, va: b.va ?? ouAttendre(m, { ...b, ...bete }) });
 }
 /** À la fin de sa minute, la bête et la charrette l'ont suivi. */
@@ -817,7 +860,7 @@ export function trainer(m: Monde, p: Personne, avant: Personne): void {
   }
   const b = beteDe(m.sim, p.mene?.bete);
   if (!b || p.mene!.geste) return;
-  const s = suivre(m, p, b, charretteDe(m.sim, p.mene!.charrette), p, 1, !avant.chemin.length && avant.mene?.bete === b.id && avant.x === p.x && avant.y === p.y);
+  const s = suivre(m, avant.mene?.bete === b.id ? { ...avant, mene: p.mene! } : p, b, charretteDe(m.sim, p.mene!.charrette), p, 1);
   if (s.bete.x !== b.x || s.bete.y !== b.y || s.bete.angle !== b.angle || b.meneur !== p.id) changerBete(m, b.id, { ...s.bete, meneur: p.id });
   if (s.charrette) changerCharrette(m, p.mene!.charrette!, s.charrette);
   if (s.araire) ecrireAttelage(m, { araire: s.araire });
@@ -1157,7 +1200,8 @@ export function dessinDuMeneur(m: Pick<Monde, 'sim'>, p: Personne, ou: Vec, minu
     const t = Math.min(1, (ATTELAGE.minutes.selle - geste + minutes) / ATTELAGE.minutes.selle);
     return { angle: b.angle, pose: 'monter_en_selle', phase: descend ? 1 - t : t };
   }
-  if (avec === 'bat' || avec === 'charrette') return bouge ? { pose: 'mener_bete' } : null;
+  // Elle attend plus loin : il a les mains libres.
+  if (avec === 'bat' || avec === 'charrette') return bouge && Math.hypot(b.x - p.x, b.y - p.y) < PLACE.longe + 1 ? { pose: 'mener_bete' } : null;
   const { angle } = suivreMeneur(avec, b.espece, b, undefined, ou, minutes).bete;
   const f = TRAIN.foulee[b.espece];
   return avec === 'araire' ? (p.activite.etape === 'faire' || bouge ? { angle, pose: 'labourer_araire' } : null) : { angle, pose: 'cavalier', phase: bouge ? (metres / (trotte(b) ? f.trot : f.marche)) % 1 : 0 };
@@ -1195,7 +1239,7 @@ export function attelage(m: Monde, gens: readonly { id: string; x: number; y: nu
     const { geste } = p.mene!;
     const avec = p.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
     const { bouge, metres } = metresDe(p);
-    const s: ReturnType<typeof suivreMeneur> = geste ? { bete: { x: b.x, y: b.y, angle: b.angle } } : suivre(m, p, b, charretteDe(m.sim, p.mene!.charrette), g, t, !p.chemin.length);
+    const s: ReturnType<typeof suivreMeneur> = geste ? { bete: { x: b.x, y: b.y, angle: b.angle } } : suivre(m, p, b, charretteDe(m.sim, p.mene!.charrette), g, t);
     // Elle marche un peu à la droite de son meneur : c'est là qu'il tient la longe.
     if (avec === 'bat' || avec === 'charrette') for (const x of [s.bete, s.charrette]) if (x) [x.x, x.y] = [x.x - Math.sin(s.bete.angle) * TRAIN.droite, x.y + Math.cos(s.bete.angle) * TRAIN.droite];
     const charge = (avec === 'bat' && !p.mene!.longe) || avec === 'charrette' ? liste(p.porte) : [];
@@ -1207,7 +1251,8 @@ export function attelage(m: Monde, gens: readonly { id: string; x: number; y: nu
     // Il s'est arrêté, elle finit de se ranger.
     const metresBete = !bouge && avec === 'bat' && !geste ? Math.hypot(s.bete.x + Math.sin(s.bete.angle) * TRAIN.droite - b.x, s.bete.y - Math.cos(s.bete.angle) * TRAIN.droite - b.y) : 0;
     const range = metresBete > 1e-6;
-    const allure = range ? 'marche' : !bouge ? 'arret' : avec === 'selle' && trotte(b) ? 'trot' : 'marche';
+    const immobile = bouge && s.bete.x === b.x && s.bete.y === b.y && s.bete.angle === b.angle && t > 0 && !geste;
+    const allure = range ? 'marche' : !bouge || immobile ? 'arret' : avec === 'selle' && trotte(b) ? 'trot' : 'marche';
     return {
       id: b.id, espece: b.espece, nom: b.nom, ...s.bete, dessin: ({ bat: p.mene!.longe ? 'selle' : 'bate', charrette: 'attele', araire: 'araire', selle: 'selle' } as const)[avec], allure, phase: (range ? metresBete : metres) / TRAIN.foulee[b.espece][allure === 'trot' ? 'trot' : 'marche'], monte: avec === 'selle' && !geste, avec, meneur: p.id,
       charge: avec === 'bat' ? charge : [], charges: avec === 'bat' && charge.length ? Math.min(3, Math.ceil(chargeDe(p.porte) / CAPACITE_PORTAGE - 1e-6)) : 0, faim: b.faim, fatigue: b.fatigue, etat: b.etat,

@@ -5,7 +5,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { detacher, placeDeBete } from '../../src/simulation/attelage';
-import { TRAIN } from '../../src/simulation/donnees/attelage';
+import { PLACE, TRAIN } from '../../src/simulation/donnees/attelage';
 import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
 import { brancher, ok } from './joueur';
 import { verifierComptes } from './verifier';
@@ -93,6 +93,32 @@ describe('l’âne et les tas', () => {
     expect(avant.va).toBeUndefined();
     expect(placeDeBete(ouvrir(x), avant, id)).toBe(true);
     expect(Math.hypot(avant.x - la.x, avant.y - la.y)).toBeLessThan(8);
+  });
+  it('pas de sol libre là où il va : elle s’arrête un peu avant, il finit à pied, et tout rentre', () => {
+    const { e: e0, p } = transport(1);
+    // Un seul gros tas, au milieu d'un petit champ semé.
+    let e = avecSim(e0, { stocks: e0.simulation!.stocks.filter((s) => !/^essai-(bois|pierre)/.test(s.id)) });
+    e = ok(S.creerChamp(e, Array.from({ length: 25 }, (_, i) => ({ x: Math.floor(p(30, 28).x) + (i % 5), y: Math.floor(p(30, 28).y) + Math.floor(i / 5) })), 'legumes')).etat;
+    e = avecSim(e, { parcelles: e.simulation!.parcelles.map((c) => ({ ...c, phase: 'semee' as never, croissance: 0.2 })) });
+    e = donner(e, 'bois', 60, p(32.5, 30.5));
+    const champ = new Set(e.simulation!.parcelles[0]!.cases.map((c) => `${c.x},${c.y}`));
+    let [avant, arrets] = [0, 0];
+    for (let i = 0; i < 30 * 60; i++) {
+      e = S.avancer(e, 1 / 60);
+      for (const b of S.attelage(e)!.betes) {
+        const lui = e.simulation!.personnes.find((q) => q.id === b.meneur);
+        if (!lui || lui.chemin.length || b.allure !== 'arret') continue;
+        arrets++;
+        expect(champ.has(`${Math.floor(b.x)},${Math.floor(b.y)}`), `minute ${i}`).toBe(false);
+        const loin = Math.hypot(lui.x - b.x, lui.y - b.y);
+        expect(loin).toBeLessThan(PLACE.avant + 2.5);
+        if (loin > PLACE.longe + 0.5) avant++;
+      }
+    }
+    expect(arrets).toBeGreaterThan(10);
+    expect(avant).toBeGreaterThan(0);
+    expect(e.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0)).toBe(40); // le bûcher est plein
+    verifierComptes(e);
   });
   it('sur du sol libre, elle ne bouge pas d’un pas quand on la lâche', () => {
     const { e: e0, p } = transport(1);

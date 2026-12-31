@@ -43,7 +43,7 @@ import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
+import { aBras, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
@@ -1208,7 +1208,8 @@ function porter(m: Monde, p: Personne): Personne {
     // Charger la bête ou la charrette prend un moment ; s'il y reste de la place, il y ajoute ce qui traîne à côté et va au même endroit.
     if (p.mene) {
       const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
-      const reste = ((chargeDe(porte) - avant) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60);
+      const charges = (chargeDe(porte) - avant) / CAPACITE_PORTAGE;
+      const reste = charges * (ATTELAGE.charger / 60) + aBras(m, p, charges);
       return { ...p, porte, chemin: [], activite: autre ? { ...a, de: autre.x.id, ressource: autre.r, vers: autre.vers, reste, ...(a.cle?.startsWith('g:') && { cle: `g:${autre.x.id}` }) } : { ...a, etape: 'livrer', reste } };
     }
     return { ...p, porte, chemin: [], activite: { ...a, etape: 'livrer' } };
@@ -1239,7 +1240,7 @@ function porter(m: Monde, p: Personne): Personne {
   }
   // Décharger prend un moment ; de la porte à la réserve, on finit à bras.
   const charges = (chargeDe(p.porte) - chargeDe(porte)) / CAPACITE_PORTAGE;
-  return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) } : OISIF };
+  return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : aBras(m, p, charges)) } : OISIF };
 }
 /** Une tournée : celui qui remplit un entrepôt, ou dont c'est le métier de ranger (`ramassage.ts`). Il va à un tas ou à une réserve, prend ce qui est demandé, complète à côté, et ne repose rien par terre en route. La livraison est celle de tout le monde (`porter`). */
 function tournee(m: Monde, p: Personne): Personne {
@@ -1281,7 +1282,7 @@ function tournee(m: Monde, p: Personne): Personne {
   // En rangeant, une autre sorte a son propre rangement : c'est là qu'il ira d'abord, et le reste suivra.
   const suite = c.suite ? { ...q, activite: { ...a, ...c.suite, ...(a.cle?.startsWith('g:') && { cle: `g:${c.suite.de}`, ...(c.suite.ressource !== a.ressource && { vers: arrivee(m, c.suite.ressource, 1, stockDe(m, c.suite.de) ?? p, p.id)?.id ?? a.vers! }) }) } } : partir(q);
   if (!p.mene) return suite;
-  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) } };
+  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) + aBras(m, p, (chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) } };
 }
 /** Une minute à charger. */
 const patienter = (p: Personne): Personne => { const { reste, ...a } = p.activite; return reste! > DT ? { ...p, activite: { ...a, reste: reste! - DT } } : { ...p, activite: a }; };
