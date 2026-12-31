@@ -25,7 +25,7 @@ import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrass
 import { NOMS_SIMPLES } from './donnees/chantiers';
 import { HEURES_AVANCE, OUVRAGES, OUTILS, SCIAGE, CHEVALET } from './donnees/chantiers';
 import type { Contenu, Chantier, IdCulture, Parcelle, Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
-import { CAPACITE_PORTAGE, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE } from './donnees/besoins';
+import { ALLURE, CAPACITE_PORTAGE, DUREE_REPAS, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE, REPOS, SEUILS } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { EAU } from './donnees/eau';
@@ -896,10 +896,19 @@ export function cedeAuChamp(q: Personne): boolean {
   const o = q.ordres.find((x) => x.transmis);
   return !!o && q.autonome && o.genre === 'travailler' && !o.presse && !['p', 's', 'x'].includes(o.cle![0]!);
 }
-const PAUSES: ReadonlySet<string> = new Set(['manger', 'boire', 'souffler', 'se_chauffer']);
+/** On n'attend quelqu'un que s'il revient dans les deux heures : pas pour se chauffer ni dormir, qui durent bien plus. */
+const PAUSE_COURTE = 120 / 60;
+/** Heures avant qu'il soit de retour à cet ouvrage : le chemin, le repas ou le repos, puis le retour. */
+function retourDans(q: Personne, t: Vec): number {
+  const { genre, reste } = q.activite;
+  const pause = genre === 'manger' ? reste ?? DUREE_REPAS : genre === 'souffler' ? Math.max(0, q.besoins.repos - SEUILS.reposPasse) / -REPOS.pause : genre === 'boire' ? 0 : Infinity;
+  let [ici, metres]: [Vec, number] = [q, 0];
+  for (const c of [...q.chemin, t]) { metres += Math.hypot(c.x - ici.x, c.y - ici.y); ici = c; }
+  return pause + metres / ALLURE;
+}
 /** Un de ses gens s'en occupe pour de bon : il y travaille, il y va, ou il a lâché son poste le temps d'un repas. En être chargé ne suffit pas : une récolte pourrirait à l'attendre. */
-const yEst = (q: Personne, t: Travail): boolean => q.statut === 'solde' && (q.activite.cle === t.cle || (enPause(q) && q.poste!.cle === `${t.cle}/${t.genre}`));
-const enPause = (q: Personne): boolean => q.activite.cle === undefined && q.poste !== undefined && PAUSES.has(q.activite.genre);
+const yEst = (q: Personne, t: Travail): boolean => q.statut === 'solde' && (q.activite.cle === t.cle || (q.poste?.cle === `${t.cle}/${t.genre}` && enPause(q, t)));
+const enPause = (q: Personne, t: Vec): boolean => q.activite.cle === undefined && retourDans(q, t) <= PAUSE_COURTE;
 /** Un champ a assez de bras dès deux personnes, ou si une seule en vient à bout en une demi-journée. */
 const assezDeBras = (t: Travail, n: number): boolean => n >= t.ensemble || n >= 2 || (n === 1 && t.cle[0] === 'p' && t.heures - t.fait <= CHAMP.heuresParJour / 2);
 /** Ce que chacun de ses gens sans occupation s'apprête à prendre : ils passent avant le personnage du joueur. */
@@ -927,7 +936,7 @@ interface SesGens {
   /** Ceux qui s'y sont mis pour de bon (`yEst`). */
   presents(t: Travail): number;
   attendus: ReadonlyMap<string, readonly Personne[]>;
-  /** Les outils que l'un d'eux va prendre ou reprendre, et pour quel ouvrage. */
+  /** Les outils que l'un d'eux va prendre ou reprendre pour un champ. Ailleurs, une hache gardée restait sans emploi. */
   outils(): readonly { outil: IdOutil; cle: string; presse: boolean }[];
 }
 function sesGens(m: Monde): SesGens {
@@ -936,7 +945,7 @@ function sesGens(m: Monde): SesGens {
   for (const q of m.sim.personnes) {
     if (q.statut !== 'solde') continue;
     if (q.activite.cle !== undefined) la.set(q.activite.cle, (la.get(q.activite.cle) ?? 0) + 1);
-    else if (enPause(q)) pause.set(q.poste!.cle, (pause.get(q.poste!.cle) ?? 0) + 1);
+    else if (q.poste) { const t = travailDe(m, q.poste.cle.slice(0, q.poste.cle.lastIndexOf('/'))); if (t && enPause(q, t)) pause.set(q.poste!.cle, (pause.get(q.poste.cle) ?? 0) + 1); }
   }
   let outils: { outil: IdOutil; cle: string; presse: boolean }[] | undefined;
   return {
@@ -944,7 +953,7 @@ function sesGens(m: Monde): SesGens {
     outils: () => {
       if (outils) return outils;
       outils = [];
-      const garder = (cle: string, n: number): void => { const t = travailDe(m, cle); const g = t && outilDuTravail(m, t); if (g?.requis) for (let i = 0; i < n; i++) outils!.push({ outil: g.outil, cle, presse: t!.presse === true }); };
+      const garder = (cle: string, n: number): void => { if (cle[0] !== 'p') return; const t = travailDe(m, cle); const g = t && outilDuTravail(m, t); if (g?.requis) for (let i = 0; i < n; i++) outils!.push({ outil: g.outil, cle, presse: t!.presse === true }); };
       for (const [cle, n] of pause) garder(cle.slice(0, cle.lastIndexOf('/')), n);
       for (const [cle, l] of attendus) garder(cle, l.length);
       return outils;
@@ -961,7 +970,7 @@ function auxAutres(p: Personne, t: Travail, { presents, attendus }: SesGens): bo
   const n = la + (attendus.get(t.cle) ?? []).filter((q) => !presse || loin(q) < loin(p) + PRES_POUR_URGENCE).length;
   return n > 0 && (t.cle[0] === 'p' ? assezDeBras(t, n) : n >= t.ensemble);
 }
-/** Le dernier outil libre, qu'un des siens reprendra après son repas, ou s'apprête à prendre pour un autre ouvrage : le personnage du joueur ne le lui enlève pas. Sauf pour ce qui presse davantage. */
+/** Le dernier outil libre, qu'un des siens reprendra après son repas, ou s'apprête à prendre, pour un autre champ : le personnage du joueur ne le lui enlève pas. Sauf pour ce qui presse davantage. */
 function outilAttendu(m: Monde, p: Personne, t: Travail, { outils }: SesGens): boolean {
   const g = m.sim.outils ? outilDuTravail(m, t) : null;
   if (!g?.requis) return false;
