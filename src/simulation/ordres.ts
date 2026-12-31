@@ -19,7 +19,7 @@ import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
-import { type Travail, choisirTravail, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, lireSciage, refusDeScier, TOUT_RANGER, tasARanger } from './travaux';
+import { type Travail, champACeder, choisirTravail, champConfieQuiPresse, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, lireSciage, refusDeScier, TOUT_RANGER, tasARanger } from './travaux';
 
 /**
  * Entendre et suivre les ordres. La hiérarchie de chacun :
@@ -147,13 +147,15 @@ export const debuter = (t: Travail): Activite =>
     ? { genre: 'porter', etape: 'aller', cle: t.cle, de: t.transport.de, vers: t.transport.vers, ressource: t.transport.ressource }
     : { genre: estTransport(t.genre) ? 'oisif' : 'travailler', etape: 'aller', cle: t.cle };
 
-/** Le travail que demandent les ordres permanents : la première consigne qui a quelque chose de faisable. */
+/** Le travail que demandent les ordres permanents : un champ qui n'attend plus, puis la première consigne qui a quelque chose de faisable ; à défaut, le champ que le personnage du joueur lui gardait. */
 export function travailPermanent(m: Monde, p: Personne): Travail | null {
+  const presse = champConfieQuiPresse(m, p);
+  if (presse) return presse;
   for (const c of p.consignes) {
     const t = lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c);
     if (t) return t;
   }
-  return null;
+  return p.consignes.length ? champACeder(m, p) : null;
 }
 const travailDAvis = (m: Monde, p: Personne, a: Avis): Travail | null => {
   const c = consigneDe(m, a);
@@ -184,7 +186,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p)));
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? champACeder(m, p)));
 /** Rien ne l'appelle ailleurs : il donne la main à qui cuisine, s'il y a une place au plan de travail. */
 function aideAuFourneau(m: Monde, p: Personne): Travail | null {
   const cle = p.autonome ? aiderEnCuisine(m, p) : null;

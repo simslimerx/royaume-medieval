@@ -4,6 +4,7 @@ import { icone } from './icones';
 import { insecables, nouer } from './mode';
 import type { QuestionCarte } from './questionCarte';
 import { iconeRoyaume } from './royaume/icones';
+import { cleTenue, rendreLeClavier } from './tenirClavier';
 
 /**
  * La petite carte de quelqu'un, posée sur le pays : une famille, une rencontre, une maison laissée. Une seule forme pour toutes (264 pixels) : un
@@ -137,8 +138,7 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
       infos.hidden = v.details === undefined;
       infos.setAttribute('aria-pressed', String(!!v.details));
       if (v.portrait.cle !== vuImage) { vuImage = v.portrait.cle; peintre.oublier(image); image.replaceChildren(v.portrait.dessiner()); }
-      const actif = document.activeElement as HTMLElement | null;
-      const cle = actif && corps.contains(actif) ? actif.dataset['cle'] : undefined;
+      const cle = cleTenue(corps);
       encore = false;
       const avant = posee;
       const l = v.corps().filter((x): x is HTMLElement => !!x);
@@ -146,7 +146,7 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
       corps.replaceChildren(...l);
       // Une question qui vient de se poser se voit, même sous une longue liste, téléphone couché.
       if (posee && posee !== avant) l.find((x) => x.className === 'encadre-gens')?.scrollIntoView?.({ block: 'nearest' });
-      if (cle) [...corps.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset['cle'] === cle)?.focus({ preventScroll: true });
+      rendreLeClavier(corps, cle);
     },
   };
 }

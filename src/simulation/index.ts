@@ -18,7 +18,7 @@ export type { Designation } from './designation';
 export type { Demande, ResultatTache } from './taches';
 export { ID_JOUEUR } from './donnees/depart';
 export { separerChamps } from './lots';
-export { ameliorer, annulerOrdres, annulerTache, changerCulture, commencer, commencerRecolte, creerChamp, depenser, designer, designerZone, donnerConsignes, ordonner, rentrerParLeGue, prioriser, reglerAutonomie, reglerImportance, reglerRangementAuto, supprimerChamp } from './taches';
+export { ameliorer, annulerOrdres, annulerTache, changerCulture, commencer, commencerRecolte, creerChamp, depenser, designer, designerZone, donnerConsignes, ordonner, rentrerParLeGue, prioriser, reglerAutonomie, reglerImportance, reglerRangementAuto, reglerTravailAuto, supprimerChamp } from './taches';
 export type { ARamasser, ActionRecolte, CibleRecolte, CibleSol } from './actions';
 export { soucheSous } from './actions';
 export type { Abattage, Champ, EtapeDeMaison, Gens, VueChantier, Marquee, OuvrageDuJoueur, Pose, VueStock } from './lecture';
@@ -59,7 +59,7 @@ export type { Feu } from './gens';
 export type { Signe } from './dessin';
 export { CHARGES_PAR_TAS, CULTURES, EPOUVANTAIL, GLANAGE, TRAVAUX } from './donnees/travaux';
 // Les lectures de l'écran : gardées, elles ne lèvent jamais d'exception (`lectures.ts`).
-export { alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, arbresLaisses, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
+export { aideAuChamp, alternatives, caravane, devisOuvrage, devisTrace, aFaireDans, aRamasserAuPied, arbresLaisses, actionsRoche, actionsSur, alertes, avantHiver, babillard, bientotDemolis, casesProtegees, champs, champsSous, chantierDe, chantiers, devisChantier, disponible, etapeMaison, faisable, fauchee, feuilles, feux, filons, gens, inventaire, joursDeNourriture, lecturesSeveres, legendes, offresFinition, lettres, lireCommerce, manqueEnTout, marquesAuSol, nourritureApres, ouvrageDuJoueur, ouvragesDe, pillages, prixDuMeuble, quantiteDe, reserveDeMeubles, roche, solsDehors, stocks, tachesMarquees, traces, troncons, vivres } from './lectures';
 export type { AvantHiver } from './avant-hiver';
 export { type DemandeBete, type OffreBete, type VueAttelage, type VueBete, type VueBrouette, type VueCharrette, confieDe, confier, detenteur, reprendre, acheterBete, acheterCharrette, acheterCheval, activerAttelage, fabriquerEquipement, placerPiquet, reglerAttelage } from './attelage';
 export { attelage, demandesBete } from './lectures';

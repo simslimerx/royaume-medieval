@@ -36,6 +36,8 @@ export class CameraJeu {
   /** Place prise par les barres, puis par le tiroir ouvert (px). */
   marges: Marges = SANS;
   masque: Marges = SANS;
+  /** Sur ordinateur, la colonne et les panneaux sont posés sur la carte, qui se voit autour : ses bords vont jusqu'à ceux de l'écran. */
+  flottant = false;
   private trajet: { duree: number; en(t: number): Camera; t: number } | null = null;
 
   /** Le milieu de l'écran, ramené chez soi. */
@@ -221,7 +223,7 @@ export class CameraJeu {
   private borner(): void {
     const v = this.vue;
     v.echelle = borne(v.echelle, this.echelleMin, ECHELLE_MAX);
-    const z = this.zone;
+    const z = this.flottant ? { ...this.zone, x1: this.largeur } : this.zone;
     const [dx, dy] = [((z.x0 + z.x1) / 2 - this.largeur / 2) / v.echelle, ((z.y0 + z.y1) / 2 - this.hauteur / 2) / v.echelle];
     const { largeur, hauteur } = this.terrain;
     const pays = largeur > 100;

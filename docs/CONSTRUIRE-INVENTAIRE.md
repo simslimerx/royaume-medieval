@@ -101,7 +101,7 @@ rive à l'autre, le prix qui grandit pendant qu'on trace.
 - La première pose se montre avant d'être commandée par « Bâtir » ; les suivantes se posent d'un toucher, comme avant.
 - En bas, « Effacer le tracé » (ou « Retour » quand rien n'est tracé) ; « Annuler », en haut, ne reprend que le dernier geste.
 - Le retour du téléphone et Échap font comme le bouton de gauche, en bas : le tracé en cours s'efface d'un seul geste, et Refaire le rend. Avant, les murs déjà tracés restaient.
-- Toucher l'herbe, sans rien tenir, ramène en Agir.
+- Toucher l'herbe referme le petit menu ouvert ; sans rien d'ouvert ni en main, ramène en Agir.
 - Pendant qu'on tient une chose, on n'en change plus la matière sur place : Terminer ou Retour rend la liste.
 
 ## Retrouvé en vérifiant

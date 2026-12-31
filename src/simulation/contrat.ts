@@ -889,6 +889,8 @@ export interface Simulation {
   cases?: Readonly<Record<string, ChoixCases>>;
   /** Le personnage du joueur ne range plus de lui-même ce qui traîne (`reglerRangementAuto`). Absent : il le fait quand il n'a rien d'autre à faire. */
   rangeSeul?: false;
+  /** Le personnage du joueur ne prend plus de lui-même le travail qui attend : champs, chantiers, coupes (`reglerTravailAuto`). Absent : il le prend. */
+  travailSeul?: false;
   /** Qui fabrique ce qui manque aux entrepôts (`reglerFabrication`) : le personnage du joueur s'il l'a coché, et tous ses gens `sauf` ceux-là. Absent : tous ses gens, pas lui. */
   fabrication?: { readonly joueur?: true; readonly sauf?: readonly string[] };
   /** La triche, pour essayer (`triche-etat.ts`). Absente : on n'y a jamais touché dans ce pays. */

@@ -229,6 +229,8 @@ export function raisonOutil(m: Monde, t: Travail, sauf?: string): string | null 
   const f = OUTILS_VRAIS[g.outil];
   return n > 1 ? `${f.les[0]!.toUpperCase()}${f.les.slice(1)} sont ${f.feminin ? 'toutes prises' : 'tous pris'}.` : `${f.le[0]!.toUpperCase()}${f.le.slice(1)} est déjà ${f.feminin ? 'prise' : 'pris'}.`;
 }
+/** Outils de cette sorte que personne ne tient, sans compter `sauf`. */
+export const outilsLibres = (m: Monde, outil: IdOutil, sauf?: string): number => de(m, outil).length - tenus(m, outil, sauf);
 /** Il lui faut un outil, et il n'en reste pas. */
 export const sansSonOutil = (m: Monde, t: Travail, o: OutilReel | null): boolean => !o && !!outilDuTravail(m, t)?.requis;
 /** Peut-elle se mettre à un de ces travaux avec ce qu'il reste d'outils ? Pour un avis, avant d'avoir un travail précis. */

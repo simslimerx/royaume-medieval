@@ -1,3 +1,4 @@
+import { enBureau } from './bureau';
 import { bouton, h } from './dom';
 import { RACCOURCIS, SOURIS, type Touche, nomTouche } from './clavier';
 import { aplatir } from './chercher';
@@ -8,6 +9,7 @@ import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './royaume/i
 import { cheminDe } from './royaume/rubriques';
 import { SCENES } from './scenesAide';
 import { dispositionClavier, surMac } from './pastilles';
+import { entrerDans } from './tenirClavier';
 
 /** L'aide : une recherche, puis les gestes rangés par sujet, chacun avec son petit schéma. Un geste nouveau s'ajoute à sa liste, dans `SUJETS`, et reçoit sa scène dans `scenesAide.ts` ; sans scène, il garde son schéma. */
 const doigt = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="7" class="doigt"/><circle cx="${x}" cy="${y}" r="12" class="onde"/>`;
@@ -48,7 +50,7 @@ const GESTES: readonly [string, string, string][] = [
   ['Tracer une clôture', 'Construire, Clôtures : choisis une clôture, touche Tracer, puis touche ses coins l’un après l’autre. Pour une courbe, glisse le doigt sans le lever. Bâtir arrête le tracé.', `<path d="M14 50L38 22L82 30" class="cloture"/><circle cx="38" cy="22" r="4" class="rond"/>${doigt(82, 30)}`],
   ['Portails', 'Un chemin qui traverse une clôture y ouvre un portail, et une clôture posée en travers d’un chemin reçoit le sien. Tu peux aussi, dans Construire, toucher une clôture, puis Portail : tire-le ensuite pour le faire glisser. En Regarder, touche un portail pour l’ouvrir ou le fermer.', `<path d="M12 36H38M62 36H88" class="cloture"/><path d="M38 36L46 54" class="porte"/><path d="M50 62V12" class="fleche"/>${doigt(46, 50)}`],
   ['Écrire une pancarte', 'Construire, Village : pose une pancarte, puis écris. Zoome pour lire les pancartes ; Écrire change le texte.', `<path d="M50 42v22" class="cloture"/><rect x="22" y="14" width="56" height="28" class="piece vive"/><path d="M30 24h40M30 32h26" class="fleche"/>${doigt(76, 40)}`],
-  ['Le temps', 'Il s’arrête tout seul dans Construire, section Maison, et repart quand tu en sors. Dans les autres sections, il continue. Le bouton à côté de l’heure change sa vitesse, jusqu’à ×10 ; si ta ville est très grande, il va seulement aussi vite que ton appareil le peut.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
+  ['Le temps', 'Il s’arrête tout seul dans Construire, section Maison, et repart quand tu en sors. Dans les autres sections, il continue. Le bouton à côté de l’heure change sa vitesse, jusqu’à ×10. Tiens-le pour mettre en pause ; touche-le encore, et le temps reprend à la même vitesse. Si ta ville est très grande, il va seulement aussi vite que ton appareil le peut.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
 ['Modifier une chose', 'En Regarder, garde le doigt posé sur une maison, un meuble, un objet ou une clôture : Construire s’ouvre dessus. À la souris, c’est un double clic. En Construire, tu peux aussitôt la glisser, sauf une maison déjà bâtie.', `<rect x="38" y="24" width="24" height="24" class="piece vive"/><circle cx="50" cy="36" r="18" class="onde"/>${doigt(50, 36)}`],
 ];
 
@@ -60,7 +62,7 @@ function schema(dessin: string): HTMLElement {
 
 /** Gestes propres à une partie sur la carte. */
 const GESTES_CARTE: readonly [string, string, string][] = [
-  ['Ce que je fais', 'Touche les petites barres, en haut à gauche : une bulle dit ce que fait ton personnage, et où il en est. « Ensuite » : tes travaux dans l’ordre, chacun avec son numéro. Touche-en un pour le voir, le faire plus tôt, plus tard, ou l’oublier. Tout en haut, le travail du moment s’ouvre pareil quand il porte une flèche. « De lui-même » : ce qu’il fait quand il n’a plus d’ordre. Tout en bas, « Tout arrêter ».', ''],
+  ['Ce que je fais', 'Touche les petites barres, en haut à gauche : une bulle dit ce que fait ton personnage, et où il en est. « Ensuite » : tes travaux dans l’ordre, chacun avec son numéro. Touche-en un pour le voir, le faire plus tôt, plus tard, ou l’oublier. Tout en haut, le travail du moment s’ouvre pareil quand il porte une flèche. « De lui-même » : ce qu’il fait quand il n’a plus d’ordre. Éteins « Prendre le travail qui attend », et il ne part plus seul aux champs, aux chantiers ni au bois. Tout en bas, « Tout arrêter ».', ''],
   ['Tes réserves, d’un toucher', `En haut, une barre montre ton bois, tes pierres, tes jours de nourriture et tes pièces. Touche-la : dessous s’ouvre ce que tu as, vingt cases au plus. En rouge, ce qui manque à un chantier, même si tu n’en as aucun. « Voir les réserves » mène à ${cheminDe('Réserves')}, où tu lis aussi où chaque chose est rangée. Retouche la barre, ou touche ailleurs, pour refermer.`, ''],
   ['Répondre « Oui »', 'Dans les pages de Royaume, le jeu demande avant une dépense de 100 pièces ou plus, et avant ce qui ne s’annule pas : renvoyer quelqu’un, se marier. La question paraît juste dessous, avec le prix : touche Oui, ou touche ailleurs pour renoncer. Sur la carte aussi, avant de racheter une maison, d’enlever un champ qui pousse ou de faire effondrer une mine. Dans Construire, seul un terrain à 100 pièces ou plus se confirme ainsi ; pour le reste, Annuler suffit.', ''],
   ['La triche', 'Tout en bas du Menu, touche Triche, puis Allumer : elle donne des ressources ou des pièces, fait travailler plus vite et ôte les besoins, pour essayer. « Éteindre » remet tout comme avant, sauf ce que tu as reçu. Dès que tu t’en sers, la partie est marquée : Royaume, Mon rang, Rang écrit combien de fois. Rien d’autre ne change.', ''],
@@ -80,7 +82,7 @@ const GESTES_CARTE: readonly [string, string, string][] = [
   ['Ta caravane', 'Tu arrives avec une maison en pièces : des murs, un plancher, un toit, une porte, deux fenêtres, et un lit déjà monté. « Monter ma maison » la pose d’un toucher ; tu peux aussi la tracer toi-même : Construire, Maison, Mur. Un compteur dit ce que tu prends : au-delà, en rouge, le reste se paie en bûches, en pierres, en planches et en paille. En deux ou trois jours, tu as un toit. En Agir, tiens le doigt sur la caravane pour voir ce qu’il y reste ou prendre le lit ; tiens-le sur ton sac pour le faire porter ailleurs, dans ta maison par exemple.', `<rect x="24" y="24" width="44" height="22" class="piece vive"/><circle cx="34" cy="52" r="7" class="rond"/><circle cx="58" cy="52" r="7" class="rond"/><path d="M68 36H88" class="cloture"/>`],
   ['Bâtir ta maison', 'Quand tu traces, le devis grandit avec les murs et dit ce qui manque. Si le mauvais temps te surprend, une hutte, dans Construire, Abris, se fait en une journée et demie avec huit bûches. Une maison bâtie ne se déplace plus. En quittant Construire, ton personnage apporte les matériaux et bâtit, en dix étapes. En Agir, tiens le doigt sur un chantier pour voir où il en est, y travailler ou le mettre en priorité.', `<path d="M14 58L34 24L54 58z" class="piece"/><rect x="62" y="30" width="28" height="28" class="piece vive"/>${doigt(76, 44)}`],
   ['Manger, dormir, avoir chaud', 'Ton personnage s’en occupe tout seul tant qu’il a de quoi. Les petites barres, en haut à gauche, disent comment il va : le visage pour l’humeur, le bol pour le repas, la goutte pour l’eau, les « zz » pour la fatigue, la flamme pour la chaleur, le cœur pour la santé. Quand une famille vit chez toi, une barre jaune s’ajoute à gauche, avec une étoile : l’estime du village. Une barre pleine, tout va bien. Touche-les, puis Besoins, pour le détail. Un foyer cuit le blé et réchauffe : garde du bois à côté. Avant l’hiver, il te faut un toit, un feu et des réserves. Avec deux fourrures, un manteau protège du froid pendant deux ans : Besoins, « Manteau de fourrure », Donner ; pour un ouvrier, tiens le doigt sur lui.', `<path d="M24 58V30M36 58V20M48 58V38" class="cloture"/><circle cx="76" cy="44" r="13" class="piece vive"/><path d="M76 34c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 4-6 7-13" class="fleche"/>${doigt(36, 52)}`],
-  ['Cultiver un champ', 'Dans Construire, Champs, touche Champ : choisis ce que tu sèmes, parmi onze cultures, peins les cases, puis Semer. Ton personnage bêche, sème, désherbe et moissonne. Les raves mûrissent en huit jours, les légumes en dix, le blé en dix-huit ; le gel tue ce qui reste dehors. Un épouvantail, dans la même section, éloigne les oiseaux. En Agir, tiens le doigt sur un champ pour savoir quand il sera mûr, ou choisis Changer pour y mettre autre chose : alterner donne un peu plus.', `<rect x="18" y="16" width="64" height="40" class="piece vive"/><path d="M18 26H82M18 36H82M18 46H82" class="cloture"/>${doigt(62, 40)}`],
+  ['Cultiver un champ', 'Dans Construire, Champs, touche Champ : choisis ce que tu sèmes, parmi onze cultures, peins les cases, puis Semer. Ton personnage bêche, sème, désherbe et moissonne ; dès que tu as des ouvriers, ils passent devant, et lui prend ce qui reste. Si tu n’as qu’un seul ouvrier, il l’aide encore aux champs. Les raves mûrissent en huit jours, les légumes en dix, le blé en dix-huit ; le gel tue ce qui reste dehors. Un épouvantail, dans la même section, éloigne les oiseaux. En Agir, tiens le doigt sur un champ pour savoir quand il sera mûr, ou choisis Changer pour y mettre autre chose : alterner donne un peu plus.', `<rect x="18" y="16" width="64" height="40" class="piece vive"/><path d="M18 26H82M18 36H82M18 46H82" class="cloture"/>${doigt(62, 40)}`],
   ['Plusieurs champs', 'Peins des cases qui ne se touchent pas : chaque morceau est un champ à part, avec son cadre, son travail et sa récolte. Pour une autre semence, choisis-la, puis peins ailleurs et touche Semer. Un chemin ou un fossé qui coupe un champ en fait deux. De la terre peinte entre deux champs les réunit, s’ils ont la même semence et poussent au même point.', `<rect x="12" y="16" width="30" height="38" class="piece vive"/><rect x="56" y="16" width="30" height="38" class="piece"/>${doigt(71, 38)}`],
   ['Élever des poules', 'Ferme une clôture sur elle-même, avec un portail. En Agir, tiens le doigt sur l’herbe dedans, puis choisis « En faire un enclos ». Pose-y un poulailler : Construire, Champs, Basse-cour. Le marchand vend des poules et des oies. Donne-leur du grain chaque jour : les poules donnent des œufs ; les oies, des œufs au printemps et des plumes en été. Tes bêtes ne meurent jamais de faim ; mal soignées, elles ne donnent plus rien. Un renard rôde parfois : ferme bien, et loge-les toutes.', `<rect x="16" y="14" width="68" height="42" class="cloture"/><rect x="24" y="20" width="22" height="16" class="piece vive"/><circle cx="60" cy="42" r="4" class="rond"/><circle cx="72" cy="30" r="4" class="rond"/>${doigt(48, 46)}`],
   ['Tes outils', `${cheminDe('Outils')}. « À faire » montre ce qui manque et ce qui va casser. Réparer : ton personnage s’y met tout de suite ; tes gens réparent aussi d’eux-mêmes. Tailler : il en fait un en bois, avec deux bûches et trois heures. Un forgeron en fait de fer, et certains de bronze ou d’acier : touche les petites barres, en haut, puis Outils, puis l’outil voulu, et Commander. Les collets sont dans Chasse.`, `<path d="M30 56L58 24" class="cloture"/><rect x="50" y="12" width="26" height="16" class="piece vive"/>${doigt(34, 58)}`],
@@ -188,7 +190,7 @@ function touches(carte: boolean): Fiche[] {
 
 export interface Aide {
   element: HTMLElement;
-  /** `touches` : demandée au clavier (F1), elle commence par « Clavier et souris », déjà déplié. */
+  /** `touches` : demandée au clavier (F1), elle commence par « Clavier et souris », toutes les touches sous les yeux. */
   ouvrir(touches?: boolean): void;
 }
 
@@ -200,7 +202,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   const sujets = SUJETS.map((x) => ({ ...x, fiches: x.gestes.flatMap((g) => parTitre.get(g) ?? []) })).filter((x) => x.fiches.length);
   const cadre = h('div', 'cadre-r rangees-r');
   /** Les rangées d'une liste de fiches : chacune ouvre son dessin et son texte ; plusieurs peuvent rester ouvertes. */
-  const rangees = (l: readonly Fiche[]): HTMLElement[] => l.flatMap((f) => creerDepliant({ titre: f.titre, dedans: f.dedans }).elements);
+  const rangees = (l: readonly Fiche[], deplie = false): HTMLElement[] => l.flatMap((f) => { const pli = creerDepliant({ titre: f.titre, dedans: f.dedans }); if (deplie) pli.ouvrir(true); return pli.elements; });
   let clavier: Fiche[] = [];
   let touchesDabord = false;
   const auClavier = (): boolean => !document.documentElement.classList.contains('mode-doigt');
@@ -217,7 +219,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
     effacer.hidden = !champ.value;
     if (!cherche) {
       const un = (nom: string, dessin: NomIcone | NomIconeRoyaume, fiches: readonly Fiche[], classe = '', deplie = false): HTMLElement[] => {
-        const pli = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches) });
+        const pli = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches, deplie) });
         if (deplie) pli.ouvrir(true);
         if (classe) pli.elements.forEach((e) => e.classList.add(classe));
         return [...pli.elements];
@@ -247,6 +249,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   const contenu = h('div', 'contenu', h('div', 'sujets-aide std-r hors-r', h('div', 'champ-recherche', icone('loupe'), champ, effacer), combien, cadre, garde));
   const element = h('div', 'plein aide', h('header', '', retour, h('h1', '', 'Aide')), contenu);
   element.hidden = true;
+  contenu.tabIndex = -1;
   return {
     element,
     ouvrir(touchesVoulues = false) {
@@ -258,7 +261,9 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
       garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Sauvegarder ».' : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       contenu.scrollTop = 0;
-      retour.focus({ preventScroll: true });
+      // À côté de la carte, aucun bouton n'est choisi d'avance : Espace reste au temps, les flèches font défiler.
+      if (enBureau()) contenu.focus({ preventScroll: true });
+      else entrerDans(element, retour);
     },
   };
 }

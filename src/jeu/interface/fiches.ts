@@ -11,11 +11,12 @@ import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
-  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
-} from './lectures';
+  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime, reglerAutonomie } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
+import type { PlanMaison } from '../../modele/plan';
+import type { EtapeDeMaison } from '../../simulation/lecture';
 import { PIECES_CARAVANE, direReste, maisonEnPieces } from './caravane';
 import { problemeSol } from './plancher';
 import { utiliteDe } from './utilite';
@@ -129,7 +130,7 @@ export interface Fiche {
   materiaux?: { liste: Materiau[]; attente: string };
   /** Sous le titre du petit menu, une chose par ligne : son métier et son âge, ce qu'il fait. */
   dits?: string[];
-  /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */
+  /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ, les portes et les fenêtres qui restent à poser. */
   dit?: string;
   /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
@@ -250,10 +251,23 @@ export function suiviMateriaux(etat: EtatJeu, c: VueChantier, arret?: string): P
   // Ce qui manque se lit dans les cases ; le petit menu ne garde qu'une autre raison.
   return { infos: infosMateriaux(liste), materiaux: { liste, attente: (attente?.autre && attente.court) || '' }, ...(attente && { note: attente.phrase }) };
 }
+/** « 1 porte et 2 fenêtres à poser » : ce qui reste, d'après l'étape de la maison ; vide si tout est posé. Un passage sans battant n'a rien à poser. */
+export function direAPoser(maison: Pick<PlanMaison, 'ouvertures'>, etape: Pick<EtapeDeMaison, 'dessin' | 'rallonge'>): string {
+  // Agrandie : ce qui était déjà là, du même modèle, reste en place.
+  const la = new Set((etape.rallonge?.debout.ouvertures ?? []).map((o) => `${o.id}/${o.style ?? ''}`));
+  const compter = (type: 'porte' | 'fenetre', fait: number, nom: string): string[] => {
+    const voulues = maison.ouvertures.filter((o) => o.type === type && !o.libre && !la.has(`${o.id}/${o.style ?? ''}`)).length;
+    const n = voulues - Math.floor(voulues * fait + MINI);
+    return n > 0 ? [`${n} ${nom}${n > 1 ? 's' : ''}`] : [];
+  };
+  const reste = [...compter('porte', etape.dessin.portes, 'porte'), ...compter('fenetre', etape.dessin.fenetres, 'fenêtre')];
+  return reste.length ? `${reste.join(' et ')} à\u00a0poser` : '';
+}
 /** `ici` : l'endroit touché, où l'on peut toujours l'envoyer. */
 function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert }: Touche): Fiche {
   const etape = c.genre === 'maison' ? etapeMaison(etat, c.id) : null;
   const maison = c.genre === 'maison' ? etat.maisons.find((m) => m.id === c.id) : undefined;
+  const aPoser = maison && etape ? direAPoser(maison, etape) : '';
   const sol = maison ? problemeSol(etat, maison) : null;
   const autres = maison ? alternatives(etat, maison.id) : [];
   const presse = c.priorite === 3;
@@ -276,6 +290,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   return {
     titre: `${nom} en chantier`,
     avance: etape ? { texte: `Étape ${etape.numero} sur 10 : ${etape.nom.toLowerCase()}`, part: c.avancement } : { texte: c.nom, part: c.avancement },
+    ...(aPoser && { dit: aPoser }),
     ...suiviMateriaux(etat, c, sol?.bloque ? sol.phrase : undefined), lignes,
   };
 }
@@ -504,6 +519,9 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   lignes.push(...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
+  // Le même réglage que « Quand c'est fini », dans ses travaux. Prêté à une famille, il est à elle.
+  const seul = etat.simulation!.personnes.find((p) => p.id === id)!.autonome;
+  if (etat.simulation!.familles?.village?.bras?.personne !== id) lignes.push({ id: 'travailler-seul', nom: 'Prendre le travail qui attend', bouton: seul ? 'Ne plus' : 'Reprendre', detail: seul ? 'Prend le travail qui attend.' : 'Attend tes ordres.', court: seul ? 'Oui' : 'Non', sorte: seul ? 'demandee' : 'proposee', ...(f && { feminin: true as const }), dit: () => (seul ? `${g.nom} attendra tes ordres.` : `${g.nom} prendra le travail qui attend.`), ordre: (e) => reglerAutonomie(e, id, !seul) });
   lignes.push(
     pages('travaux', 'Ses travaux de chaque jour', 'Choisir', g.consignes.length ? `${g.consignes.length} dans sa liste.` : `${il} prend ce qu’il y a à faire.`, { onglet: 'Gens', sujet: { ecran: 'travaux', id } }),
     ...(parent ? [] : [{ ...pages('salaire', 'Son salaire', 'Changer', f ? 'Ou nourrie et logée.' : 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }), sous: salaire ? `${enPieces(salaire)} par jour` : f ? 'Nourrie et logée' : 'Nourri et logé' },

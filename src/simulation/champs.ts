@@ -44,6 +44,11 @@ export function resteAMurir(p: Pick<Parcelle, 'culture' | 'croissance'>, jour: n
 export const perduAuGel = (p: Pick<Parcelle, 'culture' | 'croissance'>, jour: number): boolean => resteAMurir(p, jour) - 1 >= joursAvantGel(jour, p.culture);
 /** Est-ce la saison de le semer ? */
 export const enSaison = (culture: IdCulture, jour: number): boolean => CULTURES[culture].semis.includes(saisonLe(jour).saison);
+/** Jours avant que cette culture ne craigne plus le gel ; 0 : on peut la mettre en terre. Au tout début du printemps, ce qui sortirait de terre mourrait dans l'heure : la terre se bêche, et le semis attend. */
+export function attenteDuDegel(culture: IdCulture, jour: number): number {
+  for (let d = 0; d <= JOURS_ANNEE; d++) if (saisonLe(jour + d).gel <= gelDe(culture)) return d;
+  return JOURS_ANNEE;
+}
 /** Peut-on semer ce jour-là, et récolter avant le gel ? `ouvrage` : heures qu'il faut encore avant que tout soit en terre. On garde une marge : on ne sème pas un champ que le gel prendrait. */
 export function peutSemer(culture: IdCulture, jour: number, ouvrage = 0): boolean {
   if (!enSaison(culture, jour)) return false;
@@ -76,7 +81,7 @@ export function attenteSemis(culture: IdCulture, jour: number, ouvrage = 0): num
 
 /** Va-t-il semer ce champ de lui-même ? Une fois commencé, il finit, sauf si le gel devait tout prendre. */
 export const semable = (p: Parcelle, jour: number): boolean =>
-  !!p.risque && enSaison(p.culture, jour) ? true : p.phase === 'bechee' && p.fait > 0 ? enSaison(p.culture, jour) && !perduAuGel({ culture: p.culture, croissance: 0 }, jour) : peutSemer(p.culture, jour, heuresAvantSemis(p));
+  p.phase === 'bechee' && attenteDuDegel(p.culture, jour) ? false : !!p.risque && enSaison(p.culture, jour) ? true : p.phase === 'bechee' && p.fait > 0 ? enSaison(p.culture, jour) && !perduAuGel({ culture: p.culture, croissance: 0 }, jour) : peutSemer(p.culture, jour, heuresAvantSemis(p));
 /** Ce qui attend un champ qu'on ne sèmera pas tout de suite, en une phrase ; null s'il va l'être. */
 export function attenteDuChamp(p: Pick<Parcelle, 'culture' | 'surface' | 'phase' | 'fait'>, jour: number): string | null {
   const heures = heuresAvantSemis(p);
