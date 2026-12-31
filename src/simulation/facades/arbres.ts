@@ -4,6 +4,7 @@ import { ageDe, arbresDates, croissanceDe } from '../../modele/croissance';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { boisPlante } from '../designation';
 import { FRUITIERS } from '../donnees/travaux';
+import { entameDe } from '../entames';
 import { sure } from '../lectures';
 
 export interface VueArbrePlante {
@@ -22,7 +23,7 @@ export interface VueArbrePlante {
 export const lireArbrePlante = sure('lireArbrePlante', () => (etat: EtatJeu, id: string): VueArbrePlante | null => {
   const [e, c] = [parIdentifiant(etat.exterieurs).get(id), ageDe(etat, id)];
   if (!e || !c) return null;
-  return { taille: c.fiche.nom, adulte: !c.adulte, bois: boisPlante(e, c), ...(Object.hasOwn(FRUITIERS, e.type) && { fruits: c.fruits > 0 }), ...(c.soif && { soif: true as const }), ...(c.sec && c.fiche.fruits > 0 && Object.hasOwn(FRUITIERS, e.type) && { sec: true as const }) };
+  return { taille: c.fiche.nom, adulte: !c.adulte, bois: boisPlante(e, c), ...(Object.hasOwn(FRUITIERS, e.type) && { fruits: c.fruits > 0 }), ...(c.soif && !entameDe(etat.simulation!, { exterieurId: id }) && { soif: true as const }), ...(c.sec && c.fiche.fruits > 0 && Object.hasOwn(FRUITIERS, e.type) && { sec: true as const }) };
 }, (): null => null);
 /** Ceux qui grandissent encore : le dessin change quand l'un d'eux s'élargit, ou laisse tomber une branche de plus. */
 export const jeunesArbres = sure('jeunesArbres', () => (etat: EtatJeu): readonly JeuneVu[] => [...arbresDates(etat)].flatMap((id) => {
