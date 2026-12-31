@@ -4,9 +4,10 @@ import {
   type Historique, type Magasin, type PlanPersonnel, annuler, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
+import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
 import { avancerPartie, oublierNoms, rendreNoms, suivreNumeros } from './lectures';
-import { reporter } from './brouillon';
+import { rattraper, reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
@@ -17,7 +18,16 @@ export interface Rangement {
 }
 
 export class Partie {
-  private h: Historique;
+  private histoire!: Historique;
+  /** L'état d'où vient chaque heure encore en usage : un geste ou un bouton préparé plus tôt se rattrape à partir de là (`valider`). */
+  private readonly heures = new WeakMap<Horloge, EtatJeu>();
+  private get h(): Historique {
+    return this.histoire;
+  }
+  private set h(h: Historique) {
+    this.histoire = h;
+    this.heures.set(h.present.horloge, h.present);
+  }
   /**
    * Un tracé que « Bâtir » n'a pas encore commandé : le monde vit sans lui. `pas` et `passe` : où en est l'historique du monde ; ce qui vient après
    * est du tracé. `base` : le monde au premier pas du tracé, d'où il se compte. Les gens, les réserves, les pièces et la terre que l'on possède ne
@@ -124,17 +134,18 @@ export class Partie {
 
   /**
    * Enregistre le résultat d'une action : UN pas d'annulation. Rien si l'état n'a pas changé. Vrai si un pas est né.
-   * `base` : l'état d'où un geste est parti ; ce que la vie du jeu a changé depuis (portes, volets, gens) est gardé.
+   * `base` : l'état d'où un geste est parti ; tout ce que la vie du jeu a changé depuis (gens, réserves, arbres, portes) est gardé.
    * Ce qui paie ou acquiert n'est jamais du tracé : fait sur le monde si rien n'est tracé, refusé sinon.
    */
   valider(nouveau: EtatJeu, base?: EtatJeu): boolean {
     const avant = this.h;
     // Un plan tout fait se pose encore en pièces : tout ce qui est gardé est fait de murs.
-    const etat = mettreEnMurs(nouveau);
-    if (!this.permis(base ?? avant.present, etat)) return false;
-    // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
+    // Le temps a pu courir depuis le début du geste : il s'applique à la partie telle qu'elle est, sans rien défaire de ce qui s'est passé.
+    const depuis = base ?? (nouveau.horloge === avant.present.horloge ? avant.present : this.heures.get(nouveau.horloge) ?? avant.present);
+    const etat = rattraper(depuis, mettreEnMurs(nouveau), avant.present);
+    if (!etat || !this.permis(avant.present, etat)) return false;
     if (etat !== avant.present) {
-      const suite = { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge };
+      const suite = { ...etat, horloge: avant.present.horloge };
       // Un tracé ne change rien aux noms des lieux avant « Bâtir ».
       this.h = pousser(avant, this.brouillon ? suite : tenirLesNoms(avant.present, suite));
     }
@@ -306,14 +317,28 @@ export class Partie {
     if (this.suspension) this.suspension.relancee = true;
     this.poserVitesse(v);
   }
-  private avantPause: number = 1;
+  private avantPause: Horloge['vitesse'] = 1;
+  /** Chaque fois que le temps s'arrête : la vitesse à reprendre. Pour qui la garde d'une visite à l'autre ; elle n'est pas dans la partie. */
+  pauseRetenue: ((v: number) => void) | null = null;
+  /** La vitesse que le temps reprendra, quel que soit ce qui l'a arrêté : le bouton, Espace, la construction. */
+  get vitesseAvantPause(): Horloge['vitesse'] {
+    return this.avantPause;
+  }
+  retenirVitesse(v: number): void {
+    const x = VITESSES.find((y) => y === v);
+    if (x) this.avantPause = x;
+  }
   /** Arrête le temps, ou le relance comme avant. */
   basculerPause(): void {
     const { vitesse } = this.etat.horloge;
-    if (vitesse) this.avantPause = vitesse;
     this.reglerVitesse(vitesse ? 0 : this.avantPause);
   }
   private poserVitesse(v: number): void {
+    const { vitesse } = this.etat.horloge;
+    if (!v && vitesse) {
+      this.avantPause = vitesse;
+      this.pauseRetenue?.(vitesse);
+    }
     const r = reglerVitesse(this.etat, v);
     this.vraiment(() => { if (r.ok) this.h = pousser(this.h, r.etat); });
     this.changer();
@@ -381,13 +406,6 @@ export class Partie {
 
 /** Ce que l'on enlève ne fait pas changer le numéro des autres lieux, et un lieu qui s'en va emporte son nom. */
 const tenirLesNoms = (avant: EtatJeu, apres: EtatJeu): EtatJeu => oublierNoms(avant, suivreNumeros(avant, apres));
-const VECU = ['portes', 'volets', 'simulation'] as const;
-/** Ce que la vie du jeu a changé entre `base` et `present`, et que le geste (`etat`) n'a pas touché lui-même. */
-function vecuDepuis(etat: EtatJeu, base: EtatJeu, present: EtatJeu): Partial<EtatJeu> {
-  const vecu: Partial<EtatJeu> = Object.fromEntries(VECU.filter((k) => etat[k] === base[k] && present[k] !== base[k]).map((k) => [k, present[k]]));
-  const carte = garderVu(etat, present);
-  return carte ? { ...vecu, carte } : vecu;
-}
 /** La carte d'`etat`, avec ce que la marche a découvert entre-temps : la brume ne revient jamais. Rien s'il n'y a rien à ajouter. */
 export function garderVu({ carte }: EtatJeu, { carte: vue }: EtatJeu): EtatJeu['carte'] {
   if (!carte || !vue || carte.decouvert === vue.decouvert) return undefined;

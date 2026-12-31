@@ -61,3 +61,4 @@
 .bureau #jeu .etages { right: var(--colonne); top: auto; bottom: 10px; max-height: calc(100% - 120px); }
 .bureau #jeu :is(.question-terrain, .question-lieu) { right: max(var(--colonne), calc(var(--cote, 0px) + 8px)); }
 .bureau #jeu :is(.carte-famille, .carte-rencontre, .carte-gens) { right: calc(var(--colonne) + 8px); }
+.bureau #jeu .plein .contenu:focus { outline: none; }

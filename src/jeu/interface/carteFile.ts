@@ -9,6 +9,7 @@ import { ID_JOUEUR, trousse } from './lectures';
 import { insecables } from './mode';
 import { imageRessource } from './royaume/images';
 import type { Session } from './session';
+import { cleTenue, rendreLeClavier } from './tenirClavier';
 
 type Rendu = ReturnType<typeof toutArreter>;
 
@@ -80,7 +81,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       vu = cle;
       // Le bouton que l'on vient de toucher reste sous le doigt quand sa ligne change de place.
       const boutons = (): number | undefined => corps.querySelector<HTMLElement>('.outils-bulle')?.offsetTop;
-      const [haut, avant, tenu] = [corps.scrollTop, boutons(), (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.carte-file [data-cle]')?.dataset.cle];
+      const [haut, avant, tenu] = [corps.scrollTop, boutons(), cleTenue(element)];
       peintre.oublier(element);
       const dessin = dessinerFile(f, vue, { dessin: (id) => imageRessource(peintre, id), agir, voir: o.voir, refaire });
       tete.replaceChildren(...dessin.tete);
@@ -89,7 +90,7 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
         ...(aDesOutils ? [page('outils', 'Outils', 'marteau', () => s.recolte.ouvrirMenu({ trousse: ID_JOUEUR }))] : []));
       const apres = boutons();
       corps.scrollTop = haut + (avant !== undefined && apres !== undefined ? apres - avant : 0);
-      if (tenu) element.querySelector<HTMLElement>(`[data-cle="${CSS.escape(tenu)}"]`)?.focus({ preventScroll: true });
+      rendreLeClavier(element, tenu);
       corps.querySelector('.outils-bulle')?.scrollIntoView({ block: 'nearest' });
     },
   };

@@ -16,6 +16,7 @@ import { tenirDansLaVue } from './cadre';
 import { copierPartie } from './copie';
 import { demander, fermerDialogue } from './dialogue';
 import { bouton, boutonIcone, h } from './dom';
+import { raccourcisDe } from './clavier';
 import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
 import { ecarteesDe } from './ecartees';
@@ -26,7 +27,7 @@ import { Gestes, brancher } from './gestes';
 import type { Partie } from './magasin';
 import { creerMiniCarte } from './miniCarte';
 import { estChampTexte, insecables, suivreMode } from './mode';
-import { etiqueterTout, lireDisposition, marquer } from './pastilles';
+import { apprendre, etiqueterTout, lireDisposition, marquer } from './pastilles';
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
 import { creerFicheCiel } from './ciel';
@@ -60,6 +61,7 @@ import { type Contenu, tiroirBattants, tiroirPortail, tiroirTeintes } from './ti
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirRecolte } from './tiroirs/recolte';
 import { creerTiroir } from './tiroirs/tiroir';
+import { suivreLeClavier } from './tenirClavier';
 
 /** Assemble la page du jeu : la carte, les barres, les tiroirs, et tout ce qui les relie. */
 /** Hors de Construire, Annuler reste proposé tant de temps après un geste (ms). */
@@ -102,6 +104,12 @@ function dejaVu(cle: string): boolean {
     // Rien à retenir ici.
   }
   return false;
+}
+/** La vitesse à reprendre après la pause, pour cette partie : un réglage de cet appareil, pas la partie elle-même. */
+function garderLaVitesse(partie: Partie, cle: string): void {
+  const ou = `royaume-vitesse-avant-pause/${cle}`;
+  try { partie.retenirVitesse(Number(localStorage.getItem(ou))); } catch { /* sans stockage, elle reprendra à ×1 */ }
+  partie.pauseRetenue = (v) => { try { localStorage.setItem(ou, String(v)); } catch { /* idem */ } };
 }
 const PAYSAGE = '(orientation: landscape)';
 /** Le thème bascule un peu avant la nuit noire, pour ne jamais éblouir ; deux seuils évitent les va-et-vient. */
@@ -340,6 +348,18 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Commandes : les boutons, le clavier et la souris passent tous par elles
   const gestes = new Gestes(s);
+  /** La question « Oui » que l'on a sous les yeux, hors de Construire et des petits menus : ses deux boutons. Cachée ou sortie de l'écran en défilant, elle n'attend rien. */
+  const questionVue = (): { oui: HTMLElement; non: HTMLElement | null; dUn: Element | null } | null => {
+    const vu = (sel: string, dans: ParentNode = racine): HTMLElement | null => [...dans.querySelectorAll<HTMLElement>(sel)].find((e) => { const q = e.getBoundingClientRect(); return !!q.width && e.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)); }) ?? null;
+    const voile = vu('.voile .dialogue');
+    if (voile) { const oui = vu('.principal', voile); return oui && { oui, non: null, dUn: null }; }
+    const page = vu('.royaume');
+    if (!page) { const oui = vu('[data-cle="question/oui"]'); return oui && { oui, non: vu('[data-cle="question/non"]'), dUn: null }; }
+    const oui = vu('.question-std [data-cle^="oui/"]', page);
+    // Retoucher le bouton qui a posé la question, c'est répondre non.
+    const non = oui && [...page.querySelectorAll<HTMLElement>('[data-cle]')].find((e) => `oui/${e.dataset.cle}` === oui.dataset.cle);
+    return oui && { oui, non: non ?? null, dUn: non ?? null };
+  };
   const souris = brancherSouris(canvas, s, () => detecteur.mode);
   const ordinaires = creerCommandes(s, {
     catalogue: ouvrirCatalogue,
@@ -378,6 +398,20 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       return true;
     },
     abandonnerGeste: () => gestes.abandonner(),
+    vitesseChangee: () => { if (!s.message && !dejaVu('royaume-conseil-pause')) s.avis('Tiens ce bouton pour mettre le temps en pause.'); },
+    repondre(oui) {
+      if (s.lireAchat()) return s.repondreAchat(oui), true;
+      const q = questionVue();
+      const b = oui ? q?.oui : q?.non;
+      b?.click();
+      return !!b;
+    },
+    alerte: () => {
+      s.recolte.remontrer();
+      if (!s.recolte.grave) return s.avis('Aucune alerte en ce moment.');
+      fermerPages();
+      s.sansTrace(allerAlerte);
+    },
   });
   // Retrouver son personnage, c'est aussi passer à l'étage où il est.
   /** Un panneau est ouvert à côté de la colonne : la touche d'un mode fait comme son bouton. */
@@ -413,7 +447,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   // Sur la carte, on arrive avec son baluchon : un abri, de l'eau, un feu, de quoi manger, dans cet ordre.
   const premiersPas = s.surLaCarte ? creerDebuts(s, { abri: poser('hutte_branches', 'jardin'), puits: poser('puits_fortune', 'jardin'), lit: () => s.prendreLit(), feu: () => s.prendreFoyer(), champ: () => s.choisirChamp(), tracer: () => s.prendreMur(), maison: () => s.prendreMaison() }) : null;
   // Ses jauges, ses débuts, l'alerte grave, la lettre qui attend : une seule rangée.
-  const vie = s.surLaCarte ? creerVie(s, { entre: premiersPas?.pastille ?? null, alerte() {
+  /** Va voir ce qui presse : l'endroit, la famille ou les réserves. */
+  const allerAlerte = (): void => {
     const { aPoser } = s.recolte;
     if (aPoser) return s.prendreFoyer(aPoser.type, aPoser.maisonId);
     const lieux = s.recolte.grave?.entrepots;
@@ -422,7 +457,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (!ou) return ouvrirRoyaume();
     voir(ou);
     if (s.recolte.grave?.familleId) s.familles.ouvrir(s.recolte.grave.familleId);
-  }, lettre: ouvrirLettre, visiteur(personneId, ou) {
+  };
+  const vie = s.surLaCarte ? creerVie(s, { entre: premiersPas?.pastille ?? null, alerte: allerAlerte, lettre: ouvrirLettre, visiteur(personneId, ou) {
     if (personneId.startsWith('ma-famille/')) return ouvrirRoyaume('Ma famille');
     // On va lui répondre : sa réponse ne doit pas buter sur un tracé.
     s.sansTrace(() => {});
@@ -439,6 +475,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   } }) : null;
   if (vie) barres.annonces.prepend(vie.messages);
   s.recolte.ecartees = ecarteesDe(dehors.cle);
+  garderLaVitesse(partie, dehors.cle);
   const rouleau = creerRouleau(s, peintre);
   const carteFile = creerCarteFile(s, peintre, { voir(ou) {
     s.montrerFile(false);
@@ -849,22 +886,36 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Clavier
   const clavier = new Clavier(s, commandes);
+  const choix: Readonly<Record<string, () => void>> = { 'choix.precedent': () => s.roulette.tourner(-1), 'choix.suivant': () => s.roulette.tourner(1), 'choix.faire': () => s.roulette.valider(), 'choix.fermer': () => s.roulette.fermer() };
+  suivreLeClavier(signal);
   addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const cible = e.target as HTMLElement | null;
-    if (s.roulette.ouverte && !racine.querySelector('.voile:not([hidden]), .plein:not([hidden])')) {
-      const sens = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
-      if (sens) s.roulette.tourner(sens);
-      else if (e.key === 'Enter' || e.key === ' ') s.roulette.lancer();
-      else if (e.key === 'Escape') s.roulette.fermer();
-      else return;
-      return e.preventDefault();
+    if (apprendre(e)) etiqueterTout(racine, detecteur.mode);
+    const [champ, couche] = [estChampTexte(cible) || !!s.ecriture, !!racine.querySelector('.voile:not([hidden]), .plein:not([hidden])')];
+    // Entrée gardée enfoncée n'appuie qu'une fois : le navigateur, lui, rappuierait sur le bouton, et paierait dix fois.
+    if (e.key === 'Enter' && e.repeat && !champ) return e.preventDefault();
+    if (s.roulette.ouverte && !couche && !champ) {
+      const [r] = raccourcisDe(e, s.outil, true, 'petitMenu');
+      if (r) {
+        if (!e.repeat || r.repete) choix[r.commande]!();
+        return e.preventDefault();
+      }
+    }
+    if (e.key === 'Enter' && couche && !champ && !e.defaultPrevented) {
+      // La question est la dernière chose lue : Entrée y répond, même si le clavier est resté sur le bouton qui l'a posée.
+      const q = questionVue();
+      const surUnAutre = !!cible?.closest?.('button, a[href]') && cible.closest('[data-cle]') !== q?.dUn;
+      if (q && !surUnAutre) return q.oui.click(), e.preventDefault();
     }
     const pris = clavier.appuyer(e, {
-      champ: estChampTexte(cible) || !!s.ecriture,
+      champ,
       commande: cible?.matches?.('input[type="range"]') ? 'curseur' : cible?.closest?.('button, a[href]') ? 'bouton' : null,
-      couche: !!racine.querySelector('.voile:not([hidden]), .plein:not([hidden])'),
+      couche,
       panneau: s.bureau && !racine.querySelector('.voile:not([hidden])'),
+      texte: !!getSelection()?.toString(),
+      // Derrière Royaume, le temps continue : Espace l'arrête et le relance là aussi.
+      tempsQuiCourt: !racine.querySelector('.voile:not([hidden]), .plein:not([hidden]):not(.royaume)'),
     });
     if (pris) e.preventDefault();
   }, { signal });

@@ -15,6 +15,8 @@ import {
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
+import type { PlanMaison } from '../../modele/plan';
+import type { EtapeDeMaison } from '../../simulation/lecture';
 import { PIECES_CARAVANE, direReste, maisonEnPieces } from './caravane';
 import { problemeSol } from './plancher';
 import { utiliteDe } from './utilite';
@@ -135,7 +137,7 @@ export interface Fiche {
   dessus?: readonly string[];
   /** Sous le titre du petit menu, une chose par ligne : son métier et son âge, ce qu'il fait. */
   dits?: string[];
-  /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ. */
+  /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ, les portes et les fenêtres qui restent à poser. */
   dit?: string;
   /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
@@ -256,10 +258,23 @@ export function suiviMateriaux(etat: EtatJeu, c: VueChantier, arret?: string): P
   // Ce qui manque se lit dans les cases ; le petit menu ne garde qu'une autre raison.
   return { infos: infosMateriaux(liste), materiaux: { liste, attente: (attente?.autre && attente.court) || '' }, ...(attente && { note: attente.phrase }) };
 }
+/** « 1 porte et 2 fenêtres à poser » : ce qui reste, d'après l'étape de la maison ; vide si tout est posé. Un passage sans battant n'a rien à poser. */
+export function direAPoser(maison: Pick<PlanMaison, 'ouvertures'>, etape: Pick<EtapeDeMaison, 'dessin' | 'rallonge'>): string {
+  // Agrandie : ce qui était déjà là, du même modèle, reste en place.
+  const la = new Set((etape.rallonge?.debout.ouvertures ?? []).map((o) => `${o.id}/${o.style ?? ''}`));
+  const compter = (type: 'porte' | 'fenetre', fait: number, nom: string): string[] => {
+    const voulues = maison.ouvertures.filter((o) => o.type === type && !o.libre && !la.has(`${o.id}/${o.style ?? ''}`)).length;
+    const n = voulues - Math.floor(voulues * fait + MINI);
+    return n > 0 ? [`${n} ${nom}${n > 1 ? 's' : ''}`] : [];
+  };
+  const reste = [...compter('porte', etape.dessin.portes, 'porte'), ...compter('fenetre', etape.dessin.fenetres, 'fenêtre')];
+  return reste.length ? `${reste.join(' et ')} à\u00a0poser` : '';
+}
 /** `ici` : l'endroit touché, où l'on peut toujours l'envoyer. */
 function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert }: Touche): Fiche {
   const etape = c.genre === 'maison' ? etapeMaison(etat, c.id) : null;
   const maison = c.genre === 'maison' ? etat.maisons.find((m) => m.id === c.id) : undefined;
+  const aPoser = maison && etape ? direAPoser(maison, etape) : '';
   const sol = maison ? problemeSol(etat, maison) : null;
   const autres = maison ? alternatives(etat, maison.id) : [];
   const presse = c.priorite === 3;
@@ -282,6 +297,7 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
   return {
     titre: `${nom} en chantier`,
     avance: etape ? { texte: `Étape ${etape.numero} sur 10 : ${etape.nom.toLowerCase()}`, part: c.avancement } : { texte: c.nom, part: c.avancement },
+    ...(aPoser && { dit: aPoser }),
     ...suiviMateriaux(etat, c, sol?.bloque ? sol.phrase : undefined), lignes,
   };
 }

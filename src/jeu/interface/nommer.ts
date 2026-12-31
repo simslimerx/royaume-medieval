@@ -1,7 +1,6 @@
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
-import { reporter } from './brouillon';
 import { PANCARTE_SIMPLE, aPorteeDuLieu, lieuDe, lieuDeLaPancarte, lieuxPossibles, nommerLieu, nomsPerdus, pancarteDuLieu, rattacherPancarte } from './lectures';
 import { boutonDuLieu, cibleDuLieu, contoursDuLieu, pres } from './lieux';
 import type { Choisie } from './selection';
@@ -255,11 +254,10 @@ export class Nommer {
     this.pas = this.s.partie.pas;
     this.s.version++;
   }
-  /** Un geste dont on n'a que l'effet : ce qu'il changeait, refait sur le pays du moment. */
+  /** Un geste dont on n'a que l'effet : `Partie.valider` le refait sur le pays du moment. */
   private rejouer(avant: EtatJeu, apres: EtatJeu): void {
     const { s } = this;
-    if (apres.simulation !== avant.simulation && this.etat.simulation !== avant.simulation) return s.avis('Le pays a changé : refais ton geste.', 'limite', true);
-    s.partie.valider(reporter(avant, apres, this.etat));
+    if (!s.partie.valider(apres, avant) && !this.aRetenu()) return s.avis('Le pays a changé : refais ton geste.', 'limite', true);
     s.selection.revalider(this.etat);
   }
   /** Une commande réunirait deux lieux nommés : la question d'abord, puis `oui`, la même commande. Vrai : on attend la réponse. */

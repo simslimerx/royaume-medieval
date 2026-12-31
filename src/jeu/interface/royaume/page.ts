@@ -1,3 +1,4 @@
+import { raccourcisDe } from '../clavier';
 import type { Peintre } from '../../../catalogue/peintre';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre as enEntier } from '../../../economie';
@@ -38,6 +39,7 @@ import { creerNiveaux } from './niveaux';
 import { creerRang } from './rang';
 import { type EcranRoyaume, type FicheRubrique, rubriquesRoyaume } from './rubriques';
 import { type ResultatTache, ID_JOUEUR, taillerOutilDeBois } from '../lectures';
+import { cleTenue, rendreLeClavier } from '../tenirClavier';
 
 /** La page Royaume, plein écran. Elle montre et ne change rien ; elle commence par ce qui manque. Où tout se range : `rubriques.ts`. */
 export interface PageRoyaume {
@@ -146,8 +148,10 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     },
   });
   addEventListener('keydown', (e) => {
-    const sens = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-    if (!sens || element.hidden || !niveaux || !vue || bulle.ouverte || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (element.hidden || !niveaux || !vue || bulle.ouverte || e.defaultPrevented || e.shiftKey) return;
+    const [r] = raccourcisDe(e, 'regarder', true, 'royaume');
+    if (!r) return;
+    const sens = r.commande === 'royaume.precedente' ? -1 : 1;
     // Un champ garde ses flèches ; une lettre ou une question par-dessus la page aussi.
     if ((e.target as Element | null)?.closest?.('input, select, textarea') || document.querySelector('.voile:not([hidden])')) return;
     e.preventDefault();
@@ -302,13 +306,13 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
 
   function peindre(): void {
     if (!vue) return;
-    // Celui qui tenait le clavier le garde, même si son bouton a été refait.
-    const tenait = contenu.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cle : undefined;
+    // Qui navigue au clavier le garde, même si son bouton a été refait.
+    const tenait = cleTenue(contenu);
     const haut = contenu.scrollTop;
     contenu.replaceChildren(ecran(vue));
     contenu.scrollTop = haut;
     // Sa ligne a disparu : le clavier reste dans la page, sur la rubrique ouverte.
-    if (tenait) ([...contenu.querySelectorAll<HTMLElement>('[data-cle]')].find((x) => x.dataset.cle === tenait) ?? boutons[rubriqueDe(onglet)]!).focus({ preventScroll: true });
+    rendreLeClavier(contenu, tenait, boutons[rubriqueDe(onglet)]);
   }
   /** `dx` : on tourne la page, et c'est là que le doigt l'a laissée. */
   function aller(vers: EcranRoyaume, sujet?: SujetGens, dx?: number): void {
