@@ -18,7 +18,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { MARCHE } from './donnees/travaux';
 import { LIBRE_CARAVANE, pasEncoreVide } from './caravane';
 import { type Grille, caseLibre, coutEn, coutSurPlace, CLOTURE, PAS, caseVisible, coutCase, grilleDe, pasDepuis, pointCase, porteProche, voieLibre } from './grille';
-import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, memoire, noter, quantite, total, version, vue, ajouterA } from './monde';
+import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, memoire, mettre, noter, quantite, total, version, vue, ajouterA } from './monde';
 import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
 import { guesOuverts } from '../carte/gues';
@@ -306,6 +306,9 @@ export function prendreBete(m: Monde, p: Personne, voulu: Attele, rejoindre: Rej
   const a = p.activite;
   if (a.reste !== undefined && a.reste > 0) {
     if (a.reste > DT) return { p: { ...p, activite: { ...a, reste: a.reste - DT } }, pret: false };
+    // Le harnais est prêt, mais elle n'y est pas encore : on ne l'y pose pas, elle finit d'y marcher.
+    const la = p.mene?.bete === b.id ? placeAttelee(m, p, b) : null;
+    if (la && (Math.hypot(la.x - b.x, la.y - b.y) > PLACE.arrivee || Math.abs(Math.sin((la.angle - b.angle) / 2)) > 0.02)) return { p, pret: false };
     changerBete(m, b.id, { meneur: p.id });
     if (voulu.avec === 'charrette') {
       atteler(m, b, voulu.charrette!);
@@ -368,6 +371,32 @@ function libererCharrette(m: Monde): void {
 }
 const u = (a: number): Vec => ({ x: Math.cos(a), y: Math.sin(a) });
 /** La bête prend sa place entre les brancards. */
+/** Où elle se place pour être attelée, tournée comme il faut : entre les brancards, ou devant l'araire et lui derrière. Null : ce n'est pas ce qu'on lui fait. */
+function placeAttelee(m: Pick<Monde, 'sim' | 'etat' | 'labours'>, p: Personne, b: Bete): Pose3 | null {
+  const { attele, reste, etape } = p.activite;
+  if (reste === undefined || etape === 'faire' || p.mene?.avec !== 'bat' || !attele || attele === 'non' || attele.bete !== b.id) return null;
+  const c = attele.avec === 'charrette' ? charretteDe(m.sim, attele.charrette) : undefined;
+  if (c) {
+    const d = TRAIN.pivot + TRAIN.brancards[b.espece];
+    return { x: c.x + u(c.angle).x * d, y: c.y + u(c.angle).y * d, angle: c.angle };
+  }
+  const ar = attele.avec === 'araire' ? m.sim.attelage?.araire : undefined;
+  if (!ar) return null;
+  const vers = Math.hypot(ar.x - p.x, ar.y - p.y) > 0.3 ? Math.atan2(ar.y - p.y, ar.x - p.x) : ar.angle;
+  const d = TRAIN.soc + TRAIN.araire[b.espece];
+  const g = grilleDe(m.etat, m.labours);
+  for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const angle = vers + (k * Math.PI) / 4;
+    const la = { x: p.x + u(angle).x * d, y: p.y + u(angle).y * d };
+    if (coutEn(g, la) && voieLibre(g, p, la)) return { ...la, angle };
+  }
+  return { x: b.x, y: b.y, angle: b.angle };
+}
+/** Elle y marche, puis s'y tourne. */
+function sePlacerAttelee(b: Pose3, la: Pose3, minutes: number): Pose3 {
+  if (Math.hypot(la.x - b.x, la.y - b.y) > PLACE.arrivee) return versSaPlace(b, la, minutes);
+  return { x: b.x, y: b.y, angle: tourner(b.angle, la.angle, TRAIN.virage.bat * minutes) };
+}
 function atteler(m: Monde, b: Bete, id: string): void {
   const c = charretteDe(m.sim, id)!;
   const d = TRAIN.pivot + TRAIN.brancards[b.espece];
@@ -725,7 +754,8 @@ export function suivreMeneur(avec: Exclude<Mene['avec'], 'brouette'>, espece: Es
   const loin = Math.hypot(p.x - b.x, p.y - b.y);
   // Elle tourne à son rythme, puis avance : elle ne recule ni ne glisse, et rattrape son retard en allongeant le pas.
   const vers = Math.atan2(p.y - b.y, p.x - b.x);
-  const angle = loin > 0.5 ? tourner(b.angle, vers, TRAIN.virage[avec] * minutes) : b.angle;
+  // S'il la frôle, elle ne se tourne pas ; et peu à peu à mesure qu'il s'écarte, sans quoi la charrette, au bout, pivotait d'un coup.
+  const angle = tourner(b.angle, vers, TRAIN.virage[avec] * minutes * Math.max(0, Math.min(1, (loin - 0.5) / 0.5)));
   const pas = Math.min(Math.max(0, loin - longe) * Math.max(0, Math.cos(vers - angle)), TRAIN.pas * minutes);
   const bete = { x: b.x + u(angle).x * pas, y: b.y + u(angle).y * pas, angle };
   if (avec !== 'charrette' || !c) return { bete };
@@ -822,6 +852,37 @@ export function encombre(m: Monde, p: Vec): boolean {
   if (n < PLACE.choses) for (const e of objetsAutour(m.etat, { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r })) if (ficheExterieur(e.type)?.categorie !== 'arbre' && Math.hypot(e.x - p.x, e.y - p.y) < r + rayonGenant(e) && estFait(m.etat, e.id)) n++;
   return n >= PLACE.choses;
 }
+const casesEncombrees = memoire<Map<number, boolean>>();
+const casesDegagees = memoire<Map<number, boolean>>();
+const decor = (m: Monde): readonly unknown[] => [...memeListe(m, 'stocks'), m.etat.exterieurs, m.sim.faits, grille(m).numero];
+/**
+ * De là, gagne-t-on le large (`PLACE.large` mètres) sans traverser rien d'encombré, ni clôture, ni porte ? Sinon c'est l'intérieur d'une cour, si vide qu'en soit le milieu.
+ * Des réserves bien espacées ne font pas une cour : on passe entre elles.
+ */
+function degage(m: Monde, p: Vec): boolean {
+  const g = grille(m);
+  const [x0, y0] = [Math.floor(p.x), Math.floor(p.y)];
+  const vues = casesDegagees(decor(m), () => new Map());
+  const depart = y0 * g.cote + x0;
+  const connu = vues.get(depart);
+  if (connu !== undefined) return connu;
+  const pleines = casesEncombrees(decor(m), () => new Map());
+  const pleine = (x: number, y: number): boolean => { const k = y * g.cote + x; let r = pleines.get(k); if (r === undefined) pleines.set(k, (r = encombre(m, pointCase(g, x, y)))); return r; };
+  const file = new Set([depart]);
+  let r = false;
+  for (const k of file) {
+    const [x, y] = [k % g.cote, Math.floor(k / g.cote)];
+    if (Math.hypot(x - x0, y - y0) >= PLACE.large || (k !== depart && vues.get(k))) { r = true; break; }
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 4; d++) {
+      const [u1, v] = [x + PAS[d]![0], y + PAS[d]![1]];
+      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, u1, v) && !file.has(v * g.cote + u1) && !pleine(u1, v)) file.add(v * g.cote + u1);
+    }
+  }
+  // Tout ce que l'on a parcouru sans sortir est de la même cour.
+  if (r) vues.set(depart, true); else for (const k of file) vues.set(k, false);
+  return r;
+}
 /** Attend-elle là ? Sur du sol libre, et hors de toute cour encombrée. */
 const attendLa = (m: Monde, p: Vec, id: string): boolean => placeDeBete(m, p, id) && !encombre(m, p);
 /** Le point d'une ligne à `d` mètres de son début. */
@@ -834,8 +895,9 @@ function surLaLigne(l: readonly Vec[], d: number): Vec {
   return l[l.length - 1]!;
 }
 /**
- * Ce qu'il lui reste à parcourir sur `suite`, avant l'entrée de l'endroit encombré où il va, aussi loin que ce soit (décision du créateur : toujours hors de la cour) ;
- * Infinity : rien ne l'empêche de suivre jusqu'au bout. Une petite place libre au milieu d'une cour ne compte pas : il faut `PLACE.large` sans rien d'encombré, ou tout depuis elle.
+ * Ce qu'il lui reste à parcourir sur `suite`, avant l'entrée de la cour où il va, aussi loin que ce soit (décision du créateur : toujours hors de la cour) ;
+ * Infinity : rien ne l'empêche de suivre jusqu'au bout. On cherche depuis le bout la première place libre d'où l'on gagne le large (`degage`) : une place au milieu
+ * d'une cour ne compte pas, un endroit encombré que l'on ne fait que traverser n'arrête pas.
  */
 function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | undefined): number {
   const l: Vec[] = [b, ...suite];
@@ -844,32 +906,30 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
   const recul = TRAIN.pivot + TRAIN.brancards[b.espece];
   const sur = (d: number): Vec => { if (!c || d >= 0) return surLaLigne(l, Math.max(0, d)); const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; };
   const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
-  let [fin, bord] = [-1, -1];
+  /** Faute de sol libre : hors de la cour, au moins, dans un champ s'il le faut. */
+  let faute = -1;
   for (let d = bout; ; d = d === bout ? Math.floor((bout - 1e-6) / PLACE.pas) * PLACE.pas : d - PLACE.pas) {
     const ici = Math.max(0, d);
-    if (encombre(m, sur(ici))) fin = bord = -1;
-    else {
-      if (bord < 0) bord = ici;
-      if (fin < 0 && libre(ici)) fin = ici;
-      if (fin >= 0 && (ici < 1e-6 || bord - ici >= PLACE.large)) return fin === bout ? Infinity : fin;
+    // À un pas du bord : arrivée de travers, elle le toucherait.
+    if (!encombre(m, sur(ici)) && !encombre(m, sur(Math.min(bout, ici + PLACE.pas))) && degage(m, sur(ici))) {
+      if (libre(ici)) return ici === bout ? Infinity : ici;
+      if (faute < 0) faute = ici;
     }
-    // Plus rien de libre devant ni sous elle : elle est déjà dedans, et elle suit pour en sortir.
-    if (ici < 1e-6) return Infinity;
+    if (ici < 1e-6) break;
   }
+  if (faute >= 0) return faute;
+  // Elle est dans la même cour que lui, d'un bout à l'autre : elle n'y va pas plus loin, sauf pour quitter un tas.
+  return tasSous(m, b, PLACE.sous) ? Infinity : 0;
 }
 /** Ce qu'il fera à pied à un bout de ce trajet, la bête restée à l'entrée (m) : `de` le bout, puis la ligne qui en part. */
 function aPiedDepuis(m: Monde, de: Vec, l: readonly Vec[]): number {
   const ligne = [de, ...l];
   const total_ = longueurChemin(de, l);
-  let [debut, bord] = [-1, -1];
   for (let d = PLACE.longe; d < total_; d += 2 * PLACE.pas) {
     const q = surLaLigne(ligne, d);
-    if (encombre(m, q)) { debut = bord = -1; continue; }
-    if (bord < 0) bord = d;
-    if (debut < 0 && placeDeBete(m, q)) debut = d;
-    if (debut >= 0 && d - bord >= PLACE.large) break;
+    if (!encombre(m, q) && degage(m, q) && placeDeBete(m, q)) return d > PLACE.detendue ? d - PLACE.longe : 0;
   }
-  return debut > PLACE.detendue ? debut - PLACE.longe : 0;
+  return 0;
 }
 /**
  * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend à l'entrée, sur le dernier de son trajet, et il finit à pied. Elle ne
@@ -879,6 +939,8 @@ function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, o
   const avec = depuis.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
   const s = suivreMeneur(avec, b.espece, b, c, ou, minutes);
   if (avec !== 'bat' && avec !== 'charrette') return s;
+  const harnais = placeAttelee(m, depuis, b);
+  if (harnais) return { bete: sePlacerAttelee(b, harnais, minutes) };
   const { attend, par, jusque } = decider(m, depuis, b, c);
   if (attend) return { bete: { x: b.x, y: b.y, angle: b.angle }, ...(c && s.charrette && { charrette: { x: c.x, y: c.y, angle: c.angle } }) };
   // Un meneur supposé un peu plus loin sur cette ligne : elle va jusque-là, pas au-delà.
@@ -929,7 +991,7 @@ function decision(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined)
   if (!atteler && encombre(m, depuis) && repasse(b, depuis, depuis.chemin, 2 * loin + PLACE.longe)) return { attend: true, jusque: 0 };
   // Une clôture, un mur ou l'eau entre eux : elle ne coupe pas, elle passe où il est passé.
   if (!toutDroit(m, b, depuis)) {
-    const t = chercherChemin(grille(m), b, { x: depuis.x, y: depuis.y, portee: 0.8 }, () => true, 0, { gues: true }, 3000);
+    const t = chercherChemin(grille(m), b, { x: depuis.x, y: depuis.y, portee: 0.8 }, () => true, 0, { gues: true, presse: true }, 3000);
     // Le plus loin qu'elle voit de ce chemin : visant le premier point, sous ses pieds, elle tournerait autour.
     const loins = (t.points ?? []).filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 0.15);
     const par = [...loins].reverse().find((q) => toutDroit(m, b, q)) ?? loins[0];
@@ -956,7 +1018,7 @@ export function aBras(m: Monde, p: Personne, charges: number): number {
 function ouAttendre(m: Monde, b: Bete): readonly Vec[] | undefined {
   if (placeDeBete(m, b, b.id)) return undefined;
   const la = solLibre(m, b);
-  const t = la && chercherChemin(grille(m), b, { ...la, portee: 0.5 }, () => false, 0, {}, 600);
+  const t = la && chercherChemin(grille(m), b, { ...la, portee: 0.5 }, () => false, 0, { presse: true }, 600);
   return la && t?.points && longueurChemin(b, t.points) <= 2 * PLACE.attente ? [...t.points.slice(0, -1).map((x) => ({ x: x.x, y: x.y })), la] : undefined;
 }
 /** Marche-t-elle vers sa place ? Pas si quelqu'un vient de la rejoindre pour la harnacher. */
@@ -981,9 +1043,17 @@ export function rangerLesBetes(m: Monde): void {
 /** Il l'a lâchée pendant cette minute, où elle se rangeait à côté de lui : elle finit ce pas, que l'on voyait déjà. */
 export function finirSonPas(m: Monde, avant: Personne): void {
   const b = beteDe(m.sim, avant.mene?.bete);
-  if (!b || b.meneur !== undefined || avant.chemin.length || avant.mene!.avec !== 'bat') return;
-  const { bete } = suivre(m, avant, b, undefined, avant, 1);
-  changerBete(m, b.id, { ...bete, va: b.va ?? ouAttendre(m, { ...b, ...bete }) });
+  const { avec, charrette } = avant.mene ?? {};
+  if (!b || b.meneur !== undefined || avant.chemin.length || (avec !== 'bat' && avec !== 'charrette')) return;
+  const c = charretteDe(m.sim, charrette);
+  const s = suivre(m, avant, b, c, avant, 1);
+  changerBete(m, b.id, { ...s.bete, va: b.va ?? ouAttendre(m, { ...b, ...s.bete }) });
+  if (c && s.charrette) {
+    changerCharrette(m, c.id, s.charrette);
+    // Son chargement, laissé dessus à l'instant, avec elle.
+    const i = m.sim.stocks.findIndex((x) => x.charrette === c.id);
+    if (i >= 0) mettre(m.sim.stocks, i, { ...m.sim.stocks[i]!, x: s.charrette.x, y: s.charrette.y });
+  }
 }
 /** À la fin de sa minute, la bête et la charrette l'ont suivi. */
 export function trainer(m: Monde, p: Personne, avant: Personne): void {

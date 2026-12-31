@@ -78,7 +78,7 @@ function bordDuPays(m: Monde, vers: Vec): Vec | null {
     const c = [r + 8, r + 4, r, r - 4, r - 8].map(case_).find((q) => q.x >= 0 && q.y >= 0 && q.x < g.cote && q.y < g.cote && coutCase(g, q.x, q.y) > 0);
     if (!c) continue;
     const p = pointCase(g, c.x, c.y);
-    const t = chercherChemin(g, p, { x: vers.x, y: vers.y, portee: 2.5 });
+    const t = chercherChemin(g, p, { x: vers.x, y: vers.y, portee: 2.5 }, () => true, 0, { presse: true });
     if (t.cases) essais++;
     if (t.points?.length) return p;
   }
@@ -96,7 +96,7 @@ export function trouverEntree(m: Monde, vers: Vec): Vec | null {
       const [x, y] = [borne(vers.x + Math.cos(a) * rayon), borne(vers.y + Math.sin(a) * rayon)];
       if (!coutCase(g, x, y)) continue;
       const p = pointCase(g, x, y);
-      const r = chercherChemin(g, p, but);
+      const r = chercherChemin(g, p, but, () => true, 0, { presse: true });
       if (r.cases) essais++;
       if (r.points?.length) return p;
     }

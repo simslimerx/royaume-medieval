@@ -285,7 +285,7 @@ function renoncerAuFroid(m: Monde, p: Personne): Personne {
 }
 /** Mètres de vrai chemin jusqu'à ce feu, par le gué s'il n'y a que lui ; à vol d'oiseau s'il n'y en a aucun. */
 function retourReel(m: Monde, p: Personne, s: Stock): number {
-  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true });
+  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true, presse: true });
   m.budget -= r.cases + COUT_RECHERCHE;
   return r.points ? longueurChemin(p, r.points) : Math.hypot(s.x - p.x, s.y - p.y) * ROUTE.detours;
 }
@@ -850,10 +850,10 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
-    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(!presse(p) && { chemins: true }), ...(loin && { loin }) });
+    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     const autre = t.points ? null : dernierRecours(p, t.motif, gues);
     if (!autre) return t;
-    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(loin && { loin }) });
+    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     if (!autre.enjambe) return e;
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };

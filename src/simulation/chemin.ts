@@ -84,8 +84,8 @@ export interface Facons {
   degel?: boolean;
   /** Une charrette, ou un cavalier : ni bois, ni glace. Les chemins qui traversent un bois passent. */
   train?: 'roues' | 'selle';
-  /** Par les chemins et les sentiers s'il y en a, et autour des champs, au prix d'un détour raisonnable (`PREFERE`). */
-  chemins?: boolean;
+  /** Au plus court, sans égard pour les chemins : la faim, la soif, le froid, l'abri. Sinon, TOUT trajet préfère les chemins et contourne les champs (`PREFERE`). */
+  presse?: boolean;
   /** Le joueur l'y envoie : un long trajet se trouve en entier (`traverser`). Les gens, eux, ne partent pas au bout du pays pour une bûche. */
   loin?: boolean;
 }
@@ -228,7 +228,7 @@ export function chercherChemin(...args: Parameters<typeof chercherParTranches>):
 }
 export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean = () => true, neige = 0, facons: Facons = {}, max = CASES_MAX): ParTranches<Trajet> {
   // Ni chemin ni champ dans les parages : le trajet le plus court, comme toujours.
-  if (facons.chemins && !(g.etage === undefined && aDesChemins(g, depart, but))) facons = { ...facons, chemins: false };
+  const chemins = !facons.presse && g.etage === undefined && aDesChemins(g, depart, but);
   if (!but.cases && arrive(g, depart, but)) return { points: [], cases: 0 };
   // Les troncs que l'on frôle ne sont pas dans les tuiles : un arbre de moins, et l'on oublie tout.
   const { sauvages } = g.etat.carte!;
@@ -237,7 +237,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
     souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.loin ? 'l' : ''}${facons.train ?? ''}${facons.chemins ? 'c' : ''}${but.cases ? `,${but.cases.join()}` : ''}`;
+  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.loin ? 'l' : ''}${facons.train ?? ''}${chemins ? 'c' : ''}${but.cases ? `,${but.cases.join()}` : ''}`;
   const connu = souvenirs.get(cle);
   if (connu && (connu.grille === undefined || connu.grille === g.numero) && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
     // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.
@@ -253,7 +253,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
   };
   const arreter = suivre(g);
   const carnet: Carnet = { long: false };
-  const recherche = explorer(g, depart, but, passer, n, facons, max, carnet);
+  const recherche = explorer(g, depart, but, passer, n, { ...facons, chemins }, max, carnet);
   let travail = 0;
   let r = recherche.next();
   for (; !r.done; r = recherche.next()) {
@@ -281,7 +281,7 @@ function aDesChemins(g: Grille, a: Vec, b: Vec): boolean {
 }
 
 interface Carnet { long: boolean }
-function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train, chemins = false, loin: auLoin = false }: Facons, max: number, carnet: Carnet): ParTranches<Trajet> {
+function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train, chemins, loin: auLoin = false }: Facons & { chemins: boolean }, max: number, carnet: Carnet): ParTranches<Trajet> {
   const { cote } = g;
   // Les cases d'arrivée : assez près, et sans mur entre elles et le but.
   const buts = new Set<number>(but.cases);
