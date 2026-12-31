@@ -14,9 +14,9 @@ import { cleTenue, rendreLeClavier } from './tenirClavier';
 
 type Rendu = ReturnType<typeof toutArreter>;
 
-/** « Fabriquer ce qui manque aux entrepôts » : la case de chacun de ses ouvriers. Sans `regler` : on lit. */
+/** « Produire tout seul » : la case de chacun de ses ouvriers. Sans `regler` : on lit. */
 export function caseAFabriquer(cle: string, coche: boolean, regler?: (oui: boolean) => void): HTMLElement {
-  const b = bouton('case-file', () => regler?.(!coche), h('span', 'boite-case'), h('span', '', insecables('Fabriquer ce qui manque aux entrepôts')));
+  const b = bouton('case-file', () => regler?.(!coche), h('span', 'boite-case'), h('span', '', insecables('Produire tout seul ce qui manque')));
   b.setAttribute('role', 'checkbox');
   b.setAttribute('aria-checked', String(coche));
   b.dataset.cle = cle;

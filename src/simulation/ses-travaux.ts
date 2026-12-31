@@ -57,9 +57,9 @@ export function sesTravaux(etat: EtatJeu, personneId: string): Pastille[] {
   const p = m?.sim.personnes.find((x) => x.id === personneId);
   return m && p ? pastilles(m, p) : [];
 }
-/** Un travail confié que rien ni personne ne débloquera : on le dit, une fois par raison. */
-export function alertesDesListes(m: Monde): Alerte[] {
-  const dites = new Set<string>();
+/** Un travail confié que rien ni personne ne débloquera : on le dit, une fois par raison. `deja` : les raisons qu'une autre alerte dit déjà. */
+export function alertesDesListes(m: Monde, deja: ReadonlySet<string>): Alerte[] {
+  const dites = new Set(deja);
   return m.sim.personnes.flatMap((p): Alerte[] => {
     if (p.statut !== 'solde') return [];
     const mal = pastilles(m, p).find((x) => x.couleur === 'rouge');
