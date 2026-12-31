@@ -1403,6 +1403,8 @@ function couper(m: Monde, p: Personne): Personne {
 const sansOrdre = (p: Personne, id: string | undefined): Personne => ({ ...p, ordres: p.ordres.filter((o) => o.id !== id) });
 /** Arrivé où on l'envoyait : il y reste un moment, sauf si un autre ordre l'attend. */
 const arriver = (p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, reste: HALTE_ORDRE } });
+/** Il s'arrête là où on l'a envoyé. À la dernière minute, il reprend la file ; pendant une promenade à deux, il finit sa halte. */
+const enHalte = (p: Personne): boolean => p.activite.halte === true && ((p.activite.reste ?? 0) > DT + 1e-9 || ordreActif(p)?.genre === 'aller');
 function vaquer(m: Monde, p: Personne): Personne {
   const a = p.activite;
   // Toutes les cinq minutes, on regarde s'il y a mieux à faire.
@@ -1461,7 +1463,7 @@ export function vivre(m: Monde, i: number): boolean {
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (alite !== undefined) { /* il garde le lit, ou se traîne : ses ordres attendent */ }
-  else if (promene(p) || p.activite.halte) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
+  else if (promene(p) || enHalte(p)) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
   else if (garnitPourLaNuit(m, p) || garnitPourUnAlite(m, p)) { /* il continue */ }
   else if (p.voyage && !VITALES.has(p.activite.genre) && p.activite.cle?.[0] !== 'r') p = repartir(m, p);
   else if ((!VITALES.has(p.activite.genre) && !(porteAuFeu(m, p) && p.besoins.froid >= SEUILS_ORDRE.froid) && !vaPuiser(m, p) && !(m.sim.soif && vaAuPuits(m, p))) || p.activite.ordre !== undefined) p = suivreOrdre(m, p);

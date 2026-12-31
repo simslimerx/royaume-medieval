@@ -37,6 +37,8 @@ export const VOIX = { portee: 18, mur: 0.4 };
 export const SEUILS_ORDRE = { faim: 0.6, sommeil: 0.8, froid: 0.8, repos: 0.92, nuit: 0.5, reveil: 0.45, reveilNuit: 0.1 };
 /** Arrivé là où on l'a envoyé, on y reste un moment (heures) avant de reprendre sa vie. */
 export const HALTE_ORDRE = 1;
+/** Le personnage du joueur, envoyé du doigt : une seconde réelle à ×1 (trois minutes de jeu), puis il reprend ses ordres, ou ce qu'il fait de lui-même. */
+export const HALTE_TOUCHER = 3 / 60;
 /** Heures pendant lesquelles on explique au joueur pourquoi un ordre n'a pas pu être suivi. */
 export const RAPPEL_REFUS = 6;
 /**

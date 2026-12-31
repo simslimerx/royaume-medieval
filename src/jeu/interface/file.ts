@@ -4,7 +4,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
-import { aideAuChamp, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
+import { aideAuChamp, pourquoiAttend, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -195,6 +195,12 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...champs(etat).filter((c) => c.travail).map((c) => ligneChamp(etat, c.id)),
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
+  // Rien en main, et pourtant la liste n'est pas vide : on dit pourquoi, jamais « Attend du travail ».
+  if (a.genre === 'oisif' && !prochain && !voyage && p.autonome && etat.simulation!.travailSeul !== false && tout.length) {
+    const bloque = tout.find((l) => l.detail);
+    if (!a.halte) maintenant.nom = 'Attend';
+    maintenant.avant = pourquoiAttend(etat) ?? (bloque ? `${bloque.nom} : ${bloque.detail}` : 'Tes gens s’en occupent déjà.');
+  }
   return {
     maintenant, ensuite: file.filter((l) => l !== suivi && l !== prochain), apres: p.autonome && etat.simulation!.travailSeul !== false ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR), travaille: etat.simulation!.travailSeul !== false }), ordres: file.length, voyage: !!voyage,
     mobile: file.length > 1 && ordresDe(etat).every((o) => refaire(etat, o) !== null),
