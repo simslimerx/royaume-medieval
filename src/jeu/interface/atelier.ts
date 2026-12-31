@@ -1,5 +1,6 @@
 import type { IdMetier } from '../../donnees/metiers';
 import { METIERS } from '../../donnees/metiers';
+import { TRANSFORMATIONS } from '../../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
@@ -137,10 +138,15 @@ export const A_FAIRE = 'À faire';
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
   ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
   ['Contre le froid', ['habits_chauds', 'manteaux', 'capuchons']], ['Coiffes', ['chapeaux', 'chaperons']],
-  ['Tête', ['bijoux_diademe_lapis', 'bijoux_couronne', 'bijoux_diamant']], ['Cou', ['bijoux_collier_argent', 'bijoux_collier_lapis', 'bijoux_emeraude']],
-  ['Poignet', ['bijoux_bracelet_cuivre', 'bijoux_bracelet_argent', 'bijoux_bracelet_or', 'bijoux_bracelet_emeraude']], ['Doigt', ['bijoux_anneau_cuivre', 'bijoux_argent', 'bijoux_anneau_or', 'bijoux']],
+  ['Tête', []], ['Cou', []], ['Poignet', []], ['Doigt', []],
   ['Chefs-d’œuvre', ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete']],
 ];
+/** Un bijou se range selon l'endroit où il se porte : sa forme est dans les données, jamais devinée d'après son nom. */
+const OU_SE_PORTE: Readonly<Record<string, string>> = { diademe: 'Tête', couronne: 'Tête', collier: 'Cou', bracelet: 'Poignet', anneau: 'Doigt' };
+export function sectionDe(recette: string, ressource: IdRessource): string {
+  const forme = (TRANSFORMATIONS as Readonly<Partial<Record<IdRessource, { forme?: string }>>>)[ressource]?.forme;
+  return (forme !== undefined && OU_SE_PORTE[forme]) || (SECTIONS.find(([, x]) => x.includes(recette))?.[0] ?? '');
+}
 type Recette = (typeof RECETTES_FOUR)[keyof typeof RECETTES_FOUR] & { metiers: readonly IdMetier[]; metierObligatoire?: true; surOrdre?: true; meuble?: string; ouvre?: string };
 const recetteDe = (id: string): Recette | undefined => (Object.hasOwn(RECETTES_FOUR, id) ? (RECETTES_FOUR[id as keyof typeof RECETTES_FOUR] as Recette) : undefined);
 /** Au-dessus du niveau : la ligne n'existe pas. */
@@ -210,7 +216,7 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   // Ce que sa place empêche se dit une fois ; le métier qui manque se dit à sa manière.
   const refus = f.fournee ? undefined : f.offres.find((o) => o.raison && !/^(Il faut |Cet ouvrage attend)/.test(o.raison))?.raison;
   const rangees = new Map<string, ChoseVue[]>();
-  for (const c of choses) { const titre = SECTIONS.find(([, x]) => x.includes(c.recette))?.[0] ?? ''; rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
+  for (const c of choses) { const titre = sectionDe(c.recette, c.sort.ressource); rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
   const ouvrier = etat.simulation!.personnes.find((p) => p.statut === 'solde' && metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
   const { fournee: q } = f;
   return {

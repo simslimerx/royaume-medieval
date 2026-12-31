@@ -4,7 +4,9 @@ import { climatPour, generateur } from '../../src/carte';
 import { TOUS_LES_ATELIERS, unAtelier } from '../../src/jeu/banc/ateliers';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as A from '../../src/jeu/interface/atelier';
+import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { brancherCarte } from '../../src/modele';
+import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { FauxElement, faussePage } from './faux-dom';
 import { ok } from '../simulation/joueur';
 import { telephone } from './outils';
@@ -115,4 +117,18 @@ it('l’état d’un ouvrage se dit avec les mêmes mots partout, du premier voy
   expect([...mots].filter((m) => !['On apporte les matières', 'Au travail', 'Tout est là, à son tour', 'Se fait tout seul', 'Fini, il reste à le sortir'].includes(m))).toEqual([]);
   expect(mots.size).toBeGreaterThanOrEqual(4);
   expect([...durees].filter((d) => !/^(n h|(un jour|n jours)( et demi)?)$/.test(d))).toEqual([]);
+});
+
+it('l’établi d’orfèvre range chaque bijou là où il se porte : aucun ne reste sous le titre commun', () => {
+  // Les formes, telles que les données les écrivent ; et tout ce que l'établi sait faire, dès qu'il est là.
+  const table = TRANSFORMATIONS as unknown as Record<string, { forme?: string }>;
+  const avant = table['bijoux'];
+  try {
+    for (const [forme, ou] of [['anneau', 'Doigt'], ['bracelet', 'Poignet'], ['collier', 'Cou'], ['diademe', 'Tête'], ['couronne', 'Tête']] as const) {
+      table['bijoux'] = { ...avant, forme };
+      expect(A.sectionDe('bijou_essai', 'bijoux')).toBe(ou);
+    }
+  } finally { table['bijoux'] = avant!; }
+  const etabli = Object.entries(RECETTES_FOUR as unknown as Record<string, { atelier: string; produit: { ressource: 'bijoux' } }>).filter(([, r]) => r.atelier === 'etabli_orfevre');
+  expect(etabli.filter(([id, r]) => A.sectionDe(id, r.produit.ressource) === '').map(([id]) => id)).toEqual([]);
 });
