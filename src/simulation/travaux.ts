@@ -43,7 +43,7 @@ import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
 import { blocageLegende, forgerLegende, travailLegende } from './legendes';
 import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, outilDuTravail, outilsLibres, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
-import { OUTIL_DU_GESTE } from './donnees/outils';
+import { type IdOutil, OUTIL_DU_GESTE } from './donnees/outils';
 import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
 import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
@@ -875,11 +875,11 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
     const t = c.etape === 'pose' && c.priorite > 1 ? travailDe(m, `c:${c.id}`) : null;
     if (t?.couche && m.sim.importances.poser !== 0 && auTravail(m, t.cle, p.id) < 1 && !raisonBlocage(m, t, p.id)) return t;
   }
-  let attendus: Map<string, Personne[]> | undefined;
+  let eux: SesGens | undefined;
   for (const x of m.sim.parcelles) for (const cle of [`p:${x.id}`, `s:${x.id}`]) {
     const t = travailDe(m, cle);
     // Ses gens y sont, ou y vont : le personnage du joueur, qui a ses ordres, ne s'en détourne pas.
-    if (t?.presse && !(p.statut === 'joueur' && auxAutres(m, p, t, attendus ??= promis(m))) && m.sim.importances[t.genre] !== 0 && auTravail(m, cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id)) return t;
+    if (t?.presse && !(p.statut === 'joueur' && auxAutres(p, t, eux ??= sesGens(m))) && m.sim.importances[t.genre] !== 0 && auTravail(m, cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id)) return t;
   }
   return null;
 }
@@ -898,7 +898,8 @@ export function cedeAuChamp(q: Personne): boolean {
 }
 const PAUSES: ReadonlySet<string> = new Set(['manger', 'boire', 'souffler', 'se_chauffer']);
 /** Un de ses gens s'en occupe pour de bon : il y travaille, il y va, ou il a lâché son poste le temps d'un repas. En être chargé ne suffit pas : une récolte pourrirait à l'attendre. */
-const yEst = (q: Personne, t: Travail): boolean => q.statut === 'solde' && (q.activite.cle === t.cle || (q.activite.cle === undefined && PAUSES.has(q.activite.genre) && q.poste?.cle === `${t.cle}/${t.genre}`));
+const yEst = (q: Personne, t: Travail): boolean => q.statut === 'solde' && (q.activite.cle === t.cle || (enPause(q) && q.poste!.cle === `${t.cle}/${t.genre}`));
+const enPause = (q: Personne): boolean => q.activite.cle === undefined && q.poste !== undefined && PAUSES.has(q.activite.genre);
 /** Un champ a assez de bras dès deux personnes, ou si une seule en vient à bout en une demi-journée. */
 const assezDeBras = (t: Travail, n: number): boolean => n >= t.ensemble || n >= 2 || (n === 1 && t.cle[0] === 'p' && t.heures - t.fait <= CHAMP.heuresParJour / 2);
 /** Ce que chacun de ses gens sans occupation s'apprête à prendre : ils passent avant le personnage du joueur. */
@@ -921,43 +922,80 @@ function promis(m: Monde): Map<string, Personne[]> {
   }
   return r;
 }
+/** Ce que font ou vont faire les gens du joueur, compté une fois pour tout un choix : on le demande pour chaque travail. */
+interface SesGens {
+  /** Ceux qui s'y sont mis pour de bon (`yEst`). */
+  presents(t: Travail): number;
+  attendus: ReadonlyMap<string, readonly Personne[]>;
+  /** Les outils que l'un d'eux va prendre ou reprendre, et pour quel ouvrage. */
+  outils(): readonly { outil: IdOutil; cle: string; presse: boolean }[];
+}
+function sesGens(m: Monde): SesGens {
+  const attendus = promis(m);
+  const [la, pause] = [new Map<string, number>(), new Map<string, number>()];
+  for (const q of m.sim.personnes) {
+    if (q.statut !== 'solde') continue;
+    if (q.activite.cle !== undefined) la.set(q.activite.cle, (la.get(q.activite.cle) ?? 0) + 1);
+    else if (enPause(q)) pause.set(q.poste!.cle, (pause.get(q.poste!.cle) ?? 0) + 1);
+  }
+  let outils: { outil: IdOutil; cle: string; presse: boolean }[] | undefined;
+  return {
+    presents: (t) => (la.get(t.cle) ?? 0) + (pause.size ? pause.get(`${t.cle}/${t.genre}`) ?? 0 : 0), attendus,
+    outils: () => {
+      if (outils) return outils;
+      outils = [];
+      const garder = (cle: string, n: number): void => { const t = travailDe(m, cle); const g = t && outilDuTravail(m, t); if (g?.requis) for (let i = 0; i < n; i++) outils!.push({ outil: g.outil, cle, presse: t!.presse === true }); };
+      for (const [cle, n] of pause) garder(cle.slice(0, cle.lastIndexOf('/')), n);
+      for (const [cle, l] of attendus) garder(cle, l.length);
+      return outils;
+    },
+  };
+}
 /** Ce qui ne souffre pas qu'on attende quelqu'un de plus loin que cela (m). */
 const PRES_POUR_URGENCE = 40;
 /** Le personnage du joueur laisse-t-il ce travail à ses gens ? Oui s'ils en occupent les places ou suffisent au champ ; ceux qui s'apprêtent à le prendre comptent, sauf pour une urgence dont il est bien plus près. */
-function auxAutres(m: Monde, p: Personne, t: Travail, attendus: ReadonlyMap<string, readonly Personne[]>): boolean {
-  const la = m.sim.personnes.reduce((n, q) => n + (yEst(q, t) ? 1 : 0), 0);
+function auxAutres(p: Personne, t: Travail, { presents, attendus }: SesGens): boolean {
+  const la = presents(t);
   const loin = (q: Vec): number => Math.hypot(q.x - t.x, q.y - t.y);
   const presse = t.presse || t.montage || t.couche || t.foyer || t.genre === 'garnir_feu';
   const n = la + (attendus.get(t.cle) ?? []).filter((q) => !presse || loin(q) < loin(p) + PRES_POUR_URGENCE).length;
   return n > 0 && (t.cle[0] === 'p' ? assezDeBras(t, n) : n >= t.ensemble);
 }
 /** Le dernier outil libre, qu'un des siens reprendra après son repas, ou s'apprête à prendre pour un autre ouvrage : le personnage du joueur ne le lui enlève pas. Sauf pour ce qui presse davantage. */
-function outilAttendu(m: Monde, p: Personne, t: Travail, attendus: ReadonlyMap<string, readonly Personne[]>): boolean {
+function outilAttendu(m: Monde, p: Personne, t: Travail, { outils }: SesGens): boolean {
   const g = m.sim.outils ? outilDuTravail(m, t) : null;
   if (!g?.requis) return false;
-  const memeOutil = (cle: string | undefined): boolean => { const u = cle === t.cle ? null : travailDe(m, cle); const o = u && outilDuTravail(m, u); return !!o?.requis && o.outil === g.outil && (!t.presse || u!.presse === true); };
-  let n = 0;
-  for (const q of m.sim.personnes) if (q.statut === 'solde' && q.activite.cle === undefined && PAUSES.has(q.activite.genre) && q.poste && memeOutil(q.poste.cle.slice(0, q.poste.cle.lastIndexOf('/')))) n++;
-  for (const [cle, l] of attendus) if (memeOutil(cle)) n += l.length;
+  const n = outils().reduce((k, o) => k + (o.outil === g.outil && o.cle !== t.cle && (!t.presse || o.presse) ? 1 : 0), 0);
   return n > 0 && outilsLibres(m, g.outil, p.id) <= n;
 }
 /** Le champ qui n'attend plus : mûr, étouffé par l'herbe, à préparer quand les vivres manquent ou quand sa saison va passer. */
-function saisonPresse(m: Monde, t: Travail): boolean {
+function saisonPresse(m: Monde, t: Travail, semis: ReadonlySet<string>): boolean {
   if (t.cle[0] !== 'p' && t.cle[0] !== 's') return false;
   if (t.presse || t.genre === 'recolter') return true;
-  return t.genre === 'desherber' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!.herbes >= CHAMP.gene : semisFerme(m, t);
+  return t.genre === 'desherber' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!.herbes >= CHAMP.gene : semis.has(t.cle);
 }
+const AUCUN: ReadonlySet<string> = new Set();
+const pressent = memoire<{ semis: ReadonlySet<string>; tous: readonly Travail[] }>();
+/** Les champs dont les semis se ferment, et tous ceux qui n'attendent plus : gardés tant que la liste des travaux ne change pas. */
+const quiPressent = (m: Monde): { semis: ReadonlySet<string>; tous: readonly Travail[] } => pressent([tousLesTravaux(m)], () => {
+  const champs = tousLesTravaux(m).filter((t) => t.cle[0] === 'p' || t.cle[0] === 's');
+  const semis = new Set(champs.filter((t) => finDesSemis(m, t)).map((t) => t.cle));
+  return { semis, tous: champs.filter((t) => saisonPresse(m, t, semis)) };
+});
 /** À bêcher ou à semer dans les jours qui viennent, ou plus du tout cette année. */
-function semisFerme(m: Monde, t: Travail): boolean {
+function finDesSemis(m: Monde, t: Travail): boolean {
   if (t.genre !== 'becher' && t.genre !== 'semer' && t.genre !== 'apporter_graines') return false;
   const c = m.sim.parcelles.find((x) => x.id === t.cle.slice(2));
   return !!c && semable(c, m.jour) && !peutSemer(c.culture, m.jour + CHAMP.finDeSaison, heuresAvantSemis(c));
 }
 /** Parmi ses travaux de chaque jour, où qu'il soit dans la liste, ou l'avis qu'il a pris au babillard : un champ qui n'attend plus. On ne laisse pas pourrir une moisson pour couper du bois. */
 export function champConfieQuiPresse(m: Monde, p: Personne): Travail | null {
+  if (!m.sim.parcelles.length || (!p.consignes.length && !m.sim.avis?.length)) return null;
+  const { tous } = quiPressent(m);
+  if (!tous.length) return null;
   const avis = p.statut === 'solde' ? (m.sim.avis ?? []).filter((a) => a.etat === 'affiche' && a.pris.includes(p.id)).map((a) => consigneDe(m, a)) : [];
-  const liste = [...p.consignes, ...avis];
-  return liste.length ? lePlusUtile(m, p, (t) => saisonPresse(m, t) && liste.some((c) => repondA(t, c))) : null;
+  const les = new Set(tous.filter((t) => p.consignes.some((c) => repondA(t, c)) || avis.some((c) => repondA(t, c))).map((t) => t.cle));
+  return les.size ? lePlusUtile(m, p, (t) => les.has(t.cle)) : null;
 }
 /** Le personnage du joueur travaille de lui-même à un champ où un seul des siens peine : lequel. Pour le dire à l'écran. */
 export function seulAuChamp(m: Monde, p: Personne): Personne | null {
@@ -974,10 +1012,15 @@ export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => b
   if (p.statut === 'libre' || !p.autonome) return null;
   const voulu = (t: Travail): boolean => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (m.sim.travailSeul !== false || sansAttendre(p, t)) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))));
   if (p.statut !== 'joueur' || !m.sim.personnes.some((q) => q.statut === 'solde')) return lePlusUtile(m, p, voulu);
+  // Rien pour lui, même sans compter les autres : inutile de les faire choisir.
+  const envie = lePlusUtile(m, p, voulu);
+  if (!envie) return null;
   // Il prend ce qui reste, une fois ses gens servis. Sans rien d'autre, il donne la main au champ où il y a encore une place.
-  const attendus = promis(m);
-  return lePlusUtile(m, p, (t) => voulu(t) && !auxAutres(m, p, t, attendus) && !outilAttendu(m, p, t, attendus))
-    ?? lePlusUtile(m, p, (t) => voulu(t) && t.cle[0] === 'p' && m.sim.personnes.filter((q) => yEst(q, t)).length + (attendus.get(t.cle)?.length ?? 0) < t.ensemble && !outilAttendu(m, p, t, attendus));
+  const eux = sesGens(m);
+  const pourLui = (t: Travail): boolean => !auxAutres(p, t, eux) && !outilAttendu(m, p, t, eux);
+  if (pourLui(envie)) return envie;
+  return lePlusUtile(m, p, (t) => voulu(t) && pourLui(t))
+    ?? lePlusUtile(m, p, (t) => t.cle[0] === 'p' && voulu(t) && eux.presents(t) + (eux.attendus.get(t.cle)?.length ?? 0) < t.ensemble && !outilAttendu(m, p, t, eux));
 }
 /** Le personnage du joueur travaille de lui-même à ce champ, et ses gens y arrivent : leur laisse-t-il la place ? Oui s'il est de trop, ou s'ils sont deux et qu'il a autre chose à faire. */
 export function laisseLeChamp(m: Monde, p: Personne, t: Travail): boolean {
@@ -1005,7 +1048,7 @@ export const champACeder = (m: Monde, p: Personne): Travail | null => {
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
   // Seul, il suit son idée ; à plusieurs, le premier libre court au champ dont la saison des semis se ferme.
-  const aSesGens = m.sim.personnes.some((q) => q.statut === 'solde');
+  const semis = m.sim.parcelles.length && m.sim.personnes.some((q) => q.statut === 'solde') ? quiPressent(m).semis : AUCUN;
   const feu = foyersDe(m).length > 0;
   const vivres = rationsDesStocks(m, feu) / Math.max(1, siens);
   const faim = vivres < URGENCE_FAIM.jours;
@@ -1018,7 +1061,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
     const importance = poidsDe(m, t);
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     // Finir ce qui est commencé plutôt que d'ouvrir dix chantiers.
-    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse || (aSesGens && semisFerme(m, t)) ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
+    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse || (semis.size > 0 && semis.has(t.cle)) ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
   });
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   // Un enfant n'aide que trois heures par jour, et chacun selon son âge.
