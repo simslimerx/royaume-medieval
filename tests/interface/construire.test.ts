@@ -6,6 +6,7 @@ import { menerVers } from '../../src/jeu/interface/construire/aFaire';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { modelesDe } from '../../src/jeu/interface/construire/modeles';
 import { RECENTS_MAX, SECTIONS, ajouterRecent, sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { RUBRIQUES, RUBRIQUES_JARDIN } from '../../src/jeu/interface/meubler/rubriques';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
@@ -29,10 +30,10 @@ const pays = (): ReturnType<typeof telephone> => {
 const ligne = (t: ReturnType<typeof pays>): string => { const l = lireLigne(t.s); return l ? [l.nom, ...l.morceaux.map((m) => m.texte)].join(' ').replace(/\s/g, ' ') : ''; };
 
 describe('les sections', () => {
-  it('au plus dix-sept, dans l’ordre ; aucune vide, et chaque case a au moins un modèle', () => {
+  it('au plus dix-huit, dans l’ordre ; aucune vide, et chaque case a au moins un modèle', () => {
     const t = pays();
     const l = sectionsDe(base);
-    expect(SECTIONS).toHaveLength(17);
+    expect(SECTIONS).toHaveLength(18);
     expect(l.map((x) => x.id)).toEqual(SECTIONS.filter((id) => l.some((x) => x.id === id)));
     for (const s of l) for (const c of s.cases) expect(modelesDe(t.s, c.quoi).length, `${s.nom}, ${c.nom}`).toBeGreaterThan(0);
     const cases = l.flatMap((s) => s.cases.map((c) => c.id));
@@ -205,6 +206,22 @@ describe('un ouvrage', () => {
     expect(contexte(t.s).actions[0]!.libelle).toBe('Effacer le tracé');
     contexte(t.s).actions[0]!.faire();
     expect([t.s.partie.etat.traces.length, t.pas()]).toEqual([base.traces.length, 0]);
+  });
+});
+
+describe('où l’on transforme', () => {
+  it('Établis dedans, Ateliers dehors, côte à côte ; Sciage et Fumoir dans Ateliers, la Serre dans Champs', () => {
+    const l = sectionsDe(pays().s.partie.etat);
+    const cases = (id: string): string[] => l.find((x) => x.id === id)!.cases.map((c) => c.nom);
+    const i = l.findIndex((x) => x.id === 'etablis');
+    expect([l[i]!.nom, l[i + 1]!.nom]).toEqual(['Établis', 'Ateliers']);
+    // Ce pays d'essai n'a pas encore tous les métiers : la liste entière se lit au rangement.
+    expect(cases('etablis')).toEqual(expect.arrayContaining(['Enclume', 'Meule à bras']));
+    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'rouet']);
+    expect(cases('ateliers')).toEqual(expect.arrayContaining(['Fours', 'Sciage', 'Fumoir']));
+    expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toContain('Serre');
+    expect(cases('abris').sort()).toEqual(['Dépôts', 'Hutte', 'Réserves']);
+    expect(cases('travailler')).toEqual(['Bureau', 'Outils']);
   });
 });
 
