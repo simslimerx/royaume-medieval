@@ -2,7 +2,7 @@
 
 Choix faits par le créateur dans la maquette « Une zone rien qu'à lui », le 31 décembre 2026. On ne les repose pas.
 
-## La zone (lot 2, pas encore commencé)
+## La zone (lot 2, pas encore commencé : `LOT-2-ZONE.md`)
 
 - Elle se donne **en mode peint** : on peint les cases au doigt, comme un sol, puis « À qui ? ».
 - Le pinceau se trouve dans Construire, Zones, « Chez quelqu'un », et dans la fiche de la personne, « Chez lui », Peindre.
