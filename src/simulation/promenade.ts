@@ -424,6 +424,13 @@ export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   mettre(m.sim.personnes, i, sansCheval(p.voyage?.vivres && p.activite.genre === 'manger' ? sansBut(sansVoyage(sousLesYeux(etat, m, p))) : lacherVoyage(etat, m, p)));
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
+/** Le joueur a fini de traiter ou de lire : son personnage n'attend plus là, il reprend ce qu'il faisait. */
+export function finirLaHalte(etat: EtatJeu): EtatJeu {
+  const s = etat.simulation;
+  const p = s?.personnes.find((q) => q.id === ID_JOUEUR);
+  if (!s || !p?.activite.halte || (p.activite.reste ?? 0) <= HALTE_TOUCHER) return etat;
+  return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === p ? { ...p, activite: { ...p.activite, reste: HALTE_TOUCHER } } : q)) } };
+}
 /** Il oublie où le joueur l'envoyait. S'il marchait, il s'arrête là où on le voit ; s'il mange ou dort, il finit. */
 export const lacherVoyage = (etat: EtatJeu, m: Monde, p: Personne): Personne =>
   p.activite.genre === 'se_deplacer' && p.activite.ordre === undefined ? sansBut(sousLesYeux(etat, m, p)) : sansVoyage(p);
