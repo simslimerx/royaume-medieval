@@ -34,6 +34,7 @@ import { GLANAGE } from './donnees/travaux';
 import { aBout, dernierRecours, destination, stockHorsDAtteinte } from './atteindre';
 import { avecLui, issue, murOuvert, prison } from './evasion';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
+import { arroseDesArbres, arroserLesArbres } from './arbres-eau';
 import { arroser } from './eau';
 import { herbesPendues } from './rangement';
 import { effetDuMeuble, effetIci } from './effets';
@@ -65,7 +66,7 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
+import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, champAArroser, tousLesTravaux, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { laissePour } from './cote';
@@ -1046,6 +1047,17 @@ function travailler(m: Monde, p: Personne): Personne {
   if (t.cle[0] === 'r') {
     const r = rejoindre(m, p, t);
     return r.ou === 'impossible' ? renoncer(m, p, t.cle, r.motif) : { ...r.p, activite: { ...a, etape: r.ou === 'la' ? 'faire' : 'aller' } };
+  }
+  if (arroseDesArbres(t.cle)) {
+    // Son seau est vide, et un champ a soif : le champ passe d'abord.
+    if (a.ordre === undefined && !a.reste && tousLesTravaux(m).some(champAArroser)) {
+      const mieux = prochainTravail(m, p);
+      if (mieux && champAArroser(mieux)) return { ...couper(m, p), activite: OISIF };
+    }
+    const force = elanDe(m.sim, p) * habilete(p, t) * vigueur(p);
+    let motif: Motif | undefined;
+    const q = arroserLesArbres(m, p, force, (x, but) => rejoindre(m, x, but), (cle, x) => { motif = x; noterInaccessible(m, cle, x); });
+    return q === 'impossible' ? renoncer(m, p, t.cle, motif) : (q ?? { ...p, activite: OISIF, chemin: [] });
   }
   if (t.cle[0] === 'w') {
     const q = arroser(m, p, t.cle.slice(2), t, elanDe(m.sim, p) * habilete(p, t) * vigueur(p), (x, but) => rejoindre(m, x, but));

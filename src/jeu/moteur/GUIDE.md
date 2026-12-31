@@ -227,3 +227,7 @@ const image = (t: number): void => {
   - `Fouille.cache` : quelqu'un, une bête, un tas d'un autre étage. `Fouille.absente` : une chose posée. Qui grimpe est à l'étage qu'il quitte pendant la première moitié de l'échelle, puis à celui où il va (`surLesEchelles`).
   - *Entrée effondrée* : `Fouille.eboulis`. Les règles retiennent l'endroit seize jours (`montagne.eboulis`) : il est encore là dans une partie rouverte, sans sa poussière.
   - *Ateliers* (`vie.ouvrages`) : état, avancement et contenu dans la clé, pas dans `fixe`. Au feu, le corps n'a qu'une image ; le panache a les siennes (`contenuOuvrage`). *Rangements des minéraux* : `recolte.sortes` dehors, `gardes.stock` dedans, par huitièmes de place.
+
+## Les arbres qui grandissent
+
+`jeuneDe(etat, objet)` dit comment peindre un arbre du joueur (`taille`, `couronne`) ; undefined : adulte, même image et même clé qu'avant. `src/rendu/exterieur/jeunes.ts` demande le dessin de toujours avec une fiche plus petite, et ajoute le tuteur. La couronne va d'une taille à l'autre en quatre petits pas : `Recolte.suivre` ne repeint que la place de l'arbre qui vient de changer.

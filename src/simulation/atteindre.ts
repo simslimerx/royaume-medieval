@@ -18,6 +18,7 @@ import { portes } from './portes';
 import { abordStock, conteneursDe, stockDe } from './stocks';
 import { estEau } from './terre';
 import type { Travail } from './travaux';
+import { arroseDesArbres } from './arbres-eau';
 
 /**
  * Ce que personne ne peut atteindre (décision du créateur : « ils n'essaient plus »). Un atelier dans une pièce sans porte, un bûcher derrière une clôture sans portail, un four
@@ -188,9 +189,10 @@ function butsDuTravail(m: Monde, t: Travail): readonly But[] {
   if ((t.genre === 'ranger' || t.genre === 'approvisionner') && !barrees(m)) return RIEN;
   if (t.transport) { const la = destination(m, t.transport.vers); return la ? [la] : RIEN; }
   const la: But = { x: t.x, y: t.y, portee: t.portee, ...(t.etage !== undefined && { etage: t.etage }) };
+  // Les arbres à arroser : chacun est son propre lieu, `arbres-eau.ts` le sait.
   // Un champ : la prochaine case à faire, ou le milieu ; une clôture qui le coupe en deux n'arrête que l'autre moitié.
   if (t.cle.startsWith('p:')) { const c = destination(m, t.cle.slice(2)); return c ? [la, c] : [la]; }
-  return t.chevalet || (t.cle.startsWith('d:four/') && t.genre !== 'trier') || t.genre === 'poser' || t.genre === 'arroser' ? [la] : RIEN;
+  return t.chevalet || (t.cle.startsWith('d:four/') && t.genre !== 'trier') || t.genre === 'poser' || (t.genre === 'arroser' && !arroseDesArbres(t.cle)) ? [la] : RIEN;
 }
 const RIEN: readonly But[] = [];
 /** Pourquoi personne n'ira y travailler, en une phrase ; null : on y va. `sauf` : la personne qui demande ; sans elle, il faut que tous en soient coupés. */
