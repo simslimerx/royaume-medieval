@@ -1329,7 +1329,7 @@ function poserMeuble(m: Monde, p: Personne): Personne {
   return { ...p, activite: OISIF };
 }
 /** Il a fini de dormir, ou presque. */
-const seLeve = (m: Monde, q: Personne): boolean => q.activite.genre === 'dormir' && q.activite.etape === 'faire' && q.ordres.length === 0 && q.besoins.sommeil < (heureDeRepos(m) ? 0.03 : SEUILS.reveil + 0.01);
+const seLeve = (m: Monde, q: Personne): boolean => q.alite === undefined && q.activite.genre === 'dormir' && q.activite.etape === 'faire' && q.ordres.length === 0 && q.besoins.sommeil < (heureDeRepos(m) ? 0.03 : SEUILS.reveil + 0.01);
 /** Sans occupation : se décharger, puis prendre le travail le plus utile. */
 function chercher(m: Monde, p: Personne): Personne {
   const a = p.activite;

@@ -203,6 +203,12 @@ describe('être chargé d’un champ n’est pas y être', { timeout: 240_000 },
     expect(pause('hache', 'manger')).toBe('abattre');
     expect(pause('hache', 'se_chauffer')).toBe('abattre');
   });
+  it('un ouvrier qui garde le lit n’est pas attendu', () => {
+    const e = village(5, 3, 1, { consignes: [{ travaux: ['becher'] }] });
+    const prend = (o: Partial<Personne>): string | undefined => { const m = ouvrir(changer(e, 'ouvrier-1', o)); return choisirTravail(m, m.sim.personnes.find((p) => p.id === J)!, (t) => t.cle[0] === 'p')?.cle; };
+    expect(prend({})).toBeUndefined();
+    expect(prend({ alite: 0 })).toBe(champDe(e));
+  });
   it('avec une seule faux, et des buissons à débroussailler, la moisson n’attend pas', () => {
     let e = mur(village(12, 12, 1));
     e = unSeul(e, 'faux');

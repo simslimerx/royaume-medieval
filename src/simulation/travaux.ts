@@ -908,7 +908,7 @@ function retourDans(q: Personne, t: Vec): number {
 }
 /** Un de ses gens s'en occupe pour de bon : il y travaille, il y va, ou il a lâché son poste le temps d'un repas. En être chargé ne suffit pas : une récolte pourrirait à l'attendre. */
 const yEst = (q: Personne, t: Travail): boolean => q.statut === 'solde' && (q.activite.cle === t.cle || (q.poste?.cle === `${t.cle}/${t.genre}` && enPause(q, t)));
-const enPause = (q: Personne, t: Vec): boolean => q.activite.cle === undefined && retourDans(q, t) <= PAUSE_COURTE;
+const enPause = (q: Personne, t: Vec): boolean => q.activite.cle === undefined && q.alite === undefined && retourDans(q, t) <= PAUSE_COURTE;
 /** Un champ a assez de bras dès deux personnes, ou si une seule en vient à bout en une demi-journée. */
 const assezDeBras = (t: Travail, n: number): boolean => n >= t.ensemble || n >= 2 || (n === 1 && t.cle[0] === 'p' && t.heures - t.fait <= CHAMP.heuresParJour / 2);
 /** Ce que chacun de ses gens sans occupation s'apprête à prendre : ils passent avant le personnage du joueur. */
@@ -916,6 +916,7 @@ function promis(m: Monde): Map<string, Personne[]> {
   const r = new Map<string, Personne[]>();
   const bras = m.sim.familles?.village?.bras;
   for (const q of m.sim.personnes) {
+    if (q.alite !== undefined) continue;
     if (q.statut === 'solde' && cedeAuChamp(q)) {
       // Il a un ordre, mais laisserait son ouvrage pour un champ qui presse.
       const t = champDAbord(m, q);
