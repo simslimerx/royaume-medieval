@@ -65,6 +65,15 @@ describe('le repère d’un collet', () => {
       t.gestes.lever(50, p.x, p.y);
     }
   });
+  it.each(['tendu', 'pris', 'detendu'] as const)('%s, touché depuis Construire : on passe en Agir et son menu s’ouvre, du premier coup', (etat) => {
+    for (const menu of [false, true]) {
+      const t = pays(etat, 'agir');
+      t.s.ouvrirConstruire('champs');
+      if (menu) { t.s.tiroir = null; t.s.nature = { genre: 'sauvage', sauvageId: 'x' } as never; }
+      t.toucher(...tete(t));
+      expect([t.s.outil, t.s.tiroir, t.s.roulette.ouverte, t.s.roulette.titre]).toEqual(['agir', null, true, 'Collet']);
+    }
+  });
   it('vue de loin, il répond encore', () => {
     const t = pays('tendu', 'agir', 4);
     t.toucher(...tete(t));

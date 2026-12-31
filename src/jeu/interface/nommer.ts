@@ -257,7 +257,7 @@ export class Nommer {
   /** Un geste dont on n'a que l'effet : `Partie.valider` le refait sur le pays du moment. */
   private rejouer(avant: EtatJeu, apres: EtatJeu): void {
     const { s } = this;
-    if (!s.partie.valider(apres, avant) && !this.aRetenu()) return s.avis('Le pays a changé : refais ton geste.', 'limite', true);
+    s.partie.valider(apres, avant);
     s.selection.revalider(this.etat);
   }
   /** Une commande réunirait deux lieux nommés : la question d'abord, puis `oui`, la même commande. Vrai : on attend la réponse. */

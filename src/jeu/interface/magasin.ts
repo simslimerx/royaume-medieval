@@ -143,6 +143,7 @@ export class Partie {
     // Le temps a pu courir depuis le début du geste : il s'applique à la partie telle qu'elle est, sans rien défaire de ce qui s'est passé.
     const depuis = base ?? (nouveau.horloge === avant.present.horloge ? avant.present : this.heures.get(nouveau.horloge) ?? avant.present);
     const etat = rattraper(depuis, mettreEnMurs(nouveau), avant.present);
+    if (!etat) this.depasse();
     if (!etat || !this.permis(avant.present, etat)) return false;
     if (etat !== avant.present) {
       const suite = { ...etat, horloge: avant.present.horloge };
@@ -168,6 +169,8 @@ export class Partie {
     this.changer();
     return true;
   }
+  /** Un geste que ce qui s'est passé entre-temps rend impossible. La session le dit. */
+  depasse: () => void = () => {};
   /** De `avant` à `apres`, a-t-on payé, acquis ou ordonné quelque chose ? */
   engage(avant: EtatJeu, apres: EtatJeu): boolean {
     return apres.simulation !== avant.simulation || apres.carte?.possede !== avant.carte?.possede;
