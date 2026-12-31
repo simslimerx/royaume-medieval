@@ -4773,6 +4773,22 @@ async function batir(vue) {
       }
     }
   }
+  // La liste ouverte suit les réserves toute seule, sans que l'on touche à rien ; et rien ne se relit à chaque image.
+  await k.laCase('ranger', 'coffre');
+  await stock({ osier: 40 });
+  await o.attendre(2200);
+  verifier((await signes())[0].point === 'tout', `le point suit les réserves (${JSON.stringify((await signes())[0])})`);
+  await k.section('ranger');
+  const relues = await lire(async () => {
+    const c = window.jeu.session.construire;
+    let n = 0;
+    c.sections = function () { n++; return Object.getPrototypeOf(this).sections.call(this); };
+    for (let i = 0; i < 60; i++) await new Promise((x) => requestAnimationFrame(x));
+    delete c.sections;
+    return n;
+  });
+  verifier(relues < 30, `les cases ne se relisent pas à chaque image (${relues} fois en 60 images)`);
+  await stock({});
   // Toutes les listes de toutes les sections : les niveaux, les points et les « i » en colonnes ; la vignette la plus à gauche est la choisie.
   await niveau(30);
   await k.ouvrir();

@@ -23,7 +23,7 @@ import { type Extraire, carte, vignette } from '../tiroirs/etagere';
 import { dessinerPlan } from '../tiroirs/plans';
 import { lireAFaire } from './aFaire';
 import { dessinTerrain } from './dessins';
-import { type Detail, type Modele, type Signe, compterModeles, detailDe, modelesDe, motDe, signeDe, vignettesDe, viseDe } from './modeles';
+import { type Detail, type Modele, compterModeles, detailDe, modelesDe, motDe, signeDe, vignettesDe, viseDe } from './modeles';
 import { type Case, type IdSection, type Section, nomSection } from './sections';
 import { cleTenue, rendreLeClavier } from '../tenirClavier';
 import './construire.css';
@@ -320,17 +320,6 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     b.click();
     return true;
   };
-  /** Le tiroir se relit à chaque image : le devis de chaque ligne, lui, attend que la partie ait bougé, et `RELIRE`. */
-  let signesLus = new Map<string, { signe: Signe; dispo: string; etat: EtatJeu; t: number }>();
-  function signe(m: Modele, d?: Detail): Signe {
-    const { etat } = s.partie;
-    const la = signesLus.get(m.cle);
-    const t = performance.now();
-    if (!d && la && la.dispo === m.dispo.texte && (la.etat === etat || t - la.t < RELIRE)) return la.signe;
-    const lu = signeDe(etat, m, d ?? detail(m));
-    signesLus.set(m.cle, { signe: lu, dispo: m.dispo.texte, etat, t });
-    return lu;
-  }
   /** « Niv. » et son nombre, chacun dans sa colonne : « 2 » sous « 12 ». */
   const etat = (mot: string, bon: boolean): HTMLElement => { const n = /^(Niv\.\u00a0)(\d+)$/.exec(mot); return n ? h('span', 'etat-k niv-k', h('span', '', n[1]!), h('span', '', n[2]!)) : h('span', `etat-k${bon ? ' bon' : ''}`, mot); };
   function dessinerListe(): void {
@@ -339,7 +328,6 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     const l = modeles();
     if (k.liste !== ouverte) {
       ouverte = k.liste;
-      signesLus = new Map();
       signature = '';
       const courant = k.liste!.change?.courant();
       const m = l.find((x) => x.cle === (k.liste!.vise ?? courant?.cle)) ?? viseDe(s.partie.etat, l);
@@ -351,7 +339,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     if (!m) return void k.reculer();
     const d = detail(m);
     const lue = k.infos === null ? undefined : l.find((x) => x.cle === k.infos);
-    const signes = l.map((x) => signe(x, x === m ? d : undefined));
+    const signes = l.map((x) => signeDe(s.partie.etat, x, x === m ? d : detail(x)));
     const cle = JSON.stringify([l.map((x, i) => [x.cle, x.acquis, signes[i]]), m.cle, look, d, k.infos, s.hauteur, s.aimant, k.liste!.change?.portees?.map((p) => p.actif())]);
     if (cle === signature) return;
     const neuve = !signature;
@@ -417,23 +405,35 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     tourner() { liste.style.transform = ''; k.reculer(); },
   });
 
+  let presseEtat: EtatJeu | null = null;
+  /** Ce que le tiroir a lu la dernière fois. `etat` : null si les cases ou « À faire » attendent encore d'être relus. */
+  let luAvant: { liste: typeof k.liste; section: IdSection; version: number; gestes: number; etat: EtatJeu | null; t: number } | null = null;
   const contenu: TiroirConstruire = {
     titre: 'Construire', corps, fermerRecherche,
     rafraichir() {
+      // Appelé à chaque image. On ne relit que si le joueur a fait quelque chose ; le temps qui passe, lui, attend `RELIRE`.
       const t = performance.now();
+      const { etat, gestes } = s.partie;
+      const { liste: l, section } = k;
+      const { version } = s;
+      if (luAvant && luAvant.liste === l && luAvant.section === section && luAvant.version === version && luAvant.gestes === gestes && (l || vuCases) && (luAvant.etat === etat || t - luAvant.t < RELIRE)) return;
       const relire = t - lu > RELIRE;
       if (relire) lu = t;
-      accueil.hidden = !!k.liste;
-      liste.hidden = !k.liste;
-      if (k.liste) return dessinerListe();
+      accueil.hidden = !!l;
+      liste.hidden = !l;
+      luAvant = { liste: l, section, version, gestes, etat, t };
+      if (l) return dessinerListe();
       ouverte = null;
       if (t - presseLue > RELIRE_PRESSE) {
         presseLue = t;
+        presseEtat = etat;
         lignes = lireAFaire(s);
       }
       dessinerHaut();
       dessinerSections(k.sections());
-      if (relire || montree !== k.section || !place.childElementCount || !vuCases || s.cherche || k.section === 'recents') dessinerCases();
+      if (relire || montree !== section || !place.childElementCount || !vuCases || s.cherche || section === 'recents') dessinerCases();
+      else luAvant.etat = null;
+      if (presseEtat !== etat) luAvant.etat = null;
     },
   };
   return contenu;
