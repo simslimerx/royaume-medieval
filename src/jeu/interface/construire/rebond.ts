@@ -46,3 +46,18 @@ export function garderDuRebond(racine: HTMLElement, options: AddEventListenerOpt
     if ((e.target as Element).closest('.scene') && r.suit(e.clientX, e.clientY)) arreter(e);
   }, { ...options, capture: true });
 }
+
+/** Un petit menu paraît parfois sous le doigt qui l'appelle : le « clic » que le navigateur envoie quand le doigt se lève n'est pas pour lui. Rend ce qu'il faut appeler quand le menu paraît. */
+export function ignorerLeClicDuDoigtLeve(menu: HTMLElement): () => void {
+  let commence = false;
+  menu.addEventListener('pointerdown', () => { commence = true; }, true);
+  menu.addEventListener('click', (e) => {
+    // `detail` à zéro : le clavier.
+    if (e.detail > 0 && !commence) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    commence = false;
+  }, true);
+  return () => { commence = false; };
+}
