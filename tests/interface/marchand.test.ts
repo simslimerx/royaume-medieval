@@ -102,6 +102,7 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     expect(Math.hypot(moi(f).x - la.x, moi(f).y - la.y)).toBeLessThan(2);
     expect(S.lireCommerce(f)!.raison).toBe('Approche-toi du marchand.');
     expect(S.echanger(f, { bois: 1 }, {})).toMatchObject({ ok: false, raison: 'Approche-toi du marchand.' });
+    for (const achat of [S.acheterBete(f, 'ane'), S.acheterCheval(f), S.acheterCharrette(f)]) expect(achat.ok).toBe(false);
     // Pas de porte : il n'y a pas de chemin, et le jeu le dit.
     const m = menu(f);
     m.t.s.recolte.faire('marchand');

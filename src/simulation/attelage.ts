@@ -1,3 +1,4 @@
+import { devantLEtal } from './ordres';
 import { JOURS_ANNEE, SOLS, type Sol } from '../carte/contrat';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
@@ -953,16 +954,19 @@ function payerLeMarchand(m: Monde, vendeur: Personne, prix: number): void {
 function refusAchat(m: Monde, quoi: Achat): string | null {
   const a = m.sim.attelage;
   if (!a) return PAS_ACTIF;
-  if (!m.sim.personnes.some((p) => p.etal?.etape === 'tenir')) return 'Seul le marchand ambulant en vend : attends son passage.';
+  const vendeur = m.sim.personnes.find((p) => p.etal?.etape === 'tenir');
+  if (!vendeur) return 'Seul le marchand ambulant en vend : attends son passage.';
+  // En dernier : de loin, on lit d'abord ce qu'il faut préparer.
+  const loin = devantLEtal(m, vendeur) ? null : 'Approche-toi du marchand.';
   const manque = Math.ceil(ACHATS.prix[quoi] - m.sim.pieces);
   if (manque > 0) return `Il te manque ${manque} pièce${manque > 1 ? 's' : ''}.`;
-  if (quoi === 'charrette') return null;
+  if (quoi === 'charrette') return loin;
   const murs = m.etat.maisons.filter((h) => estCouverte(m.etat, h)).flatMap((h) => contoursMonde(h)).reduce((n, c) => n + c.reduce((s, p, i) => s + Math.hypot(c[(i + 1) % c.length]!.x - p.x, c[(i + 1) % c.length]!.y - p.y), 0), 0);
   const places = Math.floor(murs / ACHATS.mur);
   if (places <= a.betes.length) return places ? `Tu as de quoi abriter ${places} bête${places > 1 ? 's' : ''}, pas davantage : bâtis une halle, ou une autre maison.` : 'Il lui faut un abri : une maison couverte ou une halle.';
   const bottes = Math.ceil((a.betes.reduce((n, b) => n + BETES[b.espece].bottes, 0) + BETES[quoi].bottes) * ACHATS.jours);
   const la = m.sim.stocks.reduce((s, x) => s + foinDans(x.contenu), 0);
-  return la < bottes ? `Il faut de quoi nourrir toutes tes bêtes : garde au moins ${bottes} bottes de fourrage, ou ${Math.ceil(bottes / SOINS.paille)} de paille.` : null;
+  return la < bottes ? `Il faut de quoi nourrir toutes tes bêtes : garde au moins ${bottes} bottes de fourrage, ou ${Math.ceil(bottes / SOINS.paille)} de paille.` : loin;
 }
 const offreDe = (m: Monde, quoi: Achat): OffreBete => { const raison = refusAchat(m, quoi); return { prix: ACHATS.prix[quoi], possible: !raison, ...(raison && { raison }) }; };
 /** Un âne ou un cheval de plus, chez le marchand. */
