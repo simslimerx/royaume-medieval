@@ -31,6 +31,7 @@ import { finirDevant } from './avis';
 import { ajouterTache, memeObjet, preparer } from './designation';
 import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
+import { destination, stockHorsDAtteinte } from './atteindre';
 import { avecLui, issue, murOuvert, prison } from './evasion';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
@@ -370,7 +371,7 @@ function rallumer(m: Monde, p: Personne): Activite | null {
   const charge = quantite(p.porte, 'bois') > RIEN;
   if (p.statut === 'libre' || (!charge && !mainsLibres(p))) return null;
   for (const s of m.sim.stocks) {
-    const t = s.genre === 'foyer' && !estInaccessible(m, s.id) ? travailDe(m, `b:${s.id}`) : null;
+    const t = s.genre === 'foyer' && !estInaccessible(m, s.id) && !stockHorsDAtteinte(m, s, p) ? travailDe(m, `b:${s.id}`) : null;
     if (t && charge) return { genre: 'porter', etape: 'livrer', cle: t.cle, vers: s.id, ressource: 'bois' };
     if (t?.transport) return debuter(t);
   }
@@ -521,7 +522,7 @@ function secourir(m: Monde, p: Personne): Activite | null {
     if (!mainsLibres(p)) continue;
     for (const s of foyersDesAlites(m)) {
       const cle = `b:${s.id}`;
-      const t = estInaccessible(m, s.id) || m.sim.personnes.some((x) => x.id !== p.id && x.activite.cle === cle) ? null : travailDe(m, cle);
+      const t = estInaccessible(m, s.id) || stockHorsDAtteinte(m, s, p) || m.sim.personnes.some((x) => x.id !== p.id && x.activite.cle === cle) ? null : travailDe(m, cle);
       if (t?.transport) return debuter(t);
     }
     if (q.besoins.faim >= A_BOUT.comble && !pris('manger')) {
@@ -1222,7 +1223,7 @@ function porter(m: Monde, p: Personne): Personne {
   // Sa charrette porte encore autre chose, pour une autre réserve.
   if (p.mene && a.attele === undefined && s) return { ...p, activite: { ...a, attele: suiteDuVoyage(m, p, abordStock(m.etat, s)) } };
   const quai = p.mene && a.attele && a.attele !== 'non' ? a.attele.quai : undefined;
-  const r = rejoindre(m, p, quai ? { x: quai.x, y: quai.y, portee: quai.portee } : s ? abordStock(m.etat, s) : k ? { x: k.x, y: k.y, portee: 2, ...(m.sim.montagne?.filons && etageDuChantier(m, k)) } : f ?? { x: c!.x, y: c!.y, portee: Math.max(1.5, Math.sqrt(c!.surface) / 2 + 1) });
+  const r = rejoindre(m, p, quai ? { x: quai.x, y: quai.y, portee: quai.portee } : destination(m, a.vers)!);
   if (r.ou === 'impossible') return renoncer(m, p, s ? s.id : a.cle!, r.motif);
   if (r.ou === 'route') return r.p;
   let { porte } = p;

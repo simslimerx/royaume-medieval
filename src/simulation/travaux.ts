@@ -17,6 +17,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { quantiteEnClair } from '../economie';
 import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe, planchesParSciage, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, sansAbord, saitFaire } from './chantiers';
 import { alternatives } from './alternatives';
+import { direFerme, horsDAtteinte, lieuFerme, nomDuStock, stockHorsDAtteinte } from './atteindre';
 import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
 import { boisAVenir, donnerSonBois, entameDe, oublierLArbre } from './entames';
@@ -164,10 +165,19 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + detour + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0);
     if (!(e < d)) continue;
     const place = contenance === 'compter' ? placePour(m.etat, s, r) : sansCouper(r, Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0)));
-    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q)) || stockHorsDAtteinte(m, s, p)) continue;
     [mieux, d] = [s, e];
   }
   return mieux;
+}
+/** Il y aurait de la place, mais dans une réserve que l'on ne peut pas rejoindre : c'est elle qu'il faut ouvrir. */
+function reserveFermee(m: Monde, r: IdRessource, de: Stock): string | null {
+  for (const { i } of gardiens(m, r)) {
+    const s = m.sim.stocks[i]!;
+    const motif = placePour(m.etat, s, r) >= 0.5 ? horsDAtteinte(m, abordStock(m.etat, s), de) : null;
+    if (motif) return direFerme(nomDuStock(m, s), motif);
+  }
+  return null;
 }
 const rationsEnTout = [memoire<number>(), memoire<number>()] as const;
 /** Toutes les rations en réserve, mangées crues ou cuites. */
@@ -250,7 +260,7 @@ function rangement(m: Monde, s: Stock): Travail | null {
 }
 const tasARangerVus = memoire<ReadonlyMap<string, Travail>>();
 /** Tous les tas à ranger, par identifiant. Gardés tant que ni les stocks, ni les réserves, ni les endroits oubliés n'ont changé. */
-const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots, m.etat.simulation?.cases], () => {
+const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots, m.etat.simulation?.cases, grille(m).numero], () => {
   const r = new Map<string, Travail>();
   for (const s of m.sim.stocks) { const t = s.genre === 'sol' ? rangement(m, s) : null; if (t) r.set(s.id, t); }
   return r;
@@ -278,9 +288,13 @@ const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.si
  */
 export function foyersUtiles(m: Monde): readonly Stock[] {
   // Les conteneurs changent d'objet avec tout ce qu'on pose, bâtit ou creuse ; l'heure compte pour les endroits oubliés.
-  return foyersGardes([foyersDe(m), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne], () => choisirFoyers(m));
+  return foyersGardes([foyersDe(m), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne, foyersFermes(m)], () => choisirFoyers(m));
 }
 const foyersGardes = memoire<readonly Stock[]>();
+const fermesVus = memoire<string>();
+/** Les feux qu'aucun des siens ne peut rejoindre, par leurs noms. Seul, un feu n'a pas à être choisi : on ne regarde pas. */
+const foyersFermes = (m: Monde): string => (foyersDe(m).length < 2 ? '' : fermesVus([foyersDe(m), m.sim.personnes, version(m.sim.personnes), grille(m).numero, m.climat, m.etat.portes], () =>
+  foyersDe(m).filter((s) => !m.sim.personnes.some((p) => p.statut !== 'libre' && !stockHorsDAtteinte(m, s, p))).map((s) => s.id).join()));
 const maisonneeVue = memoire<readonly (string | undefined)[]>();
 let maisonnee: readonly (string | undefined)[] = [];
 /** Le lit de chacun des siens, dans l'ordre. La même liste tant que personne n'arrive, ne part ni ne change de lit : à chaque minute, chacun change, mais pas cela. */
@@ -292,7 +306,11 @@ const maisonneeDe = (m: Monde): readonly (string | undefined)[] => maisonneeVue(
 function choisirFoyers(m: Monde): Stock[] {
   const siens = maisonneeDe(m);
   const bras = siens.length;
-  const tous = foyersDe(m).filter((s) => !estInaccessible(m, s.id));
+  const vus = foyersDe(m).filter((s) => !estInaccessible(m, s.id));
+  // Un feu que l'on ne peut pas rejoindre ne prend pas la place d'un autre ; s'il n'y a que lui, il reste, et l'alerte dit pourquoi il s'éteint.
+  const fermes = foyersFermes(m).split(',');
+  const ouverts = vus.filter((s) => !fermes.includes(s.id));
+  const tous = ouverts.length ? ouverts : vus;
   if (!bras || tous.length <= 1) return tous;
   const conteneurs = conteneursDe(m.etat);
   const lits = new Set(litsBatis(m).flatMap((f) => logementDe(m.etat, f) ?? []));
@@ -431,7 +449,7 @@ const chevaletsPoses = memoire<readonly ExterieurPose[]>();
 /** Les chevalets de sciage montés, où l'on peut aller. Presque toujours aucun : tout se passe alors comme avant qu'ils existent. */
 const chevalets = (m: Monde): readonly ExterieurPose[] => {
   const l = chevaletsPoses([m.etat.exterieurs, m.etat.simulation?.faits], () => m.etat.exterieurs.filter((e) => e.type === CHEVALET.type && estFait(m.etat, e.id)));
-  return l.length ? l.filter((c) => !estInaccessible(m, c.id)) : l;
+  return l.length ? l.filter((c) => !estInaccessible(m, c.id) && !horsDAtteinte(m, { x: c.x - Math.sin(c.angle) * CHEVALET.devant, y: c.y + Math.cos(c.angle) * CHEVALET.devant, portee: 1 }, m.sim.personnes[0]!)) : l;
 };
 const ecart = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y);
 const plusProche = (l: readonly ExterieurPose[], p: Vec): ExterieurPose | undefined => l.reduce<ExterieurPose | undefined>((x, c) => (x && ecart(x, p) <= ecart(c, p) ? x : c), undefined);
@@ -766,6 +784,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   const chantier = t.cle[0] === 'c' || t.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
   const serre = chantier && sansAbord(m.etat, chantier);
   if (serre) return serre;
+  const ferme = lieuFerme(m, t, sauf);
+  if (ferme) return ferme;
   if (estInaccessible(m, t.cle)) return PHRASES_MOTIF[m.sim.motifs?.[t.cle] ?? 'murs'];
   if (deNature(t)) return blocageNature(m, m.sim.taches.find((x) => `t:${x.id}` === t.cle));
   if (m.sim.outils) {
@@ -815,7 +835,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
     if (t.genre === 'apporter_graines') return grainesGardees(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!) > 0 && sourceDe(m, 'graines_plants', t) ? `Tes graines sont gardées pour les légumes : fais-en ramasser d’autres pour ${m.sim.cuisine ? 'le reste' : 'le blé'}.` : 'Pas assez de graines pour semer : fais-en ramasser.';
     const s = stockDe(m, t.cle.slice(2));
     const r = s && entrees(s.contenu)[0]?.[0];
-    return r ? phraseSansPlace(m.etat, m.sim.stocks, r) : null;
+    return r ? reserveFermee(m, r, s) ?? phraseSansPlace(m.etat, m.sim.stocks, r) : null;
   }
   if (t.genre === 'glaner') {
     const r = Object.keys(m.sim.taches.find((x) => `t:${x.id}` === t.cle)!.produit)[0] as IdGlanage;
