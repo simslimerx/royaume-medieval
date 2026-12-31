@@ -6,12 +6,13 @@ import * as S from '../../src/simulation';
 import type { Mene, Personne } from '../../src/simulation/contrat';
 import { MARCHE_SENTIER, PASSAGES_MAX, SEUILS_PASSAGES } from '../../src/simulation/donnees/sentiers';
 import { MARCHE } from '../../src/simulation/donnees/travaux';
-import { coutCase, grilleDe } from '../../src/simulation/grille';
+import { coutCase, grilleDe, voieLibre } from '../../src/simulation/grille';
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
 import { marcher } from '../../src/simulation/gens';
 import { fouler, herbeANu, vieillirSentiers } from '../../src/simulation/sentiers';
 import { SENTIERS_MAX, etatPour } from '../../src/simulation/sentiers-etat';
 import { foulureDe } from '../../src/jeu/moteur/empreintes';
+import { avecPortails } from '../../src/modele/portails';
 import { tracerPiece } from '../modele/outils';
 import { avec, brancher, jours, ok, pret, rect } from './joueur';
 import { menage } from './sentiers-outils';
@@ -227,4 +228,61 @@ it('une seule échelle, celle des règles : à chaque seuil, le dessin est dans 
   expect(foulureDe(PASSAGES_MAX)).toBeGreaterThan(SEUILS_SENTIER.terre[1]);
   const suite = Array.from({ length: 60 }, (_, n) => foulureDe(n));
   expect(suite.every((f, i) => !i || f >= suite[i - 1]!)).toBe(true);
+});
+
+describe('ce que l’on a bâti par-dessus', () => {
+  const dedans = (e: EtatJeu, x0: number, y0: number, x1: number, y1: number): number => S.sentiersHerbe(e).flatMap((t) => t.chemin).filter((p) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1).length;
+  const bouts = (e: EtatJeu): number[] => S.sentiersHerbe(e).flatMap((t) => [t.chemin[0]!.x, t.chemin.at(-1)!.x]).map((x) => Math.round((x - P.x) * 10) / 10).sort((a, b) => a - b);
+  const batir = (e: EtatJeu, porte = false): EtatJeu => {
+    let x = ok(tracerPiece(e, { x: P.x + 8, y: P.y - 2 }, { x: P.x + 13, y: P.y + 3 })).etat;
+    if (porte) x = ok(M.poserOuvertureAuPoint(x, 'porte', { x: P.x + 8, y: P.y + 0.5 }, 1, undefined, 'porte_planches')).etat;
+    return x;
+  };
+  it('une maison sur un vieux sentier : le jour même, plus rien dessous, et aucun bout ne fonce dans ses murs', () => {
+    const avant = foule(30);
+    expect(dedans(avant, P.x + 8, P.y - 2, P.x + 13, P.y + 3)).toBeGreaterThan(3);
+    const e = pret(batir(avant));
+    expect(dedans(e, P.x + 7, P.y - 3, P.x + 14, P.y + 4)).toBe(0);
+    expect(S.sentiersHerbe(e)).toHaveLength(2);
+    // La partie, elle, n'a pas changé : la nuit s'en chargera, comme avant.
+    expect(e.simulation!.sentiers).toBe(avant.simulation!.sentiers);
+  });
+  it('par sa porte, le sentier va jusqu’au seuil', () => {
+    const e = pret(batir(foule(30), true));
+    expect(dedans(e, P.x + 8, P.y - 2, P.x + 13, P.y + 3)).toBe(0);
+    expect(bouts(e).filter((x) => x < 8).at(-1)).toBeGreaterThan(6.9);
+    expect(bouts(e).find((x) => x > 13)).toBeGreaterThan(14.9);
+  });
+  const avecTrace = (e: EtatJeu): EtatJeu => ({ ...e, traces: [...e.traces, { id: 'trace-9001', type: 'palissade', trace: [{ x: P.x + 10, y: P.y - 5 }, { x: P.x + 10, y: P.y + 6 }], graine: 3 } as never] });
+  it('une palissade l’arrête, un portail le laisse passer', () => {
+    const tete = avecTrace(foule(30));
+    const e = pret(tete);
+    expect(S.sentiersHerbe(e)).toHaveLength(2);
+    expect(dedans(e, P.x + 8, P.y - 1, P.x + 12, P.y + 2)).toBe(0);
+    const t = tete.traces.at(-1)!;
+    const ouvert = pret({ ...tete, traces: [...tete.traces.slice(0, -1), avecPortails(t, [{ id: 'portail-1', ou: 5.5, largeur: 2, modele: 0 }])] });
+    expect(S.sentiersHerbe(ouvert)).toHaveLength(1);
+  });
+  it('il frôle un coin de maison ou de clôture : la ligne le contourne, sans se couper', () => {
+    for (const [bas, x] of [[P.y + 0.55, 10], [P.y + 1.2, 10], [P.y + 0.5, 10.5]] as const) {
+      const tete = { ...foule(30), traces: [{ id: 'trace-9002', type: 'palissade', modele: 0, graine: 3, ferme: false, trace: [{ x: P.x + x, y: P.y - 5 }, { x: P.x + x, y: bas }] }] };
+      const l = S.sentiersHerbe(pret(tete));
+      expect(l, `jusqu’à ${bas}`).toHaveLength(1);
+      const g = grilleDe(pret(tete));
+      l[0]!.chemin.forEach((p, i) => { if (i) expect(voieLibre(g, l[0]!.chemin[i - 1]!, p, true)).toBe(true); });
+    }
+  });
+  it('un gué, un pont : rien ne coupe la ligne', () => {
+    const e = foule(30);
+    const pont = { ...e, ponts: [{ id: 'pont-1', a: { x: P.x + 6, y: P.y + 0.5 }, b: { x: P.x + 12, y: P.y + 0.5 }, largeur: 2, sol: 'bois', graine: 1 }] };
+    expect(S.sentiersHerbe(pont)).toEqual(S.sentiersHerbe(e));
+  });
+  it('rien de bâti dessus : la même liste, au même objet, qu’un état relu ou non', () => {
+    const e = foule(30);
+    const l = S.sentiersHerbe(e);
+    expect(l).toHaveLength(1);
+    expect(S.sentiersHerbe({ ...e, meubles: [...e.meubles] })).toBe(l);
+    const loin = pret(ok(tracerPiece(e, { x: P.x + 4, y: P.y + 8 }, { x: P.x + 9, y: P.y + 12 })).etat);
+    expect(S.sentiersHerbe(loin)).toEqual(l);
+  });
 });

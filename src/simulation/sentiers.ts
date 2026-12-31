@@ -9,8 +9,8 @@ import type { Vec } from '../rendu/contrat';
 import { estDebout } from './bati';
 import type { Personne } from './contrat';
 import { CASES_ECART, CASES_SENTIER, OUBLI_SENTIER, PASSAGES_MAX, PASSAGES_OUBLIES, ILOT_MAX, SENTIER_NET, SENTIER_VISIBLE, SOLS_HERBE, TRAJET_NET } from './donnees/sentiers';
-import { coutCase, laboursDe } from './grille';
-import { type Monde, grille, vue } from './monde';
+import { type Grille, coutCase, grilleDe, laboursDe, liensDe, voieLibre } from './grille';
+import { type Monde, grille, memoire, vue } from './monde';
 import { type CasesFoulees, type EtatSentiers, HERBE_VIERGE, SENTIERS_MAX } from './sentiers-etat';
 import { type ResultatTache, commander } from './taches';
 import { solsEnService } from './troncons';
@@ -149,16 +149,103 @@ export interface SentierTrace {
   readonly joints: readonly [boolean, boolean];
 }
 const AUCUN: readonly SentierTrace[] = [];
-const traces = new WeakMap<CasesFoulees, readonly SentierTrace[]>();
+const lignes = new WeakMap<CasesFoulees, readonly SentierTrace[]>();
 /** Les huit voisines d'une case, en tournant. */
 const TOUR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const;
-/** Les sentiers dans l'herbe, en lignes. La même liste tant que la nuit n'est pas passée ; vide, réglage éteint. */
+const dessines = memoire<readonly SentierTrace[]>();
+/** Les sentiers dans l'herbe, en lignes. La même liste tant que la nuit n'est pas passée et que l'on ne bâtit rien ; vide, réglage éteint. */
 export function sentiersHerbe(etat: EtatJeu): readonly SentierTrace[] {
-  const cases = etat.simulation?.sentiers?.cases;
+  const sim = etat.simulation;
+  const cases = sim?.sentiers?.cases;
   if (!cases?.length) return AUCUN;
-  let r = traces.get(cases);
-  if (!r) traces.set(cases, (r = enLignes(cases, carteDe(etat)!.cote)));
-  return r;
+  // Une maison seulement tracée au sol : on y passe encore.
+  const traces = sim!.chantiers.filter((c) => c.genre === 'maison' && c.etape === 'piquets').map((c) => c.id).join();
+  return dessines([cases, etat.carte, etat.maisons, etat.enceintes, etat.traces, sim!.batis, sim!.faits, sim!.ouvrages, traces], () => {
+    const { cote } = carteDe(etat)!;
+    const toits = contoursBatis(etat, new Set(traces.split(',')));
+    const visibles = decouvertes(cases, toits, cote);
+    let r = lignes.get(visibles);
+    if (!r) lignes.set(visibles, (r = enLignes(visibles, cote)));
+    const g = grilleDe(etat);
+    const seuils = [...liensDe(g).values()].flatMap((l) => l.flatMap((x) => (x.gue ? [] : [x.points[1]!])));
+    const coupes = r.map((t) => couperAuxMurs(t, g, toits, seuils));
+    return coupes.every((l, i) => l.length === 1 && l[0] === r![i]) ? r : coupes.flat();
+  });
+}
+interface Toit { boite: ReturnType<typeof boiteMaison>; contours: readonly (readonly Vec[])[] }
+const contoursBatis = (etat: EtatJeu, sauf: ReadonlySet<string>): Toit[] => batis(etat).filter((h) => h.pieces.length && !sauf.has(h.id)).map((h) => ({ boite: boiteMaison(h), contours: contoursMonde(h) }));
+const sous = (toits: readonly Toit[], p: Vec): boolean => toits.some(({ boite: b, contours }) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && contours.some((c) => contient(c, p)));
+/**
+ * Une maison bâtie sur un sentier couvre l'herbe aussitôt, et le dessin n'attend pas la nuit qui l'oubliera (`vieillirSentiers`) : la vieille trace traversait la maison de part en
+ * part. Rien ne change dans la partie, ni pour la marche, qui ignorait déjà ces cases. La liste reçue elle-même quand rien n'est couvert.
+ */
+function decouvertes(cases: CasesFoulees, toits: readonly Toit[], cote: number): CasesFoulees {
+  if (!toits.length) return cases;
+  const r: number[] = [];
+  for (let i = 0; i < cases.length; i += 2) if (!sous(toits, { x: (cases[i]! % cote) + 0.5, y: Math.floor(cases[i]! / cote) + 0.5 })) r.push(cases[i]!, cases[i + 1]!);
+  if (r.length === cases.length) return cases;
+  // Un chantier qui avance ne couvre rien de plus : la même liste, et ses lignes ne se refont pas.
+  if (derniere?.length !== r.length || r.some((x, i) => x !== derniere![i])) derniere = r;
+  return derniere!;
+}
+let derniere: CasesFoulees | null = null;
+/** Un vieux bout de sentier qui fonce dans un mur s'arrête à cette distance (m). */
+const RECUL = 2.5;
+/** Une ligne adoucie rogne un coin de maison : on l'en écarte, d'un trou de tant de mètres au plus, et de tant sur le côté. */
+const COIN = { trou: 4, cote: [0.4, 0.8, 1.2, 1.6] } as const;
+/** Une porte à cette distance d'un bout (m) : c'est là qu'il mène. */
+const SEUIL = 3;
+/** Un sentier ne passe ni un mur ni une clôture, sauf par une porte ou un portail. Le bout qui s'y cognait se perd un peu avant. La trace elle-même quand rien ne la gêne. */
+function couperAuxMurs(t: SentierTrace, g: Grille, toits: readonly Toit[], seuils: readonly Vec[]): readonly SentierTrace[] {
+  const passe = (a: Vec, b: Vec): boolean => !sous(toits, a) && !sous(toits, b) && !sous(toits, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }) && voieLibre(g, a, b, true);
+  const morceaux: { l: Vec[]; q: number[] }[] = [];
+  let [l, q]: [Vec[], number[]] = [[], []];
+  const n = t.chemin.length;
+  for (let i = 0; i < n; i++) {
+    const p = t.chemin[i]!;
+    if (sous(toits, p)) continue;
+    const a = l[l.length - 1];
+    if (a && !passe(a, p)) {
+      // Le point lui-même peut tomber sur un piquet : on vise alors le suivant.
+      let [j, coin]: [number, Vec | null] = [i, null];
+      for (; j < Math.min(n, i + 3) && !(coin = auCoin(a, t.chemin[j]!, passe)); j++);
+      if (coin) {
+        l.push(coin);
+        q.push(t.passages[i]!);
+        i = j;
+      } else { morceaux.push({ l, q }); [l, q] = [[], []]; }
+    }
+    l.push(t.chemin[i]!);
+    q.push(t.passages[i]!);
+  }
+  morceaux.push({ l, q });
+  if (morceaux.length === 1 && l.every((p, i) => p === t.chemin[i]) && l.length === n && !seCogne(t, 0) && !seCogne(t, 1)) return [t];
+  /** De ce bout, va-t-on droit dans un mur ? */
+  function seCogne({ chemin: c, joints }: Pick<SentierTrace, 'chemin' | 'joints'>, bout: 0 | 1): boolean {
+    if (joints[bout] || c.length < 2) return false;
+    const [p, av] = bout ? [c[c.length - 1]!, c[Math.max(0, c.length - 3)]!] : [c[0]!, c[Math.min(2, c.length - 1)]!];
+    if (seuils.some((x) => Math.hypot(x.x - p.x, x.y - p.y) < SEUIL)) return false;
+    const k = RECUL / (Math.hypot(p.x - av.x, p.y - av.y) || 1);
+    return !passe(p, { x: p.x + (p.x - av.x) * k, y: p.y + (p.y - av.y) * k });
+  }
+  return morceaux.flatMap(({ l: c, q: foules }, i): SentierTrace[] => {
+    const joints: [boolean, boolean] = [i === 0 && c[0] === t.chemin[0] && t.joints[0], i === morceaux.length - 1 && c[c.length - 1] === t.chemin[t.chemin.length - 1] && t.joints[1]];
+    let [a, z] = [0, c.length - 1];
+    const pres = (k: number, bout: Vec): boolean => Math.hypot(c[k]!.x - bout.x, c[k]!.y - bout.y) < RECUL;
+    if (seCogne({ chemin: c, joints }, 0)) while (a < z && pres(a, c[0]!)) a++;
+    if (seCogne({ chemin: c, joints }, 1)) while (z > a && pres(z, c[c.length - 1]!)) z--;
+    return z - a + 1 < CASES_SENTIER ? [] : [{ graine: t.graine + i, chemin: c.slice(a, z + 1), passages: foules.slice(a, z + 1), joints }];
+  });
+}
+/** De quoi contourner un coin, entre deux points qui ne se voient pas ; null : c'est un vrai mur. */
+function auCoin(a: Vec, b: Vec, passe: (a: Vec, b: Vec) => boolean): Vec | null {
+  const l = Math.hypot(b.x - a.x, b.y - a.y);
+  if (l > COIN.trou) return null;
+  for (const d of COIN.cote) for (const s of [1, -1]) {
+    const c = { x: (a.x + b.x) / 2 - (s * d * (b.y - a.y)) / l, y: (a.y + b.y) / 2 + (s * d * (b.x - a.x)) / l };
+    if (passe(a, c) && passe(c, b)) return c;
+  }
+  return null;
 }
 /** On compte les pas case par case, et ils en sautent : un même trajet laisse des trous. On les referme, aussi foulés que le moins foulé des deux bords. */
 function relier(n: Map<number, number>, cote: number): void {

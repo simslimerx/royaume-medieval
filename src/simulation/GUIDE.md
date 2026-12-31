@@ -789,6 +789,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 `activerSentiers(etat)`, éteint par défaut. Seuls les gens tracent (ni bête, ni charrette, ni qui les mène, ni le marchand), sur l'herbe à nu de la plaine et des coteaux.
 - On compte les passages par case de 1 m, le jour (`jour`) ; à 3 h, une seule fois, ils passent dans `cases`, qui perdent 7 % par nuit. Seuils : 6, 20, 45 passages ; 50 au plus. Délaissé, un sentier se referme en 30 jours au plus.
 - Marche : 0,97, 0,92, 0,85 fois l'herbe. La grille ne se refait que la nuit, et seulement les carrés où un état a changé.
+- Une maison bâtie sur un sentier le couvre aussitôt : `sentiersHerbe` ne rend rien sous une maison (sauf seulement tracée), ni à travers un mur ou une clôture, hors portes et portails ; un vieux bout qui fonçait dans un mur se perd avant. Seul le dessin change : `cases` attend la nuit, et la marche ignorait déjà ces cases.
 - Moteur : `sentiersHerbe(etat)` rend des lignes prêtes à peindre (`{ graine, chemin, passages, joints }`, le même objet jusqu'à la nuit suivante) et `herbeANu(etat)` dit où l'herbe est à nu. Le moteur convertit les passages lui-même (`foulureDe`).
 
 ## Impôts, estime, réputation, lieux communs
