@@ -145,4 +145,24 @@ describe('« Y renoncer » au fumoir arrête pour de bon', () => {
     expect(e.simulation!.personnes[0]!.activite.cle, 'choisi, tu y vas').toBe(cle(y.id));
     expect(renonce({ type: 'fumoir', toujours: true })).toBe('Ce n’est plus commandé. Tes gens fument toujours d’eux-mêmes.');
   });
+  it.each(['fumoir', 'sechoir_herbes'] as const)('%s : l’ouvrier qui ne prend pas ce qui attend, choisi ou non, laisse la commande au joueur', (type) => {
+    const x = unConservoir(type);
+    const lui = x.e.simulation!.personnes.find((p) => p.statut === 'solde')!.id;
+    for (const pour of [undefined, lui]) {
+      let e = ok(S.reglerAutonomie(x.e, lui, false));
+      e = ok(S.commanderConserve(e, { objetId: x.id, quoi: type === 'fumoir' ? 'poisson' : 'herbes', ...(pour !== undefined && { pour }) }));
+      e = S.avancer(e, 24);
+      expect(e.simulation!.cuisine!.conserves, String(pour)).toBeUndefined();
+      verifierComptes(e);
+    }
+  });
+  it('un ordre donné avant toute commande fume tout, comme avant ; « Y renoncer » l’arrête aussi', () => {
+    const x = unConservoir('fumoir', { artisan: false });
+    const e = ok(S.ordonner(x.e, S.ID_JOUEUR, { genre: 'conserver', objetId: x.id }, { file: false }));
+    expect(e.simulation!.personnes[0]!.ordres[0]!.commande).toBeUndefined();
+    expect(pendu(S.avancer(e, 24), x.id), 'tout, à un reste gâté près').toBeGreaterThan(17);
+    const c = ok(S.commanderConserve(e, { objetId: x.id, quoi: 'poisson' }));
+    const n = ok(S.oublierConserve(c, c.simulation!.cuisine!.conserves![0]!.id));
+    expect(pendu(S.avancer(n, 24), x.id)).toBe(0);
+  });
 });

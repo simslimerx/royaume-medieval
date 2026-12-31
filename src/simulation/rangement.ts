@@ -1,3 +1,4 @@
+import { ID_JOUEUR } from './donnees/depart';
 import { MEUBLES } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
@@ -174,7 +175,7 @@ export const refusConserver = (m: Monde, stockId: string): string | null => ((x)
 export function travailConserver(m: Monde, stockId: string) {
   const x = lotPour(m, stockId);
   const o = ordreDuMoment(m, stockId);
-  return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: o?.presse ? (3 as const) : (2 as const), ...(o?.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && p.statut !== 'libre') && { pour: o.pour }), x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
+  return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: o?.presse ? (3 as const) : (2 as const), ...(o?.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || (p.statut !== 'libre' && p.autonome))) && { pour: o.pour }), x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
 }
 /** Les fumoirs et séchoirs qui ont de quoi faire. */
 export const fournees = (m: Monde): string[] => fumoirs([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat)], () => m.sim.stocks.filter((s) => s.genre === 'reserve' && FOURNEES[typeDe(m, s) ?? ''])).filter((s) => !refusConserver(m, s.id)).map((s) => s.id);

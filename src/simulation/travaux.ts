@@ -300,8 +300,8 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
 }
 /** Il a coché « Fabriquer ce qui manque aux entrepôts », et il y manque du poisson fumé. */
 const joueurFume = (m: Monde): boolean => m.sim.fabrication?.joueur === true && fumageVoulu(m);
-/** Ce que le joueur a commandé au fumoir ou au séchoir est pour lui s'il s'est choisi, ou s'il est seul ; sinon, un de ses ouvriers s'y met. */
-const commandePourMoi = (m: Monde, stockId: string): boolean => { const o = ordreDuMoment(m, stockId); return !!o && (o.pour === ID_JOUEUR || !m.sim.personnes.some((p) => p.statut === 'solde')); };
+/** Ce que le joueur a commandé au fumoir ou au séchoir est pour lui s'il s'est choisi, ou si aucun ouvrier ne prend de lui-même ce qui attend ; sinon, l'un d'eux s'y met. */
+const commandePourMoi = (m: Monde, stockId: string): boolean => { const o = ordreDuMoment(m, stockId); return !!o && (o.pour === ID_JOUEUR || !m.sim.personnes.some((p) => p.statut === 'solde' && p.autonome)); };
 /** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser (champs et arbres, décision du créateur), fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
 const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || (t.genre === 'conserver' && !joueurFume(m) && !commandePourMoi(m, t.cle.slice(2))) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**

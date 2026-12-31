@@ -58,8 +58,13 @@ export const oublierConserve = (recu: EtatJeu, id: string): ResultatTache =>
     }
     const cle = `x:${o.stockId}`;
     const moi = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
-    if (!moi || ordreDuMoment(m, o.stockId)) return undefined;
-    const ordres = moi.ordres.filter((x) => !(x.commande && x.cle === cle));
+    if (!moi) return undefined;
+    // Une autre commande prend la suite : il s'arrêtera après elle, même si son ordre date d'avant toute commande.
+    if (ordreDuMoment(m, o.stockId)) {
+      if (moi.ordres.some((x) => x.cle === cle && !x.commande)) remplacer(m.sim.personnes, { ...moi, ordres: moi.ordres.map((x) => (x.cle === cle ? { ...x, commande: true as const } : x)) });
+      return undefined;
+    }
+    const ordres = moi.ordres.filter((x) => x.cle !== cle);
     const y = moi.activite.cle === cle && !ordres.some((x) => x.id === moi.activite.ordre);
     if (y || ordres.length < moi.ordres.length) remplacer(m.sim.personnes, { ...moi, ordres, ...(y && { activite: { genre: 'oisif' as const, etape: 'faire' as const }, chemin: [] }) });
     return undefined;
