@@ -7,6 +7,7 @@
 export const ATELIERS_DEHORS: Readonly<Record<string, string>> = {
   four_banal: 'ce four', four_potier: 'ce four', four_fondeur: 'ce four', bas_fourneau: 'ce fourneau', meule_charbon: 'cette meule', meule_briques: 'cette meule',
   moulin_eau: 'ce moulin', moulin_vent: 'ce moulin', cuve_tanneur: 'cette cuve', banc_polisseur: 'cet atelier', meule_affuter: 'cette meule', chevalet_sciage: 'ce chevalet', fumoir: 'ce fumoir',
+  four_verrier: 'ce four', pressoir: 'ce pressoir', petite_serre: 'cette serre', grande_serre: 'cette serre',
 };
 /** Où planter la pancarte (m), de son bord à celui du lieu. Une maison et une halle : `PORTEE_PANCARTE`, dans le modèle. Une zone commune : dedans. */
 export const PORTEE = { enclos: 0.6, champ: 0.6, atelier: 1 } as const;

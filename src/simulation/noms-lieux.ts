@@ -55,7 +55,7 @@ const enPhrase = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 const deNu = (t: string): string => `${/^[aeiouyhéèêâ]/i.test(t) ? 'd’' : 'de '}${enPhrase(t)}`;
 const nuDeLEnclos = (e: Enclos): string => (e.troupes.length === 1 ? `Enclos des ${ELEVAGE[e.troupes[0]!.espece].noms}` : 'Enclos');
 /** « le Bas fourneau » : au masculin, sauf ces mots. */
-const AU_FEMININ = /^(Meule|Cuve)/;
+const AU_FEMININ = /^(Meule|Cuve|Petite|Grande)/;
 
 const tous = memoire<ReadonlyMap<string, Lieu>>();
 const ateliers = memoire<readonly ExterieurPose[]>();

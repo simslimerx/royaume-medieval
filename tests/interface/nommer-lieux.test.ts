@@ -9,6 +9,8 @@ import { creerCarteFamille } from '../../src/jeu/interface/carteFamille';
 import { petitMenu } from '../../src/jeu/interface/actions';
 import { tiroirAtelier } from '../../src/jeu/interface/tiroirs/atelier';
 import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
+import { TITRES } from '../../src/jeu/interface/atelier';
+import { ficheExterieur } from '../../src/donnees/exterieur';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { brancherCarte, changerTexte, creerTraceObjet, deplacerExterieur, poserExterieur, poserPortail, supprimerExterieur, supprimerMaison, supprimerMur } from '../../src/modele';
@@ -542,5 +544,33 @@ describe('un lieu nommé, démoli depuis longtemps, puis « Annuler »', () => {
     expect([j.s.partie.enTrace, S.nomDonne(j.s.partie.monde, L.halle1)]).toEqual([false, undefined]);
     j.s.refaire();
     expect([j.s.partie.enTrace, S.nomDonne(j.s.partie.monde, L.halle1)]).toEqual([true, undefined]);
+  });
+});
+
+describe('tout atelier posé dehors se nomme', () => {
+  /** Ceux qui ont une fenêtre, sont dehors, et ne se nomment pas : à écrire ici, avec la raison. */
+  const EXCLUS: readonly string[] = [];
+  const DEHORS = Object.keys(TITRES).filter((type) => ficheExterieur(type) && !EXCLUS.includes(type));
+  it('il y en a, et aucun n’est oublié', () => {
+    expect(DEHORS).toEqual(expect.arrayContaining(['four_banal', 'four_verrier', 'pressoir', 'petite_serre', 'grande_serre']));
+    expect(DEHORS.filter((type) => !Object.hasOwn(S.ATELIERS_DEHORS, type))).toEqual([]);
+  });
+  const avec = (type: string): { e: EtatJeu; cle: string } => {
+    const { e } = L;
+    const id = `essai-${type}`;
+    return { e: { ...e, exterieurs: [...e.exterieurs, { ...e.exterieurs[0]!, id, type, modele: 0, ...p(4, 34) }] }, cle: `objet/${id}` };
+  };
+  it.each(DEHORS)('%s : « la » ou « le » comme le mot qui le montre', (type) => {
+    const { e, cle } = avec(type);
+    expect(S.leLieu(e, cle)).toMatch(/^cette /.test(S.ATELIERS_DEHORS[type]!) ? /^la / : /^(le |l’)/);
+  });
+  it('une ancienne partie n’en reçoit aucune pancarte : on n’en offre qu’aux familles logées et aux enclos nommés', () => {
+    const { simulation: s, ...reste } = L.e;
+    const { lieux: _lieux, ...sim } = s!;
+    const vierge = { ...reste, simulation: { ...sim, elevage: { ...sim.elevage!, enclos: sim.elevage!.enclos.map(({ nom: _nom, ...x }) => x) }, familles: undefined } } as unknown as EtatJeu;
+    const modele = vierge.exterieurs[0]!;
+    const e: EtatJeu = { ...vierge, exterieurs: [...vierge.exterieurs, ...['four_verrier', 'pressoir', 'petite_serre', 'grande_serre'].map((type, i) => ({ ...modele, id: `neuf-${type}`, type, modele: 0, ...p(4 + i * 5, 34) }))] };
+    const r = S.offrirPancartes(e);
+    expect(r.ok && r.etat).toBe(e);
   });
 });
