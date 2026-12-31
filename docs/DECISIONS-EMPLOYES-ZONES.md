@@ -74,6 +74,8 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 
 Page HTML interactive, « l'ancienne version à gauche et la nouvelle à droite », côte à côte, avec « une petite barre en haut » pour choisir la situation : « quand tu peins, voici comme ça ; quand un ouvrier manque de quoi, voici comme ça ». « Toutes les situations possibles ». Elle couvre la page Gens et la page Voisins, pour qu'il valide tout le fonctionnement.
 
+Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ETqvZ6. Le vrai jeu des deux côtés, 29 situations, trois questions ; ses réponses sont attendues.
+
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 
 - Étape 1 (débloquer) : construite, APPROUVÉE par lui le 31 décembre (« approuvé par moi »). L'accord pour mettre en ligne reste à demander, en un seul bloc. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.

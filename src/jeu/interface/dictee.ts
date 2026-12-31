@@ -1,7 +1,7 @@
 import type { Vec } from '../../rendu/contrat';
 import { METIERS } from '../../donnees/metiers';
 import { casesDuPinceau } from '../../modele';
-import { type CasePeinte, type Consigne, ID_JOUEUR, type SorteZone, type Zone as ZoneDuPays, aFaireDans, casesPeintes, effacerTerre, gens, lesZones, peindreTerre, zonePeinte } from './lectures';
+import { type CasePeinte, type Consigne, ID_JOUEUR, type SorteZone, type Zone as ZoneDuPays, aFaireDans, casesPeintes, effacerTerre, estFemme, gens, lesZones, peindreTerre, zonePeinte } from './lectures';
 import type { Masque } from '../contrat';
 import { casesDes, contientCase } from '../../modele/masque';
 import type { Marque, ZonePeinte } from '../contrat';
@@ -37,6 +37,8 @@ const AUTOUR = 32;
 
 const casesDuMasque = (m: Masque): Iterable<CasePeinte> => casesDes(m.lignes.entries());
 const PERSONNE: ReadonlySet<string> = new Set();
+/** « Margot, cuisinière ». */
+const metierDe = (p: Parameters<typeof estFemme>[0] & { vocation: keyof typeof METIERS }): string => { const m = METIERS[p.vocation]; return (estFemme(p) && 'elle' in m && m.elle) || m.nom; };
 /** Une couleur par sorte de zone, sur la carte. */
 export const COULEURS_TERRES: Readonly<Record<SorteZone, string>> = { commune: '#159a9a', personnelle: '#7a3fa0', louer: '#e0861a', vendre: '#c93a78' };
 /** « À toi », « À Robin ». */
@@ -92,7 +94,7 @@ export class Dictee {
   /** À qui peut être une zone personnelle : lui, puis ses gens. */
   get aQui(): readonly { id: string; nom: string }[] {
     return (this.s.partie.etat.simulation?.personnes ?? []).filter((p) => p.statut === 'joueur' || p.statut === 'solde')
-      .sort((a, b) => Number(b.statut === 'joueur') - Number(a.statut === 'joueur')).map((p) => ({ id: p.id, nom: p.statut === 'joueur' ? 'Toi' : p.vocation && p.contrat ? `${p.nom}, ${METIERS[p.vocation].nom}` : p.nom }));
+      .sort((a, b) => Number(b.statut === 'joueur') - Number(a.statut === 'joueur')).map((p) => ({ id: p.id, nom: p.statut === 'joueur' ? 'Toi' : p.vocation && p.contrat ? `${p.nom}, ${metierDe(p)}` : p.nom }));
   }
   /** « À Robin » : la zone peinte est à lui. */
   donnerA(a: string): void {
@@ -141,7 +143,7 @@ export class Dictee {
     if (this.employesVus && consignes.length === this.employesVus.consignes.length && consignes.every((c, i) => c === this.employesVus!.consignes[i])) return this.employesVus.liste;
     const eux = gensLa.filter((p) => p.consignes.some((c) => c.zone));
     const pareils = (nom: string): boolean => eux.filter((p) => p.nom === nom).length > 1;
-    const liste = eux.map((p, i) => ({ id: p.id, nom: pareils(p.nom) ? `${p.nom}, ${METIERS[p.vocation].nom}` : p.nom, couleur: couleurDe(i), zones: p.consignes.flatMap((c) => c.zone ?? []) }));
+    const liste = eux.map((p, i) => ({ id: p.id, nom: pareils(p.nom) ? `${p.nom}, ${metierDe(p)}` : p.nom, couleur: couleurDe(i), zones: p.consignes.flatMap((c) => c.zone ?? []) }));
     this.employesVus = { consignes, liste };
     return liste;
   }
