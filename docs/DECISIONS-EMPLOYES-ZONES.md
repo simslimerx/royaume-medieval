@@ -45,6 +45,14 @@ Règles pures : `src/simulation/zones.ts`. Tiroir Construire, Zones, version A :
 - **Ancienne partie** : tout le terrain actuel devient commun, sa maison comprise.
 - **Fiche d'une famille** : « Repas pris au commun » et « Valeur de tout ce qui est pris ».
 
+## À FAIRE AVANT DE TOUT RÉUNIR ET D'ENVOYER
+
+**Montrer au créateur la présentation finale de la section Gens, en maquette** : « Avant l'envoi ou de tout réunir, je voudrais avoir un visuel de la section [Gens] actuelle de notre site. Avec tous les ajouts, comment ça va être présenté en finale ». Une seule maquette : à gauche la vraie page Gens en ligne à ce moment-là, à droite la même avec TOUS les ajouts ensemble. Rien ne se réunit avant son accord.
+
+Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, menu déroulant, ordre, copier une liste) ; Collecter et Produire tout seul ; « Ses outils » et la qualité qu'il prend de lui-même ; le transporteur ; l'employé absent ou parti ; la carte des zones ; les alertes ; et ce qui existe déjà (salaire, habits, qui cherche du travail, babillard, renvoyer) ; la page Voisins avec les deux lignes sur le commun.
+
+« Ses outils », tel que montré dans la seconde maquette : approuvé (« Oui, je l'approuve »).
+
 ## Garde-fous
 
 - Un besoin manquant ralentit, ne tue jamais : essai « personne ne dépérit » sur 60 jours, zone mal peinte comprise.
