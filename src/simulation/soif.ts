@@ -261,7 +261,7 @@ const versLEau = (s: Source): Activite => (s.lieu ? { genre: 'boire', etape: 'al
 
 /** Ce que demande son ordre du moment : boire, ou remplir son outre. */
 function demandeDe(p: Personne): 'boire' | 'plein' | null {
-  const cle = p.ordres.find((o) => o.transmis)?.cle;
+  const cle = p.ordres.find((o) => o.transmis && o.attend === undefined)?.cle;
   return cle === `${CLE}boire/${p.id}` ? 'boire' : cle === `${CLE}plein/${p.id}` ? 'plein' : null;
 }
 /** Il rapporte de l'eau, ou il part en chercher parce qu'il a soif : rien ne l'arrête en chemin, pas même un ordre (`gens.ts`). */

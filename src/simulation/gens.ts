@@ -11,7 +11,7 @@ import { etatDebout } from './agrandir';
 import { type But, COUT_RECHERCHE, type Motif, PART, PHRASES_MOTIF, type ParTranches, type Trajet, arrive, avecPart, chercherChemin, chercherParTranches, longueurChemin, praticable, toutDroit } from './chemin';
 import { marquerPas, tracerSillage } from './pistes';
 import { grainesVoulues } from './champs';
-import type { Activite, Besoin, Contenu, Personne, Stock } from './contrat';
+import type { Activite, Besoin, Contenu, Ordre, Personne, Stock } from './contrat';
 import {
   A_BOUT, ALLURE, APPRENTISSAGE, CAPACITE_PORTAGE, CUISINE, DISTANCE_REPAS, DUREE_REPAS, FAIM_PAR_RATION, FEU, FEU_DEHORS, FOULE, FROID, FROIDEUR_FEU, GENE, MORAL, PLAFOND_REPIT, RALENTI_CHARGE, RALENTI_NEIGE, RATIONS_MAX_REPAS, RATIONS_MIN_REPAS, REPAS, REPOS, ROUTE, EVASION, SANTE, SEUILS, SOMMEIL, VIGUEUR_MIN, VUE_EN_MARCHE,
 } from './donnees/besoins';
@@ -68,6 +68,7 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
+import { attendSonOutil } from './outils-attente';
 import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, champAArroser, tousLesTravaux, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
@@ -1399,8 +1400,20 @@ const VITALES: ReadonlySet<Activite['genre']> = new Set(['manger', 'dormir', 'se
 /** Un ouvrage à faire sous un toit, pendant l'orage ; null : il n'y en a pas pour lui. */
 const dedans = (m: Monde, p: Personne) => (): Activite | null => { const t = estVide(p.porte) ? choisirTravail(m, p, aFaireDedans(m)) : null; return t && debuter(t); };
 
+/** L'outil de cet ordre est pris : il attend son tour dans la file, et la personne fait autre chose. */
+function attendre(m: Monde, p: Personne, o: Ordre, phrase: string): Personne {
+  const q = p.activite.ordre === o.id ? { ...couper(m, p), activite: OISIF } : p;
+  // De toute une file qui attend, on ne dit que le premier.
+  const dit = q.refus?.ordre !== undefined && q.ordres.some((x) => x.id === q.refus!.ordre && x.attend !== undefined);
+  return { ...q, ordres: q.ordres.map((x) => (x.id === o.id ? { ...x, attend: m.sim.pas } : x)), ...(!dit && { refus: { phrase, pas: m.sim.pas, ordre: o.id } }) };
+}
+/** Un ordre dont l'outil s'est libéré, ou dont l'ouvrage n'est plus là, reprend sa place dans la file. */
+const relever = (m: Monde, p: Personne): Personne =>
+  p.ordres.some((o) => o.attend !== undefined && !attendSonOutil(m, p, o)) ? { ...p, ordres: p.ordres.map((o) => { if (o.attend === undefined || attendSonOutil(m, p, o)) return o; const { attend: _attend, ...x } = o; return x; }) } : p;
 /** Prend, poursuit ou termine l'ordre en tête de file. */
-function suivreOrdre(m: Monde, p: Personne): Personne {
+const suivreOrdre = (m: Monde, p: Personne): Personne => suivre(m, relever(m, p));
+/** Le premier ordre qui n'attend pas son outil ; s'il doit l'attendre, le suivant. */
+function suivre(m: Monde, p: Personne): Personne {
   const o = ordreActif(p);
   if (!o) return p;
   // Une récolte mûre, une semaille à temps : la file attend un peu. Pas ce qu'on lui a dit de faire tout de suite.
@@ -1410,6 +1423,9 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
   }
   const e = etapeOrdre(m, p, o, () => repas(m, p), () => lieuDeSommeil(m, p));
   if (e === p.activite) return p;
+  // Son outil est pris : l'ordre reste, et l'on regarde le suivant.
+  if (e !== 'fini' && 'attend' in e) return suivre(m, attendre(m, p, o, e.attend));
+  if (p.refus?.ordre === o.id) { const { refus: _refus, ...q } = p; p = q; }
   const libre = couper(m, p);
   if (e !== 'fini' && !('raison' in e) && !o.vivres && o.quoi === undefined && !p.mene) {
     // Un ouvrage lointain : comme pour un voyage, il prend d'abord des vivres.

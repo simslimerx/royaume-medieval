@@ -22,6 +22,7 @@ import { aDegager, aRemplir, deLaCle } from './entrepots';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { rangAuRepos, rangDuVigneron } from './treilles';
+import { attendSonOutil } from './outils-attente';
 import { type Travail, champACeder, choisirTravail, champConfieQuiPresse, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, lireSciage, refusDeScier, TOUT_RANGER, tasARanger } from './travaux';
 
 /**
@@ -76,10 +77,10 @@ export function transmettre(m: Monde, p: Personne): Personne {
   const { consignesEnAttente, ...reste } = q;
   return { ...reste, consignes: consignesEnAttente.liste };
 }
-export const ordreActif = (p: Personne): Ordre | undefined => p.ordres.find((o) => o.transmis);
+export const ordreActif = (p: Personne): Ordre | undefined => p.ordres.find((o) => o.transmis && o.attend === undefined);
 
-/** Où en est cet ordre : une occupation à prendre, `fini`, ou la phrase qui dit pourquoi il est impossible. */
-export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activite | null, dormir: () => Activite): Activite | 'fini' | { raison: string } {
+/** Où en est cet ordre : une occupation à prendre, `fini`, la phrase qui dit pourquoi il est impossible, ou celle qui dit ce qu'il attend (`attend` : son outil). */
+export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activite | null, dormir: () => Activite): Activite | 'fini' | { raison: string } | { attend: string } {
   const suivi = p.activite.ordre === o.id;
   switch (o.genre) {
     case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id, ...allerAEtage(etageVise(o)) };
@@ -135,6 +136,8 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
       // La saison est passée depuis qu'on l'a demandé : l'ordre s'oublie, sans reproche.
       if (!t || (t.genre === 'glaner' && horsSaison(m, id))) return 'fini';
       if (suivi && p.activite.cle === t.cle) return p.activite;
+      const attend = attendSonOutil(m, p, o, t);
+      if (attend) return { attend };
       const raison = raisonBlocage(m, t, p.id);
       return raison ? { raison } : { ...debuter(t), ordre: o.id };
     }

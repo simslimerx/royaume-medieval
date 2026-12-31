@@ -1,0 +1,95 @@
+// Reproduction du défaut « mon employé erre sans chercher du bois » : trois personnes, une hache, une aire où garder 60 planches et 60 pierres.
+// Montage fabriqué pour l'essai (banc `src/jeu/banc/entrepots.ts`), aucune donnée d'une vraie partie. Il AFFICHE heure par heure, il ne vérifie rien.
+// Pour le jouer : le copier en tests/simulation/zz-hache.test.ts, puis
+//   npx vitest run tests/simulation/zz-hache.test.ts --disable-console-intercept
+// À savoir : `engagerA` engage des gens sans toit ; au bout de quelques jours ils s'en vont. Pour un essai long, mettre `contrat.abrite` à 1e9.
+import { it } from 'vitest';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { batiTout } from '../../src/jeu/banc/ferme';
+import { engagerA, garnir, sansSouci, vider, domaine } from '../../src/jeu/banc/entrepots';
+import * as M from '../../src/modele';
+import * as S from '../../src/simulation';
+import { brancher, ok, rallier } from './joueur';
+brancher();
+const D = domaine();
+const J = S.ID_JOUEUR;
+const p = (x: number, y: number) => ({ x: D.o.x + x, y: D.o.y + y });
+function base(pl = 60, pi = 60, bois = 12): { e: EtatJeu; cle: string; arbres: { id: string; x: number; y: number }[] } {
+  let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, heure: 7, vitesse: 1 } }), false);
+  e = engagerA(e, 'paysan', p(18, 16), 0); e = engagerA(e, 'cuisinier', p(20, 16), 1);
+  e = batiTout(ok(M.poserExterieur(e, { type: 'aire_couverte', point: p(24, 22) })).etat);
+  const id = e.exterieurs.at(-1)!.id; const cle = `objet/${id}`;
+  if (!e.simulation!.outils) e = ok(S.activerOutils(e)).etat;
+  e = { ...e, simulation: { ...e.simulation!, outils: { ...e.simulation!.outils!, liste: (['hache', 'pelle', 'faux', 'pioche', 'marteau'] as const).map((outil, i) => ({ id: `outil-t${i}`, outil, qualite: 'bois' as const, usure: 0, reparations: 0 })) } } };
+  const l = e.simulation!.outils!.liste;
+  console.log('outils', l.map((o) => `${o.outil}/${o.qualite}`).join());
+  for (const [r, q] of [['bois', bois], ['planches', 4], ['pierre', 7]] as const) e = garnir(e, id, r, q);
+  e = garnir(e, D.caisse, 'outils', 5);
+  if (pl) e = ok(S.reglerEntrepot(e, cle, 'planches', pl)).etat;
+  if (pi) e = ok(S.reglerEntrepot(e, cle, 'pierre', pi)).etat;
+  const c = p(24, 22);
+  const arbres = M.blocsVisibles(e, { x0: c.x - 45, y0: c.y - 45, x1: c.x + 45, y1: c.y + 45 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).filter((s) => s.sorte === 'arbre' && M.constructible(M.carteDe(e)!, Math.floor(s.x), Math.floor(s.y))).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, 8);
+  console.log('arbres à', arbres.map((a) => Math.round(Math.hypot(a.x - c.x, a.y - c.y))).join());
+  for (const a of arbres) e = rallier(e, a);
+  return { e, cle, arbres };
+}
+const tot = (e: EtatJeu, r: string) => +(e.simulation!.stocks.reduce((n, s) => n + ((s.contenu as Record<string, number>)[r] ?? 0), 0) + e.simulation!.personnes.reduce((n, q) => n + ((q.porte as Record<string, number>)[r] ?? 0), 0)).toFixed(1);
+function suivre(e: EtatJeu, h: number, titre: string, pas = 2): EtatJeu {
+  const out = [titre];
+  const temps: Record<string, Record<string, number>> = {};
+  for (let i = 0; i < h * 6; i++) {
+    e = S.avancer(e, 1 / 6);
+    for (const q of e.simulation!.personnes) { const k = `${q.activite.genre}${q.activite.cle ? ':' + q.activite.cle.replace(/-?\d+.*/, '') : ''}`; ((temps[q.nom] ??= {})[k] ??= 0); temps[q.nom]![k]! += 1 / 6; }
+    if ((i + 1) % (pas * 6) === 0) out.push(`h${((e.horloge.heure ?? 0)).toFixed(0)} bois ${tot(e, 'bois')} pl ${tot(e, 'planches')} pi ${tot(e, 'pierre')} | ` + e.simulation!.personnes.map((q) => `${q.nom}: ${q.activite.genre}/${q.activite.etape} ${q.activite.cle ?? ''} ord${q.ordres.length} ${q.refus?.phrase ?? ''}`).join(' | ') + ` | taches ${e.simulation!.taches.map((t) => t.genre + (t.pour ? '>' + t.pour : '')).join()}`);
+  }
+  for (const [n, t] of Object.entries(temps)) out.push(`${n}: ` + Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${v.toFixed(1)}h`).join(', '));
+  out.push('alertes: ' + S.alertes(e).map((a) => `${a.id}[${a.niveau}] ${a.phrase}`).join(' || '));
+  console.log(out.join('\n'));
+  return e;
+}
+it('A ordre direct de couper, pendant le sciage', () => {
+  let { e, arbres, cle } = base();
+  e = S.avancer(e, 2);
+  console.log('avant ordre', e.simulation!.personnes.map((q) => `${q.id} ${q.nom} ${q.activite.genre} ${q.activite.cle ?? ''}`).join(' | '));
+  const scieur = e.simulation!.personnes.find((q) => q.activite.cle === 'q:2');
+  const autre = e.simulation!.personnes.find((q) => q.statut === 'solde' && q !== scieur)!;
+  let n = 0;
+  for (const a of arbres.slice(0, 6)) { const r = S.ordonner(e, autre.id, { genre: 'abattre', sauvageId: a.id } as never, { file: true }); if (r.ok) { e = r.etat; n++; } else console.log('refusé', r.raison); }
+  console.log('ordres donnés', n, 'à', autre.nom, 'scieur', scieur?.nom);
+  e = suivre(e, 36, 'A');
+  console.log('page aire', JSON.stringify(S.lireEntrepot(e, cle)!.lignes.map((l) => [l.ressource, l.quantite, l.garder, l.phrase])));
+}, 300000);
+it('B travaux de chaque jour : couper dans un coin', () => {
+  let { e, arbres } = base();
+  const a = arbres[0]!;
+  e = ok(S.donnerConsignes(e, 'ouvrier-0', [{ travaux: ['abattre'], zone: { x: a.x, y: a.y, rayon: 25 } }])).etat;
+  suivre(e, 36, 'B');
+}, 300000);
+it('D ordre donné avant que l’autre ne scie', () => {
+  let { e, arbres } = base();
+  for (const a of arbres.slice(0, 6)) { const r = S.ordonner(e, 'ouvrier-0', { genre: 'abattre', sauvageId: a.id } as never, { file: true }); if (r.ok) e = r.etat; else console.log('refusé', r.raison); }
+  suivre(e, 36, 'D');
+}, 300000);
+it('C sans aucun reglage de planches', () => {
+  let { e, arbres } = base(0);
+  for (const a of arbres.slice(0, 4)) { const r = S.ordonner(e, 'ouvrier-0', { genre: 'abattre', sauvageId: a.id } as never, { file: true }); if (r.ok) e = r.etat; else console.log('refusé', r.raison); }
+  suivre(e, 24, 'C');
+}, 300000);
+const bref = (e: EtatJeu, h: number, titre: string): EtatJeu => {
+  const t: Record<string, Record<string, number>> = {}; let vide = -1; let repris = -1;
+  for (let i = 0; i < h * 6; i++) {
+    e = S.avancer(e, 1 / 6);
+    if (vide < 0 && tot(e, 'bois') < 2) vide = (i + 1) / 6;
+    for (const q of e.simulation!.personnes) { const k = q.activite.cle ? q.activite.cle[0]! : q.activite.genre; (t[q.nom] ??= {})[k] = (t[q.nom]![k] ?? 0) + 1 / 6; if (repris < 0 && q.activite.cle?.[0] === 't') repris = (i + 1) / 6; }
+  }
+  console.log(`== ${titre} : bois<2 après ${vide.toFixed(1)}h, coupe commencée après ${repris.toFixed(1)}h ; bois ${tot(e, 'bois')} pl ${tot(e, 'planches')} pi ${tot(e, 'pierre')}\n` + e.simulation!.personnes.map((q) => `${q.nom} ord${q.ordres.length} refus=${q.refus?.phrase ?? '-'} : ${Object.entries(t[q.nom] ?? {}).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`).join('\n') + `\ntaches ${e.simulation!.taches.length} | gens: ${JSON.stringify(S.gens(e).map((g) => ({ n: g.nom, ...Object.fromEntries(Object.entries(g).filter(([, v]) => typeof v === 'string')) })))}\nalertes ${S.alertes(e).map((a) => a.id + '[' + a.niveau + ']').join()}`);
+  return e;
+};
+/** Force le scieur : l'autre n'est pas autorisé à fabriquer. */
+const scie = (e: EtatJeu, id: string) => { for (const x of ['ouvrier-0', 'ouvrier-1']) e = ok(S.reglerFabrication(e, x, x === id)).etat; return S.avancer(e, 1); };
+for (const [s, a] of [['ouvrier-1', 'ouvrier-0'], ['ouvrier-0', 'ouvrier-1']] as const) {
+  it(`E zone, ${s} scie`, () => { let { e, arbres } = base(); e = scie(e, s); const b = arbres[0]!; e = ok(S.donnerConsignes(e, a, [{ travaux: ['abattre'], zone: { x: b.x, y: b.y, rayon: 25 } }])).etat; bref(e, 30, `zone, ${s} scie`); }, 300000);
+  it(`F ordres, ${s} scie`, () => { let { e, arbres } = base(); e = scie(e, s); for (const b of arbres.slice(0, 6)) e = ok(S.ordonner(e, a, { genre: 'abattre', sauvageId: b.id } as never, { file: true })).etat; console.log('aussitôt', S.avancer(e, 0.1).simulation!.personnes.find((q) => q.id === a)!.ordres.length); bref(e, 30, `ordres, ${s} scie`); }, 300000);
+  it(`G ordres non autonome, ${s} scie`, () => { let { e, arbres } = base(); e = scie(e, s); e = ok(S.reglerAutonomie(e, a, false)).etat; for (const b of arbres.slice(0, 6)) e = ok(S.ordonner(e, a, { genre: 'abattre', sauvageId: b.id } as never, { file: true })).etat; bref(e, 30, `ordres, pas autonome, ${s} scie`); }, 300000);
+}
+it('H sans pierre : rochers voisins', () => { const { e } = base(); console.log('rochers à moi', M.blocsVisibles(e, { x0: D.o.x - 40, y0: D.o.y - 40, x1: D.o.x + 80, y1: D.o.y + 80 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).filter((s) => s.sorte === 'rocher').length); });

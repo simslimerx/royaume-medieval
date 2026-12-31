@@ -51,6 +51,7 @@ import { cleEntrepot, refusDeRemplir } from './entrepots';
 import { suivreLieux } from './noms-lieux';
 import { SCIAGE } from './donnees/chantiers';
 import { rangerLeTrace } from './lots';
+import { raisonOutilPris } from './outils';
 import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, repondA, sansAttendre, tasARanger, travailDe, tropTard } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
@@ -230,7 +231,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       if (d.risque && (c.phase === 'friche' || c.phase === 'bechee')) remplacer(m.sim.parcelles, { ...c, risque: true });
       const t = travailDe(m, `p:${c.id}`) ?? travailDe(m, `s:${c.id}`);
       const tard = (c.phase === 'friche' || c.phase === 'bechee') && !d.risque && enSaison(c.culture, m.jour) && !(c.phase === 'bechee' && attenteDuDegel(c.culture, m.jour)) && !semable(c, m.jour);
-      const raison = tard ? tropTard(c.culture) : t ? raisonBlocage(m, t, p.id) : c.phase === 'friche' ? (attenteDuChamp(c, m.jour) ?? 'Il n’y a rien à faire dans ce champ pour le moment.') : 'Il n’y a rien à faire dans ce champ pour le moment.';
+      const raison = tard ? tropTard(c.culture) : t ? (raisonOutilPris(m, t, p.id) ? null : raisonBlocage(m, t, p.id)) : c.phase === 'friche' ? (attenteDuChamp(c, m.jour) ?? 'Il n’y a rien à faire dans ce champ pour le moment.') : 'Il n’y a rien à faire dans ce champ pour le moment.';
       return raison ? { raison } : { genre: 'travailler', cle: `p:${c.id}`, phase: c.phase };
     }
     case 'arroser': {
@@ -369,7 +370,7 @@ export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache 
     liberer(m, p, ordres);
     // Il s'arrête là où on le voit.
     const la = entendu && p.activite.ordre !== undefined ? { ...sansEntame(sousLesYeux(etat, m, p)), activite: OISIF, chemin: [] } : p;
-    remplacer(m.sim.personnes, { ...(p.id === ID_JOUEUR && butDuVoyage(p) ? lacherVoyage(etat, m, p) : la), ordres });
+    remplacer(m.sim.personnes, { ...(p.id === ID_JOUEUR && butDuVoyage(p) ? lacherVoyage(etat, m, p) : la), ordres, ...(p.refus?.ordre !== undefined && !ordres.some((o) => o.id === p.refus!.ordre) && { refus: undefined }) });
     return ordres.length ? { avis: `${Lui(p)} n’entend pas : approche-toi pour lui dire d’arrêter.` } : undefined;
   });
 /**
