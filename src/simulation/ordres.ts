@@ -20,6 +20,7 @@ import { type Monde, RIEN, quantite, raccourcir } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
 import { dansLaZone } from './zone-peinte';
+import { pecherOuPieger } from './peche-de-chaque-jour';
 import { collecter } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
@@ -182,7 +183,7 @@ export function travailPermanent(m: Monde, p: Personne): Travail | null {
   const presse = champConfieQuiPresse(m, p);
   if (presse) return presse;
   for (const c of p.consignes) {
-    const t = lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c);
+    const t = lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c) ?? pecherOuPieger(m, p, c);
     if (t) return t;
   }
   return p.consignes.length ? champACeder(m, p) : null;

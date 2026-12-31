@@ -13,6 +13,8 @@ export const PECHE = {
   /** Heures d'une partie de pêche ; on tire au sort une prise par heure. */
   heures: 2,
   chance: 0.5,
+  /** Un pêcheur de métier prend un tiers de mieux, comme le chasseur. Le poisson du pays, lui, ne se multiplie pas. */
+  metier: 4 / 3,
   /** Paniers par poisson, du plus petit au plus gros. */
   prise: [0.15, 0.25] as const,
   /** On touche la berge, ou l'eau à tant de mètres d'elle. */

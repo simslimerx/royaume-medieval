@@ -168,7 +168,7 @@ function lancer(m: Monde, t: Tache): void {
   const s = m.sim.peche!;
   const graine = m.etat.carte!.graine;
   m.sim.peche = { ...s, lancers: s.lancers + 1 };
-  if (refusDePecher(m) || hacher(graine, s.lancers, 7, 311) >= chanceDePrise(m, t)) return;
+  if (refusDePecher(m) || hacher(graine, s.lancers, 7, 311) >= chanceDePrise(m, t) * (m.sim.personnes.some((p) => p.activite.cle === `t:${t.id}` && p.metiers.pecheur !== undefined) ? PECHE.metier : 1)) return;
   const [petit, gros] = PECHE.prise;
   const poisson = Math.round((petit + (gros - petit) * hacher(graine, s.lancers, 8, 311)) * 100) / 100;
   m.sim.peche = { ...m.sim.peche, eaux: { reste: resteDuFonds(s.eaux, m.sim.pas, PECHE.fonds) - 1, pas: m.sim.pas }, coins: [...s.coins, { id: nouvelId(m, 'coin'), genre: 'eau', x: t.x, y: t.y, pas: m.sim.pas }] };

@@ -43,7 +43,12 @@ export const AVIS_MAX = 12;
 /** Ce que l'on peut confier à quelqu'un, par ordre permanent ou par avis, dans l'ordre où le proposer. */
 export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil',
   'arroser', 'pailler', 'fumer_champ', 'soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche', 'tailler_vigne', 'vendanger', 'puiser', 'reparer', 'entretenir_outil', 'poser',
+  'pecher', 'poser_collet', 'relever_collet', 'chasser',
   'creuser', 'extraire', 'prospecter', 'tailler', 'creuser_terre', 'remblayer'];
+/** Chaque jour, ces travaux sont l'affaire de quelqu'un du métier (décision du créateur). Un seul suffit parmi ceux-là. Sur un ordre, à un endroit montré, chacun peut encore s'y essayer. */
+export const METIER_VOULU: Readonly<Partial<Record<GenreTravail, readonly IdMetier[]>>> = {
+  chasser: ['chasseur'], poser_collet: ['chasseur'], relever_collet: ['chasseur'], pecher: ['pecheur'], forger_outil: ['forgeron'], tailler: ['tailleur_pierre'], trier: ['orfevre'],
+};
 /** Des bouquets tout prêts, pour l'écran. */
 export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly GenreTravail[] }[] = [
   { id: 'bois', nom: 'Couper du bois', travaux: ['abattre', 'ranger'] },
@@ -58,6 +63,7 @@ export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly Gen
   { id: 'betes', nom: 'S’occuper des bêtes', travaux: ['soigner', 'tondre'] },
   { id: 'foin', nom: 'Faire le foin', travaux: ['faucher_foin', 'botteler'] },
   { id: 'vigne', nom: 'Tenir la vigne', travaux: ['tailler_vigne', 'vendanger'] },
+  { id: 'collets', nom: 'Piéger les lapins', travaux: ['poser_collet', 'relever_collet'] },
   { id: 'mine', nom: 'Travailler à la mine', travaux: ['creuser', 'extraire', 'prospecter', 'tailler'] },
   { id: 'terre', nom: 'Creuser et remblayer', travaux: ['creuser_terre', 'remblayer'] },
   { id: 'entretien', nom: 'Réparer', travaux: ['reparer', 'entretenir_outil'] },

@@ -462,7 +462,7 @@ export function tenirChasse(m: Monde): void {
   // Les parties dont personne ne s'occupe plus s'oublient.
   const vives = e.sorties.filter((x) => (x.seul ? m.sim.personnes.some((p) => p.id === x.qui && p.statut === 'solde') && !(nuitNoire(m) && !alaTache(m, `${CLE}sortie/${x.id}`).length) && !refusGibier(m, x.gibier) : travailChasse(m, `sortie/${x.id}`) !== null));
   if (vives.length !== e.sorties.length) ecrire(m, { sorties: vives });
-  for (const p of m.sim.personnes) if (p.statut === 'solde' && p.vocation === 'chasseur' && p.autonome) partirSeul(m, p);
+  for (const p of m.sim.personnes) if (p.statut === 'solde' && ((p.vocation === 'chasseur' && p.autonome) || (p.metiers.chasseur !== undefined && p.consignes.some((c) => c.travaux.includes('chasser'))))) partirSeul(m, p);
 }
 /** Le chasseur à la solde cherche le petit gibier de lui-même, et s'arrête quand il se fait rare. Jamais le chevreuil, ni le renard, ni le gros : pour eux, on le lui demande. */
 function partirSeul(m: Monde, p: Personne): void {
