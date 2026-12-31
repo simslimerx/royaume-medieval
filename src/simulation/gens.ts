@@ -426,16 +426,19 @@ function feuPour(m: Monde, de: { x: number; y: number }): Stock | null {
 }
 const aCuire = (s: Stock): boolean => entrees(s.contenu).some(([r]) => rationsUnite(r, true) > rationsUnite(r, false));
 /** Où manger : ce qu'on porte, sinon la réserve de nourriture la plus proche ; et le feu où cuisiner, s'il y en a un. */
-function repas(m: Monde, p: Personne, voyage = false): Activite | null {
+const repas = (m: Monde, p: Personne, voyage = false): Activite | null => choisirRepas(m, p, voyage).a;
+/** `a` : le repas. `pres` : ce qui se mange le plus près de lui, choisi ou non ; c'est lui qui dit QUAND manger, pour qu'un meilleur choix ne reporte jamais le repas. */
+function choisirRepas(m: Monde, p: Personne, voyage: boolean): { a: Activite | null; pres?: Stock } {
   // Les réserves sont au joueur : les autres familles auront les leurs (étape 4).
-  if (p.statut === 'libre') return null;
+  if (p.statut === 'libre') return { a: null };
   const plat = platPour(m, p);
   // En route, ou au loin avec ses vivres, on ne rentre pas pour un plat : seulement pour de quoi repartir.
-  if (plat && !horsDePortee(m, p, plat) && (!(voyage || (p.vivres && aDesVivres(p))) || aCote(p, plat))) return { genre: 'manger', etape: 'aller', de: plat.id };
-  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { genre: 'manger', etape: 'aller' };
+  if (plat && !horsDePortee(m, p, plat) && (!(voyage || (p.vivres && aDesVivres(p))) || aCote(p, plat))) return { a: { genre: 'manger', etape: 'aller', de: plat.id } };
+  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { a: { genre: 'manger', etape: 'aller' } };
   let mieux: Stock | null = null;
   let feu: Stock | null = null;
-  let d = Infinity;
+  let pres: Stock | undefined;
+  let [d, dPres] = [Infinity, Infinity];
   const part = partDuLait(m, p);
   for (const s of m.sim.stocks) {
     const e = Math.hypot(s.x - p.x, s.y - p.y);
@@ -444,9 +447,11 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
     const f = aCuire(s) ? feuPour(m, s) : null;
     // La marche jusqu'au feu compte : sans elle, de la farine un pas plus près que le pain envoyait cuire à l'autre bout de la cour.
     const total = f ? e + Math.hypot(f.x - s.x, f.y - s.y) : e;
-    if (total < d && rationsDe(sansLait(s.contenu, part), !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, total];
+    if (!(total < d || e < dPres) || rationsDe(sansLait(s.contenu, part), !!f) < RATIONS_MIN_REPAS) continue;
+    if (e < dPres) [pres, dPres] = [s, e];
+    if (total < d) [mieux, feu, d] = [s, f, total];
   }
-  return mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) };
+  return { a: mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) }, ...(pres && { pres }) };
 }
 /** Compose un repas : plusieurs aliments si possible, d'abord ceux que l'on n'a pas mangés dernièrement. */
 export function composer(contenu: Contenu, rations: number, feu: boolean, regime: readonly IdRessource[]): Contenu {
@@ -656,8 +661,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   if (sommeil >= s.sommeil && !garnit) return garnirAvantDeDormir(m, p) ?? coucher(m, p);
   if (faim >= s.faim || (!ordre && !traite && heureDeRepas && faim >= SEUILS.repas)) {
     const route = enRoute(m, p);
-    const r: Activite | null = route && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : repas(m, p, !!route);
-    const ou = r && stockDe(m, r.de);
+    const { a: r, pres: ou }: ReturnType<typeof choisirRepas> = route && aDesVivres(p) ? { a: { genre: 'manger', etape: 'aller' } } : choisirRepas(m, p, !!route);
     if (r && (!route || !ou || aCote(p, ou) || vautLeRetour(p, route, ou)) && (faim >= s.faim || !ou || faim >= SEUILS.repas + Math.hypot(ou.x - p.x, ou.y - p.y) / DISTANCE_REPAS)) return r;
   }
   const envoye = promene(p) || p.voyage !== undefined;
