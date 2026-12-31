@@ -734,7 +734,7 @@ export class Session implements EcouteurGestes {
     }
     if (!this.permis(avant, r.etat)) return false;
     this.partie.noterAchat(r.etat);
-    if (!this.partie.valider(r.etat) && this.nommer.retenu) return false;
+    if (!this.partie.valider(r.etat) && this.nommer.aRetenu()) return false;
     // Des murs libres n'ont pas de cible dans le contrat : le modèle rend leur identifiant.
     if (choisir) this.selection.choisir(r.cible ?? (r.maisonId && batiDe(r.etat, r.maisonId) ? { genre: 'maison', maisonId: r.maisonId } : null));
     this.selection.revalider(this.partie.etat);

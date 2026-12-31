@@ -187,14 +187,21 @@ export class Nommer {
   oublier(): void {
     if (!this.attend) return;
     this.question = this.pays = this.ensuite = null;
+    this.retenu = false;
     this.s.version++;
   }
   /** Ce geste effacerait un nom : la question d'abord. Vrai : le geste attend « Oui ». Le redemander la retire. */
   perdrait(avant: EtatJeu, apres: EtatJeu): boolean {
     return (this.retenu = this.effacerait(avant, apres));
   }
-  /** Le dernier geste attend « Oui », ou l'on vient d'y renoncer : rien n'a changé. */
+  /** Le dernier geste attend « Oui », ou l'on vient d'y renoncer : rien n'a changé. Il ne vaut que pour ce geste : `aRetenu` le lit et l'oublie. */
   retenu = false;
+  /** À lire juste après `Partie.valider`. */
+  aRetenu(): boolean {
+    const { retenu } = this;
+    this.retenu = false;
+    return retenu;
+  }
   private effacerait(avant: EtatJeu, apres: EtatJeu): boolean {
     if (this.accepte) return false;
     const perdus = nomsPerdus(avant, apres);
@@ -251,6 +258,8 @@ export class Nommer {
     if (!question) return;
     this.question = null;
     this.vise = null;
+    this.retenu = false;
+    if (i === null) this.ensuite = null;
     this.s.version++;
     if (i === null) question.sinon?.();
     else question.choix[i]?.faire();

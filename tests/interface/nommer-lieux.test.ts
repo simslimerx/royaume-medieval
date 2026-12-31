@@ -274,6 +274,40 @@ describe('la pancarte elle-même', () => {
       expect({ ...non.etat(), horloge: 0 }).toEqual({ ...la, horloge: 0 });
       expect(attendre(non)).toBeGreaterThanOrEqual(6);
     });
+    const SORTIES: [string, (j: Jeu, geste: (j: Jeu) => void) => void][] = [
+      ['« Oui »', (j) => j.s.nommer.repondre(0)],
+      ['à côté', (j) => { j.autour(20, 9); j.doigt(20, 9); }],
+      ['Échap, ou le retour du téléphone', (j) => void j.s.revenir()],
+      ['le même geste, redemandé', (j, geste) => geste(j)],
+      ['un autre outil', (j) => j.s.changerOutil('regarder')],
+      ['Royaume', (j) => j.s.nommer.oublier()],
+      ['le pays a changé', (j) => j.s.partie.vivre(S.avancer(j.etat(), 1))],
+    ];
+    const TRACER: [string, (j: Jeu) => void, number][] = [
+      ['un mur', (j) => j.s.prendreMur(), 3], ['une clôture', (j) => j.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 }), 5], ['un sol', (j) => j.s.prendreSol('gravier'), 7],
+    ];
+    for (const [quoi, depart, geste] of GESTES) it(`${quoi} : quelle que soit la sortie, on trace ensuite un mur, une clôture, un sol`, () => {
+      for (const [sortie, sortir] of SORTIES) {
+        // Redemander : le dernier coin de la halle, ou valider la même zone peinte.
+        const encore = quoi.startsWith('couvrir') ? (x: Jeu) => x.murs([[L.o.x + 43, L.o.y + 4]]) : quoi.endsWith('champs') ? (x: Jeu) => x.s.validerPinceau() : geste;
+        const j = jeu(depart());
+        j.s.partie.reglerVitesse(0);
+        geste(j);
+        expect(j.s.nommer.question?.efface, sortie).toBe(true);
+        sortir(j, encore);
+        expect(j.s.nommer.question, sortie).toBeNull();
+        for (const [trait, prendre, y] of TRACER) {
+          j.s.prendre(null);
+          j.s.changerOnglet('batir');
+          prendre(j);
+          j.autour(21, 5);
+          const la = j.etat();
+          for (const [x, coins] of [[18, 1], [23, 2]] as const) { j.doigt(x, y); expect(j.s.trace.coins, `${sortie}, ${trait}, coin ${coins}`).toBe(coins); }
+          expect(j.etat() !== la, `${sortie}, ${trait}`).toBe(true);
+          expect(j.s.partie.peutAnnuler).toBe(true);
+        }
+      }
+    });
     it('si le pays change quand même (une autre commande, un autre outil), la question s’efface et rien ne s’applique', () => {
       for (const autre of [(j: Jeu) => j.s.partie.vivre(S.avancer(j.etat(), 6)), (j: Jeu) => j.s.changerOutil('regarder')]) {
         const j = jeu(nommee());

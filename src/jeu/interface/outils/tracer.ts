@@ -309,7 +309,7 @@ export class Traceur {
     const finie = ferme || texte;
     const suivante = finie ? nouvelleChaine(chaine.outil) : apres;
     const pas = s.partie.valider(etat, base);
-    if (!pas && s.nommer.retenu) {
+    if (!pas && s.nommer.aRetenu()) {
       const avant = this.chaine;
       s.nommer.ensuite = () => { this.poses.push({ avant, apres: suivante, pas: true }); this.defaits = []; this.chaine = suivante; this.version++; s.version++; if (finie) this.finTrace(apres); };
       return;
@@ -344,9 +344,11 @@ export class Traceur {
       return s.vibrer(22);
     }
     const apres = r.finie ? nouvelleChaine(r.chaine.outil) : r.chaine;
-    const pas = r.etat !== avant && s.partie.valider(r.finie && 'maisonId' in r && r.maisonId ? this.avecSol(avant, r.etat, r.maisonId) : r.etat);
+    // Un premier coin ne change rien au pays : il n'attend jamais de réponse.
+    const change = r.etat !== avant;
+    const pas = change && s.partie.valider(r.finie && 'maisonId' in r && r.maisonId ? this.avecSol(avant, r.etat, r.maisonId) : r.etat);
     // Ce trait effacerait un nom : il attend « Oui », et la chaîne ne bouge pas d'ici là.
-    if (!pas && s.nommer.retenu) {
+    if (change && !pas && s.nommer.aRetenu()) {
       const chaine = this.chaine;
       s.nommer.ensuite = () => { this.poses.push({ avant: chaine, apres, pas: true }); this.defaits = []; this.chaine = apres; this.version++; s.version++; };
       this.version++;
