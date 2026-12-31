@@ -4793,24 +4793,30 @@ async function batir(vue) {
   // Toutes les listes de toutes les sections : les niveaux, les points et les « i » en colonnes ; la vignette la plus à gauche est la choisie.
   await niveau(30);
   await k.ouvrir();
-  const [listes, fautes] = await lire(async () => {
-    const { construire: k } = window.jeu.session;
-    const image = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const [mal, vus] = [[], new Set()];
-    for (const c of k.sections().filter((x) => x.id !== 'recents').flatMap((x) => x.cases)) {
-      k.ouvrirCase(c);
-      await image();
-      const gauche = (sel, bord) => new Set([...document.querySelectorAll(`.liste-k ${sel}`)].map((e) => Math.round(e.getBoundingClientRect()[bord])));
-      if ([gauche('.niv-k', 'left'), gauche('.niv-k', 'right'), gauche('.point-k', 'left'), gauche('.info-k', 'left')].some((x) => x.size > 1)) mal.push(`${c.nom} : colonnes`);
-      if ([...document.querySelectorAll('.liste-k .niv-k')].some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 20)) mal.push(`${c.nom} : niveau coupé`);
-      const l = [...document.querySelectorAll('.look-k')];
-      if (l.length && l.findIndex((e) => e.getAttribute('aria-pressed') === 'true') !== 0) mal.push(`${c.nom} : vignette`);
-      vus.add(c.id);
-    }
-    k.fermerListe();
-    return [vus.size, mal];
-  });
-  verifier(listes > 60 && !fautes.length, `${listes} listes alignées (${fautes})`);
+  // Sur les plus petits téléphones aussi, debout et couchés.
+  for (const taille of o.ordi ? [null] : [null, vue === 'paysage' ? [568, 320] : [320, 568]]) {
+    if (taille) { await page.setViewportSize({ width: taille[0], height: taille[1] }); await o.attendre(600); }
+    const [listes, fautes] = await lire(async () => {
+      const { construire: k } = window.jeu.session;
+      const image = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const [mal, vus] = [[], new Set()];
+      for (const c of k.sections().filter((x) => x.id !== 'recents').flatMap((x) => x.cases)) {
+        k.ouvrirCase(c);
+        await image();
+        const gauche = (sel, bord) => new Set([...document.querySelectorAll(`.liste-k ${sel}`)].map((e) => Math.round(e.getBoundingClientRect()[bord])));
+        if ([gauche('.niv-k', 'left'), gauche('.niv-k', 'right'), gauche('.point-k', 'left'), gauche('.info-k', 'left')].some((x) => x.size > 1)) mal.push(`${c.nom} : colonnes`);
+        if ([...document.querySelectorAll('.liste-k .niv-k')].some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 20)) mal.push(`${c.nom} : niveau coupé`);
+        const l = [...document.querySelectorAll('.look-k')];
+        for (const e of document.querySelectorAll('.ligne-k > b')) if (e.scrollWidth > e.clientWidth) mal.push(`« ${e.textContent} » : coupé`);
+        if (l.length && l.findIndex((e) => e.getAttribute('aria-pressed') === 'true') !== 0) mal.push(`${c.nom} : vignette`);
+        vus.add(c.id);
+      }
+      k.fermerListe();
+      return [vus.size, mal];
+    });
+    verifier(listes > 60 && !fautes.length, `${listes} listes alignées, ${taille ? taille.join('x') : vue} (${fautes})`);
+  }
+  if (!o.ordi) { await page.setViewportSize(VUES[vue]); await o.attendre(600); }
   await k.section('betes');
   await photo('animaux');
   const betes = await cases();
