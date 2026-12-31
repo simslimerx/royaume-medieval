@@ -510,7 +510,6 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (pageRoyaume && !pageRoyaume.element.hidden) fermerRoyaume();
   };
   const bureau = creerBureau(s, commandes, barres, bas, tiroir.element, { page: () => pages()[0] ?? null, fermerPages });
-  bas.prepend(bureau.tete);
   const aCote = tenirACote(s, [carteFamille.element, carteRencontre.element]);
   const ecriture = creerEcriture(s);
   // ── Se repérer dans un pays : chez soi, et la mini-carte
@@ -531,7 +530,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, bureau.modes, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, carteRencontre.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -969,6 +968,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     };
   } else if (partie.caravaneRecue) s.avis('Une charrette t’attend près de toi : elle porte une maison en pièces, à monter où tu veux.', 'info', true);
 
+  // La colonne d'abord : sa place compte dans le premier cadrage.
+  bureau.rafraichir();
   mesurer();
   const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne, calque.dessiner);
   if (moteur.diagnostic().mode === 'secours') annoncer('Ce navigateur dessine le jeu au ralenti : la carte se met à jour quand le doigt s’arrête. Tout le reste marche.');

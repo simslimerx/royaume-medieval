@@ -7,7 +7,7 @@ import { bouton, boutonIcone, h, presser } from './dom';
 import { icone, type NomIcone } from './icones';
 import type { ModeDeJeu } from './mode';
 import type { Onglet } from './outils/types';
-import { marquer } from './pastilles';
+import { etiqueterTout, marquer } from './pastilles';
 import type { Session } from './session';
 
 /**
@@ -49,10 +49,6 @@ export function poserACote(a: { x0: number; x1: number; y: number }, l: number, 
 export interface Bureau {
   /** Un des cinq modes, par son bouton ou sa touche : la page ouverte se referme d'abord. */
   choisir(id: string): void;
-  /** La colonne des cinq boutons. */
-  modes: HTMLElement;
-  /** En tête du panneau de Construire : son nom, sa croix, ses onglets. */
-  tete: HTMLElement;
   rafraichir(): void;
   /** Depuis le bord droit (px) : ce que prend la colonne, et ce que prend le panneau ouvert avec elle ; 0 : aucun panneau. */
   place(large: number): { colonne: number; panneau: number };
@@ -107,10 +103,22 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
     return barres.titre() || 'Construire';
   };
 
+  /** Ailleurs que sur ordinateur, ni la colonne ni les onglets ne sont dans la page : il n'y a qu'une barre. */
+  const loger = (oui: boolean): void => {
+    if (oui === modes.isConnected) return;
+    if (!oui) {
+      modes.remove();
+      return tete.remove();
+    }
+    bas.prepend(tete);
+    bas.after(modes);
+    for (const e of [tete, modes]) etiqueterTout(e, 'clavier');
+  };
+
   return {
-    modes, tete, choisir,
+    choisir,
     rafraichir() {
-      modes.hidden = !s.bureau;
+      loger(s.bureau);
       const page = o.page();
       const construit = !s.visite && s.tiroir !== 'menu';
       const actions = !s.tiroir && barres.outils.dataset.etage === 'actions';
@@ -118,8 +126,8 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
       const enTete = s.bureau && ouvert && (construit || actions);
       bas.classList.toggle('vide', s.bureau && !ouvert);
       bas.classList.toggle('avec-tete', enTete);
-      tete.hidden = !enTete;
       if (!s.bureau) return;
+      tete.hidden = !enTete;
       const choisi = page ? (royaume() ? 'royaume' : '') : s.tiroir === 'menu' ? 'menu' : s.visite ? `outil.${s.outil}` : 'construire';
       for (const b of cinq) presser(b, b.dataset.commande === choisi);
       if (!enTete) return;

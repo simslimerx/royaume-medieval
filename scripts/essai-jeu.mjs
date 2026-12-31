@@ -4279,7 +4279,7 @@ async function terre(vue) {
   await page.locator('.royaume :is([data-cle="sens/betes"], [data-cle="rangee/il-vendra"])').click();
   await o.attendre(300);
   verifier(/Âne[\s\S]*Cheval[\s\S]*Charrette/.test(await page.locator('.royaume').innerText()), 'les bêtes à l’étal');
-  await page.locator('.royaume').getByText('Cheval').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => { const e = [...document.querySelectorAll('.royaume b, .royaume span')].find((x) => x.textContent.includes('Cheval') && x.offsetParent); e?.scrollIntoView({ block: 'nearest' }); return !!e; }, null, { timeout: 10000 });
   await photo('etal');
   await lire(() => document.querySelector('.royaume .retour').click());
 
@@ -7794,7 +7794,8 @@ async function impots(vue) {
   verifier((await village()).zones?.length === 1, 'la zone est là');
   await photo('zone-commune');
   await ouvrirRoyaume('Domaine', 'Maisons');
-  await page.locator('.royaume h2', { hasText: 'Zone commune' }).scrollIntoViewIfNeeded();
+  // D'un seul coup : la page se redessine chaque seconde, et un titre gardé en main peut être remplacé entre-temps.
+  await page.waitForFunction(() => { const h = [...document.querySelectorAll('.royaume h2')].find((x) => x.textContent.includes('Zone commune')); h?.scrollIntoView({ block: 'nearest' }); return !!h; }, null, { timeout: 10000 });
   verifier(/Le puits/.test(await royaume()) && /Le four/.test(await royaume()), 'les lieux communs, dans Maisons');
   await photo('lieux-communs');
   await o.recharger();
@@ -8206,7 +8207,7 @@ async function barreOrdi(vue) {
   // Une fenêtre aussi basse qu'un téléphone couché garde l'ancienne barre.
   await page.setViewportSize({ width: 844, height: 390 });
   await attendre(400);
-  verifier(await lire(() => !document.documentElement.classList.contains('bureau') && !document.querySelector('.modes').offsetParent && document.querySelector('.royaume').getBoundingClientRect().width === innerWidth), 'en 844 × 390, l’ancienne présentation');
+  verifier(await lire(() => !document.documentElement.classList.contains('bureau') && !document.querySelector('.modes, .tete-bureau') && document.querySelector('.royaume').getBoundingClientRect().width === innerWidth), 'en 844 × 390, l’ancienne présentation');
   await o.contexte.close();
   console.log('Ordinateur : la colonne, les panneaux et les fenêtres, en trois tailles d’écran.');
 }
