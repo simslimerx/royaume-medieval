@@ -17,7 +17,7 @@ import { type ResultatTache, commander } from './taches';
 
 /**
  * L'HABIT AU NIVEAU DES GENS (chapitre 6, règle du créateur). Chacun attend de toi un habit de sa catégorie. Un cran trop bas : prix moins bons et un peu moins
- * d'estime. Deux crans ou plus, chez quelqu'un d'un rang au-dessus du tien : il ne te reçoit pas, à chaque fois, et dit quoi mettre, sans jamais demander un habit que l'on ne peut pas encore coudre. Jamais pour des vivres, du bois
+ * d'estime. Deux crans ou plus, chez quelqu'un d'un rang au-dessus du tien : il ne te reçoit pas, à chaque fois, et dit quoi mettre et comment l'avoir. Jamais pour des vivres, du bois
  * ou des outils, ni avant de pouvoir coudre (`peutCoudre`), ni pour donner, aider, payer ou rendre un prêt : manquer ralentit, ne tue pas. Le marchand ambulant ne regarde pas l'habit ; le banquier reçoit
  * tout le monde. Rien ne tourne tant que `simulation.roles.tenue` est absent (`activerTenue`). Tous les nombres : `donnees/habits.ts`.
  */
@@ -61,16 +61,19 @@ const ecartDe = (m: Sim, r: Regard | null): number => (r && active(m) ? Math.max
 /** Part ajoutée à ce que l'on paie, ou ôtée de ce que l'on reçoit. */
 export const malusDe = (m: Sim, r: Regard | null): number => TENUE.prix[Math.min(TENUE.prix.length - 1, ecartDe(m, r))]!;
 const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!].un;
-/** Un refus a toujours un remède : personne ne refuse avant le niveau `TENUE.des`, où l'on pose une table de couture et où les matières se trouvent. */
+/** Personne ne refuse avant le niveau `TENUE.des`, où l'on pose une table de couture. Ensuite chacun demande l'habit de son rang, même celui que l'on ne sait pas encore coudre (décision du créateur) : le refus peut durer, et dit jusqu'à quand. */
 const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || m.sim.richesse.niveau >= TENUE.des);
-/** La plus haute catégorie dont l'habit se coud à ce niveau : jamais l'on n'exige mieux. */
-const cranCousable = (m: Sim): number => { const r = m.sim.richesse; return r ? HABIT_DU_CRAN.filter((h) => NIVEAUX_OBJETS.habit[h]!.niveau <= r.niveau + AVANCE.permis).length : HABIT_DU_CRAN.length; };
+/** Le moins que l'on puisse mettre pour être reçu, et comment l'avoir : déjà en réserve, à coudre, ou à partir de quel niveau. Le marchand n'en vend aucun. */
+function direRemede(m: Sim, r: Regard): string {
+  const habit = HABIT_DU_CRAN[r.attend - TENUE.refus]!;
+  const niveau = NIVEAUX_OBJETS.habit[habit]!.niveau - AVANCE.permis;
+  const tard = !!m.sim.richesse && m.sim.richesse.niveau < niveau;
+  return `Mets au moins ${HABITS[habit].un}${enReserve(m, habit, ID_JOUEUR) > 0 ? ' : tu en as un en réserve' : tard ? ` : tu pourras en coudre un au niveau ${niveau}` : ', à coudre à la table de couture'}.`;
+}
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
 export function refusDeTenue(m: Sim, r: Regard | null): string | null {
   if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r) < TENUE.refus || !peutCoudre(m)) return null;
-  const faut = Math.min(r.attend - TENUE.refus + 1, cranCousable(m));
-  if (cranDe(m, ID_JOUEUR) >= faut) return null;
-  return `${r.nom} ne te reçoi${r.plusieurs ? 'vent' : 't'} pas dans cette tenue : mets au moins ${EN_PEU_DE_MOTS(faut)}.`;
+  return `${r.nom} ${r.plusieurs ? 'attendent' : 'attend'} ${EN_PEU_DE_MOTS(r.attend)} et ne te reçoi${r.plusieurs ? 'vent' : 't'} pas dans cette tenue. ${direRemede(m, r)}`;
 }
 /** Ceci se vend à n'importe qui, quel que soit son habit. */
 export const seVendAToi = (r: IdRessource): boolean => estNourriture(r) || RESSOURCES[r].groupe === 'nourriture' || JAMAIS_REFUSE.includes(r);
@@ -170,5 +173,5 @@ export function direAttente(m: Lu, f: Famille): string {
   if (r.attend <= 1) return '';
   const [refus, malus] = [refusDeTenue(m, r), malusDe(m, r)];
   const attend = `Ils attendent ${EN_PEU_DE_MOTS(r.attend)}`;
-  return refus ? `${attend} : ils ne te reçoivent pas dans cette tenue, sauf pour des vivres, du bois ou des outils.` : malus ? `${attend} : ${f.metier === 'banquier' ? `leur argent te coûte ${Math.round(malus * 100)} % de plus` : `leurs prix sont ${Math.round(malus * 100)} % moins bons pour toi`}.` : `${attend} : le tien convient.`;
+  return refus ? `${attend} : ils ne te reçoivent pas dans cette tenue, sauf pour des vivres, du bois ou des outils. ${direRemede(m, r)}` : malus ? `${attend} : ${f.metier === 'banquier' ? `leur argent te coûte ${Math.round(malus * 100)} % de plus` : `leurs prix sont ${Math.round(malus * 100)} % moins bons pour toi`}.` : `${attend} : le tien convient.`;
 }
