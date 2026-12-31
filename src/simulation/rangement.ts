@@ -172,10 +172,12 @@ function chercherLot(m: Monde, stockId: string, quoi?: Conserve): LotTrouve {
   return f.bois && !bois ? { raison: 'Il faut une bûche pour la fumée : ramasse du bois.' } : { s, f, lots, bois };
 }
 export const refusConserver = (m: Monde, stockId: string): string | null => ((x) => ('raison' in x ? x.raison : null))(lotPour(m, stockId));
+/** Qui le joueur a choisi, s'il s'y mettra bien ; sinon, ce sera un autre. */
+const choisiPour = (m: Monde, o: OrdreConserve): { pour?: string } => (o.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || (p.statut !== 'libre' && p.autonome))) ? { pour: o.pour } : {});
 export function travailConserver(m: Monde, stockId: string) {
   const x = lotPour(m, stockId);
   const o = ordreDuMoment(m, stockId);
-  return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: o?.presse ? (3 as const) : (2 as const), ...(o?.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || (p.statut !== 'libre' && p.autonome))) && { pour: o.pour }), x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
+  return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: o?.presse ? (3 as const) : (2 as const), ...(o && choisiPour(m, o)), x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
 }
 /** Les fumoirs et séchoirs qui ont de quoi faire. */
 export const fournees = (m: Monde): string[] => fumoirs([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat)], () => m.sim.stocks.filter((s) => s.genre === 'reserve' && FOURNEES[typeDe(m, s) ?? ''])).filter((s) => !refusConserver(m, s.id)).map((s) => s.id);
@@ -245,13 +247,15 @@ export function vueConserves(m: Monde, objetId: string): VueConserves | null {
   });
   const cle = `x:${s.id}`;
   const qui = m.sim.personnes.find((p) => p.activite.cle === cle);
+  /** La fenêtre ne nomme que celui qui s'y mettra. */
+  const montrer = ({ pour: _pour, ...o }: OrdreConserve): OrdreConserve => ({ ...o, ...choisiPour(m, { ...o, ...(_pour !== undefined && { pour: _pour }) }) });
   const ordre = ordreDuMoment(m, s.id);
   const lot = lotPour(m, s.id);
   const fait = m.sim.cuisine!.fournees?.[s.id] ?? 0;
-  const cours = !('raison' in lot) && (ordre || qui || fait > 0) ? { quoi: ordre?.quoi ?? (lot.lots[0]!.ressource === 'legumes' ? 'herbes' as const : lot.lots[0]!.ressource as Conserve), quantite: lot.lots.reduce((n, l) => n + l.quantite, 0), heures: f.heures, avancement: fait / f.heures, ...(ordre && { ordre }), ...(qui && { personneId: qui.id }) } : null;
+  const cours = !('raison' in lot) && (ordre || qui || fait > 0) ? { quoi: ordre?.quoi ?? (lot.lots[0]!.ressource === 'legumes' ? 'herbes' as const : lot.lots[0]!.ressource as Conserve), quantite: lot.lots.reduce((n, l) => n + l.quantite, 0), heures: f.heures, avancement: fait / f.heures, ...(ordre && { ordre: montrer(ordre) }), ...(qui && { personneId: qui.id }) } : null;
   return {
     objetId, stockId: s.id, type, nom: nomDe(type), x: s.x, y: s.y, offres, cours, contenu: entrees(s.contenu).map(([ressource, q]) => ({ ressource, quantite: q })), occupe: total(s.contenu), capacite,
-    ordres: ordresDe(m, s.id).filter((o) => o !== ordre).map((o) => ((x) => ({ ...o, ...('raison' in x && { raison: x.raison }) }))(chercherLot(m, s.id, o.quoi))),
+    ordres: ordresDe(m, s.id).filter((o) => o !== ordre).map((o) => ((x) => ({ ...montrer(o), ...('raison' in x && { raison: x.raison }) }))(chercherLot(m, s.id, o.quoi))),
   };
 }
 /** Un fumoir ou un séchoir touché : peut-on s'en servir, et de quoi serait faite la fournée. Null : ce n'en est pas un. */

@@ -151,6 +151,7 @@ describe('« Y renoncer » au fumoir arrête pour de bon', () => {
     for (const pour of [undefined, lui]) {
       let e = ok(S.reglerAutonomie(x.e, lui, false));
       e = ok(S.commanderConserve(e, { objetId: x.id, quoi: type === 'fumoir' ? 'poisson' : 'herbes', ...(pour !== undefined && { pour }) }));
+      expect(S.lireConserves(e, x.id)!.cours!.ordre!.pour, 'la fenêtre ne nomme pas celui qui n’ira pas').toBeUndefined();
       e = S.avancer(e, 24);
       expect(e.simulation!.cuisine!.conserves, String(pour)).toBeUndefined();
       verifierComptes(e);
