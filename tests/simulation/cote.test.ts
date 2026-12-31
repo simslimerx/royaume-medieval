@@ -7,9 +7,10 @@ import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { PIERRES, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { laissePour, libreDe, misDeCote, prendreLibre } from '../../src/simulation/cote';
 import { ANCIEN, GARDE_AU_PLUS } from '../../src/simulation/fours';
-import type { OuvrageEnFile } from '../../src/simulation/fours-etat';
+import { type OuvrageEnFile, relireFours } from '../../src/simulation/fours-etat';
 import { fermer, ouvrir } from '../../src/simulation/monde';
 import { prelever, recetteTenue } from '../../src/simulation/peche';
 import { batiTout, donner } from './ferme';
@@ -41,6 +42,40 @@ describe('une seule porte', () => {
   it('personne n’écrit lui-même qu’un stock a baissé', () => {
     expect(lus.filter(([f, t]) => f !== 'stocks.ts' && /remplacer\(m\.sim\.stocks, \{[^}]*changer\([^)]*, -/.test(t)).map(([f]) => f)).toEqual([]);
   });
+});
+
+/**
+ * CHAQUE FONCTION QUI COMPTE CE QUE L'ON A, ET POURQUOI ELLE NE DÉCIDE PAS SUR CE QUI EST MIS DE CÔTÉ. On ne commence rien avec une matière qu'on n'a pas le droit de prendre : le tisserand lançait
+ * du tissu avec le fil de la tapisserie, et restait bloqué deux jours. Une nouvelle venue fait échouer l'essai : qu'elle demande `libreDe`, ou qu'on dise ici pourquoi elle n'y est pas tenue.
+ */
+const COMPTE: Readonly<Record<string, string>> = {
+  'cote.ts libreDe': 'la porte', 'cote.ts laissePour': 'la porte', 'cote.ts retenuPour': 'la porte', 'stocks.ts horsDesFeux': 'le compte lui-même', 'fours.ts enReserve': 'le compte lui-même', 'soif.ts enReserve': 'le compte lui-même',
+  'production.ts dispoDe': 'retire ce qui est mis de côté dans la file, et ce que chaque fournée attend',
+  'production.ts calculer': 'la phrase quand il en manque ; la décision passe par `dispoDe`',
+  'fours.ts allerSeuls': 'retire ce qui est mis de côté dans la file, et ce que chaque fournée attend', 'fours.ts avecAcquis': 'ce qui est à cet ouvrage-là',
+  'fours.ts rayerLesDisparus': 'raye ce qui n’est plus là', 'fours.ts commanderOuvrage': 'le charbon, jamais mis de côté', 'fours.ts dabordPour': 'le charbon, jamais mis de côté',
+  'fours.ts combustiblePour': 'le charbon, jamais mis de côté', 'fours.ts combustibleVu': 'le charbon, affiché', 'fours.ts alertesFours': 'le charbon, jamais mis de côté', 'outils.ts matieresDe': 'le charbon, jamais mis de côté',
+  'fours.ts partDuLait': 'le lait, jamais mis de côté', 'fours.ts boisGarde': 'le bois, jamais mis de côté', 'fours.ts pierreVoulue': 'les pierres brutes, qu’aucun atelier ne demande', 'fours.ts travailTri': 'les pierres dégrossies',
+  'fours.ts attentesDesFours': 'affichage', 'fours.ts phraseManque': 'la phrase, avec `laissePour`', 'fours.ts alertesDeLaFile': 'la phrase', 'fours.ts lignes': 'affichage', 'fours.ts vueFours': 'affichage',
+  'familles-marche.ts lireAuVillage': 'affichage ; la vente passe par `aVendre`', 'alertes.ts feuEnCourt': 'le bois, jamais mis de côté', 'depots.ts choixDeCase': 'choix d’une case, ne prend rien', 'garde-manger.ts total': 'ce qui se mange',
+  'montagne.ts tailleEnCours': 'la pierre taillée, qu’aucun atelier ne demande', 'soif.ts libre': 'la pierre et le bois du puits', 'soif.ts creuserDeSoiMeme': 'la pierre et le bois du puits',
+  'travaux.ts semailles': 'les graines', 'travaux.ts feuDAbord': 'le bois, jamais mis de côté', 'travaux.ts sciage': 'les planches, qu’aucun atelier ne demande', 'travaux.ts buchesAPrendre': 'le bois', 'travaux.ts refusDeScier': 'le bois', 'travaux.ts nombreOutils': 'les outils',
+  'travaux.ts raisonBlocage': 'la phrase, avec `laissePour`',
+  'village.ts offrirCadeau': '`enAvons` est `libreDe`', 'village.ts refusCadeau': '`enAvons` est `libreDe`', 'village.ts lireCompte': '`enAvons` est `libreDe`',
+};
+it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre : tous ceux qui comptent sont connus', () => {
+  const dossier = join(__dirname, '../../src/simulation');
+  const vus = readdirSync(dossier, { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).flatMap((f) => {
+    let nom = '';
+    return readFileSync(join(dossier, f), 'utf8').split('\n').flatMap((l) => {
+      nom = /^(?:export )?(?:function|const) (\w+)/.exec(l)?.[1] ?? nom;
+      return /\b(horsDesFeux|enReserve|enTout|enAvons|combustiblePour)\(/.test(l) && !/^(import| \*|\/\*\*)/.test(l) ? [`${f} ${nom}`] : [];
+    });
+  });
+  expect([...new Set(vus)].sort()).toEqual(Object.keys(COMPTE).sort());
+  // Ce que ces raisons affirment : aucun atelier ne demande cela.
+  const demandes = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)));
+  for (const r of ['planches', 'pierre', 'pierre_taillee', 'charbon', 'charbon_bois', 'outils', 'graines_plants', ...Object.values(PIERRES).map((p) => p.brute)]) expect(demandes.has(r), r).toBe(false);
 });
 
 const acier = (e: EtatJeu, acquis: Partial<Record<IdRessource, number>>, objetId = 'ailleurs'): EtatJeu => {
@@ -227,4 +262,61 @@ describe('un atelier que personne ne peut rejoindre', () => {
     expect(r.simulation!.bilan.fabrique.fer ?? 0).toBeGreaterThan(0);
     verifierComptes(r);
   });
+});
+
+describe('ce que promet l’alerte', () => {
+  const aPart = (e: EtatJeu): number => misDeCote({ sim: e.simulation! as never }, 'fer');
+  /** Le plus long temps, en heures, où du fer est resté de côté sans se rendre. */
+  const plusLong = (e: EtatJeu, jours: number): { e: EtatJeu; pire: number; en: number } => {
+    let [pire, long, en] = [0, 0, 0];
+    for (let h = 0; h < jours * 24; h++) { e = S.avancer(e, 1); long = aPart(e) > 0 ? long + 1 : 0; en += aPart(e) > 0 ? 1 : 0; pire = Math.max(pire, long); }
+    return { e, pire, en };
+  };
+  /** Quatre barres de côté pour l'acier, deux qui manquent, et plus de quoi en faire. */
+  const coince = (metiers: readonly ('fondeur' | 'forgeron' | 'transporteur')[], autres: OuvrageEnFile[] = []): { p: PaysAteliers; e: EtatJeu } => {
+    const p = paysDAteliers({ metiers, matieres: { fer: 4, charbon_bois: 90, bois: 80 } });
+    const objetId = p.ou['four_fondeur']!.id;
+    const file: OuvrageEnFile[] = [{ id: 'ouvrage-900', objetId, recette: 'acier', combien: 1, voulu: p.e.simulation!.pas - 5 * 1440, acquis: { fer: 4 }, depuis: p.e.simulation!.pas }, ...autres];
+    return { p, e: { ...p.e, simulation: { ...p.e.simulation!, fours: { fournees: [], ...p.e.simulation!.fours, file } } } };
+  };
+  it('rendu faute d’avancer, il n’est pas repris : trois jours en tout, et pas six', () => {
+    const { p, e } = coince(['fondeur', 'transporteur']);
+    const r = plusLong(e, 14);
+    expect(r.pire).toBeLessThanOrEqual(GARDE_AU_PLUS * 24 + 2);
+    expect(r.en).toBe(r.pire);
+    // Une sauvegarde le retient.
+    expect(r.e.simulation!.fours!.file![0]).toMatchObject({ manquait: { fer: 4 } });
+    expect(relireFours(JSON.parse(JSON.stringify(r.e.simulation!.fours)))).toEqual(r.e.simulation!.fours);
+    const vide = { ...r.e.simulation!.fours!, file: [{ ...r.e.simulation!.fours!.file![0]!, manquait: { fer: 0 } }] };
+    expect(relireFours(JSON.parse(JSON.stringify(vide)))).toEqual(vide);
+    // Du fer arrive, pas assez : de nouveau à lui, trois jours au plus. Puis assez : il se fait.
+    const plus = plusLong(donner(r.e, 'fer', 1, p.o), 8);
+    expect(plus.pire).toBeGreaterThan(0);
+    expect(plus.pire).toBeLessThanOrEqual(GARDE_AU_PLUS * 24 + 2);
+    const fin = S.avancer(donner(plus.e, 'fer', 1, p.o), 24 * 4);
+    expect(fin.simulation!.bilan.fabrique.acier ?? 0).toBeGreaterThan(0);
+    verifierComptes(fin);
+  });
+  it('un autre ouvrage aussi ancien ne reprend pas aussitôt ce qui vient d’être rendu : les clous se font', () => {
+    const { p, e } = coince(['fondeur', 'forgeron', 'transporteur']);
+    const objetId = p.ou['four_fondeur']!.id;
+    const deux: EtatJeu = { ...e, simulation: { ...e.simulation!, fours: { ...e.simulation!.fours!, file: [...e.simulation!.fours!.file!, { id: 'ouvrage-901', objetId, recette: 'acier', combien: 1, pour: 'personne', voulu: e.simulation!.pas - 4 * 1440 }] } } };
+    expect(plusLong(deux, 5.9).pire).toBeLessThanOrEqual(GARDE_AU_PLUS * 24 + 2);
+    const clous = S.avancer(ok(S.commanderOuvrage(deux, { objetId: p.ou['enclume']!.id, recette: 'clous' })).etat, 24 * (GARDE_AU_PLUS + 2));
+    expect(clous.simulation!.bilan.fabrique.clous ?? 0).toBeGreaterThan(0);
+    verifierComptes(clous);
+  });
+});
+
+it('six fils gardés pour une tapisserie : le tisserand, sans un ordre, prend la laine et ne reste pas bloqué', () => {
+  const p = paysDAteliers({ metiers: ['tisserand', 'transporteur'], matieres: { fil: 6, laine: 60, teinture: 2, bois: 60 } });
+  const file: OuvrageEnFile[] = [{ id: 'ouvrage-900', objetId: p.ou['metier_tapisserie']!.id, recette: 'tapisserie', combien: 1, acquis: { fil: 6 }, depuis: p.e.simulation!.pas }];
+  let e: EtatJeu = { ...p.e, simulation: { ...p.e.simulation!, fours: { fournees: [], ...p.e.simulation!.fours, file } } };
+  const lancees = new Set<string>();
+  for (let h = 0; h < 48; h++) { e = S.avancer(e, 1); for (const f of e.simulation!.fours!.fournees) lancees.add(f.recette); }
+  expect(lancees.has('tissu_laine')).toBe(true);
+  expect(lancees.has('tissu_fil')).toBe(false);
+  expect(e.simulation!.bilan.fabrique.tissu ?? 0).toBeGreaterThan(0);
+  expect(enTout(e, 'fil')).toBe(6);
+  verifierComptes(e);
 });

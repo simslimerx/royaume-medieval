@@ -287,7 +287,8 @@ function refusCadeau(m: Pick<Monde, 'sim'>, f: Famille & { compte: CompteFamille
   if (f.compte.aime && f.compte.cadeau !== undefined && m.sim.pas - f.compte.cadeau < BONHEUR.oubli * MINUTES_JOUR) return 'Ils ont encore ton dernier cadeau en tête : attends quelques jours.';
   return enAvons(m, r) < q - 1e-6 && !aOffrir(m) ? `Il te faut ${enClair(r, q)}.` : null;
 }
-const enAvons = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
+/** Ce que l'on peut offrir : jamais ce qui est mis de côté pour un ouvrage, que `sortir` ne prendrait pas. */
+const enAvons = (m: Pick<Monde, 'sim'>, r: IdRessource): number => libreDe(m, r);
 /** « Renvoyer » : ils ont douze jours pour partir. Le village n'aime pas cela, et on en parle au loin. On ne renvoie pas quelqu'un de sa propre terre. */
 export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
   commander(recu, (m) => {
