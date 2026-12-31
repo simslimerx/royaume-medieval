@@ -4,9 +4,10 @@ import { avecSim, batiTout, batirPiece, donner, engager } from '../../src/jeu/ba
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { detacher, placeDeBete } from '../../src/simulation/attelage';
+import { detacher, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
 import { chercherChemin } from '../../src/simulation/chemin';
-import { coutCase, grilleDe } from '../../src/simulation/grille';
+import { avecPortails } from '../../src/modele/portails';
+import { coutCase, coutEn, grilleDe, voieLibre } from '../../src/simulation/grille';
 import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { PLACE, TRAIN } from '../../src/simulation/donnees/attelage';
 import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
@@ -124,6 +125,30 @@ describe('l’âne et les tas', () => {
     expect(e.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0)).toBeGreaterThan(80);
     verifierComptes(e);
   });
+  it('la charrette aussi : menée à un tas, elle s’arrête avant, sans saut', () => {
+    const { e: e0, p } = transport(1, false);
+    let e = donner(donner(e0, 'pierre', 30, p(24, 28)), 'pierre', 30, p(25.4, 28));
+    const a = e.simulation!.attelage!;
+    e = avecSim(e, {
+      attelage: { ...a, charrettes: [...a.charrettes, { ...p(14, 28), id: 'charrette-901', angle: 0 }], betes: a.betes.map((b) => ({ ...b, ...p(12, 24), piquet: p(12, 24) })) },
+      personnes: e.simulation!.personnes.map((q) => ({ ...q, autonome: false, ...(q.id === 'joueur' && { ...p(12, 22), chemin: [] }) })),
+    });
+    e = ok(S.ordonner(e, 'joueur', { genre: 'conduire', point: p(24.5, 28.6), charretteId: 'charrette-901' }, { file: false })).etat;
+    let roule = 0;
+    for (let i = 0; i < 6 * 60 && e.simulation!.personnes[0]!.ordres.length; i++) {
+      const avant = e.simulation!.attelage!.charrettes.find((c) => c.id === 'charrette-901')!;
+      e = S.avancer(e, 1 / 60);
+      const c = e.simulation!.attelage!.charrettes.find((x) => x.id === 'charrette-901')!;
+      const l = Math.hypot(c.x - avant.x, c.y - avant.y);
+      if (l > 0) roule++;
+      expect(l, `minute ${i}`).toBeLessThan(TRAIN.pas + 0.1);
+    }
+    expect(e.simulation!.personnes[0]!.ordres).toEqual([]);
+    expect(roule).toBeGreaterThan(5);
+    const c = e.simulation!.attelage!.charrettes.find((x) => x.id === 'charrette-901')!;
+    for (const s of tasDe(e)) for (const x of [c, e.simulation!.attelage!.betes[0]!]) expect(Math.hypot(s.x - x.x, s.y - x.y)).toBeGreaterThan(1.2);
+    expect(Math.hypot(c.x - p(24.5, 0).x, c.y - p(0, 28.6).y)).toBeLessThan(9);
+  });
   it('sur du sol libre, elle ne bouge pas d’un pas quand on la lâche', () => {
     const { e: e0, p } = transport(1);
     const la = p(20, 28);
@@ -168,5 +193,64 @@ describe('avec une bête, on prend les chemins', () => {
     const e = route(6);
     const g = grilleDe(e);
     expect(chercherChemin(g, a, { ...b, portee: 0.8 }, () => true, 0, { chemins: false }).points).toEqual(chercherChemin(g, a, { ...b, portee: 0.8 }).points);
+  });
+});
+
+describe('ni à travers une clôture, ni par-dessus une rivière', () => {
+  it('des réserves dans un enclos à portail : elle ne passe que par le portail', () => {
+    let pas = 0;
+    for (const graine of [1, 5, 34]) {
+      const { e: e0, p } = transport(graine);
+      const trace = [p(3, 11), p(13, 11), p(13, 20), p(3, 20), p(3, 11)];
+      let e: EtatJeu = batiTout({ ...e0, traces: [...e0.traces, avecPortails({ id: 'trace-9009', type: 'palissade', modele: 0, graine: 3, ferme: true, trace }, [{ id: 'portail-9009', ou: 14.5, largeur: 2, modele: 0 }])] });
+      for (let i = 0; i < 5 * 1440; i++) {
+        const avant = e.simulation!.attelage!.betes;
+        e = S.avancer(e, 1 / 60);
+        const g = grilleDe(e);
+        e.simulation!.attelage!.betes.forEach((b, k) => {
+          const a = avant[k]!;
+          if (a.x === b.x && a.y === b.y) return;
+          pas++;
+          expect(voieLibre(g, a, b, true), `pays ${graine}, minute ${i}, de ${a.x},${a.y} à ${b.x},${b.y}`).toBe(true);
+        });
+      }
+    }
+    expect(pas).toBeGreaterThan(300);
+  });
+  it('lâchée sur un champ au bord d’une rivière : elle reste sur sa rive, à pied sec', () => {
+    let vues = 0;
+    for (const graine of [1, 5, 34, 114]) {
+      const d = domaine({ graine });
+      const base = ok(S.activerAttelage(d.e)).etat;
+      const g = grilleDe(base);
+      const sec = (x: number, y: number): boolean => coutCase(g, x, y) > 0;
+      // Une rive dégagée : de l'eau d'un côté, et de la terre de l'autre côté de l'eau, à moins de sept mètres.
+      for (let y = 12; y < g.cote - 12; y += 9) for (let x = 12; x < g.cote - 12; x++) {
+        if (!sec(x, y) || sec(x + 1, y) || g.carte.eaux[y * g.cote + x + 1] === 0 || ![4, 5, 6, 7].some((n) => sec(x + n, y))) continue;
+        const cases = Array.from({ length: 115 }, (_, i) => ({ x: x - (i % 10), y: y - 5 + Math.floor(i / 10) })).filter((c) => sec(c.x, c.y));
+        if (cases.length < 80) continue;
+        const la = { x: x - 0.5, y: y + 0.5 };
+        const a = base.simulation!.attelage!;
+        const e = avecSim(base, {
+          parcelles: [{ id: 'parcelle-1', culture: 'legumes', cases, phase: 'semee', x: x - 5, y, surface: cases.length, fait: 0, herbes: 0, croissance: 0.2, priorite: 2, graines: 0 } as never],
+          attelage: { ...a, betes: a.betes.map((b) => ({ ...b, ...la, meneur: 'joueur' })) },
+          personnes: base.simulation!.personnes.map((q) => (q.id === 'joueur' ? { ...q, x: la.x - 1.6, y: la.y, chemin: [], mene: { bete: a.betes[0]!.id, avec: 'bat' } } : q)),
+        });
+        const m = ouvrir(e);
+        detacher(m, m.sim.personnes[0]!);
+        let b = m.sim.attelage!.betes[0]!;
+        if (b.x !== la.x) continue;
+        vues++;
+        for (let i = 0; i < 40 && b.va; i++) {
+          const avant = b;
+          rangerLesBetes(m);
+          b = m.sim.attelage!.betes[0]!;
+          for (let k = 0; k <= 4; k++) expect(coutEn(g, { x: avant.x + ((b.x - avant.x) * k) / 4, y: avant.y + ((b.y - avant.y) * k) / 4 }), `pays ${graine}, rive ${x},${y}`).toBeGreaterThan(0);
+        }
+        expect(b.va).toBeUndefined();
+        expect(chercherChemin(g, la, { x: b.x, y: b.y, portee: 0.8 }, () => false, 0).points).not.toBeNull();
+      }
+    }
+    expect(vues).toBeGreaterThan(10);
   });
 });

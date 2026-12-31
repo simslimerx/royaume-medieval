@@ -14,7 +14,7 @@ import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU, ROUTE } from './donnees/besoins
 import { ID_JOUEUR } from './donnees/depart';
 import { MARCHE } from './donnees/travaux';
 import { LIBRE_CARAVANE, pasEncoreVide } from './caravane';
-import { type Grille, caseLibre, coutEn, coutSurPlace, grilleDe, porteProche, voieLibre } from './grille';
+import { type Grille, caseLibre, coutEn, coutSurPlace, CLOTURE, PAS, caseVisible, coutCase, grilleDe, pasDepuis, pointCase, porteProche, voieLibre } from './grille';
 import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, noter, quantite, total, vue, ajouterA } from './monde';
 import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
@@ -756,13 +756,29 @@ export function placeDeBete(m: Monde, p: Vec, sauf?: string): boolean {
   if (m.sim.attelage!.betes.some((b) => b.id !== sauf && Math.hypot(b.x - p.x, b.y - p.y) < PLACE.bete)) return false;
   return ![[0, 0], [PLACE.mur, 0], [-PLACE.mur, 0], [0, PLACE.mur], [0, -PLACE.mur]].some(([dx, dy]) => pieceSous(m.etat, { x: p.x + dx!, y: p.y + dy! }));
 }
-/** La place libre la plus proche d'elle, que l'on voit de là où il est ; `longe` : pas plus loin de lui que cela. */
-function aCoteDe(m: Monde, b: Vec, p: Vec, id: string, rayon: number, longe = Infinity, enVue = true): Vec | null {
+/** Va-t-on tout droit de là à là, sans clôture ni mur (une porte passe), sans quitter la terre ferme ? */
+function toutDroit(m: Monde, a: Vec, b: Vec): boolean {
   const g = grille(m);
-  for (let r = PLACE.pas; r <= rayon + 1e-9; r += PLACE.pas) for (let i = 0; i < 16; i++) {
-    const q = { x: b.x + Math.cos((i * Math.PI) / 8) * r, y: b.y + Math.sin((i * Math.PI) / 8) * r };
-    const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d <= longe && (p === b || d >= PLACE.lui) && placeDeBete(m, q, id) && (!enVue || (voieLibre(g, p, q) && voieLibre(g, b, q)))) return q;
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4));
+  if (!voieLibre(g, a, b, true)) return false;
+  for (let i = 1; i < n; i++) if (!coutSurPlace(g, { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n })) return false;
+  return true;
+}
+/** Le sol libre le plus proche où ELLE peut aller d'elle-même, de case en case : ni par une porte, ni par-dessus une clôture, ni dans l'eau. */
+function solLibre(m: Monde, b: Bete): Vec | null {
+  const g = grille(m);
+  const c = caseVisible(g, b, 1);
+  if (!c) return null;
+  const vues = new Set([c.y * g.cote + c.x]);
+  for (const k of vues) {
+    const [x, y] = [k % g.cote, Math.floor(k / g.cote)];
+    const la = pointCase(g, x, y);
+    if (placeDeBete(m, la, b.id)) return la;
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 4; d++) {
+      const [u1, v] = [x + PAS[d]![0], y + PAS[d]![1]];
+      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, u1, v) && Math.hypot(u1 + 0.5 - b.x, v + 0.5 - b.y) <= PLACE.attente) vues.add(v * g.cote + u1);
+    }
   }
   return null;
 }
@@ -796,15 +812,27 @@ function jusquALArret(m: Monde, p: Personne, b: Bete, c: Charrette | undefined):
   return coutEn(grille(m), b) && !tasSous(m, b, PLACE.sous) ? 0 : Infinity;
 }
 /**
- * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend un peu avant, sur le dernier de son trajet, et il finit à pied. S'il
- * s'arrête quand même avec elle au mauvais endroit, une bête de bât se range à côté. `depuis` : lui, au début de la minute. Le même calcul pour la minute et pour le dessin.
+ * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend un peu avant, sur le dernier de son trajet, et il finit à pied. Elle ne
+ * cherche pas de place ailleurs. `depuis` : lui, au début de la minute. Le même calcul pour la minute et pour le dessin.
  */
 function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, ou: Vec, minutes: number): ReturnType<typeof suivreMeneur> {
   const avec = depuis.mene!.avec as Exclude<Mene['avec'], 'brouette'>;
-  const s = suivreMeneur(avec, b.espece, b, c, ou, minutes);
+  let s = suivreMeneur(avec, b.espece, b, c, ou, minutes);
   if (avec !== 'bat' && avec !== 'charrette') return s;
   const reste: ReturnType<typeof suivreMeneur> = { bete: { x: b.x, y: b.y, angle: b.angle }, ...(c && s.charrette && { charrette: { x: c.x, y: c.y, angle: c.angle } }) };
   if (depuis.chemin.length) {
+    const fin = depuis.chemin[depuis.chemin.length - 1]!;
+    // Restée un peu avant : elle attend s'il revient la prendre.
+    if (Math.hypot(depuis.x - b.x, depuis.y - b.y) > PLACE.detendue && Math.hypot(fin.x - b.x, fin.y - b.y) < 1.7) return reste;
+    // Une clôture, un mur ou l'eau entre eux : elle ne coupe pas, elle passe où il est passé.
+    if (!toutDroit(m, b, depuis)) {
+      const t = chercherChemin(grille(m), b, { x: depuis.x, y: depuis.y, portee: 0.8 }, () => true, 0, { gues: true }, 3000);
+      const la = t.points?.find((q) => Math.hypot(q.x - b.x, q.y - b.y) > 0.15);
+      if (!la) return reste;
+      const l = Math.hypot(la.x - b.x, la.y - b.y);
+      return suivreMeneur(avec, b.espece, b, c, { x: la.x + ((la.x - b.x) / l) * TRAIN.menee[b.espece], y: la.y + ((la.y - b.y) / l) * TRAIN.menee[b.espece] }, minutes);
+    }
+    if (!toutDroit(m, b, s.bete)) s = suivreMeneur(avec, b.espece, b, c, depuis, minutes);
     const d = jusquALArret(m, depuis, b, c);
     if (d <= PLACE.pas) return reste;
     // Elle ne dépasse pas la dernière place libre.
@@ -812,22 +840,24 @@ function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, o
     return pas > d ? suivreMeneur(avec, b.espece, b, c, { x: b.x + u(s.bete.angle).x * (d + TRAIN.menee[b.espece]), y: b.y + u(s.bete.angle).y * (d + TRAIN.menee[b.espece]) }, minutes) : s;
   }
   const loin = Math.hypot(ou.x - b.x, ou.y - b.y);
-  if (loin <= PLACE.avant + PLACE.longe + 1 && placeDeBete(m, b, b.id)) return reste;
-  if (avec !== 'bat' || loin > PLACE.longe) return s;
-  const la = aCoteDe(m, b, ou, b.id, 2 * PLACE.longe, PLACE.longe);
-  return la ? { bete: versSaPlace(b, la, minutes) } : s;
+  return loin > PLACE.detendue || placeDeBete(m, b, b.id) ? reste : s;
+}
+/** Restée un peu avant, elle attend qu'il revienne : il va la reprendre avant de repartir, sans quoi elle le rejoindrait à travers une clôture. Où elle est ; null : il la tient. */
+export function aReprendre(m: Pick<Monde, 'sim'>, p: Personne): But | null {
+  const b = p.mene && (p.mene.avec === 'bat' || p.mene.avec === 'charrette') ? beteDe(m.sim, p.mene.bete) : undefined;
+  return b && Math.hypot(b.x - p.x, b.y - p.y) > PLACE.detendue ? { x: b.x, y: b.y, portee: 1.3 } : null;
 }
 /** Elle est restée un peu avant : les heures qu'il passe, au-delà de son premier voyage, à porter le reste à bras jusque-là, ou de là jusqu'à elle. */
 export function aBras(m: Monde, p: Personne, charges: number): number {
   const b = p.mene && p.mene.avec !== 'brouette' ? beteDe(m.sim, p.mene.bete) : undefined;
-  const loin = b ? Math.hypot(b.x - p.x, b.y - p.y) - PLACE.longe - 0.5 : 0;
+  const loin = b ? Math.hypot(b.x - p.x, b.y - p.y) - PLACE.detendue : 0;
   return loin > 0 && charges > 1 ? (2 * loin * (Math.ceil(charges - 1e-6) - 1)) / ALLURE : 0;
 }
 /** Lâchée là où elle ne doit pas attendre : le chemin jusqu'au sol libre d'à côté, qu'elle fait à son pas. Rien : elle est bien là, ou n'a nulle part où aller. */
 function ouAttendre(m: Monde, b: Bete): readonly Vec[] | undefined {
   if (placeDeBete(m, b, b.id)) return undefined;
-  const la = aCoteDe(m, b, b, b.id, PLACE.attente) ?? aCoteDe(m, b, b, b.id, PLACE.attente, Infinity, false);
-  const t = la && chercherChemin(grille(m), b, { ...la, portee: 0.75 }, () => false, 0, {}, 600);
+  const la = solLibre(m, b);
+  const t = la && chercherChemin(grille(m), b, { ...la, portee: 0.5 }, () => false, 0, {}, 600);
   return la && t?.points && longueurChemin(b, t.points) <= 2 * PLACE.attente ? [...t.points.slice(0, -1).map((x) => ({ x: x.x, y: x.y })), la] : undefined;
 }
 /** Marche-t-elle vers sa place ? Pas si quelqu'un vient de la rejoindre pour la harnacher. */

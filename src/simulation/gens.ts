@@ -43,7 +43,7 @@ import { passer, seLasse } from './embauche';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { aBras, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
+import { aBras, aReprendre, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
@@ -833,6 +833,12 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
     return { ou: 'route', p: monte ? suivreEnSelle(p, monte) : quitterCheval(m, p) };
   }
   if (arrive(g, p, but)) return { ou: 'la', p };
+  // Sa bête l'attend un peu plus loin : il va d'abord la reprendre.
+  const elle = p.mene && aReprendre(m, p);
+  if (elle && (but.x !== elle.x || but.y !== elle.y)) {
+    const r = rejoindre(m, p, elle);
+    return r.ou === 'route' ? r : { ou: 'route', p: { ...detacher(m, r.p), ...(p.activite.attele && { activite: { ...p.activite, attele: 'non' as const } }) } };
+  }
   if (m.budget <= 0) return { ou: 'route', p };
   const etat = vue(m);
   const gues = guesOuverts(m.climat);
