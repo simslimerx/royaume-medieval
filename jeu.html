@@ -8,6 +8,121 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#2b2118" data-jour="#2b2118" data-nuit="#0e0d16" />
     <link rel="icon" href="data:," />
+    <script>
+      /*
+       * Garde du démarrage, hors du programme : c'est lui qui peut manquer. Un fichier gardé dont la lecture se coupe laisse la page chargée,
+       * le jeu jamais lancé, et aucune erreur. Le programme se lance toujours avant l'événement `load` : après, c'est une panne, pas de la lenteur.
+       *   1re panne : on recharge.   2e : on reprend les fichiers au réseau, puis on recharge.   Ensuite : un message, et c'est le joueur qui choisit.
+       * Page pas encore chargée après 30 s : le même message, sans recharger ; le réseau est peut-être seulement lent, et le jeu peut encore venir.
+       * Jamais plus de deux rechargements de suite. Il ne touche qu'aux fichiers du programme : les parties sont rangées ailleurs.
+       */
+      (function () {
+        var CLE = 'royaume-demarrage';
+        var APRES_MS = 2000;
+        var LENT_MS = 30000;
+        var lance = function () { return document.documentElement.dataset.lance === 'oui'; };
+        var essais = function () { return Number(sessionStorage.getItem(CLE)) || 0; };
+        /** Faux si l'on ne peut pas compter : on ne recharge alors jamais tout seul. */
+        var noter = function (n) {
+          try {
+            sessionStorage.setItem(CLE, String(n));
+            return essais() === n;
+          } catch (e) {
+            return false;
+          }
+        };
+        /** Le seul écran du garde. `quoi` : ce que le joueur peut faire ; `detail` : pour la console seulement. */
+        var dire = function (quoi, detail) {
+          var p = document.getElementById('attente');
+          if (!p || lance()) return;
+          console.warn('Le jeu n’a pas démarré.', detail);
+          p.textContent = '';
+          // La feuille de style peut manquer elle aussi.
+          p.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;margin:0;padding:24px;background:#2b2118;color:#efe0bb;font:17px/1.45 system-ui,sans-serif;text-align:center';
+          p.setAttribute('role', 'alert');
+          var ajouter = function (nom, texte, style) {
+            var e = document.createElement(nom);
+            e.textContent = texte;
+            e.style.cssText = style;
+            return p.appendChild(e);
+          };
+          ajouter('b', 'Le jeu n’a pas pu démarrer', 'font:700 22px/1.2 Georgia,serif');
+          ajouter('span', 'Tes parties ne sont pas touchées. ' + quoi, 'max-width:19em');
+          var b = ajouter('button', 'Réessayer', 'min-height:48px;padding:0 26px;border:0;border-radius:10px;background:#efe0bb;color:#2b2118;font:600 17px system-ui,sans-serif;cursor:pointer');
+          b.type = 'button';
+          b.addEventListener('click', function () {
+            b.disabled = true;
+            b.style.opacity = '0.6';
+            reparer(true);
+          });
+        };
+        var CONNEXION = 'Vérifie ta connexion, puis réessaie.';
+        var ABIME = 'Un fichier du jeu est abîmé : on le reprend.';
+
+        /** Un vieux navigateur ne sait pas renoncer : il attend. */
+        var auPlus = function (ms) { return AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; };
+        /** Reprend au réseau chaque fichier de cette page. L'ancien n'est remplacé que par un nouveau reçu en entier : sans réseau, rien n'est perdu. */
+        async function reprendre() {
+          var base = new URL('./', location.href);
+          // Une vraie réponse du serveur, que le service worker laisse passer : `navigator.onLine` se trompe souvent.
+          var essai = await fetch(new URL('sw.js', base), { cache: 'no-store', signal: auPlus(10000) });
+          if (!essai.ok) throw new Error('réseau');
+          var noms = 'caches' in window ? (await caches.keys()).filter(function (n) { return n.startsWith('royaume ' + base.pathname + ' '); }) : [];
+          var fichiers = [].map.call(document.querySelectorAll('script[src], link[rel=modulepreload], link[rel=stylesheet]'), function (e) { return e.src || e.href; });
+          await Promise.all(fichiers.filter(function (u) { return u.startsWith(new URL('assets/', base).href); }).map(async function (url) {
+            var gardes = [];
+            for (var nom of noms) {
+              var cache = await caches.open(nom);
+              var ancien = await cache.match(url);
+              if (!ancien) continue;
+              gardes.push([cache, ancien]);
+              // Un service worker d'avant ce garde donnerait encore ce fichier-là.
+              await cache.delete(url);
+            }
+            var neuf = null;
+            try {
+              var r = await fetch(url, { cache: 'reload', signal: auPlus(60000) });
+              var octets = r.ok ? await r.arrayBuffer() : null;
+              if (octets && octets.byteLength) neuf = function () { return new Response(octets, { headers: { 'content-type': r.headers.get('content-type') || '' } }); };
+            } catch (e) {}
+            for (var g of gardes) await g[0].put(url, neuf ? neuf() : g[1]).catch(function () {});
+          }));
+        }
+        /** `voulu` : le joueur a touché « Réessayer ». Sinon, on ne recharge que si l'on peut le compter. */
+        function reparer(voulu) {
+          reprendre().then(function () {
+            if (noter(2) || voulu) location.reload();
+            else dire(ABIME, 'pas de compteur');
+          }, function (e) {
+            dire(CONNEXION, e);
+          });
+        }
+
+        var minuterie = setTimeout(function () {
+          dire(CONNEXION, 'page pas encore chargée après ' + LENT_MS + ' ms');
+        }, LENT_MS);
+        addEventListener('load', function () {
+          clearTimeout(minuterie);
+          setTimeout(function () {
+            if (lance()) {
+              try {
+                sessionStorage.removeItem(CLE);
+              } catch (e) {}
+              return;
+            }
+            var n = 0;
+            try {
+              n = essais();
+            } catch (e) {
+              n = 2;
+            }
+            if (n === 0 && noter(1)) return location.reload();
+            if (n === 1) return reparer(false);
+            dire(ABIME, 'essais : ' + n);
+          }, APRES_MS);
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="jeu"><p id="attente">Le royaume s’éveille…</p></div>
