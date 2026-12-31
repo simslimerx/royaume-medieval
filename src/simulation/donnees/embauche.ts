@@ -34,6 +34,8 @@ export const PLAINTES = {
 export const FEUILLE = { clouer: 0.1, lire: 0.1 };
 /** Rond d'un ordre permanent, tracé au doigt (m). */
 export const ZONE = { min: 5, max: 60 };
+/** Zone peinte pour un travail : cases au plus (m²). */
+export const ZONE_PEINTE = { max: 6000 };
 /** Avis au plus sur un panneau. */
 export const AVIS_MAX = 12;
 /** Ce que l'on peut confier à quelqu'un, par ordre permanent ou par avis, dans l'ordre où le proposer. */

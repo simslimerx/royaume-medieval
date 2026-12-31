@@ -9,3 +9,6 @@ export { ENTREPOTS } from '../donnees/entrepots';
 export { direLesListes, sesTravaux } from '../lectures';
 export type { Couleur, Pastille } from '../sommaire';
 export { collecteSeul, reglerCollecte } from '../collecte';
+export { type CasePeinte, casesPeintes, dansLaZone, nombreDeCases, zonePeinte } from '../zone-peinte';
+export { travauxIci } from '../lectures';
+export type { ZoneDeTravail } from '../contrat';

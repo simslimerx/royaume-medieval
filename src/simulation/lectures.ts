@@ -1,3 +1,4 @@
+import * as zonesDeTravail from './zone-de-travail';
 import * as listes from './ses-travaux';
 import type { EtatJeu } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
@@ -72,6 +73,7 @@ const zero = (): number => 0;
 
 export const alertes = sure('alertes', () => alerte.alertes, vide);
 export const direLesListes = sure('direLesListes', () => listes.direLesListes, nul);
+export const travauxIci = sure('travauxIci', () => zonesDeTravail.travauxIci, vide);
 export const sesTravaux = sure('sesTravaux', () => listes.sesTravaux, vide);
 export const avantHiver = sure('avantHiver', () => hiver.avantHiver, nul);
 /** De quoi manger jusqu'au printemps : ce qu'on a, ce qui pousse, ce qu'il faut encore semer. */

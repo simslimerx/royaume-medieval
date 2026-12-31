@@ -63,6 +63,7 @@ import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChas
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
 import { entrepotQuiManque, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
+import { dansLaZone } from './zone-peinte';
 import { faisable as peutSienne, outiller } from './outils-a-soi';
 import { fabriquePourGarder, fumageVoulu, produit, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
 import { maisonsPrises } from './familles-union';
@@ -945,7 +946,7 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
 }
 /** Un travail répond-il à un ordre permanent ? */
 export const repondA = (t: Travail, c: Consigne): boolean =>
-  (c.travaux.includes(t.genre) || (t.ouvrage !== undefined && c.travaux.includes(t.ouvrage))) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
+  (c.travaux.includes(t.genre) || (t.ouvrage !== undefined && c.travaux.includes(t.ouvrage))) && (!c.zone || dansLaZone(c.zone, t)) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
 /** Ranger attend que le personnage du joueur n'ait plus rien à faire (`rangerAuRepos`), sauf les vivres qu'il rentrait déjà entre deux travaux : les œufs, et tous sans le réglage des cultures. Jamais ce qui est promis. */
 const rangeEnPassant = (m: Monde, p: Personne, { cle, transport: r }: Travail): boolean => {
   const s = m.sim.rangeSeul !== false && r && estNourriture(r.ressource) ? stockDe(m, cle.slice(2)) : undefined;

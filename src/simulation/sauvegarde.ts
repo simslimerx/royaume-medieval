@@ -28,6 +28,7 @@ import { relireSentiers } from './sentiers-etat';
 import { PALIERS } from '../donnees/cases';
 import { relireCases } from './cases';
 import { relireTriche } from './triche-etat';
+import { relireCases as relireZone } from './zone-peinte';
 import { relireCollecte, relireEntrepots, relireFabrication } from './entrepots-etat';
 import { relireLieux } from './noms-lieux-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
@@ -138,7 +139,7 @@ const consignes = (v: unknown): Consigne[] =>
   liste(v).flatMap((b): Consigne[] => {
     const travaux = Array.isArray(b['travaux']) ? b['travaux'].filter((g): g is GenreTravail => typeof g === 'string' && Object.hasOwn(TRAVAUX, g)) : [];
     const [zone, parcelleId] = [b['zone'], texte(b['parcelleId'])];
-    return travaux.length ? [{ travaux, ...(point(zone) && { zone: { x: zone.x, y: zone.y, rayon: positif((zone as unknown as Brut)['rayon'], 1) } }), ...(parcelleId && { parcelleId }) }] : [];
+    return travaux.length ? [{ travaux, ...(point(zone) && { zone: relireZone((zone as unknown as Brut)['cases']) ?? { x: zone.x, y: zone.y, rayon: positif((zone as unknown as Brut)['rayon'], 1) } }), ...(parcelleId && { parcelleId }) }] : [];
   });
 const PLAINTES_LUES: readonly Plainte['raison'][] = ['impaye', 'faim', 'froid', 'sans_toit', 'epuise'];
 function contratLu(c: Brut): ContratOuvrier {

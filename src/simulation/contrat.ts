@@ -143,6 +143,11 @@ export interface Ordre {
 }
 
 /**
+ * Où un travail se fait : un rond, ou, peinte au doigt, les cases de `cases` (`zone-peinte.ts`) ; le rond est alors celui qui les contient toutes.
+ * Une rangée par ligne : [y, début, fin, début, fin…], fins exclues, du haut vers le bas.
+ */
+export interface ZoneDeTravail { x: number; y: number; rayon: number; cases?: readonly (readonly number[])[] }
+/**
  * Un ordre permanent : un travail à faire chaque jour jusqu'à nouvel ordre. La liste d'une personne se suit dans l'ordre :
  * le premier qui a quelque chose à faire.
  */
@@ -150,7 +155,7 @@ export interface Consigne {
   /** Sortes de travaux visées. */
   travaux: readonly GenreTravail[];
   /** Seulement dans ce rond. Pour les arbres, rochers et buissons, on y choisit soi-même ce qui n'est pas encore désigné. */
-  zone?: { x: number; y: number; rayon: number };
+  zone?: ZoneDeTravail;
   /** Seulement ce champ. */
   parcelleId?: string;
 }
