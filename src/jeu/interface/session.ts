@@ -1006,6 +1006,8 @@ export class Session implements EcouteurGestes {
     if (this.fileOuverte) return this.montrerFile(false);
     if (this.recolte.pointage) return this.recolte.pointer(this.camera.versMonde(ecran));
     if (this.dictee.zone) return this.dictee.toucher(ecran);
+    // La carte des zones se regarde, c'est tout.
+    if (this.dictee.carteOuverte) return;
     const p = this.camera.versMonde(ecran);
     this.ancre = p;
     if (this.toucherACote(p)) return;

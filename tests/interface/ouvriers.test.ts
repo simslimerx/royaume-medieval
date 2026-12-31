@@ -99,6 +99,39 @@ describe('engager et commander, en Agir', () => {
   });
 });
 
+describe('la carte des zones', () => {
+  /** Quarante employés, chacun sa zone. */
+  const quarante = (): typeof village => {
+    const sim = village.simulation!;
+    const modele = { ...personne(village, S.ID_JOUEUR), statut: 'solde' as const, ordres: [], contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 1e9 } };
+    const l = Array.from({ length: 40 }, (_, i) => ({ ...modele, id: `e${i}`, nom: i % 2 ? 'Aubin' : `Colin${i}`, consignes: [{ travaux: ['abattre' as const], zone: S.zonePeinte([{ x: 10 + i * 3, y: 20 }, { x: 11 + i * 3, y: 20 }])! }] }));
+    return { ...village, simulation: { ...sim, personnes: [personne(village, S.ID_JOUEUR), ...l] } };
+  };
+  it('au départ personne ; on coche ceux que l’on veut voir, un ou plusieurs, puis tous', () => {
+    const t = telephone(quarante());
+    let ferme = false;
+    t.s.dictee.voirLesZones(() => { ferme = true; });
+    const d = t.s.dictee;
+    expect([t.s.outil, d.employes.length, d.zonesDeTous!.length]).toEqual(['regarder', 40, 0]);
+    d.cocher('e3');
+    d.cocher('e7');
+    expect(d.zonesDeTous!.map((z) => z.couleur)).toEqual([d.employes[3]!.couleur, d.employes[7]!.couleur]);
+    d.cocher('e3');
+    expect([...d.coches]).toEqual(['e7']);
+    // Gardée tant que rien ne change : on la demande à chaque image.
+    expect(d.zonesDeTous).toBe(d.zonesDeTous);
+    d.cocher(null);
+    expect(d.zonesDeTous).toHaveLength(40);
+    d.cocher(null);
+    expect(d.zonesDeTous).toHaveLength(0);
+    // Quarante couleurs, et deux Aubin se distinguent par leur métier.
+    expect(new Set(d.employes.map((g) => g.couleur)).size).toBe(40);
+    expect(d.employes[1]!.nom).toMatch(/^Aubin, /);
+    t.s.revenir();
+    expect([ferme, d.zonesDeTous]).toEqual([true, null]);
+  });
+});
+
 describe('le marchand et le babillard, en Agir', () => {
   it('« Aller le voir » mène devant l’étal, puis Commerce s’ouvre tout seul', () => {
     const t = telephone(deplacer(avecMarchand(village), 'exemple-marchand', 26));

@@ -1,5 +1,6 @@
 import { ID_JOUEUR, ordonner } from './lectures';
 import { bouton, h } from './dom';
+import { icone } from './icones';
 import { insecables } from './mode';
 import type { Session } from './session';
 
@@ -16,14 +17,38 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
     if (qui && s.recolte.appliquer(ordonner(s.partie.etat, ID_JOUEUR, { genre: 'prevenir', personneId: qui }))) s.avis('Ton personnage va le lui dire.');
   }, 'Aller le lui dire');
   const finir = bouton('', () => s.dictee.quitter(), 'C’est tout');
+  /** La carte des zones : une petite barre, qui se déroule sur tous les employés. On coche ceux que l'on veut voir ; au départ, personne (demande du créateur). */
+  let ouverte = false;
+  let vue: unknown[] = [];
   const legende = h('div', 'legende-zones');
+  const carre = (couleur: string | null): HTMLElement => { const i = h('i', couleur ? '' : 'tous'); if (couleur) i.style.background = couleur; return i; };
+  function peindreLegende(): void {
+    const { employes: l, coches } = s.dictee;
+    if (vue.length && vue[0] === l && vue[1] === coches && vue[2] === ouverte) return;
+    const haut = legende.querySelector('.deroule-zones')?.scrollTop ?? 0;
+    vue = [l, coches, ouverte];
+    const eux = l.filter((g) => coches.has(g.id));
+    const lui = eux.length === 1 ? eux[0] : undefined;
+    const dit = !eux.length ? 'Choisir qui voir' : lui?.nom ?? (eux.length === l.length ? `Tous les employés (${l.length})` : `${eux.length} employés`);
+    const barre = bouton('barre-zones', () => { ouverte = !ouverte; peindreLegende(); }, carre(lui?.couleur ?? null), h('b', '', dit), icone('retour'));
+    barre.setAttribute('aria-expanded', String(ouverte));
+    const ligne = (id: string | null, nom: string, couleur: string | null): HTMLElement => {
+      const b = bouton('choix-zone', () => { s.dictee.cocher(id); peindreLegende(); }, h('span', 'boite-case'), carre(couleur), h('span', '', nom));
+      b.setAttribute('role', 'checkbox');
+      b.setAttribute('aria-checked', String(id === null ? eux.length === l.length : coches.has(id)));
+      return b;
+    };
+    legende.replaceChildren(barre, ...(ouverte ? [h('div', 'deroule-zones', ligne(null, 'Tous les employés', null), ...l.map((g) => ligne(g.id, g.nom, g.couleur)))] : []));
+    const liste = legende.querySelector('.deroule-zones');
+    if (liste) liste.scrollTop = haut;
+  }
   const element = h('div', 'dictee', texte, legende, peindre, effacer, vider, choisir, prevenir, finir);
   return {
     element,
     rafraichir() {
       const { enCours: e } = s.dictee;
       element.hidden = !e;
-      if (!e) return;
+      if (!e) return void document.documentElement.removeAttribute('data-carte-zones');
       texte.textContent = insecables(s.dictee.phrase());
       for (const b of [choisir, peindre, effacer, vider]) b.hidden = e.genre !== 'zone';
       peindre.setAttribute('aria-pressed', String(!s.dictee.gomme));
@@ -31,8 +56,12 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       vider.disabled = effacer.disabled = !s.dictee.cases?.acceptees.length;
       choisir.disabled = e.genre === 'zone' && !e.zone;
       prevenir.hidden = !s.dictee.attend;
-      legende.hidden = e.genre !== 'carte';
-      legende.replaceChildren(...s.dictee.legende.map((g) => { const p = h('i', ''); p.style.background = g.couleur; return h('span', '', p, g.nom); }));
+      const carte = e.genre === 'carte' && s.dictee.employes.length > 0;
+      element.classList.toggle('carte-zones', carte);
+      legende.hidden = !carte;
+      texte.hidden = carte;
+      document.documentElement.toggleAttribute('data-carte-zones', e.genre === 'carte');
+      if (carte) peindreLegende(); else ouverte = false;
       finir.textContent = e.genre === 'zone' ? 'Annuler' : e.genre === 'carte' ? 'Fermer' : 'C’est tout';
     },
   };

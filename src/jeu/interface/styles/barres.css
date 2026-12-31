@@ -313,10 +313,20 @@
 .dictee { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); font-size: 14px; line-height: 1.25; width: min(380px, calc(100vw - 24px)); }
 .dictee[hidden] { display: none; }
 .dictee > span { flex: 1 0 100%; }
-.legende-zones { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; }
-.legende-zones[hidden] { display: none; }
-.legende-zones span { display: inline-flex; align-items: center; gap: 6px; }
-.legende-zones i { width: 16px; height: 16px; border: 1.5px solid var(--encre); border-radius: 4px; }
+.legende-zones[hidden], .dictee > span[hidden] { display: none; }
+/* La carte des zones : une barre, « Fermer » à côté, et la liste qui se déroule dessous. */
+.dictee.carte-zones { flex-wrap: nowrap; align-items: flex-start; padding: 6px; }
+.legende-zones { flex: 1; min-width: 0; }
+.barre-zones, .choix-zone { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 0 10px; text-align: left; }
+.barre-zones { border: 1px solid var(--trait); border-radius: 10px; }
+.barre-zones b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.barre-zones .icone { width: 16px; height: 16px; color: var(--accent); transform: rotate(-90deg); transition: transform 0.15s; }
+.barre-zones[aria-expanded='true'] .icone { transform: rotate(90deg); }
+.legende-zones i { flex: none; width: 18px; height: 18px; border: 1.5px solid var(--encre); border-radius: 4px; }
+.legende-zones i.tous { background: conic-gradient(#2f6fd0 0 25%, #e0572e 0 50%, #8a3fb0 0 75%, #12a5a0 0); }
+.deroule-zones { max-height: min(46vh, 340px); margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.choix-zone { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); font-size: 15px; }
+.dictee.carte-zones > button { flex: none; }
 .dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }
@@ -352,3 +362,8 @@
 .se-tient { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; background-repeat: no-repeat; background-size: 0 100%; }
 .se-tient.tenu { background-image: linear-gradient(color-mix(in srgb, var(--trait) 45%, transparent) 0 0); animation: tenir 480ms linear forwards; }
 @keyframes tenir { from, 25% { background-size: 0 100%; } to { background-size: 100% 100%; } }
+
+/* La carte des zones : le pays, la petite barre déroulante, et rien d'autre (demande du créateur). */
+:root[data-carte-zones] #jeu > :not(canvas, .annonces), :root[data-carte-zones] #jeu > .annonces > :not(.dictee) { display: none !important; }
+:root[data-carte-zones] #jeu > .annonces { top: calc(8px + env(safe-area-inset-top)) !important; }
+.dictee.carte-zones .legende-zones:has(.deroule-zones) { flex-basis: 100%; }

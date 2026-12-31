@@ -328,8 +328,8 @@
 .case-file { display: flex; align-items: center; width: 100%; box-sizing: border-box; border-bottom: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); text-align: left; }
 .case-file { min-height: 44px; gap: 9px; padding: 5px 10px; font-size: 13px; line-height: 1.25; }
 .boite-case { flex: none; position: relative; width: 20px; height: 20px; border: 2px solid var(--trait); border-radius: 5px; background: var(--carte); box-sizing: border-box; }
-.case-file[aria-checked='true'] .boite-case { border-color: var(--actif); background: var(--actif); }
-.case-file[aria-checked='true'] .boite-case::after { content: ''; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid var(--actif-texte); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(.case-file, .choix-zone)[aria-checked='true'] .boite-case { border-color: var(--actif); background: var(--actif); }
+:is(.case-file, .choix-zone)[aria-checked='true'] .boite-case::after { content: ''; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid var(--actif-texte); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 @media (orientation: landscape) { .carte-file { max-height: calc(100% - 102px); } }
 .bureau .carte-file { max-height: 49%; }
 

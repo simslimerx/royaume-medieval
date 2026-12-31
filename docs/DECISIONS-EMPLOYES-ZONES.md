@@ -18,7 +18,7 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 - **Choisir un travail** : une seule barre qui se déroule de haut en bas, un travail par ligne ; elle réunit « Ou partout » et « Un travail précis » (plus de bulles). Le nom sur une ligne, puis « une ligne seulement » de description, ou rien si le nom suffit. Approuvé.
 - **Alerte** seulement si personne ne peut régler le problème ; le mot est au-dessus de la personne.
 - **Absent** : ses tâches l'attendent, alerte après une journée. **Parti** : sa liste reste et se donne à un autre. **Copier une liste** : la copie est à part. **L'hiver** : les champs en pause, sans alerte.
-- **Carte des zones** : une couleur par employé, hachures aux chevauchements.
+- **Carte des zones** : une couleur par employé, hachures aux chevauchements. Elle s'ouvre comme en mode Regarder, « rien en bas, rien en haut », sauf une petite barre déroulante : tous les employés, à cocher, un ou plusieurs ; au départ, personne.
 - **Le personnage du joueur est à part** : « Deux choses différentes. »
 - **Anciennes parties** : « Tout le monde tout de suite », avec un message clair à l'ouverture.
 
@@ -74,6 +74,6 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 
 - Étape 1 (débloquer) : construite, APPROUVÉE par lui le 31 décembre (« approuvé par moi »). L'accord pour mettre en ligne reste à demander, en un seul bloc. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
 - Étape 2 (page Gens) : construite, APPROUVÉE par lui le 31 décembre. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
-- Étape 3 (zones de travail) : construite. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
+- Étape 3 (zones de travail) : construite, APPROUVÉE par lui le 31 décembre. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étapes 4 à 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
 - À la toute fin, une seule fois : refaire les empreintes (`*-identite.test.ts`, `socle-chapitre-4`, `chapitre-4-allume`), après avoir prouvé que seules les règles voulues les changent.

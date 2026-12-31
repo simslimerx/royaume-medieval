@@ -664,7 +664,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const b = s.bureau ? bureau.place(l) : null;
     if (b) placeBarre = b.colonne;
     else if (barres.outils.offsetParent) placeBarre = paysage ? l - zone(barres.outils).left : haut - zone(barres.outils).top;
-    const fixe = placeBarre;
+    // La carte des zones prend tout l'écran : la barre du bas n'y est pas.
+    const fixe = s.dictee.carteOuverte ? 0 : placeBarre;
     // Le clavier du téléphone couvre le bas de la page : pendant une recherche, le tiroir se pose au-dessus de lui.
     const v = window.visualViewport;
     const touches = s.cherche && v ? Math.max(0, Math.round(haut - v.height - v.offsetTop)) : 0;
