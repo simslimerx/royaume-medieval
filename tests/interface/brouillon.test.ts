@@ -78,6 +78,7 @@ const TRACES: [string, 'neuve' | 'batie', (t: Tel) => void][] = [
   }],
   ['une clôture', 'neuve', (t) => trait(t, 'cloture_piquets', [[0, 0], [6, 0]])],
   ['une haie', 'neuve', (t) => trait(t, 'haie', [[0, 0], [6, 0]])],
+  ['un rang de vigne', 'neuve', (t) => trait(t, 'rang_vigne', [[0, 0], [6, 0], [6, 5]])],
   ['un enclos', 'neuve', (t) => trait(t, 'cloture_piquets', CARRE)],
   ['un muret', 'neuve', (t) => mur(t, [[0, 8], [10, 8]], 'muret')],
   ['un sol, dans la maison', 'batie', (t) => { t.s.prendreSol('gravier'); t.glisser([[o.x + 1, o.y + 2], [o.x + 4, o.y + 2]]); }],
@@ -104,14 +105,15 @@ describe.each([[true], [false]])('ouvrages payants : %s', (payants) => {
     expect(net(t.s.partie.etat)).toEqual(net(jumelle.s.partie.etat));
     expect([t.s.partie.pas, t.s.partie.enTrace]).toEqual([avant, false]);
   }, 60000);
-  it.each(TRACES)('%s : « Bâtir » le commande', (_nom, base, tracer) => {
+  it.each(TRACES)('%s : « Bâtir » le commande', (nom, base, tracer) => {
     const [t, jumelle] = [pays(avec(bases[base], payants)), pays(avec(bases[base], payants))];
     tracer(t);
     const trace = t.s.partie.etat;
     contexte(t.s).actions.at(-1)!.faire();
     expect([t.s.partie.enTrace, t.s.tiroir]).toEqual([false, 'construire']);
     for (const k of ['maisons', 'enceintes', 'traces', 'dallages'] as const) expect(t.s.partie.etat[k], k).toEqual(trace[k]);
-    if (!payants) return;
+    // La vigne est toujours un chantier, même quand le reste au mètre est gratuit.
+    if (!payants && nom !== 'un rang de vigne') return;
     for (const x of [t, jumelle]) deuxJours(x);
     // Cette fois la simulation s'en occupe : elle n'est plus celle de la jumelle.
     expect(t.s.partie.etat.simulation).not.toEqual(jumelle.s.partie.etat.simulation);

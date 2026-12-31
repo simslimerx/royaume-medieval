@@ -1,0 +1,173 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import { coutExterieur, coutMeuble } from '../../src/economie';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { contexte } from '../../src/jeu/interface/actions';
+import { lireLigne } from '../../src/jeu/interface/construire/ligne';
+import { detailDe, modelesDe } from '../../src/jeu/interface/construire/modeles';
+import { sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { allumer } from '../../src/jeu/interface/morceaux';
+import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
+import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
+import { avancer, commencer, lireRang, niveauObjet } from '../../src/simulation';
+import { telephone } from './outils';
+
+/** Les productions du chapitre 6 dans le tiroir unique de Construire : où elles sont, à partir de quand, à quel prix ; et la vigne, du tracé à la terre. */
+type Tel = ReturnType<typeof telephone>;
+let o: { x: number; y: number };
+let base: EtatJeu;
+beforeAll(() => {
+  vi.spyOn(performance, 'now').mockReturnValue(0);
+  brancherCarte(generateur, climatPour);
+  const r = commencer(nouvellePartieCarte({ taille: 'petite', graine: 7 }));
+  if (!r.ok) throw new Error(r.raison);
+  const e = allumer(sansCaravane(r.etat), true);
+  o = { x: Math.floor(carteDe(e)!.depart.x) + 24, y: Math.floor(carteDe(e)!.depart.y) + 24 };
+  const s = e.simulation!;
+  base = { ...e, simulation: { ...s, stocks: s.stocks.map((x, i) => (i ? x : { ...x, contenu: { ...x.contenu, bois: 400, graines_plants: 200, pain: 300 } })) } };
+}, 120000);
+afterAll(() => void vi.restoreAllMocks());
+
+const auNiveau = (niveau: number): EtatJeu => ({ ...base, simulation: { ...base.simulation!, richesse: { ...base.simulation!.richesse!, rang: Math.ceil(niveau / 5), niveau } as never } });
+const pays = (e: EtatJeu = base): Tel => {
+  const t = telephone(e);
+  Object.assign(t.s.camera.vue, { cx: o.x + 3, cy: o.y + 3, echelle: 24 });
+  return t;
+};
+/** Chaque chose, sa section, sa case, et le nom que lui donnent les niveaux. */
+const PLACES: readonly (readonly [cle: string, section: string, case_: string, regle: string])[] = [
+  ['meuble/table_couture', 'travailler', 'Ateliers', 'meuble/table_couture'], ['meuble/pupitre_copiste', 'travailler', 'Ateliers', 'meuble/pupitre_copiste'], ['meuble/etabli_orfevre', 'travailler', 'Ateliers', 'meuble/etabli_orfevre'],
+  ['meuble/tapis_noue', 'decorer', 'Tapis', 'meuble/tapis_noue'], ['meuble/bibliotheque', 'ranger', 'Armoire', 'meuble/bibliotheque'], ['meuble/coffret_etoiles', 'decorer', 'Objets', 'meuble/coffret_etoiles'],
+  ['mobilier/four_verrier', 'ateliers', 'Fours', 'dehors/four_verrier'], ['mobilier/pressoir', 'ateliers', 'Pressoir', 'dehors/pressoir'], ['mobilier/petite_serre', 'abris', 'Serre', 'dehors/petite_serre'], ['mobilier/grande_serre', 'abris', 'Serre', 'dehors/grande_serre'],
+  ['exterieur/rang_vigne', 'clotures', 'Vigne', 'nature/rang_vigne'], ['ouverture/fenetre_croisillons', 'maison', 'Fenêtre', 'ouverture/fenetre_croisillons'], ['ouverture/vitrail', 'maison', 'Fenêtre', 'ouverture/vitrail'],
+];
+const trouver = (t: Tel, cle: string) => sectionsDe(t.s.partie.etat).flatMap((x) => x.cases.flatMap((c) => modelesDe(t.s, c.quoi).filter((m) => m.cle === cle).map((m) => ({ section: x.id, nom: c.nom, q: c.quoi, m }))));
+
+describe('dans le tiroir de Construire', () => {
+  it.each(PLACES)('%s : dans « %s », case « %s », une seule fois, caché tant que c’est trop haut', (cle, section, nom, regle) => {
+    const niveau = niveauObjet(regle)!;
+    expect(niveau).toBeGreaterThan(3);
+    // On le voit et on le pose trois niveaux d'avance.
+    // Une fenêtre à croisillons sert à vivre : elle est libre, et se montre toujours.
+    if (cle !== 'ouverture/fenetre_croisillons') expect(trouver(pays(auNiveau(niveau - 4)), cle)).toEqual([]);
+    const la = trouver(pays(auNiveau(niveau - 3)), cle);
+    expect(la.map((x) => [x.section, x.nom])).toEqual([[section, nom]]);
+    expect(la[0]!.m.acquis).toBeUndefined();
+  });
+  it('le riz se sème dans la case Champ', () => {
+    const t = pays(auNiveau(20));
+    expect(trouver(t, 'culture/riz').map((x) => [x.section, x.nom])).toEqual([['champs', 'Champ']]);
+  });
+  it('le prix sous la liste est celui de la recette, au mètre pour la vigne', () => {
+    const t = pays(auNiveau(30));
+    for (const [cle] of PLACES) {
+      const [{ q, m }] = trouver(t, cle) as [ReturnType<typeof trouver>[number]];
+      const d = detailDe(t.s, q, m);
+      if (cle.startsWith('ouverture/')) continue;
+      const id = cle.split('/')[1]!;
+      const { materiaux } = cle.startsWith('meuble/') ? coutMeuble(id) : coutExterieur(id, 1);
+      expect(Object.fromEntries(d.lignes.map((l) => [l.ressource, l.voulu])), cle).toEqual(materiaux);
+    }
+    const [v] = trouver(t, 'exterieur/rang_vigne');
+    expect(detailDe(t.s, v!.q, v!.m)).toMatchObject({ temps: 'Prix pour un mètre' });
+  });
+  it('chaque fenêtre dit si elle est vitrée, et compte son verre', () => {
+    const t = pays(auNiveau(30));
+    const l = sectionsDe(t.s.partie.etat).flatMap((x) => x.cases).find((c) => c.nom === 'Fenêtre')!;
+    const dit = Object.fromEntries(modelesDe(t.s, l.quoi).map((m) => { const d = detailDe(t.s, l.quoi, m); return [m.entree!.id, [d.temps, d.lignes.some((x) => x.ressource === 'verre')]]; }));
+    expect(dit).toEqual({
+      volet_bois: ['Sans vitre', false], toile_ciree: ['Sans vitre', false], fenetre_croisillons: ['Vitrée : garde la chaleur', true], fenetre_losanges: ['Vitrée : garde la chaleur', true],
+      fenetre_saillie: ['Vitrée : garde la chaleur', true], vitrail: ['Vitrée : garde la chaleur', true],
+    });
+  });
+});
+
+describe('la vigne', () => {
+  const tracer = (t: Tel, points: [number, number][]): void => {
+    t.s.placer({ genre: 'trace', type: 'rang_vigne', modele: 0 });
+    for (const [x, y] of points) t.toucher(o.x + x, o.y + y);
+  };
+  const bouton = (t: Tel, id: string): void => { const a = contexte(t.s).actions.find((x) => x.id === id); if (!a) throw new Error(`pas de ${id} : ${contexte(t.s).actions.map((x) => x.id).join()}`); a.faire(); };
+  const prix = (t: Tel): string[] => lireLigne(t.s)!.morceaux.map((m) => `${m.texte}${m.ressource ? ` ${m.ressource}` : ''}`.replace(/\u00a0/g, ' '));
+  const heures = (t: Tel, n: number): void => { t.s.partie.reprendre(); t.s.partie.reglerVitesse(5); const h = (): number => (t.s.partie.etat.horloge.jour ?? 0) * 24 + t.s.partie.etat.horloge.heure; for (const debut = h(); h() - debut < n;) t.s.partie.avancer(1); };
+  const plants = (t: Tel): number => t.s.partie.monde.simulation!.bilan.utilise.graines_plants ?? 0;
+  /** Un rang de onze mètres, en deux traits, bâti puis planté. */
+  const plantee = (e = base): Tel => {
+    const t = pays(e);
+    tracer(t, [[0, 0], [6, 0], [6, 5]]);
+    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois']);
+    bouton(t, 'batir');
+    t.s.changerOutil('agir');
+    t.s.partie.vivre(avancer(t.s.partie.etat, 24 * 8));
+    expect([plants(t), t.s.partie.etat.simulation!.chantiers.length]).toEqual([22, 0]);
+    return t;
+  };
+  it('annulée puis refaite dans les six heures : c’est la même, et elle ne se paie pas deux fois', () => {
+    const t = plantee();
+    t.s.annuler();
+    t.s.annuler();
+    heures(t, 2);
+    t.s.refaire();
+    t.s.refaire();
+    expect(t.s.partie.enTrace).toBe(false);
+    heures(t, 48);
+    expect([plants(t), t.s.partie.etat.simulation!.chantiers.length]).toEqual([22, 0]);
+    expect(lireRang(t.s.partie.etat, t.s.partie.etat.traces[0]!.id)).not.toBeNull();
+  }, 60000);
+  it('arrachée pour de bon, Refaire la rend à bâtir, avec son prix : rien ne se replante ni ne se paie sans « Bâtir »', () => {
+    const t = plantee();
+    t.s.annuler();
+    t.s.annuler();
+    heures(t, 12);
+    const sans = t.s.partie.monde;
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.main, t.s.partie.monde.traces.length]).toEqual([true, expect.objectContaining({ type: 'rang_vigne' }), 0]);
+    expect(t.s.message?.texte).toMatch(/touche Bâtir pour la replanter/);
+    t.s.refaire();
+    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois']);
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Effacer le tracé', 'Bâtir']);
+    heures(t, 48);
+    expect(plants(t)).toBe(22);
+    bouton(t, 'annuler-ouvrage');
+    expect([t.s.partie.etat.traces, t.s.partie.enTrace]).toEqual([sans.traces, false]);
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.etat.traces.length]).toEqual([true, 1]);
+    bouton(t, 'batir');
+    heures(t, 24 * 4);
+    expect(plants(t)).toBe(44);
+  }, 60000);
+  it('ce qui vient après elle dans Refaire attend « Bâtir »', () => {
+    const t = plantee();
+    t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
+    t.batir(o.x - 4, o.y);
+    t.s.changerOutil('agir');
+    for (let i = 0; i < 3; i++) t.s.annuler();
+    heures(t, 12);
+    t.s.refaire();
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.peutRefaire]).toEqual([true, false]);
+    const { etat } = t.s.partie;
+    t.s.partie.refaire();
+    expect(t.s.partie.etat).toBe(etat);
+    bouton(t, 'batir');
+    t.s.refaire();
+    expect([t.s.partie.etat.traces.length, t.s.partie.etat.exterieurs.at(-1)!.type]).toEqual([1, 'chene']);
+  }, 60000);
+  it('« Arracher » demande Oui ; retracée aussitôt au même endroit, elle ne coûte rien', () => {
+    const t = plantee(auNiveau(20));
+    t.s.ouvrirConstruire('clotures');
+    t.s.selection.choisir({ genre: 'trace', traceId: t.s.partie.etat.traces[0]!.id });
+    const { actions } = contexte(t.s);
+    expect(actions.map((a) => a.libelle)).toEqual(expect.arrayContaining(['Copier', 'Arracher']));
+    expect(actions.map((a) => a.libelle)).not.toContain('Déplacer');
+    bouton(t, 'supprimer');
+    expect([t.s.partie.etat.traces.length, t.s.construire.question?.titre]).toEqual([1, 'Arracher cette vigne ?']);
+    t.s.construire.repondre();
+    expect(t.s.partie.etat.traces).toHaveLength(0);
+    tracer(t, [[0, 0], [6, 0]]);
+    expect(prix(t)).toEqual(['6 m', 'Encore en terre : rien à payer']);
+    bouton(t, 'batir');
+    heures(t, 48);
+    expect(plants(t)).toBe(22);
+  }, 60000);
+});

@@ -89,7 +89,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   ] },
   // Où l'on transforme : ce qui se posait avant dans Village et dans Champs.
   { id: 'ateliers', nom: 'Ateliers', sortes: [
-    mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier', 'four_verrier', 'pressoir'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('cuve_tanneur', 'Tannerie'),
+    mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier', 'four_verrier'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('cuve_tanneur', 'Tannerie'), seul('pressoir', 'Pressoir'),
     seul('banc_polisseur', 'Marbrerie'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'), seul('meule_affuter', 'Meule à affûter'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [

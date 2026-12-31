@@ -9,7 +9,7 @@ import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
-import { culturesActives, estCouverte } from '../lectures';
+import { culturesActives, estCouverte, metresAPlanter } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
@@ -42,6 +42,8 @@ function tour(s: Session, avant: EtatJeu, type: string): number {
   const long = (e: EtatJeu): number => e.traces.filter((t) => t.type === type).reduce((n, t) => n + longueurTrace(t.trace, t.ferme), 0);
   return Math.max(0, long(s.guides.apercu ?? s.partie.etat) - long(avant)) + (s.guides.apercu ? 0 : s.trace.visee?.r.ok ? s.trace.visee.trait.longueur : 0);
 }
+/** De ces mètres de vigne, ce qu'il faut vraiment planter : un rang que l'on vient d'effacer, retracé au même endroit, est encore en terre et ne coûte rien. */
+const aPlanter = (s: Session, avant: EtatJeu, l: number): number => Math.min(l, Math.max(0, metresAPlanter(s.guides.apercu ?? s.partie.etat) - metresAPlanter(avant)) + (s.guides.apercu ? 0 : s.trace.visee?.r.ok ? s.trace.visee.trait.longueur : 0));
 /** Mètres carrés de sol peint depuis le début de l'ouvrage. */
 function peint(etat: EtatJeu, avant: EtatJeu): number {
   const cases = (e: EtatJeu): number => (e.dallages ?? []).reduce((n, d) => n + nombreCases(d.cases), 0);
@@ -110,8 +112,10 @@ export function lireLigne(s: Session): Ligne | null {
     const nom = ficheExterieur(main.type)?.nom ?? 'Tracé';
     const l = k.avant ? tour(s, k.avant, main.type) : 0;
     if (l < 0.05) return { nom, morceaux: [{ texte: 'Glisse, ou touche chaque coin' }] };
-    const d = prixAuMetre(etat, { genre: 'trace', type: main.type }, l);
-    return { nom, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
+    const vigne = main.type === 'rang_vigne' && s.vit;
+    const paye = vigne ? aPlanter(s, k.avant!, l) : l;
+    const d = prixAuMetre(etat, { genre: 'trace', type: main.type }, paye);
+    return { nom, morceaux: [{ texte: metres(l) }, ...(paye > 0.05 && d.lignes.length ? enMorceaux(d.lignes) : [{ texte: vigne && paye <= 0.05 ? 'Encore en terre : rien à payer' : 'Gratuit' }])] };
   }
   if (main?.genre === 'materiau') return { nom: 'Toit', morceaux: [{ texte: 'Touche une maison' }] };
   if (!k.retouche) {

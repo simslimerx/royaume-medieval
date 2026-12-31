@@ -6,7 +6,7 @@ import { allumer } from '../../src/jeu/interface/morceaux';
 import { lireBande, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { boiteTerrain, brancherCarte, carteDe, nouvellePartieCarte, surfaceTerrain } from '../../src/modele';
-import { ID_JOUEUR, acheterTerrain, alertes, avancer, commencer, ordonner, reglerImportance } from '../../src/simulation';
+import { ID_JOUEUR, acheterTerrain, alertes, avancer, commencer, ordonner, lireRang, reglerImportance } from '../../src/simulation';
 import { remedier } from '../../src/jeu/interface/vivres';
 import { lireInstantane } from '../../src/jeu/interface/magasin';
 import { telephone } from './outils';
@@ -19,6 +19,8 @@ type Tel = ReturnType<typeof telephone>;
 let o: { x: number; y: number };
 let base: EtatJeu;
 let avecCaravane: EtatJeu;
+/** La même partie, avec un rang de vigne en terre. */
+let avecVigne: EtatJeu;
 /** Le bord de ma terre, à l'est. */
 let bord: { x: number; y: number };
 beforeAll(() => {
@@ -28,6 +30,7 @@ beforeAll(() => {
   if (!r.ok) throw new Error(r.raison);
   base = preparer(allumer(sansCaravane(r.etat), true));
   avecCaravane = preparer(allumer(r.etat, true));
+  avecVigne = planter(base);
   const b = boiteTerrain(base);
   bord = { x: b.x1, y: b.y0 + 20 };
 }, 120000);
@@ -49,6 +52,23 @@ function preparer(e: EtatJeu): EtatJeu {
   return { ...fini, horloge: { ...fini.horloge, vitesse: 1 }, simulation: { ...fini.simulation!, terrainOffert: 0, pieces: 5000 } };
 }
 afterAll(() => void vi.restoreAllMocks());
+/** Six mètres de vigne, plantés pour de bon. */
+function planter(e: EtatJeu): EtatJeu {
+  const t = telephone(e);
+  vigne(t, [[-14, 0], [-8, 0]]);
+  const fini = avancer(t.s.partie.etat, 24 * 6);
+  expect(fini.simulation!.chantiers).toHaveLength(0);
+  expect(lireRang(fini, fini.traces[0]!.id)).not.toBeNull();
+  // Au niveau 20 : à celui de la partie neuve, un rang ne se copie pas.
+  const s = fini.simulation!;
+  return { ...fini, horloge: { ...fini.horloge, vitesse: 1 }, simulation: { ...s, terrainOffert: 0, pieces: 5000, richesse: { ...s.richesse!, rang: 4, niveau: 20 } as typeof s.richesse } };
+}
+function vigne(t: Tel, points: [number, number][]): void {
+  t.s.placer({ genre: 'trace', type: 'rang_vigne', modele: 0 });
+  voir(t, { x: o.x - 14, y: o.y });
+  for (const [x, y] of points) t.toucher(o.x + x, o.y + y);
+  bouton(t, 'batir');
+}
 
 const voir = (t: Tel, p: { x: number; y: number }, echelle = 24): void => void Object.assign(t.s.camera.vue, { cx: p.x + 3, cy: p.y + 3, echelle });
 /** La partie telle qu'elle vit, sans le tracé : ce que garderait la page si on la fermait là. */
@@ -86,6 +106,9 @@ const peindre = (t: Tel, travail: 'creuser' | 'agrandir', largeur: number, loin:
 const laMaison = (t: Tel): void => { t.s.changerOutil('batir'); t.s.selection.choisir({ genre: 'maison', maisonId: t.s.partie.etat.maisons[0]!.id }); };
 const chene = (t: Tel): { genre: 'exterieur'; exterieurId: string } => ({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.at(-1)!.id });
 
+const leRang = (t: Tel): void => { t.s.ouvrirConstruire('clotures'); voir(t, { x: o.x - 14, y: o.y }); t.s.selection.choisir({ genre: 'trace', traceId: t.s.partie.etat.traces[0]!.id }); };
+const fenetres = (t: Tel): (string | undefined)[] => t.s.partie.etat.maisons[0]!.ouvertures.filter((x) => x.type === 'fenetre').map((x) => x.style);
+
 /** `fait` : pour de bon, avec ou sans tracé. `refuse` : pas tant qu'un tracé attend. `payees` : les pièces doivent baisser. */
 const COMMANDES: [string, 'fait' | 'refuse', (t: Tel) => void, 'payees'?][] = [
   ['Creuser à cheval, Acheter, Oui', 'fait', (t) => { peindre(t, 'creuser', 5, 12); bouton(t, 'acheter-creuser'); expect(t.s.lireAchat()).not.toBeNull(); t.s.repondreAchat(true); }, 'payees'],
@@ -101,6 +124,21 @@ const COMMANDES: [string, 'fait' | 'refuse', (t: Tel) => void, 'payees'?][] = [
   ['semer un champ', 'fait', (t) => { t.s.prendreChamp('legumes'); voir(t, o); t.glisser([[o.x + 10, o.y + 10], [o.x + 16, o.y + 10]]); t.s.validerPinceau(); }],
   ['poser un arbre', 'fait', (t) => { t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 }); t.batir(o.x - 4, o.y + 5); bouton(t, 'terminer'); }],
   ['poser un meuble', 'fait', (t) => { t.s.placer({ genre: 'meuble', type: 'lit_bois', modele: 0 }); t.batir(o.x + 2, o.y + 2); bouton(t, 'terminer'); }],
+  ...['table_couture', 'pupitre_copiste', 'etabli_orfevre', 'tapis_noue', 'coffret_etoiles'].map((type): [string, 'fait', (t: Tel) => void] => [`poser : ${type}`, 'fait', (t) => { const n = t.s.partie.etat.meubles.length; t.s.placer({ genre: 'meuble', type, modele: 0 }); t.batir(o.x + 2.5, o.y + 2); expect(t.s.partie.etat.meubles).toHaveLength(n + 1); bouton(t, 'terminer'); }]),
+  ...['four_verrier', 'pressoir', 'petite_serre', 'grande_serre'].map((type): [string, 'fait', (t: Tel) => void] => [`poser : ${type}`, 'fait', (t) => { const n = t.s.partie.etat.exterieurs.length; t.s.placer({ genre: 'exterieur', type, modele: 0 }); t.batir(o.x - 10, o.y - 10); expect(t.s.partie.etat.exterieurs).toHaveLength(n + 1); bouton(t, 'terminer'); }]),
+  ['percer une fenêtre vitrée', 'fait', (t) => { t.s.placer({ genre: 'ouverture', type: 'fenetre', style: 'fenetre_croisillons' }); t.batir(o.x + 2.5, o.y); expect(fenetres(t)).toEqual(['fenetre_croisillons']); bouton(t, 'terminer'); }],
+  ['vitrer une fenêtre', 'fait', (t) => {
+    t.s.placer({ genre: 'ouverture', type: 'fenetre', style: 'volet_bois' });
+    t.batir(o.x + 2.5, o.y);
+    bouton(t, 'terminer');
+    const m = t.s.partie.etat.maisons[0]!;
+    t.s.selection.choisir({ genre: 'ouverture', maisonId: m.id, ouvertureId: m.ouvertures.find((x) => x.type === 'fenetre')!.id });
+    bouton(t, 'modele');
+    t.choisir('ouverture/fenetre_croisillons');
+    expect(fenetres(t)).toEqual(['fenetre_croisillons']);
+  }],
+  ['semer du riz', 'fait', (t) => { t.s.prendreChamp('riz'); voir(t, o); t.glisser([[o.x + 10, o.y + 10], [o.x + 16, o.y + 10]]); t.s.validerPinceau(); expect(t.s.partie.etat.simulation!.parcelles.map((p) => p.culture)).toContain('riz'); }],
+  ['planter une vigne', 'fait', (t) => { vigne(t, [[-14, 0], [-8, 0]]); expect(t.s.partie.etat.traces).toHaveLength(1); }],
   ['poser une pancarte', 'fait', (t) => { t.s.placer({ genre: 'exterieur', type: 'panneau', modele: 0 }); t.batir(o.x - 4, o.y + 5); t.s.finirEcriture(true); }],
   ['Copier un arbre', 'fait', (t) => { t.s.ouvrirConstruire('arbres'); t.s.selection.choisir(chene(t)); bouton(t, 'dupliquer'); t.batir(o.x - 4, o.y + 5); }],
   ['Déplacer un arbre', 'fait', (t) => { t.s.ouvrirConstruire('arbres'); t.s.selection.choisir(chene(t)); bouton(t, 'entiere'); voir(t, o); t.glisser([[o.x - 4, o.y], [o.x - 4, o.y + 4]]); bouton(t, 'batir'); }],
@@ -111,6 +149,11 @@ const COMMANDES: [string, 'fait' | 'refuse', (t: Tel) => void, 'payees'?][] = [
   ['changer l’heure', 'fait', (t) => t.s.partie.reglerHeure(15)],
   ['mettre en pause, relancer', 'fait', (t) => { t.s.partie.basculerPause(); t.s.partie.basculerPause(); }],
   ['coller une partie', 'fait', (t) => t.s.partie.reprendreCopie({ etat: { ...base, exterieurs: base.exterieurs.slice(1) }, plans: null })],
+];
+const DE_LA_VIGNE: typeof COMMANDES = [
+  ['planter un second rang', 'fait', (t) => { vigne(t, [[-14, 3], [-8, 3]]); expect(t.s.partie.etat.traces).toHaveLength(2); }],
+  ['Copier un rang', 'fait', (t) => { leRang(t); bouton(t, 'dupliquer'); t.batir(o.x - 11, o.y + 3); expect(t.s.partie.etat.traces).toHaveLength(2); }],
+  ['Arracher un rang, Oui', 'fait', (t) => { leRang(t); bouton(t, 'supprimer'); expect(t.s.partie.etat.traces).toHaveLength(1); t.s.construire.repondre(); expect(t.s.partie.etat.traces).toHaveLength(0); }],
 ];
 const laCaravane = (t: Tel): void => { const id = t.s.partie.etat.simulation!.caravane!.objetId!; const e = t.s.partie.etat.exterieurs.find((x) => x.id === id)!; t.s.ouvrirConstruire('abris'); voir(t, e); t.s.selection.choisir({ genre: 'exterieur', exterieurId: id }); };
 const DE_LA_CARAVANE: typeof COMMANDES = [
@@ -154,6 +197,7 @@ describe('pendant qu’un tracé attend « Bâtir »', () => {
     pareil('deux jours plus tard');
   };
   it.each(COMMANDES)('%s (%s) : rien de créé, rien de perdu', essai(() => base), 60000);
+  it.each(DE_LA_VIGNE)('une vigne en terre, %s (%s) : rien de créé, rien de perdu', essai(() => avecVigne), 60000);
   it.each(DE_LA_CARAVANE)('la caravane, %s (%s) : rien de créé, rien de perdu', essai(() => avecCaravane), 60000);
 });
 

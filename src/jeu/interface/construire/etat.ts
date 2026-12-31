@@ -173,9 +173,11 @@ export class Construire {
     this.outil = null;
     return retire;
   }
-  /** Refaire va rendre un tracé jamais bâti : on reprend ce qui l'avait tracé, et « Bâtir » attend de nouveau. */
-  reprendre(): void {
+  /** Refaire va rendre un tracé jamais bâti : on reprend ce qui l'avait tracé, et « Bâtir » attend de nouveau. `main` : ce qu'il faut tenir, quand on le sait. */
+  reprendre(main?: Main): void {
     const { s, retire: r } = this;
+    if (s.partie.enBrouillon && s.partie.enTrace) return;
+    if (main) return void s.placer(main);
     if (s.partie.enBrouillon) return;
     if (r && 'quoi' in r && r.cible) {
       if (s.visite || s.outil === 'terrain') s.changerOutil('batir');

@@ -5,7 +5,8 @@ import {
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
 import { unir } from '../../modele/masque';
-import { avancerPartie } from './lectures';
+import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';
+import { avancerPartie, metresAPlanter } from './lectures';
 import { reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
@@ -24,8 +25,8 @@ export class Partie {
    * sont jamais du tracé : `etat` et `monde` ont toujours les mêmes.
    */
   private brouillon: { monde: EtatJeu; pas: number; passe: Historique['passe']; base: EtatJeu } | null = null;
-  /** Pour chaque pas que Refaire peut rendre : le monde d'où comptait ce tracé, ou null si c'était bâti. Un tracé ne revient qu'en tracé. */
-  private aRefaire: readonly (EtatJeu | null)[] = [];
+  /** Pour chaque pas que Refaire peut rendre : le monde d'où comptait ce tracé, ou null si c'était bâti ; un tracé ne revient qu'en tracé. `depuis` : le pas de la simulation où ce qui était bâti a été annulé. */
+  private aRefaire: readonly { base: EtatJeu | null; depuis?: number }[] = [];
   /** Augmente à chaque changement autre que l'heure qui passe. */
   version = 0;
   plans: readonly PlanPersonnel[] = [];
@@ -52,7 +53,8 @@ export class Partie {
     return peutAnnuler(this.h);
   }
   get peutRefaire(): boolean {
-    return peutRefaire(this.h);
+    // Ce qui était bâti ne se rend pas au milieu d'un tracé : « Bâtir » d'abord.
+    return peutRefaire(this.h) && !(this.enTrace && !this.trace);
   }
   get vide(): boolean {
     const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces, simulation } = this.etat;
@@ -82,7 +84,21 @@ export class Partie {
   }
   /** Ce que Refaire rendrait est-il un tracé qui n'a jamais été bâti ? */
   get refaitUnTrace(): boolean {
-    return !!this.aRefaire[0];
+    return !!this.trace;
+  }
+  /**
+   * Refaire rendrait-il une vigne arrachée pour de bon ? Ses ceps sont perdus : la rendre telle quelle la ferait payer une seconde fois sans le dire.
+   * Elle revient donc en tracé, avec son prix, et « Bâtir » la replante. Plus tôt, elle est encore en terre et ne coûte rien.
+   */
+  get refaitUneVigne(): boolean {
+    const [r, apres, { present }] = [this.aRefaire[0], this.h.futur[0], this.h];
+    const { simulation } = present;
+    if (!r || r.base || r.depuis === undefined || !apres || !simulation || simulation.pas - r.depuis < DELAI_DEMOLITION * 60) return false;
+    return metresAPlanter({ ...apres, simulation }) > metresAPlanter(present) + 0.05;
+  }
+  /** Si Refaire rend un tracé, le monde d'où il compte. */
+  private get trace(): EtatJeu | null {
+    return this.aRefaire[0]?.base ?? (this.refaitUneVigne ? this.h.present : null);
   }
   /** « Bâtir » : le tracé entre dans la partie, tel qu'on le voit. */
   confirmer(): void {
@@ -97,7 +113,7 @@ export class Partie {
     this.brouillon = null;
     if (h.present === b.monde) return false;
     this.h = { ...h, present: this.duMonde(b.monde, b.monde), passe: b.passe, futur: enTrace ? [h.present] : h.futur, geste: null };
-    if (enTrace) this.aRefaire = [b.base];
+    if (enTrace) this.aRefaire = [{ base: b.base }];
     this.pas = b.pas;
     this.changer();
     return enTrace;
@@ -211,14 +227,15 @@ export class Partie {
     const { etat } = this;
     this.pas--;
     this.h = annuler(this.h);
-    this.aRefaire = [b ? b.base : null, ...this.aRefaire];
+    this.aRefaire = [{ base: b ? b.base : null, ...(!b && etat.simulation && { depuis: etat.simulation.pas }) }, ...this.aRefaire];
     if (b) this.h = passerLeTemps(this.h, this.pas === b.pas ? this.duMonde(b.monde, b.monde) : this.duMonde(reporter(b.base, this.etat, b.monde), b.monde));
     else this.solder(etat);
     this.changer();
   }
   refaire(): void {
     if (!this.peutRefaire) return;
-    const base = this.aRefaire[0] ?? null;
+    const vigne = this.refaitUneVigne;
+    const base = this.trace;
     // Un tracé jamais bâti revient à bâtir.
     if (base && !this.brouillon) this.ouvrirBrouillon();
     const b = this.brouillon;
@@ -228,7 +245,7 @@ export class Partie {
     this.pas++;
     this.h = refaire(h);
     this.aRefaire = this.aRefaire.slice(1);
-    if (b && base) this.h = passerLeTemps(this.h, this.duMonde(reporter(base, h.futur[0]!, b.monde), b.monde));
+    if (b && base) this.h = passerLeTemps(this.h, this.duMonde(vigne ? this.h.present : reporter(base, h.futur[0]!, b.monde), b.monde));
     else this.solder(etat);
     this.changer();
   }

@@ -160,6 +160,13 @@ export function planterLeRang(m: Monde, t: TracePose, mesure: number): void {
   }
   ecrire(m, { ceps });
 }
+/** Les mètres de vigne que ces tracés veulent et qui ne sont pas en terre : ce qu'il faudra planter, et payer. Des ceps effacés depuis moins de `DELAI_DEMOLITION` y sont encore. */
+export function metresAPlanter(etat: EtatJeu): number {
+  const s = etat.simulation;
+  if (!s) return 0;
+  const la = s.ouvrages ? s.ouvrages.bouts.filter((b) => b.cle === CLE) : s.treilles?.ceps ?? vieuxRangs(etat.traces.filter((t) => estRang(t) && estFait(etat, t.id)));
+  return metresDe(uneFois(etat.traces.filter(estRang).flatMap(traceVoulue), la));
+}
 export const cepsEnTrop = (m: Pick<Monde, 'sim'>): boolean => !!m.sim.treilles?.ceps?.some((c) => c.ote !== undefined);
 /** Ce que plus aucun rang ne veut attend quelques heures, puis s'arrache ; retracé avant, il est rendu tel quel. */
 export function arracherLesRangs(m: Monde): void {

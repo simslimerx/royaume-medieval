@@ -892,10 +892,12 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
     if (!this.peutRefaire) return;
-    if (this.partie.refaitUnTrace) this.construire.reprendre();
+    const vigne = this.partie.refaitUneVigne;
+    if (this.partie.refaitUnTrace) this.construire.reprendre(vigne ? { genre: 'trace', type: 'rang_vigne', modele: 0 } : undefined);
     const avant = this.partie.etat;
     this.partie.refaire();
     if (!this.permis(avant, this.partie.etat)) this.partie.annuler();
+    else if (vigne) this.avis('Cette vigne est arrachée depuis trop longtemps : touche Bâtir pour la replanter.', 'info', true);
   }
 
   private dejaDit = '';

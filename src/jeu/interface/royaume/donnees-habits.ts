@@ -1,7 +1,7 @@
 import { BIJOUX, estBijou } from '../../../donnees/recettes';
 import { BIJOUX_CHEZ_SOI } from '../../../simulation/donnees/roles';
 import { ESTIME_HABITS_MAX, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES } from '../../../simulation/donnees/habits';
-import { leSeigneur, malusDe, refusDeTenue, regardDeFamille } from '../../../simulation/tenue';
+import { malusDe, refusDeTenue, regardDeFamille } from '../../../simulation/tenue';
 import type { EtatJeu } from '../../contrat';
 import { ID_JOUEUR, type VuePlaces, inventaire, lireBijoux, lirePlaces, sure } from '../lectures';
 
@@ -37,15 +37,16 @@ export const quiAttend = sure('quiAttend', (etat: EtatJeu): Attente[] => {
   const sim = etat.simulation;
   if (!sim?.roles?.tenue) return [];
   const m = { sim, etat };
-  const accueil = lirePlaces(etat, ID_JOUEUR)?.accueil ?? [];
+  const { accueil = [], seigneur } = lirePlaces(etat, ID_JOUEUR) ?? {};
   const familles = (sim.familles?.familles ?? []).filter((f) => f.etape === 'installee' && f.membres.length);
-  return [...familles.map((f) => regardDeFamille(m, f)), leSeigneur(m)].flatMap((r): Attente[] => {
+  const lesFamilles = familles.map((f) => regardDeFamille(m, f)).flatMap((r): Attente[] => {
     const [refus, prix] = [refusDeTenue(m, r), malusDe(m, r)];
-    if (!prix || (refus === null && r.id === 'suzerain')) return [];
-    // Le seigneur attend l'habit de TON rang : cette ligne-là n'est jamais « refusée ». Son remède est la seconde phrase de son refus.
+    if (!prix) return [];
     const remede = refus === null ? undefined : accueil.find((a) => a.cran === r.attend)?.remede ?? refus.slice(refus.indexOf('. ') + 2);
     return [{ nom: r.nom, plusieurs: !!r.plusieurs, habit: HABIT_DU_CRAN[r.attend - 1]!, prix, ...(remede !== undefined && { remede }) }];
   });
+  // Le seigneur a sa propre ligne : il attend l'habit de TON rang. Tant qu'il te reçoit, il n'en dit rien.
+  return [...lesFamilles, ...(seigneur?.accueil === 'refus' ? [{ nom: seigneur.nom, plusieurs: false, habit: HABIT_DU_CRAN[seigneur.cran - 1]!, prix: seigneur.prix, ...(seigneur.remede !== undefined && { remede: seigneur.remede }) }] : [])];
 }, []);
 
 /** Un seul mot pour tous : ceux qui refusent d'abord, sinon ceux qui attendent mieux. */

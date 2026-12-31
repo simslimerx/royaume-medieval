@@ -18,5 +18,7 @@ export type { VueRang } from '../treilles';
 export const recenserVignes = (etat: EtatJeu): ResultatTache => (!etat.simulation || etat.simulation.seulement || etat.simulation.ouvrages || etat.simulation.treilles?.ceps || !etat.traces.some((t) => t.type === treilles.RANG) ? { ok: true, etat } : commander(etat, (m) => treilles.recenserLesRangs(m)));
 /** Ce qui est planté d'un rang et ce qui ne l'est pas encore, pour le dessin ; null : tout l'est. */
 export const lireRangEnChantier = sure('lireRangEnChantier', () => (etat: EtatJeu, traceId: string): ReturnType<typeof treilles.rangEnChantier> => { const m = etat.simulation && !etat.simulation.seulement ? lire(etat) : null; return m && treilles.rangEnChantier(m, traceId); }, (): null => null);
+/** Combien de mètres de vigne sont tracés et pas encore en terre : ce que « Bâtir » fera planter. */
+export const metresAPlanter = sure('metresAPlanter', () => (etat: EtatJeu): number => treilles.metresAPlanter(etat), (): number => 0);
 /** Un rang de vigne : ce qu'il donnera, ce qu'il demande ; null : ce n'en est pas un. Le travail s'ordonne par `{ genre: 'cueillir', exterieurId: <le tracé> }`. */
 export const lireRang = sure('lireRang', () => (etat: EtatJeu, traceId: string): treilles.VueRang | null => { const m = etat.simulation && !etat.simulation.seulement ? lire(etat) : null; return m && treilles.vueRang(m, traceId); }, (): null => null);

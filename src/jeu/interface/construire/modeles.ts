@@ -8,7 +8,7 @@ import type { EtatJeu } from '../../contrat';
 import { pieceToutePrete } from '../caravane';
 import { TRAVAUX } from '../chercher';
 import { type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
-import { type IdCulture, devisAuMetre } from '../lectures';
+import { type IdCulture, devisAuMetre, estVitree } from '../lectures';
 import { type Dispo, LIBRE, lireVersion, ouverture, versionsOffertes, vit } from '../meubler/donnees';
 import { recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
 import type { Session } from '../session';
@@ -72,7 +72,9 @@ export function prixMatiere(etat: EtatJeu, e: EntreeCatalogue, q = 1, fini = fal
   if (pieceToutePrete(etat, genre, e.id)) return { temps: DANS_LA_CARAVANE, lignes: [] };
   const r = essayer(() => recettePoste(genre as 'mur', e.id));
   const par = fini ? '' : PAR[e.source] ?? '';
-  return { temps: par && `Prix pour ${par.replace(/^le /, 'un ')}`, lignes: r ? enLignes(etat, Object.fromEntries(Object.entries(r.materiaux).map(([x, n]) => [x, n! * q])) as Quantites, !fini && !!par) : [], ...(raison && { note: raison }) };
+  // Seul le verre garde la chaleur : cela se lit avant de choisir une fenêtre.
+  const vitre = genre === 'fenetre' ? (estVitree(e.id) ? 'Vitrée : garde la chaleur' : 'Sans vitre') : '';
+  return { temps: vitre || (par && `Prix pour ${par.replace(/^le /, 'un ')}`), lignes: r ? enLignes(etat, Object.fromEntries(Object.entries(r.materiaux).map(([x, n]) => [x, n! * q])) as Quantites, !fini && !!par) : [], ...(raison && { note: raison }) };
 }
 /** Un sol peint dehors, une clôture, un pont : selon la simulation, tout à zéro tant que ces ouvrages sont gratuits. */
 export function prixAuMetre(etat: EtatJeu, o: Parameters<typeof devisAuMetre>[1], q: number, exact = false): Detail {
