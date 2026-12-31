@@ -15,7 +15,7 @@ import { estFait } from './bati';
 import { ID_JOUEUR } from './donnees/depart';
 import { BABILLARD, ETAL, PARLER, VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
-import { grilleDe, voieLibre } from './grille';
+import { grilleDe, jointAPied, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
@@ -42,15 +42,17 @@ export function auPresDe(m: Monde, p: Personne): string | null {
   if (q) return q.etal ? 'du marchand' : /^[aeiouyhàâéèêëîïôœùûAEIOUYHÀÂÉÈÊËÎÏÔŒÙÛ]/.test(q.nom) ? `d’${q.nom}` : `de ${q.nom}`;
   return p.etage === undefined && m.etat.exterieurs.some((x) => x.type === BABILLARD.type && la(x, PARLER.babillard) && estFait(m.etat, x.id)) ? 'du babillard' : null;
 }
-/** Le personnage du joueur est-il devant l'étal ? À portée de voix ne suffit pas : on ne traite pas depuis chez soi, à travers un mur. */
+/** Le personnage du joueur est-il devant l'étal, sur la même rive ? À portée de voix ne suffit pas : on ne traite pas depuis chez soi, à travers un mur. */
 export function devantLEtal(m: Monde, marchand: Personne): boolean {
   const p = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
   if (!p || p.etage !== marchand.etage) return false;
   const la = placeDuClient(marchand);
-  return Math.hypot(p.x - la.x, p.y - la.y) <= la.portee + ETAL.portee && voieLibre(grilleDe(m.etat, m.labours, p.etage), p, marchand);
+  const g = grilleDe(m.etat, m.labours, p.etage);
+  // Lui parler sans mur, et pouvoir venir jusqu'à la place du client : la toile, elle, barre la ligne droite.
+  return Math.hypot(p.x - la.x, p.y - la.y) <= la.portee + ETAL.portee && voieLibre(g, p, marchand) && jointAPied(g, p, la, PARLER.detour);
 }
-/** Deux personnes face à face, sans mur entre elles : on engage quelqu'un en lui parlant de près, pas depuis chez soi. */
-export const faceAFace = (m: Monde, a: Personne, b: Personne): boolean => a.etage === b.etage && Math.hypot(a.x - b.x, a.y - b.y) < PARLER.visiteur && voieLibre(grilleDe(m.etat, m.labours, a.etage), a, b);
+/** Deux personnes face à face, sans mur ni rivière entre elles : on engage quelqu'un en lui parlant de près, pas depuis chez soi. */
+export const faceAFace = (m: Monde, a: Personne, b: Personne): boolean => a.etage === b.etage && Math.hypot(a.x - b.x, a.y - b.y) < PARLER.visiteur && jointAPied(grilleDe(m.etat, m.labours, a.etage), a, b, PARLER.detour);
 /** Celui qui a donné l'ordre se fait-il entendre ? On s'entend toujours soi-même. */
 export function entend(m: Monde, p: Personne, donnePar: string): boolean {
   const de = m.sim.personnes.find((q) => q.id === donnePar);

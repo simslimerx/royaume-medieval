@@ -3,6 +3,8 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { brancherCarte } from '../../src/modele';
 import * as S from '../../src/simulation';
+import { ouvrir } from '../../src/simulation/monde';
+import { faceAFace } from '../../src/simulation/ordres';
 import { placeDuClient } from '../../src/simulation/commerce';
 import { avecAccueil, jours, pret } from '../simulation/joueur';
 import { tracerPiece } from '../modele/outils';
@@ -151,5 +153,46 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     expect(S.lireCommerce(e)!.raison).toBeUndefined();
     e = S.avancer(S.finirLaHalte(e), 0.1);
     expect(moi(e).activite.halte).toBeUndefined();
+  });
+  /** Un canal de tant de mètres, aussi long qu'il faut, entre lui et ce qui est au nord. */
+  const canal = (e: EtatJeu, y: number, large: number, x: number, demi: number): EtatJeu => {
+    const cases = Array.from({ length: (2 * demi + 1) * large }, (_, i) => ({ x: Math.floor(x) - demi + (i % (2 * demi + 1)), y: y + Math.floor(i / (2 * demi + 1)), depuis: e.simulation!.pas }));
+    return { ...e, simulation: { ...e.simulation!, terrassement: { projets: [], fosses: [], remblais: [], ...e.simulation!.terrassement, canaux: cases } as NonNullable<NonNullable<EtatJeu['simulation']>['terrassement']> } };
+  };
+  it('de l’autre rive : ni vente, ni engagement ; un fossé que l’on enjambe, ou dont le bout est tout près, ne gêne pas', () => {
+    const large = 3;
+    // Debout sans sa toile : c'est là qu'on lui parle de plus loin.
+    const nu = { ...ouvert, simulation: { ...ouvert.simulation!, personnes: ouvert.simulation!.personnes.map((p) => { if (!p.etal) return p; const { halte: _h, reduite: _r, ...etal } = p.etal; return { ...p, etal }; }) } };
+    const q = marchand(nu)!;
+    const y = Math.floor(q.y) + 1;
+    const pose = (e: EtatJeu) => ({ ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, x: q.x, y: y + large + 0.05, chemin: [], ordres: [] } : p)) } });
+    const sec = pose(nu);
+    const long = pose(canal(nu, y, large, q.x, 30));
+    const court = pose(canal(nu, y, large, q.x, 1));
+    const etroit = pose(canal(nu, y, 1, q.x, 30));
+    expect(S.lireCommerce(sec)!.raison).toBeUndefined();
+    expect(S.lireCommerce(long)!.raison).toBe('Approche-toi du marchand.');
+    expect(S.echanger(long, { bois: 1 }, {})).toMatchObject({ ok: false, raison: 'Approche-toi du marchand.' });
+    for (const e of [court, etroit]) expect(S.lireCommerce(e)!.raison).toBeUndefined();
+    const enFace = (e: EtatJeu) => { const m = ouvrir(e); return faceAFace(m, m.sim.personnes.find((p) => p.id === J)!, m.sim.personnes.find((p) => p.etal)!); };
+    expect([sec, long, court, etroit].map(enFace)).toEqual([true, false, true, true]);
+  });
+  /** Déjà devant l'étal, au travail, sans y avoir été envoyé. */
+  const auTravail = () => { const e = a(0, 0.4); return { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, activite: { genre: 'porter' as const, etape: 'aller' as const, lieu: { x: p.x + 30, y: p.y + 10, portee: 1 } } } : p)) } }; };
+  it('Commerce s’ouvre alors qu’il est déjà là, sans ordre : il s’arrête, et la vente se conclut plus tard', () => {
+    const e = S.sArreterALEtal(auTravail());
+    expect(moi(e).activite).toMatchObject({ genre: 'oisif', halte: true, reste: 3 });
+    expect(S.lireCommerce(S.avancer(e, 1))!.raison).toBeUndefined();
+    // Loin, ou pendant un besoin, ou envoyé ailleurs, on ne l'arrête pas.
+    for (const x of [a(9, 9), { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, activite: { genre: 'dormir' as const, etape: 'faire' as const } } : p)) } }]) expect(S.sArreterALEtal(x)).toBe(x);
+  });
+  it('fermée puis rouverte aussitôt, la page le retient encore ; sans page, il ne reste pas trois heures', () => {
+    const e = S.finirLaHalte(S.sArreterALEtal(auTravail()));
+    expect(moi(e).activite.reste).toBeCloseTo(0.05);
+    expect(moi(S.prolongerLaHalte(e)).activite.reste).toBe(3);
+    const t = telephone(S.sArreterALEtal(auTravail()));
+    t.s.changerOutil('agir');
+    t.s.avancer(0.6);
+    expect(moi(t.s.partie.etat).activite.reste).toBeLessThanOrEqual(1);
   });
 });

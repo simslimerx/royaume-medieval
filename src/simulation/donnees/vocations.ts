@@ -41,8 +41,8 @@ export const HALTE_ORDRE = 1;
 export const HALTE_TOUCHER = 3 / 60;
 /** Devant l'étal du marchand : à tant de mètres de la place du client, sans mur entre les deux. Il y reste au plus tant d'heures : le temps de choisir, la page Commerce ouverte. */
 export const ETAL = { portee: 1.2, halte: 3 };
-/** Envoyé auprès de quelqu'un à qui parler, il y reste `HALTE_ORDRE`, tant que l'autre est là (m) : `visiteur`, qui passe (marchand, messager, journalier) ; `tien`, quelqu'un à ta solde ; `babillard`. */
-export const PARLER = { visiteur: 5, tien: 2.5, babillard: 3 };
+/** Envoyé auprès de quelqu'un à qui parler, il y reste `HALTE_ORDRE`, tant que l'autre est là (m) : `visiteur`, qui passe (marchand, messager, journalier) ; `tien`, quelqu'un à ta solde ; `babillard`. Pour traiter ou engager, s'il y a de l'eau entre les deux, `detour` : le plus long tour à pied. */
+export const PARLER = { visiteur: 5, tien: 2.5, babillard: 3, detour: 9 };
 /** Heures pendant lesquelles on explique au joueur pourquoi un ordre n'a pas pu être suivi. */
 export const RAPPEL_REFUS = 6;
 /**
