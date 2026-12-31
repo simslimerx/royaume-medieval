@@ -22,7 +22,9 @@
 
 /* ── Une chose : son nom et ses matières ouvrent le détail ── */
 .nom-atelier { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 2px; padding: 3px 0; text-align: left; font-size: 14px; line-height: 1.2; }
-.nom-atelier[aria-expanded] > b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 3px 0 7px; border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+/* La flèche suit le dernier mot : jamais seule à la ligne. */
+.nom-atelier[aria-expanded] > b { padding-right: 17px; }
+.nom-atelier[aria-expanded] > b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 -15px 0 7px; border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
 .nom-atelier[aria-expanded='true'] > b::after { transform: translateY(0) rotate(225deg); }
 .mats-atelier { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; font-size: 12.5px; line-height: 1.2; color: var(--encre-douce); }
 .mats-atelier > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
