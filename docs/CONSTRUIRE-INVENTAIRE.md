@@ -121,5 +121,8 @@ Rien de ce qui est tracé n'est dans la partie : ni chantier, ni livraison, ni p
 | « Effacer le tracé », « Retour », Échap, changer d'outil | Le tracé s'en va, la partie est exactement celle d'avant ; Refaire le rend, toujours à bâtir | `brouillon`, `conservation`, écran `chantier` |
 | Acheter ou creuser un terrain, semer, poser, copier, déplacer, enlever, démolir, la caravane, un pont | Le tracé s'en va, puis cela se fait pour de bon, une seule fois | `conservation`, `pont`, écran `terre` |
 | Un ordre ou un achat dans Royaume, une réponse sur un parchemin | Fait pour de bon ; le tracé reste à bâtir | `conservation` |
+| Boire, Rentrer, Creuser, Poser, une annonce, un visiteur | Passe toujours : le tracé s'en va d'abord, et on le dit | `conservation`, écran `soif` |
+| Lire Royaume, la bande des réserves, les alertes | Le tracé n'y paraît pas | `conservation`, écran `chantier` |
+| Fermer ou recharger la page | Le tracé est perdu, et on le dit au retour | écran `chantier` |
 | Un ordre d'une fiche ou d'une carte, un réglage ou un achat venu d'une autre page | Refusé : « Ton tracé attend d'abord : touche Bâtir, ou Effacer le tracé, puis recommence. » | `conservation` |
 | L'heure, la vitesse, une porte ouverte | Valent pour la partie ; le tracé reste | `brouillon`, `conservation` |
