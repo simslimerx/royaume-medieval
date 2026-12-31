@@ -1,0 +1,105 @@
+/* La petite carte de quelqu'un : une famille, une rencontre, une maison laissée (`carteGens.ts`). Au pouce, au-dessus de la barre ; à droite quand le téléphone est couché. */
+.carte-gens { --bon: #3d6b1f; --sur-accent: #fff6e0; position: absolute; z-index: 3; left: 50%; bottom: calc(var(--bas, 68px) + 10px); transform: translateX(-50%); display: flex; flex-direction: column; width: 264px; max-width: calc(100% - 12px); max-height: calc(100% - var(--bas, 68px) - 130px); border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 6px 22px rgb(0 0 0 / 0.53); overflow: hidden; }
+:root[data-moment='nuit'] .carte-gens { --bon: #a9c97e; --sur-accent: #1c1410; }
+.carte-gens :is(.bon, .bon > b) { color: var(--bon); }
+.carte-gens :is(.mal, .mal > b) { color: var(--accent); }
+.tete-gens { flex: none; display: flex; align-items: center; min-height: 54px; padding: 0 4px 0 0; }
+/* Le portrait ferme la carte : 55 pixels de large, et toute la hauteur, pour le doigt. */
+.portrait-tete { flex: none; align-self: stretch; display: flex; align-items: center; min-height: 44px; padding: 0 8px 0 9px; }
+.image-gens { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--fond); }
+.image-gens > .portrait { width: 38px; height: 38px; }
+.image-gens > .icone { width: 22px; height: 22px; }
+.tete-gens p { flex: 1; min-width: 0; padding: 7px 0; }
+.tete-gens p > b { display: block; font: 700 16px/1.15 var(--serif); color: var(--titre); overflow-wrap: anywhere; }
+.tete-gens p > span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.2; }
+/* 44 pixels pour le doigt ; la case sombre du « i » ouvert, plus petite à l'œil. */
+.carte-gens .tete-gens > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
+.tete-gens .icone { width: 20px; height: 20px; }
+.infos-gens[aria-pressed='true'] { border-radius: 14px; background: var(--actif) content-box; padding: 4px; color: var(--actif-texte); }
+.corps-gens { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; }
+
+/* Ce qu'ils demandent. */
+.encadre-gens { margin: 0 8px 8px; padding: 8px; border: 1px solid var(--accent); border-radius: 10px; }
+.encadre-gens > :is(b, span) { display: block; margin: 0 2px; line-height: 1.25; }
+.encadre-gens > b { font-size: 14px; color: var(--accent); }
+.encadre-gens > span { font-size: 12.5px; color: var(--encre-douce); }
+.encadre-gens > div { display: flex; gap: 6px; margin-top: 7px; }
+.encadre-gens button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); font-size: 13px; font-weight: 600; }
+.carte-gens button.fort { border-color: var(--accent); background: var(--accent); color: var(--sur-accent); }
+.carte-gens button:disabled { opacity: 0.5; }
+
+/* Leur bonheur, leur chantier, l'état d'une maison. */
+.rangee-gens { display: flex; align-items: center; gap: 9px; padding: 7px 12px 9px; border-top: 1px solid var(--trait); }
+.rangee-gens > .icone { width: 21px; height: 21px; }
+.rangee-gens > div { flex: 1; min-width: 0; }
+.rangee-gens p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.rangee-gens p > b { font-size: 13.5px; }
+.rangee-gens p > b:not([class]), .rangee-gens p > b[class=''] { color: var(--encre); }
+.rangee-gens.avec-geste p { flex-direction: column; }
+.rangee-gens > button { flex: none; min-width: 64px; min-height: 44px; padding: 0 11px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.carte-gens .jauge-recolte { height: 6px; margin: 4px 0 0; }
+.encadre-gens + .cases-gens, .rangee-gens + .rangee-gens { border-top: 0; }
+.rangee-gens + .rangee-gens { padding-top: 0; }
+
+/* Quatre renseignements ; quatre gestes. */
+.cases-gens { display: grid; gap: 5px; padding: 0 8px 8px; }
+.cases-gens > div { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 6px 1px 5px; border: 1px solid var(--trait); border-radius: 9px; background: color-mix(in srgb, var(--fond) 45%, var(--carte)); }
+.cases-gens > .mal { border-color: var(--accent); }
+.cases-gens .icone { width: 19px; height: 19px; color: var(--encre-douce); }
+.cases-gens :is(b, em) { max-width: 100%; white-space: nowrap; line-height: 1.25; }
+.cases-gens b { font-size: 13.5px; }
+.cases-gens em { font-style: normal; font-size: 11px; color: var(--encre-douce); }
+.gestes-gens { display: flex; gap: 5px; padding: 8px; border-top: 1px solid var(--trait); }
+.gestes-gens > button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; min-height: 46px; padding: 4px 1px; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+.gestes-gens > .mal { color: var(--accent); }
+.gestes-gens .icone { width: 18px; height: 18px; }
+.gestes-gens b { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.phrase-gens + .phrase-gens { margin-top: -5px; }
+.phrase-gens { padding: 0 12px 9px; font-size: 12.5px; line-height: 1.3; color: var(--encre-douce); }
+
+/* Derrière le « i ». */
+.plis-gens { border-top: 1px solid var(--trait); }
+.plis-gens > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; text-align: left; font-size: 13px; }
+.plis-gens > button > b { flex: 1; font-size: 13.5px; }
+.plis-gens > button > span { color: var(--encre-douce); }
+.plis-gens > button .icone { width: 16px; height: 16px; }
+.plis-gens > button[aria-expanded='true'] .icone { transform: rotate(180deg); }
+.plis-gens > * + button { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.pli-gens { padding: 0 12px 7px; }
+.pli-gens > p { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; padding: 3px 0; font-size: 13px; line-height: 1.3; }
+.pli-gens b { margin-left: auto; font-weight: 600; text-align: right; }
+.plis-gens + .encadre-gens { margin-top: 8px; }
+
+:has(> .carte-gens:not([hidden])) > .fluidite { visibility: hidden; }
+@media (orientation: landscape) { .carte-gens { left: auto; right: calc(var(--cote, 0px) + 8px); bottom: calc(var(--bas, 0px) + 8px); transform: none; max-height: calc(100% - var(--bas, 0px) - 66px); } }
+@media (orientation: landscape) and (min-height: 600px) { .carte-gens { right: calc(var(--cote, 0px) + 16px); bottom: calc(var(--bas, 0px) + 16px); } }
+
+/* Une rencontre : à quel point vous vous plaisez, et les deux seuils, un petit trait chacun. */
+.amour-gens { padding: 7px 12px 9px; border-top: 1px solid var(--trait); }
+.amour-gens > p { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; line-height: 1.25; }
+.amour-gens b { font-size: 13.5px; }
+.amour-gens p > span { font-size: 13px; font-weight: 600; color: var(--encre-douce); }
+.barre-gens { position: relative; display: block; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--trait) 70%, transparent); }
+.barre-gens > i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.barre-gens > em { position: absolute; top: -3px; width: 2px; height: 15px; margin-left: -1px; border-radius: 1px; background: var(--encre); }
+.qui-gens { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; padding: 0 12px 9px; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.qui-gens > span { display: flex; align-items: center; gap: 5px; }
+.qui-gens b { font-weight: 400; }
+.qui-gens .icone { width: 16px; height: 16px; }
+.qui-gens + .encadre-gens { margin-top: 1px; }
+.carte-rencontre .gestes-gens > button { min-height: 62px; }
+.carte-rencontre .gestes-gens .icone { width: 20px; height: 20px; }
+.carte-rencontre .gestes-gens b { font-size: 12px; }
+.gestes-gens em { font-style: normal; font-size: 11px; line-height: 1.25; white-space: nowrap; color: var(--encre-douce); }
+.gestes-gens > .fort em { color: inherit; }
+.gestes-gens > .refus :is(b, .icone) { opacity: 0.5; }
+.gestes-gens > .refus em { color: var(--accent); }
+
+/* Téléphone couché : des cases plus basses, sans leur image, pour que les boutons se voient. */
+@media (orientation: landscape) and (max-height: 430px) {
+  .cases-gens .icone { display: none; }
+  .tete-gens { min-height: 46px; }
+  .tete-gens p { padding: 4px 0; }
+  .rangee-gens { padding: 5px 12px 7px; }
+  .gestes-gens { padding: 6px 8px; }
+}

@@ -5,6 +5,7 @@ import { contient, versMonde } from '../../modele/geometrie';
 import { pieceSous } from '../../modele';
 import type { Marque } from '../contrat';
 import type { Action } from './actions';
+import { COMMUN } from './construire/sections';
 import {
   type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, racheterMaison, refusLogement,
   refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison,
@@ -34,6 +35,9 @@ export class Familles {
   private readonly ralenties = new Set<string>();
   private attente = 0;
 
+  /** Celui que l'on a cliqué pour ouvrir la carte ; null : leur terre, ou leur maison. */
+  clique: string | null = null;
+
   constructor(private readonly s: Session) {}
 
   private get etat() {
@@ -58,13 +62,18 @@ export class Familles {
   /** La famille sous ce doigt : quelqu'un, ou sa terre. Un toit fermé cache qui est dessous. */
   sous(p: Vec): string | null {
     if (!this.la) return null;
-    const ouverts = this.s.toitsOuverts();
-    const portee = Math.max(PRES, this.s.camera.metres(PORTEE));
-    const qui = gens(this.etat).filter((g) => g.famille && !g.abri && !(g.lieu === 'dedans' && !ouverts.includes(g.maisonId!)) && Math.hypot(g.x - p.x, g.y - p.y) < portee).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-    if (qui) return qui.famille!;
+    const qui = this.passantSous(p)?.famille;
+    if (qui) return qui;
     const vide = laisseeEn(this.etat, p.x, p.y);
     if (vide) return vide;
     return this.maisonSous(p) ? null : (familleEn(this.etat, p.x, p.y)?.id ?? null);
+  }
+  /** Quelqu'un d'une famille, en personne ; pas sa terre. */
+  passantSous(p: Vec): ReturnType<typeof gens>[number] | null {
+    if (!this.la) return null;
+    const ouverts = this.s.toitsOuverts();
+    const portee = Math.max(PRES, this.s.camera.metres(PORTEE));
+    return gens(this.etat).filter((g) => g.famille && !g.abri && !(g.lieu === 'dedans' && !ouverts.includes(g.maisonId!)) && Math.hypot(g.x - p.x, g.y - p.y) < portee).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? null;
   }
   /** La maison d'une famille à cet endroit, une fois couverte : son toit s'ouvre comme un autre. */
   maisonSous(p: Vec): string | null {
@@ -77,6 +86,8 @@ export class Familles {
     this.question = null;
     this.s.maFamille.fermer();
     this.carte = { id, details };
+    const qui = this.s.ancre && this.passantSous(this.s.ancre);
+    this.clique = qui?.famille === id ? qui.id : null;
     this.s.tiroir = null;
     // Un seul panneau à la fois.
     this.s.fileOuverte = false;
@@ -115,8 +126,10 @@ export class Familles {
       return f && (f.etape === 'arrive' || f.etape === 'attend') ? { titre: `Refuser les ${f.nom} ?`, texte: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt' } : null;
     }
     const f = this.question && this.carte?.details ? this.lire() : null;
-    return f?.compte?.renvoyable ? { titre: `Renvoyer les ${f.nom} ?`, texte: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
+    return f?.compte?.renvoyable ? { titre: 'Renvoyer cette famille ?', texte: 'Ton estime baissera beaucoup', dit: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
   }
+  /** « Non ». */
+  renoncer(): void { this.question = null; }
   /** « Oui ». */
   repondre(): void {
     const { question } = this;
@@ -168,14 +181,17 @@ export class Familles {
     s.camera.recadrerTerrain();
     s.version++;
   }
-  /** « Commun » : on trace une zone dont le puits et le four serviront à tous. */
-  tracerCommun(): void {
+  /** La zone commune se trace depuis Construire : on y revient ensuite. */
+  private versConstruire = false;
+  /** On trace une zone dont le puits et le four serviront à tous. `retour` : revenir ensuite au tiroir de Construire. */
+  tracerCommun(retour = false): void {
     const { s } = this;
     this.carte = null;
     s.nouvelleAction();
     s.changerOutil('regarder');
     s.partie.suspendre();
     this.trace = { id: '', facon: 'loue', tri: null, maisonId: null, zone: { tri: null } };
+    this.versConstruire = retour;
     s.version++;
   }
   changerVente(vendre: boolean): void {
@@ -189,10 +205,18 @@ export class Familles {
     if (facon === 'maison' && !maisonsVides(this.etat).length) this.s.avis('Tu n’as pas de maison vide : il en faut une couverte, avec une porte, où personne ne dort.', 'limite', true);
     this.s.version++;
   }
+  /** On passe à autre chose : le tracé s'arrête, sans ramener nulle part. */
+  oublierTrace(): void {
+    this.versConstruire = false;
+    this.annulerTrace();
+  }
   annulerTrace(): void {
     if (!this.trace) return;
+    const { versConstruire } = this;
     this.trace = null;
+    this.versConstruire = false;
     this.s.partie.reprendre();
+    if (versConstruire) this.s.ouvrirCase(COMMUN);
     this.s.version++;
   }
   /** « Donner ». */
@@ -204,6 +228,7 @@ export class Familles {
       if (!t.zone.tri) return s.avis('Trace d’abord la zone avec le doigt.', 'limite');
       if (!s.recolte.appliquer(creerZoneCommune(this.etat, t.zone.tri.zone))) return;
       s.vibrer(12);
+      s.construire.noter(COMMUN);
       return this.annulerTrace();
     }
     if (t.facon === 'maison' ? !t.maisonId : !t.tri) return s.avis(t.facon === 'maison' ? 'Touche une de tes maisons vides.' : 'Trace d’abord leur terre avec le doigt.', 'limite');
@@ -254,7 +279,7 @@ export class Familles {
   actions(): Action[] {
     const t = this.trace!;
     const facon = (id: Facon, libelle: string, icone: Action['icone']): Action => ({ id: `facon-${id}`, libelle, icone, actif: t.facon === id, faire: () => this.changerFacon(id) });
-    const donner: Action = { id: 'donner', libelle: t.zone ? 'Valider' : 'Donner', icone: 'valider', principal: true, commande: 'valider', faire: () => this.donner() };
+    const donner: Action = { id: 'donner', libelle: t.zone ? 'Tracer' : 'Donner', icone: 'valider', principal: true, commande: 'valider', faire: () => this.donner() };
     if (t.zone) return [donner];
     if (t.facon === 'maison') return [
       { id: 'facon-terre', libelle: 'Une terre', icone: 'agrandir', faire: () => this.changerFacon('loue') }, { id: 'maison-louer', libelle: 'Louer', icone: 'maison', actif: !t.vendre, faire: () => this.changerVente(false) },

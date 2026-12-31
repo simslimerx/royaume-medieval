@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listerCatalogue, entreesDe } from '../../src/catalogue/index';
 import { MEUBLES } from '../../src/donnees/meubles';
+import { QUART, tournerDe } from '../../src/jeu/interface/edition';
 import { contexte } from '../../src/jeu/interface/actions';
 import { Partie, lireInstantane, surveillerStockage } from '../../src/jeu/interface/magasin';
 import { prixDe } from '../../src/jeu/interface/prix';
@@ -80,19 +81,25 @@ describe('l’objet reste en main', () => {
     arbres.slice(1).forEach((a, i) => expect(a.modele).not.toBe(arbres[i]!.modele));
     expect(new Set(arbres.map((a) => a.graine)).size).toBe(5);
     expect(t.pas()).toBe(5);
-    appuyer(t.s, 'terminer');
+    t.s.terminer();
     expect(t.s.main).toBeNull();
     t.toucher(8, 14);
     expect(t.s.partie.etat.exterieurs).toHaveLength(5);
   });
 
-  it('le tiroir se referme quand on y prend un objet, et revient avec « Terminer »', () => {
-    const { s } = telephone();
-    s.changerOutil('jardin');
-    s.prendreDuTiroir({ genre: 'exterieur', type: 'chene', modele: 0 });
-    expect(s.tiroir).toBeNull();
-    appuyer(s, 'terminer');
-    expect(s.tiroir).toBe('jardin');
+  it('le tiroir se referme quand on y prend un objet, et revient avec « Terminer », sur la même ligne', () => {
+    const t = telephone();
+    t.s.ouvrirConstruire('arbres');
+    t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
+    expect(t.s.tiroir).toBeNull();
+    t.batir(6, 9);
+    // Ensuite, un toucher par arbre.
+    t.toucher(12, 9);
+    t.toucher(9, 14);
+    expect([t.s.main?.genre, t.s.partie.etat.exterieurs.length, new Set(t.s.partie.etat.exterieurs.map((e) => e.modele)).size]).toEqual(['exterieur', 3, 3]);
+    appuyer(t.s, 'terminer');
+    expect([t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.liste?.case?.id, t.s.partie.etat.exterieurs.length]).toEqual([null, 'construire', 'arbres', 'd-chene', 3]);
+    expect(t.s.construire.recents).toEqual(['d-chene']);
   });
 
   it('un modèle choisi par le joueur est gardé', () => {
@@ -123,7 +130,7 @@ describe('l’objet reste en main', () => {
     t.s.changerOutil('meubler');
     t.s.prendre({ genre: 'meuble', type: 'chaise', modele: 0 });
     t.toucher(8, 9);
-    appuyer(t.s, 'tourner');
+    tournerDe(t.s, QUART);
     t.toucher(9.5, 9);
     for (const m of t.s.partie.etat.meubles) expect(m.angle).toBeCloseTo(Math.PI / 2, 5);
   });
@@ -133,7 +140,7 @@ describe('l’objet reste en main', () => {
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'trace', type: 'haie', modele: 0 });
     t.glisser([[4, 13], [9, 13]]);
-    appuyer(t.s, 'terminer');
+    t.s.terminer();
     t.glisser([[4, 15], [9, 15]]);
     expect(t.s.partie.etat.traces).toHaveLength(2);
     t.s.changerOutil('meubler');
@@ -237,27 +244,17 @@ describe('sauvegarde', () => {
   });
 });
 
-it('la barre d’une pièce montre au plus cinq actions, le reste derrière « Plus »', () => {
+it('le petit menu montre tout, sans « Plus », et ce qui efface vient en dernier', () => {
   const t = avecPiece();
   for (const [x, y] of [[8.5, 9], [6, 7], [8.5, 7]] as const) {
     t.toucher(x, y);
     const { actions } = contexte(t.s);
-    expect(actions.filter((a) => !a.second).length).toBeLessThanOrEqual(5);
-    // « Maison entière » n'existe plus : on déplace depuis la barre de la maison.
-    expect(actions.map((a) => a.libelle)).not.toContain('Maison entière');
+    expect(actions.length).toBeGreaterThan(1);
+    expect(actions.map((a) => a.libelle)).not.toContain('Plus');
+    const rouges = actions.map((a) => !!a.danger);
+    expect(rouges).toEqual([...rouges].sort((a, b) => Number(a) - Number(b)));
+    t.s.ouvrirConstruire();
   }
-});
-
-it('à la souris, toutes les actions sont dans la barre, sans « Plus », et ce qui efface vient en dernier', () => {
-  const t = avecPiece();
-  t.toucher(8.5, 9);
-  const auDoigt = contexte(t.s).actions;
-  expect(auDoigt.some((a) => a.second)).toBe(true);
-  t.s.souris = true;
-  const { actions } = contexte(t.s);
-  expect(actions.some((a) => a.second)).toBe(false);
-  expect(actions.map((a) => a.id).sort()).toEqual(auDoigt.map((a) => a.id).sort());
-  expect(actions.at(-1)!.danger).toBe(true);
 });
 
 it('un prix manquant ne casse rien : la fiche se montre sans encadré', () => {

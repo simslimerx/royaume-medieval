@@ -15,6 +15,7 @@ import type { Activite, Besoins, Chantier, Contenu, Ordre, Personne, Priorite } 
 import { ajouterTache, preparer } from './designation';
 import { ALLURE, CUISINE, GENE, SANTE, SIGNES } from './donnees/besoins';
 import { ABRIS } from './donnees/chantiers';
+import { boisAVenir } from './entames';
 import { BALUCHON, ID_JOUEUR } from './donnees/depart';
 import { CRUCHES, EQUIPEMENT_PUITS, GORGEES, OUTRE, POINTS_DEAU, PUITS, RESERVE, SOIF, VERRE } from './donnees/soif';
 import { TRAVAUX } from './donnees/travaux';
@@ -233,6 +234,25 @@ function ouBoire(m: Monde, p: Personne, soif: number, sansFin = false): Source |
   }
   return mieux;
 }
+/** Là où il irait boire à cet instant ; null : nulle part. Son outre est sur lui. */
+export const versLaBoisson = (m: Monde, p: Personne): Vec | null => { const s = ouBoire(m, p, 1); return s ? s.lieu ?? { x: p.x, y: p.y } : null; };
+/** Il puise une gorgée pour quelqu'un d'autre, là où il est venu la chercher ; faux : on a vidé la cruche avant lui. */
+export const puiserPourUnAutre = (m: Monde, de: string): boolean => {
+  if (de === 'eau') return true;
+  if (!de.startsWith('k:')) return puiserA(m, de);
+  const s = stockDe(m, de.slice(2));
+  const r = s && verreDe(s.contenu);
+  if (!s || !r) return false;
+  prendre(m, s, r, CUISINE.verre);
+  noter(m, 'mange', r, CUISINE.verre);
+  return true;
+};
+/** On lui a porté à boire. */
+export const abreuver = (p: Personne): Personne => desaltere(p);
+/** Où un bien portant va chercher à boire pour un autre : jamais son outre. */
+export const eauPourUnAutre = (m: Monde, p: Personne): Activite | null => { const s = ouBoire(m, { ...p, id: '' }, 1); return s && s.lieu ? versLEau(s) : null; };
+/** Il est à bout et il a soif : boire au plus près, sans attendre ni prendre la cruche. */
+export const boireAuPlusPres = (m: Monde, p: Personne): Activite | null => { const s = ouBoire(m, p, 1); return s && versLEau(s); };
 const versLEau = (s: Source): Activite => (s.lieu ? { genre: 'boire', etape: 'aller', de: s.de, lieu: { ...s.lieu } } : { genre: 'boire', etape: 'faire', de: s.de, reste: SOIF.gourde });
 
 /** Ce que demande son ordre du moment : boire, ou remplir son outre. */
@@ -411,8 +431,8 @@ const aUneCruche = (m: Monde): boolean => tonnelet(m) !== null || m.etat.meubles
 
 // ───────────── Les alertes ─────────────
 
-/** Un bouton qui remédie à la soif. La commande de chacun : `boireMaintenant`, `creuserPuitsDeFortune`, `annulerPuits`, `faireCruche`, `faireOutre`. */
-export interface RemedeSoif { genre: 'rentrer' | 'boire' | 'puits' | 'annuler_puits' | 'cruche' | 'outre'; nom: string; personneId?: string }
+/** Un bouton qui remédie à la soif. La commande de chacun : `boireMaintenant`, `creuserPuitsDeFortune`, `annulerPuits`, `faireCruche`, `faireOutre`, `rentrerParLeGue`. */
+export interface RemedeSoif { genre: 'rentrer' | 'boire' | 'puits' | 'annuler_puits' | 'cruche' | 'outre' | 'passer_le_gue'; nom: string; personneId?: string }
 const CREUSER: RemedeSoif = { genre: 'puits', nom: 'Creuser un puits de fortune' };
 const NOMS_EAU: Readonly<Record<GenreDeau, string>> = { puits: 'au puits', rive: 'à la rive', cruche: 'à la cruche', caravane: 'au tonnelet de la caravane', outre: 'à son outre', tonneau: 'au tonneau' };
 /** Pourquoi il ne peut pas boire, en une phrase ; null : il le peut. */
@@ -536,8 +556,9 @@ function poserLePuits(recu: EtatJeu, chez: Vec): EtatJeu | null {
 }
 /** De quoi le bâtir : les rochers et les arbres les plus proches, à ramasser ou à abattre avant le reste. */
 function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, chez: Vec, priorite: Priorite): void {
+  const aVenir = (t: Parameters<typeof boisAVenir>[1]): number => (ressource === 'bois' ? boisAVenir(m.sim, t) : quantite(t.produit, ressource));
   for (const t of m.sim.taches) if (quantite(t.produit, ressource) > 0 && t.priorite < priorite) remplacer(m.sim.taches, { ...t, priorite });
-  let reste = manque - m.sim.taches.reduce((s, t) => s + quantite(t.produit, ressource), 0);
+  let reste = manque - m.sim.taches.reduce((s, t) => s + aVenir(t), 0);
   const R = POINTS_DEAU.portee;
   const la = sauvagesPres(m.etat, { x0: chez.x - R, y0: chez.y - R, x1: chez.x + R, y1: chez.y + R }, 0)
     .filter((s) => s.sorte === (ressource === 'pierre' ? 'rocher' : 'arbre') && !m.sim.taches.some((t) => t.sauvageId === s.id)).sort((a, b) => loinDe(a, chez) - loinDe(b, chez));
@@ -546,7 +567,7 @@ function ramasserPour(m: Monde, ressource: 'pierre' | 'bois', manque: number, ch
     const n = estAMoi(m.etat, s.x, s.y) ? preparer(m.etat, ressource === 'pierre' ? { genre: 'enlever_rocher', sauvageId: s.id } : { genre: 'abattre', sauvageId: s.id }) : { raison: '' };
     if ('raison' in n) continue;
     ajouterTache(m, n, priorite);
-    reste -= quantite(n.produit, ressource);
+    reste -= aVenir(n);
   }
   // Pas assez chez soi : ce qui se ramasse alentour, au pied des rochers et des arbres.
   for (const s of la) {

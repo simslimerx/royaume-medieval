@@ -34,7 +34,7 @@ export function bonnePlace(etat: EtatJeu, p: Vec): boolean {
 export const colletPres = (etat: EtatJeu, p: Vec, tolerance: number): Collet | undefined =>
   etat.simulation?.peche?.collets.filter((c) => Math.hypot(c.x - p.x, c.y - p.y) <= tolerance).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
 
-const MAX = `Tu as déjà ${COLLETS.max} collets : c’est assez, relève ceux-là d’abord.`;
+const MAX = `Tu as déjà ${COLLETS.max} collets : c’est assez, enlèves-en un d’abord.`;
 type Demandes = Extract<Designation, { genre: 'poser_collet' | 'relever_collet' }>;
 export function preparerCollet(etat: EtatJeu, d: Demandes): Neuve | { raison: string; zone?: Vec[] } {
   const s = etat.simulation?.peche;

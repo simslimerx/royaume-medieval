@@ -11,8 +11,7 @@ import type { Cible } from '../contrat';
 import {
   type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
-  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
-} from './lectures';
+  ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime, reglerAutonomie } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
@@ -31,6 +30,7 @@ import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes
 import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
+import { ABATTAGE } from '../../simulation/donnees/travaux';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -132,7 +132,7 @@ export interface Fiche {
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ, les portes et les fenêtres qui restent à poser. */
   dit?: string;
-  /** On y choisit plus qu'on n'y ordonne : « En pause » n'y prend pas la place du titre. */
+  /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
   details?: NonNullable<LigneFiche['page']> | null;
@@ -143,6 +143,12 @@ const MINI = 1e-6;
 const duree = (h: number): string => (h < 0.75 ? 'moins d’une heure' : `${Math.max(1, Math.round(h))} h de travail`);
 /** « 12 h », « moins d’une heure ». */
 const dureeCourte = (h: number): string => duree(h).replace(' de travail', '');
+/** Abattre se compte en journées : « environ une journée et demie ». */
+export function enJournees(h: number): string {
+  const n = Math.max(1, Math.round((h / ABATTAGE.heuresParJour) * 2));
+  const j = Math.floor(n / 2);
+  return n === 1 ? 'environ une demi-journée' : `environ ${j === 1 ? 'une journée' : `${['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six'][j] ?? j} journées`}${n % 2 ? ' et demie' : ''}`;
+}
 const pourcent = (x: number): string => `${Math.floor(x * 100 + MINI)} %`;
 const lui = (etat: EtatJeu) => gens(etat).find((g) => g.id === ID_JOUEUR);
 const demander = (d: Demande) => (etat: EtatJeu): Rendu => ordonner(etat, ID_JOUEUR, d);
@@ -168,8 +174,9 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const commun = { id: a.id, nom: a.nom, demande: (a.tacheId === undefined ? a.demande : { genre: 'tache', tacheId: a.tacheId }) as Demande, ...(donne && { donne }) };
   if (a.tacheId === undefined) {
     const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+    const long = a.id === 'couper' ? enJournees(a.heures) : duree(a.heures);
     return a.possible
-      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${duree(a.heures)}` : duree(a.heures).replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
+      ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${long}` : long.replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
       : { ...commun, bouton: mot, sorte: 'refusee', detail: a.raison ?? '' };
   }
   const { tacheId } = a;
@@ -512,6 +519,9 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   lignes.push(...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
+  // Le même réglage que « Quand c'est fini », dans ses travaux. Prêté à une famille, il est à elle.
+  const seul = etat.simulation!.personnes.find((p) => p.id === id)!.autonome;
+  if (etat.simulation!.familles?.village?.bras?.personne !== id) lignes.push({ id: 'travailler-seul', nom: 'Prendre le travail qui attend', bouton: seul ? 'Ne plus' : 'Reprendre', detail: seul ? 'Prend le travail qui attend.' : 'Attend tes ordres.', court: seul ? 'Oui' : 'Non', sorte: seul ? 'demandee' : 'proposee', ...(f && { feminin: true as const }), dit: () => (seul ? `${g.nom} attendra tes ordres.` : `${g.nom} prendra le travail qui attend.`), ordre: (e) => reglerAutonomie(e, id, !seul) });
   lignes.push(
     pages('travaux', 'Ses travaux de chaque jour', 'Choisir', g.consignes.length ? `${g.consignes.length} dans sa liste.` : `${il} prend ce qu’il y a à faire.`, { onglet: 'Gens', sujet: { ecran: 'travaux', id } }),
     ...(parent ? [] : [{ ...pages('salaire', 'Son salaire', 'Changer', f ? 'Ou nourrie et logée.' : 'Ou nourri et logé.', { onglet: 'Gens', sujet: { ecran: 'salaire', id } }), sous: salaire ? `${enPieces(salaire)} par jour` : f ? 'Nourrie et logée' : 'Nourri et logé' },

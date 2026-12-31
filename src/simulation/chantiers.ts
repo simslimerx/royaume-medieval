@@ -15,6 +15,7 @@ import { centreDeGravite, versMonde } from '../modele/geometrie';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
+import { enPlace, trousEnPlace, estRefermee, piecesOtees, restesAPart, sallesEnPlace, sansSalles } from './pieces-otees';
 import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
@@ -538,22 +539,138 @@ function convertirPassages(m: Monde): void {
     publier(m);
   }
 }
+/** Passe d'un lot à l'autre, l'offert restant offert. */
+function passer(de: Lot, vers: Lot, cle: string, q: number): void {
+  if (q <= MINI) return;
+  const paye = oter(de, cle, q);
+  ajouter(vers.postes, cle, q);
+  if (q - paye > MINI) ajouter(vers.offerts, cle, q - paye);
+}
+/**
+ * Une pièce ôtée quitte le compte de sa maison avec ce qui en était bâti, et attend six heures sous son nom. Remise exactement à sa place d'ici là, elle le
+ * retrouve ; retracée ailleurs, elle n'en profite pas : l'ancienne se démolit et la neuve se bâtit.
+ */
+function mettreDeCote(m: Monde, lots: Lot[], siens: readonly Lot[]): void {
+  const dehors = [...m.etat.maisons, ...(m.etat.enceintes ?? [])];
+  for (const l of [...lots]) {
+    if (l.b!.ote) continue;
+    const b = l.b!;
+    // Agrandie d'une pièce plus grande qu'elle, une maison prend le nom de la neuve : ses pièces disent où elle est.
+    const h = l.h ?? siens.find((x) => x.h!.pieces.some((p) => l.pieces.has(p.id)))?.h;
+    if (!h) continue;
+    // Rien n'est parti tant que ses pièces et ses coins sont là : le cas de presque toujours.
+    const la = new Set([...h.pieces, ...(h.coins ?? [])].map((x) => x.id));
+    if ([...b.pieces, ...Object.keys(b.reperes ?? {})].every((id) => la.has(id))) continue;
+    const otees = piecesOtees(h, b, new Set(dehors.flatMap((x) => (x.id === h.id ? [] : x.pieces.map((p) => p.id)))));
+    if (!otees.length) continue;
+    let { debout } = b;
+    for (const o of otees) {
+      const cote: Lot = { b: { id: `${b.id}~${o.ids[0]!}~${m.sim.pas}`, pieces: o.ids, x: b.x, y: b.y, reperes: o.reperes, ote: o.place, ...(o.avant && { debout: o.avant }), postes: {}, enTrop: m.sim.pas }, h: undefined, pieces: new Set(), postes: {}, offerts: {} };
+      const [avant, apres] = [o.avant && planDe(o.avant), o.apres && planDe(o.apres)];
+      // Ce que veut la maison sans ses pièces neuves : le reste seul peut partir. Un mur qui attend son remplaçant tient toujours.
+      const veut = planDe(sansSalles(h, o.neuves));
+      const attendus = new Map<string, number>();
+      for (const p of veut.values()) attendus.set(groupe(p.cle), (attendus.get(groupe(p.cle)) ?? 0) + Math.max(0, p.quantite - (l.postes[p.cle] ?? 0)));
+      for (const [cle, q] of Object.entries(l.postes)) {
+        const trop = Math.max(0, q - (veut.get(cle)?.quantite ?? 0));
+        const tient = Math.min(trop, attendus.get(groupe(cle)) ?? 0);
+        attendus.set(groupe(cle), (attendus.get(groupe(cle)) ?? 0) - tient);
+        const sien = avant?.has(cle) ? Math.max(0, avant.get(cle)!.quantite - (apres?.get(cle)?.quantite ?? 0)) : Infinity;
+        passer(l, cote, cle, Math.min(trop - tient, sien));
+      }
+      if (o.apres) debout = o.apres.pieces.length ? o.apres : undefined;
+      if (Object.keys(cote.postes).length) lots.push(cote);
+    }
+    const { debout: _debout, ...reste } = b;
+    l.b = { ...reste, ...(debout && { debout }) };
+  }
+  // Une maison entière ôtée, ou rouverte et qui dort, attend pareil, si aucune de ses pièces n'est ailleurs.
+  const partout = new Set([...m.etat.maisons.map((h) => h.id), ...dehors.flatMap((h) => h.pieces.map((p) => p.id))]);
+  const cotes = lots.filter((x) => x.b!.ote || (!x.h && x.b!.debout && !x.b!.de && ![x.b!.id, ...x.b!.pieces].some((id) => partout.has(id))));
+  for (const cote of cotes) {
+    const { b } = cote;
+    const l = siens.find((x) => estRefermee(x.h!, b!));
+    if (l) {
+      for (const [cle, q] of Object.entries(cote.postes)) passer(cote, l, cle, q);
+      if (b!.debout && l.b?.debout) l.b = { ...l.b, debout: b!.debout };
+    } else if (b!.debout) remettre(m, cote, b!.debout, siens);
+  }
+  // Le mur entre deux pièces ôtées est à l'une et à l'autre : celle qui revient seule le reprend, si sa maison n'a rien de neuf qui en profiterait.
+  for (const l of cotes.length ? siens : []) {
+    const murs = [...planDe(l.h!).values()].filter((p) => /^(mur|cloison)\//.test(ouvrage(p.cle)) && p.quantite - (l.postes[p.cle] ?? 0) > 0.01);
+    if (!murs.length) continue;
+    const la = new Set(cotes.flatMap(({ b }) => (b!.debout ? [...sallesEnPlace(l.h!, b!.debout, new Set())] : [])));
+    if (!l.h!.pieces.every((p) => la.has(p.salle ?? p.id))) continue;
+    for (const p of murs) for (const c of cotes) passer(c, l, p.cle, Math.min(c.postes[p.cle] ?? 0, p.quantite - (l.postes[p.cle] ?? 0)));
+  }
+  // Une autre pièce est encore en travaux ? Celles qui sont revenues se rouvrent quand même tout de suite.
+  for (const l of cotes.length ? siens : []) {
+    const debout = l.b?.debout;
+    if (!debout?.salles) continue;
+    const la = new Set([...debout.salles.map((x) => x.id), ...cotes.flatMap((c) => (c.b!.debout ? [...sallesEnPlace(l.h!, c.b!.debout, new Set())] : []))]);
+    const tenue = sansSalles(l.h!, new Set(l.h!.salles!.filter((x) => !la.has(x.id)).map((x) => x.id)));
+    if (tenue.pieces.length > debout.pieces.length && [...planDe(tenue).values()].every((p) => p.quantite - (l.postes[p.cle] ?? 0) <= 0.01)) l.b = { ...l.b!, debout: tenue };
+  }
+}
+/** « murs/mur/bois » → « mur/bois » : ce qu'est l'ouvrage, à toutes ses étapes. */
+const ouvrage = (cle: string): string => cle.slice(cle.indexOf('/') + 1);
+/**
+ * Tout ce qui est revenu exactement à sa place reprend sa part de ce qu'on avait mis de côté. `d` : la maison d'alors. Ce qui en est debout ailleurs que
+ * dans ce lot, c'est elle moins le lot, moins les murs restés à part, moins ce que le joueur a changé depuis dans les pièces qu'il n'a pas ôtées.
+ */
+function remettre(m: Monde, cote: Lot, d: PlanMaison, siens: readonly Lot[]): void {
+  const restees = sansSalles(d, new Set(cote.b!.pieces));
+  const gardees = new Set((restees.salles ?? []).map((s) => s.id));
+  const vus = siens.map((l) => ({ l, h: sansSalles(l.h!, new Set((l.h!.salles ?? []).map((s) => s.id).filter((id) => !sallesEnPlace(l.h!, d, gardees).has(id)))) }));
+  const la = vus.map(({ l, h }) => ({ ...enPlace(h, [d]), ...trousEnPlace(l.h!, [d]) }));
+  if (!vus.some(({ h }, i) => h.pieces.some((p) => !gardees.has(p.salle ?? p.id)) || Object.keys(la[i]!).some((k) => /^(porte|fenetre)\//.test(k)))) return;
+  const encore = { ...enPlace(restees, vus.map(({ h }) => h), true), ...trousEnPlace(restees, siens.map((l) => l.h!)) };
+  const aPart = restesAPart(d, m.sim.ouvrages?.bouts ?? []);
+  const [plan, reste] = [planDe(d), planDe(restees)];
+  for (const [cle, q] of Object.entries(cote.postes)) {
+    const o = ouvrage(cle);
+    const change = Math.max(0, (reste.get(cle)?.quantite ?? 0) - (encore[o] ?? 0));
+    let du = Math.min(q, q + change + (aPart[o] ?? 0) - (plan.get(cle)?.quantite ?? 0) + la.reduce((n, x) => n + (x[o] ?? 0), 0));
+    vus.forEach(({ l }, i) => {
+      const n = Math.min(du, la[i]![o] ?? 0, (planDe(l.h!).get(cle)?.quantite ?? 0) - (l.postes[cle] ?? 0));
+      if (n <= MINI) return;
+      passer(cote, l, cle, n);
+      du -= n;
+    });
+    // Une cloison devenue un moment mur libre est revenue avec un mur : la cloison mise de côté, qui ne sert plus, rend ce mur.
+    if (!cle.startsWith('murs/cloison/') || du <= MINI) continue;
+    const mur = cle.replace('/cloison/', '/mur/');
+    vus.forEach(({ l }, i) => {
+      const n = Math.min(du, la[i]![ouvrage(mur)] ?? 0, (planDe(l.h!).get(mur)?.quantite ?? 0) - (l.postes[mur] ?? 0) - (cote.postes[mur] ?? 0));
+      if (n <= MINI) return;
+      const paye = oter(cote, cle, n);
+      oter(cote, cle.replace('murs/', 'murs_bas/'), n);
+      for (const e of ['piquets', 'fondations', 'murs_bas', 'murs']) {
+        const k = `${e}/${ouvrage(mur)}`;
+        ajouter(l.postes, k, n);
+        if (n - paye > MINI) ajouter(l.offerts, k, n - paye);
+      }
+      du -= n;
+    });
+  }
+}
 function accorderMaisons(m: Monde): void {
   const { maisons, enceintes = [] } = m.etat;
   const avant = m.sim.batis!;
   // Un mur ôté l'a rouverte : elle dort telle quelle, et reprendra quand on la refermera.
   const ouvertes = new Set(enceintes.map((h) => h.id));
   // Celle qu'on a déplacée quand même : l'ancienne attend sa démolition sous un autre nom ; remise à sa place à temps, elle se retrouve.
-  const plans = new Map(avant.map((b) => [b, ((h) => (h && !aBouge(h, b) ? h : undefined))(maisonDe(m.etat, b.de ?? b.id))]));
+  const plans = new Map(avant.map((b) => [b, b.ote ? undefined : ((h) => (h && !aBouge(h, b) ? h : undefined))(maisonDe(m.etat, b.de ?? b.id))]));
   const prises = new Set<PlanMaison>();
   for (const [b, h] of [...plans].sort(([a], [c]) => Number(!!c.de) - Number(!!a.de))) if (h) prises.has(h) ? plans.set(b, undefined) : prises.add(h);
   const lots = avant.map((b): Lot => ({ b, h: plans.get(b), pieces: new Set(b.pieces), postes: { ...b.postes }, offerts: { ...b.offerts } }));
   const siens = maisons.map((h): Lot => lots.find((l) => l.h === h) ?? { b: null, h, pieces: new Set(), postes: {}, offerts: {} });
   const surplus = (l: Lot, cle: string): number => (l.h || !ouvertes.has(l.b!.id) ? (l.postes[cle] ?? 0) - ((l.h && planDe(l.h).get(cle)?.quantite) ?? 0) : 0);
+  mettreDeCote(m, lots, siens);
   // Maisons réunies ou coupées : les murs des pièces qui ont changé de maison y sont déjà bâtis.
   for (const l of siens) {
     for (const autre of lots) {
-      if (autre === l || (autre.b!.de ?? autre.b!.id) === l.h!.id || !l.h!.pieces.some((p) => autre.pieces.has(p.id))) continue;
+      if (autre === l || autre.b!.ote || (autre.b!.de ?? autre.b!.id) === l.h!.id || !l.h!.pieces.some((p) => autre.pieces.has(p.id))) continue;
       for (const p of planDe(l.h!).values()) {
         const pris = Math.min(surplus(autre, p.cle), p.quantite - (l.postes[p.cle] ?? 0));
         if (pris <= MINI) continue;
@@ -576,9 +693,9 @@ function accorderMaisons(m: Monde): void {
     const { b } = l;
     // Achevée, elle tient debout telle qu'on la voulait ; en travaux, telle qu'elle était, avec celles qu'on y réunit.
     const debout = !l.h ? b?.debout : [...planDe(l.h).values()].every((p) => p.quantite - (l.postes[p.cle] ?? 0) <= 0.01) ? l.h
-      : deboutEnsemble([b?.debout, ...lots.filter((x) => x !== l && !x.h && x.b!.debout && l.h!.pieces.some((p) => x.pieces.has(p.id))).map((x) => x.b!.debout)]);
+      : deboutEnsemble([b?.debout, ...lots.filter((x) => x !== l && !x.h && !x.b!.ote && x.b!.debout && l.h!.pieces.some((p) => x.pieces.has(p.id))).map((x) => x.b!.debout)]);
     const meme = b && b.id === id && b.x === lieu.x && b.y === lieu.y && b.enTrop === enTrop && memes(b.pieces, pieces) && pareils(l.postes, b.postes) && pareils(l.offerts, b.offerts) && b.debout === debout && JSON.stringify(b.reperes) === JSON.stringify(reperes);
-    apres.push(meme ? b : { id, ...(de !== undefined && { de }), pieces, x: lieu.x, y: lieu.y, ...(reperes && { reperes }), ...(debout && { debout }), postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }), ...(enTrop !== undefined && { enTrop }) });
+    apres.push(meme ? b : { id, ...(de !== undefined && { de }), ...(b?.ote && { ote: b.ote }), pieces, x: lieu.x, y: lieu.y, ...(reperes && { reperes }), ...(debout && { debout }), postes: l.postes, ...(Object.keys(l.offerts).length && { offerts: l.offerts }), ...(enTrop !== undefined && { enTrop }) });
   };
   for (const l of siens) {
     const plan = planDe(l.h!);
@@ -597,7 +714,7 @@ function accorderMaisons(m: Monde): void {
       }
       const q = surplus(l, cle);
       if (q <= 0.01) continue;
-      const depuis = l.b!.enTrop ?? m.sim.pas;
+      const depuis = l.b?.enTrop ?? m.sim.pas;
       // L'ancien mur tient tant que le nouveau n'est pas monté.
       if (manque(groupe(cle)).length || !tropTard(m, depuis)) enTrop = depuis;
       else demolir(l, cle, q);
@@ -609,7 +726,7 @@ function accorderMaisons(m: Monde): void {
     if (l.h) continue;
     const b = l.b!;
     if (ouvertes.has(b.id)) {
-      apres.push(b);
+      garder(l, b, b.pieces, b.enTrop);
       continue;
     }
     const depuis = b.enTrop ?? m.sim.pas;

@@ -406,7 +406,7 @@ export function peindreSol(etat: EtatJeu, cases: Iterable<Case>, sol: string, op
     return r && !liste.some((c) => !refusees.some((x) => x.c.x === Math.floor(c.x) && x.c.y === Math.floor(c.y))) ? echec(RAISONS_SOL[r.raison], carreau(r.c)) : { ok: true, etat };
   }
   // Du plus important au moins : ce qui n'a pas pu se faire, puis ce qui s'est ajouté.
-  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts sont bâtis ici.` : 'Un pont est bâti ici.') : undefined, vieux ? 'Ton chemin passe par le vieux pont.' : undefined, direPortails(portails.length), direPassages(passages)].filter((x): x is string => !!x);
+  const phrases = [sansPont?.raison, dit && RAISONS_SOL[dit.raison], ponts.length ? (ponts.length > 1 ? `${ponts.length} ponts passeront ici.` : 'Un pont passera ici.') : undefined, vieux ? 'Ton chemin passe par le vieux pont.' : undefined, direPortails(portails.length), direPassages(passages)].filter((x): x is string => !!x);
   const [avis, ...autresAvis] = phrases;
   const zone = sansPont ? sansPont.zone : dit && carreau(dit.c);
   return { ok: true, etat: suite, ...(avis && { avis }), ...(autresAvis.length && { autresAvis }), ...(zone && { zone }) };

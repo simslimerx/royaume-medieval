@@ -7,7 +7,7 @@ import type { Saison } from '../../carte/contrat';
 /**
  * Réglages du travail. Aucune logique ici. Repère : une journée de paysan vaut 10 pièces, et `HEURES_JOURNEE` heures d'ouvrage
  * (le reste du jour se passe en marche, en repas et en pauses).
- * Bois : 6 bûches par jour de bûcheron ; pierre : 6,5 blocs par jour de carrier ; légumes : 3,3 paniers ; blé : 4 gerbes et 4 bottes de paille.
+ * Bois : 12 bûches par jour de bûcheron ; pierre : 6,5 blocs par jour de carrier ; légumes : 3,3 paniers ; blé : 4 gerbes et 4 bottes de paille.
  */
 export const HEURES_JOURNEE = 8;
 
@@ -95,12 +95,15 @@ export const DISTANCE_REFERENCE = 40;
 
 export const ABATTAGE = {
   /** Bûches : `parRayon` × rayon de la couronne (m) à l'échelle de l'arbre, au moins `min`. */
-  parRayon: 3.6,
-  min: 2,
-  heuresParBuche: HEURES_JOURNEE / 6,
-  /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Pour le dessin. */
-  debout: 0.5,
-  ebranche: 0.75,
+  parRayon: 10.8,
+  min: 6,
+  // Un arbre donne le triple d'avant, en une fois et demie plus de temps (décision du créateur) : abattre rapporte plus que ramasser des branches.
+  heuresParBuche: HEURES_JOURNEE / 12,
+  /** Part du travail où l'arbre est encore debout ; ensuite on l'ébranche, puis on le débite. Chacun des trois temps donne un tiers du bois (décision du créateur) : trois temps égaux, pour que le premier bois vienne tôt et qu'aucun ne rapporte plus qu'un autre. */
+  debout: 1 / 3,
+  ebranche: 2 / 3,
+  /** Heures d'abattage dans une journée : mesuré sur huit pays, marche, repas et sommeil déduits. */
+  heuresParJour: 12.5,
 };
 /** Arracher une souche : heures pour un pied d'un mètre de rayon, au moins `min`, et bûches qu'on en tire. */
 export const SOUCHE = { heuresParRayon: 5, min: 1.5, bois: 1 };
@@ -201,6 +204,10 @@ export const CHAMP = {
   printemps: 30,
   min: 4,
   max: 400,
+  /** Une personne par tant de mètres carrés, au plus celles de `TRAVAUX` : sur un petit champ, on se marche sur les pieds. */
+  parBras: 30,
+  /** Jours avant la fin des semis où celui qui en est chargé laisse son autre ouvrage pour le champ. */
+  finDeSaison: 4,
   /** Surface cultivée d'un potager posé, en m². */
   potager: 10,
   /** Faute de graines, on sème quand même à partir de cette part de la semence : la récolte est réduite d'autant. */

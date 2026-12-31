@@ -10,6 +10,7 @@ import { Session } from '../../src/jeu/interface/session';
 import { PLANS, agrandirTerrain, blocsVisibles, boiteTerrain, brancherCarte, casesDuPinceau, climatDe, estAMoi, estBuisson, nouvellePartieCarte, reglerJour, sauvagesDuBloc, surfaceTerrain } from '../../src/modele';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import type { Sauvage } from '../../src/carte/contrat';
+import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { telephone } from './outils';
 
 let etat: EtatJeu;
@@ -33,14 +34,16 @@ describe('agrandir et rendre son terrain', () => {
     const b = boiteTerrain(etat);
     s.changerOutil('terrain');
     expect(consignePinceau(s)).toMatch(/Peins les cases/);
-    expect(contexte(s).actions.map((a) => a.id)).not.toContain('valider-zone');
+    // Rien n'est peint : le bouton rouge attend.
+    expect(contexte(s).actions.find((a) => a.id === 'valider-zone')!.inactif).toBe(true);
     s.camera.recadrer({ x0: b.x0 - 8, y0: b.y0 - 8, x1: b.x1 + 8, y1: b.y1 + 8 }, { anime: false });
     t.glisser([[b.x0 + 5, b.y0 - 1], [b.x0 + 20, b.y0 - 1]]);
     const un = s.pinceau.apercu.acceptees.length;
     expect(un).toBeGreaterThan(30);
     t.glisser([[b.x0 + 5, b.y0 - 3], [b.x0 + 20, b.y0 - 3]]);
     expect(s.pinceau.apercu.acceptees.length).toBeGreaterThan(un);
-    expect(consignePinceau(s)).toMatch(/\+\d+.m² · \d+.pièces, gratuit pour l’instant/);
+    expect(s.pinceau.apercu.resume).toMatch(/\+\d+.m² · \d+.pièces, gratuit pour l’instant/);
+    expect(lireLigne(s)).toMatchObject({ nom: 'Agrandir', morceaux: [{ texte: expect.stringMatching(/\d+.m²/) }, { texte: 'Gratuit' }] });
     expect(surfaceTerrain(s.partie.etat)).toBe(1600);
     expect(s.partie.peutAnnuler).toBe(false);
     expect(s.peutAnnuler).toBe(true);
@@ -142,7 +145,7 @@ describe('nature sauvage', () => {
     t.s.changerOutil('terrain');
     t.s.pinceau.choisirTravail('debroussailler');
     t.toucher(x.x, x.y);
-    expect(consignePinceau(t.s)).toMatch(/buissons? à couper/);
+    expect(t.s.pinceau.apercu.resume).toMatch(/buissons? à couper/);
     t.s.validerPinceau();
     expect(t.s.partie.etat.carte!.sauvages.map((c) => c.id)).toContain(x.id);
   });

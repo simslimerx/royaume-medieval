@@ -173,12 +173,15 @@ export class Animaux {
     for (const animal of groupes) {
       const aspect = aspectGibier(animal, animal.gibier);
       const f = aspect.fiche ?? ANIMAUX[animal.espece];
-      if (aspect.longueur * echelle < LISIBLE) continue;
+      // Trop petit pour être dessiné, un groupe prend peur quand même : vu de haut, le marcheur ne doit pas le retrouver sous ses pieds en se rapprochant.
+      const invisible = aspect.longueur * echelle < LISIBLE;
+      if (invisible && (!peurs || f.allure === 'poisson' || this.fuites.tranquille(animal, peurs))) continue;
       // Un groupe effrayé s'éloigne de chez lui : on le cherche un peu plus loin.
       const d = animal.domaine + 3 + (peurs && this.fuites.ailleurs(animal.id) ? FUITE.laisse : 0);
       if (!seTouchent({ x0: animal.x - d, y0: animal.y - d, x1: animal.x + d, y1: animal.y + d }, zone)) continue;
       const promenade = Array.from({ length: animal.nombre }, (_, k) => positionAnimal(animal, k, temps, aspect.fiche));
       const places = (peurs && promenade.length && f.allure !== 'poisson' && this.fuites.suivre(animal, f, promenade, temps, peurs)) || promenade;
+      if (invisible) continue;
       for (const [k, ou] of places.entries()) {
         betes.push({
           cle: `${animal.id}#${k}`, ...(animal.gibier && { groupe: animal.id }), ou, longueur: aspect.longueur, hauteur: aspect.hauteur, marcheur: f.allure === 'marcheur' || f.allure === 'bondissant', couche: animal.espece === 'poisson' ? 'eau' : ou.pose.altitude > 0.6 ? 'air' : 'sol',

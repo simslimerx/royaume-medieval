@@ -97,7 +97,7 @@ let vus: { cle: string; decouvert: unknown; ramasses: unknown; sauvages: unknown
  * L'endroit touchable le plus proche du joueur où ramasser cette ressource aujourd'hui ; null s'il n'y en a pas de découvert.
  * Sert aux alertes (« montrer l'endroit ») et à dire ce qui est vraiment à sa portée.
  */
-export function trouverOu(etat: EtatJeu, r: IdRessource): Endroit | null {
+export function trouverOu(etat: EtatJeu, r: IdRessource, pris?: ReadonlySet<string>): Endroit | null {
   const carte = carteDe(etat);
   const joueur = etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
   if (!carte || !joueur || !estGlanable(r) || !enSaisonDeRamasser(etat, r)) return null;
@@ -107,9 +107,9 @@ export function trouverOu(etat: EtatJeu, r: IdRessource): Endroit | null {
   const { ramasses } = etat.simulation!;
   const cle = `${carte.graine}/${Math.floor(jourDe(etat))}`;
   if (vus?.cle !== cle || vus.decouvert !== decouvert || vus.ramasses !== ramasses || vus.sauvages !== sauvages) vus = { cle, decouvert, ramasses, sauvages, trouves: new Map() };
-  const la = vus.trouves.get(r);
+  const la = pris?.size ? undefined : vus.trouves.get(r);
   if (la !== undefined) return la;
-  const libre = (p: Vec, id?: string): boolean => constructible(carte, Math.floor(p.x), Math.floor(p.y)) && estDecouvert(etat, p.x, p.y) && resteARamasser(etat, r, p, id).revient === undefined;
+  const libre = (p: Vec, id?: string): boolean => constructible(carte, Math.floor(p.x), Math.floor(p.y)) && estDecouvert(etat, p.x, p.y) && !(pris?.has(id ?? `${p.x},${p.y}`)) && resteARamasser(etat, r, p, id).revient === undefined;
   let mieux: Endroit | null = null;
   let d = RECHERCHE.rayon;
   for (const s of sauvagesPres(etat, { x0: o.x - d, y0: o.y - d, x1: o.x + d, y1: o.y + d }, 0)) {
@@ -125,6 +125,6 @@ export function trouverOu(etat: EtatJeu, r: IdRessource): Endroit | null {
       }
     }
   }
-  vus.trouves.set(r, mieux);
+  if (!pris?.size) vus.trouves.set(r, mieux);
   return mieux;
 }

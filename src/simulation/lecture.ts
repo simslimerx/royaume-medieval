@@ -20,7 +20,7 @@ import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
 import { placeAssise } from './roles';
-import { metierDit, phrasePlainte } from './embauche';
+import { estFemme, metierDit, phrasePlainte } from './embauche';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
 import { batiMaisonDe, estCouverte } from './bati';
 import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresEnPlus, heuresMaison, materiauxAttendus, planDe, resteDe } from './chantiers';
@@ -49,7 +49,7 @@ import { rentreManger } from './voyage';
 import { phraseVocation } from './vocation';
 import type { IdOutil, IdQualite } from './donnees/outils';
 import { enMain } from './outils';
-import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe, lireSciage } from './travaux';
+import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, seulAuChamp, tousLesTravaux, travailDe, lireSciage } from './travaux';
 
 /** Lire la simulation : ce que le moteur dessine et ce que l'interface affiche. Rien ici ne change l'état. */
 
@@ -146,6 +146,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
   if (p.visite) return { aller: attend ? 'T’attend avec une lettre' : 'T’apporte une lettre', remettre: 'Te remet une lettre', repartir: 'S’en retourne' }[p.visite.etape];
   const a = p.activite;
   const enRoute = a.etape !== 'faire';
+  if (p.alite !== undefined && (a.genre === 'dormir' || a.genre === 'oisif')) return enRoute ? 'Est à bout : va se coucher' : 'Est à bout : garde le lit';
   switch (a.genre) {
     case 'dormir': return enRoute ? 'Va se coucher' : a.meubleId ? (a.meubleId.startsWith('objet') ? 'Dort dans sa hutte' : 'Dort dans son lit') : a.vers ? 'Dort par terre, à l’abri' : 'Dort dehors';
     case 'manger': if (a.siege !== undefined) return enRoute ? 'Va s’asseoir à table' : a.cuit ? 'Mange chaud, à table' : 'Mange à table';
@@ -153,6 +154,8 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'boire': return enRoute ? 'Va boire' : 'Boit';
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
     case 'se_laver': return enRoute ? 'Va se laver' : 'Prend son bain';
+    case 'veiller': return `Porte à ${a.soin} à ${((q) => (!q ? 'quelqu’un' : q.id === ID_JOUEUR ? 'ton personnage' : q.nom))(m.sim.personnes.find((x) => x.id === a.vers))}`;
+    case 'se_frayer': return a.par === 'fenetre' ? 'Sort par la fenêtre' : enRoute ? 'Est enfermé : va s’ouvrir un passage' : a.par === 'mur' ? 'Ouvre le mur pour sortir, et le refait' : 'Ouvre la clôture pour sortir, et la refait';
     case 'souffler': return 'Reprend son souffle';
     case 's_abriter': return enRoute ? 'Court s’abriter' : 'S’abrite du gros temps';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
@@ -161,7 +164,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
   }
 }
 
@@ -260,7 +263,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
       ? 'marche'
       : a.etape !== 'faire' || face
         ? 'debout'
-        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout', s_abriter: 'debout', se_laver: 'se_repose' } as const)[a.genre];
+        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout', s_abriter: 'debout', se_laver: 'se_repose', se_frayer: 'travaille', veiller: 'debout' } as const)[a.genre];
     return {
       id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length, p.vie !== undefined && petitAide(m, p)),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
@@ -308,7 +311,7 @@ export interface Abattage {
   angle: number;
 }
 const part = (a: number, b: number, x: number): number => Math.max(0, Math.min(1, (x - a) / (b - a)));
-function abattageDe(t: Tache): Abattage {
+function abattageDe(t: Pick<Tache, 'id' | 'fait' | 'heures' | 'sauvageId' | 'exterieurId'>): Abattage {
   const k = t.fait / t.heures;
   return { debout: k < ABATTAGE.debout, entaille: part(0, ABATTAGE.debout, k), ebranche: part(ABATTAGE.debout, ABATTAGE.ebranche, k), debite: part(ABATTAGE.ebranche, 1, k), angle: (graineTexte(t.sauvageId ?? t.exterieurId ?? t.id) % 628) / 100 };
 }
@@ -321,6 +324,12 @@ export const tachesMarquees = parEtat((etat: EtatJeu): readonly Marquee[] => {
     const raison = n ? null : raisonBlocage(m, travailDe(m, cle)!);
     return { tache, avancement: tache.fait / tache.heures, gens: n, ...(raison && { raison }), ...(tache.genre === 'abattre' && tache.fait > 0 && { abattage: abattageDe(tache) }) };
   });
+});
+/** Les arbres tombés que l'on a laissés là, sans plus personne pour les débiter : à dessiner couchés, comme pendant l'abattage. `id` : l'arbre, sauvage ou planté. */
+export const arbresLaisses = parEtat((etat: EtatJeu): readonly { id: string; abattage: Abattage }[] => {
+  const { entames, taches } = etat.simulation ?? {};
+  const suivis = new Set(entames?.length ? taches!.filter((t) => t.genre === 'abattre').map((t) => t.sauvageId ?? t.exterieurId) : []);
+  return (entames ?? []).filter((e) => !suivis.has(e.id)).map((e) => ({ id: e.id, abattage: abattageDe({ ...e, sauvageId: e.id }) }));
 });
 /** Ce que fait le personnage du joueur quand il travaille ou porte ; null quand il se promène ou attend. */
 export interface OuvrageDuJoueur {
@@ -343,6 +352,13 @@ export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
   const suite = Math.max(0, p.ordres.length - 1);
   if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(m, p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
   return { phrase: majuscule(faitDuTravail(m, t)), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
+}
+/** Celui que le personnage du joueur aide de lui-même au champ, parce qu'il y est seul ; `unique` : le joueur n'a que lui. Null : personne. */
+export function aideAuChamp(etat: EtatJeu): { nom: string; femme: boolean; unique: boolean } | null {
+  const m = lire(etat);
+  const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  const q = m && p && seulAuChamp(m, p);
+  return q ? { nom: q.nom, femme: estFemme(q), unique: m.sim.personnes.filter((x) => x.statut === 'solde').length === 1 } : null;
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
 export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;

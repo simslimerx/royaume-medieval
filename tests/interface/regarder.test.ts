@@ -114,15 +114,15 @@ describe('de la visite à la construction', () => {
   it('appui long : le bon onglet, avec la chose choisie, sans tiroir par-dessus', () => {
     const t = village();
     long(t, 8.5, 8.6);
-    expect([t.s.outil, t.s.onglet, t.s.tiroir, t.s.selection.cible?.genre]).toEqual(['batir', 'batir', null, 'maison']);
-    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['sol', 'mur', 'toit', 'tourner', 'entiere', 'battants', 'garder', 'dupliquer', 'supprimer']);
+    expect([t.s.outil, t.s.tiroir, t.s.selection.cible?.genre]).toEqual(['batir', null, 'maison']);
+    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['mur', 'sol', 'toit', 'battants', 'agrandir', 'entiere', 'dupliquer', 'garder', 'supprimer']);
     t.s.changerOutil('regarder');
     t.toucher(8.5, 8.6);
     long(t, 6.5, 5.4);
-    expect([t.s.onglet, t.s.tiroir, t.s.selection.cible?.genre]).toEqual(['meubler', null, 'meuble']);
+    expect([t.s.outil, t.s.tiroir, t.s.selection.cible?.genre]).toEqual(['meubler', null, 'meuble']);
     t.s.changerOutil('regarder');
     long(t, 5, 15);
-    expect([t.s.onglet, t.s.selection.cible?.genre]).toEqual(['jardin', 'exterieur']);
+    expect([t.s.outil, t.s.selection.cible?.genre]).toEqual(['jardin', 'exterieur']);
     t.s.changerOutil('regarder');
     long(t, 10.5, 18);
     expect(t.s.outil).toBe('regarder');
@@ -134,7 +134,7 @@ describe('de la visite à la construction', () => {
     expect(t.s.partie.etat.maisons).toBe(avant.maisons);
     // Une fois dans Construire, l'appui long prend la chose, même d'un autre onglet.
     long(t, 5, 15, [7, 15]);
-    expect(t.s.onglet).toBe('jardin');
+    expect(t.s.outil).toBe('jardin');
     expect(t.s.partie.etat.exterieurs[0]!.x).toBeCloseTo(avant.exterieurs[0]!.x + 2, 1);
   });
   it('double-clic à la souris : modifie, et laisse le toit comme il était ; au doigt, deux touchers restent deux touchers', () => {
@@ -151,19 +151,20 @@ describe('de la visite à la construction', () => {
     const rien = (): void => {};
     const c = creerCommandes(t.s, { catalogue: rien, aide: rien, royaume: rien, diagnostic: rien, heure: rien, pointeur: () => t.px(5, 15), fermerCouche: () => false, abandonnerGeste: () => false });
     c['valider']!();
-    expect([t.s.onglet, t.s.selection.cible?.genre]).toEqual(['jardin', 'exterieur']);
+    expect([t.s.outil, t.s.selection.cible?.genre]).toEqual(['jardin', 'exterieur']);
   });
 });
 
-it('dans un onglet, on ne choisit que ce qui en relève', () => {
+it('dans Construire, toute chose bâtie se choisit, quelle que soit la section ; l’herbe ramène en Agir', () => {
   const t = village();
-  t.s.changerOnglet('meubler');
-  t.s.ouvrir(null);
+  t.s.ouvrirConstruire('dormir');
   t.toucher(5, 15);
-  expect(t.s.selection.cible).toBeNull();
-  t.s.changerOnglet('jardin');
-  t.s.ouvrir(null);
+  expect([t.s.selection.cible?.genre, t.s.outil, t.s.tiroir]).toEqual(['exterieur', 'jardin', null]);
+  // Sous un toit fermé, c'est d'abord la maison ; ouverte, le meuble que l'on touche.
   t.toucher(6.5, 5.4);
-  expect(t.s.selection.cible).toBeNull();
+  expect(t.s.outil).toBe('batir');
+  t.toucher(6.5, 5.4);
+  expect([t.s.selection.cible?.genre, t.s.outil]).toEqual(['meuble', 'meubler']);
+  t.toucher(10.5, 18);
+  expect([t.s.selection.cible, t.s.visite]).toEqual([null, true]);
 });
-

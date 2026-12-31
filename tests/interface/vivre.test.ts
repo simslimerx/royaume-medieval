@@ -43,7 +43,7 @@ const avecHutte = (e = base): { t: Tel; id: string } => {
   const t = telephone(e);
   const p = en(14, 14);
   t.s.changerOnglet('jardin');
-  t.s.prendreDuTiroir({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
+  t.s.prendre({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
   autour(t, p);
   t.toucher(p.x, p.y);
   t.s.terminer();
@@ -55,7 +55,7 @@ describe('le devis, avant de poser', () => {
   it('dit ce qu’il faut et ce qui manque, en main puis une fois posé', () => {
     const t = telephone(base);
     t.s.changerOnglet('jardin');
-    t.s.prendreDuTiroir({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
+    t.s.prendre({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
     expect(devisDuMoment(t.s)).toMatchObject({ nom: 'Hutte de branches', lignes: [{ ressource: 'bois', voulu: 8, la: 43, manque: 0 }] });
     t.s.prendre({ genre: 'plan', plan: planToutFait('chaumiere_simple')! });
     const d = devisDuMoment(t.s)!;
@@ -137,7 +137,7 @@ describe('un chantier', () => {
     t.s.changerOutil('agir');
     t.s.toucherLong(t.px(p.x, p.y));
     expect(t.s.recolte.ouverte).toEqual({ maisonId: id });
-    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['batir', 'priorite', 'abandonner', 'ici', '+modifier', '+details', '+annuler']);
+    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['batir', 'priorite', 'abandonner', 'ici', '+modifier', '+details']);
     expect(fiche(t).avance!.texte).toMatch(/^Étape 1 sur 10 : piquets/);
     t.s.recolte.faire('priorite');
     for (let i = 0; i < 80 && etapeMaison(etat(t), id)!.numero < 5; i++) heures(t, 12);
@@ -150,7 +150,7 @@ describe('un chantier', () => {
     expect(t.s.toits.has(id)).toBe(true);
     t.s.basculerToitDe(id);
     t.s.toucherLong(t.px(p.x, p.y));
-    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['toit', 'ici', '+modifier', '+annuler']);
+    expect(t.s.roulette.crans.map((c) => c.id)).toEqual(['toit', 'ici', '+modifier']);
     t.s.roulette.lancer('+modifier');
     expect(t.s.outil).toBe('batir');
   }, 60000);
@@ -161,6 +161,7 @@ describe('un chantier', () => {
     t.s.prendreMur();
     for (const [x, y] of [[10, 10], [14, 10], [14, 13], [10, 13], [10, 10]] as const) t.toucher(en(x, y).x, en(x, y).y);
     t.s.trace.repondre(true);
+    t.bati();
     t.s.changerOutil('agir');
     const { id } = etat(t).maisons[0]!;
     t.s.toits.add(id);
@@ -221,11 +222,11 @@ describe('un chantier', () => {
     expect(etat(t).maisons[0]).toBe(avant);
     expect(t.s.message?.texte).toMatch(/ne se déplace plus/);
     t.s.nouvelleAction();
-    // La barre ne propose que ce qui peut réussir : ni Déplacer, ni Tourner ; cinq boutons au plus, Retour et Plus compris.
+    // Le petit menu ne propose que ce qui peut réussir : ni Déplacer, ni Tourner.
     const barre = contexte(t.s).actions;
-    expect(barre.filter((x) => !x.second).map((x) => x.libelle)).toEqual(['Sol', 'Murs', 'Démolir']);
+    expect(barre.map((x) => x.libelle)).toEqual(['Murs', 'Sol', 'Toit', 'Volets', 'Agrandir', 'Copier', 'Plan', 'Démolir']);
     expect(barre.some((x) => x.id === 'tourner' || x.id === 'entiere')).toBe(false);
-    expect(barre.find((x) => x.id === 'dupliquer')!.libelle).toBe('Rebâtir la même ailleurs');
+    expect(barre.find((x) => x.id === 'dupliquer')!.libelle).toBe('Copier');
   }, 60000);
   it('enlever une chose bâtie prévient qu’Annuler reste gratuit six heures', () => {
     const { t, id } = avecHutte();
@@ -266,7 +267,7 @@ describe('vivre', () => {
     const p = en(17, 17);
     autour(t, p);
     t.s.changerOnglet('meubler');
-    t.s.prendreDuTiroir({ genre: 'meuble', type: 'foyer', modele: 0 });
+    t.s.prendre({ genre: 'meuble', type: 'foyer', modele: 0 });
     t.toucher(p.x, p.y);
     t.s.terminer();
     t.s.changerOutil('agir');
@@ -349,7 +350,7 @@ describe('la caravane du départ', () => {
     expect(d.pieces![0]!.texte).toMatch(/^14 sur 16\sm$/);
     const p = en(28, 28);
     autour(t, p);
-    t.toucher(p.x, p.y);
+    t.batir(p.x, p.y);
     expect(etat(t).maisons).toHaveLength(1);
     t.s.changerOutil('agir');
     for (let i = 0; i < 12 && !etapeMaison(etat(t), etat(t).maisons[0]!.id)!.finie; i++) heures(t, 12);
@@ -379,7 +380,7 @@ describe('la caravane du départ', () => {
     autour(t, c);
     t.s.changerOutil('agir');
     t.s.toucherLong(t.px(c.x, c.y));
-    expect(t.s.roulette.crans.map((x) => x.id)).toEqual(['maison', 'lit', 'ici', '+modifier', '+details', '+annuler']);
+    expect(t.s.roulette.crans.map((x) => x.id)).toEqual(['maison', 'lit', 'ici', '+modifier', '+details']);
     expect(fiche(t).infos!.map((i) => i.etat)[0]).toMatch(/^16\sm sur 16\sm$/);
     t.s.roulette.lancer('lit');
     expect(t.s.main).toMatchObject({ genre: 'meuble', type: 'lit_planches' });
@@ -470,7 +471,10 @@ describe('ce que la caravane donne tout fait', () => {
     const p = en(28, 28);
     autour(t, p);
     t.s.prendreLit();
+    // Rien n'est posé avant « Bâtir ».
     t.toucher(p.x, p.y);
+    expect(etat(t).meubles).toHaveLength(0);
+    t.s.batirIci();
     expect(etat(t).meubles).toHaveLength(1);
     expect(t.s.main).toBeNull();
     heures(t, 0.1);
@@ -482,7 +486,7 @@ describe('ce que la caravane donne tout fait', () => {
     t.s.prendreMaison();
     const p = en(28, 28);
     autour(t, p);
-    t.toucher(p.x, p.y);
+    t.batir(p.x, p.y);
     t.s.changerOutil('agir');
     for (let i = 0; i < 12 && !etapeMaison(etat(t), etat(t).maisons[0]!.id)!.finie; i++) heures(t, 12);
     expect(debuts(etat(t))!.map((e) => e.id)).toEqual(['maison', 'lit', 'feu', 'champ']);
@@ -574,14 +578,13 @@ describe('le champ', () => {
     const t = tracer();
     expect(t.s.pinceau.apercu.possible).toBe(true);
     expect(t.s.pinceau.apercu.resume).toMatch(/m² · environ \d+ paniers de légumes · nourrit \d+\sjours · \d+\sgraines, tu en as 8/);
-    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['valider-zone', 'legumes', 'ble', 'largeur', 'gomme']);
+    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(['annuler-ouvrage', 'largeur', 'gomme', 'valider-zone']);
     expect(t.s.affichage().zonePeinte).toBeUndefined();
     t.s.validerPinceau();
     expect(champs(etat(t)).map((c) => c.culture)).toEqual(['legumes']);
     expect(t.s.partie.peutAnnuler).toBe(false);
-    // Retour : le terrain, puis les onglets.
-    t.s.revenir();
-    expect([t.s.outil, t.s.pinceau.travail]).toEqual(['terrain', 'agrandir']);
+    // Semé : le tiroir revient, sur Champs.
+    expect([t.s.outil, t.s.tiroir, t.s.construire.section]).toEqual(['jardin', 'construire', 'champs']);
   });
   it('hors de chez soi, on dit pourquoi', () => {
     const t = telephone(base);

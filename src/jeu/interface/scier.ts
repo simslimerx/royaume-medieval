@@ -36,7 +36,7 @@ export function ficheScier(etat: EtatJeu, de: string | null): Fiche {
   const dits = [...(chevalet ? quiScie(etat, chevalet) : []), refus ?? `${planches} planches dans ${bois} bûches, ${enHeures(1)}.`, `Tu as ${Math.floor(quantiteDe(etat, 'planches'))} planches.`.replace(/ ([01]) planches/, ' $1 planche'),
     // Où scier : dit tant qu'il n'a pas son chevalet.
     ...(chevalet && !etat.simulation?.stocks.some((x) => x.genre !== 'foyer' && (x.contenu.bois ?? 0) >= bois && Math.hypot(x.x - chevalet.x, x.y - chevalet.y) < 25) && !refus ? ['Les bûches sont loin : pose-le plutôt près de ton bûcher.'] : []),
-    ...(pose ? [] : ['Pour scier toujours au même endroit, pose un chevalet : Construire, Jardin, Abris, Sciage.'])];
+    ...(pose ? [] : ['Pour scier toujours au même endroit, pose un chevalet : Construire, Abris, Sciage.'])];
   return {
     // Dans le petit menu d'un téléphone, cela passe à la ligne au lieu de se couper.
     titre: chevalet ? 'Chevalet de sciage' : 'Scier des planches', resume: dits.join(' '), details: null, lignes: lignes.map((l) => (l.sorte === 'refusee' ? { ...l, court: 'Pas de bois' } : l)),

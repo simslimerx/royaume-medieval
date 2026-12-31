@@ -24,6 +24,7 @@ import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
 import { offreOutil } from './outillage';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
+import { repereSous } from './reperes';
 import type { EcranRoyaume } from './royaume/rubriques';
 import type { Session } from './session';
 import { tourDesCases } from '../moteur/limites';
@@ -140,8 +141,9 @@ export class Recolte {
     const { offre } = this;
     if (!offre) return;
     // La bulle d'avant n'a plus lieu d'être : sinon la confirmation ne se dirait pas.
-    if (oui) this.s.nouvelleAction();
-    if (oui && offre.ordre && this.appliquer(offre.ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit);
+    const { ordre } = offre;
+    if (oui && ordre) this.s.sansTrace(() => { if (this.appliquer(ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit); });
+    else if (oui) this.s.nouvelleAction();
     // Ce qui se lit dans une page ne se redit pas tant que cela dure.
     this.remises.set(offre.cle, offre.page ? Infinity : this.heure);
     this.offre = null;
@@ -253,6 +255,13 @@ export class Recolte {
     const pres = (g: Vec): number => Math.hypot(g.x - p.x, g.y - p.y);
     return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !g.famille && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
   }
+  /** Le collet dont on touche le repère (px) : il passe avant l'arbre qui le cache, mais pas avant quelqu'un de plus près du doigt. */
+  repere(ecran: Vec): CibleAgir | null {
+    if (!this.active) return null;
+    const lui = this.s.promeneur.ou();
+    const c = repereSous(this.s, ecran, [...(lui ? [lui] : []), ...gens(this.etat).filter((g) => g.id !== ID_JOUEUR && g.lieu !== 'dedans')]);
+    return c && { point: { x: c.x, y: c.y } };
+  }
   /** Ce qui a une petite carte à cet endroit, ou null. */
   sous(p: Vec, portee: number): CibleAgir | null {
     if (!this.active) return null;
@@ -325,6 +334,14 @@ export class Recolte {
     // La berge se touche ; un pré ou un sous-bois demande un appui long, car toucher le sol y envoie le personnage.
     return actionsSur(etat, { point: p }).some((a) => a.id === 'argile' || a.id === 'pecher') ? { point: p } : null;
   }
+  /** Construire : le champ ou le pré sous ce point. */
+  champSous(p: Vec): { parcelleId: string } | { preId: string } | null {
+    if (!this.active) return null;
+    const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+    const champ = this.etat.simulation!.parcelles.find((q) => q.exterieurId === undefined && q.cases.some((k) => k.x === x && k.y === y));
+    const pre = champ ? null : preSous(this.etat, p);
+    return champ ? { parcelleId: champ.id } : pre ? { preId: pre } : null;
+  }
   /** Appui long sur un sol nu : ce qu'on peut y ramasser. */
   sol(p: Vec): CibleAgir | null {
     return this.active && !pieceSous(this.etat, p) && (actionsSur(this.etat, { point: p }).length || candidatEnclos(this.etat, p)) ? { point: p } : null;
@@ -373,8 +390,8 @@ export class Recolte {
   }
   /** Faut-il encore apprendre le geste ? Fourni par la page, qui s'en souvient. */
   apprendre: () => boolean = () => true;
-  /** Le doigt tenu : le petit menu de cette chose. Faux s'il n'a rien à proposer. */
-  derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean): boolean {
+  /** Le doigt tenu : le petit menu de cette chose ; `tenue` : il est encore posé. Faux s'il n'a rien à proposer. */
+  derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean, tenue = true): boolean {
     this.choisir(c, ici);
     this.s.ouvrir(null);
     // Sur lui-même : ce qu'il fait, et ce qui l'attend.
@@ -383,7 +400,7 @@ export class Recolte {
       this.s.vibrer(12);
       return true;
     }
-    return this.s.roulette.ouvrir(ecran, modifiable);
+    return this.s.roulette.ouvrir(ecran, modifiable, tenue);
   }
   /** Ces lignes-là se voient toutes seules : rien à confirmer. */
   muette(id: string): boolean {
@@ -521,7 +538,7 @@ export class Recolte {
     const occupe = !this.s.visite || !!this.s.ecriture || !!this.s.dictee.enCours || !!this.s.tiroir;
     if (c?.la && !c.raison) occupe ? this.s.avis('Ton personnage est arrivé chez le marchand.') : this.s.ouvrirRoyaume('Commerce');
   }
-  /** Un seul buisson, depuis l'onglet Terrain. */
+  /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {
     if (this.appliquer(designer(this.etat, { genre: 'debroussailler', sauvageId }))) this.s.avis('Ton personnage ira le couper.');
   }
@@ -559,7 +576,8 @@ export class Recolte {
     this.prochainTard = 0;
     // Trop tard cette année, ou des cases laissées : la simulation l'a déjà dit.
     const n = r.nombre ?? 1;
-    if (!r.avis) this.s.avis(n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence : ton personnage ira les bêcher et les semer.` : 'Ton champ est tracé : ton personnage ira le bêcher et le semer.');
+    // Il ne prend plus le travail qui attend : on ne promet pas qu'il ira.
+    if (!r.avis) this.s.avis(this.etat.simulation?.travailSeul === false ? (n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence.` : 'Ton champ est tracé.') : n > 1 ? `Tes ${n} champs sont tracés, chacun avec sa semence : ton personnage ira les bêcher et les semer.` : 'Ton champ est tracé : ton personnage ira le bêcher et le semer.');
     return true;
   }
   /** Avant un geste sans retour : dans le petit menu s'il est là, sinon dans une fenêtre. */
@@ -568,6 +586,7 @@ export class Recolte {
   }
   /** Applique un ordre : la vie des gens, donc aucun pas d'annulation. */
   appliquer(r: Rendu): boolean {
+    if (this.s.traceDabord()) return false;
     if (!r.ok) {
       this.s.avis(r.raison, 'limite', true);
       return false;
@@ -581,7 +600,9 @@ export class Recolte {
 
   /** Contours de la chose dont la carte est ouverte. */
   contours(): Vec[][] {
-    const c = this.ouverte;
+    return this.contoursDe(this.ouverte);
+  }
+  contoursDe(c: CibleAgir | null = this.cible): Vec[][] {
     const { etat } = this;
     const rond = (x: number, y: number, r: number): Vec[] => Array.from({ length: 24 }, (_, i) => ({ x: x + Math.cos((i * Math.PI) / 12) * r, y: y + Math.sin((i * Math.PI) / 12) * r }));
     if (!c) return [];
@@ -643,7 +664,9 @@ export class Recolte {
     this.heure += dt;
     this.presenterSuite(dt);
     if (this.vise > 0 && (this.vise -= dt) <= 0) this.s.version++;
-    const { s, etat } = this;
+    const { s } = this;
+    // Ce que l'on trace n'est pas encore un ouvrage : ni la file, ni les alertes n'en parlent.
+    const etat = s.partie.monde;
     if (this.pointage && s.outil !== 'agir') this.pointage = null;
     if ((this.attente -= dt) > 0 || !this.active) return;
     this.attente = LIRE;
@@ -702,7 +725,7 @@ export class Recolte {
   repondreTard(semer: boolean): void {
     const { tard } = this;
     if (!tard) return;
-    if (semer) this.appliquer(semerQuandMeme(this.etat, tard.parcelleId));
+    if (semer) this.s.sansTrace(() => void this.appliquer(semerQuandMeme(this.etat, tard.parcelleId)));
     else this.laisses.add(tard.parcelleId);
     this.tard = null;
     this.prochainTard = 0;

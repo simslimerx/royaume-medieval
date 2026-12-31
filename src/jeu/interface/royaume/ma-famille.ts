@@ -150,7 +150,7 @@ export function creerMaFamille(o: Outils): Rubrique {
     const l: HTMLElement[] = [];
     const ajouter = (cle: string, titre: string, sous: Parameters<typeof std.ligne>[0]['sous'], texte: string, faire: () => void, possible = true, dessin?: Element): void => void l.push(std.ligne({ titre, sous: sous!, ...(dessin && { dessin }), boutons: [o.peutAgir ? std.bouton({ texte, cle, dit: `${texte} : ${enPhrase(titre)}`, clair: true, inactif: !possible, faire }) : null] }));
     if (v.invite) l.push(std.ligne({ titre: v.invite.nom, sous: sansPoint(v.invite.phrase).replace(`${v.invite.nom} `, '').replace(/^./, (t) => t.toUpperCase()) }));
-    if (v.attendu?.annonce) l.push(std.ligne({ titre: 'Un enfant est attendu', sous: { court: `Il naîtra dans ${jours(v.attendu.jours)}`, entier: `Il naîtra dans ${jours(v.attendu.jours)}. Un berceau se pose dans Construire, Meubler, Dormir.` } }));
+    if (v.attendu?.annonce) l.push(std.ligne({ titre: 'Un enfant est attendu', sous: { court: `Il naîtra dans ${jours(v.attendu.jours)}`, entier: `Il naîtra dans ${jours(v.attendu.jours)}. Un berceau se pose dans Construire, Dormir.` } }));
     else if (v.attendu) ajouter('ne-plus', 'Un enfant est souhaité', { court: 'Il viendra dans un an environ', entier: 'Il viendra dans un an environ. Le jeu te le dira 36 jours avant.' }, 'Changer', () => void agir(neplusSouhaiter));
     else if (v.souhait) ajouter('souhaiter', 'Souhaiter un enfant', v.souhait.raison ? sansPoint(v.souhait.raison) : { court: 'Une bouche de plus, et des bras plus tard', entier: 'Une bouche de plus, et des bras plus tard. Il viendra dans un an environ.' }, 'Souhaiter', () => void agir(souhaiterUnEnfant), v.souhait.possible);
     if (v.toi.age >= 30 && !v.attendu) {
