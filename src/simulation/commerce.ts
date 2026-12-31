@@ -21,8 +21,8 @@ import type { Vec } from '../rendu/contrat';
 import { coince, coutEn } from './grille';
 import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe, vue, ajouterA } from './monde';
 import { entend } from './ordres';
-import { misDeCote, prendreLibre, retenuPour } from './cote';
-import { direMisDeCote } from './fours';
+import { misDeCote, prendreLibre } from './cote';
+import { direNonAVendre } from './fours';
 import { estNourriture, poserASol, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { NIVEAUX_RICHESSE } from './donnees/richesse';
@@ -237,6 +237,8 @@ export interface VueMarchand {
   bourse: number;
   vendre: readonly OffreMarchand[];
   acheter: readonly OffreMarchand[];
+  /** Ce qu'il achèterait, mais qui est mis de côté pour un ouvrage d'atelier : une phrase chacun. Absent : rien. */
+  gardes?: readonly string[];
   /** Ce qu'il a déjà acheté à ce passage, et la faveur qu'il fait : à passer à `compter`. */
   achetes: Contenu;
   faveur: Faveur;
@@ -267,8 +269,9 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const achetes = la?.etal!.achetes ?? {};
   const faveur = faveurDe(m);
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
+  const gardes = [...new Set(m.sim.stocks.flatMap((s) => (s.genre === 'foyer' ? [] : entrees(s.contenu).map(([r]) => r))))].filter(ilAchete).flatMap((r) => direNonAVendre(m, r) ?? []);
   return {
-    date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
+    ...(gardes.length && { gardes }), date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
     pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
@@ -291,7 +294,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     if (!bonPanier(vendre) || !bonPanier(acheter) || (!entrees(vendre).length && !entrees(acheter).length)) return { raison: 'Choisis ce que tu échanges.' };
     const e = p.etal;
     const la = aVendre(m);
-    for (const [r, q] of entrees(vendre)) if (!ilAchete(r) || quantite(la, r) < q - 1e-6) return { raison: ilAchete(r) && retenuPour(m, { [r]: q }) ? direMisDeCote(m, r) : `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
+    for (const [r, q] of entrees(vendre)) if (!ilAchete(r) || quantite(la, r) < q - 1e-6) return { raison: (ilAchete(r) ? direNonAVendre(m, r) : null) ?? `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
     for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
     const { recu, paye } = compter(vendre, acheter, e.achetes, faveurDe(m));
     if (recu - paye > e.bourse) return { raison: `Il n’a que ${e.bourse} pièces dans sa bourse.` };

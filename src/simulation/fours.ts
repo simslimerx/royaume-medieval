@@ -377,6 +377,15 @@ export function direMisDeCote(m: Pick<Monde, 'sim'>, x: IdRessource): string {
   const reste = Math.max(1, Math.ceil(GARDE_AU_PLUS - (m.sim.pas - Math.max(0, ...l.map((o) => o.depuis ?? 0))) / MINUTES_JOUR));
   return `${majuscule(AVEC_ARTICLE[x])} que tu as ${AVEC_ARTICLE[x].startsWith('les ') ? 'sont mis' : 'est mis'} de côté pour un ouvrage d’atelier${nom ? ` : ${nom}` : ''}. Sans rien faire, tu pourras t’en servir dans ${reste > 1 ? `${reste} jours` : 'un jour'} au plus ; ou oublie cet ouvrage.`;
 }
+/** « Ces 4 barres de fer sont mises de côté pour : acier. » : pourquoi cela ne se vend pas, et comment le libérer (décision du créateur). Null : rien n'est mis de côté. */
+export function direNonAVendre(m: Pick<Monde, 'sim'>, x: IdRessource): string | null {
+  const n = Math.floor(misDeCote(m, x) + PETIT);
+  if (n < 1) return null;
+  const noms = [...new Set([...(m.sim.fours?.file ?? []), ...(m.sim.fours?.fournees.filter((f) => f.etape === 'charger') ?? [])].filter((o) => quantite(o.acquis ?? {}, x) > PETIT).map((o) => recetteDe(o.recette)?.nom.toLowerCase() ?? ''))].join(', ');
+  const { unite, compte: [un, plusieurs] } = RESSOURCES[x];
+  const e = ['barre', 'toison', 'peau', 'pelote', 'botte'].includes(unite) ? 'e' : '';
+  return n > 1 ? `Ces ${n} ${plusieurs} sont mis${e}${e ? 's' : ''} de côté pour : ${noms}. Pour les vendre, oublie l’ouvrage.` : `${e ? 'Cette' : 'Ce'} ${un} est mis${e} de côté pour : ${noms}. Pour ${e ? 'la' : 'le'} vendre, oublie l’ouvrage.`;
+}
 /** Un meuble tout fait attend sous le toit de l'atelier : y a-t-il la place ? */
 const sansPlace = (m: Monde, e: Pose, r: RecetteFour): boolean => r.meuble !== undefined && !placeSousCeToit(m, e.maisonId, r.meuble);
 /** Son composant se fait encore, ou attend son tour. */

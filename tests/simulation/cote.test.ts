@@ -104,7 +104,9 @@ it('au marchand : ce qui est mis de côté ne se propose pas, et ne se vend pas'
   expect(propose(e)).toBe(8);
   const garde = acier({ ...e, exterieurs: [...e.exterieurs, { ...e.exterieurs[0]!, id: 'ailleurs', type: 'four_fondeur', x: g.x + 30, y: g.y + 30 }] }, { fer: 6 });
   expect(propose(garde)).toBe(2);
-  expect(raison(S.echanger(garde, { fer: 3 }, {}))).toMatch(COTE);
+  expect(S.lireCommerce(garde)!.gardes).toEqual(['Ces 6 barres de fer sont mises de côté pour : acier. Pour les vendre, oublie l’ouvrage.']);
+  expect(S.lireCommerce(e)).not.toHaveProperty('gardes');
+  expect(raison(S.echanger(garde, { fer: 3 }, {}))).toMatch(/^Ces 6 barres de fer sont mises de côté pour : acier\./);
   expect(enTout(ok(S.echanger(garde, { fer: 2 }, {})).etat, 'fer')).toBe(6);
 });
 
