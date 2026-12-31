@@ -265,6 +265,8 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     let e = base(a.entier(20, 200));
     e = batiTout(ok(M.poserMeuble(e, { type: 'table_couture', point: p(5.6, 7.6), angle: 0 })).etat);
     e = loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1));
+    // Sans les trente niveaux : tout s'y coud, jusqu'à l'habit de haute noblesse.
+    { const { richesse: _r, ...s } = e.simulation!; e = { ...e, simulation: s }; }
     for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3], ['bijoux', 2], ['bijoux_couronne', 1], ['bijoux_emeraude', 2], ['bijoux_bracelet_or', 1]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
     let [donnes, otes] = [0, 0];
     e = jouer(e, a, 'couture', graine, 14, (x, h) => {
