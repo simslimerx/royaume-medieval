@@ -950,7 +950,7 @@ const rangeEnPassant = (m: Monde, p: Personne, { cle, transport: r }: Travail): 
 };
 /** Il a un ordre à suivre, mais quitterait son ouvrage pour un champ qui n'attend pas (`suivreOrdre`) : pas ce qu'on lui a dit de faire tout de suite. */
 export function cedeAuChamp(q: Personne): boolean {
-  const o = q.ordres.find((x) => x.transmis);
+  const o = q.ordres.find((x) => x.transmis && x.attend === undefined);
   return !!o && q.autonome && o.genre === 'travailler' && !o.presse && !['p', 's', 'x'].includes(o.cle![0]!);
 }
 /** On n'attend quelqu'un que s'il revient dans les deux heures : pas pour se chauffer ni dormir, qui durent bien plus. */
@@ -980,7 +980,7 @@ function promis(m: Monde): Map<string, Personne[]> {
       if (t && q.activite.cle !== t.cle) r.set(t.cle, [...(r.get(t.cle) ?? []), q]);
       continue;
     }
-    if (q.statut !== 'solde' || (q.activite.genre !== 'oisif' && q.activite.genre !== 'vaquer') || q.ordres.some((o) => o.transmis) || (bras?.etape === 'la' && bras.personne === q.id)) continue;
+    if (q.statut !== 'solde' || (q.activite.genre !== 'oisif' && q.activite.genre !== 'vaquer') || q.ordres.some((o) => o.transmis && o.attend === undefined) || (bras?.etape === 'la' && bras.personne === q.id)) continue;
     let t = champConfieQuiPresse(m, q);
     // Couper dans une zone sans fin : il y trouvera toujours quelque chose.
     for (const c of t ? [] : q.consignes) if ((t = lePlusUtile(m, q, (x) => repondA(x, c))) || c.zone) break;

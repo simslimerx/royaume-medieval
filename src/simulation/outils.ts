@@ -19,6 +19,7 @@ import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, fermer, memoire, 
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { travailDeLOrdre } from './outils-attente';
 import { type Travail, estInaccessible, nombreOutils, oterUnOutil, pres, raisonBlocage, sourceDe, travailDe } from './travaux';
 
 /**
@@ -221,7 +222,7 @@ export function plusUnOutil(m: Monde, genre: GenreTravail): string | null {
   return g?.requis && !de(m, g.outil).length ? `Il te faut ${un(g.outil)}, et tu n’en as plus : ${conseilTailler(m, g.outil)}` : null;
 }
 /** Pourquoi on ne peut pas s'y mettre faute d'outil ; null : on le peut. `sauf` : la personne qui demande. */
-export function raisonOutil(m: Monde, t: Travail, sauf?: string): string | null {
+export function raisonOutil(m: Monde, t: Pick<Travail, 'cle' | 'genre'>, sauf?: string): string | null {
   const g = outilDuTravail(m, t);
   if (!g?.requis) return null;
   const n = de(m, g.outil).length;
@@ -230,6 +231,8 @@ export function raisonOutil(m: Monde, t: Travail, sauf?: string): string | null 
   const f = OUTILS_VRAIS[g.outil];
   return n > 1 ? `${f.les[0]!.toUpperCase()}${f.les.slice(1)} sont ${f.feminin ? 'toutes prises' : 'tous pris'}.` : `${f.le[0]!.toUpperCase()}${f.le.slice(1)} est déjà ${f.feminin ? 'prise' : 'pris'}.`;
 }
+/** On en a, mais ils sont tous pris : un ordre attend son tour, au lieu d'être refusé. */
+export const raisonOutilPris = (m: Monde, t: Travail, qui: string): boolean => { const r = m.sim.outils && t.cle[0] !== 'j' ? raisonOutil(m, t, qui) : null; return !!r && !plusUnOutil(m, t.genre) && raisonBlocage(m, t, qui) === r; };
 /** Outils de cette sorte que personne ne tient, sans compter `sauf`. */
 export const outilsLibres = (m: Monde, outil: IdOutil, sauf?: string): number => de(m, outil).length - tenus(m, outil, sauf);
 /** Il lui faut un outil, et il n'en reste pas. */
@@ -457,6 +460,8 @@ function conseilTailler(m: Monde, outil: IdOutil): string {
 }
 function manques(m: Monde, travaux: readonly Travail[]): Alerte[] {
   const voulus = new Set(travaux.flatMap((t) => { const g = m.sim.importances[t.genre] !== 0 && !estInaccessible(m, t.cle) ? outilDuTravail(m, t) : null; return g?.requis ? [g.outil] : []; }));
+  // Un ordre qui attend son outil n'est pas toujours dans la liste : scier, par exemple.
+  for (const p of m.sim.personnes) for (const o of p.ordres) { const t = o.attend !== undefined ? travailDeLOrdre(m, o) : null; const g = t && outilDuTravail(m, t); if (g?.requis) voulus.add(g.outil); }
   const { casse } = etat(m);
   const res: Alerte[] = [];
   const dit = (outil: IdOutil, niveau: Alerte['niveau'], phrase: string): void => void res.push({ id: `outil:${outil}`, niveau, phrase, action: { genre: 'tailler_outil', outil, nom: TAILLER } });

@@ -138,6 +138,8 @@ export interface Ordre {
   entame?: true;
   /** Vers un ouvrage lointain : il est déjà passé prendre des vivres. */
   vivres?: true;
+  /** Son outil est pris, ou il n'y en a plus : pas depuis lequel cet ordre attend. Il reste dans la file, et la personne fait autre chose (`outils-attente.ts`). */
+  attend?: number;
 }
 
 /**
@@ -320,7 +322,7 @@ export interface Personne {
   /** Prend aussi les autres tâches désignées quand ses ordres ne lui donnent rien à faire. */
   autonome: boolean;
   /** Pourquoi le dernier ordre n'a pas pu être suivi. */
-  refus?: { phrase: string; pas: number };
+  refus?: { phrase: string; pas: number; /** L'ordre qui attend son outil : le refus s'efface dès qu'il s'y met. */ ordre?: string };
   /** Porte qu'il tient ouverte en passant. */
   passage?: string;
   /** Celui avec qui il porte une poutre ou un meuble lourd : la charge pèse moitié moins. Personne ne le remplit avant l'étape 3 (ouvriers). */

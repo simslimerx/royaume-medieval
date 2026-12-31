@@ -357,7 +357,7 @@ export interface OuvrageDuJoueur {
 export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
   const m = lire(etat);
   const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
-  const t = m && p && travailDe(m, p.activite.cle ?? p.ordres.find((o) => o.transmis)?.cle);
+  const t = m && p && travailDe(m, p.activite.cle ?? p.ordres.find((o) => o.transmis && o.attend === undefined)?.cle);
   if (!m || !p) return null;
   const suite = Math.max(0, p.ordres.length - 1);
   if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(m, p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
