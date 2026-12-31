@@ -72,7 +72,8 @@ const SORTES: readonly Sorte[] = [
   { dit: 'foin_haut', titre: (n) => `${n} prés sont hauts`, sous: 'Fauche-les avant l’hiver' },
   plainte(/^(.+) n’est pas payée? et travaille mal/, 'ne sont pas payés'), plainte(/^(.+) a faim et travaille mal/, 'ont faim'), plainte(/^(.+) a trop froid et travaille mal/, 'ont trop froid'), plainte(/^(.+) est à bout de forces et travaille mal/, 'sont à bout de forces'),
   gens(/^(.+?) as? faim, trop loin/, 'ont faim, loin de tes vivres'), gens(/^(.+?) as? faim et travailles? moins vite/, 'ont faim'), gens(/^(.+?) as? froid :/, 'ont froid'), gens(/^(.+?) as? soif\b/, 'ont soif'), gens(/^(.+?) manques? de sommeil/, 'manquent de sommeil'),
-  gens(/^(.+?) est? enfermée? :/, 'sont enfermées'), gens(/^(.+?) est? à bout de forces et travailles? très/, 'sont à bout de forces'), gens(/^(.+?) (?:t|s)’affaibli(?:s|t)\b/, 's’affaiblissent'), gens(/^(.+?) est? affaiblie? et/, 'sont affaiblies'),
+  // Des gens ; « Le rouet est enfermé » garde sa phrase, un par atelier (`atteindre.ts`).
+  gens(/^(?!L[ea] |L’|Ce )(.+?) est? enfermée? :/, 'sont enfermées'), gens(/^(.+?) est? à bout de forces et travailles? très/, 'sont à bout de forces'), gens(/^(.+?) (?:t|s)’affaibli(?:s|t)\b/, 's’affaiblissent'), gens(/^(.+?) est? affaiblie? et/, 'sont affaiblies'),
   { dit: 'ordre', titre: (n) => `${n} personnes n’ont pas pu obéir`, sous: 'Vois ce qui les arrête', vers: 'Gens' },
   { dit: /^Moissonne (.+) avant le gel/, titre: (n) => `Moissonne ${n} champs avant le gel`, sous: (j) => `Il arrive dans ${j}` },
   { dit: 'gel', titre: (n) => `${n} champs ne seront pas mûrs avant le gel` },
