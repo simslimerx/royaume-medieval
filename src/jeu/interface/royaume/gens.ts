@@ -199,7 +199,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Les travaux simples';
     return [
       soin, x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
-      qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.travaille ? ['Travaille', x.travaille] : null, x.consignes.length ? null : ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`], porte?.id === p.id ? ['Habit', habit ? nomCourt(habit.objet).nom : 'Aucun'] : null]),
+      qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.travaille ? ['Travaille', x.travaille] : null, x.rien === undefined ? null : ['Ne fait rien', `${x.rien}\u00a0% de son temps${x.rien >= 25 && !x.consignes.length && !x.attend ? '. Donne-lui des travaux' : ''}`], x.consignes.length ? null : ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`], porte?.id === p.id ? ['Habit', habit ? nomCourt(habit.objet).nom : 'Aucun'] : null]),
       sesTravaux(x),
       qui.gestes(...(o.peutAgir ? [
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux ${de(x.nom)}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
@@ -219,7 +219,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const ligne = (p: Habitant): HTMLElement[] => {
       const x = miens.get(p.id);
       const mal = souciDe(p);
-      const fait = x?.prete ? `Prêté${x.femme ? 'e' : ''} aux ${x.prete.chez}, encore ${pluriel(x.prete.jours, 'jour')}` : p.phrase;
+      const fait = x?.prete ? `Prêté${x.femme ? 'e' : ''} aux ${x.prete.chez}, encore ${pluriel(x.prete.jours, 'jour')}` : `${p.phrase}${x?.rien === undefined ? '' : `. Libre ${x.rien}\u00a0%`}`;
       // Un souci plus léger se dit à la suite de ce qu'il fait ; « Va bien » ne se dit pas.
       return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, sous: mal ? { court: mal, entier: `${mal}. ${fait}` } : { court: fait, entier: p.va === 'bien' ? fait : `${fait}. ${p.etat}` }, fiche: () => fiche(p, x) });
     };

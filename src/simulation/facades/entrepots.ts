@@ -16,4 +16,5 @@ export { donnerListeLaissee } from '../listes-laissees';
 export type { ListeLaissee } from '../contrat';
 export { type DemandeDeTerre, activerTerres, effacerTerre, lesZones, peindreTerre } from '../terres';
 export type { Terre } from '../contrat';
+export { partSansRienFaire } from '../temps-perdu';
 export { type SorteZone, type Zone, zoneDe } from '../zones';

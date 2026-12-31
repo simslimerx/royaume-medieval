@@ -4,7 +4,7 @@ import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
 import { PLAINTES } from '../../../simulation/donnees/embauche';
 import { auFeminin } from '../vivres';
-import { type ListeLaissee, type Pastille, collecteSeul, sesTravaux, veutFabriquer, BABILLARD, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VueAvis, attrait, babillard, ceQuOnDoit, engager, estFait, gens, lireAuVillage, lireMal, nomDuLieu, pieces } from '../lectures';
+import { type ListeLaissee, type Pastille, collecteSeul, partSansRienFaire, sesTravaux, veutFabriquer, BABILLARD, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VueAvis, attrait, babillard, ceQuOnDoit, engager, estFait, gens, lireAuVillage, lireMal, nomDuLieu, pieces } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { nomDe, royaumeVivant } from './donnees';
 import { lieuDeTravail } from './donnees-lieux';
@@ -31,6 +31,8 @@ export interface Candidat {
   ou: Vec;
 }
 export interface Ouvrier {
+  /** Part de son temps où il ne fait rien, de 0 à 100 ; absent : on ne le sait pas encore. */
+  rien?: number;
   id: string;
   nom: string;
   salaire: number;
@@ -117,7 +119,8 @@ export function lireGens(etat: EtatJeu): VueGens | null {
     const lit = p.lit !== undefined ? parIdentifiant(etat.meubles).get(p.lit) : undefined;
     const abri = lit?.maisonId ? nomDe(etat, lit.maisonId) : p.lit !== undefined && etat.exterieurs.some((x) => x.id === p.lit) ? nomDe(etat, p.lit) : undefined;
     const ou = lieuDeTravail(etat, p);
-    return [{ id: g.id, nom: g.nom, ...(ou !== null && { travaille: ou ? nomDuLieu(etat, ou.cle) : 'Dehors' }), salaire, paie: direPaie(salaire, g.contrat?.payes ?? 0, du), du, femme: auFeminin(etat, g.id), ...(g.contrat?.plainte && { plainte: g.contrat.plainte }), ...(p.contrat?.plainte && g.contrat?.plainte && (du || p.contrat.plainte.raison !== 'impaye') && { souci: { raison: p.contrat.plainte.raison, jours: Number(/dans (\d+) jour/.exec(g.contrat.plainte)?.[1] ?? 1) } }), ...(abri && { lit: abri }), aPortee: g.aPortee, ou: { x: g.x, y: g.y }, attend: g.enAttente, autonome: p.autonome, fabrique: veutFabriquer(etat, g.id), collecte: collecteSeul(sim, p), suivi: sesTravaux(etat, g.id), consignes: p.consignesEnAttente?.liste ?? g.consignes, ...(g.id === prete && { prete: { chez: bras!.nom, jours: bras!.jours } }), ...((p.parente || !p.contrat) && { proche: p.parente?.conjoint === ID_JOUEUR ? 'Ton conjoint' : p.parente?.parents?.includes(ID_JOUEUR) ? 'Ton enfant' : 'De ta maison' }) }];
+    const rien = partSansRienFaire(p);
+    return [{ id: g.id, nom: g.nom, ...(rien !== null && { rien }), ...(ou !== null && { travaille: ou ? nomDuLieu(etat, ou.cle) : 'Dehors' }), salaire, paie: direPaie(salaire, g.contrat?.payes ?? 0, du), du, femme: auFeminin(etat, g.id), ...(g.contrat?.plainte && { plainte: g.contrat.plainte }), ...(p.contrat?.plainte && g.contrat?.plainte && (du || p.contrat.plainte.raison !== 'impaye') && { souci: { raison: p.contrat.plainte.raison, jours: Number(/dans (\d+) jour/.exec(g.contrat.plainte)?.[1] ?? 1) } }), ...(abri && { lit: abri }), aPortee: g.aPortee, ou: { x: g.x, y: g.y }, attend: g.enAttente, autonome: p.autonome, fabrique: veutFabriquer(etat, g.id), collecte: collecteSeul(sim, p), suivi: sesTravaux(etat, g.id), consignes: p.consignesEnAttente?.liste ?? g.consignes, ...(g.id === prete && { prete: { chez: bras!.nom, jours: bras!.jours } }), ...((p.parente || !p.contrat) && { proche: p.parente?.conjoint === ID_JOUEUR ? 'Ton conjoint' : p.parente?.parents?.includes(ID_JOUEUR) ? 'Ton enfant' : 'De ta maison' }) }];
   });
   const panneaux = etat.exterieurs.filter((e) => e.type === BABILLARD.type);
   const moi = tous.find((g) => g.id === ID_JOUEUR);

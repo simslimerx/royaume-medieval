@@ -1,3 +1,4 @@
+import { noterTempsPerdu } from './temps-perdu';
 import { tenirTerres } from './terres';
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
 import { ALLURES, auMatin } from '../modele/horloge';
@@ -109,6 +110,7 @@ function unPas(m: Monde): void {
   oublierArrosages(m);
   if (!m.sim.seulement) tenirCuisine(m);
   tenirTerres(m);
+  if (!m.sim.seulement) noterTempsPerdu(m);
   vieillirPistes(m);
   regarnir(m);
   passerLEau(m);

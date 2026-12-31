@@ -372,6 +372,8 @@ export interface Personne {
   metres?: number;
   /** À la solde du joueur. */
   contrat?: ContratOuvrier;
+  /** Ses heures debout des derniers jours, et celles où il ne faisait rien (`temps-perdu.ts`). */
+  eveil?: { heures: number; rien: number };
   /** Journalier : il arrive, attend qu'on lui parle, ou s'en va. */
   venue?: Venue;
   /** Le marchand ambulant : il arrive, tient son étal, ou s'en va. */
