@@ -98,6 +98,9 @@ export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   ];
 }
 
+/** Il lui reste un premier pas à faire : la pastille « Débuts » est encore là, panneau ouvert ou replié. */
+export const aSesDebuts = (etat: EtatJeu): boolean => debuts(etat)?.some((e) => !e.fait) ?? false;
+
 /** Ce sur quoi l'on pose un tas : là, il gagne même quand le doigt tombe juste à côté. */
 const SOLS = ['parcelleId', 'preId', 'enclosId', 'maisonId', 'roche', 'point'] as const;
 
