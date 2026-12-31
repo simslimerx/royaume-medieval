@@ -89,23 +89,25 @@ describe('la barre roulante', () => {
       expect(x > p.x && x < p.x + p.l && y > p.y && y < p.y + p.h, `pas sous le doigt en ${x}, ${y}`).toBe(false);
     }
   });
-  it('un menu trop long monte sur la barre du haut ; en pause, il la laisse voir et sa liste défile', () => {
-    const long = (vitesse: 0 | 1) => {
+  it('un menu trop long ne monte jamais sur la barre du haut, en pause ou non : sa liste défile ; debout, il prend au plus 49 % de l’écran', () => {
+    const long = (vitesse: 0 | 1, debout = false) => {
       const t = sur(arbres[0]!, { ...base, horloge: { ...base.horloge, vitesse } });
-      t.s.camera.tailler(780, 360, { haut: 46, bas: 0, gauche: 0, droite: 74 });
+      if (debout) t.s.camera.tailler(360, 780, { haut: 50, bas: 64, gauche: 0, droite: 0 });
+      else t.s.camera.tailler(780, 360, { haut: 46, bas: 0, gauche: 0, droite: 74 });
       const f = t.s.recolte.lire()!;
       t.s.recolte.lire = () => ({ ...f, lignes: Array.from({ length: 12 }, (_, i) => ({ ...f.lignes[0]!, id: `essai-${i}` })) });
       t.s.roulette.ouvrir({ x: 40, y: 100 }, true, false);
       t.s.roulette.lancer('+reste');
       return { r: t.s.roulette, z: t.s.camera.zone };
     };
-    const [va, arret] = [long(1), long(0)];
-    expect(va.r.place.y).toBeLessThan(va.z.y0);
-    const { place: p } = arret.r;
-    expect(p.y).toBeGreaterThanOrEqual(arret.z.y0);
-    expect(p.y + p.h).toBeLessThanOrEqual(arret.z.y1);
-    expect(p.vue).toBeGreaterThanOrEqual(88);
-    expect(arret.r.suites.apres).toBe(true);
+    for (const { r, z } of [long(1), long(0), long(1, true), long(0, true)]) {
+      const { place: p } = r;
+      expect(p.y).toBeGreaterThanOrEqual(z.y0);
+      expect(p.y + p.h).toBeLessThanOrEqual(z.y1);
+      expect(p.vue).toBeGreaterThanOrEqual(88);
+      expect(r.suites.apres).toBe(true);
+    }
+    expect(long(1, true).r.place.h).toBeLessThanOrEqual(0.49 * 780);
   });
   it('tenir, glisser jusqu’à une ligne, lever : elle est lancée ; dehors, rien', () => {
     const tenir = (vers: string | { x: number; y: number }) => {

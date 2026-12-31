@@ -251,6 +251,8 @@
 /* « Ce que je fais » : sous la pastille du personnage, dans le style du petit menu. */
 .carte-file { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(94px + env(safe-area-inset-top)); display: flex; flex-direction: column; width: 236px; max-width: calc(100% - 12px); max-height: calc(100% - var(--bas, 68px) - 106px); border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; }
 .carte-file[hidden] { display: none; }
+/* Une longue file ne cache pas la carte : la même part de l'écran que les autres fenêtres qui défilent. Couché, ce que laissent les barres. */
+@media (orientation: portrait) { .carte-file { max-height: 49%; } }
 .carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; padding-bottom: 4px; box-sizing: border-box; }
 .carte-file > .fermer .icone { width: 17px; height: 17px; }
 .tete-bulle { flex: none; border-bottom: 1px solid var(--trait); }
@@ -299,6 +301,7 @@
 .case-file[aria-checked='true'] .boite-case { border-color: var(--actif); background: var(--actif); }
 .case-file[aria-checked='true'] .boite-case::after { content: ''; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid var(--actif-texte); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 @media (orientation: landscape) { .carte-file { max-height: calc(100% - 102px); } }
+.bureau .carte-file { max-height: 49%; }
 
 .question-carte { flex: none; }
 .question-carte > .question-cran { padding: 8px 12px 10px; border-top: 1px solid var(--trait); background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -314,11 +317,20 @@
 .etat-gibier { display: block; font-size: 0.88em; }
 .gris-r .image-gibier { opacity: 0.62; }
 .saisons-cran { flex: none; display: flex; gap: 2px; }
+.nom-cran { display: flex; align-items: center; gap: 6px; }
+.nom-cran > b { font-size: 14px; font-weight: 600; line-height: 17px; }
+.nom-cran > .saisons-cran { margin-left: auto; }
+.pastille-cran { flex: none; padding: 0 6px; border-radius: 8px; background: #4f7d2c; color: #fff; font-size: 11.5px; font-style: normal; font-weight: 700; line-height: 16px; white-space: nowrap; }
+.sous-tete > .legende-crans { height: 27px; align-items: center; gap: 11px; font-size: 12px; color: var(--encre-douce); }
+.sous-tete > .legende-crans[hidden] { display: none; }
+.legende-crans > span { display: flex; align-items: center; gap: 4px; }
+/* Dans une liste de choix, les plus difficiles viennent sous un trait. */
+.roulette .crans > .sous-trait { border-top: 2px solid var(--trait); }
 .saisons-cran i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font: 700 10px/1 system-ui, sans-serif; color: #fff; background: color-mix(in srgb, var(--trait) 45%, transparent); }
 .saisons-cran .printemps { background: #4f7d2c; }
 .saisons-cran .ete { background: #a86a12; }
 .saisons-cran .automne { background: #9c3a22; }
-.cran.pale > :is(canvas, .icone), .cran.pale > .mots-cran > b { opacity: 0.62; }
+.cran.pale > :is(canvas, .icone), .cran.pale > .mots-cran b { opacity: 0.62; }
 .cran[data-sorte='etat'] { cursor: default; }
 .garde-r > .icone { width: 26px; height: 26px; }
 .total-garde { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }

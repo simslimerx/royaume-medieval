@@ -1,3 +1,4 @@
+import { indiquerSuite } from './defilement';
 import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { icone } from './icones';
@@ -103,6 +104,7 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
   // Pas de croix : on touche à côté, Échap, ou le retour du téléphone. La voix, elle, garde un bouton.
   const fermer = nommer(bouton('voix-r fermer-voix', () => o.fermer()), 'fermer', 'Fermer');
   const corps = h('div', 'corps-gens');
+  indiquerSuite(corps);
   // Sur un très petit écran, il reste peu de place à côté : toucher le portrait la ferme aussi. Pas le nom : on l'écrira là.
   const ferme = h('div', 'portrait-tete', image);
   ferme.addEventListener('click', () => o.fermer());
