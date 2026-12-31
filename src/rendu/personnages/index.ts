@@ -15,7 +15,7 @@ export { type Apparence, type Personne, creerApparence, habitant, tenueDe, varia
 export { GRANDEUR, RAYON, centreAuSol, RAYON_AURA, type OptionsAura, creerAuraJoueur, dessinerAuraJoueur, type OptionsPersonne, apparenceDe, creerPersonnage, dessinerPersonne, lumierePersonne, ombrePersonne } from './dessin';
 export { type Porte } from './porte';
 export { type QualiteOutil } from './objets';
-export { ATTACHES, FRANCHISSEMENT, type FichePose, IDS_POSES, POSES, type Pose, phaseEnjamber } from './poses';
+export { ATTACHES, FRANCHISSEMENT, type FichePose, IDS_POSES, POSES, type Pose, mainDroite, phaseEnjamber } from './poses';
 export { type Age, type Coiffe, type FicheRole, IDS_ROLES, NOUVEAUX_ROLES, type Objet, ROLES, type Role, type Sexe } from './roles';
 export { type Usage, dansLeMonde, dessinerCouverture, dessinerPoutre, usagesDe } from './usages';
 export { VARIANTES } from './variantes';
