@@ -13,11 +13,11 @@ const installe = creerExemple('installe');
 const menuisier = creerExemple('menuisier');
 const atelier = creerExemple('atelier');
 
-describe('les six rubriques', () => {
+describe('les sept rubriques', () => {
   it('rangent chaque meuble une fois et une seule', () => {
     const ranges = RUBRIQUES.flatMap((r) => r.sortes.flatMap((s) => s.types));
     expect([...ranges].sort()).toEqual(Object.keys(MEUBLES).sort());
-    expect(RUBRIQUES).toHaveLength(6);
+    expect(RUBRIQUES).toHaveLength(7);
     expect(RUBRIQUES.flatMap((r) => sortesDe(r)).some((s) => s.id === 'autres')).toBe(false);
   });
   it('mettent toutes les lumières sous « Éclairer », dans Décorer, et la baignoire dans Dormir', () => {
