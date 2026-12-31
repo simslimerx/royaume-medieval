@@ -27,6 +27,7 @@ import { type Grille, caseLibre, coutCase, coutEn, enclosDe, grilleDe, pointCase
 import { MINUTES_JOUR, type Monde, RIEN, cachetDe, changer, entrees, memoire, memoireDe, noter, publier, quantite, remplacer, retirer, ajouterA, version } from './monde';
 import { PHRASES_MOTIF, arrive } from './chemin';
 import { ouTrouver } from './fours';
+import { pasIci } from './pays';
 import { prixLecon } from './lecons';
 import { enSaisonDeRamasser, estGlanable, trouverOu } from './lieux';
 import { poserASol } from './stocks';
@@ -1071,7 +1072,7 @@ export function faisable(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): Faisable {
   const plutot = autre && `choisis plutôt ${autre.nom}`;
   const ou = 'ressource' in x ? ouTrouver(etat, x.ressource) : undefined;
   const raison = 'metier' in x ? `Il faut un ${nomMetier(x.metier)} pour cet ouvrage : ${plutot ? `seul, ${plutot}` : avoirLeMetier(etat, x.metier)}.`
-    : estGlanable(x.ressource) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[x.ressource]} : ${OU_TROUVER[x.ressource]}.` : ou ? `Il manque ${AVEC_ARTICLE[x.ressource]} : ${ou}${plutot ? `, ou ${plutot}` : ''}.` : `Il manque ${AVEC_ARTICLE[x.ressource]}, et personne ne sait encore en faire ici${plutot ? ` : ${plutot}` : ''}.`;
+    : pasIci(etat, x.ressource) ? `Il manque ${AVEC_ARTICLE[x.ressource]} : ${pasIci(etat, x.ressource)}${plutot ? `, ${plutot}` : ''}.` : estGlanable(x.ressource) ? `Tu n’as pas encore découvert où trouver ${AVEC_ARTICLE[x.ressource]} : ${OU_TROUVER[x.ressource]}.` : ou ? `Il manque ${AVEC_ARTICLE[x.ressource]} : ${ou}${plutot ? `, ou ${plutot}` : ''}.` : `Il manque ${AVEC_ARTICLE[x.ressource]}, et personne ne sait encore en faire ici${plutot ? ` : ${plutot}` : ''}.`;
   return { possible: false, raison, ...(autre && { alternative: autre }) };
 }
 /** Planches que l'on tire de deux bûches, ici et maintenant. */

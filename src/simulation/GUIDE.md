@@ -1203,3 +1203,11 @@ Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** :
 - **Sans besoins** : faim, soif, sommeil, froid et fatigue restent à zéro, la santé pleine ; il ne s'arrête plus, n'entame pas les vivres et n'en emporte pas. Les bêtes : ni foin, ni grain, ni maladie. Les alertes de faim, de froid et de soif se taisent quand plus personne n'a de besoins. L'humeur (`moral`) suit son cours.
 - `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.
 - **La marque** (`fois`, `avant`) : `direTriche(simulation)` donne « Triche utilisée 3 fois », montré dans Royaume, Mon rang, sans aucun effet. Compte chaque don, chaque « Tout remplir » et chaque effet que l'on allume ; ni l'ouverture du menu, ni l'extinction, ni un simple changement d'allure. Une partie d'avant ce compte, où un effet est réglé : « Triche utilisée », sans nombre (`avant`).
+
+## Ce qu'un pays n'a pas (`pays.ts`)
+
+Décision du créateur : pas de nouvelle source de chaux, mais on le dit. Aucune règle n'en dépend.
+
+- **`manquesDuPays`** : `calcaire`, `gres`, `sable`, lus une fois sur la carte (massifs et rives). Sur soixante petits pays, vingt-neuf n'ont pas de calcaire.
+- **`pasIci`** passe devant `OU_TROUVER` et `D_OU_VIENT` dans `ouTrouver` : partout où le jeu disait « cuis du calcaire », il dit que ce pays n'en a pas. Une matière de plus qui vient d'un gisement s'ajoute à sa table.
+- **`direPasIci`** : la phrase entière, avant « Bâtir » (`selonLePays`, `interface/raisons.ts`). Elle passe devant le métier qui manque : inutile d'engager un maçon quand la chaux n'existe pas ici.

@@ -4,8 +4,7 @@ import { finitionNeuve, quantiteEnClair } from '../economie';
 import { MEUBLES } from '../donnees/meubles';
 import { hacher } from '../rendu/alea';
 import type { EtatJeu } from '../jeu/contrat';
-import { SOLS } from '../carte/contrat';
-import { carteDe, contoursMonde, poseMonde, tailleMeuble } from '../modele';
+import { contoursMonde, poseMonde, tailleMeuble } from '../modele';
 import { distancePolygone } from '../modele/geometrie';
 import { maisonsAutour, parIdentifiant } from '../modele/index-spatial';
 import { sauvagesPres } from '../modele/monde';
@@ -39,6 +38,7 @@ import { type Travail, estInaccessible, sourceDe } from './travaux';
 import { gardeEnTout } from './entrepots';
 import { entrer } from './garde-manger';
 import { aDesRangs, onVendange, vigneTropCourte } from './treilles';
+import { SANS_SABLE, pasIci, paysSansSable } from './pays';
 import { ouvrirVin } from './vin';
 
 /**
@@ -420,19 +420,8 @@ const DES_BETES: Readonly<Partial<Record<IdRessource, string>>> = {
   lait: 'les vaches et les chèvres en donnent chaque jour', suif: 'un cochon, un mouton ou une vache en donne chez le boucher', peaux: 'une bête en donne chez le boucher, et les collets aussi',
 };
 const desBetes = (sim: unknown, r: IdRessource): boolean => { const l = (sim as { elevage?: { enclos: readonly unknown[]; ruches?: readonly unknown[] } } | undefined)?.elevage; return !!(r === 'cire' ? l?.ruches : l?.enclos)?.length; };
-const sansRive = new WeakMap<object, boolean>();
-/** Le sable ne se ramasse qu'au bord de l'eau : un pays sec n'en a pas, et personne n'en vend (décision du créateur : c'est sa particularité, on le dit). */
-export function paysSansSable(etat: { readonly carte?: EtatJeu['carte'] }): boolean {
-  const c = etat.carte ? carteDe(etat as EtatJeu) : null;
-  if (!c) return false;
-  let sec = sansRive.get(c);
-  if (sec === undefined) sansRive.set(c, (sec = !c.sols.includes(SOLS.indexOf('rive'))));
-  return sec;
-}
-export const SANS_SABLE = 'Ce pays n’a pas de sable : pas de verre fait ici, achète-le au marchand.';
-const D_UN_PAYS_SEC: Readonly<Partial<Record<IdRessource, string>>> = { sable: 'ce pays n’en a pas, et personne n’en vend', verre: 'ce pays n’a pas de sable pour en faire, attends le marchand', bouteilles: 'ce pays n’a pas de sable pour en faire' };
 /** Où trouver ce qui manque, après deux points. Ce qui se cuit ou se fond ne se dit que si les fours sont allumés. */
-export const ouTrouver = (etat: { readonly carte?: EtatJeu['carte']; readonly simulation?: { readonly fours?: unknown } }, r: IdRessource): string | undefined => (D_UN_PAYS_SEC[r] !== undefined && paysSansSable(etat) ? D_UN_PAYS_SEC[r] : undefined) ?? (desBetes(etat.simulation, r) ? DES_BETES[r] : undefined) ?? OU_TROUVER[r] ?? (etat.simulation?.fours ? D_OU_VIENT[r] : undefined);
+export const ouTrouver = (etat: { readonly carte?: EtatJeu['carte']; readonly simulation?: { readonly fours?: unknown } }, r: IdRessource): string | undefined => pasIci(etat, r) ?? (desBetes(etat.simulation, r) ? DES_BETES[r] : undefined) ?? OU_TROUVER[r] ?? (etat.simulation?.fours ? D_OU_VIENT[r] : undefined);
 /** Ces métiers ne sont pas de ceux des journaliers à tour de rôle : sans avis au babillard, ils peuvent mettre des années à se présenter. On le dit, sans rien changer à qui vient. */
 const RARES: Partial<Record<IdAtelier, IdMetier>> = { pupitre_copiste: 'copiste', etabli_orfevre: 'orfevre', table_couture: 'tailleur' };
 const sansAvis = (m: Monde): boolean => !!m.sim.visiteurs && !m.sim.avis?.some((a) => a.etat === 'affiche');
@@ -453,7 +442,7 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
     if (x === 'lait' && f.recette === 'fromage' && fromagerLa(m)) return phraseLait(m, q);
     if (x === 'raisin' && aDesRangs(m)) return phraseRaisin(m, f, q);
     if (x === 'bois' && enReserve(m, x) > PETIT && boisGarde(m, f)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre, ou mets cette fournée en priorité.';
-    const ou = ATELIERS[r.atelier].mots ? ouTrouver(m.etat, x) : (D_OU_VIENT[x] ?? OU_TROUVER[x]);
+    const ou = ATELIERS[r.atelier].mots ? ouTrouver(m.etat, x) : (pasIci(m.etat, x) ?? D_OU_VIENT[x] ?? OU_TROUVER[x]);
     return `Il manque ${quantiteEnClair(x, Math.ceil(q - PETIT))} pour ${ATELIERS[r.atelier].mots ? ATELIERS[r.atelier].ton : 'cette fournée'}${ou ? ` : ${ou}` : ''}.`;
   }
   return `Plus de charbon pour ${ATELIERS[r.atelier].ton} : il faut encore ${direCombustible(resteAChauffer(r, f))}. Une meule à charbon en fait avec du bois.`;

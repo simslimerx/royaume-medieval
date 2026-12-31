@@ -10,7 +10,7 @@ import { type Chantier, type Ouvrage, type OuvrageAuMetre, avantHiver, besoinsAc
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
 import { type ProblemeSol, planPossible, problemeSol, solPossible } from './plancher';
-import { raisonClaire } from './raisons';
+import { enCourt, raisonClaire, selonLePays } from './raisons';
 import { nommerPlutot } from './meubler/donnees';
 import { entreeMeuble } from './meubler/rubriques';
 import type { Session } from './session';
@@ -60,7 +60,11 @@ export const dureeSeul = (jours: number): string => {
 /** Les deux plus gros manques, et comment y remédier. */
 const sourcesDe = (etat: EtatJeu, lignes: readonly LigneDevis[]): string[] =>
   lignes.filter((l) => l.manque && ouTrouver(etat, l.ressource)).sort((a, b) => b.manque - a.manque).slice(0, 2).map((l) => `${nombre(l.manque)} ${RESSOURCES[l.ressource].nom.toLowerCase()} : ${ouTrouver(etat, l.ressource)}`);
-const dresser = (etat: EtatJeu, nom: string, lignes: LigneDevis[], jours: number | null, raison?: string): Devis => ({ nom, lignes, duree: jours === null ? '' : dureeSeul(jours), sources: sourcesDe(etat, lignes), ...(raison && { raison }) });
+const absents = (l: readonly LigneDevis[]): IdRessource[] => l.filter((x) => x.manque).map((x) => x.ressource);
+const dresser = (etat: EtatJeu, nom: string, lignes: LigneDevis[], jours: number | null, pourquoi?: string): Devis => {
+  const raison = selonLePays(etat, absents(lignes), pourquoi);
+  return { nom, lignes, duree: jours === null ? '' : dureeSeul(jours), sources: sourcesDe(etat, lignes), ...(raison && { raison }) };
+};
 /** Une recette absente n'empêche pas de poser : l'objet n'a alors pas de devis. */
 export const essayer = <T>(f: () => T): T | null => {
   try {
@@ -224,7 +228,7 @@ export function cartePlan(s: Session, plan: PlanTout): { cout: string; texte: st
   if (!d) return null;
   const cout = `${d.lignes.slice(0, 3).map((l) => `${nombre(l.voulu)} ${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ')} · ${d.duree}`;
   if (d.sol?.bloque) return { cout, texte: 'Change le sol une fois posée', ton: 'manque' };
-  if (d.raison) return { cout, texte: d.raison.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque' };
+  if (d.raison) return { cout, texte: enCourt(d.raison), ton: 'manque' };
   const manque = [...d.lignes].sort((a, b) => b.manque - a.manque)[0];
   return manque?.manque ? { cout, texte: `Il manque ${nombre(manque.manque)} ${RESSOURCES[manque.ressource].nom.toLowerCase()}`, ton: 'manque' } : { cout, texte: 'Possible', ton: 'bon' };
 }
@@ -271,8 +275,10 @@ export function etatCarte(etat: EtatJeu, e: EntreeCatalogue): EtatCarte {
   const prete = pieceToutePrete(etat, o.genre, o.type);
   if (prete) return { texte: `Dans ta caravane : ${direReste(prete.piece, prete.reste)}`, ton: 'bon' };
   const f = faisable(etat, o);
-  if (!f.possible) return { texte: f.raison!.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque', raison: raisonClaire(etat, f.raison!) };
-  const m = parMetre[o.genre] && o.genre !== 'trace' ? null : materiauxDe(o);
-  const manque = m ? comparer(etat, m).filter((l) => l.manque) : [];
+  const m = materiauxDe(o);
+  const tout = m ? comparer(etat, m).filter((l) => l.manque) : [];
+  const raison = selonLePays(etat, absents(tout), f.raison);
+  if (raison) return { texte: enCourt(raison), ton: 'manque', raison: raisonClaire(etat, raison) };
+  const manque = parMetre[o.genre] && o.genre !== 'trace' ? [] : tout;
   return manque.length ? { texte: `Il manque ${quantiteEnClair(manque[0]!.ressource, manque[0]!.manque)}`, ton: 'manque' } : { texte: 'Possible', ton: 'bon' };
 }

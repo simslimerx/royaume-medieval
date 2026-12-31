@@ -95,6 +95,7 @@ export const lireSel = sure('lireSel', S.lireSel, null);
 export const recenserVignes = sure('recenserVignes', S.recenserVignes, REFUS);
 export const lireVitres = sure('lireVitres', S.lireVitres, null);
 export { estVitree, SANS_SABLE } from '../../simulation';
+export const direPasIci = sure('direPasIci', S.direPasIci, '');
 export const paysSansSable = sure('paysSansSable', S.paysSansSable, false);
 export const lireRang = sure('lireRang', S.lireRang, null);
 export const metresAPlanter = sure('metresAPlanter', S.metresAPlanter, 0);
