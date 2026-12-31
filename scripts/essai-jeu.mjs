@@ -3686,7 +3686,7 @@ async function preparerLonge() {
   const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
   const [M, c, L] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/longe.ts'].map((x) => v.ssrLoadModule(x)));
   M.brancherCarte(c.generateur, c.climatPour);
-  mene = Object.fromEntries(['ane', 'cheval'].map((q) => { const { e } = L.betesMenees(q); return [q, { texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(e) }), arret: L.arretes(e) }]; }));
+  mene = Object.fromEntries(['ane', 'cheval'].map((q) => { const { e } = L.betesMenees(q); return [q, { texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(e) }), arret: L.arretes(e), toits: e.maisons.map((m) => { const p = M.contoursMonde(m).flat(); const [x, y] = [p.map((c) => c.x), p.map((c) => c.y)]; return { x0: Math.min(...x) - 3, y0: Math.min(...y) - 3, x1: Math.max(...x) + 3, y1: Math.max(...y) + 3 }; }) }]; }));
   await v.close();
   return mene;
 }
@@ -3697,7 +3697,7 @@ async function longe(vue) {
     const o = await paysNeuf(vue, `longe-${bete}`, undefined, textes[bete].texte);
     const { page, lire, photo } = o;
     await page.addStyleTag({ content: 'body.sans-barres * { visibility: hidden !important; transition: none !important; } body.sans-barres canvas.scene { visibility: visible !important; }' });
-    // À chaque image : ce qui est montré du meneur, de sa bête et de la corde. Rien de haut autour d'eux quand on regarde : une roue de chariot les cacherait.
+    // À chaque image : ce qui est montré du meneur, de sa bête et de la corde. Rien de haut autour d'eux quand on regarde : une roue de chariot, le bord d'un toit les cacheraient.
     await lire(() => {
       const { foule } = window.jeu.moteur;
       const suivre = foule.suivre;
@@ -3734,7 +3734,7 @@ async function longe(vue) {
         await lire(([simulation, horloge]) => { const { session: s } = window.jeu; s.partie.remplacer({ ...s.partie.etat, simulation, horloge: { ...horloge, vitesse: 0 } }); s.version++; }, [textes[bete].arret.simulation, textes[bete].arret.horloge]);
         await o.autour(textes[bete].arret.simulation.personnes[0], d);
       }
-      await page.waitForFunction((p) => { const q = window.corde.derniere; const oui = q.menee && q.j && q.b && q.c && (p ? q.pose === p : q.pose !== 'mener_bete') && !window.jeu.session.partie.etat.exterieurs.some((e) => Math.hypot(e.x - q.c.x, e.y - q.c.y) < 5); if (oui) window.jeu.session.partie.reglerVitesse(0); return oui; }, quoi, { timeout: 60000, polling: 'raf' });
+      await page.waitForFunction(([p, toits]) => { const q = window.corde.derniere; const oui = q.menee && q.j && q.b && q.c && (p ? q.pose === p : q.pose !== 'mener_bete') && !window.jeu.session.partie.etat.exterieurs.some((e) => Math.hypot(e.x - q.c.x, e.y - q.c.y) < 5) && Math.hypot(q.c.x + Math.cos(q.c.a) * q.c.l / 2 - q.j.x, q.c.y + Math.sin(q.c.a) * q.c.l / 2 - q.j.y) > 0.8 && !toits.some((t) => q.c.x > t.x0 && q.c.x < t.x1 && q.c.y > t.y0 && q.c.y < t.y1); if (oui) window.jeu.session.partie.reglerVitesse(0); return oui; }, [quoi, textes[bete].toits], { timeout: 60000, polling: 'raf' });
       await suivre(d);
       await o.attendre(900);
       await photo(nom);
@@ -3742,13 +3742,10 @@ async function longe(vue) {
       const { c, j, b } = await lire(() => window.corde.derniere);
       await lire(() => { window.corde.sans = true; window.jeu.session.version++; });
       await page.waitForFunction(() => !window.corde.derniere.c, null, { timeout: 10000 });
-      await o.attendre(600);
-      const sans = await image();
-      await lire(() => { window.corde.sans = false; window.jeu.session.version++; });
       verifier(c && Math.hypot(b.x + Math.cos(b.a) * licol - (c.x + Math.cos(c.a) * c.l / 2), b.y + Math.sin(b.a) * licol - (c.y + Math.sin(c.a) * c.l / 2)) < 0.45, `${bete}, ${nom} : la corde finit au licol`);
       verifier(Math.hypot(j.x - (c.x - Math.cos(c.a) * c.l / 2), j.y - (c.y - Math.sin(c.a) * c.l / 2)) < 0.75, `${bete}, ${nom} : elle part de sa main`);
-      // Ce que la corde ajoute à l'écran, tranche par tranche, de la main au licol. Tout au bout, la main la cache.
-      const tranches = await lire(async ([images, q]) => {
+      // Ce que la corde ajoute à l'écran, tranche par tranche, de la main au licol. Contre lui, son corps la cache : on juge ce qui en sort.
+      const comparer = (sans) => lire(async ([images, q]) => {
         const [x, y] = await Promise.all(images.map(async (data) => {
           const m = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
           const t = new OffscreenCanvas(m.width, m.height).getContext('2d');
@@ -3767,8 +3764,18 @@ async function longe(vue) {
           return fort;
         });
       }, [[avec, sans], c]);
+      const sortDeLui = (q, i) => { const u = ((i + 0.5) / 20 - 0.5) * c.l; return Math.hypot(c.x + Math.cos(c.a) * u - j.x, c.y + Math.sin(c.a) * u - j.y) > 0.6; };
+      // Une machine chargée tarde à repeindre sans elle : on regarde à nouveau, cinq secondes au plus. Une corde coupée le reste.
+      let [tranches, sorties] = [[], []];
+      for (let k = 0; k < 10; k++) {
+        await o.attendre(500);
+        tranches = await comparer(await image());
+        sorties = tranches.filter(sortDeLui);
+        if (sorties.length >= 4 && sorties.every((q) => q > 24)) break;
+      }
+      await lire(() => { window.corde.sans = false; window.jeu.session.version++; });
       if (process.env.ESSAI_MESURES) console.log(bete, vue, nom, c.l, tranches.join(' '));
-      verifier(tranches.slice(3).every((q) => q > 24), `${bete}, ${nom} : la corde se voit sans coupure jusqu’au licol (${tranches.join(' ')})`);
+      verifier(sorties.length >= 4 && sorties.every((q) => q > 24), `${bete}, ${nom} : la corde se voit sans coupure jusqu’au licol (${tranches.join(' ')})`);
       n++;
     }
     // Pendant qu'ils vont et viennent, aucune image sans corde, ni bête laissée derrière.
