@@ -1,0 +1,42 @@
+# Construire
+
+Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rangées de cases. Une case ouvre la liste de ses modèles ; le bouton rouge met en main. Ce que l'on touche de bâti a son petit menu, à côté de lui.
+
+| Fichier | Rôle |
+| --- | --- |
+| `sections.ts` | Les 17 sections, leurs cases, l'outil derrière chacune (`outilDe`). Sans DOM. |
+| `modeles.ts` | Les lignes d'une case (`modelesDe`) et le prix de celle que l'on regarde (`detailDe`). Sans DOM. |
+| `changer.ts` | La même liste, pour une chose déjà bâtie : murs, sol, toit, modèle, percer un mur, améliorer. |
+| `etat.ts` | `s.construire` : section, liste, « i », ouvrage en cours, récents. |
+| `aFaire.ts` | Ce qui presse, et où mènent les boutons de Royaume (`menerVers`). |
+| `ligne.ts`, `vueLigne.ts` | La ligne du prix, au-dessus de la barre. |
+| `petitMenu.ts` | Dessine et place `petitMenu(s)`, écrit dans `../actions.ts`. |
+| `tiroir.ts`, `dessins.ts`, `construire.css` | Le tiroir et ses images. |
+
+## Un ouvrage
+
+`commencer()` retient où en est l'historique. Ensuite, chaque pose, coin ou coup de pinceau est un pas ordinaire : Annuler, en haut, les reprend un à un. En bas, « Effacer le tracé » ou « Retour » (`renoncer()`) revient au début de l'ouvrage, et le bouton rouge (`terminer()`) garde tout. La première pose se montre avant « Bâtir » ; ensuite la chose reste en main, un toucher par pose, et « Terminer » rend la liste d'où elle vient. Pour mettre quelque chose en main depuis l'interface : `s.placer(main)`, jamais `s.prendre(main)`, qui ne montre pas la chose avant de la bâtir.
+
+Ce qui se trace, se peint ou se tire est un **brouillon** (`Partie.ouvrirBrouillon`, `confirmer`, `effacer` ; `../brouillon.ts`) : `partie.etat` le montre, mais le monde vit sans lui. Ni chantier, ni livraison, ni sauvegarde avant « Bâtir », même si le temps court. Seul `terminer()` confirme ; partir de toute autre façon l'efface, on le dit, et Refaire le rend d'un seul pas. `tests/interface/brouillon.test.ts` le vérifie pour chaque sorte de tracé : y ajouter toute sorte nouvelle.
+
+Le retour du téléphone et Échap quittent l'ouvrage en un geste, comme le bouton de gauche.
+
+## Ajouter
+
+- Un meuble, un objet du dehors, une matière : le ranger dans `../meubler/rubriques.ts` (un test le réclame). Sa case et sa ligne viennent toutes seules.
+- Une section : `NOMS` dans `sections.ts`, son icône dans `tiroir.ts`.
+- Un bouton de Royaume qui mène ici : `o.mener(section, phrase, type)` ; `type` ouvre la liste sur ce modèle.
+
+Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop haut. Les prix viennent toujours de `../devis.ts`.
+
+## Le brouillon : ce qui est tracé n'est pas encore dans la partie
+
+`Partie` garde deux états tant qu'un tracé attend « Bâtir » : `etat`, ce que l'on voit, et le monde, qui vit sans le tracé et qui est seul enregistré.
+
+- La simulation ouvre un chantier pour tout ce que porte l'état qu'on lui donne. Un ordre ne se calcule donc jamais sur `etat` pendant un tracé : soit `partie.ordonner(commande)`, qui le donne au monde, soit `s.traceDabord()`, qui le refuse et le dit.
+- Ce qui paie ou acquiert (`partie.engage`) n'est jamais un pas de tracé. Le pinceau du terrain n'ouvre pas de brouillon.
+- Ce qui n'attend pas (le bouton d'une alerte, une annonce, un visiteur) passe toujours, par `s.sansTrace(f)` : le tracé s'en va d'abord, et on le dit après.
+- Royaume, la bande des réserves et les alertes lisent `partie.monde` : un tracé n'est pas un travail en cours.
+- Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour ». Le tracé s'en va d'un geste, Refaire le rend.
+- Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
+- Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.

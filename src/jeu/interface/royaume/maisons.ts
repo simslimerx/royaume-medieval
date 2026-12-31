@@ -86,7 +86,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     const l = zones(v);
     if (!l.length) return [std.section('Lieux communs', [std.ligne({ dessin: icone('lieux'), titre: 'Aucun pour le moment', sous: 'Un puits ou un four pour toutes les familles', boutons: [o.mener ? std.bouton({ texte: 'Tracer', cle: 'tracer-commun', dit: 'Tracer une zone commune', faire: () => o.mener!('commun') }) : null] })])];
     return l.map(({ nom, zone: z, lieux }) => std.section(nom, [
-      ...(lieux.length ? lieux.map(commun) : [std.ligne({ dessin: icone('maison'), titre: 'Rien encore', sous: 'Bâtis-y un puits, un four ou un fumoir', boutons: [o.mener ? std.bouton({ texte: 'Bâtir', cle: `batir/${z!.id}`, dit: `Bâtir dans ${nom}`, faire: () => o.mener!('champs', 'Le puits est ici. Le four est dans Village, le fumoir dans Abris.') }) : null] })]),
+      ...(lieux.length ? lieux.map(commun) : [std.ligne({ dessin: icone('maison'), titre: 'Rien encore', sous: 'Bâtis-y un puits, un four ou un fumoir', boutons: [o.mener ? std.bouton({ texte: 'Bâtir', cle: `batir/${z!.id}`, dit: `Bâtir dans ${nom}`, faire: () => o.mener!('champs', 'Le puits est ici. Le four est dans Ateliers, le fumoir dans Abris.') }) : null] })]),
       ...(z ? terrain(z, nom) : []),
     ]));
   }

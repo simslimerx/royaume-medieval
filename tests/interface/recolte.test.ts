@@ -177,8 +177,8 @@ describe('la barre roulante', () => {
     u.s.ouvrir(null);
     autour(u, arbres[0]!);
     u.toucher(arbres[0]!.x, arbres[0]!.y);
-    expect(u.s.tiroir).toBeNull();
-    expect(u.s.message?.texte).toMatch(/En Agir, tiens le doigt sur cet arbre/);
+    // Un arbre que l'on ne peut pas enlever d'ici, c'est de l'herbe : on retourne en Agir, sans rien ouvrir.
+    expect([u.s.tiroir, u.s.roulette.ouverte, u.s.outil]).toEqual([null, false, 'agir']);
   });
 });
 

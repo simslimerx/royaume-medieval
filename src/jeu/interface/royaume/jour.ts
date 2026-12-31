@@ -6,7 +6,7 @@ import type { Dit } from './standard';
 
 /** Ce que « Aujourd'hui » dit des alertes : une ligne par sorte de problème, un titre court, et le geste qui le règle. Sans élément de page. Une phrase que l'on ne reconnaît pas se montre telle quelle. */
 
-/** `loger` : Meubler, Dormir ; `abris`, `ranger` : un rangement de plus, dehors ou dedans ; `ramasser` : des baies, en Agir. Le reste suit l'alerte, comme avant. */
+/** `loger` : Construire, Dormir ; `abris`, `ranger` : un rangement de plus, dehors ou dedans ; `ramasser` : des baies, en Agir. Le reste suit l'alerte, comme avant. */
 export type Geste = 'loger' | 'abris' | 'ranger' | 'ramasser' | 'alerte';
 export interface LigneDuJour {
   /** L'alerte, ou la première de celles qu'elle réunit. */
@@ -17,6 +17,8 @@ export interface LigneDuJour {
   geste: Geste;
   /** Une ligne qui en réunit plusieurs : la page où elles sont toutes. Absente : le bouton montre la première. */
   vers?: EcranRoyaume;
+  /** Ce que l'on conseille de poser : « bucher ». */
+  type?: string;
   /** Le mot du bouton. */
   bouton: string;
 }
@@ -27,6 +29,9 @@ const enListe = (l: readonly string[]): string => (l.length < 2 ? l.join('') : `
 const uniques = (l: readonly string[]): string[] => [...new Set(l)];
 /** Ceux que l'on pose dehors, « un bûcher », tels que le jeu les conseille ; les autres sont des meubles. */
 export const DEHORS: ReadonlySet<string> = new Set(Object.entries(RESERVES_ARTICLE).filter(([id]) => Object.hasOwn(MOBILIER, id)).map(([, nom]) => nom));
+/** « un bûcher » : ce que l'on pose. */
+const TYPES = new Map(Object.entries(RESERVES_ARTICLE).map(([id, nom]) => [nom, id]));
+export const typeConseille = (nom: string): string | undefined => TYPES.get(nom);
 
 const DORT = /^(.+) dort dehors et travaille mal.* dans (\d+) jours?/;
 const PLACE = /^(Plus de place|Pas de réserve) pour (?:les |la |le |l’)(.+) : pose (?:encore )?(.+)\.$/;
@@ -131,7 +136,8 @@ export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
       faits.add(`${sorte}/${ou}`);
       const pareils = lus.flatMap((x) => (x.place?.[1] === sorte && x.ou === ou ? [x.place!] : []));
       const poser = uniques(pareils.map((x) => x[3]!));
-      return [{ alerte: m, titre: `${sorte} : ${enListe(uniques(pareils.map((x) => x[2]!)))}`, sous: `Pose ${enListe(poser)}`, geste: ou, bouton: 'Poser' }];
+      const type = typeConseille(poser[0]!);
+      return [{ alerte: m, titre: `${sorte} : ${enListe(uniques(pareils.map((x) => x[2]!)))}`, sous: `Pose ${enListe(poser)}`, geste: ou, ...(type !== undefined && { type }), bouton: 'Poser' }];
     }
     const pareilles = avecSesPareilles(m, manques);
     if (pareilles) return pareilles;

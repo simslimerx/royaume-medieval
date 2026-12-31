@@ -17,7 +17,7 @@ import type { Essai, GesteOutil } from './types';
 const plus = (a: Vec, d: Vec): Vec => ({ x: a.x + d.x, y: a.y + d.y });
 
 /** Contours d'une chose décalés de `d`. */
-function decales(etat: EtatJeu, c: Choisie, d: Vec): Vec[][] {
+export function decales(etat: EtatJeu, c: Choisie, d: Vec): Vec[][] {
   const maison = c.genre === 'maison' ? maisonDe(etat, c.maisonId) : null;
   const contours = maison ? contourMaison(maison) : [contourCible(etat, c)?.points ?? []];
   return contours.filter((k) => k.length > 2).map((k) => k.map((p) => plus(p, d)));
