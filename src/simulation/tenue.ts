@@ -6,7 +6,8 @@ import { CHEZ_LE_CRAN, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type 
 import { villageDe } from './familles-compte';
 import type { Famille } from './familles-etat';
 import { degreDe, valeurMaison } from './familles-maisons';
-import { RANGS } from './donnees/richesse';
+import { NIVEAUX_OBJETS } from './donnees/niveaux-objets';
+import { AVANCE, RANGS } from './donnees/richesse';
 import { enReserve, habitDe, parerDOffice, porte, porterDepuisLeDebut } from './habits';
 import { inscrireAuLivre } from './lignee';
 import { estBijou } from '../donnees/recettes';
@@ -16,7 +17,7 @@ import { type ResultatTache, commander } from './taches';
 
 /**
  * L'HABIT AU NIVEAU DES GENS (chapitre 6, règle du créateur). Chacun attend de toi un habit de sa catégorie. Un cran trop bas : prix moins bons et un peu moins
- * d'estime. Deux crans ou plus, chez quelqu'un d'un rang au-dessus du tien : il ne te reçoit pas, à chaque fois, et dit quoi mettre. Jamais pour des vivres, du bois
+ * d'estime. Deux crans ou plus, chez quelqu'un d'un rang au-dessus du tien : il ne te reçoit pas, à chaque fois, et dit quoi mettre, sans jamais demander un habit que l'on ne peut pas encore coudre. Jamais pour des vivres, du bois
  * ou des outils, ni avant de pouvoir coudre (`peutCoudre`), ni pour donner, aider, payer ou rendre un prêt : manquer ralentit, ne tue pas. Le marchand ambulant ne regarde pas l'habit ; le banquier reçoit
  * tout le monde. Rien ne tourne tant que `simulation.roles.tenue` est absent (`activerTenue`). Tous les nombres : `donnees/habits.ts`.
  */
@@ -60,14 +61,16 @@ const ecartDe = (m: Sim, r: Regard | null): number => (r && active(m) ? Math.max
 /** Part ajoutée à ce que l'on paie, ou ôtée de ce que l'on reçoit. */
 export const malusDe = (m: Sim, r: Regard | null): number => TENUE.prix[Math.min(TENUE.prix.length - 1, ecartDe(m, r))]!;
 const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!].un;
-/**
- * Un refus a toujours un remède : personne ne refuse avant le niveau `TENUE.des`, où toutes les matières se trouvent.
- */
+/** Un refus a toujours un remède : personne ne refuse avant le niveau `TENUE.des`, où l'on pose une table de couture et où les matières se trouvent. */
 const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || m.sim.richesse.niveau >= TENUE.des);
+/** La plus haute catégorie dont l'habit se coud à ce niveau : jamais l'on n'exige mieux. */
+const cranCousable = (m: Sim): number => { const r = m.sim.richesse; return r ? HABIT_DU_CRAN.filter((h) => NIVEAUX_OBJETS.habit[h]!.niveau <= r.niveau + AVANCE.permis).length : HABIT_DU_CRAN.length; };
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
 export function refusDeTenue(m: Sim, r: Regard | null): string | null {
   if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r) < TENUE.refus || !peutCoudre(m)) return null;
-  return `${r.nom} ne te reçoi${r.plusieurs ? 'vent' : 't'} pas dans cette tenue : mets au moins ${EN_PEU_DE_MOTS(r.attend - TENUE.refus + 1)}.`;
+  const faut = Math.min(r.attend - TENUE.refus + 1, cranCousable(m));
+  if (cranDe(m, ID_JOUEUR) >= faut) return null;
+  return `${r.nom} ne te reçoi${r.plusieurs ? 'vent' : 't'} pas dans cette tenue : mets au moins ${EN_PEU_DE_MOTS(faut)}.`;
 }
 /** Ceci se vend à n'importe qui, quel que soit son habit. */
 export const seVendAToi = (r: IdRessource): boolean => estNourriture(r) || RESSOURCES[r].groupe === 'nourriture' || JAMAIS_REFUSE.includes(r);

@@ -4,7 +4,7 @@
  * `libre` : sert à vivre, donc toujours montré et toujours permis ; son niveau n'est qu'un conseil.
  * `attend` : mis de côté jusqu'à une décision du créateur. Jamais proposé, à aucun niveau ; qui l'a déjà le garde.
  */
-export type FamilleObjet = 'meuble' | 'dehors' | 'cloture' | 'outil' | 'bete' | 'nature' | 'culture' | 'plat' | 'mur' | 'sol' | 'toit' | 'ouverture' | 'finition' | 'garniture' | 'prestige' | 'matiere' | 'bijou' | 'structure';
+export type FamilleObjet = 'meuble' | 'dehors' | 'cloture' | 'outil' | 'bete' | 'nature' | 'culture' | 'plat' | 'mur' | 'sol' | 'toit' | 'ouverture' | 'finition' | 'garniture' | 'prestige' | 'matiere' | 'bijou' | 'habit' | 'structure';
 export interface NiveauObjet {
   readonly nom: string;
   readonly niveau: number;
@@ -277,6 +277,16 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     bijoux_diamant: des('Diadème au diamant', 30),
     bijoux_diademe_lapis: des('Diadème au lapis-lazuli', 22),
     bijoux_couronne: des('Couronne à l’émeraude', 29),
+  },
+  // La table de couture ne les fait qu'à leur niveau, comme les bijoux. L'habit de chaque rang au premier niveau de ce rang, donc cousu trois niveaux avant ; le reste avec la table, ou avec ce qu'il demande : la teinture, le cuir, et les fourrures du renard (`EQUIPEMENTS_CHASSE.pointes`, niveau 8).
+  habit: {
+    vetements: des('Vêtements', 10), habits_paysan: des('Habit de paysan libre', 10), habits_chauds: des('Habit chaud', 10),
+    habits_metier: des('Habit de gens de métier', 11),
+    beaux_habits: des('Habit de bourgeois', 16),
+    habits_noblesse: des('Habit de petite noblesse', 21),
+    habits_cour: des('Habit de haute noblesse', 26),
+    capuchons: des('Capuchon', 10), chapeaux: des('Chapeau de feutre', 10),
+    chaperons: des('Chaperon', 11), manteaux: des('Manteau de fourrure', 11),
   },
   structure: {
     chaumiere_simple: libre('Chaumière d’une pièce', 1),

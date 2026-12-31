@@ -143,7 +143,7 @@ describe('un cran, deux crans', () => {
 
 describe('le refus est net', () => {
   it('d’un rang au-dessus du tien, et deux crans trop bas : à chaque fois, avec ce qu’il faut mettre', () => {
-    const e = auRang(chez('potier', 4), 2, 7);
+    const e = auRang(chez('potier', 4), 2, 8);
     for (const cran of [0, 1, 2]) for (let k = 0; k < 3; k++) expect(refus(acheter(auCran(e, cran), 'poterie'))).toBe(`Les ${familles(e)[0]!.nom} ne te reçoivent pas dans cette tenue : mets au moins un habit de gens de métier.`);
     expect(refus(acheter(vetir(e, 'habits_chauds'), 'poterie'))).toMatch(TENUE_DITE);
     for (const cran of [3, 4, 6]) ok(acheter(auCran(e, cran), 'poterie'));
@@ -178,6 +178,7 @@ describe('le refus est net', () => {
         expect(raison).toMatch(TENUE_DITE);
         refuses.push(niveau);
         const habit = IDS_HABITS.find((h) => raison.endsWith(`${HABITS[h].un}.`))!;
+        expect(achetableAuNiveau(`habit/${habit}`, niveau), `${habit} au niveau ${niveau}`).toBe(true);
         expect(S.estOffert(vu(e), 'meuble/table_couture').permis && niveau >= TENUE.des, `niveau ${niveau}`).toBe(true);
         // Une vraie source, à ce niveau : le marchand, la chasse, un atelier que l'on peut poser, ou la mine.
         const passages = new Set(Array.from({ length: 40 }, (_, k) => Object.keys(attendues(k * 6 + 4, niveau))).flat());
@@ -194,6 +195,21 @@ describe('le refus est net', () => {
     const jeune = auRang(e, 2, 6);
     expect(paye(auCran(jeune, 0), 'poterie', 100) / paye(auCran(jeune, 4), 'poterie', 100)).toBeCloseTo(1.1, 1);
     expect(S.lireFamilles(auCran(jeune, 0))!.familles[0]!.phrase).toMatch(/10 % moins bons/);
+  });
+  it('même les plus riches : ils demandent un habit que l’on sait déjà coudre à ce niveau, et il suffit de le mettre', () => {
+    const e = chez('potier');
+    let vus = 0;
+    for (let niveau = 1; niveau <= 30; niveau++) for (const attend of [3, 4, 5, 6]) for (const cran of [0, 1, 2, 3, 4]) {
+      const x = auRang(e, Math.ceil(niveau / 5), niveau);
+      const noble = { id: 'x', nom: 'Le voisin', attend, rang: attend };
+      const raison = refusDeTenue(ouvrir(auCran(x, cran)), noble);
+      if (!raison) continue;
+      vus++;
+      const habit = IDS_HABITS.find((h) => raison.endsWith(`${HABITS[h].un}.`))!;
+      expect(achetableAuNiveau(`habit/${habit}`, niveau), `${habit} au niveau ${niveau}`).toBe(true);
+      expect(refusDeTenue(ouvrir(vetir(x, habit)), noble)).toBeNull();
+    }
+    expect(vus).toBeGreaterThan(50);
   });
   it('ni dans une partie neuve, ni dans une ancienne, quand on ne peut pas coudre', () => {
     const dossier = (f: string): string[] => Object.values((JSON.parse(readFileSync(new URL(`../interface/${f}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties);
@@ -296,7 +312,7 @@ describe('ton conjoint n’est pas jugé', () => {
     ok(acheter(auCran(auCran(avec, 3), 0, ALIX), 'poterie'));
   });
   it('la cour à l’enfant d’une famille : refusée en haillons, permise une fois vêtu', () => {
-    let e = auRang(chez('potier', 4), 2, 7);
+    let e = auRang(chez('potier', 4), 2, 8);
     const f = familles(e)[0]!;
     const { pas } = e.simulation!;
     const elle: S.Membre = { id: `${f.id}/9`, nom: 'Mahaut', sexe: 'femme', ne: pas - Math.round(24 * 48 * 1440), parents: [f.membres[0]!.id] };
@@ -323,8 +339,11 @@ describe('ton conjoint n’est pas jugé', () => {
 describe('ce qui se lit', () => {
   it('pour la page Équipement : les six catégories, bien reçu, plus cher ou refusé ; le personnage seul', () => {
     const mots = (e: EtatJeu): string[] => S.lirePlaces(e, S.ID_JOUEUR)!.accueil!.map((x) => x.accueil);
-    const e = auRang(chez('potier'), 2, 7);
+    const e = auRang(chez('potier'), 2, 8);
     expect(mots(auCran(e, 2))).toEqual(['bien', 'bien', 'cher', 'refus', 'refus', 'refus']);
+    // Au niveau 7, l'habit de gens de métier ne se coud pas encore : on ne l'exige pas.
+    expect(mots(auCran(auRang(e, 2, 7), 2))).toEqual(['bien', 'bien', 'cher', 'cher', 'cher', 'cher']);
+    expect(mots(auCran(auRang(e, 2, 7), 1))).toEqual(['bien', 'cher', 'refus', 'refus', 'refus', 'refus']);
     expect(mots(auCran(auRang(e, 2, 6), 2))).toEqual(['bien', 'bien', 'cher', 'cher', 'cher', 'cher']);
     expect(mots(auCran(auRang(e, 4, 16), 1))).toEqual(['bien', 'cher', 'cher', 'cher', 'refus', 'refus']);
     const v = S.lirePlaces(auCran(e, 4), S.ID_JOUEUR)!;

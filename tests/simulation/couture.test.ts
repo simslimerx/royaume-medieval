@@ -5,16 +5,17 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { ilAchete } from '../../src/simulation/commerce';
-import { IDS_HABITS } from '../../src/simulation/donnees/habits';
+import { COIFFES, HABITS, HABIT_DU_CRAN, IDS_HABITS, type IdCoiffe } from '../../src/simulation/donnees/habits';
 import { RECETTES_FOUR, type RecetteFour } from '../../src/simulation/donnees/fours';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE } from '../../src/simulation/donnees/commerce';
-import { achetableAuNiveau } from '../../src/simulation/richesse';
+import { NIVEAUX_RICHESSE } from '../../src/simulation/donnees/richesse';
+import { achetableAuNiveau, niveauObjet } from '../../src/simulation/richesse';
 import { metiersUtiles } from '../../src/simulation/metiers';
 import { ouvrir } from '../../src/simulation/monde';
 import { engagerA } from '../../src/jeu/banc/entrepots';
 import { ficheFour } from '../../src/jeu/interface/fours';
-import { brancher, ok, pret } from './joueur';
+import { brancher, ok, pret, refus } from './joueur';
 import { avecSim, donner, ferme, nourrir } from './ferme';
 import { verifierComptes } from './verifier';
 
@@ -27,8 +28,11 @@ const l = ((): { e: EtatJeu; c: { x: number; y: number }; sans: EtatJeu } => {
   const f = ferme({ graine: 1 });
   const c = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
   const monter = (e: EtatJeu): EtatJeu => ok(S.activerRoles(ok(S.activerMetiers(nourrir(f, pret(e)))).etat)).etat;
-  return { e: monter(ok(M.poserMeuble(f.e, { type: 'table_couture', point: { x: c.x + 2.5, y: c.y + 3.4 }, angle: 0 })).etat), sans: monter(f.e), c };
+  // Sans les trente niveaux : tout s'y coud. Ce que chacun attend : « les niveaux », plus bas.
+  const sansNiveaux = (e: EtatJeu): EtatJeu => { const { richesse: _r, ...s } = e.simulation!; return { ...e, simulation: s }; };
+  return { e: sansNiveaux(monter(ok(M.poserMeuble(f.e, { type: 'table_couture', point: { x: c.x + 2.5, y: c.y + 3.4 }, angle: 0 })).etat)), sans: sansNiveaux(monter(f.e)), c };
 })();
+const IDS_COIFFES = Object.keys(COIFFES) as IdCoiffe[];
 const table = (e: EtatJeu): string => e.meubles.find((x) => x.type === 'table_couture')!.id;
 const metier = (e: EtatJeu, m: IdMetier): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => ({ ...p, metiers: { ...p.metiers, [m]: 1 } })) });
 const avec = (e: EtatJeu, c: Contenu): EtatJeu => (Object.entries(c) as [IdRessource, number][]).reduce((x, [r, q], i) => donner(x, r, q, { x: l.c.x + 7 + (i % 3), y: l.c.y + 3 + i }), e);
@@ -90,5 +94,39 @@ describe('la table de couture', () => {
     expect(IDS_HABITS.filter((h) => ilAchete(h))).toEqual(['vetements', 'habits_paysan', 'habits_chauds', 'beaux_habits']);
     for (const h of IDS_HABITS) expect(S.prixAchat(h), h).toBeGreaterThan(20);
     expect(IDS_HABITS.map((h) => S.ouTrouver({ simulation: { fours: {} } }, h)).every((x) => /table de couture/.test(x!))).toBe(true);
+  });
+});
+
+describe('les niveaux', () => {
+  const HABILLE = [...IDS_HABITS, 'manteaux', ...IDS_COIFFES] as const;
+  const au = (niveau: number, e: EtatJeu = l.e): EtatJeu => { const x = ok(S.activerNiveaux(e)).etat; const y = avecSim(x, { richesse: { ...x.simulation!.richesse!, rang: Math.ceil(niveau / 5), niveau } }); return avecSim(y, { pieces: Math.max(0, y.simulation!.pieces + NIVEAUX_RICHESSE[niveau - 1]!.seuil + 1 - S.avoirDe(y).total) }); };
+  const offres = (e: EtatJeu): string[] => S.lireFours(e)!.fours[0]!.offres.map((o) => o.recette);
+  it('chaque habit et chaque coiffe a le sien : caché et refusé avant, proposé dès qu’il est permis', () => {
+    const des = Object.fromEntries(HABILLE.map((h) => [h, niveauObjet(RECETTES_FOUR[h].ouvre!)! - 3]));
+    expect(des).toEqual({ vetements: 7, habits_paysan: 7, habits_chauds: 7, habits_metier: 8, beaux_habits: 13, habits_noblesse: 18, habits_cour: 23, manteaux: 8, capuchons: 7, chapeaux: 7, chaperons: 8 });
+    for (const n of [7, 8, 12, 13, 17, 18, 22, 23, 30]) {
+      const e = au(n);
+      expect([...offres(e)].sort(), `niveau ${n}`).toEqual(HABILLE.filter((h) => des[h]! <= n).sort());
+      for (const h of HABILLE) { const r = S.lancerFournee(e, { objetId: table(e), recette: h }); if (des[h]! <= n) ok(r); else expect(refus(r)).toBe(`Cet ouvrage attend le niveau ${des[h]}.`); }
+    }
+  });
+  it('aucun avant sa matière : l’or, puis la catégorie de gens qui le porte', () => {
+    for (const h of HABILLE) for (const r of Object.keys(RECETTES_FOUR[h].materiaux)) expect(niveauObjet(`habit/${h}`)!, `${h} : ${r}`).toBeGreaterThanOrEqual(niveauObjet(`matiere/${r}`) ?? 1);
+    for (const h of HABIT_DU_CRAN.slice(2)) expect(Math.ceil(niveauObjet(`habit/${h}`)! / 5), h).toBe(HABITS[h].cran);
+  });
+  it('ce que l’on a déjà se met toujours, et un ouvrage commencé se finit, même redescendu', () => {
+    const e = au(7, avec(l.e, { ...RECETTES_FOUR.habits_cour.materiaux }));
+    const moi = e.simulation!.personnes[0]!;
+    const dans = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === moi.id ? { ...p, porte: { habits_cour: 1 } } : p)) });
+    expect(S.lirePlaces(ok(S.mettreSurLui(dans, moi.id, 'habits_cour')).etat, moi.id)!.places.find((x) => x.place === 'habit')!.porte?.objet).toBe('habits_cour');
+    const lance = ok(S.lancerFournee(avec(l.e, RECETTES_FOUR.habits_metier.materiaux), { objetId: table(l.e), recette: 'habits_metier' })).etat;
+    const bas = au(7, lance);
+    expect(cousus(jusqua(ok(S.menerFournee(bas, S.lireFours(bas)!.fours[0]!.fournee!.id)).etat, (x) => cousus(x, 'habits_metier') > 0), 'habits_metier')).toBe(1);
+  });
+  it('redescendu sous le niveau de la table : la fiche s’ouvre, et le dit', () => {
+    const f = ficheFour(au(2), table(l.e))!;
+    expect(offres(au(2))).toEqual([]);
+    expect(f.infos![0]!.texte).toBe('Rien ne s’y fait encore à ton niveau.');
+    expect(f.lignes.map((x) => x.id)).toEqual(['ici']);
   });
 });
