@@ -87,7 +87,7 @@ function mainDe(o) {
   const ou = () => lire(() => {
     const { session: s } = window.jeu;
     const visible = (x) => !!document.querySelector(x)?.offsetParent;
-    return { visite: s.visite, tiroir: s.tiroir, section: s.construire.section, liste: s.construire.liste ? (s.construire.liste.change ? 'change' : 'case') : null, infos: s.construire.infos !== null, place: !!s.placement?.ou, etage: document.querySelector('.outils').dataset.etage, barre: visible('.outils .rangee'), menu: visible('.modif-k'), trace: !!s.familles.trace };
+    return { visite: s.visite, tiroir: s.tiroir, section: s.construire.section, liste: s.construire.liste ? (s.construire.liste.change ? 'change' : 'case') : null, infos: s.construire.infos !== null, place: !!s.placement?.ou, etage: document.querySelector('.outils').dataset.etage, barre: [...document.querySelectorAll('.outils .rangee')].some((x) => x.offsetParent), menu: visible('.modif-k'), trace: !!s.familles.trace };
   });
   /** Un bouton que l'on voit, posé, que rien ne couvre et assez grand pour le doigt ; `texte` : ce qu'il porte. */
   const clic = async (sel, texte) => {
@@ -2334,8 +2334,15 @@ async function ordinateur(largeur, hauteur, complet) {
   for (const [x, y] of [[6, 7], [11, 7], [11, 11], [6, 11], [6, 7]]) await cliquer(x, y);
   await touche('Escape');
   verifier((await etat()).maisons.length === 1, 'Échap dit non à la porte, et la pièce est tracée');
-  // Échap encore : le tracé s'en va, comme avec le bouton de gauche. Refaire le rend, toujours à bâtir.
+  // Échap encore : une pièce entière ne s'en va pas sans demander ; Échap y renonce. « Oui » la retire, Refaire la rend, toujours à bâtir.
   await touche('Escape');
+  verifier(/Retirer ce tracé/.test(await page.locator('.question-terrain').innerText()) && (await etat()).maisons.length === 1, 'un gros tracé demande avant de partir');
+  await photo('retirer-ce-trace');
+  await touche('Escape');
+  verifier(!(await page.locator('.question-terrain').isVisible()) && (await etat()).maisons.length === 1, 'Échap y renonce');
+  await touche('Escape');
+  await page.locator('.question-terrain .oui-cran').click();
+  await attendre(200);
   verifier(!(await etat()).maisons.length && /Ton tracé n’était pas bâti.*Refaire/.test(await page.locator('.bulle').innerText()), 'Échap efface le tracé, et la bulle dit comment le ravoir');
   await page.keyboard.press('Control+Shift+KeyZ');
   await attendre(300);
@@ -3422,7 +3429,18 @@ async function chantier(vue) {
     await lire(() => window.jeu.session.partie.reglerVitesse(1));
     await o.passer(48);
     verifier((await reserve()) === avantTemps, 'deux jours après Refaire, rien n’est commandé');
-    await t.main.clic('.outils .revenir');
+    // Le retour du téléphone, sur une maison entière : on demande d'abord ; toucher la carte y renonce, sans ajouter de coin.
+    const question = page.locator('.question-terrain');
+    await page.goBack();
+    await o.attendre(300);
+    verifier(/Retirer ce tracé/.test(await question.innerText()) && (await t.etat()).maisons.length === 1, 'le retour demande avant de retirer une maison');
+    await photo('retirer-ce-trace');
+    const pas = await lire(() => window.jeu.session.partie.pas);
+    await t.poser(await m(centre.x, centre.y - 4));
+    verifier(!(await question.isVisible()) && (await lire(() => window.jeu.session.partie.pas)) === pas && (await t.etat()).maisons.length === 1, 'toucher la carte y renonce, et rien d’autre');
+    await page.goBack();
+    await o.attendre(300);
+    await taper(o, '.question-terrain .oui-cran');
     verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length, 'effacé de nouveau');
     // La page fermée au milieu d'un tracé : il est perdu, et on le dit en revenant.
     for (const [x, y] of coins.slice(0, 3)) { if (!(await lire(() => window.jeu.session.main))) { await t.main.section('maison'); await autour(centre, 6); await t.main.matiere('Mur'); } await t.toucher(await m(x, y)); }
@@ -8654,6 +8672,18 @@ async function collets(vue) {
       verifier((await ronds()) === (outil === 'Regarder' ? 3 : 0), `les ronds en ${outil} (${await ronds()})`);
     }
   }
+  // Touché depuis Construire : on passe en Agir, et son menu s'ouvre du premier coup.
+  await trois(pre);
+  await autour(pre, 6);
+  await t.main.section('champs');
+  await lire(() => window.jeu.session.ouvrir(null));
+  await o.attendre(300);
+  await t.poser(await tete(pre));
+  await o.attendre(300);
+  verifier(await lire(() => { const { session: s } = window.jeu; return s.outil === 'agir' && s.roulette.ouverte && s.roulette.titre === 'Collet'; }), 'touché depuis Construire, le collet ouvre son menu en Agir');
+  await photo('depuis-construire');
+  await lire(() => { const { session: s } = window.jeu; s.roulette.fermer(); s.changerOutil('regarder'); });
+  await trois(sous);
   await t.bouton('Regarder', '.outils');
   await montrer(sous, 25, 'plus-loin');
   await montrer(sous, 60, 'de-loin');

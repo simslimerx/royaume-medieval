@@ -103,6 +103,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     valider: () => {
       if (s.familles.trace) return s.familles.donner();
       if (s.construire.question) return s.construire.repondre();
+      if (s.construire.lireRetrait()) return s.construire.repondreRetrait(true);
       // « Ajouter une porte ici ? » : Entrée dit oui, Échap dit non.
       if (s.trace.questions.length) return void action('oui-porte')();
       if (s.tiroir === 'construire' && s.construire.presser()) return;

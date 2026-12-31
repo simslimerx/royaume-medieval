@@ -256,10 +256,10 @@ export class Recolte {
     return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !g.famille && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
   }
   /** Le collet dont on touche le repère (px) : il passe avant l'arbre qui le cache, mais pas avant quelqu'un de plus près du doigt. */
-  repere(ecran: Vec): CibleAgir | null {
+  repere(ecran: Vec, partout = false): CibleAgir | null {
     if (!this.active) return null;
     const lui = this.s.promeneur.ou();
-    const c = repereSous(this.s, ecran, [...(lui ? [lui] : []), ...gens(this.etat).filter((g) => g.id !== ID_JOUEUR && g.lieu !== 'dedans')]);
+    const c = repereSous(this.s, ecran, [...(lui ? [lui] : []), ...gens(this.etat).filter((g) => g.id !== ID_JOUEUR && g.lieu !== 'dedans')], partout);
     return c && { point: { x: c.x, y: c.y } };
   }
   /** Ce qui a une petite carte à cet endroit, ou null. */
