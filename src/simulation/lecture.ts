@@ -20,7 +20,7 @@ import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
 import { placeAssise } from './roles';
-import { metierDit, phrasePlainte } from './embauche';
+import { estFemme, metierDit, phrasePlainte } from './embauche';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
 import { batiMaisonDe, estCouverte } from './bati';
 import { type DevisChantier, type LigneDevis, devisChantier, disponible, manqueEnTout, attenteDePose, auMetre, besoinDe, heuresEnPlus, heuresMaison, materiauxAttendus, planDe, resteDe } from './chantiers';
@@ -50,7 +50,7 @@ import { rentreManger } from './voyage';
 import { phraseVocation } from './vocation';
 import type { IdOutil, IdQualite } from './donnees/outils';
 import { enMain } from './outils';
-import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, tousLesTravaux, travailDe, lireSciage } from './travaux';
+import { type Travail, auTravail, choisirTravail, estTransport, raisonBlocage, seulAuChamp, tousLesTravaux, travailDe, lireSciage } from './travaux';
 
 /** Lire la simulation : ce que le moteur dessine et ce que l'interface affiche. Rien ici ne change l'état. */
 
@@ -165,7 +165,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
   }
 }
 
@@ -358,6 +358,13 @@ export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
   const suite = Math.max(0, p.ordres.length - 1);
   if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(m, p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
   return { phrase: majuscule(faitDuTravail(m, t)), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
+}
+/** Celui que le personnage du joueur aide de lui-même au champ, parce qu'il y est seul ; `unique` : le joueur n'a que lui. Null : personne. */
+export function aideAuChamp(etat: EtatJeu): { nom: string; femme: boolean; unique: boolean } | null {
+  const m = lire(etat);
+  const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  const q = m && p && seulAuChamp(m, p);
+  return q ? { nom: q.nom, femme: estFemme(q), unique: m.sim.personnes.filter((x) => x.statut === 'solde').length === 1 } : null;
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
 export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;

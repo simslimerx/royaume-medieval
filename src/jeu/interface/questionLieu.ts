@@ -11,12 +11,17 @@ export function creerQuestionLieu(s: Session): { element: HTMLElement; suivre():
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let vue: unknown = null;
-  /** À « Bâtir », la ligne du prix reste lisible : la question se tient au-dessus. */
-  const auDessusDuPrix = (): void => {
-    const [prix, jeu] = [element.parentElement?.querySelector<HTMLElement>('.ligne-prix-k'), element.parentElement];
-    const r = !s.bureau && prix?.offsetParent ? prix.getBoundingClientRect() : null;
-    const bas = r?.height && jeu ? `${Math.round(jeu.getBoundingClientRect().bottom - r.top + 8)}px` : '';
+  /** À « Bâtir », la ligne du prix reste lisible : la question se tient au-dessus ; sur ordinateur, sous le panneau qui porte ce bouton. */
+  const pres = (): void => {
+    const jeu = element.parentElement;
+    const [prix, panneau] = ['.ligne-prix-k', '.bas'].map((x) => jeu?.querySelector<HTMLElement>(x));
+    const r = jeu && prix?.offsetParent ? (s.bureau ? panneau : prix)?.getBoundingClientRect() : undefined;
+    const cadre = r?.height && jeu ? jeu.getBoundingClientRect() : null;
+    const [haut, bas] = !cadre ? ['', ''] : s.bureau ? [`${Math.round(r!.bottom - cadre.top + 8)}px`, 'auto'] : ['', `${Math.round(cadre.bottom - r!.top + 8)}px`];
     if (element.style.bottom !== bas) element.style.bottom = bas;
+    if (element.style.top !== haut) element.style.top = haut;
+    const droite = cadre && s.bureau ? 'var(--colonne)' : '';
+    if (element.style.right !== droite) element.style.right = droite;
   };
   document.addEventListener('pointerdown', (e) => {
     const la = e.target as Element | null;
@@ -27,7 +32,7 @@ export function creerQuestionLieu(s: Session): { element: HTMLElement; suivre():
     element,
     suivre() {
       const q = s.nommer.question;
-      if (q) auDessusDuPrix();
+      if (q) pres();
       if (q === vue) return;
       vue = q;
       element.hidden = !q;
