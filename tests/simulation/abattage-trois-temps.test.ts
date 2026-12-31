@@ -136,7 +136,9 @@ describe('un arbre donne son bois en trois temps', () => {
     verifierComptes(apres);
     // Annuler le ramène : il ne donne que ce qu'il n'avait pas donné.
     const ramene = M.annuler(M.passerLeTemps(h, apres)).present;
-    expect(couper(ramene, a)!.donne[0]![1]).toBe(total - pris);
+    if (pris) expect(couper(ramene, a)!.donne[0]![1]).toBe(total - pris);
+    // Il n'avait encore rien donné, et n'est plus en terre depuis deux jours : à replanter d'abord, comme tout arbre que l'on vient de poser.
+    else expect(S.ordonner(ramene, S.ID_JOUEUR, { genre: 'abattre', exterieurId: a.exterieurId })).toMatchObject({ ok: false, raison: 'Cet arbre n’est pas encore planté.' });
     // Rouvrir la partie : plus rien à annuler, plus rien à retenir de lui.
     const r = M.deserialiser(M.serialiser(apres));
     expect(r.ok && [r.reparations, r.etat.simulation!.entames]).toEqual([[], undefined]);

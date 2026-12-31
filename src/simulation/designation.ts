@@ -110,8 +110,8 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const e = etat.exterieurs.find((x) => x.id === d.exterieurId);
     if (!e) return { raison: 'Cet arbre n’existe plus.' };
     if (ficheExterieur(e.type)?.categorie !== 'arbre') return { raison: 'Seul un arbre peut être abattu.' };
-    // Un chantier n'a encore ni bois ni racines : le couper donnerait des bûches pour rien.
-    if (!etat.simulation?.seulement && !estFait(etat, e.id)) return { raison: 'Cet arbre n’est pas encore planté.' };
+    // Un chantier n'a encore ni bois ni racines : le couper donnerait des bûches pour rien. Déjà entamé, il a bien été un arbre : « Annuler » l'a rendu, et il finit de donner son reste.
+    if (!etat.simulation?.seulement && !estFait(etat, e.id) && !entameDe(etat.simulation ?? {}, { exterieurId: e.id })) return { raison: 'Cet arbre n’est pas encore planté.' };
     const c = croissanceDe(etat, e.id);
     return abattage(etat, { exterieurId: e.id }, e, boisPlante(e, c), rayonPied(e) * (c?.couronne ?? 1));
   }
