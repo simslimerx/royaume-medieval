@@ -8,6 +8,7 @@ import { type Espece, arbre, eteindre } from './arbres';
 import { CADUC_ROUGE, PERSISTANT, type Dome, type TeintesFeuillage, ombreFeuillage, peindreFeuillage, teintesDepuis, varierTeintes } from './feuillage';
 import { type Lame, PROFIL_TIGE, axeCourbe, cernerLames, coeurSombre, feuillageAjoure, grappe, jonchee, lame, peindreLame, teintesDuMoment, tronc } from './pinceaux';
 import type { DemandePose, DessinPose } from './registre';
+import { partDeFruits } from './jeunes';
 import { type Quatre, etatDe, etatPropre, fondre, pousse } from './saisons';
 import { semer } from './vegetation';
 
@@ -99,16 +100,18 @@ const POMMIER: Espece = {
 
 export const pommier: DessinPose = (d) => {
   const { objets, rayon, domes } = arbre(d, POMMIER);
+  const part = partDeFruits(d.jeune);
+  if (!part) return objets;
   const alea = creerAlea(d.graine + 311);
   if (d.modele === 1) {
     // En fleurs : bouquets de corolles blanches à peine rosées.
-    const fleurs = dansCouronne(alea, domes, 34, rayon * 0.2).flatMap((p) =>
+    const fleurs = dansCouronne(alea, domes, Math.round(34 * part), rayon * 0.2).flatMap((p) =>
       Array.from({ length: alea.entier(2, 3) }, () => ({ x: p.x + alea.entre(-1, 1) * rayon * 0.085, y: p.y + alea.entre(-1, 1) * rayon * 0.085, r: rayon * alea.entre(0.028, 0.038), c: melanger('#fffaf0', '#f7c9d3', alea.suivant() ** 2) })),
     );
     return [jonchee(d.graine, rayon, 42, 0.05, ['#fff6ea', '#f8d8dc'], 0.55, [1, 1, 0, 0]), ...garnir(objets, (ctx, env) => portees(env, d.graine, [1, 1, 0, 0], fleurs).forEach((f) => fleurette(ctx, f.x, f.y, f.r, f.c)))];
   }
   const base = d.modele === 0 ? '#d23324' : '#efbd3a';
-  const pommes = dansCouronne(alea, domes, 24, rayon * 0.24).map((p) => ({ ...p, r: rayon * alea.entre(0.058, 0.074), c: varier(base, alea, 0.12) }));
+  const pommes = dansCouronne(alea, domes, Math.round(24 * part), rayon * 0.24).map((p) => ({ ...p, r: rayon * alea.entre(0.058, 0.074), c: varier(base, alea, 0.12) }));
   const tombees = Array.from({ length: 5 }, () => {
     const a = alea.entre(0, 6.283);
     const l = rayon * alea.entre(1.02, 1.22);
@@ -149,13 +152,15 @@ const CERISIER: Espece = {
 
 export const cerisier: DessinPose = (d) => {
   const { objets, teintes, rayon, domes } = arbre(d, d.modele === 1 ? { ...CERISIER, nuit: undefined, cycle: CADUC_ROUGE } : CERISIER);
+  const part = partDeFruits(d.jeune);
+  if (!part) return objets;
   const alea = creerAlea(d.graine + 313);
   if (d.modele !== 1) {
-    const fleurs = dansCouronne(alea, domes, 46, rayon * 0.15).map((p) => ({ ...p, r: rayon * alea.entre(0.024, 0.036), c: melanger('#fff4ee', eclaircir(teintes.base, 0.35), alea.suivant()) }));
+    const fleurs = dansCouronne(alea, domes, Math.round(46 * part), rayon * 0.15).map((p) => ({ ...p, r: rayon * alea.entre(0.024, 0.036), c: melanger('#fff4ee', eclaircir(teintes.base, 0.35), alea.suivant()) }));
     return [jonchee(d.graine, rayon, 90, 0.055, [eclaircir(teintes.base, 0.5), teintes.base, '#ffe9e6'], 0.55, [1, 1, 0, 0]), ...garnir(objets, (ctx, env) => portees(env, d.graine, [1, 1, 0, 0], fleurs).forEach((f) => fleurette(ctx, f.x, f.y, f.r, f.c)))];
   }
   // Cerises par deux, au bout de queues en fourche.
-  const toutes = dansCouronne(alea, domes, 26, rayon * 0.23).map((p) => ({ ...p, a: alea.entre(0.7, 2.4), r: rayon * alea.entre(0.036, 0.044), c: varier('#c71f33', alea, 0.12) }));
+  const toutes = dansCouronne(alea, domes, Math.round(26 * part), rayon * 0.23).map((p) => ({ ...p, a: alea.entre(0.7, 2.4), r: rayon * alea.entre(0.036, 0.044), c: varier('#c71f33', alea, 0.12) }));
   const bouquets = floraison(d.graine, domes, rayon, ['#fff6f2', '#f4b9ca']);
   return garnir(objets, (ctx, env) => {
     const L = versLumiere(ctx);
@@ -186,7 +191,7 @@ const TETES: readonly (readonly (readonly [number, number, number])[])[] = [
   [[0.54, -0.28, 0.4], [0.32, 0.5, 0.42], [-0.36, 0.44, 0.36], [-0.56, -0.12, 0.38], [-0.1, -0.6, 0.36]],
 ];
 
-export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePose) => {
+export const olivier: DessinPose = ({ fiche, graine, modele, teinte, jeune }: DemandePose) => {
   const alea = creerAlea(graine + modele * 47);
   const R = fiche.rayon * alea.entre(0.95, 1.05);
   const pied = fiche.rayonPied ?? R * 0.16;
@@ -207,7 +212,7 @@ export const olivier: DessinPose = ({ fiche, graine, modele, teinte }: DemandePo
   const f = feuillageAjoure([...coeurSombre(graine + modele, R, dent), ...touffes], alea, graine, R, dent, { cycle: PERSISTANT });
   // Feuilles étroites, argentées dessus : le grain fin qui distingue l'olivier.
   const feuilles = [0, 1, 2].map((k) => touffes.flatMap((t) => Array.from({ length: k === 1 ? 2 : 3 }, () => ({ x: t.x + alea.entre(-0.75, 0.75) * t.r, y: t.y + alea.entre(-0.75, 0.75) * t.r, a: alea.entre(0, 6.283), l: R * alea.entre(0.035, 0.055) }))));
-  const olives = modele === 1 ? touffes.filter((_, i) => i % 3 === 0).map((t) => ({ x: t.x + t.r * 0.3, y: t.y - t.r * 0.2 })) : [];
+  const olives = modele === 1 && partDeFruits(jeune) ? touffes.filter((_, i) => i % 3 === 0).map((t) => ({ x: t.x + t.r * 0.3, y: t.y - t.r * 0.2 })) : [];
   return [
     tronc(pied, graine, fiche.hauteur * 0.5, ecorce),
     {

@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, ordreDArroser, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime, reglerAutonomie } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
@@ -23,7 +23,7 @@ import { utiliteDe } from './utilite';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
 import { type JaugeFiche, cran, lireFatigue } from './fatigue';
-import { direVoyage } from './file';
+import { direVoyage, oublierOrdre } from './file';
 import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
@@ -31,6 +31,7 @@ import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ABATTAGE } from '../../simulation/donnees/travaux';
+import { UN_SEAU, direArbre } from './arbres';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -179,7 +180,8 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const donne = a.donne[0]?.[0] ?? ('ressource' in a.demande ? a.demande.ressource : undefined);
   const commun = { id: a.id, nom: a.nom, demande: (a.tacheId === undefined ? a.demande : { genre: 'tache', tacheId: a.tacheId }) as Demande, ...(donne && { donne }) };
   if (a.tacheId === undefined) {
-    const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+    // Une pousse coupée ne donne rien : on le dit avant.
+    const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ') || (a.id === 'couper' ? 'aucune bûche' : '');
     const long = a.id === 'couper' ? enJournees(a.heures) : duree(a.heures);
     return a.possible
       ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${long}` : long.replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
@@ -221,7 +223,12 @@ function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | nu
     return { titre: pose ? 'Collet' : creux ? creux.nom : nomSol(actions.map((a) => a.id)), lignes: [...clos, ...(actions.some((a) => a.id === 'argile' || a.id === 'pecher') ? ligneBoire(etat, ID_JOUEUR, 'Boire') : []), ...lignesRecolte(etat, actions, pose?.prise), ...effacer, ...(actions.some((a) => a.id === 'faucher') && !pose && !creux && estAMoi(etat, point.x, point.y) ? lignePre(etat, 'pinceau-pre') : []), ...ligneConduire(etat, point), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
-  return { titre, lignes: lignesRecolte(etat, actions) };
+  const dits = 'exterieurId' in cible ? direArbre(etat, cible.exterieurId) : undefined;
+  // Assoiffé, l'arroser passe devant le couper ; sinon, la ligne dit pourquoi, à la fin.
+  const eau = 'exterieurId' in cible ? ordreDArroser(etat, cible.exterieurId) : null;
+  const arroser = eau && 'exterieurId' in cible ? [{ ...proposer(etat, { id: 'arroser', nom: 'Arroser', bouton: 'Arroser', detail: `${UN_SEAU}.` }, { genre: 'arroser_arbre', exterieurId: cible.exterieurId }, eau.cle) }] : [];
+  const siennes = [...arroser.map((l): LigneFiche => (l.sorte === 'proposee' ? { ...l, sous: UN_SEAU } : l)), ...lignesRecolte(etat, actions)];
+  return { titre, ...(dits && { dits, infos: dits.map((texte) => ({ texte })) }), lignes: eau?.soif === false ? [...siennes.slice(arroser.length), ...siennes.slice(0, arroser.length)] : siennes };
 }
 
 const nomExterieur = (etat: EtatJeu, id: string): string => ficheExterieur(etat.exterieurs.find((x) => x.id === id)?.type ?? '')?.nom ?? 'Objet';
@@ -492,7 +499,7 @@ function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   const essai = engager(etat, id, { aller: true });
   const l = { id: 'engager', nom: 'L’engager', bouton: 'Engager' };
   const premiere: LigneFiche = vaEngager(etat, id) ? { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Ton personnage va lui parler.', ordre: arreter }
-    : essai.ok ? { ...l, sorte: 'proposee', detail: `${f ? 'Nourrie et logée' : 'Nourri et logé'}${g.aPortee ? ', sans pièces.' : '. Ton personnage va d’abord lui parler.'}`, ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
+    : essai.ok ? { ...l, sorte: 'proposee', detail: `${f ? 'Nourrie et logée' : 'Nourri et logé'}${/^Ton personnage va parler/.test(essai.avis ?? '') ? '. Ton personnage va d’abord lui parler.' : ', sans pièces.'}`, ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
   return { titre: g.nom, dits, infos, details: { onglet: 'Gens' }, lignes: [premiere, ...ligneMetier(etat, id), ...lignesLecon(etat, id), pages('conditions', 'Lui offrir un salaire', 'Choisir', f ? 'Payée, elle travaille de bon cœur.' : 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g, f)] };
 }
 /** À sa solde : ce qu'il gagne, ce qui ne va pas, et les ordres de vive voix. */
@@ -541,9 +548,11 @@ function ficheMarchand(etat: EtatJeu, g: Gens): Fiche {
   const c = lireCommerce(etat);
   if (g.etal !== 'tenir' || !c) return { titre: g.nom, infos: [{ texte: `${g.phrase}.` }], details: { onglet: 'Commerce' }, lignes: [rejoindre(g)], ...(g.etal === 'aller' && { note: `Il s’installe vers ${MARCHAND.heures[0]} h${c?.jusqua === undefined ? '' : `, jusqu’à ${heureRonde(c.jusqua)} h`}.` }) };
   const ouvrir = { id: 'commerce', nom: 'Vendre et acheter', bouton: 'Traiter' };
+  const enRoute = etat.simulation!.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.find((o) => o.genre === 'prevenir' && o.personneId === g.id);
   return {
     titre: g.nom, details: { onglet: 'Commerce' }, infos: [{ texte: `Il est là jusqu’à ${heureRonde(c.jusqua ?? MARCHAND.heures[1])} h, avec ${enPieces(c.bourse)}.` }],
-    lignes: c.raison ? [proposer(etat, { id: 'marchand', nom: 'Aller le voir', bouton: 'Y aller', detail: 'Son étal s’ouvre quand ton personnage arrive.' }, { genre: 'prevenir', personneId: g.id })] : [pages(ouvrir.id, ouvrir.nom, ouvrir.bouton, 'Tu es à son étal.', { onglet: 'Commerce' })],
+    lignes: enRoute ? [{ ...ouvrir, id: 'marchand', bouton: 'Arrêter', detail: 'Il y va…', court: 'Il y va…', sorte: 'demandee', ordre: (e) => oublierOrdre(e, enRoute.id) }]
+      : c.raison ? [proposer(etat, { ...ouvrir, id: 'marchand', detail: 'Ton personnage y va, puis la page s’ouvre.' }, { genre: 'prevenir', personneId: g.id })] : [pages(ouvrir.id, ouvrir.nom, ouvrir.bouton, 'Tu es à son étal.', { onglet: 'Commerce' })],
   };
 }
 

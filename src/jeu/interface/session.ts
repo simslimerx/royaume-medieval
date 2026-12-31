@@ -297,6 +297,10 @@ export class Session implements EcouteurGestes {
   readonly dictee = new Dictee(this);
   /** Ouvre la page Royaume sur un onglet, et sur ce qui concerne quelqu'un ; fourni par la page. */
   ouvrirRoyaume: (ecran: EcranRoyaume, sujet?: SujetGens) => void = () => {};
+  /** Une page de Royaume est à l'écran. */
+  pageOuverte: () => boolean = () => false;
+  /** Et c'est Commerce qu'elle montre. */
+  commerceOuvert: () => boolean = () => false;
   /** Une réponse donnée hors de la carte, sur un parchemin : la vie des gens, sans pas d'annulation. `dit` : la phrase quand c'est fait. */
   repondre<R extends { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string }>(commande: (etat: EtatJeu) => R, dit = ''): R {
     const r = this.partie.ordonner(commande);

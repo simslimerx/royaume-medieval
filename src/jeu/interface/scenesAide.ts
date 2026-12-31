@@ -5,6 +5,7 @@ import { creerBete, creerBrouette, creerChariot } from '../../rendu/attelage';
 import { creerBeteDuTroupeau } from '../../rendu/elevage/troupeaux';
 import { carreauxDuPre, creerPre } from '../../rendu/elevage/pre';
 import { creerVolaille } from '../../rendu/elevage/volailles';
+import { creerExterieur } from '../../rendu/exterieur';
 import { creerDallages } from '../../rendu/exterieur/dallages';
 import { creerPont } from '../../rendu/exterieur/ponts';
 import { BLASONS, fanion } from '../../rendu/familles';
@@ -104,6 +105,8 @@ export const SCENES: Readonly<Record<string, () => Scene>> = {
   'Modifier une chose': () => ({ large: 11, maisons: [chaumiere(-1, 0, 6, 4.4)], signes: `<path d="M13.600 15H68.200V55H13.600z" class="trait-d" style="stroke-dasharray:7 5"/><circle cx="41" cy="34" r="11" class="onde-d"/>${pastille(85, 18, T.construire, 1.1)}${doigt(41, 34)}` }),
   // ── Terrain et clôtures
   'Agrandir ton terrain': () => ({ large: 14, maisons: [chaumiere(-3.4, -0.6, 4.8, 3.6)], signes: `${trait('M6 8H56V62H6z')}${surface(56, 8, 36, 54)}${doigt(74, 34)}` }),
+  'Planter un arbre': () => ({ large: 10, plus: ([[-3.7, 0.9, 1, 0.17], [-1.5, 0.5, 3, 0.5], [2.3, -0.2, 0, 1]] as const).flatMap(([x, y, taille, couronne]) => creerExterieur('chene', C + x, C + y, 0, { graine: 12, modele: 0, ...(taille && { jeune: { taille, couronne } }) })), signes: `${fleche(19, 41, 26, 39)}${fleche(47, 36, 53, 34)}` }),
+  'Arroser les jeunes arbres': () => ({ large: 6, exterieurs: [ext('puits', 2, -0.9)], plus: [...([[-1.9, -1.1], [-1.9, 0.9], [0.3, 1.2]] as const).flatMap(([x, y], i) => creerExterieur('pommier', C + x, C + y, 0, { graine: 12 + i, modele: 0, jeune: { taille: 2, couronne: 0.33 } })), moi(-0.5, 0.2, 2.9, { pose: 'arroser', phase: 0.5, objetPorte: 'seau' })], signes: '' }),
   Débroussailler: () => ({ large: 6, exterieurs: [ext('buisson', 0.6, -0.9), ext('buisson', 1.9, 0.1, { graine: 5 }), ext('fougere', 0.4, 1), ext('buisson', 2.2, -1.5, { graine: 9 })], plus: [moi(-1.1, -0.1, -0.2, { pose: 'cueillir', phase: 0.5, objetPorte: 'serpette' })], signes: `${surface(45, 6, 48, 52)}${doigt(76, 34)}` }),
   'Bâtir un pont': () => ({ large: 11, plus: [riviere(0, 3.4), ...creerPont({ a: { x: C - 2.4, y: C }, b: { x: C + 2.4, y: C }, largeur: 1.6, sol: 'bois', graine: 3 }), ...sol('gravier', -6, -0.5, 3.5, 1)], signes: `${aVenir('M74 35H92')}${doigt(76, 35)}` }),
   'Une zone commune': () => ({ large: 10, exterieurs: [ext('puits', -2, 0.2), ext('four_banal', 1.8, 0)], signes: `${surface(8, 9, 84, 50)}${coins([8, 9], [92, 9], [8, 59], [92, 59])}` }),

@@ -2,6 +2,7 @@ import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Sauvage } from '../carte/contrat';
 import { climatDe, estBuisson } from '../modele';
+import { croissanceDe } from '../modele/croissance';
 import { rayonSauvage } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
@@ -108,7 +109,7 @@ function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecol
     // Un buisson encore jeune le dit, plutôt que de ne rien proposer.
     const jeune = s ? null : buissonJeune(m.etat, cible.exterieurId);
     if (jeune) return [jeune];
-    const siens = [...(couper.donne.length ? [couper] : []), ...(s ? sourcesDe(s).map((r) => ramasser(s, r, cible)) : [])];
+    const siens = [...(couper.donne.length || croissanceDe(m.etat, cible.exterieurId) ? [couper] : []), ...(s ? sourcesDe(s).map((r) => ramasser(s, r, cible)) : [])];
     const t = travailDe(m, `f:${cible.exterieurId}`);
     if (!t) return siens;
     const raison = raisonBlocage(m, t, ID_JOUEUR);
@@ -138,9 +139,9 @@ export function aRamasserAuPied(etat: EtatJeu, s: Pick<Sauvage, 'id' | 'sorte' |
   if (!sim || !etat.carte || sim.seulement === 'deplacements') return null;
   const ressource = s.sorte === 'arbre' ? 'bois' : s.sorte === 'rocher' ? 'pierre' : estBuisson(s) ? 'fruits' : null;
   if (!ressource) return null;
-  const plein = RAMASSAGE[ressource];
+  const [plein, la] = [RAMASSAGE[ressource], (ressource === 'bois' && croissanceDe(etat, s.id)?.branches) || RAMASSAGE[ressource]];
   const saison = (GLANAGE[ressource].saisons as readonly string[]).includes(climatDe(etat).saison);
-  const quantite = saison ? Math.min(plein, sim.ramasses?.length ? resteARamasser(etat, ressource, s, s.id).quantite : plein) : 0;
+  const quantite = saison ? Math.min(la, sim.ramasses?.length ? resteARamasser(etat, ressource, s, s.id).quantite : la) : 0;
   return { ressource, part: quantite / plein, quantite };
 }
 
