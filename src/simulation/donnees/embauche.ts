@@ -37,7 +37,7 @@ export const ZONE = { min: 5, max: 60 };
 /** Avis au plus sur un panneau. */
 export const AVIS_MAX = 12;
 /** Ce que l'on peut confier à quelqu'un, par ordre permanent ou par avis, dans l'ordre où le proposer. */
-export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier'];
+export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil'];
 /** À y ajouter quand on creuse la montagne (`activerMontagne`). */
 export const TRAVAUX_ROCHE: readonly GenreTravail[] = ['creuser', 'prospecter', 'tailler'];
 /** À y ajouter quand on creuse la terre (`activerTerrassement`). */
@@ -48,6 +48,7 @@ export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly Gen
   { id: 'champs', nom: 'Tenir les champs', travaux: ['recolter', 'semer', 'apporter_graines', 'becher', 'desherber', 'ranger'] },
   { id: 'planches', nom: 'Scier des planches', travaux: ['scier'] },
   { id: 'ateliers', nom: 'Travailler aux ateliers', travaux: ['ouvrager', 'fondre', 'trier', 'conserver'] },
+  { id: 'cuisine', nom: 'Cuisiner', travaux: ['cuisiner'] },
   { id: 'chantiers', nom: 'Bâtir', travaux: ['batir', 'apporter_materiaux', 'poser'] },
   { id: 'pierre', nom: 'Casser des rochers', travaux: ['enlever_rocher', 'ranger'] },
   { id: 'feux', nom: 'Garnir le feu et ranger', travaux: ['garnir_feu', 'ranger'] },

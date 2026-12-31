@@ -8,3 +8,4 @@ export { lireAmelioration, lireCases, lireCasesDuLieu, lireChoixDeCase } from '.
 export { ENTREPOTS } from '../donnees/entrepots';
 export { sesTravaux } from '../lectures';
 export type { Couleur, Pastille } from '../sommaire';
+export { collecteSeul, reglerCollecte } from '../collecte';

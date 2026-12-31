@@ -109,3 +109,22 @@ describe('dix bûches restent, et chaque travail dit où il en est', () => {
     expect(e.simulation!.taches.filter((t) => t.genre === 'abattre')).toHaveLength(0);
   });
 });
+
+describe('collecter tout seul', () => {
+  const sansBois = (): EtatJeu => { const e = depart(); return avecSim(e, { stocks: e.simulation!.stocks.map((s) => { const { bois: _b, ...c } = s.contenu; return { ...s, contenu: c }; }) }); };
+  const glane = (e: EtatJeu, heures: number): ReadonlySet<string> => {
+    const qui = new Set<string>();
+    for (let i = 0; i < heures * 4; i++) { e = S.avancer(e, 1 / 4); for (const q of e.simulation!.personnes) { const t = e.simulation!.taches.find((x) => q.activite.cle === `t:${x.id}`); if (t) { expect(t.genre).toBe('glaner'); qui.add(q.id); } } }
+    return qui;
+  };
+  it('moins de dix bûches : ils vont chercher des branches, sans rien couper', () => {
+    expect(glane(sansBois(), 12).size).toBeGreaterThan(0);
+  });
+  it('décoché, il n’y va plus ; dix bûches là, personne n’y va', () => {
+    const e = ok(S.reglerCollecte(ok(S.reglerCollecte(sansBois(), COLIN, false)).etat, AUBIN, false)).etat;
+    expect(glane(e, 12).size).toBe(0);
+    const lu = M.deserialiser(M.serialiser(e));
+    expect(lu.ok && lu.etat.simulation!.collecte).toEqual({ non: [COLIN, AUBIN] });
+    expect(glane(depart(), 12).size).toBe(0);
+  });
+});

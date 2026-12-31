@@ -347,6 +347,8 @@ function puiser(m: Monde, feu: Vec, i: Ingredient, voulu: number): void {
   }
   sortir(m, r, voulu - q, especeDe(i));
 }
+/** « Cuisiner » est dans sa liste de travaux : il se met au fourneau comme si on l'avait nommé. */
+const enEstCharge = (p: Personne): boolean => p.statut === 'solde' && p.consignes.some((c) => c.travaux.includes('cuisiner'));
 /** Une fois par heure : les comptes du garde-manger, les plats qui tournent, et le cuisinier qui se met au fourneau. */
 export function tenirCuisine(m: Monde): void {
   if (!m.sim.cuisine) return;
@@ -356,14 +358,14 @@ export function tenirCuisine(m: Monde): void {
   const la = new Set(gens.map((p) => p.id));
   const plats = c.plats.filter((x) => m.sim.pas - x.depuis < heuresDuPlat(m, x) * 60 && stockDe(m, x.feu));
   // Un ordre annulé, quelqu'un parti : son plat n'est plus demandé.
-  const commandes = c.commandes.filter((x) => la.has(x.pour) && stockDe(m, x.feu) && (x.auto ? c.cuisiniers[x.pour] !== undefined : m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === `u:${x.id}`))));
+  const commandes = c.commandes.filter((x) => la.has(x.pour) && stockDe(m, x.feu) && (x.auto ? c.cuisiniers[x.pour] !== undefined || gens.some((p) => p.id === x.pour && enEstCharge(p)) : m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === `u:${x.id}`))));
   const cuisiniers = Object.fromEntries(Object.entries(c.cuisiniers).filter(([id]) => la.has(id)));
   const repas = Object.fromEntries(Object.entries(c.repas).filter(([id, r]) => la.has(id) && m.sim.pas - r.jusqua < 24 * 60));
   const parti = Object.keys(cuisiniers).length !== Object.keys(c.cuisiniers).length || Object.keys(repas).length !== Object.keys(c.repas).length;
   if (parti || plats.length !== c.plats.length || commandes.length !== c.commandes.length) m.sim.cuisine = { ...c, plats, commandes, cuisiniers, repas };
   if (m.heure < CUISINIER.heures[0] || m.heure >= CUISINIER.heures[1]) return;
   for (const p of gens) {
-    if (cuisiniers[p.id] === undefined || m.sim.cuisine.commandes.length || rationsPretes(m.sim) >= CUISINIER.recommence * gens.length) continue;
+    if ((cuisiniers[p.id] === undefined && !enEstCharge(p)) || m.sim.cuisine.commandes.length || rationsPretes(m.sim) >= CUISINIER.recommence * gens.length) continue;
     const rations = CUISINIER.parBouche * gens.length;
     const menu = menuDuChef(m, p, rations);
     if (menu) ajouterCommande(m, p, menu.recette, menu.possible, rations, { menu: true, auto: true });

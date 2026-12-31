@@ -51,6 +51,11 @@ export function relireEntrepots(v: unknown, ressources: object): readonly Entrep
   });
   return l.length ? l : undefined;
 }
+/** Qui ne ramasse pas de lui-même (`simulation.collecte`). */
+export function relireCollecte(v: unknown): { non: readonly string[] } | undefined {
+  const non = estObjet(v) && Array.isArray(v['non']) ? [...new Set(v['non'].filter(texte))] : [];
+  return non.length ? { non } : undefined;
+}
 /** Qui fabrique de lui-même (`simulation.fabrication`). Rien de lisible : absent. Les parties d'avant nommaient ceux qui ne le faisaient pas (`sauf`) : ceux-là non plus, plus personne ne le fait sans qu'on le demande. */
 export function relireFabrication(v: unknown): { joueur?: true; oui?: readonly string[] } | undefined {
   if (!estObjet(v)) return undefined;

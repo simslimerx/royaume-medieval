@@ -1,12 +1,12 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
-import { caseAFabriquer } from '../carteFile';
+import { caseDeLui } from '../carteFile';
 import type { Habitant, VueRoyaume } from './donnees';
 import { type Candidat, type Ouvrier, type Panneau, type VueGens, direTravaux, lireGens } from './donnees-gens';
 import { iconeRoyaume } from './icones';
@@ -279,7 +279,8 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         () => TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))), false)),
     ], [
       std.section('Quand c’est fini', [segments('autonome', 'Quand rien de cela n’est à faire', [[true, x.femme ? 'Elle aide ailleurs' : 'Il aide ailleurs'], [false, x.femme ? 'Elle se repose' : 'Il se repose']], e.autonome, (a) => { e.autonome = a; }),
-        caseAFabriquer(`fabriquer/${x.id}`, x.fabrique, (oui) => void o.agir((s) => reglerFabrication(s, x.id, oui), oui ? `${x.nom} produira tout seul ce qui manque.` : `${x.nom} ne produira que ce qui est dans sa liste.`))]),
+        caseDeLui(`collecter/${x.id}`, 'Collecter tout seul : branches, pierres, paille', x.collecte, (oui) => void o.agir((s) => reglerCollecte(s, x.id, oui), oui ? `${x.nom} ramassera dehors ce qui manque.` : `${x.nom} ne ramassera plus dehors.`)),
+        caseDeLui(`fabriquer/${x.id}`, 'Produire tout seul ce qui manque', x.fabrique, (oui) => void o.agir((s) => reglerFabrication(s, x.id, oui), oui ? `${x.nom} produira tout seul ce qui manque.` : `${x.nom} ne produira que ce qui est dans sa liste.`))]),
       x.aPortee ? null : h('p', 'doux note-r', `Trop loin pour t’entendre : ${il(x)} le saura en te croisant.`),
       grand('donner', 'Donner ces ordres', () => {
         const r = o.agir((s) => donnerConsignes(s, x.id, e.liste), `C’est dit à ${x.nom}.`);

@@ -19,6 +19,7 @@ import { grilleDe, jointAPied, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
+import { collecter } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
@@ -214,7 +215,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : outilDeSesOrdres(m, p) ?? travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? rangDuVigneron(m, p) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? champACeder(m, p)));
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : outilDeSesOrdres(m, p) ?? travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? rangDuVigneron(m, p) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? collecter(m, p) ?? champACeder(m, p)));
 /** Rien ne l'appelle ailleurs : il donne la main à qui cuisine, s'il y a une place au plan de travail. */
 function aideAuFourneau(m: Monde, p: Personne): Travail | null {
   const cle = p.autonome ? aiderEnCuisine(m, p) : null;
