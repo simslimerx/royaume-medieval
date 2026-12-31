@@ -4,6 +4,8 @@ import type { Vec } from '../../rendu/contrat';
 import {
   type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, lireSoif, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
   prolongerLaHalte,
+  quitterLEtal,
+  sArreterALEtal,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
@@ -183,6 +185,7 @@ export class Recolte {
   visiteur: { personneId: string; texte: string; ou: Vec } | null = null;
   private readonly recus = new Set<string>();
   /** Le personnage va voir le marchand : Commerce s'ouvre quand il arrive. */
+  private arrete = false;
   private versMarchand: { id: string; ordres: ReadonlySet<string> } | null = null;
   private readonly laisses = new Set<string>();
   private prochainTard = 0;
@@ -561,6 +564,17 @@ export class Recolte {
     if (!c?.la) this.s.avis('Le marchand est reparti avant que ton personnage n’arrive.', 'info', true);
     else if (!c.raison) this.s.ouvrirRoyaume('Commerce');
   }
+  /** Page ouverte, il reste devant l'étal ; Commerce s'ouvre et il y était déjà : il s'y arrête, une fois. Un besoin peut encore l'appeler. */
+  tenirALEtal(ouvre = false): void {
+    const { partie } = this.s;
+    if (ouvre || !this.s.commerceOuvert()) this.arrete = false;
+    if (this.s.commerceOuvert() && !this.arrete) {
+      partie.vivre(sArreterALEtal(partie.etat));
+      this.arrete = !!this.moi()?.activite.halte;
+    }
+    if (this.s.pageOuverte()) partie.vivre(prolongerLaHalte(partie.etat));
+    else if (!this.versMarchand) partie.vivre(quitterLEtal(partie.etat));
+  }
   /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {
     if (this.appliquer(designer(this.etat, { genre: 'debroussailler', sauvageId }))) this.s.avis('Ton personnage ira le couper.');
@@ -707,7 +721,7 @@ export class Recolte {
     if ((this.tour = !this.tour)) this.ecouter(alertes(etat));
     this.surveillerChamps();
     this.arriverMarchand();
-    if (this.s.pageOuverte()) this.s.partie.vivre(prolongerLaHalte(this.s.partie.etat));
+    this.tenirALEtal();
     const lettre = besoinsActifs(etat) ? (lettres(etat).find((l) => !l.lue)?.id ?? null) : null;
     if (lettre !== this.lettre) {
       this.lettre = lettre;

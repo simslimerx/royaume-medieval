@@ -215,15 +215,19 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const coucheRoyaume = {
     reculer: () => {
       if (pageRoyaume!.reculer()) return false;
-      pageRoyaume!.fermer();
+      refermer();
       return true;
     },
   };
-  const fermerRoyaume = (): void => {
+  /** Une seule fin, que l'on touche Retour, Échap, un lien de la page ou le bouton du téléphone. */
+  const refermer = (): void => {
     pageRoyaume?.fermer();
     // Il attendait devant l'étal pendant que l'on choisissait : il reprend ce qu'il faisait.
     partie.vivre(finirLaHalte(partie.etat));
     s.version++;
+  };
+  const fermerRoyaume = (): void => {
+    refermer();
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
   };
@@ -287,10 +291,12 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (!pageRoyaume.element.isConnected) racine.append(pageRoyaume.element);
     pageRoyaume.ouvrir(s.partie.monde, onglet, sujet);
     empiler(coucheRoyaume);
+    s.recolte.tenirALEtal(true);
   };
 
   s.ouvrirRoyaume = ouvrirRoyaume;
   s.pageOuverte = () => !!pageRoyaume && !pageRoyaume.element.hidden;
+  s.commerceOuvert = () => s.pageOuverte() && pageRoyaume!.ecran() === 'Commerce';
 
   /** Une lettre ouverte, par-dessus tout le reste. */
   let vueLettre: VueLettre | null = null;

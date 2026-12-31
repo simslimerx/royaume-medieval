@@ -425,11 +425,29 @@ export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
 /** Le joueur a fini de traiter ou de lire : son personnage n'attend plus là, il reprend ce qu'il faisait. */
-export function finirLaHalte(etat: EtatJeu): EtatJeu {
+export function finirLaHalte(etat: EtatJeu, reste = HALTE_TOUCHER): EtatJeu {
   const s = etat.simulation;
   const p = s?.personnes.find((q) => q.id === ID_JOUEUR);
-  if (!s || !p?.activite.halte || (p.activite.reste ?? 0) <= HALTE_TOUCHER) return etat;
-  return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === p ? { ...p, activite: { ...p.activite, reste: HALTE_TOUCHER } } : q)) } };
+  if (!s || !p?.activite.halte || (p.activite.reste ?? 0) <= reste) return etat;
+  return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === p ? { ...p, activite: { ...p.activite, reste } } : q)) } };
+}
+/** Sans page ouverte, la longue halte de l'étal n'a plus de raison (partie rouverte, menu ouvert à l'arrivée) : il n'y reste que le temps de parler. */
+export function quitterLEtal(etat: EtatJeu): EtatJeu {
+  const { personnes = [] } = etat.simulation ?? {};
+  const { halte, reste = 0 } = personnes.find((q) => q.id === ID_JOUEUR)?.activite ?? {};
+  const marchand = personnes.find((q) => q.etal?.etape === 'tenir');
+  return halte && reste > HALTE_ORDRE && marchand && devantLEtal(ouvrir(etat), marchand) ? finirLaHalte(etat, HALTE_ORDRE) : etat;
+}
+/** Ce que l'on ne lui fait pas quitter pour traiter : un besoin, l'endroit où on l'envoie, un feu à éteindre. */
+const QUITTABLES: ReadonlySet<string> = new Set(['oisif', 'travailler', 'porter', 'vaquer', 'conduire']);
+/** La page Commerce s'ouvre et il est déjà devant l'étal, sans y avoir été envoyé : il s'y arrête comme s'il venait d'arriver. Ses ordres l'attendent. */
+export function sArreterALEtal(etat: EtatJeu): EtatJeu {
+  const s = etat.simulation;
+  const avant = s?.personnes.find((q) => q.id === ID_JOUEUR);
+  const marchand = s?.personnes.find((q) => q.etal?.etape === 'tenir');
+  if (!s || !avant || !marchand || avant.activite.halte || avant.voyage || !QUITTABLES.has(avant.activite.genre) || avant.activite.cle?.startsWith('b:') || !devantLEtal(ouvrir(etat), marchand)) return etat;
+  const p = sansBut(sousLesYeux(etat, ouvrir(etat), avant));
+  return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === avant ? { ...p, activite: { ...p.activite, reste: ETAL.halte, halte: true } } : q)) } };
 }
 /** La page du marchand est ouverte : tant qu'on la lit, son personnage reste devant l'étal. */
 export function prolongerLaHalte(etat: EtatJeu): EtatJeu {
@@ -437,7 +455,7 @@ export function prolongerLaHalte(etat: EtatJeu): EtatJeu {
   const p = s?.personnes.find((q) => q.id === ID_JOUEUR);
   const marchand = s?.personnes.find((q) => q.etal?.etape === 'tenir');
   const { halte, reste = 0 } = p?.activite ?? {};
-  if (!s || !p || !marchand || !halte || reste <= HALTE_TOUCHER || reste > ETAL.halte - 0.5 || !devantLEtal(ouvrir(etat), marchand)) return etat;
+  if (!s || !p || !marchand || !halte || reste > ETAL.halte - 0.5 || !devantLEtal(ouvrir(etat), marchand)) return etat;
   return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === p ? { ...p, activite: { ...p.activite, reste: ETAL.halte } } : q)) } };
 }
 /** Il oublie où le joueur l'envoyait. S'il marchait, il s'arrête là où on le voit ; s'il mange ou dort, il finit. */
