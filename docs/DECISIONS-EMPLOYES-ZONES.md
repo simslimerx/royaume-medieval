@@ -45,6 +45,9 @@ Règles pures : `src/simulation/zones.ts`. Tiroir Construire, Zones, version A :
 - **Ancienne partie** : tout le terrain actuel devient commun, sa maison comprise.
 - **Fiche d'une famille** : « Repas pris au commun » et « Valeur de tout ce qui est pris ».
 
+- **Expliquer les zones** : pas de guide, mais « une petite bulle à côté de la zone, qu'est-ce que c'est, pourquoi, comment » (le petit « i » qui existe déjà dans le tiroir de Construire).
+- **Pas d'équipes** d'employés.
+
 ## À FAIRE AVANT DE TOUT RÉUNIR ET D'ENVOYER
 
 **Montrer au créateur la présentation finale de la section Gens, en maquette** : « Avant l'envoi ou de tout réunir, je voudrais avoir un visuel de la section [Gens] actuelle de notre site. Avec tous les ajouts, comment ça va être présenté en finale ». Une seule maquette : à gauche la vraie page Gens en ligne à ce moment-là, à droite la même avec TOUS les ajouts ensemble. Rien ne se réunit avant son accord.
