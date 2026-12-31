@@ -8914,6 +8914,66 @@ async function champsDuJour(vue) {
   console.log(`« Aujourd’hui » : les champs en une ligne (${vue}).`);
 }
 
+/** La fiche « Moi » sur la carte : l'en-tête serré, quatre rangées, rien de coupé, même avec une longue explication ou le texte agrandi. */
+async function ficheMoi(vue) {
+  const v = await preparerVillage();
+  const o = await paysNeuf(vue, 'fichemoi', undefined, v.texte);
+  const { page, lire, attendre, photo } = o;
+  await lire(() => { const { session: s } = window.jeu; s.partie.reglerVitesse(0); s.recolte.attente = 1e9; s.recolte.offre = s.recolte.visiteur = s.recolte.lettre = s.recolte.grave = null; s.changerOutil('agir'); });
+  const tailles = o.ordi ? [[1366, 768]] : vue === 'paysage' ? [[780, 360], [568, 320]] : [[360, 780], [320, 640]];
+  const TEXTES = [['Dort dans son lit', ''], ['Attend du travail', 'Tiens le doigt sur un arbre ou un champ'], ['Reprend dans un instant', 'Couper : chêne'], ['Attend', 'Il fait nuit : il reprendra au matin'], ['Reste un moment', 'Reste un moment auprès du marchand, puis reprend']];
+  const lue = () => lire(() => {
+    const c = document.querySelector('.carte-file');
+    const h = (e) => e.getBoundingClientRect();
+    const [b, corps] = [h(c), c.querySelector('.corps-file')];
+    const croix = c.querySelector('.fermer');
+    const dessin = h(croix.querySelector('.icone'));
+    return {
+      haut: Math.round(b.height), tete: Math.round(h(c.querySelector('.moment-bulle')).height), rangees: [...corps.querySelectorAll('.ligne-bulle')].map((e) => Math.round(h(e).height)),
+      dehors: b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > h(document.querySelector('.modes, .bas .outils')).top + (document.documentElement.classList.contains('bureau') || innerWidth > innerHeight ? 1e4 : 0) || b.bottom > innerHeight, defile: corps.scrollHeight > corps.clientHeight + 1,
+      coupes: [...c.querySelectorAll('b, em, span')].filter((e) => e.clientWidth > 1 && (e.scrollWidth > e.clientWidth + 1 || h(e).right > b.right)).map((e) => e.textContent),
+      sous: [...c.querySelectorAll('.moment-bulle b, .moment-bulle em')].some((e) => h(e).right > dessin.left - 2 && h(e).bottom > dessin.top), croix: [h(croix).width, h(croix).height],
+    };
+  });
+  for (const [l, haut] of tailles) {
+    await page.setViewportSize({ width: l, height: haut });
+    await attendre(400);
+    for (const zoom of [1, 1.3]) {
+      await lire(() => window.jeu.session.montrerFile(false));
+      await attendre(200);
+      await lire(() => window.jeu.session.montrerFile(true));
+      await page.locator('.carte-file').waitFor({ timeout: 6000 });
+      await attendre(700);
+      for (const [i, [titre, dit]] of TEXTES.entries()) {
+        // Les mots de l'en-tête, tels qu'ils peuvent s'écrire ; `zoom` : le texte agrandi par le téléphone.
+        await lire(([t, d, z]) => {
+          const m = document.querySelector('.carte-file .mots-bulle');
+          m.querySelector('b').textContent = t;
+          m.querySelector('.part-bulle')?.remove();
+          let e = m.querySelector('em');
+          if (!e) { e = document.createElement('em'); m.append(e); }
+          e.textContent = d;
+          e.hidden = !d;
+          if (!d) e.remove();
+          if (z !== 1) for (const x of document.querySelectorAll('.carte-file b, .carte-file em, .carte-file span')) { if (!x.dataset.z) x.dataset.z = getComputedStyle(x).fontSize; x.style.fontSize = `${parseFloat(x.dataset.z) * z}px`; }
+        }, [titre, dit, zoom]);
+        const r = await lue();
+        const ou = `${l}x${haut}, « ${titre} »${zoom === 1 ? '' : ', texte agrandi'}`;
+        verifier(!r.dehors && !r.coupes.length && !r.sous, `${ou} : entière, rien de coupé (${JSON.stringify(r)})`);
+        verifier(r.croix.every((x) => x >= 44), `${ou} : la croix se touche (${r.croix})`);
+        if (zoom === 1) {
+          verifier(r.rangees.length === 4 && r.rangees.every((x) => x === 42) && r.tete <= (dit.length > 24 ? 54 : 40), `${ou} : l’en-tête serré, quatre rangées (${JSON.stringify(r)})`);
+          verifier(!r.defile, `${ou} : tout se voit sans défiler`);
+          if (!i) verifier(r.haut === 211, `${ou} : ${r.haut} pixels de haut`);
+        }
+        if (l === tailles[0][0] && (i < 2 || i === 4)) await photo(`${zoom === 1 ? '' : 'agrandi-'}${i}`);
+      }
+    }
+  }
+  await o.contexte.close();
+  console.log(`La fiche « Moi », serrée (${vue}).`);
+}
+
 /** Le bouton de la vitesse : toucher change, tenir met en pause, toucher reprend comme avant ; au doigt et à la souris. */
 async function vitesseTenue(vue) {
   if (vue === 'paysage') return;
@@ -9488,7 +9548,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['espace', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -9513,7 +9573,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
