@@ -40,6 +40,12 @@ export class CameraJeu {
   flottant = false;
   private trajet: { duree: number; en(t: number): Camera; t: number } | null = null;
 
+  /** Le milieu de l'écran, ramené chez soi. */
+  milieuChezSoi(): Vec {
+    const [z, b] = [this.zone, this.chezSoi()];
+    const p = this.versMonde({ x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 });
+    return { x: Math.max(b.x0 + 3, Math.min(b.x1 - 3, p.x)), y: Math.max(b.y0 + 3, Math.min(b.y1 - 3, p.y)) };
+  }
   /** `chezSoi` : la partie du monde qu'on montre d'abord ; sans elle, tout le terrain. */
   constructor(private terrain: Pick<Terrain, 'largeur' | 'hauteur'>, private chezSoi: () => Boite = () => ({ x0: 0, y0: 0, x1: terrain.largeur, y1: terrain.hauteur })) {}
 

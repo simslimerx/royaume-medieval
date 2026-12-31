@@ -14,23 +14,23 @@
 .bureau #jeu .bas > .tiroir { flex: 0 1 auto; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .bureau #jeu .prise { display: none; }
 .bureau #jeu .bas .tete { height: 46px; min-height: 0; }
-.bureau #jeu .bas > .outils { background: none; border: 0; overflow: hidden; }
-.bureau #jeu .bas > .outils:not([data-etage='actions']), .bureau #jeu .bas > .tiroir:not([hidden]) + .outils { display: none; }
-/* La loupe et la croix du tiroir se rangent en haut du panneau, au bout de son nom. */
-.bureau #jeu .bas.avec-tete > .tiroir > .tete { position: absolute; z-index: 1; right: 0; top: 0; padding: 0; }
-.bureau #jeu .bas.avec-tete > .tiroir > .tete h2 { display: none; }
-.bureau .tete-bureau .tete h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bureau #jeu .onglets-bureau { width: auto; background: none; border: 0; border-bottom: 1px solid var(--trait); }
-.bureau #jeu .onglets-bureau .rangee { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: auto; gap: 2px; padding: 0 6px 6px; overflow: visible; }
-.bureau #jeu .onglets-bureau .bi { width: auto; height: 52px; min-width: 0; min-height: 0; margin: 0; }
-/* Les actions : trois par rangée. Ce qui déborde défile dans le panneau. */
-.bureau #jeu .bas > .outils:not(.onglets-bureau) { display: flex; flex: 0 1 auto; width: auto; min-height: 0; }
-.bureau #jeu .bas > .outils:not(.onglets-bureau) > .rangee { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; width: 100%; height: auto; padding: 10px; overflow: hidden auto; }
-.bureau #jeu .bas > .outils:not(.onglets-bureau) > .rangee .bi { width: auto; height: 62px; min-width: 0; min-height: 0; margin: 0; border: 1px solid var(--trait); background: var(--carte); }
-.bureau #jeu .bas > .outils > .rangee .bi[aria-pressed='true'] { background: var(--actif); }
-.bureau #jeu .bas > .outils > .rangee .bi.terminer { border-color: transparent; background: var(--accent); }
-.bureau #jeu .etagere { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.bureau #jeu .tiroir .six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* Le tiroir de Construire a ici son nom et sa croix, comme les autres panneaux ; ses cases descendent et défilent dans le cadre. */
+.bureau.bureau #jeu .bas > .tiroir > .tete { min-height: 0; height: 46px; padding: 0 0 0 16px; }
+.bureau #jeu .bas > .tiroir > .tete::before { content: none; }
+.bureau #jeu .bas > .tiroir > .tete h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.bureau #jeu .bas > .tiroir > .tete > .fermer { display: grid; }
+.bureau #jeu .construire { flex: 0 1 auto; height: auto; }
+/* Un ouvrage en cours : sa ligne du prix, puis ce qui s'en fait, trois boutons par rangée. */
+.bureau #jeu .bas > .pied-jeu { position: static; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.bureau #jeu .bas > .tiroir:not([hidden]) + .pied-jeu { display: none; }
+.bureau #jeu .ligne-prix-k { position: static; flex: none; flex-wrap: wrap; gap: 2px 10px; width: auto; max-width: none; padding: 10px 14px 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+.bureau #jeu .bas .outils { flex: 0 1 auto; display: flex; flex-direction: column; width: auto; min-height: 0; border: 0; background: none; overflow: hidden; }
+.bureau #jeu .bas .outils .titre { position: static; flex: none; display: block; max-width: none; padding: 9px 14px 0; background: none; font-size: 16px; transform: none; text-align: left; white-space: normal; }
+.bureau #jeu .bas .outils .titre[hidden] { display: none; }
+.bureau #jeu .bas .outils > .rangee { flex: 0 1 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; width: 100%; height: auto; padding: 10px; overflow: hidden auto; }
+.bureau #jeu .bas .outils > .rangee .bi { width: auto; height: 62px; min-width: 0; min-height: 0; margin: 0; border: 1px solid var(--trait); background: var(--carte); }
+.bureau #jeu .bas .outils > .rangee .bi[aria-pressed='true'] { background: var(--actif); }
+.bureau #jeu .bas .outils > .rangee .bi.terminer:not(:disabled) { border-color: transparent; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .bureau #jeu .bas { animation: none; } }
 
 /* ── Royaume, l'Aide et le catalogue : un panneau, la carte à côté ── */

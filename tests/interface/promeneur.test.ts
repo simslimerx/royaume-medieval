@@ -106,13 +106,13 @@ describe('Regarder ne donne aucun ordre', () => {
     expect([t.s.promeneur.but(), t.s.tiroir, t.s.promeneur.repere()]).toEqual([null, null, null]);
     expect(etat(t).simulation).toBe(avant);
   });
-  it('en quittant Construire, on revient au mode d’où l’on venait', () => {
+  it('en quittant Construire, on revient en Agir, d’où que l’on vienne', () => {
     for (const mode of ['agir', 'regarder'] as const) {
       const t = pays(base, mode);
       t.s.changerOnglet('jardin');
       t.s.changerOnglet('batir');
       while (!t.s.visite) expect(t.s.revenir()).toBe(true);
-      expect(t.s.outil).toBe(mode);
+      expect(t.s.outil).toBe('agir');
     }
   });
   it('on arrive en Regarder ; Agir se quitte d’un cran, et le conseil de chaque mode ne se dit qu’une fois', () => {

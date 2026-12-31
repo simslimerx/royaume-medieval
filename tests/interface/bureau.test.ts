@@ -87,17 +87,14 @@ describe('à l’ordinateur', () => {
     t.toucher(g!.x + 3, g!.y + 3);
     expect([!!t.s.promeneur.but(), t.s.roulette.ouverte]).toEqual([true, false]);
   });
-  it('Construire ouvre le dernier onglet, puis le referme sans quitter Construire', () => {
+  it('Construire ouvre son panneau, sur la dernière section ; le retoucher ramène en Agir', () => {
     const t = poste();
+    t.s.ouvrirConstruire('dormir');
+    t.s.changerOutil('agir');
     t.c['construire']!();
-    expect([t.s.outil, t.s.tiroir, t.s.actionsOutil]).toEqual(['batir', null, true]);
+    expect([t.s.tiroir, t.s.construire.section, t.s.visite]).toEqual(['construire', 'dormir', false]);
     t.c['construire']!();
-    expect([t.s.outil, t.s.tiroir, t.s.actionsOutil]).toEqual(['batir', null, false]);
-    t.c['onglet.meubler']!();
-    t.c['construire']!();
-    expect([t.s.outil, t.s.tiroir]).toEqual(['meubler', null]);
-    t.c['construire']!();
-    expect([t.s.outil, t.s.tiroir]).toEqual(['meubler', 'meubles']);
+    expect([t.s.outil, t.s.tiroir]).toEqual(['agir', null]);
   });
   it('Royaume ouvert à côté : 1, 9, 2, 7 et M répondent ; pas dans un champ, ni sous une question, ni les autres touches', () => {
     const t = poste();

@@ -1,7 +1,7 @@
 import type { Aimant, PlanTout, ResultatDetaille } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Marque } from '../../contrat';
-import type { Touchee } from '../selection';
+import type { Choisie, Touchee } from '../selection';
 import type { Session } from '../session';
 
 /** Onglets de Construire. */
@@ -28,8 +28,12 @@ export type Main =
   | { genre: 'ouverture'; type: 'porte' | 'fenetre'; style?: string; /** Passage sans porte. */ libre?: boolean }
   /** Outil Sol : matière, travail et largeur sont dans `session.brosse`. */
   | { genre: 'sol' }
+  /** Un pont : il se tire d'une rive à l'autre ; le trait est dans `session.pont`. */
+  | { genre: 'pont'; sol: string }
   | { genre: 'materiau'; source: 'mur' | 'toit'; id: string }
-  | { genre: 'plan'; plan: PlanTout };
+  | { genre: 'plan'; plan: PlanTout }
+  /** La copie d'une chose bâtie : elle n'existe pas tant que « Bâtir » ne l'a pas commandée. `angle` : ce qu'on l'a tournée. */
+  | { genre: 'copie'; de: Choisie; angle?: number };
 
 /** Un geste à un doigt en cours. `doigt` est donné en pixels : la carte peut bouger sous lui. */
 export interface GesteOutil {
@@ -64,3 +68,5 @@ export interface Outil {
   /** Geste à lancer quand le doigt glisse depuis `depart` et se trouve déjà en `ici` (px), ou null : la carte bouge. */
   saisir(s: Session, depart: Vec, ici: Vec): GesteOutil | null;
 }
+/** Ce qui se pose plusieurs fois de suite, un toucher chacun, et reste en main jusqu'à « Terminer ». */
+export const enSerie = (m: Main | null): m is Extract<Main, { genre: 'meuble' | 'exterieur' | 'ouverture' }> => m?.genre === 'meuble' || m?.genre === 'exterieur' || m?.genre === 'ouverture';

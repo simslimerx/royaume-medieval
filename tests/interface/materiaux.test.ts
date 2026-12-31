@@ -72,7 +72,7 @@ describe('le petit menu d’un chantier', () => {
     const { x, y } = carteDe(base)!.depart;
     const p = { x: x + 14, y: y + 14 };
     t.s.changerOnglet('jardin');
-    t.s.prendreDuTiroir({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
+    t.s.prendre({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
     Object.assign(t.s.camera.vue, { cx: p.x, cy: p.y, echelle: 20 });
     t.toucher(p.x, p.y);
     t.s.terminer();

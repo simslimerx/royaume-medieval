@@ -3,10 +3,9 @@ import type { Vec } from '../../rendu/contrat';
 import type { Action } from './actions';
 import type { Barres } from './barre';
 import type { Commandes } from './commandes';
-import { bouton, boutonIcone, h, presser } from './dom';
-import { icone, type NomIcone } from './icones';
+import { boutonIcone, h, presser } from './dom';
+import type { NomIcone } from './icones';
 import type { ModeDeJeu } from './mode';
-import type { Onglet } from './outils/types';
 import { etiqueterTout, marquer } from './pastilles';
 import type { Session } from './session';
 
@@ -55,7 +54,7 @@ export interface Bureau {
 }
 
 /** `page` : la page ouverte (Royaume, ou l'Aide et le catalogue) ; `fermerPages` la referme. */
-export function creerBureau(s: Session, commandes: Commandes, barres: Barres, bas: HTMLElement, tiroir: HTMLElement, o: { page(): HTMLElement | null; fermerPages(): void }): Bureau {
+export function creerBureau(s: Session, commandes: Commandes, barres: Barres, bas: HTMLElement, o: { page(): HTMLElement | null; fermerPages(): void }): Bureau {
   const rangeeDe = (l: readonly (readonly [string, NomIcone, string])[], faire: (id: string) => void): HTMLButtonElement[] => l.map(([id, ic, nom]) => marquer(boutonIcone('', ic, nom, () => {
     s.arreterGeste();
     faire(id);
@@ -75,44 +74,12 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
   const modes = h('nav', 'outils modes', h('div', 'rangee', ...cinq));
   modes.setAttribute('aria-label', 'Modes');
 
-  // ── Le panneau de Construire
-  const titre = h('h2', '');
-  const croix = bouton('fermer', () => {
-    s.arreterGeste();
-    fermer();
-    s.version++;
-  }, icone('croix'));
-  croix.setAttribute('aria-label', 'Fermer');
-  const onglets = rangeeDe(barres.onglets().map((a: Action) => [a.id, a.icone, a.libelle] as const), (id) => {
-    // Recliquer l'onglet ouvert ne referme rien : c'est la croix, ou Construire, qui ferme.
-    if (id === `onglet.${s.onglet}` && !s.main && !s.selection.cible && (s.tiroir === 'meubles' || s.tiroir === 'jardin')) return;
-    commandes[id]!();
-  });
-  const barreOnglets = h('nav', 'outils onglets-bureau', h('div', 'rangee', ...onglets));
-  barreOnglets.setAttribute('aria-label', 'Construire');
-  const tete = h('div', 'tete-bureau', h('div', 'tete', titre, croix), barreOnglets);
-  /** La croix quitte ce que montre le panneau : la chose choisie, ce que l'on tient, ou les outils de l'onglet. */
-  const fermer = (): void => {
-    const tient = !!s.main || !!s.selection.cible || !!s.nature || !!s.solChoisi || !!s.trace.questions.length || !!s.familles.trace;
-    if (!tient) s.quitterActions();
-    else s.revenir();
-  };
-  const nomDuPanneau = (): string => {
-    if (s.familles.trace) return s.familles.trace.zone ? 'Zone commune' : 'Choisir où';
-    if (s.tiroir) return s.tiroir === 'meubles' || s.tiroir === 'jardin' ? 'Construire' : (tiroir.querySelector('h2')?.textContent ?? '');
-    return barres.titre() || 'Construire';
-  };
-
-  /** Ailleurs que sur ordinateur, ni la colonne ni les onglets ne sont dans la page : il n'y a qu'une barre. */
+  /** Ailleurs que sur ordinateur, la colonne n'est pas dans la page : il n'y a qu'une barre. */
   const loger = (oui: boolean): void => {
     if (oui === modes.isConnected) return;
-    if (!oui) {
-      modes.remove();
-      return tete.remove();
-    }
-    bas.prepend(tete);
+    if (!oui) return modes.remove();
     bas.after(modes);
-    for (const e of [tete, modes]) etiqueterTout(e, 'clavier');
+    etiqueterTout(modes, 'clavier');
   };
 
   return {
@@ -120,22 +87,11 @@ export function creerBureau(s: Session, commandes: Commandes, barres: Barres, ba
     rafraichir() {
       loger(s.bureau);
       const page = o.page();
-      const construit = !s.visite && s.tiroir !== 'menu';
-      const actions = !s.tiroir && barres.outils.dataset.etage === 'actions';
-      const ouvert = !page && (!!s.tiroir || actions);
-      const enTete = s.bureau && ouvert && (construit || actions);
-      bas.classList.toggle('vide', s.bureau && !ouvert);
-      bas.classList.toggle('avec-tete', enTete);
+      // Le panneau : un tiroir, ou ce qui se fait de l'ouvrage en cours, sa ligne du prix au-dessus.
+      bas.classList.toggle('vide', s.bureau && (!!page || (!s.tiroir && barres.outils.dataset.etage !== 'actions')));
       if (!s.bureau) return;
-      tete.hidden = !enTete;
       const choisi = page ? (royaume() ? 'royaume' : '') : s.tiroir === 'menu' ? 'menu' : s.visite ? `outil.${s.outil}` : 'construire';
       for (const b of cinq) presser(b, b.dataset.commande === choisi);
-      if (!enTete) return;
-      const nom = nomDuPanneau();
-      if (titre.textContent !== nom) titre.textContent = nom;
-      croix.hidden = !!s.tiroir;
-      barreOnglets.hidden = !construit;
-      for (const b of onglets) presser(b, b.dataset.commande === `onglet.${s.onglet satisfies Onglet}`);
     },
     place(large) {
       const bord = (e: HTMLElement | null): number => (e?.offsetParent ? Math.ceil(large - e.getBoundingClientRect().left) : 0);

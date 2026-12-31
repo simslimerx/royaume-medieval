@@ -29,7 +29,7 @@ export function direNature(etat: EtatJeu, c: CibleNature, visite = false): DitNa
   if (s.sorte !== 'buisson') return { titre, phrase: PHRASES_SAUVAGES[s.sorte], buisson: false };
   if (!estBuisson(s)) return { titre, phrase: 'Ces herbes ne gênent pas : elles disparaissent quand on bâtit dessus.', buisson: false };
   if (visite && recolteActive(etat)) return { titre, phrase: 'En Agir, tiens le doigt sur ce buisson pour le cueillir ou le couper.', buisson: false };
-  if (visite && estAMoi(etat, s.x, s.y)) return { titre, phrase: 'Ce buisson gêne pour bâtir : coupe-le dans Construire, onglet Terrain.', buisson: false };
+  if (visite && estAMoi(etat, s.x, s.y)) return { titre, phrase: 'Ce buisson gêne pour bâtir : coupe-le dans Construire, Terrain, Défricher.', buisson: false };
   return estAMoi(etat, s.x, s.y) ? { titre, phrase: 'Ce buisson gêne pour bâtir : tu peux le couper à la serpe.', buisson: true } : { titre, phrase: 'Ce buisson n’est pas sur ton terrain.', buisson: false };
 }
 

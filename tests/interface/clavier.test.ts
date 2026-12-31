@@ -37,7 +37,7 @@ const avecChaise = () => {
   o.s.changerOutil('meubler');
   o.s.prendre({ genre: 'meuble', type: 'chaise', modele: 0 });
   o.toucher(8, 9);
-  o.s.prendre(null);
+  o.bati();
   return o;
 };
 
@@ -202,7 +202,16 @@ describe('raccourcis', () => {
     o.touche('ArrowRight', { altKey: true, shiftKey: true });
     expect(poseMonde(o.s.partie.etat, chaise()).x).toBeCloseTo(x + 0.55, 5);
     o.touche('d', { ctrlKey: true });
-    expect(o.s.partie.etat.meubles).toHaveLength(2);
+    expect([o.s.main?.genre, o.s.partie.etat.meubles.length]).toEqual(['copie', 1]);
+    // Suppr renonce à la copie que l'on tient ; gardée, puis choisie, elle s'enlève.
+    o.touche('Delete');
+    expect(o.s.partie.etat.meubles).toHaveLength(1);
+    expect(o.s.main).toBeNull();
+    o.touche('d', { ctrlKey: true });
+    o.touche('Enter');
+    expect([o.s.main, o.s.partie.etat.meubles.length]).toEqual([null, 2]);
+    const copie = o.s.selection.cible!;
+    o.s.selection.choisir(copie);
     o.touche('Delete');
     expect(o.s.partie.etat.meubles).toHaveLength(1);
     o.touche('z', { ctrlKey: true, code: 'KeyW' });
@@ -226,7 +235,7 @@ describe('raccourcis', () => {
     o.touche('k');
     expect([o.s.selection.partie?.genre, o.s.partie.etat.maisons[0]!.murs!.length]).toEqual(['coin', 5]);
     o.touche('b');
-    expect([o.s.main, o.s.tiroir]).toEqual([{ genre: 'mur' }, 'outilMur']);
+    expect([o.s.main, o.s.tiroir]).toEqual([{ genre: 'mur' }, null]);
     o.s.changerOutil('regarder');
     expect(o.touche('p')).toBe(false);
   });
@@ -270,7 +279,7 @@ describe('raccourcis', () => {
   it('Échap recule d’un niveau par appui', () => {
     const o = avecPiece();
     o.s.changerOutil('jardin');
-    o.s.prendreDuTiroir({ genre: 'exterieur', type: 'chene', modele: 0 });
+    o.s.prendre({ genre: 'exterieur', type: 'chene', modele: 0 });
     o.toucher(4, 14);
     const [a, b] = [o.px(9, 14), o.px(13, 14)];
     o.gestes.poser(90, a.x, a.y);
@@ -288,10 +297,11 @@ describe('raccourcis', () => {
     o.touche('Escape'); // l'objet en main
     expect(o.s.main).toBeNull();
     expect(o.s.selection.cible).toBeNull();
-    expect(o.s.tiroir).toBe('jardin');
+    expect([o.s.tiroir, o.s.construire.liste?.case?.id]).toEqual(['construire', 'd-chene']);
+    o.touche('Escape'); // la liste d'où il vient
+    expect([o.s.tiroir, o.s.construire.liste]).toEqual(['construire', null]);
     o.touche('Escape'); // le tiroir
     expect(o.s.tiroir).toBeNull();
-    o.touche('Escape'); // l'outil
     expect(o.s.outil).toBe('regarder');
     o.touche('Escape'); // plus rien : le menu
     expect(o.s.tiroir).toBe('menu');
@@ -350,7 +360,7 @@ it('le survol annonce ce qu’un clic choisirait, sans rien choisir', () => {
   expect(o.s.survoler(o.px(4, 14))).toBe('grab');
   o.s.prendreMur();
   expect(o.s.survoler(o.px(4, 14))).toBe('crosshair');
-  o.s.prendre(null);
+  o.bati();
   o.toucher(8.5, 8);
   const q = prises(o.s, o.s.partie.etat, o.s.selection.cible!).find((x) => x.genre === 'pan' && Math.abs(x.point.x - 11) < 0.01)!;
   const v = vuePrise(q);
