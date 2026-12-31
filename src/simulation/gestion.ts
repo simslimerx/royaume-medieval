@@ -15,7 +15,7 @@ import type { Vec } from '../rendu/contrat';
 import { lire } from './lecture';
 import { repondA, tousLesTravaux } from './travaux';
 import { type Monde, MINUTES_JOUR, nouvelId, remplacer } from './monde';
-import { entend } from './ordres';
+import { entend, faceAFace } from './ordres';
 import { type ResultatTache, commander } from './taches';
 
 /** Les commandes du joueur envers ses gens : engager, payer, renvoyer, et ce qu'il affiche au babillard. */
@@ -29,7 +29,10 @@ export function attrait(etat: EtatJeu): Attrait | null {
   const m = lire(etat);
   return m && !m.sim.seulement ? attraitDe(m) : null;
 }
-/** Engage un journalier qui se présente. `salaire` : pièces par jour ; 0, nourri et logé. Trop loin de lui, c'est refusé ; avec `aller`, le personnage va d'abord lui parler (`avis` le dit), et l'engage en arrivant. */
+/** Où dormira-t-il ? `dePlus` : lui, quand il n'est pas encore des nôtres. Vide : il y a un lit. */
+const sansLit = (m: Monde, p: Personne, dePlus: number): string =>
+  couchages(m.etat) < m.sim.personnes.filter((x) => x.statut !== 'libre').length + dePlus ? ` ${p.nom} n’a pas de lit : pose-en un sous un toit, ou une hutte, sinon ${estFemme(p) ? 'elle' : 'il'} partira.` : '';
+/** Engage un journalier qui se présente. `salaire` : pièces par jour ; 0, nourri et logé. Sans être face à lui, c'est refusé ; avec `aller`, le personnage va d'abord lui parler (`avis` le dit), et l'engage en arrivant. */
 export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: number; aller?: true } = {}): ResultatTache =>
   commander(etat, (m) => {
     const p = m.sim.personnes.find((x) => x.id === personneId);
@@ -38,19 +41,20 @@ export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: 
     if (p.statut !== 'libre') return { raison: `${p.nom} travaille déjà pour toi.` };
     if (!p.venue || p.venue.etape === 'repartir') return { raison: `${p.nom} ne cherche pas de travail.` };
     if (!salaireLisible(salaire)) return { raison: `Propose un salaire de 0 à ${CONTRAT.salaireMax} pièces par jour.` };
-    if (!pres(m, p) && !options.aller) return { raison: tropLoin(p) };
-    if (!pres(m, p)) {
+    const enFace = faceAFace(m, m.sim.personnes.find((x) => x.id === ID_JOUEUR)!, p);
+    if (!enFace && !options.aller) return { raison: tropLoin(p) };
+    if (!enFace) {
       // Il va lui parler, et l'engage en arrivant.
       if (salaire > m.sim.pieces) return { raison: 'Tu n’as pas de quoi payer sa première journée.' };
       const joueur = m.sim.personnes.find((x) => x.id === ID_JOUEUR)!;
       const ordre: Ordre = { id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, genre: 'prevenir', personneId, embauche: { salaire } };
       remplacer(m.sim.personnes, { ...joueur, ordres: [ordre, ...joueur.ordres.filter((o) => o.personneId !== personneId)], ...(joueur.activite.halte && { activite: { genre: 'oisif', etape: 'faire' } }) });
-      return { avis: `Ton personnage va parler à ${p.nom}, et l’engagera en arrivant.` };
+      return { avis: `Ton personnage va parler à ${p.nom}, et l’engagera en arrivant.${sansLit(m, p, 1)}` };
     }
     const faute = embaucher(m, p, salaire);
     if (faute) return { raison: faute };
-    const siens = m.sim.personnes.filter((x) => x.statut !== 'libre').length;
-    return couchages(m.etat) < siens ? { avis: `${p.nom} n’a pas de lit : pose-en un sous un toit, ou une hutte, sinon ${estFemme(p) ? 'elle' : 'il'} partira.` } : undefined;
+    const avis = sansLit(m, p, 0).trim();
+    return avis ? { avis } : undefined;
   });
 const aMoi = (m: Monde, id: string): Personne | { raison: string } => {
   const p = m.sim.personnes.find((x) => x.id === id);
