@@ -713,4 +713,5 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 
 - **Pays sans calcaire** : laisser, mais le dire. Pas de nouvelle source de chaux, le marchand n'en vend pas, et les recettes qui en demandent la gardent. Seuls le four de verrier et le four du village se font sans chaux.
 - **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
+- **Où dire ce qu'un pays n'a pas** : version A. Une ligne en arrivant dans un pays neuf, pour le calcaire et l'eau seulement ; « Sans calcaire », « Sans eau » dans la liste des pays. Pour un pays déjà commencé, ce mot suffit. Rien à la création.
 - **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.
