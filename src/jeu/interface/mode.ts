@@ -84,7 +84,7 @@ export function estChampTexte(e: unknown): boolean {
 let courant: ModeDeJeu = 'doigt';
 const espaces = (t: string): string => t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 /** Sur ordinateur, un clic simple ouvre la fenêtre d'une chose (`bureau.ts`). Sur l'herbe, une porte, une maison ou une galerie, il envoie le personnage ou ouvre : là, c'est le clic droit. */
-const SAUF = '(?!(?:l’|les |des |la |une )(?:herbe|porte|maison|galerie))';
+const SAUF = '(?!(?:l’|les |des |la |une |le )(?:herbe|sol|porte|maison|galerie))';
 const auClic = (t: string): string => t
   .replace(new RegExp(`en tenant le doigt sur ${SAUF}`, 'g'), 'en cliquant sur ')
   .replace(new RegExp(`\\b([Tt])iens( ensuite| de nouveau)? le doigt (dessus(?!, puis choisis Quantités)|sur ${SAUF})`, 'g'), (_, t0: string, quand = '', ou: string) => `${t0 === 'T' ? 'Clique' : 'clique'}${quand} ${ou}`);

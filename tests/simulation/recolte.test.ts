@@ -399,7 +399,7 @@ describe('abattre, rapporter, ranger', () => {
     verifierComptes(e);
   });
 
-  it('toucher le sol en plein travail : il y va, y reste un moment, puis reprend l’arbre', () => {
+  it('toucher le sol en plein travail : il y va, s’arrête une seconde, puis reprend l’arbre', () => {
     const { e: e0, p } = pre();
     const { e: e1, s } = arbreAMoi(e0);
     let e = ok(S.ordonner(e1, J, { genre: 'abattre', sauvageId: s.id })).etat;
@@ -410,8 +410,10 @@ describe('abattre, rapporter, ranger', () => {
     e = jusqua(r.etat, (x) => !!lui(x).activite.halte);
     expect(lui(e).ordres).toHaveLength(1);
     const la = { x: lui(e).x, y: lui(e).y };
-    e = S.avancer(e, 0.5);
+    e = S.avancer(e, 1 / 60);
     expect(lui(e)).toMatchObject(la);
+    e = S.avancer(e, 4 / 60);
+    expect(lui(e).activite).toMatchObject({ genre: 'travailler', cle: lui(e).ordres[0]!.cle });
     e = jusqua(e, (x) => (S.ouvrageDuJoueur(x)?.avancement ?? 0) > fait + 0.05 && lui(x).activite.etape === 'faire');
     // Un nouvel ordre n'attend pas la fin de la halte.
     e = jusqua(ok(S.allerA(e, ou)).etat, (x) => !!lui(x).activite.halte);

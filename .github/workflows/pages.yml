@@ -23,12 +23,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  construire:
+  # Une seule tâche : une fois la machine obtenue, elle la garde jusqu'à la publication.
+  # En deux tâches, la publication retournait au bout de la file et pouvait attendre une heure.
+  mettre-en-ligne:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     permissions:
       contents: read
-      pages: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.mise-en-ligne.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,17 +51,5 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-
-  publier:
-    needs: construire
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.mise-en-ligne.outputs.page_url }}
-    steps:
       - id: mise-en-ligne
         uses: actions/deploy-pages@v5

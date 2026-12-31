@@ -6,6 +6,7 @@
 @import './clavier.css';
 @import './carte.css';
 @import './cartes.css';
+@import './atelier.css';
 @import './bureau.css';
 /* Une matière qui manque à un ouvrage : ce que l'on en a, en rouge à toute heure (la nuit, `--accent` est orange). */
 :root { --manque: #b3261e; }
