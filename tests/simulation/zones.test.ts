@@ -88,6 +88,12 @@ describe('à qui sont les choses', () => {
     expect(droits(z, noel, louee).servir).toBe(false);
     expect(droits(z, ROBIN, louee)).toEqual({ servir: false, batir: false, entrer: false });
   });
+  it('terre louée où la famille a bâti sa maison : elle seule change les murs', () => {
+    const a = prendreZone(bon(peindreZone([], { id: 'x', sorte: 'louer' }, rect(0, 0, 9, 9))), 'x', 'caron', true);
+    expect(droits(a, JOUEUR, en(1, 1))).toEqual({ servir: false, batir: false, entrer: true });
+    expect(droits(a, caron(), en(1, 1)).batir).toBe(true);
+    expect(rendreZone(a, 'x')[0]).not.toHaveProperty('leurMaison');
+  });
   it('terre vendue : le joueur n’y fait plus rien et n’entre pas', () => {
     expect(droits(z, JOUEUR, vendue)).toEqual({ servir: false, batir: false, entrer: false });
     expect(droits(z, noel, vendue)).toEqual({ servir: true, batir: true, entrer: true });

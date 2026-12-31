@@ -41,7 +41,7 @@ Règles pures : `src/simulation/zones.ts`. Tiroir Construire, Zones, version A :
 - **Hors de toute zone** : au joueur seul. **Exception** : bois mort, foin et petites pierres par terre sont à tout le monde, partout.
 - **Commune** : ateliers, outils et coffres pour ses employés. Une famille ne s'y sert qu'en dernier recours, quand elle n'a plus rien.
 - **Personnelle** : à une personne, sans loyer. Le joueur peut tout y faire.
-- **Louée** : le joueur y va et change les murs, mais ne touche ni aux affaires ni aux meubles du locataire. Remplace la décision du 26 décembre (propriétaire = tout modifier).
+- **Louée** : le joueur y va et change les murs, mais ne touche ni aux affaires ni aux meubles du locataire. Remplace la décision du 26 décembre (propriétaire = tout modifier). Terre louée où la famille a bâti elle-même sa maison : elle seule change les murs.
 - **Vendue** : le joueur s'y promène, sans entrer dans le bâtiment ni rien y faire, sauf la racheter : le jeu conseille un prix, il offre, la famille accepte ou refuse.
 - **Hiérarchie** : vendue, louée, personnelle, commune. On ne peint pas sur une terre prise. On peut toujours traverser dehors ; les murs se contournent.
 - **À louer, à vendre** : une famille se présente, il accepte ou refuse. Tant que personne ne l'a prise, la terre est à lui (proposé). Les familles adaptent leur maison à la forme peinte.
@@ -65,4 +65,3 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 - Un besoin manquant ralentit, ne tue jamais : essai « personne ne dépérit » sur 60 jours, zone mal peinte comprise.
 - Les stocks se comptent et se prennent par une seule porte, `cote.ts` : la propriété y passe, sans en ouvrir d'autre.
 - Mesurer le coût avant de lever la limite de 400 cases d'une zone commune.
-- À lui demander : terre louée où la famille a bâti elle-même sa maison, qui change les murs ?

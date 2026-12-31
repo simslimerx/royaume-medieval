@@ -18,6 +18,8 @@ export interface Zone {
   prix?: number;
   /** La famille qui l'a louée ou achetée. Absente : la terre est encore au joueur. */
   famille?: string;
+  /** À louer : la famille y a bâti sa maison elle-même. Elle seule en change les murs. */
+  leurMaison?: true;
 }
 export type Qui =
   | { genre: 'joueur' }
@@ -64,11 +66,11 @@ export function effacerZone(zones: readonly Zone[], id: string): Resultat {
   return prise(z) ? { raison: direPrise(z) } : { zones: zones.filter((q) => q !== z) };
 }
 /** Une famille loue ou achète cette terre. */
-export const prendreZone = (zones: readonly Zone[], id: string, famille: string): readonly Zone[] =>
-  zones.map((z) => (z.id === id && (z.sorte === 'louer' || z.sorte === 'vendre') ? { ...z, famille } : z));
+export const prendreZone = (zones: readonly Zone[], id: string, famille: string, leurMaison = false): readonly Zone[] =>
+  zones.map((z) => (z.id === id && (z.sorte === 'louer' || z.sorte === 'vendre') ? { ...z, famille, ...(leurMaison && z.sorte === 'louer' && { leurMaison: true as const }) } : z));
 /** La famille s'en va, ou le joueur a racheté : la terre est de nouveau à lui, et reste à louer ou à vendre. */
 export const rendreZone = (zones: readonly Zone[], id: string): readonly Zone[] =>
-  zones.map((z) => { if (z.id !== id) return z; const { famille: _partie, ...reste } = z; return reste; });
+  zones.map((z) => { if (z.id !== id) return z; const { famille: _partie, leurMaison: _maison, ...reste } = z; return reste; });
 
 /** Une nouvelle partie : tout le terrain de départ est commun. Le terrain acheté ensuite ne l'est pas. */
 export const zonesDeDepart = (id: string, terrain: Masque): readonly Zone[] => [{ id, sorte: 'commune', masque: terrain }];
@@ -83,8 +85,8 @@ export function laisserLaMaison(zones: readonly Zone[], id: string, maison: Masq
 export function droits(zones: readonly Zone[], qui: Qui, p: Vec): Droits {
   const z = zoneDe(zones, p);
   if (z && prise(z)) {
-    if (qui.genre === 'famille' && qui.id === z.famille) return z.sorte === 'vendre' ? TOUT : { servir: true, batir: false, entrer: true };
-    return qui.genre === 'joueur' && z.sorte === 'louer' ? { servir: false, batir: true, entrer: true } : RIEN;
+    if (qui.genre === 'famille' && qui.id === z.famille) return { servir: true, batir: z.sorte === 'vendre' || !!z.leurMaison, entrer: true };
+    return qui.genre === 'joueur' && z.sorte === 'louer' ? { servir: false, batir: !z.leurMaison, entrer: true } : RIEN;
   }
   if (qui.genre === 'joueur') return TOUT;
   if (z?.sorte === 'commune') return { servir: qui.genre === 'employe' || qui.sansRien, batir: false, entrer: true };
