@@ -30,8 +30,8 @@ export const CLOS_MAX = 600;
 const GRAND_CLOS = { apres: 1_500, max: 12_000 };
 /** Enjamber un meuble coûte autant que ce détour (m). */
 const ENJAMBER = 5;
-/** Un mètre d'herbe compte double, un mètre de champ quatre fois, à côté d'un mètre de chemin. Le trajet change, pas l'allure. */
-const PREFERE = { herbe: 2, champ: 4 };
+/** Combien compte un mètre d'herbe ou de champ, à côté d'un mètre de chemin, pour tous : gens et bêtes. Le trajet change, pas l'allure. Le SEUL réglage de cette préférence (« nette » : 2 et 4). */
+const PREFERE = { herbe: 1.35, champ: 2.2 };
 /** Longueur d'un trait droit, au plus (m). */
 const LIGNE_MAX = 40;
 /** Un trait droit peut coûter un rien de plus que les cases : il est plus naturel. */

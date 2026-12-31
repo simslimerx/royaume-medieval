@@ -389,8 +389,8 @@ export function detacher(m: Monde, p: Personne): Personne {
   const b = beteDe(m.sim, mene.bete);
   if (b) {
     const loin = Math.hypot(b.x - p.x, b.y - p.y);
-    // Restée un peu avant, elle y attend : on ne la pose pas à ses pieds.
-    const bonne = coutEn(g, b) > 0 && (mene.avec === 'bat' || mene.avec === 'charrette' || loin < 6) && (mene.avec !== 'bat' || loin > PLACE.longe || voieLibre(g, p, b)) ? b : ((dehorsIci(m, p) ? caseLibre(g, p, 3) : dehorsPres(m, p)) ?? p);
+    // Elle reste où elle est, une clôture ou une porte entre eux compris : on ne la pose pas à ses pieds. Sauf si l'on n'y tient pas debout, ou enfermée dans une maison.
+    const bonne = coutEn(g, b) > 0 && (dehorsIci(m, b) || ouAttendre(m, b)) && (mene.avec === 'bat' || mene.avec === 'charrette' || loin < 6) ? b : ((dehorsIci(m, p) ? caseLibre(g, p, 3) : dehorsPres(m, p)) ?? p);
     // Elle attendra à côté du tas ou du chantier, pas dessus : elle y va à son pas.
     changerBete(m, mene.bete, { meneur: undefined, x: bonne.x, y: bonne.y, va: ouAttendre(m, { ...b, x: bonne.x, y: bonne.y }) });
   }
@@ -745,11 +745,13 @@ export function pousser(b: Pose3, p: Vec, minutes: number): Pose3 {
 }
 // ───────────── Où elle a le droit de se tenir ─────────────
 
+/** De quoi reconnaître une liste d'une image à l'autre : `ouvrir` la recopie à chaque lecture. Tant que rien n'y a changé, c'est celle de l'état. */
+const memeListe = (m: Pick<Monde, 'sim'> & Partial<Pick<Monde, 'origine'>>, quoi: 'stocks' | 'parcelles'): readonly [unknown, number] => { const l = m.sim[quoi]; const n = version(l); return [n ? l : m.origine?.[quoi] ?? l, n]; };
 const rangees = memoire<ReadonlyMap<number, readonly Stock[]>>();
 const COTE_RANGEE = 4;
 const rangee = (x: number, y: number): number => Math.floor(y / COTE_RANGEE) * 4096 + Math.floor(x / COTE_RANGEE);
 /** Les tas à terre, par carrés de quatre mètres : une cour en a des centaines. */
-const tasParCarre = (m: Pick<Monde, 'sim'>): ReadonlyMap<number, readonly Stock[]> => rangees([m.sim.stocks, version(m.sim.stocks)], () => {
+const tasParCarre = (m: Pick<Monde, 'sim'>): ReadonlyMap<number, readonly Stock[]> => rangees(memeListe(m, 'stocks'), () => {
   const r = new Map<number, Stock[]>();
   for (const s of m.sim.stocks) if (s.genre === 'sol' && !s.charrette && s.etage === undefined && !estVide(s.contenu)) { const k = rangee(s.x, s.y); const l = r.get(k); if (l) l.push(s); else r.set(k, [s]); }
   return r;
@@ -770,7 +772,7 @@ function tasPres(m: Pick<Monde, 'sim'>, p: Vec, d: number): { s: Stock; l: numbe
 const tasSous = (m: Pick<Monde, 'sim'>, p: Vec, d: number): boolean => tasPres(m, p, d).length > 0;
 const semes = memoire<ReadonlySet<number>>();
 /** Les cases des champs. */
-const casesDeChamp = (m: Pick<Monde, 'sim'>): ReadonlySet<number> => semes([m.sim.parcelles, version(m.sim.parcelles)], () => new Set(m.sim.parcelles.flatMap((c) => c.cases.map((k) => k.y * 65536 + k.x))));
+const casesDeChamp = (m: Pick<Monde, 'sim'>): ReadonlySet<number> => semes(memeListe(m, 'parcelles'), () => new Set(m.sim.parcelles.flatMap((c) => c.cases.map((k) => k.y * 65536 + k.x))));
 /** Une bête s'arrête-t-elle là ? Sur du sol libre : ni tas, ni objet, ni champ, ni maison ou chantier, ni devant une porte, ni sur une autre bête (décision du créateur). */
 export function placeDeBete(m: Monde, p: Vec, sauf?: string): boolean {
   const g = grille(m);
@@ -786,15 +788,17 @@ function toutDroit(m: Monde, a: Vec, b: Vec): boolean {
   for (let i = 1; i < n; i++) if (!coutSurPlace(g, { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n })) return false;
   return true;
 }
-/** Le sol libre le plus proche où ELLE peut aller d'elle-même, de case en case : ni par une porte, ni par-dessus une clôture, ni dans l'eau. */
+/** Le sol libre le plus proche où ELLE peut aller d'elle-même, de case en case : ni par une porte, ni par-dessus une clôture, ni dans l'eau. Dehors, elle n'entre pas dans une cour pour cela. */
 function solLibre(m: Monde, b: Bete): Vec | null {
   const g = grille(m);
   const c = caseVisible(g, b, 1);
   if (!c) return null;
+  const dehors = !encombre(m, b);
   const vues = new Set([c.y * g.cote + c.x]);
   for (const k of vues) {
     const [x, y] = [k % g.cote, Math.floor(k / g.cote)];
     const la = pointCase(g, x, y);
+    if (dehors && vues.size > 1 && encombre(m, la)) continue;
     if (placeDeBete(m, la, b.id)) return la;
     const genes = pasDepuis(g, x, y);
     for (let d = 0; d < 4; d++) {
@@ -893,7 +897,7 @@ interface Decision { attend?: true; par?: Vec; jusque: number }
 const decisions = new WeakMap<Personne, { de: readonly unknown[]; d: Decision }>();
 /** Une fois par minute : le dessin, qui le demande à chaque image, relit la réponse. */
 function decider(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined): Decision {
-  const de = [b, c, m.sim.stocks, version(m.sim.stocks), m.sim.parcelles, m.sim.attelage!.betes, grille(m).numero];
+  const de = [b, c, ...memeListe(m, 'stocks'), ...memeListe(m, 'parcelles'), m.sim.attelage!.betes, grille(m).numero];
   const vu = decisions.get(depuis);
   if (vu && vu.de.every((x, i) => x === de[i])) return vu.d;
   const d = decision(m, depuis, b, c);
@@ -913,12 +917,16 @@ function repasse(b: Vec, de: Vec, l: readonly Vec[], d: number): boolean {
 }
 function decision(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined): Decision {
   const loin = Math.hypot(depuis.x - b.x, depuis.y - b.y);
-  if (!depuis.chemin.length) return loin > PLACE.detendue || attendLa(m, b, b.id) ? { attend: true, jusque: 0 } : { jusque: Infinity };
-  const fin = depuis.chemin[depuis.chemin.length - 1]!;
+  // Il la mène aux brancards ou à l'araire : elle va jusque-là, où que ce soit, sans quoi on l'attellerait d'un saut.
+  const { attele } = depuis.activite;
+  const atteler = depuis.mene!.avec === 'bat' && attele !== undefined && attele !== 'non' && attele.bete === b.id && (attele.avec === 'charrette' || attele.avec === 'araire');
+  if (atteler && toutDroit(m, b, depuis)) return { jusque: Infinity };
+  if (!depuis.chemin.length && !atteler) return loin > PLACE.detendue || attendLa(m, b, b.id) || (encombre(m, depuis) && !tasSous(m, b, PLACE.sous)) ? { attend: true, jusque: 0 } : { jusque: Infinity };
+  const fin = depuis.chemin[depuis.chemin.length - 1] ?? depuis;
   // Restée un peu avant : elle attend s'il revient la prendre.
-  if (loin > PLACE.detendue && Math.hypot(fin.x - b.x, fin.y - b.y) < 1.7) return { attend: true, jusque: 0 };
+  if (!atteler && loin > PLACE.detendue && Math.hypot(fin.x - b.x, fin.y - b.y) < 1.7) return { attend: true, jusque: 0 };
   // Il fait demi-tour et repasse à côté d'elle : elle l'attend sur place, sans un pas dans la cour d'où il sort.
-  if (encombre(m, depuis) && repasse(b, depuis, depuis.chemin, 2 * loin + PLACE.longe)) return { attend: true, jusque: 0 };
+  if (!atteler && encombre(m, depuis) && repasse(b, depuis, depuis.chemin, 2 * loin + PLACE.longe)) return { attend: true, jusque: 0 };
   // Une clôture, un mur ou l'eau entre eux : elle ne coupe pas, elle passe où il est passé.
   if (!toutDroit(m, b, depuis)) {
     const t = chercherChemin(grille(m), b, { x: depuis.x, y: depuis.y, portee: 0.8 }, () => true, 0, { gues: true }, 3000);
@@ -927,7 +935,7 @@ function decision(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined)
     const par = [...loins].reverse().find((q) => toutDroit(m, b, q)) ?? loins[0];
     if (!par) return { attend: true, jusque: 0 };
     // Là aussi, elle s'arrête à l'entrée de la cour.
-    const d = jusquALArret(m, [...loins.slice(loins.indexOf(par)), depuis, ...depuis.chemin], b, c);
+    const d = atteler ? Infinity : jusquALArret(m, [...loins.slice(loins.indexOf(par)), depuis, ...depuis.chemin], b, c);
     return d <= PLACE.pas ? { attend: true, jusque: 0 } : { par: surLaLigne([b, par], Math.min(d, Math.hypot(par.x - b.x, par.y - b.y))), jusque: Infinity };
   }
   const jusque = jusquALArret(m, [depuis, ...depuis.chemin], b, c);

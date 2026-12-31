@@ -63,8 +63,7 @@ describe('la chaîne remonte toute seule', () => {
   it('blé → farine → pain', () => {
     let e = regler(lieu({ gens: ['meunier', 'boulanger'], dehors: ['four_banal'], dedans: ['meule_bras', 'huche_pain', 'huche_pain'], terre: { ble: 24, bois: 30 } }), 'pain', 20);
     expect(ligne(e, 'pain').phrase).toBe('D’abord : farine ← blé (meule à bras, Colin).');
-    // Le boulanger peut en manger un morceau en le portant.
-    e = jusqua(e, (x) => la(x, 'pain') > 19);
+    e = jusqua(e, (x) => la(x, 'pain') >= 20 - 1e-6);
     expect([fait(e, 'farine'), fait(e, 'pain')]).toEqual([2, 20]);
     e = jours(e, 1);
     // Le reste du blé n'est pas moulu pour rien : le meunier en laisse vingt-quatre, comme avant.

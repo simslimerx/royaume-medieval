@@ -178,6 +178,42 @@ describe('l’âne et les tas', () => {
       verifierComptes(e);
     }
   });
+  it.each(['bat', 'charrette'] as const)('des réserves entourées de bacs de fleurs (%s) : la bête s’arrête à l’ouverture, et n’est jamais attelée d’un saut', (avec) => {
+    for (const graine of [2, 7]) {
+      const d = domaine({ graine });
+      const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });
+      let e = ok(S.activerAttelage(d.e)).etat;
+      const poser = (type: string, x: number, y: number): void => { const r = M.poserExterieur(e, { type, point: p(x, y) }); if (r.ok) e = r.etat; };
+      for (const [x, y] of [[6, 14], [6, 18], [10, 14], [10, 18]] as const) poser('bucher', x, y);
+      const [x0, y0, x1, y1] = [2.5, 10.5, 14, 22];
+      for (let t = 0; t <= x1 - x0; t += 1.7) for (const y of [y0, y1]) poser('bac_fleurs', x0 + t, y);
+      // Une seule ouverture, à l'est.
+      for (let t = 1.7; t < y1 - y0; t += 1.7) { poser('bac_fleurs', x0, y0 + t); if (Math.abs(y0 + t - 16.5) > 0.85) poser('bac_fleurs', x1, y0 + t); }
+      e = batiTout(e);
+      for (const [x, y] of [[28, 14], [34, 14], [28, 22], [34, 22]] as const) e = donner(e, 'bois', 60, p(x, y));
+      e = engager(donner(e, 'pain', 400, p(9, 9)), 'transporteur', p(17, 17));
+      const a = e.simulation!.attelage!;
+      const { id } = a.betes[0]!;
+      const charrette = avec === 'charrette' ? 'charrette-901' : undefined;
+      e = avecSim(e, {
+        ...(charrette && { attelage: { ...a, charrettes: [...a.charrettes, { ...p(20, 20), id: charrette, angle: 0 }] } }),
+        personnes: e.simulation!.personnes.map((q) => (q.vocation === 'transporteur' ? { ...q, confie: { bete: id, ...(charrette && { charrette }) } } : { ...q, autonome: false })),
+      });
+      let menes = 0;
+      for (let i = 0; i < 2 * 1440; i++) {
+        const avant = e.simulation!.attelage!.betes[0]!;
+        e = S.avancer(e, 1 / 60);
+        const b = e.simulation!.attelage!.betes[0]!;
+        expect(Math.hypot(b.x - avant.x, b.y - avant.y), `pays ${graine}, minute ${i}`).toBeLessThan(1.6);
+        if (!b.meneur) continue;
+        menes++;
+        // L'ouverture elle-même : un demi-mètre de part et d'autre de la ligne des bacs.
+        expect(b.x > p(x0, 0).x + 0.5 && b.x < p(x1, 0).x - 0.5 && b.y > p(0, y0).y + 0.5 && b.y < p(0, y1).y - 0.5, `pays ${graine}, minute ${i}`).toBe(false);
+      }
+      expect(menes).toBeGreaterThan(300);
+      verifierComptes(e);
+    }
+  });
   it('la charrette aussi : menée à un tas, elle s’arrête avant, sans saut', () => {
     const { e: e0, p } = transport(1, false);
     let e = donner(donner(e0, 'pierre', 30, p(24, 28)), 'pierre', 30, p(25.4, 28));
