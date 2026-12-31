@@ -112,7 +112,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const offre = offres.get(c.id) ?? 0;
     const regle = c.attend && o.peutAgir;
     const voir = std.voir(`candidat/${c.id}`, c.nom, c.ou);
-    const note = !c.attend ? '' : c.raison ?? (c.enRoute ? 'Ton personnage va lui parler, et l’engagera en arrivant.' : c.loin ? `Ton personnage ira d’abord lui parler.` : '');
+    const note = !c.attend ? '' : c.raison ?? (c.enRoute ? 'Ton personnage va lui parler, et l’engagera en arrivant.' : c.loin ? `${majuscule(il(c))} est loin : ton personnage ira lui parler.` : '');
     const engage = std.bouton({ texte: 'Engager', cle: `engager/${c.id}`, dit: `Engager ${c.nom} : ${enPhrase(direSalaire(offre, c.femme))}`, inactif: !!c.raison || c.enRoute, faire() { if (o.agir((e) => engager(e, c.id, { salaire: offre, aller: true }), `${c.nom} travaille maintenant pour toi.`)?.ok) offres.delete(c.id); } });
     return h('div', 'candidat-std', std.ligne({ dessin: o.dessinGens('candidat', c), titre: `${c.nom}, ${c.metier.toLowerCase()}`, sous: regle ? 'Son salaire, en pièces par jour :' : c.phrase, boutons: [regle ? engage : voir] }),
       regle ? h('div', 'offre-std', o.compteur({ cle: `offre/${c.id}`, nom: `Salaire ${de(c.nom)}`, valeur: offre, min: 0, max: SALAIRE_MAX, regler: (n) => { offres.set(c.id, n); o.peindre(); } }),

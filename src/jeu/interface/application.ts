@@ -31,7 +31,7 @@ import { apprendre, etiqueterTout, lireDisposition, marquer } from './pastilles'
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
 import { creerFicheCiel } from './ciel';
-import { echanger, finirLaHalte, lireCommerce, lireLettre, nourritureApres } from './lectures';
+import { echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
 import { type EcranRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
@@ -218,8 +218,6 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
   const fermerRoyaume = (): void => {
     pageRoyaume?.fermer();
-    // Il attendait devant l'étal pendant que l'on choisissait : il reprend ce qu'il faisait.
-    partie.vivre(finirLaHalte(partie.etat));
     s.version++;
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
@@ -287,7 +285,6 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
 
   s.ouvrirRoyaume = ouvrirRoyaume;
-  s.pageOuverte = () => !!pageRoyaume && !pageRoyaume.element.hidden;
 
   /** Une lettre ouverte, par-dessus tout le reste. */
   let vueLettre: VueLettre | null = null;

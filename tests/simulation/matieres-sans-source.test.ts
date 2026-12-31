@@ -142,7 +142,7 @@ describe('le marchand les apporte de temps en temps', () => {
     expect(etal()!.suif).toBe(4);
     expect(ids(etal()!).filter((r) => ATTENDUES.has(r))).toHaveLength(2);
     const marchand = e.simulation!.personnes.find((x) => x.etal)!;
-    e = { ...e, simulation: { ...e.simulation!, pieces: 500, stocks: e.simulation!.stocks.map((s, i) => (i ? s : { ...s, contenu: { ...s.contenu, fer: 2, bois: 10, pain: 30 } })), personnes: e.simulation!.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, x: marchand.x, y: marchand.y + 1.8, chemin: [] } : x)) } };
+    e = { ...e, simulation: { ...e.simulation!, pieces: 500, stocks: e.simulation!.stocks.map((s, i) => (i ? s : { ...s, contenu: { ...s.contenu, fer: 2, bois: 10, pain: 30 } })), personnes: e.simulation!.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, x: marchand.x + 1.5, y: marchand.y + 1.5, chemin: [] } : x)) } };
     e = ok(S.echanger(e, {}, { suif: 1 })).etat;
     expect(e.simulation!.pieces).toBe(495);
     for (let j = 0; j < 4 && !S.estFait(e, torche); j++) e = S.avancer(e, 24);

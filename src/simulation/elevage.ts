@@ -26,7 +26,7 @@ import { faitSec } from './eau';
 import type { Depart, EtatElevage, Enclos, Gardes, Pre, QuoiDeNeuf, Surplus, Troupe } from './elevage-etat';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
 import { chargesDeFumier } from './lots';
-import { devantLEtal } from './ordres';
+import { entend } from './ordres';
 import { alertesRuches, ouvrerRuche, tenirRuches, travailRuche, travauxRuches } from './ruches';
 import { placePour, poserASol, prendre, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -827,7 +827,7 @@ function refusAchat(m: Monde, espece: EspeceElevage, n: number, id?: string, pet
   const v = marchandDe(m);
   if (v?.etal?.etape !== 'tenir') return 'Seul le marchand ambulant en vend : attends son passage.';
   if (resteEnCage(m, espece) < n) return resteEnCage(m, espece) ? `Il n’en a plus que ${resteEnCage(m, espece)}.` : 'Il n’en a plus aujourd’hui.';
-  if (!devantLEtal(m, v)) return 'Approche-toi du marchand.';
+  if (!entend(m, v, ID_JOUEUR)) return 'Approche-toi du marchand.';
   const manque = Math.ceil(prixDe(espece, petit) * n - m.sim.pieces);
   return manque > 0 ? `Il te manque ${manque} pièce${s(manque)}.` : null;
 }
@@ -855,7 +855,7 @@ export const vendreVolaille = (recu: EtatJeu, enclosId: string, espece: EspeceEl
     if (!e || !e.troupes.some((t) => t.espece === espece && libres(e, t) > 0)) return { raison: 'Il n’y en a plus.' };
     const v = marchandDe(m);
     if (v?.etal?.etape !== 'tenir') return { raison: 'Seul le marchand ambulant en achète : attends son passage.' };
-    if (!devantLEtal(m, v)) return { raison: 'Approche-toi du marchand.' };
+    if (!entend(m, v, ID_JOUEUR)) return { raison: 'Approche-toi du marchand.' };
     const prix = prixDeVente(espece);
     if (v.etal.bourse < prix) return { raison: `Il n’a que ${Math.floor(v.etal.bourse)} pièces dans sa bourse.` };
     m.sim.pieces += prix;

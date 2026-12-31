@@ -12,8 +12,7 @@ import { outilLibre } from './outils';
 import { aiderEnCuisine } from './cuisine';
 import { TRAVAUX } from './donnees/travaux';
 import { estFait } from './bati';
-import { ID_JOUEUR } from './donnees/depart';
-import { BABILLARD, ETAL, PARLER, VOIX } from './donnees/vocations';
+import { BABILLARD, PARLER, VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
 import { grilleDe, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
@@ -42,15 +41,6 @@ export function auPresDe(m: Monde, p: Personne): string | null {
   if (q) return q.etal ? 'du marchand' : /^[aeiouyhàâéèêëîïôœùûAEIOUYHÀÂÉÈÊËÎÏÔŒÙÛ]/.test(q.nom) ? `d’${q.nom}` : `de ${q.nom}`;
   return p.etage === undefined && m.etat.exterieurs.some((x) => x.type === BABILLARD.type && la(x, PARLER.babillard) && estFait(m.etat, x.id)) ? 'du babillard' : null;
 }
-/** Le personnage du joueur est-il devant l'étal ? À portée de voix ne suffit pas : on ne traite pas depuis chez soi, à travers un mur. */
-export function devantLEtal(m: Monde, marchand: Personne): boolean {
-  const p = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
-  if (!p || p.etage !== marchand.etage) return false;
-  const la = placeDuClient(marchand);
-  return Math.hypot(p.x - la.x, p.y - la.y) <= la.portee + ETAL.portee && voieLibre(grilleDe(m.etat, m.labours, p.etage), p, marchand);
-}
-/** Deux personnes face à face, sans mur entre elles : on engage quelqu'un en lui parlant de près, pas depuis chez soi. */
-export const faceAFace = (m: Monde, a: Personne, b: Personne): boolean => a.etage === b.etage && Math.hypot(a.x - b.x, a.y - b.y) < PARLER.visiteur && voieLibre(grilleDe(m.etat, m.labours, a.etage), a, b);
 /** Celui qui a donné l'ordre se fait-il entendre ? On s'entend toujours soi-même. */
 export function entend(m: Monde, p: Personne, donnePar: string): boolean {
   const de = m.sim.personnes.find((q) => q.id === donnePar);
@@ -84,17 +74,17 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
       const q = m.sim.personnes.find((x) => x.id === o.personneId);
       if (q?.etal) {
         // Le marchand : on s'arrête devant sa toile.
-        const but = { ...placeDuClient(q), ...(!q.etal.halte && { portee: 1.2 }) };
-        if (q.etal.etape !== 'tenir' || (Math.hypot(p.x - but.x, p.y - but.y) <= but.portee + 0.3 && (p.id !== ID_JOUEUR || devantLEtal(m, q)))) return 'fini';
+        const but = placeDuClient(q);
+        if (q.etal.etape !== 'tenir' || Math.hypot(p.x - but.x, p.y - but.y) <= but.portee + 0.3) return 'fini';
         return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: but, ordre: o.id };
       }
-      if (!q || (!enAttente(q) && !q.venue && !q.etal) || (q.venue ? faceAFace(m, p, q) : sEntendent(m, p, q))) {
+      if (!q || (!enAttente(q) && !q.venue && !q.etal) || (sEntendent(m, p, q) && ((!q.venue && !q.etal) || Math.hypot(p.x - q.x, p.y - q.y) < 5))) {
         const faute = o.embauche && q?.venue && q.venue.etape !== 'repartir' ? embaucher(m, q, o.embauche.salaire) : null;
         return faute ? { raison: faute } : 'fini';
       }
       // Celui qu'on cherche bouge aussi : on change de but quand il s'est trop éloigné.
       const but = p.activite.lieu;
-      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 && etageVise(p.activite) === q.etage ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: q.venue ? 1.2 : 3 }, ordre: o.id, ...allerAEtage(q.etage) };
+      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 && etageVise(p.activite) === q.etage ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: 3 }, ordre: o.id, ...allerAEtage(q.etage) };
     }
     case 'travailler': {
       if (o.quoi) {

@@ -71,11 +71,6 @@ describe('engager', { timeout: 60000 }, () => {
     // Il est au bout du domaine : le personnage va lui parler, et l'engage en arrivant.
     e = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, x: d.x + 38.5, y: d.y + 38.5, activite: { genre: 'oisif', etape: 'faire' }, chemin: [] } : p)) } };
     expect(refus(S.engager(e, c.id))).toBe('Il n’entend pas : approche-toi de lui.');
-    // À portée de voix, mais pas en face : il y va d'abord aussi.
-    const k = lui(e, c.id);
-    const aVoix = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, x: k.x + 7, y: k.y } : p)) } };
-    expect(refus(S.engager(aVoix, c.id))).toBe('Il n’entend pas : approche-toi de lui.');
-    expect(ok(S.engager(aVoix, c.id, { aller: true })).avis).toMatch(/^Ton personnage va parler à/);
     const demande = ok(S.engager(e, c.id, { aller: true }));
     expect(demande.avis).toBe(`Ton personnage va parler à ${c.nom}, et l’engagera en arrivant.`);
     expect(relu(demande.etat)).toEqual(demande.etat.simulation);

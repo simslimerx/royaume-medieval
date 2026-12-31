@@ -95,7 +95,7 @@ describe('le marchand ambulant', { timeout: 60000 }, () => {
     expect(refus(S.echanger(e, {}, {}))).toBe('Choisis ce que tu échanges.');
     expect(refus(S.echanger(e, { bois: 999 }, {}))).toMatch(/^Tu n’as plus assez/);
     expect(refus(S.echanger({ ...e, simulation: { ...e.simulation!, pieces: 0 } }, {}, { [S.lireCommerce(e)!.acheter[0]!.ressource]: 1 }))).toMatch(/^Il te manque \d+ pièces\.$/);
-    const loin = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: p.x + 40 } : p)) } };
+    const loin = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.etal ? { ...p, x: p.x + 40 } : p)) } };
     expect(S.lireCommerce(loin)!.raison).toBe('Approche-toi du marchand.');
     expect(refus(S.echanger(loin, { bois: 1 }, {}))).toBe('Approche-toi du marchand.');
     const pain = Math.floor(S.lireCommerce(e)!.vendre.find((x) => x.ressource === 'pain')!.quantite);

@@ -179,7 +179,7 @@ export class Recolte {
   visiteur: { personneId: string; texte: string; ou: Vec } | null = null;
   private readonly recus = new Set<string>();
   /** Le personnage va voir le marchand : Commerce s'ouvre quand il arrive. */
-  private versMarchand: { id: string; ordres: ReadonlySet<string> } | null = null;
+  private versMarchand: string | null = null;
   private readonly laisses = new Set<string>();
   private prochainTard = 0;
   /** Cases de champ couvertes au dernier coup d'œil. */
@@ -488,7 +488,7 @@ export class Recolte {
     } else if (l.dit && l.ordre) {
       if (this.appliquer(l.ordre(this.etat)) && !this.s.message) this.s.avis(l.dit(this.etat), 'info', true);
     } else if (l.ordre && this.appliquer(l.ordre(this.etat)) && id === 'marchand' && l.sorte === 'proposee' && c0 && 'personneId' in c0) {
-      this.partirVers(c0.personneId);
+      this.versMarchand = c0.personneId;
       this.s.ouvrir(null);
     }
   }
@@ -521,37 +521,22 @@ export class Recolte {
     this.choisir({ personneId: g.id }, { x: g.x, y: g.y });
     this.s.roulette.ouvrir(this.s.camera.versEcran(g), false, false);
   }
-  /** « Y aller », dans Commerce : comme « Échanger » de son petit menu. */
+  /** « Y aller », dans Commerce : comme « Aller le voir » de son petit menu. */
   allerAuMarchand(): void {
     const g = gens(this.etat).find((x) => x.etal === 'tenir');
     if (!g) return this.s.avis('Le marchand n’est plus là.');
     if (!this.appliquer(ordonner(this.etat, ID_JOUEUR, { genre: 'prevenir', personneId: g.id }))) return;
-    this.partirVers(g.id);
+    this.versMarchand = g.id;
     if (!this.s.message) this.s.avis('Ton personnage va le voir.');
   }
-  /** Il part voir le marchand. On retient ses ordres d'alors : un de plus, et le joueur est passé à autre chose. */
-  private partirVers(id: string): void {
-    this.versMarchand = { id, ordres: new Set(this.moi()?.ordres.map((o) => o.id)) };
-  }
-  private moi(): NonNullable<EtatJeu['simulation']>['personnes'][number] | undefined {
-    return this.etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
-  }
-  /** Le joueur est passé à autre chose : un autre mode, un menu, une page, un autre ordre. */
-  private ailleurs(ordres: ReadonlySet<string>): boolean {
-    const { s } = this;
-    const p = this.moi();
-    return s.outil !== 'agir' || !!s.tiroir || s.roulette.ouverte || s.pageOuverte() || !!s.ecriture || !!s.dictee.enCours || !p || !!p.voyage || (p.activite.genre === 'se_deplacer' && p.activite.ordre === undefined) || p.ordres.some((o) => !ordres.has(o.id));
-  }
-  /** Devant l'étal, Commerce s'ouvre ; si le joueur a fait autre chose entre-temps, rien ne le surprend. */
+  /** Arrivé devant l'étal, l'onglet Commerce s'ouvre ; un autre ordre entre-temps, et l'on n'y pense plus. */
   private arriverMarchand(): void {
-    const v = this.versMarchand;
-    if (!v) return;
-    if (this.ailleurs(v.ordres)) return void (this.versMarchand = null);
-    if (this.moi()!.ordres.some((o) => o.personneId === v.id)) return;
+    const id = this.versMarchand;
+    if (!id || this.etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.personneId === id)) return;
     this.versMarchand = null;
     const c = lireCommerce(this.etat);
-    if (!c?.la) this.s.avis('Le marchand est reparti avant que ton personnage n’arrive.', 'info', true);
-    else if (!c.raison) this.s.ouvrirRoyaume('Commerce');
+    const occupe = !this.s.visite || !!this.s.ecriture || !!this.s.dictee.enCours || !!this.s.tiroir;
+    if (c?.la && !c.raison) occupe ? this.s.avis('Ton personnage est arrivé chez le marchand.') : this.s.ouvrirRoyaume('Commerce');
   }
   /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {

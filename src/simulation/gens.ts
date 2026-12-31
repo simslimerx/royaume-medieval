@@ -44,7 +44,7 @@ import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
 import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
-import { ETAL, HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
+import { HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte, horsDeLaGarde } from './entrepots';
@@ -1391,8 +1391,6 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
     const cheval = but && p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p, but) : undefined;
     if (s) return { ...libre, ordres: p.ordres.map((x) => (x === o ? { ...o, vivres: true as const } : x)), ...(cheval && { cheval: cheval.id }), activite: { genre: 'manger', etape: 'aller', de: s.id }, chemin: [] };
   }
-  // Déjà devant l'étal : il y reste, le temps de traiter.
-  if (e === 'fini' && chezLeMarchand(m, p, o)) return arriver(m, { ...libre, chemin: [], activite: { ...OISIF, ordre: o.id } });
   if (e === 'fini' || 'raison' in e) return { ...sansOrdre(libre, o.id), activite: OISIF, chemin: [], ...(e !== 'fini' && { refus: { phrase: e.raison, pas: m.sim.pas } }) };
   const ordres = o.genre === 'manger' || o.genre === 'dormir' ? p.ordres.map((x) => (x === o ? { ...o, entame: true as const } : x)) : p.ordres;
   return { ...libre, ordres, activite: e };
@@ -1404,12 +1402,7 @@ function couper(m: Monde, p: Personne): Personne {
 }
 const sansOrdre = (p: Personne, id: string | undefined): Personne => ({ ...p, ordres: p.ordres.filter((o) => o.id !== id) });
 /** Arrivé où on l'envoyait : il y reste un moment, sauf si un autre ordre l'attend. */
-const arriver = (m: Monde, p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, ...(chezLeMarchand(m, p, p.ordres.find((o) => o.id === p.activite.ordre)) ? { reste: ETAL.halte, halte: true as const } : { reste: HALTE_ORDRE }) } });
-/** Le joueur l'a envoyé voir le marchand, et il est devant son étal. */
-function chezLeMarchand(m: Monde, p: Personne, o: Personne['ordres'][number] | undefined): boolean {
-  const q = o?.genre === 'prevenir' && p.id === ID_JOUEUR ? m.sim.personnes.find((x) => x.id === o.personneId) : undefined;
-  return q?.etal?.etape === 'tenir' && auPresDe(m, p) !== null;
-}
+const arriver = (p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, reste: HALTE_ORDRE } });
 /** Il s'arrête là où on l'a envoyé. À la dernière minute, il reprend la file ; pendant une promenade à deux, il finit sa halte. */
 const enHalte = (p: Personne): boolean => p.activite.halte === true && ((p.activite.reste ?? 0) > DT + 1e-9 || ordreActif(p)?.genre === 'aller');
 /** L'autre est parti : plus de raison de rester là. */
@@ -1513,7 +1506,7 @@ export function vivre(m: Monde, i: number): boolean {
         break;
       }
       p = seRendre(m, p, `o:${a.ordre ?? ''}`);
-      if (p.activite.genre === 'se_deplacer' && p.activite.etape === 'faire') p = arriver(m, p);
+      if (p.activite.genre === 'se_deplacer' && p.activite.etape === 'faire') p = arriver(p);
       break;
     case 'vaquer': p = vaquer(m, p); break;
     case 'conduire': {
