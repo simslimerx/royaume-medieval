@@ -353,7 +353,7 @@ export class Traceur {
       const [a, b] = [nombreSalles(avant, r.maisonId), nombreSalles(s.partie.etat, r.maisonId)];
       const neuve = !avant.maisons.some((m) => m.id === r.maisonId);
       const halles = nombreHalles(s.partie.etat, r.maisonId) - nombreHalles(avant, r.maisonId);
-      const forme = halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : elle se bâtira quand tu quitteras Construire.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
+      const forme = halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : touche Bâtir pour la commander.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
       s.avis(r.avis ?? (b > a ? forme : r.finie && v.trait.ferme && s.hauteur === 'muret' ? 'Ton enclos est fermé.' : ''));
       this.montrerQuestion();
       return;

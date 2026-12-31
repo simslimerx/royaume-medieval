@@ -1,3 +1,4 @@
+import type { NomIcone } from '../icones';
 import { bouches, enJours, moissonSur } from '../moissons';
 import { type Devis, type ResultatDetaille, agrandirTerrain, casesDuPinceau, debroussailler, devisDebroussaillage, devisTerrain, estAMoi, rendreTerrain } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -18,7 +19,23 @@ export const TRAVAUX: readonly Travail[] = ['agrandir', 'rendre', 'debroussaille
 export const LARGEURS_PINCEAU: readonly number[] = [1, 3, 7];
 
 type Cases = Devis['acceptees'];
+/** Un morceau de la ligne au-dessus de la barre : une surface, un prix, ce que l'on récoltera. */
+export interface Morceau {
+  texte: string;
+  /** Son image ; les pièces n'en ont pas parmi les ressources. */
+  ressource?: IdRessource | 'pieces';
+  /** Une pièce toute prête de la caravane : son symbole. */
+  icone?: NomIcone;
+  /** `manque` : on n'en a pas assez, et ce qu'il en faut ; `gain` : ce que l'on en tirera. */
+  ton?: 'manque' | 'gain';
+}
+/** Ce que l'on a et ce qu'il faut : « 9 / 16 » en rouge s'il en manque, sinon le nombre seul. */
+export const besoin = (etat: EtatJeu, ressource: IdRessource, faut: number, la = quantiteDe(etat, ressource)): Morceau => (la + 1e-6 < faut ? { texte: `${nombre(Math.floor(la))}\u00a0/\u00a0${nombre(faut)}`, ressource, ton: 'manque' } : { texte: nombre(faut), ressource });
 export interface ApercuZone {
+  /** La ligne du bas. */
+  morceaux?: readonly Morceau[];
+  /** Ce qu'elle ne dit pas, et qui se lit en haut. */
+  suite?: string;
   acceptees: Cases;
   refusees: Cases;
   /** Une ligne de mesure, et une phrase quand quelque chose ne va pas. */
@@ -83,6 +100,11 @@ export class Pinceau {
     const l = largeursDe(t);
     // Un canal se prend à deux mètres : en deçà il s'enjambe, au-delà il est long à faire.
     if (DE_TERRE.has(t) ? !DE_TERRE.has(avant) : !l.includes(this.largeur)) this.largeur = l.includes(2) ? 2 : l[Math.min(1, l.length - 1)]!;
+    this.gomme = false;
+    this.vider();
+  }
+  /** On reprend le pinceau : ni tracé, ni gomme d'avant. */
+  neuf(): void {
     this.gomme = false;
     this.vider();
   }
@@ -183,19 +205,21 @@ export class Pinceau {
       const refus = t.valide && t.refusees.length && t.raison ? ` · ${nombre(t.refusees.length)}\u00a0m² impossibles : ${t.raison}` : '';
       return {
         acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }),
+        morceaux: [{ texte: texteSurface(t.bonnes.length) }, besoin(etat, 'graines_plants', graines), ...(m ? [{ texte: `+${nombre(m.gros[1])}`, ressource: m.gros[0], ton: 'gain' as const }] : [])],
+        suite: t.valide || !t.raison ? [m?.jours ? `Environ ${m.quoi} : nourrit ${n > 1 ? `tes ${n} bouches ` : ''}${enJours(m.jours / n)}` : m ? `Environ ${m.quoi}` : '', t.valide && t.refusees.length && t.raison ? `${nombre(t.refusees.length)}\u00a0m² impossibles : ${t.raison}` : '', t.tard ?? ''].filter(Boolean).join(' · ') : t.raison,
         resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} · ${m ? `environ ${m.quoi} · ` : ''}${!m?.jours ? '' : `nourrit ${n > 1 ? `tes ${n} bouches ` : ''}${enJours(t.jours / n).replace(/ /g, '\u00a0')} · `}${nombre(graines)}\u00a0graine${graines > 1 ? 's' : ''}, tu en as ${nombre(Math.floor(quantiteDe(etat, 'graines_plants')))}${refus}${t.tard ? ` · ${t.tard}` : ''}` : t.raison,
       };
     }
     if (this.travail === 'pre') {
       const t = trierPre(etat, cases);
-      return { acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }), resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} de pré · ${quantiteEnClair('fourrage', Math.floor(t.bottes))} par coupe, deux coupes l’an` : t.raison };
+      return { acceptees: t.bonnes, refusees: t.refusees, possible: t.valide, ...(t.raison && { raison: t.raison }), morceaux: [{ texte: texteSurface(t.bonnes.length) }, { texte: `+${nombre(Math.floor(t.bottes))}`, ressource: 'fourrage', ton: 'gain' }], suite: t.raison ?? `${quantiteEnClair('fourrage', Math.floor(t.bottes))} par coupe, deux coupes l’an`, resume: t.valide || !t.raison ? `${texteSurface(t.bonnes.length)} de pré · ${quantiteEnClair('fourrage', Math.floor(t.bottes))} par coupe, deux coupes l’an` : t.raison };
     }
     if (this.travail === 'creuser' || this.travail === 'remblayer') {
       const d = devisTerrassement(etat, cases, this.travail);
       const n = d.bonnes.length;
       const h = Math.max(1, Math.round(d.heures));
       const nom = this.travail === 'remblayer' ? 'Combler' : d.enEau ? 'Canal' : 'Fossé';
-      return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), ...(d.aAcheter.length && { aAcheter: d.aAcheter }), resume: n ? [`${nom} : ${texteSurface(n)}`, `${nombre(h)}\u00a0h`, d.enEau ? 'l’eau viendra' : '', d.avis ?? '', d.raison ?? ''].filter(Boolean).join(' · ') : (d.raison ?? 'Rien à faire ici') };
+      return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), ...(d.aAcheter.length && { aAcheter: d.aAcheter }), morceaux: [{ texte: texteSurface(n) }, { texte: `${nombre(h)}\u00a0heure${h > 1 ? 's' : ''}` }], suite: n ? [d.enEau ? 'L’eau viendra' : '', d.avis ?? '', d.raison ?? ''].filter(Boolean).join(' · ') : d.raison ?? 'Rien à faire ici', resume: n ? [`${nom} : ${texteSurface(n)}`, `${nombre(h)}\u00a0h`, d.enEau ? 'l’eau viendra' : '', d.avis ?? '', d.raison ?? ''].filter(Boolean).join(' · ') : (d.raison ?? 'Rien à faire ici') };
     }
     if (this.travail === 'galerie' || this.travail === 'carriere' || this.travail === 'salle') {
       const d = trierRoche(etat, this.travail, cases, this.travail === 'galerie' ? this.etage_ : -1);
@@ -203,28 +227,28 @@ export class Pinceau {
       const nom = this.travail === 'galerie' && this.etage_ < -1 ? `Galerie, étage −${-this.etage_}` : { galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure' }[this.travail];
       const bois = d.devis.materiaux.map((m) => quantiteEnClair(m.ressource, Math.ceil(m.voulu)));
       const gain = Object.entries(d.donne).filter(([, q]) => (q ?? 0) >= 1).map(([r, q]) => `+${quantiteEnClair(r as IdRessource, Math.floor(q!))}`);
-      return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), resume: d.valide ? [`${nom} : ${texteSurface(n)}`, `${nombre(Math.round(d.devis.heures))}\u00a0h`, ...bois, ...gain].join(' · ') : (d.raison ?? 'Rien à creuser ici') };
+      return { acceptees: d.bonnes, refusees: d.refusees, possible: d.valide, ...(d.raison && { raison: d.raison }), morceaux: [{ texte: texteSurface(n) }, { texte: `${nombre(Math.round(d.devis.heures))}\u00a0h` }, ...d.devis.materiaux.map((m) => besoin(etat, m.ressource, Math.ceil(m.voulu), m.enReserve)), ...Object.entries(d.donne).filter(([, q]) => (q ?? 0) >= 1).map(([r, q]): Morceau => ({ texte: `+${nombre(Math.floor(q!))}`, ressource: r as IdRessource, ton: 'gain' }))], suite: d.raison ?? '', resume: d.valide ? [`${nom} : ${texteSurface(n)}`, `${nombre(Math.round(d.devis.heures))}\u00a0h`, ...bois, ...gain].join(' · ') : (d.raison ?? 'Rien à creuser ici') };
     }
     if (this.travail === 'agrandir' && besoinsActifs(etat)) {
       const d = devisAchat(etat, cases);
       const n = d.acceptees.length;
       const prix = d.pieces ? `${nombre(d.pieces)}\u00a0pièce${d.pieces > 1 ? 's' : ''}` : '';
       const bon = d.offerts ? `${d.offerts === n ? '' : `${texteSurface(d.offerts)} `}avec ton bon, il en reste ${texteSurface(d.resteDuBon)}` : '';
-      return { acceptees: d.acceptees, refusees: d.refusees, possible: n > 0 && d.assez, ...(d.raison && { raison: d.raison }), resume: !n ? 'Rien à ajouter ici' : !d.assez ? d.raison! : `+${texteSurface(n)} · ${[bon, prix].filter(Boolean).join(' · ')}` };
+      return { acceptees: d.acceptees, refusees: d.refusees, possible: n > 0 && d.assez, ...(d.raison && { raison: d.raison }), morceaux: [{ texte: texteSurface(n) }, ...(d.pieces ? [{ texte: d.assez ? nombre(d.pieces) : `${nombre(Math.floor(etat.simulation?.pieces ?? 0))}\u00a0/\u00a0${nombre(d.pieces)}`, ressource: 'pieces' as const, ...(!d.assez && { ton: 'manque' as const }) }] : [])], suite: !n ? 'Rien à ajouter ici' : !d.assez ? d.raison ?? '' : bon && `${bon[0]!.toUpperCase()}${bon.slice(1)}`, resume: !n ? 'Rien à ajouter ici' : !d.assez ? d.raison! : `+${texteSurface(n)} · ${[bon, prix].filter(Boolean).join(' · ')}` };
     }
     if (this.travail === 'agrandir') {
       const d = devisTerrain(etat, cases);
       const n = d.acceptees.length;
-      return { ...d, possible: n > 0, resume: n ? `+${texteSurface(n)} · ${nombre(d.prix)}\u00a0pièce${d.prix > 1 ? 's' : ''}, gratuit pour l’instant` : 'Rien à ajouter ici' };
+      return { ...d, possible: n > 0, morceaux: [{ texte: texteSurface(n) }, { texte: 'Gratuit' }], resume: n ? `+${texteSurface(n)} · ${nombre(d.prix)}\u00a0pièce${d.prix > 1 ? 's' : ''}, gratuit pour l’instant` : 'Rien à ajouter ici' };
     }
     if (this.travail === 'rendre') {
       const r = rendreTerrain(etat, cases);
       return r.ok
-        ? { acceptees: cases, refusees: [], possible: true, resume: `${texteSurface(cases.length)} à rendre` }
-        : { acceptees: [], refusees: cases, possible: false, resume: `${texteSurface(cases.length)} : impossible`, raison: r.raison };
+        ? { acceptees: cases, refusees: [], possible: true, morceaux: [{ texte: texteSurface(cases.length) }], resume: `${texteSurface(cases.length)} à rendre` }
+        : { acceptees: [], refusees: cases, possible: false, resume: `${texteSurface(cases.length)} : impossible`, suite: r.raison, raison: r.raison };
     }
     const { buissons: n } = devisDebroussaillage(etat, cases);
-    return { acceptees: cases, refusees: [], possible: n > 0, resume: n ? `${nombre(n)} buisson${n > 1 ? 's' : ''} à couper${recolteActive(etat) ? '' : ', gratuit pour l’instant'}` : 'Aucun buisson dans cette zone' };
+    return { acceptees: cases, refusees: [], possible: n > 0, morceaux: [{ texte: `${nombre(n)} buisson${n > 1 ? 's' : ''}` }], ...(!n && { raison: 'Aucun buisson ici' }), resume: n ? `${nombre(n)} buisson${n > 1 ? 's' : ''} à couper${recolteActive(etat) ? '' : ', gratuit pour l’instant'}` : 'Aucun buisson dans cette zone' };
   }
 
   /** Ce que donnerait Valider maintenant. */

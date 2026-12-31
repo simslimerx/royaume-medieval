@@ -83,7 +83,7 @@ describe('les ponts', () => {
   const pont = geler(ok(trait(rives, 'paves', 3, d(38, 20), d(58, 20))).etat);
   it('naît d’une rive à l’autre, sans rien peindre sur l’eau', () => {
     const r = ok(trait(rives, 'paves', 3, d(38, 20), d(58, 20)));
-    expect(r.avis).toBe('Un pont est bâti ici.');
+    expect(r.avis).toBe('Un pont passera ici.');
     const [q] = r.etat.ponts as [PontPose];
     expect(q).toMatchObject({ largeur: 3, sol: 'paves' });
     expect(distance(q.a, q.b)).toBeGreaterThanOrEqual(RIVIERE.l);

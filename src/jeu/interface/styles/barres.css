@@ -35,12 +35,13 @@
 .rangee .bi { flex: 1 0 44px; min-width: 44px; height: 54px; padding-inline: 1px; touch-action: pan-x; }
 .rangee .bi span { font-size: 12px; letter-spacing: -0.01em; }
 .rangee .icone { width: 26px; height: 26px; }
-.rangee .bi.revenir { flex: 0 0 58px; color: var(--encre-douce); }
-@media (max-width: 400px) { .rangee .bi.revenir { flex-basis: 48px; } }
+.rangee .bi.revenir { flex: 0 0 62px; color: var(--encre-douce); }
+/* « Effacer le tracé » : deux lignes, sous la même icône. */
+.rangee .bi.revenir span { line-height: 1.05; white-space: normal; text-wrap: balance; }
 /* Sept actions sur un téléphone debout : le texte se serre un peu. */
 @media (orientation: portrait) and (max-width: 440px) { .rangee:has(> :nth-child(7)) .bi span { font-size: 11px; letter-spacing: -0.03em; } }
 .outils .titre { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: 92%; padding: 2px 12px 1px; border-radius: 10px 10px 0 0; background: var(--verre); font: 600 14px/1.5 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.tiroir:not([hidden]) + .outils .titre { display: none; }
+.tiroir:not([hidden]) + .pied-jeu .outils .titre { display: none; }
 
 .annonces { position: absolute; left: 0; right: 0; top: calc(52px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; pointer-events: none; }
 .bulle { max-width: 420px; padding: 9px 16px; border-radius: 18px; background: var(--carte); border: 1px solid var(--trait); opacity: 0; transform: translateY(-6px); transition: opacity 0.18s, transform 0.18s; text-align: center; text-wrap: balance; }
@@ -67,7 +68,7 @@
   .rangee .bi.revenir + .bi { margin-top: auto; }
   .outils .titre { display: none; }
   /* Un tiroir ouvert prend toute la place de la barre : jamais deux colonnes. */
-  .tiroir:not([hidden]) + .outils { display: none; }
+  .tiroir:not([hidden]) + .pied-jeu .outils { display: none; }
   .haut { right: var(--cote, 74px); padding-right: 6px; }
   .annonces { right: var(--cote, 74px); }
   /* À droite de la carte visible : le milieu du terrain, où se tient le personnage, reste libre. */
@@ -109,10 +110,7 @@
 @media (orientation: portrait) { .rangee .bi.terminer { flex-grow: 1.5; } }
 
 .espace { min-width: 0; height: 42px; display: flex; justify-content: center; }
-.consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 42px; padding: 4px 16px 4px 6px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
-.consigne .image { flex: none; width: 38px; }
-.consigne .vignette { margin: 0; border-radius: 50%; }
-.consigne:has(.image[hidden]) { padding-left: 16px; }
+.consigne { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 42px; padding: 4px 16px; border-radius: 24px; background: color-mix(in srgb, var(--actif) 92%, transparent); color: var(--actif-texte); font-size: 14px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
 @media (orientation: portrait) {
   .consigne { position: absolute; top: calc(50px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
   .haut:has(.consigne:not([hidden])) ~ .annonces.annonces { top: calc(104px + env(safe-area-inset-top)); }
@@ -120,7 +118,6 @@
 /* En paysage, la consigne tient dans la barre du haut : elle ne cache rien de la carte. */
 @media (orientation: landscape) and (max-width: 760px) {
   .consigne { font-size: 12px; line-height: 1.12; padding: 2px 10px; border-radius: 12px; }
-  .consigne .image { display: none; }
   .haut { gap: 1px; }
   .espace { padding: 0 4px; }
 }

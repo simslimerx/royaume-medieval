@@ -74,11 +74,13 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
   const agirSurAlerte = (): void => {
     ouvert = '';
     s.version++;
-    const remede = remedeDe(s.partie.etat, s.recolte.grave);
-    if (!remede) return o.alerte();
-    s.changerOutil('agir');
-    s.nouvelleAction();
-    if (s.recolte.appliquer(remedier(s.partie.etat, remede)) && !s.message) s.avis(ditRemede(remede));
+    // Ce qui presse passe avant ce que l'on traçait.
+    s.sansTrace(() => {
+      const remede = remedeDe(s.partie.etat, s.recolte.grave);
+      if (!remede) return o.alerte();
+      s.changerOutil('agir');
+      if (s.recolte.appliquer(remedier(s.partie.etat, remede)) && !s.message) s.avis(ditRemede(remede));
+    });
   };
   const texteAlerte = h('span', '');
   // Grave : son texte s'ouvre et se réduit, et son bouton agit. Sinon, le toucher l'ouvre, le toucher encore agit.

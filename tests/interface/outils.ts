@@ -1,6 +1,7 @@
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { Gestes } from '../../src/jeu/interface/gestes';
 import { Partie } from '../../src/jeu/interface/magasin';
+import { modelesDe } from '../../src/jeu/interface/construire/modeles';
 import { Session } from '../../src/jeu/interface/session';
 import { etatInitial, pieceSous } from '../../src/modele';
 import type { Vec } from '../../src/rendu/contrat';
@@ -23,6 +24,26 @@ export function telephone(etat: EtatJeu = etatInitial(3)) {
   };
   return {
     s, gestes, px,
+    /** Dans la liste ouverte, prend ce modèle, ou celui qu'elle montre, puis touche son bouton rouge. */
+    choisir(cle?: string, look: number | null = null) {
+      const { liste } = s.construire;
+      if (!liste) throw new Error('aucune liste ouverte');
+      const l = liste.change ? liste.change.modeles() : modelesDe(s, liste.case!.quoi);
+      const vise = cle ?? liste.vise ?? liste.change?.courant()?.cle;
+      const m = l.find((x) => x.cle === vise) ?? (cle ? undefined : l[0]);
+      if (!m) throw new Error(`pas de modèle ${cle} : ${l.map((x) => x.cle).join()}`);
+      s.construire.prendre(m, look);
+    },
+    /** « Placer » a montré la chose : on la mène là, puis « Bâtir ». */
+    batir(x: number, y: number) {
+      s.placement!.viser({ x, y });
+      s.batirIci();
+    },
+    /** « Bâtir » : ce qui est tracé entre dans la partie, et plus rien n'est en main. */
+    bati() {
+      s.partie.confirmer();
+      s.prendre(null);
+    },
     passer: (ms: number) => { t += ms; },
     toucher,
     /** Trace des murs de coin en coin avec l'outil Mur, qui reste en main. */
@@ -33,7 +54,7 @@ export function telephone(etat: EtatJeu = etatInitial(3)) {
     /** Une pièce rectangulaire : quatre murs, puis l'outil est rangé et la pièce choisie. */
     piece(x0: number, y0: number, x1: number, y1: number) {
       this.murs([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]);
-      s.prendre(null);
+      this.bati();
       const lieu = pieceSous(s.partie.etat, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
       if (lieu) s.selection.choisir({ genre: 'piece', maisonId: lieu.maison.id, pieceId: lieu.piece.id });
       s.nouvelleAction();

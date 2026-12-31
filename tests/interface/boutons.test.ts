@@ -3,7 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { contexte } from '../../src/jeu/interface/actions';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
-import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, poserOuvertureAuPoint, solPeintEn } from '../../src/modele';
+import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, poserMeuble, poserOuvertureAuPoint, solPeintEn } from '../../src/modele';
 import { avancer, chantierDe, commencer, creerChamp } from '../../src/simulation';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import { telephone } from './outils';
@@ -22,38 +22,37 @@ const pays = (e = base): Tel => {
   Object.assign(t.s.camera.vue, { cx: o.x + 5, cy: o.y + 5, echelle: 24 });
   return t;
 };
-const boutons = (t: Tel): string[] => contexte(t.s).actions.filter((a) => !a.second).map((a) => a.libelle);
+const boutons = (t: Tel): string[] => contexte(t.s).actions.map((a) => a.libelle);
 
-describe('au plus cinq boutons, et rien qui réponde toujours non', () => {
+describe('le petit menu de ce qui est bâti, et rien qui réponde toujours non', () => {
   it('maison, mur, porte, objet, clôture', () => {
     const t = pays();
     t.s.changerOutil('batir');
     t.piece(o.x, o.y, o.x + 6, o.y + 5);
-    const plus = (): boolean => contexte(t.s).actions.some((a) => a.second);
-    const compte = (): number => 1 + boutons(t).length + Number(plus());
-    expect(boutons(t)).toEqual(['Sol', 'Murs', 'Démolir']);
-    expect(compte()).toBeLessThanOrEqual(5);
+    expect(contexte(t.s)).toMatchObject({ titre: 'Maison', sous: '30\u00a0m², une pièce' });
+    // Simplement tracée, elle se déplace encore ; ce qui enlève est toujours le dernier.
+    expect(boutons(t)).toEqual(['Murs', 'Sol', 'Toit', 'Volets', 'Agrandir', 'Déplacer', 'Copier', 'Plan', 'Démolir']);
     t.toucher(o.x + 3, o.y);
-    expect(boutons(t)).toEqual(['Porte', 'Fenêtre', 'Démolir']);
+    expect(boutons(t)).toEqual(['Porte', 'Fenêtre', 'Passage', 'Plier', 'Matière', 'Démolir']);
     contexte(t.s).actions.find((a) => a.id === 'porte')!.faire();
-    t.s.ouvrir(null);
+    expect(t.s.construire.liste!.change).toMatchObject({ titre: 'Porte', mot: 'Poser' });
+    t.choisir();
     // Barrer est un ordre : en Agir.
-    expect(boutons(t)).toEqual(['Modèle', 'Sans porte', 'Supprimer']);
+    expect(boutons(t)).toEqual(['Modèle', 'Sans porte', 'Enlever']);
     t.s.changerOnglet('jardin');
     t.s.prendre({ genre: 'exterieur', type: 'banc_pierre', modele: 0, fixe: true });
     t.toucher(o.x + 9, o.y + 2);
     if (t.s.partie.etat.exterieurs.length) {
       t.s.terminer();
-      expect(boutons(t)).toEqual(['Modèle', 'Tourner', 'Supprimer']);
-      expect(compte()).toBe(5);
+      expect(boutons(t)).toEqual(['Déplacer', 'Modèle', 'Copier', 'Enlever']);
     }
   });
-  it('ce que l’on tient : Terminer remplace Retour, l’aimant n’est plus là', () => {
+  it('ce que l’on tient : Retour à gauche, l’action à droite, cinq boutons au plus', () => {
     const t = pays();
     t.s.prendreMur();
-    expect(boutons(t)).toEqual(['Terminer', 'Type de mur']);
+    expect(boutons(t)).toEqual(['Retour', 'Bâtir']);
     t.s.prendreSol('gravier');
-    expect(boutons(t)).toEqual(['Terminer', 'Matière', 'Peindre', 'Gommer']);
+    expect(boutons(t)).toEqual(['Retour', expect.stringMatching(/m$/), 'Gomme', 'Remplir', 'Bâtir']);
   });
 });
 
@@ -70,7 +69,7 @@ describe('démolir un mur entre deux pièces', () => {
     expect(pieces()).toEqual([2]);
     t.s.selection.choisir(null);
     t.toucher(o.x + 3.5, o.y + 3);
-    expect(contexte(t.s).titre).toBe('Mur, 4 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Murs de bois', sous: '4 m' });
     contexte(t.s).actions.find((a) => a.libelle === 'Démolir')!.faire();
     expect(pieces()).toEqual([1]);
     expect(t.s.selection.cible).toBeNull();
@@ -78,8 +77,9 @@ describe('démolir un mur entre deux pièces', () => {
   });
 });
 
+const pieces = (e: EtatJeu): number => e.maisons.at(-1)!.salles?.length ?? 0;
 describe('démolir un mur bâti', () => {
-  it('dit le délai et ce qui revient ; un mur seulement tracé ne dit rien', () => {
+  it('demande « Oui », puis dit le délai et ce qui revient ; un mur seulement tracé ne demande ni ne dit rien', () => {
     const t = pays();
     t.s.changerOutil('batir');
     t.piece(o.x, o.y, o.x + 7, o.y + 4);
@@ -87,20 +87,59 @@ describe('démolir un mur bâti', () => {
     t.toucher(o.x + 3.5, o.y);
     t.toucher(o.x + 3.5, o.y + 4);
     t.s.terminer();
-    const demolir = (e: EtatJeu): string[] => {
+    const demolir = (e: EtatJeu, demande: boolean): string[] => {
       const u = pays(e);
       const dits: string[] = [];
       const avis = u.s.avis.bind(u.s);
       u.s.avis = (x: string, ...r: never[]) => { dits.push(x); return avis(x, ...r); };
       u.s.changerOutil('batir');
       u.toucher(o.x + 3.5, o.y + 3);
-      expect(contexte(u.s).titre).toBe('Mur, 4 m');
-      contexte(u.s).actions.find((x) => x.libelle === 'Démolir')!.faire();
+      expect(contexte(u.s)).toMatchObject({ titre: 'Murs de bois', sous: '4 m' });
+      const demolirIci = (): void => { contexte(u.s).actions.find((x) => x.libelle === 'Démolir')!.faire(); };
+      demolirIci();
+      expect(!!u.s.construire.question).toBe(demande);
+      if (!demande) return dits;
+      // Tant qu'on n'a pas dit oui, rien n'a bougé ; retoucher « Démolir » y renonce.
+      expect(u.s.construire.question).toMatchObject({ titre: 'Démolir ce mur ?', texte: expect.stringMatching(/six heures de jeu, la moitié de ses matériaux/) });
+      expect([u.s.partie.etat, dits]).toEqual([e, []]);
+      demolirIci();
+      expect([u.s.construire.question, u.s.partie.etat === e]).toEqual([null, true]);
+      demolirIci();
+      u.s.construire.repondre();
+      expect(pieces(u.s.partie.etat)).toBe(1);
       return dits;
     };
     const { etat } = t.s.partie;
-    expect(demolir(etat).join(' ')).not.toMatch(/six heures/);
-    expect(demolir(batiTout(etat)).join(' ')).toMatch(/Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien\. Ensuite, la moitié de ses matériaux te revient\./);
+    expect(pieces(etat)).toBe(2);
+    expect(demolir(etat, false).join(' ')).not.toMatch(/six heures/);
+    expect(demolir(batiTout(etat), true).join(' ')).toMatch(/Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien\. Ensuite, la moitié de ses matériaux te revient\./);
+  });
+  it('une maison bâtie demande « Oui » ; tracée, en chantier, un meuble ou une clôture : non', () => {
+    const t = pays();
+    t.s.changerOutil('batir');
+    t.piece(o.x, o.y, o.x + 4, o.y + 4);
+    t.s.terminer();
+    const avec = faire(poserMeuble(t.s.partie.etat, { type: 'lit_bois', point: { x: o.x + 1.5, y: o.y + 2 }, angle: 0 }));
+    const maison = avec.maisons.at(-1)!;
+    const essai = (e: EtatJeu, cible: Parameters<Tel['s']['selection']['choisir']>[0]): [boolean, boolean, Tel] => {
+      const u = pays(e);
+      u.s.ouvrirConstruire('maison');
+      u.s.selection.choisir(cible);
+      contexte(u.s).actions.find((x) => x.id === 'supprimer')!.faire();
+      return [!!u.s.construire.question, u.s.partie.etat === e, u];
+    };
+    const laMaison = { genre: 'maison', maisonId: maison.id } as const;
+    const leLit = { genre: 'meuble', meubleId: avec.meubles.at(-1)!.id } as const;
+    expect(essai(avec, laMaison).slice(0, 2)).toEqual([false, false]);
+    expect(essai(avancer(avec, 0.1), laMaison).slice(0, 2)).toEqual([false, false]);
+    const bati = batiTout(avec);
+    expect(essai(bati, leLit).slice(0, 2)).toEqual([false, false]);
+    const [demande, intact, u] = essai(bati, laMaison);
+    expect([demande, intact]).toEqual([true, true]);
+    u.s.construire.repondre();
+    expect(u.s.partie.etat.maisons.some((x) => x.id === maison.id)).toBe(false);
+    u.s.annuler();
+    expect(u.s.partie.etat.maisons.some((x) => x.id === maison.id)).toBe(true);
   });
 });
 
@@ -128,7 +167,7 @@ describe('un sol peint se choisit', () => {
     t.s.terminer();
     expect(solPeintEn(t.s.partie.etat, { x: o.x + 3, y: o.y + 1 })).toBe('gravier');
     t.toucher(o.x + 3, o.y + 1);
-    expect(contexte(t.s).titre).toBe('Sol : gravier');
+    expect(contexte(t.s).titre).toBe('Gravier');
     const avant = t.pas();
     contexte(t.s).actions.find((a) => a.id === 'supprimer')!.faire();
     expect([1, 3, 5].map((x) => solPeintEn(t.s.partie.etat, { x: o.x + x, y: o.y + 1 }))).toEqual([null, null, null]);
@@ -155,6 +194,7 @@ describe('le doigt tenu, en Agir', () => {
     u.piece(o.x, o.y, o.x + 6, o.y + 5);
     u.toucher(o.x + 3, o.y);
     contexte(u.s).actions.find((a) => a.id === 'porte')!.faire();
+    u.choisir();
     u.s.changerOutil('agir');
     const id = u.s.partie.etat.maisons[0]!.ouvertures[0]!.id;
     u.s.recolte.derouler({ battantId: id }, o, { x: 200, y: 400 }, true);
