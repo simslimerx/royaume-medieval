@@ -494,8 +494,8 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
   if (!tiroir.hidden) {
     const b = tiroir.getBoundingClientRect();
     const part = (b.width * b.height) / (innerWidth * innerHeight);
-    // Le menu se lit en entier, et la fenêtre d'un atelier monte plus haut, à la demande du créateur ; la liste d'un modèle montre quatre lignes, son prix et son bouton. Les cases, elles, laissent voir la carte.
-    if (part > (tiroir.querySelector('.menu, .atelier') ? 0.62 : tiroir.querySelector('.liste-k:not([hidden]), .presse-k [aria-expanded="true"]') || innerHeight < 700 ? 0.56 : innerHeight < 800 ? 0.43 : 0.42)) fautes.push(`${nom} : le tiroir couvre ${Math.round(part * 100)} % de l’écran`);
+    // Le menu se lit en entier ; la fenêtre d'un atelier suit la règle de toutes les fenêtres (la moitié au plus) ; la liste d'un modèle montre quatre lignes, son prix et son bouton. Les cases, elles, laissent voir la carte.
+    if (part > (tiroir.querySelector('.menu') ? 0.62 : tiroir.querySelector('.atelier') ? 0.495 : tiroir.querySelector('.liste-k:not([hidden]), .presse-k [aria-expanded="true"]') || innerHeight < 700 ? 0.56 : innerHeight < 800 ? 0.43 : 0.42)) fautes.push(`${nom} : le tiroir couvre ${Math.round(part * 100)} % de l’écran`);
   }
   for (const e of document.querySelectorAll('#jeu button')) {
     // « Fermer » d'un petit menu n'est que pour le lecteur d'écran : le doigt ne peut pas le toucher.
@@ -6076,11 +6076,30 @@ async function atelier(vue) {
     await t.bouton('Agir', '.outils');
     await lire((id) => { const { session: s } = window.jeu; if (!s.toits.has(id)) s.basculerToitDe(id); }, pays.maison);
     const devant = async (type) => { await lire(() => window.jeu.session.ouvrir(null)); await o.autour(pays.ou[type], 4); await o.attendre(500); };
+    /** La règle de toutes les fenêtres (`royaume/GUIDE.md`) : la moitié de l'écran au plus, sauf couché ; le titre reste, un fondu et un petit trait disent s'il reste à voir. */
+    const regle = async (type) => {
+      const mesurer = () => lire(() => {
+        const [t, c, e, f] = ['.tiroir', '.tiroir > .place', '.tete-atelier', '.tiroir > .fil-suite'].map((x) => document.querySelector(x));
+        const [r, q, z] = [t, e, f].map((x) => x.getBoundingClientRect());
+        return { part: Math.round((1000 * r.height) / innerHeight) / 10, reste: c.scrollHeight - c.clientHeight, titre: Math.round(q.top - r.top), bas: c.classList.contains('suite-apres'), haut: +getComputedStyle(e, '::after').opacity, fil: z.height > 20 && z.top >= q.bottom && z.bottom <= r.bottom };
+      });
+      const m = await mesurer();
+      if (vue !== 'paysage') verifier(m.part <= 49.2, `${type} : la moitié de l’écran au plus (${JSON.stringify(m)})`);
+      verifier(m.reste > 4 ? m.bas && !m.haut && m.fil : !m.bas && !m.fil, `${type} : le fondu et le petit trait disent s’il reste à voir (${JSON.stringify(m)})`);
+      if (m.reste <= 4) return;
+      await lire(() => { const c = document.querySelector('.tiroir > .place'); c.scrollTop = c.scrollHeight; });
+      await o.attendre(300);
+      const b = await mesurer();
+      verifier(b.haut === 1 && !b.bas && b.fil && b.titre === m.titre, `${type} : au bout de la liste, le titre est resté et le fondu est sous lui (${JSON.stringify(b)})`);
+      await lire(() => { document.querySelector('.tiroir > .place').scrollTop = 0; });
+      await o.attendre(300);
+    };
     for (const type of ['four_banal', 'four_fondeur', 'cuve_tanneur', 'enclume', 'metier_tisser']) {
       await devant(type);
       await ouvrirAtelier(o, pays.ou[type]);
       await o.attendre(400);
       await debordent(o, type);
+      await regle(type);
       await photo(`${cas}-${type}`);
     }
     // Tenir le doigt (ou le clic droit) : la même fenêtre, sans petit menu.

@@ -132,7 +132,7 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 
 ## Les fenêtres qui défilent (choix du créateur)
 
-Une seule règle, pour le petit menu (`../roulette.ts`), « Moi » (`../carteFile.ts`), les tiroirs, les cartes des gens et les pages :
+Une seule règle, pour le petit menu (`../roulette.ts`), « Moi » (`../carteFile.ts`), les tiroirs, la fenêtre d'un atelier, les cartes des gens et les pages :
 
 - elle ne recouvre jamais la barre du haut ni celle des modes ; debout et sur ordinateur, elle prend au plus 49 % de la hauteur de l'écran (`PART`). Couché, un demi-écran ne montrerait que deux lignes : elle prend ce que laissent les barres. Une page entière (Royaume, l'Aide, le Catalogue) garde l'écran ;
 - son titre reste en place, et la légende avec lui ; seule la liste défile, et la carte derrière ne bouge pas ;
