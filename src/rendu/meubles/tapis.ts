@@ -222,3 +222,135 @@ export function tapis(p: Plan): ObjetScene[] {
     },
   ];
 }
+
+// ───────────── Les plus beaux (chapitre 6), de taille fixe ─────────────
+
+/** Le corps commun : les franges, le dessin tissé dans son contour, la trame, l'ombre et l'encre. */
+function etendu(p: Plan, frange: number, teinteFrange: string, peindre: (ctx: Ctx, l: number, h: number) => void, haut = 0): ObjetScene[] {
+  const [l, h] = [p.l - 2 * frange - 0.02, p.h - 0.02];
+  const forme = onduler(rectangleRond(l, h, 0.02), 0.008, p.graine, 0.12);
+  return [{
+    couche: 'tapis',
+    dessiner(ctx) {
+      ombreContact(ctx, forme, 0.07 + haut, 0.42 + haut);
+      if (frange) franges(ctx, p.l, h, frange, teinteFrange, p.graine);
+      ctx.save();
+      tracer(ctx, forme);
+      ctx.clip();
+      peindre(ctx, l, h);
+      ctx.restore();
+      if (!haut) trame(ctx, forme);
+      voilePeint(ctx, forme, { graine: p.graine, force: 0.2 + p.usure * 0.12, taille: 2.2 });
+      biseau(ctx, forme, 0.025 + haut, 0.7);
+      ombreInterne(ctx, forme, 0.09, 0.2);
+      contourEncre(ctx, forme, { ep: 0.03, graine: p.graine });
+    },
+  }];
+}
+/** Étoile à huit pointes. */
+const etoile = (x: number, y: number, r: number): Vec[] => Array.from({ length: 16 }, (_, i) => { const [a, k] = [(i / 16) * Math.PI * 2, i % 2 ? r * 0.6 : r]; return { x: x + Math.cos(a) * k, y: y + Math.sin(a) * k }; });
+
+/** Noué point par point : des étoiles en rangs, une bordure de triangles. */
+export function tapisNoue(p: Plan): ObjetScene[] {
+  const [champ, bord] = p.modele === 1 ? ['#a03a2c', '#2f4f72'] : ['#33567f', '#8f3327'];
+  const [fond, cadre] = [p.nuance(champ, 1, 0.08), p.nuance(bord, 2, 0.08)];
+  const [creme, or] = ['#eadcb4', '#d9a640'];
+  return etendu(p, 0.08, '#e0cfa2', (ctx, l, h) => {
+    const b = 0.21;
+    remplir(ctx, rectangle(0, 0, l, h), fond);
+    bande(ctx, l, h, b, cadre);
+    leLong(rectangle(0, 0, l - b, h - b), 0.13, (x, y, a, i) => { const [c, s] = [Math.cos(a), Math.sin(a)]; const v = i % 2 ? 1 : -1; remplir(ctx, [[-0.055, 0.045 * v], [0.055, 0.045 * v], [0, -0.05 * v]].map(([u, w]) => ({ x: x + u! * c - w! * s, y: y + u! * s + w! * c })), i % 2 ? creme : or); });
+    for (const [d, ep] of [[0.03, 0.018], [b - 0.018, 0.022]] as const) bande(ctx, l - 2 * d, h - 2 * d, ep, creme);
+    const [li, hi] = [l - 2 * b - 0.06, h - 2 * b - 0.06];
+    const [nx, ny] = [Math.max(2, Math.round(li / 0.42)), Math.max(1, Math.round(hi / 0.4))];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const [x, y] = [((i + 0.5) / nx - 0.5) * li, ((j + 0.5) / ny - 0.5) * hi];
+      const c = (i + j) % 2 ? or : creme;
+      remplir(ctx, etoile(x, y, 0.155), c);
+      filet(ctx, etoile(x, y, 0.155), alpha(PALETTE.encre, 0.55), 0.01, true);
+      remplir(ctx, etoile(x, y, 0.09), (i + j) % 2 ? fond : cadre);
+      remplir(ctx, losange(x, y, 0.032, 0.032), c);
+      if (i < nx - 1 && j < ny - 1) remplir(ctx, losange(x + li / nx / 2, y + hi / ny / 2, 0.05, 0.05), cadre);
+    }
+  });
+}
+
+/** Une laine longue et serrée, crème, où de grandes rosaces font relief. */
+export function tapisHauteLaine(p: Plan): ObjetScene[] {
+  const teinte = p.nuance(p.modele === 1 ? '#6f3a5c' : '#47704f', 1, 0.08);
+  const creme = p.nuance('#e9dcc0', 2, 0.05);
+  return etendu(p, 0, creme, (ctx, l, h) => {
+    remplir(ctx, rectangle(0, 0, l, h), creme);
+    bande(ctx, l - 0.16, h - 0.16, 0.13, teinte);
+    bande(ctx, l - 0.52, h - 0.52, 0.03, alpha(teinte, 0.85));
+    const fleur = (x: number, y: number, r: number, f: string, c: string): void => {
+      ctx.save();
+      ctx.translate(x, y);
+      remplir(ctx, rosace(r, r, 8, 0.22), f);
+      filet(ctx, rosace(r, r, 8, 0.22), assombrir(f, 0.35), 0.016, true);
+      remplir(ctx, rosace(r * 0.66, r * 0.66, 8, 0.25), c);
+      remplir(ctx, rosace(r * 0.32, r * 0.32, 6, 0.15), '#c9953c');
+      ctx.restore();
+    };
+    for (const x of [-0.31, 0, 0.31]) fleur(x * l, 0, Math.min(0.42, h * 0.21) * (x ? 0.8 : 1.1), teinte, creme);
+    for (const x of [-0.155, 0.155]) for (const s of [-1, 1]) fleur(x * l, s * h * 0.2, 0.16, eclaircir(teinte, 0.22), creme);
+    // Les mèches : de courts brins penchés, clairs et sombres, partout.
+    if (echelleCtx(ctx) < 26) return;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.012;
+    for (const [c, a, d] of [['#5d4a34', 0.3, 0], ['#fffaf0', 0.42, 0.5]] as const) {
+      ctx.strokeStyle = alpha(c, a);
+      ctx.beginPath();
+      for (let y = -h / 2 + 0.03, j = 0; y < h / 2; y += 0.055, j++) for (let x = -l / 2 + ((j % 2) + d) * 0.03, i = 0; x < l / 2; x += 0.06, i++) {
+        const v = Math.sin(i * 12.99 + j * 78.23 + p.graine) * 0.018;
+        ctx.moveTo(x + v, y);
+        ctx.lineTo(x + v * 2 + 0.012, y + 0.036);
+      }
+      ctx.stroke();
+    }
+  }, 0.03);
+}
+
+/** Un champ de rinceaux d'or autour d'un grand médaillon, dans une bordure fleurie. */
+export function tapisApparat(p: Plan): ObjetScene[] {
+  const fond = p.nuance(p.modele === 1 ? '#22315c' : '#7a1e35', 1, 0.06);
+  const cadre = p.nuance(p.modele === 1 ? '#7a1e35' : '#22315c', 2, 0.06);
+  const [or, clair] = ['#e0ad3e', '#f3e2b0'];
+  return etendu(p, 0.09, or, (ctx, l, h) => {
+    const b = 0.3;
+    tissu(ctx, rectangle(0, 0, l, h), { graine: p.graine, teinte: fond, plis: 0, usure: 0.05 });
+    bande(ctx, l, h, b, cadre);
+    for (const [d, ep] of [[0, 0.03], [0.045, 0.012], [b - 0.05, 0.012], [b - 0.03, 0.035]] as const) bande(ctx, l - 2 * d, h - 2 * d, ep, or);
+    // La bordure : une fleur, une feuille, une fleur…
+    leLong(rectangle(0, 0, l - b, h - b), 0.24, (x, y, a, i) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      if (i % 2) { remplir(ctx, losange(0, 0, 0.075, 0.03), or); filet(ctx, [{ x: -0.1, y: 0 }, { x: 0.1, y: 0 }], clair, 0.009); }
+      else { remplir(ctx, rosace(0.072, 0.072, 6, 0.3), clair); remplir(ctx, rosace(0.036, 0.036, 6, 0.2), or); }
+      ctx.restore();
+    });
+    const [li, hi] = [l - 2 * b - 0.06, h - 2 * b - 0.06];
+    const [rx, ry] = [li * 0.25, hi * 0.34];
+    // Des volutes, dans les quatre coins, et leurs feuilles.
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      ctx.save();
+      ctx.scale(sx, sy);
+      for (const [cx, cy, r, tour] of [[li * 0.37, hi * 0.3, 0.2, 1], [li * 0.18, hi * 0.4, 0.13, -1], [li * 0.42, hi * 0.08, 0.12, -1]] as const) {
+        const spirale = Array.from({ length: 26 }, (_, i) => { const [k, a] = [1 - i / 30, tour * i * 0.36 + 0.6]; return { x: cx + Math.cos(a) * r * k, y: cy + Math.sin(a) * r * k }; });
+        filet(ctx, spirale, assombrir(or, 0.35), 0.034);
+        filet(ctx, spirale, or, 0.021);
+        for (const i of [2, 7, 12]) { const q = spirale[i]!; remplir(ctx, losange(q.x + 0.02, q.y + 0.02, 0.036, 0.018), clair); }
+        remplir(ctx, rosace(r * 0.2, r * 0.2, 5, 0.2).map((q) => ({ x: q.x + cx, y: q.y + cy })), clair);
+      }
+      ctx.restore();
+    }
+    remplir(ctx, rosace(rx, ry, 12, 0.14), or);
+    remplir(ctx, rosace(rx * 0.92, ry * 0.91, 12, 0.14), cadre);
+    filet(ctx, rosace(rx * 0.78, ry * 0.76, 12, 0.16), or, 0.016, true);
+    remplir(ctx, rosace(rx * 0.56, ry * 0.56, 8, 0.24), or);
+    remplir(ctx, rosace(rx * 0.48, ry * 0.47, 8, 0.24), fond);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; remplir(ctx, losange(Math.cos(a) * rx * 0.28, Math.sin(a) * ry * 0.28, 0.05, 0.026), i % 2 ? clair : or); }
+    remplir(ctx, rosace(rx * 0.13, ry * 0.14, 6, 0.15), clair);
+  });
+}

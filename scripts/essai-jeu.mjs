@@ -5,9 +5,10 @@
  *   npm run essai -- --vue=troupeaux --ecran=paysage      une vue, sur un seul écran
  *   ESSAI_MESURES=1 npm run essai -- --vue=ouvertures     dit aussi combien chaque porte et fenêtre à venir se détache
  *   npm run essai -- --vue=murs --dist=dossier            sans reconstruire : le jeu déjà bâti dans ce dossier
+ *   npm run essai -- --vue=equipement --ecran=portrait --taille=320      et une seule de ses tailles
  * Échoue si l'état obtenu n'est pas le bon, si un bouton est caché, ou à la moindre erreur console.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build, createServer, preview } from 'vite';
@@ -16,7 +17,7 @@ import { chargerPlaywright } from './capture-pages.mjs';
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const sortie = resolve(options.sortie ?? process.env.ESSAI_SORTIE ?? 'captures/jeu');
 mkdirSync(sortie, { recursive: true });
-const VUES = { portrait: { width: 390, height: 844 }, paysage: { width: 844, height: 390 } };
+const VUES = { portrait: { width: 390, height: 844 }, paysage: { width: 844, height: 390 }, petit: { width: 320, height: 640 } };
 
 const dossier = options.dist ? resolve(options.dist) : mkdtempSync(join(tmpdir(), 'essai-jeu-'));
 if (!options.dist) await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
@@ -100,11 +101,14 @@ function mainDe(o) {
       const c = b.getBoundingClientRect();
       const q = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
       const e = document.elementFromPoint(q.x, q.y);
-      return { ...q, l: c.width, h: c.height, dessus: b.contains(e), par: e?.className };
+      // Une machine chargée fige un tiroir au milieu de son glissement : immobile n'est pas posé.
+      let glisse = false;
+      for (let x = b; x && !glisse; x = x.parentElement) glisse = x.getAnimations().some((k) => k.playState === 'running' && k.effect.getTiming().iterations !== Infinity);
+      return { ...q, l: c.width, h: c.height, dessus: b.contains(e), par: e?.className, glisse };
     }, [sel, texte]);
     let p = await trouver();
     // Le tiroir peut encore glisser, la barre changer : on attend que le bouton soit posé.
-    for (let k = 0; k < 25; k++) { await new Promise((f) => setTimeout(f, 70)); const q = await trouver(); if (p?.dessus && q && q.x === p.x && q.y === p.y) break; p = q; }
+    for (let k = 0; k < 25; k++) { await new Promise((f) => setTimeout(f, 70)); const q = await trouver(); if (p?.dessus && q && !q.glisse && q.x === p.x && q.y === p.y) break; p = q; }
     verifier(p && p.dessus && p.l >= 43.5 && p.h >= 43.5, `« ${texte ?? sel} » se touche (${JSON.stringify(p)}, ${JSON.stringify(await ou())})`);
     await o.toucher(p);
     await attendre(140);
@@ -303,6 +307,8 @@ function telephone(page, cdp) {
     async crans() { return lire(() => { const { roulette: r } = window.jeu.session; return r.ouverte ? [r.titre, ...r.dits, ...r.tous.map((c) => `${c.nom} : ${c.detail}`)].join(' | ').replace(/\s+/g, ' ') : ''; }); },
     /** Amène cette action au milieu, puis la touche. */
     async cran(nom, encore) {
+      // Un lieu sans pancarte n'a pas d'en-tête, donc pas de croix : on ferme comme la voix.
+      if (nom === 'Fermer' && await lire(() => { const b = document.querySelector('.roulette .fermer-voix'); if (!b || b.hidden) return false; b.click(); return true; })) { await attendre(300); return verifier(!(await page.locator('.roulette').isVisible()), 'le menu se ferme'); }
       const la = await lire((x) => { const { roulette: r } = window.jeu.session; const c = r.tous.find((k) => k.nom.startsWith(x)); if (c) r.viserId(c.id); return !!c; }, nom);
       verifier(la, `une action « ${nom} » (${await t.crans()})`);
       await attendre(260);
@@ -4453,14 +4459,14 @@ async function entretien(vue) {
   verifier(/Poisson\s: encore \d+ jours/.test(await ecrit()) && !/Légumes\s: encore/.test(await ecrit()) && /tas par terre/.test(await ecrit()), `ce qui se gâte, et ce qui traîne (${await ecrit()})`);
   await photo('se-gate');
   // Les outils et la pêche ont leur écran, dans la même rubrique « Domaine ».
-  for (const [ecran, nom, titre] of [['Outils', 'les-outils', 'Outils'], ['Outils', 'la-peche', 'Pêche']]) {
+  for (const [ecran, nom, titre] of [['Équipement', 'les-outils', 'Équipement'], ['Équipement', 'la-peche', 'Pêche']]) {
     await versPage(o, 'Domaine', ecran);
     await o.attendre(400);
     verifier((await ecrit()).includes(titre), `${titre} (${ecran})`);
     await lire((x) => [...document.querySelectorAll('.royaume :is(h2, .nom-page-r)')].filter((h) => h.textContent === x).at(-1).scrollIntoView({ block: 'start' }), titre);
     await photo(nom);
   }
-  verifier(/En bon état|Tous en bon état/.test(await ecrit()) && /Ligne à pêche/.test(await ecrit()) && !/Collets/.test(await ecrit()), `la page Outils (${await ecrit()})`);
+  verifier(/En bon état|Tous en bon état/.test(await ecrit()) && /Ligne à pêche/.test(await ecrit()) && !/Collets/.test(await ecrit()), `la page Équipement (${await ecrit()})`);
   await versPage(o, 'Domaine', 'Réserves');
   await o.attendre(400);
   await toucherCle(o, 'rangee/a-faire');
@@ -5639,7 +5645,7 @@ async function elevage(vue) {
   await o.attendre(400);
   // Le compte de cette basse-cour, petits compris : le jeu a avancé, des poussins ont pu naître.
   const combien = (await ferme()).enclos[0].troupes.reduce((n, x) => n + x.adultes + (x.petits ?? []).reduce((k, y) => k + y.nombre, 0), 0);
-  verifier(new RegExp(`Basse-cour : ${combien} bêtes[\\s\\S]*4 poules`).test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
+  verifier(new RegExp(`Enclos : ${combien} bêtes[\\s\\S]*4 poules`).test(await page.locator('.royaume').innerText()), `Domaine montre les poules (${(await page.locator('.royaume').innerText()).slice(0, 300)})`);
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le pré : peindre, attendre que l'herbe monte, faucher, sécher, mettre en bottes.
@@ -6068,7 +6074,7 @@ async function atelier(vue) {
   const texte = (e) => JSON.stringify({ nom: 'Les ateliers', partie: M.serialiser({ ...e, horloge: { ...e.horloge, vitesse: 0 } }) });
   const [sans, avec] = [A.paysDAteliers(), A.paysDAteliers({ metiers: ['boulanger', 'fondeur', 'forgeron', 'tisserand', 'tanneur'] })];
   await v.close();
-  const debordent = (o, quoi) => o.lire(() => { const f = document.querySelector('.atelier'); const l = [...f.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5; }).map((b) => b.textContent); return [...l, ...[...f.querySelectorAll('p, b, span, small, button')].filter((e) => e.clientWidth && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => `« ${e.textContent} » déborde`)]; }).then((l) => verifier(!l.length, `${quoi} : tout tient et se touche (${l})`));
+  const debordent = (o, quoi) => o.lire(() => { const f = document.querySelector('.atelier'); const l = [...f.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return b.offsetParent && (r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5); }).map((b) => b.textContent); return [...l, ...[...f.querySelectorAll('p, b, span, small, button')].filter((e) => e.clientWidth && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => `« ${e.textContent} » déborde`)]; }).then((l) => verifier(!l.length, `${quoi} : tout tient et se touche (${l})`));
   for (const [cas, pays] of [['sans', sans], ['avec', avec]]) {
     const o = await paysNeuf(vue, `atelier-${cas}`, undefined, texte(pays.e));
     const { page, t, lire, photo } = o;
@@ -6232,7 +6238,7 @@ async function ateliers(vue) {
   await t.toucher(await o.m(cuve.x, cuve.y));
   await photo('cuve-en-main');
   await t.main.finir();
-  // Dans le logis : les trois autres, rangés sous Travailler, Ateliers.
+  // Dans le logis : les trois autres, rangés sous Établis.
   await t.main.section('dormir');
   await o.attendre(500);
   const places = { Rouet: { x: cote.x + 1.4, y: cote.y + 3.2 }, 'Moule à chandelles': { x: cote.x + 4, y: cote.y + 3 }, 'Égouttoir à fromage': { x: cote.x + 4, y: cote.y + 4.55 } };
@@ -7107,7 +7113,7 @@ async function tournerLesPages(o) {
   });
   await toucher(bas);
   const b = await bulle();
-  verifier(b.lignes.map((x) => x[0]).join() === 'Réserves,Outils,Bêtes,Chasse,Maisons' && b.lignes.every((x) => x[1] >= 44) && b.large >= 136, `la bulle de Domaine (${JSON.stringify(b)})`);
+  verifier(b.lignes.map((x) => x[0]).join() === 'Réserves,Équipement,Bêtes,Chasse,Maisons,Lieux' && b.lignes.every((x) => x[1] >= 44) && b.large >= 136, `la bulle de Domaine (${JSON.stringify(b)})`);
   verifier(b.gauche >= 0 && b.droite <= l && b.haut >= 0 && b.bas <= h, 'la bulle tient dans l’écran');
   // Sur ordinateur, les rubriques sont en haut du panneau : la bulle s'ouvre dessous.
   verifier(o.ordi ? b.haut >= b.z.haut + 44 && Math.abs(b.p.x - b.z.x) < 2 : l < h ? b.bas <= b.z.haut && Math.abs(b.p.x - b.z.x) < 2 : b.droite <= b.z.gauche && Math.abs(b.p.y - b.z.y) < 2, `elle est contre son bouton, sa pointe vers lui (${JSON.stringify(b)})`);
@@ -7233,7 +7239,7 @@ async function rangs(vue) {
   verifier(/^Niveaux/.test((await royaume.locator('.nom-page-r').innerText()).trim()), 'l’escalier ouvre Niveaux');
   verifier(/Journalier[\s\S]*Quêteux/.test(await texte()) && !/Manouvrier/.test(await texte()), 'trois niveaux au-dessus, pas plus');
   await photo('echelle');
-  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Outils', /Outils[\s\S]*Tous en bon état[\s\S]*Pêche/], ['Bêtes', /Bêtes[\s\S]*Au piquet/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Le marchand est (là|en route)/]]) {
+  for (const [ecran, attendu] of [['Gens', /Mes gens/], ['Métiers', /Plus tard[\s\S]*Attend/], ['Réserves', /Tout montrer/], ['Équipement', /Équipement[\s\S]*Tous en bon état[\s\S]*Pêche/], ['Bêtes', /Bêtes[\s\S]*Au piquet/], ['Logements', /Maisons :[\s\S]*Lieux communs/], ['Commerce', /Le marchand est (là|en route)/]]) {
     await aller(ecran);
     // Les métiers à venir sont dans une rangée repliée.
     if (ecran === 'Métiers') await cle('rangee/besoin/Plus tard');
@@ -8287,7 +8293,7 @@ async function installer(vue) {
   const parcelle = (await f()).terre.parcelle;
   await t.toucher(await o.m(parcelle.x + 0.6, parcelle.y + parcelle.h - 0.6));
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
-  verifier(/\d+ m² Louée/.test(await carte()) && /(Loyer|Loyer\/an) Donner Suivre Toit Nommer$/.test(await carte()) && /Contents|Ça va|Malheureux/.test(await carte()) && / j( \+)? Vivres/.test(await carte()), `la fiche de ces voisins (${await carte()})`);
+  verifier(/\d+ m² Louée/.test(await carte()) && /(Loyer|Loyer\/an) Donner Suivre Toit Nommer Leur maison Sans nom$/.test(await carte()) && /Contents|Ça va|Malheureux/.test(await carte()) && / j( \+)? Vivres/.test(await carte()), `la fiche de ces voisins (${await carte()})`);
   await photo('leur-carte');
   await taper(o, '.carte-famille [data-cle="toit"]');
   await o.attendre(4000);
@@ -9094,6 +9100,274 @@ async function maFamille(vue) {
   console.log(`Se plaire, se promener, se marier ; une famille de six ; une lettre, une adoption, passer la main, une pierre, des couleurs (${vue}).`);
 }
 
+/** La ferme des lieux (`src/jeu/banc/lieux.ts`), et une famille logée chez le joueur, sans pancarte. */
+let fermeDesLieux = null;
+async function preparerLieux() {
+  if (fermeDesLieux) return fermeDesLieux;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, L, D] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/lieux.ts', '/src/jeu/banc/domaine.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (e, heure) => JSON.stringify({ nom: 'Clairval', partie: M.serialiser({ ...e, horloge: { ...e.horloge, heure, vitesse: 0 } }) });
+  const d = L.lieux();
+  const dom = D.domaine();
+  const attend = D.quandIlsAttendent(dom.e);
+  const { id } = D.familles(attend).find((f) => f.etape === 'attend');
+  const r = S.logerFamille(attend, id, dom.vide);
+  if (!r.ok) throw new Error(r.raison);
+  const loge = D.jusqua(r.etat, (e) => D.familles(e).some((f) => f.id === id && f.etape === 'installee'));
+  fermeDesLieux = { d, jour: texte(d.e, 11), nuit: texte(d.e, 23), loge: texte(loge, 11), famille: id, vide: dom.vide };
+  await v.close();
+  return fermeDesLieux;
+}
+/** « Pas de pancarte, pas de nom » (chapitre 6) : poser, nommer, renommer, enlever ; la zone commune, la page Lieux, la carte en Regarder, une famille logée. */
+async function lieux(vue) {
+  const { d, jour, nuit, loge, famille, vide } = await preparerLieux();
+  const p = (x, y) => ({ x: d.o.x + x, y: d.o.y + y });
+  let o = await paysNeuf(vue, 'lieux', undefined, vue === 'paysage' ? nuit : jour);
+  let { page, t, lire, photo } = o;
+  const nom = (c) => lire((x) => { const { exterieurs, simulation } = window.jeu.session.partie.etat; const l = Object.entries(simulation.lieux?.pancartes ?? {}).find(([id, y]) => y.lieu === x && exterieurs.some((q) => q.id === id)); return l?.[1].nom ?? null; }, c);
+  const combien = () => lire(() => window.jeu.session.partie.etat.exterieurs.length);
+  const menu = () => lire(() => { const r = document.querySelector('.roulette'); return r.hidden ? '' : `${r.getAttribute('aria-label')} : ${r.innerText.replace(/\s+/g, ' ')}`; });
+  const milieu = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  /** Rien n'est coupé, et chaque bouton du menu fait 36 points au moins. */
+  const enEntier = async (sel, quoi) => {
+    const r = await lire((x) => { const e = document.querySelector(x); const b = e.getBoundingClientRect(); return { dehors: b.left < 0 || b.right > innerWidth + 0.5 || (!e.closest('.contenu') && (b.top < 0 || b.bottom > innerHeight + 0.5)), coupes: [...e.querySelectorAll('button, input, b, span, p')].filter((q) => q.offsetParent && (q.getBoundingClientRect().right > b.right + 0.5 || q.getBoundingClientRect().bottom > b.bottom + 0.5)).map((q) => (q.textContent || q.tagName).slice(0, 30)) }; }, sel);
+    verifier(!r.dehors && !r.coupes.length, `${quoi} se lit en entier (${JSON.stringify(r)})`);
+  };
+  // À 320 points, « Aujourd’hui », en bas de Royaume, touche déjà son bord sur toutes les pages : ici, on ne regarde que la page.
+  const photoPage = async (quoi) => {
+    if (vue !== 'petit') return photo(quoi);
+    await enEntier('.royaume .lieux-r', 'la page Lieux');
+    await page.screenshot({ path: join(sortie, `lieux-petit-${quoi}.png`) });
+  };
+  const poserIci = async (q) => { await o.autour(q, 5); await t.toucher(await o.m(q.x, q.y)); await o.attendre(300); };
+
+  // Sans pancarte : pas d'en-tête, « Poser une pancarte » en premier.
+  await t.bouton('Agir', '.outils');
+  await o.autour(p(9, 8), 7);
+  await t.derouler(await o.m(p(9, 5).x, p(9, 5).y));
+  verifier(/^Halle, petit menu : Poser une pancarte Pour nommer cette halle/.test(await menu()) && !(await page.locator('.tete-roulette').isVisible()), `aucun en-tête (${await menu()})`);
+  await enEntier('.roulette', 'le menu sans pancarte');
+  await lire(() => document.querySelector('.roulette .fermer-voix').click());
+  await o.attendre(300);
+  verifier(!(await page.locator('.roulette').isVisible()), 'la voix a un bouton Fermer');
+  await t.derouler(await o.m(p(9, 5).x, p(9, 5).y));
+  await photo('sans-pancarte');
+  await t.cran('Poser une pancarte');
+  verifier(/Pancarte en main : (touche|clique sur) le sol près de la halle\./.test(await o.bandeau()), `la consigne (${await o.bandeau()})`);
+  await photo('en-main');
+  const avant = await combien();
+  await poserIci(p(9, 14.4));
+  verifier((await combien()) === avant && /Trop loin/.test(await page.locator('#jeu').innerText()), 'trop loin : rien n’est posé, et le jeu le dit');
+  await poserIci(p(9, 11.3));
+  verifier((await combien()) === avant + 1 && /Sa pancarte est posée : moins d’un jour/.test((await menu()).replace(/\u00a0/g, ' ')), `le champ s’ouvre (${await menu()})`);
+  await page.locator('.roulette .nom-lieu').fill('La Grande Halle');
+  await enEntier('.roulette', 'le champ');
+  await photo('son-nom');
+  await t.toucher(await milieu('.roulette .garder-nom'));
+  verifier((await nom(d.halle1)) === 'La Grande Halle' && /^La Grande Halle : La Grande Halle Halle/.test(await menu()), `nommée (${await menu()})`);
+  await photo('nommee');
+  await page.keyboard.press('Escape');
+  await o.attendre(300);
+  verifier(!(await page.locator('.roulette').isVisible()), 'Échap ferme le menu');
+
+  // La page Lieux : Poser pour l'autre halle ; le même nom, avec « 2 » ; Voir, en Regarder.
+  const versLieux = async () => { await versPage(o, 'Domaine', 'Lieux'); await o.attendre(500); };
+  await t.bouton('Royaume', '.outils');
+  await versLieux();
+  verifier(/Maisons[\s\S]*Zones communes[\s\S]*Travail[\s\S]*La Grande Halle\s+Halle 1, /.test(await page.locator('.royaume .contenu').innerText()), 'trois sections, et « Halle 1 » sous le nom');
+  await photoPage('page-lieux');
+  await toucherCle(o, `lieu/${d.halle2}`);
+  await photoPage('page-sans-pancarte');
+  await toucherCle(o, `planter/${d.halle2}`);
+  verifier(!(await page.locator('.royaume').isVisible()) && /près de la halle/.test(await o.bandeau()), 'Royaume se ferme, la pancarte est en main');
+  await poserIci(p(34, 10.3));
+  await page.locator('.roulette .nom-lieu').fill('La Grande Halle');
+  await o.attendre(200);
+  verifier(/Halle 1 s’appelle déjà ainsi\. Ici, on lira « La Grande Halle 2 »\./.test((await menu()).replace(/\u00a0/g, ' ')), `le même nom se dit avant (${await menu()})`);
+  await enEntier('.roulette', 'l’avis');
+  await photo('meme-nom');
+  // Entrée garde.
+  await page.locator('.roulette .nom-lieu').press('Enter');
+  await o.attendre(300);
+  verifier((await nom(d.halle2)) === 'La Grande Halle 2', 'Entrée garde le nom');
+  await page.keyboard.press('Escape');
+
+  // L'herbe de la zone commune répond en son nom.
+  await o.autour(p(21, 27), 7);
+  await t.derouler(await o.m(p(18, 26).x, p(18, 26).y));
+  verifier(/^Zone commune, petit menu : Poser une pancarte Pour nommer cette zone/.test(await menu()), `la zone (${await menu()})`);
+  await photo('zone-commune');
+  await page.keyboard.press('Escape');
+
+  // La carte : les noms en Regarder seulement.
+  await t.bouton('Regarder', '.outils');
+  await o.autour(p(21, 9), 16);
+  const noms = () => lire(() => window.jeu.session.affichage().noms?.map((x) => x.texte) ?? null);
+  verifier(JSON.stringify(await noms()) === '["La Grande Halle","La Grande Halle 2"]', `les noms en Regarder (${JSON.stringify(await noms())})`);
+  await o.attendre(600);
+  await photo('regarder');
+  await t.bouton('Agir', '.outils');
+  verifier((await noms()) === null, 'aucun nom en Agir');
+
+  // La pancarte elle-même, puis l'enlever : la question, à côté on y renonce, « Oui » efface.
+  await o.autour(p(9, 11), 6);
+  await t.derouler(await o.m(p(9, 11.2).x, p(9, 11.2).y));
+  verifier(/^Pancarte : Pancarte La Grande Halle/.test(await menu()), `la pancarte (${await menu()})`);
+  await t.cran('Modifier');
+  // La question est dans le petit menu de la pancarte, comme « Démolir cette maison ? ».
+  const enlever = async () => { await o.attendre(500); await t.main.agir('Enlever'); await o.attendre(300); };
+  await enlever();
+  const question = page.locator('.modif-k .question-cran');
+  verifier(/Enlever la pancarte \?\s+Le nom « La Grande Halle » sera effacé\s+Oui/.test((await question.innerText()).replace(/\u00a0/g, ' ')), `la question (${await question.innerText()})`);
+  await enEntier('.modif-k', 'la question');
+  await photo('enlever');
+  await enlever();
+  verifier(!(await question.isVisible()) && (await nom(d.halle1)) === 'La Grande Halle', 'retoucher Supprimer y renonce');
+  await enlever();
+  await o.attendre(300);
+  await taper(o, '.modif-k .oui-cran');
+  verifier((await nom(d.halle1)) === null && /Pancarte enlevée\. On lit « Halle »\./.test((await page.locator('#jeu').innerText()).replace(/\u00a0/g, ' ')), 'effacé, et dit');
+  await photo('enlevee');
+
+  // Une halle tracée sur un atelier nommé : rien pendant le tracé ; la question à « Bâtir », le tracé attend ; « Oui » bâtit.
+  await lire((c) => { const { session: s } = window.jeu; const { o: q, four } = c; s.changerOutil('agir'); s.nommer.planter(four); void q; }, { o: d.o, four: d.four });
+  await poserIci(p(47.8, 7.6));
+  // Un atelier n'a pas de petit menu : le champ est dans sa fenêtre.
+  await o.attendre(500);
+  await page.locator('.atelier .nom-lieu').fill('Le Four Banal');
+  await enEntier('.atelier .champ-nom', 'le champ d’un atelier');
+  await photo('atelier-champ');
+  // Sur un petit téléphone, clavier ouvert puis refermé : le champ et « Garder » restent entiers, et « Garder » garde.
+  if (vue === 'petit') {
+    const clavier = (h) => lire((q) => {
+      const v = window.visualViewport;
+      delete v.height;
+      document.querySelector('.faux-clavier')?.remove();
+      if (q) {
+        Object.defineProperty(v, 'height', { configurable: true, value: innerHeight - q });
+        const k = document.createElement('div');
+        k.className = 'faux-clavier';
+        // Pas tout à fait opaque : la photo du navigateur perdrait la carte derrière lui.
+        k.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${q}px;background:#c9cdd4;z-index:99;opacity:.98`;
+        document.body.append(k);
+      }
+      v.dispatchEvent(new Event('resize'));
+    }, h);
+    const voir = async (ou) => {
+      const r = await lire(() => {
+        const [champ, garde] = ['.atelier .nom-lieu', '.atelier .garder-nom'].map((x) => document.querySelector(x));
+        const [haut, bas] = [document.querySelector('.haut > *').getBoundingClientRect().bottom, window.visualViewport.height];
+        const entier = (e) => { const b = e.getBoundingClientRect(); return b.top >= haut - 1 && b.bottom <= bas + 0.5 && [[b.left + 6, b.top + 3], [b.right - 6, b.top + 3], [b.left + 6, b.bottom - 3], [b.right - 6, b.bottom - 3]].every(([x, y]) => document.elementFromPoint(x, y) === e); };
+        return { champ: entier(champ), garde: entier(garde), tiroir: Math.round(document.querySelector('.tiroir').getBoundingClientRect().height), max: document.querySelector('#jeu').style.getPropertyValue('--tiroir-max'), haut, bas, b: garde.getBoundingClientRect() };
+      });
+      verifier(r.champ && r.garde, `${ou} : le champ et « Garder » se voient et se touchent en entier (${JSON.stringify(r)})`);
+    };
+    const [nomDuFour, tailleAvant] = [() => nom(d.four), page.viewportSize()];
+    for (const [l, h] of [[320, 568], [320, 640], [360, 640], [360, 780]]) for (const touches of [260, 300]) {
+      const ou = `atelier dehors, ${l} × ${h}, clavier de ${touches}`;
+      await page.setViewportSize({ width: l, height: h });
+      await o.attendre(400);
+      if (!(await page.locator('.atelier .nom-lieu').isVisible())) { await page.locator('.tete-atelier .titre-lieu').tap(); await o.attendre(400); }
+      await voir(`${ou}, pas encore ouvert`);
+      await page.locator('.atelier .nom-lieu').tap();
+      await clavier(touches);
+      await o.attendre(300);
+      const dit = `Four ${l} ${h} ${touches}`;
+      await page.locator('.atelier .nom-lieu').fill('');
+      for (const c of dit) { await page.keyboard.type(c); await o.attendre(30); }
+      await o.attendre(500);
+      await voir(ou);
+      if (touches === 300) await photo(`atelier-clavier-${l}-${h}`);
+      // Un nom déjà pris : l'avis prend deux lignes de plus.
+      await page.locator('.atelier .nom-lieu').fill('Halle 1');
+      await o.attendre(300);
+      await voir(`${ou}, avec un avis`);
+      await page.locator('.atelier .nom-lieu').fill(dit);
+      await o.attendre(300);
+      if (touches === 260) { await lire(() => document.activeElement.blur()); await clavier(0); await o.attendre(500); await voir(`${ou}, refermé`); }
+      await page.locator('.atelier .garder-nom').tap();
+      await clavier(0);
+      await o.attendre(500);
+      verifier((await nomDuFour()) === dit, `${ou} : « Garder » garde le nom (${await nomDuFour()})`);
+    }
+    await page.setViewportSize(tailleAvant);
+    await o.attendre(400);
+    await page.locator('.tete-atelier .titre-lieu').tap();
+    await o.attendre(400);
+    await page.locator('.atelier .nom-lieu').fill('Le Four Banal');
+  }
+  await page.locator('.atelier .nom-lieu').press('Enter');
+  await o.attendre(600);
+  verifier(/^Le Four Banal\s+Four du village/.test(await page.locator('.tete-atelier').innerText()), `nommé, dans sa fenêtre (${await page.locator('.tete-atelier').innerText()})`);
+  await photo('atelier-nomme');
+  // Nommé, l'en-tête a une ligne de plus. Dans une longue liste (ici, une fenêtre raccourcie), ce que l'on amène en vue s'arrête quand même dessous.
+  const cache = await lire(async () => {
+    const [place, tete] = ['.tiroir > .place', '.tete-atelier'].map((x) => document.querySelector(x));
+    place.style.maxHeight = '190px';
+    for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+    const b = [...document.querySelectorAll('.corps-atelier button')].find((x) => x.offsetParent);
+    place.scrollTop = place.scrollHeight;
+    b.scrollIntoView({ block: 'start' });
+    const r = { dessous: Math.round(b.getBoundingClientRect().top - tete.getBoundingClientRect().bottom), tete: tete.offsetHeight, defile: place.scrollTop > 1 && place.scrollTop < place.scrollHeight - place.clientHeight - 1 };
+    place.style.maxHeight = '';
+    place.scrollTop = 0;
+    return r;
+  });
+  verifier(cache.defile && cache.dessous >= -1, `rien ne passe sous l’en-tête d’un atelier nommé (${JSON.stringify(cache)})`);
+  await page.keyboard.press('Escape');
+  await lire(() => { const { session: s } = window.jeu; s.ouvrirConstruire('maison'); s.hauteur = 'poteaux'; s.placer({ genre: 'mur' }); });
+  await o.autour(p(46.5, 7.5), 6);
+  const maisons = () => lire(() => window.jeu.session.partie.monde.maisons.length);
+  const deja = await maisons();
+  for (const [x, y] of [[43, 4], [50, 4], [50, 11], [43, 11], [43, 4]]) await lire((q) => { const { session: s } = window.jeu; s.trace.toucher(s.camera.versEcran(q)); }, p(x, y));
+  await o.attendre(500);
+  const surLieu = page.locator('.question-lieu');
+  verifier(!(await surLieu.isVisible()) && (await maisons()) === deja, 'un tracé ne demande rien, et n’est pas bâti');
+  await t.main.clic('.outils .terminer');
+  await o.attendre(400);
+  verifier(/Effacer ce nom \?\s+Le nom « Le Four Banal » sera effacé\s+Oui/.test((await surLieu.innerText()).replace(/\u00a0/g, ' ')) && (await maisons()) === deja, `la question vient à « Bâtir » (${await surLieu.innerText()})`);
+  await enEntier('.question-lieu', 'la question à « Bâtir »');
+  verifier(await lire(() => { const [q, r] = ['.question-lieu', '.ligne-prix-k'].map((x) => document.querySelector(x)); if (!r?.offsetParent) return true; const [a, b] = [q.getBoundingClientRect(), r.getBoundingClientRect()]; return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top; }), 'la question ne couvre pas le prix');
+  await photo('batir-question');
+  await taper(o, '.question-lieu .oui-cran');
+  await o.attendre(400);
+  verifier((await maisons()) === deja + 1 && (await nom(d.four)) === null, '« Oui » : la halle est commandée, et le nom effacé');
+  await o.contexte.close();
+
+  // Une famille logée : pas de Nommer sans pancarte.
+  o = await paysNeuf(vue, 'lieux-famille', undefined, loge);
+  ({ page, t, lire, photo } = o);
+  await t.bouton('Agir', '.outils');
+  const carte = page.locator('.carte-famille');
+  await lire((x) => window.jeu.session.familles.ouvrir(x), famille);
+  await o.attendre(800);
+  verifier(!/Nommer/.test((await carte.innerText()).replace('Pour nommer', '')) && (await carte.locator('.poser-famille').count()) === 1, `pas de Nommer (${await carte.innerText()})`);
+  await photo('logee-sans');
+  await carte.locator('.poser-famille').scrollIntoViewIfNeeded();
+  await t.toucher(await milieu('.poser-famille'));
+  verifier(/près de la maison/.test(await o.bandeau()), 'la pancarte de leur maison est en main');
+  const b = await lire(() => { const c = window.jeu.session.nommer.contours()[0]; const [x, y] = [c.map((q) => q.x), c.map((q) => q.y)]; return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; });
+  await poserIci({ x: (b.x0 + b.x1) / 2 + 1.3, y: b.y1 + 0.35 });
+  await page.locator('.roulette .nom-lieu').fill('La Boulange');
+  await t.toucher(await milieu('.roulette .garder-nom'));
+  verifier(await lire((x) => Object.values(window.jeu.session.partie.etat.simulation.lieux.pancartes).some((l) => l.lieu === `maison/${x}` && l.nom === 'La Boulange'), vide), 'leur maison a son nom');
+  await photo('leur-maison');
+  await lire((x) => { window.jeu.session.roulette.fermer(); window.jeu.session.familles.ouvrir(x); }, famille);
+  await o.attendre(800);
+  await t.toucher(await milieu('.carte-famille .titre-lieu'));
+  await o.attendre(700);
+  verifier((await carte.locator('input:visible').count()) === 2, 'deux champs sur place');
+  await enEntier('.carte-famille', 'les deux champs');
+  await photo('leurs-noms');
+  await carte.locator('input').first().fill('Durand');
+  await t.toucher(await milieu('.noms-famille .garder-nom'));
+  await o.attendre(800);
+  verifier(/Les Durand/.test(await carte.innerText()) && /La Boulange/.test(await carte.innerText()), `les deux noms (${await carte.innerText()})`);
+  await o.contexte.close();
+  console.log(`Poser une pancarte, nommer, le même nom, la page Lieux, les noms en Regarder, enlever ; une famille logée (${vue}).`);
+}
+
 /** L'ordinateur seulement : la colonne des cinq boutons, les panneaux à sa gauche, et les fenêtres à côté de ce que l'on clique. */
 async function barreOrdi(vue) {
   if (vue !== 'ordinateur') return;
@@ -9880,7 +10154,8 @@ async function cartesGens() {
         if (Math.abs(r.width - 264) > 1) l.push(`large de ${r.width}`);
         for (const e of c.querySelectorAll('*')) {
           const b = e.getBoundingClientRect();
-          if (b.width && (b.right > r.right + 0.5 || b.left < r.left - 0.5)) l.push(`${e.className || e.tagName} « ${e.textContent.slice(0, 30)} » sort de la carte`);
+          // La rangée des bijoux glisse : ce qui en dépasse est caché, et c'est voulu.
+          if (b.width && !e.closest('.bijoux-gens > *') && (b.right > r.right + 0.5 || b.left < r.left - 0.5)) l.push(`${e.className || e.tagName} « ${e.textContent.slice(0, 30)} » sort de la carte`);
           const p = e.parentElement.closest('button, .cases-gens > div, .encadre-gens');
           if (p && c.contains(p) && !(e instanceof SVGElement) && b.width) { const z = p.getBoundingClientRect(); if (b.right > z.right + 0.5 || b.left < z.left - 0.5 || b.bottom > z.bottom + 0.5) l.push(`« ${e.textContent} » sort de sa case`); }
           if (e.tagName === 'BUTTON' && !e.matches('.fermer-voix') && b.width && (b.width < 43.5 || b.height < 43.5)) l.push(`bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${Math.round(b.width)} × ${Math.round(b.height)}`);
@@ -9937,9 +10212,19 @@ async function cartesGens() {
   verifier((await o.page.locator('.carte-famille .fermer-voix').getAttribute('aria-label')) === 'Fermer', 'la voix a un bouton Fermer');
   await o.lire(() => document.querySelector('.carte-famille .fermer-voix').click());
   await fermee('le bouton de la voix');
-  await o.page.locator('.carte-famille .tete-gens b').tap();
+  // Leur maison a sa pancarte : toucher leur nom ouvre les deux champs, le retoucher les referme.
+  const ecrire = o.page.locator('.carte-famille .noms-famille');
+  await o.page.locator('.carte-famille .titre-lieu').tap();
   await o.attendre(500);
-  verifier(await o.page.locator('.carte-famille').isVisible(), 'toucher le nom ne ferme pas');
+  verifier((await o.page.locator('.carte-famille').isVisible()) && (await ecrire.isVisible()), 'toucher le nom ouvre les champs, et ne ferme pas');
+  await o.page.locator('.carte-famille .titre-lieu').tap();
+  await o.attendre(500);
+  verifier((await o.page.locator('.carte-famille').isVisible()) && !(await ecrire.isVisible()), 'le retoucher les referme');
+  // Elle paraît sous le doigt qui l'appelle : le « clic » de ce même toucher tombe sur elle, et ne doit ni la fermer ni rien changer.
+  for (const ou of ['.portrait-tete', '[data-cle="nom"]', '[data-cle="nommer"]']) {
+    const tenue = await o.lire((q) => { const e = document.querySelector(`.carte-famille ${q}`); if (!e) return null; e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); const { familles: f } = window.jeu.session; return !!f.carte && !f.noms; }, ou);
+    verifier(tenue, `le doigt qui ouvre la carte ne touche pas aussi ce qui paraît dessous (${ou})`);
+  }
   await o.page.locator('.carte-famille .portrait-tete').tap();
   await fermee('le portrait');
   await regler({ bonheur: 45, toit: 0, faim: 3, dette: undefined }, { nom: 'Charpentier' });
@@ -9951,6 +10236,22 @@ async function cartesGens() {
   await regler({ bonheur: 86, toit: 0 });
   await toucher('infos');
   for (const pli of ['famille', 'bonheur', 'argent', 'gouts']) { await toucher(`pli/${pli}`); await tenir(`i-${pli}`); }
+  // « Ou un bijou » : tous les bijoux du jeu, la rangée glisse dans la carte ; un marqué, son effet, puis « Oui ».
+  const parer = (liste) => o.lire((l) => { const { partie } = window.jeu.session; const e = partie.etat; const [s] = e.simulation.stocks.filter((x) => x.genre !== 'foyer'); partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x) => (x === s ? { ...x, contenu: { ...x.contenu, ...Object.fromEntries(l.map((r) => [r, 1])) } } : x)) } }); }, liste);
+  const BIJOUX = ['bijoux_anneau_cuivre', 'bijoux_bracelet_cuivre', 'bijoux_argent', 'bijoux_bracelet_argent', 'bijoux_anneau_or', 'bijoux', 'bijoux_emeraude', 'bijoux_diamant', 'bijoux_couronne'];
+  await parer(BIJOUX);
+  await toucher('pli/gouts');
+  await o.attendre(700);
+  verifier(/Ou un bijou/.test(await texte()), `la rangée des bijoux (${await texte()})`);
+  verifier(await o.lire(() => { const r = document.querySelector('.carte-famille .bijoux-gens'); r.scrollLeft = 40; return r.scrollWidth > r.clientWidth && r.scrollLeft === 40; }), 'la rangée glisse');
+  await toucher('bijou/bijoux_argent');
+  verifier(await o.lire(() => document.querySelector('.carte-famille .bijoux-gens').scrollLeft === 40), 'elle garde sa place quand on touche');
+  await tenir('bijou');
+  await toucher('bijou/bijoux_couronne');
+  await toucher('offrir');
+  verifier(/Offrir une couronne à l’émeraude \? Elle vaut 960 pièces/.test(await texte()), `« Oui » d’abord (${await texte()})`);
+  await tenir('bijou-oui');
+  await toucher('question/non');
   // Téléphone couché, la question se pose sous la longue liste : elle se voit sans chercher.
   await o.page.setViewportSize(TAILLES[2][1]);
   await o.attendre(300);
@@ -10020,6 +10321,13 @@ async function cartesGens() {
   // Une case pâle ouverte, avec le cadeau : les deux lignes tiennent.
   await toucher('demander');
   await tenir('rencontre-pourquoi', '.carte-rencontre');
+  await toucher('demander');
+  await o.lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const [s] = e.simulation.stocks.filter((x) => x.genre !== 'foyer'); partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x) => (x === s ? { ...x, contenu: { ...x.contenu, bijoux_argent: 1, bijoux: 1, bijoux_emeraude: 1, bijoux_diamant: 1, bijoux_couronne: 1 } } : x)) } }); });
+  await o.attendre(700);
+  await toucher('bijou/bijoux_argent');
+  await tenir('rencontre-bijou', '.carte-rencontre');
+  // Sans bijou, la suite se lit comme avant.
+  await o.lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x) => ({ ...x, contenu: Object.fromEntries(Object.entries(x.contenu).filter(([r]) => !r.startsWith('bijoux'))) })) } }); });
   await rencontre(74);
   await o.attendre(700);
   await tenir('rencontre-sure', '.carte-rencontre');
@@ -10178,6 +10486,326 @@ async function collets(vue) {
   await photo('enleve');
   await o.contexte.close();
   console.log(`Les collets : repères au pré, sous un arbre, de loin, la nuit, sous la neige ; les ronds ; Enlever, Relever, Remettre (${vue}).`);
+}
+
+let production = null;
+/** Les ateliers du chapitre 6, bâtis, au niveau 30 (`src/jeu/banc/productions.ts`). */
+async function preparerProductions() {
+  if (production) return production;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, P] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/productions.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const { e, ...reste } = P.productions();
+  await v.close();
+  return (production = { ...reste, texte: JSON.stringify({ nom: 'Les productions', partie: M.serialiser(e) }) });
+}
+/** Les productions du chapitre 6 : chacune à sa place dans le tiroir de Construire, avec son prix ; la vigne, tracée, effacée, refaite, bâtie ; et la fiche de chaque atelier. */
+async function productions(vue) {
+  const p = await preparerProductions();
+  const o = await paysNeuf(vue, 'productions', undefined, p.texte);
+  const { t, lire, photo, attendre } = o;
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  // Le tiroir : la section, la case, la ligne, et son prix dessous.
+  const lus = {};
+  for (const [section, laCase, nom, ressource] of [
+    ['champs', 'Serre', 'Petite serre', /Verre/], ['champs', 'Serre', 'Grande serre', /Verre/], ['ateliers', 'Fours', 'Four de verrier', /Briques/], ['ateliers', 'Pressoir', 'Pressoir', /Planches/], ['etablis', 'Table de couture', 'Table de couture', /Planches/],
+    ['etablis', 'Pupitre de copiste', 'Pupitre de copiste', /Planches/], ['etablis', 'Établi d’orfèvre', 'Établi d’orfèvre', /Planches/], ['decorer', 'Tapis', 'Tapis noué', /Tapis/], ['ranger', 'Armoire', 'Bibliothèque', /Planches/],
+    ['maison', 'Fenêtre', 'Fenêtre à croisillons', /Verre/], ['maison', 'Fenêtre', 'Fenêtre de toile cirée', /Cire/], ['champs', 'Vigne', 'Rang de vigne', /[Pp]lants/],
+  ]) {
+    await t.main.laCase(section, laCase);
+    await t.main.clic('.ligne-k', nom);
+    const vu = await lire(() => { const q = document.querySelector('.pied-k'); const r = q.getBoundingClientRect(); return { titre: q.querySelector('.titre-k').innerText.replace(/\s+/g, ' '), prix: [...q.querySelectorAll('.prix-k [aria-label]')].map((x) => x.getAttribute('aria-label')).join(' ; '), dedans: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 }; });
+    lus[nom] = vu.titre;
+    verifier(vu.titre.startsWith(nom) && ressource.test(vu.prix) && vu.dedans, `${nom} et son prix (${JSON.stringify(vu)})`);
+    if (['Four de verrier', 'Table de couture', 'Fenêtre à croisillons', 'Rang de vigne'].includes(nom)) await photo(`tiroir-${nom.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-')}`);
+    await t.main.clic('.retour-k');
+  }
+  verifier(/Vitrée/.test(lus['Fenêtre à croisillons']) && /Sans vitre/.test(lus['Fenêtre de toile cirée']) && /un mètre/.test(lus['Rang de vigne']), `vitrée, sans vitre, au mètre (${JSON.stringify(lus)})`);
+  // La vigne : un brouillon, jusqu'à « Bâtir ».
+  const etat = () => lire(() => { const { partie: q } = window.jeu.session; return { vus: q.etat.traces.filter((x) => x.type === 'rang_vigne').length, bâtis: q.monde.traces.filter((x) => x.type === 'rang_vigne').length, trace: q.enTrace }; });
+  const pareil = async (vus, batis, trace, quoi) => { const e = await etat(); verifier(e.vus === vus && e.bâtis === batis && e.trace === trace, `${quoi} (${JSON.stringify(e)})`); };
+  await t.main.laCase('champs', 'Vigne');
+  await t.main.clic('.ligne-k', 'Rang de vigne');
+  await t.main.clic('.fort-k');
+  await o.autour({ x: (p.libre[0].x + p.libre[1].x) / 2, y: p.libre[0].y }, 6);
+  for (const q of p.libre) await t.toucher(await o.m(q.x, q.y));
+  await pareil(2, 1, true, 'le rang est tracé, et pas dans la partie');
+  verifier(/6 m.*12.*6/.test(await o.bandeau()), `six mètres, douze plants, six bûches (${await o.bandeau()})`);
+  await photo('vigne-tracee');
+  await t.main.clic('.outils .revenir');
+  await pareil(1, 1, false, 'effacé');
+  await lire(() => window.jeu.session.refaire());
+  await attendre(400);
+  await pareil(2, 1, true, 'Refaire le rend, toujours à bâtir');
+  await t.main.clic('.outils .terminer');
+  await pareil(2, 2, false, 'Bâtir le commande');
+  // Un rang en terre : il ne se déplace pas, et l'arracher se demande.
+  await t.main.barre();
+  await t.main.ouvrir();
+  await t.main.section('clotures');
+  await o.autour({ x: (p.rang[0].x + p.rang[1].x) / 2, y: p.rang[0].y }, 6);
+  await t.toucher(await o.m((p.rang[0].x + p.rang[1].x) / 2, p.rang[0].y));
+  const menu = await lire(() => [...document.querySelectorAll('.case-m')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
+  verifier(menu.includes('Arracher') && !menu.includes('Déplacer'), `le petit menu de la vigne (${menu})`);
+  await t.main.agir('Arracher');
+  verifier(/Arracher cette vigne/.test(await lire(() => document.querySelector('.modif-k')?.innerText ?? '')), 'Arracher demande Oui');
+  await photo('vigne-arracher');
+  await pareil(2, 2, false, 'rien n’est encore arraché');
+  await t.main.barre();
+  // La fenêtre de chaque atelier, en Agir.
+  await t.bouton('Agir', '.outils');
+  await lire(() => { const { session: s } = window.jeu; const id = s.partie.etat.maisons.at(-1).id; if (!s.toits.has(id)) s.basculerToitDe(id); });
+  for (const [type, dit, d] of [['petite_serre', /Légumes/, 5], ['pressoir', /Vin/, 5], ['four_verrier', /Verre à vitres/, 5], ['table_couture', /Habit/, 3], ['pupitre_copiste', /Livre/, 3], ['etabli_orfevre', /Anneau|Bracelet|bijou/i, 3]]) {
+    const q = p.lieux[type];
+    await o.autour(q, d);
+    await attendre(700);
+    await ouvrirAtelier(o, q);
+    const dite = await lire(() => document.querySelector('.atelier').innerText.replace(/\s+/g, ' '));
+    verifier(dit.test(dite), `la fenêtre de ${type} (${dite})`);
+    await photo(`atelier-${type}`);
+    await o.page.keyboard.press('Escape');
+    await o.page.locator('.atelier').waitFor({ state: 'hidden', timeout: 5000 });
+  }
+  const milieu = { x: (p.rang[0].x + p.rang[1].x) / 2, y: p.rang[0].y };
+  await o.autour(milieu, 5);
+  await attendre(700);
+  await t.derouler(await o.m(milieu.x, milieu.y));
+  verifier(/Tailler ce rang/.test(await t.crans()), `la fiche du rang (${await t.crans()})`);
+  await photo('fiche-vigne');
+  await o.contexte.close();
+  console.log(`Productions : leur place et leur prix dans le tiroir, la vigne en brouillon, les fiches des ateliers (${vue}).`);
+}
+
+let garderobes = null;
+/** Un voisinage qui regarde l'habit, une garde-robe complète, une réserve pleine, et une partie du jeu en ligne d'avant les habits. */
+async function preparerHabits() {
+  if (garderobes) return garderobes;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, H] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/habits.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  const peu = { habits_metier: 2, habits_chauds: 1, manteaux: 1, capuchons: 1, bijoux_collier_argent: 1, bijoux_bracelet_cuivre: 1, bijoux_argent: 2 };
+  const tout = { vetements: 1, habits_metier: 3, habits_chauds: 1, beaux_habits: 1, habits_noblesse: 1, habits_cour: 1, manteaux: 1, capuchons: 1, chapeaux: 1, chaperons: 1, bijoux_anneau_cuivre: 1, bijoux_bracelet_cuivre: 1, bijoux_argent: 1, bijoux_bracelet_argent: 1, bijoux_anneau_or: 1, bijoux_collier_argent: 1, bijoux_diademe_lapis: 1, bijoux: 1, bijoux_bracelet_or: 1, bijoux_emeraude: 1, bijoux_collier_lapis: 1, bijoux_bracelet_emeraude: 1, bijoux_diamant: 1, bijoux_couronne: 1 };
+  const { parties } = JSON.parse(readFileSync(new URL('../tests/interface/parties-v6-000.json', import.meta.url), 'utf8'));
+  const r = {
+    peu: texte('Les habits', H.avecEnReserve(H.unVoisinageRegardant(4), peu)), tout: texte('La garde-robe', H.avecEnReserve(H.unVoisinageRegardant(4), tout)), rien: texte('Rien en réserve', H.unVoisinageRegardant(4)), nu: texte('Sans habit', H.vetir(H.unVoisinageRegardant(4), 0)),
+    gage: texte('En gage', H.enGage(H.avecEnReserve(H.unVoisinageRegardant(4), peu), 'bijoux_collier_argent', 'bijoux_argent')),
+    pleine: texte('Réserve pleine', H.avecEnReserve(H.unVoisinageRegardant(4, false), { habits_metier: 1 })), ancienne: JSON.stringify({ nom: 'Avant les habits', partie: parties['rang 4'] }), aubin: H.AUBIN,
+  };
+  await v.close();
+  return (garderobes = r);
+}
+/** La page Équipement : les outils seuls au début ; puis les six places, qui ne bougent jamais, et comment on te reçoit ; « Habiller » dans la fiche de quelqu'un ; la ligne d'« Aujourd'hui » ; une ancienne partie. */
+async function equipement(vue) {
+  const g = await preparerHabits();
+  const TAILLES = { portrait: [['360', 360, 780], ['320', 320, 568]], paysage: [['780', 780, 360]], ordinateur: [['1366', 1366, 768]] }[vue].filter(([t]) => !options.taille || t === options.taille);
+  let o;
+  const page = async () => (await o.page.locator('.royaume .contenu').innerText()).replace(/\s+/g, ' ');
+  const ecran = async (rubrique, nom) => { if (!(await o.page.locator('.royaume').isVisible())) { await o.lire(() => window.jeu.session.ouvrirRoyaume()); await o.attendre(500); } await versPage(o, rubrique, nom); await o.attendre(500); };
+  const partie = async (texte) => { o = await paysNeuf(vue, 'equipement', undefined, texte); await o.lire(() => window.jeu.session.partie.reglerVitesse(0)); };
+  const portes = (id = 'joueur') => o.lire((x) => { const { roles: r } = window.jeu.session.partie.etat.simulation; return { habit: r.habits?.[x], manteau: r.fourres?.[x], ...r.parures?.[x] }; }, id);
+  /** Les six cases, telles qu'elles se voient ; `choix` : celles du choix aussi. */
+  const six = (choix) => o.lire((c0) => [...document.querySelectorAll(`.places-porte > .case-std${c0 ? ', .choix-porte > .case-std' : ''}`)].map((c) => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(); }), choix);
+  /** Touche ce bouton là où il est, et vérifie que les six cases n'ont pas bougé : aussitôt, puis une fois la page relue. */
+  const surPlace = async (cle) => {
+    await o.lire((c) => document.querySelector(`.royaume [data-cle="${c}"]`).scrollIntoView({ block: 'nearest', behavior: 'instant' }), cle);
+    await o.attendre(150);
+    const choix = cle.startsWith('mettre/');
+    const avant = await six(choix);
+    verifier(choix ? avant.length > 6 : avant.length === 6, `six cases (${avant.length})`);
+    const r = await o.lire((c) => { const q = document.querySelector(`.royaume [data-cle="${c}"]`).getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }, cle);
+    await toucherRecu(o, cle, () => o.t.toucher(r));
+    for (const ms of [60, 400]) { await o.attendre(ms); const apres = await six(choix); verifier(apres.join(' ') === avant.join(' '), `rien ne bouge quand on touche « ${cle} » (${avant.join(' ')} → ${apres.join(' ')})`); }
+  };
+  /** Rien ne déborde, rien n'est coupé, et chaque bouton fait au moins 44 px. */
+  const tient = async (quoi) => {
+    const x = await o.lire(() => {
+      const c = document.querySelector('.royaume .contenu');
+      const l = c.scrollWidth > c.clientWidth + 1 ? [`déborde de ${c.scrollWidth - c.clientWidth}`] : [];
+      for (const b of c.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && (r.height < 43.5 || r.width < 43.5)) l.push(`${b.textContent} : ${Math.round(r.width)} × ${Math.round(r.height)}`); }
+      for (const e of c.querySelectorAll('.case-std :is(b, em), .recu-std > span, .vaut-recu > span')) { const m = document.createRange(); m.selectNodeContents(e); const [r, z] = [m.getBoundingClientRect(), (e.closest('.case-std') ?? e.closest('.recu-std > span') ?? e.parentElement).getBoundingClientRect()]; const mou = e.closest('.recu-std') ? 3 : 0.5; if (r.bottom > z.bottom + mou || r.top < z.top - mou || r.right > z.right + 0.5 || r.left < z.left - 0.5) l.push(`« ${e.textContent} » sort de sa case`); }
+      return l;
+    });
+    verifier(!x.length, `${quoi} tient (${x.join(' ; ')})`);
+  };
+  const photo = async (nom, taille) => {
+    for (const moment of ['jour', 'nuit']) {
+      await o.lire((m) => { const { documentElement: r } = document; r.style.transition = 'none'; if (!Object.hasOwn(r, 'dataset')) Object.defineProperty(r, 'dataset', { value: { ...r.dataset } }); r.setAttribute('data-moment', m); }, moment);
+      await o.attendre(120);
+      await o.page.screenshot({ path: join(sortie, `equipement-${taille}-${nom}-${moment}.png`) });
+    }
+    await o.lire(() => document.documentElement.setAttribute('data-moment', 'jour'));
+  };
+  const enHaut = () => o.lire(() => { document.querySelector('.royaume .contenu').scrollTop = 0; });
+
+  for (const [taille, width, height] of TAILLES) {
+    const partieA = async (texte) => { await partie(texte); await o.page.setViewportSize({ width, height }); await o.attendre(400); };
+    // Une partie neuve : la page d'avant, sous son nouveau nom.
+    await partieA();
+    await ecran('Domaine', 'Équipement');
+    verifier(/^Équipement .*Pêche Ligne à pêche/.test(await page()) && !/Habits|reçoit/.test(await page()), `partie neuve : les outils seuls (${await page()})`);
+    await tient('la partie neuve');
+    await photo('neuve', taille);
+    await o.contexte.close();
+
+    // Une famille refuse : « Aujourd'hui » le dit et mène à l'habit ; on en change, elle reçoit de nouveau.
+    await partieA(g.peu);
+    await o.lire(() => window.jeu.session.ouvrirRoyaume());
+    await o.attendre(600);
+    verifier(/Les \S+ refusent de te parler Mets au moins un habit de gens de métier : tu en as un en réserve Voir/.test(await page()), `« Aujourd’hui » le dit (${await page()})`);
+    await o.lire(() => document.querySelector('.royaume [data-cle="jour/habit"]').scrollIntoView({ block: 'center' }));
+    await photo('aujourdhui', taille);
+    await toucherCle(o, 'jour/habit');
+    await o.attendre(700);
+    verifier(/^Équipement /.test(await page()) && (await o.page.locator('.royaume [data-cle="place/joueur/habit"][aria-expanded="true"]').count()) === 1, `elle mène à l’habit (${await page()})`);
+    verifier(/Habit trop simple .*refusent de te parler\. Mets au moins un habit de gens de métier : tu en as un en réserve/.test(await page()) && (await o.page.locator('[data-cle="place/joueur/habit"].mal-r').count()) === 1, 'en rouge à sa place, et dessous');
+    verifier(!(await o.page.locator('.royaume [data-cle="rangee/a-faire"]').count()) || !/habit/i.test(await o.page.locator('.royaume .a-faire-r').innerText()), '« À faire » ne parle que d’outils');
+    await enHaut();
+    await photo('refus-haut', taille);
+    await tient('le refus');
+    await o.lire(() => document.querySelector('.recu-std').scrollIntoView({ block: 'end' }));
+    await photo('refus', taille);
+    await surPlace('mettre/joueur/habits_metier');
+    verifier((await portes()).habit === 'habits_metier' && !/refuse|trop simple/.test(await page()) && /attendent un habit de bourgeois : en attendant, 5 % plus cher/.test(await page().then((t) => t.replace(/\s/g, ' '))), `elle reçoit de nouveau (${await page()})`);
+    await photo('recu', taille);
+    // Chaque place : ouvrir, mettre, enlever. Rien ne bouge, et tout retourne en réserve.
+    for (const [place, objet] of [['tete', 'capuchons'], ['cou', 'bijoux_collier_argent'], ['manteau', 'manteaux'], ['poignet', 'bijoux_bracelet_cuivre'], ['doigt', 'bijoux_argent'], ['habit', 'habits_chauds']]) {
+      await surPlace(`place/joueur/${place}`);
+      await surPlace(`mettre/joueur/${objet}`);
+      verifier((await portes())[place] === objet, `${place} : ${objet} (${JSON.stringify(await portes())})`);
+    }
+    verifier(/6 sur 6/.test(await page()), 'six sur six');
+    await tient('six sur six');
+    await enHaut();
+    await photo('six', taille);
+    await surPlace('mettre/joueur/habits_chauds');
+    verifier((await portes()).habit === undefined && /5 sur 6/.test(await page()), 'toucher encore l’enlève');
+    await surPlace('place/joueur/cou');
+    await surPlace('mettre/joueur/bijoux_collier_argent');
+    // Tout en bas de la page, refermer le choix ne la fait pas glisser.
+    await o.lire(() => { const c = document.querySelector('.royaume .contenu'); c.scrollTop = c.scrollHeight; });
+    await surPlace('place/joueur/cou');
+    await surPlace('place/joueur/manteau');
+
+    // Quelqu'un de chez toi : le bouton, les mêmes six places, et son portrait qui suit.
+    await ecran('Gens', 'Mes gens');
+    const portrait = (id) => o.lire((x) => document.querySelector(`.royaume [data-cle="gens-fiche/${x}"] canvas`).toDataURL(), id);
+    await toucherCle(o, `gens-fiche/${g.aubin}`);
+    await o.attendre(400);
+    const nu = await portrait(g.aubin);
+    await toucherCle(o, `habiller/${g.aubin}`);
+    await o.attendre(300);
+    verifier(/Habit Aucun/.test(await page()), `sa fiche dit son habit (${await page()})`);
+    await surPlace(`place/${g.aubin}/habit`);
+    await surPlace(`mettre/${g.aubin}/habits_paysan`);
+    await surPlace(`place/${g.aubin}/doigt`);
+    await surPlace(`mettre/${g.aubin}/bijoux_argent`);
+    const siens = await portes(g.aubin);
+    verifier(siens.habit === 'habits_paysan' && siens.doigt === 'bijoux_argent' && /Habit Paysan libre/.test(await page()), `il les porte (${JSON.stringify(siens)})`);
+    verifier((await portrait(g.aubin)) !== nu, 'son portrait a changé d’habit');
+    await tient('la fiche de quelqu’un');
+    await o.lire((x) => document.querySelector(`.royaume [data-cle="gens-fiche/${x}"]`).scrollIntoView({ block: 'start' }), g.aubin);
+    await photo('quelquun', taille);
+    // « Habiller » dans ta propre fiche mène à la page ; ton portrait suit aussi.
+    await toucherCle(o, 'gens-fiche/joueur');
+    await o.attendre(300);
+    const moi = await portrait('joueur');
+    await toucherCle(o, 'habiller/joueur');
+    await o.attendre(600);
+    verifier(/^Équipement /.test(await page()), 'ta fiche mène à Équipement');
+    await surPlace('mettre/joueur/habits_metier');
+    await ecran('Gens', 'Mes gens');
+    verifier((await portrait('joueur')) !== moi, 'ton portrait a changé d’habit');
+    await o.contexte.close();
+
+    // Toute la garde-robe : chaque place montre les siens, à la même taille.
+    await partieA(g.tout);
+    await ecran('Domaine', 'Équipement');
+    for (const [place, n] of [['tete', 6], ['cou', 3], ['habit', 7], ['poignet', 4], ['doigt', 4]]) {
+      await surPlace(`place/joueur/${place}`);
+      verifier((await o.page.locator('.choix-porte > .case-std').count()) === n, `${place} : ${n} choix`);
+      await tient(`la garde-robe, ${place}`);
+      await o.lire(() => document.querySelector('.places-porte').scrollIntoView({ block: 'start' }));
+      await photo(`garde-robe-${place}`, taille);
+    }
+    for (const x of ['bijoux_couronne', 'bijoux_collier_lapis', 'habits_cour', 'bijoux_bracelet_emeraude', 'bijoux']) {
+      const place = { bijoux_couronne: 'tete', bijoux_collier_lapis: 'cou', habits_cour: 'habit', bijoux_bracelet_emeraude: 'poignet', bijoux: 'doigt' }[x];
+      if (!(await o.page.locator(`[data-cle="place/joueur/${place}"][aria-expanded="true"]`).count())) await surPlace(`place/joueur/${place}`);
+      await surPlace(`mettre/joueur/${x}`);
+    }
+    verifier(/Reçu partout Gens/.test(await page()), `reçu partout (${await page()})`);
+    await tient('la haute noblesse');
+    await enHaut();
+    await photo('noble', taille);
+    await o.contexte.close();
+
+    // Rien en réserve : on ne le dit que là ; aucune fabrication, aucun conseil.
+    await partieA(g.rien);
+    await ecran('Domaine', 'Équipement');
+    await surPlace('place/joueur/cou');
+    verifier(/Rien en réserve\./.test(await page()) && !/orfèvre|cou(?:dre|ture)|fabriqu/i.test(await o.page.locator('.places-porte').innerText()), `rien en réserve (${await page()})`);
+    await photo('rien', taille);
+    await o.contexte.close();
+
+    // Refusé sans avoir rien à mettre : c'est dit, et la page l'explique.
+    await partieA(g.nu);
+    await o.lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { habits, ...roles } = e.simulation.roles; partie.vivre({ ...e, simulation: { ...e.simulation, roles } }); });
+    await o.lire(() => window.jeu.session.ouvrirRoyaume());
+    await o.attendre(600);
+    await toucherCle(o, 'jour/habit');
+    await o.attendre(700);
+    verifier(/Rien de mis .*Rien en réserve\. .*refusent de te parler\. Mets au moins un habit de gens de métier : tu pourras en coudre un au niveau \d+/.test(await page()), `refusé sans rien à mettre (${await page()})`);
+    await tient('refusé sans rien à mettre');
+    // La phrase la plus longue : elle se lit en entier, sans rien pousser hors de l'écran, et les cases restent où elles sont.
+    await surPlace('place/joueur/manteau');
+    await o.lire(() => document.querySelector('.refuse-recu').scrollIntoView({ block: 'end' }));
+    const phrase = await o.lire(() => { const [r, c] = ['.refuse-recu', '.royaume .contenu'].map((q) => document.querySelector(q).getBoundingClientRect()); return r.left >= c.left && r.right <= c.right && r.bottom <= c.bottom + 1 && r.top >= c.top; });
+    verifier(phrase, 'la phrase du refus se lit en entier');
+    await photo('nu', taille);
+    await o.contexte.close();
+
+    // Un bijou en gage : un cadenas à sa place, il ne se met pas, et la ligne mène au prêt.
+    await partieA(g.gage);
+    await ecran('Domaine', 'Équipement');
+    await surPlace('place/joueur/cou');
+    verifier(/Cou en gage/.test(await page()) && /Argent en gage En gage chez le prêteur Rembourse pour le porter Voir/.test(await page()), `le collier en gage (${await page()})`);
+    await tient('un collier en gage');
+    await o.lire(() => document.querySelector('.places-porte').scrollIntoView({ block: 'start' }));
+    await photo('gage', taille);
+    const cadenas = await o.lire(() => { const r = document.querySelector('.cadenas-porte').parentElement.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await o.t.toucher(cadenas);
+    await o.attendre(400);
+    verifier((await portes()).cou === undefined, 'toucher le cadenas ne met rien');
+    await surPlace('place/joueur/doigt');
+    await surPlace('mettre/joueur/bijoux_argent');
+    verifier((await portes()).doigt === 'bijoux_argent' && (await o.page.locator('.cadenas-porte').count()) === 1, 'l’autre anneau se met, celui en gage reste');
+    await tient('un anneau mis, l’autre en gage');
+    await toucherCle(o, 'gage/joueur/voir');
+    await o.attendre(600);
+    verifier(/^Prêts /.test(await page()), `la ligne mène au prêt (${await page()})`);
+    await o.contexte.close();
+
+    // Réserve pleine : ce que l'on enlève reste dans les bras, c'est dit, et on peut le remettre.
+    await partieA(g.pleine);
+    await ecran('Domaine', 'Équipement');
+    await surPlace('place/joueur/habit');
+    await surPlace('mettre/joueur/habits_metier');
+    verifier(/dans tes bras : il n’y a plus de place/.test(await o.page.locator('.reponse-r:not(.voix-r)').innerText()), 'les bras pleins se disent');
+    await photo('pleine', taille);
+    await surPlace('mettre/joueur/habits_paysan');
+    verifier((await portes()).habit === 'habits_paysan', 'l’habit gardé dans les bras se remet');
+    await o.contexte.close();
+
+    // Une partie du jeu en ligne, d'avant les habits : celui de son rang est là, et son manteau.
+    await partieA(g.ancienne);
+    await ecran('Domaine', 'Équipement');
+    const anciens = await portes();
+    verifier(anciens.habit === 'beaux_habits' && anciens.manteau === 'manteaux' && /2 sur 6/.test(await page()), `une ancienne partie (${JSON.stringify(anciens)}, ${await page()})`);
+    await tient('une ancienne partie');
+    await photo('ancienne', taille);
+    await o.contexte.close();
+  }
+  console.log(`Équipement : partie neuve, refus, six places, quelqu’un, garde-robe, réserve pleine, bijou en gage, ancienne partie (${vue}).`);
 }
 
 /**
@@ -10364,7 +10992,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'rebatir', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -10389,7 +11017,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

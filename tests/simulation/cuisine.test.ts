@@ -216,7 +216,7 @@ describe('ranger, c’est garder', () => {
     expect(v).toMatchObject({ principale: 'legumes', lieu: 'meuble', nom: 'Caisse de bois' });
     expect(v.contenu[0]!.garde).toBe('2 ans');
     expect(S.ouEstRangee(e, 'legumes')[0]!.objetId).toBe(caisse);
-    expect(S.reserves(e).map((l) => l.nom)).toContain('Chez toi');
+    expect(S.reserves(e).map((l) => l.nom)).toContain('Maison');
   });
   it('un ouvrier, lui, range de lui-même ; seul, une alerte douce propose de le faire', { timeout: 60_000 }, () => {
     const seul = maison('foyer', {}, { meuble: 'caisse', terre: { legumes: 18 } });

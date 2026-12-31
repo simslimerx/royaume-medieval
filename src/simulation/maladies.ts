@@ -9,6 +9,7 @@ import { EFFETS } from './donnees/metiers';
 import type { Mal } from './lignee-etat';
 import { conteneursDe } from './stocks';
 import { forceDe } from './metiers';
+import { santeDeLHabit } from './habits';
 import { protegeDuFroid } from './roles';
 import { type Monde, mettre, quantite, vue } from './monde';
 
@@ -50,7 +51,8 @@ export function tenirLesMalades(m: Monde): void {
     }
     if (p.besoins.froid < MALADIES.froid || p.vie?.hiver === hiverDe(m)) continue;
     const gele = (p.vie?.gele ?? 0) + 1;
-    if (gele < MALADIES.heures * protegeDuFroid(m, p.id) || malades() >= Math.max(1, Math.floor(m.sim.personnes.filter((x) => x.statut !== 'libre').length / MALADIES.pour))) { mettre(m.sim.personnes, i, { ...p, vie: { ...p.vie, gele: Math.min(gele, MALADIES.heures * protegeDuFroid(m, p.id)) } }); continue; }
+    const tient = MALADIES.heures * protegeDuFroid(m, p.id) * santeDeLHabit(m, p.id);
+    if (gele < tient || malades() >= Math.max(1, Math.floor(m.sim.personnes.filter((x) => x.statut !== 'libre').length / MALADIES.pour))) { mettre(m.sim.personnes, i, { ...p, vie: { ...p.vie, gele: Math.min(gele, tient) } }); continue; }
     const tirage = hacher(m.etat.carte!.graine, graineTexte(p.id), hiverDe(m), 6401);
     const sorte: Mal['sorte'] = tirage < MALADIES.fievre ? 'fievre' : 'rhume';
     const { gele: _g, ...vie } = p.vie ?? {};

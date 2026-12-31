@@ -2,6 +2,7 @@ import { ficheExterieur } from '../../donnees/exterieur';
 import { texteLibreDe } from '../../donnees/mobilier';
 import { longueurTexte, texteDe } from '../../modele';
 import { bouton, h } from './dom';
+import { LETTRES_NOM } from './lectures';
 import { empiler, depiler } from './retour';
 import type { Choisie } from './selection';
 import type { Session } from './session';
@@ -55,7 +56,7 @@ export function creerEcriture(s: Session): PanneauEcriture {
     const objet = cible.genre === 'exterieur' ? etat.exterieurs.find((x) => x.id === cible.exterieurId) : cible.genre === 'trace' ? etat.traces.find((x) => x.id === cible.traceId) : undefined;
     if (!objet) return s.finirEcriture(false);
     const t = texteLibreDe(objet.type, objet.modele);
-    max = Math.min(longueurTexte(objet.type), t?.longueurMax ?? Infinity);
+    max = Math.min(longueurTexte(objet.type), t?.longueurMax ?? Infinity, s.nommer.nomme ? LETTRES_NOM.lieu : Infinity);
     titre.textContent = ficheExterieur(objet.type)?.nom ?? 'Pancarte';
     if ((t?.lignes ?? 1) > 1) {
       champ = h('textarea');

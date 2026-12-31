@@ -6,7 +6,8 @@ import { creerExemple } from '../../src/jeu/interface/meubler/exemple';
 import { type LectureMeuble, lireMeuble, ressourceConnue, ressourcesDe } from '../../src/jeu/interface/meubler/lecture';
 import { RUBRIQUES, RUBRIQUES_JARDIN, entreeDehors, entreeMeuble, sortesDe, versionsDe } from '../../src/jeu/interface/meubler/rubriques';
 import { allumer } from '../../src/jeu/interface/morceaux';
-import { devisObjet } from '../../src/jeu/interface/devis';
+import { coutCourt, devisObjet } from '../../src/jeu/interface/devis';
+import { lireVersion } from '../../src/jeu/interface/meubler/donnees';
 import { usageDe } from '../../src/jeu/interface/utilite';
 
 /** Le petit « i » d'un meuble : ce qu'il fait, ce qu'on y range, ce qu'il coûte. */
@@ -78,6 +79,18 @@ describe('le petit « i » d’un meuble', () => {
     expect(l.prix.phrases.join(' ')).not.toMatch(/menuisier/);
     expect(meuble('foyer', nu).prix.phrases[0]).toMatch(/^Tu peux le faire toi-même\./);
     expect(meuble('foyer', atelier).prix).toEqual({ lignes: [], phrases: ['Gratuit ici : tu le poses tout de suite.'] });
+  });
+  it('un rang de vigne n’est jamais « gratuit » : son prix au mètre, partout ; une haie le reste', () => {
+    const [vigne, haie] = [entreeDehors('rang_vigne')!, entreeDehors('haie')!];
+    expect(sommet.simulation!.ouvrages).toBeUndefined();
+    const l = dehors('rang_vigne');
+    expect(l.prix.phrases[0]).toBe('Pour un mètre.');
+    expect(l.prix.lignes.map((x) => x.texte)).toEqual(['2 lots de graines et plants', '1 bûche']);
+    expect(l.usage).toMatch(/hiver entier/);
+    expect(coutCourt(vigne, sommet)).toMatch(/^2 graines.*, 1 bois le mètre$/);
+    expect(lireVersion(sommet, vigne).dispo.mot).not.toBe('Gratuit');
+    expect(coutCourt(haie, sommet)).toBe('Gratuit');
+    expect(lireVersion(sommet, haie).dispo.mot).toBe('Gratuit');
   });
   it('ne nomme rien de caché : ni le minerai sans les fours, ni ce qui est trop au-dessus du joueur', () => {
     expect(ressourcesDe(nu, 'tas_pierres')).not.toContain('minerai_fer');

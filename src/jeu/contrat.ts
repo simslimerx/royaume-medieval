@@ -300,6 +300,10 @@ export interface Affichage {
   margesUtiles?: { haut: number; droite: number; bas: number; gauche: number };
   /** Bulles de texte des pancartes : selon le zoom (défaut), toujours, ou jamais. */
   etiquettes?: 'auto' | 'toujours' | 'jamais';
+  /** En Regarder, les noms des lieux, au-dessus de leur pancarte (`id`) ; `haut` : marge au-dessus du point (m). Même objet tant que rien ne change. */
+  noms?: readonly { id: string; texte: string; x: number; y: number; haut: number }[];
+  /** Les pancartes qui nomment un lieu : leur texte n'a pas de bulle, c'est `noms` qui le dit. Même objet tant que rien ne change. */
+  pancartesDeLieu?: ReadonlySet<string>;
   /** Étage montré : `lieu` vaut `montagne`, ou plus tard l'identifiant d'une maison ; `n` : 0 la surface, −1 et plus bas sous terre. Absent : comme avant, d'après `toitsOuverts`. */
   etage?: { lieu: string; n: number };
   /** Pluie, neige, brume et feuilles au vent : toutes (défaut), un tiers, ou aucune. La couleur du ciel, elle, change toujours. */

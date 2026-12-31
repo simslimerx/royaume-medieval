@@ -29,6 +29,7 @@ import { PALIERS } from '../donnees/cases';
 import { relireCases } from './cases';
 import { relireTriche } from './triche-etat';
 import { relireEntrepots, relireFabrication } from './entrepots-etat';
+import { relireLieux } from './noms-lieux-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
 import type { ArbreEntame, JeuneEau, Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
@@ -36,6 +37,8 @@ import { ID_JOUEUR } from './donnees/depart';
 import { relireNature } from './sauvegarde-nature';
 import { LOT_VIDE } from './donnees/caravane';
 import { lireCuisine } from './cuisine-etat';
+import { relireTreilles } from './treilles-etat';
+import { relireVin } from './vin-etat';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { GLANAGE, TRAVAUX } from './donnees/travaux';
 import { ROLES_CHANTIER } from './donnees/postes';
@@ -167,7 +170,7 @@ function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'e
     ...(estObjet(visite) && texte(visite['lettreId']) && point(visite['sortie']) && { visite: { lettreId: texte(visite['lettreId'])!, etape: parmi(visite['etape'], ['aller', 'remettre', 'repartir'] as const, 'repartir'), sortie: { x: visite['sortie'].x, y: visite['sortie'].y }, depuis: positif(visite['depuis']) } }),
     ...(estObjet(contrat) && { contrat: contratLu(contrat) }),
     ...etageDePersonne(b), ...(estObjet(b['heures']) && { heures: table(b['heures'], METIERS, (h) => fini(h) && h > 0) }), ...(typeof b['tenue'] === 'string' && Object.hasOwn(METIERS, b['tenue']) && { tenue: b['tenue'] as IdMetier }),
-    ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
+    ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), ...(positif(etal['rendu']) > 0 && { rendu: positif(etal['rendu']) }), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
     ...(texte(b['lit']) && { lit: texte(b['lit'])! }),
     ...(fini(b['alite']) && { alite: positif(b['alite']) }),
     ...(point(b['sorti']) && { sorti: { x: b['sorti'].x, y: b['sorti'].y, par: parmi((b['sorti'] as unknown as Brut)['par'], PAR_OU, 'mur') } }),
@@ -278,7 +281,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const finVec = (v: Vec): Vec => ({ x: v.x, y: v.y });
   const bouts = (o: Brut): Bout[] => liste(o['bouts']).flatMap((b): Bout[] => {
     const [cle, a, z] = [texte(b['cle']), b['a'], b['b']];
-    return cle && /^(mur|porte|fenetre|trace|portail|pont|tablier)\//.test(cle) && point(a) && point(z) ? [{ cle, a: finVec(a), b: finVec(z), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }] : [];
+    return cle && /^(mur|porte|fenetre|trace|portail|pont|tablier)\//.test(cle) && point(a) && point(z) ? [{ cle, a: finVec(a), b: finVec(z), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: Math.floor(b['plante'] as number) }) }] : [];
   });
   const sols = (o: Brut): SolBati[] => uniques(liste(o['sols']).flatMap((b): SolBati[] => {
     const [id, cases, offerts] = [texte(b['id']), masque(b['cases']), masque(b['offerts'])];
@@ -393,13 +396,13 @@ export function lireSimulation(v: unknown): Simulation | null {
   return {
     ...((v['seulement'] === 'deplacements' || v['seulement'] === 'recolte') && { seulement: v['seulement'] as 'deplacements' | 'recolte' }), pas: entier(v['pas']), personnes, stocks, pieces: positif(v['pieces']), taches, parcelles, fruitiers, marques,
     ...(Array.isArray(v['avis']) && { avis }),
-    ...(fini(v['marche']) && { marche: entier(v['marche']) }),
+    ...(fini(v['marche']) && { marche: entier(v['marche']) }), ...((d) => (estObjet(d) && positif(d['reste']) > 0 ? { marchandDoit: { reste: positif(d['reste']), part: positif(d['part']) || positif(d['reste']) } } : {}))(v['marchandDoit']),
     ...(v['visiteurs'] === true && { visiteurs: true as const }),
     ...(estObjet(v['venus']) && { venus: { nombre: entier(v['venus']['nombre']), pas: entier(v['venus']['pas']), ...(fini(v['venus']['refus']) && { refus: entier(v['venus']['refus']) }) } }),
     ...(estObjet(v['intendants']) && { intendants: Object.fromEntries(Object.entries(v['intendants']).filter((x): x is [string, string] => typeof x[1] === 'string')) }),
     ...(Array.isArray(v['faits']) && Array.isArray(v['batis']) && { faits, batis }), ...(estObjet(v['ouvrages']) && { ouvrages: { bouts: bouts(v['ouvrages']), sols: sols(v['ouvrages']) } }), ...(caravane && { caravane }), ...(attelage && { attelage }), ...(creuse && { montagne: creuse }), ...(estObjet(v['terrassement']) && { terrassement: relireTerrassement(v['terrassement']) }), ...(creuse && estObjet(v['legendes']) && { legendes: relireLegendes(v['legendes']) }), ...(Array.isArray(v['ranges']) && { ranges }), ...relireNature(v), ...((o) => o && { outils: o })(relireOutils(v['outils'])), ...((l) => l && { lecons: l })(relireLecons(v['lecons'])), ...((c) => c && { cuisine: c })(lireCuisine(v['cuisine'])),
-    ...((r) => r && { richesse: r })(relireRichesse(v['richesse'])), ...((s) => s && { soif: s })(relireSoif(v['soif'])), ...((f) => f && { fours: f })(relireFours(v['fours'])), ...((t) => t && { triche: t })(relireTriche(v['triche'])), ...((s) => s && { sentiers: s })(relireSentiers(v['sentiers'])), ...((l) => l && { entrepots: l })(relireEntrepots(v['entrepots'], RESSOURCES)), ...(v['metiersNouveaux'] === true && { metiersNouveaux: true as const }),
-    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((f) => f && { familles: f })(relireFamilles(v['familles'])), ...((l) => l && { lignee: l })(relireLignee(v['lignee'])), ...((p) => p && { prets: p })(relirePrets(v['prets'])), ...((c) => c && { chasse: c })(relireChasse(v['chasse'])), ...((t) => t && { meteo: t })(relireMeteo(v['meteo'])), ...((r) => r && { roles: r })(relireRoles(v['roles'])),
+    ...((r) => r && { richesse: r })(relireRichesse(v['richesse'])), ...((s) => s && { soif: s })(relireSoif(v['soif'])), ...((f) => f && { fours: f })(relireFours(v['fours'])), ...((t) => t && { triche: t })(relireTriche(v['triche'])), ...((s) => s && { sentiers: s })(relireSentiers(v['sentiers'])), ...((l) => l && { entrepots: l })(relireEntrepots(v['entrepots'], RESSOURCES)), ...((l) => l && { lieux: l })(relireLieux(v['lieux'])), ...(v['metiersNouveaux'] === true && { metiersNouveaux: true as const }),
+    ...((e) => e && { elevage: e })(relireElevage(v['elevage'], contenu)), ...((f) => f && { familles: f })(relireFamilles(v['familles'])), ...((l) => l && { lignee: l })(relireLignee(v['lignee'])), ...((p) => p && { prets: p })(relirePrets(v['prets'])), ...((c) => c && { chasse: c })(relireChasse(v['chasse'])), ...((t) => t && { meteo: t })(relireMeteo(v['meteo'])), ...((r) => r && { roles: r })(relireRoles(v['roles'])), ...((x) => x && { vin: x })(relireVin(v['vin'])), ...((t) => t && { treilles: t })(relireTreilles(v['treilles'])),
     chantiers, ...(estObjet(v['installe']) && fini(v['installe']['jour']) && { installe: { jour: entier(v['installe']['jour']), ...(texte(v['installe']['maisonId']) && { maisonId: texte(v['installe']['maisonId'])! }) } }), lettres, terrainOffert: positif(v['terrainOffert']),
     outillage: { fortune: positif(outillage['fortune']), usureFer: positif(outillage['usureFer']), usureFortune: positif(outillage['usureFortune']), taille: positif(outillage['taille']), ...(fini(outillage['sciage']) && { sciage: positif(outillage['sciage']) }) },
     importances: table(v['importances'], TRAVAUX, (n) => n === 0 || n === 1 || n === 2 || n === 3) as Simulation['importances'],

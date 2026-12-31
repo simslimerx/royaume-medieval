@@ -6,6 +6,7 @@ import type { Consigne, Ordre, Parcelle, Personne } from './contrat';
 import { FUMIER } from './donnees/elevage';
 import { CHAMP } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, ajouterA, fermer, nouvelId, ouvrir, remplacer, retirer, version } from './monde';
+import { couperNoms, reunirNoms } from './noms-lieux';
 import type { ResultatTache } from './taches';
 
 /**
@@ -125,6 +126,7 @@ function separer(m: Monde, p: Parcelle): void {
   const [eau, paille] = [m.sim.cuisine?.arrosages[p.id], m.sim.meteo?.paille?.[p.id]];
   const chacun = <T>(f: (part: number) => T): Record<string, T> => Object.fromEntries(neufs.map((q) => [q.id, f(q.surface / p.surface)]));
   porterSoins(m, eau === undefined ? {} : chacun((k) => eau * k), paille === undefined ? {} : chacun((k) => ({ ...paille, fait: paille.fait * k })));
+  couperNoms(m, neufs);
   renvoyer(m, p.id, neufs.map((q) => q.id), p);
 }
 
@@ -161,6 +163,7 @@ function fondre(m: Monde, a: Parcelle, b: Parcelle): Parcelle {
   const eaux = m.sim.cuisine?.arrosages ?? {};
   const [x, y] = [m.sim.meteo?.paille?.[a.id], m.sim.meteo?.paille?.[b.id]];
   porterSoins(m, eaux[a.id] === undefined && eaux[b.id] === undefined ? {} : { [a.id]: (eaux[a.id] ?? 0) + (eaux[b.id] ?? 0), [b.id]: undefined }, x && y ? { [a.id]: { ...x, fait: x.fait + y.fait }, [b.id]: undefined } : {});
+  reunirNoms(m, `champ/${a.id}`, `champ/${b.id}`, b.surface > a.surface);
   renvoyer(m, b.id, [a.id]);
   return r;
 }

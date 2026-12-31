@@ -51,9 +51,9 @@ describe('Que semer ?', () => {
     const t = pays();
     t.s.choisirChamp();
     expect(t.s.construire.liste!.case!.id).toBe('champ');
-    // Les onze cultures, puis le pré à foin.
+    // Les douze cultures, puis le pré à foin.
     const l = lignes(t);
-    expect(l).toHaveLength(12);
+    expect(l).toHaveLength(13);
     expect(l.at(-1)!.cle).toBe('travail/pre');
     expect(l[0]!.cle).toBe('culture/raves');
     expect(l.find((m) => m.culture === 'ble')!.dispo).toMatchObject({ mot: expect.stringMatching(/plusieurs$/i), ton: 'manque' });
@@ -194,7 +194,7 @@ describe('ce que donnera un champ', () => {
     // Une liste où l'on choisit montre tout, les plus difficiles sous un trait, et chaque chose sur deux lignes au plus.
     const { crans } = t.s.roulette;
     expect(crans.some((c) => c.id === '+reste')).toBe(false);
-    expect(crans.filter((c) => c.culture)).toHaveLength(11);
+    expect(crans.filter((c) => c.culture)).toHaveLength(12);
     expect(crans.filter((c) => c.trait)).toHaveLength(1);
     expect(t.s.roulette.legende).toBe(true);
     expect(crans.filter((c) => c.pastille).map((c) => c.pastille)).toEqual(['Conseillé']);

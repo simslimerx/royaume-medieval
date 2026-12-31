@@ -31,6 +31,7 @@ import type { Contenu, Chantier, Fruitier, IdCulture, Parcelle, Consigne, GenreT
 import { ALLURE, CAPACITE_PORTAGE, DUREE_REPAS, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE, REPOS, SEUILS } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
+import { avancerRang, travailDuRang } from './treilles';
 import { EAU } from './donnees/eau';
 import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
@@ -173,7 +174,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
   return mieux;
 }
 /** Il y aurait de la place, mais dans une réserve que l'on ne peut pas rejoindre : c'est elle qu'il faut ouvrir. */
-function reserveFermee(m: Monde, r: IdRessource, de: Stock): string | null {
+export function reserveFermee(m: Monde, r: IdRessource, de: Stock | Personne): string | null {
   for (const { i } of gardiens(m, r)) {
     const s = m.sim.stocks[i]!;
     // Le chemin d'abord : il est déjà connu, la place se calcule.
@@ -645,7 +646,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
       return t ? dUneTache(m, t) : null;
     }
     case 'p': return dUneParcelle(m, id);
-    case 'f': return dUnFruitier(m, id);
+    case 'f': return dUnFruitier(m, id) ?? travailDuRang(m, id);
     case 's': return semailles(m, id);
     case 'c': return dUnChantier(m, id);
     case 'a': return apport(m, id);
@@ -1180,6 +1181,9 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
     if (t.genre === 'recolter') moissonner(m, p, (Math.min(fait, t.heures) - p.fait) / t.heures);
     if (fini) acheverParcelle(m, p, t.genre as 'becher');
     else remplacer(m.sim.parcelles, { ...p, fait });
+  } else if (t.genre === 'vendanger' || t.genre === 'tailler_vigne') {
+    const q = avancerRang(m, t, heures, fini);
+    if (q > 0) recolter(m, 'raisin', q, t.x, t.y);
   } else {
     const f = m.sim.fruitiers.find((x) => x.id === id)!;
     remplacer(m.sim.fruitiers, fini ? { ...f, fait: 0, cueilli: m.climat.annee } : { ...f, fait });

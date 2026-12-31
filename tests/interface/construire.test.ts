@@ -217,9 +217,9 @@ describe('où l’on transforme', () => {
     expect([l[i]!.nom, l[i + 1]!.nom]).toEqual(['Établis', 'Ateliers']);
     // Ce pays d'essai n'a pas encore tous les métiers : la liste entière se lit au rangement.
     expect(cases('etablis')).toEqual(expect.arrayContaining(['Enclume', 'Meule à bras']));
-    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'rouet']);
+    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'etabli_orfevre', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'pupitre_copiste', 'rouet', 'table_couture']);
     expect(cases('ateliers')).toEqual(expect.arrayContaining(['Fours', 'Sciage', 'Fumoir']));
-    expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toContain('Serre');
+    expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toEqual(expect.arrayContaining(['Serre', 'Vigne']));
     // Des objets du dehors, là où on les cherche.
     expect(l.some((x) => x.nom === 'Abris')).toBe(false);
     expect(cases('maison').slice(0, 2)).toEqual(['Maison', 'Hutte']);

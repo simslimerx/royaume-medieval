@@ -16,7 +16,7 @@ import { type Ouvre, ouvrirMur } from './construire/changer';
 import { QUART, tournerDe } from './edition';
 import { ficheDe } from './fiches';
 import type { NomIcone } from './icones';
-import { estCouverte, peutDeplacerMaison, pourDessin } from './lectures';
+import { estCouverte, lireRang, peutDeplacerMaison, pourDessin } from './lectures';
 import { lireMeublePose, versionsOffertes } from './meubler/donnees';
 import { type Sorte, sorteDehors, sorteDuMeuble } from './meubler/rubriques';
 import { direNature } from './nature';
@@ -240,8 +240,10 @@ function composer(s: Session): PetitMenu | null {
             s.selection.choisirPortail({ traceId: t.id, portailId: r.portailId });
             s.avis('Tire le portail pour le faire glisser.');
           })] : []),
-          deplacer, ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [copie()] : []),
-          enlever(() => supprimerTrace(etat, t.id)),
+          // Une vigne a son âge et ses racines : elle ne se déplace pas, et l'arracher la perd.
+          ...(t.type === 'rang_vigne' ? [] : [deplacer]), ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [copie()] : []),
+          t.type === 'rang_vigne' && s.vit && lireRang(etat, t.id) ? a('supprimer', 'Arracher', 'supprimer', () => k.demander({ titre: 'Arracher cette vigne ?', texte: 'Dans six heures de jeu, ses ceps sont perdus : replantée, elle se paie et attend de nouveau un hiver. D’ici là, Annuler la rend.', faire: () => { if (s.appliquer(supprimerTrace(s.partie.etat, t.id))) s.ouvrirConstruire(); } }), { danger: true })
+            : enlever(() => supprimerTrace(etat, t.id)),
         ],
       };
     }
@@ -286,6 +288,8 @@ interface Communs {
 }
 /** Ce que rend un ouvrage bâti que l'on démolit : la règle de la simulation (`DELAI_DEMOLITION`). */
 const MOITIE = (le: 'le' | 'la'): string => `Dans six heures de jeu, la moitié de ses matériaux te revient. D’ici là, Annuler ${le} rend.`;
+/** La même question dit aussi le nom que l'on perdrait : jamais deux de suite. */
+const avecPerte = (s: Session, texte: string, r: ResultatDetaille): { texte: string; perte?: string } => { const p = s.nommer.perte(r); return p ? { texte: `${texte} ${p.phrase}`, perte: p.perte } : { texte }; };
 /** Une maison, une de ses pièces, ou des murs libres : toujours le même menu. */
 function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: Communs): PetitMenu {
   const { etat } = s.partie;
@@ -314,7 +318,7 @@ function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: C
       a('supprimer', 'Démolir', 'supprimer', () => {
         const faire = (): void => { if (s.appliquer(supprimerMaison(s.partie.etat, id))) s.ouvrirConstruire(); };
         // Bâtie, elle ne rend que la moitié de ce qu'elle a coûté : on demande. Pas pour un tracé ni un chantier.
-        if (s.vit && !libres && estCouverte(etat, m)) s.construire.demander({ titre: 'Démolir cette maison ?', texte: MOITIE('la'), faire });
+        if (s.vit && !libres && estCouverte(etat, m)) s.construire.demander({ titre: 'Démolir cette maison ?', ...avecPerte(s, MOITIE('la'), supprimerMaison(etat, id)), faire });
         else faire();
       }, { danger: true }),
     ],
@@ -384,7 +388,7 @@ function menuMur(s: Session, c: Extract<CibleMur, { genre: 'pan' }>, changer: Co
           if (debout && r.ok) s.avis(`${r.avis ? `${r.avis} ` : ''}Mur démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien. Ensuite, la moitié de ses matériaux te revient.`);
         };
         // Une pièce y perd un mur : elle s'ouvre, ou n'en fait plus qu'une avec sa voisine.
-        if (debout) s.construire.demander({ titre: 'Démolir ce mur ?', texte: MOITIE('le'), faire });
+        if (debout) s.construire.demander({ titre: 'Démolir ce mur ?', ...avecPerte(s, MOITIE('le'), supprimerMur(etat, m.id, c.murId)), faire });
         else faire();
       }, { danger: true }),
     ],

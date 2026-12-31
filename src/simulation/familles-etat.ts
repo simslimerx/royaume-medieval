@@ -10,6 +10,7 @@ import { type PlanMaison, SANS_SOL } from '../modele/plan';
 import { versMurs } from '../modele/pont';
 import type { Vec } from '../rendu/contrat';
 import { CARACTERES, COULEURS, type Caractere, type Couleur, GOUTS, type Gout } from './donnees/familles';
+import { FOIS_BIJOU } from './donnees/village';
 
 /**
  * Ce que l'état retient des familles, et sa relecture (chapitre 5, partie A). Une famille est un COMPTE, pas quatre marcheurs : ses membres ne sont pas
@@ -119,6 +120,8 @@ export interface CompteFamille {
   readonly commande?: number;
   /** Ce qu'elle voudrait acheter et n'a pas encore fait une unité, au prix des choses. */
   readonly envies?: Readonly<Partial<Record<IdRessource, number>>>;
+  /** Pas du dernier vin acheté. Absent : ils n'y ont jamais goûté, et n'en réclament pas. */
+  readonly vin?: number;
   /** Ce qu'elle doit encore : au joueur s'il est bourgeois, sinon au marchand. */
   readonly dette?: DetteFamille;
   /** Pas de sa dernière demande de prêt. */
@@ -129,6 +132,8 @@ export interface CompteFamille {
   readonly cadeau?: number;
   /** Il était à leur goût : il compte double. */
   readonly aime?: true;
+  /** Un bijou : il compte tant de fois. Absent : deux. */
+  readonly fois?: number;
   /** « Il nous manque huit jours de pain. » : pas de la demande, et si elle attend encore une réponse. */
   readonly demande?: { readonly pas: number; readonly ouverte: boolean };
   /** Ils ont annoncé leur départ. */
@@ -181,6 +186,8 @@ export interface Famille {
   readonly fondateur?: string;
   /** Le dernier numéro donné à quelqu'un de cette famille : un identifiant ne sert qu'une fois. */
   readonly derniers?: number;
+  /** Leur nom le jour où ils se sont installés, une fois qu'il a changé : la chronique garde celui-là. */
+  readonly arrives?: string;
 }
 /** Une maison laissée. Le joueur a un an pour la racheter à moitié prix ; ensuite une autre famille peut la prendre. */
 export interface MaisonLaissee {
@@ -217,6 +224,8 @@ export interface EtatVillage {
   readonly parties: number;
   readonly journal: readonly FaitVillage[];
   readonly zones?: readonly ZonePosee[];
+  /** Le numéro du dernier identifiant de zone donné, une fois qu'une zone a été retirée : il ne ressert jamais. */
+  readonly derniereZone?: number;
   /** État des lieux communs, de 1 (neuf) à 0 (en panne), par objet. Absent : neuf. */
   readonly communs?: Readonly<Record<string, number>>;
   /** Les derniers partis : de quoi l'annoncer. */
@@ -424,10 +433,10 @@ function compteLu(v: unknown): CompteFamille | null {
   return {
     depuis: v['depuis'], ...n, colere: Math.min(1, n.colere), bonheur: cent(v['bonheur'], 50),
     ...(fini(v['verse']) && { verse: v['verse'] }), ...(estObjet(d) && fini(d['pas']) && fini(d['quantite']) && typeof d['ressource'] === 'string' && Object.hasOwn(RESSOURCES, d['ressource']) && { dernier: { pas: d['pas'], ressource: d['ressource'] as IdRessource, quantite: d['quantite'], ...(fini(d['pieces']) && { pieces: d['pieces'] }) } }),
-    ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
+    ...(fini(v['clients']) && { clients: Math.min(1, Math.max(0, v['clients'])) }), ...(fini(v['commande']) && { commande: v['commande'] }), ...(fini(v['vin']) && { vin: v['vin'] }), ...(estObjet(v['envies']) && { envies: parRessource(v['envies'], (x) => (fini(x) && x >= 0 ? x : null)) }),
     ...(Array.isArray(v['achats']) && { achats: liste(v['achats']).flatMap((x): AchatMaison[] => (fini(x['pas']) && texte(x['quoi']) && fini(x['prix']) ? [{ pas: x['pas'], quoi: x['quoi'] as string, prix: x['prix'], ...(x['fete'] === true && { fete: true }) }] : [])) }),
     ...(fini(v['emprunte']) && { emprunte: v['emprunte'] }), ...((t) => (estObjet(t) && fini(t['capital']) && t['capital'] >= 0 && fini(t['maj']) ? { dette: { a: t['a'] === 'toi' ? ('toi' as const) : ('marchand' as const), capital: t['capital'], prete: fini(t['prete']) ? t['prete'] : t['capital'], courus: fini(t['courus']) ? Math.max(0, t['courus']) : 0, maj: t['maj'], depuis: fini(t['depuis']) ? t['depuis'] : t['maj'], ...(t['vendu'] === true && { vendu: true }) } } : {}))(v['dette']),
-    ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
+    ...(fini(v['cadeau']) && { cadeau: v['cadeau'], ...(v['aime'] === true && { aime: true as const, ...(fini(v['fois']) && v['fois'] > 0 && { fois: Math.min(Math.max(...Object.values(FOIS_BIJOU)), v['fois']) }) }) }), ...(estObjet(q) && fini(q['pas']) && { demande: { pas: q['pas'], ouverte: q['ouverte'] === true } }), ...(estObjet(p) && fini(p['pas']) && CAUSES.includes(p['cause']) && { part: { pas: p['pas'], cause: p['cause'] as CauseDepart } }),
     ...(fini(v['libre']) && { libre: v['libre'] }), an: nombres(v['an'], ANNEE_VIDE), ...(estObjet(v['avant']) && { avant: nombres(v['avant'], ANNEE_VIDE) }),
   };
 }
@@ -441,7 +450,7 @@ function villageLu(v: unknown): EtatVillage | null {
     ...(estObjet(taux) && { taux: Object.fromEntries(Object.entries(taux).filter(([k, n]) => Object.hasOwn(IMPOTS, k) && fini(n)).map(([k, n]) => [k as IdImpot, Math.round(cent(n, 0))])) as Taux }), ...(fini(v['grace']) && { grace: v['grace'] }),
     estime: cent(v['estime'], 50), reputation: cent(v['reputation'], 50), parties: Number.isSafeInteger(v['parties']) ? Math.max(0, v['parties'] as number) : 0,
     journal: liste(v['journal']).flatMap((x): FaitVillage[] => (fini(x['pas']) && FAITS.includes(x['quoi']) ? [{ pas: x['pas'], quoi: x['quoi'] as CleEvenement, ...(texte(x['nom']) && { nom: x['nom'] as string }), ...(fini(x['estime']) && { estime: x['estime'] }), ...(fini(x['reputation']) && { reputation: x['reputation'] }) }] : [])),
-    ...(zones.length && { zones }), ...(estObjet(communs) && { communs: Object.fromEntries(Object.entries(communs).filter((x): x is [string, number] => fini(x[1])).map(([k, n]) => [k, Math.min(1, Math.max(0, n))])) }), ...(partis.length && { partis }), ...marcheLu(v), livre: nombres(v['livre'], LIVRE_VIDE),
+    ...(zones.length && { zones }), ...(Number.isSafeInteger(v['derniereZone']) && (v['derniereZone'] as number) > 0 && { derniereZone: v['derniereZone'] as number }), ...(estObjet(communs) && { communs: Object.fromEntries(Object.entries(communs).filter((x): x is [string, number] => fini(x[1])).map(([k, n]) => [k, Math.min(1, Math.max(0, n))])) }), ...(partis.length && { partis }), ...marcheLu(v), livre: nombres(v['livre'], LIVRE_VIDE),
   };
 }
 /** Relit une famille. Null : elle n'est pas lisible, et s'en va sans rien casser. */
@@ -471,7 +480,7 @@ function familleLue(b: Brut): Famille | null {
       meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison),
       chantier: chantierLu(c),
     }),
-    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }), ...(fini(b['derniers']) && { derniers: b['derniers'] }),
+    ...(chemins && Object.keys(chemins).length && { chemins }), ...(chez && compte && { compte }), ...(texte(b['fondateur']) && { fondateur: b['fondateur'] as string }), ...(texte(b['arrives']) && { arrives: b['arrives'] as string }), ...(fini(b['derniers']) && { derniers: b['derniers'] }),
   };
 }
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */

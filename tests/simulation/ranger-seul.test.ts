@@ -37,7 +37,7 @@ describe('le personnage du joueur, sans rien à faire', () => {
     expect(parTerre(e, 'bois')).toBe(0);
     expect(range(e, D.buchers, 'bois')).toBe(12);
     expect(phrases).toContain('Va ranger le bois');
-    expect(phrases).toContain('Range le bois au bûcher');
+    expect(phrases).toContain('Range le bois à la halle');
     verifierComptes(e);
     // Tout est rangé : il ne touche plus à rien, et rien ne passe d'un rangement à l'autre.
     const contenus = e.simulation!.stocks.map((s) => s.contenu);

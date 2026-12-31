@@ -34,6 +34,13 @@ const TRACES = {
   plume: COMMUNES.plume,
   anneaux: 'M9 8a5 5 0 1 0 0 10A5 5 0 0 0 9 8zM15 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
   pierre: 'M6.500 20V10a5.500 5.500 0 0 1 11 0v10M3.500 20h17M10 10.500h4M10 14h4',
+  // Les six places où se porte quelque chose, tant qu'elles sont vides.
+  place_tete: 'M4 18V8l4 4 4-7 4 7 4-4v10z',
+  place_cou: 'M5 4c0 7 3 10 7 10s7-3 7-10M12 14v2M12 16l2.500 2.500L12 21l-2.500-2.500z',
+  place_habit: 'M9 4c1 1.500 5 1.500 6 0l5.500 3-2.300 4.500L16 10.500V20H8v-9.500l-2.200 1L3.500 7z',
+  place_manteau: 'M9 4c1 1.500 5 1.500 6 0l5 3v13h-5V11l-3 9-3-9v9H4V7z',
+  place_poignet: 'M12 7c5 0 8 2 8 5s-3 5-8 5-8-2-8-5 3-5 8-5zM12 10c3 0 5 .8 5 2',
+  place_doigt: 'M12 8a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM9 5l3-2 3 2-3 3z',
   baisse: 'M4 6l6 6.500 3.500-3.500L20 16.500M20 11v5.500h-5.500',
 } as const;
 export type NomIconeRoyaume = keyof typeof TRACES;

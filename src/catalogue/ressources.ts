@@ -1,7 +1,7 @@
 import { METIERS } from '../donnees/metiers';
 import { type CapaciteReserve, type CapaciteTresor, MEUBLES } from '../donnees/meubles';
 import { ficheMobilier } from '../donnees/mobilier';
-import { COPRODUCTIONS, RECETTES_FINITIONS, SORTES_BIJOUX, TRANSFORMATIONS, type Transformation } from '../donnees/recettes';
+import { COPRODUCTIONS, RECETTES_FINITIONS, TRANSFORMATIONS, estBijou, type Transformation } from '../donnees/recettes';
 import { type FicheRessource, GROUPES, type GroupeRessource, type IdRessource, RESSOURCES, TERRAINS } from '../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../economie';
 import { type Addition, chiffrer, coutsDe, prixEnClair } from './couts';
@@ -68,9 +68,8 @@ export interface Fabrication extends Addition {
   objets?: readonly string[];
 }
 
-/** Comment on la fabrique. Vide : elle se récolte ou s'achète. Les bijoux ont une recette par sorte. */
+/** Comment on la fabrique. Vide : elle se récolte ou s'achète. */
 export function fabricationsDe(id: IdRessource): Fabrication[] {
-  if (id === 'bijoux') return Object.values(SORTES_BIJOUX).map((b) => ({ ...chiffrer(b, { titre: b.nom }), lieu: b.atelier }));
   const parUnite = `Soit ${prixEnClair(ressource(id).valeur)} par ${RESSOURCES[id].unite}.`;
   const t = transformationDe(id);
   if (t) {
@@ -90,7 +89,7 @@ export function fabricationsDe(id: IdRessource): Fabrication[] {
 }
 
 export interface Usages {
-  ressources: { r: EntreeRessource; /** Ce qui s'en sert, si ce n'est pas la ressource elle-même : une sorte de bijou. */ nom?: string }[];
+  ressources: { r: EntreeRessource }[];
   finitions: EntreeFinition[];
   meubles: EntreeCatalogue[];
   construction: EntreeCatalogue[];
@@ -110,10 +109,6 @@ export function indexerUsages(entrees: readonly EntreeCatalogue[], couts: (e: En
   };
   const chaque = (materiaux: object, f: (u: Usages) => void): void => (Object.keys(materiaux) as IdRessource[]).forEach((id) => f(de(id)));
   for (const r of listerRessources().flatMap((g) => g.entrees)) {
-    if (r.id === 'bijoux') {
-      for (const b of Object.values(SORTES_BIJOUX)) chaque(b.materiaux, (u) => u.ressources.push({ r, nom: b.nom }));
-      continue;
-    }
     const t = transformationDe(r.id);
     chaque((t ?? coproductionDe(r.id))?.materiaux ?? {}, (u) => u.ressources.push({ r }));
   }
@@ -126,9 +121,8 @@ export function indexerUsages(entrees: readonly EntreeCatalogue[], couts: (e: En
 
 export function chercherRessources(texte: string): EntreeRessource[] {
   const correspond = filtreTexte(texte);
-  // « bijou au diamant » trouve les bijoux.
-  const autresNoms = (r: EntreeRessource): string[] =>
-    r.id === 'bijoux' ? Object.values(SORTES_BIJOUX).map((b) => b.nom) : [];
+  // « bijou » trouve aussi l'anneau, et « bijou au diamant », au singulier, le bijou au diamant.
+  const autresNoms = (r: EntreeRessource): string[] => (estBijou(r.id) ? ['Bijou', ...RESSOURCES[r.id].compte] : []);
   return listerRessources().flatMap((g) => g.entrees).filter((r) => correspond(r.nom) || autresNoms(r).some((n) => correspond(r.nom, n)));
 }
 

@@ -4,6 +4,7 @@ import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type CibleAgir, PAUSE } from './fiches';
 import { estAtelier, estMinerale, ficheMinerale } from './fours';
+import { avecLieu } from './lieux';
 import { type Alerte, ID_JOUEUR, allerA, creuser, exploiterFilon, faireEffondrer, lancerFournee, lireEtages, lireFours, menerFournee, ordonner, roche } from './lectures';
 import { type PointRoche, aNommerDessous, ficheRoche, questionEffondrement } from './mine';
 import type { Travail } from './outils/pinceau';
@@ -109,7 +110,7 @@ export class RecolteMinerale extends Recolte {
     const c = this['cible'];
     const { qui } = this.session.dictee;
     const id = c && 'exterieurId' in c ? c.exterieurId : c && 'meubleId' in c ? c.meubleId : null;
-    if (id !== null && estMinerale(this.pays, id)) return ficheMinerale(this.pays, id);
+    if (id !== null && estMinerale(this.pays, id)) return avecLieu(this.pays, c!, ficheMinerale(this.pays, id));
     if (c && 'roche' in c && qui && this.session.etages.lieu) {
       const f = ficheRoche(this.pays, c.roche, qui);
       return f && !f.note && !this.pays.horloge.vitesse ? { ...f, note: PAUSE } : f;

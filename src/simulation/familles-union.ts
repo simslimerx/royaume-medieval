@@ -193,5 +193,10 @@ export function maisonsPrises(etat: EtatJeu): ReadonlySet<string> {
   }
   return r;
 }
+/** Ce meuble posé est-il chez une famille, dans une maison louée ou vendue, ou sur sa parcelle ? Le joueur n'en dispose plus. */
+export function meubleDeFamille(etat: EtatJeu, x: MeublePose): boolean {
+  if (x.maisonId) return occupants(etat).some((f) => f.terre?.maisonId === x.maisonId);
+  return chezUneFamille(etat, x.x, x.y);
+}
 /** Cette case est-elle dans la parcelle d'une famille ? */
 export const chezUneFamille = (etat: EtatJeu, x: number, y: number): boolean => occupants(etat).some(({ terre }) => { const p = terre?.parcelle; return !!p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; });

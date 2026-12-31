@@ -55,7 +55,7 @@ describe('« Aujourd’hui » et les champs', () => {
     expect([p.rangee('champs')!.textContent, p.rangee('champs')!.getAttribute('aria-expanded'), p.voir()]).toEqual([v.champs.phrase, 'false', []]);
     p.rangee('champs')!.click();
     expect(p.voir()).toHaveLength(4);
-    expect(p.texte()).toMatch(/Champ de légumesMûr dans/);
+    expect(p.texte()).toMatch(/Champ de raves \dMûr dans/);
   });
   it('« Travaux en cours » ne compte plus ce qui pousse', () => {
     const n = lireRoyaume(avec())!.ouvrages.length;

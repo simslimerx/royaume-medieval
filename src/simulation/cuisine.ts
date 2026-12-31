@@ -16,6 +16,7 @@ import { type Monde, RIEN, memoire, nouvelId, noter, quantite } from './monde';
 import { heuresDuPlat } from './rangement';
 import { boisSec } from './roles';
 import { boireATable } from './soif';
+import { vinATable } from './vin';
 import { conteneursDe, prendre, rationsUnite, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { estInaccessible } from './travaux';
@@ -63,15 +64,15 @@ function feuPourRecette(m: Monde, p: Vec, sorte: SorteFeu): Stock | null {
 const logementDuFeu = (m: Pick<Monde, 'etat'>, s: Stock): string | null => conteneursDe(m.etat).get(s.id)?.maisonId ?? null;
 /** Part du bois ordinaire que mange ce feu : un garde-feu tout près en épargne. */
 export const boisDuFeuIci = (m: Pick<Monde, 'etat' | 'sim'>, s: Stock): number => (1 - effetIci(m.etat, 'epargne_bois', s, logementDuFeu(m, s))) * (1 - boisSec(m, s));
-const maisonDe = (m: Pick<Monde, 'etat'>, p: Vec): string | null => logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
+export const maisonDe = (m: Pick<Monde, 'etat'>, p: Vec): string | null => logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
 /** Goût en plus quand on mange près du vaisselier. */
 export const goutDeLaTable = (m: Pick<Monde, 'etat'>, p: Vec): number => effetIci(m.etat, 'gout', p, maisonDe(m, p));
-/** Un verre au repas, tiré des pichets d'à côté s'ils gardent de la bière ou du vin. Rend l'entrain gagné. */
+/** Un verre au repas, tiré des pichets d'à côté s'ils gardent de la bière ou du vin. Rend l'entrain gagné. Dans un pays qui s'est mis au vin, c'est `vinATable` qui le sert. */
 export function boire(m: Monde, p: Personne): number {
   if (p.statut === 'libre') return 0;
   for (const f of meublesActifs(m.etat, 'entrain_boisson', p, maisonDe(m, p))) {
     const s = stockDe(m, `k:${f.id}`);
-    const r = s && (['biere', 'vin'] as const).find((x) => quantite(s.contenu, x) > RIEN);
+    const r = s && (['biere', 'vin'] as const).find((x) => quantite(s.contenu, x) > RIEN && !(x === 'vin' && m.sim.vin));
     if (!s || !r) continue;
     const q = Math.min(CUISINE.verre, quantite(s.contenu, r));
     prendre(m, s, r, q);
@@ -94,6 +95,7 @@ function reconnaitre(m: Monde, plat: Contenu, cuit: boolean, feu: Stock | undefi
   const seigle = (garde.seigle ?? 0) > (garde.ble ?? 0) + (garde.orge ?? 0) + (garde.avoine ?? 0);
   if (four && legumes > 0 && rations('viande') > 0) return 'potee';
   if (four && rations('poisson') > 0) return 'poisson_grille';
+  if (rations('riz') > 0 && rations('riz') >= rations('ble') + rations('farine') && legumes > 0) return 'riz_legumes';
   if (grain > legumes) return seigle ? 'pain_noir' : four ? 'pain_blanc' : 'bouillie';
   return 'soupe';
 }
@@ -127,7 +129,8 @@ export function mangerAuPlat(m: Monde, p: Personne, rejoindre: Rejoindre): Perso
   const { gout } = PALIERS[recetteDe(plat.recette).palier];
   const verre = boire(m, r.p);
   const mangeur: Personne = { ...r.p, chemin: [], moral: borner(p.moral + (Math.min(1, gout * (1 + goutDeLaTable(m, r.p))) - p.moral) * MORAL.pas + verre), besoins: { ...p.besoins, faim: borner(p.besoins.faim - q * FAIM_PAR_RATION) }, activite: { ...p.activite, etape: 'faire', cuit: true, reste: REPAS_SERVI } };
-  return profiter(m, m.sim.soif ? boireATable(m, mangeur, verre > 0) : mangeur, plat.recette);
+  const servi = verre > 0 ? mangeur : vinATable(m, mangeur);
+  return profiter(m, m.sim.soif ? boireATable(m, servi, verre > 0) : servi, plat.recette);
 }
 /** Rations déjà cuites : à compter avec les vivres. */
 export const rationsPretes = (sim: { cuisine?: { plats: readonly Plat[] } } | undefined): number => sim?.cuisine?.plats.reduce((s, x) => s + x.rations, 0) ?? 0;
@@ -173,7 +176,8 @@ function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire
       const u = rationsUnite(ressourceDe(i), true);
       return l.parRation ? l.parRation * rations * aromates : u > 0 ? ((l.part ?? 0) * rations) / tire / u : Infinity;
     };
-    const i = l.choix.find((x) => reste(x) >= voulu(x) - 1e-9);
+    // Un légume de serre vaut un légume, et se gâte plus vite : il passe devant.
+    const i = l.choix.flatMap((x): Ingredient[] => (x === 'legume' ? ['legumes_serre', x] : [x])).find((x) => reste(x) >= voulu(x) - 1e-9);
     if (!i) {
       manque.push(l.choix.at(-1)!);
       continue;

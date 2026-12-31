@@ -1,6 +1,6 @@
 import { h } from '../dom';
 import { icone } from '../icones';
-import { type VueFamille, type VueFamilles, type VueLaissee, appelerFamille, donnerVivres, gens, lireFamilles, maisonsVides, offrirCadeau, racheterMaison, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
+import { type VueFamille, type VueFamilles, type VueLaissee, appelerFamille, cleDeLeurMaison, donnerVivres, gens, lieuDe, lireFamilles, nomDonne, nomDuLieu, maisonsVides, offrirCadeau, racheterMaison, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
 import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
@@ -73,6 +73,12 @@ export function creerFamilles(o: Outils): Rubrique {
   // ── Chacune, et sa fiche
   /** « 48 pièces par an », ou pourquoi ils ne paient rien en ce moment. */
   const loyer = (f: VueFamille): string => (/^(Pas de loyer|Premier loyer|Tu )/.test(f.loyerDit) ? sansPoint(f.loyerDit) : `${nombre(f.loyer)} pièces par an`);
+  /** « La Boulange », « Maison 2 » ; undefined : elle n'est pas bâtie. Sur leur terre, sans nom à elle, c'est « Maison des Huet » : rien de plus à dire. */
+  const maisonDe = (id: string): string | undefined => {
+    const brute = etat?.simulation?.familles?.familles.find((x) => x.id === id);
+    const cle = brute ? cleDeLeurMaison(brute) : null;
+    return !etat || cle === null || !lieuDe(etat, cle) ? undefined : nomDonne(etat, cle) ?? (brute!.maison && brute!.terre?.facon !== 'maison' ? 'Sans nom' : nomDuLieu(etat, cle));
+  };
   function fiche(f: VueFamille): (HTMLElement | null)[] {
     const { compte: c, chantier: t } = f;
     const renvoi = c?.renvoyable && o.peutAgir ? std.demanderOui({ question: `Renvoyer les ${f.nom} ?`, sous: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.', sansRetour: true,
@@ -89,6 +95,7 @@ export function creerFamilles(o: Outils): Rubrique {
         f.terre ? ['Terre', `${majuscule(prix!.replace(/^Terre /, ''))}${surface ? `, ${surface}` : ''}`] : null,
         f.terre && !/achet/.test(f.terre) ? ['Loyer', loyer(f)] : c?.du ? ['Te doivent', `Encore ${nombre(c.du)} pièces, sur leur terre`] : null,
         c?.argent.dette ? [c.argent.dette.a === 'toi' ? 'Prêt' : 'Dette', c.argent.dette.a === 'toi' ? `Te doivent ${nombre(c.argent.dette.du)} pièces` : `${nombre(c.argent.dette.du)} pièces au marchand`, true] : null,
+        maisonDe(f.id) ? ['Maison', maisonDe(f.id)!] : null,
         ['Famille', f.membres.map((m) => m.nom).join(', ')],
       ]),
       qui.gestes(

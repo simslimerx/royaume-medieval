@@ -709,3 +709,9 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 - **Construire** : refait plus tard, au chapitre 6, avec un seul catalogue à la place des quatre onglets. Rien n'y change au chapitre 5.
 - **Nommer des zones** : au chapitre 6. Donner un nom à une maison ou à une zone commune, et retrouver ce nom dans les nouveaux menus et dans Royaume.
 - **Mettre en ligne** : tout ce qui touche au transport ou au stockage passe d'abord par le vérificateur, avant d'être en ligne.
+
+### Réponses du créateur (31 décembre)
+
+- **Pays sans calcaire** : laisser, mais le dire. Pas de nouvelle source de chaux, le marchand n'en vend pas, et les recettes qui en demandent la gardent. Seuls le four de verrier et le four du village se font sans chaux.
+- **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
+- **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.

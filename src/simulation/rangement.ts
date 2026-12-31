@@ -10,12 +10,14 @@ import type { IdCulture, Stock } from './contrat';
 import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
+import { gardeDuVin } from './vin';
 import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, RANGEMENTS_NEUFS, SALE, TENUE, lieuDuType } from './donnees/rangement';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
 import { type Commune, GRAINS, LEGUMES, communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { gardeAuSel } from './metiers';
-import { nomDuBatiment, placeOuverte } from './entrepots';
+import { placeOuverte } from './entrepots';
+import { nomDuBatiment } from './noms-lieux';
 import { plusAuSel } from './roles';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
@@ -53,6 +55,8 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
 }
 /** Part perdue chaque jour. */
 export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
+  // Au tonneau, le vin se bonifie : il ne s'en perd plus, dès que le pays s'est mis au vin. À terre, dans ses tonnelets fermés, il attend qu'on le rentre.
+  if (r === 'vin' && m.sim.vin && (gardeDuVin(m, s) || s.genre === 'sol')) return 0;
   const [lieu, type] = [lieuDuStock(m, s), typeDe(m, s)];
   // Sans sel, le saloir garde comme il a toujours gardé ; avec, mieux.
   const j = dureeDe(r, lieu, type) * plusAuSel(m, s, type, r) * gardeAuSel(m, r, type);

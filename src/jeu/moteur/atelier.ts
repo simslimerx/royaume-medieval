@@ -364,12 +364,12 @@ const PERIODE_ATELIER = 1 / 0.32;
 const panaches = new Map<string, Boite>();
 /**
  * Meule, four, puits que l'on creuse. Au feu, le corps ne bouge pas : une seule image. Flammes et fumées, au-dessus, ont les leurs, petites
- * et moins fines, qui bouclent.
+ * et moins fines, qui bouclent. La verrière d'une serre, elle aussi au-dessus, ne bouge pas.
  */
 function contenuOuvrage(cle: string, s: Extract<Sujet, { genre: 'exterieur' }> & { ouvrage: Ouvrage }): Contenu {
   const objets = creerExterieur(s.type, 0, 0, s.angle, { ...s, ...s.ouvrage });
   const c = regrouper(cle, objets);
-  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut' && s.ouvrage.atelier !== 'ameliorer') {
+  for (const g of c.groupes) if (g.objets[0]!.couche === 'exterieurHaut' && s.ouvrage.atelier !== 'ameliorer' && !surPlace(s.type)) {
     const nom = [s.type, s.modele, s.graine, s.angle, s.echelle, s.ouvrage.atelier].join('|');
     let boite = panaches.get(nom);
     if (!boite) {
@@ -596,7 +596,7 @@ function rayonEssai(s: Sujet): Boite {
     const f = ficheExterieur(s.type);
     const r = f?.mode === 'pose' ? Math.max(1.7, f.rayon * 1.7 + (f.portee ?? 0)) : 2;
     // La fumée d'un atelier s'en va bien au-delà de lui.
-    return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, (r + (s.ouvrage ? 1.6 : 0)) * s.echelle);
+    return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, (r + (s.ouvrage && !surPlace(s.type) ? 1.6 : 0)) * s.echelle);
   }
   if (s.genre === 'lieu') return agrandir({ x0: 0, y0: 0, x1: 0, y1: 0 }, s.lieu.rayon * 1.6 + 2);
   // La litière et la cloison du râtelier vont bien plus loin que lui.
@@ -694,6 +694,8 @@ const debordent = new Set<string>();
 type SujetDeFamille = Extract<Sujet, { genre: 'exterieur' | 'trace' | 'meuble' }>;
 const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.modele}`;
 
+/** Une serre ne fume pas, et tient toujours dans la même place, quoi qu'il y pousse : la table des familles vaut pour tous ses états. */
+const surPlace = (type: string): boolean => type.endsWith('_serre');
 /** Demi-côté de la place d'un arbre qui grandit : celle de l'adulte rapetissée de `k`, à tous les angles, et de quoi loger son tuteur. */
 export const placeDuJeune = (adulte: readonly [number, number, number, number], k: number): number => k * Math.hypot(Math.max(-adulte[0], adulte[2]), Math.max(-adulte[1], adulte[3])) * 0.86 + 0.46;
 /**
@@ -702,7 +704,7 @@ export const placeDuJeune = (adulte: readonly [number, number, number, number], 
  */
 function placesDeFamille(s: Sujet): readonly Boite[] | null {
   // Par terre, un objet n'a plus la place des siens.
-  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails) || ('couche' in s && s.couche) || ('ouvrage' in s && s.ouvrage)) return null;
+  if (('decroche' in s && s.decroche) || ('portails' in s && s.portails) || ('couche' in s && s.couche) || ('ouvrage' in s && s.ouvrage && !surPlace(s.type))) return null;
   if ((s.genre !== 'exterieur' && s.genre !== 'trace' && s.genre !== 'meuble') || (s.genre === 'meuble' && (s.l || s.h))) return null;
   const f = FAMILLES[cleFamille(s)];
   if (!f) return null;

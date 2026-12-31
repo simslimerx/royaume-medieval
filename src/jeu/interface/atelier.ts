@@ -181,6 +181,7 @@ function choseDe(etat: EtatJeu, f: VueFour, o: OffreFour, r: Recette): ChoseVue 
   };
 }
 const PERSONNE = /personne/;
+const attendVendange = (q: VueFournee): boolean => /la prochaine vendange/.test(q.raison ?? '');
 function ouvrageDe(etat: EtatJeu, f: VueFour, q: VueFournee): OuvrageVue {
   const r = recetteDe(q.recette)!;
   const reste = matieresDe(q, true).filter((m) => m.a < m.faut);
@@ -190,14 +191,16 @@ function ouvrageDe(etat: EtatJeu, f: VueFour, q: VueFournee): OuvrageVue {
   const temps = q.etape === 'charger' ? dureeTotale(travail(r.ouvrage * fait + r.visites * r.visite + r.sortir), r.cuisson) : q.etape === 'cuire' ? dureeTotale(0, q.heures ?? 0) : dureeTotale(travail(r.sortir * fait), 0);
   const seulAuFeu = q.etape === 'cuire' && PERSONNE.test(q.phrase);
   const par = q.personneId === undefined ? lui?.nom ?? 'Personne' : q.personneId === ID_JOUEUR ? 'Toi' : etat.simulation!.personnes.find((p) => p.id === q.personneId)?.nom ?? 'Quelqu’un';
-  const etatDit = q.raison ? q.raison.replace(/\.$/, '')
+  // Au pressoir, le raisin attend l'année suivante : la phrase entière est en haut de la fenêtre (`note`), et rien ne va mal.
+  const vendange = attendVendange(q);
+  const etatDit = vendange ? 'Attend la prochaine vendange' : q.raison ? q.raison.replace(/\.$/, '')
     : seulAuFeu ? 'Personne ne le surveille'
     : q.etape === 'charger' && reste.length ? 'On apporte les matières'
     : q.personneId !== undefined ? 'Au travail'
     : q.etape === 'charger' ? 'Tout est là, à son tour'
     : q.etape === 'cuire' ? 'Se fait tout seul' : 'Fini, il reste à le sortir';
   return {
-    id: q.id, recette: q.recette, nom: q.nom, sort: q.sort, etat: etatDit, avance: q.personneId !== undefined, temps, par, mal: !!q.raison || seulAuFeu, part: q.avancement, matieres: q.etape === 'charger' && reste.length ? matieresDe(q, true) : [],
+    id: q.id, recette: q.recette, nom: q.nom, sort: q.sort, etat: etatDit, avance: q.personneId !== undefined, temps, par, mal: (!!q.raison && !vendange) || seulAuFeu, part: q.avancement, matieres: q.etape === 'charger' && reste.length ? matieresDe(q, true) : [],
     mener: q.personneId !== ID_JOUEUR && menerFournee(etat, q.id).ok, presse: q.priorite === 3, annulable: q.annulable,
   };
 }
@@ -230,8 +233,8 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   return {
     objetId: f.objetId, type: f.type, titre: TITRES[f.type]!, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
     dit: !qui ? 'Personne' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}`,
-    sans: qui?.sait ? null : oblige ? { titre: `Pas ${deNu(nomMetier)} chez toi`, sous: `Cloue un avis au babillard pour ${metier === 'fileuse' ? 'la' : 'le'} faire venir` } : { titre: `${majuscule(un(metier))} ferait mieux`, sous: mieuxAvec(f) },
-    probleme: refus ?? null, note: f.attend ?? null,
+    sans: qui?.sait ? null : oblige ? { titre: `Pas ${deNu(nomMetier)} chez toi`, sous: f.conseil?.replace(/\.$/, '') ?? `Cloue un avis au babillard pour ${metier === 'fileuse' ? 'la' : 'le'} faire venir` } : { titre: `${majuscule(un(metier))} ferait mieux`, sous: [mieuxAvec(f), f.conseil?.replace(/\.$/, '')].filter(Boolean).join('. ') },
+    probleme: refus ?? null, note: f.attend ?? (f.fournee && attendVendange(f.fournee) ? f.fournee.raison! : null),
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,
     suite: q?.encore ? [{ recette: q.recette, nom: q.nom, sort: q.sort, fois: q.encore }] : [],
     sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || TITRES[f.type]!, choses: x }] : []; }),

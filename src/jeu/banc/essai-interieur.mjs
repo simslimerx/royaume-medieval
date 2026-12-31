@@ -69,8 +69,9 @@ for (const n of cas) {
       // Les meubles sont peints sous le toit fermé…
       const siens = meubles.filter((q) => q.maisonId === maison.id).map((q) => `m:${q.id}`);
       const images = () => siens.map((id) => m.fiches.voir(m.suivis.get(id)?.courante ?? '')).map((f) => !!f && f.fiche.parties.filter((p) => !p.reflet).every((p) => m.images.a(`${p.cles.jour}#j0@${p.palierBase}:0,0`) || m.images.a(`${p.cles.nuit}#n0@${p.palierBase}:0,0`)));
-      for (const t = performance.now(); performance.now() - t < 40000 && !images().every(Boolean); await attendre(50));
-      if (!images().every(Boolean)) throw new Error(`les meubles de ${maison.id} ne sont pas peints d'avance : ${images().filter(Boolean).length} sur ${siens.length}`);
+      // Ils passent après le sol fin : le compte reste à zéro longtemps, puis tout vient d'un coup. Ce n'est qu'une mise en place, on laisse le temps à une machine chargée, comme plus haut.
+      for (const t = performance.now(); performance.now() - t < 180000 && !images().every(Boolean); await attendre(50));
+      if (!images().every(Boolean)) throw new Error(`les meubles de ${maison.id} ne sont pas peints d'avance : ${images().filter(Boolean).length} sur ${siens.length} ; images : ${Math.round(m.images.poids / 1e6)} Mo sur ${Math.round(m.images.plafond / 1e6)}, toit ${m.toits.get(maison.id)?.t}, prêt : ${m.pret()}`);
       // … puis la mémoire déborde : tout ce que l'écran ne montre pas est jeté.
       const { plafond } = m.images;
       m.images.plafond = 1;

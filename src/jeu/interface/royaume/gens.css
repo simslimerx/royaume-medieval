@@ -136,3 +136,6 @@ button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .pot-r { height: 44px; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .pot-r i { width: 28px; height: 28px; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .lettre-famille { padding: 11px 13px; font-size: 14.5px; line-height: 1.4; }
+/* Lieux : sans pancarte, la ligne est un peu pâle, et se lit encore. */
+.lieux-r .sans-pancarte > :is(.icone, span) { opacity: 0.72; }
+.lieux-r .fiche-std > .ligne-r { padding-inline: 0; }

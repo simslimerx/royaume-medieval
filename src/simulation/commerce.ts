@@ -1,15 +1,18 @@
 import { JOURS_ANNEE } from '../carte/contrat';
+import { IDS_BIJOUX } from '../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
-import { coutRessource } from '../economie';
+import { coutRessource, nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import { hacher } from '../rendu/alea';
+import { gardeEnGage } from './bijoux';
 import type { Contenu, Etal, MeubleEtal, Personne } from './contrat';
-import { meublesDuMarchand } from './mobilier';
+import { type MeubleAVendre, meublesAVendre, meublesDuMarchand } from './mobilier';
 import { outilsAVendre, vendreOutils } from './outils';
-import { champDans } from './champs';
+import { aFiler, champDans } from './champs';
 import { manqueEnTout } from './chantiers';
 import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
+import { IDS_HABITS } from './donnees/habits';
 import { COUPLE, ELEVAGE, type EspeceElevage } from './donnees/elevage';
 import type { Enclos } from './elevage-etat';
 import { babillardDe } from './embauche';
@@ -27,6 +30,8 @@ import { NIVEAUX_RICHESSE } from './donnees/richesse';
 import { attraitsDe, marchandVient } from './estime';
 import { estOffert, niveauDesChoses } from './richesse';
 import { cireParAn } from './ruches';
+import { VIN } from './donnees/vin';
+import { ouvrirVin, qualiteDuVin, seMetAuVin, vendreVin } from './vin';
 import { rejoindreEnVisite, trouverEntree } from './visites';
 
 /** Vendre et acheter au marchand ambulant. Une vraie personne : elle entre à pied, tient son étal jusqu'au soir, et repart. */
@@ -43,20 +48,36 @@ export function prochainPassage(jour: number, reputation?: number): { jour: numb
 }
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
 export const prixVente = (r: IdRessource): number => coutRessource(r) * (ATTENDUES.has(r) ? MARCHAND.cher : MARCHAND.vente);
-export const ilAchete = (r: IdRessource): boolean => RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee';
+/** `vin` : le pays s'est mis au vin (`Simulation.vin`) ; il en achète alors, au prix de son âge. */
+export const ilAchete = (r: IdRessource, vin = false): boolean => (r === 'vin' ? vin : RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
 export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));
 /** Aimé chez soi et bien vu au loin, on vend un peu mieux et l'on paie un peu moins : un dixième au plus (`attraitsDe`). */
-export interface Faveur { achat: number; vente: number }
+export interface Faveur { achat: number; vente: number; /** Combien de fois sa valeur ordinaire il paie le vin qui a vieilli. Absent : une. */ vin?: number }
 const SANS_FAVEUR: Faveur = { achat: 1, vente: 1 };
-const faveurDe = (m: Pick<Monde, 'sim'>): Faveur => { const v = m.sim.familles?.village; if (!v) return SANS_FAVEUR; const { achat, vente } = attraitsDe(v.estime, v.reputation); return { achat, vente }; };
+const faveurDe = (m: Pick<Monde, 'sim'>): Faveur => { const v = m.sim.familles?.village; const vin = m.sim.vin && { vin: qualiteDuVin(m.sim.vin) }; if (!v) return vin ? { ...SANS_FAVEUR, ...vin } : SANS_FAVEUR; const { achat, vente } = attraitsDe(v.estime, v.reputation); return { achat, vente, ...vin }; };
+const enPlus = (r: IdRessource, f: Faveur): number => (r === 'vin' ? (f.vin ?? 1) : 1);
 /** Le compte d'un échange, en pièces entières : ce qu'on reçoit s'arrondit en dessous, ce qu'on paie au-dessus. */
 export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): { recu: number; paye: number } {
-  const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)), 0) * faveur.vente;
+  const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)) * enPlus(r, faveur), 0) * faveur.vente;
   const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0) * faveur.achat;
   return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
 }
+/**
+ * Ce qu'il peut payer pour ce panier. Sa bourse est la même pour tous, quoi que l'on possède ; mais une fois par passage, UN bijou plus cher qu'elle, que l'on met vraiment
+ * en vente, il le paie à part : il le revendra à la ville. Ce qu'on lui a vendu d'autre avant ou avec n'y change rien.
+ */
+export function peutPayer(bourse: number, vendre: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): number {
+  const aPart = (c: Contenu): number => Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(c, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)).filter((n) => n > MARCHAND.bourse));
+  return aPart(deja) > 0 ? bourse : bourse + aPart(vendre);
+}
+/** Ce qu'il peut devoir pour ce panier : l'habit le plus cher qu'on y met en vente, un seul, comme un chef-d'œuvre. Tout le reste tient dans sa bourse. */
+const enCredit = (vendre: Contenu, faveur: Faveur): number => Math.max(0, ...IDS_HABITS.filter((r) => quantite(vendre, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)));
+/** Ce qu'il doit, en six passages au plus. */
+export const dette = (reste: number): { reste: number; part: number } => ({ reste, part: Math.min(reste, Math.max(MARCHAND.versement, Math.ceil(reste / MARCHAND.passages))) });
+export const direCredit = (comptant: number, reste: number): string => `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(reste)}. Il t’en rendra ${dette(reste).part} à chaque passage, en six passages au plus.`;
+export const dejaEnDette = (reste: number): string => `Il te doit encore ${enPieces(reste)} : il ne prendra rien d’aussi cher avant de te les avoir rendues.`;
 /** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
 function raretes(graine: number, jour: number): Contenu {
   const { jourDeSaison } = saisonLe(jour);
@@ -105,12 +126,16 @@ export function quittees(m: Pick<Monde, 'sim' | 'etat' | 'climat'>, niveau: numb
   const enclos = m.sim.elevage?.enclos ?? [];
   const res = new Set((Object.entries(PRODUITES_ICI) as [IdRessource, readonly EspeceElevage[]][]).filter(([r, especes]) => quantite(m.sim.bilan.recolte, r) >= 1 - 1e-6 && enclos.some((e) => e.troupes.some((t) => especes.includes(t.espece))) && parAn(enclos, r, especes) >= apportee(r, niveau) - 1e-6).map(([r]) => r));
   const cire = m.sim.elevage?.ruches?.length ? cireParAn(m) : 0;
+  // Les tapis : dès que l'on en a tissé un chez soi, et tant que l'on a son métier à tisser.
+  if (quantite(m.sim.bilan.fabrique, 'tapis') >= 1 - 1e-6 && aFiler(m)) res.add('tapis');
   if (cire > 0 && cire >= apportee('cire', niveau) - 1e-6) res.add('cire');
   return res;
 }
+/** Du vin, une fois par saison, à qui s'est mis au vin. À part de ses tirages : le reste de sa charrette ne change pas. */
+const leVin = (m: Monde, jour: number): Contenu => (seMetAuVin(m) && saisonLe(jour).jourDeSaison === MARCHAND.jours[0] ? { vin: VIN.marchand } : {});
 /** Tout ce qu'il a dans sa charrette ce matin. */
 function charger(m: Monde, jour: number): Contenu {
-  const c = offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours));
+  const c = { ...offertes(m, marchandises(m.etat.carte!.graine, jour, !!m.sim.outils, !!m.sim.fours)), ...leVin(m, jour) };
   if (!m.sim.fours) return c;
   const etat = vue(m);
   const manque = new Set(manqueEnTout(etat).filter((x) => x.manque > 0).map((x) => x.ressource));
@@ -181,6 +206,20 @@ const sansHalte = ({ halte: _halte, reduite: _reduite, ...e }: Etal): Etal => e;
 /** L'heure où il remballe : le soir ; arrivé tard, d'un pays où la route est longue, il reste au moins trois heures. */
 export const fermeture = (m: Pick<Monde, 'sim' | 'heure'>, e: Etal): number =>
   e.etape === 'aller' ? MARCHAND.tard - MARCHAND.reste : Math.min(MARCHAND.tard, Math.max(MARCHAND.heures[1], Math.round(m.heure - (m.sim.pas - e.depuis) / 60) + MARCHAND.reste));
+export const enPieces = (n: number): string => `${nombre(n)} pièce${n >= 2 ? 's' : ''}`;
+/** « il t’a rendu 107 pièces, et t’en doit encore 533 ». */
+export const direDette = (doit?: { readonly reste: number; readonly part: number }, rendu = 0): string =>
+  !doit ? `il t’a rendu ${enPieces(rendu)} : il ne te doit plus rien` : rendu ? `il t’a rendu ${enPieces(rendu)}, et t’en doit encore ${nombre(doit.reste)}` : `il te doit encore ${enPieces(doit.reste)}, et t’en rend ${nombre(Math.min(doit.part, doit.reste))} à chaque passage`;
+/** Il s'installe, et rend d'abord une part de ce qu'il doit, à part de sa bourse du jour. */
+function installe(m: Monde, p: Personne, e: Etal): Personne {
+  const doit = m.sim.marchandDoit;
+  const rendu = doit && e.rendu === undefined ? Math.min(doit.reste, doit.part) : 0;
+  if (doit && rendu > 0) {
+    m.sim.pieces += rendu;
+    if (doit.reste > rendu) m.sim.marchandDoit = { ...doit, reste: doit.reste - rendu }; else delete m.sim.marchandDoit;
+  }
+  return { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas, ...(rendu > 0 && { rendu }) } };
+}
 /** Une minute du marchand ; null quand il a quitté le pays. */
 export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Personne): Personne | null {
   const e = p.etal!;
@@ -198,7 +237,7 @@ export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Perso
   if (e.halte) {
     if (m.sim.pas % 10 === 0 && !placeOuverte(m, e.halte, e.reduite)) return { ...p, chemin: [], etal: sansHalte(e) };
     const r = rejoindreEnVisite(m, p, { x: e.halte.x + HALTE.marchand.x, y: e.halte.y + HALTE.marchand.y, portee: 0.45 }, avancer);
-    return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
+    return r === 'arrive' ? installe(m, p, e) : r;
   }
   const but: Vec = babillardDe(m.etat, joueur) ?? joueur;
   // À vue du but, il cherche où s'installer ; sans place, il se tient debout, jamais au milieu d'un gué.
@@ -208,7 +247,7 @@ export function tenirEtal(m: Monde, p: Personne, avancer: (p: Personne) => Perso
     if (halte) return { ...p, chemin: [], etal: { ...e, ...halte } };
   }
   const r = rejoindreEnVisite(m, p, { x: but.x, y: but.y, portee: pres }, avancer);
-  return r === 'arrive' ? { ...p, chemin: [], etal: { ...e, etape: 'tenir', depuis: m.sim.pas } } : r;
+  return r === 'arrive' ? installe(m, p, e) : r;
 }
 
 // ───────────── L'écran ─────────────
@@ -233,6 +272,9 @@ export interface VueMarchand {
   raison?: string;
   pieces: number;
   bourse: number;
+  /** Ce qu'il te doit encore, pour un chef-d'œuvre ou un habit ; et ce qu'il vient d'en rendre, à ce passage. */
+  doit?: { readonly reste: number; readonly part: number };
+  rendu?: number;
   vendre: readonly OffreMarchand[];
   acheter: readonly OffreMarchand[];
   /** Ce qu'il a déjà acheté à ce passage, et la faveur qu'il fait : à passer à `compter`. */
@@ -240,15 +282,19 @@ export interface VueMarchand {
   faveur: Faveur;
   /** Meubles : ceux qu'il propose, avec leur prix (`acheterMeuble`). Absent tant que ce réglage est inactif. */
   meubles?: readonly MeubleEtal[];
+  /** Ce qu'il prendrait de ta maison, quand il est là (`conclureMarche`). */
+  aVendre: readonly MeubleAVendre[];
 }
 const TROP_LOIN = 'Approche-toi du marchand.';
 const SAISONS = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' } as const;
 /** Ce que l'on peut vendre : réserves et tas, pas le bois des feux ni ce que les gens portent. */
 function aVendre(m: Monde): Contenu {
   let c: Contenu = {};
-  for (const s of m.sim.stocks) if (s.genre !== 'foyer') for (const [r, q] of entrees(s.contenu)) if (ilAchete(r)) c = changer(c, r, q);
+  for (const s of m.sim.stocks) if (s.genre !== 'foyer') for (const [r, q] of entrees(s.contenu)) if (ilAchete(r, !!m.sim.vin)) c = changer(c, r, q);
   // Il ne prend pas les outils de bois.
   if (m.sim.outils && quantite(c, 'outils') > 0) c = changer(c, 'outils', Math.min(0, outilsAVendre(m) - quantite(c, 'outils')));
+  // Un bijou en gage ne se vend pas.
+  if (m.sim.prets) for (const r of IDS_BIJOUX) if (quantite(c, r) > 0) c = changer(c, r, -Math.min(quantite(c, r), gardeEnGage(m, r)));
   return c;
 }
 /** Tout l'onglet Commerce ; null tant que le jeu entier ne tourne pas. */
@@ -261,10 +307,10 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const c = saisonLe(la ? m.jour : jour);
   const achetes = la?.etal!.achetes ?? {};
   const faveur = faveurDe(m);
-  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
+  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * enPlus(ressource, faveur) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   return {
     date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !devantLEtal(m, la) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, aVendre: la ? meublesAVendre(m, la.etal!.bourse) : [], ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */
@@ -286,14 +332,20 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     if (!bonPanier(vendre) || !bonPanier(acheter) || (!entrees(vendre).length && !entrees(acheter).length)) return { raison: 'Choisis ce que tu échanges.' };
     const e = p.etal;
     const la = aVendre(m);
-    for (const [r, q] of entrees(vendre)) if (!ilAchete(r) || quantite(la, r) < q - 1e-6) return { raison: `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
+    for (const [r, q] of entrees(vendre)) if (!ilAchete(r, !!m.sim.vin) || quantite(la, r) < q - 1e-6) return { raison: `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
     for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
     const { recu, paye } = compter(vendre, acheter, e.achetes, faveurDe(m));
-    if (recu - paye > e.bourse) return { raison: `Il n’a que ${e.bourse} pièces dans sa bourse.` };
+    const max = peutPayer(e.bourse, vendre, e.achetes, faveurDe(m));
+    // Un habit trop cher pour sa bourse se paie en plusieurs fois, s'il ne doit rien déjà.
+    const comptant = Math.min(recu - paye, Math.floor(max));
+    const reste = recu - paye - comptant;
+    if (reste > enCredit(vendre, faveurDe(m))) return { raison: `Il n’a que ${max} pièces ${max > e.bourse ? 'pour cela' : 'dans sa bourse'}${enCredit(vendre, faveurDe(m)) ? ', et ne paie en plusieurs fois qu’un habit à la fois' : ''}.` };
+    if (reste > 0 && m.sim.marchandDoit) return { raison: dejaEnDette(m.sim.marchandDoit.reste) };
     if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
     let { coffre, achetes } = e;
     for (const [r, q0] of entrees(vendre)) {
       let q = q0;
+      if (r === 'vin') vendreVin(m, q0);
       for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
         const n = Math.min(q, quantite(s.contenu, r));
         if (n <= 0) break;
@@ -307,11 +359,13 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     for (const [r, q] of entrees(acheter)) {
       coffre = changer(coffre, r, -q);
       noter(m, 'achete', r, q);
+      if (r === 'vin') ouvrirVin(m);
       poserASol(m, r, q, p.x, p.y);
     }
-    m.sim.pieces += recu - paye;
-    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: e.bourse + paye - recu, coffre, achetes } });
-    if (!entrees(vendre).some(([r]) => estNourriture(r))) return undefined;
-    const jours = nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {});
-    return jours < MARCHAND.vivres ? { avis: `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` } : undefined;
+    m.sim.pieces += comptant;
+    if (reste > 0) m.sim.marchandDoit = dette(reste);
+    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: max - comptant, coffre, achetes } });
+    const jours = entrees(vendre).some(([r]) => estNourriture(r)) ? nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {}) : Infinity;
+    const avis = [reste > 0 ? direCredit(comptant, reste) : '', jours < MARCHAND.vivres ? `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` : ''].filter(Boolean).join(' ');
+    return avis ? { avis } : undefined;
   });

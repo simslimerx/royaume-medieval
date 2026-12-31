@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { ALIX, domaine, familles, jusqua, plait, quandIlsAttendent, unFoyer } from '../../src/jeu/banc/domaine';
-import { avecSim } from '../../src/jeu/banc/ferme';
+import { avecSim, donner } from '../../src/jeu/banc/ferme';
 import { auRang, regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerCarteFamille, etatMaison, loyerCourt, terreCourte } from '../../src/jeu/interface/carteFamille';
@@ -34,8 +34,7 @@ type Quoi = 'famille' | 'rencontre';
 function ouvrir(e: EtatJeu, quoi: Quoi, id: string) {
   const { s } = telephone(e);
   s.changerOutil('agir');
-  const nommes: string[] = [];
-  const carte = quoi === 'famille' ? creerCarteFamille(s, peintre, { nommer: (x) => void nommes.push(x) }) : creerCarteRencontre(s, peintre);
+  const carte = quoi === 'famille' ? creerCarteFamille(s, peintre) : creerCarteRencontre(s, peintre);
   (quoi === 'famille' ? s.familles : s.maFamille).ouvrir(id);
   let t = 0;
   const suivre = (): void => carte.suivre((t += 1000));
@@ -43,9 +42,9 @@ function ouvrir(e: EtatJeu, quoi: Quoi, id: string) {
   const racine = carte.element as unknown as FauxElement;
   const cle = (c: string): FauxElement | undefined => racine.tous().find((x) => x.dataset['cle'] === c);
   return {
-    s, nommes, racine, cle, suivre, carte, texte: () => dire(racine),
+    s, racine, cle, suivre, carte, texte: () => dire(racine),
     voix: () => racine.getAttribute('aria-label')!.replace(/[\u00a0\u202f]/g, ' '),
-    cles: () => racine.tous().filter((x) => x.balise === 'button' && !x.hidden && !['infos', 'fermer'].includes(x.dataset['cle']!)).map((x) => x.dataset['cle']),
+    cles: () => racine.tous().filter((x) => x.balise === 'button' && !x.hidden && !!x.dataset['cle'] && !['infos', 'fermer', 'nom'].includes(x.dataset['cle']!)).map((x) => x.dataset['cle']),
     toucher(c: string, attendre = true) { const b = cle(c); if (!b || b.disabled) throw new Error(`rien à toucher : ${c}`); b.click(); if (attendre) suivre(); },
   };
 }
@@ -54,16 +53,85 @@ const premiere = (e: EtatJeu) => familles(e)[0]!;
 const pas = (): number => village.simulation!.pas;
 const avecVillage = (e: EtatJeu, plus: Partial<S.EtatVillage>): EtatJeu => { const f = e.simulation!.familles!; return avecSim(e, { familles: { ...f, village: { ...f.village!, ...plus } } }); };
 
+/** Des bijoux dans une réserve à terre, près du personnage. */
+const avecBijoux = (e: EtatJeu, l: Partial<Record<S.IdBijou, number>>): EtatJeu => { const p = e.simulation!.personnes[0]!; return Object.entries(l).reduce((x, [r, q], i) => donner(x, r as S.IdBijou, q!, { x: Math.round(p.x) + 2 + i, y: Math.round(p.y) + 1 }), e); };
+const rangeeDe = (c: ReturnType<typeof ouvrir>): string[] => c.cles().filter((x) => x!.startsWith('bijou/')).map((x) => x!.slice(6));
+
+describe('« Ou un bijou »', () => {
+  it('famille : ceux que l’on a en réserve ; on en touche un, son effet se lit, « Offrir » le donne', () => {
+    const e = avecBijoux(chezEux({ bonheur: 40 }), { bijoux_argent: 2, bijoux_diamant: 1, bijoux: 1 });
+    const c = ouvrir(e, 'famille', premiere(e).id);
+    expect(rangeeDe(c), 'derrière le « i » seulement').toEqual([]);
+    c.toucher('infos');
+    expect(rangeeDe(c)).toEqual(['bijoux_argent', 'bijoux', 'bijoux_diamant']);
+    expect(c.texte()).toMatch(/Ou un bijou Anneau Anneau Diadème$/);
+    c.toucher('bijou/bijoux_argent');
+    expect(c.cle('bijou/bijoux_argent')!.getAttribute('aria-pressed')).toBe('true');
+    expect(c.texte()).toMatch(/Offrir : un anneau d’argent\. Ou un bijou .* Leur bonheur : \+20\.$/);
+    // Le toucher encore le rend : le cadeau ordinaire revient.
+    c.toucher('bijou/bijoux_argent');
+    expect(c.cle('bijou/bijoux_argent')!.getAttribute('aria-pressed')).toBe('false');
+    expect(c.texte()).toMatch(/à leur goût\. Ou un bijou Anneau Anneau Diadème$/);
+    c.toucher('bijou/bijoux_argent');
+    const avant = premiere(c.s.partie.etat).compte!.bonheur;
+    c.toucher('offrir');
+    expect(premiere(c.s.partie.etat).compte!.bonheur - avant).toBe(20);
+    expect(S.lireBijoux(c.s.partie.etat).find((b) => b.ressource === 'bijoux_argent')!.libres).toBe(1);
+    // Le dernier cadeau est frais : plus de rangée.
+    expect([rangeeDe(c), c.texte().includes('Ou un bijou')]).toEqual([[], false]);
+  });
+  it('dès cent pièces, « Oui » d’abord ; « Non » ne donne rien', () => {
+    const e = avecBijoux(chezEux({ bonheur: 40 }), { bijoux_diamant: 1 });
+    const c = ouvrir(e, 'famille', premiere(e).id);
+    c.toucher('infos');
+    c.toucher('bijou/bijoux_diamant');
+    c.toucher('offrir');
+    expect(c.texte()).toMatch(/Offrir un diadème au diamant \? Il vaut 670 pièces Non Oui$/);
+    c.toucher('question/non');
+    expect(S.lireBijoux(c.s.partie.etat)[0]!.libres).toBe(1);
+    c.toucher('offrir');
+    c.suivre();
+    c.toucher('question/oui');
+    expect(S.lireBijoux(c.s.partie.etat)).toEqual([]);
+    expect(premiere(c.s.partie.etat).compte!.bonheur).toBe(80);
+  });
+  it('porté ou en gage, un bijou n’y est pas ; sans bijou, pas de rangée', () => {
+    const e = avecBijoux(chezEux(), { bijoux_argent: 1, bijoux: 1 });
+    const mis = S.mettreSurLui(e, S.ID_JOUEUR, 'bijoux');
+    if (!mis.ok) throw new Error(mis.raison);
+    const c = ouvrir(mis.etat, 'famille', premiere(e).id);
+    c.toucher('infos');
+    expect(rangeeDe(c)).toEqual(['bijoux_argent']);
+    const gage = { ...S.lirePrets(e) && {}, liste: [{ id: 'pret-900', gages: [{ genre: 'bijou', id: 'bijoux_argent/1' }] }], demandes: [] };
+    expect(S.lireBijoux(avecSim(e, { prets: gage as never })).filter((b) => b.libres > 0).map((b) => b.ressource)).toEqual(['bijoux']);
+    const nu = ouvrir(chezEux(), 'famille', premiere(e).id);
+    nu.toucher('infos');
+    expect(nu.texte()).not.toContain('Ou un bijou');
+  });
+  it('rencontre : la case Offrir dit ce que donne le bijou marqué, et c’est ce qui arrive', () => {
+    const c = ouvrir(avecBijoux(plait(foyer, 48), { bijoux_argent: 1, bijoux_diamant: 1 }), 'rencontre', ALIX);
+    const barre = (): number => S.lirePromis(c.s.partie.etat, ALIX)!.barre;
+    c.toucher('bijou/bijoux_argent');
+    expect(c.texte()).toMatch(new RegExp(`Offrir \\+${COUR.bijoux.bijoux_argent} .*Offrir : un anneau d’argent Ou un bijou .*Vous vous plairez plus : \\+${COUR.bijoux.bijoux_argent}\\.$`));
+    c.toucher('bijou/bijoux_diamant');
+    c.toucher('offrir');
+    expect(c.texte()).toMatch(/Offrir un diadème au diamant \? Il vaut 670 pièces Non Oui$/);
+    c.toucher('question/non');
+    c.toucher('bijou/bijoux_argent');
+    c.toucher('offrir');
+    expect(barre()).toBe(48 + COUR.bijoux.bijoux_argent);
+    expect(c.texte()).not.toContain('Ou un bijou');
+  });
+});
+
 describe('une famille', () => {
   it('sans demande : le bonheur, quatre cases, quatre boutons ; la phrase entière reste à la voix', () => {
     const e = chezEux();
     const c = ouvrir(e, 'famille', premiere(e).id);
-    expect(c.texte()).toMatch(/^Les \S+ \S+, \d+ âmes? Contents .+ \d+ (Riche|Aisée?|Modeste|Pauvre)\S* \S+ j( \+)? Vivres \d+ m² Louée .+ Donner Suivre Toit Nommer$/);
+    expect(c.texte()).toMatch(/^Les \S+ \S+, \d+ âmes? Contents .+ \d+ (Riche|Aisée?|Modeste|Pauvre)\S* \S+ j( \+)? Vivres \d+ m² Louée .+ Donner Suivre Toit Nommer Leur maison Sans nom$/);
     expect(c.cles()).toEqual(['donner', 'suivre', 'toit', 'nommer']);
     expect(c.texte()).not.toMatch(/Ils vivent chez eux|loyer se porte/);
     expect(c.voix()).toMatch(/Ils vivent chez eux\./);
-    c.toucher('nommer');
-    expect(c.nommes).toEqual([premiere(e).id]);
     c.toucher('toit');
     expect(c.cle('toit')!.getAttribute('aria-label')).toBe('Fermer leur toit');
     expect(c.cle('fermer')!.getAttribute('aria-label')).toBe('Fermer');
@@ -131,7 +199,7 @@ describe('une famille', () => {
   it('ils bâtissent : l’avancement et sa jauge, trois cases, ni Donner ni Toit', () => {
     const e = jusqua(village0(), (x) => familles(x).some((f) => f.etape === 'bati' && !!f.chantier && f.chantier.fait > 20), 24 * 20);
     const c = ouvrir(e, 'famille', premiere(e).id);
-    expect(c.texte()).toMatch(/ \d+ sur 10, \d+ jours? \d+ \S+ \d+ m² Louée .+ Suivre Nommer$/);
+    expect(c.texte()).toMatch(/ \d+ sur 10, \d+ jours? \d+ \S+ \d+ m² Louée .+ Suivre Nommer Leur maison Sans nom$/);
     expect(c.voix()).toMatch(/elle sera finie dans/);
     expect(c.cles()).toEqual(['suivre', 'nommer']);
   });

@@ -101,7 +101,7 @@ const transformations = {
   pain: { materiaux: { farine: 1, bois: 1 }, jours: 0.5, metier: 'boulanger', produit: 10, atelier: 'Boulangerie' },
   fromage: { materiaux: { lait: 3 }, jours: 0.25, metier: 'eleveur', produit: 1, atelier: 'Laiterie' },
   biere: { materiaux: { ble: 3, bois: 1 }, jours: 0.5, metier: 'brasseur', produit: 2, atelier: 'Brasserie' },
-  vin: { materiaux: { fruits: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
+  vin: { materiaux: { raisin: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
   poisson_fume: { materiaux: { poisson: 2, bois: 1, sel: 0.5 }, jours: 0.25, metier: 'pecheur', produit: 2, atelier: 'Fumoir' },
   // Graines, chauffage et vitres à remplacer.
   legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', objets: ['petite_serre', 'grande_serre'] },
@@ -114,24 +114,57 @@ const transformations = {
   outils: { materiaux: { bois: 1, fer: 1, charbon: 1 }, jours: 0.5, metier: 'forgeron', produit: 1, atelier: 'Forge' },
   tissu: { materiaux: { laine: 2 }, jours: 0.5, metier: 'tisserand', produit: 2, atelier: 'Tissage' },
   vetements: { materiaux: { tissu: 2 }, jours: 1, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  habits_paysan: { materiaux: { tissu: 2, laine: 2 }, jours: 1.25, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  habits_chauds: { materiaux: { peaux: 2, laine: 3, tissu: 1 }, jours: 1.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  habits_metier: { materiaux: { tissu: 3, cuir: 1, teinture: 1 }, jours: 1.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  beaux_habits: { materiaux: { tissu: 4, laine: 1, teinture: 2 }, jours: 2.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  habits_noblesse: { materiaux: { tissu: 5, teinture: 2, fourrures: 2 }, jours: 4, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  habits_cour: { materiaux: { tissu: 6, teinture: 4, fourrures: 3, or: 1 }, jours: 6, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  manteaux: { materiaux: { fourrures: 2 }, jours: 1, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  capuchons: { materiaux: { tissu: 1, laine: 1 }, jours: 0.5, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  chapeaux: { materiaux: { laine: 3 }, jours: 0.75, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
+  chaperons: { materiaux: { tissu: 2, teinture: 1 }, jours: 0.75, metier: 'tailleur', produit: 1, atelier: 'Atelier de couture' },
   cuir: { materiaux: { peaux: 2 }, jours: 0.5, metier: 'tanneur', produit: 2, atelier: 'Tannerie' },
   tapis: { materiaux: { tissu: 3, laine: 3, teinture: 1 }, jours: 2, metier: 'tisserand', produit: 3, atelier: 'Tissage' },
   meubles: { materiaux: { planches: 6, clous: 1 }, jours: 1.5, metier: 'menuisier', produit: 1, atelier: 'Menuiserie' },
   poterie: { materiaux: { argile: 2, bois: 1 }, jours: 0.5, metier: 'potier', produit: 4, atelier: 'Poterie' },
+  // Le même sable et le même feu que le verre à vitres, soufflé à la canne. Pour le vin et les flacons.
+  bouteilles: { materiaux: { sable: 3, charbon: 2 }, jours: 0.5, metier: 'verrier', produit: 8, atelier: 'Verrerie' },
   // Chandelles de suif avec une mèche de laine. Les bougies de cire se font avec le chandelier qui les porte.
   bougies: { materiaux: { suif: 4, laine: 1 }, jours: 0.25, metier: 'cirier', produit: 8, atelier: 'Chandellerie' },
-  livres: { materiaux: { cuir: 2 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
+  // Deux peaux grattées font les feuilles de parchemin, une pièce de cuir la reliure.
+  livres: { materiaux: { peaux: 2, cuir: 1 }, jours: 4, metier: 'copiste', produit: 1, atelier: 'Atelier d’écriture' },
 } satisfies Partial<Record<IdRessource, Transformation>>;
 
-/** Les trois sortes de bijoux, de la moins chère à la plus chère. */
-export const SORTES_BIJOUX = {
-  lapis_lazuli: { nom: 'Bijou au lapis-lazuli', niveau: 7, materiaux: { or: 1, lapis_lazuli: 1 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-  emeraude: { nom: 'Bijou à l’émeraude', niveau: 7, materiaux: { or: 1, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-  diamant: { nom: 'Bijou au diamant', niveau: 8, materiaux: { or: 1, diamant: 1 }, jours: 5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
-} as const satisfies Record<string, Transformation & { nom: string; niveau: number }>;
+/**
+ * Les bijoux de l'orfèvre, du moins cher au plus cher : une ressource chacun, dont la clé s'écrit dans les sauvegardes. La forme dit à quoi il excelle : l'anneau à la cour, le bracelet
+ * auprès des familles, le collier et le diadème à la maison et en dot, la couronne à tout (`COUR.bijoux`, `FOIS_BIJOU`, `BIJOUX_CHEZ_SOI`, `DOT_BIJOU`).
+ */
+export type FormeBijou = 'anneau' | 'bracelet' | 'collier' | 'diademe' | 'couronne';
+export const BIJOUX = {
+  bijoux_anneau_cuivre: { nom: 'Anneau de cuivre', forme: 'anneau', niveau: 4, materiaux: { cuivre: 1 }, jours: 0.5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_cuivre: { nom: 'Bracelet de cuivre', forme: 'bracelet', niveau: 4, materiaux: { cuivre: 2 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_argent: { nom: 'Anneau d’argent', forme: 'anneau', niveau: 6, materiaux: { argent: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_argent: { nom: 'Bracelet d’argent', forme: 'bracelet', niveau: 6, materiaux: { argent: 2 }, jours: 1.5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_anneau_or: { nom: 'Anneau d’or', forme: 'anneau', niveau: 7, materiaux: { or: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_collier_argent: { nom: 'Collier d’argent', forme: 'collier', niveau: 6, materiaux: { argent: 3 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_diademe_lapis: { nom: 'Diadème au lapis-lazuli', forme: 'diademe', niveau: 7, materiaux: { argent: 2, lapis_lazuli: 1 }, jours: 2.5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux: { nom: 'Anneau au lapis-lazuli', forme: 'anneau', niveau: 7, materiaux: { or: 1, lapis_lazuli: 1 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_or: { nom: 'Bracelet d’or', forme: 'bracelet', niveau: 7, materiaux: { or: 2 }, jours: 2, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_emeraude: { nom: 'Collier à l’émeraude', forme: 'collier', niveau: 7, materiaux: { or: 1, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_collier_lapis: { nom: 'Collier de lapis-lazuli', forme: 'collier', niveau: 7, materiaux: { or: 2, lapis_lazuli: 2 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_bracelet_emeraude: { nom: 'Bracelet à l’émeraude', forme: 'bracelet', niveau: 7, materiaux: { or: 2, emeraude: 1 }, jours: 3, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_diamant: { nom: 'Diadème au diamant', forme: 'diademe', niveau: 8, materiaux: { or: 1, diamant: 1 }, jours: 5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  bijoux_couronne: { nom: 'Couronne à l’émeraude', forme: 'couronne', niveau: 8, materiaux: { or: 3, emeraude: 2 }, jours: 6, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+} as const satisfies Partial<Record<IdRessource, Transformation & { nom: string; forme: FormeBijou; niveau: number }>>;
+export type IdBijou = keyof typeof BIJOUX;
+export const IDS_BIJOUX = Object.keys(BIJOUX) as readonly IdBijou[];
+/** Les chefs-d'œuvre d'orfèvre : des meubles, bâtis comme les autres, que l'on expose chez soi. */
+export const CHEFS_D_OEUVRE = ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete'] as const;
+export const estBijou = (r: unknown): r is IdBijou => typeof r === 'string' && Object.hasOwn(BIJOUX, r);
 
-/** Une recette par ressource fabriquée seule. La ressource « bijoux », sans précision, vaut la sorte la moins chère. */
-export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | 'bijoux', Transformation>> = { ...transformations, bijoux: SORTES_BIJOUX.lapis_lazuli };
+/** Une recette par ressource fabriquée seule. */
+export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | IdBijou, Transformation>> = { ...transformations, ...BIJOUX };
 
 // ---------------------------------------------------------------- Serres
 
@@ -310,6 +343,9 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   office_royal: { materiaux: { marbre_poli: 36, planches: 20, bois_precieux: 4, chaux: 6, cuivre: 6, argent: 8, or: 12, lapis_lazuli: 4, emeraude: 3 }, jours: 47, metier: 'marbrier' },
 
   tapis: { par: 'metre_carre', materiaux: { tapis: 1 }, jours: 0.1, metier: 'tisserand' },
+  tapis_noue: { materiaux: { tapis: 4, laine: 3, teinture: 2 }, jours: 5, metier: 'tisserand' },
+  tapis_haute_laine: { materiaux: { tapis: 6, laine: 7, teinture: 6 }, jours: 11, metier: 'tapissier' },
+  tapis_apparat: { materiaux: { tapis: 6, laine: 12, teinture: 12, or: 3 }, jours: 26, metier: 'brodeur' },
   plante_pot: { materiaux: { poterie: 2, graines_plants: 1 }, jours: 0.5, metier: 'jardinier' },
 
   // Décor : des objets sans lien entre eux, pas une échelle de meubles.
@@ -358,12 +394,21 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   enclume: { materiaux: { fer: 3, bois: 2 }, jours: 1, metier: 'paysan' },
   ratelier_barres: { materiaux: { planches: 8, fer: 2 }, jours: 1.5, metier: 'menuisier' },
   ecrin_gemmes: { materiaux: { planches: 2, bois_precieux: 2, tissu: 1, argent: 1, or: 2 }, jours: 7.5, metier: 'ebeniste' },
+  pupitre_copiste: { materiaux: { planches: 16, clous: 3, cuivre: 1, cire: 2 }, jours: 7, metier: 'menuisier' },
+  bibliotheque: { materiaux: { planches: 30, clous: 6, cuivre: 1, cire: 2 }, jours: 9, metier: 'menuisier', ouvrage: 2.2 },
+  etabli_orfevre: { materiaux: { planches: 18, clous: 4, cuir: 1, cuivre: 2, fer: 2 }, jours: 8, metier: 'menuisier' },
+  coffret_etoiles: { materiaux: { argent: 6, lapis_lazuli: 2 }, jours: 10, metier: 'orfevre' },
+  arbre_oiseaux: { materiaux: { or: 5, emeraude: 2 }, jours: 14, metier: 'orfevre' },
+  oeuf_nid: { materiaux: { or: 6, lapis_lazuli: 2, diamant: 2 }, jours: 20, metier: 'orfevre' },
+  couronne_fete: { materiaux: { or: 8, emeraude: 2, diamant: 3 }, jours: 25, metier: 'orfevre' },
   rouet: { materiaux: { planches: 6, clous: 1 }, jours: 2, metier: 'menuisier' },
   egouttoir: { materiaux: { planches: 5, osier: 1 }, jours: 1, metier: 'menuisier' },
   moule_chandelles: { materiaux: { planches: 2, fer: 1 }, jours: 0.5, metier: 'menuisier' },
   meule_bras: { materiaux: { pierre: 6, planches: 3 }, jours: 1.5, metier: 'tailleur_pierre' },
   cuve_biere: { materiaux: { briques: 8, cuivre: 4, planches: 4 }, jours: 3, metier: 'menuisier' },
   metier_tisser: { materiaux: { planches: 14, clous: 2 }, jours: 4, metier: 'menuisier' },
+  // Les ciseaux et les aiguilles sont de fer.
+  table_couture: { materiaux: { planches: 10, clous: 2, fer: 1 }, jours: 2.5, metier: 'menuisier' },
   ratelier_foin: { materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   soufflet_forge: { materiaux: { planches: 2, peaux: 1 }, jours: 0.5, metier: 'paysan' },
 };
@@ -562,9 +607,13 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   poulailler: { par: 'objet', materiaux: { planches: 10, paille: 4, clous: 1 }, jours: 1, metier: 'menuisier' },
   mangeoire: { par: 'objet', materiaux: { planches: 4, clous: 1 }, jours: 0.5, metier: 'menuisier' },
   cuve_tanneur: { par: 'objet', materiaux: { planches: 12, fer: 2 }, jours: 2, metier: 'menuisier' },
-  four_banal: { par: 'objet', materiaux: { pierre: 18, briques: 14, chaux: 4 }, jours: 5, metier: 'macon' },
+  // Sans chaux, lui non plus : le même échange que pour le four de verrier.
+  four_banal: { par: 'objet', materiaux: { pierre: 22, briques: 17 }, jours: 5, metier: 'macon' },
   banc_polisseur: { par: 'objet', materiaux: { pierre_taillee: 6, planches: 8, fer: 2 }, jours: 3, metier: 'tailleur_pierre' },
+  pressoir: { par: 'objet', materiaux: { planches: 14, bois: 6, pierre: 6, fer: 2 }, jours: 4, metier: 'charpentier' },
   four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
+  // Sans chaux (décision du créateur) : un pays sur trois n'a pas de calcaire. Pierre et briques en plus, au même prix.
+  four_verrier: { par: 'objet', materiaux: { pierre: 14, briques: 23, fer: 1 }, jours: 6, metier: 'macon' },
   moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },
   moulin_vent: { par: 'objet', materiaux: { pierre: 40, planches: 60, clous: 12, fer: 6, tissu: 10 }, jours: 26, metier: 'charpentier' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },

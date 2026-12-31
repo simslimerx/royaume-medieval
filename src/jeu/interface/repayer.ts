@@ -1,6 +1,6 @@
 import type { IdRessource } from '../../donnees/ressources';
 import { DUREE_JOUR_S, type EtatJeu } from '../contrat';
-import { avancerPartie, chantiers, devisChantier } from './lectures';
+import { avancerPartie, chantiers, devisAuMetre, devisChantier, metresAPlanter } from './lectures';
 
 /**
  * Annuler et Refaire remettent le plan comme il était. Ce qui a été démoli entre-temps serait alors à refaire, et la simulation le commanderait
@@ -10,13 +10,23 @@ import { avancerPartie, chantiers, devisChantier } from './lectures';
 
 type Quantites = Partial<Record<IdRessource, number>>;
 /** Tout ce que demandent encore les chantiers : leurs heures, ce qu'il y faut, et ce qu'il reste à y porter. En tout : un mur que l'on coupe change de nom, pas d'ouvrage. */
-interface Du { heures: number; voulu: Quantites; reste: Quantites }
+interface Du { heures: number; voulu: Quantites; reste: Quantites; /** Mètres de vigne qui ne sont pas en terre. */ vigne: number }
+const RANG = 'rang_vigne';
 /** Une minute de jeu, en secondes à la vitesse 1 : la simulation s'y accorde au plan. */
 const UNE_MINUTE = (DUREE_JOUR_S / 1440) * 1.001;
 function dus(etat: EtatJeu): Du {
   const e = avancerPartie({ ...etat, horloge: { ...etat.horloge, vitesse: 1 } }, UNE_MINUTE);
-  const du: Du = { heures: 0, voulu: {}, reste: {} };
-  for (const { id } of chantiers(e)) {
+  const du: Du = { heures: 0, voulu: {}, reste: {}, vigne: metresAPlanter(e) };
+  if (du.vigne > METRE) {
+    // Son chantier n'en montre qu'un morceau à la fois : la vigne se compte au mètre, toute entière.
+    const d = devisAuMetre(e, { genre: 'trace', type: RANG }, du.vigne);
+    if (d) {
+      du.heures += d.heures;
+      for (const l of d.materiaux) for (const k of ['voulu', 'reste'] as const) du[k][l.ressource] = (du[k][l.ressource] ?? 0) + l.voulu;
+    }
+  }
+  for (const { id, type } of chantiers(e)) {
+    if (type === RANG || type === `trace/${RANG}`) continue;
     const d = devisChantier(e, id);
     if (!d) continue;
     du.heures += d.heures;
@@ -25,7 +35,7 @@ function dus(etat: EtatJeu): Du {
   return du;
 }
 /** Un coup de main donné pendant cette minute ne compte pas. */
-const [HEURE, MATIERE] = [0.5, 0.05];
+const [HEURE, MATIERE, METRE] = [0.5, 0.05, 0.05];
 /** Ce que `a` a de plus que `b`. */
 const enPlus = (a: Quantites, b: Quantites): Quantites => Object.fromEntries((Object.entries(a) as [IdRessource, number][]).map(([r, q]) => [r, q - (b[r] ?? 0)] as const).filter(([, q]) => q > MATIERE));
 
@@ -53,12 +63,17 @@ export function aRepayer(present: EtatJeu, cible: EtatJeu, tard: boolean): Repay
   const voulu = dus({ ...cible, simulation: present.simulation, horloge: present.horloge });
   if (!voulu.heures) return null;
   const la = dus(present);
-  if (voulu.heures <= la.heures + HEURE && !Object.keys(enPlus(voulu.voulu, la.voulu)).length) return null;
+  if (voulu.heures <= la.heures + HEURE && voulu.vigne <= la.vigne + METRE && !Object.keys(enPlus(voulu.voulu, la.voulu)).length) return null;
   // Une étape à peine commencée se reprend de zéro : ce n'est pas une démolition.
   if (!tard && voulu.heures <= dus(cible).heures + cible.simulation.chantiers.reduce((n, c) => n + c.fait, 0) + HEURE) return null;
   return enPlus(voulu.reste, la.reste);
 }
 
+/** Ce que `cible` a de plus que `present` n'est-il que des rangs de vigne ? */
+export const queDeLaVigne = (present: EtatJeu, cible: EtatJeu): boolean => {
+  const sans = (e: EtatJeu): EtatJeu => ({ ...e, traces: e.traces.filter((t) => t.type !== RANG) });
+  return neFaitQuOter(sans(present), sans(cible));
+};
 /** Le même prix, tel qu'il se lit : des quantités entières. */
 export const memePrix = (a: Repaye, b: Repaye): boolean => [...new Set([...Object.keys(a), ...Object.keys(b)] as IdRessource[])].every((r) => Math.ceil((a[r] ?? 0) - 1e-6) === Math.ceil((b[r] ?? 0) - 1e-6));
 

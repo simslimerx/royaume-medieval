@@ -73,6 +73,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - Ce qui manque se dit d'une seule façon : « 9 / 21 » et une barre rouge. Dans une case : `quantite: { a: 9, faut: 21 }` à la place de `gros` (à quatre chiffres, le texte rapetisse tout seul ; la case ne s'élargit jamais), `dit: direQuantite('Planches', q)`, et `detail` qui commence par `std.manque(q, 'Pour tes chantiers', [voir])`. Au bout d'une ligne : `std.quantite('Clous', q)` dans `boutons`. Rien ne manque : le même appel montre le nombre seul. `faut` est ce qu'il faut en tout, pas ce qui manque. Les phrases de « À faire » restent des phrases. Pour un ouvrage, `classe: 'ouvrage-std'` : c'est ce que l'on a qui est rouge (`../construire/GUIDE.md`).
 - Une ligne sans titre : `phrase` (« Une lettre t’attend »), courte à l'écran et entière pour la voix si on lui donne `{ court, entier }`. Une rangée prend un `dessin` ; `rangees(l, classe, avant)` garde des lignes toujours visibles au-dessus (« Et 9 autres »).
 - `o.aller('Réserves', sujet?)` passe à une autre page de Royaume ; `o.famille?.(id, ou)` ferme la page et ouvre la petite carte d'une famille.
+- Un lieu se dit toujours par `nomDuLieu` (`noms-lieux.ts`, dans la simulation) : le même nom et le même numéro sur toutes les pages. `o.planter?.(cle)` ferme la page, une pancarte en main ; `o.regarder?.(cle, ou)` montre le lieu en Regarder. La page « Lieux » : `lieux.ts`, et ce qu'elle lit : `donnees-lieux.ts`.
 - `aujourdhui.ts` lit les phrases de la simulation avec `jour.ts` : une alerte dont la phrase change doit y être revue, sinon elle se montre entière, avec « Voir ».
 - `std.plis` : ce qui est ouvert. `choisi(groupe)` et `choisir(groupe, cle)` pour « une seule fiche à la fois » ou une question dessous (« Retirer la zone ? »). Tout se referme quand on change de page ; ne rien retenir d'autre.
 - **Ce que prend un geste, quand ce ne sont pas des pièces** : écrit sous le bouton avant de le toucher, `sousLeBouton(bouton, '82 pains')` (`fete.ts`). La voix le dit dans le nom du bouton. Pas assez : bouton gris, et la raison dans `note`.
@@ -93,6 +94,16 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - `cle` doit être unique sur la page (« À faire » et la section ont chacun la leur) et stable : c'est elle qui rend le clavier au bouton quand la page se redessine.
 
 - Les pages de Gens partagent `qui.ts` (styles : `gens.css`) : `ligne` (une personne ou une famille, sa fiche dessous, une seule à la fois), `gestes` (les boutons d'une fiche), `faits`, `nommer` (un nom à écrire), `dedans` (une page intérieure), `surPlace` (rien ne bouge sous le doigt). Un même portrait ne peut pas être à deux endroits : donner un autre `ou` à `dessinGens`.
+
+## Équipement (`page-equipement.ts`, `habiller.ts`, `donnees-habits.ts` ; styles : `equipement.css`)
+
+- Les décisions du créateur : `docs/DECISIONS-EQUIPEMENT.md`.
+- `lireTenue(etat).montrer` faux (ni habit ni bijou dans la partie, et personne ne te refuse) : la page ne montre que les outils. Un refus s'explique toujours, même sans rien à mettre. Sinon, « Outils », « Habits et bijoux », « Comment on te reçoit ». « À faire » ne parle que des outils.
+- `creerHabiller(o)(lirePlaces(etat, id), { groupe, toi, mal })` : les six places et le choix **sous** elles. Sert aussi à « Habiller », dans Mes gens. Les cases ont une hauteur fixe : ne rien y mettre qui les agrandisse.
+- Rien ne bouge sous le doigt : passer par `o.agirSurPlace` (la réponse n'est que pour la voix, sauf un refus ou des bras pleins, qui se posent par-dessus) ; `peindre` laisse assez de bas à une page qui raccourcit.
+- `lireTenue(etat).attente` : qui refuse de parler au personnage (`refuse`, en rouge, et une ligne dans « Aujourd'hui », avec le `remede` de `lirePlaces`, jamais récrit ici), ou attend mieux (dit sans rouge). `o.aller('Équipement', { ecran: 'habit', id })` ouvre droit sur l'habit.
+- Un bijou mis en gage (`bijouxEnGage`) paraît à sa place avec un cadenas : il ne se met pas, et une ligne mène à Prêts.
+- Rien ne se fabrique ici, et l'on ne dit pas comment : la page sert à mettre ce que l'on a.
 
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)
 
