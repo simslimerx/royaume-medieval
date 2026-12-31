@@ -16,6 +16,8 @@ export interface Situation {
   panneau?: boolean;
   /** Des mots de la page sont choisis : Ctrl + C les copie. */
   texte?: boolean;
+  /** Sous cette vue, le temps continue (la page Royaume) : Espace l'arrête et le relance quand même. */
+  tempsQuiCourt?: boolean;
 }
 
 /** Même sous une page entière ou une question. */
@@ -44,7 +46,7 @@ export class Clavier {
     const [fleche, tab] = [/^(Arrow|Home|End|Page)/.test(e.code), r.touches.some((t) => t.cle === 'tab')];
     if (o.couche) {
       // À côté de la carte, tout ce qui ne bâtit rien répond encore ; les flèches et Début servent à la page ouverte.
-      const permis = o.panneau ? !!r.partout && !fleche : TOUJOURS.has(commande);
+      const permis = (commande === 'pause' && !!o.tempsQuiCourt) || (o.panneau ? !!r.partout && !fleche : TOUJOURS.has(commande));
       if (!permis) return false;
     }
     // Entrée et Espace appuient sur le bouton qui a le focus ; Tab passe au suivant ; les flèches règlent le curseur.
