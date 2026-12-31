@@ -398,7 +398,7 @@ describe('la page Bêtes', () => {
     const ete = enSaison(jourDe('ete'));
     const foin = S.lireElevage(ete.etat())!.enclos[0]!.hiver.find((x) => x.ressource === 'fourrage')!;
     expect(ete.lignes('Enclos 1 : 9 bêtes').find((l) => l[0] === 'Foin pour l’hiver')!.join(' ')).toContain(`${Math.floor(foin.la)} / ${Math.ceil(foin.voulu)}`);
-    for (const [cle, ou] of [['etable', 'batir'], ['poulailler', 'champs']] as const) { p.toucher(`batir/${cle}/${S.lireElevage(p.etat())!.enclos[cle === 'etable' ? 0 : 2]!.id}`); expect(p.menes.at(-1)![0]).toBe(ou); }
+    for (const [cle, ou] of [['etable', 'batir'], ['poulailler', 'betes']] as const) { p.toucher(`batir/${cle}/${S.lireElevage(p.etat())!.enclos[cle === 'etable' ? 0 : 2]!.id}`); expect(p.menes.at(-1)![0]).toBe(ou); }
   });
   it('« Soigner » donne l’ordre de s’en occuper, et le bouton le dit', () => {
     const p = ouvrir(mettre([troupe('vache', 1, { malade: 0, etat: 0.25 })]), 'Bêtes');

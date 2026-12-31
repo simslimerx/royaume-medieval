@@ -71,14 +71,16 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'meule_bras', nom: 'Meule à bras', types: ['meule_bras'] }, { id: 'egouttoir', nom: 'Égouttoir à fromage', types: ['egouttoir'] }, { id: 'cuve_biere', nom: 'Cuve à bière', types: ['cuve_biere'] }, { id: 'moule_chandelles', nom: 'Moule à chandelles', types: ['moule_chandelles'] },
     { id: 'table_couture', nom: 'Table de couture', types: ['table_couture'] }, { id: 'pupitre_copiste', nom: 'Pupitre de copiste', types: ['pupitre_copiste'] }, { id: 'etabli_orfevre', nom: 'Établi d’orfèvre', types: ['etabli_orfevre'] },
   ] },
-  // Ce qui sert aux bêtes, dans une pièce ; ce qui se pose dans l'enclos est encore dans « Champs ».
-  { id: 'betes', nom: 'Animaux', sortes: [{ id: 'ratelier_foin', nom: 'Râtelier à foin', types: ['ratelier_foin'] }] },
+  // Ce qui va dans une maison ou une étable ; ce qui se pose dehors (basse-cour, abreuvoir, ruche) passe devant (`../construire/sections.ts`).
+  { id: 'betes', nom: 'Animaux', sortes: [
+    { id: 'ratelier_foin', nom: 'Râtelier à foin', types: ['ratelier_foin'] },
+    { id: 'animaux', nom: 'Familiers', types: ['chat', 'chien', 'cage_oiseau'], melange: true },
+  ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
     { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'], melange: true },
     { id: 'fleurs', nom: 'Fleurs', types: ['plante_pot', 'vase_fleurs'], melange: true },
     { id: 'murs', nom: 'Au mur', types: ['trophee_chasse', 'bois_cerf', 'hure_sanglier', 'miroir', 'miroir_argent', 'portrait', 'tapisserie'], melange: true },
-    { id: 'animaux', nom: 'Animaux', types: ['chat', 'chien', 'cage_oiseau'], melange: true },
     { id: 'musique', nom: 'Musique', types: ['instrument', 'harpe'], melange: true },
     { id: 'objets', nom: 'Objets', types: ['balai_seau', 'cruche_bols', 'pichets_etain', 'horloge', 'aiguiere_argent', 'armure', 'buste', 'nef_or', 'coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete'], melange: true },
   ] },
@@ -88,9 +90,10 @@ const seul = (id: string, nom: string, ...types: string[]): Sorte => ({ id: `d-$
 const mele = (id: string, nom: string, ...types: string[]): Sorte => ({ ...seul(id, nom, ...types), melange: true });
 /** Le tiroir Jardin, rangé de même. Chaque objet du dehors est ici une fois et une seule : un test le vérifie. */
 export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
-  // Pas une section du tiroir : la hutte est dans Maison, les dépôts et les réserves à la suite de Ranger (`../construire/sections.ts`).
+  // Pas une section du tiroir : la hutte est dans Maison, les dépôts et les réserves à la suite de Ranger, ce qui sert aux bêtes dans Animaux (`../construire/sections.ts`).
   { id: 'abris', nom: 'Abris', sortes: [
     seul('hutte_branches', 'Hutte'), seul('depots', 'Dépôts', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'),
+    mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'),
   ] },
   // Où l'on transforme : ce qui se posait avant dans Village et dans Champs.
   { id: 'ateliers', nom: 'Ateliers', sortes: [
@@ -98,7 +101,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
     seul('banc_polisseur', 'Marbrerie'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'), seul('meule_affuter', 'Meule à affûter'), seul('chevalet_sciage', 'Sciage'), seul('fumoir', 'Fumoir'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [
-    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), mele('basse-cour', 'Basse-cour', 'poulailler', 'mangeoire'), seul('abreuvoir', 'Abreuvoir'), seul('ruche', 'Ruche', 'ruche_paille', 'ruche_tronc', 'rucher_planches'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'), seul('rang_vigne', 'Vigne'),
+    seul('potager', 'Potager'), seul('epouvantail', 'Épouvantail'), seul('puits', 'Puits', 'puits_fortune', 'puits'), seul('serre', 'Serre', 'petite_serre', 'grande_serre'), seul('rang_vigne', 'Vigne'),
   ] },
   { id: 'arbres', nom: 'Arbres', sortes: [
     seul('chene', 'Chêne'), seul('bouleau', 'Bouleau'), seul('sapin', 'Sapin'), seul('hetre', 'Hêtre'), seul('pin', 'Pin'), seul('saule', 'Saule'), seul('pommier', 'Pommier'), seul('cerisier', 'Cerisier'), seul('olivier', 'Olivier'), seul('arbre_bleu', 'Arbre bleu'),

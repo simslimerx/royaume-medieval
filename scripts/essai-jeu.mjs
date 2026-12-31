@@ -227,9 +227,9 @@ async function ouvrir(vue, cpu = 1) {
 const RANGES = {
   'Lit en bois': ['dormir', 'lit'], 'Lit de planches': ['dormir', 'lit'], Paillasse: ['dormir', 'lit'], 'Table en bois': ['manger', 'table'], Chaise: ['manger', 'chaise'], Tabouret: ['manger', 'chaise'], 'Âtre en pierre': ['cuisiner', 'foyer'], Foyer: ['cuisiner', 'foyer'],
   Pommier: ['arbres', 'd-pommier'], Chêne: ['arbres', 'd-chene'], Puits: ['champs', 'd-puits'], Épouvantail: ['champs', 'd-epouvantail'], Lampadaire: ['village', 'd-eclairage'], Babillard: ['village', 'd-babillard'], 'Étal de marché': ['village', 'd-etal'],
-  'Grande serre': ['champs', 'd-serre'], 'Ruche de paille': ['champs', 'd-ruche'], 'Grenier sur pilotis': ['ranger', 'd-reserves'], 'Meule de foin': ['ranger', 'd-reserves'],
-  Bûcher: ['ranger', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['etablis', 'rouet'], 'Égouttoir à fromage': ['etablis', 'egouttoir'], 'Moule à chandelles': ['etablis', 'moule_chandelles'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['maison', 'd-hutte_branches'],
-  Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['decorer', 'animaux'],
+  'Grande serre': ['champs', 'd-serre'], 'Ruche de paille': ['betes', 'd-ruche'], 'Grenier sur pilotis': ['ranger', 'd-reserves'], 'Meule de foin': ['ranger', 'd-reserves'],
+  Bûcher: ['ranger', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['betes', 'd-basse-cour'], Mangeoire: ['betes', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['etablis', 'rouet'], 'Égouttoir à fromage': ['etablis', 'egouttoir'], 'Moule à chandelles': ['etablis', 'moule_chandelles'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['maison', 'd-hutte_branches'],
+  Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['betes', 'animaux'],
 };
 /** Les matières et les modèles de la maison, dans la section Maison. */
 for (const [nom, l] of Object.entries({
@@ -4796,6 +4796,12 @@ async function batir(vue) {
   verifier(listes > 60 && !fautes.length, `${listes} listes alignées (${fautes})`);
   await k.section('betes');
   await photo('animaux');
+  const betes = await cases();
+  verifier(betes.length === 5 && ['Basse-cour', 'Abreuvoir', 'Ruche', 'Râtelier à foin', 'Familiers'].every((x) => betes.includes(x)), `tout ce qui sert aux bêtes (${betes})`);
+  await k.laCase('betes', 'Basse-cour');
+  await photo('animaux-basse-cour');
+  await k.laCase('betes', 'Familiers');
+  await photo('animaux-familiers');
   await t.bouton('Menu', '.outils');
   await t.bouton('Clair', '.tiroir');
   await lire(() => window.jeu.session.ouvrir(null));
@@ -9724,7 +9730,7 @@ async function touchesOrdi(vue) {
     verifier(JSON.parse(await compte())[5] === JSON.parse(avantM)[5], `${nom} : rien n’a été commandé`);
 
     // Construire : les sections, puis ce que l'on prend en main.
-    for (const [k, ids] of [['6', ['maison']], ['7', ['dormir']], ['7', ['manger']], ['8', ['ateliers', 'champs', 'arbres']], ['9', ['zones', 'terrain']]]) {
+    for (const [k, ids] of [['6', ['maison']], ['7', ['dormir']], ['7', ['manger']], ['8', ['ateliers', 'champs', 'betes', 'arbres']], ['9', ['zones', 'terrain']]]) {
       await presser(k);
       const s = await lire(() => window.jeu.session.construire.section);
       verifier(ids.includes(s), `${nom}, touche ${k} : la section ${s}`);
