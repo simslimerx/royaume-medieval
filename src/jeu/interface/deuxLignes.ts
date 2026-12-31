@@ -57,7 +57,7 @@ const pourcent = (x: number): string => `${Math.floor(x * 100 + 1e-6)} %`;
 /** `cle` : l'identifiant de la ligne, sans la marque de ce qui est sous un tas. */
 export function sousLigne(l: LigneFiche, cle: string): string {
   if (l.section) return '';
-  if (l.sorte === 'refusee') return raison(l);
+  if (l.sorte === 'refusee') return l.refus ?? raison(l);
   if (l.sorte === 'demandee') {
     const dit = REGLES[cle] ?? raccourcir(l.detail);
     return !l.avancement || l.avancement < 0.01 || /%/.test(dit) ? dit : `${dit}, ${pourcent(l.avancement)}`;
