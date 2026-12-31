@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Toucher quelqu’un en Construire</title>
+<meta name="claude:search" content="Maquette interactive d'un jeu de gestion médiéval vu de dessus, en français : que se passe-t-il quand on touche une personne, une bête, un arbre ou l'herbe en mode Construire ? Deux téléphones côte à côte font tourner le vrai jeu, à gauche tel quel, à droite avec la version choisie parmi trois. On coche ses réponses, puis on copie ses choix.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--pre:#3f5226;--pre2:#33431e;--encre:#2a1a16;--rouge:#9b2d22;--or:#ffd23f;--serif:'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--encre);color-scheme:light;font:16px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip;padding-bottom:76px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+h1,h2,h3{font-family:var(--serif);line-height:1.1;margin:0;text-wrap:balance}
+.scene{background:var(--pre);color:#fff;padding:12px 8px 16px}
+.scene h1{font-size:23px;padding:0 4px 10px;max-width:1220px;margin:auto}
+.plateau{max-width:1220px;margin:auto;display:grid;gap:8px}
+.versions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.versions button{position:relative;min-height:62px;padding:7px 6px 6px;border:2px solid #ffffff40;border-radius:10px;background:var(--pre2);color:#fff;text-align:left;font-size:13px;line-height:1.2}
+.versions b{display:block;font:700 19px/1 var(--serif);margin-bottom:3px}
+.versions [aria-pressed=true]{background:#fff;color:var(--encre);border-color:var(--or)}
+.pastille{display:inline-block;background:var(--or);color:var(--encre);border-radius:20px;padding:2px 8px;font-size:13px;line-height:1.25;font-weight:700;white-space:nowrap}
+.versions .pastille{display:table;margin-bottom:3px;padding:0 5px;border-radius:6px}
+.situations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid #ffffff66;border-radius:10px;overflow:hidden}
+.situations button{min-height:48px;border:0;border-left:1px solid #ffffff40;background:var(--pre2);color:#fff;font-size:13px;line-height:1.15;padding:4px 3px}
+.situations button:first-child{border-left:0}
+.situations [aria-pressed=true]{background:var(--or);color:var(--encre);font-weight:700}
+.tels{display:flex;justify-content:center;gap:8px;align-items:flex-start}
+.tel{flex:0 1 auto;display:flex;flex-direction:column}
+.tel header{display:flex;align-items:center;gap:4px;min-height:44px}
+.tel h2{flex:1;font-size:16px}
+.tel h2 small{display:block;font:400 13px/1.2 system-ui,sans-serif;opacity:.9}
+.loupe{flex:none;width:44px;height:44px;border:1px solid #ffffff66;border-radius:10px;background:var(--pre2);color:#fff;display:grid;place-items:center;padding:0}
+.loupe svg{width:22px;height:22px}
+.verre{position:relative;overflow:hidden;background:#14100d;border-radius:12px;outline:3px solid #14100d}
+.droite .verre{outline-color:var(--or)}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#2b2118}
+.attente{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#2b2118;color:#f3e3bd;text-align:center;font-size:14px;padding:8px}
+.attente i{display:block;width:90px;height:6px;border-radius:4px;background:#ffffff30;overflow:hidden}.attente i::after{content:'';display:block;height:100%;width:var(--part,4%);background:var(--or)}
+.etat{margin:8px 0 0;font-size:14px;line-height:1.3;min-height:92px}
+.etat b{display:block;font-size:15px}
+.etat span{display:block}
+.etat .mal{color:#ffd9c9;font-weight:700}
+.demo{background:var(--pre2);border-radius:12px;padding:8px 10px}
+.demo h3{font-size:17px}.demo p{margin:2px 0 6px;font-size:13px}
+.puces{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:3px 10px}
+.puces button{flex:none;min-height:44px;border:1px solid #ffffff59;border-radius:22px;background:#ffffff14;color:#fff;padding:4px 12px;font-size:14px}
+.mot{flex:none;align-self:center;font-weight:700;font-size:14px}
+.puces [aria-pressed=true]{background:#fff;color:var(--encre)}
+.puces #recommencer{background:var(--or);color:var(--encre);border-color:var(--or);font-weight:700}
+.barre-grande{display:none}
+.grand{overflow:hidden}
+.grand .barre-grande{position:fixed;z-index:21;inset:0 0 auto 0;height:48px;display:flex;align-items:center;gap:6px;padding:2px 6px;background:var(--pre2);color:#fff}
+.barre-grande b{flex:1;font:700 16px/1.1 var(--serif)}
+.barre-grande button{min-height:44px;min-width:44px;border:1px solid #ffffff66;border-radius:10px;background:var(--pre);color:#fff;padding:0 12px}
+.barre-grande button[aria-pressed=true]{background:#fff;color:var(--encre)}.barre-grande #deux{background:var(--or);color:var(--encre);font-weight:700}
+.tel.enorme{position:fixed;z-index:20;inset:0;background:var(--pre);padding-top:50px;align-items:center}
+.tel.enorme header,.tel.enorme .etat{display:none}
+.bande{padding:26px 16px 8px;max-width:860px;margin:auto}
+.bande>h2{font-size:32px;margin-bottom:8px}
+.bande>p{margin:0 0 14px;max-width:66ch}
+fieldset{border:0;margin:0 0 26px;padding:0}
+legend{font:700 21px/1.15 var(--serif);padding:0;margin-bottom:8px}
+.rep{display:grid;grid-template-columns:26px 1fr;gap:2px 10px;padding:11px 12px;border:2px solid #d9d0c0;border-radius:12px;margin-top:8px;cursor:pointer}
+.rep:has(:checked){border-color:var(--rouge);background:#fdf3ef}
+.rep:has(:disabled){opacity:.55;cursor:default}
+.rep input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--rouge)}
+.rep strong{font-size:17px;line-height:1.3}.rep strong .pastille{margin-left:4px;vertical-align:1px}
+.rep span.t{grid-column:2;font-size:15px}
+.rep .t b{color:var(--rouge)}
+.pourquoi{margin:8px 0 0;font-size:15px}
+.note{font-size:15px;border-top:2px solid var(--encre);padding-top:12px}
+.note li{margin-bottom:6px}.note ul{padding-left:20px;margin:6px 0 0}
+#ouvrir-choix{position:fixed;z-index:15;left:8px;right:8px;bottom:8px;min-height:48px;padding:0 20px;border:2px solid #fff;border-radius:12px;background:var(--rouge);color:#fff;font-weight:700;font-size:17px;box-shadow:0 4px 14px #0007}
+.grand #ouvrir-choix{display:none}
+dialog{border:0;padding:0;margin:auto;width:min(760px,100vw);max-width:100vw;max-height:100dvh;color:var(--encre);background:#fff;border-radius:14px}
+dialog::backdrop{background:#1b140fcc}
+.choix{display:flex;flex-direction:column;max-height:100dvh;padding:10px 12px 12px;gap:8px}
+.choix header{display:flex;align-items:center}.choix h2{flex:1;font-size:24px}
+.choix header button{min-height:44px;border:1px solid #b9ab95;border-radius:10px;background:#fff;padding:0 14px}
+#liste{display:grid;gap:9px;overflow-y:auto;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.un p{margin:0 0 3px;font-size:14px;line-height:1.2;font-weight:700}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid #b9ab95;border-radius:9px;overflow:hidden}
+.seg button{min-height:44px;border:0;border-left:1px solid #b9ab95;background:#fff;font-size:13px;line-height:1.15;padding:3px 5px}
+.seg button:first-child{border-left:0}.seg [aria-pressed=true]{background:var(--rouge);color:#fff;font-weight:700}
+.seg button:disabled{opacity:.5}
+#copier{min-height:50px;border:0;border-radius:12px;background:var(--encre);color:#fff;font-weight:700;font-size:17px;flex:none}
+#dit{margin:0;font-size:14px;text-align:center}
+#dit:empty{display:none}
+#texte{width:100%;height:112px;font:14px/1.35 system-ui,sans-serif;padding:8px;border:2px solid var(--rouge);border-radius:8px;flex:none}
+@media(min-width:700px){
+ .scene{padding:18px 20px 24px}.scene h1{font-size:34px;padding-bottom:14px}
+ .plateau{grid-template-columns:minmax(300px,1fr) auto;column-gap:20px;grid-template-rows:auto auto 1fr}
+ .tels{grid-column:2;grid-row:1/4;gap:14px}
+ .versions{grid-template-columns:1fr}.versions button{font-size:16px;padding:10px 14px;min-height:58px}.versions .pastille{position:absolute;right:10px;top:10px;padding:2px 8px}
+ .mot{display:none}.puces{flex-wrap:wrap;overflow:visible;margin:0;padding:0}.demo h3{font-size:20px}.demo p{font-size:15px;margin:3px 0 10px}
+ #ouvrir-choix{left:20px;right:auto;width:300px}
+ .situations{grid-template-columns:1fr 1fr}.situations button{font-size:14px;border-left:0;border-top:1px solid #ffffff40}.situations button:nth-child(-n+2){border-top:0}
+ .tel h2{font-size:19px}
+}
+@media(max-width:699px){
+ .scene{padding-top:8px}.scene h1{font-size:19px;padding-bottom:7px}.plateau{gap:7px}
+ .versions button{min-height:56px;padding:5px 6px}.versions b{display:inline-block;margin:0 4px 2px 0}.versions .pastille{display:inline-block;margin:0;padding:0 4px;font-size:12px;vertical-align:2px}
+ .versions button{display:block}.versions .nom{display:block}
+ .demo{padding:0;background:none}.demo h3,.demo p{display:none}.puces{margin:0 -8px;padding:2px 8px}
+ .tel header{min-height:40px}.etat{margin-top:5px;min-height:74px}
+}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<section class="scene">
+  <h1>Toucher quelqu’un en Construire</h1>
+  <div class="plateau">
+    <div class="versions" role="group" aria-label="Version à droite" id="versions"></div>
+    <div class="situations" role="group" aria-label="Situation, des deux côtés" id="situations"></div>
+    <div class="demo">
+      <h3>Touche pour moi, des deux côtés</h3>
+      <p>Ou touche toi-même : ce sont deux vrais jeux, le temps en pause.</p>
+      <div class="puces" id="puces" role="group" aria-label="Touche pour moi, des deux côtés"></div>
+    </div>
+    <div class="tels" id="tels">
+      <div class="tel gauche" data-cote="gauche"><header><h2>Aujourd’hui, en ligne</h2><button class="loupe" type="button" aria-label="Agrandir le téléphone de gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7.2v5.6M7.2 10h5.6"/></svg></button></header><div class="verre"><div class="attente" role="status"><span>Le vrai jeu s’ouvre…</span><i></i></div></div><p class="etat" aria-live="polite"></p></div>
+      <div class="tel droite" data-cote="droite"><header><h2>Proposé <span id="lettre">A</span></h2><button class="loupe" type="button" aria-label="Agrandir le téléphone de droite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7.2v5.6M7.2 10h5.6"/></svg></button></header><div class="verre"><div class="attente" role="status"><span>Il s’ouvre après l’autre</span><i></i></div></div><p class="etat" aria-live="polite"></p></div>
+    </div>
+  </div>
+</section>
+<div class="barre-grande"><b id="nom-grand"></b><span id="versions-grand" style="display:flex;gap:4px"></span><button type="button" id="deux">Les deux</button></div>
+<section class="bande">
+  <h2>Mes questions</h2>
+  <p>Les réponses recommandées sont déjà cochées. Changes-en une : le téléphone de droite change tout de suite.</p>
+  <div id="questions"></div>
+  <div class="note"><b>Ce que j’ai vérifié dans le jeu en ligne</b>
+    <ul>
+      <li>Rien en main, toucher une personne ou une bête compte comme toucher l’herbe : on passe en Agir, et rien ne s’ouvre.</li>
+      <li>Si elle est debout sur un chemin, c’est le menu du chemin qui s’ouvre.</li>
+      <li>Avec un meuble en main ou un tracé en cours, on pose déjà par-dessus elle. Rien ne se perd.</li>
+      <li>Tenir le doigt sur elle en Construire ne fait rien.</li>
+      <li>En Agir, la toucher dit seulement son nom ; pour son menu, il faut tenir le doigt. Les voisins et les collets, eux, s’ouvrent d’un simple toucher.</li>
+    </ul>
+  </div>
+</section>
+<button type="button" id="ouvrir-choix">Mes choix</button>
+<dialog id="choix" aria-labelledby="titre-choix"><div class="choix">
+  <header><h2 id="titre-choix">Mes choix</h2><button type="button" id="fermer-choix">Fermer</button></header>
+  <div id="liste"></div>
+  <textarea id="texte" readonly hidden aria-label="Mes choix, à copier"></textarea>
+  <p id="dit" role="status"></p>
+  <button type="button" id="copier">Copier mes choix</button>
+</div></dialog>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const QUESTIONS = [
+  { id: 'version', titre: 'Quelle version ?', court: 'La version', rep: [
+    ['A', 'A. Comme le collet', 'A, comme le collet', 'On passe en Agir et son menu s’ouvre du premier coup. <b>Le revers :</b> on quitte Construire, il faut le rouvrir ensuite ; et le menu s’ouvre plus vite que depuis Agir, où il faut tenir le doigt.'],
+    ['B', 'B. Sans quitter Construire', 'B, sans quitter', 'Son menu s’ouvre par-dessus, le tiroir reste là. On ne passe en Agir que si l’on choisit une action. <b>Le revers :</b> deux choses à la fois sur un petit écran.'],
+    ['C', 'C. Construire ne touche que ce qui se construit', 'C, personne ne répond', 'Les gens et les bêtes ne réagissent pas ; une bulle le dit la première fois. <b>Le revers :</b> pour leur parler, il faut toucher Agir, puis tenir le doigt sur eux.']],
+    pourquoi: 'c’est la règle que tu as déjà choisie pour le collet. Une seule règle à retenir : toucher quelqu’un, c’est vouloir son menu.' },
+  { id: 'main', titre: 'Un meuble en main ou un tracé en cours, le doigt tombe sur quelqu’un ?', court: 'Meuble en main ou tracé', rep: [
+    ['pose', 'On pose, on trace quand même', 'On pose quand même', 'Comme aujourd’hui. La personne ne gêne pas, et rien ne se perd.'],
+    ['menu', 'Le menu de la personne s’ouvre', 'Son menu s’ouvre', 'En A, on part en Agir : le meuble est lâché, le tracé retiré, et le jeu le dit ; Refaire rend le tracé. En B, le tracé attend dessous.']],
+    pourquoi: 'on voulait poser. Se retrouver dans un menu, avec son tracé retiré, serait fâcheux.' },
+  { id: 'sol', titre: 'Quelqu’un est debout sur un chemin, dans un champ ou dans une maison ouverte : qui répond ?', court: 'Quelqu’un sur un chemin', rep: [
+    ['personne', 'La personne', 'La personne', 'Pour le chemin, on touche juste à côté d’elle.'],
+    ['dessous', 'Le chemin, le champ, la maison', 'Ce qui est dessous', 'Comme aujourd’hui. Le même geste ne fait alors pas la même chose sur l’herbe et sur un chemin.']],
+    pourquoi: 'elle est petite et l’on vise juste ; le chemin est grand, on peut le toucher ailleurs.' },
+  { id: 'nature', titre: 'Un arbre ou un rocher sauvage hors de ta terre, ou un tas posé à terre ?', court: 'Arbres et rochers du dehors, tas à terre', rep: [
+    ['pareil', 'La même règle que pour une personne', 'Même règle', 'En A et B, son menu s’ouvre du premier coup. En C, il ne réagit pas.'],
+    ['avant', 'Comme aujourd’hui', 'Comme aujourd’hui', 'On passe en Agir, rien ne s’ouvre : il faut ensuite tenir le doigt dessus.']],
+    pourquoi: 'une seule règle pour tout. Sur ta terre, « Couper » et « Casser » ne changent pas.' },
+  { id: 'herbe', titre: 'L’herbe nue ?', court: 'L’herbe nue', rep: [
+    ['agir', 'Elle ramène en Agir', 'Ramène en Agir', 'Comme aujourd’hui, et comme tu l’avais approuvé.'],
+    ['reste', 'On reste en Construire', 'On reste', 'On sort alors par le bouton Agir, ou en retouchant Construire.']],
+    pourquoi: 'c’est la sortie la plus rapide, et tu la connais déjà.' },
+];
+const SITUATIONS = [['tiroir', 'Tiroir ouvert, rien en main'], ['meuble', 'Un meuble en main'], ['mur', 'Un tracé de mur en cours'], ['couche', 'Téléphone couché']];
+const LIEUX = [['ouvrier', 'Un ouvrier'], ['ouvrier-chemin', 'Un ouvrier sur un chemin'], ['moi', 'Toi'], ['voisin', 'Un voisin'], ['marchand', 'Le marchand'], ['ane', 'L’âne'], ['mouton', 'Un mouton'], ['collet', 'Le collet'], ['arbre-dehors', 'Un arbre hors de ta terre'], ['arbre-chez-soi', 'Un arbre sur ta terre'], ['pommier', 'Un arbre planté'], ['atelier', 'Un atelier'], ['chantier', 'Un chantier'], ['herbe', 'L’herbe']];
+const choix = Object.fromEntries(QUESTIONS.map((q) => [q.id, q.rep[0][0]]));
+let situation = 'tiroir', grand = null, puce = null;
+const tels = Object.fromEntries(['gauche', 'droite'].map((c) => { const e = document.querySelector('.tel.' + c); return [c, { e, verre: e.querySelector('.verre'), attente: e.querySelector('.attente'), etat: e.querySelector('.etat'), f: null, pret: false }]; }));
+const envoyer = (c, m) => { const t = tels[c]; if (t.pret) t.f.contentWindow.postMessage(m, '*'); };
+const aTous = (m) => { for (const c in tels) envoyer(c, m); };
+
+// ── La taille : toujours côte à côte, les deux rapetissent ensemble.
+function tailler() {
+  const couche = situation === 'couche';
+  const [L, H] = couche ? [780, 360] : [360, 780];
+  const large = innerWidth >= 700 ? Math.min(document.documentElement.clientWidth, 1260) - 40 - 20 - 300 - 14 : document.documentElement.clientWidth - 16 - 8;
+  const k = Math.min(1, large / 2 / L, Math.max(420, innerHeight * 0.84) / H);
+  for (const c in tels) {
+    const t = tels[c];
+    const z = grand === c ? Math.min(innerWidth / L, (innerHeight - 54) / H, 1.25) : k;
+    Object.assign(t.verre.style, { width: L * z + 'px', height: H * z + 'px' });
+    t.e.style.width = grand === c ? '' : L * z + 'px';
+    if (t.f) Object.assign(t.f.style, { width: L + 'px', height: H + 'px', transform: `scale(${z})` });
+  }
+}
+addEventListener('resize', tailler);
+
+// ── Le second jeu s'ouvre après le premier.
+function ouvrirJeu(c) {
+  const t = tels[c];
+  t.attente.querySelector('span').textContent = 'Le vrai jeu s’ouvre…';
+  t.f = document.createElement('iframe');
+  t.f.title = c === 'gauche' ? 'Le jeu en ligne aujourd’hui' : 'Le jeu avec la version proposée';
+  t.f.src = 'jeu.html#' + c;
+  t.verre.prepend(t.f);
+  tailler();
+}
+let repos;
+/** Celui que l'on touche vit ; l'autre se redessine moins souvent. */
+function vif(c) { clearTimeout(repos); envoyer(c, { quoi: 'lent', oui: false }); envoyer(c === 'gauche' ? 'droite' : 'gauche', { quoi: 'lent', oui: true }); }
+function lancer(lieu) {
+  clearTimeout(repos);
+  puce = lieu ?? null;
+  peindre();
+  for (const c in tels) { tels[c].avant = null; envoyer(c, { quoi: 'situation', id: situation === 'couche' ? 'tiroir' : situation, lieu }); }
+  repos = setTimeout(() => envoyer('gauche', { quoi: 'lent', oui: true }), 5000);
+}
+addEventListener('message', ({ data: m, source }) => {
+  const c = Object.keys(tels).find((x) => tels[x].f && tels[x].f.contentWindow === source);
+  if (!c || !m || m.de !== c) return;
+  const t = tels[c];
+  if (m.quoi === 'progres') t.attente.style.setProperty('--part', Math.round(5 + m.part * 90) + '%');
+  else if (m.quoi === 'panne') t.attente.querySelector('span').textContent = 'Ce téléphone ne s’est pas ouvert. Recharge la page.';
+  else if (m.quoi === 'touche') { puce = null; peindre(); vif(c); }
+  else if (m.quoi === 'pret') {
+    t.pret = true;
+    t.attente.hidden = true;
+    if (c === 'droite') envoyer(c, { quoi: 'reglages', r: choix });
+    envoyer(c, { quoi: 'situation', id: situation === 'couche' ? 'tiroir' : situation });
+    if (c === 'gauche') setTimeout(() => ouvrirJeu('droite'), 900); else vif('droite');
+  } else if (m.quoi === 'situation') { t.trace = false; t.perdu = false; }
+  else if (m.quoi === 'etat') {
+    if (t.x && t.x.trace && !m.trace && m.mode !== 'Construire') t.perdu = 'Tracé retiré : Refaire le rend';
+    if (t.x && t.x.main === 'meuble' && !m.main && m.mode !== 'Construire') t.perdu = 'Meuble lâché';
+    if (m.trace || m.main) t.perdu = false;
+    t.x = m;
+    const l = [`<b>Mode ${m.mode}</b>`];
+    l.push(m.menu ? `<span>Menu ouvert : ${propre(m.menu)}</span>` : `<span>Aucun menu${m.tiroir ? ', le tiroir est là' : ''}</span>`);
+    if (m.menu && m.tiroir) l.push('<span>Le tiroir reste là</span>');
+    if (m.main === 'meuble') l.push('<span>Meuble toujours en main</span>');
+    if (m.trace) l.push('<span>Tracé gardé</span>');
+    if (t.perdu) l.splice(1, 0, `<span class="mal">${t.perdu}</span>`);
+    t.etat.innerHTML = l.join('');
+  }
+});
+const propre = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// ── Les choix
+const rec = (q) => q.rep[0][0];
+const mort = (q, v) => choix.version === 'C' && ((q.id === 'main' && v === 'menu') || (q.id === 'sol'));
+function choisir(id, v) {
+  if (choix[id] === v) return;
+  choix[id] = v;
+  if (id === 'version' && v === 'C') choix.main = 'pose';
+  peindre();
+  envoyer('droite', { quoi: 'reglages', r: choix });
+  // La même démonstration se rejoue avec la nouvelle réponse.
+  lancer(puce ?? ({ nature: 'arbre-dehors', herbe: 'herbe', sol: 'ouvrier-chemin' })[id]);
+}
+function texte() {
+  return ['Toucher quelqu’un en Construire : mes choix', ...QUESTIONS.map((q, i) => `${i + 1}. ${q.court} → ${mort(q, choix[q.id]) ? 'sans objet avec C' : q.rep.find((r) => r[0] === choix[q.id])[2] + (choix[q.id] === rec(q) ? ' (recommandé)' : '')}`)].join('\n');
+}
+function peindre() {
+  for (const b of document.querySelectorAll('[data-q]')) { const q = QUESTIONS.find((x) => x.id === b.dataset.q); b.setAttribute('aria-pressed', choix[q.id] === b.dataset.v); if (b.closest('#liste')) b.disabled = mort(q, b.dataset.v); }
+  for (const i of document.querySelectorAll('#questions input')) { const q = QUESTIONS.find((x) => x.id === i.name); i.checked = choix[q.id] === i.value; i.disabled = mort(q, i.value); }
+  for (const b of $('situations').children) b.setAttribute('aria-pressed', b.dataset.s === situation);
+  for (const b of $('puces').children) if (b.dataset.l) b.setAttribute('aria-pressed', b.dataset.l === puce);
+  $('lettre').textContent = choix.version;
+  $('nom-grand').textContent = grand === 'gauche' ? 'Aujourd’hui, en ligne' : 'Proposé';
+  $('versions-grand').hidden = grand !== 'droite';
+  $('ouvrir-choix').textContent = `Mes choix (${QUESTIONS.length})`;
+  $('texte').value = texte();
+}
+const R = '<span class="pastille">Recommandé</span>';
+const nb = (x) => x.replace(/ ([?:;!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+$('versions').innerHTML = [['A', 'Comme le collet'], ['B', 'Sans quitter Construire'], ['C', 'Personne ne répond']].map(([v, t]) => `<button type="button" data-q="version" data-v="${v}"><b>${v}</b>${v === 'A' ? '<span class="pastille">Recommandé</span>' : ''}<span class="nom">${t}</span></button>`).join('');
+$('versions-grand').innerHTML = ['A', 'B', 'C'].map((v) => `<button type="button" data-q="version" data-v="${v}">${v}</button>`).join('');
+$('situations').innerHTML = SITUATIONS.map(([s, t]) => `<button type="button" data-s="${s}">${t}</button>`).join('');
+$('puces').innerHTML = '<button type="button" id="recommencer">Recommencer</button><span class="mot">Touche :</span>' + LIEUX.map(([l, t]) => `<button type="button" data-l="${l}">${t}</button>`).join('');
+$('questions').innerHTML = nb(QUESTIONS.map((q) => `<fieldset><legend>${q.titre}</legend>${q.rep.map(([v, t, , d], i) => `<label class="rep"><input type="radio" id="${q.id}-${v}" name="${q.id}" value="${v}"><strong>${t}${i ? '' : ' ' + R}</strong><span class="t">${d}</span></label>`).join('')}<p class="pourquoi"><b>Pourquoi :</b> ${q.pourquoi}</p></fieldset>`).join(''));
+$('liste').innerHTML = QUESTIONS.map((q, i) => `<div class="un"><p>${i + 1}. ${q.court}</p><div class="seg">${q.rep.map(([v, , c]) => `<button type="button" data-q="${q.id}" data-v="${v}">${c}</button>`).join('')}</div></div>`).join('');
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.q) choisir(b.dataset.q, b.dataset.v);
+  else if (b.dataset.s) { situation = b.dataset.s; tailler(); lancer(puce ?? undefined); }
+  else if (b.dataset.l) { lancer(b.dataset.l); const v = tels.droite.verre.getBoundingClientRect(); if (v.top < 0 || v.bottom > innerHeight) $('tels').scrollIntoView({ block: v.height > innerHeight - 60 ? 'start' : 'nearest' }); }
+  else if (b.id === 'recommencer') lancer();
+  else if (b.classList.contains('loupe')) { grand = b.closest('.tel').dataset.cote; agrandir(); }
+  else if (b.id === 'deux') { grand = null; agrandir(); }
+});
+function agrandir() {
+  document.body.classList.toggle('grand', !!grand);
+  for (const c in tels) tels[c].e.classList.toggle('enorme', grand === c);
+  tailler(); peindre();
+  if (grand) vif(grand);
+}
+$('questions').addEventListener('change', (e) => choisir(e.target.name, e.target.value));
+$('ouvrir-choix').onclick = () => { $('dit').textContent = ''; $('texte').hidden = true; $('copier').textContent = 'Copier mes choix'; $('choix').showModal(); };
+$('fermer-choix').onclick = () => $('choix').close();
+$('choix').addEventListener('click', (e) => { if (e.target === $('choix')) $('choix').close(); });
+$('copier').onclick = async () => {
+  try { await navigator.clipboard.writeText(texte()); $('dit').textContent = 'C’est copié. Colle-le dans la conversation.'; $('copier').textContent = 'Copier encore'; }
+  catch {
+    const t = $('texte');
+    t.hidden = false; t.focus(); t.select();
+    let fait = false;
+    try { fait = document.execCommand('copy'); } catch { /* à la main */ }
+    $('dit').textContent = fait ? 'C’est copié. Colle-le dans la conversation.' : 'Le texte est sélectionné : garde le doigt dessus et choisis « Copier ».';
+  }
+};
+const chaud = window.claude?.hot;
+chaud?.snapshot?.(() => ({ choix, situation }));
+const demarrer = (d) => { if (d?.choix) for (const q of QUESTIONS) if (q.rep.some((r) => r[0] === d.choix[q.id])) choix[q.id] = d.choix[q.id]; if (SITUATIONS.some(([s]) => s === d?.situation)) situation = d.situation; peindre(); ouvrirJeu('gauche'); };
+chaud?.ready ? chaud.ready(demarrer) : demarrer(chaud?.data ?? {});
+}
+</script>
+</body>
+</html>
