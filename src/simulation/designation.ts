@@ -117,7 +117,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     }
   }
 }
-const memeObjet = (t: Tache, n: Neuve): boolean =>
+export const memeObjet = (t: Tache, n: Neuve): boolean =>
   n.genre === 'glaner' || t.genre === 'glaner' ? n.genre === t.genre && idDuPied(n) !== undefined && idDuPied(n) === idDuPied(t) && Object.keys(n.produit)[0] === Object.keys(t.produit)[0] : ((n.sauvageId !== undefined && t.sauvageId === n.sauvageId) || (n.exterieurId !== undefined && t.exterieurId === n.exterieurId) || (n.marqueId !== undefined && t.marqueId === n.marqueId) || (n.objetId !== undefined && t.objetId === n.objetId));
 /** Réserve une tâche à quelqu'un, ou la rend à tout le monde. */
 export function reserver(t: Tache, pour: string | undefined): Tache {

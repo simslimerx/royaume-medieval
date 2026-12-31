@@ -18,7 +18,7 @@ export type { Designation } from './designation';
 export type { Demande, ResultatTache } from './taches';
 export { ID_JOUEUR } from './donnees/depart';
 export { separerChamps } from './lots';
-export { ameliorer, annulerOrdres, annulerTache, changerCulture, commencer, commencerRecolte, creerChamp, depenser, designer, designerZone, donnerConsignes, ordonner, prioriser, reglerAutonomie, reglerImportance, reglerRangementAuto, reglerTravailAuto, supprimerChamp } from './taches';
+export { ameliorer, annulerOrdres, annulerTache, changerCulture, commencer, commencerRecolte, creerChamp, depenser, designer, designerZone, donnerConsignes, ordonner, rentrerParLeGue, prioriser, reglerAutonomie, reglerImportance, reglerRangementAuto, reglerTravailAuto, supprimerChamp } from './taches';
 export type { ARamasser, ActionRecolte, CibleRecolte, CibleSol } from './actions';
 export { soucheSous } from './actions';
 export type { Abattage, Champ, EtapeDeMaison, Gens, VueChantier, Marquee, OuvrageDuJoueur, Pose, VueStock } from './lecture';
