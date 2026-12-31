@@ -24,7 +24,8 @@ import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
 import { repartirCases } from './cases';
-import { type Conteneur, capaciteDe, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, sansCouper, stockDe, stocksAvec, tientDansLeSac } from './stocks';
+import { type Conteneur, abordStock, capaciteDe, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, sansCouper, stockDe, stocksAvec, tientDansLeSac } from './stocks';
+import { direFerme, horsDAtteinte, nomDuStock, stockHorsDAtteinte } from './atteindre';
 import { tasAtteignable } from './tas';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, estInaccessible } from './travaux';
@@ -197,12 +198,12 @@ export function gardeAuPlus(m: Pick<Monde, 'etat' | 'sim'>, l: LieuDeRangement, 
 }
 const accepteLa = (m: Pick<Monde, 'etat' | 'sim'>, k: Conteneur, r: IdRessource): boolean => { const s = stockDe(m, k.id); return !!s && contenancePour(m.etat, s, r) !== null; };
 
-/** Le meuble du lieu où poser cette ressource : le plus proche, en préférant celui où elle se garde le mieux. */
-export function meublePour(m: Monde, l: LieuDeRangement, r: IdRessource, p: Vec): Stock | null {
+/** Le meuble du lieu où poser cette ressource : le plus proche, en préférant celui où elle se garde le mieux. `depuis` : d'où l'on doit pouvoir y aller. */
+export function meublePour(m: Monde, l: LieuDeRangement, r: IdRessource, p: Vec, depuis: Vec = p): Stock | null {
   let [mieux, d]: [Stock | null, number] = [null, Infinity];
   for (const k of l.meubles) {
     const s = stockDe(m, k.id);
-    if (!s || estInaccessible(m, s.id) || placeOuverte(m, s, r) < 0.5) continue;
+    if (!s || estInaccessible(m, s.id) || placeOuverte(m, s, r) < 0.5 || stockHorsDAtteinte(m, s, depuis)) continue;
     const e = (1 + Math.hypot(s.x - p.x, s.y - p.y)) * attraitDuRangement(m, s, r);
     if (e < d) [mieux, d] = [s, e];
   }
@@ -349,7 +350,7 @@ export function aRemplir(m: Monde, p: Personne, urgence: Urgence, de?: string): 
     return [{ ...t, manque, part: 1 - manque / t.garder, d: Math.hypot(t.l.x - p.x, t.l.y - p.y) }];
   }).sort((a, b) => (b.e.priorite ?? 2) - (a.e.priorite ?? 2) || a.part - b.part || a.d - b.d);
   for (const t of liste) {
-    const vers = meublePour(m, t.l, t.r, t.l);
+    const vers = meublePour(m, t.l, t.r, t.l, p);
     const s = vers && sourcePour(m, t.l, t.r, t.manque, p);
     if (vers && s) return travailVers(cleEntrepot(t.e.id, t.r), vers, { ressource: t.r, de: s.id, vers: vers.id });
   }
@@ -653,6 +654,16 @@ function pourquoi(m: Monde, l: LieuDeRangement, r: IdRessource, ordre = false): 
     const gros = entrees(l.meubles.reduce((c, k) => { for (const [x, q] of entrees(accepteLa(m, k, r) ? stockDe(m, k.id)!.contenu : {})) c = { ...c, [x]: (c[x] ?? 0) + q }; return c; }, {} as Partial<Record<IdRessource, number>>)).sort((a, b) => b[1] - a[1])[0];
     return dire('plein', gros ? `Plus de place : c’est plein ${deNu(gros[0])}.` : 'Plus de place ici.');
   }
+  const qui = bras[0] ?? m.sim.personnes[0]!;
+  let ferme: string | null = null;
+  for (const k of l.meubles) {
+    const s = stockDe(m, k.id);
+    if (!s || placeOuverte(m, s, r) < 0.5) continue;
+    const motif = horsDAtteinte(m, abordStock(m.etat, s), qui);
+    if (!motif) { ferme = null; break; }
+    ferme ??= direFerme(nomDuStock(m, s), motif);
+  }
+  if (ferme) return dire('chemin', ferme);
   const ailleurs = stocksAvec(m, r).filter((s) => s.genre !== 'foyer' && !s.charrette && lieuDuStockId(m.etat, s.id) !== l);
   if (!ailleurs.length) { const ou = ouTrouver(m.etat, r); return dire('rien', `Il n’y en a plus nulle part${ou ? ` : ${ou}` : ''}.`); }
   const vus = ailleurs.map((s) => ({ s, d: Math.hypot(s.x - l.x, s.y - l.y), libre: libreDans(m, s, r).q >= 0.5 }));
