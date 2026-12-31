@@ -1,0 +1,23 @@
+/* Ce que la maquette ajoute au vrai style du jeu : le fond de carte (une image), et rien d'autre que ce que montrent les versions A, B et C. */
+html,body{height:100%;margin:0;overflow:hidden}
+#jeu{position:relative;height:100%;overflow:hidden}
+#fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0 0;padding:0;border:0}
+.toucher-m{position:absolute;inset:0;width:100%;height:100%;background:none;border:0}
+.lieu-m{position:absolute;left:132px;top:165px;width:96px;height:76px;border:2px dashed #ffd866;border-radius:10px;background:none;box-shadow:0 0 0 1px #0006,inset 0 0 0 1px #0006}
+.bulle-m{position:absolute;z-index:30;left:50%;top:96px;transform:translateX(-50%);width:max-content;max-width:330px;margin:0;padding:9px 16px;border:1px solid var(--trait);border-radius:16px;background:var(--fond);box-shadow:0 4px 14px #0006;font-size:14.5px;line-height:1.3;text-align:center;pointer-events:none}
+.bulle-m[hidden]{display:none}
+#jeu .corps-atelier{padding-bottom:4px}
+/* Version B : les pièces, en retrait sous l'ouvrage déplié */
+.pieces-m{margin:4px 0 4px 6px;padding-left:10px;border-left:2px solid var(--trait)}
+.pieces-m>.sous-atelier{margin-top:2px}
+#jeu .atelier .ligne-r>.quantite-std+.geste-r{margin-left:2px}
+/* Version C : d'où vient la matière touchée */
+.source-m{margin:4px 0;padding:0 8px;border:1px solid var(--trait);border-radius:9px;background:var(--fond)}
+.choisie-m{outline:2px solid var(--encre);outline-offset:-1px}
+.nouveau-m{color:var(--encre-douce);font:600 11.5px/1 inherit;margin-left:6px}
+/* Les dessins sont ici des images fixes : le jeu, lui, les peint dans des canevas. */
+#jeu .petite-carte img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
+#jeu .portrait{width:28px;height:28px;border-radius:7px;flex:none}
+#jeu .tete-atelier>.portrait{width:34px;height:34px;border-radius:9px}
+#jeu .geste-cran{position:relative}
+#jeu .geste-cran::after{content:'';position:absolute;inset:-4px 0}

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Composants des ateliers</title>
+<meta name="claude:search" content="Maquette interactive d’un jeu de gestion médiéval, en français. Deux téléphones côte à côte : à gauche l’atelier d’aujourd’hui, à droite trois propositions (A, B, C) où des pièces se font puis se reprennent. On touche, on commande, on fait passer les heures, puis on coche ses réponses et on les copie.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light;--nuit:#2a1d18;--or:#ffd866;--sol:#cfd8b4;--encre:#221813;--papier:#fbf3dc;--brique:#96311f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sol);color:var(--encre);font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:Georgia,'Noto Serif',serif;line-height:1.15;margin:0}
+:focus-visible{outline:3px solid #b8860b;outline-offset:2px}
+.regie{background:var(--nuit);color:var(--papier);padding:12px max(12px,calc((100vw - 900px)/2))}
+.regie h1{font-size:22px;margin-bottom:9px}
+.regie button,.regie select{min-height:44px;border:1px solid #7d675a;border-radius:9px;background:#402e26;color:var(--papier);font-weight:600;font-size:15px}
+.abc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.abc button{padding:5px 4px;line-height:1.2;font-size:13.5px}.abc b{display:block;font-size:19px}
+[aria-pressed=true]{background:var(--or)!important;color:var(--nuit)!important;border-color:var(--or)!important}
+.choix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.choix label{font-size:13px;color:#dccdb4}.choix select{display:block;width:100%;padding:0 6px;font-size:14px}
+.temps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.tels{display:flex;justify-content:center;gap:var(--g,8px);padding:12px 6px 6px;--k:.45}
+.tel{flex:none;width:calc(376px*var(--k))}
+.tel h2{font-size:clamp(15px,calc(24px*var(--k)),21px);text-align:center;margin-bottom:6px}
+.cadre{width:calc(376px*var(--k));height:calc(796px*var(--k));padding:calc(8px*var(--k));border-radius:calc(34px*var(--k));background:#14100d;overflow:hidden;position:relative}
+.ecran{width:calc(360px*var(--k));height:calc(780px*var(--k));overflow:hidden;border-radius:calc(27px*var(--k))}
+iframe{display:block;border:0;width:360px;height:780px;transform:scale(var(--k));transform-origin:0 0;background:#6b8a34}
+.loupe{display:block;width:100%;min-height:44px;margin-top:7px;border:1px solid var(--nuit);border-radius:9px;background:var(--papier);font-weight:600;font-size:14.5px}
+.tels.seul .tel:not(.grand){display:none}
+.dit{max-width:760px;margin:0 auto;padding:4px 16px 14px;font-size:16px}
+.dit p{margin:4px 0}
+.bande{padding:30px max(16px,calc((100vw - 1080px)/2))}
+.bande h2{font-size:28px;margin-bottom:14px}
+.blanc{background:var(--papier)}
+.trois{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 34px}
+.trois h3{font-size:20px;margin-bottom:8px;display:flex;gap:9px;align-items:center}.trois h3 i{flex:none;font-style:normal;background:var(--nuit);color:var(--papier);border-radius:8px;width:34px;height:34px;display:grid;place-items:center}
+.trois .vue h3 i{background:var(--or);color:var(--nuit)}
+dl{margin:0}dt{font-weight:700}dd{margin:0 0 9px}
+.trois button,.copier{min-height:44px;border-radius:9px;border:1px solid var(--nuit);background:none;font-weight:600;padding:0 16px}
+fieldset{border:0;border-top:1px solid #b9a684;margin:0;padding:14px 0 8px}legend{float:left;width:100%;font-weight:700;font-size:17.5px;margin-bottom:4px}legend+*{clear:both}
+.option{display:flex;align-items:center;gap:11px;min-height:44px;padding:4px 0;cursor:pointer}
+.option input{flex:none;width:23px;height:23px;margin:0;accent-color:var(--brique)}
+.option em{font-style:normal;font-weight:700;font-size:13px;background:var(--or);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.copier{background:var(--brique);border-color:var(--brique);color:#fff;min-height:50px;font-size:17px;width:100%;max-width:420px;margin-top:10px}
+#copie{display:block;width:100%;min-height:230px;margin-top:12px;font:inherit;padding:10px;border:1px solid var(--nuit);border-radius:9px;background:#fff;color:var(--encre)}
+.bande ul{margin:0;padding-left:20px;max-width:76ch}.bande li{margin-bottom:8px}
+.note{font-size:14.5px;max-width:76ch}
+@media(max-width:480px){.choix{grid-template-columns:1fr}.choix label{display:grid;grid-template-columns:70px 1fr;align-items:center}}
+</style>
+</head>
+<body>
+<header class="regie">
+  <h1>Des pièces à fabriquer, puis à reprendre&nbsp;?</h1>
+  <div class="abc" role="group" aria-label="Version proposée à droite">
+    <button type="button" data-v="A"><b>A</b>Les bijoux seulement</button><button type="button" data-v="B"><b>B</b>Bijoux et beaux meubles</button><button type="button" data-v="C"><b>C</b>Les matériaux de base</button>
+  </div>
+  <div class="choix">
+    <label>Situation<select id="cas"><option value="tout">J’ai tout ce qu’il faut</option><option value="manque">Il manque un composant</option><option value="trois">Je commande 3 colliers</option><option value="sans">Sans artisan</option><option value="debut">Début de partie</option></select></label>
+    <label>Je touche<select id="lieu"><option value="bijoux">L’établi d’orfèvre</option><option value="meubles">Un beau meuble</option><option value="planches">Le chevalet (planches)</option><option value="pierre">Le tas de pierre</option><option value="forge">L’enclume</option></select></label>
+  </div>
+  <div class="temps"><button type="button" id="passer">Passer 5 heures</button><button type="button" id="refaire">Recommencer</button></div>
+</header>
+<main>
+  <div class="tels" id="tels">
+    <section class="tel" data-cote="avant"><h2>Aujourd’hui</h2><div class="cadre"><div class="ecran"><iframe title="Le téléphone d’aujourd’hui"></iframe></div></div><button type="button" class="loupe">Agrandir</button></section>
+    <section class="tel" data-cote="apres"><h2 id="titre-d">Proposé, A</h2><div class="cadre"><div class="ecran"><iframe title="Le téléphone proposé"></iframe></div></div><button type="button" class="loupe">Agrandir</button></section>
+  </div>
+  <div class="dit" id="dit" aria-live="polite"></div>
+  <section class="bande blanc"><h2>Ce que chaque version change</h2><div class="trois" id="trois"></div></section>
+  <section class="bande"><h2>À toi de choisir</h2><form id="questions"></form>
+    <button type="button" class="copier" id="copier">Copier mes choix</button>
+    <p id="copie-dit" role="status"></p><textarea id="copie" readonly hidden aria-label="Mes choix, à copier"></textarea>
+  </section>
+  <section class="bande blanc"><h2>Ce que j’ai trouvé dans le jeu</h2>
+    <ul>
+      <li><b>Reprendre une matière dans le même atelier existe déjà trois fois</b>&nbsp;: le tissu du tapis, le cuivre et l’étain du bronze, le fer de l’acier.</li>
+      <li><b>Les pierres fines se taillent déjà</b>&nbsp;: six lapis bruts en donnent un. Cela se fait à terre, sans atelier. Les versions A et B l’amènent à l’établi.</li>
+      <li><b>Il n’y a pas d’établi de menuisier.</b> Un meuble se bâtit à sa place. La version B demande donc un nouvel objet, et une nouvelle façon de faire cinq meubles.</li>
+      <li><b>Le chevalet de sciage existe</b>, avec un petit menu. La version C lui donne la même fenêtre qu’aux ateliers&nbsp;; tu avais décidé qu’il garderait son petit menu.</li>
+      <li><b>Le bloc de pierre taillée ne se commande pas du doigt.</b> Il se taille quand un chantier en demande, ou quand tu en gardes dans Réserves.</li>
+      <li>Tu avais aussi écrit «&nbsp;pas de monture pour l’instant&nbsp;»&nbsp;: choisir A ou B change cette décision.</li>
+    </ul>
+    <p class="note">À gauche, la fenêtre d’atelier est celle que tu as choisie&nbsp;: elle est construite, pas encore en ligne. Les gens et les nombres sont un exemple, au niveau 25. Un ouvrage au-dessus de ce niveau est caché, comme dans le jeu. Chaque bijou et chaque meuble prend en tout les mêmes matières et le même temps des deux côtés. Les images de la monture, de la chaîne, du cercle, du panneau, du pied et de la ferrure sont neuves, faites pour cette maquette. L’établi de menuisier emprunte l’image de la table de couture, et le banc de taille n’a pas encore la sienne.</p>
+  </section>
+</main>
+<script type="application/json" id="donnees">/*DONNEES*/</script>
+<script type="text/plain" id="css-jeu">/*CSS*/</script>
+<script type="text/plain" id="js-ecran">/*ECRAN*/</script>
+<script>
+{
+const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
+const V = {
+  A: { nom: 'Les bijoux seulement', change: 'À l’établi d’orfèvre, tu fais des montures et tu tailles les pierres, puis tu les réunis en bijou.',
+    ou: 'Deux sections de plus sous les bijoux : « Montures » et « Pierres à tailler ».', manque: 'Le jeu te le propose : « Les deux » ou « Le tout » commande la pièce, puis le bijou.', reserve: 'Une famille « Montures » dans Réserves.', niveau: 'Niveau 22, avec le premier bijou à pierre.',
+    cout: 'Pas plus de temps, ni de matières. Quatre lignes de plus à lire au niveau 25, pour trois bijoux. Cette version n’apporte rien avant le niveau 22. Les anciennes parties ne perdent rien.' },
+  B: { nom: 'Bijoux et beaux meubles', change: 'En plus des bijoux, cinq beaux meubles se montent à un établi de menuisier avec des panneaux, des pieds tournés et des ferrures.',
+    ou: 'Cachées sous l’ouvrage : déplie-le pour voir « Ses pièces ». En bas, « Pièces d’avance » les prépare.', manque: 'Le jeu ne demande rien de plus : « Commander » fait les pièces d’abord, tout seul.', reserve: 'Une famille « Pièces d’atelier », et le meuble fini attend dans « Meubles à placer ».', niveau: 'Niveau 12 pour les meubles, 22 pour les bijoux.',
+    cout: 'La plus lourde. Un établi à bâtir avant le premier beau meuble, jusqu’à sept matières par ligne, et trois artisans à avoir. En échange, le forgeron avance les ferrures pendant que l’ébéniste travaille. Un meuble déjà en chantier s’y finit comme avant.' },
+  C: { nom: 'Les matériaux de base', change: 'Aucune pièce nouvelle : les planches et la pierre taillée se commandent dans la même fenêtre, et chaque matière dit d’où elle vient.',
+    ou: 'Déplie une chose, touche une matière : son atelier et un bouton « En faire » paraissent dessous.', manque: 'Le jeu te le propose, même si cela se fait dans un autre atelier : « Les deux » commande aux deux endroits.', reserve: 'Rien de nouveau : planches et pierre taillée y sont déjà.', niveau: 'Dès le début pour les planches.',
+    cout: 'Pour scier 3 planches, un toucher, comme aujourd’hui ; pour 12, il faut d’abord déplier la ligne. Un banc de taille à bâtir et un tailleur de pierre à avoir. Ce n’est pas tout à fait ton idée : rien n’est repris dans le même atelier.' },
+};
+const LIEUX = { bijoux: 1, meubles: 1, planches: 1, pierre: 1, forge: 1 };
+const DIT = {
+  bijoux: { avant: 'un bijou se fait d’un trait, avec l’or et la pierre.', A: 'cherche « Collier de lapis-lazuli » : il se fait avec deux chaînes et deux lapis. Plus bas, « Montures » et « Pierres à tailler ».', B: 'déplie « Collier de lapis-lazuli » : ses pièces sont dessous, et « Commander » les fait d’abord.', C: 'déplie un bijou et touche l’or : il vient du four de fondeur, et se commande d’ici.' },
+  meubles: { avant: 'la commode se bâtit à sa place, d’un trait, en 14 jours.', A: 'rien ne change pour les meubles.', B: 'l’établi de menuisier. Une commode : 4 panneaux, 4 pieds, 3 ferrures, puis l’assemblage.', C: 'rien ne change pour les meubles.' },
+  planches: { avant: 'un petit menu, sans file ni « Toujours en garder ».', A: 'rien ne change au chevalet.', B: 'rien ne change au chevalet.', C: 'la fenêtre des ateliers : Commander, la file, « Toujours en garder ».' },
+  pierre: { avant: 'on range la pierre. La tailler ne se commande pas d’ici.', A: 'rien ne change pour la pierre à bâtir.', B: 'rien ne change pour la pierre à bâtir.', C: 'un banc de taille, avec la même fenêtre. Il lui faut un tailleur de pierre.' },
+  forge: { avant: 'des clous, avec du fer et du charbon.', A: 'rien ne change à l’enclume.', B: 'une rangée « Pièces d’avance », pour les ferrures des meubles.', C: 'touche le fer : il vient du four de fondeur, et se commande d’ici.' },
+};
+const Q = [
+  ['version', 'Quelle version ?', ['C, les matériaux de base', 'A, les bijoux seulement', 'B, bijoux et beaux meubles', 'Aucune, le jeu est bien comme il est']],
+  ['seul', 'Une pièce manque. Que fait le jeu ?', ['Il me le propose : un bouton commande les deux', 'Il la fait d’abord, sans rien demander', 'Rien : je la commande moi-même']],
+  ['garder', 'Les pièces ont-elles « Toujours en garder » ?', ['Oui, comme tout le reste', 'Non, elles se font seulement pour un ouvrage']],
+  ['marchand', 'Et le marchand ?', ['Il n’en vend pas et n’en achète pas', 'Il en achète', 'Il en vend et en achète']],
+  ['anciennes', 'Peut-on encore faire un bijou ou un meuble d’un trait ?', ['Non, sauf ce qui est déjà commencé ou commandé', 'Oui, les deux façons restent']],
+  ['main', 'Scier et tailler sans atelier ?', ['Toujours possible, comme aujourd’hui', 'Seulement à l’atelier']],
+];
+const fin = (s) => s.replace(/ ([?:;!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+let E = { v: 'A', cas: 'tout', lieu: 'bijoux', r: {}, loupe: null };
+const CLE = 'maquette-composants-1';
+try { const g = JSON.parse(localStorage.getItem(CLE) || 'null'); if (g && V[g.v] && LIEUX[g.lieu]) E = { ...E, ...g, loupe: null }; } catch { /* sans mémoire, la page marche */ }
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch { /* idem */ } };
+
+$('#trois').innerHTML = Object.entries(V).map(([k, x]) => `<div data-k="${k}"><h3><i>${k}</i>${x.nom}</h3><dl><dt>Pour toi</dt><dd>${x.change}</dd><dt>Ce que ça coûte</dt><dd>${x.cout}</dd><dt>Où ça se voit</dt><dd>${x.ou}</dd><dt>S’il en manque</dt><dd>${x.manque}</dd><dt>Dans Réserves</dt><dd>${x.reserve}</dd><dt>Quand</dt><dd>${x.niveau}</dd></dl><button type="button" data-v="${k}">Voir ${k}</button></div>`).map(fin).join('');
+$('#questions').innerHTML = Q.map(([id, t, l]) => `<fieldset><legend>${fin(t)}</legend>${l.map((x, i) => `<label class="option"><input type="radio" name="${id}" id="${id}-${i}" value="${i}"${E.r[id] === i ? ' checked' : ''}><span>${fin(x)}${i ? '' : ' <em>Mon conseil</em>'}</span></label>`).join('')}</fieldset>`).join('');
+
+// Les deux téléphones : de petites pages, faites ici même, sans rien aller chercher.
+const donnees = $('#donnees').textContent, css = $('#css-jeu').textContent, js = $('#js-ecran').textContent;
+const cadres = Object.fromEntries($$('.tel').map((t) => [t.dataset.cote, t.querySelector('iframe')]));
+const dire = (cote, m) => cadres[cote].contentWindow?.postMessage(m, '*');
+const regler = (cote) => dire(cote, { cfg: { cote, v: E.v, cas: E.cas, lieu: E.lieu } });
+addEventListener('message', (e) => { if (e.data && cadres[e.data.pret] && e.source === cadres[e.data.pret].contentWindow) regler(e.data.pret); });
+for (const [cote, f] of Object.entries(cadres)) f.srcdoc = `<!DOCTYPE html><html lang="fr" data-moment="jour" class="mode-doigt"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${css}</style><body><script>window.DONNEES=${donnees};DONNEES.cote="${cote}"<\/script><script>${js}<\/script></body></html>`;
+
+function montrer(quoi) {
+  $$('[data-v]').forEach((b) => b.closest('.abc') && b.setAttribute('aria-pressed', String(b.dataset.v === E.v)));
+  $$('#trois>div').forEach((d) => d.classList.toggle('vue', d.dataset.k === E.v));
+  $('#cas').value = E.cas; $('#lieu').value = E.lieu;
+  $('#titre-d').textContent = `Proposé, ${E.v}`;
+  const debut = E.cas === 'debut' && !['planches', 'pierre'].includes(E.lieu);
+  $('#dit').innerHTML = fin(debut ? '<p>Au début de la partie, cet atelier n’existe pas encore, ni à gauche ni à droite. Les versions A et B n’y changent rien.</p>' : `<p><b>À gauche</b>, ${DIT[E.lieu].avant}</p><p><b>À droite</b>, ${DIT[E.lieu][E.v]}</p>`);
+  if (quoi === 'v') regler('apres'); else if (quoi) { regler('avant'); regler('apres'); }
+  garder();
+}
+function tailler() {
+  const w = document.documentElement.clientWidth, g = w < 700 ? 8 : 28, k = E.loupe ? Math.min(1, (w - 12) / 376) : Math.min(1, (w - 12 - g) / 2 / 376);
+  const t = $('#tels');
+  t.style.setProperty('--k', k); t.style.setProperty('--g', `${g}px`); t.classList.toggle('seul', !!E.loupe);
+  $$('.tel').forEach((x) => { const la = E.loupe === x.dataset.cote; x.classList.toggle('grand', la); const b = x.querySelector('.loupe'); b.textContent = la ? 'Les deux' : 'Agrandir'; b.setAttribute('aria-label', la ? 'Revenir aux deux téléphones' : `Agrandir : ${x.querySelector('h2').textContent}`); });
+}
+$$('[data-v]').forEach((b) => b.addEventListener('click', () => { E.v = b.dataset.v; montrer('v'); if (!b.closest('.abc')) $('#tels').scrollIntoView({ block: 'start' }); }));
+$('#cas').addEventListener('change', (e) => {
+  E.cas = e.target.value;
+  // On montre d'emblée un endroit où il y a quelque chose à voir.
+  if (E.cas === 'trois') E.lieu = 'bijoux'; else if (E.cas === 'debut' && !['planches', 'pierre'].includes(E.lieu)) E.lieu = 'planches';
+  montrer('tout');
+});
+$('#lieu').addEventListener('change', (e) => { E.lieu = e.target.value; montrer('tout'); });
+$('#passer').addEventListener('click', () => { dire('avant', { heures: 5 }); dire('apres', { heures: 5 }); });
+$('#refaire').addEventListener('click', () => montrer('tout'));
+$$('.loupe').forEach((b) => b.addEventListener('click', () => { const c = b.closest('.tel').dataset.cote; E.loupe = E.loupe ? null : c; tailler(); $('#tels').scrollIntoView({ block: 'start' }); }));
+addEventListener('resize', tailler);
+$('#questions').addEventListener('change', (e) => { E.r[e.target.name] = Number(e.target.value); garder(); });
+$('#questions').addEventListener('submit', (e) => e.preventDefault());
+$('#copier').addEventListener('click', async () => {
+  const texte = ['Mes choix, composants des ateliers', ...Q.map(([id, t, l]) => `- ${t} ${E.r[id] === undefined ? 'pas encore répondu' : l[E.r[id]]}`)].join('\n');
+  const z = $('#copie'); z.hidden = false; z.value = texte;
+  let ok = false;
+  try { await navigator.clipboard.writeText(texte); ok = true; } catch { z.focus(); z.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } }
+  $('#copie-dit').textContent = ok ? 'C’est copié : colle-le dans la conversation.' : 'Appuie longtemps sur le texte pour le copier.';
+});
+tailler(); montrer();
+}
+</script>
+</body>
+</html>
