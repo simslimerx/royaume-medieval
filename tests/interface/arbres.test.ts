@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
+import { CROISSANCE } from '../../src/donnees/croissance';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { ADULTE_DANS, direArbre, enAnnees } from '../../src/jeu/interface/arbres';
+import { ADULTE_DANS, UN_SEAU, direArbre } from '../../src/jeu/interface/arbres';
 import { detailDe, modelesDe } from '../../src/jeu/interface/construire/modeles';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { allumer } from '../../src/jeu/interface/morceaux';
@@ -35,25 +36,34 @@ const lire = (type: string, jours: number | null): { titre: string; dits: string
 };
 
 describe('la fiche de l’arbre', () => {
-  it('dit sa taille, son âge, ce qu’il donne maintenant et ce qu’il donnera', () => {
-    expect(lire('chene', 0)).toMatchObject({ titre: 'Chêne', dits: ['Pousse, planté aujourd’hui', 'Adulte dans 4 ans : 27 bûches'] });
+  it('dit sa taille et ce qu’il donne aujourd’hui, jamais son âge', () => {
+    expect(lire('chene', 0)).toMatchObject({ titre: 'Chêne', dits: ['Pousse'] });
     expect(lire('chene', 0).lignes[0]).toMatch(/^Couper : aucune bûche, moins d’une heure/i);
     const un = lire('chene', 48);
-    expect(un.dits).toEqual(['Jeune plant, planté il y a 1 an', 'Adulte dans 3 ans : 27 bûches']);
+    expect(un.dits).toEqual(['Jeune plant']);
     expect(un.lignes[0]).toMatch(/^Couper : 4 bûches, \d+ h$/);
     expect(un.lignes[1]).toMatch(/^Ramasser des branches : 2 bûches/);
-    expect(lire('pommier', 48).dits).toContain('Pas encore de fruits');
-    expect(lire('pommier', 130).dits).not.toContain('Pas encore de fruits');
-    expect(lire('chene', 200)).toMatchObject({ dits: ['Arbre adulte, planté il y a 4 ans'] });
+    expect(lire('pommier', 48).dits).toEqual(['Jeune plant', 'Pas encore de fruits']);
+    expect(lire('pommier', 130).dits).toEqual(['Jeune arbre']);
+    expect(lire('chene', 200).dits).toEqual(['Arbre adulte']);
+  });
+  it('dit qu’il a soif, et pourquoi il n’a pas de fruits', () => {
+    const soif = (jours: number, eau: object): string[] => {
+      const { e: x } = plante('pommier', jours);
+      return direArbre({ ...x, simulation: { ...x.simulation!, jeunes: [{ id: 'arbre', mouille: 290 * 1440, retard: 0, ...eau }] } }, 'arbre')!;
+    };
+    expect(soif(130, {})).toEqual(['Jeune arbre', 'Il a soif : il grandit moins vite', UN_SEAU]);
+    expect(UN_SEAU).toBe(`Un seau arrose ${CROISSANCE.soif.arbresParSeau} jeunes arbres`);
+    expect(soif(130, { mouille: 291 * 1440, sec: 6 })).toEqual(['Jeune arbre', 'Il a manqué d’eau : pas de fruits cette année']);
+    expect(soif(130, { mouille: 291 * 1440, sec: 5 })).toEqual(['Jeune arbre']);
+    // Trop petit, il n'en aurait pas porté de toute façon.
+    expect(soif(48, { mouille: 291 * 1440, sec: 6 })).toEqual(['Jeune plant', 'Pas encore de fruits']);
   });
   it('ne dit rien de neuf d’un arbre planté avant', () => {
     const f = lire('chene', null);
     expect(f.dits).toBeUndefined();
     expect(f.lignes[0]).toMatch(/^Couper : 27 bûches/);
     expect(direArbre(plante('chene', null).e, 'arbre')).toBeUndefined();
-  });
-  it('compte en jours, puis à la demi-année', () => {
-    expect([1, 20, 47, 48, 59, 75, 96, 170, 192].map(enAnnees)).toEqual(['1 jour', '20 jours', '47 jours', '1 an', '1 an', '1 an et demi', '2 ans', '3 ans et demi', '4 ans']);
   });
 });
 

@@ -20,6 +20,7 @@ import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe
 import { alternatives } from './alternatives';
 import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
+import { ARROSER_LES_ARBRES, arrosageDesArbres } from './arbres-eau';
 import { boisAVenir, donnerSonBois, entameDe, oublierLArbre } from './entames';
 import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
@@ -230,9 +231,9 @@ function dUneParcelle(m: Monde, id: string): Travail | null {
   return { cle: `p:${p.id}`, genre: w.genre, priorite: p.priorite, x: c ? c.x + 0.5 : p.x, y: c ? c.y + 0.5 : p.y, portee: c ? 1 : 2.4, heures: w.heures, fait: p.fait, ensemble: brasAuChamp(p, w.genre), ...(vivriere(p.culture) && { vivres: true as const }), ...(champPresse(m, p, w.genre) && { presse: true as const }) };
 }
 /** Un fruitier dont on sait l'âge porte à partir d'une certaine taille ; planté avant cette règle, après un an. */
-const enAgeDePorter = (m: Monde, f: Fruitier): boolean => { const c = ageDe(m.etat, f.id); return c ? c.fiche.fruits > 0 : m.sim.pas - f.depuis >= VERGER.jours * MINUTES_JOUR; };
+const enAgeDePorter = (m: Monde, f: Fruitier): boolean => { const c = ageDe(m.etat, f.id); return c ? c.fruits > 0 : m.sim.pas - f.depuis >= VERGER.jours * MINUTES_JOUR; };
 /** Sa récolte grandit avec lui. */
-const paniersDe = (m: Monde, e: { id: string; type: string }): number => Math.round(FRUITIERS[e.type]!.paniers * (ageDe(m.etat, e.id)?.fiche.fruits ?? 1));
+const paniersDe = (m: Monde, e: { id: string; type: string }): number => Math.round(FRUITIERS[e.type]!.paniers * (ageDe(m.etat, e.id)?.fruits ?? 1));
 function dUnFruitier(m: Monde, id: string): Travail | null {
   const f = m.sim.fruitiers.find((x) => x.id === id);
   const e = f && parIdentifiant(m.etat.exterieurs).get(id);
@@ -277,8 +278,8 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
 }
 /** Il a coché « Fabriquer ce qui manque aux entrepôts », et il y manque du poisson fumé. */
 const joueurFume = (m: Monde): boolean => m.sim.fabrication?.joueur === true && fumageVoulu(m);
-/** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser, fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
-const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || (t.genre === 'conserver' && !joueurFume(m)) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
+/** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser un champ, fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
+const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && ((t.genre === 'arroser' && t.cle !== ARROSER_LES_ARBRES) || (t.genre === 'conserver' && !joueurFume(m)) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**
  * Les feux que l'on entretient : un par personne, pas ceux des maisons vides. D'abord là où il y a un lit, puis celui qui a déjà du bois :
  * on ne change pas de feu tous les jours.
@@ -633,7 +634,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'y': return travailLegende(m);
     case 'v': return affichage(m, id);
     case 'u': return travailCuisine(m, id);
-    case 'w': return arrosage(m, id);
+    case 'w': return cle === ARROSER_LES_ARBRES ? arrosageDesArbres(m) : arrosage(m, id);
     case 'x': return travailConserver(m, id);
     case 'l': return lecture(m, id);
     case 'e': return travailTerre(m, id);
@@ -680,6 +681,7 @@ function listerTravaux(m: Monde): Travail[] {
       for (const id of fournees(m)) garder(travailConserver(m, id));
     }
   }
+  if (m.sim.jeunes) garder(arrosageDesArbres(m));
   // Sans besoins, personne n'a froid : on ne garnit pas les feux.
   const feux = m.sim.seulement ? null : garnissages(m);
   const tas = rangements(m);
@@ -787,6 +789,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   if (t.cle[0] === 'd') return blocageDuLot(m, t, sauf);
   if (t.cle[0] === 'u') return raisonCuisine(m, t.cle.slice(2));
   if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2));
+  // N'y sont que les arbres qui ont soif et de l'eau à portée.
+  if (t.cle === ARROSER_LES_ARBRES) return null;
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
   if (t.cle[0] === 'h' && m.sim.attelage?.ouvrage?.quoi === 'charrette' && !m.sim.personnes.some((p) => p.statut !== 'libre' && (sauf === undefined || p.id === sauf) && p.metiers.charron !== undefined)) return 'Il faut un charron pour cette charrette.';
   if (t.cle[0] === 'h' || t.cle[0] === 'z') return null;

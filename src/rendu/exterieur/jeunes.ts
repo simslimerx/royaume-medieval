@@ -16,7 +16,7 @@ export function ficheJeune(fiche: ExterieurPose, j: JeuneArbre): ExterieurPose {
   return { ...fiche, rayon: fiche.rayon * j.couronne, hauteur: fiche.hauteur * j.couronne, ...(fiche.rayonPied !== undefined && { rayonPied: fiche.rayonPied * j.couronne }) };
 }
 /** Part des fleurs et des fruits qu'il porte. */
-export const partDeFruits = (j?: JeuneArbre): number => (j ? TAILLES_ARBRE[j.taille - 1]!.fruits : 1);
+export const partDeFruits = (j?: JeuneArbre): number => (!j ? 1 : j.sansFruits ? 0 : TAILLES_ARBRE[j.taille - 1]!.fruits);
 
 /** La terre remuée au pied d'un plant, et le piquet qui le tient par un lien. `rayon` : celui de sa couronne. */
 export function tuteur(j: JeuneArbre, graine: number, rayon: number): ObjetScene[] {

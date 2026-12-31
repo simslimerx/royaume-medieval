@@ -656,6 +656,16 @@ export interface Tache {
   voyages?: number;
 }
 
+/** L'eau d'un arbre planté qui grandit encore (`arbres-eau.ts`). */
+export interface JeuneEau {
+  id: string;
+  /** Sa terre est humide jusqu'à cet instant, en minutes du calendrier ; ensuite, il a soif. */
+  mouille: number;
+  /** Minutes de croissance perdues par la soif, comptées la dernière fois qu'il a eu de l'eau. */
+  retard: number;
+  /** L'année (0 : la première) où il est resté trop longtemps assoiffé pour porter des fruits. */
+  sec?: number;
+}
 /** Un arbre tombé, que l'on débite ou que l'on a laissé là (`entames.ts`). */
 export interface ArbreEntame {
   /** L'arbre, sauvage ou planté. */
@@ -848,6 +858,8 @@ export interface Simulation {
   ramasses?: readonly EndroitRamasse[];
   /** Arbres tombés mais pas encore débités : ce qu'ils ont déjà donné. Absent : aucun. */
   entames?: readonly ArbreEntame[];
+  /** L'eau des arbres plantés qui grandissent. Absent : aucun, ou ni cultures ni météo ; personne n'a soif. */
+  jeunes?: readonly JeuneEau[];
   pistes?: readonly PisteGens[];
   trajets?: readonly TrajetFoule[];
   /** Objets d'extérieur (arbres plantés) enlevés par le travail : « annuler » ne les ramène pas. */

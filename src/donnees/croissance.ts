@@ -42,6 +42,26 @@ export const CROISSANCE = {
   crans: 4,
   /** Arracher une pousse : heures de travail. */
   heuresPousse: 0.5,
+  /**
+   * L'eau. Deux valeurs choisies par la mesure (le créateur l'a demandé) : `jours` et `arbresParSeau`. Allumée avec les cultures et la météo.
+   */
+  soif: {
+    /** La terre garde l'eau tant de jours après la pluie, la neige, l'arrosage ou la plantation ; ensuite il a soif. */
+    jours: 3,
+    /** Assoiffé, il ne grandit plus que de cette part. Il ne meurt pas et ne rétrécit jamais. */
+    vitesse: 0.2,
+    /** Même jamais arrosé, il est adulte au bout de tant d'années. */
+    anneesAuPire: 6,
+    /** Pas encore adulte, il ne porte pas de fruits l'année où il est resté plus de tant de jours assoiffé. */
+    sansFruits: 1.5,
+    /** Un seau plein arrose tant de jeunes arbres. */
+    arbresParSeau: 6,
+    /** Heures pour verser l'eau à un arbre. */
+    heures: 0.08,
+    /** Une personne de plus à l'arrosage pour chaque lot de tant d'arbres assoiffés, et jamais plus que cela. */
+    arbresParPersonne: 20,
+    personnes: 2,
+  },
 } as const;
 
 /** De quoi dessiner un arbre qui grandit. Absent : adulte, le dessin de toujours. */
@@ -50,4 +70,6 @@ export interface JeuneArbre {
   taille: number;
   /** Part de la couronne adulte, 0..1. */
   couronne: number;
+  /** Il a trop manqué d'eau cette année : pas de fruits. */
+  sansFruits?: true;
 }

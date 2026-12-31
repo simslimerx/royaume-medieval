@@ -253,7 +253,7 @@ export class Recolte {
     for (const q of designes) places.set(`d:${q.x},${q.y}`, { cle: '', zone: carre(q, 0) });
     // Un arbre planté a grandi, ou laisse tomber une branche de plus.
     const jeunes = jeunesArbres(etat);
-    for (const q of jeunes) places.set(`j:${q.id}`, { cle: `${q.couronne}|${q.branches}`, zone: carre(q, 5) });
+    for (const q of jeunes) places.set(`j:${q.id}`, { cle: `${q.couronne}|${q.branches}${q.sec ? '|sec' : ''}`, zone: carre(q, 5) });
     this.etatRamasses = [...ramasses.map((q) => `${q.id}:${q.n}`), ...jeunes.map((q) => `${q.id}:${q.branches}`)].join();
     // Le dessin entoure l'arbre, l'endroit est à son pied.
     for (const q of ramasses) places.set(`x:${q.id}`, { cle: String(q.n), zone: carre(q, 7) });

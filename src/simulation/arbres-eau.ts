@@ -1,0 +1,142 @@
+import { CROISSANCE } from '../donnees/croissance';
+import { ficheExterieur } from '../donnees/exterieur';
+import type { ExterieurPose } from '../jeu/contrat';
+import { arbresDates, croissanceDe, instantDe, mouiller, planteLe, soifAu } from '../modele/croissance';
+import { parIdentifiant } from '../modele/index-spatial';
+import type { Vec } from '../rendu/contrat';
+import type { Motif } from './chemin';
+import type { JeuneEau, Personne } from './contrat';
+import { type PointDEau, pointDEau } from './eau';
+import { entameDe } from './entames';
+import { effetsDuTemps } from './meteo';
+import { DT, MINUTES_JOUR, type Monde, RIEN, memoire, publier, version } from './monde';
+import type { Travail } from './travaux';
+
+/**
+ * L'eau des jeunes arbres. La pluie, la neige et le seau mouillent leur terre pour quelques jours ; ensuite ils ont soif et prennent du retard.
+ * On ne retient que ce retard (`Simulation.jeunes`) ; la taille se calcule (`src/modele/croissance.ts`). Tous les nombres sont dans
+ * `src/donnees/croissance.ts`. Un seul travail pour tous : le jeu ne parle jamais d'un groupe d'arbres.
+ */
+
+/** Le travail d'arroser, unique, et l'arbre que l'on n'a pas pu atteindre (`inaccessibles`). */
+export const ARROSER_LES_ARBRES = 'w:arbres';
+export const cleArbre = (id: string): string => `w:arbre/${id}`;
+
+function ecrire(m: Monde, jeunes: readonly JeuneEau[]): void {
+  m.sim.jeunes = jeunes;
+  publier(m);
+}
+/** Chaque heure : ceux qui naissent, ceux qui sont adultes, et la pluie. Rien ne s'écrit tant qu'aucun arbre ne grandit. */
+export function passerLEau(m: Monde): void {
+  const actif = !!m.sim.cuisine && !!m.sim.meteo;
+  if (!actif && !m.sim.jeunes) return;
+  const temps = effetsDuTemps(m);
+  // Sans cultures ou sans météo, personne n'a soif.
+  const eau = !actif || temps.pluie || temps.neige;
+  const connus = new Map((m.sim.jeunes ?? []).map((j) => [j.id, j]));
+  const instant = instantDe(m.etat);
+  const la = parIdentifiant(m.etat.exterieurs);
+  const jeunes: JeuneEau[] = [];
+  for (const id of arbresDates(m.etat)) {
+    if (!croissanceDe(m.etat, id)) continue;
+    const j = connus.get(id) ?? { id, mouille: instant + CROISSANCE.soif.jours * MINUTES_JOUR, retard: 0 };
+    // Tombé, ou arraché et pas encore oublié : il attend tel quel.
+    jeunes.push(eau && la.has(id) && !entameDe(m.sim, { exterieurId: id }) ? mouiller(planteLe(m.etat, id)!, j, instant) : j);
+  }
+  if (!jeunes.length) { if (m.sim.jeunes) oublier(m); return; }
+  if (jeunes.length !== connus.size || jeunes.some((j) => connus.get(j.id) !== j)) ecrire(m, jeunes);
+}
+/** Le dernier est adulte, ou n'est plus là. */
+function oublier(m: Monde): void {
+  delete m.sim.jeunes;
+  const { jeunes: _jeunes, ...reste } = m.etat.simulation!;
+  m.etat = { ...m.etat, simulation: reste };
+}
+
+// ───────────── Qui a soif ─────────────
+
+const points = memoire<Map<string, PointDEau | null>>();
+/** Le puits ou la rive de cet arbre. Retenu une heure : on cherche loin, et il n'a pas bougé. */
+function eauDe(m: Monde, e: ExterieurPose): PointDEau | null {
+  const connus = points([m.etat.exterieurs, m.etat.simulation?.faits, Math.floor(m.sim.pas / 60)], () => new Map());
+  let q = connus.get(e.id);
+  if (q === undefined) connus.set(e.id, (q = pointDEau(m, e)));
+  return q;
+}
+const assoiffes = memoire<readonly ExterieurPose[]>();
+/** Les arbres à arroser maintenant : ils ont soif, l'eau est à portée, et l'on ne va pas les couper. */
+export const arbresAssoiffes = (m: Monde): readonly ExterieurPose[] => {
+  const { jeunes, taches, inaccessibles, entames, pas } = m.sim;
+  if (!jeunes || !m.sim.cuisine || !m.sim.meteo) return [];
+  return assoiffes([jeunes, taches, version(taches), inaccessibles, entames, pas, m.etat.exterieurs], () => {
+    const instant = instantDe(m.etat);
+    const secs = jeunes.filter((j) => j.mouille <= instant);
+    if (!secs.length) return [];
+    const la = parIdentifiant(m.etat.exterieurs);
+    const coupes = new Set(taches.flatMap((t) => (t.genre === 'abattre' && t.exterieurId !== undefined ? [t.exterieurId] : [])));
+    return secs.flatMap((j) => {
+      const e = la.get(j.id);
+      const plante = planteLe(m.etat, j.id);
+      const soif = e && plante !== undefined && !coupes.has(j.id) && !entameDe(m.sim, { exterieurId: j.id }) && (inaccessibles[cleArbre(j.id)] ?? 0) <= pas && soifAu(plante / MINUTES_JOUR, j, instant / MINUTES_JOUR).soif;
+      return soif && eauDe(m, e) ? [e] : [];
+    });
+  });
+};
+/** Un seul travail, quel que soit leur nombre ; null : aucun n'a soif. */
+export function arrosageDesArbres(m: Monde): Travail | null {
+  const l = arbresAssoiffes(m);
+  const e = l[0];
+  if (!e) return null;
+  const { arbresParPersonne, personnes } = CROISSANCE.soif;
+  // Sans durée : la soif d'autres arbres s'y ajoute en route, une part faite ne voudrait rien dire.
+  return { cle: ARROSER_LES_ARBRES, genre: 'arroser', priorite: 2, x: e.x, y: e.y, portee: PORTEE, heures: 0, fait: 0, ensemble: Math.min(personnes, Math.ceil(l.length / arbresParPersonne)) };
+}
+/** « les jeunes arbres », ou « le pommier » s'il n'y en a qu'un. */
+export function jeunesNommes(m: Pick<Monde, 'etat' | 'sim'>): string {
+  const la = parIdentifiant(m.etat.exterieurs);
+  const siens = (m.sim.jeunes ?? []).flatMap((j) => la.get(j.id) ?? []);
+  const nom = siens.length === 1 && ficheExterieur(siens[0]!.type)?.nom.toLowerCase();
+  return !nom ? 'les jeunes arbres' : /^[aeiouyéèêâîôû]/.test(nom) ? `l’${nom}` : `le ${nom}`;
+}
+
+// ───────────── Arroser ─────────────
+
+/** De quelle distance on verse (m) : le pied tient déjà la place de l'adulte. */
+const PORTEE = 1.3;
+type Rejoindre = (p: Personne, but: Vec & { portee: number }) => { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif };
+/**
+ * Une minute à arroser les arbres. `activite.vers` : l'arbre qu'il a choisi, le plus proche de lui que personne d'autre n'a pris ;
+ * `activite.reste` : arbres que son seau peut encore arroser. Vide, il va le remplir avant d'aller plus loin. Null : c'est fini.
+ */
+export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre: Rejoindre, condamner: (id: string, motif?: Motif) => void): Personne | null {
+  const { vers, ...sansArbre } = p.activite;
+  const l = arbresAssoiffes(m);
+  let e = l.find((x) => x.id === vers);
+  if (!e) {
+    const pris = new Set(m.sim.personnes.flatMap((q) => (q.id !== p.id && q.activite.cle === ARROSER_LES_ARBRES && q.activite.vers !== undefined ? [q.activite.vers] : [])));
+    let d = Infinity;
+    for (const x of l) {
+      const k = pris.has(x.id) ? Infinity : Math.hypot(x.x - p.x, x.y - p.y);
+      if (k < d) [e, d] = [x, k];
+    }
+    if (!e) return null;
+    p = { ...p, chemin: [] };
+  }
+  const a = { ...sansArbre, vers: e.id };
+  const seau = a.reste ?? 0;
+  const r = rejoindre({ ...p, activite: a }, seau <= RIEN ? eauDe(m, e)! : { x: e.x, y: e.y, portee: PORTEE });
+  if (r.ou === 'impossible') {
+    condamner(e.id, r.motif);
+    return { ...p, chemin: [], activite: { ...sansArbre, etape: 'aller' } };
+  }
+  if (r.ou === 'route') return { ...r.p, activite: { ...a, etape: 'aller' } };
+  if (seau <= RIEN) return { ...r.p, activite: { ...a, etape: 'aller', reste: CROISSANCE.soif.arbresParSeau } };
+  // Ce qui restera dans le seau quand cet arbre aura eu sa part.
+  const apres = Math.ceil(seau - RIEN) - 1;
+  const reste = seau - (force * DT) / CROISSANCE.soif.heures;
+  if (reste > apres + RIEN) return { ...r.p, activite: { ...a, etape: 'faire', reste } };
+  const plante = planteLe(m.etat, e.id)!;
+  const instant = instantDe(m.etat);
+  ecrire(m, m.sim.jeunes!.map((j) => (j.id === e.id ? mouiller(plante, j, instant) : j)));
+  return { ...r.p, activite: { ...sansArbre, etape: 'faire', reste: apres } };
+}

@@ -10,25 +10,24 @@ export interface VueArbrePlante {
   /** « Jeune plant ». */
   taille: string;
   adulte: boolean;
-  /** Jours depuis la plantation ; avant l'âge adulte. */
-  age: number;
-  reste: number;
-  /** Bûches à la hache, aujourd'hui et une fois adulte. */
+  /** Bûches à la hache, aujourd'hui. */
   bois: number;
-  boisAdulte: number;
   /** Un fruitier : porte-t-il déjà ? */
   fruits?: boolean;
+  /** Il a soif en ce moment. Un fruitier assez grand : il a trop manqué d'eau cette année, donc pas de fruits. */
+  soif?: true;
+  sec?: true;
 }
 /** Un arbre que l'on a vu planter ; null pour les autres, adultes depuis toujours. */
 export const lireArbrePlante = sure('lireArbrePlante', () => (etat: EtatJeu, id: string): VueArbrePlante | null => {
   const [e, c] = [parIdentifiant(etat.exterieurs).get(id), ageDe(etat, id)];
   if (!e || !c) return null;
-  return { taille: c.fiche.nom, adulte: !c.adulte, age: c.age, reste: c.adulte, bois: boisPlante(e, c), boisAdulte: boisPlante(e, null), ...(Object.hasOwn(FRUITIERS, e.type) && { fruits: c.fiche.fruits > 0 }) };
+  return { taille: c.fiche.nom, adulte: !c.adulte, bois: boisPlante(e, c), ...(Object.hasOwn(FRUITIERS, e.type) && { fruits: c.fruits > 0 }), ...(c.soif && { soif: true as const }), ...(c.sec && c.fiche.fruits > 0 && Object.hasOwn(FRUITIERS, e.type) && { sec: true as const }) };
 }, (): null => null);
 /** Ceux qui grandissent encore : le dessin change quand l'un d'eux s'élargit, ou laisse tomber une branche de plus. */
 export const jeunesArbres = sure('jeunesArbres', () => (etat: EtatJeu): readonly JeuneVu[] => [...arbresDates(etat)].flatMap((id) => {
   const e = parIdentifiant(etat.exterieurs).get(id);
   const c = e && croissanceDe(etat, id);
-  return c ? [{ id, x: e.x, y: e.y, couronne: c.couronne, branches: c.branches ?? 0 }] : [];
+  return c ? [{ id, x: e.x, y: e.y, couronne: c.couronne, branches: c.branches ?? 0, sec: !!c.sec }] : [];
 }), (): never[] => []);
-export interface JeuneVu { id: string; x: number; y: number; couronne: number; branches: number }
+export interface JeuneVu { id: string; x: number; y: number; couronne: number; branches: number; sec: boolean }

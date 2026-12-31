@@ -33,6 +33,7 @@ import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
 import { avecLui, issue, murOuvert, prison } from './evasion';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
+import { ARROSER_LES_ARBRES, arroserLesArbres, cleArbre } from './arbres-eau';
 import { arroser } from './eau';
 import { herbesPendues } from './rangement';
 import { effetDuMeuble, effetIci } from './effets';
@@ -1045,6 +1046,10 @@ function travailler(m: Monde, p: Personne): Personne {
   if (t.cle[0] === 'r') {
     const r = rejoindre(m, p, t);
     return r.ou === 'impossible' ? renoncer(m, p, t.cle, r.motif) : { ...r.p, activite: { ...a, etape: r.ou === 'la' ? 'faire' : 'aller' } };
+  }
+  if (t.cle === ARROSER_LES_ARBRES) {
+    const force = elanDe(m.sim, p) * habilete(p, t) * vigueur(p);
+    return arroserLesArbres(m, p, force, (x, but) => rejoindre(m, x, but), (id, motif) => noterInaccessible(m, cleArbre(id), motif)) ?? { ...p, activite: OISIF, chemin: [] };
   }
   if (t.cle[0] === 'w') {
     const q = arroser(m, p, t.cle.slice(2), t, elanDe(m.sim, p) * habilete(p, t) * vigueur(p), (x, but) => rejoindre(m, x, but));

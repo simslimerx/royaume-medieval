@@ -154,7 +154,7 @@ export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, pl
   // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
   const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}${couche ? '|couche' : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`;
-  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}${cleOuvrage(ouvrage)}${cleStock(stock)}${jeune ? `|j${jeune.taille}|${m3(jeune.couronne)}` : ''}`;
+  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}${cleOuvrage(ouvrage)}${cleStock(stock)}${jeune ? `|j${jeune.taille}|${m3(jeune.couronne)}${jeune.sansFruits ? '|sec' : ''}` : ''}`;
   // Se remplir ou recevoir une feuille n'est pas un geste du joueur : l'ancienne image reste là, sans brouillon, jusqu'à la neuve.
   return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles || ouvrage || jeune) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(couche && { couche }), ...(plein !== undefined && { plein }), ...(fume && { fume }), ...(ouvrage && { ouvrage }), ...(stock && { stock }), ...(feuilles?.length && { feuilles }), ...(jeune && { jeune }) }, x: e.x, y: e.y, angle: e.angle };
 }

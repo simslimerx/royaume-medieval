@@ -9,7 +9,6 @@ import { ficheExterieur } from '../src/donnees/exterieur';
 import { croissanceAu, JOURS_TAILLE } from '../src/modele/croissance';
 import { boisPlante } from '../src/simulation/designation';
 import { ABATTAGE, FRUITIERS } from '../src/simulation/donnees/travaux';
-import { enAnnees } from '../src/jeu/interface/arbres';
 import { enJournees } from '../src/jeu/interface/fiches';
 import { chaumiere } from '../src/jeu/interface/dessinsAide';
 import { creerExterieur } from '../src/rendu/exterieur';
@@ -24,6 +23,14 @@ import type { ObjetScene } from '../src/rendu/contrat';
 import { mettreEnMurs } from '../src/modele';
 import { dessinerRessource } from '../src/rendu/ressources';
 import IMAGES from './images.json';
+
+/** « 20 jours », « 1 an et demi » : à la demi-année près dès qu'il y a un an. */
+function enAnnees(jours: number): string {
+  if (jours < JOURS_ANNEE - 0.5) { const n = Math.round(jours); return `${n} jour${n > 1 ? 's' : ''}`; }
+  const demis = Math.max(2, Math.round((jours / JOURS_ANNEE) * 2));
+  const ans = Math.floor(demis / 2);
+  return `${ans} an${ans > 1 ? 's' : ''}${demis % 2 ? ' et demi' : ''}`;
+}
 
 type Version = 'avant' | 'apres';
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
