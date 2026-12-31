@@ -4,7 +4,7 @@ import { TRANSFORMATIONS } from '../../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
-import { type LigneFour, type OffreFour, type VueFour, ID_JOUEUR, RECETTES_FOUR, annulerFournee, inventaire, lancerFournee, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, reglerEntrepot, reglerFournee, veutFabriquer } from './lectures';
+import { type IdAtelier, type LigneFour, type OffreFour, type VueFour, ID_JOUEUR, RECETTES_FOUR, annulerFournee, inventaire, lancerFournee, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, reglerEntrepot, reglerFournee, veutFabriquer } from './lectures';
 import { seFabrique } from '../../simulation/production';
 import { heuresPour } from './temps';
 import { offreCle } from './tiroirs/offre';
@@ -125,6 +125,8 @@ export interface VueAtelier {
   note: string | null;
   ouvrage: OuvrageVue | null;
   suite: readonly SuiteVue[];
+  /** « À fondre » : le titre de l'atelier, au-dessus de ses lignes. Celles que `SECTIONS` range ont leur sous-titre. */
+  titre: string;
   sections: readonly { titre: string; choses: readonly ChoseVue[] }[];
   /** Son interrupteur « travaille sans ordre » ; null : il n'en a pas, ou personne pour cela. */
   seul: { nom: string; actif: boolean } | null;
@@ -132,8 +134,13 @@ export interface VueAtelier {
   pasSeul: string;
 }
 
-/** Le titre de ce que `SECTIONS` ne range pas : le même pour tous les ateliers. */
-export const A_FAIRE = 'À faire';
+/** Le titre de chaque atelier, au-dessus de ses lignes (choix du créateur) : toujours « À » et un verbe. Un atelier sans le sien ne se construit pas. */
+export const TITRES: Readonly<Record<IdAtelier, string> & Record<string, string>> = {
+  meule_charbon: 'À cuire', meule_briques: 'À cuire', bas_fourneau: 'À fondre', four_fondeur: 'À fondre', cuve_tanneur: 'À tanner', rouet: 'À filer', egouttoir: 'À égoutter', moule_chandelles: 'À couler', meule_bras: 'À moudre', moulin_eau: 'À moudre', moulin_vent: 'À moudre',
+  four_banal: 'À cuire', cuve_biere: 'À brasser', metier_tisser: 'À tisser', four_potier: 'À cuire', enclume: 'À forger', metier_tapisserie: 'À tapisser', banc_polisseur: 'À polir',
+  // Ceux du chapitre 6, prêts pour leur arrivée.
+  table_couture: 'À coudre', pupitre_copiste: 'À copier', etabli_orfevre: 'À ciseler', four_verrier: 'À souffler', pressoir: 'À presser', petite_serre: 'À cultiver', grande_serre: 'À cultiver',
+};
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
   ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
@@ -221,13 +228,13 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const ouvrier = etat.simulation!.personnes.find((p) => p.statut === 'solde' && metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
   const { fournee: q } = f;
   return {
-    objetId: f.objetId, type: f.type, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
+    objetId: f.objetId, type: f.type, titre: TITRES[f.type]!, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
     dit: !qui ? 'Personne' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}`,
     sans: qui?.sait ? null : oblige ? { titre: `Pas ${deNu(nomMetier)} chez toi`, sous: `Cloue un avis au babillard pour ${metier === 'fileuse' ? 'la' : 'le'} faire venir` } : { titre: `${majuscule(un(metier))} ferait mieux`, sous: mieuxAvec(f) },
     probleme: refus ?? null, note: f.attend ?? null,
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,
     suite: q?.encore ? [{ recette: q.recette, nom: q.nom, sort: q.sort, fois: q.encore }] : [],
-    sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || A_FAIRE, choses: x }] : []; }),
+    sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || TITRES[f.type]!, choses: x }] : []; }),
     seul: f.seul && ouvrier ? { nom: ouvrier.nom, actif: f.seul !== 'non' } : null, pasSeul: f.seul ? `Il faut ${un(metier)} à ta solde` : 'Ici, toujours sur ton ordre',
   };
 }

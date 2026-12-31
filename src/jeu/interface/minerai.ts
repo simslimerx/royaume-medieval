@@ -182,7 +182,7 @@ export class RecolteMinerale extends Recolte {
         return menerFournee(etat, id).ok ? { ...base, bouton: four[1] === 'pret' ? (mots ? 'Sortir' : 'La sortir') : 'M’en occuper', dit, ordre: (e) => menerFournee(e, id) } : null;
       }
       const meule = vue?.fours.find((f) => f.type === 'meule_charbon' && f.bati && !f.fournee && f.offres.some((o) => o.possible));
-      if (meule) return { ...base, bouton: 'Faire du charbon', dit: 'Ta meule à charbon est lancée.', ordre: (e) => lancerFournee(e, { objetId: meule.objetId, recette: 'charbon_bois' }) };
+      if (meule) return { ...base, bouton: 'Commander du charbon', dit: 'C’est commandé à ta meule à charbon.', ordre: (e) => lancerFournee(e, { objetId: meule.objetId, recette: 'charbon_bois' }) };
       return objet === undefined ? null : { ...base, bouton: 'Voir', voir: objet };
     }
     if (a.id.startsWith('filon:')) {

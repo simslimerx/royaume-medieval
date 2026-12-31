@@ -55,9 +55,9 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     expect([classe(enfants(tete)[0]!), idees(tete)]).toEqual(['vignette', ['artisan']]);
     expect(tete.textContent).toBe(`${v.nom}Aubin, ${v.qui!.titre}`);
     // Le corps : l'ouvrage en cours, les sections, « sans ordre », Aller et Modifier.
-    // « À faire » d'abord ; l'établi, dont tout se range par endroit, commence par « Tête ».
-    expect(['À faire', 'Tête']).toContain(v.sections[0]!.titre);
-    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...v.sections.map(() => 'section'), 'div', 'div']);
+    // Son titre à lui, toujours en premier ; l'établi, dont tout se range par endroit, le montre au-dessus de « Tête ».
+    expect(corps.tous().find((y) => y.balise === 'h2')!.textContent).toBe(A.TITRES[type]);
+    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...(v.sections[0]!.titre === v.titre ? [] : ['h2']), ...v.sections.map(() => 'section'), 'div', 'div']);
     expect(classe(enfants(corps).at(-1)!)).toBe('pied-atelier');
     expect(avec(corps, 'seul-atelier')).toHaveLength(1);
     expect(corps.textContent).toMatch(/^Rien en coursChoisis dessous/);
@@ -147,7 +147,21 @@ it('un atelier dont rien n’est encore à notre niveau s’ouvre quand même, e
       const x = unAtelier('enclume', { artisan });
       const e = { ...x.e, simulation: { ...x.e.simulation!, richesse: { ...x.e.simulation!.richesse!, niveau: 1 } } };
       const f = await fenetre(e, x);
-      expect(f.corps.textContent).toMatch(/Enclume.*Rien en cours.*À faire.*Rien pour le moment.*Travaille sans ordre/s);
+      expect(f.corps.textContent).toMatch(/Enclume.*Rien en cours.*À forger.*Rien pour le moment.*Travaille sans ordre/s);
     }
   } finally { table['clous'] = avant; }
+});
+
+it('chaque atelier a son titre, et tous la même forme : « À » et un verbe', () => {
+  for (const type of TOUS_LES_ATELIERS) expect(Object.hasOwn(A.TITRES, type), type).toBe(true);
+  for (const [type, titre] of Object.entries(A.TITRES)) expect(titre, type).toMatch(/^À \p{Ll}+(er|re|ir)$/u);
+});
+it('« Commander » est le seul mot pour demander un ouvrage : ni la fenêtre, ni l’aide, ni une annonce ne disent « Lancer »', async () => {
+  const { readFileSync } = await import('node:fs');
+  // Les textes lus par le joueur, dans ce qui parle des ateliers : on enlève les commentaires, on garde ce qui est entre guillemets et contient une espace ou une majuscule.
+  for (const f of ['atelier.ts', 'tiroirs/atelier.ts', 'fours.ts', 'minerai.ts', 'aide.ts']) {
+    const code = readFileSync(new URL(`../../src/jeu/interface/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const dits = [...code.matchAll(/(['`])((?:(?!\1)[^\\\n])*)\1/g)].map((m) => m[2]!).filter((t) => /^[A-ZÀÉ]| /.test(t));
+    expect(dits.filter((t) => /\blancer\b|\blancée?s?\b|\ble lance\b|\ben route\b.*atelier/i.test(t)), f).toEqual([]);
+  }
 });

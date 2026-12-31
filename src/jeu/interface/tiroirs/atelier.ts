@@ -1,7 +1,7 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
-import { A_FAIRE, type ChoseVue, type MatiereVue, type OuvrageVue, type QuiVue, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, dOuVient, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, oublierSuite, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
+import { type ChoseVue, type MatiereVue, type OuvrageVue, type QuiVue, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, dOuVient, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, oublierSuite, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
@@ -188,8 +188,10 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       v.sans ? message('artisan', v.sans.titre, v.sans.sous) : null,
       v.note ? message('attente', v.note, '') : null,
       std.rangees(reste ? [{ cle: 'suite', titre: 'Ensuite', droite: String(reste), dedans: () => v.suite.flatMap((x) => suivant(v, x)) }] : [], '', v.ouvrage ? ouvrage(v.ouvrage) : [libre()]),
+      // Un atelier dont tout se range par endroit, comme l'établi : son titre d'abord, à la même place que les autres.
+      v.sections[0]?.titre === v.titre ? null : h('h2', 'titre-atelier', v.titre),
       ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap(ligne)))),
-      v.sections.length ? null : h('section', '', h('h2', '', A_FAIRE), cadre(h('div', 'ligne-r', h('p', '', h('b', '', 'Rien pour le moment'), h('span', 'doux', insecables('Ce qu’on y fait attend un niveau plus haut')))))),
+      v.sections.length ? null : h('section', '', cadre(h('div', 'ligne-r', h('p', '', h('b', '', 'Rien pour le moment'), h('span', 'doux', insecables('Ce qu’on y fait attend un niveau plus haut')))))),
       cadre(interrupteur(v)),
       h('div', 'pied-atelier', std.bouton({ texte: 'Aller', cle: 'aller', dit: 'Aller à côté : il s’y rend, puis reprend ce qu’il faisait', clair: true, faire: () => void faire(allerA(etat(), v.ou), 'Il y va.') }),
         std.bouton({ texte: 'Modifier', cle: 'modifier', dit: 'Modifier : ouvrir Construire', clair: true, faire: () => { s.nouvelleAction(); s.modifier(s.camera.versEcran(v.ou)); } })),

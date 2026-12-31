@@ -34,7 +34,7 @@ describe('ce qu’elle dit', () => {
     const v = lire(seul.e, 'four_fondeur');
     expect(v).toMatchObject({ dit: 'Personne', qui: null, sans: { titre: 'Pas de fondeur chez toi' }, probleme: null });
     expect(chose(v, 'fer')).toMatchObject({ empeche: 'Il faut un fondeur', par: 'un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
-    expect(v.sections.map((s) => s.titre)).toEqual(['À faire', 'Alliages']);
+    expect(v.sections.map((s) => s.titre)).toEqual(['À fondre', 'Alliages']);
   });
   it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
     expect(lire(garni.e, 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand', sans: null, seul: { nom: 'Aubin', actif: true } });
@@ -148,7 +148,7 @@ describe('à l’écran', () => {
     c.rafraichir();
     const corps = c.corps as unknown as FauxElement;
     const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;
-    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur.*Rien en cours.*À faire.*Fer.*Alliages.*Bronze/s);
+    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur.*Rien en cours.*À fondre.*Fer.*Alliages.*Bronze/s);
     // Bronze : huit cuivres et deux étains valent plus de cent pièces.
     bouton('commander/bronze').click();
     expect(corps.textContent).toMatch(/Commander \?.*pièces de matières/s);
