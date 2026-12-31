@@ -116,7 +116,6 @@ describe('l’âne et les tas', () => {
         arrets++;
         expect(champ.has(`${Math.floor(b.x)},${Math.floor(b.y)}`), `minute ${i}`).toBe(false);
         const loin = Math.hypot(lui.x - b.x, lui.y - b.y);
-        expect(loin).toBeLessThan(PLACE.avant + 2.5);
         if (loin > PLACE.longe + 0.5) avant++;
       }
     }
@@ -124,6 +123,28 @@ describe('l’âne et les tas', () => {
     expect(avant).toBeGreaterThan(0);
     expect(e.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0)).toBeGreaterThan(80);
     verifierComptes(e);
+  });
+  it('une cour encombrée : elle attend à l’entrée, aussi loin qu’il faut ; un tas seul n’en fait pas une', () => {
+    const { e: e0, p } = transport(1, false);
+    const seul = donner(e0, 'pierre', 30, p(30, 29));
+    // Trente-six tas de bois, serrés.
+    let cour = e0;
+    for (let i = 0; i < 36; i++) cour = donner(cour, 'bois', 3, p(26 + (i % 6) * 1.4, 25 + Math.floor(i / 6) * 1.4));
+    const plusLoin = (e: EtatJeu, heures: number): number => {
+      let max = 0;
+      for (let i = 0; i < heures * 60; i++) {
+        e = S.avancer(e, 1 / 60);
+        for (const b of e.simulation!.attelage!.betes) {
+          const lui = e.simulation!.personnes.find((q) => q.id === b.meneur);
+          if (lui && !lui.chemin.length && Math.hypot(lui.x - p(30, 29).x, lui.y - p(30, 29).y) < 7) max = Math.max(max, Math.hypot(lui.x - b.x, lui.y - b.y));
+          // Jamais au milieu des tas.
+          if (lui) expect(e.simulation!.stocks.filter((s) => s.genre === 'sol' && Object.values(s.contenu).some((q) => q! > 0) && Math.hypot(s.x - b.x, s.y - b.y) < 1.9).length, `minute ${i}`).toBeLessThan(5);
+        }
+      }
+      return max;
+    };
+    expect(plusLoin(seul, 12)).toBeLessThan(PLACE.detendue);
+    expect(plusLoin(cour, 30)).toBeGreaterThan(3);
   });
   it('la charrette aussi : menée à un tas, elle s’arrête avant, sans saut', () => {
     const { e: e0, p } = transport(1, false);

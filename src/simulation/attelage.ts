@@ -3,6 +3,9 @@ import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { carteDe, contoursMonde, lieuSous, pieceSous } from '../modele';
 import { projeter } from '../modele/geometrie';
+import { ficheExterieur } from '../donnees/exterieur';
+import { objetsAutour } from '../modele/index-spatial';
+import { rayonGenant } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { etatDebout } from './agrandir';
 import { estCouverte, estFait } from './bati';
@@ -256,11 +259,16 @@ export function pourPorter(m: Monde, p: Personne, de: But, vers: But, charges: n
   if (!pas) return 'non';
   const pied = longueurChemin(de, pas);
   const quai = quaiSur(m, de, pas, vers);
-  const [but, dedans] = [quai ?? vers, quai?.reste ?? 0];
+  const but = quai ?? vers;
+  /** À pied, la bête restée devant la porte, ou à l'entrée d'une cour encombrée, d'un côté comme de l'autre. */
+  const bras = quai ? { x: quai.x, y: quai.y } : undefined;
+  const jusque = bras ? pas.slice(0, Math.max(1, pas.findIndex((x) => x.x === bras.x && x.y === bras.y) + 1)) : pas;
+  const cours = a.betes.length ? Math.min(pied, (quai?.reste ?? 0) + aPiedDepuis(m, de, pas) + aPiedDepuis(m, jusque[jusque.length - 1] ?? de, [...jusque.slice(0, -1)].reverse().concat(de))) : 0;
   let mieux: Attele | null = null;
   let duree = 2 * pied * Math.ceil(charges - 1e-6) * (1 - ATTELAGE.gain);
   const parMinute = 0.5;
   for (const { avec, bete: b, id, x, y } of l) {
+    const dedans = avec === 'brouette' ? quai?.reste ?? 0 : cours;
     const menee = avec === 'brouette' ? p.mene?.brouette === id : p.mene?.bete === b!.id;
     const attelee = menee && p.mene!.avec === avec;
     // Pour la charrette : la bête d'abord, puis la charrette où elle attend.
@@ -382,7 +390,7 @@ export function detacher(m: Monde, p: Personne): Personne {
   if (b) {
     const loin = Math.hypot(b.x - p.x, b.y - p.y);
     // Restée un peu avant, elle y attend : on ne la pose pas à ses pieds.
-    const bonne = coutEn(g, b) > 0 && loin < PLACE.avant + PLACE.longe + 2 && (mene.avec !== 'bat' || loin > PLACE.longe || voieLibre(g, p, b)) ? b : (caseLibre(g, p, 3) ?? p);
+    const bonne = coutEn(g, b) > 0 && (mene.avec === 'bat' || mene.avec === 'charrette' || loin < 6) && (mene.avec !== 'bat' || loin > PLACE.longe || voieLibre(g, p, b)) ? b : (caseLibre(g, p, 3) ?? p);
     // Elle attendra à côté du tas ou du chantier, pas dessus : elle y va à son pas.
     changerBete(m, mene.bete, { meneur: undefined, x: bonne.x, y: bonne.y, va: ouAttendre(m, { ...b, x: bonne.x, y: bonne.y }) });
   }
@@ -789,30 +797,45 @@ function versSaPlace(b: Pose3, la: Vec, minutes: number): Pose3 {
   const pas = Math.min(Math.hypot(la.x - b.x, la.y - b.y), TRAIN.pas * minutes) * Math.max(0, Math.cos(cap - angle)) ** 8;
   return { x: b.x + u(angle).x * pas, y: b.y + u(angle).y * pas, angle };
 }
-/** Ce qu'il lui reste à parcourir avant la prochaine place où elle peut s'arrêter ; Infinity : rien ne l'empêche de suivre jusqu'au bout. */
+/** Une cour encombrée : trois choses ou plus autour de là, tas à terre et objets posés. Un tas seul, un puits seul n'en font pas une. */
+function encombre(m: Monde, p: Vec): boolean {
+  const r = PLACE.cour;
+  let n = m.sim.stocks.reduce((k, s) => k + (s.genre === 'sol' && !s.charrette && s.etage === undefined && Math.abs(s.x - p.x) < r && Math.abs(s.y - p.y) < r && Math.hypot(s.x - p.x, s.y - p.y) < r && !estVide(s.contenu) ? 1 : 0), 0);
+  if (n < PLACE.choses) for (const e of objetsAutour(m.etat, { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r })) if (ficheExterieur(e.type)?.categorie !== 'arbre' && Math.hypot(e.x - p.x, e.y - p.y) < r + rayonGenant(e) && estFait(m.etat, e.id)) n++;
+  return n >= PLACE.choses;
+}
+/** Attend-elle là ? Sur du sol libre, et hors de toute cour encombrée. */
+const attendLa = (m: Monde, p: Vec, id: string): boolean => placeDeBete(m, p, id) && !encombre(m, p);
+/** Le point d'une ligne à `d` mètres de son début. */
+function surLaLigne(l: readonly Vec[], d: number): Vec {
+  for (let i = 1; i < l.length; i++) {
+    const n = Math.hypot(l[i]!.x - l[i - 1]!.x, l[i]!.y - l[i - 1]!.y);
+    if (d <= n && n > 0) return { x: l[i - 1]!.x + ((l[i]!.x - l[i - 1]!.x) * d) / n, y: l[i - 1]!.y + ((l[i]!.y - l[i - 1]!.y) * d) / n };
+    d -= n;
+  }
+  return l[l.length - 1]!;
+}
+/** Ce qu'il lui reste à parcourir avant l'entrée de l'endroit encombré où il va, aussi loin que ce soit (décision du créateur : toujours hors de la cour) ; Infinity : rien ne l'empêche de suivre jusqu'au bout. */
 function jusquALArret(m: Monde, p: Personne, b: Bete, c: Charrette | undefined): number {
   const l: Vec[] = [b, p, ...p.chemin];
   const bout = longueurChemin(b, l.slice(1)) - TRAIN.menee[b.espece];
-  // Encore loin : on verra en approchant.
-  if (bout > PLACE.avant) return Infinity;
   const recul = TRAIN.pivot + TRAIN.brancards[b.espece];
-  const sur = (d: number): Vec => {
-    if (c && d < 0) { const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; }
-    for (let i = 1; i < l.length; i++) {
-      const n = Math.hypot(l[i]!.x - l[i - 1]!.x, l[i]!.y - l[i - 1]!.y);
-      if (d <= n && n > 0) return { x: l[i - 1]!.x + ((l[i]!.x - l[i - 1]!.x) * d) / n, y: l[i - 1]!.y + ((l[i]!.y - l[i - 1]!.y) * d) / n };
-      d -= n;
-    }
-    return l[l.length - 1]!;
-  };
-  const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
+  const sur = (d: number): Vec => { if (!c || d >= 0) return surLaLigne(l, Math.max(0, d)); const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; };
+  const libre = (d: number): boolean => attendLa(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
   if (bout <= 0 || libre(bout)) return Infinity;
   for (let d = Math.floor(bout / PLACE.pas) * PLACE.pas; d > 1e-6; d -= PLACE.pas) if (libre(d)) return d;
-  // Là où elle est, si elle n'est pas en plein dessus.
-  return coutEn(grille(m), b) && !tasSous(m, b, PLACE.sous) ? 0 : Infinity;
+  // Plus rien de libre devant : elle est à l'entrée, ou déjà dedans, et elle suit alors pour en sortir.
+  return attendLa(m, b, b.id) ? 0 : Infinity;
+}
+/** Ce qu'il fera à pied à un bout de ce trajet, la bête restée à l'entrée (m) : `de` le bout, puis la ligne qui en part. */
+function aPiedDepuis(m: Monde, de: Vec, l: readonly Vec[]): number {
+  const ligne = [de, ...l];
+  const total_ = longueurChemin(de, l);
+  for (let d = PLACE.longe; d < total_; d += 2 * PLACE.pas) if (attendLa(m, surLaLigne(ligne, d), '')) return d > PLACE.detendue ? d - PLACE.longe : 0;
+  return 0;
 }
 /**
- * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend un peu avant, sur le dernier de son trajet, et il finit à pied. Elle ne
+ * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend à l'entrée, sur le dernier de son trajet, et il finit à pied. Elle ne
  * cherche pas de place ailleurs. `depuis` : lui, au début de la minute. Le même calcul pour la minute et pour le dessin.
  */
 function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, ou: Vec, minutes: number): ReturnType<typeof suivreMeneur> {
@@ -840,7 +863,7 @@ function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, o
     return pas > d ? suivreMeneur(avec, b.espece, b, c, { x: b.x + u(s.bete.angle).x * (d + TRAIN.menee[b.espece]), y: b.y + u(s.bete.angle).y * (d + TRAIN.menee[b.espece]) }, minutes) : s;
   }
   const loin = Math.hypot(ou.x - b.x, ou.y - b.y);
-  return loin > PLACE.detendue || placeDeBete(m, b, b.id) ? reste : s;
+  return loin > PLACE.detendue || attendLa(m, b, b.id) ? reste : s;
 }
 /** Restée un peu avant, elle attend qu'il revienne : il va la reprendre avant de repartir, sans quoi elle le rejoindrait à travers une clôture. Où elle est ; null : il la tient. */
 export function aReprendre(m: Pick<Monde, 'sim'>, p: Personne): But | null {
