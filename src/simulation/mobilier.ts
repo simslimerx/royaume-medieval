@@ -259,6 +259,7 @@ export function meublesAVendre(m: Monde, bourse: number): MeubleAVendre[] {
   const la = new Set(m.etat.meubles.map((x) => x.id));
   return [...poses, ...(m.sim.ranges ?? []).filter((r) => !la.has(r.id)).flatMap((r) => vu(r, true))].sort((a, b) => b.prix - a.prix || (a.id < b.id ? -1 : 1));
 }
+const UN_SEUL_CREDIT = 'Il ne paie en plusieurs fois qu’une chose à la fois : retire de ton panier l’une des plus chères, il la prendra quand il ne te devra plus rien.';
 /**
  * Conclut en bloc un panier où il y a aussi des meubles : tout se fait, ou rien. Les ressources d'abord, puis les meubles du moins cher au plus cher : le dernier prend ce qui
  * reste de sa bourse, et il doit le reste. Si l'on achète avec l'argent des meubles, eux d'abord.
@@ -274,7 +275,8 @@ export function conclureMarche(etat: EtatJeu, vendre: Contenu, acheter: Contenu,
     let e = etat;
     for (const geste of gestes) {
       const r = geste(e);
-      if (!r.ok) return r;
+      // Il ne devait rien avant ce panier : c'est ce panier qui en demande trop.
+      if (!r.ok) return !etat.simulation?.marchandDoit && e.simulation?.marchandDoit ? { ok: false, raison: UN_SEUL_CREDIT } : r;
       e = r.etat;
       if (r.avis) avis.push(r.avis);
     }

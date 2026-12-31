@@ -213,7 +213,7 @@ describe('acheter et vendre', () => {
     verifierComptes(x);
     // Deux chefs-d'œuvre d'un coup : une seule dette à la fois, et rien n'est parti.
     const avant = JSON.stringify(e);
-    expect(refus(S.conclureMarche(e, {}, {}, [arbre.id, tapis.id, coffret.id]))).toMatch(/^Il te doit encore/);
+    expect(refus(S.conclureMarche(e, {}, {}, [arbre.id, tapis.id, coffret.id]))).toMatch(/^Il ne paie en plusieurs fois qu’une chose à la fois/);
     expect(refus(S.conclureMarche(e, { bois: 100_000 }, {}, [tapis.id]))).toMatch(/bois/);
     expect(JSON.stringify(e)).toBe(avant);
   });
