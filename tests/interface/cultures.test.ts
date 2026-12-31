@@ -191,6 +191,14 @@ describe('ce que donnera un champ', () => {
     const id = e.simulation!.parcelles[0]!.id;
     expect(t.s.roulette.tous.find((c) => c.id === 'semer-choux')!.sous).toMatch(`${Math.floor(moissonAvec(e, id, 'choux')!.jours + 0.05)} j de vivres`);
     expect(t.s.roulette.tous.find((c) => c.id === 'semer-lin')!.sous).toMatch(/pas de vivres|tisserand/i);
+    // Une liste où l'on choisit montre tout, les plus difficiles sous un trait, et chaque chose sur deux lignes au plus.
+    const { crans } = t.s.roulette;
+    expect(crans.some((c) => c.id === '+reste')).toBe(false);
+    expect(crans.filter((c) => c.culture)).toHaveLength(11);
+    expect(crans.filter((c) => c.trait)).toHaveLength(1);
+    expect(t.s.roulette.legende).toBe(true);
+    expect(crans.filter((c) => c.pastille).map((c) => c.pastille)).toEqual(['Conseillé']);
+    crans.forEach((c, i) => { if (c.culture) expect(t.s.roulette.haut(i), c.nom).toBe(44); });
     expect(ficheDe(base, { semer: null })!.lignes.find((l) => l.id === 'semer-raves')!.petit).toContain(`${Math.floor(moissonType(base, 'raves')!.jours + 0.05)} j de vivres`);
   });
   it('au pinceau, la même récolte que celle du champ une fois tracé', () => {
