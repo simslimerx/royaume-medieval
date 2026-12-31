@@ -358,7 +358,7 @@ describe('le prix montré est celui que l’on prend', () => {
     for (const d = heure(t); heure(t) - d < 8;) { t.s.partie.avancer(0.2); t.s.avancer(0); }
     expect(t.s.construire.aRebatir.bois).toBeGreaterThan(8);
     batir(t);
-    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([true, 'Le prix a changé : regarde-le, puis touche Bâtir.']);
+    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([true, 'Le prix a changé. Touche Bâtir si tu es d’accord.']);
     expect(ouverts(t)).toEqual([]);
     t.s.construire.appuyer();
     batir(t);
@@ -370,7 +370,7 @@ describe('le prix montré est celui que l’on prend', () => {
     passer(t, 8);
     expect(t.s.construire.aRebatir).toEqual({ bois: 8 });
     batir(t);
-    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([true, 'Le prix a changé : regarde-le, puis touche Bâtir.']);
+    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([true, 'Le prix a changé. Touche Bâtir si tu es d’accord.']);
     expect(ouverts(t)).toEqual([]);
     batir(t);
     expect(t.s.partie.enTrace).toBe(false);

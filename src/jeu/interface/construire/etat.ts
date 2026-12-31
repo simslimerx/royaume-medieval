@@ -221,7 +221,7 @@ export class Construire {
     if (!du || memePrix(du, montre)) return false;
     this.aRebatir = du;
     this.s.nouvelleAction();
-    this.s.avis('Le prix a changé : regarde-le, puis touche Bâtir.', 'info', true);
+    this.s.avis('Le prix a changé. Touche Bâtir si tu es d’accord.', 'info', true);
     this.s.version++;
     return true;
   }
