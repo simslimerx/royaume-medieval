@@ -5,6 +5,9 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { detacher, placeDeBete } from '../../src/simulation/attelage';
+import { chercherChemin } from '../../src/simulation/chemin';
+import { coutCase, grilleDe } from '../../src/simulation/grille';
+import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { PLACE, TRAIN } from '../../src/simulation/donnees/attelage';
 import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
 import { brancher, ok } from './joueur';
@@ -129,5 +132,41 @@ describe('l’âne et les tas', () => {
     const m = ouvrir(e);
     detacher(m, m.sim.personnes.find((q) => q.id === 'joueur')!);
     expect(m.sim.attelage!.betes[0]).toMatchObject(la);
+  });
+});
+
+describe('avec une bête, on prend les chemins', () => {
+  const o = domaine({ graine: 1 });
+  const [a, b] = [{ x: o.o.x + 3.5, y: o.o.y + 32.5 }, { x: o.o.x + 33.5, y: o.o.y + 32.5 }];
+  /** Un chemin de terre battue, parallèle au trajet, à `k` mètres de côté. */
+  const route = (k: number): EtatJeu => batiTout(ok(M.peindreSol(o.e, Array.from({ length: 240 }, (_, i) => ({ x: (o.o.x + 3) * 2 + (i % 60), y: (o.o.y + 32 - k) * 2 + Math.floor(i / 60) })), 'terre_battue')).etat);
+  const trajet = (e: EtatJeu, chemins: boolean): { part: number; metres: number; champ: number } => {
+    const g = grilleDe(e);
+    const l = chercherChemin(g, a, { ...b, portee: 0.8 }, () => true, 0, { chemins }).points!;
+    const r = { part: 0, metres: 0, champ: 0 };
+    l.reduce((p: P, q) => {
+      const n = Math.hypot(q.x - p.x, q.y - p.y);
+      for (let i = 0; i < 40; i++) { const c = coutCase(g, Math.floor(p.x + ((q.x - p.x) * (i + 0.5)) / 40), Math.floor(p.y + ((q.y - p.y) * (i + 0.5)) / 40)); r.metres += n / 40; if (c < 0.99) r.part += n / 40; if (Math.abs(c - MARCHE.champ) < 0.03) r.champ += n / 40; }
+      return q;
+    }, a);
+    return { ...r, part: r.part / r.metres };
+  };
+  it('un chemin à six mètres vaut le détour ; à quatorze, non', () => {
+    expect(trajet(route(6), false).part).toBe(0);
+    const t = trajet(route(6), true);
+    expect(t.part).toBeGreaterThan(0.4);
+    expect(t.metres).toBeLessThan(36);
+    expect(trajet(route(14), true).part).toBe(0);
+  });
+  it('elle fait le tour d’un champ semé', () => {
+    const e0 = ok(S.creerChamp(o.e, Array.from({ length: 80 }, (_, i) => ({ x: o.o.x + 14 + (i % 8), y: o.o.y + 26 + Math.floor(i / 8) })), 'legumes')).etat;
+    const e = avecSim(e0, { parcelles: e0.simulation!.parcelles.map((c) => ({ ...c, phase: 'semee' as never, croissance: 0.2 })) });
+    expect(trajet(e, false).champ).toBeGreaterThan(2);
+    expect(trajet(e, true).champ).toBeLessThan(1);
+  });
+  it('sans bête, le même trajet qu’avant, au même point', () => {
+    const e = route(6);
+    const g = grilleDe(e);
+    expect(chercherChemin(g, a, { ...b, portee: 0.8 }, () => true, 0, { chemins: false }).points).toEqual(chercherChemin(g, a, { ...b, portee: 0.8 }).points);
   });
 });

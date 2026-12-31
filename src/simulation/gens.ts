@@ -841,7 +841,7 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
-    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
+    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(p.mene?.bete && { chemins: true }), ...(loin && { loin }) });
     const autre = t.points ? null : dernierRecours(p, t.motif, gues);
     if (!autre) return t;
     const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(loin && { loin }) });

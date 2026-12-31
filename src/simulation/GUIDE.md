@@ -784,6 +784,8 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
 - Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
 
+**Par les chemins** (`Facons.chemins`, `PREFERE`, `chemin.ts`) : qui mène une bête préfère les sols peints et les sentiers, et fait le tour des champs, au prix d'un détour raisonnable. Son allure ne change pas. Les gens à pied, eux, cherchent toujours le trajet le plus rapide.
+
 **Où s'arrête une bête** (`placeDeBete`, `PLACE`, `suivre`, `attelage.ts`) : jamais sur un tas, un objet, un champ, dans une maison ou un chantier, ni devant une porte. Pas de sol libre là où va son meneur : la bête (la charrette avec elle) s'arrête un peu avant, 3 m au plus, sur le dernier sol libre de son trajet ; il finit à pied, et les voyages de plus à bras se paient en temps (`aBras`). Arrêtée malgré tout au mauvais endroit, une bête de bât se range à côté ; lâchée, elle marche jusqu'au sol libre le plus proche (`va`). En marche, elle suit, tas compris, comme les gens. Jamais de saut. L'araire ne s'arrête pas avant : le laboureur en tient les mancherons.
 
 ## Les sentiers dans l'herbe

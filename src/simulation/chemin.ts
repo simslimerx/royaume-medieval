@@ -27,6 +27,8 @@ export const CLOS_MAX = 600;
 const GRAND_CLOS = { apres: 1_500, max: 12_000 };
 /** Enjamber un meuble coûte autant que ce détour (m). */
 const ENJAMBER = 5;
+/** Qui mène une bête compte plus cher un mètre d'herbe, et bien plus un mètre de champ, qu'un mètre de chemin. Le trajet change, pas l'allure. */
+const PREFERE = { herbe: 1.35, champ: 2.2 };
 /** Longueur d'un trait droit, au plus (m). */
 const LIGNE_MAX = 40;
 /** Un trait droit peut coûter un rien de plus que les cases : il est plus naturel. */
@@ -79,6 +81,8 @@ export interface Facons {
   degel?: boolean;
   /** Une charrette, ou un cavalier : ni bois, ni glace. Les chemins qui traversent un bois passent. */
   train?: 'roues' | 'selle';
+  /** Avec une bête : par les chemins et les sentiers s'il y en a, et autour des champs, au prix d'un détour raisonnable (`PREFERE`). */
+  chemins?: boolean;
   /** Le joueur l'y envoie : un long trajet se trouve en entier (`traverser`). Les gens, eux, ne partent pas au bout du pays pour une bûche. */
   loin?: boolean;
 }
@@ -228,7 +232,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
     souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.loin ? 'l' : ''}${facons.train ?? ''}${but.cases ? `,${but.cases.join()}` : ''}`;
+  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.loin ? 'l' : ''}${facons.train ?? ''}${facons.chemins ? 'c' : ''}${but.cases ? `,${but.cases.join()}` : ''}`;
   const connu = souvenirs.get(cle);
   if (connu && (connu.grille === undefined || connu.grille === g.numero) && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
     // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.
@@ -259,7 +263,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
 }
 
 interface Carnet { long: boolean }
-function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train, loin: auLoin = false }: Facons, max: number, carnet: Carnet): ParTranches<Trajet> {
+function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train, chemins = false, loin: auLoin = false }: Facons, max: number, carnet: Carnet): ParTranches<Trajet> {
   const { cote } = g;
   // Les cases d'arrivée : assez près, et sans mur entre elles et le but.
   const buts = new Set<number>(but.cases);
@@ -295,7 +299,10 @@ function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => bo
 
   /** Coût d'une case avec la neige du moment. */
   const barre = (c: number): boolean => !!train && (Math.abs(c - MARCHE.foret) < 0.03 || Math.abs(c - MARCHE.glace) < 0.03);
-  const peine = (c: number): number => (barre(c) ? Infinity : neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
+  const estChamp = (c: number): boolean => Math.abs(c - MARCHE.champ) < 0.03;
+  const gout = (c: number): number => (!chemins || c < 0.99 ? 1 : estChamp(c) ? PREFERE.champ : PREFERE.herbe);
+  const peine = (c: number): number => gout(c) * peineDe(c);
+  const peineDe = (c: number): number => (barre(c) ? Infinity : neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
   const dehors = (): Motif => (aCote(g, but, 'bati', 8) ? 'murs' : aCote(g, but, 'cloture', 30) ? 'cloture' : 'eau');
   const traverse = auLoin && !train && g.etage === undefined;
   const long: Long = { but, buts, departs, suite, peine, raison: () => (new Traversee(g, enjambe).tracer(departs, buts, but, (l) => emprunte(l, tousPassent)) ? 'barree' : dehors()) };
