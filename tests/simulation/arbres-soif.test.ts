@@ -100,14 +100,21 @@ describe('le retard', () => {
 });
 
 describe('arroser', () => {
-  it('seul, le personnage le fait de lui-même, un seau pour tant d’arbres, sans rien perdre ni créer', () => {
-    const r = vivre(verger(S0.arbresParSeau + 1), 24, (e) => boivent(e) === S0.arbresParSeau + 1);
+  it('le personnage n’arrose jamais rien sans ordre, ni champ ni arbre, même « Prendre le travail qui attend » coché', () => {
+    const e = verger(3);
+    expect(e.simulation!.travailSeul).not.toBe(false);
+    expect(vivre(e, 12).qui.size).toBe(0);
+    // Avec des employés trop peu nombreux non plus.
+    expect(vivre(verger(48, { gens: 1 }), 12).qui.has(S.ID_JOUEUR)).toBe(false);
+  });
+  it('un employé le fait de lui-même, un seau pour tant d’arbres, sans rien perdre ni créer', () => {
+    const r = vivre(verger(S0.arbresParSeau + 1, { gens: 1 }), 24, (e) => boivent(e) === S0.arbresParSeau + 1);
     expect(boivent(r.e)).toBe(S0.arbresParSeau + 1);
-    expect([...r.qui]).toEqual([S.ID_JOUEUR]);
+    expect([...r.qui]).toEqual(['g0']);
     verifierComptes(r.e);
     // Deux fois au puits : le premier seau n'allait pas au-delà.
-    let [e, pleins, avant] = [verger(S0.arbresParSeau + 1), 0, 0];
-    for (let k = 0; k < 24 * 60 && boivent(e) <= S0.arbresParSeau; k++) { e = S.avancer(e, 1 / 60); const s = e.simulation!.personnes[0]!.activite.reste ?? 0; if (s === S0.arbresParSeau && avant !== s) pleins++; avant = s; }
+    let [e, pleins, avant] = [verger(S0.arbresParSeau + 1, { gens: 1 }), 0, 0];
+    for (let k = 0; k < 24 * 60 && boivent(e) <= S0.arbresParSeau; k++) { e = S.avancer(e, 1 / 60); const { cle, reste } = e.simulation!.personnes[1]!.activite; const s = cle === CLE ? (reste ?? 0) : 0; if (s === S0.arbresParSeau && avant !== s) pleins++; avant = s; }
     expect(pleins).toBe(2);
   });
   it('les employés d’abord : à deux au plus, et le personnage ne s’en mêle pas', () => {
@@ -117,33 +124,31 @@ describe('arroser', () => {
     expect(boivent(peu.e)).toBe(8);
     expect(vivre(verger(48, { gens: 3 }), 4).ensemble).toBeLessThanOrEqual(S0.personnes);
   });
-  it('« Prendre le travail qui attend » décoché, il ne le prend pas ; arrêté dans les priorités, personne', () => {
-    const e = verger(3);
-    expect(vivre(ok(S.reglerTravailAuto(e, false)).etat, 4).qui.size).toBe(0);
+  it('arrêté dans les priorités, personne', () => {
     const g = verger(3, { gens: 2 });
     expect(vivre({ ...g, simulation: { ...g.simulation!, importances: { ...g.simulation!.importances, arroser: 0 } } }, 4).qui.size).toBe(0);
   });
   it('sans eau à portée, humides, l’hiver ou promis à la hache, il n’y a rien à arroser', () => {
     // Loin de tout puits, il reste la rive : ce pays en a-t-il une à portée ? Sinon, personne ne part.
-    const sans = verger(3, { loin: null });
+    const sans = verger(3, { loin: null, gens: 1 });
     const rive = S.eauLaPlusProche?.(sans, sans.exterieurs.at(-1)!, 80) ?? null;
     if (!rive) expect(vivre(sans, 3).qui.size).toBe(0);
-    expect(vivre(verger(3, { eau: { mouille: (JOUR + 9) * 1440 } }), 3).qui.size).toBe(0);
-    expect(vivre(verger(3, { jour: 90 }), 3).qui.size).toBe(0);
-    expect(vivre(ok(S.designer(verger(1), { genre: 'abattre', exterieurId: 'a0' })).etat, 2).qui.size).toBe(0);
+    expect(vivre(verger(3, { gens: 1, eau: { mouille: (JOUR + 9) * 1440 } }), 3).qui.size).toBe(0);
+    expect(vivre(verger(3, { jour: 90, gens: 1 }), 3).qui.size).toBe(0);
+    expect(vivre(ok(S.designer(verger(1, { gens: 1 }), { genre: 'abattre', exterieurId: 'a0' })).etat, 2).qui.size).toBe(0);
   });
   it('dit ce qu’il fait : « les jeunes arbres », ou le nom de l’arbre s’il est seul', () => {
-    const dit = (e: EtatJeu): string => { const r = vivre(e, 6, (x) => quiArrose(x).length > 0); return S.gens(r.e).find((p) => p.id === S.ID_JOUEUR)!.phrase; };
-    expect(dit(verger(3))).toMatch(/les jeunes arbres/);
-    expect(dit(verger(1))).toMatch(/le pommier/);
-    expect(dit(verger(1, { type: 'olivier' }))).toMatch(/l’olivier/);
+    const dit = (e: EtatJeu): string => { const r = vivre(e, 6, (x) => quiArrose(x).length > 0); return S.gens(r.e).find((p) => p.id === 'g0')!.phrase; };
+    expect(dit(verger(3, { gens: 1 }))).toMatch(/les jeunes arbres/);
+    expect(dit(verger(1, { gens: 1 }))).toMatch(/le pommier/);
+    expect(dit(verger(1, { type: 'olivier', gens: 1 }))).toMatch(/l’olivier/);
   });
   it('en route avec son seau, il s’enregistre et reprend au même point ; le découpage du temps n’y change rien', () => {
-    const { e } = vivre(verger(5), 8, (x) => (x.simulation!.personnes[0]!.activite.cle === CLE && (x.simulation!.personnes[0]!.activite.reste ?? 0) > 1));
+    const { e } = vivre(verger(5, { gens: 1 }), 8, (x) => (x.simulation!.personnes[1]!.activite.cle === CLE && (x.simulation!.personnes[1]!.activite.reste ?? 0) > 1));
     const relu = ok(M.deserialiser(M.serialiser(e)));
     expect(relu.reparations).toEqual([]);
     expect(relu.etat.simulation!.jeunes).toEqual(e.simulation!.jeunes);
-    expect(relu.etat.simulation!.personnes[0]!.activite).toEqual(e.simulation!.personnes[0]!.activite);
+    expect(relu.etat.simulation!.personnes[1]!.activite).toEqual(e.simulation!.personnes[1]!.activite);
     let petits = e;
     for (let k = 0; k < 6 * 12; k++) petits = S.avancer(petits, 1 / 12);
     const grand = S.avancer(relu.etat, 6);
@@ -196,6 +201,15 @@ describe('l’ordre « Arroser »', () => {
     const v = verger(1);
     expect(S.ordreDArroser({ ...v, simulation: { ...v.simulation!, faits: v.simulation!.faits!.map(({ plante: _p, ...f }) => f) } }, 'a0')).toBeNull();
     expect(S.ordreDArroser(ok(M.supprimerExterieur(v, 'a0')).etat, 'a0')).toBeNull();
+  });
+  it('seul, il l’apprend d’une ligne sans gravité, qui se tait dès qu’on le demande ou qu’un employé s’en charge', () => {
+    const avis = (e: EtatJeu) => S.alertes(e).filter((a) => a.id === 'arbres_soif');
+    expect(avis(verger(3))).toMatchObject([{ niveau: 'info', phrase: '3 jeunes arbres ont soif et grandissent moins vite : tiens le doigt sur l’un d’eux pour l’arroser.', ou: { x: expect.any(Number) } }]);
+    expect(avis(verger(1))[0]!.phrase).toBe('Le pommier a soif et grandit moins vite : tiens le doigt dessus pour l’arroser.');
+    expect(avis(verger(3, { gens: 1 }))).toEqual([]);
+    expect(avis(ordonner(verger(3), 'a0'))).toEqual([]);
+    expect(avis(verger(3, { eau: { mouille: (JOUR + 2) * 1440 } }))).toEqual([]);
+    expect(avis(verger(3, { jour: 90 }))).toEqual([]);
   });
   it('même promis à la hache, si le joueur le demande ; il s’enregistre et se reprend', () => {
     const e = ordonner(ok(S.reglerTravailAuto(ok(S.designer(verger(1), { genre: 'abattre', exterieurId: 'a0' })).etat, false)).etat, 'a0');
@@ -255,9 +269,10 @@ describe('un champ et des arbres assoiffés en même temps', () => {
       expect(avec.soin, `${gens}`).toBeGreaterThanOrEqual(sans.soin - 0.01);
       expect(avec.croissance, `${gens}`).toBeGreaterThanOrEqual(sans.croissance - 0.01);
     }
-    // Seul, il est parti aux arbres de lui-même : l'ordre du champ l'en sort aussitôt.
-    const parti = vivre(deux(0, 30).e, 6, (y) => quiArrose(y).length > 0 && (y.simulation!.personnes[0]!.activite.reste ?? 0) > 1).e;
-    const ordonne = S.avancer(ok(S.ordonner(parti, S.ID_JOUEUR, { genre: 'arroser', parcelleId: 'choux' })).etat, 0.1);
+    // Seul, il ne fait ni l'un ni l'autre ; sur ordre, si.
+    const seul = vivre(deux(0, 30).e, 6);
+    expect(seul.qui.size).toBe(0);
+    const ordonne = S.avancer(ok(S.ordonner(deux(0, 30).e, S.ID_JOUEUR, { genre: 'arroser', parcelleId: 'choux' })).etat, 0.1);
     expect(ordonne.simulation!.personnes[0]!.activite.cle).toBe('w:choux');
   });
 });

@@ -278,8 +278,8 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
 }
 /** Il a coché « Fabriquer ce qui manque aux entrepôts », et il y manque du poisson fumé. */
 const joueurFume = (m: Monde): boolean => m.sim.fabrication?.joueur === true && fumageVoulu(m);
-/** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser un champ, fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
-const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && ((t.genre === 'arroser' && t.cle !== ARROSER_LES_ARBRES) || (t.genre === 'conserver' && !joueurFume(m)) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
+/** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser (champs et arbres, décision du créateur), fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
+const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || (t.genre === 'conserver' && !joueurFume(m)) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**
  * Les feux que l'on entretient : un par personne, pas ceux des maisons vides. D'abord là où il y a un lit, puis celui qui a déjà du bois :
  * on ne change pas de feu tous les jours.
@@ -678,10 +678,10 @@ function listerTravaux(m: Monde): Travail[] {
     if (!aide && joueurFume(m)) for (const id of fournees(m)) garder(travailConserver(m, id));
     if (aide) {
       for (const p of m.sim.parcelles) garder(refusArroser(m, p) ? null : arrosage(m, p.id));
+      if (m.sim.jeunes) garder(arrosageDesArbres(m));
       for (const id of fournees(m)) garder(travailConserver(m, id));
     }
   }
-  if (m.sim.jeunes) garder(arrosageDesArbres(m));
   // Sans besoins, personne n'a froid : on ne garnit pas les feux.
   const feux = m.sim.seulement ? null : garnissages(m);
   const tas = rangements(m);
