@@ -112,6 +112,10 @@ const GLISSER_DEUX = 26;
  * Le chef de l'interface, sans aucun élément de page : reçoit les gestes, les confie à l'outil en cours,
  * et dit au moteur quoi afficher. Les barres et tiroirs lisent son état et appellent ses commandes.
  */
+/** Ni Annuler ni Refaire ne replantent une vigne perdue : ils rendent son tracé, à bâtir et à payer. */
+const LA_VIGNE: Main = { genre: 'trace', type: 'rang_vigne', modele: 0 };
+const VIGNE_PERDUE = 'Cette vigne est arrachée depuis trop longtemps : touche Bâtir pour la replanter.';
+
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
   /** Le tiroir de Construire, et l'ouvrage en cours. */
@@ -877,10 +881,13 @@ export class Session implements EcouteurGestes {
     }
     if (enChaine(this.main) && this.trace.annuler()) return void this.version++;
     if (this.pont?.effacer()) return void this.version++;
+    const vigne = this.partie.annuleUneVigne;
+    if (vigne) this.construire.reprendre(LA_VIGNE);
     const avant = this.partie.etat;
     this.partie.annuler();
     // Ce qui reviendrait est maintenant chez une famille : on ne le remet pas.
-    if (!this.permis(avant, this.partie.etat)) this.partie.refaire();
+    if (!this.permis(avant, this.partie.etat)) vigne ? this.partie.effacer() : this.partie.refaire();
+    else if (vigne) this.avis(VIGNE_PERDUE, 'info', true);
   }
   /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
   permis(avant: EtatJeu, apres: EtatJeu): boolean {
@@ -897,11 +904,11 @@ export class Session implements EcouteurGestes {
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
     if (!this.peutRefaire) return;
     const vigne = this.partie.refaitUneVigne;
-    if (this.partie.refaitUnTrace) this.construire.reprendre(vigne ? { genre: 'trace', type: 'rang_vigne', modele: 0 } : undefined);
+    if (this.partie.refaitUnTrace) this.construire.reprendre(vigne ? LA_VIGNE : undefined);
     const avant = this.partie.etat;
     this.partie.refaire();
     if (!this.permis(avant, this.partie.etat)) this.partie.annuler();
-    else if (vigne) this.avis('Cette vigne est arrachée depuis trop longtemps : touche Bâtir pour la replanter.', 'info', true);
+    else if (vigne) this.avis(VIGNE_PERDUE, 'info', true);
   }
 
   private dejaDit = '';

@@ -106,6 +106,24 @@ export class Partie {
     if (!r || r.base || r.depuis === undefined || !apres || !simulation || simulation.pas - r.depuis < DELAI_DEMOLITION * 60) return false;
     return metresAPlanter({ ...apres, simulation }) > metresAPlanter(present) + 0.05;
   }
+  /** De même pour Annuler, quand c'est l'arrachage que l'on défait trop tard. L'état d'avant ce geste sait à quelle heure il s'est fait. */
+  get annuleUneVigne(): boolean {
+    const { present, passe, geste } = this.h;
+    const [avant, { simulation }] = [passe.at(-1), present];
+    if (this.enTrace || geste || !avant?.simulation || !simulation || simulation.pas - avant.simulation.pas < DELAI_DEMOLITION * 60) return false;
+    return metresAPlanter({ ...avant, simulation }) > metresAPlanter(present) + 0.05;
+  }
+  /** Le rang revient en tracé, par-dessus la partie telle qu'elle est ; l'arrachage, lui, est fait : « Effacer le tracé », puis Annuler, passe au geste d'avant. */
+  private rendreLaVigne(): void {
+    this.effacer();
+    const { h } = this;
+    const passe = h.passe.slice(0, -1);
+    this.brouillon = { monde: h.present, pas: --this.pas, passe, base: h.present };
+    this.h = { ...h, present: this.duMonde(annuler(h).present, h.present), passe: [...passe, h.present], futur: [] };
+    this.aRefaire = [];
+    this.pas++;
+    this.changer();
+  }
   /** Si Refaire rend un tracé, le monde d'où il compte. */
   private get trace(): EtatJeu | null {
     return this.aRefaire[0]?.base ?? (this.refaitUneVigne ? this.h.present : null);
@@ -235,6 +253,7 @@ export class Partie {
   }
   annuler(): void {
     if (!this.peutAnnuler) return;
+    if (this.annuleUneVigne) return this.rendreLaVigne();
     const b = this.brouillon;
     // Rien n'est tracé : c'est ce qui était déjà bâti que l'on défait, pour de bon.
     if (b && this.pas <= b.pas) return this.pourDeBon(() => this.annuler());

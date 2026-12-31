@@ -39,7 +39,7 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 - Royaume, la bande des réserves et les alertes lisent `partie.monde` : un tracé n'est pas un travail en cours.
 - Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour », avec une question d'abord si le tracé est gros. Refaire le rend.
 - Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
-- Une vigne bâtie, annulée, puis arrachée pour de bon (six heures) revient elle aussi en brouillon (`Partie.refaitUneVigne`) : la refaire se paie. Son prix est celui des mètres qui ne sont plus en terre (`metresAPlanter`).
+- Une vigne arrachée pour de bon (six heures) ne se replante ni par Refaire (`Partie.refaitUneVigne`) ni par Annuler (`Partie.annuleUneVigne`) : elle revient en brouillon, avec son prix, et attend « Bâtir ». Son prix est celui des mètres qui ne sont plus en terre (`metresAPlanter`).
 - Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.
 
 ## Un geste se valide sur la partie telle qu'elle est

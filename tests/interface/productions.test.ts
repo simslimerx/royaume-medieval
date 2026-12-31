@@ -153,6 +153,52 @@ describe('la vigne', () => {
     heures(t, 24 * 4);
     expect(plants(t)).toBe(44);
   }, 60000);
+  /** Ce rang bâti, puis arraché depuis tant d'heures : ce qu'Annuler défera d'abord. */
+  const arrachee = (n: number): Tel => {
+    const t = plantee();
+    const { etat } = t.s.partie;
+    t.s.partie.valider({ ...etat, traces: [] });
+    heures(t, n);
+    return t;
+  };
+  it('arrachée, puis Annuler dans les six heures : la même, encore en terre, sans rien payer ni demander', () => {
+    const t = arrachee(3);
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.partie.etat.traces.length]).toEqual([false, 1]);
+    heures(t, 48);
+    expect([plants(t), t.s.partie.etat.simulation!.chantiers.length]).toEqual([22, 0]);
+  }, 60000);
+  it.each([['en Agir', () => {}], ['un mur dans la main', (t: Tel) => t.s.prendreMur()]] as [string, (t: Tel) => void][])('arrachée depuis huit heures, Annuler (%s) la rend à bâtir, avec son prix et la phrase : rien ne se paie sans « Bâtir »', (_nom, tenir) => {
+    const t = arrachee(8);
+    tenir(t);
+    const sans = t.s.partie.monde;
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.main, t.s.partie.monde.traces.length, t.s.partie.etat.traces.length]).toEqual([true, expect.objectContaining({ type: 'rang_vigne' }), 0, 1]);
+    expect(t.s.message?.texte).toBe('Cette vigne est arrachée depuis trop longtemps : touche Bâtir pour la replanter.');
+    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois', court]);
+    expect(contexte(t.s).actions.map((x) => x.libelle)).toEqual(['Effacer le tracé', 'Bâtir']);
+    heures(t, 48);
+    expect([plants(t), t.s.partie.monde.simulation!.chantiers.length]).toEqual([22, 0]);
+    // Effacé, puis rendu par Refaire : toujours un tracé.
+    bouton(t, 'annuler-ouvrage');
+    expect([t.s.partie.etat.traces, t.s.partie.enTrace]).toEqual([sans.traces, false]);
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.etat.traces.length]).toEqual([true, 1]);
+    bouton(t, 'batir');
+    heures(t, 24 * 4);
+    expect(plants(t)).toBe(44);
+  }, 60000);
+  it('Annuler encore, jusqu’au premier geste : le tracé s’en va, on arrive au bout, et rien ne s’est replanté en route', () => {
+    const t = arrachee(8);
+    t.s.annuler();
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.partie.etat.traces.length]).toEqual([false, 0]);
+    // Le rang s'était tracé en deux traits : le premier revient lui aussi en tracé, jamais en terre.
+    for (let i = 0; i < 9 && t.s.partie.peutAnnuler; i++) { t.s.annuler(); expect(t.s.partie.monde.traces).toEqual([]); }
+    expect([t.s.partie.peutAnnuler, t.s.partie.enTrace, t.s.partie.etat.traces.length]).toEqual([false, false, 0]);
+    heures(t, 24);
+    expect([plants(t), t.s.partie.monde.simulation!.chantiers.length]).toEqual([22, 0]);
+  }, 60000);
   it('ce qui vient après elle dans Refaire attend « Bâtir »', () => {
     const t = plantee();
     t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
