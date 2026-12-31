@@ -178,6 +178,8 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 .texte-lettre p:first-child { display: flow-root; }
 .signature-r { text-align: right; font-style: italic; }
 .parchemin footer { display: grid; grid-auto-flow: column; grid-auto-columns: 1.28fr; gap: 8px; padding-top: 8px; }
+.manques-lettre { grid-column: 1 / -1; display: grid; gap: 4px; padding: 7px 11px; border-left: 4px solid #963a26; background: rgb(150 58 38 / 0.1); font: 15.5px/1.32 var(--serif); }
+.parchemin footer:has(> .manques-lettre) { grid-auto-flow: row; }
 .parchemin footer:has(> .cerne-r) { grid-template-columns: 1fr 1.45fr; }
 .bon-r { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 2px dashed #7a4a2a; border-radius: 8px; background: rgb(255 250 230 / 0.45); font-size: 14px; line-height: 1.3; }
 .bon-r b { display: block; font: 700 16px/1.2 var(--serif); }
