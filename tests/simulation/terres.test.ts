@@ -88,3 +88,34 @@ describe('peindre', () => {
     expect(ok(S.peindreTerre(e, { sorte: 'louer', prix: 12.4, cases: carre(20, 20, 8, 8) })).etat.simulation!.terres!.liste.at(-1)).toMatchObject({ sorte: 'louer', prix: 12 });
   });
 });
+
+/** Garde-fou du cahier : un besoin manquant ralentit, il ne tue jamais. Soixante jours, des vivres en réserve, et des zones bien ou mal peintes. */
+describe('personne ne dépérit en soixante jours', () => {
+  const garni = (): EtatJeu => {
+    const e = vider({ ...NU, horloge: { ...NU.horloge, jour: 60, heure: 7, vitesse: 1 } });
+    // De vrais besoins ; seul le départ faute de lit est écarté : l'essai porte sur la faim.
+    let f = engagerA(engagerA(donner(e, 'outils', 8, p(10, 13)), 'paysan', p(16, 13), 0), 'cuisinier', p(17, 13), 1);
+    f = avecSim(f, { personnes: f.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
+    return ouvrir(donner(donner(f, 'poisson_fume', 900, p(10, 13)), 'bois', 400, p(10, 13)));
+  };
+  it.each([
+    ['tout est commun', (e: EtatJeu) => e],
+    ['rien n’est commun', (e: EtatJeu) => ok(S.effacerTerre(e, zones(e)[0]!.id)).etat],
+    ['le commun est peint à côté des vivres', (e: EtatJeu) => ok(S.peindreTerre(e, { id: zones(e)[0]!.id, sorte: 'commune', cases: carre(24, 24, 3, 3) })).etat],
+  ] as const)('%s', (_nom, peindre) => {
+    let e = peindre(garni());
+    const eux = e.simulation!.personnes.map((q) => q.id);
+    let pire = 0;
+    const plaintes = new Set<string>();
+    for (let j = 0; j < 60; j++) {
+      e = S.avancer(e, 24);
+      pire = Math.max(pire, ...e.simulation!.personnes.map((q) => q.besoins.faim));
+      for (const q of e.simulation!.personnes) if (q.contrat?.plainte) { plaintes.add(q.contrat.plainte.raison); }
+      // Il n'y a pas de lit ici : on ne s'en va pas pour cela, l'essai porte sur la faim.
+      e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => { if (!q.contrat) return q; const { plainte: _p, ...contrat } = q.contrat; return { ...q, contrat: { ...contrat, abrite: 1e9 } }; }) });
+    }
+    expect(e.simulation!.personnes.map((q) => q.id).filter((id) => eux.includes(id)).sort()).toEqual([...eux].sort());
+    expect(pire).toBeLessThan(1);
+    expect(plaintes.has('faim')).toBe(false);
+  }, 120_000);
+});

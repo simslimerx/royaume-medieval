@@ -181,7 +181,7 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
     return { temps: d.lignes.length || !d.pieces?.length ? d.duree.replace(/^environ (.*) de travail$/, '$1 environ') : DANS_LA_CARAVANE, lignes: d.lignes, ...((d.raison ?? (d.sol?.bloque ? d.sol.phrase : '')) && { note: d.raison ?? d.sol!.phrase }) };
   }
   if (q.genre === 'champ') return ((sans) => ({ temps: m.dispo.texte, lignes: [], ...((m.acquis || sans) && { note: m.acquis ? m.dispo.texte : `${m.dispo.texte}. Il te manque des graines` }) }))(!!m.culture && s.vit && !((disponible(etat).graines_plants ?? 0) >= 1));
-  if (!m.entree) return { temps: q.genre === 'mon-terrain' && m.cle === 'travail/agrandir' && s.vit ? 'Des pièces, selon la surface' : 'Selon la surface', lignes: [] };
+  if (!m.entree) return { temps: q.genre === 'perso' || m.cle === 'zone/commun' ? 'Gratuit' : q.genre === 'mon-terrain' && m.cle === 'travail/agrandir' && s.vit ? 'Des pièces, selon la surface' : 'Selon la surface', lignes: [] };
   const { entree: e } = m;
   if (q.genre !== 'sorte') return q.genre === 'sol' && solGratuit(etat) ? { temps: 'Gratuit, et peint aussitôt', lignes: [] } : prixMatiere(etat, e);
   if (!vit(etat)) return { temps: 'Gratuit ici', lignes: [] };
