@@ -272,7 +272,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       if (o.reprise) p.sauver();
       // Une version qui tourne bien est gardée de côté : si le pays ne s'ouvre plus un jour, on y revient.
       const { boucle } = app;
-      arreterVeille = veiller(boucle.sante, () => p.aRanger, async (e) => { if (p.ecritureAutorisee && !p.stockagePerdu) await secours.garder(cle, e); });
+      arreterVeille = veiller(boucle.sante, () => p.aRanger, async (e, date) => { if (p.ecritureAutorisee && !p.stockagePerdu) await secours.garder(cle, e, date); });
       const annonces = o.annonces?.length || !p.stockagePerdu ? (o.annonces ?? []) : [NON_GARDEE];
       for (const a of annonces) app.annoncer(a);
       if (!p.stockagePerdu) surveillerStockage(p, magasin, app.annoncer);
