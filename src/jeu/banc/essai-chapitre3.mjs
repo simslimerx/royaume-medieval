@@ -299,6 +299,8 @@ const scenes = {
       await o.voir(la, g, 120, 'ligne');
       res.push([m.foule.vus.some((v) => v.id.startsWith('fil/')) && m.passants[0].dessin.pose === 'ferrer', 'son fil va jusqu’à l’eau, et sa pose n’en dessine pas un second']);
       // Un lapin de moins.
+      // La scène au repos d'abord : tant qu'elle se refait pour autre chose, le compte se corrigerait par hasard.
+      for (let [vue, depuis] = [m.scene, performance.now()], fin = depuis + 60000; performance.now() - depuis < 6000 && performance.now() < fin; await o.attendre(100)) if (m.scene !== vue) [vue, depuis] = [m.scene, performance.now()];
       const groupe = m.scene.animaux[0] ?? { id: 'rien', nombre: 0 };
       const moins = { ...la, simulation: { ...la.simulation, peche: { ...la.simulation.peche, coins: [{ x: 0, y: 0, pas: la.simulation.pas, groupe: groupe.id }] } } };
       if (groupe.nombre) { await o.voir(moins, g, 120); res.push([m.scene.animaux.find((q) => q.id === groupe.id).nombre === groupe.nombre - 1, `groupe de ${groupe.nombre} ${groupe.espece} : un de moins`]); }
