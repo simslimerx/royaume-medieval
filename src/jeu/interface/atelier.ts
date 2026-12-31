@@ -206,7 +206,8 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const f = atelierVu(etat, id);
   if (!f) return null;
   const l = f.offres.flatMap((o) => { const r = recetteDe(o.recette); return r && !auDessus(etat, r) ? [{ o, r }] : []; });
-  const recettes = f.offres.flatMap((o) => recetteDe(o.recette) ?? []);
+  // Tout ce que l'atelier saura faire un jour : le métier se dit même quand rien n'est encore à notre niveau.
+  const recettes = (Object.values(RECETTES_FOUR) as Recette[]).filter((r) => r.atelier === f.type);
   const metiers = [...new Set(recettes.flatMap((r) => r.metiers))];
   const metier = metiers[0]!;
   const oblige = recettes.every((r) => r.metierObligatoire);

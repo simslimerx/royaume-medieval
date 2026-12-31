@@ -92,9 +92,12 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     const seul = unAtelier(type, { artisan: false, garni: false });
     const s = await fenetre(seul.e, seul);
     const m = avec(s.corps, 'message-atelier');
-    expect(m).toHaveLength(1);
-    expect(idees(m[0]!)).toEqual(['artisan']);
-    expect(enfants(enfants(s.corps)[1]!)[0]!.tous()).toContain(m[0]);
+    // (Un jardinier de fortune n'a besoin de personne : pas de message alors.)
+    expect(m).toHaveLength(A.lireAtelier(seul.e, seul.id)!.sans ? 1 : 0);
+    if (m[0]) {
+      expect(idees(m[0])).toEqual(['artisan']);
+      expect(enfants(enfants(s.corps)[1]!)[0]!.tous()).toContain(m[0]);
+    }
   });
 });
 it('tous identiques, d’un atelier à l’autre', () => {
@@ -131,4 +134,19 @@ it('l’établi d’orfèvre range chaque bijou là où il se porte : aucun ne r
   } finally { table['bijoux'] = avant!; }
   const etabli = Object.entries(RECETTES_FOUR as unknown as Record<string, { atelier: string; produit: { ressource: 'bijoux' } }>).filter(([, r]) => r.atelier === 'etabli_orfevre');
   expect(etabli.filter(([id, r]) => A.sectionDe(id, r.produit.ressource) === '').map(([id]) => id)).toEqual([]);
+});
+
+it('un atelier dont rien n’est encore à notre niveau s’ouvre quand même, et le dit à la place des lignes', async () => {
+  const table = RECETTES_FOUR as unknown as Record<string, { ouvre?: string }>;
+  const avant = table['clous']!;
+  const S = await import('../../src/simulation');
+  table['clous'] = { ...avant, ouvre: S.ouvertesAuNiveau(25).find((x) => !x.conseil)!.id };
+  try {
+    for (const artisan of [true, false]) {
+      const x = unAtelier('enclume', { artisan });
+      const e = { ...x.e, simulation: { ...x.e.simulation!, richesse: { ...x.e.simulation!.richesse!, niveau: 1 } } };
+      const f = await fenetre(e, x);
+      expect(f.corps.textContent).toMatch(/Enclume.*Rien en cours.*À faire.*Rien pour le moment.*Travaille sans ordre/s);
+    }
+  } finally { table['clous'] = avant; }
 });

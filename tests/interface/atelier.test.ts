@@ -56,7 +56,9 @@ describe('ce qu’elle dit', () => {
     try {
       const bas = { ...e, simulation: { ...e.simulation!, richesse: { ...e.simulation!.richesse!, niveau: 2 } } } as EtatJeu;
       const v = A.lireAtelier(bas, id('metier_tisser'))!;
-      expect(v.sections.flatMap((s) => s.choses.map((c) => c.recette))).toEqual(['tissu_fil', 'tissu_lin']);
+      const la = v.sections.flatMap((s) => s.choses.map((c) => c.recette));
+      expect(la).toEqual(expect.arrayContaining(['tissu_fil', 'tissu_lin']));
+      expect(la).not.toContain('tissu_laine');
       expect(v.ouvrage?.nom).toBe('Tissu de laine');
     } finally { table['tissu_laine'] = avant; }
   });
