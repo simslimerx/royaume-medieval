@@ -283,7 +283,7 @@ describe('le manteau de fourrure', () => {
     const { pas } = e.simulation!;
     const avec = (fin: number): EtatJeu => ok(S.activerRoles({ ...e, simulation: { ...e.simulation!, roles: { depuis: 0, manteaux: { [qui]: fin, parti: fin } } } })).etat;
     const bon = avec(pas + 1440);
-    expect(bon.simulation!.roles).toEqual({ depuis: 0, fourres: { [qui]: 'manteaux' } });
+    expect(bon.simulation!.roles).toEqual({ depuis: 0, fourres: { [qui]: 'manteaux' }, dons: { manteaux: 1 } });
     expect(abriDehors(ouvrir(bon), qui)).toBeCloseTo(MANTEAU.froid);
     expect([bon.simulation!.bilan.depart.manteaux, bon.simulation!.bilan.utilise.manteaux]).toEqual([1, 1]);
     expect(ok(S.activerRoles(bon)).etat).toBe(bon);

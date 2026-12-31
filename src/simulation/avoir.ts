@@ -229,10 +229,15 @@ function portes(sim: Simulation): { contenu: Contenu }[] {
   if (!r) return [];
   return sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [r.habits?.[p.id], r.fourres?.[p.id], ...Object.values(r.parures?.[p.id] ?? {})].flatMap((o) => (o ? [{ contenu: { [o]: 1 } }] : []))));
 }
+/** Ce qu'une mise à jour a donné ne fait pas la fortune : autant de moins, tant qu'on l'a encore (`dons`, `roles-etat.ts`). */
+function dons(sim: Simulation, l: readonly { contenu: Contenu }[]): { contenu: Contenu }[] {
+  const recus = Object.entries(sim.roles?.dons ?? {}) as [IdRessource, number][];
+  return recus.flatMap(([r, q]) => { const n = Math.min(q, l.reduce((s, x) => s + (x.contenu[r] ?? 0), 0)); return n > 0 ? [{ contenu: { [r]: -n } }] : []; });
+}
 /** Tous les tas du joueur : à terre, dans les meubles, dans les bras des siens, sur les chantiers et dans les fours. `ou` : le meuble qui le garde. */
 function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[] {
   const types = typesVus([etat.meubles, etat.exterieurs], () => new Map([...etat.meubles, ...etat.exterieurs].map((x) => [x.id, x.type])));
-  return [
+  const l = [
     // Le bois près du feu est bientôt brûlé.
     ...sim.stocks.flatMap((s) => { const ou = s.objetId !== undefined ? types.get(s.objetId) : undefined; return s.genre === 'foyer' ? [] : [{ contenu: s.contenu, ...(ou !== undefined && { ou }) }]; }),
     ...sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [{ contenu: p.porte }])),
@@ -241,6 +246,7 @@ function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[
     ...sim.chantiers.map((c) => ({ contenu: c.apporte })),
     ...(sim.fours?.fournees ?? []).map((f) => ({ contenu: f.apporte })),
   ];
+  return [...l, ...dons(sim, l)];
 }
 /** `metaux` : dans `durables`, ce qui n'est pas un outil ; `vivres` : dans `reserves`, ce qui se mange. Ces deux-là ne servent qu'au détail. */
 function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves: number; use: number; metaux: number; vivres: number; outils: number } {

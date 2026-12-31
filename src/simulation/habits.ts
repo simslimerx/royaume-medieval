@@ -66,11 +66,13 @@ export function estimeDesHabits(m: Sim): number {
 }
 /** « d’habit chaud », « de vêtements ». */
 const sansArticle = (o: IdPorte): string => de(unDe(o).replace(/^(?:des|une?) /, ''));
-/** Un habit porté sans que personne l'ait cousu ici : offert à l'entrée de la règle (`tenue.ts`). Déclaré au départ, et porté aussitôt. */
+/** Un habit porté sans que personne l'ait cousu ici : offert à l'entrée de la règle (`tenue.ts`). Déclaré au départ, porté aussitôt, et hors de l'avoir (`dons`). */
 export function porterDepuisLeDebut(m: Monde, id: string, o: IdPorte): void {
   noter(m, 'depart', o, 1);
   noter(m, 'utilise', o, 1);
   vetir(m, id, placeDe(o), o);
+  const { dons } = m.sim.roles!;
+  m.sim.roles = { ...m.sim.roles!, dons: { ...dons, [o]: (dons?.[o] ?? 0) + 1 } };
 }
 export interface VueHabits {
   /** Celui qu'elle porte ; absent : aucun. */

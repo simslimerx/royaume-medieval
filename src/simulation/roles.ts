@@ -13,6 +13,7 @@ import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, SA
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
 import { ID_JOUEUR } from './donnees/depart';
+import type { IdPorte } from './donnees/habits';
 import { porterDepuisLeDebut, toutRendre } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
@@ -394,6 +395,13 @@ export function tenirRoles(m: Monde): void {
   // Filet : qui n'est plus là, quelle qu'en soit la raison, n'emporte rien (un enfant doté a déjà pris ses affaires avec lui).
   const moi = m.sim.personnes.find((p) => p.statut === 'joueur') ?? m.sim.personnes[0];
   if (moi) for (const id of new Set([...Object.keys(r.habits ?? {}), ...Object.keys(r.fourres ?? {}), ...Object.keys(r.parures ?? {})])) if (!la.has(id)) toutRendre(m, id, moi);
+  // Un habit reçu à l'entrée des règles, puis vendu ou emporté : ce que l'on aura ensuite du même est bien à soi.
+  if (r.dons) {
+    const ont = (x: IdRessource): number => [...m.sim.stocks.map((s) => s.contenu), ...m.sim.personnes.map((p) => p.porte)].reduce((n, c) => n + quantite(c, x), 0)
+      + [r.habits, r.fourres, ...Object.values(r.parures ?? {})].reduce((n, l) => n + Object.values(l ?? {}).filter((o) => o === x).length, 0);
+    const l = (Object.entries(r.dons) as [IdPorte, number][]).map(([x, n]) => [x, Math.min(n, ont(x))] as const);
+    if (l.some(([x, n]) => n < r.dons![x]!)) { const { dons: _dons, ...reste } = m.sim.roles!; const encore = l.filter(([, n]) => n > 0); m.sim.roles = { ...reste, ...(encore.length && { dons: Object.fromEntries(encore) }) }; }
+  }
   for (const k of ['bains', 'habits', 'fourres', 'parures'] as const) {
     const l: [string, unknown][] = Object.entries(r[k] ?? {});
     if (l.some(([id]) => !la.has(id))) ecrire(m, { [k]: Object.fromEntries(l.filter(([id]) => la.has(id))) });

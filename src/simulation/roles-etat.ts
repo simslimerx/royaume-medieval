@@ -16,6 +16,8 @@ export interface EtatRoles {
   readonly parures?: Readonly<Record<string, Parure>>;
   /** L'habit au niveau des gens (`tenue.ts`). Absent : la règle n'est pas entrée dans ce pays. */
   readonly tenue?: EtatTenue;
+  /** Ce que l'entrée des règles a donné, et que l'on a encore : hors de l'avoir (`avoir.ts`), pour qu'une mise à jour ne fasse monter ni de niveau ni de rang. */
+  readonly dons?: Readonly<Partial<Record<IdPorte, number>>>;
   /** La dernière veillée en musique : quand, et dans quelles maisons. */
   readonly veillee?: { readonly pas: number; readonly maisons: readonly string[] };
 }
@@ -41,7 +43,7 @@ const relireTenue = (t: Record<string, unknown>, depuis: number): EtatTenue => (
 /** Null : ce pays n'a pas ces règles, ou ce qu'on a lu n'en est pas ; l'ouverture du pays les rallumera. */
 export function relireRoles(v: unknown): EtatRoles | null {
   if (!objet(v) || !nombre(v['depuis'])) return null;
-  const { bains, manteaux, fourres, parures, habits, tenue, veillee: s } = v;
+  const { bains, manteaux, fourres, parures, habits, tenue, dons, veillee: s } = v;
   return {
     depuis: Math.floor(v['depuis']),
     ...(objet(bains) && { bains: Object.fromEntries(Object.entries(bains).flatMap(([id, b]) => (objet(b) && nombre(b['pas']) ? [[id, { pas: b['pas'], sain: nombre(b['sain']) ? Math.max(1, b['sain']) : 1 }]] : []))) }),
@@ -50,6 +52,7 @@ export function relireRoles(v: unknown): EtatRoles | null {
     ...(objet(parures) && { parures: Object.fromEntries(Object.entries(parures).flatMap(([id, l]) => (objet(l) ? [[id, Object.fromEntries(Object.entries(l).filter(([place, o]) => typeof o === 'string' && Object.hasOwn(PORTABLES, o) && PORTABLES[o as IdPorte].place === place)) as Parure]] : []))) }),
     ...(objet(habits) && { habits: Object.fromEntries(Object.entries(habits).flatMap(([id, h]) => (typeof h === 'string' && Object.hasOwn(HABITS, h) ? [[id, h as IdHabit]] : []))) }),
     ...(objet(tenue) && nombre(tenue['depuis']) && { tenue: relireTenue(tenue, tenue['depuis']) }),
+    ...(objet(dons) && { dons: Object.fromEntries(Object.entries(dons).filter((x): x is [IdPorte, number] => Object.hasOwn(PORTABLES, x[0]) && nombre(x[1]) && x[1] > 0)) }),
     ...(objet(s) && nombre(s['pas']) && Array.isArray(s['maisons']) && { veillee: { pas: s['pas'], maisons: s['maisons'].filter((x): x is string => typeof x === 'string') } }),
   };
 }
