@@ -29,6 +29,9 @@ export function attrait(etat: EtatJeu): Attrait | null {
   const m = lire(etat);
   return m && !m.sim.seulement ? attraitDe(m) : null;
 }
+/** Où dormira-t-il ? `dePlus` : lui, quand il n'est pas encore des nôtres. Vide : il y a un lit. */
+const sansLit = (m: Monde, p: Personne, dePlus: number): string =>
+  couchages(m.etat) < m.sim.personnes.filter((x) => x.statut !== 'libre').length + dePlus ? ` ${p.nom} n’a pas de lit : pose-en un sous un toit, ou une hutte, sinon ${estFemme(p) ? 'elle' : 'il'} partira.` : '';
 /** Engage un journalier qui se présente. `salaire` : pièces par jour ; 0, nourri et logé. Sans être face à lui, c'est refusé ; avec `aller`, le personnage va d'abord lui parler (`avis` le dit), et l'engage en arrivant. */
 export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: number; aller?: true } = {}): ResultatTache =>
   commander(etat, (m) => {
@@ -46,12 +49,12 @@ export const engager = (etat: EtatJeu, personneId: string, options: { salaire?: 
       const joueur = m.sim.personnes.find((x) => x.id === ID_JOUEUR)!;
       const ordre: Ordre = { id: nouvelId(m, 'ordre'), donnePar: ID_JOUEUR, transmis: true, genre: 'prevenir', personneId, embauche: { salaire } };
       remplacer(m.sim.personnes, { ...joueur, ordres: [ordre, ...joueur.ordres.filter((o) => o.personneId !== personneId)], ...(joueur.activite.halte && { activite: { genre: 'oisif', etape: 'faire' } }) });
-      return { avis: `Ton personnage va parler à ${p.nom}, et l’engagera en arrivant.` };
+      return { avis: `Ton personnage va parler à ${p.nom}, et l’engagera en arrivant.${sansLit(m, p, 1)}` };
     }
     const faute = embaucher(m, p, salaire);
     if (faute) return { raison: faute };
-    const siens = m.sim.personnes.filter((x) => x.statut !== 'libre').length;
-    return couchages(m.etat) < siens ? { avis: `${p.nom} n’a pas de lit : pose-en un sous un toit, ou une hutte, sinon ${estFemme(p) ? 'elle' : 'il'} partira.` } : undefined;
+    const avis = sansLit(m, p, 0).trim();
+    return avis ? { avis } : undefined;
   });
 const aMoi = (m: Monde, id: string): Personne | { raison: string } => {
   const p = m.sim.personnes.find((x) => x.id === id);

@@ -425,18 +425,18 @@ export function arreterJoueur(etat: EtatJeu): ResultatDetaille {
   return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! } };
 }
 /** Le joueur a fini de traiter ou de lire : son personnage n'attend plus là, il reprend ce qu'il faisait. */
-export function finirLaHalte(etat: EtatJeu, reste = HALTE_TOUCHER): EtatJeu {
+export function finirLaHalte(etat: EtatJeu): EtatJeu {
   const s = etat.simulation;
   const p = s?.personnes.find((q) => q.id === ID_JOUEUR);
-  if (!s || !p?.activite.halte || (p.activite.reste ?? 0) <= reste) return etat;
-  return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === p ? { ...p, activite: { ...p.activite, reste } } : q)) } };
+  if (!s || !p?.activite.halte || (p.activite.reste ?? 0) <= HALTE_TOUCHER) return etat;
+  return { ...etat, simulation: { ...s, personnes: s.personnes.map((q) => (q === p ? { ...p, activite: { ...p.activite, reste: HALTE_TOUCHER } } : q)) } };
 }
-/** Sans page ouverte, la longue halte de l'étal n'a plus de raison (partie rouverte, menu ouvert à l'arrivée) : il n'y reste que le temps de parler. */
+/** Commerce fermé, la longue halte de l'étal n'a plus de raison (page refermée, partie rouverte, autre chose touchée en chemin) : il reprend ce qu'il faisait. L'heure passée auprès de quelqu'un n'est pas touchée. */
 export function quitterLEtal(etat: EtatJeu): EtatJeu {
   const { personnes = [] } = etat.simulation ?? {};
   const { halte, reste = 0 } = personnes.find((q) => q.id === ID_JOUEUR)?.activite ?? {};
   const marchand = personnes.find((q) => q.etal?.etape === 'tenir');
-  return halte && reste > HALTE_ORDRE && marchand && devantLEtal(ouvrir(etat), marchand) ? finirLaHalte(etat, HALTE_ORDRE) : etat;
+  return halte && reste > HALTE_ORDRE && marchand && devantLEtal(ouvrir(etat), marchand) ? finirLaHalte(etat) : etat;
 }
 /** Ce que l'on ne lui fait pas quitter pour traiter : un besoin, l'endroit où on l'envoie, un feu à éteindre. */
 const QUITTABLES: ReadonlySet<string> = new Set(['oisif', 'travailler', 'porter', 'vaquer', 'conduire']);

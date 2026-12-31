@@ -5,7 +5,7 @@ import type { Activite, Avis, Consigne, Ordre, Personne } from './contrat';
 import { placeDuClient } from './commerce';
 import { heureDAider, petitAide } from './ages';
 import { consigneDe, lacher, lecture } from './avis';
-import { babillardDe, embaucher } from './embauche';
+import { babillardDe, embaucher, estFemme } from './embauche';
 import { SOMMEIL } from './donnees/besoins';
 import { beteDeTrait } from './attelage';
 import { outilLibre } from './outils';
@@ -90,6 +90,8 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
         if (q.etal.etape !== 'tenir' || (Math.hypot(p.x - but.x, p.y - but.y) <= but.portee + 0.3 && (p.id !== ID_JOUEUR || devantLEtal(m, q)))) return 'fini';
         return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: but, ordre: o.id };
       }
+      // Le journalier s'est lassé d'attendre : on ne le suit pas jusqu'au bout du pays.
+      if (p.id === ID_JOUEUR && q?.venue?.etape === 'repartir') return { raison: `${q.nom} est ${estFemme(q) ? 'repartie' : 'reparti'} avant que tu n’arrives.` };
       if (!q || (!enAttente(q) && !q.venue && !q.etal) || (q.venue ? faceAFace(m, p, q) : sEntendent(m, p, q))) {
         const faute = o.embauche && q?.venue && q.venue.etape !== 'repartir' ? embaucher(m, q, o.embauche.salaire) : null;
         return faute ? { raison: faute } : 'fini';

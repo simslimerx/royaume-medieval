@@ -31,7 +31,7 @@ import { apprendre, etiqueterTout, lireDisposition, marquer } from './pastilles'
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
 import { creerFicheCiel } from './ciel';
-import { echanger, finirLaHalte, lireCommerce, lireLettre, nourritureApres } from './lectures';
+import { echanger, quitterLEtal, lireCommerce, lireLettre, nourritureApres } from './lectures';
 import { type EcranRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
@@ -223,7 +223,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const refermer = (): void => {
     pageRoyaume?.fermer();
     // Il attendait devant l'étal pendant que l'on choisissait : il reprend ce qu'il faisait.
-    partie.vivre(finirLaHalte(partie.etat));
+    partie.vivre(quitterLEtal(partie.etat));
     s.version++;
   };
   const fermerRoyaume = (): void => {

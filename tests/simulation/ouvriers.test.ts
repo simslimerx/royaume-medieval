@@ -95,6 +95,19 @@ describe('engager', { timeout: 60000 }, () => {
     verifierComptes(e);
   });
 
+  it('il repart pendant que le personnage va vers lui : on ne le suit pas, et le jeu le dit ; sans lit libre, on le sait en l’engageant de loin', () => {
+    const e = jusquA(accueillant().e, (x) => !!candidat(x));
+    const c = candidat(e)!;
+    const loin = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, x: c.x + 25, y: c.y, chemin: [], ordres: [], activite: { genre: 'oisif' as const, etape: 'faire' as const } } : p)) } };
+    const demande = ok(S.engager(loin, c.id, { aller: true })).etat;
+    const parti = { ...demande, simulation: { ...demande.simulation!, personnes: demande.simulation!.personnes.map((p) => (p.id === c.id ? { ...p, venue: { ...p.venue!, etape: 'repartir' as const } } : p)) } };
+    const f = S.avancer(parti, 3 / 60);
+    expect(lui(f, J).ordres.filter((o) => o.genre === 'prevenir')).toEqual([]);
+    expect(phrases(S.avancer(parti, 3 / 60)).join(' ')).toContain(`${c.nom} est reparti`);
+    const sansLit = { ...loin, meubles: [], exterieurs: [] };
+    expect(ok(S.engager(sansLit, c.id, { aller: true })).avis).toMatch(/l’engagera en arrivant\. .* n’a pas de lit : pose-en un/);
+  });
+
   it('laissé sans réponse, il reprend la route, et le suivant tarde davantage', () => {
     let e = jusquA(accueillant().e, (x) => !!candidat(x));
     const { id, nom } = candidat(e)!;

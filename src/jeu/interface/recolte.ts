@@ -564,7 +564,7 @@ export class Recolte {
     if (!c?.la) this.s.avis('Le marchand est reparti avant que ton personnage n’arrive.', 'info', true);
     else if (!c.raison) this.s.ouvrirRoyaume('Commerce');
   }
-  /** Page ouverte, il reste devant l'étal ; Commerce s'ouvre et il y était déjà : il s'y arrête, une fois. Un besoin peut encore l'appeler. */
+  /** Commerce ouvert, il reste devant l'étal ; Commerce s'ouvre et il y était déjà : il s'y arrête, une fois. Un besoin peut encore l'appeler. */
   tenirALEtal(ouvre = false): void {
     const { partie } = this.s;
     if (ouvre || !this.s.commerceOuvert()) this.arrete = false;
@@ -572,8 +572,8 @@ export class Recolte {
       partie.vivre(sArreterALEtal(partie.etat));
       this.arrete = !!this.moi()?.activite.halte;
     }
-    if (this.s.pageOuverte()) partie.vivre(prolongerLaHalte(partie.etat));
-    else if (!this.versMarchand) partie.vivre(quitterLEtal(partie.etat));
+    if (this.s.commerceOuvert()) partie.vivre(prolongerLaHalte(partie.etat));
+    else if (!this.s.pageOuverte() && !this.versMarchand) partie.vivre(quitterLEtal(partie.etat));
   }
   /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {

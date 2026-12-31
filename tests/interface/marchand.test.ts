@@ -121,7 +121,7 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     e = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.id === J ? { ...q, besoins: { ...q.besoins, faim: 0.2 } } : q)) } };
     const m = menu(e);
     let page = false;
-    m.t.s.pageOuverte = () => page;
+    m.t.s.pageOuverte = m.t.s.commerceOuvert = () => page;
     // La page s'ouvre à l'arrivée, et reste ouverte.
     m.t.s.ouvrirRoyaume = () => { page = true; };
     m.t.s.recolte.faire('marchand');
@@ -186,6 +186,20 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     // Loin, ou pendant un besoin, ou envoyé ailleurs, on ne l'arrête pas.
     for (const x of [a(9, 9), { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, activite: { genre: 'dormir' as const, etape: 'faire' as const } } : p)) } }]) expect(S.sArreterALEtal(x)).toBe(x);
   });
+  it('il change de mode en chemin : la page ne s’ouvre pas, et le personnage ne s’attarde pas à l’étal', () => {
+    const m = menu(a(6, 4));
+    m.t.s.recolte.faire('marchand');
+    m.minutes(1);
+    m.t.s.changerOutil('regarder');
+    for (let i = 0; i < 12; i++) { m.minutes(1); expect(moi(m.etat()).activite.halte ? moi(m.etat()).activite.reste : 0).toBeLessThanOrEqual(0.05); }
+    expect(m.pages).toEqual([]);
+  });
+  it('fermer une page de Royaume ne raccourcit pas l’heure passée auprès d’un visiteur', () => {
+    const e = a(0, 0.4);
+    const pres = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p) => (p.id === J ? { ...p, activite: { genre: 'oisif' as const, etape: 'faire' as const, reste: 1, halte: true as const } } : p)) } };
+    expect(S.quitterLEtal(pres)).toBe(pres);
+    expect(moi(S.quitterLEtal(S.prolongerLaHalte(pres))).activite.reste).toBeCloseTo(0.05);
+  });
   it('fermée puis rouverte aussitôt, la page le retient encore ; sans page, il ne reste pas trois heures', () => {
     const e = S.finirLaHalte(S.sArreterALEtal(auTravail()));
     expect(moi(e).activite.reste).toBeCloseTo(0.05);
@@ -193,6 +207,6 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     const t = telephone(S.sArreterALEtal(auTravail()));
     t.s.changerOutil('agir');
     t.s.avancer(0.6);
-    expect(moi(t.s.partie.etat).activite.reste).toBeLessThanOrEqual(1);
+    expect(moi(t.s.partie.etat).activite.reste ?? 0).toBeLessThanOrEqual(0.05);
   });
 });
