@@ -108,6 +108,7 @@ const PINCER = 0.1;
 const ECART_TOURNER = 0.165;
 const GLISSER_DEUX = 26;
 
+const ROCHE = 'Rien que de la roche ici. Tiens le doigt sur une galerie.';
 /**
  * Le chef de l'interface, sans aucun élément de page : reçoit les gestes, les confie à l'outil en cours,
  * et dit au moteur quoi afficher. Les barres et tiroirs lisent son état et appellent ses commandes.
@@ -1110,7 +1111,8 @@ export class Session implements EcouteurGestes {
   private allerDessous(p: Vec): void {
     const { qui } = this.dictee;
     const { n } = this.etages;
-    if (!qui && this.promeneur.occupe) return void this.promeneur.toucher(p);
+    // Le doigt tenu n'y ferait rien non plus : on ne le propose pas.
+    if (!qui && this.promeneur.occupe) return this.recolte.sous(p, PORTEE_VISITE) ? void this.promeneur.toucher(p) : this.avis(ROCHE);
     if (this.recolte.appliquer(qui ? envoyerAEtage(this.partie.etat, qui, p, n) : allerA(this.partie.etat, p, n)) && qui && !this.message) this.avis('Il y va.');
   }
   /** Un autre étage vient de paraître. */
@@ -1180,7 +1182,7 @@ export class Session implements EcouteurGestes {
     if (this.etages.sous(p)) {
       const c = this.recolte.active ? this.recolte.sous(p, PORTEE_VISITE) : null;
       if (c && this.recolte.derouler(c, p, ecran, false)) return true;
-      this.avis('Rien que de la roche ici. Tiens le doigt sur une galerie.');
+      this.avis(ROCHE);
       return false;
     }
     if (this.ouvrirRepere(ecran, true)) return true;
