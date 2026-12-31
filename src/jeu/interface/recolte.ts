@@ -3,6 +3,8 @@ import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSo
 import type { Vec } from '../../rendu/contrat';
 import {
   type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, lireSoif, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  finirLaHalte,
+  HALTE_ORDRE,
   prolongerLaHalte,
   quitterLEtal,
   sArreterALEtal,
@@ -190,6 +192,8 @@ export class Recolte {
   private readonly recus = new Set<string>();
   /** Le personnage va voir le marchand : Commerce s'ouvre quand il arrive. */
   private arrete = false;
+  /** Commerce l'a retenu devant l'étal, depuis que la page est ouverte. */
+  private retenu = false;
   private versMarchand: { id: string; ordres: ReadonlySet<string> } | null = null;
   private readonly laisses = new Set<string>();
   private prochainTard = 0;
@@ -578,8 +582,18 @@ export class Recolte {
       partie.vivre(sArreterALEtal(partie.etat));
       this.arrete = !!this.moi()?.activite.halte;
     }
-    if (this.s.commerceOuvert()) partie.vivre(prolongerLaHalte(partie.etat));
-    else if (!this.s.pageOuverte() && !this.versMarchand) partie.vivre(quitterLEtal(partie.etat));
+    if (this.s.commerceOuvert()) {
+      partie.vivre(prolongerLaHalte(partie.etat));
+      const { halte, reste = 0 } = this.moi()?.activite ?? {};
+      // Plus longue que l'heure passée auprès de quelqu'un : c'est la halte de l'étal.
+      this.retenu ||= !!halte && reste > HALTE_ORDRE;
+    } else if (!this.s.pageOuverte() && !this.versMarchand) partie.vivre(quitterLEtal(partie.etat));
+  }
+  /** La page se ferme : s'il était là pour l'étal, il reprend ce qu'il faisait, même si le marchand a remballé entre-temps ou qu'une autre page a pris la suite. */
+  lacherLEtal(): void {
+    const { partie } = this.s;
+    partie.vivre(this.retenu ? finirLaHalte(partie.etat) : quitterLEtal(partie.etat));
+    this.retenu = false;
   }
   /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {
