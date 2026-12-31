@@ -12,6 +12,7 @@ import { FONDER } from '../../src/simulation/donnees/familles';
 import { TOIT } from '../../src/simulation/donnees/village';
 import { VILLAGE_NEUF } from '../../src/simulation/familles-etat';
 import { comparer, comparerArgent, comparerGreniers, ecarts, installees, tenter, valeur, verifierLeVillage } from './comptes';
+import { placeDuClient } from '../../src/simulation/commerce';
 import { avecSim, donner, engager } from './ferme';
 import { brancher, ok } from './joueur';
 
@@ -283,7 +284,9 @@ describe('chez le marchand, et chez le seigneur', () => {
   const auMarche = (): EtatJeu => {
     let e = jusqua(avecPieces(donner(D.e, 'pain', 200, { x: D.o.x + 9, y: D.o.y + 9 }), 900), (x) => x.simulation!.personnes.some((p) => p.etal?.etape === 'tenir'), 20, 'marchand', 3);
     for (const i of [0, 1, 2]) e = donner(e, 'fourrage', 90, { x: D.o.x + 12 + 3 * i, y: D.o.y + 12 });
-    return avecPieces(e, 2000);
+    // On traite devant l'étal, pas de loin.
+    const la = placeDuClient(e.simulation!.personnes.find((p) => p.etal)!);
+    return avecPieces(avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: la.x, y: la.y, chemin: [] } : p)) }), 2000);
   };
   const bourse = (e: EtatJeu): number => e.simulation!.personnes.find((p) => p.etal)!.etal!.bourse;
   it('un âne, un cheval, une charrette : leur prix entre dans sa bourse, et il peut t’en acheter davantage', () => {
@@ -297,7 +300,7 @@ describe('chez le marchand, et chez le seigneur', () => {
     }
     // Un lot que sa bourse du matin ne pouvait pas payer.
     const etal = x.simulation!.personnes.find((p) => p.etal)!;
-    const pres = (y: EtatJeu, n: number): EtatJeu => donner(avecSim(y, { personnes: y.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: etal.x + 2, y: etal.y + 2, chemin: [] } : p)) }), 'tissu', n, { x: etal.x + 3, y: etal.y + 3 });
+    const pres = (y: EtatJeu, n: number): EtatJeu => donner(avecSim(y, { personnes: y.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, x: placeDuClient(etal).x, y: placeDuClient(etal).y, chemin: [] } : p)) }), 'tissu', n, { x: etal.x + 3, y: etal.y + 3 });
     let n = 5;
     while (S.echanger(pres(e, n), { tissu: n }, {}).ok) n += 5;
     expect((S.echanger(pres(e, n), { tissu: n }, {}) as { raison: string }).raison).toMatch(/dans sa bourse/);

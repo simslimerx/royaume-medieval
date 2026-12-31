@@ -22,7 +22,7 @@ import { lire } from './lecture';
 import { MOBILIER } from './donnees/commerce';
 import { oterMeuble, valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, type Monde, entrees, memoire, mettre, noter, nouvelId, parEtat, quantite } from './monde';
-import { entend } from './ordres';
+import { devantLEtal } from './ordres';
 import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, detteTotale, sorteDuGage } from './prets-etat';
 import { piecesALAbri, saisissable } from './roles';
 import { estNourriture, prendre } from './stocks';
@@ -131,7 +131,7 @@ function refusDuPreteur(m: Monde, p: IdPreteur): string | null {
   if (p === 'marchand') {
     const la = marchandDe(m);
     if (la?.etal?.etape !== 'tenir') return 'Il prête quand il est là, à son étal.';
-    if (!entend(m, la, ID_JOUEUR)) return 'Approche-toi du marchand.';
+    if (!devantLEtal(m, la)) return 'Approche-toi du marchand.';
   }
   const tenue = refusDeTenue(m, regardDe(m, p));
   if (tenue) return tenue;

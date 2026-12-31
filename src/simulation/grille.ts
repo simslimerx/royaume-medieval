@@ -37,6 +37,8 @@ const T = 32;
 const FIN = 20;
 /** Écart voulu entre un point de passage et un mur (m). */
 const ECART_MUR = 0.25;
+/** Tout près (m) : l'arrêt devant quelqu'un que l'on vient voir. */
+const PRES = 1.2;
 const PONT_LARGEUR_MIN = 0.75;
 const COUT_SOL = SOLS.map((s) => Math.round(MARCHE[s] * FIN));
 
@@ -768,6 +770,35 @@ export const surGlaceFondue = (g: Grille, p: Vec): boolean => g.etage === undefi
 /** Coût là où l'on se trouve vraiment, gué compris ; 0 : on ne peut pas y être. */
 export const coutSurPlace = (g: Grille, p: Vec): number => coutEn(g, p) || (gueEn(g, p) ? MARCHE.gue : surGlaceFondue(g, p) ? MARCHE.glace : 0);
 const auSec = (g: Grille, a: Vec, b: Vec): boolean => [0, 0.25, 0.5, 0.75].every((t) => coutEn(g, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) > 0);
+/** Peut-on, de `a`, venir se tenir devant `b` en quelques pas ? Rien entre les deux ; et s'il y a de l'eau, un gué ou un pont tout près. */
+export function jointAPied(g: Grille, a: Vec, b: Vec, loin: number): boolean {
+  if (!voieLibre(g, a, b)) return false;
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const n = Math.ceil(d / 0.25);
+  // Pas `coutSurPlace` : il compte l'eau dégelée, d'où l'on doit pouvoir sortir.
+  const passe = (q: Vec): boolean => coutEn(g, q) > 0 || gueEn(g, q) !== null;
+  const sec = (t: number): boolean => passe({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  // À moins d'un pas et demi, on se touche presque.
+  if (d <= PRES || Array.from({ length: n }, (_, i) => (i + 0.5) / n).every(sec)) return true;
+  // De case en case, sans s'éloigner : la recherche reste courte, même d'une rive à l'autre.
+  let bord = [{ q: { x: a.x, y: a.y }, x: Math.floor(a.x), y: Math.floor(a.y), fait: 0 }];
+  const vues = new Map([[`${bord[0]!.x},${bord[0]!.y}`, 0]]);
+  while (bord.length) {
+    const suite: typeof bord = [];
+    for (const c of bord) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const [x, y] = [c.x + dx, c.y + dy];
+      if (!dedans(g, x, y)) continue;
+      const q = pointCase(g, x, y);
+      const fait = c.fait + Math.hypot(q.x - c.q.x, q.y - c.q.y);
+      if (fait > loin || (vues.get(`${x},${y}`) ?? Infinity) <= fait || !passe(q) || !voieLibre(g, c.q, q, true)) continue;
+      if (Math.hypot(q.x - b.x, q.y - b.y) <= PRES && voieLibre(g, q, b)) return true;
+      vues.set(`${x},${y}`, fait);
+      suite.push({ q, x, y, fait });
+    }
+    bord = suite;
+  }
+  return false;
+}
 /** La porte dont un pas franchit l'embrasure, s'il y en a une. */
 export function porteFranchie(g: Grille, a: Vec, b: Vec): Porte | null {
   for (const { maisonId, bati } of percesPres(g, { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) })) {

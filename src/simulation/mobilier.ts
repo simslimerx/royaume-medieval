@@ -17,7 +17,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { meubleDeFamille } from './familles-union';
 import { type Monde, nouvelId, publier, remplacer, retirer, vue, ajouterA } from './monde';
 import { lire } from './lecture';
-import { entend } from './ordres';
+import { devantLEtal } from './ordres';
 import { detteTotale } from './prets-etat';
 import { estOffert } from './richesse';
 import { minerauxRanges } from './stocks';
@@ -201,7 +201,7 @@ export function meublesDuMarchand(m: Monde): MeubleEtal[] {
 function aLetal(m: Monde): { p: Personne; e: Etal } | string {
   const p = m.sim.personnes.find((x) => x.etal);
   if (p?.etal?.etape !== 'tenir') return 'Le marchand n’est pas là.';
-  return entend(m, p, ID_JOUEUR) ? { p, e: p.etal } : 'Approche-toi du marchand.';
+  return devantLEtal(m, p) ? { p, e: p.etal } : 'Approche-toi du marchand.';
 }
 /** Vend un meuble, posé ou rangé. Il l'emporte aussitôt, et le remet en vente jusqu'au soir. */
 export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
