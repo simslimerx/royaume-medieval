@@ -125,6 +125,13 @@ describe('la page Équipement', () => {
     p.toucher('mettre/joueur/bijoux_argent');
     expect(p.texte(p.classe('vaut-recu')[0])).toBe('Froid en moins : 15 % Estime : +0,1 par saison');
   });
+  it('l’estime des bijoux ne dépasse pas ce que les règles comptent au plus', () => {
+    let e = avecEnReserve(regardant, { bijoux_diamant: 1, bijoux_collier_lapis: 1, bijoux_bracelet_emeraude: 1, bijoux: 1 });
+    for (const o of ['bijoux_diamant', 'bijoux_collier_lapis', 'bijoux_bracelet_emeraude', 'bijoux'] as const) { const r = S.mettreSurLui(e, S.ID_JOUEUR, o); if (!r.ok) throw new Error(r.raison); e = r.etat; }
+    expect(S.lirePlaces(e, S.ID_JOUEUR)!.estime).toBeGreaterThan(0.1);
+    const p = ouvrir(e, 'Équipement');
+    expect(p.texte(p.classe('vaut-recu')[0])).toMatch(/Estime : \+1,2 par saison$/);
+  });
   it('« À faire » ne parle que des outils ; le point rouge s’allume quand on te refuse', () => {
     const p = ouvrir(garni, 'Équipement');
     expect(p.cle('rangee/a-faire')).toBeUndefined();

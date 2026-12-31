@@ -4,7 +4,7 @@ import { sansForgeron } from '../outillage';
 import { ID_JOUEUR, type IdOutil, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VuePlaces, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
 import { h } from '../dom';
 import { insecables } from '../mode';
-import { type DitAttente, lireTenue } from './donnees-habits';
+import { type DitAttente, estimePortee, lireTenue } from './donnees-habits';
 import { creerHabiller } from './habiller';
 import type { Outils, Rubrique } from './outils';
 import { creerQui } from './qui';
@@ -104,10 +104,10 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
     const cases = h('div', 'recu-std', ...v.accueil!.map((a) => h('span', `${a.accueil}-recu${a.cran === rang ? ' toi-recu' : ''}`, h('i', '', a.accueil === 'cher' ? `−${Math.round(a.prix * 100)}\u00a0%` : icone(a.accueil === 'bien' ? 'valider' : 'croix')), a.nom === 'Bourgeoisie' ? 'Bourgeois' : a.nom)));
     cases.setAttribute('role', 'img');
     cases.setAttribute('aria-label', v.accueil!.map((a) => `${a.nom} : ${dire[a.accueil]}${a.accueil === 'cher' ? `, ${Math.round(a.prix * 100)} %` : ''}`).join('. '));
-    const estime = v.estime * SAISON;
+    const estime = estimePortee(v) * SAISON;
     const vaut = (mot: string, valeur: string): HTMLElement => h('span', '', insecables(`${mot} : `), h('b', '', insecables(valeur)));
     return [h('p', 'recu-dit', h('b', '', v.recu!.replace(/\.$/, ''))), cases, ...(attente ? [h('p', attente.refuse ? 'attente-recu refuse-recu' : 'attente-recu', insecables(attente.phrase))] : []),
-      h('p', 'vaut-recu', vaut('Froid en moins', v.froid ? `${Math.round(v.froid * 100)} %` : '0'), vaut('Estime', !v.estime ? '0' : estime < 0.05 ? 'un tout petit peu' : `+${estime.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} par saison`))];
+      h('p', 'vaut-recu', vaut('Froid en moins', v.froid ? `${Math.round(v.froid * 100)} %` : '0'), vaut('Estime', !estime ? '0' : estime < 0.05 ? 'un tout petit peu' : `+${estime.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} par saison`))];
   }
   /** Tout en petites cases, dans trois cadres ouverts d'avance. */
   function avecHabits(v: VuePlaces, urgent: HTMLElement[], bien: CaseStandard[]): HTMLElement {

@@ -1,8 +1,9 @@
 import { BIJOUX, estBijou } from '../../../donnees/recettes';
-import { HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES, TENUE } from '../../../simulation/donnees/habits';
+import { BIJOUX_CHEZ_SOI } from '../../../simulation/donnees/roles';
+import { ESTIME_HABITS_MAX, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES, TENUE } from '../../../simulation/donnees/habits';
 import { leSeigneur, malusDe, refusDeTenue, regardDeFamille } from '../../../simulation/tenue';
 import type { EtatJeu } from '../../contrat';
-import { ID_JOUEUR, inventaire, lirePlaces, sure } from '../lectures';
+import { ID_JOUEUR, type VuePlaces, inventaire, lirePlaces, sure } from '../lectures';
 
 /** Ce que l'écran dit des habits et des bijoux, sans élément de page. Les règles sont dans `simulation/tenue.ts` et `habits.ts` : ici, on ne fait que les lire. */
 
@@ -66,6 +67,12 @@ export function lireTenue(etat: EtatJeu): { montrer: boolean; attente: DitAttent
   const attente = direAttente(quiAttend(etat), (cran) => offres.some((o) => HABITS[o.objet as IdHabit].cran >= cran));
   const montrer = aDeQuoiSHabiller(etat) || !!attente?.refuse;
   return { montrer, attente: montrer ? attente : null };
+}
+
+/** Points d'estime par jour de ce qu'il porte, sans dépasser ce que les règles comptent au plus pour les habits, et pour les bijoux. */
+export function estimePortee(v: VuePlaces): number {
+  const somme = (bijou: boolean): number => v.places.reduce((n, p) => n + (p.porte && estBijou(p.porte.objet) === bijou ? p.porte.estime : 0), 0);
+  return Math.min(ESTIME_HABITS_MAX, somme(false)) + Math.min(BIJOUX_CHEZ_SOI.max, somme(true));
 }
 
 const HABITS_COURTS: Readonly<Record<Exclude<IdPorte, keyof typeof BIJOUX>, string>> = {
