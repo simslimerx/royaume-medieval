@@ -9891,7 +9891,8 @@ async function espace() {
     await pause();
     if (preparer) await preparer();
     const mesurer = async () => (engageant === 'texte' ? page.locator(fenetre).innerText().catch(() => 'fermée') : engageant ? engage() : vu(fenetre));
-    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    // La page peut se redessiner à tout moment : d'un seul geste, sans attendre.
+    await page.locator(sel).first().evaluate((x) => x.scrollIntoView({ block: 'nearest' }));
     const avant = await mesurer();
     await page.locator(sel).first().click();
     await o.attendre(700);
