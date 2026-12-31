@@ -273,6 +273,7 @@ function telephone(page, cdp) {
       const dessus = (q) => { const e = document.elementFromPoint(q.x, q.y); return !e || e.tagName === 'CANVAS' ? null : `${e.tagName.toLowerCase()}.${e.className} « ${(e.textContent ?? '').slice(0, 40)} »`; };
       await page.waitForFunction(`!(${dessus})(${JSON.stringify(p)})`, null, { timeout: 8000 }).catch(() => {});
       const couvre = await lire(dessus, p);
+      const z0 = await lire(() => window.jeu.session.camera.zone);
       if (t.souris) { await page.mouse.move(p.x, p.y, { steps: 3 }); await page.mouse.click(p.x, p.y, { button: 'right' }); await attendre(300); } else { await envoyer('touchStart', [p]); await attendre(700); await t.ouvert(); await envoyer('touchEnd', []); await attendre(360); }
       // Sur une machine chargée, l'image suivante peut tarder.
       await page.locator('.roulette').waitFor({ timeout: 4000 }).catch(() => {});
@@ -281,9 +282,11 @@ function telephone(page, cdp) {
       const { width, height } = page.viewportSize();
       verifier(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `elle tient dans l’écran (${JSON.stringify(b)})`);
       // Trop haute pour tenir au-dessus ou au-dessous, trop large pour tenir à côté : elle couvre le point touché, et lever le doigt n'a rien lancé.
-      const z = await lire(() => window.jeu.session.camera.zone);
+      // « Annuler » s'efface tout seul après un moment : la place compte seulement si elle était déjà là quand le menu s'est ouvert.
+      const z1 = await lire(() => window.jeu.session.camera.zone);
+      const z = { x0: Math.max(z0.x0, z1.x0), y0: Math.max(z0.y0, z1.y0), x1: Math.min(z0.x1, z1.x1), y1: Math.min(z0.y1, z1.y1) };
       const place = Math.max(p.x - z.x0, z.x1 - p.x) >= b.width + 20 || Math.max(p.y - z.y0, z.y1 - p.y) >= b.height + 44;
-      verifier(!place || !(p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height), `elle n’est pas sous le doigt (${JSON.stringify([p, b])})`);
+      verifier(!place || !(p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height), `elle n’est pas sous le doigt (${JSON.stringify([p, b, z0, z1])})`);
     },
     /** Sur une machine chargée, le menu peut tarder : le doigt reste posé tant qu'il n'est pas là. */
     ouvert: () => page.waitForFunction(() => window.jeu.session.roulette.ouverte, null, { timeout: 5000 }).catch(() => {}),
@@ -929,9 +932,9 @@ async function petitsEcrans() {
       await controler(`${main.type} choisi`);
     }
     // Les noms des cases sont entiers, dans leur case.
-    for (const id of ['champs', 'village', 'decorer', 'maison']) {
+    for (const id of await t.lire(() => window.jeu.session.construire.sections().map((x) => x.id))) {
       await t.main.section(id);
-      const coupes = await t.lire(() => [...document.querySelectorAll('.case-k')].flatMap((c) => { const [a, b] = [c.getBoundingClientRect(), c.querySelector('b').getBoundingClientRect()]; const r = document.createRange(); r.selectNodeContents(c.querySelector('b')); const x = r.getBoundingClientRect(); return b.bottom > a.bottom - 1 || x.bottom > a.bottom - 1 || x.left < a.left || x.right > a.right ? [c.querySelector('b').textContent] : []; }));
+      const coupes = await t.lire(() => [...document.querySelectorAll('.case-k')].flatMap((c) => { const [a, b] = [c.getBoundingClientRect(), c.querySelector('b').getBoundingClientRect()]; const r = document.createRange(); r.selectNodeContents(c.querySelector('b')); const x = r.getBoundingClientRect(); return b.bottom > a.bottom - 1 || x.bottom > a.bottom - 1 || x.left < a.left || x.right > a.right ? [`${c.querySelector('b').textContent} ${JSON.stringify([a, b, x].map((q) => [q.left, q.right, q.top, q.bottom].map((v) => Math.round(v * 10) / 10)))}`] : []; }));
       if (coupes.length) erreurs.push(`${nom}, section ${id} : noms hors de leur case, ${coupes.join(', ')}`);
     }
     await t.main.barre();
@@ -2329,9 +2332,16 @@ async function ordinateur(largeur, hauteur, complet) {
   await touche('KeyB');
   for (const [x, y] of [[6, 7], [11, 7], [11, 11], [6, 11], [6, 7]]) await cliquer(x, y);
   await touche('Escape');
+  verifier((await etat()).maisons.length === 1, 'Échap dit non à la porte, et la pièce est tracée');
+  // Échap encore : le tracé s'en va, comme avec le bouton de gauche. Refaire le rend, toujours à bâtir.
   await touche('Escape');
+  verifier(!(await etat()).maisons.length && /Ton tracé n’était pas bâti.*Refaire/.test(await page.locator('.bulle').innerText()), 'Échap efface le tracé, et la bulle dit comment le ravoir');
+  await page.keyboard.press('Control+Shift+KeyZ');
+  await attendre(300);
+  verifier((await etat()).maisons.length === 1 && await lire(() => window.jeu.session.partie.enTrace), 'Refaire le rend, à bâtir');
+  await main.clic('.outils .terminer');
   await cliquer(8.5, 9);
-  verifier((await etat()).maisons.length === 1, 'une pièce tracée à la souris');
+  verifier((await etat()).maisons.length === 1 && await lire(() => !window.jeu.session.partie.enTrace), 'une pièce tracée à la souris');
   // Tout ce qu'on peut faire de la pièce est dans son petit menu, même dans une fenêtre basse (zoom à 125 et 150 %).
   for (const [l, haut] of [[largeur, hauteur], [Math.round(largeur / 1.25), Math.round(hauteur / 1.25)], [Math.round(largeur / 1.5), Math.round(hauteur / 1.5)]]) {
     await page.setViewportSize({ width: l, height: haut });
@@ -2413,7 +2423,9 @@ async function ordinateur(largeur, hauteur, complet) {
   verifier((await chaise()).modele !== neuve.modele, 'Ctrl+Y refait');
   await page.keyboard.press('Control+d');
   await attendre(100);
-  verifier((await etat()).meubles.length === 2, 'Ctrl+D duplique');
+  verifier((await etat()).meubles.length === 1 && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isVisible(), 'Ctrl+D montre la copie');
+  await touche('Enter');
+  verifier((await etat()).meubles.length === 2, 'Entrée la bâtit');
   await touche('Delete');
   verifier((await etat()).meubles.length === 1, 'Suppr supprime');
 
