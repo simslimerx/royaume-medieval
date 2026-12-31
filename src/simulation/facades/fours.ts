@@ -6,4 +6,4 @@ export {
 export type { EtapeFournee, Fournee } from '../fours-etat';
 export { ATELIERS, type IdAtelier, type IdPierre, type IdRecetteFour, METIERS_PIERRES, type MotsAtelier, PIERRES, RECETTES_FOUR } from '../donnees/fours';
 /** Où trouver ce qui manque, après deux points ; « cuis-en dans une meule… » seulement quand les fours sont allumés. */
-export { ouTrouver } from '../fours';
+export { SANS_SABLE, ouTrouver, paysSansSable } from '../fours';

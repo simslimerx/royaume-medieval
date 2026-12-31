@@ -2,14 +2,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { coutExterieur, coutMeuble } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { batiTout } from '../../src/jeu/banc/ferme';
 import { contexte } from '../../src/jeu/interface/actions';
+import { dOuVient, lireAtelier } from '../../src/jeu/interface/atelier';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { detailDe, modelesDe } from '../../src/jeu/interface/construire/modeles';
 import { sectionsDe } from '../../src/jeu/interface/construire/sections';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
-import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
-import { avancer, commencer, lireRang, niveauObjet } from '../../src/simulation';
+import { brancherCarte, carteDe, nouvellePartieCarte, poserExterieur } from '../../src/modele';
+import { SANS_SABLE, avancer, commencer, lireRang, niveauObjet, paysSansSable } from '../../src/simulation';
 import { telephone } from './outils';
 
 /** Les productions du chapitre 6 dans le tiroir unique de Construire : où elles sont, à partir de quand, à quel prix ; et la vigne, du tracé à la terre. */
@@ -88,6 +90,26 @@ describe('dans le tiroir de Construire', () => {
       fenetre_saillie: ['Vitrée : garde la chaleur', true], vitrail: ['Vitrée : garde la chaleur', true],
     });
   });
+});
+
+describe('un pays sans eau n’a pas de sable', () => {
+  it('le tiroir, la fenêtre du four et « où en trouver » le disent ; ailleurs, plus un mot', () => {
+    for (const [graine, sec] of [[10, true], [7, false]] as const) {
+      const r = commencer(nouvellePartieCarte({ taille: 'petite', graine }));
+      if (!r.ok) throw new Error(r.raison);
+      const pose = allumer(sansCaravane(r.etat), true);
+      const { x, y } = carteDe(pose)!.depart;
+      const s = pose.simulation!;
+      const p = poserExterieur({ ...pose, simulation: { ...s, richesse: { ...s.richesse!, rang: 6, niveau: 30 } as never } }, { type: 'four_verrier', point: { x: x + 24, y: y + 24 } });
+      if (!p.ok) throw new Error(p.raison);
+      const e = batiTout(p.etat);
+      expect(paysSansSable(e)).toBe(sec);
+      const [f] = trouver(pays(e), 'mobilier/four_verrier');
+      expect((detailDe(pays(e).s, f!.q, f!.m).note ?? '').endsWith(SANS_SABLE)).toBe(sec);
+      expect(lireAtelier(e, e.exterieurs.at(-1)!.id)!.note).toBe(sec ? 'Ce pays n’a pas de sable : pas de verre fait ici, achète-le au marchand.' : null);
+      expect([dOuVient(e, 'sable'), dOuVient(e, 'verre')]).toEqual(sec ? ['Sable : ce pays n’en a pas, et personne n’en vend.', 'Verre : ce pays n’a pas de sable pour en faire, attends le marchand.'] : ['Sable : ramasse-en au bord de l’eau.', 'Verre : fonds du sable dans un four de verrier, ou attends le marchand.']);
+    }
+  }, 120000);
 });
 
 describe('la vigne', () => {
