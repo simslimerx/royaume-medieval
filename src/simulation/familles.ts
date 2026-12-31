@@ -574,8 +574,10 @@ const comptantDe = (f: Pick<Famille, 'bourse'>, prix: number): { comptant: numbe
 /** Ce qui reste dû, et la part de chaque versement : seize en deux ans. */
 const aCredit = (prix: number, comptant: number): Pick<TerreFamille, 'du' | 'part'> => (prix > comptant ? { du: prix - comptant, part: (prix - comptant) / ((CREDIT.ans * JOURS_ANNEE) / JOURS_VERSEMENT) } : {});
 const pretAEntendre = (f: Famille | undefined): f is Famille => f?.etape === 'attend' || f?.etape === 'arrive';
-/** Ce qu'ils attendent de ton habit quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît. */
-const quiVeutVenir = (m: Monde, f: Famille): Regard | null => (f.fondateur ? null : regardDeFamille(m, f));
+/** Ceux qui ne passent jamais d'eux-mêmes : une annonce les a fait venir, et leur route est payée. */
+const appelee = (f: Famille): boolean => METIERS_FAMILLES.find((x) => x.metier === f.metier)?.poids === 0;
+/** Ce qu'ils attendent de ton habit quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît ; ceux que tu as fait venir s'installent quoi que tu portes. */
+const quiVeutVenir = (m: Monde, f: Famille): Regard | null => (f.fondateur || appelee(f) ? null : regardDeFamille(m, f));
 /** Leur donne cette terre, louée ou vendue. Vendue, leurs pièces viennent dans ta bourse : elles arrivent du dehors avec eux. */
 export const installerFamille = (recu: EtatJeu, id: string, facon: Exclude<FaconFamille, 'maison'>, p: Parcelle): ResultatTache =>
   commander(recu, (m) => {

@@ -20,7 +20,7 @@ import { ARTISANS, COURSES } from '../../src/simulation/donnees/marche';
 import { ouvrir } from '../../src/simulation/monde';
 import { rationsUnite } from '../../src/simulation/stocks';
 import { alertesTenue, leSeigneur, refusDeTenue, regardDeFamille, seVendAToi } from '../../src/simulation/tenue';
-import { avecSim, donner } from './ferme';
+import { avecSim, batiTout, donner } from './ferme';
 import { brancher, ok, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -313,13 +313,32 @@ describe('ton conjoint n’est pas jugé', () => {
     for (let y = pre.y; y < pre.y + 12; y++) for (let x = pre.x; x < pre.x + 20; x++) { const p = { x, y, l: 10, h: 8 }; if (S.trierParcelle(e, id(e), p)?.valide) return S.installerFamille(e, id(e), 'loue', p); }
     throw new Error('Pas de place.');
   };
-  it('installer une famille : seul ton habit compte, quel que soit le sien', () => {
+  it('installer une famille : elle ne refuse jamais, le boutiquier que l’on a fait venir non plus', () => {
     const e = demande();
-    const nom = familles(e)[0]!.nom;
-    for (const elle of [0, 1, 3]) expect(refus(installer(auCran(auCran(e, 1), elle, ALIX)))).toBe(`Les ${nom} attendent un habit de gens de métier et ne te reçoivent pas dans cette tenue. Mets au moins un habit de paysan libre, à coudre à la table de couture.`);
-    for (const elle of [0, 1, 6]) ok(installer(auCran(auCran(e, 2), elle, ALIX)));
-    // Une famille ordinaire n'attend rien : on ne la perd jamais pour un habit.
+    // Rang 2, niveau 7, en tenue de tous les jours : le boutiquier, chez lui, ne te vendrait rien ; mais sa route est payée, il s'installe.
+    for (const [moi, elle] of [[0, 0], [1, 3], [2, 6]] as const) {
+      const x = ok(installer(auCran(auCran(e, moi), elle, ALIX))).etat;
+      expect(familles(x).find((f) => f.id === id(e))!.etape).toBe('emmenage');
+      expect(x.simulation!.roles!.tenue!.perdu ?? 0).toBe(0);
+    }
     ok(installer(regler(avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((f) => ({ ...f, metier: 'paysan' as const })) } }), {})));
+  });
+  it('de bout en bout : l’annonce payée, il vient, et il s’installe, à tous les niveaux où l’habit de son rang manque', { timeout: 120_000 }, () => {
+    for (const niveau of [6, 7, 10]) {
+      const { e: e0 } = domaine();
+      const { pre, o } = domaine();
+      const nu = vetir(auRang(avecSim(batiTout(ok(M.poserExterieur(e0, { type: 'babillard', point: { x: o.x + 20, y: o.y + 3 } })).etat), { pieces: 1000 }), 2, niveau), null);
+      let e = S.avancer(nu, 0.1);
+      while (familles(e).some((f) => f.etape === 'arrive' || f.etape === 'attend' || f.etape === 'repart')) e = S.avancer(e, 6);
+      const avant = e.simulation!.pieces;
+      e = ok(S.appelerFamille(e, 'boutiquier')).etat;
+      expect(avant - e.simulation!.pieces).toBe(180);
+      for (let h = 0; h < 24 * 10 && !familles(e).some((f) => f.etape === 'attend' && f.metier === 'boutiquier'); h += 2) e = S.avancer(e, 2);
+      const lui = familles(e).find((f) => f.metier === 'boutiquier')!;
+      let pose: ReturnType<typeof S.installerFamille> | null = null;
+      for (let y = pre.y; y < pre.y + 16 && !pose; y++) for (let x = pre.x; x < pre.x + 24 && !pose; x++) { const p = { x, y, l: 12, h: 10 }; if (S.trierParcelle(e, lui.id, p)?.valide) pose = S.installerFamille(e, lui.id, 'loue', p); }
+      expect(familles(ok(pose!).etat).find((f) => f.id === lui.id)!.etape, `niveau ${niveau}`).toBe('emmenage');
+    }
   });
   it('acheter : pareil', () => {
     const e = chez('potier', 4);
