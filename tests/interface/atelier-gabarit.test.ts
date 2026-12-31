@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
-import { TOUS_LES_ATELIERS, unAtelier } from '../../src/jeu/banc/ateliers';
+import { CONSERVOIRS, TOUS_LES_ATELIERS, unAtelier, unConservoir } from '../../src/jeu/banc/ateliers';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as A from '../../src/jeu/interface/atelier';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
@@ -43,10 +43,14 @@ async function fenetre(e: EtatJeu, x: { id: string; p: { x: number; y: number } 
   return { t, corps, bouton: (cle: string) => corps.tous().find((b) => b.balise === 'button' && b.dataset['cle'] === cle) };
 }
 
+/** Le fumoir et le séchoir aussi : « la même fenêtre que les autres ». Rien ne s'y apporte d'avance, c'est le seul mot qui change. */
+const TOUS = [...TOUS_LES_ATELIERS, ...CONSERVOIRS] as const;
+const estConservoir = (type: string): type is (typeof CONSERVOIRS)[number] => (CONSERVOIRS as readonly string[]).includes(type);
+const un = (type: (typeof TOUS)[number], o: { artisan?: boolean; garni?: boolean } = {}): ReturnType<typeof unAtelier> => (estConservoir(type) ? unConservoir(type, o) : unAtelier(type, o));
 const vues = new Map<string, { repos: string; ligne: string; detail: string; cours: string }>();
-describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
+describe.each(TOUS)('%s', (type) => {
   it('mêmes blocs, même ordre, mêmes icônes : au repos, dépliée, un ouvrage en cours, avec et sans artisan', async () => {
-    const x = unAtelier(type);
+    const x = un(type);
     const v = A.lireAtelier(x.e, x.id)!;
     const premiere = v.sections[0]!.choses[0]!;
     const f = await fenetre(x.e, x);
@@ -98,12 +102,12 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     g.bouton('ouvrage/cours')!.click();
     const cours = avec(g.corps, 'cours-atelier')[0]!;
     expect(idees(cours)).toEqual(['attente', 'duree', 'artisan']);
-    expect(cours.textContent).toMatch(/On apporte les matières/);
+    expect(cours.textContent).toMatch(estConservoir(type) ? /Tout est là, à son tour/ : /On apporte les matières/);
     expect(['cours/mener', 'cours/priorite', 'cours/annuler'].map((cle) => g.bouton(cle)?.textContent)).toEqual(['M’en occuper', 'Priorité', 'Y renoncer']);
     vues.set(type, { repos, ligne: forme(lignes[0]!), detail: blocs.join(), cours: forme(cours) });
 
     // Sans personne du métier : le même message, à la même place, au-dessus de l'ouvrage.
-    const seul = unAtelier(type, { artisan: false, garni: false });
+    const seul = un(type, { artisan: false, garni: false });
     const s = await fenetre(seul.e, seul);
     const m = avec(s.corps, 'message-atelier');
     // (Un jardinier de fortune n'a besoin de personne : pas de message alors.)
@@ -115,15 +119,15 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
   });
 });
 it('tous identiques, d’un atelier à l’autre', () => {
-  expect(vues.size).toBe(TOUS_LES_ATELIERS.length);
+  expect(vues.size).toBe(TOUS.length);
   for (const cle of ['repos', 'ligne', 'detail', 'cours'] as const) expect([...new Set([...vues.values()].map((x) => x[cle]))], cle).toHaveLength(1);
 });
 it('l’état d’un ouvrage se dit avec les mêmes mots partout, du premier voyage à la sortie', async () => {
   const S = await import('../../src/simulation');
   const mots = new Set<string>();
   const durees = new Set<string>();
-  for (const type of TOUS_LES_ATELIERS) {
-    const x = unAtelier(type);
+  for (const type of TOUS) {
+    const x = un(type);
     let e = ok(A.commander(x.e, x.id, A.lireAtelier(x.e, x.id)!.sections[0]!.choses[0]!.recette, 1)).etat;
     for (let h = 0; h < 48; h++) {
       const o = A.lireAtelier(e, x.id)!.ouvrage;
@@ -166,13 +170,13 @@ it('un atelier dont rien n’est encore à notre niveau s’ouvre quand même, e
 });
 
 it('chaque atelier a son titre, et tous la même forme : « À » et un verbe', () => {
-  for (const type of TOUS_LES_ATELIERS) expect(Object.hasOwn(A.TITRES, type), type).toBe(true);
+  for (const type of TOUS) expect(Object.hasOwn(A.TITRES, type), type).toBe(true);
   for (const [type, titre] of Object.entries(A.TITRES)) expect(titre, type).toMatch(/^À \p{Ll}+(er|re|ir)$/u);
 });
 it('« Commander » est le seul mot pour demander un ouvrage : ni la fenêtre, ni l’aide, ni une annonce ne disent « Lancer »', async () => {
   const { readFileSync } = await import('node:fs');
   // Les textes lus par le joueur, dans ce qui parle des ateliers : on enlève les commentaires, on garde ce qui est entre guillemets et contient une espace ou une majuscule.
-  for (const f of ['atelier.ts', 'tiroirs/atelier.ts', 'fours.ts', 'minerai.ts', 'aide.ts']) {
+  for (const f of ['atelier.ts', 'conserves.ts', 'tiroirs/atelier.ts', 'fours.ts', 'minerai.ts', 'aide.ts']) {
     const code = readFileSync(new URL(`../../src/jeu/interface/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const dits = [...code.matchAll(/(['`])((?:(?!\1)[^\\\n])*)\1/g)].map((m) => m[2]!).filter((t) => /^[A-ZÀÉ]| /.test(t));
     expect(dits.filter((t) => /\blancer\b|\blancée?s?\b|\ble lance\b|\ben route\b.*atelier/i.test(t)), f).toEqual([]);

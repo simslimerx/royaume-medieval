@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import { type PaysAteliers, paysDAteliers, unConservoir } from '../../src/jeu/banc/ateliers';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -49,6 +49,9 @@ const cas: [string, () => EtatJeu][] = [
     const e = batiTout(poser(poser(p.e, 'babillard', 14, 18), 'hutte_branches', 20, 17));
     return ok(S.preparerAvis(e, e.exterieurs.find((x) => x.type === 'babillard')!.id, { travail: { travaux: ['abattre'] }, permanent: true }));
   }],
+  ['un fumoir et son saunier, sans un ordre', () => unConservoir('fumoir').e],
+  ['un fumage en cours sur ordre du joueur, dans une partie d’avant', () => { const x = unConservoir('fumoir', { artisan: false }); return S.avancer(ok(S.ordonner(x.e, S.ID_JOUEUR, { genre: 'conserver', objetId: x.id }, { file: false })), 0.75); }],
+  ['un séchoir et son herboriste, sans un ordre', () => unConservoir('sechoir_herbes').e],
   ['un atelier arrêté, une priorité, une annulée', () => {
     const p = paysDAteliers({ metiers: TOUS });
     let e = lancees(p);

@@ -2,12 +2,12 @@ import type { Peintre } from '../../../catalogue/peintre';
 import { METIERS } from '../../../donnees/metiers';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
-import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, derniere, oublier, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
+import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, mener, derniere, oublier, petit, plusTot, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { creerChampNom } from '../champNom';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
-import { allerA, avancerOuvrage, chercherMetier, gens, lieuDe, menerFournee, nomDonne, pancarteDuLieu, reglerAtelier, retirerAvis } from '../lectures';
+import { allerA, chercherMetier, gens, lieuDe, nomDonne, pancarteDuLieu, reglerAtelier, retirerAvis } from '../lectures';
 import { insecables, nouer } from '../mode';
 import { imageRessource, portrait } from '../royaume/images';
 import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
@@ -206,7 +206,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const { bouton: b, question } = d ? lesDeux(c, combien, d, `deux-n/${c.recette}`, true, pourQui(c)) : demande(c, combien, `commander-n/${c.recette}`, true);
     b.classList.add('tout');
     const changer = (n: number) => (): void => { combien = n; peindre(true); };
-    return h('div', 'detail-atelier', cases(c), d ? h('p', 'sous-atelier', h('b', '', nouer(d.phrase)), h('br', ''), nouer(`${d.nom}, ${d.temps}`)) : manque ? phrase(dOuVient(etat(), manque.ressource)) : null, qui(c),
+    return h('div', 'detail-atelier', cases(c), d ? h('p', 'sous-atelier', h('b', '', nouer(d.phrase)), h('br', ''), nouer(`${d.nom}, ${d.temps}`)) : manque ? phrase(dOuVient(etat(), manque.ressource)) : null, c.dit ? phrase(c.dit) : null, qui(c),
       h('div', 'acte-atelier', compteur('combien', `Combien, ${c.nom}`, String(combien), combien > 1 ? changer(combien - 1) : null, combien < max ? changer(combien + 1) : null), b), ...question,
       !d && !c.empeche && !assezPour(c, combien) ? phrase('Commandé, il attendra ce qui manque. Le reste passe avant.') : null, ...garde(c));
   }
@@ -231,7 +231,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const { id: f } = o;
     return [h('div', 'ligne-r cours-atelier', donne('cours', o.sort, nom), nom), ...(la ? [
       ...(o.matieres.length ? [h('p', 'sous-atelier', 'Déjà apporté : ', matieres('apporte', o.matieres))] : []),
-      petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(menerFournee(etat(), f), 'Tu t’en occupes.') },
+      petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(mener(etat(), f), 'Tu t’en occupes.') },
         { texte: o.presse ? 'Prioritaire' : 'Priorité', cle: 'cours/priorite', dit: o.presse ? 'Retirer la priorité' : 'Mettre en priorité, avant ses autres travaux', clair: true, faire: () => void faire(prioriser(etat(), o), o.presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait avant les autres travaux.') },
         !o.annulable && o.fois > 1 ? { texte: 'La dernière', cle: 'cours/derniere', dit: 'Celle-ci sera la dernière', clair: true, faire: () => void faire(derniere(etat(), o), 'Celle-ci sera la dernière.') }
           : { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? `Y renoncer${o.fois > 1 ? `, ${o.fois} fois` : ''} : ce qui est dedans revient à terre` : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), 'C’est arrêté : les matières sont à terre, à côté.') }),
@@ -243,7 +243,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', cle); peindre(true); }, h('b', '', nouer(`${x.nom}${x.fois > 1 ? `, ${x.fois} fois` : ''}`)), h('span', 'doux', nouer(`${x.etat}${x.par ? `, par ${x.par}` : ''}${x.afin ? `, pour : ${petit(x.afin)}` : ''}`)));
     nom.dataset.cle = cle;
     nom.setAttribute('aria-expanded', String(la));
-    return [h('div', 'ligne-r', donne(cle, x.sort, nom), nom), ...(la ? [petits({ texte: 'Plus tôt', cle: `${cle}/tot`, dit: `Faire plus tôt : ${x.nom}`, clair: true, inactif: rang < 1, faire: () => void faire(avancerOuvrage(etat(), x.id), 'Ce sera fait plus tôt.') }, { texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublier(etat(), x), 'C’est oublié.') })] : [])];
+    return [h('div', 'ligne-r', donne(cle, x.sort, nom), nom), ...(la ? [petits({ texte: 'Plus tôt', cle: `${cle}/tot`, dit: `Faire plus tôt : ${x.nom}`, clair: true, inactif: rang < 1, faire: () => void faire(plusTot(etat(), x), 'Ce sera fait plus tôt.') }, { texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublier(etat(), x), 'C’est oublié.') })] : [])];
   }
   /** Faire venir quelqu'un du métier. */
   function appeler(v: VueAtelier, x: SansVu): HTMLElement | null {
@@ -295,7 +295,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     return [h('h2', '', b), ...(nom === undefined ? [] : [h('p', '', v.nom)])];
   }
   function interrupteur(v: VueAtelier): HTMLElement {
-    const { nom, actif } = v.seul ?? { nom: '', actif: false };
+    const { nom, actif } = v.seul ?? { nom: '', actif: !!v.toujours };
     const b = bouton('seul-atelier', () => void faire(reglerAtelier(etat(), v.objetId, !actif), actif ? `${nom} attendra tes ordres.` : `${nom} s’y mettra dès qu’il y a de quoi.`), h('span', '', h('b', '', nom ? `${nom} travaille sans ordre` : 'Travaille sans ordre'), h('small', '', !v.seul ? v.pasSeul : actif ? 'Dès qu’il y a de quoi' : 'Pour le moment, sur ordre seulement')), h('i', ''));
     b.disabled = !v.seul;
     b.dataset.cle = 'seul';

@@ -257,6 +257,65 @@ describe('ranger, c’est garder', () => {
     const sans = conserver('sechoir_herbes', { legumes: 20 });
     expect(S.fournee(sans.e, sans.id)).toMatchObject({ possible: false, raison: 'Il n’y a pas d’herbes à sécher près d’ici : sèmes-en d’abord.' });
   });
+  describe('commander au fumoir et au séchoir', () => {
+    const relue = (e: EtatJeu): void => expect(lireSimulation(JSON.parse(JSON.stringify(e.simulation)))).toEqual(e.simulation);
+    const dedans = (e: EtatJeu, id: string) => S.stockDeLObjet(e, id)!.contenu;
+    it('seul, il s’y met de lui-même parce qu’on l’a commandé : du poisson, et la viande reste où elle est', { timeout: 60_000 }, () => {
+      const { e, id } = conserver('fumoir', { poisson: 3, viande: 2 });
+      const c = ok(S.commanderConserve(e, { objetId: id, quoi: 'poisson' })).etat;
+      expect(S.lireConserves(c, id)).toMatchObject({ cours: { quoi: 'poisson', quantite: 3, ordre: { combien: 1 } }, ordres: [], offres: [{ quoi: 'poisson', la: 3, auPlus: 6 }, { quoi: 'viande', la: 2 }] });
+      relue(c);
+      const f = S.avancer(c, 6);
+      expect(dedans(f, id)).toEqual({ poisson_fume: 3 });
+      expect(f.simulation!.stocks.reduce((n, s) => n + (s.contenu.viande ?? 0), 0)).toBeGreaterThan(1.5);
+      // C'est fait : la file n'existe plus, et il ne fume plus rien sans ordre.
+      expect('conserves' in f.simulation!.cuisine!).toBe(false);
+      verifierComptes(f);
+      expect(dedans(S.avancer(f, 6), id).viande ?? 0).toBe(0);
+    });
+    it('une file : ce dont on n’a pas de quoi attend sans rien bloquer ; oublier, passer devant, presser', { timeout: 60_000 }, () => {
+      const { e, id } = conserver('fumoir', { viande: 4 });
+      let c = ok(S.commanderConserve(e, { objetId: id, quoi: 'poisson', combien: 2 })).etat;
+      c = ok(S.commanderConserve(c, { objetId: id, quoi: 'viande' })).etat;
+      const v = S.lireConserves(c, id)!;
+      expect(v.cours).toMatchObject({ quoi: 'viande' });
+      expect(v.ordres).toMatchObject([{ quoi: 'poisson', combien: 2, raison: 'Il n’y a pas de poisson frais à fumer près d’ici.' }]);
+      c = ok(S.presserConserve(c, v.cours!.ordre!.id, true)).etat;
+      c = ok(S.avancerConserve(c, v.cours!.ordre!.id)).etat;
+      expect(c.simulation!.cuisine!.conserves!.map((o) => [o.quoi, o.combien, !!o.presse])).toEqual([['viande', 1, true], ['poisson', 2, false]]);
+      relue(c);
+      const f = S.avancer(c, 6);
+      expect(dedans(f, id)).toEqual({ viande: 4 });
+      expect(f.simulation!.cuisine!.conserves).toMatchObject([{ quoi: 'poisson', combien: 2 }]);
+      const o = ok(S.oublierConserve(f, f.simulation!.cuisine!.conserves![0]!.id)).etat;
+      expect('conserves' in o.simulation!.cuisine!).toBe(false);
+      expect(refus(S.oublierConserve(o, 'rien'))).toMatch(/plus commandé/);
+      verifierComptes(o);
+    });
+    it('neuf de chaque ; au séchoir des herbes, au fumoir jamais ; le même ordre s’ajoute', () => {
+      const { e, id } = conserver('fumoir', { poisson: 3 });
+      let c = ok(S.commanderConserve(e, { objetId: id, quoi: 'poisson', combien: 5 })).etat;
+      c = ok(S.commanderConserve(c, { objetId: id, quoi: 'poisson', combien: 4 })).etat;
+      expect(c.simulation!.cuisine!.conserves).toMatchObject([{ combien: 9 }]);
+      refus(S.commanderConserve(c, { objetId: id, quoi: 'poisson' }));
+      refus(S.commanderConserve(c, { objetId: id, quoi: 'herbes' }));
+      refus(S.commanderConserve(c, { objetId: 'rien', quoi: 'poisson' }));
+      refus(S.commanderConserve(c, { objetId: id, quoi: 'viande', pour: 'personne' }));
+    });
+    it('un fumage d’une ancienne partie, commencé avant : il se finit comme avant ; un fumoir démoli emporte ses ordres', { timeout: 60_000 }, () => {
+      const { e, id } = conserver('fumoir', { poisson: 3, viande: 2 });
+      const s = S.stockDeLObjet(e, id)!.id;
+      const vieux = { ...e, simulation: { ...e.simulation!, cuisine: { ...e.simulation!.cuisine!, fournees: { [s]: 1 } } } };
+      expect(S.lireConserves(vieux, id)!.cours).toMatchObject({ quoi: 'poisson', quantite: 5 });
+      const f = S.avancer(ok(S.ordonner(vieux, S.ID_JOUEUR, { genre: 'conserver', objetId: id }, { file: false })).etat, 5);
+      expect(dedans(f, id)).toEqual({ poisson_fume: 3, viande: 2 });
+      verifierComptes(f);
+      const c = ok(S.commanderConserve(e, { objetId: id, quoi: 'poisson' })).etat;
+      const sans = S.avancer(ok(M.supprimerExterieur({ ...c, simulation: { ...c.simulation!, personnes: c.simulation!.personnes.map((p) => ({ ...p, autonome: false })) } }, id)).etat, 48);
+      expect('conserves' in sans.simulation!.cuisine!).toBe(false);
+      verifierComptes(sans);
+    });
+  });
   it('déclarer un objet commun se retient, sans rien changer pour l’instant', () => {
     const { e, id } = conserver('fumoir', {});
     const c = ok(S.declarerCommun(e, id)).etat;

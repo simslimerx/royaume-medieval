@@ -428,6 +428,8 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 
 **Inactif par défaut.** `activerMobilier(etat)`, une fois après `commencer`. Fichier `mobilier.ts`, réglages `MOBILIER` dans `donnees/commerce.ts`.
 
+**Commander au fumoir et au séchoir** (`conserves.ts`) : `commanderConserve({ objetId, quoi, combien, pour })`, `oublierConserve`, `presserConserve`, `avancerConserve` ; lecture `lireConserves`. La file est dans `cuisine.conserves`, absente tant que le joueur n'y commande rien : la partie est alors la même à l'octet. Ce qui est commandé et dont on a de quoi passe d'abord ; le reste attend sans rien bloquer, et un ouvrier continue de fumer de lui-même.
+
 **Un meuble sorti de la réserve n'est jamais démoli.** Fini, son registre garde `Fait.sorti` (dessin, graine, teinte, taille) ; annulé ou enlevé, `accorderObjets` le remet dans `ranges` (`remettreEnReserve`), avec le même identifiant, sa finition et sa qualité. Sans aucun toit, il attend au registre. `aPlacer(etat)` : ce que l'on peut placer maintenant. Dans la roche : `meublerDemeure({ reserve })`. Champs optionnels : une partie qui ne sort rien de la réserve ne change pas.
 
 **Interface.**

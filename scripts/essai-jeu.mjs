@@ -4516,10 +4516,11 @@ async function entretien(vue) {
   await menu({ meubleId: la.foyer }, feu);
   await photo('cuisine-a-deux');
   await t.aCote();
-  await menu((await t.etat()).meubles.some((x) => x.id === la.fumoir) ? { meubleId: la.fumoir } : { exterieurId: la.fumoir }, { x: feu.x + 4, y: feu.y });
-  verifier(/Fumer/.test(await t.crans()), `le fumoir (${await t.crans()})`);
+  // Le fumoir : la même fenêtre que les ateliers, au toucher comme au doigt tenu.
+  await ouvrirAtelier(o, { x: feu.x + 4, y: feu.y, id: la.fumoir });
+  verifier(/Fumoir.*À fumer.*Poisson fumé.*Viande fumée.*Commander/.test(await o.carte()), `le fumoir (${await o.carte()})`);
   await photo('fumoir');
-  await t.cran('Fumer');
+  await lire(() => window.jeu.session.ouvrir(null));
   await menu({ personneId: 'journalier-900' }, feu);
   verifier(/Son métier/.test(await t.crans()) && /Sa trousse/.test(await t.crans()), `son métier et sa trousse (${await t.crans()})`);
   await t.entrer('Son métier');
@@ -6305,7 +6306,7 @@ async function gabarit(vue) {
   const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
   const [M, c, A] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ateliers.ts'].map((x) => v.ssrLoadModule(x)));
   M.brancherCarte(c.generateur, c.climatPour);
-  const pays = A.TOUS_LES_ATELIERS.map((type) => { const x = A.unAtelier(type); return { ...x, type, texte: JSON.stringify({ nom: type, partie: M.serialiser(x.e) }) }; });
+  const pays = [...A.TOUS_LES_ATELIERS, ...A.CONSERVOIRS].map((type) => { const x = A.CONSERVOIRS.includes(type) ? A.unConservoir(type) : A.unAtelier(type); return { ...x, type, texte: JSON.stringify({ nom: type, partie: M.serialiser(x.e) }) }; });
   await v.close();
   const formes = { repos: new Map(), travail: new Map() };
   // Trois à la fois : chacun a sa page.
