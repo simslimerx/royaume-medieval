@@ -24,7 +24,7 @@ export function arretes(depart: EtatJeu): EtatJeu {
     const g = S.gens(e);
     const b = S.attelage(e, g)!.betes[0]!;
     const j = g.find((q) => q.id === b.meneur);
-    if (j && b.allure === 'arret' && !j.perche && !e.exterieurs.some((q) => Math.hypot(q.x - j.x, q.y - j.y) < 5)) return e;
+    if (j && b.allure === 'arret' && Math.hypot(j.x - b.x, j.y - b.y) < 2.2 && !j.perche && !e.exterieurs.some((q) => Math.hypot(q.x - j.x, q.y - j.y) < 5)) return e;
   }
   throw new Error('il ne s’arrête jamais à découvert');
 }

@@ -36,4 +36,10 @@ describe('l’Aide, par sujet', () => {
     expect(trouver('  ')).toEqual([]);
     expect(trouver('!!')).toEqual([]);
   });
+  it('dit comment faire entrer ses bêtes jusqu’aux réserves, là où l’on confie son âne, et une seule fois', () => {
+    const quand = tous.filter((g) => /allée large et dégagée/.test(g.texte));
+    expect(quand.map((g) => g.titre)).toEqual(['Les transporteurs']);
+    expect(quand[0]!.texte).toContain('Laisse une allée large et dégagée jusqu’à tes réserves : tes bêtes y entreront avec leur meneur. Sinon, elles attendent au bord. Dans une cour close, elles entrent par le portail avec lui.');
+    expect(trouver('allée')).toContain('Les transporteurs');
+  });
 });

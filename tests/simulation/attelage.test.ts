@@ -345,7 +345,7 @@ describe('soigner', () => {
     expect(S.demandesBete(e, ane(e).id).map((x) => [x.id, x.possible])).toEqual([['attacher', true], ['abri', false], ['foin', true]]);
     e = ok(S.placerPiquet(e, ane(e).id, la)).etat;
     let mene = 0;
-    e = suivre(e, 12, (x) => { if (joueur(x).mene && S.gens(x)[0]!.dessin.pose === 'mener_bete') mene++; return !ane(x).demande; });
+    e = suivre(e, 12, (x) => { if (joueur(x).mene && S.gens(x)[0]!.dessin.pose === 'mener_bete') mene++; return !ane(x).demande && !ane(x).va; });
     expect(mene).toBeGreaterThan(5);
     expect(Math.hypot(ane(e).x - la.x, ane(e).y - la.y)).toBeLessThan(0.1);
     expect(joueur(e).mene).toBeUndefined();

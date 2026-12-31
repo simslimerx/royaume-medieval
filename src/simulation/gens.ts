@@ -46,7 +46,7 @@ import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPris, reservesAuxAu
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
+import { aBras, aReprendre, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { ETAL, HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
@@ -296,7 +296,7 @@ function renoncerAuFroid(m: Monde, p: Personne): Personne {
 }
 /** Mètres de vrai chemin jusqu'à ce feu, par le gué s'il n'y a que lui ; à vol d'oiseau s'il n'y en a aucun. */
 function retourReel(m: Monde, p: Personne, s: Stock): number {
-  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true });
+  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true, presse: true });
   m.budget -= r.cases + COUT_RECHERCHE;
   return r.points ? longueurChemin(p, r.points) : Math.hypot(s.x - p.x, s.y - p.y) * ROUTE.detours;
 }
@@ -837,6 +837,9 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   return p;
 }
 const sansRecherche = ({ cherche: _cherche, enjambe: _enjambe, ...p }: Personne): Personne => p;
+/** Tous prennent le chemin s'il existe, à pied comme avec une bête (décision du créateur). Seul un besoin qui n'attend pas coupe au plus court. */
+const PRESSANTS: ReadonlySet<string> = new Set(['manger', 'boire', 'se_chauffer', 's_abriter', 'se_frayer', 'veiller']);
+const presse = (p: Personne): boolean => PRESSANTS.has(p.activite.genre) || aBout(p) || p.alite !== undefined;
 export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
   const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
@@ -849,6 +852,12 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
     return { ou: 'route', p: monte ? suivreEnSelle(p, monte) : quitterCheval(m, p) };
   }
   if (arrive(g, p, but)) return { ou: 'la', p };
+  // Sa bête l'attend un peu plus loin : il va d'abord la reprendre.
+  const elle = p.mene && aReprendre(m, p);
+  if (elle && (but.x !== elle.x || but.y !== elle.y)) {
+    const r = rejoindre(m, p, elle);
+    return r.ou === 'route' ? r : { ou: 'route', p: { ...detacher(m, r.p), ...(p.activite.attele && { activite: { ...p.activite, attele: 'non' as const } }) } };
+  }
   if (m.budget <= 0) return { ou: 'route', p };
   const etat = vue(m);
   const gues = guesOuverts(m.climat);
@@ -857,16 +866,16 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
-    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
+    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     const autre = t.points ? null : dernierRecours(p, t.motif, gues);
     if (!autre) return t;
-    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(loin && { loin }) });
+    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     if (!autre.enjambe) return e;
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };
   // Les longues recherches du joueur se font par morceaux, une part par minute : l'image ne gèle pas.
   const minutes = p.cherche ?? 0;
-  const r = avecPart(`rejoindre,${p.id},${p.x},${p.y},${but.x},${but.y},${but.portee},${m.climat.neige},${gues || aBout(p)}${p.mene?.avec ?? ''}`, [g], chercher, p.id === ID_JOUEUR ? PART.toucher + minutes * PART.minute : Infinity);
+  const r = avecPart(`rejoindre,${p.id},${p.x},${p.y},${but.x},${but.y},${but.portee},${m.climat.neige},${gues || aBout(p)}${p.mene?.avec ?? ''}${presse(p) ? '!' : ''}`, [g], chercher, p.id === ID_JOUEUR ? PART.toucher + minutes * PART.minute : Infinity);
   if (!r) {
     m.budget -= PART.minute;
     return { ou: 'route', p: { ...p, cherche: minutes + 1 } };
@@ -1237,7 +1246,8 @@ function porter(m: Monde, p: Personne): Personne {
     // Charger la bête ou la charrette prend un moment ; s'il y reste de la place, il y ajoute ce qui traîne à côté et va au même endroit.
     if (p.mene) {
       const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
-      const reste = ((chargeDe(porte) - avant) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60);
+      const charges = (chargeDe(porte) - avant) / CAPACITE_PORTAGE;
+      const reste = charges * (ATTELAGE.charger / 60) + aBras(m, p, charges);
       return { ...p, porte, chemin: [], activite: autre ? { ...a, de: autre.x.id, ressource: autre.r, vers: autre.vers, reste, ...(a.cle?.startsWith('g:') && { cle: `g:${autre.x.id}` }) } : { ...a, etape: 'livrer', reste } };
     }
     return { ...p, porte, chemin: [], activite: { ...a, etape: 'livrer' } };
@@ -1268,7 +1278,7 @@ function porter(m: Monde, p: Personne): Personne {
   }
   // Décharger prend un moment ; de la porte à la réserve, on finit à bras.
   const charges = (chargeDe(p.porte) - chargeDe(porte)) / CAPACITE_PORTAGE;
-  return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) } : OISIF };
+  return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : aBras(m, p, charges)) } : OISIF };
 }
 /** Une tournée : celui qui remplit un entrepôt, ou dont c'est le métier de ranger (`ramassage.ts`). Il va à un tas ou à une réserve, prend ce qui est demandé, complète à côté, et ne repose rien par terre en route. La livraison est celle de tout le monde (`porter`). */
 function tournee(m: Monde, p: Personne): Personne {
@@ -1310,7 +1320,7 @@ function tournee(m: Monde, p: Personne): Personne {
   // En rangeant, une autre sorte a son propre rangement : c'est là qu'il ira d'abord, et le reste suivra.
   const suite = c.suite ? { ...q, activite: { ...a, ...c.suite, ...(a.cle?.startsWith('g:') && { cle: `g:${c.suite.de}`, ...(c.suite.ressource !== a.ressource && { vers: arrivee(m, c.suite.ressource, 1, stockDe(m, c.suite.de) ?? p, p.id)?.id ?? a.vers! }) }) } } : partir(q);
   if (!p.mene) return suite;
-  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) } };
+  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) + aBras(m, p, (chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) } };
 }
 /** Une minute à charger. */
 const patienter = (p: Personne): Personne => { const { reste, ...a } = p.activite; return reste! > DT ? { ...p, activite: { ...a, reste: reste! - DT } } : { ...p, activite: a }; };
@@ -1565,7 +1575,8 @@ export function vivre(m: Monde, i: number): boolean {
   }
   p = tenirPorte(m, p.mene ? p : sePlacer(m, p, i));
   mettre(m.sim.personnes, i, p = patience(m, p, depuis));
-  if (p.mene) trainer(m, m.sim.personnes[i]!);
+  if (p.mene) trainer(m, m.sim.personnes[i]!, depuis);
+  if (depuis.mene?.bete && !p.mene) finirSonPas(m, depuis);
   return true;
 }
 

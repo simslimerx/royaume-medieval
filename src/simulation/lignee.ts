@@ -147,8 +147,8 @@ export function refusPromenade(m: Monde, etat: EtatJeu, c: Promis): string | nul
   if (la.pose === 'dort' || moi.pose === 'dort') return 'Quelqu’un dort encore.';
   return Math.hypot(moi.x - la.x, moi.y - la.y) > COUR.portee ? `Approche-toi d’abord de ${lui}.` : null;
 }
-/** Une boucle de quelques pas, qui revient d'où l'on part. */
-function boucle(m: Monde, de: Vec, graine: number): Vec[] | null {
+/** Une boucle de quelques pas, qui revient d'où l'on part, et ses trois tournants. */
+function boucle(m: Monde, de: Vec, graine: number): { points: Vec[]; tournants: Vec[] } | null {
   const g = grille(m);
   const cote = COUR.tour / 3;
   for (let k = 0; k < 8; k++) {
@@ -158,7 +158,7 @@ function boucle(m: Monde, de: Vec, graine: number): Vec[] | null {
     const l = [marcher(m, de, { ...p!, portee: 0.6 }), marcher(m, p!, { ...q!, portee: 0.6 }), marcher(m, q!, { ...de, portee: 0.6 })];
     if (l.some((x) => !x)) continue;
     const tout = [...l[0]!, ...l[1]!, ...l[2]!, de];
-    if (longueurDe(tout) < COUR.tour * 1.6) return tout;
+    if (longueurDe(tout) < COUR.tour * 1.6) return { points: tout, tournants: [l[0]!.at(-1)!, l[1]!.at(-1)!, de] };
   }
   return null;
 }
@@ -174,10 +174,12 @@ export const sePromener = (recu: EtatJeu, id: string): ResultatTache =>
     const la = ouEst(recu, id)!;
     const de = { x: la.x, y: la.y };
     const vers = marcher(m, moi, { ...de, portee: 1.2 });
-    const tour = vers && boucle(m, de, Math.floor(m.jour) + graineTexte(id));
-    if (!vers || !tour) return { raison: 'Il n’y a pas de chemin pour vous promener d’ici.' };
+    const trouvee = vers && boucle(m, de, Math.floor(m.jour) + graineTexte(id));
+    if (!vers || !trouvee) return { raison: 'Il n’y a pas de chemin pour vous promener d’ici.' };
     const attente = Math.ceil(longueurDe(vers) / PAR_MINUTE);
-    const arret = (d: Vec): Vec[] => [tour[Math.floor(tour.length / 3)]!, tour[Math.floor((2 * tour.length) / 3)]!, tour.at(-1)!].map((p) => ({ x: p.x + d.x, y: p.y + d.y }));
+    const { points: tour, tournants } = trouvee;
+    // Les mêmes tournants pour les deux : entre eux, le même chemin.
+    const arret = (d: Vec): Vec[] => tournants.map((p) => ({ x: p.x + d.x, y: p.y + d.y }));
     ecrireLignee(m, { promenade: { avec: id, depuis: m.sim.pas, rejoint: m.sim.pas + attente, fin: m.sim.pas + attente + Math.ceil(longueurDe(tour) / PAR_MINUTE) + 4, points: tour } });
     const halte: Activite = { genre: 'oisif', etape: 'faire', reste: Math.max(1, attente) / 60, halte: true };
     remplacer(m.sim.personnes, { ...moi, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, ordres: [...[vers.at(-1)!, ...arret({ x: 0, y: 0 })].map((p) => allerLa(m, p)), ...moi.ordres.filter((o) => o.genre !== 'aller')] });

@@ -399,9 +399,9 @@ const scenes = {
       const mesurer = async (e, f, nom) => {
         await o.voir(o.joueur(e, { x: lui.x, y: lui.y, chemin: [{ x: lui.x + 30, y: lui.y }], porte: { bois: 30, pierre: 10 }, ...f }), lui, 40, nom ?? (f.mene ? 'charge-allume' : 'charge-eteint'));
         s.partie.reglerVitesse(1);
-        const temps = []; const rendre = m.rendre.bind(m); const ecarts = [];
+        const temps = []; const trains = []; const rendre = m.rendre.bind(m); const ecarts = [];
         let [peints, peinture] = [0, 0]; const peindre = Object.getPrototypeOf(m.foule).peindre.bind(m.foule); m.foule.peindre = (...a) => { const t = performance.now(); peindre(...a); peinture += performance.now() - t; peints++; }; let avant = performance.now();
-        m.rendre = (...a) => { const t = performance.now(); rendre(...a); const fin = performance.now(); temps.push(fin - t); ecarts.push(t - avant); avant = t; };
+        m.rendre = (...a) => { const t = performance.now(); rendre(...a); const fin = performance.now(); temps.push(fin - t); trains.push(m.foule.vus.filter((v) => v.id.startsWith('roues/')).length); ecarts.push(t - avant); avant = t; };
         await o.attendre(6000);
         // Les attitudes du premier tour de roue sont peintes : ce qui suit est l'allure de croisière.
         const debut = temps.length; [peints, peinture] = [0, 0]; const roulent = []; let ensemble = 0; for (let i = 0; i < 25; i++) { await o.attendre(200); ensemble = Math.max(ensemble, m.foule.vus.filter((v) => v.figure).length); roulent.push(m.foule.vus.filter((v) => v.id.startsWith('roues/')).length); }
@@ -409,7 +409,9 @@ const scenes = {
         delete m.rendre;
         s.partie.reglerVitesse(0);
         const tri = (l) => l.slice().sort((a, b) => a - b); const [a, b] = [tri(temps.slice(debut)), tri(ecarts.slice(debut))]; const premier = tri(temps.slice(3, debut));
-        return { roulent: roulent.reduce((x, y) => x + y, 0) / roulent.length, peints: peints / 5, peinture: peinture / 5, premier: premier.reduce((x, y) => x + y, 0) / premier.length, n: temps.length, moyen: a.reduce((x, y) => x + y, 0) / a.length, median: a[a.length >> 1], p95: a[Math.floor(a.length * 0.95)], ecart: b[b.length >> 1], figures: m.foule.vus.filter((v) => v.figure).length, ensemble };
+        // Les images où trois charrettes roulent ensemble : elles sortent du cadre plus ou moins tôt, selon leur route et l'allure de la machine.
+        const aTrois = temps.slice(debut).filter((_, i) => trains[debut + i] >= 3);
+        return { aTrois: { n: aTrois.length, moyen: aTrois.reduce((x, y) => x + y, 0) / aTrois.length }, roulent: roulent.reduce((x, y) => x + y, 0) / roulent.length, peints: peints / 5, peinture: peinture / 5, premier: premier.reduce((x, y) => x + y, 0) / premier.length, n: temps.length, moyen: a.reduce((x, y) => x + y, 0) / a.length, median: a[a.length >> 1], p95: a[Math.floor(a.length * 0.95)], ecart: b[b.length >> 1], figures: m.foule.vus.filter((v) => v.figure).length, ensemble };
       };
       const dire = (q) => `${q.moyen.toFixed(1)} ms en moyenne (${q.premier.toFixed(1)} au départ), ${q.median.toFixed(1)} médian, ${q.p95.toFixed(1)} au 95e, une image toutes les ${q.ecart.toFixed(0)} ms, ${q.figures} figures (${q.ensemble} au plus ensemble), ${q.roulent.toFixed(1)} charrettes en marche ; attitudes : ${q.peints.toFixed(0)} cases et ${q.peinture.toFixed(0)} ms par seconde`;
       const a = await mesurer(nu, {});
@@ -420,7 +422,7 @@ const scenes = {
         personnes: [garni.simulation.personnes[0], ...[1, 2].map((k) => ({ ...type, id: `essai-meneur-${k}`, nom: `Meneur ${k}`, x: lui.x, y: lui.y + 4 * k, chemin: [{ x: lui.x + 30, y: lui.y + 4 * k }], ordres: [], porte: k === 1 ? { paille: 20, planches: 8 } : { pierre: 18 }, besoins: { faim: 0, froid: 0, sommeil: 0, repos: 0 }, activite: { genre: 'oisif', etape: 'faire' }, mene: { bete: `essai-bete-${k}`, avec: 'charrette', charrette: `essai-char-${k}` } }))],
         attelage: { ...garni.simulation.attelage, charrettes: [...garni.simulation.attelage.charrettes, ...[1, 2].map((k) => ({ id: `essai-char-${k}`, x: lui.x - 4.5, y: lui.y + 4 * k, angle: 0 }))], betes: [...garni.simulation.attelage.betes, ...[1, 2].map((k) => ({ ...garni.simulation.attelage.betes[0], id: `essai-bete-${k}`, espece: k === 1 ? 'cheval' : 'ane', meneur: `essai-meneur-${k}`, x: lui.x - 1.62, y: lui.y + 4 * k, angle: 0 }))] } } };
       const t = await mesurer(trois, { mene: { bete: garni.simulation.attelage.betes[0].id, avec: 'charrette', charrette: 'charrette-1' } }, 'charge-trois');
-      return [[t.roulent >= 2.4 && t.moyen < 33, `trois charrettes : ${dire(t)}`], [a.figures === 0, `village éteint : ${dire(a)}`], [b.ensemble >= 4 && b.moyen < 33, `village tout allumé : ${dire(b)}`]];
+      return [[t.aTrois.n >= 10 && t.aTrois.moyen < 33 && t.moyen < 33, `trois charrettes : ${t.aTrois.moyen.toFixed(1)} ms par image où les trois roulent (${t.aTrois.n} images) ; ${dire(t)}`], [a.figures === 0, `village éteint : ${dire(a)}`], [b.ensemble >= 4 && b.moyen < 33, `village tout allumé : ${dire(b)}`]];
     });
   },
   async usure() {

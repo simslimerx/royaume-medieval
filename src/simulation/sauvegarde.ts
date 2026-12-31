@@ -388,6 +388,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const betes = estObjet(at) ? lire<Bete>(at['betes'], (b, id) => (point(b) && point(b['piquet']) ? {
     id, espece: parmi(b['espece'], ['ane', 'cheval'] as const, 'ane'), nom: texte(b['nom']) ?? 'Grisou', ...poseLue(b)!, faim: part(b['faim']), fatigue: part(b['fatigue']), etat: part(b['etat'], 1), piquet: { x: b['piquet'].x, y: b['piquet'].y },
     ...(b['choisi'] === true && { choisi: true as const }), ...(texte(b['meneur']) && { meneur: texte(b['meneur'])! }), ...(b['demande'] === true && { demande: true as const }), ...(fini(b['malade']) && { malade: positif(b['malade']) }),
+    ...((va) => va.length && { va })(liste(b['va']).flatMap((q) => (point(q) ? [{ x: q.x, y: q.y }] : []))),
   } : null)) : [];
   const attelage: Attelage | null = estObjet(at) ? {
     betes, charrettes: lire<Charrette>(at['charrettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)), ...(poseLue(at['araire']) && { araire: poseLue(at['araire'])! }), ...((at['confie'] === true || personnes.some((p) => p.confie)) && { confie: true as const }), ...(Array.isArray(at['brouettes']) && { brouettes: lire<Charrette>(at['brouettes'], (b, id) => (poseLue(b) ? { id, ...poseLue(b)! } : null)) }),
