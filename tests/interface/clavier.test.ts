@@ -356,9 +356,8 @@ describe('raccourcis', () => {
     o.touche('Escape'); // l'objet en main
     expect(o.s.main).toBeNull();
     expect(o.s.selection.cible).toBeNull();
-    expect([o.s.tiroir, o.s.construire.liste?.case?.id]).toEqual(['construire', 'd-chene']);
-    o.touche('Escape'); // la liste d'où il vient
-    expect([o.s.tiroir, o.s.construire.liste]).toEqual(['construire', null]);
+    // Un chêne est déjà posé : on revient aux sections, pas à la liste.
+    expect([o.s.tiroir, o.s.construire.liste, o.s.construire.section]).toEqual(['construire', null, 'arbres']);
     o.touche('Escape'); // le tiroir
     expect(o.s.tiroir).toBeNull();
     expect(o.s.outil).toBe('regarder');
