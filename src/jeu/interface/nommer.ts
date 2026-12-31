@@ -18,6 +18,9 @@ export interface QuestionLieu {
   sinon?(): void;
 }
 
+/** Rien n'a changé dans le pays, l'heure mise à part. */
+const memePays = (a: EtatJeu, b: EtatJeu): boolean => a === b || [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => k === 'horloge' || a[k as keyof EtatJeu] === b[k as keyof EtatJeu]);
+
 /** « Le nom « La Grande Halle » sera effacé ». */
 export const direPerte = (noms: readonly string[]): string => { const l = noms.map((n) => `« ${n} »`).join(' et '); return noms.length > 1 ? `Les noms ${l} seront effacés` : `Le nom ${l} sera effacé`; };
 
@@ -170,6 +173,22 @@ export class Nommer {
 
   // ───────────── Effacer ─────────────
 
+  /** Le pays quand la question s'est posée : « Oui » applique un geste calculé sur lui. */
+  private pays: EtatJeu | null = null;
+  /** « Oui » est attendu : le temps s'arrête (`Session.avancer`), sinon « Oui » ramènerait le pays à l'instant de la question. */
+  get attend(): boolean {
+    return !!this.question?.efface;
+  }
+  /** Le pays a changé quand même (une commande, un raccourci) : le geste retenu ne vaut plus, il est à refaire. */
+  revoir(): void {
+    if (this.attend && this.pays && !memePays(this.pays, this.etat)) this.oublier();
+  }
+  /** La question s'en va, et rien ne s'applique : on a pris un autre outil, ou ouvert une page par-dessus. */
+  oublier(): void {
+    if (!this.attend) return;
+    this.question = this.pays = this.ensuite = null;
+    this.s.version++;
+  }
   /** Ce geste effacerait un nom : la question d'abord. Vrai : le geste attend « Oui ». Le redemander la retire. */
   perdrait(avant: EtatJeu, apres: EtatJeu): boolean {
     return (this.retenu = this.effacerait(avant, apres));
@@ -192,6 +211,7 @@ export class Nommer {
     const [titre, fait] = demoli ? ['Démolir ce lieu ?', 'Lieu démoli, nom effacé.'] : p.disparu ? ['Effacer ce nom ?', 'Nom effacé.'] : p.partie ? ['Enlever la pancarte ?', 'Pancarte enlevée.'] : la && ici && (la.x !== ici.x || la.y !== ici.y) ? ['Éloigner la pancarte ?', 'Pancarte éloignée.'] : ['Séparer la pancarte de ce lieu ?', 'La pancarte n’est plus à ce lieu.'];
     if (this.question?.texte === texte) { this.question = null; this.s.version++; return true; }
     this.ensuite = null;
+    this.pays = this.etat;
     this.question = {
       titre, texte, efface: true,
       choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire: () => {
@@ -215,7 +235,7 @@ export class Nommer {
     if (!noms.length) return false;
     const texte = direPerte(noms);
     if (this.question?.texte === texte) this.question = null;
-    else this.question = { titre: 'Réunir ces champs ?', texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : réunir ces champs. ${texte}`, faire: oui }] };
+    else [this.pays, this.question] = [this.etat, { titre: 'Réunir ces champs ?', texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : réunir ces champs. ${texte}`, faire: oui }] }];
     this.s.version++;
     return true;
   }
@@ -226,6 +246,7 @@ export class Nommer {
   }
   /** `i` : le bouton touché ; null : on a touché à côté. */
   repondre(i: number | null): void {
+    this.revoir();
     const { question } = this;
     if (!question) return;
     this.question = null;

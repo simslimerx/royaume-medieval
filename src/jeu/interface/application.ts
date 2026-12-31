@@ -219,6 +219,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let rubriqueVoulue: IdRubrique | null = null;
   const ouvrirRoyaume = (onglet?: EcranRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
+    s.nommer.oublier();
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
     bande?.basculer(false);
     s.arreterGeste();

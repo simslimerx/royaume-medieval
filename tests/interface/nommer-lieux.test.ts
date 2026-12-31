@@ -2,14 +2,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
-import { type Lieux, lieux } from '../../src/jeu/banc/lieux';
+import { type Lieux, carre, lieux } from '../../src/jeu/banc/lieux';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerCarteFamille } from '../../src/jeu/interface/carteFamille';
 import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { ficheDe } from '../../src/jeu/interface/fiches';
-import { brancherCarte, changerTexte, poserExterieur, supprimerExterieur, supprimerMaison, supprimerMur } from '../../src/modele';
+import { brancherCarte, changerTexte, creerTraceObjet, deplacerExterieur, poserExterieur, poserPortail, supprimerExterieur, supprimerMaison, supprimerMur } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { cleMaison } from '../../src/simulation';
 import { type FauxElement, faussePage } from './faux-dom';
@@ -198,6 +198,93 @@ describe('la pancarte elle-même', () => {
       j.s.nommer.repondre(oui ? 0 : null);
       expect([j.etat().maisons.length, j.nom('four')]).toEqual(oui ? [n + 1, undefined] : [n, 'Le Four Banal']);
     }
+  });
+  describe('le temps relancé pendant que la question attend : rien n’est défait, rien n’est doublé', () => {
+    type Jeu = ReturnType<typeof jeu>;
+    const okEtat = (r: { ok: true; etat: EtatJeu } | { ok: false; raison: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
+    const pancarte = (e: EtatJeu): string => S.pancarteDuLieu(e, L.halle1)!;
+    const nommee = (): EtatJeu => planter(L.e, 'halle1', 'La Grande Halle').e;
+    const halle = (e: EtatJeu): string => e.maisons.find((x) => cleMaison(x.id) === L.halle1)!.id;
+    const clos = (): EtatJeu => {
+      let e = okEtat(creerTraceObjet(planter(L.e, 'enclos', 'Le Grand Clos').e, { type: 'cloture_piquets', points: [p(46, 24), p(52, 24), p(52, 36), p(46, 36)] }));
+      e = okEtat(S.creerEnclos(batiTout(okEtat(poserPortail(e, { traceId: e.traces.at(-1)!.id, ou: p(52, 30) }))), p(49, 30)));
+      const cle = `enclos/${e.simulation!.elevage!.enclos.at(-1)!.id}`;
+      e = batiTout(okEtat(poserExterieur(e, { type: 'pancarte_piquet', modele: 0, point: p(49, 32), angle: 0 })));
+      return okEtat(S.nommerLieu(okEtat(S.rattacherPancarte(e, e.exterieurs.at(-1)!.id, cle)), cle, 'Le Petit Clos'));
+    };
+    const champs = (): EtatJeu => {
+      const e = okEtat(S.creerChamp(planter(L.e, 'champ', 'Le Petit').e, carre(p(4, 26), 8, 9), 'ble'));
+      const cle = `champ/${e.simulation!.parcelles.at(-1)!.id}`;
+      const f = batiTout(okEtat(poserExterieur(e, { type: 'pancarte_piquet', modele: 0, point: p(8, 30), angle: 0 })));
+      return okEtat(S.nommerLieu(okEtat(S.rattacherPancarte(f, f.exterieurs.at(-1)!.id, cle)), cle, 'Le Grand'));
+    };
+    const GESTES: [string, () => EtatJeu, (j: Jeu) => void][] = [
+      ['enlever la pancarte', nommee, (j) => void j.s.appliquer(supprimerExterieur(j.etat(), pancarte(j.etat())))],
+      ['l’éloigner', nommee, (j) => void j.s.appliquer(deplacerExterieur(j.etat(), pancarte(j.etat()), p(24, 9)))],
+      ['démolir', nommee, (j) => void j.s.appliquer(supprimerMaison(j.etat(), halle(j.etat())))],
+      ['couvrir un four d’une halle', () => planter(L.e, 'four', 'Le Four Banal').e, (j) => {
+        j.s.camera.recadrer({ x0: L.o.x + 40, y0: L.o.y + 1, x1: L.o.x + 53, y1: L.o.y + 14 }, { anime: false });
+        j.s.changerOnglet('batir');
+        j.s.prendreMur();
+        j.s.hauteur = 'poteaux';
+        j.murs([[43, 4], [50, 4], [50, 11], [43, 11], [43, 4]].map(([x, y]) => [L.o.x + x!, L.o.y + y!] as [number, number]));
+      }],
+      ['réunir deux enclos', clos, (j) => {
+        const e = j.etat();
+        j.s.partie.valider({ ...e, traces: e.traces.map((t, i) => (i === e.traces.length - 1 ? t : { ...t, ferme: false, trace: [p(46, 24), p(34, 24), p(34, 36), p(46, 36)], portails: undefined })) } as unknown as EtatJeu);
+      }],
+      ['réunir deux champs', champs, (j) => {
+        j.s.changerOnglet('terrain');
+        j.s.pinceau.choisirTravail('champ');
+        j.s.pinceau.choisirCulture('ble');
+        j.s.pinceau.commencer();
+        for (const y of [24.5, 25.5]) j.s.pinceau.passer(j.etat(), p(4.5, y), p(11.5, y));
+        j.s.pinceau.finirTrait(true);
+        j.s.validerPinceau();
+      }],
+    ];
+    /** Le joueur relance le temps, et attend : combien d'heures ont passé. */
+    const attendre = (j: Jeu, heures = 6): number => {
+      const { pas } = j.etat().simulation!;
+      const passees = (): number => (j.etat().simulation!.pas - pas) / 60;
+      j.s.partie.reglerVitesse(5);
+      for (let i = 0; i < 4000 && passees() < heures; i++) j.s.avancer(0.1);
+      j.s.partie.reglerVitesse(0);
+      return passees();
+    };
+    for (const [quoi, depart, geste] of GESTES) it(quoi, () => {
+      const [avant, attend, jumelle] = [depart(), jeu(depart()), jeu(depart())];
+      expect(attendre(jeu(avant)), 'sans question, six heures passent').toBeGreaterThanOrEqual(6);
+      for (const j of [attend, jumelle]) { j.s.partie.reglerVitesse(0); geste(j); expect(j.s.nommer.question?.efface, quoi).toBe(true); }
+      const pendant = attend.etat();
+      attendre(attend);
+      // Le pays n'a pas bougé d'ici la réponse : « Oui » s'applique au pays tel qu'il est.
+      expect({ ...attend.etat(), horloge: 0 }).toEqual({ ...pendant, horloge: 0 });
+      expect(attend.etat().horloge.heure).toBe(pendant.horloge.heure);
+      for (const j of [attend, jumelle]) j.s.nommer.repondre(0);
+      expect(attend.etat()).toEqual(jumelle.etat());
+      expect(attendre(attend), 'le temps repart après la réponse').toBeGreaterThanOrEqual(6);
+      // « Non » : comme si l'on n'avait rien demandé.
+      const non = jeu(avant);
+      non.s.partie.reglerVitesse(0);
+      geste(non);
+      const la = non.etat();
+      attendre(non);
+      non.s.nommer.repondre(null);
+      expect({ ...non.etat(), horloge: 0 }).toEqual({ ...la, horloge: 0 });
+      expect(attendre(non)).toBeGreaterThanOrEqual(6);
+    });
+    it('si le pays change quand même (une autre commande, un autre outil), la question s’efface et rien ne s’applique', () => {
+      for (const autre of [(j: Jeu) => j.s.partie.vivre(S.avancer(j.etat(), 6)), (j: Jeu) => j.s.changerOutil('regarder')]) {
+        const j = jeu(nommee());
+        j.s.appliquer(supprimerExterieur(j.etat(), pancarte(j.etat())));
+        autre(j);
+        const la = j.etat();
+        expect(j.s.nommer.question).toBeNull();
+        j.s.nommer.repondre(0);
+        expect(j.etat()).toBe(la);
+      }
+    });
   });
   it('sans nom, elle s’enlève tout de suite', () => {
     const { e, id } = planter(L.e, 'halle1');

@@ -337,6 +337,7 @@ export class Session implements EcouteurGestes {
       if (this.nature && !contourNature(partie.etat, this.nature)) this.nature = null;
       this.selection.revalider(partie.etat);
       this.trace.revoir();
+      this.nommer.revoir();
       this.version++;
     });
   }
@@ -445,6 +446,7 @@ export class Session implements EcouteurGestes {
   }
   changerOutil(o: NomOutil): void {
     this.nouvelleAction();
+    this.nommer.oublier();
     this.finirEcriture(true);
     this.arreterGeste();
     this.familles.annulerTrace();
@@ -1385,7 +1387,7 @@ export class Session implements EcouteurGestes {
 
   /** Fait avancer le temps, les animations et le défilement au bord. */
   avancer(dt: number): void {
-    this.partie.avancer(dt);
+    if (!this.nommer.attend) this.partie.avancer(dt);
     // En marchant, on découvre : la brume se lève sans aucune commande.
     this.guetter();
     this.promeneur.suivre(dt);
