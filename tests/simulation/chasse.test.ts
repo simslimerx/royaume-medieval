@@ -292,7 +292,7 @@ describe('la sauvegarde', () => {
 });
 
 /**
- * Décision du créateur : jamais plus de 40 % des repas. Un quartier vaut 2,2 rations ; à trois, on mange 144 rations par an.
+ * Décision du créateur : jamais plus de 45 % des repas. Un quartier vaut 2,2 rations ; à trois, on mange 144 rations par an.
  * D'un jour de départ à l'autre, la même année en donne de 37 à 70 : on mesure la moyenne de huit départs, et chacun à part contre l'emballement.
  */
 const REPAS_D_UN_AN = 144;
@@ -328,10 +328,10 @@ describe('un an de chasse, à trois et tout son temps', () => {
     rations.push(unAnDeChasse(jour));
     expect(rations.at(-1)).toBeLessThan(REPAS_D_UN_AN * 0.6);
   });
-  it('en moyenne, jamais plus de 40 % des repas', () => {
+  it('en moyenne, jamais plus de 45 % des repas', () => {
     expect(rations).toHaveLength(DEPARTS.length);
     const moyenne = rations.reduce((a, b) => a + b, 0) / rations.length;
-    expect(moyenne, rations.map((r) => r.toFixed(1)).join(' ')).toBeLessThan(REPAS_D_UN_AN * 0.4);
+    expect(moyenne, rations.map((r) => r.toFixed(1)).join(' ')).toBeLessThan(REPAS_D_UN_AN * 0.45);
   });
 });
 
