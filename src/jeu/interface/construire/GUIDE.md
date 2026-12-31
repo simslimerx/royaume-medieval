@@ -4,7 +4,7 @@ Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rang�
 
 | Fichier | Rôle |
 | --- | --- |
-| `sections.ts` | Les 17 sections, leurs cases, l'outil derrière chacune (`outilDe`). Sans DOM. |
+| `sections.ts` | Les 18 sections, leurs cases, l'outil derrière chacune (`outilDe`). Sans DOM. |
 | `modeles.ts` | Les lignes d'une case (`modelesDe`) et le prix de celle que l'on regarde (`detailDe`). Sans DOM. |
 | `changer.ts` | La même liste, pour une chose déjà bâtie : murs, sol, toit, modèle, percer un mur, améliorer. |
 | `etat.ts` | `s.construire` : section, liste, « i », ouvrage en cours, récents. |
