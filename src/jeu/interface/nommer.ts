@@ -143,6 +143,8 @@ export class Nommer {
     const c = cibleDuLieu(l);
     this.edition = { cle, depose };
     if (!s.recolte.derouler('point' in c ? { point: centre } : c, centre, s.camera.versEcran(centre), 'maisonId' in c || 'exterieurId' in c)) this.edition = null;
+    // Un atelier n'a pas de petit menu : le champ est dans sa fenêtre (`tiroirs/atelier.ts`), qui vient de s'ouvrir.
+    else if (s.recolte.atelier !== null && s.recolte.atelier === l.id) this.edition = { cle, depose };
     s.roulette.tenue = false;
   }
   /** Toucher le titre : le champ paraît, ou s'en va. */

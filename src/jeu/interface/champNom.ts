@@ -28,7 +28,7 @@ export interface ChampNom {
   /** `cle` : le lieu que l'on nomme ; null : le champ s'en va. Ce qui est tapé reste tant que c'est le même. */
   montrer(cle: string | null, avis: string): void;
 }
-export function creerChampNom(s: Session, o: { change(avis: string): void; garder(cle: string, texte: string): void; fermer(): void }): ChampNom {
+export function creerChampNom(s: Session, o: { change(avis: string): void; garder(cle: string, texte: string): void; fermer(): void; /** Ce qui monte au-dessus du clavier ; sinon, ce qui porte le champ. */ carte?(): HTMLElement | null }): ChampNom {
   const champ = h('input', 'nom-lieu');
   Object.assign(champ, { type: 'text', maxLength: LETTRES_NOM.lieu, autocomplete: 'off', enterKeyHint: 'done', placeholder: 'Son nom' });
   champ.setAttribute('autocapitalize', 'sentences');
@@ -36,9 +36,10 @@ export function creerChampNom(s: Session, o: { change(avis: string): void; garde
   avis.setAttribute('role', 'status');
   let lieu: string | null = null;
   const garder = (): void => { if (lieu !== null) o.garder(lieu, champ.value); };
-  const element = h('div', 'champ-nom', h('div', 'ligne-nom', champ, bouton('garder-nom', garder, 'Garder')), avis);
+  const garde = bouton('garder-nom', garder, 'Garder');
+  const element = h('div', 'champ-nom', h('div', 'ligne-nom', champ, garde), avis);
   element.hidden = true;
-  element.querySelector('button')!.setAttribute('aria-label', 'Garder ce nom');
+  garde.setAttribute('aria-label', 'Garder ce nom');
   const dire = (): void => { if (lieu !== null) o.change(avisDuNom(s.partie.etat, lieu, champ.value)); };
   champ.addEventListener('input', dire);
   // Les raccourcis du jeu ne se déclenchent pas pendant que l'on écrit.
@@ -48,7 +49,7 @@ export function creerChampNom(s: Session, o: { change(avis: string): void; garde
     if (t.key === 'Enter') { t.preventDefault(); garder(); }
     if (t.key === 'Escape') { t.preventDefault(); o.fermer(); }
   });
-  const suivreClavier = auDessusDuClavier(() => element.parentElement, () => lieu !== null && document.activeElement === champ, [champ]);
+  const suivreClavier = auDessusDuClavier(() => o.carte?.() ?? element.parentElement, () => lieu !== null && document.activeElement === champ, [champ]);
   return {
     element,
     montrer(cle, dit) {

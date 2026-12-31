@@ -7,6 +7,7 @@ import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerCarteFamille } from '../../src/jeu/interface/carteFamille';
 import { petitMenu } from '../../src/jeu/interface/actions';
+import { tiroirAtelier } from '../../src/jeu/interface/tiroirs/atelier';
 import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { ficheDe } from '../../src/jeu/interface/fiches';
@@ -388,6 +389,47 @@ describe('la pancarte elle-même', () => {
     expect(oui.nom('halle2')).toBe('Au Bon Foin');
     const non = essai((j) => j.s.nommer.repondre(null));
     expect([non.nom('halle2'), non.etat().exterieurs.at(-1)!.texte]).toEqual([undefined, 'Au Bon Foin']);
+  });
+});
+
+describe('la fenêtre d’un atelier dehors', () => {
+  it('sans pancarte : une ligne pour en poser une ; avec : son titre se touche, et le champ prend la place du reste', () => {
+    for (const [k, v] of Object.entries(faussePage())) vi.stubGlobal(k, v);
+    const ouvrir = (e: EtatJeu) => {
+      const j = jeu(e, 46, 7);
+      const f = tiroirAtelier(j.s, { poser: () => {}, oublier: () => {} } as unknown as Peintre, () => {});
+      const tous = (): FauxElement[] => (f.corps as unknown as FauxElement).tous();
+      const cle = (c: string) => tous().find((x) => x.dataset['cle'] === c);
+      const toucher = (c: string): void => { cle(c)!.click(); f.rafraichir(); };
+      j.s.recolte.derouler({ exterieurId: L.four.slice(6) }, p(46, 7), j.px(L.o.x + 46, L.o.y + 7), true);
+      f.rafraichir();
+      return { j, f, tous, cle, toucher, champ: () => tous().find((x) => x.className === 'champ-nom')!, corps: () => tous().find((x) => x.className === 'corps-atelier')!, lire: () => tous().find((x) => x.className === 'tete-atelier')!.textContent.replace(/\u00a0/g, ' ') };
+    };
+    const nu = ouvrir(L.e);
+    expect([nu.cle('nom'), nu.cle('pancarte')!.textContent, nu.champ().hidden]).toEqual([undefined, 'Poser une pancartePour nommer cet atelier', true]);
+    nu.toucher('pancarte');
+    expect([nu.j.s.nommer.enCours, nu.j.s.recolte.atelier === null || nu.j.s.tiroir !== 'recolte']).toEqual([L.four, true]);
+
+    const a = ouvrir(planter(L.e, 'four', 'Le Four Banal').e);
+    expect(a.lire()).toMatch(/^Le Four Banal.*Four du village/);
+    expect([a.cle('pancarte'), a.f.titre]).toEqual([undefined, 'Le Four Banal']);
+    a.toucher('nom');
+    expect([a.champ().hidden, a.corps().hidden, a.tous().find((x) => x.className === 'nom-lieu')!.value]).toEqual([false, true, 'Le Four Banal']);
+    a.tous().find((x) => x.className === 'nom-lieu')!.value = 'Chez Margot';
+    a.tous().find((x) => x.className.includes('garder-nom'))!.click();
+    expect([a.j.nom('four'), a.champ().hidden, a.corps().hidden, a.lire().startsWith('Chez Margot')]).toEqual(['Chez Margot', true, false, true]);
+    // On ferme pendant que l'on écrit : la fois d'après, la fenêtre est entière.
+    a.toucher('nom');
+    a.j.s.ouvrir(null);
+    a.f.rafraichir();
+    a.j.s.recolte.derouler({ exterieurId: L.four.slice(6) }, p(46, 7), a.j.px(L.o.x + 46, L.o.y + 7), true);
+    a.f.rafraichir();
+    expect([a.champ().hidden, a.corps().hidden]).toEqual([true, false]);
+    // Sa pancarte vient d'être posée, ou la page Lieux y mène : le champ est ouvert.
+    a.j.s.nommer.ouvrir(L.four, true);
+    a.f.rafraichir();
+    expect([a.champ().hidden, a.corps().hidden]).toEqual([false, true]);
+    vi.unstubAllGlobals();
   });
 });
 

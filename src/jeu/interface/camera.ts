@@ -138,8 +138,8 @@ export class CameraJeu {
   }
 
   /** Glisse juste assez pour que `b` sorte de derrière un tiroir ; ne fait rien si on la voit déjà. */
-  montrer(b: Boite): void {
-    const z = this.zone;
+  montrer(b: Boite, haut = 0): void {
+    const z = { ...this.zone, y0: Math.max(this.zone.y0, Math.min(haut, this.zone.y1 - 60)) };
     const [p, q] = [this.versEcran({ x: b.x0, y: b.y0 }), this.versEcran({ x: b.x1, y: b.y1 })];
     const pas = (bas: number, haut: number, a: number, c: number): number => {
       if (c - a >= haut - bas) return (bas + haut) / 2 - (a + c) / 2;

@@ -30,10 +30,10 @@ const pays = (): ReturnType<typeof telephone> => {
 const ligne = (t: ReturnType<typeof pays>): string => { const l = lireLigne(t.s); return l ? [l.nom, ...l.morceaux.map((m) => m.texte)].join(' ').replace(/\s/g, ' ') : ''; };
 
 describe('les sections', () => {
-  it('au plus dix-huit, dans l’ordre ; aucune vide, et chaque case a au moins un modèle', () => {
+  it('au plus dix-sept, dans l’ordre ; aucune vide, et chaque case a au moins un modèle', () => {
     const t = pays();
     const l = sectionsDe(base);
-    expect(SECTIONS).toHaveLength(18);
+    expect(SECTIONS).toHaveLength(17);
     expect(l.map((x) => x.id)).toEqual(SECTIONS.filter((id) => l.some((x) => x.id === id)));
     for (const s of l) for (const c of s.cases) expect(modelesDe(t.s, c.quoi).length, `${s.nom}, ${c.nom}`).toBeGreaterThan(0);
     const cases = l.flatMap((s) => s.cases.map((c) => c.id));
@@ -96,7 +96,7 @@ describe('d’où l’on vient', () => {
 describe('un ouvrage', () => {
   it('la chose se montre avec son prix, « Bâtir » la commande, un toucher pose la suivante, « Terminer » rend la liste', () => {
     const t = pays();
-    t.s.ouvrirConstruire('abris');
+    t.s.ouvrirConstruire('maison');
     t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
     t.s.placement!.viser({ x: o.x, y: o.y });
     const n = base.exterieurs.length;
@@ -110,7 +110,7 @@ describe('un ouvrage', () => {
     t.toucher(o.x + 6, o.y);
     expect([t.s.partie.etat.exterieurs.length, ligne(t)]).toEqual([n + 2, expect.stringMatching(/^Hutte de branches/)]);
     contexte(t.s).actions.at(-1)!.faire();
-    expect([t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.recents[0], t.s.construire.liste?.case?.id]).toEqual([null, 'construire', 'abris', 'd-hutte_branches', 'd-hutte_branches']);
+    expect([t.s.main, t.s.tiroir, t.s.construire.section, t.s.construire.recents[0], t.s.construire.liste?.case?.id]).toEqual([null, 'construire', 'maison', 'd-hutte_branches', 'd-hutte_branches']);
   });
   it('« Retour » avant « Bâtir » : la liste revient sur sa ligne, avec son dessin, et rien ne traîne sur la carte', () => {
     const t = pays();
@@ -220,8 +220,109 @@ describe('où l’on transforme', () => {
     expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'rouet']);
     expect(cases('ateliers')).toEqual(expect.arrayContaining(['Fours', 'Sciage', 'Fumoir']));
     expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toContain('Serre');
-    expect(cases('abris').sort()).toEqual(['Dépôts', 'Hutte', 'Réserves']);
+    // Des objets du dehors, là où on les cherche.
+    expect(l.some((x) => x.nom === 'Abris')).toBe(false);
+    expect(cases('maison').slice(0, 2)).toEqual(['Maison', 'Hutte']);
+    expect(cases('ranger').slice(-2)).toEqual(['Dépôts', 'Réserves']);
+    const tous = l.filter((x) => x.id !== 'recents').flatMap((x) => x.cases.map((c) => c.id));
+    expect(new Set(tous).size).toBe(tous.length);
     expect(cases('travailler')).toEqual(['Bureau', 'Outils']);
+  });
+});
+
+describe('un objet du dehors, dans une section du dedans', () => {
+  it.each([['maison', 'd-hutte_branches'], ['ranger', 'd-depots'], ['ranger', 'd-reserves']] as const)('%s, %s : l’outil du dehors en main, le temps court, et l’on revient à la section', (section, id) => {
+    const t = pays();
+    t.s.partie.reglerVitesse(1);
+    t.s.ouvrirConstruire(section);
+    expect(t.s.partie.etat.horloge.vitesse).toBe(section === 'maison' ? 0 : 1);
+    t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === section)!.cases.find((c) => c.id === id)!);
+    t.choisir();
+    expect([t.s.outil, t.s.partie.etat.horloge.vitesse]).toEqual(['jardin', 1]);
+    t.batir(o.x, o.y);
+    expect(t.s.partie.etat.exterieurs.length).toBeGreaterThan(base.exterieurs.length);
+    t.s.revenir();
+    expect([t.s.tiroir, t.s.construire.section, t.s.construire.liste]).toEqual(['construire', section, null]);
+  });
+  it('« Poser » de Royaume mène à la bonne case', () => {
+    const t = pays();
+    menerVers(t.s, 'abris', 'bucher');
+    expect([t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['ranger', 'd-reserves']);
+    menerVers(t.s, 'abris');
+    expect(t.s.construire.section).toBe('ranger');
+  });
+});
+
+describe('en Construire, personne ne répond', () => {
+  const GENS = /on ne parle à personne/;
+  /** Quelqu'un à cet endroit, sur l'herbe. */
+  const avecGens = (): ReturnType<typeof pays> => {
+    const s = base.simulation!;
+    const t = telephone({ ...base, simulation: { ...s, personnes: s.personnes.map((p) => ({ ...p, x: o.x + 6, y: o.y + 6, chemin: [] })) } });
+    Object.assign(t.s.camera.vue, { cx: o.x + 3, cy: o.y + 3, echelle: 24 });
+    return t;
+  };
+  it('une personne : ni menu, ni Agir ; la bulle, une seule fois ; le tiroir reste', () => {
+    const t = avecGens();
+    const vus: string[] = [];
+    t.s.premiereFois = (cle) => !vus.includes(cle) && !!vus.push(cle);
+    t.s.ouvrirConstruire('champs');
+    t.toucher(o.x + 6, o.y + 6);
+    expect([t.s.tiroir, t.s.construire.section, t.s.visite, t.s.roulette.ouverte, t.s.familles.carte]).toEqual(['construire', 'champs', false, false, null]);
+    expect(t.s.message?.texte).toMatch(GENS);
+    t.toucher(o.x + 6, o.y + 6);
+    expect([t.s.visite, t.s.message]).toEqual([false, null]);
+    // L'herbe nue, elle, ramène en Agir.
+    t.toucher(o.x + 1, o.y + 10);
+    expect(t.s.outil).toBe('agir');
+  });
+  it('un petit menu ouvert se referme, et l’on reste en Construire', () => {
+    const t = avecGens();
+    t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
+    t.batir(o.x, o.y);
+    t.s.prendre(null);
+    t.s.tiroir = null;
+    t.toucher(o.x, o.y);
+    expect(t.s.selection.cible?.genre).toBe('exterieur');
+    t.toucher(o.x + 6, o.y + 6);
+    expect([t.s.selection.cible, t.s.visite, t.s.tiroir]).toEqual([null, false, 'construire']);
+  });
+  it('debout sur un chemin : c’est le chemin qui répond ; un objet en main se pose à travers', () => {
+    const t = avecGens();
+    t.s.prendreSol('gravier');
+    t.glisser([[o.x + 3, o.y + 6], [o.x + 9, o.y + 6]]);
+    t.s.construire.terminer();
+    t.s.ouvrirConstruire('champs');
+    t.toucher(o.x + 6, o.y + 6);
+    expect(t.s.solChoisi?.sol).toBe('gravier');
+    const u = avecGens();
+    u.s.placer({ genre: 'exterieur', type: 'marguerites', modele: 0 });
+    u.toucher(o.x + 6, o.y + 6);
+    u.s.batirIci();
+    expect(u.s.partie.etat.exterieurs.length).toBeGreaterThan(base.exterieurs.length);
+  });
+  it('un tas à terre, un arbre hors de sa terre : rien ; en Agir, tout répond comme avant', () => {
+    const s = base.simulation!;
+    const t = telephone({ ...base, simulation: { ...s, stocks: s.stocks.map((x, i) => (i ? x : { ...x, x: o.x + 9, y: o.y + 9 })) } });
+    Object.assign(t.s.camera.vue, { cx: o.x + 6, cy: o.y + 6, echelle: 24 });
+    t.s.ouvrirConstruire('champs');
+    t.toucher(o.x + 9, o.y + 9);
+    expect([t.s.visite, t.s.message?.texte]).toEqual([false, expect.stringMatching(/cela ne répond pas/)]);
+    t.s.changerOutil('agir');
+    t.toucher(o.x + 9, o.y + 9);
+    expect(t.s.message?.texte).toMatch(/à terre|Sac du départ/);
+  });
+  it('une fenêtre en main, touchée loin d’un mur : elle reste en main, et on dit où elle va', () => {
+    const t = pays();
+    t.s.ouvrirConstruire('maison');
+    t.murs([[o.x, o.y], [o.x + 5, o.y], [o.x + 5, o.y + 4], [o.x, o.y + 4], [o.x, o.y]]);
+    t.s.trace.repondre(false);
+    t.s.construire.terminer();
+    t.s.prendreOuverture('fenetre');
+    t.batir(o.x + 2.5, o.y);
+    expect([t.s.main?.genre, t.s.partie.etat.maisons[0]!.ouvertures.length]).toEqual(['ouverture', 1]);
+    t.toucher(o.x + 12, o.y + 12);
+    expect([t.s.main?.genre, t.s.visite, t.s.message?.texte]).toEqual(['ouverture', false, 'Elle va sur un mur : touche un mur.']);
   });
 });
 

@@ -59,6 +59,7 @@ import { creerVie } from './vie';
 import { brancherSouris } from './souris';
 import { type Contenu, tiroirBattants, tiroirPortail, tiroirTeintes } from './tiroirs/contenus';
 import { tiroirMenu } from './tiroirs/menu';
+import { tiroirAtelier } from './tiroirs/atelier';
 import { tiroirRecolte } from './tiroirs/recolte';
 import { creerTiroir } from './tiroirs/tiroir';
 import { suivreLeClavier } from './tenirClavier';
@@ -91,6 +92,8 @@ export interface Dehors {
 const PART_TIROIR = 0.395;
 /** Le menu, lui, se lit en entier : la carte n'a pas à rester visible derrière. */
 const PART_MENU = 0.66;
+/** La fenêtre d'un atelier (px) : sa hauteur debout, ce qu'elle laisse alors de la carte, sa largeur en paysage. */
+const ATELIER = { haut: 470, laisse: 150, large: 360 };
 /** Le tiroir de Construire, au téléphone : deux rangées de cases, ou quatre lignes et le prix (px) ; jamais plus de tant de la carte. */
 const HAUT_LISTE = 430;
 const HAUT_CONSTRUIRE = 334;
@@ -537,6 +540,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
+  s.premiereFois = (cle) => !dejaVu(`royaume-conseil-${cle}`);
   s.gibierSous = (p, tolerance) => moteur.gibierSous?.(p, tolerance) ?? null;
   s.gibierVu = (id) => moteur.gibierVu?.(s.partie.etat, id) ?? [];
   const prise = brancher(canvas, gestes, souris.prend);
@@ -554,6 +558,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const unefois = (cle: string, texte: string) => (): string | null => (dejaVu(cle) ? null : texte);
     s.promeneur.conseils.regarder = unefois('royaume-conseil-agir', 'Touche Agir pour commander ton personnage.');
     s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.');
+    s.promeneur.conseilFin = unefois('royaume-conseil-tenir-le-sol', 'Désormais, un toucher ne dérange plus ce que tu lui as demandé : tiens le doigt sur le sol pour l’envoyer.');
   }
 
   // ── Un meuble à la place d'un autre : que faire de l'ancien ?
@@ -563,6 +568,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Tiroirs
   const contenus = new Map<NomTiroir, Contenu>();
+  /** La fenêtre d'un atelier tient la place d'une fiche ; créée au premier. */
+  let atelier: ReturnType<typeof tiroirAtelier> | null = null;
+  const ateliers = (): boolean => s.tiroir === 'recolte' && s.recolte.atelier !== null;
   const creerContenu = (nom: NomTiroir): Contenu => {
     switch (nom) {
       case 'construire': return creerTiroirConstruire(s, peintre, { tirer: prise.reprendre, supprimerPlan: (p) => void supprimerPlan(p) });
@@ -630,6 +638,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   let placeBarre = 0;
   /** À l'ouverture d'un pays, on voit son personnage : ni hors de l'écran, ni derrière le panneau de départ. */
   let arrivee = true;
+  let hautAtelier = 0;
   const mesurer = (): void => {
     const [l, haut] = [racine.clientWidth, racine.clientHeight];
     const paysage = matchMedia(PAYSAGE).matches;
@@ -664,7 +673,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.style.setProperty('--sous-rangee', `${sous ? Math.ceil(sous) + 6 : 0}px`);
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
     const carte = paysage ? l : haut - m.haut - fixe;
-    racine.style.setProperty('--tiroir-max', `${s.tiroir === 'construire' && !paysage ? Math.floor(Math.min(s.construire.liste ? HAUT_LISTE : HAUT_CONSTRUIRE, (haut - m.haut - fixe) * PART_CONSTRUIRE)) : Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
+    const fenetre = ateliers() ? (paysage ? ATELIER.large : Math.min(ATELIER.haut, Math.max(carte * PART_TIROIR, carte - ATELIER.laisse))) : 0;
+    racine.style.setProperty('--tiroir-max', `${fenetre ? Math.floor(fenetre) : s.tiroir === 'construire' && !paysage ? Math.floor(Math.min(s.construire.liste ? HAUT_LISTE : HAUT_CONSTRUIRE, (haut - m.haut - fixe) * PART_CONSTRUIRE)) : Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
     const variable = Math.max(0, (b ? b.panneau : place(tiroir.element)) - (paysage ? fixe : 0));
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
     // Les annonces restent au-dessus de la partie visible de la carte.
@@ -678,6 +688,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       // La bulle du texte a besoin de place au-dessus de la pancarte.
       if (b) s.camera.approcher({ ...b, y0: b.y0 - 0.9 }, ECHELLE_LECTURE);
     }
+    // La fenêtre d'un atelier grandit quand on déplie une chose : il doit rester en vue.
+    if (ateliers() && !paysage && variable > hautAtelier + 1) montrerApres = true;
+    hautAtelier = ateliers() ? variable : 0;
     s.camera.recaler();
     // Pas avant que les barres soient remplies : leur place compte.
     if (arrivee && vue !== -1) {
@@ -697,7 +710,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     }
     if (montrerApres) {
       montrerApres = false;
-      s.montrerSelection();
+      // Au téléphone, il reste peu de place au-dessus d'un atelier : pas sous la bulle qui vient de se dire.
+      s.montrerSelection(ateliers() && !paysage ? sous + 66 : 0);
     }
   };
 
@@ -767,14 +781,14 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (s.construire.liste?.change && !c) s.construire.reculer();
     let contenu: Contenu | null = null;
     if (s.tiroir) {
-      contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir);
-      contenus.set(s.tiroir, contenu);
+      if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, () => s.ouvrirConstruire('ranger'));
+      else contenus.set(s.tiroir, (contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir)));
       contenu.rafraichir();
     }
     // La loupe : dans le tiroir de Construire. Ouvrir autre chose la range.
     if (s.tiroir !== 'construire' || s.construire.liste) s.cherche = false;
     racine.classList.toggle('cherche', s.cherche);
-    racine.dataset.tiroir = s.tiroir ?? '';
+    racine.dataset.tiroir = ateliers() ? 'atelier' : s.tiroir ?? '';
     racine.classList.toggle('construit', s.tiroir === 'construire');
     tiroir.montrer(contenu);
     if (s.tiroir !== tiroirVu) {
@@ -835,6 +849,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (s.tiroir === 'construire') contenus.get('construire')?.rafraichir();
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
+    if (ateliers()) atelier?.suivre(performance.now());
     const nuit = nuitDe();
     const moment = momentAffiche();
     // Le choix du joueur passe avant l'heure ; entre les deux seuils, rien ne bouge.

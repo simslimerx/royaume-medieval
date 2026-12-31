@@ -11,6 +11,7 @@ import type { Vec } from '../rendu/contrat';
 import { bonusAlternance, perduAuGel, recolteDe, resteAMurir } from './champs';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { Avis, Chantier, IdEtape, IdCulture, Priorite, Consigne, Contenu, EtapeMaison, Etal, GenreTravail, MarqueSol, Ordre, OrigineFriche, Personne, PhaseParcelle, Statut, Tache, Venue } from './contrat';
+import { SEUILS } from './donnees/besoins';
 import { ABATTAGE, REPOUSSE, TRAVAUX } from './donnees/travaux';
 import { nomDuChamp } from './cultures';
 import { feuDeCuisine, rationsPretes } from './cuisine';
@@ -18,7 +19,7 @@ import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
-import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
+import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, heureDeRepos, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
 import { placeAssise } from './roles';
 import { estFemme, metierDit, phrasePlainte } from './embauche';
 import { ETAPES_CHANTIER, ETAPES_MAISON, NOMS_ETAPES, type PhaseMaison } from './donnees/chantiers';
@@ -34,7 +35,8 @@ import { estPorteur, partitif, rangerAuRepos } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
-import { enAttente, entend } from './ordres';
+import { auPresDe, enAttente, entend } from './ordres';
+import { HALTE_TOUCHER } from './donnees/vocations';
 import { ID_JOUEUR } from './donnees/depart';
 import { gensDesFamilles } from './familles-vie';
 import { TEINTES } from './donnees/lignee';
@@ -165,7 +167,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.voyage ? 'Va où tu l’envoies' : a.halte ? 'S’arrête un instant' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
   }
 }
 
@@ -365,6 +367,17 @@ export function aideAuChamp(etat: EtatJeu): { nom: string; femme: boolean; uniqu
   const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
   const q = m && p && seulAuChamp(m, p);
   return q ? { nom: q.nom, femme: estFemme(q), unique: m.sim.personnes.filter((x) => x.statut === 'solde').length === 1 } : null;
+}
+/** Il n'a rien en main, et des travaux l'attendent : `dit`, ce qui le retient ; `cle`, le travail qu'il va prendre. Les deux absents : ces travaux sont bloqués (leur `raison` le dit). */
+export function pourquoiAttend(etat: EtatJeu): { dit?: string; cle?: string } | null {
+  const m = lire(etat);
+  const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
+  if (!m || p?.activite.genre !== 'oisif') return null;
+  const la = p.activite.halte && (p.activite.reste ?? 0) > HALTE_TOUCHER + 1e-9 ? auPresDe(m, p) : null;
+  if (la) return { dit: `Reste un moment auprès ${la}, puis reprend.` };
+  if (heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit) return { dit: 'Il fait nuit : il reprendra au matin.' };
+  const t = choisirTravail(m, p);
+  return t ? { cle: t.cle } : {};
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
 export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;
