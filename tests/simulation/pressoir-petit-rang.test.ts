@@ -55,7 +55,7 @@ it.each([...CAS, ...PROMIS])('%i mètres, %s, pays %i : ce que l’on presse la 
     if (cuvee(e)) expect(cuvee(e)).toMatchObject({ etape: 'charger', raison: expect.stringMatching(/^Le raisin attend dans ton pressoir, sans se perdre : il en manque encore \d+ paniers? de raisin, que la prochaine vendange apportera\./) });
     // À l'écran : la phrase entière en haut de la fenêtre, et rien en rouge.
     if (cuvee(e)) expect(lireAtelier(e, pressoirDe(e))).toMatchObject({ note: cuvee(e)!.raison, ouvrage: { mal: false, etat: 'Attend la prochaine vendange' } });
-    expect(cuvee(e)?.raison?.includes(S.CONSEIL_VIGNE) ?? false).toBe(!!cuvee(e) && l < 18);
+    expect(cuvee(e)?.raison?.includes(S.CONSEIL_VIGNE) ?? false).toBe(!!cuvee(e) && l < (qui === 'seul' ? 19 : 18));
     expect(S.alertes(e).filter((x) => /raisin|pressoir/.test(x.phrase))).toEqual([]);
   }
   expect(bilan(e, 'recolte', 'raisin')).toBeCloseTo(2 * l, 4);
@@ -73,11 +73,14 @@ it('le pressoir à qui l’on a dit d’attendre ne prend rien de lui-même', ()
   expect(bilan(e, 'recolte', 'raisin')).toBeCloseTo(17, 4);
   expect(cuvee(e)).toBeUndefined();
 });
-it('commandé avant la vendange, le pressoir le dit ; un rang de moins de dix-huit mètres aussi, et plus un mot au-delà', () => {
+it('commandé avant la vendange, le pressoir le dit ; un rang trop court aussi, tant que la promesse n’est pas tenue : dix-huit mètres avec un vigneron, dix-neuf seul', () => {
   const { e } = vendange(17, 'seul');
   const f = ok(S.lancerFournee(e, { objetId: pressoirDe(e), recette: 'vin' })).etat;
   expect(cuvee(f)!.raison).toBe(`Il manque 16 paniers de raisin : la prochaine vendange les apportera. ${S.CONSEIL_VIGNE}`);
   const dit = (x: EtatJeu): string => S.lireRang(x, x.traces.find((t) => t.type === 'rang_vigne')!.id)!.dit;
   expect(dit(e)).toContain(S.CONSEIL_VIGNE);
-  expect(dit(vendange(18, 'seul').e)).not.toContain('Pour presser');
+  expect(dit(vendange(18, 'seul').e)).toContain(S.CONSEIL_VIGNE);
+  expect(dit(vendange(19, 'seul').e)).not.toContain('Pour presser');
+  expect(dit(vendange(17, 'vigneron').e)).toContain(S.CONSEIL_VIGNE);
+  expect(dit(vendange(18, 'vigneron').e)).not.toContain('Pour presser');
 });
