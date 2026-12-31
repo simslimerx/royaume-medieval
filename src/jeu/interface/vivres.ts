@@ -6,7 +6,7 @@ import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
 import {
-  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, annulerPuits, boireMaintenant, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, annulerPuits, boireMaintenant, rentrerParLeGue, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
   lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
 } from './lectures';
 import { CRUCHES } from '../../simulation/donnees/soif';
@@ -248,12 +248,13 @@ export function lignesAuPuits(etat: EtatJeu, type: string): LigneFiche[] {
 }
 
 type Remede = NonNullable<Alerte['remede']>;
-const DITS: Readonly<Record<Remede['genre'], string>> = { rentrer: 'Il rentre manger.', boire: 'C’est dit : boire d’abord.', puits: 'Le puits de fortune est tracé, tout près de chez toi.', annuler_puits: 'Le puits est annulé.', cruche: 'La cruche est commandée : ton personnage va la faire.', outre: 'Ton personnage coud une outre.' };
+const DITS: Readonly<Record<Remede['genre'], string>> = { rentrer: 'Il rentre manger.', passer_le_gue: 'C’est dit : rentrer avant l’hiver.', boire: 'C’est dit : boire d’abord.', puits: 'Le puits de fortune est tracé, tout près de chez toi.', annuler_puits: 'Le puits est annulé.', cruche: 'La cruche est commandée : ton personnage va la faire.', outre: 'Ton personnage coud une outre.' };
 /** Ce que fait le bouton d'une alerte de la soif, ou de qui a faim loin de chez lui. */
 export function remedier(etat: EtatJeu, r: Remede): Rendu {
   switch (r.genre) {
     case 'rentrer': return ordonner(etat, ID_JOUEUR, { genre: 'manger' });
     case 'boire': return boireMaintenant(etat, r.personneId ?? ID_JOUEUR);
+    case 'passer_le_gue': return rentrerParLeGue(etat, r.personneId ?? ID_JOUEUR);
     case 'puits': return creuserPuitsDeFortune(etat);
     case 'annuler_puits': return annulerPuits(etat);
     case 'cruche': return faireCruche(etat);
