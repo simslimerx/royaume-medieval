@@ -784,7 +784,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
 - Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
 
-**Où se tient une bête** (`placeDeBete`, `PLACE`, `attelage.ts`) : jamais sur un tas, un objet, un champ, dans une maison ou un chantier, ni devant une porte. Son meneur arrêté, elle se range à côté, à 2 m de lui au plus ; en marche, une bête de bât contourne les tas ; lâchée, elle attend sur le sol libre le plus proche (8 m au plus). La charrette et l'araire suivent comme avant.
+**Où se tient une bête** (`placeDeBete`, `PLACE`, `attelage.ts`) : jamais sur un tas, un objet, un champ, dans une maison ou un chantier, ni devant une porte. Son meneur arrêté, elle se range à côté, à 2 m de lui au plus ; en marche, elle suit comme avant, tas compris, comme les gens. Lâchée, elle marche à son pas jusqu'au sol libre le plus proche (`va`, 8 m au plus) : jamais de saut. La charrette et l'araire suivent comme avant.
 
 ## Les sentiers dans l'herbe
 

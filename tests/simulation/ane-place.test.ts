@@ -5,7 +5,8 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { detacher, placeDeBete } from '../../src/simulation/attelage';
-import { ouvrir } from '../../src/simulation/monde';
+import { TRAIN } from '../../src/simulation/donnees/attelage';
+import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
 import { brancher, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -14,6 +15,7 @@ brancher();
 S.lecturesSeveres(true);
 vi.setConfig({ testTimeout: 180_000 });
 
+const relue = (e: EtatJeu): EtatJeu => ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
 type P = { x: number; y: number };
 /** Des tas côte à côte, deux réserves, un champ, une maison, un transporteur et son âne. */
 function transport(graine: number): { e: EtatJeu; p: (x: number, y: number) => P } {
@@ -28,24 +30,33 @@ function transport(graine: number): { e: EtatJeu; p: (x: number, y: number) => P
 const tasDe = (e: EtatJeu): readonly S.Stock[] => e.simulation!.stocks.filter((s) => s.genre === 'sol' && !s.charrette && Object.values(s.contenu).some((q) => q! > 0));
 
 describe('l’âne et les tas', () => {
-  it('dix mille instants de transport : jamais sur un tas, et le bois rentre', () => {
+  it('dix mille instants de transport : jamais arrêtée ni laissée sur un tas, jamais un saut, et le bois rentre', () => {
     let [instants, menes] = [0, 0];
     for (const graine of [1, 5, 34]) {
       let { e } = transport(graine);
       const bois = (x: EtatJeu): number => x.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0);
-      for (let i = 0; i < 1700; i++) {
-        e = S.avancer(e, 1 / 60);
-        // Entre deux minutes aussi : c'est ce que l'on voit.
-        for (const t of [0, 0.5]) {
-          const x = { ...e, horloge: { ...e.horloge, heure: e.horloge.heure + t / 60 } };
+      const vues = new Map<string, { x: number; y: number; dessous: number }>();
+      for (let i = 0; i < 1200; i++) {
+        // Entre deux minutes aussi, vingt images par minute : c'est ce que l'on voit.
+        for (let k = 0; k < 20; k += e.simulation!.attelage!.betes.some((b) => b.meneur || b.va) ? 1 : 20) {
+          const x = { ...e, horloge: { ...e.horloge, heure: e.horloge.heure + k / 1200 } };
           for (const b of S.attelage(x)!.betes) {
             instants++;
             if (b.meneur) menes++;
-            for (const s of tasDe(e)) expect(Math.hypot(s.x - b.x, s.y - b.y), `pays ${graine}, minute ${i}`).toBeGreaterThan(0.85);
-            const lui = b.avec === 'bat' && e.simulation!.personnes.find((q) => q.id === b.meneur);
-            if (lui && !lui.chemin.length) expect(Math.hypot(lui.x - b.x, lui.y - b.y)).toBeLessThan(2.4);
+            const avant = vues.get(b.id);
+            // Une image : 0,07 m à son pas ; prise ou lâchée, elle passe à droite ou à gauche de la longe.
+            if (avant) expect(Math.hypot(b.x - avant.x, b.y - avant.y), `pays ${graine}, minute ${i}, image ${k}`).toBeLessThan(0.5);
+            const surTas = b.allure === 'arret' && tasDe(e).some((s) => Math.hypot(s.x - b.x, s.y - b.y) < 0.85);
+            // À l'arrêt sur un tas : le temps d'une minute, pas plus.
+            const dessous = surTas ? (avant?.dessous ?? 0) + 1 : 0;
+            expect(dessous, `pays ${graine}, minute ${i}`).toBeLessThan(41);
+            vues.set(b.id, { x: b.x, y: b.y, dessous });
           }
         }
+        const avant = e.simulation!.attelage!.betes;
+        e = S.avancer(e, 1 / 60);
+        // Jamais plus que son pas, dans la partie elle-même.
+        e.simulation!.attelage!.betes.forEach((b, k) => expect(Math.hypot(b.x - avant[k]!.x, b.y - avant[k]!.y), `pays ${graine}, minute ${i}`).toBeLessThanOrEqual(TRAIN.pas + 1e-9));
       }
       expect(bois(e)).toBeGreaterThan(30);
       verifierComptes(e);
@@ -66,11 +77,22 @@ describe('l’âne et les tas', () => {
     const m = ouvrir(e);
     expect(placeDeBete(m, la, id)).toBe(false);
     const lui = detacher(m, m.sim.personnes.find((q) => q.id === 'joueur')!);
-    const b = m.sim.attelage!.betes[0]!;
     expect(lui.mene).toBeUndefined();
-    expect(b.meneur).toBeUndefined();
-    expect(placeDeBete(m, b, id)).toBe(true);
-    expect(Math.hypot(b.x - la.x, b.y - la.y)).toBeLessThan(6);
+    mettre(m.sim.personnes, 0, lui);
+    // Rien ne bouge au moment où il la lâche ; puis elle y marche.
+    expect(m.sim.attelage!.betes[0]).toMatchObject(la);
+    let x = fermer(m);
+    expect(relue(x).simulation!.attelage).toEqual(x.simulation!.attelage);
+    let avant = x.simulation!.attelage!.betes[0]!;
+    for (let i = 0; i < 30 && avant.va; i++) {
+      x = S.avancer(x, 1 / 60);
+      const b = x.simulation!.attelage!.betes[0]!;
+      expect(Math.hypot(b.x - avant.x, b.y - avant.y)).toBeLessThanOrEqual(TRAIN.pas + 1e-9);
+      avant = b;
+    }
+    expect(avant.va).toBeUndefined();
+    expect(placeDeBete(ouvrir(x), avant, id)).toBe(true);
+    expect(Math.hypot(avant.x - la.x, avant.y - la.y)).toBeLessThan(8);
   });
   it('sur du sol libre, elle ne bouge pas d’un pas quand on la lâche', () => {
     const { e: e0, p } = transport(1);
