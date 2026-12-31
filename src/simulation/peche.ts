@@ -11,7 +11,8 @@ import type { Designation, Neuve } from './designation';
 import { COLLETS, CONSEIL_PECHE, FRAIS, PECHE } from './donnees/peche';
 import { coutCase, grilleDe, pointCase } from './grille';
 import { MINUTES_JOUR, type Monde, changer, coucher, entrees, estVide, lever, noter, nouvelId, quantite, remplacer, retirer } from './monde';
-import { abordStock, poserASol, prendre, horsDesFeux } from './stocks';
+import { libreDe, prendreLibre } from './cote';
+import { abordStock, poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Lieu, sourceDe } from './travaux';
 import { estEau, peuplement, relieAuPays, terreEn } from './terre';
@@ -40,9 +41,8 @@ export const attenteDuFonds = (f: Fonds, pas: number, r: Reglage): number => Mat
 export const prisesPres = (coins: readonly CoinPris[], genre: CoinPris['genre'], p: Vec, pas: number, c: { rayon: number; jours: number }): number =>
   coins.filter((x) => x.genre === genre && pas - x.pas < c.jours * MINUTES_JOUR && Math.hypot(x.x - p.x, x.y - p.y) < c.rayon).length;
 
-const disponible = (m: Pick<Monde, 'sim'>, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
-/** La première recette dont on a tout, dans l'ensemble des réserves et des tas. */
-export const recetteTenue = (m: Pick<Monde, 'sim'>, recettes: readonly Contenu[]): Contenu | undefined => recettes.find((c) => entrees(c).every(([r, q]) => disponible(m, r) >= q - 1e-6));
+/** La première recette dont on a tout, dans l'ensemble des réserves et des tas, sans ce qui est mis de côté (`cote.ts`). */
+export const recetteTenue = (m: Pick<Monde, 'sim'>, recettes: readonly Contenu[]): Contenu | undefined => recettes.find((c) => entrees(c).every(([r, q]) => libreDe(m, r) >= q - 1e-6));
 /**
  * Le tas ou la réserve où se tenir pour s'y mettre : le plus proche qui a la matière la plus rare, et à quelle distance on y prend (`abordStock` :
  * on se tient au bord d'une meule, pas en son centre). On préfère ce qu'on peut atteindre ; `source` : le stock, pour en changer s'il est hors d'atteinte.
@@ -55,16 +55,7 @@ export function ouPrendre(m: Monde, c: Contenu, p: Vec): { x: number; y: number;
 /** Prend tout cela dans les réserves et les tas, pour s'en servir. Faux, et rien n'est pris, s'il en manque. */
 export function prelever(m: Monde, c: Contenu): boolean {
   if (!recetteTenue(m, [c])) return false;
-  for (const [r, voulu] of entrees(c)) {
-    let q = voulu;
-    for (const s of [...m.sim.stocks]) {
-      const n = s.genre === 'foyer' ? 0 : Math.min(q, quantite(s.contenu, r));
-      if (n <= 0) continue;
-      prendre(m, s, r, n);
-      noter(m, 'utilise', r, n);
-      q -= n;
-    }
-  }
+  for (const [r, q] of entrees(c)) prendreLibre(m, r, q, (n) => noter(m, 'utilise', r, n));
   return true;
 }
 export const recolter = (m: Monde, c: Contenu, x: number, y: number): void => {

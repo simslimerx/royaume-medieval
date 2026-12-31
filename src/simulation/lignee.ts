@@ -31,7 +31,8 @@ import { MAISONNEE, maisonnee } from './maisonnee-vie';
 import { heuresDAbri } from './meteo';
 import { type Monde, ajouterA, entrees, grille, mettre, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { rationsEnReserve, servir } from './richesse';
-import { poserASol, prendre } from './stocks';
+import { libreDe, prendreLibre } from './cote';
+import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Regard, deplaire, egal, refusDeTenue, regardDeFamille } from './tenue';
 import { trouverEntree } from './visites';
@@ -203,7 +204,7 @@ export function cadeauPour(m: Monde, c: Promis, bijou?: IdBijou): { cadeau: Cade
   if (reste > 0) return { raison: `Ton dernier cadeau est tout frais : attends ${jours(reste)}.` };
   if (bijou !== undefined) return !estBijou(bijou) || bijouxLibres(m, bijou) < 1 ? { raison: aucunBijou(estBijou(bijou) ? bijou : 'bijoux') } : { cadeau: { r: bijou, q: 1 }, aSonGout: true, dit: unBijou(bijou) };
   const { ressource, quantite: q } = OFFRIR[c.aime];
-  const la = m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, ressource)), 0);
+  const la = libreDe(m, ressource);
   if (la >= q - 1e-6) return { cadeau: { r: ressource, q }, aSonGout: true, dit: enClair(ressource, q) };
   if (aOffrir(m)) return { cadeau: { r: 'tapisserie', q: 1 }, aSonGout: true, dit: TAPISSERIE_DITE };
   if (rationsEnReserve(m, aDuFeu(m.etat)) >= PANIER + 1) return { cadeau: { r: 'panier', q: PANIER }, aSonGout: false, dit: 'un panier de vivres' };
@@ -222,10 +223,9 @@ export const offrirA = (recu: EtatJeu, id: string, bijou?: IdBijou): ResultatTac
     if (k.cadeau.r === 'panier') servir(m, k.cadeau.q, aDuFeu(m.etat));
     else if (k.cadeau.r === 'tapisserie') { const t = aOffrir(m); m.sim.ranges = m.sim.ranges!.filter((x) => x !== t); }
     else {
-      let reste = k.cadeau.q;
-      const { r } = k.cadeau;
-      noter(m, 'utilise', r, reste);
-      for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) { const n = Math.min(reste, quantite(s.contenu, r)); if (n > 0) prendre(m, m.sim.stocks.find((x) => x.id === s.id)!, r, n); reste -= n; }
+      const { r, q } = k.cadeau;
+      noter(m, 'utilise', r, q);
+      prendreLibre(m, r, q);
     }
     plaire(m, c, estBijou(k.cadeau.r) ? COUR.bijoux[k.cadeau.r] : k.aSonGout ? COUR.aSonGout : COUR.offrir, { offert: m.sim.pas });
     return { avis: k.aSonGout ? `Tu offres à ${c.nom} ${k.dit} : c’est tout à fait à son goût.` : `Tu offres à ${c.nom} ${k.dit}. ${Il(c.sexe)} te remercie.` };

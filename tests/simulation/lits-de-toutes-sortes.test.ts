@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEUBLES } from '../../src/donnees/meubles';
+import { D_ATELIER, MEUBLES } from '../../src/donnees/meubles';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
@@ -66,7 +66,8 @@ const maisons = ((): { e: EtatJeu; types: string[] }[] => {
     let e = maison([['harpe', 7, 6], ['paillasse', 1, 1.4], ['baquet', 3, 1.2]]);
     const types: string[] = [];
     for (const type of reste) pose: for (let y = 0.4; y < H - 2; y += 0.6) for (let x = 0.4; x < L; x += 0.6) {
-      const p = M.poserMeuble(e, { type, point: { x: o.x + x, y: o.y + y }, angle: 0 });
+      // Une tapisserie ne se commence pas sur place : elle sort de la réserve, déjà faite.
+      const p = M.poserMeuble(e, { type, point: { x: o.x + x, y: o.y + y }, angle: 0, ...(D_ATELIER.has(type) && { range: true as const }) });
       if (p.ok) { e = p.etat; types.push(type); break pose; }
     }
     if (!types.length) throw new Error(`rien ne se pose : ${reste.join()}`);

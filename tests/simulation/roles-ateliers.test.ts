@@ -112,6 +112,12 @@ describe('offrir une tapisserie', () => {
     const r = ok(S.offrirCadeau(e, f.id));
     expect(r.avis).toMatch(/une tapisserie.*leur goût/);
     expect(r.etat.simulation!.ranges).toEqual([]);
+    // Ce qu'elle aime est là, mais mis de côté pour un ouvrage : cela ne s'offre pas.
+    const plein = donner(vide, ressource, 200, vide.simulation!.personnes[0]!);
+    expect(S.offrirCadeau(plein, f.id).ok).toBe(true);
+    const avecFour: EtatJeu = { ...plein, exterieurs: [...plein.exterieurs, { id: 'ailleurs', type: 'four_fondeur', x: plein.simulation!.personnes[0]!.x + 60, y: plein.simulation!.personnes[0]!.y, angle: 0 } as unknown as EtatJeu['exterieurs'][number]] };
+    expect(S.offrirCadeau(avecFour, f.id).ok).toBe(true);
+    expect(refus(S.offrirCadeau(avecSim(avecFour, { fours: { fournees: [], file: [{ id: 'ouvrage-900', objetId: 'ailleurs', recette: 'acier', combien: 1, acquis: { [ressource]: 200 } }] } }), f.id))).toMatch(/Il te faut/);
     // Sans les rôles, comme avant.
     const { roles: _roles, ...s } = e.simulation!;
     expect(refus(S.offrirCadeau({ ...e, simulation: s }, f.id))).toMatch(/Il te faut/);

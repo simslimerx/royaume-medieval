@@ -94,6 +94,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const offres = v[s];
     return [
       offres.length ? std.cases(s, offres.map(offre(s))) : o.vide(s === 'vendre' ? 'Tu n’as rien qu’il achète pour le moment.' : 'Il n’a plus rien à vendre.'),
+      ...(s === 'vendre' ? v.gardes ?? [] : []).map(note),
       note(s === 'vendre' ? `Plus de ${MARCHAND.abondance} de la même chose : moitié prix.` : 'Ce que tu achètes est posé à ses pieds : tes gens le rangent.'),
       s === 'vendre' && v.aVendre.length ? h('section', '', h('h2', '', 'Tes meubles'), std.cases('meubles', v.aVendre.map(meuble))) : null,
     ];

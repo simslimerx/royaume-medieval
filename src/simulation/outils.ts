@@ -12,7 +12,8 @@ import { MAITRE } from './donnees/legendes';
 import { COMMANDES_OUTILS_MAX, FACONS, FACONS_AUX_BARRES, FORGE, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
 import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
-import { combustiblePour } from './fours';
+import { libreDe, prendreLibre, retenuPour } from './cote';
+import { combustiblePour, direMisDeCote } from './fours';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, fermer, memoire, noter, nouvelId, ouvrir, quantite, rangDe, remplacer, version } from './monde';
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
@@ -291,8 +292,7 @@ export function entretenirOutil(m: Monde, t: Travail, heures: number): boolean {
 
 // ───────────── Commander un outil (`j:`) ─────────────
 
-const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
-const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - enStock(m, r); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
+const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - libreDe(m, r); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
 const estLegende = (q: IdQualite): q is 'mithril' | 'runite' => QUALITES[q].rang === 4;
 /** Ce qu'un outil demande. Fours allumés : des barres, et le charbon de bois ou de la mine que l'on a. */
 function matieresDe(m: Monde, q: IdQualite): Quantites {
@@ -327,6 +327,8 @@ function forge(m: Monde, q: IdQualite): { x: number; y: number; portee: number }
 function refusCommande(m: Monde, c: CommandeOutil, sauf?: string): string | null {
   const materiaux = (): string | null => {
     const l = c.fait > 0 ? [] : manque(m, matieresDe(m, c.qualite));
+    const retenu = l.length ? retenuPour(m, matieresDe(m, c.qualite)) : undefined;
+    if (retenu) return direMisDeCote(m, retenu);
     return l.length ? `Il manque ${l.join(', ')} pour ${un(c.outil)} ${QUALITES[c.qualite].de}${c.qualite === 'bois' ? ' : ramasse des branches au pied d’un arbre' : ''}.` : null;
   };
   if (c.qualite === 'bois') return materiaux();
@@ -362,16 +364,7 @@ export function forgerOutil(m: Monde, t: Travail, heures: number): boolean {
   if (c.fait <= 0) {
     const materiaux = matieresDe(m, c.qualite);
     if (manque(m, materiaux).length) return true;
-    for (const [r, q] of entrees(materiaux)) {
-      let reste = q;
-      for (const s of [...m.sim.stocks]) {
-        const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(m.sim.stocks.find((x) => x.id === s.id)?.contenu ?? {}, r));
-        if (n <= 0) continue;
-        prendre(m, m.sim.stocks.find((x) => x.id === s.id)!, r, n);
-        reste -= n;
-      }
-      noter(m, 'utilise', r, q);
-    }
+    for (const [r, q] of entrees(materiaux)) { prendreLibre(m, r, q); noter(m, 'utilise', r, q); }
   }
   const fait = c.fait + heures;
   if (fait < t.heures) return ecrire(m, { commandes: etat(m).commandes.map((x) => (x === c ? { ...c, fait } : x)) }), false;

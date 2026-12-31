@@ -8,6 +8,7 @@ import {
   prolongerLaHalte,
   quitterLEtal,
   sArreterALEtal,
+  litADonner,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
@@ -25,6 +26,7 @@ import { creuxSous } from './creux';
 import { type TasTouche, enPlein, estDessous, ouEstLeTas, sansMarque, tasSous } from './tas';
 import { preSous, vueEnclos } from './elevage';
 import { SEUIL_GLISSER } from './gestes';
+import { type PastilleDeLit, contoursDesLits, pastillesDesLits } from './lits';
 import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
 import { offreOutil } from './outillage';
@@ -173,6 +175,8 @@ export class Recolte {
   }
   /** Le prochain toucher désigne un endroit : où conduire, où attacher. */
   pointage: ReturnType<typeof demandePointee> = null;
+  /** Au pied de chaque lit que l'on voit, l'initiale de son dormeur. La même liste tant que rien ne change. */
+  lits: readonly PastilleDeLit[] = [];
   pointer(p: Vec): void {
     const { pointage: d } = this;
     if (!d) return;
@@ -483,9 +487,11 @@ export class Recolte {
     else if (l.geste === 'semer' && l.culture && c0 && 'semer' in c0) this.choisirCulture(l.culture, c0.semer);
     else if (l.geste === 'terre') this.s.prendreTerre(id === 'pinceau-remblayer' ? 'remblayer' : id === 'pinceau-pre' || id === 'semer-pre' ? 'pre' : 'creuser');
     else if (l.geste === 'roche') this.s.prendreTerre(id === 'roche-galerie' ? 'galerie' : id === 'roche-carriere' ? 'carriere' : 'salle');
-    else if (l.geste === 'pointer' && c0 && ('beteId' in c0 || 'charretteId' in c0 || 'caravane' in c0 || 'sacId' in c0)) {
+    else if (l.geste === 'pointer' && c0 && ('beteId' in c0 || 'charretteId' in c0 || 'caravane' in c0 || 'sacId' in c0 || 'personneId' in c0)) {
       const d = demandePointee(id, c0);
       if (d) this.pointage = d;
+      // Sous un toit fermé, on ne verrait pas les lits à toucher.
+      if (d?.lits) for (const m of new Set(this.etat.meubles.flatMap((f) => (f.maisonId !== null && litADonner(this.etat, f.id) ? [f.maisonId] : [])))) if (!this.s.toits.has(m)) this.s.basculerToitDe(m);
       this.s.ouvrir(null);
     }
     else if (l.geste === 'battant' && c0 && 'battantId' in c0) this.s.basculerPorte(c0.battantId);
@@ -657,6 +663,7 @@ export class Recolte {
 
   /** Contours de la chose dont la carte est ouverte. */
   contours(): Vec[][] {
+    if (this.pointage?.lits) return contoursDesLits(this.etat);
     return this.contoursDe(this.ouverte);
   }
   contoursDe(c: CibleAgir | null = this.cible): Vec[][] {
@@ -692,6 +699,7 @@ export class Recolte {
       const q = ouEstBete(etat, c);
       return q ? [rond(q.x, q.y, 'beteId' in c ? 0.9 : 1.5)] : [];
     }
+    if ('lit' in c) return this.contoursDe({ meubleId: c.lit });
     if ('battantId' in c || 'cuisine' in c || 'trousse' in c || 'outil' in c || ('semer' in c && c.semer === null)) return [];
     const parcelleId = 'parcelleId' in c ? c.parcelleId : 'semer' in c ? c.semer : null;
     if ('chose' in c) return c.chose.genre === 'maison' ? [] : [contourCible(etat, c.chose)?.points ?? []].filter((k) => k.length);
@@ -737,6 +745,8 @@ export class Recolte {
     const ailleurs = [...rangs.values()].filter((l) => /^[cp]:/.test(l.cle) && l.ou).map((l) => ({ ...l.ou!, part: Math.round((l.part ?? 0) * 60) / 60, ...(l.rang && { rang: l.rang }) }));
     const travaux = [...marques, ...ailleurs];
     if (JSON.stringify(travaux) !== JSON.stringify(this.travaux)) this.travaux = travaux;
+    const lits = pastillesDesLits(etat, new Set(s.toitsOuverts()));
+    if (JSON.stringify(lits) !== JSON.stringify(this.lits)) this.lits = lits;
     // Une fois par seconde suffit, et c'est la lecture la plus lourde.
     if ((this.tour = !this.tour)) this.ecouter(alertes(etat));
     this.surveillerChamps();

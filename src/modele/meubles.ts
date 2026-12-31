@@ -1,4 +1,4 @@
-import { MEUBLES } from '../donnees/meubles';
+import { D_ATELIER, MEUBLES } from '../donnees/meubles';
 import type { Cible, EtatJeu, MeublePose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { type EtatModele, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
@@ -21,6 +21,9 @@ export const TAILLE_TAPIS = { min: 0.4, max: 8 } as const;
 const cible = (meubleId: string): Cible => ({ genre: 'meuble', meubleId });
 const zoneDe = (p: Vec, angle: number, t: { l: number; h: number }): Vec[] => rectangle(p.x, p.y, t.l, t.h, angle);
 
+/** Un meuble précieux se fait à son atelier (`meubleDAtelier`) : on n'en commence pas à sa place. Dans l'Atelier libre, sans règles, tout se pose. */
+export const refusDAtelier = (etat: EtatJeu, type: string): string | null =>
+  etat.simulation?.fours && D_ATELIER.has(type) ? 'Cela se fait à un atelier : une fois fini, place-le depuis « En réserve ».' : null;
 /** Pose le meuble (monde) à la place valable la plus proche, et le rattache à la maison sous lui. */
 function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): MeublePose | { raison: string; zone?: Vec[] } {
   if (!estPoint(point) || !Number.isFinite(angle)) return { raison: POSITION_ILLISIBLE };
@@ -74,9 +77,10 @@ const propre = (o: ApparenceMeuble): ApparenceMeuble => {
 };
 
 /** Pose un nouveau meuble, centré sur `point`. */
-export function poserMeuble(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; graine?: number } & ApparenceMeuble): ResultatDetaille {
+/** `range` : il est déjà fait, on le ressort de la réserve. */
+export function poserMeuble(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; graine?: number; range?: true } & ApparenceMeuble): ResultatDetaille {
   const { type, point, angle = 0 } = demande;
-  const erreur = erreurApparence(type, demande);
+  const erreur = erreurApparence(type, demande) ?? (demande.range ? null : refusDAtelier(etat, type));
   if (erreur) return echec(erreur);
   const n = numeros(etat);
   const id = n.id('meuble');
@@ -144,6 +148,8 @@ export function changerMeuble(etat: EtatJeu, meubleId: string, choix: ApparenceM
 export function dupliquerMeuble(etat: EtatJeu, meubleId: string, decalage?: Vec): ResultatDetaille {
   const m = trouver(etat, meubleId);
   if (!m) return echec(INTROUVABLE.meuble);
+  const refus = refusDAtelier(etat, m.type);
+  if (refus) return echec(refus);
   const pose = poseMonde(etat, m);
   const t = tailleMeuble(m);
   const [c, s] = [Math.cos(pose.angle), Math.sin(pose.angle)];

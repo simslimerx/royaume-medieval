@@ -399,7 +399,7 @@ describe('la fenêtre d’un atelier dehors', () => {
     for (const [k, v] of Object.entries(faussePage())) vi.stubGlobal(k, v);
     const ouvrir = (e: EtatJeu) => {
       const j = jeu(e, 46, 7);
-      const f = tiroirAtelier(j.s, { poser: () => {}, oublier: () => {} } as unknown as Peintre, () => {});
+      const f = tiroirAtelier(j.s, { poser: () => {}, oublier: () => {} } as unknown as Peintre, { ranger: () => {}, babillard: () => {} });
       const tous = (): FauxElement[] => (f.corps as unknown as FauxElement).tous();
       const cle = (c: string) => tous().find((x) => x.dataset['cle'] === c);
       const toucher = (c: string): void => { cle(c)!.click(); f.rafraichir(); };

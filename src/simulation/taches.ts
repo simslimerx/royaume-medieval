@@ -23,7 +23,8 @@ import { CHAMP, TRAVAUX } from './donnees/travaux';
 import { OISIF, nouvellePersonne } from './gens';
 import { caseLibre, coutCase, grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, entrees, estVide, fermer, noter, nouvelId, ouvrir, publier, quantite, remplacer, retirer, ajouterA } from './monde';
-import { contenancePour, placePour, prendre, stockDe } from './stocks';
+import { libreDe, prendreLibre } from './cote';
+import { contenancePour, placePour, stockDe } from './stocks';
 import { placeDuTas, sacPorte } from './tas';
 import { CONSIGNES_MAX, ORDRES_MAX } from './donnees/vocations';
 import { recevoirCaravane } from './caravane';
@@ -503,20 +504,10 @@ export const visiteursActifs = (etat: EtatJeu): boolean => !!etat.simulation?.vi
 /** Retire des ressources des réserves et des tas, pour s'en servir. Refusé en bloc s'il en manque. Servira aux chantiers. */
 export const depenser = (etat: EtatJeu, quoi: Contenu): ResultatTache =>
   commander(etat, (m) => {
-    const sources = (r: IdRessource) => m.sim.stocks.filter((s) => s.genre !== 'foyer' && quantite(s.contenu, r) > 0);
     for (const [r, q] of entrees(quoi)) {
-      const a = sources(r).reduce((s, x) => s + quantite(x.contenu, r), 0);
+      const a = libreDe(m, r);
       if (!(q >= 0) || a < q - 1e-6) return { raison: `Il manque ${AVEC_ARTICLE[r]} : ${Math.floor(a + 1e-6)} sur ${Math.ceil(q - 1e-6)}.` };
     }
-    for (const [r, q0] of entrees(quoi)) {
-      let q = q0;
-      for (const s of sources(r)) {
-        const n = Math.min(q, quantite(s.contenu, r));
-        if (n <= RIEN) continue;
-        prendre(m, s, r, n);
-        noter(m, 'utilise', r, n);
-        q -= n;
-      }
-    }
+    for (const [r, q] of entrees(quoi)) prendreLibre(m, r, q, (n) => noter(m, 'utilise', r, n));
     return undefined;
   });

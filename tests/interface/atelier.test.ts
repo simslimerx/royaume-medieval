@@ -30,10 +30,10 @@ describe('ce qu’elle dit', () => {
     expect(chose(v, 'pain')).toMatchObject({ temps: expect.stringMatching(/^\d+ h$/), detail: expect.stringMatching(/^\d+ h de travail, puis 8 h d’attente$/), par: 'Toi', matieres: [{ ressource: 'farine', faut: 2, a: 6 }, { ressource: 'bois', faut: 2 }], qui: { toi: true, sait: false } });
     expect(chose(v, 'pain').empeche).toBeUndefined();
   });
-  it('un métier obligatoire qui manque : les matières restent lisibles, et l’on ne peut pas commander', () => {
+  it('un métier obligatoire qui manque : les matières restent lisibles, et l’on dit qui il faut', () => {
     const v = lire(seul.e, 'four_fondeur');
     expect(v).toMatchObject({ dit: 'Personne', qui: null, sans: { titre: 'Pas de fondeur chez toi' }, probleme: null });
-    expect(chose(v, 'fer')).toMatchObject({ empeche: 'Il faut un fondeur', par: 'un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
+    expect(chose(v, 'fer')).toMatchObject({ qui: null, mains: [], par: 'un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
     expect(v.sections.map((s) => s.titre)).toEqual(['À fondre', 'Alliages']);
   });
   it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
@@ -65,18 +65,35 @@ describe('ce qu’elle dit', () => {
 });
 
 describe('commander', () => {
-  it('trois d’un coup, puis la même encore, neuf au plus ; autre chose attend la fin', () => {
+  it('trois d’un coup, puis autre chose à la suite ; neuf de chaque au plus ; oublier et renoncer', () => {
     const o = id('metier_tisser');
+    const v0 = A.lireAtelier(garni.e, o)!;
     const e = ok(A.commander(garni.e, o, 'tissu_laine', 3)).etat;
     const v = A.lireAtelier(e, o)!;
-    expect([v.ouvrage?.nom, v.suite[0]?.fois, A.encorePossible(v, 'tissu_laine')]).toEqual(['Tissu de laine', 2, 6]);
-    expect(chose(v, 'tissu_fil').empeche).toMatch(/Un ouvrage à la fois/);
-    const f = ok(A.commander(e, o, 'tissu_laine', 6)).etat;
-    expect(A.lireAtelier(f, o)!.suite[0]!.fois).toBe(8);
-    expect(A.commander(f, o, 'tissu_laine', 1)).toEqual({ ok: false, raison: 'Neuf de chaque, au plus.' });
-    const g = ok(A.oublierSuite(f, v.ouvrage!.id)).etat;
+    expect([v.ouvrage?.nom, v.ouvrage?.fois, v.suite, A.encorePossible(v, 'tissu_laine')]).toEqual(['Tissu de laine', 3, [], 6]);
+    expect(A.lireAtelier(ok(A.commander(e, o, 'tissu_laine', 2)).etat, o)!).toMatchObject({ ouvrage: { fois: 5 }, suite: [] });
+    expect(A.direCommande(v0, v, chose(v0, 'tissu_laine'), 3)).toBe('Aubin s’y met, 3 fois.');
+    // Du fil, il en manque : il attend, et laisse passer le reste.
+    const f = ok(A.commander(e, o, 'tissu_fil', 1)).etat;
+    const w = A.lireAtelier(f, o)!;
+    expect(w.suite.at(-1)).toMatchObject({ nom: 'Tissu de fil', etat: 'Attend : fil de laine', attend: true });
+    expect(A.direCommande(v, w, chose(v, 'tissu_fil'), 1)).toBe('C’est noté : il attendra ce qui manque.');
+    expect(A.commander(f, o, 'tissu_laine', 7)).toEqual({ ok: false, raison: 'Neuf de chaque, au plus.' });
+    expect(A.lireAtelier(ok(A.derniere(f, w.ouvrage!)).etat, o)!.ouvrage!.fois).toBe(1);
+    const g = ok(A.oublier(f, w.suite[0]!)).etat;
     expect(A.lireAtelier(g, o)!.suite).toEqual([]);
-    expect(A.lireAtelier(ok(A.renoncer(g, v.ouvrage!.id)).etat, o)!.ouvrage).toBeNull();
+    expect(A.lireAtelier(ok(A.renoncer(g, v.ouvrage!.id)).etat, o)!).toMatchObject({ ouvrage: null, suite: [] });
+  });
+  it('sans artisan, on commande d’avance ; avec lui et toi, on choisit qui', () => {
+    const o = id('four_fondeur');
+    const v = lire(seul.e, 'four_fondeur');
+    const w = A.lireAtelier(ok(A.commander(seul.e, o, 'fer', 1)).etat, o)!;
+    expect(w).toMatchObject({ ouvrage: null, suite: [{ nom: 'Fer', etat: 'En attente d’un fondeur', attend: true }] });
+    expect(A.direCommande(v, w, chose(v, 'fer'), 1)).toBe('C’est noté : un fondeur s’y mettra en arrivant.');
+    const c = chose(lire(garni.e, 'four_banal'), 'pain');
+    expect(c.mains.map((q) => [q.nom, q.quantite])).toEqual([['Aubin', 20], ['Toi', 16]]);
+    const pain = ok(A.commander(garni.e, id('four_banal'), 'pain', 2, S.ID_JOUEUR)).etat;
+    expect(S.lireFours(pain)!.fours.find((f) => f.objetId === id('four_banal'))!.fournee).toMatchObject({ pour: S.ID_JOUEUR, fois: 2 });
   });
   it('la valeur des matières dit s’il faut demander « Oui »', () => {
     expect(chose(lire(garni.e, 'metier_tisser'), 'tissu_laine').valeur).toBeGreaterThan(0);
@@ -144,27 +161,37 @@ describe('à l’écran', () => {
     const e = paysDAteliers({ metiers: ['fondeur', 'tisserand'] }).e;
     const t = devant(e, 'four_fondeur');
     t.s.recolte.ouvrir({ exterieurId: id('four_fondeur') }, t.p);
-    const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, () => {});
+    const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, { ranger() {}, babillard() {} });
     c.rafraichir();
     const corps = c.corps as unknown as FauxElement;
     const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;
     expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur.*Rien en cours.*À fondre.*Fer.*Alliages.*Bronze/s);
-    // Bronze : huit cuivres et deux étains valent plus de cent pièces.
-    bouton('commander/bronze').click();
-    expect(corps.textContent).toMatch(/Commander \?.*pièces de matières/s);
-    expect(S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.fournee).toBeUndefined();
-    bouton('oui/commander/bronze').click();
-    expect(S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!.fournee?.recette).toBe('bronze');
-    expect(t.s.message?.texte).toBe('C’est noté : il attendra ce qui manque.');
-    // Y renoncer, puis deux barres de fer d'un coup.
+    // Bronze : il manque du cuivre, que ce four sait faire ; les deux valent plus de cent pièces.
+    const four = () => S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!;
+    expect(corps.textContent).toMatch(/Il faut 5\u00a0barres de cuivre\u00a0: les faire d’abord/);
+    bouton('deux/bronze').click();
+    expect(corps.textContent).toMatch(/Commander les deux.\?.*pièces de matières/s);
+    expect([four().fournee, four().file]).toEqual([undefined, []]);
+    bouton('oui/deux/bronze').click();
+    expect(four()).toMatchObject({ fournee: { recette: 'cuivre', fois: 2, afin: 'Bronze' }, file: [{ recette: 'bronze', phrase: 'Après le cuivre' }] });
+    expect(corps.textContent).toMatch(/Cuivre, 2.fois.*pour.: bronze.*Bronze.*Après le cuivre/s);
+    // Oublier l'un et l'autre, puis du fer, deux fois d'un coup.
+    const attend = four().file[0]!;
+    bouton(`suite/${attend.id}`).click();
+    bouton(`suite/${attend.id}/oublier`).click();
     bouton('ouvrage/cours').click();
     bouton('cours/annuler').click();
+    // Du plomb : il n'y en a pas le minerai. Commandé, il attend.
+    bouton('commander/plomb').click();
+    expect(t.s.message?.texte).toBe('C’est noté : il attendra ce qui manque.');
+    bouton(`suite/${four().file[0]!.id}`).click();
+    bouton(`suite/${four().file[0]!.id}/oublier`).click();
     bouton('chose/fer').click();
     bouton('combien/+').click();
     expect(corps.textContent).toMatch(/Commander 2/);
     bouton('commander-n/fer').click();
     const v = A.lireAtelier(t.s.partie.etat, id('four_fondeur'))!;
-    expect([v.ouvrage?.recette, v.suite[0]?.fois]).toEqual(['fer', 1]);
+    expect([v.ouvrage?.recette, v.ouvrage?.fois]).toEqual(['fer', 2]);
     vi.unstubAllGlobals();
   });
 });

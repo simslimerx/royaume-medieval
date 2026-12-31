@@ -37,7 +37,7 @@ async function fenetre(e: EtatJeu, x: { id: string; p: { x: number; y: number } 
   const t = telephone(e);
   t.s.changerOutil('agir');
   t.s.recolte.ouvrir(e.meubles.some((m) => m.id === x.id) ? { meubleId: x.id } : { exterieurId: x.id }, x.p);
-  const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, () => {});
+  const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, { ranger: () => {}, babillard: () => {} });
   c.rafraichir();
   const corps = c.corps as unknown as FauxElement;
   return { t, corps, bouton: (cle: string) => corps.tous().find((b) => b.balise === 'button' && b.dataset['cle'] === cle) };
@@ -88,10 +88,10 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
 
     f.bouton(`chose/${premiere.recette}`)!.click();
     const d = avec(f.corps, 'detail-atelier')[0]!;
-    expect(d.textContent).toMatch(/Aubin le fera.* de travail.*Toujours en garder/s);
+    expect(d.textContent).toMatch(/Aubin.* de travail.*Toujours en garder/s);
     // Les cases, qui le fera, combien et Commander, garder : toujours, et dans cet ordre.
     const blocs = enfants(d).map((y) => classe(y)).filter((c) => /cases-atelier|qui-atelier|acte-atelier|garde-atelier/.test(c));
-    expect(blocs).toEqual(['cases-atelier', 'ligne-r qui-atelier', 'acte-atelier', 'ligne-r garde-atelier']);
+    expect(blocs).toEqual(['cases-atelier', 'qui-atelier', 'acte-atelier', 'ligne-r garde-atelier']);
 
     const lance = ok(A.commander(x.e, x.id, premiere.recette, 1)).etat;
     const g = await fenetre(lance, x);

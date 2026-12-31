@@ -1,15 +1,16 @@
 import type { Peintre } from '../../../catalogue/peintre';
+import { METIERS } from '../../../donnees/metiers';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
-import { type ChoseVue, type MatiereVue, type OuvrageVue, type QuiVue, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, dOuVient, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, oublierSuite, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
+import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, derniere, oublier, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { creerChampNom } from '../champNom';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
-import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
-import { allerA, gens, lieuDe, menerFournee, nomDonne, pancarteDuLieu, reglerAtelier } from '../lectures';
+import { allerA, avancerOuvrage, chercherMetier, gens, lieuDe, menerFournee, nomDonne, pancarteDuLieu, reglerAtelier, retirerAvis } from '../lectures';
 import { insecables, nouer } from '../mode';
 import { imageRessource, portrait } from '../royaume/images';
+import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
 import { type BoutonStandard, creerStandard } from '../royaume/standard';
 import type { Session } from '../session';
 import { cleTenue, rendreLeClavier } from '../tenirClavier';
@@ -23,13 +24,16 @@ import { vignette } from './etagere';
  */
 type Rendu = Parameters<Session['recolte']['appliquer']>[0];
 const RELIRE = 500;
+/** Après une commande, les touchers du même élan, au même endroit, ne comptent pas (ms, px). Ailleurs, le doigt l'a voulu. */
+const ELAN = 450;
+const PRES = 28;
 const SEUL = 'chose';
 /** Une icône par idée, la même dans tous les ateliers. */
 export const IDEES = { duree: 'heure', artisan: 'moi', travail: 'marteau', attente: 'pause', manque: 'alerte', garder: 'reserve' } as const;
 type Idee = keyof typeof IDEES;
 
-/** `ranger` : ouvre Construire sur les rangements. */
-export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void): Contenu & { suivre(maintenant: number): void } {
+/** `ranger` : ouvre Construire sur les rangements ; `babillard` : un babillard en main. */
+export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard }: { ranger: () => void; babillard: () => void }): Contenu & { suivre(maintenant: number): void; fermee(): void } {
   const [tete, corps] = [h('header', 'tete-atelier'), h('div', 'corps-atelier')];
   // Un atelier dehors est un lieu : son nom s'écrit ici, à la place du reste, comme dans les petits menus (`champNom.ts`).
   let avis = '';
@@ -47,8 +51,30 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   let combien = 1;
   let hauteur = 0;
   let parle: IdRessource | null = null;
+  /** Qui le fera ; null : celui que le jeu propose. */
+  let choisi: string | null = null;
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
+  // Commander redessine la liste. Le second toucher d'un même élan tombe alors sur une autre ligne : personne ne l'a voulu, il ne compte pas (comme dans Construire, `rebond.ts`).
+  let calme = -Infinity;
+  let doigt = { x: 0, y: 0 };
+  element.addEventListener('click', (e) => {
+    // `detail` à zéro : le clavier, ou un lecteur d'écran.
+    if (!(e.detail > 0)) return;
+    if (performance.now() >= calme || Math.hypot(e.clientX - doigt.x, e.clientY - doigt.y) > PRES) return void (doigt = { x: e.clientX, y: e.clientY });
+    calme = performance.now() + ELAN;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, { capture: true });
+  /** Ce qui change au-dessus de cette ligne ne la fait pas bouger sous le doigt. */
+  const sansBouger = (recette: string, f: () => void): void => {
+    const haut = (): number | undefined => corps.querySelector<HTMLElement>(`[data-cle="chose/${recette}"]`)?.getBoundingClientRect().top;
+    const avant = haut();
+    f();
+    const apres = haut();
+    if (element.parentElement && avant !== undefined && apres !== undefined) element.parentElement.scrollTop += apres - avant;
+    calme = performance.now() + ELAN;
+  };
   // On touche autre chose : une question restée ouverte s'en va.
   element.addEventListener('click', (e) => { const b = (e.target as Element | null)?.closest?.<HTMLElement>('button'); if (!b?.dataset.cle?.startsWith('oui/')) std.oublierQuestion(b?.dataset.cle); }, { capture: true });
 
@@ -84,9 +110,28 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
     return ok;
   };
   const etat = () => s.partie.etat;
+  /** Le premier proposé est celui du jeu : ne rien en dire laisse l'ouvrage à qui sera là. */
+  const pourQui = (c: ChoseVue): string | undefined => (choisi !== null && choisi !== c.mains[0]?.id && c.mains.some((q) => q.id === choisi) ? choisi : undefined);
+  const lancerLesDeux = (c: ChoseVue, n: number, d: DabordVu, pour?: string): void => {
+    sansBouger(c.recette, () => {
+      if (!faire(commanderLesDeux(etat(), vue!.objetId, c.recette, n, pour), `C’est noté : d’abord ${petit(d.nom)}, puis ${petit(c.nom)}.`)) return;
+      combien = 1;
+      plis.refermer();
+      plis.basculer('suite');
+      peindre(true);
+    });
+  };
+  /** « Les deux », et la question dessous dès cent pièces pour l'ensemble. */
+  const lesDeux = (c: ChoseVue, n: number, d: DabordVu, cle: string, ouvert: boolean, pour?: string): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
+    const valeur = c.valeur * n + d.valeur;
+    return std.demanderOui({ bouton: { texte: ouvert ? 'Commander les deux' : 'Les deux', cle, dit: `Commander les deux : ${petit(d.nom)}, puis ${petit(c.nom)}`, faire: () => lancerLesDeux(c, n, d, pour) }, question: 'Commander les deux ?', sous: `Pour ${nombre(valeur)} pièces de matières`, sansRetour: fautDemander({ cout: valeur }) });
+  };
   const lancer = (c: ChoseVue, n: number): void => {
     const avant = vue!;
-    if (faire(commander(etat(), avant.objetId, c.recette, n), direCommande(avant, c, n))) { combien = 1; element.parentElement?.scrollTo?.({ top: 0 }); peindre(true); }
+    const pour = pourQui(c);
+    const r = commander(etat(), avant.objetId, c.recette, n, pour);
+    const apres = r.ok && lireAtelier(r.etat, avant.objetId);
+    sansBouger(c.recette, () => { if (faire(r, apres ? direCommande(avant, apres, c, n, pour) : undefined)) { combien = 1; peindre(true); } });
   };
   /** Commander, et la question dessous dès cent pièces de matières. */
   const demande = (c: ChoseVue, n: number, cle: string, ouvert: boolean): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
@@ -126,14 +171,25 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
     return e;
   }));
   const phrase = (texte: string, classe = ''): HTMLElement => h('p', `sous-atelier ${classe}`.trim(), insecables(texte));
+  /** Qui le fera : toujours la même barre, qu'il y ait le choix ou non, et le détail de celui qui est choisi dessous. */
   function qui(c: ChoseVue): HTMLElement {
-    const q = c.qui;
-    const p = h('p', '', h('b', '', q ? (q.toi ? 'Tu le feras' : `${q.nom} le fera`) : `Il faut ${c.par}`), h('span', 'doux', nouer(`${direSortie(c.sort)} : ${c.detail}`)));
-    return h('div', 'ligne-r qui-atelier', tete1('qui', q), p);
+    const l = c.mains.length ? c.mains : [{ id: '', nom: c.par, toi: false, temps: c.temps, detail: c.detail, quantite: c.sort.quantite }];
+    const pris = l.find((x) => x.id === choisi) ?? l[0]!;
+    const s2 = h('div', 'segments mains-atelier', ...l.map((x) => {
+      const b = bouton('', () => { choisi = x.id; peindre(true); }, h('b', '', nouer(x.nom)), h('span', '', nouer(`${x.temps}, ×${nombre(x.quantite)}`)));
+      b.dataset.cle = `qui/${x.id}`;
+      b.disabled = !c.mains.length;
+      b.setAttribute('aria-pressed', String(x === pris && !b.disabled));
+      b.setAttribute('aria-label', `${x.toi ? 'Tu le feras' : c.mains.length ? `${x.nom} le fera` : `Il faut ${x.nom}`} : ${x.temps}, ${direSortie({ ...c.sort, quantite: x.quantite })}`);
+      return b;
+    }));
+    s2.setAttribute('role', 'group');
+    s2.setAttribute('aria-label', 'Qui le fera');
+    return h('div', 'qui-atelier', s2, phrase(`${direSortie({ ...c.sort, quantite: pris.quantite })} : ${pris.detail}`));
   }
   function garde(c: ChoseVue): HTMLElement[] {
     const g = lireGarde(etat(), vue!, c);
-    if (!g) return [h('div', 'ligne-r garde-atelier', idee('garder', 'nul-atelier'), h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', 'Se fait seulement sur commande')))];
+    if (!g) return [h('div', 'ligne-r garde-atelier', idee('garder', 'nul-atelier'), h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', insecables(c.sort.meuble ? 'Fini, il ira en réserve : place-le depuis Construire' : 'Se fait seulement sur commande'))))];
     if (!g.ici) return [h('div', 'ligne-r garde-atelier', idee('garder', 'nul-atelier'), h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', insecables('Aucun rangement ne garde cela'))), std.bouton({ texte: 'Poser', cle: 'garder/poser', dit: 'Poser un rangement', clair: true, faire: ranger }))];
     const { ici } = g;
     const regler = (n: number) => (): void => void faire(reglerGarde(etat(), g, n));
@@ -146,29 +202,30 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   function detail(c: ChoseVue): HTMLElement {
     const manque = c.matieres.find((m) => m.ressource === parle) ?? c.matieres.find((m) => m.a < m.faut * combien);
     const max = Math.max(1, Math.min(PAR_CHOSE, encorePossible(vue!, c.recette)));
-    const { bouton: b, question } = demande(c, combien, `commander-n/${c.recette}`, true);
+    const d = c.empeche || assezPour(c, combien) ? null : dabordVu(etat(), vue!.objetId, c.recette, combien, pourQui(c));
+    const { bouton: b, question } = d ? lesDeux(c, combien, d, `deux-n/${c.recette}`, true, pourQui(c)) : demande(c, combien, `commander-n/${c.recette}`, true);
     b.classList.add('tout');
     const changer = (n: number) => (): void => { combien = n; peindre(true); };
-    return h('div', 'detail-atelier', cases(c), manque ? phrase(dOuVient(etat(), manque.ressource)) : null, qui(c),
+    return h('div', 'detail-atelier', cases(c), d ? h('p', 'sous-atelier', h('b', '', nouer(d.phrase)), h('br', ''), nouer(`${d.nom}, ${d.temps}`)) : manque ? phrase(dOuVient(etat(), manque.ressource)) : null, qui(c),
       h('div', 'acte-atelier', compteur('combien', `Combien, ${c.nom}`, String(combien), combien > 1 ? changer(combien - 1) : null, combien < max ? changer(combien + 1) : null), b), ...question,
-      c.empeche && c.qui ? phrase(`${c.empeche.replace(/\.$/, '')}.`) : !assezPour(c, combien) && !c.empeche ? phrase('Commandé, il attendra ce qui manque.') : null, ...garde(c));
+      !d && !c.empeche && !assezPour(c, combien) ? phrase('Commandé, il attendra ce qui manque. Le reste passe avant.') : null, ...garde(c));
   }
   function ligne(c: ChoseVue): HTMLElement[] {
     const ouverte = plis.choisi(SEUL) === c.recette;
     const assez = assezPour(c, 1);
-    const nom = bouton('nom-atelier', () => { plis.choisir(SEUL, c.recette); [combien, parle] = [1, null]; peindre(true); if (plis.choisi(SEUL)) montrer('.detail-atelier'); }, h('b', '', nouer(c.nom)), matieres(`ligne/${c.recette}`, c.matieres), infos(c.temps, c.par, !!c.qui));
+    const nom = bouton('nom-atelier', () => { plis.choisir(SEUL, c.recette); [combien, parle, choisi] = [1, null, null]; peindre(true); if (plis.choisi(SEUL)) montrer('.detail-atelier'); }, h('b', '', nouer(c.nom)), matieres(`ligne/${c.recette}`, c.matieres), infos(c.temps, c.par, !!c.qui), c.dabord && !ouverte ? h('span', 'doux', nouer(c.dabord.phrase)) : null);
     nom.dataset.cle = `chose/${c.recette}`;
     nom.setAttribute('aria-expanded', String(ouverte));
-    const d = ouverte ? null : demande(c, 1, `commander/${c.recette}`, false);
+    const d = ouverte ? null : c.dabord ? lesDeux(c, 1, c.dabord, `deux/${c.recette}`, false) : demande(c, 1, `commander/${c.recette}`, false);
     return [h('div', `ligne-r chose-atelier${assez || ouverte ? '' : ' pale-atelier'}`, donne(`chose/${c.recette}`, c.sort, nom), nom, d?.bouton ?? null), ...(d?.question ?? []), ...(ouverte ? [detail(c)] : [])];
   }
   const petits = (...l: (BoutonStandard | null)[]): HTMLElement => h('div', 'petits-atelier', ...l.map((b) => b && std.bouton(b)));
   /** Rien en cours : la même place, la même forme. */
   const libre = (): HTMLElement => h('div', 'ligne-r cours-atelier', idee('travail', 'nul-atelier'), h('p', '', h('b', '', 'Rien en cours'), h('span', 'doux', 'Choisis dessous ce qu’il faut faire')));
-  const message = (i: Idee, gras: string, sous: string): HTMLElement => cadre(h('div', `ligne-r message-atelier${i === 'manque' ? ' mal-r' : ''}`, idee(i, 'nul-atelier'), h('p', '', h('b', i === 'manque' ? 'manque-r' : '', insecables(gras)), sous ? h('span', 'doux', insecables(sous)) : null)));
+  const message = (i: Idee, gras: string, sous: string, geste: HTMLElement | null = null): HTMLElement => cadre(h('div', `ligne-r message-atelier${i === 'manque' ? ' mal-r' : ''}`, idee(i, 'nul-atelier'), h('p', '', h('b', i === 'manque' ? 'manque-r' : '', insecables(gras)), sous ? h('span', 'doux', insecables(sous)) : null), geste));
   function ouvrage(o: OuvrageVue): HTMLElement[] {
     const la = plis.choisi('ouvrage') === 'cours';
-    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', 'cours'); peindre(true); }, h('b', '', nouer(o.nom)), info(o.mal ? 'manque' : o.avance ? 'travail' : 'attente', o.etat, `etat-atelier${o.mal ? ' manque-r' : ''}`), std.jauge(o.part), infos(o.temps, o.par, o.par !== 'Personne'));
+    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', 'cours'); peindre(true); }, h('b', '', nouer(`${o.nom}${o.fois > 1 ? `, ${o.fois} fois` : ''}`)), info(o.mal ? 'manque' : o.avance ? 'travail' : 'attente', `${o.etat}${o.afin ? `, pour : ${petit(o.afin)}` : ''}`, `etat-atelier${o.mal ? ' manque-r' : ''}`), std.jauge(o.part), infos(o.temps, o.par, o.par !== 'Personne'));
     nom.dataset.cle = 'ouvrage/cours';
     nom.setAttribute('aria-expanded', String(la));
     const { id: f } = o;
@@ -176,25 +233,34 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       ...(o.matieres.length ? [h('p', 'sous-atelier', 'Déjà apporté : ', matieres('apporte', o.matieres))] : []),
       petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(menerFournee(etat(), f), 'Tu t’en occupes.') },
         { texte: o.presse ? 'Prioritaire' : 'Priorité', cle: 'cours/priorite', dit: o.presse ? 'Retirer la priorité' : 'Mettre en priorité, avant ses autres travaux', clair: true, faire: () => void faire(prioriser(etat(), o), o.presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait avant les autres travaux.') },
-        { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? 'Y renoncer : ce qui est dedans revient à terre' : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), 'C’est arrêté : les matières sont à terre, à côté.') }),
+        !o.annulable && o.fois > 1 ? { texte: 'La dernière', cle: 'cours/derniere', dit: 'Celle-ci sera la dernière', clair: true, faire: () => void faire(derniere(etat(), o), 'Celle-ci sera la dernière.') }
+          : { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? `Y renoncer${o.fois > 1 ? `, ${o.fois} fois` : ''} : ce qui est dedans revient à terre` : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), 'C’est arrêté : les matières sont à terre, à côté.') }),
     ] : [])];
   }
-  function suivant(v: VueAtelier, x: SuiteVue): HTMLElement[] {
-    const cle = `suite/${x.recette}`;
+  function suivant(x: SuiteVue, rang: number): HTMLElement[] {
+    const cle = `suite/${x.id}`;
     const la = plis.choisi('ouvrage') === cle;
-    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', cle); peindre(true); }, h('b', '', nouer(`${x.nom}${x.fois > 1 ? `, ${x.fois} fois` : ''}`)), h('span', 'doux', 'À son tour'));
+    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', cle); peindre(true); }, h('b', '', nouer(`${x.nom}${x.fois > 1 ? `, ${x.fois} fois` : ''}`)), h('span', 'doux', nouer(`${x.etat}${x.par ? `, par ${x.par}` : ''}${x.afin ? `, pour : ${petit(x.afin)}` : ''}`)));
     nom.dataset.cle = cle;
     nom.setAttribute('aria-expanded', String(la));
-    return [h('div', 'ligne-r', donne('suite', x.sort, nom), nom), ...(la ? [petits({ texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublierSuite(etat(), v.ouvrage!.id), 'C’est oublié.') })] : [])];
+    return [h('div', 'ligne-r', donne(cle, x.sort, nom), nom), ...(la ? [petits({ texte: 'Plus tôt', cle: `${cle}/tot`, dit: `Faire plus tôt : ${x.nom}`, clair: true, inactif: rang < 1, faire: () => void faire(avancerOuvrage(etat(), x.id), 'Ce sera fait plus tôt.') }, { texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublier(etat(), x), 'C’est oublié.') })] : [])];
+  }
+  /** Faire venir quelqu'un du métier. */
+  function appeler(v: VueAtelier, x: SansVu): HTMLElement | null {
+    const nom = METIERS[x.metier].nom;
+    if (x.geste === 'poser') return std.bouton({ texte: 'Poser', cle: 'avis/poser', dit: 'Poser un babillard', clair: !x.sur, faire: babillard });
+    if (x.geste === 'clouer') return std.bouton({ texte: 'Clouer', cle: 'avis/clouer', dit: `Clouer un avis au babillard : on cherche ${nom === 'fileuse' ? 'une' : 'un'} ${nom}`, clair: !x.sur, faire: () => void faire(chercherMetier(etat(), x.metier, v.ou), 'L’avis est écrit : il faut encore passer le clouer au babillard.') });
+    if (x.geste === 'retirer') return std.bouton({ texte: 'Retirer', cle: 'avis/retirer', dit: 'Retirer cet avis', clair: true, faire: () => void faire(retirerAvis(etat(), x.avisId!), 'L’avis sera retiré.') });
+    return null;
   }
   const cadre = (...l: HTMLElement[]): HTMLElement => h('div', 'cadre-r', ...l);
   function dedans(v: VueAtelier): (HTMLElement | null)[] {
     const reste = v.suite.reduce((n, x) => n + x.fois, 0);
     return [
       v.probleme ? message('manque', v.probleme, '') : null,
-      v.sans ? message('artisan', v.sans.titre, v.sans.sous) : null,
+      v.sans ? message('artisan', v.sans.titre, v.sans.sous, appeler(v, v.sans)) : null,
       v.note ? message('attente', v.note, '') : null,
-      std.rangees(reste ? [{ cle: 'suite', titre: 'Ensuite', droite: String(reste), dedans: () => v.suite.flatMap((x) => suivant(v, x)) }] : [], '', v.ouvrage ? ouvrage(v.ouvrage) : [libre()]),
+      std.rangees(reste ? [{ cle: 'suite', titre: v.ouvrage ? 'Ensuite' : 'En attente', droite: String(reste), dAvance: !v.ouvrage, dedans: () => v.suite.flatMap((x, i) => suivant(x, i)) }] : [], '', v.ouvrage ? ouvrage(v.ouvrage) : [libre()]),
       // Un atelier dont tout se range par endroit, comme l'établi : son titre d'abord, à la même place que les autres.
       v.sections[0]?.titre === v.titre ? null : h('h2', 'titre-atelier', v.titre),
       ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap(ligne)))),
@@ -257,7 +323,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
     const ecrit = cle0 !== null && aPancarte(cle0) && s.nommer.edition?.cle === cle0;
     if (!ecrit) avis = '';
     if (id !== v.objetId) {
-      [id, combien, parle, vu, teteVue] = [v.objetId, 1, null, '', ''];
+      [id, combien, parle, choisi, vu, teteVue] = [v.objetId, 1, null, null, '', ''];
       plis.refermer();
       peintre.oublier(element);
       images.clear();
@@ -294,6 +360,8 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       prochain = maintenant + RELIRE;
       peindre();
     },
+    /** On l'a fermée : la question qui y restait n'attend pas la prochaine fois. */
+    fermee: () => void std.oublierQuestion(),
   };
   return contenu;
 }

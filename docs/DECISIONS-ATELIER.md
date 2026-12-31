@@ -10,3 +10,8 @@ Les décisions du 30 décembre (une seule fenêtre, des lignes, la file, les deu
 6. **La quantité** : l'icône avec « ×4 ». Sous l'image de ce qui sort (« ×4 »), à côté de l'image de chaque matière (« ×12 », ou « 0 / 16 » en pâle). « 4 barres de fer », en toutes lettres, se lit dans la ligne dépliée et se dit à la voix.
 
 Tous les ateliers ont la même fenêtre, bloc par bloc : le gabarit est décrit dans `src/jeu/interface/royaume/GUIDE.md`, et `tests/interface/atelier-gabarit.test.ts` ouvre chacun d'eux pour le vérifier.
+
+## Reste à faire
+
+- Un meuble fait à un atelier (lot 5) attend « En réserve », sous le toit. Aucun écran ne permet encore de l'en sortir pour le placer : la règle existe (`ressortirMeuble`), pas son bouton. À dessiner et à faire choisir avant de mettre en ligne la première recette de meuble d'atelier.
+- Dans Construire, ce qui se fait à un atelier se lit dans la liste de sa case : « Se fait à l'atelier », sans prix, bouton gris.

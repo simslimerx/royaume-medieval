@@ -61,15 +61,16 @@ describe('la table de couture', () => {
       for (const [r, q] of Object.entries(RECETTES_FOUR[h].materiaux)) expect(fini.simulation!.bilan.utilise[r as IdRessource]).toBe(q);
     }
   });
-  it('sans tailleur, sa fenêtre conseille un avis au babillard ; plus rien quand l’avis est là, ou le tailleur', () => {
-    const dit = (e: EtatJeu): string => lireAtelier(e, table(e))!.sans?.sous ?? '';
-    expect(dit(l.e)).toBe('Il irait plus vite que toi. Pose un babillard et cloues-y un avis pour faire venir un tailleur');
+  it('sans tailleur, sa fenêtre propose un avis au babillard, d’un bouton ; plus rien à clouer quand il est écrit, ni avec le tailleur', () => {
+    const sans = (e: EtatJeu) => lireAtelier(e, table(e))!.sans;
+    const seul = { titre: 'Un tailleur ferait mieux', sous: 'Il irait plus vite que toi', metier: 'tailleur' };
+    expect(sans(l.e)).toMatchObject({ ...seul, geste: 'poser' });
     const pose = pret(ok(M.poserExterieur(l.e, { type: 'babillard', point: { x: l.c.x + 2.5, y: l.c.y + 7.5 } })).etat);
-    expect(dit(pose)).toBe('Il irait plus vite que toi. Cloue un avis au babillard pour faire venir un tailleur');
-    const babillardId = pose.exterieurs.at(-1)!.id;
-    const avis = [{ id: 'avis-900', babillardId, etat: 'affiche', travail: ['ranger'], permanent: true, priorite: 2, bras: 1, pris: [] }] as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['avis']>;
-    expect(dit(avecSim(pose, { avis }))).not.toMatch(/faire venir/);
-    expect(dit(engagerA(pose, 'tailleur', { x: l.c.x + 2.5, y: l.c.y + 7 }))).not.toMatch(/faire venir/);
+    expect(sans(pose)).toMatchObject({ ...seul, geste: 'clouer' });
+    const ecrit = ok(S.chercherMetier(pose, 'tailleur', l.c)).etat;
+    expect(ecrit.simulation!.avis).toMatchObject([{ cherche: 'tailleur' }]);
+    expect(sans(ecrit)).toMatchObject({ titre: 'L’avis est écrit', geste: 'retirer' });
+    expect(sans(engagerA(pose, 'tailleur', { x: l.c.x + 2.5, y: l.c.y + 7 }))).toBeNull();
   });
   it('sans un ordre, un tailleur à la solde coud des vêtements, laisse huit coupons, et ne touche ni aux peaux ni à la teinture', () => {
     const matieres = { tissu: 11, laine: 30, peaux: 12, teinture: 10 };
