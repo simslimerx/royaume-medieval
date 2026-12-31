@@ -8670,6 +8670,92 @@ async function collets(vue) {
   console.log(`Les collets : repères au pré, sous un arbre, de loin, la nuit, sous la neige ; les ronds ; Enlever, Relever, Remettre (${vue}).`);
 }
 
+let production = null;
+/** Les ateliers du chapitre 6, bâtis, au niveau 30 (`src/jeu/banc/productions.ts`). */
+async function preparerProductions() {
+  if (production) return production;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, P] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/productions.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const { e, ...reste } = P.productions();
+  await v.close();
+  return (production = { ...reste, texte: JSON.stringify({ nom: 'Les productions', partie: M.serialiser(e) }) });
+}
+/** Les productions du chapitre 6 : chacune à sa place dans le tiroir de Construire, avec son prix ; la vigne, tracée, effacée, refaite, bâtie ; et la fiche de chaque atelier. */
+async function productions(vue) {
+  const p = await preparerProductions();
+  const o = await paysNeuf(vue, 'productions', undefined, p.texte);
+  const { t, lire, photo, attendre } = o;
+  await lire(() => window.jeu.session.partie.reglerVitesse(0));
+  // Le tiroir : la section, la case, la ligne, et son prix dessous.
+  const lus = {};
+  for (const [section, laCase, nom, ressource] of [
+    ['abris', 'Serre', 'Petite serre', /Verre/], ['abris', 'Serre', 'Grande serre', /Verre/], ['ateliers', 'Fours', 'Four de verrier', /Briques/], ['ateliers', 'Pressoir', 'Pressoir', /Planches/], ['travailler', 'Ateliers', 'Table de couture', /Planches/],
+    ['travailler', 'Ateliers', 'Pupitre de copiste', /Planches/], ['travailler', 'Ateliers', 'Établi d’orfèvre', /Planches/], ['decorer', 'Tapis', 'Tapis noué', /Tapis/], ['ranger', 'Armoire', 'Bibliothèque', /Planches/],
+    ['maison', 'Fenêtre', 'Fenêtre à croisillons', /Verre/], ['maison', 'Fenêtre', 'Fenêtre de toile cirée', /Cire/], ['clotures', 'Vigne', 'Rang de vigne', /[Pp]lants/],
+  ]) {
+    await t.main.laCase(section, laCase);
+    await t.main.clic('.ligne-k', nom);
+    const vu = await lire(() => { const q = document.querySelector('.pied-k'); const r = q.getBoundingClientRect(); return { titre: q.querySelector('.titre-k').innerText.replace(/\s+/g, ' '), prix: [...q.querySelectorAll('.prix-k [aria-label]')].map((x) => x.getAttribute('aria-label')).join(' ; '), dedans: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 }; });
+    lus[nom] = vu.titre;
+    verifier(vu.titre.startsWith(nom) && ressource.test(vu.prix) && vu.dedans, `${nom} et son prix (${JSON.stringify(vu)})`);
+    if (['Four de verrier', 'Table de couture', 'Fenêtre à croisillons', 'Rang de vigne'].includes(nom)) await photo(`tiroir-${nom.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-')}`);
+    await t.main.clic('.retour-k');
+  }
+  verifier(/Vitrée/.test(lus['Fenêtre à croisillons']) && /Sans vitre/.test(lus['Fenêtre de toile cirée']) && /un mètre/.test(lus['Rang de vigne']), `vitrée, sans vitre, au mètre (${JSON.stringify(lus)})`);
+  // La vigne : un brouillon, jusqu'à « Bâtir ».
+  const etat = () => lire(() => { const { partie: q } = window.jeu.session; return { vus: q.etat.traces.filter((x) => x.type === 'rang_vigne').length, bâtis: q.monde.traces.filter((x) => x.type === 'rang_vigne').length, trace: q.enTrace }; });
+  const pareil = async (vus, batis, trace, quoi) => { const e = await etat(); verifier(e.vus === vus && e.bâtis === batis && e.trace === trace, `${quoi} (${JSON.stringify(e)})`); };
+  await t.main.laCase('clotures', 'Vigne');
+  await t.main.clic('.ligne-k', 'Rang de vigne');
+  await t.main.clic('.fort-k');
+  await o.autour({ x: (p.libre[0].x + p.libre[1].x) / 2, y: p.libre[0].y }, 6);
+  for (const q of p.libre) await t.toucher(await o.m(q.x, q.y));
+  await pareil(2, 1, true, 'le rang est tracé, et pas dans la partie');
+  verifier(/6 m.*12.*6/.test(await o.bandeau()), `six mètres, douze plants, six bûches (${await o.bandeau()})`);
+  await photo('vigne-tracee');
+  await t.main.clic('.outils .revenir');
+  await pareil(1, 1, false, 'effacé');
+  await lire(() => window.jeu.session.refaire());
+  await attendre(400);
+  await pareil(2, 1, true, 'Refaire le rend, toujours à bâtir');
+  await t.main.clic('.outils .terminer');
+  await pareil(2, 2, false, 'Bâtir le commande');
+  // Un rang en terre : il ne se déplace pas, et l'arracher se demande.
+  await t.main.barre();
+  await t.main.ouvrir();
+  await t.main.section('clotures');
+  await o.autour({ x: (p.rang[0].x + p.rang[1].x) / 2, y: p.rang[0].y }, 6);
+  await t.toucher(await o.m((p.rang[0].x + p.rang[1].x) / 2, p.rang[0].y));
+  const menu = await lire(() => [...document.querySelectorAll('.case-m')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
+  verifier(menu.includes('Arracher') && !menu.includes('Déplacer'), `le petit menu de la vigne (${menu})`);
+  await t.main.agir('Arracher');
+  verifier(/Arracher cette vigne/.test(await lire(() => document.querySelector('.modif-k')?.innerText ?? '')), 'Arracher demande Oui');
+  await photo('vigne-arracher');
+  await pareil(2, 2, false, 'rien n’est encore arraché');
+  await t.main.barre();
+  // La fiche de chaque atelier, en Agir.
+  await t.bouton('Agir', '.outils');
+  await lire(() => { const { session: s } = window.jeu; const id = s.partie.etat.maisons.at(-1).id; if (!s.toits.has(id)) s.basculerToitDe(id); });
+  for (const [type, dit, d] of [['petite_serre', /Légumes/, 5], ['pressoir', /Vin/, 5], ['four_verrier', /Verre à vitres/, 5], ['table_couture', /Habit/, 3], ['pupitre_copiste', /Livre/, 3], ['etabli_orfevre', /Anneau|Bracelet|bijou/i, 3]]) {
+    const q = p.lieux[type];
+    await o.autour(q, d);
+    await attendre(700);
+    await t.derouler(await o.m(q.x, q.y));
+    verifier(dit.test(await t.crans()), `la fiche de ${type} (${await t.crans()})`);
+    await photo(`fiche-${type}`);
+    await lire(() => window.jeu.session.ouvrir(null));
+  }
+  const milieu = { x: (p.rang[0].x + p.rang[1].x) / 2, y: p.rang[0].y };
+  await o.autour(milieu, 5);
+  await attendre(700);
+  await t.derouler(await o.m(milieu.x, milieu.y));
+  verifier(/Tailler ce rang/.test(await t.crans()), `la fiche du rang (${await t.crans()})`);
+  await photo('fiche-vigne');
+  await o.contexte.close();
+  console.log(`Productions : leur place et leur prix dans le tiroir, la vigne en brouillon, les fiches des ateliers (${vue}).`);
+}
+
 let garderobes = null;
 /** Un voisinage qui regarde l'habit, une garde-robe complète, une réserve pleine, et une partie du jeu en ligne d'avant les habits. */
 async function preparerHabits() {
@@ -8902,7 +8988,7 @@ async function equipement(vue) {
   console.log(`Équipement : partie neuve, refus, six places, quelqu’un, garde-robe, réserve pleine, bijou en gage, ancienne partie (${vue}).`);
 }
 
-const SPECIALES = ['barreordi', 'equipement', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['barreordi', 'equipement', 'productions', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -8926,7 +9012,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['equipement', equipement], ['mafamille', maFamille], ['barreordi', barreOrdi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['barreordi', barreOrdi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();

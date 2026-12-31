@@ -75,6 +75,8 @@ describe('dans le tiroir de Construire', () => {
     const t = pays(auNiveau(30));
     const l = sectionsDe(t.s.partie.etat).flatMap((x) => x.cases).find((c) => c.nom === 'Fenêtre')!;
     const dit = Object.fromEntries(modelesDe(t.s, l.quoi).map((m) => { const d = detailDe(t.s, l.quoi, m); return [m.entree!.id, [d.temps, d.lignes.some((x) => x.ressource === 'verre')]]; }));
+    // Même quand personne ici ne saurait la faire.
+    for (const m of modelesDe(t.s, l.quoi)) { const { note } = detailDe(t.s, l.quoi, m); if (note) expect(note).toMatch(/^(Vitrée|Sans vitre)\. /); }
     expect(dit).toEqual({
       volet_bois: ['Sans vitre', false], toile_ciree: ['Sans vitre', false], fenetre_croisillons: ['Vitrée : garde la chaleur', true], fenetre_losanges: ['Vitrée : garde la chaleur', true],
       fenetre_saillie: ['Vitrée : garde la chaleur', true], vitrail: ['Vitrée : garde la chaleur', true],
