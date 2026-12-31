@@ -125,10 +125,18 @@ function surPlace(etat: EtatJeu, m: EtatJeu['maisons'][number]): Devis | null {
   const d = devisDeMaison(etat, m);
   return d?.sol ? { ...d, sol: { ...d.sol, maisonId: m.id } } : d;
 }
+/** Le même plan, dans le même état : la carte, le point et le bas du tiroir le chiffrent une seule fois. */
+const chiffres = new WeakMap<EtatJeu, WeakMap<PlanTout['maison'], Devis | null>>();
 /** Un plan qui n'est posé nulle part. */
 export function devisDePlan(etat: EtatJeu, plan: PlanTout['maison'], nom: string): Devis | null {
-  const m = { id: 'devis', graine: 0, x: 0, y: 0, angle: 0, ...plan };
-  return devisDeMaison({ ...etat, maisons: [...etat.maisons, m] }, m, nom);
+  const deja = chiffres.get(etat) ?? new WeakMap<PlanTout['maison'], Devis | null>();
+  chiffres.set(etat, deja);
+  let d = deja.get(plan);
+  if (d === undefined) {
+    const m = { id: 'devis', graine: 0, x: 0, y: 0, angle: 0, ...plan };
+    deja.set(plan, (d = devisDeMaison({ ...etat, maisons: [...etat.maisons, m] }, m, nom)));
+  }
+  return d && { ...d, nom };
 }
 
 /** Un plan sans modèle de porte ou de fenêtre prend ceux du joueur : sinon il recevrait des croisillons, qui demandent du verre. */

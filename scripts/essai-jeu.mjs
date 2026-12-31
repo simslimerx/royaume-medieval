@@ -227,9 +227,9 @@ async function ouvrir(vue, cpu = 1) {
 const RANGES = {
   'Lit en bois': ['dormir', 'lit'], 'Lit de planches': ['dormir', 'lit'], Paillasse: ['dormir', 'lit'], 'Table en bois': ['manger', 'table'], Chaise: ['manger', 'chaise'], Tabouret: ['manger', 'chaise'], 'Âtre en pierre': ['cuisiner', 'foyer'], Foyer: ['cuisiner', 'foyer'],
   Pommier: ['arbres', 'd-pommier'], Chêne: ['arbres', 'd-chene'], Puits: ['champs', 'd-puits'], Épouvantail: ['champs', 'd-epouvantail'], Lampadaire: ['village', 'd-eclairage'], Babillard: ['village', 'd-babillard'], 'Étal de marché': ['village', 'd-etal'],
-  'Grande serre': ['champs', 'd-serre'], 'Ruche de paille': ['champs', 'd-ruche'], 'Grenier sur pilotis': ['ranger', 'd-reserves'], 'Meule de foin': ['ranger', 'd-reserves'],
-  Bûcher: ['ranger', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['etablis', 'rouet'], 'Égouttoir à fromage': ['etablis', 'egouttoir'], 'Moule à chandelles': ['etablis', 'moule_chandelles'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['maison', 'd-hutte_branches'],
-  Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['decorer', 'animaux'],
+  'Grande serre': ['champs', 'd-serre'], 'Ruche de paille': ['betes', 'd-ruche'], 'Grenier sur pilotis': ['ranger', 'd-reserves'], 'Meule de foin': ['ranger', 'd-reserves'],
+  Bûcher: ['ranger', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['betes', 'd-basse-cour'], Mangeoire: ['betes', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['etablis', 'rouet'], 'Égouttoir à fromage': ['etablis', 'egouttoir'], 'Moule à chandelles': ['etablis', 'moule_chandelles'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['maison', 'd-hutte_branches'],
+  Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['betes', 'animaux'],
 };
 /** Les matières et les modèles de la maison, dans la section Maison. */
 for (const [nom, l] of Object.entries({
@@ -3594,7 +3594,8 @@ async function chantier(vue) {
   // Les cartes du tiroir : le prix, et si l'on sait faire.
   await t.main.laCase('dormir', 'lit');
   await o.attendre(300);
-  verifier(/Possible|Manque/.test(await carte()), 'possible ou non se lit dans la liste');
+  const etats = await lire(() => [...document.querySelectorAll('.rang-k')].map((r) => [r.querySelector('.point-k').className, r.querySelector('.ligne-k').getAttribute('aria-label')]));
+  verifier(etats.length > 1 && etats.every(([p, dit]) => (/p-tout/.test(p) ? /tu as tout|Dans ta caravane/ : /p-(partie|rien)/).test(/p-tout/.test(p) ? dit : p)), `possible ou non se lit dans la liste, et se dit (${JSON.stringify(etats)})`);
   await photo('meubles');
 
   // Une petite maison de quatre mètres sur trois et demi, à l'écart de la caravane. C'est elle qui sert de repère : `depart` est lu quand le personnage
@@ -4774,29 +4775,57 @@ async function batir(vue) {
       }
     }
   }
+  // La liste ouverte suit les réserves toute seule, sans que l'on touche à rien ; et rien ne se relit à chaque image.
+  await k.laCase('ranger', 'coffre');
+  await stock({ osier: 40 });
+  await o.attendre(2200);
+  verifier((await signes())[0].point === 'tout', `le point suit les réserves (${JSON.stringify((await signes())[0])})`);
+  await k.section('ranger');
+  const relues = await lire(async () => {
+    const c = window.jeu.session.construire;
+    let n = 0;
+    c.sections = function () { n++; return Object.getPrototypeOf(this).sections.call(this); };
+    for (let i = 0; i < 60; i++) await new Promise((x) => requestAnimationFrame(x));
+    delete c.sections;
+    return n;
+  });
+  verifier(relues < 30, `les cases ne se relisent pas à chaque image (${relues} fois en 60 images)`);
+  await stock({});
   // Toutes les listes de toutes les sections : les niveaux, les points et les « i » en colonnes ; la vignette la plus à gauche est la choisie.
   await niveau(30);
   await k.ouvrir();
-  const [listes, fautes] = await lire(async () => {
-    const { construire: k } = window.jeu.session;
-    const image = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const [mal, vus] = [[], new Set()];
-    for (const c of k.sections().filter((x) => x.id !== 'recents').flatMap((x) => x.cases)) {
-      k.ouvrirCase(c);
-      await image();
-      const gauche = (sel, bord) => new Set([...document.querySelectorAll(`.liste-k ${sel}`)].map((e) => Math.round(e.getBoundingClientRect()[bord])));
-      if ([gauche('.niv-k', 'left'), gauche('.niv-k', 'right'), gauche('.point-k', 'left'), gauche('.info-k', 'left')].some((x) => x.size > 1)) mal.push(`${c.nom} : colonnes`);
-      if ([...document.querySelectorAll('.liste-k .niv-k')].some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 20)) mal.push(`${c.nom} : niveau coupé`);
-      const l = [...document.querySelectorAll('.look-k')];
-      if (l.length && l.findIndex((e) => e.getAttribute('aria-pressed') === 'true') !== 0) mal.push(`${c.nom} : vignette`);
-      vus.add(c.id);
-    }
-    k.fermerListe();
-    return [vus.size, mal];
-  });
-  verifier(listes > 60 && !fautes.length, `${listes} listes alignées (${fautes})`);
+  // Sur les plus petits téléphones aussi, debout et couchés.
+  for (const taille of o.ordi ? [null] : [null, vue === 'paysage' ? [568, 320] : [320, 568]]) {
+    if (taille) { await page.setViewportSize({ width: taille[0], height: taille[1] }); await o.attendre(600); }
+    const [listes, fautes] = await lire(async () => {
+      const { construire: k } = window.jeu.session;
+      const image = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const [mal, vus] = [[], new Set()];
+      for (const c of k.sections().filter((x) => x.id !== 'recents').flatMap((x) => x.cases)) {
+        k.ouvrirCase(c);
+        await image();
+        const gauche = (sel, bord) => new Set([...document.querySelectorAll(`.liste-k ${sel}`)].map((e) => Math.round(e.getBoundingClientRect()[bord])));
+        if ([gauche('.niv-k', 'left'), gauche('.niv-k', 'right'), gauche('.point-k', 'left'), gauche('.info-k', 'left')].some((x) => x.size > 1)) mal.push(`${c.nom} : colonnes`);
+        if ([...document.querySelectorAll('.liste-k .niv-k')].some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 20)) mal.push(`${c.nom} : niveau coupé`);
+        const l = [...document.querySelectorAll('.look-k')];
+        for (const e of document.querySelectorAll('.ligne-k > b')) if (e.scrollWidth > e.clientWidth) mal.push(`« ${e.textContent} » : coupé`);
+        if (l.length && l.findIndex((e) => e.getAttribute('aria-pressed') === 'true') !== 0) mal.push(`${c.nom} : vignette`);
+        vus.add(c.id);
+      }
+      k.fermerListe();
+      return [vus.size, mal];
+    });
+    verifier(listes > 60 && !fautes.length, `${listes} listes alignées, ${taille ? taille.join('x') : vue} (${fautes})`);
+  }
+  if (!o.ordi) { await page.setViewportSize(VUES[vue]); await o.attendre(600); }
   await k.section('betes');
   await photo('animaux');
+  const betes = await cases();
+  verifier(betes.length === 5 && ['Basse-cour', 'Abreuvoir', 'Ruche', 'Râtelier à foin', 'Familiers'].every((x) => betes.includes(x)), `tout ce qui sert aux bêtes (${betes})`);
+  await k.laCase('betes', 'Basse-cour');
+  await photo('animaux-basse-cour');
+  await k.laCase('betes', 'Familiers');
+  await photo('animaux-familiers');
   await t.bouton('Menu', '.outils');
   await t.bouton('Clair', '.tiroir');
   await lire(() => window.jeu.session.ouvrir(null));
@@ -6504,7 +6533,7 @@ async function caravane(vue) {
   await photo('montee');
   // Dans Construire, le lit dit d'où il vient.
   await t.main.laCase('dormir', 'lit');
-  verifier(/Lit de planches\s+Caravane\s:\s1/.test(await page.locator('.tiroir').innerText()), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
+  verifier(/Lit de planches\s+Dans ta caravane\s:\s1/.test(await page.locator('.tiroir .pied-k').innerText()) && /p-tout/.test(await page.locator('.vise-k .point-k').getAttribute('class')), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
   await photo('lits');
   await t.bouton('Agir', '.outils');
   // Le panneau des débuts : le lit s'y prend, par son bouton ou par la case de la caravane ; la mesure de fluidité ne le couvre pas.
@@ -9795,7 +9824,7 @@ async function touchesOrdi(vue) {
     verifier(JSON.parse(await compte())[5] === JSON.parse(avantM)[5], `${nom} : rien n’a été commandé`);
 
     // Construire : les sections, puis ce que l'on prend en main.
-    for (const [k, ids] of [['6', ['maison']], ['7', ['dormir']], ['7', ['manger']], ['8', ['ateliers', 'champs', 'arbres']], ['9', ['zones', 'terrain']]]) {
+    for (const [k, ids] of [['6', ['maison']], ['7', ['dormir']], ['7', ['manger']], ['8', ['ateliers', 'champs', 'betes', 'arbres']], ['9', ['zones', 'terrain']]]) {
       await presser(k);
       const s = await lire(() => window.jeu.session.construire.section);
       verifier(ids.includes(s), `${nom}, touche ${k} : la section ${s}`);
