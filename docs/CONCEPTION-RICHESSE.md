@@ -714,7 +714,7 @@ Depuis le 29 décembre, les vivres du départ ont doublé (28 pains, 4 fromages,
 **Lu dans les règles :**
 
 - Une journée de recette vaut 8 heures d'ouvrage ; seul, on fait environ 9 h 30 d'ouvrage par jour.
-- Un jour de travail donne 6 bûches, ou 6,5 blocs de pierre, ou 20 bottes de paille : 10 à 13 pièces.
+- Un jour de travail donne 6,5 blocs de pierre ou 20 bottes de paille : 10 à 13 pièces. Un jour de bûcheron donne 12 bûches (24 pièces), depuis qu'un arbre abattu en donne le triple.
 - Une maison se bâtit deux fois plus vite que son prix ne le compte. Bâtir enrichit donc plus que vendre.
 - Se nourrir demande par personne environ 100 m² de légumes, semés deux fois : une quinzaine de jours de travail par an.
 - Le marchand passe **6 fois par an**, avec **120 pièces** en bourse, et paie les trois quarts de la valeur. On ne tire donc guère plus de **720 pièces par an** de ses ventes, sauf en lui achetant.
