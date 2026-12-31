@@ -365,3 +365,14 @@ describe('le prix montré est celui que l’on prend', () => {
     expect(ouverts(t)).toHaveLength(2);
   });
 });
+
+it('plus rien avant : Ctrl+Z fait comme le bouton gris, le tracé rendu reste', () => {
+  const t = telephone(base);
+  faire(t, OTER[0]![1]);
+  passer(t, 8);
+  t.s.annuler();
+  expect([t.s.partie.enTrace, t.s.peutAnnuler]).toEqual([true, false]);
+  const vu = plan(t.s.partie.etat);
+  t.s.annuler();
+  expect([t.s.partie.enTrace, plan(t.s.partie.etat), t.s.construire.retouche, lireLigne(t.s)?.nom]).toEqual([true, vu, 'rebatir', 'À rebâtir']);
+});

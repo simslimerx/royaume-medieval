@@ -892,6 +892,8 @@ export class Session implements EcouteurGestes {
     }
     if (enChaine(this.main) && this.trace.annuler()) return void this.version++;
     if (this.pont?.effacer()) return void this.version++;
+    // Rien avant : au clavier comme au bouton, qui est gris, il ne se passe rien. Le tracé rendu reste.
+    if (!this.partie.peutAnnuler) return;
     const du = this.partie.annuleAPayer;
     if (du) this.construire.rebatir(du);
     const avant = this.partie.etat;

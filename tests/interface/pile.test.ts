@@ -75,6 +75,7 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
     const { s } = t;
     const faits: string[] = [];
     let place = 0;
+    const commandes = new Map<string, number>();
     let suite: Geste[] = [];
     for (let k = 0; k < 14; k++) {
       // Un tracé rendu est rare, et c'est là que tout se joue : une fois sur deux, ce que l'on enlève est oublié huit heures, puis annulé, avec parfois un
@@ -82,7 +83,7 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
       const pris = suite.shift();
       const quoi: Geste = pris && !(s.partie.enTrace && (pris === 'batir' || pris === 'enlever')) ? pris : tirer(de, s.partie.enTrace ? DANS_LE_TRACE : AILLEURS);
       if (quoi === 'enlever' && !pris && de() < 0.6) suite = ['long', ...(de() < 0.5 ? (['batir', 'annuler'] as const) : []), 'annuler'];
-      const avant = { pile: pile(t), derriere: pile(t, ['annuler']), travaux: travaux(t), trace: s.partie.enTrace, monde: plan(s.partie.monde) };
+      const avant = { pile: pile(t), derriere: pile(t, ['annuler']), travaux: travaux(t), trace: s.partie.enTrace, vu: plan(s.partie.etat), monde: plan(s.partie.monde) };
       const ou = (q: string): string => `lot ${lot}, suite ${n} : ${[...faits, q].join(', ')}`;
       let geste: string;
       /** Un geste neuf : ce que Refaire rendait n'est plus dû, comme partout. */
@@ -109,8 +110,8 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
         if (!r.ok) continue;
         neuf = s.appliquer(r as never);
       } else if (quoi === 'attendre' || quoi === 'long') { const h = quoi === 'long' ? 8 : tirer(de, [0, 2, 8]); geste = `attendre ${h} h`; if (h) passer(t, h); }
-      else if (quoi === 'annuler') { geste = 'Annuler'; if (s.peutAnnuler) s.annuler(); }
-      else if (quoi === 'refaire') { geste = 'Refaire'; if (s.peutRefaire) s.refaire(); }
+      else if (quoi === 'annuler') { geste = 'Annuler'; if (!s.peutAnnuler) continue; s.annuler(); }
+      else if (quoi === 'refaire') { geste = 'Refaire'; if (!s.peutRefaire) continue; s.refaire(); }
       else if (quoi === 'effacer') { geste = 'Effacer le tracé'; s.construire.renoncer(); }
       else if (quoi === 'echap') {
         geste = 'Échap, Oui';
@@ -118,7 +119,7 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
         if (s.lireAchat()) s.repondreAchat(true);
         if (s.partie.enTrace) throw new Error(ou(`${geste} : le tracé est toujours là`));
         // (c) « Refaire, en haut, le rend » : c'est vrai.
-        if (/Refaire/.test(s.message?.texte ?? '')) { const p = pile(t); expect([...avant.pile].every((x) => p.has(x)), ou(geste)).toBe(true); expect(s.peutRefaire, ou(geste)).toBe(true); }
+        if (/Refaire/.test(s.message?.texte ?? '')) { const p = pile(t); expect([...avant.pile].every((x) => p.has(x)), ou(geste)).toBe(true); expect(s.peutRefaire, ou(geste)).toBe(true); const y = pile(t, ['refaire']); expect(y.has(avant.vu), ou(`${geste} : Refaire le rend`)).toBe(true); }
       } else {
         geste = 'Bâtir';
         // (d) On ne prend que le prix montré : s'il s'est périmé, « Bâtir » le remontre et attend.
@@ -143,25 +144,43 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
         libre.s.partie.reglerVitesse(1);
         libre.s.partie.avancer(0.5);
         const neufs = travaux(libre).split(',').filter((x) => x && !la.has(x));
-        // Un chantier déjà commandé reprend, tant qu'il n'est pas abandonné ; tout autre serait payé sans le dire.
-        for (const id of neufs) expect(commandes.get(t)?.has(id), ou(`${geste} ouvre ${id}`)).toBe(true);
+        // Un chantier déjà commandé reprend, tant que la simulation ne l'a pas abandonné : six heures, comptées à l'heure juste. Plus tard, il serait repayé.
+        const maintenant = heure(s.partie.monde);
+        for (const id of neufs) expect(maintenant - (commandes.get(id) ?? -Infinity), ou(`${geste} ouvre ${id}`)).toBeLessThan(7.1);
       }
-      const c = commandes.get(t) ?? commandes.set(t, new Set()).get(t)!;
-      if (geste === 'Bâtir' || geste === 'bâtir') { const x = telephone(s.partie.monde); x.s.partie.reglerVitesse(1); x.s.partie.avancer(0.5); for (const id of travaux(x).split(',')) c.add(id); }
+      // Jusqu'à quand chaque ouvrage est-il resté commandé ?
+      const x = telephone(s.partie.monde);
+      x.s.partie.reglerVitesse(1);
+      x.s.partie.avancer(0.5);
+      for (const id of travaux(x).split(',')) commandes.set(id, heure(s.partie.monde));
       // (b) Tout plan que l'on pouvait revoir se revoit ; après un geste neuf, tout ce que rendait Annuler.
       const apres = pile(t);
       if (!neuf) for (const x of avant.pile) expect(apres.has(x), ou(`${geste} : une étape a disparu`)).toBe(true);
       else for (const x of [avant.monde, ...avant.derriere]) expect(apres.has(x), ou(`${geste} : une étape d’avant a disparu`)).toBe(true);
       // (d) Le prix que montrent Annuler et Refaire est juste tout de suite.
       if ((geste === 'Annuler' || geste === 'Refaire') && s.partie.enTrace) expect(enClair(s.construire.aRebatir), ou(`${geste} : le prix`)).toEqual(enClair(s.partie.prixDuRendu(true)!));
-      // (c) La bulle, la barre et le tracé disent la même chose.
-      if (/touche Bâtir pour le remettre/.test(s.message?.texte ?? '')) expect(s.partie.enTrace, ou(geste)).toBe(true);
+      // (c) Chaque phrase est vraie, et celle qu'il faut est là.
+      const dit = s.message?.texte ?? '';
+      if (geste === 'Annuler' || geste === 'Refaire') expect(/touche Bâtir pour le remettre/.test(dit), ou(`${geste} : « ${dit} »`)).toBe(s.partie.enTrace);
+      else if (/touche Bâtir pour le remettre/.test(dit)) expect(s.partie.enTrace, ou(geste)).toBe(true);
+      if (/prix a changé/.test(dit)) expect(geste, ou(dit)).toBe('Bâtir, prix changé');
+      if (geste === 'enlever' && neuf && /d’ici là, Annuler ne coûte rien/.test(dit)) {
+        promesses++;
+        const y = telephone(s.partie.monde);
+        const p = y.s.partie as unknown as Record<string, unknown>;
+        const q = s.partie as unknown as Record<string, unknown>;
+        Object.assign(p, { histoire: q['histoire'], aRefaire: q['aRefaire'], pas: q['pas'] });
+        passer(y, 4);
+        y.s.annuler();
+        expect([y.s.partie.enTrace, plan(y.s.partie.etat)], ou(`${geste}, puis Annuler quatre heures après`)).toEqual([false, avant.vu]);
+      }
       expect(s.construire.retouche === 'rebatir', ou(`${geste} : la barre`)).toBe(s.partie.enTrace);
     }
   }
 }, 120000);
-const commandes = new WeakMap<Tel, Set<string>>();
 const compte = new Map<string, number>();
+let promesses = 0;
 it('ces suites passent assez souvent par un tracé rendu', () => {
   for (const g of ['Bâtir', 'Effacer le tracé', 'Échap, Oui']) expect(compte.get(g) ?? 0, g).toBeGreaterThan(40);
+  expect(promesses, 'Annuler ne coûte rien').toBeGreaterThan(40);
 });
