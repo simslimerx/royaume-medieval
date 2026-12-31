@@ -8,6 +8,133 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#2b2118" data-jour="#2b2118" data-nuit="#0e0d16" />
     <link rel="icon" href="data:," />
+    <script>
+      /*
+       * Garde du démarrage, hors du programme : c'est lui qui peut manquer. Le programme se lance toujours avant l'événement `load` : après, c'est une
+       * panne. 1re : on recharge. 2e : on laisse sa place à la version qui attend, s'il y en a une, et on recharge. Ensuite, un message et « Réessayer ».
+       * Jamais plus de deux rechargements de suite. Il ne télécharge et n'efface rien : c'est le service worker qui tient les fichiers, et les parties
+       * sont rangées ailleurs. Tant que la page n'est pas chargée, rien n'est en panne : le réseau est lent, et l'on ne jette pas ce qui arrive.
+       */
+      (function () {
+        var CLE = 'royaume-demarrage';
+        var APRES_MS = 2000;
+        var LENT_MS = 30000;
+        /** Plus un seul fichier reçu depuis ce temps : le réseau n'est plus lent, il est coupé. */
+        var MUET_MS = 120000;
+        /** Ce que l'on attend au plus d'une nouvelle version. */
+        var VERSION_MS = 20000;
+        var lance = function () { return document.documentElement.dataset.lance === 'oui'; };
+        var essais = function () { return Number(sessionStorage.getItem(CLE)) || 0; };
+        /** Faux si l'on ne peut pas compter : on ne recharge alors jamais tout seul. */
+        var noter = function (n) {
+          try {
+            sessionStorage.setItem(CLE, String(n));
+            return essais() === n;
+          } catch (e) {
+            return false;
+          }
+        };
+        var ecran = function (titre, texte, bouton) {
+          var p = document.getElementById('attente');
+          if (!p || lance()) return;
+          p.textContent = '';
+          // La feuille de style peut manquer elle aussi.
+          p.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;margin:0;padding:24px;background:#2b2118;color:#efe0bb;font:17px/1.45 system-ui,sans-serif;text-align:center';
+          p.setAttribute('role', 'status');
+          var ajouter = function (nom, mots, style) {
+            var e = document.createElement(nom);
+            e.textContent = mots;
+            e.style.cssText = style;
+            return p.appendChild(e);
+          };
+          ajouter('b', titre, 'font:700 22px/1.2 Georgia,serif');
+          if (texte) ajouter('span', texte, 'max-width:19em');
+          if (!bouton) return;
+          var b = ajouter('button', 'Réessayer', 'min-height:48px;padding:0 26px;border:0;border-radius:10px;background:#efe0bb;color:#2b2118;font:600 17px system-ui,sans-serif;cursor:pointer');
+          b.type = 'button';
+          b.addEventListener('click', function () {
+            ecran('Un instant…');
+            relancer();
+          });
+        };
+        var echec = function (detail) {
+          console.warn('Le jeu n’a pas démarré.', detail);
+          ecran('Le jeu n’a pas pu démarrer', 'Tes parties ne sont pas touchées. ' + (navigator.onLine && !sansReseau ? 'Un fichier du jeu est abîmé : on le reprend.' : 'Vérifie ta connexion, puis réessaie.'), true);
+        };
+
+        var sansReseau = false;
+        var auPlus = function (ms, promesse) {
+          return Promise.race([promesse, new Promise(function (ok) { setTimeout(ok, ms); })]);
+        };
+        /**
+         * Une version plus récente a pu s'installer, avec tous ses fichiers vérifiés. Le programme n'est pas là pour lui dire de prendre sa place : on
+         * le lui dit ici. C'est ce qui débloque un joueur dont l'ancienne version garde un fichier vide.
+         */
+        async function laisserLaPlace() {
+          var sw = navigator.serviceWorker;
+          var fiche = sw && (await sw.getRegistration());
+          if (!fiche) return;
+          await fiche.update().catch(function (e) {
+            sansReseau = true;
+            throw e;
+          });
+          var neuf = fiche.installing;
+          if (neuf) await new Promise(function (ok) {
+            neuf.addEventListener('statechange', function () { if (neuf.state !== 'installing') ok(); });
+          });
+          if (!fiche.waiting) return;
+          var change = new Promise(function (ok) { sw.addEventListener('controllerchange', ok, { once: true }); });
+          fiche.waiting.postMessage('activer');
+          await auPlus(4000, change);
+        }
+        function relancer() {
+          return auPlus(VERSION_MS, laisserLaPlace().catch(function (e) { console.warn(e); })).then(function () { location.reload(); });
+        }
+
+        // Pas encore chargée : on le dit, sans rien reprendre. Le jeu arrive, et prendra la place de ce message.
+        var recu = 0;
+        var compter = function () { return performance.getEntriesByType('resource').filter(function (r) { return r.responseEnd; }).length; };
+        var muet = 0;
+        var minuterie = setTimeout(function () {
+          ecran('Le jeu arrive lentement…');
+          recu = compter();
+          muet = setInterval(function () {
+            var n = compter();
+            if (n === recu) {
+              clearInterval(muet);
+              sansReseau = true;
+              echec('plus rien ne vient du réseau');
+            }
+            recu = n;
+          }, MUET_MS);
+        }, LENT_MS);
+        addEventListener('load', function () {
+          clearTimeout(minuterie);
+          clearInterval(muet);
+          setTimeout(function () {
+            if (lance()) {
+              try {
+                sessionStorage.removeItem(CLE);
+              } catch (e) {}
+              return;
+            }
+            var n = 0;
+            try {
+              n = essais();
+            } catch (e) {
+              n = 2;
+            }
+            if (n === 0 && noter(1)) return location.reload();
+            if (n === 1 && noter(2)) return relancer();
+            // Pour dire le bon mot : `navigator.onLine` se trompe souvent.
+            auPlus(5000, fetch('./sw.js', { cache: 'no-store' }).then(function () { return true; }, function () { return false; })).then(function (la) {
+              sansReseau = !la;
+              echec('essais : ' + n);
+            });
+          }, APRES_MS);
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="jeu"><p id="attente">Le royaume s’éveille…</p></div>
