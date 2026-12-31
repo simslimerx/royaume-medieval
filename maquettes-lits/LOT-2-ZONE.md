@@ -1,6 +1,6 @@
-# Lot 2, la zone peinte : ce qu'il touche
+# La zone d'une personne : étude pour le chapitre 7
 
-Rien n'est commencé. À faire après les zones nommées (branche `claude/essai-ch6-zones`), en partant de leur code.
+**Reportée au chapitre 7 par le créateur** (« Mais de la zone du paysan que je parle que tu reporte au chapitre suivant »). Rien n'est commencé. À reprendre d'ici, avec `DECISIONS-LITS.md`, en partant du code des zones nommées.
 
 ## Ce qui existe et sert tel quel
 
@@ -17,7 +17,7 @@ Rien n'est commencé. À faire après les zones nommées (branche `claude/essai-
 | Grand froid | `lieuDeSommeil`, `lieuChaud`, `garnirAvantDeDormir` (`gens.ts`) | sans feu garni chez lui, la nuit près d'un feu ailleurs, puis retour |
 | Son lit d'abord | `litsAttendus` (`travaux.ts`) | le lit de sa zone passe en tête le lendemain |
 | À table | `siegeLibre`, `sAttabler` (`roles.ts`), `repas` (`gens.ts`) | les autres ne s'y assoient pas |
-| Les rangements | l'essai avant de valider, seulement | refus si l'un d'eux n'est pas vide ; vide, il reste au domaine (à confirmer). Le coffre à soi attend le chapitre 7 : `sourceDe` et `reservePour` ne changent pas |
+| Le coffre | `sourceDe`, `reservePour` (`travaux.ts`), entrepôts, chantiers, cuisine | donné vide, puis rempli par son propriétaire ; les autres n'y rangent rien |
 | Le feu | `foyersUtiles`, `foyersFermes` (`travaux.ts`), `lieuChaud` | qui s'y chauffe, et qui le garnit |
 | Il part, il meurt | `sEnAller` (`embauche.ts`), `lignee.ts` | la zone redevient libre, et le jeu le dit |
 | Phrases | `alertes.ts` | « Aubin dort par terre chez lui : pose-lui un lit », dès le soir ; un foyer par grand froid |
@@ -30,16 +30,12 @@ Rien n'est commencé. À faire après les zones nommées (branche `claude/essai-
 
 ## Ce qui est à trancher ou à surveiller
 
-0. **Un coffre vide dans une zone donnée.** Proposition : il reste au domaine. Mais alors tes gens le remplissent de nouveau dès que la zone est donnée : le refus d'un coffre plein ne protège plus rien et n'oblige qu'à le vider pour rien. À montrer au créateur : garder ce refus, ou l'attendre avec le coffre à soi.
-
 1. **Les meubles de rangement : tranché.** Ses mots : « Tu peux pas le prendre. Les meubles doivent être vides et doit avoir un chemin pour y accéder. » Puis : « Ils peuvent avoir leur coffre mais il doit etre vide et ensuite ils peuvent le remplir. Seul les coffre qui contient de quoi ne peuvent etre associer a nouveaux sil est deja associer ». Le chemin se vérifie jusqu'à la zone et jusqu'à chaque meuble ; un foyer garni ou une cruche pleine ne comptent pas. Un essai avant de valider dit la première raison et entoure le meuble en cause. Une zone n'enferme rien derrière elle, puisqu'on la traverse : un essai doit le tenir.
 2. **Le seul feu, la seule table.** Donner la pièce du seul foyer laisserait les autres sans feu l'hiver. Le jeu doit le dire avant de valider.
 3. **« Pas de pancarte, pas de nom ».** « Chambre d'Aubin » est un nom sans pancarte : à accorder avec les lieux nommés.
 4. **Conservation et trajets** : ce lot change qui prend et qui range. Suites de conservation, trajets dans plusieurs pays, et vérificateur indépendant avant la mise en ligne.
 
-## Le coffre à soi : pour le chapitre 7, pas dans ce lot
-
-Les mots du créateur : « Mets-le de côté et shoot-le dans le prochain chapitre. » La proposition reste ici telle quelle, pour ce jour-là.
+## Le coffre à soi : proposition, pas encore acceptée
 
 Ce que le jeu fait aujourd'hui, et qui compte ici :
 

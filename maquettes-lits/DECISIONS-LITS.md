@@ -2,7 +2,9 @@
 
 Choix faits par le créateur dans la maquette « Une zone rien qu'à lui », le 31 décembre 2026. On ne les repose pas.
 
-## La zone (lot 2, pas encore commencé : `LOT-2-ZONE.md`)
+## La zone d'une personne : REPORTÉE AU CHAPITRE 7
+
+**Toute la zone est reportée** : la zone peinte, « Chez quelqu'un », « Chez lui », les meubles à soi, le coffre à soi. Ses mots, le 31 décembre 2026 : « Met le de cote et shoot le dans le prochain chapitre », puis « Mais de la zone du paysan que je parle que tu reporte au chapitre suivant ». Rien n'est construit. Tout ce qu'il a déjà décidé est gardé ici, pour repartir de là ; l'étude est dans `LOT-2-ZONE.md`. « Le coucher » (plus bas) n'est pas concerné : il se fait maintenant.
 
 - Elle se donne **en mode peint** : on peint les cases au doigt, comme un sol, puis « À qui ? ».
 - Le pinceau se trouve dans Construire, Zones, « Chez quelqu'un », et dans la fiche de la personne, « Chez lui », Peindre.
@@ -18,8 +20,6 @@ Choix faits par le créateur dans la maquette « Une zone rien qu'à lui », le 
 - Un foyer garni ou une cruche pleine **ne comptent pas** : seuls les meubles de rangement doivent être vides.
 - **Un coffre à soi.** Ses mots : « Ils peuvent avoir leur coffre mais il doit etre vide et ensuite ils peuvent le remplir. Seul les coffre qui contient de quoi ne peuvent etre associer a nouveaux sil est deja associer »
   - *Lecture de la session principale* : un coffre ne se donne que vide ; ensuite son propriétaire le remplit lui-même, et ce qu'il y met est à lui ; déjà donné et plein, il ne peut pas passer à un autre ; déjà donné mais vide, il le peut.
-- **Le coffre à soi est reporté au chapitre 7.** Ses mots : « Mets-le de côté et shoot-le dans le prochain chapitre. » La zone se fait donc sans biens personnels : le lit, la table, la chaise et le feu sont à la personne.
-  - *Encore à confirmer par lui* : un meuble de rangement vide, dans une zone donnée, reste au domaine et tout le monde s'en sert.
 - C'est là où il vit, pas là où il travaille. Pour une personne ou une famille.
 - Pas encore de lit : il dort par terre chez lui, le jeu le dit dès le soir, et bâtir son lit passe en tête le lendemain.
 - Les nuits de grand froid sans feu chez lui, il va près d'un feu ailleurs, puis rentre ; le jeu dit de lui poser un foyer.
