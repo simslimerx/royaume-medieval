@@ -7,7 +7,7 @@ import { estFait } from './bati';
 import type { Personne } from './contrat';
 import { DELAI_DEMOLITION } from './donnees/chantiers';
 import { TRAVAUX } from './donnees/travaux';
-import { VIGNE } from './donnees/vigne';
+import { CONSEIL_VIGNE, VIGNE } from './donnees/vigne';
 import type { Monde } from './monde';
 import { type Travail, auTravail, estInaccessible, raisonBlocage } from './travaux';
 import type { BoutDeRang, Ceps, EtatTreilles } from './treilles-etat';
@@ -167,6 +167,10 @@ export function metresAPlanter(etat: EtatJeu): number {
   const la = s.ouvrages ? s.ouvrages.bouts.filter((b) => b.cle === CLE) : s.treilles?.ceps ?? vieuxRangs(etat.traces.filter((t) => estRang(t) && estFait(etat, t.id)));
   return metresDe(uneFois(etat.traces.filter(estRang).flatMap(traceVoulue), la));
 }
+/** Tous les mètres de vigne que le joueur a tracés, en terre ou pas encore, chacun une seule fois. */
+export const metresDeVigne = (etat: EtatJeu): number => metresDe(uneFois(etat.traces.filter(estRang).flatMap(traceVoulue)));
+/** Trop peu de vigne pour une cuvée par an : ce qu'il en faut, en une phrase. Null : il y en a assez. */
+export const vigneTropCourte = (etat: EtatJeu): string | null => (metresDeVigne(etat) < VIGNE.metresPourPresser - RESTE ? CONSEIL_VIGNE : null);
 export const cepsEnTrop = (m: Pick<Monde, 'sim'>): boolean => !!m.sim.treilles?.ceps?.some((c) => c.ote !== undefined);
 /** Ce que plus aucun rang ne veut attend quelques heures, puis s'arrache ; retracé avant, il est rendu tel quel. */
 export function arracherLesRangs(m: Monde): void {
@@ -265,6 +269,8 @@ function leRang(m: Monde, p: Personne, portee: number, ensemble: (t: Travail) =>
 export const rangDuVigneron = (m: Monde, p: Personne): Travail | null => (p.statut === 'solde' && p.vocation === 'vigneron' ? leRang(m, p, Infinity, (t) => t.ensemble) : null);
 /** Qui n'a vraiment plus rien à faire s'occupe du rang le plus proche. */
 export const rangAuRepos = (m: Monde, p: Personne): Travail | null => leRang(m, p, VIGNE.auRepos, () => 1);
+/** Quelqu'un vendange-t-il un rang en ce moment ? */
+export const onVendange = (m: Monde): boolean => m.climat.saison === 'automne' && m.sim.personnes.some((p) => p.statut !== 'libre' && p.activite.genre === 'travailler' && !!p.activite.cle?.startsWith('f:') && !!traceDe(m, p.activite.cle.slice(2)));
 /** Y a-t-il ici un rang de vigne debout ? */
 export const aDesRangs = (m: Monde): boolean => m.etat.traces.some((t) => { const d = estRang(t) ? rang(m, t.id) : null; return !!d && d.metres + d.jeunes > 0; });
 /** En a-t-on planté ou soigné soi-même ? */
@@ -295,10 +301,11 @@ export function vueRang(m: Monde, id: string): VueRang | null {
   const attente = joursAvantPremierRaisin(m.jour);
   const dans = `dans ${attente} jours, à l’automne`;
   const taille = d.metres > 0 && metresDe(resteDe(d, f.taille)) <= MIETTE;
+  const court = d.metres + d.jeunes > 0 ? vigneTropCourte(m.etat) : null;
   return {
     travail, avancement: t && t.heures > 0 ? t.fait / t.heures : 0, paniers: n, vendange,
     dit: d.metres + d.jeunes <= 0 ? 'Trop serré contre un autre rang : il décore, et ne donne pas de raisin.' : d.metres <= 0 ? `Tout jeune : premier raisin ${dans}.` : (vendange ? 'Vendangé : il se repose jusqu’à l’hiver.' : travail === 'vendanger' ? `Raisin mûr : ${raisin}, à prendre avant l’hiver.`
-      : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ` Les mètres ajoutés donneront ${dans}.` : ''),
+      : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ` Les mètres ajoutés donneront ${dans}.` : '') + (court ? ` ${court}` : ''),
   };
 }
 /** Ce qui est planté et ce qui ne l'est pas encore, le long du rang, pour le dessin. Null : tout l'est. */

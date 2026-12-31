@@ -37,6 +37,7 @@ import { matiereTriee } from './roles';
 import { type Travail, estInaccessible, sourceDe } from './travaux';
 import { gardeEnTout } from './entrepots';
 import { entrer } from './garde-manger';
+import { aDesRangs, onVendange, vigneTropCourte } from './treilles';
 import { ouvrirVin } from './vin';
 
 /**
@@ -240,6 +241,17 @@ export function attendSonLait(m: Monde, cle: string): boolean {
   const f = cle.startsWith(CLE) ? fourneeDe(m, cle.slice(CLE.length)) : undefined;
   return f?.recette === 'fromage' && f.etape === 'charger' && fromagerLa(m) && laitParJour(m) > PETIT;
 }
+/** De même au pressoir : le raisin y attend la vendange suivante, d'une année à l'autre s'il le faut. */
+export function attendSaVendange(m: Monde, cle: string): boolean {
+  const f = cle.startsWith(CLE) ? fourneeDe(m, cle.slice(CLE.length)) : undefined;
+  return f?.recette === 'vin' && f.etape === 'charger' && !estPleine(RECETTES_FOUR.vin, f) && aDesRangs(m);
+}
+/** Ce qui manque au pressoir, et d'où cela viendra. */
+function phraseRaisin(m: Monde, f: Fournee, manque: number): string {
+  const n = Math.ceil(manque - PETIT);
+  const court = vigneTropCourte(m.etat);
+  return `${quantite(f.apporte, 'raisin') > PETIT ? `Le raisin attend dans ton pressoir, sans se perdre : il en manque encore ${quantiteEnClair('raisin', n)}, que la prochaine vendange apportera.` : `Il manque ${quantiteEnClair('raisin', n)} : la prochaine vendange ${n > 1 ? 'les ' : 'l’'}apportera.`}${court ? ` ${court}` : ''}`;
+}
 /** Pourquoi le fromager n'a pas encore commencé, avec ce que donnent les bêtes. */
 function phraseLait(m: Monde, manque: number): string {
   const n = laitParJour(m);
@@ -267,14 +279,16 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
   let voulus: Contenu | undefined;
   for (const e of libres) for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
-    if (r.atelier !== e.type || r.surOrdre || r.jamaisSeule || !tenuPar(m, r) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
+    if (r.atelier !== e.type || r.surOrdre || r.jamaisSeule || !(tenuPar(m, r) || (id === 'vin' && onVendange(m))) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
     // Ce que les quantités à garder demanderont encore n'est pas à lui non plus.
     voulus ??= entrees(retenu).reduce((c, [x, q]) => changer(c, x, q), Object.fromEntries(manqueEnTout(vue(m)).map((x) => [x.ressource, x.voulu])) as Contenu);
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
     const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
     // Le fromager commence avec le premier seau : dans l'égouttoir, le lait attend les autres sans se perdre.
     const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') - gardeEnTout(m, 'lait') >= SEULS.lait;
-    if (!peu && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x) + gardeEnTout(m, x)) - PETIT)) continue;
+    // Au pressoir aussi, dès le premier panier : à terre, le raisin d'un petit rang se perdrait avant de faire une cuvée. Sans vigneron, c'est celui qui vendange qui commence.
+    const grappes = id === 'vin' && enReserve(m, 'raisin') - promis('raisin') - quantite(voulus!, 'raisin') - gardeEnTout(m, 'raisin') >= SEULS.raisin;
+    if (!peu && !grappes && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x) + gardeEnTout(m, x)) - PETIT)) continue;
     // Le charbon aussi doit être là en entier, sans toucher à ce qu'attendent les autres feux, les chantiers et ce que le joueur garde.
     if (r.chaleur && chaleurLibre(m, voulus!) < r.chaleur - PETIT) continue;
     ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(entrees(r.materiaux).some(([x]) => gardeEnTout(m, x)) && { seule: true as const }) }] });
@@ -425,6 +439,7 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   if (matiere) {
     const [x, q] = matiere;
     if (x === 'lait' && f.recette === 'fromage' && fromagerLa(m)) return phraseLait(m, q);
+    if (x === 'raisin' && aDesRangs(m)) return phraseRaisin(m, f, q);
     if (x === 'bois' && enReserve(m, x) > PETIT && boisGarde(m, f)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre, ou mets cette fournée en priorité.';
     const ou = ATELIERS[r.atelier].mots ? ouTrouver(m.etat, x) : (D_OU_VIENT[x] ?? OU_TROUVER[x]);
     return `Il manque ${quantiteEnClair(x, Math.ceil(q - PETIT))} pour ${ATELIERS[r.atelier].mots ? ATELIERS[r.atelier].ton : 'cette fournée'}${ou ? ` : ${ou}` : ''}.`;

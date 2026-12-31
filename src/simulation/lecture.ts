@@ -1,6 +1,6 @@
 import type { PlanMaison } from '../modele/plan';
 import { etatDebout, maisonDebout } from './agrandir';
-import { attendSonLait } from './fours';
+import { attendSaVendange, attendSonLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
 import { MOBILIER } from '../donnees/mobilier';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
@@ -634,7 +634,7 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
       const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
       if (manque.every(([r]) => enRoute(r))) return [];
     }
-    if (attendSonLait(m, travail.cle)) return [];
+    if (attendSonLait(m, travail.cle) || (!travail.transport && attendSaVendange(m, travail.cle))) return [];
     const raison = raisonBlocage(m, travail);
     return raison ? [{ travail, raison }] : [];
   });

@@ -101,6 +101,8 @@ Joué par `productions`, `productions-fiches`, `conservation` et l'écran `produ
 | Fenêtres : « Vitrée » ou « Sans vitre », sous la liste | Maison, Fenêtre ; ou la fenêtre, « Modèle » | croisillons toujours, les autres 20 à 24 |
 | Riz | Champs, Champ | une ligne parmi les douze cultures |
 
+Tant qu'il y a moins de dix-huit mètres de vigne en tout, la ligne du prix ajoute « Pour presser : 18 m au moins » ; « Bâtir » reste permis.
+
 La vigne est un tracé comme un autre : rien n'est commandé avant « Bâtir ». Un rang déjà planté ne se déplace pas ; « Arracher » demande « Oui ». Retracé dans les six heures, il est encore en terre et ne coûte rien, et la
 ligne du prix le dit. Arraché pour de bon, Refaire le rend en tracé, avec son prix : il ne se replante, et ne se paie, qu'à « Bâtir ».
 

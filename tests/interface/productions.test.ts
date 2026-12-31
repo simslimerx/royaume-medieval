@@ -93,11 +93,26 @@ describe('la vigne', () => {
   const prix = (t: Tel): string[] => lireLigne(t.s)!.morceaux.map((m) => `${m.texte}${m.ressource ? ` ${m.ressource}` : ''}`.replace(/\u00a0/g, ' '));
   const heures = (t: Tel, n: number): void => { t.s.partie.reprendre(); t.s.partie.reglerVitesse(5); const h = (): number => (t.s.partie.etat.horloge.jour ?? 0) * 24 + t.s.partie.etat.horloge.heure; for (const debut = h(); h() - debut < n;) t.s.partie.avancer(1); };
   const plants = (t: Tel): number => t.s.partie.monde.simulation!.bilan.utilise.graines_plants ?? 0;
+  const court = 'Pour presser : 18 m au moins';
+  it('moins de dix-huit mètres en tout : la ligne du prix le dit avant « Bâtir », sans l’empêcher ; au-delà, plus un mot', () => {
+    const t = pays(base);
+    tracer(t, [[0, 0], [6, 0], [6, 5]]);
+    expect(prix(t)).toContain(court);
+    expect(lireLigne(t.s)!.dit!.replace(/\u00a0/g, ' ')).toMatch(/^Rang de vigne : 11 m, .+ : 22.*, .+ : 11.*\. Pour presser, il faut 16 paniers : plante au moins 18 mètres de vigne\.$/);
+    expect(contexte(t.s).actions.map((x) => x.id)).toContain('batir');
+    // La souris qui passe allonge le trait : la phrase reste, sinon « Bâtir » changerait de place sous le clic.
+    t.s.trace.survoler(t.s.camera.versEcran({ x: o.x - 4, y: o.y + 5 }));
+    expect(prix(t)[0]).toBe('21 m');
+    expect(prix(t)).toContain(court);
+    t.toucher(o.x - 1, o.y + 5);
+    expect(prix(t)).toEqual(['18 m', '36 graines_plants', '18 bois']);
+    expect(lireLigne(t.s)!.dit).toBeUndefined();
+  });
   /** Un rang de onze mètres, en deux traits, bâti puis planté. */
   const plantee = (e = base): Tel => {
     const t = pays(e);
     tracer(t, [[0, 0], [6, 0], [6, 5]]);
-    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois']);
+    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois', court]);
     bouton(t, 'batir');
     t.s.changerOutil('agir');
     t.s.partie.vivre(avancer(t.s.partie.etat, 24 * 8));
@@ -126,7 +141,7 @@ describe('la vigne', () => {
     expect([t.s.partie.enTrace, t.s.main, t.s.partie.monde.traces.length]).toEqual([true, expect.objectContaining({ type: 'rang_vigne' }), 0]);
     expect(t.s.message?.texte).toMatch(/touche Bâtir pour la replanter/);
     t.s.refaire();
-    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois']);
+    expect(prix(t)).toEqual(['11 m', '22 graines_plants', '11 bois', court]);
     expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Effacer le tracé', 'Bâtir']);
     heures(t, 48);
     expect(plants(t)).toBe(22);
@@ -167,7 +182,7 @@ describe('la vigne', () => {
     t.s.construire.repondre();
     expect(t.s.partie.etat.traces).toHaveLength(0);
     tracer(t, [[0, 0], [6, 0]]);
-    expect(prix(t)).toEqual(['6 m', 'Encore en terre : rien à payer']);
+    expect(prix(t)).toEqual(['6 m', 'Encore en terre : rien à payer', court]);
     bouton(t, 'batir');
     heures(t, 48);
     expect(plants(t)).toBe(22);

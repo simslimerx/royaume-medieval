@@ -22,3 +22,6 @@ export const lireRangEnChantier = sure('lireRangEnChantier', () => (etat: EtatJe
 export const metresAPlanter = sure('metresAPlanter', () => (etat: EtatJeu): number => treilles.metresAPlanter(etat), (): number => 0);
 /** Un rang de vigne : ce qu'il donnera, ce qu'il demande ; null : ce n'en est pas un. Le travail s'ordonne par `{ genre: 'cueillir', exterieurId: <le tracé> }`. */
 export const lireRang = sure('lireRang', () => (etat: EtatJeu, traceId: string): treilles.VueRang | null => { const m = etat.simulation && !etat.simulation.seulement ? lire(etat) : null; return m && treilles.vueRang(m, traceId); }, (): null => null);
+/** Tous les mètres de vigne tracés, en terre ou pas encore. */
+export const metresDeVigne = sure('metresDeVigne', () => (etat: EtatJeu): number => treilles.metresDeVigne(etat), (): number => 0);
+export { CONSEIL_VIGNE, VIGNE } from '../donnees/vigne';

@@ -9,7 +9,7 @@ import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
-import { culturesActives, estCouverte, metresAPlanter } from '../lectures';
+import { CONSEIL_VIGNE, VIGNE, culturesActives, estCouverte, metresAPlanter, metresDeVigne } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
@@ -44,6 +44,11 @@ function tour(s: Session, avant: EtatJeu, type: string): number {
 }
 /** De ces mètres de vigne, ce qu'il faut vraiment planter : un rang que l'on vient d'effacer, retracé au même endroit, est encore en terre et ne coûte rien. */
 const aPlanter = (s: Session, avant: EtatJeu, l: number): number => Math.min(l, Math.max(0, metresAPlanter(s.guides.apercu ?? s.partie.etat) - metresAPlanter(avant)) + (s.guides.apercu ? 0 : s.trace.visee?.r.ok ? s.trace.visee.trait.longueur : 0));
+/**
+ * Trop peu de vigne posée, dans tout le pays, pour une cuvée par an ? Le trait que l'on vise ne compte pas : à la souris, il s'allonge en allant vers le
+ * bouton, la phrase partirait, et « Bâtir » changerait de place sous le clic.
+ */
+const vigneCourte = (s: Session): boolean => metresDeVigne(s.guides.apercu ?? s.partie.etat) < VIGNE.metresPourPresser - 0.3;
 /** Mètres carrés de sol peint depuis le début de l'ouvrage. */
 function peint(etat: EtatJeu, avant: EtatJeu): number {
   const cases = (e: EtatJeu): number => (e.dallages ?? []).reduce((n, d) => n + nombreCases(d.cases), 0);
@@ -115,7 +120,11 @@ export function lireLigne(s: Session): Ligne | null {
     const vigne = main.type === 'rang_vigne' && s.vit;
     const paye = vigne ? aPlanter(s, k.avant!, l) : l;
     const d = prixAuMetre(etat, { genre: 'trace', type: main.type }, paye);
-    return { nom, morceaux: [{ texte: metres(l) }, ...(paye > 0.05 && d.lignes.length ? enMorceaux(d.lignes) : [{ texte: vigne && paye <= 0.05 ? 'Encore en terre : rien à payer' : 'Gratuit' }])] };
+    const prix: Morceau[] = [{ texte: metres(l) }, ...(paye > 0.05 && d.lignes.length ? enMorceaux(d.lignes) : [{ texte: vigne && paye <= 0.05 ? 'Encore en terre : rien à payer' : 'Gratuit' }])];
+    // Avant « Bâtir », sans l'empêcher : ce qu'il en faut pour faire du vin.
+    if (!vigne || !vigneCourte(s)) return { nom, morceaux: prix };
+    const noms = paye > 0.05 ? d.lignes.map((x) => `${RESSOURCES[x.ressource].nom} : ${nombre(x.voulu)}${x.manque ? `, tu en as ${nombre(x.la)}` : ''}`) : ['rien à payer'];
+    return { nom, morceaux: [...prix, { texte: `Pour presser : ${VIGNE.metresPourPresser}\u00a0m au moins` }], dit: `${nom} : ${[metres(l), ...noms].join(', ')}. ${CONSEIL_VIGNE}` };
   }
   if (main?.genre === 'materiau') return { nom: 'Toit', morceaux: [{ texte: 'Touche une maison' }] };
   if (!k.retouche) {

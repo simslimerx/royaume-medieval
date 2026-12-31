@@ -4,6 +4,8 @@ import type { Sol } from '../../carte/contrat';
 export const VIGNE = {
   /** Paniers de raisin par mètre et par an, sur une terre ordinaire. Seize mètres font tourner un pressoir une fois. */
   paniers: 1,
+  /** Mètres à planter pour presser chaque année, sur une terre ordinaire : un peu plus que les seize paniers d'une cuvée, car il s'en perd pendant qu'on vendange. Se dit partout où l'on plante. */
+  metresPourPresser: 18,
   /** Le coteau est son meilleur sol. Ailleurs qu'ici : `sinon`. */
   sols: { coteau: 1.2, plaine: 1, foret: 0.8, rive: 0.8, humide: 0.6 } as Readonly<Partial<Record<Sol, number>>>,
   sinon: 0.6,
@@ -16,3 +18,4 @@ export const VIGNE = {
   /** Qui n'a rien d'autre à faire y va jusqu'à cette distance (m). Le vigneron, lui, va partout. */
   auRepos: 60,
 } as const;
+export const CONSEIL_VIGNE = `Pour presser, il faut 16 paniers : plante au moins ${VIGNE.metresPourPresser} mètres de vigne.`;
