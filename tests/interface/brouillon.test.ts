@@ -119,7 +119,7 @@ describe.each([[true], [false]])('ouvrages payants : %s', (payants) => {
 });
 
 describe('quitter un tracé', () => {
-  const parts: [string, (t: Tel) => void][] = [['le retour du téléphone', (t) => t.s.revenir()], ['aller en Agir', (t) => t.s.changerOutil('agir')], ['prendre un autre outil', (t) => t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 })], ['rouvrir le tiroir', (t) => t.s.ouvrirConstruire('arbres')]];
+  const parts: [string, (t: Tel) => void][] = [['le retour du téléphone, puis « Oui »', (t) => { t.s.revenir(); t.s.repondreAchat(true); }], ['aller en Agir', (t) => t.s.changerOutil('agir')], ['prendre un autre outil', (t) => t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 })], ['rouvrir le tiroir', (t) => t.s.ouvrirConstruire('arbres')]];
   it.each(parts)('%s : rien n’entre dans la partie, on le dit, et Refaire rend tout d’un coup', (_nom, partir) => {
     const t = pays(bases.neuve);
     mur(t, CARRE.slice(0, 4));
@@ -129,6 +129,40 @@ describe('quitter un tracé', () => {
     expect(t.s.message?.texte).toMatch(/pas bâti.*Refaire/);
     t.s.partie.refaire();
     expect(t.s.partie.etat.enceintes).toEqual(trace.enceintes);
+  });
+  it.each([
+    ['un mur', false, (t: Tel) => mur(t, CARRE.slice(0, 2))], ['deux murs', false, (t: Tel) => mur(t, CARRE.slice(0, 3))], ['trois murs', true, (t: Tel) => mur(t, CARRE.slice(0, 4))], ['une maison', true, (t: Tel) => mur(t, CARRE)],
+    ['six mètres de haie', false, (t: Tel) => trait(t, 'haie', [[0, 0], [6, 0]])], ['vingt-quatre mètres de haie', true, (t: Tel) => trait(t, 'haie', [[0, 0], [12, 0], [12, 12]])],
+    ['un bout de chemin', false, (t: Tel) => { t.s.prendreSol('gravier'); t.toucher(o.x, o.y + 6); t.toucher(o.x + 4, o.y + 6); }],
+  ] as [string, boolean, (t: Tel) => void][])('%s : le retour demande avant (%s) ; le même geste encore y renonce', (_nom, gros, tracer) => {
+    const t = pays(bases.neuve);
+    tracer(t);
+    const trace = t.s.partie.etat;
+    t.s.revenir();
+    expect([t.s.lireAchat()?.titre ?? null, t.s.partie.enTrace]).toEqual(gros ? ['Retirer ce tracé ?', true] : [null, false]);
+    if (!gros) return void expect(t.s.message?.texte).toMatch(/pas bâti.*Refaire/);
+    t.s.revenir();
+    expect([t.s.lireAchat(), t.s.partie.etat === trace, !!t.s.main]).toEqual([null, true, true]);
+    // Un coin de plus, et la question d'avant ne vaut plus.
+    t.s.revenir();
+    t.s.annuler();
+    expect(t.s.lireAchat()).toBeNull();
+    t.s.refaire();
+    t.s.revenir();
+    if (!t.s.lireAchat()) t.s.revenir();
+    t.s.repondreAchat(true);
+    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([false, expect.stringMatching(/pas bâti.*Refaire/)]);
+  });
+  it('un Échap ne fait qu’une chose : non à la porte, puis la question, et la maison est toujours là', () => {
+    const t = pays(bases.neuve);
+    t.s.ouvrirConstruire('maison');
+    t.murs(CARRE.map(([x, y]) => [o.x + x, o.y + y]));
+    t.s.tiroir = null;
+    expect(t.s.trace.questions.length).toBeGreaterThan(0);
+    t.s.revenir();
+    expect([t.s.trace.questions.length, t.s.lireAchat(), t.s.partie.etat.maisons.length]).toEqual([0, null, 1]);
+    t.s.revenir();
+    expect([t.s.lireAchat()?.titre, t.s.partie.etat.maisons.length]).toEqual(['Retirer ce tracé ?', 1]);
   });
   it('Annuler, en haut, pendant un tracé vide, défait ce qui était déjà bâti, pour de bon', () => {
     const t = pays(bases.neuve);

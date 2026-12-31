@@ -6,7 +6,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { lireBande, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
-import { boiteTerrain, brancherCarte, carteDe, nouvellePartieCarte, supprimerExterieur, surfaceTerrain } from '../../src/modele';
+import { boiteTerrain, brancherCarte, carteDe, nouvellePartieCarte, poserExterieur, supprimerExterieur, surfaceTerrain } from '../../src/modele';
 import { ID_JOUEUR, acheterTerrain, alertes, avancer, commencer, ordonner, reglerImportance } from '../../src/simulation';
 import { remedier } from '../../src/jeu/interface/vivres';
 import { lireInstantane } from '../../src/jeu/interface/magasin';
@@ -113,7 +113,7 @@ const COMMANDES: [string, 'fait' | 'refuse', (t: Tel) => void, 'payees'?][] = [
   ['mettre en pause, relancer', 'fait', (t) => { t.s.partie.basculerPause(); t.s.partie.basculerPause(); }],
   ['coller une partie', 'fait', (t) => t.s.partie.reprendreCopie({ etat: { ...base, exterieurs: base.exterieurs.slice(1) }, plans: null })],
 ];
-const laCaravane = (t: Tel): void => { const id = t.s.partie.etat.simulation!.caravane!.objetId!; const e = t.s.partie.etat.exterieurs.find((x) => x.id === id)!; t.s.ouvrirConstruire('abris'); voir(t, e); t.s.selection.choisir({ genre: 'exterieur', exterieurId: id }); };
+const laCaravane = (t: Tel): void => { const id = t.s.partie.etat.simulation!.caravane!.objetId!; const e = t.s.partie.etat.exterieurs.find((x) => x.id === id)!; t.s.ouvrirConstruire('ateliers'); voir(t, e); t.s.selection.choisir({ genre: 'exterieur', exterieurId: id }); };
 const DE_LA_CARAVANE: typeof COMMANDES = [
   ['son lit', 'fait', (t) => { t.s.prendreLit(); t.batir(o.x + 2, o.y + 2); expect(t.s.partie.etat.meubles).toHaveLength(1); }],
   ['le plan de sa maison', 'fait', (t) => { t.s.prendreMaison(); voir(t, o); t.batir(o.x + 14, o.y + 4); expect(t.s.partie.etat.maisons).toHaveLength(2); }],
@@ -369,6 +369,8 @@ describe('le temps court pendant un geste, ou pendant qu’une question attend',
     ['« Démolir cette maison ? », Retour', (t) => { voir(t, o); laMaison(t); bouton(t, 'supprimer'); return () => void t.s.revenir(); }],
     ['« Démolir ce mur ? », Oui', (t) => { voir(t, o); t.s.changerOutil('batir'); t.toucher(o.x + 1, o.y + 4); bouton(t, 'supprimer'); expect(t.s.construire.question?.titre).toMatch(/mur/); return () => t.s.construire.repondre(); }],
     ['« Démolir ce mur ? », toucher à côté', (t) => { voir(t, o); t.s.changerOutil('batir'); t.toucher(o.x + 1, o.y + 4); bouton(t, 'supprimer'); return () => t.toucher(o.x + 12, o.y + 13); }],
+    ['« Retirer ce tracé ? », Oui', (t) => { voir(t, o); t.s.ouvrirConstruire('maison'); t.murs([[o.x, o.y + 8], [o.x + 5, o.y + 8], [o.x + 5, o.y + 12], [o.x, o.y + 12]]); t.s.revenir(); expect(t.s.lireAchat()?.titre).toMatch(/Retirer/); return () => t.s.repondreAchat(true); }],
+    ['« Retirer ce tracé ? », Retour encore, puis Bâtir', (t) => { voir(t, o); t.s.ouvrirConstruire('maison'); t.murs([[o.x, o.y + 8], [o.x + 5, o.y + 8], [o.x + 5, o.y + 12], [o.x, o.y + 12]]); t.s.revenir(); return () => { t.s.revenir(); bouton(t, 'batir'); }; }],
     ['« Acheter ce terrain ? », Oui', (t) => { peindre(t, 'agrandir', 5, 12); bouton(t, 'valider-zone'); return () => { if (!t.s.lireAchat()) bouton(t, 'valider-zone'); t.s.repondreAchat(true); }; }],
     ['« Acheter ce terrain ? », Non', (t) => { peindre(t, 'agrandir', 5, 12); bouton(t, 'valider-zone'); return () => t.s.repondreAchat(false); }],
     ['Creuser, Acheter, Oui', (t) => { peindre(t, 'creuser', 5, 12); bouton(t, 'acheter-creuser'); return () => { if (!t.s.lireAchat()) bouton(t, 'acheter-creuser'); t.s.repondreAchat(true); }; }],
@@ -419,4 +421,20 @@ describe('un long séjour en Construire, le temps relancé', () => {
     expect([...fait]).toEqual(expect.arrayContaining(['manger', 'boire', 'dormir', 'se_chauffer']));
     expect(t.s.partie.etat.simulation).toEqual(jumelle.s.partie.etat.simulation);
   }, 60000);
+});
+
+describe('la place vient d’être prise', () => {
+  const venu = (e: EtatJeu, x: number, id: string): EtatJeu => ({ ...e, exterieurs: [...e.exterieurs, { ...e.exterieurs.at(-1)!, id, x, y: o.y + 5 }] });
+  it.each([['au même endroit', () => o.x - 4, 'voisin-1', false], ['sous le même nom', () => o.x + 30, '', false], ['ailleurs', () => o.x + 30, 'voisin-1', true]] as const)('%s : refusé et dit, ou posé', (_nom, ou, nom, va) => {
+    const t = telephone(base);
+    voir(t, o);
+    const { etat } = t.s.partie;
+    const r = poserExterieur(etat, { type: 'pommier', point: { x: o.x - 4, y: o.y + 5 } });
+    if (!r.ok) throw new Error(r.raison);
+    t.s.partie.vivre(venu(etat, ou(), nom || r.etat.exterieurs.at(-1)!.id));
+    const avant = t.s.partie.etat.exterieurs.length;
+    expect(t.s.partie.valider(r.etat, etat)).toBe(va);
+    expect(t.s.partie.etat.exterieurs).toHaveLength(avant + (va ? 1 : 0));
+    expect(t.s.message?.texte ?? '').toMatch(va ? /^$/ : /La place vient d’être prise/);
+  });
 });

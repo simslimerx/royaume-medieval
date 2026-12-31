@@ -8,7 +8,7 @@ import type { Travail } from '../outils/pinceau';
 
 /** Le tiroir de Construire : dix-sept sections, et dans chacune une case par sorte de chose. Sans DOM. */
 
-export type IdSection = 'recents' | 'maison' | 'zones' | 'terrain' | Extract<IdRubrique, 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'decorer' | 'abris' | 'ateliers' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village'>;
+export type IdSection = 'recents' | 'maison' | 'zones' | 'terrain' | Extract<IdRubrique, 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'etablis' | 'decorer' | 'ateliers' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village'>;
 
 /** Ce qu'ouvre une case. */
 export type Quoi =
@@ -37,12 +37,13 @@ export interface Section {
 
 const NOMS: readonly (readonly [IdSection, string])[] = [
   ['recents', 'Récents'], ['maison', 'Maison'], ['zones', 'Zones'], ['dormir', 'Dormir'], ['manger', 'Manger'], ['ranger', 'Ranger'], ['cuisiner', 'Cuisiner'], ['travailler', 'Travailler'], ['decorer', 'Décorer'],
-  ['abris', 'Abris'], ['ateliers', 'Ateliers'], ['champs', 'Champs'], ['arbres', 'Arbres'], ['vegetation', 'Fleurs'], ['clotures', 'Clôtures'], ['village', 'Village'], ['terrain', 'Terrain'],
+  // Dedans puis dehors, côte à côte : où l'on transforme.
+  ['etablis', 'Établis'], ['ateliers', 'Ateliers'], ['champs', 'Champs'], ['arbres', 'Arbres'], ['vegetation', 'Fleurs'], ['clotures', 'Clôtures'], ['village', 'Village'], ['terrain', 'Terrain'],
 ];
 export const SECTIONS: readonly IdSection[] = NOMS.map(([id]) => id);
 export const nomSection = (id: IdSection): string => NOMS.find(([x]) => x === id)![1];
 /** L'outil du jeu derrière chaque section : le temps s'arrête dans « Maison », et les toits s'ouvrent pour la maison et les meubles. */
-const DEDANS: ReadonlySet<IdSection> = new Set(['dormir', 'manger', 'ranger', 'cuisiner', 'travailler', 'decorer']);
+const DEDANS: ReadonlySet<IdSection> = new Set(['dormir', 'manger', 'ranger', 'cuisiner', 'travailler', 'etablis', 'decorer']);
 export const outilDe = (id: IdSection): Extract<NomOutil, 'batir' | 'meubler' | 'jardin'> => (id === 'maison' ? 'batir' : DEDANS.has(id) ? 'meubler' : 'jardin');
 
 const deBatir = (id: string, nom: string, batir: SourceBatir, sortes: readonly Sorte[]): Sorte => ({ id: `k-${id}`, nom, batir, types: sortes.flatMap((s) => s.types) });
@@ -65,9 +66,11 @@ export const PONT: Case = { id: 'pont', nom: 'Pont', section: 'terrain', quoi: {
 export const deSorte = (section: IdSection, s: Sorte): Case => ({ id: s.id, nom: s.nom, section, quoi: { genre: 'sorte', sorte: s } });
 
 const vit = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;
+/** Des objets du dehors rangés là où on les cherche : la hutte avec la maison, les dépôts et les réserves à la suite des meubles. L'outil suit l'objet que l'on prend, pas la section. */
+const dehorsDans = (etat: EtatJeu, section: IdSection, ...ids: string[]): Case[] => sortesOffertes(etat, RUBRIQUES_JARDIN.find((r) => r.id === 'abris')!).filter((s) => ids.includes(s.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map((s) => deSorte(section, s));
 function casesDe(etat: EtatJeu, id: IdSection): Case[] {
   if (id === 'recents') return [];
-  if (id === 'maison') return [MAISON, ...(['mur', 'sol', 'toit', 'porte', 'fenetre', 'portillon'] as const).map(matiere).filter((c) => 'sorte' in c.quoi && versionsOffertes(etat, c.quoi.sorte).length > 0)];
+  if (id === 'maison') return [MAISON, ...dehorsDans(etat, 'maison', 'd-hutte_branches'), ...(['mur', 'sol', 'toit', 'porte', 'fenetre', 'portillon'] as const).map(matiere).filter((c) => 'sorte' in c.quoi && versionsOffertes(etat, c.quoi.sorte).length > 0)];
   if (id === 'zones') return etat.carte ? [MON_TERRAIN, ...(etat.simulation?.familles ? [COMMUN] : [])] : [];
   if (id === 'terrain') return !etat.carte ? [] : [
     travail('debroussailler', 'Défricher'), ...(terrassementActif(etat) ? [travail('creuser', 'Creuser'), travail('remblayer', 'Combler')] : []), PONT,
@@ -75,6 +78,7 @@ function casesDe(etat: EtatJeu, id: IdSection): Case[] {
   ];
   const r = [...RUBRIQUES, ...RUBRIQUES_JARDIN].find((x) => x.id === id)!;
   const l = sortesOffertes(etat, r).map((s) => deSorte(id, s));
+  if (id === 'ranger') l.push(...dehorsDans(etat, 'ranger', 'd-depots', 'd-reserves'));
   return id === 'champs' && etat.carte && (recolteActive(etat) || culturesActives(etat)) && vit(etat) ? [CHAMP, ...l] : l;
 }
 /** Toutes les sections de cette partie ; « Récents » reçoit ses cases à part. Une section vide ne se montre pas. */

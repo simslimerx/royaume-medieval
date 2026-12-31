@@ -122,6 +122,28 @@ describe('agir sous terre', () => {
     for (let h = 0; h < 4; h++) e = S.avancer(e, 1);
     expect(S.lireEtages(e)!.ou[S.ID_JOUEUR]).toBe(-2);
   });
+  it('occupé, un simple toucher ne l’envoie pas ; sur la roche noire, on ne conseille pas un doigt tenu qui n’y ferait rien', () => {
+    const occupe = retouche(place(l.e, milieu(l.case_(2)), -1), { personnes: place(l.e, milieu(l.case_(2)), -1).simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, ordres: [{ id: 'ordre-1', donnePar: S.ID_JOUEUR, transmis: true, genre: 'manger' as const }] } : q)) });
+    const t = devant(occupe);
+    t.r.choisir(-2);
+    t.vivre();
+    expect(t.s.promeneur.occupe).toBe(true);
+    const vus = new Set<string>();
+    for (let i = -4; i < 14; i++) for (let k = -4; k <= 4; k++) {
+      const p = milieu(l.case_(i, k));
+      if (!t.r.sous(p) || t.r.passage(p) !== null) continue;
+      t.s.nouvelleAction();
+      t.toucher(p);
+      const dit = t.s.message?.texte ?? '';
+      const ouvre = t.tenir(p);
+      t.s.ouvrir(null);
+      t.s.roulette.fermer();
+      vus.add(dit);
+      // Le conseil et le geste disent la même chose.
+      expect(/tiens le doigt sur le sol/.test(dit), `${i},${k} : ${dit}`).toBe(ouvre);
+    }
+    expect([...vus].sort()).toEqual(['Il fait ce que tu lui as demandé. Pour l’envoyer ici, tiens le doigt sur le sol.', 'Rien que de la roche ici.']);
+  });
   it('doigt tenu sur une galerie : creuser vers le bas, prolonger ; le puits devient un chantier', () => {
     const t = devant(place(l.e, milieu(l.case_(3))));
     expect(t.tenir(milieu(l.case_(4)))).toBe(true);

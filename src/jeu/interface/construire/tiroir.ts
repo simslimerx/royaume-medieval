@@ -3,7 +3,7 @@ import type { PlanTout } from '../../../modele';
 import { type Trouvable, aChercher, chercher } from '../chercher';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
-import { glisserDeCote } from '../glissement';
+import { glisserDeCote, mouvementReduit, tournerLesPages } from '../glissement';
 import { icone } from '../icones';
 import { peindreOuNeutre } from '../incidents';
 import { derniereCulture } from '../lectures';
@@ -34,7 +34,7 @@ import './construire.css';
 
 const ICONES: Readonly<Record<IdSection, () => SVGElement>> = {
   recents: () => icone('heure'), maison: () => icone('maison'), zones: () => icone('zone'), dormir: () => icone('meubler'), manger: () => iconeRoyaume('repas'), ranger: () => icone('reserve'), cuisiner: () => iconeRoyaume('chaleur'),
-  travailler: () => icone('marteau'), decorer: () => icone('vase'), abris: () => icone('abri'), ateliers: () => icone('atelier'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('fleur'), clotures: () => icone('enclos'),
+  travailler: () => icone('marteau'), etablis: () => icone('etabli'), decorer: () => icone('vase'), ateliers: () => icone('atelier'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('fleur'), clotures: () => icone('enclos'),
   village: () => icone('lieux'), terrain: () => icone('terrain'),
 };
 /** Relire ce qui presse demande de regarder tout le royaume : pas à chaque image (ms). */
@@ -163,7 +163,8 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     const e = m && !m.acquis && m.entree?.taille?.forme !== 'trace' ? m.entree : undefined;
     const { element } = carte({
       cle: c.id, nom, dessin: h('div', 'cadre-vignette', imageCase(c, vise)), choisir: ouvrir,
-      ...(e && { tirer: (ev: PointerEvent, d: { x: number; y: number }) => {
+      ...(e && { sorti: (x: number) => x < place.getBoundingClientRect().left, tirer: (ev: PointerEvent, d: { x: number; y: number }) => {
+        neTournePas();
         champ.blur();
         s.cherche = false;
         s.placer(enMain(e));
@@ -241,7 +242,27 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     place.replaceChildren(section.cases.length ? grille : h('p', 'rien-k', 'Rien encore : ce que tu bâtis se retrouve ici.'));
     grille.scrollLeft = montree === section.id && etagere ? etagere.scrollLeft : (defils.get(section.id) ?? 0);
     montree = section.id;
+    // Venue du côté : elle arrive de là.
+    if (arrive && !mouvementReduit()) place.firstElementChild?.animate([{ transform: `translateX(${arrive * 60}px)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'ease-out' });
+    arrive = 0;
   }
+  let arrive: -1 | 0 | 1 = 0;
+  /** La section d'à côté, dans l'ordre de la rangée. */
+  const voisine = (sens: 1 | -1): IdSection | undefined => { const l = k.sections(); return l[l.findIndex((x) => x.id === k.section) + sens]?.id; };
+  const pousser = (dx: number): void => { const e = place.firstElementChild as HTMLElement | null; if (e && !mouvementReduit()) e.style.transform = dx ? `translateX(${dx}px)` : ''; };
+  // Glisser les cases de côté passe à la section voisine ; quand il y en a plus que l'écran n'en montre, elles défilent d'abord.
+  const neTournePas = tournerLesPages(place, {
+    permis: () => !s.cherche && !k.liste, voisin: (sens) => voisine(sens) !== undefined, suivre: pousser,
+    revenir(dx) {
+      pousser(0);
+      if (!mouvementReduit()) place.firstElementChild?.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
+    },
+    tourner(sens) {
+      pousser(0);
+      arrive = sens;
+      s.ouvrirConstruire(voisine(sens)!);
+    },
+  });
 
   // ───────────── La liste d'une case ─────────────
   /** Le modèle que l'on regarde, et son dessin : null, il change à chaque pose. */
@@ -300,6 +321,8 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     return true;
   };
   function dessinerListe(): void {
+    // Une ligne pressée au moment où la liste se referme.
+    if (!k.liste) return;
     const l = modeles();
     if (k.liste !== ouverte) {
       ouverte = k.liste;

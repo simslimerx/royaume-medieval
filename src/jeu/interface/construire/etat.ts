@@ -1,6 +1,8 @@
 import type { Vec } from '../../../rendu/contrat';
 import { couperMur } from '../../../modele';
-import type { EtatJeu } from '../../contrat';
+import { nombreCases } from '../../../modele/masque';
+import { longueurTrace } from '../../../modele/trace';
+import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import { peutDeplacerMaison } from '../lectures';
 import type { Travail } from '../outils/pinceau';
 import { type Main, enSerie } from '../outils/types';
@@ -28,6 +30,17 @@ export interface Liste {
   vise?: string;
   /** Le dessin que l'on avait choisi ; null : il varie. */
   look?: number | null;
+}
+
+/** Un gros tracé : une pièce fermée de plus, ou trois murs, ou vingt mètres de clôture ou de haie, ou vingt mètres carrés de sol. */
+const GROS = { murs: 3, metres: 20, carres: 20 } as const;
+export function grosTrace(avant: EtatJeu, apres: EtatJeu): boolean {
+  const batis = (e: EtatJeu): EtatJeu['maisons'] => [...e.maisons, ...(e.enceintes ?? [])];
+  const plus = (mesure: (e: EtatJeu) => number): number => mesure(apres) - mesure(avant);
+  return plus((e) => e.maisons.reduce((n, m) => n + (m.salles?.length ?? 0), 0)) > 0
+    || plus((e) => batis(e).reduce((n, m) => n + (m.murs?.length ?? 0), 0)) >= GROS.murs
+    || plus((e) => e.traces.reduce((n, t) => n + longueurTrace(t.trace, t.ferme), 0)) >= GROS.metres
+    || plus((e) => (e.dallages ?? []).reduce((n, d) => n + nombreCases(d.cases), 0)) * COTE_DALLE * COTE_DALLE >= GROS.carres;
 }
 
 type Reprise = { main: Main } | { quoi: Retouche; cible: Choisie | null };
@@ -192,9 +205,28 @@ export class Construire {
   }
   /** Le tracé s'en va sans que l'on ait touché « Effacer le tracé » : on le dit, et comment le ravoir. */
   direRetire(): void {
-    this.s.avis(`Ton tracé n’était pas bâti : il est retiré. ${this.s.visite ? 'Rouvre Construire, puis Refaire, pour le ravoir.' : 'Refaire, en haut, le rend.'}`, 'info', true);
+    this.s.avis(`Ton tracé n’était pas bâti : il est retiré. ${this.s.visite ? 'Rouvre Construire, puis Refaire, pour le ravoir.' : 'Refaire, en haut, le rend.'}`, 'info', true, true);
   }
-  /** Le retour du téléphone, ou Échap : on quitte l'ouvrage. */
+  /** « Retirer ce tracé ? » attend, pour le tracé tel qu'il était à ce pas de l'historique. */
+  private retrait: number | null = null;
+  lireRetrait(): { titre: string; texte: string } | null {
+    const { partie } = this.s;
+    return this.retrait !== null && partie.enTrace && this.retrait === partie.pas ? { titre: 'Retirer ce tracé ?', texte: 'Il n’est pas encore bâti. Refaire, en haut, le rendra.' } : null;
+  }
+  repondreRetrait(oui: boolean): void {
+    this.retrait = null;
+    this.s.version++;
+    if (oui) this.quitter();
+  }
+  /** Le retour du téléphone, ou Échap : un petit tracé s'en va tout de suite ; un gros demande d'abord, et le même geste encore y renonce. */
+  demanderRetrait(): void {
+    const { partie } = this.s;
+    if (this.lireRetrait()) return this.repondreRetrait(false);
+    if (!partie.enTrace || !grosTrace(partie.monde, partie.etat)) return this.quitter();
+    this.retrait = partie.pas;
+    this.s.version++;
+  }
+  /** On quitte l'ouvrage, sans rien demander. */
   quitter(): void {
     const { enTrace } = this.s.partie;
     this.renoncer();
