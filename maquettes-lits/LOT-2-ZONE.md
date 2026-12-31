@@ -30,7 +30,12 @@ Rien n'est commencé. À faire après les zones nommées (branche `claude/essai-
 
 ## Ce qui est à trancher ou à surveiller
 
-1. **Le coffre plein de vivres du domaine.** « Les meubles sont à lui » et « les réserves restent à tous » se contredisent pour un coffre qui sert déjà de réserve. Proposition : son contenu d'avant reste à tous jusqu'à ce qu'il soit vidé ; ensuite, seul son propriétaire y range. À montrer au créateur.
+1. **Le coffre plein de vivres du domaine : tranché.** Ses mots : « Tu peux pas le prendre. Les meubles doivent être vides et doit avoir un chemin pour y accéder. » Lecture (à confirmer) : la zone est refusée d'avance tant qu'un meuble de rangement y contient quelque chose, et tant que son propriétaire ne peut pas l'atteindre ; rien n'est vidé d'office. Ce que cela demande :
+   - un seul essai avant de valider (cases, contenus, chemin), qui dit la première raison, et entoure le meuble en cause ;
+   - « un chemin pour y accéder » peut aussi se lire « jusqu'à chaque meuble » : vérifier les deux, la zone puis chaque meuble qu'elle prend, avec `horsDAtteinte` (`atteindre.ts`) et la tournure de `direFerme` ;
+   - un foyer garni ou une cruche pleine ne sont pas des réserves rangées : proposition, ils ne bloquent pas. À lui montrer ;
+   - un coffre vide que l'on donne sort des rangements du domaine. Or personne n'a de biens à soi dans le jeu : il resterait vide. À lui dire avant de construire.
+   - **Une zone peut-elle enfermer un meuble ou un lieu commun derrière elle ?** Non : on traverse sa zone, donc elle ne barre aucun chemin. Le cas ne viendrait que d'une porte barrée, qui a déjà sa règle (`portes.ts`). Rien à refuser pour cela, mais un essai doit le tenir.
 2. **Le seul feu, la seule table.** Donner la pièce du seul foyer laisserait les autres sans feu l'hiver. Le jeu doit le dire avant de valider.
 3. **« Pas de pancarte, pas de nom ».** « Chambre d'Aubin » est un nom sans pancarte : à accorder avec les lieux nommés.
 4. **Conservation et trajets** : ce lot change qui prend et qui range. Suites de conservation, trajets dans plusieurs pays, et vérificateur indépendant avant la mise en ligne.

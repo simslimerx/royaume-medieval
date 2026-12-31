@@ -12,6 +12,8 @@ Choix faits par le créateur dans la maquette « Une zone rien qu'à lui », le 
 - Une couleur pour chaque personne.
 - Après « À qui ? » : une liste de noms.
 - Dans sa zone, le lit et les meubles (table, coffre, feu) ne sont qu'à lui ; les réserves du domaine posées là restent à tous.
+- Un meuble qui contient déjà des réserves du domaine. **Ses mots** : « Tu peux pas le prendre. Les meubles doivent être vides et doit avoir un chemin pour y accéder. »
+  - *Lecture de la session principale, pas encore confirmée par lui* : on ne peut pas donner une zone qui contient un meuble de rangement non vide. C'est refusé d'avance, avec la raison (« Ce coffre contient des réserves du domaine : vide-le d'abord. ») ; rien n'est pris ni déplacé d'office. Et la zone est refusée si son propriétaire ne peut pas l'atteindre (« Aucun chemin… », la tournure de l'enfermement).
 - C'est là où il vit, pas là où il travaille. Pour une personne ou une famille.
 - Pas encore de lit : il dort par terre chez lui, le jeu le dit dès le soir, et bâtir son lit passe en tête le lendemain.
 - Les nuits de grand froid sans feu chez lui, il va près d'un feu ailleurs, puis rentre ; le jeu dit de lui poser un foyer.
