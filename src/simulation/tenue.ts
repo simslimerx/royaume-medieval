@@ -120,8 +120,8 @@ export interface VuePlace {
   /** Ce que l'on a en réserve, ou dans ses bras, et qui irait là. */
   offres: readonly (ObjetPorte & { la: number })[];
 }
-/** Comment une catégorie de gens reçoit le personnage : bien, plus cher, ou pas du tout (`prix` : part de prix en plus). */
-export interface VueAccueil { cran: number; /** « Bourgeoisie ». */ nom: string; accueil: 'bien' | 'cher' | 'refus'; prix: number }
+/** Comment une catégorie de gens reçoit le personnage : bien, plus cher, ou pas du tout (`prix` : part de prix en plus). `remede`, s'il est refusé : quoi mettre et comment l'avoir, mot pour mot comme dans le refus. */
+export interface VueAccueil { cran: number; /** « Bourgeoisie ». */ nom: string; accueil: 'bien' | 'cher' | 'refus'; prix: number; remede?: string }
 export interface VuePlaces {
   id: string;
   /** Les six places, toujours dans le même ordre. */
@@ -150,7 +150,8 @@ export function vuePlaces(m: Sim, id: string): VuePlaces | null {
     ...(recu && { recu, accueil: RANGS.map(({ rang: cran, nom }): VueAccueil => {
       const r: Regard = { id: '', nom: '', attend: cran, rang: cran };
       const prix = malusDe(m, r);
-      return { cran, nom, accueil: refusDeTenue(m, r) ? 'refus' : prix ? 'cher' : 'bien', prix };
+      const refus = !!refusDeTenue(m, r);
+      return { cran, nom, accueil: refus ? 'refus' : prix ? 'cher' : 'bien', prix, ...(refus && { remede: direRemede(m, r) }) };
     }) }),
   };
 }

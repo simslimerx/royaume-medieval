@@ -354,6 +354,18 @@ describe('ce qui se lit', () => {
     expect(mots(auCran(auRang(e, 2, 7), 2))).toEqual(['bien', 'bien', 'cher', 'refus', 'refus', 'refus']);
     expect(mots(auCran(auRang(e, 2, 6), 2))).toEqual(['bien', 'bien', 'cher', 'cher', 'cher', 'cher']);
     expect(mots(auCran(auRang(e, 4, 16), 1))).toEqual(['bien', 'cher', 'cher', 'cher', 'refus', 'refus']);
+    // À tout niveau, la page dit la même chose que le refus : qui, quoi mettre, et à quel niveau si l'on ne sait pas encore le coudre.
+    for (let niveau = 1; niveau <= 30; niveau++) for (const cran of [0, 2, 3]) {
+      const x = auCran(auRang(e, Math.ceil(niveau / 5), niveau), cran);
+      for (const l of S.lirePlaces(x, S.ID_JOUEUR)!.accueil!) {
+        const raison = refusDeTenue(ouvrir(x), { id: 'x', nom: 'Le voisin', attend: l.cran, rang: l.cran });
+        expect(l.accueil === 'refus').toBe(!!raison);
+        expect(l.remede).toBe(raison ? raison.slice(raison.indexOf('Mets')) : undefined);
+        if (!raison) continue;
+        const des = S.niveauObjet(`habit/${demande(raison)}`)! - 3;
+        expect(l.remede!.endsWith(`au niveau ${des}.`), `niveau ${niveau}`).toBe(niveau < des);
+      }
+    }
     const v = S.lirePlaces(auCran(e, 4), S.ID_JOUEUR)!;
     expect([v.recu, v.accueil!.map((x) => x.nom), v.accueil!.map((x) => x.prix)]).toEqual(['Reçu partout, jusque chez les bourgeois.', S.RANGS.map((r) => r.nom), [0, 0, 0, 0, 0.05, 0.1]]);
     const elle = S.lirePlaces(maries(unFoyer()), ALIX)!;
