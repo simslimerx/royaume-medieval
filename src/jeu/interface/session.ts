@@ -1,3 +1,4 @@
+import { ficheExterieur } from '../../donnees/exterieur';
 import { ficheTas } from './tas';
 import { effetsCiel } from './ciel';
 import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, barrerPorte, debarrerPorte, deplacerMeuble, poserMeuble, supprimerExterieur, supprimerMaison, supprimerMeuble, casesPinceauSol, pontSous, poigneesMurs, portailSous, quoiSous, segmentsMur, versMonde } from '../../modele';
@@ -96,10 +97,12 @@ export interface Ecriture {
   retenu: EtatJeu | null;
 }
 
+/** Une plante n'attend pas six heures : elle s'en va tout de suite, et ne rend rien. */
+const PLANTES: ReadonlySet<string> = new Set(['arbre', 'vegetation', 'fleurs']);
 /** Une chose déjà bâtie vient-elle de disparaître du plan ? */
 function ote(avant: EtatJeu, apres: EtatJeu): boolean {
   const parti = (a: readonly { id: string }[], b: readonly { id: string }[]): string[] => (a === b ? [] : a.filter((x) => !b.some((y) => y.id === x.id)).map((x) => x.id));
-  return parti(avant.maisons, apres.maisons).some((id) => estCouverte(avant, avant.maisons.find((m) => m.id === id)!)) || [...parti(avant.meubles, apres.meubles), ...parti(avant.exterieurs, apres.exterieurs)].some((id) => estFait(avant, id));
+  return parti(avant.maisons, apres.maisons).some((id) => estCouverte(avant, avant.maisons.find((m) => m.id === id)!)) || [...parti(avant.meubles, apres.meubles), ...parti(avant.exterieurs, apres.exterieurs).filter((id) => !PLANTES.has(ficheExterieur(avant.exterieurs.find((e) => e.id === id)!.type)?.categorie ?? ''))].some((id) => estFait(avant, id));
 }
 
 /** Le doigt à moins de 40 px du bord de la zone libre fait défiler la carte. */
@@ -122,7 +125,7 @@ const ROCHE = 'Rien que de la roche ici. Tiens le doigt sur une galerie.';
  * et dit au moteur quoi afficher. Les barres et tiroirs lisent son état et appellent ses commandes.
  */
 /** Annuler ou Refaire, trop tard pour rendre l'ouvrage tel quel. */
-const A_REBATIR = 'C’est démoli depuis trop longtemps : touche Bâtir pour le refaire.';
+const A_REBATIR = 'Ce n’est plus là : touche Bâtir pour le remettre.';
 
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
@@ -889,6 +892,8 @@ export class Session implements EcouteurGestes {
     }
     if (enChaine(this.main) && this.trace.annuler()) return void this.version++;
     if (this.pont?.effacer()) return void this.version++;
+    // Le tracé que l'on vient de rendre s'en va comme par « Effacer le tracé » : plus rien ne reste dans la barre.
+    if (this.construire.retouche === 'rebatir') return this.construire.renoncer();
     const du = this.partie.annuleAPayer;
     if (du) this.construire.rebatir(du);
     const avant = this.partie.etat;
@@ -911,6 +916,10 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
     if (!this.peutRefaire) return;
+    if (this.construire.retouche === 'rebatir') {
+      this.partie.refaire();
+      return this.construire.renoncer();
+    }
     const du = this.partie.refaitAPayer;
     if (du) this.construire.rebatir(du);
     else if (this.partie.refaitUnTrace) this.construire.reprendre();

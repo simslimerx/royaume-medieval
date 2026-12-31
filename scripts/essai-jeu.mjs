@@ -4803,7 +4803,7 @@ async function rebatir(vue) {
   await haut('Annuler');
   await o.attendre(500);
   const e = await etat();
-  verifier(e.trace && /touche Bâtir pour le refaire/.test(e.dit), `trop tard, elle revient en tracé, et c’est dit (${JSON.stringify(e)})`);
+  verifier(e.trace && /touche Bâtir pour le remettre/.test(e.dit), `trop tard, elle revient en tracé, et c’est dit (${JSON.stringify(e)})`);
   verifier(/À rebâtir/.test(await o.page.locator('#jeu').innerText()), 'la barre dit ce que c’est');
   await autour(hutte, 5);
   await photo('a-rebatir');

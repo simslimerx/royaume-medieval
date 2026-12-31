@@ -222,3 +222,90 @@ it('un meuble vendu au marchand ne revient pas quand on annule un geste plus anc
   t.s.refaire();
   expect([t.s.partie.etat.meubles.some((m) => m.id === id), t.s.partie.etat.exterieurs.length]).toEqual([false, base.exterieurs.length + 1]);
 });
+
+describe('ce que le vérificateur a trouvé', () => {
+  it('une plante enlevée : le jeu ne promet pas six heures, et Annuler la rend à remettre, sans dire qu’il est trop tard', () => {
+    const t = telephone(base);
+    voir(t);
+    t.s.placer({ genre: 'exterieur', type: 'chene', modele: 0 });
+    t.batir(o.x - 6, o.y + 6);
+    t.bati();
+    passer(t, 24 * 3);
+    expect(ouverts(t)).toEqual([]);
+    t.s.nouvelleAction();
+    const id = t.s.partie.etat.exterieurs.find((e) => e.type === 'chene')!.id;
+    t.s.appliquer(supprimerExterieur(t.s.partie.etat, id));
+    expect(t.s.message?.texte ?? '').not.toMatch(/six heures/);
+    passer(t, 0.1);
+    t.s.annuler();
+    expect(t.s.message?.texte ?? '').not.toMatch(/trop longtemps/);
+    expect(t.s.partie.etat.exterieurs.some((e) => e.id === id)).toBe(true);
+    expect(ouverts(t)).toEqual([]);
+  });
+  it('un objet bâti, lui, garde sa promesse', () => {
+    const t = telephone(base);
+    t.s.appliquer(OTER[0]![1](base));
+    expect(t.s.message?.texte).toMatch(/six heures/);
+  });
+  /** La hutte démolie depuis longtemps, une neuve bâtie puis annulée, et un Annuler de trop. */
+  const deTrop = (): { t: Tel; neuve: number } => {
+    const t = telephone(base);
+    faire(t, OTER[0]![1]);
+    passer(t, 8);
+    COMMANDER[0]![1](t);
+    const neuve = t.s.partie.etat.exterieurs[0]!.y;
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length]).toEqual([false, 0]);
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length]).toEqual([true, 1]);
+    return { t, neuve };
+  };
+  const barre = (t: Tel): string[] => contexte(t.s).actions.map((x) => x.id);
+  it('un Annuler de trop : Refaire le défait, puis rend ce que l’on avait bâti', () => {
+    const { t, neuve } = deTrop();
+    passer(t, 1);
+    expect(t.s.peutRefaire).toBe(true);
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length, lireLigne(t.s)?.nom]).toEqual([false, 0, undefined]);
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.map((e) => e.y)]).toEqual([false, [neuve]]);
+    // Et l'on peut encore tout remonter.
+    t.s.annuler();
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length]).toEqual([true, 1]);
+  });
+  it('« Effacer le tracé » ne perd pas non plus ce que Refaire rendait', () => {
+    const { t, neuve } = deTrop();
+    t.s.construire.renoncer();
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.map((e) => e.y)]).toEqual([false, [neuve]]);
+  });
+  it('Annuler pendant ce tracé : il s’en va, et la barre avec lui', () => {
+    const t = telephone(base);
+    faire(t, OTER[0]![1]);
+    passer(t, 8);
+    t.s.annuler();
+    expect(barre(t)).toContain('annuler-ouvrage');
+    t.s.annuler();
+    expect([t.s.partie.enTrace, t.s.partie.enBrouillon, t.s.construire.retouche, lireLigne(t.s)?.nom]).toEqual([false, false, null, undefined]);
+    expect(barre(t)).not.toContain('annuler-ouvrage');
+    t.s.refaire();
+    expect([t.s.partie.enTrace, lireLigne(t.s)?.nom]).toEqual([true, 'À rebâtir']);
+  });
+  it('deux commandes refaites trop tard : effacer la première ne perd pas la seconde', () => {
+    const t = telephone(base);
+    COMMANDER[0]![1](t);
+    t.s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 });
+    t.batir(o.x - 6, o.y + 11);
+    t.bati();
+    t.s.annuler();
+    t.s.annuler();
+    passer(t, 8);
+    t.s.refaire();
+    t.s.construire.renoncer();
+    t.s.refaire();
+    batir(t);
+    t.s.refaire();
+    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length]).toEqual([true, base.exterieurs.length + 2]);
+  });
+});
