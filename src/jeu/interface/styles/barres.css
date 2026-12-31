@@ -316,6 +316,8 @@
 .dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }
+.dictee > button[aria-pressed='true'] { background: var(--encre); color: #f8ecd2; border-color: var(--encre); }
+.dictee > button:is([aria-pressed], .principal) { flex-basis: 28%; }
 .dictee > button:disabled { opacity: 0.45; }
 .haut:has(.consigne:not([hidden])) ~ .annonces.annonces.annonces { top: max(calc(58px + env(safe-area-inset-top)), var(--sous-consigne, 0px)); }
 .raison-devis.hiver { color: #ffc9a0; font-weight: 600; }

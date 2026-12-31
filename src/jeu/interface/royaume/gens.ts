@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, sesOutils as lireSesOutils, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxIci, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -29,7 +29,7 @@ type Souci = NonNullable<Ouvrier['souci']>['raison'];
 const SOUCIS: Readonly<Record<Souci, readonly [court: string, dit: string]>> = {
   sans_toit: ['Dort dehors', 'dort dehors'], impaye: ['Pas payé', 'n’est pas payé'], faim: ['A faim', 'a faim'], froid: ['A trop froid', 'a trop froid'], epuise: ['À bout de forces', 'est à bout de forces'],
 };
-type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consigne[]; autonome: boolean } | { genre: 'avis'; id: string; travaux: readonly GenreTravail[] | null; permanent: boolean; priorite: 1 | 2 | 3; bras: number; zone?: Consigne['zone'] };
+type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consigne[]; autonome: boolean; /** Une zone peinte, à qui il reste à dire son travail. */ neuve?: ZoneDeTravail } | { genre: 'avis'; id: string; travaux: readonly GenreTravail[] | null; permanent: boolean; priorite: 1 | 2 | 3; bras: number; zone?: Consigne['zone'] };
 /** Les petits panneaux qui s'ouvrent dans une fiche, l'un refermant l'autre. */
 const GESTE = 'gens-geste';
 const FICHE = 'gens-fiche';
@@ -131,7 +131,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   // ── Chacun, et sa fiche
   const direConsigne = (c: Consigne): string => {
     const b = BOUQUETS.find((q) => q.travaux.length === c.travaux.length && q.travaux.every((t, i) => t === c.travaux[i]));
-    return `${b?.nom ?? direTravaux(c.travaux)}${c.zone ? ', dans un coin choisi' : ''}`;
+    return `${b?.nom ?? direTravaux(c.travaux)}${c.zone ? ', dans sa zone' : ''}`;
   };
   /** Trop loin pour se parler : le personnage peut le rejoindre. */
   const tropLoin = (x: Ouvrier): HTMLElement | null => (x.aPortee ? null : std.ligne({ titre: 'Trop loin pour t’entendre', sous: `Va d’abord voir ${x.nom}`, mal: true, boutons: [std.bouton({ texte: 'Y aller', cle: `rejoindre/${x.id}`, dit: `Aller voir ${x.nom}`, faire: () => void o.agir((s) => allerA(s, x.ou), `Ton personnage va voir ${x.nom}.`) })] }));
@@ -262,8 +262,8 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
 
   // ── Les pages intérieures
   const dedans = (titre: string, ...corps: (HTMLElement | null)[]): HTMLElement => qui.dedans({ cle: 'retour-gens', titre, dit: `${titre}. Revenir à ${nomDePage('Gens')}`, retour: fermer }, ...corps);
-  const direOu = (z: Consigne['zone'], sinon: string): string => (z ? `À ${Math.round(z.rayon)} mètres à la ronde` : sinon);
-  const coin = (cle: string, choisir: () => void, inactif = false): HTMLElement | null => (o.zoner ? etroit(std.bouton({ texte: 'Coin', cle, dit: 'Choisir un coin sur la carte', clair: true, inactif, faire: choisir })) : null);
+  const direOu = (z: Consigne['zone'], sinon: string): string => (z ? (z.cases ? `${nombre(nombreDeCases(z))}\u00a0m² peints` : `À ${Math.round(z.rayon)} mètres à la ronde`) : sinon);
+  const coin = (cle: string, choisir: () => void, inactif = false): HTMLElement | null => (o.zoner ? etroit(std.bouton({ texte: 'Zone', cle, dit: 'Peindre sa zone sur la carte', clair: true, inactif, faire: choisir })) : null);
   /** Des bouquets de travaux, puis « Un travail précis », replié. */
   function choix(bouquets: readonly HTMLElement[], precis: () => readonly HTMLElement[], dAvance: boolean): HTMLElement {
     const r = std.rangees([{ cle: 'travail-precis', titre: 'Un travail précis', dAvance, dedans: () => [h('div', 'puces-r', ...precis())] }]);
@@ -275,19 +275,27 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   function travaux(e: Extract<Ecran, { genre: 'travaux' }>, x: Ouvrier): HTMLElement {
     const bouger = (i: number, d: number): void => { const l = [...e.liste]; [l[i], l[i + d]] = [l[i + d]!, l[i]!]; aller({ ...e, liste: l }); };
     const petit = (cle: string, nom: string, dire: string, faire: () => void, inactif = false): HTMLElement => { const b = bout(cle, `petit-r ${nom}`, '', faire, inactif); b.append(icone(nom === 'oter' ? 'croix' : 'retour')); b.setAttribute('aria-label', dire); return b; };
-    const ajouter = (t: readonly GenreTravail[]): void => aller({ ...e, liste: [...e.liste, { travaux: t }] });
+    const ajouter = (t: readonly GenreTravail[]): void => { const { neuve, ...r } = e; aller({ ...r, liste: [...e.liste, { travaux: t, ...(neuve && { zone: neuve }) }] }); };
     const placer = (i: number, zone?: Consigne['zone']): Consigne[] => e.liste.map((c, j) => { if (j !== i) return c; const { zone: _avant, ...reste } = c; return zone ? { ...reste, zone } : reste; });
+    /** La zone d'abord : une fois peinte, seuls les travaux possibles à cet endroit se proposent. */
+    const dAbord = (): void => o.zoner!(TRAVAUX_A_CONFIER, undefined, (z) => { const r = { ...e }; delete r.neuve; aller(z ? { ...r, neuve: z } : r); });
+    const ici = e.neuve && lu ? new Set(travauxIci(lu, e.neuve)) : null;
     const choisir = (i: number): void => o.zoner!(e.liste[i]!.travaux, e.liste[i]!.zone, (z) => aller(z ? { ...e, liste: placer(i, z) } : e));
     const ordres = e.liste.map((c, i) => {
       const nom = direConsigne({ travaux: c.travaux });
-      return h('li', 'ligne-r', h('b', 'rang-r', String(i + 1)), h('p', '', h('b', '', nom), h('span', 'doux', c.zone ? 'Dans un coin choisi' : 'Partout')), coin(`zone/${i}`, () => choisir(i)),
+      return h('li', 'ligne-r', h('b', 'rang-r', String(i + 1)), h('p', '', h('b', '', nom), h('span', 'doux', c.zone ? 'Dans sa zone' : 'Partout')), coin(`zone/${i}`, () => choisir(i)),
         petit(`monter/${i}`, 'monter', `Monter : ${nom}`, () => bouger(i, -1), !i), petit(`descendre/${i}`, 'descendre', `Descendre : ${nom}`, () => bouger(i, 1), i === e.liste.length - 1), petit(`oter/${i}`, 'oter', `Enlever : ${nom}`, () => aller({ ...e, liste: e.liste.filter((_, j) => j !== i) })),
         c.zone ? h('div', 'partout-std', h('span', 'doux', direOu(c.zone, '')), std.bouton({ texte: 'Partout', cle: `partout/${i}`, dit: `${nom} : partout`, clair: true, faire: () => aller({ ...e, liste: placer(i) }) })) : null);
     });
     return dedans(`Travaux ${de(x.nom)}`, std.colonnes([
       h('section', '', h('h2', '', 'Dans l’ordre, chaque jour'), ordres.length ? h('ol', 'cadre-r liste-r', ...ordres) : h('div', 'cadre-r', std.ligne({ titre: 'Rien de prévu', sous: { court: 'Seulement les travaux simples', entier: `Sans liste, ${il(x)} aide aux champs et aux chantiers, ramasse et range. Pour couper du bois, scier, cuisiner ou tenir un atelier, ajoute-le ici.` } }))),
-      h('section', '', h('h2', '', 'Ajouter'), choix(BOUQUETS.filter((b) => !e.liste.some((c) => direTravaux(c.travaux) === direTravaux(b.travaux))).map((b) => bout(`plus/${b.id}`, 'puce-r', b.nom, () => ajouter(b.travaux))),
-        () => TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))), false)),
+      ici
+        ? h('section', '', h('h2', '', 'Ajouter dans cette zone'), h('div', 'cadre-r neuve-std', h('p', 'doux', `${direOu(e.neuve, '')}. ${ici.size ? 'Ce qui peut s’y faire :' : 'Rien ne peut s’y faire : peins ailleurs.'}`),
+          h('div', 'puces-r', ...TRAVAUX_A_CONFIER.filter((t) => ici.has(t)).map((t) => bout(`ici/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t])))),
+          h('div', 'partout-std', std.bouton({ texte: 'Repeindre', cle: 'neuve/repeindre', dit: 'Repeindre cette zone', clair: true, faire: () => o.zoner!(TRAVAUX_A_CONFIER, e.neuve, (z) => aller(z ? { ...e, neuve: z } : e)) }), std.bouton({ texte: 'Annuler', cle: 'neuve/annuler', dit: 'Laisser cette zone', clair: true, faire: () => { const { neuve: _n, ...r } = e; aller(r); } }))))
+        : h('section', '', h('h2', '', 'Ajouter'), o.zoner ? h('div', 'cadre-r', std.ligne({ titre: 'Peindre une zone', sous: { court: 'Puis choisir son travail', entier: 'Peins l’endroit sur la carte : seuls les travaux possibles là se proposent ensuite.' }, boutons: [std.bouton({ texte: 'Peindre', cle: 'zone-dabord', dit: `Peindre une zone pour ${x.nom}`, faire: dAbord })] })) : null,
+          h('p', 'doux partout-dit', 'Ou partout :'), choix(BOUQUETS.filter((b) => !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(b.travaux))).map((b) => bout(`plus/${b.id}`, 'puce-r', b.nom, () => ajouter(b.travaux))),
+          () => TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => !c.zone && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))), false)),
     ], [
       std.section('Quand c’est fini', [segments('autonome', 'Quand rien de cela n’est à faire', [[true, x.femme ? 'Elle aide ailleurs' : 'Il aide ailleurs'], [false, x.femme ? 'Elle se repose' : 'Il se repose']], e.autonome, (a) => { e.autonome = a; }),
         caseDeLui(`collecter/${x.id}`, 'Collecter tout seul : branches, pierres, paille', x.collecte, (oui) => void o.agir((s) => reglerCollecte(s, x.id, oui), oui ? `${x.nom} ramassera dehors ce qui manque.` : `${x.nom} ne ramassera plus dehors.`)),

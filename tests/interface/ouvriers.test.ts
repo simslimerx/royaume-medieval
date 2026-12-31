@@ -68,7 +68,7 @@ describe('engager et commander, en Agir', () => {
     expect(personne(etat(t), S.ID_JOUEUR).ordres[0]).toMatchObject({ genre: 'prevenir', personneId: 'aubin' });
   });
 
-  it('un coin se choisit au doigt, du milieu vers le bord ; Annuler ne change rien', () => {
+  it('une zone se peint au doigt, s’efface, et Annuler ne change rien', () => {
     const t = telephone(village);
     const moi = personne(village, S.ID_JOUEUR);
     let rendu: unknown = 'rien';
@@ -76,12 +76,24 @@ describe('engager et commander, en Agir', () => {
     Object.assign(t.s.camera.vue, { cx: moi.x, cy: moi.y, echelle: 6 });
     t.glisser([[moi.x, moi.y], [moi.x + 18, moi.y]]);
     const e = t.s.dictee.enCours;
-    expect(e?.genre === 'zone' && Math.round(e.zone!.rayon)).toBe(18);
-    expect(t.s.dictee.phrase()).toMatch(/^18 mètres à la ronde\. (\d+ choses? à y faire|Rien à y faire)/);
+    if (e?.genre !== 'zone' || !e.zone) throw new Error('rien de peint');
+    const n = S.nombreDeCases(e.zone);
+    expect(S.dansLaZone(e.zone, { x: moi.x + 9, y: moi.y })).toBe(true);
+    expect(S.dansLaZone(e.zone, { x: moi.x + 9, y: moi.y + 6 })).toBe(false);
+    expect(t.s.dictee.phrase().replace(/\s/g, ' ')).toMatch(new RegExp(`^${n} m² peints\\. (\\d+ choses? à y faire|Rien à y faire)`));
+    // La gomme au milieu : deux morceaux, une seule zone.
+    t.s.dictee.changerGomme(true);
+    t.glisser([[moi.x + 9, moi.y - 1], [moi.x + 9, moi.y + 1]]);
+    expect(S.dansLaZone(e.zone, { x: moi.x + 9, y: moi.y })).toBe(false);
+    expect(S.nombreDeCases(e.zone)).toBeLessThan(n);
+    const peinte = e.zone;
     t.s.dictee.valider();
-    expect(rendu).toMatchObject({ rayon: expect.closeTo(18, 0) });
+    expect(rendu).toEqual(peinte);
     expect(etat(t)).toBe(t.s.partie.etat);
-    t.s.dictee.choisirZone(['abattre'], undefined, (z) => { rendu = z; });
+    t.s.dictee.choisirZone(['abattre'], peinte, (z) => { rendu = z; });
+    expect(t.s.dictee.cases!.acceptees).toHaveLength(S.nombreDeCases(peinte));
+    t.s.dictee.vider();
+    expect(t.s.dictee.cases!.acceptees).toHaveLength(0);
     t.s.revenir();
     expect(rendu).toBeNull();
   });

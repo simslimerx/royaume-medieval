@@ -7,13 +7,16 @@ import type { Session } from './session';
 export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): void } {
   const texte = h('span', '');
   texte.setAttribute('role', 'status');
-  const choisir = bouton('principal', () => s.dictee.valider(), 'Choisir ce coin');
+  const choisir = bouton('principal', () => s.dictee.valider(), 'Choisir cette zone');
+  const peindre = bouton('', () => s.dictee.changerGomme(false), 'Peindre');
+  const effacer = bouton('', () => s.dictee.changerGomme(true), 'Effacer');
+  const vider = bouton('', () => s.dictee.vider(), 'Tout effacer');
   const prevenir = bouton('principal', () => {
     const { qui } = s.dictee;
     if (qui && s.recolte.appliquer(ordonner(s.partie.etat, ID_JOUEUR, { genre: 'prevenir', personneId: qui }))) s.avis('Ton personnage va le lui dire.');
   }, 'Aller le lui dire');
   const finir = bouton('', () => s.dictee.quitter(), 'C’est tout');
-  const element = h('div', 'dictee', texte, choisir, prevenir, finir);
+  const element = h('div', 'dictee', texte, peindre, effacer, vider, choisir, prevenir, finir);
   return {
     element,
     rafraichir() {
@@ -21,7 +24,10 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       element.hidden = !e;
       if (!e) return;
       texte.textContent = insecables(s.dictee.phrase());
-      choisir.hidden = e.genre !== 'zone';
+      for (const b of [choisir, peindre, effacer, vider]) b.hidden = e.genre !== 'zone';
+      peindre.setAttribute('aria-pressed', String(!s.dictee.gomme));
+      effacer.setAttribute('aria-pressed', String(s.dictee.gomme));
+      vider.disabled = effacer.disabled = !s.dictee.cases?.acceptees.length;
       choisir.disabled = e.genre === 'zone' && !e.zone;
       prevenir.hidden = !s.dictee.attend;
       finir.textContent = e.genre === 'zone' ? 'Annuler' : 'C’est tout';

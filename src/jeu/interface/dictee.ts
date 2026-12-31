@@ -1,11 +1,12 @@
 import type { Vec } from '../../rendu/contrat';
-import { type Consigne, ID_JOUEUR, aFaireDans, gens, zoneAuDoigt } from './lectures';
-import type { Marque } from '../contrat';
+import { casesDuPinceau } from '../../modele';
+import { type CasePeinte, type Consigne, ID_JOUEUR, aFaireDans, casesPeintes, gens, zonePeinte } from './lectures';
+import type { Marque, ZonePeinte } from '../contrat';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
 
 /**
- * Dire sur la carte ce qu'on veut de ses gens. Deux façons : choisir un coin au doigt, du milieu vers le bord, pour un ordre permanent ou un
+ * Dire sur la carte ce qu'on veut de ses gens. Deux façons : peindre au doigt où un travail se fait, pour un ordre permanent ou un
  * avis ; ou montrer à quelqu'un ce qu'il doit faire, en touchant un arbre, un chantier, le sol. Un petit panneau (`ordres.ts`) guide le joueur.
  */
 
@@ -14,23 +15,29 @@ type EnCours =
   | { genre: 'zone'; travaux: Consigne['travaux']; zone: Zone | null; rendre(z: Zone | null): void }
   | { genre: 'montrer'; personneId: string };
 
-/** Rayon d'un coin seulement touché (m). */
-const RAYON = 20;
+/** Rayon du pinceau (m) : assez gros pour un doigt, assez fin pour contourner une maison. */
+const PINCEAU = 2;
 /** Compter ce qu'il y a à faire se refait au plus à ce rythme pendant le geste (ms). */
 const COMPTER = 90;
-/** Ce qu'on voit autour du coin, ou de son personnage, en commençant (m). */
+/** Ce qu'on voit autour de la zone, ou de son personnage, en commençant (m). */
 const AUTOUR = 32;
 
 export class Dictee {
   enCours: EnCours | null = null;
+  /** Le doigt efface au lieu de peindre. */
+  gomme = false;
+  private peintes = new Map<string, CasePeinte>();
+  private montree: ZonePeinte = { sens: 'ajout', acceptees: [], refusees: [] };
   private combien = 0;
   private compte = 0;
 
   constructor(private readonly s: Session) {}
 
-  /** `depuis` : le coin déjà choisi. `rendre` reçoit le nouveau, ou null si le joueur renonce. */
+  /** `depuis` : la zone déjà peinte ; un rond d'avant se remplit d'abord de cases. `rendre` reçoit le nouveau, ou null si le joueur renonce. */
   choisirZone(travaux: Consigne['travaux'], depuis: Zone | undefined, rendre: (z: Zone | null) => void): void {
     this.commencer({ genre: 'zone', travaux, zone: depuis ?? null, rendre });
+    this.gomme = false;
+    this.repeindre(!depuis ? [] : depuis.cases ? casesPeintes(depuis) : casesDuPinceau(this.s.partie.etat, [depuis], depuis.rayon));
     const o = depuis ?? this.s.promeneur.ou();
     const r = Math.max(AUTOUR, (depuis?.rayon ?? 0) * 1.15);
     if (o) this.s.camera.recadrer({ x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r }, { marge: 0 });
@@ -54,10 +61,35 @@ export class Dictee {
     return this.enCours?.genre === 'zone';
   }
 
-  private placer(z: Zone, fini: boolean): void {
-    if (this.enCours?.genre !== 'zone') return;
-    this.enCours.zone = z;
+  private repeindre(cases: readonly CasePeinte[]): void {
+    this.peintes = new Map(cases.map((c) => [`${c.x},${c.y}`, c]));
+    this.montree = { sens: 'ajout', acceptees: [...this.peintes.values()], refusees: [] };
+  }
+  /** Passe le pinceau ou la gomme de `a` à `b` (m). */
+  private passer(a: Vec, b: Vec, fini: boolean): void {
+    const e = this.enCours;
+    if (e?.genre !== 'zone') return;
+    for (const c of casesDuPinceau(this.s.partie.etat, [a, b], PINCEAU)) if (this.gomme) this.peintes.delete(`${c.x},${c.y}`); else this.peintes.set(`${c.x},${c.y}`, c);
+    this.repeindre([...this.peintes.values()]);
+    e.zone = zonePeinte(this.montree.acceptees);
     this.compter(fini);
+    this.s.version++;
+  }
+  /** Les cases à peindre par-dessus la carte ; null : on ne choisit pas de zone. */
+  get cases(): ZonePeinte | null {
+    return this.zone ? this.montree : null;
+  }
+  /** Tout effacer, et recommencer. */
+  vider(): void {
+    if (this.enCours?.genre !== 'zone') return;
+    this.repeindre([]);
+    this.enCours.zone = null;
+    this.gomme = false;
+    this.compter(true);
+    this.s.version++;
+  }
+  changerGomme(oui: boolean): void {
+    this.gomme = oui;
     this.s.version++;
   }
   private compter(fini: boolean): void {
@@ -69,21 +101,23 @@ export class Dictee {
   }
   toucher(ecran: Vec): void {
     const c = this.s.camera.versMonde(ecran);
-    if (this.enCours?.genre === 'zone') this.placer({ x: c.x, y: c.y, rayon: this.enCours.zone?.rayon ?? RAYON }, true);
+    this.passer(c, c, true);
   }
-  /** Le doigt part du milieu et s'arrête au bord. */
+  /** Le doigt peint en glissant. */
   geste(depart: Vec): GesteOutil | null {
     const e = this.enCours;
     if (e?.genre !== 'zone') return null;
-    const avant = e.zone;
-    const c = this.s.camera.versMonde(depart);
+    const [avant, cases] = [e.zone, [...this.peintes.values()]];
+    let ici = this.s.camera.versMonde(depart);
+    this.passer(ici, ici, false);
     return {
       auDeuxieme: 'annuler',
       defile: false,
-      bouger: (doigt) => this.placer(zoneAuDoigt(c, this.s.camera.versMonde(doigt)), false),
-      finir: () => e.zone && this.placer(e.zone, true),
+      bouger: (doigt) => { const la = this.s.camera.versMonde(doigt); this.passer(ici, la, false); ici = la; },
+      finir: () => { this.compter(true); this.s.version++; },
       annuler: () => {
         e.zone = avant;
+        this.repeindre(cases);
         this.compter(true);
         this.s.version++;
       },
@@ -98,9 +132,9 @@ export class Dictee {
       const g = gens(this.s.partie.etat).find((x) => x.id === e.personneId);
       return g ? `Montre à ${g.nom} ce qu’il doit faire : tiens le doigt sur un arbre, un chantier ou un champ, ou touche le sol pour l’y envoyer.${g.enAttente ? ' Il est trop loin : il n’a pas encore entendu tes ordres.' : ''}` : '';
     }
-    if (!e.zone) return 'Pose le doigt au milieu du coin, puis éloigne-le jusqu’au bord.';
+    if (!e.zone) return this.peintes.size ? 'C’est trop grand pour une seule zone : efface un peu.' : 'Peins avec le doigt où ce travail se fait. Deux doigts bougent la carte.';
     const n = this.combien;
-    return `${Math.round(e.zone.rayon)} mètres à la ronde. ${n ? `${n} chose${n > 1 ? 's' : ''} à y faire.` : 'Rien à y faire pour le moment.'}`;
+    return `${this.peintes.size}\u00a0m² peints. ${n ? `${n} chose${n > 1 ? 's' : ''} à y faire.` : 'Rien à y faire pour le moment.'}`;
   }
   /** Des ordres attendent que la personne les entende. */
   get attend(): boolean {
@@ -135,11 +169,7 @@ export class Dictee {
 
   marques(): Marque[] {
     const e = this.enCours;
-    if (e?.genre === 'zone') {
-      const z = e.zone;
-      if (!z) return [];
-      return [{ style: 'fantome', ferme: true, points: Array.from({ length: 64 }, (_, i) => ({ x: z.x + Math.cos((i * Math.PI) / 32) * z.rayon, y: z.y + Math.sin((i * Math.PI) / 32) * z.rayon })) }, { style: 'poigneeActive', points: [{ x: z.x, y: z.y }] }];
-    }
+    if (e?.genre === 'zone') return [];
     const g = this.qui && this.qui !== ID_JOUEUR && gens(this.s.partie.etat).find((x) => x.id === this.qui);
     return g ? [{ style: 'selection', ferme: true, points: Array.from({ length: 24 }, (_, i) => ({ x: g.x + Math.cos((i * Math.PI) / 12) * 0.7, y: g.y + Math.sin((i * Math.PI) / 12) * 0.7 })) }] : [];
   }

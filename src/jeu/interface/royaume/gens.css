@@ -157,3 +157,9 @@ button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 /* Lieux : sans pancarte, la ligne est un peu pâle, et se lit encore. */
 .lieux-r .sans-pancarte > :is(.icone, span) { opacity: 0.72; }
 .lieux-r .fiche-std > .ligne-r { padding-inline: 0; }
+
+/* ── La zone d'abord, puis son travail ─────────────────── */
+.partout-dit { margin: 10px 0 6px; font-size: 13px; }
+.std-r:where(.gens-r) .neuve-std { padding: 10px; }
+.neuve-std > .doux { margin: 0 0 6px; font-size: 13.5px; }
+.std-r:where(.gens-r) .neuve-std .partout-std { justify-content: flex-start; gap: 8px; padding: 10px 0 0; }

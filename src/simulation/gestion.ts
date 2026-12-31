@@ -1,3 +1,4 @@
+import { dansLaZone } from './zone-peinte';
 import { BABILLARD } from './donnees/vocations';
 import type { IdMetier } from '../donnees/metiers';
 import { METIERS } from '../donnees/metiers';
@@ -115,12 +116,13 @@ export function aFaireDans(etat: EtatJeu, c: Consigne): number {
   if (!m) return 0;
   const attente = tousLesTravaux(m).filter((t) => repondA(t, c)).length;
   if (!c.zone) return attente;
-  const { x, y, rayon } = c.zone;
+  const { zone } = c;
+  const { x, y, rayon } = zone;
   const vises = new Set(m.sim.taches.map((t) => t.sauvageId));
   const sorte = (s: Sauvage): GenreTravail | null => (s.sorte === 'arbre' ? 'abattre' : s.sorte === 'rocher' ? 'enlever_rocher' : estBuisson(s) ? 'debroussailler' : null);
   return attente + sauvagesPres(etat, { x0: x - rayon, y0: y - rayon, x1: x + rayon, y1: y + rayon }, 0).filter((s) => {
     const g = sorte(s);
-    return g !== null && c.travaux.includes(g) && Math.hypot(s.x - x, s.y - y) <= rayon && estAMoi(etat, s.x, s.y) && !vises.has(s.id);
+    return g !== null && c.travaux.includes(g) && dansLaZone(zone, s) && estAMoi(etat, s.x, s.y) && !vises.has(s.id);
   }).length;
 }
 export interface DemandeAvis {
