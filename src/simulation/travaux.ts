@@ -172,7 +172,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
   return mieux;
 }
 /** Il y aurait de la place, mais dans une réserve que l'on ne peut pas rejoindre : c'est elle qu'il faut ouvrir. */
-function reserveFermee(m: Monde, r: IdRessource, de: Stock): string | null {
+export function reserveFermee(m: Monde, r: IdRessource, de: Stock | Personne): string | null {
   for (const { i } of gardiens(m, r)) {
     const s = m.sim.stocks[i]!;
     // Le chemin d'abord : il est déjà connu, la place se calcule.

@@ -161,5 +161,6 @@ it('enlever un habit quand l’armoire est enfermée : il reste dans les bras, e
     verifierComptes(r.etat);
     const moi = r.etat.simulation!.personnes.find((p) => p.id === S.ID_JOUEUR)!;
     expect(moi.porte.habits_paysan ?? 0).toBe(ferme_ ? 1 : 0);
+    expect(r.avis).toBe(ferme_ ? 'Tu enlèves un habit de paysan libre. C’est dans tes bras : l’armoire est enfermée, perce une porte.' : 'Tu enlèves un habit de paysan libre. C’est retourné en réserve.');
   }
 });

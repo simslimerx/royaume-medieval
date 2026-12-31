@@ -10,7 +10,7 @@ import { type Monde, changer, noter, quantite, remplacer } from './monde';
 import { logementDe } from './roche';
 import { deposer, placePour, poserASol, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { reservePour } from './travaux';
+import { reserveFermee, reservePour } from './travaux';
 
 /**
  * LES HABITS (chapitre 6). Cousus à la table de couture (`donnees/fours.ts`), rangés avec les étoffes, donnés à quelqu'un depuis sa fiche. Le manteau de
@@ -99,6 +99,12 @@ function rendre(m: Monde, id: string, o: IdPorte): boolean {
   remplacer(m.sim.personnes, { ...p, porte: changer(p.porte, o, 1) });
   return false;
 }
+/** « tes bras : il n’y a plus de place pour le ranger » ; ou ce qui ferme l'armoire où il irait. */
+function dansLesBras(m: Monde, id: string, o: IdPorte): string {
+  const p = m.sim.personnes.find((q) => q.id === id)!;
+  const ferme = reserveFermee(m, o, p);
+  return `${p.statut === 'joueur' ? 'tes' : 'ses'} bras : ${ferme ? `${ferme.charAt(0).toLowerCase()}${ferme.slice(1).replace(/\.$/, '').replace(' : ', ', ')}` : 'il n’y a plus de place pour le ranger'}`;
+}
 /** Prend cette chose des réserves, sinon dans ses propres bras, et la lui met. À n'appeler que si `enReserve` en compte une. Rend celle d'avant. */
 function enfiler(m: Monde, id: string, o: IdPorte): { avant?: IdPorte; range?: boolean } {
   let reste = 1;
@@ -158,7 +164,7 @@ export const mettreSurLui = (recu: EtatJeu, id: string, o: IdPorte): ResultatTac
     if (enReserve(m, o, id) < 1) return { raison: `Tu n’as pas ${sansArticle(o)} ${estBijou(o) ? 'que l’on puisse mettre : l’orfèvre en fait' : 'en réserve : on en coud sur une table de couture'}.` };
     const { range } = enfiler(m, id, o);
     const toi = p.statut === 'joueur';
-    return { avis: `${toi ? 'Tu portes' : `${p.nom} porte`} maintenant ${unDe(o)}.${avant ? ` Ce qu’il y avait avant ${range ? 'est retourné en réserve' : `est dans ${toi ? 'tes' : 'ses'} bras : il n’y a plus de place pour le ranger`}.` : ''}` };
+    return { avis: `${toi ? 'Tu portes' : `${p.nom} porte`} maintenant ${unDe(o)}.${avant ? ` Ce qu’il y avait avant ${range ? 'est retourné en réserve' : `est dans ${dansLesBras(m, id, avant)}`}.` : ''}` };
   });
 /** Enlever ce qu'il porte à cette place. */
 export const enlever = (recu: EtatJeu, id: string, place: Place): ResultatTache =>
@@ -169,5 +175,5 @@ export const enlever = (recu: EtatJeu, id: string, place: Place): ResultatTache 
     const range = rendre(m, id, o);
     vetir(m, id, place, null);
     const toi = p.statut === 'joueur';
-    return { avis: `${toi ? 'Tu enlèves' : `${p.nom} enlève`} ${unDe(o)}. ${range ? 'C’est retourné en réserve' : `C’est dans ${toi ? 'tes' : 'ses'} bras : il n’y a plus de place pour le ranger`}.` };
+    return { avis: `${toi ? 'Tu enlèves' : `${p.nom} enlève`} ${unDe(o)}. ${range ? 'C’est retourné en réserve' : `C’est dans ${dansLesBras(m, id, o)}`}.` };
   });
