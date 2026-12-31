@@ -7,6 +7,7 @@ import { BETES, SOINS } from '../../src/simulation/donnees/attelage';
 import { ELEVAGE, ESPECES, PRE, SURNOMBRE } from '../../src/simulation/donnees/elevage';
 import { comparer, comparerArgent, ecarts, tenter } from './comptes';
 import { type Ferme, auJour, autreEnclos, avecSim, batiTout, donner, el, engager, ferme, nourrir, regler, remplir, troupe } from './ferme';
+import { chargesDeFumier } from '../../src/simulation/lots';
 import { brancher, ok } from './joueur';
 
 /**
@@ -14,7 +15,8 @@ import { brancher, ok } from './joueur';
  * 1. têtes d'avant + naissances − vendues − abattues − prises par le renard = têtes d'après, toujours entières ;
  * 2. chaque bête vendue l'est à son prix, pris dans la bourse du marchand ; chaque bête abattue donne sa viande, sa peau, son suif, une fois ;
  * 3. œufs, lait et laine ne dépassent jamais ce que ces bêtes-là peuvent donner, et ce qui attend d'être ramassé ne s'évanouit pas ; le foin vient des prés, et il n'en est pas mangé plus que la faim des bêtes ;
- * 4. les réserves : comme dans les autres essais. L'âne, le cheval et les charrettes sont toujours là, une fois chacun.
+ * 4. le fumier : le tas ne grossit que de ce que ces bêtes-là en font, et ne maigrit que de ce qu'un champ a reçu ;
+ * 5. les réserves : comme dans les autres essais. L'âne, le cheval et les charrettes sont toujours là, une fois chacun.
  */
 brancher();
 vi.setConfig({ testTimeout: 120_000 });
@@ -27,8 +29,8 @@ const enAttente = (e: EtatJeu, r: keyof S.Contenu): number => el(e).enclos.reduc
 const prixVendu = (x: S.EspeceElevage): number => Math.floor(ELEVAGE[x].prix * SURNOMBRE.part);
 const attelage = (e: EtatJeu): string => { const a = e.simulation!.attelage!; return [...a.betes, ...a.charrettes].map((x) => x.id).sort().join(); };
 /** Ce que l'on a vu passer, pour savoir que l'essai a bien vérifié quelque chose. */
-interface Vu { nees: number; vendues: number; abattues: number; renard: number; lait: number; oeufs: number; tondus: number; laine: number; foin: number; mange: number; gestes: Record<string, number> }
-const RIEN = (): Vu => ({ nees: 0, vendues: 0, abattues: 0, renard: 0, lait: 0, oeufs: 0, tondus: 0, laine: 0, foin: 0, mange: 0, gestes: {} });
+interface Vu { nees: number; vendues: number; abattues: number; renard: number; lait: number; oeufs: number; tondus: number; laine: number; foin: number; mange: number; fumier: number; epandu: number; gestes: Record<string, number> }
+const RIEN = (): Vu => ({ nees: 0, vendues: 0, abattues: 0, renard: 0, lait: 0, oeufs: 0, tondus: 0, laine: 0, foin: 0, mange: 0, fumier: 0, epandu: 0, gestes: {} });
 
 /** Une heure passe. */
 function uneHeure(a: EtatJeu, ou: string, vu: Vu): EtatJeu {
@@ -87,9 +89,22 @@ function uneHeure(a: EtatJeu, ou: string, vu: Vu): EtatJeu {
   if (foin > bottes + 1e-6 || (bottes > 0 && foin <= 0)) faute(`${foin} bottes de foin, d’un pré qui en donne ${bottes}`);
   vu.foin += foin;
   const mange = (e: EtatJeu): number => e.simulation!.bilan.mange.fourrage ?? 0;
-  const faim = el(a).enclos.flatMap((c) => c.troupes).reduce((n, t) => n + ((t.adultes + petits(t) / 2 + nees[t.espece]) * ELEVAGE[t.espece].herbe) / 24, 0) + b.simulation!.attelage!.betes.reduce((n, x) => n + BETES[x.espece].bottes / (24 * SOINS.faim), 0);
+  // Un petit qui vient de grandir mange dès cette heure-là comme un grand.
+  // L'âne affamé se rattrape d'un coup, puis mange encore sa part de l'heure.
+  const mangeurs = (x: EtatJeu, espece: S.EspeceElevage): number => el(x).enclos.flatMap((c) => c.troupes).reduce((n, t) => n + (t.espece === espece ? t.adultes + petits(t) / 2 : 0), 0);
+  const faim = ESPECES.reduce((n, x) => n + ((Math.max(mangeurs(a, x), mangeurs(b, x)) + nees[x]) * ELEVAGE[x].herbe) / 24, 0) + b.simulation!.attelage!.betes.reduce((n, x) => n + BETES[x.espece].bottes / (24 * SOINS.faim) + BETES[x.espece].bottes / 24, 0);
   if (mange(b) - mange(a) > faim + 1e-6) faute(`${mange(b) - mange(a)} bottes mangées, pour ${faim} de faim`);
   vu.mange += mange(b) - mange(a);
+  // Le fumier : charge après charge, du tas au champ.
+  const tas = (e: EtatJeu): number => el(e).enclos.reduce((n, c) => n + (c.fumier ?? 0), 0);
+  // Un petit champ se moissonne et se fume de nouveau dans la même heure.
+  const refume = (p: S.Parcelle): boolean => p.phase === 'friche' && p.origine === 'moisson' && recente(p.depuis);
+  const epandu = b.simulation!.parcelles.reduce((n, p) => n + (p.fume && (!a.simulation!.parcelles.find((x) => x.id === p.id)?.fume || refume(p)) ? chargesDeFumier(p.surface) : 0), 0);
+  const fait = tas(b) - tas(a) + epandu;
+  const auPlus = Math.max(...[a, b].map((x) => el(x).enclos.flatMap((c) => c.troupes).reduce((n, t) => n + ((ELEVAGE[t.espece].fumier ?? 0) * (t.adultes + petits(t) / 2)) / 24, 0)));
+  if (fait < -1e-6 || fait > auPlus * 1.001 + 1e-6) faute(`${fait.toFixed(4)} charge de fumier en une heure, pour ${auPlus.toFixed(4)} au mieux`);
+  vu.fumier += fait;
+  vu.epandu += epandu;
   return b;
 }
 
@@ -117,6 +132,7 @@ function geste(e0: EtatJeu, a: Alea, f: Ferme, ou: string, vu: Vu): EtatJeu {
     charger: () => ({ r: S.ordonner(e, S.ID_JOUEUR, { genre: 'charger', point: tas.length ? a.choix(tas) : la }, { file: a.chance(0.5) }) }),
     conduire: () => ({ r: S.ordonner(e, S.ID_JOUEUR, { genre: 'conduire', point: la }, { file: a.chance(0.5) }) }),
     oublier: () => ({ r: S.annulerOrdres(e, S.ID_JOUEUR) }),
+    fumer: () => { const l = e.simulation!.parcelles; return { r: l.length ? S.fumerChamp(e, a.choix(l).id, a.chance(0.85)) : { ok: false } }; },
   };
   const nom = a.choix([...Object.keys(table), ...(marchand(e) ? ['acheter', 'acheter', 'vendre', 'vendre'] : []), ...(el(e).enclos.some((x) => x.depart) && a.chance(0.3) ? ['garder', 'garder'] : [])]);
   const g = table[nom]!();
@@ -148,6 +164,9 @@ function base(jour: number, a: Alea): { f: Ferme; e: EtatJeu } {
   e = nourrir(f, donner(e, 'paille', 20, { x: f.o.x + f.l + 3, y: f.o.y + 12 }), 200);
   const pre = Array.from({ length: 30 }, (_, i) => ({ x: f.o.x + f.l + 4 + (i % 6), y: f.o.y + 14 + Math.floor(i / 6) }));
   e = ok(S.creerPre(avecSim(auJour(e, jour), { pieces: 1500 }), pre)).etat;
+  // Deux petits champs à fumer, et les graines pour les semer.
+  for (const x of [f.o.x - 6, f.o.x - 2]) e = ok(S.creerChamp(donner(e, 'graines_plants', 10, { x: f.o.x + 9, y: f.o.y + f.h + 1.5 }), Array.from({ length: 12 }, (_, i) => ({ x: x + (i % 3), y: f.o.y + f.h + 4 + Math.floor(i / 3) })), 'pois')).etat;
+  e = regler(e, { fumier: 6 });
   return { f, e: avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, abrite: 1e9 } } : p)) }) };
 }
 const somme: Vu = RIEN();
@@ -172,6 +191,22 @@ describe('les troupeaux : pas une bête, pas une botte, pas une toison de trop',
     for (const [k, n] of Object.entries(vu)) if (k !== 'gestes') (somme as unknown as Record<string, number>)[k]! += n as number;
     for (const [k, n] of Object.entries(vu.gestes)) somme.gestes[k] = (somme.gestes[k] ?? 0) + n;
     joues.add(graine);
+  });
+  /** Les quatre saisons d'un bout à l'autre : les bêtes nées au printemps grandissent, sont tondues, vendues ou abattues, et le foin de l'été se mange l'hiver. `ANNEES=20,21` en joue d'autres. */
+  it.each((process.env.ANNEES?.split(',').map(Number) ?? [11, 12]).map((g) => [g, [0, 14, 40][g % 3]!] as const))('une année entière (graine %i, du jour %i)', (graine, jour) => {
+    const a = creerAlea(2000 + graine);
+    const b = base(jour + 48, a);
+    let { e } = b;
+    const vu = RIEN();
+    for (let h = 0; h < 50 * 24; h++) {
+      const ou = `troupeaux, un an, graine ${graine}, jour ${Math.floor(h / 24) + 1}, ${h % 24} h`;
+      if (h % 6 === 0) e = enForme(e);
+      // Du pain et du foin pour l'année : l'essai compte ce qui s'en va, il ne cherche pas à en manquer.
+      if (h % (24 * 8) === 0) e = donner(donner(e, 'pain', 40, { x: b.f.o.x + b.f.l + 9.5, y: b.f.o.y + 4.6 }), 'fourrage', 60, { x: b.f.o.x + b.f.l + 3, y: b.f.o.y + 10 });
+      if (a.chance(marchand(e) ? 0.5 : 0.05)) e = geste(e, a, b.f, ou, vu);
+      e = uneHeure(e, ou, vu);
+    }
+    for (const k of ['lait', 'oeufs', 'laine', 'foin', 'mange', 'fumier'] as const) expect(vu[k], k).toBeGreaterThan(0);
   });
   it('deux enclos dont on ôte la clôture commune : le fumier des deux, une toison par an, des petits une fois', () => {
     const f = ferme();
@@ -244,6 +279,6 @@ describe('les troupeaux : pas une bête, pas une botte, pas une toison de trop',
     // Une graine jouée seule (`-t`) ne dit rien des autres.
     if (joues.size < CAS.length) return;
     for (const [k, n] of Object.entries(somme)) if (k !== 'gestes') expect(n, k).toBeGreaterThan(0);
-    for (const g of ['boucher', 'regler', 'garder', 'acheter', 'vendre', 'piquet', 'confier', 'reprendre', 'charger', 'conduire']) expect(somme.gestes[g] ?? 0, g).toBeGreaterThan(0);
+    for (const g of ['boucher', 'regler', 'garder', 'acheter', 'vendre', 'piquet', 'confier', 'reprendre', 'charger', 'conduire', 'fumer']) expect(somme.gestes[g] ?? 0, g).toBeGreaterThan(0);
   });
 });

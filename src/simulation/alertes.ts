@@ -7,7 +7,7 @@ import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import type { Chantier, IdEtape, Personne } from './contrat';
-import { SANTE } from './donnees/besoins';
+import { A_BOUT, SANTE } from './donnees/besoins';
 import { CHAMP } from './donnees/travaux';
 import { cultureVivriere } from './cultures';
 import { TOUTES_CULTURES } from './donnees/cultures';
@@ -16,9 +16,12 @@ import { alerteEntrepots } from './entrepots';
 import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
 import { RAPPEL_REFUS } from './donnees/vocations';
 import { aUnePorte } from './grille';
+import { SORTI, prison } from './evasion';
 import { maisonOu } from './gens';
 import { estCouverte, estFait } from './bati';
 import { reste as reste_ } from './caravane';
+import { boucheLaPorte } from '../modele/regles';
+import { bientotCoupe } from './autre-rive';
 import { trouvaille } from './montagne';
 import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
@@ -32,7 +35,7 @@ import { MARCHAND } from './donnees/commerce';
 import { estFemme, joursAvantDepart, metierDit, phrasePlainte, plainteEnCourt } from './embauche';
 import { lettres } from './visites';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
-import { MINUTES_JOUR, parEtat } from './monde';
+import { MINUTES_JOUR, type grille, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
 import { joursAvantGel, perduAuGel, pillages, resteAMurir, semable } from './champs';
 import { alertesBetes } from './attelage';
@@ -98,6 +101,8 @@ const NOURRITURE = { attention: 6, grave: 2 };
 /** Bûches à avoir pour passer l'hiver au chaud. */
 const BOIS_HIVER = 20;
 
+/** Aucune sortie, même par une porte tenue fermée ou par-dessus une clôture basse. */
+const enferme = (m: Parameters<typeof grille>[0], p: Personne): boolean => prison(m, p) !== null;
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const jours = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
 /** « Tu as faim » pour le joueur, « Aubin a faim » pour un autre. */
@@ -261,8 +266,24 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     const b = p.besoins;
     if (p.refus && m.sim.pas - p.refus.pas < RAPPEL_REFUS * 60) dit(`ordre:${p.id}`, 'attention', p.refus.phrase, plus);
     if (enAttente(p)) dit(`voix:${p.id}`, 'info', `${p.nom} n’a pas entendu ton ordre : approche-toi, ou ${e ? 'elle' : 'il'} le recevra à son retour.`, plus);
+    const coupe = bientotCoupe(m, p);
+    if (coupe) dit(`gue:${p.id}`, 'attention', dire(p, 'es de l’autre côté du gué', 'est de l’autre côté du gué') + ` : l’hiver le ferme ${coupe.jours === 1 ? 'demain' : `dans ${coupe.jours} jours`}.`, { ...plus, remede: { genre: 'passer_le_gue' as const, nom: 'Faire rentrer', personneId: p.id } });
     const maison = maisonOu(m, p);
-    if (maison && !aUnePorte(maison)) dit(`enferme:${p.id}`, 'grave', dire(p, 'es enfermé : perce une porte dans cette maison.', `est enfermé${e} : perce une porte dans cette maison.`), { ...plus, court: courtDe(p, 'Enfermé, sans porte', `Enfermé${e}, sans porte`) });
+    // Une chose posée devant la porte, un mur refermé : ce dont il a besoin est dehors. Il s'ouvre un passage de lui-même ; on dit pourquoi, jusqu'à ce que le joueur y remédie.
+    const geole = p.sorti && prison(m, p.sorti) ? p.sorti : null;
+    const sans = maison && !aUnePorte(maison);
+    if (geole || sans || p.activite.genre === 'se_frayer' || (p.etage === undefined && Math.max(b.faim, b.froid, b.soif ?? 0) >= 0.5 && enferme(m, p))) {
+      const close = geole ? maisonOu(m, geole) : maison;
+      const { objet, porte } = close && aUnePorte(close) ? boucheLaPorte(m.etat, close) : { objet: null, porte: null };
+      const remede = close && !aUnePorte(close) ? 'perce une porte dans cette maison.' : objet ? 'quelque chose bouche la sortie. Déplace ce qui est devant la porte.' : close ? 'des murs ou une clôture ferment la sortie. Ouvre un passage devant la porte.' : null;
+      // Elle mène à ce qu'il faut déplacer, pas à celui qui attend derrière.
+      const ou = objet ?? porte ?? geole;
+      const passage = geole ? ['ouvre un passage dans ce qui ferme cet endroit.', 'ouvre un passage dans ce qui ferme cet endroit.'] as const : ['ouvre un passage dans ce qui t’entoure.', 'ouvre un passage dans ce qui l’entoure.'] as const;
+      const [toi, lui] = geole ? [`étais enfermé : tu es sorti ${SORTI[geole.par]}. `, `était enfermé${e} : ${e ? 'elle est sortie' : 'il est sorti'} ${SORTI[geole.par]}. `] : ['es enfermé : ', `est enfermé${e} : `];
+      const suite = (x: string): string => (geole ? majuscule(x) : x);
+      const court = courtDe(p, ...((fin: string) => [`Enfermé, ${fin}`, `Enfermé${e}, ${fin}`] as const)(close && !aUnePorte(close) ? 'sans porte' : objet ? 'porte bouchée' : 'sans passage'));
+      dit(`enferme:${p.id}`, geole ? 'attention' : 'grave', dire(p, toi + suite(remede ?? passage[0]), lui + suite(remede ?? passage[1])), { ...plus, ...(!geole && { court }), ...(ou && { ou: { x: ou.x, y: ou.y } }) });
+    }
     const cause = b.faim >= SANTE.bout ? 'la faim' : b.froid >= SANTE.bout ? 'le froid' : (b.soif ?? 0) >= SANTE.bout ? 'la soif' : b.sommeil >= SANTE.bout && p.activite.genre !== 'dormir' ? 'le manque de sommeil' : null;
     const sansFeu = cause === 'le froid' && !aDuFeu(etat) && logis.length > 0 && !feuEnProjet;
     const avecFoyer = sansFeu ? { ...plus, poser: { type: FOYER, nom: 'Poser un foyer', maisonId: logis[0]!.id } } : plus;
@@ -274,7 +295,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     }
     const sent = cause && BESOINS_COURTS[cause];
     const etatCourt = (debut: string): Court => courtDe(p, `${debut}, tu as ${sent}`, `${debut}, ${e ? 'elle' : 'il'} a ${sent}`);
-    if (p.sante <= 0.02) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout de forces et travailles très lentement.', 'est à bout de forces et travaille très lentement.') + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), { ...avecFoyer, court: sent ? etatCourt('À bout') : courtDe(p, 'À bout de forces', 'À bout de forces') });
+    if (p.alite !== undefined || p.sante <= A_BOUT.plancher) dit(`sante:${p.id}`, 'grave', dire(p, 'es à bout : tu gardes le lit.', `est à bout : ${e ? 'elle' : 'il'} garde le lit.`) + (cause ? ` La cause : ${cause}.${sansFeu ? ' Pose un foyer dans ta maison.' : ''}` : ''), { ...avecFoyer, court: sent ? etatCourt('À bout') : courtDe(p, 'À bout de forces', 'À bout de forces') });
     else if (cause) dit(`sante:${p.id}`, 'grave', dire(p, `t’affaiblis. La cause : ${cause}.`, `s’affaiblit. La cause : ${cause}.`) + (sansFeu ? ' Pose un foyer dans ta maison.' : ''), { ...avecFoyer, court: etatCourt('Faible') });
     else if (p.sante < SANTE_BASSE) dit(`sante:${p.id}`, 'attention', dire(p, 'es affaibli et travailles lentement : mange, dors dans un lit et reste au chaud, la santé revient en quelques jours.', `est affaibli${e} et travaille lentement : ${e ? 'qu’elle' : 'qu’il'} mange, dorme dans un lit et reste au chaud, la santé revient en quelques jours.`), plus);
     if (b.faim >= 0.5 && b.faim < SANTE.bout) dit(`faim:${p.id}`, 'attention', dire(p, 'as faim et travailles moins vite.', 'a faim et travaille moins vite.'), plus);

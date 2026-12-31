@@ -9,8 +9,8 @@ import { batisAutour, elargir, maisonsAutour, meublesDehorsAutour, objetsAutour,
 import { type Trait, contoursFermes, croise, estAjoure, mursLibres, mursObstacles } from './murs-monde';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, carteDe, chezSoi, gene, lieuxDe, maisonsPres, rayonSauvage, sauvagesPres, zoneLieu, zoneSauvage } from './monde';
 import { sortie } from './ponts';
-import { aire, boite, contient, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans } from './geometrie';
-import { type PlanMaison, TOLERANCE, estConvexe } from './plan';
+import { aire, boite, contient, cote, croix, distance, distancePolygone, enfoncement, intersection, largeurMin, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versMonde } from './geometrie';
+import { type PlanMaison, TOLERANCE, estConvexe, placerOuvertures } from './plan';
 import type { Faute } from './resultat';
 
 /** Limites de construction. Elles ne bloquent que ce qui serait impossible ou visiblement absurde. */
@@ -48,6 +48,7 @@ export const RAISONS = {
   objetDehors: 'Cet objet sort de ton terrain.',
   objet: 'Un autre objet occupe déjà cette place.',
   abord: 'Il n’y aurait pas la place de se tenir à côté : laisse un mètre libre.',
+  porte: 'Cet objet boucherait la porte : laisse un mètre libre devant.',
 } as const;
 
 export const dansTerrain = (t: Terrain, p: Vec, marge = 0): boolean =>
@@ -312,7 +313,8 @@ export function fauteEmprise(etat: EtatJeu, e: ExterieurPose): Faute | null {
   if (voisinsGrands(etat, e).some((v) => (seul || estSeul(v.type) ? penetration(empriseObjet(v)!, emprise).profondeur > TOLERANCE : mord(empriseObjet(v)!, emprise)))) return { raison: RAISONS.objet, zone: emprise };
   if (tientSaPlace(e) && meublesDehorsAutour(etat, boiteDe(emprise)).some((m) => MEUBLES[m.type]?.seul && m.maisonId === null && penetration(empriseMeuble(m), emprise).profondeur > TOLERANCE)) return { raison: RAISONS.objet, zone: emprise };
   if (estGrand(e)) { const nature = fauteNature(etat, solOccupe(e)); if (nature) return nature; }
-  return fermeraitUnAbord(etat, e) ? { raison: RAISONS.abord, zone: emprise } : null;
+  if (fermeraitUnAbord(etat, e)) return { raison: RAISONS.abord, zone: emprise };
+  return boucheraitLaPorte(etat, e) ? { raison: RAISONS.porte, zone: emprise } : null;
 }
 const voisinsGrands = (etat: EtatJeu, e: ExterieurPose): ExterieurPose[] => (tientSaPlace(e) ? objetsAutour(etat, boite([e])).filter((x) => x.id !== e.id && tientSaPlace(x)) : []);
 export const empriseMeuble = (m: MeublePose): Vec[] => { const t = tailleMeuble(m); return rectangle(m.x, m.y, t.l, t.h, m.angle); };
@@ -370,6 +372,41 @@ function fermeraitUnAbord(etat: EtatJeu, e: ExterieurPose): boolean {
   if (!abordable(etat, e, porteeDe(e), avec)) return true;
   return autour.some((x) => tientSaPlace(x) && distance(x, e) < porteeDe(x) + rayonGenant(e) + 1 && !abordable(etat, x, porteeDe(x), avec) && abordable(etat, x, porteeDe(x), autour))
     || meublesDehorsAutour(etat, boite([e])).some((m) => { const p = porteeMeuble(m); return !!MEUBLES[m.type]?.seul && m.maisonId === null && distance(m, e) < p + rayonGenant(e) + 1 && !abordable(etat, m, p, avec) && abordable(etat, m, p, autour); });
+}
+/** Au plus près d'une porte, dehors (m), et à quelle distance de là on doit pouvoir poser le pied : ce que demande le passage d'une porte (`liensDe`, dans la simulation). */
+const SEUIL = { devant: 0.45, portee: 1 };
+/** Juste devant chacune de ses portes sur le dehors, où l'on doit pouvoir poser le pied. `pieces` : les pièces fermées d'alentour. */
+function seuilsDehors(h: PlanMaison, pieces: readonly (readonly Vec[])[]): Vec[] {
+  const o = versMonde(h, { x: 0, y: 0 });
+  return placerOuvertures(h).filter((x) => x.ouverture.type === 'porte').flatMap((x) => {
+    const [c, n] = [versMonde(h, x.centre), versMonde(h, x.segment.normale)];
+    return [1, -1].map((s) => ({ x: c.x + (n.x - o.x) * s * SEUIL.devant, y: c.y + (n.y - o.y) * s * SEUIL.devant }));
+  }).filter((p) => !pieces.some((c) => contient(c, p)));
+}
+/** Posé là, enfermerait-il les gens d'une maison ? Il prend le devant de sa dernière porte sur le dehors. */
+function boucheraitLaPorte(etat: EtatJeu, e: ExterieurPose): boolean {
+  const pres = rayonGenant(e) + SEUIL.devant + SEUIL.portee + 3;
+  const maisons = maisonsAutour(etat, boite([e]), pres);
+  if (!maisons.length) return false;
+  const pieces = maisons.flatMap(contoursFermes);
+  const objets = objetsAutour(etat, elargir(boite([e]), pres + 6)).filter((x) => x.id !== e.id);
+  return maisons.some((h) => {
+    const seuils = seuilsDehors(h, pieces);
+    // Le plus souvent, il est loin de toutes : rien à chercher.
+    if (!seuils.some((p) => distance(p, e) < pres)) return false;
+    const libre = (l: readonly ExterieurPose[]): boolean => seuils.some((p) => abordable(etat, p, SEUIL.portee, l));
+    return !libre([...objets, e]) && libre(objets);
+  });
+}
+/** L'objet qui, à lui seul, bouche la sortie de cette maison ; null : c'est autre chose, ou plusieurs. `porte` : où elle donne dehors. */
+export function boucheLaPorte(etat: EtatJeu, h: PlanMaison): { objet: ExterieurPose | null; porte: Vec | null } {
+  const autour = elargir(boite(contoursFermes(h).flat()), 8);
+  const seuils = seuilsDehors(h, maisonsAutour(etat, autour, 0).flatMap(contoursFermes));
+  const objets = objetsAutour(etat, autour);
+  const libre = (l: readonly ExterieurPose[]): boolean => seuils.some((p) => abordable(etat, p, SEUIL.portee, l));
+  const loin = (e: ExterieurPose): number => Math.min(...seuils.map((p) => distance(p, e)));
+  const objet = seuils.length && !libre(objets) ? [...objets].sort((x, y) => loin(x) - loin(y)).find((e) => libre(objets.filter((x) => x !== e))) : undefined;
+  return { objet: objet ?? null, porte: seuils[0] ?? null };
 }
 const porteeMeuble = (m: MeublePose): number => { const t = tailleMeuble(m); return Math.hypot(t.l, t.h) / 2 + 1; };
 /** Un meuble qui se tient `seul`, posé à l'air libre ou dans une maison : ni dans un objet, ni dans un autre meuble de cette sorte, et avec un côté libre. */

@@ -68,7 +68,8 @@ function masque(v: unknown): Masque | null {
   const bonne = (l: unknown): boolean => Array.isArray(l) && l.length % 2 === 0 && l.every((x, i) => Number.isSafeInteger(x) && x >= 0 && x <= (largeur as number) && (!i || x > l[i - 1]));
   return lignes.every(bonne) ? { largeur: largeur as number, hauteur: hauteur as number, lignes: lignes as number[][] } : null;
 }
-const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire', 'boire', 's_abriter', 'se_laver'];
+const PAR_OU = ['fenetre', 'mur', 'haie'] as const;
+const GENRES: readonly GenreActivite[] = ['oisif', 'travailler', 'porter', 'manger', 'dormir', 'se_chauffer', 'souffler', 'se_deplacer', 'vaquer', 'conduire', 'boire', 's_abriter', 'se_laver', 'se_frayer', 'veiller'];
 const TACHES: readonly GenreTache[] = ['arracher_souche', 'abattre', 'enlever_rocher', 'deplacer_rocher', 'debroussailler', 'glaner', 'prospecter', 'pecher', 'poser_collet', 'relever_collet', 'reparer'];
 /** Celles qui visent un point ou un `objetId`, et non une chose sauvage. */
 const DE_NATURE: readonly GenreTache[] = ['pecher', 'poser_collet', 'relever_collet', 'reparer'];
@@ -110,11 +111,13 @@ function activite(v: unknown): Activite {
     ...(t('cle') && { cle: t('cle')! }), ...(t('de') && { de: t('de')! }), ...(t('vers') && { vers: t('vers')! }),
     ...(ressource && Object.hasOwn(RESSOURCES, ressource) && { ressource: ressource as keyof typeof RESSOURCES }),
     ...(t('meubleId') && { meubleId: t('meubleId')! }),
+    ...(v['genre'] === 'veiller' && { soin: parmi(v['soin'], ['manger', 'boire'] as const, 'manger') }),
+    ...(point(v['sortie']) && { sortie: { x: v['sortie'].x, y: v['sortie'].y }, par: parmi(v['par'], PAR_OU, 'mur') }),
     ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y, portee: positif((lieu as unknown as Brut)['portee'], 1) } }),
     ...(fini(v['reste']) && { reste: Math.max(0, v['reste']) }), ...(v['halte'] === true && { halte: true as const }), ...(v['dit'] === true && { dit: true as const }), ...(v['genre'] === 'porter' && fini(v['arrets']) && v['arrets'] >= 1 && { arrets: Math.floor(v['arrets']) }), ...(v['genre'] === 'porter' && estObjet(v['puis']) && texte(v['puis']['de']) && Object.hasOwn(RESSOURCES, String(v['puis']['ressource'])) && { puis: { de: texte(v['puis']['de'])!, ressource: v['puis']['ressource'] as keyof typeof RESSOURCES } }), ...(t('ordre') && { ordre: t('ordre')! }), ...(v['genre'] === 'conduire' && { quoi: parmi(v['quoi'], CONDUITES, 'conduire') }), ...(v['attele'] === 'non' ? { attele: 'non' as const } : atteleLu(v['attele'])), ...(estObjet(v['repas']) && { repas: contenu(v['repas']) }), ...(v['cuit'] === true && { cuit: true as const }), ...(v['genre'] === 'manger' && t('siege') && { siege: t('siege')! }),
   } satisfies Activite;
   // Une occupation à laquelle il manque l'essentiel : la personne en choisira une autre.
-  const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de)) || porteUnSac(a)) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_laver' || (a.lieu && a.meubleId)) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
+  const bonne = (a.genre !== 'porter' || (a.cle?.[0] === 'c' && (a.etape !== 'faire' || a.reste !== undefined)) || (a.vers && a.ressource && (a.etape === 'livrer' || a.de)) || porteUnSac(a)) && (a.genre !== 'manger' || a.etape !== 'faire' || a.reste !== undefined) && ((a.genre !== 'dormir' && a.genre !== 'se_chauffer') || a.etape === 'faire' || a.lieu) && (a.genre !== 'se_chauffer' || a.de) && (a.genre !== 'se_laver' || (a.lieu && a.meubleId)) && (a.genre !== 'veiller' || (a.vers && a.de)) && (a.genre !== 'se_frayer' || (a.lieu && a.sortie && a.reste !== undefined)) && (a.genre !== 'se_deplacer' || a.lieu) && (a.genre !== 'vaquer' || (a.lieu && a.reste !== undefined));
   return bonne ? a : rien;
 }
 
@@ -152,7 +155,7 @@ const percheLue = (b: unknown): Pick<Personne, 'perche'> =>
     ? { perche: { ou: parmi(b['ou'], PERCHES, 'echelle'), but: parmi(b['but'], PERCHES, 'toit'), x: (b as unknown as Vec).x, y: (b as unknown as Vec).y, t: part(b['t']), h: positif(b['h']), pied: { x: b['pied'].x, y: b['pied'].y }, tete: { x: b['tete'].x, y: b['tete'].y }, vers: b['vers'] === null ? null : { x: (b['vers'] as Vec).x, y: (b['vers'] as Vec).y } } }
     : {};
 /** Champs facultatifs d'une personne. */
-function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'entame' | 'cherche' | 'sillage' | 'voyage' | 'cheval' | 'vivres' | 'enjambe' | 'poste' | 'mene' | 'confie' | 'monture' | 'plante' | 'perche' | 'file' | 'metres' | 'visite' | 'venue' | 'etal' | 'lit' | 'contrat' | 'parente' | 'consignesEnAttente' | 'etage' | 'echelle' | 'heures' | 'tenue'> {
+function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'entame' | 'cherche' | 'sillage' | 'voyage' | 'cheval' | 'vivres' | 'enjambe' | 'poste' | 'mene' | 'confie' | 'monture' | 'plante' | 'perche' | 'file' | 'metres' | 'visite' | 'venue' | 'etal' | 'lit' | 'contrat' | 'parente' | 'consignesEnAttente' | 'etage' | 'echelle' | 'heures' | 'tenue' | 'sorti' | 'alite'> {
   const [refus, attente, contrat, parente, visite, venue, etal] = [b['refus'], b['consignesEnAttente'], b['contrat'], b['parente'], b['visite'], b['venue'], b['etal']];
   const parents = estObjet(parente) && Array.isArray(parente['parents']) ? parente['parents'].filter((x): x is string => typeof x === 'string') : null;
   return {
@@ -166,6 +169,8 @@ function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'e
     ...etageDePersonne(b), ...(estObjet(b['heures']) && { heures: table(b['heures'], METIERS, (h) => fini(h) && h > 0) }), ...(typeof b['tenue'] === 'string' && Object.hasOwn(METIERS, b['tenue']) && { tenue: b['tenue'] as IdMetier }),
     ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
     ...(texte(b['lit']) && { lit: texte(b['lit'])! }),
+    ...(fini(b['alite']) && { alite: positif(b['alite']) }),
+    ...(point(b['sorti']) && { sorti: { x: b['sorti'].x, y: b['sorti'].y, par: parmi((b['sorti'] as unknown as Brut)['par'], PAR_OU, 'mur') } }),
     ...(estObjet(venue) && point(venue['sortie']) && { venue: { etape: parmi(venue['etape'], ['aller', 'attendre', 'repartir'] as const, 'repartir'), sortie: { x: venue['sortie'].x, y: venue['sortie'].y }, depuis: positif(venue['depuis']), ...(point(venue['attente']) && { attente: { x: venue['attente'].x, y: venue['attente'].y } }), ...(texte(venue['motif']) && { motif: texte(venue['motif'])! }) } }),
     ...(estObjet(parente) && { parente: { ...(texte(parente['conjoint']) && { conjoint: texte(parente['conjoint'])! }), ...(parents && { parents }) } }),
   };
@@ -270,7 +275,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     const id = texte(b['id']);
     if (!id || !point(b)) return [];
     const avant = debout(b['debout']);
-    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, ...(texte(b['de']) && { de: texte(b['de'])! }), ...(estObjet(b['reperes']) && { reperes: Object.fromEntries(Object.entries(b['reperes']).flatMap(([k, p]) => (point(p) ? [[k, { x: p.x, y: p.y }]] : []))) }), ...(avant && { debout: avant }), postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    return [{ id, pieces: Array.isArray(b['pieces']) ? b['pieces'].filter((x): x is string => typeof x === 'string') : [], x: b.x, y: b.y, ...(texte(b['de']) && { de: texte(b['de'])! }), ...(Array.isArray(b['ote']) && { ote: b['ote'].filter(point).map((p) => ({ x: p.x, y: p.y })) }), ...(estObjet(b['reperes']) && { reperes: Object.fromEntries(Object.entries(b['reperes']).flatMap(([k, p]) => (point(p) ? [[k, { x: p.x, y: p.y }]] : []))) }), ...(avant && { debout: avant }), postes: postesLus(b['postes']), ...(estObjet(b['offerts']) && { offerts: postesLus(b['offerts']) }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
   }));
   const finVec = (v: Vec): Vec => ({ x: v.x, y: v.y });
   const bouts = (o: Brut): Bout[] => liste(o['bouts']).flatMap((b): Bout[] => {
