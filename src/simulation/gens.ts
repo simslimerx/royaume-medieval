@@ -67,7 +67,8 @@ import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
 import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
-import { abordDuFour, laissePour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
+import { laissePour } from './cote';
+import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
 import { abordDuSiege, allerAuBain, etudeDe, manteauDe, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain } from './roles';

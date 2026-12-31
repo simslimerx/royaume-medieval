@@ -7,7 +7,7 @@ import { brancherCarte } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { IDS_RECETTES_FOUR, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import type { Contenu } from '../../src/simulation/contrat';
-import { misDeCote } from '../../src/simulation/fours';
+import { misDeCote } from '../../src/simulation/cote';
 import { verifierComptes } from './verifier';
 import { donner } from './ferme';
 import { ok, refus } from './joueur';

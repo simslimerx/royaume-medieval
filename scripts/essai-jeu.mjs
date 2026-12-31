@@ -5551,7 +5551,8 @@ async function ouvrirAtelier(o, p) {
 /** Un bouton de cette fenêtre, par sa clé : amené sous les yeux, puis touché pour de bon. */
 async function toucherAtelier(o, cle) {
   const b = o.page.locator(`.atelier [data-cle="${cle}"]`);
-  await b.scrollIntoViewIfNeeded();
+  // Au milieu : l'en-tête reste posé sur le haut de la liste.
+  await b.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await o.attendre(150);
   const c = await b.boundingBox();
   verifier(c && c.width >= 43.5 && c.height >= 43.5, `« ${cle} » se touche facilement (${JSON.stringify(c)})`);
@@ -5677,7 +5678,20 @@ async function atelier(vue) {
       verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'le temps est arrêté');
       verifier(await page.locator('.atelier [data-cle="oui/deux/bronze"]').isVisible(), 'la question est toujours là');
       const juste = await instant();
-      await toucherAtelier(o, 'oui/deux/bronze');
+      // Trois touchers d'un même élan, au même endroit : un seul ordre, et la ligne ne s'en va pas sous le doigt.
+      const oui = page.locator('.atelier [data-cle="oui/deux/bronze"]');
+      await oui.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await o.attendre(200);
+      const b = await oui.boundingBox();
+      const doigt = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      const hautDe = () => lire(() => document.querySelector('.atelier [data-cle="chose/bronze"]').getBoundingClientRect().top);
+      const la0 = await hautDe();
+      for (let k = 0; k < 3; k++) await (o.ordi ? page.mouse.click(doigt.x, doigt.y) : page.touchscreen.tap(doigt.x, doigt.y));
+      await o.attendre(700);
+      // Tout au bout, la liste ne peut plus descendre : elle s'arrête là, et l'élan du doigt ne compte pas.
+      const auBout = await lire(() => { const l = document.querySelector('.atelier').parentElement; return l.scrollTop + l.clientHeight >= l.scrollHeight - 1; });
+      verifier(auBout || Math.abs((await hautDe()) - la0) < 12, `la liste ne bouge pas sous le doigt (${la0}, ${await hautDe()})`);
+      verifier(((x) => x.cours?.recette === 'cuivre' && x.file.length === 2 && x.file[0].id === x.cours.commande && x.file[1].recette === 'bronze' && x.file[1].combien === 1)(await la('four_fondeur')), `trois touchers, un seul ordre (${JSON.stringify(await la('four_fondeur'))})`);
       const ensuite = await instant();
       verifier(JSON.stringify(ensuite) === JSON.stringify(juste) && juste.pas >= depart.pas + 360, `« Oui » ne défait rien (${JSON.stringify([depart, juste, ensuite])})`);
       const x = await la('four_fondeur');

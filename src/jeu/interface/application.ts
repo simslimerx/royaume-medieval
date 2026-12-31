@@ -836,6 +836,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     if (ateliers()) atelier?.suivre(performance.now());
+    else atelier?.fermee();
     const nuit = nuitDe();
     const moment = momentAffiche();
     // Le choix du joueur passe avant l'heure ; entre les deux seuils, rien ne bouge.
