@@ -29,7 +29,7 @@ import type { EtapeFournee, EtatFours, Fournee, OuvrageEnFile } from './fours-et
 import { type Monde, MINUTES_JOUR, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { assezPartout, dispoDe, intacte, lancerCeQuiManque, mainDeLaFournee, triVoulu } from './production';
 import { atelierFerme } from './atteindre';
-import { laissePour, misDeCote, prendreLibre } from './cote';
+import { laissePour, libreDe, misDeCote, prendreLibre } from './cote';
 import { conteneursDe, estNourriture, poserASol, horsDesFeux } from './stocks';
 import { placeSousCeToit } from './mobilier';
 import { estPrete } from './ordres';
@@ -289,7 +289,7 @@ function auPlusAncien(m: Monde, o: OuvrageEnFile): OuvrageEnFile {
 }
 /** Un tour de cet ouvrage devient la fournée de l'atelier. */
 function commencer(m: Monde, o: OuvrageEnFile, aLaPlaceDe?: Fournee): void {
-  const { acquis, depuis: _depuis, ancien: _ancien, ...nu } = o;
+  const { acquis, depuis: _depuis, ancien: _ancien, manquait: _manquait, ...nu } = o;
   const r = recetteDe(o.recette)!;
   const siens = acquis && entrees(acquis).reduce<Contenu>((c, [x, q]) => { const n = Math.min(q, quantite(r.materiaux, x)); return n > PETIT ? changer(c, x, n) : c; }, {});
   const reste = acquis && entrees(acquis).reduce((c, [x, q]) => changer(c, x, -Math.min(q, quantite(r.materiaux, x))), acquis);
@@ -319,13 +319,39 @@ function tenirPromesses(m: Monde): void {
     if (!o.acquis) continue;
     const [e, r] = [objetDe(m, o.objetId), recetteDe(o.recette)];
     if (!e || !r) continue;
-    if (atelierFerme(m, e) || (passe(o) && !presquePret(m, o, e, r))) { ecrireFile(m, etat(m).file!.map((x) => (x.id === o.id ? { ...rendre(x), ...(x.ancien && { voulu: m.sim.pas }) } : x))); continue; }
+    if (atelierFerme(m, e) || (passe(o) && !presquePret(m, o, e, r))) {
+      // Enfermé, il n'y est pour rien : le passage ouvert, on le sert comme avant.
+      const manquait = atelierFerme(m, e) ? {} : quiManquent(m, o, r);
+      if (!atelierFerme(m, e)) noterRendu(m, o.acquis);
+      ecrireFile(m, etat(m).file!.map((x) => (x.id === o.id ? { ...rendre(x), ...(x.ancien && { voulu: m.sim.pas }), ...(!estVide(manquait) && { manquait }) } : x)));
+      continue;
+    }
     if (o.ancien || attendSonComposant(m, o)) continue;
     const d = dabordPour(m, { recette: o.recette, combien: o.combien, ...(o.pour !== undefined && { pour: o.pour }) }, o);
     if (d) ecrireFile(m, etat(m).file!.flatMap((x) => (x.id === o.id ? [{ id: nouvelId(m, 'ouvrage'), objetId: o.objetId, recette: d.recette, combien: d.fois, ...(o.pour !== undefined && { pour: o.pour }), afin: o.id }, x] : [x])));
   }
   const lache = (f: Fournee): boolean => { if (!f.acquis || f.etape !== 'charger') return false; const e = objetDe(m, f.objetId); return passe(f) || (!!e && !!atelierFerme(m, e)); };
+  for (const f of etat(m).fournees) if (lache(f) && passe(f)) noterRendu(m, f.acquis!);
   if (etat(m).fournees.some(lache)) ecrire(m, { fournees: etat(m).fournees.map((f) => (lache(f) ? rendre(f) : f)) });
+}
+/** Chaque matière dont il n'a pas assez, et ce qu'il y en a pour lui : zéro quand il n'y en a plus. */
+function quiManquent(m: Monde, o: OuvrageEnFile, r: RecetteFour): Contenu {
+  const la = avecAcquis(m, o, libresPourLaFile(m).libre);
+  return Object.fromEntries(entrees(r.materiaux).filter(([x, q]) => la(x) < q - PETIT).map(([x]) => [x, Math.max(0, la(x))]));
+}
+/** On vient de rendre cela faute d'avancer : `servirLePlusAncien` le laisse à tous, le temps qu'on s'en serve. */
+const noterRendu = (m: Monde, c: Contenu): void => ecrire(m, { rendus: { ...etat(m).rendus, ...Object.fromEntries(entrees(c).map(([x]) => [x, m.sim.pas])) } });
+/** Un ouvrage à qui l'on avait tout rendu : est-il arrivé de ce qui lui manquait ? Oui : il peut de nouveau être servi. Sinon on retient le peu qu'il y en a, que les autres s'en servent ou non. */
+function voirArriver(m: Monde, libre: (x: IdRessource) => number): void {
+  const { file } = etat(m);
+  if (!file?.some((o) => o.manquait)) return;
+  ecrireFile(m, file.map((o) => {
+    const avant = o.manquait && (Object.entries(o.manquait) as [IdRessource, number][]);
+    if (!avant) return o;
+    const { manquait: _manquait, ...nu } = o;
+    if (avant.some(([x, q]) => libre(x) > q + PETIT)) return nu;
+    return avant.some(([x, q]) => libre(x) < q - PETIT) ? { ...nu, manquait: Object.fromEntries(avant.map(([x, q]) => [x, Math.max(0, Math.min(q, libre(x)))])) } : o;
+  }));
 }
 /** Ce qui était mis de côté et n'est plus là, saisi ou brûlé, ne l'est plus : on ne garde jamais plus que ce que l'on a, dans les réserves et dans les bras. */
 function rayerLesDisparus(m: Monde): void {
@@ -349,10 +375,14 @@ export const ANCIEN = 3;
 /**
  * LE PLUS ANCIEN FINIT PAR ÊTRE SERVI. Un ouvrage qui veut six barres voyait les petites commandes prendre chaque barre avant lui. Passé `ANCIEN` jours, ce qui est libre se met de côté pour lui, à
  * mesure. Un seul à la fois dans tout le pays, seulement si l'on a déjà un peu de tout ce qu'il veut, et `GARDE_AU_PLUS` jours : ensuite on rend tout, et il attend de nouveau son tour.
+ * Ce qu'on vient de rendre reste à tous pendant `ANCIEN` jours (`rendus`), et rien ne lui est remis de côté tant qu'il n'est pas arrivé de ce qui lui manque (`manquait`) : sinon l'alerte promettait trois jours, et cela en durait six.
  */
 function servirLePlusAncien(m: Monde): void {
-  const file = etat(m).file ?? [];
   const { libre, chaleur } = libresPourLaFile(m);
+  voirArriver(m, libre);
+  const file = etat(m).file ?? [];
+  const { rendus = {} } = etat(m);
+  const vientDEtreRendu = (o: OuvrageEnFile): boolean => entrees(recetteDe(o.recette)?.materiaux ?? {}).some(([x]) => rendus[x] !== undefined && m.sim.pas - rendus[x] <= ANCIEN * MINUTES_JOUR);
   const manqueDe = (o: OuvrageEnFile): [IdRessource, number][] | null => {
     const [e, r] = [objetDe(m, o.objetId), recetteDe(o.recette)];
     if (!e || !r || !estFait(m.etat, e.id) || neSertPas(m, e) || fauteDeMetier(m, r) || sansPlace(m, e, r) || attendSonComposant(m, o) || chaleur() < r.chaleur - PETIT) return null;
@@ -362,7 +392,7 @@ function servirLePlusAncien(m: Monde): void {
     return l.length ? l : null;
   };
   const tient = file.find((o) => o.ancien);
-  const o = tient ?? file.filter((x) => !x.acquis && x.voulu !== undefined && m.sim.pas - x.voulu > ANCIEN * MINUTES_JOUR).sort((a, b) => a.voulu! - b.voulu!).find((x) => manqueDe(x));
+  const o = tient ?? file.filter((x) => !x.acquis && !x.manquait && !vientDEtreRendu(x) && x.voulu !== undefined && m.sim.pas - x.voulu > ANCIEN * MINUTES_JOUR).sort((a, b) => a.voulu! - b.voulu!).find((x) => manqueDe(x));
   const l = o && manqueDe(o);
   if (!o || !l) return;
   const acquis = l.reduce((c, [x, q]) => { const n = Math.min(q, Math.max(0, libre(x))); return n > PETIT ? changer(c, x, n) : c; }, o.acquis ?? {});
@@ -370,7 +400,10 @@ function servirLePlusAncien(m: Monde): void {
 }
 /** Le joueur a renoncé au composant : l'ouvrage reste, sans rien retenir, et l'on n'en refait pas de soi-même. */
 function rendreA(m: Monde, id: string | undefined): void {
-  if (id !== undefined && etat(m).file?.some((x) => x.id === id && x.acquis)) ecrireFile(m, etat(m).file!.map((x) => { if (x.id !== id) return x; const { acquis: _acquis, depuis: _depuis, ancien: _ancien, ...nu } = x; return nu; }));
+  const la = id === undefined ? undefined : etat(m).file?.find((x) => x.id === id)?.acquis;
+  if (!la) return;
+  noterRendu(m, la);
+  ecrireFile(m, etat(m).file!.map((x) => { if (x.id !== id) return x; const { acquis: _acquis, depuis: _depuis, ancien: _ancien, ...nu } = x; return nu; }));
 }
 /** Qui le retient, et pour combien de temps encore : « Le fer qui reste est mis de côté pour l'acier… » ; ce que dit l'alerte est ce qui va se passer. */
 export function direMisDeCote(m: Pick<Monde, 'sim'>, x: IdRessource): string {
@@ -459,8 +492,8 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
     const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
     // Le fromager commence avec le premier seau : dans l'égouttoir, le lait attend les autres sans se perdre.
-    // Ce que le joueur a commandé ici, et qui attend, passe avant : il en laisse la matière.
-    const commande = (x: IdRessource): number => (etat(m).file ?? []).reduce((s, o) => s + (o.objetId === e.id ? quantite(recetteDe(o.recette)?.materiaux ?? {}, x) * o.combien : 0), 0);
+    // Ce que le joueur a commandé ici, et qui attend, passe avant : il en laisse la matière. Ce qui est mis de côté pour un ouvrage d'un autre atelier n'est pas à lui non plus (`cote.ts`).
+    const commande = (x: IdRessource): number => (etat(m).file ?? []).reduce((s, o) => s + Math.max(quantite(o.acquis ?? {}, x), o.objetId === e.id ? quantite(recetteDe(o.recette)?.materiaux ?? {}, x) * o.combien : 0), 0);
     const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') - gardeEnTout(m, 'lait') >= SEULS.lait;
     if (!peu && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x) + gardeEnTout(m, x)) + commande(x) - PETIT)) continue;
     ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(entrees(r.materiaux).some(([x]) => gardeEnTout(m, x)) && { seule: true as const }) }] });
@@ -761,9 +794,9 @@ export const commanderOuvrage = (recu: EtatJeu, demande: { objetId: string; rece
     const o: OuvrageEnFile = jointe ? { ...jointe, combien: jointe.combien + combien } : { id: suite ?? nouvelId(m, 'ouvrage'), objetId: e.id, recette: demande.recette, combien, voulu: m.sim.pas, ...(pour !== undefined && { pour }) };
     ecrireFile(m, jointe ? file.map((x) => (x === jointe ? o : x)) : [...file, o]);
     if (suite !== undefined) return void changerFournee(m, { ...la!, commande: suite });
-    // Rien d'autre ici : c'est un ordre, et il se sert dans tout ce que l'on a, comme une fournée lancée à la main.
+    // Rien d'autre ici : c'est un ordre, et il se sert dans tout ce que l'on a, comme une fournée lancée à la main ; sauf dans ce qui est mis de côté pour un autre.
     const chaleur = (): number => COMBUSTIBLES.reduce((n, x) => n + enReserve(m, x) * CHALEUR[x], 0);
-    if (!derniere && (!la || intacte(m, la)) && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && !matiereQuiManque(r, demande.recette, (x) => (x === 'bois' && boisGarde(m, { priorite: 2 }) ? 0 : enReserve(m, x)), chaleur)) commencer(m, o, la);
+    if (!derniere && (!la || intacte(m, la)) && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && !matiereQuiManque(r, demande.recette, (x) => (x === 'bois' && boisGarde(m, { priorite: 2 }) ? 0 : libreDe(m, x)), chaleur)) commencer(m, o, la);
     else avancerFile(m, e.id);
     return undefined;
   });
@@ -791,7 +824,7 @@ export function dabordPour(m: Monde, demande: { recette: string; combien?: numbe
     const choisi = quiEstChoisi(m, c, demande.pour);
     const duMetier = choisi === undefined ? !!c.metierObligatoire || siens(m).some((p) => sait(p, c.metiers)) : sait(m.sim.personnes.find((p) => p.id === choisi)!, c.metiers);
     const fois = Math.ceil(manque / rendementDe(id, duMetier) - PETIT);
-    if (fois > FILE_FOUR || chaleur < c.chaleur * fois + r.chaleur * n - PETIT || entrees(c.materiaux).some(([x, k]) => enReserve(m, x) < k * fois + quantite(r.materiaux, x) * n - PETIT)) continue;
+    if (fois > FILE_FOUR || chaleur < c.chaleur * fois + r.chaleur * n - PETIT || entrees(c.materiaux).some(([x, k]) => libreDe(m, x, deja?.id) < k * fois + quantite(r.materiaux, x) * n - PETIT)) continue;
     return { recette: id, nom: c.nom, fois, ressource, manque: Math.ceil(manque - PETIT), ouvrage: c.ouvrage + c.visites * c.visite + c.sortir };
   }
   return null;
