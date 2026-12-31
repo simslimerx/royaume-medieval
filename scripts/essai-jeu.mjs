@@ -1099,7 +1099,7 @@ async function emporter() {
   const maisons = await a.cadre.evaluate(() => JSON.stringify(window.jeu.session.partie.etat.maisons));
   verifier(maisons.length > 10, 'une maison dans le cadre');
   while (await a.cadre.locator('.outils .revenir').isVisible()) { await a.cadre.locator('.outils .revenir').tap(); await a.page.waitForTimeout(150); }
-  await a.cadre.locator('.outils').getByText('Menu').tap();
+  await a.cadre.locator('.outils[data-etage]').getByText('Menu').tap();
   await a.cadre.locator('[data-cle="menu/sauvegarder"]').tap();
   verifier(!(await a.cadre.getByText('Reprendre une partie copiée').count()), 'le Menu de l’Atelier copie seulement');
   verifier(/ne garde pas ta partie/.test(await a.cadre.locator('.dialogue').innerText()), 'la fenêtre avertit que la partie ne s’enregistre pas');
@@ -1113,7 +1113,7 @@ async function emporter() {
   verifier((await a.cadre.locator('.mot').textContent()).length > 5, 'la copie dit ce qui s’est passé');
   await a.page.screenshot({ path: join(sortie, 'cadre-02-copier.png') });
   await a.cadre.getByText('Fermer').tap();
-  await a.cadre.evaluate(() => document.querySelector('.outils button:last-child').click());
+  await a.cadre.evaluate(() => document.querySelector('.outils[data-etage] button:last-child').click());
   await a.cadre.evaluate(() => { window.jeu.session.ouvrir('menu'); });
   await a.cadre.locator('[data-cle="menu/aide"]').tap();
   verifier(/ne s’enregistre pas/.test(await a.cadre.locator('.aide').innerText()), 'l’aide dit que la partie ne s’enregistre pas');
@@ -1121,7 +1121,7 @@ async function emporter() {
   const b = await isoler();
   // Le Menu de l'Atelier copie seulement ; on reprend une partie copiée depuis l'accueil.
   await b.cadre.getByText('D’accord').tap();
-  await b.cadre.locator('.outils').getByText('Menu').tap();
+  await b.cadre.locator('.outils[data-etage]').getByText('Menu').tap();
   await b.cadre.locator('[data-cle="menu/pays"]').tap();
   await entrer(b.cadre, 'Reprendre une partie copiée');
   await b.cadre.locator('.dialogue textarea').fill('n’importe quoi');
@@ -5501,7 +5501,7 @@ async function apparence(vue) {
   const { width: large, height: haute } = page.viewportSize();
   await enRegarder();
   await t.bouton('Menu', '.outils');
-  if (vue === 'portrait') { await page.locator('.outils button', { hasText: 'Menu' }).tap(); await o.attendre(300); verifier((await ou()) === 'agir/null/false', `retoucher Menu ramène en Agir (${await ou()})`); await enRegarder(); await t.bouton('Menu', '.outils'); }
+  if (vue === 'portrait') { await page.locator('.outils[data-etage] button', { hasText: 'Menu' }).tap(); await o.attendre(300); verifier((await ou()) === 'agir/null/false', `retoucher Menu ramène en Agir (${await ou()})`); await enRegarder(); await t.bouton('Menu', '.outils'); }
   await t.toucher(vue === 'portrait' ? { x: large * 0.8, y: haute * 0.27 } : { x: large * 0.2, y: haute * 0.6 });
   verifier((await ou()) === 'agir/null/false', `toucher la carte ferme le Menu, en Agir (${await ou()})`);
   await enRegarder();
