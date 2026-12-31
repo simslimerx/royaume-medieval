@@ -1459,11 +1459,13 @@ export function attelage(m: Monde, gens: readonly { id: string; x: number; y: nu
     const metresBete = !bouge && avec === 'bat' && !geste ? Math.hypot(s.bete.x + Math.sin(s.bete.angle) * TRAIN.droite - b.x, s.bete.y - Math.cos(s.bete.angle) * TRAIN.droite - b.y) : 0;
     const range = metresBete > 1e-6;
     const immobile = bouge && s.bete.x === b.x && s.bete.y === b.y && s.bete.angle === b.angle && t > 0 && !geste;
+    // Elle n'a pas bougé de cette minute : elle l'attend.
+    const attendIci = !geste && s.bete.angle === b.angle;
     const allure = range ? 'marche' : !bouge || immobile ? 'arret' : avec === 'selle' && trotte(b) ? 'trot' : 'marche';
     return {
       id: b.id, espece: b.espece, nom: b.nom, ...s.bete, dessin: ({ bat: p.mene!.longe ? 'selle' : 'bate', charrette: 'attele', araire: 'araire', selle: 'selle' } as const)[avec], allure, phase: (range ? metresBete : metres) / TRAIN.foulee[b.espece][allure === 'trot' ? 'trot' : 'marche'], monte: avec === 'selle' && !geste, avec, meneur: p.id,
       charge: avec === 'bat' ? charge : [], charges: avec === 'bat' && charge.length ? Math.min(3, Math.ceil(chargeDe(p.porte) / CAPACITE_PORTAGE - 1e-6)) : 0, faim: b.faim, fatigue: b.fatigue, etat: b.etat,
-      phrase: { charrette: 'Tire la charrette', bat: charge.length ? 'Porte sur son dos' : 'Suit à la longe', araire: 'Tire l’araire', selle: 'Porte son cavalier' }[avec],
+      phrase: (avec === 'bat' || avec === 'charrette') && Math.hypot(s.bete.x - g.x, s.bete.y - g.y) > PLACE.detendue + TRAIN.droite && attendIci ? 'Attend à l’écart, faute de place libre là-bas' : { charrette: 'Tire la charrette', bat: charge.length ? 'Porte sur son dos' : 'Suit à la longe', araire: 'Tire l’araire', selle: 'Porte son cavalier' }[avec],
     };
   });
   const brouettes = (a.brouettes ?? []).map((c): VueBrouette => {
