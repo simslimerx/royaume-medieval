@@ -3893,6 +3893,20 @@ async function ouvertures(vue) {
     await lire(([maisons, simulation, h, j]) => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons, simulation: { ...simulation, pas: j * 1440 + Math.round(h * 60) }, horloge: { ...x.horloge, jour: j, heure: h, vitesse: 0 } }); s.version++; }, [e.maisons, e.simulation, heure, jour]);
     await o.autour(d[ou], demi);
   };
+  /** Sur une machine lente, le moteur se dit prêt le temps d'une image alors que le chantier attend encore d'être repeint : on attend qu'il le reste. */
+  const pose = async (nom) => {
+    await o.t.net(nom);
+    const tenu = await lire(async () => {
+      const debut = performance.now();
+      for (let depuis = debut; performance.now() - debut < 30000;) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (!window.jeu.moteur.pret()) depuis = performance.now();
+        else if (performance.now() - depuis > 800) return true;
+      }
+      return false;
+    });
+    verifier(tenu, `${nom} : le dessin se pose`);
+  };
   // Sans les barres ni les bulles : un message qui passe cacherait une fenêtre.
   const image = async () => {
     await lire(() => document.body.classList.add('sans-barres'));
@@ -3922,12 +3936,13 @@ async function ouvertures(vue) {
   }, [l, a0, b0]);
   const regarder = async (nom, etat, heure, jour, ou, demi) => {
     await montrer(etat, heure, jour, ou, demi);
+    await pose(nom);
     await photo(nom);
     // La même scène, puis la même encore sans une seule ouverture : ce qui change là où une porte ou une fenêtre s'annonce, c'est ce que l'on voit d'elle.
     const avec = await image();
     await lire(() => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons: x.maisons.map((m) => ({ ...m, ouvertures: [] })) }); s.version++; });
     await o.attendre(250);
-    await o.t.net(`${nom}, sans ouvertures`);
+    await pose(`${nom}, sans ouvertures`);
     const sans = await image();
     const murs = !['trace', 'fondations'].includes(etat);
     const liste = baies[etat].filter((q) => !q.dedans && (ou !== 'annexe' || (q.x > d.annexe.x - 0.8 && q.x < d.annexe.x + 3))).flatMap((q) => ((murs ? q.terre : q.piquets) ? [{ type: q.type, f: murs ? q.terre : q.piquets }] : []));
@@ -3951,9 +3966,10 @@ async function ouvertures(vue) {
   await regarder('annexe-soir', 'annexe_murs', 19.8, 20, 'annexe', pres);
   // Changer de modèle en plein chantier : ce qui est à terre suit.
   await montrer('murs_bas', 13, 20, 'bois', pres);
-  await o.t.net('avant de changer de modèle');
+  await pose('avant de changer de modèle');
   const avant = await image();
   await montrer('modeles_changes', 13, 20, 'bois', pres);
+  await pose('modèles changés');
   await photo('modeles-changes');
   const change = await comparer(baies.modeles_changes.filter((q) => q.terre && !q.dedans).map((q) => ({ type: q.type, f: q.terre })), avant, await image());
   for (const t of ['porte', 'fenetre']) verifier(Math.max(...change.filter((q) => q.type === t).map((q) => q.ecart)) > 40, `le modèle changé se voit à terre (${JSON.stringify(change)})`);

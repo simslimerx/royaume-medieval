@@ -15,6 +15,7 @@ import { AVEC_ARTICLE } from './donnees/ressources';
 import { TRAVAUX } from './donnees/travaux';
 import { tasDesBetes } from './elevage';
 import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, gardeEnTout, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
+import { atelierFerme } from './atteindre';
 import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
@@ -378,7 +379,9 @@ function atelierPour(m: Monde, v: Voie, poses: readonly Pose[]): { tous: string[
   if (!suivis.length) return { note: 2, raison: `${majuscule(ton)} attend tes ordres : touche-${feminin ? 'la' : 'le'}, puis « Laisser faire sans ordre ».` };
   const bons = suivis.filter((e) => !malPlace(m, e));
   if (!bons.length) return { note: 2, raison: malPlace(m, suivis[0]!)! };
-  return { tous: bons.map((e) => e.id), libres: bons.filter((e) => !m.sim.fours!.fournees.some((f) => f.objetId === e.id)).map((e) => e.id) };
+  const ouverts = bons.filter((e) => !atelierFerme(m, e));
+  if (!ouverts.length) return { note: 2, raison: atelierFerme(m, bons[0]!)! };
+  return { tous: ouverts.map((e) => e.id), libres: ouverts.filter((e) => !m.sim.fours!.fournees.some((f) => f.objetId === e.id)).map((e) => e.id) };
 }
 function sansPersonne(m: Monde, v: Voie): string {
   const metiers = metiersDe(v);
