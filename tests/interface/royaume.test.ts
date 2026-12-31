@@ -104,7 +104,7 @@ describe('la page Royaume', () => {
 
   it('montre chaque chantier, champ et travail désigné, en réunissant ce qui attend la même chose', () => {
     const v = lireRoyaume(campement)!;
-    const noms = v.ouvrages.map((o) => o.nom);
+    const noms = [...v.ouvrages, ...v.champs.murs, ...v.champs.poussent].map((o) => o.nom);
     expect(noms).toEqual(expect.arrayContaining(['Maison', 'Champ de blé', 'Champ de légumes']));
     const enAttente = S.chantiers(campement).filter((c) => c.genre === 'meuble').length;
     const groupes = v.ouvrages.filter((o) => o.id.startsWith('meubles:'));

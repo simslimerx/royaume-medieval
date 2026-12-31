@@ -36,10 +36,10 @@ const pays = (e: EtatJeu = base): Tel => {
 };
 /** Chaque chose, sa section, sa case, et le nom que lui donnent les niveaux. */
 const PLACES: readonly (readonly [cle: string, section: string, case_: string, regle: string])[] = [
-  ['meuble/table_couture', 'travailler', 'Ateliers', 'meuble/table_couture'], ['meuble/pupitre_copiste', 'travailler', 'Ateliers', 'meuble/pupitre_copiste'], ['meuble/etabli_orfevre', 'travailler', 'Ateliers', 'meuble/etabli_orfevre'],
+  ['meuble/table_couture', 'etablis', 'Table de couture', 'meuble/table_couture'], ['meuble/pupitre_copiste', 'etablis', 'Pupitre de copiste', 'meuble/pupitre_copiste'], ['meuble/etabli_orfevre', 'etablis', 'Établi d’orfèvre', 'meuble/etabli_orfevre'],
   ['meuble/tapis_noue', 'decorer', 'Tapis', 'meuble/tapis_noue'], ['meuble/bibliotheque', 'ranger', 'Armoire', 'meuble/bibliotheque'], ['meuble/coffret_etoiles', 'decorer', 'Objets', 'meuble/coffret_etoiles'],
-  ['mobilier/four_verrier', 'ateliers', 'Fours', 'dehors/four_verrier'], ['mobilier/pressoir', 'ateliers', 'Pressoir', 'dehors/pressoir'], ['mobilier/petite_serre', 'abris', 'Serre', 'dehors/petite_serre'], ['mobilier/grande_serre', 'abris', 'Serre', 'dehors/grande_serre'],
-  ['exterieur/rang_vigne', 'clotures', 'Vigne', 'nature/rang_vigne'], ['ouverture/fenetre_croisillons', 'maison', 'Fenêtre', 'ouverture/fenetre_croisillons'], ['ouverture/vitrail', 'maison', 'Fenêtre', 'ouverture/vitrail'],
+  ['mobilier/four_verrier', 'ateliers', 'Fours', 'dehors/four_verrier'], ['mobilier/pressoir', 'ateliers', 'Pressoir', 'dehors/pressoir'], ['mobilier/petite_serre', 'champs', 'Serre', 'dehors/petite_serre'], ['mobilier/grande_serre', 'champs', 'Serre', 'dehors/grande_serre'],
+  ['exterieur/rang_vigne', 'champs', 'Vigne', 'nature/rang_vigne'], ['ouverture/fenetre_croisillons', 'maison', 'Fenêtre', 'ouverture/fenetre_croisillons'], ['ouverture/vitrail', 'maison', 'Fenêtre', 'ouverture/vitrail'],
 ];
 const trouver = (t: Tel, cle: string) => sectionsDe(t.s.partie.etat).flatMap((x) => x.cases.flatMap((c) => modelesDe(t.s, c.quoi).filter((m) => m.cle === cle).map((m) => ({ section: x.id, nom: c.nom, q: c.quoi, m }))));
 
@@ -218,7 +218,7 @@ describe('la vigne', () => {
   }, 60000);
   it('« Arracher » demande Oui ; retracée aussitôt au même endroit, elle ne coûte rien', () => {
     const t = plantee(auNiveau(20));
-    t.s.ouvrirConstruire('clotures');
+    t.s.ouvrirConstruire('champs');
     t.s.selection.choisir({ genre: 'trace', traceId: t.s.partie.etat.traces[0]!.id });
     const { actions } = contexte(t.s);
     expect(actions.map((a) => a.libelle)).toEqual(expect.arrayContaining(['Copier', 'Arracher']));

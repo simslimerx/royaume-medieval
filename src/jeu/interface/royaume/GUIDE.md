@@ -26,6 +26,7 @@ page.reculer() || fermerRoyaume();         // Échap et retour du téléphone
 - `fermerRoyaume` appelle `page.fermer()` et dépile la couche. « Voir » appelle `ferme`, puis `montrer`.
 - Le bouton : `icone('royaume')`, entre Construire et Carte ; commande `royaume`, touche R.
 - Tant que `besoinsActifs(etat)` est faux (`vue.vit`), ni jauges, ni santé, ni lits à compter.
+- **Les champs dans « Aujourd'hui »** (`champsDuJour`, `donnees.ts`) : ce qui pousse tranquillement tient en une ligne repliée du « Reste » (`vue.champs.poussent`) ; un champ mûr monte dans « À faire », sauf si une alerte le dit déjà (`murs`) ; à bêcher, à semer, étouffé par l'herbe ou pris par le gel, il est un travail (`vue.ouvrages`). « Travaux en cours » ne compte que cela et les chantiers.
 - Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause. À l'ordinateur, Espace l'arrête et le relance là aussi.
 - **Redessiner une fenêtre, ici ou ailleurs** : jamais `.focus()` à la main sur un bouton refait. `cleTenue(fenetre)` avant, `rendreLeClavier(fenetre, cle)` après, `entrerDans` à l'ouverture, `revenirA` à la fermeture (`../tenirClavier.ts`) : le clavier ne revient à un bouton que si l'on navigue au clavier. Sinon, après un clic, Espace rappuie dessus. Essai d'écran : `--vue=espace`.
 

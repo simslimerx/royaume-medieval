@@ -7,7 +7,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 
 | Avant | Maintenant | Joué par |
 | --- | --- | --- |
-| Quatre onglets en bas | Un tiroir, une rangée de 17 sections ; une section vide ne se montre pas | `contenus`, `chercher` (« toutes les sections, et rien d'autre »), écran `chercher` |
+| Quatre onglets en bas | Un tiroir, une rangée de 18 sections ; une section vide ne se montre pas | `contenus`, `chercher` (« toutes les sections, et rien d'autre »), écran `chercher` |
 | La loupe de chaque onglet | Une seule loupe, à droite de « À faire », pour tout Construire | `chercher`, écran `chercher` |
 | La loupe trouve entrepôt, transporteur, chasse, brouette | Pareil | `chercher` |
 | « Terminer » rend le tiroir où l'on était | Pareil ; la dernière section se rouvre aussi | `decisions`, `barre-unique` |
@@ -47,8 +47,8 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 
 | Avant | Maintenant | Joué par |
 | --- | --- | --- |
-| Six rubriques de meubles | Six sections : Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer | `contenus` |
-| Sept rubriques du dehors | Abris, Ateliers, Champs, Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
+| Six rubriques de meubles | Sept sections : Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer, et Établis (ce qui se fabrique dans une pièce : rouet, enclume, métiers…) | `contenus` |
+| Sept rubriques du dehors | Abris, Ateliers (avec Sciage et Fumoir), Champs (avec la Serre et la Vigne), Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
 | Une carte par sorte, ses versions dans un petit menu | Une case par sorte, ses modèles dans une liste | écran `batir` |
 | Possible, ce qui manque, « Caravane : 1 », « Déjà à toi » | À droite de chaque ligne | écran `batir`, `caravane` |
 | Le prix et le temps ; ce qui manque à un chantier touché | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
@@ -90,11 +90,11 @@ Joué par `productions`, `productions-fiches`, `conservation` et l'écran `produ
 
 | Chose | Où | Niveau (se montre dès) |
 | --- | --- | --- |
-| Rang de vigne | Clôtures, Vigne, « Tracer » : au mètre, deux plants et une bûche | 17 (14) |
-| Petite et grande serre | Abris, Serre | 17 et 24 (14 et 21) |
+| Rang de vigne | Champs, Vigne, « Tracer » : au mètre, deux plants et une bûche | 17 (14) |
+| Petite et grande serre | Champs, Serre | 17 et 24 (14 et 21) |
 | Four de verrier | Ateliers, Fours | 9 (6) |
 | Pressoir | Ateliers, Pressoir | 17 (14) |
-| Table de couture, pupitre de copiste, établi d'orfèvre | Travailler, Ateliers | 10, 15, 10 (7, 12, 7) |
+| Table de couture, pupitre de copiste, établi d'orfèvre | Établis, chacun sa case | 10, 15, 10 (7, 12, 7) |
 | Tapis noué, de haute laine, d'apparat | Décorer, Tapis | 14, 18, 23 |
 | Bibliothèque | Ranger, Armoire | 16 (13) |
 | Coffret aux étoiles, arbre aux oiseaux, œuf au nid, couronne de fête | Décorer, Objets | 22, 25, 28, 30 |
