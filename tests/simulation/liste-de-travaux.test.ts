@@ -126,6 +126,19 @@ describe('collecter tout seul', () => {
     for (let i = 0; i < heures * 4; i++) { e = S.avancer(e, 1 / 4); for (const q of e.simulation!.personnes) { const t = e.simulation!.taches.find((x) => q.activite.cle === `t:${x.id}`); if (t) { expect(t.genre).toBe('glaner'); qui.add(q.id); } } }
     return qui;
   };
+  it('un endroit où l’on ne peut pas aller : il ramasse ailleurs, et le joueur n’en entend pas parler', () => {
+    let e = sansBois();
+    for (let i = 0; i < 12 && !e.simulation!.taches.some((t) => t.genre === 'glaner' && t.pour); i++) e = S.avancer(e, 1 / 2);
+    const t = e.simulation!.taches.find((x) => x.genre === 'glaner' && x.pour)!;
+    e = avecSim(e, { inaccessibles: { ...e.simulation!.inaccessibles, [`t:${t.id}`]: e.simulation!.pas + 6000 }, motifs: { ...e.simulation!.motifs, [`t:${t.id}`]: 'place' }, personnes: e.simulation!.personnes.map((q) => (q.id === t.pour ? { ...q, activite: { genre: 'oisif', etape: 'faire' }, chemin: [] } : q)) } as Partial<NonNullable<EtatJeu['simulation']>>);
+    let autre = false;
+    for (let i = 0; i < 16; i++) {
+      e = S.avancer(e, 1 / 2);
+      autre ||= e.simulation!.taches.some((x) => x.genre === 'glaner' && x.pour === t.pour && x.id !== t.id);
+      expect(S.alertes(e).filter((x) => x.id === `travail:t:${t.id}`)).toEqual([]);
+    }
+    expect(autre).toBe(true);
+  });
   it('moins de dix bûches : ils vont chercher des branches, sans rien couper', () => {
     expect(glane(sansBois(), 12).size).toBeGreaterThan(0);
   });

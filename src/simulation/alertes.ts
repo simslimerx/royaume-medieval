@@ -38,6 +38,7 @@ import { direDette, fermeture, prochainPassage } from './commerce';
 import { MARCHAND } from './donnees/commerce';
 import { estFemme, joursAvantDepart, metierDit, phrasePlainte, plainteEnCourt } from './embauche';
 import { lettres } from './visites';
+import { deLuiMeme } from './collecte';
 import { aDuFeu, aDuTravail, bloques, boisDeChauffage, joursDeNourriture, lire, quantiteDe } from './lecture';
 import { MINUTES_JOUR, type grille, parEtat } from './monde';
 import { alertesNature, conseilFacile } from './nature';
@@ -348,6 +349,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const manque = vit ? alerteEntrepots(m) : null;
   if (manque) res.push({ id: 'entrepots', niveau: 'info', phrase: manque.phrase, cause: manque.cause, entrepots: manque.lieux.map((l) => l.cle), ou: { x: manque.lieux[0]!.x, y: manque.lieux[0]!.y } });
   for (const { travail: t, raison } of bloques(m)) {
+    if (deLuiMeme(m, t.cle)) continue;
     // L'outil qui manque a déjà sa phrase, avec son bouton.
     if (dites.has(raison) || (m.sim.outils && raisonOutil(m, t) === raison)) continue;
     // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd. Sauf quand sa réserve est là, mais enfermée.
