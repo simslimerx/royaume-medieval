@@ -29,6 +29,8 @@ const verifier = (vrai, quoi) => {
 async function construire(nom) {
   const dossier = join(travail, nom);
   process.env.GITHUB_SHA = nom.padEnd(7, '0');
+  // Sur GitHub, le numéro d'envoi remplacerait ce nom dans la version.
+  delete process.env.GITHUB_RUN_NUMBER;
   await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true }, define: { __DATE_CONSTRUCTION__: JSON.stringify(nom) } });
   // Un texte modifié ne change que sa page HTML, dont le nom reste le même.
   const texte = join(dossier, 'chapitres.html');
