@@ -3420,6 +3420,8 @@ async function glisserTiroir() {
     /** Glisse dans les cases, d'une part de leur largeur à l'autre ; `dy` : de combien il descend. */
     const glisser = async (de, a, dy = 0, pause) => { const { place: p } = await etat(); const y = p.y + p.h * 0.5; await t.glisser([{ x: p.x + p.l * de, y: y - dy / 2 }, { x: p.x + p.l * a, y: y + dy / 2 }], pause); await o.attendre(350); };
     await pendantQuIlMonte(o, `${l}x${haut}`);
+    // D'où partent les cases quand on tourne une section, ou qu'elles reviennent : on le note à chaque fois.
+    await lire(() => { window.ecarts = []; const { animate } = Element.prototype; Element.prototype.animate = function (images, ...reste) { if (this.closest('.place-k')) window.ecarts.push(Math.abs(new DOMMatrix(images[0].transform).e)); return animate.call(this, images, ...reste); }; });
     await t.main.section('recents');
     const ordre = await lire(() => window.jeu.session.construire.sections().map((x) => x.id));
     const debut = await etat();
@@ -3445,6 +3447,8 @@ async function glisserTiroir() {
     let decale = 0;
     await glisser(0.75, 0.45, 0, async () => { decale = await lire(() => new DOMMatrix(getComputedStyle(document.querySelector('.place-k > *')).transform).e); await photo('sous-le-doigt'); });
     verifier(decale < -40, `${l}x${haut} : les cases suivent le doigt (${decale})`);
+    const ecarts = await lire(() => window.ecarts);
+    verifier(ecarts.length > 20 && Math.max(...ecarts) <= 10, `${l}x${haut} : les cases arrivent de dix pixels au plus (${ecarts.length} fois, ${Math.max(...ecarts)} px)`);
     // Toucher une case l'ouvre toujours ; la rangée des sections défile et se touche.
     await t.main.section('dormir');
     await t.main.clic('.case-k');

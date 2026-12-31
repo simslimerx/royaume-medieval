@@ -18,3 +18,14 @@ it.each(parues.filter(([nom]) => !SANS_BOUTON.has(nom)))('« %s » ne déplace r
     for (const [, n] of valeur!.matchAll(/(-?\d+(?:\.\d+)?)px/g)) expect(Math.abs(Number(n))).toBeLessThanOrEqual(LOIN);
   }
 });
+
+/** Les mouvements lancés par le code passent par `arriver`, qui les borne. Les autres, un par un, et pourquoi. */
+const PAR_LE_CODE: Readonly<Record<string, string>> = {
+  'interface/glissement.ts': '`arriver` lui-même',
+  'interface/royaume/page.ts': 'une page de Royaume suit le doigt ; juste après, `glisserDeCote` ignore les touchers',
+  'interface/vie.ts': 'un message que l’on écarte suit le doigt ; juste après, `glisserDeCote` ignore les touchers',
+};
+it('aucun autre mouvement n’est lancé par le code', () => {
+  const code = (readdirSync(dossier, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && /\.animate\(/.test(readFileSync(new URL(f, dossier), 'utf8')));
+  expect(code.sort()).toEqual(Object.keys(PAR_LE_CODE).sort());
+});
