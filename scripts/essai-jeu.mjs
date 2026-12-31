@@ -5419,7 +5419,7 @@ async function ateliers(vue) {
       verifier(await o.passer(24 * 2, () => window.jeu.session.partie.etat.simulation.fours.fournees.some((f) => f.etape === 'cuire')), `${type} attend`);
       await pause(0);
       await ouvrirAtelier(o, p);
-      verifier(type === 'cuve_tanneur' ? /Encore .* dans la cuve/.test(await o.carte()) : /Encore .* d’attente/.test(await o.carte()), `on lit ce qu’il reste (${await o.carte()})`);
+      verifier(/Se fait tout seul \d+ (h|jours)|Se fait tout seul un jour/.test(await o.carte()), `on lit ce qu’il reste (${await o.carte()})`);
       await photo(`${type}-attend`);
       await lire(() => window.jeu.session.ouvrir(null));
       await pause(1);
