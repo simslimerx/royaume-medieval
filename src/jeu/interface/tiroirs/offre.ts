@@ -1,5 +1,6 @@
 import type { Catalogue, EntreeCatalogue } from '../../../catalogue/index';
 import type { EtatJeu } from '../../contrat';
+import { D_ATELIER } from '../../../donnees/meubles';
 import { estOffert, niveauDesChoses, niveauObjet, sure } from '../lectures';
 
 /**
@@ -23,7 +24,7 @@ export function cleOffre({ source, id }: Pick<EntreeCatalogue, 'source' | 'id'>)
   return `${['cloture', 'nature'].find((f) => niveauObjet(`${f}/${id}`) !== null) ?? 'dehors'}/${id}`;
 }
 export const offreCle = (etat: EtatJeu, cle: string): Offre => (auxNiveaux(etat) ? lire(etat, cle) : TOUT);
-export const offre = (etat: EtatJeu, e: Pick<EntreeCatalogue, 'source' | 'id'>): Offre => offreCle(etat, cleOffre(e));
+export const offre = (etat: EtatJeu, e: Pick<EntreeCatalogue, 'source' | 'id'>): Offre => { const o = offreCle(etat, cleOffre(e)); return e.source === 'meuble' && D_ATELIER.has(e.id) && etat.simulation ? { ...o, permis: false } : o; };
 /** Un plan tout fait ; ceux du joueur sont à lui, on ne les filtre pas. */
 export const planOffert = (etat: EtatJeu, id: string): boolean => offreCle(etat, `structure/${id}`).visible;
 

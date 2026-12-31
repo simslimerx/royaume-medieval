@@ -24,7 +24,9 @@ import type { Vec } from '../rendu/contrat';
 import { coince, coutEn } from './grille';
 import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe, vue, ajouterA } from './monde';
 import { devantLEtal } from './ordres';
-import { estNourriture, poserASol, prendre, rationsDe } from './stocks';
+import { misDeCote, prendreLibre } from './cote';
+import { direNonAVendre } from './fours';
+import { estNourriture, poserASol, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { NIVEAUX_RICHESSE } from './donnees/richesse';
 import { attraitsDe, marchandVient } from './estime';
@@ -277,6 +279,8 @@ export interface VueMarchand {
   rendu?: number;
   vendre: readonly OffreMarchand[];
   acheter: readonly OffreMarchand[];
+  /** Ce qu'il achèterait, mais qui est mis de côté pour un ouvrage d'atelier : une phrase chacun. Absent : rien. */
+  gardes?: readonly string[];
   /** Ce qu'il a déjà acheté à ce passage, et la faveur qu'il fait : à passer à `compter`. */
   achetes: Contenu;
   faveur: Faveur;
@@ -291,6 +295,8 @@ const SAISONS = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hive
 function aVendre(m: Monde): Contenu {
   let c: Contenu = {};
   for (const s of m.sim.stocks) if (s.genre !== 'foyer') for (const [r, q] of entrees(s.contenu)) if (ilAchete(r, !!m.sim.vin)) c = changer(c, r, q);
+  // Ce qui est mis de côté pour un ouvrage d'atelier ne se vend pas : on oublie d'abord l'ouvrage (`cote.ts`).
+  for (const [r] of entrees(c)) { const n = misDeCote(m, r); if (n) c = changer(c, r, -Math.min(n, quantite(c, r))); }
   // Il ne prend pas les outils de bois.
   if (m.sim.outils && quantite(c, 'outils') > 0) c = changer(c, 'outils', Math.min(0, outilsAVendre(m) - quantite(c, 'outils')));
   // Un bijou en gage ne se vend pas.
@@ -308,8 +314,9 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const achetes = la?.etal!.achetes ?? {};
   const faveur = faveurDe(m);
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * enPlus(ressource, faveur) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
+  const gardes = [...new Set(m.sim.stocks.flatMap((s) => (s.genre === 'foyer' ? [] : entrees(s.contenu).map(([r]) => r))))].filter((r) => ilAchete(r, !!m.sim.vin)).flatMap((r) => direNonAVendre(m, r) ?? []);
   return {
-    date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !devantLEtal(m, la) && { raison: TROP_LOIN }),
+    ...(gardes.length && { gardes }), date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !devantLEtal(m, la) && { raison: TROP_LOIN }),
     pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, aVendre: la ? meublesAVendre(m, la.etal!.bourse) : [], ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
@@ -332,7 +339,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     if (!bonPanier(vendre) || !bonPanier(acheter) || (!entrees(vendre).length && !entrees(acheter).length)) return { raison: 'Choisis ce que tu échanges.' };
     const e = p.etal;
     const la = aVendre(m);
-    for (const [r, q] of entrees(vendre)) if (!ilAchete(r, !!m.sim.vin) || quantite(la, r) < q - 1e-6) return { raison: `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
+    for (const [r, q] of entrees(vendre)) if (!ilAchete(r, !!m.sim.vin) || quantite(la, r) < q - 1e-6) return { raison: (ilAchete(r, !!m.sim.vin) ? direNonAVendre(m, r) : null) ?? `Tu n’as plus assez de cela à vendre : ${RESSOURCES[r].nom.toLowerCase()}.` };
     for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
     const { recu, paye } = compter(vendre, acheter, e.achetes, faveurDe(m));
     const max = peutPayer(e.bourse, vendre, e.achetes, faveurDe(m));
@@ -344,15 +351,8 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
     let { coffre, achetes } = e;
     for (const [r, q0] of entrees(vendre)) {
-      let q = q0;
       if (r === 'vin') vendreVin(m, q0);
-      for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
-        const n = Math.min(q, quantite(s.contenu, r));
-        if (n <= 0) break;
-        prendre(m, s, r, n);
-        q -= n;
-      }
-      noter(m, 'vendu', r, q0 - Math.max(0, q));
+      noter(m, 'vendu', r, prendreLibre(m, r, q0));
       if (r === 'outils' && m.sim.outils) vendreOutils(m, q0);
       achetes = changer(achetes, r, q0);
     }

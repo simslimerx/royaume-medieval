@@ -1,3 +1,4 @@
+import { demandeUnLit } from './lits';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../economie';
 import type { Vec } from '../../rendu/contrat';
@@ -77,7 +78,8 @@ export function ligneCaravane(etat: EtatJeu): LigneFiche[] {
   return [a.refusCharrette ? { ...l, sorte: 'refusee', detail: a.refusCharrette, court: 'Pas encore' } : { ...l, sorte: 'proposee', geste: 'pointer', detail: 'Touche ensuite l’endroit. Ce qu’elle garde au sec restera ici, sous sa bâche.' }];
 }
 /** La demande derrière « touche l'endroit ». */
-export function demandePointee(id: string, c: { beteId: string } | { charretteId: string } | { sacId: string } | { caravane: true }): { texte: string; dit: string; faire(etat: EtatJeu, p: Vec): ReturnType<typeof placerPiquet> } | null {
+export function demandePointee(id: string, c: { beteId: string } | { charretteId: string } | { sacId: string } | { caravane: true } | { personneId: string }): { texte: string; dit: string; /** On touche un lit : ils s'entourent tous. */ lits?: true; faire(etat: EtatJeu, p: Vec): ReturnType<typeof placerPiquet> } | null {
+  if ('personneId' in c) return demandeUnLit(c.personneId);
   if ('beteId' in c) return { texte: 'Touche l’endroit où l’attacher.', dit: 'Son piquet est changé.', faire: (e, p) => placerPiquet(e, c.beteId, p) };
   if ('sacId' in c) return { texte: 'Touche l’endroit où poser le sac.', dit: 'Il y porte le sac.', faire: (e, p) => ordonner(e, ID_JOUEUR, { genre: 'deplacer_sac', sacId: c.sacId, point: p }) };
   const genre = id === 'conduire' ? 'conduire' as const : 'charger' as const;

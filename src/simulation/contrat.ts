@@ -170,6 +170,8 @@ export interface Avis {
   permanent: boolean;
   priorite: Priorite;
   metier?: IdMetier;
+  /** On cherche quelqu'un de ce métier : ce n'est pas un travail à prendre (`travail` est vide). Le prochain journalier en est ; l'avis s'en va quand il est engagé. */
+  cherche?: IdMetier;
   /** Bras voulus, et personnes qui s'en chargent déjà. */
   bras: number;
   pris: readonly string[];
@@ -365,6 +367,8 @@ export interface Personne {
   etal?: Etal;
   /** Son lit ou sa hutte : on y revient chaque soir, et les autres le lui laissent. */
   lit?: string;
+  /** Le lit que le joueur lui a donné, fini ou en chantier : gardé pour lui même vide, et il y dort dès qu'il est en place. Absent : le premier libre, puis toujours le même (`lit`). */
+  litReserve?: string;
   /** De passage : le messager du seigneur. `etape` : vers le joueur (ou il l'attend), face à lui, puis il repart au bord du pays. */
   visite?: { lettreId: string; etape: 'aller' | 'remettre' | 'repartir'; sortie: Vec; depuis: number };
   /** Liens de parenté, par identifiant. Personne n'en a au départ (étape 4 : mariages, naissances). */

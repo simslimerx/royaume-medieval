@@ -65,11 +65,17 @@ describe.each(TYPES)('%s', (type) => {
         expect(v!.probleme, type).toBeNull();
         expect(JSON.stringify(v)).not.toMatch(/undefined|NaN/);
       }
-      // Et une fois lancé. Trois ateliers se refusent à qui n'est pas du métier : le four de fondeur, le pupitre du copiste et l'établi d'orfèvre (`metierObligatoire`).
+      // Et une fois commandé : il commence, ou il attend sa matière ou son artisan ; jamais refusé.
       for (const recette of recettes(type)) {
         const r = commander(e, id, recette, 1);
-        expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(!SEUL_LE_METIER.includes(type) || (!!qui && (qui !== 'forgeron' || recette === 'acier')));
-        if (r.ok) expect(lireAtelier(r.etat, id)!.ouvrage).toMatchObject({ recette });
+        expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(true);
+        if (!r.ok) continue;
+        const v = lireAtelier(r.etat, id)!;
+        // Trois ateliers attendent leur artisan : le four de fondeur, le pupitre du copiste et l'établi d'orfèvre (`metierObligatoire`).
+        const sait = !SEUL_LE_METIER.includes(type) || (!!qui && (qui !== 'forgeron' || recette === 'acier'));
+        if (sait && depart !== vide) expect(v.ouvrage, `${type}, ${recette}`).not.toBeNull();
+        if (v.ouvrage) expect(v.ouvrage.recette).toBe(recette);
+        else expect(v.suite).toMatchObject([{ recette, attend: true }]);
       }
     }
   });

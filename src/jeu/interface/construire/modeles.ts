@@ -1,6 +1,6 @@
 import type { EntreeCatalogue } from '../../../catalogue/index';
 import { FINITIONS, type IdFinition } from '../../../donnees/finitions';
-import { MEUBLES } from '../../../donnees/meubles';
+import { D_ATELIER, MEUBLES } from '../../../donnees/meubles';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair, recettePoste } from '../../../economie';
 import { HEURES_BATIES_PAR_JOUR } from '../../../simulation/donnees/chantiers';
@@ -184,6 +184,8 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
   const sec = e.id === 'four_verrier' && paysSansSable(etat) ? SANS_SABLE : '';
   const dit = [m.dispo.raison, sec].filter(Boolean).join(' ');
   const note = dit && { note: dit };
+  // Il se fait à son atelier : sa fenêtre dit ce qu'il faut, et en combien de temps.
+  if (e.source === 'meuble' && D_ATELIER.has(e.id)) return { temps: m.dispo.texte, lignes: [], ...note };
   if (e.taille?.forme === 'trace') return ((d) => ({ ...d, temps: d.temps === 'Gratuit' ? 'Gratuit' : 'Prix pour un mètre', ...note }))(prixAuMetre(etat, { genre: 'trace', type: e.id }, 1, true));
   const d = devisObjet(etat, e.source === 'meuble' ? 'meuble' : 'exterieur', e.id);
   if (!d) return { temps: 'Gratuit', lignes: [], ...note };

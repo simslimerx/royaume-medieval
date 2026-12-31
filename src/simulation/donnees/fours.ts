@@ -1,6 +1,6 @@
 import { COFFRE_ATTENDU } from './commerce';
 import type { IdMetier } from '../../donnees/metiers';
-import { BIJOUX, IDS_BIJOUX, type IdBijou, type Quantites } from '../../donnees/recettes';
+import { BIJOUX, IDS_BIJOUX, type IdBijou, type Quantites, RECETTES_MEUBLES } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 import type { IdCulture } from '../contrat';
 
@@ -259,6 +259,14 @@ export const RECETTES_FOUR = {
   bijou_couronne: joyau('bijoux_couronne'),
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
+/**
+ * Un meuble précieux que l'on fait à l'atelier plutôt qu'à sa place : mêmes matières et mêmes jours que sa recette de meuble (dix heures d'ouvrage par jour), son artisan obligatoire, son niveau.
+ * Fini, il attend sous ce toit parmi les meubles en réserve. L'inscrire aussi dans `D_ATELIER` (`donnees/meubles.ts`) : Construire n'en commence plus de neuf.
+ */
+export function meubleDAtelier(atelier: IdAtelier, id: string, nom: string): RecetteFour {
+  const r = RECETTES_MEUBLES[id as keyof typeof RECETTES_MEUBLES] as { materiaux: Quantites; jours: number; metier: IdMetier };
+  return { atelier, nom, materiaux: r.materiaux, chaleur: 0, ouvrage: r.jours * 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'meubles', quantite: 1 }, metiers: [r.metier], metierObligatoire: true, casse: 0, meuble: id };
+}
 export const IDS_RECETTES_FOUR = Object.keys(RECETTES_FOUR) as readonly IdRecetteFour[];
 
 /** Tenir un feu couvert : boucher les trous de la meule, souffler au four. */

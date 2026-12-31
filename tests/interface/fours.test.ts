@@ -61,7 +61,7 @@ describe('la fenêtre d’un four', () => {
     const v = () => lireAtelier(t.s.partie.etat, id)!;
     expect(v().sections).toMatchObject([{ titre: 'À cuire', choses: [{ recette: 'charbon_bois', nom: 'Charbon de bois', temps: expect.stringMatching(/^(2|3) jours( et demi)?$/), detail: expect.stringMatching(/, puis 2 jours d’attente$/), matieres: [{ ressource: 'bois', faut: 12 }] }] }]);
     expect(t.s.recolte.appliquer(commander(t.s.partie.etat, id, 'charbon_bois', 2))).toBe(true);
-    expect(v()).toMatchObject({ ouvrage: { nom: 'Charbon de bois', etat: 'On apporte les matières', annulable: true }, suite: [{ fois: 1 }] });
+    expect(v()).toMatchObject({ ouvrage: { nom: 'Charbon de bois', etat: 'On apporte les matières', annulable: true, fois: 2 }, suite: [] });
     t.s.recolte.appliquer(presser(t.s.partie.etat, v().ouvrage!));
     expect(v().ouvrage!.presse).toBe(true);
     t.s.recolte.appliquer(renoncer(t.s.partie.etat, v().ouvrage!.id));
@@ -115,6 +115,23 @@ describe('la fenêtre d’un four', () => {
     expect(u.s.recolte.offre).toMatchObject({ bouton: 'Commander du charbon' });
     u.s.recolte.repondreOffre(true);
     expect(S.lireFours(u.s.partie.etat)!.fours.find((x) => x.type === 'meule_charbon')!.etat).toBe('charger');
+  });
+});
+
+describe('ce qui attend dans la file', () => {
+  it('l’atelier libre à qui il manque du charbon, ou du minerai, le dit aussi', () => {
+    const a = bati(pays({ minerai_fer: 12 }), 'bas_fourneau');
+    const e = ok(S.commanderOuvrage(a.e, { objetId: a.id, recette: 'bas_fer' })).etat;
+    expect(S.lireFours(e)!.fours.find((f) => f.objetId === a.id)).toMatchObject({ etat: 'vide', file: [{ attend: 'matiere' }] });
+    expect(S.alertes(e).filter((x) => x.id.startsWith('four_'))).toMatchObject([{ id: expect.stringMatching(/^four_froid:/), phrase: expect.stringMatching(/Plus de charbon/) }]);
+    const t = devant(e, a.id);
+    for (let i = 0; i < 6; i++) t.s.recolte.suivre(0.6);
+    expect(t.s.recolte.offre).toMatchObject({ bouton: 'Voir', texte: expect.stringMatching(/Plus de charbon/) });
+    t.s.recolte.repondreOffre(true);
+    expect([t.s.tiroir, t.s.recolte.lire()!.titre]).toEqual(['recolte', 'Bas fourneau']);
+    const f = ok(S.commanderOuvrage(a.e, { objetId: a.id, recette: 'bas_cuivre' })).etat;
+    expect(S.alertes(f).filter((x) => x.id.startsWith('four_'))).toMatchObject([{ id: expect.stringMatching(/^four_manque:/), phrase: expect.stringMatching(/minerai de cuivre/) }]);
+    expect(S.alertes(a.e).filter((x) => x.id.startsWith('four_'))).toEqual([]);
   });
 });
 

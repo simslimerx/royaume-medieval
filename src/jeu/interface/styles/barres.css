@@ -260,6 +260,10 @@
 .offre-tard > button:last-child { margin-right: 8px; }
 .offre-tard > button:not(.titre-annonce, .principal) { border: 1px solid var(--trait); }
 .offre-tard > .principal:disabled { opacity: 0.5; }
+/* Un endroit à toucher sur la carte : la phrase et Annuler côte à côte, pour ne pas cacher ce que l'on cherche. */
+.offre-tard.pointe { flex-wrap: nowrap; align-items: center; }
+.offre-tard.pointe > .titre-annonce { flex: 1 1 0; min-width: 0; }
+.offre-tard.pointe > button:not(.titre-annonce) { flex: none; margin-block: 2px; }
 .ligne-message.ouvert { z-index: 2; align-items: stretch; box-shadow: 0 4px 18px rgb(20 10 5 / 0.3); }
 .ligne-message.ouvert :is(.titre-annonce, .alerte-grave) { padding: 8px 10px; font-size: 14px; font-weight: 500; line-height: 1.3; }
 .ligne-message.ouvert .icone { width: 22px; height: 22px; }
