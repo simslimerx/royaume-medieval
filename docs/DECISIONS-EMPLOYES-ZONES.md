@@ -16,6 +16,7 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 - **Couleurs** : vert, en ce moment ; bleu, attend son tour ; jaune, bloqué pour un temps ; rouge, impossible ; gris, assez ou l'hiver. Sans icône. La phrase est toujours écrite à côté.
 - **Page Gens** : un sommaire par employé, réduit à l'ouverture, qui s'agrandit. Travaux en menu déroulant (version A).
 - **Choisir un travail** : une seule barre qui se déroule de haut en bas, un travail par ligne ; elle réunit « Ou partout » et « Un travail précis » (plus de bulles). Le nom sur une ligne, puis « une ligne seulement » de description, ou rien si le nom suffit. Approuvé.
+- **Le temps où il ne fait rien** (31 décembre) : « le pourcentage de temps qui ne font rien. Dans la section Gens. Ça me donne une idée claire de qui a encore du temps. » Dans la liste, à droite et aligné (« Libre 81 % »), et dans la fiche : « OK. Parfait. » ; sans liste et à 25 % ou plus, la fiche ajoute « Donne-lui des travaux » (proposé). `temps-perdu.ts`.
 - **Alerte** seulement si personne ne peut régler le problème ; le mot est au-dessus de la personne.
 - **Absent** : ses tâches l'attendent, alerte après une journée. **Parti** : sa liste reste et se donne à un autre. **Copier une liste** : la copie est à part. **L'hiver** : les champs en pause, sans alerte.
 - **Carte des zones** : une couleur par employé, hachures aux chevauchements. Elle s'ouvre comme en mode Regarder, « rien en bas, rien en haut », sauf une petite barre déroulante : tous les employés, à cocher, un ou plusieurs ; au départ, personne.

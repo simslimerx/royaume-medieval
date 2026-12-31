@@ -219,9 +219,9 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const ligne = (p: Habitant): HTMLElement[] => {
       const x = miens.get(p.id);
       const mal = souciDe(p);
-      const fait = x?.prete ? `Prêté${x.femme ? 'e' : ''} aux ${x.prete.chez}, encore ${pluriel(x.prete.jours, 'jour')}` : `${p.phrase}${x?.rien === undefined ? '' : `. Libre ${x.rien}\u00a0%`}`;
+      const fait = x?.prete ? `Prêté${x.femme ? 'e' : ''} aux ${x.prete.chez}, encore ${pluriel(x.prete.jours, 'jour')}` : p.phrase;
       // Un souci plus léger se dit à la suite de ce qu'il fait ; « Va bien » ne se dit pas.
-      return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, sous: mal ? { court: mal, entier: `${mal}. ${fait}` } : { court: fait, entier: p.va === 'bien' ? fait : `${fait}. ${p.etat}` }, fiche: () => fiche(p, x) });
+      return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, ...(x?.rien !== undefined && { droite: `Libre ${x.rien}\u00a0%` }), sous: mal ? { court: mal, entier: `${mal}. ${fait}` } : { court: fait, entier: p.va === 'bien' ? fait : `${fait}. ${p.etat}` }, fiche: () => fiche(p, x) });
     };
     const foule = tous.length > FOULE;
     // Toi, puis ceux qui ont un souci ; les autres, par métier.
