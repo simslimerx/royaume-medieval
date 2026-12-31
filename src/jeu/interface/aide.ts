@@ -8,6 +8,7 @@ import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './royaume/i
 import { cheminDe } from './royaume/rubriques';
 import { SCENES } from './scenesAide';
 import { dispositionClavier, surMac } from './pastilles';
+import { entrerDans } from './tenirClavier';
 
 /** L'aide : une recherche, puis les gestes rangés par sujet, chacun avec son petit schéma. Un geste nouveau s'ajoute à sa liste, dans `SUJETS`, et reçoit sa scène dans `scenesAide.ts` ; sans scène, il garde son schéma. */
 const doigt = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="7" class="doigt"/><circle cx="${x}" cy="${y}" r="12" class="onde"/>`;
@@ -258,7 +259,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
       garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Sauvegarder ».' : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       contenu.scrollTop = 0;
-      retour.focus({ preventScroll: true });
+      entrerDans(element, retour);
     },
   };
 }

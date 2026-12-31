@@ -1,4 +1,5 @@
 import { bouton, h } from '../dom';
+import { entrerDans, revenirA } from '../tenirClavier';
 
 /** La bulle des boutons du bas : les pages d'une rubrique, posées au-dessus de son bouton (à sa gauche quand la barre est sur le côté). Rien ne change tant qu'on n'a pas choisi. */
 
@@ -44,7 +45,7 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
     if (b.getAttribute('aria-haspopup')) b.setAttribute('aria-expanded', 'false');
     voile.hidden = boite.hidden = true;
     boite.replaceChildren();
-    if (rendre) (origine?.() ?? b).focus({ preventScroll: true });
+    if (rendre) revenirA(origine?.() ?? b);
     return true;
   };
   function placer(): void {
@@ -97,7 +98,7 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
       boite.replaceChildren(pointe, ...lignes);
       voile.hidden = boite.hidden = false;
       placer();
-      (lignes.find((_, i) => entrees[i]!.ici) ?? lignes[0])?.focus({ preventScroll: true });
+      entrerDans(boite, lignes.find((_, i) => entrees[i]!.ici) ?? lignes[0]);
     },
   };
 }

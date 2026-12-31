@@ -8,6 +8,7 @@ import { prises, vuePrise } from '../outils/poignees';
 import { marquer } from '../pastilles';
 import { dessinerQuestion } from '../questionCarte';
 import type { Session } from '../session';
+import { cleTenue, rendreLeClavier } from '../tenirClavier';
 import { contourNature } from '../../../modele';
 import { boite } from '../../../rendu/formes';
 
@@ -89,7 +90,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
       }
       const cle = JSON.stringify([m.titre, m.sous, !!m.details, m.actions.map((a) => [a.id, a.libelle]), k.question?.titre]);
       if (cle !== vu) {
-        const garde = element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cle : undefined;
+        const garde = cleTenue(element);
         vu = cle;
         place = '';
         if (element.hidden) commence = false;
@@ -103,7 +104,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         const i = m.details && bouton('rond-k info-k', m.details, h('i', '', 'i'));
         i?.setAttribute('aria-label', `À quoi sert : ${m.titre}`);
         element.replaceChildren(h('div', 'tete-m', h('p', '', h('b', '', m.titre), m.sous ? h('span', '', insecables(m.sous)) : null), i || null, croix), h('div', 'cases-m', ...m.actions.map(caseDe)), ...dessinerQuestion(k.question, () => k.repondre()));
-        if (garde) [...element.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset.cle === garde)?.focus({ preventScroll: true });
+        rendreLeClavier(element, garde);
       }
       const z = libre();
       const p = placer(ancre(), z, element.offsetWidth, element.offsetHeight);

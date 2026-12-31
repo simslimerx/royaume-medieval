@@ -8,6 +8,7 @@ import { bouton, h } from './dom';
 import { Partie, carteDeCopie, lireCopie } from './magasin';
 import { chargerCarte } from '../moteur';
 import { sansLesGens } from './secours';
+import { entrerDans } from './tenirClavier';
 
 /** Emporter sa partie sans fichier : un texte à copier, puis à recoller. Tout reste dans la page. */
 
@@ -84,7 +85,7 @@ export async function copierPartie(racine: HTMLElement, partie: Partie, incident
   });
   champ.value = await serrer(texte);
   action.disabled = false;
-  action.focus({ preventScroll: true });
+  entrerDans(action.closest<HTMLElement>('.dialogue') ?? action, action, true);
 }
 
 export interface Copie {

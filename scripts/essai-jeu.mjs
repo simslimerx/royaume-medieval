@@ -8486,7 +8486,190 @@ async function collets(vue) {
   console.log(`Les collets : repères au pré, sous un arbre, de loin, la nuit, sous la neige ; les ronds ; Enlever, Relever, Remettre (${vue}).`);
 }
 
-const SPECIALES = ['cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+/**
+ * À l'ordinateur, Espace relance ou arrête le temps. Juste après un clic, elle ne rappuie jamais sur le bouton cliqué, même si la fenêtre s'est redessinée pendant ce clic ;
+ * au clavier seul, elle appuie sur le bouton choisi avec Tab, une fois (`src/jeu/interface/tenirClavier.ts`).
+ */
+async function espace() {
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, S, D, F, V] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/simulation/index.ts', '/src/jeu/banc/domaine.ts', '/src/jeu/banc/ferme.ts', '/src/jeu/banc/village.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = D.domaine();
+  let e = V.auDebutDe(V.unVillage(6), 'ordinaire');
+  e = S.activerMobilier({ ...e, simulation: { ...e.simulation, pieces: 3000, familles: { ...e.simulation.familles, prochaine: Number.MAX_SAFE_INTEGER } } }).etat;
+  e = F.donner(F.donner(e, 'pain', 150, { x: d.o.x + 12, y: d.o.y + 10 }), 'laine', 40, { x: d.o.x + 14, y: d.o.y + 9 });
+  e = F.engager(e, 'paysan', { x: d.o.x + 10, y: d.o.y + 8 });
+  e = D.jusqua(e, (x) => x.horloge.heure > 14 && x.horloge.heure < 16, 48);
+  await v.close();
+  const o = await paysNeuf('ordinateur', 'espace', undefined, JSON.stringify({ nom: 'Le village', partie: M.serialiser({ ...e, horloge: { ...e.horloge, vitesse: 0 } }) }));
+  const { page, t, lire, photo } = o;
+  page.setDefaultTimeout(8000);
+  const vitesse = () => lire(() => window.jeu.session.partie.etat.horloge.vitesse);
+  const pause = () => lire(() => window.jeu.session.partie.reglerVitesse(0));
+  /** Ce qui ne change que par un geste du joueur : ses pièces, ses matières, ses réglages, ce qui est bâti, ses ordres, et ce qui est ouvert à l'écran. */
+  const engage = () => lire(() => {
+    const { session: s } = window.jeu;
+    const { simulation: q, ...plan } = s.partie.etat;
+    const res = {};
+    for (const x of [...q.stocks.map((y) => y.contenu), ...q.personnes.map((y) => y.porte)]) for (const [r, n] of Object.entries(x)) res[r] = Math.round(((res[r] ?? 0) + n) * 10) / 10;
+    return JSON.stringify({ pieces: q.pieces, res: ['laine', 'bois', 'pierre'].map((r) => res[r]), etal: q.familles?.village?.etal, impots: q.familles?.village?.impots, commandes: q.familles?.village?.commandes?.length, zones: q.familles?.village?.zones, bati: [plan.maisons, plan.exterieurs.length, plan.meubles.length], ordres: q.personnes.find((p) => p.statut === 'joueur').ordres.map((x) => x.id), entrepots: q.entrepots, fours: (q.fours?.fournees ?? []).length, range: q.rangeSeul });
+  });
+  /** Ce que l'on voit de la fenêtre : appuyer deux fois sur une rangée la replie. */
+  const vu = (sel) => lire((x) => { const f = document.querySelector(x); return f && !f.hidden ? JSON.stringify([...f.querySelectorAll('[aria-expanded], [aria-pressed]')].map((b) => [b.dataset.cle, b.getAttribute('aria-expanded'), b.getAttribute('aria-pressed')])) + f.querySelectorAll('button').length : 'fermée'; }, sel);
+  const rates = [];
+  /** `fenetre` : celle que l'on regarde. `sel` : le bouton. `engageant` : il change la partie ; sinon, il change la fenêtre. */
+  const cliquer = async (nom, fenetre, sel, engageant = true, preparer = null) => {
+    await pause();
+    if (preparer) await preparer();
+    const mesurer = async () => (engageant === 'texte' ? page.locator(fenetre).innerText().catch(() => 'fermée') : engageant ? engage() : vu(fenetre));
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    const avant = await mesurer();
+    await page.locator(sel).first().click();
+    await o.attendre(700);
+    const apres = await mesurer();
+    if (apres === avant) rates.push(`${nom} : le clic ne fait rien`);
+    const ouverte = await page.locator(fenetre).isVisible();
+    await page.keyboard.press('Space');
+    await o.attendre(500);
+    const [fin, va] = [await mesurer(), await vitesse()];
+    if (fin !== apres) rates.push(`${nom} : Espace a rappuyé sur le bouton (${apres.slice(0, 160)} puis ${fin.slice(0, 160)})`);
+    if (ouverte && !(await page.locator(fenetre).isVisible())) rates.push(`${nom} : Espace a fermé la fenêtre`);
+    if (!va) rates.push(`${nom} : Espace n’a pas relancé le temps`);
+    await pause();
+    await o.attendre(300);
+  };
+  /** Au clavier seul : Tab jusqu'au bouton, Espace ; il s'active une fois, et garde le clavier. */
+  const auClavier = async (nom, fenetre, sel, engageant = true) => {
+    await pause();
+    const mesurer = async () => (engageant ? engage() : vu(fenetre));
+    const la = () => lire((x) => document.activeElement?.matches(x) ?? false, sel);
+    for (let k = 0; k < 250 && !(await la()); k++) await page.keyboard.press('Tab');
+    if (!(await la())) return void rates.push(`${nom} : Tab ne mène pas au bouton`);
+    const avant = await mesurer();
+    await page.keyboard.press('Space');
+    await o.attendre(700);
+    if ((await mesurer()) === avant) rates.push(`${nom} : au clavier, Espace n’active pas le bouton`);
+    if (await vitesse()) rates.push(`${nom} : au clavier, Espace a aussi relancé le temps`);
+    return lire(() => document.activeElement?.dataset?.cle ?? document.activeElement?.tagName);
+  };
+  const cle = (f, x) => `${f} [data-cle="${x}"]:not([disabled])`;
+  await pause();
+
+  // Royaume, Commerce, Au village : acheter du pain, puis commander un meuble.
+  const royaume = async () => { if (!(await page.locator('.royaume').isVisible())) await t.bouton('Royaume', '.outils'); };
+  await royaume();
+  // La bulle d'une rubrique, ouverte à la souris : Espace n'y choisit rien.
+  await page.locator('.royaume .onglets button', { hasText: 'Argent' }).click();
+  await o.attendre(300);
+  const page0 = await lire(() => document.querySelector('.royaume .contenu').getAttribute('aria-label'));
+  await page.keyboard.press('Space');
+  await o.attendre(400);
+  if ((await lire(() => document.querySelector('.royaume .contenu').getAttribute('aria-label'))) !== page0) rates.push('La bulle : Espace a choisi une page');
+  if (!(await vitesse())) rates.push('La bulle : Espace n’a pas relancé le temps');
+  await pause();
+  if (await page.locator('.bulle-r').isVisible()) { await page.keyboard.press('Escape'); await o.attendre(200); }
+  await royaume();
+  await versPage(o, 'Argent', 'Commerce');
+  // On vient de choisir une page dans la bulle : le clavier ne revient pas au bouton de la rubrique.
+  await page.keyboard.press('Space');
+  await o.attendre(300);
+  if (await page.locator('.bulle-r').isVisible()) { rates.push('Choisir une page : Espace a rouvert la bulle'); await page.keyboard.press('Escape'); await o.attendre(200); }
+  await pause();
+  const pain = await lire(() => window.jeu.session.partie.etat.simulation.familles.familles.find((f) => f.metier === 'boulanger').id);
+  /** Royaume, Commerce, Au village, et ce volet ; rouvert s'il s'est fermé entre-temps. */
+  const auVillage = async (volet) => {
+    await royaume();
+    if (!(await page.locator(cle('.royaume', 'commerce/village')).isVisible())) await versPage(o, 'Argent', 'Commerce');
+    await page.locator(cle('.royaume', 'commerce/village')).click();
+    await page.locator(cle('.royaume', `volet/${volet}`)).click();
+    await o.attendre(300);
+  };
+  const unPain = async () => { await auVillage('acheter'); await page.locator(`.royaume [data-cle^="village/${pain}/pain"]`).last().click(); await o.attendre(300); };
+  const payer = cle('.royaume', `village/acheter/${pain}/pain`);
+  await cliquer('Commerce, payer', '.royaume', payer, true, unPain);
+  await photo('commerce');
+  await unPain();
+  await auClavier('Commerce, payer', '.royaume', payer);
+  await cliquer('Commerce, un de plus', '.royaume', `.royaume [data-cle="village/${pain}/pain/plus"]`, 'texte', unPain);
+  await cliquer('Commerce, commander', '.royaume', '.royaume [data-cle^="commander/"]:not([disabled]):not([data-cle="commander/chercher"])', true, () => auVillage('commander'));
+  if (await page.locator('.royaume').isVisible()) await page.locator('.royaume .retour').first().click();
+  await o.attendre(300);
+
+  // La petite carte d'une famille : une rangée se déplie, un cadeau se donne.
+  const loue = await lire(() => window.jeu.session.partie.etat.simulation.familles.familles.at(-1).id);
+  await lire((id) => { const { session: s } = window.jeu; s.changerOutil('agir'); s.familles.ouvrir(id, true); }, loue);
+  await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
+  await o.attendre(700);
+  await cliquer('Carte d’une famille, une rangée', '.carte-famille', '.carte-famille [data-cle^="pli/"]', false);
+  await photo('carte-famille');
+  /** La carte, neuve : ce qui y était ouvert est refermé. */
+  const saCarte = async () => { await lire(() => window.jeu.session.familles.fermer()); await o.attendre(300); await lire((id) => window.jeu.session.familles.ouvrir(id, true), loue); await page.waitForSelector('.carte-famille:visible'); await o.attendre(700); };
+  await cliquer('Carte d’une famille, renvoyer', '.carte-famille', cle('.carte-famille', 'renvoyer'), 'texte', saCarte);
+  const depart = () => lire((id) => !!window.jeu.session.partie.etat.simulation.familles.familles.find((f) => f.id === id).compte.part, loue);
+  await saCarte();
+  await page.locator(cle('.carte-famille', 'renvoyer')).click();
+  await o.attendre(900);
+  await page.keyboard.press('Space');
+  await o.attendre(500);
+  if (await depart()) rates.push('Carte d’une famille : Espace a répondu « Oui » à la question');
+  await pause();
+  await saCarte();
+  await auClavier('Carte d’une famille, une rangée', '.carte-famille', '.carte-famille [data-cle^="pli/"]', false);
+  await lire(() => window.jeu.session.familles.fermer());
+  await o.attendre(300);
+
+  // « Ce que je fais » : la case « ranger ».
+  await lire(() => window.jeu.session.montrerFile(true));
+  await page.waitForSelector('.carte-file:visible', { timeout: 8000 });
+  await o.attendre(600);
+  await cliquer('Ce que je fais, une rangée', '.carte-file', '.carte-file [data-cle^="file/pli-"]', false);
+  await photo('ce-que-je-fais');
+  await auClavier('Ce que je fais, une rangée', '.carte-file', '.carte-file [data-cle^="file/pli-"]', false);
+  await lire(() => window.jeu.session.montrerFile(false));
+  await o.attendre(300);
+
+  // Construire : la liste des modèles, puis le petit menu d'une chose bâtie.
+  await t.bouton('Construire', '.outils');
+  await o.attendre(500);
+  await page.locator('.cases-k button:visible').first().click();
+  await o.attendre(500);
+  if (await page.locator('.ligne-k').count() > 1) {
+    await cliquer('Construire, un modèle', '.liste-k', '.liste-k .ligne-k[aria-pressed="false"]', false);
+    await photo('construire');
+    await auClavier('Construire, un modèle', '.liste-k', '.liste-k .ligne-k[aria-pressed="false"]', false);
+  } else rates.push(`Construire : pas de liste (${await lire(() => [...document.querySelectorAll('.jeu > *, .racine > *')].map((x) => x.className).join(' '))})`);
+  // Le petit menu d'une chose bâtie : le puits, à la souris. Un clic le fait tourner ou le déplace ; puis la question avant de démolir.
+  const menuDuPuits = async () => {
+    if (await lire(() => window.jeu.session.visite)) await t.bouton('Construire', '.outils');
+    await o.autour(d.puits, 7);
+    await lire(() => { const { session: s } = window.jeu; const p = s.partie.etat.exterieurs.find((x) => x.type === 'puits'); s.ouvrir(null); s.construire.question = null; s.selection.choisir({ genre: 'exterieur', exterieurId: p.id }); s.version++; });
+    await page.waitForSelector('.modif-k:visible');
+    await o.attendre(400);
+  };
+  await menuDuPuits();
+  await photo('petit-menu');
+  const demolir = '.modif-k .oter-k:not([disabled])';
+  await cliquer('Petit menu, démolir', '.modif-k', demolir, 'texte', menuDuPuits);
+
+  // Une fenêtre qui s'ouvre après un clic : Espace n'y répond pas, Entrée vaut toujours son bouton principal.
+  const demander = () => lire(() => { window.reponses = []; window.jeu.session.confirmer('Un essai ?', 'Rien ne sera perdu.', 'Oui', (x) => window.reponses.push(x)); });
+  await page.mouse.click(640, 90);
+  await o.attendre(300);
+  await demander();
+  await page.waitForSelector('.dialogue:visible');
+  await page.keyboard.press('Space');
+  await o.attendre(300);
+  if (!(await page.locator('.dialogue').count())) rates.push('Une fenêtre : Espace y a répondu');
+  await photo('fenetre');
+  await page.keyboard.press('Enter');
+  await o.attendre(300);
+  if (await page.locator('.dialogue').count()) rates.push('Une fenêtre : Entrée ne vaut plus le bouton principal');
+  verifier(!rates.length, `Espace après un clic :\n  ${rates.join('\n  ')}`);
+  await o.contexte.close();
+  console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
+}
+
+const SPECIALES = ['espace', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -8511,6 +8694,7 @@ try {
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
   for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();

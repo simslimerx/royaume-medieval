@@ -59,6 +59,7 @@ import { type Contenu, tiroirBattants, tiroirPortail, tiroirTeintes } from './ti
 import { tiroirMenu } from './tiroirs/menu';
 import { tiroirRecolte } from './tiroirs/recolte';
 import { creerTiroir } from './tiroirs/tiroir';
+import { suivreLeClavier } from './tenirClavier';
 
 /** Assemble la page du jeu : la carte, les barres, les tiroirs, et tout ce qui les relie. */
 /** Hors de Construire, Annuler reste proposé tant de temps après un geste (ms). */
@@ -805,6 +806,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
 
   // ── Clavier
   const clavier = new Clavier(s, commandes);
+  suivreLeClavier(signal);
   addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const cible = e.target as HTMLElement | null;
@@ -820,6 +822,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       champ: estChampTexte(cible) || !!s.ecriture,
       commande: cible?.matches?.('input[type="range"]') ? 'curseur' : cible?.closest?.('button, a[href]') ? 'bouton' : null,
       couche: !!racine.querySelector('.voile:not([hidden]), .plein:not([hidden])'),
+      // Derrière Royaume, le temps continue : Espace l'arrête et le relance là aussi.
+      tempsQuiCourt: !racine.querySelector('.voile:not([hidden]), .plein:not([hidden]):not(.royaume)'),
     });
     if (pris) e.preventDefault();
   }, { signal });

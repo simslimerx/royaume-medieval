@@ -10,6 +10,7 @@ import { prixDe } from './prix';
 import { catalogue as entier } from './tiroirs/contenus';
 import { auxNiveaux, offre, tamiser } from './tiroirs/offre';
 import { niveauDe, vignette } from './tiroirs/etagere';
+import { entrerDans } from './tenirClavier';
 
 /** Le catalogue dans le jeu : mêmes sections et mêmes fiches que la page du catalogue, avec un bouton « Poser ». */
 export interface VueCatalogue {
@@ -184,7 +185,7 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
       element.hidden = false;
       actualiser();
       montrer();
-      retour.focus({ preventScroll: true });
+      entrerDans(element, retour);
     },
     fermer() {
       page.haut = contenu.scrollTop;

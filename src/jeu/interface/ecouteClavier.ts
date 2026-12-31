@@ -11,6 +11,8 @@ export interface Situation {
   commande: 'bouton' | 'curseur' | null;
   /** Une vue plein écran ou une question couvre la carte. */
   couche: boolean;
+  /** Sous cette vue, le temps continue (la page Royaume) : Espace l'arrête et le relance quand même. */
+  tempsQuiCourt?: boolean;
 }
 
 export class Clavier {
@@ -24,7 +26,7 @@ export class Clavier {
     const r = trouverRaccourci(e, this.s.outil, this.s.surLaCarte);
     if (!r || o.champ) return false;
     const { commande } = r;
-    if (o.couche) {
+    if (o.couche && !(commande === 'pause' && o.tempsQuiCourt)) {
       const permis = commande === 'echapper' || commande === 'catalogue' || commande === 'royaume' || commande === 'aide';
       if (permis && !e.repeat) this.commandes[commande]!();
       return permis;
