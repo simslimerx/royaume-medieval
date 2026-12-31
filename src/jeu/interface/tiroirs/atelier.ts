@@ -40,6 +40,10 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   let parle: IdRessource | null = null;
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
+  // Un clic ne laisse pas la main au bouton : Espace, juste après, règle le temps et ne le rappuie pas (`application.ts`). Au clavier, elle reste où elle est.
+  let clavier = false;
+  element.addEventListener('keydown', () => { clavier = true; }, { capture: true });
+  element.addEventListener('click', (e) => { clavier = !(e.detail > 0); }, { capture: true });
   // On touche autre chose : une question restée ouverte s'en va.
   element.addEventListener('click', (e) => { const b = (e.target as Element | null)?.closest?.<HTMLElement>('button'); if (!b?.dataset.cle?.startsWith('oui/')) std.oublierQuestion(b?.dataset.cle); }, { capture: true });
 
@@ -234,7 +238,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
     vu = cle;
     if (ouverte) combien = Math.max(1, Math.min(combien, encorePossible(v, ouverte.recette)));
     const actif = document.activeElement as HTMLElement | null;
-    const garder = actif && corps.contains(actif) ? actif.dataset.cle : undefined;
+    const garder = clavier && actif && corps.contains(actif) ? actif.dataset.cle : undefined;
     corps.replaceChildren(...dedans(v).filter((x): x is HTMLElement => !!x));
     // Plus haute ou plus basse : la page rend sa place à la carte, et l'atelier reste en vue.
     const haut = element.offsetHeight;
