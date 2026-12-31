@@ -44,7 +44,7 @@ export function ligneSonLit(etat: EtatJeu, personneId: string): LigneFiche[] {
   const base = { id: 'son-lit', nom: personneId === ID_JOUEUR ? 'Mon lit' : 'Son lit', bouton: l ? 'Changer' : 'Choisir' };
   const sous = !l ? 'Aucun' : l.fini ? nomDuLit(etat, l.meubleId) : `${nomDuLit(etat, l.meubleId)}, en chantier`;
   return etat.meubles.some((f) => litADonner(etat, f.id))
-    ? [{ ...base, sorte: 'proposee', geste: 'pointer', detail: 'Touche ensuite un lit, fini ou en chantier.', sous }]
+    ? [{ ...base, sorte: 'proposee', geste: 'pointer', detail: 'Touche ensuite un lit, fini ou en chantier.', sous, pastille: base.bouton }]
     : [{ ...base, sorte: 'refusee', detail: 'Pose d’abord un lit dans une maison.', court: 'Pose d’abord un lit' }];
 }
 /** Autour d'un lit, le doigt déborde un peu (m). */
