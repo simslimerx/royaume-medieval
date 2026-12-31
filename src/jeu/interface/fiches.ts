@@ -278,8 +278,7 @@ function infosVitres(etat: EtatJeu, id: string): InfoFiche[] {
   const v = lireVitres(etat, id);
   if (!v) return [];
   const { fenetres: n, vitrees: k } = v;
-  if (!k) return [{ texte: 'Sans vitre. Une fenêtre faite avec du verre garde la chaleur.' }];
-  return [{ texte: k === n ? `${n > 1 ? `${n} fenêtres, toutes vitrées` : 'Fenêtre vitrée'} : le froid entre moins vite, on s’y réveille mieux, et le village t’en estime un peu plus.` : `${k} fenêtre${k > 1 ? 's' : ''} vitrée${k > 1 ? 's' : ''} sur ${n} : le froid entre un peu moins vite. Toutes vitrées, le village t’en estimerait plus.` }];
+  return [{ texte: !k ? 'Aucune fenêtre vitrée. Le verre garde la chaleur.' : k < n ? `${k} fenêtre${k > 1 ? 's' : ''} vitrée${k > 1 ? 's' : ''} sur ${n} : un peu moins de froid.` : `${n > 1 ? 'Toutes les fenêtres sont vitrées' : 'Fenêtre vitrée'} : moins de froid, un meilleur réveil, un peu d’estime.` }];
 }
 function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
   const etable = infosEtable(etat, id);

@@ -74,7 +74,7 @@ describe('entrer dans la règle', () => {
     expect([encore.simulation!.roles, encore.simulation!.bilan]).toEqual([s.roles, s.bilan]);
     expect(peupler(relu(vetir(e, null))).simulation!.roles!.habits).toEqual({});
     // On le dit, un jour durant.
-    expect(S.alertes(e).find((a) => a.id === 'tenue')!.phrase).toBe(`Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[habit].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.`);
+    expect(S.alertes(e).find((a) => a.id === 'tenue')!.phrase).toBe(`Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[habit].un}, à la mesure de ton rang. La page Équipement dit où l’on te reçoit bien.`);
     expect(alertesTenue(ouvrir(S.avancer(e, 25)))).toEqual([]);
   });
   it('qui porte déjà un habit garde le sien', () => {

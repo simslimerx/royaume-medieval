@@ -156,7 +156,7 @@ export function alertesTenue(m: Monde): Alerte[] {
   const t = m.sim.roles?.tenue;
   const h = habitDe(m, ID_JOUEUR);
   if (!t?.offert || !h || m.sim.pas - t.depuis >= MINUTES_JOUR) return [];
-  return [{ id: 'tenue', niveau: 'info', phrase: `Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[h].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.` }];
+  return [{ id: 'tenue', niveau: 'info', phrase: `Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[h].un}, à la mesure de ton rang. La page Équipement dit où l’on te reçoit bien.` }];
 }
 /** Où l'on reçoit bien celui qui porte ceci : « Reçu partout, jusque chez les bourgeois. » Null : la règle n'existe pas dans ce pays. */
 export const direOu = (m: Sim, cran: number): string | null => (active(m) ? (cran >= HABIT_DU_CRAN.length ? 'Reçu partout.' : cran > 1 ? `Reçu partout, jusque ${CHEZ_LE_CRAN[cran - 1]!}.` : `Bien reçu ${CHEZ_LE_CRAN[0]!}.`) : null);

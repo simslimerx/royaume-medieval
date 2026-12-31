@@ -145,11 +145,11 @@ describe('les vitres', () => {
     expect(froid(donnees)).toBeCloseTo(froid(maison([])), 9);
     expect([S.lireVitres(e, id), S.lireVitres(donnees, id)]).toEqual([{ fenetres: 2, vitrees: 2 }, { fenetres: 2, vitrees: 0 }]);
     const fiche = (x: EtatJeu): string => ficheDe(x, { maisonId: id })!.infos!.map((i) => i.texte).join(' ');
-    expect(fiche(e)).toMatch(/^2 fenêtres, toutes vitrées : le froid entre moins vite/);
-    expect(fiche(donnees)).toBe('Sans vitre. Une fenêtre faite avec du verre garde la chaleur.');
+    expect(fiche(e)).toBe('Toutes les fenêtres sont vitrées : moins de froid, un meilleur réveil, un peu d’estime.');
+    expect(fiche(donnees)).toBe('Aucune fenêtre vitrée. Le verre garde la chaleur.');
     const volet = maison(['volet_bois']);
     expect(ficheDe(volet, { battantId: volet.maisons[0]!.ouvertures.find((o) => o.type === 'fenetre')!.id })!.infos![0]!.texte).toMatch(/^Sans vitre\. Pour la vitrer/);
-    expect(fiche(maison(['fenetre_croisillons', 'toile_ciree']))).toMatch(/^1 fenêtre vitrée sur 2/);
+    expect(fiche(maison(['fenetre_croisillons', 'toile_ciree']))).toBe('1 fenêtre vitrée sur 2 : un peu moins de froid.');
     // Une donnée, une payée : une sur deux.
     expect(part(avecSim(e, { batis: batis.map((b) => ({ ...b, offerts: { 'fenetres/fenetre/fenetre_croisillons': 1 } })) }))).toBe(0.5);
     // Sans modèle : la fenêtre d'origine, même quand une autre, à croisillons, est vraiment vitrée.
