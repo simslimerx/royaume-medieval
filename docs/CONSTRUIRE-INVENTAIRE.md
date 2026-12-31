@@ -83,6 +83,27 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Un champ touché : le continuer, l'enlever après une question | « Continuer », « Enlever » avec « Oui » | `boutons` |
 | Un arbre, un rocher, un buisson sauvage touché | « Couper » ou « Casser » | `carte`, `boutons` |
 
+## Les productions du chapitre 6
+
+Écrites pour l'ancien Construire, elles ont leur place dans le tiroir unique. Chacune se montre trois niveaux avant le sien, avec son prix sous la liste.
+Joué par `productions`, `productions-fiches`, `conservation` et l'écran `productions`.
+
+| Chose | Où | Niveau (se montre dès) |
+| --- | --- | --- |
+| Rang de vigne | Clôtures, Vigne, « Tracer » : au mètre, deux plants et une bûche | 17 (14) |
+| Petite et grande serre | Abris, Serre | 17 et 24 (14 et 21) |
+| Four de verrier | Ateliers, Fours | 9 (6) |
+| Pressoir | Ateliers, Pressoir | 17 (14) |
+| Table de couture, pupitre de copiste, établi d'orfèvre | Travailler, Ateliers | 10, 15, 10 (7, 12, 7) |
+| Tapis noué, de haute laine, d'apparat | Décorer, Tapis | 14, 18, 23 |
+| Bibliothèque | Ranger, Armoire | 16 (13) |
+| Coffret aux étoiles, arbre aux oiseaux, œuf au nid, couronne de fête | Décorer, Objets | 22, 25, 28, 30 |
+| Fenêtres : « Vitrée » ou « Sans vitre », sous la liste | Maison, Fenêtre ; ou la fenêtre, « Modèle » | croisillons toujours, les autres 20 à 24 |
+| Riz | Champs, Champ | une ligne parmi les douze cultures |
+
+La vigne est un tracé comme un autre : rien n'est commandé avant « Bâtir ». Un rang déjà planté ne se déplace pas ; « Arracher » demande « Oui ». Retracé dans les six heures, il est encore en terre et ne coûte rien, et la
+ligne du prix le dit. Arraché pour de bon, Refaire le rend en tracé, avec son prix : il ne se replante, et ne se paie, qu'à « Bâtir ».
+
 ## Autour
 
 | Avant | Maintenant | Joué par |
