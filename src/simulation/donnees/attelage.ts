@@ -108,6 +108,8 @@ export const ARAIRE = { recolte: 1.1 };
 /** La charrette de la caravane. */
 export const CHARIOT = 'charrette-1';
 export const NOMS_BETES: Readonly<Record<EspeceBete, readonly string[]>> = { ane: ['Grisou', 'Basile', 'Martin'], cheval: ['Bayard', 'Tornade', 'Brunette'] };
+/** Où une bête s'arrête et attend (m). `tas` : du milieu d'un tas à elle ; `sous` : elle est vraiment dessus ; `lui` : pas sur les pieds de son meneur ; `longe` : pas plus loin de lui, tant qu'il la tient. */
+export const PLACE = { tas: 1.25, sous: 0.9, porte: 1.4, mur: 0.7, bete: 1.2, lui: 0.8, longe: 2, attente: 8, pas: 0.35 } as const;
 /**
  * Où se tient la bête d'après celui qui la mène, et la charrette d'après elle (m). Les nombres du dessin (`src/rendu/attelage`) : un essai
  * vérifie qu'ils restent pareils, sans que les règles chargent les dessins.
