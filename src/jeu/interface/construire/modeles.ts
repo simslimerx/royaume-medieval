@@ -1,7 +1,8 @@
 import type { EntreeCatalogue } from '../../../catalogue/index';
-import type { IdFinition } from '../../../donnees/finitions';
+import { FINITIONS, type IdFinition } from '../../../donnees/finitions';
+import { MEUBLES } from '../../../donnees/meubles';
 import type { IdRessource } from '../../../donnees/ressources';
-import { nombre, recettePoste } from '../../../economie';
+import { nombre, quantiteEnClair, recettePoste } from '../../../economie';
 import { HEURES_BATIES_PAR_JOUR } from '../../../simulation/donnees/chantiers';
 import { PLANS, type PlanTout, typeDuStyle } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
@@ -10,11 +11,11 @@ import { ADULTE_DANS } from '../arbres';
 import { pieceToutePrete } from '../caravane';
 import { TRAVAUX } from '../chercher';
 import { auDixieme, type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
-import { type IdCulture, SANS_SABLE, devisAuMetre, estVitree, paysSansSable } from '../lectures';
+import { type IdCulture, SANS_SABLE, devisAuMetre, disponible, estVitree, paysSansSable } from '../lectures';
 import { type Dispo, LIBRE, lireVersion, ouverture, versionsOffertes, vit } from '../meubler/donnees';
 import { recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
 import type { Session } from '../session';
-import { niveauDeFiche, niveauDuJoueur, planOffert } from '../tiroirs/offre';
+import { auxNiveaux, niveauDeCle, niveauDeFiche, niveauDuJoueur, planOffert } from '../tiroirs/offre';
 import { ficheSemer } from '../vivres';
 import { MATIERES, type Quoi } from './sections';
 
@@ -63,13 +64,15 @@ export function enTemps(jours: number): string {
 }
 const PAR: Readonly<Record<string, string>> = { mur: 'le mètre', sol: 'le m²', toit: 'le m²', trace: 'le mètre' };
 const DANS_LA_CARAVANE = 'Dans ta caravane';
+/** « Dans ta caravane : 1 » : la liste ne le dit plus, le bas le dit en entier. */
+const enCaravane = (texte: string): string => (texte.startsWith(DANS_LA_CARAVANE) ? texte : DANS_LA_CARAVANE);
 
 /** Ce que coûte cette matière pour `q` mètres (un, si l'on ne dit rien) ; `fini` : le prix de toute la chose, et non au mètre. */
 export function prixMatiere(etat: EtatJeu, e: EntreeCatalogue, q = 1, fini = false): Detail {
   if (!vit(etat)) return { temps: 'Gratuit ici', lignes: [] };
   const genre = e.source === 'ouverture' ? (typeDuStyle(e.id) ?? 'porte') : e.source;
-  const { raison } = lireVersion(etat, e).dispo;
-  if (pieceToutePrete(etat, genre, e.id)) return { temps: DANS_LA_CARAVANE, lignes: [] };
+  const { raison, texte } = lireVersion(etat, e).dispo;
+  if (pieceToutePrete(etat, genre, e.id)) return { temps: enCaravane(texte), lignes: [] };
   const r = essayer(() => recettePoste(genre as 'mur', e.id));
   const par = fini ? '' : PAR[e.source] ?? '';
   // Seul le verre garde la chaleur : cela se lit avant de choisir une fenêtre.
@@ -173,7 +176,7 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
     if (!d) return { temps: 'Gratuit ici', lignes: [] };
     return { temps: d.lignes.length || !d.pieces?.length ? d.duree.replace(/^environ (.*) de travail$/, '$1 environ') : DANS_LA_CARAVANE, lignes: d.lignes, ...((d.raison ?? (d.sol?.bloque ? d.sol.phrase : '')) && { note: d.raison ?? d.sol!.phrase }) };
   }
-  if (q.genre === 'champ') return { temps: m.dispo.texte, lignes: [] };
+  if (q.genre === 'champ') return ((sans) => ({ temps: m.dispo.texte, lignes: [], ...((m.acquis || sans) && { note: m.acquis ? m.dispo.texte : `${m.dispo.texte}. Il te manque des graines` }) }))(!!m.culture && s.vit && !((disponible(etat).graines_plants ?? 0) >= 1));
   if (!m.entree) return { temps: q.genre === 'mon-terrain' && m.cle === 'travail/agrandir' && s.vit ? 'Des pièces, selon la surface' : 'Selon la surface', lignes: [] };
   const { entree: e } = m;
   if (q.genre !== 'sorte') return q.genre === 'sol' && solGratuit(etat) ? { temps: 'Gratuit, et peint aussitôt', lignes: [] } : prixMatiere(etat, e);
@@ -184,8 +187,42 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
   if (e.taille?.forme === 'trace') return ((d) => ({ ...d, temps: d.temps === 'Gratuit' ? 'Gratuit' : 'Prix pour un mètre', ...note }))(prixAuMetre(etat, { genre: 'trace', type: e.id }, 1, true));
   const d = devisObjet(etat, e.source === 'meuble' ? 'meuble' : 'exterieur', e.id);
   if (!d) return { temps: 'Gratuit', lignes: [], ...note };
-  const temps = d.lignes.length ? d.duree.replace(/^environ (.*) de travail$/, '$1 environ').replace(/^moins/, 'Moins') : DANS_LA_CARAVANE;
+  const temps = d.lignes.length ? d.duree.replace(/^environ (.*) de travail$/, '$1 environ').replace(/^moins/, 'Moins') : enCaravane(m.dispo.texte);
   return { temps: ficheExterieur(e.id)?.categorie === 'arbre' && e.source === 'exterieur' ? `${temps}. ${ADULTE_DANS}` : temps, lignes: d.lignes, ...note };
+}
+/** Au bout d'une ligne : son niveau, et a-t-on de quoi ? */
+export interface Signe {
+  /** « Niv. 3 » ; sans niveau, le mot de toujours ; vide pour un plan gardé par le joueur. */
+  mot: string;
+  /** Vert : tout est là. Jaune : il en manque une partie. Rouge : il manque une matière entière, un métier, une découverte. Absent : c'est déjà là. */
+  point?: 'tout' | 'partie' | 'rien';
+  /** Pour la voix. */
+  dit: string;
+}
+/** Le niveau de cette ligne, sur l'échelle de la partie : celle de la richesse, sinon celle des fiches, comme au catalogue. */
+export function niveauDuModele(etat: EtatJeu, m: Modele): number | null {
+  if (m.perso) return null;
+  const riche = auxNiveaux(etat);
+  if (m.entree && m.cle.startsWith('finition/')) {
+    const vers = m.cle.slice(9) as IdFinition;
+    const f = MEUBLES[m.entree.id];
+    return !riche ? FINITIONS[vers].niveau : niveauDeCle(f?.amelioration === 'garniture' ? `garniture/${f.categorie}/${vers}` : m.cle);
+  }
+  if (m.entree) return riche ? niveauDeFiche(m.entree) : (m.entree.niveau ?? null);
+  return !riche ? null : niveauDeCle(m.plan ? `structure/${m.plan.id}` : m.cle);
+}
+/** `d` : ce que dira le bas du tiroir. Le point compte les mêmes lignes : l'un ne contredit jamais l'autre. */
+export function signeDe(etat: EtatJeu, m: Modele, d: Detail): Signe {
+  if (m.dispo.la) return { mot: m.dispo.mot, dit: m.dispo.texte };
+  const n = niveauDuModele(etat, m);
+  const manquent = d.lignes.filter((l) => l.manque);
+  const dire = (point: NonNullable<Signe['point']>, quoi: string): Signe => ({ mot: n !== null ? `Niv.\u00a0${n}` : m.plan ? '' : m.dispo.mot, point, dit: `${n !== null ? `niveau ${n}, ` : ''}${quoi}` });
+  if (d.note) return dire('rien', d.note);
+  // Un champ : ni devis ni matière, seulement ce que l'on en dit.
+  if (m.culture && m.dispo.ton === 'manque') return dire('partie', m.dispo.texte);
+  if (!manquent.length) return dire('tout', m.dispo.texte.startsWith(DANS_LA_CARAVANE) ? m.dispo.texte : 'tu as tout');
+  const liste = manquent.map((l) => quantiteEnClair(l.ressource, l.manque)).join(', ');
+  return manquent.some((l) => l.la <= 0) ? dire('rien', `il manque ${liste}`) : dire('partie', `tu en as une partie, il manque encore ${liste}`);
 }
 /** Ce que fait le bouton rouge. */
 export function motDe(q: Quoi, m?: Modele): 'Placer' | 'Peindre' | 'Tracer' {

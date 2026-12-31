@@ -4743,6 +4743,39 @@ async function batir(vue) {
   const niveau = async (n) => { await lire((x) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: x, rang: Math.ceil(x / 5) } } }); }, n); await o.attendre(200); };
   verifier(await lire(() => !!window.jeu.session.partie.etat.simulation.richesse), 'les niveaux comptent');
   await o.garnir();
+  // Au bout de chaque ligne : son niveau, et un point. De jour, de nuit, avec peu, puis sans rien.
+  const stock = (contenu) => lire((c) => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x, i) => ({ ...x, contenu: i ? {} : c })) } }); }, contenu);
+  const signes = () => lire(() => [...document.querySelectorAll('.rang-k')].map((r) => {
+    const [nom, etat, point, i] = ['.ligne-k > b', '.etat-k', '.point-k', '.info-k'].map((x) => r.querySelector(x));
+    const [n, e, p, q] = [nom, etat, point, i].map((x) => x?.getBoundingClientRect());
+    return { nom: nom.textContent, mot: etat.textContent, point: point?.className.replace('point-k p-', ''), dit: r.querySelector('.ligne-k').getAttribute('aria-label'), bien: !!p && n.right <= e.left && e.right <= p.left && p.right <= q.left && e.height < 20 };
+  }));
+  await niveau(8);
+  for (const [nom, contenu, voulus] of [['peu', { osier: 1, planches: 40, bois: 40 }, 'partie,tout,rien,rien'], ['rien', {}, 'rien,rien,rien,rien']]) {
+    await stock(contenu);
+    for (const teinte of ['Clair', 'Sombre']) {
+      await t.bouton('Menu', '.outils');
+      await t.bouton(teinte, '.tiroir');
+      await lire(() => window.jeu.session.ouvrir(null));
+      await k.laCase('ranger', 'coffre');
+      await k.clic('.ligne-k', 'Panier');
+      await o.attendre(700);
+      const l = await signes();
+      verifier(l.map((x) => x.nom).join() === 'Panier,Caisse de bois,Tonneau,Coffre' && l.every((x) => x.bien && /^Niv\.\u00a0\d+$/.test(x.mot)), `le niveau et le point, chacun à sa place (${JSON.stringify(l)})`);
+      verifier(l.map((x) => x.point).join() === voulus, `${nom} : les points (${JSON.stringify(l)})`);
+      verifier(/Osier/.test(await page.locator('.prix-k > .manque-std').innerText()), 'ce qui manque a son nom, en bas');
+      await photo(`signes-${nom}-${teinte.toLowerCase()}`);
+      if (nom === 'rien') {
+        await k.clic('.ligne-k', 'Coffre');
+        verifier(await lire(() => [...document.querySelectorAll('.prix-k > .case-std')].every((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)), 'les noms tiennent dans leurs cases');
+        await photo(`signes-coffre-${teinte.toLowerCase()}`);
+      }
+    }
+  }
+  await t.bouton('Menu', '.outils');
+  await t.bouton('Clair', '.tiroir');
+  await lire(() => window.jeu.session.ouvrir(null));
+  await o.garnir();
   for (const n of [1, 8]) {
     await niveau(n);
     await k.section('dormir');

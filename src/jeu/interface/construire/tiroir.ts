@@ -1,5 +1,6 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import type { PlanTout } from '../../../modele';
+import type { EtatJeu } from '../../contrat';
 import { type Trouvable, aChercher, chercher } from '../chercher';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
@@ -22,7 +23,7 @@ import { type Extraire, carte, vignette } from '../tiroirs/etagere';
 import { dessinerPlan } from '../tiroirs/plans';
 import { lireAFaire } from './aFaire';
 import { dessinTerrain } from './dessins';
-import { type Detail, type Modele, compterModeles, detailDe, modelesDe, motDe, viseDe } from './modeles';
+import { type Detail, type Modele, type Signe, compterModeles, detailDe, modelesDe, motDe, signeDe, viseDe } from './modeles';
 import { type Case, type IdSection, type Section, nomSection } from './sections';
 import { cleTenue, rendreLeClavier } from '../tenirClavier';
 import './construire.css';
@@ -281,7 +282,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
   }
   function quantites(d: Detail): HTMLElement | null {
     if (!d.lignes.length) return null;
-    const e = std.cases('prix', d.lignes.map((l) => { const q = { a: l.manque ? l.la : l.voulu, ...(l.manque && { faut: l.voulu }) }; const { nom } = RESSOURCES[l.ressource]; return { cle: `prix/${l.ressource}`, dit: direQuantite(nom, { a: l.la, faut: l.voulu }), dessin: imageRessource(peintre, l.ressource), quantite: q, ...(!l.manque && { petit: nom }) }; }), 'prix-k');
+    const e = std.cases('prix', d.lignes.map((l) => { const q = { a: l.manque ? l.la : l.voulu, ...(l.manque && { faut: l.voulu }) }; const { nom } = RESSOURCES[l.ressource]; return { cle: `prix/${l.ressource}`, dit: direQuantite(nom, { a: l.la, faut: l.voulu }), dessin: imageRessource(peintre, l.ressource), quantite: q, petit: nom }; }), 'prix-k');
     e.classList.toggle('serre-k', d.lignes.length > 4);
     return e;
   }
@@ -320,12 +321,24 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     b.click();
     return true;
   };
+  /** Le tiroir se relit à chaque image : le devis de chaque ligne, lui, attend que la partie ait bougé, et `RELIRE`. */
+  let signesLus = new Map<string, { signe: Signe; dispo: string; etat: EtatJeu; t: number }>();
+  function signe(m: Modele, d?: Detail): Signe {
+    const { etat } = s.partie;
+    const la = signesLus.get(m.cle);
+    const t = performance.now();
+    if (!d && la && la.dispo === m.dispo.texte && (la.etat === etat || t - la.t < RELIRE)) return la.signe;
+    const lu = signeDe(etat, m, d ?? detail(m));
+    signesLus.set(m.cle, { signe: lu, dispo: m.dispo.texte, etat, t });
+    return lu;
+  }
   function dessinerListe(): void {
     // Une ligne pressée au moment où la liste se referme.
     if (!k.liste) return;
     const l = modeles();
     if (k.liste !== ouverte) {
       ouverte = k.liste;
+      signesLus = new Map();
       signature = '';
       const courant = k.liste!.change?.courant();
       const m = l.find((x) => x.cle === (k.liste!.vise ?? courant?.cle)) ?? viseDe(s.partie.etat, l);
@@ -337,7 +350,8 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     if (!m) return void k.reculer();
     const d = detail(m);
     const lue = k.infos === null ? undefined : l.find((x) => x.cle === k.infos);
-    const cle = JSON.stringify([l.map((x) => [x.cle, x.dispo, x.acquis]), m.cle, look, d, k.infos, s.hauteur, s.aimant, k.liste!.change?.portees?.map((p) => p.actif())]);
+    const signes = l.map((x) => signe(x, x === m ? d : undefined));
+    const cle = JSON.stringify([l.map((x, i) => [x.cle, x.acquis, signes[i]]), m.cle, look, d, k.infos, s.hauteur, s.aimant, k.liste!.change?.portees?.map((p) => p.actif())]);
     if (cle === signature) return;
     const neuve = !signature;
     signature = cle;
@@ -354,16 +368,17 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
       liste.replaceChildren(zone, h('div', 'pied-k', bas(lue)));
       return;
     }
-    const zone = h('div', 'lignes-k', ...l.map((x) => {
+    const zone = h('div', 'lignes-k', ...l.map((x, n) => {
+      const { mot, point, dit } = signes[n]!;
       const b = bouton('ligne-k', () => {
         // Retoucher la même ligne ne change rien.
         if (x.cle !== vu) regarder(x);
         signature = signature || ' ';
         dessinerListe();
-      }, image(x, c), h('b', '', x.nom), h('span', `etat-k ${x.dispo.ton}`, x.dispo.mot));
+      }, image(x, c), h('b', '', x.nom), h('span', `etat-k${point ? '' : ' bon'}`, mot), point ? h('i', `point-k p-${point}`) : null);
       b.dataset.cle = x.cle;
       b.setAttribute('aria-pressed', String(x.cle === m.cle));
-      b.setAttribute('aria-label', `${x.nom} : ${x.dispo.texte}`);
+      b.setAttribute('aria-label', `${x.nom} : ${dit}`);
       const i = bouton('info-k', () => { k.infos = x.cle; s.version++; }, h('i', '', 'i'));
       i.dataset.cle = `infos/${x.cle}`;
       i.setAttribute('aria-label', `À quoi sert : ${x.nom}`);
