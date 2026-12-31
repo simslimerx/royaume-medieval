@@ -28,9 +28,12 @@ export interface Morceau {
   icone?: NomIcone;
   /** `manque` : on n'en a pas assez, et ce qu'il en faut ; `gain` : ce que l'on en tirera. */
   ton?: 'manque' | 'gain';
+  /** Ce que l'on en a et ce qu'il en faut, quand il en manque : `texte` les dit tous les deux. */
+  la?: number;
+  faut?: number;
 }
 /** Ce que l'on a et ce qu'il faut : « 9 / 16 » en rouge s'il en manque, sinon le nombre seul. */
-export const besoin = (etat: EtatJeu, ressource: IdRessource, faut: number, la = quantiteDe(etat, ressource)): Morceau => (la + 1e-6 < faut ? { texte: `${nombre(Math.floor(la))}\u00a0/\u00a0${nombre(faut)}`, ressource, ton: 'manque' } : { texte: nombre(faut), ressource });
+export const besoin = (etat: EtatJeu, ressource: IdRessource, faut: number, la = quantiteDe(etat, ressource)): Morceau => (la + 1e-6 < faut ? { texte: `${nombre(Math.floor(la))}\u00a0/\u00a0${nombre(faut)}`, ressource, ton: 'manque', la: Math.floor(la), faut } : { texte: nombre(faut), ressource });
 export interface ApercuZone {
   /** La ligne du bas. */
   morceaux?: readonly Morceau[];

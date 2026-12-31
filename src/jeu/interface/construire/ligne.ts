@@ -26,7 +26,7 @@ export interface Ligne {
 }
 const metres = (n: number): string => `${String(Math.round(n * 10) / 10).replace('.', ',')}\u00a0m`;
 const carres = (n: number): string => `${metres(n)}²`;
-export const enMorceaux = (l: readonly LigneDevis[]): Morceau[] => l.map((x) => (x.manque ? { texte: `${nombre(x.la)}\u00a0/\u00a0${nombre(x.voulu)}`, ressource: x.ressource, ton: 'manque' } : { texte: nombre(x.voulu), ressource: x.ressource }));
+export const enMorceaux = (l: readonly LigneDevis[]): Morceau[] => l.map((x) => (x.manque ? { texte: `${nombre(x.la)}\u00a0/\u00a0${nombre(x.voulu)}`, ressource: x.ressource, ton: 'manque', la: x.la, faut: x.voulu } : { texte: nombre(x.voulu), ressource: x.ressource }));
 /** En quelques mots : la raison, sans ce qui l'explique. */
 export const enBref = (t: string): string => t.split(/ ?[:.;] ?/)[0]!;
 

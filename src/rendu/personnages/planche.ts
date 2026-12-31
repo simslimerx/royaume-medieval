@@ -418,7 +418,7 @@ function metiersNouveaux(echelleM: number): Planche {
     ['gacher_torchis', 'gacher_torchis', f('manoeuvre', 7), c4],
     ['maconner — étaler le mortier, poser la pierre', 'maconner', f('macon', 5), [0.12, 0.3, 0.62, 0.9]],
     ['scier (existait déjà)', 'scier', f('scieur', 5), c4],
-    ['mener_bete — la bête suit au bout de la longe', 'mener_bete', f('laboureur', 5), [0, 0.5], {}, (x, y) => [bete(x + ATTACHES.longe.x - 1.3, y + 0.28, 0)]],
+    ['mener_bete — la bête suit au bout de la longe', 'mener_bete', f('laboureur', 5), [0, 0.5], {}, (x, y) => [bete(x + ATTACHES.longe.x - 1.3, y + 0.28, 0), decor((ctx) => trait(ctx, 0.03, '#cbb07a', [x - 0.1, y + 0.3], [x + ATTACHES.longe.x, y + ATTACHES.longe.y]))]],
     ["labourer_araire — l'araire et la bête sont devant", 'labourer_araire', f('laboureur', 8), c4, {}, (x, y) => [decor((ctx) => { for (const q of [-1, 1]) trait(ctx, 0.05, '#a5713f', [x + 0.4, y + q * 0.23], [x + 1.0, y + q * 0.05]); })]],
     ['monter_en_selle — un seul geste', 'monter_en_selle', JOUEUR, [0.05, 0.3, 0.55, 1], {}, (x, y) => [bete(x, y, 0)]],
     ['cavalier', 'cavalier', f('messager', 2), c4, {}, (x, y) => [bete(x, y, 0)]],
