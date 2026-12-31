@@ -15,6 +15,8 @@ const ETOFFES: readonly IdRessource[] = ['peaux', 'cuir', 'fourrures', 'laine', 
 const BIJOUX_GARDES: readonly IdRessource[] = ['bijoux_anneau_cuivre', 'bijoux_bracelet_cuivre', 'bijoux_argent', 'bijoux_bracelet_argent', 'bijoux_anneau_or', 'bijoux_collier_argent', 'bijoux', 'bijoux_bracelet_or', 'bijoux_diademe_lapis', 'bijoux_emeraude', 'bijoux_collier_lapis', 'bijoux_bracelet_emeraude', 'bijoux_diamant', 'bijoux_couronne'];
 /** Ce qu'un atelier de la maison fait naître tout fait : ni commandé, ni acheté. */
 export const D_ATELIER: ReadonlySet<string> = new Set(['tapisserie']);
+/** Où chacun se fait, pour le dire dans Construire : « elle se tisse au métier à tapisser ». */
+export const OU_SE_FAIT: Readonly<Record<string, string>> = { tapisserie: 'elle se tisse au métier à tapisser' };
 /** Des peaux et des tapis de taille fixe, étendus par terre : on marche dessus, et un tas peut s'y poser à côté. */
 export const PEAUX_AU_SOL: ReadonlySet<string> = new Set(['peau_bete', 'peau_loup', 'peau_ours', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat']);
 /** Ce qui se pose à plat sous le reste, tapis de taille libre compris : rien ne s'y cogne. */

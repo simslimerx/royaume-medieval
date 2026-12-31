@@ -235,10 +235,12 @@ export function lireSimulation(v: unknown): Simulation | null {
     };
   });
   const avis = lire<Avis>(v['avis'], (b, id) => {
-    const [babillardId, travail, metier] = [texte(b['babillardId']), consignes([b['travail']])[0], texte(b['metier'])];
+    const [babillardId, metier, voulu] = [texte(b['babillardId']), texte(b['metier']), texte(b['cherche'])];
+    const cherche = voulu && Object.hasOwn(METIERS, voulu) ? (voulu as IdMetier) : undefined;
+    const travail = cherche ? { travaux: [] } : consignes([b['travail']])[0];
     if (!babillardId || !travail) return null;
     return {
-      id, babillardId, etat: parmi(b['etat'], ['a_afficher', 'affiche', 'a_retirer'] as const, 'a_afficher'), travail, permanent: b['permanent'] === true, priorite: priorite(b['priorite']), ...(metier && Object.hasOwn(METIERS, metier) && { metier: metier as IdMetier }), bras: Math.max(1, positif(b['bras'], 1)),
+      id, babillardId, etat: parmi(b['etat'], ['a_afficher', 'affiche', 'a_retirer'] as const, 'a_afficher'), travail, permanent: b['permanent'] === true, priorite: priorite(b['priorite']), ...(metier && Object.hasOwn(METIERS, metier) && { metier: metier as IdMetier }), ...(cherche && { cherche }), bras: Math.max(1, positif(b['bras'], 1)),
       ...(b['entame'] === true && { entame: true as const }), pris: Array.isArray(b['pris']) ? b['pris'].filter((x): x is string => typeof x === 'string') : [], ...(fini(b['salaire']) && { salaire: positif(b['salaire']) }),
     };
   });

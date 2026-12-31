@@ -791,7 +791,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (s.construire.liste?.change && !c) s.construire.reculer();
     let contenu: Contenu | null = null;
     if (s.tiroir) {
-      if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, () => s.ouvrirConstruire('ranger'));
+      if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, { babillard: poser('babillard', 'jardin'), ranger: () => s.ouvrirConstruire('ranger') });
       else contenus.set(s.tiroir, (contenu = contenus.get(s.tiroir) ?? creerContenu(s.tiroir)));
       contenu.rafraichir();
     }
@@ -860,6 +860,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     if (ateliers()) atelier?.suivre(performance.now());
+    else atelier?.fermee();
     const nuit = nuitDe();
     const moment = momentAffiche();
     // Le choix du joueur passe avant l'heure ; entre les deux seuils, rien ne bouge.

@@ -1,7 +1,7 @@
 import type { EntreeCatalogue } from '../../../catalogue/index';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { METIERS } from '../../../donnees/metiers';
-import { D_ATELIER, type EffetMeuble, MEUBLES } from '../../../donnees/meubles';
+import { D_ATELIER, type EffetMeuble, MEUBLES, OU_SE_FAIT } from '../../../donnees/meubles';
 import { ficheMobilier } from '../../../donnees/mobilier';
 import { type IdRessource, RESSOURCES, estBrute } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair, recetteExterieur, recetteMeuble } from '../../../economie';
@@ -201,7 +201,7 @@ function direQui(type: string, dehors: boolean): string[] {
 }
 function lirePrix(etat: EtatJeu, e: EntreeCatalogue, dehors: boolean): LectureMeuble['prix'] {
   if (!vit(etat)) return { lignes: [], phrases: ['Gratuit ici : tu le poses tout de suite.'] };
-  if (D_ATELIER.has(e.id)) return { lignes: [], phrases: ['Ne se commande pas : elle se tisse au métier à tapisser.'] };
+  if (D_ATELIER.has(e.id)) return { lignes: [], phrases: [`Ne se commande pas ici : ${OU_SE_FAIT[e.id] ?? 'il se fait à son atelier'}.`] };
   const la = (n: number): string => `tu en as ${nombre(n)}`;
   if (e.taille?.forme === 'trace') {
     const d = devisAuMetre(etat, { genre: 'trace', type: e.id }, 1);
@@ -226,6 +226,6 @@ export function lireMeuble(etat: EtatJeu, e: EntreeCatalogue): LectureMeuble {
   // Où le poser se dit une fois, avec le chiffre des règles.
   const usage = Object.hasOwn(ATELIERS, e.id) ? usageDe(e.id, dehors).replace(/ À poser .*$/, '') : usageDe(e.id, dehors);
   // Déjà à soi, mais bien au-dessus de son niveau : on n'en propose pas de neuf, donc pas de prix.
-  const prix = offre(etat, e).permis ? lirePrix(etat, e, dehors) : { lignes: [], phrases: ['Tu l’as déjà : tu ne peux pas encore en refaire un.'] };
+  const prix = offre(etat, e).permis || (vit(etat) && D_ATELIER.has(e.id)) ? lirePrix(etat, e, dehors) : { lignes: [], phrases: ['Tu l’as déjà : tu ne peux pas encore en refaire un.'] };
   return { nom: e.nom, usage, rangement: lireRangement(etat, e.id), effets: lireEffets(etat, e.id, dehors), prix };
 }

@@ -584,7 +584,7 @@ function ficheBabillard(etat: EtatJeu, id: string): Fiche {
   lignes.push(pages('avis', 'Écrire un avis', 'Écrire', 'Un travail à faire, pour tes gens.', { onglet: 'Gens', sujet: { ecran: 'avis', id } }), ...lignesMetiersPanneau(etat));
   return {
     titre: nomExterieur(etat, id), lignes, details: { onglet: 'Gens' },
-    infos: b.avis.length ? b.avis.slice(0, 4).map((a) => ({ texte: BOUQUETS.find((q) => q.travaux.join() === a.travail.travaux.join())?.nom ?? a.travaux, etat: a.pris.length ? a.pris.join(', ') : ETATS_AVIS[a.etat], ...(a.pris.length && { ton: 'bon' as const }) })) : [{ texte: 'Aucun avis pour le moment.' }],
+    infos: b.avis.length ? b.avis.slice(0, 4).map((a) => ({ texte: (!a.cherche && BOUQUETS.find((q) => q.travaux.join() === a.travail.travaux.join())?.nom) || a.travaux, etat: a.pris.length ? a.pris.join(', ') : ETATS_AVIS[a.etat], ...(a.pris.length && { ton: 'bon' as const }) })) : [{ texte: 'Aucun avis pour le moment.' }],
     ...(tient && b.aClouer && { note: `${tient} tient ce panneau : ${auFeminin(etat, b.intendant!) ? 'elle' : 'il'} ira s’en occuper.` }),
   };
 }

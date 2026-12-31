@@ -1,4 +1,5 @@
 import type { EtatJeu } from '../jeu/contrat';
+import type { IdMetier } from '../donnees/metiers';
 import type { Avis, Consigne, Personne } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { FEUILLE } from './donnees/embauche';
@@ -56,6 +57,15 @@ export function lacher(m: Monde, p: Personne, a: Avis, fini: boolean): void {
 export function consigneDe(m: Pick<Monde, 'etat'>, a: Avis): Consigne {
   const e = panneau(m.etat, a.babillardId);
   return a.travail.zone || a.travail.parcelleId !== undefined || !e ? a.travail : { ...a.travail, zone: { x: e.x, y: e.y, rayon: BABILLARD.zone } };
+}
+/** Le métier que demandent les feuilles clouées, chacune à son tour ; null : aucune. */
+export function metierCherche(m: Pick<Monde, 'sim'>, tour: number): IdMetier | null {
+  const l = (m.sim.avis ?? []).flatMap((a) => (a.etat === 'affiche' && a.cherche ? [a.cherche] : []));
+  return l.length ? l[tour % l.length]! : null;
+}
+/** Quelqu'un qui connaît ce métier est engagé, ou l'apprend : on ne le cherche plus. */
+export function trouve(m: Pick<Monde, 'sim'>, metiers: Personne['metiers']): void {
+  if (m.sim.avis?.some((a) => a.cherche)) m.sim.avis = m.sim.avis.filter((a) => !a.cherche || metiers[a.cherche] === undefined);
 }
 /** Un panneau enlevé emporte ses feuilles. */
 export function accorderAvis(m: Monde): void {

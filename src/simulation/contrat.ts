@@ -170,6 +170,8 @@ export interface Avis {
   permanent: boolean;
   priorite: Priorite;
   metier?: IdMetier;
+  /** On cherche quelqu'un de ce métier : ce n'est pas un travail à prendre (`travail` est vide). Le prochain journalier en est ; l'avis s'en va quand il est engagé. */
+  cherche?: IdMetier;
   /** Bras voulus, et personnes qui s'en chargent déjà. */
   bras: number;
   pris: readonly string[];

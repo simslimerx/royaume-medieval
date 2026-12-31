@@ -2,6 +2,7 @@ import { JOURS_ANNEE } from '../carte/contrat';
 import { D_ATELIER, MEUBLES, TROPHEES } from '../donnees/meubles';
 import { TAPIS } from './donnees/roles';
 import { VIN_FAMILLES } from './donnees/vin';
+import { libreDe, prendreLibre } from './cote';
 import { METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { RECETTES_MEUBLES } from '../donnees/recettes';
@@ -32,7 +33,7 @@ import { heuresDAbri } from './meteo';
 import { MINUTES_JOUR, type Monde, nouvelId, noter, parEtat, quantite, remplacer, saisonLe } from './monde';
 import { finitionNeuve } from '../economie';
 import { maisonPourRanger, valeur as valeurMeuble } from './mobilier';
-import { poserASol, prendre } from './stocks';
+import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Regard, deplaire, malusDe, refusDeTenue, regardDeFamille, seVendAToi } from './tenue';
 import { estOffert } from './richesse';
@@ -115,7 +116,7 @@ function moinsCher(m: Monde, f: Installee, r: IdRessource): { id: string; part: 
   return l.sort((a, b) => a.part - b.part || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 /** Ce que le joueur a de cette chose au-delà de ce qu'il garde. */
-const aVendre = (m: Pick<Monde, 'sim'>, r: IdRessource): number => Math.floor(enReserve(m, r) - (villageDe(m.sim.familles).etal?.[r]?.garde ?? 0) + 1e-6);
+const aVendre = (m: Pick<Monde, 'sim'>, r: IdRessource): number => Math.floor(libreDe(m, r) - (villageDe(m.sim.familles).etal?.[r]?.garde ?? 0) + 1e-6);
 const enReserve = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** Ce qu'elle peut vendre sans avoir faim, au prix des choses. */
 const disponible = (m: Pick<Monde, 'sim'>, f: Installee): number => Math.max(0, f.compte.grenier + f.compte.cote - GARDE_VENTE * (nourritureDe(f, m.sim.pas) + besoinsDe(f)));
@@ -140,13 +141,7 @@ export function ouFaireLesCourses(m: Monde, f: Famille): { x: number; y: number 
 }
 function sortirDuJoueur(m: Monde, r: IdRessource, q: number): void {
   noter(m, 'vendu', r, q);
-  let reste = q;
-  for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
-    const n = Math.min(reste, quantite(s.contenu, r));
-    if (n > 0) prendre(m, m.sim.stocks.find((x) => x.id === s.id)!, r, n);
-    reste -= n;
-    if (reste <= 1e-9) return;
-  }
+  prendreLibre(m, r, q);
 }
 function faireLesCourses(m: Monde, id: string): void {
   const f = relire(m, id);

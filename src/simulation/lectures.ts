@@ -192,6 +192,8 @@ export const fournee = sure('fournee', () => (etat: EtatJeu, objetId: string): r
 // Premier lot du chapitre 4 : null tant que le réglage de chacun n'est pas là.
 export const lireRichesse = sure('lireRichesse', () => (etat: EtatJeu): avoir.VueRichesse | null => { const m = etat.simulation?.richesse ? lecture.lire(etat) : null; return m && avoir.vueRichesse(m); }, nul);
 export const lireEtages = sure('lireEtages', () => (etat: EtatJeu): etage.VueEtages | null => { const m = etat.simulation?.montagne?.filons ? lecture.lire(etat) : null; return m && etage.vueEtages(m); }, nul);
+/** « Les faire d'abord » : ce qui manque à cet ouvrage, et que son atelier sait faire ; null : rien à proposer. */
+export const lireDabord = sure('lireDabord', () => (etat: EtatJeu, demande: { recette: string; combien?: number; pour?: string }): four.Dabord | null => { const m = etat.simulation?.fours ? lecture.lire(etat) : null; return m && four.dabordPour(m, demande); }, nul);
 export const lireFours = sure('lireFours', () => (etat: EtatJeu): four.VueFours | null => { const m = etat.simulation?.fours ? lecture.lire(etat) : null; return m && four.vueFours(m); }, nul);
 export const lireSoif = sure('lireSoif', () => (etat: EtatJeu): boisson.VueSoif | null => { const m = etat.simulation?.soif ? lecture.lire(etat) : null; return m && boisson.vueSoif(m); }, nul);
 export const lireSentiers = sure('lireSentiers', () => (etat: EtatJeu): EtatSentiers | null => { const m = etat.simulation?.sentiers ? lecture.lire(etat) : null; return m && sentier.vueSentiers(m); }, nul);

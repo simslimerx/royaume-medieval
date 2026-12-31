@@ -20,6 +20,8 @@ import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, r
 import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
 import { guesOuverts } from '../carte/gues';
+import { retenuPour } from './cote';
+import { direMisDeCote } from './fours';
 import { recetteTenue } from './peche';
 import { ENTIERES, abordStock, chargeDe, conteneursDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, sansCouper, stockDe, tientDansLeSac } from './stocks';
 import { reservePour } from './travaux';
@@ -938,6 +940,8 @@ export const fabriquerEquipement = (etat: EtatJeu, quoi: keyof typeof EQUIPEMENT
     if (!Object.hasOwn(EQUIPEMENTS, quoi)) return { raison: 'On ne sait pas fabriquer cela.' };
     if (quoi === 'araire' && m.sim.attelage.araire) return { raison: 'Tu as déjà un araire.' };
     if (quoi === 'charrette' && !forceDe(m, 'charron')) return { raison: 'Il faut un charron pour faire une charrette : engage-en un, ou achète-la au marchand.' };
+    const retenu = retenuPour(m, EQUIPEMENTS[quoi].materiaux);
+    if (retenu) return { raison: direMisDeCote(m, retenu) };
     if (quoi === 'charrette' && !recetteTenue(m, [EQUIPEMENTS.charrette.materiaux])) return { raison: 'Pour une charrette, il faut seize planches et quatre barres de fer.' };
     if (quoi === 'brouette' && !recetteTenue(m, [EQUIPEMENTS.brouette.materiaux])) return { raison: 'Pour une brouette, il faut cinq planches et deux bûches.' };
     if (m.sim.attelage.ouvrage) return { raison: 'On y travaille déjà.' };

@@ -1,3 +1,4 @@
+import { metierCherche, trouve } from './avis';
 import { JOURS_ANNEE } from '../carte/contrat';
 import type { EtatJeu } from '../jeu/contrat';
 import { MEUBLES } from '../donnees/meubles';
@@ -137,7 +138,8 @@ export function accueillir(m: Monde): void {
   const [tour, un] = [Math.floor(venus.nombre / 2), venus.nombre % 2 === 1];
   const utile = m.sim.metiersNouveaux && un ? journalierUtile(m, tour) : null;
   const rang = !m.sim.metiersNouveaux ? venus.nombre : tour + (un ? Math.ceil(metiers.length / 2) : 0);
-  const vocation = forge ? 'forgeron' : utile ?? metiers[rang % metiers.length]!;
+  // Un avis cloué qui cherche un métier passe avant tout : c'est le joueur qui l'a demandé. Refusé, l'avis reste, et un autre viendra.
+  const vocation = metierCherche(m, venus.nombre) ?? (forge ? 'forgeron' : utile ?? metiers[rang % metiers.length]!);
   const pris = new Set(m.sim.personnes.map((p) => p.nom));
   const liste: readonly string[] = vocation === 'fileuse' ? NOMS_JOURNALIERES : NOMS_JOURNALIERS;
   const debutNom = Math.floor(hacher(graine, 911) * liste.length);
@@ -175,6 +177,7 @@ export function embaucher(m: Monde, p: Personne, salaire: number): string | null
   m.sim.pieces -= salaire;
   if (m.sim.venus) m.sim.venus = { nombre: m.sim.venus.nombre, pas: m.sim.venus.pas };
   remplacer(m.sim.personnes, { ...reste, statut: 'solde', autonome: true, contrat: { salaire, payeJusqua: pas + MINUTES_JOUR, depuis: pas, abrite: pas }, activite: { genre: 'oisif', etape: 'faire' }, chemin: [] });
+  trouve(m, p.metiers);
   if (m.sim.metiersNouveaux && p.vocation === 'cuisinier') prendreLaCuisine(m, p.id);
   return null;
 }
