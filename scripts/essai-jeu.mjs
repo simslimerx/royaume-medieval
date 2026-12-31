@@ -9036,6 +9036,75 @@ async function touchesOrdi(vue) {
   console.log('Touches : modes, temps, carte, Royaume, questions, petits menus et Construire, sur clavier français et canadien.');
 }
 
+/** « Aujourd'hui » et les champs : ce qui pousse tient en une ligne ; ce qui est mûr, étouffé ou pris par le gel se montre seul. */
+async function champsDuJour(vue) {
+  const v = await preparerVillage();
+  const o = await paysNeuf(vue, 'champsdujour', undefined, v.texte);
+  const { page, lire, attendre, photo } = o;
+  await lire(() => { window.jeu.session.partie.reglerVitesse(0); window.jeu.session.recolte.attente = 1e9; });
+  const royaume = page.locator('.royaume');
+  /** Ces champs-là seulement ; `plus` : tant de jours plus tard dans l'année qu'au départ (Été 6). */
+  const depart = await lire(() => window.jeu.session.partie.etat.horloge.jour);
+  const semer = async (l, plus = 0) => {
+    await lire(([champs, j]) => {
+      const { partie } = window.jeu.session;
+      const { monde: e } = partie;
+      const s = e.simulation;
+      const p0 = s.personnes.find((p) => p.id === 'joueur');
+      const parcelles = champs.map((x, i) => ({ priorite: 2, culture: 'raves', cases: Array.from({ length: 24 }, (_, k) => ({ x: Math.floor(p0.x) + 12 + (k % 6) + 0.5, y: Math.floor(p0.y) + 8 * i + Math.floor(k / 6) + 0.5 })), x: Math.floor(p0.x) + 15, y: Math.floor(p0.y) + 8 * i + 2, surface: 24, sol: 1, phase: 'pousse', depuis: s.pas - 3 * 1440, fait: 0, graines: 0, croissance: 0.45, herbes: 0, soin: 1, ...x, id: `essai-${i}` }));
+      partie.vivre({ ...e, horloge: { ...e.horloge, jour: j }, simulation: { ...s, parcelles } });
+    }, [l, depart + plus]);
+    if (await royaume.isVisible()) { await royaume.locator('.retour').first().click(); await attendre(250); }
+    await lire(() => window.jeu.session.ouvrirRoyaume('Aujourd’hui'));
+    await attendre(500);
+  };
+  const net = (x) => x.replace(/[\u00a0\u202f]/g, ' ');
+  const rangee = (cle) => royaume.locator(`[data-cle="rangee/${cle}"]`);
+  const seuls = () => royaume.locator('[data-cle^="ouvrage/essai-"]').count();
+  const tailles = o.ordi ? [[1366, 768], [1920, 1080]] : vue === 'paysage' ? [[780, 360], [568, 320]] : [[360, 780], [320, 640]];
+  for (const [l, haut] of tailles) {
+    await page.setViewportSize({ width: l, height: haut });
+    await attendre(400);
+    const ou = `${l}x${haut}`;
+    const tient = async (quoi) => {
+      const mal = await lire(() => { const c = document.querySelector('.royaume .contenu'); return [...(c.scrollWidth > c.clientWidth + 1 ? ['la page'] : []), ...[...c.querySelectorAll('.rangee-r, .ligne-r')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 1 || r.right > innerWidth + 0.5 || (e.matches('button') && r.height < 43.5)); }).map((e) => e.textContent.slice(0, 50))]; });
+      verifier(!mal.length, `${ou}, ${quoi} : tout tient (${mal})`);
+    };
+    await semer([]);
+    verifier(!(await rangee('champs').count()) && !(await seuls()), `${ou} : sans champ, rien`);
+    await semer([{}]);
+    verifier(/^1 champ pousse : mûr dans \d+ jours?$/.test(net(await rangee('champs').innerText()).trim()), `${ou}, un champ : ${await rangee('champs').innerText()}`);
+    await semer([{}, {}, {}, {}]);
+    verifier(/^4 champs poussent : le premier sera mûr dans \d+ jours?$/.test(net(await rangee('champs').innerText()).trim()) && !(await seuls()), `${ou}, quatre champs : ${await rangee('champs').innerText()}`);
+    await rangee('champs').scrollIntoViewIfNeeded();
+    await tient('replié');
+    await photo(`${l}-quatre`);
+    await rangee('champs').click(); await attendre(250);
+    verifier((await seuls()) === 4 && /Champ de raves[\s\S]*Mûr dans \d+ jours? environ/.test(net(await royaume.innerText())), `${ou} : ouverte, le détail de chacun`);
+    await tient('ouvert');
+    await royaume.locator('[data-cle="ouvrage/essai-3"]').scrollIntoViewIfNeeded();
+    await photo(`${l}-ouvert`);
+    await rangee('champs').click(); await attendre(200);
+    await semer([{}, { phase: 'mure', culture: 'herbes', croissance: 1 }, {}]);
+    verifier((await seuls()) === 1 && /Mûr : à moissonner/.test(net(await royaume.innerText())) && /^2 champs poussent/.test(net(await rangee('champs').innerText())), `${ou} : un mûr parmi trois, en haut`);
+    verifier(await lire(() => document.querySelector('[data-cle="ouvrage/essai-1"]').getBoundingClientRect().top < document.querySelector('[data-cle="rangee/champs"]').getBoundingClientRect().top || innerWidth > 700), `${ou} : le mûr est au-dessus`);
+    await tient('un mûr');
+    await royaume.locator('.contenu').evaluate((e) => { e.scrollTop = 0; });
+    await photo(`${l}-mur`);
+    await semer([{ croissance: 0.95 }, { herbes: 0.8 }, { culture: 'ble', croissance: 0.05 }], 14);
+    verifier(/L’herbe l’étouffe/.test(net(await royaume.innerText())) && /Le gel viendra avant qu’il soit mûr/.test(net(await royaume.innerText())), `${ou} : l’herbe et le gel se disent (${net(await royaume.innerText()).slice(-500)})`);
+    await tient('gel');
+    // « Voir » mène au champ.
+    await semer([{}, {}]);
+    await rangee('champs').click(); await attendre(200);
+    await royaume.locator('[data-cle="ouvrage/essai-1"]').click(); await attendre(900);
+    const la = await lire(() => { const { session: s } = window.jeu; const c = s.partie.etat.simulation.parcelles[1]; const p = s.camera.versEcran(c); const z = s.camera.zone; return p.x > z.x0 && p.x < z.x1 && p.y > z.y0 && p.y < z.y1; });
+    verifier(la, `${ou} : « Voir » montre le champ`);
+  }
+  await o.contexte.close();
+  console.log(`« Aujourd’hui » : les champs en une ligne (${vue}).`);
+}
+
 /** Le bouton de la vitesse : toucher change, tenir met en pause, toucher reprend comme avant ; au doigt et à la souris. */
 async function vitesseTenue(vue) {
   if (vue === 'paysage') return;
@@ -9615,7 +9684,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['lieux', 'espace', 'barreordi', 'touches', 'vitesse', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['lieux', 'espace', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -9640,7 +9709,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

@@ -45,6 +45,9 @@
 /* Jusqu'au bord du cadre : toute la largeur répond. */
 .rangees-r > .rangee-r { width: calc(100% + 20px); margin-inline: -10px; padding-inline: 10px; border-radius: 11px; }
 .rangee-r > b { flex: none; }
+/* Rien à droite : une phrase entière a toute la largeur, sur deux lignes s'il le faut. */
+.rangee-r > b:has(+ span:empty) { flex: 1; min-width: 0; padding-block: 5px; line-height: 1.25; }
+.rangee-r > b + span:empty { flex: none; }
 .rangee-r > :is(.icone, canvas) { flex: none; width: 28px; height: 28px; color: var(--encre-douce); }
 .rangee-r > span { flex: 1; min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; text-overflow: ellipsis; color: var(--encre-douce); font-size: 13px; }
 @media (max-width: 345px) { .rangee-r > span { line-height: 1.2; white-space: normal; } }

@@ -92,7 +92,9 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
   function reste(v: VueRoyaume): HTMLElement {
     const lettres = [...(v.arrivee ? [{ id: ARRIVEE.id, titre: ARRIVEE.titre, date: 'Le premier jour', reste: 0 }] : []), ...v.courrier.filter((l) => l.lue)];
     return h('section', '', h('h2', '', 'Le reste'), std.rangees([
-      { cle: 'travaux', titre: 'Travaux en cours', droite: v.ouvrages.length ? o.nombre(v.ouvrages.length) : '', dAvance: true, dedans: () => (v.ouvrages.length ? v.ouvrages.map(ouvrage) : [o.vide(v.vit ? 'Aucun chantier, aucun champ, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')]) },
+      ...(v.ouvrages.length || !v.champs.phrase ? [{ cle: 'travaux', titre: 'Travaux en cours', droite: v.ouvrages.length ? o.nombre(v.ouvrages.length) : '', dAvance: true, dedans: () => (v.ouvrages.length ? v.ouvrages.map(ouvrage) : [o.vide(v.vit ? 'Aucun chantier, rien de désigné.' : 'Aucun travail demandé. Choisis un arbre, un rocher ou un buisson sur la carte.')]) }] : []),
+      // Ce qui pousse tranquillement n'attend personne : une seule ligne, qui s'ouvre.
+      ...(v.champs.phrase ? [{ cle: 'champs', titre: v.champs.phrase, dedans: () => v.champs.poussent.map(ouvrage) }] : []),
       ...(lettres.length ? [{ cle: 'lettres', titre: 'Lettres', droite: String(lettres.length), dedans: () => lettres.map((l) => std.ligne({ dessin: iconeRoyaume('lettre'), titre: l.titre, sous: l.reste ? `${l.date}. Il reste ${o.nombre(l.reste)} m² à choisir` : l.date, boutons: [lire(l.id, l.titre, true)] })) }] : []),
     ]));
   }
@@ -106,6 +108,10 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     corps() {
       const v = page()!;
       const presse = aFaireDuJour(v.manques, (quoi) => lieuxPleins(etatVu, quoi)).map((l) => std.ligne({ dessin: dessin(l.alerte, 'alerte'), ...texte(l), mal: true, boutons: [geste(l, false)] }));
+      // Une récolte mûre est à faire ; si une alerte la dit déjà, une seule ligne en parle.
+      const murs = v.champs.murs.filter((c) => !c.alerte);
+      const [mur] = murs;
+      if (mur) presse.push(std.ligne({ dessin: iconeRoyaume('savoir'), ...(murs.length > 1 ? { titre: `${murs.length} champs mûrs`, sous: 'À moissonner' } : { titre: mur.nom, sous: mur.detail, ...(mur.raison && { note: mur.raison }) }), boutons: [std.voir(`ouvrage/${mur.id}`, mur.nom, mur.ou)] }));
       return std.page('aujourdhui-r', ciel(), std.colonnes([
         std.aFaire(presse, true) ?? h('div', 'cadre-r', std.ligne({ dessin: iconeRoyaume('valide'), titre: 'Rien ne presse aujourd’hui.' })), attendent(v),
       ], [
