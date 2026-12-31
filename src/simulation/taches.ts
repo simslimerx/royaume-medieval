@@ -31,6 +31,7 @@ import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
 import { accorder } from './temps';
 import { type Designation, ajouterTache, preparer, reserver } from './designation';
 import { entend } from './ordres';
+import { rappelerDeLAutreRive } from './autre-rive';
 import { lacherVoyage, sansEntame, sousLesYeux } from './promenade';
 import { butDuVoyage } from './voyage';
 import { responsable } from './avis';
@@ -347,6 +348,8 @@ export const ordonner = (etat: EtatJeu, personneId: string, demande: Demande, op
     remplacer(m.sim.personnes, { ...reste, ordres: file || remplace ? [...garder, ordre] : [ordre, ...garder], ...(transmis && p.activite.halte && { activite: OISIF }) });
     return transmis ? undefined : { avis: pasEntendu(p) };
   });
+/** Le bouton de l'alerte `gue:` : il rentre avant que l'hiver ne ferme le gué. */
+export const rentrerParLeGue = (etat: EtatJeu, personneId: string): ResultatTache => commander(etat, (m) => rappelerDeLAutreRive(m, personneId));
 /** Oublie ses ordres directs. Hors de portée de voix, seuls ceux qu'il n'a pas encore entendus s'oublient. */
 export const annulerOrdres = (etat: EtatJeu, personneId: string): ResultatTache =>
   commander(etat, (m) => {

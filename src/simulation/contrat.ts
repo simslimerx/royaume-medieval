@@ -50,7 +50,7 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver' | 'se_frayer' | 'veiller';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -73,6 +73,11 @@ export interface Activite {
   cuit?: true;
   /** Pour `manger` : le siège où il va s'asseoir, ou s'est assis, devant une table (`roles.ts`). */
   siege?: string;
+  /** Pour `veiller` : ce qu'il apporte à `vers`, quelqu'un qui garde le lit. */
+  soin?: 'manger' | 'boire';
+  /** Pour `se_frayer` : par où il sort, et où il arrive dehors (`evasion.ts`). */
+  par?: 'fenetre' | 'mur' | 'haie';
+  sortie?: Vec;
   /** Heures qui restent à cette occupation, si elle a une durée. */
   reste?: number;
   /** Oisif parce qu'on l'a envoyé là : il y reste un moment (`reste`) avant de reprendre ses ordres. */
@@ -326,6 +331,10 @@ export interface Personne {
   cheval?: string;
   /** Il porte des vivres de route : loin de toute réserve, il les garde sur lui. */
   vivres?: true;
+  /** À bout, il garde le lit depuis ce pas (`A_BOUT`). */
+  alite?: number;
+  /** Enfermé là, il en est sorti (`evasion.ts`) : on le dit tant que l'endroit n'a pas d'issue. */
+  sorti?: { x: number; y: number; par: 'fenetre' | 'mur' | 'haie' };
   /** Son chemin enjambe une clôture basse, faute de mieux. */
   enjambe?: true;
   /** Ce qu'il fait parmi ceux du même ouvrage. */
@@ -366,7 +375,7 @@ export interface Personne {
   moral: number;
   /** Derniers aliments mangés, du plus ancien au plus récent. */
   regime: readonly IdRessource[];
-  /** 1 : en pleine forme ; 0 : à bout de forces, travaille très lentement. Personne ne meurt. */
+  /** 1 : en pleine forme ; `A_BOUT.plancher` : à bout, il garde le lit. Jamais moins, et personne ne meurt d'un manque. */
   sante: number;
   activite: Activite;
   /** Points qui restent à parcourir. */
@@ -438,6 +447,11 @@ export interface BatiMaison {
   debout?: PlanMaison;
   /** L'ancienne place de cette maison, déplacée depuis, en attendant qu'on la démolisse. */
   de?: string;
+  /**
+   * Des pièces ôtées d'une maison (`pieces`) : les coins de leur contour, dans le monde (`pieces-otees.ts`). `debout` est alors la maison d'avant : ce qui
+   * revient à sa place retrouve ce qui en était bâti ; le reste sera démoli.
+   */
+  ote?: readonly Vec[];
   postes: Readonly<Record<string, number>>;
   /** Part des postes bâtie quand c'était gratuit : démolie, elle ne rend rien. */
   offerts?: Readonly<Record<string, number>>;
