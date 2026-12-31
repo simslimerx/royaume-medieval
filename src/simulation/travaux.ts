@@ -36,7 +36,7 @@ import { mijoter, raisonCuisine, travailCuisine } from './cuisine';
 import { aArroser, refusArroser } from './eau';
 import { DETOUR_NEUF } from './donnees/rangement';
 import { attraitDuRangement, avancerFournee, detourne, estGardee, fournees, refusConserver, travailConserver } from './rangement';
-import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
+import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, URGENCE_LIT_EN_COURS, VERGER } from './donnees/travaux';
 import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version, vue } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, sansCouper, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
 import { affichage, affichages, consigneDe, lecture } from './avis';
@@ -51,6 +51,7 @@ import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
 import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
 import { acheverSonde, heuresDeTaille, tailleEnCours, taillerPierre } from './montagne';
+import { litsVoulus } from './embauche';
 import { logementDe } from './roche';
 import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
 import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
@@ -100,6 +101,8 @@ export interface Travail {
   presse?: true;
   /** Un lit tout prêt pour qui n'en a pas : le mettre en place ce soir, pas dans cinq jours. */
   couche?: true;
+  /** Le lit que l'on bâtit pour qui n'en a pas : son bois, ses planches, son ouvrage. */
+  litEnCours?: true;
   /** La maison en pièces de la caravane : la monter d'abord. */
   montage?: true;
   transport?: { ressource: IdRessource; de: string; vers: string };
@@ -393,12 +396,25 @@ function dUnChantier(m: Monde, id: string): Travail | null {
   if (heuresPossibles(c, b) <= RIEN && c.fait < b.heures) return null;
   if (c.genre === 'roche') return { ...base, genre: 'creuser', heures: b.heures, fait: c.fait, ensemble: TRAVAUX.creuser.ensemble, metier: b.metier, niveau: b.niveau };
   const montage = c.genre === 'maison' && !entrees(b.materiaux).length && !c.transforme && !!m.sim.caravane?.maisons.some((h) => h.id === c.id && h.pris.toit);
-  return { ...base, ...(montage && { montage: true as const }), genre: 'batir', heures: b.heures, fait: c.fait, ...(phaseEntamee(c) && { entame: true as const }), ensemble: TRAVAUX.batir.ensemble, metier: b.metier, niveau: b.niveau, ...(estUnFeu(c) && { foyer: true as const }) };
+  return { ...base, ...(montage && { montage: true as const }), genre: 'batir', heures: b.heures, fait: c.fait, ...(phaseEntamee(c) && { entame: true as const }), ensemble: TRAVAUX.batir.ensemble, metier: b.metier, niveau: b.niveau, ...(estUnLit(c) && litsAttendus(m).has(c.id) && { litEnCours: true as const }), ...(estUnFeu(c) && { foyer: true as const }) };
 }
 const estUnLit = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'lit';
 /** Combien des siens dorment encore par terre, faute de lit en place. */
 export const litsManquants = (m: Monde): number => maisonneeDe(m).length - litsLoges([litsBatis(m), m.etat.simulation?.montagne], () => litsBatis(m).filter((f) => logementDe(m.etat, f) !== null).length);
 const litsLoges = memoire<number>();
+const litsAttendusVus = memoire<ReadonlySet<string>>();
+/** Les lits en chantier que quelqu'un attend, autant qu'il en manque : ceux déjà donnés à qui n'en a pas, puis les plus avancés. Un couple partage un grand lit. */
+export const litsAttendus = (m: Monde): ReadonlySet<string> => litsAttendusVus([m.sim.chantiers, version(m.sim.chantiers), m.sim.personnes, version(m.sim.personnes), m.etat.meubles, litsBatis(m), m.sim.lignee], () => {
+  const lits = m.sim.chantiers.filter((c) => estUnLit(c) && meubleDe(m.etat, c.id) && logementDe(m.etat, meubleDe(m.etat, c.id)!) !== null);
+  if (!lits.length) return AUCUN;
+  const loges = litsBatis(m).filter((f) => logementDe(m.etat, f) !== null);
+  const manque = litsVoulus(m, maisonneeDe(m).length) - loges.length;
+  if (manque <= 0) return AUCUN;
+  const aLit = new Set(loges.map((f) => f.id));
+  const attendu = (c: Chantier): number => (c.etape === 'pose' ? 2 : m.sim.personnes.some((p) => p.litReserve === c.id && !(p.lit !== undefined && aLit.has(p.lit))) ? 1 : 0);
+  const part = (c: Chantier): number => (c.total > 0 ? c.fait / c.total : 0);
+  return new Set(lits.sort((a, b) => attendu(b) - attendu(a) || b.priorite - a.priorite || part(b) - part(a)).slice(0, manque).map((c) => c.id));
+});
 export const estUnFeu = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'cuisson';
 function apport(m: Monde, id: string): Travail | null {
   const c = m.sim.chantiers.find((x) => x.id === id);
@@ -414,7 +430,7 @@ function apport(m: Monde, id: string): Travail | null {
     t = { ressource, de: de.id, vers: c.id };
     break;
   }
-  return { ...transport(`a:${id}`, 'apporter_materiaux', c, TRAVAUX.apporter_materiaux.ensemble, t, c.priorite), ...(m.sim.montagne?.filons && etageDuChantier(m, c)), metier: b.metier, niveau: b.niveau, ...(estUnFeu(c) && { foyer: true as const }), ...(peutAttendre(m, c) && { confort: true as const }) };
+  return { ...transport(`a:${id}`, 'apporter_materiaux', c, TRAVAUX.apporter_materiaux.ensemble, t, c.priorite), ...(m.sim.montagne?.filons && etageDuChantier(m, c)), metier: b.metier, niveau: b.niveau, ...(estUnLit(c) && litsAttendus(m).has(c.id) && { litEnCours: true as const }), ...(estUnFeu(c) && { foyer: true as const }), ...(peutAttendre(m, c) && { confort: true as const }) };
 }
 /** On taille soi-même un outil de bois quand il n'y en a plus assez pour tout le monde. */
 function tailleOutil(m: Monde): Travail | null {
@@ -428,17 +444,18 @@ function tailleOutil(m: Monde): Travail | null {
 function sciage(m: Monde): Travail | null {
   let voulues = 0;
   let priorite: Priorite = 1;
+  let lit = false;
   for (const c of m.sim.chantiers) {
     const b = besoinDe(m.etat, c);
     if (!b || !quantite(b.materiaux, 'planches') || (c.priorite < 3 && feuDAbord(m)) || attenteDePose(m.etat, c) || obstacleDe(m.etat, b)) continue;
     const n = quantite(materiauxAttendus(m.etat, c), 'planches') - quantite(c.apporte, 'planches');
-    if (n > 1e-6) [voulues, priorite] = [voulues + n, Math.max(priorite, c.priorite) as Priorite];
+    if (n > 1e-6) [voulues, priorite, lit] = [voulues + n, Math.max(priorite, c.priorite) as Priorite, lit || litsAttendus(m).has(c.id)];
   }
   if (voulues <= 0) return null;
   const la = enTout(m, 'planches') + m.sim.personnes.reduce((s, p) => s + quantite(p.porte, 'planches'), 0);
   const bras = dansLesBras(m, m.sim.personnes.find((p) => p.activite.cle === 'q:1'));
   const ou = la < voulues - 1e-6 ? bras ? { chevalet: bras } : lieuDeCoupe(m, m.sim.personnes[0]!) : null;
-  return ou && unSciage(m, 'q:1', priorite, ou, Math.ceil((voulues - la) / planchesParSciage(m.sim) - 1e-6));
+  return ou && { ...unSciage(m, 'q:1', priorite, ou, Math.ceil((voulues - la) / planchesParSciage(m.sim) - 1e-6)), ...(lit && { litEnCours: true as const }) };
 }
 /** Il manque des planches à un entrepôt, et rien d'autre ne les demande. */
 const SCIAGE_VOULU = 'q:2';
@@ -1110,7 +1127,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
     const importance = poidsDe(m, t);
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     // Finir ce qui est commencé plutôt que d'ouvrir dix chantiers.
-    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse || (semis.size > 0 && semis.has(t.cle)) ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
+    return { t, note: (importance * f.utilite * habilete(p, t) * (t.fait > 0 || t.entame ? 1.3 : 1) * (faim && nourrit(t) ? URGENCE_FAIM.poids : court && t.vivres ? PREVOYANCE.poids : 1) * (t.presse || (semis.size > 0 && semis.has(t.cle)) ? URGENCE_CHAMP : t.montage ? URGENCE_MONTAGE : t.couche ? URGENCE_LIT : t.litEnCours ? URGENCE_LIT_EN_COURS : 1) * (t.confort ? OUVRAGES.confort * (court ? OUVRAGES.sansVivres : 1) : 1) * (((t.genre === 'garnir_feu' || t.foyer) && froideur(m) >= FROIDEUR_FEU) || (t.foyer && !feu && approche) ? URGENCE_FEU : 1)) / (1 + d / DISTANCE_REFERENCE) };
   });
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   // Un enfant n'aide que trois heures par jour, et chacun selon son âge.

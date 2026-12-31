@@ -65,7 +65,7 @@ function gagesPossibles(m: Monde): { gage: Gage; vue: VueGage }[] {
     const [fiche, f] = [MEUBLES[x.type], faitDe(m.etat, x.id)];
     // Ni feu, ni lit où l'on dort, ni dernier lit, ni vivres : on ne met pas en gage de quoi vivre.
     if (!fiche || !f || MOBILIER.fixes.includes(fiche.categorie) || MOBILIER.vivants.includes(x.type) || plein(x.id) || (x.maisonId && deFamille.has(x.maisonId))) continue;
-    if (fiche.categorie === 'lit' && (lits.length < 2 || joueur?.lit === x.id || m.sim.personnes.some((p) => p.lit === x.id))) continue;
+    if (fiche.categorie === 'lit' && (lits.length < 2 || joueur?.lit === x.id || m.sim.personnes.some((p) => p.lit === x.id || p.litReserve === x.id))) continue;
     meubles.push({ gage: { genre: 'meuble', id: x.id }, vue: { nom: fiche.nom, valeur: valeurMeuble({ type: x.type, finition: finitionDe(m.etat, x), ...(x.l !== undefined && { l: x.l }), ...(x.h !== undefined && { h: x.h }) }) * (0.5 + 0.5 * f.qualite) } });
   }
   for (const r of m.sim.ranges ?? []) if (!m.etat.meubles.some((x) => x.id === r.id)) meubles.push({ gage: { genre: 'meuble', id: r.id }, vue: { nom: `${MEUBLES[r.type]?.nom ?? 'Meuble'}, rangé`, valeur: valeurMeuble(r) * (0.5 + 0.5 * r.qualite) } });

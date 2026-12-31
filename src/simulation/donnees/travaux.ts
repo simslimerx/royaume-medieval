@@ -88,6 +88,10 @@ export const PREVOYANCE = { jours: 12, poids: 3 };
 export const URGENCE_CHAMP = 14;
 /** Un lit tout prêt, quand quelqu'un dort par terre : une demi-heure d'ouvrage. Après la maison à monter et le feu qui presse ; et toujours avant un champ (`lePlusUtile`), sauf la moisson de qui n'a plus rien à manger. */
 export const URGENCE_LIT = 25;
+/** Un lit que l'on bâtit, du bois à la dernière cheville, tant que quelqu'un n'en a pas : avant tout l'ordinaire, mais une moisson mûre (`URGENCE_CHAMP`) ne se perd pas pour lui. */
+export const URGENCE_LIT_EN_COURS = 12;
+/** À l'heure du coucher, qui n'a pas de lit finit le sien s'il en reste pour tant d'heures au plus, sauf si le sommeil le tient déjà à ce point. */
+export const FINIR_SON_LIT = { heures: 1, sommeil: 0.8 };
 /** Par temps froid, un feu qui baisse passe avant tout autre ouvrage : on ne gèle pas à côté d'un tas de bois. */
 export const URGENCE_FEU = 20;
 /** À cette distance (m), un travail paraît deux fois moins utile. */

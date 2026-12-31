@@ -168,7 +168,7 @@ function facultatifs(b: Brut): Pick<Personne, 'refus' | 'passage' | 'aDeux' | 'e
     ...(estObjet(contrat) && { contrat: contratLu(contrat) }),
     ...etageDePersonne(b), ...(estObjet(b['heures']) && { heures: table(b['heures'], METIERS, (h) => fini(h) && h > 0) }), ...(typeof b['tenue'] === 'string' && Object.hasOwn(METIERS, b['tenue']) && { tenue: b['tenue'] as IdMetier }),
     ...(estObjet(etal) && point(etal['sortie']) && { etal: { etape: parmi(etal['etape'], ['aller', 'tenir', 'repartir'] as const, 'repartir'), sortie: { x: etal['sortie'].x, y: etal['sortie'].y }, depuis: positif(etal['depuis']), ...(point(etal['halte']) && { halte: { x: etal['halte'].x, y: etal['halte'].y } }), ...(etal['reduite'] === true && { reduite: true as const }), bourse: positif(etal['bourse']), coffre: contenu(etal['coffre']), achetes: contenu(etal['achetes']) } }),
-    ...(texte(b['lit']) && { lit: texte(b['lit'])! }),
+    ...(texte(b['lit']) && { lit: texte(b['lit'])! }), ...(texte(b['litReserve']) && { litReserve: texte(b['litReserve'])! }),
     ...(fini(b['alite']) && { alite: positif(b['alite']) }),
     ...(point(b['sorti']) && { sorti: { x: b['sorti'].x, y: b['sorti'].y, par: parmi((b['sorti'] as unknown as Brut)['par'], PAR_OU, 'mur') } }),
     ...(estObjet(venue) && point(venue['sortie']) && { venue: { etape: parmi(venue['etape'], ['aller', 'attendre', 'repartir'] as const, 'repartir'), sortie: { x: venue['sortie'].x, y: venue['sortie'].y }, depuis: positif(venue['depuis']), ...(point(venue['attente']) && { attente: { x: venue['attente'].x, y: venue['attente'].y } }), ...(texte(venue['motif']) && { motif: texte(venue['motif'])! }) } }),
