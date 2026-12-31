@@ -46,7 +46,7 @@ import type { IdOutil } from './donnees/outils';
 import { alertesOutils, raisonOutil } from './outils';
 import { horsDesFeux } from './stocks';
 import { lieuFerme } from './atteindre';
-import { type Travail, estInaccessible, nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, estInaccessible, nomCulture, nombreOutils, raisonBlocage, rangementFerme, tousLesTravaux, travailDe } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
 import { alertesRichesse } from './richesse';
@@ -341,8 +341,8 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   for (const { travail: t, raison } of bloques(m)) {
     // L'outil qui manque a déjà sa phrase, avec son bouton.
     if (dites.has(raison) || (m.sim.outils && raisonOutil(m, t) === raison)) continue;
-    // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd.
-    if (m.sim.cuisine && t.genre === 'ranger' && Object.keys(m.sim.stocks.find((s) => t.cle === `g:${s.id}`)?.contenu ?? {}).every((r) => estGardee(r as IdRessource))) continue;
+    // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd. Sauf quand sa réserve est là, mais enfermée.
+    if (m.sim.cuisine && t.genre === 'ranger' && Object.keys(m.sim.stocks.find((s) => t.cle === `g:${s.id}`)?.contenu ?? {}).every((r) => estGardee(r as IdRessource)) && !rangementFerme(m, t)) continue;
     dites.add(raison);
     dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y }, ...(t.cle[0] === 'b' && { court: feuEnCourt(m, t) }) });
   }

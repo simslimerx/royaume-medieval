@@ -180,6 +180,12 @@ function reserveFermee(m: Monde, r: IdRessource, de: Stock): string | null {
   }
   return null;
 }
+/** Ce tas attend une réserve qui existe, mais que l'on ne rejoint pas. */
+export function rangementFerme(m: Monde, t: Travail): boolean {
+  const s = t.genre === 'ranger' && !t.transport ? stockDe(m, t.cle.slice(2)) : undefined;
+  const r = s && entrees(s.contenu)[0]?.[0];
+  return !!r && reserveFermee(m, r, s) !== null;
+}
 const rationsEnTout = [memoire<number>(), memoire<number>()] as const;
 /** Toutes les rations en réserve, mangées crues ou cuites. */
 const rationsDesStocks = (m: Monde, feu: boolean): number => rationsEnTout[feu ? 1 : 0]([m.sim.stocks, version(m.sim.stocks)], () => m.sim.stocks.reduce((s, x) => s + rationsDe(x.contenu, feu), 0));

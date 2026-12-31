@@ -4,7 +4,9 @@ import { domaine } from '../../src/jeu/banc/domaine';
 import { type P, avecSim, batiTout, batirPiece, donner, engager } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { aFaireDuJour } from '../../src/jeu/interface/royaume/jour';
+import { guesDe } from '../../src/carte/gues';
 import * as M from '../../src/modele';
+import { batirPonts } from '../../src/modele/tabliers';
 import * as S from '../../src/simulation';
 import { atelierFerme, destination, horsDAtteinte } from '../../src/simulation/atteindre';
 import { caseDeDepart, chercherChemin } from '../../src/simulation/chemin';
@@ -206,6 +208,59 @@ describe('tout ce où l’on porte suit la même règle', () => {
   });
 });
 
+describe('chaque atelier, chaque réserve', () => {
+  /** Dans une pièce sans porte ; ses matières et quelqu'un du métier, dehors. */
+  const piece = (type: string, matieres: Partial<Record<IdRessource, number>>, metier: Parameters<typeof engager>[1]): EtatJeu => {
+    const { e: e0, p } = base();
+    const a = p(14, 18);
+    let e = batiTout(ok(M.poserMeuble(batirPiece(e0, a, { x: a.x + 6, y: a.y + 5 }), { type, point: { x: a.x + 3, y: a.y + 1.6 }, angle: 0 })).etat);
+    if (type === 'enclume') e = batiTout(ok(M.poserMeuble(e, { type: 'foyer', point: { x: a.x + 1.2, y: a.y + 1 }, angle: 0 })).etat);
+    for (const [r, q] of Object.entries(matieres)) e = donner(e, r as IdRessource, q, { x: a.x + 14, y: a.y - 2 });
+    return engager(e, metier, { x: a.x + 3, y: a.y + 9 });
+  };
+  it.each([
+    ['enclume', 'clous', { fer: 20, charbon: 40 }, 'forgeron', 'L’enclume est enfermé : perce une porte.'],
+    ['cuve_biere', 'biere', { ble: 120, bois: 60 }, 'brasseur', 'La cuve à bière est enfermée : perce une porte.'],
+  ] as const)('%s', (type, recette, matieres, metier, phrase) => {
+    const e = piece(type, matieres, metier);
+    const r = jouer(ok(S.lancerFournee(e, { objetId: e.meubles.find((x) => x.type === type)!.id, recette })).etat, 30, Object.keys(matieres).slice(0, 1) as IdRessource[]);
+    expect(r.livraisons).toBe(0);
+    expect(phrases(r.e)).toContain(phrase);
+  });
+  it.each([
+    ['huche_pain', 'pain', 'La huche à pain est enfermée : perce une porte.'],
+    ['coffre', 'tissu', 'Le coffre est enfermé : perce une porte.'],
+  ] as const)('%s', (type, r, phrase) => {
+    const x = jouer(piece(type, { [r]: 30 }, 'paysan'), 30, []);
+    expect(x.e.simulation!.stocks.find((s) => s.objetId === x.e.meubles.find((q) => q.type === type)!.id)!.contenu).toEqual({});
+    expect(phrases(x.e)).toContain(phrase);
+  });
+  it.each([
+    ['meule_foin', 'fourrage', 'La meule de foin est enfermée : pose un portail dans la clôture.'],
+    ['grenier_pilotis', 'ble', 'Le grenier sur pilotis est enfermé : pose un portail dans la clôture.'],
+  ] as const)('%s', (type, r, phrase) => {
+    const { e: e0, p } = base();
+    const c = p(18, 24);
+    const e = engager(donner(batiTout(cour(ok(M.poserExterieur(e0, { type, point: c })).etat, c, 5)), r, 60, { x: c.x - 12, y: c.y }), 'paysan', { x: c.x - 12, y: c.y - 4 });
+    const x = jouer(e, 30, []);
+    expect(x.e.simulation!.stocks.find((s) => s.objetId === x.e.exterieurs.find((q) => q.type === type)!.id)!.contenu).toEqual({});
+    expect(phrases(x.e)).toContain(phrase);
+  });
+  it('un champ à bêcher, enfermé : personne n’y va, l’alerte le dit ; le portail posé, on y travaille', () => {
+    const { e: e0, p } = base();
+    const c = p(18, 24);
+    let e = ok(S.creerChamp(batiTout(cour(e0, c, 6)), Array.from({ length: 36 }, (_, i) => ({ x: Math.floor(c.x) - 3 + (i % 6), y: Math.floor(c.y) - 3 + Math.floor(i / 6) })), 'legumes')).etat;
+    e = engager(e, 'paysan', { x: c.x - 12, y: c.y - 4 });
+    let essais = 0;
+    const r = jouer(e, 24, [], (x) => { essais += x.simulation!.personnes.filter((q) => q.activite.cle?.startsWith('p:')).length; });
+    expect(essais).toBe(0);
+    expect(phrases(r.e)).toContain('Ce champ est enfermé : pose un portail dans la clôture.');
+    const libre = { ...r.e, traces: [] };
+    const y = jouer(libre, 24, []);
+    expect(y.e.simulation!.parcelles[0]!.fait > 0 || y.e.simulation!.parcelles[0]!.phase !== 'friche').toBe(true);
+  });
+});
+
 describe('jamais une supposition', () => {
   it('ce que l’on dit hors d’atteinte, la recherche de chemin ne le trouve pas ; et elle trouve le reste', () => {
     for (const e of [filature(false).e, filature(true).e, poterie((x, c) => cour(x, c, 5)).e, poterie((x, c) => cour(x, c, 14), 18).e, poterie(eauAutour).e]) {
@@ -235,13 +290,13 @@ function vraieMarche(m: Monde, p: S.Personne, but: Parameters<typeof rejoindre>[
   throw new Error('il hésite sans fin');
 }
 /** Une place au sec, de l'autre côté d'un gué : on n'y va pas quand le gué est fermé. */
-function autreRive(e: EtatJeu, de: P): P {
+function autreRive(e: EtatJeu, de: P, metres = 0): P {
   const g = grilleDe(e);
   const k = (q: P): number => Math.floor(q.y) * g.cote + Math.floor(q.x);
   let la: P | null = null;
   for (let y = 4; y < g.cote - 4; y += 2) for (let x = 4; x < g.cote - 4; x += 2) {
     const q = { x: x + 0.5, y: y + 0.5 };
-    if (la && Math.hypot(q.x - de.x, q.y - de.y) >= Math.hypot(la.x - de.x, la.y - de.y)) continue;
+    if (Math.hypot(q.x - de.x, q.y - de.y) < metres || (la && Math.hypot(q.x - de.x, q.y - de.y) >= Math.hypot(la.x - de.x, la.y - de.y))) continue;
     if (coutCase(g, x, y) && !peutEtreRelie(g, k(de), k(q), false) && peutEtreRelie(g, k(de), k(q), true) && chercherChemin(g, q, { ...de, portee: 2 }, () => true, 0, { gues: true, loin: true }).points) la = q;
   }
   expect(la).not.toBeNull();
@@ -254,7 +309,7 @@ describe('les mêmes derniers recours que la marche', () => {
     const d = domaine({ graine: 114 });
     let e = batiTout(hiver(d.e));
     const feu = e.simulation!.stocks.find((s) => s.genre === 'foyer')!;
-    const q = autreRive(e, { x: d.o.x + 9, y: d.o.y + 12 });
+    const q = autreRive(e, feu, 126);
     e = donner(donner(e, 'pain', 60, { x: q.x, y: q.y }), 'bois', 60, { x: feu.x + 2, y: feu.y + 14 });
     const lui = (froid: number): EtatJeu => avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.id === feu.id ? { ...s, contenu: {} } : s)), personnes: e.simulation!.personnes.map((p) => (p.id === 'joueur' ? { ...p, ...q, chemin: [], sante: 0.8, besoins: { ...p.besoins, froid } } : p)) });
     const but = (m: Monde) => destination(m, feu.id)!;
@@ -262,10 +317,26 @@ describe('les mêmes derniers recours que la marche', () => {
     expect(horsDAtteinte(tiede, but(tiede), tiede.sim.personnes[0]!)).toBe('gue');
     expect(horsDAtteinte(gele, but(gele), gele.sim.personnes[0]!)).toBeNull();
     let x = lui(0.97);
-    let garni = false;
-    for (let i = 0; i < 24 * 60 && !garni; i++) { x = S.avancer(x, 1 / 60); garni = (x.simulation!.stocks.find((s) => s.id === feu.id)?.contenu.bois ?? 0) > 0; }
-    expect(garni).toBe(true);
-    expect(x.simulation!.personnes[0]!.sante).toBeGreaterThan(0.4);
+    let garni = Infinity;
+    let mini = 1;
+    for (let i = 0; i < 48 * 60; i++) {
+      x = S.avancer(x, 1 / 60);
+      mini = Math.min(mini, x.simulation!.personnes[0]!.sante);
+      if (garni === Infinity && (x.simulation!.stocks.find((s) => s.id === feu.id)?.contenu.bois ?? 0) > 0) garni = i / 60;
+    }
+    // Sans cette règle, il attendait 43 heures, et sa santé tombait à 0,20.
+    expect(garni).toBeLessThan(20);
+    expect(mini).toBeGreaterThan(0.45);
+  });
+  it('un pont sur la rivière, et l’on y va à pied sec', () => {
+    const d = domaine({ graine: 114 });
+    const e = hiver(d.e);
+    const q = autreRive(e, { x: d.o.x + 9, y: d.o.y + 12 });
+    const dit = (x: EtatJeu): unknown => { const m = ouvrir(x); return horsDAtteinte(m, { ...q, portee: 1.5 }, m.sim.personnes[0]!); };
+    expect(dit(e)).toBe('gue');
+    const ponts = guesDe(M.carteDe(e)!).map((g) => batirPonts(e, [{ a: g.a, b: g.b }], 2, 'bois').etat);
+    expect(ponts.some((x) => dit(x) === null)).toBe(true);
+    for (const x of ponts) { const m = ouvrir(x); expect(dit(x) !== null).toBe(vraieMarche(m, { ...m.sim.personnes[0]!, activite: { ...m.sim.personnes[0]!.activite, ordre: 'essai' } }, { ...q, portee: 1.5 }) !== null); }
   });
   it('décors au hasard : la même réponse que la vraie marche, à bout, avec une bête, ou enfermé', () => {
     let graine = 7;

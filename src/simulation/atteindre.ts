@@ -182,23 +182,28 @@ export function destination(m: Monde, vers: string | undefined): But | null {
 /** Cette réserve ou ce feu ne se rejoint pas de là. */
 export const stockHorsDAtteinte = (m: Monde, s: Stock, de: Passant): boolean => horsDAtteinte(m, abordStock(m.etat, s), de) !== null;
 
-/** Où ce travail oblige à aller avec quelque chose dans les bras, ou à quel atelier ; null : rien à y porter, la recherche de chemin suffit. */
-function butDuTravail(m: Monde, t: Travail): But | null {
+/** Où ce travail oblige à aller avec quelque chose dans les bras, à quel atelier ou à quel champ ; rien : la recherche de chemin suffit. Plusieurs endroits : un seul que l'on rejoint suffit. */
+function butsDuTravail(m: Monde, t: Travail): readonly But[] {
   // Ranger : la réserve a déjà été choisie parmi celles que l'on rejoint (`reservePour`), sauf une porte barrée, qui n'arrête pas tout le monde.
-  if ((t.genre === 'ranger' || t.genre === 'approvisionner') && !barrees(m)) return null;
-  if (t.transport) return destination(m, t.transport.vers);
-  return t.chevalet || t.cle.startsWith('d:four/') && t.genre !== 'trier' || t.genre === 'poser' || t.genre === 'arroser' ? { x: t.x, y: t.y, portee: t.portee, ...(t.etage !== undefined && { etage: t.etage }) } : null;
+  if ((t.genre === 'ranger' || t.genre === 'approvisionner') && !barrees(m)) return RIEN;
+  if (t.transport) { const la = destination(m, t.transport.vers); return la ? [la] : RIEN; }
+  const la: But = { x: t.x, y: t.y, portee: t.portee, ...(t.etage !== undefined && { etage: t.etage }) };
+  // Un champ : la prochaine case à faire, ou le milieu ; une clôture qui le coupe en deux n'arrête que l'autre moitié.
+  if (t.cle.startsWith('p:')) { const c = destination(m, t.cle.slice(2)); return c ? [la, c] : [la]; }
+  return t.chevalet || (t.cle.startsWith('d:four/') && t.genre !== 'trier') || t.genre === 'poser' || t.genre === 'arroser' ? [la] : RIEN;
 }
+const RIEN: readonly But[] = [];
 /** Pourquoi personne n'ira y travailler, en une phrase ; null : on y va. `sauf` : la personne qui demande ; sans elle, il faut que tous en soient coupés. */
 export function lieuFerme(m: Monde, t: Travail, sauf?: string): string | null {
-  const but = butDuTravail(m, t);
-  if (!but) return null;
+  const buts = butsDuTravail(m, t);
+  if (!buts.length) return null;
   // Quelqu'un est dedans, mais plus rien à y prendre : c'est encore ce qui le ferme qu'il faut dire.
   const vide = t.genre === 'apporter_materiaux' && !t.transport;
   let motif: Ferme | null = null;
   for (const p of m.sim.personnes) {
     if (sauf === undefined ? p.statut === 'libre' : p.id !== sauf) continue;
-    const x = horsDAtteinte(m, but, p);
+    let x: Ferme | null = null;
+    for (const but of buts) if (!(x = horsDAtteinte(m, but, p))) break;
     if (!x && !(sauf === undefined && vide)) return null;
     motif ??= x;
   }
@@ -232,7 +237,7 @@ function nomDuLieu(m: Monde, t: Travail): Nom {
   if (s) return nomDuStock(m, s);
   const atelier = t.cle.startsWith('d:four/') ? atelierDe(m, t.cle.slice('d:four/'.length)) : undefined;
   if (atelier) return nomDuType(atelier);
-  return t.genre === 'arroser' || m.sim.parcelles.some((x) => x.id === vers) ? { nom: 'ce champ' } : { nom: 'ce chantier' };
+  return t.genre === 'arroser' || t.cle.startsWith('p:') || m.sim.parcelles.some((x) => x.id === vers) ? { nom: 'ce champ' } : { nom: 'ce chantier' };
 }
 const majuscule = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
 /** « Le rouet est enfermé : perce une porte. » */
