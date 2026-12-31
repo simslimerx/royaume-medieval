@@ -29,11 +29,13 @@ export function ficheSemer(etat: EtatJeu, pour?: string): Fiche | null {
   const enBref = (id: IdCulture): string => { const j = donne(id)?.jours ?? 0; return j ? `${j < 1 ? 'moins d’1' : nombre(Math.floor(j + 0.05))} j de vivres` : 'pas de vivres'; };
   const enValeur = champ ? (champ.ensuite ?? champ.espece) : derniereCulture(etat);
   return {
-    titre: champ ? 'Que mettre ici ?' : 'Que semer ?', ...(!champ && { dit: `Vivres pour ${bouches(etat) > 1 ? `${bouches(etat)} bouches` : 'toi'}, par ${PARCELLE_TYPE} m² et par récolte.` }),
+    choix: true, titre: champ ? 'Que mettre ici ?' : 'Que semer ?', ...(!champ && { dit: `Vivres pour ${bouches(etat) > 1 ? `${bouches(etat)} bouches` : 'toi'}, par ${PARCELLE_TYPE} m² et par récolte.` }),
     infos: liste.map((c) => ({ texte: `${c.nom}. ${c.quand}. ${((m) => (m ? `${champ ? 'Ici' : `Sur ${PARCELLE_TYPE} m² de bonne terre`}, environ ${m.quoi}${m.vivres ? ` : ${m.vivres}` : ''}. ` : ''))(donne(c.id))}${c.plusTard ?? c.phrase}` })),
     lignes: liste.map((c): LigneFiche => ({
       id: `semer-${c.id}`, nom: c.nom, bouton: 'Semer', detail: c.refus ?? c.plusTard ?? c.phrase, sorte: c.refus ? 'refusee' : 'proposee', geste: 'semer', culture: c.id,
-      ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), petit: `${c.conseillee ? 'conseillé, ' : ''}${enBref(c.id)}`, ...(!c.refus && !c.plusTard && { sous: `${c.conseillee ? 'Conseillé, ' : ''}${enBref(c.id)}, ${c.maintenant ? `mûr en ${c.jours} j` : `dans ${c.attente} j`}`.replace(/^[mp]/, (x) => x.toUpperCase()) }),
+      ...(c.id === enValeur && { choisie: true as const }), ...(c.plusTard && { pale: true as const }), ...(!c.plusTard && !c.refus && { saisons: c.semis }), petit: `${c.conseillee ? 'conseillé, ' : ''}${enBref(c.id)}`, ...(c.conseillee && !c.refus && { pastille: 'Conseillé' }), ...(c.refus && { refus: 'Il faut un tisserand' }),
+      // Une seule ligne sous le nom : ce que l'on en vivra, puis quand.
+      ...(!c.refus && { sous: `${enBref(c.id)}\u00a0· ${c.plusTard ? 'à plusieurs' : c.maintenant ? `mûr en ${c.jours}\u00a0j` : `dans ${c.attente}\u00a0j`}`.replace(/^[mp]/, (x) => x.toUpperCase()) }),
       court: c.refus ? 'Tisserand' : c.plusTard ? 'À plusieurs' : c.maintenant ? `${c.jours} j` : `Dans ${c.attente} j`,
     })).concat(champ ? [] : lignePre(etat, 'semer-pre')),
   };
@@ -54,17 +56,20 @@ export function lignesCuisine(etat: EtatJeu, objetId: string): LigneFiche[] {
     ...(pret ? [{ id: 'pret', nom: pret.nom, bouton: '', detail: `${pret.nom} : c’est prêt, près du feu.`, sorte: 'etat' as const, court: `${Math.floor(pret.rations)} part${pret.rations >= 2 ? 's' : ''}` }] : []),
     proposer(etat, { id: 'cuisiner', nom: 'Faire à manger pour tous', bouton: 'Cuisiner', detail: c.menu ? `Au menu : ${c.menu.nom.toLowerCase()}.` : (c.raison ?? 'Avec ce qu’il y a dans les réserves.') }, { genre: 'cuisiner', tous: true }),
     { id: 'plat', nom: 'Plat du jour', bouton: 'Choisir', detail: c.impose?.raison ?? 'Choisir ce qui se cuisine.', sorte: 'proposee', vers: { cuisine: 'plat' }, ...(c.impose?.raison && { pale: true as const }), ...(plat && { petit: plat }) },
-    { id: 'cuisinier', nom: 'Qui cuisine ?', bouton: 'Choisir', detail: 'Nommer quelqu’un à la cuisine.', sorte: 'proposee', vers: { cuisine: 'qui' }, petit: cuisinier?.nom ?? 'personne : chacun pour soi' },
+    { id: 'cuisinier', nom: 'Qui cuisine ?', bouton: 'Choisir', detail: 'Nommer quelqu’un à la cuisine.', sorte: 'proposee', vers: { cuisine: 'qui' }, petit: cuisinier?.nom ?? 'chacun pour soi' },
   ];
 }
+/** Pourquoi ce plat ne se fait pas, sur une ligne ; la phrase entière se lit en le touchant. */
+export const refusDuPlat = (raison: string): string => (/four à pain/.test(raison) ? 'Il faut un four à pain' : /assez habile/.test(raison) ? 'Cuisinier pas assez habile' : /cuisinier/.test(raison) ? 'Il faut un cuisinier' : raison.replace(/ près du feu.*$/, '').replace(/\.$/, ''));
 /** Avec un cuisinier, le plat est imposé jusqu'à nouvel ordre ; seul, on le fait soi-même tout de suite. */
 export function fichePlat(etat: EtatJeu): Fiche | null {
   const c = cuisineDuJour(etat);
   if (!c) return null;
   const chef = c.cuisiniers[0];
-  const plats = recettes(etat, chef?.personneId, true);
+  // Ce qui se fait tout de suite vient d'abord.
+  const plats = [...recettes(etat, chef?.personneId, true)].sort((a, b) => Number(b.possible) - Number(a.possible));
   return {
-    titre: 'Plat du jour',
+    choix: true, titre: 'Plat du jour',
     infos: plats.map((r) => ({ texte: `${r.nom} : ${r.ingredients.join(', ')}${r.feu ? `, avec ${r.feu}` : ''}`, ...(r.atouts[0] && { etat: r.atouts.join(', '), ton: 'bon' as const }) })),
     lignes: [
       ...(chef ? [{ id: 'plat-libre', nom: `Au choix ${de(chef.nom)}`, bouton: 'Laisser', detail: 'Le meilleur plat possible, en variant.', sorte: 'proposee' as const, ...(!c.impose && { choisie: true as const }), ordre: (e: EtatJeu) => imposerPlat(e, null) }] : []),
@@ -72,7 +77,7 @@ export function fichePlat(etat: EtatJeu): Fiche | null {
         const commun = { id: `plat-${r.id}`, nom: r.nom, bouton: 'Choisir', detail: r.raison ?? (r.atouts.length ? `${r.atouts.join(', ')}.` : 'Il réchauffe et nourrit.'), ...(c.impose?.recette === r.id && { choisie: true as const }) };
         // Un cuisinier garde la consigne même s'il manque de quoi : il fait autre chose en attendant.
         if (chef) return { ...commun, sorte: 'proposee', ...(!r.possible && { pale: true as const }), ...(r.possible ? { petit: r.atouts[0]?.toLowerCase() ?? 'possible' } : { court: r.plusTard ? 'Plus tard' : 'Il manque' }), ordre: (e) => imposerPlat(e, r.id) };
-        return r.possible ? { ...commun, sorte: 'proposee', petit: r.atouts[0]?.toLowerCase() ?? 'possible', ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'cuisiner', recette: r.id, tous: true }) } : { ...commun, sorte: 'refusee', court: r.plusTard ? 'Plus tard' : 'Il manque' };
+        return r.possible ? { ...commun, sorte: 'proposee', petit: r.atouts[0]?.toLowerCase() ?? 'possible', ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'cuisiner', recette: r.id, tous: true }) } : { ...commun, sorte: 'refusee', court: r.plusTard ? 'Plus tard' : 'Il manque', ...(r.raison && { refus: refusDuPlat(r.raison) }) };
       }),
     ],
   };

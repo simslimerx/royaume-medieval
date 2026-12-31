@@ -23,7 +23,7 @@ import { utiliteDe } from './utilite';
 import { EMPRISE } from '../../simulation/donnees/caravane';
 import { direNature } from './nature';
 import { type JaugeFiche, cran, lireFatigue } from './fatigue';
-import { direVoyage } from './file';
+import { direVoyage, oublierOrdre } from './file';
 import { vaEngager } from './royaume/donnees-gens';
 import type { SujetGens } from './royaume/outils';
 import { ficheBete, ficheCharrette, ligneCaravane, ligneConduire } from './betes';
@@ -88,6 +88,10 @@ export interface LigneFiche {
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
   geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre';
+  /** La raison d'un refus en quelques mots, sur une ligne : « Il faut un four à pain ». `detail` garde la phrase entière. */
+  refus?: string;
+  /** Un mot à retenir, en pastille à côté du nom : « Conseillé ». */
+  pastille?: string;
   /** Une culture à semer : sa vignette, et les saisons où elle se sème. */
   culture?: IdCulture;
   saisons?: readonly Saison[];
@@ -133,6 +137,8 @@ export interface Fiche {
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ, les portes et les fenêtres qui restent à poser. */
   dit?: string;
+  /** Une liste où l'on choisit une chose : tout se montre, sans « Le reste » ; ce qui est plus difficile vient sous un trait. */
+  choix?: true;
   /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
@@ -493,7 +499,7 @@ function ficheAutre(etat: EtatJeu, id: string): Fiche | null {
   const essai = engager(etat, id, { aller: true });
   const l = { id: 'engager', nom: 'L’engager', bouton: 'Engager' };
   const premiere: LigneFiche = vaEngager(etat, id) ? { ...l, bouton: 'Arrêter', sorte: 'demandee', detail: 'Ton personnage va lui parler.', ordre: arreter }
-    : essai.ok ? { ...l, sorte: 'proposee', detail: `${f ? 'Nourrie et logée' : 'Nourri et logé'}${g.aPortee ? ', sans pièces.' : '. Ton personnage va d’abord lui parler.'}`, ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
+    : essai.ok ? { ...l, sorte: 'proposee', detail: `${f ? 'Nourrie et logée' : 'Nourri et logé'}${/^Ton personnage va parler/.test(essai.avis ?? '') ? '. Ton personnage va d’abord lui parler.' : ', sans pièces.'}`, ordre: (e) => engager(e, id, { aller: true }) } : { ...l, sorte: 'refusee', detail: essai.raison };
   return { titre: g.nom, dits, infos, details: { onglet: 'Gens' }, lignes: [premiere, ...ligneMetier(etat, id), ...lignesLecon(etat, id), pages('conditions', 'Lui offrir un salaire', 'Choisir', f ? 'Payée, elle travaille de bon cœur.' : 'Payé, il travaille de bon cœur.', { onglet: 'Gens' }), rejoindre(g, f)] };
 }
 /** À sa solde : ce qu'il gagne, ce qui ne va pas, et les ordres de vive voix. */
@@ -542,9 +548,11 @@ function ficheMarchand(etat: EtatJeu, g: Gens): Fiche {
   const c = lireCommerce(etat);
   if (g.etal !== 'tenir' || !c) return { titre: g.nom, infos: [{ texte: `${g.phrase}.` }], details: { onglet: 'Commerce' }, lignes: [rejoindre(g)], ...(g.etal === 'aller' && { note: `Il s’installe vers ${MARCHAND.heures[0]} h${c?.jusqua === undefined ? '' : `, jusqu’à ${heureRonde(c.jusqua)} h`}.` }) };
   const ouvrir = { id: 'commerce', nom: 'Vendre et acheter', bouton: 'Traiter' };
+  const enRoute = etat.simulation!.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.find((o) => o.genre === 'prevenir' && o.personneId === g.id);
   return {
     titre: g.nom, details: { onglet: 'Commerce' }, infos: [{ texte: `Il est là jusqu’à ${heureRonde(c.jusqua ?? MARCHAND.heures[1])} h, avec ${enPieces(c.bourse)}.` }],
-    lignes: c.raison ? [proposer(etat, { id: 'marchand', nom: 'Aller le voir', bouton: 'Y aller', detail: 'Son étal s’ouvre quand ton personnage arrive.' }, { genre: 'prevenir', personneId: g.id })] : [pages(ouvrir.id, ouvrir.nom, ouvrir.bouton, 'Tu es à son étal.', { onglet: 'Commerce' })],
+    lignes: enRoute ? [{ ...ouvrir, id: 'marchand', bouton: 'Arrêter', detail: 'Il y va…', court: 'Il y va…', sorte: 'demandee', ordre: (e) => oublierOrdre(e, enRoute.id) }]
+      : c.raison ? [proposer(etat, { ...ouvrir, id: 'marchand', detail: 'Ton personnage y va, puis la page s’ouvre.' }, { genre: 'prevenir', personneId: g.id })] : [pages(ouvrir.id, ouvrir.nom, ouvrir.bouton, 'Tu es à son étal.', { onglet: 'Commerce' })],
   };
 }
 

@@ -46,7 +46,7 @@ import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
 import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
-import { HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
+import { ETAL, HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte, horsDeLaGarde } from './entrepots';
@@ -619,14 +619,16 @@ function garderLeLit(m: Monde, p: Personne): Activite | null | undefined {
 /** Un besoin qui passe avant l'ouvrage. Null : continuer ce qu'on fait. */
 function decider(m: Monde, p: Personne): Activite | null {
   const ordre = ordreActif(p);
-  const s = ordre ? SEUILS_ORDRE : SEUILS;
+  // Le joueur traite avec le marchand : comme sous un ordre, un petit creux attend.
+  const traite = p.id === ID_JOUEUR && p.activite.halte === true && (p.activite.reste ?? 0) > HALTE_ORDRE;
+  const s = ordre || traite ? SEUILS_ORDRE : SEUILS;
   const { genre } = p.activite;
   const { faim, sommeil, froid, repos } = p.besoins;
   // Le feu au toit : on lâche tout, même le sommeil. Sauf un joueur que l'on mène ailleurs du doigt.
   const alarme = promene(p) || (p.vie && petitAide(m, p)) ? null : appelAuFeu(m, p);
   if (alarme && !estInaccessible(m, alarme.cle)) return p.activite.cle === alarme.cle ? null : { genre: 'travailler', etape: 'aller', cle: alarme.cle };
   const nuit = heureDeRepos(m);
-  const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
+  const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre || traite ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
   // L'hiver, loin de son feu et sa route finie, il n'attend pas d'être transi : il y rentre, de nuit s'il le faut.
   const feuLointain = froideur(m) >= FROIDEUR_FEU && !p.activite.halte && p.activite.cle === undefined && !enRoute(m, p) ? lieuChaud(m, p) : null;
   // Il vient de renoncer à sa route : ce n'est pas le moment de s'attarder.
@@ -646,14 +648,14 @@ function decider(m: Monde, p: Personne): Activite | null {
   }
   const garnit = garnitPourLaNuit(m, p);
   if (sommeil >= s.sommeil && !garnit) return garnirAvantDeDormir(m, p) ?? coucher(m, p);
-  if (faim >= s.faim || (!ordre && heureDeRepas && faim >= SEUILS.repas)) {
+  if (faim >= s.faim || (!ordre && !traite && heureDeRepas && faim >= SEUILS.repas)) {
     const route = enRoute(m, p);
     const r: Activite | null = route && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : repas(m, p, !!route);
     const ou = r && stockDe(m, r.de);
     if (r && (!route || !ou || aCote(p, ou) || vautLeRetour(p, route, ou)) && (faim >= s.faim || !ou || faim >= SEUILS.repas + Math.hypot(ou.x - p.x, ou.y - p.y) / DISTANCE_REPAS)) return r;
   }
   const envoye = promene(p) || p.voyage !== undefined;
-  const eau = m.sim.soif ? allerBoire(m, p, envoye) : null;
+  const eau = m.sim.soif && !(traite && (p.besoins.soif ?? 0) < SOIF_PRESSANTE) ? allerBoire(m, p, envoye) : null;
   // Il gèle : il boira chez lui, ou tout près d'ici, plutôt que de s'éloigner encore de son feu pour une rive.
   const gele = froideur(m) >= FROIDEUR_FEU && froid >= SANTE.bout && p.besoins.soif! < SOIF_PRESSANTE && !enRoute(m, p) && lieuChaud(m, p) !== null;
   // Et il finit de se chauffer avant de ressortir : sans quoi il irait du feu à l'eau sans fin, toujours aussi transi et assoiffé.
@@ -1401,6 +1403,8 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
     const cheval = but && p.statut === 'joueur' && m.sim.attelage?.seul !== false ? chevalPret(m, p, but) : undefined;
     if (s) return { ...libre, ordres: p.ordres.map((x) => (x === o ? { ...o, vivres: true as const } : x)), ...(cheval && { cheval: cheval.id }), activite: { genre: 'manger', etape: 'aller', de: s.id }, chemin: [] };
   }
+  // Déjà devant l'étal : il y reste, le temps de traiter.
+  if (e === 'fini' && chezLeMarchand(m, p, o)) return arriver(m, { ...libre, chemin: [], activite: { ...OISIF, ordre: o.id } });
   if (e === 'fini' || 'raison' in e) return { ...sansOrdre(libre, o.id), activite: OISIF, chemin: [], ...(e !== 'fini' && { refus: { phrase: e.raison, pas: m.sim.pas } }) };
   const ordres = o.genre === 'manger' || o.genre === 'dormir' ? p.ordres.map((x) => (x === o ? { ...o, entame: true as const } : x)) : p.ordres;
   return { ...libre, ordres, activite: e };
@@ -1412,7 +1416,12 @@ function couper(m: Monde, p: Personne): Personne {
 }
 const sansOrdre = (p: Personne, id: string | undefined): Personne => ({ ...p, ordres: p.ordres.filter((o) => o.id !== id) });
 /** Arrivé où on l'envoyait : il y reste un moment, sauf si un autre ordre l'attend. */
-const arriver = (p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, reste: HALTE_ORDRE } });
+const arriver = (m: Monde, p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, ...(chezLeMarchand(m, p, p.ordres.find((o) => o.id === p.activite.ordre)) ? { reste: ETAL.halte, halte: true as const } : { reste: HALTE_ORDRE }) } });
+/** Le joueur l'a envoyé voir le marchand, et il est devant son étal. */
+function chezLeMarchand(m: Monde, p: Personne, o: Personne['ordres'][number] | undefined): boolean {
+  const q = o?.genre === 'prevenir' && p.id === ID_JOUEUR ? m.sim.personnes.find((x) => x.id === o.personneId) : undefined;
+  return q?.etal?.etape === 'tenir' && auPresDe(m, p) !== null;
+}
 /** Il s'arrête là où on l'a envoyé. À la dernière minute, il reprend la file ; pendant une promenade à deux, il finit sa halte. */
 const enHalte = (p: Personne): boolean => p.activite.halte === true && ((p.activite.reste ?? 0) > DT + 1e-9 || ordreActif(p)?.genre === 'aller');
 /** L'autre est parti : plus de raison de rester là. */
@@ -1516,7 +1525,7 @@ export function vivre(m: Monde, i: number): boolean {
         break;
       }
       p = seRendre(m, p, `o:${a.ordre ?? ''}`);
-      if (p.activite.genre === 'se_deplacer' && p.activite.etape === 'faire') p = arriver(p);
+      if (p.activite.genre === 'se_deplacer' && p.activite.etape === 'faire') p = arriver(m, p);
       break;
     case 'vaquer': p = vaquer(m, p); break;
     case 'conduire': {

@@ -45,6 +45,8 @@ export interface PageRoyaume {
   element: HTMLElement;
   ouvrir(etat: EtatJeu, onglet?: EcranRoyaume, sujet?: SujetGens): void;
   fermer(): void;
+  /** Celui qu'elle montre. */
+  ecran(): EcranRoyaume;
   /** Revient au premier onglet ; faux si on y était déjà : la page se ferme alors. */
   reculer(): boolean;
   /** À chaque image : rien si la page est fermée, sinon une lecture par seconde. */
@@ -60,6 +62,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   /** Avec les niveaux, l'avoir grandit : les grands nombres s'écrivent comme dans la barre du haut. */
   const nombre = niveaux ? bref : (n: number): string => enEntier(n);
   const contenu = h('div', 'contenu');
+  indiquerSuite(contenu);
   /** La réponse à la dernière commande. */
   const reponse = h('p', 'reponse-r');
   reponse.setAttribute('role', 'status');
@@ -382,6 +385,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
       aller(vers, sujet);
       lire(etat);
     },
+    ecran: () => onglet,
     fermer() {
       bulle.fermer();
       element.hidden = true;

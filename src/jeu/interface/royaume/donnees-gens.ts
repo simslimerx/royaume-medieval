@@ -96,7 +96,7 @@ export function lireGens(etat: EtatJeu): VueGens | null {
   const candidats = tous.filter((g) => g.venue === 'attendre' || g.venue === 'aller').map((g): Candidat => {
     // La simulation dit elle-même si l'on peut l'engager : on essaie, sans garder le résultat.
     const essai = engager(etat, g.id, { aller: true });
-    return { id: g.id, nom: g.nom, metier: g.metier, phrase: g.phrase, attend: g.venue === 'attendre', loin: !g.aPortee, enRoute: vaEngager(etat, g.id), ...(!essai.ok && { raison: essai.raison }), habituel: METIERS[g.vocation].salaire, personne: g.personne, femme: auFeminin(etat, g.id), ou: { x: g.x, y: g.y } };
+    return { id: g.id, nom: g.nom, metier: g.metier, phrase: g.phrase, attend: g.venue === 'attendre', loin: /^Ton personnage va parler/.test((essai.ok && essai.avis) || ''), enRoute: vaEngager(etat, g.id), ...(!essai.ok && { raison: essai.raison }), habituel: METIERS[g.vocation].salaire, personne: g.personne, femme: auFeminin(etat, g.id), ou: { x: g.x, y: g.y } };
   });
   const bras = lireAuVillage(etat)?.bras;
   const prete = bras?.etape === 'la' ? sim.familles?.village?.bras?.personne : undefined;
