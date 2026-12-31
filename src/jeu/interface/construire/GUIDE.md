@@ -46,3 +46,23 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 Le temps peut courir pendant que l'on tire un mur ou que l'on écrit sur une pancarte. `Partie.valider(nouveau, base)` reporte ce que le geste a changé depuis `base` sur la partie du moment (`rattraper`, dans `../brouillon.ts`) : un arbre tombé ne revient pas, l'heure ne recule pas. Sans `base`, elle se retrouve par l'heure que porte `nouveau`. Essais : `tests/interface/conservation.test.ts`, écran `pendant`.
 
 Le petit menu n'a pas de croix : toucher à côté, Échap ou le retour du téléphone le referment et rendent le tiroir ; l'herbe encore, et l'on est en Agir.
+
+## Glisser d'une section à l'autre
+
+Au doigt, glisser les cases de côté (40 px, plus de côté que de haut en bas) passe à la section voisine, dans l'ordre de la rangée (`tournerLesPages`, dans `../glissement.ts`). Quand il y a plus de cases que l'écran n'en montre, elles défilent d'abord, et la section change au bout. Dans une liste, glisser de gauche à droite rend les cases. Un glissement ne prend ni ne pose rien. Téléphone couché, une case ne part vers la carte que lorsque le doigt sort du tiroir. Écran : `glisser`.
+
+## L'échelle des retours
+
+Le retour du téléphone et Échap font la même chose. Essai : « l'échelle des retours », dans `tests/interface/construire.test.ts`.
+
+| Où l'on est | Où mène un retour |
+|---|---|
+| Les sections | En Agir |
+| La liste d'une case | Les sections |
+| Le « i » d'un modèle | La liste |
+| Un objet en main, rien de posé | La liste d'où il vient |
+| Un objet déjà posé, le suivant en main | Les sections ; ce qui est posé reste |
+| Un petit tracé | Retiré ; la liste d'où il vient |
+| Un gros tracé | « Retirer ce tracé ? » ; un retour encore y renonce |
+| « Ajouter une porte ici ? » | Non, et rien d'autre |
+| Un petit menu | Les sections |

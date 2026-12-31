@@ -338,6 +338,7 @@ export class Session implements EcouteurGestes {
     this.connus = new Set(partie.neuve ? [] : lieuxDecouverts(partie.etat).map((l) => l.id));
     this.promeneur = new Promeneur(this);
     partie.permis = (avant, apres) => this.permis(avant, apres);
+    partie.depasse = () => { this.avis('La place vient d’être prise. Recommence.', 'limite', true); this.vibrer(22); };
     this.guetter();
     partie.ecouter(() => {
       this.guetter();
@@ -1473,7 +1474,11 @@ export class Session implements EcouteurGestes {
     if (this.trace.questions.length) this.trace.repondre(false);
     // Le même effet que le bouton de gauche, en bas : « Effacer le tracé » ou « Retour ». Ce qui est déjà posé en série, lui, est bâti : c'est « Terminer ».
     else if (this.main || this.outil === 'terrain' || construire.retouche) {
-      if (enSerie(this.main) && construire.entame) construire.terminer();
+      if (enSerie(this.main) && construire.entame) {
+        // Déjà bâti : on revient aux sections, pas à la liste d'où cela vient.
+        construire.terminer();
+        this.ouvrirConstruire();
+      }
       else construire.demanderRetrait();
     } else if (this.visite) {
       if (this.tiroir) this.tiroir = null;
