@@ -26,6 +26,7 @@ page.reculer() || fermerRoyaume();         // Échap et retour du téléphone
 - `fermerRoyaume` appelle `page.fermer()` et dépile la couche. « Voir » appelle `ferme`, puis `montrer`.
 - Le bouton : `icone('royaume')`, entre Construire et Carte ; commande `royaume`, touche R.
 - Tant que `besoinsActifs(etat)` est faux (`vue.vit`), ni jauges, ni santé, ni lits à compter.
+- **Les champs dans « Aujourd'hui »** (`champsDuJour`, `donnees.ts`) : ce qui pousse tranquillement tient en une ligne repliée du « Reste » (`vue.champs.poussent`) ; un champ mûr monte dans « À faire », sauf si une alerte le dit déjà (`murs`) ; à bêcher, à semer, étouffé par l'herbe ou pris par le gel, il est un travail (`vue.ouvrages`). « Travaux en cours » ne compte que cela et les chantiers.
 - Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause. À l'ordinateur, Espace l'arrête et le relance là aussi.
 - **Redessiner une fenêtre, ici ou ailleurs** : jamais `.focus()` à la main sur un bouton refait. `cleTenue(fenetre)` avant, `rendreLeClavier(fenetre, cle)` après, `entrerDans` à l'ouverture, `revenirA` à la fermeture (`../tenirClavier.ts`) : le clavier ne revient à un bouton que si l'on navigue au clavier. Sinon, après un clic, Espace rappuie dessus. Essai d'écran : `--vue=espace`.
 
@@ -111,3 +112,19 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 ## Essayer
 
 `npm run dev`, puis `/src/jeu/interface/royaume/essai.html` (options en tête d'`essai.ts`). Captures et contrôles : `node src/jeu/interface/royaume/capture.mjs <dossier>`. `exemple.ts` fabrique les états d'essai ; le jeu ne doit pas l'importer.
+
+## La fenêtre d'un atelier (`../atelier.ts`, `../tiroirs/atelier.ts`, `../styles/atelier.css`)
+
+- `lireAtelier(etat, id)` rend tout ce qu'elle montre, sans élément de page ; `lireGarde` lit « Toujours en garder ». Le dessin n'emploie que `creerStandard`.
+- Toucher et tenir ouvrent la même (`RecolteMinerale.derouler`, `nommer`) : `s.tiroir` vaut `recolte`, `s.recolte.atelier` dit lequel, `data-tiroir` vaut `atelier` sur `#jeu`. Le chevalet et le foyer gardent leur petit menu.
+- Une recette fermée par le niveau (`ouvre`, `offreCle(...).permis`) n'a pas de ligne. Sa section se range dans `SECTIONS`, sinon sous le titre de l'atelier (`TITRES`).
+- **UN SEUL GABARIT pour tous les ateliers** (demande du créateur) : le dessin ne regarde jamais de quel atelier il s'agit. Ce qui ne s'applique pas garde sa place, éteint, et dit pourquoi. De haut en bas :
+  1. **L'en-tête** : l'image de l'atelier, son nom, l'artisan sur une ligne (« Aubin, fondeur », « Toi, à défaut d'un boulanger », « Personne »).
+  2. **Un message**, s'il y en a un, toujours ici : mal placé, sans artisan, ce qu'on attend.
+  3. **L'ouvrage en cours** : image et « ×4 » dessous, nom, son état, la jauge, le temps qui reste, qui. « Rien en cours » a la même place. Le toucher ouvre M'en occuper, Priorité, Y renoncer : toujours les trois, dans cet ordre.
+  4. **Le titre de l'atelier** (`TITRES` : « À fondre », « À tisser », toujours « À » et un verbe), puis les sections. Chaque ligne : image et « ×4 » dessous, nom, les matières (image et « ×12 », vert ; « 1 / 2 » pâle s'il en manque), la durée, qui, **Commander**. Dépliée : les cases, qui et le détail du temps, le compteur et Commander, « Toujours en garder ».
+  5. **« Travaille sans ordre »**, puis **Aller** et **Modifier**.
+- **Une icône par idée** (`IDEES`, `tiroirs/atelier.ts`) : durée, artisan, travail, attente, manque, garder. **Une durée** : `dureeTotale`, tout compris (« 15 h », « 2 jours et demi ») ; le détail dit « 3 h de travail, puis 12 h d'attente ». **Cinq états** : On apporte les matières ; Tout est là, à son tour ; Au travail ; Se fait tout seul ; Fini, il reste à le sortir.
+- **Un seul mot pour demander un ouvrage : « Commander »** (choix du créateur), dans la fenêtre, l'aide et les annonces.
+- Un atelier de plus : rien à dessiner, mais son titre dans `TITRES` (sans lui, le projet ne se construit pas). `tests/interface/atelier-gabarit.test.ts` lit la liste dans les règles et ouvre chacun ; `TOUS_LES_ATELIERS` et `unAtelier` (`src/jeu/banc/ateliers.ts`) les bâtissent.
+- Essais : `tests/interface/atelier.test.ts`, vue `atelier` de `scripts/essai-jeu.mjs`, pays préparé dans `src/jeu/banc/ateliers.ts`.

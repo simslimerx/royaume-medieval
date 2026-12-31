@@ -3,7 +3,7 @@ import type { Case } from '../../modele';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type CibleAgir, PAUSE } from './fiches';
-import { estMinerale, ficheMinerale } from './fours';
+import { estAtelier, estMinerale, ficheMinerale } from './fours';
 import { type Alerte, ID_JOUEUR, allerA, creuser, exploiterFilon, faireEffondrer, lancerFournee, lireEtages, lireFours, menerFournee, ordonner, roche } from './lectures';
 import { type PointRoche, aNommerDessous, ficheRoche, questionEffondrement } from './mine';
 import type { Travail } from './outils/pinceau';
@@ -55,12 +55,12 @@ export class RecolteMinerale extends Recolte {
     const dessous = cache ? (ficheRoche(this.pays, p) ? { roche: p } : null) : c;
     if (!this.active || !this.pays.simulation!.fours) return dessous;
     // Ce qui se tient devant un four passe avant lui ; la terre qu'il couvre, non.
-    if (dessous && !('point' in dessous || 'roche' in dessous || 'parcelleId' in dessous || 'sauvageId' in dessous)) return dessous;
+    if (dessous && !('point' in dessous || 'roche' in dessous || 'parcelleId' in dessous || 'enclosId' in dessous || 'preId' in dessous || 'sauvageId' in dessous)) return dessous;
     // Les feuilles d'un arbre voisin non plus : il faut alors être tout à fait dessus.
     const [o] = quoiSous(this.pays, p, { tolerance: dessous && 'sauvageId' in dessous ? 0 : this.session.camera.metres(6), genres: ['exterieur'] });
     // Le rouet, l'égouttoir et le moule à chandelles, dans une maison au toit ouvert.
     const [f] = quoiSous(this.pays, p, { tolerance: this.session.camera.metres(6), genres: ['meuble'], toitsOuverts: this.session.toitsOuverts() });
-    if (!dessous && f?.genre === 'meuble' && estMinerale(this.pays, f.meubleId)) return { meubleId: f.meubleId };
+    if ((!dessous || 'enclosId' in dessous) && f?.genre === 'meuble' && estMinerale(this.pays, f.meubleId)) return { meubleId: f.meubleId };
     return o?.genre === 'exterieur' && estMinerale(this.pays, o.exterieurId) ? { exterieurId: o.exterieurId } : dessous;
   }
   private sousTerre(p: Vec): CibleAgir | null {
@@ -87,6 +87,20 @@ export class RecolteMinerale extends Recolte {
   override nommer(c: CibleAgir, ici: Vec): void {
     if (this.aSaFiche(c)) return this.ouvrir(c, ici);
     super.nommer(c, ici);
+  }
+
+  /** Un atelier : tenir le doigt ouvre la même fenêtre que le toucher, sans petit menu. */
+  override derouler(c: CibleAgir, ici: Vec, ecran: Vec, modifiable: boolean, tenue = true): boolean {
+    const id = 'exterieurId' in c ? c.exterieurId : 'meubleId' in c ? c.meubleId : null;
+    if (id === null || !estAtelier(this.pays, id)) return super.derouler(c, ici, ecran, modifiable, tenue);
+    this.ouvrir(c, ici);
+    this.session.vibrer(12);
+    return true;
+  }
+  override get atelier(): string | null {
+    const c = this['cible'];
+    const id = c && 'exterieurId' in c ? c.exterieurId : c && 'meubleId' in c ? c.meubleId : null;
+    return id !== null && estAtelier(this.pays, id) ? id : null;
   }
 
   // ───────────── Ce que l'on en dit, et ce que l'on en fait ─────────────
@@ -172,7 +186,7 @@ export class RecolteMinerale extends Recolte {
         return menerFournee(etat, id).ok ? { ...base, bouton: four[1] === 'pret' ? (mots ? 'Sortir' : 'La sortir') : 'M’en occuper', dit, ordre: (e) => menerFournee(e, id) } : null;
       }
       const meule = vue?.fours.find((f) => f.type === 'meule_charbon' && f.bati && !f.fournee && f.offres.some((o) => o.possible));
-      if (meule) return { ...base, bouton: 'Faire du charbon', dit: 'Ta meule à charbon est lancée.', ordre: (e) => lancerFournee(e, { objetId: meule.objetId, recette: 'charbon_bois' }) };
+      if (meule) return { ...base, bouton: 'Commander du charbon', dit: 'C’est commandé à ta meule à charbon.', ordre: (e) => lancerFournee(e, { objetId: meule.objetId, recette: 'charbon_bois' }) };
       return objet === undefined ? null : { ...base, bouton: 'Voir', voir: objet };
     }
     if (a.id.startsWith('filon:')) {

@@ -642,7 +642,7 @@ describe('le champ', () => {
     expect(ligne(t, 'champ').sorte).toBe('demandee');
     for (let i = 0; i < 20 && champs(etat(t))[0]!.phase !== 'pousse'; i++) heures(t, 12);
     expect(fiche(t).avance!.texte).toMatch(/^Mûr dans \d+ jours environ$/);
-    expect(lireRoyaume(etat(t))!.ouvrages[0]!.detail).toMatch(/^Mûr dans/);
+    expect(lireRoyaume(etat(t))!.champs.poussent[0]!.detail).toMatch(/^Mûr dans/);
   });
 });
 
