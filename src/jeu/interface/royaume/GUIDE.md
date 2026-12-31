@@ -90,6 +90,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 
 ## Équipement (`page-equipement.ts`, `habiller.ts`, `donnees-habits.ts` ; styles : `equipement.css`)
 
+- Les décisions du créateur : `docs/DECISIONS-EQUIPEMENT.md`.
 - `lireTenue(etat).montrer` faux (ni habit ni bijou dans la partie, et personne ne te refuse) : la page ne montre que les outils. Un refus s'explique toujours, même sans rien à mettre. Sinon, « Outils », « Habits et bijoux », « Comment on te reçoit ». « À faire » ne parle que des outils.
 - `creerHabiller(o)(lirePlaces(etat, id), { groupe, toi, mal })` : les six places et le choix **sous** elles. Sert aussi à « Habiller », dans Mes gens. Les cases ont une hauteur fixe : ne rien y mettre qui les agrandisse.
 - Rien ne bouge sous le doigt : passer par `o.agirSurPlace` (la réponse n'est que pour la voix, sauf un refus ou des bras pleins, qui se posent par-dessus) ; `peindre` laisse assez de bas à une page qui raccourcit.
