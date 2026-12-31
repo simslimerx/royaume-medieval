@@ -7,8 +7,11 @@ export function poserLeFil(fil: HTMLElement, { haut, vue, total, defil }: { haut
   Object.assign(fil.style, { top: `${haut + 3 + ((vue - 6 - long) * Math.max(0, Math.min(1, defil / reste)))}px`, height: `${long}px` });
 }
 
-/** Montre par un fondu, du côté où il reste des choses à voir, qu'une barre défile. `fil` : et par un petit trait, dans la fenêtre qui la contient. */
-export function indiquerSuite(el: HTMLElement, fil?: HTMLElement): void {
+/**
+ * Montre par un fondu, du côté où il reste des choses à voir, qu'une barre défile. `fil` : et par un petit trait, dans la fenêtre qui la contient.
+ * `tenu` : la hauteur d'un titre qui reste en haut de ce qui défile ; le trait commence dessous.
+ */
+export function indiquerSuite(el: HTMLElement, fil?: HTMLElement, tenu: () => number = () => 0): void {
   tirerALaSouris(el);
   let prevu = false;
   const mesurer = (): void => {
@@ -19,7 +22,8 @@ export function indiquerSuite(el: HTMLElement, fil?: HTMLElement): void {
     el.dataset.sens = enLigne ? 'x' : 'y';
     el.classList.toggle('suite-avant', total > 1 && place > 4);
     el.classList.toggle('suite-apres', total > 1 && place < total - 4);
-    if (fil) poserLeFil(fil, { haut: el.offsetTop, vue: el.clientHeight, total: el.scrollHeight, defil: el.scrollTop });
+    const t = fil ? tenu() : 0;
+    if (fil) poserLeFil(fil, { haut: el.offsetTop + t, vue: el.clientHeight - t, total: el.scrollHeight - t, defil: el.scrollTop });
   };
   const planifier = (): void => {
     if (prevu) return;
