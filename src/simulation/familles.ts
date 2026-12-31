@@ -41,7 +41,7 @@ import { aUnePorte, batiDe, coutCase, pointCase } from './grille';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, grille, mettre, parEtat, retirer } from './monde';
 import { type ResultatTache, commander } from './taches';
-import { type Regard, deplaire, direAttente, refusDeTenue, regardDeFamille } from './tenue';
+import { type Regard, deplaire, direAttente, habitDemande, refusDeTenue, regardDeFamille } from './tenue';
 import { eauLaPlusProche, estCreusee } from './terre';
 import { trouverEntree } from './visites';
 import { toutEmporter } from './habits';
@@ -489,7 +489,7 @@ export const appelerFamille = (recu: EtatJeu, metier: IdMetier): ResultatTache =
     if (m.sim.familles.familles.some(enChemin)) return { raison: 'Une famille est déjà là : réponds-lui d’abord.' };
     const empeche = empechement(m);
     if (empeche) return { raison: empeche };
-    const prix = METIERS[metier].salaire * ANNONCE.salaires;
+    const prix = fraisDeRoute(metier);
     if (m.sim.pieces < prix) return { raison: `Il faut ${prix} pièces pour les frais de route.` };
     m.sim.pieces -= prix;
     const [a, b] = ANNONCE.reponse;
@@ -574,19 +574,32 @@ const comptantDe = (f: Pick<Famille, 'bourse'>, prix: number): { comptant: numbe
 /** Ce qui reste dû, et la part de chaque versement : seize en deux ans. */
 const aCredit = (prix: number, comptant: number): Pick<TerreFamille, 'du' | 'part'> => (prix > comptant ? { du: prix - comptant, part: (prix - comptant) / ((CREDIT.ans * JOURS_ANNEE) / JOURS_VERSEMENT) } : {});
 const pretAEntendre = (f: Famille | undefined): f is Famille => f?.etape === 'attend' || f?.etape === 'arrive';
-/** Ceux qui ne passent jamais d'eux-mêmes : une annonce les a fait venir, et leur route est payée. */
-const appelee = (f: Famille): boolean => METIERS_FAMILLES.find((x) => x.metier === f.metier)?.poids === 0;
-/** Ce qu'ils attendent de ton habit quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît ; ceux que tu as fait venir s'installent quoi que tu portes. */
-const quiVeutVenir = (m: Monde, f: Famille): Regard | null => (f.fondateur || appelee(f) ? null : regardDeFamille(m, f));
+/** Ce que coûte une annonce pour ce métier : les frais de route. */
+const fraisDeRoute = (metier: IdMetier): number => METIERS[metier].salaire * ANNONCE.salaires;
+/** Ceux qui ne passent jamais d'eux-mêmes : une annonce, payée, les a fait venir. */
+const appelee = (f: Famille): boolean => !f.fondateur && METIERS_FAMILLES.find((x) => x.metier === f.metier)?.poids === 0;
+/** Ce qu'ils attendent de ton habit quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît. */
+const quiVeutVenir = (m: Monde, f: Famille): Regard | null => (f.fondateur ? null : regardDeFamille(m, f));
+/** Ton habit leur déplaît. Ceux qu'une annonce a fait venir reprennent la route, et ce qu'elle a coûté t'est rendu (décision du créateur) ; une seule fois : ils ne sont plus là pour refuser encore. Null : ils veulent bien. */
+function refusDHabit(m: Monde, f: Famille): { raison: string } | { avis: string } | null {
+  const r = quiVeutVenir(m, f);
+  const raison = refusDeTenue(m, r);
+  if (!r || !raison) return null;
+  if (!appelee(f)) return { raison };
+  const prix = fraisDeRoute(f.metier);
+  m.sim.pieces += prix;
+  changer(m, repartir(m, f.etape === 'arrive' ? enCours(m, f) : f));
+  return { avis: `Les ${f.nom} n’ont pas voulu s’installer : porte l’habit de ton rang, au moins ${habitDemande(r)}. Tes ${prix} pièces te sont rendues.` };
+}
 /** Leur donne cette terre, louée ou vendue. Vendue, leurs pièces viennent dans ta bourse : elles arrivent du dehors avec eux. */
 export const installerFamille = (recu: EtatJeu, id: string, facon: Exclude<FaconFamille, 'maison'>, p: Parcelle): ResultatTache =>
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: PARTIS };
-    const tenue = refusDeTenue(m, quiVeutVenir(m, f));
-    if (tenue) return { raison: tenue };
     const t = trierParcelle(m.etat, id, p)!;
     if (!t.valide) return { raison: t.raison!, ...(t.refusees.length && { zone: t.refusees.slice(0, 1).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })) }) };
+    const non = refusDHabit(m, f);
+    if (non) return non;
     if (facon === 'vendue' && !t.peutAcheter) return { raison: `Ils n’ont que ${f.bourse} pièces : il en faut ${t.comptant}, le tiers du prix. Loue-la-leur, ou trace plus petit.` };
     const ici = f.etape === 'arrive' ? enCours(m, f) : delaOuIlEst(m, f);
     const de = ici.trajet!.points.at(-1)!;
@@ -630,10 +643,10 @@ export const logerFamille = (recu: EtatJeu, id: string, maisonId: string, vendre
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: PARTIS };
-    const tenue = refusDeTenue(m, quiVeutVenir(m, f));
-    if (tenue) return { raison: tenue };
     const refus = refusLogement(m.etat, maisonId);
     if (refus) return { raison: refus };
+    const non = refusDHabit(m, f);
+    if (non) return non;
     const prix = vendre ? prixDeMaison(m.etat, maisonId) : 0;
     const { comptant, peutAcheter } = comptantDe(f, prix);
     if (vendre && !peutAcheter) return { raison: `Ils n’ont que ${f.bourse} pièces : il en faut ${comptant}, le tiers du prix. Loue-la-leur.` };
@@ -805,7 +818,7 @@ export const lireFamilles = parEtat((recu: EtatJeu): VueFamilles | null => {
     ? 'Une famille voudrait venir. Il lui faut une terre libre d’au moins 7 m de côté ou une maison vide, et de l’eau à moins de 100 m de chez toi.' : dans !== null ? `Une famille pourrait se présenter dans ${dans} jour${e(dans)} environ.` : 'On parle de ton domaine. Des familles cherchent une terre.');
   const raisonAnnonce = s.appel ? undefined : demande ? 'Une famille est déjà là : réponds-lui d’abord.' : empeche ?? (babillards(m.etat).length ? undefined : 'Pose d’abord un babillard : c’est là que l’annonce se cloue.');
   return {
-    laissees: lireLaissees(m.etat), familles, demande, permises: famillesPermises(niveauDe(m)), phrase, annonces: METIERS_FAMILLES.map(({ metier }) => ({ metier, nom: METIERS[metier].nom, prix: METIERS[metier].salaire * ANNONCE.salaires })),
+    laissees: lireLaissees(m.etat), familles, demande, permises: famillesPermises(niveauDe(m)), phrase, annonces: METIERS_FAMILLES.map(({ metier }) => ({ metier, nom: METIERS[metier].nom, prix: fraisDeRoute(metier) })),
     ...(s.appel && { appel: METIERS[s.appel.metier].nom }), ...(raisonAnnonce && { raisonAnnonce }),
   };
 });

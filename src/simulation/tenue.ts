@@ -71,6 +71,8 @@ function direRemede(m: Sim, r: Regard): string {
   const la = IDS_HABITS.filter((h) => HABITS[h].cran >= HABITS[habit].cran && enReserve(m, h, ID_JOUEUR) > 0).sort((a, b) => HABITS[b].cran - HABITS[a].cran)[0];
   return `Mets au moins ${HABITS[habit].un}${la ? ` : tu ${la === habit ? 'en as un' : `as ${HABITS[la].un}`} en réserve` : tard ? ` : tu pourras en coudre un au niveau ${niveau}` : ', à coudre à la table de couture'}.`;
 }
+/** Le moins que l'on puisse mettre pour être reçu de lui : « un habit de paysan libre ». */
+export const habitDemande = (r: Regard): string => HABITS[HABIT_DU_CRAN[Math.max(1, r.attend - TENUE.refus + 1) - 1]!].un;
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
 export function refusDeTenue(m: Sim, r: Regard | null): string | null {
   if (!r || r.ouvert || r.rang <= rangDe(m) || ecartDe(m, r) < TENUE.refus || !peutCoudre(m)) return null;
