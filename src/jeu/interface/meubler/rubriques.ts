@@ -1,3 +1,4 @@
+import { estVitree } from '../lectures';
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import { JOURS_ANNEE } from '../../../carte/contrat';
 import { MEUBLES } from '../../../donnees/meubles';
@@ -184,7 +185,7 @@ export function recetteBatir(source: SourceBatir, id: string): string {
 export function utiliteBatir(source: SourceBatir, id: string): string {
   if (source === 'mur') return 'Mur, muret ou cloison à tracer.';
   if (source === 'sol') return SOLS[id]?.dehors ? 'Sol, chemin, route ou cour à peindre dehors. On y marche plus vite que dans l’herbe.' : 'Sol de la maison.';
-  if (source === 'ouverture') return typeDuStyle(id) === 'fenetre' ? 'Fait entrer la lumière.' : sorteBatir(source, id)?.id === PORTILLON ? 'Pour entrer et sortir, dans un muret.' : 'Pour entrer et sortir.';
+  if (source === 'ouverture') return typeDuStyle(id) === 'fenetre' ? (estVitree(id) ? 'Vitrée : fait entrer la lumière et garde la chaleur. On s’y réveille de meilleure humeur.' : 'Sans vitre : fait entrer la lumière.') : sorteBatir(source, id)?.id === PORTILLON ? 'Pour entrer et sortir, dans un muret.' : 'Pour entrer et sortir.';
   const dure = TOITS_USES[id]?.jours;
   return `Couvre la maison.${dure ? ` Neuf, il tient environ ${String(Math.round((dure / JOURS_ANNEE) * 2) / 2).replace('.', ',')} ans.` : ''}`;
 }

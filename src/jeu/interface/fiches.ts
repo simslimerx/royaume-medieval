@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, lireVitres, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
 } from './lectures';
@@ -281,10 +281,18 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 }
 
 /** Une maison finie : son toit, et y aller. */
+/** Ce que ses vitres apportent à une maison, ou ce qu'elles y apporteraient. */
+function infosVitres(etat: EtatJeu, id: string): InfoFiche[] {
+  const v = lireVitres(etat, id);
+  if (!v) return [];
+  const { fenetres: n, vitrees: k } = v;
+  return [{ texte: !k ? 'Aucune fenêtre vitrée. Le verre garde la chaleur.' : k < n ? `${k} fenêtre${k > 1 ? 's' : ''} vitrée${k > 1 ? 's' : ''} sur ${n} : un peu moins de froid.` : `${n > 1 ? 'Toutes les fenêtres sont vitrées' : 'Fenêtre vitrée'} : moins de froid, un meilleur réveil, un peu d’estime.` }];
+}
 function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
   const etable = infosEtable(etat, id);
   const h = etat.maisons.find((m) => m.id === id);
-  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(etable && { infos: etable.infos, resume: etable.infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  const infos = [...(etable?.infos ?? []), ...infosVitres(etat, id)];
+  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(infos.length && { infos, resume: infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -575,7 +583,9 @@ function ficheBattant(etat: EtatJeu, id: string): Fiche | null {
   const b = battantDe(etat, id);
   if (!b) return null;
   const nom = b.genre === 'portail' ? 'Portail' : b.genre === 'volet' ? 'Volets' : 'Porte';
-  return { titre: nom, lignes: [
+  // Une fenêtre à vitres n'a pas de battant : c'est la fiche de sa maison qui la compte.
+  const sansVitre = b.genre === 'volet' && !!etat.simulation?.roles;
+  return { titre: nom, ...(sansVitre && { infos: [{ texte: 'Sans vitre. Pour la vitrer : Construire, touche la fenêtre, puis Modèle.' }] }), lignes: [
     { id: 'battant', nom: 'Ouvrir ou fermer', bouton: 'Ouvrir', detail: '', sorte: 'proposee', geste: 'battant' },
     ...(b.genre === 'volet' ? [] : [{ id: 'barrer', nom: b.barree ? 'Débarrer' : 'Barrer', bouton: b.barree ? 'Débarrer' : 'Barrer', detail: b.barree ? 'On peut de nouveau l’ouvrir.' : 'Personne ne l’ouvre plus.', sorte: 'proposee' as const, geste: 'barrer' as const }]),
   ] };

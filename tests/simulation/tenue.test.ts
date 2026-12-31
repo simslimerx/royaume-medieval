@@ -34,6 +34,8 @@ function vetir(e: EtatJeu, habit: IdHabit | null, id: string = S.ID_JOUEUR): Eta
   const { [id]: _avant, ...autres } = e.simulation!.roles!.habits ?? {};
   return avecSim(e, { roles: { ...e.simulation!.roles!, habits: { ...autres, ...(habit && { [id]: habit }) } } });
 }
+/** L'habit que réclame un refus. */
+const demande = (raison: string): IdHabit => IDS_HABITS.find((h) => raison.includes(`Mets au moins ${HABITS[h].un}`))!;
 const auCran = (e: EtatJeu, cran: number, id?: string): EtatJeu => vetir(e, cran ? HABIT_DU_CRAN[cran - 1]! : null, id);
 /** Une seule famille, de ce métier, dans une maison de cette catégorie : on la meuble jusqu'à ce qu'elle y soit. */
 function chez(metier: IdMetier, cran = 1, plus: Partial<S.CompteFamille> = {}): EtatJeu {
@@ -74,7 +76,7 @@ describe('entrer dans la règle', () => {
     expect([encore.simulation!.roles, encore.simulation!.bilan]).toEqual([s.roles, s.bilan]);
     expect(peupler(relu(vetir(e, null))).simulation!.roles!.habits).toEqual({});
     // On le dit, un jour durant.
-    expect(S.alertes(e).find((a) => a.id === 'tenue')!.phrase).toBe(`Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[habit].un}, à la mesure de ton rang. Ta fiche dit où l’on te reçoit bien.`);
+    expect(S.alertes(e).find((a) => a.id === 'tenue')!.phrase).toBe(`Les gens regardent maintenant ton habit. Le tien est offert : ${HABITS[habit].un}, à la mesure de ton rang. La page Équipement dit où l’on te reçoit bien.`);
     expect(alertesTenue(ouvrir(S.avancer(e, 25)))).toEqual([]);
   });
   it('qui porte déjà un habit garde le sien', () => {
@@ -143,8 +145,8 @@ describe('un cran, deux crans', () => {
 
 describe('le refus est net', () => {
   it('d’un rang au-dessus du tien, et deux crans trop bas : à chaque fois, avec ce qu’il faut mettre', () => {
-    const e = auRang(chez('potier', 4), 2, 7);
-    for (const cran of [0, 1, 2]) for (let k = 0; k < 3; k++) expect(refus(acheter(auCran(e, cran), 'poterie'))).toBe(`Les ${familles(e)[0]!.nom} ne te reçoivent pas dans cette tenue : mets au moins un habit de gens de métier.`);
+    const e = auRang(chez('potier', 4), 2, 8);
+    for (const cran of [0, 1, 2]) for (let k = 0; k < 3; k++) expect(refus(acheter(auCran(e, cran), 'poterie'))).toBe(`Les ${familles(e)[0]!.nom} attendent un habit de bourgeois et ne te reçoivent pas dans cette tenue. Mets au moins un habit de gens de métier, à coudre à la table de couture.`);
     expect(refus(acheter(vetir(e, 'habits_chauds'), 'poterie'))).toMatch(TENUE_DITE);
     for (const cran of [3, 4, 6]) ok(acheter(auCran(e, cran), 'poterie'));
     // Refuser ne coûte rien : ni pièces, ni estime.
@@ -161,10 +163,10 @@ describe('le refus est net', () => {
     expect(refus(S.commanderMeuble(auCran(e, 1), m.type))).toMatch(TENUE_DITE);
     ok(S.commanderMeuble(auCran(e, 3), m.type));
     const b = auRang(chez('boutiquier'), 2, 7);
-    expect(refus(S.acheterAuVillage(auCran(b, 1), 'boutique', 'poterie', 1))).toBe('Le boutiquier ne te reçoit pas dans cette tenue : mets au moins un habit de paysan libre.');
+    expect(refus(S.acheterAuVillage(auCran(b, 1), 'boutique', 'poterie', 1))).toBe('Le boutiquier attend un habit de gens de métier et ne te reçoit pas dans cette tenue. Mets au moins un habit de paysan libre, à coudre à la table de couture.');
     ok(S.acheterAuVillage(auCran(b, 2), 'boutique', 'poterie', 1));
   });
-  it('JAMAIS sans remède : à tout niveau où quelqu’un refuse, l’habit demandé se coud, et ses matières se trouvent', () => {
+  it('jamais sans dire le remède : à tout niveau où quelqu’un refuse, l’habit demandé se coud ou l’on dit à quel niveau, et ses matières se trouvent', () => {
     const e = chez('potier', 4);
     const b = chez('boutiquier');
     const chasse = new Set(Object.values(FICHES_GIBIER).flatMap((g) => Object.keys(g.donne)));
@@ -177,7 +179,8 @@ describe('le refus est net', () => {
       for (const raison of [...raisons, ...(seigneur ? [seigneur] : [])]) {
         expect(raison).toMatch(TENUE_DITE);
         refuses.push(niveau);
-        const habit = IDS_HABITS.find((h) => raison.endsWith(`${HABITS[h].un}.`))!;
+        const habit = demande(raison);
+        if (!achetableAuNiveau(`habit/${habit}`, niveau)) { expect([niveau, habit]).toEqual([7, 'habits_metier']); continue; }
         expect(S.estOffert(vu(e), 'meuble/table_couture').permis && niveau >= TENUE.des, `niveau ${niveau}`).toBe(true);
         // Une vraie source, à ce niveau : le marchand, la chasse, un atelier que l'on peut poser, ou la mine.
         const passages = new Set(Array.from({ length: 40 }, (_, k) => Object.keys(attendues(k * 6 + 4, niveau))).flat());
@@ -194,6 +197,28 @@ describe('le refus est net', () => {
     const jeune = auRang(e, 2, 6);
     expect(paye(auCran(jeune, 0), 'poterie', 100) / paye(auCran(jeune, 4), 'poterie', 100)).toBeCloseTo(1.1, 1);
     expect(S.lireFamilles(auCran(jeune, 0))!.familles[0]!.phrase).toMatch(/10 % moins bons/);
+  });
+  it('chacun demande l’habit de son rang, même avant que l’on sache le coudre : la phrase dit à quel niveau, et ces trous sont ceux-ci', () => {
+    const e = chez('potier');
+    const trous: Record<number, number[]> = {};
+    for (let niveau = 1; niveau <= 30; niveau++) for (const attend of [3, 4, 5, 6]) {
+      const x = auCran(auRang(e, Math.ceil(niveau / 5), niveau), 0);
+      const voisin = { id: 'x', nom: 'Le voisin', attend, rang: attend };
+      const raison = refusDeTenue(ouvrir(x), voisin);
+      expect(!!raison, `niveau ${niveau}, rang ${attend}`).toBe(niveau >= TENUE.des && Math.ceil(niveau / 5) < attend);
+      if (!raison) continue;
+      const habit = demande(raison);
+      expect(HABITS[habit].cran).toBe(attend - 1);
+      expect(raison).toContain(`Le voisin attend ${HABITS[HABIT_DU_CRAN[attend - 1]!].un} et `);
+      const des = S.niveauObjet(`habit/${habit}`)! - 3;
+      if (niveau < des) (trous[attend] ??= []).push(niveau);
+      expect(raison.endsWith(niveau < des ? ` : tu pourras en coudre un au niveau ${des}.` : ', à coudre à la table de couture.'), raison).toBe(true);
+      // Il suffit de le mettre ; en réserve, on le dit.
+      expect(refusDeTenue(ouvrir(vetir(x, habit)), voisin)).toBeNull();
+      expect(refusDeTenue(ouvrir(donner(x, habit, 1, { x: x.simulation!.personnes[0]!.x, y: x.simulation!.personnes[0]!.y })), voisin)).toMatch(/ : tu en as un en réserve\.$/);
+    }
+    const de = (a: number, b: number): number[] => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+    expect(trous).toEqual({ 4: [7], 5: de(7, 12), 6: de(7, 17) });
   });
   it('ni dans une partie neuve, ni dans une ancienne, quand on ne peut pas coudre', () => {
     const dossier = (f: string): string[] => Object.values((JSON.parse(readFileSync(new URL(`../interface/${f}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties);
@@ -251,11 +276,11 @@ describe('ceux qui ont leur règle à eux', () => {
     }
   });
   it('le seigneur attend l’habit de ton rang : un prêt, un nouveau rang', () => {
-    expect(refus(S.emprunter(riche(3, 1), 'suzerain', 100, gage(riche(3, 1))))).toBe('Le seigneur ne te reçoit pas dans cette tenue : mets au moins un habit de paysan libre.');
+    expect(refus(S.emprunter(riche(3, 1), 'suzerain', 100, gage(riche(3, 1))))).toBe('Le seigneur attend un habit de gens de métier et ne te reçoit pas dans cette tenue. Mets au moins un habit de paysan libre, à coudre à la table de couture.');
     expect(S.devisPret(riche(3, 2), 'suzerain', 100, gage(riche(3, 2)))).toMatchObject({ interets: 15 });
     expect(S.devisPret(riche(3, 3), 'suzerain', 100, gage(riche(3, 3)))).toMatchObject({ interets: 10 });
     const propose = (cran: number): EtatJeu => { const e = riche(4, cran); return avecSim(e, { pieces: 9e6, richesse: { ...e.simulation!.richesse!, rang: 4, niveau: 20 }, lettres: [{ id: 'lettre-1', genre: 'rang', rang: 5, surface: 0, recue: e.simulation!.pas }] }); };
-    for (const cran of [0, 1, 2]) expect(refus(S.accepterRang(propose(cran)))).toBe('Le seigneur ne te reçoit pas dans cette tenue : mets au moins un habit de gens de métier.');
+    for (const cran of [0, 1, 2]) expect(refus(S.accepterRang(propose(cran)))).toBe('Le seigneur attend un habit de bourgeois et ne te reçoit pas dans cette tenue. Mets au moins un habit de gens de métier, à coudre à la table de couture.');
     for (const cran of [3, 4]) expect(ok(S.accepterRang(propose(cran))).etat.simulation!.richesse!.rang).toBe(5);
     // Le premier rang se prend dans la tenue de tous les jours.
     const premier = avecSim(propose(0), { richesse: { ...propose(0).simulation!.richesse!, rang: 1, niveau: 5 }, lettres: [{ id: 'lettre-1', genre: 'rang', rang: 2, surface: 0, recue: 1 }] });
@@ -285,7 +310,7 @@ describe('ton conjoint n’est pas jugé', () => {
   it('installer une famille : seul ton habit compte, quel que soit le sien', () => {
     const e = demande();
     const nom = familles(e)[0]!.nom;
-    for (const elle of [0, 1, 3]) expect(refus(installer(auCran(auCran(e, 1), elle, ALIX)))).toBe(`Les ${nom} ne te reçoivent pas dans cette tenue : mets au moins un habit de paysan libre.`);
+    for (const elle of [0, 1, 3]) expect(refus(installer(auCran(auCran(e, 1), elle, ALIX)))).toBe(`Les ${nom} attendent un habit de gens de métier et ne te reçoivent pas dans cette tenue. Mets au moins un habit de paysan libre, à coudre à la table de couture.`);
     for (const elle of [0, 1, 6]) ok(installer(auCran(auCran(e, 2), elle, ALIX)));
     // Une famille ordinaire n'attend rien : on ne la perd jamais pour un habit.
     ok(installer(regler(avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((f) => ({ ...f, metier: 'paysan' as const })) } }), {})));
@@ -296,12 +321,12 @@ describe('ton conjoint n’est pas jugé', () => {
     ok(acheter(auCran(auCran(avec, 3), 0, ALIX), 'poterie'));
   });
   it('la cour à l’enfant d’une famille : refusée en haillons, permise une fois vêtu', () => {
-    let e = auRang(chez('potier', 4), 2, 7);
+    let e = auRang(chez('potier', 4), 2, 8);
     const f = familles(e)[0]!;
     const { pas } = e.simulation!;
     const elle: S.Membre = { id: `${f.id}/9`, nom: 'Mahaut', sexe: 'femme', ne: pas - Math.round(24 * 48 * 1440), parents: [f.membres[0]!.id] };
     e = avecSim(regler(e, {}, { membres: [...f.membres, elle] }), { lignee: { enfants: [], nes: 0, livre: [], cours: { [elle.id]: { barre: 100, maj: pas } } }, familles: { ...regler(e, {}, { membres: [...f.membres, elle] }).simulation!.familles!, village: { ...village(e), estime: 90 }, prochaine: 9e8 } });
-    for (const cran of [0, 2]) { expect(refus(S.sePromener(auCran(e, cran), elle.id))).toMatch(TENUE_DITE); expect(refus(S.demanderEnMariage(auCran(e, cran), elle.id))).toMatch(/^Les .* ne te reçoivent pas dans cette tenue : mets au moins un habit de gens de métier\.$/); }
+    for (const cran of [0, 2]) { expect(refus(S.sePromener(auCran(e, cran), elle.id))).toMatch(TENUE_DITE); expect(refus(S.demanderEnMariage(auCran(e, cran), elle.id))).toMatch(/^Les .* attendent un habit de bourgeois et ne te reçoivent pas dans cette tenue\. Mets au moins un habit de gens de métier, à coudre/); }
     const promener = S.sePromener(auCran(e, 3), elle.id);
     if (!promener.ok) expect(promener.raison).not.toMatch(TENUE_DITE);
     const oui = S.demanderEnMariage(auCran(e, 3), elle.id);
@@ -323,10 +348,24 @@ describe('ton conjoint n’est pas jugé', () => {
 describe('ce qui se lit', () => {
   it('pour la page Équipement : les six catégories, bien reçu, plus cher ou refusé ; le personnage seul', () => {
     const mots = (e: EtatJeu): string[] => S.lirePlaces(e, S.ID_JOUEUR)!.accueil!.map((x) => x.accueil);
-    const e = auRang(chez('potier'), 2, 7);
+    const e = auRang(chez('potier'), 2, 8);
     expect(mots(auCran(e, 2))).toEqual(['bien', 'bien', 'cher', 'refus', 'refus', 'refus']);
+    // Au niveau 7, l'habit de gens de métier ne se coud pas encore : on l'exige quand même (décision du créateur).
+    expect(mots(auCran(auRang(e, 2, 7), 2))).toEqual(['bien', 'bien', 'cher', 'refus', 'refus', 'refus']);
     expect(mots(auCran(auRang(e, 2, 6), 2))).toEqual(['bien', 'bien', 'cher', 'cher', 'cher', 'cher']);
     expect(mots(auCran(auRang(e, 4, 16), 1))).toEqual(['bien', 'cher', 'cher', 'cher', 'refus', 'refus']);
+    // À tout niveau, la page dit la même chose que le refus : qui, quoi mettre, et à quel niveau si l'on ne sait pas encore le coudre.
+    for (let niveau = 1; niveau <= 30; niveau++) for (const cran of [0, 2, 3]) {
+      const x = auCran(auRang(e, Math.ceil(niveau / 5), niveau), cran);
+      for (const l of S.lirePlaces(x, S.ID_JOUEUR)!.accueil!) {
+        const raison = refusDeTenue(ouvrir(x), { id: 'x', nom: 'Le voisin', attend: l.cran, rang: l.cran });
+        expect(l.accueil === 'refus').toBe(!!raison);
+        expect(l.remede).toBe(raison ? raison.slice(raison.indexOf('Mets')) : undefined);
+        if (!raison) continue;
+        const des = S.niveauObjet(`habit/${demande(raison)}`)! - 3;
+        expect(l.remede!.endsWith(`au niveau ${des}.`), `niveau ${niveau}`).toBe(niveau < des);
+      }
+    }
     const v = S.lirePlaces(auCran(e, 4), S.ID_JOUEUR)!;
     expect([v.recu, v.accueil!.map((x) => x.nom), v.accueil!.map((x) => x.prix)]).toEqual(['Reçu partout, jusque chez les bourgeois.', S.RANGS.map((r) => r.nom), [0, 0, 0, 0, 0.05, 0.1]]);
     const elle = S.lirePlaces(maries(unFoyer()), ALIX)!;
@@ -336,7 +375,7 @@ describe('ce qui se lit', () => {
   it('sur ta fiche : où l’on te reçoit ; sur celle d’une famille : ce qu’elle attend', () => {
     const e = auRang(chez('potier', 4), 2, 7);
     const lire = (c: number): string => S.lireFamilles(auCran(e, c))!.familles[0]!.phrase;
-    expect(lire(1)).toBe('Ils vivent chez eux. Ils attendent un habit de bourgeois : ils ne te reçoivent pas dans cette tenue, sauf pour des vivres, du bois ou des outils.');
+    expect(lire(1)).toBe('Ils vivent chez eux. Ils attendent un habit de bourgeois : ils ne te reçoivent pas dans cette tenue, sauf pour des vivres, du bois ou des outils. Mets au moins un habit de gens de métier : tu pourras en coudre un au niveau 8.');
     expect(lire(3)).toBe('Ils vivent chez eux. Ils attendent un habit de bourgeois : leurs prix sont 5 % moins bons pour toi.');
     expect(lire(4)).toBe('Ils vivent chez eux. Ils attendent un habit de bourgeois : le tien convient.');
     expect(S.lireFamilles(dAvant(e))!.familles[0]!.phrase).toBe('Ils vivent chez eux.');

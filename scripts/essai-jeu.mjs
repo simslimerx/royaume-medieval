@@ -8448,13 +8448,13 @@ async function equipement(vue) {
     await partieA(g.peu);
     await o.lire(() => window.jeu.session.ouvrirRoyaume());
     await o.attendre(600);
-    verifier(/Les \S+ refusent de te parler Mets un habit de gens de métier Voir/.test(await page()), `« Aujourd’hui » le dit (${await page()})`);
+    verifier(/Les \S+ refusent de te parler Mets au moins un habit de gens de métier : tu en as un en réserve Voir/.test(await page()), `« Aujourd’hui » le dit (${await page()})`);
     await o.lire(() => document.querySelector('.royaume [data-cle="jour/habit"]').scrollIntoView({ block: 'center' }));
     await photo('aujourdhui', taille);
     await toucherCle(o, 'jour/habit');
     await o.attendre(700);
     verifier(/^Équipement /.test(await page()) && (await o.page.locator('.royaume [data-cle="place/joueur/habit"][aria-expanded="true"]').count()) === 1, `elle mène à l’habit (${await page()})`);
-    verifier(/Habit trop simple .*refusent de te parler : mets un habit de gens de métier/.test(await page()) && (await o.page.locator('[data-cle="place/joueur/habit"].mal-r').count()) === 1, 'en rouge à sa place, et dessous');
+    verifier(/Habit trop simple .*refusent de te parler\. Mets au moins un habit de gens de métier : tu en as un en réserve/.test(await page()) && (await o.page.locator('[data-cle="place/joueur/habit"].mal-r').count()) === 1, 'en rouge à sa place, et dessous');
     verifier(!(await o.page.locator('.royaume [data-cle="rangee/a-faire"]').count()) || !/habit/i.test(await o.page.locator('.royaume .a-faire-r').innerText()), '« À faire » ne parle que d’outils');
     await enHaut();
     await photo('refus-haut', taille);
@@ -8539,7 +8539,7 @@ async function equipement(vue) {
     await partieA(g.rien);
     await ecran('Domaine', 'Équipement');
     await surPlace('place/joueur/cou');
-    verifier(/Rien en réserve\./.test(await page()) && !/orfèvre|cou(?:dre|ture)|fabriqu/i.test(await page()), `rien en réserve (${await page()})`);
+    verifier(/Rien en réserve\./.test(await page()) && !/orfèvre|cou(?:dre|ture)|fabriqu/i.test(await o.page.locator('.places-porte').innerText()), `rien en réserve (${await page()})`);
     await photo('rien', taille);
     await o.contexte.close();
 
@@ -8550,8 +8550,13 @@ async function equipement(vue) {
     await o.attendre(600);
     await toucherCle(o, 'jour/habit');
     await o.attendre(700);
-    verifier(/Rien de mis .*Rien en réserve\. .*refusent de te parler : il te faut un habit de gens de métier/.test(await page()), `refusé sans rien à mettre (${await page()})`);
+    verifier(/Rien de mis .*Rien en réserve\. .*refusent de te parler\. Mets au moins un habit de gens de métier : tu pourras en coudre un au niveau \d+/.test(await page()), `refusé sans rien à mettre (${await page()})`);
     await tient('refusé sans rien à mettre');
+    // La phrase la plus longue : elle se lit en entier, sans rien pousser hors de l'écran, et les cases restent où elles sont.
+    await surPlace('place/joueur/manteau');
+    await o.lire(() => document.querySelector('.refuse-recu').scrollIntoView({ block: 'end' }));
+    const phrase = await o.lire(() => { const [r, c] = ['.refuse-recu', '.royaume .contenu'].map((q) => document.querySelector(q).getBoundingClientRect()); return r.left >= c.left && r.right <= c.right && r.bottom <= c.bottom + 1 && r.top >= c.top; });
+    verifier(phrase, 'la phrase du refus se lit en entier');
     await photo('nu', taille);
     await o.contexte.close();
 

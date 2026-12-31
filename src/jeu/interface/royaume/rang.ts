@@ -23,7 +23,7 @@ const s = (n: number): string => (n > 1 ? 's' : '');
 /** Ce que l'on ne pose pas soi-même ne se liste pas : l'annonce du jeu fait de même. */
 const TITRES: Readonly<Partial<Record<FamilleObjet, readonly [string, NomIcone]>>> = {
   meuble: ['Meubles', 'meubler'], dehors: ['Dehors', 'jardin'], cloture: ['Clôtures et portails', 'portail'], nature: ['Plantes', 'ble'], outil: ['Outils', 'marteau'], mur: ['Murs', 'mur'], sol: ['Sols', 'sol'], toit: ['Toits', 'toit'],
-  ouverture: ['Portes et fenêtres', 'porte'], finition: ['Finitions', 'pinceau'], garniture: ['Garnitures', 'teinte'], prestige: ['Grands ornements', 'soleil'], bijou: ['Bijoux', 'commerce'],
+  ouverture: ['Portes et fenêtres', 'porte'], finition: ['Finitions', 'pinceau'], garniture: ['Garnitures', 'teinte'], prestige: ['Grands ornements', 'soleil'], bijou: ['Bijoux', 'commerce'], habit: ['Habits', 'moi'],
 };
 export interface Lot { famille: FamilleObjet; titre: string; icone: NomIcone; noms: string[] }
 /** Par sorte de choses, sans ce que le jeu ne montre pas encore (`CACHES`). */

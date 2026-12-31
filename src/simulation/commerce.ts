@@ -12,6 +12,7 @@ import { aFiler, champDans } from './champs';
 import { manqueEnTout } from './chantiers';
 import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
+import { IDS_HABITS } from './donnees/habits';
 import { COUPLE, ELEVAGE, type EspeceElevage } from './donnees/elevage';
 import type { Enclos } from './elevage-etat';
 import { babillardDe } from './embauche';
@@ -71,6 +72,12 @@ export function peutPayer(bourse: number, vendre: Contenu, deja: Contenu = {}, f
   const aPart = (c: Contenu): number => Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(c, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)).filter((n) => n > MARCHAND.bourse));
   return aPart(deja) > 0 ? bourse : bourse + aPart(vendre);
 }
+/** Ce qu'il peut devoir pour ce panier : l'habit le plus cher qu'on y met en vente, un seul, comme un chef-d'œuvre. Tout le reste tient dans sa bourse. */
+const enCredit = (vendre: Contenu, faveur: Faveur): number => Math.max(0, ...IDS_HABITS.filter((r) => quantite(vendre, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)));
+/** Ce qu'il doit, en six passages au plus. */
+export const dette = (reste: number): { reste: number; part: number } => ({ reste, part: Math.min(reste, Math.max(MARCHAND.versement, Math.ceil(reste / MARCHAND.passages))) });
+export const direCredit = (comptant: number, reste: number): string => `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(reste)}. Il t’en rendra ${dette(reste).part} à chaque passage, en six passages au plus.`;
+export const dejaEnDette = (reste: number): string => `Il te doit encore ${enPieces(reste)} : il ne prendra rien d’aussi cher avant de te les avoir rendues.`;
 /** Ses choses rares de ce passage : chacune vient une fois par saison, jamais deux ni zéro ; laquelle vient d'abord dépend du pays et de la saison. */
 function raretes(graine: number, jour: number): Contenu {
   const { jourDeSaison } = saisonLe(jour);
@@ -265,7 +272,7 @@ export interface VueMarchand {
   raison?: string;
   pieces: number;
   bourse: number;
-  /** Ce qu'il te doit encore, pour un chef-d'œuvre ; et ce qu'il vient d'en rendre, à ce passage. */
+  /** Ce qu'il te doit encore, pour un chef-d'œuvre ou un habit ; et ce qu'il vient d'en rendre, à ce passage. */
   doit?: { readonly reste: number; readonly part: number };
   rendu?: number;
   vendre: readonly OffreMarchand[];
@@ -330,7 +337,11 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     for (const [r, q] of entrees(acheter)) if (quantite(e.coffre, r) < q) return { raison: `Il n’en a plus autant : ${RESSOURCES[r].nom.toLowerCase()}.` };
     const { recu, paye } = compter(vendre, acheter, e.achetes, faveurDe(m));
     const max = peutPayer(e.bourse, vendre, e.achetes, faveurDe(m));
-    if (recu - paye > max) return { raison: `Il n’a que ${max} pièces ${max > e.bourse ? 'pour cela' : 'dans sa bourse'}.` };
+    // Un habit trop cher pour sa bourse se paie en plusieurs fois, s'il ne doit rien déjà.
+    const comptant = Math.min(recu - paye, Math.floor(max));
+    const reste = recu - paye - comptant;
+    if (reste > enCredit(vendre, faveurDe(m))) return { raison: `Il n’a que ${max} pièces ${max > e.bourse ? 'pour cela' : 'dans sa bourse'}${enCredit(vendre, faveurDe(m)) ? ', et ne paie en plusieurs fois qu’un habit à la fois' : ''}.` };
+    if (reste > 0 && m.sim.marchandDoit) return { raison: dejaEnDette(m.sim.marchandDoit.reste) };
     if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
     let { coffre, achetes } = e;
     for (const [r, q0] of entrees(vendre)) {
@@ -352,9 +363,10 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
       if (r === 'vin') ouvrirVin(m);
       poserASol(m, r, q, p.x, p.y);
     }
-    m.sim.pieces += recu - paye;
-    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: max + paye - recu, coffre, achetes } });
-    if (!entrees(vendre).some(([r]) => estNourriture(r))) return undefined;
-    const jours = nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {});
-    return jours < MARCHAND.vivres ? { avis: `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` } : undefined;
+    m.sim.pieces += comptant;
+    if (reste > 0) m.sim.marchandDoit = dette(reste);
+    remplacer(m.sim.personnes, { ...p, etal: { ...e, bourse: max - comptant, coffre, achetes } });
+    const jours = entrees(vendre).some(([r]) => estNourriture(r)) ? nourritureApres({ ...m.etat, simulation: m.sim } as EtatJeu, {}, {}) : Infinity;
+    const avis = [reste > 0 ? direCredit(comptant, reste) : '', jours < MARCHAND.vivres ? `Attention : il te reste ${Math.floor(jours)} jour${jours >= 2 ? 's' : ''} à manger.` : ''].filter(Boolean).join(' ');
+    return avis ? { avis } : undefined;
   });

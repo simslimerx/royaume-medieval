@@ -136,11 +136,13 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   /** Le compte, toujours collé en bas. */
   function compte(v: VueMarchand): HTMLElement {
     const { recu, paye } = compter(panier.vendre, panier.acheter, v.achetes, v.faveur);
-    // Avec un meuble, on essaie l'échange entier : ce qu'il donne aujourd'hui dépend de ce qui reste dans sa bourse.
-    const meubles = v.aVendre.filter((x) => panier.meubles.has(x.id));
-    const essai = meubles.length && etat && !v.raison ? conclureMarche(etat, { ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)) : null;
-    const solde = essai?.ok ? essai.etat.simulation!.pieces - etat!.simulation!.pieces : recu - paye;
     const max = peutPayer(v.bourse, panier.vendre, v.achetes, v.faveur);
+    // Avec un meuble, ou plus que sa bourse, on essaie l'échange entier : ce qu'il donne aujourd'hui dépend de ce qui y reste, et un habit se paie en plusieurs fois.
+    const meubles = v.aVendre.filter((x) => panier.meubles.has(x.id));
+    const essai = (meubles.length || recu - paye > max) && etat && !v.raison ? conclureMarche(etat, { ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)) : null;
+    const solde = essai?.ok ? essai.etat.simulation!.pieces - etat!.simulation!.pieces : recu - paye;
+    /** Ce qu'il devra encore. */
+    const du = essai?.ok ? (essai.etat.simulation!.marchandDoit?.reste ?? 0) - (v.doit?.reste ?? 0) : 0;
     const rien = vide();
     const reste = v.pieces + solde;
     const refus = rien ? undefined : v.raison ?? (essai ? (essai.ok ? undefined : essai.raison) : solde > max ? `Il n’a que ${nombre(max)} pièces` : undefined);
@@ -158,7 +160,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     } } });
     return h('footer', 'total-r', h('p', '', h('b', '', rien ? 'Ton panier est vide' : solde >= 0 ? `Tu reçois ${nombre(solde)} pièces` : `Tu paies ${nombre(-solde)} pièces`),
       h('span', 'doux', ...dire(rien ? { court: 'Touche ce que tu veux échanger', entier: `Touche ce que tu veux échanger. Tu as ${nombre(v.pieces)} pièces, lui ${nombre(v.bourse)}.` } : { court: choses, entier: `${choses}. ${reste >= 0 ? `Il t’en restera ${nombre(reste)}.` : ''}` })),
-      court ? std.quantite('Tes pièces', { a: Math.floor(v.pieces), faut: -solde }) : null, alerte ? h('span', 'manque-r', insecables(alerte.replace(/\.$/, ''))) : null),
+      du > 0 ? h('span', 'doux', insecables(`Et ${nombre(du)} de plus en six passages`)) : null, court ? std.quantite('Tes pièces', { a: Math.floor(v.pieces), faut: -solde }) : null, alerte ? h('span', 'manque-r', insecables(alerte.replace(/\.$/, ''))) : null),
     std.bouton({ texte: 'Vider', cle: 'vider', dit: 'Vider le panier', clair: true, inactif: rien, faire: () => { vider(); o.peindre(); } }), conclure, ...question);
   }
 

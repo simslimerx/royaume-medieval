@@ -1,6 +1,6 @@
 import { BIJOUX, estBijou } from '../../../donnees/recettes';
 import { BIJOUX_CHEZ_SOI } from '../../../simulation/donnees/roles';
-import { ESTIME_HABITS_MAX, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES, TENUE } from '../../../simulation/donnees/habits';
+import { ESTIME_HABITS_MAX, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES } from '../../../simulation/donnees/habits';
 import { leSeigneur, malusDe, refusDeTenue, regardDeFamille } from '../../../simulation/tenue';
 import type { EtatJeu } from '../../contrat';
 import { ID_JOUEUR, type VuePlaces, inventaire, lireBijoux, lirePlaces, sure } from '../lectures';
@@ -25,30 +25,33 @@ export interface Attente {
   /** « Les Huet », « Le seigneur ». */
   nom: string;
   plusieurs: boolean;
-  refuse: boolean;
-  /** L'habit qui convient : celui qu'il attend, ou le plus simple avec lequel il te reçoit. */
+  /** L'habit qu'il attend : celui de son rang. */
   habit: IdHabit;
   /** Part de prix en plus, en attendant. */
   prix: number;
+  /** Il refuse de parler au personnage : quoi mettre, et comment l'avoir, mot pour mot comme la règle le dit. Absent : il le reçoit quand même. */
+  remede?: string;
 }
 /** Les familles installées qui attendent mieux que l'habit du personnage, et le seigneur s'il refuse. Vide : tout va, ou personne n'y regarde encore. */
 export const quiAttend = sure('quiAttend', (etat: EtatJeu): Attente[] => {
   const sim = etat.simulation;
   if (!sim?.roles?.tenue) return [];
   const m = { sim, etat };
+  const accueil = lirePlaces(etat, ID_JOUEUR)?.accueil ?? [];
   const familles = (sim.familles?.familles ?? []).filter((f) => f.etape === 'installee' && f.membres.length);
   return [...familles.map((f) => regardDeFamille(m, f)), leSeigneur(m)].flatMap((r): Attente[] => {
-    const [refuse, prix] = [refusDeTenue(m, r) !== null, malusDe(m, r)];
-    if (!prix || (!refuse && r.id === 'suzerain')) return [];
-    return [{ nom: r.nom, plusieurs: !!r.plusieurs, refuse, habit: HABIT_DU_CRAN[(refuse ? r.attend - TENUE.refus + 1 : r.attend) - 1]!, prix }];
+    const [refus, prix] = [refusDeTenue(m, r), malusDe(m, r)];
+    if (!prix || (refus === null && r.id === 'suzerain')) return [];
+    // Le seigneur attend l'habit de TON rang : cette ligne-là n'est jamais « refusée ». Son remède est la seconde phrase de son refus.
+    const remede = refus === null ? undefined : accueil.find((a) => a.cran === r.attend)?.remede ?? refus.slice(refus.indexOf('. ') + 2);
+    return [{ nom: r.nom, plusieurs: !!r.plusieurs, habit: HABIT_DU_CRAN[r.attend - 1]!, prix, ...(remede !== undefined && { remede }) }];
   });
 }, []);
 
 /** Un seul mot pour tous : ceux qui refusent d'abord, sinon ceux qui attendent mieux. */
-export interface DitAttente { refuse: boolean; titre: string; /** Quoi mettre. Absent : on te reçoit quand même. */ sous?: string; /** Le tout, sur la page Équipement. */ phrase: string }
-/** `aLui` : on a en réserve de quoi être reçu. Sinon, « il te faut » plutôt que « mets ». */
-export function direAttente(l: readonly Attente[], aLui: (cran: number) => boolean = () => true): DitAttente | null {
-  const refus = l.filter((a) => a.refuse);
+export interface DitAttente { refuse: boolean; titre: string; /** Quoi mettre, et comment l'avoir. Absent : on te reçoit quand même. */ sous?: string; /** Le tout, sur la page Équipement. */ phrase: string }
+export function direAttente(l: readonly Attente[]): DitAttente | null {
+  const refus = l.filter((a) => a.remede !== undefined);
   const ceux = refus.length ? refus : l;
   const [un, deux] = ceux;
   if (!un) return null;
@@ -56,18 +59,15 @@ export function direAttente(l: readonly Attente[], aLui: (cran: number) => boole
   const reste = ceux.length - 2;
   const noms = !deux ? un.nom : reste ? `${un.nom}, ${petit(deux.nom)} et ${reste} autre${reste > 1 ? 's' : ''}` : `${un.nom} et ${petit(deux.nom)}`;
   const n = ceux.length > 1 || un.plusieurs;
-  // Le plus exigeant : son habit convient à tous.
-  const habit = ceux.reduce((a, b) => (HABITS[b.habit].cran > HABITS[a.habit].cran ? b : a)).habit;
-  const mettre = `${aLui(HABITS[habit].cran) ? 'mets' : 'il te faut'} ${HABITS[habit].un}`;
-  if (refus.length) { const titre = `${noms} refuse${n ? 'nt' : ''} de te parler`; return { refuse: true, titre, sous: mettre.charAt(0).toUpperCase() + mettre.slice(1), phrase: `${titre} : ${mettre}` }; }
-  const titre = `${noms} attend${n ? 'ent' : ''} ${HABITS[habit].un}`;
+  // Le plus exigeant : ce qui lui convient convient à tous.
+  const pire = ceux.reduce((a, b) => (HABITS[b.habit].cran > HABITS[a.habit].cran ? b : a));
+  if (pire.remede !== undefined) { const titre = `${noms} refuse${n ? 'nt' : ''} de te parler`; const sous = pire.remede.replace(/\.$/, ''); return { refuse: true, titre, sous, phrase: `${titre}. ${sous}` }; }
+  const titre = `${noms} attend${n ? 'ent' : ''} ${HABITS[pire.habit].un}`;
   return { refuse: false, titre, phrase: `${titre} : en attendant, ${Math.round(Math.max(...ceux.map((a) => a.prix)) * 100)} % plus cher` };
 }
-
 /** Ce que dit la page Équipement au-delà des outils : qui attend un meilleur habit, et s'il faut montrer les six places. Un refus s'explique toujours, même sans rien à mettre. */
 export function lireTenue(etat: EtatJeu): { montrer: boolean; attente: DitAttente | null } {
-  const offres = lirePlaces(etat, ID_JOUEUR)?.places.find((p) => p.place === 'habit')?.offres ?? [];
-  const attente = direAttente(quiAttend(etat), (cran) => offres.some((o) => HABITS[o.objet as IdHabit].cran >= cran));
+  const attente = direAttente(quiAttend(etat));
   const montrer = aDeQuoiSHabiller(etat) || !!attente?.refuse;
   return { montrer, attente: montrer ? attente : null };
 }

@@ -107,7 +107,7 @@ describe('la page Équipement', () => {
     expect(p.texte(p.classe('detail-porte')[0])).toBe('Rien en réserve.');
     p.toucher('place/joueur/habit');
     expect(p.texte(p.classe('detail-porte')[0])).toBe('Rien d’autre. Touche pour enlever. Paysan libre mis');
-    expect(p.texte()).not.toMatch(/orfèvre|coudre|couture|fabri/i);
+    expect(p.texte(p.classe('places-porte')[0])).not.toMatch(/orfèvre|coudre|couture|fabri/i);
   });
   it('un bijou mis en gage paraît à sa place, avec un cadenas ; il ne se met pas, et la ligne mène au prêt', () => {
     const e = enGage(avecEnReserve(garni, { bijoux_collier_argent: 1 }), 'bijoux_collier_argent', 'bijoux_argent');
@@ -130,7 +130,7 @@ describe('la page Équipement', () => {
     const p = ouvrir(garni, 'Équipement');
     expect(p.classe('recu-std')[0]!.getAttribute('aria-label')).toMatch(/^Gens de peu : bien reçu\. Paysans libres : bien reçu\. Gens de métier : plus cher, 5 %\. Bourgeoisie : refuse de te parler\./);
     expect(p.classe('toi-recu').map((x) => x.textContent)).toEqual(['Paysans libres']);
-    expect(p.texte(p.classe('refuse-recu')[0])).toMatch(/^Les \S+ refusent de te parler : mets un habit de gens de métier$/);
+    expect(p.texte(p.classe('refuse-recu')[0])).toMatch(/^Les \S+ refusent de te parler\. Mets au moins un habit de gens de métier : tu en as un en réserve$/);
     expect(p.texte(p.classe('vaut-recu')[0])).toBe('Froid en moins : 15 % Estime : 0');
     p.toucher('place/joueur/habit');
     p.toucher('mettre/joueur/habits_metier');
@@ -160,7 +160,7 @@ describe('la page Équipement', () => {
 describe('ce qui y mène', () => {
   it('« Aujourd’hui » : on te refuse, une ligne mène droit à l’habit ; bien vêtu, elle n’y est plus', () => {
     const p = ouvrir(garni, 'Aujourd’hui');
-    expect(p.texte()).toMatch(/Les \S+ refusent de te parler Mets un habit de gens de métier Voir/);
+    expect(p.texte()).toMatch(/Les \S+ refusent de te parler Mets au moins un habit de gens de métier : tu en as un en réserve Voir/);
     p.toucher('jour/habit');
     expect(p.cle('place/joueur/habit')!.getAttribute('aria-expanded')).toBe('true');
     expect(ouvrir(vetir(garni, 3), 'Aujourd’hui').cle('jour/habit')).toBeUndefined();
@@ -168,16 +168,29 @@ describe('ce qui y mène', () => {
   it('on te refuse sans que tu aies rien à mettre : c’est dit quand même, et la page montre les six places', () => {
     const p = ouvrir(vetir(regardant, 0), 'Aujourd’hui');
     expect(aDeQuoiSHabiller(p.etat())).toBe(false);
-    expect(p.texte()).toMatch(/Les \S+ refusent de te parler Il te faut un habit de gens de métier Voir/);
+    expect(p.texte()).toMatch(/Les \S+ refusent de te parler Mets au moins un habit de gens de métier : tu pourras en coudre un au niveau \d+ Voir/);
     p.toucher('jour/habit');
     expect(p.places().map((x) => x[1])).toEqual(Array(6).fill('rien'));
     expect(p.places()[2]).toContain('mal-r');
     expect(p.texte(p.classe('detail-porte')[0])).toBe('Rien en réserve.');
-    expect(p.texte(p.classe('refuse-recu')[0])).toMatch(/: il te faut un habit de gens de métier$/);
+    expect(p.texte(p.classe('refuse-recu')[0])).toMatch(/\. Mets au moins un habit de gens de métier : tu pourras en coudre un au niveau \d+$/);
+    // Au niveau où il se coud, la phrase change ; elle est toujours celle de la règle.
+    const plus = { ...p.etat(), simulation: { ...p.etat().simulation!, richesse: { ...p.etat().simulation!.richesse!, niveau: 10 } } };
+    const { remede } = S.lirePlaces(plus, S.ID_JOUEUR)!.accueil!.find((a) => a.cran === 4)!;
+    expect(remede).toMatch(/à coudre à la table de couture\.$/);
+    const q = ouvrir(plus, 'Équipement');
+    expect(q.texte(q.classe('refuse-recu')[0])).toContain(remede!.replace(/\.$/, ''));
     // Au niveau 6, personne ne refuse encore : les outils seuls.
     const { richesse } = p.etat().simulation!;
     const tot = { ...p.etat(), simulation: { ...p.etat().simulation!, richesse: { ...richesse!, niveau: 6 } } };
     expect([ouvrir(tot, 'Équipement').places(), ouvrir(tot, 'Aujourd’hui').cle('jour/habit')]).toEqual([[], undefined]);
+  });
+  it('le seigneur aussi refuse : même remède, alors que la catégorie de ton rang n’est jamais refusée', () => {
+    const { richesse, familles } = regardant.simulation!;
+    const seul = { ...regardant, simulation: { ...regardant.simulation!, richesse: { ...richesse!, rang: 4, niveau: 16 }, familles: { ...familles!, familles: [] } } };
+    const [s, ...autres] = quiAttend(vetir(seul, 1));
+    expect([s!.nom, autres]).toEqual(['Le seigneur', []]);
+    expect(s!.remede).toMatch(/^Mets au moins un habit de gens de métier/);
   });
   it('l’annonce de l’habit offert, dans une ancienne partie, y mène aussi', () => {
     const { parties } = JSON.parse(readFileSync(new URL('./parties-v6-000.json', import.meta.url), 'utf8')) as { parties: Record<string, string> };
@@ -225,10 +238,10 @@ describe('les mots', () => {
     expect([...IDS_PORTABLES].reverse().sort(dansLOrdre)).toEqual([...IDS_PORTABLES].sort(dansLOrdre));
   });
   it('un, deux ou beaucoup : une seule phrase, avec l’habit qui convient à tous', () => {
-    const a = (nom: string, refuse: boolean, habit: 'habits_metier' | 'beaux_habits', plusieurs = true) => ({ nom, plusieurs, refuse, habit, prix: 0.05 });
+    const a = (nom: string, refuse: boolean, habit: 'habits_metier' | 'beaux_habits', plusieurs = true) => ({ nom, plusieurs, habit, prix: 0.05, ...(refuse && { remede: `Mets ${habit}.` }) });
     expect(direAttente([])).toBeNull();
-    expect(direAttente([a('Le seigneur', true, 'habits_metier', false)])!.phrase).toBe('Le seigneur refuse de te parler : mets un habit de gens de métier');
-    expect(direAttente([a('Les Huet', true, 'habits_metier'), a('Les Noël', true, 'beaux_habits'), a('Les Caron', false, 'beaux_habits')])).toMatchObject({ refuse: true, titre: 'Les Huet et les Noël refusent de te parler', sous: 'Mets un habit de bourgeois' });
+    expect(direAttente([a('Le seigneur', true, 'habits_metier', false)])!.phrase).toBe('Le seigneur refuse de te parler. Mets habits_metier');
+    expect(direAttente([a('Les Huet', true, 'habits_metier'), a('Les Noël', true, 'beaux_habits'), a('Les Caron', false, 'beaux_habits')])).toMatchObject({ refuse: true, titre: 'Les Huet et les Noël refusent de te parler', sous: 'Mets beaux_habits' });
     expect(direAttente(['Huet', 'Noël', 'Caron', 'Blin'].map((n) => a(`Les ${n}`, false, 'beaux_habits')))!.phrase).toBe('Les Huet, les Noël et 2 autres attendent un habit de bourgeois : en attendant, 5 % plus cher');
   });
   it('une partie d’avant la règle : personne n’attend rien', () => {

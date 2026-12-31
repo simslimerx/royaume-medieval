@@ -5,6 +5,7 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import { ficheDe } from '../../src/jeu/interface/fiches';
 import { ficheFour } from '../../src/jeu/interface/fours';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -15,6 +16,7 @@ import { ouvrir } from '../../src/simulation/monde';
 import { clarteDuMatin, estVitree, estimeDesVitres, vitresDe } from '../../src/simulation/roles';
 import { tracerPiece } from '../modele/outils';
 import { avec, brancher, ok, pret, refus } from './joueur';
+import { comparer, ecarts } from './comptes';
 import { verifierComptes } from './verifier';
 
 /** Le verre (chapitre 6) : le four de verrier, avec et sans son métier ; et ce que changent les vitres d'une maison. */
@@ -131,7 +133,51 @@ describe('les vitres', () => {
   const part = (e: EtatJeu): number | undefined => vitresDe(e).get(e.maisons[0]!.id);
   it('a du verre toute fenêtre dont la recette en demande, et nulle autre', () => {
     expect(Object.keys(RECETTES_OUVERTURES).filter(estVitree)).toEqual(['fenetre_croisillons', 'fenetre_losanges', 'fenetre_saillie', 'vitrail']);
+    expect(Object.keys(RECETTES_OUVERTURES).filter((x) => !estVitree(x)).filter((x) => /volet|toile/.test(x))).toEqual(['volet_bois', 'toile_ciree']);
     expect([part(maison([])), part(maison(['volet_bois', 'toile_ciree'])), part(maison(['fenetre_croisillons', 'toile_ciree'])), part(maison(['fenetre_croisillons', 'vitrail']))]).toEqual([undefined, undefined, 0.5, 1]);
+  });
+  it('une fenêtre donnée au début d’une partie, ou d’avant les modèles, reste ordinaire : son devis n’a pris aucun verre', () => {
+    const e = maison(['fenetre_croisillons', 'fenetre_croisillons']);
+    const id = e.maisons[0]!.id;
+    const batis = e.simulation!.batis!;
+    const donnees = avecSim(e, { batis: batis.map((b) => ({ ...b, offerts: b.postes })) });
+    expect([part(e), part(donnees)]).toEqual([1, undefined]);
+    expect(froid(donnees)).toBeCloseTo(froid(maison([])), 9);
+    expect([S.lireVitres(e, id), S.lireVitres(donnees, id)]).toEqual([{ fenetres: 2, vitrees: 2 }, { fenetres: 2, vitrees: 0 }]);
+    const fiche = (x: EtatJeu): string => ficheDe(x, { maisonId: id })!.infos!.map((i) => i.texte).join(' ');
+    expect(fiche(e)).toBe('Toutes les fenêtres sont vitrées : moins de froid, un meilleur réveil, un peu d’estime.');
+    expect(fiche(donnees)).toBe('Aucune fenêtre vitrée. Le verre garde la chaleur.');
+    const volet = maison(['volet_bois']);
+    expect(ficheDe(volet, { battantId: volet.maisons[0]!.ouvertures.find((o) => o.type === 'fenetre')!.id })!.infos![0]!.texte).toMatch(/^Sans vitre\. Pour la vitrer/);
+    expect(fiche(maison(['fenetre_croisillons', 'toile_ciree']))).toBe('1 fenêtre vitrée sur 2 : un peu moins de froid.');
+    // Une donnée, une payée : une sur deux.
+    expect(part(avecSim(e, { batis: batis.map((b) => ({ ...b, offerts: { 'fenetres/fenetre/fenetre_croisillons': 1 } })) }))).toBe(0.5);
+    // Sans modèle : la fenêtre d'origine, même quand une autre, à croisillons, est vraiment vitrée.
+    const sans = (n: number): EtatJeu => ({ ...e, maisons: e.maisons.map((h) => ({ ...h, ouvertures: h.ouvertures.map((o) => { if (o.type !== 'fenetre' || n-- <= 0) return o; const { style: _s, ...q } = o; return q; }) })) });
+    expect([part(sans(2)), part(sans(1))]).toEqual([undefined, 0.5]);
+  });
+  it('vitrer une fenêtre à volet, de bout en bout : le chantier prend le verre, l’effet ne vient qu’une fois posée, et tout est compté', () => {
+    let e = maison(['volet_bois']);
+    const h = e.maisons[0]!;
+    const o = h.ouvertures.find((x) => x.type === 'fenetre')!;
+    const moi = e.simulation!.personnes[0]!;
+    e = sansSouci({ ...e, horloge: { ...e.horloge, jour: 60, heure: 7 } });
+    e = avecSim(e, { personnes: [{ ...e.simulation!.personnes[0]!, metiers: { menuisier: 1 }, autonome: true }] });
+    e = donner(donner(donner(e, 'planches', 6, { x: moi.x + 1, y: moi.y }), 'verre', 2, { x: moi.x, y: moi.y + 1 }), 'outils', 2, { x: moi.x + 1, y: moi.y + 1 });
+    e = ok(M.changerStyleOuverture(e, { genre: 'ouverture', maisonId: h.id, ouvertureId: o.id }, 'fenetre_croisillons')).etat;
+    const depart = ecarts(e);
+    e = S.avancer(e, 1 / 60);
+    comparer(depart, e, 'choisie');
+    expect(part(e), 'choisie, pas encore bâtie').toBeUndefined();
+    const avant = e.simulation!.bilan.utilise.verre ?? 0;
+    for (let i = 0; i < 24 * 6 && part(e) === undefined; i++) { expect(e.simulation!.bilan.utilise.verre ?? 0).toBe(avant); e = S.avancer(e, 1); comparer(depart, e, `heure ${i}`); }
+    expect(part(e)).toBe(1);
+    expect((e.simulation!.bilan.utilise.verre ?? 0) - avant).toBe(RECETTES_OUVERTURES.fenetre_croisillons!.materiaux.verre);
+    const relu = M.deserialiser(M.serialiser(e));
+    expect(relu.ok && part(relu.etat)).toBe(1);
+    e = S.avancer(e, 48);
+    comparer(depart, e, 'plus tard');
+    expect(part(e)).toBe(1);
   });
   it('sans feu, le froid entre un quart moins vite ; avec un feu, on se réchauffe un dixième plus vite ; la toile cirée ne change rien', () => {
     const [nue, toile, moitie, vitres] = [[], ['toile_ciree', 'toile_ciree'], ['fenetre_croisillons', 'toile_ciree'], ['fenetre_croisillons', 'fenetre_croisillons']].map((s) => froid(maison(s))) as [number, number, number, number];
