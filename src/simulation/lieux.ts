@@ -4,6 +4,7 @@ import type { Carte, Gisement, Sauvage } from '../carte/contrat';
 import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { carteDe, climatDe, constructible, estBuisson, estDecouvert, jourDe, sauvageDe } from '../modele';
+import { ageDe } from '../modele/croissance';
 import { objetsAutour, parIdentifiant } from '../modele/index-spatial';
 import { sauvagesPres } from '../modele/monde';
 import { hacher } from '../rendu/alea';
@@ -32,15 +33,18 @@ export function joursAvantDePorter(etat: EtatJeu, id: string): number | null {
 const commeSauvages = new WeakMap<ExterieurPose, Sauvage>();
 /**
  * Un arbre ou un rocher posé, vu comme un sauvage : il donne alors la même chose, de la même façon. Null s'il ne donne rien : autre objet,
- * chantier pas fini, fruitier ou buisson encore trop jeune pour porter (`VERGER`). Les autres arbres se plantent déjà grands.
+ * chantier pas fini, buisson encore trop jeune pour porter (`VERGER`), de même un fruitier dont on ne sait pas l'âge. Un arbre qui grandit
+ * est à sa taille du moment : quelques branches dès la première année.
  */
 export function commeSauvage(etat: EtatJeu, e: ExterieurPose): Sauvage | null {
   const sorte = ficheExterieur(e.type)?.categorie === 'arbre' ? 'arbre' : e.type === 'rocher' ? 'rocher' : e.type === BUISSON_A_BAIES ? 'buisson' : null;
   // L'arbre du jardin d'une famille est à elle : ni ramassé, ni montré avec ses branches (l'écran réunit les deux listes, `avecFamilles`).
   if (!sorte || estDeFamille(e.id) || !estFait(etat, e.id)) return null;
-  if (aUnAge(e.type) && joursAvantDePorter(etat, e.id) !== 0) return null;
+  const c = ageDe(etat, e.id);
+  if (!c && aUnAge(e.type) && joursAvantDePorter(etat, e.id) !== 0) return null;
+  const echelle = (e.echelle ?? 1) * (c?.couronne ?? 1);
   let s = commeSauvages.get(e);
-  if (!s) commeSauvages.set(e, (s = { id: e.id, sorte, type: e.type, modele: e.modele, x: e.x, y: e.y, angle: e.angle, echelle: e.echelle ?? 1 }));
+  if (s?.echelle !== echelle) commeSauvages.set(e, (s = { id: e.id, sorte, type: e.type, modele: e.modele, x: e.x, y: e.y, angle: e.angle, echelle }));
   return s;
 }
 /** Ce qui se trouve là, sauvage ou posé ; undefined s'il n'y est plus ou ne donne rien. */

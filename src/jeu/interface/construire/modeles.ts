@@ -5,6 +5,8 @@ import { nombre, recettePoste } from '../../../economie';
 import { HEURES_BATIES_PAR_JOUR } from '../../../simulation/donnees/chantiers';
 import { PLANS, type PlanTout, typeDuStyle } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
+import { ficheExterieur } from '../../../donnees/exterieur';
+import { ADULTE_DANS } from '../arbres';
 import { pieceToutePrete } from '../caravane';
 import { TRAVAUX } from '../chercher';
 import { auDixieme, type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
@@ -182,7 +184,8 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
   if (e.taille?.forme === 'trace') return ((d) => ({ ...d, temps: d.temps === 'Gratuit' ? 'Gratuit' : 'Prix pour un mètre', ...note }))(prixAuMetre(etat, { genre: 'trace', type: e.id }, 1, true));
   const d = devisObjet(etat, e.source === 'meuble' ? 'meuble' : 'exterieur', e.id);
   if (!d) return { temps: 'Gratuit', lignes: [], ...note };
-  return { temps: d.lignes.length ? d.duree.replace(/^environ (.*) de travail$/, '$1 environ').replace(/^moins/, 'Moins') : DANS_LA_CARAVANE, lignes: d.lignes, ...note };
+  const temps = d.lignes.length ? d.duree.replace(/^environ (.*) de travail$/, '$1 environ').replace(/^moins/, 'Moins') : DANS_LA_CARAVANE;
+  return { temps: ficheExterieur(e.id)?.categorie === 'arbre' && e.source === 'exterieur' ? `${temps}. ${ADULTE_DANS}` : temps, lignes: d.lignes, ...note };
 }
 /** Ce que fait le bouton rouge. */
 export function motDe(q: Quoi, m?: Modele): 'Placer' | 'Peindre' | 'Tracer' {

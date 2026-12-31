@@ -1,4 +1,5 @@
 import type { ExterieurPose, ExterieurTrace } from '../../donnees/exterieur';
+import type { JeuneArbre } from '../../donnees/croissance';
 import type { Env, ObjetScene, Vec } from '../contrat';
 
 /** Ce que reçoit une fonction de dessin d'objet posé : elle dessine autour de (0, 0), sans rotation. */
@@ -9,6 +10,8 @@ export interface DemandePose {
   teinte?: string;
   /** Fougère, herbes hautes, roseaux : part fauchée, 0..1. Absente ou 0 : la touffe entière. */
   fauchee?: number;
+  /** Un arbre qui grandit : `fiche` est déjà à sa taille ; ceci dit s'il porte des fleurs et des fruits. Absent : adulte. */
+  jeune?: JeuneArbre;
 }
 
 /** Ce que reçoit une fonction de dessin d'objet tracé : elle dessine directement dans le monde. */

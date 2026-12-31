@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, lireVitres, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, ordreDArroser, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, lireVitres, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime, reglerAutonomie } from './lectures';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
@@ -31,6 +31,7 @@ import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ABATTAGE } from '../../simulation/donnees/travaux';
+import { UN_SEAU, direArbre } from './arbres';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -179,7 +180,8 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const donne = a.donne[0]?.[0] ?? ('ressource' in a.demande ? a.demande.ressource : undefined);
   const commun = { id: a.id, nom: a.nom, demande: (a.tacheId === undefined ? a.demande : { genre: 'tache', tacheId: a.tacheId }) as Demande, ...(donne && { donne }) };
   if (a.tacheId === undefined) {
-    const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+    // Une pousse coupée ne donne rien : on le dit avant.
+    const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ') || (a.id === 'couper' ? 'aucune bûche' : '');
     const long = a.id === 'couper' ? enJournees(a.heures) : duree(a.heures);
     return a.possible
       ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${long}` : long.replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
@@ -221,7 +223,12 @@ function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | nu
     return { titre: pose ? 'Collet' : creux ? creux.nom : nomSol(actions.map((a) => a.id)), lignes: [...clos, ...(actions.some((a) => a.id === 'argile' || a.id === 'pecher') ? ligneBoire(etat, ID_JOUEUR, 'Boire') : []), ...lignesRecolte(etat, actions, pose?.prise), ...effacer, ...(actions.some((a) => a.id === 'faucher') && !pose && !creux && estAMoi(etat, point.x, point.y) ? lignePre(etat, 'pinceau-pre') : []), ...ligneConduire(etat, point), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
-  return { titre, lignes: lignesRecolte(etat, actions) };
+  const dits = 'exterieurId' in cible ? direArbre(etat, cible.exterieurId) : undefined;
+  // Assoiffé, l'arroser passe devant le couper ; sinon, la ligne dit pourquoi, à la fin.
+  const eau = 'exterieurId' in cible ? ordreDArroser(etat, cible.exterieurId) : null;
+  const arroser = eau && 'exterieurId' in cible ? [{ ...proposer(etat, { id: 'arroser', nom: 'Arroser', bouton: 'Arroser', detail: `${UN_SEAU}.` }, { genre: 'arroser_arbre', exterieurId: cible.exterieurId }, eau.cle) }] : [];
+  const siennes = [...arroser.map((l): LigneFiche => (l.sorte === 'proposee' ? { ...l, sous: UN_SEAU } : l)), ...lignesRecolte(etat, actions)];
+  return { titre, ...(dits && { dits, infos: dits.map((texte) => ({ texte })) }), lignes: eau?.soif === false ? [...siennes.slice(arroser.length), ...siennes.slice(0, arroser.length)] : siennes };
 }
 
 const nomExterieur = (etat: EtatJeu, id: string): string => ficheExterieur(etat.exterieurs.find((x) => x.id === id)?.type ?? '')?.nom ?? 'Objet';

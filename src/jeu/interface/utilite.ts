@@ -20,7 +20,7 @@ const DEHORS: readonly [RegExp, string][] = [
   [/puits|fontaine|abreuvoir/, 'Donne de l’eau à boire, et pour arroser les champs.'], [/ruche|rucher/, 'Donne de la cire et du miel à la fin de chaque été, s’il y a des fleurs à moins de 30 m.'], [/serre/, 'Abrite les plantes du froid.'], [/epouvantail/, 'Éloigne les oiseaux des champs.'], [/banc/, 'On s’y assoit.'],
   [/pierre_souvenir/, 'En souvenir de quelqu’un de ta famille : la toucher ouvre sa page.'], [/babillard/, 'On y affiche les travaux à faire.'], [/fumoir/, 'Fume le poisson et la viande, pour les garder longtemps.'], [/potager/, 'Des légumes à portée de la maison.'], [/etal|marche/, 'On y vend et on y achète.'], [/pont/, 'Passe au-dessus de l’eau.'],
 ];
-const FAMILLES_DEHORS: Readonly<Record<string, string>> = { arbre: 'Un arbre : de l’ombre, et du bois un jour.', vegetation: 'De la verdure.', fleurs: 'Embellit le jardin.', lumiere: 'Éclaire la nuit.', mobilier: '' };
+const FAMILLES_DEHORS: Readonly<Record<string, string>> = { arbre: 'Tout petit quand on le plante, il grossit chaque année : adulte dans quatre ans. Il laisse tomber quelques branches, et donne d’autant plus de bois qu’il est grand.', vegetation: 'De la verdure.', fleurs: 'Embellit le jardin.', lumiere: 'Éclaire la nuit.', mobilier: '' };
 const CLOTURE = /cloture|haie|mur|palissade|barriere|grille/;
 const enclot = (id: string): string => (CLOTURE.test(id) ? 'Ferme un jardin, un champ ou un enclos.' : '');
 const noticeDe = (id: string): string | undefined => { const f = ficheMobilier(id); return f && 'notice' in f ? f.notice : undefined; };

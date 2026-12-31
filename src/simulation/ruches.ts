@@ -1,6 +1,7 @@
 import type { IdMetier } from '../donnees/metiers';
 import { quantiteEnClair } from '../economie';
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
+import { croissanceDe } from '../modele/croissance';
 import { rayonGenant } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
@@ -30,7 +31,7 @@ const changer = (m: Monde, r: EtatRuche): void => ecrire(m, suivies(m).map((x) =
 
 /** Des fleurs assez près pour les abeilles ? */
 export const fleuriAutour = (etat: EtatJeu, p: Vec): boolean =>
-  etat.exterieurs.some((e) => FLEURS.has(e.type) && Math.hypot(e.x - p.x, e.y - p.y) <= RUCHER.fleurs && estFait(etat, e.id)) || etat.traces.some((t) => FLEURS.has(t.type) && t.trace.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= RUCHER.fleurs) && estFait(etat, t.id));
+  etat.exterieurs.some((e) => FLEURS.has(e.type) && Math.hypot(e.x - p.x, e.y - p.y) <= RUCHER.fleurs && estFait(etat, e.id) && croissanceDe(etat, e.id)?.fiche.fruits !== 0) || etat.traces.some((t) => FLEURS.has(t.type) && t.trace.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= RUCHER.fleurs) && estFait(etat, t.id));
 
 /** Une fois par heure (`tenirElevage`) : les ruches neuves entrent dans la liste, celles qu'on a enlevées en sortent. */
 export function tenirRuches(m: Monde): void {
@@ -120,6 +121,6 @@ export function vueRuche(m: Monde, id: string): VueRuche | null {
   const donne = sait ? f.main : f.sans;
   return {
     id, x: e.x, y: e.y, etat, donne, ...(!sait && { avecLeMetier: f.main }), heures: f.heures, ...(t && { cle: t.cle }), part: t ? t.fait / t.heures : 0,
-    phrase: { pleine: `Elle est pleine : ${dire(donne)}.`, faite: 'Récoltée cette année : elle se remplit jusqu’à la fin de l’été prochain.', nue: `Pas de fleurs à moins de ${RUCHER.fleurs} m : plantes-en, ou un pommier.`, neuve: 'Les abeilles s’y installent.', attend: `Les abeilles travaillent : ${dire(donne)} à la fin de l’été.` }[etat],
+    phrase: { pleine: `Elle est pleine : ${dire(donne)}.`, faite: 'Récoltée cette année : elle se remplit jusqu’à la fin de l’été prochain.', nue: `Pas de fleurs à moins de ${RUCHER.fleurs} m : plantes-en. Un pommier n’en porte qu’après deux ans et demi.`, neuve: 'Les abeilles s’y installent.', attend: `Les abeilles travaillent : ${dire(donne)} à la fin de l’été.` }[etat],
   };
 }

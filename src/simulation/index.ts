@@ -120,6 +120,7 @@ export * from './facades/meteo';
 export * from './facades/roles';
 export * from './facades/bijoux';
 export * from './facades/vin';
+export * from './facades/arbres';
 export { lireEntrepot, lireEntrepots, promisA } from './lectures';
 export * from './facades/familles';
 export * from './facades/prets';

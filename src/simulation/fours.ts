@@ -5,6 +5,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { hacher } from '../rendu/alea';
 import type { EtatJeu } from '../jeu/contrat';
 import { contoursMonde, poseMonde, tailleMeuble } from '../modele';
+import { croissanceDe } from '../modele/croissance';
 import { distancePolygone } from '../modele/geometrie';
 import { maisonsAutour, parIdentifiant } from '../modele/index-spatial';
 import { sauvagesPres } from '../modele/monde';
@@ -549,9 +550,9 @@ export function versLEau(etat: EtatJeu, type: string, point: Vec, angle: number,
   }
   return null;
 }
-/** Un arbre debout, sauvage ou planté, trop près des ailes. */
-const arbrePres = (m: Monde, e: Pose, d: number): boolean =>
-  m.etat.exterieurs.some((x) => ficheExterieur(x.type)?.categorie === 'arbre' && Math.hypot(x.x - e.x, x.y - e.y) < d) || (!!m.etat.carte && sauvagesPres(m.etat, { x0: e.x - d, y0: e.y - d, x1: e.x + d, y1: e.y + d }, 0).some((s) => s.sorte === 'arbre' && Math.hypot(s.x - e.x, s.y - e.y) < d));
+/** Un arbre debout, sauvage ou planté, trop près des ailes. Une jeune pousse ne prend pas encore le vent. */
+export const arbrePres = (m: Monde, e: Vec, d: number): boolean =>
+  m.etat.exterieurs.some((x) => ficheExterieur(x.type)?.categorie === 'arbre' && Math.hypot(x.x - e.x, x.y - e.y) < d && (croissanceDe(m.etat, x.id)?.fiche.vent ?? true)) || (!!m.etat.carte && sauvagesPres(m.etat, { x0: e.x - d, y0: e.y - d, x1: e.x + d, y1: e.y + d }, 0).some((s) => s.sorte === 'arbre' && Math.hypot(s.x - e.x, s.y - e.y) < d));
 /** Tous les ateliers posés, dehors puis dans les maisons. */
 export const ateliersPoses = (m: Monde): Pose[] => [...m.etat.exterieurs, ...m.etat.meubles].filter((x) => estAtelier(x.type)).flatMap((x) => objetDe(m, x.id) ?? []);
 /** Ce que sa place empêche ; null : il est bien là. */

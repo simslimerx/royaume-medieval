@@ -1,11 +1,12 @@
 import { travailDeChasse } from './chasse';
 import type { Vec } from '../../rendu/contrat';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
+import { ficheExterieur } from '../../donnees/exterieur';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
 import { lireRang } from './lectures';
-import { aideAuChamp, pourquoiAttend, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
+import { aideAuChamp, pourquoiAttend, arbreDeLaCle, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
 /**
@@ -129,6 +130,8 @@ function autreTravail(etat: EtatJeu, o: Ordre): { icone: NomIcone; nom: string; 
     case 'g': return { icone: 'reserve', nom: id === '*' ? 'Tout ranger' : 'Ranger' };
     case 'm': { const l = lireEntrepots(etat).find((x) => x.id === entrepotDe(o.cle!)); return { icone: 'reserve', nom: l ? `Remplir : ${petit(l.nom)}` : 'Remplir un entrepôt', ...(l && { ou: { x: l.x, y: l.y } }) }; }
     case 'w': {
+      const arbre = etat.exterieurs.find((x) => x.id === arbreDeLaCle(o.cle));
+      if (arbre) return { icone: 'arrosoir', nom: `Arroser : ${petit(ficheExterieur(arbre.type)?.nom ?? 'arbre')}`, ou: { x: arbre.x, y: arbre.y } };
       const c = champs(etat).find((x) => x.id === id);
       return { icone: 'arrosoir', nom: c ? `Arroser : champ ${nomDuChamp(etat, c)}` : 'Arroser' };
     }
@@ -223,7 +226,7 @@ function refaire(etat: EtatJeu, o: Ordre): Demande | null {
   if (o.quoi === 'decharger') return { genre: 'decharger', ...charrette, ...(o.lieu && { point: o.lieu }), ...(o.vers !== undefined && { vers: o.vers }) };
   if (o.quoi) return o.lieu ? { genre: o.quoi, point: o.lieu, ...charrette } : null;
   switch (o.genre) {
-    case 'travailler': return o.cle![0] === 'd' ? { genre: 'reprendre', cle: o.cle! } : o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : o.cle![0] === 'w' ? { genre: 'arroser', parcelleId: id } : o.cle === 'g:*' ? { genre: 'ranger' } : o.cle![0] === 'm' ? { genre: 'remplir', entrepotId: entrepotDe(o.cle!) } : o.cle![0] === 'e' ? { genre: 'terrasser', projetId: id } : o.cle!.startsWith('x:k:') ? { genre: 'conserver', objetId: o.cle!.slice(4) } : null;
+    case 'travailler': return o.cle![0] === 'd' ? { genre: 'reprendre', cle: o.cle! } : o.cle![0] === 't' ? { genre: 'tache', tacheId: id } : o.cle![0] === 'c' || o.cle![0] === 'a' ? { genre: 'chantier', chantierId: id } : o.cle![0] === 'p' || o.cle![0] === 's' ? { genre: 'champ', parcelleId: id, risque: true } : arbreDeLaCle(o.cle) !== undefined ? { genre: 'arroser_arbre', exterieurId: arbreDeLaCle(o.cle)! } : o.cle![0] === 'w' ? { genre: 'arroser', parcelleId: id } : o.cle === 'g:*' ? { genre: 'ranger' } : o.cle![0] === 'm' ? { genre: 'remplir', entrepotId: entrepotDe(o.cle!) } : o.cle![0] === 'e' ? { genre: 'terrasser', projetId: id } : o.cle!.startsWith('x:k:') ? { genre: 'conserver', objetId: o.cle!.slice(4) } : null;
     case 'porter': if (o.lieu && o.de !== undefined) return { genre: 'deplacer_sac', sacId: o.de, point: o.lieu };
       return o.ressource && o.de !== undefined ? { genre: 'porter', ressource: o.ressource, de: o.de, ...(o.vers !== undefined && { vers: o.vers }) } : null;
     case 'aller': return o.lieu ? { genre: 'aller', vers: o.lieu } : null;
