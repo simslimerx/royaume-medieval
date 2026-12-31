@@ -576,7 +576,9 @@ function ficheBattant(etat: EtatJeu, id: string): Fiche | null {
   const b = battantDe(etat, id);
   if (!b) return null;
   const nom = b.genre === 'portail' ? 'Portail' : b.genre === 'volet' ? 'Volets' : 'Porte';
-  return { titre: nom, lignes: [
+  // Une fenêtre à vitres n'a pas de battant : c'est la fiche de sa maison qui la compte.
+  const sansVitre = b.genre === 'volet' && !!etat.simulation?.roles;
+  return { titre: nom, ...(sansVitre && { infos: [{ texte: 'Sans vitre. Pour la vitrer : Construire, touche la fenêtre, puis Modèle.' }] }), lignes: [
     { id: 'battant', nom: 'Ouvrir ou fermer', bouton: 'Ouvrir', detail: '', sorte: 'proposee', geste: 'battant' },
     ...(b.genre === 'volet' ? [] : [{ id: 'barrer', nom: b.barree ? 'Débarrer' : 'Barrer', bouton: b.barree ? 'Débarrer' : 'Barrer', detail: b.barree ? 'On peut de nouveau l’ouvrir.' : 'Personne ne l’ouvre plus.', sorte: 'proposee' as const, geste: 'barrer' as const }]),
   ] };
