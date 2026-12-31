@@ -898,8 +898,9 @@ export class Session implements EcouteurGestes {
     this.partie.annuler();
     // Ce qui reviendrait est maintenant chez une famille : on ne le remet pas.
     if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.refaire();
-    if (du) this.avis(A_REBATIR, 'info', true);
-    else this.construire.rebati();
+    if (!du) return this.construire.rebati();
+    this.construire.aRebatir = this.partie.prixDuRendu() ?? du;
+    this.avis(A_REBATIR, 'info', true);
   }
   /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
   permis(avant: EtatJeu, apres: EtatJeu): boolean {
@@ -921,8 +922,9 @@ export class Session implements EcouteurGestes {
     const avant = this.partie.etat;
     this.partie.refaire();
     if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.annuler();
-    if (du) this.avis(A_REBATIR, 'info', true);
-    else this.construire.rebati();
+    if (!du) return this.construire.rebati();
+    this.construire.aRebatir = this.partie.prixDuRendu() ?? du;
+    this.avis(A_REBATIR, 'info', true);
   }
 
   private dejaDit = '';
@@ -1607,6 +1609,7 @@ export class Session implements EcouteurGestes {
   /** Fait avancer le temps, les animations et le défilement au bord. */
   avancer(dt: number): void {
     this.partie.avancer(dt);
+    this.construire.suivrePrix();
     // En marchant, on découvre : la brume se lève sans aucune commande.
     this.guetter();
     this.promeneur.suivre(dt);

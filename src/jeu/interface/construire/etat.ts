@@ -1,4 +1,4 @@
-import type { Repaye } from '../repayer';
+import { type Repaye, memePrix } from '../repayer';
 import type { Vec } from '../../../rendu/contrat';
 import { couperMur } from '../../../modele';
 import { nombreCases } from '../../../modele/masque';
@@ -202,6 +202,16 @@ export class Construire {
     s.selection.choisir(null);
     this.retoucher('rebatir');
   }
+  /** Le prix montré suit la partie : ce qui tenait encore a pu être démoli pendant que le tracé attend. Vrai s'il vient de changer, et c'est dit. */
+  suivrePrix(net = false): boolean {
+    const du = this.retouche === 'rebatir' ? this.s.partie.prixDuRendu(net) : null;
+    if (!du || memePrix(du, this.aRebatir)) return false;
+    this.aRebatir = du;
+    this.s.nouvelleAction();
+    this.s.avis('Le prix a changé : regarde-le, puis touche Bâtir.', 'info', true);
+    this.s.version++;
+    return true;
+  }
   /** Annuler ou Refaire mènent à ce qui tient encore : plus rien n'attend « Bâtir ». */
   rebati(): void {
     if (this.retouche !== 'rebatir') return;
@@ -387,6 +397,8 @@ export class Construire {
   terminer(): void {
     const { s, depuis } = this;
     s.arreterGeste();
+    // On ne prend jamais que le prix que l'on a montré.
+    if (this.suivrePrix(true)) return;
     if (this.entame) this.noter(depuis);
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
     if (s.partie.enTrace) s.nouvelleAction();

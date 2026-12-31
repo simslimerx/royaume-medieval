@@ -318,3 +318,50 @@ describe('ce que le vérificateur a trouvé', () => {
     expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length]).toEqual([true, base.exterieurs.length + 2]);
   });
 });
+
+describe('le prix montré est celui que l’on prend', () => {
+  const HUTTE = (e: EtatJeu): Resultat => supprimerExterieur(e, e.exterieurs.find((x) => x.type === 'hutte_branches')!.id);
+  /** La hutte est démolie, le dépôt tient encore : le tracé rendu ne compte que la hutte. */
+  const rendu = (): Tel => {
+    const t = telephone(base);
+    voir(t);
+    t.s.placer({ genre: 'exterieur', type: 'aire_depot', modele: 0 });
+    t.batir(o.x - 6, o.y + 9);
+    t.bati();
+    passer(t, 24 * 4);
+    expect(ouverts(t)).toEqual([]);
+    faire(t, HUTTE);
+    faire(t, (e) => supprimerExterieur(e, e.exterieurs.find((x) => x.type === 'aire_depot')!.id));
+    passer(t, 8);
+    t.s.annuler();
+    batir(t);
+    passer(t, 24 * 4);
+    expect(ouverts(t)).toEqual([]);
+    t.s.annuler();
+    t.s.annuler();
+    expect(t.s.construire.aRebatir).toEqual({ bois: 8 });
+    return t;
+  };
+  it('il suit la partie pendant que le tracé attend, et le dit', () => {
+    const t = rendu();
+    t.s.partie.reglerVitesse(5);
+    for (const d = heure(t); heure(t) - d < 8;) { t.s.partie.avancer(0.2); t.s.avancer(0); }
+    expect(t.s.construire.aRebatir.bois).toBeGreaterThan(8);
+    expect(t.s.message?.texte).toMatch(/prix a changé/);
+    batir(t);
+    expect(t.s.partie.enTrace).toBe(false);
+  });
+  it('périmé au moment de toucher « Bâtir » : rien n’est pris, le nouveau prix se montre, et un second toucher bâtit', () => {
+    const t = rendu();
+    // Le temps passe sans que l'écran ait eu le moindre moment pour se remettre à jour.
+    passer(t, 8);
+    expect(t.s.construire.aRebatir).toEqual({ bois: 8 });
+    batir(t);
+    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([true, 'Le prix a changé : regarde-le, puis touche Bâtir.']);
+    expect(ouverts(t)).toEqual([]);
+    batir(t);
+    expect(t.s.partie.enTrace).toBe(false);
+    passer(t, 0.1);
+    expect(ouverts(t)).toHaveLength(2);
+  });
+});

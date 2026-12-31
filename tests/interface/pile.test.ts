@@ -5,7 +5,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerTrace } from '../../src/modele';
-import { avancer, chantiers, commencer } from '../../src/simulation';
+import { avancer, chantiers, commencer, devisChantier } from '../../src/simulation';
 import { telephone } from './outils';
 
 /**
@@ -54,6 +54,17 @@ type Geste = 'batir' | 'enlever' | 'attendre' | 'long' | 'annuler' | 'refaire' |
 const AILLEURS: readonly Geste[] = ['batir', 'batir', 'enlever', 'enlever', 'attendre', 'annuler', 'annuler', 'refaire'];
 const DANS_LE_TRACE: readonly Geste[] = ['attendre', 'annuler', 'refaire', 'effacer', 'echap', 'commander'];
 const tirer = <T>(de: () => number, l: readonly T[]): T => l[Math.floor(de() * l.length)]!;
+/** Un prix tel qu'il se lit. */
+const enClair = (q: Readonly<Record<string, number>>): Record<string, number> => Object.fromEntries(Object.entries(q).map(([k, n]) => [k, Math.ceil(n - 0.05)] as const).filter(([, n]) => n > 0).sort());
+/** Ce que réservent les chantiers, une fois que la simulation a pris le plan en compte. */
+const matieres = (e: EtatJeu): Record<string, number> => {
+  const x = telephone(e);
+  x.s.partie.reglerVitesse(1);
+  x.s.partie.avancer(0.4);
+  const tout: Record<string, number> = {};
+  for (const c of chantiers(x.s.partie.etat)) for (const l of devisChantier(x.s.partie.etat, c.id)?.materiaux ?? []) tout[l.ressource] = (tout[l.ressource] ?? 0) + l.reste;
+  return tout;
+};
 const travaux = (t: Tel): string => chantiers(t.s.partie.monde).map((c) => c.id).sort().join();
 
 it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites de gestes', (lot) => {
@@ -108,7 +119,21 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
         if (s.partie.enTrace) throw new Error(ou(`${geste} : le tracé est toujours là`));
         // (c) « Refaire, en haut, le rend » : c'est vrai.
         if (/Refaire/.test(s.message?.texte ?? '')) { const p = pile(t); expect([...avant.pile].every((x) => p.has(x)), ou(geste)).toBe(true); expect(s.peutRefaire, ou(geste)).toBe(true); }
-      } else { geste = 'Bâtir'; s.construire.terminer(); }
+      } else {
+        geste = 'Bâtir';
+        // (d) On ne prend que le prix montré : s'il s'est périmé, « Bâtir » le remontre et attend.
+        const montre = enClair(s.construire.aRebatir);
+        const la = matieres(s.partie.monde);
+        s.construire.terminer();
+        if (s.partie.enTrace) {
+          geste = 'Bâtir, prix changé';
+          expect(s.message?.texte, ou(geste)).toMatch(/prix a changé/);
+          expect(enClair(s.construire.aRebatir), ou(geste)).not.toEqual(montre);
+        } else {
+          const pris = matieres(s.partie.monde);
+          expect(enClair(Object.fromEntries(Object.entries(pris).map(([k, q]) => [k, q - (la[k] ?? 0)]))), ou('Bâtir : le prix')).toEqual(montre);
+        }
+      }
       faits.push(geste);
       compte.set(geste, (compte.get(geste) ?? 0) + 1);
       // (a) Rien ne se commande sans « Bâtir ».
@@ -127,6 +152,8 @@ it.each(Array.from({ length: 20 }, (_, i) => i))('au hasard, lot %i : 25 suites 
       const apres = pile(t);
       if (!neuf) for (const x of avant.pile) expect(apres.has(x), ou(`${geste} : une étape a disparu`)).toBe(true);
       else for (const x of [avant.monde, ...avant.derriere]) expect(apres.has(x), ou(`${geste} : une étape d’avant a disparu`)).toBe(true);
+      // (d) Le prix que montrent Annuler et Refaire est juste tout de suite.
+      if ((geste === 'Annuler' || geste === 'Refaire') && s.partie.enTrace) expect(enClair(s.construire.aRebatir), ou(`${geste} : le prix`)).toEqual(enClair(s.partie.prixDuRendu(true)!));
       // (c) La bulle, la barre et le tracé disent la même chose.
       if (/touche Bâtir pour le remettre/.test(s.message?.texte ?? '')) expect(s.partie.enTrace, ou(geste)).toBe(true);
       expect(s.construire.retouche === 'rebatir', ou(`${geste} : la barre`)).toBe(s.partie.enTrace);

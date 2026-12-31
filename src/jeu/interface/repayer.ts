@@ -59,6 +59,9 @@ export function aRepayer(present: EtatJeu, cible: EtatJeu, tard: boolean): Repay
   return enPlus(voulu.reste, la.reste);
 }
 
+/** Le même prix, tel qu'il se lit : des quantités entières. */
+export const memePrix = (a: Repaye, b: Repaye): boolean => [...new Set([...Object.keys(a), ...Object.keys(b)] as IdRessource[])].every((r) => Math.ceil((a[r] ?? 0) - 1e-6) === Math.ceil((b[r] ?? 0) - 1e-6));
+
 /** La liste voulue si l'on peut n'en prendre que ce qui est déjà là ; ce qui manque reste comme aujourd'hui. */
 const garderLa = <T extends { id: string }>(la: readonly T[], voulu: readonly T[]): readonly T[] => {
   const ici = new Map(la.map((x) => [x.id, x]));

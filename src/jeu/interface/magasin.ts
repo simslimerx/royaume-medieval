@@ -121,6 +121,22 @@ export class Partie {
     if (this.su?.present !== present || this.su.cible !== cible) this.su = { present, cible, du: aRepayer(present, cible, tropTard(present, cible.simulation.pas)) };
     return this.su.du;
   }
+  /**
+   * Ce que « Bâtir » prendrait en ce moment pour le tracé rendu ; null s'il n'y en a pas. Ce qui tenait encore quand on l'a rendu peut être démoli depuis :
+   * la simulation ne démolit qu'à l'heure juste, on recompte donc à chaque heure, et dès que ce qui est bâti change. `net` : sans rien tenir pour su.
+   */
+  prixDuRendu(net = false): Repaye | null {
+    const { brouillon: b } = this;
+    const sim = b?.monde.simulation;
+    if (!b?.rendu || !sim) return null;
+    const cle = this.clePrix(b.rendu, sim);
+    if (net || !this.prix || cle.some((x, i) => x !== this.prix!.cle[i])) this.prix = { cle, du: aRepayer(b.monde, b.rendu, true) ?? {} };
+    return this.prix.du;
+  }
+  private clePrix(rendu: EtatJeu, sim: NonNullable<EtatJeu['simulation']>): readonly unknown[] {
+    return [rendu, sim.faits, sim.batis, Math.floor(sim.pas / 60)];
+  }
+  private prix: { cle: readonly unknown[]; du: Repaye } | null = null;
   /** « Bâtir » : le tracé entre dans la partie, tel qu'on le voit. */
   confirmer(): void {
     const { brouillon: b, h } = this;
@@ -311,6 +327,8 @@ export class Partie {
       const monde = this.h.present;
       this.brouillon = { monde, pas: this.pas - 1, passe: this.h.passe, base: monde, rendu: (sens === 'annuler' ? h.passe.at(-1) : h.futur[0])! };
       this.h = passerLeTemps(this.h, this.duMonde(tout, monde));
+      // Rien ne s'est défait au passage : le prix est déjà connu. Sinon, un chantier vient de quitter la partie, et le prix se recompte.
+      this.prix = memePlan(monde, h.present) ? { cle: this.clePrix(this.brouillon.rendu!, monde.simulation!), du } : null;
     } else {
       this.solder(h.present);
       // L'outil est toujours en main : l'on peut tracer de nouveau.
