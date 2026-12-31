@@ -14,6 +14,7 @@ import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
 import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation, Stock } from './contrat';
+import { laisserLArbre } from './entames';
 import { BALUCHON, BUCHES_EN_PLUS, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { REPIT } from './donnees/besoins';
 import { AVEC_ARTICLE, SAC_DOUBLE } from './donnees/ressources';
@@ -157,7 +158,12 @@ export const designerZone = (etat: EtatJeu, genre: keyof typeof SORTES, cases: I
 
 /** Oublie une tâche. Le travail déjà fait est perdu, sauf ce qu'on a ramassé, qui est à terre. */
 export const annulerTache = (etat: EtatJeu, tacheId: string): ResultatTache =>
-  commander(etat, (m) => (m.sim.taches.some((t) => t.id === tacheId) ? retirer(m.sim.taches, tacheId) : { raison: 'Cette tâche n’existe plus.' }));
+  commander(etat, (m) => {
+    const t = m.sim.taches.find((x) => x.id === tacheId);
+    if (!t) return { raison: 'Cette tâche n’existe plus.' };
+    laisserLArbre(m.sim, t);
+    return retirer(m.sim.taches, tacheId);
+  });
 
 /** Ce qu'on peut ordonner : une chose à faire (comme `designer`), un champ dont s'occuper, une charge à porter, un lieu où aller, manger, dormir… */
 export type Demande =

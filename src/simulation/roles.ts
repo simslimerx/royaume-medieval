@@ -104,6 +104,11 @@ function chezElle(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>):
   const lit = meubleDe(m.etat, p.lit);
   return lit ? logementDe(m.etat, lit) : logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
 }
+/** Où est son lit. `lit` n'est pas toujours un meuble (une hutte est un objet du dehors, un lit rangé ou retiré n'est plus là) : c'est alors là où elle se tient, comme pour `chezElle`. */
+function pointDuLit(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>): Vec {
+  const lit = meubleDe(m.etat, p.lit);
+  return lit ? poseMonde(m.etat, lit) : p;
+}
 
 // ───────────── Dormir ─────────────
 
@@ -314,7 +319,7 @@ export function tenirRoles(m: Monde): void {
     if (musique.size) m.sim.personnes.forEach((p, i) => {
       const chez = p.statut === 'libre' || p.lit === undefined || p.etage !== undefined ? null : chezElle(m, p);
       const plus = chez === null ? 0 : musique.get(chez) ?? 0;
-      const lit = plus ? poseMonde(m.etat, meubleDe(m.etat, p.lit)!) : null;
+      const lit = plus ? pointDuLit(m, p) : null;
       // Il faut être rentré, ou tout près.
       if (!lit || Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
       maisons.add(chez!);

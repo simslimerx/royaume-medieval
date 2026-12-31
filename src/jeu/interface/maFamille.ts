@@ -1,7 +1,11 @@
 import type { QuestionCarte } from './questionCarte';
+import { COUR } from '../../simulation/donnees/lignee';
 import type { Vec } from '../../rendu/contrat';
 import { type ResultatTache, type VuePromis, ID_JOUEUR, demanderEnMariage, gens, lireAncien as lirePasse, lirePromis, offrirA, questionsLignee, sePromener } from './lectures';
 import type { Session } from './session';
+
+/** Après un non. En lettres, comme partout où le jeu le dit. */
+const ATTENTE = COUR.refus === 12 ? 'douze' : String(COUR.refus);
 
 /**
  * Ma famille, sur la carte : la petite carte d'une rencontre (se promener, offrir, demander), et le temps qui repasse à ×1 quand une question attend.
@@ -52,6 +56,8 @@ export class MaFamille {
   promener(): void { if (this.faire(sePromener)) this.fermer(); }
   offrir(): void { this.faire(offrirA); }
   demander(): void { this.question = !this.question; }
+  /** « Pas encore ». */
+  renoncer(): void { this.question = false; }
   /** « Oui ». */
   repondre(): void {
     if (this.lireQuestion() && this.faire(demanderEnMariage)) this.fermer();
@@ -60,8 +66,8 @@ export class MaFamille {
   lireQuestion(): QuestionCarte | null {
     const v = this.question ? this.lire() : null;
     if (!v?.demander.possible) return null;
-    const dire = v.demander.risque ? 'Vous vous connaissez encore peu : la réponse peut être non, et il faudra attendre douze jours.' : 'Vous vous plaisez beaucoup.';
-    return { titre: `Demander ${v.nom} en mariage ?`, texte: dire };
+    const texte = v.demander.risque ? `Un non : ${ATTENTE} jours d’attente` : 'Vous vous plaisez beaucoup';
+    return { titre: `Demander ${v.nom.split(' ')[0]} en mariage ?`, texte, non: 'Pas encore', oui: 'Demander', ...(v.demander.risque && { dit: `Vous vous connaissez encore peu : la réponse peut être non, et il faudra attendre ${ATTENTE} jours.` }) };
   }
   /** La main est passée : le temps s'arrête, on l'explique, et la carte va au nouveau personnage. */
   private prendreLaSuite(p: { de: string; nom: string; vers: string; deces?: true }): void {

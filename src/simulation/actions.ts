@@ -6,6 +6,7 @@ import { rayonSauvage } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { type Designation, ajouterTache, preparer, resteARamasser } from './designation';
 import { OUTILS } from './donnees/chantiers';
+import { boisAVenir, foisRestantes } from './entames';
 import { ID_JOUEUR } from './donnees/depart';
 import { BUISSON_A_BAIES, CUEILLETTE, GLANAGE, type IdGlanage, RAMASSAGE } from './donnees/travaux';
 import { vigueur } from './gens';
@@ -37,6 +38,8 @@ export interface ActionRecolte {
   revient?: number;
   /** Ce que cela rapportera. */
   donne: readonly (readonly [IdRessource, number])[];
+  /** Abattre : en combien de fois ce bois viendra. */
+  fois?: number;
   /** Heures de jeu que cela lui prendra une fois sur place, avec l'outil qu'il a. */
   heures: number;
   /** Ne pas l'ordonner : rouvrir l'outil Terrain sur ce geste. */
@@ -84,7 +87,11 @@ function recoltesSur(etat: EtatJeu, cible: CibleRecolte | CibleSol): ActionRecol
     const raison = raisonBlocage(essai, t, ID_JOUEUR);
     const sorte = outilDe(essai, joueur);
     const allure = habilete(joueur, t) * vigueur(joueur) * (m.sim.outils ? vitesseOutil(essai, outilPour(essai, joueur, t), t) : n.genre !== 'glaner' && sorte ? OUTILS[sorte].efficacite : 1);
-    return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne: entrees(n.produit), heures: (n.heures - (la?.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
+    // Un arbre désigné avant que l'abattage ne change garde ses chiffres : la carte annonce ce qu'il donnera vraiment.
+    const prevu = la?.genre === 'abattre' ? la : n;
+    const [bois, reste] = [prevu.produit.bois ?? 0, boisAVenir(m.sim, prevu)];
+    const donne = entrees(prevu.produit).map(([r, q]) => [r, r === 'bois' ? reste : q] as const);
+    return { id, nom, demande: d, possible: !raison, ...(raison && { raison }), donne, ...(n.genre === 'abattre' && { fois: foisRestantes(bois, bois - reste) }), heures: (prevu.heures - (la?.fait ?? n.fait ?? 0)) / allure, ...(la && { tacheId: la.id, avancement: la.fait / la.heures }) };
   };
   /** Au pied de la chose, du côté d'où il vient. */
   const pied = (s: Sauvage): Vec => {

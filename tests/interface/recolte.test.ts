@@ -38,10 +38,10 @@ describe('la barre roulante', () => {
   it('s’ouvre sur un arbre, avec ce qu’il donne et le temps qu’il faut, sans envoyer personne', () => {
     const t = sur(arbres[0]!);
     expect([t.s.roulette.ouverte, t.s.tiroir]).toEqual([true, null]);
-    expect(t.s.roulette.crans.map((c) => c.nom)).toEqual(['Couper', 'Ramasser des branches', 'Fermer']);
+    expect(t.s.roulette.crans.map((c) => c.nom)).toEqual(['Couper', 'Ramasser des branches']);
     const c = t.s.recolte.lire()!;
     expect(c.lignes.map((l) => [l.bouton, l.sorte])).toEqual([['Couper', 'proposee'], ['Ramasser', 'proposee']]);
-    expect(c.lignes[0]!.detail).toMatch(/^Donne \d+ bûches · \d+ h de travail$/);
+    expect(c.lignes[0]!.detail).toMatch(/^Donne \d+ bûches · environ (une demi-journée|une journée|une journée et demie|deux journées)$/);
     expect(t.s.promeneur.but()).toBeNull();
     expect(t.s.affichage().marques.some((m) => m.style === 'selection')).toBe(true);
     // Retour referme la carte et enlève le contour.
@@ -64,11 +64,11 @@ describe('la barre roulante', () => {
     t.toucher(g!.x + 3, g!.y + 3);
     expect(t.s.promeneur.but()).toBeTruthy();
   });
-  it('deux lignes par action : un mot, puis ce que cela donne et combien de temps ; les gestes côte à côte, Fermer dans le titre', () => {
+  it('deux lignes par action : un mot, puis ce que cela donne et combien de temps ; les gestes côte à côte, et pas de croix', () => {
     const t = sur(arbres[0]!);
     const { place, crans } = t.s.roulette;
-    expect(crans.map((c) => [c.bref, c.ou])).toEqual([['Couper', 'ligne'], ['Branches', 'ligne'], ['Fermer', 'titre']]);
-    expect(crans[0]!.sous).toMatch(/^\d+ bûches?, \d+ h$/);
+    expect(crans.map((c) => [c.bref, c.ou])).toEqual([['Couper', 'ligne'], ['Branches', 'ligne']]);
+    expect(crans[0]!.sous).toMatch(/^\d+ bûches, \d+ h$/);
     expect([place.vue, place.h, place.l]).toEqual([88, place.tete + 88 + 2, LARGEUR]);
     const p = sur(arbres[0]!);
     const g = gens(etat(p))[0]!;
@@ -88,7 +88,25 @@ describe('la barre roulante', () => {
       expect(x > p.x && x < p.x + p.l && y > p.y && y < p.y + p.h, `pas sous le doigt en ${x}, ${y}`).toBe(false);
     }
   });
-  it('tenir, glisser jusqu’à une ligne, lever : elle est lancée ; dehors ou sur Annuler, rien', () => {
+  it('un menu trop long monte sur la barre du haut ; en pause, il la laisse voir et sa liste défile', () => {
+    const long = (vitesse: 0 | 1) => {
+      const t = sur(arbres[0]!, { ...base, horloge: { ...base.horloge, vitesse } });
+      t.s.camera.tailler(780, 360, { haut: 46, bas: 0, gauche: 0, droite: 74 });
+      const f = t.s.recolte.lire()!;
+      t.s.recolte.lire = () => ({ ...f, lignes: Array.from({ length: 12 }, (_, i) => ({ ...f.lignes[0]!, id: `essai-${i}` })) });
+      t.s.roulette.ouvrir({ x: 40, y: 100 }, true, false);
+      t.s.roulette.lancer('+reste');
+      return { r: t.s.roulette, z: t.s.camera.zone };
+    };
+    const [va, arret] = [long(1), long(0)];
+    expect(va.r.place.y).toBeLessThan(va.z.y0);
+    const { place: p } = arret.r;
+    expect(p.y).toBeGreaterThanOrEqual(arret.z.y0);
+    expect(p.y + p.h).toBeLessThanOrEqual(arret.z.y1);
+    expect(p.vue).toBeGreaterThanOrEqual(88);
+    expect(arret.r.suites.apres).toBe(true);
+  });
+  it('tenir, glisser jusqu’à une ligne, lever : elle est lancée ; dehors, rien', () => {
     const tenir = (vers: string | { x: number; y: number }) => {
       const t = telephone(base);
       t.s.changerOutil('agir');
@@ -98,7 +116,7 @@ describe('la barre roulante', () => {
       vi.advanceTimersByTime(600);
       expect(t.s.roulette.ouverte).toBe(true);
       const { place, crans } = t.s.roulette;
-      const q = vers === '+annuler' ? { x: place.x + place.l - 10, y: place.y + 10 } : typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + t.s.roulette.debut(crans.findIndex((c) => c.id === vers)) + 22 } : { x: p.x + vers.x, y: p.y + vers.y };
+      const q = typeof vers === 'string' ? { x: place.x + place.l / 2, y: place.y + place.tete + t.s.roulette.debut(crans.findIndex((c) => c.id === vers)) + 22 } : { x: p.x + vers.x, y: p.y + vers.y };
       for (let k = 1; k <= 8; k++) t.gestes.bouger(1, p.x + ((q.x - p.x) * k) / 8, p.y + ((q.y - p.y) * k) / 8);
       const vise = t.s.roulette.visee?.id;
       t.gestes.lever(1);
@@ -106,7 +124,6 @@ describe('la barre roulante', () => {
       return [vise, tachesMarquees(etat(t)).map((x) => x.tache.genre)];
     };
     expect(tenir('ramasser')).toEqual(['ramasser', ['glaner']]);
-    expect(tenir('+annuler')).toEqual(['+annuler', []]);
     expect(tenir({ x: 0, y: 240 })).toEqual([undefined, []]);
     // Lever sans avoir glissé la laisse ouverte : on choisit alors d'un toucher, ou l'on touche à côté.
     const t = telephone(base);
@@ -172,10 +189,10 @@ describe('demander, suivre, arrêter', () => {
     t.s.recolte.faire('couper');
     expect(ligne(t, 'couper')).toMatchObject({ bouton: 'Arrêter', sorte: 'demandee', detail: 'Il y va' });
     expect(t.s.partie.peutAnnuler).toBe(false);
-    heures(t, 5);
+    heures(t, 7);
     expect(ligne(t, 'couper').detail).toMatch(/^\d+ % fait$/);
     expect(t.s.recolte.travaux[0]!.part).toBeGreaterThan(0.2);
-    heures(t, 11);
+    heures(t, 30);
     // L'arbre est tombé : la barre se referme toute seule.
     expect([t.s.roulette.ouverte, t.s.recolte.travaux]).toEqual([false, []]);
     expect(quantiteDe(etat(t), 'bois')).toBeGreaterThan(avant);

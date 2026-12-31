@@ -191,12 +191,13 @@
 /* La soif, en toutes lettres, à côté des jauges. */
 .mot-vie { display: flex; align-items: center; gap: 3px; padding-left: 1px; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* Un message est là : le mot lui laisse la place ; la jauge, elle, garde sa couleur. */
-.rangee-vie:has(> .ligne-message:not([hidden])) .mot-vie { display: none; }
+.rangee-vie:has(> .pile-message:not([hidden])) .mot-vie { display: none; }
 .mot-vie .icone { width: 15px; height: 15px; }
 .messages-vie { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
 .messages-vie:not(:has(> :not([hidden]))) { display: none; }
 /* Le message : son image, deux lignes au plus, « 1/3 » au bout. On l'écarte en le glissant de côté. */
-.ligne-message { position: relative; flex: 1 1 0; display: flex; min-width: 0; min-height: 38px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); touch-action: none; }
+.pile-message { flex: 1 1 0; min-width: 0; }
+.ligne-message { position: relative; display: flex; min-width: 0; min-height: 38px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); touch-action: none; }
 .ligne-message * { touch-action: none; }
 .ligne-message [hidden] { display: none; }
 .ligne-message > :not([hidden], .autres-annonces) { position: relative; flex: 1; min-width: 0; }
@@ -207,6 +208,31 @@
 :is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) > span { flex: 1; min-width: 0; }
 .court :is(.annonce-visiteur, .annonce-lettre, .titre-annonce, .alerte-grave) > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .court :is(.offre-tard > :not(.titre-annonce), .alerte-grave > b) { display: none; }
+/* Une alerte grave : deux lignes courtes, jamais coupées, et son bouton rouge. 28 px à l'œil, 44 sous le doigt. */
+.grave.court .alerte-grave { gap: 6px; padding: 2px 2px 2px 8px; }
+.grave.court .alerte-grave > span > :is(b, em) { display: block; white-space: nowrap; line-height: 1.2; }
+.grave.court .alerte-grave > span:has(> em) { display: block; overflow: visible; }
+.grave .alerte-grave b { font-size: 12.5px; }
+.grave .alerte-grave em { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--encre-douce); }
+.gestes-alerte { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 6px; }
+.gestes-alerte > button { position: relative; height: 28px; padding: 0 9px; border-radius: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.gestes-alerte > button::before { content: ''; position: absolute; inset: -7px -6px -9px -2px; }
+.gestes-alerte > .geste-alerte { background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .gestes-alerte > .geste-alerte { color: #1c1410; }
+.gestes-alerte > .reduire-alerte { border: 1px solid var(--trait); }
+/* Ouverte : la phrase entière, puis ses deux boutons sur toute la largeur. */
+.grave.ouvert .boite-alerte { flex-wrap: wrap; }
+.grave.ouvert .alerte-grave { flex: 1 1 calc(100% - 40px); align-items: flex-start; }
+.grave.ouvert .gestes-alerte { order: 1; flex: 1 0 100%; padding: 2px 8px 10px; }
+.grave.ouvert .gestes-alerte > button { flex: 1; height: 36px; }
+.grave.ouvert .gestes-alerte > button::before { inset: -6px -1px; }
+/* Dessous, de la même largeur : la lettre arrivée en même temps, et « 1/3 » quand il n'a plus sa place au bout. */
+.sous-message { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.sous-message[hidden], .sous-message > [hidden] { display: none; }
+.sous-message > button { position: relative; min-height: 38px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); }
+.sous-message > button::before { content: ''; position: absolute; inset: -2px 0 -4px; }
+.sous-message > .annonce-lettre { flex: 1; min-width: 0; font-size: 12.5px; }
+.sous-message > .autres-annonces { flex: none; width: 44px; font-weight: 700; font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .boite-alerte { display: flex; align-items: stretch; }
 .alerte-grave { flex: 1; min-width: 0; }
 .alerte-grave > .icone { color: var(--accent); }
@@ -214,14 +240,10 @@
 .alerte-grave > b { flex: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .ligne-message.grave { box-shadow: inset 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 0.27); }
 /* Une alerte qui se règle d'un toucher : son bouton se voit comme un bouton. */
-.alerte-grave.a-faire, .grave .alerte-grave { flex-wrap: wrap; align-content: center; padding-block: 5px; }
+.alerte-grave.a-faire { flex-wrap: wrap; align-content: center; padding-block: 5px; }
 /* Une alerte grave trop longue pour tenir à côté des petites barres : toute la largeur, dessous. */
-.rangee-vie:has(> .ligne-message.longue:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
-.rangee-vie:has(> .ligne-message.longue:not([hidden])) > .pastille-debuts { position: relative; left: auto; top: auto; }
-@media (orientation: portrait) and (max-width: 619px) { .ligne-message.longue { flex: 1 0 100%; } }
-/* La phrase a toute la largeur ; « Voir » passe dessous. */
-.grave .alerte-grave > span { flex: 1 1 calc(100% - 25px); }
-.grave .alerte-grave:not(.a-faire) > b { flex: 1 0 100%; padding: 1px 0 2px 25px; }
+.rangee-vie:has(> .pile-message.dessous:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
+.pile-message.dessous { flex: 1 0 100%; }
 .ligne-message:not(.court) .alerte-grave.a-faire > b { flex: 1 0 100%; display: grid; place-items: center; min-height: 36px; margin-bottom: 4px; border-radius: 9px; background: var(--accent); color: #fff6e6; text-decoration: none; }
 .ligne-message > .autres-annonces { position: relative; flex: none; width: 40px; padding: 0; border-left: 1px solid var(--trait); font-weight: 700; font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .autres-annonces::before { content: ''; position: absolute; inset: -2px 0 -4px -5px; }
@@ -240,27 +262,26 @@
 .ligne-message.ouvert { z-index: 2; align-items: stretch; box-shadow: 0 4px 18px rgb(20 10 5 / 0.3); }
 .ligne-message.ouvert :is(.titre-annonce, .alerte-grave) { padding: 8px 10px; font-size: 14px; font-weight: 500; line-height: 1.3; }
 .ligne-message.ouvert .icone { width: 22px; height: 22px; }
+.ligne-message.grave.ouvert { box-shadow: inset 0 0 0 2px var(--accent), 0 4px 18px rgb(20 10 5 / 0.3); }
 @media (orientation: portrait) {
   /* Debout, il s'ouvre sur toute la largeur, sous la rangée ; les débuts laissent leur place au message. */
-  .ligne-message.ouvert { position: absolute; left: 0; right: 0; top: 0; max-width: 460px; }
-  .rangee-vie:has(> .ligne-message:not([hidden])) > .pastille-debuts { position: absolute; left: 0; top: 44px; }
+  .pile-message.ouvert { position: absolute; z-index: 2; left: 0; right: 0; top: 0; max-width: 460px; }
+  .rangee-vie:has(> .pile-message:not([hidden], .dessous)) > .pastille-debuts { position: absolute; left: 0; top: 44px; }
 }
 @media (orientation: landscape), (min-width: 700px) {
-  .grave .alerte-grave:not(.a-faire) { flex-wrap: nowrap; }
-  .grave .alerte-grave:not(.a-faire) > b { flex: none; padding: 0 4px; }
   .rangee-vie { right: calc(var(--cote, 74px) + 6px); }
-  .ligne-message { flex: 0 1 290px; }
-  .ligne-message.longue { flex-basis: 380px; }
-  .ligne-message.ouvert { flex-basis: 420px; }
+  .rangee-vie:has(> .pile-message.dessous:not([hidden])) { flex-wrap: nowrap; }
+  .pile-message { flex: 0 1 290px; }
+  .pile-message.dessous { flex: 0 1 380px; }
+  .pile-message.ouvert { flex-basis: 420px; }
 }
 @media (max-width: 345px) {
   .barres-vie { gap: 3px; }
   .rangee-vie { gap: 5px; }
+  .rangee-vie:has(> .pile-message:not([hidden])) > .pastille-debuts { gap: 4px; padding: 0 6px; font-size: 12.5px; }
   .ligne-message > .autres-annonces { width: 34px; }
   .autres-annonces::before { left: -11px; }
 }
-/* La lettre arrivée pendant une alerte grave : dessous, tout de suite. */
-.messages-vie > .annonce-lettre { pointer-events: auto; min-height: 44px; padding: 4px 14px; border-radius: 11px; background: var(--carte); box-shadow: 0 1px 4px rgb(0 0 0 / 0.27); font-size: 13px; }
 .messages-vie:has(> .trace-alerte:not([hidden])) { align-self: stretch; }
 .messages-vie > .trace-alerte { pointer-events: auto; background: var(--carte); height: 44px; align-self: flex-end; display: grid; place-items: center; width: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); }
 .messages-vie > .trace-alerte.douce { border: 1px solid var(--trait); color: var(--encre-douce); }
@@ -271,8 +292,8 @@
 @media (orientation: landscape), (min-width: 700px) { .annonces:has(> .messages-vie.replie.file) > .bulle.visible { right: calc(var(--cote, 74px) + 12px); } }
 /* Couché, le tiroir des réserves ouvert : le message passe à côté de lui, au lieu de dépasser de dessous. */
 @media (orientation: landscape), (min-width: 700px) {
-  .rangee-vie:has(~ .tiroir-res:not([hidden])) > .ligne-message { position: absolute; left: 356px; right: 0; max-width: 290px; }
-  .rangee-vie:has(~ .tiroir-res:not([hidden])) > .ligne-message.ouvert { max-width: 420px; }
+  .rangee-vie:has(~ .tiroir-res:not([hidden])) > .pile-message { position: absolute; left: 356px; right: 0; max-width: 290px; }
+  .rangee-vie:has(~ .tiroir-res:not([hidden])) > .pile-message.ouvert { max-width: 420px; }
   .annonces:has(~ .tiroir-res:not([hidden])) { left: 356px; }
 }
 /* Les annonces suivent la rangée du dessus, aussi haute soit-elle. */

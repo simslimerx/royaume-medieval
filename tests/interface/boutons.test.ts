@@ -198,7 +198,7 @@ describe('le doigt tenu, en Agir', () => {
     u.s.changerOutil('agir');
     const id = u.s.partie.etat.maisons[0]!.ouvertures[0]!.id;
     u.s.recolte.derouler({ battantId: id }, o, { x: 200, y: 400 }, true);
-    expect(u.s.roulette.crans.map((c) => c.id)).toEqual(['battant', 'barrer', '+modifier', '+annuler']);
+    expect(u.s.roulette.crans.map((c) => c.id)).toEqual(['battant', 'barrer', '+modifier']);
     const avant = u.s.roulette.crans[1]!.bref;
     u.s.roulette.lancer('barrer');
     expect(u.s.message?.texte).toMatch(/[Bb]arré/);
