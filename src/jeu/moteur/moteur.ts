@@ -721,7 +721,7 @@ export class MoteurGl implements MoteurJeu {
     const pleut = tombe || this.tombait;
     if (tombe) this.ciel.allegement.noter(ecart, this.chrono.periode, t);
     const tout = this.aRedessiner(vu, heure, camera, affichage, t);
-    if (!tout && !(pleut && t - this.dessineA >= this.ciel.pas) && !(foule?.marche && t - this.dessineA >= (pleut ? PAS_PLUIE : PAS_MARCHE)) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30)) {
+    if (!tout && !(pleut && t - this.dessineA >= this.ciel.pas) && !(foule?.marche && t - this.dessineA >= (pleut ? PAS_PLUIE : PAS_MARCHE)) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30) && !(this.sentiersNeufs(etat) && t - this.dessineA >= CADENCE_REPOS.vivant)) {
       if (this.rangeSeul) this.rangerDAvance(t);
       this.ombresAuCalme(t);
       return;
@@ -3765,9 +3765,15 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Sentiers dans l'herbe et pas dans la neige : leurs tuiles, puis les seuls coins de blocs où une trace a changé. */
+  /** Les sentiers de la dernière image. En pause, si rien ne vit à l'écran, eux seuls peuvent demander de redessiner : ils ont changé, ou leurs tuiles ne sont pas toutes peintes. */
+  private sentiersVus: unknown;
+  private sentiersNeufs(etat: EtatJeu): boolean {
+    return etat.horloge.vitesse === 0 && this.monde?.cible !== 'loin' && (etat.simulation?.sentiers !== this.sentiersVus || !!this.empreintes?.reste);
+  }
   private suivreTraces(etat: EtatJeu, t: number): void {
     const { monde, jeu } = this;
     if (!monde || !jeu || !etat.simulation || t - this.tracesA < (this.empreintes?.reste ? 30 : 120)) return;
+    this.sentiersVus = etat.simulation.sentiers;
     const { climat, cle } = monde.dominante;
     // Sous la montagne, on ne voit pas l'herbe.
     const sol = this.etageMontre < -1 ? null : solFoule(etat);
