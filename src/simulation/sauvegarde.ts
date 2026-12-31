@@ -253,7 +253,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }];
   }));
   /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
   const debout = (x: unknown): PlanMaison | null => {
@@ -360,7 +360,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   // Leur identifiant est celui de l'arbre.
   const entames = uniques(liste(v['entames']).flatMap((b): ArbreEntame[] => {
     const [id, heures, bois] = [texte(b['id']), positif(b['heures']), positif(b['bois'])];
-    return id && heures > 0 && bois > 0 ? [{ id, heures, fait: Math.min(positif(b['fait']), heures), bois, donne: Math.min(positif(b['donne']), bois) }] : [];
+    return id && heures > 0 && bois > 0 ? [{ id, heures, fait: Math.min(positif(b['fait']), heures), bois, donne: Math.min(positif(b['donne']), bois), ...(fini(b['tombe']) && { tombe: positif(b['tombe']) }) }] : [];
   }));
   const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: parmi(b['genre'], ['bon_terrain', 'moisson', 'maison', 'rang'] as const, 'bon_terrain'), surface: positif(b['surface']), ...(b['genre'] === 'rang' && { rang: Math.max(2, Math.min(6, Math.floor(positif(b['rang'])))) }), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};

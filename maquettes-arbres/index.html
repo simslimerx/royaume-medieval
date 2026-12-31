@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Les arbres qui grandissent</title>
+<meta name="claude:search" content="Maquette interactive pour un jeu de gestion médiéval, en français : les arbres que l’on plante naissent tout petits et grossissent pendant quatre ans, en six tailles. Deux téléphones côte à côte, le jeu en ligne et la proposition, un curseur pour l’âge de l’arbre, le choix de l’essence et de la saison, puis des questions à cocher et à copier.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<header class="haut">
+  <h1>Les arbres que tu plantes grandissent</h1>
+  <p>Fais glisser l’âge&nbsp;: l’arbre grossit à droite. Touche un téléphone pour l’agrandir.</p>
+</header>
+<div class="regie">
+  <div class="age">
+    <label for="age">Âge de l’arbre&nbsp;: <b id="age-dit"></b></label>
+    <button type="button" id="jouer">Faire passer 4 ans</button>
+    <input type="range" id="age" min="0" max="4" step="0.01" value="1">
+    <div class="tailles" id="tailles" role="group" aria-label="Les six tailles"></div>
+  </div>
+  <div class="reglages">
+    <label>Arbre <select id="type"></select></label>
+    <div class="groupe" id="saisons" role="group" aria-label="Saison du dessin"></div>
+    <label class="coche"><input type="checkbox" id="maison"> Une maison tout contre</label>
+    <div class="groupe" id="vues" role="group" aria-label="Écran montré"></div>
+  </div>
+</div>
+<main class="phones" id="phones">
+  <section class="version" data-v="avant"><h2>Aujourd’hui, en ligne</h2><div class="cadre"><div class="tel"></div></div></section>
+  <section class="version" data-v="apres"><h2>Proposé</h2><div class="cadre"><div class="tel"></div></div></section>
+</main>
+<section class="bilan"><table id="bilan"><thead><tr><th></th><th>Aujourd’hui</th><th>Proposé</th></tr></thead><tbody></tbody></table></section>
+<section class="fond"><div class="etroit">
+  <h2>Ce que fait la proposition</h2>
+  <ul>
+    <li><b>Seulement les arbres que tu plantes à partir de maintenant.</b> Ceux du pays, et ceux déjà plantés dans ta partie, restent grands.</li>
+    <li><b>Quatre ans, six tailles.</b> Déplacer un arbre lui garde son âge. Le copier plante une nouvelle pousse.</li>
+    <li><b>Une pousse coupée ne donne aucune bûche</b>, et pas de souche&nbsp;: planter puis couper ne fabrique jamais de bois. Attendre rapporte toujours plus.</li>
+    <li><b>Le gel, la sécheresse et les bêtes</b> ne tuent jamais un arbre.</li>
+    <li><b>Arraché par erreur&nbsp;?</b> Annuler le rend avec son âge, pendant six heures de jeu.</li>
+    <li><b>Un moulin à vent</b> accepte à côté de lui les deux premières tailles. À partir de la troisième, l’arbre prend le vent, comme aujourd’hui.</li>
+    <li>Les haies, les vignes et les buissons ne changent pas.</li>
+  </ul>
+</div></section>
+<section class="questions"><div class="etroit">
+  <h2>Mes questions</h2>
+  <p>Ma réponse est déjà cochée. Change ce que tu veux&nbsp;: les téléphones suivent quand c’est possible.</p>
+  <form id="questions"></form>
+</div></section>
+<section class="choix" id="choix"><div class="etroit">
+  <h2>Mes choix</h2>
+  <dl id="mes-choix"></dl>
+  <button type="button" id="copier">Copier mes choix</button> <span id="copie-dit" role="status"></span>
+  <textarea id="copie" hidden readonly aria-label="Tes choix, à copier"></textarea>
+</div></section>
+<div class="grand" id="grand" hidden role="dialog" aria-modal="true" aria-label="Téléphone agrandi"><button type="button" id="reduire">Réduire</button><div class="place-grande"></div></div>
+<script type="module" src="./page.ts"></script>
+</body>
+</html>

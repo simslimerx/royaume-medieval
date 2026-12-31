@@ -27,12 +27,13 @@ const sans = (sim: Pick<Simulation, 'entames'>, id: string): readonly ArbreEntam
 export const boisAVenir = (sim: Pick<Simulation, 'entames'>, t: Vise & Pick<Tache, 'genre' | 'produit'>): number =>
   quantite(t.produit, 'bois') - (t.genre === 'abattre' ? entameDe(sim, t)?.donne ?? 0 : 0);
 
-/** Le travail en est à `fait` heures : retient ce que l'arbre a donné, et rend les bûches à poser maintenant. */
-export function donnerSonBois(sim: Simulation, t: Tache, fait: number): number {
+/** Le travail en est à `fait` heures : retient ce que l'arbre a donné, et rend les bûches à poser maintenant. `jeune` : l'instant présent, si l'arbre grandissait encore. */
+export function donnerSonBois(sim: Simulation, t: Tache, fait: number, jeune?: number): number {
   const id = (t.sauvageId ?? t.exterieurId)!;
+  const tombe = entameDe(sim, t)?.tombe ?? jeune;
   const [bois, deja] = [quantite(t.produit, 'bois'), entameDe(sim, t)?.donne ?? 0];
   const donne = boisDonne(bois, fait / t.heures);
-  if (donne > deja) sim.entames = [...sans(sim, id), { id, heures: t.heures, fait, bois, donne }];
+  if (donne > deja) sim.entames = [...sans(sim, id), { id, heures: t.heures, fait, bois, donne, ...(tombe !== undefined && { tombe }) }];
   return Math.max(0, donne - deja);
 }
 /** On arrête : l'arbre déjà tombé reste couché là, et garde l'ouvrage fait. Encore debout, il se remet comme avant. */

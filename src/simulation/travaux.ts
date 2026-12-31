@@ -3,6 +3,7 @@ import { memeEndroit } from './designation';
 import { idDuPied } from './lieux';
 import type { SauvageChange } from '../jeu/contrat';
 import { constructible, contoursMonde, estAMoi } from '../modele';
+import { ageDe, croissanceDe, instantDe } from '../modele/croissance';
 import { distancePolygone } from '../modele/geometrie';
 import { maisonsAutour, objetsAutour, parIdentifiant } from '../modele/index-spatial';
 import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
@@ -24,7 +25,7 @@ import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
 import { NOMS_SIMPLES } from './donnees/chantiers';
 import { HEURES_AVANCE, OUVRAGES, OUTILS, SCIAGE, CHEVALET } from './donnees/chantiers';
-import type { Contenu, Chantier, IdCulture, Parcelle, Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
+import type { Contenu, Chantier, Fruitier, IdCulture, Parcelle, Consigne, GenreTravail, Personne, Priorite, Stock, Tache } from './contrat';
 import { ALLURE, CAPACITE_PORTAGE, DUREE_REPAS, FEU, FROIDEUR_FEU, HABILETE_ORDINAIRE, REPOS, SEUILS } from './donnees/besoins';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
@@ -34,7 +35,7 @@ import { aArroser, refusArroser } from './eau';
 import { DETOUR_NEUF } from './donnees/rangement';
 import { attraitDuRangement, avancerFournee, detourne, estGardee, fournees, refusConserver, travailConserver } from './rangement';
 import { CHAMP, DISTANCE_REFERENCE, FRUITIERS, GLANAGE, HEURES_JOURNEE, type IdGlanage, POIDS_IMPORTANCE, PREVOYANCE, REGARNIR, REPOUSSE, TRAVAUX, URGENCE_CHAMP, URGENCE_FAIM, URGENCE_FEU, URGENCE_LIT, VERGER } from './donnees/travaux';
-import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version } from './monde';
+import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, grille, memoire, nouvelId, noter, quantite, rangDe, remplacer, retirer, total, ajouterA, version, vue } from './monde';
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, sansCouper, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
 import { affichage, affichages, consigneDe, lecture } from './avis';
 import { estFait, litsBatis, meubleDe } from './bati';
@@ -228,12 +229,16 @@ function dUneParcelle(m: Monde, id: string): Travail | null {
   const c = p.cases[Math.min(p.cases.length - 1, Math.floor((p.fait / w.heures) * p.cases.length))];
   return { cle: `p:${p.id}`, genre: w.genre, priorite: p.priorite, x: c ? c.x + 0.5 : p.x, y: c ? c.y + 0.5 : p.y, portee: c ? 1 : 2.4, heures: w.heures, fait: p.fait, ensemble: brasAuChamp(p, w.genre), ...(vivriere(p.culture) && { vivres: true as const }), ...(champPresse(m, p, w.genre) && { presse: true as const }) };
 }
+/** Un fruitier dont on sait l'âge porte à partir d'une certaine taille ; planté avant cette règle, après un an. */
+const enAgeDePorter = (m: Monde, f: Fruitier): boolean => { const c = ageDe(m.etat, f.id); return c ? c.fiche.fruits > 0 : m.sim.pas - f.depuis >= VERGER.jours * MINUTES_JOUR; };
+/** Sa récolte grandit avec lui. */
+const paniersDe = (m: Monde, e: { id: string; type: string }): number => Math.round(FRUITIERS[e.type]!.paniers * (ageDe(m.etat, e.id)?.fiche.fruits ?? 1));
 function dUnFruitier(m: Monde, id: string): Travail | null {
   const f = m.sim.fruitiers.find((x) => x.id === id);
   const e = f && parIdentifiant(m.etat.exterieurs).get(id);
   const fiche = e && FRUITIERS[e.type];
-  if (!f || !e || !fiche || m.climat.saison !== fiche.saison || f.cueilli >= m.climat.annee || m.sim.pas - f.depuis < VERGER.jours * MINUTES_JOUR || entameDe(m.sim, { exterieurId: id })) return null;
-  return { cle: `f:${id}`, genre: 'cueillir', priorite: 2, x: e.x, y: e.y, portee: 1.6, heures: fiche.paniers * VERGER.heuresParPanier, fait: f.fait, ensemble: TRAVAUX.cueillir.ensemble };
+  if (!f || !e || !fiche || m.climat.saison !== fiche.saison || f.cueilli >= m.climat.annee || !enAgeDePorter(m, f) || entameDe(m.sim, { exterieurId: id })) return null;
+  return { cle: `f:${id}`, genre: 'cueillir', priorite: 2, x: e.x, y: e.y, portee: 1.6, heures: paniersDe(m, e) * VERGER.heuresParPanier, fait: f.fait, ensemble: TRAVAUX.cueillir.ensemble };
 }
 const transport = (cle: string, genre: GenreTravail, p: { x: number; y: number }, ensemble: number, t: Travail['transport'], priorite: Priorite = 2): Travail =>
   ({ cle, genre, priorite, x: p.x, y: p.y, portee: 1.25, heures: 0, fait: 0, ensemble, ...(t && { transport: t }) });
@@ -1128,7 +1133,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
     remplacer(m.sim.taches, { ...tache, fait: Math.min(fait, t.heures) });
     if (t.genre === 'glaner') ramasser(m, tache, Math.min(fait, t.heures));
     if (t.genre === 'abattre' && !fini) {
-      const n = donnerSonBois(m.sim, tache, fait);
+      const n = donnerSonBois(m.sim, tache, fait, tache.exterieurId !== undefined && croissanceDe(m.etat, tache.exterieurId) ? instantDe(m.etat) : undefined);
       if (n) recolter(m, 'bois', n, t.x, t.y);
     }
     if (fini) acheverTache(m, tache);
@@ -1140,7 +1145,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
   } else {
     const f = m.sim.fruitiers.find((x) => x.id === id)!;
     remplacer(m.sim.fruitiers, fini ? { ...f, fait: 0, cueilli: m.climat.annee } : { ...f, fait });
-    if (fini) recolter(m, 'fruits', FRUITIERS[m.etat.exterieurs.find((e) => e.id === id)!.type]!.paniers, t.x, t.y);
+    if (fini) recolter(m, 'fruits', paniersDe(m, m.etat.exterieurs.find((e) => e.id === id)!), t.x, t.y);
   }
   return fini;
 }
@@ -1167,11 +1172,14 @@ function acheverTache(m: Monde, t: Tache): void {
   retirer(m.sim.taches, t.id);
   if (t.genre === 'glaner') return;
   if (t.genre === 'prospecter') return acheverSonde(m, t.id, t.vers ?? t);
+  const age = t.exterieurId === undefined ? null : croissanceDe(vue(m), t.exterieurId);
   const deja = t.genre === 'abattre' ? quantite(t.produit, 'bois') - boisAVenir(m.sim, t) : 0;
   for (const [r, q] of entrees(t.produit)) if (r !== 'bois' || q > deja) recolter(m, r, r === 'bois' ? q - deja : q, t.x, t.y);
   if (t.genre === 'abattre') oublierLArbre(m.sim, t);
   if (t.genre === 'arracher_souche') m.sim.marques = m.sim.marques.filter((x) => x.id !== t.marqueId);
-  ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: t.genre === 'abattre' ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
+  // Le pied d'un arbre trop jeune vient avec lui : pas de souche, donc pas de bûche en plus.
+  const souche = t.genre === 'abattre' && (age?.fiche.souche ?? true);
+  ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: souche ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
   if (t.genre === 'arracher_souche') return;
   if (t.exterieurId !== undefined) {
     m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.filter((e) => e.id !== t.exterieurId) };

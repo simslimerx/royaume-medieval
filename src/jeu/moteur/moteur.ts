@@ -1,3 +1,4 @@
+import { jeuneDe } from '../../modele/croissance';
 import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
 import { TOITS } from '../../donnees/materiaux';
@@ -1890,7 +1891,7 @@ export class MoteurGl implements MoteurJeu {
     for (const { pose, place } of posesTraces(etat.traces, this.vie.clotures)) if (seTouchent(place, zone)) preparer(pose);
     const decroches = objetsDecroches(etat);
     for (const l of lieuxDecouverts(etat)) if (seTouchent({ x0: l.x - l.rayon, y0: l.y - l.rayon, x1: l.x + l.rayon, y1: l.y + l.rayon }, zone)) preparer(poseLieu(l));
-    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), this.vie.ouvrages.get(e.id), this.stockVu(etat, e)));
+    for (const e of etat.exterieurs) if (e.x > zone.x0 && e.x < zone.x1 && e.y > zone.y0 && e.y < zone.y1) preparer(poseExterieur(e, undefined, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), this.vie.ouvrages.get(e.id), this.stockVu(etat, e), jeuneDe(etat, e)));
   }
 
   /** Tuiles du sol autour de la vue, de la plus fine qu'on ait à la plus grossière ; rien sous le brouillard. */
@@ -2311,10 +2312,10 @@ export class MoteurGl implements MoteurJeu {
       if (chantier && ouvrage?.atelier !== 'chantier') {
         if (e.type === 'hutte_branches') ajouter(sous(poseRecolte(`e:${e.id}`, e, { quoi: 'hutte', type: e.type, modele: e.modele, graine: e.graine, angle: e.angle, echelle: e.echelle ?? 1, vers: 0, part: chantier.part, fin: 0 })), autour(e, 3));
         // Les autres se devinent, de plus en plus nets à mesure que l'ouvrage avance.
-        if (e.type !== 'hutte_branches' || !chantier.part) ajouter({ ...sous(poseExterieur(e, scene.heure, false, this.recolte.pleins.get(e.id) ?? (chantier.pret ? undefined : 0))), ...(e.type === 'hutte_branches' && { id: `r:plan/${e.id}` }) }, autour(e, 3), { voile: 0.35 + 0.5 * chantier.part });
+        if (e.type !== 'hutte_branches' || !chantier.part) ajouter({ ...sous(poseExterieur(e, scene.heure, false, this.recolte.pleins.get(e.id) ?? (chantier.pret ? undefined : 0), undefined, false, undefined, undefined, jeuneDe(etat, e))), ...(e.type === 'hutte_branches' && { id: `r:plan/${e.id}` }) }, autour(e, 3), { voile: 0.35 + 0.5 * chantier.part });
         continue;
       }
-      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), ouvrage, this.stockVu(etat, e)));
+      const pose = sous(poseExterieur(e, scene.heure, decroches.has(e.id), this.recolte.pleins.get(e.id), this.vie.feuilles.get(e.id), this.vie.couches.has(e.id), ouvrage, this.stockVu(etat, e), jeuneDe(etat, e)));
       scene.horloges ||= !!pose.suitHeure;
       ajouter(pose, autour(e, 3));
       // Un arbre ou un rocher posé : les mêmes branches, les mêmes pierres à son pied, de près seulement.

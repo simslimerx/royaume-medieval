@@ -428,6 +428,8 @@ export interface Fait {
   finition?: IdFinition;
   /** Posé quand bâtir était gratuit : enlevé, il ne rend rien. */
   offert?: true;
+  /** Un arbre : l'instant où il a été mis en terre, en minutes du calendrier (`src/modele/croissance.ts`). Absent : adulte. */
+  plante?: number;
   /** Payé au prix d'aujourd'hui. Absent, pour ce dont le prix a changé : à l'ancien (`ANCIENS_PRIX`). */
   tarif?: 2;
   /** Le joueur l'a enlevé à ce pas ; il a quelques heures pour changer d'avis (`DELAI_DEMOLITION`). */
@@ -664,6 +666,8 @@ export interface ArbreEntame {
   /** Bûches en tout, et déjà données. */
   bois: number;
   donne: number;
+  /** Un arbre planté qui grandissait encore : l'instant où il est tombé, en minutes du calendrier. Il ne grandit plus. */
+  tombe?: number;
 }
 
 /** Le blé et les légumes de toujours ; les autres avec `activerCultures`. Fiches : `donnees/cultures.ts`. */

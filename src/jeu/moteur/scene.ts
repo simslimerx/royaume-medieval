@@ -1,3 +1,4 @@
+import { jeuneDe } from '../../modele/croissance';
 import type { Carte, Climat, OptionsTerrain } from '../../carte/contrat';
 import { estDecouvert, etatsOuvertures, etatsPortails, lieuxDecouverts, objetsDecroches, portailsPlaces, sauvagesDuBloc } from '../../modele';
 import type { ObjetScene } from '../../rendu/contrat';
@@ -131,9 +132,9 @@ export function sceneReference(recu: EtatJeu, opaciteToit: (maisonId: string) =>
     const chantier = vie.objets.get(e.id);
     if (!chantier || vie.ouvrages.get(e.id)?.atelier === 'chantier' || loin(e.x, e.y, 12)) continue;
     if (e.type === 'hutte_branches' && chantier.part) objets.push(...creerHutte(e.graine, { avancement: chantier.part, modele: e.modele }).map((o) => placer(o, e.x, e.y, e.angle, e.echelle ?? 1)));
-    else objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, plein: 0 }).map((o) => ({ ...o, opacite: 0.35 + 0.5 * chantier.part, dessinerOmbre: undefined, lumieres: undefined })));
+    else objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, plein: 0, jeune: jeuneDe(etat, e) }).map((o) => ({ ...o, opacite: 0.35 + 0.5 * chantier.part, dessinerOmbre: undefined, lumieres: undefined })));
   }
-  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id) && (!vie.objets.has(e.id) || vie.ouvrages.get(e.id)?.atelier === 'chantier') && e !== chariot) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id), feuilles: vie.feuilles.get(e.id), couche: vie.couches.has(e.id), ...vie.ouvrages.get(e.id), stock: travail.sortes.get(e.id) }));
+  for (const e of etat.exterieurs) if (!loin(e.x, e.y, 12) && !remplaces.has(e.id) && (!vie.objets.has(e.id) || vie.ouvrages.get(e.id)?.atelier === 'chantier') && e !== chariot) objets.push(...creerExterieur(e.type, e.x, e.y, e.angle, { graine: e.graine, modele: e.modele, echelle: e.echelle, decroche: objetsDecroches(etat).has(e.id), ...pleinDe(travail, e.id), feuilles: vie.feuilles.get(e.id), couche: vie.couches.has(e.id), ...vie.ouvrages.get(e.id), stock: travail.sortes.get(e.id), jeune: jeuneDe(etat, e) }));
   for (const { pose, place } of posesTraces(etat.traces, vie.clotures)) {
     if (pose.sujet.genre !== 'trace' || (morceau && !seTouchent(place, morceau.zone))) continue;
     objets.push(...creerTrace(pose.sujet.type, pose.sujet.trace, pose.sujet).map((o) => placer(o, pose.x, pose.y)));

@@ -29,6 +29,7 @@ import { ficheSac } from './sac';
 import { ficheScier, ligneScier } from './scier';
 import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ABATTAGE } from '../../simulation/donnees/travaux';
+import { direArbre } from './arbres';
 import { ficheTas, superposer } from './tas';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
@@ -171,7 +172,8 @@ function ligneRecolte(etat: EtatJeu, a: ActionRecolte): LigneFiche {
   const donne = a.donne[0]?.[0] ?? ('ressource' in a.demande ? a.demande.ressource : undefined);
   const commun = { id: a.id, nom: a.nom, demande: (a.tacheId === undefined ? a.demande : { genre: 'tache', tacheId: a.tacheId }) as Demande, ...(donne && { donne }) };
   if (a.tacheId === undefined) {
-    const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ');
+    // Une pousse coupée ne donne rien : on le dit avant.
+    const gain = a.donne.map(([r, q]) => quantiteEnClair(r, q)).join(', ') || (a.id === 'couper' ? 'aucune bûche' : '');
     const long = a.id === 'couper' ? enJournees(a.heures) : duree(a.heures);
     return a.possible
       ? { ...commun, bouton: mot, sorte: 'proposee', detail: gain ? `Donne ${gain} · ${long}` : long.replace(/^m/, 'M'), sous: [gain, dureeCourte(a.heures)].filter(Boolean).join(', ').replace(/^m/, 'M'), ordre: demander(a.demande) }
@@ -213,7 +215,8 @@ function ficheRecolte(etat: EtatJeu, cible: CibleRecolte | CibleSol): Fiche | nu
     return { titre: pose ? 'Collet' : creux ? creux.nom : nomSol(actions.map((a) => a.id)), lignes: [...clos, ...(actions.some((a) => a.id === 'argile' || a.id === 'pecher') ? ligneBoire(etat, ID_JOUEUR, 'Boire') : []), ...lignesRecolte(etat, actions, pose?.prise), ...effacer, ...(actions.some((a) => a.id === 'faucher') && !pose && !creux && estAMoi(etat, point.x, point.y) ? lignePre(etat, 'pinceau-pre') : []), ...ligneConduire(etat, point), { id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee', ordre: (e) => allerA(e, point) }] };
   }
   const titre = 'marqueId' in cible ? 'Souche' : 'sauvageId' in cible ? (direNature(etat, { genre: 'sauvage', sauvageId: cible.sauvageId })?.titre ?? '') : nomExterieur(etat, cible.exterieurId);
-  return { titre, lignes: lignesRecolte(etat, actions) };
+  const dits = 'exterieurId' in cible ? direArbre(etat, cible.exterieurId) : undefined;
+  return { titre, ...(dits && { dits, infos: dits.map((texte) => ({ texte })) }), lignes: lignesRecolte(etat, actions) };
 }
 
 const nomExterieur = (etat: EtatJeu, id: string): string => ficheExterieur(etat.exterieurs.find((x) => x.id === id)?.type ?? '')?.nom ?? 'Objet';

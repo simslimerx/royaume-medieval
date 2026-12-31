@@ -1,7 +1,9 @@
 import { solEn } from '../carte/lecture';
+import { CROISSANCE } from '../donnees/croissance';
 import { ficheExterieur } from '../donnees/exterieur';
-import type { EtatJeu } from '../jeu/contrat';
+import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { carteDe, constructible, estAMoi, estBuisson, estDecouvert, sauvageDe } from '../modele';
+import { type Croissance, ageDe, croissanceDe } from '../modele/croissance';
 import { rayonCouronne, rayonSauvage } from '../modele/monde';
 import { rayonPied, rayonTotal } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
@@ -38,23 +40,37 @@ export type Designation =
 const LIEUX_GLANAGE = { plaine: 'dans un pré', coteau: 'sur un coteau', foret: 'dans un bois', humide: 'dans un marais', rive: 'au bord de l’eau' } as const;
 export type Neuve = Omit<Tache, 'id' | 'priorite' | 'fait'> & { /** Un arbre déjà tombé : l'ouvrage déjà fait. */ fait?: number };
 const bois = (rayon: number): number => Math.max(ABATTAGE.min, Math.round(ABATTAGE.parRayon * rayon));
-const abattage = (etat: EtatJeu, cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, couronne: number, pied: number): Neuve => {
-  const [n, e] = [bois(couronne), entameDe(etat.simulation ?? {}, cible)];
+/** Bûches d'un arbre planté : celles de l'adulte, `adulte`, ou la part de sa taille du moment. */
+export const boisPlante = (e: Pick<ExterieurPose, 'type' | 'echelle'>, c: Pick<Croissance, 'fiche'> | null): number => Math.round(bois(rayonTotal(e)) * (c?.fiche.bois ?? 1));
+const abattage = (etat: EtatJeu, cible: Pick<Tache, 'sauvageId' | 'exterieurId'>, p: Vec, n: number, pied: number): Neuve => {
+  const e = entameDe(etat.simulation ?? {}, cible);
   const base = { genre: 'abattre' as const, ...cible, x: p.x, y: p.y, rayon: pied };
-  return e ? { ...base, heures: e.heures, produit: { bois: e.bois }, fait: e.fait } : { ...base, heures: n * ABATTAGE.heuresParBuche, produit: { bois: n } };
+  if (e) return { ...base, heures: e.heures, produit: { bois: e.bois }, fait: e.fait };
+  return n ? { ...base, heures: n * ABATTAGE.heuresParBuche, produit: { bois: n } } : { ...base, heures: CROISSANCE.heuresPousse, produit: {} };
 };
+/** Un arbre désigné mais encore debout et intact a pu grandir : son ouvrage et son bois suivent. Dès le premier coup de hache, ils ne bougent plus. */
+export function suivreLesJeunes(m: Monde): void {
+  for (const t of [...m.sim.taches]) {
+    if (t.genre !== 'abattre' || t.exterieurId === undefined || t.fait || !ageDe(m.etat, t.exterieurId)) continue;
+    const n = preparer(m.etat, { genre: 'abattre', exterieurId: t.exterieurId });
+    if (!('raison' in n) && !n.fait && n.heures !== t.heures) remplacer(m.sim.taches, { ...t, heures: n.heures, produit: n.produit, rayon: n.rayon });
+  }
+}
 
 /** Des branches au pied d'un arbre, des pierres contre un rocher, des baies à un buisson : on en trouve là, quel que soit le sol. */
-function aSaSource(etat: EtatJeu, r: IdGlanage, p: Vec): boolean {
-  return piedsPres(etat, p, 4).some((s) => Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 2.5 && sourcesDe(s).includes(r));
+function aSaSource(etat: EtatJeu, r: IdGlanage, p: Vec, pied?: string): boolean {
+  // Les branches d'un jeune arbre, comptées, ne se ramassent qu'à lui.
+  return piedsPres(etat, p, 4).some((s) => (s.id === pied || !croissanceDe(etat, s.id)) && Math.hypot(s.x - p.x, s.y - p.y) < rayonSauvage(s) + 2.5 && sourcesDe(s).includes(r));
 }
 /** Ce qu'il y a encore à ramasser à un endroit ; `revient` : jours avant qu'il se regarnisse, quand il n'y a plus rien. */
 export function resteARamasser(etat: EtatJeu, r: IdGlanage, p: Vec, pied?: string): { quantite: number; revient?: number } {
   const sim = etat.simulation;
   const duree = REGARNIR.jours[r] * MINUTES_JOUR;
   const la = sim?.ramasses?.find((e) => e.ressource === r && sim.pas - e.depuis < duree && memeEndroit(e, p, pied));
-  if (!la) return { quantite: Infinity };
-  const quantite = Math.floor(PAR_ENDROIT(r) - la.pris + 1e-9);
+  // Un jeune arbre a moins de branches à son pied.
+  const branches = r === 'bois' && pied !== undefined ? croissanceDe(etat, pied)?.branches : undefined;
+  if (!la) return { quantite: branches ?? Infinity };
+  const quantite = Math.floor((branches ?? PAR_ENDROIT(r)) - la.pris + 1e-9);
   return quantite >= 1 ? { quantite } : { quantite: 0, revient: Math.max(1, Math.ceil((duree - (sim!.pas - la.depuis)) / MINUTES_JOUR)) };
 }
 /** Deux arbres voisins sont deux endroits ; sans arbre, c'est la distance qui compte. */
@@ -68,7 +84,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const { x, y } = d.point;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !constructible(carte, Math.floor(x), Math.floor(y))) return { raison: 'On ne peut rien ramasser ici.' };
     const f = Object.hasOwn(GLANAGE, d.ressource) ? GLANAGE[d.ressource] : undefined;
-    if (!f || (!(f.sols as readonly string[]).includes(solEn(carte, x, y)) && !aSaSource(etat, d.ressource, d.point))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
+    if (!f || (!(f.sols as readonly string[]).includes(solEn(carte, x, y)) && !aSaSource(etat, d.ressource, d.point, idDuPied(d)))) return { raison: f ? `On ne trouve pas ${AVEC_ARTICLE[d.ressource]} ici : cherche ${f.sols.map((s) => LIEUX_GLANAGE[s]).join(' ou ')}.` : 'On ne peut rien ramasser ici.' };
     if (!estDecouvert(etat, x, y)) return { raison: 'Cet endroit n’est pas encore découvert.' };
     if (d.ressource === 'sel' && !selIci(etat, d.point)) return { raison: 'Il n’y a pas de sel ici : il blanchit la rive par endroits, au bord de la mer.' };
     if (d.exterieurId !== undefined && !piedDe(etat, d)) return { raison: 'Il n’y a rien à ramasser ici.' };
@@ -93,7 +109,8 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const e = etat.exterieurs.find((x) => x.id === d.exterieurId);
     if (!e) return { raison: 'Cet arbre n’existe plus.' };
     if (ficheExterieur(e.type)?.categorie !== 'arbre') return { raison: 'Seul un arbre peut être abattu.' };
-    return abattage(etat, { exterieurId: e.id }, e, rayonTotal(e), rayonPied(e));
+    const c = croissanceDe(etat, e.id);
+    return abattage(etat, { exterieurId: e.id }, e, boisPlante(e, c), rayonPied(e) * (c?.couronne ?? 1));
   }
   const s = sauvageDe(etat, d.sauvageId);
   if (!s) return { raison: 'Il n’y a plus rien ici.' };
@@ -101,7 +118,7 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
   if (!estAMoi(etat, s.x, s.y)) return { raison: 'Ce n’est pas sur ton terrain : agrandis-le d’abord jusqu’ici.', zone };
   const pied = rayonSauvage(s);
   switch (d.genre) {
-    case 'abattre': return s.sorte === 'arbre' ? abattage(etat, { sauvageId: s.id }, s, rayonCouronne(s), pied) : { raison: 'Seul un arbre peut être abattu.', zone };
+    case 'abattre': return s.sorte === 'arbre' ? abattage(etat, { sauvageId: s.id }, s, bois(rayonCouronne(s)), pied) : { raison: 'Seul un arbre peut être abattu.', zone };
     case 'debroussailler':
       return estBuisson(s) ? { genre: 'debroussailler', sauvageId: s.id, x: s.x, y: s.y, rayon: pied, heures: HEURES_BUISSON, produit: {} } : { raison: 'Il n’y a pas de buisson à débroussailler ici.', zone };
     default: {

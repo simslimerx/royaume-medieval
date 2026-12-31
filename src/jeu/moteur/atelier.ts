@@ -706,7 +706,10 @@ function placesDeFamille(s: Sujet): readonly Boite[] | null {
   if (!f) return null;
   return f.places.map(([x0, y0, x1, y1]) => {
     if (s.genre === 'trace') return agrandir(boite(s.trace), Math.max(-x0, -y0, x1 - LONG_MESURE, y1));
-    const k = s.genre === 'exterieur' ? s.echelle : 1;
+    // Un jeune arbre : la place du grand, rapetissée ; son tuteur et sa terre dépassent un peu.
+    const jeune = s.genre === 'exterieur' ? s.jeune : undefined;
+    const k = s.genre === 'exterieur' ? s.echelle * (jeune?.couronne ?? 1) : 1;
+    if (jeune) return agrandir(boite([[x0 * k, y0 * k], [x1 * k, y1 * k]].map(([x, y]) => ({ x: x!, y: y! }))), 0.35 + 0.42 * k * Math.max(x1 - x0, y1 - y0) / 2);
     return boite([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => tourner({ x: x! * k, y: y! * k }, s.angle)));
   });
 }
