@@ -8,6 +8,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { PIERRES, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
+import { placeDuClient } from '../../src/simulation/commerce';
 import { laissePour, libreDe, misDeCote, prendreLibre } from '../../src/simulation/cote';
 import { ANCIEN, GARDE_AU_PLUS } from '../../src/simulation/fours';
 import { type OuvrageEnFile, relireFours } from '../../src/simulation/fours-etat';
@@ -151,7 +152,7 @@ it('au marchand : ce qui est mis de côté ne se propose pas, et ne se vend pas'
   const marchand = () => e.simulation!.personnes.find((q) => q.etal);
   for (let h = 0; h < 40 && marchand()?.etal?.etape !== 'tenir'; h++) e = S.avancer(e, 1);
   const g = marchand()!;
-  e = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, x: g.x + 1, y: g.y } : q)) } };
+  e = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, x: placeDuClient(g).x, y: placeDuClient(g).y } : q)) } };
   e = donner(e, 'fer', 8, { x: g.x + 3, y: g.y + 3 });
   const propose = (x: EtatJeu): number => S.lireCommerce(x)!.vendre.find((l) => l.ressource === 'fer')?.quantite ?? 0;
   expect(propose(e)).toBe(8);
