@@ -3363,6 +3363,52 @@ async function sourdEnConstruire(o, quoi, p, premiere = false) {
   verifier(!e.visite && !e.roulette && !e.famille && !e.choix && (!premiere || /En Construire, on ne parle à personne/.test(e.dit)), `en Construire, ${quoi} ne répond pas (${JSON.stringify(e)})`);
 }
 
+/**
+ * Un tiroir qui paraît, sur un appareil qui peine : l'écran garde la première image de l'animation, et les boutons sont déjà à leur place. On fige cette
+ * image, on relève où chaque bouton y est dessiné, puis l'on compare avec sa vraie place ; et l'on touche là où l'on voit.
+ */
+async function pendantQuIlMonte(o, ou) {
+  const { t, lire, page } = o;
+  /** Ouvre, puis rend le plus grand écart entre un bouton dessiné et sa vraie place, et l'endroit où l'on voit `vise`. */
+  const ouvrir = (nom, vise) => lire(async ([quoi, cible]) => {
+    const { session: s } = window.jeu;
+    const image = () => new Promise((r) => requestAnimationFrame(r));
+    s.ouvrir(null); s.construire.liste = null; s.version++;
+    await image(); await image();
+    const TIROIRS = {
+      'Construire, les cases': () => s.ouvrirConstruire('maison'),
+      'Construire, une liste': () => { s.ouvrirConstruire('maison'); s.construire.ouvrirCase(s.construire.sections().find((x) => x.id === 'maison').cases[0]); },
+      Menu: () => s.ouvrir('menu'),
+      'la carte du pays': () => s.ouvrir('carte'),
+      'ce qu’il peut faire': () => s.ouvrir('recolte'),
+    };
+    TIROIRS[quoi]();
+    s.version++;
+    const boutons = () => [...document.querySelectorAll('.tiroir button, .plein button')].filter((b) => b.offsetParent && b.getClientRects().length);
+    let anims = [];
+    for (let i = 0; i < 20 && !anims.length; i++) { await image(); anims = document.getAnimations().filter((x) => x.effect?.target?.querySelector?.('button') && x.effect.target.closest('.bas, .tiroir, .plein')); }
+    for (const x of anims) { x.pause(); x.currentTime = 0; }
+    const vus = boutons().map((b) => [b, b.getBoundingClientRect()]);
+    const c = cible && document.querySelector(cible)?.getBoundingClientRect();
+    for (const x of anims) x.finish();
+    const ecart = Math.max(0, ...vus.map(([b, r]) => { const q = b.getBoundingClientRect(); return Math.hypot(q.x - r.x, q.y - r.y); }));
+    return { boutons: vus.length, anims: anims.length, ecart: Math.round(ecart), vise: c ? { x: c.x + c.width / 2, y: c.y + c.height / 2 } : null };
+  }, [nom, vise]);
+  for (const nom of ['Construire, les cases', 'Construire, une liste', 'Menu', 'la carte du pays', 'ce qu’il peut faire']) {
+    const e = await ouvrir(nom);
+    verifier(e.boutons && e.ecart <= 10, `${ou}, ${nom} : dessiné à dix pixels de sa place au plus pendant qu’il paraît (${JSON.stringify(e)})`);
+  }
+  const { vise } = await ouvrir('Construire, les cases', '.sections-k > [data-cle*="dormir"], .sections-k > button:nth-of-type(3)');
+  const attendu = await lire(([p]) => document.elementFromPoint(p.x, p.y)?.closest('.sections-k > button')?.textContent ?? null, [vise]);
+  const page_ = await page.context().newCDPSession(page);
+  await page_.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await t.poser(vise);
+  await page_.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const apres = await lire(() => ({ liste: !!window.jeu.session.construire.liste, onglet: document.querySelector('.sections-k > [aria-pressed="true"]')?.textContent }));
+  verifier(attendu && !apres.liste && apres.onglet === attendu, `${ou} : l’onglet s’ouvre là où on le voit (${attendu}, ${JSON.stringify(apres)})`);
+  await lire(() => window.jeu.session.ouvrir(null));
+}
+
 /** Le tiroir de Construire au doigt : glisser passe à la section d'à côté, sans rien prendre ni poser ; après une pose, Retour rend les sections. */
 async function glisserTiroir() {
   for (const [l, haut] of [[360, 780], [320, 568], [568, 320], [844, 390]]) {
@@ -3373,6 +3419,7 @@ async function glisserTiroir() {
     const etat = () => lire(() => { const { session: s } = window.jeu; const g = document.querySelector('.place-k > *'); const b = document.querySelector('.sections-k > [aria-pressed="true"]')?.getBoundingClientRect(); const r = document.querySelector('.sections-k').getBoundingClientRect(); const p = document.querySelector('.place-k').getBoundingClientRect(); return { section: s.construire.section, liste: !!s.construire.liste, main: !!s.main || !!s.placement, choses: s.partie.etat.exterieurs.length + s.partie.etat.meubles.length, x: g?.scrollLeft ?? 0, reste: g ? g.scrollWidth - g.clientWidth - g.scrollLeft : 0, y: g?.scrollTop ?? 0, vue: !!b && b.left >= r.left - 1 && b.right <= r.right + 1, place: { x: p.x, y: p.y, l: p.width, h: p.height }, camera: JSON.stringify(s.camera.vue) }; });
     /** Glisse dans les cases, d'une part de leur largeur à l'autre ; `dy` : de combien il descend. */
     const glisser = async (de, a, dy = 0, pause) => { const { place: p } = await etat(); const y = p.y + p.h * 0.5; await t.glisser([{ x: p.x + p.l * de, y: y - dy / 2 }, { x: p.x + p.l * a, y: y + dy / 2 }], pause); await o.attendre(350); };
+    await pendantQuIlMonte(o, `${l}x${haut}`);
     await t.main.section('recents');
     const ordre = await lire(() => window.jeu.session.construire.sections().map((x) => x.id));
     const debut = await etat();
