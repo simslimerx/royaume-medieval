@@ -5249,6 +5249,17 @@ async function atelier(vue) {
     verifier((await page.locator('.atelier').isVisible()) && !(await page.locator('.roulette').isVisible()), 'tenir le doigt ouvre la même fenêtre');
     verifier(/Tissu de laine/.test(await o.carte()), `le métier à tisser (${await o.carte()})`);
     // Deux d'un coup, puis où il en est.
+    if (o.ordi) {
+      // Un clic, puis Espace : le temps repart, le bouton n'est pas rappuyé.
+      await toucherAtelier(o, 'chose/tissu_laine');
+      await page.keyboard.press('Space');
+      await o.attendre(300);
+      verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse > 0 && !!document.querySelector('.detail-atelier')), 'Espace règle le temps, et ne rappuie pas sur le bouton cliqué');
+      await page.keyboard.press('Space');
+      await o.attendre(300);
+      verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'Espace arrête le temps');
+      await toucherAtelier(o, 'chose/tissu_laine');
+    }
     await toucherAtelier(o, 'chose/tissu_laine');
     await toucherAtelier(o, 'combien/+');
     await photo(`${cas}-depliee`);
