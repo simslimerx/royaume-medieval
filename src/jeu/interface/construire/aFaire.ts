@@ -48,7 +48,7 @@ export function menerVers(s: Session, ou: Exclude<Destination, 'agir'>, type?: s
   const e = ou === 'batir' ? { source: 'mur' as const, id: s.materiaux.mur ?? 'bois' } : id === undefined ? null : Object.hasOwn(MEUBLES, id) ? meuble(id) : dehors(id);
   const c = e && caseDuModele(etat, e);
   if (c) s.ouvrirCase(c, `${e!.source}/${e!.id}`);
-  else s.ouvrirConstruire(ou === 'batir' ? 'maison' : ou);
+  else s.ouvrirConstruire(ou === 'batir' ? 'maison' : ou === 'abris' ? 'ranger' : ou);
 }
 /** Aucune maison où mettre un lit : c'est une hutte qu'il faut. */
 const sansToit = (etat: EtatJeu): boolean => !etat.maisons.length;
