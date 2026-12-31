@@ -60,6 +60,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
   /** Avec les niveaux, l'avoir grandit : les grands nombres s'écrivent comme dans la barre du haut. */
   const nombre = niveaux ? bref : (n: number): string => enEntier(n);
   const contenu = h('div', 'contenu');
+  indiquerSuite(contenu);
   /** La réponse à la dernière commande. */
   const reponse = h('p', 'reponse-r');
   reponse.setAttribute('role', 'status');

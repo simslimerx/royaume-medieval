@@ -87,6 +87,10 @@ export interface LigneFiche {
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
   geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre';
+  /** La raison d'un refus en quelques mots, sur une ligne : « Il faut un four à pain ». `detail` garde la phrase entière. */
+  refus?: string;
+  /** Un mot à retenir, en pastille à côté du nom : « Conseillé ». */
+  pastille?: string;
   /** Une culture à semer : sa vignette, et les saisons où elle se sème. */
   culture?: IdCulture;
   saisons?: readonly Saison[];
@@ -132,6 +136,8 @@ export interface Fiche {
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ, les portes et les fenêtres qui restent à poser. */
   dit?: string;
+  /** Une liste où l'on choisit une chose : tout se montre, sans « Le reste » ; ce qui est plus difficile vient sous un trait. */
+  choix?: true;
   /** On y choisit plus qu'on n'y ordonne : le temps arrêté n'y est pas rappelé. */
   sansPause?: true;
   /** Où mène « Détails » : une page du Royaume plutôt que la fiche du bas ; null : rien de plus à lire. */
