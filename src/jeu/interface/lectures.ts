@@ -64,6 +64,7 @@ export const devisChantier = sure('devisChantier', S.devisChantier, null);
 export const etapeMaison = sure('etapeMaison', S.etapeMaison, null);
 export const chantierDe = sure('chantierDe', S.chantierDe, null);
 export const stockDeLObjet = sure('stockDeLObjet', S.stockDeLObjet, null);
+export const aideAuChamp = sure('aideAuChamp', S.aideAuChamp, null);
 export const ouvrageDuJoueur = sure('ouvrageDuJoueur', S.ouvrageDuJoueur, null);
 export const soucheSous = sure('soucheSous', S.soucheSous, null);
 export const avisJoueur = sure('avisJoueur', S.avisJoueur, null);
@@ -156,6 +157,7 @@ export const reglerFabrication = sure('reglerFabrication', S.reglerFabrication, 
 /** Cette personne fabrique-t-elle d'elle-même ce qui manque aux entrepôts ? */
 export const veutFabriquer = (etat: Parameters<typeof S.lireEntrepots>[0], id: string): boolean => { const s = etat.simulation; const p = s?.personnes.find((x) => x.id === id); return !!s && !!p && S.veutFabriquer(s, p); };
 export const reglerRangementAuto = sure('reglerRangementAuto', S.reglerRangementAuto, REFUS);
+export const reglerTravailAuto = sure('reglerTravailAuto', S.reglerTravailAuto, REFUS);
 export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
 export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);
 export const nommerIntendant = sure('nommerIntendant', S.nommerIntendant, REFUS);
