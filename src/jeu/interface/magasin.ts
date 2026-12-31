@@ -6,7 +6,9 @@ import {
 } from '../../modele';
 import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
+import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';
 import { avancerPartie } from './lectures';
+import { type Repaye, aRepayer, memePlan, sansAjouts } from './repayer';
 import { rattraper, reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
@@ -16,6 +18,9 @@ export interface Rangement {
   partie: Pick<Magasin<EtatJeu>, 'sauver' | 'finir' | 'support'>;
   plans: Pick<Magasin<readonly PlanPersonnel[]>, 'sauver' | 'finir'>;
 }
+
+/** Passé ce délai, ce qui n'est plus au plan est démoli ou abandonné. */
+const tropTard = (present: EtatJeu, depuis: number): boolean => present.simulation!.pas - depuis >= DELAI_DEMOLITION * 60;
 
 export class Partie {
   private histoire!: Historique;
@@ -31,11 +36,12 @@ export class Partie {
   /**
    * Un tracé que « Bâtir » n'a pas encore commandé : le monde vit sans lui. `pas` et `passe` : où en est l'historique du monde ; ce qui vient après
    * est du tracé. `base` : le monde au premier pas du tracé, d'où il se compte. Les gens, les réserves, les pièces et la terre que l'on possède ne
-   * sont jamais du tracé : `etat` et `monde` ont toujours les mêmes.
+   * sont jamais du tracé : `etat` et `monde` ont toujours les mêmes. `rendu` : ce tracé vient d'Annuler ou de Refaire (`glisser`) ; c'est l'état gardé
+   * dans la pile que l'on montre là, tel qu'il y était.
    */
-  private brouillon: { monde: EtatJeu; pas: number; passe: Historique['passe']; base: EtatJeu } | null = null;
+  private brouillon: { monde: EtatJeu; pas: number; passe: Historique['passe']; base: EtatJeu; rendu?: EtatJeu } | null = null;
   /** Pour chaque pas que Refaire peut rendre : le monde d'où comptait ce tracé, ou null si c'était bâti. Un tracé ne revient qu'en tracé. */
-  private aRefaire: readonly (EtatJeu | null)[] = [];
+  private aRefaire: readonly { base: EtatJeu | null }[] = [];
   /** Augmente à chaque changement autre que l'heure qui passe. */
   version = 0;
   plans: readonly PlanPersonnel[] = [];
@@ -62,7 +68,9 @@ export class Partie {
     return peutAnnuler(this.h);
   }
   get peutRefaire(): boolean {
-    return peutRefaire(this.h);
+    // Au milieu d'un tracé, Refaire ne rend que la suite de ce tracé : ce qui était bâti attend « Bâtir ». Un tracé rendu, lui, n'est qu'une étape de la pile.
+    const suite = !!this.aRefaire[0]?.base;
+    return peutRefaire(this.h) && !(this.enTrace && (this.brouillon!.rendu ? suite : !suite));
   }
   get vide(): boolean {
     const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces, simulation } = this.etat;
@@ -92,11 +100,57 @@ export class Partie {
   }
   /** Ce que Refaire rendrait est-il un tracé qui n'a jamais été bâti ? */
   get refaitUnTrace(): boolean {
-    return !!this.aRefaire[0];
+    return !!this.aRefaire[0]?.base;
   }
+  /**
+   * Annuler ou Refaire remettraient-ils quelque chose qui est à refaire pour de bon ? Le rendre tel quel le ferait payer et bâtir une seconde fois sans le
+   * dire : il revient donc en tracé, avec son prix, et « Bâtir » le commande. Tant que l'ouvrage tient encore, il revient bâti et ne coûte rien.
+   */
+  get annuleAPayer(): Repaye | null {
+    return this.duPour(this.h.passe.at(-1));
+  }
+  get refaitAPayer(): Repaye | null {
+    return this.refaitUnTrace ? null : this.duPour(this.h.futur[0]);
+  }
+  /** La session le demande, puis la partie, pour un même toucher : on ne le calcule qu'une fois. */
+  private su: { present: EtatJeu; cible: EtatJeu; du: Repaye | null } | null = null;
+  private duPour(cible: EtatJeu | undefined): Repaye | null {
+    const { monde: present } = this;
+    if (!cible?.simulation || !present.simulation || (this.enTrace && !this.brouillon!.rendu)) return null;
+    // Un état gardé sait à quelle heure on l'a quitté.
+    if (this.su?.present !== present || this.su.cible !== cible) this.su = { present, cible, du: aRepayer(present, cible, tropTard(present, cible.simulation.pas)) };
+    return this.su.du;
+  }
+  /**
+   * Ce que « Bâtir » prendrait en ce moment pour le tracé rendu ; null s'il n'y en a pas. Ce qui tenait encore quand on l'a rendu peut être démoli depuis :
+   * la simulation ne démolit qu'à l'heure juste, on recompte donc à chaque heure, et dès que ce qui est bâti change. `net` : sans rien tenir pour su.
+   */
+  prixDuRendu(net = false): Repaye | null {
+    const { brouillon: b } = this;
+    const sim = b?.monde.simulation;
+    if (!b?.rendu || !sim) return null;
+    const cle = this.clePrix(b.rendu, sim);
+    if (net || !this.prix || cle.some((x, i) => x !== this.prix!.cle[i])) this.prix = { cle, du: aRepayer(b.monde, b.rendu, true) ?? {} };
+    return this.prix.du;
+  }
+  private clePrix(rendu: EtatJeu, sim: NonNullable<EtatJeu['simulation']>): readonly unknown[] {
+    return [rendu, sim.faits, sim.batis, Math.floor(sim.pas / 60)];
+  }
+  private prix: { cle: readonly unknown[]; du: Repaye } | null = null;
   /** « Bâtir » : le tracé entre dans la partie, tel qu'on le voit. */
   confirmer(): void {
-    if (!this.brouillon) return;
+    const { brouillon: b, h } = this;
+    if (!b) return;
+    if (b.rendu) {
+      // Un geste de plus : la partie sans cet ouvrage entre dans la pile, et ce que Refaire rendait y reste.
+      this.h = { ...h, passe: [...h.passe, b.monde].slice(-h.limite) };
+      this.brouillon = null;
+      return this.changer();
+    }
+    // C'est maintenant que l'on commande, même si l'on a commencé à tracer hier : l'heure de ces gestes est celle de « Bâtir » (`annuleAPayer`).
+    const du = h.passe.length - (this.pas - b.pas);
+    const { simulation } = b.monde;
+    if (simulation && this.enTrace) this.h = { ...h, passe: h.passe.map((e, i) => (i >= du ? { ...e, simulation } : e)) };
     this.brouillon = null;
     this.changer();
   }
@@ -105,9 +159,17 @@ export class Partie {
     const { brouillon: b, h, enTrace } = this;
     if (!b) return false;
     this.brouillon = null;
-    if (h.present === b.monde) return false;
-    this.h = { ...h, present: this.duMonde(b.monde, b.monde), passe: b.passe, futur: enTrace ? [h.present] : h.futur, geste: null };
-    if (enTrace) this.aRefaire = [b.base];
+    if (b.rendu) {
+      // L'état que l'on montrait reste dans la pile : Refaire le rend, puis rend la suite.
+      // Refaire venait-il d'ici ? On y est revenu : pas deux fois la même étape.
+      const passe = h.passe.length && memePlan(h.passe.at(-1)!, b.monde) ? h.passe.slice(0, -1) : h.passe;
+      this.h = { ...h, present: this.duMonde(b.monde, b.monde), passe, futur: [b.rendu, ...h.futur] };
+      this.aRefaire = [{ base: null }, ...this.aRefaire];
+    } else {
+      if (h.present === b.monde) return false;
+      this.h = { ...h, present: this.duMonde(b.monde, b.monde), passe: b.passe, futur: enTrace ? [h.present] : h.futur, geste: null };
+      if (enTrace) this.aRefaire = [{ base: b.base }];
+    }
     this.pas = b.pas;
     this.changer();
     return enTrace;
@@ -123,7 +185,22 @@ export class Partie {
   private vraiment(f: () => void): void {
     const de = this.h.present;
     f();
+    this.oublierPartis(de);
     if (this.brouillon) this.brouillon.monde = reporter(de, this.h.present, this.brouillon.monde);
+  }
+
+  /** Un meuble vendu ou emporté pendant que la vie suit son cours n'est plus à nous : ni Annuler ni Refaire ne le remettent au plan, où il serait à refaire. */
+  private oublierPartis(de: EtatJeu): void {
+    const { h, brouillon: b } = this;
+    const monde = b?.monde ?? h.present;
+    if (monde.meubles === de.meubles) return;
+    const la = new Set([...monde.meubles, ...h.present.meubles, ...(h.present.simulation?.ranges ?? [])].map((x) => x.id));
+    const partis = new Set(de.meubles.flatMap((x) => (la.has(x.id) ? [] : [x.id])));
+    if (!partis.size) return;
+    const sans = (e: EtatJeu): EtatJeu => (e.meubles.some((x) => partis.has(x.id)) ? { ...e, meubles: e.meubles.filter((x) => !partis.has(x.id)) } : e);
+    this.h = { ...h, passe: h.passe.map(sans), futur: h.futur.map(sans) };
+    if (b) b.passe = b.passe.map(sans);
+    if (b?.rendu) b.rendu = sans(b.rendu);
   }
 
   ecouter(f: () => void): void {
@@ -136,6 +213,8 @@ export class Partie {
    * Ce qui paie ou acquiert n'est jamais du tracé : fait sur le monde si rien n'est tracé, refusé sinon.
    */
   valider(nouveau: EtatJeu, base?: EtatJeu): boolean {
+    // Un tracé rendu ne se retouche pas : « Bâtir », ou « Effacer le tracé ».
+    if (this.brouillon?.rendu) return false;
     const avant = this.h;
     // Un plan tout fait se pose encore en pièces : tout ce qui est gardé est fait de murs.
     // Le temps a pu courir depuis le début du geste : il s'applique à la partie telle qu'elle est, sans rien défaire de ce qui s'est passé.
@@ -153,7 +232,9 @@ export class Partie {
       this.h = avant;
       if (this.enTrace) return false;
       let fait = false;
-      this.pourDeBon(() => { fait = this.valider(nouveau, base); });
+      this.effacer();
+      fait = this.valider(nouveau, base);
+      this.ouvrirBrouillon();
       return fait;
     }
     if (b && this.pas === b.pas) b.base = avant.present;
@@ -188,6 +269,7 @@ export class Partie {
       const de = b.monde;
       b.monde = { ...r.etat, horloge: de.horloge };
       this.h = passerLeTemps(this.h, this.duMonde(reporter(de, b.monde, this.etat), b.monde));
+      this.oublierPartis(de);
       this.changer();
     } else this.vivre(r.etat);
     return r;
@@ -215,42 +297,70 @@ export class Partie {
   pas = 0;
   /** Défait tout ce qui a été fait depuis ce pas ; Refaire peut le ramener. */
   revenirA(pas: number): void {
+    const { enBrouillon } = this;
     while (this.pas > pas && this.peutAnnuler) this.annuler();
+    if (!enBrouillon) this.effacer();
+  }
+  /**
+   * L'historique est une pile, où Annuler et Refaire ne font que glisser : aucun des deux n'en ôte rien. Si l'état où l'on arrive demande de rebâtir, la
+   * partie n'en prend que ce qu'il défait, et le reste se montre en tracé.
+   */
+  private glisser(sens: 'annuler' | 'refaire'): void {
+    const { brouillon: b, h: avant } = this;
+    const du = sens === 'annuler' ? this.annuleAPayer : this.refaitAPayer;
+    const ici = b?.rendu ?? avant.present;
+    const h: Historique = { ...avant, present: b ? this.duMonde(b.monde, b.monde) : avant.present };
+    this.brouillon = null;
+    if (sens === 'annuler') {
+      this.h = { ...annuler(h), futur: [ici, ...h.futur] };
+      this.aRefaire = [{ base: null }, ...this.aRefaire];
+      this.pas--;
+    } else {
+      this.h = { ...refaire(h), passe: [...h.passe, ici].slice(-h.limite) };
+      this.aRefaire = this.aRefaire.slice(1);
+      this.pas++;
+    }
+    if (du) {
+      const tout = this.h.present;
+      this.h = passerLeTemps(this.h, sansAjouts(h.present, tout));
+      this.solder(h.present);
+      const monde = this.h.present;
+      this.brouillon = { monde, pas: this.pas - 1, passe: this.h.passe, base: monde, rendu: (sens === 'annuler' ? h.passe.at(-1) : h.futur[0])! };
+      this.h = passerLeTemps(this.h, this.duMonde(tout, monde));
+      // Rien ne s'est défait au passage : le prix est déjà connu. Sinon, un chantier vient de quitter la partie, et le prix se recompte.
+      this.prix = memePlan(monde, h.present) ? { cle: this.clePrix(this.brouillon.rendu!, monde.simulation!), du } : null;
+    } else {
+      this.solder(h.present);
+      // L'outil est toujours en main : l'on peut tracer de nouveau.
+      if (b && !b.rendu) this.ouvrirBrouillon();
+    }
+    this.changer();
   }
   annuler(): void {
     if (!this.peutAnnuler) return;
     const b = this.brouillon;
     // Rien n'est tracé : c'est ce qui était déjà bâti que l'on défait, pour de bon.
-    if (b && this.pas <= b.pas) return this.pourDeBon(() => this.annuler());
-    const { etat } = this;
+    if (!b || b.rendu || this.pas <= b.pas) return this.glisser('annuler');
     this.pas--;
     this.h = annuler(this.h);
-    this.aRefaire = [b ? b.base : null, ...this.aRefaire];
-    if (b) this.h = passerLeTemps(this.h, this.pas === b.pas ? this.duMonde(b.monde, b.monde) : this.duMonde(reporter(b.base, this.etat, b.monde), b.monde));
-    else this.solder(etat);
+    this.aRefaire = [{ base: b.base }, ...this.aRefaire];
+    this.h = passerLeTemps(this.h, this.pas === b.pas ? this.duMonde(b.monde, b.monde) : this.duMonde(reporter(b.base, this.etat, b.monde), b.monde));
     this.changer();
   }
   refaire(): void {
     if (!this.peutRefaire) return;
-    const base = this.aRefaire[0] ?? null;
+    const base = this.aRefaire[0]?.base;
+    if (!base) return this.glisser('refaire');
     // Un tracé jamais bâti revient à bâtir.
-    if (base && !this.brouillon) this.ouvrirBrouillon();
-    const b = this.brouillon;
-    if (b && !base) return this.pourDeBon(() => this.refaire());
-    const { etat, h } = this;
-    if (b && this.pas === b.pas) b.base = b.monde;
+    if (!this.brouillon) this.ouvrirBrouillon();
+    const b = this.brouillon!;
+    const { h } = this;
+    if (this.pas === b.pas) b.base = b.monde;
     this.pas++;
     this.h = refaire(h);
     this.aRefaire = this.aRefaire.slice(1);
-    if (b && base) this.h = passerLeTemps(this.h, this.duMonde(reporter(base, h.futur[0]!, b.monde), b.monde));
-    else this.solder(etat);
+    this.h = passerLeTemps(this.h, this.duMonde(reporter(base, h.futur[0]!, b.monde), b.monde));
     this.changer();
-  }
-  /** Le tracé est vide : ce geste porte sur le monde, puis l'on peut tracer de nouveau. */
-  private pourDeBon(f: () => void): void {
-    this.effacer();
-    f();
-    this.ouvrirBrouillon();
   }
 
   /** Remplace toute la partie (chargement, nouveau terrain) ; l’historique repart de zéro. */
@@ -271,6 +381,7 @@ export class Partie {
     const suite = avancerPartie(de, this.souffle.tenir(dt, vitesse));
     this.h = passerLeTemps(this.h, b ? reporter(de, suite, this.h.present) : suite);
     if (b) b.monde = suite;
+    this.oublierPartis(de);
     this.souffle.noter(minutesEntre(de.horloge, this.h.present.horloge), performance.now() - debut);
   }
   private readonly souffle = new Souffle();

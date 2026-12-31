@@ -1,3 +1,4 @@
+import { type Repaye, memePrix } from '../repayer';
 import type { Vec } from '../../../rendu/contrat';
 import { couperMur } from '../../../modele';
 import { nombreCases } from '../../../modele/masque';
@@ -20,7 +21,8 @@ import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, o
  */
 
 /** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Retour » et le bouton rouge. */
-export type Retouche = 'deplacer' | 'agrandir' | 'plier';
+/** `rebatir` : Annuler ou Refaire ont rendu en tracé ce qui était démoli ; il ne reste qu'à toucher « Bâtir », ou à l'effacer. */
+export type Retouche = 'deplacer' | 'agrandir' | 'plier' | 'rebatir';
 export interface Liste {
   /** Bâtir du neuf. */
   case?: Case;
@@ -182,9 +184,52 @@ export class Construire {
   private effacer(): boolean {
     const { outil } = this;
     const retire = this.s.partie.effacer();
-    if (outil && (retire || !this.retire)) this.retire = outil;
+    // Ce qu'Annuler ou Refaire avaient rendu revient de la pile, sans outil.
+    if (outil && !('quoi' in outil && outil.quoi === 'rebatir') && (retire || !this.retire)) this.retire = outil;
     this.outil = null;
     return retire;
+  }
+  /** Ce qu'il faut pour rebâtir ce qui vient d'être rendu en tracé. */
+  aRebatir: Repaye = {};
+  /** Annuler ou Refaire vont rendre en tracé ce qui est démoli : rien en main, son prix, et « Bâtir ». */
+  rebatir(du: Repaye): void {
+    const { s } = this;
+    this.aRebatir = du;
+    // De l'un à l'autre, la barre reste.
+    if (this.retouche === 'rebatir') return;
+    if (s.visite || s.outil === 'terrain') s.changerOutil('batir');
+    if (s.main) s.prendre(null);
+    s.selection.choisir(null);
+    this.retoucher('rebatir');
+  }
+  /** Le prix montré suit la partie : ce qui tenait encore a pu être démoli pendant que le tracé attend. Vrai s'il vient de changer, et c'est dit. */
+  suivrePrix(): boolean {
+    return this.montrerPrix(this.retouche === 'rebatir' ? this.s.partie.prixDuRendu() : null, this.aRebatir);
+  }
+  /** Le doigt, la souris ou une touche s'appuie : c'est ce prix-là que l'on a lu. Il peut changer avant que le doigt ne se lève. */
+  appuyer(): void {
+    this.prixLu = this.retouche === 'rebatir' ? this.aRebatir : null;
+  }
+  private prixLu: Repaye | null = null;
+  /** « Bâtir » : on recompte, et l'on ne prend que le prix qui a été lu. Vrai s'il a changé : rien n'est pris. */
+  private prixPerime(): boolean {
+    const { prixLu } = this;
+    this.prixLu = null;
+    return this.montrerPrix(this.retouche === 'rebatir' ? this.s.partie.prixDuRendu(true) : null, prixLu ?? this.aRebatir);
+  }
+  private montrerPrix(du: Repaye | null, montre: Repaye): boolean {
+    if (!du || memePrix(du, montre)) return false;
+    this.aRebatir = du;
+    this.s.nouvelleAction();
+    this.s.avis('Le prix a changé. Touche Bâtir si tu es d’accord.', 'info', true);
+    this.s.version++;
+    return true;
+  }
+  /** Annuler ou Refaire mènent à ce qui tient encore : plus rien n'attend « Bâtir ». */
+  rebati(): void {
+    if (this.retouche !== 'rebatir') return;
+    this.finir();
+    this.s.ouvrirConstruire(this.section);
   }
   /** Refaire va rendre un tracé jamais bâti : on reprend ce qui l'avait tracé, et « Bâtir » attend de nouveau. */
   reprendre(): void {
@@ -341,6 +386,8 @@ export class Construire {
   /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
   renoncer(): void {
     const { s, debut, depuis, pris, retouche } = this;
+    // « Touche Bâtir pour le remettre » : il n'y a plus rien à bâtir. Un refus, lui, reste à lire.
+    if (retouche === 'rebatir' && s.message?.ton === 'info') s.message = null;
     if (s.placement) return s.placement.main.genre === 'copie' ? this.rendreCopie(s.placement.main.de) : this.rendre();
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
@@ -363,6 +410,8 @@ export class Construire {
   terminer(): void {
     const { s, depuis } = this;
     s.arreterGeste();
+    // On ne prend jamais que le prix que l'on a montré.
+    if (this.prixPerime()) return;
     if (this.entame) this.noter(depuis);
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
     if (s.partie.enTrace) s.nouvelleAction();

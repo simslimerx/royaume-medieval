@@ -901,6 +901,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const clavier = new Clavier(s, commandes);
   const choix: Readonly<Record<string, () => void>> = { 'choix.precedent': () => s.roulette.tourner(-1), 'choix.suivant': () => s.roulette.tourner(1), 'choix.faire': () => s.roulette.valider(), 'choix.fermer': () => s.roulette.fermer() };
   suivreLeClavier(signal);
+  // Le prix que l'on paie est celui qu'on lisait en appuyant (`construire.appuyer`).
+  addEventListener('pointerdown', (e) => { if (e.isPrimary) s.construire.appuyer(); }, { capture: true, passive: true, signal });
+  addEventListener('keydown', (e) => { if (!e.repeat) s.construire.appuyer(); }, { capture: true, passive: true, signal });
   addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const cible = e.target as HTMLElement | null;

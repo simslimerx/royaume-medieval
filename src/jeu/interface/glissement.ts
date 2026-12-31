@@ -99,6 +99,15 @@ export function glisserDeCote(el: HTMLElement, o: Glissement): void {
   }, { capture: true });
 }
 
+/** De combien ce qui paraît peut être dessiné loin de sa place (px) : si l'écran se fige sur cette image, le doigt touche quand même ce qu'il voit. */
+const PRES = 6;
+/** `el` paraît, venu d'un peu à côté : du signe de `de`, et jamais de plus loin que `PRES`. */
+export function arriver(el: Element | null, de: number, duree: number, fondu = false): void {
+  if (!el || !de || mouvementReduit()) return;
+  const dx = Math.max(-PRES, Math.min(PRES, de * PRES));
+  el.animate([{ transform: `translateX(${dx}px)`, ...(fondu && { opacity: 0.3 }) }, { transform: 'none', ...(fondu && { opacity: 1 }) }], { duration: duree, easing: 'ease-out' });
+}
+
 /** Assez loin pour changer de page (px). Plus court, la page revient. */
 const PAGE = 40;
 /**
