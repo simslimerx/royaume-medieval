@@ -3,7 +3,7 @@ import { BIJOUX_CHEZ_SOI } from '../../../simulation/donnees/roles';
 import { ESTIME_HABITS_MAX, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, PORTABLES, TENUE } from '../../../simulation/donnees/habits';
 import { leSeigneur, malusDe, refusDeTenue, regardDeFamille } from '../../../simulation/tenue';
 import type { EtatJeu } from '../../contrat';
-import { ID_JOUEUR, type VuePlaces, inventaire, lirePlaces, sure } from '../lectures';
+import { ID_JOUEUR, type VuePlaces, inventaire, lireBijoux, lirePlaces, sure } from '../lectures';
 
 /** Ce que l'écran dit des habits et des bijoux, sans élément de page. Les règles sont dans `simulation/tenue.ts` et `habits.ts` : ici, on ne fait que les lire. */
 
@@ -16,6 +16,9 @@ export const aDeQuoiSHabiller = sure('aDeQuoiSHabiller', (etat: EtatJeu): boolea
   // Dans les bras de quelqu'un, faute de place où le ranger.
   return IDS_PORTABLES.some((o) => (la[o] ?? 0) > 0 || etat.simulation!.personnes.some((p) => p.statut !== 'libre' && (p.porte[o] ?? 0) > 0));
 }, false);
+
+/** Les bijoux que l'on a, mais mis en gage : on ne peut pas les porter avant d'avoir remboursé. */
+export const bijouxEnGage = (etat: EtatJeu): readonly IdPorte[] => lireBijoux(etat).filter((b) => b.engages > 0).map((b) => b.ressource);
 
 /** Quelqu'un qui attend un meilleur habit. */
 export interface Attente {

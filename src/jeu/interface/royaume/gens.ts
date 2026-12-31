@@ -11,7 +11,7 @@ import type { Habitant, VueRoyaume } from './donnees';
 import { type Candidat, type Ouvrier, type Panneau, type VueGens, direTravaux, lireGens } from './donnees-gens';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique, SujetGens } from './outils';
-import { aDeQuoiSHabiller, nomCourt } from './donnees-habits';
+import { aDeQuoiSHabiller, bijouxEnGage, nomCourt } from './donnees-habits';
 import { creerHabiller } from './habiller';
 import { creerQui } from './qui';
 import { QUESTION } from './standard';
@@ -151,7 +151,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
     const cle = std.plis.choisi(GESTE);
-    if (cle === `habiller/${x.id}` && porte?.id === x.id) return h('div', 'sous-gestes', habiller(porte, { groupe: `places/${x.id}`, toi: false }));
+    if (cle === `habiller/${x.id}` && porte?.id === x.id) return h('div', 'sous-gestes', habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [] }));
     if (cle === `salaire/${x.id}`) {
       const n = reglages.get(x.id) ?? x.salaire;
       return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire ${de(x.nom)}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),

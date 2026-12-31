@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine } from '../../src/jeu/banc/domaine';
-import { AUBIN, avecEnReserve, unVoisinageRegardant, vetir } from '../../src/jeu/banc/habits';
+import { AUBIN, avecEnReserve, enGage, unVoisinageRegardant, vetir } from '../../src/jeu/banc/habits';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import { aDeQuoiSHabiller, dansLOrdre, direAttente, nomCourt, quiAttend } from '../../src/jeu/interface/royaume/donnees-habits';
@@ -108,6 +108,23 @@ describe('la page Équipement', () => {
     p.toucher('place/joueur/habit');
     expect(p.texte(p.classe('detail-porte')[0])).toBe('Rien d’autre. Touche pour enlever. Paysan libre mis');
     expect(p.texte()).not.toMatch(/orfèvre|coudre|couture|fabri/i);
+  });
+  it('un bijou mis en gage paraît à sa place, avec un cadenas ; il ne se met pas, et la ligne mène au prêt', () => {
+    const e = enGage(avecEnReserve(garni, { bijoux_collier_argent: 1 }), 'bijoux_collier_argent', 'bijoux_argent');
+    const p = ouvrir(e, 'Équipement');
+    expect([p.places()[1], p.places()[5]]).toEqual([['Cou', 'en gage', 'vide-porte'], ['Doigt', '1 à mettre', 'vide-porte', 'appel-porte']]);
+    p.toucher('place/joueur/cou');
+    expect(p.classe('pale-r').map((x) => x.getAttribute('aria-label'))).toEqual(['Un collier d’argent. En gage : on ne peut pas le porter avant d’avoir remboursé']);
+    expect(p.texte(p.classe('detail-porte')[0])).toBe('Rien d’autre en réserve. Argent en gage En gage chez le prêteur Rembourse pour le porter Voir');
+    expect(p.classe('cadenas-porte')).toHaveLength(1);
+    expect(p.classe('choix-porte')[0]!.tous().some((x) => x.balise === 'button')).toBe(false);
+    // Deux anneaux, un seul en gage : l'autre se met.
+    p.toucher('place/joueur/doigt');
+    expect(p.choix()).toEqual([['Argent', 'rangé', 'false']]);
+    p.toucher('mettre/joueur/bijoux_argent');
+    expect([porte(p.etat())[5], p.classe('cadenas-porte').length]).toEqual(['bijoux_argent', 1]);
+    p.toucher('gage/joueur/voir');
+    expect(p.cle('nom-de-page')!.textContent).toBe('Prêts');
   });
   it('comment on te reçoit : six catégories, la phrase rouge du refus, le froid et l’estime', () => {
     const p = ouvrir(garni, 'Équipement');

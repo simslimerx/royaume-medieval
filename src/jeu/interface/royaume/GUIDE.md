@@ -94,6 +94,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - `creerHabiller(o)(lirePlaces(etat, id), { groupe, toi, mal })` : les six places et le choix **sous** elles. Sert aussi à « Habiller », dans Mes gens. Les cases ont une hauteur fixe : ne rien y mettre qui les agrandisse.
 - Rien ne bouge sous le doigt : passer par `o.agirSurPlace` (la réponse n'est que pour la voix, sauf un refus ou des bras pleins, qui se posent par-dessus) ; `peindre` laisse assez de bas à une page qui raccourcit.
 - `lireTenue(etat).attente` : qui refuse de parler au personnage (`refuse`, en rouge, et une ligne dans « Aujourd'hui »), ou attend mieux (dit sans rouge). `o.aller('Équipement', { ecran: 'habit', id })` ouvre droit sur l'habit.
+- Un bijou mis en gage (`bijouxEnGage`) paraît à sa place avec un cadenas : il ne se met pas, et une ligne mène à Prêts.
 - Rien ne se fabrique ici, et l'on ne dit pas comment : la page sert à mettre ce que l'on a.
 
 ## Lettre (branchée : `ouvrirLettre` dans `../application.ts`, annonce dans `../vie.ts`)

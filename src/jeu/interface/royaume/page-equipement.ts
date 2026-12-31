@@ -1,10 +1,10 @@
 import type { EtatJeu } from '../../contrat';
 import { icone } from '../icones';
 import { sansForgeron } from '../outillage';
-import { ID_JOUEUR, type IdOutil, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VuePlaces, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
+import { ID_JOUEUR, type IdOutil, type IdPorte, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VuePlaces, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
 import { h } from '../dom';
 import { insecables } from '../mode';
-import { type DitAttente, estimePortee, lireTenue } from './donnees-habits';
+import { type DitAttente, bijouxEnGage, estimePortee, lireTenue } from './donnees-habits';
 import { creerHabiller } from './habiller';
 import type { Outils, Rubrique } from './outils';
 import { creerQui } from './qui';
@@ -46,6 +46,7 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
   let porte: VuePlaces | null = null;
   let attente: DitAttente | null = null;
   let rang = 1;
+  let gages: readonly IdPorte[] = [];
   const habiller = creerHabiller(o);
   const qui = creerQui(o);
 
@@ -116,7 +117,7 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
     return std.page('outils-r equipement-r', std.aFaire(urgent), std.colonnes([
       vue || eau ? cadre('outils', 'Outils', !bien.length ? '' : urgent.length ? 'En bon état' : 'Tous en bon état', () => [bien.length ? std.cases('outils', bien) : null, vue && commandes(vue), eau && ligneAPeche(eau)]) : null,
     ], [
-      cadre(HABITS, 'Habits et bijoux', n ? `${n} sur ${v.places.length}` : 'Rien de mis', () => [habiller(v, { groupe: PLACES, toi: true, mal: !!attente?.refuse })]),
+      cadre(HABITS, 'Habits et bijoux', n ? `${n} sur ${v.places.length}` : 'Rien de mis', () => [habiller(v, { groupe: PLACES, toi: true, mal: !!attente?.refuse, gages })]),
       v.recu && v.accueil ? cadre('accueil', 'Comment on te reçoit', attente?.refuse ? 'Habit trop simple' : '', () => accueil(v)) : null,
     ]));
   }
@@ -129,8 +130,9 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
     const tenue = lireTenue(etat);
     porte = tenue.montrer ? lirePlaces(etat, ID_JOUEUR) : null;
     attente = tenue.attente;
+    gages = bijouxEnGage(etat);
     rang = lireRichesse(etat)?.rang ?? 1;
-    return [vue, eau, [...repares], forge, porte, attente, rang];
+    return [vue, eau, [...repares], forge, porte, attente, rang, gages];
   }
   return {
     lire,

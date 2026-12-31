@@ -30,6 +30,13 @@
 .coche-porte { position: absolute; top: -6px; left: -6px; display: grid; place-items: center; box-sizing: content-box; width: 16px; height: 16px; border: 2px solid var(--carte); border-radius: 50%; background: #55752f; color: #fff; }
 .coche-porte > .icone { width: 12px; height: 12px; stroke-width: 3; }
 
+/* En gage : on le voit, on ne le met pas. */
+.coche-porte.cadenas-porte { background: var(--accent); }
+.coche-porte.cadenas-porte > .icone { width: 13px; height: 13px; stroke-width: 2.4; }
+:root[data-moment='nuit'] .coche-porte.cadenas-porte { color: #1c1410; }
+.std-r .detail-porte .ligne-r { margin-top: 4px; }
+.std-r .detail-porte .ligne-r p { margin: 0; }
+
 /* ── Comment on te reçoit ──────────────────────────────── */
 .recu-dit > b { font-size: 14px; line-height: 1.3; }
 .recu-std { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }

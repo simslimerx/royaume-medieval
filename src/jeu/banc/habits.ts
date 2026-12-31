@@ -44,3 +44,5 @@ export function unVoisinageRegardant(cran = 4, meubles = true): EtatJeu {
   const siens = e.meubles.filter((m) => (m.type === 'armoire' || m.type === 'coffre') && !s.stocks.some((k) => k.objetId === m.id));
   return avecSim(e, { stocks: [...s.stocks, ...siens.map((m) => ({ id: `essai-${m.id}`, genre: 'reserve' as const, objetId: m.id, x: m.x, y: m.y, contenu: {} }))] });
 }
+/** Ces bijoux, mis en gage chez le marchand. */
+export const enGage = (e: EtatJeu, ...l: S.IdBijou[]): EtatJeu => { const { pas } = e.simulation!; return avecSim(e, { prets: { liste: [{ id: 'pret-900', preteur: 'marchand', capital: 60, prete: 60, courus: 0, maj: pas, fin: pas + 40 * 1440, gages: l.map((r) => ({ genre: 'bijou' as const, id: `${r}/1` })), delais: 0 }], demandes: [], livre: { recu: 60, rendu: 0 } } }); };

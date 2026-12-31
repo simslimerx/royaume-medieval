@@ -8385,6 +8385,7 @@ async function preparerHabits() {
   const { parties } = JSON.parse(readFileSync(new URL('../tests/interface/parties-v6-000.json', import.meta.url), 'utf8'));
   const r = {
     peu: texte('Les habits', H.avecEnReserve(H.unVoisinageRegardant(4), peu)), tout: texte('La garde-robe', H.avecEnReserve(H.unVoisinageRegardant(4), tout)), rien: texte('Rien en réserve', H.unVoisinageRegardant(4)), nu: texte('Sans habit', H.vetir(H.unVoisinageRegardant(4), 0)),
+    gage: texte('En gage', H.enGage(H.avecEnReserve(H.unVoisinageRegardant(4), peu), 'bijoux_collier_argent', 'bijoux_argent')),
     pleine: texte('Réserve pleine', H.avecEnReserve(H.unVoisinageRegardant(4, false), { habits_metier: 1 })), ancienne: JSON.stringify({ nom: 'Avant les habits', partie: parties['rang 4'] }), aubin: H.AUBIN,
   };
   await v.close();
@@ -8554,6 +8555,27 @@ async function equipement(vue) {
     await photo('nu', taille);
     await o.contexte.close();
 
+    // Un bijou en gage : un cadenas à sa place, il ne se met pas, et la ligne mène au prêt.
+    await partieA(g.gage);
+    await ecran('Domaine', 'Équipement');
+    await surPlace('place/joueur/cou');
+    verifier(/Cou en gage/.test(await page()) && /Argent en gage En gage chez le prêteur Rembourse pour le porter Voir/.test(await page()), `le collier en gage (${await page()})`);
+    await tient('un collier en gage');
+    await o.lire(() => document.querySelector('.places-porte').scrollIntoView({ block: 'start' }));
+    await photo('gage', taille);
+    const cadenas = await o.lire(() => { const r = document.querySelector('.cadenas-porte').parentElement.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await o.t.toucher(cadenas);
+    await o.attendre(400);
+    verifier((await portes()).cou === undefined, 'toucher le cadenas ne met rien');
+    await surPlace('place/joueur/doigt');
+    await surPlace('mettre/joueur/bijoux_argent');
+    verifier((await portes()).doigt === 'bijoux_argent' && (await o.page.locator('.cadenas-porte').count()) === 1, 'l’autre anneau se met, celui en gage reste');
+    await tient('un anneau mis, l’autre en gage');
+    await toucherCle(o, 'gage/joueur/voir');
+    await o.attendre(600);
+    verifier(/^Prêts /.test(await page()), `la ligne mène au prêt (${await page()})`);
+    await o.contexte.close();
+
     // Réserve pleine : ce que l'on enlève reste dans les bras, c'est dit, et on peut le remettre.
     await partieA(g.pleine);
     await ecran('Domaine', 'Équipement');
@@ -8574,7 +8596,7 @@ async function equipement(vue) {
     await photo('ancienne', taille);
     await o.contexte.close();
   }
-  console.log(`Équipement : partie neuve, refus, six places, quelqu’un, garde-robe, réserve pleine, ancienne partie (${vue}).`);
+  console.log(`Équipement : partie neuve, refus, six places, quelqu’un, garde-robe, réserve pleine, bijou en gage, ancienne partie (${vue}).`);
 }
 
 const SPECIALES = ['equipement', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
