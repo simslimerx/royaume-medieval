@@ -34,7 +34,7 @@ export { acheterTerrain, devisAchat, lireLettre } from './visites';
 export type { PisteDessin, SentierDessin } from './pistes';
 export type { Alerte, Court, NiveauAlerte } from './alertes';
 export type { ResultatAller } from './promenade';
-export { RAISONS_PROMENADE, allerA, arreterJoueur, avisJoueur, destination, finirLaHalte, placerJoueur, preparerMarche } from './promenade';
+export { RAISONS_PROMENADE, allerA, arreterJoueur, avisJoueur, destination, finirLaHalte, prolongerLaHalte, placerJoueur, preparerMarche } from './promenade';
 export { type VueVoyage, voyageDuJoueur } from './voyage';
 export type { Porte, ReglesPortes } from './portes';
 export { brancherPortes } from './portes';

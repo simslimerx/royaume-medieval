@@ -617,14 +617,16 @@ function garderLeLit(m: Monde, p: Personne): Activite | null | undefined {
 /** Un besoin qui passe avant l'ouvrage. Null : continuer ce qu'on fait. */
 function decider(m: Monde, p: Personne): Activite | null {
   const ordre = ordreActif(p);
-  const s = ordre ? SEUILS_ORDRE : SEUILS;
+  // Le joueur traite avec le marchand : comme sous un ordre, un petit creux attend.
+  const traite = p.id === ID_JOUEUR && p.activite.halte === true && (p.activite.reste ?? 0) > HALTE_ORDRE;
+  const s = ordre || traite ? SEUILS_ORDRE : SEUILS;
   const { genre } = p.activite;
   const { faim, sommeil, froid, repos } = p.besoins;
   // Le feu au toit : on lâche tout, même le sommeil. Sauf un joueur que l'on mène ailleurs du doigt.
   const alarme = promene(p) || (p.vie && petitAide(m, p)) ? null : appelAuFeu(m, p);
   if (alarme && !estInaccessible(m, alarme.cle)) return p.activite.cle === alarme.cle ? null : { genre: 'travailler', etape: 'aller', cle: alarme.cle };
   const nuit = heureDeRepos(m);
-  const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
+  const tard = sommeil >= s.sommeil || (nuit && sommeil >= (ordre || traite ? SEUILS_ORDRE.nuit : SEUILS.sommeilNuit));
   // L'hiver, loin de son feu et sa route finie, il n'attend pas d'être transi : il y rentre, de nuit s'il le faut.
   const feuLointain = froideur(m) >= FROIDEUR_FEU && !p.activite.halte && p.activite.cle === undefined && !enRoute(m, p) ? lieuChaud(m, p) : null;
   // Il vient de renoncer à sa route : ce n'est pas le moment de s'attarder.
@@ -644,14 +646,14 @@ function decider(m: Monde, p: Personne): Activite | null {
   }
   const garnit = garnitPourLaNuit(m, p);
   if (sommeil >= s.sommeil && !garnit) return garnirAvantDeDormir(m, p) ?? coucher(m, p);
-  if (faim >= s.faim || (!ordre && heureDeRepas && faim >= SEUILS.repas)) {
+  if (faim >= s.faim || (!ordre && !traite && heureDeRepas && faim >= SEUILS.repas)) {
     const route = enRoute(m, p);
     const r: Activite | null = route && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : repas(m, p, !!route);
     const ou = r && stockDe(m, r.de);
     if (r && (!route || !ou || aCote(p, ou) || vautLeRetour(p, route, ou)) && (faim >= s.faim || !ou || faim >= SEUILS.repas + Math.hypot(ou.x - p.x, ou.y - p.y) / DISTANCE_REPAS)) return r;
   }
   const envoye = promene(p) || p.voyage !== undefined;
-  const eau = m.sim.soif ? allerBoire(m, p, envoye) : null;
+  const eau = m.sim.soif && !(traite && (p.besoins.soif ?? 0) < SOIF_PRESSANTE) ? allerBoire(m, p, envoye) : null;
   // Il gèle : il boira chez lui, ou tout près d'ici, plutôt que de s'éloigner encore de son feu pour une rive.
   const gele = froideur(m) >= FROIDEUR_FEU && froid >= SANTE.bout && p.besoins.soif! < SOIF_PRESSANTE && !enRoute(m, p) && lieuChaud(m, p) !== null;
   // Et il finit de se chauffer avant de ressortir : sans quoi il irait du feu à l'eau sans fin, toujours aussi transi et assoiffé.

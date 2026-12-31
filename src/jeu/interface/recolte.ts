@@ -3,6 +3,7 @@ import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSo
 import type { Vec } from '../../rendu/contrat';
 import {
   type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, lireSoif, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  prolongerLaHalte,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
@@ -706,6 +707,7 @@ export class Recolte {
     if ((this.tour = !this.tour)) this.ecouter(alertes(etat));
     this.surveillerChamps();
     this.arriverMarchand();
+    if (this.s.pageOuverte()) this.s.partie.vivre(prolongerLaHalte(this.s.partie.etat));
     const lettre = besoinsActifs(etat) ? (lettres(etat).find((l) => !l.lue)?.id ?? null) : null;
     if (lettre !== this.lettre) {
       this.lettre = lettre;

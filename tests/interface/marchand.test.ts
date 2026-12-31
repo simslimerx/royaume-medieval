@@ -110,6 +110,28 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     expect(m.pages).toEqual([]);
     expect(moi(m.etat()).refus?.phrase).toBe('Aucun chemin pour sortir : il faut une porte ou un passage.');
   });
+  it.each([1, 15])('page ouverte jusqu’au soir, %i minutes de jeu d’un coup : il ne repart pas, même à midi ; elle se ferme, il reprend', (pas) => {
+    const m = menu(a(6, 4));
+    let page = false;
+    m.t.s.pageOuverte = () => page;
+    m.t.s.recolte.faire('marchand');
+    m.minutes(40);
+    expect(m.pages).toEqual(['Commerce']);
+    page = true;
+    const sorti: string[] = [];
+    while (m.etat().horloge.heure < 16.5) {
+      m.t.s.partie.vivre(S.avancer(m.etat(), pas / 60));
+      m.t.s.partie.reglerHeure?.((m.etat().horloge.heure + pas / 60) % 24);
+      m.t.s.avancer(0.6);
+      const c = S.lireCommerce(m.etat())!;
+      if (c.raison) sorti.push(`${m.etat().horloge.heure.toFixed(1)} ${moi(m.etat()).activite.genre}`);
+    }
+    expect(sorti).toEqual([]);
+    page = false;
+    m.t.s.partie.vivre(S.finirLaHalte(m.etat()));
+    m.minutes(5);
+    expect(moi(m.etat()).activite.halte).toBeUndefined();
+  });
   it('il reste devant l’étal pendant que l’on choisit, puis reprend quand la page se ferme', () => {
     let e = a(4, 3);
     const r = S.ordonner(e, J, { genre: 'prevenir', personneId: marchand(e)!.id });
