@@ -41,7 +41,7 @@ import { effetDuMeuble, effetIci } from './effets';
 import { CONTRAT } from './donnees/embauche';
 import { tenirEtal } from './commerce';
 import { passer, seLasse } from './embauche';
-import { finirSonLit, litPourLeJoueur, reservesAuxAutres } from './lits';
+import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPris, reservesAuxAutres } from './lits';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
@@ -215,7 +215,7 @@ export const litPourDeux = (etat: EtatJeu, id: string): boolean => (MEUBLES[parI
 function lieuDeSommeil(m: Monde, p: Personne): Activite {
   // Les lits sont à la maisonnée : un passant dort dehors.
   if (p.statut === 'libre') return { genre: 'dormir', etape: 'faire' };
-  const pris = new Set(m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre').flatMap((q) => [q.activite.genre === 'dormir' ? q.activite.meubleId : undefined, q.lit, q.litReserve]));
+  const pris = new Set(m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre').flatMap(litsPris));
   // Un lit large se partage avec son conjoint.
   const moitie = p.parente?.conjoint !== undefined ? m.sim.personnes.find((q) => q.id === p.parente!.conjoint) : undefined;
   const partage = [moitie?.litReserve, moitie?.lit].find((id) => id !== undefined && litPourDeux(m.etat, id));
@@ -233,12 +233,13 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   // Une maison louée à une famille n'offre plus ni lit ni toit.
   const prises = maisonsPrises(m.etat);
   const libre = m.etat.meubles.filter((f) => !(f.maisonId !== null && prises.has(f.maisonId)) && estFait(m.etat, f.id) && MEUBLES[f.type]!.categorie === 'lit' && logementDe(m.etat, f) !== null && !pris.has(f.id) && !estInaccessible(m, `l:${f.id}`));
-  // Le personnage du joueur n'a pas encore de lit : on lui en laisse un. Celui où l'on dort déjà reste à soi.
-  const auJoueur = litPourLeJoueur(m, p, libre);
-  const lits = auJoueur === undefined || auJoueur === p.lit || auJoueur === p.litReserve ? libre : libre.filter((f) => f.id !== auJoueur);
   // S'il fait froid, un lit près d'un feu garni plutôt que le plus proche.
   const chaudes = froideur(m) >= FROIDEUR_FEU ? new Set(foyersUtiles(m).filter((x) => quantite(x.contenu, 'bois') > 0).map((x) => conteneursDe(m.etat).get(x.id)?.maisonId)) : new Set();
-  const auChaud = lits.filter((f) => chaudes.has(logementDe(m.etat, f)!));
+  const estChaud = (f: MeublePose): boolean => chaudes.has(logementDe(m.etat, f)!);
+  // Le personnage du joueur n'a pas encore de lit : on lui en laisse un. Celui où l'on dort déjà reste à soi.
+  const auJoueur = litPourLeJoueur(m, p, libre, chaudes.size ? estChaud : undefined);
+  const lits = auJoueur === undefined ? libre : libre.filter((f) => f.id !== auJoueur);
+  const auChaud = lits.filter(estChaud);
   const sien = lits.find((f) => f.id === p.litReserve) ?? lits.find((f) => f.id === (partage ?? p.lit)) ?? lits.find((f) => f.id === p.lit) ?? (moitie ? lits.find((f) => litPourDeux(m.etat, f.id)) : undefined);
   const lit = sien && (!auChaud.length || auChaud.includes(sien)) ? sien : proche(auChaud.length ? auChaud : lits, (f: MeublePose) => poseMonde(m.etat, f));
   if (lit) {
@@ -1523,7 +1524,7 @@ export function vivre(m: Monde, i: number): boolean {
     case 'manger': p = manger(m, p); break;
     case 's_abriter': p = seRendre(m, p, `m:${a.vers ?? ''}`); break;
     case 'dormir': p = seRendre(m, p, a.meubleId ? `l:${a.meubleId}` : `m:${a.vers ?? ''}`);
-      if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId !== undefined && p.lit !== p.activite.meubleId && p.statut !== 'libre' && !reservesAuxAutres(m, p).includes(p.activite.meubleId)) p = { ...p, lit: p.activite.meubleId };
+      if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId !== undefined && p.lit !== p.activite.meubleId && p.statut !== 'libre' && !couchePourLaNuit(m, p) && !reservesAuxAutres(m, p).includes(p.activite.meubleId)) p = { ...p, lit: p.activite.meubleId };
       break;
     case 'se_chauffer': p = seRendre(m, p, a.de!); break;
     case 'se_deplacer':

@@ -1,5 +1,6 @@
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { MEUBLES } from '../donnees/meubles';
+import { interditParLAge } from './ages';
 import { estFait, meubleDe } from './bati';
 import type { Activite, Personne } from './contrat';
 import { HEURES_POSE } from './donnees/chantiers';
@@ -22,18 +23,30 @@ import { type Travail, habilete, litsAttendus, raisonBlocage, travailDe } from '
 const estUnLit = (f: Pick<MeublePose, 'type'> | undefined): boolean => MEUBLES[f?.type ?? '']?.categorie === 'lit';
 const enPlace = (etat: EtatJeu, id: string | undefined): boolean => id !== undefined && estUnLit(meubleDe(etat, id)) && estFait(etat, id);
 
-/** Les lits que le joueur garde à d'autres : nul autre n'y dort, même vides. */
+/** Les lits que cette personne prend aux autres : celui où elle est, le sien d'habitude, celui qu'on lui a donné. Couchée ailleurs pour la nuit (au chaud, par grand froid), elle n'en garde pas deux. */
+export function litsPris({ activite: a, lit, litReserve }: Personne): readonly (string | undefined)[] {
+  const dans = a.genre === 'dormir' ? a.meubleId : undefined;
+  return litReserve !== undefined && dans !== undefined && dans !== litReserve ? [dans, lit === litReserve ? undefined : lit] : [dans, lit, litReserve];
+}
+/** Il couche ailleurs que dans le lit qu'on lui a donné : celui-ci reste le sien, l'autre n'est que pour la nuit. */
+export const couchePourLaNuit = (m: Pick<Monde, 'etat'>, p: Personne): boolean => p.litReserve !== undefined && p.activite.meubleId !== p.litReserve && enPlace(m.etat, p.litReserve);
+/** Les lits que le joueur garde à d'autres : nul autre n'en fait le sien. */
 export const reservesAuxAutres = (m: Pick<Monde, 'sim'>, p: Personne): readonly string[] =>
   m.sim.personnes.flatMap((q) => (q.id !== p.id && q.statut !== 'libre' && q.litReserve !== undefined ? [q.litReserve] : []));
 /**
  * Celui de ces lits libres que ses ouvriers laissent au personnage du joueur, tant qu'il n'en a pas : dans sa première maison d'abord. Il en
- * reste un autre : ils le prennent. Le lit où un ouvrier dort déjà reste le sien.
+ * reste un autre : ils le prennent. Le lit où un ouvrier dort déjà reste le sien. `chaud`, par grand froid : le lit est-il près d'un feu garni ?
+ * On lui en laisse alors un au chaud, même s'il en a un au froid.
  */
-export function litPourLeJoueur(m: Pick<Monde, 'sim' | 'etat'>, p: Personne, libres: readonly MeublePose[]): string | undefined {
-  if (p.statut !== 'solde' || p.parente || !libres.length) return undefined;
+export function litPourLeJoueur(m: Pick<Monde, 'sim' | 'etat'>, p: Personne, tous: readonly MeublePose[], chaud?: (f: MeublePose) => boolean): string | undefined {
+  if (p.statut !== 'solde' || p.parente) return undefined;
+  const autres = tous.filter((f) => f.id !== p.lit && f.id !== p.litReserve);
+  const auChaud = chaud ? autres.filter(chaud) : [];
+  const libres = auChaud.length ? auChaud : autres;
+  if (!libres.length) return undefined;
   const j = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
   // Il en a un, ou il est en train de s'y coucher.
-  if (!j || [j.lit, j.litReserve, j.activite.genre === 'dormir' ? j.activite.meubleId : undefined].some((id) => enPlace(m.etat, id))) return undefined;
+  if (!j || [j.lit, j.litReserve, j.activite.genre === 'dormir' ? j.activite.meubleId : undefined].some((id) => enPlace(m.etat, id) && (!auChaud.length || chaud!(meubleDe(m.etat, id)!)))) return undefined;
   const rang = (f: MeublePose): number => { const i = m.etat.maisons.findIndex((h) => h.id === f.maisonId); return i < 0 ? Infinity : i; };
   return libres.reduce((a, b) => (rang(b) < rang(a) ? b : a)).id;
 }
@@ -41,12 +54,15 @@ export function litPourLeJoueur(m: Pick<Monde, 'sim' | 'etat'>, p: Personne, lib
 /** Le lit qu'il bâtit pour lui, à finir avant de se coucher : tout est là, et il en reste pour une heure au plus. Null : il se couche. */
 export function litAFinir(m: Monde, p: Personne): Travail | null {
   if (p.statut === 'libre' || p.etage !== undefined || p.besoins.sommeil >= FINIR_SON_LIT.sommeil || enPlace(m.etat, p.lit) || enPlace(m.etat, p.litReserve)) return null;
+  // Qui attend les ordres du joueur ne s'y met pas de lui-même ; ce qu'il lui a dit de faire, il le finit.
+  const deLuiMeme = p.autonome && (p.statut !== 'joueur' || m.sim.travailSeul !== false);
   for (const id of litsAttendus(m)) {
     const t = travailDe(m, `c:${id}`);
     const c = m.sim.chantiers.find((x) => x.id === id)!;
     const sien = p.litReserve === id;
     // Le sien, ou celui auquel il travaille déjà s'il n'est à personne : on ne se relève pas pour le lit d'un autre.
     if (!t || (!sien && (p.activite.cle !== t.cle || m.sim.personnes.some((q) => q.litReserve === id)))) continue;
+    if ((!deLuiMeme && !(p.activite.cle === t.cle && p.activite.ordre !== undefined)) || interditParLAge(m, p, t)) continue;
     const manque = travailDe(m, `a:${id}`) !== null;
     const reste = c.etape === 'pose' ? HEURES_POSE : (t.heures - t.fait) / Math.max(0.05, habilete(p, t) * vigueur(p)) + HEURES_POSE;
     if (!manque && reste <= FINIR_SON_LIT.heures && (p.activite.cle === t.cle || !raisonBlocage(m, t, p.id))) return t;

@@ -191,6 +191,9 @@ function raisonOccupee(m: EtatJeu, h: PlanMaison): string | null {
   const lits = new Set(m.meubles.filter((x) => x.maisonId === h.id).map((x) => x.id));
   const dormeur = sim.personnes.find((p) => p.lit !== undefined && lits.has(p.lit));
   if (dormeur) return dormeur.id === ID_JOUEUR ? 'C’est là que tu dors : garde-la pour toi.' : `${dormeur.nom} y dort déjà.`;
+  // Un lit donné, même vide ou en chantier, est à quelqu'un : le jeu ne le lui prend pas.
+  const attendu = sim.personnes.find((p) => p.litReserve !== undefined && lits.has(p.litReserve));
+  if (attendu) return `Un lit y est à ${attendu.id === ID_JOUEUR ? 'toi' : attendu.nom} : laisse-le d’abord « Au premier venu ».`;
   // Tes gens et toi, avez-vous encore où dormir ailleurs ? Une seule maison : c'est la tienne.
   return m.maisons.filter((x) => estCouverte(m, x) && aUnePorte(x) && !occupants(m).some((f) => f.terre?.maisonId === x.id)).length < 2 && !sim.montagne?.creusees.length ? 'C’est ta seule maison : garde-la pour toi.' : null;
 }

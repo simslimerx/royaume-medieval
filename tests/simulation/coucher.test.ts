@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { EtatJeu } from '../../src/jeu/contrat';
+import type { EtatJeu, MeublePose } from '../../src/jeu/contrat';
+import { JOURS_ANNEE } from '../../src/carte/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { ouvrir } from '../../src/simulation/monde';
+import { FROIDEUR_FEU } from '../../src/simulation/donnees/besoins';
+import { froideur, ouvrir } from '../../src/simulation/monde';
 import { choisirTravail, litsAttendus, travailDe } from '../../src/simulation/travaux';
-import { litAFinir } from '../../src/simulation/lits';
+import { litAFinir, litPourLeJoueur, litsPris } from '../../src/simulation/lits';
 import { tracerPiece } from '../modele/outils';
 import { avec, brancher, ok, pret, refus } from './joueur';
 import { verifierComptes } from './verifier';
@@ -160,5 +162,92 @@ describe('finir son lit avant de se coucher', () => {
     const { e: court } = presque(0.5);
     expect(ouDort(S.avancer(changer(court, 'aubin', { besoins: { ...qui(court, 'aubin').besoins, sommeil: 0.85 } }), 0.3))[1]).not.toBeNull();
     expect(litAFinir(ouvrir(court), qui(court, 'perrine'))).toBeNull();
+  });
+});
+
+describe('les suites de la relecture', () => {
+  /** Un lit donné à Aubin, à un quart d'heure de la fin, à l'heure du coucher. */
+  const auCoucher = (): { e: EtatJeu; lit: string } => {
+    const { e, lits } = chez(1, 0);
+    let f = garnir(e, { paille: 60, bois: 60 });
+    for (const id of [J, 'aubin', 'perrine']) f = changer(f, id, { autonome: id === 'aubin', besoins: { ...qui(f, id).besoins, sommeil: 0 } });
+    f = ok(S.donnerLeLit(a(f, 8), lits[0]!, 'aubin')).etat;
+    for (let i = 0; i < 480; i++) { const m = ouvrir(f); const t = travailDe(m, `c:${lits[0]}`); if (t && !travailDe(m, `a:${lits[0]}`) && t.heures - t.fait < 0.4) break; f = S.avancer(f, 1 / 12); }
+    return { e: changer(a(f, 21), 'aubin', { activite: { genre: 'oisif', etape: 'faire' }, besoins: { ...qui(f, 'aubin').besoins, faim: 0, sommeil: 0.5 } }), lit: lits[0]! };
+  };
+  const veille = (e: EtatJeu, id: string): boolean => litAFinir(ouvrir(e), qui(e, id)) !== null;
+  it('un enfant à qui bâtir est interdit ne veille pas pour finir son lit', () => {
+    const { e, lit } = auCoucher();
+    expect(veille(e, 'aubin')).toBe(true);
+    const ne = (ans: number): Partial<S.Personne> => ({ vie: { ...qui(e, 'aubin').vie, ne: e.simulation!.pas - ans * JOURS_ANNEE * 1440 } as NonNullable<S.Personne['vie']> });
+    expect(veille(changer(e, 'aubin', ne(9)), 'aubin')).toBe(false);
+    expect(veille(changer(e, 'aubin', { ...ne(9), activite: { genre: 'travailler', etape: 'faire', cle: `c:${lit}` } }), 'aubin')).toBe(false);
+    expect(veille(changer(e, 'aubin', ne(25)), 'aubin')).toBe(true);
+  });
+  it('« Prendre le travail qui attend » décoché : le personnage ne s’y met pas de lui-même ; coché, ou sur ordre, oui', () => {
+    const { e, lit } = auCoucher();
+    let f = ok(S.donnerLeLit(e, lit, J)).etat;
+    f = changer(f, J, { autonome: true, besoins: qui(f, 'aubin').besoins });
+    const seul = (x: EtatJeu, oui: boolean): EtatJeu => ok(S.reglerTravailAuto(x, oui)).etat;
+    expect([veille(seul(f, true), J), veille(seul(f, false), J)]).toEqual([true, false]);
+    const o = ok(S.ordonner(seul(f, false), J, { genre: 'chantier', chantierId: lit })).etat;
+    const ordre = qui(o, J).ordres[0]!.id;
+    expect(veille(changer(o, J, { activite: { genre: 'travailler', etape: 'faire', cle: `c:${lit}`, ordre } }), J)).toBe(true);
+  });
+  it('une maison dont un lit est donné n’est pas vide, et la raison le dit', () => {
+    const { e, lits, o } = chez(1);
+    // Une autre maison ailleurs : la sienne n'est plus la seule.
+    let deux = e;
+    for (let i = 0; i < 900 && deux.maisons.length < 2; i++) { const q = { x: o.x - 12 + (i % 30), y: o.y + 8 + Math.floor(i / 30) }; const x = tracerPiece(e, q, { x: q.x + 5, y: q.y + 4 }); if (x.ok) { const y = M.poserOuvertureAuPoint(x.etat, 'porte', { x: q.x + 2, y: q.y + 4 }, 1, undefined, 'porte_planches'); if (y.ok) deux = pret(y.etat); } }
+    const vides = (x: EtatJeu): string[] => S.maisonsVides(x).map((m) => m.maisonId);
+    expect(vides(deux)).toContain(e.maisons[0]!.id);
+    const donne = ok(S.donnerLeLit(deux, lits[0]!, 'aubin')).etat;
+    // Il dort ailleurs, au chaud : le lit donné reste le sien.
+    const ailleurs = changer(donne, 'aubin', { lit: 'ailleurs' });
+    expect(vides(ailleurs)).not.toContain(e.maisons[0]!.id);
+    expect(S.refusLogement(ailleurs, e.maisons[0]!.id)).toBe('Un lit y est à Aubin : laisse-le d’abord « Au premier venu ».');
+  });
+});
+
+describe('par grand froid', () => {
+  const lits = (n: number): MeublePose[] => chez(n).e.meubles.filter((f) => f.type === 'paillasse');
+  it('le lit au chaud est laissé au personnage, même s’il en a un au froid ; pas s’il y est déjà', () => {
+    const { e } = chez(3);
+    const l = e.meubles.filter((f) => f.type === 'paillasse');
+    const [froid, donne, chaud] = [l[0]!, l[1]!, l[2]!];
+    const f = changer(changer(e, 'aubin', { litReserve: donne.id, lit: donne.id }), J, { lit: froid.id });
+    const garde = (x: EtatJeu): string | undefined => litPourLeJoueur(ouvrir(x), qui(x, 'aubin'), [donne, chaud], (b) => b.id === chaud.id);
+    expect(garde(f)).toBe(chaud.id);
+    expect(garde(changer(f, J, { lit: undefined as never }))).toBe(chaud.id);
+    expect(garde(changer(f, J, { lit: chaud.id }))).toBeUndefined();
+    // Sans grand froid, il a son lit : on ne lui en garde pas un second.
+    expect(litPourLeJoueur(ouvrir(f), qui(f, 'aubin'), [donne, chaud])).toBeUndefined();
+  });
+  it('une nuit d’hiver, deux maisons, une seule chauffée : le personnage a le lit chaud, Aubin celui qu’on lui a donné', () => {
+    const { e: e0, lits: [froid], o } = chez(1);
+    let e = e0;
+    for (let i = 0; i < 900 && e.maisons.length < 2; i++) { const q = { x: o.x - 14 + (i % 30), y: o.y + 8 + Math.floor(i / 30) }; const x = tracerPiece(e0, q, { x: q.x + 7, y: q.y + 5 }); if (!x.ok) continue; const y = M.poserOuvertureAuPoint(x.etat, 'porte', { x: q.x + 3, y: q.y + 5 }, 1, undefined, 'porte_planches'); if (y.ok) e = ok(M.poserMeuble(ok(M.poserMeuble(y.etat, { type: 'foyer', point: { x: q.x + 5.5, y: q.y + 2 }, angle: 0 })).etat, { type: 'paillasse', point: { x: q.x + 1, y: q.y + 1.4 }, angle: 0 })).etat; }
+    e = pret(e);
+    const chaud = e.meubles.filter((f) => f.type === 'paillasse').map((f) => f.id).find((x) => x !== froid)!;
+    e = ok(S.donnerLeLit(e, froid!, 'aubin')).etat;
+    const hiver = { ...e, horloge: { ...e.horloge, heure: 22, jour: Math.floor(0.85 * JOURS_ANNEE) }, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => (s.genre === 'foyer' ? { ...s, contenu: { bois: 12 } } : s)) } };
+    // Aubin choisit d'abord : c'est lui qui prenait le lit chaud.
+    const tot = changer(changer(hiver, J, { besoins: { ...qui(hiver, J).besoins, sommeil: 0.1 } }), 'perrine', { besoins: { ...qui(hiver, 'perrine').besoins, sommeil: 0.1 } });
+    const m = ouvrir(tot);
+    expect(froideur(m)).toBeGreaterThanOrEqual(FROIDEUR_FEU);
+    const f = S.avancer(tot, 0.5);
+    expect(ouDort(f)[1]).toBe(froid);
+    const g = S.avancer(changer(f, J, { besoins: { ...qui(f, J).besoins, sommeil: 0.7 } }), 0.7);
+    expect(ouDort(g)[0]).toBe(chaud);
+  });
+  it('couché ailleurs pour la nuit, il n’en bloque pas deux, et le sien reste le sien', () => {
+    const [a0, b0] = lits(2);
+    const p = { litReserve: a0!.id, lit: a0!.id, activite: { genre: 'dormir', etape: 'faire', meubleId: b0!.id } } as S.Personne;
+    expect(litsPris(p).filter(Boolean)).toEqual([b0!.id]);
+    expect(litsPris({ ...p, activite: { genre: 'oisif', etape: 'faire' } }).filter(Boolean)).toEqual([a0!.id, a0!.id]);
+    const { e, lits: ids } = chez(2);
+    const f = changer(ok(S.donnerLeLit(e, ids[0]!, 'aubin')).etat, 'aubin', { activite: { genre: 'dormir', etape: 'faire', meubleId: ids[1]! } });
+    const g = S.avancer(a(f, 22), 0.5);
+    expect([qui(g, 'aubin').lit, qui(g, 'aubin').litReserve]).toEqual([ids[0], ids[0]]);
   });
 });
