@@ -7,7 +7,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 
 | Avant | Maintenant | Joué par |
 | --- | --- | --- |
-| Quatre onglets en bas | Un tiroir, une rangée de 17 sections ; une section vide ne se montre pas | `contenus`, `chercher` (« toutes les sections, et rien d'autre »), écran `chercher` |
+| Quatre onglets en bas | Un tiroir, une rangée de 18 sections ; une section vide ne se montre pas | `contenus`, `chercher` (« toutes les sections, et rien d'autre »), écran `chercher` |
 | La loupe de chaque onglet | Une seule loupe, à droite de « À faire », pour tout Construire | `chercher`, écran `chercher` |
 | La loupe trouve entrepôt, transporteur, chasse, brouette | Pareil | `chercher` |
 | « Terminer » rend le tiroir où l'on était | Pareil ; la dernière section se rouvre aussi | `decisions`, `barre-unique` |
@@ -47,8 +47,8 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 
 | Avant | Maintenant | Joué par |
 | --- | --- | --- |
-| Six rubriques de meubles | Six sections : Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer | `contenus` |
-| Sept rubriques du dehors | Abris, Ateliers, Champs, Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
+| Six rubriques de meubles | Sept sections : Dormir, Manger, Ranger, Cuisiner, Travailler, Décorer, et Établis (ce qui se fabrique dans une pièce : rouet, enclume, métiers…) | `contenus` |
+| Sept rubriques du dehors | Abris, Ateliers (avec Sciage et Fumoir), Champs (avec la Serre), Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
 | Une carte par sorte, ses versions dans un petit menu | Une case par sorte, ses modèles dans une liste | écran `batir` |
 | Possible, ce qui manque, « Caravane : 1 », « Déjà à toi » | À droite de chaque ligne | écran `batir`, `caravane` |
 | Le prix et le temps ; ce qui manque à un chantier touché | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
