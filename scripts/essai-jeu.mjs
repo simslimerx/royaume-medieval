@@ -5318,7 +5318,7 @@ async function gabarit(vue) {
     const forme = () => lire(() => {
       const f = document.querySelector('.atelier');
       const g = f.getBoundingClientRect().left;
-      const ici = (e) => [...e.querySelectorAll('canvas, .nom-atelier, .nom-atelier > *, [data-idee], .geste-r')].map((y) => `${y.dataset.idee ?? y.className.split(' ')[0]}@${y.closest('.mats-atelier, .infos-atelier') ? '' : Math.round(y.getBoundingClientRect().left - g)}`);
+      const ici = (e) => [...e.querySelectorAll('canvas, .nom-atelier, .nom-atelier > *, [data-idee], .geste-r')].map((y) => `${y.dataset.idee ?? (y.localName === 'canvas' ? 'image' : y.className.split(' ')[0])}@${y.closest('.mats-atelier, .infos-atelier') ? '' : Math.round(y.getBoundingClientRect().left - g)}`);
       const sansDoubles = (l) => l.filter((y, i) => y !== l[i - 1]).join(' ');
       return [f.querySelector('.tete-atelier'), f.querySelector('.cours-atelier'), f.querySelector('.chose-atelier')].map((e) => sansDoubles(ici(e))).join(' | ');
     });

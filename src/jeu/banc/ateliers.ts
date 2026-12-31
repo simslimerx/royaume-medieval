@@ -62,5 +62,6 @@ export function unAtelier(type: IdAtelier, { artisan = true, garni = true } = {}
   if (garni) recettes.flatMap((r) => [...Object.entries(r.materiaux), ...(r.chaleur ? [['charbon_bois', r.chaleur]] : [])] as [IdRessource, number][]).forEach(([r, q], i) => { e = donner(e, r, q * 2, { x: logis.x + 7 + (i % 3), y: logis.y + 3 + i }); });
   if (artisan) e = engager(e, recettes[0]!.metiers[0]!, { x: logis.x + 8, y: logis.y + 9 });
   const x = [...e.exterieurs, ...e.meubles].find((q) => q.type === type)!;
-  return { e, id: x.id, p, maison: e.maisons.at(-1)!.id };
+  // En pause : rien ne se mange ni ne se gâte pendant que la page s'ouvre.
+  return { e: { ...e, horloge: { ...e.horloge, vitesse: 0 } }, id: x.id, p, maison: e.maisons.at(-1)!.id };
 }

@@ -25,6 +25,7 @@ const idees = (x: FauxElement): string[] => x.tous().map((y) => y.dataset['idee'
 const forme = (x: FauxElement): string => {
   const dedans = enfants(x).map(forme);
   // Le nombre de matières est le seul écart permis ; chacune s'écrit pareil.
+  if (x.balise === 'canvas') return 'image';
   return `${x.balise}.${classe(x).split(' ').filter((c) => !/^(clair|non|oui|pale-atelier|doux|petit)$/.test(c)).join('.')}${x.dataset['idee'] ? `#${x.dataset['idee']}` : ''}(${(/mats-atelier|cases-atelier/.test(classe(x)) ? [...new Set(dedans.map((d) => d.replace('small.()', '').replace(/,\)/, ')')))] : dedans).join(',')})`;
 };
 
