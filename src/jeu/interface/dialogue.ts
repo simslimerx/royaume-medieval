@@ -1,4 +1,5 @@
 import { bouton, h } from './dom';
+import { entrerDans } from './tenirClavier';
 
 /** Petites fenêtres dessinées dans la page : jamais `alert`, `confirm` ni `prompt`, refusés dans un cadre isolé. */
 export interface Choix {
@@ -44,6 +45,6 @@ export function demander(racine: HTMLElement, titre: string, texte: string, choi
     racine.append(voile);
     fermerDessus = o.obligatoire ? null : () => fermer(null);
     if (champ) champ.select();
-    else voile.querySelector<HTMLElement>('.principal')?.focus({ preventScroll: true });
+    else entrerDans(boite, voile.querySelector<HTMLElement>('.principal'), true);
   });
 }

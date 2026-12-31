@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type Appui, RACCOURCIS, nomTouche, toucheDe } from '../../src/jeu/interface/clavier';
+import { AZERTY, type Appui, QWERTY, RACCOURCIS, type Raccourci, type Touche, apprise, nomTouche, probable, raccourcisDe, toucheDe } from '../../src/jeu/interface/clavier';
 import { creerCommandes } from '../../src/jeu/interface/commandes';
 import { Clavier } from '../../src/jeu/interface/ecouteClavier';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -19,7 +19,7 @@ const ordinateur = () => {
   let couche = false;
   const commandes = creerCommandes(t.s, {
     catalogue: () => journal.push('catalogue'), aide: () => journal.push('aide'), royaume: () => {}, diagnostic: () => journal.push('diagnostic'), heure: () => journal.push('heure'),
-    pointeur: () => t.px(9, 9), fermerCouche: () => couche && ((couche = false), true), abandonnerGeste: () => t.gestes.abandonner(),
+    pointeur: () => t.px(9, 9), fermerCouche: () => couche && ((couche = false), true), abandonnerGeste: () => t.gestes.abandonner(), repondre: () => false, alerte: () => journal.push('alerte'),
   });
   const clavier = new Clavier(t.s, commandes);
   const touche = (key: string, plus: Partial<Appui & { repeat: boolean }> = {}, situation: Parameters<Clavier['appuyer']>[1] = LIBRE): boolean =>
@@ -111,20 +111,68 @@ describe('mode de jeu', () => {
 describe('table des raccourcis', () => {
   it('chaque raccourci mène à une commande qui existe', () => {
     const { commandes } = ordinateur();
-    for (const r of RACCOURCIS) expect(commandes[r.commande], r.commande).toBeTypeOf('function');
+    for (const r of RACCOURCIS.filter((x) => !x.ou)) expect(commandes[r.commande], r.commande).toBeTypeOf('function');
   });
-  it('aucune touche ne sert deux fois dans un même outil', () => {
-    for (const outil of ['regarder', 'batir', 'meubler', 'jardin'] as const) {
-      const vues = RACCOURCIS.filter((r) => !r.outil || r.outil === outil).flatMap((r) => r.touches.map((t) => JSON.stringify([t.code, t.cle, !!t.ctrl, !!t.maj, !!t.alt])));
-      expect(new Set(vues).size).toBe(vues.length);
+  it('aucune touche ne sert deux fois au même endroit', () => {
+    const signe = (x: Touche): string => JSON.stringify([x.code, x.cle, !!x.ctrl, !!x.maj, !!x.alt]);
+    // Deux lignes peuvent partager une touche si chacune a sa condition, ou si l'une est propre à un outil : la première qui convient sert.
+    const memes = (r: Raccourci, q: Raccourci): boolean => r.ou === q.ou && r.outil === q.outil && r.quand === q.quand;
+    for (const r of RACCOURCIS) for (const q of RACCOURCIS) if (r !== q && memes(r, q)) for (const x of r.touches) expect(q.touches.map(signe), `${r.commande} et ${q.commande}`).not.toContain(signe(x));
+    // Et rien de général n'est caché par un outil, sauf Entrée sur un terrain et Tab.
+    const caches = RACCOURCIS.filter((r) => !r.ou && !r.outil && !r.quand).flatMap((r) => r.touches.filter((x) => RACCOURCIS.some((q) => !q.ou && q.outil && !q.quand && q.touches.some((y) => signe(y) === signe(x)))).map(() => r.commande));
+    expect(caches).toEqual(['valider']);
+  });
+  it('les lettres lues par ce qu’elles écrivent ne tombent jamais sur ZQSD ni WASD', () => {
+    for (const r of RACCOURCIS) for (const x of r.touches) if (x.cle && !x.ctrl) expect('zqsdwa').not.toContain(x.cle);
+  });
+  it('ne prend rien au navigateur, ne demande ni Alt, ni AltGr, ni le pavé numérique', () => {
+    // Fermer, ouvrir, recharger, chercher, l'adresse, les favoris, l'historique, imprimer, enregistrer, la page précédente, le zoom de la page.
+    const reserves = [...'wtnrflhdjpsogeukab0123456789'].map((k) => `ctrl+${k}`);
+    for (const r of RACCOURCIS) {
+      for (const x of r.touches) {
+        expect(!!x.alt, r.commande).toBe(false);
+        if (x.ctrl) expect(reserves, r.commande).not.toContain(`ctrl+${x.cle ?? x.code}`);
+        expect(['f3', 'f5', 'f6', 'f7', 'f11', 'f12'], r.commande).not.toContain(x.cle);
+      }
+      expect(r.touches.some((x) => !x.code?.startsWith('Numpad')), r.commande).toBe(true);
     }
-  });
-  it('les lettres jamais lues par position : aucune ne tombe sur ZQSD ni WASD', () => {
-    for (const r of RACCOURCIS) for (const t of r.touches) if (t.cle && !t.ctrl) expect('zqsdwa').not.toContain(t.cle);
-  });
-  it('ne prend aucun raccourci vital du navigateur', () => {
     const o = ordinateur();
-    for (const [key, plus] of [['r', { ctrlKey: true }], ['t', { ctrlKey: true }], ['w', { ctrlKey: true }], ['l', { ctrlKey: true }], ['f', { ctrlKey: true }], ['F5', {}], ['+', { ctrlKey: true }], ['Tab', { ctrlKey: true }], ['1', { ctrlKey: true, code: 'Digit1' }]] as const) expect(o.touche(key, plus), key).toBe(false);
+    for (const [key, plus] of [['r', { ctrlKey: true }], ['t', { ctrlKey: true }], ['w', { ctrlKey: true }], ['l', { ctrlKey: true }], ['f', { ctrlKey: true }], ['d', { ctrlKey: true }], ['c', { ctrlKey: true }], ['F5', {}], ['+', { ctrlKey: true, code: 'Equal' }], ['-', { ctrlKey: true, code: 'Minus' }], ['Tab', { ctrlKey: true }], ['1', { ctrlKey: true, code: 'Digit1' }], ['ArrowLeft', { altKey: true }], ['Home', { altKey: true }]] as const) expect(o.touche(key, plus), key).toBe(false);
+  });
+  it('ce qui bâtit, copie, enlève ou répond ne se répète pas quand la touche reste enfoncée', () => {
+    for (const id of ['valider', 'valider-zone', 'supprimer', 'dupliquer', 'choix.faire', 'echapper', 'porte', 'fenetre', 'couper', 'entiere']) expect(RACCOURCIS.find((r) => r.commande === id)!.repete, id).toBeUndefined();
+    const o = avecChaise();
+    o.s.selection.choisir({ genre: 'meuble', meubleId: o.s.partie.etat.meubles[0]!.id });
+    expect(o.touche('Delete', { repeat: true })).toBe(true);
+    expect(o.s.partie.etat.meubles).toHaveLength(1);
+  });
+  it('à côté de Royaume : le temps, les modes et la carte répondent ; ce qui bâtit ou enlève, jamais', () => {
+    const l = RACCOURCIS.filter((r) => r.partout).map((r) => r.commande);
+    for (const id of ['pause', 'vitesse.1', 'vitesse.10', 'outil.agir', 'construire', 'zoom.plus', 'moi', 'alerte', 'echapper']) expect(l).toContain(id);
+    for (const id of ['valider', 'supprimer', 'dupliquer', 'annuler', 'refaire', 'outil.mur', 'porte', 'tourner', 'onglet.batir']) expect(l).not.toContain(id);
+    const o = ordinateur();
+    const panneau = { ...LIBRE, couche: true, panneau: true };
+    expect(o.touche('3', { code: 'Digit3' }, panneau)).toBe(true);
+    expect(o.s.partie.etat.horloge.vitesse).toBe(3);
+    expect(o.touche('b', {}, panneau)).toBe(false);
+    // Les flèches tournent les pages de Royaume ; ZQSD bouge la carte à côté.
+    expect(o.touche('ArrowLeft', {}, panneau)).toBe(false);
+    expect(o.touche('q', { code: 'KeyA' }, panneau)).toBe(true);
+    o.clavier.toutRelacher();
+  });
+  it('les flèches de Royaume et des petits menus sont dans la même table, et n’en sortent pas', () => {
+    const appui = (code: string): Appui => ({ code, key: code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false });
+    const de = (code: string, ou?: Raccourci['ou']) => raccourcisDe(appui(code), 'agir', true, ou).map((r) => r.commande);
+    expect([de('ArrowLeft'), de('ArrowLeft', 'royaume'), de('ArrowLeft', 'petitMenu')]).toEqual([['carte.gauche'], ['royaume.precedente'], ['choix.precedent']]);
+    expect([de('Enter', 'petitMenu'), de('Escape', 'petitMenu'), de('Space', 'petitMenu')]).toEqual([['choix.faire'], ['choix.fermer'], []]);
+  });
+  it('devine le clavier d’après la langue, puis d’après ce que l’on écrit', () => {
+    expect([probable('fr-FR'), probable('fr'), probable('fr-CA'), probable('en-US')]).toEqual([AZERTY, AZERTY, QWERTY, QWERTY]);
+    const appui = (key: string, code: string, plus = {}): Appui => ({ code, key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...plus });
+    expect(apprise(appui('z', 'KeyW'), QWERTY)).toBe(AZERTY);
+    expect(apprise(appui('a', 'KeyA'), AZERTY)).toBe(QWERTY);
+    expect(apprise(appui('z', 'KeyW'), AZERTY)).toBeNull();
+    expect(apprise(appui('z', 'KeyZ', { ctrlKey: true }), AZERTY)).toBeNull();
   });
   it('écrit la lettre gravée si on la connaît, sinon la française', () => {
     expect(toucheDe('carte.haut')).toBe('Z');
@@ -135,13 +183,17 @@ describe('table des raccourcis', () => {
 });
 
 describe('raccourcis', () => {
-  it('outils par position : la rangée des chiffres d’un clavier AZERTY', () => {
+  it('modes par lettre, sections de Construire par position : la rangée des chiffres d’un clavier AZERTY', () => {
     const o = ordinateur();
-    for (const [key, code, outil] of [['é', 'Digit2', 'batir'], ['"', 'Digit3', 'batir'], ["'", 'Digit4', 'meubler'], ['(', 'Digit5', 'jardin'], ['&', 'Digit1', 'regarder'], ['é', 'Digit2', 'jardin']] as const) {
+    for (const [key, code, outil] of [['c', 'KeyC', 'batir'], ['-', 'Digit6', 'batir'], ['è', 'Digit7', 'meubler'], ['_', 'Digit8', 'jardin'], ['v', 'KeyV', 'regarder'], ['c', 'KeyC', 'jardin']] as const) {
       expect(o.touche(key, { code })).toBe(true);
       expect(o.s.outil).toBe(outil);
     }
-    o.touche('_', { code: 'Digit8' });
+    o.touche('C', { shiftKey: true });
+    for (const [key, code, v] of [['&', 'Digit1', 1], ['é', 'Digit2', 2], ['"', 'Digit3', 3], ["'", 'Digit4', 5], ['(', 'Digit5', 10]] as const) {
+      o.touche(key, { code });
+      expect(o.s.partie.etat.horloge.vitesse).toBe(v);
+    }
     o.touche('?', { shiftKey: true, code: 'KeyM' });
     o.touche('F1');
     o.touche('h');
@@ -172,24 +224,29 @@ describe('raccourcis', () => {
     o.touche('+', { shiftKey: true, code: 'Equal' });
     for (let i = 0; i < 40; i++) o.s.avancer(1 / 60);
     expect(o.s.camera.vue.echelle).toBeGreaterThan(e * 1.2);
-    o.touche('à', { code: 'Digit0' });
+    // Sur un clavier français, le « - » du haut est la touche 6 : on s'éloigne avec la touche d'à côté du « + ».
+    const pres = o.s.camera.vue.echelle;
+    o.touche(')', { code: 'Minus' });
+    for (let i = 0; i < 40; i++) o.s.avancer(1 / 60);
+    expect(o.s.camera.vue.echelle).toBeLessThan(pres);
+    o.touche('J', { shiftKey: true });
     for (let i = 0; i < 40; i++) o.s.avancer(1 / 60);
     expect(o.s.camera.vue.echelle).toBeCloseTo(o.s.camera.echelleMin, 4);
     o.touche('f');
     for (let i = 0; i < 40; i++) o.s.avancer(1 / 60);
     expect(o.s.camera.vue.echelle).toBeGreaterThan(30);
-    o.touche('g');
+    o.touche('k');
     expect(o.s.aimant).toBe(false);
   });
 
   it('tourne, change de modèle, duplique, décale, supprime, annule et refait', () => {
     const o = avecChaise();
     const chaise = () => o.s.partie.etat.meubles[0]!;
-    o.touche('r');
+    o.touche('t');
     expect(chaise().angle).toBeCloseTo(Math.PI / 12, 6);
-    o.touche('R', { shiftKey: true });
+    o.touche('T', { shiftKey: true });
     expect(chaise().angle).toBeCloseTo(0, 6);
-    o.touche('e');
+    o.touche('u');
     expect(chaise().angle).toBeCloseTo(Math.PI / 2, 6);
     const m = chaise().modele;
     expect(o.touche('Tab')).toBe(true);
@@ -197,17 +254,17 @@ describe('raccourcis', () => {
     o.touche('Tab', { shiftKey: true });
     expect(chaise().modele).toBe(m);
     const x = poseMonde(o.s.partie.etat, chaise()).x;
-    o.touche('ArrowRight', { altKey: true });
+    o.touche('ArrowRight', { shiftKey: true });
     expect(poseMonde(o.s.partie.etat, chaise()).x).toBeCloseTo(x + 0.5, 5);
-    o.touche('ArrowRight', { altKey: true, shiftKey: true });
+    o.touche('ArrowRight', { ctrlKey: true, shiftKey: true });
     expect(poseMonde(o.s.partie.etat, chaise()).x).toBeCloseTo(x + 0.55, 5);
-    o.touche('d', { ctrlKey: true });
+    o.touche('c', { ctrlKey: true });
     expect([o.s.main?.genre, o.s.partie.etat.meubles.length]).toEqual(['copie', 1]);
     // Suppr renonce à la copie que l'on tient ; gardée, puis choisie, elle s'enlève.
     o.touche('Delete');
     expect(o.s.partie.etat.meubles).toHaveLength(1);
     expect(o.s.main).toBeNull();
-    o.touche('d', { ctrlKey: true });
+    o.touche('c', { ctrlKey: true });
     o.touche('Enter');
     expect([o.s.main, o.s.partie.etat.meubles.length]).toEqual([null, 2]);
     const copie = o.s.selection.cible!;
@@ -232,7 +289,7 @@ describe('raccourcis', () => {
     o.touche('Escape');
     o.toucher(11, 9);
     expect(o.s.selection.partie?.genre).toBe('pan');
-    o.touche('k');
+    o.touche('y');
     expect([o.s.selection.partie?.genre, o.s.partie.etat.maisons[0]!.murs!.length]).toEqual(['coin', 5]);
     o.touche('b');
     expect([o.s.main, o.s.tiroir]).toEqual([{ genre: 'mur' }, null]);
@@ -240,13 +297,13 @@ describe('raccourcis', () => {
     expect(o.touche('p')).toBe(false);
   });
 
-  it('T montre et cache le toit de la maison choisie', () => {
+  it('I montre et cache le toit de la maison choisie', () => {
     const o = avecPiece();
     const id = o.s.partie.etat.maisons[0]!.id;
     expect(o.s.toitsOuverts()).toEqual([id]);
-    o.touche('t');
+    o.touche('i');
     expect(o.s.toitsOuverts()).toEqual([]);
-    o.touche('t');
+    o.touche('i');
     expect(o.s.toitsOuverts()).toEqual([id]);
   });
 

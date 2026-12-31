@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { consignePinceau, contexte } from '../../src/jeu/interface/actions';
 import { direDate, texteDate, texteJour } from '../../src/jeu/interface/barre';
-import { trouverRaccourci } from '../../src/jeu/interface/clavier';
+import { raccourcisDe } from '../../src/jeu/interface/clavier';
 import { MARQUE, desserrer, serrer } from '../../src/jeu/interface/compression';
 import { Partie, lireCopie } from '../../src/jeu/interface/magasin';
 import { decouvertes, direDecouverte } from '../../src/jeu/interface/nature';
@@ -188,12 +188,12 @@ describe('se repérer', () => {
     expect([texteDate({ saison: 'automne', jourDeSaison: 10, annee: 1 }), texteDate({ saison: 'ete', jourDeSaison: 3, annee: 12 })]).toEqual(['Automne 10, an 1', 'Été 3, an 12']);
   });
   it('les touches de la carte n’existent pas en Atelier', () => {
-    const six = { code: 'Digit6', key: '6', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
-    expect(trouverRaccourci(six, 'regarder')).toBeNull();
-    expect(trouverRaccourci(six, 'regarder', true)?.commande).toBe('onglet.terrain');
-    const entree = { ...six, code: 'Enter', key: 'Enter' };
-    expect(trouverRaccourci(entree, 'terrain', true)?.commande).toBe('valider-zone');
-    expect(trouverRaccourci(entree, 'jardin', true)?.commande).toBe('valider');
+    const neuf = { code: 'Digit9', key: '9', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+    expect(raccourcisDe(neuf, 'regarder')).toEqual([]);
+    expect(raccourcisDe(neuf, 'regarder', true)[0]?.commande).toBe('onglet.terrain');
+    const entree = { ...neuf, code: 'Enter', key: 'Enter' };
+    expect(raccourcisDe(entree, 'terrain', true)[0]?.commande).toBe('valider-zone');
+    expect(raccourcisDe(entree, 'jardin', true)[0]?.commande).toBe('valider');
   });
   it('un plan dessiné en Atelier se pose chez soi, pas ailleurs', () => {
     const t = surCarte();

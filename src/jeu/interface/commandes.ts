@@ -26,6 +26,10 @@ export interface Exterieur {
   pointeur(): Vec | null;
   /** Referme une vue ou une question ouverte par-dessus la carte ; faux s'il n'y en a pas. */
   fermerCouche(): boolean;
+  /** Une question « Oui » est à l'écran : y répond, comme son bouton ; faux s'il n'y en a pas. */
+  repondre(oui: boolean): boolean;
+  /** Va voir ce qui presse. */
+  alerte(): void;
   /** Arrête le geste en cours sans rien garder ; faux s'il n'y en a pas. */
   abandonnerGeste(): boolean;
 }
@@ -86,12 +90,13 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     diagnostic: o.diagnostic,
     heure: o.heure,
     echapper: () => {
-      if (o.fermerCouche() || o.abandonnerGeste()) return;
+      if (o.repondre(false) || o.fermerCouche() || o.abandonnerGeste()) return;
       if (!s.revenir()) s.ouvrir('menu');
     },
     'carte.haut': vers(0, -1), 'carte.bas': vers(0, 1), 'carte.gauche': vers(-1, 0), 'carte.droite': vers(1, 0),
     'zoom.plus': () => s.zoomerDoux(0.25), 'zoom.moins': () => s.zoomerDoux(-0.25),
     moi: () => s.promeneur.retrouver(),
+    alerte: o.alerte,
     'cadrer.terrain': () => s.camera.recadrerTerrain(),
     'cadrer.selection': () => {
       const b = s.boiteDe(s.selection.cible);
@@ -103,7 +108,7 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     valider: () => {
       if (s.familles.trace) return s.familles.donner();
       if (s.construire.question) return s.construire.repondre();
-      if (s.construire.lireRetrait()) return s.construire.repondreRetrait(true);
+      if (o.repondre(true)) return;
       // « Ajouter une porte ici ? » : Entrée dit oui, Échap dit non.
       if (s.trace.questions.length) return void action('oui-porte')();
       if (s.tiroir === 'construire' && s.construire.presser()) return;
@@ -153,10 +158,11 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
       s.pinceau.choisirTravail(TRAVAUX[(TRAVAUX.indexOf(s.pinceau.travail) + 1) % TRAVAUX.length]!);
       s.version++;
     },
-    largeur: action('largeur'), gomme: action('gomme'), 'valider-zone': () => s.validerPinceau(),
+    largeur: action('largeur'), gomme: action('gomme'), 'valider-zone': () => { if (!o.repondre(true)) s.validerPinceau(); },
     voirToit: () => s.basculerToit(),
     pause: (appui = true) => s.tenirEspace(appui),
     basculerVitesse: () => s.partie.reglerVitesse(VITESSES[(VITESSES.indexOf(s.partie.etat.horloge.vitesse) + 1) % VITESSES.length]!),
+    ...Object.fromEntries(VITESSES.filter((v) => v).map((v) => [`vitesse.${v}`, () => s.partie.reglerVitesse(v)])),
     ralentir: () => vitesse(-1), accelerer: () => vitesse(1),
     aimant: () => {
       s.aimant = !s.aimant;
