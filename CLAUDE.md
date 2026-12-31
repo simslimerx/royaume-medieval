@@ -25,6 +25,7 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 ## Avant de changer un menu ou un affichage
 - Présenter d'abord une maquette au créateur : une page HTML interactive, au format téléphone, avec à gauche le modèle actuel du jeu (tel qu'en ligne) et à côté le modèle proposé en trois versions. Il choisit, ensuite seulement on construit.
 - La maquette respecte les standards du carnet `maquettes/DECISIONS-MENUS.md`.
+- Tout ce qu'on montre au créateur pour qu'il juge un écran (maquette avant de construire, ou aperçu d'un écran construit) est une page HTML interactive où il touche et choisit lui-même : versions sélectionnables, boutons qui réagissent. Jamais une planche d'images seule ; des captures peuvent l'accompagner, pas la remplacer.
 - Cela vaut pour tout changement de présentation, pas pour une simple correction (mot coupé, accord, zone de toucher trop petite).
 - Ajouter une vue ordinateur seulement quand le changement s'y voit différemment.
 
