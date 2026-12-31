@@ -196,10 +196,14 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
     ...marques.map((m) => ({ ...ligneTache(etat, m.tache, m.avancement), ...(m.raison && { detail: m.raison }) })),
   ].filter((l): l is LigneFile => !!l && !pris.has(l.cle));
   // Rien en main, et pourtant la liste n'est pas vide : on dit pourquoi, jamais « Attend du travail ».
-  if (a.genre === 'oisif' && !prochain && !voyage && p.autonome && etat.simulation!.travailSeul !== false && tout.length) {
+  const attente = a.genre === 'oisif' && !voyage && (file.length || (p.autonome && etat.simulation!.travailSeul !== false && tout.length)) ? pourquoiAttend(etat) : null;
+  if (attente && prochain) {
+    if (attente.dit) maintenant.avant = attente.dit;
+  } else if (attente) {
+    const cle = attente.cle?.replace(/^s:/, 'p:');
     const bloque = tout.find((l) => l.detail);
-    if (!a.halte) maintenant.nom = 'Attend';
-    maintenant.avant = pourquoiAttend(etat) ?? (bloque ? `${bloque.nom} : ${bloque.detail}` : 'Tes gens s’en occupent déjà.');
+    maintenant.nom = attente.cle ? 'Reprend dans un instant' : 'Attend';
+    maintenant.avant = attente.dit ?? (attente.cle ? tout.find((l) => l.cle === cle)?.nom ?? 'Ce qu’il fait de lui-même' : bloque ? `${bloque.nom} : ${bloque.detail}` : 'Tes gens s’en occupent déjà.');
   }
   return {
     maintenant, ensuite: file.filter((l) => l !== suivi && l !== prochain), apres: p.autonome && etat.simulation!.travailSeul !== false ? tout.slice(0, APRES_MAX) : [], ...(p.autonome && recolteActive(etat) && { range: etat.simulation!.rangeSeul !== false, fabrique: veutFabriquer(etat, ID_JOUEUR), travaille: etat.simulation!.travailSeul !== false }), ordres: file.length, voyage: !!voyage,

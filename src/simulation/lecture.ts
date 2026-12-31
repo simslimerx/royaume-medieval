@@ -35,7 +35,8 @@ import { estPorteur, partitif, rangerAuRepos } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
 import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
-import { enAttente, entend } from './ordres';
+import { auPresDe, enAttente, entend } from './ordres';
+import { HALTE_TOUCHER } from './donnees/vocations';
 import { ID_JOUEUR } from './donnees/depart';
 import { gensDesFamilles } from './familles-vie';
 import { TEINTES } from './donnees/lignee';
@@ -361,14 +362,16 @@ export function aideAuChamp(etat: EtatJeu): { nom: string; femme: boolean; uniqu
   const q = m && p && seulAuChamp(m, p);
   return q ? { nom: q.nom, femme: estFemme(q), unique: m.sim.personnes.filter((x) => x.statut === 'solde').length === 1 } : null;
 }
-/** Il n'a rien en main, et des travaux l'attendent : pourquoi. Null : il est occupé, ou ce sont les travaux eux-mêmes qui sont bloqués (leur `raison` le dit). */
-export function pourquoiAttend(etat: EtatJeu): string | null {
+/** Il n'a rien en main, et des travaux l'attendent : `dit`, ce qui le retient ; `cle`, le travail qu'il va prendre. Les deux absents : ces travaux sont bloqués (leur `raison` le dit). */
+export function pourquoiAttend(etat: EtatJeu): { dit?: string; cle?: string } | null {
   const m = lire(etat);
   const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
   if (!m || p?.activite.genre !== 'oisif') return null;
-  if (p.activite.halte) return 'Puis il reprend ce qu’il faisait.';
-  if (heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit) return 'Il fait nuit : il reprendra au matin.';
-  return choisirTravail(m, p) ? 'Il s’y met dans un instant.' : null;
+  const la = p.activite.halte && (p.activite.reste ?? 0) > HALTE_TOUCHER + 1e-9 ? auPresDe(m, p) : null;
+  if (la) return { dit: `Reste un moment auprès ${la}, puis reprend.` };
+  if (heureDeRepos(m) && p.besoins.sommeil >= SEUILS.sommeilNuit) return { dit: 'Il fait nuit : il reprendra au matin.' };
+  const t = choisirTravail(m, p);
+  return t ? { cle: t.cle } : {};
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
 export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;

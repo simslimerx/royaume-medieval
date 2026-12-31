@@ -4,6 +4,7 @@ import { lireFile } from '../../src/jeu/interface/file';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import * as S from '../../src/simulation';
 import type { Personne } from '../../src/simulation/contrat';
+import { nouvellePersonne } from '../../src/simulation/gens';
 import { avec, brancher, ok, proches, rallier } from './joueur';
 
 /** « J'ai cliqué sur un endroit et maintenant le personnage attend. Il peut continuer à faire ce qu'il fait s'il attend plus de 1 sec. » (le créateur, version 6.006) */
@@ -68,8 +69,23 @@ describe('après un toucher du sol', () => {
         if (f.ensuite.length + f.apres.length) expect(f.maintenant.nom).not.toMatch(/^Attend du travail/);
         if (moi(x).activite.halte) vus.add(`${f.maintenant.nom} | ${f.maintenant.avant ?? ''}`);
       }
-      expect([...vus]).toEqual([sorte === 'ordres' ? expect.stringMatching(/^Couper : /) : 'S’arrête un instant | Puis il reprend ce qu’il faisait.']);
+      expect([...vus]).toEqual([expect.stringMatching(sorte === 'ordres' ? /^Couper : / : /^Reprend dans un instant \| Couper : /)]);
     }
+  });
+  /** Quelqu'un qui reste planté là, à tant de mètres de l'endroit touché. */
+  const avecQuelquUn = (e: EtatJeu, plusLoin: number, o: Partial<Personne> = {}): EtatJeu => ({ ...e, simulation: { ...e.simulation!, personnes: [...e.simulation!.personnes, { ...nouvellePersonne({ id: 'aubin', nom: 'Aubin', statut: 'solde', vocation: 'paysan', metiers: {}, x: moi(e).x + 5 + plusLoin, y: moi(e).y + 5 }), autonome: false, contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 1e9 }, activite: { genre: 'oisif', etape: 'faire', reste: 9 }, ...o }] } });
+  it('envoyé auprès de quelqu’un, il reste le temps de parler ; plus loin, non', () => {
+    const { e } = partie(10, 'designes');
+    const x = arrive(vaLa(avecQuelquUn(e, 1)));
+    expect(lireFile(x)!.maintenant).toMatchObject({ nom: 'Attend', avant: 'Reste un moment auprès d’Aubin, puis reprend.' });
+    expect(attente(x)).toBeGreaterThan(50);
+    expect(attente(arrive(vaLa(avecQuelquUn(e, 9))))).toBeLessThanOrEqual(5);
+  });
+  it('si l’autre s’en va, il reprend aussitôt son travail', () => {
+    const x = S.avancer(arrive(vaLa(avecQuelquUn(partie(10, 'designes').e, 1))), 0.2);
+    expect(moi(x).activite.halte).toBe(true);
+    const seul = { ...x, simulation: { ...x.simulation!, personnes: x.simulation!.personnes.filter((p) => p.id === J) } };
+    expect(attente(seul)).toBeLessThanOrEqual(5);
   });
   it('un travail bloqué se dit, avec sa raison', () => {
     const { e } = partie(10, 'designes');

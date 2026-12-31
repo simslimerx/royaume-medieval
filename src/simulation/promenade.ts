@@ -10,7 +10,7 @@ import type { Vec } from '../rendu/contrat';
 import { type Facons, type Motif, PART, type ParTranches, type Trajet, avecPart, chercherParTranches, lieuClos, longueurChemin, toutDroit } from './chemin';
 import type { Personne, Simulation } from './contrat';
 import { HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR } from './donnees/depart';
-import { HALTE_TOUCHER } from './donnees/vocations';
+import { HALTE_ORDRE, HALTE_TOUCHER } from './donnees/vocations';
 import { avancee, degager, marcher, nouvellePersonne, tenirPorte } from './gens';
 import { aSaMonture, aSonCheval, chevalPret, cheminMonte, detacher, enSelle, oublierMonture, quitterCheval, suivreEnSelle } from './attelage';
 import { ROUTE } from './donnees/besoins';
@@ -20,6 +20,7 @@ import { allerAEtage, changerDEtage, etageVise } from './etages';
 import { gueEn, type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, coutEn, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, saisonLe, vue, mettre } from './monde';
 import { vieillirPistes } from './pistes';
+import { auPresDe } from './ordres';
 import { portes } from './portes';
 import { degagerLesTas } from './tas';
 import { Traversee } from './traversee';
@@ -482,10 +483,10 @@ export function avancerPromenade(m: Monde, q: Personne): Personne {
   }
   return p;
 }
-/** Il y est. Sans autre ordre dans la seconde, il reprend ce qu'il faisait. */
+/** Il y est. Sans autre ordre dans la seconde, il reprend ce qu'il faisait ; auprès de quelqu'un, il reste le temps de parler. */
 const arrive = (m: Monde, p: Personne): Personne => {
   const q = sansBut(p);
-  return m.sim.seulement === 'deplacements' ? q : { ...q, activite: { ...q.activite, reste: HALTE_TOUCHER, halte: true } };
+  return m.sim.seulement === 'deplacements' ? q : { ...q, activite: { ...q.activite, reste: q.id === ID_JOUEUR && auPresDe(m, q) ? HALTE_ORDRE : HALTE_TOUCHER, halte: true } };
 };
 export const sansEntame = ({ entame: _entame, ...p }: Personne): Personne => p;
 const sansBut = (p: Personne): Personne => {
