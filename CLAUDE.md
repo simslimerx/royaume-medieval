@@ -27,6 +27,7 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 - La maquette respecte les standards du carnet `maquettes/DECISIONS-MENUS.md`.
 - Tout ce qu'on montre au créateur pour qu'il juge un écran (maquette avant de construire, ou aperçu d'un écran construit) est une page HTML interactive où il touche et choisit lui-même : versions sélectionnables, boutons qui réagissent. Jamais une planche d'images seule ; des captures peuvent l'accompagner, pas la remplacer.
 - Cette page montre toujours deux téléphones CÔTE À CÔTE, sur la même ligne : à GAUCHE l'écran tel qu'il est en ligne aujourd'hui, à DROITE ce qu'on propose (avec ses versions à choisir s'il y en a). Les deux se touchent ; la même situation s'ouvre des deux côtés. Jamais d'onglets ni l'un sous l'autre : sur un écran étroit, les deux téléphones rapetissent ensemble pour tenir côte à côte, et un toucher agrandit celui qu'on veut essayer.
+- Les questions au créateur sont dans la page elle-même, à cocher, et la réponse RECOMMANDÉE est mise en évidence (marquée « Recommandé », en premier, déjà cochée). La page a une partie à part, « Mes choix », qui réunit TOUS les choix faits (la version retenue et chaque réponse) sur un seul écran, avec UN SEUL bouton « Copier mes choix » : il copie tout en une fois, dans un texte court à coller dans la conversation.
 - Cela vaut pour tout changement de présentation, pas pour une simple correction (mot coupé, accord, zone de toucher trop petite).
 - Ajouter une vue ordinateur seulement quand le changement s'y voit différemment.
 
