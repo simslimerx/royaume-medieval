@@ -811,6 +811,22 @@ export function alertesFours(m: Monde): Alerte[] {
     const t = travailFour(m, f.id);
     if (t && blocageFour(m, t) !== phrase) return [{ id: `four_froid:${f.id}`, niveau: 'attention', phrase, ou }];
     return [];
+  }).concat(alertesDeLaFile(m));
+}
+/** Un atelier où rien ne se fait, et dont le premier ouvrage attend ce qu'on n'a pas : on le dit, comme pour une fournée à qui il manque quelque chose. Ce qui n'est que gardé ailleurs se lit dans sa fenêtre. */
+function alertesDeLaFile(m: Monde): Alerte[] {
+  const vus = new Set(etat(m).fournees.map((f) => f.objetId));
+  return (etat(m).file ?? []).flatMap((o): Alerte[] => {
+    if (vus.has(o.objetId)) return [];
+    vus.add(o.objetId);
+    const r = recetteDe(o.recette);
+    const e = objetDe(m, o.objetId);
+    if (!r || !e || !estFait(m.etat, e.id) || malPlace(m, e) || fauteDeMetier(m, r)) return [];
+    const x = entrees(r.materiaux).find(([y, q]) => enReserve(m, y) < q - PETIT)?.[0];
+    if (x === undefined && (!r.chaleur || combustiblePour(m, r.chaleur))) return [];
+    // Tout ce qui est là compte comme apporté : la phrase nomme ce qui manque vraiment.
+    const apporte: Contenu = Object.fromEntries(entrees(r.materiaux).map(([y, q]) => [y, y === x ? Math.min(q, enReserve(m, y)) : q]));
+    return [{ id: `four_${x === undefined ? 'froid' : 'manque'}:${o.id}`, niveau: 'attention', phrase: phraseManque(m, r, { id: o.id, objetId: o.objetId, recette: o.recette, etape: 'charger', priorite: 2, apporte, fait: 0 }), ou: { x: e.x, y: e.y } }];
   });
 }
 

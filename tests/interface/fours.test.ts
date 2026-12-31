@@ -118,6 +118,23 @@ describe('la fenêtre d’un four', () => {
   });
 });
 
+describe('ce qui attend dans la file', () => {
+  it('l’atelier libre à qui il manque du charbon, ou du minerai, le dit aussi', () => {
+    const a = bati(pays({ minerai_fer: 12 }), 'bas_fourneau');
+    const e = ok(S.commanderOuvrage(a.e, { objetId: a.id, recette: 'bas_fer' })).etat;
+    expect(S.lireFours(e)!.fours.find((f) => f.objetId === a.id)).toMatchObject({ etat: 'vide', file: [{ attend: 'matiere' }] });
+    expect(S.alertes(e).filter((x) => x.id.startsWith('four_'))).toMatchObject([{ id: expect.stringMatching(/^four_froid:/), phrase: expect.stringMatching(/Plus de charbon/) }]);
+    const t = devant(e, a.id);
+    for (let i = 0; i < 6; i++) t.s.recolte.suivre(0.6);
+    expect(t.s.recolte.offre).toMatchObject({ bouton: 'Voir', texte: expect.stringMatching(/Plus de charbon/) });
+    t.s.recolte.repondreOffre(true);
+    expect([t.s.tiroir, t.s.recolte.lire()!.titre]).toEqual(['recolte', 'Bas fourneau']);
+    const f = ok(S.commanderOuvrage(a.e, { objetId: a.id, recette: 'bas_cuivre' })).etat;
+    expect(S.alertes(f).filter((x) => x.id.startsWith('four_'))).toMatchObject([{ id: expect.stringMatching(/^four_manque:/), phrase: expect.stringMatching(/minerai de cuivre/) }]);
+    expect(S.alertes(a.e).filter((x) => x.id.startsWith('four_'))).toEqual([]);
+  });
+});
+
 describe('les rangements', () => {
   it('le parc à minerai dit ce qu’il garde, sorte par sorte ; les pierres brutes se taillent d’ici', () => {
     const { e: e0, id } = bati(metier(pays(), { orfevre: 1 }), 'parc_minerai');
