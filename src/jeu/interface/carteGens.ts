@@ -1,4 +1,6 @@
+import { indiquerSuite } from './defilement';
 import type { Peintre } from '../../catalogue/peintre';
+import { ignorerLeClicDuDoigtLeve } from './construire/rebond';
 import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables, nouer } from './mode';
@@ -109,12 +111,15 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
   // Pas de croix : on touche à côté, Échap, ou le retour du téléphone. La voix, elle, garde un bouton.
   const fermer = nommer(bouton('voix-r fermer-voix', () => o.fermer()), 'fermer', 'Fermer');
   const corps = h('div', 'corps-gens');
+  indiquerSuite(corps);
   // Sur un très petit écran, il reste peu de place à côté : toucher le portrait la ferme aussi. Pas le nom : on l'écrira là.
   const ferme = h('div', 'portrait-tete', image);
   ferme.addEventListener('click', () => o.fermer());
   const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', ferme, h('p', '', nom, plume, sous), infos), o.champs ?? null, corps, fermer);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
+  // Elle paraît souvent sous le doigt qui l'appelle : le même toucher ne doit pas tomber sur le portrait, qui la refermerait.
+  const parait = ignorerLeClicDuDoigtLeve(element);
   let [vu, vuImage, prochain, heure, appui] = ['', '', 0, 0, false];
   /** La question à l'écran, depuis quand, et si elle vient d'être redessinée. */
   let [posee, depuis, encore] = ['', 0, false];
@@ -131,7 +136,7 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
     },
     suivre(maintenant, la, lire) {
       heure = maintenant;
-      if (element.hidden === la) { element.hidden = !la; vuImage = posee = ''; refaire(true); }
+      if (element.hidden === la) { if (la) parait(); element.hidden = !la; vuImage = posee = ''; refaire(true); }
       if (!la || maintenant < prochain || appui) return;
       prochain = maintenant + 500;
       const v = lire();

@@ -7,12 +7,14 @@ import { nouer } from './mode';
 import { enCase, lireMateriau } from './materiaux';
 import { type Cran, type Ecrit, RESTE } from './roulette';
 import { SAISONS } from './vivres';
+import { poserLeFil } from './defilement';
 import { imageCulture, imageDe, imageRessource } from './royaume/images';
 import { ignorerLeClicDuDoigtLeve } from './construire/rebond';
 import type { Session } from './session';
 
 /** Ce qu'il faut mesurer comme l'écran l'écrira : les mêmes tailles que dans `carte.css`. */
 const ECRITS: Readonly<Record<Ecrit, string>> = { titre: '700 15.5px', nom: '600 14px', sous: '400 12.5px' };
+const LEGENDE = SAISONS.map(([s, lettre], i) => [s, lettre, ['printemps', 'été', 'automne'][i]!] as const);
 /** Dessine le petit menu d'Agir (`roulette.ts`) : le titre avec Détails, deux lignes par action, « Le reste » à déplier, une rangée de gestes. */
 export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLElement; suivre(): void } {
   const r = s.roulette;
@@ -28,9 +30,12 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   // Un chantier : ce qui est sur place, ce qui manque, et une autre raison qui le retient.
   const materiaux = h('div', 'cases-crans');
   const attente = h('p', '');
-  const suite = h('div', 'sous-tete', materiaux, attente);
+  // Les saisons se lisent en pastilles : leurs noms restent sous le titre.
+  const legende = h('p', 'legende-crans saisons-cran', ...LEGENDE.map(([s, lettre, nom]) => h('span', '', h('i', s, lettre), nom)));
+  const suite = h('div', 'sous-tete', legende, materiaux, attente);
   const liste = h('div', 'crans');
   liste.setAttribute('role', 'menu');
+  const fil = h('i', 'fil-suite');
   const fenetre = h('div', 'fenetre-crans', liste);
   // Plus haut que l'écran, sa liste s'efface du côté où il reste des choses à voir.
   fenetre.dataset.sens = 'y';
@@ -39,7 +44,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   const quitter = bouton('fermer-voix', () => r.fermer());
   quitter.setAttribute('aria-label', 'Fermer');
   quitter.tabIndex = -1;
-  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes, quitter);
+  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes, fil, quitter);
   element.setAttribute('role', 'group');
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
@@ -90,7 +95,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     const jauge = h('span', 'jauge-recolte', part);
     const image = c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : icone(c.icone);
     const dedans = c.ou === 'titre' ? [image] : c.ou === 'geste' ? [image, nom] : c.section ? [nom, note] : c.reste ? [nom, note, h('span', 'suite-cran')]
-      : [image, h('span', 'mots-cran', nom, sous, jauge), ...(c.saisons ? [h('span', 'saisons-cran', ...SAISONS.map(([s, lettre]) => h('i', c.saisons!.includes(s) ? s : 'non', c.saisons!.includes(s) ? lettre : '')))] : []), ...(c.vers || c.suite ? [h('span', 'suite-cran')] : [])];
+      : [image, h('span', 'mots-cran', c.saisons || c.pastille ? h('span', 'nom-cran', nom, c.pastille ? h('em', 'pastille-cran', c.pastille) : null, c.saisons ? h('span', 'saisons-cran', ...SAISONS.filter(([s]) => c.saisons!.includes(s)).map(([s, lettre]) => h('i', s, lettre))) : null) : nom, sous, jauge), ...(c.vers || c.suite ? [h('span', 'suite-cran')] : [])];
     if (c.question) {
       const b = bouton('oui-cran', () => r.lancer(c.id), 'Oui');
       const boite = h('div', 'cran question-cran', nom, sous, b);
@@ -98,7 +103,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       return boite;
     }
     const genre = c.ou === 'titre' ? 'titre-cran' : c.ou === 'geste' ? 'geste-cran' : c.section ? 'section-cran' : c.reste ? 'reste-cran' : 'action-cran';
-    const b = bouton(`cran ${genre}`, () => {
+    const b = bouton(`cran ${genre}${c.trait ? ' sous-trait' : ''}`, () => {
       if (vientDeTirer) return void (vientDeTirer = false);
       if (performance.now() - changee > 350) r.lancer(c.id);
     }, ...dedans);
@@ -144,6 +149,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       suite.hidden = !place.suite;
       suite.style.height = `${place.suite}px`;
       materiaux.classList.toggle('serre', r.serre);
+      legende.hidden = !r.legende;
       materiaux.hidden = !r.materiaux.length;
       attente.hidden = !r.retient;
       attente.textContent = nouer(r.retient);
@@ -161,7 +167,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
           return x;
         }));
       }
-      const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}|${JSON.stringify(c.dessin) ?? ''}|${c.saisons?.join() ?? ''}`).join();
+      const sig = crans.map((c) => `${c.id}|${c.donne ?? ''}|${JSON.stringify(c.dessin) ?? ''}|${c.saisons?.join() ?? ''}|${c.pastille ?? ''}|${c.trait ?? ''}`).join();
       if (sig !== signature) {
         if (signature) changee = performance.now();
         signature = sig;
@@ -198,6 +204,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       const { avant: au, apres: ap } = r.suites;
       fenetre.classList.toggle('suite-avant', au);
       fenetre.classList.toggle('suite-apres', ap);
+      poserLeFil(fil, { haut: place.tete, vue: place.vue, total: r.debut(r.crans.length), defil: r.defil });
     },
   };
 }
