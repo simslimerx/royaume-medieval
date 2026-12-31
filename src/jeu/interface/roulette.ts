@@ -51,6 +51,10 @@ export interface Cran {
   question?: true;
   /** Sur un chantier : l'image et le nom, sans deuxième ligne, dans une ligne plus basse. */
   fine?: true;
+  /** Un mot en pastille, à côté du nom. */
+  pastille?: string;
+  /** Dans une liste de choix : les plus difficiles commencent ici, sous un trait. */
+  trait?: true;
   /** « Le reste » : replié ou non. */
   reste?: 'ferme' | 'ouvert';
   /** Grisé pour de bon : il ne répond pas au doigt. */
@@ -126,8 +130,14 @@ export const ZONE_TITRE = 44;
 const HAUT_BOUTON = 44;
 /** Le menu a toujours la même largeur, sauf sur un écran plus étroit que lui. */
 export const LARGEUR = 236;
+/** Une liste où l'on choisit : un peu plus large, chaque chose tient sur deux lignes. */
+const LARGEUR_CHOIX = 264;
+/** Une fenêtre qui défile ne prend pas plus que cette part de l'écran (`royaume/GUIDE.md`). Un téléphone couché fait exception : la moitié d'un écran si bas ne montrerait que deux lignes ; elle prend alors ce que laissent les barres. */
+const PART = 0.49;
+/** « P printemps, É été, A automne », sous le titre (px). */
+const HAUT_LEGENDE = 27;
 /** Ce que le nom d'une action laisse à l'image, aux marges et au bord ; ce que prennent le chevron, les saisons, une grande image ; ce que laisse le titre, avec un bouton à sa droite ou sans. */
-const AUTOUR = { ligne: 57, chevron: 17, saisons: 61, image: 4, note: 34, titre: 18, titreNu: 28 };
+const AUTOUR = { ligne: 57, chevron: 20, pastille: 18, saisons: 61, image: 4, note: 34, titre: 18, titreNu: 28 };
 /** Sous le titre d'un chantier (px) : des cases de matériaux, trois par rangée ; une ligne de ce qui le retient (entière, jamais coupée), l'air autour, les marges. `serre` : un écran bas et plus d'une rangée. */
 export const CASES = { par: 3, haut: 58, serre: 34, ecart: 5, bas: 8 };
 const SUITE = { ligne: 16, air: 7, marge: 24 };
@@ -188,6 +198,8 @@ export class Roulette {
   /** Les actions que l'on voit d'abord : décidé à l'ouverture, pour que rien ne passe d'un côté à l'autre sous le doigt. */
   private premieres: Set<string> | null = null;
   private deplie = false;
+  /** On y choisit : rien n'est replié. */
+  private choix = false;
   private question: { id: string; titre: string; texte: string; oui(): void } | null = null;
   /** Ligne visée ; -1 : aucune. */
   index = 0;
@@ -268,16 +280,17 @@ export class Roulette {
     // « En chantier » se voit à son avancement.
     this.titre = f.avance ? f.titre.replace(/ en chantier$/, '') : f.titre;
     this.dits = direTete(f);
+    this.choix = !!f.choix;
     [this.materiaux, this.retient] = [f.materiaux?.liste ?? [], f.materiaux?.attente ?? ''];
     const lignes = f.lignes.map((l): Cran => {
-      const { id, nom, detail, sorte, bouton, donne, avancement, culture, saisons, choisie, pale, vers, dessin, muet, feminin, section } = l;
+      const { id, nom, detail, sorte, bouton, donne, avancement, culture, saisons, pastille, choisie, pale, vers, dessin, muet, feminin, section } = l;
       const cle = sansMarque(id);
       const arret = sorte === 'demandee' && bouton === 'Arrêter';
       const geste = GESTES[cle];
       const quoi = arret ? nom.replace(/ (pour|quand|ce|cette) .*/, '') : nom;
       const fine = !!f.materiaux && SANS_SOUS.has(cle) && sorte !== 'refusee';
       return {
-        id, detail, sorte, ...(fine && { fine }), ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), ...(section && { section: true as const }), icone: iconeDe(cle), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
+        id, detail, sorte, ...(fine && { fine }), ...(culture && { culture }), ...(dessin && { dessin }), ...(saisons && { saisons }), ...(pastille && { pastille }), ...(choisie && { choisie }), ...(pale && { pale }), ...(vers && { vers }), ...(muet && { muet }), ...(section && { section: true as const }), icone: iconeDe(cle), ...(donne && { donne }), ...(avancement !== undefined && { avancement }), ou: geste === undefined ? 'ligne' : 'geste',
         nom: arret ? `Arrêter : ${quoi.charAt(0).toLowerCase()}${quoi.slice(1)}` : nom,
         bref: section ? nom : fine && arret ? 'Arrêter d’y travailler' : fine && sorte === 'demandee' ? nom : arret ? 'Arrêter' : cle === 'toit' ? (/^Refermer/.test(nom) ? 'Fermer' : 'Dedans') : geste || (feminin ? BREFS_ELLE[cle] : undefined) || abreger(cle, nom),
         sous: fine ? '' : arret ? `${quoi} : ${sousLigne(l, cle).replace(/^\p{Lu}(?=[\p{Ll}’ ])/u, (x) => x.toLowerCase())}` : sousLigne(l, cle),
@@ -305,9 +318,17 @@ export class Roulette {
     if (q && chez) chez.splice(chez.findIndex((c) => c.id === q.id) + 1, 0, { ...fixe({ id: OUI, nom: 'Oui', icone: 'valider', ou: 'ligne' }), bref: q.titre, sous: q.texte, question: true });
     else this.question = null;
     if (chez === apres) this.deplie = true;
-    const reste: Cran[] = combien ? [{ ...fixe({ id: RESTE, nom: 'Le reste', icone: 'plus', ou: 'ligne' }), note: String(combien), detail: `${combien} autre${combien > 1 ? 's' : ''} action${combien > 1 ? 's' : ''}`, reste: this.deplie ? 'ouvert' : 'ferme' }] : [];
+    const reste: Cran[] = combien && !this.choix ? [{ ...fixe({ id: RESTE, nom: 'Le reste', icone: 'plus', ou: 'ligne' }), note: String(combien), detail: `${combien} autre${combien > 1 ? 's' : ''} action${combien > 1 ? 's' : ''}`, reste: this.deplie ? 'ouvert' : 'ferme' }] : [];
     const fin = [...lignes.filter((c) => c.ou === 'geste'), ...(this.modifiable ? [MODIFIER] : []), ...(this.s.recolte.peutReculer ? [RETOUR] : []), ...(lire ? [DETAILS] : [])];
     this.tous_ = [...avant, ...reste, ...apres, ...fin];
+    if (this.choix) {
+      // Sous le trait : tout ce qui, jusqu'au bout de la liste, est plus difficile ou ne se peut pas encore.
+      const choses = this.tous_.filter((c) => c.ou === 'ligne' && !c.question && c.id !== OUI);
+      let i = choses.length;
+      while (i && (choses[i - 1]!.pale || choses[i - 1]!.sorte === 'refusee')) i--;
+      const t = choses[i];
+      if (t && i) t.trait = true;
+    }
     // Plusieurs choses en cours : chacune dit ce que l'on arrête.
     const arrets = this.tous_.filter((c) => c.bref === 'Arrêter');
     if (arrets.length > 1) for (const c of arrets) [c.bref, c.sous] = [c.nom, c.sous.slice(c.sous.indexOf(' : ') + 3).replace(/^./, (x) => x.toUpperCase())];
@@ -322,7 +343,7 @@ export class Roulette {
   }
   private get large(): number {
     const z = this.s.camera.zone;
-    return Math.min(LARGEUR, z.x1 - z.x0 - 12);
+    return Math.min(this.choix ? LARGEUR_CHOIX : LARGEUR, z.x1 - z.x0 - 12);
   }
   /** Combien de lignes prend ce texte dans cette largeur, sans couper un mot (sauf s'il est à lui seul plus long). */
   private plier(texte: string, large: number, ecrit: Ecrit): number {
@@ -338,14 +359,18 @@ export class Roulette {
     if (c.reste) return HAUT_RESTE;
     if (c.section) return Math.max(SECTION.mini, SECTION.air + this.plier(c.bref, this.large - 24 - (c.note ? this.mesurer(c.note, 'sous') + 10 : 0), 'titre') * TETE.titre);
     if (c.question) return QUESTION.air + this.plier(c.bref, this.large - 24, 'nom') * ACTION.nom + this.plier(c.sous, this.large - 24, 'sous') * ACTION.sous + QUESTION.bouton;
-    const large = this.large - AUTOUR.ligne - (c.vers ? AUTOUR.chevron : 0) - (c.saisons ? AUTOUR.saisons : 0) - (c.culture || c.dessin ? AUTOUR.image : 0);
-    return Math.max(c.fine ? ACTION.fine : ACTION.mini, ACTION.air + this.plier(c.bref, large, 'nom') * ACTION.nom + this.plier(c.sous, large, 'sous') * ACTION.sous + (c.avancement === undefined || c.fine ? 0 : ACTION.jauge));
+    const large = this.large - AUTOUR.ligne - (c.vers ? AUTOUR.chevron : 0) - (c.culture || c.dessin ? AUTOUR.image : 0);
+    return Math.max(c.fine ? ACTION.fine : ACTION.mini, ACTION.air + this.plier(c.bref, large - (c.saisons ? AUTOUR.saisons : 0) - (c.pastille ? this.mesurer(c.pastille, 'sous') + AUTOUR.pastille : 0), 'nom') * ACTION.nom + this.plier(c.sous, large, 'sous') * ACTION.sous + (c.avancement === undefined || c.fine ? 0 : ACTION.jauge));
   }
-  /** Ce que prennent les matériaux et leur phrase (px). */
+  /** Des saisons en pastilles : leur légende est sous le titre, toujours en vue. */
+  get legende(): boolean {
+    return this.crans_.some((c) => c.saisons);
+  }
+  /** Ce que prennent les matériaux et leur phrase, ou la légende (px). */
   private get hautSuite(): number {
     const rangs = Math.ceil(this.materiaux.length / CASES.par);
     const cases = rangs && rangs * (this.serre ? CASES.serre : CASES.haut) + (rangs - 1) * CASES.ecart + CASES.bas;
-    return cases + (this.retient ? this.plier(this.retient, this.large - SUITE.marge, 'sous') * SUITE.ligne + SUITE.air : 0);
+    return (this.legende ? HAUT_LEGENDE : 0) + cases + (this.retient ? this.plier(this.retient, this.large - SUITE.marge, 'sous') * SUITE.ligne + SUITE.air : 0);
   }
   private get hautTete(): number {
     const titres = this.crans_.filter((c) => c.ou === 'titre');
@@ -367,12 +392,13 @@ export class Roulette {
     this.serre = this.materiaux.length > CASES.par && this.hautTete + gestes + 2 + total > z.y1 - z.y0 - 12;
     const [l, suite, tete] = [this.large, this.hautSuite, this.hautTete];
     const bati = tete + gestes + 2;
-    // Couché, il manque quelques pixels : il monte sur la barre du haut plutôt que de se couper.
-    // Le temps arrêté ne se lit que là-haut : il laisse alors la barre et fait défiler sa liste, tant que deux actions s'y voient.
-    const libre = z.y1 - z.y0 - 12 - bati;
-    const sousLaBarre = !this.s.partie.etat.horloge.vitesse && libre >= 2 * ACTION.mini;
-    const y0 = total > libre && !sousLaBarre ? Math.min(z.y0, -2) : z.y0;
-    const vue = Math.max(Math.min(total, ACTION.mini), Math.min(total, z.y1 - y0 - 12 - bati));
+    // Elle ne recouvre ni la barre du haut ni celle des modes, et laisse voir la carte : au-delà, sa liste défile (`royaume/GUIDE.md`).
+    const libre = z.y1 - z.y0 - 12;
+    const { largeur, hauteur } = this.s.camera;
+    const permis = largeur > hauteur && !this.s.bureau ? libre : Math.min(libre, PART * hauteur);
+    // Un titre très long sur un écran très bas : deux actions se voient quand même, au besoin par-dessus la barre du haut.
+    const vue = Math.min(total, Math.max(permis - bati, 2 * ACTION.mini));
+    const y0 = bati + vue > libre ? Math.min(z.y0, -2) : z.y0;
     const h = bati + vue;
     const [bas, haut] = [y0 + 6, z.y1 - 6 - h];
     const ecart = this.s.souris ? ECART.souris : ECART.doigt;
