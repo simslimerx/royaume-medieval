@@ -66,7 +66,8 @@ export function fichePlat(etat: EtatJeu): Fiche | null {
   const c = cuisineDuJour(etat);
   if (!c) return null;
   const chef = c.cuisiniers[0];
-  const plats = recettes(etat, chef?.personneId, true);
+  // Ce qui se fait tout de suite vient d'abord.
+  const plats = [...recettes(etat, chef?.personneId, true)].sort((a, b) => Number(b.possible) - Number(a.possible));
   return {
     choix: true, titre: 'Plat du jour',
     infos: plats.map((r) => ({ texte: `${r.nom} : ${r.ingredients.join(', ')}${r.feu ? `, avec ${r.feu}` : ''}`, ...(r.atouts[0] && { etat: r.atouts.join(', '), ton: 'bon' as const }) })),

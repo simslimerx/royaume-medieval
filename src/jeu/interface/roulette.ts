@@ -324,8 +324,10 @@ export class Roulette {
     if (this.choix) {
       // Sous le trait : tout ce qui, jusqu'au bout de la liste, est plus difficile ou ne se peut pas encore.
       const choses = this.tous_.filter((c) => c.ou === 'ligne' && !c.question && c.id !== OUI);
-      const t = choses[choses.findLastIndex((c) => !c.pale && c.sorte !== 'refusee') + 1];
-      if (t && t !== choses[0]) t.trait = true;
+      let i = choses.length;
+      while (i && (choses[i - 1]!.pale || choses[i - 1]!.sorte === 'refusee')) i--;
+      const t = choses[i];
+      if (t && i) t.trait = true;
     }
     // Plusieurs choses en cours : chacune dit ce que l'on arrête.
     const arrets = this.tous_.filter((c) => c.bref === 'Arrêter');
