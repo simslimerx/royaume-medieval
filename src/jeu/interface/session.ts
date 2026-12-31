@@ -892,15 +892,14 @@ export class Session implements EcouteurGestes {
     }
     if (enChaine(this.main) && this.trace.annuler()) return void this.version++;
     if (this.pont?.effacer()) return void this.version++;
-    // Le tracé que l'on vient de rendre s'en va comme par « Effacer le tracé » : plus rien ne reste dans la barre.
-    if (this.construire.retouche === 'rebatir') return this.construire.renoncer();
     const du = this.partie.annuleAPayer;
     if (du) this.construire.rebatir(du);
     const avant = this.partie.etat;
     this.partie.annuler();
     // Ce qui reviendrait est maintenant chez une famille : on ne le remet pas.
-    if (!this.permis(avant, this.partie.etat)) du ? this.construire.renoncer() : this.partie.refaire();
-    else if (du) this.avis(A_REBATIR, 'info', true);
+    if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.refaire();
+    if (du) this.avis(A_REBATIR, 'info', true);
+    else this.construire.rebati();
   }
   /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
   permis(avant: EtatJeu, apres: EtatJeu): boolean {
@@ -916,17 +915,14 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
     if (!this.peutRefaire) return;
-    if (this.construire.retouche === 'rebatir') {
-      this.partie.refaire();
-      return this.construire.renoncer();
-    }
     const du = this.partie.refaitAPayer;
     if (du) this.construire.rebatir(du);
     else if (this.partie.refaitUnTrace) this.construire.reprendre();
     const avant = this.partie.etat;
     this.partie.refaire();
-    if (!this.permis(avant, this.partie.etat)) du ? this.construire.renoncer() : this.partie.annuler();
-    else if (du) this.avis(A_REBATIR, 'info', true);
+    if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.annuler();
+    if (du) this.avis(A_REBATIR, 'info', true);
+    else this.construire.rebati();
   }
 
   private dejaDit = '';

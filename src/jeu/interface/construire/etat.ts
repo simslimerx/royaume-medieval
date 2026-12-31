@@ -184,7 +184,8 @@ export class Construire {
   private effacer(): boolean {
     const { outil } = this;
     const retire = this.s.partie.effacer();
-    if (outil && (retire || !this.retire)) this.retire = outil;
+    // Ce qu'Annuler ou Refaire avaient rendu revient de la pile, sans outil.
+    if (outil && !('quoi' in outil && outil.quoi === 'rebatir') && (retire || !this.retire)) this.retire = outil;
     this.outil = null;
     return retire;
   }
@@ -193,17 +194,24 @@ export class Construire {
   /** Annuler ou Refaire vont rendre en tracé ce qui est démoli : rien en main, son prix, et « Bâtir ». */
   rebatir(du: Repaye): void {
     const { s } = this;
+    this.aRebatir = du;
+    // De l'un à l'autre, la barre reste.
+    if (this.retouche === 'rebatir') return;
     if (s.visite || s.outil === 'terrain') s.changerOutil('batir');
     if (s.main) s.prendre(null);
     s.selection.choisir(null);
     this.retoucher('rebatir');
-    this.aRebatir = du;
+  }
+  /** Annuler ou Refaire mènent à ce qui tient encore : plus rien n'attend « Bâtir ». */
+  rebati(): void {
+    if (this.retouche !== 'rebatir') return;
+    this.finir();
+    this.s.ouvrirConstruire(this.section);
   }
   /** Refaire va rendre un tracé jamais bâti : on reprend ce qui l'avait tracé, et « Bâtir » attend de nouveau. */
   reprendre(): void {
     const { s, retire: r } = this;
     if (s.partie.enBrouillon) return;
-    if (r && 'quoi' in r && r.quoi === 'rebatir') return this.rebatir(this.aRebatir);
     if (r && 'quoi' in r && r.cible) {
       if (s.visite || s.outil === 'terrain') s.changerOutil('batir');
       s.main = null;
@@ -355,6 +363,8 @@ export class Construire {
   /** À gauche, en bas : tout l'ouvrage se défait, et l'on revient d'où l'on vient. */
   renoncer(): void {
     const { s, debut, depuis, pris, retouche } = this;
+    // « Touche Bâtir pour le remettre » : il n'y a plus rien à bâtir. Un refus, lui, reste à lire.
+    if (retouche === 'rebatir' && s.message?.ton === 'info') s.message = null;
     if (s.placement) return s.placement.main.genre === 'copie' ? this.rendreCopie(s.placement.main.de) : this.rendre();
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();

@@ -105,7 +105,10 @@ describe('Annuler une démolition', () => {
     expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length, lireLigne(t.s)?.nom]).toEqual([true, base.exterieurs.length, 'À rebâtir']);
     t.s.construire.renoncer();
     t.s.annuler();
-    expect([t.s.partie.enTrace, t.s.partie.etat.meubles.length, t.s.partie.etat.exterieurs.length]).toEqual([true, base.meubles.length, base.exterieurs.length - 1]);
+    expect([t.s.partie.enTrace, t.s.partie.etat.meubles.length, t.s.partie.etat.exterieurs.length]).toEqual([true, base.meubles.length, base.exterieurs.length]);
+    // Les deux étaient debout à cette étape : le prix est celui des deux, et l'on peut encore tout effacer.
+    t.s.construire.renoncer();
+    expect([t.s.partie.enTrace, plan(t.s.partie.etat)]).toEqual([false, sans]);
   });
   it('le jeu fermé pendant ce tracé : la partie gardée ne le contient pas', () => {
     const t = telephone(base);
@@ -274,23 +277,29 @@ describe('ce que le vérificateur a trouvé', () => {
     t.s.annuler();
     expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.length]).toEqual([true, 1]);
   });
-  it('« Effacer le tracé » ne perd pas non plus ce que Refaire rendait', () => {
-    const { t, neuve } = deTrop();
-    t.s.construire.renoncer();
-    t.s.refaire();
-    expect([t.s.partie.enTrace, t.s.partie.etat.exterieurs.map((e) => e.y)]).toEqual([false, [neuve]]);
+  it('« Effacer le tracé », Échap ou un Annuler encore ne perdent ni ce que Refaire rendait, ni ce qui était démoli', () => {
+    for (const geste of [(t: Tel) => t.s.construire.renoncer(), (t: Tel) => { t.s.construire.demanderRetrait(); if (t.s.construire.lireRetrait()) t.s.construire.repondreRetrait(true); }, (t: Tel) => t.s.annuler()]) {
+      const { t, neuve } = deTrop();
+      const vieille = t.s.partie.etat.exterieurs[0]!.y;
+      geste(t);
+      const vus = new Set<string>();
+      for (let k = 0; k < 10; k++) { t.s.refaire(); vus.add(t.s.partie.etat.exterieurs.map((e) => e.y).join()); }
+      expect(vus.has(`${neuve}`)).toBe(true);
+      vus.clear();
+      for (let k = 0; k < 15; k++) { t.s.annuler(); vus.add(t.s.partie.etat.exterieurs.map((e) => e.y).join()); }
+      expect(vus.has(`${vieille}`)).toBe(true);
+    }
   });
-  it('Annuler pendant ce tracé : il s’en va, et la barre avec lui', () => {
+  it('Annuler pendant ce tracé mène au geste d’avant ; s’il tient encore, la barre s’en va', () => {
     const t = telephone(base);
-    faire(t, OTER[0]![1]);
+    COMMANDER[0]![1](t);
+    faire(t, (e) => supprimerExterieur(e, e.exterieurs[0]!.id));
     passer(t, 8);
     t.s.annuler();
-    expect(barre(t)).toContain('annuler-ouvrage');
-    t.s.annuler();
+    expect([lireLigne(t.s)?.nom, barre(t).includes('annuler-ouvrage')]).toEqual(['À rebâtir', true]);
+    t.s.refaire();
     expect([t.s.partie.enTrace, t.s.partie.enBrouillon, t.s.construire.retouche, lireLigne(t.s)?.nom]).toEqual([false, false, null, undefined]);
     expect(barre(t)).not.toContain('annuler-ouvrage');
-    t.s.refaire();
-    expect([t.s.partie.enTrace, lireLigne(t.s)?.nom]).toEqual([true, 'À rebâtir']);
   });
   it('deux commandes refaites trop tard : effacer la première ne perd pas la seconde', () => {
     const t = telephone(base);

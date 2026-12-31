@@ -39,6 +39,9 @@ const neFaitQuOter = (present: EtatJeu, cible: EtatJeu): boolean => PLAN.every((
   return voulu!.every((x) => deja.has(x));
 });
 
+/** Rien ne les distingue pour qui bâtit. */
+export const memePlan = (a: EtatJeu, b: EtatJeu): boolean => a.terrain === b.terrain && a.carte?.possede === b.carte?.possede && neFaitQuOter(a, b) && neFaitQuOter(b, a);
+
 /** Ce qu'il faudrait redonner, ressource par ressource. */
 export type Repaye = Readonly<Quantites>;
 /**
@@ -54,4 +57,24 @@ export function aRepayer(present: EtatJeu, cible: EtatJeu, tard: boolean): Repay
   // Une étape à peine commencée se reprend de zéro : ce n'est pas une démolition.
   if (!tard && voulu.heures <= dus(cible).heures + cible.simulation.chantiers.reduce((n, c) => n + c.fait, 0) + HEURE) return null;
   return enPlus(voulu.reste, la.reste);
+}
+
+/** La liste voulue si l'on peut n'en prendre que ce qui est déjà là ; ce qui manque reste comme aujourd'hui. */
+const garderLa = <T extends { id: string }>(la: readonly T[], voulu: readonly T[]): readonly T[] => {
+  const ici = new Map(la.map((x) => [x.id, x]));
+  return voulu.flatMap((x) => ici.get(x.id) ?? []);
+};
+/**
+ * De `present` à `voulu`, rien que ce qui s'en va : ce qu'il faudrait bâtir ou rebâtir n'y est pas. Les maisons, les murs libres et les sols se tiennent
+ * entre eux (un mur ôté fait d'une maison des murs libres) : ils changent tous ensemble, ou pas du tout.
+ */
+export function sansAjouts(present: EtatJeu, voulu: EtatJeu): EtatJeu {
+  const suite = { ...voulu, meubles: garderLa(present.meubles, voulu.meubles), exterieurs: garderLa(present.exterieurs, voulu.exterieurs), traces: garderLa(present.traces, voulu.traces) } as Record<string, unknown>;
+  const murs = ['maisons', 'enceintes', 'dallages', 'ponts'] as const;
+  if (!murs.every((k) => { const la = new Set<unknown>(present[k] ?? []); return (voulu[k] ?? []).every((x) => la.has(x)); })) {
+    for (const k of murs) if (present[k] === undefined) delete suite[k]; else suite[k] = present[k];
+    // Un meuble ne quitte pas une maison qui reste.
+    suite['meubles'] = [...garderLa(present.meubles, voulu.meubles), ...present.meubles.filter((m) => m.maisonId && !voulu.maisons.some((h) => h.id === m.maisonId))];
+  }
+  return suite as unknown as EtatJeu;
 }
