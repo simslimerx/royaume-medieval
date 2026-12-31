@@ -55,7 +55,8 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     expect([classe(enfants(tete)[0]!), idees(tete)]).toEqual(['vignette', ['artisan']]);
     expect(tete.textContent).toBe(`${v.nom}Aubin, ${v.qui!.titre}`);
     // Le corps : l'ouvrage en cours, les sections, « sans ordre », Aller et Modifier.
-    expect(v.sections[0]!.titre).toBe('À faire');
+    // « À faire » d'abord ; l'établi, dont tout se range par endroit, commence par « Tête ».
+    expect(['À faire', 'Tête']).toContain(v.sections[0]!.titre);
     expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...v.sections.map(() => 'section'), 'div', 'div']);
     expect(classe(enfants(corps).at(-1)!)).toBe('pied-atelier');
     expect(avec(corps, 'seul-atelier')).toHaveLength(1);
