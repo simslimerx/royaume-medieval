@@ -18,10 +18,10 @@ const ABSTRAITES = new Set(['outils', 'meubles']);
 export async function extraire(racine) {
   const jeu = await ouvrirJeu(racine);
   const D = '/src/donnees/'; const S = '/src/simulation/donnees/';
-  const [F, R, RES, MEU, MOB, EXT, MAT, OUV, MET, FIN, TRA, CUL, ELE, CHA, PEC, MON, CUI, OUT, COM, CHT, NIV, HAB, VIG, SOI, ATT, RAN, NOU, MAR, VIL, ROL, SCOM] = await Promise.all([
+  const [F, R, RES, MEU, MOB, EXT, MAT, OUV, MET, FIN, TRA, CUL, ELE, CHA, PEC, MON, CUI, OUT, COM, CHT, NIV, HAB, VIG, SOI, ATT, RAN, NOU, MAR, VIL, ROL, SCOM, SCHT, PLA, USU] = await Promise.all([
     S + 'fours.ts', D + 'recettes.ts', D + 'ressources.ts', D + 'meubles.ts', D + 'mobilier.ts', D + 'exterieur.ts', D + 'materiaux.ts', D + 'ouvertures.ts', D + 'metiers.ts', D + 'finitions.ts',
     S + 'travaux.ts', S + 'cultures.ts', S + 'elevage.ts', S + 'chasse.ts', S + 'peche.ts', S + 'montagne.ts', S + 'cuisine.ts', S + 'outils.ts', S + 'commerce.ts', S + 'chantiers.ts', S + 'niveaux-objets.ts',
-    S + 'habits.ts', S + 'vigne.ts', S + 'soif.ts', S + 'attelage.ts', S + 'rangement.ts', S + 'ressources.ts', S + 'marche.ts', S + 'village.ts', S + 'roles.ts', '/src/simulation/commerce.ts',
+    S + 'habits.ts', S + 'vigne.ts', S + 'soif.ts', S + 'attelage.ts', S + 'rangement.ts', S + 'ressources.ts', S + 'marche.ts', S + 'village.ts', S + 'roles.ts', '/src/simulation/commerce.ts', '/src/simulation/chantiers.ts', D + 'plans.ts', S + 'usure.ts',
   ].map((p) => jeu.lire(p)));
   const HJ = TRA.HEURES_JOURNEE;
   const N = NIV.NIVEAUX_OBJETS;
@@ -40,6 +40,7 @@ export async function extraire(racine) {
     ateliers[`a:${id}`] = { nom: a.nom, objet: MEU.MEUBLES[id] ? `m:${id}` : `e:${id}`, dedans: !!a.dedans, ...n, img: [MEU.MEUBLES[id] ? 'meuble' : 'dehors', id],
       veut: [a.eau && `de l’eau à moins de ${a.eau} m`, a.feu && `un feu à moins de ${a.feu} m, ${a.raisonDuFeu}`, a.loinDesToits && `à ${a.loinDesToits} m des toits`, a.roue && 'les pieds dans l’eau', a.vent && `aucun arbre à moins de ${a.vent} m`].filter(Boolean) };
   }
+  if (ateliers['a:enclume']) ateliers['a:enclume'].avec = ['m:soufflet_forge'];
   if (ateliers['a:enclume']) ateliers['a:enclume'].veut.push('un soufflet, pour forger soi-même les outils');
   const main = (id, nom, img, plus) => (ateliers[`a:${id}`] = { nom, main: true, veut: [], ...niveauDe(''), img, ...plus });
   main('scier', 'Scier', ['dehors', 'chevalet_sciage'], { objet: 'e:chevalet_sciage', ...niveauDe('dehors/chevalet_sciage'), veut: ['un chevalet de sciage et une hache'] });
@@ -146,11 +147,12 @@ export async function extraire(racine) {
     const { clous, ...reste } = m; ecartsClous.push(nom);
     return { ...reste, bois: (reste.bois ?? 0) + clous * CHT.CHEVILLES };
   };
+  /** `sorte` : « batir », le devis d'un chantier ; « faire », une recette. */
   const batir = (id, chose, rec, { niveau = 1, rythme = 1, matiere = 1, chevilles = true, qp = 1, heures, at = null, ...plus } = {}) => {
     const m0 = chevilles ? cheviller(rec.materiaux, niveau, chose.nom) : rec.materiaux;
     const m = Object.fromEntries(entrees(m0).map(([k, q]) => [k, q * matiere]));
     choses[id] = { genre: 'fini', ...chose };
-    recettes[plus.cle ?? `f:${id}`] = { ...base, p: id, qp, at, nom: chose.nom, mat: r_(m), h: heures ?? rec.jours * HJ * rythme, metiers: [metier(rec.metier)], facile: niveau <= CHT.SANS_METIER.niveau, ...plus };
+    recettes[plus.cle ?? `f:${id}`] = { ...base, p: id, qp, at, nom: chose.nom, mat: r_(m), h: heures ?? rec.jours * HJ * rythme, metiers: [metier(rec.metier)], facile: niveau <= CHT.SANS_METIER.niveau, sorte: at ? 'faire' : 'batir', ...plus };
   };
   const CATS = { lit: 'Lits', rangement: 'Rangements', tresor: 'Trésor', reserve: 'Réserves', cuisson: 'Feux et fours de cuisine', preparation: 'Plans de travail', table: 'Tables', siege: 'Sièges', bureau: 'Bureaux', lumiere: 'Lumières de la maison', bain: 'Bain', decor: 'Décor' };
   const estAtelier = (t) => !!F.ATELIERS[t] || ['soufflet_forge', 'chevalet_sciage', 'fumoir', 'ratelier_foin', 'poulailler', 'mangeoire', 'meule_affuter'].includes(t);
@@ -205,10 +207,28 @@ export async function extraire(racine) {
   // Les cinq outils.
   for (const [o, f] of entrees(OUT.OUTILS_VRAIS)) for (const q of ['bois', 'fer', OUT.MIEUX[o]]) {
     const forge = q !== 'bois'; const { materiaux, chaleur = 0 } = forge ? OUT.FACONS_AUX_BARRES[q] : OUT.FACONS.bois;
-    batir(`o:${o}/${q}`, { nom: `${f.nom} ${OUT.QUALITES[q].de}`, sous: 'Outils', fam: ['outils', ...(forge ? ['metal'] : [])], ...niveauDe(`outil/${q}`), img: ['outil', o, q], sert: `${f.sert} Il dure ${OUT.QUALITES[q].duree} heures.` }, { ...OUT.FACONS[q], materiaux }, { chaleur, at: forge ? 'a:enclume' : null, chevilles: false, oblig: ['bronze', 'acier'].includes(q), facile: !['bronze', 'acier'].includes(q) });
+    batir(`o:${o}/${q}`, { nom: `${f.nom} ${OUT.QUALITES[q].de}`, sous: 'Outils', fam: ['outils', ...(forge ? ['metal'] : [])], ...niveauDe(`outil/${q}`), img: ['outil', o, q], sert: `${f.sert} Il dure ${OUT.QUALITES[q].duree} heures.` }, { ...OUT.FACONS[q], materiaux }, { chaleur, sorte: 'faire', at: forge ? 'a:enclume' : null, chevilles: false, oblig: ['bronze', 'acier'].includes(q), facile: !['bronze', 'acier'].includes(q) });
   }
+  // Les maisons toutes faites, au devis que calcule le chantier (`planDe`), sans leurs meubles.
+  for (const p of PLA.PLANS) {
+    const mat = {}; let h = 0; const plan = { id: p.id, x: 0, y: 0, angle: 0, graine: 1, ...p.maison };
+    for (const x of SCHT.planDe(plan).values()) { h += x.heures * x.quantite; for (const [k, q] of entrees(x.materiaux)) mat[k] = (mat[k] ?? 0) + q * x.quantite; }
+    batir(`maison:${p.id}`, { nom: p.nom, sous: 'Maisons', fam: ['batir'], ...niveauDe(`structure/${p.id}`), img: ['toit', p.maison.toit], sert: 'Un plan tout fait, compté sans ses meubles.' }, { materiaux: mat, jours: 0, metier: 'charpentier' }, { heures: h, chevilles: false, facile: p.niveau <= CHT.SANS_METIER.niveau });
+  }
+  // Entretenir, et creuser la montagne.
+  const soin = (id, nom, par, img, mat, h, sert, niv = 1) => batir(`ent:${id}`, { nom, par, sous: 'Réparer et creuser', fam: ['batir'], niv, libre: true, img, sert }, { materiaux: mat, jours: 0, metier: 'paysan' }, { heures: h, chevilles: false, entretien: true, metiers: [] });
+  for (const [id, t] of entrees(USU.TOITS_USES)) soin(`toit/${id}`, `Réparer : ${MAT.TOITS[id].nom.toLowerCase()}`, 'm²', ['toit', id], { [t.ressource]: t.parMetre }, USU.ENTRETIEN.heures, `Quand il est tout usé, au bout de ${t.jours} jours.`, N.toit[id].niveau);
+  soin('cloture', 'Redresser une clôture de bois', 'mètre', ['dehors', 'cloture_piquets'], { bois: USU.CLOTURES_USEES.bois }, USU.CLOTURES_USEES.heures, 'Clôture de piquets ou d’osier.', 3);
+  soin('carriere', 'Creuser une carrière', 'mètre carré', ['ressource', 'pierre'], { bois: MON.ROCHE.carriere.bois / MON.ROCHE.carriere.tous }, MON.ROCHE.carriere.heures, 'Le bois fait les rampes.');
+  soin('demeure', 'La porte d’une demeure creusée', undefined, ['ouverture', 'porte_planches'], { bois: MON.PORTE_ROCHE.bois }, MON.PORTE_ROCHE.heures, 'Comprise dans la première case.');
+  for (const [e, f] of entrees(MON.ETAGES_MINE).sort(([a], [b]) => b - a)) {
+    const m = { bois: f.etais / MON.ROCHE.galerie.tous }; for (const [k, q] of entrees(f.lumiere?.materiaux)) m[k] = (m[k] ?? 0) + q / f.lumiere.tous;
+    soin(`mine/${-e}`, `Creuser la mine, étage ${-e}`, 'mètre carré', ['ressource', 'charbon'], m, f.heures, f.lumiere ? `Des étais, et une ${f.lumiere.sorte} toutes les ${f.lumiere.tous} cases.` : 'Des étais de bois.', 3);
+  }
+  if (SOI.EQUIPEMENT_PUITS) soin('puits', 'Équiper un puits', undefined, ['dehors', 'puits_fortune'], SOI.EQUIPEMENT_PUITS.materiaux, 0, 'Quand le personnage le bâtit lui-même pour boire.');
+
   // La chasse, la pêche, l'attelage, l'eau.
-  const alternatives = (id, chose, liste, o) => { choses[id] = { genre: 'fini', ...chose }; liste.forEach((m, i) => (recettes[`f:${id}${i ? `/${i}` : ''}`] = { ...base, p: id, qp: 1, at: null, nom: chose.nom, mat: r_(m), ...o })); };
+  const alternatives = (id, chose, liste, o) => { choses[id] = { genre: 'fini', ...chose }; liste.forEach((m, i) => (recettes[`f:${id}${i ? `/${i}` : ''}`] = { ...base, p: id, qp: 1, at: null, nom: chose.nom, mat: r_(m), sorte: 'faire', ...o })); };
   for (const [id, f] of entrees(CHA.EQUIPEMENTS_CHASSE)) alternatives(`c:${id}`, { nom: f.nom, sous: 'Chasse et pêche', fam: ['outils'], niv: f.niveau, libre: false, img: ['chasse', id], sert: f.sert }, f.recettes, { h: f.heures, metiers: f.metier ? [metier(f.metier)] : [], oblig: !!f.requis, facile: !f.requis, at: f.forge ? 'a:enclume' : null });
   alternatives('c:ligne', { nom: 'Ligne de pêche', sous: 'Chasse et pêche', fam: ['outils'], ...niveauDe('outil/ligne_peche'), img: ['outil', 'ligne_peche', 'bois'], sert: OUT.OBJETS_A_PART.ligne_peche.sert }, PEC.PECHE.recettes, { h: PEC.PECHE.facon, facile: true });
   alternatives('c:collet', { nom: 'Collet', sous: 'Chasse et pêche', fam: ['outils'], ...niveauDe('outil/collet'), img: ['outil', 'collet', 'bois'], sert: OUT.OBJETS_A_PART.collet.sert }, PEC.COLLETS.recettes, { h: PEC.COLLETS.facon, qp: PEC.COLLETS.lot, facile: true });
@@ -263,6 +283,10 @@ export async function extraire(racine) {
     if (c.village) usages.push('Les familles du village en achètent');
     if (usages.length) c.usages = [...new Set(usages)];
   }
+
+  // Le bois que l'on brûle : le jeu le compte avec les matières, mais il finit au feu. Celui de la meule à charbon devient du charbon, celui de la cuve de tanneur tanne.
+  for (const [id, r] of entrees(recettes)) if (['briques', 'tuiles', 'pain', 'biere', 'poterie', 'poisson_fume'].includes(id)) r.brule = ['r:bois'];
+  for (const r of Object.values(recettes)) r.sorte ??= 'faire';
 
   // ───────────── Prix ou réalité : les écarts ─────────────
   const ecarts = [];

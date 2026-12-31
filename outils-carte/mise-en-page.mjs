@@ -2,9 +2,9 @@
  * La mise en page : des couches de gauche à droite (brut, atelier, matière, atelier…), puis les ouvrages finis en panneaux, à droite.
  * Les croisements sont réduits en ramenant chaque chose à la hauteur de ses voisines (barycentre), plusieurs fois dans les deux sens.
  */
-export const CASE = { l: 96, h: 96 };
+export const CASE = { l: 96, h: 112 };
 const GROUPES = [['ramasser', 'On ramasse'], ['cultiver', 'On cultive'], ['elever', 'On élève'], ['chasser', 'On chasse, on pêche'], ['creuser', 'On creuse la montagne'], ['acheter', 'Seulement chez le marchand']];
-const ORDRE = ['Plats', 'À manger et à boire', 'Habits et coiffes', 'Bijoux', 'Outils', 'Chasse et pêche', 'Porter et labourer', 'Autres ouvrages', 'Lits', 'Sièges', 'Tables', 'Bureaux', 'Rangements', 'Réserves', 'Trésor', 'Feux et fours de cuisine', 'Plans de travail', 'Bain', 'Lumières de la maison', 'Décor', 'Finitions des meubles', 'Garnitures', 'Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Portails', 'Ponts', 'Clôtures', 'Ateliers et outillage', 'Dépôts et abris', 'Lumières du dehors', 'Dehors', 'Arbres et plantes'];
+const ORDRE = ['Plats', 'À manger et à boire', 'Habits et coiffes', 'Bijoux', 'Outils', 'Chasse et pêche', 'Porter et labourer', 'Autres ouvrages', 'Lits', 'Sièges', 'Tables', 'Bureaux', 'Rangements', 'Réserves', 'Trésor', 'Feux et fours de cuisine', 'Plans de travail', 'Bain', 'Lumières de la maison', 'Décor', 'Finitions des meubles', 'Garnitures', 'Maisons', 'Murs', 'Sols', 'Toits', 'Portes', 'Fenêtres', 'Portails', 'Ponts', 'Clôtures', 'Réparer et creuser', 'Ateliers et outillage', 'Dépôts et abris', 'Lumières du dehors', 'Dehors', 'Arbres et plantes'];
 
 /** Un même atelier paraît deux fois s'il reprend ce qu'il a lui-même fait (le fer, puis l'acier) : sinon une flèche reviendrait en arrière. */
 export function poserAteliers(g, recettes) {

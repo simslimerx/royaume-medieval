@@ -68,6 +68,9 @@ const FAMILLES = [
 const pages = FAMILLES.map(([id, nom, membres]) => {
   const choses = new Set(membres); const recettes = new Set();
   for (const x of choses) { for (const f of g.faconsDe[x] ?? []) { recettes.add(f); const r = g.recettes[f]; for (const m of [...r.mat.map(([k]) => k), ...(r.mat0 ?? []).map(([k]) => k), ...(r.ou ?? []), ...(r.chaleur ? ['r:charbon_bois', 'r:charbon'] : [])]) choses.add(m); } for (const i of idees) if (i.id === x) i.de.forEach((d) => choses.add(d)); }
+  // Ce qui bâtit les ateliers de cette page y vient aussi, avec sa propre chaîne.
+  const bati = new Set([...recettes].filter((f) => g.recettes[f].at).flatMap((f) => { const a = g.ateliers[g.recettes[f].at]; return [a.objet, ...(a.avec ?? [])].filter(Boolean).flatMap((o) => (g.faconsDe[o] ?? []).slice(0, 1)).flatMap((x) => g.recettes[x].mat.map(([m]) => m)); }));
+  for (const x of bati) { choses.add(x); for (const f of g.faconsDe[x] ?? []) { recettes.add(f); const r = g.recettes[f]; for (const m of [...r.mat.map(([k]) => k), ...(r.chaleur ? ['r:charbon_bois', 'r:charbon'] : [])]) bati.add(m); } }
   return { id, nom, membres: id === 'tout' ? null : membres.filter((m) => g.choses[m]), ...mettreEnPage(g, { choses, recettes }) };
 });
 
@@ -82,7 +85,7 @@ for (const c of [...Object.values(g.choses), ...Object.values(g.ateliers)]) c.im
 
 const n = (f) => Object.values(g.choses).filter(f).length;
 const fini = (id) => g.choses[id].genre === 'fini' || (g.choses[id].genre === 'fait' && !g.usagesDe[id]?.length);
-const comptes = { ressources: Object.keys(g.choses).filter((id) => id.startsWith('r:') && id !== 'r:herbes').length, brutes: n((c) => c.genre === 'brut'), ateliers: Object.values(g.ateliers).filter((a) => !a.main && !a.feuDeCuisine).length, mains: Object.values(g.ateliers).filter((a) => a.main).length, feux: Object.values(g.ateliers).filter((a) => a.feuDeCuisine).length, recettesAteliers: Object.values(g.recettes).filter((r) => r.at).length, recettes: Object.keys(g.recettes).length, finis: Object.keys(g.choses).filter(fini).length, meubles: n((c) => c.meuble), habits: n((c) => c.fam?.[0] === 'habits'), bijoux: bijoux.length };
+const comptes = { ressources: Object.keys(g.choses).filter((id) => id.startsWith('r:') && id !== 'r:herbes').length, brutes: n((c) => c.genre === 'brut'), ateliers: Object.values(g.ateliers).filter((a) => !a.main && !a.feuDeCuisine).length, mains: Object.values(g.ateliers).filter((a) => a.main).length, feux: Object.values(g.ateliers).filter((a) => a.feuDeCuisine).length, recettesAteliers: Object.values(g.recettes).filter((r) => r.at).length, recettes: Object.keys(g.recettes).length, finis: Object.keys(g.choses).filter((id) => fini(id) && !id.startsWith('ent:')).length, meubles: n((c) => c.meuble), habits: n((c) => c.fam?.[0] === 'habits'), bijoux: bijoux.length };
 const { choses, recettes, ateliers } = g;
 const donnees = { choses, recettes, ateliers, idees: idees.map(({ id, de, vers }) => ({ id, de, vers })), pages, decouvertes, comptes, planche: { col: planche.col, cote: planche.cote, l: planche.l, h: planche.h, empreinte }, version: git('rev-parse', '--short', 'HEAD').toString().trim() };
 const arrondi = (_, v) => (typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(6)) : v);

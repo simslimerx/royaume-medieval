@@ -1,9 +1,10 @@
 const D = JSON.parse(document.getElementById('donnees').textContent);
 const $ = (id) => document.getElementById(id);
 const PETIT = matchMedia('(max-width: 899px)');
-const etat = { vue: 'carte', fam: PETIT.matches ? 'nourriture' : 'tout', niveau: 30, ch6: true, idees: false, sel: null, choix: {}, chaine: 'r:pain', combien: 1, plein: {}, ...(window.claude?.hot?.data ?? {}) };
+const etat = { vue: 'carte', fam: PETIT.matches ? 'nourriture' : 'tout', niveau: 30, ch6: true, idees: false, sel: null, choix: {}, chaine: 'r:pain', combien: 1, plein: {}, sortes: { faire: true, batir: true, feu: true }, ...(window.claude?.hot?.data ?? {}) };
 window.claude?.hot?.snapshot?.(() => etat);
 
+const ORDRE = [...new Set(D.pages[0].panneaux.map((p) => p.t))];
 // ───────────── Les mots ─────────────
 const nombre = (x) => { const a = Math.abs(x); const d = a >= 100 ? 0 : a >= 10 ? 1 : 2; let t = x.toFixed(d); if (a > 0 && Number(t) === 0) t = x.toPrecision(1); return String(Number(t)).replace('.', ',').replace(/(\d)(?=(\d{3})+(,|$))/g, '$1 '); };
 const mot = (id, q) => { const c = D.choses[id]; return c.compte ? c.compte[q >= 2 ? 1 : 0] : c.nom.charAt(0).toLowerCase() + c.nom.slice(1); };
@@ -28,6 +29,8 @@ function refaireGraphe() {
 }
 const existe = (id) => (etat.ch6 || !D.choses[id].ch6) && (etat.idees || D.choses[id].genre !== 'idee');
 const fabrique = (id) => !!G.faconsDe[id];
+/** Les recettes qui bâtissent un atelier : lui, et ce qui va avec (le soufflet de l'enclume). */
+const devisDe = (a) => { const c = D.ateliers[a.split('#')[0]]; return [c.objet, ...(c.avec ?? [])].filter((o) => o && G.faconsDe[o]).map((o) => G.faconsDe[o][0]); };
 const directs = (id) => [...new Set((G.usagesDe[id] ?? []).map((f) => G.recettes[f].p))].sort((a, b) => D.choses[a].niv - D.choses[b].niv);
 
 // ───────────── La mise en page courante ─────────────
@@ -41,8 +44,9 @@ function refairePage() {
   for (const id of Object.keys(page.pos)) if (!id.startsWith('a:') && existe(id)) { const ok = bon(id); if (ok) vus.add(id); noeuds.push({ id, c: D.choses[id], x: page.pos[id][0], y: page.pos[id][1], ok, brut: D.choses[id].genre === 'brut' }); }
   for (const [a, l] of Object.entries(vuAt)) { const c = D.ateliers[a.split('#')[0]]; if (l.bons.length) vus.add(a); noeuds.push({ id: a, at: true, c, x: page.pos[a][0], y: page.pos[a][1], ok: l.bons.length > 0, lignes: resumeAt(c, l.bons.length ? l.bons : l.tous) }); }
   // Les traits de fond : d'une chose à un atelier, d'un atelier à ce qu'il fait ; vers les ouvrages finis, un seul trait par panneau.
-  const trait = (a, b, q, tirets) => { if (!vus.has(a)) return; const pan = page.panneaux.find((p) => page.pos[b] && dansPanneau(p, page.pos[b])); if (!vus.has(b)) return; const k = `${a}|${pan ? `#${pan.t}` : b}`; const t = traits.get(k) ?? { a, b, pan, q: [], n: 0, tirets: true }; t.n++; t.q.push(q); t.tirets &&= !!tirets; traits.set(k, t); };
-  for (const [f, r] of Object.entries(G.recettes)) if (r.niv <= etat.niveau && vus.has(r.p)) liensDe(f).forEach((l) => trait(l.a, l.b, l.q, l.ou));
+  const trait = (a, b, q, tirets, s = 'faire') => { if (!vus.has(a) || !etat.sortes[s]) return; const pan = page.panneaux.find((p) => page.pos[b] && dansPanneau(p, page.pos[b])); if (!vus.has(b)) return; const k = `${a}|${pan ? `#${pan.t}` : b}|${s}`; const t = traits.get(k) ?? { a, b, pan, q: [], n: 0, tirets: true, s, buts: new Set() }; t.n++; t.buts.add(b); t.q.push(q); t.tirets &&= !!tirets; traits.set(k, t); };
+  for (const [f, r] of Object.entries(G.recettes)) if (r.niv <= etat.niveau && vus.has(r.p)) liensDe(f).forEach((l) => trait(l.a, l.b, l.q, l.ou, l.s));
+  for (const a of Object.keys(vuAt)) liensBatir(a).forEach((l) => trait(l.a, l.b, l.q, false, 'batir'));
   if (etat.idees) for (const i of D.idees) { i.de.forEach((d) => trait(d, i.id, null, true)); i.vers.forEach((v) => trait(i.id, v, null, true)); }
   noeuds.sort((a, b) => Number(!!a.at) - Number(!!b.at)); parId = new Map(noeuds.map((n) => [n.id, n])); allumer();
 }
@@ -51,12 +55,14 @@ const dansPanneau = (p, [x, y]) => x > p.x && x < p.x + p.l && y > p.y && y < p.
 /** Les flèches d'une recette dans cette page. `ou` : l'une ou l'autre. */
 function liensDe(f) {
   const r = G.recettes[f]; const at = r.at ? page.pose[f] : null; const but = at ?? r.p; const l = [];
-  for (const [m, q] of r.mat) l.push({ a: m, b: but, q, m });
-  if (r.chaleur) { l.push({ a: 'r:charbon_bois', b: but, q: r.chaleur, m: 'r:charbon_bois', feu: true }); l.push({ a: 'r:charbon', b: but, q: r.chaleur / 2, m: 'r:charbon', ou: true }); }
-  for (const m of r.ou ?? []) l.push({ a: m, b: but, q: null, m, ou: true });
-  if (at) l.push({ a: at, b: r.p, q: r.qp, sortie: true });
+  for (const [m, q] of r.mat) l.push({ a: m, b: but, q, m, s: !at && r.sorte === 'batir' ? 'batir' : r.brule?.includes(m) ? 'feu' : 'faire' });
+  if (r.chaleur) { l.push({ a: 'r:charbon_bois', b: but, q: r.chaleur, m: 'r:charbon_bois', s: 'feu' }); l.push({ a: 'r:charbon', b: but, q: r.chaleur / 2, m: 'r:charbon', ou: true, s: 'feu' }); }
+  for (const m of r.ou ?? []) l.push({ a: m, b: but, q: null, m, ou: true, s: 'faire' });
+  if (at) l.push({ a: at, b: r.p, q: r.qp, sortie: true, s: 'faire' });
   return l.filter((x) => page.pos[x.a] && page.pos[x.b]);
 }
+/** Les flèches « pour le bâtir » d'un atelier posé dans cette page. */
+const liensBatir = (a) => devisDe(a).flatMap((f) => G.recettes[f].mat.map(([m, q]) => ({ a: m, b: a, q, m, s: 'batir', f }))).filter((x) => page.pos[x.a]);
 const etendue = (l, f) => { const a = Math.min(...l); const b = Math.max(...l); return a === b ? f(a) : `${nombre(a)} à ${f(b)}`; };
 function resumeAt(c, l) {
   const r = l.map((f) => G.recettes[f]); const m = [...new Set(r.flatMap((x) => x.metiers))]; const ch = r.map((x) => x.chaleur).filter(Boolean); const feu = r.map((x) => x.feu).filter(Boolean);
@@ -70,15 +76,15 @@ function allumer() {
   const n = new Map(); const l = []; const mettre = (id, c) => { if (n.get(id) !== 'am') n.set(id, c); };
   const poser = (f, cote, filtre) => { for (const x of liensDe(f)) { if (!existeN(x.a) || !existeN(x.b) || (filtre && !filtre(x))) continue; l.push({ ...x, cote }); mettre(x.a, cote); mettre(x.b, cote); } };
   const existeN = (id) => id.startsWith('a:') || existe(id);
-  const enAval = (id) => { const v = C.aval(id); for (const f of v.recettes) poser(f, 'av', (x) => x.sortie || v.par.has(`${x.m}>${f}`)); };
+  const enAval = (id) => { const v = C.aval(id); for (const f of v.recettes) poser(f, 'av', (x) => x.sortie || v.par.has(`${x.m}>${f}`)); for (const n of noeuds) if (n.at) for (const x of liensBatir(n.id)) if (v.par.has(`${x.m}>${x.f}`)) { l.push({ ...x, cote: 'av' }); mettre(x.b, 'av'); } };
   const enAmont = (id) => { for (const f of C.amont(id, etat.choix).recettes) poser(f, 'am', (x) => !x.ou); };
   const idee = D.idees.find((i) => i.id === s);
-  if (s.startsWith('a:')) { const fs = Object.keys(G.recettes).filter((f) => G.recettes[f].at === s); for (const f of fs) { poser(f, 'am', (x) => !x.sortie); for (const [m] of C.entrees(G.recettes[f])) enAmont(m); poser(f, 'av', (x) => x.sortie); } } else if (idee) {
+  if (s.startsWith('a:')) { const fs = Object.keys(G.recettes).filter((f) => G.recettes[f].at === s); for (const f of fs) { poser(f, 'am', (x) => !x.sortie); for (const [m] of C.entrees(G.recettes[f])) enAmont(m); poser(f, 'av', (x) => x.sortie); } for (const n of noeuds) if (n.id.split('#')[0] === s) for (const x of liensBatir(n.id)) { if (!existe(x.a)) continue; enAmont(x.a); l.push({ ...x, cote: 'am' }); mettre(x.a, 'am'); } } else if (idee) {
     for (const d of idee.de) { enAmont(d); if (page.pos[d]) { l.push({ a: d, b: s, cote: 'am', q: null, ou: true }); mettre(d, 'am'); } } for (const v of idee.vers) if (page.pos[v] && existe(v)) { l.push({ a: s, b: v, cote: 'av', q: null, ou: true }); mettre(v, 'av'); }
   } else { enAval(s); enAmont(s); if (etat.idees) for (const i of D.idees) { if (i.vers.includes(s) && page.pos[i.id]) { l.push({ a: i.id, b: s, cote: 'am', q: null, ou: true }); mettre(i.id, 'am'); } if (i.de.includes(s) && page.pos[i.id]) { l.push({ a: s, b: i.id, cote: 'av', q: null, ou: true }); mettre(i.id, 'av'); } } }
   n.set(s, 'sel'); if (s.startsWith('a:')) for (const x of noeuds) if (x.id.split('#')[0] === s) n.set(x.id, 'sel');
   // Une même flèche ne se trace qu'une fois ; si plusieurs recettes la prennent, on écrit de tant à tant.
-  const uns = new Map(); for (const x of l) { const k = `${x.a}|${x.b}|${x.cote}`; const u = uns.get(k); if (u) { if (x.q !== null) u.qs.push(x.q); u.ou &&= !!x.ou; } else uns.set(k, { ...x, qs: x.q === null ? [] : [x.q] }); }
+  const uns = new Map(); for (const x of l) { if (x.s && !etat.sortes[x.s]) continue; const k = `${x.a}|${x.b}|${x.cote}|${x.s}`; const u = uns.get(k); if (u) { if (x.q !== null) u.qs.push(x.q); u.ou &&= !!x.ou; } else uns.set(k, { ...x, qs: x.q === null ? [] : [x.q] }); }
   allume = { n, l: [...uns.values()] };
 }
 
@@ -92,6 +98,9 @@ function courbe(x0, y0, x1, y1) { const d = Math.max(40, (x1 - x0) * 0.42); X.mo
 function pointe(x, y, t) { X.moveTo(x - t, y - t * 0.62); X.lineTo(x, y); X.lineTo(x - t, y + t * 0.62); }
 const lignes2 = new Map();
 function couper(t, max) { const k = `${t}|${max}`; let l = lignes2.get(k); if (l) return l; l = ['']; for (const m of t.split(' ')) { const e = l.at(-1) ? `${l.at(-1)} ${m}` : m; if (X.measureText(e).width <= max || !l.at(-1)) l[l.length - 1] = e; else l.push(m); } if (l.length > 2) l = [l[0], `${l.slice(1).join(' ').slice(0, 15)}…`]; lignes2.set(k, l); return l; }
+/** Trois sortes de flèches : la matière d'une recette, le devis d'un chantier, ce que l'on brûle. */
+const COULEUR = { faire: '#8a5f2c', batir: '#4c6a35', feu: '#c8541c' }; const TIRETS = { faire: [], batir: [13, 6], feu: [2, 5] };
+const entree = (t) => { const l = page.panneaux.indexOf(t.pan); const n = parId.get(t.a); return [t.pan.x, t.pan.y + 40 + ((n.y * 7 + l) % Math.max(30, t.pan.h - 56))]; };
 function dessiner() {
   if (!L || !H) return; const dpr = devicePixelRatio || 1; const { k } = cam;
   X.setTransform(dpr, 0, 0, dpr, 0, 0); X.fillStyle = '#efe0bb'; X.fillRect(0, 0, L, H);
@@ -102,10 +111,13 @@ function dessiner() {
   const pleins = page.panneaux.filter((p) => noeuds.some((n) => (n.ok || allume?.n.has(n.id)) && dansPanneau(p, [n.x, n.y])));
   // Traits de fond.
   X.lineCap = 'round';
-  for (const [plein, gros] of [[true, true], [true, false], [false, true], [false, false]]) { X.beginPath(); for (const t of traits.values()) { if (t.tirets === plein || !!(t.pan && !t.a.startsWith('a:')) !== gros) continue; const [x0, y0] = bout(t.a, 1); const [x1, y1] = t.pan ? [t.pan.x, t.pan.y + 24 + (Math.abs(y0) % 7) * 3] : bout(t.b, 0); courbe(x0, y0, x1, y1); } X.setLineDash(plein ? [] : [7, 7]); X.strokeStyle = allume ? 'rgba(185,154,107,.2)' : `rgba(140,105,62,${gros ? 0.2 : 0.5})`; X.lineWidth = Math.max(1.3, 0.8 * fin); X.stroke(); X.setLineDash([]); }
+  for (const sorte of ['faire', 'batir', 'feu']) for (const tirets of [false, true]) {
+    X.beginPath(); for (const t of traits.values()) { if (t.s !== sorte || t.tirets !== tirets) continue; const [x0, y0] = bout(t.a, 1); const [x1, y1] = t.pan ? entree(t) : bout(t.b, 0); courbe(x0, y0, x1, y1); if (k > 0.2) pointe(x1, y1, 7); }
+    X.setLineDash(tirets ? [3, 7] : TIRETS[sorte]); X.strokeStyle = COULEUR[sorte]; X.globalAlpha = allume ? 0.1 : k > 0.35 ? 0.6 : 0.42; X.lineWidth = Math.max(1.5, 0.8 * fin); X.stroke(); X.setLineDash([]); X.globalAlpha = 1;
+  }
   for (const p of pleins) { X.fillStyle = '#f8eed3'; X.strokeStyle = '#b99a6b'; X.lineWidth = Math.max(1, fin); X.beginPath(); X.roundRect(p.x, p.y, p.l, p.h, 14); X.fill(); X.stroke(); }
   // La chaîne allumée.
-  if (allume) for (const cote of ['av', 'am']) for (const tirets of [false, true]) { X.beginPath(); for (const t of allume.l) { if (t.cote !== cote || !!t.ou !== tirets) continue; const [x0, y0] = bout(t.a, 1); const [x1, y1] = bout(t.b, 0); courbe(x0, y0, x1 - 1, y1); if (!tirets) pointe(x1, y1, 9); } X.setLineDash(tirets ? [7, 6] : []); X.strokeStyle = cote === 'am' ? '#963a26' : '#24587a'; X.globalAlpha = cote === 'av' && allume.l.length > 80 ? 0.4 : 0.92; X.lineWidth = Math.max(cote === 'am' ? 3 : 2, (cote === 'am' ? 1.6 : 1) * fin); X.stroke(); X.globalAlpha = 1; X.setLineDash([]); }
+  if (allume) for (const cote of ['av', 'am']) for (const sorte of ['faire', 'batir', 'feu', 'ou']) { X.beginPath(); for (const t of allume.l) { if (t.cote !== cote || (t.ou ? 'ou' : t.s ?? 'faire') !== sorte) continue; const [x0, y0] = bout(t.a, 1); const [x1, y1] = bout(t.b, 0); courbe(x0, y0, x1 - 1, y1); pointe(x1, y1, 9); } X.setLineDash(sorte === 'ou' ? [3, 8] : TIRETS[sorte]); X.strokeStyle = cote === 'am' ? '#963a26' : '#24587a'; X.globalAlpha = cote === 'av' && allume.l.length > 80 ? 0.4 : 0.92; X.lineWidth = Math.max(cote === 'am' ? 3 : 2, (cote === 'am' ? 1.6 : 1) * fin); X.stroke(); X.globalAlpha = 1; X.setLineDash([]); }
   // Titres.
   X.textBaseline = 'alphabetic'; X.textAlign = 'left'; X.fillStyle = '#963a26';
   const titre = (t, x, y, max) => { let p = Math.max(20, Math.min(12.5 * fin, 62)); X.font = `700 ${p}px Palatino, Georgia, serif`; const l = X.measureText(t).width; if (l > max) { p = Math.max(12, (p * max) / l); X.font = `700 ${p}px Palatino, Georgia, serif`; } X.strokeStyle = '#efe0bb'; X.lineWidth = p * 0.2; X.lineJoin = 'round'; X.strokeText(t, x, y); X.fillText(t, x, y); };
@@ -126,6 +138,10 @@ function dessiner() {
     if (n.brut) { X.font = '600 13.5px system-ui, sans-serif'; X.textAlign = 'right'; ecrire(c.nom, n.x - r - 8, n.y + 5); } else {
       X.textAlign = 'center'; X.font = n.at ? '700 13px system-ui, sans-serif' : '600 11.5px system-ui, sans-serif'; const pan = !n.at && n.x > (page.panneaux[0]?.x ?? 1e9); if (pan) X.strokeStyle = '#f8eed3';
       (n.at ? [c.nom] : couper(c.nom, pan ? 92 : 130)).forEach((t, i) => ecrire(t, n.x, n.y + r + 14 + i * 12.5));
+      // Une matière dit toujours à combien de choses elle sert, même quand la famille montrée n'en a aucune.
+      if (!n.at && !pan && c.genre === 'fait') { const d = n.sert ??= directs(n.id).filter(existe).length; if (d) { X.font = '11px system-ui, sans-serif'; X.fillStyle = '#5b3d2f'; ecrire(`sert à ${d} chose${d > 1 ? 's' : ''}`, n.x, n.y + r + 13 + couper(c.nom, 130).length * 12.5); } }
+      // Sous un ouvrage fini, ce dont il est fait, en petites images.
+      if (pan && k > 0.55 && sprites) { const m = G.faconsDe[n.id] ? C.entrees(G.recettes[C.facon(n.id, etat.choix)]).map(([q]) => q) : []; const w = Math.min(15, 88 / m.length); m.forEach((q, i) => { const g = D.choses[q].img; X.drawImage(sprites, (g % P.col) * P.cote, Math.floor(g / P.col) * P.cote, P.cote, P.cote, n.x + (i - m.length / 2) * w, n.y + r + 31, w, w); }); }
       if (n.at && details) { X.font = '11px system-ui, sans-serif'; X.fillStyle = '#5b3d2f'; n.lignes.forEach((t, i) => ecrire(t, n.x, n.y + r + 27 + i * 12)); }
       if (c.genre === 'idee') { X.font = 'italic 11px system-ui, sans-serif'; ecrire('proposé', n.x, n.y - r - 5); }
     }
@@ -138,9 +154,9 @@ function dessiner() {
   if (allume) {
     // Ce qu'il faut, écrit en liste devant chaque but, sans que deux étiquettes se couvrent ; le reste, un nombre par flèche.
     const buts = new Map(); if (k > 0.3) for (const t of allume.l) { if (!t.qs.length) continue; const n = `${t.ou ? 'ou ' : ''}${etendue(t.qs, nombre)}`;
-      if (t.cote === 'am' && !t.sortie) { if (!buts.has(t.b)) buts.set(t.b, []); buts.get(t.b).push({ t: k > 0.42 ? `${n} ${D.choses[t.a].nom.toLowerCase()}` : n, y: bout(t.a, 1)[1] }); } else if (k > (allume.l.length > 60 ? 0.6 : 0.3)) { const [x0, y0] = bout(t.a, 1); const [x1, y1] = bout(t.b, 0); marque(n, t.sortie ? x0 + ecart * 0.75 : x1 - ecart * 0.75, t.sortie ? y0 + (y1 - y0) * 0.1 : y1 + (y0 - y1) * 0.1, t.cote === 'am' ? '#963a26' : '#24587a'); } }
+      if (t.cote === 'am' && !t.sortie) { if (!buts.has(t.b)) buts.set(t.b, []); buts.get(t.b).push({ t: k > 0.42 ? `${n} ${D.choses[t.a].nom.toLowerCase()}${!t.b.startsWith('a:') ? '' : t.s === 'batir' ? ' (bâtir)' : t.s === 'feu' ? ' (feu)' : ''}` : n, y: bout(t.a, 1)[1] }); } else if (k > (allume.l.length > 60 ? 0.6 : 0.3)) { const [x0, y0] = bout(t.a, 1); const [x1, y1] = bout(t.b, 0); marque(n, t.sortie ? x0 + ecart * 0.75 : x1 - ecart * 0.75, t.sortie ? y0 + (y1 - y0) * 0.1 : y1 + (y0 - y1) * 0.1, t.cote === 'am' ? '#963a26' : '#24587a'); } }
     for (const [b, l] of buts) { const [x, y] = bout(b, 0); l.sort((u, v) => u.y - v.y).forEach((u, i) => { const large = X.measureText(u.t).width / 2 + p * 0.35; marque(u.t, x - 16 - large, y + (i - (l.length - 1) / 2) * p * 1.5, '#963a26'); }); }
-  } else if (details) for (const t of traits.values()) { if (t.pan) continue; const q = t.q.filter((x) => x !== null); if (!q.length) continue; const [x0, y0] = bout(t.a, 1); const [x1, y1] = bout(t.b, 0); const s = t.a.startsWith('a:'); marque(`${t.tirets ? 'ou ' : ''}${etendue(q, nombre)}`, s ? x0 + ecart * 0.75 : x1 - ecart * 0.75, s ? y0 + (y1 - y0) * 0.1 : y1 + (y0 - y1) * 0.1, '#5b3d2f'); }
+  } else if (details) for (const t of traits.values()) { if (t.pan) continue; const q = t.q.filter((x) => x !== null); if (!q.length) continue; const [x0, y0] = bout(t.a, 1); const [x1, y1] = bout(t.b, 0); const s = t.a.startsWith('a:'); marque(`${t.tirets ? 'ou ' : ''}${etendue(q, nombre)}`, s ? x0 + ecart * 0.75 : x1 - ecart * 0.75, s ? y0 + (y1 - y0) * 0.1 : y1 + (y0 - y1) * 0.1, COULEUR[t.s]); }
 }
 
 // ───────────── Se déplacer ─────────────
@@ -169,27 +185,33 @@ observeur.observe(toile.parentElement);
 
 // ───────────── La fiche ─────────────
 const puce = (id, t) => `<button class="puce" data-chose="${id}">${image(D.choses[id].img)}<span>${E(t ?? D.choses[id].nom)}</span></button>`;
-const direRecette = (r) => { const m = r.mat.map(([x, q]) => direQ(x, q)); if (r.chaleur) m.push(`${direQ('r:charbon_bois', r.chaleur)} pour le feu (ou ${direQ('r:charbon', r.chaleur / 2)})`); const c = D.choses[r.p]; return `${m.join(' + ') || 'Rien que du travail'} → ${c.compte ? direQ(r.p, r.qp) : r.qp > 1 ? `${r.qp} × ${c.nom}` : `1 ${c.par ?? c.nom.toLowerCase()}`}`; };
+const direRecette = (r) => { const m = r.mat.map(([x, q]) => `${direQ(x, q)}${r.brule?.includes(x) ? ' pour le feu' : ''}`); if (r.chaleur) m.push(`${direQ('r:charbon_bois', r.chaleur)} pour le feu (ou ${direQ('r:charbon', r.chaleur / 2)})`); const c = D.choses[r.p]; return `${m.join(' + ') || 'Rien que du travail'} → ${c.compte ? direQ(r.p, r.qp) : r.qp > 1 ? `${r.qp} × ${c.nom}` : `1 ${c.par ?? c.nom.toLowerCase()}`}`; };
 const un = (m) => (m === 'fileuse' ? `une ${m}` : `un ${m}`);
 const direQui = (r) => { if (!r.metiers.length) return 'tout le monde'; const m = r.metiers.map(un).join(' ou '); return r.oblig ? `il faut ${m}` : r.at && !r.facile ? `${m}, ou n’importe qui${r.casse ? `, qui n’en tire que ${nombre(Math.max(1, Math.floor(r.qp * (1 - r.casse) + 1e-6)))}` : ', moins vite'}` : r.facile ? `${m}, ou n’importe qui` : m; };
-const direFacon = (r) => `${r.at ? E(nomAt(r.at)) : 'Sur place, sans atelier'} · ${duree(r.h)} d’ouvrage${r.feu ? ` + ${attente(r)}` : ''} · ${E(direQui(r))}`;
+const direFacon = (r) => `${r.at ? E(nomAt(r.at)) : r.sorte === 'batir' ? 'Se bâtit sur place' : 'À la main, sans atelier'} · ${duree(r.h)} d’ouvrage${r.feu ? ` + ${attente(r)}` : ''} · ${E(direQui(r))}`;
 const totauxHtml = (id, n) => { const t = C.totaux(id, n, etat.choix); const tri = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]); return { t, bruts: tri(t.bruts).map(([m, q]) => puce(m, direQ(m, q))).join(''), etapes: tri(t.etapes).map(([m, q]) => puce(m, direQ(m, q))).join('') }; };
 function sertHtml(id, max = 14) {
-  const c = D.choses[id]; const l = directs(id).filter(existe); const u = [...(c.sert ? [c.sert] : []), ...(c.usages ?? []), ...(c.vend ? [`Se vend au marchand : ${nombre(c.vend)} ${c.vend >= 2 ? 'pièces' : 'pièce'}`] : [])]; const tout = etat.plein[id];
-  return `<h3>À quoi ça sert</h3>${u.map((x) => `<p>${E(x)}</p>`).join('')}${l.length ? `<p class="petit" style="margin:4px 0">Entre dans ${l.length} ${l.length > 1 ? 'autres choses' : 'autre chose'} :</p><div class="puces">${(tout ? l : l.slice(0, max)).map((x) => puce(x)).join('')}${!tout && l.length > max ? `<button class="puce" data-plein="${id}" style="padding-left:10px">Voir les ${l.length - max} autres</button>` : ''}</div>` : u.length ? '' : `<p>${c.genre === 'fini' ? 'C’est un ouvrage fini : il se pose et s’utilise tel quel.' : 'À rien d’autre pour le moment.'}</p>`}`;
+  const c = D.choses[id]; const l = directs(id).filter(existe); const tout = etat.plein[id]; const fait = (sorte) => l.filter((p) => (G.usagesDe[id] ?? []).some((f) => G.recettes[f].p === p && (G.recettes[f].sorte === 'batir') === (sorte === 'batir')));
+  const u = [...(c.sert ? [c.sert] : []), ...(c.usages ?? []), ...(c.vend ? [`Se vend au marchand : ${nombre(c.vend)} ${c.vend >= 2 ? 'pièces' : 'pièce'}`] : [])];
+  const groupe = (t, x) => { if (!x.length) return ''; const vu = tout ? x : x.slice(0, max); return `<h4>${t} (${x.length})</h4><div class="puces">${vu.map((y) => puce(y)).join('')}${x.length > vu.length ? `<button class="puce" data-plein="${id}" style="padding-left:10px">Voir les ${x.length - vu.length} autres</button>` : ''}</div>`; };
+  const bat = fait('batir'); const parSous = new Map(); for (const x of bat) { const t = D.choses[x].sous; parSous.set(t, [...(parSous.get(t) ?? []), x]); }
+  return `<h3>À quoi ça sert</h3>${u.map((x) => `<p>${E(x)}</p>`).join('')}${groupe('Pour fabriquer', fait('faire'))}${bat.length ? `<h4>Pour bâtir (${bat.length})</h4>${[...parSous].sort((x, y) => ORDRE.indexOf(x[0]) - ORDRE.indexOf(y[0])).map(([t, x]) => { const o = tout || etat.plein[`${id}/${t}`]; return `<details${o || (parSous.size < 3 && x.length < 9) ? ' open' : ''}><summary>${E(t)} : ${x.length}</summary><div class="puces">${x.map((y) => puce(y)).join('')}</div></details>`; }).join('')}` : ''}${!l.length && !u.length ? `<p>${c.genre === 'fini' ? 'C’est un ouvrage fini : il se pose et s’utilise tel quel.' : 'À rien d’autre pour le moment.'}</p>` : ''}`;
 }
 function faconsHtml(id) {
   const l = G.faconsDe[id] ?? []; const la = C.facon(id, etat.choix);
   return l.map((f) => { const r = G.recettes[f]; const dedans = `<b>${E(direRecette(r))}</b><span class="petit">${l.length > 1 && r.nom !== D.choses[id].nom ? `${E(r.nom)} · ` : ''}${direFacon(r)}</span>`; return l.length > 1 ? `<button class="facon" data-facon="${f}" aria-pressed="${f === la}">${dedans}</button>` : `<div class="facon">${dedans}</div>`; }).join('');
 }
+const SORTES = { faire: 'fabriquer', batir: 'bâtir', feu: 'chauffer' };
+/** Les trois sortes de flèches ; toucher l'une la cache ou la montre. */
+const legendeHtml = () => Object.entries(SORTES).map(([s, t]) => `<button class="sorte ${s}" data-sorte="${s}" aria-pressed="${etat.sortes[s]}" aria-label="Flèches : sert à ${t}"><i></i>${t}</button>`).join('');
 function dessinerFiche() {
   const f = $('fiche'); const s = etat.sel; f.classList.toggle('vide', !s); f.scrollTop = 0;
-  if (!s) { f.classList.remove('replie'); f.innerHTML = `<div class="legende"><b>Touche une chose : sa chaîne s’allume. Glisse pour bouger, écarte deux doigts ou tourne la molette pour agrandir.</b><span><i></i>atelier</span><span><i class="main"></i>à la main</span><span><i class="carre"></i>chose</span><span><i class="am"></i>ce qu’il faut</span><span><i class="av"></i>à quoi ça sert</span><span><i class="six"></i>chapitre 6</span></div>`; return; }
+  if (!s) { f.classList.remove('replie'); f.innerHTML = `<div class="legende"><b>Touche une chose : sa chaîne s’allume. Une flèche sert à :</b><span class="sortes">${legendeHtml()}</span><span><i></i>atelier</span><span><i class="main"></i>à la main</span><span><i class="am"></i>ce qu’il faut</span><span><i class="av"></i>à quoi ça sert</span><span><i class="six"></i>chapitre 6</span></div>`; return; }
   const at = s.startsWith('a:'); const c = at ? D.ateliers[s] : D.choses[s]; const idee = D.idees.find((i) => i.id === s);
   let corps;
   if (at) {
-    const l = Object.values(G.recettes).filter((r) => r.at === s); const bati = c.objet && G.faconsDe[c.objet]?.[0];
-    corps = `<div class="large"><h3>Ce qu’on y fait (${l.length})</h3>${l.map((r) => `<button class="facon" data-chose="${r.p}"><b>${E(direRecette(r))}</b><span class="petit">${E(r.nom)} · ${duree(r.h)} d’ouvrage${r.feu ? ` + ${attente(r)}` : ''} · ${E(direQui(r))}</span></button>`).join('')}</div><div>${c.veut.length ? `<h3>Il lui faut</h3><p>${E(c.veut.join(' ; '))}</p>` : ''}${bati ? `<h3 style="margin-top:8px">Pour le bâtir</h3>${puce(c.objet, direRecette(G.recettes[bati]))}` : ''}</div>`;
+    const l = Object.values(G.recettes).filter((r) => r.at === s); const bati = devisDe(s).map((f) => G.recettes[f]);
+    corps = `<div class="large"><h3>Ce qu’on y fait (${l.length})</h3>${l.map((r) => `<button class="facon" data-chose="${r.p}"><b>${E(direRecette(r))}</b><span class="petit">${E(r.nom)} · ${duree(r.h)} d’ouvrage${r.feu ? ` + ${attente(r)}` : ''} · ${E(direQui(r))}</span></button>`).join('')}</div><div>${c.veut.length ? `<h3>Il lui faut</h3><p>${E(c.veut.join(' ; '))}</p>` : ''}${bati.map((r) => `<h3 style="margin-top:8px">Pour bâtir : ${E(D.choses[r.p].nom.toLowerCase())}</h3><div class="puces">${r.mat.map(([m, q]) => puce(m, direQ(m, q))).join('')}</div><p class="petit">${duree(r.h)} d’ouvrage. <button class="lien" data-chose="${r.p}">Voir sur la carte</button></p>`).join('')}</div>`;
   } else if (idee) corps = `<div><h3>Une idée, pas une décision</h3><p>${E(c.sert)} Aucune quantité n’est fixée.</p></div><div><h3>Viendrait de</h3><div class="puces">${idee.de.map((x) => puce(x)).join('')}</div></div><div><h3>Servirait à ${idee.vers.length > 1 ? `${idee.vers.filter(existe).length} choses` : ''}</h3><div class="puces">${idee.vers.filter(existe).slice(0, etat.plein[s] ? 999 : 10).map((x) => puce(x)).join('')}${idee.vers.length > 10 && !etat.plein[s] ? `<button class="puce" data-plein="${s}" style="padding-left:10px">Voir tout</button>` : ''}</div></div>`;
   else {
     const fait = fabrique(s); const r = fait && G.recettes[C.facon(s, etat.choix)]; const x = fait && totauxHtml(s, 1);
@@ -206,7 +228,6 @@ function montrer(id, centrer = true) {
 }
 
 // ───────────── Une chaîne, à la verticale ─────────────
-const ORDRE = [...new Set(D.pages[0].panneaux.map((p) => p.t))];
 function dessinerListe() {
   const gr = new Map([['Matières que l’on fabrique', []]]); for (const t of ORDRE) gr.set(t, []);
   for (const [id, c] of Object.entries(D.choses)) if (existe(id) && fabrique(id) && c.niv <= etat.niveau && dansFamille(id)) gr.get(ORDRE.includes(c.sous) && page0.pos[id] && D.pages[0].panneaux.some((p) => dansPanneau(p, page0.pos[id])) ? c.sous : 'Matières que l’on fabrique').push(id);
@@ -216,7 +237,7 @@ const page0 = D.pages[0];
 const dansFamille = (id) => { const p = D.pages.find((x) => x.id === etat.fam); return !p.membres || p.membres.includes(id); };
 function branche(id, q, p = 0) {
   const c = D.choses[id]; const f = C.facon(id, etat.choix); const r = f && G.recettes[f]; const l = G.faconsDe[id] ?? []; const fois = r ? q / r.qp : 0;
-  return `<li><div class="noeud${r ? '' : ' brut'}"><button data-montrer="${id}" aria-label="${E(c.nom)} : voir sur la carte">${image(c.img)}</button><div><b>${E(p ? direQ(id, q) : c.compte ? direQ(id, q) : `${nombre(q)} ${c.par ? `${c.par} · ${c.nom}` : `× ${c.nom}`}`)}</b>${r ? `<span class="petit">${E(r.at ? nomAt(r.at) : 'Sur place, sans atelier')} · ${duree(r.h * fois)} d’ouvrage${r.feu ? ` + ${attente(r)}` : ''} · ${E(direQui(r))}</span>${r.qp > 1 ? `<span class="petit">D’un coup : ${E(direRecette(r))}</span>` : ''}${l.length > 1 ? `<select data-choix="${id}" aria-label="Façon de faire : ${E(c.nom)}">${l.map((x) => `<option value="${x}"${x === f ? ' selected' : ''}>${E(`${G.recettes[x].at ? nomAt(G.recettes[x].at) : 'Sur place'} : ${G.recettes[x].mat.map(([m, k]) => direQ(m, k)).join(' + ')}`)}</option>`).join('')}</select>` : ''}` : `<span class="petit">${E(c.origines?.[0] ?? (c.trouve || 'Chez le marchand'))}</span>`}</div></div>${r ? `<ul>${C.entrees(r).map(([m, k]) => branche(m, k * fois, p + 1)).join('')}</ul>` : ''}</li>`;
+  return `<li><div class="noeud${r ? '' : ' brut'}"><button data-montrer="${id}" aria-label="${E(c.nom)} : voir sur la carte">${image(c.img)}</button><div><b>${E(p ? direQ(id, q) : c.compte ? direQ(id, q) : `${nombre(q)} ${c.par ? `${c.par} · ${c.nom}` : `× ${c.nom}`}`)}</b>${r ? `<span class="petit">${E(r.at ? nomAt(r.at) : r.sorte === 'batir' ? 'Se bâtit sur place' : 'À la main, sans atelier')} · ${duree(r.h * fois)} d’ouvrage${r.feu ? ` + ${attente(r)}` : ''} · ${E(direQui(r))}</span>${r.qp > 1 ? `<span class="petit">D’un coup : ${E(direRecette(r))}</span>` : ''}${r.at && !p && devisDe(r.at).length ? `<span class="petit">L’atelier, une fois pour toutes, se bâtit avec ${E(devisDe(r.at).flatMap((x) => G.recettes[x].mat).map(([m, k]) => direQ(m, k)).join(', '))}.</span>` : ''}${l.length > 1 ? `<select data-choix="${id}" aria-label="Façon de faire : ${E(c.nom)}">${l.map((x) => `<option value="${x}"${x === f ? ' selected' : ''}>${E(`${G.recettes[x].at ? nomAt(G.recettes[x].at) : 'Sur place'} : ${G.recettes[x].mat.map(([m, k]) => direQ(m, k)).join(' + ')}`)}</option>`).join('')}</select>` : ''}` : `<span class="petit">${E(c.origines?.[0] ?? (c.trouve || 'Chez le marchand'))}</span>`}</div></div>${r ? `<ul>${C.entrees(r).map(([m, k]) => branche(m, k * fois, p + 1)).join('')}</ul>` : ''}</li>`;
 }
 function dessinerChaine() {
   const id = etat.chaine; $('vue-chaine').classList.toggle('choisi', !!id); if (!id) { $('ouvrage').innerHTML = '<p>Choisis une chose dans la liste.</p>'; return; }
@@ -257,10 +278,10 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!e.target.closest('#barre')) fermerListes(); if (!b) return; const d = b.dataset;
   if (d.vue) changerVue(d.vue);
   else if (d.fam) { etat.fam = d.fam; etat.sel = null; toutRefaire(true); if (PETIT.matches) fermerListes(); } else if (d.trouve) { fermerListes(); $('chercher').value = ''; $('chercher').blur(); if (etat.vue === 'chaine') choisirChaine(d.trouve); else montrer(d.trouve); } else if (d.chose) { if (etat.vue === 'chaine') { if (fabrique(d.chose)) choisirChaine(d.chose); else montrer(d.chose); } else montrer(d.chose, false), vers(d.chose); } else if (d.montrer) montrer(d.montrer); else if (d.chaine) choisirChaine(d.chaine);
-  else if (d.facon) { etat.choix[G.recettes[d.facon].p] = d.facon; allumer(); const y = $('fiche').scrollTop; dessinerFiche(); $('fiche').scrollTop = y; dessinerBientot(); } else if (d.plein) { etat.plein[d.plein] = true; if (etat.vue === 'chaine') dessinerChaine(); else { const y = $('fiche').scrollTop; dessinerFiche(); $('fiche').scrollTop = y; } } else if ('fermer' in d) choisir(null); else if ('replier' in d) { $('fiche').classList.toggle('replie'); dessinerFiche(); } else if ('autre' in d) { etat.chaine = null; dessinerListe(); dessinerChaine(); $('vue-chaine').scrollTop = 0; } else if (d.plusmoins) { etat.combien = Math.max(1, etat.combien + Number(d.plusmoins)); dessinerChaine(); }
+  else if (d.sorte) { etat.sortes[d.sorte] = !etat.sortes[d.sorte]; refairePage(); dessinerFiche(); dessinerBientot(); } else if (d.facon) { etat.choix[G.recettes[d.facon].p] = d.facon; allumer(); const y = $('fiche').scrollTop; dessinerFiche(); $('fiche').scrollTop = y; dessinerBientot(); } else if (d.plein) { etat.plein[d.plein] = true; if (etat.vue === 'chaine') dessinerChaine(); else { const y = $('fiche').scrollTop; dessinerFiche(); $('fiche').scrollTop = y; } } else if ('fermer' in d) choisir(null); else if ('replier' in d) { $('fiche').classList.toggle('replie'); dessinerFiche(); } else if ('autre' in d) { etat.chaine = null; dessinerListe(); dessinerChaine(); $('vue-chaine').scrollTop = 0; } else if (d.plusmoins) { etat.combien = Math.max(1, etat.combien + Number(d.plusmoins)); dessinerChaine(); }
 });
 
 refaireGraphe(); refairePage(); filtresDits(); dessinerFiche(); changerVue(etat.vue);
 if ($('planche').complete && $('planche').naturalWidth) preparerImages(); else $('planche').onload = preparerImages;
 /** Pour les vérifications automatiques : où est une chose à l'écran, et ce qui est allumé. */
-window.carte = { etat, ou: (id) => { const n = parId.get(id); const b = toile.getBoundingClientRect(); return n && [b.x + n.x * cam.k + cam.x, b.y + n.y * cam.k + cam.y]; }, allume: () => allume && Object.fromEntries(allume.n), visibles: () => noeuds.filter((n) => n.ok).map((n) => n.id), totaux: (id, n) => C.totaux(id, n, etat.choix), donnees: D };
+window.carte = { etat, ou: (id) => { const n = parId.get(id); const b = toile.getBoundingClientRect(); return n && [b.x + n.x * cam.k + cam.x, b.y + n.y * cam.k + cam.y]; }, allume: () => allume && Object.fromEntries(allume.n), liens: () => [...traits.values()].flatMap((t) => [...t.buts].map((b) => [t.a, b.split('#')[0], t.s, !!t.pan])), visibles: () => noeuds.filter((n) => n.ok).map((n) => n.id), totaux: (id, n) => C.totaux(id, n, etat.choix), donnees: D };

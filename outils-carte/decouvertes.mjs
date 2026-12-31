@@ -4,7 +4,7 @@ const BIEN = (g) => (id) => g.choses[id].genre === 'fini' || (g.choses[id].genre
 
 export function decouvrir(g, calcul) {
   const res = []; const nom = (id) => g.choses[id].nom; const ids = Object.keys(g.choses);
-  const fini = BIEN(g); const tousFinis = ids.filter((id) => fini(id) && g.faconsDe[id]);
+  const fini = BIEN(g); const tousFinis = ids.filter((id) => fini(id) && g.faconsDe[id] && !id.startsWith('ent:'));
   const finisDe = (id) => [...calcul.aval(id).choses].filter((x) => x !== id && fini(x));
   const directs = (id) => new Set((g.usagesDe[id] ?? []).map((f) => g.recettes[f].p));
   // Avec la façon ordinaire : ce qui en a vraiment besoin, tout le long de sa chaîne.
