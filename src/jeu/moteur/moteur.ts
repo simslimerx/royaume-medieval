@@ -709,6 +709,7 @@ export class MoteurGl implements MoteurJeu {
       this.aRefaire = true;
     }
     this.decouvert = decouvert;
+    this.suivrePrises(vu);
     this.suivreRecolte(vu, t);
     if (this.monde) {
       if (this.fouille.suivre(vu, affichage.toitsOuverts, this.passants.find((g) => g.personne.joueur), affichage.etage, t)) this.aRefaire = true;
@@ -2370,6 +2371,17 @@ export class MoteurGl implements MoteurJeu {
     // Toujours empilés dans le même ordre, du fond vers le devant : selon la vue, deux couronnes qui se croisent changeraient de dessus,
     // et un bloc peint plus tôt montrerait un arbre tranché à côté du neuf.
     return res.sort((p, q) => p.by - q.by || p.bx - q.bx);
+  }
+
+  /** Les bêtes prises, groupe par groupe, telles que la scène les a retirées ; et les deux listes d'où ce compte vient. */
+  private prises: { peche: unknown; chasse: unknown; cle: string } = { peche: undefined, chasse: undefined, cle: '{}' };
+  /** Une bête prise, ou un groupe qui se refait : la scène se remonte, même quand rien d'autre ne bouge. Ne se recompte que si l'une des listes a changé. */
+  private suivrePrises(etat: EtatJeu): void {
+    const [peche, chasse] = [etat.simulation?.peche?.coins, etat.simulation?.chasse?.coins];
+    if (peche === this.prises.peche && chasse === this.prises.chasse) return;
+    const cle = JSON.stringify(prisesDuGibier(etat));
+    if (cle !== this.prises.cle) this.aRefaire = true;
+    this.prises = { peche, chasse, cle };
   }
 
   private readonly restes = new Map<number, { de: readonly Sauvage[]; cle: string; reste: readonly Sauvage[] }>();
