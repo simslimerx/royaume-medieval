@@ -351,6 +351,19 @@ describe('le prix montré est celui que l’on prend', () => {
     batir(t);
     expect(t.s.partie.enTrace).toBe(false);
   });
+  it('le doigt déjà posé quand il change : rien n’est pris, et un second toucher bâtit', () => {
+    const t = rendu();
+    t.s.construire.appuyer();
+    t.s.partie.reglerVitesse(5);
+    for (const d = heure(t); heure(t) - d < 8;) { t.s.partie.avancer(0.2); t.s.avancer(0); }
+    expect(t.s.construire.aRebatir.bois).toBeGreaterThan(8);
+    batir(t);
+    expect([t.s.partie.enTrace, t.s.message?.texte]).toEqual([true, 'Le prix a changé : regarde-le, puis touche Bâtir.']);
+    expect(ouverts(t)).toEqual([]);
+    t.s.construire.appuyer();
+    batir(t);
+    expect(t.s.partie.enTrace).toBe(false);
+  });
   it('périmé au moment de toucher « Bâtir » : rien n’est pris, le nouveau prix se montre, et un second toucher bâtit', () => {
     const t = rendu();
     // Le temps passe sans que l'écran ait eu le moindre moment pour se remettre à jour.

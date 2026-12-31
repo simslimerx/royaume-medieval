@@ -203,9 +203,22 @@ export class Construire {
     this.retoucher('rebatir');
   }
   /** Le prix montré suit la partie : ce qui tenait encore a pu être démoli pendant que le tracé attend. Vrai s'il vient de changer, et c'est dit. */
-  suivrePrix(net = false): boolean {
-    const du = this.retouche === 'rebatir' ? this.s.partie.prixDuRendu(net) : null;
-    if (!du || memePrix(du, this.aRebatir)) return false;
+  suivrePrix(): boolean {
+    return this.montrerPrix(this.retouche === 'rebatir' ? this.s.partie.prixDuRendu() : null, this.aRebatir);
+  }
+  /** Le doigt, la souris ou une touche s'appuie : c'est ce prix-là que l'on a lu. Il peut changer avant que le doigt ne se lève. */
+  appuyer(): void {
+    this.prixLu = this.retouche === 'rebatir' ? this.aRebatir : null;
+  }
+  private prixLu: Repaye | null = null;
+  /** « Bâtir » : on recompte, et l'on ne prend que le prix qui a été lu. Vrai s'il a changé : rien n'est pris. */
+  private prixPerime(): boolean {
+    const { prixLu } = this;
+    this.prixLu = null;
+    return this.montrerPrix(this.retouche === 'rebatir' ? this.s.partie.prixDuRendu(true) : null, prixLu ?? this.aRebatir);
+  }
+  private montrerPrix(du: Repaye | null, montre: Repaye): boolean {
+    if (!du || memePrix(du, montre)) return false;
     this.aRebatir = du;
     this.s.nouvelleAction();
     this.s.avis('Le prix a changé : regarde-le, puis touche Bâtir.', 'info', true);
@@ -398,7 +411,7 @@ export class Construire {
     const { s, depuis } = this;
     s.arreterGeste();
     // On ne prend jamais que le prix que l'on a montré.
-    if (this.suivrePrix(true)) return;
+    if (this.prixPerime()) return;
     if (this.entame) this.noter(depuis);
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
     if (s.partie.enTrace) s.nouvelleAction();

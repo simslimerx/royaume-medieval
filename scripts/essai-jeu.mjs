@@ -4848,6 +4848,37 @@ async function rebatir(vue) {
   await o.passer(0.5);
   verifier((await o.huttes()) === 2 && (await ouvrages()) === 1, 'Bâtir la commande');
   await photo('rebatie');
+  // Le doigt déjà posé sur « Bâtir », le prix change : rien n'est pris, le nouveau prix se montre, et un second toucher bâtit.
+  await t.main.section('maison');
+  await lire(() => window.jeu.session.ouvrir(null));
+  await enlever();
+  await o.passer(9);
+  await haut('Annuler');
+  await o.attendre(500);
+  verifier((await etat()).trace, 'elle revient encore en tracé');
+  // Le prix montré est retenu à 1, comme s'il datait d'avant une démolition ; il se remet à jour pendant que le doigt appuie.
+  const prix = () => lire(() => window.jeu.session.construire.aRebatir.bois);
+  const vrai = await prix();
+  await lire(() => { const { session: s } = window.jeu; s.construire.suivrePrix = () => false; s.construire.aRebatir = { bois: 1 }; s.version++; });
+  await o.attendre(300);
+  const bouton = await o.page.locator('.outils button').filter({ hasText: 'Bâtir' }).boundingBox();
+  const la = { x: bouton.x + bouton.width / 2, y: bouton.y + bouton.height / 2 };
+  const cdp = await o.page.context().newCDPSession(o.page);
+  const appuyer = () => (o.ordi ? o.page.mouse.move(la.x, la.y).then(() => o.page.mouse.down()) : cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [la] }));
+  const lever = () => (o.ordi ? o.page.mouse.up() : cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }));
+  await appuyer();
+  await lire(() => { delete window.jeu.session.construire.suivrePrix; });
+  await o.page.waitForFunction((v) => window.jeu.session.construire.aRebatir.bois === v, vrai, { timeout: 5000 });
+  await o.attendre(80);
+  await lever();
+  await o.attendre(400);
+  verifier((await etat()).trace && !(await ouvrages()) && /prix a changé/.test((await etat()).dit), `le doigt déjà posé ne prend pas un prix qu'il n'a pas lu (${JSON.stringify(await etat())})`);
+  await photo('prix-change');
+  await appuyer();
+  await o.attendre(60);
+  await lever();
+  await o.attendre(400);
+  verifier(!(await etat()).trace, 'un second toucher bâtit');
   // La page fermée en pleine construction : le jeu se rouvre à la vitesse d'avant, et non en pause ; un tracé en cours n'y change rien.
   const vitesse = () => lire(() => window.jeu.session.partie.etat.horloge.vitesse);
   for (const trace of [false, true]) {
