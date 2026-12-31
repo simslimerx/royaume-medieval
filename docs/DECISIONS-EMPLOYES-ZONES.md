@@ -52,9 +52,9 @@ Règles pures : `src/simulation/zones.ts`. Tiroir Construire, Zones, version A :
 - **Expliquer les zones** : pas de guide, mais « une petite bulle à côté de la zone, qu'est-ce que c'est, pourquoi, comment » (le petit « i » qui existe déjà dans le tiroir de Construire).
 - **Pas d'équipes** d'employés.
 
-## À FAIRE AVANT DE TOUT RÉUNIR ET D'ENVOYER
+## LA PRÉSENTATION FINALE, AVANT LA MISE EN LIGNE
 
-**Montrer au créateur la présentation finale de la section Gens, en maquette** : « Avant l'envoi ou de tout réunir, je voudrais avoir un visuel de la section [Gens] actuelle de notre site. Avec tous les ajouts, comment ça va être présenté en finale ». Une seule maquette : à gauche la vraie page Gens en ligne à ce moment-là, à droite la même avec TOUS les ajouts ensemble. Rien ne se réunit avant son accord.
+**On construit d'abord, on présente à la fin** : « Tu peux pas construire et après ça me le présenter à la fin ? » (remplace la maquette de la section Gens demandée avant de réunir ; les deux premières sont approuvées). Avant la mise en ligne, il voit la section Gens VRAIMENT construite, à toucher, à côté de celle en ligne. Rien ne part sans son accord. Un choix qui n'est pas dans ce cahier lui est demandé en route.
 
 Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, menu déroulant, ordre, copier une liste) ; Collecter et Produire tout seul ; « Ses outils » et la qualité qu'il prend de lui-même ; le transporteur ; l'employé absent ou parti ; la carte des zones ; les alertes ; et ce qui existe déjà (salaire, habits, qui cherche du travail, babillard, renvoyer) ; la page Voisins avec les deux lignes sur le commun.
 
