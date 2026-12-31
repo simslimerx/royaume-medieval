@@ -288,6 +288,9 @@
 .messages-vie > .trace-alerte.douce { border: 1px solid var(--trait); color: var(--encre-douce); }
 /* Un panneau est ouvert : les annonces se replient. « Ce que je fais » ouvert, ce que l'on vient de faire se dit à côté des petites barres (`--apres-jauges`, `--bas-jauges`), jamais sur la bulle : plus long, il monte ; le petit menu, lui, n'est pas couvert. */
 .annonces:has(> .messages-vie.replie) > .bulle { visibility: hidden; }
+/* Un tracé vient d'être retiré : cela se dit même devant un petit menu. */
+.annonces.annonces.annonces:has(> .messages-vie.replie) { z-index: 6; }
+.annonces:has(> .messages-vie.replie) > .bulle.devant.visible { visibility: visible; }
 .annonces:has(> .messages-vie.replie.file) > .bulle.visible { visibility: visible; position: fixed; z-index: 5; left: calc(var(--apres-jauges, 124px) + 6px); right: calc(6px + env(safe-area-inset-right)); bottom: calc(100% - var(--bas-jauges, 88px)); display: grid; align-items: center; width: fit-content; min-height: 38px; box-sizing: border-box; padding: 4px 11px; border-radius: 11px; font-size: 13px; line-height: 1.25; text-align: left; }
 .rangee-vie:has(~ .annonces > .messages-vie.replie.file ~ .bulle.visible) > .pastille-debuts { visibility: hidden; }
 @media (orientation: landscape), (min-width: 700px) { .annonces:has(> .messages-vie.replie.file) > .bulle.visible { right: calc(var(--cote, 74px) + 12px); } }

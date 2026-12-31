@@ -45,7 +45,7 @@ import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
 import { aBras, aReprendre, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
-import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
+import { HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte, horsDeLaGarde } from './entrepots';
@@ -53,7 +53,7 @@ import { aLAller, arrivee, auPassage, charger, chargesDeTournee, enTournee, estP
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, gainDuSentier, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
-import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
+import { auPresDe, debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
 import { COTE_CELLULE_BROUILLARD } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import { ajouterPlages, contientPlage } from '../modele/masque';
@@ -1408,6 +1408,10 @@ function couper(m: Monde, p: Personne): Personne {
 const sansOrdre = (p: Personne, id: string | undefined): Personne => ({ ...p, ordres: p.ordres.filter((o) => o.id !== id) });
 /** Arrivé où on l'envoyait : il y reste un moment, sauf si un autre ordre l'attend. */
 const arriver = (p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, reste: HALTE_ORDRE } });
+/** Il s'arrête là où on l'a envoyé. À la dernière minute, il reprend la file ; pendant une promenade à deux, il finit sa halte. */
+const enHalte = (p: Personne): boolean => p.activite.halte === true && ((p.activite.reste ?? 0) > DT + 1e-9 || ordreActif(p)?.genre === 'aller');
+/** L'autre est parti : plus de raison de rester là. */
+const seRemettre = (m: Monde, p: Personne): Personne => (p.id === ID_JOUEUR && p.activite.halte && (p.activite.reste ?? 0) > HALTE_TOUCHER + 1e-9 && !auPresDe(m, p) ? { ...p, activite: { ...p.activite, reste: HALTE_TOUCHER } } : p);
 function vaquer(m: Monde, p: Personne): Personne {
   const a = p.activite;
   // Toutes les cinq minutes, on regarde s'il y a mieux à faire.
@@ -1466,7 +1470,7 @@ export function vivre(m: Monde, i: number): boolean {
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (alite !== undefined) { /* il garde le lit, ou se traîne : ses ordres attendent */ }
-  else if (promene(p) || p.activite.halte) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
+  else if (promene(p) || enHalte((p = seRemettre(m, p)))) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
   else if (garnitPourLaNuit(m, p) || garnitPourUnAlite(m, p)) { /* il continue */ }
   else if (p.voyage && !VITALES.has(p.activite.genre) && p.activite.cle?.[0] !== 'r') p = repartir(m, p);
   else if ((!VITALES.has(p.activite.genre) && !(porteAuFeu(m, p) && p.besoins.froid >= SEUILS_ORDRE.froid) && !vaPuiser(m, p) && !(m.sim.soif && vaAuPuits(m, p))) || p.activite.ordre !== undefined) p = suivreOrdre(m, p);

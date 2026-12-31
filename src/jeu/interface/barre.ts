@@ -232,6 +232,7 @@ export function creerBarres(s: Session, commandes: Commandes, mode: () => ModeDe
         if (texte) {
           bulle.textContent = selonMode(texte, mode());
           bulle.classList.toggle('limite', s.message!.ton === 'limite');
+          bulle.classList.toggle('devant', !!s.message!.devant);
         }
       }
     },

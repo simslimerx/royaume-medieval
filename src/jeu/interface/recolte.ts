@@ -98,6 +98,9 @@ export function debuts(etat: EtatJeu): EtapeDebut[] | null {
   ];
 }
 
+/** Il lui reste un premier pas à faire : la pastille « Débuts » est encore là, panneau ouvert ou replié. */
+export const aSesDebuts = (etat: EtatJeu): boolean => debuts(etat)?.some((e) => !e.fait) ?? false;
+
 /** Ce sur quoi l'on pose un tas : là, il gagne même quand le doigt tombe juste à côté. */
 const SOLS = ['parcelleId', 'preId', 'enclosId', 'maisonId', 'roche', 'point'] as const;
 
@@ -200,6 +203,10 @@ export class Recolte {
   }
   get ouverte(): CibleAgir | null {
     return this.s.tiroir === 'recolte' || this.s.roulette.ouverte || this.vise > 0 ? this.cible : null;
+  }
+  /** L'atelier dont la fenêtre est ouverte, ou le serait ; null : une autre chose. */
+  get atelier(): string | null {
+    return null;
   }
   /** Temps qu'il reste à entourer la chose qu'on vient de toucher (s). */
   private vise = 0;
